@@ -46,12 +46,15 @@ export interface GaitFrame {
  * a figure in the picture and a test in Node take the same steps.
  */
 export class ClimberGait {
-  /** A body 1.78 m tall, as the tent's person is: the hips over the soles standing, the ankle
-   * over the sole, how far apart the hips' joints are, and where the shoulders are from the hips. */
-  static readonly HIPS = 0.94;
+  /** A body 1.78 m tall in its boots, as the tent's person is: the hips over the soles standing,
+   * the knees a little bent under the pack, the ankle over the sole, and how far apart the hips'
+   * joints are. */
+  static readonly HIPS = 0.99;
   static readonly ANKLE = 0.1;
-  static readonly HIP_WIDTH = 0.105;
-  static readonly SHOULDERS = { up: 0.5, out: 0.2 };
+  static readonly HIP_WIDTH = 0.1;
+  /** How far the hips sink as the weight passes from one foot to the other, both on the ground
+   * and the legs spread: a body rides highest over the foot it stands on. */
+  private static readonly SINK = 0.045;
   /** How long a step is, in metres: uphill in crampons on the ground, from rung to rung over a
    * crevasse (every other rung, 28 cm apart), and a rung at a time up a wall. */
   private static readonly STEP: Readonly<Record<GaitMode, number>> = {
@@ -95,7 +98,7 @@ export class ClimberGait {
     const [left, right] = feet;
     const low = Math.min(left?.under ?? 0, right?.under ?? 0);
     const high = Math.max(left?.under ?? 0, right?.under ?? 0);
-    const dip = 0.03 * pace * (0.5 - 0.5 * Math.cos(4 * Math.PI * phase));
+    const dip = ClimberGait.SINK * pace * (0.5 + 0.5 * Math.cos(4 * Math.PI * phase));
     const crouch = across ? 0.07 : 0;
     const hips: Reach = {
       x: 0.018 * pace * Math.sin(2 * Math.PI * phase),
@@ -122,7 +125,7 @@ export class ClimberGait {
       const forward = Math.sin(2 * Math.PI * (phase + foot * 0.5)) * 0.15 * pace;
       return across
         ? { x: side * 0.4, y: hips.y + 0.06, z: -0.16 }
-        : { x: side * 0.255, y: hips.y - 0.1 + Math.abs(forward) * 0.25, z: -0.06 - forward };
+        : { x: side * 0.29, y: hips.y - 0.1 + Math.abs(forward) * 0.25, z: -0.05 - forward };
     };
     return {
       hips,
@@ -155,7 +158,7 @@ export class ClimberGait {
       z: -0.36,
     });
     return {
-      hips: { x: 0, y: ClimberGait.HIPS - 0.04, z: 0.06 },
+      hips: { x: 0, y: ClimberGait.HIPS - 0.06, z: 0.06 },
       lean: 0.16,
       twist: 0,
       ankles: [ankle(0), ankle(1)],

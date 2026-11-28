@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 
 import type { Point } from "../physics";
 import { Atmosphere } from "../rendering/atmosphere";
@@ -11,6 +11,9 @@ import { FirstPersonLook } from "./first-person-look";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
+import { FaceMaterial } from "./face-material";
+import { FigureMaterial } from "./figure-material";
+import { HeadModel } from "./head-model";
 import { KitMaterial } from "./kit-material";
 import { RouteKit } from "./route-kit";
 import { SceneLight } from "./scene-light";
@@ -81,12 +84,12 @@ export class IcefallScene {
   }
 
   /** Opens the canvas in the host and builds the level: false when the browser can't draw. */
-  open(window: Window): Promise<boolean> {
+  async open(window: Window): Promise<boolean> {
     let renderer: WebGLRenderer;
     try {
       renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     } catch {
-      return Promise.resolve(false);
+      return false;
     }
     this.renderer = renderer;
     this.devicePixelRatio = window.devicePixelRatio;
@@ -98,9 +101,9 @@ export class IcefallScene {
       this.resize(renderer);
     });
     this.look.listen(renderer.domElement, window.document);
-    this.build(renderer);
+    await this.build(renderer);
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
-    return Promise.resolve(true);
+    return true;
   }
 
   /** Runs `frame` before each frame is drawn, with the real seconds since the last one and the
@@ -274,7 +277,15 @@ export class IcefallScene {
   }
 
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung. */
-  private build(renderer: WebGLRenderer): void {
+  private async build(renderer: WebGLRenderer): Promise<void> {
+    // The climbers' real heads, fetched while the level is made; without them, sculpted ones.
+    const heads = Promise.all([
+      HeadModel.load(HeadModel.PEMBA),
+      HeadModel.load(HeadModel.CLIMBER),
+    ]).catch((error: unknown) => {
+      console.warn("3D: the climbers' heads didn't load", error);
+      return null;
+    });
     const { physics, parts } = this.world;
     const baker = new TextureBaker(renderer);
     const textures = {
@@ -282,6 +293,8 @@ export class IcefallScene {
       ice: baker.bake(TextureBaker.ICE),
       stone: baker.bake(TextureBaker.STONE),
       tracks: baker.bake(TextureBaker.TRACKS, 512),
+      fabric: baker.bake(TextureBaker.FABRIC, 512),
+      weave: baker.bake(TextureBaker.WEAVE, 1024),
     };
     const shape = new GlacierShape(
       physics.terrain,
@@ -305,12 +318,37 @@ export class IcefallScene {
       textures.stone,
       IcefallScene.LEVEL_SEED,
     );
-    this.triangles = ground.triangles + seracs.triangles + walls.triangles;
     this.scene.add(ground.group, seracs.group, walls.mesh);
     const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
-    this.climbers = new Climbers(this.world, this.trail, this.kit, cloth);
+    const [pemba, climber] = (await heads) ?? [null, null];
+    this.climbers = new Climbers(
+      this.world,
+      this.trail,
+      this.kit,
+      cloth,
+      new FigureMaterial(this.light, textures.fabric, textures.weave),
+      {
+        // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
+        sherpa:
+          pemba === null
+            ? null
+            : {
+                model: pemba,
+                material: new FaceMaterial(this.light, pemba, new Color(0.8, 0.64, 0.52)),
+              },
+        other:
+          climber === null
+            ? null
+            : {
+                model: climber,
+                material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
+              },
+      },
+    );
+    this.triangles =
+      ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);

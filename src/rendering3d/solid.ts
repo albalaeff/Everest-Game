@@ -50,9 +50,9 @@ export class Solid {
     return this.add(new CylinderGeometry(0.5 * taper, 0.5, 1, sides), colour, placing);
   }
 
-  /** A ring lying flat, a unit across, its cord `cord` thick. */
-  ring(colour: number, placing: Placing, cord = 0.1): this {
-    const ring = new TorusGeometry(0.5, cord / 2, 6, 18);
+  /** A ring lying flat, a unit across, its cord `cord` thick, made of `round` segments. */
+  ring(colour: number, placing: Placing, cord = 0.1, round = 18): this {
+    const ring = new TorusGeometry(0.5, cord / 2, 6, round);
     ring.rotateX(Math.PI / 2);
     return this.add(ring, colour, placing);
   }

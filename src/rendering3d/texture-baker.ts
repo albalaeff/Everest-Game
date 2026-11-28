@@ -159,6 +159,55 @@ export class TextureBaker {
     }
   `;
 
+  /** Cloth: the slopes of its creases in red and green, long folds running across the texture as
+   * they run round a sleeve or a leg, softer ones between; the weave of its threads in blue; and
+   * the blotches that wear and dirt leave in alpha. */
+  static readonly FABRIC = /* glsl */ `
+    float creases(vec2 uv) {
+      float wander = fractal(uv, vec2(4.0, 4.0), 3);
+      float folds = fractal(uv + vec2(0.0, wander * 0.08), vec2(5.0, 26.0), 4);
+      float soft = fractal(uv + 0.23, vec2(9.0, 9.0), 3);
+      return folds * 0.75 + soft * 0.25;
+    }
+    vec4 pattern(vec2 uv) {
+      float dx = 1.0 / 1024.0;
+      float here = creases(uv);
+      vec2 slope = vec2(creases(uv + vec2(dx, 0.0)) - here, creases(uv + vec2(0.0, dx)) - here) / dx;
+      vec2 thread = uv * 6.2831853 * 192.0;
+      float weave = 0.5 + 0.5 * sin(thread.x) * sin(thread.y + 1.5707963 * step(0.0, sin(thread.x * 0.5)));
+      float wear = fractal(uv + 0.37, vec2(6.0, 6.0), 5);
+      return vec4(clamp(0.5 - slope * 0.012, 0.0, 1.0), weave, wear);
+    }
+  `;
+
+  /** Woven cloth seen close, as the slopes of its threads: ripstop nylon in red and green, its fine
+   * weave crossed every sixteenth of the texture by a heavier thread, as a down suit's shell is;
+   * and a twill's diagonal ribs in blue and alpha, a softshell's, a pack's cordura's or a strap's
+   * webbing at their own scales. */
+  static readonly WEAVE = /* glsl */ `
+    float ripstop(vec2 uv) {
+      vec2 fine = uv * 96.0 * 6.2831853;
+      float weave = 0.5 + 0.25 * (sin(fine.x) * cos(fine.y * 0.5) + sin(fine.y) * cos(fine.x * 0.5));
+      vec2 cell = fract(uv * 16.0);
+      vec2 near = min(cell, 1.0 - cell);
+      float heavy = max(1.0 - smoothstep(0.0, 0.07, near.x), 1.0 - smoothstep(0.0, 0.07, near.y));
+      return weave * 0.35 + heavy * 0.65;
+    }
+    float twill(vec2 uv) {
+      float rib = fract((uv.x * 2.0 + uv.y) * 128.0);
+      float across = fract(uv.y * 384.0);
+      return smoothstep(0.0, 0.45, rib) * smoothstep(1.0, 0.55, rib) * (0.8 + 0.2 * smoothstep(0.1, 0.5, across));
+    }
+    vec4 pattern(vec2 uv) {
+      float dx = 1.0 / 2048.0;
+      float here = ripstop(uv);
+      vec2 slope = vec2(ripstop(uv + vec2(dx, 0.0)) - here, ripstop(uv + vec2(0.0, dx)) - here) / dx;
+      float ribs = twill(uv);
+      vec2 grain = vec2(twill(uv + vec2(dx, 0.0)) - ribs, twill(uv + vec2(0.0, dx)) - ribs) / dx;
+      return vec4(clamp(0.5 - slope * 0.0012, 0.0, 1.0), clamp(0.5 - grain * 0.0006, 0.0, 1.0));
+    }
+  `;
+
   /** Stone: the moraine's rubble under Base Camp, stones of every size lying against one
    * another. Each stone's rounded top in red and green, its own shade in blue, and the dark gaps
    * between the stones in alpha. */

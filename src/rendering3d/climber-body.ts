@@ -1,0 +1,917 @@
+import { BufferAttribute, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import type { BufferGeometry } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+import { ClimberRig } from "./climber-rig";
+import type { HeadFit } from "./head-model";
+import { Sculpt } from "./sculpt";
+import type { Kind, Look, Point, Quilt } from "./sculpt";
+import { Solid } from "./solid";
+
+/** What a climber wears and carries, as colours: the suit or the jacket and its dark panels,
+ * the trousers, the pack and its trim, the helmet, the boots' gaiters, the gloves, the buff,
+ * the skin and the hair; whether it's a one-piece down suit or a jacket over softshell
+ * trousers; ski goggles or a Sherpa's glacier glasses; and whether the pack is a load
+ * carrier's, tall, a rope coiled on top. */
+export interface Outfit {
+  readonly suit: number;
+  readonly panels: number;
+  readonly legs: number;
+  readonly onePiece: boolean;
+  readonly pack: number;
+  readonly packTrim: number;
+  readonly helmet: number;
+  readonly boots: number;
+  readonly gloves: number;
+  readonly buff: number;
+  readonly skin: number;
+  readonly hair: number;
+  readonly eyewear: "goggles" | "glasses";
+  readonly load: boolean;
+}
+
+/** A climber made into meshes: the body, and for the player's own eyes the head apart, drawn
+ * only into the shadow. */
+export interface Built {
+  readonly body: BufferGeometry;
+  readonly head: BufferGeometry | null;
+  readonly triangles: number;
+}
+
+/**
+ * A climber as people on Everest look, sculpted in code (`Sculpt`) on the rest pose of their
+ * skeleton (`ClimberRig.REST`): a body 1.78 m tall in a down suit, or a down jacket over softshell
+ * trousers, its baffles quilted; gloves with their fingers; double boots with gaiters and
+ * crampons; a harness, its carabiners hanging; a pack on shoulder straps, a Sherpa's a tall load
+ * with a rope coiled on top; a helmet with its lamp, goggles or glacier glasses, and a buff over
+ * the face. The figure is sculpted once for each outfit and each distance, when the level loads.
+ */
+export class ClimberBody {
+  /** The cells the near figure is made of, in metres: the body; the pack, plainer; the hands and
+   * the face, finer; and the far figure's. */
+  static readonly NEAR = 0.018;
+  static readonly PACK = 0.022;
+  static readonly HANDS = 0.013;
+  static readonly FACE_CELL = 0.012;
+  static readonly FAR = 0.034;
+  /** The player: a red down suit and a dark pack (albalaeff's fourth reference, 28 Nov 2026). */
+  static readonly PLAYER: Outfit = {
+    suit: 0xc8321f,
+    panels: 0x1b1c21,
+    legs: 0xc8321f,
+    onePiece: true,
+    pack: 0x3b2f4a,
+    packTrim: 0x1d1a24,
+    helmet: 0xe6e3dc,
+    boots: 0xd8a01f,
+    gloves: 0x1c1d22,
+    buff: 0x1f2026,
+    skin: 0xc4977a,
+    hair: 0x2a221c,
+    eyewear: "goggles",
+    load: false,
+  };
+  /** Pemba: a blue down jacket over black trousers, a tall orange load pack, glacier glasses. */
+  static readonly SHERPA: Outfit = {
+    suit: 0x2c6fcf,
+    panels: 0x15171d,
+    legs: 0x1c1e25,
+    onePiece: false,
+    pack: 0xd0761c,
+    packTrim: 0x2b241f,
+    helmet: 0x2c2f38,
+    boots: 0x34363e,
+    gloves: 0x23242a,
+    buff: 0x6e2232,
+    skin: 0x8a583a,
+    hair: 0x15110e,
+    eyewear: "glasses",
+    load: true,
+  };
+  /** Another climber: a yellow down suit, a dark green pack. */
+  static readonly OTHER: Outfit = {
+    suit: 0xe9b917,
+    panels: 0x1b1c21,
+    legs: 0xe9b917,
+    onePiece: true,
+    pack: 0x34463a,
+    packTrim: 0x1a1d1b,
+    helmet: 0xd9441f,
+    boots: 0xc23b24,
+    gloves: 0x1c1d22,
+    buff: 0x22324d,
+    skin: 0xc4977a,
+    hair: 0x2a221c,
+    eyewear: "goggles",
+    load: false,
+  };
+  /** The parts made apart from the body near, each at its own cell: the face, the gloves and the
+   * pack with what's strapped to it. */
+  private static readonly FACE: readonly string[] = ["head", "helmet", "goggles", "buff"];
+  private static readonly GLOVES: readonly string[] = ["gloveL", "gloveR"];
+  private static readonly PACKED: readonly string[] = ["pack", "packStraps"];
+  private static readonly APART: readonly (readonly string[])[] = [
+    ClimberBody.FACE,
+    ClimberBody.GLOVES,
+    ClimberBody.PACKED,
+  ];
+  /** What the player's own eyes don't see of their body: the head and the neck, drawn only
+   * into the shadow. */
+  private static readonly HEAD: readonly string[] = ["neck", ...ClimberBody.FACE];
+  private static readonly UP: Point = [0, 1, 0];
+  private static readonly STEEL = 0x9ea7b8;
+  private static readonly built = new Map<string, Built>();
+
+  /** `fit`: the measures of the real head it wears (`HeadModel`), or none: a sculpted one. */
+  constructor(
+    private readonly outfit: Outfit,
+    private readonly fit: HeadFit | null = null,
+  ) {}
+
+  /** The climber, near or far; for the player's own eyes, its head apart. */
+  build(detail: "near" | "far", own = false): Built {
+    const { outfit, fit } = this;
+    const key = `${JSON.stringify(outfit)}|${JSON.stringify(fit)}|${detail}|${own}`;
+    const known = ClimberBody.built.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const { sculpt, gear } = ClimberBody.sculpt(outfit, fit);
+    const names = sculpt.names;
+    const hidden = new Set(own ? ClimberBody.HEAD : []);
+    const shown = (parts: readonly string[]): string[] =>
+      parts.filter((name) => names.includes(name) && !hidden.has(name));
+    const groups =
+      detail === "far"
+        ? [{ cell: ClimberBody.FAR, parts: shown(names), soft: 0.016 }]
+        : [
+            {
+              cell: ClimberBody.NEAR,
+              parts: shown(
+                names.filter((name) => !ClimberBody.APART.some((apart) => apart.includes(name))),
+              ),
+              soft: 0.012,
+            },
+            { cell: ClimberBody.PACK, parts: shown(ClimberBody.PACKED), soft: 0.012 },
+            { cell: ClimberBody.HANDS, parts: shown(ClimberBody.GLOVES), soft: 0.008 },
+            { cell: ClimberBody.FACE_CELL, parts: shown(ClimberBody.FACE), soft: 0.008 },
+          ];
+    const pieces: BufferGeometry[] = groups
+      .filter(({ parts }) => parts.length > 0)
+      .map(({ cell, parts, soft }) => sculpt.mesh(cell, { parts, soft }).geometry);
+    for (const { geometry, head, small } of gear) {
+      if ((!own || !head) && (detail === "near" || !small)) {
+        pieces.push(geometry);
+      }
+    }
+    const body = ClimberBody.merged(pieces);
+    let head: BufferGeometry | null = null;
+    if (own) {
+      head = ClimberBody.merged([
+        sculpt.mesh(ClimberBody.NEAR * 1.5, {
+          parts: ClimberBody.HEAD.filter((name) => names.includes(name)),
+        }).geometry,
+        ...gear.filter((piece) => piece.head).map(({ geometry }) => geometry),
+      ]);
+    }
+    const index = body.getIndex();
+    const made: Built = {
+      body,
+      head,
+      triangles: (index?.count ?? body.getAttribute("position").count) / 3,
+    };
+    ClimberBody.built.set(key, made);
+    return made;
+  }
+
+  /** One geometry of several. */
+  private static merged(pieces: readonly BufferGeometry[]): BufferGeometry {
+    return mergeGeometries([...pieces]);
+  }
+
+  /** The outfit's sculpt, and its rigid gear: steel and hardware, each piece on one bone. */
+  private static sculpt(
+    outfit: Outfit,
+    fit: HeadFit | null,
+  ): {
+    readonly sculpt: Sculpt;
+    readonly gear: readonly {
+      readonly geometry: BufferGeometry;
+      readonly head: boolean;
+      readonly small: boolean;
+    }[];
+  } {
+    const rig = ClimberRig.rest();
+    const B = ClimberRig.BONES;
+    const real = fit !== null;
+    const scratch = new Vector3();
+    /** A point given in a bone's own frame, in the rest pose. */
+    const p = (bone: number, x: number, y: number, z: number): Point => {
+      rig.from(bone, x, y, z, scratch);
+      return [scratch.x, scratch.y, scratch.z];
+    };
+    /** A direction given in a bone's own frame, in the rest pose. */
+    const dir = (bone: number, x: number, y: number, z: number): Point => {
+      scratch.set(x, y, z).applyQuaternion(rig.turns[bone] ?? new Quaternion());
+      return [scratch.x, scratch.y, scratch.z];
+    };
+    const turned = (bone: number, pitch = 0, yaw = 0, roll = 0): Quaternion =>
+      (rig.turns[bone]?.clone() ?? new Quaternion()).multiply(
+        new Quaternion().setFromEuler(new Euler(pitch, yaw, roll)),
+      );
+    const { UP } = ClimberBody;
+    const sculpt = new Sculpt();
+
+    const suit: Look = { colour: outfit.suit, kind: "nylon" };
+    const panels: Look = { colour: outfit.panels, kind: "softshell" };
+    const legs: Look = { colour: outfit.legs, kind: outfit.onePiece ? "nylon" : "softshell" };
+    const strap: Look = { colour: 0x16171c, kind: "webbing" };
+    const down: Quilt = { pitch: 0.085, depth: 0.0038 };
+    const sleeve: Quilt = { pitch: 0.068, depth: 0.0034 };
+    const legQuilt: Quilt | undefined = outfit.onePiece
+      ? { pitch: 0.075, depth: 0.0034 }
+      : undefined;
+    const quilted = (quilt: Quilt | undefined): { readonly quilt?: Quilt } =>
+      quilt === undefined ? {} : { quilt };
+
+    // The trunk: hips and seat, belly, ribs, and the shoulders' tops, each moving with its bones.
+    const seat = outfit.onePiece ? suit : legs;
+    sculpt
+      .part("trunk", 0.045)
+      .ellipsoid(
+        p(B.pelvis, 0, -0.035, 0.012),
+        [0.178, 0.125, 0.145],
+        seat,
+        B.pelvis,
+        quilted(legQuilt),
+      )
+      .ellipsoid(p(B.pelvis, -0.068, -0.075, 0.062), [0.088, 0.095, 0.085], seat, [
+        [B.pelvis, 0.7],
+        [B.thighL, 0.3],
+      ])
+      .ellipsoid(p(B.pelvis, 0.068, -0.075, 0.062), [0.088, 0.095, 0.085], seat, [
+        [B.pelvis, 0.7],
+        [B.thighR, 0.3],
+      ])
+      .ellipsoid(
+        p(B.spine, 0, 0, -0.004),
+        [0.172, 0.125, 0.14],
+        suit,
+        [
+          [B.spine, 0.8],
+          [B.pelvis, 0.2],
+        ],
+        {
+          quilt: down,
+        },
+      )
+      .ellipsoid(p(B.chest, 0, 0, 0), [0.19, 0.155, 0.143], suit, B.chest, { quilt: down })
+      .ellipsoid(
+        p(B.chest, -0.085, 0.112, 0.012),
+        [0.125, 0.085, 0.122],
+        suit,
+        [
+          [B.chest, 0.55],
+          [B.clavicleL, 0.45],
+        ],
+        {
+          quilt: down,
+        },
+      )
+      .ellipsoid(
+        p(B.chest, 0.085, 0.112, 0.012),
+        [0.125, 0.085, 0.122],
+        suit,
+        [
+          [B.chest, 0.55],
+          [B.clavicleR, 0.45],
+        ],
+        {
+          quilt: down,
+        },
+      );
+    if (!outfit.onePiece) {
+      // The jacket over the hips, its hem just under the harness: below it, the trousers.
+      sculpt
+        .part("hem")
+        .band(
+          "trunk",
+          0.005,
+          [{ at: p(B.pelvis, 0, 0.0975, 0), normal: UP, half: 0.1025 }],
+          suit,
+          B.pelvis,
+        );
+    }
+
+    // The neck in its buff, the suit's collar standing round it and its hood rolled behind.
+    const buff: Look = { colour: outfit.buff, kind: "softshell" };
+    sculpt
+      .part("neck", 0.02)
+      .cone(
+        p(B.neck, 0, -0.04, 0.004),
+        p(B.neck, 0, 0.095, -0.012),
+        real ? 0.066 : 0.058,
+        real ? 0.06 : 0.052,
+        buff,
+        [
+          [B.neck, 0.75],
+          [B.head, 0.25],
+        ],
+      );
+    sculpt.join("neck", "trunk", p(B.neck, 0, -0.02, 0), 0.1, 0.05);
+    sculpt
+      .part("collar", 0.01)
+      .cylinder(p(B.neck, 0, -0.05, 0.006), p(B.neck, 0, 0.05, -0.002), 0.09, 0.082, 0.014, suit, [
+        [B.chest, 0.5],
+        [B.neck, 0.5],
+      ])
+      .cylinder(
+        p(B.neck, 0, -0.03, 0.004),
+        p(B.neck, 0, 0.2, -0.006),
+        0.066,
+        0.066,
+        0.004,
+        suit,
+        B.neck,
+        {
+          carve: true,
+        },
+      );
+    sculpt.part("hood").ellipsoid(
+      p(B.neck, 0, 0.025, 0.088),
+      [0.112, 0.062, 0.058],
+      suit,
+      [
+        [B.chest, 0.6],
+        [B.neck, 0.4],
+      ],
+      {
+        turn: turned(B.neck, -0.35),
+        quilt: { pitch: 0.05, depth: 0.003 },
+      },
+    );
+
+    for (const left of [true, false]) {
+      const out = left ? -1 : 1;
+      const clavicle = left ? B.clavicleL : B.clavicleR;
+      const upper = left ? B.upperArmL : B.upperArmR;
+      const fore = left ? B.forearmL : B.forearmR;
+      const hand = left ? B.handL : B.handR;
+      const thigh = left ? B.thighL : B.thighR;
+      const shin = left ? B.shinL : B.shinR;
+      const foot = left ? B.footL : B.footR;
+      const arm = left ? "armL" : "armR";
+      const leg = left ? "legL" : "legR";
+
+      // The sleeve, quilted, from the shoulder down to the cuff.
+      sculpt
+        .part(arm, 0.03)
+        .ball(p(upper, 0, 0.012, 0), 0.083, suit, [
+          [upper, 0.6],
+          [clavicle, 0.4],
+        ])
+        .cone(p(upper, 0, 0, 0), p(upper, 0, -0.29, 0), 0.077, 0.066, suit, upper, {
+          quilt: sleeve,
+        })
+        .ball(p(fore, 0, 0, 0), 0.064, suit, [
+          [upper, 0.5],
+          [fore, 0.5],
+        ])
+        .cone(p(fore, 0, 0, 0), p(fore, 0, -0.2, 0), 0.064, 0.057, suit, fore, { quilt: sleeve });
+      sculpt.join(arm, "trunk", p(clavicle, out * 0.13, -0.015, 0.02), 0.13, 0.075);
+      if (outfit.onePiece) {
+        sculpt
+          .part(left ? "yokeL" : "yokeR")
+          .band(
+            arm,
+            0.003,
+            [{ at: p(upper, 0, 0.01, 0), normal: dir(upper, 0, 1, 0), half: 0.055 }],
+            panels,
+            [
+              [upper, 0.6],
+              [clavicle, 0.4],
+            ],
+          );
+      }
+
+      // The glove: its gauntlet over the cuff, the hand, four fingers bent to grip and the
+      // thumb, the palm's leather. The palm faces the body.
+      const glove: Look = { colour: outfit.gloves, kind: "softshell" };
+      const palm: Look = { colour: 0x3a2b22, kind: "rubber" };
+      const turn = rig.turns[hand];
+      const gloved = sculpt
+        .part(left ? "gloveL" : "gloveR", 0.012)
+        .cylinder(p(fore, 0, -0.19, 0), p(hand, 0, -0.008, 0), 0.054, 0.047, 0.01, glove, [
+          [fore, 0.6],
+          [hand, 0.4],
+        ])
+        .box(
+          p(hand, 0, -0.06, -0.004),
+          [0.022, 0.044, 0.041],
+          0.018,
+          glove,
+          hand,
+          turn === undefined ? {} : { turn },
+        )
+        .box(
+          p(hand, -out * 0.018, -0.062, -0.002),
+          [0.006, 0.037, 0.035],
+          0.005,
+          palm,
+          hand,
+          turn === undefined ? {} : { turn },
+        );
+      for (const [finger, across] of [-0.031, -0.0105, 0.0105, 0.031].entries()) {
+        const length = [0.95, 1, 0.97, 0.84][finger] ?? 1;
+        const knuckle = p(hand, -out * 0.004, -0.094, across * 0.9);
+        const middle = p(hand, -out * 0.017, -0.094 - 0.034 * length, across * 0.9);
+        const tip = p(hand, -out * 0.033, -0.094 - 0.054 * length, across * 0.85);
+        gloved
+          .cone(knuckle, middle, 0.0112, 0.0105, glove, hand)
+          .cone(middle, tip, 0.0105, 0.0098, glove, hand);
+      }
+      gloved
+        .cone(
+          p(hand, -out * 0.011, -0.034, -0.032),
+          p(hand, -out * 0.027, -0.066, -0.05),
+          0.0135,
+          0.012,
+          glove,
+          hand,
+        )
+        .cone(
+          p(hand, -out * 0.027, -0.066, -0.05),
+          p(hand, -out * 0.038, -0.088, -0.045),
+          0.012,
+          0.011,
+          glove,
+          hand,
+        );
+
+      // The leg, quilted in a down suit, plain in softshell trousers, with its knee.
+      sculpt
+        .part(leg, 0.03)
+        .cone(
+          p(thigh, 0, 0.07, 0),
+          p(thigh, 0, -ClimberRig.THIGH, 0),
+          0.099,
+          0.073,
+          legs,
+          thigh,
+          quilted(legQuilt),
+        )
+        .ball(p(shin, 0, 0, 0), 0.072, legs, [
+          [thigh, 0.5],
+          [shin, 0.5],
+        ])
+        .cone(p(shin, 0, 0, 0), p(shin, 0, -0.25, 0), 0.07, 0.065, legs, shin, quilted(legQuilt));
+      sculpt.join(leg, "trunk", p(B.pelvis, out * 0.1, -0.07, 0.01), 0.16, 0.06);
+      if (outfit.onePiece) {
+        sculpt.part(left ? "kneeL" : "kneeR").band(
+          leg,
+          0.0035,
+          [
+            { at: p(shin, 0, 0, 0), normal: dir(shin, 0, 1, 0), half: 0.08 },
+            { at: p(shin, 0, 0, 0.07), normal: dir(shin, 0, 0, 1), half: 0.07 },
+          ],
+          panels,
+          [
+            [thigh, 0.5],
+            [shin, 0.5],
+          ],
+        );
+      }
+
+      // The double boot: its gaiter to mid-shin, the shell, the rubber rand and the sole.
+      const gaiter: Look = { colour: outfit.boots, kind: "softshell" };
+      const rubber: Look = { colour: 0x17171b, kind: "rubber" };
+      const trim: Look = { colour: 0x1c1d22, kind: "softshell" };
+      const footTurn = rig.turns[foot];
+      const flat = footTurn === undefined ? {} : { turn: footTurn };
+      sculpt
+        .part(left ? "bootL" : "bootR", 0.016)
+        .cylinder(
+          p(shin, 0, -0.21, 0.003),
+          p(shin, 0, -0.4, 0.002),
+          0.071,
+          0.068,
+          0.012,
+          gaiter,
+          shin,
+        )
+        .cylinder(
+          p(shin, 0, -0.2, 0.003),
+          p(shin, 0, -0.224, 0.003),
+          0.075,
+          0.075,
+          0.006,
+          trim,
+          shin,
+        )
+        .ball(p(foot, 0, 0.012, 0.006), 0.07, gaiter, [
+          [foot, 0.5],
+          [shin, 0.5],
+        ])
+        .box(p(foot, 0, -0.028, -0.043), [0.058, 0.055, 0.148], 0.05, gaiter, foot, flat)
+        .box(p(foot, 0, -0.068, -0.044), [0.0605, 0.022, 0.1535], 0.02, rubber, foot, flat)
+        .box(p(foot, 0, -0.088, -0.044), [0.062, 0.012, 0.158], 0.008, rubber, foot, flat);
+    }
+
+    // The harness: its waist belt and leg loops.
+    const webbing: Look = { colour: 0x4b5568, kind: "webbing" };
+    const harness = sculpt
+      .part("harness")
+      .band(
+        "trunk",
+        0.011,
+        [{ at: p(B.pelvis, 0, 0.008, 0), normal: UP, half: 0.024 }],
+        webbing,
+        B.pelvis,
+      );
+    for (const left of [true, false]) {
+      const thigh = left ? B.thighL : B.thighR;
+      harness.band(
+        left ? "legL" : "legR",
+        0.01,
+        [{ at: p(thigh, 0, -0.095, 0), normal: dir(thigh, 0, 1, 0), half: 0.017 }],
+        webbing,
+        thigh,
+      );
+    }
+
+    // The pack, its lid and pocket, the padded back, the straps round it; a Sherpa's is a tall
+    // load with a rope coiled on top.
+    const P = B.pack;
+    const packLook: Look = { colour: outfit.pack, kind: "softshell" };
+    const trimLook: Look = { colour: outfit.packTrim, kind: "softshell" };
+    const pocket: Look = { colour: ClimberBody.darker(outfit.pack, 0.78), kind: "softshell" };
+    const pack = sculpt.part("pack", 0.02);
+    const back = outfit.load ? 0.43 : 0.39;
+    if (outfit.load) {
+      pack
+        .box(p(P, 0, 0.05, 0.305), [0.17, 0.33, 0.125], 0.08, packLook, P)
+        .ellipsoid(p(P, 0, 0.385, 0.31), [0.165, 0.06, 0.135], trimLook, P)
+        .box(p(P, 0, -0.07, 0.43), [0.12, 0.15, 0.022], 0.02, pocket, P);
+    } else {
+      pack
+        .box(p(P, 0, -0.01, 0.285), [0.15, 0.26, 0.105], 0.07, packLook, P)
+        .ellipsoid(p(P, 0, 0.245, 0.29), [0.152, 0.058, 0.122], trimLook, P)
+        .box(p(P, 0, -0.08, 0.385), [0.105, 0.13, 0.02], 0.02, pocket, P);
+    }
+    pack.box(p(P, 0, -0.02, 0.172), [0.12, 0.22, 0.022], 0.02, strap, P);
+    sculpt
+      .part("packStraps")
+      .band("pack", 0.006, [{ at: p(P, 0, 0.09, 0), normal: UP, half: 0.011 }], strap, P)
+      .band("pack", 0.006, [{ at: p(P, 0, -0.12, 0), normal: UP, half: 0.011 }], strap, P);
+    // Its shoulder straps over the suit, the strap across the chest and the hip belt.
+    const carry = sculpt.part("carry");
+    for (const out of [-1, 1]) {
+      carry.band(
+        "trunk",
+        0.016,
+        [
+          { at: p(B.chest, out * 0.098, 0, 0), normal: [1, 0, 0], half: 0.027 },
+          { at: p(B.chest, 0, 0.06, 0), normal: UP, half: 0.18 },
+        ],
+        strap,
+        [
+          [B.chest, 0.75],
+          [out < 0 ? B.clavicleL : B.clavicleR, 0.25],
+        ],
+      );
+    }
+    carry
+      .band(
+        "trunk",
+        0.012,
+        [
+          { at: p(B.chest, 0, 0.085, 0), normal: UP, half: 0.009 },
+          { at: p(B.chest, 0, 0, -0.2), normal: [0, 0, 1], half: 0.12 },
+          { at: p(B.chest, 0, 0, 0), normal: [1, 0, 0], half: 0.1 },
+        ],
+        strap,
+        B.chest,
+      )
+      .band(
+        "trunk",
+        0.018,
+        [{ at: p(B.pelvis, 0, 0.082, 0), normal: UP, half: 0.022 }],
+        trimLook,
+        B.pelvis,
+      );
+
+    // The head: a real one (`HeadModel`), drawn apart, or else sculpted: the skull under its cap
+    // or hair, the face, the ears. Over it the helmet with its vents, goggles or glacier glasses,
+    // and the buff, over the mouth or pulled down round the neck when the face is a real one.
+    const H = B.head;
+    const skin: Look = { colour: outfit.skin, kind: "skin" };
+    const hair: Look = { colour: outfit.hair, kind: "softshell" };
+    if (!real) {
+      sculpt
+        .part("head", 0.02)
+        .ellipsoid(p(H, 0, 0.1, 0.004), [0.077, 0.104, 0.096], hair, H)
+        .ellipsoid(p(H, 0, 0.042, -0.048), [0.061, 0.058, 0.06], skin, H)
+        .ellipsoid(p(H, 0, 0.122, -0.079), [0.066, 0.024, 0.026], skin, H)
+        .ball(p(H, -0.042, 0.078, -0.07), 0.028, skin, H)
+        .ball(p(H, 0.042, 0.078, -0.07), 0.028, skin, H)
+        .cone(p(H, 0, 0.112, -0.093), p(H, 0, 0.078, -0.115), 0.0105, 0.0135, skin, H)
+        .ellipsoid(p(H, -0.078, 0.092, 0.004), [0.012, 0.03, 0.02], skin, H)
+        .ellipsoid(p(H, 0.078, 0.092, 0.004), [0.012, 0.03, 0.02], skin, H);
+    }
+    const [eyeX, eyeY, eyeZ] = fit?.eyes ?? [-0.032, 0.114, -0.088];
+    const crown = eyeY + 0.03;
+    const brow = eyeZ - 0.03;
+    const shell: Look = { colour: outfit.helmet, kind: "plastic" };
+    // The helmet: a smooth shell over the head cut off at its rim, which is rounded and runs
+    // higher over the brow than at the nape.
+    const dome: Point = fit === null ? [0, 0.143, -0.004] : [0, crown, (fit.max[2] + brow) / 2];
+    const domeRadii: Point =
+      fit === null
+        ? [0.106, 0.092, 0.128]
+        : [0.112, Math.max(fit.max[1] - crown + 0.022, 0.1), (fit.max[2] - brow) / 2 + 0.02];
+    sculpt.part("helmetForm", 0, true).ellipsoid(p(H, ...dome), domeRadii, shell, H);
+    const helmet = sculpt
+      .part("helmet", 0.01)
+      .band(
+        "helmetForm",
+        0,
+        [{ at: p(H, 0, 0.2121, 0.0573), normal: dir(H, 0, 0.9654, 0.2607), half: 0.1183 }],
+        shell,
+        H,
+        0.03,
+      );
+    for (const across of [-0.034, 0, 0.034]) {
+      helmet.box(
+        p(H, across, fit === null ? 0.236 : fit.max[1] + 0.028, 0),
+        [0.0065, 0.015, 0.05],
+        0.004,
+        shell,
+        H,
+        { carve: true },
+      );
+    }
+    // Goggles' strap round the helmet; the goggles and the glasses themselves are rigid gear.
+    const goggles = outfit.eyewear === "goggles";
+    if (goggles) {
+      sculpt
+        .part("goggles", 0.004)
+        .band(
+          "helmet",
+          0.004,
+          [{ at: p(H, 0, eyeY + 0.008, 0), normal: UP, half: 0.013 }],
+          { colour: 0x2a2c34, kind: "webbing" },
+          H,
+        );
+    }
+    if (real) {
+      sculpt
+        .part("buff", 0.006)
+        .band("neck", 0.011, [{ at: p(B.neck, 0, 0.03, 0), normal: UP, half: 0.065 }], buff, [
+          [B.neck, 0.75],
+          [B.head, 0.25],
+        ]);
+    } else {
+      sculpt
+        .part("buff", 0.006)
+        .band(
+          "head",
+          0.007,
+          [{ at: p(H, 0, goggles ? 0.045 : 0.032, 0), normal: UP, half: goggles ? 0.055 : 0.045 }],
+          buff,
+          H,
+        );
+    }
+
+    // The rigid gear: crampons, the harness's hardware, the axe on the pack, the headlamp.
+    const gear: { geometry: BufferGeometry; head: boolean; small: boolean }[] = [];
+    const rigid = (solid: Solid, bone: number, kind: Kind, head = false, small = true): void => {
+      gear.push({ geometry: ClimberBody.rigid(solid, bone, kind, rig, sculpt), head, small });
+    };
+    const { STEEL } = ClimberBody;
+    for (const foot of [B.footL, B.footR]) {
+      const crampon = new Solid()
+        .box(STEEL, { at: [-0.046, -0.104, -0.045], size: [0.008, 0.007, 0.27] })
+        .box(STEEL, { at: [0.046, -0.104, -0.045], size: [0.008, 0.007, 0.27] })
+        .box(STEEL, { at: [0, -0.104, -0.02], size: [0.1, 0.005, 0.012] })
+        .box(STEEL, { at: [0, -0.072, -0.196], size: [0.11, 0.006, 0.008], turn: [0.6, 0, 0] })
+        .box(STEEL, { at: [0, -0.07, 0.1], size: [0.075, 0.032, 0.006] });
+      for (const along of [-0.175, -0.125, -0.05, 0.035, 0.085]) {
+        for (const across of [-0.046, 0.046]) {
+          crampon.tube(
+            STEEL,
+            { at: [across, -0.119, along], size: [0.009, 0.03, 0.006], turn: [Math.PI, 0, 0] },
+            0.15,
+            4,
+          );
+        }
+      }
+      for (const across of [-0.02, 0.02]) {
+        crampon.tube(
+          STEEL,
+          {
+            at: [across, -0.108, -0.214],
+            size: [0.008, 0.045, 0.006],
+            turn: [-Math.PI / 2 - 0.35, 0, 0],
+          },
+          0.15,
+          4,
+        );
+      }
+      rigid(crampon, foot, "metal");
+      rigid(
+        new Solid().ring(0x1d1e24, { at: [0, 0.03, -0.004], size: [0.152, 1, 0.162] }, 0.016),
+        foot,
+        "webbing",
+      );
+    }
+    const hardware = new Solid().ring(
+      0xb3261e,
+      { at: [0, -0.058, -0.168], size: [0.064, 0.06, 0.064], turn: [0, 0, Math.PI / 2] },
+      0.25,
+    );
+    rigid(hardware, B.pelvis, "webbing");
+    const carabiners = new Solid().ring(
+      0xc9a43a,
+      { at: [0, -0.1, -0.172], size: [0.034, 0.034, 0.062], turn: [Math.PI / 2, 0, 0] },
+      0.3,
+    );
+    const colours = [0xc9a43a, 0x3a6fc9, 0xb83a3a, 0x8a8f99, 0x3ab06a, 0x8a8f99];
+    for (const [index, [across, along]] of (
+      [
+        [-0.19, -0.075],
+        [-0.2, -0.015],
+        [-0.192, 0.05],
+        [0.19, -0.075],
+        [0.2, -0.015],
+        [0.192, 0.05],
+      ] as const
+    ).entries()) {
+      carabiners.ring(
+        colours[index] ?? STEEL,
+        { at: [across, -0.045, along], size: [0.034, 0.034, 0.06], turn: [Math.PI / 2, 0, 0] },
+        0.3,
+      );
+    }
+    rigid(carabiners, B.pelvis, "metal");
+    const axe = new Solid()
+      .tube(0x2f4f86, { at: [-0.09, 0.03, back], size: [0.022, 0.52, 0.026] })
+      .box(0x5d6470, { at: [-0.09, -0.24, back], size: [0.2, 0.024, 0.016] })
+      .box(0x5d6470, { at: [-0.18, -0.252, back], size: [0.03, 0.026, 0.016], turn: [0, 0, 0.5] })
+      .tube(STEEL, { at: [-0.09, 0.31, back], size: [0.018, 0.05, 0.018] }, 0.2, 6);
+    rigid(axe, P, "metal", false, false);
+    if (outfit.load) {
+      // The rope coiled on the load: its loops stacked, two turns of it round them.
+      const coil = new Solid();
+      for (let layer = 0; layer < 6; layer += 1) {
+        const across = 0.255 - 0.008 * layer;
+        coil.ring(
+          0xb8352a,
+          {
+            at: [0.004 * (layer % 2), 0.447 + 0.017 * layer, 0.31 - 0.003 * layer],
+            size: [across, across, across * 0.96],
+          },
+          0.1,
+          32,
+        );
+      }
+      for (const across of [-0.08, 0.08]) {
+        coil.ring(
+          0x9e2c23,
+          { at: [across, 0.49, 0.31], size: [0.08, 0.08, 0.12], turn: [0, 0, Math.PI / 2] },
+          0.2,
+          20,
+        );
+      }
+      rigid(coil, P, "rope", false, false);
+    }
+    // Over the eyes: ski goggles, a curved lens in its black foam frame; or glacier glasses,
+    // two dark round lenses in their frames with leather shields at the sides and arms to the
+    // ears.
+    const frames = new Solid();
+    const lenses = new Solid();
+    if (goggles) {
+      frames.ball(
+        0x1b1c20,
+        { at: [0, eyeY + 0.006, eyeZ - 0.004], size: [0.079, 0.026, 0.026] },
+        32,
+      );
+      lenses.ball(
+        0x5a3f22,
+        { at: [0, eyeY + 0.006, eyeZ - 0.01], size: [0.073, 0.021, 0.027] },
+        32,
+      );
+    } else {
+      const across = Math.abs(eyeX);
+      for (const out of [-1, 1]) {
+        const at: [number, number, number] = [out * across, eyeY + 0.001, eyeZ - 0.025];
+        const yaw = -out * 0.28;
+        frames.ball(
+          0x17181c,
+          { at: [at[0], at[1], at[2] + 0.002], size: [0.0285, 0.0205, 0.006], turn: [0, yaw, 0] },
+          24,
+        );
+        lenses.ball(0x101216, { at, size: [0.026, 0.0185, 0.0065], turn: [0, yaw, 0] }, 24);
+        // The arm back to the ear, and the side shield.
+        const from: [number, number, number] = [out * (across + 0.026), eyeY + 0.004, eyeZ - 0.016];
+        const to: [number, number, number] = [out * (across + 0.044), eyeY - 0.002, eyeZ + 0.085];
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        frames
+          .box(0x17181c, {
+            at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+            size: [0.003, 0.0045, length],
+            turn: [0, Math.atan2(to[0] - from[0], to[2] - from[2]), 0],
+          })
+          .box(0x2a2420, {
+            at: [out * (across + 0.03), eyeY + 0.001, eyeZ - 0.003],
+            size: [0.003, 0.022, 0.024],
+            turn: [0, out * 0.35, 0],
+          });
+      }
+      frames.box(0x17181c, { at: [0, eyeY + 0.006, eyeZ - 0.029], size: [0.014, 0.004, 0.004] });
+    }
+    rigid(frames, H, "plastic", true);
+    rigid(lenses, H, "lens", true);
+    // The headlamp on the helmet's front, tipped with its slope.
+    const rise = 0.045;
+    const lampY = dome[1] + rise;
+    const lampZ = dome[2] - domeRadii[2] * Math.sqrt(1 - (rise / domeRadii[1]) ** 2) - 0.012;
+    const tip = Math.atan2(rise * domeRadii[2], domeRadii[1] * domeRadii[1]);
+    const lamp = new Solid().box(0x24262c, {
+      at: [0, lampY, lampZ],
+      size: [0.05, 0.032, 0.024],
+      turn: [tip, 0, 0],
+    });
+    rigid(lamp, H, "plastic", true);
+    rigid(
+      new Solid().tube(
+        0x2c3138,
+        {
+          at: [0, lampY, lampZ - 0.0125],
+          size: [0.019, 0.004, 0.019],
+          turn: [Math.PI / 2 + tip, 0, 0],
+        },
+        1,
+        16,
+      ),
+      H,
+      "lens",
+      true,
+    );
+    return { sculpt, gear };
+  }
+
+  /** A colour a shade darker. */
+  private static darker(colour: number, by: number): number {
+    const r = Math.round(((colour >> 16) & 255) * by);
+    const g = Math.round(((colour >> 8) & 255) * by);
+    const b = Math.round((colour & 255) * by);
+    return (r << 16) | (g << 8) | b;
+  }
+
+  /** A rigid piece of gear on one bone: built in the bone's frame, put in the rest pose, its
+   * points shaded by the sculpt round them. */
+  private static rigid(
+    solid: Solid,
+    bone: number,
+    kind: Kind,
+    rig: ClimberRig,
+    sculpt: Sculpt,
+  ): BufferGeometry {
+    const geometry = solid.build();
+    const place = rig.places[bone] ?? new Vector3();
+    const turn = rig.turns[bone] ?? new Quaternion();
+    geometry.applyMatrix4(new Matrix4().compose(place, turn, new Vector3(1, 1, 1)));
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const { count } = position;
+    const open = new Float32Array(count);
+    for (let point = 0; point < count; point += 1) {
+      open[point] = sculpt.openness(
+        position.getX(point),
+        position.getY(point),
+        position.getZ(point),
+        normal.getX(point),
+        normal.getY(point),
+        normal.getZ(point),
+      );
+    }
+    const bones = new Uint16Array(count * 4);
+    const shares = new Float32Array(count * 4);
+    for (let point = 0; point < count; point += 1) {
+      bones[4 * point] = bone;
+      shares[4 * point] = 1;
+    }
+    const stuff = Sculpt.KINDS.indexOf(kind);
+    geometry.setAttribute("aColor2", geometry.getAttribute("aColor").clone());
+    geometry.setAttribute("aKind", new BufferAttribute(new Float32Array(count).fill(stuff), 1));
+    geometry.setAttribute("aKind2", new BufferAttribute(new Float32Array(count).fill(stuff), 1));
+    geometry.setAttribute(
+      "aSide",
+      new BufferAttribute(new Float32Array(count).fill(-Sculpt.SIDE), 1),
+    );
+    geometry.setAttribute("aOcclusion", new BufferAttribute(open, 1));
+    geometry.setAttribute("skinIndex", new BufferAttribute(bones, 4));
+    geometry.setAttribute("skinWeight", new BufferAttribute(shares, 4));
+    return geometry;
+  }
+}
