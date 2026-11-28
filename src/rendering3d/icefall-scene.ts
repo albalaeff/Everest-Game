@@ -17,6 +17,7 @@ import { SceneLight } from "./scene-light";
 import { SeracField } from "./serac-field";
 import { Sharpness } from "./sharpness";
 import { SkyDome } from "./sky-dome";
+import { SkyShare } from "./sky-share";
 import { SunShadows } from "./sun-shadows";
 import { TextureBaker } from "./texture-baker";
 import { Trail } from "./trail";
@@ -280,6 +281,7 @@ export class IcefallScene {
       snow: baker.bake(TextureBaker.SNOW),
       ice: baker.bake(TextureBaker.ICE),
       stone: baker.bake(TextureBaker.STONE),
+      tracks: baker.bake(TextureBaker.TRACKS, 512),
     };
     const shape = new GlacierShape(
       physics.terrain,
@@ -289,13 +291,13 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
     );
     const material = new GroundMaterial(this.light, textures);
-    const ground = new GlacierGround(shape, material);
     const seracs = new SeracField(
       shape,
       material,
       IcefallScene.LEVEL_SEED,
       this.quality.name !== "low",
     );
+    const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
     const walls = new ValleyWalls(
       shape,
       this.light,
@@ -305,12 +307,12 @@ export class IcefallScene {
     );
     this.triangles = ground.triangles + seracs.triangles + walls.triangles;
     this.scene.add(ground.group, seracs.group, walls.mesh);
-    const cloth = new KitMaterial(this.light, 0.07, 10);
+    const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
     this.climbers = new Climbers(this.world, this.trail, this.kit, cloth);
     this.scene.add(this.kit.group, this.climbers.group);
-    this.sky = new SkyDome(this.light);
+    this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
   }
