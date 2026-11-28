@@ -80,7 +80,8 @@ A page served on this machine finds the room server on its own host; `npm run ro
 - **Looking:** a click on the picture takes hold of the mouse, which then turns the head (Esc lets it go); looking down shows your own body. `A` and `D` turn the head too.
 - **Walking:** `W` goes forward, the way you look along the route, onto the ladders and up them; `S` goes back. The other keys are the 2D game's.
 - **Tools:** a click swings the ice axe into the ice in front of you, as high as you look; looking down at your boots, it's the crampons.
-- **How fast it draws:** the test machine is a laptop with Intel UHD graphics at 1920×1080, and the game holds 60 frames a second there. `#slope`'s `data-triangles` says how much the level asks of a graphics card, and `[Graphics]` sets the budget of pixels; a picture whose frames run long is drawn softer by itself ([docs/conventions/rendering-3d.md](docs/conventions/rendering-3d.md)). To measure a change, start Chromium with `--disable-gpu-vsync --disable-frame-rate-limit` and count the frames `requestAnimationFrame` gets in a few seconds: without the screen's 60 a second holding it back, that is what the card can do.
+- **How fast it draws:** the test machine is a laptop with Intel UHD graphics at 1920×1080, and the game holds 60 frames a second there. `#slope`'s `data-triangles` says how much the level asks of a graphics card, and `[Graphics]` sets the budget of pixels; a picture whose frames run long is drawn softer by itself ([docs/conventions/rendering-3d.md](docs/conventions/rendering-3d.md)).
+- **Measuring a change:** [scripts/frame-times.js](scripts/frame-times.js), run in the page of a climb set off with `?3d&god` (Chrome DevTools' `evaluate_script` with `sourcePath`, or pasted into the console and called), takes the climber to Base Camp at night, the maze by day, the big crevasse, the Upper Icefall and Camp 1, and looks down there. At each place it times the frames for 4 seconds, with the screen's 60 a second left on. It gives the median and worst frame, the late ones, and how long the page's code and the graphics card took of each frame. The card's time comes from WebGL's timer query, which costs the frame nothing, and is what a change adds to. A PR states those before and after, on a page just opened each time: a picture that drew softer after long frames (`sharpness` in the result) has fewer pixels to draw. Not a DevTools trace: it takes a screenshot every frame, and under one the same page's frames ran a median of 16.9 ms and at worst 29.9 ms, against 16.7 and 17.5 timed in the page (#323).
 - **A script** has `window.everest.look(yaw, pitch)`, the head's turn in radians, left of up the valley and up from level.
 
 ## Agents
@@ -225,13 +226,36 @@ agent-manager.toml). For the same reason `scripts/github.py` prints it little:
 and `close` say what they did in a line or a few, and `show <n> --new` prints only the
 comments since Claude's last. And an agent is offered only what it can use: Claude
 Code's tools for files and commands (`Agent.TOOLS` in `scripts/agent_manager.py`), the
-project's settings and hooks, none of yours (`--setting-sources project,local`), no MCP
-server, and the web (`WebSearch`, `WebFetch`) only for the sites `.claude/settings.json`
-names: the knowledge base's sources. No Skill tool, PowerShell or auto-memory either:
+project's settings and hooks, none of yours (`--setting-sources project,local`), one MCP
+server, the game's browser (below), none of yours either (`--strict-mcp-config`), and the
+web (`WebSearch`, `WebFetch`) only for the sites `.claude/settings.json` names: the
+knowledge base's sources. No Skill tool, PowerShell or auto-memory either:
 a skill it needs it reads as a file, such as the handoff's format in
 `.claude/skills/handoff/SKILL.md`. CLAUDE.md keeps only what agents and sessions both obey;
 a session's start and close are in the carryon and handoff skills, and the long form of the
 rules in [docs/workflow.md](docs/workflow.md).
+
+**A browser for the game.** An agent has Chrome DevTools (#323): the `chrome-devtools` server
+of [.claude/agent-mcp.json](.claude/agent-mcp.json), the manager checkout's, for agents
+alone. It's [scripts/devtools_mcp.py](scripts/devtools_mcp.py), which runs
+chrome-devtools-mcp 1.14.0 with the flags of the test laptop's user-scope entry: a headless
+Chrome at 1920×1080 with WebGL on the graphics card, through D3D11 on Windows. That Chrome
+opens this machine's pages alone (`localhost`, `127.0.0.1`), so the browser reads no site the
+web rules don't let an agent fetch; `mcp__chrome-devtools` in `.claude/settings.json` lets it
+use the tools unasked. The browser draws on the one graphics card, and two at once spoil each
+other's frame times, so agents take turns. Before passing on a tool call, the server takes
+`gpu.lock` in the main checkout's `.agent-runs/`. While another agent's browser holds it, the
+call waits, at most 10 minutes, then fails saying whose it is. Five minutes after the last
+call, the server closes its Chrome and lets the lock go; the next call opens a new Chrome with
+one blank page, to open the game in again (`list_pages`, then `navigate_page`). To measure a
+3D issue's change, an agent starts the game with `npm run dev` in the background and takes the
+address it prints, then opens `http://localhost:<port>/?3d&god`. It goes through I understand,
+Alone, Climb (the climber's form), Next: the gear check, the three boxes and Set off, and runs
+`evaluate_script` with `sourcePath: "scripts/frame-times.js"` and `waitForStableDom: false`
+(README → The game in 3D): first before its change, then after it, on a page opened again each
+time. When one place's worst frame stands out, it measures again: one long frame in one run
+says little. Its PR states both, and it leaves the page on `about:blank`. Tried on 28 Nov 2026:
+a Sonnet agent with the manager's flags measured the six places in 1.4 minutes for $0.22.
 
 **An issue that needs more of the window.** An agent that reads more than its share to begin
 reads it all again after each compaction, until Claude Code stops it ("Autocompact is
