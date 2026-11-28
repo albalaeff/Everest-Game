@@ -10,7 +10,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
 } from "three";
-import type { Vector3 } from "three";
+import type { Texture, Vector3 } from "three";
 
 import { FieldNoise } from "./field-noise";
 import { SceneLight } from "./scene-light";
@@ -29,8 +29,13 @@ export class SkyDome {
   private readonly stars: PointsMaterial;
   private readonly dome: ShaderMaterial;
   private readonly disc = { value: 0 };
+  private readonly cover = { value: 0 };
 
-  constructor(private readonly light: SceneLight) {
+  /** `clouds` is the baked pattern of the high cloud (`TextureBaker.CLOUD`). */
+  constructor(
+    private readonly light: SceneLight,
+    clouds: Texture,
+  ) {
     this.dome = new ShaderMaterial({
       side: BackSide,
       depthWrite: false,
@@ -41,6 +46,11 @@ export class SkyDome {
         uGlow: { value: light.sunGlow },
         uSunAt: { value: light.sunAt },
         uDisc: this.disc,
+        uCover: this.cover,
+        uClouds: { value: clouds },
+        uSunColor: light.uniforms.uSunColor,
+        uSkyColor: light.uniforms.uSkyColor,
+        uSeconds: light.uniforms.uSeconds,
         uExposure: light.uniforms.uExposure,
       },
       vertexShader: /* glsl */ `
@@ -49,7 +59,8 @@ export class SkyDome {
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform vec3 uSunAt;
-        uniform float uDisc; uniform float uExposure;
+        uniform float uDisc; uniform float uExposure; uniform float uCover; uniform float uSeconds;
+        uniform sampler2D uClouds; uniform vec3 uSunColor; uniform vec3 uSkyColor;
         varying vec3 vWay;
         ${SceneLight.FILM}
         void main() {
@@ -62,6 +73,14 @@ export class SkyDome {
           colour += uDisc * (vec3(1.0, 0.86, 0.66) * pow(toSun, 90.0) * 0.5
                            + vec3(1.0, 0.92, 0.8) * pow(toSun, 700.0) * 2.5
                            + vec3(1.0, 0.97, 0.92) * smoothstep(0.99986, 0.99995, toSun) * 40.0);
+          // The cloud, on a level sheet far overhead, drifting: thin streaks on a clear day,
+          // closing over as the weather does. Lit by the sun through it and the sky under it.
+          vec2 over = way.xz / (way.y + 0.16) * 0.3 + vec2(uSeconds * 0.0009, uSeconds * 0.0003);
+          vec4 cloud = texture(uClouds, over);
+          float thick = clamp(cloud.r * (0.6 + 1.4 * uCover) + smoothstep(0.75 - 0.6 * uCover, 1.05 - 0.6 * uCover, cloud.g + 0.25) * uCover * 1.6, 0.0, 1.0);
+          thick *= smoothstep(0.0, 0.2, way.y);
+          vec3 lit = uSkyColor * 1.3 + uSunColor * (0.34 + 0.3 * pow(toSun, 4.0)) * (1.0 - 0.6 * uCover);
+          colour = mix(colour, lit, thick * 0.85);
           colour = mix(colour, uHorizon * 0.7, smoothstep(0.0, -0.25, way.y));
           gl_FragColor = vec4(filmed(colour * uExposure), 1.0);
         }
@@ -91,6 +110,7 @@ export class SkyDome {
   place(eye: Vector3): void {
     this.group.position.copy(eye);
     this.disc.value = this.light.disc;
+    this.cover.value = this.light.overcast;
     this.stars.opacity = this.light.stars;
     this.stars.visible = this.light.stars > 0.01;
   }

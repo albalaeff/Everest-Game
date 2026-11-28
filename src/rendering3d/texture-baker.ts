@@ -116,7 +116,7 @@ export class TextureBaker {
       // Narrower at the heel than at the ball.
       float half_ = 0.05 + 0.012 * smoothstep(-0.12, 0.06, at.y);
       float round_ = length(vec2(at.x / half_, at.y / 0.155));
-      return 1.0 - smoothstep(0.78, 1.0, round_);
+      return 1.0 - smoothstep(0.5, 1.05, round_);
     }
     /** A crampon's points under a print: two rows of five down the sole. */
     float points(vec2 at) {
@@ -133,7 +133,7 @@ export class TextureBaker {
       float churned = fractal(uv, vec2(9.0, 14.0), 3) * 0.6 + fractal(uv, vec2(40.0, 60.0), 2) * 0.4;
       float prints = max(bootPrint(left), bootPrint(right));
       float spikes = max(points(left), points(right));
-      return -0.03 * trench * (0.5 + churned) - 0.045 * prints - 0.012 * spikes * prints;
+      return -0.035 * trench * (0.3 + churned) - 0.032 * prints - 0.01 * spikes * prints;
     }
     vec4 pattern(vec2 uv) {
       float step = 1.0 / 512.0;
@@ -142,6 +142,20 @@ export class TextureBaker {
       vec2 slope = vec2((height(uv + vec2(step, 0.0)) - here) / (step * 0.8),
                         (height(uv + vec2(0.0, step)) - here) / (step * 1.25));
       return vec4(clamp(0.5 - slope * 0.35, 0.0, 1.0), clamp(-here / 0.09, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  /** High cloud: the thin streaks of ice that cross a clear Himalayan sky in red, drawn out
+   * along the wind, and the heavier cloud that an overcast day closes it with in green. */
+  static readonly CLOUD = /* glsl */ `
+    vec4 pattern(vec2 uv) {
+      float wander = fractal(uv, vec2(3.0, 3.0), 3);
+      vec2 bent = uv + (wander - 0.5) * 0.14;
+      float streaks = fractal(bent, vec2(3.0, 15.0), 5);
+      float patches = fractal(uv + 0.4, vec2(2.0, 2.0), 3);
+      float wisps = smoothstep(0.52, 0.8, streaks * 0.62 + patches * 0.5);
+      float heavy = fractal(uv + 0.2, vec2(4.0, 4.0), 5);
+      return vec4(wisps, heavy, patches, 1.0);
     }
   `;
 

@@ -138,6 +138,8 @@ export class SceneLight {
   /** How bright the stars are and the sun's disc, 0 to 1. */
   stars = 0;
   disc = 0;
+  /** How much of the sky the weather's cloud closes, 0 to 1. */
+  overcast = 0;
   /** Where the sun itself is, whichever light casts the shadows. */
   readonly sunAt = new Vector3(0, 1, 0);
 
@@ -157,6 +159,7 @@ export class SceneLight {
     const night = 1 - SceneLight.smooth(-0.14, -0.01, light.sun);
     const overcast = Math.min(look.overcast + 0.6 * look.fog + 0.5 * look.veil, 1);
     const open = 1 - 0.88 * overcast;
+    this.overcast = overcast;
     // Low, the sun's light has crossed more air: warmer and weaker.
     const low = 1 - SceneLight.smooth(0.02, 0.45, up);
     const sunStrength = 2.3 * day * open * (1 - 0.55 * low);

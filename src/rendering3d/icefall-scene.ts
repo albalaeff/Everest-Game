@@ -307,12 +307,12 @@ export class IcefallScene {
     );
     this.triangles = ground.triangles + seracs.triangles + walls.triangles;
     this.scene.add(ground.group, seracs.group, walls.mesh);
-    const cloth = new KitMaterial(this.light, 0.07, 10);
+    const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
     this.climbers = new Climbers(this.world, this.trail, this.kit, cloth);
     this.scene.add(this.kit.group, this.climbers.group);
-    this.sky = new SkyDome(this.light);
+    this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
   }

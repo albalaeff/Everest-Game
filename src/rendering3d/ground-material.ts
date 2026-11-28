@@ -76,10 +76,11 @@ export class GroundMaterial extends ShaderMaterial {
         vec3 one = texture(uTracks, along).rgb;
         vec3 other = texture(uTracks, vec2(1.0 - along.x, along.y * 0.87 + 0.31)).rgb;
         prints = one.b > other.b ? one : other;
-        prints = mix(vec3(0.5, 0.5, 0.0), prints, smoothstep(0.0, 0.5, trodden));
+        // One lane of them, down the middle: the texture would lay another beside it.
+        prints = mix(vec3(0.5, 0.5, 0.0), prints, 1.0 - smoothstep(0.28, 0.4, abs(vSide)));
       }
       vec3 flatTilt = vec3(grain.r - 0.5, 0.0, grain.g - 0.5) * (0.14 + 0.5 * near)
-                    + vec3(prints.r - 0.5, 0.0, -(prints.g - 0.5)) * 2.9 * exp(-distance / 60.0)
+                    + vec3(prints.r - 0.5, 0.0, -(prints.g - 0.5)) * 1.7 * exp(-distance / 60.0)
                     + vec3(drift.r - 0.5, 0.0, drift.g - 0.5) * 0.9;
       vec3 snowNormal = normalize(normal + flatTilt);
       vec3 tangent = normalize(cross(vec3(0.0, 1.0, 0.0), normal) + vec3(1e-4, 0.0, 0.0));
@@ -105,7 +106,8 @@ export class GroundMaterial extends ShaderMaterial {
       // New snow is whiter than old, in drifts, and a glacier's snow greyer in wide patches.
       float aged = texture(uSnow, vPoint.xz * 0.0043 + 0.61).b;
       vec3 white = mix(vec3(0.80, 0.85, 0.91), vec3(0.94, 0.96, 0.975), 0.25 + 0.75 * drift.b) * (0.9 + 0.1 * aged)
-                 * (1.0 - 0.3 * prints.b) + vec3(-0.02, 0.0, 0.02) * prints.b;
+                 * (1.0 - 0.26 * prints.b) * (1.0 - 0.12 * trodden * (0.4 + grain.b) * (1.0 - smoothstep(0.2, 0.5, abs(vSide))))
+                 + vec3(-0.02, 0.0, 0.02) * prints.b;
       vec3 colour = mix(ice, white, snow);
       if (stone > 0.0) {
         vec4 rubble = texture(uStone, vPoint.xz * 0.55);
