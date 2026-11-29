@@ -1,7 +1,7 @@
 import { CylinderGeometry, Euler, Group, Mesh, Quaternion, Vector3 } from "three";
 import type { Material } from "three";
 
-import { Palette } from "../rendering/palette";
+import { ClimberBody } from "./climber-body";
 import { DeviceModel } from "./device-model";
 import type { Grip } from "./device-model";
 import { Solid } from "./solid";
@@ -15,8 +15,13 @@ import { Solid } from "./solid";
  * pressed and comes back to rest beside the screen.
  */
 export class GloveHand {
-  /** A liner glove's fleece, the cuff's binding, and the suit. */
-  private static readonly COLOURS = { glove: 0x2a2d33, cuff: 0x16171b, suit: Palette.PLAYER_SUIT };
+  /** A liner glove's fleece, the cuff's binding, and the sleeve, the red of the player's own
+   * jacket (`ClimberBody.PLAYER`), so it matches the arm seen looking down. */
+  private static readonly COLOURS = {
+    glove: 0x2a2d33,
+    cuff: 0x16171b,
+    suit: ClimberBody.PLAYER.suit,
+  };
   /** How thick each finger is in its glove, the index first, and the thumb's two bones' lengths
    * and thickness, in metres; how fast the thumb goes to where it's going, a second. */
   private static readonly FINGERS = [0.0092, 0.0096, 0.009, 0.0079];
