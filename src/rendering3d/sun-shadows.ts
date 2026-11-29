@@ -47,7 +47,7 @@ class ShadowMap {
     size: number,
     private readonly half: number,
     private readonly back: number,
-    layer: number,
+    layers: readonly number[],
   ) {
     const depth = new DepthTexture(size, size);
     depth.compareFunction = LessEqualCompare;
@@ -55,7 +55,10 @@ class ShadowMap {
     depth.magFilter = LinearFilter;
     this.target = new WebGLRenderTarget(size, size, { depthTexture: depth, depthBuffer: true });
     this.camera = new OrthographicCamera(-half, half, half, -half, 1, 2 * back);
-    this.camera.layers.set(layer);
+    this.camera.layers.disableAll();
+    for (const layer of layers) {
+      this.camera.layers.enable(layer);
+    }
   }
 
   /** Draws what the light sees round `centre`, and writes how a point of the world finds its
@@ -101,10 +104,12 @@ class ShadowMap {
  * thousand triangles of shadow, not for the whole glacier's (#311).
  */
 export class SunShadows {
-  /** The layers of the scene: the ground and what stands on it, the climbers, and the sky. */
+  /** The layers of the scene: the ground and what stands on it, the climbers, the sky, and
+   * what casts a shadow but isn't seen: the player's own head. */
   static readonly GROUND = 0;
   static readonly CLIMBERS = 1;
   static readonly SKY = 2;
+  static readonly SHADOW_ONLY = 3;
   /** How long the wide map waits before it's drawn again, in seconds of the picture. */
   private static readonly REST = 0.5;
 
@@ -119,8 +124,8 @@ export class SunShadows {
     private readonly light: SceneLight,
     size: number,
   ) {
-    this.far = new ShadowMap(size, 95, 240, SunShadows.GROUND);
-    this.near = new ShadowMap(size / 2, 4, 20, SunShadows.CLIMBERS);
+    this.far = new ShadowMap(size, 95, 240, [SunShadows.GROUND]);
+    this.near = new ShadowMap(size / 2, 4, 20, [SunShadows.CLIMBERS, SunShadows.SHADOW_ONLY]);
     light.uniforms.uShadowMap.value = this.far.target.depthTexture;
     light.uniforms.uNearShadowMap.value = this.near.target.depthTexture;
   }

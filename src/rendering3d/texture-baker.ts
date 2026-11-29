@@ -16,7 +16,8 @@ import type { Texture, WebGLRenderer } from "three";
  * out by a shader from noise that repeats exactly at the texture's edges, so it tiles over the
  * glacier with no seam; after that a surface reads its pattern with a look-up, which a laptop's
  * built-in graphics does a hundred times faster than working the noise out at every pixel of
- * every frame (#311). Nothing is loaded: the patterns are code, as all the game's pictures are.
+ * every frame (#311). These patterns are code; what code can't draw as well, such as the
+ * climbers' faces and the threads of their cloth, is loaded (`HeadModel`, `ClothMaps`).
  */
 export class TextureBaker {
   /** Noise that repeats every `period` cells, for the shaders that draw the patterns. */
@@ -156,6 +157,27 @@ export class TextureBaker {
       float wisps = smoothstep(0.52, 0.8, streaks * 0.62 + patches * 0.5);
       float heavy = fractal(uv + 0.2, vec2(4.0, 4.0), 5);
       return vec4(wisps, heavy, patches, 1.0);
+    }
+  `;
+
+  /** Cloth: the slopes of its creases in red and green, long folds running across the texture as
+   * they run round a sleeve or a leg, softer ones between; the weave of its threads in blue; and
+   * the blotches that wear and dirt leave in alpha. */
+  static readonly FABRIC = /* glsl */ `
+    float creases(vec2 uv) {
+      float wander = fractal(uv, vec2(4.0, 4.0), 3);
+      float folds = fractal(uv + vec2(0.0, wander * 0.08), vec2(5.0, 26.0), 4);
+      float soft = fractal(uv + 0.23, vec2(9.0, 9.0), 3);
+      return folds * 0.75 + soft * 0.25;
+    }
+    vec4 pattern(vec2 uv) {
+      float dx = 1.0 / 1024.0;
+      float here = creases(uv);
+      vec2 slope = vec2(creases(uv + vec2(dx, 0.0)) - here, creases(uv + vec2(0.0, dx)) - here) / dx;
+      vec2 thread = uv * 6.2831853 * 192.0;
+      float weave = 0.5 + 0.5 * sin(thread.x) * sin(thread.y + 1.5707963 * step(0.0, sin(thread.x * 0.5)));
+      float wear = fractal(uv + 0.37, vec2(6.0, 6.0), 5);
+      return vec4(clamp(0.5 - slope * 0.012, 0.0, 1.0), weave, wear);
     }
   `;
 

@@ -8,7 +8,10 @@ import { SteppedPoints } from "../rendering/stepped-points";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { ClimberId } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
+import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
+import type { GarmentModels } from "./garment-models";
+import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach, Stance } from "./climber-gait";
 import { RopeTube, RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
@@ -41,11 +44,17 @@ export class Climbers {
   private static readonly COWSTAIL_POINTS = 7;
   /** How near the player another climber is stood aside, and how far aside, in metres. */
   private static readonly ELBOW_ROOM = 0.7;
+  /** How far off another climber is drawn with the coarse figure, and how near one looks at
+   * the player, in metres. */
+  private static readonly FAR_OFF = 16;
+  private static readonly NEAR_BY = 6;
 
   readonly group = new Group();
   private readonly drawn: readonly Drawn[];
   private readonly points = new SteppedPoints();
   private readonly feet = new Vector3();
+  /** Where the player's eyes were last drawn: those near look at them. */
+  private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
   private readonly chain: Vector3[] = Array.from(
     { length: Climbers.COWSTAIL_POINTS },
@@ -57,7 +66,18 @@ export class Climbers {
     private readonly trail: Trail,
     private readonly kit: RouteKit,
     cloth: Material,
+    figures: Material,
+    faces: { readonly sherpa: Face | null; readonly other: Face | null } = {
+      sherpa: null,
+      other: null,
+    },
+    gear: GearModels | null = null,
+    garments: {
+      readonly model: GarmentModels;
+      readonly material: (outfit: Outfit) => Material;
+    } | null = null,
   ) {
+    const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
       const outfit =
         id === world.player
@@ -65,8 +85,15 @@ export class Climbers {
           : world.npcs.includes(id)
             ? ClimberFigure.SHERPA
             : ClimberFigure.OTHER;
-      const figure = new ClimberFigure(outfit, cloth);
-      figure.ownEyes = id === world.player;
+      const own = id === world.player;
+      const face = own ? null : outfit === ClimberFigure.SHERPA ? faces.sherpa : faces.other;
+      let wear = null;
+      if (garments !== null) {
+        const material = dressed.get(outfit) ?? garments.material(outfit);
+        dressed.set(outfit, material);
+        wear = { model: garments.model, material };
+      }
+      const figure = new ClimberFigure(outfit, figures, own, face, gear, wear);
       const cowstails = [0, 1].map(
         () => new RopeTube(Climbers.COWSTAIL_POINTS, Palette.SLING, cloth),
       );
@@ -106,7 +133,7 @@ export class Climbers {
       }
       const at = { x: this.points.x(index), y: this.points.y(index) };
       if (drawn.id === player && own !== null) {
-        this.placeOwn(drawn, own, at);
+        this.placeOwn(drawn, own, at, seconds);
         continue;
       }
       const mode = this.mode(view);
@@ -161,14 +188,25 @@ export class Climbers {
       drawn.figure.root.updateMatrixWorld(true);
       const along = physics.along(drawn.id);
       const { way } = drawn;
+      const jumar = this.jumarHold(drawn, view);
       const stance = drawn.gait.step({
         metres,
         seconds,
         mode,
         ground: (ahead) => physics.terrain.point(along + way * ahead).y - view.y,
-        holds: [null, this.jumarHold(drawn, view)],
+        holds: [null, jumar],
       });
-      drawn.figure.pose(stance);
+      // Far off, the coarse figure; near, a climber looks at the player.
+      const away = Number.isNaN(this.seen.x)
+        ? 0
+        : this.scratch.set(place.x, place.y, place.z).distanceTo(this.seen);
+      drawn.figure.detail(drawn.id === player || away < Climbers.FAR_OFF);
+      const looking = drawn.id !== player && away < Climbers.NEAR_BY && !Number.isNaN(this.seen.x);
+      const holding = mode === "across" || mode === "upright" || mode === "hanging";
+      drawn.figure.pose(stance, seconds, looking ? this.seen : null, [
+        holding ? 1 : 0,
+        holding || jumar !== null ? 1 : 0,
+      ]);
       this.cowstail(drawn, 0, view.firstAt);
       this.cowstail(drawn, 1, view.secondAt);
       if (drawn.id === player) {
@@ -177,35 +215,33 @@ export class Climbers {
     }
   }
 
-  /** The player's body where the way into a tent has it: its stance, and no cowstails. */
+  /** The player's body where the way into a tent has it, `seconds` after the last frame: its
+   * stance, and no cowstails. */
   private placeOwn(
     drawn: Drawn,
     own: { readonly at: Spot; readonly heading: number; readonly stance: Stance },
     at: Point,
+    seconds: number,
   ): void {
     drawn.heading = own.heading;
     drawn.last = at;
     drawn.figure.place(own.at.x, own.at.y, own.at.z, own.heading, 0);
     drawn.figure.root.updateMatrixWorld(true);
-    drawn.figure.pose(own.stance);
+    drawn.figure.pose(own.stance, seconds);
     for (const tube of drawn.cowstails) {
       tube.mesh.visible = false;
     }
     this.feet.set(own.at.x, own.at.y, own.at.z);
   }
 
+  /** How many triangles the climbers' figures draw, each near. */
+  get triangles(): number {
+    return this.drawn.reduce((sum, { figure }) => sum + figure.triangles, 0);
+  }
+
   /** The way the player's body faces about the vertical, as last drawn. */
   get playerHeading(): number {
     return this.drawn.find(({ id }) => id === this.world.player)?.heading ?? 0;
-  }
-
-  /** Whether the player's own figure is seen through its own eyes, without its head, or from
-   * outside it, whole: the god mode's flying camera's (#330). */
-  set ownEyes(own: boolean) {
-    const drawn = this.drawn.find(({ id }) => id === this.world.player);
-    if (drawn !== undefined) {
-      drawn.figure.ownEyes = own;
-    }
   }
 
   /** Where the player's feet are in the world, as last drawn. */
@@ -222,9 +258,10 @@ export class Climbers {
    * tipped `pitch`. */
   eyes(yaw: number, pitch: number, into: Vector3): Vector3 {
     const own = this.drawn.find(({ id }) => id === this.world.player);
-    return own === undefined
-      ? into.copy(this.feet)
-      : own.figure.eyes(yaw - own.heading, pitch, into);
+    const eyes =
+      own === undefined ? into.copy(this.feet) : own.figure.eyes(yaw - own.heading, pitch, into);
+    this.seen.copy(eyes);
+    return eyes;
   }
 
   /** How far back from where the physics has their feet a climber on the ground stands, in

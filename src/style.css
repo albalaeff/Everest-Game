@@ -5144,6 +5144,48 @@ main:has(#tent:not([hidden])) #self-check {
   white-space: nowrap;
 }
 
+/* The devices in the 3D picture's hand (#326): the device is its model, held up in front of the
+ * eyes; its own screen and buttons lie over the model's glass where the picture says it is
+ * (`data-placed`, a matrix3d from the drawing's millimetres to the page), with the drawing itself
+ * hidden. The card is what's beside it: its tabs and what the radio has said. Nothing in it is a
+ * containing block, so the device's body is placed against the page. */
+#devices[data-view="3d"] {
+  height: auto;
+  container-type: normal;
+  overflow: visible;
+}
+
+#devices[data-view="3d"] .device {
+  display: block;
+  container-type: normal;
+}
+
+#devices[data-view="3d"] .device[hidden] {
+  display: none;
+}
+
+#devices[data-view="3d"] .device__side {
+  max-height: 50vh;
+}
+
+#devices[data-view="3d"] .device__body {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: auto;
+  aspect-ratio: auto;
+  visibility: hidden;
+  transform-origin: 0 0;
+}
+
+#devices[data-view="3d"] .device__body[data-placed="yes"] {
+  visibility: visible;
+}
+
+#devices[data-view="3d"] .device__drawing {
+  display: none;
+}
+
 /* A segment screen's figures: the lit bars in the screen's ink, the rest faint on the glass. */
 .segments {
   display: block;

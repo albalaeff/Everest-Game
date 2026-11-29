@@ -43,10 +43,17 @@ export class MeterFace extends DeviceFace {
   private screenShown: MeterScreen = "wind";
   private hint = 0;
   private on = true;
+  /** How many turns a second its impeller makes in the wind it's drawn in last: the 3D
+   * meter's (#326). */
+  get turns(): number {
+    return this.turnsASecond;
+  }
+
   /** The seconds it's been on, what it shows, the sum for its average and its strongest; the
    * gusts it has seen, and the seconds a gust still shows. */
   private wind = { seconds: 0, shown: 0, sum: 0, strongest: 0, gusts: 0, gusting: 0 };
   private drawn = "";
+  private turnsASecond = 0;
 
   constructor(
     face: HTMLElement,
@@ -137,7 +144,9 @@ export class MeterFace extends DeviceFace {
       this.number.innerHTML = this.digits.svg(shown);
     }
     // The impeller turns with the wind: a turn in a quarter of a second in a gale, still in none.
-    const turn = speed < 1 ? "0s" : `${Math.min(3, Math.max(0.12, 14 / speed)).toFixed(2)}s`;
+    const period = Math.min(3, Math.max(0.12, 14 / speed));
+    this.turnsASecond = speed < 1 ? 0 : 1 / period;
+    const turn = speed < 1 ? "0s" : `${period.toFixed(2)}s`;
     if (this.body.style.getPropertyValue("--turn") !== turn) {
       this.body.style.setProperty("--turn", turn);
     }

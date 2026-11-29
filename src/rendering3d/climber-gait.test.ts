@@ -75,6 +75,26 @@ describe("a climber's steps, made from how far they've gone", () => {
     expect(reach).toBeCloseTo(0.25, 1);
   });
 
+  it("rides highest over the planted foot and lowest as the weight passes from foot to foot", () => {
+    const gait = new ClimberGait();
+    walk(gait, 3, 0.01);
+    const frames = walk(gait, 2, 0.01).map(({ stance }) => stance);
+    const spread = (stance: Stance): number => Math.abs(stance.ankles[0].z - stance.ankles[1].z);
+    const wide = frames.reduce((best, stance) => (spread(stance) > spread(best) ? stance : best));
+    const under = frames.reduce((best, stance) =>
+      Math.min(...stance.ankles.map(({ z }) => Math.abs(z))) <
+      Math.min(...best.ankles.map(({ z }) => Math.abs(z)))
+        ? stance
+        : best,
+    );
+    expect(wide.hips.y).toBeLessThan(under.hips.y - 0.03);
+    // Low enough for both feet to be reached by legs 0.86 m long from hips 4 cm below them.
+    const hipJoint = wide.hips.y - 0.04;
+    for (const ankle of wide.ankles) {
+      expect(Math.hypot(hipJoint - ankle.y, ankle.z)).toBeLessThan(0.86 * 0.995);
+    }
+  });
+
   it("stops with the walk: the feet come back under the hips", () => {
     const gait = new ClimberGait();
     walk(gait, 2.13, 0.01);
