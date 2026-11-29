@@ -192,4 +192,29 @@ describe("a climber sculpted in their kit", () => {
     },
     SCULPTING,
   );
+
+  it(
+    "dressed in real garments near, leaves out its own suit and the pack's straps, which they draw; far, keeps them",
+    () => {
+      const plain = new ClimberBody(ClimberBody.OTHER).build("near");
+      const dressed = new ClimberBody(ClimberBody.OTHER, null, null, true).build("near");
+      // Nothing of the sculpt is left on the chest's front, under the jacket and its straps: its
+      // gloves, hanging by the thighs, and the harness's gear below.
+      const chest = (built: { body: BufferGeometry }): number =>
+        points(built.body).filter(
+          ({ at }) => Math.abs(at.x) < 0.12 && at.y > 1.1 && at.y < 1.4 && at.z < -0.1,
+        ).length;
+      expect(chest(plain)).toBeGreaterThan(100);
+      expect(chest(dressed)).toBe(0);
+      expect(dressed.triangles).toBeLessThan(plain.triangles * 0.8);
+      // The gloves and the boots are still the sculpt's.
+      const hands = points(dressed.body).filter(
+        ({ shares }) => (shares.get(BONES.handR) ?? 0) > 0.5,
+      );
+      expect(hands.length).toBeGreaterThan(100);
+      const far = new ClimberBody(ClimberBody.OTHER, null, null, true).build("far");
+      expect(far.triangles).toBe(new ClimberBody(ClimberBody.OTHER).build("far").triangles);
+    },
+    SCULPTING,
+  );
 });

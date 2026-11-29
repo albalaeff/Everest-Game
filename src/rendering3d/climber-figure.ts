@@ -5,6 +5,7 @@ import { ClimberBody } from "./climber-body";
 import type { Outfit } from "./climber-body";
 import type { Stance } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
+import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { HeadModel } from "./head-model";
 import { SunShadows } from "./sun-shadows";
@@ -17,13 +18,20 @@ export interface Face {
   readonly material: Material;
 }
 
+/** Real garments for a figure, and how they're drawn in its outfit's colours. */
+export interface Wear {
+  readonly model: GarmentModels;
+  readonly material: Material;
+}
+
 /**
  * A climber in 3D: one sculpted mesh (`ClimberBody`) bent by its skeleton (`ClimberRig`), posed
  * each frame from a `Stance`: the hips, the ankles and the wrists, the knees and the elbows worked
  * out from those as a body's are. Beyond the stance a body breathes, faster as it walks; shifts
  * its weight from foot to foot standing still; its pack lags each bob of the hips and settles; a
  * head turns to look at someone near; a hand turns to what it grips. Near, the figure is the fine
- * mesh; far off, a coarse one. The same figure is the player's own body: seen from its own
+ * mesh, in a real jacket and trousers if it has them (`GarmentModels`), bent by the same bones;
+ * far off, a coarse one. The same figure is the player's own body: seen from its own
  * eyes, its head and neck are drawn only into the shadow.
  */
 export class ClimberFigure {
@@ -46,6 +54,8 @@ export class ClimberFigure {
   private readonly bones: readonly Bone[];
   private readonly near: SkinnedMesh;
   private readonly far: SkinnedMesh | null;
+  /** The real jacket and trousers, worn near. */
+  private readonly worn: SkinnedMesh | null;
   private readonly scratch = new Vector3();
   private breathing = 0;
   private clock = 0;
@@ -54,13 +64,16 @@ export class ClimberFigure {
 
   /** `own`: the player's own body, seen from its own eyes. `face`: a real head and face to
    * wear, the helmet and the glasses fitted to it; without one, the head is sculpted. `gear`:
-   * real gear to wear, the helmet, goggles, crampons and axe; without it, the sculpt's. */
+   * real gear to wear, the helmet, goggles, crampons and axe; without it, the sculpt's. `wear`:
+   * a real jacket and trousers to wear near, and how they're drawn; without them, the sculpt's
+   * suit. */
   constructor(
     outfit: Outfit,
     material: Material,
     own = false,
     face: Face | null = null,
     gear: GearModels | null = null,
+    wear: Wear | null = null,
   ) {
     const rest = ClimberRig.rest();
     this.bones = rest.places.map((place, index) => {
@@ -72,13 +85,19 @@ export class ClimberFigure {
     });
     this.root.updateMatrixWorld(true);
     const skeleton = new Skeleton([...this.bones]);
-    const body = new ClimberBody(outfit, face?.model.fit ?? null, gear);
+    const body = new ClimberBody(outfit, face?.model.fit ?? null, gear, wear !== null);
     const made = body.build("near", own);
     this.triangles =
-      made.triangles + (face === null ? 0 : (face.model.geometry.index?.count ?? 0) / 3);
+      made.triangles +
+      (face === null ? 0 : (face.model.geometry.index?.count ?? 0) / 3) +
+      (wear === null ? 0 : wear.model.triangles);
     if (face !== null) {
       this.skinned(face.model.geometry, face.material, skeleton, SunShadows.CLIMBERS);
     }
+    this.worn =
+      wear === null
+        ? null
+        : this.skinned(wear.model.geometry, wear.material, skeleton, SunShadows.CLIMBERS);
     this.near = this.skinned(made.body, material, skeleton, SunShadows.CLIMBERS);
     if (made.head !== null) {
       this.skinned(made.head, material, skeleton, SunShadows.SHADOW_ONLY);
@@ -94,6 +113,9 @@ export class ClimberFigure {
     if (this.far !== null) {
       this.near.visible = near;
       this.far.visible = !near;
+      if (this.worn !== null) {
+        this.worn.visible = near;
+      }
     }
   }
 

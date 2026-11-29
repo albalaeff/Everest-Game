@@ -6,9 +6,12 @@ import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { SkyTurn } from "../simulation";
 import { Camps } from "./camps";
+import type { Outfit } from "./climber-figure";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FirstPersonLook } from "./first-person-look";
+import { GarmentMaterial } from "./garment-material";
+import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
@@ -443,6 +446,11 @@ export class IcefallScene {
       console.warn("3D: the climbers' cloth didn't load", error);
       return ClothMaps.plain();
     });
+    // Their real jackets and trousers; without them, the sculpt's suits.
+    const garments = GarmentModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' garments didn't load", error);
+      return null;
+    });
     const { physics, parts } = this.world;
     const baker = new TextureBaker(renderer);
     const textures = {
@@ -491,6 +499,7 @@ export class IcefallScene {
     const metal = new KitMaterial(this.light, 0.8, 50);
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
     const [pemba, climber] = (await heads) ?? [null, null];
+    const worn = await garments;
     this.climbers = new Climbers(
       this.world,
       this.trail,
@@ -515,6 +524,12 @@ export class IcefallScene {
               },
       },
       await gear,
+      worn === null
+        ? null
+        : {
+            model: worn,
+            material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
+          },
     );
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
@@ -536,8 +551,14 @@ export class IcefallScene {
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
     // Every material's program made now, while the level opens, hidden ones too: a tent's inside,
-    // its stove's flame and its steam don't stall the frame they're first seen in.
+    // its stove's flame and its steam don't stall the frame they're first seen in; and the
+    // garments' maps sent to the graphics card, so the first climber seen near doesn't either.
     renderer.compile(this.scene, this.camera);
+    if (worn !== null) {
+      for (const map of [worn.jacketRelief, worn.trouserColour, worn.trouserRelief]) {
+        renderer.initTexture(map);
+      }
+    }
   }
 
   /** What the picture drew, in `#slope`'s data attributes, for the page's stories. */

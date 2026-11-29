@@ -64,7 +64,9 @@ export interface Built {
  * with a rope coiled on top; a helmet with its lamp, goggles or glacier glasses, and a buff over
  * the face. The figure is sculpted once for each outfit and each distance, when the level loads.
  * Given real gear (`GearModels`), it wears that instead of the sculpt's: the helmet and the
- * goggles fitted to its head, crampons under its boots, the axe on its pack.
+ * goggles fitted to its head, crampons under its boots, the axe on its pack. Dressed in real
+ * garments (`GarmentModels`), near it leaves out its own suit and the pack's straps, which the
+ * garments draw; far off it keeps them.
  */
 export class ClimberBody {
   /** The cells the near figure is made of, in metres: the body; the pack, plainer; the hands and
@@ -74,12 +76,13 @@ export class ClimberBody {
   static readonly HANDS = 0.013;
   static readonly FACE_CELL = 0.012;
   static readonly FAR = 0.034;
-  /** The player: a red down suit and a dark pack (albalaeff's fourth reference, 28 Nov 2026). */
+  /** The player: a red down jacket over charcoal softshell trousers, a dark pack (albalaeff's
+   * fourth reference, 28 Nov 2026; jacket and trousers, 29 Nov). */
   static readonly PLAYER: Outfit = {
     suit: 0xc8321f,
     panels: 0x1b1c21,
-    legs: 0xc8321f,
-    onePiece: true,
+    legs: 0x2e3036,
+    onePiece: false,
     pack: 0x3b2f4a,
     packTrim: 0x1d1a24,
     helmet: 0xe6e3dc,
@@ -108,12 +111,12 @@ export class ClimberBody {
     eyewear: "glasses",
     load: true,
   };
-  /** Another climber: a yellow down suit, a dark green pack. */
+  /** Another climber: a yellow down jacket over navy trousers, a dark green pack. */
   static readonly OTHER: Outfit = {
     suit: 0xe9b917,
     panels: 0x1b1c21,
-    legs: 0xe9b917,
-    onePiece: true,
+    legs: 0x232c3e,
+    onePiece: false,
     pack: 0x34463a,
     packTrim: 0x1a1d1b,
     helmet: 0xd9441f,
@@ -141,6 +144,25 @@ export class ClimberBody {
   private static readonly UP: Point = [0, 1, 0];
   /** The sculpted boots, drawn far off only when real ones are worn near. */
   private static readonly BOOTS: readonly string[] = ["bootL", "bootR"];
+  /** The sculpted jacket and trousers, drawn far off only when real ones are worn near
+   * (`GarmentModels`), and the pack's shoulder straps, chest strap and hip belt, which the
+   * garments draw pressed into the jacket (`GarmentMaterial`). The harness is still laid on the
+   * suit's form, its waist belt hidden under the jacket. */
+  private static readonly SUIT: readonly string[] = [
+    "carry",
+    "trunk",
+    "hem",
+    "collar",
+    "hood",
+    "armL",
+    "armR",
+    "yokeL",
+    "yokeR",
+    "legL",
+    "legR",
+    "kneeL",
+    "kneeR",
+  ];
   /** How much lower than its model a real helmet is made, to sit on a head as worn, and how much
    * smaller all round, its shell a centimetre or so off the skull, as a fitted helmet's is. */
   private static readonly HELMET_LOW = 0.78;
@@ -151,18 +173,21 @@ export class ClimberBody {
   private static readonly built = new Map<string, Built>();
 
   /** `fit`: the measures of the real head it wears (`HeadModel`), or none: a sculpted one.
-   * `gear`: the real gear it wears, or none: the sculpt's. */
+   * `gear`: the real gear it wears, or none: the sculpt's. `dressed`: whether it wears the real
+   * jacket and trousers near (`GarmentModels`), drawn apart; if not, the sculpt's suit. */
   constructor(
     private readonly outfit: Outfit,
     private readonly fit: HeadFit | null = null,
     private readonly gear: GearModels | null = null,
+    private readonly dressed = false,
   ) {}
 
   /** The climber, near or far; for the player's own eyes, its head apart. */
   build(detail: "near" | "far", own = false): Built {
     const { outfit, fit } = this;
     const real = this.gear !== null;
-    const key = `${JSON.stringify(outfit)}|${JSON.stringify(fit)}|${real}|${detail}|${own}`;
+    const dressed = this.dressed && detail === "near";
+    const key = `${JSON.stringify(outfit)}|${JSON.stringify(fit)}|${real}|${dressed}|${detail}|${own}`;
     const known = ClimberBody.built.get(key);
     if (known !== undefined) {
       return known;
@@ -172,6 +197,7 @@ export class ClimberBody {
     const hidden = new Set([
       ...(own ? ClimberBody.HEAD : []),
       ...(real && detail === "near" ? ClimberBody.BOOTS : []),
+      ...(dressed ? ClimberBody.SUIT : []),
     ]);
     const shown = (parts: readonly string[]): string[] =>
       parts.filter((name) => names.includes(name) && !hidden.has(name));
