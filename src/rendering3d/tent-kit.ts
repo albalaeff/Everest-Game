@@ -40,8 +40,13 @@ export interface KitState {
  * shows or hides (`KitState`).
  */
 export class TentKit {
-  /** Where the seat is, as the 2D tent has it: metres from the door's end, and across. */
-  static readonly SEAT = { along: 1.6, across: 0.32 };
+  /** Where they sit, in metres from the door's end and across: in the room's middle, a metre and
+   * more from its front wall, so the eyes take in the door, the floor and the walls; and where
+   * they sit to cook, up at the door, their hands over the stove. */
+  static readonly SEAT = { along: 2.05, across: 0.32 };
+  static readonly COOK = { along: 1.42, across: 0 };
+  /** Where the lantern hangs from the inner tent's peak, metres in, and how far under it. */
+  static readonly LANTERN = { along: 2.25, under: 0.2 };
   /** The mats under the seat: their top, how wide, how long and where they begin. */
   static readonly MATS = { top: 0.1, wide: 0.52, long: 1.83, from: 1.24 };
   /** Where the stove stands in the vestibule (`TentArt.STOVE`), and the pot on it. */
@@ -57,7 +62,11 @@ export class TentKit {
   private static readonly POUCH = 0xd5762c;
   private static readonly FOIL = 0xc9cdd2;
   private static readonly SACK = 0x3a6fb0;
-  private static readonly WOOL = 0x8b8f96;
+  private static readonly WOOL = 0x7d8490;
+  /** A wool sock's heel and toe, and the band at its cuff. */
+  private static readonly SOCK = { HEEL: 0x9a2f2a, CUFF: 0xd9d6cf };
+  /** The wall pocket's back, its mesh and the binding along its mouth. */
+  private static readonly POCKET = { back: 0x2b2f36, mesh: 0x1c1f24, trim: 0x111317 };
   private static readonly NALGENE = [0x3e7cc4, 0xe27a2b] as const;
   private static readonly GUITAR = { body: 0xa7743c, neck: 0x5a3a1e, top: 0xcf9b5c };
   private static readonly BOOT = { shell: 0xe0b52a, cuff: 0x1d1f24 };
@@ -145,6 +154,41 @@ export class TentKit {
     return { at: new Vector3(x - side * 0.02, y, z), facing: side * (Math.PI / 2) };
   }
 
+  /** Where a thing lies flat on the inner tent's wall on one side, `side` −1 or 1, `along` in
+   * and its middle `up` metres over the floor: its own `x` out from the wall into the tent, its `y`
+   * up the wall, its `z` along the tent toward the door. */
+  private onWallFacing(side: -1 | 1, along: number, up: number): Matrix4 {
+    const { form } = this;
+    let low = 0;
+    let high = 1;
+    for (let step = 0; step < 30; step += 1) {
+      const middle = (low + high) / 2;
+      if (form.inner({ along, share: side * middle }).y > up) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    const at = (a: number, share: number): Vector3 => {
+      const { x, y, z } = form.inner({ along: a, share: side * share });
+      return new Vector3(x, y, z);
+    };
+    const point = at(along, low);
+    // Up the wall toward its crest, and along it toward the door.
+    const upWall = at(along, low - 0.01)
+      .sub(at(along, low + 0.01))
+      .normalize();
+    const toDoor = new Vector3(0, 0, 1);
+    const inward = new Vector3().crossVectors(upWall, toDoor).normalize();
+    if (inward.x * side > 0) {
+      inward.negate();
+    }
+    const alongWall = new Vector3().crossVectors(inward, upWall).normalize();
+    return new Matrix4()
+      .makeBasis(inward, upWall, alongWall)
+      .setPosition(point.addScaledVector(inward, 0.006));
+  }
+
   /** On the floor of the room: the mats, the sleeping bag and its pillow, the pack, the bottles,
    * the radio. */
   private floorKit(cloth: Solid, metal: Solid): void {
@@ -174,11 +218,12 @@ export class TentKit {
       at: [x, 0.055, middle],
       size: [MATS.wide - 0.02, 0.06, MATS.long - 0.02],
     });
-    // The sleeping bag behind the seat, its hood at the back, a stuff sack for a pillow in it.
-    const bagFrom = 1.98;
+    // The sleeping bag pushed back behind the seat, its foot bunched up, its hood at the back, a
+    // stuff sack for a pillow in it.
+    const bagFrom = 2.36;
     const bagTo = 3.42;
     const bag = bagTo - bagFrom;
-    cloth.limb(TentKit.BAG, bag, 0.235, 0.17, 9, {
+    cloth.limb(TentKit.BAG, bag, 0.25, 0.19, 9, {
       at: [x, 0.17, -bagTo],
       size: [1, 1, 0.5],
       turn: [-Math.PI / 2, 0, 0],
@@ -258,7 +303,7 @@ export class TentKit {
     });
     // The bottles by the seat, Nalgenes with their loop caps.
     for (const [index, colour] of TentKit.NALGENE.entries()) {
-      const at = { x: -0.05 - index * 0.12, z: -(1.15 + index * 0.05) };
+      const at = { x: -0.36 - index * 0.12, z: -(1.2 + index * 0.06) };
       cloth
         .tube(colour, { at: [at.x, 0.105, at.z], size: [0.09, 0.2, 0.09] }, 1, 14)
         .tube(0x111317, { at: [at.x, 0.22, at.z], size: [0.07, 0.035, 0.07] }, 1, 12)
@@ -268,15 +313,15 @@ export class TentKit {
           0.006,
         );
     }
-    // The radio on the pad, its antenna away from the seat.
+    // The radio on the floor beside the mat, in front of the seat, its antenna to the wall.
     cloth
       .box(0x15161a, {
-        at: [x + 0.13, TentKit.MATS.top + 0.02, -2.1],
+        at: [x + 0.36, 0.022, -1.72],
         size: [0.055, 0.036, 0.13],
         turn: [0, 0.3, 0],
       })
       .tube(0x15161a, {
-        at: [x + 0.16, TentKit.MATS.top + 0.02, -2.24],
+        at: [x + 0.4, 0.022, -1.86],
         size: [0.012, 0.16, 0.012],
         turn: [Math.PI / 2, 0.3, 0],
       });
@@ -313,30 +358,31 @@ export class TentKit {
       14,
     );
     // The sack of snow for melting, its mouth open on the snow in it.
+    const sack = { x: 0.4, z: -0.5 };
     cloth
-      .ball(TentKit.SACK, { at: [0.4, 0.12, -0.5], size: [0.16, 0.13, 0.15] })
-      .ball(Palette.SNOW, { at: [0.4, 0.22, -0.5], size: [0.12, 0.05, 0.11] })
-      .ring(0x1f3e66, { at: [0.4, 0.21, -0.5], size: [0.22, 1, 0.2] }, 0.015);
+      .tube(TentKit.SACK, { at: [sack.x, 0.1, sack.z], size: [0.25, 0.2, 0.23] }, 0.9, 16)
+      .ball(TentKit.SACK, { at: [sack.x, 0.012, sack.z], size: [0.125, 0.02, 0.115] })
+      .tube(0x2d5a92, { at: [sack.x, 0.205, sack.z], size: [0.215, 0.02, 0.2] }, 0.94, 16)
+      .ball(Palette.SNOW, { at: [sack.x, 0.215, sack.z], size: [0.1, 0.045, 0.092] })
+      .box(0x15161a, { at: [sack.x + 0.1, 0.19, sack.z + 0.05], size: [0.018, 0.03, 0.014] });
   }
 
   /** On the walls and under the roof: the mesh pocket by the door with the messenger and the
    * meter in it, the gear loft, the socks on their line, and the lantern hung from the peak. */
   private walls(cloth: Solid, metal: Solid): void {
     const { form } = this;
-    const pocket = this.onWall(-1, form.room.from + 0.22, 0.42);
-    const [px, py, pz] = [pocket.at.x, pocket.at.y, pocket.at.z];
-    cloth
-      .box(0x24272e, { at: [px, py, pz], size: [0.012, 0.19, 0.32], turn: [0, 0, -0.55] })
-      .box(0xc8262a, {
-        at: [px + 0.03, py + 0.05, pz - 0.07],
-        size: [0.026, 0.1, 0.052],
-        turn: [0, 0, -0.55],
-      })
-      .box(0xd7b13a, {
-        at: [px + 0.03, py + 0.06, pz + 0.07],
-        size: [0.028, 0.12, 0.042],
-        turn: [0, 0, -0.55],
-      });
+    // The mesh pocket sewn on the wall by the door, the messenger and the weather meter in it,
+    // their tops over its mesh.
+    const { POCKET } = TentKit;
+    cloth.merged(
+      new Solid()
+        .box(POCKET.back, { size: [0.006, 0.2, 0.3] })
+        .box(0xc8262a, { at: [0.02, 0.025, -0.07], size: [0.026, 0.1, 0.052] })
+        .box(0xd7b13a, { at: [0.02, 0.035, 0.07], size: [0.028, 0.12, 0.042] })
+        .box(POCKET.mesh, { at: [0.038, -0.03, 0], size: [0.005, 0.13, 0.3] })
+        .box(POCKET.trim, { at: [0.038, 0.036, 0], size: [0.008, 0.012, 0.3] }),
+      this.onWallFacing(-1, form.room.from + 0.7, 0.46),
+    );
     // The gear loft, a net of fine cord sagging under the roof, a hat and gloves in it.
     const loft = { from: 2.4, to: 3.05, half: 0.36 };
     const loftUp = Math.min(form.innerCrest(loft.from), form.innerCrest(loft.to)) - 0.2;
@@ -373,32 +419,39 @@ export class TentKit {
         size: [0.06, 0.018, 0.1],
         turn: [0, 0.7, 0],
       });
-    // The socks drying on a line across the tent, hung by their cuffs.
-    const line = { along: 2.18, up: form.innerCrest(2.18) - 0.32 };
-    const lineUp = (across: number): number =>
-      line.up - 0.05 * Math.sin((Math.PI * (across + 0.72)) / 1.44);
+    // The socks drying on a line along the left wall, from its loops by the door to the back,
+    // hung by their cuffs.
+    const line = { x: -0.6, from: 1.5, to: 3.0 };
+    // Tied at its ends a little under the wall, sagging between them.
+    const tied = Math.min(
+      form.innerOver(line.x - 0.06, -line.from),
+      form.innerOver(line.x - 0.06, -line.to),
+    );
+    const lineUp = (along: number): number =>
+      tied - 0.05 * Math.sin((Math.PI * (along - line.from)) / (line.to - line.from));
     const cordPoints = Array.from({ length: 13 }, (_, step) => {
-      const across = -0.72 + (1.44 * step) / 12;
-      return new Vector3(across, lineUp(across), -line.along);
+      const along = line.from + ((line.to - line.from) * step) / 12;
+      return new Vector3(line.x, lineUp(along), -along);
     });
     cloth.piece(TentKit.cord(cordPoints, 0.0018), 0xd9dde3);
-    for (const [index, across] of [-0.24, 0.17].entries()) {
-      const sock = TentKit.sock(index === 0 ? TentKit.WOOL : 0x5d6470);
+    for (const [index, along] of [1.86, 2.12].entries()) {
       cloth.merged(
-        sock,
+        TentKit.sock(TentKit.WOOL),
         new Matrix4().compose(
-          new Vector3(across, lineUp(across) - 0.005, -line.along),
-          new Quaternion().setFromEuler(new Euler(0, 0.3 - index * 0.7, 0)),
+          new Vector3(line.x, lineUp(along) - 0.004, -along),
+          new Quaternion().setFromEuler(new Euler(0, Math.PI / 2 + 0.2 - index * 0.35, 0)),
           new Vector3(1, 1, 1),
         ),
       );
     }
     // The lantern, hung from the peak on a cord.
-    const peak = form.innerCrest(2.0);
-    cloth.box(0x111317, { at: [0, peak - 0.06, -2.0], size: [0.004, 0.12, 0.004] });
+    const { LANTERN } = TentKit;
+    const peak = form.innerCrest(LANTERN.along);
+    const z = -LANTERN.along;
+    cloth.box(0x111317, { at: [0, peak - 0.06, z], size: [0.004, 0.12, 0.004] });
     metal
-      .tube(0x2a2d33, { at: [0, peak - 0.13, -2.0], size: [0.05, 0.02, 0.05] }, 0.8, 12)
-      .tube(0x2a2d33, { at: [0, peak - 0.235, -2.0], size: [0.055, 0.025, 0.055] }, 1.2, 12);
+      .tube(0x2a2d33, { at: [0, peak - 0.13, z], size: [0.05, 0.02, 0.05] }, 0.8, 12)
+      .tube(0x2a2d33, { at: [0, peak - 0.235, z], size: [0.055, 0.025, 0.055] }, 1.2, 12);
   }
 
   /** The guitar at Base Camp, stood on the floor and leant back against the wall behind the
@@ -435,17 +488,27 @@ export class TentKit {
     );
   }
 
-  /** A wool sock hung from its cuff: the leg down from the line, the heel, the foot turned out. */
+  /** A wool sock hung from its cuff, flat as a sock hangs: a pale band at the cuff, the leg down
+   * from the line, the heel and the toe in a darker yarn, the foot turned out. */
   private static sock(colour: number): Solid {
+    const { HEEL, CUFF } = TentKit.SOCK;
+    // The foot hangs from the heel a little off the vertical, as a wet sock's does.
+    const hang = 0.55;
+    const heel = -0.19;
+    const foot = 0.12;
     return new Solid()
-      .limb(colour, 0.19, 0.036, 0.034, 3, { size: [1, 1, 0.55] })
-      .ball(colour, { at: [0, -0.2, 0.008], size: [0.04, 0.04, 0.022] })
-      .limb(colour, 0.15, 0.036, 0.03, 2, {
-        at: [0, -0.2, 0],
-        size: [1, 1, 0.55],
-        turn: [0, 0, Math.PI / 2 + 0.25],
+      .tube(CUFF, { at: [0, -0.012, 0], size: [0.086, 0.026, 0.024] }, 1, 12)
+      .limb(colour, 0.17, 0.043, 0.04, 3, { at: [0, -0.02, 0], size: [1, 1, 0.28] })
+      .ball(HEEL, { at: [-0.01, heel, 0], size: [0.044, 0.044, 0.013] })
+      .limb(colour, foot, 0.04, 0.036, 2, {
+        at: [0, heel, 0],
+        size: [1, 1, 0.28],
+        turn: [0, 0, hang],
       })
-      .ball(0x9aa0a8, { at: [0.15, -0.24, 0], size: [0.032, 0.026, 0.02] });
+      .ball(HEEL, {
+        at: [foot * Math.sin(hang), heel - foot * Math.cos(hang), 0],
+        size: [0.036, 0.034, 0.012],
+      });
   }
 
   /** A thin cord along points: a line, a net's strand. */
@@ -473,10 +536,11 @@ export class TentKit {
 
   /** The lantern's globe, lit. */
   private globeShape(): Solid {
-    const peak = this.form.innerCrest(2.0);
+    const { LANTERN } = TentKit;
+    const peak = this.form.innerCrest(LANTERN.along);
     return new Solid().ball(
       0xfff0c8,
-      { at: [0, peak - 0.185, -2.0], size: [0.045, 0.05, 0.045] },
+      { at: [0, peak - 0.185, -LANTERN.along], size: [0.045, 0.05, 0.045] },
       12,
     );
   }

@@ -1,11 +1,12 @@
-import { BufferAttribute, Group, Matrix4, Mesh, Vector3 } from "three";
-import type { BufferGeometry, Material } from "three";
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Vector3 } from "three";
+import type { Material } from "three";
 
 import { Palette } from "../rendering/palette";
 import type { FlyMaterial } from "./fly-material";
 import { Solid } from "./solid";
 import { TentCloth } from "./tent-cloth";
 import type { TentForm } from "./tent-form";
+import { TentKit } from "./tent-kit";
 import type { PitchedTent } from "./tent-pitch";
 
 /** A stone by a tent, in its own frame: where it lies on the ground, how big it is across, and
@@ -40,15 +41,19 @@ export class CampTent {
   /** How fine the fly, its door and the inner tent are cut. */
   private static readonly FLY = { along: 72, across: 44 };
   private static readonly DOOR = { along: 20, across: 30 };
-  private static readonly INNER = { along: 52, across: 48 };
-  private static readonly INNER_DOOR = { along: 12, across: 16 };
+  private static readonly INNER = { along: 56, across: 48 };
+  private static readonly INNER_DOOR = { along: 18, across: 20 };
+  /** How far over the fly's crest the sun on the tent is asked, in metres. */
+  private static readonly ABOVE = 0.3;
+  /** The bank of snow along each side at Camp 1: from how far in, to how far from the tail's
+   * stake, in how many steps along and across. */
+  private static readonly BANK = { from: 0.4, to: 0.2, steps: 30, across: 6 };
   /** How far the door swings back as it folds, in radians, and how much it gathers. */
   private static readonly SWING = 2.45;
   private static readonly GATHER = 0.5;
   /** What share of its opening the zip takes, before the door swings. */
   private static readonly UNZIP = 0.35;
   /** Where the lantern hangs, in metres from the door's end, and how far under the roof. */
-  private static readonly LANTERN = { along: 2.0, under: 0.2 };
   private static readonly UP = new Vector3(0, 1, 0);
 
   readonly group = new Group();
@@ -92,11 +97,17 @@ export class CampTent {
     this.frame.copy(this.group.matrixWorld).invert();
     this.lanternOwn = new Vector3(
       0,
-      form.innerCrest(CampTent.LANTERN.along) - CampTent.LANTERN.under,
-      -CampTent.LANTERN.along,
+      form.innerCrest(TentKit.LANTERN.along) - TentKit.LANTERN.under,
+      -TentKit.LANTERN.along,
     );
     this.lantern.copy(this.lanternOwn).applyMatrix4(this.group.matrixWorld);
     materials.fly.lantern(0, this.lanternOwn);
+    // Over the fly's crest, where the sun on the tent is asked for its inside.
+    const above = new Vector3(0, form.tall + CampTent.ABOVE, -form.span / 2).applyMatrix4(
+      this.group.matrixWorld,
+    );
+    materials.fly.above(above);
+    materials.inner.above(above);
 
     this.flyMesh = new Mesh(cloth.fly(CampTent.FLY, true), materials.fly);
     this.door = new Mesh(cloth.door(CampTent.DOOR), materials.fly);
@@ -142,15 +153,17 @@ export class CampTent {
       }
     });
     this.triangles = triangles;
-    this.update(0, 0, false);
+    this.update(0, 0, false, 0);
   }
 
   /** Each frame: the door open so far, 0 shut to 1, the zip run down first and then the door
-   * swung back; the lantern's light through the fly, 0 to 1; and whether the inside shows. */
-  update(open: number, lit: number, insideShown: boolean): void {
+   * swung back; the lantern's light through the fly, 0 to 1; whether the inside shows; and the
+   * gust on the fly, 0 to 1. */
+  update(open: number, lit: number, insideShown: boolean, gust: number): void {
     this.inside.visible = insideShown;
     const fly = this.flyMesh.material as FlyMaterial;
     fly.lantern(lit, this.lanternOwn);
+    fly.shiver(gust);
     const shut = Math.min(Math.max(open, 0), 1);
     if (Math.abs(shut - this.open) < 1e-4) {
       return;
@@ -217,20 +230,18 @@ export class CampTent {
 
   /** The inner tent's door rolled `share` of the way down to its foot. */
   private rollInner(share: number): void {
-    const positions = this.innerDoor.geometry.getAttribute("position") as BufferAttribute;
+    const { geometry } = this.innerDoor;
+    const positions = geometry.getAttribute("position") as BufferAttribute;
+    // Where each point is on the tent, as the sheet was cut.
+    const on = geometry.getAttribute("aOn") as BufferAttribute;
     const patch = this.cloth.innerDoorPatch();
-    const steps = CampTent.INNER_DOOR;
-    for (let i = 0; i <= steps.along; i += 1) {
-      for (let j = 0; j <= steps.across; j += 1) {
-        const along = patch.along + ((patch.alongTo - patch.along) * i) / steps.along;
-        const shareAcross = patch.share + ((patch.shareTo - patch.share) * j) / steps.across;
-        const rolled = patch.along + (along - patch.along) * (1 - 0.94 * share);
-        const point = this.form.inner({ along: rolled, share: shareAcross });
-        positions.setXYZ(i * (steps.across + 1) + j, point.x, point.y + 0.01 * share, point.z);
-      }
+    for (let index = 0; index < positions.count; index += 1) {
+      const rolled = patch.along + (on.getX(index) - patch.along) * (1 - 0.94 * share);
+      const point = this.form.inner({ along: rolled, share: on.getY(index) });
+      positions.setXYZ(index, point.x, point.y + 0.01 * share, point.z);
     }
     positions.needsUpdate = true;
-    this.innerDoor.geometry.computeVertexNormals();
+    geometry.computeVertexNormals();
     this.innerDoor.visible = share < 0.99;
   }
 
@@ -324,14 +335,11 @@ export class CampTent {
         );
       }
     }
-    // The valance along the foot weighed down with snow, at Camp 1: Base Camp's has stones.
+    // The valance along the foot weighed down with snow at Camp 1, a bank of it shovelled along
+    // each side: Base Camp's has stones.
     if (!rubble) {
-      for (let along = 0.25; along < form.span - 0.2; along += 0.32) {
-        for (const side of [-1, 1]) {
-          const x = side * (form.reach(along) + 0.1);
-          const y = this.groundAt(ground, x, -along);
-          solid.ball(Palette.SNOW, { at: [x, y + 0.02, -along], size: [0.16, 0.06, 0.2] }, 7);
-        }
+      for (const side of [-1, 1] as const) {
+        solid.piece(this.snowBank(ground, side), Palette.SNOW);
       }
     }
     // What lies by it, the 2D picture's: the axe stuck in by the door, then at Base Camp a
@@ -483,6 +491,69 @@ export class CampTent {
       });
     }
     return solid.build();
+  }
+
+  /** The bank of snow shovelled onto the valance along one side, `side` −1 the left or 1 the
+   * right: a low mound from past the door to the tail, its inner edge under the fly's foot, a hand
+   * high and a forearm wide, uneven as a shovel leaves it, coming down to the snow at its ends. */
+  private snowBank(ground: (x: number, z: number) => number, side: -1 | 1): BufferGeometry {
+    const { form } = this;
+    const { from, to, steps, across } = CampTent.BANK;
+    const end = form.span - to;
+    const rows: Vector3[][] = [];
+    for (let step = 0; step <= steps; step += 1) {
+      const along = from + ((end - from) * step) / steps;
+      // Out from the fly's foot, level, square to the foot's line here.
+      const ahead = form.reach(Math.min(along + 0.02, end));
+      const behind = form.reach(Math.max(along - 0.02, from));
+      const outX = side;
+      const outZ = (ahead - behind) / 0.04;
+      const outward = Math.hypot(outX, outZ);
+      const [ox, oz] = [outX / outward, outZ / outward];
+      const foot = form.reach(along) + 0.03;
+      const wide = 0.27 + 0.05 * Math.sin(along * 3.3 + side * 2);
+      const tapered =
+        CampTent.smooth(from, from + 0.3, along) * CampTent.smooth(end, end - 0.3, along);
+      const high =
+        (0.075 + 0.02 * Math.sin(along * 5.1 + side) + 0.012 * Math.sin(along * 13.7 + side * 3)) *
+        tapered;
+      const row: Vector3[] = [];
+      for (let point = 0; point <= across; point += 1) {
+        const share = -1 + (2 * point) / across;
+        const x = side * foot + ox * share * (wide / 2);
+        const z = -along + oz * share * (wide / 2);
+        const y =
+          this.groundAt(ground, x, z) +
+          high * Math.pow(Math.max(1 - share * share, 0), 0.8) -
+          0.015;
+        row.push(new Vector3(x, y, z));
+      }
+      rows.push(row);
+    }
+    const positions = new Float32Array(rows.length * (across + 1) * 3);
+    for (const [i, row] of rows.entries()) {
+      for (const [j, point] of row.entries()) {
+        positions.set([point.x, point.y, point.z], 3 * (i * (across + 1) + j));
+      }
+    }
+    const indices: number[] = [];
+    for (let i = 0; i < rows.length - 1; i += 1) {
+      for (let j = 0; j < across; j += 1) {
+        const a = i * (across + 1) + j;
+        const b = a + across + 1;
+        // Wound so its front faces up, whichever side it lies on.
+        if (side > 0) {
+          indices.push(a, a + 1, b, b, a + 1, b + 1);
+        } else {
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
   }
 
   private static vector({ x, y, z }: { x: number; y: number; z: number }): Vector3 {

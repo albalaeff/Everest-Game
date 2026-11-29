@@ -35,12 +35,13 @@ export interface Passing {
  * through the climber's eyes. The simulation takes a climber in at once; the picture shows how,
  * in its own seconds. Going in, they turn to the tent and step to its door, the right hand runs
  * the zip down and the door swings back; they go down on their hands and knees, crawl through
- * the vestibule and the inner tent's door, turn round and sit on their mat facing the door, where
- * the stove is, and the door falls to behind them. Coming out, they go onto their hands and knees
- * where they sit, the door opens, they crawl out, stand up at the door and step back to the
- * trail, and the door falls to. Inside, the door stands open while the stove burns, for the fumes.
- * The head looks where the way goes until they're sat, or stood again; then it's the player's.
- * One already inside when the picture first sees them is sat. Pure: a test takes the same way.
+ * the vestibule and the inner tent's door, turn round and sit on their mat in the room's middle,
+ * facing the door, and the door falls to behind them. While the stove burns they shuffle up to the
+ * door to it, their hands to its warmth, and the door stands open for the fumes; after, back to
+ * their seat. Coming out, they go onto their hands and knees where they sit, the door opens, they
+ * crawl out, stand up at the door and step back to the trail, and the door falls to. The head
+ * looks where the way goes until they're sat, or stood again; then it's the player's. One already
+ * inside when the picture first sees them is sat. Pure: a test takes the same way.
  */
 export class TentWay {
   /** How long the way in takes, and the way out, in seconds. */
@@ -80,6 +81,8 @@ export class TentWay {
   private crawled = 0;
   private lastAlong: number | null = null;
   private door = 0;
+  /** Where they sit, in the tent's metres: where the way out starts from. */
+  private seated: { along: number; across: number } = { ...TentKit.SEAT };
 
   /** The way `seconds` after the last: the player `sheltered` or not, in or at `tent`, standing
    * on the trail at `standing` as the physics has them, with the stove burning or not. */
@@ -113,7 +116,7 @@ export class TentWay {
       if (this.through >= 1) {
         this.door += (stove ? 1 : -1) * (seconds / TentWay.DOOR_SECONDS);
         this.door = Math.min(Math.max(this.door, 0), 1);
-        return this.sat(pitched, this.door, stove);
+        return this.sat(pitched, this.door);
       }
       this.door = 0;
       return this.goingIn(pitched, this.from ?? standing);
@@ -191,7 +194,7 @@ export class TentWay {
     const stood = TentWay.part(t, stand);
     const stepped = TentWay.part(t, step);
     const closing = TentWay.part(t, shut);
-    const seat = { along: TentKit.SEAT.along, across: TentKit.SEAT.across };
+    const seat = this.seated;
     const kneelAt = { along: -TentWay.KNEEL, across: 0 };
     const own = {
       along: seat.along + (kneelAt.along - seat.along) * crept,
@@ -219,11 +222,18 @@ export class TentWay {
     };
   }
 
-  /** Sat on the mat, facing the door; the hands to the stove while it burns. */
-  private sat(tent: PitchedTent, door: number, stove: boolean): Passing {
-    const at = TentWay.world(tent, TentKit.SEAT.along, TentKit.SEAT.across);
+  /** Sat on the mat, facing the door: in the room's middle, or `door` of the way up to it, the
+   * hands to the stove, as it burns. */
+  private sat(tent: PitchedTent, door: number): Passing {
+    const { SEAT, COOK } = TentKit;
+    const cooking = TentWay.smooth(0, 1, door);
+    this.seated = {
+      along: TentWay.lerp(SEAT.along, COOK.along, cooking),
+      across: TentWay.lerp(SEAT.across, COOK.across, cooking),
+    };
+    const at = TentWay.world(tent, this.seated.along, this.seated.across);
     return {
-      body: { at, heading: tent.heading + Math.PI, stance: this.stance(1, 1, 0, stove ? 1 : 0) },
+      body: { at, heading: tent.heading + Math.PI, stance: this.stance(1, 1, 0, cooking) },
       look: null,
       open: door,
       inside: 1,
@@ -297,13 +307,13 @@ export class TentWay {
     pace: 0,
   };
 
-  /** Sat, the hands held out over the stove, to its warmth. */
+  /** Sat, the hands held out to the stove's warmth either side of the pot. */
   private static readonly WARMING: Stance = {
     ...TentWay.SITTING,
-    lean: 0.12,
+    lean: 0.14,
     wrists: [
-      { x: -0.14, y: 0.36, z: -0.52 },
-      { x: 0.14, y: 0.37, z: -0.5 },
+      { x: -0.19, y: 0.33, z: -0.55 },
+      { x: 0.19, y: 0.34, z: -0.54 },
     ],
   };
 

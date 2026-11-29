@@ -83,6 +83,49 @@ describe("the way into a tent and out of it in first person (#314)", () => {
     expect(Math.abs(at.z - TentKit.SEAT.along)).toBeLessThan(0.2);
   });
 
+  it("shuffles up to the door to the stove while it burns, the door open, and back after", () => {
+    const way = new TentWay();
+    way.advance(0, true, tent, standing, false);
+    const settle = (stove: boolean): Passing => {
+      let last = way.advance(1 / 60, true, tent, standing, stove);
+      for (let frame = 0; frame < 120; frame += 1) {
+        last = way.advance(1 / 60, true, tent, standing, stove);
+      }
+      return last;
+    };
+    const cooking = settle(true);
+    const cook = TentWay.world(tent, TentKit.COOK.along, TentKit.COOK.across);
+    expect(cooking.open).toBe(1);
+    expect(cooking.body?.at.x).toBeCloseTo(cook.x, 6);
+    expect(cooking.body?.at.z).toBeCloseTo(cook.z, 6);
+    // Their hands over the stove: in reach of it, sat on the mats in the room.
+    expect(TentKit.COOK.along - TentKit.STOVE.along).toBeLessThan(0.65);
+    expect(TentKit.COOK.along).toBeGreaterThan(form.room.from + 0.4);
+    const resting = settle(false);
+    const seat = TentWay.world(tent, TentKit.SEAT.along, TentKit.SEAT.across);
+    expect(resting.open).toBe(0);
+    expect(resting.body?.at.x).toBeCloseTo(seat.x, 6);
+    expect(resting.body?.at.z).toBeCloseTo(seat.z, 6);
+  });
+
+  it("sits back in the room, where the eyes see the door, the floor and the walls", () => {
+    // A metre and more from the front wall, under the roof's full height.
+    expect(TentKit.SEAT.along - form.room.from).toBeGreaterThan(1);
+    expect(form.innerCrest(TentKit.SEAT.along)).toBeGreaterThan(form.height * 0.97);
+  });
+
+  it("comes out from where it sat, at the stove too", () => {
+    const way = new TentWay();
+    way.advance(0, true, tent, standing, true);
+    for (let frame = 0; frame < 120; frame += 1) {
+      way.advance(1 / 60, true, tent, standing, true);
+    }
+    const first = way.advance(1 / 60, false, null, standing, false);
+    const cook = TentWay.world(tent, TentKit.COOK.along, TentKit.COOK.across);
+    expect(first.body?.at.x).toBeCloseTo(cook.x, 2);
+    expect(first.body?.at.z).toBeCloseTo(cook.z, 2);
+  });
+
   it("comes out the way it went in and stands on the trail where the physics has them", () => {
     const way = new TentWay();
     way.advance(0, true, tent, standing, false);

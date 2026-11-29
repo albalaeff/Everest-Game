@@ -3,9 +3,13 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   Color,
+  DataTexture,
+  LinearFilter,
+  RGBAFormat,
   TubeGeometry,
   Vector3,
 } from "three";
+import type { Texture } from "three";
 
 import { Palette } from "../rendering/palette";
 import { Solid } from "./solid";
@@ -26,6 +30,17 @@ export interface Fineness {
   readonly across: number;
 }
 
+/** The poles' shadows on the inner tent, as its inside shows them through the fly: how dark each
+ * point of it is, over the room's length from `from` for `length` metres and across from its
+ * left foot to its right, in a texture read point by point, so a pole's line stays sharp however
+ * near the eye; and how much of the light a pole takes at its middle. */
+export interface PoleShade {
+  readonly texture: Texture;
+  readonly from: number;
+  readonly length: number;
+  readonly dark: number;
+}
+
 /**
  * A tent's cloth as meshes (#314), cut from its shape (`TentForm`): the fly, gold over the room
  * and grey over the vestibules, pulled taut along its poles and sagging a little between them as a
@@ -44,11 +59,14 @@ export class TentCloth {
   private static readonly SAG = { most: 0.075, reach: 0.55 };
   private static readonly SLEEVE = { out: 0.014, radius: 0.017 };
   /** The inner tent's bathtub floor: how high its grey comes up the walls. */
-  private static readonly TUB = 0.11;
+  static readonly TUB = 0.11;
   private static readonly CREAM = 0xf0d68c;
-  /** How dark a pole's shadow is on the inner tent, through the fly, and how wide. */
-  private static readonly POLE_SHADOW = { dark: 0.62, wide: 0.05 };
-  private static readonly TUB_GREY = 0x383c45;
+  /** How much of the light a pole's shadow on the inner tent takes, through the fly; out to how
+   * far from its line it's whole, and to how far it fades, in metres; and how finely it's baked,
+   * texels along the room and across it. */
+  private static readonly POLE_SHADOW = { dark: 0.4, core: 0.012, wide: 0.05 };
+  private static readonly POLE_TEXELS = { along: 160, across: 320 };
+  static readonly TUB_GREY = 0x383c45;
   private static readonly FLOOR = 0x2c3037;
 
   /** The poles: each from where it stands on the ground to where it stands on the other side,
@@ -134,7 +152,7 @@ export class TentCloth {
     const { from, to } = this.form.room;
     return this.innerSheet(
       fineness,
-      { along: from + 0.004, alongTo: to - 0.004, share: -1, shareTo: 1 },
+      { along: from, alongTo: to, share: -1, shareTo: 1 },
       door ? this.innerDoorPatch() : null,
     );
   }
@@ -149,7 +167,7 @@ export class TentCloth {
     const { from } = this.form.room;
     const { along, share } = TentCloth.INNER_DOOR;
     return {
-      along: from + 0.004,
+      along: from,
       alongTo: from + along * this.form.length,
       share: -share,
       shareTo: share,
@@ -211,6 +229,7 @@ export class TentCloth {
       const point = form.fly(at);
       const normal = form.flyNormal(at);
       const sag = this.sag(point, at);
+      const slack = this.slack(point, at);
       const inRoom = Math.min(
         TentCloth.smooth(room.from - 0.04, room.from + 0.04, at.along),
         1 - TentCloth.smooth(room.to - 0.04, room.to + 0.04, at.along),
@@ -223,52 +242,105 @@ export class TentCloth {
         y: point.y - normal.y * sag,
         z: point.z - normal.z * sag,
         colour,
+        slack,
       };
     });
   }
 
-  /** The inner tent's sheet over a patch, less the cells of `skip`. */
-  private innerSheet(fineness: Fineness, patch: Patch, skip: Patch | null): BufferGeometry {
-    const cream = new Color(TentCloth.CREAM);
-    const tub = new Color(TentCloth.TUB_GREY);
-    const colour = new Color();
-    const { dark, wide } = TentCloth.POLE_SHADOW;
-    return this.grid(fineness, patch, skip, (at) => {
-      const point = this.form.inner(at);
-      colour
-        .copy(tub)
-        .lerp(cream, TentCloth.smooth(TentCloth.TUB - 0.01, TentCloth.TUB + 0.01, point.y));
-      // The poles over it, seen through the fly as darker bands where they cross.
-      const nearest = this.nearestPole(point);
-      colour.multiplyScalar(1 - (1 - dark) * (1 - TentCloth.smooth(wide * 0.4, wide, nearest)));
-      return { ...point, colour };
-    });
-  }
-
-  /** How far a point is from the nearest pole, in metres, level with it. */
-  private nearestPole(point: { x: number; y: number; z: number }): number {
-    let nearest = Number.POSITIVE_INFINITY;
+  /** The poles' shadows on the inner tent, baked once for every tent of this shape: each texel
+   * as dark as its point is near a pole over it, level with it. */
+  poleShade(): PoleShade {
+    const { along: rows, across: columns } = TentCloth.POLE_TEXELS;
+    const { dark, core, wide } = TentCloth.POLE_SHADOW;
+    const { from, to } = this.form.room;
+    // Each pole's pieces level with the ground, and the box round each that a point must be in
+    // to be in its shadow.
+    const pieces: number[][] = [];
     for (const pole of this.poles) {
-      for (const on of pole) {
-        nearest = Math.min(nearest, Math.hypot(on.x - point.x, on.z - point.z));
+      for (let index = 1; index < pole.length; index += 1) {
+        const a = pole[index - 1];
+        const b = pole[index];
+        if (a !== undefined && b !== undefined) {
+          pieces.push([
+            a.x,
+            a.z,
+            b.x,
+            b.z,
+            Math.min(a.x, b.x) - wide,
+            Math.max(a.x, b.x) + wide,
+            Math.min(a.z, b.z) - wide,
+            Math.max(a.z, b.z) + wide,
+          ]);
+        }
       }
     }
-    return nearest;
+    const data = new Uint8Array(rows * columns * 4);
+    for (let row = 0; row < rows; row += 1) {
+      const along = from + ((to - from) * (row + 0.5)) / rows;
+      for (let column = 0; column < columns; column += 1) {
+        const point = this.form.inner({ along, share: -1 + (2 * (column + 0.5)) / columns });
+        let nearest = wide;
+        for (const [
+          ax = 0,
+          az = 0,
+          bx = 0,
+          bz = 0,
+          left = 0,
+          right = 0,
+          near = 0,
+          far = 0,
+        ] of pieces) {
+          if (point.x < left || point.x > right || point.z < near || point.z > far) {
+            continue;
+          }
+          nearest = Math.min(nearest, TentCloth.toPiece(point.x, point.z, ax, az, bx, bz));
+        }
+        data[4 * (row * columns + column)] = Math.round(
+          255 * (1 - TentCloth.smooth(core, wide, nearest)),
+        );
+      }
+    }
+    const texture = new DataTexture(data, columns, rows, RGBAFormat);
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearFilter;
+    texture.needsUpdate = true;
+    return { texture, from, length: to - from, dark };
+  }
+
+  /** The inner tent's sheet over a patch, less the cells of `skip`: cream, its grey bathtub
+   * floor its material's to draw (`TentCloth.TUB`). */
+  private innerSheet(fineness: Fineness, patch: Patch, skip: Patch | null): BufferGeometry {
+    const colour = new Color(TentCloth.CREAM);
+    return this.grid(
+      fineness,
+      patch,
+      skip,
+      (at) => ({ ...this.form.inner(at), colour }),
+      this.form.room,
+    );
+  }
+
+  /** How far a point is from a piece of a line, (`ax`, `az`) to (`bx`, `bz`). */
+  private static toPiece(
+    x: number,
+    z: number,
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+  ): number {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const long = dx * dx + dz * dz;
+    const share =
+      long < 1e-12 ? 0 : Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / long, 0), 1);
+    return Math.hypot(x - (ax + dx * share), z - (az + dz * share));
   }
 
   /** How far the fly sags in at a point: nothing on a pole or at the ground where it's staked,
    * the most well between the poles. */
   private sag(point: { x: number; y: number; z: number }, at: OnFly): number {
-    const { most, reach } = TentCloth.SAG;
-    let nearest = Number.POSITIVE_INFINITY;
-    for (const pole of this.poles) {
-      for (const on of pole) {
-        nearest = Math.min(nearest, Math.hypot(on.x - point.x, on.y - point.y, on.z - point.z));
-      }
-    }
-    const crest = this.form.crest(at.along);
-    const staked = TentCloth.smooth(0, 0.35, point.y) * TentCloth.smooth(0.05, 0.3, crest);
-    const sag = most * TentCloth.smooth(0.03, reach, nearest) * staked;
+    const sag = TentCloth.SAG.most * this.slack(point, at);
     // Never in through the inner tent: as far in as stays 2 cm clear of it, found by halves.
     const normal = this.form.flyNormal(at);
     const clear = (depth: number): boolean => {
@@ -293,13 +365,30 @@ export class TentCloth {
     return low;
   }
 
+  /** How free a point of the fly is, 0 to 1: held on a pole or staked at the foot, or well
+   * between the poles, where it sags and shivers on the gust. */
+  private slack(point: { x: number; y: number; z: number }, at: OnFly): number {
+    const { reach } = TentCloth.SAG;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const pole of this.poles) {
+      for (const on of pole) {
+        nearest = Math.min(nearest, Math.hypot(on.x - point.x, on.y - point.y, on.z - point.z));
+      }
+    }
+    const crest = this.form.crest(at.along);
+    const staked = TentCloth.smooth(0, 0.35, point.y) * TentCloth.smooth(0.05, 0.3, crest);
+    return TentCloth.smooth(0.03, reach, nearest) * staked;
+  }
+
   /** A grid of points over a patch, `place` putting each where it goes with its colour, faced
    * out of the tent; the cells inside `skip` left out. */
   private grid(
     fineness: Fineness,
     patch: Patch,
     skip: Patch | null,
-    place: (at: OnFly) => { x: number; y: number; z: number; colour: Color },
+    place: (at: OnFly) => { x: number; y: number; z: number; colour: Color; slack?: number },
+    /** A stretch toward whose ends the steps along crowd, where a sheet stands up steeply. */
+    ends: { readonly from: number; readonly to: number } | null = null,
   ): BufferGeometry {
     const alongs = TentCloth.steps(
       patch.along,
@@ -307,6 +396,7 @@ export class TentCloth {
       fineness.along,
       skip?.along,
       skip?.alongTo,
+      ends,
     );
     const shares = TentCloth.steps(
       patch.share,
@@ -317,12 +407,16 @@ export class TentCloth {
     );
     const positions = new Float32Array(alongs.length * shares.length * 3);
     const colours = new Float32Array(alongs.length * shares.length * 3);
+    const on = new Float32Array(alongs.length * shares.length * 2);
+    const slacks = new Float32Array(alongs.length * shares.length);
     for (const [i, along] of alongs.entries()) {
       for (const [j, share] of shares.entries()) {
-        const { x, y, z, colour } = place({ along, share });
+        const { x, y, z, colour, slack = 0 } = place({ along, share });
         const index = 3 * (i * shares.length + j);
         positions.set([x, y, z], index);
         colours.set([colour.r, colour.g, colour.b], index);
+        on.set([along, share], 2 * (i * shares.length + j));
+        slacks[i * shares.length + j] = slack;
       }
     }
     const inside = (low: number, high: number, from?: number, to?: number): boolean =>
@@ -348,6 +442,8 @@ export class TentCloth {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(positions, 3));
     geometry.setAttribute("aColor", new BufferAttribute(colours, 3));
+    geometry.setAttribute("aOn", new BufferAttribute(on, 2));
+    geometry.setAttribute("aSlack", new BufferAttribute(slacks, 1));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     return geometry;
@@ -361,10 +457,21 @@ export class TentCloth {
     count: number,
     keepFrom?: number,
     keepTo?: number,
+    ends: { readonly from: number; readonly to: number } | null = null,
   ): number[] {
-    const points = Array.from(
-      { length: count + 1 },
-      (_, step) => from + ((to - from) * step) / count,
+    // Even steps, or even in a measure that crowds them toward the ends of `ends`: a cosine's,
+    // whose first step is a few millimetres and whose middle ones are a little over the even.
+    const toMeasure = (along: number): number =>
+      ends === null
+        ? along
+        : Math.acos(1 - (2 * (along - ends.from)) / (ends.to - ends.from)) / Math.PI;
+    const fromMeasure = (measure: number): number =>
+      ends === null
+        ? measure
+        : ends.from + ((ends.to - ends.from) * (1 - Math.cos(Math.PI * measure))) / 2;
+    const [low, high] = [toMeasure(from), toMeasure(to)];
+    const points = Array.from({ length: count + 1 }, (_, step) =>
+      step === 0 ? from : step === count ? to : fromMeasure(low + ((high - low) * step) / count),
     );
     for (const keep of [keepFrom, keepTo]) {
       if (keep !== undefined && keep > from && keep < to) {

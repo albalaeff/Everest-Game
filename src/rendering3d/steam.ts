@@ -31,7 +31,7 @@ export class Steam {
       vec4 seen = viewMatrix * world;
       float size = mix(${Steam.SIZE.from.toFixed(3)}, ${Steam.SIZE.to.toFixed(3)}, life);
       gl_PointSize = uPixels * size / max(-seen.z, 0.05);
-      vAlpha = uAmount * smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.45, 1.0, life)) * 0.32;
+      vAlpha = uAmount * smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.45, 1.0, life)) * 0.5;
       gl_Position = projectionMatrix * seen;
     }
   `;

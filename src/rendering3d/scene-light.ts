@@ -198,7 +198,7 @@ export class SceneLight {
   /** How much of the day's light there is, 0 at night to 1. */
   private day = 1;
   /** What a gold fly lets through of the light on it, each colour (#314). */
-  private static readonly THROUGH_FLY = new Color(1, 0.76, 0.36);
+  static readonly THROUGH_FLY = new Color(1, 0.76, 0.36);
 
   /** The light at an hour: `timeOfDay` in seconds since midnight, through the 2D picture's
    * atmosphere for how much daylight there is and what the weather does to it. */

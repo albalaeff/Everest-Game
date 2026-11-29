@@ -66,6 +66,7 @@ export class Camps {
     models: Models,
   ) {
     const tentCloth = new TentCloth(form);
+    const poles = tentCloth.poleShade();
     const glow = new GlowMaterial(light, 1.6);
     const rocks = models.of(Models.ROCKS);
     this.own = pitch.tents.map((pitched) => {
@@ -76,7 +77,12 @@ export class Camps {
         tentCloth,
         {
           fly: new FlyMaterial(light, folds, { through: Camps.THROUGH.fly }),
-          inner: new FlyMaterial(light, folds, { through: Camps.THROUGH.inner, underFly: true }),
+          inner: new FlyMaterial(light, folds, {
+            through: Camps.THROUGH.inner,
+            underFly: true,
+            poles,
+            tub: { colour: TentCloth.TUB_GREY, height: TentCloth.TUB },
+          }),
           cloth,
           metal,
         },
@@ -113,14 +119,14 @@ export class Camps {
     );
   }
 
-  /** A frame, `seconds` of the picture after the last: the tent the player is at, if any, its
-   * door and its inside; every own tent lit through its fly at night unless its lantern's out.
-   * `pixels` is how many of the screen's pixels a metre is a metre from the eye. */
-  update(seconds: number, at: AtTent | null, pixels: number): void {
+  /** A frame, `seconds` into the picture: the tent the player is at, if any, its door and its
+   * inside; every own tent lit through its fly at night unless its lantern's out, its fly on the
+   * `gust`, 0 to 1. `pixels` is how many of the screen's pixels a metre is a metre from the eye. */
+  update(seconds: number, at: AtTent | null, pixels: number, gust: number): void {
     for (const { tent, kit } of this.own) {
       const { camp, index } = tent.pitched;
       const here = at !== null && at.camp === camp && at.index === index;
-      tent.update(here ? at.open : 0, here && !at.kit.lit ? 0 : 1, here && at.insideShown);
+      tent.update(here ? at.open : 0, here && !at.kit.lit ? 0 : 1, here && at.insideShown, gust);
       if (here) {
         kit.update(at.kit, seconds, pixels);
       }

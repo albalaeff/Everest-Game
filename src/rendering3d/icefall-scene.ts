@@ -359,7 +359,7 @@ export class IcefallScene {
       const half = (this.gasAtFirst ?? 0) / 2;
       this.kitState = {
         burning,
-        steam: burning ? 0.3 + 0.7 * inTent.progress : 0,
+        steam: burning ? 0.5 + 0.5 * inTent.progress : 0,
         home,
         meals: inTent.meals ?? 4,
         canisters: gas === null ? 2 : gas <= 0 ? 0 : gas > half ? 2 : 1,
@@ -367,7 +367,7 @@ export class IcefallScene {
       };
     }
     camps.update(
-      seconds,
+      this.seconds,
       pitched === null || passing === null
         ? null
         : {
@@ -378,6 +378,7 @@ export class IcefallScene {
             kit: this.kitState,
           },
       this.pixelsAMetre(),
+      this.atmosphere.gust,
     );
     const { form } = this;
     this.light.shelter(
