@@ -4,13 +4,14 @@ import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
 import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { SkyTurn } from "../simulation";
+import type { DeviceKind, SkyTurn } from "../simulation";
 import { Camps } from "./camps";
 import { Climbers } from "./climbers";
 import { FirstPersonLook } from "./first-person-look";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
+import { HeldDevices } from "./held-devices";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RouteKit } from "./route-kit";
@@ -52,6 +53,9 @@ export class IcefallScene {
    * tent's; and how fast the eyes shut and open, a second. */
   private static readonly LANTERN_FROM = 0.3;
   private static readonly EYELIDS = 1.6;
+  /** How much higher a device is held sat in a tent, in metres, clear of the tent's panel along
+   * the bottom of the screen (#326). */
+  private static readonly ABOVE_THE_PANEL = 0.05;
   /** Where over a tent its door's pin goes, in its own frame: up and out of its door. */
   private static readonly OVER_TENT = { up: 1.05, out: 0.2 };
 
@@ -84,6 +88,11 @@ export class IcefallScene {
     lit: false,
   };
   private gasAtFirst: number | null = null;
+  /** The device in the player's hand (#326), the caps its face holds down and the meter's
+   * impeller's turns a second, as the page last said. */
+  private held: HeldDevices | null = null;
+  private pressed: readonly string[] = [];
+  private turns = 0;
   private atmosphere: Atmosphere;
   private sharpness: Sharpness;
   private devicePixelRatio = 1;
@@ -182,6 +191,16 @@ export class IcefallScene {
     this.climbers?.eyes(this.look.yaw, this.look.pitch, this.eye);
     this.camera.position.copy(this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
+    this.held?.update(
+      seconds,
+      world.devices?.hand(world.player) ?? null,
+      this.eye,
+      this.look.yaw,
+      this.look.pitch,
+      this.pressed,
+      this.turns,
+      this.tentWay.passage === "inside" ? IcefallScene.ABOVE_THE_PANEL : 0,
+    );
     const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
       innerWidth: 1,
       innerHeight: 1,
@@ -248,6 +267,24 @@ export class IcefallScene {
     }
     const high = IcefallScene.EYES + 3 * AHEAD * Math.tan(this.look.pitch);
     return { tool: "ice-axe", x: ahead, y: y + Math.min(Math.max(high, SHOULDER), STRETCH) };
+  }
+
+  /** Where the face of the device in the player's hand is on the screen (#326): the matrix from
+   * its drawing's view, in its millimetres, to the page's pixels, in CSS's `matrix3d` order; none
+   * until `device` is in the hand and all the way out, or with nothing drawn. */
+  deviceOnScreen(device: DeviceKind): readonly number[] | null {
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    return this.held?.onScreen(device, this.camera, innerWidth, innerHeight) ?? null;
+  }
+
+  /** The caps the face of the device in hand holds down, and how many turns a second the
+   * weather meter's impeller makes: the next frame draws them. */
+  workDevice(pressed: readonly string[], turns: number): void {
+    this.pressed = pressed;
+    this.turns = turns;
   }
 
   /** Stops drawing while a screen covers the whole picture, as the tent's inside does. */
@@ -481,6 +518,16 @@ export class IcefallScene {
     );
     this.scene.add(this.camps.group);
     this.triangles += this.camps.triangles;
+    // The devices taken out into the hand (#326), their plastic, their steel and their glass.
+    this.held = new HeldDevices(
+      {
+        plastic: new KitMaterial(this.light, 0.3, 36),
+        metal,
+        glass: new KitMaterial(this.light, 1.4, 140),
+      },
+      cloth,
+    );
+    this.scene.add(this.held.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
