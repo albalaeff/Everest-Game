@@ -71,11 +71,24 @@ A page served on this machine finds the room server on its own host; `npm run ro
   god.immortal(true);
   ```
 
+- **Flying, in 3D** (#330): with `?3d&god`, `V` takes the camera off the climber's eyes, to fly anywhere over the Icefall and back; while it flies, `W` and `S` go where you look, `A` and `D` to the sides, `Space` up and `C` down, `Shift` five times faster, and `L` puts you down on the route under the camera, Pemba with you. The climb hears none of these keys, and a click on the picture only takes hold of the mouse to look; you see your own climber whole. A script has the same on `window.everest.fly`:
+
+  ```js
+  const fly = window.everest.fly;
+  fly.over("ladder:big-crevasse"); // 25 m over a place of god.places and 35 m behind it, looking at it
+  fly.over(400, 300, 400); // or metres along the ground, from 300 m up and 400 m back
+  fly.to(0, 120, -150, 0, -0.6); // a point of the world, x right, y up, z down the valley; yaw, pitch
+  fly.move(20, 0, 5); // metres ahead where it looks, to the right, and up
+  fly.where; // { x, y, z, yaw, pitch, along }: along, the route's metres under the camera
+  fly.land(); // the climber on the route under the camera, and the eyes theirs again
+  fly.off(); // back to the eyes, the climber where they were
+  ```
+
 - **In a story:** `openTheGameAsGod` in `e2e/climb.ts` sets off with it, and `e2e/god.spec.ts` uses it; `e2e/rescue.spec.ts` stages an injury with it and runs a rescue's long waits faster.
 
 ## The game in 3D
 
-`?3d` in the address (`http://localhost:5173/?3d`, or the live site's) draws the climb alone through the climber's own eyes, in three dimensions (#311): the Icefall, on the same simulation as the 2D game, which stays as it is without it. `?3d&god` adds the god mode's powers.
+`?3d` in the address (`http://localhost:5173/?3d`, or the live site's) draws the climb alone through the climber's own eyes, in three dimensions (#311): the Icefall, on the same simulation as the 2D game, which stays as it is without it. `?3d&god` adds the god mode's powers, and its flight over the level (README → God mode).
 
 - **Looking:** a click on the picture takes hold of the mouse, which then turns the head (Esc lets it go); looking down shows your own body. `A` and `D` turn the head too.
 - **Walking:** `W` goes forward, the way you look along the route, onto the ladders and up them; `S` goes back. The other keys are the 2D game's.

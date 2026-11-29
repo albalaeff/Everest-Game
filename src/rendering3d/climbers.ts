@@ -199,6 +199,15 @@ export class Climbers {
     return this.drawn.find(({ id }) => id === this.world.player)?.heading ?? 0;
   }
 
+  /** Whether the player's own figure is seen through its own eyes, without its head, or from
+   * outside it, whole: the god mode's flying camera's (#330). */
+  set ownEyes(own: boolean) {
+    const drawn = this.drawn.find(({ id }) => id === this.world.player);
+    if (drawn !== undefined) {
+      drawn.figure.ownEyes = own;
+    }
+  }
+
   /** Where the player's feet are in the world, as last drawn. */
   get playerFeet(): Vector3 {
     return this.feet;

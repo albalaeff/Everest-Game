@@ -97,7 +97,8 @@ export class KeyboardSource {
     return CONTROLS.find((control) => control.keys.includes(code));
   }
 
-  private static isTyping(target: EventTarget | null): boolean {
+  /** Whether a key goes to a field being typed in, and not to the climb. */
+  static isTyping(target: EventTarget | null): boolean {
     const element = target as Partial<HTMLElement> | null;
     return (
       KeyboardSource.TEXT_FIELDS.includes(element?.tagName ?? "") ||

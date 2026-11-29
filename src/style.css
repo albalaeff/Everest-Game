@@ -3070,6 +3070,30 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* The god mode's flight in 3D (#330): how it flies, in a line at the top of the picture, a
+ * tester's, edged in the ice's blue as the panel is. */
+#flight {
+  position: fixed;
+  top: calc(var(--edge-top) + 3.25rem);
+  left: 50%;
+  max-width: calc(100vw - var(--edge-left) - var(--edge-right));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--glass-edge);
+  border-left: 0.25rem solid var(--accent);
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+#flight[hidden] {
+  display: none;
+}
+
 /* On touch, the panel's targets are a finger's (docs/guidelines/interface.md → Buttons). */
 .touch #god select,
 .touch #god input:not([type="checkbox"]),
