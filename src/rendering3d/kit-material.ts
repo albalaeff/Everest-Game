@@ -66,6 +66,13 @@ export class KitMaterial extends ShaderMaterial {
       vec3 shaded = colour * (ambient + uSunColor * diffuse + lamp * max(dot(normal, toLamp), 0.0))
                   + uSunColor * shine + lamp * lampShine
                   + (uSkyColor + uSunColor * 0.15 * lit) * edge * (0.12 + 0.3 * uShine);
+      // Under a tent's fly (#314): the day through the cloth and the lantern, not the sun.
+      float under = sheltered(vPoint);
+      if (under > 0.0) {
+        vec3 inside = colour * (indoors(vPoint, normal) + lamp * max(dot(normal, toLamp), 0.0))
+                    + lamp * lampShine + uShelterLight * edge * (0.1 + 0.3 * uShine);
+        shaded = mix(shaded, inside, under);
+      }
       fragment = vec4(toScreen(throughAir(shaded, vPoint)), 1.0);
     }
   `;

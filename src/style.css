@@ -3152,6 +3152,17 @@ kbd {
   display: none;
 }
 
+/* Over the 3D picture (#314) the tent's screen is its panel alone: the picture behind it is the
+ * inside of the tent the climber sits in, and the mouse over it turns their head. */
+#tent[data-view="3d"] {
+  background: none;
+  pointer-events: none;
+}
+
+#tent[data-view="3d"] .tent-panel {
+  pointer-events: auto;
+}
+
 #tent[data-state="closing"] {
   pointer-events: none;
   animation: tent-close 1.1s ease-in both;
