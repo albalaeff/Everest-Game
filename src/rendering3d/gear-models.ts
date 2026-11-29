@@ -13,14 +13,20 @@ export interface GearPart {
  * Each comes thinned to a game's share of triangles and turned into the frame of the bone it is
  * worn on (`.agent-runs/gear/pack.mjs`, #324): the helmet's origin at the top of its cradle, the
  * goggles' at the front of their lens, the crampon's, the boot's and the axe's where the foot and
- * the pack carry them. Its parts are plain meshes, the boot's points each with the colour its scan
- * had there; `ClimberBody` gives each part the outfit's look for its role, fits the helmet and
- * goggles to the head and hangs them on the skeleton.
+ * the pack carry them. The pack (#334) is the tent's pack's model in its own file
+ * (`.agent-runs/pack/climber.mjs`), in metres, standing on its origin, its front towards +z, its
+ * shoulder straps and hip belt left to the jacket. Its parts are plain meshes, the boot's and the
+ * pack's points each with the colour their model had there, the pack's bag as a brightness the
+ * outfit's colour is dyed by; `ClimberBody` gives each part the outfit's look for its role, fits
+ * the helmet and goggles to the head and hangs them on the skeleton.
  */
 export class GearModels {
-  /** The pieces in the file. */
-  static readonly PIECES = ["helmet", "goggles", "crampon", "boot", "axe"] as const;
+  /** The pieces in the files. */
+  static readonly PIECES = ["helmet", "goggles", "crampon", "boot", "axe", "pack"] as const;
   private static readonly FILE = new URL("./gear/gear.bin", import.meta.url).href;
+  /** The pack (#334), a file of its own in the same form: the tent's pack's model, cut down for
+   * a climber's back. */
+  private static readonly PACK = new URL("./gear/pack.bin", import.meta.url).href;
   /** The file's first four bytes: "GEAR". */
   private static readonly MAGIC = 0x52414547;
 
@@ -35,13 +41,23 @@ export class GearModels {
     return parts;
   }
 
-  /** The gear, fetched. */
+  /** The gear, fetched: its files' pieces together. */
   static async load(): Promise<GearModels> {
-    const response = await fetch(GearModels.FILE);
-    if (!response.ok) {
-      throw new Error(`The gear didn't load: ${response.status}`);
-    }
-    return GearModels.parse(await response.arrayBuffer());
+    const files = await Promise.all(
+      [GearModels.FILE, GearModels.PACK].map(async (file) => {
+        const response = await fetch(file);
+        if (!response.ok) {
+          throw new Error(`The gear didn't load: ${response.status}`);
+        }
+        return GearModels.parse(await response.arrayBuffer());
+      }),
+    );
+    return GearModels.together(files);
+  }
+
+  /** The pieces of several files as one gear. */
+  static together(files: readonly GearModels[]): GearModels {
+    return new GearModels(new Map(files.flatMap((file) => [...file.pieces])));
   }
 
   /** The gear from its file: "GEAR", the pieces' count; each piece its name and its parts'

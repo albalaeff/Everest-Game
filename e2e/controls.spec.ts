@@ -4,9 +4,10 @@ import type { Locator, Page } from "@playwright/test";
 import { WALKING, along, atRest, openTheGame, seen } from "./climb";
 
 /**
- * One climb, as the page names what the game receives: the same by keys and by touch. The climber
- * starts 10 m along the flat, under the camera's anchor, a third of the screen from the left and
- * 60% down: 18 px a metre on a screen 360 high (e2e/slope.spec.ts).
+ * One climb, as the page names what the game receives: the same by keys and by touch, but that
+ * the mouse's left button names the left hand's tool (#344), where a tap names no hand. The
+ * climber starts 10 m along the flat, under the camera's anchor, a third of the screen from the
+ * left and 60% down: 18 px a metre on a screen 360 high (e2e/slope.spec.ts).
  */
 const THE_CLIMB = [
   "tool ice-axe 20.37 4.78",
@@ -139,7 +140,10 @@ test.describe("on a screen of 640 by 360", () => {
     await page.keyboard.press("KeyZ");
     await page.keyboard.press("KeyX");
 
-    await expectReceived(page, THE_CLIMB);
+    await expectReceived(
+      page,
+      THE_CLIMB.map((action) => (action.startsWith("tool ") ? `${action} left` : action)),
+    );
   });
 
   test("a player climbs the same way by touch", async ({ page, hasTouch }) => {

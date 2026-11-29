@@ -21,6 +21,7 @@ import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GlowMaterial } from "./glow-material";
 import { GroundMaterial } from "./ground-material";
+import type { HandModel } from "./glove-hand";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
 import { IceAim } from "./ice-aim";
@@ -175,7 +176,7 @@ export class IcefallScene {
       renderer,
       Models.load(
         import.meta.env.BASE_URL,
-        [...Models.ROCKS, Models.PACK, Models.TOOL],
+        [...Models.ROCKS, Models.PACK, Models.TOOL, Models.HAND],
         this.light,
       ),
     );
@@ -591,6 +592,12 @@ export class IcefallScene {
     return this.world.physics.climber(this.world.player).altitude;
   }
 
+  /** The glove hand's model, if it loaded with its skeleton (#342). */
+  private static hand(models: Models): HandModel | null {
+    const hand = models.model(Models.HAND.name);
+    return hand?.bones === undefined ? null : { ...hand, bones: hand.bones };
+  }
+
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
    * the places' `models` as they load. */
   private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
@@ -735,6 +742,7 @@ export class IcefallScene {
         glass: new KitMaterial(this.light, 1.4, 140),
       },
       cloth,
+      IcefallScene.hand(await models),
     );
     this.scene.add(this.held.group);
     // The training's mark on the ice (#344), by its own light; the page says when it's shown.

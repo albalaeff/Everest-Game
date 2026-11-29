@@ -7,15 +7,20 @@ import { MeterDrawing } from "../page/devices/meter-drawing";
 import { RadioDrawing } from "../page/devices/radio-drawing";
 import { WatchDrawing } from "../page/devices/watch-drawing";
 import type { DeviceKind, HandView } from "../simulation";
-import type { DeviceModel } from "./device-model";
+import { DeviceModel } from "./device-model";
+import { GloveHand } from "./glove-hand";
+import { HandGrip } from "./hand-grip";
 import { HeldDevices } from "./held-devices";
 import { MessengerModel } from "./messenger-model";
 import { MeterModel } from "./meter-model";
 import { RadioModel } from "./radio-model";
+import { handModel } from "./testing/hand-model";
 import { WatchModel } from "./watch-model";
 
 const material = new MeshBasicMaterial();
 const materials = { plastic: material, metal: material, glass: material };
+/** The glove hand's model, its textures aside. */
+const HAND = { ...handModel(), material };
 
 /** Each device's model, its drawing, and its case's width and height in the drawing's
  * millimetres, and its depth (gear.radio-handheld, gear.watch-buttons, gear.wind-meter-layout,
@@ -135,36 +140,46 @@ describe("the devices' models in 3D (#326)", () => {
     },
   );
 
-  it("puts the thumb's buttons within its reach, and every other button by the fingers", () => {
+  it("puts the thumb on each of its buttons as it's pressed, and back to rest beside the screen", () => {
     for (const { model } of DEVICES) {
       const built = model();
       const grip = built.grip;
       if (grip === null) {
         continue;
       }
+      const glove = new GloveHand(HAND, grip, material);
+      const rest = glove.thumbTip.clone();
+      expect(HandGrip.distance(grip, rest)).toBeGreaterThan(0);
+      expect(rest.distanceTo(grip.thumbRest)).toBeLessThan(0.008);
       for (const name of grip.thumbed) {
-        const touch = built.touch(name, new Vector3());
+        const touch = built.touch(name, new Vector3(), DeviceModel.CAP_FACE);
         expect(touch, name).not.toBeNull();
-        // The glove's thumb is 7.1 cm long from its root.
-        expect(touch?.distanceTo(grip.thumbRoot) ?? 1).toBeLessThan(0.071);
+        for (let frame = 0; frame < 40; frame += 1) {
+          glove.update(0.016, touch, name);
+        }
+        // Its pad on the cap's face.
+        expect(glove.thumbTip.distanceTo(touch ?? new Vector3()), name).toBeLessThan(0.005);
       }
-      expect(grip.thumbRest.distanceTo(grip.thumbRoot)).toBeLessThan(0.071);
+      for (let frame = 0; frame < 40; frame += 1) {
+        glove.update(0.016, null);
+      }
+      expect(glove.thumbTip.distanceTo(rest)).toBeLessThan(0.002);
     }
   });
 });
 
 describe("a device held in the climber's hand in 3D (#326)", () => {
-  it("costs the frame little: each device, with its hand, is a few thousand triangles", () => {
-    const counts = new HeldDevices(materials, material).triangles;
+  it("costs the frame little: each device, with its hand, is some tens of thousands of triangles", () => {
+    const counts = new HeldDevices(materials, material, HAND).triangles;
     expect([...counts.keys()].sort()).toEqual(["gps", "radio", "tracker", "wind"]);
     for (const count of counts.values()) {
       expect(count).toBeGreaterThan(1000);
-      expect(count).toBeLessThan(25_000);
+      expect(count).toBeLessThan(30_000);
     }
   });
 
   it("is nowhere while the hand is empty, and has no face on the screen", () => {
-    const held = new HeldDevices(materials, material);
+    const held = new HeldDevices(materials, material, HAND);
     held.update(0.016, hand(null, 3), EYES, YAW, PITCH, [], 0);
     expect(held.group.children.every((child) => !child.visible)).toBe(true);
     expect(held.onScreen("radio", camera(), 1600, 900)).toBeNull();
@@ -173,7 +188,7 @@ describe("a device held in the climber's hand in 3D (#326)", () => {
   it.each(DEVICES)(
     "takes the $kind out to in front of the eyes, its face to them, and lays its face over it once it's all the way out",
     ({ kind, drawing }) => {
-      const held = new HeldDevices(materials, material);
+      const held = new HeldDevices(materials, material, HAND);
       const eyes = camera();
       held.update(0.016, hand(kind, HeldDevices.PACE.out / 2), EYES, YAW, PITCH, [], 0);
       expect(held.onScreen(kind, eyes, 1600, 900)).toBeNull();
@@ -224,7 +239,7 @@ describe("a device held in the climber's hand in 3D (#326)", () => {
   );
 
   it("brings the radio down to the mouth while it's talked into, its face no longer laid over it", () => {
-    const held = new HeldDevices(materials, material);
+    const held = new HeldDevices(materials, material, HAND);
     const eyes = camera();
     const out = HeldDevices.PACE.out + 0.5;
     held.update(0.016, hand("radio", out), EYES, YAW, PITCH, [], 0);
@@ -242,8 +257,8 @@ describe("a device held in the climber's hand in 3D (#326)", () => {
   });
 
   it("holds it higher sat in a tent, clear of the tent's panel", () => {
-    const low = new HeldDevices(materials, material);
-    const high = new HeldDevices(materials, material);
+    const low = new HeldDevices(materials, material, HAND);
+    const high = new HeldDevices(materials, material, HAND);
     const out = HeldDevices.PACE.out + 0.5;
     low.update(0.016, hand("wind", out), EYES, YAW, 0, [], 0);
     high.update(0.016, hand("wind", out), EYES, YAW, 0, [], 0, 0.05);

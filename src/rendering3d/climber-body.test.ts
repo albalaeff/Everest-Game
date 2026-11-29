@@ -112,11 +112,15 @@ describe("a climber sculpted in their kit", () => {
   );
 
   it(
-    "wears real gear: a helmet over the head, goggles before the eyes, boots, crampons, an axe",
+    "wears real gear: a helmet over the head, goggles before the eyes, boots, crampons, an axe, a pack",
     () => {
-      const file = readFileSync(fileURLToPath(new URL("./gear/gear.bin", import.meta.url)));
-      const gear = GearModels.parse(
-        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+      const gear = GearModels.together(
+        ["./gear/gear.bin", "./gear/pack.bin"].map((name) => {
+          const file = readFileSync(fileURLToPath(new URL(name, import.meta.url)));
+          return GearModels.parse(
+            file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+          );
+        }),
       );
       const fit = HeadModel.FITS[HeadModel.CLIMBER] ?? null;
       const rest = ClimberRig.rest();
@@ -174,6 +178,25 @@ describe("a climber sculpted in their kit", () => {
           ({ shares }, index) => kindOf(index) === "metal" && (shares.get(BONES.pack) ?? 0) > 0.99,
         ),
       ).toHaveLength(0);
+      // The real pack (#334) on the back, its bag in the outfit's green: the furthest of the
+      // climber back, 40 to 50 cm behind the pack's bone, wholly on it.
+      const colours = built.body.getAttribute("aColor");
+      const bag = all
+        .map((point, index) => ({ ...point, index }))
+        .filter(
+          ({ shares }, index) =>
+            kindOf(index) === "cordura" && (shares.get(BONES.pack) ?? 0) > 0.99,
+        );
+      expect(bag.length).toBeGreaterThan(1000);
+      const bone = rest.from(BONES.pack, 0, 0, 0, new Vector3());
+      const furthest = Math.max(...bag.map(({ at }) => at.z - bone.z));
+      expect(furthest).toBeGreaterThan(0.4);
+      expect(furthest).toBeLessThan(0.5);
+      const green = bag.filter(
+        ({ index }) =>
+          colours.getY(index) >= colours.getX(index) && colours.getY(index) >= colours.getZ(index),
+      );
+      expect(green.length / bag.length).toBeGreaterThan(0.9);
       // Real boots, in their scan's own leather, stand on the crampons' frame; their shafts bend
       // with the shins.
       const leather = all.filter((_, index) => kindOf(index) === "leather");

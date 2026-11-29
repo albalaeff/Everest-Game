@@ -188,15 +188,15 @@ test.describe("on a screen of 630 by 360", () => {
     await waitForFrames(page, 1);
 
     // The anchor is 12 m below the top of the screen; 90 px to the right of it is 5 m. Below the
-    // climber's feet, the click is the crampons'.
+    // climber's feet, the click is the crampons'. The left button is the left hand's (#344).
     await page.mouse.click(210, 0);
     await page.mouse.click(300, 216);
     await page.mouse.click(201, 234);
 
     await expect(page.locator("#received li")).toHaveText([
-      "tool crampons 9.5 -1",
-      "tool ice-axe 15 0",
-      "tool ice-axe 10 12",
+      "tool crampons 9.5 -1 left",
+      "tool ice-axe 15 0 left",
+      "tool ice-axe 10 12 left",
     ]);
   });
 });
@@ -232,9 +232,9 @@ test.describe("the view, 10 to 100 m of slope on a screen of 630 by 360", () => 
       expect(await nightGround(page, 210, 260)).toBe(true);
       expected.push(
         `view ${change}`,
-        `tool ice-axe 10 ${0.6 * metres}`,
-        `tool ice-axe ${10 + metres / 4} 0`,
-        `tool crampons ${10 - metres / 40} ${-metres / 20}`,
+        `tool ice-axe 10 ${0.6 * metres} left`,
+        `tool ice-axe ${10 + metres / 4} 0 left`,
+        `tool crampons ${10 - metres / 40} ${-metres / 20} left`,
       );
     }
 

@@ -43,9 +43,12 @@ export class MessengerModel extends DeviceModel {
    * right side, where OK, back and the SOS are. */
   override readonly grip: Grip = {
     width: 0.052,
+    height: 0.089,
     depth: 0.0261,
-    fingers: [-0.006, -0.023, -0.039, -0.054],
-    thumbRoot: new Vector3(0.032, -0.03, -0.008),
+    round: 0.008,
+    knuckle: new Vector3(0.004, -0.004, 0),
+    knuckles: new Vector3(0.2, -1, 0),
+    elbow: new Vector3(0.42, -0.62, 0.66),
     thumbRest: new Vector3(0.024, -0.004, 0.0165),
     thumbed: ["ok", "back", "sos"],
   };

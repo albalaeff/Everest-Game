@@ -1,6 +1,8 @@
 """scripts/agents.py: what the session manager and its agents share (#387)."""
 
 import os
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -10,7 +12,9 @@ from scripts.agents import (
     LABEL_FAMILIES,
     ROOT,
     AgentPower,
+    Child,
     CompactShare,
+    GpuLock,
     ManagerConfig,
     ManagerLock,
     Priority,
@@ -286,6 +290,32 @@ def test_a_wiki_run_holds_a_lock_of_its_own(tmp_path: Path) -> None:
     assert WikiLock(path).holder() is None
 
 
+def test_an_agent_s_browser_holds_the_graphics_card_s_lock(tmp_path: Path) -> None:
+    # #323: two Chromes drawing on the one card spoil each other's frame times.
+    path = tmp_path / ".agent-runs" / "gpu.lock"
+    first = GpuLock(path)
+
+    assert first.acquire(datetime(2026, 11, 28, 23, 5))
+    try:
+        assert not GpuLock(path).acquire(datetime(2026, 11, 28, 23, 6))
+        assert GpuLock(path).holder() == f"pid {os.getpid()}, in {ROOT}, since 2026-11-28 23:05"
+        assert ManagerLock(tmp_path / ".agent-runs" / "manager.lock").holder() is None
+    finally:
+        first.release()
+
+    assert GpuLock(path).holder() is None
+
+
+def test_a_child_is_stopped_with_what_it_started() -> None:
+    process = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"], **Child.options()
+    )
+
+    Child.stop(process)
+
+    assert process.poll() is not None
+
+
 # --- the locks in every worktree (#307) ------------------------------------------------------
 
 
@@ -304,6 +334,7 @@ def test_the_locks_are_in_the_main_checkout_s_agent_runs() -> None:
     assert WatchLock(env={}).path == runs / "watch.lock"
     assert ManagerLock().path == runs / "manager.lock"
     assert WikiLock().path == runs / "wiki.lock"
+    assert GpuLock().path == runs / "gpu.lock"
 
 
 def test_a_watcher_in_one_worktree_ends_a_second_one_in_any_other(worktrees: Worktrees) -> None:

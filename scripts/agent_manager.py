@@ -29,10 +29,11 @@ end, after a wait that grows with each failure). For each task:
   compacts its conversation early, at agent-manager.toml's share of the window
   (`CompactShare`, #441), or the more its issue's `compact:*` label gives (#152): every reply
   reads all of it again. For the same reason it's offered only what it can use: the tools in
-  `Agent.TOOLS`, the project's settings and hooks, no MCP server (#443), no skills and no
-  auto-memory (#551). The project's hooks have it write its notes before a compaction, and
-  put them back after (scripts/handoff_due.py, #155); a worktree kept from an earlier run
-  loses that run's notes.
+  `Agent.TOOLS`, the project's settings and hooks, one MCP server, a browser for the game,
+  which waits its turn on the graphics card (.claude/agent-mcp.json, scripts/devtools_mcp.py,
+  #323), and none of its user's (#443), no skills and no auto-memory (#551). The project's
+  hooks have it write its notes before a compaction, and put them back after
+  (scripts/handoff_due.py, #155); a worktree kept from an earlier run loses that run's notes.
 
 A green PR's merge needs no agent when the one that opened the PR left the closing comment in
 its handoff: the manager checks the PR and merges it itself (`SelfMerge`, #550), and starts an
@@ -74,7 +75,6 @@ import re
 import select
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import threading
@@ -99,12 +99,14 @@ sys.path.insert(0, str(ROOT))  # run as a script, it still finds scripts
 import httpx  # noqa: E402
 
 from scripts.agents import (  # noqa: E402
+    AGENT_MCP,
     LABEL_FAMILIES,
     MAIN,
     NOTES,
     RUNS,
     WATCH_EVERY,
     AgentPower,
+    Child,
     CompactShare,
     ManagerConfig,
     ManagerLock,
@@ -681,36 +683,6 @@ class TestDatabase:
 # --- the agent ---------------------------------------------------------------------------------
 
 
-class Child:
-    """A child process in a process group of its own: Ctrl+C in the manager's console then
-    reaches only the manager, which stops the child with everything it started."""
-
-    @staticmethod
-    def options() -> dict[str, Any]:
-        if sys.platform == "win32":
-            return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-        return {"start_new_session": True}
-
-    @staticmethod
-    def stop(process: subprocess.Popen[Any]) -> None:
-        if process.poll() is not None:
-            return
-        if sys.platform == "win32":
-            subprocess.run(
-                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
-                capture_output=True,
-                check=False,
-            )
-        else:
-            os.killpg(process.pid, signal.SIGTERM)
-        try:
-            process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            if sys.platform != "win32":
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-
-
 @dataclass(frozen=True, slots=True)
 class UsageLimit:
     """The account's usage limit, which a run ended on, having done nothing (#476). Claude
@@ -917,8 +889,9 @@ class AgentResult:
 
 
 class Agent:
-    """Headless Claude Code for one job, in its worktree, with its own test database; all
-    it says goes to .agent-runs/<slot>.log."""
+    """Headless Claude Code for one job, in its worktree, with its own test database and the
+    MCP servers in `mcp` (.claude/agent-mcp.json: its browser, #323); all it says goes to
+    .agent-runs/<slot>.log."""
 
     # What a Claude Code session sets for the commands it runs: an agent started from one
     # (a trial run from VS Code) would take them for its own.
@@ -968,6 +941,7 @@ class Agent:
         claude: str,
         slug: str,
         log: Path,
+        mcp: Path,
         now: Callable[[], datetime] = datetime.now,
     ) -> None:
         self.job = job
@@ -978,6 +952,7 @@ class Agent:
         self.claude = claude
         self.slug = slug
         self.log = log
+        self.mcp = mcp
         self._now = now
         self._process: subprocess.Popen[bytes] | None = None
         self._offset = 0
@@ -1010,7 +985,9 @@ class Agent:
             ",".join(self.TOOLS),
             "--setting-sources",
             "project,local",  # the project's settings and hooks, not its user's
-            "--strict-mcp-config",  # no MCP server: the project has none
+            "--mcp-config",
+            str(self.mcp),  # its browser alone (#323)
+            "--strict-mcp-config",  # none of its user's servers
             "--name",
             f"agent {self.job.slot}",
         ]
@@ -1134,6 +1111,7 @@ class Launcher:
             self._claude,
             self._slug,
             self._runs / f"{job.slot}.log",
+            self._git.root / AGENT_MCP,  # the manager's: a branch older than #323 lacks it
             self._now,
         )
 

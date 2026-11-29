@@ -1,7 +1,8 @@
-import { DataTexture, Mesh, RGBAFormat, SRGBColorSpace } from "three";
-import type { BufferGeometry, MeshStandardMaterial, Texture } from "three";
+import { DataTexture, Mesh, RGBAFormat, SkinnedMesh, SRGBColorSpace, Vector3 } from "three";
+import type { Bone, BufferGeometry, MeshStandardMaterial, Texture } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import type { HandBone } from "./hand-rig";
 import { ModelMaterial } from "./model-material";
 import type { SceneLight } from "./scene-light";
 
@@ -25,6 +26,9 @@ export interface Model {
    * origin. */
   readonly size: { readonly x: number; readonly y: number; readonly z: number };
   readonly bottom: number;
+  /** Its skeleton, if it has one: each bone's name, its parent's place in the list and its
+   * joint, in the model's metres, in the order its points' bone weights name them. */
+  readonly bones?: readonly HandBone[];
 }
 
 /**
@@ -44,6 +48,10 @@ export class Models {
    * player's pack's colour and its maker's print taken off, in metres, standing on its origin, its
    * front towards +z. */
   static readonly PACK: ModelFile = { name: "pack", file: "gear/pack.glb" };
+  /** The climber's hand in its liner glove (#342): a scanned right hand and its wrist, rigged,
+   * in metres from the wrist's joint, its fingers up `y`, its palm facing `z`, its thumb towards
+   * `x` (`HandRig`). */
+  static readonly HAND: ModelFile = { name: "hand", file: "gear/hand.glb" };
   /** The second ice tool in a climber's hand (#344): a modelled technical tool, in metres, its
    * spike's point at its origin, its shaft up and its pick out along +x. */
   static readonly TOOL: ModelFile = { name: "ice-tool", file: "gear/ice-tool.glb" };
@@ -70,7 +78,7 @@ export class Models {
         if (mesh === null) {
           return null;
         }
-        mesh.updateWorldMatrix(true, false);
+        gltf.scene.updateMatrixWorld(true);
         const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
         geometry.computeBoundingBox();
         const box = geometry.boundingBox;
@@ -98,6 +106,7 @@ export class Models {
               z: (box?.max.z ?? 0) - (box?.min.z ?? 0),
             },
             bottom: -(box?.min.y ?? 0),
+            ...(mesh instanceof SkinnedMesh ? { bones: Models.bones(mesh.skeleton.bones) } : {}),
           },
         ];
       } catch {
@@ -126,6 +135,15 @@ export class Models {
   /** The models of a set that loaded. */
   of(files: readonly ModelFile[]): readonly Model[] {
     return files.map(({ name }) => this.loaded.get(name)).filter((model) => model !== undefined);
+  }
+
+  /** A skeleton's bones as the model's own: their names, parents and joints where they rest. */
+  private static bones(bones: readonly Bone[]): HandBone[] {
+    return bones.map((bone) => ({
+      name: bone.name,
+      parent: bones.findIndex((each) => each === bone.parent),
+      joint: bone.getWorldPosition(new Vector3()),
+    }));
   }
 
   /** What stands in for a texture a model lacks: white, and fully rough with no metal. */

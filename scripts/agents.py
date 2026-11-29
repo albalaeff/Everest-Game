@@ -15,14 +15,17 @@ share of the window at which Claude Code compacts its conversation (`CompactShar
 the more its issue's `compact:*` label gives (#152); what it writes for after that is `NOTES`.
 While the manager holds its lock (`ManagerLock`), a session's watcher ends: the agents take
 the issues (CLAUDE.md → Sessions). A session's watcher holds one of its own (`WatchLock`,
-#597), so a second session on the machine takes no issue either; and a wiki run with no
-manager, one of its own too (`WikiLock`, #295). Each is a file in the main checkout's
-.agent-runs/, the same from any worktree of the repository (`main_checkout`, #307): a
-session's in the Claude app, which gives each session a worktree of its own, or an agent's.
+#597), so a second session on the machine takes no issue either; a wiki run with no manager,
+one of its own too (`WikiLock`, #295); and an agent's browser, the graphics card's, while its
+Chrome is open (`GpuLock`, scripts/devtools_mcp.py, #323). Each is a file in the main
+checkout's .agent-runs/, the same from any worktree of the repository (`main_checkout`,
+#307): a session's in the Claude app, which gives each session a worktree of its own, or an
+agent's. A process the manager starts, or the browser's, runs as a `Child`.
 """
 
 import os
 import re
+import signal
 import subprocess
 import sys
 import tomllib
@@ -30,7 +33,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
-from typing import IO, ClassVar
+from typing import IO, Any, ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
 # The one long-lived branch (GitHub flow, #300): each task branches from it and merges into it
@@ -40,6 +43,9 @@ RUNS = ROOT / ".agent-runs"
 # What an agent writes in its worktree before Claude Code compacts its conversation, and gets
 # back after (scripts/handoff_due.py, #155): gitignored, as all of .agent-runs/ is.
 NOTES = Path(".agent-runs") / "notes.md"
+# The MCP servers an agent is given (#323), in the manager's checkout: its browser alone
+# (scripts/devtools_mcp.py), for agents only, so not the .mcp.json every session would load.
+AGENT_MCP = Path(".claude") / "agent-mcp.json"
 # Seconds between the watcher's looks at GitHub (#445): a session's, and the manager's unless
 # agent-manager.toml says otherwise (`ManagerConfig.watch_every_seconds`).
 WATCH_EVERY = 2 * 60
@@ -419,6 +425,15 @@ class WikiLock(RunLock):
     NAME = "wiki.lock"
 
 
+class GpuLock(RunLock):
+    """An agent's browser's, while its Chrome is open (scripts/devtools_mcp.py, #323): the
+    graphics card's. A frame's time means something only while no other Chrome draws on the
+    card, and an agent's page draws whether it measures or not; so a second agent's browser
+    waits for it, in whichever worktree of the repository it runs (#307)."""
+
+    NAME = "gpu.lock"
+
+
 class WatchLock(RunLock):
     """A session's watcher's (#597). While it's held, a second session's watcher on this
     machine ends, whichever worktree of the repository it runs in (#307): two sessions as
@@ -446,3 +461,33 @@ class WatchLock(RunLock):
         if held is None or (self.session and f"session {self.session}" in held):
             return None
         return held
+
+
+class Child:
+    """A child process in a process group of its own: Ctrl+C in the manager's console then
+    reaches only the manager, which stops the child with everything it started."""
+
+    @staticmethod
+    def options() -> dict[str, Any]:
+        if sys.platform == "win32":
+            return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        return {"start_new_session": True}
+
+    @staticmethod
+    def stop(process: subprocess.Popen[Any]) -> None:
+        if process.poll() is not None:
+            return
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                capture_output=True,
+                check=False,
+            )
+        else:
+            os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            if sys.platform != "win32":
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()

@@ -24,7 +24,6 @@ from scripts.agent_manager import (
     AgentManager,
     AgentResult,
     Backoff,
-    Child,
     Console,
     HoldNotice,
     IssueJob,
@@ -48,6 +47,7 @@ from scripts.agent_manager import (
     Worktree,
 )
 from scripts.agents import (
+    AGENT_MCP,
     NOTES,
     ROOT,
     WATCH_EVERY,
@@ -957,16 +957,44 @@ def test_the_command_is_headless_claude_code_that_never_waits_for_a_person(
 def test_an_agent_is_offered_only_what_it_can_use(tmp_path: Path) -> None:
     # #443: what it's offered it pays for on every reply. Its user's MCP servers, skills and
     # settings are of no use to it. The web it gets for the knowledge base's sources (#11),
-    # as far as .claude/settings.json's rules allow.
+    # as far as .claude/settings.json's rules allow, and a browser for the game (#323).
     command = agent(tmp_path).command()
 
-    assert "--strict-mcp-config" in command
+    assert "--strict-mcp-config" in command  # its user's servers stay out
+    assert command[command.index("--mcp-config") + 1] == str(tmp_path / AGENT_MCP)
     assert command[command.index("--setting-sources") + 1] == "project,local"
     tools = command[command.index("--tools") + 1].split(",")
     assert {"Bash", "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"} <= set(tools)
     assert "Agent" not in tools
     # #551: no agent invoked a skill, and every PowerShell call had a Bash form.
     assert not {"Skill", "PowerShell"} & set(tools)
+
+
+def test_an_agent_s_one_mcp_server_is_its_browser_taking_turns_on_the_graphics_card() -> None:
+    # #323: a PR that adds to a frame's cost says what the frame takes before and after, and
+    # most PRs are agents'. Their config is the repository's, for agents alone: a .mcp.json
+    # every developer's sessions would load, and the test laptop has the server at user scope.
+    config = json.loads((ROOT / AGENT_MCP).read_text(encoding="utf-8"))
+    ((name, server),) = config["mcpServers"].items()
+
+    assert name == "chrome-devtools"
+    assert [server["command"], *server["args"]] == [
+        "uv",
+        "run",
+        "--quiet",
+        "python",
+        "scripts/devtools_mcp.py",
+    ]
+    assert not (ROOT / ".mcp.json").exists()
+
+
+def test_an_agent_uses_its_browser_unasked() -> None:
+    # Nobody answers a prompt in an agent's run (#323): its browser opens this machine's pages
+    # alone (scripts/devtools_mcp.py), so its tools are allowed whole.
+    settings = Path(__file__).resolve().parents[1] / ".claude" / "settings.json"
+    allow = json.loads(settings.read_text(encoding="utf-8"))["permissions"]["allow"]
+
+    assert "mcp__chrome-devtools" in allow
 
 
 def test_an_agent_reads_only_the_sites_settings_name() -> None:
@@ -1344,16 +1372,6 @@ def test_other_errors_aren_t_a_missing_model(result: dict[str, Any]) -> None:
 )
 def test_a_usage_limit_resets_when_it_says(said: str, resets: datetime) -> None:
     assert UsageLimit(said).resets(LIMIT_HIT) == resets
-
-
-def test_a_child_is_stopped_with_what_it_started() -> None:
-    process = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(60)"], **Child.options()
-    )
-
-    Child.stop(process)
-
-    assert process.poll() is not None
 
 
 # --- a green PR's merge, without an agent (#550) ---------------------------------------------
