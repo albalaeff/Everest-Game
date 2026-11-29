@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { WALKING, along, choice, climberScreen, readTheDisclaimer, setOffChecked } from "./climb";
+import {
+  WALKING,
+  along,
+  choice,
+  climberScreen,
+  readTheDisclaimer,
+  seen,
+  setOffChecked,
+} from "./climb";
 
 /**
  * The Icefall in 3D, through the climber's own eyes (#311): with `?3d` in the address the climb
@@ -112,5 +120,51 @@ test.describe("the Icefall in 3D", () => {
     await expect.poll(async () => (await drawn(page)).facing, DRAWN).not.toBe(before);
     await page.keyboard.up("KeyA");
     expect(await along(page, "player")).toBeCloseTo(start, 1);
+  });
+  test("clips the jumar and the carabiner onto the fixed line by hand, slides the jumar up it, and lowers down a step of ice through the figure-8 (#329)", async ({
+    page,
+  }) => {
+    await readTheDisclaimer(page, "/?3d&god");
+    await choice(page, "Alone").click();
+    await climberScreen(page).getByRole("button", { name: "Climb" }).click();
+    await setOffChecked(page);
+    await page.waitForFunction(() => "everest" in window && window.everest.god !== undefined);
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    const slope = page.locator("#slope");
+    // On the approach's rope, both cowstails on it (content/route/icefall.json): the jumar and
+    // the carabiner are on the line.
+    await page.evaluate(() => window.everest.god?.teleport(26));
+    await expect(slope).toHaveAttribute("data-rope", "rope rope", DRAWN);
+    // Unclipped, the right hand takes the jumar back to the harness.
+    await page.keyboard.press("KeyE");
+    await expect(slope).toHaveAttribute("data-rope", "harness rope", DRAWN);
+    // Clipped again, the hand takes it back onto the rope. A machine drawing in software draws
+    // a frame every few seconds, so the story looks at where things end up, not on the way.
+    await page.keyboard.press("KeyE");
+    await expect.poll(async () => (await seen(page, "player"))?.first, DRAWN).toBe("approach");
+    await expect(slope).toHaveAttribute("data-rope", "rope rope", DRAWN);
+    // The jumar held, the right hand slides it up the line.
+    await page.keyboard.down("Space");
+    await expect(slope).toHaveAttribute("data-hands", "free jumar", DRAWN);
+    await expect(slope).toHaveAttribute("data-rope", "hand rope", DRAWN);
+    await page.keyboard.up("Space");
+    // At the lip of the Popcorn's step of ice, looking down the route, a push forward lowers
+    // them down its rope: the figure-8 on, the left hand on the rope above, the right braking.
+    await page.evaluate(() => window.everest.god?.teleport(88.8));
+    await page.evaluate(() => window.everest.look?.(Math.PI, -0.5));
+    await page.keyboard.down("KeyW");
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const { hands, rope } = document.querySelector<HTMLElement>("#slope")?.dataset ?? {};
+            return `${hands ?? ""} / ${rope ?? ""}`;
+          }),
+        DRAWN,
+      )
+      .toBe("above brake / harness rope");
+    await page.keyboard.up("KeyW");
   });
 });

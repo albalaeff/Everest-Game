@@ -134,6 +134,9 @@ declare global {
       /** The device a climber has in the hand (src/simulation → HandView, #271). */
       hand(climber: string): { readonly device: string | null; readonly was: string | null };
       god?: SeenGod;
+      /** Turns the head in the 3D picture, with `?3d` (#311): radians left of up the valley,
+       * and up from level. */
+      look?(yaw: number, pitch: number): void;
     };
   }
 }

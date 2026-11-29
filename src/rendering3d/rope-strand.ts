@@ -18,7 +18,7 @@ export interface StrandPoint {
  */
 export class RopeStrand {
   /** How many sides a ring has. */
-  static readonly SIDES = 8;
+  static readonly SIDES = 6;
 
   readonly mesh: Mesh;
   private readonly centres: Float32Array;

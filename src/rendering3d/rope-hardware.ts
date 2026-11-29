@@ -31,8 +31,9 @@ export class RopeHardware {
   }
 
   /** A screwgate carabiner, pear-shaped, hanging from its origin (the inside of its top bend),
-   * its long way down −y, its spine to −x and its gate to +x, the locking sleeve on the gate. */
-  static carabiner(alloy: number = Palette.JUMAR, sleeve = 0xc9a43a): Solid {
+   * its long way down −y, its spine to −x and its gate to +x, the locking sleeve on the gate:
+   * `fine` in a climber's hand, coarser on an anchor seen from a step or two away. */
+  static carabiner(fine = true, alloy: number = Palette.JUMAR, sleeve = 0xc9a43a): Solid {
     const loop = [
       [0.0, 0.006],
       [-0.019, -0.002],
@@ -46,7 +47,13 @@ export class RopeHardware {
       [0.02, 0.003],
     ].map(([x = 0, y = 0]) => new Vector3(x, y, 0));
     const solid = new Solid().piece(
-      new TubeGeometry(new CatmullRomCurve3(loop, true, "centripetal"), 40, 0.0052, 7, true),
+      new TubeGeometry(
+        new CatmullRomCurve3(loop, true, "centripetal"),
+        fine ? 40 : 10,
+        0.0052,
+        fine ? 7 : 4,
+        true,
+      ),
       alloy,
     );
     // The sleeve, screwed down over the gate's nose.
@@ -54,7 +61,7 @@ export class RopeHardware {
       sleeve,
       { at: [0.024, -0.03, 0], size: [0.015, 0.024, 0.015], turn: [0, 0, -0.2] },
       1,
-      9,
+      fine ? 9 : 5,
     );
     return solid;
   }
@@ -143,7 +150,7 @@ export class RopeHardware {
       to.clone().sub(across),
       from.clone().sub(across),
     ];
-    return new TubeGeometry(new CatmullRomCurve3(points, true, "centripetal"), 24, 0.0045, 5, true);
+    return new TubeGeometry(new CatmullRomCurve3(points, true, "centripetal"), 8, 0.0045, 3, true);
   }
 
   /** The line of a figure-8 knot on a bight, `size` metres across, centred on the origin, its

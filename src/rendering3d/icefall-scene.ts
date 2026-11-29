@@ -247,8 +247,8 @@ export class IcefallScene {
     return [((seen.x + 1) / 2) * innerWidth, ((1 - seen.y) / 2) * innerHeight];
   }
 
-  /** The way the player's body faces along the route, 1 up it and −1 down: the way they look,
-   * near enough, and the way a push forward walks. */
+  /** The way the player goes along the route, 1 up it and −1 down: the way they look, near
+   * enough, and the way a push forward goes, down a step on the rope as up a ladder. */
   get way(): 1 | -1 {
     return this.climbers?.playerWay ?? 1;
   }
@@ -260,7 +260,7 @@ export class IcefallScene {
   aim(): { readonly tool: "ice-axe" | "crampons"; readonly x: number; readonly y: number } {
     const { x, y } = this.world.physics.climber(this.world.player);
     const { AHEAD, FEET, SHOULDER, STRETCH } = IcefallScene.ARM;
-    const ahead = x + this.way * AHEAD;
+    const ahead = x + (this.climbers?.playerFacing ?? 1) * AHEAD;
     if (this.look.pitch < FEET) {
       return { tool: "crampons", x: ahead, y: y - 2 * AHEAD };
     }
@@ -579,5 +579,9 @@ export class IcefallScene {
     dataset.weather = this.atmosphere.look.weather;
     dataset.passage = this.passage;
     dataset.door = (this.passing?.open ?? 0).toFixed(2);
+    // Where the player's jumar and carabiner are, and what each hand does with the rope (#329).
+    const rope = this.climbers?.playerRope ?? null;
+    dataset.rope = rope === null ? "" : `${rope.jumar} ${rope.carabiner}`;
+    dataset.hands = rope === null ? "" : rope.hands.map((hand) => hand.job).join(" ");
   }
 }

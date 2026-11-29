@@ -36,6 +36,13 @@ export class RopeLine {
   static readonly ON_THE_SNOW = 0.004;
   /** The fixed line's radius: 9 mm static rope. */
   static readonly RADIUS = 0.0045;
+  /** How the drawn rope is thinned where it runs straight: the turn, in radians, at which a
+   * point is kept, the longest and the shortest piece between two kept, and how near what holds
+   * it every point is kept, in metres. */
+  private static readonly TURN = 0.05;
+  private static readonly LONGEST_PIECE = 0.9;
+  private static readonly SHORTEST_PIECE = 0.02;
+  private static readonly NEAR_A_HOLD = 0.6;
 
   readonly strand: RopeStrand;
   private readonly curve = new RopeCurve();
@@ -128,15 +135,56 @@ export class RopeLine {
     while (this.points.length < count) {
       this.points.push(new Vector3());
     }
+    // Where the rope runs straight, a point every so often is enough: a ring of the tube is
+    // kept where it turns, near what holds it, and at its ends.
+    let kept = 0;
     for (let index = 0; index < count; index += 1) {
       const x = this.xs[index] ?? 0;
-      this.points[index]?.set(
+      const point = this.points[kept];
+      point?.set(
         trail.aside(x) + (this.side[index] ?? beside),
         (this.ys[index] ?? 0) + RopeLine.ON_THE_SNOW,
         -x,
       );
+      if (point !== undefined && this.keeps(index, count, kept, holds)) {
+        kept += 1;
+      }
     }
-    this.strand.along(this.points, count);
+    this.strand.along(this.points, kept);
+  }
+
+  /** Whether the curve's point `index`, just set as the drawn one `kept`, is kept: an end; near a
+   * hold; or where the rope turns from the last kept, or has gone far enough from it. */
+  private keeps(index: number, count: number, kept: number, holds: readonly RopeHold[]): boolean {
+    const { points } = this;
+    const here = points[kept];
+    const last = points[kept - 1];
+    const before = points[kept - 2];
+    if (index === 0 || index === count - 1 || here === undefined || last === undefined) {
+      return true;
+    }
+    for (const { at } of holds) {
+      const near = (here.x - at.x) ** 2 + (here.y - at.y) ** 2 + (here.z - at.z) ** 2;
+      if (near < RopeLine.NEAR_A_HOLD ** 2) {
+        return true;
+      }
+    }
+    const far = here.distanceTo(last);
+    if (far > RopeLine.LONGEST_PIECE) {
+      return true;
+    }
+    if (before === undefined) {
+      return far > RopeLine.SHORTEST_PIECE;
+    }
+    const ax = last.x - before.x;
+    const ay = last.y - before.y;
+    const az = last.z - before.z;
+    const bx = here.x - last.x;
+    const by = here.y - last.y;
+    const bz = here.z - last.z;
+    const cos =
+      (ax * bx + ay * by + az * bz) / (Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz) || 1);
+    return cos < Math.cos(RopeLine.TURN) && far > RopeLine.SHORTEST_PIECE;
   }
 
   /** The point of the rope as drawn nearest a point of the world, into `into`. */

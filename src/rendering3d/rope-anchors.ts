@@ -45,6 +45,9 @@ export class RopeAnchors {
   private static readonly STEEP = 0.7;
 
   readonly group = new Group();
+  /** Each anchor: where it is in the slope's plane, whether it's an ice screw (or a picket), and
+   * how many ropes are tied in there. */
+  readonly placed: { readonly at: Point; readonly ice: boolean; readonly ropes: number }[] = [];
   /** How many triangles they draw. */
   readonly triangles: number;
 
@@ -86,6 +89,7 @@ export class RopeAnchors {
       const place = trail.place(at, side);
       const ground = new Vector3(place.x, place.y, place.z);
       const iced = this.iced(slope, at);
+      this.placed.push({ at, ice: iced.ice, ropes: ends.length });
       // The rope's pull, along the ground away from the anchor, and the anchor leans back from it.
       const pull = new Vector3();
       for (const { way } of ends) {
@@ -128,7 +132,7 @@ export class RopeAnchors {
           .addScaledVector(up, 0.012);
         solid.piece(RopeHardware.sling(head, clip), Palette.ANCHOR_SLING);
         const hang = knot.clone().sub(clip).normalize();
-        RopeAnchors.stand(solid, RopeHardware.carabiner(), clip, hang.clone().negate(), way);
+        RopeAnchors.stand(solid, RopeHardware.carabiner(false), clip, hang.clone().negate(), way);
         knots.push(RopeAnchors.knot(knot, way, colour, rope));
       }
     }
@@ -178,7 +182,7 @@ export class RopeAnchors {
   /** A rope's end tied into its carabiner at `at`: a figure-8 on a bight, the rope leaving it
    * along `way`, its tail out the other side. */
   private static knot(at: Vector3, way: Vector3, colour: number, material: Material): RopeStrand {
-    const line = RopeHardware.eightKnot(0.05);
+    const line = RopeHardware.eightKnot(0.05, 14);
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().negate());
     const points = line.map((point) =>
       new Vector3(point.x, point.y, point.z).applyQuaternion(turn).add(at),

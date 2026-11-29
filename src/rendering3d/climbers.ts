@@ -45,6 +45,9 @@ interface Drawn {
   readonly rope: RopeKitOn;
   heading: number;
   way: 1 | -1;
+  /** The way along the route they're going, as the player looks: on a wall the body faces the
+   * ice whichever way they go on it, up or down. */
+  going: 1 | -1;
   last: Point | null;
 }
 
@@ -83,15 +86,20 @@ export class Climbers {
    * the player, in metres. */
   private static readonly FAR_OFF = 16;
   private static readonly NEAR_BY = 6;
-  /** The cowstails' colours, the outfits': the player's blue, the Sherpa's green, the others'
-   * purple. */
-  private static readonly COWSTAILS = { player: 0x2f6bd0, sherpa: 0x3f9a4a, other: 0x8a4fc0 };
+  /** The cowstails' colours, none a fixed line's: the player's teal, the Sherpa's green, the
+   * others' purple. */
+  private static readonly COWSTAILS = { player: 0x1ea89a, sherpa: 0x4c9a2e, other: 0x8a4fc0 };
   /** How far back a rope's tug throws a climber, and how far a climber pulling up a steep rope
    * leans into it, at the most. */
   private static readonly TUG_METRES = 0.06;
   /** Up steep ground the arm pulls on the jumar between its strokes (#232): from what steepness,
    * as a sine, and at what steepness with all it does; a stroke's push is its share of it. */
   private static readonly PULL = { from: 0.17, whole: 0.7 };
+  /** How far a body lowering down a step on the rope turns from the ice, at the most, in
+   * radians. */
+  private static readonly ROPE_TURN = 0.75;
+  /** How far round a head turns on the neck, either way, in radians. */
+  private static readonly NECK_TURN = 1.4;
   private static readonly PUSH = 0.7;
 
   readonly group = new Group();
@@ -176,7 +184,16 @@ export class Climbers {
         ropeKit.carabiner,
         ropeKit.eight,
       );
-      return { id, figure, gait: new ClimberGait(), rope: ropeKit, heading: 0, way: 1, last: null };
+      return {
+        id,
+        figure,
+        gait: new ClimberGait(),
+        rope: ropeKit,
+        heading: 0,
+        way: 1,
+        going: 1,
+        last: null,
+      };
     });
   }
 
@@ -207,17 +224,27 @@ export class Climbers {
       }
       const mode = this.mode(view);
       const up = this.trail.heading(at.x);
+      if (drawn.id === player) {
+        // The player goes the way they look along the route, with some give, so a glance
+        // sideways doesn't turn them round.
+        const along = Math.cos(lookYaw - up);
+        drawn.going = along > 0.25 ? 1 : along < -0.25 ? -1 : drawn.going;
+      }
       if (mode === "upright") {
         drawn.way = this.wallWay(drawn.id, view);
       } else if (drawn.id === player) {
-        // The player's body faces the way they look along the route, with some give, so a
-        // glance sideways doesn't spin it.
-        const along = Math.cos(lookYaw - up);
-        drawn.way = along > 0.25 ? 1 : along < -0.25 ? -1 : drawn.way;
+        // The player's body faces the way they go.
+        drawn.way = drawn.going;
       } else {
         drawn.way = view.facing;
       }
-      const wanted = up + (drawn.way > 0 ? 0 : Math.PI);
+      let wanted = up + (drawn.way > 0 ? 0 : Math.PI);
+      if (drawn.id === player && view.lowering) {
+        // Going down a step on the rope, the body turns from the ice toward where they look, to
+        // see down past the hip, as a climber on a rope does.
+        const looked = Math.atan2(Math.sin(lookYaw - wanted), Math.cos(lookYaw - wanted));
+        wanted += Math.min(Math.max(looked * 0.5, -Climbers.ROPE_TURN), Climbers.ROPE_TURN);
+      }
       const off = Math.atan2(Math.sin(wanted - drawn.heading), Math.cos(wanted - drawn.heading));
       drawn.heading += drawn.last === null ? off : off * Math.min(seconds * Climbers.TURN, 1);
 
@@ -322,9 +349,17 @@ export class Climbers {
     return this.feet;
   }
 
-  /** The way the player's body faces along the route: 1 up it, −1 down. */
-  get playerWay(): 1 | -1 {
+  /** The way the player's body faces along the route: 1 up it, −1 down; on a wall or a face,
+   * the way to the ice. */
+  get playerFacing(): 1 | -1 {
     return this.drawn.find(({ id }) => id === this.world.player)?.way ?? 1;
+  }
+
+  /** The way the player goes along the route, as they look: 1 up it, −1 down. Their body faces
+   * it, but on a wall, or a face, where it faces the ice either way: a push forward lowers them
+   * down a step they look down, as it climbs a ladder they look up. */
+  get playerWay(): 1 | -1 {
+    return this.drawn.find(({ id }) => id === this.world.player)?.going ?? 1;
   }
 
   /** What the player's hands are doing with the rope, left then right, and where the jumar and
@@ -346,8 +381,12 @@ export class Climbers {
    * tipped `pitch`. */
   eyes(yaw: number, pitch: number, into: Vector3): Vector3 {
     const own = this.drawn.find(({ id }) => id === this.world.player);
-    const eyes =
-      own === undefined ? into.copy(this.feet) : own.figure.eyes(yaw - own.heading, pitch, into);
+    // A head turns so far on the neck and no further: looking further round, the eyes stay
+    // where it's turned them, and only the look goes on, over the shoulder.
+    const turned =
+      own === undefined ? 0 : Math.atan2(Math.sin(yaw - own.heading), Math.cos(yaw - own.heading));
+    const neck = Math.min(Math.max(turned, -Climbers.NECK_TURN), Climbers.NECK_TURN);
+    const eyes = own === undefined ? into.copy(this.feet) : own.figure.eyes(neck, pitch, into);
     this.seen.copy(eyes);
     return eyes;
   }
@@ -511,12 +550,18 @@ export class Climbers {
         if (on === null) {
           return null;
         }
+        // Both hands up the rope from what holds them, as high as an arm goes over the head.
         const above = this.upTheRope(
           on.rope,
           this.kit.onRope(on.at, this.onRope),
-          side === 0 ? 0.45 : 0.25,
+          side === 0 ? 0.55 : 0.35,
         );
-        return local(above);
+        const point = figure.root.worldToLocal(this.scratch.copy(above));
+        return {
+          x: Math.min(Math.max(point.x, -0.5), 0.5),
+          y: Math.min(Math.max(point.y, 1.1), 2.15),
+          z: Math.min(Math.max(point.z, -0.6), 0.45),
+        };
       }
       case "haul": {
         const on = view.firstAt ?? view.secondAt;
@@ -591,39 +636,76 @@ export class Climbers {
       (view.lowering ||
         ((view.hanging || view.hauled) && (view.first !== null || view.second !== null)));
     const hauling = work.both[1].job === "haul";
+    // Lowering, the figure-8 on the belay loop, the rope through it, braked below by the hand;
+    // the carabiner rides on the rope above it as the backup, and the jumar, which can't run
+    // down a rope, is off it and on the harness.
+    rope.eight.visible = view.lowering;
+    const lowering = view.lowering ? this.bearing(view) : null;
+    let ring: Vector3 | null = null;
+    if (lowering !== null) {
+      const above = this.upTheRope(lowering.rope, this.kit.onRope(lowering.at, this.onRope), 0.8);
+      const y = this.frameY.copy(above).sub(this.belay).normalize();
+      const forward = this.frameZ.set(-Math.sin(drawn.heading), 0, -Math.cos(drawn.heading));
+      const x = this.frameX.crossVectors(y, forward).normalize();
+      const z = forward.crossVectors(x, y);
+      const at = this.scratch.copy(this.belay).addScaledVector(z, 0.05);
+      rope.eight.matrix.makeBasis(x, y, z).setPosition(at);
+      rope.eight.matrixWorldNeedsUpdate = true;
+      ring = at.clone().addScaledVector(y, 0.052);
+      this.pushHold(lowering.rope, {
+        on: lowering.at,
+        at: ring,
+        load: 1,
+        pulled: false,
+        quiver: rope.give.quiver,
+      });
+      figure.hand(1, this.hand);
+      this.pushHold(lowering.rope, {
+        on: lowering.at,
+        at: this.hand.clone(),
+        load: 0,
+        pulled: false,
+        quiver: 0,
+      });
+    }
     // The jumar, on the first cowstail.
+    const jumarWhere = lowering === null ? work.jumar : "harness";
     const jumarAt = this.devicePlace(
       drawn,
       1,
-      work.jumar,
+      jumarWhere,
       view.first,
       view.firstAt,
       Climbers.COWSTAIL.jumar + 0.17,
     );
-    this.orient(rope.jumar, jumarAt, view.first, "jumar");
-    const jumarLoad = view.lowering ? 0 : weighted && view.first !== null ? 1 : hauling ? 1 : load;
+    this.orient(rope.jumar, jumarAt, jumarWhere === "harness" ? null : view.first, "jumar");
+    const jumarLoad = weighted && view.first !== null ? 1 : hauling ? 1 : load;
     this.hold(
       view.first,
       view.firstAt,
-      work.jumar,
+      jumarWhere,
       jumarAt,
-      jumarLoad,
+      lowering === null ? jumarLoad : 0,
       hauling,
       weighted ? rope.give.quiver : 0,
     );
     this.cowstail(cowstails[0], this.jumarHole(rope.jumar), Climbers.COWSTAIL.jumar);
     // The carabiner, on the second.
-    const carabinerAt = this.devicePlace(
-      drawn,
-      0,
-      work.carabiner,
-      view.second,
-      view.secondAt,
-      Climbers.COWSTAIL.carabiner + RopeHardware.CARABINER_INSIDE,
-    );
+    const carabinerAt =
+      ring !== null && lowering !== null && view.second !== null
+        ? this.upTheRope(view.second, ring, 0.3).clone()
+        : this.devicePlace(
+            drawn,
+            0,
+            work.carabiner,
+            view.second,
+            view.secondAt,
+            Climbers.COWSTAIL.carabiner + RopeHardware.CARABINER_INSIDE,
+          );
     this.orient(rope.carabiner, carabinerAt, view.second, "carabiner");
     const apart = view.second !== view.first;
-    const carabinerLoad = view.lowering ? 0 : weighted && (view.first === null || apart) ? 1 : 0;
+    const carabinerLoad =
+      lowering !== null ? 0 : weighted && (view.first === null || apart) ? 1 : 0;
     this.hold(
       view.second,
       view.secondAt,
@@ -634,35 +716,6 @@ export class Climbers {
       weighted && view.first === null ? rope.give.quiver : 0,
     );
     this.cowstail(cowstails[1], this.carabinerFoot(rope.carabiner), Climbers.COWSTAIL.carabiner);
-    // Lowering, the figure-8 on the belay loop, the rope through it, braked below by the hand.
-    rope.eight.visible = view.lowering;
-    const on = view.lowering ? this.bearing(view) : null;
-    if (on !== null) {
-      const above = this.upTheRope(on.rope, this.kit.onRope(on.at, this.onRope), 0.8);
-      const y = this.frameY.copy(above).sub(this.belay).normalize();
-      const forward = this.frameZ.set(-Math.sin(drawn.heading), 0, -Math.cos(drawn.heading));
-      const x = this.frameX.crossVectors(y, forward).normalize();
-      const z = forward.crossVectors(x, y);
-      const at = this.scratch.copy(this.belay).addScaledVector(z, 0.05);
-      rope.eight.matrix.makeBasis(x, y, z).setPosition(at);
-      rope.eight.matrixWorldNeedsUpdate = true;
-      const ring = at.clone().addScaledVector(y, 0.052);
-      this.pushHold(on.rope, {
-        on: on.at,
-        at: ring,
-        load: 1,
-        pulled: false,
-        quiver: rope.give.quiver,
-      });
-      figure.hand(1, this.hand);
-      this.pushHold(on.rope, {
-        on: on.at,
-        at: this.hand.clone(),
-        load: 0,
-        pulled: false,
-        quiver: 0,
-      });
-    }
   }
 
   /** Where a device is in the world: in its hand, on the rope as near the physics' place for it

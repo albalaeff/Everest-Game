@@ -80,7 +80,10 @@ export class RouteKit {
     this.ladders.add(anchors.group);
     const old = new OldRopes(physics, trail, RouteKit.ROPE_SIDE, rope, seed);
     this.group.add(old.group);
-    this.triangles = anchors.triangles + old.triangles;
+    this.triangles =
+      anchors.triangles +
+      old.triangles +
+      [...this.lines.values()].reduce((sum, { line }) => sum + line.strand.triangles, 0);
     for (const id of physics.ladders) {
       const [from, to] = physics.ladder(id);
       if (from !== undefined && to !== undefined) {
