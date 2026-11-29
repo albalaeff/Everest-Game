@@ -40,6 +40,10 @@ export class Models {
     { name: "rock-09", file: "rocks/rock_09.glb", tint: 0xc2bfbb, grey: 0.7 },
     { name: "stone-01", file: "rocks/stone_01.glb", tint: 0xbdbab6, grey: 0.6 },
   ];
+  /** The pack in the camps' tents (#334): a modelled 65 L expedition pack, its blue dyed the
+   * player's pack's colour and its maker's print taken off, in metres, standing on its origin, its
+   * front towards +z. */
+  static readonly PACK: ModelFile = { name: "pack", file: "gear/pack.glb" };
   /** How long the picture waits for its models before it opens without them, in milliseconds. */
   private static readonly PATIENCE = 8000;
 

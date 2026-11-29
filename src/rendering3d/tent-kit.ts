@@ -3,6 +3,7 @@ import type { BufferGeometry, Material } from "three";
 
 import { Palette } from "../rendering/palette";
 import { IceAxe } from "./ice-axe";
+import type { Model } from "./models";
 import type { SceneLight } from "./scene-light";
 import { Solid } from "./solid";
 import { Steam } from "./steam";
@@ -34,10 +35,10 @@ export interface KitState {
  * tent (`TentArt`): in the vestibule the boots and crampons, the stove on its board with the pot
  * and a mug, the gas, and the sack of snow; in the room the foam mat and the pad on it, the
  * sleeping bag behind the seat and the pillow in its hood, the pack against the wall with its axe,
- * second tool and jumar, the bottles by the seat, the meals' pouches, the radio on the pad, the
- * mesh pocket on the wall by the door with the messenger and the weather meter in it, the gear loft
- * under the roof, socks drying on a line, and the lantern hung from the peak; and at Base Camp the
- * guitar against the wall. In the tent's own frame (`TentForm`); what changes with the climb
+ * second tool and jumar (a real pack's model where it loaded, `Models.PACK`, #334), the bottles by
+ * the seat, the meals' pouches, the radio on the pad, the mesh pocket on the wall by the door with
+ * the messenger and the weather meter in it, the gear loft under the roof, socks drying on a line,
+ * and the lantern hung from the peak; and at Base Camp the guitar against the wall. In the tent's own frame (`TentForm`); what changes with the climb
  * shows or hides (`KitState`).
  */
 export class TentKit {
@@ -50,6 +51,17 @@ export class TentKit {
   static readonly LANTERN = { along: 2.25, under: 0.2 };
   /** The mats under the seat: their top, how wide, how long and where they begin. */
   static readonly MATS = { top: 0.1, wide: 0.52, long: 1.83, from: 1.24 };
+  /** Where the pack stands by the wall behind the seat, metres across and in: its front turned
+   * this much towards the door, its top leant this much onto the sloping wall, on the edge of its
+   * foot this far out from its middle. */
+  static readonly PACK = { across: -0.44, along: 2.45, turn: 0.2, lean: 0.18, foot: 0.2 };
+  /** Where the boxes drawn for the pack where its model didn't load stand, across. */
+  private static readonly PACK_BOXES = -0.66;
+  /** How far in front of the pack's middle its axe and second tool stand: its front face, as the
+   * model has it and as the boxes drawn instead of it have it. */
+  private static readonly PACK_FRONT = { model: 0.26, boxes: 0.125 };
+  /** How far the axe and tool lean back onto the model's front, which slopes back to its lid. */
+  private static readonly ONTO_FRONT = 0.19;
   /** Where the stove stands in the vestibule (`TentArt.STOVE`), and the pot on it. */
   static readonly STOVE = { along: 0.84, across: -0.02 };
   private static readonly WOOD = 0xa8865a;
@@ -88,10 +100,12 @@ export class TentKit {
     light: SceneLight,
     /** Whether it's Base Camp's, with the guitar. */
     guitar: boolean,
+    /** The pack's model, if it loaded: boxes stand for it if not. */
+    pack: Model | null = null,
   ) {
     const cloth = new Solid();
     const metal = new Solid();
-    this.floorKit(cloth, metal);
+    this.floorKit(cloth, metal, pack !== null);
     this.vestibule(cloth, metal);
     this.walls(cloth, metal);
     if (guitar) {
@@ -112,6 +126,11 @@ export class TentKit {
     this.boots = mesh(this.bootsShape(), materials.cloth);
     this.pouches = [0, 1, 2, 3, 4, 5].map((index) => mesh(this.pouch(index), materials.cloth));
     this.canisters = [0, 1].map((index) => mesh(this.canister(index), materials.metal));
+    if (pack !== null) {
+      const model = new Mesh(pack.geometry, pack.material);
+      TentKit.packStanding().decompose(model.position, model.quaternion, model.scale);
+      this.group.add(model);
+    }
     let triangles = 0;
     for (const child of this.group.children) {
       if (child instanceof Mesh) {
@@ -190,9 +209,20 @@ export class TentKit {
       .setPosition(point.addScaledVector(inward, 0.006));
   }
 
-  /** On the floor of the room: the mats, the sleeping bag and its pillow, the pack, the bottles,
-   * the radio. */
-  private floorKit(cloth: Solid, metal: Solid): void {
+  /** How the pack's model stands in the tent: turned to the door, its top leant onto the wall on
+   * its left, resting on its foot's edge by the wall. */
+  static packStanding(): Matrix4 {
+    const { PACK } = TentKit;
+    return new Matrix4().compose(
+      new Vector3(PACK.across, Math.sin(PACK.lean) * PACK.foot, -PACK.along),
+      new Quaternion().setFromEuler(new Euler(0, PACK.turn, PACK.lean)),
+      new Vector3(1, 1, 1),
+    );
+  }
+
+  /** On the floor of the room: the mats, the sleeping bag and its pillow, the pack (boxes unless
+   * it is `modelled`), its axe, tool and jumar, the bottles, the radio. */
+  private floorKit(cloth: Solid, metal: Solid, modelled: boolean): void {
     const { SEAT, MATS } = TentKit;
     const middle = -(MATS.from + MATS.long / 2);
     const x = SEAT.across;
@@ -237,58 +267,82 @@ export class TentKit {
         at: [x + 0.2, 0.17, -(bagFrom + bag * 0.45)],
         size: [0.01, 0.02, bag * 0.8],
       });
-    // The pack against the far wall, its axe and second tool strapped on, the jumar on a loop.
-    const pack = { x: -0.66, along: 2.45 };
-    const lean = 0.18;
-    cloth
-      .box(Palette.PACK, {
-        at: [pack.x, 0.33, -pack.along],
-        size: [0.3, 0.62, 0.24],
-        turn: [0, 0.2, -lean],
-      })
-      .ball(Palette.PACK, {
-        at: [pack.x + 0.055, 0.64, -pack.along],
-        size: [0.16, 0.08, 0.13],
-        turn: [0, 0.2, -lean],
-      })
-      .box(Palette.PACK_LID, {
-        at: [pack.x + 0.06, 0.66, -pack.along],
-        size: [0.27, 0.06, 0.22],
-        turn: [0, 0.2, -lean],
-      })
-      .box(Palette.STRAP, {
-        at: [pack.x + 0.02, 0.45, -pack.along + 0.125],
-        size: [0.3, 0.025, 0.012],
-        turn: [0, 0.2, -lean],
-      })
-      .box(Palette.STRAP, {
-        at: [pack.x - 0.01, 0.22, -pack.along + 0.125],
-        size: [0.3, 0.025, 0.012],
-        turn: [0, 0.2, -lean],
-      });
-    // The axe and the second tool strapped on its front, heads up, the tool's pick the other way.
+    // The pack against the wall, drawn as boxes where its model didn't load; its axe and second
+    // tool strapped on, the jumar on a loop.
+    const { PACK } = TentKit;
+    const pack = { x: modelled ? PACK.across : TentKit.PACK_BOXES, along: PACK.along };
+    const lean = PACK.lean;
+    const front = modelled ? TentKit.PACK_FRONT.model : TentKit.PACK_FRONT.boxes;
+    if (!modelled) {
+      const turn: [number, number, number] = [0, PACK.turn, -lean];
+      cloth
+        .box(Palette.PACK, { at: [pack.x, 0.33, -pack.along], size: [0.3, 0.62, 0.24], turn })
+        .ball(Palette.PACK, {
+          at: [pack.x + 0.055, 0.64, -pack.along],
+          size: [0.16, 0.08, 0.13],
+          turn,
+        })
+        .box(Palette.PACK_LID, {
+          at: [pack.x + 0.06, 0.66, -pack.along],
+          size: [0.27, 0.06, 0.22],
+          turn,
+        })
+        .box(Palette.STRAP, {
+          at: [pack.x + 0.02, 0.45, -pack.along + 0.125],
+          size: [0.3, 0.025, 0.012],
+          turn,
+        })
+        .box(Palette.STRAP, {
+          at: [pack.x - 0.01, 0.22, -pack.along + 0.125],
+          size: [0.3, 0.025, 0.012],
+          turn,
+        });
+    }
+    // The axe and the second tool strapped on its front, heads up, the tool's pick the other way,
+    // and the jumar on a loop at its side. On the model they are placed in its own frame, as it
+    // stands and leans, against its front face.
     const strapped = (x: number, z: number, turn: Euler): Matrix4 =>
       new Matrix4().compose(
         new Vector3(x, 0.11, z),
         new Quaternion().setFromEuler(turn),
         new Vector3(1, 1, 1),
       );
-    const axe = strapped(pack.x - 0.01, -pack.along + 0.135, new Euler(0, 0, -lean));
-    const tool = strapped(pack.x - 0.12, -pack.along + 0.15, new Euler(0, Math.PI, lean + 0.06));
+    const standing = TentKit.packStanding();
+    const onPack = (x: number, y: number, z: number, turn: Euler): Matrix4 =>
+      standing
+        .clone()
+        .multiply(
+          new Matrix4().compose(
+            new Vector3(x, y, z),
+            new Quaternion().setFromEuler(turn),
+            new Vector3(1, 1, 1),
+          ),
+        );
+    const back = -TentKit.ONTO_FRONT;
+    const axe = modelled
+      ? onPack(-0.06, 0.11, front, new Euler(back, 0, 0))
+      : strapped(pack.x - 0.01, -pack.along + front + 0.01, new Euler(0, 0, -lean));
+    const tool = modelled
+      ? onPack(0.06, 0.11, front + 0.02, new Euler(back, Math.PI, 0.06))
+      : strapped(pack.x - 0.12, -pack.along + front + 0.025, new Euler(0, Math.PI, lean + 0.06));
     const walking = new IceAxe(IceAxe.LONG.axe, Palette.AXE_SHAFT);
     const technical = new IceAxe(IceAxe.LONG.tool, Palette.TOOL_SHAFT, true);
     metal.merged(walking.metal(), axe).merged(technical.metal(), tool);
     cloth.merged(walking.grip(), axe).merged(technical.grip(), tool);
-    metal.box(Palette.JUMAR, {
-      at: [pack.x + 0.17, 0.3, -pack.along + 0.06],
-      size: [0.035, 0.16, 0.05],
-      turn: [0, 0, -0.1],
-    });
-    cloth.box(Palette.GRIP, {
-      at: [pack.x + 0.172, 0.25, -pack.along + 0.085],
-      size: [0.03, 0.08, 0.025],
-      turn: [0, 0, -0.1],
-    });
+    type Pose = { at: [number, number, number]; turn: [number, number, number] };
+    const posed = (local: Matrix4): Pose => {
+      const at = new Vector3().setFromMatrixPosition(local);
+      const turn = new Euler().setFromRotationMatrix(local);
+      return { at: [at.x, at.y, at.z], turn: [turn.x, turn.y, turn.z] };
+    };
+    const jumar: Pose = modelled
+      ? posed(onPack(0.2, 0.32, 0.1, new Euler(0, 0, -0.1)))
+      : { at: [pack.x + 0.17, 0.3, -pack.along + 0.06], turn: [0, 0, -0.1] };
+    const grip: Pose = modelled
+      ? posed(onPack(0.202, 0.27, 0.125, new Euler(0, 0, -0.1)))
+      : { at: [pack.x + 0.172, 0.25, -pack.along + 0.085], turn: [0, 0, -0.1] };
+    metal.box(Palette.JUMAR, { ...jumar, size: [0.035, 0.16, 0.05] });
+    cloth.box(Palette.GRIP, { ...grip, size: [0.03, 0.08, 0.025] });
     // The bottles by the seat, Nalgenes with their loop caps.
     for (const [index, colour] of TentKit.NALGENE.entries()) {
       const at = { x: -0.36 - index * 0.12, z: -(1.2 + index * 0.06) };
@@ -555,10 +609,10 @@ export class TentKit {
     return solid;
   }
 
-  /** A meal's pouch on the pile by the bag. */
+  /** A meal's pouch on the pile left of the seat, between the pack's foot and the door. */
   private pouch(index: number): Solid {
     const across = -0.28 + (index % 2) * 0.05;
-    const along = 2.25 + Math.floor(index / 2) * 0.03 + (index % 2) * 0.2;
+    const along = 1.72 + Math.floor(index / 2) * 0.03 + (index % 2) * 0.2;
     const up = 0.02 + Math.floor(index / 2) * 0.04;
     return new Solid()
       .box(TentKit.POUCH, {
