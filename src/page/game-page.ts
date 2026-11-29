@@ -32,22 +32,15 @@ import type { SherpaTextName } from "../interface/sherpa-voice";
 import { SunClock } from "../interface/sun-clock";
 import type { Texts } from "../interface/texts";
 import type { ClimberView } from "../physics";
-import {
-  Camera,
-  FpsReadout,
-  QualityButton,
-  QualityChoice,
-  SlopeScene,
-  ZoomChoice,
-  ZoomControl,
-} from "../rendering";
+import { FpsReadout, QualityButton, QualityChoice } from "../rendering";
 import type { RenderingTexts } from "../rendering";
 import type { RoomCode } from "../room/room-code";
 import { IndexedDbStore } from "../saves";
 import type { ExpeditionStore } from "../saves";
 import { Expedition, Wind, WindChill } from "../simulation";
 import type { ClimberId, ExpeditionSave, HandView, PackOf, Scenario } from "../simulation";
-import { ActionQueue, EverySink, ZoomSink } from "./action-queue";
+import { IcefallScene, RouteSteering } from "../rendering3d";
+import { ActionQueue, EverySink } from "./action-queue";
 import { BrowserSockets } from "./browser-sockets";
 import { CarriedPace } from "./carried-pace";
 import { ClimberScreen } from "./climber-screen";
@@ -341,17 +334,6 @@ export class GamePage {
     const { window, texts } = this;
     const { physics } = rules;
     const { scenario, player } = climb;
-    const zoomChoice = new ZoomChoice(this.storage());
-    const camera = new Camera(
-      {
-        get climber() {
-          return physics.climber(player);
-        },
-      },
-      window.innerWidth,
-      window.innerHeight,
-      zoomChoice.chosen,
-    );
     const choice = new QualityChoice(
       this.storage(),
       window.matchMedia("(pointer: coarse)").matches,
@@ -377,33 +359,28 @@ export class GamePage {
       tents: rules.tents,
       weather: rules.weather,
     };
-    // The Icefall in 3D, through the climber's own eyes, with `?3d` (#311): its code is fetched
-    // only then, so the 2D game's page stays as small as it was.
-    const threeD = new URL(window.location.href).searchParams.has("3d")
-      ? await import("../rendering3d")
-      : null;
-    const icefall = threeD === null ? null : new threeD.IcefallScene(host, world, choice.chosen);
-    const scene = icefall ?? new SlopeScene(host, camera, world, choice.chosen);
+    // The climb through the climber's own eyes, in 3D (#311, #337).
+    const scene = new IcefallScene(host, world, choice.chosen);
     const received = new ReceivedActions(this.elements.find("#received"));
-    const zoom = new ZoomControl(
-      zoomChoice,
-      camera,
-      this.elements.find("#controls .view output"),
-      texts.rendering.metres,
-    );
     // In first person the pushes are forward, back and a turn of the head (#311).
-    const firstPerson =
-      threeD === null || icefall === null
-        ? null
-        : new FirstPersonSink(
-            climb.sink,
-            new threeD.RouteSteering(physics),
-            player,
-            () => physics.climber(player).facing,
-            icefall,
-          );
-    const sink = new EverySink([firstPerson ?? climb.sink, new ZoomSink(zoom), received]);
-    new ControlsPage(window, texts.controls, player, camera, sink);
+    const firstPerson = new FirstPersonSink(
+      climb.sink,
+      new RouteSteering(physics),
+      player,
+      () => physics.climber(player).facing,
+      scene,
+    );
+    const sink = new EverySink([firstPerson, received]);
+    // What the controls and the god mode's click see of the slope: the player, and where they
+    // look, the tools' way (#337).
+    const view = {
+      get climber() {
+        return physics.climber(player);
+      },
+      at: () => scene.aim(),
+      ahead: () => scene.aim(),
+    };
+    new ControlsPage(window, texts.controls, player, view, sink);
     const { warmth } = this.mountain.hazardSettings();
     const sunClock = new SunClock(warmth);
     /** Whether the scene draws: before it does, and without WebGL, nothing's pinned to it. */
@@ -484,7 +461,7 @@ export class GamePage {
         inventory.toggle();
       },
       devices,
-      icefall === null,
+      false,
     );
     const tentDoor = new TentDoorPin(
       window,
@@ -495,10 +472,8 @@ export class GamePage {
       (camp, index) => (drawn ? scene.tentOnScreen(camp, index) : null),
       passage,
     );
-    // In 3D the device shown is held up in the climber's own hand, its screen over its glass (#326).
-    if (icefall !== null) {
-      devices.heldIn(icefall);
-    }
+    // The device shown is held up in the climber's own hand, its screen over its glass (#326).
+    devices.heldIn(scene);
     devices.whenOpened(() => {
       inventory.close();
     });
@@ -579,13 +554,13 @@ export class GamePage {
     const godPanel =
       god === null
         ? null
-        : new GodPanel(window, texts.god, god, camera, sherpa === null ? null : voice.name);
+        : new GodPanel(window, texts.god, god, view, sherpa === null ? null : voice.name);
     godPanel?.appendTo(this.elements.find("header"));
     const pace = climb.faster === null ? null : new CarriedPace(physics, player, climb.faster);
     const afterFrame = (seconds: number): void => {
       // Before the death is read: an immortal player stands up again (#245).
       god?.update(seconds);
-      firstPerson?.update(seconds);
+      firstPerson.update(seconds);
       pace?.update();
       godPanel?.update();
       climbInterface.update();
@@ -610,13 +585,9 @@ export class GamePage {
       climber: (climber) => physics.climber(climber),
       hand: (climber) => rules.devices.hand(climber),
       ...(god === null ? {} : { god }),
-      ...(icefall === null
-        ? {}
-        : {
-            look: (yaw: number, pitch: number) => {
-              icefall.look.face(yaw, pitch);
-            },
-          }),
+      look: (yaw: number, pitch: number) => {
+        scene.look.face(yaw, pitch);
+      },
     });
     if (await scene.open(window)) {
       drawn = true;
