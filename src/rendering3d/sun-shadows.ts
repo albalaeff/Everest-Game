@@ -130,14 +130,21 @@ export class SunShadows {
     light.uniforms.uNearShadowMap.value = this.near.target.depthTexture;
   }
 
-  /** A frame's shadows round the player, `seconds` after the last. */
-  draw(renderer: WebGLRenderer, scene: Scene, player: Vector3, seconds: number): void {
+  /** A frame's shadows, `seconds` after the last: the climbers' round the player, and the
+   * ground's round `ground`, the player's feet unless the god mode's camera flies (#330). */
+  draw(
+    renderer: WebGLRenderer,
+    scene: Scene,
+    player: Vector3,
+    seconds: number,
+    ground: Vector3 = player,
+  ): void {
     const { uniforms } = this.light;
     const toLight = uniforms.uSunDir.value;
     this.rested += seconds;
-    const stale = this.light.movedFrom(this.drawnFor) || this.far.left(player, 0.4);
+    const stale = this.light.movedFrom(this.drawnFor) || this.far.left(ground, 0.4);
     if (stale && this.rested >= SunShadows.REST) {
-      this.far.draw(renderer, scene, player, toLight, uniforms.uShadowMatrix.value);
+      this.far.draw(renderer, scene, ground, toLight, uniforms.uShadowMatrix.value);
       this.drawnFor.copy(toLight);
       this.rested = 0;
       this.redrawn += 1;

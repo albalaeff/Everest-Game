@@ -38,7 +38,8 @@
     "where-sherpa": "You: {along} m along, {altitude} m · {name}: {sherpa} m along",
     "none": "Nothing to stage here: {why}",
     "no-ladder": "no ladder ahead long enough to break.",
-    "no-jolt": "no stretch for that here."
+    "no-jolt": "no stretch for that here.",
+    "flying": "Flying · W S A D, Space up, C down, Shift faster · L lands here · V back to your eyes"
   },
   "ru": {
     "button": "Режим бога",
@@ -79,6 +80,7 @@
     "where-sherpa": "Вы: {along} м по маршруту, {altitude} м · {name}: {sherpa} м",
     "none": "Здесь нечего устроить: {why}",
     "no-ladder": "впереди нет лестницы, которая может сломаться.",
-    "no-jolt": "здесь этого не бывает."
+    "no-jolt": "здесь этого не бывает.",
+    "flying": "Полёт · W S A D, пробел — вверх, C — вниз, Shift — быстрее · L — приземлиться здесь · V — обратно в глаза"
   }
 }

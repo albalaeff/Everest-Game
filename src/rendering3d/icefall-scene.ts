@@ -12,6 +12,7 @@ import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
 import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
+import { FreeFlight } from "./free-flight";
 import { GarmentMaterial } from "./garment-material";
 import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
@@ -67,13 +68,28 @@ export class IcefallScene {
   private static readonly ABOVE_THE_PANEL = 0.05;
   /** Where over a tent its door's pin goes, in its own frame: up and out of its door. */
   private static readonly OVER_TENT = { up: 1.05, out: 0.2 };
+  /** How far ahead the flying camera looks for the ground its shadows are drawn round, and in
+   * steps of how many metres, and the wide shadow map's half-width it stays within. */
+  private static readonly SHADED = { REACH: 160, STEP: 4, HALF: 95 };
 
   readonly look = new FirstPersonLook();
+  /** The god mode's camera, when it flies off the climber's eyes (#330). */
+  readonly flight = new FreeFlight((x, z) => this.groundAt(x, z));
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(IcefallScene.FIELD_OF_VIEW, 1, 0.08, 12000);
   private readonly light = new SceneLight();
   private readonly trail: Trail;
   private readonly eye = new Vector3();
+  /** Where the ground is that the flying camera looks at, and a point on the way to it. */
+  private readonly seenGround = new Vector3();
+  private readonly ray = new Vector3();
+  private readonly gaze = new Vector3();
+  /** The glacier's shape, once the level is built: how high its ground is. */
+  private shape: GlacierShape | null = null;
+  /** Where the player's body was turned when the camera took off, and whether it flew last
+   * frame. */
+  private bodyYaw = 0;
+  private flew = false;
   private renderer: WebGLRenderer | null = null;
   private shadows: SunShadows | null = null;
   private sky: SkyDome | null = null;
@@ -198,21 +214,36 @@ export class IcefallScene {
       this.resize(renderer);
     }
     const passing = this.passTents(seconds);
-    this.climbers?.update(seconds, between, this.look.yaw, passing?.body ?? null);
-    if (passing?.look) {
+    // Flying, the player's body stays turned as it was, and is seen whole, head and all.
+    const { flying } = this.flight;
+    if (!flying) {
+      this.bodyYaw = this.look.yaw;
+    }
+    if (flying !== this.flew) {
+      // The player's own head is drawn for its shadow alone (#327): flying, it's seen too.
+      if (flying) {
+        this.camera.layers.enable(SunShadows.SHADOW_ONLY);
+      } else {
+        this.camera.layers.disable(SunShadows.SHADOW_ONLY);
+      }
+      this.flew = flying;
+    }
+    this.climbers?.update(seconds, between, this.bodyYaw, passing?.body ?? null);
+    if (passing?.look && !flying) {
       this.look.face(passing.look.yaw, passing.look.pitch);
     }
     const feet = this.climbers?.playerFeet ?? this.eye;
     this.kit?.update(feet);
-    this.climbers?.eyes(this.look.yaw, this.look.pitch, this.eye);
-    this.camera.position.copy(this.eye);
+    this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
+    this.camera.position.copy(flying ? this.flight.at : this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
     this.held?.update(
       seconds,
       world.devices?.hand(world.player) ?? null,
       this.eye,
-      this.look.yaw,
-      this.look.pitch,
+      // Flying, a device out stays in the hand of the body, turned as it was.
+      flying ? this.bodyYaw : this.look.yaw,
+      flying ? 0 : this.look.pitch,
       this.pressed,
       this.turns,
       this.tentWay.passage === "inside" ? IcefallScene.ABOVE_THE_PANEL : 0,
@@ -241,12 +272,46 @@ export class IcefallScene {
     this.lightTents(seconds, passing);
     const { uLampPos, uLampDir } = this.light.uniforms;
     uLampPos.value.copy(this.eye).y += 0.07;
-    this.camera.getWorldDirection(uLampDir.value);
-    this.sky?.place(this.eye);
-    this.shadows?.draw(renderer, this.scene, feet, seconds);
+    if (flying) {
+      // The headlamp stays on the player's head, turned the way their body is.
+      uLampDir.value.set(-Math.sin(this.bodyYaw), -0.2, -Math.cos(this.bodyYaw)).normalize();
+    } else {
+      this.camera.getWorldDirection(uLampDir.value);
+    }
+    this.sky?.place(this.camera.position);
+    this.shadows?.draw(renderer, this.scene, feet, seconds, flying ? this.groundSeen() : feet);
     renderer.render(this.scene, this.camera);
     this.frames += 1;
     this.report();
+  }
+
+  /** Takes the camera off the climber's eyes, to fly from them, or brings it back (#330). */
+  fly(on: boolean): void {
+    if (on) {
+      this.flight.start(this.eye);
+    } else {
+      this.flight.stop();
+    }
+  }
+
+  /** Flies over the route `along` metres along the ground: `back` metres behind it down the
+   * route and `up` over it, looking at it. */
+  flyOver(along: number, up: number, back: number): void {
+    const point = this.world.physics.terrain.point(along);
+    const at = this.trail.place(point);
+    const heading = this.trail.heading(point.x);
+    this.flight.place({
+      x: at.x + Math.sin(heading) * back,
+      y: at.y + up,
+      z: at.z + Math.cos(heading) * back,
+    });
+    this.look.face(heading, -Math.atan2(up, back));
+  }
+
+  /** How far along the ground the route is nearest under the flying camera, in metres. */
+  get flightAlong(): number {
+    const { x, z } = this.flight.at;
+    return this.world.physics.terrain.nearest({ x: -z, y: this.groundAt(x, z) }).along;
   }
 
   /** Where a point of the physics' plane is on the screen, in its pixels: for the page's pins
@@ -466,6 +531,30 @@ export class IcefallScene {
     return weather?.turn ?? { from: hazards.weather, to: hazards.weather, share: 1 };
   }
 
+  /** How high the ground is under a point of the world: none before the level is built. */
+  private groundAt(x: number, z: number): number {
+    return this.shape?.heightAt(x, z) ?? Number.NEGATIVE_INFINITY;
+  }
+
+  /** The ground the flying camera looks at, for the wide shadows to be drawn round: where its
+   * look meets the ground near enough, or else under it, a little ahead. */
+  private groundSeen(): Vector3 {
+    const { REACH, STEP, HALF } = IcefallScene.SHADED;
+    const from = this.flight.at;
+    const way = this.camera.getWorldDirection(this.gaze);
+    for (let ahead = 0; ahead <= REACH; ahead += STEP) {
+      const { x, y, z } = this.ray.copy(from).addScaledVector(way, ahead);
+      const ground = this.groundAt(x, z);
+      if (y <= ground) {
+        return this.seenGround.set(x, ground, z);
+      }
+    }
+    way.setY(0).normalize();
+    const over = Math.min(Math.max(from.y - this.groundAt(from.x, from.z), 0), HALF);
+    const { x, z } = this.ray.copy(from).addScaledVector(way, over);
+    return this.seenGround.set(x, this.groundAt(x, z), z);
+  }
+
   private get altitude(): number {
     return this.world.physics.climber(this.world.player).altitude;
   }
@@ -518,6 +607,7 @@ export class IcefallScene {
       physics.ice,
       IcefallScene.LEVEL_SEED,
     );
+    this.shape = shape;
     // The camps' tents beside the trail, their ground levelled before it's cut (#314).
     const pitch = new TentPitch(
       physics.terrain,
@@ -626,7 +716,7 @@ export class IcefallScene {
   /** What the picture drew, in `#slope`'s data attributes, for the page's stories. */
   private report(): void {
     const { dataset } = this.host;
-    const { x, y, z } = this.eye;
+    const { x, y, z } = this.camera.position;
     dataset.view = "3d";
     dataset.quality = this.quality.name;
     dataset.frames = String(this.frames);
@@ -636,6 +726,7 @@ export class IcefallScene {
     dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
     dataset.camera = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
     dataset.facing = `${this.look.yaw.toFixed(2)} ${this.look.pitch.toFixed(2)}`;
+    dataset.flying = String(this.flight.flying);
     dataset.phase = this.atmosphere.light.phase;
     dataset.weather = this.atmosphere.look.weather;
     dataset.passage = this.passage;
