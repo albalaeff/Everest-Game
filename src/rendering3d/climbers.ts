@@ -11,9 +11,9 @@ import { ClimberFigure } from "./climber-figure";
 import type { Face } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
 import type { GearModels } from "./gear-models";
-import type { GaitMode, Reach } from "./climber-gait";
+import type { GaitMode, Reach, Stance } from "./climber-gait";
 import { RopeTube, RouteKit } from "./route-kit";
-import type { Trail } from "./trail";
+import type { Spot, Trail } from "./trail";
 
 /** One climber of the picture: their figure, their steps, and what the last frame left. */
 interface Drawn {
@@ -103,8 +103,14 @@ export class Climbers {
   }
 
   /** A frame: every climber where they're drawn between the last two steps, in their stance.
-   * `lookYaw` is where the player's head is turned, about the vertical. */
-  update(seconds: number, between: BetweenSteps, lookYaw: number): void {
+   * `lookYaw` is where the player's head is turned, about the vertical; `own` is the player's
+   * body where the way into a tent or out of it has it, if it does (#314). */
+  update(
+    seconds: number,
+    between: BetweenSteps,
+    lookYaw: number,
+    own: { readonly at: Spot; readonly heading: number; readonly stance: Stance } | null = null,
+  ): void {
     const { physics, player } = this.world;
     const views = this.drawn.map(({ id }) => physics.climber(id));
     this.points.follow(views, between);
@@ -114,6 +120,10 @@ export class Climbers {
         continue;
       }
       const at = { x: this.points.x(index), y: this.points.y(index) };
+      if (drawn.id === player && own !== null) {
+        this.placeOwn(drawn, own, at, seconds);
+        continue;
+      }
       const mode = this.mode(view);
       const up = this.trail.heading(at.x);
       if (mode === "upright") {
@@ -193,9 +203,33 @@ export class Climbers {
     }
   }
 
+  /** The player's body where the way into a tent has it, `seconds` after the last frame: its
+   * stance, and no cowstails. */
+  private placeOwn(
+    drawn: Drawn,
+    own: { readonly at: Spot; readonly heading: number; readonly stance: Stance },
+    at: Point,
+    seconds: number,
+  ): void {
+    drawn.heading = own.heading;
+    drawn.last = at;
+    drawn.figure.place(own.at.x, own.at.y, own.at.z, own.heading, 0);
+    drawn.figure.root.updateMatrixWorld(true);
+    drawn.figure.pose(own.stance, seconds);
+    for (const tube of drawn.cowstails) {
+      tube.mesh.visible = false;
+    }
+    this.feet.set(own.at.x, own.at.y, own.at.z);
+  }
+
   /** How many triangles the climbers' figures draw, each near. */
   get triangles(): number {
     return this.drawn.reduce((sum, { figure }) => sum + figure.triangles, 0);
+  }
+
+  /** The way the player's body faces about the vertical, as last drawn. */
+  get playerHeading(): number {
+    return this.drawn.find(({ id }) => id === this.world.player)?.heading ?? 0;
   }
 
   /** Where the player's feet are in the world, as last drawn. */

@@ -1,4 +1,4 @@
-import { Color, Matrix4, Vector3 } from "three";
+import { Color, Matrix4, Vector3, Vector4 } from "three";
 import type { Texture } from "three";
 
 import type { Atmosphere } from "../rendering/atmosphere";
@@ -27,6 +27,16 @@ export interface LightUniforms {
   readonly uNearShadowMap: Uniform<Texture | null>;
   readonly uNearShadowMatrix: Uniform<Matrix4>;
   readonly uSeconds: Uniform<number>;
+  /** The tent the eye is in or at the door of (#314): the world into its own frame, its fly's
+   * half-width, length and height, and whether there's one (1) or none (0); the daylight that
+   * comes through its fly onto what's inside; its lantern, where it hangs and how bright; and
+   * how bright the camps' lanterns are tonight, through their flies. */
+  readonly uShelter: Uniform<Matrix4>;
+  readonly uShelterSize: Uniform<Vector4>;
+  readonly uShelterLight: Uniform<Color>;
+  readonly uLanternAt: Uniform<Vector3>;
+  readonly uLanternColor: Uniform<Color>;
+  readonly uLanterns: Uniform<number>;
 }
 
 /**
@@ -106,6 +116,43 @@ export class SceneLight {
       return mix(colour, uFogColor + uFogGlow * towardSun, haze);
     }
 
+    uniform mat4 uShelter; uniform vec4 uShelterSize; uniform vec3 uShelterLight;
+    uniform vec3 uLanternAt; uniform vec3 uLanternColor; uniform float uLanterns;
+
+    /** How far a point is under the fly of the tent the eye is at (#314): 1 inside, out of the
+     * sun and the sky, 0 outside; near enough its dome, from stake to stake. */
+    float sheltered(vec3 point) {
+      if (uShelterSize.w < 0.5) {
+        return 0.0;
+      }
+      vec3 own = (uShelter * vec4(point, 1.0)).xyz;
+      float span = uShelterSize.y;
+      float along = -own.z / span;
+      if (along < 0.0 || along > 1.0) {
+        return 0.0;
+      }
+      float u = along * 2.0 - 1.0;
+      float reach = uShelterSize.x * clamp((1.0 - abs(u)) * 2.6, 0.0, 1.0);
+      float across = abs(own.x) / max(reach, 0.001);
+      float crest = uShelterSize.z * pow(max(1.0 - u * u, 0.0), 0.35);
+      float roof = crest * pow(max(1.0 - pow(min(across, 1.0), 2.2), 0.0), 0.55);
+      return (1.0 - smoothstep(0.9, 1.0, across)) * (1.0 - smoothstep(roof - 0.04, roof + 0.01, own.y));
+    }
+
+    /** The tent's lantern's light on a point near it. */
+    vec3 lanternOn(vec3 point, vec3 normal) {
+      vec3 away = uLanternAt - point;
+      float far = length(away);
+      float facing = max(dot(normal, away / max(far, 0.001)), 0.0) * 0.85 + 0.15;
+      return uLanternColor * facing / (0.25 + far * far * 2.5);
+    }
+
+    /** The light on a point inside the tent: the day through its fly, from all round above, and
+     * its lantern's. */
+    vec3 indoors(vec3 point, vec3 normal) {
+      return uShelterLight * (0.62 + 0.38 * normal.y) + lanternOn(point, normal);
+    }
+
     /** A lit colour as the screen shows it: the camera's exposure, a film's shoulder, sRGB. */
     vec3 toScreen(vec3 colour) {
       return filmed(colour * uExposure);
@@ -129,6 +176,12 @@ export class SceneLight {
     uNearShadowMap: { value: null },
     uNearShadowMatrix: { value: new Matrix4() },
     uSeconds: { value: 0 },
+    uShelter: { value: new Matrix4() },
+    uShelterSize: { value: new Vector4(0, 1, 1, 0) },
+    uShelterLight: { value: new Color(0, 0, 0) },
+    uLanternAt: { value: new Vector3() },
+    uLanternColor: { value: new Color(0, 0, 0) },
+    uLanterns: { value: 0 },
   };
 
   /** The sky's colours, for the dome: overhead, at the horizon, and round the sun. */
@@ -142,6 +195,10 @@ export class SceneLight {
   overcast = 0;
   /** Where the sun itself is, whichever light casts the shadows. */
   readonly sunAt = new Vector3(0, 1, 0);
+  /** How much of the day's light there is, 0 at night to 1. */
+  private day = 1;
+  /** What a gold fly lets through of the light on it, each colour (#314). */
+  static readonly THROUGH_FLY = new Color(1, 0.76, 0.36);
 
   /** The light at an hour: `timeOfDay` in seconds since midnight, through the 2D picture's
    * atmosphere for how much daylight there is and what the weather does to it. */
@@ -203,6 +260,46 @@ export class SceneLight {
     uniforms.uLampColor.value.setRGB(1, 0.93, 0.8).multiplyScalar(1.1 * lamp);
     uniforms.uExposure.value = 0.59 + 1.6 * night + 0.6 * (1 - day) * (1 - night);
     uniforms.uSeconds.value = seconds;
+    uniforms.uLanterns.value = light.lamps;
+    this.day = day;
+  }
+
+  /** The tent the eye is in or at the door of, or none (#314): the world into its own frame, its
+   * fly's size, how far in the eye is, 0 at the door to 1 inside, its lantern, and how far shut
+   * the eyes are, asleep. What comes through its fly onto what's inside is the sun's light and
+   * the sky's, passed through the gold cloth; the eyes open to the dimmer light inside, as eyes
+   * do, and shut, see nothing. Call after `set`. */
+  shelter(
+    tent: {
+      readonly frame: Matrix4;
+      readonly half: number;
+      readonly span: number;
+      readonly tall: number;
+    } | null,
+    inside: number,
+    lantern: { readonly at: Vector3; readonly lit: boolean },
+    shut: number,
+  ): void {
+    const { uniforms } = this;
+    if (tent === null) {
+      uniforms.uShelterSize.value.w = 0;
+      return;
+    }
+    uniforms.uShelter.value.copy(tent.frame);
+    uniforms.uShelterSize.value.set(tent.half, tent.span, tent.tall, 1);
+    const sun = uniforms.uSunColor.value;
+    const sky = uniforms.uSkyColor.value;
+    const up = Math.max(uniforms.uSunDir.value.y, 0);
+    const { r, g, b } = SceneLight.THROUGH_FLY;
+    uniforms.uShelterLight.value.setRGB(
+      r * (sun.r * (0.2 + 0.25 * up) + sky.r * 0.5),
+      g * (sun.g * (0.2 + 0.25 * up) + sky.g * 0.5),
+      b * (sun.b * (0.2 + 0.25 * up) + sky.b * 0.5),
+    );
+    uniforms.uLanternAt.value.copy(lantern.at);
+    uniforms.uLanternColor.value.setRGB(1, 0.84, 0.6).multiplyScalar(lantern.lit ? 0.55 : 0);
+    const adapted = 1 + 1.9 * inside * this.day;
+    uniforms.uExposure.value *= adapted * (1 - Math.min(Math.max(shut, 0), 1));
   }
 
   /** Whether the light that casts the shadows has moved since `before`, enough to draw them

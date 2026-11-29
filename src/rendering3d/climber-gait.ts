@@ -20,6 +20,9 @@ export interface Stance {
   readonly ankles: readonly [Reach, Reach];
   readonly toes: readonly [number, number];
   readonly wrists: readonly [Reach, Reach];
+  /** Which way each knee bends, left then right, as a way out from the hips in the climber's
+   * own frame: forward, unless the stance says, as sitting cross-legged has them out (#314). */
+  readonly knees?: readonly [Reach, Reach];
   /** How far through a stride they are, 0 to 1: the head bobs by it. */
   readonly phase: number;
   /** How much of a walk it is, from 0 standing to 1 in full stride. */

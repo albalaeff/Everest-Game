@@ -26,6 +26,17 @@ export interface GroundPoint extends Spot {
   readonly depth: number;
 }
 
+/** Ground levelled for a tent to stand on (#314): its middle in the world, the way its length
+ * runs about the vertical (a yaw), half its length and half its width, and its height. */
+export interface Pad {
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly long: number;
+  readonly wide: number;
+  readonly y: number;
+}
+
 /** A crevasse the trail crosses, or a block it climbs over, as the ground beside the trail
  * knows it: where it is up the valley, and how far it reaches to each side before it closes or
  * gives way to the next block. */
@@ -80,8 +91,12 @@ export class GlacierShape {
   private static readonly PLAIN: Roughness = { swell: 0.3, size: 8, height: 0.5, towers: 0 };
   /** The grid the glacier's own surface is kept on, in metres up the valley. */
   private static readonly GRID = 0.5;
+  /** How far past a pad's edge the ground comes back to its own, in metres. */
+  static readonly PAD_EDGE = 0.35;
 
   readonly rows: readonly Row[];
+  /** The ground levelled for the camps' tents (#314): none until `level` says. */
+  private pads: readonly Pad[] = [];
   private readonly noise: FieldNoise;
   private readonly surface: Float64Array;
   private readonly features: readonly Feature[];
@@ -142,14 +157,48 @@ export class GlacierShape {
       const lumps = this.noise.fractal(x / 5, row.y / 4, 2, 41) - 0.5;
       upValley += (lean + 1.6 * lumps) * off * row.wall * Math.min(held * 4, 1);
     }
-    const floor = this.floor(x, -upValley);
-    const relief = row.relief * held;
+    const { point: floor, share } = this.floored(x, -upValley);
+    // A pad levelled for a tent is flat right to its edge: the line's relief gives way there too.
+    const relief = row.relief * held * (1 - share);
     return {
       x,
       y: floor.y + relief,
       z: -upValley,
       depth: floor.depth + Math.max(-relief, 0),
     };
+  }
+
+  /** Levels the ground under the camps' tents, before its meshes are cut: each pad flat at its
+   * own height, the ground round it easing back to its own past its edge. */
+  level(pads: readonly Pad[]): void {
+    this.pads = pads;
+  }
+
+  /** How high the ground is at a point of the world, as its meshes have it near enough: the
+   * glacier's own, levelled under the tents, and near the trail the route's line on it. */
+  heightAt(x: number, z: number): number {
+    const upValley = -z;
+    const { rows } = this;
+    let low = 0;
+    let high = rows.length - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if ((rows[middle]?.x ?? 0) < upValley) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    const below = rows[low];
+    const above = rows[high];
+    const floor = this.floor(x, z).y;
+    if (below === undefined || above === undefined) {
+      return floor;
+    }
+    const near = Math.abs(below.x - upValley) <= Math.abs(above.x - upValley) ? below : above;
+    const side = x - this.trail.aside(near.x);
+    const off = FieldNoise.smooth(GlacierShape.TRAIL, 5, Math.abs(side));
+    return floor + near.relief * (1 - off) * (1 - this.floored(x, z).share);
   }
 
   /** How tall the towers of ice stand at their tallest, `upValley` metres up it, in metres: none
@@ -202,6 +251,11 @@ export class GlacierShape {
   /** The glacier's own ground at a point of the world, away from the route's line: its surface,
    * and on it the swell, the hummocks and the blocks of the part of the route it's level with. */
   floor(x: number, z: number): GroundPoint {
+    return this.floored(x, z).point;
+  }
+
+  /** The glacier's own ground at a point, and how much of it a tent's pad has levelled. */
+  private floored(x: number, z: number): { readonly point: GroundPoint; readonly share: number } {
     const upValley = -z;
     const side = x - this.trail.aside(upValley);
     const reach = Math.abs(side);
@@ -217,15 +271,38 @@ export class GlacierShape {
     const crack = FieldNoise.smooth(0.1, 0.02, cell.next - cell.nearest);
     const block = (Math.pow(cell.id, 1.3) + tilt - 0.4) * height;
     const apron = Math.max(Math.abs(x) - 170, 0);
-    return {
-      x,
-      y:
-        this.surfaceAt(upValley) +
-        rough * (swell * (lumps + hummocks) + block - crack * height * 0.8) +
-        apron * apron * 0.004,
-      z,
-      depth: rough * crack * height * 0.8,
-    };
+    const own =
+      this.surfaceAt(upValley) +
+      rough * (swell * (lumps + hummocks) + block - crack * height * 0.8) +
+      apron * apron * 0.004;
+    const { y, share } = this.levelled(x, z, own);
+    return { point: { x, y, z, depth: rough * crack * height * 0.8 * (1 - share) }, share };
+  }
+
+  /** The ground's height `y` at a point, levelled by the pad it's on or near: and how much of
+   * it is the pad's. */
+  private levelled(x: number, z: number, y: number): { y: number; share: number } {
+    let levelled = y;
+    let most = 0;
+    const edge = GlacierShape.PAD_EDGE;
+    for (const pad of this.pads) {
+      const dx = x - pad.x;
+      const dz = z - pad.z;
+      const far = pad.long + pad.wide + edge;
+      if (dx * dx + dz * dz > far * far) {
+        continue;
+      }
+      // Along the pad, the way its heading looks, and across it.
+      const along = Math.abs(-dx * Math.sin(pad.heading) - dz * Math.cos(pad.heading));
+      const across = Math.abs(dx * Math.cos(pad.heading) - dz * Math.sin(pad.heading));
+      const out = Math.max(along - pad.long, across - pad.wide, 0);
+      const share = 1 - FieldNoise.smooth(0, edge, out);
+      if (share > 0) {
+        levelled += (pad.y - levelled) * share;
+        most = Math.max(most, share);
+      }
+    }
+    return { y: levelled, share: most };
   }
 
   /** The glacier's own surface `x` metres up the valley: the route's line with its crevasses

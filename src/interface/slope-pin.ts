@@ -21,7 +21,12 @@ export class SlopePin {
   /** Pins the element at `point` and shows it, where that's on the screen; hides it otherwise,
    * or for no point. Says whether it shows. */
   at(point: Point | null): boolean {
-    const at = point === null ? null : this.place(point.x, point.y);
+    return this.show(point === null ? null : this.place(point.x, point.y));
+  }
+
+  /** Pins the element at a point of the screen, in its pixels, and shows it, where that's on
+   * the screen; hides it otherwise, or for none. Says whether it shows. */
+  show(at: readonly number[] | null): boolean {
     const [x = 0, y = 0] = at ?? [];
     const margin = SlopePin.MARGIN;
     const { innerWidth: width, innerHeight: height } = this.window;

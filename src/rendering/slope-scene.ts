@@ -10,6 +10,7 @@ import type {
   MountainClock,
   ObjectiveHazards,
   SkyTurn,
+  TentView,
 } from "../simulation";
 import { Atmosphere } from "./atmosphere";
 import type { Camera } from "./camera";
@@ -57,6 +58,8 @@ export interface SceneWorld {
   };
   /** The devices in the climbers' hands (#271): the figure holds what its climber took out. */
   readonly devices?: Hands;
+  /** The tent a climber is in, and what they do there (#314): the 3D picture draws it. */
+  readonly tents?: { tent(id: ClimberId): TentView | null };
 }
 
 /**
@@ -235,6 +238,13 @@ export class SlopeScene {
    * pinned (#258). None before the scene draws, or for no such tent. */
   tentOver(camp: string, tent: number): Point | null {
     return this.slope?.tentOver(camp, tent) ?? null;
+  }
+
+  /** Where over a camp's tent its door's pin goes on the screen, in its pixels (#314): the 3D
+   * picture answers the same. */
+  tentOnScreen(camp: string, tent: number): readonly number[] | null {
+    const over = this.tentOver(camp, tent);
+    return over === null ? null : this.screenAt(over.x, over.y);
   }
 
   /** The colour drawn at a point of the screen, red, green, blue and alpha, 0 to 255. */

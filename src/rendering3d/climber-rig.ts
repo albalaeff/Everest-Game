@@ -106,7 +106,7 @@ export class ClimberRig {
 
   /** The skeleton in a stance, doing what the bearing says besides. */
   pose(stance: Stance, bearing: Bearing = ClimberRig.STILL): void {
-    const { hips, lean, twist, ankles, toes, wrists, phase, pace } = stance;
+    const { hips, lean, twist, ankles, toes, wrists, knees, phase, pace } = stance;
     const { BONES } = ClimberRig;
     const { breath } = bearing;
     // The pelvis rolls a little over the foot it stands on.
@@ -167,7 +167,14 @@ export class ClimberRig {
         0,
         this.start,
       );
-      this.pole.set(out * 0.12, 0, -1).applyQuaternion(this.turns[BONES.pelvis] ?? this.local);
+      // A knee bends forward with the pelvis, unless the stance says which way, as sitting
+      // cross-legged has them out (#314).
+      const knee = knees?.[left ? 0 : 1];
+      if (knee === undefined) {
+        this.pole.set(out * 0.12, 0, -1).applyQuaternion(this.turns[BONES.pelvis] ?? this.local);
+      } else {
+        this.pole.set(knee.x, knee.y, knee.z);
+      }
       const thigh = left ? BONES.thighL : BONES.thighR;
       const shin = left ? BONES.shinL : BONES.shinR;
       const foot = left ? BONES.footL : BONES.footR;
