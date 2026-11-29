@@ -1,5 +1,5 @@
 import type { ActionSink, PlayerAction } from "../input/player-action";
-import type { ClimberId, Tool, Walk } from "../simulation";
+import type { ClimberId, Hand, Tool, Walk } from "../simulation";
 
 /** What works a push out into a walk where the climber stands: `RouteSteering` does. */
 export interface Steering {
@@ -13,8 +13,8 @@ export interface FirstPersonView {
   readonly look: { turn(left: number, up: number): void };
   /** The tool the player's hand goes to where they look, and the point of the slope it's put
    * at: the ice axe at the ice in front of them, the crampons at their feet; none where they look
-   * at nothing in reach. */
-  aim(): Pick<Tool, "tool" | "x" | "y"> | null;
+   * at nothing in reach. A swing of `hand`'s goes in as far to the side as they look (#344). */
+  aim(hand?: Hand): Pick<Tool, "tool" | "x" | "y"> | null;
 }
 
 /**
@@ -54,7 +54,7 @@ export class FirstPersonSink implements ActionSink {
     if (action.kind === "tool" && action.climber === this.climber) {
       // A click swings the tool where the climber looks, wherever on the old picture it fell,
       // with the hand its button named (#344); looking at nothing in reach, it swings nothing.
-      const aim = this.view.aim();
+      const aim = this.view.aim(action.hand);
       if (aim !== null) {
         this.next.send({ ...action, ...aim });
       }

@@ -15,10 +15,12 @@ export interface ToolLook {
 }
 
 /** A pick of a climber's in the ice, as their tools are told of it: where it is in the physics'
- * plane, where in the climber's own frame, and whose hand's tool it is. */
+ * plane, where in the climber's own frame down the trail's middle, the way across the ice to
+ * their right there, a length of 1, and whose hand's tool it is. */
 export interface ToolPick {
   readonly plane: Point;
   readonly at: Vector3;
+  readonly across: Vector3;
   readonly hand: Hand;
 }
 
@@ -62,6 +64,13 @@ export class ClimberTools {
   private static readonly STOW_AFTER = 1.5;
   /** How near two picks are to be the same one, in metres. */
   private static readonly SAME = 1e-3;
+  /** How far to the side of a climber's middle each hand's pick goes in, in metres, unless the
+   * player looked elsewhere; how far each hand reaches, out to its own side and across to the
+   * other's; and how far apart, to the side, two picks at about one height stay, the tools' heads
+   * side by side. */
+  private static readonly ASIDE = 0.2;
+  private static readonly REACH = { out: 0.45, over: 0.1 };
+  private static readonly APART = { side: 0.09, height: 0.25 };
   /** The way into the ice in front of a climber, in their own frame. */
   private static readonly WALL = new Vector3(0, 0, -1);
 
@@ -77,6 +86,14 @@ export class ClimberTools {
   };
   private readonly shown: Record<ToolKind, boolean> = { axe: false, tool: false };
   private readonly scratch = new Vector3();
+  /** How far to the side each tool's pick is, and where in the climber's frame, this frame. */
+  private readonly asides: Record<ToolKind, number> = { axe: ClimberTools.ASIDE, tool: -0.2 };
+  private readonly picked: Readonly<Record<ToolKind, Vector3>> = {
+    axe: new Vector3(),
+    tool: new Vector3(),
+  };
+  /** Where the player looked, to the side of their middle, for each hand's next pick (#344). */
+  private readonly aimed: Record<Hand, number | null> = { left: null, right: null };
 
   constructor(looks: Readonly<Record<ToolKind, ToolLook>>, parent: Object3D) {
     this.tools = {
@@ -92,6 +109,21 @@ export class ClimberTools {
       return made;
     };
     this.meshes = { axe: mesh(looks.axe), tool: mesh(looks.tool) };
+  }
+
+  /** How far to the right of a climber's middle a pick goes in when they looked `aside` metres to
+   * its right: as far as `hand` reaches, or either hand, for a hand not yet chosen. */
+  static reach(hand: Hand | null, aside: number): number {
+    const { out, over } = ClimberTools.REACH;
+    const low = hand === "right" ? -over : -out;
+    const high = hand === "left" ? over : out;
+    return Math.min(Math.max(aside, low), high);
+  }
+
+  /** The player looked `aside` metres to the right of their middle as `hand` swung: its next
+   * pick goes in there, as far as the hand reaches. */
+  aimFor(hand: Hand, aside: number): void {
+    this.aimed[hand] = ClimberTools.reach(hand, aside);
   }
 
   /** Whether the axe is out of the pack: in the hand, or on its way off it or onto it. */
@@ -123,10 +155,18 @@ export class ClimberTools {
           was !== null &&
           Math.abs(was.x - pick.plane.x) < ClimberTools.SAME &&
           Math.abs(was.y - pick.plane.y) < ClimberTools.SAME;
+        if (!same) {
+          // A new pick goes in where the player looked for it, or to its hand's side.
+          const aside =
+            this.aimed[hand] ?? (hand === "left" ? -ClimberTools.ASIDE : ClimberTools.ASIDE);
+          this.asides[kind] = this.besideTheOther(kind, pick, aside);
+          this.aimed[hand] = null;
+        }
+        const at = this.picked[kind].copy(pick.at).addScaledVector(pick.across, this.asides[kind]);
         if (same) {
-          held.stayIn({ at: pick.at, poor });
+          held.stayIn({ at, poor });
         } else {
-          held.swingTo({ at: pick.at, poor });
+          held.swingTo({ at, poor });
           this.seen[kind] = pick.plane;
         }
       } else if (was !== null) {
@@ -187,6 +227,23 @@ export class ClimberTools {
       this.meshes[kind].visible = false;
       this.shown[kind] = false;
     }
+  }
+
+  /** Where to the side a new pick of `kind`'s goes, wanted `aside`: beside the other tool's,
+   * to its own hand's side, where the other's is in the ice at about the same height, so the
+   * heads don't go through each other. */
+  private besideTheOther(kind: ToolKind, pick: ToolPick, aside: number): number {
+    const other = kind === "axe" ? "tool" : "axe";
+    const there = this.seen[other];
+    if (there === null || this.carried < 2) {
+      return aside;
+    }
+    const { side, height } = ClimberTools.APART;
+    const theirs = this.asides[other];
+    if (Math.abs(there.y - pick.plane.y) >= height || Math.abs(aside - theirs) >= side) {
+      return aside;
+    }
+    return theirs + (pick.hand === "left" ? -side : side);
   }
 
   /** The tools the climber carries: the axe, and the second tool with it. */

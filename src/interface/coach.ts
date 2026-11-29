@@ -289,6 +289,12 @@ export class Coach {
     return Coach.WARNINGS.has(tip);
   }
 
+  /** Whether a tutorial tip has been learnt, on this device: the 3D picture's marks on the ice
+   * go once climbing on the tools is (#344). */
+  learnt(tip: CoachTip): boolean {
+    return this.done.has(tip);
+  }
+
   /** The changeover the card shows now, or none (#247): its anchor and its steps, for the card,
    * the arrow and the mark on the anchor. */
   get changeover(): Changeover | null {

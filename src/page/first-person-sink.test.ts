@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PlayerAction } from "../input/player-action";
-import type { Tool, Walk } from "../simulation";
+import type { Hand, Tool, Walk } from "../simulation";
 import { FirstPersonSink } from "./first-person-sink";
 
 /** What the game was sent, in order. */
@@ -36,10 +36,13 @@ function sink(): {
   readonly turned: number[];
   /** Where the climber looks from now on: at the ice, or at nothing in reach. */
   readonly aimAt: (aimed: Pick<Tool, "tool" | "x" | "y"> | null) => void;
+  /** The hand each aim was for, none for a tool swung by no hand's button. */
+  readonly aimedWith: (Hand | undefined)[];
 } {
   const heard = new Heard();
   const steering = new SetSteering();
   const turned: number[] = [];
+  const aimedWith: (Hand | undefined)[] = [];
   let aimed: Pick<Tool, "tool" | "x" | "y"> | null = { tool: "ice-axe", x: 12.3, y: 5.5 };
   const view = {
     way: 1 as const,
@@ -48,7 +51,10 @@ function sink(): {
         turned.push(left);
       },
     },
-    aim: () => aimed,
+    aim: (hand?: Hand) => {
+      aimedWith.push(hand);
+      return aimed;
+    },
   };
   return {
     first: new FirstPersonSink(heard, steering, "player", () => 1, view),
@@ -58,6 +64,7 @@ function sink(): {
     aimAt: (next): void => {
       aimed = next;
     },
+    aimedWith,
   };
 }
 
@@ -127,12 +134,15 @@ describe("the player's pushes in first person", () => {
     ]);
   });
 
-  it("swings it with the hand the mouse's button named (#344)", () => {
-    const { first, heard } = sink();
+  it("swings it with the hand the mouse's button named, aimed for that hand (#344)", () => {
+    const { first, heard, aimedWith } = sink();
     first.send({ kind: "tool", climber: "player", tool: "ice-axe", x: -40, y: 900, hand: "right" });
+    first.send({ kind: "tool", climber: "player", tool: "crampons", x: 1, y: 2 });
     expect(heard.actions).toEqual([
       { kind: "tool", climber: "player", tool: "ice-axe", x: 12.3, y: 5.5, hand: "right" },
+      { kind: "tool", climber: "player", tool: "ice-axe", x: 12.3, y: 5.5 },
     ]);
+    expect(aimedWith).toEqual(["right", undefined]);
   });
 
   it("swings nothing while the climber looks at nothing in reach", () => {

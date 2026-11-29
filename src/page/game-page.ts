@@ -513,7 +513,8 @@ export class GamePage {
       rules.jolts,
       this.mountain.route.base?.to ?? 0,
     );
-    const coach = new CoachCard(window.document, texts.coach, new Coach(this.storage()), coached);
+    const tutorial = new Coach(this.storage());
+    const coach = new CoachCard(window.document, texts.coach, tutorial, coached);
     // The tip's arrow on the slope, at the place it's about (#233), and the ring on a changeover's
     // anchor (#247).
     const arrow = new CoachArrow(window, texts.coach, coached, (x, y) => scene.screenAt(x, y));
@@ -596,6 +597,8 @@ export class GamePage {
       devices.update(seconds);
       arrival.update(seconds);
       coach.update(seconds);
+      // The marks on the ice where a pick would go, until climbing on the tools is learnt (#344).
+      icefall?.markIce(!tutorial.learnt("on-ice"));
       arrow.update(coach.tip, coach.changeover);
       mark.update(coach.changeover);
       bubble?.update(seconds);

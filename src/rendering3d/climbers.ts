@@ -6,7 +6,7 @@ import { Palette } from "../rendering/palette";
 import type { SceneWorld } from "../rendering/slope-scene";
 import { SteppedPoints } from "../rendering/stepped-points";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { ClimberId } from "../simulation";
+import type { ClimberId, Hand } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
@@ -45,8 +45,6 @@ interface Drawn {
 export class Climbers {
   /** How far a climber on a wall stands off from it, in metres, and how fast a body turns. */
   private static readonly OFF_THE_WALL = 0.34;
-  /** How far to the side of a climber's middle each hand's pick is in the ice, in metres. */
-  private static readonly ASIDE = 0.2;
   private static readonly TURN = 7;
   /** How far in a frame is a climber put somewhere, not walked there, in metres. */
   private static readonly JUMP = 1.5;
@@ -324,8 +322,43 @@ export class Climbers {
     return "ground";
   }
 
+  /** The player looked at `world`, a point of the ice, as `hand` swung (#344): its next pick
+   * goes in there, as far to the side as the hand reaches. */
+  aimFor(hand: Hand, world: Vector3): void {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    if (own?.tools === undefined || own.tools === null) {
+      return;
+    }
+    own.tools.aimFor(hand, this.rightward(own, world));
+  }
+
+  /** Where in the world a pick of the player's goes into the ice at `plane`, a point of the
+   * physics' plane, aimed by a look that met the ice at `world` (#344): as far to the side of
+   * their middle as they looked, within either hand's reach. None before the player is drawn. */
+  pickSpot(plane: Point, world: Vector3, into: Vector3): Vector3 | null {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    if (own === undefined) {
+      return null;
+    }
+    const aside = ClimberTools.reach(null, this.rightward(own, world));
+    const spot = this.trail.place(plane, aside * this.right(own));
+    return into.set(spot.x, spot.y, spot.z);
+  }
+
+  /** How far to a climber's right of the trail's middle a point of the world on the ice is, the
+   * ice's faces running straight across the trail, as the world's `x` does (`Trail.place`). */
+  private rightward(drawn: Drawn, world: Vector3): number {
+    return (world.x - this.trail.aside(-world.z)) * this.right(drawn);
+  }
+
+  /** Which way along the world's `x` a climber's right is: 1 facing up the valley, -1 down it. */
+  private right({ figure }: Drawn): 1 | -1 {
+    return this.scratch.set(1, 0, 0).applyQuaternion(figure.root.quaternion).x < 0 ? -1 : 1;
+  }
+
   /** A climber's picks in the ice, the one they hang from first: each where it is in the
-   * physics' plane and in their own frame, to the side of their middle its hand is on (#344). */
+   * physics' plane, and in their own frame down the trail's middle, with the way across the ice
+   * there (#344). */
   private picksOf({ figure }: Drawn, view: ClimberView): readonly ToolPick[] {
     if (!view.onIce) {
       return [];
@@ -334,8 +367,15 @@ export class Climbers {
       const hand = view.pickHands[index] ?? "right";
       const spot = this.trail.place(plane);
       const at = figure.root.worldToLocal(new Vector3(spot.x, spot.y, spot.z));
-      at.x += (hand === "left" ? -1 : 1) * Climbers.ASIDE;
-      return { plane, at, hand };
+      const across = figure.root
+        .worldToLocal(new Vector3(spot.x + 1, spot.y, spot.z))
+        .sub(at)
+        .normalize();
+      // Across the ice to the climber's right, whichever way they face.
+      if (across.x < 0) {
+        across.negate();
+      }
+      return { plane, at, across, hand };
     });
   }
 
