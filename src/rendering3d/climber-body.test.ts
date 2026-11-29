@@ -160,11 +160,20 @@ describe("a climber sculpted in their kit", () => {
       expect(kindOf(lowest)).toBe("metal");
       expect(all[lowest]?.at.y ?? 0).toBeLessThan(-0.02);
       expect(all[lowest]?.at.y ?? 0).toBeGreaterThan(-0.06);
-      // The axe rides on the pack.
-      const onPack = all.filter(
-        ({ shares }, index) => kindOf(index) === "metal" && (shares.get(BONES.pack) ?? 0) > 0.99,
+      // The axe rides on the pack, a mesh of its own, so it can go from it into the hand (#344).
+      const axe = built.axe === null ? [] : points(built.axe);
+      const axeKinds = built.axe?.getAttribute("aKind");
+      const onPack = axe.filter(
+        ({ shares }, index) =>
+          Sculpt.KINDS[axeKinds?.getX(index) ?? -1] === "metal" &&
+          (shares.get(BONES.pack) ?? 0) > 0.99,
       );
       expect(onPack.length).toBeGreaterThan(100);
+      expect(
+        all.filter(
+          ({ shares }, index) => kindOf(index) === "metal" && (shares.get(BONES.pack) ?? 0) > 0.99,
+        ),
+      ).toHaveLength(0);
       // Real boots, in their scan's own leather, stand on the crampons' frame; their shafts bend
       // with the shins.
       const leather = all.filter((_, index) => kindOf(index) === "leather");

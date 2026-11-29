@@ -44,6 +44,9 @@ export class Models {
    * player's pack's colour and its maker's print taken off, in metres, standing on its origin, its
    * front towards +z. */
   static readonly PACK: ModelFile = { name: "pack", file: "gear/pack.glb" };
+  /** The second ice tool in a climber's hand (#344): a modelled technical tool, in metres, its
+   * spike's point at its origin, its shaft up and its pick out along +x. */
+  static readonly TOOL: ModelFile = { name: "ice-tool", file: "gear/ice-tool.glb" };
   /** How long the picture waits for its models before it opens without them, in milliseconds. */
   private static readonly PATIENCE = 8000;
 

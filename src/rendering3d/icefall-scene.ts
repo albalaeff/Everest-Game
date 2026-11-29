@@ -7,6 +7,7 @@ import type { BetweenSteps } from "../rendering/stepped-points";
 import type { DeviceKind, SkyTurn, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
+import { ClimberBody } from "./climber-body";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
@@ -150,7 +151,11 @@ export class IcefallScene {
     // The places' models are fetched while the level is made, as the climbers' are.
     await this.build(
       renderer,
-      Models.load(import.meta.env.BASE_URL, [...Models.ROCKS, Models.PACK], this.light),
+      Models.load(
+        import.meta.env.BASE_URL,
+        [...Models.ROCKS, Models.PACK, Models.TOOL],
+        this.light,
+      ),
     );
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
     return true;
@@ -562,12 +567,25 @@ export class IcefallScene {
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
     const [pemba, climber] = (await heads) ?? [null, null];
     const worn = await garments;
+    const real = await gear;
+    const placed = await models;
+    const figures = new FigureMaterial(this.light, textures.fabric, await clothing);
+    // The ice tools in the hands (#344): the real axe off the pack, and the technical tool's
+    // model; whichever is missing, drawn in code.
+    const tool = placed.model(Models.TOOL.name);
+    const tools = {
+      axe: { geometry: ClimberBody.tool("axe", real), material: figures },
+      tool:
+        tool === null
+          ? { geometry: ClimberBody.tool("tool", real), material: figures }
+          : { geometry: tool.geometry, material: tool.material },
+    };
     this.climbers = new Climbers(
       this.world,
       this.trail,
       this.kit,
       cloth,
-      new FigureMaterial(this.light, textures.fabric, await clothing),
+      figures,
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
         sherpa:
@@ -585,13 +603,14 @@ export class IcefallScene {
                 material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
               },
       },
-      await gear,
+      real,
       worn === null
         ? null
         : {
             model: worn,
             material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
           },
+      tools,
     );
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
@@ -605,7 +624,7 @@ export class IcefallScene {
       cloth,
       metal,
       (x, z) => shape.heightAt(x, z),
-      await models,
+      placed,
     );
     this.scene.add(this.camps.group);
     this.triangles += this.camps.triangles;
