@@ -8,8 +8,10 @@ import { WatchDrawing } from "../page/devices/watch-drawing";
 import { DeviceHold } from "../rendering/device-hold";
 import type { HoldPace } from "../rendering/device-hold";
 import type { DeviceKind, HandView } from "../simulation";
-import type { DeviceMaterials, DeviceModel } from "./device-model";
+import { DeviceModel } from "./device-model";
+import type { DeviceMaterials } from "./device-model";
 import { GloveHand } from "./glove-hand";
+import type { HandModel } from "./glove-hand";
 import { MessengerModel } from "./messenger-model";
 import { MeterModel } from "./meter-model";
 import { RadioModel } from "./radio-model";
@@ -93,11 +95,13 @@ export class HeldDevices {
     touch: new Vector3(),
   };
 
-  constructor(materials: DeviceMaterials, cloth: Material) {
+  /** `hand` is the glove hand's model (`Models.HAND`): without it, a device is held by no
+   * hand. */
+  constructor(materials: DeviceMaterials, cloth: Material, hand: HandModel | null) {
     const meter = new MeterModel(new MeterDrawing(), materials);
     this.meter = meter;
     const watch = new WatchModel(new WatchDrawing(), materials);
-    watch.group.add(GloveHand.wrist(cloth, watch.depth / 1000));
+    watch.group.add(GloveHand.wrist(cloth, watch.depth / 1000, hand));
     this.models = new Map<DeviceKind, DeviceModel>([
       ["radio", new RadioModel(new RadioDrawing(), materials)],
       ["gps", watch],
@@ -105,10 +109,16 @@ export class HeldDevices {
       ["tracker", new MessengerModel(new MessengerDrawing(), materials)],
     ]);
     for (const [kind, model] of this.models) {
-      if (model.grip !== null) {
-        const hand = new GloveHand(model.grip, cloth);
-        model.group.add(hand.group);
-        this.hands.set(kind, hand);
+      if (model.grip !== null && hand !== null) {
+        const held = new GloveHand(hand, model.grip, cloth);
+        for (const name of model.grip.thumbed) {
+          const face = model.touch(name, new Vector3(), DeviceModel.CAP_FACE);
+          if (face !== null) {
+            held.prepare(name, face);
+          }
+        }
+        model.group.add(held.group);
+        this.hands.set(kind, held);
       }
       model.group.visible = false;
       this.group.add(model.group);
@@ -156,7 +166,11 @@ export class HeldDevices {
     const thumb = this.hands.get(shown.kind);
     if (grip !== null && thumb !== undefined) {
       const name = ready ? pressed.find((each) => grip.thumbed.includes(each)) : undefined;
-      thumb.update(seconds, name === undefined ? null : model.touch(name, this.scratch.touch));
+      thumb.update(
+        seconds,
+        name === undefined ? null : model.touch(name, this.scratch.touch, DeviceModel.CAP_FACE),
+        name ?? "",
+      );
     }
   }
 

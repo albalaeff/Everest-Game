@@ -43,9 +43,12 @@ export class MeterModel extends DeviceModel {
   /** Held by its foot, the fingers round it under the buttons, the thumb over them. */
   override readonly grip: Grip = {
     width: 0.042,
+    height: 0.122,
     depth: 0.018,
-    fingers: [-0.03, -0.044, -0.057, -0.068],
-    thumbRoot: new Vector3(0.027, -0.055, -0.004),
+    round: 0.006,
+    knuckle: new Vector3(-0.01, -0.034, 0),
+    knuckles: new Vector3(0.25, -1, 0),
+    elbow: new Vector3(0.42, -0.62, 0.66),
     thumbRest: new Vector3(0.0185, -0.035, 0.0145),
     thumbed: ["left", "power", "right"],
   };
