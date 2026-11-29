@@ -5,13 +5,15 @@ import type { SeenClimber } from "./slope-view";
 export type ControlName =
   | "check-self"
   | "radio"
+  | "devices"
   | "inventory"
-  | "set-up-tent"
+  | "tent"
   | "oxygen-down"
   | "oxygen-up"
   | "clip-first"
   | "clip-second"
   | "jumar"
+  | "haul"
   | "view-farther"
   | "view-closer";
 
@@ -50,6 +52,15 @@ export const CONTROLS: readonly Control[] = [
     press: () => ({ kind: "panel", panel: "radio" }),
   },
   {
+    // The devices on the harness and the wrist (#260): the radio's key opens them at the radio.
+    name: "devices",
+    keys: ["KeyG"],
+    keyName: "G",
+    gamepadButton: 10,
+    group: "menu",
+    press: () => ({ kind: "panel", panel: "devices" }),
+  },
+  {
     name: "inventory",
     keys: ["KeyI"],
     keyName: "I",
@@ -58,12 +69,17 @@ export const CONTROLS: readonly Control[] = [
     press: () => ({ kind: "panel", panel: "inventory" }),
   },
   {
-    name: "set-up-tent",
+    // In at the tent's door they stand at, and out of the tent they're in (#258).
+    name: "tent",
     keys: ["KeyT"],
     keyName: "T",
     gamepadButton: 5,
     group: "menu",
-    press: (climber) => ({ kind: "set-up-tent", climber }),
+    press: (climber, seen) => ({
+      kind: "tent",
+      climber,
+      go: seen.sheltered === true ? "out" : "in",
+    }),
   },
   {
     name: "oxygen-down",
@@ -113,6 +129,16 @@ export const CONTROLS: readonly Control[] = [
     group: "thumb",
     press: (climber) => ({ kind: "jumar", climber, held: true }),
     release: (climber) => ({ kind: "jumar", climber, held: false }),
+  },
+  {
+    // Pulling a partner who hangs on the rope out, held (#209).
+    name: "haul",
+    keys: ["KeyF"],
+    keyName: "F",
+    gamepadButton: 4,
+    group: "thumb",
+    press: (climber) => ({ kind: "haul", climber, held: true }),
+    release: (climber) => ({ kind: "haul", climber, held: false }),
   },
   {
     name: "view-farther",

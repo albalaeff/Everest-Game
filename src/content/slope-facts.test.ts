@@ -70,12 +70,12 @@ describe("SlopeFacts: the slope physics' numbers from the knowledge base", () =>
     expect(settings.steepest).toBe(range("route.icefall-steepness").max);
   });
 
-  it("loses no footing on snow up to the slip-free steepness, and on the steepest at the fitted loss sped up, so each metre costs as much as in life", () => {
+  it("never slips on snow up to the slip-free steepness, and on the steepest at the fitted chance a metre, as in life (#208)", () => {
     const steepest = range("route.icefall-steepness").max;
     const slipFree = number("technique.slip-free-steepness");
-    const chance = number("technique.footing-loss-steep") * speedUp;
+    const chance = number("technique.slip-steep");
 
-    expect(settings.footingLoss).toEqual([
+    expect(settings.slipChance).toEqual([
       [-steepest, chance],
       [-slipFree, 0],
       [slipFree, 0],
@@ -85,32 +85,48 @@ describe("SlopeFacts: the slope physics' numbers from the knowledge base", () =>
     expect(slipFree).toBeLessThan(steepest);
   });
 
-  it("crosses, climbs and comes down a ladder at the fitted speeds, losing footing at one rate, all sped up", () => {
+  it("crosses and climbs a ladder at the fitted speeds sped up, and comes down it slower than up, slipping at one chance a metre", () => {
+    const up = number("technique.ladder-speed-up") * speedUp;
+
     expect(settings.ladderSpeed).toEqual([
-      [-SlopeFacts.WALL, number("technique.ladder-speed-down") * speedUp],
+      [-SlopeFacts.WALL, up * (1 - number("technique.ladder-down-slower"))],
       [0, number("technique.ladder-speed-across") * speedUp],
-      [SlopeFacts.WALL, number("technique.ladder-speed-up") * speedUp],
+      [SlopeFacts.WALL, up],
     ]);
-    expect(settings.ladderFootingLoss).toEqual([
-      [0, number("technique.ladder-footing-loss") * speedUp],
-    ]);
+    expect(settings.ladderSlipChance).toEqual([[0, number("technique.ladder-slip")]]);
   });
 
-  it("loses and gets back footing a second sped up, as fast a metre as in life, and lands at life size", () => {
+  it("costs a metre down a ladder the middle of what the sources measured of a metre up it (#256)", () => {
+    const { min, max } = range("technique.ladder-down-cost");
+
+    expect(settings.ladderDownCost).toBeCloseTo((min + max) / 2, 10);
+    expect(settings.ladderDownCost).toBeGreaterThan(0.5);
+    expect(settings.ladderDownCost).toBeLessThan(0.75);
+  });
+
+  it("slides a ladder off its lip under two at the fitted chance a shared crossing, as in life, not sped up (#256)", () => {
+    const { overload } = settings.ladderBreak;
+
+    expect(overload).toBe(number("technique.ladder-overload-slip"));
+    expect(overload).toBeGreaterThan(0);
+    expect(overload).toBeLessThan(0.5);
+  });
+
+  it("slips on blue ice and a bouncing ladder at the fitted chances a metre, its bounce dying away sped up, and lands at life size", () => {
     const { footing } = settings;
 
-    expect(footing.still).toBe(number("technique.footing-back-still") * speedUp);
-    expect(footing.moving).toBe(number("technique.footing-back-moving") * speedUp);
-    expect(footing.ice).toBe(number("technique.ice-footing-loss") * speedUp);
-    expect(footing.iceSteep).toBe(number("technique.ice-footing-steep"));
+    expect(footing.ice).toBe(number("technique.ice-slip"));
+    expect(footing.iceSteep).toBe(number("technique.ice-slip-steep"));
     expect(footing.iceFriction).toBe(number("technique.ice-friction"));
     expect(footing.iceFriction).toBeLessThan(settings.friction);
     expect(footing.bounce).toEqual({
       excite: number("technique.ladder-bounce-excite"),
       damp: number("technique.ladder-bounce-damp") * speedUp,
-      loss: number("technique.ladder-bounce-loss") * speedUp,
+      slip: number("technique.ladder-bounce-slip"),
+      held: number("technique.ladder-bounce-held"),
     });
-    expect(footing.afterSlip).toBe(number("technique.footing-after-slip"));
+    expect(footing.bounce.held).toBeGreaterThan(0);
+    expect(footing.bounce.held).toBeLessThan(1);
     expect(settings.lethalLanding).toBe(number("technique.lethal-landing"));
     expect(settings.climbBack).toBe(number("technique.climb-back-speed") * speedUp);
   });

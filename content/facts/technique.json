@@ -26,7 +26,10 @@
       "status": "source only",
       "versions": [
         {
-          "range": { "min": 0.19, "max": 0.48 },
+          "range": {
+            "min": 0.19,
+            "max": 0.48
+          },
           "unit": "1",
           "note": "Three fabrics on snow, a ski overall and two race suits, on a linear tribometer: dry friction, highest on the roughest fabric.",
           "source": {
@@ -44,7 +47,10 @@
       "status": "source only",
       "versions": [
         {
-          "range": { "min": -0.45, "max": 0.45 },
+          "range": {
+            "min": -0.45,
+            "max": 0.45
+          },
           "unit": "1",
           "note": "Ten runners on a treadmill, walking and running at gradients from −0.45 to +0.45.",
           "source": {
@@ -184,7 +190,7 @@
     {
       "id": "technique.fastest-walk",
       "kind": "coefficient",
-      "claim": "The fastest a climber walks in crampons, in metres a second, whatever power they have to spare: down a slope and on the flat their footing holds them to it, so their steps take less of their power and tire them less. Fitted with the walking power and the ladder speeds so that the way down the Icefall takes about 2.5 hours, the 4 from Camp 2 to Base Camp shared between the Icefall and the Western Cwm as the way up's 5 and 3 are: 2.9, with the climb eased (technique.uphill-cost-share) and the careful steps on ice and ladders (#190).",
+      "claim": "The fastest a climber walks in crampons, in metres a second, whatever power they have to spare: down a slope and on the flat their footing holds them to it, so their steps take less of their power and tire them less. Fitted with the walking power and the ladder speeds so that the way down the Icefall takes about 2.5 hours, the 4 from Camp 2 to Base Camp shared between the Icefall and the Western Cwm as the way up's 5 and 3 are: 2.9, with the climb eased (technique.uphill-cost-share) and the careful steps on ice and ladders (#190), 3.0 with a clip at each anchor on the way (#278); 3.2 once the walls' ladders are climbed down no faster than up them (#256). Faster, it barely shortens the way down, where most of the walking is held back by the stride's power on gentle ground, and the ladders drawn at life size take twelve times their real minutes either way while only the way up's walking is eased.",
       "status": "source only",
       "value": 0.7,
       "unit": "m/s",
@@ -215,20 +221,20 @@
     {
       "id": "technique.slip-free-steepness",
       "kind": "coefficient",
-      "claim": "Up to this steepness snow costs a climber in crampons none of their footing (#190); steeper, the footing lost grows in a straight line to technique.footing-loss-steep at the steepest ground walked. Fitted to the Lhotse Face, about 30°, where a slip ends badly, and to the Icefall's 20° slopes, walked without a thought.",
+      "claim": "Up to this steepness, snow never slips under a climber in crampons (#208); steeper, the chance a metre of it slips grows in a straight line to technique.slip-steep at the steepest ground walked. Fitted to the Lhotse Face, about 30°, where a slip ends badly, and to the Icefall's 20° slopes, walked without a thought.",
       "status": "source only",
       "value": 30,
       "unit": "degrees",
       "fitted_to": ["route.lhotse-face-hazards", "route.icefall-steepness"],
-      "fitted": "2026-11-05"
+      "fitted": "2026-11-08"
     },
     {
-      "id": "technique.footing-loss-steep",
+      "id": "technique.slip-steep",
       "kind": "coefficient",
-      "claim": "The footing a climber loses a second walking the steepest ground walked without a ladder, at a whole stride (#190): from technique.slip-free-steepness it grows in a straight line from none to this, and the climber gets it back as far as they're sure-footed (technique.footing-back-moving); with none left, they slip. Fitted so that a long steep stretch walked without a pause costs a slip, held by the rope when the climber is clipped: the lesson is the rope, not the footing.",
+      "claim": "The chance a metre of snow slips under a climber at the steepest ground walked without a ladder (route.icefall-steepness), at a steady pace and rested (#208): from technique.slip-free-steepness it grows in a straight line from none to this. A careful pace divides it and a hurried or tired one multiplies it (body.rest-step-footing). Fitted so that a careful climber slips on the Icefall's steep snow now and then, and the rope, clipped, holds them: the lesson is the rope's.",
       "status": "source only",
-      "value": 0.2,
-      "unit": "1/s",
+      "value": 0.01,
+      "unit": "1/m",
       "fitted_to": ["route.lhotse-face-hazards", "route.icefall-lessons"],
       "fitted": "2026-11-08"
     },
@@ -253,64 +259,75 @@
       "fitted": "2026-11-06"
     },
     {
-      "id": "technique.ladder-speed-down",
-      "kind": "coefficient",
-      "claim": "How fast that climber comes down a wall a ladder stands against, in metres a second: three times as fast as up it, as down the fixed rope beside it (technique.down-a-fixed-rope asks how climbers go down one). Fitted with the crossing speed and the fastest walk to the Icefall's hours down, which go down 48 m of its walls and up 18.",
+      "id": "technique.ladder-down-slower",
+      "kind": "fact",
+      "claim": "How much slower a climber goes down a ladder than up it at their own pace, as a share of the speed up: the game comes down a wall's ladder at the speed up it less this share, where the footing holds them back (#256). Nothing makes it quicker in crampons: no source measures them on rungs, and climbers tell of the points catching on them (technique.ladder-down-cost says why the breath holds them back less on the way down).",
       "status": "source only",
-      "value": 0.9,
-      "unit": "m/s",
-      "fitted_to": [
-        "time.camp-2-to-base-camp",
-        "time.base-camp-to-camp-1",
-        "time.camp-1-to-camp-2",
-        "route.icefall-ladders"
-      ],
-      "fitted": "2026-11-06"
+      "versions": [
+        {
+          "value": 0.088,
+          "unit": "1",
+          "note": "Nineteen firefighters in their own work boots and gloves, with a 9 kg pack, up and down ladders at 30°, 52.5° and 75° at a self-selected normal pace, about 0.4 m/s: climbing down was 8.8% slower than climbing up (p = 0.0003).",
+          "source": {
+            "title": "Simeonov et al. 2020, Effects of Aerial Ladder Rung Spacing on Firefighter Climbing Biomechanics (Applied Ergonomics) → 3.1 Climbing speed",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10111962/"
+          },
+          "checked": "2026-11-21"
+        }
+      ]
     },
     {
-      "id": "technique.ladder-footing-loss",
-      "kind": "coefficient",
-      "claim": "The footing a climber on a ladder loses a second, whatever its angle, at a whole stride (#190): the rungs under crampons, before a crossing's bounce (technique.ladder-bounce-loss). Fitted so that a ladder up or down a wall costs a fresh climber nothing they don't get back, and a tired one hurrying up it little.",
+      "id": "technique.ladder-down-cost",
+      "kind": "fact",
+      "claim": "What a metre down a ladder costs a climber, as a share of what a metre up it costs: the oxygen they take up descending against ascending. The game buys a climber's speed down a wall's ladder with their stride's power at this share of the cost up it, so the altitude and tiredness slow them less on the way down, and the rungs take only a share of their power where their footing holds them back (#256).",
       "status": "source only",
-      "value": 0.05,
-      "unit": "1/s",
+      "versions": [
+        {
+          "value": 0.74,
+          "unit": "1",
+          "note": "Kamon 1970, as the review cites it: oxygen uptake 26% lower descending a ladder ergometer than ascending it.",
+          "source": {
+            "title": "Milligan, O'Halloran and Tipton, An Ergonomics Assessment of Three Simulated 120 m Ladder Ascents (University of Portsmouth) → Introduction",
+            "url": "https://pure.port.ac.uk/ws/files/18011694/An_Ergonomics_Assessment.pdf"
+          },
+          "checked": "2026-11-21"
+        },
+        {
+          "value": 0.54,
+          "unit": "1",
+          "note": "Barron et al. 2017, as the review cites it: oxygen uptake 46% lower descending a 30 m vertical ladder than in its ascent of 3 min 45 s; a share by the minute, the descent's time not given.",
+          "source": {
+            "title": "Milligan, O'Halloran and Tipton, An Ergonomics Assessment of Three Simulated 120 m Ladder Ascents (University of Portsmouth) → Introduction",
+            "url": "https://pure.port.ac.uk/ws/files/18011694/An_Ergonomics_Assessment.pdf"
+          },
+          "checked": "2026-11-21"
+        }
+      ]
+    },
+    {
+      "id": "technique.ladder-slip",
+      "kind": "coefficient",
+      "claim": "The chance a metre climbed on a ladder slips, at a steady pace and rested, before a crossing's bounce (#208): a crampon placed carelessly on an aluminium rung skates off it. Fitted so that a careful crossing rarely slips on the rungs alone, and the fall from a ladder in 2012 (route.icefall-lessons) needs carelessness or a bounce.",
+      "status": "source only",
+      "value": 0.003,
+      "unit": "1/m",
       "fitted_to": ["route.icefall-lessons", "route.icefall-ladders"],
       "fitted": "2026-11-08"
     },
     {
-      "id": "technique.footing-back-still",
+      "id": "technique.ice-slip",
       "kind": "coefficient",
-      "claim": "The footing a climber standing still gets back a second, at a steady pace's sure-footedness (#190): a pause steadies them. Fitted so that a few seconds' stop on blue ice or a bouncing ladder brings them back to steady, as the game's lesson goes: stop, steady yourself, go on.",
+      "claim": "The chance a metre of blue ice on the level slips under a climber at a steady pace, rested (#208): bare ice holds a crampon's points less than snow, and a careless step skates on it. Fitted so that a climber at a steady pace on the Icefall's blue ice slips about once a crossing, and one at the rest step a few times less often.",
       "status": "source only",
-      "value": 0.5,
-      "unit": "1/s",
-      "fitted_to": ["route.icefall-lessons"],
-      "fitted": "2026-11-08"
-    },
-    {
-      "id": "technique.footing-back-moving",
-      "kind": "coefficient",
-      "claim": "The footing a climber gets back a second on the move, at a steady pace's sure-footedness (#190): less than standing, and more at the rest step's care, less at the faster pace's (body.rest-step-footing, body.faster-footing). Fitted so that snow, a ladder up a wall and a short ladder across cost a careful climber nothing, and blue ice and a long ladder across do.",
-      "status": "source only",
-      "value": 0.1,
-      "unit": "1/s",
-      "fitted_to": ["route.icefall-lessons", "route.icefall-ladders-lashed"],
-      "fitted": "2026-11-08"
-    },
-    {
-      "id": "technique.ice-footing-loss",
-      "kind": "coefficient",
-      "claim": "The footing a climber walking bare blue ice on the level loses a second at a whole stride, in crampons (#190), on top of the steepness's: hard, polished glacier ice, which the Icefall shows in its steps and walls. Fitted so that a careful climber at the rest step crosses it, one at a steady pace slips after ten metres or so without a pause, and one hurrying slips in a few seconds.",
-      "status": "source only",
-      "value": 0.25,
-      "unit": "1/s",
+      "value": 0.02,
+      "unit": "1/m",
       "fitted_to": ["route.icefall-hazards", "route.icefall-lessons"],
       "fitted": "2026-11-08"
     },
     {
-      "id": "technique.ice-footing-steep",
+      "id": "technique.ice-slip-steep",
       "kind": "coefficient",
-      "claim": "How much more footing blue ice takes for each unit of the sine of its slope, up or down (#190): a slope of ice is worse than a flat of it. Fitted so that a careful climber has to stop and steady themselves on a slope of ice twenty metres long.",
+      "claim": "How much more likely a metre of blue ice is to slip for each unit of the sine of its slope, up or down (#208): a slope of ice is worse than a flat of it, and a ramp of it down to a crevasse's lip is the worst of the Icefall.",
       "status": "source only",
       "value": 2,
       "unit": "1",
@@ -348,24 +365,120 @@
       "fitted": "2026-11-08"
     },
     {
-      "id": "technique.ladder-bounce-loss",
+      "id": "technique.ladder-bounce-slip",
       "kind": "coefficient",
-      "claim": "The footing a climber on a bouncing ladder loses a second for each unit of its bounce (#190). Fitted with technique.ladder-bounce-excite.",
+      "claim": "How much each unit of a ladder's bounce adds to the chance a metre on it slips (#208). Fitted with technique.ladder-bounce-excite so that a hurried crossing of a long ladder, bouncing hard, slips more often than not, and a careful one rarely.",
       "status": "source only",
-      "value": 0.05,
-      "unit": "1/s",
+      "value": 0.004,
+      "unit": "1/m",
       "fitted_to": ["route.icefall-ladders-lashed", "route.icefall-lessons"],
       "fitted": "2026-11-08"
     },
     {
-      "id": "technique.footing-after-slip",
+      "id": "technique.ladder-bounce-held",
       "kind": "coefficient",
-      "claim": "The footing a climber has back as they get up from a slip (#190), shaken: half. They steady themselves as after any loss of it.",
+      "claim": "The share of the bounce a ladder across a crevasse takes from the steps on it while someone stands at one of its ends holding its line taut (#212), as a client's Sherpa does from the far side: held, a lashed ladder sinks and sways less, and a careful crossing slips less.",
       "status": "source only",
       "value": 0.5,
       "unit": "1",
-      "fitted_to": ["route.icefall-lessons"],
-      "fitted": "2026-11-08"
+      "fitted_to": ["technique.sherpa-leads", "route.icefall-ladders-lashed"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.sherpa-leads",
+      "kind": "fact",
+      "claim": "In the Icefall a client's own Sherpa leads: he sets the pace and looks back, crosses each ladder first, and holds its line taut from the far side while the client crosses.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The client's Sherpa goes ahead through the Icefall, crosses each ladder first and keeps the safety line taut from the far side for the client.",
+          "source": {
+            "title": "Alan Arnette: Everest 2018: Into the Icefall",
+            "url": "https://www.alanarnette.com/blog/2018/04/17/everest-2018-into-the-icefall/"
+          },
+          "checked": "2026-11-09"
+        },
+        {
+          "note": "A first trip through the Icefall: the Sherpa leads and sets the pace, and each ladder is crossed one climber at a time, the line held from the other side.",
+          "source": {
+            "title": "Alan Arnette: Virtual Everest 2020: First Steps in the Khumbu Icefall",
+            "url": "https://www.alanarnette.com/blog/2020/04/23/virtual-everest-2020-first-steps-in-the-khumbu-icefall/"
+          },
+          "checked": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "id": "technique.personal-sherpa",
+      "kind": "fact",
+      "claim": "A client's personal Sherpa climbs beside them on all their climbs to the camps; on summit day a climbing Sherpa goes just behind them.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The personal sherpa climbs beside the member on all climbs to the camps.",
+          "source": {
+            "title": "Project Himalaya: Trek and climb job roles",
+            "url": "https://project-himalaya.com/info-trek-climb-job-roles.html"
+          },
+          "checked": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "id": "technique.pulled-out",
+      "kind": "fact",
+      "claim": "A climber who slips off a ladder and hangs over the crevasse on its line is pulled out by whoever is nearest, then sits a while on safe ground to recover before going on.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "A slip off a ladder in the Icefall left the climber hanging over the crevasse on the safety line until a teammate pulled him out.",
+          "source": {
+            "title": "Allan Meek: Falling down an Everest ice crevasse (2017)",
+            "url": "https://groupscs.co.uk/falling-down-everest-ice-crevasse/"
+          },
+          "checked": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "id": "technique.sherpa-lead",
+      "kind": "coefficient",
+      "claim": "How far ahead of the first of his clients a Sherpa walks in the Icefall, in the slope's metres as the game draws them (#212): he walks on when they come nearer than the least of it and waits once he's the most of it ahead, near enough to look back and talk, and to reach each ladder first.",
+      "status": "source only",
+      "range": { "min": 3, "max": 6 },
+      "unit": "m",
+      "fitted_to": ["technique.sherpa-leads", "technique.personal-sherpa"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.sherpa-wait",
+      "kind": "coefficient",
+      "claim": "How far the last of his clients may fall behind a Sherpa before he stops and waits for them, in the slope's metres (#212); he never waits under the seracs or on a snow bridge, but past them, as the Icefall is crossed without lingering where the ice falls.",
+      "status": "source only",
+      "value": 10,
+      "unit": "m",
+      "fitted_to": ["technique.sherpa-leads", "route.icefall-lessons"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.sherpa-behind",
+      "kind": "coefficient",
+      "claim": "How far behind a client who goes ahead of him a Sherpa follows, in the slope's metres (#212): he closes up when they're the most of it ahead and stops when they're nearer than the least.",
+      "status": "source only",
+      "range": { "min": 2, "max": 3 },
+      "unit": "m",
+      "fitted_to": ["technique.personal-sherpa"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.sherpa-rest",
+      "kind": "coefficient",
+      "claim": "The mountain's minutes a Sherpa sits with a client he has pulled off the rope, on safe ground, before they go on (#212): long enough to get their breath back, and short enough not to lose the cold of the morning.",
+      "status": "source only",
+      "value": 10,
+      "unit": "min",
+      "fitted_to": ["technique.pulled-out", "route.icefall-lessons"],
+      "fitted": "2026-11-15"
     },
     {
       "id": "technique.lethal-landing",
@@ -388,6 +501,138 @@
       "fitted": "2026-11-08"
     },
     {
+      "id": "technique.ladder-creak",
+      "kind": "coefficient",
+      "claim": "How many of the mountain's seconds a ladder staged to break creaks and shifts under a climber before it breaks (#209), and one sliding off its lip under two before it falls (#256): long enough to clip in, a second and a quarter of play at the mountain's pace (time.compression). The moving glacier shifts and drops ladders (route.icefall-hazards).",
+      "status": "source only",
+      "value": 90,
+      "unit": "s",
+      "fitted_to": ["route.icefall-hazards", "route.icefall-lessons"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.one-on-a-ladder",
+      "kind": "fact",
+      "claim": "The Icefall Doctors ask every climber in the Khumbu Icefall to cross its ladders one at a time, and the high-altitude workers to carry lighter loads so as not to overload them: the game's coach says so at a ladder someone is on, its Sherpa never steps onto one, and a ladder with two on it can slide off its lip (#256).",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Among the precautions the Ice Doctors ask of everyone when the route opened: only one climber on any ladder at a time; lighter loads for the high-altitude workers, to avoid overloading the ladders; harnesses clipped to the safety ropes on the ladders.",
+          "source": {
+            "title": "Explorersweb: Everest: Icefall Open but Climbers Advised to Hurry Through It (18 April 2024)",
+            "url": "https://explorersweb.com/everest-risky-terrain-icefall/"
+          },
+          "checked": "2026-11-21"
+        }
+      ]
+    },
+    {
+      "id": "technique.ladder-slid-in",
+      "kind": "fact",
+      "claim": "On 9 May 2018 two Sherpas fell into a crevasse in the Icefall when the ladders they were crossing gave way: the ladder lay too near the crevasse's edge, and as the second Sherpa stepped onto it, its end slid in and took them both down. They were clipped to the safety lines, which held them, and neither was hurt.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Filmed by Nobukazu Kuriki's crew. The clipped safety lines probably prevented a disaster; the ladders are adjusted daily, the Icefall always moving.",
+          "source": {
+            "title": "Snowbrains: VIDEO: Sherpas Fall in to Crevasse on Everest when Ladder Collapses Beneath Them (17 May 2018)",
+            "url": "https://snowbrains.com/sherpas-fall-crevasse-everest"
+          },
+          "checked": "2026-11-21"
+        }
+      ]
+    },
+    {
+      "id": "technique.ladder-overload-slip",
+      "kind": "coefficient",
+      "claim": "The chance that a ladder across a crevasse slides off its lip as a climber steps onto it with someone already on it (#256), as one did under a second Sherpa in 2018 (technique.ladder-slid-in): it creaks, then falls with whoever is on it, the end they stepped on from torn free, and the ropes hold those clipped. No source counts how often a shared crossing ends so: a playability choice that makes the Icefall Doctors' rule (technique.one-on-a-ladder) matter without making every shared crossing a fall, about one in ten.",
+      "status": "source only",
+      "value": 0.1,
+      "unit": "1",
+      "fitted_to": ["technique.one-on-a-ladder", "technique.ladder-slid-in"],
+      "fitted": "2026-11-21"
+    },
+    {
+      "id": "technique.ladder-reset",
+      "kind": "coefficient",
+      "claim": "The minutes two climbers at its lips take to haul a ladder that broke and fell into its crevasse back up by its ropes and lash it across again (#228), pulling together at a whole stride each: the sections lashed end to end with rope (route.icefall-ladders-lashed) come up slowly hand over hand, and the lashings and anchors take their time. One alone can't lift it; nobody comes to fix it for them.",
+      "status": "source only",
+      "value": 6,
+      "unit": "min",
+      "fitted_to": ["route.icefall-ladders", "route.icefall-ladders-lashed"],
+      "fitted": "2026-11-16"
+    },
+    {
+      "id": "technique.haul-speed",
+      "kind": "coefficient",
+      "claim": "How fast a partner at the lip hauls a climber hanging on the rope back up it, at a whole stride (#209): as fast as the climber climbs back alone (technique.climb-back-speed), so the two of them together come up twice as fast, and one who can't climb still comes out.",
+      "status": "source only",
+      "value": 0.15,
+      "unit": "m/s",
+      "fitted_to": ["route.icefall-ladders-lashed", "route.icefall-lessons"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.haul-reach",
+      "kind": "coefficient",
+      "claim": "How near the point a hanging climber is hauled up to their partner has to stand to haul them (#209): at the lip above them, on the safety line (route.icefall-ladders-lashed).",
+      "status": "source only",
+      "value": 3,
+      "unit": "m",
+      "fitted_to": ["route.icefall-ladders-lashed"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.loose-crampon-after",
+      "kind": "coefficient",
+      "claim": "The minutes on the move after which a crampon not checked before setting off comes loose, on the next ladder (#196): a skipped check catches up with the climber about an hour out of Base Camp, not at once, as the fall from a ladder near Camp 1 in 2012 began with a crampon caught on a rung (accidents.2012-ladder-fall).",
+      "status": "source only",
+      "value": 60,
+      "unit": "min",
+      "fitted_to": ["route.icefall-kit", "route.icefall-lessons"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.loose-crampon-footing",
+      "kind": "coefficient",
+      "claim": "How sure-footed a loose crampon leaves a climber, as a share of what they'd be with it strapped tight (#196): their chance of slipping on blue ice, a ladder or steep snow is divided by it, three times as likely, until they kneel to refit it.",
+      "status": "source only",
+      "value": 0.3,
+      "unit": "1",
+      "fitted_to": ["route.icefall-kit", "route.icefall-lessons"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.crampon-refit",
+      "kind": "coefficient",
+      "claim": "The minutes a climber takes to kneel and refit a loose crampon, its straps tightened again, standing on the ground (#196).",
+      "status": "source only",
+      "value": 2,
+      "unit": "min",
+      "fitted_to": ["route.icefall-kit"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.dead-lamp-hours",
+      "kind": "coefficient",
+      "claim": "The hours after setting off at which a headlamp without fresh batteries dies (#196): from the 3 a.m. start (time.base-camp-departure), the climber goes on by starlight until dawn, the ice and the crevasses' lips unlit.",
+      "status": "source only",
+      "value": 1,
+      "unit": "h",
+      "fitted_to": ["route.icefall-kit", "time.base-camp-departure"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "technique.dark-footing",
+      "kind": "coefficient",
+      "claim": "How sure-footed a climber is in the dark without a headlamp, as a share of what they'd be by its light (#196): they can't see where they put their crampons on the ice and the rungs, so their chance of slipping is twice what it would be, unless they slow down or wait for first light (time.first-light).",
+      "status": "source only",
+      "value": 0.5,
+      "unit": "1",
+      "fitted_to": ["route.icefall-kit", "time.first-light"],
+      "fitted": "2026-11-08"
+    },
+    {
       "id": "technique.experience-and-summits",
       "kind": "fact",
       "claim": "On Everest, climbers who had climbed on another peak of Nepal before summit more often than those who hadn't, and die no less often.",
@@ -406,19 +651,19 @@
     {
       "id": "technique.novice-share",
       "kind": "coefficient",
-      "claim": "The share of the speed on a ladder and clipped to a fixed rope of a climber who has never used crampons, a jumar or a ladder, against one with alpine climbs behind them, whom the ladder speeds and the walking power are fitted to. Fitted so that such a climber, as fit as the typical client, takes about the middle of the hours the sources give a first crossing of the Icefall, 5, where a typical client who never stops at an anchor takes 3.8: 5.0.",
+      "claim": "The share of the speed on a ladder and clipped to a fixed rope of a climber who has never used crampons, a jumar or a ladder, against one with alpine climbs behind them, whom the ladder speeds and the walking power are fitted to. Fitted so that such a climber, as fit as the typical client, takes about the middle of the hours the sources give a first crossing of the Icefall, 5, where a typical client who never stops at an anchor takes 3.8: 5.0. Stopping at each anchor for their clips, as the stories' careful walker does, they took 4.3 and 5.5 before #256; since, they also wait their turn at the ladders Pemba is on and climb the walls' ladders down no faster than up them: the typical client takes 4.8 and the novice 5.9, near the 6 the sources give foreigners on a first rotation.",
       "status": "source only",
-      "value": 0.7,
+      "value": 0.77,
       "unit": "1",
       "fitted_to": ["time.base-camp-to-camp-1", "route.icefall-ladders"],
-      "fitted": "2026-11-08"
+      "fitted": "2026-11-21"
     },
     {
       "id": "technique.veteran-share",
       "kind": "coefficient",
       "claim": "The same share for a climber who has climbed a 7,000 m or an 8,000 m peak. Fitted so that such a climber, as fit as the typical client, crosses the Icefall the first time in about 3 hours, the shortest the sources give it, and summits more often: they take less time on the ropes, not fewer risks (technique.experience-and-summits).",
       "status": "source only",
-      "value": 1.35,
+      "value": 1.4,
       "unit": "1",
       "fitted_to": [
         "time.base-camp-to-camp-1",
@@ -482,13 +727,17 @@
       "id": "technique.ladder-across",
       "kind": "question",
       "question": "How does a climber cross a ladder laid over a crevasse in the Icefall: clipped to what, stepping how in crampons, and how fast? The game crosses at 0.6 m/s at sea level, less at altitude, and a long ladder bounces under a hurried step until the climber loses their footing.",
-      "about": ["technique.ladder-speed-across", "technique.ladder-footing-loss"]
+      "about": ["technique.ladder-speed-across", "technique.ladder-slip"]
     },
     {
       "id": "technique.ladder-up",
       "kind": "question",
-      "question": "How does a climber go up a ladder stood against an ice wall: clipped to what, and what holds a slip? The game climbs at 0.3 m/s at sea level and comes down at 0.9, as fast as down the rope beside it, less at altitude.",
-      "about": ["technique.ladder-speed-up", "technique.ladder-speed-down"]
+      "question": "How does a climber go up a ladder stood against an ice wall, and down it: clipped to what, facing it or not, and what holds a slip? Down it, do clients climb the rungs, or go down the rope beside it on a descender or an arm wrap? The game climbs at 0.3 m/s at sea level, slower at altitude, and climbs down the rungs 8.8% slower than that, as firefighters did, its altitude slowing them less (#256).",
+      "about": [
+        "technique.ladder-speed-up",
+        "technique.ladder-down-slower",
+        "technique.ladder-down-cost"
+      ]
     },
     {
       "id": "technique.jumar",
@@ -498,7 +747,8 @@
     {
       "id": "technique.down-a-fixed-rope",
       "kind": "question",
-      "question": "How does a climber go down a fixed rope: abseiling on a belay device, with the rope wrapped round an arm, or on the carabiner alone, and where on the South route is each used?"
+      "question": "How does a climber go down a fixed rope: abseiling on a belay device, with the rope wrapped round an arm, or on the carabiner alone, and where on the South route is each used? How fast does a client abseil a step of ice a few metres high in the Icefall?",
+      "about": ["technique.rappel-speed"]
     },
     {
       "id": "technique.rest-step",
@@ -513,7 +763,7 @@
     {
       "id": "technique.speed-by-steepness",
       "kind": "question",
-      "question": "How fast does a climber walk on ground of each steepness, up and down, in crampons and with a pack, and how much slower on a ladder? The game's walking costs what Minetti et al. measured on a treadmill, read as rise over run, from 24° down to 24° up, each metre of height costing the same past that up to 60°; a climber walks on 2.2 W/kg at sea level, before the altitude and the pack take their share, and no faster than 0.7 m/s whatever they have to spare. The power, the fastest walk and the ladder speeds are fitted to the hours the sources give the Icefall, up and down, not measured.",
+      "question": "How fast does a climber walk on ground of each steepness, up and down, in crampons and with a pack, and how much slower on a ladder? The game's walking costs what Minetti et al. measured on a treadmill, read as rise over run, from 24° down to 24° up, each metre of height costing the same past that up to 60°; a climber walks on 2.2 W/kg at sea level, before the altitude and the pack take their share, and no faster than 0.7 m/s whatever they have to spare. The power, the fastest walk and the ladder speeds up and across are fitted to the hours the sources give the Icefall, up and down, not measured; down a ladder goes 8.8% slower than up it and costs about two thirds of it, as firefighters and ladder ergometers measured at sea level (#256). How much slower are crampons on the rungs, going down?",
       "about": [
         "technique.walking-cost-gradients",
         "technique.walking-efficiency-gradient",
@@ -521,18 +771,15 @@
         "technique.fastest-walk",
         "technique.ladder-speed-across",
         "technique.ladder-speed-up",
-        "technique.ladder-speed-down"
+        "technique.ladder-down-slower",
+        "technique.ladder-down-cost"
       ]
     },
     {
       "id": "technique.slips-by-steepness",
       "kind": "question",
-      "question": "How often does a climber slip on snow and ice of each steepness, and on a ladder, and how much does a careful pace help? The game takes no footing on snow up to 30°; at a steady pace a climber loses all of it in about 10 seconds of walking at 60°, and in about 20 seconds on level blue ice, while the rest step crosses both; a long ladder bouncing under a hurried step costs it in a few seconds (#190).",
-      "about": [
-        "technique.slip-free-steepness",
-        "technique.footing-loss-steep",
-        "technique.ladder-footing-loss"
-      ]
+      "question": "How often does a climber slip on snow and ice of each steepness, and on a ladder, and how much does a careful pace help? At a steady pace the game gives snow no chance of a slip up to 30°, rising to 1 in 100 a metre at the Icefall's steepest; level blue ice 1 in 50 a metre, and twice that on a slope of 30°; a ladder's rungs about 1 in 330 a metre, more as it bounces under the steps; the rest step makes each four times less likely, and the faster pace about three times more (#208).",
+      "about": ["technique.slip-free-steepness", "technique.slip-steep", "technique.ladder-slip"]
     },
     {
       "id": "technique.self-arrest",
@@ -549,6 +796,460 @@
         "technique.veteran-share",
         "technique.experience-and-summits"
       ]
+    },
+    {
+      "id": "technique.front-pointing",
+      "kind": "fact",
+      "claim": "How ice is climbed on crampons and tools: flat-footed, all points but the front ones in the ice, on low-angle to moderately steep ice; on steep ice by front pointing, on the front points of the crampons and the picks of the ice tools, each tool placement tested before it's trusted.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 40,
+          "unit": "degrees",
+          "note": "French technique, flat-footing, is the preferred technique for slopes up to about 40°.",
+          "source": {
+            "title": "REI Expert Advice: How to Climb Ice",
+            "url": "https://www.rei.com/learn/expert-advice/ice-climbing-waterfalls-alpine-walls.html"
+          },
+          "checked": "2026-11-12"
+        },
+        {
+          "note": "The core technique for climbing steep ice is front pointing.",
+          "source": {
+            "title": "UKClimbing: Ice Climbing Technique",
+            "url": "https://www.ukclimbing.com/articles/page.php?id=4316"
+          },
+          "checked": "2026-11-12"
+        },
+        {
+          "note": "A placement is tested by pulling down on it, slowly adding weight, and isn't trusted until then; the aim on fat ice is that every placement is solid.",
+          "source": {
+            "title": "Gripped: Tips for Safer and Warmer Ice Climbing This Winter",
+            "url": "https://gripped.com/?p=642"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "technique.down-fixed-ropes",
+      "kind": "fact",
+      "claim": "How climbers go down the fixed ropes: clipped to them with their carabiners from one section to the next, the rope wrapped round an arm where it's gentle, and through a figure-8 descender, rappelling, where it's steep.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "While descending, climbers secure their way with a lifeline and carabiners from section to section; depending on the steepness, they may just roll the rope around their arm or use a figure-8 descender to rappel down. The jumar's teeth stop it sliding back down the rope.",
+          "source": {
+            "title": "ExplorersWeb: Newcomers' Guide: Fixed Ropes in Himalayan Climbing (2022)",
+            "url": "https://explorersweb.com/newcomers-guide-fixed-ropes-in-himalayan-climbing/"
+          },
+          "checked": "2026-11-13"
+        }
+      ]
+    },
+    {
+      "id": "technique.rappel-speed",
+      "kind": "coefficient",
+      "claim": "How fast a fresh climber at sea level lowers themselves down a step of ice too steep to walk, on the fixed rope that runs down it, through their descender, in metres a second, at a whole stride: their front points against the ice, their cowstails on the rope. Fitted so that the way down from Camp 1 takes the hours it took before the Icefall's steps of ice with no ladder were made taller, 4.6 to 6 m high (#290): a step is rappelled in about the time the lower one took, far quicker than a ladder down the same wall is climbed.",
+      "status": "source only",
+      "value": 1.05,
+      "unit": "m/s",
+      "fitted_to": [
+        "technique.down-fixed-ropes",
+        "route.icefall-ice-steps",
+        "time.camp-2-to-base-camp"
+      ],
+      "fitted": "2026-11-22"
+    },
+    {
+      "id": "technique.ice-climb-speed",
+      "kind": "coefficient",
+      "claim": "How fast a fresh climber at sea level climbs ice too steep to walk on two ice tools and their front points, in metres a second, at a whole stride: a pick swung in, the feet walked up under it. Fitted with the Icefall's steps of ice, which have no ladder and are 4.6 to 6 m high (#290), to the hours the sources give the crossing: a step takes some minutes of the mountain's time, about as long on two tools as a ladder up it would, and longer on the ice axe alone.",
+      "status": "source only",
+      "value": 0.35,
+      "unit": "m/s",
+      "fitted_to": [
+        "technique.front-pointing",
+        "route.icefall-ice-steps",
+        "time.base-camp-to-camp-1"
+      ],
+      "fitted": "2026-11-22"
+    },
+    {
+      "id": "technique.ice-climb-one-tool",
+      "kind": "coefficient",
+      "claim": "The share of that speed a climber makes on the ice axe alone, with no second tool: each move waits for the one pick to come out and go in again.",
+      "status": "source only",
+      "value": 0.6,
+      "unit": "1",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-reach",
+      "kind": "coefficient",
+      "claim": "How high above their feet a climber's pick goes into the ice at full stretch, in metres up: an arm, the tool's shaft and their height. Their feet go no lower under a pick than this.",
+      "status": "source only",
+      "value": 2.2,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-lock-off",
+      "kind": "coefficient",
+      "claim": "How far below a pick a climber's feet stop on the way up, in metres: locked off, the pick at their shoulder. To go higher they swing the next one in.",
+      "status": "source only",
+      "value": 1.4,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-stretch",
+      "kind": "coefficient",
+      "claim": "Above this height over their feet, in metres, a pick is swung at full stretch and bites poorly: the climber who over-reaches can't put their weight behind the swing.",
+      "status": "source only",
+      "value": 2.0,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-snap",
+      "kind": "coefficient",
+      "claim": "How near the ice the player has to point for a pick to go in there, in metres: the aim the game asks of the hand.",
+      "status": "source only",
+      "value": 0.7,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-over-lip",
+      "kind": "coefficient",
+      "claim": "How far past the lip of a face a pick is planted on the ground above it to top out, and how far past it the axe goes in when a climber steps down onto the face, in metres.",
+      "status": "source only",
+      "value": 0.5,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.ice-climb-slip",
+      "kind": "coefficient",
+      "claim": "The chance that a metre climbed on steep ice slips, for a climber on two tools whose picks bite well: about one slip in 450 m. Fitted so that a careful climber rarely comes off a wall of the Icefall, and a careless one does: on the axe alone, the metres of one of its steps of ice with no ladder, 4.6 to 6 m high, bring a careful climber off it about one time in twenty, as they did before the steps were made taller (#290).",
+      "status": "source only",
+      "value": 0.0022,
+      "unit": "1/m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons", "route.icefall-ice-steps"],
+      "fitted": "2026-11-22"
+    },
+    {
+      "id": "technique.ice-climb-one-tool-slip",
+      "kind": "coefficient",
+      "claim": "How many times likelier a metre of steep ice slips on the ice axe alone than on two tools.",
+      "status": "source only",
+      "value": 4,
+      "unit": "1",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.poor-pick-slip",
+      "kind": "coefficient",
+      "claim": "How many times likelier a metre of steep ice slips for a climber who hangs from a pick that bites poorly: swung at full stretch, or into brittle ice.",
+      "status": "source only",
+      "value": 12,
+      "unit": "1",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.axe-swing-slip",
+      "kind": "coefficient",
+      "claim": "The chance that a swing comes off for a climber on the ice axe alone, who stands on their front points with no pick in the ice while it swings: about one swing in 180, more for one who is spent. Fitted with technique.ice-climb-slip so that the swings up one of the Icefall's steps of ice with no ladder, 4.6 to 6 m high, bring a careful climber off it about as often as the metres climbed do, as they did before the steps were made taller (#290).",
+      "status": "source only",
+      "value": 0.0055,
+      "unit": "1",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons", "route.icefall-ice-steps"],
+      "fitted": "2026-11-22"
+    },
+    {
+      "id": "technique.ice-hang-effort",
+      "kind": "coefficient",
+      "claim": "The share of a stride's power that hanging still on the ice tools takes: there's no rest on steep ice, only a slower way to tire.",
+      "status": "source only",
+      "value": 0.5,
+      "unit": "1",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.ice-pitches",
+      "kind": "question",
+      "question": "On the steep ice of the Icefall where there's a fixed rope and no ladder: how fast does a client climb it on the jumar, the axe and their front points, how often do they come off, and how much does a second ice tool change it? Do clients carry one there at all?",
+      "about": [
+        "technique.ice-climb-speed",
+        "technique.ice-climb-slip",
+        "technique.ice-climb-one-tool"
+      ]
+    },
+    {
+      "id": "technique.flat-footing",
+      "kind": "fact",
+      "claim": "On snow and ice up to about 40° a climber in crampons stands and walks flat-footed, every point but the front ones in; steeper, on the front points, which tire the calves quickly, so that nobody stands there long.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 40,
+          "unit": "°",
+          "note": "Flat-footing, the French technique, is the preferred technique on low-angle to moderately steep ice, slopes up to about 40°.",
+          "source": {
+            "title": "REI Expert Advice: How to Climb Ice",
+            "url": "https://www.rei.com/learn/expert-advice/ice-climbing-waterfalls-alpine-walls.html"
+          },
+          "checked": "2026-11-15"
+        },
+        {
+          "note": "Mountaineers avoid front-pointing as much as they can: it wears out the calves quickly.",
+          "source": {
+            "title": "Alpine Institute: Crampon Technique for Ice Climbing",
+            "url": "https://www.alpineinstitute.com/crampon-technique-for-ice-climbing/"
+          },
+          "checked": "2026-11-15"
+        }
+      ]
+    },
+    {
+      "id": "technique.changeover",
+      "kind": "fact",
+      "claim": "At each anchor of the fixed line a climber clips the next rope before unclipping the last, one carabiner at a time, the jumar too: a clip-in takes about half a minute, and the anchors come often, so they add up; tired or new to it, a climber fumbles the carabiners.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 30,
+          "unit": "s",
+          "note": "Skipping a clip-in to save 30 seconds across a small ladder section is the commonest contributor to fatal crevasse falls.",
+          "source": {
+            "title": "Global Summit Guide: Khumbu Icefall, the mistakes that have killed climbers since 2014",
+            "url": "https://globalsummitguide.com/khumbu-icefall-mistakes-that-killed-climbers/"
+          },
+          "checked": "2026-11-15"
+        },
+        {
+          "note": "Climbers swear at each anchor that makes them unclip the carabiner, perhaps the jumar, and at how close together the anchors are.",
+          "source": {
+            "title": "Alan Arnette: Everest 2013: Climbing to Camp 1",
+            "url": "https://www.alanarnette.com/2013/04/19/everest-2013-climbing-to-camp-1/"
+          },
+          "checked": "2026-11-15"
+        },
+        {
+          "note": "Coming down through the Icefall there is no room for tired steps or fumbled carabiners.",
+          "source": {
+            "title": "RMI Expeditions: Mt. Everest Expedition: Ice Fall Dress Rehearsal (2011)",
+            "url": "https://www.rmiguides.com/blog/2011/04/18/mt._everest_expedition_ice_fall_dress_rehearsal"
+          },
+          "checked": "2026-11-15"
+        }
+      ]
+    },
+    {
+      "id": "technique.passing-on-ropes",
+      "kind": "fact",
+      "claim": "On the Icefall's fixed lines the Sherpas pass the clients, going up and coming down, and the client steps aside to let them by.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "As the traffic picks up, a client gets used to stepping aside to let Sherpas pass going up and coming down.",
+          "source": {
+            "title": "Alan Arnette: Everest 2013: Climbing to Camp 1",
+            "url": "https://www.alanarnette.com/2013/04/19/everest-2013-climbing-to-camp-1/"
+          },
+          "checked": "2026-11-15"
+        }
+      ]
+    },
+    {
+      "id": "technique.clip-time",
+      "kind": "coefficient",
+      "claim": "How long the typical client's hands take to clip one cowstail's carabiner onto a rope, standing (#197): a changeover clips two, the half a minute a clip-in takes; a climber's technique shares it as it shares their speed, so a novice is slower at the anchors and a veteran quicker.",
+      "status": "source only",
+      "value": 15,
+      "unit": "s",
+      "fitted_to": ["technique.changeover", "time.base-camp-to-camp-1"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.front-points-slip",
+      "kind": "coefficient",
+      "claim": "The chance a second a climber standing still on their front points slips, at a steady pace's sure-footedness (#197): on a face of ice, or on blue ice too steep to stand on flat-footed, the calves tire, the more on the axe alone and on a pick that bites poorly. Fitted so that a minute's stand there on the axe alone slips a climber about one time in twenty, and a clip's seconds seldom: they climb on, or rest on the rope, which takes their weight.",
+      "status": "source only",
+      "value": 0.0002,
+      "unit": "1/s",
+      "fitted_to": ["technique.flat-footing", "route.icefall-ice-steps"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.ladder-still-slip",
+      "kind": "coefficient",
+      "claim": "The chance a second a climber standing still on a ladder slips, for each unit of its bounce past what a careful crossing sets going on its own (#197): a lashed ladder lurches in three dimensions under someone else's steps. Fitted so that a climber standing on a long ladder while another hurries onto it slips now and then, and never from their own crossing's sway.",
+      "status": "source only",
+      "value": 0.0005,
+      "unit": "1/s",
+      "fitted_to": ["route.icefall-ladders-lashed", "route.icefall-ladders-shift"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.ladder-still-from",
+      "kind": "coefficient",
+      "claim": "How hard a ladder bounces, in technique.ladder-bounce-excite's units, before a climber standing still on it can slip (#197): a careful crossing of the Icefall's longest ladder sways it about this hard on its own, and another's hurried steps past it.",
+      "status": "source only",
+      "value": 5,
+      "unit": "1",
+      "fitted_to": ["route.icefall-ladders-lashed"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.jolt-braced",
+      "kind": "coefficient",
+      "claim": "The share of a jolt's chance of slipping a climber, a gust, a ladder twisting, someone passing them on the rope (#197), that is left when they stand still, braced for it, against one on the move: the warning's point is to stop.",
+      "status": "source only",
+      "value": 0.5,
+      "unit": "1",
+      "fitted_to": ["route.icefall-wind", "technique.passing-on-ropes"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.passing-near",
+      "kind": "coefficient",
+      "claim": "How near along the ground one climber passes another on a rope they share for the passing to jolt the one passed (#197): within arm's reach.",
+      "status": "source only",
+      "value": 1,
+      "unit": "m",
+      "fitted_to": ["technique.passing-on-ropes"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.passing-slip",
+      "kind": "coefficient",
+      "claim": "The chance a climber passed on the rope slips, on the move where a slip can happen, at a steady pace's sure-footedness (#197): the passer brushes by, the rope tugs. Fitted so that a client standing aside on blue ice or a ladder's end is seldom upset, and one walking on careless more often.",
+      "status": "source only",
+      "value": 0.05,
+      "unit": "1",
+      "fitted_to": ["technique.passing-on-ropes"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.sherpa-pass",
+      "kind": "coefficient",
+      "claim": "How many of the mountain's seconds a client who went ahead of their Sherpa stands still before he goes past them on the fixed rope to lead again (#197): a couple of minutes' rest, and he steps by, as the Sherpas pass their clients going up and down.",
+      "status": "source only",
+      "value": 120,
+      "unit": "s",
+      "fitted_to": ["technique.passing-on-ropes", "technique.sherpa-leads"],
+      "fitted": "2026-11-15"
+    },
+    {
+      "id": "technique.crevasse-rescue-order",
+      "kind": "fact",
+      "claim": "A crevasse rescue goes in this order: an anchor of two pieces in the snow or the ice, the second equalised with the first; to the lip, to see whether the partner answers; the lip cleared and padded; and the haul. A partner who doesn't answer is reached by rappelling down into the crevasse.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The first piece is very strong, the second equalised with it by a sling or a cordelette; at the lip the rescuer checks the partner is conscious, clears and pads the lip, and hauls on a 3:1; if the partner doesn't answer, the rescuer has to rappel down into the crevasse.",
+          "source": {
+            "title": "American Alpine Institute: Crevasse Rescue, an introduction",
+            "url": "https://www.alpineinstitute.com/articles/skills/crevasse-rescue/crevasse-rescue-introduction"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "technique.haul-three-to-one",
+      "kind": "fact",
+      "claim": "On the simple haul system of a crevasse rescue, the Z-pulley, the rescuer pulls this many metres of rope for each metre the casualty rises, and bears a third of their weight; it's used wherever it can be, being the fastest.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 3,
+          "unit": "1",
+          "note": "For every 3 feet pulled, the victim rises 1 foot; the 3:1 is used whenever possible because it's faster than the 6:1.",
+          "source": {
+            "title": "American Alpine Institute: Crevasse Rescue, an introduction",
+            "url": "https://www.alpineinstitute.com/articles/skills/crevasse-rescue/crevasse-rescue-introduction"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 3,
+          "unit": "1",
+          "note": "The simple haul system: the victim's weight divided by 3, quick and simple to set up, suited to a victim who can help on the wall or is light enough; a victim who can't help, or a heavy one, takes the double Mariner, 7 to 1, and a lot of rope.",
+          "source": {
+            "title": "Petzl: Crevasse rescue no. 3, haul systems for crevasse rescue",
+            "url": "https://www.petzl.com/INT/en/Sport/Crevasse-rescue-no--3--haul-systems-for-crevasse-rescue"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "technique.rescue-anchor-minutes",
+      "kind": "coefficient",
+      "claim": "The mountain's minutes a rescuer at a whole stride takes to build the anchor of a rescue line at a crevasse's lip and throw the rope down (#241): two ice screws, equalised, the lip cleared and padded (technique.crevasse-rescue-order).",
+      "status": "source only",
+      "value": 8,
+      "unit": "min",
+      "fitted_to": ["technique.crevasse-rescue-order"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "technique.rescue-haul-speed",
+      "kind": "coefficient",
+      "claim": "How fast a rescuer at a whole stride hauls a casualty who can't help up a rescue line on its pulleys, in metres a second (#241): a third of the haul of a partner who climbs with them (technique.haul-speed), three metres of rope pulled for each one risen (technique.haul-three-to-one).",
+      "status": "source only",
+      "value": 0.05,
+      "unit": "m/s",
+      "fitted_to": ["technique.haul-three-to-one", "technique.crevasse-rescue-order"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "technique.rescue-reach",
+      "kind": "coefficient",
+      "claim": "How near a casualty a rescuer kneels to treat them or to take them onto their back, in metres (#241): within arm's reach of where they lie.",
+      "status": "source only",
+      "value": 1.5,
+      "unit": "m",
+      "fitted_to": ["technique.crevasse-rescue-order"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "technique.carry-lift-minutes",
+      "kind": "coefficient",
+      "claim": "The mountain's minutes it takes to get a casualty onto a rescuer's back, tied on with a sling for the carry, or to set them down off it (#241).",
+      "status": "source only",
+      "value": 3,
+      "unit": "min",
+      "fitted_to": ["sherpas.carried-down-metres", "sherpas.carried-down-hours"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "technique.carry-pace",
+      "kind": "coefficient",
+      "claim": "The share of their stride a rescuer keeps with a casualty on their back (#241). Fitted to the rescue of 18 May 2023, when Gelje Sherpa and those who helped him brought a climber 600 m down from the Balcony in about six hours, dragged on the snow or carried in turns on their backs (sherpas.carried-down-metres, sherpas.carried-down-hours): a third of a pace, on the Icefall's lower, thicker air.",
+      "status": "source only",
+      "value": 0.35,
+      "unit": "1",
+      "fitted_to": ["sherpas.carried-down-metres", "sherpas.carried-down-hours"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "technique.rescue-alone",
+      "kind": "question",
+      "question": "Does one Sherpa alone haul a casualty who can't help out of a crevasse on a 3:1, or does he rig the double Mariner (technique.haul-three-to-one) or wait for more hands? And how is a casualty with a broken leg carried through the Icefall's ladders: on the back, in a rope seat, on a sled, lowered at each step?",
+      "about": ["technique.haul-three-to-one", "technique.crevasse-rescue-order"]
     }
   ]
 }

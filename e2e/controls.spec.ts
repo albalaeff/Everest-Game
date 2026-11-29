@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { openTheGame } from "./climb";
+import { WALKING, along, atRest, openTheGame, seen } from "./climb";
 
 /**
  * One climb, as the page names what the game receives: the same by keys and by touch. The climber
@@ -28,8 +28,12 @@ const THE_CLIMB = [
   "oxygen down",
   "check-self",
   "panel radio",
+  // The radio comes out into the hand as its card opens, and goes back as the card closes (#271).
+  "device radio",
+  "panel devices",
+  "device none",
   "panel inventory",
-  "set-up-tent",
+  "tent in",
   "view farther",
   "view closer",
 ];
@@ -129,6 +133,7 @@ test.describe("on a screen of 640 by 360", () => {
     await page.keyboard.press("Minus");
     await page.keyboard.press("Tab");
     await page.keyboard.press("KeyQ");
+    await page.keyboard.press("KeyG");
     await page.keyboard.press("KeyI");
     await page.keyboard.press("KeyT");
     await page.keyboard.press("KeyZ");
@@ -139,7 +144,7 @@ test.describe("on a screen of 640 by 360", () => {
 
   test("a player climbs the same way by touch", async ({ page, hasTouch }) => {
     test.skip(!hasTouch, "a phone's story");
-    // Fourteen touches, over a hundred round trips: half a minute on CI's slowest runners.
+    // Fifteen touches, over a hundred round trips: half a minute on CI's slowest runners.
     test.slow();
     await openTheGame(page);
 
@@ -155,12 +160,65 @@ test.describe("on a screen of 640 by 360", () => {
     await tapButton(page, "oxygen-down");
     await tapButton(page, "check-self");
     await tapButton(page, "radio");
+    await tapButton(page, "devices");
     await tapButton(page, "inventory");
-    await tapButton(page, "set-up-tent");
+    await tapButton(page, "tent");
     await tapButton(page, "view-farther");
     await tapButton(page, "view-closer");
 
     await expectReceived(page, THE_CLIMB);
+  });
+
+  test("A turns the climber to face the player, and A again walks them back", async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(hasTouch, "a PC's story");
+    await openTheGame(page);
+    const slope = page.locator("#slope");
+    const from = await atRest(page, "player");
+    await expect(slope).toHaveAttribute("data-facing", "side");
+
+    await page.keyboard.press("KeyA");
+    await expect(slope).toHaveAttribute("data-facing", "viewer");
+    expect(await seen(page, "player")).toMatchObject({ facing: 1, towardViewer: true });
+    expect(await atRest(page, "player")).toBeCloseTo(from, 1);
+
+    await page.keyboard.down("KeyA");
+    await expect.poll(() => along(page, "player"), WALKING).toBeLessThan(from - 0.3);
+    await page.keyboard.up("KeyA");
+    await expect(slope).toHaveAttribute("data-facing", "side");
+    expect(await seen(page, "player")).toMatchObject({ facing: -1, towardViewer: false });
+    await expectReceived(page, ["turn viewer", "walk stop", "walk left", "walk stop"]);
+  });
+
+  test("a thumb pushed back turns the climber to face the player, and pushed back again walks them", async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(!hasTouch, "a phone's story");
+    await openTheGame(page);
+    const slope = page.locator("#slope");
+    await expect(slope).toHaveAttribute("data-facing", "side");
+
+    await drag(page, [100, 250], [40, 250]);
+    await expect(slope).toHaveAttribute("data-facing", "viewer");
+    expect(await seen(page, "player")).toMatchObject({ facing: 1, towardViewer: true });
+
+    await drag(page, [100, 250], [40, 250]);
+    await expect(slope).toHaveAttribute("data-facing", "side");
+    expect(await seen(page, "player")).toMatchObject({ facing: -1, towardViewer: false });
+    // Pushed all the way, the joystick hurries too: the pace goes with each push.
+    await expectReceived(page, [
+      "pace faster",
+      "turn viewer",
+      "pace steady",
+      "walk stop",
+      "pace faster",
+      "walk left",
+      "pace steady",
+      "walk stop",
+    ]);
   });
 
   test("a player walks and holds the jumar at once", async ({ page, hasTouch }) => {
@@ -213,7 +271,7 @@ test.describe("on a screen of 640 by 360", () => {
 
     const buttons = await page.locator(".action-button").all();
 
-    expect(buttons).toHaveLength(11);
+    expect(buttons).toHaveLength(13);
     // All in one go: each check waits for a frame, and CI's frames are seconds apart.
     await Promise.all(buttons.map((found) => expect(found).toBeInViewport({ ratio: 1 })));
     for (const box of await boxesOf(page, ".action-button")) {
@@ -231,6 +289,7 @@ test.describe("on a screen of 640 by 360", () => {
       "clip-first",
       "clip-second",
       "jumar",
+      "haul",
       "oxygen-up",
       "oxygen-down",
       "view-farther",
@@ -268,8 +327,16 @@ test("a click on a PC's button does what its key does", async ({ page, hasTouch 
 
   await button(page, "radio").click();
   await page.keyboard.press("Space");
+  await page.keyboard.press("KeyF");
 
-  await expectReceived(page, ["panel radio", "jumar true", "jumar false"]);
+  await expectReceived(page, [
+    "panel radio",
+    "device radio",
+    "jumar true",
+    "jumar false",
+    "haul true",
+    "haul false",
+  ]);
 });
 
 test("a laptop with a touch screen shows the thumb buttons after its first touch", async ({

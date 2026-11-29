@@ -4,16 +4,21 @@ import type { KnowledgeBase } from "./knowledge-base";
 /**
  * The slope physics' numbers, from the knowledge base (docs/conventions/slope-physics.md →
  * Numbers): gravity, the snow's friction and the cost of walking by gradient, which are facts;
- * and the walking power, the fastest walk, the ladder speeds, the footing (#190), the cowstail's
- * reach, a hazard's knock, self-arrest, the lethal landing and the climb back, coefficients
- * fitted to the Icefall's hours and the chronicle (content/facts/technique.json). The ground walked
+ * and the walking power, the fastest walk, the ladder speeds, the slips' chances (#208), the cowstail's
+ * reach, a clip's time, the hard stances and the jolts (#197), a hazard's knock, self-arrest, the
+ * lethal landing and the climb back, coefficients fitted to the Icefall's hours and the chronicle
+ * (content/facts/technique.json). The ground walked
  * runs from the steepest down to the steepest up, the Icefall's; a ladder, from down a wall to
- * across to up one.
+ * across to up one. And how a hard landing injures and a casualty is rescued (#241): the speeds
+ * that sprain, break a bone and break it open, the chance of walking away and the limb that takes
+ * it, and a sprain's pace (content/facts/medicine.json), a rescue's reach, the minutes of its
+ * anchor and of each piece of first aid, the haul up a rescue line, the lift and the carry.
  *
  * The records are life's numbers. The mountain's clock runs faster than the route is drawn
  * (`time.compression` over `route.drawn-scale`), so the climber walks and climbs that many
- * times faster than in life over the drawn ground, and loses and gets back their footing that many
- * times faster a second, as fast a metre; a section takes its real hours by the clock. A fall, a
+ * times faster than in life over the drawn ground, and slips at a metre's chance as in life, and a
+ * ladder's bounce dies away that many times faster; a clip takes its seconds, and a chance a
+ * second comes, the clock's times faster; a section takes its real hours by the clock. A fall, a
  * knock, a landing and the reaches are at life size, as the walls they happen on are drawn.
  */
 export class SlopeFacts {
@@ -26,48 +31,120 @@ export class SlopeFacts {
     const number = (name: string): number => knowledge.number(`technique.${name}`);
     const speedUp = knowledge.number("time.compression") / knowledge.number("route.drawn-scale");
     const fast = (name: string): number => number(name) * speedUp;
+    const medicine = (name: string): number => knowledge.number(`medicine.${name}`);
+    // The mountain's minutes as seconds of play: the clock runs `time.compression` times faster.
+    const mountainMinutes = (value: number): number =>
+      (value * 60) / knowledge.number("time.compression");
+    const minutes = (name: string): number => mountainMinutes(number(name));
+    const seconds = (name: string): number => number(name) / knowledge.number("time.compression");
+    // A chance a second of the mountain's as one a second of play: the clock runs that much faster.
+    const perSecond = (name: string): number => number(name) * knowledge.number("time.compression");
     const steepest = knowledge.range("route.icefall-steepness").max;
     const slipFree = number("slip-free-steepness");
-    const slip = fast("footing-loss-steep");
+    const slip = number("slip-steep");
     this.settings = {
       gravity: number("gravity"),
       friction: number("snow-friction"),
       cowstail: number("cowstail-reach"),
+      clip: seconds("clip-time"),
       walkingCost: SlopeFacts.walkingCost(knowledge),
       steepest,
       walkingPower: fast("walking-power"),
       fastestWalk: fast("fastest-walk"),
+      pace: speedUp,
       uphillCostShare: number("uphill-cost-share"),
-      footingLoss: [
+      slipChance: [
         [-steepest, slip],
         [-slipFree, 0],
         [slipFree, 0],
         [steepest, slip],
       ],
+      // Down a wall's ladder their footing holds them to the speed up it, less what they lose
+      // coming down (#256), and their power buys it at the cost a metre down takes.
       ladderSpeed: [
-        [-SlopeFacts.WALL, fast("ladder-speed-down")],
+        [-SlopeFacts.WALL, fast("ladder-speed-up") * (1 - number("ladder-down-slower"))],
         [0, fast("ladder-speed-across")],
         [SlopeFacts.WALL, fast("ladder-speed-up")],
       ],
-      ladderFootingLoss: [[0, fast("ladder-footing-loss")]],
+      ladderDownCost: number("ladder-down-cost"),
+      ladderSlipChance: [[0, number("ladder-slip")]],
       footing: {
-        still: fast("footing-back-still"),
-        moving: fast("footing-back-moving"),
-        ice: fast("ice-footing-loss"),
-        iceSteep: number("ice-footing-steep"),
+        ice: number("ice-slip"),
+        iceSteep: number("ice-slip-steep"),
         iceFriction: number("ice-friction"),
         bounce: {
           excite: number("ladder-bounce-excite"),
           damp: fast("ladder-bounce-damp"),
-          loss: fast("ladder-bounce-loss"),
+          slip: number("ladder-bounce-slip"),
+          held: number("ladder-bounce-held"),
         },
-        afterSlip: number("footing-after-slip"),
+        crampon: {
+          looseAfter: minutes("loose-crampon-after"),
+          loose: number("loose-crampon-footing"),
+          refit: minutes("crampon-refit"),
+        },
+        still: {
+          steepness: number("flat-footing"),
+          frontPoints: perSecond("front-points-slip"),
+          bounce: perSecond("ladder-still-slip"),
+          bounceFrom: number("ladder-still-from"),
+        },
+        braced: number("jolt-braced"),
+        passing: { near: number("passing-near"), slip: number("passing-slip") },
       },
       lethalLanding: number("lethal-landing"),
       climbBack: fast("climb-back-speed"),
+      rappel: fast("rappel-speed"),
+      // A ladder slides off its lip under two once a step, not a second (#256): as in life.
+      ladderBreak: {
+        creak: seconds("ladder-creak"),
+        reset: minutes("ladder-reset"),
+        overload: number("ladder-overload-slip"),
+      },
+      haul: { speed: fast("haul-speed"), reach: number("haul-reach") },
       knock: number("knock-speed"),
       arrestSpeed: number("arrest-speed"),
       axeReach: number("axe-reach"),
+      iceClimb: {
+        speed: fast("ice-climb-speed"),
+        oneTool: number("ice-climb-one-tool"),
+        reach: number("pick-reach"),
+        lockOff: number("pick-lock-off"),
+        stretch: number("pick-stretch"),
+        snap: number("pick-snap"),
+        overLip: number("pick-over-lip"),
+        slip: number("ice-climb-slip"),
+        oneToolSlip: number("ice-climb-one-tool-slip"),
+        poor: number("poor-pick-slip"),
+        swingSlip: number("axe-swing-slip"),
+        hang: number("ice-hang-effort"),
+      },
+      // A landing's speeds are life's, as the falls are (#241); a rescue's minutes are the
+      // mountain's, and its haul goes over the drawn ground as the others do.
+      injury: {
+        sprain: medicine("sprain-landing"),
+        fracture: medicine("fracture-landing"),
+        open: medicine("open-fracture-landing"),
+        unhurt: {
+          soft: medicine("landing-unhurt-soft"),
+          hard: medicine("landing-unhurt-hard"),
+        },
+        leg: { flat: medicine("landing-leg-flat"), steep: medicine("landing-leg-steep") },
+        sore: medicine("sprain-pace"),
+        wrapped: medicine("sprain-wrapped-pace"),
+      },
+      rescue: {
+        reach: number("rescue-reach"),
+        anchor: minutes("rescue-anchor-minutes"),
+        aid: {
+          tourniquet: mountainMinutes(medicine("tourniquet-minutes")),
+          splint: mountainMinutes(medicine("splint-minutes")),
+          wrap: mountainMinutes(medicine("wrap-minutes")),
+        },
+        haul: fast("rescue-haul-speed"),
+        lift: minutes("carry-lift-minutes"),
+        carry: number("carry-pace"),
+      },
     };
   }
 

@@ -18,19 +18,20 @@ export interface Channels {
  * (`WeatherLook.overcast`). The interface's blues live in the style sheet, where the text is.
  */
 export class Palette {
-  /** The climbers: the player's suit, 3.6:1 on the snow, and the others', apart by colour alone. */
+  /** The climbers: the player's suit, 3.6:1 on the snow, the others', apart by colour alone, and
+   * their Sherpa's blue (#212), 3:1 on the day's snow and the night's. */
   static readonly PLAYER_SUIT = 0xe8412c;
   static readonly OTHER_SUIT = 0xf5c518;
+  static readonly SHERPA_SUIT = 0x3a86f0;
   /** Their kit, as on #125's scene: the suit's dark panels and seams, the boots and their rands,
-   * the mitts, the steel of the crampons and the axe, the pack, the oxygen's bottle, regulator
-   * and hose, the mask, the goggles, the harness, the slings and the jumar with its grip. */
+   * the mitts, the steel of the crampons, the pack, the oxygen's bottle, regulator and hose, the
+   * mask, the goggles, the harness, the slings and the jumar with its grip. */
   static readonly PANEL = 0x1a1a21;
   static readonly SEAM = 0x180406;
   static readonly BOOTS = 0xb0842c;
   static readonly RAND = 0x17171c;
   static readonly MITTS = 0x16171d;
   static readonly STEEL = 0xa3acc0;
-  static readonly AXE = 0x9aa2b4;
   static readonly PACK = 0x262e47;
   static readonly PACK_LID = 0x313a59;
   static readonly STRAP = 0x15171f;
@@ -48,6 +49,19 @@ export class Palette {
   static readonly LAMP_CASE = 0x2a2d36;
   static readonly LAMP = 0xfff1b0;
   static readonly BREATH = 0xffffff;
+  /** The ice tools: the axe's shaft anodised silver, the second tool's blue, the black rubber of
+   * their grips, the axe's banded in the jumar's red, a grip being red; their forged steel, the
+   * top of the pick catching the light; and the dark edge round them, so a tool reads on the
+   * day's snow and the night's ice alike, as the rope does. */
+  static readonly AXE_SHAFT = 0xb8c2d0;
+  static readonly TOOL_SHAFT = 0x5c84b8;
+  static readonly TOOL_GRIP = 0x1b1d24;
+  static readonly TOOL_STEEL = 0xc3ccd9;
+  static readonly TOOL_SHINE = 0xf6f9ff;
+  static readonly TOOL_EDGE = 0x0f1218;
+  /** The chips of ice a pick or a kick of the front points knocks off, tinted by the hour as the
+   * snow is. */
+  static readonly ICE_CHIP = 0xeef8ff;
   /** The mark over the player's climber in a crowd: white on a dark edge, in every light. */
   static readonly MARK = 0xffffff;
   static readonly MARK_EDGE = 0x15181c;
@@ -58,11 +72,48 @@ export class Palette {
   static readonly ANCHOR = 0x3a3f47;
   static readonly LADDER = 0xc9d3dd;
   static readonly LADDER_SHADE = 0x4a5560;
+  /** A rescue line (#241), a thin cord from a rescue kit: yellow, so the fixed line keeps its
+   * orange, with the screws it hangs from and the sling that joins them. */
+  static readonly RESCUE_LINE = 0xf2d23c;
+  static readonly RESCUE_LINE_SHADE = 0x5a4708;
+  static readonly SCREW = 0xc3ccd9;
+  static readonly SCREW_HANGER = 0xd8452e;
+  static readonly ANCHOR_SLING = 0x7a3fc4;
+  /** First aid on a limb (#241): the blood on a bone broken through the skin, the tourniquet's
+   * strap and its rod, the splint's foam and its edge, and the wrap that holds it, a sprain's
+   * bandage and a broken arm's sling. */
+  static readonly BLOOD = 0x8a1420;
+  static readonly TOURNIQUET = 0x14161b;
+  static readonly TOURNIQUET_ROD = 0xd9dee6;
+  static readonly SPLINT = 0xf08a3c;
+  static readonly SPLINT_EDGE = 0x2c5fa8;
+  static readonly BANDAGE = 0xefe6d2;
+  static readonly BANDAGE_SHADE = 0xb9ad94;
   /** The cord lashing a long ladder's sections end to end: muted, so the rope keeps its orange. */
   static readonly LASHING = 0x7d6a4f;
-  /** The camps' tents, lit from inside at night. */
-  static readonly TENT = 0xe9a13b;
-  static readonly TENT_DOOR = 0xb06a1e;
+  /** The camps' tents (#258): an expedition dome's golden fly, its shade and its seams, the band
+   * of light on its crown, the grey vestibule and its shade, the zips and the guy lines, the
+   * valance along the ground, the dark inside an open door, and the light through the fly of a
+   * tent lit from inside. */
+  static readonly TENT = 0xf0b23a;
+  static readonly TENT_SHADE = 0xc98a1f;
+  static readonly TENT_SEAM = 0x7a4f10;
+  static readonly TENT_SHEEN = 0xffe7a3;
+  static readonly TENT_PORCH = 0x565c6b;
+  static readonly TENT_PORCH_SHADE = 0x3c414d;
+  static readonly TENT_ZIP = 0xe6ebf2;
+  static readonly TENT_VALANCE = 0x272a33;
+  static readonly TENT_INSIDE = 0x17110c;
+  static readonly TENT_LIT = 0xffd684;
+  static readonly GUY_LINE = 0xdfe6f0;
+  /** The other expeditions' tents behind a camp's own: gold, orange, red, green and blue. */
+  static readonly FAR_TENTS: readonly number[] = [0xe6ad3f, 0xdf6b32, 0xc9443a, 0x3f9488, 0x4a78c9];
+  /** What lies about a camp: Base Camp's blue barrels and red duffels, a marker wand's flag. */
+  static readonly BARREL = 0x2f6cc4;
+  static readonly BARREL_BAND = 0x1d4a8e;
+  static readonly DUFFEL = 0xc23b30;
+  static readonly WAND = 0x8f7a52;
+  static readonly WAND_FLAG = 0xd9402c;
   /** The prayer flags over Base Camp, blue, white, red, green and yellow in their order: muted, so
    * the suits and the rope keep their colours. */
   static readonly PRAYER_FLAGS: readonly number[] = [
@@ -77,15 +128,52 @@ export class Palette {
   /** Blue ice, and the inside of a crevasse at its lips, deep blue, going black as it goes down. */
   static readonly ICE = 0xa6d4f2;
   static readonly CREVASSE = 0x1f5f9f;
-  /** The glacier seen from the side, by day (#184): pale just under its snow, blue a few metres
-   * down, and darker as the light through the ice fades, at these depths in metres. */
+  /** The glacier seen from the side, by day (#184): pale just under its snow, turquoise a few
+   * metres down, and darker as the light through the ice fades, at these depths in metres; its ice
+   * as `GlacierIce` works it out has these colours on the whole, so where that fades into it, or
+   * Low draws it flat, the one runs on into the other. */
   static readonly GLACIER: readonly (readonly [depth: number, colour: number])[] = [
-    [1, 0xcfeaf9],
-    [4, 0x9dcbec],
-    [9, 0x5f97cb],
-    [16, 0x33669c],
-    [24, 0x214a78],
+    [1, 0xc4e5f0],
+    [4, 0x76b1d3],
+    [9, 0x3b739d],
+    [16, 0x22496f],
+    [24, 0x1a3b5a],
   ];
+  /** The glacier's ice under the route as it's worked out (`GlacierIce`), by day, for the hour to
+   * tint, by how much of the light from above comes down to it, from none to all: its snow, white
+   * and greying to its foot; its firn, grey-white with a blue cast; its clear ice, near white just
+   * under the firn, turquoise, blue, then navy deep down; its bubbly ice, whiter and greyer at the
+   * same light; the glaze of its bare blue ice, where it throws back the sky; and the dust a layer
+   * of it carries. */
+  static readonly GLACIER_SNOW: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0xd3dee9],
+    [0.55, 0xeaf0f6],
+    [1, 0xf8fafc],
+  ];
+  static readonly GLACIER_FIRN: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0x9fb7cf],
+    [0.6, 0xcbd9e6],
+    [1, 0xe4ecf3],
+  ];
+  static readonly CLEAR_ICE: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0x10304d],
+    [0.12, 0x184871],
+    [0.25, 0x216797],
+    [0.42, 0x378dbd],
+    [0.6, 0x5fb2d7],
+    [0.78, 0x98d5eb],
+    [0.92, 0xc6eaf5],
+    [1, 0xdff3fa],
+  ];
+  static readonly BUBBLY_ICE: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0x223c5b],
+    [0.2, 0x44648a],
+    [0.45, 0x88a8c5],
+    [0.7, 0xc4d7e5],
+    [1, 0xedf3f8],
+  ];
+  static readonly GLAZE = 0xe4f7fd;
+  static readonly ICE_DUST = 0x77746f;
   /** The light through the ice by a crevasse's wall or a bare face, by day, at these metres
    * under its top: bright under the snow, blue, and dark where it fades. */
   static readonly LIT_ICE: readonly (readonly [depth: number, colour: number])[] = [
@@ -95,6 +183,29 @@ export class Palette {
     [9, 0x25578f],
     [16, 0x0c2546],
   ];
+  /** A wall's ice (#290), by day, from a grey-white wall to an aqua one, by how much light falls
+   * on it: the deep blue of its hollows and the undersides of its tiers, the blue of its shaded
+   * sides, pale where the light falls and near white where it falls full. */
+  static readonly GREY_ICE: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0x2c5a8c],
+    [0.3, 0x5f93bf],
+    [0.58, 0x9bc6e0],
+    [0.8, 0xd3e8f3],
+    [1, 0xfafeff],
+  ];
+  static readonly AQUA_ICE: readonly (readonly [light: number, colour: number])[] = [
+    [0, 0x0f4f8f],
+    [0.3, 0x1c86c6],
+    [0.58, 0x4fc0e8],
+    [0.8, 0xaee9f8],
+    [1, 0xf3fdff],
+  ];
+  /** The light a wall's glassy ice throws back (#290): white by day, the sky's pale blue under the
+   * stars, so its reflections show on the dark ice at night. */
+  static readonly NIGHT_GLOSS = 0xb4c6f0;
+  static readonly DAY_GLOSS = 0xffffff;
+  /** How much of the glow a reflection catches at dawn and dusk. */
+  private static readonly GLOSS_GLOW = 0.4;
   /** The blocks and towers of ice standing behind the route, by day: a little hazier than the
    * ice the climbers cross, their faces away from the light in shade. */
   static readonly BLOCK = 0xb4d6ee;
@@ -103,14 +214,12 @@ export class Palette {
   /** Bare blue ice under the boots, by day: glossy, with a wet sheen along its top (#190). */
   static readonly BLUE_ICE = 0x7fc0ea;
   static readonly ICE_SHEEN = 0xf2fbff;
-  /** The footing bar over the player's head (#190): steady, unsteady and about to slip, the one
-   * warning colour on the slope; on a dark edge, as the mark is. */
-  static readonly STEADY = 0xffffff;
-  static readonly UNSTEADY = 0xffb020;
-  static readonly SLIPPING = 0xff3b30;
-  /** The icicles under a lip of snow, and the streaks down a wall's bare ice. */
+  /** The icicles under a lip of snow. */
   static readonly ICICLE = 0xe4f5ff;
-  static readonly STREAK = 0x6fa6d4;
+  /** Brittle ice on a face: chalky and pale, where a pick bites poorly, and its cracks into the
+   * sound ice round it. */
+  static readonly BRITTLE = 0xe9f0f4;
+  static readonly CRACK = 0x6fa6d4;
   static readonly LOADED = 0xffffff;
   static readonly ROCK = 0x3a3d48;
   /** The moraine Base Camp stands on, rubble bare of snow: navy under the stars, darker than the
@@ -195,6 +304,8 @@ export class Palette {
   /** A crevasse's inside at its lips, and the moraine's rubble, in the snow's light. */
   readonly crevasse: number;
   readonly moraine: number;
+  /** The light a wall's glassy ice throws back this hour (#290): the sky's, the glow's at dawn. */
+  readonly gloss: number;
 
   constructor(light: DayLight, air: ThinAir, look: WeatherLook) {
     const { daylight, glow } = light;
@@ -251,22 +362,43 @@ export class Palette {
     this.track = Palette.tinted(this.snowTint, Palette.TRACK);
     this.crevasse = Palette.tinted(this.snowTint, Palette.CREVASSE);
     this.moraine = Palette.mix(Palette.NIGHT_MORAINE, Palette.DAY_MORAINE, skylight);
+    this.gloss = Palette.mix(
+      Palette.mix(Palette.NIGHT_GLOSS, Palette.DAY_GLOSS, skylight),
+      warmed,
+      sunGlow * Palette.GLOSS_GLOW,
+    );
+  }
+
+  /** A wall's ice by day (#290), `aqua` of the way from grey-white to aqua, in so much `light`,
+   * from none, the blue of its hollows, to all of it, near white: the slope tints it by the
+   * hour. */
+  static ice(aqua: number, light: number): number {
+    return Palette.mix(
+      Palette.along(Palette.GREY_ICE, light),
+      Palette.along(Palette.AQUA_ICE, light),
+      aqua,
+    );
+  }
+
+  /** The colour `at` a place along `stops`, each a place and its colour, in order: the first's
+   * before it, the last's past it, and between two, the colour between theirs. */
+  static along(stops: readonly (readonly [at: number, colour: number])[], at: number): number {
+    const [first] = stops;
+    let colour = first?.[1] ?? 0;
+    for (const [index, [place, next]] of stops.entries()) {
+      const [before, from] = stops[index - 1] ?? [place, next];
+      if (at >= place) {
+        colour = next;
+      } else if (at > before) {
+        colour = Palette.mix(from, next, (at - before) / (place - before));
+      }
+    }
+    return colour;
   }
 
   /** The glacier's ice `depth` metres under its surface, by day: the slope tints it by the hour. */
   static glacier(depth: number): number {
-    const { GLACIER } = Palette;
-    const [first] = GLACIER;
-    let colour = first?.[1] ?? Palette.ICE;
-    for (const [index, [deeper, next]] of GLACIER.entries()) {
-      const [shallower, from] = GLACIER[index - 1] ?? [deeper, next];
-      if (depth >= deeper) {
-        colour = next;
-      } else if (depth > shallower) {
-        colour = Palette.mix(from, next, (depth - shallower) / (deeper - shallower));
-      }
-    }
-    return colour;
+    return Palette.along(Palette.GLACIER, depth);
   }
 
   /** A colour `share` of the way into the haze: a layer's, by how far behind the slope it is. */
@@ -300,6 +432,16 @@ export class Palette {
       green: (a.green * b.green) / 255,
       blue: (a.blue * b.blue) / 255,
     });
+  }
+
+  /** How dark the kit's shaded side is, and how bright its lit side, as shares of its colour: the
+   * slope's figures' (`KitShading`) and the person's in a tent (#264). */
+  static readonly KIT_TONES = { dark: 0.55, light: 1.32 };
+
+  /** A colour with each channel times `share`: darker below 1, brighter above. */
+  static toned(colour: number, share: number): number {
+    const { red, green, blue } = Palette.channels(colour);
+    return Palette.colour({ red: red * share, green: green * share, blue: blue * share });
   }
 
   static channels(colour: number): Channels {

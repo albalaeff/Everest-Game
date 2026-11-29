@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "python", "scripts/devtools_mcp.py"]
+    }
+  }
+}

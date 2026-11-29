@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { Expedition } from "./expedition";
 import { MountainClock } from "./mountain-clock";
 import { HazardChance, ObjectiveHazards } from "./objective-hazards";
-import type { HazardSettings, HazardStart, HazardWeather, HazardZone } from "./objective-hazards";
+import type {
+  HazardEvent,
+  HazardSettings,
+  HazardStart,
+  HazardWeather,
+  HazardZone,
+} from "./objective-hazards";
 import type { Scenario } from "./scenario";
 import { TestGround } from "./testing/test-ground";
 
@@ -11,8 +17,9 @@ import { TestGround } from "./testing/test-ground";
  * of 10 a step is half a mountain second, so 72 strikes an hour is a chance of 1 in 100 a step. */
 const COMPRESSION = 10;
 const HOUR = 3600;
-/** Nobody it catches dies: the tests of who's caught leave death to the tests of death. */
-const HARMLESS = { deadly: 0, deadlyClipped: 0 };
+/** Nobody it catches dies: the tests of who's caught leave death to the tests of death; and
+ * nothing falls from above but where a test says (#229). */
+const HARMLESS = { deadly: 0, deadlyClipped: 0, fall: 0 };
 const SETTINGS: HazardSettings = {
   kinds: {
     serac: { rate: 72, warmth: 5, snow: 1, wind: 1, warning: 5, ...HARMLESS },
@@ -22,6 +29,7 @@ const SETTINGS: HazardSettings = {
   },
   warmth: { from: 6, peak: 14, until: 20 },
   sun: { cloud: 0.5, snow: 0 },
+  training: { crack: 5 },
 };
 /** Every step a climber spends under a serac, it goes, and comes down at once. */
 const CERTAIN: HazardSettings = {
@@ -200,6 +208,26 @@ describe("ObjectiveHazards", () => {
     expect(ground.kills.length).toBeLessThan(250);
   });
 
+  it("lets a serac's ice fall its fall's time after the crack, life size, and says when it breaks off (#229)", () => {
+    const falling: HazardSettings = {
+      ...WARNED,
+      kinds: { ...WARNED.kinds, serac: { ...WARNED.kinds.serac, fall: 1 } },
+    };
+    const ground = new TestGround({ first: 25, second: 0 });
+    const exposure = new Exposure(ground, "14:00", under(SERAC), falling);
+
+    exposure.play(1);
+    const warned = exposure.hazards.warnings;
+    exposure.play(29);
+    const before = exposure.hazards.strikes.length;
+    exposure.play(1);
+
+    // Ten steps of crack, then a second of play, twenty steps, as the ice falls.
+    expect(warned).toEqual([{ zone: "serac", kind: "serac", began: 0, breaks: 10, comes: 30 }]);
+    expect(before).toBe(0);
+    expect(exposure.hazards.strikes).toMatchObject([{ step: 30, climbers: ["first"] }]);
+  });
+
   it("warns before a serac comes down, and spares whoever gets clear in time", () => {
     const ground = new TestGround({ first: 22, second: 28 });
     const exposure = new Exposure(ground, "14:00", under(SERAC), WARNED);
@@ -279,5 +307,202 @@ describe("ObjectiveHazards", () => {
     expect(() => ObjectiveHazards.start(under(backwards))).toThrow(RangeError);
     const fog = { weather: "fog", zones: [] } as unknown as HazardStart;
     expect(() => ObjectiveHazards.start(fog)).toThrow(RangeError);
+  });
+});
+
+describe("ObjectiveHazards: a collapse staged for training (#209)", () => {
+  /** A serac staged to come down on 40 to 48 m along, cracking once a climber comes within 3 m. */
+  const STAGED: HazardEvent = { id: "collapse", kind: "serac", from: 40, to: 48, lead: 3 };
+  /** Its crack runs five mountain seconds: ten steps at 10. */
+  const staged = (zones: readonly HazardZone[] = []): HazardStart => ({
+    weather: "clear",
+    zones,
+    events: [STAGED],
+  });
+
+  it("cracks as long as it does, then lets its ice fall its fall's time, life size (#229)", () => {
+    const falling: HazardSettings = {
+      ...SETTINGS,
+      kinds: { ...SETTINGS.kinds, serac: { ...SETTINGS.kinds.serac, fall: 0.5 } },
+    };
+    const ground = new TestGround({ first: 37.5, second: 0 });
+    const exposure = new Exposure(ground, "04:00", staged(), falling);
+
+    exposure.play(1);
+    const cracking = exposure.hazards.warnings;
+    ground.put("first", 42);
+    exposure.play(20);
+
+    expect(cracking).toEqual([
+      { zone: "collapse", kind: "serac", began: 0, breaks: 10, comes: 20 },
+    ]);
+    expect(ground.knocks).toEqual([{ climber: "first", step: 20 }]);
+  });
+
+  it("cracks as the first climber comes within its lead, and comes down on its stretch when the crack runs out", () => {
+    const ground = new TestGround({ first: 30, second: 0 });
+    const exposure = new Exposure(ground, "04:00", staged());
+
+    exposure.play(5);
+    const quiet = exposure.hazards.warnings;
+    ground.put("first", 37.5);
+    exposure.play(1);
+    const cracking = { warnings: exposure.hazards.warnings, at: exposure.hazards.warningAt(38) };
+    ground.put("first", 42);
+    exposure.play(10);
+
+    expect(quiet).toEqual([]);
+    expect(cracking.warnings).toEqual([{ zone: "collapse", kind: "serac", began: 5, comes: 15 }]);
+    expect(cracking.at).toBe("serac");
+    expect(ground.knocks).toEqual([{ climber: "first", step: 15 }]);
+    expect(exposure.hazards.strikes).toEqual([
+      {
+        zone: "collapse",
+        kind: "serac",
+        step: 15,
+        timeOfDay: 4 * HOUR + 8,
+        climbers: ["first"],
+        killed: [],
+        training: true,
+      },
+    ]);
+  });
+
+  it("cracks only as one of the climbers it's staged for comes near, when it names them (#212)", () => {
+    const ground = new TestGround({ first: 38, second: 0 });
+    const exposure = new Exposure(ground, "04:00", {
+      ...staged(),
+      events: [{ ...STAGED, trainees: ["second"] }],
+    });
+
+    exposure.play(3);
+    const ahead = exposure.hazards.warnings;
+    ground.put("second", 37.5);
+    exposure.play(1);
+
+    expect(ahead).toEqual([]);
+    expect(exposure.hazards.warnings).toMatchObject([{ zone: "collapse", began: 3 }]);
+  });
+
+  it("spares a climber who stops short of it, or backs off, and comes down all the same", () => {
+    const ground = new TestGround({ first: 38, second: 0 });
+    const exposure = new Exposure(ground, "04:00", staged());
+
+    exposure.play(1);
+    ground.put("first", 35);
+    exposure.play(10);
+
+    expect(ground.knocks).toEqual([]);
+    expect(exposure.hazards.strikes).toMatchObject([{ zone: "collapse", climbers: [] }]);
+  });
+
+  it("goes once: a climber coming back past it later sets nothing off", () => {
+    const ground = new TestGround({ first: 38, second: 0 });
+    const exposure = new Exposure(ground, "04:00", staged());
+
+    exposure.play(20);
+    ground.put("first", 44);
+    exposure.play(40);
+
+    expect(exposure.hazards.strikes).toHaveLength(1);
+    expect(exposure.hazards.warnings).toEqual([]);
+  });
+
+  it("draws nothing to go: the zones' chances come out as they would without it", () => {
+    const ground = () => new TestGround({ first: 25, second: 39 });
+    const without = new Exposure(ground(), "13:00", under(SERAC)).play(400);
+    const withIt = new Exposure(ground(), "13:00", staged([SERAC])).play(400);
+
+    const zones = (exposure: Exposure) =>
+      exposure.hazards.strikes.filter(({ zone }) => zone === "serac");
+    expect(zones(withIt)).toEqual(zones(without));
+    expect(withIt.hazards.strikes.some(({ zone }) => zone === "collapse")).toBe(true);
+  });
+
+  it("goes on from a save as it would have, its crack and its strike kept", () => {
+    const ground = () => new TestGround({ first: 38, second: 0 });
+    const unbroken = new Exposure(ground(), "04:00", staged()).play(30);
+    const broken = new Exposure(ground(), "04:00", staged()).play(5);
+    const clock = new MountainClock(COMPRESSION);
+    const hazards = new ObjectiveHazards(SETTINGS, clock, ground());
+    const resumed = Expedition.resume(broken.expedition.save(), [clock, hazards]);
+    for (let step = 5; step < 30; step += 1) {
+      resumed.advance();
+    }
+
+    expect(hazards.events).toEqual([STAGED]);
+    expect(resumed.save()).toEqual(unbroken.expedition.save());
+  });
+
+  it("goes on from a save of a build before training events, with none", () => {
+    const exposure = new Exposure(new TestGround({ first: 38 }), "04:00", under(SERAC));
+    const save = exposure.expedition.save();
+
+    expect(save.rules[ObjectiveHazards.NAME]).not.toHaveProperty("events");
+    expect(exposure.hazards.events).toEqual([]);
+  });
+
+  it("refuses an event that isn't a stretch, or a hazard it doesn't know", () => {
+    const backwards = { ...STAGED, from: 48, to: 40 };
+    expect(() => ObjectiveHazards.start({ ...staged(), events: [backwards] })).toThrow(RangeError);
+    const flood = { ...STAGED, kind: "flood" } as unknown as HazardEvent;
+    expect(() => ObjectiveHazards.start({ ...staged(), events: [flood] })).toThrow(RangeError);
+  });
+});
+
+describe("ObjectiveHazards: staged between steps, by the god mode (#245)", () => {
+  const OVER_THEM: HazardEvent = { id: "god-serac-1", kind: "serac", from: 38, to: 42, lead: 3 };
+
+  it("stages a collapse as a scenario does: it cracks with a climber on it, and comes down on its stretch", () => {
+    const ground = new TestGround({ first: 40, second: 0 });
+    const exposure = new Exposure(ground, "04:00", under(SLOPE));
+    exposure.play(3);
+
+    exposure.hazards.stageEvent(OVER_THEM);
+    exposure.play(1);
+    const cracking = exposure.hazards.warnings;
+    exposure.play(10);
+
+    expect(exposure.hazards.events).toEqual([OVER_THEM]);
+    expect(cracking).toEqual([{ zone: "god-serac-1", kind: "serac", began: 3, comes: 13 }]);
+    expect(ground.knocks).toEqual([{ climber: "first", step: 13 }]);
+    expect(exposure.hazards.strikes).toMatchObject([
+      { zone: "god-serac-1", climbers: ["first"], training: true },
+    ]);
+  });
+
+  it("keeps the seed's events beside it, and takes the place of one of the same stretch's id", () => {
+    const seeds: HazardEvent = { id: "serac-collapse", kind: "serac", from: 80, to: 88, lead: 3 };
+    const exposure = new Exposure(new TestGround({ first: 0 }), "04:00", {
+      ...under(SLOPE),
+      events: [seeds],
+    });
+
+    exposure.hazards.stageEvent(OVER_THEM);
+    exposure.hazards.stageEvent({ ...OVER_THEM, from: 60, to: 64 });
+
+    expect(exposure.hazards.events).toEqual([seeds, { ...OVER_THEM, from: 60, to: 64 }]);
+  });
+
+  it("changes the weather between steps, and a save keeps it", () => {
+    const exposure = new Exposure(new TestGround({ first: 0 }), "04:00", under(SLOPE));
+
+    exposure.hazards.changeWeather("snow");
+
+    expect(exposure.hazards.weather).toBe("snow");
+    expect(exposure.expedition.save().rules[ObjectiveHazards.NAME]).toMatchObject({
+      weather: "snow",
+    });
+  });
+
+  it("refuses an event that isn't a stretch, and a weather it doesn't know", () => {
+    const exposure = new Exposure(new TestGround({ first: 0 }), "04:00", under(SLOPE));
+
+    expect(() => {
+      exposure.hazards.stageEvent({ ...OVER_THEM, from: 42, to: 38 });
+    }).toThrow(RangeError);
+    expect(() => {
+      exposure.hazards.changeWeather("fog" as HazardWeather);
+    }).toThrow(RangeError);
   });
 });

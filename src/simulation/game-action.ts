@@ -17,6 +17,13 @@ export interface Walk extends ClimberAction {
   readonly direction: Vertical | Horizontal | `${Vertical}-${Horizontal}` | "stop";
 }
 
+/** Turns to face out of the slope, toward the viewer, standing (#235): the first push back the
+ * way a climber came, which the next `walk` turns into a walk, side-on again. */
+export interface Turn extends ClimberAction {
+  readonly kind: "turn";
+  readonly toward: "viewer";
+}
+
 /** Sets the walking pace, until another `pace` says otherwise. */
 export interface Pace extends ClimberAction {
   readonly kind: "pace";
@@ -41,12 +48,35 @@ export interface Jumar extends ClimberAction {
   readonly held: boolean;
 }
 
+/** Hauls a partner who hangs on the rope below up to the edge, while held, or lets go (#209);
+ * and, held by a casualty, helps them as a rescuer does (#241): first aid, the anchor of a rescue
+ * line, the haul up it, onto the back and off it (docs/conventions/slope-physics.md → Rescue). */
+export interface Haul extends ClimberAction {
+  readonly kind: "haul";
+  readonly held: boolean;
+}
+
 /** Places the ice axe or the crampons at a point on the slope, in metres. */
 export interface Tool extends ClimberAction {
   readonly kind: "tool";
   readonly tool: "ice-axe" | "crampons";
   readonly x: number;
   readonly y: number;
+}
+
+/** In a camp: takes one of an item from its store into the pack, or leaves one there: a jumar, a
+ * second ice tool, a litre of water, a bar of food, a bottle of oxygen, a first-aid kit or a
+ * rescue kit (`Packs`). */
+export interface PackChange extends ClimberAction {
+  readonly kind: "pack";
+  readonly item: "jumar" | "ice-tool" | "water" | "food" | "oxygen" | "first-aid" | "rescue-kit";
+  readonly change: "take" | "leave";
+}
+
+/** Drinks from the water in the pack, or eats a bar of its food. */
+export interface UseItem extends ClimberAction {
+  readonly kind: "use";
+  readonly item: "water" | "food";
 }
 
 /** Turns the oxygen flow up or down a notch. */
@@ -67,9 +97,33 @@ export interface Radio extends ClimberAction {
   readonly phrase: string;
 }
 
-/** Sets up a tent where the climber stands, in camp. */
-export interface SetUpTent extends ClimberAction {
-  readonly kind: "set-up-tent";
+/** Works the satellite tracker a climber carries (#260): starts its tracking or stops it, sends a
+ * check-in to Base Camp, asks for a weather forecast (#272), or raises its SOS. */
+export interface Tracker extends ClimberAction {
+  readonly kind: "tracker";
+  readonly do: "track" | "stop" | "check-in" | "weather" | "sos";
+}
+
+/** Takes one of the devices they carry out into the hand (#271): the radio, the GPS watch on the
+ * wrist, turned up to be read, the weather meter or the tracker, in place of the one in it; or,
+ * with `none`, puts away the one they hold. */
+export interface DeviceInHand extends ClimberAction {
+  readonly kind: "device";
+  readonly device: "radio" | "gps" | "wind" | "tracker" | "none";
+}
+
+/** In a camp: goes into the tent at whose door the climber stands, or comes out of the one
+ * they're in (`Tents`). */
+export interface TentDoorway extends ClimberAction {
+  readonly kind: "tent";
+  readonly go: "in" | "out";
+}
+
+/** In a tent: takes up a chore, melting snow into the bottles, cooking a meal, a nap, a night's
+ * sleep or the camp's guitar, in place of the one in hand; or stops (`Tents`). */
+export interface TentChore extends ClimberAction {
+  readonly kind: "chore";
+  readonly chore: "melt" | "cook" | "nap" | "sleep" | "guitar" | "stop";
 }
 
 /**
@@ -78,10 +132,27 @@ export interface SetUpTent extends ClimberAction {
  * agent sends the same. Plain data, because replays and the room server keep and send them.
  */
 export type GameAction =
-  Walk | Pace | Clip | Unclip | Jumar | Tool | Oxygen | CheckSelf | Radio | SetUpTent;
+  | Walk
+  | Turn
+  | Pace
+  | Clip
+  | Unclip
+  | Jumar
+  | Haul
+  | Tool
+  | PackChange
+  | UseItem
+  | Oxygen
+  | CheckSelf
+  | Radio
+  | Tracker
+  | DeviceInHand
+  | TentDoorway
+  | TentChore;
 
 /**
- * A climber let go: stopped where they stand, at a steady pace, the jumar's slide let go. What a
+ * A climber let go: stopped where they stand, at a steady pace, the jumar's slide and any haul let
+ * go. What a
  * climber does when the releases of whoever steered them will never come: a room's player who
  * left, a climb alone resumed from a save made mid-stride (docs/conventions/room-server.md).
  */
@@ -94,6 +165,7 @@ export class LetGo {
       { kind: "walk", climber, direction: "stop" },
       { kind: "pace", climber, pace: "steady" },
       { kind: "jumar", climber, held: false },
+      { kind: "haul", climber, held: false },
     ];
   }
 }

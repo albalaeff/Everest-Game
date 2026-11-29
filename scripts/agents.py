@@ -1,10 +1,11 @@
 """What the session manager (scripts/agent_manager.py, #387) and the scripts its agents run
-share: its settings, how often the watcher looks (`WATCH_EVERY`, #445), the lock that says it
-runs, the labels it reads (`LABEL_FAMILIES`), which agent is talking, and where Claude Code
-compacts a conversation.
+share: the repository's one long-lived branch (`MAIN`, #300), its settings, how often the
+watcher looks (`WATCH_EVERY`, #445), the locks that say what runs, the labels it reads
+(`LABEL_FAMILIES`), which agent is talking, and where Claude Code compacts a conversation.
 
     agent-manager.toml   the manager's settings (`ManagerConfig`), the defaults when it's missing
-    .agent-runs/         its lock and each agent's log, on this machine only (gitignored)
+    .agent-runs/         each agent's log, on this machine only (gitignored); the main
+                         checkout's holds the locks too, for every worktree (#307)
 
 An agent is headless Claude Code in a worktree of its own, started for one issue with the
 model and effort the issue's labels ask for (`AgentPower`), in the turn its priority label
@@ -14,27 +15,60 @@ share of the window at which Claude Code compacts its conversation (`CompactShar
 the more its issue's `compact:*` label gives (#152); what it writes for after that is `NOTES`.
 While the manager holds its lock (`ManagerLock`), a session's watcher ends: the agents take
 the issues (CLAUDE.md → Sessions). A session's watcher holds one of its own (`WatchLock`,
-#597), so a second session on the machine takes no issue either.
+#597), so a second session on the machine takes no issue either; a wiki run with no manager,
+one of its own too (`WikiLock`, #295); and an agent's browser, the graphics card's, while its
+Chrome is open (`GpuLock`, scripts/devtools_mcp.py, #323). Each is a file in the main
+checkout's .agent-runs/, the same from any worktree of the repository (`main_checkout`,
+#307): a session's in the Claude app, which gives each session a worktree of its own, or an
+agent's. A process the manager starts, or the browser's, runs as a `Child`.
 """
 
 import os
 import re
+import signal
+import subprocess
 import sys
 import tomllib
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, fields
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
-from typing import IO, ClassVar
+from typing import IO, Any, ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
+# The one long-lived branch (GitHub flow, #300): each task branches from it and merges into it
+# by a PR, every merge into it is published, and every machine follows it while idle (#347).
+MAIN = "main"
 RUNS = ROOT / ".agent-runs"
 # What an agent writes in its worktree before Claude Code compacts its conversation, and gets
 # back after (scripts/handoff_due.py, #155): gitignored, as all of .agent-runs/ is.
 NOTES = Path(".agent-runs") / "notes.md"
+# The MCP servers an agent is given (#323), in the manager's checkout: its browser alone
+# (scripts/devtools_mcp.py), for agents only, so not the .mcp.json every session would load.
+AGENT_MCP = Path(".claude") / "agent-mcp.json"
 # Seconds between the watcher's looks at GitHub (#445): a session's, and the manager's unless
 # agent-manager.toml says otherwise (`ManagerConfig.watch_every_seconds`).
 WATCH_EVERY = 2 * 60
+Run = Callable[..., subprocess.CompletedProcess[str]]
+
+
+def main_checkout(run: Run = subprocess.run, root: Path = ROOT) -> Path:
+    """The repository's main checkout, from it or from any of its worktrees (a Claude app
+    session's, an agent's): the folder of the Git directory they share. `root` itself where
+    there's no Git, or no repository."""
+    try:
+        found = run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=root,
+        )
+    except OSError:  # no Git
+        return root
+    if found.returncode != 0:
+        return root
+    return Path(found.stdout.strip()).parent
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,6 +309,15 @@ class ManagerConfig:
         """An agent's power when its issue has no label for it."""
         return AgentPower(self.default_model, self.default_effort)
 
+    def with_power(self, model: str | None = None, effort: str | None = None) -> ManagerConfig:
+        """These settings with the agents' power changed where given: a wiki run's
+        `--model` and `--effort` (#295). ValueError for one Claude Code doesn't name."""
+        return replace(
+            self,
+            default_model=model or self.default_model,
+            default_effort=effort or self.default_effort,
+        )
+
     @property
     def compaction(self) -> CompactShare:
         """Where Claude Code compacts an agent's conversation."""
@@ -286,15 +329,22 @@ class ManagerConfig:
 
 
 class RunLock:
-    """Held by a running process: an operating-system lock on a file in .agent-runs/, so one
-    that died holds nothing. The file says who holds it (`who`: its pid, and what a kind of
-    lock adds), and since when."""
+    """Held by a running process: an operating-system lock on a file in the main checkout's
+    .agent-runs/, so that it holds in every worktree of the repository (#307), and one that
+    died holds nothing. The file says who holds it (`who`: its pid, and what a kind of lock
+    adds), the checkout it runs in, and since when."""
 
+    NAME: ClassVar[str]  # its file's, in .agent-runs/
     AT: ClassVar[int] = 1 << 20  # Windows locks bytes: one far past the text, which stays readable
 
-    def __init__(self, path: Path, who: str | None = None) -> None:
-        self.path = path
-        self.who = who or f"pid {os.getpid()}"
+    def __init__(
+        self, path: Path | None = None, who: str | None = None, checkout: Path = ROOT
+    ) -> None:
+        """For a process in `checkout`; its file `path`, by default the one in the main
+        checkout of `checkout`'s repository."""
+        self.path = path or main_checkout(root=checkout) / RUNS.name / self.NAME
+        holder = who or f"pid {os.getpid()}"
+        self.who = f"{holder}, in {checkout}"
         self._file: IO[bytes] | None = None
 
     def acquire(self, since: datetime) -> bool:
@@ -319,8 +369,8 @@ class RunLock:
         self.path.unlink(missing_ok=True)
 
     def holder(self) -> str | None:
-        """What the process holding it wrote ("pid 4242, since 2026-10-12 18:02"); None when
-        none does."""
+        """What the process holding it wrote ("pid 4242, in /srv/everest, since 2026-10-12
+        18:02"); None when none does."""
         if not self.path.exists():
             return None
         with self.path.open("a+b") as file:
@@ -360,27 +410,49 @@ class RunLock:
 class ManagerLock(RunLock):
     """The running manager's (#387). While it's held, a session's `scripts/github.py watch`
     ends, and no second manager starts: two of them, or a manager and a session, would both
-    start the same issue."""
+    start the same issue. That holds in every worktree of the repository (#307): a manager
+    in the main checkout ends a session's watcher in a worktree."""
 
-    def __init__(self, path: Path = RUNS / "manager.lock") -> None:
-        super().__init__(path)
+    NAME = "manager.lock"
+
+
+class WikiLock(RunLock):
+    """A wiki run's, `scripts/agent_manager.py wiki` (#295). While it's held, a second one on
+    the machine says so and ends, rather than start a second agent in the wiki's worktree,
+    `<worktree_dir>/wiki`: the same one from the main checkout as from a worktree beside it
+    (#307)."""
+
+    NAME = "wiki.lock"
+
+
+class GpuLock(RunLock):
+    """An agent's browser's, while its Chrome is open (scripts/devtools_mcp.py, #323): the
+    graphics card's. A frame's time means something only while no other Chrome draws on the
+    card, and an agent's page draws whether it measures or not; so a second agent's browser
+    waits for it, in whichever worktree of the repository it runs (#307)."""
+
+    NAME = "gpu.lock"
 
 
 class WatchLock(RunLock):
     """A session's watcher's (#597). While it's held, a second session's watcher on this
-    machine ends: two sessions as one login would both start the same new issue. The file
-    names the session too (Claude Code's `CLAUDE_CODE_SESSION_ID`, in the environment of
-    the commands it runs), so that `handoffs` in that session tells its own watcher from
-    another session's (`another`)."""
+    machine ends, whichever worktree of the repository it runs in (#307): two sessions as
+    one login would both start the same new issue. The file names the session too (Claude
+    Code's `CLAUDE_CODE_SESSION_ID`, in the environment of the commands it runs), so that
+    `handoffs` in that session tells its own watcher from another session's (`another`)."""
 
+    NAME = "watch.lock"
     SESSION: ClassVar[str] = "CLAUDE_CODE_SESSION_ID"
 
     def __init__(
-        self, path: Path = RUNS / "watch.lock", env: Mapping[str, str] = os.environ
+        self,
+        path: Path | None = None,
+        env: Mapping[str, str] = os.environ,
+        checkout: Path = ROOT,
     ) -> None:
         self.session = env.get(self.SESSION, "")
         who = f"pid {os.getpid()}, session {self.session}" if self.session else None
-        super().__init__(path, who)
+        super().__init__(path, who, checkout)
 
     def another(self) -> str | None:
         """What another session's watcher holding it wrote; None when nobody holds it, or
@@ -389,3 +461,33 @@ class WatchLock(RunLock):
         if held is None or (self.session and f"session {self.session}" in held):
             return None
         return held
+
+
+class Child:
+    """A child process in a process group of its own: Ctrl+C in the manager's console then
+    reaches only the manager, which stops the child with everything it started."""
+
+    @staticmethod
+    def options() -> dict[str, Any]:
+        if sys.platform == "win32":
+            return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        return {"start_new_session": True}
+
+    @staticmethod
+    def stop(process: subprocess.Popen[Any]) -> None:
+        if process.poll() is not None:
+            return
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                capture_output=True,
+                check=False,
+            )
+        else:
+            os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            if sys.platform != "win32":
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()

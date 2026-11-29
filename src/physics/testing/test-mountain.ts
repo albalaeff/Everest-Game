@@ -1,4 +1,3 @@
-import { SimulationClock } from "../../simulation";
 import type { Scenario } from "../../simulation";
 import type { SectionAltitude } from "../section-scale";
 import { SlopePhysics } from "../slope-physics";
@@ -20,19 +19,28 @@ import type { Pair } from "../terrain";
  * knowledge base (docs/conventions/slope-physics.md). Only tests import it.
  */
 export class TestMountain {
+  /** A chance a metre that makes every step slip, however short. */
+  static readonly SURE = 1e9;
   /** The altitude of every test mountain's foot. A layout is drawn at life size unless it says
    * otherwise: a climber's altitude is this and their height on the picture. */
   static readonly FOOT = 5000;
-  /** Friction 0.4 holds a slide on ground up to about 22°, and footing goes past 25°: two whole
-   * footings a second on 45°, so a slip comes at once there. A whole stride walks the flat at the
-   * fastest walk, 1 m/s, on all its power; down a gentle slope at it on less, and up one slower;
-   * past 45°, each metre of height costs the same. Footing comes back only standing still, a
-   * whole of it a second; there's no ice, and no ladder bounces, unless a test lays them; and no
-   * landing kills, unless a test says so. */
+  /** Friction 0.4 holds a slide on ground up to about 22°, and slips come past 25°: on 45° every
+   * step slips. A whole stride walks the flat at the fastest walk, 1 m/s, on all its power; down a
+   * gentle slope at it on less, and up one slower; past 45°, each metre of height costs the same.
+   * A metre down a wall's ladder costs three quarters of a metre up it, so a whole stride comes
+   * down at its footing's speed on all its power, as fast as before #256 on any lesser stride.
+   * A ladder's rungs slip a twentieth of the time a metre; there's no ice, and no ladder bounces,
+   * unless a test lays them; and no landing kills, unless a test says so. A clip goes on at once,
+   * standing still never slips, and nobody passing anyone jolts them (#197), unless a test says
+   * so. No landing hurts, unless a test says so (#241): then every hard one does, a leg on ground
+   * a climber could stand on and an arm on a face; a rescue's anchor takes 4 s, a tourniquet 1,
+   * a splint 3 and a wrap 2, a lift 1, a whole stride hauls a casualty up a rescue line at
+   * 0.5 m/s, and a rescuer carries one at half their stride. */
   static readonly SETTINGS: SlopeSettings = {
     gravity: 9.8,
     friction: 0.4,
     cowstail: 0.8,
+    clip: 0,
     walkingCost: [
       [-1, 2],
       [-0.1, 0.5],
@@ -43,76 +51,111 @@ export class TestMountain {
     steepest: 60,
     walkingPower: 1,
     fastestWalk: 1,
+    pace: 1,
     uphillCostShare: 1,
-    footingLoss: [
-      [-45, 2],
+    slipChance: [
+      [-45, TestMountain.SURE],
       [-25, 0],
       [25, 0],
-      [45, 2],
+      [45, TestMountain.SURE],
     ],
     ladderSpeed: [
       [-90, 0.4],
       [0, 0.5],
       [90, 0.3],
     ],
-    ladderFootingLoss: [[0, 0.05]],
+    ladderDownCost: 0.75,
+    ladderSlipChance: [[0, 0.05]],
     footing: {
-      still: 1,
-      moving: 0,
       ice: 0,
       iceSteep: 0,
       iceFriction: 0.1,
-      bounce: { excite: 0, damp: 1, loss: 0 },
-      afterSlip: 0.5,
+      bounce: { excite: 0, damp: 1, slip: 0, held: 0.5 },
+      crampon: { looseAfter: 2, loose: 0.3, refit: 1 },
+      still: { steepness: 30, frontPoints: 0, bounce: 0, bounceFrom: 1 },
+      braced: 0.5,
+      passing: { near: 1, slip: 0 },
     },
     lethalLanding: 1000,
     climbBack: 0.5,
+    rappel: 1,
+    ladderBreak: { creak: 1, reset: 10, overload: 0 },
+    haul: { speed: 0.5, reach: 3 },
     knock: 3,
     arrestSpeed: 5,
     axeReach: 1.5,
+    iceClimb: {
+      speed: 0.5,
+      oneTool: 0.5,
+      reach: 2.2,
+      lockOff: 1.4,
+      stretch: 2,
+      snap: 0.6,
+      overLip: 0.5,
+      slip: 0,
+      oneToolSlip: 4,
+      poor: 5,
+      swingSlip: 0,
+      hang: 0.5,
+    },
+    injury: {
+      sprain: 1000,
+      fracture: 1000,
+      open: 1000,
+      unhurt: { soft: 0, hard: 0 },
+      leg: { flat: 1, steep: 0 },
+      sore: 0.5,
+      wrapped: 0.8,
+    },
+    rescue: {
+      reach: 1.5,
+      anchor: 4,
+      aid: { tourniquet: 1, splint: 3, wrap: 2 },
+      haul: 0.5,
+      lift: 1,
+      carry: 0.5,
+    },
   };
   /** Nobody ever slips. */
   static readonly CALM: SlopeSettings = {
     ...TestMountain.SETTINGS,
-    footingLoss: [[0, 0]],
-    ladderFootingLoss: [[0, 0]],
+    slipChance: [[0, 0]],
+    ladderSlipChance: [[0, 0]],
   };
-  /** Every step taken on any ground, or on a ladder, takes all of a climber's footing: a slip. */
+  /** Every step taken on any ground, or on a ladder, slips. */
   static readonly HARSH: SlopeSettings = {
     ...TestMountain.SETTINGS,
-    footingLoss: [[0, SimulationClock.STEPS_PER_SECOND]],
-    ladderFootingLoss: [[0, SimulationClock.STEPS_PER_SECOND]],
+    slipChance: [[0, TestMountain.SURE]],
+    ladderSlipChance: [[0, TestMountain.SURE]],
   };
-  /** A slip now and then on steep ground: after about 13 seconds of walking a 40° slope. */
+  /** A slip now and then on steep ground: about one in 13 m of a 40° slope. */
   static readonly FIRM: SlopeSettings = {
     ...TestMountain.CALM,
-    footingLoss: [
+    slipChance: [
       [-45, 0.1],
       [-25, 0],
       [25, 0],
       [45, 0.1],
     ],
   };
-  /** Nobody slips but on a ladder, where a second on it takes all of a climber's footing. */
+  /** Nobody slips but on a ladder, where every step slips. */
   static readonly ICY_LADDERS: SlopeSettings = {
     ...TestMountain.CALM,
-    ladderFootingLoss: [[0, 1]],
+    ladderSlipChance: [[0, TestMountain.SURE]],
   };
-  /** Snow costs nothing, but each second on blue ice takes half of a climber's footing on the
-   * level at a whole stride, and a moving climber gets back a fifth of it at a steady pace's
-   * sureness: on ice, a steady climber slips after a few seconds and one at three times the
-   * sureness doesn't. A ladder across bounces as it's walked; and a landing faster than 12 m/s,
-   * a drop of about 7 m, kills. */
+  /** Snow never slips, but a metre of blue ice on the level does one time in five at a steady
+   * pace, and one in two on a slope of 30°: a steady climber slips within a few metres of it,
+   * and one twenty times as sure-footed seldom does. A ladder across bounces as it's walked, each
+   * unit of it adding a tenth to a metre's chance; and a landing faster than 12 m/s, a drop of
+   * about 7 m, kills. */
   static readonly SLIPPERY: SlopeSettings = {
     ...TestMountain.CALM,
     footing: {
-      still: 1,
-      moving: 0.2,
-      ice: 0.5,
-      iceSteep: 2,
+      ...TestMountain.CALM.footing,
+      ice: 0.2,
+      iceSteep: 3,
       iceFriction: 0.05,
-      bounce: { excite: 0.5, damp: 1, loss: 0.15 },
-      afterSlip: 0.5,
+      bounce: { excite: 0.5, damp: 1, slip: 0.1, held: 0.5 },
     },
     lethalLanding: 12,
   };

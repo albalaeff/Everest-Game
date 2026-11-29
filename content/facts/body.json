@@ -559,7 +559,10 @@
       "status": "source only",
       "versions": [
         {
-          "range": { "min": 15, "max": 18 },
+          "range": {
+            "min": 15,
+            "max": 18
+          },
           "unit": "mL O₂/kg/min",
           "note": "18 in men and 15 in women, which ageing brings at 80–85 years.",
           "source": {
@@ -725,9 +728,9 @@
     {
       "id": "body.rest-step-footing",
       "kind": "coefficient",
-      "claim": "How sure-footed the rest step leaves a climber, against the steady pace (#190): slow, deliberate steps, each foot placed, get back more of the footing ice and a bouncing ladder take. Fitted so that the rest step crosses blue ice and a long ladder that the steady pace slips on.",
+      "claim": "How sure-footed the rest step leaves a climber, against the steady pace (#208): with slow, deliberate steps, each foot placed, their chance of slipping on blue ice, a ladder or steep snow is divided by it. Fitted so that the rest step crosses the Icefall's ice and long ladders slipping a few times less often than the steady pace.",
       "status": "source only",
-      "value": 1.6,
+      "value": 4,
       "unit": "1",
       "fitted_to": ["route.icefall-lessons", "route.icefall-ladders-lashed"],
       "fitted": "2026-11-08"
@@ -735,9 +738,9 @@
     {
       "id": "body.faster-footing",
       "kind": "coefficient",
-      "claim": "How sure-footed the faster pace leaves a climber, against the steady pace (#190): hurried steps get back little of what ice and a bouncing ladder take. Fitted so that hurrying across blue ice or a long ladder slips in a few seconds.",
+      "claim": "How sure-footed the faster pace leaves a climber, against the steady pace (#208): with hurried steps, their chance of slipping on blue ice, a ladder or steep snow is divided by it, several times what it would be.",
       "status": "source only",
-      "value": 0.6,
+      "value": 0.35,
       "unit": "1",
       "fitted_to": ["route.icefall-lessons", "route.icefall-ladders-lashed"],
       "fitted": "2026-11-08"
@@ -745,9 +748,9 @@
     {
       "id": "body.tired-footing",
       "kind": "coefficient",
-      "claim": "How sure-footed a tired climber is, against a fresh one at the same pace (#190): tiredness makes the steps sloppy, and sloppy steps slip.",
+      "claim": "How sure-footed a tired climber is, against a rested one (#208): sloppy steps, their chance of slipping divided by it.",
       "status": "source only",
-      "value": 0.85,
+      "value": 0.7,
       "unit": "1",
       "fitted_to": ["route.icefall-lessons"],
       "fitted": "2026-11-08"
@@ -755,11 +758,21 @@
     {
       "id": "body.profoundly-tired-footing",
       "kind": "coefficient",
-      "claim": "How sure-footed a profoundly tired climber is, against a fresh one at the same pace (#190).",
+      "claim": "How sure-footed a profoundly tired climber is, against a rested one (#208): stumbling, their chance of slipping divided by it.",
       "status": "source only",
-      "value": 0.7,
+      "value": 0.5,
       "unit": "1",
       "fitted_to": ["route.icefall-lessons"],
+      "fitted": "2026-11-08"
+    },
+    {
+      "id": "body.unchecked-water",
+      "kind": "coefficient",
+      "claim": "The litres of water a climber who didn't fill their bottles before setting off is short of from the start (#196): what two one-litre bottles would have given them on the way, less what they drank at Base Camp. Thirst comes sooner, and it tires them faster (body.dehydration-threshold).",
+      "status": "source only",
+      "value": 1,
+      "unit": "L",
+      "fitted_to": ["route.icefall-kit", "body.water-loss", "body.dehydration-threshold"],
       "fitted": "2026-11-08"
     },
     {
@@ -784,10 +797,7 @@
       "status": "source only",
       "value": 0.5,
       "unit": "1",
-      "fitted_to": [
-        "time.summit-to-south-col",
-        "time.warning-signs"
-      ],
+      "fitted_to": ["time.summit-to-south-col", "time.warning-signs"],
       "fitted": "2026-11-04"
     },
     {
@@ -812,10 +822,7 @@
       "status": "source only",
       "value": 0.5,
       "unit": "1",
-      "fitted_to": [
-        "time.south-col-departure",
-        "time.summit-hour-survivors"
-      ],
+      "fitted_to": ["time.south-col-departure", "time.summit-hour-survivors"],
       "fitted": "2026-11-04"
     },
     {
@@ -841,11 +848,7 @@
       "status": "source only",
       "value": 10,
       "unit": "h",
-      "fitted_to": [
-        "time.south-col-stay",
-        "route.south-col-altitude",
-        "medicine.death-zone"
-      ],
+      "fitted_to": ["time.south-col-stay", "route.south-col-altitude", "medicine.death-zone"],
       "fitted": "2026-11-04"
     },
     {
@@ -855,10 +858,7 @@
       "status": "source only",
       "value": 10,
       "unit": "%/%",
-      "fitted_to": [
-        "body.dehydration-threshold",
-        "body.dehydration-effect"
-      ],
+      "fitted_to": ["body.dehydration-threshold", "body.dehydration-effect"],
       "fitted": "2026-11-04"
     },
     {
@@ -868,9 +868,7 @@
       "status": "source only",
       "value": 18,
       "unit": "h",
-      "fitted_to": [
-        "body.acute-sleep-loss"
-      ],
+      "fitted_to": ["body.acute-sleep-loss"],
       "fitted": "2026-11-04"
     },
     {
@@ -880,10 +878,7 @@
       "status": "source only",
       "value": 17,
       "unit": "%/day",
-      "fitted_to": [
-        "body.carbohydrate-effect",
-        "body.energy-expenditure"
-      ],
+      "fitted_to": ["body.carbohydrate-effect", "body.energy-expenditure"],
       "fitted": "2026-11-04"
     },
     {
@@ -893,10 +888,7 @@
       "status": "source only",
       "value": 0.4,
       "unit": "day",
-      "fitted_to": [
-        "body.energy-intake-share",
-        "body.energy-expenditure"
-      ],
+      "fitted_to": ["body.energy-intake-share", "body.energy-expenditure"],
       "fitted": "2026-11-04"
     },
     {
@@ -914,9 +906,7 @@
       "id": "body.summit-saturation",
       "kind": "question",
       "question": "What is a climber's SpO2 above the Balcony without oxygen, on the South Summit and the summit? The model holds the Balcony's 50% up to the summit.",
-      "about": [
-        "body.saturation-balcony"
-      ]
+      "about": ["body.saturation-balcony"]
     },
     {
       "id": "body.pace-effort",
@@ -945,10 +935,7 @@
       "id": "body.death-zone-rest",
       "kind": "question",
       "question": "Does a climber resting above 8,000 m without oxygen grow weaker even at rest, and how fast? The model only stops their recovery there.",
-      "about": [
-        "medicine.death-zone",
-        "body.recovery-hours"
-      ]
+      "about": ["medicine.death-zone", "body.recovery-hours"]
     },
     {
       "id": "body.descent-effort",
@@ -965,10 +952,7 @@
       "id": "body.hunger",
       "kind": "question",
       "question": "How much does a day of eating too little at altitude cost a climber's endurance, and when do they feel it? The model's numbers come from one study of carbohydrate.",
-      "about": [
-        "body.hunger-cost",
-        "body.hungry-after"
-      ]
+      "about": ["body.hunger-cost", "body.hungry-after"]
     },
     {
       "id": "body.fitness",
@@ -979,6 +963,304 @@
         "body.vo2max-estimate-activity",
         "body.independence-vo2max",
         "body.steady-endurance"
+      ]
+    },
+    {
+      "id": "body.sleep-restores",
+      "kind": "coefficient",
+      "claim": "The hours awake that an hour's sleep takes off. Six hours of sleep in a day is where sleep loss begins (body.acute-sleep-loss), so six hours' sleep clear the eighteen awake that go with them (body.sleepy-after): three for one.",
+      "status": "source only",
+      "value": 3,
+      "unit": "h/h",
+      "fitted_to": ["body.acute-sleep-loss"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "body.thigh-length",
+      "kind": "fact",
+      "claim": "A man's thigh, from the hip to the knee, is about this long.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 409,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: the thigh link, the height between the trochanterion and the lateral femoral epicondyle standing, 40.93 cm (D29, p. 290).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.shin-length",
+      "kind": "fact",
+      "claim": "A man's shin, from the knee to the ankle, is about this long.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 419,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: the calf link, the height between the lateral femoral epicondyle and the lateral malleolus standing, 41.88 cm (D6, p. 244).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.ankle-height",
+      "kind": "fact",
+      "claim": "A man's ankle, the knob on the outside of it, is about this high off the floor, standing.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 73,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: lateral malleolus height, 7.29 cm (p. 162).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.foot-length",
+      "kind": "fact",
+      "claim": "A man's foot is about this long, from the back of the heel to the toes' tip.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 271,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: foot length, 27.12 cm (p. 116).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.ball-of-foot-length",
+      "kind": "fact",
+      "claim": "The ball of a man's foot, the big toe's joint, is about this far from the back of the heel.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 201,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: ball of foot length, 20.09 cm (p. 58).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.foot-breadth",
+      "kind": "fact",
+      "claim": "A man's foot is about this wide.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 102,
+          "unit": "mm",
+          "note": "The men's mean of the US Army's 4,082 men measured in 2012: foot breadth, horizontal, 10.19 cm (p. 114).",
+          "source": {
+            "title": "Gordon et al.: 2012 Anthropometric Survey of U.S. Army Personnel: Methods and Summary Statistics (NATICK/TR-15/007)",
+            "url": "https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-flexion",
+      "kind": "fact",
+      "claim": "A healthy man's hip bends forward about this far, the thigh toward the chest.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 130,
+          "unit": "°",
+          "note": "Men aged 20–44, measured passively with a goniometer by physical therapists: 130.4 (95% interval 129.0–131.8).",
+          "source": {
+            "title": "CDC: Joint Range of Motion Study → Reference Values for Normal Joint Range of Motion, ages 20–44",
+            "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-extension",
+      "kind": "fact",
+      "claim": "A healthy man's hip bends back about this far, the thigh behind the body.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 17,
+          "unit": "°",
+          "note": "Men aged 20–44, measured passively with a goniometer: 17.4 (16.3–18.5).",
+          "source": {
+            "title": "CDC: Joint Range of Motion Study → Reference Values for Normal Joint Range of Motion, ages 20–44",
+            "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.knee-flexion",
+      "kind": "fact",
+      "claim": "A healthy man's knee bends about this far.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 138,
+          "unit": "°",
+          "note": "Men aged 20–44, measured passively with a goniometer: 137.7 (136.5–138.9).",
+          "source": {
+            "title": "CDC: Joint Range of Motion Study → Reference Values for Normal Joint Range of Motion, ages 20–44",
+            "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.ankle-dorsiflexion",
+      "kind": "fact",
+      "claim": "A healthy man's ankle flexes up about this far, the toes toward the shin.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 13,
+          "unit": "°",
+          "note": "Men aged 20–44, measured passively with a goniometer: 12.7 (11.6–13.8).",
+          "source": {
+            "title": "CDC: Joint Range of Motion Study → Reference Values for Normal Joint Range of Motion, ages 20–44",
+            "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.ankle-plantarflexion",
+      "kind": "fact",
+      "claim": "A healthy man's ankle points about this far, the toes away from the shin.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 55,
+          "unit": "°",
+          "note": "Men aged 20–44, measured passively with a goniometer: 54.6 (53.2–56.0).",
+          "source": {
+            "title": "CDC: Joint Range of Motion Study → Reference Values for Normal Joint Range of Motion, ages 20–44",
+            "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-abduction",
+      "kind": "fact",
+      "claim": "A healthy man's hip swings his thigh out to the side about this far.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 38.5,
+          "unit": "°",
+          "note": "105 hips of healthy men aged 30–40 from Göteborg, measured passively with a goniometer as the AAOS handbook describes, supine: abduction 38.8 (SD 7.0) right, 38.4 (7.3) left; mean 38.5.",
+          "source": {
+            "title": "Roaas & Andersson: Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age (Acta Orthopaedica Scandinavica 53:205–208, 1982) → Table 1",
+            "url": "https://actaorthop.org/actao/article/download/28654/33535/82106"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-adduction",
+      "kind": "fact",
+      "claim": "A healthy man's hip swings his thigh in across the other about this far.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 30.5,
+          "unit": "°",
+          "note": "105 hips of healthy men aged 30–40 from Göteborg, measured passively with a goniometer as the AAOS handbook describes, supine: adduction 30.5 (SD 7.3) on each side.",
+          "source": {
+            "title": "Roaas & Andersson: Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age (Acta Orthopaedica Scandinavica 53:205–208, 1982) → Table 1",
+            "url": "https://actaorthop.org/actao/article/download/28654/33535/82106"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-internal-rotation",
+      "kind": "fact",
+      "claim": "A healthy man's hip turns his thigh in about this far.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 32.5,
+          "unit": "°",
+          "note": "105 hips of healthy men aged 30–40 from Göteborg, measured passively with a goniometer as the AAOS handbook describes, prone with the knee bent: internal rotation 32.6 (SD 8.2) right, 32.5 (8.2) left.",
+          "source": {
+            "title": "Roaas & Andersson: Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age (Acta Orthopaedica Scandinavica 53:205–208, 1982) → Table 1",
+            "url": "https://actaorthop.org/actao/article/download/28654/33535/82106"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.hip-external-rotation",
+      "kind": "fact",
+      "claim": "A healthy man's hip turns his thigh out about this far.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 44,
+          "unit": "°",
+          "note": "Boone & Azen's men aged 20–54, as the same table compares: external rotation 44.2 (SD 4.8). The table's own men, 30–40, turned out 33.6 (6.8), and the AAOS handbook gives 48: the measurements differ with the method.",
+          "source": {
+            "title": "Roaas & Andersson: Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age (Acta Orthopaedica Scandinavica 53:205–208, 1982) → Table 1",
+            "url": "https://actaorthop.org/actao/article/download/28654/33535/82106"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "body.knee-hyperextension",
+      "kind": "fact",
+      "claim": "A healthy man's knee straightens about this far past straight.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1.6,
+          "unit": "°",
+          "note": "90 knees of healthy men aged 30–40 from Göteborg, measured passively with a goniometer as the AAOS handbook describes, supine: extension -1.6 (SD 2.8) right, -1.7 (3.0) left, hyperextension recorded as minus degrees.",
+          "source": {
+            "title": "Roaas & Andersson: Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age (Acta Orthopaedica Scandinavica 53:205–208, 1982) → Table 1",
+            "url": "https://actaorthop.org/actao/article/download/28654/33535/82106"
+          },
+          "checked": "2026-11-22"
+        }
       ]
     }
   ]

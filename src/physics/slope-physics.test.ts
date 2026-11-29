@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ActionLog, Expedition, HeadlessRunner, SimulationClock } from "../simulation";
+import { ActionLog, Expedition, HeadlessRunner } from "../simulation";
 import type { ClimberId, ExpeditionSave, GameAction } from "../simulation";
 import { SlopePhysics } from "./slope-physics";
 import type { RopeLayout, SlopeLayout, SlopeSettings } from "./slope-physics";
@@ -115,6 +115,106 @@ describe("SlopePhysics: walking", () => {
   });
 });
 
+describe("SlopePhysics: the turn to face the viewer (#235)", () => {
+  const turn = (climber: ClimberId): GameAction => ({ kind: "turn", climber, toward: "viewer" });
+
+  it("faces up the route to begin with, and the way last walked after", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    expect(climb.physics.climber("anna")).toMatchObject({ facing: 1, towardViewer: false });
+
+    climb.play(20, [walk("anna", "left")]);
+    expect(climb.physics.climber("anna")).toMatchObject({ facing: -1, towardViewer: false });
+    climb.play(20, [walk("anna", "stop")]);
+    expect(climb.physics.climber("anna").facing).toBe(-1);
+    climb.play(20, [walk("anna", "up-right")]);
+    expect(climb.physics.climber("anna").facing).toBe(1);
+  });
+
+  it("turns a climber on their feet to face the viewer, standing, and keeps the way they faced", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    climb.play(20, [walk("anna", "right")]);
+    const walking = climb.physics.climber("anna");
+
+    climb.play(20, [turn("anna")]);
+    const turned = climb.physics.climber("anna");
+
+    expect(turned).toMatchObject({ towardViewer: true, facing: 1, walking: "stop", moving: false });
+    expect(turned.x).toBeCloseTo(walking.x, 1);
+    climb.play(20);
+    expect(climb.physics.climber("anna").x).toBe(turned.x);
+  });
+
+  it("turns them side-on again with the next walk, the way it points, and they walk", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    climb.play(5, [turn("anna")]);
+    const from = climb.physics.climber("anna").x;
+
+    climb.play(20, [walk("anna", "left")]);
+
+    expect(climb.physics.climber("anna")).toMatchObject({ towardViewer: false, facing: -1 });
+    expect(climb.physics.climber("anna").x).toBeLessThan(from - 0.5);
+  });
+
+  it("stays turned through a stop, a clip and a held jumar: only a walk turns them back", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    climb.play(5, [turn("anna")]);
+
+    climb.play(5, [walk("anna", "stop"), clip("anna"), Climb.jumar("anna", true)]);
+
+    expect(climb.physics.climber("anna").towardViewer).toBe(true);
+  });
+
+  it("turns nobody on a ladder, nor falling: there a climber faces what holds them", () => {
+    // The crevasse of `TestMountain.CREVASSE`, from its edge 20 m along the ground to the other.
+    const bridge = { id: "bridge", from: 20, to: 83 };
+    const onLadder = new Climb(
+      TestMountain.CALM,
+      TestMountain.CREVASSE.layout([{ id: "anna", along: 19 }], [], [bridge]),
+    );
+    onLadder.play(80, [walk("anna", "right")]);
+    expect(onLadder.physics.climber("anna").ladder).toBe("bridge");
+    onLadder.play(5, [turn("anna")]);
+    expect(onLadder.physics.climber("anna")).toMatchObject({
+      towardViewer: false,
+      ladder: "bridge",
+    });
+
+    const falling = new Climb(
+      TestMountain.CALM,
+      alone(TestMountain.SLOPE, TestMountain.upTheSlope(20)),
+    );
+    falling.physics.knock("anna", falling.expedition.step);
+    falling.play(2, [turn("anna")]);
+    expect(falling.physics.climber("anna").towardViewer).toBe(false);
+  });
+
+  it("is knocked out of the turn by a fall", () => {
+    const climb = new Climb(
+      TestMountain.CALM,
+      alone(TestMountain.SLOPE, TestMountain.upTheSlope(20)),
+    );
+    climb.play(5, [turn("anna")]);
+
+    climb.physics.knock("anna", climb.expedition.step);
+
+    expect(climb.physics.climber("anna")).toMatchObject({ towardViewer: false, falling: true });
+  });
+
+  it("goes on from a save turned as they were, facing the way they faced", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    climb.play(20, [walk("anna", "left")]);
+    climb.play(5, [turn("anna")]);
+
+    const resumed = new Climb(
+      TestMountain.CALM,
+      JSON.parse(JSON.stringify(climb.expedition.save())) as ExpeditionSave,
+    );
+
+    expect(resumed.physics.climber("anna")).toMatchObject({ towardViewer: true, facing: -1 });
+    expect(resumed.physics.climber("anna")).toEqual(climb.physics.climber("anna"));
+  });
+});
+
 describe("SlopePhysics: the stride", () => {
   it("walks a climber at their stride's share of the speed, and not at all at nought", () => {
     const layout = TestMountain.FLAT.layout([
@@ -158,24 +258,32 @@ describe("SlopePhysics: the stride", () => {
     expect(atTheWall).toMatchObject({ x: 20, moving: false });
   });
 
-  it("loses footing as fast for each metre at a shorter stride: slips twice as late at half", () => {
-    // A second's walk at a whole stride takes all of a climber's footing, on any ground.
-    const footless: SlopeSettings = { ...TestMountain.CALM, footingLoss: [[0, 1]] };
-    const firstSlip = (stride: number): number => {
-      const climb = new Climb(footless, alone(TestMountain.GENTLE, 50));
-      climb.physics.stride("anna", stride);
-      climb.play(1, [walk("anna", "right")]);
-      for (let step = 1; step < 200; step += 1) {
-        if (climb.physics.climber("anna").falling) {
-          return step;
+  it("slips as often a metre at a shorter stride: a step's chance is its metres' (#208)", () => {
+    // One slip in twenty metres; on this gentle slope, a slip is over at once.
+    const slippery: SlopeSettings = { ...TestMountain.CALM, slipChance: [[0, 0.05]] };
+    /** The slips of 30 climbers, each on a seed of their own, over 20 m at `stride`. */
+    const slips = (stride: number): number => {
+      let count = 0;
+      for (let seed = 1; seed <= 30; seed += 1) {
+        const climb = new Climb(slippery, alone(TestMountain.GENTLE, 50), seed);
+        climb.physics.stride("anna", stride);
+        climb.play(1, [walk("anna", "right")]);
+        for (let step = 0; step < 4000 && climb.physics.along("anna") < 70; step += 1) {
+          climb.play(1);
         }
-        climb.play(1);
+        expect(climb.physics.climber("anna").slipChance).toBeCloseTo(0.05, 9);
+        count += climb.physics.climber("anna").falls.length;
       }
-      return Infinity;
+      return count;
     };
 
-    expect(firstSlip(1)).toBe(SimulationClock.STEPS_PER_SECOND);
-    expect(firstSlip(0.5)).toBe(2 * SimulationClock.STEPS_PER_SECOND);
+    const whole = slips(1);
+    const half = slips(0.5);
+    // About one each, at either speed.
+    expect(whole).toBeGreaterThan(15);
+    expect(whole).toBeLessThan(50);
+    expect(half).toBeGreaterThan(whole * 0.6);
+    expect(half).toBeLessThan(whole / 0.6);
   });
 
   it("draws nothing for a climber who can't move", () => {
@@ -318,7 +426,7 @@ describe("SlopePhysics: technique", () => {
       [{ id: "bridge", from: 20, to: 83 }],
     );
 
-  it("goes at the climber's technique's share of the speed on a ladder and on a rope, not off them", () => {
+  it("goes at the climber's technique's share of the speed on a ladder and on the ground, clipped or not (#197)", () => {
     const ladder = new Climb(TestMountain.CALM, atTheLadder(0.5));
     const start = TestMountain.upTheSlope(15);
     const layout = TestMountain.SLOPE.layout(
@@ -345,25 +453,19 @@ describe("SlopePhysics: technique", () => {
     );
     expect(usual).toBeGreaterThan(2);
     expect(clipped).toBeCloseTo(usual / 2, 6);
-    expect(unclipped).toBeCloseTo(usual, 6);
+    expect(unclipped).toBeCloseTo(usual / 2, 6);
   });
 
-  it("loses footing as fast for each metre at a lesser technique: slips twice as late on a ladder at half", () => {
-    // A second on the icy ladder at a whole technique takes all of a climber's footing.
-    const firstSlip = (technique: number): number => {
-      const climb = new Climb(TestMountain.ICY_LADDERS, atTheLadder(technique));
-      climb.play(1, [walk("anna", "right")]);
-      for (let step = 1; step < 200; step += 1) {
-        if (climb.physics.climber("anna").falling) {
-          return step;
-        }
-        climb.play(1);
-      }
-      return Infinity;
+  it("slips at the same chance a metre at a lesser technique: slower on a ladder, no surer (#208)", () => {
+    const rungs: SlopeSettings = { ...TestMountain.CALM, ladderSlipChance: [[0, 0.002]] };
+    const chance = (technique: number): number => {
+      const climb = new Climb(rungs, atTheLadder(technique));
+      climb.play(10, [walk("anna", "right")]);
+      return climb.physics.climber("anna").slipChance;
     };
 
-    expect(firstSlip(1)).toBe(SimulationClock.STEPS_PER_SECOND);
-    expect(firstSlip(0.5)).toBe(2 * SimulationClock.STEPS_PER_SECOND);
+    expect(chance(1)).toBeCloseTo(0.002, 9);
+    expect(chance(0.5)).toBeCloseTo(0.002, 9);
   });
 
   it("keeps the technique in a save, and refuses one of nought or less", () => {
@@ -437,6 +539,26 @@ describe("SlopePhysics: slips and falls", () => {
     expect(anna.falls).toHaveLength(1);
     expect(anna.falls[0]?.drop).toBeCloseTo(30, 6);
     expect(anna.falls[0]?.speed).toBeCloseTo(Math.sqrt(2 * 9.8 * 30), 0);
+  });
+
+  it("launches a slip at the speed they walk at in life, however fast the mountain's pace (#278)", () => {
+    /** Anna's slip on the flat, a step into her walk at the pace: how fast it went, and how far
+     * she slid. */
+    const slip = (pace: number): { readonly speed: number; readonly slid: number } => {
+      const settings = { ...TestMountain.HARSH, pace, walkingPower: pace, fastestWalk: pace };
+      const climb = new Climb(settings, alone(TestMountain.FLAT, 10));
+      climb.step("anna", "right");
+      const from = climb.physics.climber("anna").x;
+      climb.play(100);
+      const anna = climb.physics.climber("anna");
+      return { speed: anna.falls[0]?.speed ?? 0, slid: anna.x - from };
+    };
+
+    // She walks at 1 m/s in life, six times as fast over the drawn ground: she slips at 1 m/s and
+    // stops within a few centimetres, where at 6 m/s she'd slide 4 m.
+    expect(slip(1).speed).toBeCloseTo(1, 6);
+    expect(slip(6).speed).toBeCloseTo(1, 6);
+    expect(slip(6).slid).toBeLessThan(0.1);
   });
 });
 
@@ -586,8 +708,8 @@ describe("SlopePhysics: self-arrest", () => {
     expect(arrested.falling).toBe(false);
     expect(arrested.falls).toHaveLength(1);
     expect(climb.physics.along("anna")).toBeGreaterThan(before - 1);
-    // Standing there, they steady themselves: all else stays as it was.
-    expect(climb.physics.climber("anna")).toEqual({ ...arrested, footing: 1 });
+    // Standing there, all stays as it was.
+    expect(climb.physics.climber("anna")).toEqual(arrested);
   });
 
   it("can't hold a slide grown too fast: it goes on to the foot of the slope", () => {
@@ -655,6 +777,26 @@ describe("SlopePhysics: the layout", () => {
       { x: 20, y: 0 },
       { x: 23, y: 0 },
     ]);
+  });
+
+  it("names the faces of ice no ladder stands on, for the picture: not a crevasse's sides under its crossing", () => {
+    const bridged = (ladders: readonly { id: string; from: number; to: number }[]) =>
+      new Climb(
+        TestMountain.CALM,
+        TestMountain.CREVASSE.layout([{ id: "anna", along: 1 }], [], [...ladders]),
+      ).physics;
+
+    expect(bridged([{ id: "bridge", from: 20, to: 83 }]).bareFaces).toEqual([]);
+    // With no ladder over it, its sides are faces to go down and up on the tools.
+    expect(bridged([]).bareFaces).toEqual([
+      { foot: 50, top: 20 },
+      { foot: 53, top: 83 },
+    ]);
+    const wall = new Climb(
+      TestMountain.CALM,
+      TestMountain.WALL.layout([{ id: "anna", along: 1 }], [], []),
+    ).physics;
+    expect(wall.bareFaces).toEqual([{ foot: 20, top: 30 }]);
   });
 });
 
@@ -852,6 +994,41 @@ describe("SlopePhysics: on the snow", () => {
   });
 });
 
+describe("SlopePhysics: in a tent, under cover (#258)", () => {
+  it("keeps a sheltered climber where they are, whatever their keys say, until they're let out", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+
+    climb.play(20, [walk("anna", "right")]);
+    climb.physics.shelter("anna", true);
+    const inside = climb.physics.climber("anna");
+    climb.play(40, [walk("anna", "right")]);
+
+    expect(inside).toMatchObject({ sheltered: true, walking: "stop" });
+    expect(climb.physics.climber("anna")).toMatchObject({ x: inside.x, moving: false });
+
+    climb.physics.shelter("anna", false);
+    climb.play(20, [walk("anna", "right")]);
+
+    expect(climb.physics.climber("anna").sheltered).toBe(false);
+    expect(climb.physics.climber("anna").x).toBeCloseTo(inside.x + 1, 9);
+  });
+
+  it("keeps who's under cover through a save, and stands them outside where the god mode puts them", () => {
+    const climb = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    climb.physics.shelter("anna", true);
+    climb.play(1);
+
+    const resumed = new Climb(
+      TestMountain.CALM,
+      JSON.parse(JSON.stringify(climb.expedition.save())) as ExpeditionSave,
+    );
+    expect(resumed.physics.climber("anna").sheltered).toBe(true);
+
+    resumed.physics.stand("anna", 14, false);
+    expect(resumed.physics.climber("anna").sheltered).toBe(false);
+  });
+});
+
 describe("SlopePhysics: the same climb everywhere", () => {
   const layout = TestMountain.SLOPE.layout(
     [
@@ -884,15 +1061,135 @@ describe("SlopePhysics: the same climb everywhere", () => {
     expect(resumed.save()).toEqual(played(7, 600));
   });
 
-  it("slips at the same times on any seed: a slip is the footing's, never chance's (#190)", () => {
+  it("slips by the seed's chance (#208): the same seed slips at the same steps, another at others", () => {
     const falls = (seed: number) => {
-      const physics = new SlopePhysics(TestMountain.SETTINGS);
+      const physics = new SlopePhysics(TestMountain.FIRM);
       const expedition = Expedition.start(TestMountain.scenario(seed, layout), [physics]);
       new HeadlessRunner(expedition, script).play(600);
       return physics.climber("boris").falls.map((fall) => fall.step);
     };
 
     expect(falls(7).length).toBeGreaterThan(0);
-    expect(falls(8)).toEqual(falls(7));
+    expect(falls(7)).toEqual(falls(7));
+    expect(falls(8)).not.toEqual(falls(7));
+  });
+
+  it("draws nothing for steps on ground that can't slip: the rest of the expedition's chance goes on the same (#208)", () => {
+    const walked = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+    const stood = new Climb(TestMountain.CALM, alone(TestMountain.FLAT, 10));
+
+    walked.play(200, [walk("anna", "right")]);
+    stood.play(200);
+
+    expect(walked.physics.along("anna")).toBeGreaterThan(stood.physics.along("anna") + 5);
+    expect(walked.expedition.save().random).toEqual(stood.expedition.save().random);
+  });
+});
+
+describe("SlopePhysics: staged between steps, by the god mode (#245)", () => {
+  /** Anna walking up the 40° slope, clipped to its rope, with a technique and a gear of her own. */
+  const walkingUp = (): Climb => {
+    const climb = new Climb(TestMountain.CALM, {
+      ...alone(TestMountain.SLOPE, TestMountain.upTheSlope(12), [FIXED]),
+      climbers: [
+        {
+          id: "anna",
+          along: TestMountain.upTheSlope(12),
+          technique: 0.8,
+          gear: { jumar: false, tools: 2 },
+        },
+      ],
+    });
+    climb.play(1, [clip("anna")]);
+    climb.play(20, [walk("anna", "right")]);
+    return climb;
+  };
+
+  it("stands a climber still on their feet where they're put, both cowstails on the rope there", () => {
+    const climb = walkingUp();
+
+    climb.physics.stand("anna", TestMountain.upTheSlope(25), true);
+    const there = climb.physics.climber("anna");
+    climb.play(40);
+
+    expect(climb.physics.along("anna")).toBe(TestMountain.upTheSlope(25));
+    expect(there).toMatchObject({
+      walking: "stop",
+      moving: false,
+      falling: false,
+      ladder: null,
+      first: "fixed",
+      second: "fixed",
+    });
+    expect(climb.physics.along("anna")).toBe(TestMountain.upTheSlope(25));
+  });
+
+  it("stands them clipped to nothing where no rope is within reach, or where they're put unclipped", () => {
+    const climb = walkingUp();
+
+    climb.physics.stand("anna", 5, true);
+    const offTheRope = climb.physics.climber("anna");
+    climb.physics.stand("anna", TestMountain.upTheSlope(20), false);
+
+    expect(offTheRope).toMatchObject({ first: null, second: null });
+    expect(climb.physics.climber("anna")).toMatchObject({ first: null, second: null });
+  });
+
+  it("keeps who they are: their technique, their gear and their falls", () => {
+    const climb = walkingUp();
+    climb.physics.stand("anna", 10, false);
+
+    expect(climb.physics.climber("anna").gear).toEqual({ jumar: false, tools: 2 });
+    expect(climb.expedition.save()).toMatchObject({
+      rules: { [SlopePhysics.NAME]: { climbers: [{ id: "anna", technique: 0.8, along: 10 }] } },
+    });
+
+    const fell = new Climb(
+      TestMountain.HARSH,
+      alone(TestMountain.SLOPE, TestMountain.upTheSlope(20)),
+    );
+    fell.step("anna", "right");
+    fell.play(400);
+    const fallen = fell.physics.climber("anna");
+    fell.physics.stand("anna", 10, false);
+
+    expect(fallen.falls).toHaveLength(1);
+    expect(fell.physics.climber("anna").falls).toEqual(fallen.falls);
+  });
+
+  it("brings a dead climber back to their feet, out of their fall", () => {
+    const climb = new Climb(
+      TestMountain.CALM,
+      alone(TestMountain.SLOPE, TestMountain.upTheSlope(30)),
+    );
+    climb.physics.kill("anna", 0);
+    climb.play(5);
+    const killed = climb.physics.climber("anna");
+
+    climb.physics.stand("anna", TestMountain.upTheSlope(30), false);
+
+    expect(killed).toMatchObject({ dead: true, falling: true });
+    expect(climb.physics.climbers).toEqual(["anna"]);
+    expect(climb.physics.climber("anna")).toMatchObject({ dead: false, falling: false });
+    expect(climb.physics.along("anna")).toBe(TestMountain.upTheSlope(30));
+  });
+
+  it("goes on from a save as it stood them, through JSON as it's stored", () => {
+    const climb = walkingUp();
+    climb.physics.stand("anna", TestMountain.upTheSlope(25), true);
+    const save = JSON.parse(JSON.stringify(climb.expedition.save())) as ExpeditionSave;
+
+    const resumed = new Climb(TestMountain.CALM, save);
+    climb.play(40, [walk("anna", "right")]);
+    resumed.play(40, [walk("anna", "right")]);
+
+    expect(resumed.expedition.save()).toEqual(climb.expedition.save());
+  });
+
+  it("puts nobody off the ground", () => {
+    const climb = walkingUp();
+
+    expect(() => climb.physics.stand("anna", -1, true)).toThrow(RangeError);
+    expect(() => climb.physics.stand("anna", 1000, true)).toThrow(RangeError);
   });
 });

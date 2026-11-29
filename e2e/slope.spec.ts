@@ -6,9 +6,17 @@ import { goOnWithTheClimb, openTheGame } from "./climb";
 /**
  * The slope as the page draws it. Playwright can't read a WebGL canvas, so the scene writes what
  * it draws into `#slope`'s data attributes, and `window.everest.pixelAt` reads a pixel back.
- * It's drawn as a new device starts, not on the other stories' Low (playwright.config.ts).
+ * It's drawn as a new device starts, not on the other stories' Low (playwright.config.ts), but in
+ * their clear sky: a new climb's weather turns from its seed (#272), and about one climb in ten
+ * set off under a cloudy night, which the night's stories here don't expect.
  */
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({
+  storageState: async ({ baseURL }, use) => {
+    const origin = new URL(baseURL ?? "http://localhost:4173").origin;
+    const localStorage = [{ name: "everest.weather", value: "clear" }];
+    await use({ cookies: [], origins: [{ origin, localStorage }] });
+  },
+});
 
 /** What the scene says of itself in `#slope`'s data attributes. */
 async function drawn(page: Page, what: string): Promise<string> {
@@ -130,7 +138,7 @@ test.describe("on a screen of 630 by 360", () => {
     expect(await pair(page, "camera")).toEqual([10, 0]);
   });
 
-  test("the player's climber has no mark over it while only their teammate shares the screen", async ({
+  test("the player's climber has no mark over it while only their Sherpa shares the screen", async ({
     page,
   }) => {
     await openTheGame(page);
@@ -298,11 +306,31 @@ test.describe("the graphics setting", () => {
     expect(await drawn(page, "flakes")).toBe("120");
   });
 
+  test("works the glacier's ice out on High, a strip a frame, and keeps Low's flat layers", async ({
+    page,
+    hasTouch,
+  }) => {
+    test.skip(hasTouch, "a PC's story");
+    // Its fifty strips at one a frame, at a headless browser's few frames a second.
+    test.slow();
+    await openTheGame(page);
+
+    await expect(page.locator("#slope")).toHaveAttribute("data-glacier", "worked", {
+      timeout: 60_000,
+    });
+    await graphics(page).click();
+    await expect(graphics(page)).toHaveText("Graphics: Low");
+    await expect(page.locator("#slope")).toHaveAttribute("data-glacier", "flat");
+  });
+
   test("steps through the levels at each press, and keeps the choice on the device", async ({
     page,
     hasTouch,
   }) => {
     test.skip(hasTouch, "a PC's story");
+    // Two levels' layers built anew and the game opened twice: over half a minute of CI's
+    // frames on a good runner, and past the minute on a slow one (#258).
+    test.slow();
     await openTheGame(page);
     await waitForFrames(page, 1);
 

@@ -115,15 +115,25 @@ export class Protocol {
         "stop",
       ],
     },
+    turn: { toward: ["viewer"] },
     pace: { pace: ["rest-step", "steady", "faster"] },
     clip: { cowstail: ["first", "second"] },
     unclip: { cowstail: ["first", "second"] },
     jumar: { held: "boolean" },
+    haul: { held: "boolean" },
     tool: { tool: ["ice-axe", "crampons"], x: "number", y: "number" },
+    pack: {
+      item: ["jumar", "ice-tool", "water", "food", "oxygen", "first-aid", "rescue-kit"],
+      change: ["take", "leave"],
+    },
+    use: { item: ["water", "food"] },
     oxygen: { change: ["up", "down"] },
     "check-self": {},
     radio: { channel: ["guide", "base-camp", "group"], phrase: "string" },
-    "set-up-tent": {},
+    tracker: { do: ["track", "stop", "check-in", "sos"] },
+    device: { device: ["radio", "gps", "wind", "tracker", "none"] },
+    tent: { go: ["in", "out"] },
+    chore: { chore: ["melt", "cook", "nap", "sleep", "guitar", "stop"] },
   };
 
   /** What a browser sent, or null for anything that isn't a message of the protocol. */

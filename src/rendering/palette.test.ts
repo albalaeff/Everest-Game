@@ -57,6 +57,29 @@ describe("Palette", () => {
     expect(Palette.contrast(Palette.OTHER_SUIT, snow)).toBeGreaterThan(3);
   });
 
+  it("keeps the Sherpa's blue suit 3:1 on the day's snow and the night's, apart from the others' by its hue (#212)", () => {
+    const night = at(3).snowTint;
+    const hue = (colour: number): "red" | "green" | "blue" => {
+      const { red, green, blue } = Palette.channels(colour);
+      return blue >= red && blue >= green ? "blue" : red >= green ? "red" : "green";
+    };
+
+    expect(Palette.contrast(Palette.SHERPA_SUIT, Palette.SNOW)).toBeGreaterThan(3);
+    expect(Palette.contrast(Palette.SHERPA_SUIT, night)).toBeGreaterThan(3);
+    expect(hue(Palette.SHERPA_SUIT)).toBe("blue");
+    expect(hue(Palette.PLAYER_SUIT)).toBe("red");
+    expect(hue(Palette.OTHER_SUIT)).not.toBe("blue");
+  });
+
+  it("keeps the ice axe 3:1 on the night's snow, its steel too, and its dark edge 7:1 on the day's", () => {
+    const night = at(3).snowTint;
+
+    expect(Palette.contrast(Palette.AXE_SHAFT, night)).toBeGreaterThan(3);
+    expect(Palette.contrast(Palette.TOOL_STEEL, night)).toBeGreaterThan(3);
+    expect(Palette.contrast(Palette.TOOL_EDGE, Palette.SNOW)).toBeGreaterThan(7);
+    expect(Palette.contrast(Palette.TOOL_EDGE, Palette.ICE)).toBeGreaterThan(7);
+  });
+
   it("keeps the player's mark 3:1 on the night's sky and snow and the day's sky, and its edge on the snow", () => {
     const night = at(3);
 
@@ -154,6 +177,58 @@ describe("Palette", () => {
         Palette.brightness(Palette.LIT_ICE[index - 1]?.[1] ?? 0xffffff),
       );
     }
+  });
+
+  it("colours a wall's ice by the light on it, from the blue of its hollows to near white, grey-white or aqua, apart from the snow in shade (#290)", () => {
+    const blueness = (colour: number): number => {
+      const { red, blue } = Palette.channels(colour);
+      return blue - red;
+    };
+    for (const aqua of [0, 0.5, 1]) {
+      const lights = [0, 0.2, 0.4, 0.6, 0.8, 1].map((light) => Palette.ice(aqua, light));
+      for (const [index, colour] of lights.entries()) {
+        expect(Palette.brightness(colour)).toBeGreaterThan(
+          Palette.brightness(lights[index - 1] ?? 0x000000),
+        );
+        expect(blueness(colour)).toBeGreaterThan(0);
+      }
+      const [hollow] = lights;
+      const full = lights.at(-1) ?? 0;
+      expect(Palette.brightness(full)).toBeGreaterThan(240);
+      expect(blueness(hollow ?? 0)).toBeGreaterThan(70);
+      // Its hollows are darker than the snow in shade, by day and tinted by the night.
+      const night = at(3);
+      expect(Palette.contrast(hollow ?? 0, Palette.SNOW_SHADE)).toBeGreaterThan(2);
+      expect(Palette.brightness(Palette.tinted(hollow ?? 0, night.snowTint))).toBeLessThan(
+        Palette.brightness(Palette.tinted(Palette.SNOW_SHADE, night.snowTint)) - 10,
+      );
+    }
+    expect(blueness(Palette.ice(1, 0.4))).toBeGreaterThan(blueness(Palette.ice(0, 0.4)) + 40);
+    expect(Palette.ice(0.5, 0.4)).toBe(Palette.mix(Palette.ice(0, 0.4), Palette.ice(1, 0.4), 0.5));
+  });
+
+  it("throws the light back off wet ice white by day and in the sky's pale blue at night, brighter than the night's snow (#290)", () => {
+    const { red, blue } = Palette.channels(at(3).gloss);
+    expect(blue - red).toBeGreaterThan(20);
+    for (const hours of [3, 4]) {
+      const night = at(hours);
+      expect(Palette.brightness(night.gloss)).toBeGreaterThan(
+        Palette.brightness(Palette.tinted(Palette.SNOW, night.snowTint)) * 2.5,
+      );
+    }
+    expect(Palette.brightness(at(12).gloss)).toBeGreaterThan(245);
+  });
+
+  it("finds the colour at a place along its stops: the ends' past them, and between two, theirs mixed", () => {
+    const stops = [
+      [1, 0x000000],
+      [3, 0x808080],
+      [4, 0xffffff],
+    ] as const;
+    expect(Palette.along(stops, 0)).toBe(0x000000);
+    expect(Palette.along(stops, 2)).toBe(0x404040);
+    expect(Palette.along(stops, 3)).toBe(0x808080);
+    expect(Palette.along(stops, 9)).toBe(0xffffff);
   });
 
   it("darkens the glacier's ice as it goes down under the snow, blue all the way", () => {

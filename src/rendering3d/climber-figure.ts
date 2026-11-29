@@ -1,0 +1,224 @@
+import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three";
+import type { BufferGeometry, Material } from "three";
+
+import { ClimberBody } from "./climber-body";
+import type { Outfit } from "./climber-body";
+import type { Stance } from "./climber-gait";
+import { ClimberRig } from "./climber-rig";
+import type { GarmentModels } from "./garment-models";
+import type { GearModels } from "./gear-models";
+import type { HeadModel } from "./head-model";
+import { SunShadows } from "./sun-shadows";
+
+export type { Outfit } from "./climber-body";
+
+/** A real head for a figure, and how its skin is drawn. */
+export interface Face {
+  readonly model: HeadModel;
+  readonly material: Material;
+}
+
+/** Real garments for a figure, and how they're drawn in its outfit's colours. */
+export interface Wear {
+  readonly model: GarmentModels;
+  readonly material: Material;
+}
+
+/**
+ * A climber in 3D: one sculpted mesh (`ClimberBody`) bent by its skeleton (`ClimberRig`), posed
+ * each frame from a `Stance`: the hips, the ankles and the wrists, the knees and the elbows worked
+ * out from those as a body's are. Beyond the stance a body breathes, faster as it walks; shifts
+ * its weight from foot to foot standing still; its pack lags each bob of the hips and settles; a
+ * head turns to look at someone near; a hand turns to what it grips. Near, the figure is the fine
+ * mesh, in a real jacket and trousers if it has them (`GarmentModels`), bent by the same bones;
+ * far off, a coarse one. The same figure is the player's own body: seen from its own
+ * eyes, its head and neck are drawn only into the shadow.
+ */
+export class ClimberFigure {
+  static readonly PLAYER: Outfit = ClimberBody.PLAYER;
+  static readonly SHERPA: Outfit = ClimberBody.SHERPA;
+  static readonly OTHER: Outfit = ClimberBody.OTHER;
+  /** How long a breath takes standing and walking at altitude, in seconds. */
+  private static readonly BREATH = { still: 3.4, walking: 1.7 };
+  /** The pack's spring on the back: how stiff, how damped, and how far it sags at the most. */
+  private static readonly PACK = { stiff: 150, damped: 12, most: 0.025 };
+  /** How far a standing body shifts its weight, in metres, and how slowly, in seconds. */
+  private static readonly SHIFT = { far: 0.014, seconds: 6.5 };
+  /** How far round a head turns to look at someone, at the most, in radians. */
+  private static readonly GLANCE = 1.5;
+
+  readonly root = new Group();
+  /** How many triangles the figure draws, near. */
+  readonly triangles: number;
+  private readonly rig = new ClimberRig();
+  private readonly bones: readonly Bone[];
+  private readonly near: SkinnedMesh;
+  private readonly far: SkinnedMesh | null;
+  /** The real jacket and trousers, worn near. */
+  private readonly worn: SkinnedMesh | null;
+  private readonly scratch = new Vector3();
+  private breathing = 0;
+  private clock = 0;
+  private packAt = Number.NaN;
+  private packSpeed = 0;
+
+  /** `own`: the player's own body, seen from its own eyes. `face`: a real head and face to
+   * wear, the helmet and the glasses fitted to it; without one, the head is sculpted. `gear`:
+   * real gear to wear, the helmet, goggles, crampons and axe; without it, the sculpt's. `wear`:
+   * a real jacket and trousers to wear near, and how they're drawn; without them, the sculpt's
+   * suit. */
+  constructor(
+    outfit: Outfit,
+    material: Material,
+    own = false,
+    face: Face | null = null,
+    gear: GearModels | null = null,
+    wear: Wear | null = null,
+  ) {
+    const rest = ClimberRig.rest();
+    this.bones = rest.places.map((place, index) => {
+      const bone = new Bone();
+      bone.position.copy(place);
+      bone.quaternion.copy(rest.turns[index] ?? bone.quaternion);
+      this.root.add(bone);
+      return bone;
+    });
+    this.root.updateMatrixWorld(true);
+    const skeleton = new Skeleton([...this.bones]);
+    const body = new ClimberBody(outfit, face?.model.fit ?? null, gear, wear !== null);
+    const made = body.build("near", own);
+    this.triangles =
+      made.triangles +
+      (face === null ? 0 : (face.model.geometry.index?.count ?? 0) / 3) +
+      (wear === null ? 0 : wear.model.triangles);
+    if (face !== null) {
+      this.skinned(face.model.geometry, face.material, skeleton, SunShadows.CLIMBERS);
+    }
+    this.worn =
+      wear === null
+        ? null
+        : this.skinned(wear.model.geometry, wear.material, skeleton, SunShadows.CLIMBERS);
+    this.near = this.skinned(made.body, material, skeleton, SunShadows.CLIMBERS);
+    if (made.head !== null) {
+      this.skinned(made.head, material, skeleton, SunShadows.SHADOW_ONLY);
+    }
+    this.far = own
+      ? null
+      : this.skinned(body.build("far").body, material, skeleton, SunShadows.CLIMBERS);
+    this.detail(true);
+  }
+
+  /** Draws the fine figure, near, or the coarse one, far. */
+  detail(near: boolean): void {
+    if (this.far !== null) {
+      this.near.visible = near;
+      this.far.visible = !near;
+      if (this.worn !== null) {
+        this.worn.visible = near;
+      }
+    }
+  }
+
+  /** Where the eyes are in the world, for a head turned `yaw` from the body and tipped `pitch`:
+   * they swing forward over the chest as the head looks down. Call after `pose`. */
+  eyes(yaw: number, pitch: number, into: Vector3): Vector3 {
+    return this.root.localToWorld(this.rig.eyes(yaw, pitch, into));
+  }
+
+  /** Where a hand grips, in the world: 0 the left, 1 the right. Call after `pose`. */
+  hand(side: 0 | 1, into: Vector3): Vector3 {
+    const { BONES } = ClimberRig;
+    return this.root.localToWorld(
+      this.rig.from(side === 0 ? BONES.handL : BONES.handR, 0, -0.085, 0, into),
+    );
+  }
+
+  /** Where the harness's belay loop is in the world: the cowstails start there. */
+  belayLoop(into: Vector3): Vector3 {
+    return this.root.localToWorld(this.rig.from(ClimberRig.BONES.pelvis, 0, -0.085, -0.17, into));
+  }
+
+  /** Stands the figure at a point of the world, facing `heading` about the vertical, lying
+   * down by `lying`, from 0 on its feet to 1 flat on its back. */
+  place(x: number, y: number, z: number, heading: number, lying = 0): void {
+    this.root.position.set(x, y + 0.22 * lying, z);
+    this.root.rotation.set(-lying * 1.45, heading, 0, "YXZ");
+  }
+
+  /** The body in a stance, `seconds` after the last: looking at `lookAt` in the world if it's
+   * given and in sight, each hand gripping as hard as `grips` says, 0 to 1. Call after `place`. */
+  pose(
+    stance: Stance,
+    seconds = 0,
+    lookAt: Vector3 | null = null,
+    grips: readonly [number, number] = [0, 0],
+  ): void {
+    const time = Math.min(Math.max(seconds, 0), 0.1);
+    this.clock += time;
+    const { pace } = stance;
+    const { BREATH, PACK, SHIFT } = ClimberFigure;
+    this.breathing =
+      (this.breathing + time / (BREATH.still + (BREATH.walking - BREATH.still) * pace)) % 1;
+    const breath = Math.sin(2 * Math.PI * this.breathing);
+    const still = Math.max(1 - pace / 0.3, 0);
+    const hips =
+      still > 0
+        ? {
+            ...stance.hips,
+            x:
+              stance.hips.x +
+              SHIFT.far * still * Math.sin((2 * Math.PI * this.clock) / SHIFT.seconds),
+          }
+        : stance.hips;
+    // The pack follows the hips up and down on a spring: it lags and settles.
+    if (!Number.isFinite(this.packAt) || Math.abs(hips.y - this.packAt) > 0.3) {
+      this.packAt = hips.y;
+      this.packSpeed = 0;
+    } else {
+      this.packSpeed += (PACK.stiff * (hips.y - this.packAt) - PACK.damped * this.packSpeed) * time;
+      this.packAt += this.packSpeed * time;
+    }
+    const sag = Math.min(Math.max(hips.y - this.packAt, -PACK.most), PACK.most);
+    this.rig.pose({ ...stance, hips }, { breath, look: this.look(lookAt), sag, grips });
+    for (const [index, bone] of this.bones.entries()) {
+      const place = this.rig.places[index];
+      const turn = this.rig.turns[index];
+      if (place !== undefined && turn !== undefined) {
+        bone.position.copy(place);
+        bone.quaternion.copy(turn);
+      }
+    }
+  }
+
+  /** Where the head turns to look at a point of the world, about the vertical and up, or
+   * nowhere if it's behind. */
+  private look(at: Vector3 | null): { readonly yaw: number; readonly pitch: number } | null {
+    if (at === null) {
+      return null;
+    }
+    const local = this.root.worldToLocal(this.scratch.copy(at));
+    const head = this.rig.places[ClimberRig.BONES.head];
+    const dx = local.x - (head?.x ?? 0);
+    const dy = local.y - (head?.y ?? 1.6) - 0.1;
+    const dz = local.z - (head?.z ?? 0);
+    const yaw = Math.atan2(-dx, -dz);
+    return Math.abs(yaw) > ClimberFigure.GLANCE
+      ? null
+      : { yaw, pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+  }
+
+  private skinned(
+    geometry: BufferGeometry,
+    material: Material,
+    skeleton: Skeleton,
+    layer: number,
+  ): SkinnedMesh {
+    const mesh = new SkinnedMesh(geometry, material);
+    mesh.layers.set(layer);
+    // Bent by its bones, its bounds aren't its rest pose's; a figure or two is cheap to draw.
+    mesh.frustumCulled = false;
+    mesh.bind(skeleton, new Matrix4());
+    this.root.add(mesh);
+    return mesh;
+  }
+}

@@ -8,6 +8,9 @@ its own, so that nobody watches handoffs or starts sessions again.
     uv run python scripts/agent_manager.py labels      puts the model:*, effort:*,
                                                        priority:* and compact:* labels on
                                                        the repository (scripts/setup.sh does)
+    uv run python scripts/agent_manager.py wiki        brings the wiki up to date now, then
+                                                       ends, where no manager runs (#295):
+                                                       --model, --effort for its agent
 
 It runs the watcher, `scripts/github.py watch --json`, as its child: the watcher decides what
 needs doing, as it did for a session, looking every two minutes unless agent-manager.toml says
@@ -17,7 +20,7 @@ end, after a wait that grows with each failure). For each task:
 - the agent's power: the issue's `model:*` and `effort:*` labels, the stronger of two in a
   family, else agent-manager.toml's defaults (`AgentPower`);
 - its worktree, <worktree_dir>/<issue>, on the issue's branch, or a new
-  `feature/<issue>-<title>` from origin/develop (`Worktree`); a new one gets the checkout's
+  `feature/<issue>-<title>` from origin/main (`Worktree`); a new one gets the checkout's
   caches and a .venv of its own first, so the agent doesn't start cold (`Warmup`);
 - its own test database, `everest_<issue>_test`, when the project has one, so two agents'
   tests don't drop each other's tables (`TestDatabase`);
@@ -26,18 +29,20 @@ end, after a wait that grows with each failure). For each task:
   compacts its conversation early, at agent-manager.toml's share of the window
   (`CompactShare`, #441), or the more its issue's `compact:*` label gives (#152): every reply
   reads all of it again. For the same reason it's offered only what it can use: the tools in
-  `Agent.TOOLS`, the project's settings and hooks, no MCP server (#443), no skills and no
-  auto-memory (#551). The project's hooks have it write its notes before a compaction, and
-  put them back after (scripts/handoff_due.py, #155); a worktree kept from an earlier run
-  loses that run's notes.
+  `Agent.TOOLS`, the project's settings and hooks, one MCP server, a browser for the game,
+  which waits its turn on the graphics card (.claude/agent-mcp.json, scripts/devtools_mcp.py,
+  #323), and none of its user's (#443), no skills and no auto-memory (#551). The project's
+  hooks have it write its notes before a compaction, and put them back after
+  (scripts/handoff_due.py, #155); a worktree kept from an earlier run loses that run's notes.
 
 A green PR's merge needs no agent when the one that opened the PR left the closing comment in
 its handoff: the manager checks the PR and merges it itself (`SelfMerge`, #550), and starts an
 agent, told why, only when a check fails.
 
-When PRs merged into develop since the wiki last caught up, which the watcher looks at every
+When PRs merged into main since the wiki last caught up, which the watcher looks at every
 few hours, an agent updates the wiki's pages in a clone the manager made, and the manager
-pushes them (`WikiJob`, #126).
+pushes them (`WikiJob`, #126). `wiki` does that once with no manager, for a scheduler to run
+every day (`WikiRun`, #295).
 
 One agent per issue, at most `max_parallel` at once, and a green PR's merge besides, in a lane
 of its own (#485): the rest wait their turn, a merge first, then by the issue's `priority:*`
@@ -57,8 +62,8 @@ give its agents a tool installed since it started (`ToolchainHold`, #108). When 
 ends, its worktree goes if nothing in it is missing from GitHub; else it stays, and the log
 says why. The first Ctrl+C stops the watcher and starts nothing more, letting the agents
 running finish their work; a second stops them too, and keeps their worktrees as they are
-(#485). While it runs it holds a lock (`ManagerLock`), so a session's watcher ends: the
-agents take the issues (CLAUDE.md → Sessions).
+(#485). While it runs it holds a lock (`ManagerLock`), so a session's watcher ends, in
+any worktree of the repository (#307): the agents take the issues (CLAUDE.md → Sessions).
 """
 
 import argparse
@@ -70,7 +75,6 @@ import re
 import select
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import threading
@@ -95,22 +99,25 @@ sys.path.insert(0, str(ROOT))  # run as a script, it still finds scripts
 import httpx  # noqa: E402
 
 from scripts.agents import (  # noqa: E402
+    AGENT_MCP,
     LABEL_FAMILIES,
+    MAIN,
     NOTES,
     RUNS,
     WATCH_EVERY,
     AgentPower,
+    Child,
     CompactShare,
     ManagerConfig,
     ManagerLock,
     Priority,
+    WikiLock,
 )
 from scripts.check_setup import Check, Toolchain  # noqa: E402
 from scripts.claude_cost import IssueCost, Title, issue_cost  # noqa: E402
 from scripts.github import (  # noqa: E402
     CLOSES,
     POSTPONED,
-    RELEASE_LABEL,
     CiRuns,
     Conversation,
     Dependencies,
@@ -128,7 +135,7 @@ from scripts.github import (  # noqa: E402
     utf8_output,
 )
 from scripts.handoff import Git, Handoff, IssueBranch, Machine, Run, plural  # noqa: E402
-from scripts.wiki import WikiClone, WikiNews, WikiUnpublished  # noqa: E402
+from scripts.wiki import WikiCheck, WikiClone, WikiNews, WikiUnpublished  # noqa: E402
 
 Say = Callable[[str], None]
 
@@ -241,8 +248,8 @@ class IssueJob(Job):
         "Claude's move": "the next move is Claude's",
         "unblocked": "what it builds on has merged",
     }
-    MERGE_DEVELOP: ClassVar[str] = (
-        " {what} merged since Claude's last word: begin by merging `origin/develop` into the "
+    MERGE_MAIN: ClassVar[str] = (
+        " {what} merged since Claude's last word: begin by merging `origin/main` into the "
         "branch (docs/conventions.md → Git workflow)."
     )
 
@@ -289,7 +296,7 @@ class IssueJob(Job):
         subject = f"issue {what}" if task.issue is not None else what
         unmerged = f" The manager left the merge to you: {self.unmerged}." if self.unmerged else ""
         woken = ", ".join(f"#{number}" for number in task.woken)
-        merge = self.MERGE_DEVELOP.format(what=woken) if woken else ""
+        merge = self.MERGE_MAIN.format(what=woken) if woken else ""
         return (
             f"{self.INTRO}, for {subject} of {slug}: {self.why()}.{unmerged}{merge}\n\n"
             f"{self.RULES.format(what=what)} Read it with `uv run python scripts/github.py "
@@ -342,7 +349,7 @@ class IssueJob(Job):
         return Dependencies(github).hold(entry, item, comments).to_do  # blocked meanwhile? #107
 
     def _set_aside(self, github: GitHub) -> bool:
-        """A PR's issue postponed meanwhile, or labelled `release`: the PR waits with it
+        """A PR's issue postponed meanwhile: the PR waits with it
         (`SetAside`, #540); and so it does when the issue is blocked (`Dependencies`, #107)."""
         entry = github.call("GET", f"issues/{self.task.issue}")
         return entry["state"] == "open" and (
@@ -369,7 +376,7 @@ class PricesJob(Job):
         return f"chore/claude-prices-{self.today:%Y-%m-%d}"
 
     def prepare(self, worktree: Path, git: Git) -> None:
-        """Moves the new rows into the worktree, so the checkout follows develop again."""
+        """Moves the new rows into the worktree, so the checkout follows main again."""
         (worktree / self.FILE).write_bytes((git.root / self.FILE).read_bytes())
         git.ok("checkout", "--", self.FILE)
 
@@ -378,7 +385,7 @@ class PricesJob(Job):
             f"{self.INTRO}, on {branch} of {slug}: the watcher read new prices of Claude's "
             f"API ({self.text}), and {self.FILE} here has the new rows.\n\n"
             f"{self.RULES.format(what='them')} Commit them, push the branch and open a "
-            'small chore PR into develop, with no issue ("Working from GitHub issues"). Then '
+            'small chore PR into main, with no issue ("Working from GitHub issues"). Then '
             "post on the PR the handoff that carries the closing comment "
             '("Working from GitHub issues", step 4; `--handoff --closing`) and stop: once '
             "CI is green, the manager merges it (#550)."
@@ -386,9 +393,9 @@ class PricesJob(Job):
 
 
 class WikiJob(Job):
-    """The wiki behind develop (#126): PRs merged since the commit it covers, which the
+    """The wiki behind main (#126): PRs merged since the commit it covers, which the
     watcher found (`WikiCheck`). The manager clones the wiki into the worktree, the agent
-    changes its pages, and the manager commits and pushes them, naming the develop commit
+    changes its pages, and the manager commits and pushes them, naming the main commit
     the worktree is on, so the next check starts from there (`WikiClone`). One run covers
     every merge since the last."""
 
@@ -401,10 +408,10 @@ class WikiJob(Job):
         self.slot = "wiki"
 
     def __str__(self) -> str:
-        return "the wiki behind develop"
+        return "the wiki behind main"
 
     def branch(self, git: Git) -> str:
-        """Develop as the PRs left it; never pushed: the work is in the wiki's clone."""
+        """Main as the PRs left it; never pushed: the work is in the wiki's clone."""
         return f"wiki/{self.today:%Y-%m-%d}"
 
     def prepare(self, worktree: Path, git: Git) -> None:
@@ -414,9 +421,9 @@ class WikiJob(Job):
             raise AgentError(str(error)) from None
 
     def conclude(self, worktree: Path, git: Git) -> str | None:
-        develop = git.out("rev-parse", "HEAD", at=str(worktree))
+        tip = git.out("rev-parse", "HEAD", at=str(worktree))
         try:
-            return self._clone(worktree, git).publish(develop, self.news.pulls)
+            return self._clone(worktree, git).publish(tip, self.news.pulls)
         except WikiUnpublished as error:
             raise AgentError(str(error)) from None
 
@@ -429,7 +436,7 @@ class WikiJob(Job):
             f"{self.INTRO}, on {branch} of {slug}: {self.news.text}\n\n"
             f"{self.RULES.format(what='the wiki')} Bring the project's wiki up to date with "
             f"those PRs ({pulls}): its clone is in {self.FOLDER} here, and this worktree is "
-            "develop as they left it. Change nothing else here and post nothing on GitHub. "
+            "main as they left it. Change nothing else here and post nothing on GitHub. "
             "For each PR, read what it changed and why: `uv run python scripts/github.py pr "
             "<n>`, the closing comment on the issue it closes (`uv run python "
             "scripts/github.py show <issue>`), and its commit (`git log`, `git show`). Then "
@@ -441,7 +448,7 @@ class WikiJob(Job):
             f"{self.today.day} {self.today:%B %Y}. Add a line for each PR to Changelog.md, "
             "newest first, its number linked to its page; make the page, linked from Home.md and "
             "_Sidebar.md, if the wiki has none. Don't commit or push: once you end, the "
-            "manager commits the pages, naming the develop commit they cover, and pushes "
+            "manager commits the pages, naming the main commit they cover, and pushes "
             "them. End with a line or two on what you changed."
         )
 
@@ -517,7 +524,7 @@ class Worktree:
     git: Git
     warmup: Warmup = field(default_factory=Warmup)
 
-    DEVELOP: ClassVar[str] = "origin/develop"  # where a new branch starts, and PRs go
+    START: ClassVar[str] = f"origin/{MAIN}"  # where a new branch starts, and PRs go
     # git's words for a branch checked out in another worktree, before 2.42 and since
     ELSEWHERE: ClassVar[re.Pattern[str]] = re.compile(r"(?:checked out|used by worktree) at '")
 
@@ -538,13 +545,13 @@ class Worktree:
         elif on_origin:
             args, said = ["-B", self.branch, where, f"origin/{self.branch}"], "from origin"
         else:
-            args = ["--no-track", "-B", self.branch, where, self.DEVELOP]
-            said = f"new, from {self.DEVELOP}"
+            args = ["--no-track", "-B", self.branch, where, self.START]
+            said = f"new, from {self.START}"
         done = self.git.run("worktree", "add", *args)
         if done.returncode != 0:
             refused = str(done.stderr).strip()
             if self.ELSEWHERE.search(refused):  # #409: a person ran an agent's commands there
-                refused += " (switch that checkout back to develop: `git switch develop` there)"
+                refused += f" (switch that checkout back to {MAIN}: `git switch {MAIN}` there)"
             raise AgentError(f"git worktree add: {refused}")
         return f"{said}; {self.warmup.warm(self.git.root, self.path)}"
 
@@ -562,22 +569,22 @@ class Worktree:
         track = self.git.out("for-each-ref", "--format=%(upstream:track)", f"refs/heads/{branch}")
         if "[gone]" in track:  # merged, and GitHub deleted the branch
             return None
-        if self._in_develop():  # merged, with no upstream of its own to be gone (#436)
+        if self._in_main():  # merged, with no upstream of its own to be gone (#436)
             return None
         return f"{plural(own, 'commit')} not on origin"
 
-    def _in_develop(self) -> bool:
-        """Whether every file the branch changed since it left develop is in origin/develop
-        as the branch has it: then nothing in its commits is missing from GitHub, as after
-        the squash merge of a branch pushed without -u, whose upstream, none or develop's,
-        is never [gone] (#436). A file develop changed since keeps it, as git failing does."""
+    def _in_main(self) -> bool:
+        """Whether every file the branch changed since it left main is in origin/main as
+        the branch has it: then nothing in its commits is missing from GitHub, as after the
+        squash merge of a branch pushed without -u, whose upstream, none or main's, is never
+        [gone] (#436). A file main changed since keeps it, as git failing does."""
         at = str(self.path)
-        base = self.git.out("merge-base", self.DEVELOP, "HEAD", at=at)
+        base = self.git.out("merge-base", self.START, "HEAD", at=at)
         if not base:
             return False
         names = ("diff", "--name-only", "--no-renames", "-z")  # a move: both its paths
         changed = self.git.paths(*names, base, "HEAD", at=at)  # by the branch
-        unlike = self.git.paths(*names, self.DEVELOP, "HEAD", at=at)  # in develop otherwise
+        unlike = self.git.paths(*names, self.START, "HEAD", at=at)  # in main otherwise
         return changed is not None and unlike is not None and changed.isdisjoint(unlike)
 
     def remove(self) -> None:
@@ -674,36 +681,6 @@ class TestDatabase:
 
 
 # --- the agent ---------------------------------------------------------------------------------
-
-
-class Child:
-    """A child process in a process group of its own: Ctrl+C in the manager's console then
-    reaches only the manager, which stops the child with everything it started."""
-
-    @staticmethod
-    def options() -> dict[str, Any]:
-        if sys.platform == "win32":
-            return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-        return {"start_new_session": True}
-
-    @staticmethod
-    def stop(process: subprocess.Popen[Any]) -> None:
-        if process.poll() is not None:
-            return
-        if sys.platform == "win32":
-            subprocess.run(
-                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
-                capture_output=True,
-                check=False,
-            )
-        else:
-            os.killpg(process.pid, signal.SIGTERM)
-        try:
-            process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            if sys.platform != "win32":
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
 
 
 @dataclass(frozen=True, slots=True)
@@ -823,6 +800,7 @@ class AgentResult:
         "api_error": "autocompact_thrashing",
         "terminal_reason": "rapid_refill_breaker",
     }
+    REFUSAL: ClassVar[int] = 120  # characters of a refused command in the done line
     READ: ClassVar[tuple[str, ...]] = (
         "input_tokens",
         "cache_creation_input_tokens",
@@ -881,10 +859,15 @@ class AgentResult:
             return None
         return sum(int(usage.get(name) or 0) for name in cls.READ)
 
-    @staticmethod
-    def _denial(denial: Mapping[str, Any]) -> str:
+    @classmethod
+    def _denial(cls, denial: Mapping[str, Any]) -> str:
+        """One line: what the allow list lacks. A heredoc chained to a command put thirty lines
+        of comment under "1 refusal" (template#3); the agent's own log keeps it whole."""
         said = (denial.get("tool_input") or {}).get("command")
-        return f"{denial.get('tool_name')}({said})" if said else str(denial.get("tool_name"))
+        if not said:
+            return str(denial.get("tool_name"))
+        line = str(said).splitlines()[0][: cls.REFUSAL]
+        return f"{denial.get('tool_name')}({line}{'…' if line != said else ''})"
 
     def __str__(self) -> str:
         parts = []
@@ -906,8 +889,9 @@ class AgentResult:
 
 
 class Agent:
-    """Headless Claude Code for one job, in its worktree, with its own test database; all
-    it says goes to .agent-runs/<slot>.log."""
+    """Headless Claude Code for one job, in its worktree, with its own test database and the
+    MCP servers in `mcp` (.claude/agent-mcp.json: its browser, #323); all it says goes to
+    .agent-runs/<slot>.log."""
 
     # What a Claude Code session sets for the commands it runs: an agent started from one
     # (a trial run from VS Code) would take them for its own.
@@ -957,6 +941,7 @@ class Agent:
         claude: str,
         slug: str,
         log: Path,
+        mcp: Path,
         now: Callable[[], datetime] = datetime.now,
     ) -> None:
         self.job = job
@@ -967,6 +952,7 @@ class Agent:
         self.claude = claude
         self.slug = slug
         self.log = log
+        self.mcp = mcp
         self._now = now
         self._process: subprocess.Popen[bytes] | None = None
         self._offset = 0
@@ -999,7 +985,9 @@ class Agent:
             ",".join(self.TOOLS),
             "--setting-sources",
             "project,local",  # the project's settings and hooks, not its user's
-            "--strict-mcp-config",  # no MCP server: the project has none
+            "--mcp-config",
+            str(self.mcp),  # its browser alone (#323)
+            "--strict-mcp-config",  # none of its user's servers
             "--name",
             f"agent {self.job.slot}",
         ]
@@ -1123,6 +1111,7 @@ class Launcher:
             self._claude,
             self._slug,
             self._runs / f"{job.slot}.log",
+            self._git.root / AGENT_MCP,  # the manager's: a branch older than #323 lacks it
             self._now,
         )
 
@@ -1193,7 +1182,7 @@ class SelfMerge:
     2026-10-12 to 16 were an agent doing just that, in about ten turns for $0.35.
 
     It merges only when every check holds (`check`): the PR open, at the commit CI ran on,
-    going into develop, and mergeable as GitHub says; every CI run there a success; its
+    going into main, and mergeable as GitHub says; every CI run there a success; its
     description closing the issue; the issue and the PR open, neither set aside nor waiting
     on a person; the last word on them Claude's handoff, carrying the closing comment, with
     the merge as its **Next**; no review since; and no worktree holding work. Then, as step 5
@@ -1220,7 +1209,7 @@ class SelfMerge:
     DONE: ClassVar[str] = "**Next:** nothing; the merge closes it. **Waiting on:** nothing."
     DETAILS: ClassVar[str] = (
         "<details><summary>For the next session</summary>\n\n"
-        "- Branch: `{branch}`, merged into `develop` by squash; GitHub deletes it.\n"
+        "- Branch: `{branch}`, merged into `main` by squash; GitHub deletes it.\n"
         "- PR: #{number}, merged by the agent manager once CI was green (#550).\n\n"
         "</details>"
     )
@@ -1305,7 +1294,7 @@ class SelfMerge:
         number, names = entry["number"], label_names(entry)
         if entry["state"] != "open":
             raise NotMerged(f"#{number} is closed")
-        if aside := [name for name in names if name in (POSTPONED, RELEASE_LABEL)]:
+        if aside := [name for name in names if name == POSTPONED]:
             raise NotMerged(f"#{number} is set aside ({', '.join(aside)})")
         if waiting := [name for name in names if name.startswith(WaitingLabels.PREFIX)]:
             raise NotMerged(f"#{number} waits on someone ({', '.join(waiting)})")
@@ -2034,6 +2023,91 @@ class AgentManager:
         return False
 
 
+# --- the wiki, once, where no manager runs (#295) ---------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class WikiRun:
+    """`scripts/agent_manager.py wiki`: what the manager's watcher and wiki agent do every few
+    hours (#126), done once, then an end, for a machine where no manager runs; a scheduler
+    runs it every day (README → Agents → The wiki). It looks at once, whatever
+    `wiki_every_hours` says (`check`), and when PRs merged into main since the commit the
+    wiki covers, it starts the wiki's agent as the manager would (`launcher`), waits for its
+    end, and says what came of it.
+
+    It takes no issue and holds no manager's lock, so a session's watcher on the machine goes
+    on (#597). While a manager runs (`manager`, in any worktree of the repository, #307), the
+    manager's watcher keeps the wiki and this does nothing; and while another wiki run holds
+    `lock`, neither does this, rather than start a second agent in the wiki's worktree."""
+
+    check: Callable[[datetime], WikiNews]  # `WikiCheck.run`
+    launcher: Launcher
+    lock: WikiLock
+    manager: ManagerLock
+    say: Say
+    dry_run: bool = False
+    now: Callable[[], datetime] = datetime.now  # naive, as the watcher's check takes it
+    sleep: Callable[[float], None] = time.sleep
+
+    EVERY: ClassVar[float] = 5  # seconds between looks at the running agent
+
+    def __call__(self) -> int:
+        """Does it; the exit status: 0 when the wiki is up to date (its pages pushed, or
+        nothing new) or left to a manager or another run, 1 when it isn't."""
+        if (held := self.manager.holder()) is not None:
+            self.say(
+                f"The agent manager runs here ({held}): its watcher keeps the wiki up to date."
+            )
+            return 0
+        if not self.dry_run and not self.lock.acquire(self.now()):
+            self.say(f"A wiki run already runs here ({self.lock.holder()}).")
+            return 0
+        try:
+            return self._run()
+        finally:
+            self.lock.release()
+
+    def _run(self) -> int:
+        news = self.check(self.now())
+        self.say(news.text)
+        if not news.pulls:
+            return 1 if news.failed else 0
+        job = WikiJob(news, self.now().date())
+        if self.dry_run:
+            self.say(self.launcher.plan(job))
+            return 0
+        while True:
+            try:
+                agent = self.launcher.launch(job)
+            except AgentError as error:
+                self.say(f"{job}: not started: {error}")
+                return 1
+            self.say(f"{job}: started, {agent}; its log: {agent.log}")
+            code = self._wait(agent)
+            self.say(agent.finish(code))
+            if agent.unavailable is None:
+                break
+            lacking = agent.unavailable.model  # #4: the next model down, as the manager does
+            instead = self.launcher.avoid(lacking)
+            if instead == lacking:  # the weakest, which is never given up
+                return 1
+            self.say(f"The account lacks the model {lacking}: the wiki's agent runs on {instead}.")
+        if agent.limit is not None:  # #476: it did nothing
+            self.say("Usage limit: nothing pushed; the next run covers these PRs too.")
+            return 1
+        return 0 if code == 0 and not self.launcher.kept(job) else 1
+
+    def _wait(self, agent: Agent) -> int | None:
+        """Its exit code once it ends; None when Ctrl+C stopped it, keeping its worktree."""
+        try:
+            while (code := agent.poll()) is None:
+                self.sleep(self.EVERY)
+        except KeyboardInterrupt:
+            agent.stop()
+            return None
+        return code
+
+
 # --- the labels ------------------------------------------------------------------------------
 
 
@@ -2070,16 +2144,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="scripts/agent_manager.py", description=__doc__.split("\n")[0]
     )
-    parser.add_argument("command", nargs="?", choices=["run", "labels"], default="run")
+    parser.add_argument("command", nargs="?", choices=["run", "labels", "wiki"], default="run")
     parser.add_argument("--dry-run", action="store_true", help="say what it would run")
     parser.add_argument("--once", action="store_true", help="what needs doing now, then end")
     parser.add_argument(
         "--issue", type=int, action="append", default=[], help="only this issue's tasks"
     )
+    parser.add_argument("--model", choices=AgentPower.MODELS, help="wiki: its agent's model")
+    parser.add_argument("--effort", choices=AgentPower.EFFORTS, help="wiki: its agent's effort")
     args = parser.parse_args(argv)
+    if (args.model or args.effort) and args.command != "wiki":
+        parser.error("--model and --effort are for wiki: an issue's agent takes its labels")
 
     git = Git(ROOT)
-    github = GitHub(repo_slug(git.out("remote", "get-url", "origin")), token())
+    origin = git.out("remote", "get-url", "origin")
+    github = GitHub(repo_slug(origin), token())
     if args.command == "labels":
         made = Labels(github).ensure()
         print(f"Made: {', '.join(made)}." if made else "The labels are all there.")
@@ -2092,11 +2171,27 @@ def main(argv: Sequence[str] | None = None) -> None:
             "No `claude` on the PATH: the agents are Claude Code's command line. "
             "scripts/check_setup.py says how to install it."
         )
+    server = config.test_database_url or os.environ.get("TEST_DATABASE_URL", "")
+    if args.command == "wiki":  # #295
+        wiki = WikiRun(
+            WikiCheck(github, origin, config.wiki_every_hours).run,
+            Launcher(
+                config.with_power(args.model, args.effort),
+                git,
+                claude or "claude",
+                github.slug,
+                database=lambda slot: TestDatabase(slot, server),
+            ),
+            WikiLock(),
+            ManagerLock(),
+            Console().say,
+            dry_run=args.dry_run,
+        )
+        raise SystemExit(wiki())
     lock = ManagerLock()
     if not args.dry_run and not lock.acquire(datetime.now()):
         raise SystemExit(f"An agent manager already runs here ({lock.holder()}).")
     me = github.call("GET", "/user")["login"]
-    server = config.test_database_url or os.environ.get("TEST_DATABASE_URL", "")
     launcher = Launcher(
         config,
         git,

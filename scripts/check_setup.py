@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))  # run as a script, it still finds scripts
 
 from scripts import claude_prices as prices  # noqa: E402
 from scripts import github  # noqa: E402
+from scripts.agents import main_checkout  # noqa: E402
 from scripts.handoff import plural  # noqa: E402
 
 Run = Callable[..., subprocess.CompletedProcess[str]]
@@ -114,7 +115,7 @@ def uv(which: Which = shutil.which) -> Check:
 def git_hooks(run: Run = subprocess.run) -> Check:
     found = _run(run, ["git", "config", "core.hooksPath"])
     if found is not None and found.stdout.strip() == ".githooks":
-        return Check("Git hooks", True, "on: pushes to develop and master are refused")
+        return Check("Git hooks", True, "on: pushes to main are refused")
     return Check("Git hooks", False, "off", "git config core.hooksPath .githooks")
 
 
@@ -311,6 +312,28 @@ def github_access(find_token: Callable[[], str], call: Callable[[str], Any]) -> 
     )
 
 
+def merged_branches(call: Callable[[str], Any]) -> Check:
+    """Whether GitHub deletes a merged PR's branch by itself, as docs/workflow.md expects:
+    with the setting off, every merged branch stayed on GitHub, 49 of them by 2026-11-21.
+    It's the repository's, set once by its owner (README → Repository settings); while
+    GitHub can't be asked, or doesn't show it, it's a note: the GitHub line says why."""
+    try:
+        deletes = call("").get("delete_branch_on_merge")
+    except SystemExit:  # no token, or a refused one
+        deletes = None
+    if deletes is None:
+        return Check("Merged branches", False, "GitHub didn't say who deletes them", note=True)
+    if deletes:
+        return Check("Merged branches", True, "GitHub deletes a merged PR's branch")
+    return Check(
+        "Merged branches",
+        False,
+        "GitHub keeps a merged PR's branch: they pile up",
+        "the repository's owner turns on Settings → General → Pull Requests → Automatically "
+        "delete head branches",
+    )
+
+
 def claude_prices(history: Path = prices.HISTORY) -> Check:
     """Claude's prices (PEB#390), which `scripts/github.py cost` and the issues' title
     prefixes price the work with: in the repo, kept up to date by the watcher."""
@@ -359,14 +382,6 @@ def claude_cli(which: Which = shutil.which, run: Run = subprocess.run) -> Check:
 
 
 CLAUDE_CONFIG = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()) / ".claude.json"
-
-
-def main_checkout(run: Run = subprocess.run) -> Path:
-    """The repository's main checkout, also when this runs in one of its worktrees."""
-    found = _run(run, ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])
-    if found is None or found.returncode != 0:
-        return ROOT
-    return Path(found.stdout.strip()).parent
 
 
 def claude_trust(config: Path = CLAUDE_CONFIG, root: Path = ROOT) -> Check:
@@ -698,6 +713,7 @@ def all_checks() -> list[Check]:
         checks += [env_file(env), env_pins(env)]
     checks += [
         github_access(github.token, lambda path: _github().call("GET", path)),
+        merged_branches(lambda path: _github().call("GET", path)),
         claude_prices(),
         claude_cli(),
         claude_trust(root=main_checkout()),

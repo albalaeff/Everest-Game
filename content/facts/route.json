@@ -802,6 +802,64 @@
       ]
     },
     {
+      "id": "route.icefall-flow",
+      "kind": "fact",
+      "claim": "The ice of the Khumbu Icefall flows down this far a day, so its crevasses open and its ladders shift from one day to the next.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": { "min": 0.9, "max": 1.2 },
+          "unit": "m",
+          "note": "The glacier moves 0.9 to 1.2 m a day.",
+          "source": {
+            "title": "Wikipedia: Khumbu Icefall",
+            "url": "https://en.wikipedia.org/wiki/Khumbu_Icefall"
+          },
+          "checked": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "id": "route.icefall-ice-steps",
+      "kind": "fact",
+      "claim": "Not every wall of the Icefall has a ladder: some are climbed on the fixed rope that hangs down them, on the jumar and the crampons' front points, and abseiled on the way down.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "A vertical wall of blue ice rises in front of them; the Icefall Doctors have fixed a rope down it from above, and they pull themselves up it on the jumar; the crossing is walls, ladders, jumar climbs and abseiling.",
+          "source": {
+            "title": "Expeditions Unlimited: Climbing Everest South Face (Nepal): Icefall traverse (2021)",
+            "url": "https://www.expeditions-unlimited.com/en/blog/himalayas/climbing-everest-south-face-nepal-icefall-traverse"
+          },
+          "checked": "2026-11-13"
+        },
+        {
+          "note": "Teams at Base Camp practise clipping on and off a fixed rope, using the jumar and front-pointing on steep ice with crampons before going into the Icefall.",
+          "source": {
+            "title": "Alan Arnette: Everest 2017: Why is the Khumbu Icefall so Dangerous?",
+            "url": "https://www.alanarnette.com/2017/03/15/everest-2017-why-is-the-khumbu-icefall-so-dangerous/"
+          },
+          "checked": "2026-11-13"
+        }
+      ]
+    },
+    {
+      "id": "route.icefall-kit",
+      "kind": "fact",
+      "claim": "A climber's own kit for the Icefall includes steel 12-point crampons, a harness that fits over all their clothing, a headlamp with freshly installed batteries and spares, and two one-litre water bottles in insulated covers.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Modern steel 12-point crampons with anti-balling plates; a harness that fits over all clothing with adjustable leg loops; a headlamp with freshly installed batteries plus spare batteries, rental headlamps including no spares; two one-litre hard-sided water bottles, with insulated parkas that fully enclose them.",
+          "source": {
+            "title": "Alpine Ascents: Mount Everest Expedition Gear List",
+            "url": "https://www.alpineascents.com/climbs/mount-everest/gear-list/"
+          },
+          "checked": "2026-11-08"
+        }
+      ]
+    },
+    {
       "id": "route.icefall-parts",
       "kind": "fact",
       "claim": "From Base Camp the route crosses to Crampon Point, then climbs the lower Icefall, the Popcorn, the flat Football Field about halfway up and the steeper Upper Icefall, to the flat snow at its top that leads into the Western Cwm and on to Camp 1.",
@@ -1294,6 +1352,54 @@
       "kind": "question",
       "question": "What was the Hillary Step made of before 2015, rock, snow or both, and how high was it? The spec calls it a rock step; Olaf Rieck's undated page says only a 12 m vertical wall.",
       "about": ["route.hillary-step-before-2015"]
+    },
+    {
+      "id": "route.icefall-wind",
+      "kind": "fact",
+      "claim": "As the sun warms the Icefall in the morning, its thermals bring a cross wind, gusting over the ladders; the night is calmer.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Crossing a ladder as the morning thermals created a steady cross wind.",
+          "source": {
+            "title": "Alan Arnette: Wobbly Ladders to Camp 1 (2011)",
+            "url": "https://www.alanarnette.com/2011/04/21/wobbly-ladders-to-camp-1/"
+          },
+          "checked": "2026-11-15"
+        }
+      ]
+    },
+    {
+      "id": "route.icefall-ladders-shift",
+      "kind": "fact",
+      "claim": "The Icefall's ladders move under the climbers: lashed end to end they wobble left, right, up and down; the glacier shifts them on their anchors, and the anchors loosen after warm afternoons.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Watching a Sherpa cross three or four ladders lashed together, the wobble goes left, right, up and down: it is three-dimensional.",
+          "source": {
+            "title": "Alan Arnette: Everest 2013: Crossing the Ladders of Everest",
+            "url": "https://www.alanarnette.com/2013/04/12/everest-2013-crossing-the-ladders-of-everest/"
+          },
+          "checked": "2026-11-15"
+        },
+        {
+          "note": "The ladders had shifted or slipped, or the Icefall had moved, far enough to need a leap to get off them.",
+          "source": {
+            "title": "Alan Arnette: Wobbly Ladders to Camp 1 (2011)",
+            "url": "https://www.alanarnette.com/2011/04/21/wobbly-ladders-to-camp-1/"
+          },
+          "checked": "2026-11-15"
+        },
+        {
+          "note": "After warm afternoons the ladders' anchor points loosen meaningfully.",
+          "source": {
+            "title": "Global Summit Guide: Khumbu Icefall, the mistakes that have killed climbers since 2014",
+            "url": "https://globalsummitguide.com/khumbu-icefall-mistakes-that-killed-climbers/"
+          },
+          "checked": "2026-11-15"
+        }
+      ]
     }
   ]
 }

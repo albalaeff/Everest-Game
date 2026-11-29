@@ -26,7 +26,7 @@ missing one, and never prints a secret. Without uv yet, Claude installs it first
 |---|---|---|
 | uv and Python 3.14 | runs the workflow's scripts; `uv sync` fetches Python and the dependencies | Claude: `winget install --id astral-sh.uv`, `uv sync` |
 | Node | builds and tests the game, 24 or later; npm comes with it and `npm ci` fetches its tools | Claude: `winget install --id OpenJS.NodeJS.LTS`, then a new terminal and `npm ci` |
-| Git hooks | refuse pushes to `develop` and `master` from your clone | Claude: `git config core.hooksPath .githooks` |
+| Git hooks | refuse pushes to `main` from your clone | Claude: `git config core.hooksPath .githooks` |
 | GitHub | a token for the scripts (`GITHUB_TOKEN`, else `gh auth token`, else the one Git stores for github.com), and push access to the repository | **You**: sign in when asked; the owner adds new collaborators. A fine-grained token of yours can't write to a repository another person owns (403 on a push, an issue or a label, though the check says you can push): sign in through GitHub's window instead, or use a classic token with the `repo` scope |
 | Claude's prices | `docs/claude-prices.csv`, which prices Claude's work on each issue (PEB#390); in the repo, kept current by the watcher | Claude: `uv run python scripts/claude_prices.py refresh` |
 | Claude Code CLI | `claude`, which the agent manager runs each agent with (PEB#387); signed in with your own account, the one the extension uses | Claude: Anthropic's installer (`irm https://claude.ai/install.ps1 \| iex` in PowerShell, `curl -fsSL https://claude.ai/install.sh \| bash` elsewhere); **you** sign in if `claude auth login` asks |
@@ -75,7 +75,7 @@ two. The watcher is the only way Claude watches: no `/loop`, no scheduled task, 
 hourly scan. It runs while the session is open, so a session left open (screen locked is
 fine, not asleep) keeps working while you're away.
 
-The watcher also keeps your `develop` up to date while Claude is idle (on `develop`, with
+The watcher also keeps your `main` up to date while Claude is idle (on `main`, with
 nothing uncommitted), so a change either developer's Claude merges reaches both machines
 within about ten minutes, with nobody pulling by hand.
 
@@ -105,7 +105,8 @@ works for the other developer's Claude after an issue is handed over with `claud
 
 So to move to another machine, close the session on the old one first: two sessions as one
 login would both start the same new issue. On one machine, a second session beside one that
-watches takes no issue: its watcher ends, saying so, and it does only what you ask (PEB#597).
+watches takes no issue, in whichever worktree of the repository either one is (#307): its
+watcher ends, saying so, and it does only what you ask (PEB#597).
 Then open the repository on the new one and say hello. What stays with each machine: how you
 like Claude to work (its memory; `memory-seed/` has a starting set) and what runs there.
 `scripts/github.py cost` counts every machine, from what each one's handoffs recorded.

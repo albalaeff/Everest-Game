@@ -1,12 +1,15 @@
 import { Container } from "pixi.js";
 
+import type { DeviceKind } from "../simulation";
 import { ClimberPose } from "./climber-pose";
-import type { Joint, Pose } from "./climber-pose";
+import type { DrawnDevice, Joint, Limb, Pose } from "./climber-pose";
 import { FigureShapes } from "./figure-shapes";
+import type { DrawnTool } from "./ice-tools";
 
 /** A figure's parts, each drawn once in the frame of what it's on (`FigureShapes`): each limb's
- * pair, the near one first, the boots, the pack and the torso, the neck, the head, and the mask,
- * in the head's frame wherever it is. */
+ * pair, the near one first, the boots, the pack and the torso, the neck, the head, the mask, in
+ * the head's frame wherever it is, and the ice tools, the axe first, each in its own frame, once
+ * as it's held and once strapped to the pack, behind the body. */
 export interface RigParts {
   readonly thighs: readonly [Container, Container];
   readonly shins: readonly [Container, Container];
@@ -18,6 +21,11 @@ export interface RigParts {
   readonly neck: Container;
   readonly head: Container;
   readonly mask: Container;
+  readonly tools: readonly [Container, Container];
+  readonly strapped: readonly [Container, Container];
+  /** The devices (#271), each in its own frame, held at the origin with its top along +y: the
+   * one in the near hand shows. A rim of light has none. */
+  readonly devices?: Readonly<Record<DeviceKind, Container>>;
 }
 
 /**
@@ -25,8 +33,10 @@ export interface RigParts {
  * frame to where `ClimberPose` has its bones, so a stride costs no drawing. A limb is shaded from
  * one side of it to the other, and turned over to keep its lit side towards the light as it
  * swings. The mask is on the face while the oxygen flows, and hangs from its strap on the chest
- * while it doesn't (#87). What the parts look like is the subclass's: the climber in their kit,
- * or the rim of light round them.
+ * while it doesn't (#87). Each ice tool is where `IceTools` has it, in the hand or on the pack;
+ * the pack is on their back, or off it with the tools strapped to it (#241).
+ * What the parts look like is the subclass's: the climber in their kit, or the rim of light round
+ * them.
  */
 export abstract class FigureRig<Parts extends RigParts = RigParts> extends Container {
   /** Where the light on the figure comes from, in its own frame: ahead of the climber, above. */
@@ -44,8 +54,20 @@ export abstract class FigureRig<Parts extends RigParts = RigParts> extends Conta
     turn: -0.9,
   };
 
+  /** How far back from the hand the wrist is, of the forearm: where a watch is worn. */
+  private static readonly WRIST = 0.24;
+
+  /** Whether the pack is on their back, with the tools strapped to it. */
+  private packed = true;
+
   constructor(protected readonly parts: Parts) {
     super();
+  }
+
+  /** The pack on their back, or off it (#241): a rescuer leaves theirs to carry a casualty
+   * there, and the casualty's is left where they lay. From the next time the parts are placed. */
+  packOn(on: boolean): void {
+    this.packed = on;
   }
 
   /** Moves the parts to the pose, the chest swollen by `swell` of its depth with the breath, the
@@ -72,7 +94,56 @@ export abstract class FigureRig<Parts extends RigParts = RigParts> extends Conta
     parts.head.position.set(head.x, head.y);
     // The head nods down by `nod`: its x ahead turns towards its -y.
     parts.head.rotation = -pose.nod;
+    parts.pack.visible = this.packed;
     FigureRig.wear(parts, masked);
+    FigureRig.carry(parts, pose.tools, this.packed);
+    FigureRig.hold(parts, pose.device, pose.arms[0]);
+  }
+
+  /** The device in the near hand, where the pose has it, its top the way it's held (#271): the
+   * watch is on the wrist, a little back from the hand along the forearm, its face out from it. */
+  private static hold({ devices }: RigParts, held: DrawnDevice | null, arm: Limb): void {
+    if (devices === undefined) {
+      return;
+    }
+    for (const [kind, part] of Object.entries(devices)) {
+      part.visible = held !== null && held.kind === kind;
+    }
+    if (held === null) {
+      return;
+    }
+    const part = devices[held.kind];
+    if (held.kind !== "gps") {
+      part.position.set(held.at.x, held.at.y);
+      // Its top leans forward by `angle`: the layer's y is up, so the turn is the other way.
+      part.rotation = -held.angle;
+      return;
+    }
+    const { middle, end } = arm;
+    const { WRIST } = FigureRig;
+    part.position.set(end.x + (middle.x - end.x) * WRIST, end.y + (middle.y - end.y) * WRIST);
+    part.rotation = Math.atan2(end.y - middle.y, end.x - middle.x);
+  }
+
+  /** Each ice tool where it's drawn: the part that's held where a hand has it, or the one on the
+   * pack where it's strapped, while the pack is `on`; neither for a tool they don't carry. */
+  private static carry(
+    { tools, strapped }: RigParts,
+    drawn: readonly DrawnTool[],
+    on: boolean,
+  ): void {
+    for (const index of [0, 1] as const) {
+      const tool = drawn[index];
+      const held = tools[index];
+      const packed = strapped[index];
+      held.visible = tool !== undefined && tool.hand !== null;
+      packed.visible = on && tool !== undefined && tool.hand === null;
+      if (tool !== undefined) {
+        const part = tool.hand === null ? packed : held;
+        part.position.set(tool.grip.x, tool.grip.y);
+        part.rotation = tool.angle;
+      }
+    }
   }
 
   /** The mask over the mouth and nose, where the head is; or off it, hanging on the chest. */

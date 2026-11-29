@@ -1,5 +1,6 @@
 import type { ClimberId, Pace } from "../game-action";
 import type { BodyNumbers } from "./body-numbers";
+import type { ColdSymptom } from "./cold";
 import type { PaceEffort } from "./pace-effort";
 
 /** How a climber starts an expedition, as its scenario sets them. */
@@ -23,8 +24,8 @@ export interface BodyStart {
 /** How tired a climber feels. */
 export type Tiredness = "fresh" | "tired" | "profoundly-tired" | "exhausted";
 
-/** What else a climber feels. */
-export type Symptom = "out-of-breath" | "thirsty" | "hungry" | "sleepy";
+/** What else a climber feels: out of breath, thirsty, hungry, sleepy, and the cold (#272). */
+export type Symptom = "out-of-breath" | "thirsty" | "hungry" | "sleepy" | ColdSymptom;
 
 /**
  * A climber's body as they feel it, and as the self-check (#25) shows it: words, and the one
@@ -68,7 +69,7 @@ export class Condition {
   private constructor(
     readonly id: ClimberId,
     private readonly mass: number,
-    private readonly load: number,
+    private load: number,
     private readonly fitness: number,
     private chosen: Pace["pace"],
     private fatigue: number,
@@ -109,6 +110,25 @@ export class Condition {
     this.chosen = pace;
   }
 
+  /** What they carry from now on, in kilograms: their pack's weight changes as they drink, eat
+   * and repack at a camp (`Packs`). */
+  carry(kilograms: number): void {
+    if (!(kilograms >= 0)) {
+      throw new RangeError(`${this.id} can't carry ${kilograms} kg`);
+    }
+    this.load = kilograms;
+  }
+
+  /** Drinks `litres`: that much less short of water, and never ahead of it. */
+  drink(litres: number): void {
+    this.water = Math.max(0, this.water - litres);
+  }
+
+  /** Eats `kcal`: that much less short of food, and never ahead of it. */
+  eat(kcal: number): void {
+    this.food = Math.max(0, this.food - kcal);
+  }
+
   /** How far their strides go, as a share of a fresh typical client's at sea level with nothing
    * to carry: their pace's, of their fitness and the `capacity` the altitude leaves of it, less
    * what their load takes. Exhausted, they don't move. */
@@ -122,7 +142,8 @@ export class Condition {
 
   /** Lives through `hours` of the mountain's time, on the move, their steps taking `exertion` of
    * their stride's power, or not: they grow short of water, food and sleep, and tire as `effort`
-   * says or, where the body `recovers`, rest. */
+   * says or, where the body `recovers`, rest. `asleep`, in a tent, each hour takes its share of
+   * the hours awake off instead of adding one (#258). */
   live(
     hours: number,
     moving: boolean,
@@ -130,6 +151,7 @@ export class Condition {
     recovers: boolean,
     numbers: BodyNumbers,
     effort: PaceEffort,
+    asleep = false,
   ): void {
     if (moving) {
       const rate = effort.at(numbers.paces[this.pace(numbers)], exertion);
@@ -141,7 +163,9 @@ export class Condition {
     this.exhausted =
       this.fatigue >= 1 || (this.exhausted && this.fatigue >= numbers.profoundlyTired);
     const days = hours / Condition.HOURS_A_DAY;
-    this.awake += hours;
+    this.awake = asleep
+      ? Math.max(0, this.awake - hours * numbers.sleep.restores)
+      : this.awake + hours;
     this.water += numbers.water.loss * days;
     this.food += numbers.food.expenditure * days;
   }

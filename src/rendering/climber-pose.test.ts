@@ -16,12 +16,13 @@ const state = (over: Partial<PoseState> = {}): PoseState => ({
   tiredness: "fresh",
   pace: "steady",
   ground: flat,
+  terrain: flat,
   jumar: null,
   carabiner: null,
   sliding: false,
-  slack: 10,
   ladder: null,
   footing: 1,
+  hauling: false,
   ...over,
 });
 
@@ -142,13 +143,18 @@ function through(
   return frames;
 }
 
-/** A climber walking `frames` frames from a stand. */
-function walk(frames: number, over: Over = {}, height: (x: number) => number = flat): Frame[] {
+/** A climber walking `frames` frames from a stand, `step` metres a frame. */
+function walk(
+  frames: number,
+  over: Over = {},
+  height: (x: number) => number = flat,
+  step = 0.01,
+): Frame[] {
   const moving = (x: number, into: number): Partial<PoseState> => ({
     ...of(over, x, into),
     moving: true,
   });
-  return through([{ frames, over: moving }], height);
+  return through([{ frames, over: moving }], height, step);
 }
 
 /** A climber going up a ladder on a wall, 6 mm a frame. */
@@ -360,15 +366,71 @@ describe("ClimberPose", () => {
       if (!stays && still >= 5) {
         const { legs } = before.pose;
         const back = legs[0].end.x < legs[1].end.x ? legs[0] : legs[1];
+        // Locked, not hyperextended: a little short of the whole leg's reach (#222).
         const straight = ClimberPose.THIGH + ClimberPose.SHIN;
-        expect(length(back.root, back.end)).toBeGreaterThan(0.96 * straight);
+        expect(length(back.root, back.end)).toBeGreaterThan(0.9 * straight);
         pauses += 1;
       }
       still = stays ? still + 1 : 0;
     }
     expect(pauses).toBeGreaterThan(3);
     for (const { pose } of resting) {
-      expect(-pose.offset.x).toBeLessThanOrEqual(ClimberPose.STRIDE["rest-step"] / 2 + 1e-9);
+      expect(-pose.offset.x).toBeLessThanOrEqual(
+        ClimberPose.LONGEST_STRIDE["rest-step"] / 2 + 1e-9,
+      );
+    }
+  });
+
+  it("walks at the game's pace in strides that grow with the speed, so the steps can be counted (#222)", () => {
+    // The game walks a fresh climber about 2.1 m/s on the flat at a steady pace: 0.035 m a frame.
+    const steady = walk(420, {}, flat, 0.035).slice(120);
+    const landings = steady.filter(({ pose }) => pose.landed.some(Boolean)).length;
+    expect(landings / (steady.length * FRAME)).toBeLessThan(4);
+    // Slowly, the stride is as it was.
+    const slow = walk(420, {}, flat, 0.005).slice(120);
+    const slowLandings = slow.filter(({ pose }) => pose.landed.some(Boolean)).length;
+    const slowSteps = slowLandings / (slow.length * FRAME);
+    expect(slowSteps).toBeGreaterThan((0.8 * (2 * 0.005)) / (FRAME * ClimberPose.STRIDE.steady));
+  });
+
+  it("steps carefully on the flat at the game's pace, the weight going on with no stop-and-go and no bob (#222)", () => {
+    // The game walks a careful climber about 1.6 m/s on the flat: 0.026 m a frame.
+    const careful = walk(420, { pace: "rest-step" }, flat, 0.026).slice(120);
+    const landings = careful.filter(({ pose }) => pose.landed.some(Boolean)).length;
+    expect(landings / (careful.length * FRAME)).toBeLessThan(3.4);
+    const drawn = (frame: Frame): Joint => ({ x: frame.x + frame.pose.offset.x, y: 0 });
+    expect(longestStill(careful, drawn, 1e-4)).toBeLessThanOrEqual(1);
+    const heights = careful.map(({ pose }) => pose.pelvis.y + pose.offset.y);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.035);
+    // Careful, the boots go lower than at a steady pace, and the arms swing less.
+    const steady = walk(420, {}, flat, 0.026).slice(120);
+    const highest = (frames: Frame[]): number =>
+      Math.max(...frames.flatMap(({ pose }) => pose.legs.map((leg) => leg.end.y)));
+    expect(highest(careful)).toBeLessThan(highest(steady) - 0.02);
+    const swing = (frames: Frame[]): number => {
+      const hands = frames.map(({ pose }) => pose.arms[0].end.x - pose.shoulder.x);
+      return Math.max(...hands) - Math.min(...hands);
+    };
+    expect(swing(careful)).toBeLessThan(0.7 * swing(steady));
+  });
+
+  it("walks with no jolt at the game's pace: the hips and the boots move a little each frame, careful, steady or faster, on the flat and up a slope (#222)", () => {
+    const walks = [
+      walk(420, { pace: "rest-step" }, flat, 0.026),
+      walk(420, { pace: "rest-step" }, (x) => 0.42 * x, 0.0078),
+      walk(420, { pace: "rest-step" }, (x) => 0.55 * x, 0.004),
+      walk(420, { pace: "rest-step" }, (x) => 0.3 * x),
+      walk(420, {}, flat, 0.035),
+      walk(420, { pace: "faster" }, flat, 0.0525),
+    ];
+    for (const frames of walks) {
+      for (const [before, after] of pairs(frames.slice(120))) {
+        const hips = (frame: Frame): number => frame.pose.pelvis.y + frame.pose.offset.y;
+        expect(Math.abs(hips(after) - hips(before))).toBeLessThan(0.015);
+        for (const leg of LEGS) {
+          expect(Math.abs(after.pose.soles[leg] - before.pose.soles[leg])).toBeLessThan(0.3);
+        }
+      }
     }
   });
 
@@ -465,6 +527,58 @@ describe("ClimberPose", () => {
     }
   });
 
+  it("at the top of a wall's ladder, keeps its boots on the rungs it has, never on one over its top, and its hands on the rails that stand over it (#243)", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state({ ladder: upAWall(4), travelled: 4, moving: true }));
+    let pose = climber.advance(FRAME, state({ ladder: upAWall(4), travelled: 4, moving: true }));
+    // The ladder is 6 m, its top rung 5.85 m up it: up its last 2 m, to its top.
+    for (let y = 4; y <= 6; y += 0.46 * FRAME) {
+      pose = climber.advance(FRAME, state({ ladder: upAWall(y), travelled: y, moving: true }));
+      const frame = { x: 0, y, pose };
+      for (const leg of pose.legs) {
+        expect(inWorld(frame, leg.end).y - ClimberPose.ANKLE).toBeLessThan(5.85 + 1e-6);
+      }
+      for (const arm of pose.arms) {
+        expect(inWorld(frame, arm.end).y).toBeLessThan(6 + ClimberPose.LADDER_OVER);
+      }
+    }
+    // At its top, a hand holds a rail over the lip, to step off by.
+    const hands = pose.arms.map((arm) => inWorld({ x: 0, y: 6, pose }, arm.end).y);
+    expect(Math.max(...hands)).toBeGreaterThan(6.25);
+  });
+
+  it("front-points up a face of ice: the toes at the ice, short steps, standing taller and further off it than on a ladder, the axe in the near hand", () => {
+    const face: LadderFooting = { way: { x: 0, y: 1 }, rung: 0.08, spacing: 0.16, ends: [-6, 6] };
+    const onIce = state({
+      ladder: face,
+      onIce: true,
+      picks: [{ swing: 1, at: { x: 0, y: 1.9 }, into: { x: 1, y: 0 } }],
+    });
+    const climber = new ClimberPose();
+    let pose = climber.advance(FRAME, onIce);
+    for (let frame = 0; frame < 180; frame += 1) {
+      pose = climber.advance(FRAME, onIce);
+    }
+    const onALadder = new ClimberPose().advance(5, state({ ladder: upAWall(0) }));
+
+    for (const leg of [0, 1] as const) {
+      const ankle = pose.legs[leg].end;
+      const sole = pose.soles[leg];
+      const toe = ankle.x + 0.2 * Math.cos(sole) + ClimberPose.ANKLE * Math.sin(sole);
+      expect(toe).toBeGreaterThan(-0.02);
+      expect(toe).toBeLessThan(0.06);
+    }
+    const [near, far] = pose.legs.map((leg) => leg.end.y);
+    expect(Math.abs((near ?? 0) - (far ?? 0))).toBeLessThan(0.2);
+    expect(pose.pelvis.x).toBeLessThan(-0.3);
+    expect(pose.pelvis.y).toBeGreaterThan(onALadder.pelvis.y + 0.08);
+    const [axe] = pose.tools;
+    expect(axe?.hand).toBe(0);
+    expect(
+      Math.hypot(pose.arms[0].end.x - (axe?.grip.x ?? 9), pose.arms[0].end.y - (axe?.grip.y ?? 9)),
+    ).toBeLessThan(1e-6);
+  });
+
   it("wobbles as the footing goes, its arms out for balance and its body swaying, and stands steady with it (#190)", () => {
     const leans = (footing: number): number[] => {
       const climber = new ClimberPose();
@@ -510,6 +624,40 @@ describe("ClimberPose", () => {
     );
   });
 
+  it("looks up a wall till its top nears the eyes, across it as they come level, and down onto it once over, on rungs and on the ice (#222)", () => {
+    const climbAt = (y: number, onIce: boolean): Pose => {
+      const climber = new ClimberPose();
+      const at = (): PoseState => state({ ladder: upAWall(y), travelled: y, moving: true, onIce });
+      climber.advance(5, at());
+      return climber.advance(FRAME, at());
+    };
+    for (const onIce of [false, true]) {
+      // The wall is 6 m: how far over its top the head is, from well under it to well over it.
+      const seen = Array.from({ length: 70 }, (_, index) => {
+        const y = 3 + index * 0.05;
+        const pose = climbAt(y, onIce);
+        return { above: y + pose.head.y - 6, nod: pose.nod, gaze: pose.gaze ?? Number.NaN };
+      });
+      for (const { above, nod, gaze } of seen) {
+        if (above < -0.8) {
+          expect(nod).toBeLessThan(-0.25);
+          expect(gaze).toBeGreaterThan(1.4);
+        }
+        if (Math.abs(above) < 0.06) {
+          expect(Math.abs(nod)).toBeLessThan(0.08);
+          expect(Math.abs(gaze)).toBeLessThan(0.15);
+        }
+        if (above > 0.5) {
+          expect(nod).toBeGreaterThan(0.3);
+          expect(gaze).toBeLessThan(-0.25);
+        }
+      }
+      expect(seen.some(({ above }) => Math.abs(above) < 0.06)).toBe(true);
+    }
+    // On the ground the lamp goes by the boots' slope, as before: the pose sets no gaze.
+    expect(new ClimberPose().advance(5, state()).gaze).toBeNull();
+  });
+
   it("holds the jumar in the near hand: on the rope within reach, the rope lifted to it beyond", () => {
     const within = { x: 0.45, y: 1 };
     const held = new ClimberPose().advance(5, state({ jumar: within }));
@@ -524,17 +672,51 @@ describe("ClimberPose", () => {
 
   it("lets the jumar go near an anchor, where the rope can't come up to the hand", () => {
     const onTheSnow = { x: 0.6, y: 0 };
+    // A long slack rope, and a taut one tied off 20 cm behind the jumar (#256).
+    const slack = {
+      anchors: [
+        { x: -10, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      length: 21,
+    };
+    const taut = {
+      anchors: [
+        { x: 0.4, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      length: 9.6,
+    };
     const climber = new ClimberPose();
-    climber.advance(5, state({ jumar: onTheSnow, slack: 3 }));
-    const lifted = climber.advance(FRAME, state({ jumar: onTheSnow, slack: 3 }));
-    climber.advance(5, state({ jumar: onTheSnow, slack: 0.2 }));
-    const left = climber.advance(FRAME, state({ jumar: onTheSnow, slack: 0.2 }));
+    climber.advance(5, state({ jumar: onTheSnow, rope: slack }));
+    const lifted = climber.advance(FRAME, state({ jumar: onTheSnow, rope: slack }));
+    climber.advance(5, state({ jumar: onTheSnow, rope: taut }));
+    const left = climber.advance(FRAME, state({ jumar: onTheSnow, rope: taut }));
     const standing = new ClimberPose().advance(5, state());
 
     expect(lifted.jumar?.y).toBeGreaterThan(0.6);
     expect(length(left.jumar ?? { x: 0, y: 0 }, onTheSnow)).toBeLessThan(1e-6);
     expect(length(left.arms[0].end, standing.arms[0].end)).toBeLessThan(1e-6);
     expect(left.lean).toBeCloseTo(standing.lean, 6);
+  });
+
+  it("lets the jumar go past the rope's last anchor: the rope comes no further than its slack pulls it (#256)", () => {
+    // A step past where the rope is tied off, its slack pulled out to the jumar behind them.
+    const behind = { x: -0.7, y: 0 };
+    const past = {
+      anchors: [
+        { x: -9, y: 0 },
+        { x: -1, y: 0 },
+      ],
+      length: 8.6,
+    };
+    const climber = new ClimberPose();
+    // The first frame finds the hand on it; the next ones, how far the rope comes to it.
+    climber.advance(FRAME, state({ jumar: behind, rope: past }));
+    climber.advance(5, state({ jumar: behind, rope: past }));
+    const left = climber.advance(FRAME, state({ jumar: behind, rope: past }));
+
+    expect(length(left.jumar ?? { x: 0, y: 0 }, behind)).toBeLessThan(1e-6);
   });
 
   it("pushes the jumar up the rope in strokes while its key is held, gripping between", () => {
@@ -544,6 +726,66 @@ describe("ClimberPose", () => {
 
     expect(longestStill(stroked, jumar, 1e-3)).toBeGreaterThanOrEqual(4);
     expect(longestStill(slid, jumar, 1e-3)).toBe(0);
+  });
+
+  it("pulls on the jumar between its strokes up steep ground, harder the steeper, and not on the flat or at a halt (#232)", () => {
+    const rope = { jumar: { x: 0.45, y: 1 }, sliding: true };
+    const pulls = (frames: readonly Frame[]): number[] => frames.map((frame) => frame.pose.pull);
+    const steep = pulls(walk(300, rope, (x) => 0.8 * x).slice(60));
+    const gentle = pulls(walk(300, rope, (x) => 0.35 * x).slice(60));
+    const level = pulls(walk(300, rope).slice(60));
+    const down = pulls(walk(300, rope, (x) => -0.8 * x).slice(60));
+    const gripped = pulls(walk(300, { jumar: { x: 0.45, y: 1 } }, (x) => 0.8 * x).slice(60));
+    const halted = new ClimberPose().advance(5, state({ ...rope, ground: (x) => 0.8 * x }));
+
+    // A pull each stroke, and the rope let go slack between them.
+    expect(Math.max(...steep)).toBeGreaterThan(0.6);
+    expect(Math.min(...steep)).toBe(0);
+    expect(Math.max(...gentle)).toBeGreaterThan(0.05);
+    expect(Math.max(...gentle)).toBeLessThan(Math.max(...steep) / 2);
+    expect(Math.max(...level)).toBe(0);
+    expect(Math.max(...down)).toBe(0);
+    expect(Math.max(...gripped)).toBe(0);
+    expect(halted.pull).toBe(0);
+    for (const pull of steep) {
+      expect(pull).toBeGreaterThanOrEqual(0);
+      expect(pull).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("doesn't pull on the jumar on a ladder, up a wall or across a crevasse: the weight is on the rungs, and the rope only backs them up", () => {
+    const rope = { jumar: { x: 0, y: 0 }, sliding: true };
+    const up = new ClimberPose();
+    const upOn = (y: number): PoseState =>
+      state({ ...rope, ladder: upAWall(y), travelled: y, moving: true });
+    up.advance(5, upOn(0));
+    const upAWallPulls = Array.from(
+      { length: 600 },
+      (_, frame) => up.advance(FRAME, upOn((frame + 1) * 0.006)).pull,
+    );
+    // A crevasse crossed at an angle, its far lip higher: as steep as ground the arm pulls on.
+    const rising = (x: number): LadderFooting => ({ ...across(x), way: { x: 0.8, y: 0.6 } });
+    const acrossPulls = walk(
+      300,
+      (x) => ({ ...rope, ladder: rising(x) }),
+      (x) => 0.75 * x,
+    )
+      .slice(60)
+      .map((frame) => frame.pose.pull);
+
+    expect(Math.max(...upAWallPulls)).toBe(0);
+    expect(Math.max(...acrossPulls)).toBe(0);
+  });
+
+  it("pulls while the jumar grips the rope, never while the hand slides it on (#232)", () => {
+    const jumar = (frame: Frame): Joint => inWorld(frame, frame.pose.jumar ?? frame.pose.pelvis);
+    const frames = walk(300, { jumar: { x: 0.45, y: 1 }, sliding: true }, (x) => 0.8 * x).slice(60);
+    for (const [before, after] of pairs(frames)) {
+      if (after.pose.pull > 0.3) {
+        // The climber goes 10 mm a frame: the hand on the rope, less than half of that.
+        expect(Math.abs(jumar(after).x - jumar(before).x)).toBeLessThan(4e-3);
+      }
+    }
   });
 
   it("bends to the second carabiner as it's clipped, the far hand on it, and stands again", () => {
@@ -624,7 +866,7 @@ describe("ClimberPose", () => {
   it("hangs below the rope from its cowstail, a hand up on it, the legs down", () => {
     const climber = new ClimberPose();
     climber.advance(5, state());
-    const carabiner = { x: 0.3, y: 0.7 };
+    const carabiner = { x: 0.2, y: 0.7 };
     const hanging = state({ falling: true, ground: () => -5, carabiner });
     let pose = climber.advance(FRAME, hanging);
     for (let frame = 1; frame < 90; frame += 1) {
@@ -638,6 +880,153 @@ describe("ClimberPose", () => {
     for (const leg of pose.legs) {
       expect(leg.end.y).toBeLessThan(-0.6);
     }
+  });
+
+  it("hangs upright on the rope, never tumbling, with the carabiner level with them or below: hauled up toward a lip (#239)", () => {
+    for (const carabiner of [
+      { x: 0.6, y: 0.02 },
+      { x: -0.5, y: -0.2 },
+    ]) {
+      const climber = new ClimberPose();
+      climber.advance(5, state());
+      const hauled = state({ falling: true, hanging: true, ground: () => -3, carabiner });
+      const tilts: number[] = [];
+      for (let frame = 0; frame < 120; frame += 1) {
+        tilts.push(climber.advance(FRAME, hauled).tilt);
+      }
+      const pose = climber.advance(FRAME, hauled);
+
+      // Leaning toward the carabiner, a quarter turn at the very most, and still: no spin.
+      expect(Math.abs(pose.tilt)).toBeLessThanOrEqual(0.9);
+      expect(Math.sign(pose.tilt)).toBe(Math.sign(carabiner.x));
+      expect(Math.abs(pose.tilt - (tilts.at(-1) ?? 0))).toBeLessThan(1e-6);
+      for (const leg of pose.legs) {
+        expect(leg.end.y).toBeLessThan(-0.5);
+      }
+    }
+  });
+
+  it("caught by a rope from well to the side, leans its way no further than a harness lets them, with no jump as it comes up over them (#243)", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state({ ladder: across(3) }));
+    // Off a ladder: the carabiner 2 m along the rope, level with them, then over them as they
+    // drop 3 m under it in under a second.
+    let drop = 0;
+    let last: number | null = null;
+    for (let frame = 0; frame < 120; frame += 1) {
+      drop = Math.min(3, drop + 4 * FRAME);
+      const caught = state({
+        falling: true,
+        hanging: true,
+        ground: () => -5,
+        carabiner: { x: 2, y: drop - 0.2 },
+      });
+      const { tilt } = climber.advance(FRAME, caught);
+
+      expect(Math.abs(tilt)).toBeLessThanOrEqual(0.35 + 1e-9);
+      if (last !== null) {
+        expect(Math.abs(tilt - last)).toBeLessThan(0.02);
+      }
+      last = tilt;
+    }
+    expect(last).toBeGreaterThan(0.2);
+  });
+
+  it("hanging beside a wall's face, braces their boots on it: out from it, leaning back off it, the soles flat on it (#243)", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    const carabiner = { x: 0.2, y: 0.9 };
+    // The face 0.1 m ahead of where the rope holds them, 3 m of air under them.
+    const braced = state({ falling: true, hanging: true, ground: () => -3, carabiner, face: 0.1 });
+    let pose = climber.advance(FRAME, braced);
+    for (let frame = 1; frame < 120; frame += 1) {
+      pose = climber.advance(FRAME, braced);
+    }
+    const frame = { x: 0, y: 0, pose };
+
+    for (const leg of LEGS) {
+      // Under the ankle, the sole is on the face, below the harness, its toe up it.
+      const sole = inWorld(frame, ofTheBoot(pose, leg, 0));
+      expect(sole.x).toBeCloseTo(0.1, 2);
+      expect(sole.y).toBeLessThan(0.05);
+      expect(Math.abs(pose.soles[leg] - pose.tilt - Math.PI / 2)).toBeLessThan(0.25);
+      // The knee is bent, up and out from the wall: the legs push the body off it.
+      const knee = inWorld(frame, pose.legs[leg].middle);
+      expect(knee.x).toBeLessThan(sole.x - 0.2);
+    }
+    // The harness hangs a leg's length out from the face, the body leaning back off it, and the
+    // near hand still up on the cowstail.
+    expect(inWorld(frame, pose.pelvis).x).toBeLessThan(0.1 - 0.45);
+    expect(pose.tilt).toBeLessThan(-0.2);
+    expect(inWorld(frame, pose.shoulder).x).toBeLessThan(inWorld(frame, pose.pelvis).x);
+    expect(inWorld(frame, pose.arms[0].end).y).toBeGreaterThan(0.4);
+  });
+
+  it("walks their boots up the face as the rope takes them up it: a boot stays where it's set, then steps up (#243)", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    const carabiner = { x: 0.2, y: 0.9 };
+    let height = 3;
+    const hauled = (): PoseState =>
+      state({ falling: true, hanging: true, ground: () => -height, carabiner, face: 0.1 });
+    for (let frame = 0; frame < 120; frame += 1) {
+      climber.advance(FRAME, hauled());
+    }
+    const steps: [number, number] = [0, 0];
+    const last: [number | null, number | null] = [null, null];
+    for (let frame = 0; frame < 600; frame += 1) {
+      // Hauled up at 0.15 m/s.
+      height += 0.15 * FRAME;
+      const pose = climber.advance(FRAME, hauled());
+      const frameNow = { x: 0, y: height, pose };
+      for (const leg of LEGS) {
+        const sole = inWorld(frameNow, ofTheBoot(pose, leg, 0));
+        const was = last[leg];
+        // On the face, or a hand's breadth off it between two places.
+        expect(sole.x).toBeGreaterThan(0.1 - 0.12);
+        expect(sole.x).toBeLessThan(0.1 + 0.01);
+        if (was !== null && sole.y - was > 0.005) {
+          steps[leg] += 1;
+        } else if (was !== null && sole.x > 0.1 - 0.005) {
+          // Set on the wall, it stays there while the body goes up.
+          expect(Math.abs(sole.y - was)).toBeLessThan(0.005);
+        }
+        last[leg] = sole.y;
+      }
+    }
+    // 1.5 m up the face: each boot stepped up several times, in turn.
+    expect(steps[0]).toBeGreaterThan(8);
+    expect(steps[1]).toBeGreaterThan(8);
+  });
+
+  it("dangles in the open air as before, with no wall within reach", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    const carabiner = { x: 0.2, y: 0.9 };
+    const free = state({ falling: true, hanging: true, ground: () => -3, carabiner, face: null });
+    let pose = climber.advance(FRAME, free);
+    for (let frame = 1; frame < 120; frame += 1) {
+      pose = climber.advance(FRAME, free);
+    }
+
+    expect(pose.offset).toEqual({ x: 0, y: 0 });
+    expect(pose.tilt).toBeCloseTo(Math.atan2(carabiner.x, carabiner.y), 6);
+    for (const leg of pose.legs) {
+      expect(leg.end.y).toBeLessThan(-0.6);
+    }
+  });
+
+  it("still tumbles in the air off the rope, the physics not holding them", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    const free = state({ falling: true, hanging: false, ground: () => -5 });
+    for (let frame = 0; frame < 60; frame += 1) {
+      climber.advance(FRAME, free);
+    }
+    const before = climber.advance(FRAME, free).tilt;
+    const after = climber.advance(FRAME, free).tilt;
+
+    expect(after).not.toBeCloseTo(before, 4);
   });
 
   it("gets up after a fall through a kneel", () => {
@@ -717,5 +1106,634 @@ describe("ClimberPose", () => {
     }
     const standing = through([{ frames: 60, over: {} }]);
     expect(standing.some(({ pose }) => pose.landed.some(Boolean))).toBe(false);
+  });
+
+  it("hauls a partner up braced: leaning back, sunk in the knees, both hands ahead pulling in turn (#209)", () => {
+    const standing = new ClimberPose();
+    const hauling = new ClimberPose();
+    let still: Pose = standing.advance(FRAME, state());
+    let pulled: Pose = hauling.advance(FRAME, state({ hauling: true }));
+    const nearHands: number[] = [];
+    for (let frame = 0; frame < 120; frame += 1) {
+      still = standing.advance(FRAME, state());
+      pulled = hauling.advance(FRAME, state({ hauling: true }));
+      nearHands.push(pulled.arms[0].end.x);
+    }
+
+    expect(pulled.lean).toBeLessThan(still.lean - 0.2);
+    expect(pulled.pelvis.y).toBeLessThan(still.pelvis.y - 0.05);
+    for (const arm of pulled.arms) {
+      expect(arm.end.x).toBeGreaterThan(pulled.pelvis.x + 0.15);
+    }
+    expect(Math.max(...nearHands) - Math.min(...nearHands)).toBeGreaterThan(0.1);
+  });
+
+  it("braces to hold a rope tight with nobody to haul: leaning back less, both hands on it, still", () => {
+    const standing = new ClimberPose();
+    const hauling = new ClimberPose();
+    const holding = new ClimberPose();
+    let still: Pose = standing.advance(FRAME, state());
+    let pulled: Pose = hauling.advance(FRAME, state({ hauling: true }));
+    let held: Pose = holding.advance(FRAME, state({ bracing: true }));
+    const nearHands: number[] = [];
+    for (let frame = 0; frame < 120; frame += 1) {
+      still = standing.advance(FRAME, state());
+      pulled = hauling.advance(FRAME, state({ hauling: true }));
+      held = holding.advance(FRAME, state({ bracing: true }));
+      if (frame >= 60) {
+        nearHands.push(held.arms[0].end.x);
+      }
+    }
+
+    expect(held.lean).toBeLessThan(still.lean - 0.1);
+    expect(held.lean).toBeGreaterThan(pulled.lean);
+    expect(held.pelvis.y).toBeLessThan(still.pelvis.y);
+    for (const arm of held.arms) {
+      expect(arm.end.x).toBeGreaterThan(held.pelvis.x + 0.15);
+    }
+    expect(Math.max(...nearHands) - Math.min(...nearHands)).toBeLessThan(0.01);
+  });
+});
+
+/** The pose after `seconds` of the same state, a frame a sixtieth of a second, from standing. */
+function settled(over: Partial<PoseState>, seconds = 3): { pose: Pose; frames: Pose[] } {
+  const climber = new ClimberPose();
+  climber.advance(5, state());
+  const frames: Pose[] = [];
+  for (let frame = 0; frame < seconds * 60; frame += 1) {
+    frames.push(climber.advance(FRAME, state(over)));
+  }
+  const pose = frames.at(-1);
+  if (pose === undefined) {
+    throw new Error("No frame was drawn");
+  }
+  return { pose, frames };
+}
+
+describe("ClimberPose: a casualty and their rescuer (#241)", () => {
+  it("sits on the snow with a broken leg: the leg out straight ahead, its toes up, a hand on the thigh, the other propped behind", () => {
+    const { pose } = settled({ hurt: "leg" });
+    const [broken, sound] = pose.legs;
+    const [near, far] = pose.arms;
+
+    expect(pose.pelvis.y).toBeCloseTo(ClimberPose.SEAT, 2);
+    // The broken leg, nearly straight: its ankle a leg's length ahead, low, its toes up.
+    expect(broken.end.x - broken.root.x).toBeGreaterThan(0.75);
+    expect(broken.end.y).toBeLessThan(0.15);
+    expect(length(broken.root, broken.end)).toBeGreaterThan(0.78);
+    expect(pose.soles[0]).toBeGreaterThan(1);
+    // The other knee up, its boot on the snow.
+    expect(sound.middle.y).toBeGreaterThan(pose.pelvis.y + 0.25);
+    expect(sound.end.y).toBeCloseTo(ClimberPose.ANKLE, 1);
+    // Leaning back on the far hand, on the snow behind them; the near one on the thigh.
+    expect(pose.lean).toBeLessThan(-0.3);
+    expect(far.end.x).toBeLessThan(pose.pelvis.x - 0.25);
+    expect(far.end.y).toBeLessThan(0.08);
+    expect(near.end.x).toBeGreaterThan(broken.root.x + 0.1);
+    expect(near.end.x).toBeLessThan(broken.middle.x);
+    expect(pose.tilt).toBe(0);
+  });
+
+  it("sits hunched over a broken arm, held across the body, the other hand under it, both knees up", () => {
+    const { pose } = settled({ hurt: "arm" });
+    const [near, far] = pose.arms;
+
+    expect(pose.pelvis.y).toBeCloseTo(ClimberPose.SEAT, 2);
+    expect(pose.lean).toBeGreaterThan(0.2);
+    for (const leg of pose.legs) {
+      expect(leg.middle.y).toBeGreaterThan(pose.pelvis.y + 0.25);
+      expect(leg.end.y).toBeCloseTo(ClimberPose.ANKLE, 1);
+    }
+    // The forearm across the belly, over the hips; the other hand just under it.
+    expect(near.end.y).toBeGreaterThan(pose.pelvis.y + 0.25);
+    expect(near.end.y).toBeLessThan(pose.shoulder.y);
+    expect(length(near.end, far.end)).toBeLessThan(0.12);
+    expect(far.end.y).toBeLessThan(near.end.y);
+  });
+
+  it("rocks a little with the pain, and no joint jumps as they go down from their feet", () => {
+    const { frames } = settled({ hurt: "leg" }, 8);
+    const leans = frames.slice(120).map(({ lean }) => lean);
+
+    expect(Math.max(...leans) - Math.min(...leans)).toBeGreaterThan(0.03);
+    expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(0.08);
+    frames.slice(1).forEach((frame, index) => {
+      const before = frames[index];
+      if (before === undefined) {
+        return;
+      }
+      const moved = joints(frame).map((joint, at) => length(joint, joints(before)[at] ?? joint));
+      expect(Math.max(...moved)).toBeLessThan(0.12);
+    });
+  });
+
+  it("sits cramped in a crevasse's narrow foot: the broken leg as far out as the ice ahead lets it, the knee up, the back to the ice behind", () => {
+    // A slot 0.5 m wide: a wall 0.3 m ahead of them and 0.2 m behind.
+    const slot = (x: number): number => (x > 0.3 || x < -0.2 ? 4 : 0);
+    const { pose } = settled({ hurt: "leg", terrain: slot });
+    const open = settled({ hurt: "leg" }).pose;
+    const [broken] = pose.legs;
+
+    expect(broken.end.x).toBeLessThan(0.32);
+    expect(broken.middle.y).toBeGreaterThan(open.legs[0].middle.y + 0.2);
+    expect(pose.lean).toBeGreaterThan(open.lean + 0.25);
+    expect(pose.arms[1].end.x).toBeGreaterThan(-0.25);
+  });
+
+  it("hauled up a rescue line, hangs in the harness clear of the ice, no boot on the wall beside them", () => {
+    const hold = { x: 0, y: 0.7 };
+    const held = { falling: true, hanging: true, ground: () => -3, jumar: hold, face: 0.05 };
+    const { pose } = settled({ ...held, hurt: "leg" });
+    const whole = settled(held).pose;
+    const frame = { x: 0, y: 0, pose };
+
+    // The body off the face, upright, the legs hanging below the harness.
+    expect(inWorld(frame, pose.pelvis).x).toBeLessThan(0.05 - 0.25);
+    expect(Math.abs(pose.tilt)).toBeLessThan(0.4);
+    for (const leg of LEGS) {
+      expect(inWorld(frame, pose.legs[leg].end).y).toBeLessThan(-0.6);
+      expect(inWorld(frame, ofTheBoot(pose, leg, 0)).x).toBeLessThan(0);
+    }
+    // The cowstail runs to the line, and the near hand is up on it.
+    expect(pose.jumar).not.toBeNull();
+    expect(inWorld(frame, pose.jumar ?? { x: Number.NaN, y: Number.NaN }).x).toBeCloseTo(hold.x, 1);
+    expect(inWorld(frame, pose.arms[0].end).y).toBeGreaterThan(0.3);
+    // Unhurt, hanging there, they'd have their boots on the wall.
+    expect(inWorld({ x: 0, y: 0, pose: whole }, ofTheBoot(whole, 0, 0)).x).toBeCloseTo(0.05, 1);
+  });
+
+  it("kneels over a casualty, bent to the hurt limb, the hands working at it where it is", () => {
+    const wound = { x: 0.55, y: 0.2 };
+    const { pose, frames } = settled({ tending: { what: "aid", at: wound } });
+    const standing = settled({}).pose;
+    const hands = frames.slice(60).map(({ arms }) => arms[0].end);
+
+    expect(pose.pelvis.y).toBeLessThan(standing.pelvis.y - 0.25);
+    expect(pose.lean).toBeGreaterThan(0.7);
+    expect(pose.lean).toBeLessThanOrEqual(1.2);
+    // A boot ahead, the other knee down behind.
+    expect(pose.legs[0].end.x).toBeGreaterThan(pose.pelvis.x + 0.2);
+    expect(pose.legs[1].middle.y).toBeLessThan(0.2);
+    for (const hand of hands) {
+      expect(length(hand, wound)).toBeLessThan(0.08);
+    }
+    expect(
+      Math.max(...hands.map(({ x }) => x)) - Math.min(...hands.map(({ x }) => x)),
+    ).toBeGreaterThan(0.04);
+    expect(length(pose.arms[1].end, wound)).toBeLessThan(0.15);
+  });
+
+  it("bends less over a limb held high, an arm at the chest, and reaches as far as the arms go to one out of reach", () => {
+    const high = settled({ tending: { what: "aid", at: { x: 0.6, y: 0.55 } } }).pose;
+    const low = settled({ tending: { what: "aid", at: { x: 0.6, y: 0.2 } } }).pose;
+    const far = settled({ tending: { what: "aid", at: { x: 1.6, y: 0.2 } } }).pose;
+    const reach = ClimberPose.UPPER_ARM + ClimberPose.FOREARM;
+
+    expect(high.lean).toBeLessThan(low.lean - 0.2);
+    expect(far.arms[0].end.x).toBeGreaterThan(low.arms[0].end.x);
+    expect(length(far.arms[0].root, far.arms[0].end)).toBeLessThanOrEqual(reach);
+    expect(far.arms[0].end.x).toBeLessThan(1.2);
+  });
+
+  it("kneels at an anchor, the near hand turning a screw into the ice, the far one steadying it", () => {
+    const { frames } = settled({ tending: { what: "anchor", at: null } });
+    const turning = frames.slice(60).map(({ arms }) => arms[0].end);
+    const steady = frames.slice(60).map(({ arms }) => arms[1].end);
+    const span = (values: number[]): number => Math.max(...values) - Math.min(...values);
+
+    // Down at the ice ahead of the knee, round and round.
+    expect(Math.max(...turning.map(({ y }) => y))).toBeLessThan(0.25);
+    expect(Math.min(...turning.map(({ x }) => x))).toBeGreaterThan(0.35);
+    expect(span(turning.map(({ x }) => x))).toBeGreaterThan(0.07);
+    expect(span(turning.map(({ y }) => y))).toBeGreaterThan(0.07);
+    expect(span(steady.map(({ x }) => x))).toBeLessThan(0.01);
+  });
+
+  it("carries a casualty bent forward under them, sunk in the knees, the hands back at the hips, and walks so", () => {
+    const frames = through([
+      { frames: 60, over: {} },
+      { frames: 240, over: { carrying: true, moving: true } },
+    ]);
+    const sound = through([
+      { frames: 60, over: {} },
+      { frames: 240, over: { moving: true } },
+    ]);
+    const carrying = frames.slice(-120).map(({ pose }) => pose);
+    const walking = sound.slice(-120).map(({ pose }) => pose);
+    const mean = (values: number[]): number =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+
+    for (const pose of carrying) {
+      expect(pose.lean).toBeGreaterThanOrEqual(0.44 - 1e-9);
+      for (const arm of pose.arms) {
+        expect(length(arm.end, pose.pelvis)).toBeLessThan(0.2);
+      }
+    }
+    expect(mean(carrying.map(({ pelvis }) => pelvis.y))).toBeLessThan(
+      mean(walking.map(({ pelvis }) => pelvis.y)) - 0.03,
+    );
+    // The legs stride on under the load.
+    const ankles = carrying.map(({ legs }) => legs[0].end.x);
+    expect(Math.max(...ankles) - Math.min(...ankles)).toBeGreaterThan(0.25);
+  });
+
+  it("rides on a rescuer's back: behind their hips, leaning on them, the arms over their shoulders, the boots ahead of their hips", () => {
+    const hips = { x: -0.05, y: 0.8 };
+    const { pose } = settled({ hurt: "leg", riding: { hips, lean: 0.45 } });
+    const rescuer = {
+      x: hips.x + ClimberPose.SPINE * Math.sin(0.45),
+      y: hips.y + ClimberPose.SPINE * Math.cos(0.45),
+    };
+
+    expect(pose.pelvis.x).toBeLessThan(hips.x - 0.2);
+    expect(pose.pelvis.y).toBeGreaterThan(hips.y);
+    expect(pose.lean).toBeGreaterThan(0.45);
+    // Their shoulders behind the rescuer's and over them; their hands past them, on the chest.
+    expect(pose.shoulder.x).toBeLessThan(rescuer.x - 0.1);
+    for (const arm of pose.arms) {
+      expect(arm.end.x).toBeGreaterThan(rescuer.x);
+      expect(arm.end.y).toBeLessThan(rescuer.y);
+    }
+    // The thighs round the rescuer's waist: the knees by their hips, the boots hanging ahead.
+    for (const leg of pose.legs) {
+      expect(length(leg.middle, hips)).toBeLessThan(0.3);
+      expect(leg.end.x).toBeGreaterThan(hips.x + 0.2);
+      expect(leg.end.y).toBeLessThan(hips.y - 0.15);
+    }
+  });
+
+  it("goes with the rescuer's hips as they stride, and takes a moment to get onto their back", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state({ hurt: "leg" }));
+    const first = climber.advance(
+      FRAME,
+      state({ hurt: "leg", riding: { hips: { x: 0, y: 0.8 }, lean: 0.45 } }),
+    );
+    let pose = first;
+    for (let frame = 0; frame < 90; frame += 1) {
+      pose = climber.advance(
+        FRAME,
+        state({ hurt: "leg", riding: { hips: { x: 0, y: 0.8 }, lean: 0.45 } }),
+      );
+    }
+    const lower = climber.advance(
+      FRAME,
+      state({ hurt: "leg", riding: { hips: { x: 0, y: 0.74 }, lean: 0.45 } }),
+    );
+
+    expect(first.pelvis.y).toBeLessThan(0.3);
+    expect(pose.pelvis.y).toBeGreaterThan(0.85);
+    expect(lower.pelvis.y).toBeCloseTo(pose.pelvis.y - 0.06, 6);
+  });
+
+  it("limps on a sprained leg: the hips drop onto it and the body lurches over it as it takes the weight", () => {
+    const walk = (limp: number): Pose[] =>
+      through([
+        { frames: 60, over: {} },
+        { frames: 360, over: { moving: true, limp } },
+      ])
+        .slice(-240)
+        .map(({ pose }) => pose);
+    const sound = walk(0);
+    const sore = walk(1);
+    const wrapped = walk(0.45);
+    const lowest = (poses: Pose[]): number => Math.min(...poses.map(({ pelvis }) => pelvis.y));
+    const most = (poses: Pose[]): number => Math.max(...poses.map(({ lean }) => lean));
+
+    expect(lowest(sore)).toBeLessThan(lowest(sound) - 0.02);
+    expect(most(sore)).toBeGreaterThan(most(sound) + 0.06);
+    expect(lowest(wrapped)).toBeGreaterThan(lowest(sore));
+    expect(lowest(wrapped)).toBeLessThan(lowest(sound));
+    // Standing still, a sprain doesn't show.
+    expect(settled({ limp: 1 }).pose.pelvis.y).toBeCloseTo(settled({}).pose.pelvis.y, 6);
+  });
+
+  it("puts the axe away at once at a rescue's work, and a casualty's: the hands are needed", () => {
+    // Off a face of ice, the axe in the near hand: a second on.
+    const pick = { swing: 1, at: { x: 0, y: 1.9 }, into: { x: 1, y: 0 } };
+    const onTheIce = { ladder: upAWall(1), onIce: true, picks: [pick] };
+    const after = (over: Partial<PoseState>): Pose | undefined =>
+      through([
+        { frames: 120, over: onTheIce },
+        { frames: 60, over },
+      ]).at(-1)?.pose;
+
+    expect(after({})?.tools[0]?.hand).toBe(0);
+    expect(after({ tending: { what: "aid", at: null } })?.tools[0]?.hand).toBeNull();
+    expect(after({ carrying: true })?.tools[0]?.hand).toBeNull();
+    expect(after({ hurt: "leg" })?.tools[0]?.hand).toBeNull();
+  });
+});
+
+describe("ClimberPose: a casualty hauled out of a crevasse (#279)", () => {
+  const HOLD = { x: 0, y: 0.7 };
+  /** A casualty with a broken leg hauled up a rescue line, its lip `lip` from their harness. */
+  const hauledAt = (lip: Joint, ground: (ahead: number) => number = flat): Partial<PoseState> => ({
+    falling: true,
+    hanging: true,
+    hurt: "leg",
+    jumar: HOLD,
+    face: 0,
+    ground,
+    terrain: ground,
+    hauled: { lip },
+  });
+  const at = (pose: Pose, joint: Joint): Joint => inWorld({ x: 0, y: 0, pose }, joint);
+  const head = (pose: Pose): Joint => at(pose, pose.head);
+  const ankles = (pose: Pose): Joint[] => pose.legs.map((leg) => at(pose, leg.end));
+
+  it("hangs in the harness below the lip, off the rope's way up, whatever ground the drawing finds by them: never lying as one who fell", () => {
+    // A wall's face right at their point, as on a ledge of its steps, or nothing near them.
+    const face = (ahead: number): number => (ahead > -0.1 ? 0 : -3);
+    for (const ground of [face, (): number => -3]) {
+      const { pose } = settled(hauledAt({ x: 0.1, y: 3 }, ground));
+
+      expect(Math.abs(pose.tilt)).toBeLessThan(0.4);
+      expect(at(pose, pose.pelvis).x).toBeLessThan(-0.25);
+      expect(head(pose).y).toBeGreaterThan(at(pose, pose.pelvis).y + 0.6);
+      for (const ankle of ankles(pose)) {
+        expect(ankle.y).toBeLessThan(-0.6);
+      }
+    }
+  });
+
+  it("is pulled over the lip chest first: pressed to its edge, the chest over the snow beyond it, the legs down the face", () => {
+    const { pose } = settled(hauledAt({ x: 0.02, y: 0 }));
+    const shoulder = at(pose, pose.shoulder);
+
+    expect(at(pose, pose.pelvis).x).toBeGreaterThan(-0.25);
+    expect(at(pose, pose.pelvis).x).toBeLessThan(-0.1);
+    expect(shoulder.x).toBeGreaterThan(0.05);
+    expect(shoulder.y).toBeGreaterThan(0.15);
+    expect(head(pose).x).toBeGreaterThan(shoulder.x);
+    for (const ankle of ankles(pose)) {
+      expect(ankle.y).toBeLessThan(-0.6);
+      expect(ankle.x).toBeLessThan(-0.1);
+    }
+    // Nothing of them in the ice under the snow, beyond the face.
+    for (const joint of joints(pose).map((joint) => at(pose, joint))) {
+      expect(joint.x > 0.02 && joint.y < -0.02).toBe(false);
+    }
+  });
+
+  it("is dragged down flat onto the snow past the lip, the legs over its edge till the hips are well onto it", () => {
+    const coming = settled(hauledAt({ x: -0.25, y: 0 })).pose;
+    const onto = settled(hauledAt({ x: -1.2, y: 0 })).pose;
+
+    // Half onto it: the body going over, the legs down over the edge, 25 cm behind.
+    expect(coming.tilt).toBeGreaterThan(0.7);
+    for (const ankle of ankles(coming)) {
+      expect(ankle.x).toBeLessThan(-0.25);
+      expect(ankle.y).toBeLessThan(-0.15);
+    }
+    // Well onto it: face down along the snow, the head toward the anchor, all of them on it.
+    expect(onto.tilt).toBeGreaterThan(1.45);
+    expect(head(onto).x).toBeGreaterThan(0.5);
+    for (const joint of joints(onto).map((joint) => at(onto, joint))) {
+      expect(joint.y).toBeGreaterThan(-0.05);
+      expect(joint.y).toBeLessThan(0.4);
+    }
+  });
+
+  it("is dragged sitting, feet first, along a crevasse's floor while the rope runs low to the lip, and lifted off it as it steepens", () => {
+    const dragged = settled(hauledAt({ x: 5, y: 2 })).pose;
+    const sitting = settled({ hurt: "leg" }).pose;
+    const lifting = settled(hauledAt({ x: 1.6, y: 2 })).pose;
+    const lifted = settled(hauledAt({ x: 0.4, y: 2 })).pose;
+
+    // As they sat: the broken leg out ahead toward the wall, the hips on the floor.
+    expect(at(dragged, dragged.pelvis).y).toBeCloseTo(at(sitting, sitting.pelvis).y, 2);
+    expect(ankles(dragged)[0]?.x).toBeGreaterThan(0.6);
+    // Lifted: the hips up off the floor, the legs coming down under them, till they stand on
+    // it, held up by the rope, the boots on the floor and none in it.
+    expect(at(lifting, lifting.pelvis).y).toBeGreaterThan(at(dragged, dragged.pelvis).y);
+    expect(ankles(lifting)[0]?.x).toBeLessThan(ankles(dragged)[0]?.x ?? 0);
+    expect(Math.abs(lifted.tilt)).toBeLessThan(0.4);
+    expect(at(lifted, lifted.pelvis).y).toBeGreaterThan(0.7);
+    for (const ankle of [...ankles(lifting), ...ankles(lifted)]) {
+      expect(ankle.y).toBeGreaterThan(ClimberPose.ANKLE - 0.01);
+    }
+  });
+
+  it("comes up a whole haul with no jump: off the floor, up the face, over the lip and onto the snow, lying there once it's done", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state({ hurt: "leg" }));
+    // Hauled at 0.5 m a second: along a floor 2 m under the lip toward its wall, up the wall, and
+    // over the top. The lip is where it is; the casualty comes to it.
+    const lips: Joint[] = [];
+    for (let x = 5; x > 0; x -= 0.5 / 60) {
+      lips.push({ x, y: 2 });
+    }
+    for (let y = 2; y > 0; y -= 0.5 / 60) {
+      lips.push({ x: 0, y });
+    }
+    for (let x = 0; x > -0.6; x -= 0.5 / 60) {
+      lips.push({ x, y: 0 });
+    }
+    const frames: Frame[] = [];
+    for (let frame = 0; frame < 60; frame += 1) {
+      frames.push({ x: -5, y: -2, pose: climber.advance(FRAME, state({ hurt: "leg" })) });
+    }
+    for (const lip of lips) {
+      const pose = climber.advance(FRAME, state(hauledAt(lip)));
+      frames.push({ x: -lip.x, y: -lip.y, pose });
+    }
+    for (let frame = 0; frame < 90; frame += 1) {
+      frames.push({ x: 0.6, y: 0, pose: climber.advance(FRAME, state({ hurt: "leg" })) });
+    }
+
+    // Steadily as they're hauled; a little faster as they go from sitting on the floor into the
+    // haul at its start, as one going down from their feet does.
+    const hauling = { from: 60 + 54, to: 60 + lips.length };
+    pairs(frames).forEach(([before, after], index) => {
+      const moved = joints(after.pose).map((joint, at) =>
+        length(inWorld(after, joint), inWorld(before, joints(before.pose)[at] ?? joint)),
+      );
+      const steady = index >= hauling.from && index < hauling.to;
+      expect(Math.max(...moved)).toBeLessThan(steady ? 0.05 : 0.12);
+    });
+  });
+});
+
+describe("ClimberPose: a device in the hand (#271)", () => {
+  const held = (kind: "radio" | "gps" | "wind" | "tracker", out = 1): Partial<PoseState> => ({
+    device: { kind, out, talking: false },
+  });
+  /** Standing with the device out, settled. */
+  const holding = (kind: "radio" | "gps" | "wind" | "tracker"): Pose => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    let pose = climber.advance(FRAME, state(held(kind)));
+    for (let frame = 0; frame < 120; frame += 1) {
+      pose = climber.advance(FRAME, state(held(kind)));
+    }
+    return pose;
+  };
+  const empty = new ClimberPose().advance(5, state());
+
+  it("holds the radio at the mouth in the near hand, the far arm at the side", () => {
+    const pose = holding("radio");
+    const [near, far] = pose.arms;
+
+    expect(pose.device).toMatchObject({ kind: "radio" });
+    expect(length(near.end, pose.head)).toBeLessThan(0.22);
+    expect(near.end.x).toBeGreaterThan(pose.head.x);
+    expect(length(pose.device?.at ?? pose.pelvis, near.end)).toBeLessThan(1e-9);
+    expect(far.end.y).toBeLessThan(pose.pelvis.y + 0.1);
+  });
+
+  it("turns the wrist up for the watch, across the chest, the head down to it", () => {
+    const pose = holding("gps");
+    const hand = pose.arms[0].end;
+
+    expect(pose.device).toMatchObject({ kind: "gps" });
+    expect(hand.x).toBeGreaterThan(pose.shoulder.x + 0.1);
+    expect(hand.y).toBeLessThan(pose.shoulder.y);
+    expect(hand.y).toBeGreaterThan(pose.pelvis.y + 0.2);
+    expect(pose.nod).toBeGreaterThan(empty.nod + 0.25);
+  });
+
+  it("holds the weather meter up into the wind, over the head, and looks up at it", () => {
+    const pose = holding("wind");
+    const hand = pose.arms[0].end;
+
+    expect(pose.device).toMatchObject({ kind: "wind" });
+    expect(hand.y).toBeGreaterThan(pose.head.y);
+    expect(hand.x).toBeGreaterThan(pose.shoulder.x + 0.15);
+    expect(pose.nod).toBeLessThan(empty.nod);
+  });
+
+  it("holds the tracker in front of the chest, the head down to its screen", () => {
+    const pose = holding("tracker");
+    const hand = pose.arms[0].end;
+
+    expect(pose.device).toMatchObject({ kind: "tracker" });
+    expect(hand.x).toBeGreaterThan(pose.shoulder.x + 0.15);
+    expect(hand.y).toBeLessThan(pose.shoulder.y + 0.05);
+    expect(hand.y).toBeGreaterThan(pose.pelvis.y + 0.25);
+    expect(pose.nod).toBeGreaterThan(empty.nod + 0.2);
+  });
+
+  it("goes on walking with it: the legs stride and the far arm swings, the hand that holds it steady by the body", () => {
+    const frames = through([
+      { frames: 60, over: held("radio") },
+      { frames: 240, over: { ...held("radio"), moving: true } },
+    ]).slice(120);
+    const fromShoulder = (pose: Pose, arm: 0 | 1): Joint => ({
+      x: pose.arms[arm].end.x - pose.shoulder.x,
+      y: pose.arms[arm].end.y - pose.shoulder.y,
+    });
+    const spread = (arm: 0 | 1): number => {
+      const xs = frames.map(({ pose }) => fromShoulder(pose, arm).x);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    const strides = frames.map(({ pose }) => pose.legs[0].end.x - pose.legs[1].end.x);
+
+    expect(Math.max(...strides) - Math.min(...strides)).toBeGreaterThan(0.4);
+    expect(spread(1)).toBeGreaterThan(0.15);
+    expect(spread(0)).toBeLessThan(0.05);
+    for (const { pose } of frames) {
+      expect(pose.device).toMatchObject({ kind: "radio" });
+    }
+  });
+
+  it("comes out by way of where it's carried, and goes back, with no joint jumping, standing and walking", () => {
+    // Out over 0.7 s from the 30th frame, held, and back over 0.6 s from the 120th.
+    const out = (frame: number): number | null =>
+      frame < 30
+        ? null
+        : frame < 120
+          ? Math.min(1, (frame - 30) / 42)
+          : frame < 156
+            ? 1 - (frame - 120) / 36
+            : null;
+    for (const kind of ["radio", "gps", "wind", "tracker"] as const) {
+      for (const moving of [false, true]) {
+        const climber = new ClimberPose();
+        climber.advance(5, state());
+        const frames: Frame[] = [];
+        let x = 0;
+        for (let frame = 0; frame < 180; frame += 1) {
+          x += moving ? 0.01 : 0;
+          const share = out(frame);
+          const device = share === null ? null : { kind, out: share, talking: false };
+          const pose = climber.advance(FRAME, state({ moving, travelled: x, device }));
+          frames.push({ x, y: 0, pose });
+        }
+
+        for (const [before, after] of pairs(frames)) {
+          const from = joints(before.pose);
+          joints(after.pose).forEach((joint, index) => {
+            const was = from[index] ?? joint;
+            // The fastest is the elbow as the arm unfolds from the chest to over the head.
+            expect(length(inWorld(before, was), inWorld(after, joint))).toBeLessThan(0.07);
+          });
+        }
+        expect(frames[100]?.pose.device).toMatchObject({ kind });
+        expect(frames.at(-1)?.pose.device).toBeNull();
+      }
+    }
+  });
+
+  it("is in the hand only once it's out of where it's carried: the watch is on the wrist all along", () => {
+    const climber = new ClimberPose();
+    climber.advance(5, state());
+    const early = climber.advance(FRAME, state(held("tracker", 0.2)));
+
+    expect(early.device).toBeNull();
+    expect(holding("gps").device).not.toBeNull();
+  });
+
+  it("is put away where the hands are needed: on a ladder, up a wall, hauling, in a fall", () => {
+    const busy: readonly Partial<PoseState>[] = [
+      { ladder: across(0) },
+      { ladder: upAWall(0.6) },
+      { hauling: true },
+      { falling: true },
+    ];
+    for (const over of busy) {
+      const climber = new ClimberPose();
+      climber.advance(5, state());
+      let pose = climber.advance(FRAME, state({ ...over, ...held("radio") }));
+      for (let frame = 0; frame < 90; frame += 1) {
+        pose = climber.advance(FRAME, state({ ...over, ...held("radio") }));
+      }
+
+      expect(pose.device).toBeNull();
+    }
+  });
+
+  it("gives the jumar to the far hand while a device is out, and takes it back after", () => {
+    const climber = new ClimberPose();
+    const onTheRope: Partial<PoseState> = { jumar: { x: 0.35, y: 0.75 }, moving: true };
+    climber.advance(5, state(onTheRope));
+    let pose = climber.advance(FRAME, state(onTheRope));
+    const near = (): number => length(pose.arms[0].end, pose.jumar ?? pose.pelvis);
+    const far = (): number => length(pose.arms[1].end, pose.jumar ?? pose.pelvis);
+    expect(near()).toBeLessThan(0.02);
+
+    for (let frame = 0; frame < 120; frame += 1) {
+      pose = climber.advance(FRAME, state({ ...onTheRope, ...held("radio") }));
+    }
+    expect(far()).toBeLessThan(0.02);
+    expect(pose.device).toMatchObject({ kind: "radio" });
+    expect(length(pose.arms[0].end, pose.head)).toBeLessThan(0.22);
+
+    for (let frame = 0; frame < 120; frame += 1) {
+      pose = climber.advance(FRAME, state(onTheRope));
+    }
+    expect(near()).toBeLessThan(0.02);
+    expect(pose.device).toBeNull();
+  });
+
+  it("keeps its bones' lengths with a device out", () => {
+    for (const kind of ["radio", "gps", "wind", "tracker"] as const) {
+      const pose = holding(kind);
+      for (const arm of pose.arms) {
+        expect(length(arm.root, arm.middle)).toBeCloseTo(ClimberPose.UPPER_ARM, 9);
+        expect(length(arm.middle, arm.end)).toBeCloseTo(ClimberPose.FOREARM, 9);
+      }
+      expect(length(pose.shoulder, pose.head)).toBeCloseTo(ClimberPose.NECK, 9);
+    }
   });
 });

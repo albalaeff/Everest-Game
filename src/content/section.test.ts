@@ -6,6 +6,7 @@ import { Body, Expedition, MountainClock, SimulationClock } from "../simulation"
 import { KnowledgeBase } from "./knowledge-base";
 import { KNOWLEDGE_FILES } from "./knowledge-files";
 import { Section } from "./section";
+import { TentFacts } from "./tent-facts";
 
 const knowledge = new KnowledgeBase(KNOWLEDGE_FILES);
 const section = new Section(knowledge);
@@ -15,6 +16,60 @@ const altitudeAlong = (along: number): number => scale.altitudeAt(terrain.point(
 /** The part of the route a point along the ground is in. */
 const partAt = (along: number): string | undefined =>
   section.parts.find(({ from, to }) => from <= along && along < to)?.id;
+
+describe("Section: the camps' tents (#258)", () => {
+  it("pitches two tents at each camp, their doors in reach of the camp, the Sherpa to sleep when the players do", () => {
+    expect(section.tents.npcs).toEqual(["pemba"]);
+    expect(section.tents.camps.map(({ id, doors }) => [id, doors.length])).toEqual([
+      ["base-camp", 2],
+      ["camp-1", 2],
+    ]);
+    for (const camp of section.camps) {
+      for (const { door } of camp.tents ?? []) {
+        expect(door).toBeGreaterThanOrEqual(camp.from - 6);
+        expect(door).toBeLessThanOrEqual(camp.to + 6);
+      }
+    }
+  });
+
+  it("stocks Base Camp's kitchen without end, with a guitar, and Camp 1 with two canisters and six meals, its water the snow's", () => {
+    const [base, high] = section.tents.camps;
+
+    expect(base).toMatchObject({ gas: null, meals: null, guitar: true });
+    expect(high).toMatchObject({ meals: 6, guitar: false });
+    expect(high?.gas).toBeCloseTo(2 * knowledge.number("gear.gas-canister") * 1000, 6);
+    expect(section.stores.map(({ id, endless }) => [id, endless.includes("water")])).toEqual([
+      ["base-camp", true],
+      ["camp-1", false],
+    ]);
+  });
+
+  it("pitches the tents clear of each other, door to tail, and Camp 1's on its flat", () => {
+    const { length, vestibule, tail } = new TentFacts(knowledge).sizes;
+    for (const camp of section.camps) {
+      const spans = (camp.tents ?? []).map(({ door, lies }) => {
+        const far = door + lies * (vestibule + length + tail);
+        return [Math.min(door, far), Math.max(door, far)] as const;
+      });
+      const [first, second] = spans;
+      expect(first?.[1]).toBeLessThanOrEqual(second?.[0] ?? 0);
+      for (const [from, to] of camp.id === "camp-1" ? spans : []) {
+        expect(terrain.point(from).y).toBeCloseTo(terrain.point(to).y, 9);
+      }
+    }
+  });
+
+  it("refuses a tent pitched away from its camp, or lying neither way", () => {
+    const [base, high] = icefall.camps;
+    const away = [{ ...base, tents: [{ door: 100, lies: 1 }] }, high];
+    const askew = [{ ...base, tents: [{ door: 3, lies: 0 }] }, high];
+
+    expect(() => new Section(knowledge, { ...icefall, camps: away } as never)).toThrow("base-camp");
+    expect(() => new Section(knowledge, { ...icefall, camps: askew } as never)).toThrow(
+      "base-camp",
+    );
+  });
+});
 
 describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
   it("runs from Base Camp to Camp 1, at the knowledge base's altitudes", () => {
@@ -145,6 +200,14 @@ describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
         expedition.advance();
       }
       expedition.advance([{ kind: "clip", climber: "anna", cowstail: "second" }]);
+      // The clip takes the typical client its seconds (#197).
+      for (
+        let step = 0;
+        step < section.settings.clip * SimulationClock.STEPS_PER_SECOND;
+        step += 1
+      ) {
+        expedition.advance();
+      }
 
       expect(`${ladder.id}: ${physics.climber("anna").second ?? "none"}`).not.toBe(
         `${ladder.id}: none`,
@@ -156,7 +219,7 @@ describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
     const physics = new SlopePhysics(section.settings);
     const expedition = Expedition.start(section.scenario(1), [physics]);
 
-    expect(expedition.scenario.climbers).toEqual([Section.PLAYER, "teammate"]);
+    expect(expedition.scenario.climbers).toEqual([Section.PLAYER, "teammate", "pemba"]);
     for (const id of expedition.scenario.climbers) {
       const { x, y } = physics.climber(id);
       expect(physics.climber(id)).toMatchObject({ falling: false, ladder: null });
@@ -256,6 +319,46 @@ describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
     const ramp = ice.find(({ to }) => to === big?.from) ?? { from: 0, to: 0 };
     for (let along = ramp.from; along <= ramp.to; along += 0.5) {
       expect(ropes.some((rope) => rope.from <= along && along <= rope.to)).toBe(true);
+    }
+  });
+
+  it("climbs three steps of ice with no ladder on the tools, the Popcorn's, the maze's under its towers and the crux above the Upper Icefall's last ladder, each on its rope from its foot to past its lip", () => {
+    const physics = new SlopePhysics(section.settings);
+    Expedition.start(section.scenario(1), [physics]);
+    const steps = physics.bareFaces;
+    const { ladders, ropes } = section.layout;
+    const crux = steps.at(-1) ?? { foot: 0, top: 0 };
+    const below = ladders.find(({ to }) => to <= crux.foot && to >= crux.foot - 3);
+
+    expect(steps.map(({ foot }) => partAt(foot))).toEqual(["popcorn", "maze", "upper-icefall"]);
+    for (const { foot, top } of steps) {
+      expect(top).toBeGreaterThan(foot);
+      expect(ropes.some((rope) => rope.from <= foot && rope.to > top)).toBe(true);
+    }
+    // Up the route, walls to stand under and look up at (#290), as the Icefall's walls climbed on
+    // the rope are: each taller than the one before, to the crux.
+    expect(steps.map(({ foot, top }) => terrain.point(top).y - terrain.point(foot).y)).toEqual([
+      4.625, 5, 6,
+    ]);
+    // The crux is above a ladder: up it to a ledge, and on up the ice.
+    expect(below?.id).toBe("high-wall");
+  });
+
+  it("lays its brittle ice across the crux alone, a band a careful pick goes over", () => {
+    const physics = new SlopePhysics(section.settings);
+    Expedition.start(section.scenario(1), [physics]);
+    const crux = physics.bareFaces.at(-1) ?? { foot: 0, top: 0 };
+    const { brittle = [] } = section.layout;
+    // A pick bites well from the shoulder to short of full stretch: a band thinner than that is
+    // gone over by a pick placed just under it, then one just over it.
+    const goneOver =
+      knowledge.number("technique.pick-stretch") - knowledge.number("technique.pick-lock-off");
+
+    expect(brittle.length).toBeGreaterThan(0);
+    for (const { from, to } of brittle) {
+      expect(from).toBeGreaterThan(crux.foot);
+      expect(to).toBeLessThan(crux.top);
+      expect(terrain.point(to).y - terrain.point(from).y).toBeLessThan(goneOver);
     }
   });
 
@@ -435,5 +538,45 @@ describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
     };
 
     expect(() => new Section(knowledge, { ...icefall, layout })).toThrow(RangeError);
+  });
+});
+
+describe("Section: training staged on the spot, by the god mode (#245)", () => {
+  const lead = knowledge.number("hazards.training-serac-lead");
+  const length = knowledge.number("hazards.training-serac-length");
+  /** A ladder's length, end to end. */
+  const lengthOf = (id: string): number => {
+    const laid = section.layout.ladders.find((ladder) => ladder.id === id);
+    const from = terrain.point(laid?.from ?? 0);
+    const to = terrain.point(laid?.to ?? 0);
+    return Math.sqrt((to.x - from.x) ** 2 + (to.y - from.y) ** 2);
+  };
+
+  it("stages a serac collapse over a point as the seed stages one: the training's stretch round it, cracking its lead short", () => {
+    expect(section.collapseOver(400, "god-serac-1")).toEqual({
+      id: "god-serac-1",
+      kind: "serac",
+      from: 400 - length / 2,
+      to: 400 + length / 2,
+      lead,
+    });
+    expect(section.collapseOver(0, "at-the-foot")).toMatchObject({ from: 0, to: length });
+    expect(section.collapseOver(terrain.length, "at-the-top")).toMatchObject({
+      from: terrain.length - length,
+      to: terrain.length,
+    });
+  });
+
+  it("breaks the first crossing long enough to break that a climber hasn't crossed yet, in its middle", () => {
+    expect(section.breakAhead(10)).toEqual({
+      id: "popcorn-crevasse",
+      breaks: lengthOf("popcorn-crevasse") / 2,
+    });
+    expect(section.breakAhead(100)?.id).toBe("popcorn-crevasse");
+    expect(section.breakAhead(130)?.id).toBe("wide-crevasse");
+    expect(section.breakAhead(500)?.id).toBe("top-crevasse");
+    expect(section.breakAhead(570)).toBeNull();
+    expect(section.breakOf("block")).toEqual({ id: "block", breaks: lengthOf("block") / 2 });
+    expect(() => section.breakOf("nowhere")).toThrow(RangeError);
   });
 });

@@ -37,8 +37,9 @@ const THE_CLIMB = [
   { kind: "oxygen", climber: "anna", change: "down" },
   { kind: "check-self", climber: "anna" },
   { kind: "panel", panel: "radio" },
+  { kind: "panel", panel: "devices" },
   { kind: "panel", panel: "inventory" },
-  { kind: "set-up-tent", climber: "anna" },
+  { kind: "tent", climber: "anna", go: "in" },
   { kind: "view", change: "farther" },
   { kind: "view", change: "closer" },
 ];
@@ -68,6 +69,7 @@ function playedOnAPc(): HeardActions {
   keyboard.tap("Minus");
   keyboard.tap("Tab");
   keyboard.tap("KeyQ");
+  keyboard.tap("KeyG");
   keyboard.tap("KeyI");
   keyboard.tap("KeyT");
   keyboard.tap("KeyZ");
@@ -106,8 +108,9 @@ function playedOnAPhone(): HeardActions {
   tapTheButton("oxygen-down");
   tapTheButton("check-self");
   tapTheButton("radio");
+  tapTheButton("devices");
   tapTheButton("inventory");
-  tapTheButton("set-up-tent");
+  tapTheButton("tent");
   tapTheButton("view-farther");
   tapTheButton("view-closer");
   return heard;
@@ -140,6 +143,7 @@ function playedOnAGamepad(): HeardActions {
   tap(13);
   tap(8);
   tap(1);
+  tap(10);
   tap(9);
   tap(5);
   tap(14);

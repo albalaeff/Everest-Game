@@ -1,0 +1,1145 @@
+{
+  "$schema": "../facts.schema.json",
+  "facts": [
+    {
+      "id": "gear.jumar-weight",
+      "kind": "fact",
+      "claim": "A handled ascender, the jumar a climber slides up a fixed rope, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.165,
+          "unit": "kg",
+          "note": "Petzl's ASCENSION handled ascender, by its specifications.",
+          "source": {
+            "title": "Petzl: ASCENSION → Specifications",
+            "url": "https://www.petzl.com/us/en/sport/ascenders/ascension"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "gear.ice-tool-weight",
+      "kind": "fact",
+      "claim": "A technical ice tool, the second tool a climber carries beside their ice axe to climb steep ice, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.55,
+          "unit": "kg",
+          "note": "Petzl's QUARK, with its adze or its hammer, its shaft 50 cm long.",
+          "source": {
+            "title": "Petzl: QUARK → References",
+            "url": "https://www.petzl.com/LU/en/Sport/Ice-Axes/QUARK"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "gear.water-weight",
+      "kind": "fact",
+      "claim": "A litre of water weighs a kilogram.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1,
+          "unit": "kg",
+          "note": "A litre of liquid water has a mass of almost exactly one kilogram; the bottle is the climber's own load.",
+          "source": {
+            "title": "Wikipedia: Litre",
+            "url": "https://en.wikipedia.org/wiki/Litre"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "gear.food-bar-weight",
+      "kind": "fact",
+      "claim": "An energy bar, the food a climber eats on the move, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.068,
+          "unit": "kg",
+          "note": "A Clif Bar, by its label.",
+          "source": {
+            "title": "Open Food Facts: Chocolate Chip – CLIF Bar",
+            "url": "https://world.openfoodfacts.org/product/0722252100900/chocolate-chip-clif-bar"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "gear.food-bar-energy",
+      "kind": "fact",
+      "claim": "An energy bar gives about this much energy.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 250,
+          "unit": "kcal",
+          "note": "A Clif Bar, a serving of one bar: 1,046 kJ.",
+          "source": {
+            "title": "Open Food Facts: Chocolate Chip – CLIF Bar",
+            "url": "https://world.openfoodfacts.org/product/0722252100900/chocolate-chip-clif-bar"
+          },
+          "checked": "2026-11-12"
+        }
+      ]
+    },
+    {
+      "id": "gear.most-water",
+      "kind": "coefficient",
+      "claim": "The most water a climber packs, in litres: two bottles in their insulated covers and a flask. A day on Everest takes more than that (body.water-loss), so the rest is drunk at the camps.",
+      "status": "source only",
+      "value": 3,
+      "unit": "L",
+      "fitted_to": ["body.water-loss", "gear.water-weight"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "gear.most-food",
+      "kind": "coefficient",
+      "claim": "The most bars of food a climber packs for a day between two camps.",
+      "status": "source only",
+      "value": 6,
+      "unit": "1",
+      "fitted_to": ["gear.food-bar-energy", "gear.food-bar-weight"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "gear.most-oxygen",
+      "kind": "coefficient",
+      "claim": "The most bottles of oxygen a climber carries themselves: each weighs as much as everything else in the pack together (oxygen.bottle-weight).",
+      "status": "source only",
+      "value": 3,
+      "unit": "1",
+      "fitted_to": ["oxygen.bottle-weight"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "gear.drink",
+      "kind": "coefficient",
+      "claim": "How much water a climber drinks when they stop for a drink, in litres: half a bottle.",
+      "status": "source only",
+      "value": 0.5,
+      "unit": "L",
+      "fitted_to": ["body.water-loss"],
+      "fitted": "2026-11-12"
+    },
+    {
+      "id": "gear.fixed-rope-stretch",
+      "kind": "fact",
+      "claim": "A fixed line is static rope: under a climber's weight it stretches by about this share of its loaded length, so a climber whose weight comes onto it sinks that far before it holds them (#232).",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.035,
+          "unit": "1",
+          "note": "A review of static ropes for hauling, rigging and ascending: one elongates 3.5 percent under a 300-pound load and another 3.6; a polyester one far less, 1.4. The game's fixed lines are nylon, the first two.",
+          "source": {
+            "title": "Alpinist: a review of Sterling's static ropes (2018)",
+            "url": "https://alpinist.com/?p=59217"
+          },
+          "checked": "2026-11-16"
+        }
+      ]
+    },
+    {
+      "id": "gear.fixed-rope-under-weight",
+      "kind": "fact",
+      "claim": "How a fixed line behaves under a climber: it's slack until weight comes onto it, takes up its stretch before it holds, runs tight from the jumar to the anchor above while it's loaded, and is pulled tight by hand along a ladder (#232).",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "A fixed rope is a static or semi-static nylon rope, secured at one or both ends to rock or ice.",
+          "source": {
+            "title": "ExplorersWeb: Newcomers' Guide: Fixed Ropes in Himalayan Climbing (2022)",
+            "url": "https://explorersweb.com/newcomers-guide-fixed-ropes-in-himalayan-climbing/"
+          },
+          "checked": "2026-11-16"
+        },
+        {
+          "note": "Starting up a rope on jumars, a climber first steps up a few times to pull the stretch out of it; the top jumar slides up easily because the rope is tensioned below it.",
+          "source": {
+            "title": "VDiff Climbing: How to Climb a Big Wall: Following",
+            "url": "https://www.vdiffclimbing.com/bigwall-following/"
+          },
+          "checked": "2026-11-16"
+        },
+        {
+          "note": "On a fixed line up steep snow the ascender is pushed along the rope, kept above the climber; where it won't slide, the rope is pulled through the bottom of it. The line is a backup: in a fall the teeth bite and catch.",
+          "source": {
+            "title": "Climbing Tech Tips: Alpine: Ascending Fixed Lines",
+            "url": "https://climbingtechtips.vhx.tv/videos/alpine-ascending-fixed-lines"
+          },
+          "checked": "2026-11-16"
+        },
+        {
+          "note": "On a ladder in the Icefall the climber holds the hand lines a little behind them to pull them taut, and teammates squat at both ends and pull the rope tight, which makes it more of a rail.",
+          "source": {
+            "title": "Alan Arnette: crossing a ladder in the Khumbu Icefall (2018)",
+            "url": "https://www.alanarnette.com/blog/wp-json/wp/v2/posts/29665"
+          },
+          "checked": "2026-11-16"
+        },
+        {
+          "note": "Static rope stretches under 6 % at a tenth of its breaking strength, and low-stretch rope 6 to 10 % (Cordage Institute 1801).",
+          "source": {
+            "title": "PMI: Types of Ropes",
+            "url": "https://pmirope.com/choosing-a-rope/"
+          },
+          "checked": "2026-11-16"
+        }
+      ]
+    },
+    {
+      "id": "gear.packing",
+      "kind": "question",
+      "question": "What does a client carry through the Icefall on a rotation to Camp 1, and what do they leave at Base Camp or have carried for them: how much water and food, a second ice tool, oxygen? What's cached at Camp 1?",
+      "about": ["gear.most-water", "gear.most-food", "gear.most-oxygen"]
+    },
+    {
+      "id": "gear.tent-length",
+      "kind": "fact",
+      "claim": "A three-person expedition tent, the dome a camp on Everest is pitched with, is about this long on its floor.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 2.64,
+          "unit": "m",
+          "note": "The North Face's VE 25: floor length 2.64 m, floor width 2.16 m, floor area 4.5 sq. m.",
+          "source": {
+            "title": "MEC: The North Face VE 25 3-Person Tent → Specs",
+            "url": "https://www.mec.ca/en/product/6008-309/the-north-face-ve-25-3-person-tent"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.tent-width",
+      "kind": "fact",
+      "claim": "A three-person expedition tent is about this wide on its floor.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 2.16,
+          "unit": "m",
+          "note": "The North Face's VE 25: floor width 2.16 m.",
+          "source": {
+            "title": "MEC: The North Face VE 25 3-Person Tent → Specs",
+            "url": "https://www.mec.ca/en/product/6008-309/the-north-face-ve-25-3-person-tent"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.tent-height",
+      "kind": "fact",
+      "claim": "A three-person expedition tent is about this high inside at its peak: lower than a climber standing, high enough to sit up in.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1.23,
+          "unit": "m",
+          "note": "The North Face's VE 25: interior peak height 1.23 m.",
+          "source": {
+            "title": "MEC: The North Face VE 25 3-Person Tent → Specs",
+            "url": "https://www.mec.ca/en/product/6008-309/the-north-face-ve-25-3-person-tent"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 1.23,
+          "unit": "m",
+          "note": "Peak height: 48 in (123 cm).",
+          "source": {
+            "title": "Gear:30: The North Face VE 25 Expedition Tent → Features",
+            "url": "https://www.gearx.com/the-north-face-ve-25-expedition-tent"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.tent-vestibule",
+      "kind": "fact",
+      "claim": "The front vestibule of a three-person expedition tent, the porch under its fly where boots are left and the stove burns, covers about this much ground.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1,
+          "unit": "m²",
+          "note": "The North Face's VE 25: vestibules' area, front 11 sq ft (1 sq m), rear 5 sq ft (0.5 sq m).",
+          "source": {
+            "title": "Gear:30: The North Face VE 25 Expedition Tent → Features",
+            "url": "https://www.gearx.com/the-north-face-ve-25-expedition-tent"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.dome-tent-width",
+      "kind": "fact",
+      "claim": "A base camp's big dome tent, where an expedition eats and meets, is about this far across.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 3.94,
+          "unit": "m",
+          "note": "The North Face's 2-Meter Dome, for eight: 155 in (394 cm) across, almost a hemisphere.",
+          "source": {
+            "title": "Family Camp Tents: The North Face 2-Meter Dome 8 Person Tent",
+            "url": "https://familycamptents.com/the-north-face-2-meter-dome-8-person-tent/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.dome-tent-height",
+      "kind": "fact",
+      "claim": "A base camp's big dome tent is about this high: a climber stands up in it.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 2.11,
+          "unit": "m",
+          "note": "The North Face's 2-Meter Dome: 83 in (211 cm) high.",
+          "source": {
+            "title": "Family Camp Tents: The North Face 2-Meter Dome 8 Person Tent",
+            "url": "https://familycamptents.com/the-north-face-2-meter-dome-8-person-tent/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.gas-canister",
+      "kind": "fact",
+      "claim": "A canister of gas for a mountain stove holds about this much fuel.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.227,
+          "unit": "kg",
+          "note": "MSR's IsoPro: the 8-oz canister, 0.227 kg of fuel, that its stoves' figures are given for.",
+          "source": {
+            "title": "Cascade Designs: MSR Reactor Stove Systems → Specs",
+            "url": "https://cascadedesigns.com/products/reactor-stove-systems"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.stove-water-boiled",
+      "kind": "fact",
+      "claim": "A mountain stove system built to melt snow boils about this much water on one canister, in a laboratory.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 20,
+            "max": 22
+          },
+          "unit": "L",
+          "note": "MSR's Reactor on an 8-oz canister: 20 litres with the 1.0 L pot, 22 with the 1.7 L and the 2.5 L.",
+          "source": {
+            "title": "Cascade Designs: MSR Reactor Stove Systems → Specs",
+            "url": "https://cascadedesigns.com/products/reactor-stove-systems"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.stove-boil-time",
+      "kind": "fact",
+      "claim": "A mountain stove system built to melt snow brings a litre of water to the boil in about this long, in a laboratory.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 3,
+            "max": 3.5
+          },
+          "unit": "min",
+          "note": "MSR's Reactor: 3.5 minutes a litre with the 1.0 L pot, 3 with the 1.7 L.",
+          "source": {
+            "title": "Cascade Designs: MSR Reactor Stove Systems → Specs",
+            "url": "https://cascadedesigns.com/products/reactor-stove-systems"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.stove-burn-time",
+      "kind": "fact",
+      "claim": "A mountain stove system burns through one canister in about this long.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 80,
+          "unit": "min",
+          "note": "MSR's Reactor: about 80 minutes on an 8-oz canister.",
+          "source": {
+            "title": "Cascade Designs: MSR Reactor Stove Systems → Specs",
+            "url": "https://cascadedesigns.com/products/reactor-stove-systems"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.snow-melt-fuel",
+      "kind": "fact",
+      "claim": "Melting snow for water, in the cold and the wind, takes this many times the fuel a stove's own figures give.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 3,
+            "max": 4
+          },
+          "unit": "times",
+          "note": "Low temperatures, melting snow and wind can take 3 to 4 times the baseline; in the high alpine, melting snow is often the main source of water.",
+          "source": {
+            "title": "MSR: Stoves 101: How Much Fuel Should I Carry?",
+            "url": "https://www.cascadedesigns.com/blog/stoves-101-how-much-fuel-should-i-carry/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.melt-gas",
+      "kind": "coefficient",
+      "claim": "The gas it takes to melt snow into a litre of water in a tent high on the mountain. A canister (gear.gas-canister) boils 20 to 22 litres in a laboratory (gear.stove-water-boiled), about 0.011 kg a litre; snow and cold take 3 to 4 times that (gear.snow-melt-fuel), 3.5 times in the middle: 0.038 kg a litre, six litres a canister.",
+      "status": "source only",
+      "value": 0.038,
+      "unit": "kg/L",
+      "fitted_to": ["gear.gas-canister", "gear.stove-water-boiled", "gear.snow-melt-fuel"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.melt-minutes",
+      "kind": "coefficient",
+      "claim": "The time it takes to melt snow into a litre of water in a tent high on the mountain. A litre boils in 3 to 3.5 minutes in a laboratory (gear.stove-boil-time); snow and cold take 3 to 4 times as much (gear.snow-melt-fuel): 12 minutes a litre, which burns a canister's six litres (gear.melt-gas) in 72 of the 80 minutes it lasts (gear.stove-burn-time).",
+      "status": "source only",
+      "value": 12,
+      "unit": "min/L",
+      "fitted_to": ["gear.stove-boil-time", "gear.snow-melt-fuel", "gear.stove-burn-time"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.meal-energy",
+      "kind": "fact",
+      "claim": "A freeze-dried expedition meal, one pouch, gives about this much energy.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 600,
+          "unit": "kcal",
+          "note": "Mountain House's Pro-Pak, made for altitude and the cold: 600 calories a pouch.",
+          "source": {
+            "title": "Public Lands: Mountain House Beef Stroganoff Pro-Pak → Specs",
+            "url": "https://www.publiclands.com/p/mountain-house-beef-stroganoff-pro-pak-21mhoumhbfstrgnffcac/21mhoumhbfstrgnffcac"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.meal-water",
+      "kind": "fact",
+      "claim": "A freeze-dried expedition meal takes about this much hot water.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.414,
+          "unit": "L",
+          "note": "1.75 cups, 14 fl oz, of water needed: 0.414 L.",
+          "source": {
+            "title": "Public Lands: Mountain House Beef Stroganoff Pro-Pak → Specs",
+            "url": "https://www.publiclands.com/p/mountain-house-beef-stroganoff-pro-pak-21mhoumhbfstrgnffcac/21mhoumhbfstrgnffcac"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.meal-wait",
+      "kind": "fact",
+      "claim": "A freeze-dried meal stands in its hot water for about this long before it's eaten.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 10,
+          "unit": "min",
+          "note": "Cook time: 10 minutes.",
+          "source": {
+            "title": "Public Lands: Mountain House Beef Stroganoff Pro-Pak → Specs",
+            "url": "https://www.publiclands.com/p/mountain-house-beef-stroganoff-pro-pak-21mhoumhbfstrgnffcac/21mhoumhbfstrgnffcac"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.meal-gas",
+      "kind": "coefficient",
+      "claim": "The gas it takes to bring a meal's water (gear.meal-water) from the bottles to the boil in a tent: about 0.011 kg a litre in a laboratory (gear.stove-water-boiled, gear.gas-canister), about twice that for water near freezing in the cold, with no snow to melt: 0.01 kg a meal.",
+      "status": "source only",
+      "value": 0.01,
+      "unit": "kg",
+      "fitted_to": [
+        "gear.meal-water",
+        "gear.stove-water-boiled",
+        "gear.gas-canister",
+        "gear.snow-melt-fuel"
+      ],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.meal-minutes",
+      "kind": "coefficient",
+      "claim": "The time a hot meal takes in a tent, from lighting the stove to the last spoonful: its water to the boil (gear.stove-boil-time, slower in the cold) and the pouch's wait (gear.meal-wait): 15 minutes.",
+      "status": "source only",
+      "value": 15,
+      "unit": "min",
+      "fitted_to": ["gear.stove-boil-time", "gear.meal-wait"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.rescue-kit-rope",
+      "kind": "fact",
+      "claim": "A crevasse rescue kit, a thin static rope with a progress-capture pulley, an ascender, three locking carabiners and a sling in a pouch, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.97,
+          "unit": "kg",
+          "note": "Petzl's RAD SYSTEM: 30 m of 6 mm cord (0.66 kg), three screw-lock carabiners, a TIBLOC ascender, a NANO TRAXION progress-capture pulley and a 120 cm sling, 0.97 kg in its pouch.",
+          "source": {
+            "title": "Petzl: RAD SYSTEM → Specifications",
+            "url": "https://www.petzl.com/INT/en/Sport/Kits/RAD-SYSTEM"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.ice-screw-weight",
+      "kind": "fact",
+      "claim": "A light ice screw, long enough to anchor on, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.1,
+          "unit": "kg",
+          "note": "Petzl's LASER SPEED LIGHT: 0.091 kg at 13 cm, 0.1 kg at 17 cm, 0.11 kg at 21 cm.",
+          "source": {
+            "title": "Petzl: LASER SPEED LIGHT → References",
+            "url": "https://www.petzl.com/INT/en/Sport/Anchors/LASER-SPEED-LIGHT"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.splint-weight",
+      "kind": "fact",
+      "claim": "A mouldable splint, an aluminium strip between two layers of foam, a metre long, weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.113,
+          "unit": "kg",
+          "note": "The 36-inch SAM Splint: 4 oz (0.113 kg), an aluminium alloy core in closed-cell foam.",
+          "source": {
+            "title": "SAM Medical: SAM Splint 36\" → Specifications (Stay Ready Outdoors)",
+            "url": "https://stayreadyoutdoors.com/products/regular-sam-splint"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.tourniquet-weight",
+      "kind": "fact",
+      "claim": "A windlass tourniquet weighs about this much.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.077,
+          "unit": "kg",
+          "note": "The C-A-T Gen 7: 2.7 oz.",
+          "source": {
+            "title": "North American Rescue: Combat Application Tourniquet (C-A-T) → Specifications",
+            "url": "https://www.narescue.com/cat-tourniquet-ems.html"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.rescue-kit-weight",
+      "kind": "coefficient",
+      "claim": "What a rescue kit weighs in the pack, in kilograms (#241): the rope with its pulley, ascender, carabiners and sling (gear.rescue-kit-rope) and two ice screws for the anchor (gear.ice-screw-weight).",
+      "status": "source only",
+      "value": 1.17,
+      "unit": "kg",
+      "fitted_to": ["gear.rescue-kit-rope", "gear.ice-screw-weight"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.first-aid-kit-weight",
+      "kind": "coefficient",
+      "claim": "What a first-aid kit weighs in the pack, in kilograms (#241): a tourniquet (gear.tourniquet-weight), a mouldable splint (gear.splint-weight), an elastic wrap, dressings, tape and gloves in a pouch. Enough for one casualty.",
+      "status": "source only",
+      "value": 0.4,
+      "unit": "kg",
+      "fitted_to": ["gear.tourniquet-weight", "gear.splint-weight"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.radio-each-climber",
+      "kind": "fact",
+      "claim": "On a commercial expedition the climbers carry handheld VHF radios, and Base Camp talks to the mountain by radio.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Each climber has a radio of their own, to their guides and the team.",
+          "source": {
+            "title": "Alpenglow Expeditions: Climbing Everest with Us: What Sets Our Expeditions Apart → Constant Communication",
+            "url": "https://alpenglowexpeditions.com/blog/climbing-everest-with-us-what-sets-our-expeditions-apart"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "note": "Two-way VHF radios, and VHF communications between Base Camp and the mountain.",
+          "source": {
+            "title": "Mountain Professionals: Everest Expedition 2026, trip information packet → Included",
+            "url": "https://www.mtnprofessionals.com/_files/ugd/6d9d36_7199943a9ae84ba7a0faf7bbc249850e.pdf"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "note": "Commercial expeditions often use handheld VHF/UHF radios. One leader at Base Camp radioed each Sherpa and member through the summit push, and kept a written journal of where each was.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.radio-limits",
+      "kind": "fact",
+      "claim": "A handheld radio reaches only someone who is listening on its frequency, and works by line of sight: terrain between two radios cuts their range.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Someone has to be available to monitor the frequency at all times; the radios depend on line of sight, and work to a degree in rugged terrain.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.radio-range-mountains",
+      "kind": "fact",
+      "claim": "In the mountains a handheld radio reaches about this far, against tens of kilometres in a clear line of sight.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 1.6,
+            "max": 8
+          },
+          "unit": "km",
+          "note": "A maker's own figures for its handheld mountain radio: 1 to 5 miles in mountains, 35 miles and more in a line of sight.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.radio-handheld",
+      "kind": "fact",
+      "claim": "A professional handheld radio, as expeditions carry, is a black case of about 130 × 55 × 36 mm and 0.33 kg with its battery, its antenna standing from its top: a channel knob, a volume knob and a light on its top beside an orange emergency button; push-to-talk on its left side; on its front a speaker grille, a screen, a four-way pad and a keypad. Its light is green while it sends.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The MOTOTRBO DP4801e: 130 × 55 × 36 mm and 0.33 kg with its 2100 mAh battery; a colour screen, a full keypad, five programmable buttons and an orange emergency button.",
+          "source": {
+            "title": "Motorola Solutions: MOTOTRBO DP4000e Series → Specifications",
+            "url": "https://www.motorolasolutions.com/content/dam/msi/docs/EA_Collaterals/ENGLISH/MOTOTRBO/Portables/dp4000e_datasheet_eng.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "On its top a tall channel knob, the volume knob at the front left, the light and the emergency button by the antenna; push-to-talk and side buttons on its left; on its front the speaker, the screen, the menu keys, a four-way pad and a 3 × 4 keypad. Its light is green while it sends, yellow while it scans, and blinks red for a low battery or an emergency. The guide is the explosion-proof DP4801 Ex's, whose front matches the DP4801e's.",
+          "source": {
+            "title": "Motorola Solutions: MOTOTRBO DP4801 Ex User Guide → Radio Controls; LED Indicators",
+            "url": "https://www.alphatronmarine.com/files/secured/docuware_documents/342-DMR+Motorola+DP4801Ex+User+Manual++20-2-2013.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "gear.recco-reflector",
+      "kind": "fact",
+      "claim": "A RECCO reflector is passive: a small tag with no battery, never switched on, that a searcher's detector finds by radar.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "A tag of 13 by 51 by 1.5 mm, two pieces of foil and a diode: no battery, no activation, no subscription. The detector weighs about 1 kg; one carried under a helicopter searches corridors 100 m wide.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "note": "A radar reflector of the sort used at ski resorts for avalanche rescue; useful when the searchers already know about where the missing person is.",
+          "source": {
+            "title": "Explorersweb: Everest's New Rules: One Thumbs Up, One Needs Improvement",
+            "url": "https://explorersweb.com/everest-new-regulations-gps-recco-devices-poo-bags/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.recco-range-air",
+      "kind": "fact",
+      "claim": "A RECCO detector finds a reflector up to this far away through the air.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 80,
+          "unit": "m",
+          "note": "The handheld detector, through the air.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 80,
+          "unit": "m",
+          "note": "The detector carried by a helicopter, at the most.",
+          "source": {
+            "title": "Explorersweb: Everest's New Rules: One Thumbs Up, One Needs Improvement",
+            "url": "https://explorersweb.com/everest-new-regulations-gps-recco-devices-poo-bags/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.recco-range-snow",
+      "kind": "fact",
+      "claim": "A RECCO detector finds a reflector up to this far away through snow.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 20,
+          "unit": "m",
+          "note": "The handheld detector, through packed snow.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 20,
+          "unit": "m",
+          "note": "The handheld detector's reach; the helicopter's finds a person under two metres of snow.",
+          "source": {
+            "title": "Explorersweb: Everest's New Rules: One Thumbs Up, One Needs Improvement",
+            "url": "https://explorersweb.com/everest-new-regulations-gps-recco-devices-poo-bags/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.satellite-messenger",
+      "kind": "fact",
+      "claim": "A satellite messenger sends and receives short texts, shares its position and calls for rescue through the Iridium satellites, where no phone has a signal.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Garmin's inReach Mini 2 fits in a palm, alerts search and rescue, and sends and receives texts by the Iridium satellites, not by the phone network, on a subscription.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.messenger-layout",
+      "kind": "fact",
+      "claim": "A palm-sized satellite messenger is a red or black case of about 52 × 99 mm and 0.1 kg, its antenna's housing at its top left and its power button on its top at the right, with a square monochrome screen of 23 mm that isn't a touch screen: ▲ over ▼ on its left side, OK over back on its right, each marked beside the screen, and the SOS under a red cap low on its right side, lifted and held until a countdown ends.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The inReach Mini 2: the antenna at the top left; ▲ and ▼ on the left side scroll, OK and back on the right select and cancel, each marked beside the screen; the SOS under its cap low on the right, held until the countdown ends; power on the top at the right; a main menu of Check In, Send Message, Start or Stop Tracking and more.",
+          "source": {
+            "title": "Garmin: inReach Mini 2 Owner's Manual → Device Overview",
+            "url": "https://www8.garmin.com/manuals/webhelp/GUID-802DEF62-EBB2-463C-8C51-C58FB29F89E3/EN-US/inReach_Mini_2_OM_EN-US.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "51.7 × 99.0 × 26.1 mm, 0.1 kg; a monochrome transflective memory-in-pixel screen of 23 × 23 mm, 176 × 176 pixels, not a touch screen.",
+          "source": {
+            "title": "Garmin: inReach Mini 2 Product Specifications",
+            "url": "https://cdn.shopify.com/s/files/1/0509/2730/4853/files/Garmin_Product_Specs_-_inReach_Mini_2.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "Sold in Flame Red and in Black.",
+          "source": {
+            "title": "Campsaver: Garmin inReach Mini 2",
+            "url": "https://www.campsaver.com/garmin-inreach-mini-2-gps.html"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "gear.tracker-interval",
+      "kind": "fact",
+      "claim": "A satellite tracker that's tracking sends its position every this many minutes, by default.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 10,
+          "unit": "min",
+          "note": "The default tracking mode sends a point every 10 minutes.",
+          "source": {
+            "title": "Sports Basement: Garmin inReach Mini 2 → Battery life",
+            "url": "https://www.sportsbasement.com/products/inreach-mini-2"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 10,
+          "unit": "min",
+          "source": {
+            "title": "Guidefitter, Garmin's shop: inReach Mini 2 → Specifications",
+            "url": "https://i.guidefitter.com/garmin/shop/inreach-mini-2"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.tracker-battery",
+      "kind": "fact",
+      "claim": "A satellite tracker's battery lasts up to this many days tracking at its default interval, under an open sky.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 14,
+          "unit": "days",
+          "source": {
+            "title": "Sports Basement: Garmin inReach Mini 2 → Battery life",
+            "url": "https://www.sportsbasement.com/products/inreach-mini-2"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "value": 14,
+          "unit": "days",
+          "note": "With a full view of the sky; fewer days where the view is partly blocked.",
+          "source": {
+            "title": "Guidefitter, Garmin's shop: inReach Mini 2 → Specifications",
+            "url": "https://i.guidefitter.com/garmin/shop/inreach-mini-2"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.messenger-delivery",
+      "kind": "fact",
+      "claim": "A message from a satellite messenger typically leaves and arrives within a few minutes.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Messages typically send and arrive within a few minutes.",
+          "source": {
+            "title": "Section Hiker: Garmin inReach Mini 2 Review → Durability",
+            "url": "https://sectionhiker.com/garmin-inreach-mini-2-review-communication-beyond-cell-service/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.messenger-delivery-time",
+      "kind": "coefficient",
+      "claim": "How many of the mountain's minutes a check-in or an SOS takes to leave a satellite tracker that sees the sky (#260): the few minutes gear.messenger-delivery gives.",
+      "status": "source only",
+      "value": 3,
+      "unit": "min",
+      "fitted_to": ["gear.messenger-delivery"],
+      "fitted": "2026-11-17"
+    },
+    {
+      "id": "gear.gps-limits",
+      "kind": "fact",
+      "claim": "A GPS device needs a clear view of the sky: steep terrain and bad weather block its signal, signals that bounce off mountain walls give wrong positions, and its battery runs out, or its owner forgets to switch it on or drops it.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Climbers have used GPS devices for years, but they aren't fully reliable: batteries run out, users forget to turn them on or drop them, signals bounce off the walls, and a clear view of the sky is needed.",
+          "source": {
+            "title": "Alan Arnette: Everest 2024: Nepal's “GPS Chip” Plan has Major Problems",
+            "url": "https://www.alanarnette.com/2024/03/05/everest-2024-nepals-gps-chip-plan-has-major-problems/"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.cold-battery",
+      "kind": "fact",
+      "claim": "At about −18 °C a battery delivers only about this share of the capacity it has at 27 °C; the loss is temporary, and comes back as the battery warms.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 50,
+          "unit": "%",
+          "note": "About half at −18 °C, and about the same for most batteries at −20 °C; the reduced capacity recovers at room temperature, and warming a nearly flat battery adds runtime.",
+          "source": {
+            "title": "Battery University: BU-502: Discharging at High and Low Temperatures",
+            "url": "https://batteryuniversity.com/article/bu-502-discharging-at-high-and-low-temperatures"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.watch-altimeter",
+      "kind": "fact",
+      "claim": "A GPS watch reads its altitude from a barometric altimeter, from the air's pressure: the reading drifts as the weather changes the pressure, and the watch is calibrated at a known elevation or from its GPS.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The watch shows an approximate elevation based on pressure changes, and is calibrated by hand at a known elevation, from a digital elevation model or from its GPS position.",
+          "source": {
+            "title": "Garmin: Descent Mk3 owner's manual → Altimeter and Barometer",
+            "url": "https://www8.garmin.com/manuals-apac/webhelp/descentmk3series/EN-SG/GUID-9B5861AC-26E7-439E-A0A0-E133C3C4FD50-2313.html"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "note": "On the trek to Base Camp, the altitude on the watch's main screen, from its barometric altimeter, was the feature used most.",
+          "source": {
+            "title": "Advnture: I wore the Garmin Fenix 8 on the trek to Everest Base Camp",
+            "url": "https://www.advnture.com/tech/watches-wearable-tech/i-wore-the-garmin-fenix-8-on-the-trek-to-everest-base-camp-and-there-were-4-features-i-loved-plus-2-i-didnt"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.watch-buttons",
+      "kind": "fact",
+      "claim": "An outdoor GPS watch has a round screen of about 33 mm, made to read in the sun, in a case of 47 mm, and five buttons named on its bezel: LIGHT, UP and DOWN on its left, START·STOP and BACK on its right. UP and DOWN go through its pages, START starts and stops the activity it records, BACK goes back; the screen is lit for a few seconds after a press.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "The fēnix 7: LIGHT at 10 o'clock turns the backlight on; UP·MENU at 9 and DOWN at 8 scroll through the widgets and the data screens; START·STOP at 2 o'clock, with its red accent, selects, and starts and stops an activity; BACK·LAP at 4 goes back.",
+          "source": {
+            "title": "Garmin: fēnix 7 Standard/Solar/Pro Series Owner's Manual → Buttons",
+            "url": "https://www8.garmin.com/manuals/webhelp/GUID-C001C335-A8EC-4A41-AB0E-BAC434259F92/EN-US/fenix_7_Series_OM_EN-US.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "The 47 mm fēnix 7: 47 × 47 × 14.5 mm, 0.079 kg, a round transflective memory-in-pixel screen of 33.02 mm, 260 × 260 pixels.",
+          "source": {
+            "title": "GPS Central: Garmin fenix 7 Series Specifications",
+            "url": "https://woo.gpscentral.ca/wp-content/uploads/Garmin_fenix7_Series_Specifications.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "The 47 mm fēnix 7: 47 × 47 × 14.5 mm, its screen 33.02 mm across, 260 × 260 pixels, on a band 22 mm wide.",
+          "source": {
+            "title": "the5krunner: Garmin fenix 7 specifications",
+            "url": "https://the5krunner.com/specs/garmin/fenix-7/"
+          },
+          "checked": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "gear.wind-meter",
+      "kind": "fact",
+      "claim": "A pocket weather meter reads the wind's speed as it is now, on average and at its strongest, with the air's temperature and the wind chill; climbers have carried them on Everest.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "It measures the wind speed, instant, average and maximum, the air temperature and the wind chill.",
+          "source": {
+            "title": "Trailspace: Kestrel 2000 Weather Meter",
+            "url": "https://www.trailspace.com/gear/kestrel/2000/"
+          },
+          "checked": "2026-11-17"
+        },
+        {
+          "note": "Climbers have used the meters while climbing Everest; one team's member watched the barometric pressure and its three-hour trend on hers.",
+          "source": {
+            "title": "Kestrel Instruments: Altitude and Mountain Climbing: Kestrel 2500 and Kestrel 4000",
+            "url": "https://kestrelmeters.com/blog/altitude-and-mountain-climbing-kestrel-2500-and-kestrel-4000"
+          },
+          "checked": "2026-11-17"
+        }
+      ]
+    },
+    {
+      "id": "gear.client-electronics",
+      "kind": "question",
+      "question": "Which electronics does a client carry through the Icefall today, and which stay with the guide or at Base Camp: a radio of their own, a satellite messenger, a GPS watch, a wind meter, an avalanche transceiver? At which places does a team call Base Camp from the Icefall, and where in it does a handheld radio lose Base Camp? The game gives the client all four devices, and loses the radio and the sky only where a climber hangs in a crevasse (#260).",
+      "about": [
+        "gear.radio-each-climber",
+        "gear.radio-limits",
+        "gear.gps-limits",
+        "gear.wind-meter"
+      ]
+    },
+    {
+      "id": "gear.wind-meter-readings",
+      "kind": "fact",
+      "claim": "A pocket weather meter reads the air's temperature to a tenth of a degree, within a degree, and keeps the average wind and the strongest 3-second gust since it was switched on.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.1,
+          "unit": "°C",
+          "note": "Current, maximum (the strongest 3-second gust since power on) and average wind; temperature and wind chill, ±1 °C; an external thermistor, so the temperature answers fast.",
+          "source": {
+            "title": "Kestrel 2000 Thermo-Anemometer data sheet",
+            "url": "https://static.chipdip.ru/lib/386/DOC033386569.pdf"
+          },
+          "checked": "2026-11-18"
+        },
+        {
+          "value": 0.1,
+          "unit": "°C",
+          "note": "Temperature resolution 0.1 °C.",
+          "source": {
+            "title": "RS Components: Kestrel 2000 specifications",
+            "url": "https://uk.rs-online.com/web/p/anemometers/3144282"
+          },
+          "checked": "2026-11-18"
+        }
+      ]
+    },
+    {
+      "id": "gear.wind-meter-chill-factor",
+      "kind": "fact",
+      "claim": "A pocket weather meter works out the wind chill from the wind it reads in the hand multiplied by this, to stand for the wind 10 m above the ground that the index takes.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1.5,
+          "unit": "1",
+          "note": "The NWS Wind Chill Temperature index, revised 2001, with the wind speed adjusted by a factor of 1.5.",
+          "source": {
+            "title": "TEquipment: Kestrel 2500NV specifications → Wind Chill",
+            "url": "https://www.tequipment.net/KestrelK2500NV.html"
+          },
+          "checked": "2026-11-18"
+        }
+      ]
+    },
+    {
+      "id": "gear.wind-meter-layout",
+      "kind": "fact",
+      "claim": "A pocket weather meter is a case of about 122 × 42 mm with a 25 mm impeller at its top, a thermistor's window at its left, a segment screen under them with one big number at a time, its sign and unit on a line under it, and three buttons under the screen, ◄ ◐ ►. ◐ switches it on, lights it for 10 seconds, and held for 3 seconds switches it off; ◄ and ► step through its screens, the wind's to its strongest and its average, each screen's name flashing first.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "From the top: the impeller, the thermistor's window at the left, the screen, and ◄ ◐ ► in a row. ◐ switches it on, gives 10 seconds of light, and held 3 seconds switches it off; ◄ and ► change screens, and on the wind's step to MAX and AVG; a hint such as SPd, dEG or chill flashes first; one big number, with its icon and units on a line under it.",
+          "source": {
+            "title": "Kestrel: User Guide, Kestrel 1000, 2000, 2500, 3000, 3500, 4000",
+            "url": "https://kestrelmeters.com/mwdownloads/download/link/id/8"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "The Kestrel 2000 and 2500: 122 × 48 × 28 mm and 0.102 kg with their cover; a 25 mm impeller that can be replaced; a reflective screen with 9 mm digits, 5 on the 2500, lit green.",
+          "source": {
+            "title": "Nielsen-Kellerman: Kestrel Certificate of Conformity → Specifications",
+            "url": "https://giscenter.isu.edu/research/Techpg/wind/pdf/Kestrel_specs.pdf"
+          },
+          "checked": "2026-11-22"
+        },
+        {
+          "note": "The Kestrel 2500 alone: 122 × 42 × 20 mm and 0.065 kg, gold; the 2500NV olive drab.",
+          "source": {
+            "title": "Richard Paul Russell: Kestrel 2500 data sheet",
+            "url": "https://cdn.shopify.com/s/files/1/0902/9209/3252/files/K2500_data_sheet.pdf"
+          },
+          "checked": "2026-11-22"
+        }
+      ]
+    },
+    {
+      "id": "gear.messenger-weather",
+      "kind": "fact",
+      "claim": "A satellite messenger asks for a weather forecast by message, basic, premium or marine, for where it is or a place chosen; the forecast can take several minutes to come back, and it needs a clear view of the sky.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "It may take several minutes to receive the weather forecast data; ensure your device has a clear view of the sky; forecasts incur data charges.",
+          "source": {
+            "title": "Garmin GPSMAP 66i Owner's Manual: Requesting an inReach Weather Forecast",
+            "url": "https://www8.garmin.com/manuals/webhelp/gpsmap66i/EN-US/GUID-771A9318-FDF4-48D0-ABB8-09221D49CAD1.html"
+          },
+          "checked": "2026-11-21"
+        }
+      ]
+    },
+    {
+      "id": "gear.messenger-weather-answer",
+      "kind": "coefficient",
+      "claim": "How long a forecast takes to come back to a satellite messenger once its request has left (#272): several minutes.",
+      "status": "source only",
+      "value": 5,
+      "unit": "min",
+      "fitted_to": ["gear.messenger-weather"],
+      "fitted": "2026-11-21"
+    }
+  ]
+}

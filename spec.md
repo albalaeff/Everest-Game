@@ -4,7 +4,7 @@ Nov 1, 2026 · @Alex
 
 ## Concept and requirements
 
-A 2D browser game for PC and phone: a simulator-trainer for climbing Everest by the South route. The player completes a full expedition in about 2 hours and learns the decisions that save lives in real mountains. The main goal is fewer deaths caused by mistakes, lack of professionalism and inexperience.
+A 2D browser game for PC and phone: a simulator-trainer for climbing Everest by the South route. The player completes a full expedition in about an hour and learns the decisions that save lives in real mountains. The main goal is fewer deaths caused by mistakes, lack of professionalism and inexperience.
 
 | Parameter | Decision |
 | --- | --- |
@@ -16,7 +16,7 @@ A 2D browser game for PC and phone: a simulator-trainer for climbing Everest by 
 | Training | Full, for everyone; experienced climbers skip the theory but not the training on the game's controls |
 | Real accidents | All real accidents, including the most recent, plus fictional scenarios |
 | Route | South route, from Nepal |
-| Length | One expedition takes about 2 hours, possibly up to 3½ |
+| Length | One expedition takes about an hour, possibly up to 2 |
 | Platform | One game in the browser on PC and on the phone, installable on the phone's home screen like an app; players on phones and PCs play together |
 | Graphics | Silhouettes and gradients |
 | Language | Russian and English |
@@ -103,7 +103,7 @@ The models are plausible simplifications, not a medical simulator. Their goal is
 
 ## Gameplay
 
-The game combines three layers, as on a real expedition: planning in camp, moving on the slope and decisions under pressure. The real six to eight weeks are compressed into about 2 hours: waiting days are skipped, and summit day is the most detailed part.
+The game combines three layers, as on a real expedition: planning in camp, moving on the slope and decisions under pressure. The real six to eight weeks are compressed into about an hour: waiting days are skipped, and summit day is the most detailed part.
 
 The game runs in real time and isn't turn-based: the mountain, the weather and the crowd go on whether or not the player acts, and all players move at once. Every expedition is unique, like a match in an online game: each has its own seed, so its weather, hazards and crowds fall differently; a scenario can generate its conditions at random or set them in advance, harsh weather for instance; and different mistakes lead to different consequences.
 
@@ -120,16 +120,19 @@ You can also turn around earlier: symptoms, strong wind or a queue at any stage 
 | Action | On a PC | On a phone |
 | --- | --- | --- |
 | Walk along the slope | A / D | Joystick left, right |
+| Turn to face you, then walk back | The key back the way you came: once to turn, again to walk | The joystick pushed back: once to turn, again to walk |
 | Up and down ladders and ropes | W / S | Joystick up, down |
 | Pace: rest step or faster | Hold C / hold Shift | Joystick: a small push is the rest step, the outer ring is faster |
 | Clip a cowstail onto the next rope | E (first cowstail), R (second) | [Clip 1], [Clip 2] |
 | Slide the jumar along the fixed rope | Hold Space | Hold [Jumar] |
+| Help a partner, where you stand: pull one who hangs on the rope out, from the edge above them; first aid for one who's hurt, then take them on your back; a rope down to one who lies in a crevasse, and the haul back out | Hold F | Hold [Help] |
 | Ice axe and crampons on steep ice | Click the slope: above the climber the ice axe, below it the crampons | Tap the slope, the same way |
 | Oxygen flow | + / − | [O2 +], [O2 -] |
 | Check yourself: symptoms, pulse oximeter, fingers | Tab or its button | [Check yourself] |
 | Radio: guide, Base Camp, your group | Q or its button | [Radio] |
+| Devices: the radio, the GPS watch, the weather meter, the satellite tracker | G or its button | [Devices] |
 | Inventory | I or its button | [Inventory] |
-| Set up a tent, in camp | T or its button | [Set up tent] |
+| Go into a tent, at its door in camp, and out of it | T or its button | [Tent], or the button over the tent |
 | See more or less of the slope: 10, 20, 50 or 100 m on the screen | Mouse wheel, Z / X | [-], [+] |
 
 Ctrl has no action: Ctrl+W closes the browser's tab and a web page can't stop it, so with WASD one slip would close the game. A gamepad plays the same actions (see Phone and PC). No action depends on reaction speed, so a player on a phone is not at a disadvantage in co-op.
@@ -143,7 +146,7 @@ Ctrl has no action: Ctrl+W closes the browser's tab and a web page can't stop it
 | Summit push and descent | 30 |
 | Expedition debrief | 15 |
 
-About 2 hours in total without training; training adds another 0.5–1 hour. Saving is possible only in camps, so decisions on the route cannot be “replayed”.
+About an hour in total without training; training adds another half hour. Saving is possible only in camps, so decisions on the route cannot be “replayed”.
 
 ## Co-op
 
@@ -240,7 +243,7 @@ The visual target is the Everest scene on [albalaeff.eu](https://albalaeff.eu/#g
 - Summit night: an almost black screen, a cone of light from the headlamp and the lights of other groups.
 - Hypoxia can be seen and felt: a narrowing field of view, muted colours, slower reactions. With cerebral edema the controls become imprecise, but the game stays playable.
 
-**Sound** (synthesized in the browser, no licensed recordings)
+**Sound** (synthesized, recorded or generated: whatever sounds most real)
 
 - Wind whose strength you hear before you see it.
 - Breathing that speeds up with altitude; the hiss of the regulator, which falls silent when it fails.
@@ -301,7 +304,7 @@ The game is a static TypeScript website that runs in the browser on a PC and on 
 | Tests | Physiology models, balance, end-to-end scenarios, screenshots, on PC and phone screens | Vitest, Playwright (with phone emulation) |
 | Network and rooms | Room by code, shared simulation on the server, chat, radio, reconnection | Cloudflare Workers and Durable Objects, WebSocket |
 
-Targets: 60 frames per second on an average laptop and 30 on a mid-range phone, a download under 20 MB, works in Chrome, Firefox, Edge and Safari, and on phones in Chrome on Android and Safari on iPhone. All graphics and sound are generated in code, so no licences for third-party assets are needed.
+Targets: 60 frames per second on an average laptop and 30 on a mid-range phone, a download under 20 MB, works in Chrome, Firefox, Edge and Safari, and on phones in Chrome on Android and Safari on iPhone. Graphics and sound may be code, images, 3D models, recordings or generated assets ([docs/design.md](docs/design.md) → Decided in chat); what others made keeps its licence and credit.
 
 ## Development plan
 
@@ -313,7 +316,7 @@ Development goes from the riskiest part to the simplest: first one section and s
 2. **Prototype: Icefall.** Walking, fixed ropes, ladders, fatigue and oxygen on one section.
    - Check: re-clipping and fatigue feel plausible in playtests.
 3. **Vertical slice: summit push.** South Col → summit → descent, solo and as a pair online.
-   - Check: the push takes 20–30 min, and the turnaround decisions are clear.
+   - Check: the push takes 10–15 min, and the turnaround decisions are clear.
 4. **Whole route.** Trek, Base Camp, rotations and tour choice.
 5. **Training and real accidents.** Modules, "In real life" cards, debriefs, 15–20 scenarios.
 6. **Co-op and leader role.** Up to 4 players by code, radio, camp coordinator, NPC Sherpas.

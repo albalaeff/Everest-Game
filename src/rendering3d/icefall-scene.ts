@@ -1,0 +1,735 @@
+import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+
+import { Atmosphere } from "../rendering/atmosphere";
+import type { GraphicsQuality } from "../rendering/graphics-quality";
+import type { SceneWorld } from "../rendering/slope-scene";
+import type { BetweenSteps } from "../rendering/stepped-points";
+import type { DeviceKind, SkyTurn } from "../simulation";
+import { Camps } from "./camps";
+import type { Outfit } from "./climber-figure";
+import { Climbers } from "./climbers";
+import { ClothMaps } from "./cloth-maps";
+import { FaceMaterial } from "./face-material";
+import { FigureMaterial } from "./figure-material";
+import { FirstPersonLook } from "./first-person-look";
+import { FreeFlight } from "./free-flight";
+import { GarmentMaterial } from "./garment-material";
+import { GarmentModels } from "./garment-models";
+import { GearModels } from "./gear-models";
+import { GlacierGround } from "./glacier-ground";
+import { GlacierShape } from "./glacier-shape";
+import { GroundMaterial } from "./ground-material";
+import type { HandModel } from "./glove-hand";
+import { HeadModel } from "./head-model";
+import { HeldDevices } from "./held-devices";
+import { KitMaterial } from "./kit-material";
+import { Models } from "./models";
+import { RouteKit } from "./route-kit";
+import { SceneLight } from "./scene-light";
+import { SeracField } from "./serac-field";
+import { Sharpness } from "./sharpness";
+import { SkyDome } from "./sky-dome";
+import { SkyShare } from "./sky-share";
+import { SunShadows } from "./sun-shadows";
+import { TentForm } from "./tent-form";
+import type { KitState } from "./tent-kit";
+import { TentPitch } from "./tent-pitch";
+import { TentWay } from "./tent-way";
+import type { Passage, Passing } from "./tent-way";
+import { TextureBaker } from "./texture-baker";
+import { Trail } from "./trail";
+import { ValleyWalls } from "./valley-walls";
+
+/**
+ * The Icefall in 3D, seen through the climber's own eyes (#311): a three.js picture in the
+ * page's `#slope`, beside the 2D `SlopeScene` and answering the same calls, so the page runs
+ * either. It reads the same world, the physics, the clock, the hazards and the body, and holds
+ * no game state: what it owns is the picture's own, the ground's meshes, the light, where the
+ * head is turned, and its seconds.
+ */
+export class IcefallScene {
+  /** The level's own seed: the same Icefall on every climb, as a place is. */
+  private static readonly LEVEL_SEED = 311;
+  /** A climber's reach with a tool, in metres: how far ahead of their feet the ice is swung at,
+   * how low the head tips before the hand goes to the crampons, in radians, and how high over
+   * the feet a pick goes in, from the shoulder to a full stretch (`technique.pick-lock-off`,
+   * `technique.pick-reach`: a little inside both, so a swing where they look always reaches). */
+  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, SHOULDER: 1.45, STRETCH: 2.15 };
+  /** How high a climber's eyes are over their feet, standing, in metres. */
+  private static readonly EYES = 1.62;
+  /** How wide the climber sees, in degrees up and down. */
+  private static readonly FIELD_OF_VIEW = 68;
+  /** How dark it has to be for a tent's lantern to be on, as the headlamps' share, the 2D
+   * tent's; and how fast the eyes shut and open, a second. */
+  private static readonly LANTERN_FROM = 0.3;
+  private static readonly EYELIDS = 1.6;
+  /** How much higher a device is held sat in a tent, in metres, clear of the tent's panel along
+   * the bottom of the screen (#326). */
+  private static readonly ABOVE_THE_PANEL = 0.05;
+  /** Where over a tent its door's pin goes, in its own frame: up and out of its door. */
+  private static readonly OVER_TENT = { up: 1.05, out: 0.2 };
+  /** How far ahead the flying camera looks for the ground its shadows are drawn round, and in
+   * steps of how many metres, and the wide shadow map's half-width it stays within. */
+  private static readonly SHADED = { REACH: 160, STEP: 4, HALF: 95 };
+
+  readonly look = new FirstPersonLook();
+  /** The god mode's camera, when it flies off the climber's eyes (#330). */
+  readonly flight = new FreeFlight((x, z) => this.groundAt(x, z));
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(IcefallScene.FIELD_OF_VIEW, 1, 0.08, 12000);
+  private readonly light = new SceneLight();
+  private readonly trail: Trail;
+  private readonly eye = new Vector3();
+  /** Where the ground is that the flying camera looks at, and a point on the way to it. */
+  private readonly seenGround = new Vector3();
+  private readonly ray = new Vector3();
+  private readonly gaze = new Vector3();
+  /** The glacier's shape, once the level is built: how high its ground is. */
+  private shape: GlacierShape | null = null;
+  /** Where the player's body was turned when the camera took off, and whether it flew last
+   * frame. */
+  private bodyYaw = 0;
+  private flew = false;
+  private renderer: WebGLRenderer | null = null;
+  private shadows: SunShadows | null = null;
+  private sky: SkyDome | null = null;
+  private kit: RouteKit | null = null;
+  private climbers: Climbers | null = null;
+  /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
+  private camps: Camps | null = null;
+  private pitch: TentPitch | null = null;
+  private readonly form: TentForm;
+  private readonly tentWay = new TentWay();
+  private passing: Passing | null = null;
+  /** How far the eyes are shut, asleep in a tent; what the tent last had in it; and the gas it
+   * had when they came in. */
+  private shut = 0;
+  private kitState: KitState = {
+    burning: false,
+    steam: 0,
+    home: false,
+    meals: 0,
+    canisters: 0,
+    lit: false,
+  };
+  private gasAtFirst: number | null = null;
+  /** The device in the player's hand (#326), the caps its face holds down and the meter's
+   * impeller's turns a second, as the page last said. */
+  private held: HeldDevices | null = null;
+  private pressed: readonly string[] = [];
+  private turns = 0;
+  private atmosphere: Atmosphere;
+  private sharpness: Sharpness;
+  private devicePixelRatio = 1;
+  private covered = false;
+  private frames = 0;
+  private seconds = 0;
+  private triangles = 0;
+  /** The milliseconds of a frame the page's own code takes, the game's steps and the picture's
+   * orders to the graphics card: lately, and at the longest lately. */
+  private busy = 0;
+  private busiest = 0;
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly world: SceneWorld,
+    private quality: GraphicsQuality,
+  ) {
+    const span = world.physics.terrain.points.at(-1)?.[0] ?? 0;
+    this.trail = new Trail(span);
+    this.atmosphere = Atmosphere.at(world.clock.timeOfDay, this.turning, this.altitude);
+    this.camera.layers.enable(SunShadows.CLIMBERS);
+    this.camera.layers.enable(SunShadows.SKY);
+    this.camera.rotation.order = "YXZ";
+    this.sharpness = new Sharpness(quality.name);
+    this.form = new TentForm(world.tentSizes);
+  }
+
+  /** Opens the canvas in the host and builds the level, with the models that load in time:
+   * false when the browser can't draw. */
+  async open(window: Window): Promise<boolean> {
+    let renderer: WebGLRenderer;
+    try {
+      renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch {
+      return false;
+    }
+    this.renderer = renderer;
+    this.devicePixelRatio = window.devicePixelRatio;
+    this.resize(renderer);
+    renderer.autoClear = true;
+    this.host.append(renderer.domElement);
+    window.addEventListener("resize", () => {
+      this.devicePixelRatio = window.devicePixelRatio;
+      this.resize(renderer);
+    });
+    this.look.listen(renderer.domElement, window.document);
+    // The places' models are fetched while the level is made, as the climbers' are.
+    await this.build(
+      renderer,
+      Models.load(
+        import.meta.env.BASE_URL,
+        [...Models.ROCKS, Models.PACK, Models.HAND],
+        this.light,
+      ),
+    );
+    this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
+    return true;
+  }
+
+  /** Runs `frame` before each frame is drawn, with the real seconds since the last one and the
+   * browser's clock. */
+  eachFrame(frame: (seconds: number, nowMilliseconds: number) => void): void {
+    let last: number | null = null;
+    this.renderer?.setAnimationLoop((now: number) => {
+      const began = performance.now();
+      frame(last === null ? 0 : (now - last) / 1000, now);
+      last = now;
+      const took = performance.now() - began;
+      this.busy += (took - this.busy) * 0.05;
+      this.busiest = Math.max(this.busiest * 0.995, took);
+    });
+  }
+
+  /** Another level of the graphics setting: the picture as sharp as it allows from now, and
+   * the towers and the shadows as fine as it allows from the next time the level is opened. */
+  setQuality(quality: GraphicsQuality, devicePixelRatio: number): void {
+    this.quality = quality;
+    this.sharpness = new Sharpness(quality.name);
+    this.devicePixelRatio = devicePixelRatio;
+    if (this.renderer !== null) {
+      this.resize(this.renderer);
+    }
+  }
+
+  /** A frame, `between` the steps: the eye where the climber is drawn, looking where the head
+   * is turned, the light by the clock and the weather, and the picture drawn. */
+  draw(seconds: number, between: BetweenSteps): void {
+    const { renderer, world } = this;
+    if (renderer === null || this.covered) {
+      return;
+    }
+    this.seconds += seconds;
+    if (this.sharpness.frame(seconds)) {
+      this.resize(renderer);
+    }
+    const passing = this.passTents(seconds);
+    // Flying, the player's body stays turned as it was, and is seen whole, head and all.
+    const { flying } = this.flight;
+    if (!flying) {
+      this.bodyYaw = this.look.yaw;
+    }
+    if (flying !== this.flew) {
+      // The player's own head is drawn for its shadow alone (#327): flying, it's seen too.
+      if (flying) {
+        this.camera.layers.enable(SunShadows.SHADOW_ONLY);
+      } else {
+        this.camera.layers.disable(SunShadows.SHADOW_ONLY);
+      }
+      this.flew = flying;
+    }
+    this.climbers?.update(seconds, between, this.bodyYaw, passing?.body ?? null);
+    if (passing?.look && !flying) {
+      this.look.face(passing.look.yaw, passing.look.pitch);
+    }
+    const feet = this.climbers?.playerFeet ?? this.eye;
+    this.kit?.update(feet);
+    this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
+    this.camera.position.copy(flying ? this.flight.at : this.eye);
+    this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
+    this.held?.update(
+      seconds,
+      world.devices?.hand(world.player) ?? null,
+      this.eye,
+      // Flying, a device out stays in the hand of the body, turned as it was.
+      flying ? this.bodyYaw : this.look.yaw,
+      flying ? 0 : this.look.pitch,
+      this.pressed,
+      this.turns,
+      this.tentWay.passage === "inside" ? IcefallScene.ABOVE_THE_PANEL : 0,
+    );
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    this.camera.aspect = innerWidth / Math.max(innerHeight, 1);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+
+    this.atmosphere = this.atmosphere.after(
+      seconds,
+      world.clock.timeOfDay,
+      this.turning,
+      this.altitude,
+      0,
+    );
+    this.light.set(
+      world.clock.timeOfDay,
+      this.atmosphere,
+      world.lamps.lit(world.player),
+      this.seconds,
+    );
+    this.lightTents(seconds, passing);
+    const { uLampPos, uLampDir } = this.light.uniforms;
+    uLampPos.value.copy(this.eye).y += 0.07;
+    if (flying) {
+      // The headlamp stays on the player's head, turned the way their body is.
+      uLampDir.value.set(-Math.sin(this.bodyYaw), -0.2, -Math.cos(this.bodyYaw)).normalize();
+    } else {
+      this.camera.getWorldDirection(uLampDir.value);
+    }
+    this.sky?.place(this.camera.position);
+    this.shadows?.draw(renderer, this.scene, feet, seconds, flying ? this.groundSeen() : feet);
+    renderer.render(this.scene, this.camera);
+    this.frames += 1;
+    this.report();
+  }
+
+  /** Takes the camera off the climber's eyes, to fly from them, or brings it back (#330). */
+  fly(on: boolean): void {
+    if (on) {
+      this.flight.start(this.eye);
+    } else {
+      this.flight.stop();
+    }
+  }
+
+  /** Flies over the route `along` metres along the ground: `back` metres behind it down the
+   * route and `up` over it, looking at it. */
+  flyOver(along: number, up: number, back: number): void {
+    const point = this.world.physics.terrain.point(along);
+    const at = this.trail.place(point);
+    const heading = this.trail.heading(point.x);
+    this.flight.place({
+      x: at.x + Math.sin(heading) * back,
+      y: at.y + up,
+      z: at.z + Math.cos(heading) * back,
+    });
+    this.look.face(heading, -Math.atan2(up, back));
+  }
+
+  /** How far along the ground the route is nearest under the flying camera, in metres. */
+  get flightAlong(): number {
+    const { x, z } = this.flight.at;
+    return this.world.physics.terrain.nearest({ x: -z, y: this.groundAt(x, z) }).along;
+  }
+
+  /** Where a point of the physics' plane is on the screen, in its pixels: for the page's pins
+   * and the stories. Far off the screen when it's behind the eye. */
+  screenAt(x: number, y: number): readonly number[] {
+    const at = this.trail.place({ x, y });
+    const seen = new Vector3(at.x, at.y, at.z).project(this.camera);
+    if (seen.z > 1) {
+      return [-10000, -10000];
+    }
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    return [((seen.x + 1) / 2) * innerWidth, ((1 - seen.y) / 2) * innerHeight];
+  }
+
+  /** The way the player's body faces along the route, 1 up it and −1 down: the way they look,
+   * near enough, and the way a push forward walks. */
+  get way(): 1 | -1 {
+    return this.climbers?.playerWay ?? 1;
+  }
+
+  /** The tool the player's hand goes to where they look, and the point of the physics' plane it
+   * goes to: looking down at their boots, the crampons, at the ice under their toes; otherwise
+   * the ice axe, into the ice an arm's length ahead, as high as they look, between the shoulder
+   * and a full stretch. */
+  aim(): { readonly tool: "ice-axe" | "crampons"; readonly x: number; readonly y: number } {
+    const { x, y } = this.world.physics.climber(this.world.player);
+    const { AHEAD, FEET, SHOULDER, STRETCH } = IcefallScene.ARM;
+    const ahead = x + this.way * AHEAD;
+    if (this.look.pitch < FEET) {
+      return { tool: "crampons", x: ahead, y: y - 2 * AHEAD };
+    }
+    const high = IcefallScene.EYES + 3 * AHEAD * Math.tan(this.look.pitch);
+    return { tool: "ice-axe", x: ahead, y: y + Math.min(Math.max(high, SHOULDER), STRETCH) };
+  }
+
+  /** Where the face of the device in the player's hand is on the screen (#326): the matrix from
+   * its drawing's view, in its millimetres, to the page's pixels, in CSS's `matrix3d` order; none
+   * until `device` is in the hand and all the way out, or with nothing drawn. */
+  deviceOnScreen(device: DeviceKind): readonly number[] | null {
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    return this.held?.onScreen(device, this.camera, innerWidth, innerHeight) ?? null;
+  }
+
+  /** The caps the face of the device in hand holds down, and how many turns a second the
+   * weather meter's impeller makes: the next frame draws them. */
+  workDevice(pressed: readonly string[], turns: number): void {
+    this.pressed = pressed;
+    this.turns = turns;
+  }
+
+  /** Stops drawing while a screen covers the whole picture, as the tent's inside does. */
+  cover(covered: boolean): void {
+    this.covered = covered;
+    if (this.renderer !== null) {
+      this.renderer.domElement.style.visibility = covered ? "hidden" : "";
+    }
+  }
+
+  /** Where the player is on their way through a tent's door, as the picture shows them (#314):
+   * outside, crawling in, sat inside or crawling out. */
+  get passage(): Passage {
+    if (this.pitch === null) {
+      return this.world.physics.climber(this.world.player).sheltered ? "inside" : "outside";
+    }
+    return this.tentWay.passage;
+  }
+
+  /** Where over a camp's tent its door's pin goes on the screen, in its pixels: none while it's
+   * behind the eye. */
+  tentOnScreen(camp: string, tent: number): readonly number[] | null {
+    const pitched = this.camps?.tent(camp, tent) ?? null;
+    if (pitched === null) {
+      return null;
+    }
+    const { up, out } = IcefallScene.OVER_TENT;
+    const seen = pitched.world(new Vector3(0, up, out), new Vector3()).project(this.camera);
+    if (seen.z > 1) {
+      return null;
+    }
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    return [((seen.x + 1) / 2) * innerWidth, ((1 - seen.y) / 2) * innerHeight];
+  }
+
+  /** The colour drawn at a point of the screen, red, green, blue and alpha, 0 to 255. */
+  pixelAt(x: number, y: number): readonly number[] {
+    const { renderer } = this;
+    if (renderer === null) {
+      return [0, 0, 0, 0];
+    }
+    renderer.render(this.scene, this.camera);
+    const gl = renderer.getContext();
+    const ratio = renderer.getPixelRatio();
+    const pixel = new Uint8Array(4);
+    gl.readPixels(
+      Math.round(x * ratio),
+      gl.drawingBufferHeight - 1 - Math.round(y * ratio),
+      1,
+      1,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      pixel,
+    );
+    return [...pixel];
+  }
+
+  /** The player's way into a tent and out of it this frame (#314): from where the physics has
+   * them, into the tent the simulation has them in. */
+  private passTents(seconds: number): Passing | null {
+    if (this.pitch === null) {
+      return null;
+    }
+    const { physics, player, tents } = this.world;
+    const view = physics.climber(player);
+    const inTent = tents?.tent(player) ?? null;
+    const pitched = inTent === null ? null : this.pitch.tent(inTent.camp, inTent.tent);
+    const stove = inTent?.chore === "melt" || inTent?.chore === "cook";
+    this.passing = this.tentWay.advance(
+      seconds,
+      view.sheltered,
+      pitched,
+      {
+        at: this.trail.place(view),
+        heading: this.climbers?.playerHeading ?? 0,
+        yaw: this.look.yaw,
+        pitch: this.look.pitch,
+      },
+      stove,
+    );
+    return this.passing;
+  }
+
+  /** The tent the player is at, its door, its inside and its lantern, and the light inside it;
+   * the eyes shut while they sleep. */
+  private lightTents(seconds: number, passing: Passing | null): void {
+    const { camps } = this;
+    if (camps === null) {
+      return;
+    }
+    const inTent = this.world.tents?.tent(this.world.player) ?? null;
+    const asleep = inTent?.chore === "nap" || inTent?.chore === "sleep";
+    this.shut += ((asleep ? 1 : 0) - this.shut) * Math.min(seconds * IcefallScene.EYELIDS, 1);
+    const lantern = this.atmosphere.light.lamps >= IcefallScene.LANTERN_FROM && this.shut < 0.5;
+    const pitched = passing?.tent ?? null;
+    const tent = pitched === null ? null : camps.tent(pitched.camp, pitched.index);
+    const shown = passing !== null && passing.passage !== "outside";
+    const home = (passing?.inside ?? 0) > 0.5;
+    if (inTent === null) {
+      this.gasAtFirst = null;
+      this.kitState = { ...this.kitState, burning: false, steam: 0, home, lit: lantern };
+    } else {
+      const burning = inTent.chore === "melt" || inTent.chore === "cook";
+      this.gasAtFirst ??= inTent.gas;
+      const { gas } = inTent;
+      const half = (this.gasAtFirst ?? 0) / 2;
+      this.kitState = {
+        burning,
+        steam: burning ? 0.5 + 0.5 * inTent.progress : 0,
+        home,
+        meals: inTent.meals ?? 4,
+        canisters: gas === null ? 2 : gas <= 0 ? 0 : gas > half ? 2 : 1,
+        lit: lantern,
+      };
+    }
+    camps.update(
+      this.seconds,
+      pitched === null || passing === null
+        ? null
+        : {
+            camp: pitched.camp,
+            index: pitched.index,
+            open: passing.open,
+            insideShown: shown,
+            kit: this.kitState,
+          },
+      this.pixelsAMetre(),
+      this.atmosphere.gust,
+    );
+    const { form } = this;
+    this.light.shelter(
+      tent === null || !shown
+        ? null
+        : { frame: tent.frame, half: form.width / 2 + 0.08, span: form.span, tall: form.tall },
+      passing?.inside ?? 0,
+      { at: tent?.lantern ?? this.eye, lit: lantern },
+      this.shut,
+    );
+  }
+
+  /** How many of the drawing's pixels a metre is, a metre from the eye. */
+  private pixelsAMetre(): number {
+    const height = this.renderer?.getContext().drawingBufferHeight ?? 1;
+    return height / (2 * Math.tan((IcefallScene.FIELD_OF_VIEW * Math.PI) / 360));
+  }
+
+  /** The canvas over the whole page, as sharp as the level and the frame rate allow. */
+  private resize(renderer: WebGLRenderer): void {
+    const { innerWidth, innerHeight } = this.host.ownerDocument.defaultView ?? {
+      innerWidth: 1,
+      innerHeight: 1,
+    };
+    renderer.setPixelRatio(this.sharpness.ratio(innerWidth, innerHeight, this.devicePixelRatio));
+    renderer.setSize(innerWidth, innerHeight);
+  }
+
+  /** The sky as it turns, or the hazards' weather, steady. */
+  private get turning(): SkyTurn {
+    const { weather, hazards } = this.world;
+    return weather?.turn ?? { from: hazards.weather, to: hazards.weather, share: 1 };
+  }
+
+  /** How high the ground is under a point of the world: none before the level is built. */
+  private groundAt(x: number, z: number): number {
+    return this.shape?.heightAt(x, z) ?? Number.NEGATIVE_INFINITY;
+  }
+
+  /** The ground the flying camera looks at, for the wide shadows to be drawn round: where its
+   * look meets the ground near enough, or else under it, a little ahead. */
+  private groundSeen(): Vector3 {
+    const { REACH, STEP, HALF } = IcefallScene.SHADED;
+    const from = this.flight.at;
+    const way = this.camera.getWorldDirection(this.gaze);
+    for (let ahead = 0; ahead <= REACH; ahead += STEP) {
+      const { x, y, z } = this.ray.copy(from).addScaledVector(way, ahead);
+      const ground = this.groundAt(x, z);
+      if (y <= ground) {
+        return this.seenGround.set(x, ground, z);
+      }
+    }
+    way.setY(0).normalize();
+    const over = Math.min(Math.max(from.y - this.groundAt(from.x, from.z), 0), HALF);
+    const { x, z } = this.ray.copy(from).addScaledVector(way, over);
+    return this.seenGround.set(x, this.groundAt(x, z), z);
+  }
+
+  private get altitude(): number {
+    return this.world.physics.climber(this.world.player).altitude;
+  }
+
+  /** The glove hand's model, if it loaded with its skeleton (#342). */
+  private static hand(models: Models): HandModel | null {
+    const hand = models.model(Models.HAND.name);
+    return hand?.bones === undefined ? null : { ...hand, bones: hand.bones };
+  }
+
+  /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
+   * the places' `models` as they load. */
+  private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
+    // The climbers' real heads, fetched while the level is made; without them, sculpted ones.
+    const heads = Promise.all([
+      HeadModel.load(HeadModel.PEMBA),
+      HeadModel.load(HeadModel.CLIMBER),
+    ]).catch((error: unknown) => {
+      console.warn("3D: the climbers' heads didn't load", error);
+      return null;
+    });
+    // Their real gear; without it, the sculpt's.
+    const gear = GearModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' gear didn't load", error);
+      return null;
+    });
+    // Their clothes' scanned cloth; without it, plain.
+    const clothing = ClothMaps.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' cloth didn't load", error);
+      return ClothMaps.plain();
+    });
+    // Their real jackets and trousers; without them, the sculpt's suits.
+    const garments = GarmentModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' garments didn't load", error);
+      return null;
+    });
+    const { physics, parts } = this.world;
+    const baker = new TextureBaker(renderer);
+    const textures = {
+      snow: baker.bake(TextureBaker.SNOW),
+      ice: baker.bake(TextureBaker.ICE),
+      stone: baker.bake(TextureBaker.STONE),
+      tracks: baker.bake(TextureBaker.TRACKS, 512),
+      fabric: baker.bake(TextureBaker.FABRIC, 512),
+    };
+    const shape = new GlacierShape(
+      physics.terrain,
+      this.trail,
+      parts,
+      physics.ice,
+      IcefallScene.LEVEL_SEED,
+    );
+    this.shape = shape;
+    // The camps' tents beside the trail, their ground levelled before it's cut (#314).
+    const pitch = new TentPitch(
+      physics.terrain,
+      this.trail,
+      this.world.camps,
+      this.form,
+      shape,
+      IcefallScene.LEVEL_SEED,
+      this.world.tentSizes.dome.width,
+    );
+    shape.level(pitch.pads);
+    this.pitch = pitch;
+    const material = new GroundMaterial(this.light, textures);
+    const seracs = new SeracField(
+      shape,
+      material,
+      IcefallScene.LEVEL_SEED,
+      this.quality.name !== "low",
+    );
+    const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
+    const walls = new ValleyWalls(
+      shape,
+      this.light,
+      textures.snow,
+      textures.stone,
+      IcefallScene.LEVEL_SEED,
+    );
+    this.scene.add(ground.group, seracs.group, walls.mesh);
+    const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
+    const metal = new KitMaterial(this.light, 0.8, 50);
+    this.kit = new RouteKit(physics, this.trail, cloth, metal);
+    const [pemba, climber] = (await heads) ?? [null, null];
+    const worn = await garments;
+    this.climbers = new Climbers(
+      this.world,
+      this.trail,
+      this.kit,
+      cloth,
+      new FigureMaterial(this.light, textures.fabric, await clothing),
+      {
+        // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
+        sherpa:
+          pemba === null
+            ? null
+            : {
+                model: pemba,
+                material: new FaceMaterial(this.light, pemba, new Color(0.8, 0.64, 0.52)),
+              },
+        other:
+          climber === null
+            ? null
+            : {
+                model: climber,
+                material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
+              },
+      },
+      await gear,
+      worn === null
+        ? null
+        : {
+            model: worn,
+            material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
+          },
+    );
+    this.triangles =
+      ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
+    this.scene.add(this.kit.group, this.climbers.group);
+    this.camps = new Camps(
+      pitch,
+      this.form,
+      this.world.tentSizes,
+      this.light,
+      textures.snow,
+      cloth,
+      metal,
+      (x, z) => shape.heightAt(x, z),
+      await models,
+    );
+    this.scene.add(this.camps.group);
+    this.triangles += this.camps.triangles;
+    // The devices taken out into the hand (#326), their plastic, their steel and their glass.
+    this.held = new HeldDevices(
+      {
+        plastic: new KitMaterial(this.light, 0.3, 36),
+        metal,
+        glass: new KitMaterial(this.light, 1.4, 140),
+      },
+      cloth,
+      IcefallScene.hand(await models),
+    );
+    this.scene.add(this.held.group);
+    this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
+    this.scene.add(this.sky.group);
+    this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
+    // Every material's program made now, while the level opens, hidden ones too: a tent's inside,
+    // its stove's flame and its steam don't stall the frame they're first seen in; and the
+    // garments' maps sent to the graphics card, so the first climber seen near doesn't either.
+    renderer.compile(this.scene, this.camera);
+    if (worn !== null) {
+      for (const map of [worn.jacketRelief, worn.trouserColour, worn.trouserRelief]) {
+        renderer.initTexture(map);
+      }
+    }
+  }
+
+  /** What the picture drew, in `#slope`'s data attributes, for the page's stories. */
+  private report(): void {
+    const { dataset } = this.host;
+    const { x, y, z } = this.camera.position;
+    dataset.view = "3d";
+    dataset.quality = this.quality.name;
+    dataset.frames = String(this.frames);
+    dataset.triangles = String(this.triangles);
+    dataset.busy = `${this.busy.toFixed(1)} ${this.busiest.toFixed(1)}`;
+    dataset.shadows = String(this.shadows?.redrawn ?? 0);
+    dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
+    dataset.camera = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
+    dataset.facing = `${this.look.yaw.toFixed(2)} ${this.look.pitch.toFixed(2)}`;
+    dataset.flying = String(this.flight.flying);
+    dataset.phase = this.atmosphere.light.phase;
+    dataset.weather = this.atmosphere.look.weather;
+    dataset.passage = this.passage;
+    dataset.door = (this.passing?.open ?? 0).toFixed(2);
+  }
+}

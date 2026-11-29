@@ -13,13 +13,13 @@ In order:
 
 2. **Leave nothing that matters only here.** For each line under "Only on this machine":
    - finished work: commit it on its task branch and push;
-   - unfinished work: commit it as `wip: <what's half done>` on its task branch and push. If the issue has no branch yet, create it (docs/conventions.md → Git workflow). Never commit to `develop` or `master`. With a PR open, CI runs on the WIP; nothing merges before the work is done and green anyway;
+   - unfinished work: commit it as `wip: <what's half done>` on its task branch and push. If the issue has no branch yet, create it (docs/conventions.md → Git workflow). Never commit to `main`. With a PR open, CI runs on the WIP; nothing merges before the work is done and green anyway;
    - a stash: apply it on its branch and commit it as WIP, or drop it if it's stale;
    - a branch never pushed: push it, or delete it if it's dead.
 
    Whatever has to stay (a secret, a database only this machine has), the handoff names, and says why.
 
-3. **A handoff on each issue whose state isn't on GitHub yet:** the one in progress, and any where this session learned what the next one needs (a code map, a decision from the chat). Write it in the issue's language, as below, and post it with `uv run python scripts/github.py comment <n> <file> --handoff`, adding `--closing` when this session is about to close. The script signs it and adds a mark people don't see: this machine, the time, what the issue's work has cost here (so `title --done` counts every machine), and whether the session was closing. A milestone comment (plan, PR opened, CI result, merged) is the handoff when it ends with these parts, so it needs no second one.
+3. **A handoff on each issue whose state isn't on GitHub yet:** the one in progress, and any where this session learned what the next one needs (a code map, a decision from the chat). Write it in the issue's language, as below, into a file with the Write tool, which makes its folder too (an agent's go in `.agent-runs/`): never a heredoc, nor `mkdir` chained to the command, which an agent is refused (template#3). Post it with `uv run python scripts/github.py comment <n> <file> --handoff`, adding `--closing` when this session is about to close. The script signs it and adds a mark people don't see: this machine, the time, what the issue's work has cost here (so `title --done` counts every machine), and whether the session was closing. A milestone comment (plan, PR opened, CI result, merged) is the handoff when it ends with these parts, so it needs no second one.
 
    ```markdown
    <what happened, for people: a few lines>
@@ -39,7 +39,7 @@ In order:
 
    On a Russian or Ukrainian issue the two fields are in its language, and the scripts read them as the English (PEB#593): `**Дальше:** <шаг> (ход Claude). **Ждём:** <что и где>, или ничего.`, `**Далі:** <крок> (хід Claude). **Чекаємо:** <що й де>, або нічого.` Whose move is `ход` or `хід` and one name (ход bateks, ход CI); a **Next** that's the merge says «слить» or «злити».
 
-   Name a person in **Waiting on** by their login (bateks's answer, albalaeff's review): the command puts `waiting:<login>` on the issue, so they find what waits for them, and their reply takes it off; nothing, CI or Claude's move takes these labels off (PEB#449). With `--closing`, a **Next** that's Claude's and nothing waited on make the issue "Claude's move": the next session, or the agent manager's next agent, starts on it.
+   Name a person in **Waiting on** by their login (bateks's answer, albalaeff's review): the command puts `waiting:<login>` on the issue, so they find what waits for them, and their reply takes it off; nothing, CI or Claude's move takes these labels off (PEB#449). A login inside a link's URL names no one, so "CI on [#297](…)" waits on CI alone. With `--closing`, a **Next** that's Claude's and nothing waited on make the issue "Claude's move": the next session, or the agent manager's next agent, starts on it.
 
    The command refuses while a reply waits unread (PEB#208): act on the reply first, or leave that issue alone; `status` shows the reply anyway.
 
