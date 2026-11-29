@@ -1,8 +1,18 @@
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Euler,
+  Group,
+  Matrix4,
+  Mesh,
+  Quaternion,
+  Vector3,
+} from "three";
 import type { Material } from "three";
 
 import { Palette } from "../rendering/palette";
 import type { FlyMaterial } from "./fly-material";
+import { IceAxe } from "./ice-axe";
 import { Solid } from "./solid";
 import { TentCloth } from "./tent-cloth";
 import type { TentForm } from "./tent-form";
@@ -346,22 +356,14 @@ export class CampTent {
     // barrel and a duffel behind it, higher up oxygen bottles or a marker wand.
     const axeAt = new Vector3(form.width / 2 + 0.45, 0, -(form.vestibule + 0.3));
     axeAt.y = this.groundAt(ground, axeAt.x, axeAt.z);
-    solid
-      .tube(Palette.AXE_SHAFT, {
-        at: [axeAt.x, axeAt.y + 0.27, axeAt.z],
-        size: [0.026, 0.6, 0.03],
-        turn: [0, 0, 0.12],
-      })
-      .box(Palette.TOOL_STEEL, {
-        at: [axeAt.x + 0.07, axeAt.y + 0.58, axeAt.z],
-        size: [0.28, 0.025, 0.025],
-        turn: [0, 0, 0.12],
-      })
-      .box(Palette.TOOL_GRIP, {
-        at: [axeAt.x + 0.035, axeAt.y + 0.5, axeAt.z],
-        size: [0.034, 0.1, 0.034],
-        turn: [0, 0, 0.12],
-      });
+    // Its spike pushed into the ground, leant a little.
+    const stuck = new Matrix4().compose(
+      new Vector3(axeAt.x, axeAt.y - 0.07, axeAt.z),
+      new Quaternion().setFromEuler(new Euler(0, 0.6, 0.12)),
+      new Vector3(1, 1, 1),
+    );
+    const axe = new IceAxe(IceAxe.LONG.axe, Palette.AXE_SHAFT);
+    solid.merged(axe.metal(), stuck).merged(axe.grip(), stuck);
     const behind = (x: number, beyond: number): Vector3 => {
       const at = new Vector3(x, 0, -(form.span + beyond));
       at.y = this.groundAt(ground, at.x, at.z);

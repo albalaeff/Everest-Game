@@ -2,6 +2,7 @@ import { Euler, Group, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import type { BufferGeometry, Material } from "three";
 
 import { Palette } from "../rendering/palette";
+import { IceAxe } from "./ice-axe";
 import type { SceneLight } from "./scene-light";
 import { Solid } from "./solid";
 import { Steam } from "./steam";
@@ -264,38 +265,25 @@ export class TentKit {
         at: [pack.x - 0.01, 0.22, -pack.along + 0.125],
         size: [0.3, 0.025, 0.012],
         turn: [0, 0.2, -lean],
-      })
-      .box(Palette.TOOL_GRIP, {
-        at: [pack.x + 0.02, 0.2, -pack.along + 0.135],
-        size: [0.04, 0.1, 0.04],
-        turn: [0, 0, -lean],
       });
-    metal
-      .tube(Palette.AXE_SHAFT, {
-        at: [pack.x + 0.04, 0.4, -pack.along + 0.135],
-        size: [0.024, 0.58, 0.024],
-        turn: [0, 0, -lean],
-      })
-      .box(Palette.TOOL_STEEL, {
-        at: [pack.x + 0.1, 0.69, -pack.along + 0.135],
-        size: [0.26, 0.022, 0.024],
-        turn: [0, 0, -lean],
-      })
-      .tube(Palette.TOOL_SHAFT, {
-        at: [pack.x - 0.06, 0.38, -pack.along + 0.13],
-        size: [0.026, 0.5, 0.026],
-        turn: [0, 0, -lean - 0.06],
-      })
-      .box(Palette.TOOL_STEEL, {
-        at: [pack.x - 0.02, 0.63, -pack.along + 0.13],
-        size: [0.22, 0.02, 0.022],
-        turn: [0.1, 0, -lean - 0.25],
-      })
-      .box(Palette.JUMAR, {
-        at: [pack.x + 0.17, 0.3, -pack.along + 0.06],
-        size: [0.035, 0.16, 0.05],
-        turn: [0, 0, -0.1],
-      });
+    // The axe and the second tool strapped on its front, heads up, the tool's pick the other way.
+    const strapped = (x: number, z: number, turn: Euler): Matrix4 =>
+      new Matrix4().compose(
+        new Vector3(x, 0.11, z),
+        new Quaternion().setFromEuler(turn),
+        new Vector3(1, 1, 1),
+      );
+    const axe = strapped(pack.x - 0.01, -pack.along + 0.135, new Euler(0, 0, -lean));
+    const tool = strapped(pack.x - 0.12, -pack.along + 0.15, new Euler(0, Math.PI, lean + 0.06));
+    const walking = new IceAxe(IceAxe.LONG.axe, Palette.AXE_SHAFT);
+    const technical = new IceAxe(IceAxe.LONG.tool, Palette.TOOL_SHAFT, true);
+    metal.merged(walking.metal(), axe).merged(technical.metal(), tool);
+    cloth.merged(walking.grip(), axe).merged(technical.grip(), tool);
+    metal.box(Palette.JUMAR, {
+      at: [pack.x + 0.17, 0.3, -pack.along + 0.06],
+      size: [0.035, 0.16, 0.05],
+      turn: [0, 0, -0.1],
+    });
     cloth.box(Palette.GRIP, {
       at: [pack.x + 0.172, 0.25, -pack.along + 0.085],
       size: [0.03, 0.08, 0.025],
