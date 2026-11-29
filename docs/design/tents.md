@@ -90,7 +90,7 @@ The 3D picture (`?3d`) has the same tents, seen and entered through the climber'
 - **Inside:** gold light through the fly, the poles' shadows on the inner tent, the grey bathtub floor; the 2D tent's kit where its drawing has it: the boots and crampons, the stove on its board with the pot and a mug, the gas and the sack of snow in the vestibule; the mats, the sleeping bag pushed back, the pack with its tools, the bottles, the meals, the radio, the mesh pocket with the messenger and the weather meter, the gear loft, socks drying on a line along the wall, the lantern from the peak, and the guitar at Base Camp. The panel lies over the picture.
 - **The stove:** while it burns they shuffle up to the door, hands to its warmth either side of the pot, the door open for the fumes, steam over the pot; after, back to their seat, and the door falls to.
 - **At night** the lantern lights the tent from its peak, and the tent glows through its fly to the camp.
-- **Cost:** Camp 1 in view is 853,660 triangles of the 900,000 the stories allow (635,000 before the tents), and the picture holds 60 frames a second inside a tent and out on the test machine.
+- **Cost:** the level is 855,020 triangles with the tents, of the 900,000 the stories allow (659,832 before them), and the picture holds 60 frames a second inside a tent and out on the test machine.
 
 ## Resources
 
