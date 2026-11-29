@@ -11,6 +11,7 @@ import { FirstPersonLook } from "./first-person-look";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
+import type { HandModel } from "./glove-hand";
 import { HeldDevices } from "./held-devices";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
@@ -141,7 +142,7 @@ export class IcefallScene {
     this.look.listen(renderer.domElement, window.document);
     const models = await Models.load(
       import.meta.env.BASE_URL,
-      [...Models.ROCKS, Models.PACK],
+      [...Models.ROCKS, Models.PACK, Models.HAND],
       this.light,
     );
     this.build(renderer, models);
@@ -459,6 +460,12 @@ export class IcefallScene {
   }
 
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung. */
+  /** The glove hand's model, if it loaded with its skeleton (#342). */
+  private static hand(models: Models): HandModel | null {
+    const hand = models.model(Models.HAND.name);
+    return hand?.bones === undefined ? null : { ...hand, bones: hand.bones };
+  }
+
   private build(renderer: WebGLRenderer, models: Models): void {
     const { physics, parts } = this.world;
     const baker = new TextureBaker(renderer);
@@ -530,6 +537,7 @@ export class IcefallScene {
         glass: new KitMaterial(this.light, 1.4, 140),
       },
       cloth,
+      IcefallScene.hand(models),
     );
     this.scene.add(this.held.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));

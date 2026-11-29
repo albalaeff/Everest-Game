@@ -38,10 +38,13 @@ export class RadioModel extends DeviceModel {
    * thumb up its right edge: it has no button the thumb presses. */
   override readonly grip: Grip = {
     width: 0.055,
+    height: 0.13,
     depth: 0.036,
-    fingers: [0.017, -0.002, -0.021, -0.04],
-    thumbRoot: new Vector3(0.034, -0.012, -0.012),
-    thumbRest: new Vector3(0.0245, 0, 0.024),
+    round: 0.005,
+    knuckle: new Vector3(0.002, 0.024, 0),
+    knuckles: new Vector3(0.12, -1, 0),
+    elbow: new Vector3(0.42, -0.62, 0.66),
+    thumbRest: new Vector3(0.027, -0.022, 0.021),
     thumbed: [],
   };
 
