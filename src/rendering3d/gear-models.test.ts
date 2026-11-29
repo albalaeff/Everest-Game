@@ -56,6 +56,15 @@ describe("the climbers' gear, from real models", () => {
     const goggles = measure("goggles").box;
     expect(goggles.min.z).toBeGreaterThan(-0.02);
     expect(goggles.max.z).toBeGreaterThan(0.15);
+    // A boot a foot long, its sole on the crampons' frame, coloured as it was scanned.
+    const boot = measure("boot").box;
+    expect(boot.max.z - boot.min.z).toBeGreaterThan(0.28);
+    expect(boot.min.y).toBeCloseTo(-0.1, 2);
+    expect(
+      gear()
+        .piece("boot")
+        .every(({ geometry }) => geometry.hasAttribute("color")),
+    ).toBe(true);
     // An axe half a metre long, head down, upright on the pack.
     const axe = measure("axe").box;
     expect(axe.max.y - axe.min.y).toBeGreaterThan(0.45);

@@ -112,7 +112,7 @@ describe("a climber sculpted in their kit", () => {
   );
 
   it(
-    "wears real gear: a helmet over the head, goggles before the eyes, crampons, an axe",
+    "wears real gear: a helmet over the head, goggles before the eyes, boots, crampons, an axe",
     () => {
       const file = readFileSync(fileURLToPath(new URL("./gear/gear.bin", import.meta.url)));
       const gear = GearModels.parse(
@@ -127,7 +127,7 @@ describe("a climber sculpted in their kit", () => {
         rest.from(head, side * 0.032, fit?.eyes[1] ?? 0, fit?.eyes[2] ?? 0, new Vector3()),
       );
       const built = new ClimberBody(ClimberBody.OTHER, fit, gear).build("near");
-      expect(built.triangles).toBeLessThan(50_000);
+      expect(built.triangles).toBeLessThan(52_000);
       const all = points(built.body);
       const kinds = built.body.getAttribute("aKind");
       const kindOf = (index: number): string => Sculpt.KINDS[kinds.getX(index)] ?? "";
@@ -165,6 +165,15 @@ describe("a climber sculpted in their kit", () => {
         ({ shares }, index) => kindOf(index) === "metal" && (shares.get(BONES.pack) ?? 0) > 0.99,
       );
       expect(onPack.length).toBeGreaterThan(100);
+      // Real boots, in their scan's own leather, stand on the crampons' frame; their shafts bend
+      // with the shins.
+      const leather = all.filter((_, index) => kindOf(index) === "leather");
+      const boots = leather.filter(({ at }) => at.y < 0.3);
+      expect(boots.length).toBeGreaterThan(1000);
+      const soles = Math.min(...boots.map(({ at }) => at.y));
+      expect(soles).toBeGreaterThan(-0.012);
+      expect(soles).toBeLessThan(0.012);
+      expect(boots.some(({ shares }) => (shares.get(BONES.shinL) ?? 0) > 0.5)).toBe(true);
     },
     SCULPTING,
   );

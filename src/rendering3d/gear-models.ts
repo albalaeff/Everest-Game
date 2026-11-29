@@ -8,17 +8,18 @@ export interface GearPart {
 }
 
 /**
- * The climbers' real gear: a helmet, ski goggles, a crampon and an ice axe, from Sketchfab models
+ * The climbers' real gear: a helmet, ski goggles, a crampon, a boot and an ice axe, from Sketchfab models
  * under CC BY (see `gear/LICENSE.md`), as a sculpt can't make them look like the real thing.
  * Each comes thinned to a game's share of triangles and turned into the frame of the bone it is
  * worn on (`.agent-runs/gear/pack.mjs`, #324): the helmet's origin at the top of its cradle, the
- * goggles' at the front of their lens, the crampon's and the axe's where the foot and the pack
- * carry them. Its parts are plain meshes; `ClimberBody` gives each the outfit's look for its
- * role, fits the helmet and goggles to the head and hangs them on the skeleton.
+ * goggles' at the front of their lens, the crampon's, the boot's and the axe's where the foot and
+ * the pack carry them. Its parts are plain meshes, the boot's points each with the colour its scan
+ * had there; `ClimberBody` gives each part the outfit's look for its role, fits the helmet and
+ * goggles to the head and hangs them on the skeleton.
  */
 export class GearModels {
   /** The pieces in the file. */
-  static readonly PIECES = ["helmet", "goggles", "crampon", "axe"] as const;
+  static readonly PIECES = ["helmet", "goggles", "crampon", "boot", "axe"] as const;
   private static readonly FILE = new URL("./gear/gear.bin", import.meta.url).href;
   /** The file's first four bytes: "GEAR". */
   private static readonly MAGIC = 0x52414547;
@@ -44,8 +45,10 @@ export class GearModels {
   }
 
   /** The gear from its file: "GEAR", the pieces' count; each piece its name and its parts'
-   * count; each part its role, its points' and corners' counts, the points' places and normals
-   * as floats, and the triangles' corners as 16-bit numbers, padded to four bytes. */
+   * count; each part its role, what else its points carry (1: texture places, 2: colours), its
+   * points' and corners' counts, the points' places and normals as floats, their texture places
+   * as floats and their colours as bytes if they have them, and the triangles' corners as
+   * 16-bit numbers, the colours and the corners each padded to four bytes. */
   static parse(buffer: ArrayBuffer): GearModels {
     const view = new DataView(buffer);
     if (view.getUint32(0, true) !== GearModels.MAGIC) {
@@ -64,6 +67,7 @@ export class GearModels {
       const parts: GearPart[] = [];
       for (let part = view.getUint8(offset++); part > 0; part -= 1) {
         const role = text();
+        const carries = view.getUint8(offset++);
         const points = view.getUint32(offset, true);
         const corners = view.getUint32(offset + 4, true);
         offset += 8;
@@ -71,11 +75,27 @@ export class GearModels {
         offset += points * 12;
         const normals = new Float32Array(buffer.slice(offset, offset + points * 12));
         offset += points * 12;
+        let places: Float32Array | null = null;
+        if ((carries & 1) !== 0) {
+          places = new Float32Array(buffer.slice(offset, offset + points * 8));
+          offset += points * 8;
+        }
+        let colours: Uint8Array | null = null;
+        if ((carries & 2) !== 0) {
+          colours = new Uint8Array(buffer.slice(offset, offset + points * 3));
+          offset += points * 3 + ((4 - ((points * 3) % 4)) % 4);
+        }
         const indices = new Uint16Array(buffer.slice(offset, offset + corners * 2));
         offset += corners * 2 + ((4 - ((corners * 2) % 4)) % 4);
         const geometry = new BufferGeometry();
         geometry.setAttribute("position", new BufferAttribute(positions, 3));
         geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+        if (places !== null) {
+          geometry.setAttribute("uv", new BufferAttribute(places, 2));
+        }
+        if (colours !== null) {
+          geometry.setAttribute("color", new BufferAttribute(colours, 3, true));
+        }
         geometry.setIndex(new BufferAttribute(indices, 1));
         parts.push({ role, geometry });
       }
