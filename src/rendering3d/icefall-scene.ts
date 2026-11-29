@@ -484,6 +484,9 @@ export class IcefallScene {
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
+    // Every material's program made now, while the level opens, hidden ones too: a tent's inside,
+    // its stove's flame and its steam don't stall the frame they're first seen in.
+    renderer.compile(this.scene, this.camera);
   }
 
   /** What the picture drew, in `#slope`'s data attributes, for the page's stories. */
