@@ -4,7 +4,10 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import type { DeviceDrawing, DrawnBox } from "../page/devices/device-drawing";
+import type { Grip } from "./hand-grip";
 import { Solid } from "./solid";
+
+export type { Grip } from "./hand-grip";
 
 /** What a device is made of in 3D: its plastic and rubber, its metal, and its screen's glass. */
 export interface DeviceMaterials {
@@ -24,20 +27,6 @@ export interface DevicePlane {
   readonly height: number;
 }
 
-/** How the right hand holds a device (#326), in the model's frame, in metres: the case's width
- * and depth where the fingers wrap round its left side; the height of each finger's knuckle,
- * the index's first; where the thumb's root is, beside the case's right side, and where its tip
- * rests; and the caps the thumb presses, the others being pressed by the fingers round the
- * side, or the other hand. */
-export interface Grip {
-  readonly width: number;
-  readonly depth: number;
-  readonly fingers: readonly number[];
-  readonly thumbRoot: Vector3;
-  readonly thumbRest: Vector3;
-  readonly thumbed: readonly string[];
-}
-
 /** A cap of the model: its mesh, where it rests, and how far it goes in while it's held. */
 interface Cap {
   readonly mesh: Mesh;
@@ -55,10 +44,12 @@ interface Cap {
  * and does what the 2D one does. A subclass builds one device.
  */
 export abstract class DeviceModel {
-  /** A millimetre, in metres; and how far out of a cap's middle a fingertip's middle is as it
-   * presses it, a gloved finger's half-thickness and the cap's. */
+  /** A millimetre, in metres; how far out of a cap's middle a fingertip's middle is as it
+   * presses it, a gloved finger's half-thickness and the cap's; and how far its face is, where
+   * the glove's pad presses it. */
   protected static readonly MM = 0.001;
   private static readonly TOUCH = 0.0068;
+  static readonly CAP_FACE = 0.0018;
 
   readonly group = new Group();
   /** How the right hand holds it; none for a device that's worn, the watch. */
@@ -115,13 +106,14 @@ export abstract class DeviceModel {
   }
 
   /** Where a finger's tip goes to press a cap: on its face, out of the case the way it goes in
-   * from; none if it has no such cap. */
-  touch(name: string, into: Vector3): Vector3 | null {
+   * from, `out` metres from the cap's middle (a gloved fingertip's middle, unless said); none if
+   * it has no such cap. */
+  touch(name: string, into: Vector3, out = DeviceModel.TOUCH): Vector3 | null {
     const cap = this.caps.get(name);
     if (cap === undefined) {
       return null;
     }
-    return into.copy(cap.push).normalize().multiplyScalar(-DeviceModel.TOUCH).add(cap.rest);
+    return into.copy(cap.push).normalize().multiplyScalar(-out).add(cap.rest);
   }
 
   /** The names of its caps. */

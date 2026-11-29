@@ -19,6 +19,7 @@ import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
+import type { HandModel } from "./glove-hand";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
 import { KitMaterial } from "./kit-material";
@@ -166,7 +167,11 @@ export class IcefallScene {
     // The places' models are fetched while the level is made, as the climbers' are.
     await this.build(
       renderer,
-      Models.load(import.meta.env.BASE_URL, [...Models.ROCKS, Models.PACK], this.light),
+      Models.load(
+        import.meta.env.BASE_URL,
+        [...Models.ROCKS, Models.PACK, Models.HAND],
+        this.light,
+      ),
     );
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
     return true;
@@ -554,6 +559,12 @@ export class IcefallScene {
     return this.world.physics.climber(this.world.player).altitude;
   }
 
+  /** The glove hand's model, if it loaded with its skeleton (#342). */
+  private static hand(models: Models): HandModel | null {
+    const hand = models.model(Models.HAND.name);
+    return hand?.bones === undefined ? null : { ...hand, bones: hand.bones };
+  }
+
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
    * the places' `models` as they load. */
   private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
@@ -685,6 +696,7 @@ export class IcefallScene {
         glass: new KitMaterial(this.light, 1.4, 140),
       },
       cloth,
+      IcefallScene.hand(await models),
     );
     this.scene.add(this.held.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));

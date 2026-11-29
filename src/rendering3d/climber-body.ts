@@ -46,6 +46,8 @@ interface Wearing {
   readonly mirror?: boolean;
   readonly extra?: Readonly<Record<string, Matrix4>>;
   readonly blend?: { readonly bone: number; readonly share: (y: number) => number };
+  /** The roles whose points' own colours are a brightness the look's colour is dyed by. */
+  readonly dyed?: readonly string[];
 }
 
 /** A climber made into meshes: the body, and for the player's own eyes the head apart, drawn
@@ -163,6 +165,28 @@ export class ClimberBody {
     "kneeL",
     "kneeR",
   ];
+  /** How the real pack is carried (#334): its size, a Sherpa's load bigger; its foot's height, and
+   * where its back panel lies, in the pack bone's frame, on the jacket's back; its top drawn in
+   * this much towards the shoulders, as its load lifters pull it; and how far in from its front's
+   * furthest the axe lies on it. */
+  private static readonly CARRY = {
+    size: 0.8,
+    load: 0.92,
+    foot: -0.27,
+    back: 0.155,
+    lift: 0.07,
+    axe: 0.04,
+  };
+  /** The real pack's own measures, in its own metres from its middle: its back panel and its front
+   * at their furthest, its width at its foot and under its lid, and its height
+   * (`.agent-runs/pack/climber.mjs`). */
+  private static readonly PACK_MODEL = {
+    back: -0.1,
+    front: 0.25,
+    foot: 0.34,
+    lid: 0.27,
+    height: 0.78,
+  };
   /** How much lower than its model a real helmet is made, to sit on a head as worn, and how much
    * smaller all round, its shell a centimetre or so off the skull, as a fitted helmet's is. */
   private static readonly HELMET_LOW = 0.78;
@@ -196,7 +220,7 @@ export class ClimberBody {
     const names = sculpt.names;
     const hidden = new Set([
       ...(own ? ClimberBody.HEAD : []),
-      ...(real && detail === "near" ? ClimberBody.BOOTS : []),
+      ...(real && detail === "near" ? [...ClimberBody.BOOTS, ...ClimberBody.PACKED] : []),
       ...(dressed ? ClimberBody.SUIT : []),
     ]);
     const shown = (parts: readonly string[]): string[] =>
@@ -611,14 +635,37 @@ export class ClimberBody {
     }
 
     // The pack, its lid and pocket, the padded back, the straps round it; a Sherpa's is a tall
-    // load with a rope coiled on top.
+    // load with a rope coiled on top. With real gear, a real pack is worn near (#334) and this is
+    // its likeness far off, its size, a little inside it, so it shades the real one only from
+    // within.
     const P = B.pack;
     const packLook: Look = { colour: outfit.pack, kind: "cordura" };
     const trimLook: Look = { colour: outfit.packTrim, kind: "cordura" };
     const pocket: Look = { colour: ClimberBody.darker(outfit.pack, 0.78), kind: "cordura" };
     const pack = sculpt.part("pack", 0.02);
-    const back = outfit.load ? 0.43 : 0.39;
-    if (outfit.load) {
+    const { CARRY, PACK_MODEL } = ClimberBody;
+    const packSize = outfit.load ? CARRY.load : CARRY.size;
+    const depth = (PACK_MODEL.front - PACK_MODEL.back) * packSize;
+    const tall = PACK_MODEL.height * packSize;
+    // The outside of its front, where the axe is strapped.
+    const back = worn === null ? (outfit.load ? 0.43 : 0.39) : CARRY.back + depth - CARRY.axe;
+    if (worn !== null) {
+      const inset = 0.045;
+      pack
+        .box(
+          p(P, 0, CARRY.foot + tall * 0.42, CARRY.back + depth / 2),
+          [(PACK_MODEL.foot / 2) * packSize - inset, tall * 0.42 - inset, depth / 2 - inset],
+          0.06,
+          packLook,
+          P,
+        )
+        .ellipsoid(
+          p(P, 0, CARRY.foot + tall * 0.86, CARRY.back + depth * 0.42),
+          [(PACK_MODEL.lid / 2) * packSize - inset, tall * 0.1, depth * 0.38],
+          trimLook,
+          P,
+        );
+    } else if (outfit.load) {
       pack
         .box(p(P, 0, 0.05, 0.305), [0.17, 0.33, 0.125], 0.08, packLook, P)
         .ellipsoid(p(P, 0, 0.385, 0.31), [0.165, 0.06, 0.135], trimLook, P)
@@ -780,7 +827,13 @@ export class ClimberBody {
         const look = looks[role] ?? looks["steel"] ?? { colour: 0x808080, kind: "plastic" };
         const own = options.extra?.[role];
         const whole = own === undefined ? place : place.clone().multiply(own);
-        const placed = ClimberBody.placed(geometry, whole, look.colour, options.mirror ?? false);
+        const placed = ClimberBody.placed(
+          geometry,
+          whole,
+          look.colour,
+          options.mirror ?? false,
+          options.dyed?.includes(role) ?? false,
+        );
         const { blend } = options;
         let other: { readonly bone: number; readonly shares: Float32Array } | null = null;
         if (blend !== undefined) {
@@ -899,8 +952,22 @@ export class ClimberBody {
         .tube(STEEL, { at: [-0.09, 0.31, back], size: [0.018, 0.05, 0.018] }, 0.2, 6);
       rigid(axe, P, "metal", false, false);
     } else {
-      // The real axe over the pack's front pocket, head down.
-      wear(worn.piece("axe"), new Matrix4().makeTranslation(0, 0, back + 0.045), P, false, false);
+      // The real pack (#334): its back panel on the back, its foot at the small of the back; its
+      // bag in the outfit's colour, as bright or dark as the model's own, its buckles and webbing
+      // as they are. The real axe over its front, head down.
+      wear(
+        worn.piece("pack"),
+        new Matrix4().compose(
+          new Vector3(0, CARRY.foot, CARRY.back - PACK_MODEL.back * packSize),
+          new Quaternion().setFromEuler(new Euler(-CARRY.lift, 0, 0)),
+          new Vector3(packSize, packSize, packSize),
+        ),
+        P,
+        false,
+        true,
+        { dyed: ["bag", "trim"] },
+      );
+      wear(worn.piece("axe"), new Matrix4().makeTranslation(0, 0, back), P, false, false);
     }
     if (outfit.load) {
       // The rope coiled on the load: its loops stacked, two turns of it round them.
@@ -1076,6 +1143,10 @@ export class ClimberBody {
       binding: { colour: 0xd8b21f, kind: "plastic" },
       shaft: { colour: 0x2b3038, kind: "plastic" },
       boot: { colour: 0x4a3c30, kind: "leather" },
+      bag: { colour: outfit.pack, kind: "cordura" },
+      // The real pack's lower and side panels, a shade of its colour as the model's navy is.
+      trim: { colour: ClimberBody.darker(outfit.pack, 0.55), kind: "cordura" },
+      fittings: { colour: 0x1b1c21, kind: "webbing" },
     };
   }
 
@@ -1118,13 +1189,14 @@ export class ClimberBody {
   }
 
   /** A real part put in its bone's frame, coloured all over (a scanned part in its scan's own
-   * colours), and mirrored side to side if asked: its triangles then turned the other way round,
-   * so their fronts stay outward. */
+   * colours; a `dyed` one in the colour as bright as its own are), and mirrored side to side if
+   * asked: its triangles then turned the other way round, so their fronts stay outward. */
   private static placed(
     part: BufferGeometry,
     place: Matrix4,
     colour: number,
     mirror: boolean,
+    dyed = false,
   ): BufferGeometry {
     const geometry = part.clone();
     geometry.applyMatrix4(place);
@@ -1149,6 +1221,9 @@ export class ClimberBody {
         colours.set([r, g, b], 3 * point);
       } else {
         scanned.setRGB(own.getX(point), own.getY(point), own.getZ(point), SRGBColorSpace);
+        if (dyed) {
+          scanned.multiply(new Color(colour));
+        }
         colours.set([scanned.r, scanned.g, scanned.b], 3 * point);
       }
     }
