@@ -194,7 +194,8 @@ export abstract class DeviceModel {
   /** A box with rounded edges, in metres, its points shared between its faces' triangles, as a
    * `Solid`'s other pieces' are, so it joins them in one mesh. */
   static roundedBox(width: number, height: number, depth: number, radius: number): BufferGeometry {
-    const geometry = new RoundedBoxGeometry(width, height, depth, 4, radius);
+    // A small radius, a key's, needs fewer steps round its edge to look round.
+    const geometry = new RoundedBoxGeometry(width, height, depth, radius < 0.002 ? 2 : 4, radius);
     geometry.deleteAttribute("uv");
     const shared = mergeVertices(geometry);
     geometry.dispose();

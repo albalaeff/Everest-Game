@@ -154,6 +154,15 @@ describe("the devices' models in 3D (#326)", () => {
 });
 
 describe("a device held in the climber's hand in 3D (#326)", () => {
+  it("costs the frame little: each device, with its hand, is a few thousand triangles", () => {
+    const counts = new HeldDevices(materials, material).triangles;
+    expect([...counts.keys()].sort()).toEqual(["gps", "radio", "tracker", "wind"]);
+    for (const count of counts.values()) {
+      expect(count).toBeGreaterThan(1000);
+      expect(count).toBeLessThan(25_000);
+    }
+  });
+
   it("is nowhere while the hand is empty, and has no face on the screen", () => {
     const held = new HeldDevices(materials, material);
     held.update(0.016, hand(null, 3), EYES, YAW, PITCH, [], 0);

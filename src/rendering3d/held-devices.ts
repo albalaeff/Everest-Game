@@ -1,5 +1,5 @@
-import { Euler, Group, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import type { Camera, Material } from "three";
+import { Euler, Group, MathUtils, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import type { BufferGeometry, Camera, Material } from "three";
 
 import { MessengerDrawing } from "../page/devices/messenger-drawing";
 import { MeterDrawing } from "../page/devices/meter-drawing";
@@ -158,6 +158,23 @@ export class HeldDevices {
       const name = ready ? pressed.find((each) => grip.thumbed.includes(each)) : undefined;
       thumb.update(seconds, name === undefined ? null : model.touch(name, this.scratch.touch));
     }
+  }
+
+  /** How many triangles each device is drawn with, its hand or its forearm with it: one is
+   * drawn at a time. */
+  get triangles(): ReadonlyMap<DeviceKind, number> {
+    const counts = new Map<DeviceKind, number>();
+    for (const [kind, model] of this.models) {
+      let count = 0;
+      model.group.traverse((part) => {
+        if (part instanceof Mesh) {
+          const geometry = part.geometry as BufferGeometry;
+          count += (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
+        }
+      });
+      counts.set(kind, count);
+    }
+    return counts;
   }
 
   /** Where the face of the device in hand is on the screen: the matrix from its drawing's view,

@@ -991,6 +991,14 @@
             "url": "https://woo.gpscentral.ca/wp-content/uploads/Garmin_fenix7_Series_Specifications.pdf"
           },
           "checked": "2026-11-22"
+        },
+        {
+          "note": "The 47 mm fēnix 7: 47 × 47 × 14.5 mm, its screen 33.02 mm across, 260 × 260 pixels, on a band 22 mm wide.",
+          "source": {
+            "title": "the5krunner: Garmin fenix 7 specifications",
+            "url": "https://the5krunner.com/specs/garmin/fenix-7/"
+          },
+          "checked": "2026-11-29"
         }
       ]
     },
