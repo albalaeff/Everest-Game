@@ -56,6 +56,8 @@ import { DevicesPanel } from "./devices-panel";
 import { GearCheck } from "./gear-check";
 import { GodMode } from "./god-mode";
 import type { GodHooks } from "./god-mode";
+import { GodFlight } from "./god-flight";
+import type { FlyHooks } from "./god-flight";
 import { GodPanel } from "./god-panel";
 import { HeldWeather } from "./held-weather";
 import type { GodTextName } from "./god-panel";
@@ -134,6 +136,8 @@ export interface PageHooks {
   /** Turns the climber's head in the 3D picture, with `?3d` alone (#311): radians to the left
    * of up the valley, and up from level. */
   look?(yaw: number, pitch: number): void;
+  /** The god mode's flying camera in the 3D picture, with `?3d&god` alone (#330). */
+  fly?: FlyHooks;
 }
 
 /** A climb as the page plays it: alone or in a room, it's the same from here. */
@@ -582,11 +586,17 @@ export class GamePage {
         ? null
         : new GodPanel(window, texts.god, god, camera, sherpa === null ? null : voice.name);
     godPanel?.appendTo(this.elements.find("header"));
+    // The god mode's flight over the 3D picture (#330).
+    const flight =
+      god === null || icefall === null
+        ? null
+        : new GodFlight(window, this.elements.find("#flight"), texts.god, god, icefall, host);
     const pace = climb.faster === null ? null : new CarriedPace(physics, player, climb.faster);
     const afterFrame = (seconds: number): void => {
       // Before the death is read: an immortal player stands up again (#245).
       god?.update(seconds);
       firstPerson?.update(seconds);
+      flight?.update(seconds);
       pace?.update();
       godPanel?.update();
       climbInterface.update();
@@ -613,6 +623,7 @@ export class GamePage {
       climber: (climber) => physics.climber(climber),
       hand: (climber) => rules.devices.hand(climber),
       ...(god === null ? {} : { god }),
+      ...(flight === null ? {} : { fly: flight }),
       ...(icefall === null
         ? {}
         : {

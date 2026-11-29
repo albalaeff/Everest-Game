@@ -237,6 +237,42 @@ test.describe("the Icefall in 3D", () => {
     await expect(page.locator("#slope")).toHaveAttribute("data-mark", "none");
   });
 
+  test("flies off the climber's eyes with the god mode, the climb hearing none of its keys, and lands the climber on the route under it (#330)", async ({
+    page,
+  }) => {
+    await readTheDisclaimer(page, "/?3d&god");
+    await choice(page, "Alone").click();
+    await climberScreen(page).getByRole("button", { name: "Climb" }).click();
+    await setOffChecked(page);
+    await page.waitForFunction(() => "everest" in window && window.everest.fly !== undefined);
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    const slope = page.locator("#slope");
+    const start = await along(page, "player");
+    const camera = async (): Promise<number[]> =>
+      ((await slope.getAttribute("data-camera")) ?? "").split(" ").map(Number);
+    const [, , eyes = 0] = await camera();
+    // V takes the camera off the eyes, and W flies it up the valley, towards −z: the climber
+    // stays where they stand.
+    await page.keyboard.press("KeyV");
+    await expect(slope).toHaveAttribute("data-flying", "true", DRAWN);
+    await expect(page.locator("#flight")).toContainText("L lands here");
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => (await camera())[2] ?? 0, DRAWN).toBeLessThan(eyes - 3);
+    await page.keyboard.up("KeyW");
+    expect(await along(page, "player")).toBeCloseTo(start, 1);
+    // A script flies it over a place, and L puts the climber down on the route under it.
+    await page.evaluate(() => window.everest.fly?.over(400, 20, 1));
+    await page.keyboard.press("KeyL");
+    await expect(slope).toHaveAttribute("data-flying", "false", DRAWN);
+    await expect(page.locator("#flight")).toBeHidden();
+    // Metres along the ground, as the god mode counts them.
+    const landed = () => page.evaluate(() => window.everest.god?.where.along ?? 0);
+    await expect.poll(landed, DRAWN).toBeGreaterThan(397);
+    expect(await landed()).toBeLessThan(403);
+  });
+
   test("turns the head with the keys to the sides, and the climber stays where they are", async ({
     page,
   }) => {

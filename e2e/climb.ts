@@ -125,6 +125,26 @@ export interface SeenGod {
   immortal(on: boolean): void;
 }
 
+/** The god mode's flight in 3D as the stories use it, on `window.everest.fly` with `?3d&god`
+ * (src/page/god-flight.ts → FlyHooks, #330): where the camera is, and its moves. */
+export interface SeenFlight {
+  readonly flying: boolean;
+  readonly where: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly yaw: number;
+    readonly pitch: number;
+    readonly along: number;
+  };
+  on(): void;
+  off(): void;
+  over(where: string | number, up?: number, back?: number): number;
+  to(x: number, y: number, z: number, yaw?: number, pitch?: number): void;
+  move(ahead: number, right?: number, up?: number): void;
+  land(): number;
+}
+
 declare global {
   interface Window {
     /** What the page shows its stories (src/page/game-page.ts → PageHooks). */
@@ -138,6 +158,7 @@ declare global {
       /** In 3D, turns the climber's head: `yaw` round from up the valley, `pitch` up (#311). */
       look?(yaw: number, pitch: number): void;
       god?: SeenGod;
+      fly?: SeenFlight;
     };
   }
 }

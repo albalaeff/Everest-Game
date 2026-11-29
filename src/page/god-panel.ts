@@ -47,6 +47,7 @@ export const GOD_TEXTS = [
   "none",
   "no-ladder",
   "no-jolt",
+  "flying",
 ] as const;
 
 export type GodTextName = (typeof GOD_TEXTS)[number];
