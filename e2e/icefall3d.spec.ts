@@ -133,6 +133,8 @@ test.describe("the Icefall in 3D", () => {
       .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
       .toBeGreaterThan(2);
     const slope = page.locator("#slope");
+    // No gust slips them off the step's lip while the story looks.
+    await page.evaluate(() => window.everest.god?.calm());
     // On the approach's rope, both cowstails on it (content/route/icefall.json): the jumar and
     // the carabiner are on the line.
     await page.evaluate(() => window.everest.god?.teleport(26));
@@ -150,11 +152,21 @@ test.describe("the Icefall in 3D", () => {
     await expect(slope).toHaveAttribute("data-hands", "free jumar", DRAWN);
     await expect(slope).toHaveAttribute("data-rope", "hand rope", DRAWN);
     await page.keyboard.up("Space");
-    // At the lip of the Popcorn's step of ice, looking down the route, a push forward lowers
-    // them down its rope: the figure-8 on, the left hand on the rope above, the right braking.
-    await page.evaluate(() => window.everest.god?.teleport(88.8));
+    // A step back from the lip of the Popcorn's step of ice, where standing doesn't slip them,
+    // looking down the route, a push forward walks them to the lip and lowers them down its
+    // rope: the figure-8 on, the left hand on the rope above, the right braking.
+    await page.evaluate(() => window.everest.god?.teleport(89.4));
     await page.evaluate(() => window.everest.look?.(Math.PI, -0.5));
+    // Space held, as on any fixed line, the jumar slides along with them to the lip. Let go
+    // as soon as they're on the rope down it, they stay there on the face, still lowering: the
+    // whole step takes a frame or two of a machine drawing in software.
+    await page.keyboard.down("Space");
     await page.keyboard.down("KeyW");
+    await expect
+      .poll(async () => (await seen(page, "player"))?.lowering, { ...DRAWN, intervals: [50] })
+      .toBe(true);
+    await page.keyboard.up("KeyW");
+    await page.keyboard.up("Space");
     await expect
       .poll(
         () =>
@@ -165,6 +177,5 @@ test.describe("the Icefall in 3D", () => {
         DRAWN,
       )
       .toBe("above brake / harness rope");
-    await page.keyboard.up("KeyW");
   });
 });

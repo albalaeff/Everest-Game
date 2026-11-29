@@ -148,8 +148,8 @@ export class RopeWork {
   }
 
   /** Where a hand's device is: in the hand while it clips it, and on the way back from the rope
-   * after the hand's first half of the way; on the rope while its cowstail is; else on the
-   * harness. */
+   * after the hand's first half of the way; on the rope while its cowstail is, but the jumar
+   * while lowering; else on the harness. */
   private device(side: 0 | 1, on: boolean): DeviceAt {
     const { job, progress } = this.hands[side];
     if (job === "clip" || (job === "unclip" && progress >= 0.4) || (job === "jumar" && on)) {
@@ -157,6 +157,11 @@ export class RopeWork {
     }
     if (job === "unclip") {
       return "rope";
+    }
+    // Lowering on the figure-8 the right hand brakes, and the jumar, which can't run down a
+    // rope, is off it, on the harness.
+    if (job === "brake") {
+      return "harness";
     }
     return on ? "rope" : "harness";
   }

@@ -61,6 +61,11 @@ export class RopeLine {
   };
   private readonly held: Held[] = [];
   private readonly sideHolds: SideHold[] = [];
+  /** What the rope was last drawn from: how many held it, whether it hung free of the snow
+   * anywhere (it sways), and where the physics had it, summed. */
+  private lastHeld = -1;
+  private free = true;
+  private lies = Number.NaN;
   private xs = new Float64Array(0);
   private ys = new Float64Array(0);
   private side = new Float64Array(0);
@@ -97,6 +102,13 @@ export class RopeLine {
     gust: number,
     elapsed: number,
   ): void {
+    // A rope nobody holds, lying on the snow where it lay, is drawn as it was.
+    const lies = RopeLine.signature(chain);
+    if (holds.length === 0 && this.lastHeld === 0 && !this.free && lies === this.lies) {
+      return;
+    }
+    this.lies = lies;
+    this.lastHeld = holds.length;
     const { trail, beside } = this;
     this.chain.points = chain;
     this.held.length = 0;
@@ -119,7 +131,7 @@ export class RopeLine {
         pulled: hold.pulled,
       });
     }
-    this.curve.shape(this.chain, this.held, ground, gust, elapsed);
+    this.free = this.curve.shape(this.chain, this.held, ground, gust, elapsed);
     const { curve } = this;
     const count = Math.min(curve.length, this.strand.capacity);
     if (this.xs.length < count) {
@@ -151,6 +163,15 @@ export class RopeLine {
       }
     }
     this.strand.along(this.points, kept);
+  }
+
+  /** A sum of where the physics has a rope's points: it changes as any of them moves. */
+  private static signature(chain: readonly Point[]): number {
+    let sum = 0;
+    for (const [index, { x, y }] of chain.entries()) {
+      sum += (x * 1.618 + y * 2.718) * (index + 1);
+    }
+    return sum;
   }
 
   /** Whether the curve's point `index`, just set as the drawn one `kept`, is kept: an end; near a

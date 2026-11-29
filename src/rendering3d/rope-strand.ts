@@ -19,6 +19,8 @@ export interface StrandPoint {
 export class RopeStrand {
   /** How many sides a ring has. */
   static readonly SIDES = 6;
+  /** What changes as the rope moves: the rest of each point stays as it was made. */
+  private static readonly MOVING = ["position", "aAcross", "aAhead", "aAlong"] as const;
 
   readonly mesh: Mesh;
   private readonly centres: Float32Array;
@@ -121,18 +123,30 @@ export class RopeStrand {
         const angle = (side / SIDES) * 2 * Math.PI;
         turned.copy(out).multiplyScalar(Math.cos(angle)).addScaledVector(over, Math.sin(angle));
         const index = at * ring + side;
-        centres.set([here.x, here.y, here.z], 3 * index);
-        acrosses.set([turned.x, turned.y, turned.z], 3 * index);
-        aheads.set([ahead.x, ahead.y, ahead.z], 3 * index);
+        const three = 3 * index;
+        centres[three] = here.x;
+        centres[three + 1] = here.y;
+        centres[three + 2] = here.z;
+        acrosses[three] = turned.x;
+        acrosses[three + 1] = turned.y;
+        acrosses[three + 2] = turned.z;
+        aheads[three] = ahead.x;
+        aheads[three + 1] = ahead.y;
+        aheads[three + 2] = ahead.z;
         alongs[index] = along;
       }
     }
     this.count = used;
     const { geometry } = this.mesh;
     geometry.setDrawRange(0, Math.max(used - 1, 0) * SIDES * 6);
-    for (const name of ["position", "aAcross", "aAhead", "aAlong"]) {
+    // Only the points it's drawn along go to the graphics card again.
+    for (const name of RopeStrand.MOVING) {
       const attribute = geometry.getAttribute(name);
-      attribute.needsUpdate = true;
+      if (attribute instanceof BufferAttribute) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, used * ring * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
     }
   }
 

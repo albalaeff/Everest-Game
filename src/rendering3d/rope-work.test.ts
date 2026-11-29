@@ -74,6 +74,9 @@ describe("RopeWork", () => {
     const work = new RopeWork();
     run(work, { first: true, second: true, lowering: true }, 0.5);
     expect(work.both.map((hand) => hand.job)).toEqual(["above", "brake"]);
+    // The jumar is off the rope, which it can't run down; the carabiner stays on as the backup.
+    expect(work.jumar).toBe("harness");
+    expect(work.carabiner).toBe("rope");
   });
 
   it("feels a rope's tug once, when it first holds them back, and lets it die away", () => {
