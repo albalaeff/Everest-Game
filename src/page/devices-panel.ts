@@ -26,6 +26,14 @@ export interface DevicesRoute {
   readonly sunrise: number;
 }
 
+/** The 3D picture's hand (#326): where the face of the device in it is on the screen, the
+ * matrix from its drawing's view, in millimetres, to the page's pixels, none until it's out; and
+ * what it's told of the face, the caps held down and the meter's impeller's turns a second. */
+export interface DeviceStage {
+  deviceOnScreen(device: DeviceName): readonly number[] | null;
+  workDevice(pressed: readonly string[], turns: number): void;
+}
+
 /**
  * The devices a climber carries (#260), in one card of glass: the handheld radio, the GPS watch,
  * the pocket weather meter and the satellite messenger, each drawn as the thing itself, with its
@@ -52,6 +60,8 @@ export class DevicesPanel {
   /** The device the card last told the climber to hold: the one a climb that's gone on from a
    * save still has out, if any. */
   private taken: DeviceName | null;
+  /** The 3D picture whose hand holds the devices, if the page draws one (#326). */
+  private stage: DeviceStage | null = null;
 
   constructor(
     private readonly window: Window,
@@ -111,6 +121,14 @@ export class DevicesPanel {
     return !this.panel.hidden;
   }
 
+  /** The devices in the 3D picture's hand from now (#326): the device shown is the model held
+   * up in front of the eyes, its own screen and its buttons laid over the model's glass; the
+   * card is what's beside it, its tabs and what the radio says. */
+  heldIn(stage: DeviceStage): void {
+    this.stage = stage;
+    this.panel.dataset.view = "3d";
+  }
+
   /** Opens the card at the device used last, or closes it: the tent's [Devices] (#271). */
   toggle(): void {
     this.toggleAt(this.shown);
@@ -123,9 +141,15 @@ export class DevicesPanel {
     this.meter.feel(seconds);
     this.watch.locate(seconds, !this.panel.hidden && this.shown === "gps");
     if (this.panel.hidden) {
+      this.stage?.workDevice([], 0);
       return;
     }
-    this.face(this.shown).draw(seconds, DayLight.at(this.climb.timeOfDay).daylight);
+    const face = this.face(this.shown);
+    face.draw(seconds, DayLight.at(this.climb.timeOfDay).daylight);
+    if (this.stage !== null) {
+      this.stage.workDevice(face.capsHeld, this.shown === "wind" ? this.meter.turns : 0);
+      face.placeOver(this.stage.deviceOnScreen(this.shown));
+    }
   }
 
   /** The tabs, a button each. */
