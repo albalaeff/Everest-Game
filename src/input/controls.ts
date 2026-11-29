@@ -13,9 +13,7 @@ export type ControlName =
   | "clip-first"
   | "clip-second"
   | "jumar"
-  | "haul"
-  | "view-farther"
-  | "view-closer";
+  | "haul";
 
 /**
  * One action of the spec's controls table on every device: an action more is a row more. `keys` are
@@ -29,7 +27,7 @@ export interface Control {
   readonly keys: readonly string[];
   readonly keyName: string;
   readonly gamepadButton: number;
-  readonly group: "menu" | "oxygen" | "view" | "thumb";
+  readonly group: "menu" | "oxygen" | "thumb";
   readonly press: (climber: ClimberId, seen: SeenClimber) => PlayerAction;
   readonly release?: (climber: ClimberId) => PlayerAction;
 }
@@ -139,22 +137,6 @@ export const CONTROLS: readonly Control[] = [
     group: "thumb",
     press: (climber) => ({ kind: "haul", climber, held: true }),
     release: (climber) => ({ kind: "haul", climber, held: false }),
-  },
-  {
-    name: "view-farther",
-    keys: ["KeyZ"],
-    keyName: "Z",
-    gamepadButton: 14,
-    group: "view",
-    press: () => ({ kind: "view", change: "farther" }),
-  },
-  {
-    name: "view-closer",
-    keys: ["KeyX"],
-    keyName: "X",
-    gamepadButton: 15,
-    group: "view",
-    press: () => ({ kind: "view", change: "closer" }),
   },
 ];
 

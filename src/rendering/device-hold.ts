@@ -1,5 +1,12 @@
-import type { HandView } from "../simulation";
-import type { InHand } from "./climber-pose";
+import type { DeviceKind, HandView } from "../simulation";
+
+/** A device a climber has out (#271): which; how far out it is, 0 where it's carried to 1 where
+ * it's used; and whether they're talking into it. */
+export interface InHand {
+  readonly kind: DeviceKind;
+  readonly out: number;
+  readonly talking: boolean;
+}
 
 /** How long a device takes to come out and to go back, and how long a climber talks into the
  * radio after a phrase, in seconds. */

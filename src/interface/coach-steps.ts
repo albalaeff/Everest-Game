@@ -4,7 +4,7 @@ import { KeyCaps } from "./key-caps";
 import type { Texts } from "./texts";
 
 /** A changeover step's words, by device: a keyboard's key, or the thumb's button. */
-export type StepTextName = `step.${ChangeoverStep}.${"pc" | "touch"}`;
+export type StepTextName = `step.${ChangeoverStep}.pc`;
 
 /**
  * The changeover's steps on the coach's card (#247): `.coach__steps`, a numbered list under the
@@ -67,12 +67,10 @@ export class CoachSteps {
         number.setAttribute("aria-hidden", "true");
         number.textContent = String(index + 1);
         item.append(number);
-        for (const device of ["pc", "touch"] as const) {
-          const words = document.createElement("span");
-          words.dataset.device = device;
-          KeyCaps.BRACED.write(words, this.texts.say(`step.${step}.${device}`));
-          item.append(words);
-        }
+        const words = document.createElement("span");
+        words.dataset.device = "pc";
+        KeyCaps.BRACED.write(words, this.texts.say(`step.${step}.pc`));
+        item.append(words);
         return item;
       }),
     );

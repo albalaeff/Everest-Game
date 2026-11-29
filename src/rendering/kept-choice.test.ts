@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { GraphicsQuality, QualityChoice } from "./graphics-quality";
-import { Zoom, ZoomChoice } from "./zoom";
 
 /** The device's storage, as far as a choice uses it. */
 class FakeStorage {
@@ -35,34 +34,21 @@ describe("KeptChoice", () => {
     expect(new QualityChoice(storage, false).chosen).toBe(GraphicsQuality.LOW);
   });
 
-  it("keeps each choice apart: the view doesn't change the graphics", () => {
-    const storage = new FakeStorage();
-
-    new ZoomChoice(storage).choose(Zoom.FARTHEST);
-    new QualityChoice(storage, false).choose(GraphicsQuality.LOW);
-
-    expect(storage.items.get(ZoomChoice.KEY)).toBe("100");
-    expect(new ZoomChoice(storage).chosen).toBe(Zoom.FARTHEST);
-    expect(new QualityChoice(storage, false).chosen).toBe(GraphicsQuality.LOW);
-  });
-
   it("ignores a stored choice it doesn't know", () => {
     const storage = new FakeStorage();
     storage.setItem(QualityChoice.KEY, "ultra");
-    storage.setItem(ZoomChoice.KEY, "30");
 
     expect(new QualityChoice(storage, false).chosen).toBe(GraphicsQuality.HIGH);
-    expect(new ZoomChoice(storage).chosen).toBe(Zoom.STANDARD);
   });
 
   it("works without storage, and goes on when the storage refuses", () => {
     const without = new QualityChoice(null, true);
-    const refused = new ZoomChoice(new RefusingStorage());
+    const refused = new QualityChoice(new RefusingStorage(), true);
 
     without.choose(GraphicsQuality.LOW);
-    refused.choose(Zoom.CLOSE);
+    refused.choose(GraphicsQuality.MEDIUM);
 
     expect(without.chosen).toBe(GraphicsQuality.LOW);
-    expect(refused.chosen).toBe(Zoom.CLOSE);
+    expect(refused.chosen).toBe(GraphicsQuality.MEDIUM);
   });
 });

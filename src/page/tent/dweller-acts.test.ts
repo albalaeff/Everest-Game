@@ -3,9 +3,8 @@ import { KNOWLEDGE_FILES } from "../../content/knowledge-files";
 import { KnowledgeBase } from "../../content/knowledge-base";
 import { TentFacts } from "../../content/tent-facts";
 import { DwellerActs } from "./dweller-acts";
+import type { Act } from "./dweller-acts";
 import type { TentWork } from "./dweller-acts";
-import { DwellerPose } from "./dweller-pose";
-import type { Act } from "./dweller-pose";
 
 const IDLE: TentWork = { chore: null, progress: 0, sleptTo: null, device: null };
 
@@ -102,7 +101,7 @@ describe("DwellerActs: what the person in the tent is seen doing (#258, #269)", 
       }
       parts.forEach(([from, act], index) => {
         const until = parts[index + 1]?.[0] ?? 1;
-        const lasts = DwellerPose.LASTS[act as keyof typeof DwellerPose.LASTS];
+        const lasts = DwellerActs.LASTS[act as keyof typeof DwellerActs.LASTS];
         expect(reached.get(act) ?? 0).toBeGreaterThanOrEqual(lasts - 0.05);
         expect(lasts / ((until - from) * seconds)).toBeLessThanOrEqual(2);
       });
@@ -145,7 +144,7 @@ describe("DwellerActs: what the person in the tent is seen doing (#258, #269)", 
     const acts = new DwellerActs();
     seen(acts, 3, IDLE);
     acts.advance(0.05, { ...IDLE, sleptTo: 500 });
-    const lie = DwellerPose.ONCE.lie ?? 0;
+    const lie = DwellerActs.LENGTHS.lie ?? 0;
 
     expect(seen(acts, lie + DwellerActs.DREAM - 0.2, { ...IDLE, sleptTo: 500 }).at(-1)).toBe(
       "sleep",

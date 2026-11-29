@@ -2,7 +2,7 @@ import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 
 import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
-import type { SceneWorld } from "../rendering/slope-scene";
+import type { SceneWorld } from "./scene-world";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { DeviceKind, SkyTurn } from "../simulation";
 import { Camps } from "./camps";

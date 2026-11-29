@@ -1,12 +1,7 @@
-// The rendering, as the page sees it (docs/conventions/rendering.md).
-export { Camera } from "./camera";
-export type { Watched, WatchedClimber } from "./camera";
+// What the 3D picture and the page share of the rendering: the palette, the light and the
+// weather's look, the quality, and the camps' sizes (docs/conventions/rendering.md, #337).
 export { FpsReadout } from "./fps-readout";
 export { GraphicsQuality, QualityChoice } from "./graphics-quality";
 export { QualityButton } from "./quality-button";
 export type { RenderingTexts } from "./rendering-texts";
-export { SlopeScene } from "./slope-scene";
-export type { SceneWorld } from "./slope-scene";
 export type { BetweenSteps } from "./stepped-points";
-export { Zoom, ZoomChoice } from "./zoom";
-export { ZoomControl } from "./zoom-control";

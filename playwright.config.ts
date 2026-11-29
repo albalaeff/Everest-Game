@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /** Headless Chromium has no GPU, and newer builds refuse WebGL in software unless asked: the
- * slope's stories need it drawn. */
+ * stories need the 3D picture drawn. */
 const chromium = { args: ["--enable-unsafe-swiftshader"] };
 
 const BASE_URL = "http://localhost:4173";
@@ -52,9 +52,6 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
   ],
-  projects: [
-    { name: "pc", use: { ...devices["Desktop Chrome"], launchOptions: chromium } },
-    { name: "android", use: { ...devices["Pixel 7"], launchOptions: chromium } },
-    { name: "iphone", use: { ...devices["iPhone 15"] } },
-  ],
+  // The game is played on a PC (#337).
+  projects: [{ name: "pc", use: { ...devices["Desktop Chrome"], launchOptions: chromium } }],
 });

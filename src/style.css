@@ -186,8 +186,7 @@ header {
 
 /* The slope's standing hint, under the instruments and the [Graphics] button, over the list of
  * what the game received. */
-#hint-click,
-#hint-tap {
+#hint-click {
   position: absolute;
   top: 6.9rem;
   z-index: 2;
@@ -199,16 +198,6 @@ header {
   background: var(--glass-deep);
   color: var(--ink);
   font-size: 0.8125rem;
-}
-
-#hint-tap,
-.touch #hint-click {
-  display: none;
-}
-
-.touch #hint-tap {
-  display: block;
-  top: 7.5rem;
 }
 
 /* The coach (#192): a tip at a time over the slope, under the readouts, in the player's own
@@ -273,9 +262,7 @@ header {
   border-radius: 999px;
 }
 
-#coach[hidden],
-#coach [data-device="touch"],
-.touch #coach [data-device="pc"] {
+#coach[hidden] {
   display: none;
 }
 
@@ -632,19 +619,6 @@ header {
   border-radius: 999px;
 }
 
-#pointer [data-device="touch"],
-.touch #pointer [data-device="pc"] {
-  display: none;
-}
-
-.touch #pointer [data-device="touch"] {
-  display: block;
-}
-
-.touch .pointer__words {
-  font-size: 0.875rem;
-}
-
 @keyframes pointer-bob {
   from {
     translate: 0 0;
@@ -782,13 +756,8 @@ header {
 }
 
 /* While a tip is up, the slope's standing hint steps aside for it. */
-main:has(#coach:not([hidden])) #hint-click,
-main:has(#coach:not([hidden])) #hint-tap {
+main:has(#coach:not([hidden])) #hint-click {
   visibility: hidden;
-}
-
-.touch #coach [data-device="touch"] {
-  display: block;
 }
 
 #coach[data-kind="warning"] {
@@ -804,22 +773,6 @@ main:has(#coach:not([hidden])) #hint-tap {
   background: var(--danger);
   -webkit-mask-image: var(--icon-warning);
   mask-image: var(--icon-warning);
-}
-
-/* On a phone, left of the thumb's buttons and under the hint, so it covers none of them. */
-.touch #coach {
-  top: 7.5rem;
-  left: var(--edge-left);
-  gap: 0.5rem;
-  max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 15rem);
-  padding: 0.5rem 0.75rem 0.5rem 0.6rem;
-  font-size: 0.8125rem;
-  transform: none;
-}
-
-.touch #coach::before {
-  width: 1.2rem;
-  height: 1.2rem;
 }
 
 /* The actions the game received, for the stories and a check by hand: a short list out of the
@@ -931,8 +884,7 @@ main:has(#coach:not([hidden])) #hint-tap {
 }
 
 .menu,
-.oxygen,
-.view {
+.oxygen {
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -1046,10 +998,6 @@ main button:focus-visible,
   opacity: 0.9;
 }
 
-.touch .menu .action-button::before {
-  display: none;
-}
-
 [data-control="check-self"] {
   --icon: var(--icon-pulse);
 }
@@ -1117,46 +1065,12 @@ kbd {
 
 /* The oxygen buttons' labels end with their keys already, and a phone's buttons have no keys; the
  * coach's key caps, on its card and its arrow, stay: on a phone they're its buttons' names (#247). */
-.oxygen kbd,
-.touch #controls kbd {
+.oxygen kbd {
   display: none;
 }
 
-[data-control="oxygen-down"],
-[data-control="view-farther"] {
+[data-control="oxygen-down"] {
   order: -1;
-}
-
-/* A phone: the menu along the top, and the right thumb's buttons in the corner. */
-.touch #controls {
-  top: var(--edge-top);
-  flex-flow: column;
-  align-items: end;
-  justify-content: end;
-}
-
-.touch #readouts {
-  max-width: calc(100vw - var(--edge-left) - var(--edge-right));
-  overflow: auto;
-}
-
-.touch .readout {
-  min-width: 5.75rem;
-  padding: 0.5rem 0.6rem;
-}
-
-.touch main {
-  font-size: 0.875rem;
-}
-
-.touch .setting-button {
-  min-height: 2.25rem;
-}
-
-/* The menu's words, in the corner beside the instruments: a little tighter on a phone. */
-.touch .menu .action-button {
-  padding: 0 0.6rem;
-  font-size: 0.8125rem;
 }
 
 /* On the narrowest phones the words don't fit beside the instruments: each of the menu's buttons
@@ -1167,51 +1081,6 @@ kbd {
     max-width: min(15rem, calc(100vw - 3rem));
     font-size: 1.0625rem;
   }
-
-  .touch .menu .action-button {
-    width: 48px;
-    padding: 0;
-    font-size: 0;
-  }
-
-  .touch .menu .action-button::before {
-    display: block;
-    width: 1.4rem;
-    height: 1.4rem;
-  }
-}
-
-.touch #self-check {
-  top: calc(var(--edge-top) + 11.5rem);
-}
-
-.touch .menu {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-
-.touch .oxygen,
-.touch .view,
-.touch .thumb {
-  display: grid;
-  grid-template-columns: repeat(3, 64px);
-  gap: 0.5rem;
-  place-items: center;
-}
-
-.touch .oxygen .action-button,
-.touch .view .action-button,
-.touch .thumb .action-button {
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  font-size: 0.8125rem;
-}
-
-/* The view's row above the oxygen's. */
-.touch .view {
-  order: -1;
 }
 
 [data-control="clip-second"] {
@@ -1226,52 +1095,6 @@ kbd {
 /* Beside the jumar, under the second clip: the haul's button (#209). */
 [data-control="haul"] {
   grid-column: 3;
-}
-
-/* 60 px from its middle to its edge, as `Thumb` counts. */
-#joystick {
-  position: absolute;
-  top: var(--y);
-  left: var(--x);
-  width: 120px;
-  height: 120px;
-  border: 2px solid rgb(255 255 255 / 45%);
-  border-radius: 50%;
-  box-sizing: border-box;
-  background: rgb(8 20 40 / 25%);
-  translate: -50% -50%;
-}
-
-#knob {
-  position: absolute;
-  top: calc(50% + 50% * var(--y, 0));
-  left: calc(50% + 50% * var(--x, 0));
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: var(--glass-shadow);
-  translate: -50% -50%;
-}
-
-#turn-phone {
-  display: none;
-}
-
-/* Upright on a phone: iPhones don't let a web page turn itself. */
-@media (orientation: portrait) {
-  .touch #turn-phone {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 2rem;
-    background: #0b1d3a;
-    font-size: 1.25rem;
-    text-align: center;
-    pointer-events: auto;
-    touch-action: none;
-  }
 }
 
 /* Where a room's connection stands, above the slope: it lets the fingers through, but for its
@@ -1408,25 +1231,6 @@ kbd {
   display: none;
 }
 
-/* The sun clock (#194): red once the sun is on the ice. On a phone, where the top is full, it's
- * a line under the mountain's time in the clock's own box. */
-.touch #readout-sun-box {
-  display: none;
-}
-
-.touch #readout-clock::after {
-  display: block;
-  margin-top: 0.15rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  content: attr(data-sun);
-}
-
-.touch #readout-clock[data-sun-state="warming"]::after,
-.touch #readout-clock[data-sun-state="cooling"]::after {
-  color: var(--danger);
-}
 #readout-sun-box[data-state="warming"] strong,
 #readout-sun-box[data-state="cooling"] strong {
   color: var(--danger);
@@ -2920,18 +2724,6 @@ kbd {
   padding: 0.2rem;
 }
 
-/* On a phone, the pack is on the left under the instruments, clear of the menu along the top
- * and of the right thumb's buttons, and its tiles are two lines each. */
-.touch #inventory {
-  top: calc(var(--edge-top) + 3.75rem);
-  right: auto;
-  left: var(--edge-left);
-  z-index: 4;
-  width: min(30rem, calc(100vw - var(--edge-left) - var(--edge-right) - 15rem));
-  max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 3.75rem);
-  padding: 0.7rem 0.8rem;
-}
-
 @container pack (max-width: 26rem) {
   #inventory .pack-items li {
     grid-template: auto auto / 4.5rem 1fr;
@@ -3070,13 +2862,6 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-/* On touch, the panel's targets are a finger's (docs/guidelines/interface.md → Buttons). */
-.touch #god select,
-.touch #god input:not([type="checkbox"]),
-.touch .god__button {
-  min-height: 48px;
-}
-
 /* The way into a tent (#258): a button pinned over the tent whose door the climber stands at, in
  * the rope's orange, the one thing to press there, its key on it where there's a keyboard. */
 #tent-door {
@@ -3116,14 +2901,6 @@ kbd {
   border-color: rgb(42 18 3 / 45%);
   background: rgb(255 255 255 / 28%);
   color: var(--rope-ink);
-}
-
-.touch #tent-door kbd {
-  display: none;
-}
-
-.touch #tent-door {
-  padding: 0 1rem;
 }
 
 @keyframes tent-door-in {
@@ -3199,27 +2976,6 @@ main:has(#tent:not([hidden])) #devices {
   max-height: calc(100vh - var(--edge-top) - var(--edge-bottom));
 }
 
-/* On a phone it lies over the tent's panel, never its picture: across the bottom upright, and
- * down the right with the phone on its side, where the panel is. */
-.touch main:has(#tent:not([hidden])) #devices {
-  top: auto;
-  right: var(--edge-right);
-  bottom: var(--edge-bottom);
-  left: var(--edge-left);
-  width: auto;
-  max-height: min(56vh, calc(100vh - var(--edge-top) - var(--edge-bottom)));
-}
-
-@media (max-height: 31.25rem) and (orientation: landscape) {
-  .touch main:has(#tent:not([hidden])) #devices {
-    top: var(--edge-top);
-    bottom: auto;
-    left: auto;
-    width: min(33rem, 50vw);
-    max-height: calc(100vh - var(--edge-top) - var(--edge-bottom));
-  }
-}
-
 main:has(#tent:not([hidden])) #self-check {
   z-index: 6;
 }
@@ -3227,14 +2983,6 @@ main:has(#tent:not([hidden])) #self-check {
 .tent-stage {
   position: relative;
   min-height: 0;
-}
-
-.tent-picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
 }
 
 .tent-panel {
@@ -3839,1049 +3587,13 @@ main:has(#tent:not([hidden])) #self-check {
   }
 }
 
-/* The tent's picture: its colours, and what moves by itself. The sky, the peaks, the ground and
- * the light are the hour's, set from the game (`TentPicture.light`); a climber's own look is the
- * variables on the picture. */
-.tent-sky-top {
-  stop-color: var(--sky-top, #02040c);
-}
-
-.tent-sky-low {
-  stop-color: var(--sky-low, #1d2550);
-}
-
-.tent-wall-top {
-  stop-color: #f8cd5e;
-}
-
-.tent-wall-low {
-  stop-color: #dd9a2e;
-}
-
-.tent-stars circle {
-  fill: #fff;
-  opacity: var(--stars, 0);
-}
-
-.tent-peak.far {
-  fill: var(--peak-far, #2a3566);
-}
-
-.tent-peak-snow {
-  fill: var(--peak-snow, #5a6aa0);
-}
-
-.tent-peak.near {
-  fill: var(--peak-near, #1a2140);
-}
-
-.tent-far-row {
-  filter: brightness(calc(0.28 + 0.72 * var(--day, 1)));
-}
-
-.tent-far-fly {
-  fill: #e0a030;
-}
-
-.tent-far-fly.tone-1 {
-  fill: #d8502e;
-}
-
-.tent-far-fly.tone-2 {
-  fill: #3f8fc4;
-}
-
-.tent-far-porch {
-  fill: #5a6072;
-}
-
-.tent-ground {
-  fill: var(--ground, #4a4a52);
-}
-
-.tent-rubble path {
-  fill: var(--section, #2c2c33);
-}
-
-.tent-drift path {
-  fill: var(--snow, #e8eef8);
-}
-
-[data-ground="snow"] .tent-ground {
-  fill: var(--snow, #e8eef8);
-}
-
-[data-ground="snow"] .tent-rubble,
-[data-ground="snow"] .tent-stones,
-[data-ground="snow"] .tent-duffel {
-  display: none;
-}
-
-[data-ground="snow"] .tent-drift path {
-  fill: var(--snow-shade, #b9c8e0);
-}
-
-.tent-flakes circle {
-  fill: #fff;
-  opacity: calc(var(--snowfall, 0) * 0.9);
-  animation: tent-fall 6.5s linear infinite;
-}
-
-@keyframes tent-fall {
-  to {
-    transform: translate(-160px, 760px);
-  }
-}
-
-.tent-porch-wall {
-  fill: url("#tent-porch");
-}
-
-.tent-flap {
-  fill: #5b6172;
-}
-
-.tent-zip,
-.tent-inner-door {
-  fill: none;
-  stroke: #262932;
-  stroke-width: 3;
-  stroke-dasharray: 7 5;
-}
-
-.tent-door {
-  transition: opacity 0.5s;
-}
-
-[data-door="open"] .tent-door {
-  opacity: 0;
-}
-
-.tent-porch-seam {
-  fill: none;
-  stroke: #343846;
-  stroke-width: 3;
-}
-
-.tent-sleeve {
-  fill: none;
-  stroke: #b3741c;
-  stroke-width: 10;
-  stroke-linecap: round;
-  opacity: 0.5;
-}
-
-.tent-seam {
-  fill: none;
-  stroke: #c28424;
-  stroke-width: 2.5;
-}
-
-.tent-door-roll {
-  fill: #eab746;
-  stroke: #b3741c;
-  stroke-width: 2;
-}
-
-.tent-line {
-  fill: none;
-  stroke: #3a3d48;
-  stroke-width: 2;
-}
-
-.tent-lamp-light {
-  fill: #767b88;
-  transition: fill 0.6s;
-}
-
-[data-lamp="on"] .tent-lamp-light {
-  fill: #fff4c8;
-  filter: drop-shadow(0 0 14px #ffd97a);
-}
-
-.tent-tub {
-  fill: #2c303b;
-}
-
-.tent-foam {
-  fill: #8d97a9;
-}
-
-.tent-pad {
-  fill: #4f8d86;
-}
-
-.tent-pad-seams {
-  fill: none;
-  stroke: #37706a;
-  stroke-width: 2.5;
-}
-
-.tent-bag {
-  fill: #c23b30;
-}
-
-.tent-bag-seams {
-  fill: none;
-  stroke: #8f241d;
-  stroke-width: 2.5;
-}
-
-.tent-bag-zip {
-  fill: none;
-  stroke: #f1dcae;
-  stroke-width: 2.5;
-  stroke-dasharray: 5 4;
-}
-
-.tent-bag-hood {
-  fill: #a82f26;
-}
-
-.tent-bag-hood-rim {
-  fill: none;
-  stroke: #262932;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-
-.tent-pillow {
-  fill: #dfe6f0;
-}
-
-.tent-shadows ellipse {
-  fill: #0b0d14;
-  opacity: 0.2;
-}
-
-.tent-bag-empty,
-.tent-sleeper {
-  transition: opacity 0.2s;
-}
-
-.tent-breathing {
-  transform-origin: 900px 598px;
-  animation: tent-breathe 4.6s ease-in-out infinite;
-}
-
-@keyframes tent-breathe {
-  50% {
-    transform: scaleY(1.05);
-  }
-}
-
-.tent-zed text {
-  fill: #dfe8ff;
-  font:
-    700 30px Jost,
-    system-ui,
-    sans-serif;
-  opacity: 0;
-}
-
-[data-asleep="yes"] .tent-zed text {
-  animation: tent-zed 3.2s ease-out infinite;
-}
-
-.tent-zed text:nth-child(2) {
-  animation-delay: 0.7s;
-}
-
-.tent-zed text:nth-child(3) {
-  animation-delay: 1.4s;
-}
-
-@keyframes tent-zed {
-  20% {
-    opacity: 0.9;
-  }
-
-  to {
-    opacity: 0;
-    transform: translate(14px, -34px);
-  }
-}
-
-.tent-water {
-  fill: #86c8ff;
-}
-
-.tent-pot {
-  fill: #9aa3b5;
-}
-
-.tent-pot-handle {
-  fill: none;
-  stroke: #4b5262;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-
-.tent-pot-snow {
-  opacity: 0;
-  transition: opacity 0.5s;
-}
-
-[data-doing="melt"] .tent-pot-snow {
-  opacity: 1;
-}
-
-/* What a hand has taken isn't standing where it was (#269): the nearest bottle, the pot, the
- * nearest meal; the radio on the pad and the tracker in the wall's pocket (#271). The spoon stands in the pot while snow is melted, unless it's in the hand. */
-[data-holds~="bottle"] .tent-props [data-bottle="0"],
-[data-holds~="radio"] .tent-props .tent-radio,
-[data-holds~="tracker"] .tent-tracker,
-[data-holds~="pot"] .tent-pot-all,
-[data-holds~="pouch"] .tent-props [data-meal="0"],
-[data-holds~="sealed"] .tent-props [data-meal="0"],
-[data-holds~="lifted"] .tent-props [data-meal="0"],
-[data-set="pouch"] .tent-props [data-meal="0"] {
-  visibility: hidden;
-}
-
-.dw-rest {
-  display: none;
-}
-
-[data-doing="melt"]:not([data-holds~="stirrer"]) .dw-rest {
-  display: inline;
-}
-
-.tent-flame {
-  opacity: var(--flame, 0);
-}
-
-.tent-flame path {
-  fill: #6db6ff;
-  transform-origin: 0 -56px;
-  animation: tent-flame 0.22s ease-in-out infinite alternate;
-}
-
-@keyframes tent-flame {
-  to {
-    transform: scaleY(1.25) skewX(4deg);
-  }
-}
-
-.tent-steam circle {
-  fill: #fff;
-  opacity: 0;
-}
-
-[data-flame="on"] .tent-steam circle {
-  animation: tent-steam 2.6s ease-out infinite;
-}
-
-.tent-steam circle:nth-child(2) {
-  animation-delay: 0.65s;
-}
-
-.tent-steam circle:nth-child(3) {
-  animation-delay: 1.3s;
-}
-
-.tent-steam circle:nth-child(4) {
-  animation-delay: 1.95s;
-}
-
-@keyframes tent-steam {
-  15% {
-    opacity: 0.34;
-  }
-
-  to {
-    opacity: 0;
-    transform: translate(-26px, -150px) scale(2.6);
-  }
-}
-
-.tent-notes text {
-  fill: #ffe9b0;
-  font-size: 38px;
-  opacity: 0;
-}
-
-[data-playing="yes"] .tent-notes text {
-  animation: tent-note 2.8s ease-out infinite;
-}
-
-.tent-notes text:nth-child(2) {
-  animation-delay: 0.9s;
-}
-
-.tent-notes text:nth-child(3) {
-  animation-delay: 1.8s;
-}
-
-@keyframes tent-note {
-  15% {
-    opacity: 0.95;
-  }
-
-  to {
-    opacity: 0;
-    transform: translate(46px, -120px) rotate(14deg);
-  }
-}
-
-.guitar-body {
-  fill: #c98a3c;
-}
-
-.guitar-edge {
-  fill: none;
-  stroke: #6b3f17;
-  stroke-width: 4;
-}
-
-.guitar-rose {
-  fill: #ecc98f;
-}
-
-.guitar-hole {
-  fill: #24160a;
-}
-
-.guitar-guard,
-.guitar-bridge,
-.guitar-head {
-  fill: #3a2414;
-}
-
-.guitar-neck {
-  fill: #4d2f17;
-}
-
-.guitar-frets {
-  fill: none;
-  stroke: #c9d0dc;
-  stroke-width: 1.4;
-}
-
-.guitar-pegs {
-  fill: none;
-  stroke: #dfe6f0;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-
-.guitar-strings {
-  fill: none;
-  stroke: #f4ecd4;
-  stroke-width: 0.8;
-  opacity: 0.85;
-}
-
-/* The person (#264): the slope climber's suit, painted as the slope paints it, their face and
- * their hands. The colours are the picture's variables (`Appearance`); the face's and the hands'
- * widths are millimetres, the suit's the tent's pixels. */
-.dw-limb[data-lit="plus"] > .dw-limb-base {
-  fill: url("#dw-suit-plus");
-}
-
-.dw-limb[data-lit="minus"] > .dw-limb-base {
-  fill: url("#dw-suit-minus");
-}
-
-.dw-limb[data-paint="booties"][data-lit="plus"] > .dw-limb-base {
-  fill: url("#dw-booties-plus");
-}
-
-.dw-limb[data-paint="booties"][data-lit="minus"] > .dw-limb-base {
-  fill: url("#dw-booties-minus");
-}
-
-.dw-limb[data-lit="plus"] > .dw-cuff {
-  fill: url("#dw-cuff-plus");
-}
-
-.dw-limb[data-lit="minus"] > .dw-cuff {
-  fill: url("#dw-cuff-minus");
-}
-
-.dw-limb[data-lit="plus"] > .dw-panel {
-  fill: url("#dw-yoke-plus");
-}
-
-.dw-limb[data-lit="minus"] > .dw-panel {
-  fill: url("#dw-yoke-minus");
-}
-
-.dw-sole {
-  fill: #191b22;
-  opacity: 0.85;
-}
-
-.dw-limb > .dw-panel,
-.dw-limb > .dw-cuff {
-  stroke: #fff;
-  stroke-width: 0.8;
-  stroke-opacity: 0.1;
-}
-
-.dw-limb[data-puff="end"] > .dw-baffle {
-  fill: url("#dw-puff-end");
-}
-
-.dw-limb[data-puff="root"] > .dw-baffle {
-  fill: url("#dw-puff-root");
-}
-
-.dw-seam {
-  fill: #180406;
-  opacity: 0.42;
-}
-
-.dw-drop path {
-  fill: #000;
-  opacity: 0.26;
-}
-
-.dw-body-base,
-.dw-collar {
-  fill: url("#dw-body-side");
-}
-
-.dw-body-baffle {
-  fill: url("#dw-puff-up");
-}
-
-.dw-yoke {
-  fill: url("#dw-yoke-side");
-}
-
-.dw-hood-down {
-  fill: var(--suit-dark);
-}
-
-.dw-hood-rim {
-  fill: none;
-  stroke: var(--suit);
-  stroke-width: 5;
-  stroke-linecap: round;
-  opacity: 0.55;
-}
-
-.dw-base-layer {
-  fill: url("#dw-base-side");
-}
-
-.dw-base-layer-back {
-  fill: var(--base-layer-dark);
-}
-
-.dw-base-layer-zip {
-  fill: none;
-  stroke: #0e1014;
-  stroke-width: 1.2;
-  opacity: 0.6;
-}
-
-.dw-zip {
-  fill: none;
-  stroke: #180406;
-  stroke-width: 1.6;
-  opacity: 0.6;
-}
-
-.dw-zip-light {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 0.9;
-  opacity: 0.14;
-}
-
-.dw-neck {
-  fill: url("#dw-neck-side");
-}
-
-/* Under the jaw, its shadow on the neck and the stubble growing a little way down it (#277). */
-.dw-neck-under {
-  fill: url("#dw-neck-shade");
-}
-
-.dw-neck-stubble {
-  fill: url("#dw-neck-hairs");
-  opacity: 0.8;
-}
-
-/* The muscle from behind the ear down the neck's near side: lit along its ridge, shaded in front. */
-.dw-neck-muscle,
-.dw-neck-muscle-shade {
-  fill: none;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-
-.dw-neck-muscle {
-  stroke: var(--skin-light);
-  opacity: 0.22;
-}
-
-.dw-neck-muscle-shade {
-  stroke: var(--skin-deep);
-  opacity: 0.22;
-}
-
-.dw-skin-light {
-  stop-color: var(--skin-light);
-}
-
-.dw-skin-base {
-  stop-color: var(--skin);
-}
-
-.dw-skin-shade {
-  stop-color: var(--skin-shade);
-}
-
-.dw-skin-deep {
-  stop-color: var(--skin-deep);
-}
-
-.dw-shade-on {
-  stop-color: #2a1209;
-}
-
-.dw-hat-base {
-  stop-color: var(--hat);
-}
-
-.dw-hat-shade {
-  stop-color: var(--hat-dark);
-}
-
-.dw-hat-light {
-  stop-color: var(--hat-light);
-}
-
-.dw-lip-base {
-  stop-color: var(--lips);
-}
-
-.dw-lip-shade {
-  stop-color: var(--lips-shade);
-}
-
-.dw-lip-light {
-  stop-color: var(--lips-light);
-}
-
-.dw-iris-in {
-  stop-color: var(--eyes-light);
-}
-
-.dw-iris-mid {
-  stop-color: var(--eyes);
-}
-
-.dw-iris-out {
-  stop-color: var(--eyes-dark);
-}
-
-/* The head (#264): no outlines, but the lash line, the lips' meeting and the nostrils; the rest is
- * light and shade, soft-edged. */
-.dw-hair,
-.dw-sideburn {
-  fill: var(--hair);
-}
-
-.dw-sideburn {
-  opacity: 0.7;
-}
-
-.dw-hairs {
-  fill: #15100c;
-  opacity: 0.38;
-}
-
-.dw-ear {
-  fill: var(--skin-shade);
-}
-
-.dw-ear-hollow {
-  fill: #4a2414;
-  opacity: 0.4;
-}
-
-.dw-ear-rim {
-  fill: none;
-  stroke: var(--skin-light);
-  stroke-linecap: round;
-  stroke-width: 2.4;
-  opacity: 0.45;
-}
-
-.dw-iris-ring {
-  fill: none;
-  stroke: #120b07;
-  stroke-width: 0.9;
-  opacity: 0.55;
-}
-
-.dw-pupil {
-  fill: #0c0806;
-}
-
-.dw-glint {
-  fill: #fff;
-  opacity: 0.85;
-}
-
-.dw-lid-shade {
-  fill: none;
-  stroke: #2a1209;
-  stroke-linecap: round;
-  stroke-width: 2.6;
-  opacity: 0.32;
-}
-
-.dw-lid-skin {
-  fill: var(--skin);
-}
-
-.dw-lid-edge {
-  fill: none;
-  stroke: #1c110b;
-  stroke-linecap: round;
-  stroke-width: 1.5;
-  opacity: 0.85;
-}
-
-.dw-caruncle {
-  fill: #c98676;
-  opacity: 0.75;
-}
-
-.dw-crease,
-.dw-under {
-  fill: none;
-  stroke: #3a1a0d;
-  stroke-linecap: round;
-}
-
-.dw-crease {
-  stroke-width: 1;
-  opacity: 0.32;
-}
-
-.dw-under {
-  stroke-width: 0.8;
-  opacity: 0.2;
-}
-
-.dw-brow {
-  fill: var(--hair);
-  opacity: 0.88;
-}
-
-.dw-nose-ridge,
-.dw-nose-bridge,
-.dw-nose-wing,
-.dw-fold {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.dw-nose-ridge {
-  stroke: #3b1d10;
-  stroke-width: 2.4;
-  opacity: 0.2;
-}
-
-.dw-nose-bridge {
-  stroke: #fff3e6;
-  stroke-width: 2.6;
-  opacity: 0.22;
-}
-
-.dw-nose-under {
-  fill: #3b1d10;
-  opacity: 0.3;
-}
-
-.dw-nose-wing {
-  stroke: #3b1d10;
-  stroke-width: 1.3;
-  opacity: 0.4;
-}
-
-.dw-nose-wing.far {
-  opacity: 0.28;
-}
-
-.dw-nostril {
-  fill: #24110a;
-  opacity: 0.85;
-}
-
-.dw-nose-glint {
-  fill: #fff;
-  opacity: 0.3;
-}
-
-.dw-fold {
-  stroke: #3b1d10;
-  stroke-width: 3;
-  opacity: 0.13;
-}
-
-.dw-fold.far {
-  opacity: 0.1;
-}
-
-.dw-mouth-inside {
-  fill: #2a0f0b;
-}
-
-.dw-teeth {
-  fill: #e6ded4;
-}
-
-.dw-lips-line {
-  fill: none;
-  stroke: #3a1712;
-  stroke-linecap: round;
-  stroke-width: 1.1;
-  opacity: 0.75;
-}
-
-.dw-corner {
-  fill: #3a1712;
-  opacity: 0.3;
-}
-
-/* The hat's shade on the forehead under its cuff: a wide faint stroke and a narrow darker one. */
-.dw-hat-shadow {
-  fill: none;
-  stroke: #000;
-  stroke-linecap: round;
-  stroke-width: 9;
-  opacity: 0.12;
-}
-
-.dw-hat-shadow.near {
-  stroke-width: 4;
-  opacity: 0.16;
-}
-
-.dw-hat-crown,
-.dw-hat-ribs,
-.dw-hat-fold {
-  fill: none;
-}
-
-.dw-hat-crown {
-  stroke: #000;
-  stroke-width: 1.6;
-  opacity: 0.16;
-}
-
-.dw-hat-ribs {
-  stroke: #000;
-  stroke-width: 1.5;
-  opacity: 0.28;
-}
-
-.dw-hat-fold {
-  stroke: #fff;
-  stroke-width: 1.4;
-  opacity: 0.22;
-}
-
-.dw-hand-shadow {
-  fill: #000;
-  opacity: 0.22;
-}
-
-.dw-tendons {
-  fill: none;
-  stroke: var(--skin-light);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  opacity: 0.25;
-}
-
-.dw-knuckles {
-  fill: none;
-  stroke: var(--skin-shade);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  opacity: 0.55;
-}
-
-.dw-creases {
-  fill: none;
-  stroke: var(--skin-deep);
-  stroke-width: 2;
-  stroke-linecap: round;
-  opacity: 0.6;
-}
-
-.dw-nail {
-  fill: #f0d6c4;
-  opacity: 0.55;
-}
-
-.dw-spoon {
-  fill: #c5ccd8;
-}
-
-.dw-spoon-light {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 0.9;
-  stroke-linecap: round;
-  opacity: 0.5;
-}
-
-.dw-food {
-  fill: #c98a3c;
-}
-
-.dw-thumb {
-  fill: var(--skin);
-}
-
-.dw-bar-wrap {
-  fill: #e7b24a;
-}
-
-.dw-bar {
-  fill: #6b3d17;
-}
-
-.dw-bar-tear {
-  fill: none;
-  stroke: #b8822a;
-  stroke-width: 0.9;
-}
-
-.dw-bar-label {
-  fill: #7a4a1c;
-}
-
-.dw-lighter {
-  fill: #c9332c;
-}
-
-.dw-lighter-top {
-  fill: #b5bdca;
-}
-
-.dw-snow {
-  fill: #f4f8fc;
-}
-
-.dw-snow-shade {
-  fill: #c7d6e8;
-}
-
-.dw-pick {
-  fill: #e0b040;
-}
-
-.dw-snow-edge {
-  fill: none;
-  stroke: #dbe6f2;
-  stroke-width: 1;
-  stroke-linejoin: round;
-}
-
-.dw-stream {
-  fill: none;
-  stroke: #8fc8f7;
-  stroke-width: 5.5;
-  stroke-linecap: round;
-  opacity: 0.92;
-}
-
-.dw-stream-light {
-  fill: none;
-  stroke: #e9f6ff;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  opacity: 0.8;
-}
-
-.dw-spark {
-  fill: #ffd27a;
-}
-
-/* The cut edge in front, the ground cut through, and the light inside. */
-.tent-near {
-  filter: brightness(calc(0.42 + 0.58 * var(--day, 1)));
-}
-
-.tent-cut,
-.tent-valance {
-  fill: none;
-  stroke: #20232c;
-  stroke-width: 11;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tent-cut-in {
-  fill: none;
-  stroke: #f0b23a;
-  stroke-width: 3.5;
-  stroke-linejoin: round;
-}
-
-.tent-section {
-  fill: var(--section, #2c2c33);
-}
-
-[data-ground="snow"] .tent-section {
-  fill: var(--section-snow, #8fa3c4);
-}
-
-.tent-stones path {
-  fill: rgb(255 255 255 / 9%);
-}
-
-.tent-dark,
-.tent-night,
-.tent-lamp-glow,
-.tent-flame-glow {
-  transition: opacity 0.9s;
-  pointer-events: none;
-}
-
-.tent-dark {
-  opacity: var(--dusk, 0);
-}
-
-.tent-night {
-  fill: #050818;
-  opacity: var(--night, 0);
-}
-
-.tent-lamp-glow {
-  opacity: var(--lamp, 0);
-  mix-blend-mode: screen;
-}
-
-.tent-flame-glow {
-  opacity: calc(var(--flame, 0) * 0.9);
-  mix-blend-mode: screen;
-}
-
-/* With motion reduced, only what the game moves moves: no flame's flicker, steam, notes or
- * snow. */
+/* With motion reduced, only what the game moves moves: the tent's screen and its door don't
+ * slide. */
 @media (prefers-reduced-motion: reduce) {
   #tent,
   #tent *,
   #tent-door {
     animation: none !important;
-  }
-
-  .tent-flakes,
-  .tent-steam,
-  .tent-notes,
-  .tent-zed {
-    display: none;
   }
 }
 
@@ -5984,18 +4696,6 @@ main:has(#tent:not([hidden])) #self-check {
   align-content: start;
 }
 
-/* On a phone, the devices are on the left under the instruments, as the pack is, clear of the
- * menu along the top and of the right thumb's buttons. */
-.touch #devices {
-  top: calc(var(--edge-top) + 3.75rem);
-  right: auto;
-  left: var(--edge-left);
-  z-index: 4;
-  width: min(35rem, calc(100vw - var(--edge-left) - var(--edge-right) - 15rem));
-  max-height: calc(100vh - var(--edge-top) - var(--edge-bottom) - 3.75rem);
-  padding: 0.7rem 0.8rem;
-}
-
 /* A narrow card, as a phone's beside the tent has: the device and its words closer, the words a
  * little smaller. */
 @container devices (max-width: 27rem) {
@@ -6012,40 +4712,6 @@ main:has(#tent:not([hidden])) #self-check {
   }
 }
 
-/* A phone on its side: the tabs and Close down the card's left, so the device in hand has the
- * card's whole height. */
-@media (max-height: 31.25rem) and (orientation: landscape) {
-  .touch #devices {
-    grid-template:
-      "tabs device" minmax(0, 1fr)
-      "head device" auto / 5.6rem minmax(0, 1fr);
-  }
-
-  .touch .devices__tabs {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 0.3rem;
-  }
-
-  .touch #devices {
-    row-gap: 0.3rem;
-  }
-
-  /* A finger's 44 points each, so the five fit down a phone's height. */
-  .touch .devices__tabs button,
-  .touch #devices > .self-check__header > button {
-    flex: none;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 0.4rem;
-  }
-
-  .touch .radio__log {
-    max-height: 3.6rem;
-    padding: 0.4rem 0.6rem;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .meter__vanes,
   .watch__paused,
@@ -6053,15 +4719,4 @@ main:has(#tent:not([hidden])) #self-check {
   .radio__led {
     animation: none;
   }
-}
-
-/* A bootie seen end on (#285): its round toe in the booties' colour, lit from above, over the
- * dark rim of its sole. */
-.dw-toe-cap {
-  fill: url("#dw-booties-plus");
-}
-
-.dw-toe-sole {
-  fill: #191b22;
-  opacity: 0.85;
 }

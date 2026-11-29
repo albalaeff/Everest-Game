@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CONTROLS } from "./controls";
-import type { ControlName } from "./controls";
 import { GamepadSource } from "./gamepad-source";
 import { KeyboardSource } from "./keyboard-source";
 import { PlayerInput } from "./player-input";
 import { PointerSource } from "./pointer-source";
-import {
-  FakeJoystick,
-  FakeKeyboard,
-  FakePad,
-  FakeSlopeView,
-  FakeSurface,
-  HeardActions,
-} from "./testing/fakes";
+import { FakeKeyboard, FakePad, FakeSlopeView, FakeSurface, HeardActions } from "./testing/fakes";
 
 const SCREEN = { innerWidth: 640, innerHeight: 360 };
 
@@ -40,8 +31,6 @@ const THE_CLIMB = [
   { kind: "panel", panel: "devices" },
   { kind: "panel", panel: "inventory" },
   { kind: "tent", climber: "anna", go: "in" },
-  { kind: "view", change: "farther" },
-  { kind: "view", change: "closer" },
 ];
 
 function playedOnAPc(): HeardActions {
@@ -50,7 +39,7 @@ function playedOnAPc(): HeardActions {
   const surface = new FakeSurface();
   const player = new PlayerInput("anna", new FakeSlopeView(SCREEN), heard);
   new KeyboardSource(keyboard, player);
-  new PointerSource(surface, player, new FakeJoystick(), SCREEN);
+  new PointerSource(surface, player);
 
   surface.click(400, 130);
   surface.click(400, 230);
@@ -72,47 +61,6 @@ function playedOnAPc(): HeardActions {
   keyboard.tap("KeyG");
   keyboard.tap("KeyI");
   keyboard.tap("KeyT");
-  keyboard.tap("KeyZ");
-  keyboard.tap("KeyX");
-  return heard;
-}
-
-function playedOnAPhone(): HeardActions {
-  const heard = new HeardActions();
-  const surface = new FakeSurface();
-  const player = new PlayerInput("anna", new FakeSlopeView(SCREEN), heard);
-  new PointerSource(surface, player, new FakeJoystick(), SCREEN);
-  const tapTheButton = (name: ControlName): void => {
-    const control = CONTROLS.find((row) => row.name === name);
-    if (control === undefined) {
-      throw new RangeError(`No button ${name}`);
-    }
-    player.press(control);
-    player.release(control);
-  };
-
-  surface.touch(1, 400, 130);
-  surface.lift(1, 400, 130);
-  surface.touch(1, 400, 230);
-  surface.lift(1, 400, 230);
-  surface.touch(1, 100, 250);
-  surface.drag(1, 160, 250);
-  surface.lift(1, 160, 250);
-  surface.touch(1, 100, 250);
-  surface.drag(1, 100, 230);
-  surface.lift(1, 100, 230);
-  tapTheButton("clip-first");
-  tapTheButton("clip-second");
-  tapTheButton("jumar");
-  tapTheButton("oxygen-up");
-  tapTheButton("oxygen-down");
-  tapTheButton("check-self");
-  tapTheButton("radio");
-  tapTheButton("devices");
-  tapTheButton("inventory");
-  tapTheButton("tent");
-  tapTheButton("view-farther");
-  tapTheButton("view-closer");
   return heard;
 }
 
@@ -146,18 +94,12 @@ function playedOnAGamepad(): HeardActions {
   tap(10);
   tap(9);
   tap(5);
-  tap(14);
-  tap(15);
   return heard;
 }
 
 describe("Every device", () => {
   it("plays the whole climb by keys and the mouse", () => {
     expect(playedOnAPc().actions).toEqual(THE_CLIMB);
-  });
-
-  it("plays the same climb by touch: the simulation can't tell them apart", () => {
-    expect(playedOnAPhone().actions).toEqual(playedOnAPc().actions);
   });
 
   it("plays the same climb on a gamepad, which can only place tools just ahead", () => {

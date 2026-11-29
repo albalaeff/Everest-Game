@@ -1,7 +1,39 @@
 import type { DeviceKind } from "../../simulation";
-import { DwellerPose } from "./dweller-pose";
-import { DEVICE_ACTS } from "./dweller-pose";
-import type { Act, DeviceAct } from "./dweller-pose";
+
+/** A device as the person in the tent has it in hand (#271): the radio held by the shoulder,
+ * the wrist turned up for the watch, the weather meter held out at the door, the tracker in both
+ * hands. */
+export const DEVICE_ACTS = ["radio", "watch", "meter", "tracker"] as const;
+export type DeviceAct = (typeof DEVICE_ACTS)[number];
+
+/** What the person in the tent is seen doing: sitting; at the stove melting snow; cooking, which
+ * is lighting the stove, pouring the bottle's water into the pot, warming the hands while it
+ * boils, filling the meal's pouch from the pot, letting it stand, and eating; asleep in the bag;
+ * playing the guitar; and, once each, crawling in and out, a drink, a bar, a hand in the pack,
+ * lying down and sitting up again; and with a device (#271): holding it, and, once each, taking
+ * it from where it's kept, putting it back, and talking into the radio. */
+export type Act =
+  | DeviceAct
+  | `${DeviceAct}-out`
+  | `${DeviceAct}-away`
+  | "radio-talk"
+  | "idle"
+  | "melt"
+  | "light"
+  | "pour"
+  | "boil"
+  | "fill"
+  | "steep"
+  | "eat"
+  | "sleep"
+  | "guitar"
+  | "enter"
+  | "leave"
+  | "drink"
+  | "bar"
+  | "pack"
+  | "lie"
+  | "wake";
 
 /** What the rules say of whoever is in the tent, as the acts read it: the chore in hand, how far
  * through it is and how many seconds of play it takes in all, nought untimed (#278); the
@@ -40,6 +72,43 @@ export interface Acting {
 export class DwellerActs {
   /** How long a sleep is seen for at the least, in seconds: a skipped night's whole show. */
   static readonly DREAM = 2.6;
+  /** How long each act that plays once takes, in seconds. */
+  static readonly LENGTHS: Readonly<Partial<Record<Act, number>>> = {
+    enter: 1.8,
+    leave: 1.1,
+    drink: 3.5,
+    bar: 3.6,
+    pack: 2.4,
+    lie: 1.2,
+    wake: 1.8,
+    "radio-out": 1.4,
+    "radio-away": 1.2,
+    "radio-talk": 1.7,
+    "watch-out": 1.6,
+    "watch-away": 1.3,
+    "meter-out": 1.7,
+    "meter-away": 1.5,
+    "tracker-out": 1.5,
+    "tracker-away": 1.3,
+  };
+  /** The device each of the climber's is, as the person in the tent has it in hand (#271). */
+  static readonly DEVICES: Readonly<Record<DeviceKind, DeviceAct>> = {
+    radio: "radio",
+    gps: "watch",
+    wind: "meter",
+    tracker: "tracker",
+  };
+  /** How long each part of a chore's movement takes, in seconds: after it, they wait by the
+   * stove, or hold what they hold. Melting and eating go round: a round of each. */
+  static readonly LASTS = {
+    light: 2.2,
+    pour: 4.8,
+    boil: 3.2,
+    fill: 5.3,
+    steep: 2.2,
+    melt: 7.2,
+    eat: 2.4,
+  } as const;
   private static readonly ONCE: readonly Act[] = [
     "enter",
     "leave",
@@ -53,7 +122,7 @@ export class DwellerActs {
   ];
 
   /** A chore's parts, and how far through the chore each begins, each with a share of it for the
-   * seconds its movement takes (`DwellerPose.LASTS`): at the mountain's 36 times play's, melting's
+   * seconds its movement takes (`LASTS`): at the mountain's 36 times play's, melting's
    * 12 minutes were 20 seconds of play and cooking's 15 were 25, and each fitted. At 72 (#278)
    * they're 10 and 12.5, and a part shorter than its movement plays it the quicker (`brisk`). */
   static readonly PARTS: Readonly<Record<"melt" | "cook", readonly (readonly [number, Act])[]>> = {
@@ -157,7 +226,7 @@ export class DwellerActs {
       return 1;
     }
     const until = parts[index + 1]?.[0] ?? 1;
-    const movement = DwellerPose.LASTS[act as keyof typeof DwellerPose.LASTS];
+    const movement = DwellerActs.LASTS[act as keyof typeof DwellerActs.LASTS];
     const share = (until - at[0]) * lasts;
     return share > 0 ? Math.max(1, movement / share) : 1;
   }
@@ -185,7 +254,7 @@ export class DwellerActs {
       this.held = this.act.slice(0, -"-out".length) as DeviceAct;
     }
     // A device goes back before anything else is taken up, or another device (#271).
-    const wanted = work.device === null || this.asleep ? null : DwellerPose.DEVICES[work.device];
+    const wanted = work.device === null || this.asleep ? null : DwellerActs.DEVICES[work.device];
     const held = this.held;
     if (held !== null && (this.next.length > 0 || held !== wanted)) {
       this.toSay = this.toSay && wanted === "radio";
@@ -257,6 +326,6 @@ export class DwellerActs {
   }
 
   private static length(act: Act): number {
-    return DwellerPose.ONCE[act] ?? 0;
+    return DwellerActs.LENGTHS[act] ?? 0;
   }
 }

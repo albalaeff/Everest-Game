@@ -24,8 +24,6 @@ const ONE_PRESS_KEYS = [
   ["KeyQ", { kind: "panel", panel: "radio" }],
   ["KeyG", { kind: "panel", panel: "devices" }],
   ["KeyI", { kind: "panel", panel: "inventory" }],
-  ["KeyZ", { kind: "view", change: "farther" }],
-  ["KeyX", { kind: "view", change: "closer" }],
 ] as const;
 
 describe("KeyboardSource", () => {

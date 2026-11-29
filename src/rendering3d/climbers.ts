@@ -3,7 +3,7 @@ import type { Material } from "three";
 
 import type { ClimberView, Point } from "../physics";
 import { Palette } from "../rendering/palette";
-import type { SceneWorld } from "../rendering/slope-scene";
+import type { SceneWorld } from "./scene-world";
 import { SteppedPoints } from "../rendering/stepped-points";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { ClimberId } from "../simulation";

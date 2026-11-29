@@ -33,19 +33,17 @@ describe("The coach's words, content/coach.json", () => {
       ...new Changeover({ x: 0, y: 0 }, "old", null).steps,
     ];
     const names = [
-      ...steps.flatMap((step) => [`step.${step}.pc`, `step.${step}.touch`]),
-      ...["jumar", "carabiner"].flatMap((end) => [`gear.${end}.pc`, `gear.${end}.touch`]),
+      ...steps.flatMap((step) => [`step.${step}.pc`]),
+      ...["jumar", "carabiner"].flatMap((end) => [`gear.${end}.pc`]),
       "mark.anchor",
       "mark.rope-end",
       "rope-end.pc",
-      "rope-end.touch",
     ];
 
     for (const name of names) {
       expect(english[name], name).toBeTruthy();
     }
-    // Each step's key: the carabiner's on R and [Clip 2], the jumar's on E and [Clip 1].
+    // Each step's key: the carabiner's on R.
     expect(english["step.carabiner-off.pc"]).toMatch(/^\{R\} /u);
-    expect(english["step.jumar-on.touch"]).toMatch(/^\[Clip 1\] /u);
   });
 });

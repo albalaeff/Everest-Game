@@ -8,13 +8,12 @@ import type { StepTextName } from "./coach-steps";
 import { KeyCaps } from "./key-caps";
 import type { Texts } from "./texts";
 
-/** The coach's words, by tip and device: each tip's for a keyboard and for touch. */
-export type CoachTextName = `${CoachTip}.${"pc" | "touch"}`;
+/** The coach's words, by tip: each tip's for the keyboard and the mouse of a PC. */
+export type CoachTextName = `${CoachTip}.pc`;
 
 /**
  * The coach's card on the page (#192): `#coach`, over the slope under the readouts, saying the
- * tip the coach picks each frame for the player's own device, a keyboard's keys or the thumb's
- * controls, as the page's `touch` mark shows one or the other. A tip of the tutorial is marked
+ * tip the coach picks each frame, in the keyboard's keys and the page's buttons. A tip of the tutorial is marked
  * `data-kind="tip"`, a warning `"warning"`, which the page draws with a mark of its own, a peak or
  * a triangle, so colour is never the only cue. The keys and the buttons a tip names stand out as
  * key caps (`kbd`, `KeyCaps`): a key's name on its own (D, Shift), or a button's name, which the
@@ -26,7 +25,6 @@ export type CoachTextName = `${CoachTip}.${"pc" | "touch"}`;
 export class CoachCard {
   private readonly card: HTMLElement;
   private readonly onPc: HTMLElement;
-  private readonly onTouch: HTMLElement;
   private readonly steps: CoachSteps;
   private readonly gear: CoachGear;
 
@@ -40,7 +38,6 @@ export class CoachCard {
   ) {
     this.card = CoachCard.required(document, "#coach");
     this.onPc = CoachCard.required(document, "#coach .coach__words[data-device='pc']");
-    this.onTouch = CoachCard.required(document, "#coach .coach__words[data-device='touch']");
     this.steps = new CoachSteps(CoachCard.required(document, "#coach .coach__steps"), texts);
     this.gear = new CoachGear(CoachCard.required(document, "#coach .coach__gear"), texts);
   }
@@ -75,7 +72,6 @@ export class CoachCard {
     this.card.dataset.tip = tip;
     this.card.dataset.kind = Coach.isWarning(tip) ? "warning" : "tip";
     KeyCaps.BARE.write(this.onPc, this.texts.say(`${tip}.pc`));
-    KeyCaps.BARE.write(this.onTouch, this.texts.say(`${tip}.touch`));
   }
 
   private static required(document: Document, selector: string): HTMLElement {

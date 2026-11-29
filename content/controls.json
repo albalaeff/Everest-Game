@@ -11,11 +11,7 @@
     "clip-second": "Clip 2",
     "jumar": "Jumar",
     "haul": "Help",
-    "view-farther": "-",
-    "view-closer": "+",
-    "hint-click": "Click the slope: ice axe, crampons",
-    "hint-tap": "Tap the slope: ice axe, crampons",
-    "turn-phone": "Turn your phone sideways to climb"
+    "hint-click": "Click the slope: ice axe, crampons"
   },
   "ru": {
     "check-self": "Проверить себя",
@@ -29,10 +25,6 @@
     "clip-second": "Ус 2",
     "jumar": "Жумар",
     "haul": "Помочь",
-    "view-farther": "-",
-    "view-closer": "+",
-    "hint-click": "Кликни по склону: ледоруб, кошки",
-    "hint-tap": "Коснись склона: ледоруб, кошки",
-    "turn-phone": "Поверни телефон боком, чтобы идти вверх"
+    "hint-click": "Кликни по склону: ледоруб, кошки"
   }
 }

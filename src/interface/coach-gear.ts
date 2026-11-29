@@ -8,7 +8,7 @@ import type { Texts } from "./texts";
 export type GearEnd = "jumar" | "carabiner";
 
 /** A gear line's words, by device: a keyboard's key, or the thumb's button. */
-export type GearTextName = `gear.${GearEnd}.${"pc" | "touch"}`;
+export type GearTextName = `gear.${GearEnd}.pc`;
 
 /**
  * What a jumar and a carabiner are, on the coach's card at the first rope (#247): `.coach__gear`,
@@ -59,12 +59,10 @@ export class CoachGear {
         const { svg } = new GearDrawing(document, end);
         svg.setAttribute("aria-hidden", "true");
         item.append(svg);
-        for (const device of ["pc", "touch"] as const) {
-          const words = document.createElement("span");
-          words.dataset.device = device;
-          KeyCaps.BRACED.write(words, this.texts.say(`gear.${end}.${device}`));
-          item.append(words);
-        }
+        const words = document.createElement("span");
+        words.dataset.device = "pc";
+        KeyCaps.BRACED.write(words, this.texts.say(`gear.${end}.pc`));
+        item.append(words);
         return item;
       }),
     );
