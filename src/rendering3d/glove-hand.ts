@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { BufferGeometry, Material } from "three";
 
-import { Palette } from "../rendering/palette";
+import { ClimberBody } from "./climber-body";
 import { HandGrip } from "./hand-grip";
 import type { Grip } from "./hand-grip";
 import { FINGERS, HandRig } from "./hand-rig";
@@ -33,8 +33,9 @@ export interface HandModel {
  * All in the device's own frame (its `Grip`), so it goes where the device goes.
  */
 export class GloveHand {
-  /** The suit's cuff and the suit. */
-  private static readonly COLOURS = { cuff: 0x16171b, suit: Palette.PLAYER_SUIT };
+  /** The cuff's binding, and the sleeve, the red of the player's own jacket
+   * (`ClimberBody.PLAYER`), so it matches the arm seen looking down. */
+  private static readonly COLOURS = { cuff: 0x16171b, suit: ClimberBody.PLAYER.suit };
   /** How fast the thumb goes to where it's going, a second. */
   private static readonly THUMB_PACE = 16;
 

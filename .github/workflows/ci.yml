@@ -17,7 +17,8 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # The page's stories take a quarter of an hour by now (#258): room over that for a slow runner.
+    # The 3D game's stories draw a whole glacier in software: minutes each, and room over that for
+    # a slow runner.
     timeout-minutes: 30
 
     steps:
@@ -64,13 +65,13 @@ jobs:
       - name: Test the game
         run: npm test
 
-      - name: Install the browsers
-        run: npx playwright install --with-deps chromium webkit
+      # The 3D game's stories alone, on a PC (playwright.config.ts): the game is made in 3D now,
+      # and the 2D game's stories (`npm run e2e:2d`) aren't checked here any more.
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
 
-      - name: Test the page on a PC and on phones
+      - name: Test the 3D game's page
         run: npm run e2e
-        env:
-          WRANGLER_SEND_METRICS: "false"
 
   secrets:
     # No secret in the history (PEB#59, PEB#538): gitleaks over every commit of what's checked

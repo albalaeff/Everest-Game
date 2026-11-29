@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 
 import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
@@ -6,12 +6,20 @@ import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { DeviceKind, SkyTurn } from "../simulation";
 import { Camps } from "./camps";
+import type { Outfit } from "./climber-figure";
 import { Climbers } from "./climbers";
+import { ClothMaps } from "./cloth-maps";
+import { FaceMaterial } from "./face-material";
+import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
+import { GarmentMaterial } from "./garment-material";
+import { GarmentModels } from "./garment-models";
+import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
 import type { HandModel } from "./glove-hand";
+import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
@@ -140,12 +148,15 @@ export class IcefallScene {
       this.resize(renderer);
     });
     this.look.listen(renderer.domElement, window.document);
-    const models = await Models.load(
-      import.meta.env.BASE_URL,
-      [...Models.ROCKS, Models.PACK, Models.HAND],
-      this.light,
+    // The places' models are fetched while the level is made, as the climbers' are.
+    await this.build(
+      renderer,
+      Models.load(
+        import.meta.env.BASE_URL,
+        [...Models.ROCKS, Models.PACK, Models.HAND],
+        this.light,
+      ),
     );
-    this.build(renderer, models);
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
     return true;
   }
@@ -459,14 +470,38 @@ export class IcefallScene {
     return this.world.physics.climber(this.world.player).altitude;
   }
 
-  /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung. */
   /** The glove hand's model, if it loaded with its skeleton (#342). */
   private static hand(models: Models): HandModel | null {
     const hand = models.model(Models.HAND.name);
     return hand?.bones === undefined ? null : { ...hand, bones: hand.bones };
   }
 
-  private build(renderer: WebGLRenderer, models: Models): void {
+  /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
+   * the places' `models` as they load. */
+  private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
+    // The climbers' real heads, fetched while the level is made; without them, sculpted ones.
+    const heads = Promise.all([
+      HeadModel.load(HeadModel.PEMBA),
+      HeadModel.load(HeadModel.CLIMBER),
+    ]).catch((error: unknown) => {
+      console.warn("3D: the climbers' heads didn't load", error);
+      return null;
+    });
+    // Their real gear; without it, the sculpt's.
+    const gear = GearModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' gear didn't load", error);
+      return null;
+    });
+    // Their clothes' scanned cloth; without it, plain.
+    const clothing = ClothMaps.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' cloth didn't load", error);
+      return ClothMaps.plain();
+    });
+    // Their real jackets and trousers; without them, the sculpt's suits.
+    const garments = GarmentModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' garments didn't load", error);
+      return null;
+    });
     const { physics, parts } = this.world;
     const baker = new TextureBaker(renderer);
     const textures = {
@@ -474,6 +509,7 @@ export class IcefallScene {
       ice: baker.bake(TextureBaker.ICE),
       stone: baker.bake(TextureBaker.STONE),
       tracks: baker.bake(TextureBaker.TRACKS, 512),
+      fabric: baker.bake(TextureBaker.FABRIC, 512),
     };
     const shape = new GlacierShape(
       physics.terrain,
@@ -509,12 +545,45 @@ export class IcefallScene {
       textures.stone,
       IcefallScene.LEVEL_SEED,
     );
-    this.triangles = ground.triangles + seracs.triangles + walls.triangles;
     this.scene.add(ground.group, seracs.group, walls.mesh);
     const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
-    this.climbers = new Climbers(this.world, this.trail, this.kit, cloth);
+    const [pemba, climber] = (await heads) ?? [null, null];
+    const worn = await garments;
+    this.climbers = new Climbers(
+      this.world,
+      this.trail,
+      this.kit,
+      cloth,
+      new FigureMaterial(this.light, textures.fabric, await clothing),
+      {
+        // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
+        sherpa:
+          pemba === null
+            ? null
+            : {
+                model: pemba,
+                material: new FaceMaterial(this.light, pemba, new Color(0.8, 0.64, 0.52)),
+              },
+        other:
+          climber === null
+            ? null
+            : {
+                model: climber,
+                material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
+              },
+      },
+      await gear,
+      worn === null
+        ? null
+        : {
+            model: worn,
+            material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
+          },
+    );
+    this.triangles =
+      ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
     this.camps = new Camps(
       pitch,
@@ -525,7 +594,7 @@ export class IcefallScene {
       cloth,
       metal,
       (x, z) => shape.heightAt(x, z),
-      models,
+      await models,
     );
     this.scene.add(this.camps.group);
     this.triangles += this.camps.triangles;
@@ -537,15 +606,21 @@ export class IcefallScene {
         glass: new KitMaterial(this.light, 1.4, 140),
       },
       cloth,
-      IcefallScene.hand(models),
+      IcefallScene.hand(await models),
     );
     this.scene.add(this.held.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
     // Every material's program made now, while the level opens, hidden ones too: a tent's inside,
-    // its stove's flame and its steam don't stall the frame they're first seen in.
+    // its stove's flame and its steam don't stall the frame they're first seen in; and the
+    // garments' maps sent to the graphics card, so the first climber seen near doesn't either.
     renderer.compile(this.scene, this.camera);
+    if (worn !== null) {
+      for (const map of [worn.jacketRelief, worn.trouserColour, worn.trouserRelief]) {
+        renderer.initTexture(map);
+      }
+    }
   }
 
   /** What the picture drew, in `#slope`'s data attributes, for the page's stories. */
