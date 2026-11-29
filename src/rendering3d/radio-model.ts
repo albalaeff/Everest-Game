@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 
 import type { RadioDrawing } from "../page/devices/radio-drawing";
 import { DeviceModel } from "./device-model";
-import type { DeviceMaterials } from "./device-model";
+import type { DeviceMaterials, Grip } from "./device-model";
 import { Solid } from "./solid";
 
 /**
@@ -32,6 +32,17 @@ export class RadioModel extends DeviceModel {
     frame: 0x050607,
     orange: 0xe8801c,
     light: 0x9aa0a8,
+  };
+
+  /** Held below its screen, the index finger round its left side on the push-to-talk, the
+   * thumb up its right edge: it has no button the thumb presses. */
+  override readonly grip: Grip = {
+    width: 0.055,
+    depth: 0.036,
+    fingers: [0.017, -0.002, -0.021, -0.04],
+    thumbRoot: new Vector3(0.034, -0.012, -0.012),
+    thumbRest: new Vector3(0.0245, 0, 0.024),
+    thumbed: [],
   };
 
   constructor(drawing: RadioDrawing, materials: DeviceMaterials) {

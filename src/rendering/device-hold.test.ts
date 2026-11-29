@@ -58,4 +58,14 @@ describe("DeviceHold", () => {
     expect(speaking(TALK)).toBe(false);
     expect(shown(hand({ device: "gps", seconds: 9, spoke: 0 }))?.talking).toBe(false);
   });
+
+  it("goes at a pace of its own where it's given one: the 3D hand takes its mitt off first (#326)", () => {
+    const slow = { out: 1.2, away: 1, talk: 2 };
+    const at = (over: Partial<HandView>) => new DeviceHold(hand(over), slow).shown;
+
+    expect(at({ device: "radio", seconds: 0.6 })?.out).toBeCloseTo(0.5);
+    expect(at({ was: "wind", seconds: 0.5 })?.out).toBeCloseTo(0.5);
+    expect(at({ device: "radio", seconds: 9, spoke: 1.9 })?.talking).toBe(true);
+    expect(new DeviceHold(hand({ device: "radio", seconds: 0.6 })).shown?.out).toBeGreaterThan(0.8);
+  });
 });
