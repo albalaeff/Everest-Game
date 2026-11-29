@@ -6,10 +6,16 @@ import { describe, expect, it } from "vitest";
 
 import { GearModels } from "./gear-models";
 
-/** The gear's file, as the game fetches it. */
+/** The gear's files, as the game fetches them: the gear's and the pack's (#334). */
 function gear(): GearModels {
-  const file = readFileSync(fileURLToPath(new URL("./gear/gear.bin", import.meta.url)));
-  return GearModels.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+  return GearModels.together(
+    ["./gear/gear.bin", "./gear/pack.bin"].map((name) => {
+      const file = readFileSync(fileURLToPath(new URL(name, import.meta.url)));
+      return GearModels.parse(
+        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+      );
+    }),
+  );
 }
 
 /** A piece's box and triangles, all its parts together. */
@@ -65,6 +71,25 @@ describe("the climbers' gear, from real models", () => {
         .piece("boot")
         .every(({ geometry }) => geometry.hasAttribute("color")),
     ).toBe(true);
+    // A pack as the tent's, 78 cm tall on its origin, its front towards +z, cut off behind its
+    // back panel (the jacket draws its straps); its bag and trim a brightness to dye, its fittings
+    // in their own colours (#334).
+    const pack = measure("pack").box;
+    expect(pack.min.y).toBeCloseTo(0, 2);
+    expect(pack.max.y).toBeCloseTo(0.78, 1);
+    expect(pack.min.z).toBeGreaterThan(-0.12);
+    expect(pack.max.z).toBeGreaterThan(0.24);
+    expect(pack.max.x - pack.min.x).toBeLessThan(0.45);
+    const parts = gear().piece("pack");
+    expect(parts.map(({ role }) => role)).toEqual(["bag", "trim", "fittings"]);
+    expect(parts.every(({ geometry }) => geometry.hasAttribute("color"))).toBe(true);
+    const bag = parts[0]?.geometry.getAttribute("color");
+    const greys = Array.from({ length: bag?.count ?? 0 }, (_, point) => [
+      bag?.getX(point) ?? 0,
+      bag?.getY(point) ?? 0,
+      bag?.getZ(point) ?? 0,
+    ]);
+    expect(greys.every(([r, g, b]) => r === g && g === b)).toBe(true);
     // An axe half a metre long, head down, upright on the pack.
     const axe = measure("axe").box;
     expect(axe.max.y - axe.min.y).toBeGreaterThan(0.45);
