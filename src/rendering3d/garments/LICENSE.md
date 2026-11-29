@@ -4,9 +4,9 @@
 released under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0) by its
 author:
 
-| Garment      | Model                                                                                           | Author                                                   |
-| ------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| The jacket   | [Puffer Jacket](https://sketchfab.com/3d-models/puffer-jacket-7d95660645834760a0a638775e5fe4a7) | [oluwaphemi](https://sketchfab.com/oluwaphemi)           |
+| Garment      | Model                                                                                                 | Author                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| The jacket   | [Puffer Jacket](https://sketchfab.com/3d-models/puffer-jacket-7d95660645834760a0a638775e5fe4a7)       | [oluwaphemi](https://sketchfab.com/oluwaphemi)       |
 | The trousers | [Male Cargo pants](https://sketchfab.com/3d-models/male-cargo-pants-3b54687837684dfea0552291c0ab88bc) | [Alexander Kurmanin](https://sketchfab.com/kurmanin) |
 
 Changed for the game (#324), from each model's GLB with 4k textures (`.agent-runs/garments/fit.mjs` and `bake.mjs`):
