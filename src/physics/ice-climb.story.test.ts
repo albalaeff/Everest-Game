@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SimulationClock } from "../simulation";
-import type { ExpeditionSave, GameAction } from "../simulation";
+import type { ExpeditionSave, GameAction, Hand } from "../simulation";
 import type { Gear } from "./climber";
 import type { SlopeLayout, SlopeSettings } from "./slope-physics";
 import { Climb } from "./testing/climb";
@@ -26,6 +26,15 @@ const kick = (climber: string, x: number, y: number): GameAction => ({
   tool: "crampons",
   x,
   y,
+});
+/** The tool in `hand` swung in at a point of the slope (#344). */
+const swingWith = (climber: string, hand: Hand, x: number, y: number): GameAction => ({
+  kind: "tool",
+  climber,
+  tool: "ice-axe",
+  x,
+  y,
+  hand,
 });
 
 /** Nobody slips. On the test mountain a pick goes in up to 2.2 m above the feet, bites poorly
@@ -354,6 +363,155 @@ describe("Down the ice", () => {
 
     expect(farFromTheLip.physics.climber("anna").onIce).toBe(false);
     expect(pointedAway.physics.climber("anna").onIce).toBe(false);
+  });
+});
+
+/** A save as builds before the hands kept it (#344): its picks, and no word of whose they are. */
+const withoutHands = (save: ExpeditionSave): ExpeditionSave =>
+  JSON.parse(JSON.stringify(save), (_key, value: unknown) =>
+    typeof value === "object" && value !== null && "picks" in value && "hands" in value
+      ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "hands"))
+      : value,
+  ) as ExpeditionSave;
+
+/**
+ * A tool in each hand (#344): the player names the hand that swings, its tool comes out of the
+ * ice and goes in where it's swung, and the other hand's pick stays in. A swing that names no hand
+ * takes the tools in turns, as climbers do and as Pemba's footwork always has.
+ */
+describe("A tool in each hand", () => {
+  it("swings the tool in the hand named: it goes in where it's swung, the other hand's staying in", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(1, [swingWith("anna", "left", 20, 2)]);
+    const first = climb.physics.climber("anna");
+    climb.play(1, [swingWith("anna", "right", 20, 1.75)]);
+    const second = climb.physics.climber("anna");
+    climb.play(1, [swingWith("anna", "right", 20, 1.5)]);
+    const again = climb.physics.climber("anna");
+
+    expect(first).toMatchObject({ picks: [{ x: 20, y: 2 }], pickHands: ["left"] });
+    expect(second).toMatchObject({
+      picks: [
+        { x: 20, y: 1.75 },
+        { x: 20, y: 2 },
+      ],
+      pickHands: ["right", "left"],
+    });
+    expect(again).toMatchObject({
+      picks: [
+        { x: 20, y: 1.5 },
+        { x: 20, y: 2 },
+      ],
+      pickHands: ["right", "left"],
+    });
+  });
+
+  it("takes the tools in turns when a swing names no hand, the first in the right", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(1, [swing("anna", 20, 1.5)]);
+    climb.play(1, [swing("anna", 20, 1.75)]);
+    const two = climb.physics.climber("anna");
+    climb.play(1, [swing("anna", 20, 2)]);
+
+    expect(two.pickHands).toEqual(["left", "right"]);
+    expect(climb.physics.climber("anna")).toMatchObject({
+      picks: [
+        { x: 20, y: 2 },
+        { x: 20, y: 1.75 },
+      ],
+      pickHands: ["right", "left"],
+    });
+  });
+
+  it("drops now and then a climber who swings with no other pick in the ice, and never one who keeps one in", () => {
+    const sameHand = new Climb(BAD_SWINGS, wall(TWO_TOOLS));
+    sameHand.play(steps(3), [swingWith("anna", "left", 20, 2), walk("anna", "up")]);
+    const before = sameHand.physics.climber("anna");
+    sameHand.play(steps(3), [swingWith("anna", "left", 20, before.y + 2)]);
+    const turns = new Climb(BAD_SWINGS, wall(TWO_TOOLS));
+    turns.play(steps(3), [swingWith("anna", "left", 20, 2), walk("anna", "up")]);
+    turns.play(1, [swingWith("anna", "right", 20, before.y + 2)]);
+    // The left again, the right's pick in the ice.
+    turns.play(steps(3), [swingWith("anna", "left", 20, before.y + 1.9)]);
+
+    expect(before).toMatchObject({ onIce: true });
+    expect(sameHand.physics.climber("anna")).toMatchObject({ onIce: false, y: 0 });
+    expect(sameHand.physics.climber("anna").falls).toHaveLength(1);
+    expect(turns.physics.climber("anna")).toMatchObject({
+      onIce: true,
+      pickHands: ["left", "right"],
+    });
+    expect(turns.physics.climber("anna").falls).toHaveLength(0);
+  });
+
+  it("moves the axe alone into the hand that swings it", () => {
+    const climb = new Climb(CALM, wall(AXE_ALONE));
+    climb.play(1, [swingWith("anna", "right", 20, 1.5)]);
+    climb.play(1, [swingWith("anna", "left", 20, 1.75)]);
+
+    expect(climb.physics.climber("anna")).toMatchObject({
+      picks: [{ x: 20, y: 1.75 }],
+      pickHands: ["left"],
+    });
+  });
+
+  it("plants the axe over the lip in the hand named, stepping down onto the face", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS, { along: 26 }));
+    climb.play(1, [{ kind: "tool", climber: "anna", tool: "crampons", x: 20, y: 5, hand: "left" }]);
+
+    expect(climb.physics.climber("anna")).toMatchObject({ onIce: true, pickHands: ["left"] });
+  });
+
+  it("keeps whose each pick is in a save, and gives a save from before the hands the right's first", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(1, [swingWith("anna", "left", 20, 1.5)]);
+    climb.play(1, [swingWith("anna", "right", 20, 1.75)]);
+    climb.play(1, [swingWith("anna", "left", 20, 2)]);
+    const saved = JSON.parse(JSON.stringify(climb.expedition.save())) as ExpeditionSave;
+
+    expect(new Climb(CALM, saved).physics.climber("anna").pickHands).toEqual(["left", "right"]);
+    expect(new Climb(CALM, withoutHands(saved)).physics.climber("anna")).toMatchObject({
+      onIce: true,
+      pickHands: ["right", "left"],
+    });
+  });
+});
+
+/**
+ * How a pick would bite, asked before it's swung (#344): the 3D picture's mark, in training,
+ * shows where the next pick goes and how it bites, as the physics will judge it when it's swung.
+ */
+describe("A pick judged before it's swung", () => {
+  it("bites soundly within reach, poorly at full stretch, and not at all out of reach or off the ice", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    const bite = (y: number, x = 20): string | null =>
+      climb.physics.pickBite("anna", { tool: "ice-axe", x, y });
+
+    expect(bite(1.75)).toBe("sound");
+    expect(bite(2.125)).toBe("poor");
+    expect(bite(2.5)).toBeNull();
+    expect(bite(1)).toBeNull();
+    expect(bite(0, 10)).toBeNull();
+    // Nothing swung.
+    expect(climb.physics.climber("anna")).toMatchObject({ onIce: false, picks: [] });
+  });
+
+  it("bites poorly in brittle ice, on the face as they climb it", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS, { brittle: true }));
+    climb.play(steps(10), [swing("anna", 20, 2), walk("anna", "up")]);
+    const { y } = climb.physics.climber("anna");
+
+    // From 0.6 m up, the brittle ice is 2.5 to 3.5 m up the wall.
+    expect(climb.physics.pickBite("anna", { tool: "ice-axe", x: 20, y: y + 1.5 })).toBe("sound");
+    expect(climb.physics.pickBite("anna", { tool: "ice-axe", x: 20, y: y + 2 })).toBe("poor");
+  });
+
+  it("steps down from a lip soundly onto its face, and nowhere else", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS, { along: 26 }));
+
+    expect(climb.physics.pickBite("anna", { tool: "crampons", x: 20, y: 5 })).toBe("sound");
+    expect(climb.physics.pickBite("anna", { tool: "crampons", x: 22, y: 6 })).toBeNull();
+    expect(climb.physics.climber("anna").onIce).toBe(false);
   });
 });
 

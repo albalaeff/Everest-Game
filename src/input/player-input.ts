@@ -1,4 +1,4 @@
-import type { ClimberId, Tool, Walk } from "../simulation";
+import type { ClimberId, Hand, Tool, Walk } from "../simulation";
 import type { Control } from "./controls";
 import type { ActionSink } from "./player-action";
 import type { SlopePoint, SlopeView } from "./slope-view";
@@ -70,10 +70,11 @@ export class PlayerInput {
     }
   }
 
-  /** Uses a tool where the player pointed: the ice axe above the climber, the crampons below. */
-  useTool(screenX: number, screenY: number): void {
+  /** Uses a tool where the player pointed: the ice axe above the climber, the crampons below;
+   * with the tool in `hand`, if the player named one (#344), or whichever hand's turn it is. */
+  useTool(screenX: number, screenY: number, hand?: Hand): void {
     const point = this.slope.at(screenX, screenY);
-    this.place(point.y >= this.slope.climber.y ? "ice-axe" : "crampons", point);
+    this.place(point.y >= this.slope.climber.y ? "ice-axe" : "crampons", point, hand);
   }
 
   useToolAhead(tool: Tool["tool"]): void {
@@ -88,7 +89,8 @@ export class PlayerInput {
     this.steer(Steering.STOPPED);
   }
 
-  private place(tool: Tool["tool"], { x, y }: SlopePoint): void {
-    this.sink.send({ kind: "tool", climber: this.climber, tool, x, y });
+  private place(tool: Tool["tool"], { x, y }: SlopePoint, hand?: Hand): void {
+    const { climber } = this;
+    this.sink.send({ kind: "tool", climber, tool, x, y, ...(hand === undefined ? {} : { hand }) });
   }
 }

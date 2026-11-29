@@ -37,6 +37,7 @@ const standing = (over: Partial<ClimberView> = {}): ClimberView => ({
   haulHeld: false,
   onIce: false,
   picks: [],
+  pickHands: [],
   pickPoor: false,
   lowering: false,
   gear: Climber.EQUIPPED,

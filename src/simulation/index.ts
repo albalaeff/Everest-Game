@@ -44,6 +44,7 @@ export type {
   ClimberId,
   Clip,
   GameAction,
+  Hand,
   Jumar,
   Oxygen,
   Pace,

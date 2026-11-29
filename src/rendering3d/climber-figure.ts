@@ -56,6 +56,8 @@ export class ClimberFigure {
   private readonly far: SkinnedMesh | null;
   /** The real jacket and trousers, worn near. */
   private readonly worn: SkinnedMesh | null;
+  /** The axe on the pack, which goes from it when it's in the hand (#344). */
+  private readonly packAxe: SkinnedMesh | null;
   private readonly scratch = new Vector3();
   private breathing = 0;
   private clock = 0;
@@ -99,6 +101,8 @@ export class ClimberFigure {
         ? null
         : this.skinned(wear.model.geometry, wear.material, skeleton, SunShadows.CLIMBERS);
     this.near = this.skinned(made.body, material, skeleton, SunShadows.CLIMBERS);
+    this.packAxe =
+      made.axe === null ? null : this.skinned(made.axe, material, skeleton, SunShadows.CLIMBERS);
     if (made.head !== null) {
       this.skinned(made.head, material, skeleton, SunShadows.SHADOW_ONLY);
     }
@@ -106,6 +110,13 @@ export class ClimberFigure {
       ? null
       : this.skinned(body.build("far").body, material, skeleton, SunShadows.CLIMBERS);
     this.detail(true);
+  }
+
+  /** Whether the axe is on the pack, or out of it, in the hand (#344). */
+  set axeOnPack(on: boolean) {
+    if (this.packAxe !== null) {
+      this.packAxe.visible = on;
+    }
   }
 
   /** Draws the fine figure, near, or the coarse one, far. */

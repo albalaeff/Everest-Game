@@ -31,6 +31,8 @@ export interface SeenClimber {
    * poorly; whether they're lowering themselves down a face on its rope. */
   readonly onIce: boolean;
   readonly pickPoor: boolean;
+  /** Whose hand each pick in the ice is, the one they hang from first (#344). */
+  readonly pickHands: readonly ("left" | "right")[];
   readonly lowering: boolean;
   /** Whether they're hauling, a partner out or a fallen ladder back up (#209, #228). */
   readonly hauling: boolean;
@@ -153,6 +155,8 @@ declare global {
       climber(climber: string): SeenClimber;
       /** The device a climber has in the hand (src/simulation → HandView, #271). */
       hand(climber: string): { readonly device: string | null; readonly was: string | null };
+      /** In 3D, turns the climber's head: `yaw` round from up the valley, `pitch` up (#311). */
+      look?(yaw: number, pitch: number): void;
       god?: SeenGod;
       fly?: SeenFlight;
     };
@@ -452,13 +456,18 @@ export function calm(climb: SavedClimb): void {
 
 /**
  * Opens the game on a climb alone that `edit` has changed on the device: a new climb, saved,
- * changed on the disclaimer, where no game runs to save over it, and gone on with. The stories
- * put the climber where their story begins, rather than walk them there for minutes.
+ * changed on the disclaimer, where no game runs to save over it, and gone on with, at `path`: in
+ * 3D with `/?3d`. The stories put the climber where their story begins, rather than walk them
+ * there for minutes.
  */
-export async function climbFrom(page: Page, edit: (climb: SavedClimb) => void): Promise<void> {
+export async function climbFrom(
+  page: Page,
+  edit: (climb: SavedClimb) => void,
+  path = "/",
+): Promise<void> {
   await openTheGame(page);
   await expect.poll(async () => (await savedClimb(page)) !== null, SAVING).toBe(true);
-  await page.goto("/");
+  await page.goto(path);
   const climb = await savedClimb(page);
   if (climb === null) {
     throw new Error("The climb wasn't saved on the device");

@@ -31,6 +31,7 @@ const standing = (x: number, over: Partial<ClimberView> = {}): ClimberView => ({
   haulHeld: false,
   onIce: false,
   picks: [],
+  pickHands: [],
   pickPoor: false,
   lowering: false,
   gear: { jumar: true, tools: 1 },
@@ -582,6 +583,20 @@ describe("Coach: the ice tools and the ways out of a crevasse", () => {
     expect(onIt).toBe("on-ice");
     expect(atTheNext).not.toBe("ice-wall");
     expect(after(coach, world, Coach.LEAST_SECONDS)).not.toBe("on-ice");
+  });
+
+  it("says what's been learnt: climbing on the tools, once a face is climbed and they're off it on their feet (#344)", () => {
+    const { coach, world } = walked();
+    const before = coach.learnt("on-ice");
+    world.view = standing(60, { onIce: true, picks: [{ x: 60, y: 2 }] });
+    after(coach, world, Coach.LEAST_SECONDS);
+    const onIt = coach.learnt("on-ice");
+    world.view = standing(60);
+    after(coach, world, Coach.LEAST_SECONDS);
+
+    expect(before).toBe(false);
+    expect(onIt).toBe(false);
+    expect(coach.learnt("on-ice")).toBe(true);
   });
 
   it("teaches the step down onto the ice at a lip with no ladder", () => {

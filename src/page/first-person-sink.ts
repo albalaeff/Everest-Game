@@ -1,5 +1,5 @@
 import type { ActionSink, PlayerAction } from "../input/player-action";
-import type { ClimberId, Tool, Walk } from "../simulation";
+import type { ClimberId, Hand, Tool, Walk } from "../simulation";
 
 /** What works a push out into a walk where the climber stands: `RouteSteering` does. */
 export interface Steering {
@@ -12,8 +12,9 @@ export interface FirstPersonView {
   readonly way: 1 | -1;
   readonly look: { turn(left: number, up: number): void };
   /** The tool the player's hand goes to where they look, and the point of the slope it's put
-   * at: the ice axe at the ice in front of them, the crampons at their feet. */
-  aim(): Pick<Tool, "tool" | "x" | "y">;
+   * at: the ice axe at the ice in front of them, the crampons at their feet; none where they look
+   * at nothing in reach. A swing of `hand`'s goes in as far to the side as they look (#344). */
+  aim(hand?: Hand): Pick<Tool, "tool" | "x" | "y"> | null;
 }
 
 /**
@@ -24,8 +25,8 @@ export interface FirstPersonView {
  * game hears the walk the push comes to where the climber stands (`Steering`), again each
  * time that changes while the push is held: on the ground, onto a ladder, up it. A turn to face
  * the viewer has nobody to face, and turns the head instead. A tool goes where they look: the
- * ice axe into the ice in front of them, the crampons at their feet. Everything else goes on as
- * it is.
+ * ice axe into the ice in front of them, the crampons at their feet, with the hand the
+ * mouse's button named (#344). Everything else goes on as it is.
  */
 export class FirstPersonSink implements ActionSink {
   /** Radians a second a held push to a side turns the head. */
@@ -51,8 +52,12 @@ export class FirstPersonSink implements ActionSink {
       return;
     }
     if (action.kind === "tool" && action.climber === this.climber) {
-      // A click swings the tool where the climber looks, wherever on the old picture it fell.
-      this.next.send({ ...action, ...this.view.aim() });
+      // A click swings the tool where the climber looks, wherever on the old picture it fell,
+      // with the hand its button named (#344); looking at nothing in reach, it swings nothing.
+      const aim = this.view.aim(action.hand);
+      if (aim !== null) {
+        this.next.send({ ...action, ...aim });
+      }
       return;
     }
     if (action.kind !== "walk" || action.climber !== this.climber) {

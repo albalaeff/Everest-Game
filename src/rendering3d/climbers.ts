@@ -6,13 +6,16 @@ import { Palette } from "../rendering/palette";
 import type { SceneWorld } from "../rendering/slope-scene";
 import { SteppedPoints } from "../rendering/stepped-points";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { ClimberId } from "../simulation";
+import type { ClimberId, Hand } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
+import { ClimberTools } from "./climber-tools";
+import type { ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach, Stance } from "./climber-gait";
+import type { ToolKind } from "./hand-tools";
 import { RopeTube, RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 
@@ -21,6 +24,8 @@ interface Drawn {
   readonly id: ClimberId;
   readonly figure: ClimberFigure;
   readonly gait: ClimberGait;
+  /** Their ice tools, in their hands or on the pack (#344), if the picture draws them. */
+  readonly tools: ClimberTools | null;
   readonly cowstails: readonly [RopeTube, RopeTube];
   heading: number;
   way: 1 | -1;
@@ -31,9 +36,11 @@ interface Drawn {
  * The climbers in the 3D picture: each one's figure stood where the physics has them, between
  * its last two steps, turned the way they go, and walked by how far they went since the last
  * frame. On a ladder up a wall, or on a face, they turn to face the ice; hanging, they hang;
- * down, they lie. A climber sliding their jumar has that hand on the rope, and each cowstail
- * runs from the harness to its carabiner. The player's own figure is the body they look down
- * at, and their eyes are its eyes.
+ * down, they lie. On a face of ice on their tools, each hand holds its tool where its pick is,
+ * the left's to the left and the right's to the right, and the boots kick in under them; at a
+ * face's foot or its lip the tools come off the pack into the hands (#344). A climber sliding
+ * their jumar has that hand on the rope, and each cowstail runs from the harness to its
+ * carabiner. The player's own figure is the body they look down at, and their eyes are its eyes.
  */
 export class Climbers {
   /** How far a climber on a wall stands off from it, in metres, and how fast a body turns. */
@@ -76,6 +83,7 @@ export class Climbers {
       readonly model: GarmentModels;
       readonly material: (outfit: Outfit) => Material;
     } | null = null,
+    tools: Readonly<Record<ToolKind, ToolLook>> | null = null,
   ) {
     const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
@@ -106,6 +114,7 @@ export class Climbers {
         id,
         figure,
         gait: new ClimberGait(),
+        tools: tools === null ? null : new ClimberTools(tools, figure.root),
         cowstails: [first, second],
         heading: 0,
         way: 1,
@@ -137,8 +146,9 @@ export class Climbers {
         continue;
       }
       const mode = this.mode(view);
+      const onAWall = mode === "upright" || mode === "ice";
       const up = this.trail.heading(at.x);
-      if (mode === "upright") {
+      if (onAWall) {
         drawn.way = this.wallWay(drawn.id, view);
       } else if (drawn.id === player) {
         // The player's body faces the way they look along the route, with some give, so a
@@ -156,8 +166,7 @@ export class Climbers {
       const dx = last === null ? 0 : at.x - last.x;
       const dy = last === null ? 0 : at.y - last.y;
       const far = Math.hypot(dx, dy);
-      const forwards =
-        mode === "upright" ? Math.sign(dy) : Math.sign(dx * drawn.way) || Math.sign(dy);
+      const forwards = onAWall ? Math.sign(dy) : Math.sign(dx * drawn.way) || Math.sign(dy);
       const metres = far > Climbers.JUMP ? 0 : far * forwards;
       drawn.last = at;
 
@@ -171,12 +180,11 @@ export class Climbers {
           ? -Climbers.ELBOW_ROOM
           : 0;
       const place = this.trail.place(at, beside);
-      const back =
-        mode === "upright"
-          ? Climbers.OFF_THE_WALL
-          : mode === "ground"
-            ? this.offAWall(physics.along(drawn.id), drawn.way, view)
-            : 0;
+      const back = onAWall
+        ? Climbers.OFF_THE_WALL
+        : mode === "ground"
+          ? this.offAWall(physics.along(drawn.id), drawn.way, view)
+          : 0;
       const lying = mode === "down" ? 1 : 0;
       drawn.figure.place(
         place.x + Math.sin(drawn.heading) * back,
@@ -189,12 +197,18 @@ export class Climbers {
       const along = physics.along(drawn.id);
       const { way } = drawn;
       const jumar = this.jumarHold(drawn, view);
+      const tools = drawn.tools?.update(seconds, {
+        picks: this.picksOf(drawn, view),
+        poor: view.pickPoor,
+        carried: view.gear.tools,
+        ready: this.readyForIce(drawn.id, view),
+      }) ?? [null, null];
       const stance = drawn.gait.step({
         metres,
         seconds,
         mode,
         ground: (ahead) => physics.terrain.point(along + way * ahead).y - view.y,
-        holds: [null, jumar],
+        holds: [tools[0], tools[1] ?? jumar],
       });
       // Far off, the coarse figure; near, a climber looks at the player.
       const away = Number.isNaN(this.seen.x)
@@ -202,11 +216,15 @@ export class Climbers {
         : this.scratch.set(place.x, place.y, place.z).distanceTo(this.seen);
       drawn.figure.detail(drawn.id === player || away < Climbers.FAR_OFF);
       const looking = drawn.id !== player && away < Climbers.NEAR_BY && !Number.isNaN(this.seen.x);
-      const holding = mode === "across" || mode === "upright" || mode === "hanging";
+      const holding = mode === "across" || onAWall || mode === "hanging";
       drawn.figure.pose(stance, seconds, looking ? this.seen : null, [
-        holding ? 1 : 0,
-        holding || jumar !== null ? 1 : 0,
+        holding || tools[0] !== null ? 1 : 0,
+        holding || tools[1] !== null || jumar !== null ? 1 : 0,
       ]);
+      if (drawn.tools !== null) {
+        drawn.tools.place(drawn.figure);
+        drawn.figure.axeOnPack = !drawn.tools.axeOut;
+      }
       this.cowstail(drawn, 0, view.firstAt);
       this.cowstail(drawn, 1, view.secondAt);
       if (drawn.id === player) {
@@ -228,6 +246,8 @@ export class Climbers {
     drawn.figure.place(own.at.x, own.at.y, own.at.z, own.heading, 0);
     drawn.figure.root.updateMatrixWorld(true);
     drawn.figure.pose(own.stance, seconds);
+    drawn.tools?.stowed();
+    drawn.figure.axeOnPack = true;
     for (const tube of drawn.cowstails) {
       tube.mesh.visible = false;
     }
@@ -287,7 +307,10 @@ export class Climbers {
     if (view.falling || view.hanging || view.hauled) {
       return "hanging";
     }
-    if (view.onIce || view.lowering) {
+    if (view.onIce && !view.lowering) {
+      return "ice";
+    }
+    if (view.lowering) {
       return "upright";
     }
     if (view.ladder !== null) {
@@ -297,6 +320,76 @@ export class Climbers {
       return steep ? "upright" : "across";
     }
     return "ground";
+  }
+
+  /** The player looked at `world`, a point of the ice, as `hand` swung (#344): its next pick
+   * goes in there, as far to the side as the hand reaches. */
+  aimFor(hand: Hand, world: Vector3): void {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    if (own?.tools === undefined || own.tools === null) {
+      return;
+    }
+    own.tools.aimFor(hand, this.rightward(own, world));
+  }
+
+  /** Where in the world a pick of the player's goes into the ice at `plane`, a point of the
+   * physics' plane, aimed by a look that met the ice at `world` (#344): as far to the side of
+   * their middle as they looked, within either hand's reach. None before the player is drawn. */
+  pickSpot(plane: Point, world: Vector3, into: Vector3): Vector3 | null {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    if (own === undefined) {
+      return null;
+    }
+    const aside = ClimberTools.reach(null, this.rightward(own, world));
+    const spot = this.trail.place(plane, aside * this.right(own));
+    return into.set(spot.x, spot.y, spot.z);
+  }
+
+  /** How far to a climber's right of the trail's middle a point of the world on the ice is, the
+   * ice's faces running straight across the trail, as the world's `x` does (`Trail.place`). */
+  private rightward(drawn: Drawn, world: Vector3): number {
+    return (world.x - this.trail.aside(-world.z)) * this.right(drawn);
+  }
+
+  /** Which way along the world's `x` a climber's right is: 1 facing up the valley, -1 down it. */
+  private right({ figure }: Drawn): 1 | -1 {
+    return this.scratch.set(1, 0, 0).applyQuaternion(figure.root.quaternion).x < 0 ? -1 : 1;
+  }
+
+  /** A climber's picks in the ice, the one they hang from first: each where it is in the
+   * physics' plane, and in their own frame down the trail's middle, with the way across the ice
+   * there (#344). */
+  private picksOf({ figure }: Drawn, view: ClimberView): readonly ToolPick[] {
+    if (!view.onIce) {
+      return [];
+    }
+    return view.picks.map((plane, index) => {
+      const hand = view.pickHands[index] ?? "right";
+      const spot = this.trail.place(plane);
+      const at = figure.root.worldToLocal(new Vector3(spot.x, spot.y, spot.z));
+      const across = figure.root
+        .worldToLocal(new Vector3(spot.x + 1, spot.y, spot.z))
+        .sub(at)
+        .normalize();
+      // Across the ice to the climber's right, whichever way they face.
+      if (across.x < 0) {
+        across.negate();
+      }
+      return { plane, at, across, hand };
+    });
+  }
+
+  /** Whether a climber's tools are wanted out of the pack: on the ice, or on their feet at the
+   * foot or the lip of a face of ice with no ladder, to climb it (#344). */
+  private readyForIce(id: ClimberId, view: ClimberView): boolean {
+    if (view.onIce) {
+      return true;
+    }
+    if (view.falling || view.lowering || view.ladder !== null || view.dead || view.down) {
+      return false;
+    }
+    const wall = this.world.physics.iceWall(id);
+    return wall === "foot" || wall === "lip";
   }
 
   /** Which way along the route a climber on a wall faces: towards the ice, the way the wall

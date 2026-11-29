@@ -147,6 +147,43 @@ describe("a climber's steps, made from how far they've gone", () => {
     }
   });
 
+  it("climbs a face of ice on the front points: each boot pulled back off the ice and kicked in higher in turn (#344)", () => {
+    const gait = new ClimberGait();
+    const frames = walk(gait, 3, 0.005, "ice");
+    const apart = Math.max(
+      ...frames.map(({ stance }) => Math.abs(stance.ankles[0].y - stance.ankles[1].y)),
+    );
+    const backs = frames.map(({ stance }) => Math.max(stance.ankles[0].z, stance.ankles[1].z));
+    // A planted boot stays where it was kicked in while the body goes up over it: the left in
+    // the first half of the stride, the right in the second.
+    const planted = frames.slice(-60, -50).map(({ gone, stance }) => {
+      const foot = stance.phase < 0.5 ? 0 : 1;
+      return { gone, foot, at: stance.ankles[foot].y + gone };
+    });
+
+    expect(apart).toBeGreaterThan(0.15);
+    expect(apart).toBeLessThan(0.3);
+    // In the ice, the front points a boot's length in front of the ankle; pulled back to kick.
+    expect(Math.min(...backs)).toBeLessThan(-0.1);
+    expect(Math.max(...backs)).toBeGreaterThan(Math.min(...backs) + 0.05);
+    const [first] = planted;
+    for (const { foot, at } of planted) {
+      if (first !== undefined && foot === first.foot) {
+        expect(at).toBeCloseTo(first.at, 2);
+      }
+    }
+  });
+
+  it("hangs back from the tools on the ice, the hips in to it, and sinks a little onto each boot kicked in", () => {
+    const gait = new ClimberGait();
+    const frames = walk(gait, 2, 0.005, "ice");
+    const hips = frames.slice(-120).map(({ stance }) => stance.hips.y);
+
+    expect(frames.at(-1)?.stance.lean ?? 1).toBeLessThan(0);
+    expect(Math.max(...hips) - Math.min(...hips)).toBeGreaterThan(0.01);
+    expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.06);
+  });
+
   it("gives a hand to what it holds, and swings the other", () => {
     const gait = new ClimberGait();
     const hold = { x: 0.4, y: 1.1, z: -0.4 };

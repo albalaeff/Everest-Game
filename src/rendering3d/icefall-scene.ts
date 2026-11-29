@@ -1,12 +1,14 @@
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 
+import type { Point } from "../physics";
 import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
 import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { DeviceKind, SkyTurn } from "../simulation";
+import type { DeviceKind, Hand, SkyTurn, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
+import { ClimberBody } from "./climber-body";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
@@ -18,10 +20,14 @@ import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
+import { GlowMaterial } from "./glow-material";
 import { GroundMaterial } from "./ground-material";
 import type { HandModel } from "./glove-hand";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
+import { IceAim } from "./ice-aim";
+import { IceMark } from "./ice-mark";
+import type { MarkBite } from "./ice-mark";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RouteKit } from "./route-kit";
@@ -40,6 +46,14 @@ import { TextureBaker } from "./texture-baker";
 import { Trail } from "./trail";
 import { ValleyWalls } from "./valley-walls";
 
+/** Where the player's look meets the ice within reach (#344): the swing a click makes there,
+ * the point of the world the look meets, and the way out of the ice there, a length of 1. */
+interface IcePick {
+  readonly swing: Pick<Tool, "tool" | "x" | "y">;
+  readonly world: Vector3;
+  readonly out: Vector3;
+}
+
 /**
  * The Icefall in 3D, seen through the climber's own eyes (#311): a three.js picture in the
  * page's `#slope`, beside the 2D `SlopeScene` and answering the same calls, so the page runs
@@ -50,13 +64,12 @@ import { ValleyWalls } from "./valley-walls";
 export class IcefallScene {
   /** The level's own seed: the same Icefall on every climb, as a place is. */
   private static readonly LEVEL_SEED = 311;
-  /** A climber's reach with a tool, in metres: how far ahead of their feet the ice is swung at,
-   * how low the head tips before the hand goes to the crampons, in radians, and how high over
-   * the feet a pick goes in, from the shoulder to a full stretch (`technique.pick-lock-off`,
-   * `technique.pick-reach`: a little inside both, so a swing where they look always reaches). */
-  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, SHOULDER: 1.45, STRETCH: 2.15 };
-  /** How high a climber's eyes are over their feet, standing, in metres. */
-  private static readonly EYES = 1.62;
+  /** A climber's reach with a tool: how far ahead of their feet, in metres, the crampons go in,
+   * looking down at their boots, and how low the head tips, in radians, before the hand goes to
+   * them; and how far past a face's lip a pick is planted to top out over it, as Pemba's is. */
+  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, OVER_LIP: 0.3 };
+  /** How bright the training's mark on the ice is, by its own light (#344). */
+  private static readonly MARK_LIGHT = 1.4;
   /** How wide the climber sees, in degrees up and down. */
   private static readonly FIELD_OF_VIEW = 68;
   /** How dark it has to be for a tent's lantern to be on, as the headlamps' share, the 2D
@@ -80,6 +93,16 @@ export class IcefallScene {
   private readonly light = new SceneLight();
   private readonly trail: Trail;
   private readonly eye = new Vector3();
+  /** Where the player's eyes are as they aim a tool, the way they look, the point of the ice the
+   * look meets, the way out of the ice there, and where the pick would go. */
+  private readonly aimed = new Vector3();
+  private readonly toward = new Vector3();
+  private readonly gazed = new Vector3();
+  private readonly outOfIce = new Vector3();
+  private readonly marked = new Vector3();
+  /** The training's mark where the next pick would go (#344), and whether the page shows it. */
+  private mark: IceMark | null = null;
+  private marking = false;
   /** Where the ground is that the flying camera looks at, and a point on the way to it. */
   private readonly seenGround = new Vector3();
   private readonly ray = new Vector3();
@@ -169,7 +192,7 @@ export class IcefallScene {
       renderer,
       Models.load(
         import.meta.env.BASE_URL,
-        [...Models.ROCKS, Models.PACK, Models.HAND],
+        [...Models.ROCKS, Models.PACK, Models.TOOL, Models.HAND],
         this.light,
       ),
     );
@@ -255,6 +278,7 @@ export class IcefallScene {
     this.camera.aspect = innerWidth / Math.max(innerHeight, 1);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    this.showMark();
 
     this.atmosphere = this.atmosphere.after(
       seconds,
@@ -335,19 +359,122 @@ export class IcefallScene {
     return this.climbers?.playerWay ?? 1;
   }
 
-  /** The tool the player's hand goes to where they look, and the point of the physics' plane it
-   * goes to: looking down at their boots, the crampons, at the ice under their toes; otherwise
-   * the ice axe, into the ice an arm's length ahead, as high as they look, between the shoulder
-   * and a full stretch. */
-  aim(): { readonly tool: "ice-axe" | "crampons"; readonly x: number; readonly y: number } {
-    const { x, y } = this.world.physics.climber(this.world.player);
-    const { AHEAD, FEET, SHOULDER, STRETCH } = IcefallScene.ARM;
-    const ahead = x + this.way * AHEAD;
-    if (this.look.pitch < FEET) {
-      return { tool: "crampons", x: ahead, y: y - 2 * AHEAD };
+  /**
+   * The tool the player's hand goes to where they look, and the point of the physics' plane it
+   * goes to (#344): looking down at their boots, on their feet, the crampons, at the ice under
+   * their toes; otherwise the ice axe, into the ground where their look meets it within an arm's
+   * reach with a tool (`IceAim`), or over the lip of the face at hand where the look goes over
+   * it, as a pick is planted to top out; none where the look meets nothing so near. A swing of
+   * `hand`'s puts its pick in as far to the side as they looked. Whether the pick goes in there,
+   * and how it bites, is the physics' to say.
+   */
+  aim(hand?: Hand): Pick<Tool, "tool" | "x" | "y"> | null {
+    const { physics, player } = this.world;
+    const { climbers } = this;
+    if (climbers === null) {
+      return null;
     }
-    const high = IcefallScene.EYES + 3 * AHEAD * Math.tan(this.look.pitch);
-    return { tool: "ice-axe", x: ahead, y: y + Math.min(Math.max(high, SHOULDER), STRETCH) };
+    if (this.flight.flying) {
+      // The god mode's camera flies (#330): the climber looks where they did, and swings nothing.
+      return null;
+    }
+    const view = physics.climber(player);
+    const { AHEAD, FEET } = IcefallScene.ARM;
+    if (!view.onIce && this.look.pitch < FEET) {
+      return { tool: "crampons", x: view.x + this.way * AHEAD, y: view.y - 2 * AHEAD };
+    }
+    const pick = this.pickAt();
+    if (pick !== null && hand !== undefined) {
+      climbers.aimFor(hand, pick.world);
+    }
+    return pick?.swing ?? null;
+  }
+
+  /** Shows the training's mark on the ice where the next pick would go, and how it would bite,
+   * or no marks at all (#344). */
+  markIce(on: boolean): void {
+    this.marking = on;
+  }
+
+  /** Where the player's look meets the ice within reach, the swing a click makes there and the
+   * point of the world it's aimed at; none where it meets nothing so near (`aim`). */
+  private pickAt(): IcePick | null {
+    const { physics, player } = this.world;
+    const { climbers } = this;
+    if (climbers === null) {
+      return null;
+    }
+    const along = physics.along(player);
+    const { yaw, pitch } = this.look;
+    const eyes = climbers.eyes(yaw, pitch, this.aimed);
+    const eye = { x: -eyes.z, y: eyes.y };
+    const level = Math.cos(pitch);
+    // The look's direction in the world, a metre long, and its shadow on the physics' plane.
+    const way = this.toward.set(-Math.sin(yaw) * level, Math.sin(pitch), -Math.cos(yaw) * level);
+    const look = { x: Math.cos(yaw) * level, y: Math.sin(pitch) };
+    const aim = new IceAim(physics.terrain);
+    const hit = aim.gaze(along, eye, look);
+    if (hit !== null) {
+      return {
+        swing: { tool: "ice-axe", x: hit.x, y: hit.y },
+        world: this.gazed.copy(eyes).addScaledVector(way, hit.distance),
+        out: this.outAt(hit.along, eye),
+      };
+    }
+    const face = physics.face(along);
+    if (face === null || !aim.over(eye, look, physics.terrain.point(face.top))) {
+      return null;
+    }
+    const past = face.top + Math.sign(face.top - face.foot) * IcefallScene.ARM.OVER_LIP;
+    const beyond = physics.terrain.point(past);
+    // Over the lip, as far to the side as the look is where it passes over the pick's place.
+    const across = Math.abs(look.x) < 1e-9 ? 0 : Math.max((beyond.x - eye.x) / look.x, 0);
+    return {
+      swing: { tool: "ice-axe", x: beyond.x, y: beyond.y },
+      world: this.gazed.copy(eyes).addScaledVector(way, across),
+      out: this.outAt(past, eye),
+    };
+  }
+
+  /** The way out of the ice `along` the ground, in the world, a length of 1: square to the line
+   * there, towards the eyes, `eye` in the physics' plane, its `x` the world's `-z`. */
+  private outAt(along: number, eye: Point): Vector3 {
+    const { terrain } = this.world.physics;
+    const before = terrain.point(Math.max(along - 0.05, 0));
+    const after = terrain.point(Math.min(along + 0.05, terrain.length));
+    const at = terrain.point(along);
+    let x = before.y - after.y;
+    let y = after.x - before.x;
+    if (x * (eye.x - at.x) + y * (eye.y - at.y) < 0) {
+      x = -x;
+      y = -y;
+    }
+    const length = Math.hypot(x, y);
+    return length < 1e-9
+      ? this.outOfIce.set(0, 0, 1)
+      : this.outOfIce.set(0, y / length, -x / length);
+  }
+
+  /** The training's mark where the next pick would go, at a face of ice or on it, and how it
+   * would bite there (#344); none off the ice, or with no marks. */
+  private showMark(): void {
+    const { mark, climbers } = this;
+    if (mark === null || climbers === null) {
+      return;
+    }
+    const { physics, player } = this.world;
+    const view = physics.climber(player);
+    const wall = physics.iceWall(player);
+    const atTheIce =
+      this.marking &&
+      !this.flight.flying &&
+      !view.sheltered &&
+      !view.falling &&
+      (view.onIce || wall === "foot" || wall === "lip");
+    const pick = atTheIce ? this.pickAt() : null;
+    const at = pick === null ? null : climbers.pickSpot(pick.swing, pick.world, this.marked);
+    const bite: MarkBite = pick === null ? "out" : (physics.pickBite(player, pick.swing) ?? "out");
+    mark.show(at, pick?.out ?? this.outOfIce, bite);
   }
 
   /** Where the face of the device in the player's hand is on the screen (#326): the matrix from
@@ -641,12 +768,25 @@ export class IcefallScene {
     this.kit = new RouteKit(physics, this.trail, cloth, metal);
     const [pemba, climber] = (await heads) ?? [null, null];
     const worn = await garments;
+    const real = await gear;
+    const placed = await models;
+    const figures = new FigureMaterial(this.light, textures.fabric, await clothing);
+    // The ice tools in the hands (#344): the real axe off the pack, and the technical tool's
+    // model; whichever is missing, drawn in code.
+    const tool = placed.model(Models.TOOL.name);
+    const tools = {
+      axe: { geometry: ClimberBody.tool("axe", real), material: figures },
+      tool:
+        tool === null
+          ? { geometry: ClimberBody.tool("tool", real), material: figures }
+          : { geometry: tool.geometry, material: tool.material },
+    };
     this.climbers = new Climbers(
       this.world,
       this.trail,
       this.kit,
       cloth,
-      new FigureMaterial(this.light, textures.fabric, await clothing),
+      figures,
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
         sherpa:
@@ -664,13 +804,14 @@ export class IcefallScene {
                 material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
               },
       },
-      await gear,
+      real,
       worn === null
         ? null
         : {
             model: worn,
             material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
           },
+      tools,
     );
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
@@ -684,7 +825,7 @@ export class IcefallScene {
       cloth,
       metal,
       (x, z) => shape.heightAt(x, z),
-      await models,
+      placed,
     );
     this.scene.add(this.camps.group);
     this.triangles += this.camps.triangles;
@@ -699,6 +840,9 @@ export class IcefallScene {
       IcefallScene.hand(await models),
     );
     this.scene.add(this.held.group);
+    // The training's mark on the ice (#344), by its own light; the page says when it's shown.
+    this.mark = new IceMark(new GlowMaterial(this.light, IcefallScene.MARK_LIGHT));
+    this.scene.add(this.mark.group);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
@@ -731,5 +875,6 @@ export class IcefallScene {
     dataset.weather = this.atmosphere.look.weather;
     dataset.passage = this.passage;
     dataset.door = (this.passing?.open ?? 0).toFixed(2);
+    dataset.mark = this.mark?.bite ?? "none";
   }
 }

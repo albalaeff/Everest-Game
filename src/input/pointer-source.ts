@@ -24,9 +24,10 @@ export interface JoystickView {
 }
 
 /**
- * The mouse and the fingers on the slope. A click or a tap uses a tool; a touch landing on the left
- * half is the joystick, where the thumb landed, unless a thumb's already on it. Each finger is
- * told by its `pointerId`, so both thumbs work at once.
+ * The mouse and the fingers on the slope. A click or a tap uses a tool: the mouse's left button
+ * the left hand's, its right button the right's (#344), and a tap whichever hand's turn it is. A
+ * touch landing on the left half is the joystick, where the thumb landed, unless a thumb's
+ * already on it. Each finger is told by its `pointerId`, so both thumbs work at once.
  */
 export class PointerSource {
   private thumb: Thumb | undefined;
@@ -58,13 +59,18 @@ export class PointerSource {
   }
 
   private down(event: PointerPress): void {
-    if (event.button !== 0) {
+    const mouse = event.pointerType === "mouse";
+    if (event.button !== 0 && !(mouse && event.button === 2)) {
       return;
     }
     if (this.landsOnTheJoystick(event)) {
       this.thumb = new Thumb(event);
       this.joystick.show(event.clientX, event.clientY);
+    } else if (mouse) {
+      // The mouse's left button swings the tool in the left hand, its right the right's (#344).
+      this.player.useTool(event.clientX, event.clientY, event.button === 2 ? "right" : "left");
     } else {
+      // A finger names no hand: the tools take turns.
       this.player.useTool(event.clientX, event.clientY);
     }
   }

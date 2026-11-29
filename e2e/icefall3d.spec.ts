@@ -1,7 +1,19 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { WALKING, along, choice, climberScreen, readTheDisclaimer, setOffChecked } from "./climb";
+import {
+  SURE_FOOTED,
+  WALKING,
+  along,
+  choice,
+  climbFrom,
+  climberScreen,
+  readTheDisclaimer,
+  savedPlayer,
+  seen,
+  setOffChecked,
+} from "./climb";
+import type { SavedClimb } from "./climb";
 
 /**
  * The Icefall in 3D, through the climber's own eyes (#311): with `?3d` in the address the climb
@@ -26,6 +38,33 @@ async function drawn(page: Page): Promise<Record<string, string | undefined>> {
       document.querySelector<HTMLElement>("#slope")?.dataset ?? {};
     return { view, frames, triangles, facing };
   });
+}
+
+/** The crux's face of ice in content/route/icefall.json: across, and along the ground on the
+ * ledge at its foot. */
+const CRUX = { x: 214.5, onTheLedge: 514 };
+
+/** The climb on the crux's ledge, the player with a second ice tool in their pack and the
+ * expedition's chance set so that no step slips: the story goes as told. */
+function onTheCruxLedge(climb: SavedClimb): void {
+  savedPlayer(climb).along = CRUX.onTheLedge;
+  climb.random = [...SURE_FOOTED];
+  for (const pack of climb.rules.packs?.climbers ?? []) {
+    if (pack.id === "player") {
+      pack.items["ice-tool"] = 1;
+    }
+  }
+}
+
+/** Turns the head `pitch` radians up from level, facing as it does. */
+async function lookUp(page: Page, pitch: number): Promise<void> {
+  const [yaw = 0] = ((await drawn(page)).facing ?? "0 0").split(" ").map(Number);
+  await page.evaluate(
+    ([turn, up]) => {
+      window.everest.look?.(turn ?? 0, up ?? 0);
+    },
+    [yaw, pitch],
+  );
 }
 
 /** Opens the game on a new climb alone in 3D, and waits for the level to be built and drawn. */
@@ -136,6 +175,66 @@ test.describe("the Icefall in 3D", () => {
     await page.keyboard.press("KeyG");
     await expect(devices).toBeHidden();
     await expect.poll(() => page.evaluate(() => window.everest.hand("player").device)).toBeNull();
+  });
+
+  test("climbs onto the crux's ice on the tools, each mouse button its own hand's, a ring on the ice where the next pick goes and how it would bite (#344)", async ({
+    page,
+  }) => {
+    await climbFrom(page, onTheCruxLedge, "/?3d");
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    const slope = page.locator("#slope");
+
+    // Along the ledge to the foot of the ice.
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => (await seen(page, "player"))?.x ?? 0, WALKING).toBe(CRUX.x);
+    await page.keyboard.up("KeyW");
+
+    // The ring where a pick would go: sound ice in reach, the band of brittle ice above it and
+    // full stretch poorly, and higher still, out of reach.
+    await lookUp(page, 0.3);
+    await expect(slope).toHaveAttribute("data-mark", "sound", DRAWN);
+    await lookUp(page, 0.65);
+    await expect(slope).toHaveAttribute("data-mark", "poor", DRAWN);
+    await lookUp(page, 1.1);
+    await expect(slope).toHaveAttribute("data-mark", "out", DRAWN);
+
+    // The right button swings the right hand's tool where they look, and the left the left
+    // hand's, the right's staying in the ice.
+    await lookUp(page, 0.3);
+    await page.mouse.click(320, 180, { button: "right" });
+    await expect
+      .poll(async () => (await seen(page, "player"))?.pickHands, WALKING)
+      .toEqual(["right"]);
+    await lookUp(page, 0.2);
+    await page.mouse.click(320, 180);
+    await expect
+      .poll(async () => (await seen(page, "player"))?.pickHands, WALKING)
+      .toEqual(["left", "right"]);
+    expect(await seen(page, "player")).toMatchObject({ onIce: true, falling: false });
+  });
+
+  test("shows no marks on the ice once climbing on the tools is learnt (#344)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("everest.coach", JSON.stringify(["walk", "on-ice"]));
+    });
+    await climbFrom(page, onTheCruxLedge, "/?3d");
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    await page.keyboard.down("KeyW");
+    await expect.poll(async () => (await seen(page, "player"))?.x ?? 0, WALKING).toBe(CRUX.x);
+    await page.keyboard.up("KeyW");
+    await lookUp(page, 0.3);
+    const frames = Number((await drawn(page)).frames ?? 0);
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(frames + 1);
+
+    await expect(page.locator("#slope")).toHaveAttribute("data-mark", "none");
   });
 
   test("flies off the climber's eyes with the god mode, the climb hearing none of its keys, and lands the climber on the route under it (#330)", async ({

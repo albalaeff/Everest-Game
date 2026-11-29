@@ -11,9 +11,11 @@ import {
 import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { Palette } from "../rendering/palette";
 import { ClimberRig } from "./climber-rig";
 import type { GearModels, GearPart } from "./gear-models";
 import type { HeadFit } from "./head-model";
+import { IceAxe } from "./ice-axe";
 import { Sculpt } from "./sculpt";
 import type { Kind, Look, Point, Quilt } from "./sculpt";
 import { Solid } from "./solid";
@@ -41,20 +43,23 @@ export interface Outfit {
 }
 
 /** How a piece of real gear is worn: mirrored side to side; with a turn of a part's own before
- * it's placed, by role; its points shared with a second bone by their height in the frame. */
+ * it's placed, by role; its points shared with a second bone by their height in the frame; and
+ * whether it's the axe on the pack, drawn apart (#344). */
 interface Wearing {
   readonly mirror?: boolean;
   readonly extra?: Readonly<Record<string, Matrix4>>;
   readonly blend?: { readonly bone: number; readonly share: (y: number) => number };
+  readonly axe?: boolean;
   /** The roles whose points' own colours are a brightness the look's colour is dyed by. */
   readonly dyed?: readonly string[];
 }
 
-/** A climber made into meshes: the body, and for the player's own eyes the head apart, drawn
- * only into the shadow. */
+/** A climber made into meshes: the body; for the player's own eyes the head apart, drawn only
+ * into the shadow; and the axe on the pack apart, which goes when it's in the hand (#344). */
 export interface Built {
   readonly body: BufferGeometry;
   readonly head: BufferGeometry | null;
+  readonly axe: BufferGeometry | null;
   readonly triangles: number;
 }
 
@@ -243,8 +248,11 @@ export class ClimberBody {
     const pieces: BufferGeometry[] = groups
       .filter(({ parts }) => parts.length > 0)
       .map(({ cell, parts, soft }) => sculpt.mesh(cell, { parts, soft }).geometry);
-    for (const { geometry, head, small } of gear) {
-      if ((!own || !head) && (detail === "near" || !small)) {
+    const axes: BufferGeometry[] = [];
+    for (const { geometry, head, small, axe } of gear) {
+      if (axe) {
+        axes.push(geometry);
+      } else if ((!own || !head) && (detail === "near" || !small)) {
         pieces.push(geometry);
       }
     }
@@ -259,13 +267,67 @@ export class ClimberBody {
       ]);
     }
     const index = body.getIndex();
+    const axe = axes.length === 0 ? null : ClimberBody.merged(axes);
     const made: Built = {
       body,
       head,
-      triangles: (index?.count ?? body.getAttribute("position").count) / 3,
+      axe,
+      triangles:
+        (index?.count ?? body.getAttribute("position").count) / 3 +
+        (axe === null ? 0 : (axe.getIndex()?.count ?? 0) / 3),
     };
     ClimberBody.built.set(key, made);
     return made;
+  }
+
+  /**
+   * An ice tool in the hand (#344), for the figure's material to draw with no skeleton, in the
+   * tool's own frame: the spike's point at the origin, the shaft up `+y` and the pick out along
+   * `+x`. The ice axe is the real one off the pack, if there's real gear; without it, and for the
+   * second tool, one drawn in code (`IceAxe`): a walking axe's straight shaft, or a technical
+   * tool's, bent back under its head.
+   */
+  static tool(kind: "axe" | "tool", gear: GearModels | null): BufferGeometry {
+    if (kind === "axe" && gear !== null) {
+      const looks = ClimberBody.gearLooks(ClimberBody.PLAYER);
+      return ClimberBody.merged(
+        gear.piece("axe").map(({ role, geometry }) => {
+          const look = looks[role] ?? { colour: ClimberBody.STEEL, kind: "metal" as const };
+          const placed = ClimberBody.placed(geometry, ClimberBody.OFF_THE_PACK, look.colour, false);
+          return ClimberBody.unskinned(placed, look.kind);
+        }),
+      );
+    }
+    const drawn =
+      kind === "axe"
+        ? new IceAxe(IceAxe.LONG.axe, Palette.AXE_SHAFT)
+        : new IceAxe(IceAxe.LONG.tool, Palette.TOOL_SHAFT, true);
+    return ClimberBody.merged([
+      ClimberBody.unskinned(drawn.metal().build(), "metal"),
+      ClimberBody.unskinned(drawn.grip().build(), "rubber"),
+    ]);
+  }
+
+  /** The axe as the real gear has it, on the pack head down, turned into a tool's own frame: its
+   * spike's point, 30 cm up the pack and 9 cm to its right, to the origin, the head up. */
+  private static readonly OFF_THE_PACK = new Matrix4()
+    .makeTranslation(0.09, 0.3, 0)
+    .multiply(new Matrix4().makeRotationX(Math.PI));
+
+  /** A rigid piece's points made ready for the figure's material with no skeleton: of one stuff,
+   * and open to the sky all round. */
+  private static unskinned(geometry: BufferGeometry, kind: Kind): BufferGeometry {
+    const { count } = geometry.getAttribute("position");
+    const stuff = Sculpt.KINDS.indexOf(kind);
+    geometry.setAttribute("aColor2", geometry.getAttribute("aColor").clone());
+    geometry.setAttribute("aKind", new BufferAttribute(new Float32Array(count).fill(stuff), 1));
+    geometry.setAttribute("aKind2", new BufferAttribute(new Float32Array(count).fill(stuff), 1));
+    geometry.setAttribute(
+      "aSide",
+      new BufferAttribute(new Float32Array(count).fill(-Sculpt.SIDE), 1),
+    );
+    geometry.setAttribute("aOcclusion", new BufferAttribute(new Float32Array(count).fill(1), 1));
+    return geometry;
   }
 
   /** One geometry of several. */
@@ -285,6 +347,7 @@ export class ClimberBody {
       readonly geometry: BufferGeometry;
       readonly head: boolean;
       readonly small: boolean;
+      readonly axe: boolean;
     }[];
   } {
     const rig = ClimberRig.rest();
@@ -803,12 +866,20 @@ export class ClimberBody {
     }
 
     // The rigid gear: crampons, the harness's hardware, the axe on the pack, the headlamp.
-    const gear: { geometry: BufferGeometry; head: boolean; small: boolean }[] = [];
-    const rigid = (solid: Solid, bone: number, kind: Kind, head = false, small = true): void => {
+    const gear: { geometry: BufferGeometry; head: boolean; small: boolean; axe: boolean }[] = [];
+    const rigid = (
+      solid: Solid,
+      bone: number,
+      kind: Kind,
+      head = false,
+      small = true,
+      axe = false,
+    ): void => {
       gear.push({
         geometry: ClimberBody.rigid(solid.build(), bone, kind, rig, sculpt),
         head,
         small,
+        axe,
       });
     };
     const looks = ClimberBody.gearLooks(outfit);
@@ -848,6 +919,7 @@ export class ClimberBody {
           geometry: ClimberBody.rigid(placed, bone, look.kind, rig, sculpt, other),
           head,
           small,
+          axe: options.axe ?? false,
         });
       }
     };
@@ -950,7 +1022,7 @@ export class ClimberBody {
           turn: [0, 0, 0.5],
         })
         .tube(STEEL, { at: [-0.09, 0.31, back], size: [0.018, 0.05, 0.018] }, 0.2, 6);
-      rigid(axe, P, "metal", false, false);
+      rigid(axe, P, "metal", false, false, true);
     } else {
       // The real pack (#334): its back panel on the back, its foot at the small of the back; its
       // bag in the outfit's colour, as bright or dark as the model's own, its buckles and webbing
@@ -967,7 +1039,9 @@ export class ClimberBody {
         true,
         { dyed: ["bag", "trim"] },
       );
-      wear(worn.piece("axe"), new Matrix4().makeTranslation(0, 0, back), P, false, false);
+      wear(worn.piece("axe"), new Matrix4().makeTranslation(0, 0, back), P, false, false, {
+        axe: true,
+      });
     }
     if (outfit.load) {
       // The rope coiled on the load: its loops stacked, two turns of it round them.
