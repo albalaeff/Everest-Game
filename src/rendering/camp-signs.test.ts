@@ -11,10 +11,11 @@ const TERRAIN = new Terrain([
   [40, 20],
   [70, 20],
 ]);
-/** A dome 2.6 m long and 1.2 m high, its vestibule 0.9 m and its tail 0.45; the big dome 4 m
- * across and 2.1 m high. */
+/** A dome 2.6 m long, 2.2 m wide and 1.2 m high, its vestibule 0.9 m and its tail 0.45; the big
+ * dome 4 m across and 2.1 m high. */
 const SIZES: TentSizes = {
   length: 2.6,
+  width: 2.2,
   height: 1.2,
   vestibule: 0.9,
   tail: 0.45,

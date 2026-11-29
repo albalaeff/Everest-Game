@@ -16,11 +16,12 @@ export interface CampStretch {
   readonly tents?: readonly PitchedTent[];
 }
 
-/** The tents' sizes, in metres: a camp's dome along its floor and up to its peak inside, its
- * front vestibule and the smaller one behind, and Base Camp's big dome across and up. The
- * knowledge base's (`TentFacts`). */
+/** The tents' sizes, in metres: a camp's dome along its floor, across it and up to its peak
+ * inside, its front vestibule and the smaller one behind, and Base Camp's big dome across and up.
+ * The knowledge base's (`TentFacts`). */
 export interface TentSizes {
   readonly length: number;
+  readonly width: number;
   readonly height: number;
   readonly vestibule: number;
   readonly tail: number;

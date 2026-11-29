@@ -50,9 +50,9 @@ export class Solid {
     return this.add(new CylinderGeometry(0.5 * taper, 0.5, 1, sides), colour, placing);
   }
 
-  /** A ring lying flat, a unit across, its cord `cord` thick. */
-  ring(colour: number, placing: Placing, cord = 0.1): this {
-    const ring = new TorusGeometry(0.5, cord / 2, 6, 18);
+  /** A ring lying flat, a unit across, its cord `cord` thick, made of `round` segments. */
+  ring(colour: number, placing: Placing, cord = 0.1, round = 18): this {
+    const ring = new TorusGeometry(0.5, cord / 2, 6, round);
     ring.rotateX(Math.PI / 2);
     return this.add(ring, colour, placing);
   }
@@ -79,6 +79,20 @@ export class Solid {
     // Turned about the vertical with its outline given top down: its faces look outwards.
     const limb = new LatheGeometry(profile.reverse(), 12);
     return this.add(limb, colour, placing);
+  }
+
+  /** A piece of any shape, made elsewhere: a tube along a curve, a sheet of cloth. */
+  piece(geometry: BufferGeometry, colour: number, placing: Placing = {}): this {
+    return this.add(geometry, colour, placing);
+  }
+
+  /** Another solid's pieces, in their own colours, moved by `place`: a thing made upright in its
+   * own frame, then stood and leant where it goes. */
+  merged(other: Solid, place: Matrix4): this {
+    const geometry = other.build();
+    geometry.applyMatrix4(place);
+    this.pieces.push(geometry);
+    return this;
   }
 
   /** The pieces as one mesh's geometry, each point with its piece's colour. */

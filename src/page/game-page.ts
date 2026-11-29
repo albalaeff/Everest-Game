@@ -374,6 +374,7 @@ export class GamePage {
       ropeStretch: this.mountain.ropeStretch,
       jolts: rules.jolts,
       devices: rules.devices,
+      tents: rules.tents,
       weather: rules.weather,
     };
     // The Icefall in 3D, through the climber's own eyes, with `?3d` (#311): its code is fetched
@@ -483,6 +484,7 @@ export class GamePage {
         inventory.toggle();
       },
       devices,
+      icefall === null,
     );
     const tentDoor = new TentDoorPin(
       window,
@@ -490,10 +492,13 @@ export class GamePage {
       rules.tents,
       player,
       sink,
-      (x, y) => (drawn ? scene.screenAt(x, y) : null),
-      (camp, index) => scene.tentOver(camp, index),
+      (camp, index) => (drawn ? scene.tentOnScreen(camp, index) : null),
       passage,
     );
+    // In 3D the device shown is held up in the climber's own hand, its screen over its glass (#326).
+    if (icefall !== null) {
+      devices.heldIn(icefall);
+    }
     devices.whenOpened(() => {
       inventory.close();
     });
