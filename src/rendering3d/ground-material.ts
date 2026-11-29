@@ -162,6 +162,11 @@ export class GroundMaterial extends ShaderMaterial {
       // Thin ice with the sun behind it glows from inside.
       float through = pow(max(dot(-toEye, uSunDir), 0.0), 3.0) * (1.0 - snow) * (1.0 - deep);
       shaded += vec3(0.07, 0.34, 0.46) * uSunColor * through * 0.1;
+      // The ground in a tent's vestibule (#314): lit through its fly and by its lantern.
+      float under = sheltered(vPoint);
+      if (under > 0.0) {
+        shaded = mix(shaded, colour * (indoors(vPoint, surface) + lamp * lampOn) + lamp * lampShine, under);
+      }
       fragment = vec4(toScreen(throughAir(shaded, vPoint)), 1.0);
     }
   `;

@@ -55,6 +55,8 @@ export class ClimberFigure {
   private static readonly EYES = { up: 0.17, forward: 0.1 };
   private static readonly NECK = 0.56;
   private static readonly DOWN = new Vector3(0, -1, 0);
+  /** The way a knee bends unless a stance says: forward. */
+  private static readonly FORWARD = { x: 0, y: 0, z: -1 };
 
   readonly root = new Group();
   private readonly trunk: Mesh;
@@ -154,14 +156,15 @@ export class ClimberFigure {
         .set(out * ClimberGait.HIP_WIDTH, -0.04, 0)
         .applyQuaternion(trunk.quaternion)
         .add(trunk.position);
+      const knee = stance.knees?.[side] ?? ClimberFigure.FORWARD;
       this.limb(
         hip,
         ankles[side],
         ClimberFigure.THIGH,
         ClimberFigure.SHIN,
-        0,
-        0,
-        -1,
+        knee.x,
+        knee.y,
+        knee.z,
         this.thighs[side],
         this.shins[side],
       );

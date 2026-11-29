@@ -81,6 +81,17 @@ The camps' tents were rebuilt on 17–18 Nov 2026: true to size and detailed out
 - [Drink], [Eat], [Pack] and [Leave] each keep a word beside their mark.
 - On a phone the chores are in two columns on its side and three upright.
 
+## In 3D (#314)
+
+The 3D picture (`?3d`) has the same tents, seen and entered through the climber's own eyes, on 29 Nov 2026.
+
+- **Outside:** each camp's tents beside the trail, on its left going up, their doors to it, a step past the trodden snow; other teams' tents round them in clusters of a team's colour, and Base Camp's big dome down the valley from its own. At Base Camp the guy lines are tied to rocks, photographs of real ones (Poly Haven, CC0); at Camp 1 they're staked in the snow, with snow banked on the valance along both sides. The fly shivers on the gust between its poles.
+- **The way in:** at a tent's door, `T`, or the button over the door once it's in sight. A step to the door, the right hand runs the zip down, the door swings back, down on hands and knees, a crawl through the vestibule and the inner door, a turn, and they sit on their mat in the room's middle facing the door: 4.4 s. Out the same way back, 3.8 s.
+- **Inside:** gold light through the fly, the poles' shadows on the inner tent, the grey bathtub floor; the 2D tent's kit where its drawing has it: the boots and crampons, the stove on its board with the pot and a mug, the gas and the sack of snow in the vestibule; the mats, the sleeping bag pushed back, the pack with its tools, the bottles, the meals, the radio, the mesh pocket with the messenger and the weather meter, the gear loft, socks drying on a line along the wall, the lantern from the peak, and the guitar at Base Camp. The panel lies over the picture.
+- **The stove:** while it burns they shuffle up to the door, hands to its warmth either side of the pot, the door open for the fumes, steam over the pot; after, back to their seat, and the door falls to.
+- **At night** the lantern lights the tent from its peak, and the tent glows through its fly to the camp.
+- **Cost:** the level is 855,020 triangles with the tents, of the 900,000 the stories allow (659,832 before them), and the picture holds 60 frames a second inside a tent and out on the test machine.
+
 ## Resources
 
 - Melt snow: 12 min of the mountain's time and 38 g of gas for 1 L. Cook a meal: 15 min, 10 g of gas and 0.4 L of water for 600 kcal. A canister holds 227 g.
@@ -99,6 +110,7 @@ The camps' tents were rebuilt on 17–18 Nov 2026: true to size and detailed out
 
 - Core: `src/simulation/tents.ts` (rule `Tents`; `TentView.whole`, a chore's whole length in the mountain's seconds, since #278), `sheltered` in the slope physics, `Rule.missing` so a save from before the tents goes on. Numbers: `content/facts/gear.json`, `time.json`, `body.json`, read by `src/content/tent-facts.ts`. Tents and stores per camp: `content/route/icefall.json`.
 - Slope: `src/rendering/camp-signs.ts`, `tent-drawing.ts`, `tent-entry.ts`.
+- 3D: `src/rendering3d/` (`TentPitch`, `TentForm`, `TentCloth`, `CampTent`, `TentKit`, `TentWay`, `Camps`, `FlyMaterial`, `Steam`, `BigDome`; the rocks' models `public/models/rocks/`). Story: `e2e/icefall3d.spec.ts`.
 - Inside: `src/page/tent/` (`TentArt`, `TentPicture`, `DwellerPose`, `DwellerActs`, `DwellerBlend`, `DwellerShapes`, `DwellerDrawing`, `DwellerHead`, `DwellerNeck`, `DwellerHands`, `HandBones`, `Appearance`, `TentReadout`, `TentScreen`, `TentDoorPin`). Words: `content/tent.json`, EN and RU. Marks: `--icon-*` in `src/style.css`; drawings: `#art-*` in `index.html`.
 - The arm is `DwellerPose.reach()`: the hand's turn from a straight-arm estimate, the elbow pulled toward a straight wrist (`STRAIGHT`, `UP`, `OFF_LINE`, `FOLDED`), then `bent3()`; elbow ways between keys are `swing()`/`turning()`. The blend's let-go is `DwellerBlend.mix()`. The neck is `DwellerNeck.frame()`, set each frame by `TentPicture.pose()` (the parts `neck*`). The picture's attribute for the chore in hand is `data-doing`; `data-chore` is the panel's buttons'; `data-set="pouch"` while a pouch stands on the lap.
 - Stories: `e2e/tent.spec.ts`. They report a page's errors in CI's log and wait as long as walking for what a press shows. WebKit draws slowly on CI: 7.6 s after a press on 18 Nov. Docs: `docs/conventions/simulation-core.md` → Tents, `rendering.md`, `body.md`.

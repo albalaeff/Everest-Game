@@ -1,8 +1,6 @@
 import type { ActionSink } from "../../input/player-action";
 import { SlopePin } from "../../interface/slope-pin";
-import type { ScreenPlace } from "../../interface/sherpa-bubble";
 import type { Texts } from "../../interface/texts";
-import type { Point } from "../../physics";
 import type { ClimberId, TentDoor } from "../../simulation";
 import type { Passage } from "./tent-screen";
 import type { TentTextName } from "./tent-readout";
@@ -23,9 +21,9 @@ export class TentDoorPin {
     private readonly tents: { door(id: ClimberId): TentDoor | null },
     private readonly player: ClimberId,
     sink: ActionSink,
-    place: ScreenPlace,
-    /** Where a tent of a camp is on the slope, over its door: none before the picture draws. */
-    private readonly over: (camp: string, tent: number) => Point | null,
+    /** Where over a tent of a camp its pin goes on the screen, in its pixels: none before the
+     * picture draws, or while it's off the screen. */
+    private readonly over: (camp: string, tent: number) => readonly number[] | null,
     private readonly passage: () => Passage,
   ) {
     const button = window.document.querySelector<HTMLButtonElement>("#tent-door");
@@ -37,12 +35,12 @@ export class TentDoorPin {
     button.addEventListener("click", () => {
       sink.send({ kind: "tent", climber: player, go: "in" });
     });
-    this.pin = new SlopePin(window, button, place);
+    this.pin = new SlopePin(window, button, () => null);
   }
 
   /** Each frame: over the door the player stands at, or hidden. */
   update(): void {
     const door = this.passage() === "outside" ? this.tents.door(this.player) : null;
-    this.pin.at(door === null ? null : this.over(door.camp, door.tent));
+    this.pin.show(door === null ? null : this.over(door.camp, door.tent));
   }
 }

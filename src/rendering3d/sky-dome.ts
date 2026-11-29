@@ -95,7 +95,8 @@ export class SkyDome {
       sizeAttenuation: false,
       transparent: true,
       blending: AdditiveBlending,
-      depthTest: false,
+      // Behind whatever stands between them and the eye, a valley's wall or a tent's (#314).
+      depthTest: true,
       depthWrite: false,
       vertexColors: true,
     });

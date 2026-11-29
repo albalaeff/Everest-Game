@@ -6,6 +6,8 @@ import type { KnowledgeBase } from "./knowledge-base";
  * and up. */
 export interface TentSizes {
   readonly length: number;
+  /** How wide its floor is, across: the 3D picture's (#314). */
+  readonly width: number;
   readonly height: number;
   readonly vestibule: number;
   readonly tail: number;
@@ -61,6 +63,7 @@ export class TentFacts {
     const vestibule = (2 * number("gear.tent-vestibule")) / number("gear.tent-width");
     this.sizes = {
       length: number("gear.tent-length"),
+      width: number("gear.tent-width"),
       height: number("gear.tent-height"),
       vestibule,
       tail: vestibule * TentFacts.TAIL,

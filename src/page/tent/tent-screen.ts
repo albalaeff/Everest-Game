@@ -95,7 +95,8 @@ export class TentScreen {
 
   private readonly screen: HTMLElement;
   private readonly stage: HTMLElement;
-  private readonly picture: TentPicture;
+  /** The tent cut open, drawn: none over the 3D picture, which draws the inside itself (#314). */
+  private readonly picture: TentPicture | null;
   private readonly rows = new Map<Chore, ChoreElements>();
   private readonly stocks = new Map<StockName, StockElements>();
   private readonly feel: HTMLElement;
@@ -141,11 +142,17 @@ export class TentScreen {
     private readonly openPack: () => void,
     /** Opens the devices' card, or closes it, and says whether it's open (#271). */
     private readonly devicesCard: { toggle(): void; readonly open: boolean },
+    /** Whether the screen draws the tent's inside, or lies over a 3D picture that does (#314):
+     * then it's the panel alone, over the picture of the tent the climber sits in. */
+    drawsInside = true,
   ) {
     const elements = new PageElements(window.document);
     this.screen = elements.find("#tent");
     this.stage = elements.find("#tent .tent-stage");
-    this.picture = new TentPicture(this.stage, sizes);
+    this.picture = drawsInside ? new TentPicture(this.stage, sizes) : null;
+    if (!drawsInside) {
+      this.screen.dataset.view = "3d";
+    }
     const { document } = window;
     elements.find('#tent [data-text="title"]').textContent = texts.say("title");
     this.feel = elements.find('#tent [data-text="feel"]');
@@ -234,9 +241,15 @@ export class TentScreen {
     return !this.screen.hidden;
   }
 
-  /** Whether it hides the whole slope: open, once it has faded in, and not yet closing. */
+  /** Whether it hides the whole slope: open, once it has faded in, and not yet closing; never
+   * over a 3D picture, which draws the inside. */
   get covering(): boolean {
-    return this.acts !== null && this.closing === 0 && this.shown >= TentScreen.OPENING;
+    return (
+      this.picture !== null &&
+      this.acts !== null &&
+      this.closing === 0 &&
+      this.shown >= TentScreen.OPENING
+    );
   }
 
   /** Each frame, `seconds` after the last: opens once the player is in a tent, shows it, and
@@ -258,7 +271,7 @@ export class TentScreen {
       this.closing = 0;
       this.lit = null;
       this.stocked = "";
-      this.picture.pitch(tent.camp === TentScreen.BASE_CAMP);
+      this.picture?.pitch(tent.camp === TentScreen.BASE_CAMP);
       this.screen.dataset.state = "open";
       this.screen.hidden = false;
     }
@@ -281,9 +294,11 @@ export class TentScreen {
       device: hand.device,
     });
     this.draw(seconds, acting.act === "sleep", tent, pack);
-    const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
-    this.picture.pose(look, acting.act, this.elapsed, this.gust, tent.chore);
-    this.frame(seconds, look.shift, look.lying);
+    if (this.picture !== null) {
+      const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
+      this.picture.pose(look, acting.act, this.elapsed, this.gust, tent.chore);
+      this.frame(this.picture, seconds, look.shift, look.lying);
+    }
     this.say(tent, pack, this.acts.asleep);
   }
 
@@ -297,10 +312,12 @@ export class TentScreen {
     acts.leave();
     this.closing += seconds;
     const acting = acts.advance(seconds, { chore: null, progress: 0, sleptTo: null, device: null });
-    const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
     this.elapsed += seconds;
-    this.picture.pose(look, acting.act, this.elapsed, this.gust);
-    this.frame(seconds, look.shift, 0);
+    if (this.picture !== null) {
+      const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
+      this.picture.pose(look, acting.act, this.elapsed, this.gust);
+      this.frame(this.picture, seconds, look.shift, 0);
+    }
     if (this.screen.dataset.state !== "closing") {
       this.screen.dataset.state = "closing";
     }
@@ -327,7 +344,7 @@ export class TentScreen {
       Math.abs(lit.at - timeOfDay) >= TentScreen.LIGHT_EVERY
     ) {
       const atmosphere = Atmosphere.at(timeOfDay, weather, altitude);
-      picture.light(atmosphere, awake && atmosphere.light.lamps >= TentScreen.LAMP_FROM);
+      picture?.light(atmosphere, awake && atmosphere.light.lamps >= TentScreen.LAMP_FROM);
       this.gust = atmosphere.wind;
       this.lit = { at: timeOfDay, weather, awake };
     }
@@ -349,13 +366,13 @@ export class TentScreen {
     const key = JSON.stringify(stock);
     if (key !== this.stocked) {
       this.stocked = key;
-      picture.stock(stock);
+      picture?.stock(stock);
     }
   }
 
-  private frame(seconds: number, shift: number, lying: number): void {
+  private frame(picture: TentPicture, seconds: number, shift: number, lying: number): void {
     const { clientWidth, clientHeight } = this.stage;
-    this.picture.frame(clientWidth, clientHeight, this.picture.focus(shift, lying), seconds);
+    picture.frame(clientWidth, clientHeight, picture.focus(shift, lying), seconds);
   }
 
   /** The panel's words, where they changed. */
