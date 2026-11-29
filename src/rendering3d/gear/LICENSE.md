@@ -25,3 +25,16 @@ Changed for the game (#324), from each model's GLB with 1k textures:
 - **Faces:** the goggles' lens is turned to face outwards; thin straps and bands get a second, outward face.
 - **The models' own parts:** the helmet's strap, the goggles' band and the crampons' straps. The goggles' band is
   worn round the helmet, the crampons are narrowed to the boot.
+
+## The pack
+
+`pack.bin` (#334) is made from [Lowe Alpine Sirac 65 Backpack](https://sketchfab.com/3d-models/lowe-alpine-sirac-65-backpack-ffcaa22c9a6a41e18d65935842a82a44)
+by [Marco Workspace](https://sketchfab.com/MarcoWorkspace), released under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model the camps' tents draw their pack from
+(`public/models/CREDITS.md`). Changed for the climbers' backs, from its original GLB:
+
+- **Cut:** its shoulder straps and hip belt, behind its back panel, are cut off: the jacket draws the straps.
+- **Thinned:** welded into one surface and cut to 3,395 triangles with meshoptimizer's simplifier, in metres, 78 cm
+  tall; a climber carries it at 80%, a Sherpa's load at 92%.
+- **Colours:** its texture is dropped for a colour at each point left. Its light blue and navy panels are each a
+  brightness, dyed the outfit's pack colour and a shade of it; its buckles, webbing and mesh keep their own colours.
