@@ -139,7 +139,11 @@ export class IcefallScene {
       this.resize(renderer);
     });
     this.look.listen(renderer.domElement, window.document);
-    const models = await Models.load(import.meta.env.BASE_URL, Models.ROCKS, this.light);
+    const models = await Models.load(
+      import.meta.env.BASE_URL,
+      [...Models.ROCKS, Models.PACK],
+      this.light,
+    );
     this.build(renderer, models);
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
     return true;
