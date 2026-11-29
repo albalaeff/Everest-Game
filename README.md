@@ -276,8 +276,9 @@ uv run ruff check && uv run ruff format --check && uv run mypy scripts
 npm run lint && npm run format:check && npm run typecheck
 npm run format                # rewrites what format:check refuses
 npm test                      # Vitest
-npm run e2e                   # Playwright: on a PC, an Android phone and an iPhone
-npm run e2e -- --project=iphone   # on one of them
+npm run e2e                   # Playwright: the 3D game's stories, on a PC
+npm run e2e:2d                # the 2D game's, on a PC and phones: not in CI
+npm run e2e:2d -- --project=iphone   # on one of them
 ```
 
 - **In parallel.** A run of the suite, or of a folder of it, goes to pytest-xdist workers:
@@ -300,18 +301,21 @@ npm run e2e -- --project=iphone   # on one of them
   ([docs/conventions/simulation-core.md](docs/conventions/simulation-core.md)),
   `tsconfig.node.json`, what runs on Node, and `tsconfig.worker.json`, the room server's
   Worker, with Cloudflare's types. Vitest runs `src/**/*.test.ts`. Playwright builds the game,
-  serves the build and the room server (`npm run room`) and runs the stories in `e2e/` on each
-  of its projects: `pc` and `android` in Chromium, `iphone` in WebKit. A headless browser draws WebGL in software, so
-  the stories run two browsers at once at most (`workers` in `playwright.config.ts`), Chromium
+  serves the build and runs the 3D game's stories, `e2e/*3d.spec.ts`, on a PC in Chromium
+  (`playwright.config.ts`): the game is made in 3D now, and CI checks only that one. The 2D
+  game's stories stay in `e2e/` for a change to what both games share: `npm run e2e:2d`
+  (`playwright.2d.config.ts`) runs them with the room server (`npm run room`) on `pc` and
+  `android` in Chromium and `iphone` in WebKit, on request only. A headless browser draws
+  WebGL in software, so the stories run two browsers at once at most (`workers`), Chromium
   with `--enable-unsafe-swiftshader`, on graphics Low but for the picture's own
-  (`e2e/slope.spec.ts`), the rooms' on a small screen, and the frame rate they see says nothing
+  (`e2e/slope.spec.ts`), on a small screen, and the frame rate they see says nothing
   about the game's targets. TypeScript stays on 6.0: typescript-eslint refuses 7.
 - **The database test.** The agent manager's one `db` test, for a project whose agents get
   test databases of their own, is skipped without `TEST_DATABASE_URL`.
 
 How to write code and tests here, and the definition of done, are in
 [docs/conventions.md](docs/conventions.md). Every change goes through a pull request into
-`main`, and CI runs all of the above.
+`main`, and CI runs all of the above but the 2D game's stories.
 
 CI also scans for what mustn't be in the repository:
 
