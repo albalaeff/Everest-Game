@@ -18,6 +18,8 @@ import { FigureMaterial } from "./figure-material";
 import { HeadModel } from "./head-model";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
+import type { RopeHold } from "./rope-line";
+import { RopeMaterial } from "./rope-material";
 import { RouteKit } from "./route-kit";
 import { SceneLight } from "./scene-light";
 import { SeracField } from "./serac-field";
@@ -57,6 +59,8 @@ export class IcefallScene {
    * tent's; and how fast the eyes shut and open, a second. */
   private static readonly LANTERN_FROM = 0.3;
   private static readonly EYELIDS = 1.6;
+  /** No climber's gear on any rope. */
+  private static readonly NO_HOLDS: ReadonlyMap<string, readonly RopeHold[]> = new Map();
   /** Where over a tent its door's pin goes, in its own frame: up and out of its door. */
   private static readonly OVER_TENT = { up: 1.05, out: 0.2 };
 
@@ -70,6 +74,7 @@ export class IcefallScene {
   private shadows: SunShadows | null = null;
   private sky: SkyDome | null = null;
   private kit: RouteKit | null = null;
+  private ropes: RopeMaterial | null = null;
   private climbers: Climbers | null = null;
   /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
   private camps: Camps | null = null;
@@ -183,7 +188,15 @@ export class IcefallScene {
       this.look.face(passing.look.yaw, passing.look.pitch);
     }
     const feet = this.climbers?.playerFeet ?? this.eye;
-    this.kit?.update(feet);
+    this.kit?.update(
+      feet,
+      this.climbers?.holds ?? IcefallScene.NO_HOLDS,
+      this.atmosphere.gust,
+      this.seconds,
+    );
+    if (this.ropes !== null) {
+      this.ropes.pixelsAMetre = this.pixelsAMetre();
+    }
     this.climbers?.eyes(this.look.yaw, this.look.pitch, this.eye);
     this.camera.position.copy(this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
@@ -451,6 +464,7 @@ export class IcefallScene {
       stone: baker.bake(TextureBaker.STONE),
       tracks: baker.bake(TextureBaker.TRACKS, 512),
       fabric: baker.bake(TextureBaker.FABRIC, 512),
+      rope: baker.bake(TextureBaker.ROPE, 512),
     };
     const shape = new GlacierShape(
       physics.terrain,
@@ -489,13 +503,16 @@ export class IcefallScene {
     this.scene.add(ground.group, seracs.group, walls.mesh);
     const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
-    this.kit = new RouteKit(physics, this.trail, cloth, metal);
+    // The fixed lines and the climbers' cowstails, their sheaths braided (#329).
+    const ropes = new RopeMaterial(this.light, textures.rope);
+    this.ropes = ropes;
+    this.kit = new RouteKit(physics, this.trail, ropes, metal, IcefallScene.LEVEL_SEED);
     const [pemba, climber] = (await heads) ?? [null, null];
     this.climbers = new Climbers(
       this.world,
       this.trail,
       this.kit,
-      cloth,
+      ropes,
       new FigureMaterial(this.light, textures.fabric, await clothing),
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
@@ -515,9 +532,14 @@ export class IcefallScene {
               },
       },
       await gear,
+      metal,
     );
     this.triangles =
-      ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
+      ground.triangles +
+      seracs.triangles +
+      walls.triangles +
+      this.climbers.triangles +
+      this.kit.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
     this.camps = new Camps(
       pitch,

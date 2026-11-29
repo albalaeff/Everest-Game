@@ -181,6 +181,33 @@ export class TextureBaker {
     }
   `;
 
+  /** A kernmantle rope's sheath, once round it (across) and as far along it (up): sixteen yarns
+   * each way wound round the core at 45°, braided two over and two under, as a static line's
+   * sheath is. The slopes of the yarn on top in red and green, along the rope and round it; which
+   * yarn is a tracer of another colour in blue, a light one at 0.5 and a dark one at 1; and how
+   * high the yarn stands in alpha, for the grooves' shade. */
+  static readonly ROPE = /* glsl */ `
+    float yarn(vec2 uv) {
+      float a = (uv.x + uv.y) * 16.0;
+      float b = (uv.x - uv.y) * 16.0;
+      bool aOnTop = mod(floor(a) + floor(b), 4.0) < 2.0;
+      float across = aOnTop ? fract(a) : fract(b);
+      float along = aOnTop ? fract(b) : fract(a);
+      return pow(sin(3.14159265 * across), 0.7) * (0.72 + 0.28 * sin(3.14159265 * along));
+    }
+    vec4 pattern(vec2 uv) {
+      float dx = 1.0 / 512.0;
+      float here = yarn(uv);
+      vec2 slope = vec2(yarn(uv + vec2(0.0, dx)) - here, yarn(uv + vec2(dx, 0.0)) - here) / dx;
+      float a = floor((uv.x + uv.y) * 16.0);
+      float b = floor((uv.x - uv.y) * 16.0);
+      bool aOnTop = mod(a + b, 4.0) < 2.0;
+      float carrier = mod(aOnTop ? a : b + 5.0, 16.0);
+      float tracer = carrier == 3.0 || carrier == 11.0 ? 0.5 : (carrier == 7.0 ? 1.0 : 0.0);
+      return vec4(clamp(0.5 - slope * 0.004, 0.0, 1.0), tracer, here);
+    }
+  `;
+
   /** Stone: the moraine's rubble under Base Camp, stones of every size lying against one
    * another. Each stone's rounded top in red and green, its own shade in blue, and the dark gaps
    * between the stones in alpha. */

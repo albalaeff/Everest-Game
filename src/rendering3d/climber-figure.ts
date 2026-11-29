@@ -116,6 +116,14 @@ export class ClimberFigure {
     return this.root.localToWorld(this.rig.from(ClimberRig.BONES.pelvis, 0, -0.085, -0.17, into));
   }
 
+  /** Where a gear loop of the harness is in the world, 0 the left hip's, 1 the right's: a
+   * device off the rope is clipped there (#329). */
+  gearLoop(side: 0 | 1, into: Vector3): Vector3 {
+    return this.root.localToWorld(
+      this.rig.from(ClimberRig.BONES.pelvis, side === 0 ? -0.16 : 0.16, -0.1, -0.06, into),
+    );
+  }
+
   /** Stands the figure at a point of the world, facing `heading` about the vertical, lying
    * down by `lying`, from 0 on its feet to 1 flat on its back. */
   place(x: number, y: number, z: number, heading: number, lying = 0): void {
