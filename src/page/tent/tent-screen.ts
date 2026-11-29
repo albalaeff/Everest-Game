@@ -2,8 +2,6 @@ import type { ActionSink } from "../../input/player-action";
 import { PageElements } from "../../input/page-elements";
 import { GearDrawing } from "../../interface/gear-drawing";
 import type { Texts } from "../../interface/texts";
-import { Atmosphere } from "../../rendering/atmosphere";
-import type { TentSizes } from "../../rendering/camp-signs";
 import { CHORES, SimulationClock } from "../../simulation";
 import type {
   BodyView,
@@ -16,10 +14,6 @@ import type {
   TentView,
 } from "../../simulation";
 import { DwellerActs } from "./dweller-acts";
-import { DwellerBlend } from "./dweller-blend";
-import { DwellerPose } from "./dweller-pose";
-import { TentPicture } from "./tent-picture";
-import type { TentStock } from "./tent-picture";
 import type {
   Chip,
   ChoreRow,
@@ -67,8 +61,6 @@ export type Passage = "outside" | "going-in" | "inside" | "coming-out";
  * open, and changes the page only where something changed.
  */
 export class TentScreen {
-  /** The camp whose tents stand on rubble, with what came up on a yak. */
-  private static readonly BASE_CAMP = "base-camp";
   /** What the tent has, each drawn as the pack draws it (`#art-…`); and each chore's mark. */
   private static readonly ART: Readonly<Record<StockName, string>> = {
     water: "water",
@@ -86,17 +78,8 @@ export class TentScreen {
   };
   /** How long the screen takes to close behind someone leaving, at the most, in seconds. */
   private static readonly CLOSING = 1.4;
-  /** How long it takes to fade in over the slope, in seconds: the style sheet's, and a little. */
-  private static readonly OPENING = 0.7;
-  /** How dark it has to be for the lamp to be on, as the headlamps' share; and how many of the
-   * mountain's seconds the light is mixed again after. */
-  private static readonly LAMP_FROM = 0.3;
-  private static readonly LIGHT_EVERY = 120;
 
   private readonly screen: HTMLElement;
-  private readonly stage: HTMLElement;
-  /** The tent cut open, drawn: none over the 3D picture, which draws the inside itself (#314). */
-  private readonly picture: TentPicture | null;
   private readonly rows = new Map<Chore, ChoreElements>();
   private readonly stocks = new Map<StockName, StockElements>();
   private readonly feel: HTMLElement;
@@ -109,19 +92,11 @@ export class TentScreen {
   /** How long ago the player last spoke on the radio, as the last frame read it: a shorter time
    * since is a new phrase. */
   private spoke: number | null = null;
-  private readonly pose = new DwellerPose();
   private acts: DwellerActs | null = null;
-  private blend = new DwellerBlend();
-  private elapsed = 0;
   /** How long it has been open, and closing, in seconds. */
   private shown = 0;
   private closing = 0;
-  /** The hour and the weather the light was last mixed for, and whether they were awake. */
-  private lit: { at: number; weather: HazardWeather; awake: boolean } | null = null;
-  private stocked = "";
-  /** The wind outside, 0 to 1, as the light was last mixed; and the panel's elements written to,
-   * by their selectors. */
-  private gust = 0;
+  /** The panel's elements written to, by their selectors. */
   private readonly written = new Map<string, HTMLElement>();
   /** What the last frame read, for the buttons to act on. */
   private last: { readonly tent: TentView; readonly pack: PackView } | null = null;
@@ -131,9 +106,6 @@ export class TentScreen {
     texts: Texts<TentTextName>,
     private readonly world: TentWorld,
     private readonly readout: TentReadout,
-    sizes: TentSizes,
-    /** The grams of gas a full canister holds. */
-    private readonly canister: number,
     private readonly sink: ActionSink,
     private readonly player: ClimberId,
     /** Where the slope's picture has the player on their way through the door. */
@@ -142,17 +114,11 @@ export class TentScreen {
     private readonly openPack: () => void,
     /** Opens the devices' card, or closes it, and says whether it's open (#271). */
     private readonly devicesCard: { toggle(): void; readonly open: boolean },
-    /** Whether the screen draws the tent's inside, or lies over a 3D picture that does (#314):
-     * then it's the panel alone, over the picture of the tent the climber sits in. */
-    drawsInside = true,
   ) {
     const elements = new PageElements(window.document);
     this.screen = elements.find("#tent");
-    this.stage = elements.find("#tent .tent-stage");
-    this.picture = drawsInside ? new TentPicture(this.stage, sizes) : null;
-    if (!drawsInside) {
-      this.screen.dataset.view = "3d";
-    }
+    // A panel alone, over the 3D picture of the tent the climber sits in (#314, #337).
+    this.screen.dataset.view = "3d";
     const { document } = window;
     elements.find('#tent [data-text="title"]').textContent = texts.say("title");
     this.feel = elements.find('#tent [data-text="feel"]');
@@ -241,17 +207,6 @@ export class TentScreen {
     return !this.screen.hidden;
   }
 
-  /** Whether it hides the whole slope: open, once it has faded in, and not yet closing; never
-   * over a 3D picture, which draws the inside. */
-  get covering(): boolean {
-    return (
-      this.picture !== null &&
-      this.acts !== null &&
-      this.closing === 0 &&
-      this.shown >= TentScreen.OPENING
-    );
-  }
-
   /** Each frame, `seconds` after the last: opens once the player is in a tent, shows it, and
    * closes behind them. */
   update(seconds: number): void {
@@ -266,12 +221,8 @@ export class TentScreen {
         return;
       }
       this.acts = new DwellerActs(tent.slept?.to ?? null);
-      this.blend = new DwellerBlend();
       this.shown = 0;
       this.closing = 0;
-      this.lit = null;
-      this.stocked = "";
-      this.picture?.pitch(tent.camp === TentScreen.BASE_CAMP);
       this.screen.dataset.state = "open";
       this.screen.hidden = false;
     }
@@ -286,19 +237,13 @@ export class TentScreen {
     this.spoke = hand.spoke;
     // The chore's whole length in seconds of play, at the mountain's pace (#278).
     const pace = world.clock.secondsAStep / SimulationClock.STEP_SECONDS;
-    const acting = this.acts.advance(seconds, {
+    this.acts.advance(seconds, {
       chore: tent.chore,
       progress: tent.progress,
       lasts: pace > 0 ? tent.whole / pace : 0,
       sleptTo: tent.slept?.to ?? null,
       device: hand.device,
     });
-    this.draw(seconds, acting.act === "sleep", tent, pack);
-    if (this.picture !== null) {
-      const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
-      this.picture.pose(look, acting.act, this.elapsed, this.gust, tent.chore);
-      this.frame(this.picture, seconds, look.shift, look.lying);
-    }
     this.say(tent, pack, this.acts.asleep);
   }
 
@@ -311,13 +256,7 @@ export class TentScreen {
     }
     acts.leave();
     this.closing += seconds;
-    const acting = acts.advance(seconds, { chore: null, progress: 0, sleptTo: null, device: null });
-    this.elapsed += seconds;
-    if (this.picture !== null) {
-      const look = this.blend.next(this.pose.look(acting.act, acting.seconds), acting.act, seconds);
-      this.picture.pose(look, acting.act, this.elapsed, this.gust);
-      this.frame(this.picture, seconds, look.shift, 0);
-    }
+    acts.advance(seconds, { chore: null, progress: 0, sleptTo: null, device: null });
     if (this.screen.dataset.state !== "closing") {
       this.screen.dataset.state = "closing";
     }
@@ -326,53 +265,6 @@ export class TentScreen {
       this.acts = null;
       this.last = null;
     }
-  }
-
-  /** The light and what's in the tent, where they changed. */
-  private draw(seconds: number, asleep: boolean, tent: TentView, pack: PackView): void {
-    const { world, player, picture } = this;
-    this.elapsed += seconds;
-    const { timeOfDay } = world.clock;
-    const { weather } = world.hazards;
-    const { altitude } = world.physics.climber(player);
-    const { lit } = this;
-    const awake = !asleep;
-    if (
-      lit === null ||
-      lit.weather !== weather ||
-      lit.awake !== awake ||
-      Math.abs(lit.at - timeOfDay) >= TentScreen.LIGHT_EVERY
-    ) {
-      const atmosphere = Atmosphere.at(timeOfDay, weather, altitude);
-      picture?.light(atmosphere, awake && atmosphere.light.lamps >= TentScreen.LAMP_FROM);
-      this.gust = atmosphere.wind;
-      this.lit = { at: timeOfDay, weather, awake };
-    }
-    const stock: TentStock = {
-      water: pack.items.water,
-      bottles: world.packs.most("water"),
-      meals: tent.meals,
-      gas: tent.gas,
-      canister: this.canister,
-      oxygen: pack.items.oxygen,
-      tool: pack.items["ice-tool"] >= 1,
-      jumar: pack.items.jumar >= 1,
-      left: {
-        tool: (pack.stock?.["ice-tool"] ?? 0) >= 1,
-        jumar: (pack.stock?.jumar ?? 0) >= 1,
-      },
-      guitar: tent.guitar,
-    };
-    const key = JSON.stringify(stock);
-    if (key !== this.stocked) {
-      this.stocked = key;
-      picture?.stock(stock);
-    }
-  }
-
-  private frame(picture: TentPicture, seconds: number, shift: number, lying: number): void {
-    const { clientWidth, clientHeight } = this.stage;
-    picture.frame(clientWidth, clientHeight, picture.focus(shift, lying), seconds);
   }
 
   /** The panel's words, where they changed. */

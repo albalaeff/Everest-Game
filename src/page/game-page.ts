@@ -452,8 +452,6 @@ export class GamePage {
       new TentReadout(texts.tent, this.mountain.tents.numbers, this.mountain.tents.canister, (id) =>
         texts.camps.say(id),
       ),
-      this.mountain.tents.sizes,
-      this.mountain.tents.canister,
       sink,
       player,
       passage,
@@ -461,7 +459,6 @@ export class GamePage {
         inventory.toggle();
       },
       devices,
-      false,
     );
     const tentDoor = new TentDoorPin(
       window,
@@ -566,7 +563,6 @@ export class GamePage {
       climbInterface.update();
       inventory.update();
       tent.update(seconds);
-      scene.cover(tent.covering);
       tentDoor.update();
       devices.update(seconds);
       arrival.update(seconds);
