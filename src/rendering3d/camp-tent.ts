@@ -74,8 +74,9 @@ export class CampTent {
   readonly frame = new Matrix4();
   readonly lanternOwn: Vector3;
   readonly lantern = new Vector3();
-  /** How many triangles it has, outside and in. */
-  readonly triangles: number;
+  /** How many triangles it has outside, and inside: its inside is drawn only while it's the
+   * player's tent and they're at its door or in it. */
+  readonly triangles: { readonly outside: number; readonly inside: number };
   /** The stones its guy lines are tied to and that weigh its valance down, on Base Camp's
    * rubble: drawn in code here unless the camps draw them from photographs (`Models`). */
   readonly stones: readonly Stone[];
@@ -155,14 +156,18 @@ export class CampTent {
     this.inside.visible = false;
     this.group.add(this.inside);
     this.group.updateMatrixWorld(true);
-    let triangles = 0;
-    this.group.traverse((object) => {
-      if (object instanceof Mesh) {
-        const geometry = object.geometry as BufferGeometry;
-        triangles += (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
-      }
-    });
-    this.triangles = triangles;
+    const count = (group: Group): number => {
+      let triangles = 0;
+      group.traverse((object) => {
+        if (object instanceof Mesh) {
+          const geometry = object.geometry as BufferGeometry;
+          triangles += (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
+        }
+      });
+      return triangles;
+    };
+    const inside = count(this.inside);
+    this.triangles = { outside: count(this.group) - inside, inside };
     this.update(0, 0, false, 0);
   }
 
