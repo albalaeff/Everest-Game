@@ -495,6 +495,10 @@ export class GamePage {
       (camp, index) => (drawn ? scene.tentOnScreen(camp, index) : null),
       passage,
     );
+    // In 3D the device shown is held up in the climber's own hand, its screen over its glass (#326).
+    if (icefall !== null) {
+      devices.heldIn(icefall);
+    }
     devices.whenOpened(() => {
       inventory.close();
     });

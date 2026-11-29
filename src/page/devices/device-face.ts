@@ -23,6 +23,9 @@ export abstract class DeviceFace {
    * The screen's numbers, not the mountain's (docs/guidelines.md). */
   private static readonly LIGHT_SECONDS = 8;
   private static readonly NIGHT = 0.62;
+  /** How many of the page's pixels a millimetre of the drawing is, laid over its 3D model
+   * (#326): about as many as the model's are on the screen, so the screen's words are sharp. */
+  private static readonly PIXELS_A_MILLIMETRE = 3;
 
   protected readonly body: HTMLElement;
   protected readonly screen: HTMLElement;
@@ -63,6 +66,32 @@ export abstract class DeviceFace {
     if (this.longTimer !== null) {
       this.up(this.longTimer.name);
     }
+  }
+
+  /** The caps held down, as a finger holds them. */
+  get capsHeld(): readonly string[] {
+    return [...this.held];
+  }
+
+  /** The screen and the buttons laid over the device's 3D model in the hand (#326): `matrix`
+   * takes the drawing's view, in its millimetres, to the page's pixels, as CSS's `matrix3d`
+   * does; none hides them, the device not out yet. */
+  placeOver(matrix: readonly number[] | null): void {
+    if (matrix === null) {
+      DeviceFace.mark(this.body, "placed", "no");
+      return;
+    }
+    const scale = DeviceFace.PIXELS_A_MILLIMETRE;
+    const { view } = this.drawing;
+    const width = `${(view.width * scale).toFixed(1)}px`;
+    if (this.body.style.width !== width) {
+      this.body.style.width = width;
+      this.body.style.height = `${(view.height * scale).toFixed(1)}px`;
+    }
+    // The body's pixels into the drawing's millimetres, then on into the page's.
+    const numbers = matrix.map((value, index) => (index < 8 ? value / scale : value));
+    this.body.style.transform = `matrix3d(${numbers.map((value) => value.toPrecision(9)).join(",")})`;
+    DeviceFace.mark(this.body, "placed", "yes");
   }
 
   /** Lights the screen, as a press does: the device coming out of the pocket, say. */
