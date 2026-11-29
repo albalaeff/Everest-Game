@@ -7,6 +7,7 @@ import type {
   Legs,
   Moment,
   Rule,
+  Tool,
 } from "../simulation";
 import { Climber } from "./climber";
 import type { ClimberSave, ClimberView, Gear, Kit, KitsSpent } from "./climber";
@@ -344,6 +345,13 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
    * take. At an anchor two ropes share, the one that goes on the way they face (#305). */
   ropeWithin(id: ClimberId): string | null {
     return this.climberFor(id).ropeInReach(this.loaded)?.rope.id ?? null;
+  }
+
+  /** How a pick a climber swung now at a point of the slope would bite, without swinging it
+   * (#344): soundly, poorly, or not at all; the crampons' step down from a lip, soundly. What
+   * the 3D picture's mark shows, in training, where the next pick would go. */
+  pickBite(id: ClimberId, swing: Pick<Tool, "tool" | "x" | "y">): "sound" | "poor" | null {
+    return this.climberFor(id).bite(swing, this.loaded);
   }
 
   /** Where a climber hanging on their rope would be brought back onto their feet: their way

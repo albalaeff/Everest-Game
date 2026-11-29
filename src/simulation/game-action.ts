@@ -56,12 +56,22 @@ export interface Haul extends ClimberAction {
   readonly held: boolean;
 }
 
-/** Places the ice axe or the crampons at a point on the slope, in metres. */
+/** A climber's hand. */
+export type Hand = "left" | "right";
+
+/**
+ * Places the ice axe or the crampons at a point on the slope, in metres. The pick goes in with
+ * the tool in `hand` (#344): it comes out of the ice, if it's in, and goes in at the point, the
+ * other hand's pick staying in, and on the axe alone the axe goes into that hand; the crampons'
+ * step down plants the axe over the lip with it. With no hand, the tool in the hand whose pick
+ * they don't hang from, so the tools take turns, the first in the right.
+ */
 export interface Tool extends ClimberAction {
   readonly kind: "tool";
   readonly tool: "ice-axe" | "crampons";
   readonly x: number;
   readonly y: number;
+  readonly hand?: Hand;
 }
 
 /** In a camp: takes one of an item from its store into the pack, or leaves one there: a jumar, a

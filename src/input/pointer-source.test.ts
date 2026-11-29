@@ -146,17 +146,20 @@ describe("PointerSource", () => {
     surface.click(200, 130);
 
     expect(heard.actions).toEqual([
-      { kind: "tool", climber: "anna", tool: "ice-axe", x: -1.2, y: 0.5 },
+      { kind: "tool", climber: "anna", tool: "ice-axe", x: -1.2, y: 0.5, hand: "left" },
     ]);
     expect(joystick.shownAt).toBeUndefined();
   });
 
-  it("takes only the left mouse button", () => {
+  it("swings the left hand's tool at the mouse's left button, the right's at its right, and nothing at another (#344)", () => {
     const { heard, surface } = phone();
 
     surface.click(400, 130, 2);
+    surface.click(400, 130, 1);
 
-    expect(heard.actions).toEqual([]);
+    expect(heard.actions).toEqual([
+      { kind: "tool", climber: "anna", tool: "ice-axe", x: 0.8, y: 0.5, hand: "right" },
+    ]);
   });
 
   it("stops the climber when the phone takes the touch away, and uses no tool", () => {

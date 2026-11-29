@@ -151,13 +151,18 @@ function playedOnAGamepad(): HeardActions {
   return heard;
 }
 
+/** The climb as the mouse plays it: its left button swings the tool in the left hand (#344). */
+const BY_THE_MOUSE = THE_CLIMB.map((action) =>
+  action.kind === "tool" ? { ...action, hand: "left" } : action,
+);
+
 describe("Every device", () => {
-  it("plays the whole climb by keys and the mouse", () => {
-    expect(playedOnAPc().actions).toEqual(THE_CLIMB);
+  it("plays the whole climb by keys and the mouse, whose button names the hand that swings", () => {
+    expect(playedOnAPc().actions).toEqual(BY_THE_MOUSE);
   });
 
-  it("plays the same climb by touch: the simulation can't tell them apart", () => {
-    expect(playedOnAPhone().actions).toEqual(playedOnAPc().actions);
+  it("plays the same climb by touch, the tools taking turns where the mouse names a hand", () => {
+    expect(playedOnAPhone().actions).toEqual(THE_CLIMB);
   });
 
   it("plays the same climb on a gamepad, which can only place tools just ahead", () => {

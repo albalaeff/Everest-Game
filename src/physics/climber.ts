@@ -1,5 +1,5 @@
 import { SimulationClock } from "../simulation";
-import type { ClimberId, GameAction, Moment, Tool, Walk } from "../simulation";
+import type { ClimberId, GameAction, Hand, Moment, Tool, Walk } from "../simulation";
 import type { Face } from "./faces";
 import { Injuries } from "./injuries";
 import type { AidSeconds, Injury } from "./injuries";
@@ -110,9 +110,11 @@ export interface ClimberView {
   readonly hauling: boolean;
   readonly haulHeld: boolean;
   /** Whether they're on the ice, on their tools and front points; where each pick in the ice
-   * is, the highest first; and whether the highest bites poorly. */
+   * is, the one they hang from first, and whose hand's tool each is (#344); and whether the one
+   * they hang from bites poorly. */
   readonly onIce: boolean;
   readonly picks: readonly Point[];
+  readonly pickHands: readonly Hand[];
   readonly pickPoor: boolean;
   /** Whether they're lowering themselves down a face of ice on the fixed rope that runs down it. */
   readonly lowering: boolean;
@@ -174,10 +176,12 @@ type FromSave = {
 };
 
 /** A climber on the ice, as saves keep them: a length along the ground on their face, where each
- * pick is along it, and whether the highest bites poorly. */
+ * pick is along it and whose hand's tool it is, and whether the one they hang from bites poorly.
+ * The hands are missing from the saves of builds before them (#344). */
 type OnIceSave = {
   readonly at: number;
   readonly picks: readonly number[];
+  readonly hands?: readonly Hand[];
   readonly poor: boolean;
 };
 
@@ -368,36 +372,72 @@ class OnLadder {
   }
 }
 
+/** A pick in the ice: where it is along the ground, and whose hand's tool it is (#344). */
+type InIce = { readonly along: number; readonly hand: Hand };
+
 /**
  * A climber on the ice: on a face too steep to walk, on their front points, hanging from the pick
  * they swung in last. Their feet go up until that pick is at their shoulder and down until their
- * arm is straight; to go further they swing the next one in. With two tools the pick before stays
- * in the ice while the next goes in; on the axe alone, there's a moment with none.
+ * arm is straight; to go further they swing the next one in. With two tools the other hand's pick
+ * stays in the ice while the next goes in, if they take the tools in turns; on the axe alone,
+ * there's a moment with none.
  */
 class OnIce {
   constructor(
     readonly face: Face,
-    /** Where each pick in the ice is, along the ground: the one they hang from first. */
-    public picks: readonly number[],
+    /** The picks in the ice, a hand's at most each: the one they hang from first. */
+    public picks: readonly InIce[],
     /** Whether the pick they hang from bites poorly: swung at full stretch, or into brittle ice. */
     public poor: boolean,
   ) {}
 
+  /** A save's picks, each with its hand: one from before the hands has the right's first. */
   static load(save: OnIceSave, slope: Slope): OnIce | null {
     const face = slope.faces.at(save.at);
-    return face === null ? null : new OnIce(face, save.picks, save.poor);
+    const picks = save.picks.map((along, index): InIce => ({
+      along,
+      hand: save.hands?.[index] ?? (index === 0 ? "right" : "left"),
+    }));
+    return face === null ? null : new OnIce(face, picks, save.poor);
   }
 
   save(): OnIceSave {
     const { face, picks, poor } = this;
-    return { at: (face.from + face.to) / 2, picks, poor };
+    return {
+      at: (face.from + face.to) / 2,
+      picks: picks.map(({ along }) => along),
+      hands: picks.map(({ hand }) => hand),
+      poor,
+    };
   }
 
   /** The pick they hang from, along the ground. */
   get hold(): number {
-    return this.picks[0] ?? this.face.top;
+    return this.picks[0]?.along ?? this.face.top;
+  }
+
+  /** The hand whose tool goes next, taking them in turns: the one they don't hang from. */
+  get free(): Hand {
+    return this.picks[0]?.hand === "left" ? "right" : "left";
   }
 }
+
+/**
+ * What a swing does, judged on the climber as they are (`Climber.judgeSwing`): the crampons'
+ * step down from the lip they stand at onto its face, the axe planted over the lip; the first
+ * pick into a face, from their feet or from a hang against it, after which they stand on its ice
+ * (`stand`, along the ground, from a hang); or the next pick into the face they're on.
+ */
+type Swung =
+  | { readonly kind: "step-down"; readonly face: Face; readonly lip: number }
+  | {
+      readonly kind: "first";
+      readonly face: Face;
+      readonly along: number;
+      readonly poor: boolean;
+      readonly stand: number | null;
+    }
+  | { readonly kind: "next"; readonly along: number; readonly poor: boolean };
 
 /**
  * A climber lowering themselves down a face of ice on the fixed rope that runs down it, as on the
@@ -593,8 +633,8 @@ export class Climber {
 
   /** Whether they hauled a partner in the last step. */
   private pulling = false;
-  /** Where the player pointed a tool in this step, until the step takes it. */
-  private swing: Pick<Tool, "tool" | "x" | "y"> | null = null;
+  /** Where the player pointed a tool in this step, and with which hand, until the step takes it. */
+  private swing: Pick<Tool, "tool" | "x" | "y" | "hand"> | null = null;
   /** The cowstails whose carabiners are going onto a rope, in turn, the first being clipped now
    * (#197); the chance a second they had of slipping standing still in the last step; and whether
    * they took a step in it. */
@@ -860,7 +900,8 @@ export class Climber {
       hauling: this.pulling,
       haulHeld: this.haulHeld,
       onIce: this.onIce !== null,
-      picks: this.onIce?.picks.map((along) => slope.terrain.point(along)) ?? [],
+      picks: this.onIce?.picks.map(({ along }) => slope.terrain.point(along)) ?? [],
+      pickHands: this.onIce?.picks.map(({ hand }) => hand) ?? [],
       pickPoor: this.onIce?.poor ?? false,
       // Down a rescue line or back up it, they go as down a fixed rope: held by it, on the ice.
       lowering: this.lowering !== null || (this.onLine !== null && !down),
@@ -974,7 +1015,8 @@ export class Climber {
       this.refitting = slope.settings.footing.crampon.refit;
     } else {
       // A pick swung into the ice, or the front points kicked into it: the step takes it.
-      this.swing = { tool: action.tool, x: action.x, y: action.y };
+      const { tool, x, y, hand } = action;
+      this.swing = hand === undefined ? { tool, x, y } : { tool, x, y, hand };
     }
   }
 
@@ -2285,16 +2327,88 @@ export class Climber {
   }
 
   /**
-   * A tool pointed at the ice. The ice axe: on the ice already, the next pick, swung in where it
-   * was pointed if their arm reaches it, between the height of their shoulder and full stretch
-   * above their feet, or over the lip of their face; standing at a face's foot, on a ledge of it,
-   * or hanging against it on their rope, the first pick, and they're on the ice, but never once
-   * they stand on its lip. The crampons,
-   * pointed down a face from its lip: they turn to face the ice, the axe planted over the lip, and
-   * step down onto it. A pick swung at full stretch, or into brittle ice, bites poorly. On the axe
-   * alone there's a moment with no pick in the ice as it swings, and now and then that's a fall.
+   * A tool pointed at the ice, with the hand that swings it (#344). The ice axe: on the ice
+   * already, the next pick, swung in where it was pointed if their arm reaches it, between the
+   * height of their shoulder and full stretch above their feet, or over the lip of their face;
+   * standing at a face's foot, on a ledge of it, or hanging against it on their rope, the first
+   * pick, and they're on the ice, but never once they stand on its lip. The crampons, pointed down
+   * a face from its lip: they turn to face the ice, the axe planted over the lip, and step down
+   * onto it. A pick swung at full stretch, or into brittle ice, bites poorly. The hand's tool comes
+   * out of the ice and goes in where it's swung, and the other hand's pick stays in; a swing with
+   * no other pick in the ice, the axe alone's or a tool's swung out of turn, leaves them on their
+   * front points as it swings, and now and then that's a fall.
    */
-  private place(swing: Pick<Tool, "tool" | "x" | "y">, slope: Slope, moment: Moment): void {
+  private place(
+    swing: Pick<Tool, "tool" | "x" | "y" | "hand">,
+    slope: Slope,
+    moment: Moment,
+  ): void {
+    const swung = this.judgeSwing(swing, slope);
+    if (swung === null) {
+      return;
+    }
+    const hand = swing.hand ?? this.onIce?.free ?? "right";
+    if (swung.kind === "step-down") {
+      this.along = swung.face.top;
+      this.onIce = new OnIce(swung.face, [{ along: swung.lip, hand }], false);
+      return;
+    }
+    const pick: InIce = { along: swung.along, hand };
+    if (swung.kind === "first") {
+      if (this.falling !== null && swung.stand !== null) {
+        this.stand(this.falling, swung.stand);
+      }
+      this.onIce = new OnIce(swung.face, [pick], swung.poor);
+      return;
+    }
+    const { onIce } = this;
+    if (onIce === null) {
+      return;
+    }
+    // The other hand's pick stays in the ice: on the axe alone there's none.
+    const kept = this.gear.tools < 2 ? [] : onIce.picks.filter((held) => held.hand !== hand);
+    if (kept.length === 0) {
+      const sure = this.sure(slope);
+      const chance = sure > 0 ? slope.settings.iceClimb.swingSlip / sure : 1;
+      if (moment.random.chance(Math.min(1, chance))) {
+        this.fall(slope, Climber.DOWN, 0, moment.step);
+        return;
+      }
+    }
+    onIce.picks = [pick, ...kept];
+    onIce.poor = swung.poor;
+  }
+
+  /**
+   * How a pick swung now at a point would bite, judged as the step will judge it, without swinging
+   * it (#344): soundly, poorly (at full stretch, or into brittle ice), or not at all: out of their
+   * reach, off the ice, with no tool, or no hand to swing it. The crampons' step down from a lip
+   * onto its face bites soundly. A swing's chance of coming off is the step's own.
+   */
+  bite(swing: Pick<Tool, "tool" | "x" | "y">, slope: Slope): "sound" | "poor" | null {
+    const sliding = this.falling !== null && this.falling.grounded && !this.hangs(slope);
+    const refits =
+      swing.tool === "crampons" &&
+      this.cramponLoose &&
+      this.falling === null &&
+      this.onLadder === null &&
+      this.onIce === null &&
+      this.lowering === null &&
+      this.onLine === null &&
+      this.refitting <= 0;
+    const helpless = this.killed || this.sheltered || this.down || this.carrier !== null;
+    if (helpless || this.injuries.noGrip || sliding || refits) {
+      return null;
+    }
+    const swung = this.judgeSwing(swing, slope);
+    if (swung === null) {
+      return null;
+    }
+    return swung.kind !== "step-down" && swung.poor ? "poor" : "sound";
+  }
+
+  /** What a swing does now (`Swung`), or nothing: `place`'s rules, all but its chance. */
+  private judgeSwing(swing: Pick<Tool, "tool" | "x" | "y">, slope: Slope): Swung | null {
     if (
       this.gear.tools <= 0 ||
       this.onLadder !== null ||
@@ -2303,21 +2417,19 @@ export class Climber {
       this.down ||
       this.refitting > 0
     ) {
-      return;
+      return null;
     }
     const { terrain, settings } = slope;
-    const ice = settings.iceClimb;
     const surface = terrain.nearest(swing);
-    if (Climber.distance(surface, swing) > ice.snap) {
-      return;
+    if (Climber.distance(surface, swing) > settings.iceClimb.snap) {
+      return null;
     }
     if (swing.tool === "crampons") {
-      this.stepDown(surface.along, slope);
-      return;
+      return this.stepDown(surface.along, slope);
     }
     const found = slope.faceFor(surface.along);
     if (found === null) {
-      return;
+      return null;
     }
     const { falling, onIce } = this;
     if (falling !== null) {
@@ -2326,38 +2438,24 @@ export class Climber {
       const near = Climber.distance(body, falling.body) <= settings.axeReach;
       const still = this.hangs(slope) || falling.grounded;
       if (!near || !still || !this.reaches(found, surface, body, body.y, slope)) {
-        return;
+        return null;
       }
-      this.stand(falling, body.along);
-      this.onIce = new OnIce(found.face, [surface.along], this.bitesPoorly(surface, body.y, slope));
-      return;
+      const poor = this.bitesPoorly(surface, body.y, slope);
+      return { kind: "first", face: found.face, along: surface.along, poor, stand: body.along };
     }
     if (onIce === null && this.along === found.face.top) {
       // On their feet on its lip, they're up it: down it is the crampons', kicked in below them.
-      return;
+      return null;
     }
     const feet = terrain.point(this.along);
     if (!this.reaches(found, surface, { along: this.along }, feet.y, slope)) {
-      return;
+      return null;
     }
+    const poor = this.bitesPoorly(surface, feet.y, slope);
     if (onIce === null) {
-      this.onIce = new OnIce(found.face, [surface.along], this.bitesPoorly(surface, feet.y, slope));
-      return;
+      return { kind: "first", face: found.face, along: surface.along, poor, stand: null };
     }
-    if (found.face !== onIce.face) {
-      return;
-    }
-    if (this.gear.tools < 2) {
-      // The axe alone: out of the ice as it swings, on the front points.
-      const sure = this.sure(slope);
-      const chance = sure > 0 ? ice.swingSlip / sure : 1;
-      if (moment.random.chance(Math.min(1, chance))) {
-        this.fall(slope, Climber.DOWN, 0, moment.step);
-        return;
-      }
-    }
-    onIce.picks = this.gear.tools < 2 ? [surface.along] : [surface.along, onIce.hold];
-    onIce.poor = this.bitesPoorly(surface, feet.y, slope);
+    return found.face === onIce.face ? { kind: "next", along: surface.along, poor } : null;
   }
 
   /** Whether a climber whose feet are at `feet`, `height` high, reaches a pick's place on a
@@ -2389,22 +2487,21 @@ export class Climber {
 
   /** From a face's lip, down onto it: pointed at the face below their feet, they turn to face the
    * ice, plant the axe over the lip and step down onto their front points. */
-  private stepDown(pointed: number, slope: Slope): void {
+  private stepDown(pointed: number, slope: Slope): Swung | null {
     if (this.falling !== null || this.onIce !== null || this.lowering !== null) {
-      return;
+      return null;
     }
     const face = slope.faces.below(this.along, Climber.AT_LIP);
     if (face === null || slope.faces.at(pointed) !== face) {
-      return;
+      return null;
     }
     const { terrain, settings } = slope;
     const planted = face.top + face.up * settings.iceClimb.overLip;
     const lip = Math.min(Math.max(planted, 0), terrain.length);
     if (!this.ropesLet(terrain.point(face.top), slope)) {
-      return;
+      return null;
     }
-    this.along = face.top;
-    this.onIce = new OnIce(face, [lip], false);
+    return { kind: "step-down", face, lip };
   }
 
   /**

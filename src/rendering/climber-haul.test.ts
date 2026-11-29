@@ -77,6 +77,7 @@ const casualty = (hauled: boolean, at: Point): ClimberView => ({
   haulHeld: false,
   onIce: false,
   picks: [],
+  pickHands: [],
   pickPoor: false,
   lowering: false,
   gear: { jumar: true, tools: 1 },

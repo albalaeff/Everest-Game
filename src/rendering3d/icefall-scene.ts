@@ -4,7 +4,7 @@ import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
 import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { DeviceKind, SkyTurn } from "../simulation";
+import type { DeviceKind, SkyTurn, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
 import { Climbers } from "./climbers";
@@ -20,6 +20,7 @@ import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
+import { IceAim } from "./ice-aim";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RouteKit } from "./route-kit";
@@ -48,13 +49,10 @@ import { ValleyWalls } from "./valley-walls";
 export class IcefallScene {
   /** The level's own seed: the same Icefall on every climb, as a place is. */
   private static readonly LEVEL_SEED = 311;
-  /** A climber's reach with a tool, in metres: how far ahead of their feet the ice is swung at,
-   * how low the head tips before the hand goes to the crampons, in radians, and how high over
-   * the feet a pick goes in, from the shoulder to a full stretch (`technique.pick-lock-off`,
-   * `technique.pick-reach`: a little inside both, so a swing where they look always reaches). */
-  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, SHOULDER: 1.45, STRETCH: 2.15 };
-  /** How high a climber's eyes are over their feet, standing, in metres. */
-  private static readonly EYES = 1.62;
+  /** A climber's reach with a tool: how far ahead of their feet, in metres, the crampons go in,
+   * looking down at their boots, and how low the head tips, in radians, before the hand goes to
+   * them; and how far past a face's lip a pick is planted to top out over it, as Pemba's is. */
+  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, OVER_LIP: 0.3 };
   /** How wide the climber sees, in degrees up and down. */
   private static readonly FIELD_OF_VIEW = 68;
   /** How dark it has to be for a tent's lantern to be on, as the headlamps' share, the 2D
@@ -73,6 +71,8 @@ export class IcefallScene {
   private readonly light = new SceneLight();
   private readonly trail: Trail;
   private readonly eye = new Vector3();
+  /** Where the player's eyes are as they aim a tool. */
+  private readonly aimed = new Vector3();
   private renderer: WebGLRenderer | null = null;
   private shadows: SunShadows | null = null;
   private sky: SkyDome | null = null;
@@ -265,19 +265,41 @@ export class IcefallScene {
     return this.climbers?.playerWay ?? 1;
   }
 
-  /** The tool the player's hand goes to where they look, and the point of the physics' plane it
-   * goes to: looking down at their boots, the crampons, at the ice under their toes; otherwise
-   * the ice axe, into the ice an arm's length ahead, as high as they look, between the shoulder
-   * and a full stretch. */
-  aim(): { readonly tool: "ice-axe" | "crampons"; readonly x: number; readonly y: number } {
-    const { x, y } = this.world.physics.climber(this.world.player);
-    const { AHEAD, FEET, SHOULDER, STRETCH } = IcefallScene.ARM;
-    const ahead = x + this.way * AHEAD;
-    if (this.look.pitch < FEET) {
-      return { tool: "crampons", x: ahead, y: y - 2 * AHEAD };
+  /**
+   * The tool the player's hand goes to where they look, and the point of the physics' plane it
+   * goes to (#344): looking down at their boots, on their feet, the crampons, at the ice under
+   * their toes; otherwise the ice axe, into the ground where their look meets it within an arm's
+   * reach with a tool (`IceAim`), or over the lip of the face at hand where the look goes over
+   * it, as a pick is planted to top out; none where the look meets nothing so near. Whether the
+   * pick goes in there, and how it bites, is the physics' to say.
+   */
+  aim(): Pick<Tool, "tool" | "x" | "y"> | null {
+    const { physics, player } = this.world;
+    const { climbers } = this;
+    if (climbers === null) {
+      return null;
     }
-    const high = IcefallScene.EYES + 3 * AHEAD * Math.tan(this.look.pitch);
-    return { tool: "ice-axe", x: ahead, y: y + Math.min(Math.max(high, SHOULDER), STRETCH) };
+    const view = physics.climber(player);
+    const { AHEAD, FEET, OVER_LIP } = IcefallScene.ARM;
+    if (!view.onIce && this.look.pitch < FEET) {
+      return { tool: "crampons", x: view.x + this.way * AHEAD, y: view.y - 2 * AHEAD };
+    }
+    const along = physics.along(player);
+    const eyes = climbers.eyes(this.look.yaw, this.look.pitch, this.aimed);
+    const eye = { x: -eyes.z, y: eyes.y };
+    const { yaw, pitch } = this.look;
+    const look = { x: Math.cos(yaw) * Math.cos(pitch), y: Math.sin(pitch) };
+    const aim = new IceAim(physics.terrain);
+    const hit = aim.gaze(along, eye, look);
+    if (hit !== null) {
+      return { tool: "ice-axe", x: hit.x, y: hit.y };
+    }
+    const face = physics.face(along);
+    if (face === null || !aim.over(eye, look, physics.terrain.point(face.top))) {
+      return null;
+    }
+    const beyond = physics.terrain.point(face.top + Math.sign(face.top - face.foot) * OVER_LIP);
+    return { tool: "ice-axe", x: beyond.x, y: beyond.y };
   }
 
   /** Where the face of the device in the player's hand is on the screen (#326): the matrix from

@@ -30,6 +30,7 @@ const at = (over: Partial<ClimberView> = {}): ClimberView => ({
   haulHeld: false,
   onIce: false,
   picks: [],
+  pickHands: [],
   pickPoor: false,
   lowering: false,
   gear: { jumar: true, tools: 1 },

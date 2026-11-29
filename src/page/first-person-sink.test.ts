@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PlayerAction } from "../input/player-action";
-import type { Walk } from "../simulation";
+import type { Tool, Walk } from "../simulation";
 import { FirstPersonSink } from "./first-person-sink";
 
 /** What the game was sent, in order. */
@@ -34,10 +34,13 @@ function sink(): {
   readonly heard: Heard;
   readonly steering: SetSteering;
   readonly turned: number[];
+  /** Where the climber looks from now on: at the ice, or at nothing in reach. */
+  readonly aimAt: (aimed: Pick<Tool, "tool" | "x" | "y"> | null) => void;
 } {
   const heard = new Heard();
   const steering = new SetSteering();
   const turned: number[] = [];
+  let aimed: Pick<Tool, "tool" | "x" | "y"> | null = { tool: "ice-axe", x: 12.3, y: 5.5 };
   const view = {
     way: 1 as const,
     look: {
@@ -45,13 +48,16 @@ function sink(): {
         turned.push(left);
       },
     },
-    aim: () => ({ tool: "ice-axe" as const, x: 12.3, y: 5.5 }),
+    aim: () => aimed,
   };
   return {
     first: new FirstPersonSink(heard, steering, "player", () => 1, view),
     heard,
     steering,
     turned,
+    aimAt: (next): void => {
+      aimed = next;
+    },
   };
 }
 
@@ -119,6 +125,21 @@ describe("the player's pushes in first person", () => {
     expect(heard.actions).toEqual([
       { kind: "tool", climber: "player", tool: "ice-axe", x: 12.3, y: 5.5 },
     ]);
+  });
+
+  it("swings it with the hand the mouse's button named (#344)", () => {
+    const { first, heard } = sink();
+    first.send({ kind: "tool", climber: "player", tool: "ice-axe", x: -40, y: 900, hand: "right" });
+    expect(heard.actions).toEqual([
+      { kind: "tool", climber: "player", tool: "ice-axe", x: 12.3, y: 5.5, hand: "right" },
+    ]);
+  });
+
+  it("swings nothing while the climber looks at nothing in reach", () => {
+    const { first, heard, aimAt } = sink();
+    aimAt(null);
+    first.send({ kind: "tool", climber: "player", tool: "ice-axe", x: 1, y: 2, hand: "left" });
+    expect(heard.actions).toEqual([]);
   });
 
   it("passes everything else on as it is", () => {
