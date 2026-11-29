@@ -35,7 +35,8 @@ export class RadioModel extends DeviceModel {
   };
 
   /** Held below its screen, the index finger round its left side on the push-to-talk, the
-   * thumb up its right edge: it has no button the thumb presses. */
+   * thumb across the speaker's grille above the screen, where a relaxed thumb lies: it has no
+   * button the thumb presses. */
   override readonly grip: Grip = {
     width: 0.055,
     height: 0.13,
