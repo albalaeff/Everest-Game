@@ -11,10 +11,13 @@ const KINDS = [
   "skin",
   "rubber",
   "rope",
+  "cordura",
+  "leather",
 ] as const;
 
 /** What a surface is made of, for the light: a down suit's nylon, a softshell's cloth, webbing,
- * a helmet's plastic, steel, a lens, skin, a sole's rubber, a rope. */
+ * a helmet's plastic, steel, a lens, skin, a sole's rubber, a rope, a pack's cordura, a glove's
+ * leather. */
 export type Kind = (typeof KINDS)[number];
 
 /** How a surface looks: its colour and what it's made of. */

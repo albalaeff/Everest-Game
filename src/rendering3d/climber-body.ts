@@ -397,7 +397,7 @@ export class ClimberBody {
       // The glove: its gauntlet over the cuff, the hand, four fingers bent to grip and the
       // thumb, the palm's leather. The palm faces the body.
       const glove: Look = { colour: outfit.gloves, kind: "softshell" };
-      const palm: Look = { colour: 0x3a2b22, kind: "rubber" };
+      const palm: Look = { colour: 0x3a2b22, kind: "leather" };
       const turn = rig.turns[hand];
       const gloved = sculpt
         .part(left ? "gloveL" : "gloveR", 0.012)
@@ -542,9 +542,9 @@ export class ClimberBody {
     // The pack, its lid and pocket, the padded back, the straps round it; a Sherpa's is a tall
     // load with a rope coiled on top.
     const P = B.pack;
-    const packLook: Look = { colour: outfit.pack, kind: "softshell" };
-    const trimLook: Look = { colour: outfit.packTrim, kind: "softshell" };
-    const pocket: Look = { colour: ClimberBody.darker(outfit.pack, 0.78), kind: "softshell" };
+    const packLook: Look = { colour: outfit.pack, kind: "cordura" };
+    const trimLook: Look = { colour: outfit.packTrim, kind: "cordura" };
+    const pocket: Look = { colour: ClimberBody.darker(outfit.pack, 0.78), kind: "cordura" };
     const pack = sculpt.part("pack", 0.02);
     const back = outfit.load ? 0.43 : 0.39;
     if (outfit.load) {

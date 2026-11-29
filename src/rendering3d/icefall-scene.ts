@@ -7,6 +7,7 @@ import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { SkyTurn } from "../simulation";
 import { Climbers } from "./climbers";
+import { ClothMaps } from "./cloth-maps";
 import { FirstPersonLook } from "./first-person-look";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
@@ -286,6 +287,11 @@ export class IcefallScene {
       console.warn("3D: the climbers' heads didn't load", error);
       return null;
     });
+    // Their clothes' scanned cloth; without it, plain.
+    const clothing = ClothMaps.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' cloth didn't load", error);
+      return ClothMaps.plain();
+    });
     const { physics, parts } = this.world;
     const baker = new TextureBaker(renderer);
     const textures = {
@@ -294,7 +300,6 @@ export class IcefallScene {
       stone: baker.bake(TextureBaker.STONE),
       tracks: baker.bake(TextureBaker.TRACKS, 512),
       fabric: baker.bake(TextureBaker.FABRIC, 512),
-      weave: baker.bake(TextureBaker.WEAVE, 1024),
     };
     const shape = new GlacierShape(
       physics.terrain,
@@ -328,7 +333,7 @@ export class IcefallScene {
       this.trail,
       this.kit,
       cloth,
-      new FigureMaterial(this.light, textures.fabric, textures.weave),
+      new FigureMaterial(this.light, textures.fabric, await clothing),
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
         sherpa:
