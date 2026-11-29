@@ -44,7 +44,7 @@ export class RadioModel extends DeviceModel {
     knuckle: new Vector3(0.002, 0.024, 0),
     knuckles: new Vector3(0.12, -1, 0),
     elbow: new Vector3(0.42, -0.62, 0.66),
-    thumbRest: new Vector3(0.027, -0.022, 0.021),
+    thumbRest: new Vector3(0.012, 0.045, 0.021),
     thumbed: [],
   };
 
