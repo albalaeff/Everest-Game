@@ -62,15 +62,22 @@ export class Camps {
     metal: Material,
     /** How high the ground is at a point of the world. */
     ground: (x: number, z: number) => number,
-    /** The models that loaded: the rocks round Base Camp's tents. */
+    /** The models that loaded: the rocks round Base Camp's tents, the pack in each tent. */
     models: Models,
   ) {
     const tentCloth = new TentCloth(form);
     const poles = tentCloth.poleShade();
     const glow = new GlowMaterial(light, 1.6);
     const rocks = models.of(Models.ROCKS);
+    const pack = models.model(Models.PACK.name);
     this.own = pitch.tents.map((pitched) => {
-      const kit = new TentKit(form, { cloth, metal, glow }, light, pitched.camp === "base-camp");
+      const kit = new TentKit(
+        form,
+        { cloth, metal, glow },
+        light,
+        pitched.camp === "base-camp",
+        pack,
+      );
       const tent = new CampTent(
         pitched,
         form,
@@ -93,7 +100,9 @@ export class Camps {
       this.group.add(tent.group);
       return { tent, kit };
     });
-    let triangles = this.own.reduce((sum, { tent }) => sum + tent.triangles, 0);
+    // The tents' outsides, and one inside, the most: only the player's tent shows its inside.
+    let triangles = this.own.reduce((sum, { tent }) => sum + tent.triangles.outside, 0);
+    triangles += Math.max(0, ...this.own.map(({ tent }) => tent.triangles.inside));
     triangles += this.rocks(rocks);
     const dome = new BigDome(sizes.dome.width, sizes.dome.height);
     if (pitch.dome !== null) {

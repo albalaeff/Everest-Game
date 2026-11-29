@@ -148,7 +148,10 @@ export class IcefallScene {
     });
     this.look.listen(renderer.domElement, window.document);
     // The places' models are fetched while the level is made, as the climbers' are.
-    await this.build(renderer, Models.load(import.meta.env.BASE_URL, Models.ROCKS, this.light));
+    await this.build(
+      renderer,
+      Models.load(import.meta.env.BASE_URL, [...Models.ROCKS, Models.PACK], this.light),
+    );
     this.look.face(this.trail.heading(this.world.physics.climber(this.world.player).x));
     return true;
   }
