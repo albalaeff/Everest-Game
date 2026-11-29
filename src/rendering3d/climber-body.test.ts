@@ -1,9 +1,15 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { Vector3 } from "three";
 import type { BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 
 import { ClimberBody } from "./climber-body";
 import { ClimberRig } from "./climber-rig";
+import { GearModels } from "./gear-models";
+import { HeadModel } from "./head-model";
+import { Sculpt } from "./sculpt";
 
 const { BONES } = ClimberRig;
 const RIGHT: readonly number[] = [
@@ -101,6 +107,64 @@ describe("a climber sculpted in their kit", () => {
       expect(Math.min(...soles)).toBeLessThan(0.01);
       expect(Math.max(...heights)).toBeGreaterThan(1.76);
       expect(Math.max(...heights)).toBeLessThan(1.95);
+    },
+    SCULPTING,
+  );
+
+  it(
+    "wears real gear: a helmet over the head, goggles before the eyes, crampons, an axe",
+    () => {
+      const file = readFileSync(fileURLToPath(new URL("./gear/gear.bin", import.meta.url)));
+      const gear = GearModels.parse(
+        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+      );
+      const fit = HeadModel.FITS[HeadModel.CLIMBER] ?? null;
+      const rest = ClimberRig.rest();
+      const { head } = ClimberRig.BONES;
+      const top = new Vector3();
+      rest.from(head, 0, fit?.max[1] ?? 0, 0, top);
+      const eyes = [-1, 1].map((side) =>
+        rest.from(head, side * 0.032, fit?.eyes[1] ?? 0, fit?.eyes[2] ?? 0, new Vector3()),
+      );
+      const built = new ClimberBody(ClimberBody.OTHER, fit, gear).build("near");
+      expect(built.triangles).toBeLessThan(50_000);
+      const all = points(built.body);
+      const kinds = built.body.getAttribute("aKind");
+      const kindOf = (index: number): string => Sculpt.KINDS[kinds.getX(index)] ?? "";
+      // The helmet's shell is the top of the climber, over the crown of the head.
+      const highest = all.reduce(
+        (best, point, index) => (point.at.y > (all[best]?.at.y ?? -Infinity) ? index : best),
+        0,
+      );
+      expect(kindOf(highest)).toBe("plastic");
+      expect(all[highest]?.at.y ?? 0).toBeGreaterThan(top.y + 0.01);
+      // Nothing worn touches the eyes; the goggles' lens is in front of them.
+      for (const { at } of all) {
+        for (const eye of eyes) {
+          expect(at.distanceTo(eye)).toBeGreaterThan(0.025);
+        }
+      }
+      const lens = all.filter((_, index) => kindOf(index) === "lens");
+      for (const eye of eyes) {
+        const before = lens.filter(
+          ({ at }) => Math.abs(at.x - eye.x) < 0.02 && Math.abs(at.y - eye.y) < 0.02,
+        );
+        expect(before.length).toBeGreaterThan(0);
+        expect(before.every(({ at }) => at.z < eye.z - 0.02)).toBe(true);
+      }
+      // The crampons' steel is the lowest of it, in the snow under the soles.
+      const lowest = all.reduce(
+        (best, point, index) => (point.at.y < (all[best]?.at.y ?? Infinity) ? index : best),
+        0,
+      );
+      expect(kindOf(lowest)).toBe("metal");
+      expect(all[lowest]?.at.y ?? 0).toBeLessThan(-0.02);
+      expect(all[lowest]?.at.y ?? 0).toBeGreaterThan(-0.06);
+      // The axe rides on the pack.
+      const onPack = all.filter(
+        ({ shares }, index) => kindOf(index) === "metal" && (shares.get(BONES.pack) ?? 0) > 0.99,
+      );
+      expect(onPack.length).toBeGreaterThan(100);
     },
     SCULPTING,
   );

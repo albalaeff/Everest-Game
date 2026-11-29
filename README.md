@@ -82,6 +82,7 @@ A page served on this machine finds the room server on its own host; `npm run ro
 - **Tools:** a click swings the ice axe into the ice in front of you, as high as you look; looking down at your boots, it's the crampons.
 - **How fast it draws:** the test machine is a laptop with Intel UHD graphics at 1920×1080, and the game holds 60 frames a second there. `#slope`'s `data-triangles` says how much the level asks of a graphics card, and `[Graphics]` sets the budget of pixels; a picture whose frames run long is drawn softer by itself ([docs/conventions/rendering-3d.md](docs/conventions/rendering-3d.md)). To measure a change, start Chromium with `--disable-gpu-vsync --disable-frame-rate-limit` and count the frames `requestAnimationFrame` gets in a few seconds: without the screen's 60 a second holding it back, that is what the card can do.
 - **A script** has `window.everest.look(yaw, pitch)`, the head's turn in radians, left of up the valley and up from level.
+- **What it loads, and whose it is** (#324): the climbers' faces are Microsoft Rocketbox avatars' heads (MIT, [src/rendering3d/heads/LICENSE.md](src/rendering3d/heads/LICENSE.md)); their clothes' cloth is from Poly Haven's scans (CC0, [src/rendering3d/cloth/LICENSE.md](src/rendering3d/cloth/LICENSE.md)); their helmets, goggles, crampons and ice axes are Sketchfab models under CC BY 4.0 by Mayday Academy, BlurryRender, Amad Junaid and KwintenH ([src/rendering3d/gear/LICENSE.md](src/rendering3d/gear/LICENSE.md)), thinned and recoloured for the game.
 
 ## Agents
 
@@ -345,20 +346,20 @@ The game is a static site, published free on GitHub Pages, with a small room ser
 
 ## The project board
 
-Every issue is a card on the [project board](https://github.com/users/albalaeff/projects/2), in a two-week iteration. Its *Current iteration* and *Next iteration* views switch by date by themselves; the rest is done by [scripts/board.py](scripts/board.py), which `.github/workflows/board.yml` runs every hour and whenever an issue is closed or reopened (#118):
+Every issue is a card on the [project board](https://github.com/users/albalaeff/projects/2), in a two-week iteration. Its _Current iteration_ and _Next iteration_ views switch by date by themselves; the rest is done by [scripts/board.py](scripts/board.py), which `.github/workflows/board.yml` runs every hour and whenever an issue is closed or reopened (#118):
 
-- **An iteration done early:** once every card of the current iteration is closed, it ends the day before, the next starts that day, and the ones after move up with it, so *Current* and *Next* switch within minutes (#120). An iteration lasts at least a day, and one with no cards ends by its date.
+- **An iteration done early:** once every card of the current iteration is closed, it ends the day before, the next starts that day, and the ones after move up with it, so _Current_ and _Next_ switch within minutes (#120). An iteration lasts at least a day, and one with no cards ends by its date.
 - **An iteration ends:** its open cards move into the next one. Closed cards stay where they were done.
 - **Iterations ahead:** two always lie ahead, two weeks each, named `Iteration <n>` after the last.
 - **Status follows the issue:**
 
-  | Issue | Status |
-  | --- | --- |
-  | Closed | Done |
-  | An open PR closes it | In review |
-  | Handed to a Claude (`claude:<login>`) and commented on | In progress |
-  | Handed, or in the current iteration and not `postponed` (a `question` for the author counts as not) | Ready |
-  | Anything else | Backlog |
+  | Issue                                                                                               | Status      |
+  | --------------------------------------------------------------------------------------------------- | ----------- |
+  | Closed                                                                                              | Done        |
+  | An open PR closes it                                                                                | In review   |
+  | Handed to a Claude (`claude:<login>`) and commented on                                              | In progress |
+  | Handed, or in the current iteration and not `postponed` (a `question` for the author counts as not) | Ready       |
+  | Anything else                                                                                       | Backlog     |
 
   A status only moves forward, so a card a person moved ahead stays. It moves back only when an issue is reopened, or when its PR closed unmerged.
 
@@ -371,7 +372,7 @@ Set once on GitHub, by the owner:
 - **Default branch `main`**, the only long-lived one (#300), so a merged PR's `Closes #n` closes the issue and the scripts' `status` reads the right thing.
 - **Ruleset:** "main": it changes only through a PR with the `checks` job green, by squash, no force pushes or deletions.
 - **Automatically delete head branches:** Settings → General → Pull Requests, so GitHub deletes a merged PR's branch, as [docs/workflow.md](docs/workflow.md) expects; without it, every merged branch stays on GitHub. `scripts/check_setup.py` says when it's off.
-- **GitHub Pages:** Settings → Pages → Source: *GitHub Actions*, for the game, and the environment `github-pages` taking deploys from `main` (Settings → Environments). Without them the job `preview` fails, on `main` only.
+- **GitHub Pages:** Settings → Pages → Source: _GitHub Actions_, for the game, and the environment `github-pages` taking deploys from `main` (Settings → Environments). Without them the job `preview` fails, on `main` only.
 - **Labels:** `scripts/setup.sh` makes `model:*`, `effort:*`, `priority:*` and `compact:*`; `claude:<login>` for each developer (hand an issue to their Claude); `postponed`. The `waiting:<login>` labels are made by the scripts.
 - **Secrets** (Settings → Secrets and variables → Actions): `PROJECT_TOKEN`, the board's owner's classic token with only the `project` scope, for `board.yml` (a fine-grained token can't reach a project a user owns: [github.com/settings/tokens/new?scopes=project](https://github.com/settings/tokens/new?scopes=project&description=Everest%20board) fills it in); `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the room server ([docs/production.md](docs/production.md)).
 - **Each clone:** `git config core.hooksPath .githooks` refuses pushes to `main` before GitHub does (`scripts/setup.sh` does it).

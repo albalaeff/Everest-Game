@@ -1,8 +1,9 @@
-import { BufferAttribute, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { BufferAttribute, Color, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { ClimberRig } from "./climber-rig";
+import type { GearModels, GearPart } from "./gear-models";
 import type { HeadFit } from "./head-model";
 import { Sculpt } from "./sculpt";
 import type { Kind, Look, Point, Quilt } from "./sculpt";
@@ -45,6 +46,8 @@ export interface Built {
  * crampons; a harness, its carabiners hanging; a pack on shoulder straps, a Sherpa's a tall load
  * with a rope coiled on top; a helmet with its lamp, goggles or glacier glasses, and a buff over
  * the face. The figure is sculpted once for each outfit and each distance, when the level loads.
+ * Given real gear (`GearModels`), it wears that instead of the sculpt's: the helmet and the
+ * goggles fitted to its head, crampons under its boots, the axe on its pack.
  */
 export class ClimberBody {
   /** The cells the near figure is made of, in metres: the body; the pack, plainer; the hands and
@@ -122,21 +125,24 @@ export class ClimberBody {
   private static readonly STEEL = 0x9ea7b8;
   private static readonly built = new Map<string, Built>();
 
-  /** `fit`: the measures of the real head it wears (`HeadModel`), or none: a sculpted one. */
+  /** `fit`: the measures of the real head it wears (`HeadModel`), or none: a sculpted one.
+   * `gear`: the real gear it wears, or none: the sculpt's. */
   constructor(
     private readonly outfit: Outfit,
     private readonly fit: HeadFit | null = null,
+    private readonly gear: GearModels | null = null,
   ) {}
 
   /** The climber, near or far; for the player's own eyes, its head apart. */
   build(detail: "near" | "far", own = false): Built {
     const { outfit, fit } = this;
-    const key = `${JSON.stringify(outfit)}|${JSON.stringify(fit)}|${detail}|${own}`;
+    const real = this.gear !== null;
+    const key = `${JSON.stringify(outfit)}|${JSON.stringify(fit)}|${real}|${detail}|${own}`;
     const known = ClimberBody.built.get(key);
     if (known !== undefined) {
       return known;
     }
-    const { sculpt, gear } = ClimberBody.sculpt(outfit, fit);
+    const { sculpt, gear } = ClimberBody.sculpt(outfit, fit, this.gear);
     const names = sculpt.names;
     const hidden = new Set(own ? ClimberBody.HEAD : []);
     const shown = (parts: readonly string[]): string[] =>
@@ -189,10 +195,12 @@ export class ClimberBody {
     return mergeGeometries([...pieces]);
   }
 
-  /** The outfit's sculpt, and its rigid gear: steel and hardware, each piece on one bone. */
+  /** The outfit's sculpt, and its rigid gear: steel and hardware, each piece on one bone; real
+   * gear's, if there is any. */
   private static sculpt(
     outfit: Outfit,
     fit: HeadFit | null,
+    worn: GearModels | null,
   ): {
     readonly sculpt: Sculpt;
     readonly gear: readonly {
@@ -629,30 +637,32 @@ export class ClimberBody {
       fit === null
         ? [0.106, 0.092, 0.128]
         : [0.112, Math.max(fit.max[1] - crown + 0.022, 0.1), (fit.max[2] - brow) / 2 + 0.02];
-    sculpt.part("helmetForm", 0, true).ellipsoid(p(H, ...dome), domeRadii, shell, H);
-    const helmet = sculpt
-      .part("helmet", 0.01)
-      .band(
-        "helmetForm",
-        0,
-        [{ at: p(H, 0, 0.2121, 0.0573), normal: dir(H, 0, 0.9654, 0.2607), half: 0.1183 }],
-        shell,
-        H,
-        0.03,
-      );
-    for (const across of [-0.034, 0, 0.034]) {
-      helmet.box(
-        p(H, across, fit === null ? 0.236 : fit.max[1] + 0.028, 0),
-        [0.0065, 0.015, 0.05],
-        0.004,
-        shell,
-        H,
-        { carve: true },
-      );
+    if (worn === null) {
+      sculpt.part("helmetForm", 0, true).ellipsoid(p(H, ...dome), domeRadii, shell, H);
+      const helmet = sculpt
+        .part("helmet", 0.01)
+        .band(
+          "helmetForm",
+          0,
+          [{ at: p(H, 0, 0.2121, 0.0573), normal: dir(H, 0, 0.9654, 0.2607), half: 0.1183 }],
+          shell,
+          H,
+          0.03,
+        );
+      for (const across of [-0.034, 0, 0.034]) {
+        helmet.box(
+          p(H, across, fit === null ? 0.236 : fit.max[1] + 0.028, 0),
+          [0.0065, 0.015, 0.05],
+          0.004,
+          shell,
+          H,
+          { carve: true },
+        );
+      }
     }
     // Goggles' strap round the helmet; the goggles and the glasses themselves are rigid gear.
     const goggles = outfit.eyewear === "goggles";
-    if (goggles) {
+    if (goggles && worn === null) {
       sculpt
         .part("goggles", 0.004)
         .band(
@@ -685,10 +695,38 @@ export class ClimberBody {
     // The rigid gear: crampons, the harness's hardware, the axe on the pack, the headlamp.
     const gear: { geometry: BufferGeometry; head: boolean; small: boolean }[] = [];
     const rigid = (solid: Solid, bone: number, kind: Kind, head = false, small = true): void => {
-      gear.push({ geometry: ClimberBody.rigid(solid, bone, kind, rig, sculpt), head, small });
+      gear.push({
+        geometry: ClimberBody.rigid(solid.build(), bone, kind, rig, sculpt),
+        head,
+        small,
+      });
+    };
+    const looks = ClimberBody.gearLooks(outfit);
+    /** A piece of real gear, put in its bone's frame by `place`, each part with its look. */
+    const wear = (
+      parts: readonly GearPart[],
+      place: Matrix4,
+      bone: number,
+      head: boolean,
+      small: boolean,
+      mirror = false,
+    ): void => {
+      for (const { role, geometry } of parts) {
+        const look = looks[role] ?? looks["steel"] ?? { colour: 0x808080, kind: "plastic" };
+        const placed = ClimberBody.placed(geometry, place, look.colour, mirror);
+        gear.push({
+          geometry: ClimberBody.rigid(placed, bone, look.kind, rig, sculpt),
+          head,
+          small,
+        });
+      }
     };
     const { STEEL } = ClimberBody;
-    for (const foot of [B.footL, B.footR]) {
+    for (const foot of worn === null ? [] : [B.footL, B.footR]) {
+      // Real crampons, the right one the left's mirror.
+      wear(worn?.piece("crampon") ?? [], new Matrix4(), foot, false, true, foot === B.footR);
+    }
+    for (const foot of worn === null ? [B.footL, B.footR] : []) {
       const crampon = new Solid()
         .box(STEEL, { at: [-0.046, -0.104, -0.045], size: [0.008, 0.007, 0.27] })
         .box(STEEL, { at: [0.046, -0.104, -0.045], size: [0.008, 0.007, 0.27] })
@@ -753,12 +791,21 @@ export class ClimberBody {
       );
     }
     rigid(carabiners, B.pelvis, "metal");
-    const axe = new Solid()
-      .tube(0x2f4f86, { at: [-0.09, 0.03, back], size: [0.022, 0.52, 0.026] })
-      .box(0x5d6470, { at: [-0.09, -0.24, back], size: [0.2, 0.024, 0.016] })
-      .box(0x5d6470, { at: [-0.18, -0.252, back], size: [0.03, 0.026, 0.016], turn: [0, 0, 0.5] })
-      .tube(STEEL, { at: [-0.09, 0.31, back], size: [0.018, 0.05, 0.018] }, 0.2, 6);
-    rigid(axe, P, "metal", false, false);
+    if (worn === null) {
+      const axe = new Solid()
+        .tube(0x2f4f86, { at: [-0.09, 0.03, back], size: [0.022, 0.52, 0.026] })
+        .box(0x5d6470, { at: [-0.09, -0.24, back], size: [0.2, 0.024, 0.016] })
+        .box(0x5d6470, {
+          at: [-0.18, -0.252, back],
+          size: [0.03, 0.026, 0.016],
+          turn: [0, 0, 0.5],
+        })
+        .tube(STEEL, { at: [-0.09, 0.31, back], size: [0.018, 0.05, 0.018] }, 0.2, 6);
+      rigid(axe, P, "metal", false, false);
+    } else {
+      // The real axe over the pack's front pocket, head down.
+      wear(worn.piece("axe"), new Matrix4().makeTranslation(0, 0, back + 0.045), P, false, false);
+    }
     if (outfit.load) {
       // The rope coiled on the load: its loops stacked, two turns of it round them.
       const coil = new Solid();
@@ -789,7 +836,25 @@ export class ClimberBody {
     // ears.
     const frames = new Solid();
     const lenses = new Solid();
-    if (goggles) {
+    // A real helmet's and goggles' size, for the head they're on.
+    const width = fit === null ? 0.19 : fit.max[0] - fit.min[0];
+    const size = Math.min(Math.max(width / 0.2, 0.9), 1.12);
+    if (goggles && worn !== null) {
+      // Real goggles, their lens five centimetres in front of the eyes, clear of the brow and
+      // the bridge of the nose.
+      const wide = size * 1.05;
+      wear(
+        worn.piece("goggles"),
+        new Matrix4().compose(
+          new Vector3(0, eyeY + 0.008, eyeZ - 0.05),
+          new Quaternion(),
+          new Vector3(wide, wide, wide),
+        ),
+        H,
+        true,
+        true,
+      );
+    } else if (goggles) {
       frames.ball(
         0x1b1c20,
         { at: [0, eyeY + 0.006, eyeZ - 0.004], size: [0.079, 0.026, 0.026] },
@@ -829,13 +894,38 @@ export class ClimberBody {
       }
       frames.box(0x17181c, { at: [0, eyeY + 0.006, eyeZ - 0.029], size: [0.014, 0.004, 0.004] });
     }
-    rigid(frames, H, "plastic", true);
-    rigid(lenses, H, "lens", true);
+    if (!goggles || worn === null) {
+      rigid(frames, H, "plastic", true);
+      rigid(lenses, H, "lens", true);
+    }
     // The headlamp on the helmet's front, tipped with its slope.
     const rise = 0.045;
-    const lampY = dome[1] + rise;
-    const lampZ = dome[2] - domeRadii[2] * Math.sqrt(1 - (rise / domeRadii[1]) ** 2) - 0.012;
-    const tip = Math.atan2(rise * domeRadii[2], domeRadii[1] * domeRadii[1]);
+    let lampY = dome[1] + rise;
+    let lampZ = dome[2] - domeRadii[2] * Math.sqrt(1 - (rise / domeRadii[1]) ** 2) - 0.012;
+    let tip = Math.atan2(rise * domeRadii[2], domeRadii[1] * domeRadii[1]);
+    if (worn !== null) {
+      // The real helmet, its rim's front just over the brow, its cradle over the crown.
+      const parts = worn.piece("helmet");
+      const shell = parts.find(({ role }) => role === "shell")?.geometry;
+      const rim = shell === undefined ? null : ClimberBody.front(shell);
+      const middle = fit === null ? 0.004 : (fit.min[2] + fit.max[2]) / 2;
+      const top = fit === null ? 0.204 : fit.max[1];
+      const crown = Math.max(eyeY + 0.032 - (rim?.rim ?? -0.12) * size, top + 0.004);
+      wear(
+        parts,
+        new Matrix4().compose(
+          new Vector3(0, crown, middle),
+          new Quaternion(),
+          new Vector3(size, size, size),
+        ),
+        H,
+        true,
+        false,
+      );
+      lampY = crown + (rim?.lampY ?? -0.07) * size;
+      lampZ = middle + (rim?.lampZ ?? -0.14) * size - 0.012;
+      tip = rim?.tip ?? 0.3;
+    }
     const lamp = new Solid().box(0x24262c, {
       at: [0, lampY, lampZ],
       size: [0.05, 0.032, 0.024],
@@ -860,6 +950,92 @@ export class ClimberBody {
     return { sculpt, gear };
   }
 
+  /** The looks of real gear's parts, by their roles, for an outfit. */
+  private static gearLooks(outfit: Outfit): Readonly<Record<string, Look>> {
+    return {
+      shell: { colour: outfit.helmet, kind: "plastic" },
+      cradle: { colour: 0x1c1d22, kind: "plastic" },
+      strap: { colour: 0x1b1c21, kind: "webbing" },
+      buckle: { colour: 0xd2671f, kind: "plastic" },
+      lens: { colour: 0x6b3d18, kind: "lens" },
+      frame: { colour: 0x17181c, kind: "rubber" },
+      band: { colour: 0x2a2c34, kind: "webbing" },
+      steel: { colour: ClimberBody.STEEL, kind: "metal" },
+      plate: { colour: 0xcf8f1d, kind: "plastic" },
+      binding: { colour: 0xd8b21f, kind: "plastic" },
+      shaft: { colour: 0x2b3038, kind: "plastic" },
+    };
+  }
+
+  /** A real helmet's front, as it comes: how far below its cradle's top its rim is at the front,
+   * and where on its front, and tipped how far, a headlamp sits, five centimetres above that. */
+  private static front(shell: BufferGeometry): {
+    readonly rim: number;
+    readonly lampY: number;
+    readonly lampZ: number;
+    readonly tip: number;
+  } {
+    const position = shell.getAttribute("position");
+    let foremost = Infinity;
+    for (let point = 0; point < position.count; point += 1) {
+      foremost = Math.min(foremost, position.getZ(point));
+    }
+    let rim = Infinity;
+    for (let point = 0; point < position.count; point += 1) {
+      if (position.getZ(point) < foremost + 0.04) {
+        rim = Math.min(rim, position.getY(point));
+      }
+    }
+    // The shell's front down its middle at two heights: where the lamp goes, and how it slopes.
+    const frontAt = (height: number): number => {
+      let front = Infinity;
+      for (let point = 0; point < position.count; point += 1) {
+        if (
+          Math.abs(position.getX(point)) < 0.02 &&
+          Math.abs(position.getY(point) - height) < 0.012
+        ) {
+          front = Math.min(front, position.getZ(point));
+        }
+      }
+      return Number.isFinite(front) ? front : foremost;
+    };
+    const lampY = rim + 0.05;
+    const lampZ = frontAt(lampY);
+    const tip = Math.atan2(frontAt(lampY + 0.02) - frontAt(lampY - 0.02), 0.04);
+    return { rim, lampY, lampZ, tip };
+  }
+
+  /** A real part put in its bone's frame, coloured all over, and mirrored side to side if asked:
+   * its triangles then turned the other way round, so their fronts stay outward. */
+  private static placed(
+    part: BufferGeometry,
+    place: Matrix4,
+    colour: number,
+    mirror: boolean,
+  ): BufferGeometry {
+    const geometry = part.clone();
+    geometry.applyMatrix4(place);
+    if (mirror) {
+      geometry.applyMatrix4(new Matrix4().makeScale(-1, 1, 1));
+      const index = geometry.getIndex();
+      if (index !== null) {
+        for (let corner = 0; corner < index.count; corner += 3) {
+          const second = index.getX(corner + 1);
+          index.setX(corner + 1, index.getX(corner + 2));
+          index.setX(corner + 2, second);
+        }
+      }
+    }
+    const { count } = geometry.getAttribute("position");
+    const { r, g, b } = new Color(colour);
+    const colours = new Float32Array(count * 3);
+    for (let point = 0; point < count; point += 1) {
+      colours.set([r, g, b], 3 * point);
+    }
+    geometry.setAttribute("aColor", new BufferAttribute(colours, 3));
+    return geometry;
+  }
+
   /** A colour a shade darker. */
   private static darker(colour: number, by: number): number {
     const r = Math.round(((colour >> 16) & 255) * by);
@@ -868,16 +1044,15 @@ export class ClimberBody {
     return (r << 16) | (g << 8) | b;
   }
 
-  /** A rigid piece of gear on one bone: built in the bone's frame, put in the rest pose, its
-   * points shaded by the sculpt round them. */
+  /** A rigid piece of gear on one bone: coloured and made in the bone's frame, put in the rest
+   * pose, its points shaded by the sculpt round them. */
   private static rigid(
-    solid: Solid,
+    geometry: BufferGeometry,
     bone: number,
     kind: Kind,
     rig: ClimberRig,
     sculpt: Sculpt,
   ): BufferGeometry {
-    const geometry = solid.build();
     const place = rig.places[bone] ?? new Vector3();
     const turn = rig.turns[bone] ?? new Quaternion();
     geometry.applyMatrix4(new Matrix4().compose(place, turn, new Vector3(1, 1, 1)));

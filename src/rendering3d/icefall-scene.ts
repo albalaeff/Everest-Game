@@ -9,6 +9,7 @@ import type { SkyTurn } from "../simulation";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FirstPersonLook } from "./first-person-look";
+import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GroundMaterial } from "./ground-material";
@@ -287,6 +288,11 @@ export class IcefallScene {
       console.warn("3D: the climbers' heads didn't load", error);
       return null;
     });
+    // Their real gear; without it, the sculpt's.
+    const gear = GearModels.load().catch((error: unknown) => {
+      console.warn("3D: the climbers' gear didn't load", error);
+      return null;
+    });
     // Their clothes' scanned cloth; without it, plain.
     const clothing = ClothMaps.load().catch((error: unknown) => {
       console.warn("3D: the climbers' cloth didn't load", error);
@@ -351,6 +357,7 @@ export class IcefallScene {
                 material: new FaceMaterial(this.light, climber, new Color(1, 0.9, 0.84)),
               },
       },
+      await gear,
     );
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;

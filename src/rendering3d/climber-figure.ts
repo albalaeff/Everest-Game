@@ -5,6 +5,7 @@ import { ClimberBody } from "./climber-body";
 import type { Outfit } from "./climber-body";
 import type { Stance } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
+import type { GearModels } from "./gear-models";
 import type { HeadModel } from "./head-model";
 import { SunShadows } from "./sun-shadows";
 
@@ -52,8 +53,15 @@ export class ClimberFigure {
   private packSpeed = 0;
 
   /** `own`: the player's own body, seen from its own eyes. `face`: a real head and face to
-   * wear, the helmet and the glasses fitted to it; without one, the head is sculpted. */
-  constructor(outfit: Outfit, material: Material, own = false, face: Face | null = null) {
+   * wear, the helmet and the glasses fitted to it; without one, the head is sculpted. `gear`:
+   * real gear to wear, the helmet, goggles, crampons and axe; without it, the sculpt's. */
+  constructor(
+    outfit: Outfit,
+    material: Material,
+    own = false,
+    face: Face | null = null,
+    gear: GearModels | null = null,
+  ) {
     const rest = ClimberRig.rest();
     this.bones = rest.places.map((place, index) => {
       const bone = new Bone();
@@ -64,7 +72,7 @@ export class ClimberFigure {
     });
     this.root.updateMatrixWorld(true);
     const skeleton = new Skeleton([...this.bones]);
-    const body = new ClimberBody(outfit, face?.model.fit ?? null);
+    const body = new ClimberBody(outfit, face?.model.fit ?? null, gear);
     const made = body.build("near", own);
     this.triangles =
       made.triangles + (face === null ? 0 : (face.model.geometry.index?.count ?? 0) / 3);

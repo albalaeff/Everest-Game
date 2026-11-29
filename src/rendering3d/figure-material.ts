@@ -93,9 +93,11 @@ export class FigureMaterial extends ShaderMaterial {
       int first = facing.y > max(facing.x, facing.z) ? 1 : (facing.x > facing.z ? 0 : 2);
       int other = first == 1 ? (facing.x > facing.z ? 0 : 2)
                 : (first == 0 ? (facing.y > facing.z ? 1 : 2) : (facing.x > facing.y ? 0 : 1));
-      float most = pow(facing[first], 8.0);
-      float next = pow(facing[other], 8.0);
+      float most = pow(facing[first], 16.0);
+      float next = pow(facing[other], 16.0);
       float share = next / (most + next);
+      // Steel, plastic, a lens or skin have no threads to read.
+      bool woven = weave > 0.0 || grain > 0.0;
       vec3 ownX = dFdx(vOwn); vec3 ownY = dFdy(vOwn);
       creased *= 0.6 + 4.0 * vBend;
       float repeat = uClothScale[layer] * finer;
@@ -103,6 +105,10 @@ export class FigureMaterial extends ShaderMaterial {
       for (int pass = 0; pass < 2; pass++) {
         int side = pass == 0 ? first : other;
         float weight = pass == 0 ? 1.0 - share : share;
+        // Most points face one side clearly: one look-up does.
+        if (weight < 0.004) {
+          continue;
+        }
         vec2 on = onSide(side, vOwn);
         vec2 dx = onSide(side, ownX); vec2 dy = onSide(side, ownY);
         vec3 alongU = side == 0 ? vDepth : vAcross;
@@ -110,7 +116,9 @@ export class FigureMaterial extends ShaderMaterial {
         vec3 towardsU = normalize(alongU - normal * dot(normal, alongU) + vec3(1e-5, 0.0, 0.0));
         vec3 towardsV = normalize(alongV - normal * dot(normal, alongV) + vec3(0.0, 1e-5, 0.0));
         vec4 folds = textureGrad(uFabric, on * 1.3 + 0.13, dx * 1.3, dy * 1.3);
-        vec4 threads = textureGrad(uCloth, vec3(on * repeat + 0.37, float(layer)), dx * repeat, dy * repeat);
+        vec4 threads = woven
+          ? textureGrad(uCloth, vec3(on * repeat + 0.37, float(layer)), dx * repeat, dy * repeat)
+          : vec4(0.5, 0.5, 0.5, 1.0);
         vec2 tilt = (folds.rg - 0.5) * creased + (threads.rg * 2.0 - 1.0) / uClothGain[layer] * weave;
         lean += (towardsU * tilt.x + towardsV * tilt.y) * weight;
         cloth += folds * weight;

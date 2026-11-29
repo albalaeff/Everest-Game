@@ -10,6 +10,7 @@ import type { ClimberId } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
 import type { Face } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
+import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach } from "./climber-gait";
 import { RopeTube, RouteKit } from "./route-kit";
 import type { Trail } from "./trail";
@@ -69,6 +70,7 @@ export class Climbers {
       sherpa: null,
       other: null,
     },
+    gear: GearModels | null = null,
   ) {
     this.drawn = world.climbers.map((id) => {
       const outfit =
@@ -79,7 +81,7 @@ export class Climbers {
             : ClimberFigure.OTHER;
       const own = id === world.player;
       const face = own ? null : outfit === ClimberFigure.SHERPA ? faces.sherpa : faces.other;
-      const figure = new ClimberFigure(outfit, figures, own, face);
+      const figure = new ClimberFigure(outfit, figures, own, face, gear);
       const cowstails = [0, 1].map(
         () => new RopeTube(Climbers.COWSTAIL_POINTS, Palette.SLING, cloth),
       );
