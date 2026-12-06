@@ -38,6 +38,9 @@ export interface GaitFrame {
   readonly seconds: number;
   readonly mode: GaitMode;
   readonly ground: (ahead: number) => number;
+  /** How far a boot sinks into what it comes down on `ahead` metres in front of them, in metres
+   * (#352): into soft snow, so far; on hard ground, none. */
+  readonly sink?: (ahead: number) => number;
   /** Where each hand has something to hold, the rope or a rail, or nothing: it swings. */
   readonly holds?: readonly [Reach | null, Reach | null];
 }
@@ -46,8 +49,10 @@ export interface GaitFrame {
  * A climber's steps, made from how far they've gone. The physics moves a climber as a point; the
  * picture gives the point legs: a stride is so many metres long, so the feet come down as often
  * as the ground goes by, and a foot on the ground stays where it was put until it's lifted,
- * neither sliding nor skating, on the flat, on a slope and across a ladder's rungs alike. Pure:
- * a figure in the picture and a test in Node take the same steps.
+ * neither sliding nor skating, on the flat, on a slope and across a ladder's rungs alike. In soft
+ * snow a boot sinks in where it's put, the body with it, and is pulled up out of its hole and over
+ * the snow (#352); each boot put down is told (`landed`), for its print, its puff of snow and its
+ * crunch. Pure: a figure in the picture and a test in Node take the same steps.
  */
 export class ClimberGait {
   /** A body 1.78 m tall in its boots, as the tent's person is: the hips over the soles standing,
@@ -56,6 +61,9 @@ export class ClimberGait {
   static readonly HIPS = 0.99;
   static readonly ANKLE = 0.1;
   static readonly HIP_WIDTH = 0.1;
+  /** How far in front of the ankle the middle of the boot's sole is, in metres: the sculpted
+   * sole's (`ClimberBody`), where a print's middle is (#352). */
+  static readonly SOLE = 0.044;
   /** How far the hips sink as the weight passes from one foot to the other, both on the ground
    * and the legs spread: a body rides highest over the foot it stands on. */
   private static readonly SINK = 0.045;
@@ -77,14 +85,29 @@ export class ClimberGait {
   private static readonly LIFT = 0.13;
   private static readonly EASE = 7;
 
+  /** None of the boots. */
+  private static readonly NONE: readonly (0 | 1)[] = [];
+
   private phase = 0;
   private pace = 0;
+  private landings = ClimberGait.NONE;
+
+  /** The boots put down in the last step, 0 the left and 1 the right (#352): each as it comes
+   * down on the ground, on a rung or into the ice, whichever way they walk. None standing, hanging
+   * on the rope or lying. */
+  get landed(): readonly (0 | 1)[] {
+    return this.landings;
+  }
 
   /** The body a frame later. */
-  step({ metres, seconds, mode, ground, holds }: GaitFrame): Stance {
+  step({ metres, seconds, mode, ground, sink, holds }: GaitFrame): Stance {
     const stride = ClimberGait.STEP[mode];
-    this.phase = (((this.phase + metres / (2 * stride)) % 1) + 1) % 1;
+    const before = this.phase;
+    const advance = metres / (2 * stride);
+    this.phase = (((this.phase + advance) % 1) + 1) % 1;
     const moving = Math.abs(metres) > 1e-5 ? 1 : 0;
+    const onFeet = mode !== "hanging" && mode !== "down";
+    this.landings = moving && onFeet ? ClimberGait.putDown(before, advance) : ClimberGait.NONE;
     this.pace += (moving - this.pace) * Math.min(seconds * ClimberGait.EASE, 1);
     const { phase, pace } = this;
     if (mode === "upright") {
@@ -103,9 +126,13 @@ export class ClimberGait {
       const swing = (own - 0.5) / 0.5;
       const eased = swing * swing * (3 - 2 * swing);
       const ahead = (planted ? 0.5 - 2 * own : eased - 0.5) * stride * pace;
-      const lift = planted ? 0 : Math.sin(Math.PI * swing) * ClimberGait.LIFT * pace;
-      const under = Math.min(Math.max(ground(ahead), -0.4), 0.4);
-      return { ahead, lift, under };
+      const raised = planted ? 0 : Math.sin(Math.PI * swing) * pace;
+      // Sunk into soft snow, a boot is pulled up out of its hole first: it clears the snow by as
+      // much as it clears hard ground.
+      const deep = Math.max(sink?.(ahead) ?? 0, 0);
+      const lift = raised * (ClimberGait.LIFT + deep);
+      const under = Math.min(Math.max(ground(ahead), -0.4), 0.4) - deep;
+      return { ahead, lift, under, tip: raised * ClimberGait.LIFT };
     });
     const [left, right] = feet;
     const low = Math.min(left?.under ?? 0, right?.under ?? 0);
@@ -127,8 +154,8 @@ export class ClimberGait {
       };
     };
     const toe = (foot: 0 | 1): number => {
-      const { lift = 0 } = feet[foot] ?? {};
-      return -slope * 0.8 + lift * 2.2;
+      const { tip = 0 } = feet[foot] ?? {};
+      return -slope * 0.8 + tip * 2.2;
     };
     const lean = (across ? 0.24 : 0.07 + 0.09 * pace) + Math.max(slope, 0) * 0.35;
     const swing = (foot: 0 | 1): Reach => {
@@ -149,6 +176,20 @@ export class ClimberGait {
       phase,
       pace,
     };
+  }
+
+  /** The boots put down as a stride goes on from `before` by `advance` of a stride, 0 the left
+   * and 1 the right: each whose half of the stride on the ground began, once or more, going either
+   * way. A long frame may put both down. */
+  private static putDown(before: number, advance: number): readonly (0 | 1)[] {
+    const down = ([0, 1] as const).filter((foot) => {
+      const own = before + foot * 0.5;
+      // Forwards, a boot comes down as its own phase comes round to 0; back, as it falls to 0.5.
+      return advance > 0
+        ? Math.floor(own + advance) > Math.floor(own)
+        : Math.floor(own - 0.5) > Math.floor(own + advance - 0.5);
+    });
+    return down.length === 0 ? ClimberGait.NONE : down;
   }
 
   /** On a ladder up a wall, or on a face: the boots on the rungs a step apart, the hands on the

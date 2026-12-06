@@ -104,6 +104,52 @@ describe("hands and feet on a ladder up a wall, rung by rung", () => {
     }
   });
 
+  it("puts each boot down on a rung once every two rungs climbed, the left and the right in turn, up and down (#352)", () => {
+    for (const [from, to] of [
+      [0.6, 2.84],
+      [2.84, 0.6],
+    ] as const) {
+      const landed: (0 | 1)[] = [];
+      let before = ON_THE_WALL.limbs(from);
+      for (const { limbs } of climb(from, to)) {
+        for (const foot of LadderHolds.landed(before, limbs)) {
+          // Down on a rung, holding it, where the boot stays till its next turn.
+          expect(limbs[FEET[foot]].moving).toBe(0);
+          expect(aRung(limbs[FEET[foot]].up)).toBe(true);
+          landed.push(foot);
+        }
+        before = limbs;
+      }
+      // 2.24 m is eight rungs: four turns of each boot's.
+      expect(landed.length).toBeGreaterThanOrEqual(7);
+      expect(landed.length).toBeLessThanOrEqual(9);
+      for (const [index, foot] of landed.entries()) {
+        expect(foot).not.toBe(landed[index - 1]);
+      }
+    }
+  });
+
+  it("puts no boot down while the climber stands on the rungs, nor a boot already on one", () => {
+    const standing = ON_THE_WALL.limbs(1.3);
+    expect(LadderHolds.landed(standing, ON_THE_WALL.limbs(1.3))).toEqual([]);
+    const moving = climb(0.6, 2.4).find(({ limbs }) => limbs[2].moving > 0.5);
+    expect(moving).toBeDefined();
+    const at = moving?.limbs ?? standing;
+    expect(LadderHolds.landed(at, at)).toEqual([]);
+  });
+
+  it("puts the last boot down on the ground, stepping off the lowest rung below the ladder's foot", () => {
+    const landed: { readonly foot: 0 | 1; readonly up: number }[] = [];
+    let before = ON_THE_WALL.limbs(1.2);
+    for (const { limbs } of climb(1.2, -0.6)) {
+      for (const foot of LadderHolds.landed(before, limbs)) {
+        landed.push({ foot, up: limbs[FEET[foot]].up });
+      }
+      before = limbs;
+    }
+    expect(landed.at(-1)?.up).toBe(0);
+  });
+
   it("stands a foot on the ground below the lowest rung, and keeps a hand on the highest at the top", () => {
     const bottom = ON_THE_WALL.limbs(0);
     expect(FEET.some((foot) => bottom[foot].up === WALL.lowest || bottom[foot].up === 0)).toBe(

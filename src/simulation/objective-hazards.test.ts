@@ -119,6 +119,14 @@ describe("HazardChance", () => {
     expect(chance.perHour("cornice", 14 * HOUR, "wind")).toBe(72 * 2 * 4);
   });
 
+  it("says how warm the sun has made the ice, by the hour and the weather (#352)", () => {
+    expect(chance.warmthAt(4 * HOUR, "clear")).toBe(0);
+    expect(chance.warmthAt(10 * HOUR, "clear")).toBe(0.5);
+    expect(chance.warmthAt(14 * HOUR, "clear")).toBe(1);
+    expect(chance.warmthAt(14 * HOUR, "cloud")).toBe(0.5);
+    expect(chance.warmthAt(14 * HOUR, "snow")).toBe(0);
+  });
+
   it("refuses a day whose warmth doesn't rise to its peak and fall after it", () => {
     const warmth = { from: 14, peak: 10, until: 20 };
     expect(() => new HazardChance({ ...SETTINGS, warmth })).toThrow(RangeError);
@@ -126,6 +134,19 @@ describe("HazardChance", () => {
 });
 
 describe("ObjectiveHazards", () => {
+  it("feels the sun's warmth on the ice at the clock's hour, in its weather (#352)", () => {
+    const night = new Exposure(new TestGround({ first: 10, second: 40 }), "04:00", under(SERAC));
+    const noon = new Exposure(new TestGround({ first: 10, second: 40 }), "14:00", under(SERAC));
+    const cloudy = new Exposure(
+      new TestGround({ first: 10, second: 40 }),
+      "14:00",
+      under(SERAC, "cloud"),
+    );
+    expect(night.hazards.warmth).toBe(0);
+    expect(noon.hazards.warmth).toBeCloseTo(1, 3);
+    expect(cloudy.hazards.warmth).toBeCloseTo(0.5, 3);
+  });
+
   it("draws nothing while nobody is under a hazard, so the rest of the game draws as before", () => {
     const away = new Exposure(new TestGround({ first: 10, second: 40 }), "14:00", under(SERAC));
     const clockOnly = new MountainClock(COMPRESSION);

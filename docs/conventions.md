@@ -11,9 +11,9 @@ Every change to this codebase follows the rules in this file, and those of each 
 | the slope physics: `src/physics/` | [conventions/slope-physics.md](conventions/slope-physics.md) |
 | the agents: `src/agents/` | [conventions/agents.md](conventions/agents.md) |
 | the rendering and the page: `src/rendering/`, `src/page/` | [conventions/rendering.md](conventions/rendering.md) |
-| the 3D picture: `src/rendering3d/`, and the page's `FirstPersonSink` | [conventions/rendering-3d.md](conventions/rendering-3d.md) |
+| the 3D picture: `src/rendering3d/`, the sound in `src/sound/`, and the page's `FirstPersonSink` | [conventions/rendering-3d.md](conventions/rendering-3d.md) |
 | the room server: `src/room/`, and the page's `RoomClient` | [conventions/room-server.md](conventions/room-server.md) |
-| what the player sees, hears or touches: `src/rendering/`, `src/rendering3d/`, `src/interface/`, `src/input/`, `src/page/`, `index.html`, `src/style.css`, the texts in `content/` | [guidelines.md](guidelines.md), the design guidelines, and its page for the change |
+| what the player sees, hears or touches: `src/rendering/`, `src/rendering3d/`, `src/sound/`, `src/interface/`, `src/input/`, `src/page/`, `index.html`, `src/style.css`, the texts in `content/` | [guidelines.md](guidelines.md), the design guidelines, and its page for the change |
 | the game's other areas, once they have rules of their own | their file in `docs/conventions/`, named here when it comes |
 
 A change to `scripts/` or to the docs alone follows this file only. (Fill the table in as areas get rules of their own, one file each in `docs/conventions/`; [../spec.md](../spec.md) is what the game's areas implement.)
@@ -46,7 +46,7 @@ simulation core  →  agents, slope physics  →  the room server
 | **Saves** | IndexedDB in the browser for progress, settings and the expedition history (`src/saves/`: the climb alone, so far); the room server for co-op expeditions. A save is the core's state and its seed, so the core's state serialises whole. |
 | **Room server** | Cloudflare Workers and Durable Objects. Runs the same core and agents, with no rendering; the browsers send actions and receive every step to take, after a save to start from ([conventions/room-server.md](conventions/room-server.md)). |
 
-Dependencies point one way only: the page may import everything below it, and of the room server only its protocol and codes; the room server imports the simulation core, the agents, the slope physics and `src/content/`, never the page, the input or the rendering (a Worker has no DOM, WebGL or Web Audio); the rendering may import the simulation and the slope physics; the simulation core imports none of the others. The core runs headless, so tests can play thousands of expeditions.
+Dependencies point one way only: the page may import everything below it, and of the room server only its protocol and codes; the room server imports the simulation core, the agents, the slope physics and `src/content/`, never the page, the input or the rendering (a Worker has no DOM, WebGL or Web Audio); the rendering and the sound may import the simulation and the slope physics; the simulation core imports none of the others. The core runs headless, so tests can play thousands of expeditions.
 
 ## Objects
 
