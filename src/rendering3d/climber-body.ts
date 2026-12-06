@@ -77,10 +77,12 @@ export interface Built {
  */
 export class ClimberBody {
   /** The cells the near figure is made of, in metres: the body; the pack, plainer; the hands and
-   * the face, finer; and the far figure's. */
+   * the face, finer, and the player's own hands finer still, a hand's breadth from the eyes on
+   * a ladder's rungs; and the far figure's. */
   static readonly NEAR = 0.018;
   static readonly PACK = 0.022;
   static readonly HANDS = 0.013;
+  static readonly OWN_HANDS = 0.008;
   static readonly FACE_CELL = 0.012;
   static readonly FAR = 0.034;
   /** The player: a red down jacket over charcoal softshell trousers, a dark pack (albalaeff's
@@ -94,7 +96,7 @@ export class ClimberBody {
     packTrim: 0x1d1a24,
     helmet: 0xe6e3dc,
     boots: 0xd8a01f,
-    gloves: 0x1c1d22,
+    gloves: 0x4f525a,
     buff: 0x1f2026,
     skin: 0xc4977a,
     hair: 0x2a221c,
@@ -242,7 +244,11 @@ export class ClimberBody {
               soft: 0.012,
             },
             { cell: ClimberBody.PACK, parts: shown(ClimberBody.PACKED), soft: 0.012 },
-            { cell: ClimberBody.HANDS, parts: shown(ClimberBody.GLOVES), soft: 0.008 },
+            {
+              cell: own ? ClimberBody.OWN_HANDS : ClimberBody.HANDS,
+              parts: shown(ClimberBody.GLOVES),
+              soft: 0.008,
+            },
             { cell: ClimberBody.FACE_CELL, parts: shown(ClimberBody.FACE), soft: 0.008 },
           ];
     const pieces: BufferGeometry[] = groups

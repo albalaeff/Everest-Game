@@ -46,6 +46,10 @@ export class ClimberFigure {
   private static readonly SHIFT = { far: 0.014, seconds: 6.5 };
   /** How far round a head turns to look at someone, at the most, in radians. */
   private static readonly GLANCE = 1.5;
+  /** Where a rung goes through a closed hand, in metres in the hand's frame: out from its middle
+   * to the palm's side, as far as the glove's palm and the rung's half-thickness, and down from
+   * the wrist to the fingers' first joints (`ClimberBody`'s glove). */
+  private static readonly FIST = { palm: 0.038, down: 0.104 };
 
   readonly root = new Group();
   /** How many triangles the figure draws, near. */
@@ -142,6 +146,17 @@ export class ClimberFigure {
     return this.root.localToWorld(
       this.rig.from(side === 0 ? BONES.handL : BONES.handR, 0, -0.085, 0, into),
     );
+  }
+
+  /** Where a rung a hand holds goes through it, in the figure's own frame: against the glove's
+   * palm, under the fingers' first joints, which close over it. 0 the left, 1 the right. Call
+   * after `pose`. */
+  fist(side: 0 | 1, into: Vector3): Vector3 {
+    const { BONES } = ClimberRig;
+    const { palm, down } = ClimberFigure.FIST;
+    return side === 0
+      ? this.rig.from(BONES.handL, palm, -down, 0, into)
+      : this.rig.from(BONES.handR, -palm, -down, 0, into);
   }
 
   /** Where the harness's belay loop is in the world: the cowstails start there. */
