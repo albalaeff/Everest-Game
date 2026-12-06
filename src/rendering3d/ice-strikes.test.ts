@@ -1,0 +1,188 @@
+import {
+  DataTexture,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  Quaternion,
+  Vector3,
+} from "three";
+import type { InstancedMesh } from "three";
+import { describe, expect, it } from "vitest";
+
+import { IceStrikes, StrikeKick } from "./ice-strikes";
+import { SceneLight } from "./scene-light";
+
+/** A face of ice leaning back a little from the climber, who faces it looking along `-z`, its
+ * surface through the origin; and the way out of it. */
+const OUT = new Vector3(0, 0.3, 1).normalize();
+const INTO = new Vector3(0, 0, -1);
+
+function strikes(kick: StrikeKick | null = null): {
+  readonly strikes: IceStrikes;
+  readonly scars: InstancedMesh;
+  readonly chips: InstancedMesh;
+} {
+  const ice = new Group();
+  const face = new Mesh(new PlaneGeometry(4, 4), new MeshBasicMaterial());
+  face.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), OUT);
+  ice.add(face);
+  ice.updateMatrixWorld(true);
+  const made = new IceStrikes(
+    new SceneLight(),
+    new DataTexture(),
+    ice,
+    new MeshBasicMaterial(),
+    kick,
+  );
+  const [scars, chips] = made.group.children as InstancedMesh[];
+  if (scars === undefined || chips === undefined) {
+    throw new Error("No scars or chips drawn");
+  }
+  return { strikes: made, scars, chips };
+}
+
+/** Where an instance is drawn, how it's turned and how big it is. */
+function placed(
+  mesh: InstancedMesh,
+  index: number,
+): {
+  at: Vector3;
+  turn: Quaternion;
+  size: Vector3;
+} {
+  const at = new Vector3();
+  const turn = new Quaternion();
+  const size = new Vector3();
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(index, matrix);
+  matrix.decompose(at, turn, size);
+  return { at, turn, size };
+}
+
+/** A pick's point 2 cm into the face, `x` across it. */
+const pickAt = (x = 0): Vector3 => new Vector3(x, 0, 0).addScaledVector(OUT, -0.02);
+
+describe("IceStrikes: what a pick does to the ice (#344)", () => {
+  it("lays a scar on the face where the pick went in, just over it, facing out of it, upright on it", () => {
+    const { strikes: ice, scars } = strikes();
+    ice.struck(pickAt(), INTO, false, false);
+    const { at, turn } = placed(scars, 0);
+    const facing = new Vector3(0, 0, 1).applyQuaternion(turn);
+    const up = new Vector3(0, 1, 0).applyQuaternion(turn);
+
+    expect(scars.count).toBe(1);
+    expect(at.dot(OUT)).toBeCloseTo(0.003, 4);
+    expect(at.clone().addScaledVector(OUT, -at.dot(OUT)).length()).toBeLessThan(0.01);
+    expect(facing.dot(OUT)).toBeCloseTo(1, 6);
+    // Its slot up the face, as the blade cut it, turned a little its own way at most.
+    expect(up.y).toBeGreaterThan(0.9);
+  });
+
+  it("scars brittle ice that breaks off in a plate twice as wide, from the poor strikes' half of the texture", () => {
+    const { strikes: ice, scars } = strikes();
+    ice.struck(pickAt(-0.5), INTO, false, false);
+    ice.struck(pickAt(0.5), INTO, true, false);
+    const cells = scars.geometry.getAttribute("aCell");
+
+    expect(placed(scars, 1).size.x / placed(scars, 0).size.x).toBeGreaterThan(1.4);
+    expect(cells.getY(0)).toBe(1);
+    expect(cells.getY(1)).toBe(0);
+  });
+
+  it("finds the face off the pick's point, and the pick's point itself where there's no face", () => {
+    const { strikes: ice, scars } = strikes();
+    const out = new Vector3(0, 5, 0);
+    ice.struck(out, INTO, false, false);
+    const { at, turn } = placed(scars, 0);
+
+    expect(at.distanceTo(new Vector3(0, 5, 0.003))).toBeLessThan(1e-6);
+    expect(new Vector3(0, 0, 1).applyQuaternion(turn).z).toBeCloseTo(1, 6);
+  });
+
+  it("throws chips out of the ice that fall and are gone within a second or so", () => {
+    const { strikes: ice, chips } = strikes();
+    ice.struck(pickAt(), INTO, false, false);
+    ice.update(0.1, 800);
+    const flying = Array.from({ length: chips.count }, (_, index) => placed(chips, index)).filter(
+      ({ size }) => size.x > 0,
+    );
+    for (let frame = 0; frame < 90; frame += 1) {
+      ice.update(1 / 60, 800);
+    }
+    const left = Array.from({ length: chips.count }, (_, index) => placed(chips, index)).filter(
+      ({ size }) => size.x > 0,
+    );
+
+    expect(flying.length).toBeGreaterThanOrEqual(8);
+    expect(flying.every(({ at }) => at.dot(OUT) > 0)).toBe(true);
+    expect(left).toHaveLength(0);
+  });
+
+  it("keeps so many scars, the oldest scarred over again, and lets them fade in a few minutes", () => {
+    const { strikes: ice, scars } = strikes();
+    for (let strike = 0; strike < 40; strike += 1) {
+      ice.struck(pickAt(strike * 0.05 - 1), INTO, strike % 3 === 0, false);
+      ice.update(0.5, 800);
+    }
+    const many = ice.count;
+    ice.update(200, 800);
+
+    expect(many).toBe(32);
+    expect(scars.count).toBe(32);
+    expect(ice.count).toBe(0);
+  });
+
+  it("jolts the player's eyes at their own strikes only", () => {
+    const kick = new StrikeKick();
+    const { strikes: ice } = strikes(kick);
+    ice.struck(pickAt(), INTO, false, false);
+    kick.advance(0.03);
+    const others = kick.pitch;
+    ice.struck(pickAt(), INTO, false, true);
+    kick.advance(0.03);
+
+    expect(Math.abs(others)).toBe(0);
+    expect(Math.abs(kick.pitch)).toBeGreaterThan(0);
+  });
+});
+
+describe("StrikeKick: the player's eyes jolted by their own pick", () => {
+  /** The most the eyes are nodded through a strike's jolt, and where they are half a second on. */
+  function jolt(kick: StrikeKick, poor: boolean): { most: number; after: number } {
+    kick.strike(poor);
+    let most = 0;
+    for (let frame = 0; frame < 30; frame += 1) {
+      kick.advance(1 / 60);
+      most = Math.max(most, Math.abs(kick.pitch));
+    }
+    return { most, after: Math.abs(kick.pitch) + Math.abs(kick.roll) };
+  }
+
+  it("nods the eyes a little towards the ice and lets them settle back within half a second", () => {
+    const { most, after } = jolt(new StrikeKick(), false);
+
+    expect(most).toBeGreaterThan(0.005);
+    expect(most).toBeLessThan(0.02);
+    expect(after).toBe(0);
+  });
+
+  it("jolts harder where brittle ice shatters", () => {
+    expect(jolt(new StrikeKick(), true).most).toBeGreaterThan(
+      jolt(new StrikeKick(), false).most * 1.3,
+    );
+  });
+
+  it("tips the eyes one way, then the other, strike by strike, as the hands take turns", () => {
+    const kick = new StrikeKick();
+    kick.strike(false);
+    kick.advance(0.02);
+    const first = Math.sign(kick.roll);
+    kick.strike(false);
+    kick.advance(0.02);
+
+    expect(first).not.toBe(0);
+    expect(Math.sign(kick.roll)).toBe(-first);
+  });
+});
