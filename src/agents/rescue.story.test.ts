@@ -279,3 +279,65 @@ describe("Pemba, and a client with a sprained ankle", () => {
     expect(climb.physics.climber("pemba").carrying).toBeNull();
   });
 });
+
+/**
+ * A client who lies hurt off the trail, across the glacier (#338): Pemba goes along the route to
+ * be level with them, then across to them, his cowstails off where the rope he's clipped to
+ * would hold him back; and he carries them back onto the trail's middle before he goes on down.
+ */
+describe("Pemba, and a client who lies hurt off the trail", () => {
+  /** Flat ground from Base Camp to the camp, a rope along it, Anna 4 m off the trail with a
+   * broken leg and Pemba ahead of her, clipped to the rope. */
+  const offTheTrail = (): GuidedClimb => {
+    const climb = new GuidedClimb(
+      {
+        layout: {
+          terrain: [
+            [0, 0],
+            [60, 0],
+          ],
+          altitude: { start: TestMountain.FOOT, end: TestMountain.FOOT },
+          ropes: [{ id: "fixed", from: 2, to: 50, length: 49 }],
+          ladders: [],
+          climbers: [{ id: "anna", along: 20 }, pemba(24)],
+        },
+        sherpa: { climber: "pemba", clients: ["anna"], arrival: { from: 50, to: 60 }, base: BASE },
+      },
+      HURTS,
+    );
+    climb.play(steps(5), [{ kind: "across", climber: "anna", share: 1, to: 4 }]);
+    climb.physics.injure("anna", { part: "leg", kind: "fracture" }, 1);
+    return climb;
+  };
+
+  it("goes across to them, unclipped, and splints the leg where they lie", () => {
+    const climb = offTheTrail();
+    const clipped = climb.physics.climber("pemba");
+    const there = comesTo(climb, "treating", 60);
+    const kneeling = climb.physics.climber("pemba");
+    climb.until(() => climb.physics.aidDue("anna") === null, steps(10));
+
+    expect(clipped).toMatchObject({ side: 0, onTrail: true });
+    expect(clipped.first ?? clipped.second).toBe("fixed");
+    expect(there).toBe(true);
+    expect(kneeling).toMatchObject({ first: null, second: null, onTrail: false });
+    expect(Math.abs(kneeling.side - 4)).toBeLessThanOrEqual(1.2);
+    expect(climb.physics.climber("anna").injuries).toMatchObject([{ splinted: true }]);
+  });
+
+  it("carries them back onto the trail's middle, and down it to Base Camp", () => {
+    const climb = offTheTrail();
+    const carrying = climb.until(
+      () => climb.physics.climber("pemba").carrying === "anna",
+      steps(60),
+    );
+    const evacuated = comesTo(climb, "evacuated", 120);
+    const pemba = climb.physics.climber("pemba");
+
+    expect(carrying).toBe(true);
+    expect(evacuated).toBe(true);
+    expect(climb.physics.climber("anna")).toMatchObject({ carriedBy: null, down: true, side: 0 });
+    expect(pemba).toMatchObject({ side: 0, onTrail: true, across: 0 });
+    expect(pemba.first ?? pemba.second).toBe("fixed");
+  });
+});

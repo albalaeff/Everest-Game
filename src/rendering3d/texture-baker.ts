@@ -251,6 +251,69 @@ export class TextureBaker {
     }
   `;
 
+  /** The scars a pick leaves in a face of ice, four to the texture, each its own: two where a
+   * pick bit soundly, above, and two where it bit poorly into brittle ice, below. Each is the
+   * slot the pick's blade cut, upright, with the ice crushed white round it; the cracks running
+   * out from it, wandering and branching, a few more and longer where it bit poorly, and there
+   * the rim of the plate of ice it broke off round most of it, the plate frosted inside. The
+   * cracks in red, the crushed ice in green, how far out from the slot a point is in blue, which a
+   * crack grows out to, and the slot and the shadowed sides of the cracks in alpha. Each fades out
+   * before its quarter's edge. */
+  static readonly SCARS = /* glsl */ `
+    float scarHash(float n) { return fract(sin(n) * 43758.5453); }
+    /** One crack from the slot's middle, at a point \`r\` out and turned \`angle\`: how much the
+     * point is on it, and on its shadowed side. */
+    vec2 scarCrack(float r, float angle, float base, float reach, float wide, float seed) {
+      float wander = (lumps(vec2(r * 5.0 + seed * 5.3, seed * 3.1), 64.0) - 0.5) * 0.55;
+      float along = base + wander / max(r, 0.12) * 0.22;
+      float off = atan(sin(angle - along), cos(angle - along)) * r;
+      float width = mix(wide, 0.0035, clamp(r / reach, 0.0, 1.0));
+      float out_ = (1.0 - smoothstep(reach * 0.8, reach, r)) * smoothstep(0.06, 0.12, r);
+      float on = (1.0 - smoothstep(width * 0.45, width, abs(off))) * out_;
+      float shade = (1.0 - smoothstep(width, width * 2.6, off)) * step(0.0, off) * out_;
+      return vec2(on, shade);
+    }
+    vec4 scar(vec2 p, float seed, float poor) {
+      float r = length(p);
+      float angle = atan(p.y, p.x);
+      float slot = (1.0 - smoothstep(0.026, 0.042, abs(p.x))) * (1.0 - smoothstep(0.15, 0.2, abs(p.y)));
+      float rough = (lumps(vec2(angle * 2.2 + seed * 7.0, seed), 64.0) - 0.5) * 0.16;
+      float edge = 0.19 + 0.11 * poor + rough;
+      float halo = 1.0 - smoothstep(edge * 0.6, edge, length(p * vec2(1.35, 0.8)));
+      float crack = 0.0;
+      float shade = 0.0;
+      float count = poor > 0.5 ? 11.0 : 7.0;
+      for (int k = 0; k < 11; k++) {
+        float fk = float(k);
+        if (fk >= count) { break; }
+        float base = 6.2831853 * (fk + 0.7 * scarHash(seed * 13.1 + fk * 7.7)) / count;
+        float reach = mix(0.42, 0.92, scarHash(seed * 3.7 + fk * 1.31)) * (0.86 + 0.14 * poor);
+        vec2 one = scarCrack(r, angle, base, reach, 0.017, seed + fk);
+        // A branch off it partway out, shorter, turned off to one side.
+        float from = reach * mix(0.3, 0.55, scarHash(seed * 5.9 + fk * 2.3));
+        float turn = (scarHash(seed * 9.1 + fk) - 0.5) * 1.3;
+        vec2 branch = scarCrack(r, angle, base + turn * from / max(r, from), reach * 0.8, 0.008, seed + fk + 0.5)
+          * smoothstep(from, from + 0.04, r);
+        crack = max(crack, max(one.x, branch.x * 0.8));
+        shade = max(shade, max(one.y, branch.y * 0.8));
+      }
+      if (poor > 0.5) {
+        // The plate's rim, round most of it, a gap where it held; the plate frosted inside.
+        float rim = 0.62 + (lumps(vec2(angle * 1.5 + seed, seed * 2.0), 64.0) - 0.5) * 0.18;
+        float gap = smoothstep(0.08, 0.16, fract(angle / 6.2831853 + seed * 0.37));
+        crack = max(crack, (1.0 - smoothstep(0.006, 0.016, abs(r - rim))) * gap);
+        shade = max(shade, (1.0 - smoothstep(0.0, 0.03, r - rim)) * step(rim, r) * gap * 0.8);
+        halo = max(halo, 0.3 * (1.0 - smoothstep(rim - 0.08, rim, r)));
+      }
+      float border = 1.0 - smoothstep(0.86, 0.98, max(abs(p.x), abs(p.y)));
+      return vec4(crack, halo, clamp(r, 0.0, 1.0), max(slot, shade * 0.45)) * vec4(border, border, 1.0, border);
+    }
+    vec4 pattern(vec2 uv) {
+      vec2 quarter = floor(uv * 2.0);
+      vec2 p = fract(uv * 2.0) * 2.0 - 1.0;
+      return scar(p, quarter.x + quarter.y * 2.0 + 1.0, 1.0 - quarter.y);
+    }
+  `;
   /** High cloud: the thin streaks of ice that cross a clear Himalayan sky in red, drawn out
    * along the wind, and the heavier cloud that an overcast day closes it with in green. */
   static readonly CLOUD = /* glsl */ `

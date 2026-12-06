@@ -11,17 +11,22 @@ import { ClimberFigure } from "./climber-figure";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
 import { ClimberTools } from "./climber-tools";
-import type { ToolLook, ToolPick } from "./climber-tools";
+import type { StrikeSink, ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach, Stance } from "./climber-gait";
-import type { PlayerFooting } from "./free-footing";
 import type { ToolKind } from "./hand-tools";
 import { LadderHolds } from "./ladder-holds";
 import type { LadderLimbs } from "./ladder-holds";
 import { RopeTube, RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 import type { Footfall, Footing, Underfoot } from "./underfoot";
+
+/** The glacier's ground across the trail, where a climber the physics has at a point of its line,
+ * so many metres to the right of the trail's middle, stands in the world (`FreeFooting`). */
+export interface ClimberGround {
+  spot(point: Point, side: number): Spot;
+}
 
 /** One climber of the picture: their figure, their steps, and what the last frame left. */
 interface Drawn {
@@ -41,13 +46,14 @@ interface Drawn {
 }
 
 /**
- * The climbers in the 3D picture: each one's figure stood where the physics has them, between
- * its last two steps, turned the way they go, and walked by how far they went since the last
- * frame. On a ladder up a wall, or on a face, they turn to face the ice; hanging, they hang;
- * down, they lie. On a face of ice on their tools, each hand holds its tool where its pick is,
- * the left's to the left and the right's to the right, and the boots kick in under them; at a
- * face's foot or its lip the tools come off the pack into the hands (#344). A climber sliding
- * their jumar has that hand on the rope, and each cowstail runs from the harness to its
+ * The climbers in the 3D picture: each one's figure stood where the physics has them, along the
+ * route and across the glacier (#338), between its last two steps, on the glacier's own ground
+ * off the trail, turned the way they go, along it and across it, and walked by how far they went
+ * since the last frame. On a ladder up a wall, or on a face, they turn to face the ice; hanging,
+ * they hang; down, they lie. On a face of ice on their tools, each hand holds its tool where its
+ * pick is, the left's to the left and the right's to the right, and the boots kick in under them;
+ * at a face's foot or its lip the tools come off the pack into the hands (#344). A climber
+ * sliding their jumar has that hand on the rope, and each cowstail runs from the harness to its
  * carabiner. The player's own figure is the body they look down at, and their eyes are its eyes.
  * On the snow the boots sink as far as it's soft (`Underfoot`), and each boot put down is told,
  * with what it came down on (`footfalls`, #352).
@@ -92,13 +98,16 @@ export class Climbers {
   readonly group = new Group();
   private readonly drawn: readonly Drawn[];
   private readonly points = new SteppedPoints();
+  /** Where each climber stands across the glacier, drawn between the last two steps as their
+   * place along the route is: the physics' side as x. */
+  private readonly sides = new SteppedPoints();
   private readonly feet = new Vector3();
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
   private ownTurns = true;
-  /** Where the player stands across the glacier, off the trail or on it, once it's known. */
-  private footing: PlayerFooting | null = null;
+  /** The glacier's ground across the trail, once the level is built: until then, the trail. */
+  private ground: ClimberGround | null = null;
   /** What the boots come down on, once the ground is built, and those put down this frame. */
   private underfoot: Underfoot | null = null;
   private readonly fallen: Footfall[] = [];
@@ -123,6 +132,7 @@ export class Climbers {
       readonly material: (outfit: Outfit) => Material;
     } | null = null,
     tools: Readonly<Record<ToolKind, ToolLook>> | null = null,
+    ice: StrikeSink | null = null,
   ) {
     const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
@@ -153,7 +163,7 @@ export class Climbers {
         id,
         figure,
         gait: new ClimberGait(),
-        tools: tools === null ? null : new ClimberTools(tools, figure.root),
+        tools: tools === null ? null : new ClimberTools(tools, figure.root, own, ice),
         cowstails: [first, second],
         heading: 0,
         way: 1,
@@ -164,9 +174,9 @@ export class Climbers {
     });
   }
 
-  /** The player stands where `footing` has them across the glacier, from now on. */
-  stand(footing: PlayerFooting): void {
-    this.footing = footing;
+  /** Every climber stands on `ground` across the trail from now on: the level is built. */
+  standOn(ground: ClimberGround): void {
+    this.ground = ground;
   }
 
   /** The ground the climbers walk on, from now on: what their boots come down on, and how far
@@ -193,6 +203,14 @@ export class Climbers {
     const views = this.drawn.map(({ id }) => physics.climber(id));
     this.points.follow(views, between);
     this.fallen.length = 0;
+    this.sides.follow(
+      views.map(({ side }) => ({ x: side, y: 0 })),
+      between,
+    );
+    const mine = this.drawn.findIndex(({ id }) => id === player);
+    const self = views[mine];
+    const selfSide = this.sides.x(mine);
+    const { ground } = this;
     for (const [index, drawn] of this.drawn.entries()) {
       const view = views[index];
       if (view === undefined) {
@@ -219,7 +237,13 @@ export class Climbers {
       } else {
         drawn.way = view.facing;
       }
-      const wanted = up + (drawn.way > 0 ? 0 : Math.PI);
+      // Walking across the glacier, they turn the way they go: the share of the walk across, to
+      // the right of the way they face along the route (#338). The player turns as they look.
+      const aside =
+        drawn.id === player || mode !== "ground"
+          ? 0
+          : Math.asin(Math.min(Math.max(view.across, -1), 1));
+      const wanted = up + (drawn.way > 0 ? 0 : Math.PI) - drawn.way * aside;
       let off = Math.atan2(Math.sin(wanted - drawn.heading), Math.cos(wanted - drawn.heading));
       if (drawn.id === player && !onAWall) {
         // The player's body turns round the side they look to, as a body follows its head, and
@@ -235,9 +259,8 @@ export class Climbers {
       // By the same share each second, however many frames it's cut into.
       drawn.heading += drawn.last === null ? off : off * (1 - Math.exp(-seconds * Climbers.TURN));
 
-      // The player stands where their footing has them across the glacier (free movement).
-      const footing = drawn.id === player ? this.footing : null;
-      const across = footing?.side ?? 0;
+      // Each stands where the physics has them across the glacier (#338).
+      const across = this.sides.x(index);
       const { last } = drawn;
       const dx = last === null ? 0 : at.x - last.x;
       const dy = last === null ? 0 : at.y - last.y;
@@ -250,23 +273,22 @@ export class Climbers {
       drawn.last = at;
       drawn.across = across;
 
-      // Nobody stands inside anybody: one who has come up beside the player on the trail stands
-      // a step to the left of it, off the rope's side.
-      const self = views[this.drawn.findIndex(({ id }) => id === player)];
+      // Nobody stands inside anybody: one who has come up beside the player, where the player
+      // stands across the glacier too, stands a step to the left of them.
       const beside =
         drawn.id !== player &&
         self !== undefined &&
-        Math.abs(this.footing?.side ?? 0) < Climbers.ELBOW_ROOM &&
+        Math.abs(across - selfSide) < Climbers.ELBOW_ROOM &&
         Math.hypot(at.x - self.x, at.y - self.y) < Climbers.ELBOW_ROOM
           ? -Climbers.ELBOW_ROOM
           : 0;
-      const place = footing?.spot(at) ?? this.trail.place(at, beside);
-      const side = footing?.side ?? beside;
+      const side = across + beside;
+      const place = ground?.spot(at, side) ?? this.trail.place(at, side);
       const back = onAWall
         ? mode === "upright" && view.ladder !== null
           ? Climbers.OFF_THE_LADDER
           : Climbers.OFF_THE_WALL
-        : mode === "ground" && footing?.offTrail !== true
+        : mode === "ground" && view.onTrail
           ? this.offAWall(physics.along(drawn.id), drawn.way, view)
           : 0;
       const lying = mode === "down" ? 1 : 0;
@@ -290,14 +312,14 @@ export class Climbers {
       // How high the ground is where they stand across it, at a point along the route.
       const height = (on: number): number => {
         const point = physics.terrain.point(on);
-        return footing?.spot(point)?.y ?? point.y;
+        return ground?.spot(point, side).y ?? point.y;
       };
       const { underfoot } = this;
       const stepped = drawn.gait.step({
         metres,
         seconds,
         mode,
-        ground: (ahead) => height(along + way * ahead) - (footing?.spot(view)?.y ?? view.y),
+        ground: (ahead) => height(along + way * ahead) - (ground?.spot(view, side).y ?? view.y),
         sink: (ahead) =>
           mode === "ground" && underfoot !== null ? underfoot.sink(along + way * ahead, side) : 0,
         holds: [tools[0], tools[1] ?? jumar],
@@ -346,17 +368,9 @@ export class Climbers {
         this.feet.set(place.x, place.y, place.z);
       }
       for (const foot of Climbers.landed(drawn, rungs?.limbs ?? null)) {
-        const ankle = stance.ankles[foot];
-        const on = along + way * -ankle.z;
-        const aside = side + way * ankle.x;
         // A boot stepped off a ladder's lowest rung is on the ground at its foot.
-        const what = this.landsOn(
-          rungs?.limbs[2 + foot]?.up === 0 ? "ground" : mode,
-          view,
-          on,
-          aside,
-        );
-        this.putDown(drawn, stance, foot, what, { along: on, side: aside, height });
+        const on = rungs?.limbs[2 + foot]?.up === 0 ? "ground" : mode;
+        this.putDown(drawn, { view, stance, mode: on }, foot, { along, height });
       }
     }
   }
@@ -373,34 +387,38 @@ export class Climbers {
     return before === null ? [] : LadderHolds.landed(before, rungs);
   }
 
-  /** A boot of a climber's put down this frame on `footing` (#352), `along` the ground and
-   * `side` metres to the right of the trail's middle, the ground there `height` high at a point
-   * along the route: where in the world, and how far into it. Nothing off their feet. */
+  /** A boot of a climber's put down this frame (#352), moving as `mode` has them, they standing
+   * `along` the ground, where it's `height` high at a point along the route: where in the world,
+   * what on, and how far into it. Nothing off their feet. */
   private putDown(
     { id, figure, heading, way }: Drawn,
-    stance: Stance,
-    foot: 0 | 1,
-    footing: Footing | null,
     {
-      along,
-      side,
-      height,
-    }: { readonly along: number; readonly side: number; readonly height: (on: number) => number },
+      view,
+      stance,
+      mode,
+    }: { readonly view: ClimberView; readonly stance: Stance; readonly mode: GaitMode },
+    foot: 0 | 1,
+    { along, height }: { readonly along: number; readonly height: (on: number) => number },
   ): void {
+    const ankle = stance.ankles[foot];
+    // The middle of its sole in the world, and where that is on the glacier: how far along the
+    // ground, near enough, and to the right of the trail's middle, however the body is turned.
+    const { x, y, z } = figure.root.localToWorld(
+      this.scratch.set(ankle.x, ankle.y - ClimberGait.ANKLE, ankle.z - ClimberGait.SOLE),
+    );
+    const on = along + way * -ankle.z;
+    const side = x - this.trail.aside(-z);
+    const footing = this.landsOn(mode, view, on, side);
     if (footing === null) {
       return;
     }
-    const sink = footing === "snow" ? (this.underfoot?.sink(along, side) ?? 0) : 0;
-    const ankle = stance.ankles[foot];
-    const { x, y, z } = figure.root.localToWorld(
-      this.scratch.set(ankle.x, ankle.y - ClimberGait.ANKLE + sink, ankle.z - ClimberGait.SOLE),
-    );
+    const sink = footing === "snow" ? (this.underfoot?.sink(on, side) ?? 0) : 0;
     this.fallen.push({
       own: id === this.world.player,
       foot,
-      at: { x, y, z },
+      at: { x, y: y + sink, z },
       heading,
-      slope: this.rise(along, way, height),
+      slope: this.rise(on, way, height),
       footing,
       sink,
       pace: stance.pace,

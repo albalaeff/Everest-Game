@@ -94,6 +94,9 @@ const casualty = (hauled: boolean, at: Point): ClimberView => ({
   hauled,
   helping: null,
   sheltered: false,
+  side: 0,
+  onTrail: true,
+  across: 0,
 });
 
 /** A frame of the haul: where the casualty is drawn, which way they face, and their pose. */

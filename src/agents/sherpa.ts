@@ -145,6 +145,10 @@ type Plan = {
   readonly doing: SherpaDoing;
   readonly client: ClimberId | null;
   readonly key?: Walk["direction"];
+  /** Where across the glacier he goes, in metres to the right of the trail's middle: to a client
+   * who lies hurt off the trail, wherever they lie (#338); missing, the trail's middle, where the
+   * route's ropes, ladders and faces are. */
+  readonly side?: number;
 };
 
 /**
@@ -169,11 +173,13 @@ type Plan = {
  * The same hazards threaten him as anyone.
  *
  * A client who lies hurt comes before all of it (#241). One who can't walk, a bone broken, he
- * goes to: along the route, or, where they lie in a crevasse, to the edge over them, where he
- * builds an anchor from his rescue kit and goes down the rope. He treats what he finds, the
- * tourniquet first, then the splint; goes back up and hauls them out; takes them on his back,
- * and carries them down the route to Base Camp, where he sets them down. A sprain he wraps, where
- * the client stands still by the route.
+ * goes to: along the route, and across the glacier to them where they lie off the trail (#338),
+ * his cowstails off where the rope would hold him back; or, where they lie in a crevasse, to the
+ * edge over them, where he builds an anchor from his rescue kit and goes down the rope. He treats
+ * what he finds, the tourniquet first, then the splint; goes back up and hauls them out; takes
+ * them on his back, and carries them down the route to Base Camp, where he sets them down. A
+ * sprain he wraps, where the client stands still by the route. Otherwise he walks the trail's
+ * middle, and back onto it first, from wherever across the glacier he is.
  */
 export class Sherpa implements Rule {
   /** Its key in scenarios and saves: never change it once saves exist. */
@@ -295,7 +301,31 @@ export class Sherpa implements Rule {
     const held = plan.haul && me.ladder === null;
     const haul: readonly GameAction[] =
       held === me.haulHeld ? [] : [{ kind: "haul", climber, held }];
-    return [...moves, ...haul];
+    return [...moves, ...haul, ...this.across(me, plan.side ?? 0)];
+  }
+
+  /**
+   * His walk across the glacier to `side` (#338): straight across, his walk along the ground
+   * held till he's there, and still once he is; his cowstails off where the rope he's clipped to
+   * holds him back short of it. Each step it's on he says where to, as the one he walks to may
+   * move.
+   */
+  private across(me: ClimberView, side: number): readonly GameAction[] {
+    const { climber } = this.loaded;
+    const gap = side - me.side;
+    const share = gap > Sherpa.EXACT ? 1 : gap < -Sherpa.EXACT ? -1 : 0;
+    if (share === 0) {
+      return me.across === 0 ? [] : [{ kind: "across", climber, share, to: side }];
+    }
+    const walk: GameAction = { kind: "across", climber, share, to: side };
+    if (me.heldBack !== "cowstail") {
+      return [walk];
+    }
+    const clipped = (["first", "second"] as const).filter((cowstail) => me[cowstail] !== null);
+    return [
+      walk,
+      ...clipped.map((cowstail): GameAction => ({ kind: "unclip", climber, cowstail })),
+    ];
   }
 
   advance(): void {}
@@ -442,17 +472,32 @@ export class Sherpa implements Rule {
     if (spots.length > 0 || view.hauled || me.onLine !== null || this.physics.deadEnd(along)) {
       return this.stranded(me, along, id, theirs, spots);
     }
-    // Where the route reaches them: to them, and the haul held by them.
+    // Where the route reaches them: to them, along the ground and then across the glacier to
+    // wherever across it they lie (#338), and the haul held by them, where he stands.
     const reach = this.settings.aid * Sherpa.WELL_WITHIN;
     const here = this.physics.terrain.point(along);
-    const [x, y] = [view.x - here.x, view.y - here.y];
-    const near = Math.sqrt(x * x + y * y) <= reach;
-    if (near && this.onTheGround(me)) {
+    const [x, y, across] = [view.x - here.x, view.y - here.y, view.side - me.side];
+    const level = Math.sqrt(x * x + y * y) <= reach;
+    const near = Math.sqrt(x * x + y * y + across * across) <= reach;
+    const afoot = this.onTheGround(me);
+    if (near && afoot) {
       const lifting = this.physics.aidDue(id) === null;
-      return { way: null, haul: true, doing: lifting ? "carrying" : "treating", client: id };
+      const doing = lifting ? "carrying" : "treating";
+      return { way: null, haul: true, doing, client: id, side: me.side };
+    }
+    if (level && afoot) {
+      // Level with them, off the trail: across to them, the key let go.
+      return {
+        way: null,
+        haul: false,
+        doing: "reaching",
+        client: id,
+        key: "stop",
+        side: view.side,
+      };
     }
     return {
-      way: near ? this.forward(me) : this.move(this.toward(theirs, along), along),
+      way: level ? this.forward(me) : this.move(this.toward(theirs, along), along),
       haul: false,
       doing: "reaching",
       client: id,
@@ -481,11 +526,13 @@ export class Sherpa implements Rule {
       return { ...plan, haul: false, doing: "reaching", key: treated ? "up" : "down" };
     }
     if (physics.deadEnd(along) && this.onTheGround(me)) {
-      // Down beside them: the first aid, then the rope back up.
+      // Down beside them, across the floor to where they lie (#338): the first aid, then the
+      // rope back up, from the trail's middle, where it hangs.
       const kit = me.gear.firstAid === true;
+      const side = physics.climber(client).side;
       return treated || !kit
         ? { ...plan, haul: false, doing: "reaching", key: "up" }
-        : { ...plan, haul: true, doing: "treating", key: "stop" };
+        : { ...plan, haul: true, doing: "treating", key: "stop", side };
     }
     const line = physics.lines.find(({ top, foot }) => {
       const reaches = (theirs - top) * (foot - top) > 0 || Math.abs(foot - theirs) <= Sherpa.AT;

@@ -42,12 +42,14 @@ export interface RescueTasks {
  * arms whole, does for a casualty where they stand, as a rescuer does it, the most pressing
  * first. With a casualty on their back, standing still: they set them down, the haul let go
  * since it lifted them and held anew; nor does the hold that set them down lift them again. At a rescue line's
- * anchor with a casualty at its foot who can be moved: they haul them up it. By a casualty who's
- * due first aid, with a first-aid kit: the tourniquet on what bleeds, then the splint, then the
- * wrap on a sprain. By a casualty who can't walk and can be moved, on ground the route reaches:
+ * anchor, on the trail, with a casualty at its foot who can be moved: they haul them up it. By a
+ * casualty who's due first aid, within reach along the ground and across the glacier (#338),
+ * with a first-aid kit: the tourniquet on what bleeds, then the splint, then the wrap on a
+ * sprain. By a casualty who can't walk and can be moved, on ground the route reaches, as near:
  * they lift them onto their back. At the edge over a climber who lies where the route doesn't
- * reach, with a rescue kit: they build the anchor and throw the rope down. One rescuer does one
- * thing a step, and whoever hauls a climber who hangs on a fixed rope does that first.
+ * reach, on the trail, with a rescue kit: they build the anchor and throw the rope down. One
+ * rescuer does one thing a step, and whoever hauls a climber who hangs on a fixed rope does that
+ * first.
  */
 export class RescueWork implements RescueTasks {
   /** How near a spot along the ground a rescuer stands to anchor a line there, in metres: the
@@ -152,7 +154,8 @@ export class RescueWork implements RescueTasks {
   private lineHaul(rescuer: Climber): RescueTask | null {
     const { haul, rescue } = this.slope.settings;
     const here = rescuer.onTheGround;
-    if (here === null) {
+    // The lines' anchors are on the trail: a rescuer off it across the glacier hauls on none.
+    if (here === null || !rescuer.onTrail) {
       return null;
     }
     for (const line of this.slope.lines.values()) {
@@ -208,7 +211,7 @@ export class RescueWork implements RescueTasks {
    * where a line that's ready runs down to them from that edge already. */
   private anchor(rescuer: Climber): RescueTask | null {
     const here = rescuer.onTheGround;
-    if (here === null || rescuer.carries.rescueKit !== true) {
+    if (here === null || !rescuer.onTrail || rescuer.carries.rescueKit !== true) {
       return null;
     }
     const { slope } = this;
@@ -236,8 +239,9 @@ export class RescueWork implements RescueTasks {
     return null;
   }
 
-  /** The climber nearest a rescuer who stands `at`, within the rescue's reach, whom they can
-   * reach on the ground and who is `wanted`; none if there's none. */
+  /** The climber nearest a rescuer who stands `at`, within the rescue's reach, along the ground
+   * and across the glacier, whom they can reach on the ground and who is `wanted`; none if
+   * there's none. */
   private nearest(
     rescuer: Climber,
     at: Point,
@@ -254,7 +258,9 @@ export class RescueWork implements RescueTasks {
       const point = terrain.point(lies);
       const x = point.x - at.x;
       const y = point.y - at.y;
-      const away = Math.sqrt(x * x + y * y);
+      // Across the glacier too (#338): a casualty off the trail is reached where they lie.
+      const across = other.sideNow - rescuer.sideNow;
+      const away = Math.sqrt(x * x + y * y + across * across);
       if (away <= least) {
         found = other;
         least = away;

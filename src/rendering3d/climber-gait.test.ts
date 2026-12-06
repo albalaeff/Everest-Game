@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ClimberGait } from "./climber-gait";
-import type { GaitMode, Stance } from "./climber-gait";
+import type { GaitFrame, GaitMode, Stance } from "./climber-gait";
 
 const FLAT = (): number => 0;
 const FRAME = 1 / 60;
@@ -209,6 +209,19 @@ describe("a climber's steps, made from how far they've gone", () => {
     });
     expect(stance.wrists[1]).toEqual(hold);
     expect(stance.wrists[0].x).toBeLessThan(0);
+  });
+
+  it("takes a hand the share of the way to what it reaches for, or lets go of, keeping its elbow's way", () => {
+    const step = (holds: NonNullable<GaitFrame["holds"]> = [null, null]): Stance =>
+      new ClimberGait().step({ metres: 0, seconds: FRAME, mode: "ground", ground: FLAT, holds });
+    const free = step().wrists[1];
+    const elbow = { x: 0.2, y: -0.9, z: 0.4 };
+    const reaching = step([null, { x: 0.4, y: 1.6, z: 0.1, elbow, share: 0.25 }]).wrists[1];
+
+    expect(reaching.x).toBeCloseTo(free.x + (0.4 - free.x) * 0.25, 9);
+    expect(reaching.y).toBeCloseTo(free.y + (1.6 - free.y) * 0.25, 9);
+    expect(reaching.elbow).toEqual(elbow);
+    expect(step([null, { x: 0.4, y: 1.6, z: 0.1, share: 0 }]).wrists[1]).toEqual(free);
   });
 });
 

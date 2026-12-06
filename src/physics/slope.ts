@@ -209,6 +209,18 @@ export class Slope {
   /** How many climbers it takes to haul a fallen ladder back up by its ropes, and the most whose
    * strides count (#228): a ladder's weight, two pairs of hands. */
   static readonly HANDS = 2;
+  /** Half the trodden trail's width across the glacier, in metres (free movement, #338): the
+   * route's line is its middle, and its ladders, its faces of ice, the ropes down them, the rescue
+   * lines and the tents' doors are all on it. Further to a side a climber is off the trail. The
+   * engine's number, and the 3D picture's trail is as wide. */
+  static readonly TRAIL = 1.2;
+  /** How far to the right of the trail's middle the fixed ropes run, in metres, beside the boots'
+   * track, as the 3D picture lays them: a climber clipped to one stays within a cowstail's reach
+   * of it. The engine's number. */
+  static readonly ROPE_SIDE = 0.55;
+  /** How far across the valley a climber goes, either way, in metres: its walls rise past it
+   * (free movement, #338). The engine's number. */
+  static readonly VALLEY = 150;
   /** How near each other two ropes' distances from a climber are for the ropes to be as near, in
    * metres: at an anchor they share, where both are at the climber's feet. The engine's number. */
   private static readonly AS_NEAR = 1e-9;

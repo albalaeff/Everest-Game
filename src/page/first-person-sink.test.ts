@@ -15,6 +15,13 @@ class Heard {
   get walks(): readonly string[] {
     return this.actions.flatMap((action) => (action.kind === "walk" ? [action.direction] : []));
   }
+
+  /** The walks across the glacier it was sent: each one's share, and how far it goes. */
+  get acrosses(): readonly { readonly share: number; readonly to: number }[] {
+    return this.actions.flatMap((action) =>
+      action.kind === "across" ? [{ share: action.share, to: action.to }] : [],
+    );
+  }
 }
 
 /** A steering that says what it's set to, for a push up the route, and the opposite for one
@@ -28,25 +35,21 @@ class SetSteering {
   }
 }
 
-/** A footing that keeps the metres it was stepped across, and says what it's set to. */
+/** A footing that says what it's set to: whether the way along is clear, and how far the way
+ * across is to the right and to the left. */
 class SetFooting {
   onLine = false;
   offTrail = false;
-  speed = 0.5;
   clear = true;
-  readonly steps: number[] = [];
+  right = 4;
+  left = -4;
 
   clearAlong(): boolean {
     return this.clear;
   }
 
-  step(metres: number): void {
-    this.steps.push(metres);
-  }
-
-  /** How far across it was stepped, all told. */
-  get across(): number {
-    return this.steps.reduce((sum, metres) => sum + metres, 0);
+  reach(way: 1 | -1): number {
+    return way > 0 ? this.right : this.left;
   }
 }
 
@@ -116,43 +119,81 @@ describe("the player's pushes in first person", () => {
   it("sends the walk again when the ground under a held push changes: onto a ladder, up it", () => {
     const { first, heard, steering } = sink();
     first.send(walk("up"));
-    first.update(1 / 60);
-    first.update(1 / 60);
+    first.update();
+    first.update();
     steering.ahead = "up-right";
-    first.update(1 / 60);
-    first.update(1 / 60);
+    first.update();
+    first.update();
     expect(heard.walks).toEqual(["right", "up-right"]);
   });
 
-  it("steps to a side on a push to it, as fast as they walk, and walks nowhere along", () => {
-    const { first, heard, footing } = sink();
+  it("walks across on a push to a side, as far as the way is clear, and nowhere along", () => {
+    const { first, heard } = sink();
     first.send(walk("right"));
-    first.update(0.5);
-    first.update(0.5);
-    expect(footing.across).toBeCloseTo(0.5, 9);
+    first.update();
+    first.update();
     first.send(walk("left"));
-    first.update(1);
-    expect(footing.across).toBeCloseTo(0, 9);
+    first.update();
+    first.send(walk("stop"));
+    first.update();
+    expect(heard.acrosses).toEqual([
+      { share: 1, to: 4 },
+      { share: -1, to: -4 },
+      { share: 0, to: 0 },
+    ]);
     expect(heard.walks).toEqual([]);
   });
 
-  it("walks where they look: looking aside, a push forward steps across the trail", () => {
-    const { first, heard, footing, look } = sink();
+  it("walks where they look: looking aside, a push forward walks across the trail", () => {
+    const { first, heard, look } = sink();
     look.yaw = -Math.PI / 2;
     first.send(walk("up"));
-    first.update(1);
+    first.update();
     expect(heard.walks).toEqual([]);
-    expect(footing.across).toBeCloseTo(0.5, 9);
+    expect(heard.acrosses).toEqual([{ share: 1, to: 4 }]);
   });
 
   it("walks along and across at once, on the way they look, when they look between", () => {
-    const { first, heard, footing, look } = sink();
+    const { first, heard, look } = sink();
     look.yaw = -Math.PI / 6;
     first.send(walk("up"));
-    first.update(1);
+    first.update();
     expect(heard.walks).toEqual(["right"]);
-    // Along at the walk's pace, and across as far as the look's way goes for it.
-    expect(footing.across).toBeCloseTo(0.5 * Math.tan(Math.PI / 6), 9);
+    // The share of the walk across is the sine of the way's angle with the route.
+    expect(heard.acrosses).toEqual([{ share: 0.5, to: 4 }]);
+  });
+
+  it("walks along the route alone, looking a hair off it, and sends a turn of the look in steps", () => {
+    const { first, heard, look } = sink();
+    look.yaw = -0.05;
+    first.send(walk("up"));
+    look.yaw = -Math.PI / 6;
+    first.update();
+    look.yaw = -Math.PI / 6 - 0.01;
+    first.update();
+    look.yaw = -Math.PI / 4;
+    first.update();
+    expect(heard.walks).toEqual(["right"]);
+    expect(heard.acrosses).toEqual([
+      { share: 0.5, to: 4 },
+      { share: 11 / 16, to: 4 },
+    ]);
+  });
+
+  it("sends the walk across again once the way is clear further, and at once where it's nearer", () => {
+    const { first, heard, footing } = sink();
+    first.send(walk("right"));
+    footing.right = 4.5;
+    first.update();
+    footing.right = 5.25;
+    first.update();
+    footing.right = 5.125;
+    first.update();
+    expect(heard.acrosses).toEqual([
+      { share: 1, to: 4 },
+      { share: 1, to: 5.25 },
+      { share: 1, to: 5.125 },
+    ]);
   });
 
   it("stops along the route where something's in the way, and slides along it across", () => {
@@ -160,9 +201,9 @@ describe("the player's pushes in first person", () => {
     footing.clear = false;
     look.yaw = -Math.PI / 4;
     first.send(walk("up"));
-    first.update(1);
+    first.update();
     expect(heard.walks).toEqual([]);
-    expect(footing.across).toBeCloseTo(0.5 * Math.sin(Math.PI / 4), 9);
+    expect(heard.acrosses).toEqual([{ share: 11 / 16, to: 4 }]);
   });
 
   it("off the trail, leaves the route's walls and ladders to it", () => {
@@ -170,10 +211,10 @@ describe("the player's pushes in first person", () => {
     footing.offTrail = true;
     steering.ahead = "up-right";
     first.send(walk("up"));
-    first.update(0.1);
+    first.update();
     expect(heard.walks).toEqual([]);
     footing.offTrail = false;
-    first.update(0.1);
+    first.update();
     expect(heard.walks).toEqual(["up-right"]);
   });
 
@@ -185,13 +226,13 @@ describe("the player's pushes in first person", () => {
     first.send(walk("down"));
     first.send(walk("right"));
     expect(heard.walks).toEqual(["right", "left", "stop"]);
-    expect(footing.across).toBe(0);
+    expect(heard.acrosses).toEqual([]);
   });
 
   it("does nothing on the old picture's turn to face the viewer", () => {
     const { first, heard, look } = sink();
     first.send({ kind: "turn", climber: "player", toward: "viewer" });
-    first.update(0.25);
+    first.update();
     expect(heard.actions).toEqual([]);
     expect(look.yaw).toBe(0);
   });

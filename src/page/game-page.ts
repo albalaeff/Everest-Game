@@ -601,7 +601,7 @@ export class GamePage {
     const afterFrame = (seconds: number): void => {
       // Before the death is read: an immortal player stands up again (#245).
       god?.update(seconds);
-      firstPerson?.update(seconds);
+      firstPerson?.update();
       flight?.update(seconds);
       pace?.update();
       godPanel?.update();
