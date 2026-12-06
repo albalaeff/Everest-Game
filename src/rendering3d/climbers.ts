@@ -15,6 +15,7 @@ import type { ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach, Stance } from "./climber-gait";
+import type { PlayerFooting } from "./free-footing";
 import type { ToolKind } from "./hand-tools";
 import { RopeTube, RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
@@ -30,6 +31,8 @@ interface Drawn {
   heading: number;
   way: 1 | -1;
   last: Point | null;
+  /** How far to the right of the trail they stood in the last frame, in metres. */
+  across: number;
 }
 
 /**
@@ -63,6 +66,8 @@ export class Climbers {
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
+  /** Where the player stands across the glacier, off the trail or on it, once it's known. */
+  private footing: PlayerFooting | null = null;
   private readonly chain: Vector3[] = Array.from(
     { length: Climbers.COWSTAIL_POINTS },
     () => new Vector3(),
@@ -119,8 +124,14 @@ export class Climbers {
         heading: 0,
         way: 1,
         last: null,
+        across: 0,
       };
     });
+  }
+
+  /** The player stands where `footing` has them across the glacier, from now on. */
+  stand(footing: PlayerFooting): void {
+    this.footing = footing;
   }
 
   /** A frame: every climber where they're drawn between the last two steps, in their stance.
@@ -162,27 +173,34 @@ export class Climbers {
       const off = Math.atan2(Math.sin(wanted - drawn.heading), Math.cos(wanted - drawn.heading));
       drawn.heading += drawn.last === null ? off : off * Math.min(seconds * Climbers.TURN, 1);
 
+      // The player stands where their footing has them across the glacier (free movement).
+      const footing = drawn.id === player ? this.footing : null;
+      const across = footing?.side ?? 0;
       const { last } = drawn;
       const dx = last === null ? 0 : at.x - last.x;
       const dy = last === null ? 0 : at.y - last.y;
       const far = Math.hypot(dx, dy);
-      const forwards = onAWall ? Math.sign(dy) : Math.sign(dx * drawn.way) || Math.sign(dy);
-      const metres = far > Climbers.JUMP ? 0 : far * forwards;
+      const moved = Math.hypot(far, across - drawn.across);
+      const forwards =
+        far < 1e-6 ? 1 : onAWall ? Math.sign(dy) : Math.sign(dx * drawn.way) || Math.sign(dy);
+      const metres = moved > Climbers.JUMP ? 0 : moved * forwards;
       drawn.last = at;
+      drawn.across = across;
 
-      // Nobody stands inside anybody: one who has come up beside the player stands a step to
-      // the left of the trail, off the rope's side.
+      // Nobody stands inside anybody: one who has come up beside the player on the trail stands
+      // a step to the left of it, off the rope's side.
       const self = views[this.drawn.findIndex(({ id }) => id === player)];
       const beside =
         drawn.id !== player &&
         self !== undefined &&
+        Math.abs(this.footing?.side ?? 0) < Climbers.ELBOW_ROOM &&
         Math.hypot(at.x - self.x, at.y - self.y) < Climbers.ELBOW_ROOM
           ? -Climbers.ELBOW_ROOM
           : 0;
-      const place = this.trail.place(at, beside);
+      const place = footing?.spot(at) ?? this.trail.place(at, beside);
       const back = onAWall
         ? Climbers.OFF_THE_WALL
-        : mode === "ground"
+        : mode === "ground" && footing?.offTrail !== true
           ? this.offAWall(physics.along(drawn.id), drawn.way, view)
           : 0;
       const lying = mode === "down" ? 1 : 0;
@@ -207,7 +225,11 @@ export class Climbers {
         metres,
         seconds,
         mode,
-        ground: (ahead) => physics.terrain.point(along + way * ahead).y - view.y,
+        ground: (ahead) => {
+          const point = physics.terrain.point(along + way * ahead);
+          const under = footing?.spot(point)?.y ?? point.y;
+          return under - (footing?.spot(view)?.y ?? view.y);
+        },
         holds: [tools[0], tools[1] ?? jumar],
       });
       // Far off, the coarse figure; near, a climber looks at the player.
