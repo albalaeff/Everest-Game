@@ -6,6 +6,15 @@ export interface Reach {
   readonly z: number;
 }
 
+/** Where a hand holds something, in a climber's own frame; if it says, which way its elbow goes
+ * to hold it there, a way out from the wrist up the forearm, as a tool held at a slant has it;
+ * and how much the hand is on it, 0 to 1, a hand reaching for it or letting it go between there
+ * and where it would be with nothing to hold. */
+export interface Hold extends Reach {
+  readonly elbow?: Reach;
+  readonly share?: number;
+}
+
 /** How a climber is moving, as the picture poses them: on their feet on the ground; across a
  * ladder laid over a crevasse; up or down one that stands against a wall, or a face of ice on
  * its rope; on a face of ice on their tools and front points (#344); hanging on their rope; or
@@ -20,7 +29,7 @@ export interface Stance {
   readonly twist: number;
   readonly ankles: readonly [Reach, Reach];
   readonly toes: readonly [number, number];
-  readonly wrists: readonly [Reach, Reach];
+  readonly wrists: readonly [Hold, Hold];
   /** Which way each knee bends, left then right, as a way out from the hips in the climber's
    * own frame: forward, unless the stance says, as sitting cross-legged has them out (#314). */
   readonly knees?: readonly [Reach, Reach];
@@ -39,7 +48,7 @@ export interface GaitFrame {
   readonly mode: GaitMode;
   readonly ground: (ahead: number) => number;
   /** Where each hand has something to hold, the rope or a rail, or nothing: it swings. */
-  readonly holds?: readonly [Reach | null, Reach | null];
+  readonly holds?: readonly [Hold | null, Hold | null];
 }
 
 /**
@@ -145,7 +154,7 @@ export class ClimberGait {
       twist: 0.06 * pace * Math.sin(2 * Math.PI * phase),
       ankles: [ankle(0), ankle(1)],
       toes: [toe(0), toe(1)],
-      wrists: [holds?.[0] ?? swing(0), holds?.[1] ?? swing(1)],
+      wrists: [ClimberGait.held(holds?.[0], swing(0)), ClimberGait.held(holds?.[1], swing(1))],
       phase,
       pace,
     };
@@ -175,7 +184,7 @@ export class ClimberGait {
       twist: 0,
       ankles: [ankle(0), ankle(1)],
       toes: [0.25, 0.25],
-      wrists: [holds?.[0] ?? wrist(0), holds?.[1] ?? wrist(1)],
+      wrists: [ClimberGait.held(holds?.[0], wrist(0)), ClimberGait.held(holds?.[1], wrist(1))],
       phase,
       pace,
     };
@@ -226,9 +235,27 @@ export class ClimberGait {
       twist: 0,
       ankles: [ankle(0), ankle(1)],
       toes: [toe(0), toe(1)],
-      wrists: [holds?.[0] ?? wrist(0), holds?.[1] ?? wrist(1)],
+      wrists: [ClimberGait.held(holds?.[0], wrist(0)), ClimberGait.held(holds?.[1], wrist(1))],
       phase,
       pace,
+    };
+  }
+
+  /** Where a wrist goes: to what it holds, all the way or the share of the way the hold says,
+   * from where it would be with nothing to hold. */
+  private static held(hold: Hold | null | undefined, free: Reach): Hold {
+    if (hold === null || hold === undefined) {
+      return free;
+    }
+    const share = hold.share ?? 1;
+    if (share >= 1) {
+      return hold;
+    }
+    return {
+      x: free.x + (hold.x - free.x) * share,
+      y: free.y + (hold.y - free.y) * share,
+      z: free.z + (hold.z - free.z) * share,
+      ...(hold.elbow === undefined ? {} : { elbow: hold.elbow }),
     };
   }
 
@@ -247,8 +274,8 @@ export class ClimberGait {
       ],
       toes: [0.5, 0.5],
       wrists: [
-        holds?.[0] ?? { x: -0.08, y: 1.62, z: -0.2 },
-        holds?.[1] ?? { x: 0.08, y: 1.5, z: -0.22 },
+        ClimberGait.held(holds?.[0], { x: -0.08, y: 1.62, z: -0.2 }),
+        ClimberGait.held(holds?.[1], { x: 0.08, y: 1.5, z: -0.22 }),
       ],
       phase: this.phase,
       pace: 0,

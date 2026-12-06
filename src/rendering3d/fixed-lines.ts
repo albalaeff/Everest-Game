@@ -1,6 +1,7 @@
 import { Group, Vector3 } from "three";
 import type { Material } from "three";
 
+import { SlopePhysics } from "../physics";
 import type { Pair, Point } from "../physics";
 import { Palette } from "../rendering/palette";
 import { RopeAnchors } from "./rope-anchors";
@@ -46,8 +47,9 @@ interface Line {
  * drawn as a 9 mm static rope (`RopeStrand`), smooth through its points.
  */
 export class FixedLines {
-  /** How far to the right of the trail's centre the fixed line runs, in metres. */
-  static readonly SIDE = 0.55;
+  /** How far to the right of the trail's centre the fixed line runs, in metres: where the
+   * physics has it, a cowstail's reach from those clipped to it (#338). */
+  static readonly SIDE = SlopePhysics.ROPE_SIDE;
   /** A fixed line: 9 mm static rope, 65 g a metre; its points, how far apart, in metres: as far
    * as a jumar is long, which holds the rope straight through it, and few enough that a rope's
    * touches on the snow are cheap to work out. */

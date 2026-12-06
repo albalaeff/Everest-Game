@@ -64,7 +64,7 @@ import type { GodTextName } from "./god-panel";
 import { InventoryPanel } from "./inventory-panel";
 import type { PackTextName } from "./pack-list";
 import { PackScreen } from "./pack-screen";
-import { FirstPersonSink } from "./first-person-sink";
+import { FirstPersonSink, FirstPersonSlope } from "./first-person-sink";
 import { GameLoop } from "./game-loop";
 import type { Played } from "./game-loop";
 import { KeptClimber } from "./kept-climber";
@@ -399,15 +399,15 @@ export class GamePage {
     const firstPerson =
       threeD === null || icefall === null
         ? null
-        : new FirstPersonSink(
-            climb.sink,
-            new threeD.RouteSteering(physics),
-            player,
-            () => physics.climber(player).facing,
-            icefall,
-          );
+        : new FirstPersonSink(climb.sink, new threeD.RouteSteering(physics), player, icefall);
     const sink = new EverySink([firstPerson ?? climb.sink, new ZoomSink(zoom), received]);
-    new ControlsPage(window, texts.controls, player, camera, sink);
+    new ControlsPage(
+      window,
+      texts.controls,
+      player,
+      firstPerson === null ? camera : new FirstPersonSlope(camera),
+      sink,
+    );
     const { warmth } = this.mountain.hazardSettings();
     const sunClock = new SunClock(warmth);
     /** Whether the scene draws: before it does, and without WebGL, nothing's pinned to it. */
@@ -595,7 +595,7 @@ export class GamePage {
     const afterFrame = (seconds: number): void => {
       // Before the death is read: an immortal player stands up again (#245).
       god?.update(seconds);
-      firstPerson?.update(seconds);
+      firstPerson?.update();
       flight?.update(seconds);
       pace?.update();
       godPanel?.update();

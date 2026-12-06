@@ -108,6 +108,96 @@ describe("HandTool", () => {
     expect(placed(held, SHAPE.tip.x, SHAPE.tip.y).y).toBeCloseTo(2.3, 6);
   });
 
+  it("comes out of the pick it's in, there, not at the next: lifted and rocked about its point, backing out", () => {
+    const tool = inHand();
+    tool.swingTo(PICK);
+    run(tool, 1);
+    const planted = placed(tool.pose(WALL, pose()) ?? pose(), SHAPE.tip.x, SHAPE.tip.y);
+    tool.swingTo({ at: new Vector3(0.2, 2.3, -0.34), poor: false });
+    const tips: Vector3[] = [];
+    for (let time = 0; time < 0.18; time += 1 / 60) {
+      tool.advance(1 / 60);
+      tips.push(placed(tool.pose(WALL, pose()) ?? pose(), SHAPE.tip.x, SHAPE.tip.y));
+    }
+
+    for (const tip of tips) {
+      expect(tip.distanceTo(planted)).toBeLessThan(0.015);
+    }
+    // Backing out of the ice as it's rocked.
+    expect(tips.at(-1)?.z).toBeGreaterThan(planted.z + 0.005);
+  });
+
+  it("keeps to the pick it's coming out of as the body moves on", () => {
+    const tool = inHand();
+    tool.swingTo(PICK);
+    run(tool, 1);
+    tool.swingTo({ at: new Vector3(0.2, 2.3, -0.34), poor: false });
+    // The climber gone up 5 cm: the pick 5 cm lower, in their frame.
+    tool.leaveFrom(new Vector3(0.2, 1.85, -0.34));
+    tool.advance(0.1);
+    const tip = placed(tool.pose(WALL, pose()) ?? pose(), SHAPE.tip.x, SHAPE.tip.y);
+
+    expect(tip.y).toBeCloseTo(1.85, 6);
+  });
+
+  it("tells once that its pick came out of the ice, and which pick, rocked loose", () => {
+    const tool = inHand();
+    tool.swingTo(PICK);
+    run(tool, 1);
+    tool.swingTo({ at: new Vector3(0.2, 2.3, -0.34), poor: false });
+    const out: Vector3[] = [];
+    for (let time = 0; time < 1; time += 1 / 60) {
+      tool.advance(1 / 60);
+      tool.pose(WALL, pose());
+      const pulled = tool.pulledOut;
+      if (pulled !== null) {
+        out.push(pulled.at.clone());
+      }
+    }
+
+    expect(out).toHaveLength(1);
+    expect(out[0]?.toArray()).toEqual([0.2, 1.9, -0.34]);
+  });
+
+  it("beds in as the climber's weight comes onto it: its point a little deeper in the ice", () => {
+    const tool = inHand();
+    tool.swingTo(PICK);
+    let struck: Vector3 | null = null;
+    for (let time = 0; time < 1 && struck === null; time += 1 / 60) {
+      tool.advance(1 / 60);
+      const held = tool.pose(WALL, pose()) ?? pose();
+      struck = tool.hit ? placed(held, SHAPE.tip.x, SHAPE.tip.y) : null;
+    }
+    run(tool, 1);
+    const settled = placed(tool.pose(WALL, pose()) ?? pose(), SHAPE.tip.x, SHAPE.tip.y);
+
+    expect(settled.z).toBeLessThan((struck?.z ?? 0) - 0.002);
+    expect(settled.z).toBeGreaterThan((struck?.z ?? 0) - 0.01);
+  });
+
+  it("is taken by the hand as it reaches for it on the pack, and let go of once strapped on again", () => {
+    const tool = new HandTool("axe", 1, SHAPE);
+    const drawing: number[] = [];
+    tool.draw();
+    for (let time = 0; time < 1; time += 1 / 60) {
+      tool.advance(1 / 60);
+      drawing.push(tool.holding);
+    }
+    tool.stow();
+    const stowing: number[] = [];
+    for (let time = 0; time < 1; time += 1 / 60) {
+      tool.advance(1 / 60);
+      stowing.push(tool.holding);
+    }
+
+    expect(new HandTool("axe", 1, SHAPE).holding).toBe(0);
+    expect(drawing[0]).toBeLessThan(0.1);
+    expect(drawing.at(-1)).toBe(1);
+    expect(drawing.every((share, frame) => share >= (drawing[frame - 1] ?? 0))).toBe(true);
+    expect(stowing[0]).toBe(1);
+    expect(stowing.at(-1)).toBe(0);
+  });
+
   it("goes on to a new pick that comes before it has struck, striking once", () => {
     const tool = inHand();
     tool.swingTo(PICK);

@@ -31,13 +31,14 @@ interface Key {
   readonly splay: number;
 }
 
-/** What a tool's moves go through: off the pack over the shoulder; levered and pulled out of the
- * ice; cocked behind the head, struck in, biting and taking the weight; carried in the hand; and
- * lifted back over the shoulder onto the pack. */
+/** What a tool's moves go through: off the pack over the shoulder; levered, rocked loose and
+ * pulled out of the ice; cocked behind the head, struck in, biting and taking the weight; carried
+ * in the hand; and lifted back over the shoulder onto the pack. */
 type Phase =
   | "reach"
   | "draw"
   | "lever"
+  | "rock"
   | "pull"
   | "cock"
   | "strike"
@@ -69,9 +70,12 @@ export interface PickSeen {
 
 /**
  * One of a climber's ice tools in one of their hands, as the 3D picture moves it (#344): strapped
- * to the pack; drawn off it over the shoulder; cocked behind the head and swung into the ice, the
- * head whipping through as the wrist flicks, shuddering as the pick bites and taking the weight;
- * levered out of a pick and pulled back for the next; carried in the hand; and strapped on again.
+ * to the pack, the hand reaching back over the shoulder for it; drawn off it; cocked behind the
+ * head and swung into the ice, the head whipping through as the wrist flicks, shuddering as the
+ * pick bites, and sinking a little as the weight comes onto it; out of a pick the way a climber
+ * takes one out, the handle lifted so the teeth let go, rocked up and down to work it loose, and
+ * the pick drawn back out along its curve, all at the pick it's leaving; carried in the hand; and
+ * strapped on again, the hand going back to the body.
  * Each move is a run of phases keyed on the climber as they are each frame, so a tool on its way
  * into a pick lands on it however the body moves meanwhile, and a move cut short goes on from
  * where the tool was. As the 2D picture's tools (`IceTools`) are, in three dimensions. It keeps
@@ -82,12 +86,13 @@ export class HandTool {
   private static readonly SECONDS: Readonly<Record<Phase, number>> = {
     reach: 0.16,
     draw: 0.2,
-    lever: 0.06,
-    pull: 0.08,
+    lever: 0.07,
+    rock: 0.12,
+    pull: 0.1,
     cock: 0.15,
     strike: 0.11,
     bite: 0.13,
-    settle: 0.12,
+    settle: 0.16,
     carry: 0.22,
     lift: 0.18,
     stow: 0.18,
@@ -119,26 +124,39 @@ export class HandTool {
   private static readonly POOR_HANG = 0.06;
   private static readonly DEEP = 0.022;
   private static readonly SHALLOW = 0.006;
-  /** Out of the ice: the grip pushed up and the head turned away, levering the pick out along its
-   * curve; then pulled back, the head swinging clear. */
-  private static readonly LEVER = { up: 0.04, turn: -0.14 };
+  /** Out of the ice: the handle lifted towards the ice about the pick's point, so its teeth let
+   * go; rocked up and down about it, twice, backing out a little each time; then the head turned
+   * back about the hand and the tool drawn back from the ice, the pick coming out along its
+   * curve. Radians and metres. */
+  private static readonly LEVER = { turn: -0.13 };
+  private static readonly ROCK = { turn: 0.07, times: 2, out: 0.012 };
   private static readonly PULL = { back: 0.09, turn: -0.5 };
-  /** The shaft's shudder as the pick strikes: how far, how many times a second, how fast it dies. */
-  private static readonly SHUDDER = { radians: 0.05, hz: 17, seconds: 0.05 };
+  /** The shaft's shudder as the pick strikes: how far, how many times a second, how fast it dies;
+   * and how much harder brittle ice that bites poorly shakes it. */
+  private static readonly SHUDDER = { radians: 0.05, hz: 17, seconds: 0.05, poor: 1.7 };
+  /** How much further the shaft swings in under its head, and its point goes in, as the climber's
+   * weight comes onto a pick: the teeth bedding in. */
+  private static readonly SAG = { turn: 0.035, deeper: 0.003 };
   /** How the strike goes: the hand's way slowing to its end, the shaft's turn gathering speed,
    * so the head whips through. */
   private static readonly WHIP = 3.2;
+  /** A pick to key on before any's known: above the right shoulder. */
+  private static readonly SOMEWHERE: PickSeen = { at: new Vector3(0.2, 1.9, -0.34), poor: false };
   private static readonly RIGHT = new Vector3(1, 0, 0);
   private static readonly UP = new Vector3(0, 1, 0);
   private static readonly FORWARD = new Vector3(0, 0, 1);
 
   private place: ToolPlace = "pack";
   private pick: PickSeen | null = null;
+  /** The pick it's coming out of, while it does. */
+  private leaving: PickSeen | null = null;
   private move: Move | null = null;
   /** How it was keyed last frame: where a move that cuts in begins. */
   private last: Key | null = null;
-  /** Whether its pick went in this frame, and how far the climber's weight is on it, 0 to 1. */
+  /** Whether its pick went in this frame, or came out; and how far the climber's weight is on it,
+   * 0 to 1. */
   private struck = false;
+  private freed = false;
   private load = 0;
   private readonly turnScratch = new Quaternion();
   private readonly quarter = new Quaternion().setFromAxisAngle(HandTool.UP, Math.PI / 2);
@@ -174,6 +192,26 @@ export class HandTool {
     return this.struck;
   }
 
+  /** The pick it came out of this frame, rocked loose, or none. */
+  get pulledOut(): PickSeen | null {
+    return this.freed ? this.leaving : null;
+  }
+
+  /** How much the hand is on it, 0 to 1: none while it's strapped to the pack, all of it in the
+   * hand or in the ice, and between while the hand reaches back over the shoulder for it on the
+   * pack, or comes away once it's strapped on again. */
+  get holding(): number {
+    const { move } = this;
+    if (move === null) {
+      return this.place === "pack" ? 0 : 1;
+    }
+    const { step, share } = HandTool.phaseAt(move);
+    if (step.phase === "reach") {
+      return HandTool.smooth(share);
+    }
+    return step.phase === "stow" ? 1 - HandTool.smooth(share) : 1;
+  }
+
   /** How far the climber's weight is coming onto it as it settles in the ice, 0 to 1. */
   get loading(): number {
     return this.load;
@@ -187,10 +225,19 @@ export class HandTool {
       return this.place === "ice" ? 1 : 0;
     }
     const { step, share } = HandTool.phaseAt(move);
-    if (step.phase === "strike") {
-      return share ** HandTool.WHIP;
+    switch (step.phase) {
+      case "strike":
+        return share ** HandTool.WHIP;
+      case "bite":
+      case "settle":
+      case "lever":
+      case "rock":
+        return 1;
+      case "pull":
+        return 1 - HandTool.smooth(share);
+      default:
+        return 0;
     }
-    return step.phase === "bite" || step.phase === "settle" ? 1 : 0;
   }
 
   /** The pick it's in, or on its way into. */
@@ -216,7 +263,8 @@ export class HandTool {
         seconds: HandTool.QUICK_COCK,
       });
     } else if (this.where === "ice") {
-      steps.push(HandTool.step("lever"), HandTool.step("pull"), HandTool.step("cock"));
+      this.leaving = HandTool.copied(this.pick);
+      steps.push(...HandTool.OUT, HandTool.step("cock"));
     } else {
       steps.push(HandTool.step("cock"));
     }
@@ -237,7 +285,13 @@ export class HandTool {
     if (this.where !== "ice") {
       return;
     }
-    this.begin([HandTool.step("lever"), HandTool.step("pull"), HandTool.step("carry")], "hand");
+    this.leaving = HandTool.copied(this.pick);
+    this.begin([...HandTool.OUT, HandTool.step("carry")], "hand");
+  }
+
+  /** The pick it's coming out of, where it is now, a little moved as the body does. */
+  leaveFrom(at: Vector3): void {
+    this.leaving?.at.copy(at);
   }
 
   /** Off the pack into the hand, ready. */
@@ -259,17 +313,21 @@ export class HandTool {
   /** `seconds` on: its move run on. */
   advance(seconds: number): void {
     this.struck = false;
+    this.freed = false;
     const { move } = this;
     if (move === null) {
       return;
     }
     const before = move.time;
     move.time += seconds;
-    const striking = move.steps.findIndex(({ phase }) => phase === "strike");
-    if (striking >= 0) {
-      const hit = HandTool.until(move.steps, striking);
-      this.struck = before < hit && move.time >= hit;
-    }
+    const passed = (phase: Phase): boolean => {
+      const index = move.steps.findIndex((step) => step.phase === phase);
+      const end = index < 0 ? Infinity : HandTool.until(move.steps, index);
+      return before < end && move.time >= end;
+    };
+    this.struck = passed("strike");
+    // Rocked loose, the pick comes out of the ice.
+    this.freed = passed("rock");
     if (move.time >= HandTool.until(move.steps, move.steps.length - 1)) {
       this.place = move.ends;
       this.move = null;
@@ -294,14 +352,19 @@ export class HandTool {
       move.start = start;
       const previous = move.steps[index - 1];
       const from = previous === undefined ? start : this.keyOf(previous.phase, wall);
+      const { SHUDDER } = HandTool;
       const shudder =
         step.phase === "bite"
-          ? HandTool.SHUDDER.radians *
-            Math.exp(-time / HandTool.SHUDDER.seconds) *
-            Math.sin(2 * Math.PI * HandTool.SHUDDER.hz * time)
+          ? SHUDDER.radians *
+            (this.pick?.poor === true ? SHUDDER.poor : 1) *
+            Math.exp(-time / SHUDDER.seconds) *
+            Math.sin(2 * Math.PI * SHUDDER.hz * time)
           : 0;
-      const to = this.keyOf(step.phase, wall, shudder);
-      key = step.phase === "bite" ? to : HandTool.mix(from, to, share, step.phase);
+      const to = this.keyOf(step.phase, wall, shudder, share);
+      key =
+        step.phase === "bite" || step.phase === "rock"
+          ? to
+          : HandTool.mix(from, to, share, step.phase);
       if (step.phase === "bite") {
         this.load = HandTool.smooth(share);
       } else if (step.phase === "settle") {
@@ -309,7 +372,7 @@ export class HandTool {
       }
     }
     this.last = key;
-    if (!this.shown) {
+    if (this.holding <= 0) {
       return null;
     }
     into.grip.copy(key.grip);
@@ -326,8 +389,10 @@ export class HandTool {
     );
   }
 
-  /** The key a phase ends on. */
-  private keyOf(phase: Phase, wall: Vector3, shudder = 0): Key {
+  /** The key a phase ends on: `shudder` is how far the shaft is shaken off it as it bites, and
+   * `share` how far through the phase it is, for a rock, which is keyed all the way through. */
+  private keyOf(phase: Phase, wall: Vector3, shudder = 0, share = 1): Key {
+    const { LEVER, ROCK, PULL, SAG } = HandTool;
     switch (phase) {
       case "reach":
       case "stow":
@@ -338,26 +403,26 @@ export class HandTool {
         return this.sided(HandTool.COCKED);
       case "carry":
         return this.sided(HandTool.CARRIED);
-      case "lever": {
-        const planted = this.planted(wall, 0);
-        return {
-          grip: planted.grip.clone().addScaledVector(HandTool.UP, HandTool.LEVER.up),
-          pitch: planted.pitch + HandTool.LEVER.turn,
-          splay: planted.splay,
-        };
+      case "lever":
+        return this.planted(wall, this.leaving, LEVER.turn);
+      case "rock": {
+        // Up and down about the pick's point, backing out of the ice as it loosens.
+        const rocking = Math.sin(2 * Math.PI * ROCK.times * share) * ROCK.turn;
+        return this.planted(wall, this.leaving, LEVER.turn + rocking, -ROCK.out * share);
       }
       case "pull": {
-        const planted = this.planted(wall, 0);
+        const loose = this.planted(wall, this.leaving, LEVER.turn, -ROCK.out);
         return {
-          grip: planted.grip.clone().addScaledVector(wall, -HandTool.PULL.back),
-          pitch: planted.pitch + HandTool.PULL.turn,
-          splay: planted.splay,
+          grip: loose.grip.clone().addScaledVector(wall, -PULL.back),
+          pitch: loose.pitch + PULL.turn,
+          splay: loose.splay,
         };
       }
       case "strike":
       case "bite":
+        return this.planted(wall, this.pick, shudder);
       case "settle":
-        return this.planted(wall, shudder);
+        return this.planted(wall, this.pick, SAG.turn, SAG.deeper);
     }
   }
 
@@ -371,13 +436,16 @@ export class HandTool {
     return { grip: new Vector3(grip.x * this.side, grip.y, grip.z), pitch, splay };
   }
 
-  /** In the ice at its pick: the pick's point a little into the ice, the shaft hanging under its
-   * head, out from the ice at the grip, and where the grip is for that. */
-  private planted(wall: Vector3, shudder: number): Key {
-    const pick = this.pick ?? { at: new Vector3(0, 1.9, -0.34), poor: false };
-    const pitch = (pick.poor ? HandTool.POOR_HANG : HandTool.HANG) + shudder;
+  /** In the ice at a pick: the pick's point a little into the ice, the shaft hanging under its
+   * head, out from the ice at the grip, and where the grip is for that; turned `turn` further
+   * about the point, and the point `deeper` further in. */
+  private planted(wall: Vector3, at: PickSeen | null, turn: number, deeper = 0): Key {
+    const pick = at ?? this.pick ?? HandTool.SOMEWHERE;
+    const pitch = (pick.poor ? HandTool.POOR_HANG : HandTool.HANG) + turn;
     const key = { grip: new Vector3(), pitch, splay: 0 };
-    const tip = pick.at.clone().addScaledVector(wall, pick.poor ? HandTool.SHALLOW : HandTool.DEEP);
+    const tip = pick.at
+      .clone()
+      .addScaledVector(wall, (pick.poor ? HandTool.SHALLOW : HandTool.DEEP) + deeper);
     // From the pick's point back down to the grip, in the tool's own frame, turned.
     const { shape } = this;
     const back = new Vector3(shape.tip.x, shape.tip.y - shape.grip, 0).applyQuaternion(
@@ -409,6 +477,18 @@ export class HandTool {
   private static step(phase: Phase): Step {
     return { phase, seconds: HandTool.SECONDS[phase] };
   }
+
+  /** A pick of its own, apart from the one it was told of, whose point may move on. */
+  private static copied(pick: PickSeen | null): PickSeen | null {
+    return pick === null ? null : { at: pick.at.clone(), poor: pick.poor };
+  }
+
+  /** Out of the ice: levered, rocked loose and pulled back. */
+  private static readonly OUT: readonly Step[] = [
+    HandTool.step("lever"),
+    HandTool.step("rock"),
+    HandTool.step("pull"),
+  ];
 
   /** When a move's step `index` ends, from its start. */
   private static until(steps: readonly Step[], index: number): number {

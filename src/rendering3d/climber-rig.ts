@@ -54,6 +54,8 @@ export class ClimberRig {
   static readonly FOREARM = 0.26;
   /** Where the eyes are from the base of the neck: up, and forward. */
   static readonly EYES = { up: 0.21, forward: 0.09 };
+  /** How much of the way an elbow bends anyway is kept when a hold says which way it goes. */
+  private static readonly ELBOW_KEPT = 0.25;
   /** A body doing nothing beyond its stance. */
   static readonly STILL: Bearing = { breath: 0, look: null, sag: 0, grips: [0, 0] };
   /** The pose the figure is sculpted in: standing, the legs straight and a little apart, the
@@ -149,7 +151,16 @@ export class ClimberRig {
       const raise = Math.min(Math.max((wrist.y - chest.y - 0.05) * 0.55, 0), 0.32) + 0.015 * breath;
       this.child(clavicle, BONES.chest, [out * 0.03, 0.14, 0], 0, 0, out * raise);
       const shoulder = this.from(clavicle, out * 0.16, -0.01, 0.02, this.start);
+      // The elbow bends out and back, or the way the hold wants the forearm, as near as the arm
+      // lets it, a little of the way it bends anyway kept so it never has to choose.
       this.pole.set(out * 0.3, -0.45, 0.85).applyQuaternion(this.turns[BONES.chest] ?? this.local);
+      const { elbow } = wrist;
+      if (elbow !== undefined) {
+        this.pole
+          .normalize()
+          .multiplyScalar(ClimberRig.ELBOW_KEPT)
+          .add(this.offset.set(elbow.x, elbow.y, elbow.z));
+      }
       const upper = left ? BONES.upperArmL : BONES.upperArmR;
       const lower = left ? BONES.forearmL : BONES.forearmR;
       const hand = left ? BONES.handL : BONES.handR;

@@ -1,13 +1,15 @@
 import type { Point } from "../physics";
 import type { ClimberId, Walk } from "../simulation";
 
-/** What the steering reads of the slope: the climber, how far along the ground they are, the
- * ladders, and the ground's line. `SlopePhysics` is one. */
+/** What the steering reads of the slope: the climber, whether they're on a face of ice on their
+ * tools, how far along the ground they are, the ladders, and the ground's line. `SlopePhysics` is
+ * one. */
 export interface SteeredSlope {
   climber(id: ClimberId): {
     readonly ladder: string | null;
     readonly falling: boolean;
     readonly hanging: boolean;
+    readonly onIce: boolean;
   };
   along(id: ClimberId): number;
   ladder(id: string): readonly Point[];
@@ -75,7 +77,7 @@ export class RouteSteering {
     }
     const way = forward ? lookWay : lookWay === 1 ? -1 : 1;
     const side = way > 0 ? "right" : "left";
-    const rise = this.rise(id, climber.ladder, way);
+    const rise = this.rise(id, climber.ladder, climber.onIce, way);
     if (rise > RouteSteering.STEEP) {
       return `up-${side}`;
     }
@@ -83,8 +85,10 @@ export class RouteSteering {
   }
 
   /** How steeply the way on rises, as the sine of its angle: the ladder's they're on, or about
-   * to step onto; otherwise the ground's just ahead. */
-  private rise(id: ClimberId, on: string | null, way: 1 | -1): number {
+   * to step onto; otherwise the ground's just ahead, or, on a face of ice, the steeper of the
+   * ground just ahead and the face they've come up or down: a hand's width under its lip, the
+   * flat top is all that's ahead, and the push still climbs them over it (#344). */
+  private rise(id: ClimberId, on: string | null, onIce: boolean, way: 1 | -1): number {
     const along = this.slope.along(id);
     const ladder =
       this.laid.find((laid) => laid.id === on) ??
@@ -95,9 +99,19 @@ export class RouteSteering {
     if (ladder !== undefined) {
       return ladder.up * way;
     }
-    const here = this.slope.terrain.point(along);
-    const ahead = this.slope.terrain.point(along + way * RouteSteering.AHEAD);
-    const far = Math.hypot(ahead.x - here.x, ahead.y - here.y);
-    return far > 0 ? (ahead.y - here.y) / far : 0;
+    const ahead = this.riseBetween(along, along + way * RouteSteering.AHEAD);
+    if (!onIce) {
+      return ahead;
+    }
+    const behind = this.riseBetween(along - way * RouteSteering.AHEAD, along);
+    return Math.abs(behind) > Math.abs(ahead) ? behind : ahead;
+  }
+
+  /** How steeply the ground rises from one point along it to another, as the sine of its angle. */
+  private riseBetween(from: number, to: number): number {
+    const start = this.slope.terrain.point(from);
+    const end = this.slope.terrain.point(to);
+    const far = Math.hypot(end.x - start.x, end.y - start.y);
+    return far > 0 ? (end.y - start.y) / far : 0;
   }
 }

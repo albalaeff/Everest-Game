@@ -9,6 +9,7 @@ import type { DeviceKind, Hand, SkyTurn, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
 import { ClimberBody } from "./climber-body";
+import { ClimberTools } from "./climber-tools";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
@@ -16,6 +17,7 @@ import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
 import { FixedLines } from "./fixed-lines";
 import { FreeFlight } from "./free-flight";
+import { FreeFooting, PlayerFooting } from "./free-footing";
 import { GarmentMaterial } from "./garment-material";
 import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
@@ -29,6 +31,7 @@ import { HeldDevices } from "./held-devices";
 import { IceAim } from "./ice-aim";
 import { IceMark } from "./ice-mark";
 import type { MarkBite } from "./ice-mark";
+import { IceStrikes, StrikeKick } from "./ice-strikes";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RopeHardware } from "./rope-hardware";
@@ -40,6 +43,7 @@ import { SeracField } from "./serac-field";
 import { Sharpness } from "./sharpness";
 import { SkyDome } from "./sky-dome";
 import { SkyShare } from "./sky-share";
+import { SteadyEyes } from "./steady-eyes";
 import { SunShadows } from "./sun-shadows";
 import { TentForm } from "./tent-form";
 import type { KitState } from "./tent-kit";
@@ -47,6 +51,7 @@ import { TentPitch } from "./tent-pitch";
 import { TentWay } from "./tent-way";
 import type { Passage, Passing } from "./tent-way";
 import { TextureBaker } from "./texture-baker";
+import { ToolHands } from "./tool-hand";
 import { Trail } from "./trail";
 import { ValleyWalls } from "./valley-walls";
 
@@ -93,6 +98,11 @@ export class IcefallScene {
   private static readonly WIND = new Vector3(0.45, 0, -0.9);
 
   readonly look = new FirstPersonLook();
+  /** The player's eyes as the camera carries them, a jolt of the body's smoothed away. */
+  private readonly steady = new SteadyEyes();
+  /** Where the player stands across the glacier, off the trail or on it: the first person's
+   * pushes step it, as far as the ground lets them. */
+  readonly footing: PlayerFooting;
   /** The god mode's camera, when it flies off the climber's eyes (#330). */
   readonly flight = new FreeFlight((x, z) => this.groundAt(x, z));
   private readonly scene = new Scene();
@@ -110,6 +120,10 @@ export class IcefallScene {
   /** The training's mark where the next pick would go (#344), and whether the page shows it. */
   private mark: IceMark | null = null;
   private marking = false;
+  /** What the picks do to the ice, its scars, chips and powder, and the jolt the player's own
+   * strikes give their eyes. */
+  private strikes: IceStrikes | null = null;
+  private readonly kick = new StrikeKick();
   /** Where the ground is that the flying camera looks at, and a point on the way to it. */
   private readonly seenGround = new Vector3();
   private readonly ray = new Vector3();
@@ -170,6 +184,7 @@ export class IcefallScene {
   ) {
     const span = world.physics.terrain.points.at(-1)?.[0] ?? 0;
     this.trail = new Trail(span);
+    this.footing = new PlayerFooting(world.physics, world.player);
     this.atmosphere = Atmosphere.at(world.clock.timeOfDay, this.turning, this.altitude);
     this.camera.layers.enable(SunShadows.CLIMBERS);
     this.camera.layers.enable(SunShadows.SKY);
@@ -249,6 +264,11 @@ export class IcefallScene {
     const passing = this.passTents(seconds);
     // Flying, the player's body stays turned as it was, and is seen whole, head and all.
     const { flying } = this.flight;
+    // The head turns no further round than the body it's on lets it: flying, or carried into a
+    // tent, nothing holds it.
+    const { climbers } = this;
+    const held = !flying && (passing?.body ?? null) === null && climbers !== null;
+    this.look.follow(seconds, held ? climbers.playerHeading : null, climbers?.playerTurns);
     if (!flying) {
       this.bodyYaw = this.look.yaw;
     }
@@ -261,13 +281,20 @@ export class IcefallScene {
       }
       this.flew = flying;
     }
-    this.climbers?.update(seconds, between, this.bodyYaw, passing?.body ?? null);
+    // The body turns after where the head is going, not where it has come to yet.
+    this.climbers?.update(
+      seconds,
+      between,
+      flying ? this.bodyYaw : this.look.aim.yaw,
+      passing?.body ?? null,
+    );
     if (passing?.look && !flying) {
       this.look.face(passing.look.yaw, passing.look.pitch);
     }
     const feet = this.climbers?.playerFeet ?? this.eye;
     this.kit?.update(feet);
     this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
+    this.steady.follow(seconds, feet, this.eye, this.eye);
     this.camera.position.copy(flying ? this.flight.at : this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
     // The ropes, held where the climbers' hands and gear hold them, stepped through the frame
@@ -294,6 +321,18 @@ export class IcefallScene {
     this.camera.aspect = innerWidth / Math.max(innerHeight, 1);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    // The ice's scars grown, its chips and powder flown on; a strike of the player's own jolts
+    // their eyes, unless the camera flies.
+    this.strikes?.update(
+      seconds,
+      renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)),
+    );
+    this.kick.advance(seconds);
+    if (!flying) {
+      this.camera.rotation.x += this.kick.pitch;
+      this.camera.rotation.z += this.kick.roll;
+      this.camera.updateMatrixWorld();
+    }
     this.showMark();
 
     this.atmosphere = this.atmosphere.after(
@@ -370,6 +409,11 @@ export class IcefallScene {
       innerHeight: 1,
     };
     return [((seen.x + 1) / 2) * innerWidth, ((1 - seen.y) / 2) * innerHeight];
+  }
+
+  /** The way the route heads up where the player stands, as a yaw. */
+  get heading(): number {
+    return this.trail.heading(this.world.physics.climber(this.world.player).x);
   }
 
   /** The way the player's body faces along the route, 1 up it and −1 down: the way they look,
@@ -588,7 +632,7 @@ export class IcefallScene {
       view.sheltered,
       pitched,
       {
-        at: this.trail.place(view),
+        at: this.trail.place(view, view.side),
         heading: this.climbers?.playerHeading ?? 0,
         yaw: this.look.yaw,
         pitch: this.look.pitch,
@@ -775,6 +819,8 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
       this.quality.name !== "low",
     );
+    const free = new FreeFooting(this.trail, shape, seracs.seracs, pitch.pads);
+    this.footing.ready(free);
     const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
     const walls = new ValleyWalls(
       shape,
@@ -800,18 +846,40 @@ export class IcefallScene {
     const placed = await models;
     const figures = new FigureMaterial(this.light, textures.fabric, await clothing);
     // The ice tools in the hands (#344): the real axe off the pack, and the technical tool's
-    // model; whichever is missing, drawn in code.
+    // model; whichever is missing, drawn in code. The player holds each in the scanned glove,
+    // closed round its shaft.
     const tool = placed.model(Models.TOOL.name);
-    const tools = {
+    const hand = IcefallScene.hand(placed);
+    const looks = {
       axe: { geometry: ClimberBody.tool("axe", real), material: figures },
       tool:
         tool === null
           ? { geometry: ClimberBody.tool("tool", real), material: figures }
           : { geometry: tool.geometry, material: tool.material },
     };
+    const held = (kind: "axe" | "tool"): ToolHands | null => {
+      const { grip } = ClimberTools.SHAPES[kind];
+      return hand === null
+        ? null
+        : new ToolHands(hand, grip, ToolHands.shaft(looks[kind].geometry, grip), cloth);
+    };
+    const tools = {
+      axe: { ...looks.axe, hands: held("axe") },
+      tool: { ...looks.tool, hands: held("tool") },
+    };
+    // The scars, chips and powder the picks knock off the ice.
+    this.strikes = new IceStrikes(
+      this.light,
+      baker.bake(TextureBaker.SCARS, 512),
+      ground.group,
+      new KitMaterial(this.light, 0.9, 60),
+      this.kick,
+    );
+    this.scene.add(this.strikes.group);
     this.climbers = new Climbers(
       this.world,
       this.trail,
+      this.kit,
       { hardware: new RopeHardware(), metal, rope, world, lines },
       figures,
       {
@@ -839,7 +907,9 @@ export class IcefallScene {
             material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
           },
       tools,
+      this.strikes,
     );
+    this.climbers.standOn(free);
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
@@ -896,9 +966,11 @@ export class IcefallScene {
     dataset.triangles = String(this.triangles + ropes);
     dataset.busy = `${this.busy.toFixed(1)} ${this.busiest.toFixed(1)}`;
     dataset.shadows = String(this.shadows?.redrawn ?? 0);
+    dataset.scars = String(this.strikes?.count ?? 0);
     dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
     dataset.camera = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
     dataset.facing = `${this.look.yaw.toFixed(2)} ${this.look.pitch.toFixed(2)}`;
+    dataset.side = this.footing.side.toFixed(2);
     dataset.flying = String(this.flight.flying);
     dataset.phase = this.atmosphere.light.phase;
     dataset.weather = this.atmosphere.look.weather;

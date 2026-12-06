@@ -150,8 +150,9 @@ export class GloveHand {
   }
 
   /** The suit's cuff and its sleeve round the forearm, from the glove's cuff towards the elbow,
-   * in the hand's frame: along the forearm the way it rests, which the arm's bone turns. */
-  private static sleeve(rig: HandRig): BufferGeometry {
+   * `length` of it, in the hand's frame: along the forearm the way it rests, which the arm's bone
+   * turns. */
+  static sleeve(rig: HandRig, length = 0.34): BufferGeometry {
     const { COLOURS } = GloveHand;
     const down = rig.along.clone().negate();
     const turn = GloveHand.along(down);
@@ -164,7 +165,10 @@ export class GloveHand {
         .toArray();
     return new Solid()
       .tube(COLOURS.cuff, { at: at(0.042), size: [0.078, 0.036, 0.064], turn }, 1.04, 16)
-      .limb(COLOURS.suit, 0.34, 0.04, 0.056, 3, { at: at(0.056), turn: GloveHand.along(rig.along) })
+      .limb(COLOURS.suit, length, 0.04, 0.056, 3, {
+        at: at(0.056),
+        turn: GloveHand.along(rig.along),
+      })
       .build();
   }
 
@@ -249,13 +253,14 @@ export class GloveHand {
     return mesh;
   }
 
-  /** A hand's skin mirrored across its own x: a left hand from a right one. */
-  private static mirrored(source: BufferGeometry): BufferGeometry {
+  /** A hand's skin mirrored across its own x, or across another of its axes, 0 to 2: a left hand
+   * from a right one. */
+  static mirrored(source: BufferGeometry, axis = 0): BufferGeometry {
     const geometry = source.clone();
     for (const name of ["position", "normal"]) {
       const attribute = (geometry.getAttribute(name) as BufferAttribute).clone();
       for (let point = 0; point < attribute.count; point += 1) {
-        attribute.setX(point, -attribute.getX(point));
+        attribute.setComponent(point, axis, -attribute.getComponent(point, axis));
       }
       geometry.setAttribute(name, attribute);
     }

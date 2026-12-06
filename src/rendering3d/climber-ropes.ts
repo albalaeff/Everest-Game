@@ -81,10 +81,15 @@ export class ClimberRopes {
   private static readonly REST = new Vector3(0.27, 0.9, -0.08);
   private static readonly SHOULDER = new Vector3(0.19, 1.43, 0.03);
   private static readonly ARM = 0.53;
-  /** The jumar's stroke: how far up the rope from where the physics has it the hand pushes it,
-   * how far below it the body comes before the next push, and how fast it's pushed, a second. */
-  private static readonly AHEAD = 0.22;
-  private static readonly BEHIND = 0.08;
+  /** How high the belay loop is over the climber's feet, in metres: where the physics has a
+   * device is along the route beside the feet, and on the rope it's beside the belay loop, which
+   * up a ladder is a metre higher (#329). */
+  private static readonly HARNESS = 0.9;
+  /** The jumar's stroke: how far up the rope from beside the belay loop the hand pushes it, to
+   * the chest, how far below it the body comes before the next push, and how fast it's pushed,
+   * a second. */
+  private static readonly AHEAD = 0.4;
+  private static readonly BEHIND = 0.05;
   private static readonly PUSH = 1.4;
   /** How far a cowstail comes in from taut before it lets the rope go again, in metres, and how
    * far a rope's tug jerks a device towards the climber. */
@@ -211,9 +216,16 @@ export class ClimberRopes {
   /**
    * Before the pose, `seconds` after the last frame: what the hands do with the rope, as the
    * physics has the climber (`view`), going `way` along the route, and where each goes for it,
-   * from where the ropes were last drawn.
+   * from where the ropes were last drawn; and from where it comes, in their own frame: `free`,
+   * as its rung up a ladder, or else by the hip.
    */
-  reach(view: ClimberView, body: RopeBody, seconds: number, way: 1 | -1): RopeHands {
+  reach(
+    view: ClimberView,
+    body: RopeBody,
+    seconds: number,
+    way: 1 | -1,
+    free: readonly [Reach | null, Reach | null] = [null, null],
+  ): RopeHands {
     const first = view.first !== null;
     const second = view.second !== null;
     const able =
@@ -237,15 +249,16 @@ export class ClimberRopes {
       const at = side === 1 ? view.firstAt : view.secondAt;
       const device = this.devices[side];
       if (rope !== null && at !== null) {
-        // Where the rope lies nearest where the physics has the device: found along the whole
-        // rope as it's clipped, and after that moved on as far as the physics moves it, a taut
-        // cowstail's device holding the rope where it does.
-        const mapped = lines.param(rope, at);
+        // Where the rope lies nearest where the physics has the device, at the belay loop's
+        // height: found along the whole rope as it's clipped, and after that moved on as far as
+        // the physics moves it, a taut cowstail's device holding the rope where it does.
+        const beside = { x: at.x, y: at.y + ClimberRopes.HARNESS };
+        const mapped = lines.param(rope, beside);
         if (device.rope !== rope) {
-          device.param = lines.along(rope, at, null);
+          device.param = lines.along(rope, beside, null);
         } else {
           const moved = device.param + mapped - device.mapped;
-          device.param = device.taut ? moved : lines.along(rope, at, moved);
+          device.param = device.taut ? moved : lines.along(rope, beside, moved);
         }
         device.rope = rope;
         device.mapped = mapped;
@@ -266,7 +279,11 @@ export class ClimberRopes {
         last.copy(body.root.worldToLocal(target));
         ClimberRopes.withinReach(last, side);
       }
-      const rest = this.scratch.copy(ClimberRopes.REST).setX(ClimberRopes.REST.x * (side * 2 - 1));
+      const from = free[side];
+      const rest =
+        from === null
+          ? this.scratch.copy(ClimberRopes.REST).setX(ClimberRopes.REST.x * (side * 2 - 1))
+          : this.scratch.set(from.x, from.y, from.z);
       const local = rest.lerp(last, ClimberRopes.eased(hand.out));
       holds[side] = { x: local.x, y: local.y, z: local.z };
       grips[side] = hand.out;

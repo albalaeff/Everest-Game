@@ -38,6 +38,8 @@ export class ClimberFigure {
   static readonly PLAYER: Outfit = ClimberBody.PLAYER;
   static readonly SHERPA: Outfit = ClimberBody.SHERPA;
   static readonly OTHER: Outfit = ClimberBody.OTHER;
+  /** How small a hand of the figure's own is drawn while another is drawn in its place. */
+  private static readonly HIDDEN = 1e-3;
   /** How long a breath takes standing and walking at altitude, in seconds. */
   private static readonly BREATH = { still: 3.4, walking: 1.7 };
   /** The pack's spring on the back: how stiff, how damped, and how far it sags at the most. */
@@ -46,6 +48,10 @@ export class ClimberFigure {
   private static readonly SHIFT = { far: 0.014, seconds: 6.5 };
   /** How far round a head turns to look at someone, at the most, in radians. */
   private static readonly GLANCE = 1.5;
+  /** Where a rung goes through a closed hand, in metres in the hand's frame: out from its middle
+   * to the palm's side, as far as the glove's palm and the rung's half-thickness, and down from
+   * the wrist to the fingers' first joints (`ClimberBody`'s glove). */
+  private static readonly FIST = { palm: 0.038, down: 0.104 };
 
   readonly root = new Group();
   /** How many triangles the figure draws, near. */
@@ -144,6 +150,17 @@ export class ClimberFigure {
     );
   }
 
+  /** Where a rung a hand holds goes through it, in the figure's own frame: against the glove's
+   * palm, under the fingers' first joints, which close over it. 0 the left, 1 the right. Call
+   * after `pose`. */
+  fist(side: 0 | 1, into: Vector3): Vector3 {
+    const { BONES } = ClimberRig;
+    const { palm, down } = ClimberFigure.FIST;
+    return side === 0
+      ? this.rig.from(BONES.handL, palm, -down, 0, into)
+      : this.rig.from(BONES.handR, -palm, -down, 0, into);
+  }
+
   /** Where the harness's belay loop is in the world: the cowstails start there. */
   belayLoop(into: Vector3): Vector3 {
     return this.root.localToWorld(this.rig.from(ClimberRig.BONES.pelvis, 0, -0.085, -0.17, into));
@@ -154,6 +171,24 @@ export class ClimberFigure {
   gearLoop(side: 0 | 1, into: Vector3): Vector3 {
     return this.root.localToWorld(
       this.rig.from(ClimberRig.BONES.pelvis, (side * 2 - 1) * 0.165, -0.095, -0.05, into),
+    );
+  }
+
+  /** Where a forearm is, in the figure's own frame: its elbow and its wrist, 0 the left, 1 the
+   * right. Call after `pose`. */
+  forearm(side: 0 | 1, elbow: Vector3, wrist: Vector3): void {
+    const { BONES } = ClimberRig;
+    elbow.copy(this.rig.places[side === 0 ? BONES.forearmL : BONES.forearmR] ?? elbow);
+    wrist.copy(this.rig.places[side === 0 ? BONES.handL : BONES.handR] ?? wrist);
+  }
+
+  /** A hand of the figure's own hidden, shrunk into its wrist, while another is drawn in its
+   * place, the scanned glove closed round a tool's shaft; or shown again. 0 the left, 1 the
+   * right. */
+  hideHand(side: 0 | 1, hidden: boolean): void {
+    const { BONES } = ClimberRig;
+    this.bones[side === 0 ? BONES.handL : BONES.handR]?.scale.setScalar(
+      hidden ? ClimberFigure.HIDDEN : 1,
     );
   }
 

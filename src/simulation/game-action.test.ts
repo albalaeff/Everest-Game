@@ -7,6 +7,7 @@ import type { GameAction } from "./game-action";
 // controls table (Gameplay) is the list.
 const EVERY_ACTION: Readonly<Record<GameAction["kind"], GameAction>> = {
   walk: { kind: "walk", climber: "anna", direction: "up" },
+  across: { kind: "across", climber: "anna", share: -0.5, to: -12.25 },
   pace: { kind: "pace", climber: "anna", pace: "rest-step" },
   clip: { kind: "clip", climber: "anna", cowstail: "first" },
   unclip: { kind: "unclip", climber: "anna", cowstail: "second" },
@@ -38,9 +39,10 @@ describe("GameAction", () => {
 });
 
 describe("LetGo", () => {
-  it("leaves a climber holding nothing: stopped, at a steady pace, the jumar and the haul let go", () => {
+  it("leaves a climber holding nothing: stopped along the ground and across it, at a steady pace, the jumar and the haul let go", () => {
     expect(new LetGo("anna").actions()).toEqual([
       { kind: "walk", climber: "anna", direction: "stop" },
+      { kind: "across", climber: "anna", share: 0, to: 0 },
       { kind: "pace", climber: "anna", pace: "steady" },
       { kind: "jumar", climber: "anna", held: false },
       { kind: "haul", climber: "anna", held: false },

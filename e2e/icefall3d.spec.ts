@@ -177,7 +177,7 @@ test.describe("the Icefall in 3D", () => {
     await expect.poll(() => page.evaluate(() => window.everest.hand("player").device)).toBeNull();
   });
 
-  test("climbs onto the crux's ice on the tools, each mouse button its own hand's, a ring on the ice where the next pick goes and how it would bite (#344)", async ({
+  test("climbs onto the crux's ice on the tools, each mouse button its own hand's, a ring on the ice where the next pick goes and how it would bite, and each pick's scar left on the ice (#344)", async ({
     page,
   }) => {
     await climbFrom(page, onTheCruxLedge, "/?3d");
@@ -213,6 +213,10 @@ test.describe("the Icefall in 3D", () => {
       .poll(async () => (await seen(page, "player"))?.pickHands, WALKING)
       .toEqual(["left", "right"]);
     expect(await seen(page, "player")).toMatchObject({ onIce: true, falling: false });
+    // Each pick that went in has cracked the ice where it struck.
+    await expect
+      .poll(async () => Number((await slope.getAttribute("data-scars")) ?? 0), DRAWN)
+      .toBeGreaterThanOrEqual(2);
   });
 
   test("shows no marks on the ice once climbing on the tools is learnt (#344)", async ({
@@ -312,15 +316,20 @@ test.describe("the Icefall in 3D", () => {
     await expect(slope).toHaveAttribute("data-rope", "rope rope", DRAWN);
   });
 
-  test("turns the head with the keys to the sides, and the climber stays where they are", async ({
+  test("steps off the trail with the keys to the sides, as far as the ground lets them, and back onto it", async ({
     page,
   }) => {
     await openTheIcefallIn3d(page);
     const start = await along(page, "player");
-    const before = (await drawn(page)).facing;
-    await page.keyboard.down("KeyA");
-    await expect.poll(async () => (await drawn(page)).facing, DRAWN).not.toBe(before);
-    await page.keyboard.up("KeyA");
+    const side = async (): Promise<number> =>
+      page.evaluate(() => Number(document.querySelector<HTMLElement>("#slope")?.dataset.side));
+    await page.keyboard.down("KeyD");
+    await expect.poll(side, WALKING).toBeGreaterThan(1.5);
+    await page.keyboard.up("KeyD");
     expect(await along(page, "player")).toBeCloseTo(start, 1);
+    const off = await side();
+    await page.keyboard.down("KeyA");
+    await expect.poll(side, WALKING).toBeLessThan(off - 1);
+    await page.keyboard.up("KeyA");
   });
 });

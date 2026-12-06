@@ -521,9 +521,10 @@ export class SoftRope {
 
   /**
    * Before the frame's steps: the ends where they're held, each hold pinning the two points
-   * either side of it so the rope runs straight through it the way it ran there, the points no
-   * longer held let go, and the wind, `way` (level, as long as it blows hard, newtons a metre)
-   * at `time` seconds, and the weights hung on it, pushing on it.
+   * either side of it so the rope runs straight through it the way it ran there, but one the
+   * hold before it pins already, as two devices a hand apart on it do; the points no longer held
+   * let go; and the wind, `way` (level, as long as it blows hard, newtons a metre) at `time`
+   * seconds, and the weights hung on it, pushing on it.
    */
   prepare(way: Vector3, time: number): void {
     const { body } = this;
@@ -557,10 +558,10 @@ export class SoftRope {
     }
     const pinned: number[] = [];
     const holds = this.holds.slice(0, this.holding).sort((a, b) => a.param - b.param);
-    let taken = -2;
+    let taken = -1;
     for (const { param, at } of holds) {
       const { index, share } = this.indexOf(param);
-      if (index <= taken + 1) {
+      if (index + 1 <= taken) {
         continue;
       }
       taken = index + 1;
@@ -578,7 +579,11 @@ export class SoftRope {
         [index, -share],
         [index + 1, 1 - share],
       ] as const) {
-        if ((point === 0 && this.make.held[0]) || (point === last && this.make.held[1])) {
+        if (
+          (point === 0 && this.make.held[0]) ||
+          (point === last && this.make.held[1]) ||
+          pinned.includes(point)
+        ) {
           continue;
         }
         const { target, way, spacing } = this;

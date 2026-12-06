@@ -95,6 +95,24 @@ describe("a climber's skeleton, posed from a stance", () => {
     }
   });
 
+  it("bends the elbow the way a hold wants the forearm to go, the hand still where it holds", () => {
+    const rig = new ClimberRig();
+    const stance = walking(0);
+    const wrist = { x: 0.25, y: 1.3, z: -0.3 };
+    rig.pose({ ...stance, wrists: [stance.wrists[0], wrist] });
+    const anyway = at(rig, BONES.forearmR).clone();
+    // A tool's shaft held at a slant: the forearm going down from the wrist and out to the side.
+    rig.pose({
+      ...stance,
+      wrists: [stance.wrists[0], { ...wrist, elbow: { x: 0.7, y: -0.7, z: 0 } }],
+    });
+    const elbow = at(rig, BONES.forearmR);
+
+    near(at(rig, BONES.handR), wrist);
+    expect(elbow.x).toBeGreaterThan(anyway.x + 0.03);
+    expect(elbow.distanceTo(at(rig, BONES.handR))).toBeCloseTo(ClimberRig.FOREARM, 6);
+  });
+
   it("keeps an arm's bones from spinning as the hand goes from the hip to over the head", () => {
     const rig = new ClimberRig();
     const stance = walking(0);

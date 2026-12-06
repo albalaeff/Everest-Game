@@ -115,6 +115,7 @@ export class Protocol {
         "stop",
       ],
     },
+    across: { share: "number", to: "number" },
     turn: { toward: ["viewer"] },
     pace: { pace: ["rest-step", "steady", "faster"] },
     clip: { cowstail: ["first", "second"] },
