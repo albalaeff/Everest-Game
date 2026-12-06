@@ -15,6 +15,7 @@ import { FaceMaterial } from "./face-material";
 import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
 import { FreeFlight } from "./free-flight";
+import { FreeFooting, PlayerFooting } from "./free-footing";
 import { GarmentMaterial } from "./garment-material";
 import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
@@ -89,6 +90,9 @@ export class IcefallScene {
   readonly look = new FirstPersonLook();
   /** The player's eyes as the camera carries them, a jolt of the body's smoothed away. */
   private readonly steady = new SteadyEyes();
+  /** Where the player stands across the glacier, off the trail or on it: the first person's
+   * pushes step it, as far as the ground lets them. */
+  readonly footing: PlayerFooting;
   /** The god mode's camera, when it flies off the climber's eyes (#330). */
   readonly flight = new FreeFlight((x, z) => this.groundAt(x, z));
   private readonly scene = new Scene();
@@ -163,6 +167,7 @@ export class IcefallScene {
   ) {
     const span = world.physics.terrain.points.at(-1)?.[0] ?? 0;
     this.trail = new Trail(span);
+    this.footing = new PlayerFooting(world.physics, world.player);
     this.atmosphere = Atmosphere.at(world.clock.timeOfDay, this.turning, this.altitude);
     this.camera.layers.enable(SunShadows.CLIMBERS);
     this.camera.layers.enable(SunShadows.SKY);
@@ -366,6 +371,11 @@ export class IcefallScene {
       innerHeight: 1,
     };
     return [((seen.x + 1) / 2) * innerWidth, ((1 - seen.y) / 2) * innerHeight];
+  }
+
+  /** The way the route heads up where the player stands, as a yaw. */
+  get heading(): number {
+    return this.trail.heading(this.world.physics.climber(this.world.player).x);
   }
 
   /** The way the player's body faces along the route, 1 up it and −1 down: the way they look,
@@ -769,6 +779,7 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
       this.quality.name !== "low",
     );
+    this.footing.ready(new FreeFooting(this.trail, shape, seracs.seracs, pitch.pads));
     const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
     const walls = new ValleyWalls(
       shape,
@@ -828,6 +839,7 @@ export class IcefallScene {
           },
       tools,
     );
+    this.climbers.stand(this.footing);
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
@@ -885,6 +897,7 @@ export class IcefallScene {
     dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
     dataset.camera = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
     dataset.facing = `${this.look.yaw.toFixed(2)} ${this.look.pitch.toFixed(2)}`;
+    dataset.side = this.footing.side.toFixed(2);
     dataset.flying = String(this.flight.flying);
     dataset.phase = this.atmosphere.light.phase;
     dataset.weather = this.atmosphere.look.weather;
