@@ -14,6 +14,7 @@ import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
 import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
+import { FixedLines } from "./fixed-lines";
 import { FreeFlight } from "./free-flight";
 import { GarmentMaterial } from "./garment-material";
 import { GarmentModels } from "./garment-models";
@@ -30,6 +31,9 @@ import { IceMark } from "./ice-mark";
 import type { MarkBite } from "./ice-mark";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
+import { RopeHardware } from "./rope-hardware";
+import { RopeMaterial } from "./rope-material";
+import { RopeWorld } from "./rope-world";
 import { RouteKit } from "./route-kit";
 import { SceneLight } from "./scene-light";
 import { SeracField } from "./serac-field";
@@ -84,6 +88,9 @@ export class IcefallScene {
   /** How far ahead the flying camera looks for the ground its shadows are drawn round, and in
    * steps of how many metres, and the wide shadow map's half-width it stays within. */
   private static readonly SHADED = { REACH: 160, STEP: 4, HALF: 95 };
+  /** Which way the wind blows the ropes, level: up the valley, as it does by day, and a little
+   * across it (#329). */
+  private static readonly WIND = new Vector3(0.45, 0, -0.9);
 
   readonly look = new FirstPersonLook();
   /** The god mode's camera, when it flies off the climber's eyes (#330). */
@@ -117,6 +124,9 @@ export class IcefallScene {
   private shadows: SunShadows | null = null;
   private sky: SkyDome | null = null;
   private kit: RouteKit | null = null;
+  /** The ropes' physics, and how a rope is drawn (#329). */
+  private ropes: RopeWorld | null = null;
+  private ropeMaterial: RopeMaterial | null = null;
   private climbers: Climbers | null = null;
   /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
   private camps: Camps | null = null;
@@ -260,6 +270,12 @@ export class IcefallScene {
     this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
     this.camera.position.copy(flying ? this.flight.at : this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
+    // The ropes, held where the climbers' hands and gear hold them, stepped through the frame
+    // and drawn where they hang, as finely as they're near the eye, the gear on them with them
+    // (#329).
+    this.ropes?.step(seconds, IcefallScene.WIND, this.atmosphere.gust);
+    this.kit?.lines.draw(this.camera.position);
+    this.climbers?.gear();
     this.held?.update(
       seconds,
       world.devices?.hand(world.player) ?? null,
@@ -294,6 +310,9 @@ export class IcefallScene {
       this.seconds,
     );
     this.lightTents(seconds, passing);
+    if (this.ropeMaterial !== null) {
+      this.ropeMaterial.pixelsAMetre = this.pixelsAMetre();
+    }
     const { uLampPos, uLampDir } = this.light.uniforms;
     uLampPos.value.copy(this.eye).y += 0.07;
     if (flying) {
@@ -695,6 +714,8 @@ export class IcefallScene {
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
    * the places' `models` as they load. */
   private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
+    // The ropes' physics, Rapier's, loaded while the level is made; without it, still ropes.
+    const ropes = RopeWorld.open();
     // The climbers' real heads, fetched while the level is made; without them, sculpted ones.
     const heads = Promise.all([
       HeadModel.load(HeadModel.PEMBA),
@@ -765,7 +786,14 @@ export class IcefallScene {
     this.scene.add(ground.group, seracs.group, walls.mesh);
     const cloth = new KitMaterial(this.light, 0.07, 10, textures.snow);
     const metal = new KitMaterial(this.light, 0.8, 50);
-    this.kit = new RouteKit(physics, this.trail, cloth, metal);
+    // The fixed lines and the climbers' cowstails, each a rope in the ropes' world (#329),
+    // drawn with the sheath's braid.
+    const world = await ropes;
+    this.ropes = world;
+    const rope = new RopeMaterial(this.light, baker.bake(TextureBaker.ROPE, 512));
+    this.ropeMaterial = rope;
+    const lines = new FixedLines(physics, this.trail, world, rope, metal);
+    this.kit = new RouteKit(physics, this.trail, metal, lines);
     const [pemba, climber] = (await heads) ?? [null, null];
     const worn = await garments;
     const real = await gear;
@@ -784,8 +812,7 @@ export class IcefallScene {
     this.climbers = new Climbers(
       this.world,
       this.trail,
-      this.kit,
-      cloth,
+      { hardware: new RopeHardware(), metal, rope, world, lines },
       figures,
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
@@ -864,7 +891,9 @@ export class IcefallScene {
     dataset.view = "3d";
     dataset.quality = this.quality.name;
     dataset.frames = String(this.frames);
-    dataset.triangles = String(this.triangles);
+    // The ropes and the rope work as they're drawn now, near the eye (#329).
+    const ropes = (this.kit?.lines.triangles ?? 0) + (this.climbers?.ropeTriangles ?? 0);
+    dataset.triangles = String(this.triangles + ropes);
     dataset.busy = `${this.busy.toFixed(1)} ${this.busiest.toFixed(1)}`;
     dataset.shadows = String(this.shadows?.redrawn ?? 0);
     dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
@@ -876,5 +905,11 @@ export class IcefallScene {
     dataset.passage = this.passage;
     dataset.door = (this.passing?.open ?? 0).toFixed(2);
     dataset.mark = this.mark?.bite ?? "none";
+    // The player's rope work (#329): each hand's job and each device's place, the carabiner's
+    // then the jumar's; and whether the ropes move by their physics.
+    const work = this.climbers?.playerRopes;
+    dataset.hands = work?.hands.join(" ") ?? "free free";
+    dataset.rope = work?.devices.join(" ") ?? "harness harness";
+    dataset.ropes = this.ropes === null ? "none" : this.ropes.moving ? "moving" : "still";
   }
 }

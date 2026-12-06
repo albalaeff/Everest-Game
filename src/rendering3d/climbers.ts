@@ -2,21 +2,21 @@ import { Group, Vector3 } from "three";
 import type { Material } from "three";
 
 import type { ClimberView, Point } from "../physics";
-import { Palette } from "../rendering/palette";
 import type { SceneWorld } from "../rendering/slope-scene";
 import { SteppedPoints } from "../rendering/stepped-points";
 import type { BetweenSteps } from "../rendering/stepped-points";
 import type { ClimberId, Hand } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
+import { ClimberRopes } from "./climber-ropes";
+import type { RopeKit } from "./climber-ropes";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
 import { ClimberTools } from "./climber-tools";
 import type { ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
-import type { GaitMode, Reach, Stance } from "./climber-gait";
+import type { GaitMode, Stance } from "./climber-gait";
 import type { ToolKind } from "./hand-tools";
-import { RopeTube, RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 
 /** One climber of the picture: their figure, their steps, and what the last frame left. */
@@ -26,7 +26,8 @@ interface Drawn {
   readonly gait: ClimberGait;
   /** Their ice tools, in their hands or on the pack (#344), if the picture draws them. */
   readonly tools: ClimberTools | null;
-  readonly cowstails: readonly [RopeTube, RopeTube];
+  /** Their cowstails and their devices, and what their hands do with the rope (#329). */
+  readonly ropes: ClimberRopes;
   heading: number;
   way: 1 | -1;
   last: Point | null;
@@ -38,9 +39,10 @@ interface Drawn {
  * frame. On a ladder up a wall, or on a face, they turn to face the ice; hanging, they hang;
  * down, they lie. On a face of ice on their tools, each hand holds its tool where its pick is,
  * the left's to the left and the right's to the right, and the boots kick in under them; at a
- * face's foot or its lip the tools come off the pack into the hands (#344). A climber sliding
- * their jumar has that hand on the rope, and each cowstail runs from the harness to its
- * carabiner. The player's own figure is the body they look down at, and their eyes are its eyes.
+ * face's foot or its lip the tools come off the pack into the hands (#344). Their rope work is
+ * their `ClimberRopes`: the cowstails from the harness to the jumar and the carabiner, and the
+ * hands clipping them, sliding the jumar and holding the rope (#329). The player's own figure is
+ * the body they look down at, and their eyes are its eyes.
  */
 export class Climbers {
   /** How far a climber on a wall stands off from it, in metres, and how fast a body turns. */
@@ -48,7 +50,6 @@ export class Climbers {
   private static readonly TURN = 7;
   /** How far in a frame is a climber put somewhere, not walked there, in metres. */
   private static readonly JUMP = 1.5;
-  private static readonly COWSTAIL_POINTS = 7;
   /** How near the player another climber is stood aside, and how far aside, in metres. */
   private static readonly ELBOW_ROOM = 0.7;
   /** How far off another climber is drawn with the coarse figure, and how near one looks at
@@ -63,16 +64,11 @@ export class Climbers {
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
-  private readonly chain: Vector3[] = Array.from(
-    { length: Climbers.COWSTAIL_POINTS },
-    () => new Vector3(),
-  );
 
   constructor(
     private readonly world: SceneWorld,
     private readonly trail: Trail,
-    private readonly kit: RouteKit,
-    cloth: Material,
+    ropes: RopeKit,
     figures: Material,
     faces: { readonly sherpa: Face | null; readonly other: Face | null } = {
       sherpa: null,
@@ -102,20 +98,18 @@ export class Climbers {
         wear = { model: garments.model, material };
       }
       const figure = new ClimberFigure(outfit, figures, own, face, gear, wear);
-      const cowstails = [0, 1].map(
-        () => new RopeTube(Climbers.COWSTAIL_POINTS, Palette.SLING, cloth),
+      const { COLOURS } = ClimberRopes;
+      const rope = new ClimberRopes(
+        ropes,
+        own ? COLOURS.player : outfit === ClimberFigure.SHERPA ? COLOURS.sherpa : COLOURS.other,
       );
-      const [first, second] = cowstails;
-      if (first === undefined || second === undefined) {
-        throw new RangeError("A climber has two cowstails");
-      }
-      this.group.add(figure.root, first.mesh, second.mesh);
+      this.group.add(figure.root, rope.group);
       return {
         id,
         figure,
         gait: new ClimberGait(),
         tools: tools === null ? null : new ClimberTools(tools, figure.root),
-        cowstails: [first, second],
+        ropes: rope,
         heading: 0,
         way: 1,
         last: null,
@@ -196,7 +190,8 @@ export class Climbers {
       drawn.figure.root.updateMatrixWorld(true);
       const along = physics.along(drawn.id);
       const { way } = drawn;
-      const jumar = this.jumarHold(drawn, view);
+      drawn.ropes.show(true);
+      const hands = drawn.ropes.reach(view, drawn.figure, seconds, way);
       const tools = drawn.tools?.update(seconds, {
         picks: this.picksOf(drawn, view),
         poor: view.pickPoor,
@@ -208,7 +203,7 @@ export class Climbers {
         seconds,
         mode,
         ground: (ahead) => physics.terrain.point(along + way * ahead).y - view.y,
-        holds: [tools[0], tools[1] ?? jumar],
+        holds: [tools[0] ?? hands.holds[0], tools[1] ?? hands.holds[1]],
       });
       // Far off, the coarse figure; near, a climber looks at the player.
       const away = Number.isNaN(this.seen.x)
@@ -218,19 +213,36 @@ export class Climbers {
       const looking = drawn.id !== player && away < Climbers.NEAR_BY && !Number.isNaN(this.seen.x);
       const holding = mode === "across" || onAWall || mode === "hanging";
       drawn.figure.pose(stance, seconds, looking ? this.seen : null, [
-        holding || tools[0] !== null ? 1 : 0,
-        holding || tools[1] !== null || jumar !== null ? 1 : 0,
+        holding || tools[0] !== null ? 1 : hands.grips[0],
+        holding || tools[1] !== null ? 1 : hands.grips[1],
       ]);
       if (drawn.tools !== null) {
         drawn.tools.place(drawn.figure);
         drawn.figure.axeOnPack = !drawn.tools.axeOut;
       }
-      this.cowstail(drawn, 0, view.firstAt);
-      this.cowstail(drawn, 1, view.secondAt);
+      drawn.ropes.hold(view, drawn.figure);
       if (drawn.id === player) {
         this.feet.set(place.x, place.y, place.z);
       }
     }
+  }
+
+  /** After the ropes' steps (`RopeWorld`): each climber's cowstails and devices where the ropes
+   * left them. */
+  gear(): void {
+    for (const { ropes } of this.drawn) {
+      ropes.draw();
+    }
+  }
+
+  /** What the player's hands are doing with the rope, the left's job then the right's, and where
+   * their carabiner and their jumar are (#329): for the page's stories. */
+  get playerRopes(): { readonly hands: readonly string[]; readonly devices: readonly string[] } {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    return {
+      hands: own?.ropes.jobs ?? ["free", "free"],
+      devices: own?.ropes.places ?? ["harness", "harness"],
+    };
   }
 
   /** The player's body where the way into a tent has it, `seconds` after the last frame: its
@@ -248,15 +260,18 @@ export class Climbers {
     drawn.figure.pose(own.stance, seconds);
     drawn.tools?.stowed();
     drawn.figure.axeOnPack = true;
-    for (const tube of drawn.cowstails) {
-      tube.mesh.visible = false;
-    }
+    drawn.ropes.show(false);
     this.feet.set(own.at.x, own.at.y, own.at.z);
   }
 
   /** How many triangles the climbers' figures draw, each near. */
   get triangles(): number {
     return this.drawn.reduce((sum, { figure }) => sum + figure.triangles, 0);
+  }
+
+  /** How many triangles their rope work draws now: their cowstails and their devices. */
+  get ropeTriangles(): number {
+    return this.drawn.reduce((sum, { ropes }) => sum + ropes.triangles, 0);
   }
 
   /** The way the player's body faces about the vertical, as last drawn. */
@@ -402,40 +417,5 @@ export class Climbers {
     }
     const face = physics.face(physics.along(id));
     return face === null || face.top >= face.foot ? 1 : -1;
-  }
-
-  /** Where the right hand holds the jumar, in the climber's own frame: on the rope, where the
-   * first cowstail's carabiner is, while they slide it; nothing otherwise. */
-  private jumarHold({ figure }: Drawn, view: ClimberView): Reach | null {
-    if (!view.jumarHeld || view.firstAt === null || view.falling) {
-      return null;
-    }
-    const local = figure.root.worldToLocal(this.kit.onRope(view.firstAt, this.scratch));
-    // Within an arm's reach in front and to the side, wherever the rope has drifted to.
-    return {
-      x: Math.min(Math.max(local.x, 0.1), 0.55),
-      y: Math.min(Math.max(local.y, 0.75), 1.35),
-      z: Math.min(Math.max(local.z, -0.6), -0.15),
-    };
-  }
-
-  /** A cowstail: from the harness to its carabiner on the rope, hanging in a curve, or tucked
-   * out of sight when it's clipped to nothing. */
-  private cowstail({ figure, cowstails }: Drawn, which: 0 | 1, onRope: Point | null): void {
-    const tube = cowstails[which];
-    tube.mesh.visible = onRope !== null;
-    if (onRope === null) {
-      return;
-    }
-    const from = figure.belayLoop(this.scratch).clone();
-    const to = this.kit.onRope(onRope, this.scratch);
-    const span = from.distanceTo(to);
-    const slack = Math.max(1.0 - span, 0.05) * 0.35;
-    const last = this.chain.length - 1;
-    for (const [index, point] of this.chain.entries()) {
-      const share = index / last;
-      point.lerpVectors(from, to, share).y -= slack * 4 * share * (1 - share);
-    }
-    tube.along(this.chain);
   }
 }

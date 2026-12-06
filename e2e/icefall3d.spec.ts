@@ -273,6 +273,45 @@ test.describe("the Icefall in 3D", () => {
     expect(await landed()).toBeLessThan(403);
   });
 
+  test("jumars up a fixed line on a ladder, the jumar in a hand and sliding up the rope the climber hangs on, and lets go of it (#329)", async ({
+    page,
+  }) => {
+    await readTheDisclaimer(page, "/?3d&god");
+    await choice(page, "Alone").click();
+    await climberScreen(page).getByRole("button", { name: "Climb" }).click();
+    await setOffChecked(page);
+    await page.waitForFunction(() => "everest" in window && window.everest.god !== undefined);
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    // At the foot of the upper wall's ladder, its fixed line beside it, nothing to jolt the story.
+    await page.evaluate(() => {
+      window.everest.god?.immortal(true);
+      window.everest.god?.calm();
+      window.everest.god?.teleport("ladder:upper-wall");
+    });
+    const slope = page.locator("#slope");
+    // Clipped to the line: the carabiner and the jumar on its rope, the hands free, the ropes
+    // moving by their physics.
+    await expect(slope).toHaveAttribute("data-rope", "rope rope", DRAWN);
+    await expect(slope).toHaveAttribute("data-hands", "free free");
+    await expect(slope).toHaveAttribute("data-ropes", "moving");
+    const height = async (): Promise<number> =>
+      Number(((await slope.getAttribute("data-camera")) ?? "").split(" ")[1] ?? 0);
+    const before = await height();
+    // Space takes the jumar in hand, holding the rope in it, and W climbs on it.
+    await page.keyboard.down("Space");
+    await page.keyboard.down("KeyW");
+    await expect(slope).toHaveAttribute("data-hands", /jumar/, DRAWN);
+    await expect(slope).toHaveAttribute("data-rope", /held/, DRAWN);
+    await expect.poll(height, DRAWN).toBeGreaterThan(before + 0.5);
+    await page.keyboard.up("KeyW");
+    await page.keyboard.up("Space");
+    // Let go, the jumar stays on the rope, and the hands are free.
+    await expect(slope).toHaveAttribute("data-hands", "free free", DRAWN);
+    await expect(slope).toHaveAttribute("data-rope", "rope rope", DRAWN);
+  });
+
   test("turns the head with the keys to the sides, and the climber stays where they are", async ({
     page,
   }) => {
