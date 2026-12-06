@@ -1,3 +1,4 @@
+import { SlopePhysics } from "../physics";
 import type { Terrain } from "../physics";
 import type { PartStretch } from "../rendering/glacier";
 import { FieldNoise } from "./field-noise";
@@ -76,8 +77,9 @@ export class GlacierShape {
   static readonly BEFORE = 90;
   static readonly AFTER = 140;
   static readonly HALF_WIDTH = 260;
-  /** Half the trodden trail's width: inside it the ground is the physics' line and nothing else. */
-  private static readonly TRAIL = 1.2;
+  /** Half the trodden trail's width: inside it the ground is the physics' line and nothing else,
+   * and off it a climber is off the trail (#338). */
+  private static readonly TRAIL = SlopePhysics.TRAIL;
   /** How far above or below the glacier's surface the line must go to be a block or a crevasse. */
   private static readonly FEATURE = 1;
   private static readonly ROUGHNESS: Readonly<Record<string, Roughness>> = {

@@ -105,6 +105,12 @@ type SlopeSave = {
  * state, which a scenario starts and a save keeps.
  */
 export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campground {
+  /** Across the glacier (free movement, #338): half the trodden trail's width, how far to the
+   * right of its middle the fixed ropes run, and how far across the valley a climber goes either
+   * way, in metres, as the physics has them: the 3D picture lays its trail and ropes so. */
+  static readonly TRAIL = Slope.TRAIL;
+  static readonly ROPE_SIDE = Slope.ROPE_SIDE;
+  static readonly VALLEY = Slope.VALLEY;
   /** Its key in scenarios and saves: never change it once saves exist. */
   static readonly NAME = "slope-physics";
 

@@ -120,6 +120,7 @@ You can also turn around earlier: symptoms, strong wind or a queue at any stage 
 | Action | On a PC | On a phone |
 | --- | --- | --- |
 | Walk along the slope | A / D | Joystick left, right |
+| In 3D, walk anywhere on the glacier: where you look and to the sides, off the trail as far as the towers, walls and tents let you | W / S forward and back, A / D to the sides; the mouse looks | Not yet: the 3D game is a PC's for now |
 | Turn to face you, then walk back | The key back the way you came: once to turn, again to walk | The joystick pushed back: once to turn, again to walk |
 | Up and down ladders and ropes | W / S | Joystick up, down |
 | Pace: rest step or faster | Hold C / hold Shift | Joystick: a small push is the rest step, the outer ring is faster |

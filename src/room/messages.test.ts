@@ -33,6 +33,7 @@ describe("Protocol, from a browser", () => {
   it("reads actions in the shapes the rules know, and leaves the climber out", () => {
     const actions = [
       { kind: "walk", climber: "anna", direction: "up-right" },
+      { kind: "across", climber: "anna", share: -0.6, to: -12.25 },
       { kind: "pace", pace: "faster" },
       { kind: "clip", cowstail: "first" },
       { kind: "unclip", cowstail: "second" },
@@ -49,6 +50,7 @@ describe("Protocol, from a browser", () => {
       type: "actions",
       actions: [
         { kind: "walk", direction: "up-right" },
+        { kind: "across", share: -0.6, to: -12.25 },
         { kind: "pace", pace: "faster" },
         { kind: "clip", cowstail: "first" },
         { kind: "unclip", cowstail: "second" },
@@ -71,6 +73,8 @@ describe("Protocol, from a browser", () => {
     expect(refused({ kind: "walk" })).toBeNull();
     expect(refused({ kind: "walk", direction: "up", speed: 3 })).toBeNull();
     expect(refused({ kind: "jumar", held: "yes" })).toBeNull();
+    expect(refused({ kind: "across", share: 1 })).toBeNull();
+    expect(refused({ kind: "across", share: Number.POSITIVE_INFINITY, to: 3 })).toBeNull();
     expect(refused({ kind: "tool", tool: "crampons", x: "7", y: 1 })).toBeNull();
     expect(refused({ kind: "tool", tool: "crampons", x: Number.NaN, y: 1 })).toBeNull();
     expect(refused({ kind: "radio", channel: "group", phrase: "x".repeat(201) })).toBeNull();

@@ -1,5 +1,5 @@
 import { SimulationClock } from "../simulation";
-import type { ClimberId, GameAction, Hand, Moment, Tool, Walk } from "../simulation";
+import type { Across, ClimberId, GameAction, Hand, Moment, Tool, Walk } from "../simulation";
 import type { Face } from "./faces";
 import { Injuries } from "./injuries";
 import type { AidSeconds, Injury } from "./injuries";
@@ -12,6 +12,7 @@ import type { Rope, Slide } from "./rope";
 import { Slope } from "./slope";
 import { Steepness } from "./steepness";
 import type { Point, Way } from "./terrain";
+import type { WalkingStep } from "./walking";
 
 /** A fall, once it's over: the step it began on, how far down it went, and its top speed; how
  * hard it hit the ground, if it fell through the air onto it, and whether a rope held them. */
@@ -64,6 +65,17 @@ export type Helping = {
   readonly kind: RescueTask["kind"];
   readonly whom: ClimberId;
   readonly progress: number;
+};
+
+/** What of their ropes held a climber back as their key took them on (`ClimberView.heldBack`). */
+export type HeldBack = "jumar" | "rope" | "cowstail";
+
+/** A climber's walk across the glacier, as `Across` set it going: the share of their walk that
+ * goes across, to the right above nought and the left below, and where it stops, in metres to the
+ * right of the trail's middle (free movement, #338). */
+export type AcrossWalk = {
+  readonly share: number;
+  readonly to: number;
 };
 
 /** A climber as the rest of the game sees them: the rendering, the rules above and the tests. */
@@ -128,9 +140,10 @@ export interface ClimberView {
   readonly stillChance: number;
   /** What of their ropes held them back in the last step, as their key took them on (#247): the
    * jumar gripping its rope (`jumar`), or a rope's length past its anchor, which no carabiner
-   * runs past (`rope`); none where they stepped or stood, or a wall or a ladder's end stopped
-   * them. The coach reads it. */
-  readonly heldBack: "jumar" | "rope" | null;
+   * runs past (`rope`); or, walking across the glacier, a cowstail's reach from the rope it's
+   * clipped to (`cowstail`, #338); none where they stepped or stood, or a wall or a ladder's end
+   * stopped them. The coach and the agents read it. */
+  readonly heldBack: HeldBack | null;
   /** Whether they're in a tent, under cover (#258): there they stay put, whatever their keys
    * say, until the tents let them out. */
   readonly sheltered: boolean;
@@ -152,6 +165,16 @@ export interface ClimberView {
   readonly hauled: boolean;
   /** What they did for a casualty in the last step, the haul held, or none (#241). */
   readonly helping: Helping | null;
+  /** Where they stand across the glacier, in metres to the right of the trail's middle, to its
+   * left below nought (free movement, #338), a casualty on a rescuer's back where the rescuer
+   * stands; and whether that's on the trail, within `Slope.TRAIL` of its middle, where the
+   * route's ladders, faces, ropes down and tents' doors are. */
+  readonly side: number;
+  readonly onTrail: boolean;
+  /** The share of their walk that goes across the glacier, the sine of its angle with the route,
+   * to the right above nought (`Across`); nought where they walk no way across it. The picture
+   * turns them the way they walk, and the agents read it. */
+  readonly across: number;
 }
 
 /** A cowstail's carabiner going onto a rope (#197), as saves keep it: which cowstail, the rope
@@ -276,7 +299,7 @@ export type ClimberSave = {
   readonly stillChance?: number;
   /** Missing where nothing held them back in the last step, and from the saves of builds before
    * #247. */
-  readonly heldBack?: "jumar" | "rope";
+  readonly heldBack?: HeldBack;
   /** Missing from the saves of builds before the turn to the viewer (#235): facing up the route,
    * and not turned. */
   readonly facing?: Way;
@@ -294,6 +317,10 @@ export type ClimberSave = {
   readonly holdSpent?: boolean;
   /** Missing from the saves of builds before the tents (#258), and where they're not in one. */
   readonly sheltered?: boolean;
+  /** Missing from the saves of builds before free movement (#338), and where they stand on the
+   * trail's middle, walking nowhere across it. */
+  readonly side?: number;
+  readonly across?: AcrossWalk;
 };
 
 /** A casualty being lifted onto a rescuer's back, or set down off it: by whom, and the seconds of
@@ -641,7 +668,7 @@ export class Climber {
   private clipping: readonly ClippingSave[] = [];
   private stillChance = 0;
   /** What of their ropes held them back in the last step, if anything did (#247). */
-  private heldBack: "jumar" | "rope" | null = null;
+  private heldBack: HeldBack | null = null;
   /** Which way along the slope they face, and whether they've turned to face the viewer (#235). */
   private facing: Way = 1;
   private towardViewer = false;
@@ -667,6 +694,10 @@ export class Climber {
   private linked: Pick<ClimberSave, "carriedBy" | "carrying" | "onLine"> = {};
   /** Whether they're in a tent, under cover (#258). */
   private sheltered = false;
+  /** Where they stand across the glacier, in metres to the right of the trail's middle, and
+   * their walk across it, if they're walking across (free movement, #338). */
+  private side = 0;
+  private across: AcrossWalk | null = null;
 
   /** Everything checked. */
   static readonly CHECKED: Kit = { crampons: true, lamp: true, water: true };
@@ -690,6 +721,11 @@ export class Climber {
   /** How near a rescue line's anchor a climber stands to go down it, in metres along the ground:
    * the engine's number, a lip's. */
   private static readonly AT_AN_ANCHOR = 0.6;
+  /** How fast a ladder, a face, a rope down one or a rescue line takes a climber who stood beside
+   * the trail's middle onto it, in metres a second: the engine's number. */
+  private static readonly ONTO_LINE = 2.5;
+  /** Ground with no slope, which a walk across the glacier alone is walked as. */
+  private static readonly LEVEL = Steepness.ofWay(1, 0);
 
   /** A climber standing at `along`, still, clipped to nothing, going at `technique`'s share of
    * the speed in crampons and of the pace of a clip, with what they checked of their `kit`. */
@@ -814,6 +850,8 @@ export class Climber {
       ...(onLine === undefined ? {} : { onLine }),
     };
     climber.sheltered = save.sheltered ?? false;
+    climber.side = save.side ?? 0;
+    climber.across = save.across ?? null;
     return climber;
   }
 
@@ -866,6 +904,8 @@ export class Climber {
       ...(this.lift === null ? {} : { lift: this.lift }),
       ...(this.spent.firstAid + this.spent.rescueKit === 0 ? {} : { spent: this.spent }),
       ...(this.sheltered ? { sheltered: true } : {}),
+      ...(this.side === 0 ? {} : { side: this.side }),
+      ...(this.across === null ? {} : { across: this.across }),
     };
   }
 
@@ -919,7 +959,21 @@ export class Climber {
       hauled: this.onLine !== null && down,
       helping: this.helping,
       sheltered: this.sheltered,
+      side: this.sideNow,
+      onTrail: this.onTrail,
+      across: this.across?.share ?? 0,
     };
+  }
+
+  /** Where they stand across the glacier now, in metres to the right of the trail's middle (free
+   * movement, #338): on a rescuer's back, where the rescuer does. */
+  get sideNow(): number {
+    return this.carrier?.side ?? this.side;
+  }
+
+  /** Whether they stand on the trail, within its half-width of its middle (`Slope.TRAIL`). */
+  get onTrail(): boolean {
+    return Math.abs(this.sideNow) <= Slope.TRAIL;
   }
 
   /** Takes an action of theirs: the walking, the cowstails and the jumar are the physics', the
@@ -931,8 +985,17 @@ export class Climber {
 
     // Down with a bone broken, or on a rescuer's back, they take no step and swing no tool (#241).
     const helpless = this.down || this.carrier !== null;
-    if (helpless && (action.kind === "walk" || action.kind === "turn" || action.kind === "tool")) {
+    if (
+      helpless &&
+      (action.kind === "walk" ||
+        action.kind === "across" ||
+        action.kind === "turn" ||
+        action.kind === "tool")
+    ) {
       return;
+    }
+    if (action.kind === "across") {
+      this.goAcross(action);
     }
     if (action.kind === "walk") {
       this.walking = action.direction;
@@ -952,6 +1015,7 @@ export class Climber {
     if (action.kind === "turn" && afoot) {
       this.towardViewer = true;
       this.walking = "stop";
+      this.across = null;
     }
     if (action.kind === "jumar") {
       this.jumarHeld = action.held;
@@ -1024,6 +1088,10 @@ export class Climber {
    * reach of their feet, or of their body in a fall; at an anchor two ropes share, the one that
    * goes on the way they face (`Slope.ropeWithin`, #305). None out of reach of every rope. */
   ropeInReach(slope: Slope): { readonly rope: Rope; readonly slide: Slide } | null {
+    // Across the glacier the ropes run beside the trail's middle (`Slope.ROPE_SIDE`).
+    if (Math.abs(this.sideNow - Slope.ROPE_SIDE) > slope.settings.cowstail) {
+      return null;
+    }
     return slope.ropeWithin(this.where(slope), this.facing);
   }
 
@@ -1036,6 +1104,9 @@ export class Climber {
       this.haulHeld = false;
       this.clipping = [];
       this.towardViewer = false;
+      // In at the door, which faces the trail's middle: out again, they stand there.
+      this.across = null;
+      this.side = 0;
     }
     this.sheltered = inside;
   }
@@ -1172,19 +1243,23 @@ export class Climber {
     }
     if (this.onIce !== null) {
       this.climbIce(this.onIce, slope, moment);
+      this.ontoLine();
       return;
     }
     if (this.lowering !== null) {
       this.lower(this.lowering, slope, moment);
+      this.ontoLine();
       return;
     }
     if (this.onLine !== null) {
       this.rideLine(this.onLine, slope);
+      this.ontoLine();
       return;
     }
     if (this.stride > 0) {
-      const onLadder = this.onLadder ?? this.ladderAhead(slope);
-      const line = onLadder === null ? this.lineHere(slope) : null;
+      // The route's ladders and rescue lines are on the trail: off it, no step takes them there.
+      const onLadder = this.onLadder ?? (this.onTrail ? this.ladderAhead(slope) : null);
+      const line = onLadder === null && this.onTrail ? this.lineHere(slope) : null;
       if (line !== null) {
         // Onto the rescue line, and off the route's ropes: its rope holds them from here.
         this.onLine = line;
@@ -1192,13 +1267,105 @@ export class Climber {
         this.second = null;
         this.clipping = [];
         this.towardViewer = false;
+        this.across = null;
         this.rideLine(line, slope);
+        this.ontoLine();
       } else if (onLadder === null) {
-        this.walkGround(slope, moment);
+        this.walkAcross(slope, this.walkGround(slope, moment));
       } else {
         this.climb(onLadder, slope, moment);
+        this.ontoLine();
       }
     }
+  }
+
+  /** Their walk across the glacier from now on (`Across`): a share of nought, or none, stops it;
+   * past a whole share it's a whole one, and never past the valley's walls. */
+  private goAcross({ share, to }: Across): void {
+    const way = Math.min(Math.max(share, -1), 1);
+    const { VALLEY } = Slope;
+    this.across =
+      way > 0 || way < 0 ? { share: way, to: Math.min(Math.max(to, -VALLEY), VALLEY) } : null;
+  }
+
+  /**
+   * Across the glacier, the way their walk across goes (free movement, #338): at the speed their
+   * stride pays for along the ground they walked this step, the share of it the way across takes,
+   * or, walking across alone or held where they are along it, at the speed on the level. No
+   * further than where the player's game found the glacier clear (`Across.to`): there, the walk
+   * across is over. Clipped to a fixed rope, no further from it than a cowstail reaches: the rope
+   * holds them back while they push on. On their feet on the ground only: a ladder, a face, a rope
+   * down one and a rescue line take them onto the line (`ontoLine`).
+   */
+  private walkAcross(slope: Slope, along: WalkingStep | null): void {
+    const { across } = this;
+    if (across === null || !this.onTheirFeet) {
+      return;
+    }
+    const way = across.share > 0 ? 1 : -1;
+    const roped = this.carabiners.length > 0;
+    const reach = Slope.ROPE_SIDE + way * slope.settings.cowstail;
+    const held = roped && (across.to - reach) * way > 0;
+    const to = held ? reach : across.to;
+    const left = (to - this.side) * way;
+    if (left <= Climber.EXACT) {
+      this.side = left > -Climber.EXACT ? to : this.side;
+      if (held && (across.to - this.side) * way > Climber.EXACT) {
+        this.heldBack = "cowstail";
+      } else {
+        this.across = null;
+      }
+      return;
+    }
+    const step = along ?? this.walkingStep(slope, Climber.LEVEL);
+    const metres = step.speed * Math.abs(across.share) * SimulationClock.STEP_SECONDS;
+    // To the last float there, where a step's metres land within a hair of it.
+    this.side = metres >= left - Climber.EXACT ? to : this.side + way * metres;
+    if (!this.took) {
+      this.moving = true;
+      this.took = true;
+      this.onTheMove += SimulationClock.STEP_SECONDS;
+      this.exertion = step.exertion;
+    }
+  }
+
+  /** How fast they walk on `steepness`, at their technique's share of what their stride pays for
+   * and never past the fastest walk, and the share of their stride's power that takes. */
+  private walkingStep(slope: Slope, steepness: Steepness): WalkingStep {
+    const step = slope.walking.step(steepness, this.gait(slope));
+    // Their technique's share, clipped or not, and never past the fastest walk (#197).
+    return {
+      speed: Math.min(step.speed * this.technique, slope.settings.fastestWalk),
+      exertion: step.exertion,
+    };
+  }
+
+  /** The share of their walk that goes along the ground: all of it, but for what their walk
+   * across the glacier takes, as the two make one way. */
+  private get alongShare(): number {
+    const share = this.across?.share ?? 0;
+    return Math.sqrt(1 - share * share);
+  }
+
+  /** On a ladder, a face, a rope down one or a rescue line: those are on the trail's middle, and
+   * it takes a climber who stood beside it onto it, a step's worth at a time. Their walk across
+   * is over. */
+  private ontoLine(): void {
+    this.across = null;
+    const step = Climber.ONTO_LINE * SimulationClock.STEP_SECONDS;
+    this.side = this.side > 0 ? Math.max(this.side - step, 0) : Math.min(this.side + step, 0);
+  }
+
+  /** Whether they're on their own feet on the ground: not on a ladder, a face, a rope down one or
+   * a rescue line, nor in a fall, down or on a rescuer's back. */
+  private get onTheirFeet(): boolean {
+    return (
+      this.afoot &&
+      this.falling === null &&
+      this.onLadder === null &&
+      this.onIce === null &&
+      this.lowering === null
+    );
   }
 
   /** The clip their hands are at, a step on: its carabiner goes onto its rope once its seconds
@@ -1639,14 +1806,15 @@ export class Climber {
   }
 
   /** Whether they can haul someone now: holding the haul, on their feet on the ground, alive and
-   * with a stride to brace on; and where they stand. */
+   * with a stride to brace on, on the trail, where the fixed ropes run (#338); and where they
+   * stand. */
   hauler(slope: Slope): Point | null {
-    return this.passenger === null ? this.helper(slope) : null;
+    return this.passenger === null && this.onTrail ? this.helper(slope) : null;
   }
 
-  /** Whether they can work for a casualty now (#241), and where they stand: as a hauler can, the
-   * haul held, on their feet on the ground, their arms whole; a casualty on their back, they can
-   * still set them down. */
+  /** Whether they can work for a casualty now (#241), and where they stand along the ground: the
+   * haul held, on their feet on the ground, their arms whole, wherever across the glacier; a
+   * casualty on their back, they can still set them down. */
   helper(slope: Slope): Point | null {
     const able =
       this.haulHeld &&
@@ -1870,6 +2038,7 @@ export class Climber {
       return;
     }
     casualty.along = this.alongNow(slope);
+    casualty.side = this.side;
     casualty.carrier = null;
     casualty.lift = null;
     this.passenger = null;
@@ -1883,6 +2052,7 @@ export class Climber {
       return;
     }
     passenger.along = this.alongNow(slope);
+    passenger.side = this.side;
     const atRest = this.falling === null && this.onLadder === null && this.onIce === null;
     if ((this.killed || passenger.killed) && atRest) {
       this.setDown(slope);
@@ -2030,47 +2200,51 @@ export class Climber {
    * ladder; ground too steep to walk down is a fall. Each metre walked on steep snow or blue ice
    * slips at the same chance, however fast: more the steeper it is (#208).
    */
-  private walkGround(slope: Slope, moment: Moment): void {
+  private walkGround(slope: Slope, moment: Moment): WalkingStep | null {
     const way = Climber.WAYS[this.walking];
-    const roped = this.downward ? this.ropedDown(slope, way) : null;
+    // The ropes down the faces are on the trail: off it, no lip is theirs to go down.
+    const roped = this.downward && this.onTrail ? this.ropedDown(slope, way) : null;
     if (roped !== null) {
       this.lowering = new Lowering(roped);
       this.lower(this.lowering, slope, moment);
-      return;
+      return null;
     }
     if (way === 0 || slope.underLadder(this.along, way)) {
-      return;
+      return null;
     }
     const { terrain, walking } = slope;
     const ahead = terrain.ahead(this.along, way);
     const steepness = Steepness.ofWay(ahead.x, ahead.y);
-    const step = walking.step(steepness, this.gait(slope));
-    // Their technique's share, clipped or not, and never past the fastest walk (#197).
-    const speed = Math.min(step.speed * this.technique, slope.settings.fastestWalk);
+    const step = this.walkingStep(slope, steepness);
+    const { speed } = step;
     if (walking.steeperUp(steepness)) {
-      return;
+      return null;
     }
     if (walking.steeperDown(steepness)) {
       // On the rope that runs down it, they stop at the edge, to lower themselves down it; else
-      // they go off it at the speed they walk at in life (#278).
-      if (this.ropedDown(slope, way) === null) {
+      // they go off it at the speed they walk at in life (#278). Off the trail the line's edge
+      // isn't under their feet: they stop.
+      if (this.onTrail && this.ropedDown(slope, way) === null) {
         this.fall(slope, ahead, speed / slope.settings.pace, moment.step);
       }
-      return;
+      return null;
     }
     const stop = slope.stopAhead(this.along, way);
-    const walked = this.along + way * speed * SimulationClock.STEP_SECONDS;
+    // Walking across the glacier too, the share of the walk that goes along it.
+    const walked = this.along + way * speed * this.alongShare * SimulationClock.STEP_SECONDS;
     const along = way > 0 ? Math.min(walked, stop) : Math.max(walked, stop);
-    if (this.mayStep(terrain.point(along), slope)) {
-      const metres = Math.abs(along - this.along);
-      this.along = along;
-      this.exertion = step.exertion;
-      const { footing } = slope.settings;
-      const ice = slope.onIce(along)
-        ? footing.ice * (1 + footing.iceSteep * Math.abs(steepness.sine))
-        : 0;
-      this.stepped(slope, moment, ahead, speed, metres, slope.slipChance.at(steepness) + ice);
+    if (!this.mayStep(terrain.point(along), slope)) {
+      return null;
     }
+    const metres = Math.abs(along - this.along);
+    this.along = along;
+    this.exertion = step.exertion;
+    const { footing } = slope.settings;
+    const ice = slope.onIce(along)
+      ? footing.ice * (1 + footing.iceSteep * Math.abs(steepness.sine))
+      : 0;
+    this.stepped(slope, moment, ahead, speed, metres, slope.slipChance.at(steepness) + ice);
+    return step;
   }
 
   /** Whether their key points down: straight down, or down and to a side. */
@@ -2409,13 +2583,16 @@ export class Climber {
 
   /** What a swing does now (`Swung`), or nothing: `place`'s rules, all but its chance. */
   private judgeSwing(swing: Pick<Tool, "tool" | "x" | "y">, slope: Slope): Swung | null {
+    // The faces of ice are on the trail: on their feet off it, there's none to swing at.
+    const offTheTrail = this.falling === null && this.onIce === null && !this.onTrail;
     if (
       this.gear.tools <= 0 ||
       this.onLadder !== null ||
       this.lowering !== null ||
       this.onLine !== null ||
       this.down ||
-      this.refitting > 0
+      this.refitting > 0 ||
+      offTheTrail
     ) {
       return null;
     }

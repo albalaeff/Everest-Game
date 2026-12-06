@@ -48,6 +48,9 @@ const standing = (x: number, over: Partial<ClimberView> = {}): ClimberView => ({
   hauled: false,
   helping: null,
   sheltered: false,
+  side: 0,
+  onTrail: true,
+  across: 0,
   ...over,
 });
 
