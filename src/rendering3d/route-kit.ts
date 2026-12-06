@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, Vector3 } from "three";
 import type { Material } from "three";
 
-import type { Point, SlopePhysics } from "../physics";
+import { SlopePhysics } from "../physics";
+import type { Point } from "../physics";
 import { Palette } from "../rendering/palette";
 import { LadderHolds } from "./ladder-holds";
 import type { Rungs } from "./ladder-holds";
@@ -100,8 +101,9 @@ export class RopeTube {
  * to the right, as a fixed line does.
  */
 export class RouteKit {
-  /** How far to the right of the trail's centre the fixed line runs, in metres. */
-  static readonly ROPE_SIDE = 0.55;
+  /** How far to the right of the trail's centre the fixed line runs, in metres: where the
+   * physics has it, a cowstail's reach from those clipped to it (#338). */
+  static readonly ROPE_SIDE = SlopePhysics.ROPE_SIDE;
   /** How far apart a ladder's rungs are, how wide it is, and how long each section is. */
   private static readonly RUNGS = LadderHolds.SPACING;
   static readonly WIDTH = 0.36;

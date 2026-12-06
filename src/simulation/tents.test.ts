@@ -43,6 +43,8 @@ class World implements Campground, Flasks, Sleeper {
   readonly fallen = new Set<ClimberId>();
   /** Who lies with a bone broken, and whom each rescuer carries on their back (#241). */
   readonly hurt = new Set<ClimberId>();
+  /** Who has walked off the trail across the glacier (#338). */
+  readonly offTrail = new Set<ClimberId>();
   readonly carried = new Map<ClimberId, ClimberId>();
   readonly bottles = new Map<ClimberId, number>([
     ["anna", 1],
@@ -65,12 +67,14 @@ class World implements Campground, Flasks, Sleeper {
     dead: boolean;
     down: boolean;
     carrying: ClimberId | null;
+    onTrail: boolean;
   } {
     return {
       falling: this.fallen.has(id),
       dead: false,
       down: this.hurt.has(id),
       carrying: this.carried.get(id) ?? null,
+      onTrail: !this.offTrail.has(id),
     };
   }
 
@@ -192,6 +196,18 @@ describe("Tents: going in and out", () => {
     expect(tents.tent("anna")).toBeNull();
     expect(tents.tent("boris")).toBeNull();
     expect(world.sheltered.size).toBe(0);
+  });
+
+  it("takes nobody in from off the trail, across the glacier from the doors (#338)", () => {
+    const { expedition, tents, world } = camp();
+    world.offTrail.add("anna");
+
+    expect(tents.door("anna")).toBeNull();
+    expect(tents.door("boris")).not.toBeNull();
+    expedition.advance([goIn("anna")]);
+
+    expect(tents.tent("anna")).toBeNull();
+    expect(world.sheltered.has("anna")).toBe(false);
   });
 
   it("puts out whoever is knocked off their feet, or stood somewhere else", () => {

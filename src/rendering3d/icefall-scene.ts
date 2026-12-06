@@ -613,7 +613,7 @@ export class IcefallScene {
       view.sheltered,
       pitched,
       {
-        at: this.trail.place(view),
+        at: this.trail.place(view, view.side),
         heading: this.climbers?.playerHeading ?? 0,
         yaw: this.look.yaw,
         pitch: this.look.pitch,
@@ -798,7 +798,8 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
       this.quality.name !== "low",
     );
-    this.footing.ready(new FreeFooting(this.trail, shape, seracs.seracs, pitch.pads));
+    const free = new FreeFooting(this.trail, shape, seracs.seracs, pitch.pads);
+    this.footing.ready(free);
     const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
     const walls = new ValleyWalls(
       shape,
@@ -880,7 +881,7 @@ export class IcefallScene {
       tools,
       this.strikes,
     );
-    this.climbers.stand(this.footing);
+    this.climbers.standOn(free);
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);

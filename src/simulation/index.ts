@@ -40,6 +40,7 @@ export { Expedition } from "./expedition";
 export type { ExpeditionSave } from "./expedition";
 export { LetGo } from "./game-action";
 export type {
+  Across,
   CheckSelf,
   ClimberId,
   Clip,

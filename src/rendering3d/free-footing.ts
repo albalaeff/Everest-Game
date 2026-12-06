@@ -1,3 +1,4 @@
+import { SlopePhysics } from "../physics";
 import type { Point } from "../physics";
 import type { ClimberId } from "../simulation";
 import { FieldNoise } from "./field-noise";
@@ -11,14 +12,6 @@ export interface FootingGround {
   heightAt(x: number, z: number): number;
 }
 
-/** Where the player is held on the route's line, as the footing asks it: on a ladder, a face of
- * ice, the rope or in the air the line is all there is; clipped to a fixed rope, the cowstail's
- * length is as far as they go from it. */
-export interface Held {
-  readonly onLine: boolean;
-  readonly clipped: boolean;
-}
-
 /** A tower of ice or a tent's pitch as a block in the way: its middle, how far it reaches each
  * way from it, and how it's turned about the vertical. */
 interface Block {
@@ -30,36 +23,29 @@ interface Block {
 }
 
 /**
- * Where the player stands across the glacier, off the trail or on it (free movement): the
- * physics walks them along the route's line, and this is how far to the right of the trail's
- * middle they've stepped, as far as the ground lets them. Nothing stands in a tower of ice or a
- * tent, nor goes up or down a step steeper than a body climbs on its feet: a wall of ice, a
- * crevasse's lip or the side of the trench the trail walks down in, nor past the valley's walls; clipped to a fixed rope a cowstail's length is all the room there is, and
- * on a ladder, a face, the rope or in the air the line is where they are, so the footing eases
- * back onto it. The trail's own middle is always theirs: there the physics' line is the ground.
- * It's the picture's own, as where the head turns is: no action, replay or room hears it.
+ * The glacier's ground across the trail, as a body walks it (free movement, #338): where a climber
+ * the physics has at a point of the route's line, so many metres to the right of the trail's
+ * middle, stands in the world, on the glacier's own ground there; and how far a walk across goes
+ * before something's in the way. Nothing stands in a tower of ice or a tent, nor goes up or down
+ * a step steeper than a body climbs on its feet: a wall of ice, a crevasse's lip or the side of
+ * the trench the trail walks down in, nor past the valley's walls. The trail's own middle is
+ * always clear: there the physics' line is the ground. Where a climber stands across the glacier
+ * is the physics' (`ClimberView.side`): this is what the player's game reads of the ground to
+ * tell it how far the way is clear (`Across.to`), until the ground's shape is the physics' too.
  */
 export class FreeFooting {
   /** A body's half-width, in metres: nothing comes nearer its middle. */
   static readonly BODY = 0.32;
   /** The trail's middle, in metres to each side, where the physics' line is the ground and
-   * nothing is in the way; and how far off it the climber is off the trail. */
+   * nothing is in the way. */
   static readonly ON_LINE = 0.6;
-  static readonly OFF_TRAIL = 1.2;
-  /** How far from the fixed rope a clipped climber goes: a cowstail's length and some slack. */
-  static readonly ROPE_REACH = 1.6;
   /** The steepest a step goes up or down on the feet, as a rise over its run: 50°. */
   static readonly STEEPEST = 1.2;
-  /** How far across the valley a climber goes at the most: its walls rise past it. */
-  static readonly VALLEY = 150;
-  /** How far a step is looked at in one, in metres, and how fast the line takes a climber back
-   * onto it, in metres a second. */
+  /** How far a step is looked at in one, in metres. */
   private static readonly STRIDE = 0.2;
-  private static readonly BACK_ON = 2.5;
   /** The towers are kept in bands this long up the valley, to look at few of them. */
   private static readonly BAND = 10;
 
-  private across = 0;
   private readonly bands = new Map<number, Block[]>();
 
   constructor(
@@ -97,26 +83,12 @@ export class FreeFooting {
     }
   }
 
-  /** How far to the right of the trail's middle the climber stands, in metres. */
-  get side(): number {
-    return this.across;
-  }
-
-  /** Whether they're off the trail, where the route's walls and ladders aren't theirs. */
-  get offTrail(): boolean {
-    return Math.abs(this.across) > FreeFooting.OFF_TRAIL;
-  }
-
   /** Where a climber the physics has at `point` stands in the world, `side` metres to the right
    * of the trail: on the glacier's own ground there, as far above or below the line's as it is. */
-  spot(point: Point, side = this.across): Spot {
+  spot(point: Point, side: number): Spot {
     const on = this.trail.place(point, 0);
     const at = this.trail.place(point, side);
-    const share = FieldNoise.smooth(
-      FreeFooting.ON_LINE * 0.5,
-      FreeFooting.OFF_TRAIL,
-      Math.abs(side),
-    );
+    const share = FieldNoise.smooth(FreeFooting.ON_LINE * 0.5, SlopePhysics.TRAIL, Math.abs(side));
     if (share === 0) {
       return at;
     }
@@ -124,43 +96,35 @@ export class FreeFooting {
     return { x: at.x, y: point.y + lift * share, z: at.z };
   }
 
-  /** Steps `metres` to the right, or the left, standing at `point` of the physics' plane, as
-   * far as the ground lets them; held on the line, they're eased back onto it instead. */
-  step(point: Point, metres: number, held: Held, seconds: number): void {
-    if (held.onLine) {
-      const back = FreeFooting.BACK_ON * seconds;
-      this.across -= Math.sign(this.across) * Math.min(Math.abs(this.across), back);
-      return;
-    }
-    const most = held.clipped ? FreeFooting.ROPE_REACH : FreeFooting.VALLEY;
-    if (Math.abs(this.across) > most) {
-      // Clipped out past the cowstail's length: the rope draws them in.
-      const back = FreeFooting.BACK_ON * seconds;
-      this.across = Math.sign(this.across) * Math.max(Math.abs(this.across) - back, most);
-    }
-    let left = metres;
-    while (Math.abs(left) > 1e-9) {
-      const stride = Math.sign(left) * Math.min(Math.abs(left), FreeFooting.STRIDE);
-      const next = Math.min(Math.max(this.across + stride, -most), most);
-      if (next === this.across || !this.clear(point, this.across, point, next)) {
-        return;
+  /** How far a walk across the glacier `way`, to the right (1) or the left (−1), goes from `side`
+   * metres to the right of the trail at `point` before something's in the way, looking no
+   * further than `horizon` metres on: the side it stops at, never past the valley's walls. One
+   * who stands in a tower already, as a jump put them, walks out of it. */
+  reach(point: Point, side: number, way: 1 | -1, horizon: number): number {
+    const { VALLEY } = SlopePhysics;
+    const most = Math.min(Math.max(side + way * horizon, -VALLEY), VALLEY);
+    const stuck = !this.free(this.spot(point, side));
+    let here = side;
+    let at = this.spot(point, here);
+    while ((most - here) * way > 1e-9) {
+      const next =
+        way > 0
+          ? Math.min(here + FreeFooting.STRIDE, most)
+          : Math.max(here - FreeFooting.STRIDE, most);
+      const there = this.spot(point, next);
+      if (Math.abs(next) > FreeFooting.ON_LINE && !this.takes(at, there, stuck)) {
+        return here;
       }
-      this.across = next;
-      left -= stride;
+      here = next;
+      at = there;
     }
+    return here;
   }
 
-  /** Whether a step along the route from `from` to `to` of the physics' plane is clear where the
-   * climber stands across it. */
-  clearAlong(from: Point, to: Point): boolean {
-    return this.clear(from, this.across, to, this.across);
-  }
-
-  /** Puts the climber `side` metres to the right of the trail at once, where god mode lands
-   * them, if it's ground to stand on; otherwise on the trail. */
-  land(point: Point, side: number): void {
-    const wanted = Math.min(Math.max(side, -FreeFooting.VALLEY), FreeFooting.VALLEY);
-    this.across = this.free(this.spot(point, wanted)) ? wanted : 0;
+  /** Whether a step along the route from `from` to `to` of the physics' plane is clear `side`
+   * metres to the right of the trail. */
+  clearAlong(from: Point, to: Point, side: number): boolean {
+    return this.clear(from, side, to, side);
   }
 
   /** Whether a step from `side` at `from` to `next` at `to` is one a body takes: the ground
@@ -169,9 +133,13 @@ export class FreeFooting {
     if (Math.abs(next) <= FreeFooting.ON_LINE) {
       return true;
     }
-    const here = this.spot(from, side);
-    const there = this.spot(to, next);
-    if (!this.free(there)) {
+    return this.takes(this.spot(from, side), this.spot(to, next), false);
+  }
+
+  /** Whether a body steps from `here` to `there` of the world: no tower or tent there, unless it
+   * stands in one already (`stuck`), and no steeper than the feet go. */
+  private takes(here: Spot, there: Spot, stuck: boolean): boolean {
+    if (!stuck && !this.free(there)) {
       return false;
     }
     const run = Math.hypot(there.x - here.x, there.z - here.z);
@@ -197,8 +165,9 @@ export class FreeFooting {
   }
 }
 
-/** What the player's footing reads of the physics: the climber, how far along the ground they
- * are, and the ground's line. `SlopePhysics` is one. */
+/** What the player's footing reads of the physics: the climber, where they stand across the
+ * glacier among it, how far along the ground they are, and the ground's line. `SlopePhysics` is
+ * one. */
 export interface FootedSlope {
   climber(id: ClimberId): {
     readonly x: number;
@@ -208,31 +177,25 @@ export interface FootedSlope {
     readonly hanging: boolean;
     readonly onIce: boolean;
     readonly lowering: boolean;
-    readonly first: string | null;
-    readonly second: string | null;
-    readonly moving: boolean;
+    readonly side: number;
+    readonly onTrail: boolean;
   };
   along(id: ClimberId): number;
   readonly terrain: { point(along: number): Point };
 }
 
 /**
- * The player's own footing across the glacier, as the first person's pushes step it: where the
- * physics has them, whether it holds them on the line, and how fast they walk lately, so a step
- * across goes at the pace a step along does. Until the level is built there's only the trail.
+ * The player's footing across the glacier, as the first person's pushes read it (#338): where
+ * the physics has them across it, whether it holds them on the route's line, and how far the
+ * glacier's ground lets them walk on from there, along the route and across it. Until the level
+ * is built there's only the trail.
  */
 export class PlayerFooting {
-  /** How fast a step across goes before they've walked the route, in metres a second; how far
-   * a step along is looked at ahead; and how long the pace takes to follow the walk, a second. */
-  private static readonly WALK = 0.6;
+  /** How far a step along is looked at ahead, and a walk across, in metres. */
   private static readonly AHEAD = 0.6;
-  private static readonly SETTLE = 1.5;
-  /** How far in a frame along the ground is a jump, not a walk, in metres. */
-  private static readonly JUMP = 2;
+  private static readonly HORIZON = 4;
 
   private free: FreeFooting | null = null;
-  private walked = PlayerFooting.WALK;
-  private last: number | null = null;
 
   constructor(
     private readonly slope: FootedSlope,
@@ -244,30 +207,23 @@ export class PlayerFooting {
     this.free = free;
   }
 
-  /** How far to the right of the trail's middle the player stands, in metres. */
+  /** How far to the right of the trail's middle the player stands, in metres: the physics'. */
   get side(): number {
-    return this.free?.side ?? 0;
+    return this.slope.climber(this.player).side;
   }
 
-  /** Where a climber the physics has at `point` stands in the world, where the player stands
-   * across the trail. */
-  spot(point: Point): Spot | null {
-    return this.free?.spot(point) ?? null;
-  }
-
+  /** Held on the route's line: on a ladder, a face, the rope or in the air. */
   get onLine(): boolean {
     const view = this.slope.climber(this.player);
     return view.ladder !== null || view.falling || view.hanging || view.onIce || view.lowering;
   }
 
+  /** Off the trail, where the route's walls and ladders aren't theirs. */
   get offTrail(): boolean {
-    return this.free?.offTrail ?? false;
+    return !this.slope.climber(this.player).onTrail;
   }
 
-  get speed(): number {
-    return this.walked;
-  }
-
+  /** Whether a step along the route `way` is clear where they stand across it. */
   clearAlong(way: 1 | -1): boolean {
     if (this.free === null) {
       return true;
@@ -277,32 +233,17 @@ export class PlayerFooting {
     return this.free.clearAlong(
       terrain.point(along),
       terrain.point(along + way * PlayerFooting.AHEAD),
+      this.side,
     );
   }
 
-  step(metres: number, seconds: number): void {
+  /** How far to the right of the trail's middle a walk across `way` takes them before
+   * something's in the way, a few metres on at the most: where they stand, before the level is
+   * built. */
+  reach(way: 1 | -1): number {
     const view = this.slope.climber(this.player);
-    const along = this.slope.along(this.player);
-    if (this.last !== null && seconds > 0) {
-      const went = Math.abs(along - this.last);
-      if (view.moving && !this.onLine && went < PlayerFooting.JUMP) {
-        const share = Math.min(seconds / PlayerFooting.SETTLE, 1);
-        this.walked += (went / seconds - this.walked) * share;
-      }
-    }
-    this.last = along;
-    this.free?.step(
-      { x: view.x, y: view.y },
-      metres,
-      { onLine: this.onLine, clipped: view.first !== null || view.second !== null },
-      seconds,
+    return (
+      this.free?.reach({ x: view.x, y: view.y }, view.side, way, PlayerFooting.HORIZON) ?? view.side
     );
-  }
-
-  /** Puts the player `side` metres to the right of the trail, where god mode lands them. */
-  land(side: number): void {
-    const view = this.slope.climber(this.player);
-    this.free?.land({ x: view.x, y: view.y }, side);
-    this.last = null;
   }
 }

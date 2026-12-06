@@ -17,6 +17,20 @@ export interface Walk extends ClimberAction {
   readonly direction: Vertical | Horizontal | `${Vertical}-${Horizontal}` | "stop";
 }
 
+/**
+ * Walks across the glacier, off the trail or back onto it, until another `across` says otherwise
+ * (free movement, #338). `share` is the sine of the angle the way they go makes with the route,
+ * to the right of it and, below nought, to the left: on its own it's the walk, and with a `walk`
+ * along the ground, the two make one way. They go no further than `to`, metres to the right of
+ * the trail's middle, or to its left below nought: as far as the player's game finds the glacier
+ * clear, of its towers, walls and tents. A share of nought stops it.
+ */
+export interface Across extends ClimberAction {
+  readonly kind: "across";
+  readonly share: number;
+  readonly to: number;
+}
+
 /** Turns to face out of the slope, toward the viewer, standing (#235): the first push back the
  * way a climber came, which the next `walk` turns into a walk, side-on again. */
 export interface Turn extends ClimberAction {
@@ -143,6 +157,7 @@ export interface TentChore extends ClimberAction {
  */
 export type GameAction =
   | Walk
+  | Across
   | Turn
   | Pace
   | Clip
@@ -161,8 +176,8 @@ export type GameAction =
   | TentChore;
 
 /**
- * A climber let go: stopped where they stand, at a steady pace, the jumar's slide and any haul let
- * go. What a
+ * A climber let go: stopped where they stand, along the ground and across it, at a steady pace,
+ * the jumar's slide and any haul let go. What a
  * climber does when the releases of whoever steered them will never come: a room's player who
  * left, a climb alone resumed from a save made mid-stride (docs/conventions/room-server.md).
  */
@@ -173,6 +188,7 @@ export class LetGo {
     const { climber } = this;
     return [
       { kind: "walk", climber, direction: "stop" },
+      { kind: "across", climber, share: 0, to: 0 },
       { kind: "pace", climber, pace: "steady" },
       { kind: "jumar", climber, held: false },
       { kind: "haul", climber, held: false },
