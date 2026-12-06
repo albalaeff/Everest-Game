@@ -36,6 +36,7 @@ import { SeracField } from "./serac-field";
 import { Sharpness } from "./sharpness";
 import { SkyDome } from "./sky-dome";
 import { SkyShare } from "./sky-share";
+import { SteadyEyes } from "./steady-eyes";
 import { SunShadows } from "./sun-shadows";
 import { TentForm } from "./tent-form";
 import type { KitState } from "./tent-kit";
@@ -86,6 +87,8 @@ export class IcefallScene {
   private static readonly SHADED = { REACH: 160, STEP: 4, HALF: 95 };
 
   readonly look = new FirstPersonLook();
+  /** The player's eyes as the camera carries them, a jolt of the body's smoothed away. */
+  private readonly steady = new SteadyEyes();
   /** The god mode's camera, when it flies off the climber's eyes (#330). */
   readonly flight = new FreeFlight((x, z) => this.groundAt(x, z));
   private readonly scene = new Scene();
@@ -239,6 +242,11 @@ export class IcefallScene {
     const passing = this.passTents(seconds);
     // Flying, the player's body stays turned as it was, and is seen whole, head and all.
     const { flying } = this.flight;
+    // The head turns no further round than the body it's on lets it: flying, or carried into a
+    // tent, nothing holds it.
+    const { climbers } = this;
+    const held = !flying && (passing?.body ?? null) === null && climbers !== null;
+    this.look.follow(seconds, held ? climbers.playerHeading : null, climbers?.playerTurns);
     if (!flying) {
       this.bodyYaw = this.look.yaw;
     }
@@ -251,13 +259,20 @@ export class IcefallScene {
       }
       this.flew = flying;
     }
-    this.climbers?.update(seconds, between, this.bodyYaw, passing?.body ?? null);
+    // The body turns after where the head is going, not where it has come to yet.
+    this.climbers?.update(
+      seconds,
+      between,
+      flying ? this.bodyYaw : this.look.aim.yaw,
+      passing?.body ?? null,
+    );
     if (passing?.look && !flying) {
       this.look.face(passing.look.yaw, passing.look.pitch);
     }
     const feet = this.climbers?.playerFeet ?? this.eye;
     this.kit?.update(feet);
     this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
+    this.steady.follow(seconds, feet, this.eye, this.eye);
     this.camera.position.copy(flying ? this.flight.at : this.eye);
     this.camera.rotation.set(this.look.pitch, this.look.yaw, 0);
     this.held?.update(
