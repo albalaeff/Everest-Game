@@ -277,15 +277,20 @@ test.describe("the Icefall in 3D", () => {
     expect(await landed()).toBeLessThan(403);
   });
 
-  test("turns the head with the keys to the sides, and the climber stays where they are", async ({
+  test("steps off the trail with the keys to the sides, as far as the ground lets them, and back onto it", async ({
     page,
   }) => {
     await openTheIcefallIn3d(page);
     const start = await along(page, "player");
-    const before = (await drawn(page)).facing;
-    await page.keyboard.down("KeyA");
-    await expect.poll(async () => (await drawn(page)).facing, DRAWN).not.toBe(before);
-    await page.keyboard.up("KeyA");
+    const side = async (): Promise<number> =>
+      page.evaluate(() => Number(document.querySelector<HTMLElement>("#slope")?.dataset.side));
+    await page.keyboard.down("KeyD");
+    await expect.poll(side, WALKING).toBeGreaterThan(1.5);
+    await page.keyboard.up("KeyD");
     expect(await along(page, "player")).toBeCloseTo(start, 1);
+    const off = await side();
+    await page.keyboard.down("KeyA");
+    await expect.poll(side, WALKING).toBeLessThan(off - 1);
+    await page.keyboard.up("KeyA");
   });
 });
