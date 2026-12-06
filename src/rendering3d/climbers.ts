@@ -11,7 +11,7 @@ import { ClimberFigure } from "./climber-figure";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
 import { ClimberTools } from "./climber-tools";
-import type { ToolLook, ToolPick } from "./climber-tools";
+import type { StrikeSink, ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Reach, Stance } from "./climber-gait";
@@ -84,6 +84,7 @@ export class Climbers {
       readonly material: (outfit: Outfit) => Material;
     } | null = null,
     tools: Readonly<Record<ToolKind, ToolLook>> | null = null,
+    ice: StrikeSink | null = null,
   ) {
     const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
@@ -114,7 +115,7 @@ export class Climbers {
         id,
         figure,
         gait: new ClimberGait(),
-        tools: tools === null ? null : new ClimberTools(tools, figure.root),
+        tools: tools === null ? null : new ClimberTools(tools, figure.root, own, ice),
         cowstails: [first, second],
         heading: 0,
         way: 1,

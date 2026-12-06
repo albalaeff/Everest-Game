@@ -9,6 +9,7 @@ import type { DeviceKind, Hand, SkyTurn, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
 import { ClimberBody } from "./climber-body";
+import { ClimberTools } from "./climber-tools";
 import { Climbers } from "./climbers";
 import { ClothMaps } from "./cloth-maps";
 import { FaceMaterial } from "./face-material";
@@ -28,6 +29,7 @@ import { HeldDevices } from "./held-devices";
 import { IceAim } from "./ice-aim";
 import { IceMark } from "./ice-mark";
 import type { MarkBite } from "./ice-mark";
+import { IceStrikes, StrikeKick } from "./ice-strikes";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RouteKit } from "./route-kit";
@@ -43,6 +45,7 @@ import { TentPitch } from "./tent-pitch";
 import { TentWay } from "./tent-way";
 import type { Passage, Passing } from "./tent-way";
 import { TextureBaker } from "./texture-baker";
+import { ToolHands } from "./tool-hand";
 import { Trail } from "./trail";
 import { ValleyWalls } from "./valley-walls";
 
@@ -103,6 +106,10 @@ export class IcefallScene {
   /** The training's mark where the next pick would go (#344), and whether the page shows it. */
   private mark: IceMark | null = null;
   private marking = false;
+  /** What the picks do to the ice, its scars, chips and powder, and the jolt the player's own
+   * strikes give their eyes. */
+  private strikes: IceStrikes | null = null;
+  private readonly kick = new StrikeKick();
   /** Where the ground is that the flying camera looks at, and a point on the way to it. */
   private readonly seenGround = new Vector3();
   private readonly ray = new Vector3();
@@ -278,6 +285,18 @@ export class IcefallScene {
     this.camera.aspect = innerWidth / Math.max(innerHeight, 1);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    // The ice's scars grown, its chips and powder flown on; a strike of the player's own jolts
+    // their eyes, unless the camera flies.
+    this.strikes?.update(
+      seconds,
+      renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)),
+    );
+    this.kick.advance(seconds);
+    if (!flying) {
+      this.camera.rotation.x += this.kick.pitch;
+      this.camera.rotation.z += this.kick.roll;
+      this.camera.updateMatrixWorld();
+    }
     this.showMark();
 
     this.atmosphere = this.atmosphere.after(
@@ -772,15 +791,36 @@ export class IcefallScene {
     const placed = await models;
     const figures = new FigureMaterial(this.light, textures.fabric, await clothing);
     // The ice tools in the hands (#344): the real axe off the pack, and the technical tool's
-    // model; whichever is missing, drawn in code.
+    // model; whichever is missing, drawn in code. The player holds each in the scanned glove,
+    // closed round its shaft.
     const tool = placed.model(Models.TOOL.name);
-    const tools = {
+    const hand = IcefallScene.hand(placed);
+    const looks = {
       axe: { geometry: ClimberBody.tool("axe", real), material: figures },
       tool:
         tool === null
           ? { geometry: ClimberBody.tool("tool", real), material: figures }
           : { geometry: tool.geometry, material: tool.material },
     };
+    const held = (kind: "axe" | "tool"): ToolHands | null => {
+      const { grip } = ClimberTools.SHAPES[kind];
+      return hand === null
+        ? null
+        : new ToolHands(hand, grip, ToolHands.shaft(looks[kind].geometry, grip), cloth);
+    };
+    const tools = {
+      axe: { ...looks.axe, hands: held("axe") },
+      tool: { ...looks.tool, hands: held("tool") },
+    };
+    // The scars, chips and powder the picks knock off the ice.
+    this.strikes = new IceStrikes(
+      this.light,
+      baker.bake(TextureBaker.SCARS, 512),
+      ground.group,
+      new KitMaterial(this.light, 0.9, 60),
+      this.kick,
+    );
+    this.scene.add(this.strikes.group);
     this.climbers = new Climbers(
       this.world,
       this.trail,
@@ -812,6 +852,7 @@ export class IcefallScene {
             material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
           },
       tools,
+      this.strikes,
     );
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
@@ -867,6 +908,7 @@ export class IcefallScene {
     dataset.triangles = String(this.triangles);
     dataset.busy = `${this.busy.toFixed(1)} ${this.busiest.toFixed(1)}`;
     dataset.shadows = String(this.shadows?.redrawn ?? 0);
+    dataset.scars = String(this.strikes?.count ?? 0);
     dataset.sharpness = (this.renderer?.getPixelRatio() ?? 0).toFixed(2);
     dataset.camera = `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`;
     dataset.facing = `${this.look.yaw.toFixed(2)} ${this.look.pitch.toFixed(2)}`;
