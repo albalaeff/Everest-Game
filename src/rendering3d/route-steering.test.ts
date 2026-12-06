@@ -26,9 +26,10 @@ class SmallSlope implements SteeredSlope {
   on: string | null = null;
   falling = false;
   hanging = false;
+  onIce = false;
 
-  climber(): { ladder: string | null; falling: boolean; hanging: boolean } {
-    return { ladder: this.on, falling: this.falling, hanging: this.hanging };
+  climber(): { ladder: string | null; falling: boolean; hanging: boolean; onIce: boolean } {
+    return { ladder: this.on, falling: this.falling, hanging: this.hanging, onIce: this.onIce };
   }
 
   along(): number {
@@ -100,6 +101,30 @@ describe("forward and back, as the walk the physics knows", () => {
     expect(steering.direction("player", true, 1)).toBe("down-right");
   });
 
+  it("climbs a face of ice on the tools up to its lip, the flat top just ahead, and back down it", () => {
+    const slope = new SmallSlope();
+    const steering = new RouteSteering(slope);
+    slope.onIce = true;
+    // The wall from 10 to 14 m along, 5 cm under its lip: the flat top is all that's ahead.
+    slope.at = 13.95;
+    expect(steering.direction("player", true, 1)).toBe("up-right");
+    expect(steering.direction("player", false, 1)).toBe("down-left");
+    // Once over the lip, on their feet, on along the top.
+    slope.onIce = false;
+    slope.at = 14;
+    expect(steering.direction("player", true, 1)).toBe("right");
+  });
+
+  it("climbs down a face of ice on the tools to its foot, the flat floor just ahead", () => {
+    const slope = new SmallSlope();
+    const steering = new RouteSteering(slope);
+    slope.onIce = true;
+    // The crevasse's near wall, from 24 m along down to 34, 5 cm above its floor.
+    slope.at = 33.95;
+    expect(steering.direction("player", true, 1)).toBe("down-right");
+    expect(steering.direction("player", false, 1)).toBe("up-left");
+  });
+
   it("climbs the rope hanging on it, and lets down", () => {
     const slope = new SmallSlope();
     const steering = new RouteSteering(slope);
@@ -114,5 +139,24 @@ describe("forward and back, as the walk the physics knows", () => {
     // Set off, at Base Camp, on the moraine: the way on is flat.
     expect(steering.direction("player", true, 1)).toBe("right");
     expect(physics.ladders.length).toBeGreaterThan(10);
+  });
+
+  it("climbs the Popcorn's wall of ice on the tools over its lip, at 5,456 m, not along the top", () => {
+    const { physics } = new IcefallForTests();
+    const wall = physics.face(86);
+    if (wall === null) {
+      throw new Error("No face of ice 86 m along the Icefall");
+    }
+    // A centimetre under the lip, as a climber stopped there (the report of the bug).
+    const on: SteeredSlope = {
+      climber: () => ({ ladder: null, falling: false, hanging: false, onIce: true }),
+      along: () => wall.top - 0.01,
+      ladder: (id) => physics.ladder(id),
+      ladders: physics.ladders,
+      terrain: physics.terrain,
+    };
+    const steering = new RouteSteering(on);
+
+    expect(steering.direction("player", true, 1)).toBe("up-right");
   });
 });
