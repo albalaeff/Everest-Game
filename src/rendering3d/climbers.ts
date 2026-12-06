@@ -66,6 +66,7 @@ export class Climbers {
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
+  private ownTurns = true;
   /** Where the player stands across the glacier, off the trail or on it, once it's known. */
   private footing: PlayerFooting | null = null;
   private readonly chain: Vector3[] = Array.from(
@@ -158,6 +159,9 @@ export class Climbers {
       }
       const mode = this.mode(view);
       const onAWall = mode === "upright" || mode === "ice";
+      if (drawn.id === player) {
+        this.ownTurns = !onAWall;
+      }
       const up = this.trail.heading(at.x);
       if (onAWall) {
         drawn.way = this.wallWay(drawn.id, view);
@@ -170,8 +174,20 @@ export class Climbers {
         drawn.way = view.facing;
       }
       const wanted = up + (drawn.way > 0 ? 0 : Math.PI);
-      const off = Math.atan2(Math.sin(wanted - drawn.heading), Math.cos(wanted - drawn.heading));
-      drawn.heading += drawn.last === null ? off : off * Math.min(seconds * Climbers.TURN, 1);
+      let off = Math.atan2(Math.sin(wanted - drawn.heading), Math.cos(wanted - drawn.heading));
+      if (drawn.id === player && !onAWall) {
+        // The player's body turns round the side they look to, as a body follows its head, and
+        // not the other way, away from where they look.
+        const toLook = Math.atan2(
+          Math.sin(lookYaw - drawn.heading),
+          Math.cos(lookYaw - drawn.heading),
+        );
+        if (Math.abs(off) > Math.PI / 2 && toLook * off < 0) {
+          off -= Math.sign(off) * 2 * Math.PI;
+        }
+      }
+      // By the same share each second, however many frames it's cut into.
+      drawn.heading += drawn.last === null ? off : off * (1 - Math.exp(-seconds * Climbers.TURN));
 
       // The player stands where their footing has them across the glacier (free movement).
       const footing = drawn.id === player ? this.footing : null;
@@ -289,6 +305,12 @@ export class Climbers {
   /** Where the player's feet are in the world, as last drawn. */
   get playerFeet(): Vector3 {
     return this.feet;
+  }
+
+  /** Whether the player's body turns after their head, on their feet, or holds the way it
+   * faces, to a ladder or a face, as last drawn. */
+  get playerTurns(): boolean {
+    return this.ownTurns;
   }
 
   /** The way the player's body faces along the route: 1 up it, −1 down. */
