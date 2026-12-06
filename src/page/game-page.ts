@@ -387,6 +387,12 @@ export class GamePage {
       ? await import("../rendering3d")
       : null;
     const icefall = threeD === null ? null : new threeD.IcefallScene(host, world, choice.chosen);
+    if (icefall !== null) {
+      // The boots' steps, heard where they're put down in the 3D picture (#352).
+      const { Footsteps, SoundOut } = await import("../sound");
+      const footsteps = new Footsteps(new SoundOut(window), scenario.seed);
+      icefall.whenStepped((step) => footsteps.play(step));
+    }
     const scene = icefall ?? new SlopeScene(host, camera, world, choice.chosen);
     const received = new ReceivedActions(this.elements.find("#received"));
     const zoom = new ZoomControl(

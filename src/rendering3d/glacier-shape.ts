@@ -237,8 +237,14 @@ export class GlacierShape {
     const onIce = bare ? 1 - FieldNoise.smooth(2.5, 7, Math.abs(side)) : 0;
     const hard = Math.max(onIce, this.rubble(row.x, this.trail.aside(row.x) + side));
     const onRoute = row.along >= 0 && row.along <= this.terrain.length && !row.steep;
-    const trodden = onRoute ? 1 - FieldNoise.smooth(0.3, 0.85, Math.abs(side)) : 0;
+    const trodden = onRoute ? GlacierShape.trodden(side) : 0;
     return hard > 0.02 ? hard : -trodden;
+  }
+
+  /** How trodden the snow is `side` metres to the right of the trail's middle, 1 to 0: packed
+   * hard down the trench the boots keep to, and nobody's past it. */
+  static trodden(side: number): number {
+    return 1 - FieldNoise.smooth(0.3, 0.85, Math.abs(side));
   }
 
   /** How much of the ground is the moraine's rubble at a point of the world, 0 to 2: all of it

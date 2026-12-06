@@ -14,12 +14,25 @@ function walk(
   step: number,
   mode: GaitMode = "ground",
   ground: (ahead: number) => number = FLAT,
+  sink?: (ahead: number) => number,
 ): { readonly gone: number; readonly stance: Stance }[] {
   const frames: { gone: number; stance: Stance }[] = [];
   for (let gone = step; gone <= metres + 1e-9; gone += step) {
-    frames.push({ gone, stance: gait.step({ metres: step, seconds: FRAME, mode, ground }) });
+    const stance = gait.step({ metres: step, seconds: FRAME, mode, ground, sink: sink ?? FLAT });
+    frames.push({ gone, stance });
   }
   return frames;
+}
+
+/** The boots a gait puts down over `metres`, walked in frames of `step` metres each, in order:
+ * 0 the left and 1 the right. */
+function landings(gait: ClimberGait, metres: number, step: number, mode: GaitMode = "ground") {
+  const feet: (0 | 1)[] = [];
+  for (let gone = 0; gone < Math.abs(metres) - 1e-9; gone += Math.abs(step)) {
+    gait.step({ metres: step, seconds: FRAME, mode, ground: FLAT });
+    feet.push(...gait.landed);
+  }
+  return feet;
 }
 
 describe("a climber's steps, made from how far they've gone", () => {
@@ -209,5 +222,88 @@ describe("a climber's steps, made from how far they've gone", () => {
     expect(reaching.y).toBeCloseTo(free.y + (1.6 - free.y) * 0.25, 9);
     expect(reaching.elbow).toEqual(elbow);
     expect(step([null, { x: 0.4, y: 1.6, z: 0.1, share: 0 }]).wrists[1]).toEqual(free);
+  });
+});
+
+describe("a climber's boots in the snow (#352)", () => {
+  const DEEP = (): number => 0.15;
+
+  it("sinks a boot on the ground into soft snow, and the body with it", () => {
+    const hard = new ClimberGait();
+    const soft = new ClimberGait();
+    walk(hard, 3, 0.01);
+    walk(soft, 3, 0.01, "ground", FLAT, DEEP);
+    const onHard = walk(hard, 2, 0.01);
+    const onSoft = walk(soft, 2, 0.01, "ground", FLAT, DEEP);
+    let planted = 0;
+    for (const [index, { stance }] of onSoft.entries()) {
+      const firm = onHard[index]?.stance;
+      expect(firm).toBeDefined();
+      expect(stance.hips.y).toBeCloseTo((firm?.hips.y ?? 0) - 0.15, 6);
+      for (const foot of [0, 1] as const) {
+        if ((firm?.ankles[foot].y ?? 0) <= ClimberGait.ANKLE + 1e-6) {
+          expect(stance.ankles[foot].y).toBeCloseTo(ClimberGait.ANKLE - 0.15, 6);
+          planted += 1;
+        }
+      }
+    }
+    expect(planted).toBeGreaterThan(100);
+  });
+
+  it("pulls a boot up out of deep snow and over it as high as over the hard trail", () => {
+    const hard = new ClimberGait();
+    const soft = new ClimberGait();
+    walk(hard, 3, 0.01);
+    walk(soft, 3, 0.01, "ground", FLAT, DEEP);
+    const highest = (frames: { readonly stance: Stance }[]): number =>
+      Math.max(...frames.map(({ stance }) => Math.max(stance.ankles[0].y, stance.ankles[1].y)));
+    const overHard = highest(walk(hard, 2, 0.01));
+    const overSoft = highest(walk(soft, 2, 0.01, "ground", FLAT, DEEP));
+
+    expect(overHard).toBeGreaterThan(ClimberGait.ANKLE + 0.1);
+    expect(overSoft).toBeCloseTo(overHard, 3);
+  });
+
+  it("puts a boot down every half metre walked, the left and the right in turn", () => {
+    const feet = landings(new ClimberGait(), 10.25, 0.01);
+
+    expect(feet).toHaveLength(20);
+    for (const [index, foot] of feet.entries()) {
+      expect(foot).toBe(index % 2 === 0 ? 1 : 0);
+    }
+  });
+
+  it("puts the boots down walking back the way they came too", () => {
+    const feet = landings(new ClimberGait(), 10.25, -0.01);
+
+    expect(feet.length).toBeGreaterThanOrEqual(20);
+    expect(feet.length).toBeLessThanOrEqual(21);
+    for (const [index, foot] of feet.entries()) {
+      expect(foot).not.toBe(feet[index - 1]);
+    }
+  });
+
+  it("puts a boot on each rung over a crevasse, up a wall, and into the ice", () => {
+    expect(landings(new ClimberGait(), 5.65, 0.01, "across")).toHaveLength(10);
+    expect(landings(new ClimberGait(), 2.9, 0.005, "upright")).toHaveLength(10);
+    expect(landings(new ClimberGait(), 2.3, 0.005, "ice")).toHaveLength(10);
+  });
+
+  it("puts both boots down in a long frame that walks a whole stride", () => {
+    const gait = new ClimberGait();
+    gait.step({ metres: 0.1, seconds: FRAME, mode: "ground", ground: FLAT });
+    gait.step({ metres: 1, seconds: 0.8, mode: "ground", ground: FLAT });
+
+    expect([...gait.landed].sort()).toEqual([0, 1]);
+  });
+
+  it("puts no boot down standing still, hanging on the rope or lying", () => {
+    const gait = new ClimberGait();
+    for (let frame = 0; frame < 120; frame += 1) {
+      gait.step({ metres: 0, seconds: FRAME, mode: "ground", ground: FLAT });
+      expect(gait.landed).toHaveLength(0);
+    }
+    expect(landings(gait, 3, 0.01, "hanging")).toHaveLength(0);
+    expect(landings(gait, 3, 0.01, "down")).toHaveLength(0);
   });
 });

@@ -106,6 +106,40 @@ test.describe("the Icefall in 3D", () => {
     await page.keyboard.up("KeyS");
   });
 
+  test("leaves a boot's print in the snow where it comes down, and none on the moraine's stones (#352)", async ({
+    page,
+  }) => {
+    // On the stones of Base Camp's moraine, a few seconds' walk short of the glacier's snow,
+    // which begins 20.5 m along the ground.
+    await climbFrom(
+      page,
+      (climb) => {
+        savedPlayer(climb).along = 12;
+      },
+      "/?3d",
+    );
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    const slope = page.locator("#slope");
+    const underfoot = (): Promise<readonly (string | null)[]> =>
+      page.evaluate(() => {
+        const { underfoot = null, printed = null } =
+          document.querySelector<HTMLElement>("#slope")?.dataset ?? {};
+        return [underfoot, printed];
+      });
+
+    await page.keyboard.down("KeyW");
+    await expect.poll(underfoot, WALKING).toEqual(["rock 0.000", "false"]);
+    // On the snow each boot sinks in a little, as the hour has it, and leaves its print.
+    await expect
+      .poll(async () => (await underfoot()).join(" "), DRAWN)
+      .toMatch(/^snow 0\.0[1-9]\d true$/);
+    await page.keyboard.up("KeyW");
+    expect(Number(await slope.getAttribute("data-prints"))).toBeGreaterThan(0);
+    expect(Number(await slope.getAttribute("data-steps"))).toBeGreaterThan(3);
+  });
+
   test("goes into a camp's tent through its door in first person, sits in it under the tent's panel, opens the door for the stove, and comes out (#314)", async ({
     page,
   }) => {

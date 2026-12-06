@@ -63,6 +63,20 @@ export class LadderHolds {
     return [leftHand, rightHand, leftFoot, rightFoot];
   }
 
+  /** The boots put down between two moments of a climb, `before` and `now` (#352): 0 the left,
+   * 1 the right, each that was moving and holds now, on its rung, or on the ground at the
+   * ladder's foot. */
+  static landed(before: LadderLimbs, now: LadderLimbs): readonly (0 | 1)[] {
+    const feet = [
+      [before[2], now[2]],
+      [before[3], now[3]],
+    ] as const;
+    return ([0, 1] as const).filter((foot) => {
+      const [was, is] = feet[foot];
+      return was.moving > 0 && is.moving === 0;
+    });
+  }
+
   /** One limb: `turn` and `reach` as `LIMBS` gives them; a foot steps off the lowest rung onto
    * the ground. */
   private limb(up: number, turn: number, reach: number, foot: boolean): LadderLimb {

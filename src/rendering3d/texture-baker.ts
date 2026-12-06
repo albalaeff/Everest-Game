@@ -52,6 +52,27 @@ export class TextureBaker {
     }
   `;
 
+  /** A boot's print, as the patterns draw it: the double boot's sole that `ClimberBody` sculpts,
+   * 31.6 cm long and 12.4 cm across at the ball, narrower at the heel, and under it a crampon's
+   * points, two rows of five down the sole. One shape for the trench the route's boots have packed
+   * down the trail (`TRACKS`) and for each print a climber presses as they walk (`PRINT`). Each
+   * about the print's middle, in metres, its toe to +y. */
+  private static readonly BOOT = /* glsl */ `
+    /** 1 well inside the print, falling to 0 over \`edge\` of the way out to its outline. */
+    float bootPrint(vec2 at, float edge) {
+      // Narrower at the heel than at the ball.
+      float half_ = 0.05 + 0.012 * smoothstep(-0.12, 0.06, at.y);
+      float round_ = length(vec2(at.x / half_, at.y / 0.155));
+      return 1.0 - smoothstep(1.05 - edge, 1.05, round_);
+    }
+    /** How far into a crampon point's hole a point is: two rows of five down the sole. */
+    float points(vec2 at) {
+      vec2 cell = vec2(abs(at.x) - 0.034, mod(at.y + 0.135, 0.056) - 0.028);
+      float inSole = step(abs(at.y), 0.135);
+      return (1.0 - smoothstep(0.004, 0.011, length(cell))) * inSole;
+    }
+  `;
+
   /** Snow: its surface's slopes in red and green (wind-packed drifts, sastrugi and grain), the
    * blotches of old and new snow in blue, and the crystals that catch the light in alpha. */
   static readonly SNOW = /* glsl */ `
@@ -112,19 +133,7 @@ export class TextureBaker {
    * a right one in it, each with the marks of a crampon's points. The snow's slopes in red and
    * green, how deep it is trodden in blue. */
   static readonly TRACKS = /* glsl */ `
-    /** A boot's print about its own middle, in metres, toe to +y: 0 outside, 1 inside. */
-    float bootPrint(vec2 at) {
-      // Narrower at the heel than at the ball.
-      float half_ = 0.05 + 0.012 * smoothstep(-0.12, 0.06, at.y);
-      float round_ = length(vec2(at.x / half_, at.y / 0.155));
-      return 1.0 - smoothstep(0.5, 1.05, round_);
-    }
-    /** A crampon's points under a print: two rows of five down the sole. */
-    float points(vec2 at) {
-      vec2 cell = vec2(abs(at.x) - 0.034, mod(at.y + 0.135, 0.056) - 0.028);
-      float inSole = step(abs(at.y), 0.135);
-      return (1.0 - smoothstep(0.004, 0.011, length(cell))) * inSole;
-    }
+    ${TextureBaker.BOOT}
     float height(vec2 uv) {
       // Whole strides repeat along the texture: the left print, and the right half a stride on.
       vec2 at = vec2(uv.x * 0.8 - 0.4, uv.y * 1.25);
@@ -132,7 +141,8 @@ export class TextureBaker {
       vec2 right = vec2(at.x - 0.1, mod(at.y + 0.9375, 1.25) - 0.625);
       float trench = exp(-(at.x * at.x) / 0.05);
       float churned = fractal(uv, vec2(9.0, 14.0), 3) * 0.6 + fractal(uv, vec2(40.0, 60.0), 2) * 0.4;
-      float prints = max(bootPrint(left), bootPrint(right));
+      // Trodden over and over, a print's walls have slumped.
+      float prints = max(bootPrint(left, 0.55), bootPrint(right, 0.55));
       float spikes = max(points(left), points(right));
       return -0.035 * trench * (0.3 + churned) - 0.032 * prints - 0.01 * spikes * prints;
     }
@@ -143,6 +153,101 @@ export class TextureBaker {
       vec2 slope = vec2((height(uv + vec2(step, 0.0)) - here) / (step * 0.8),
                         (height(uv + vec2(0.0, step)) - here) / (step * 1.25));
       return vec4(clamp(0.5 - slope * 0.35, 0.0, 1.0), clamp(-here / 0.09, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  /** A boot's print in the snow (#352): a right boot's, its toe up the texture, which is 0.24 m
+   * across and 0.4 m along. How its floor and walls slope across and along it in red and green,
+   * for a print a metre deep, so the shader that lays it scales them by the print's own depth; how
+   * far down into it a point is in blue, 0 at the snow's surface and 1 on its floor; and the holes
+   * of the crampon's points in alpha. The snow it pushed aside rises in a low rim round it. */
+  static readonly PRINT = /* glsl */ `
+    ${TextureBaker.BOOT}
+    vec2 onPrint(vec2 uv) {
+      vec2 at = vec2((uv.x - 0.5) * 0.24, (uv.y - 0.5) * 0.4);
+      // A right boot's forefoot reaches a little in, towards its big toe on the left.
+      at.x += 0.007 * smoothstep(-0.04, 0.1, at.y);
+      return at;
+    }
+    float height(vec2 uv) {
+      vec2 at = onPrint(uv);
+      float floor_ = bootPrint(at, 0.6);
+      float rim = max(bootPrint(at * 0.84, 0.9) - floor_, 0.0);
+      // The heel and the ball of the foot press in deepest, the arch between them less, and the
+      // floor is a little uneven.
+      float arch = exp(-pow((at.y + 0.015) / 0.035, 2.0));
+      float tread = 1.0 - 0.15 * arch + 0.08 * (fractal(uv, vec2(12.0, 20.0), 2) - 0.5);
+      return -floor_ * tread + rim * 0.08;
+    }
+    vec4 pattern(vec2 uv) {
+      float step = 1.0 / 256.0;
+      float here = height(uv);
+      // The slopes in metres a metre: the texture is 0.24 m one way and 0.4 m the other.
+      vec2 slope = vec2((height(uv + vec2(step, 0.0)) - here) / (step * 0.24),
+                        (height(uv + vec2(0.0, step)) - here) / (step * 0.4));
+      vec2 at = onPrint(uv);
+      float spikes = points(at) * bootPrint(at, 0.6);
+      return vec4(clamp(0.5 + slope * 0.006, 0.0, 1.0), clamp(-here, 0.0, 1.0), spikes);
+    }
+  `;
+
+  /** Bare ice seen from above, as the trail's blue ice and the tops of the blocks the wind has
+   * swept clear are (#352): swelling a little and hollowed into shallow cups by the sun, soft
+   * rims between them, a fine grain, and here and there a hairline fracture, white where it has
+   * opened, wandering for a stretch and closing again. Its slopes in red and green; in blue how
+   * clear the ice is, bubbly white at 0.2 to clear blue at 1, and below 0.15 the dust in a
+   * cryoconite hole, the dark grit the wind leaves that melts its way in; and the fractures in
+   * alpha. Nothing in it runs one way more than another, so it reads the same however the trail
+   * turns. */
+  static readonly GLAZE = /* glsl */ `
+    /** The cell of \`cells\` each way a point is in: how far its middle is, how far the next
+     * cell's is, and the cell's own number. */
+    vec3 cellAt(vec2 uv, float cells) {
+      vec2 at = uv * cells; vec2 cell = floor(at); vec2 share = fract(at);
+      float nearest = 9.0; float next = 9.0; vec2 own = vec2(0.0);
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 step = vec2(float(i), float(j));
+        vec2 other = mod(cell + step, cells);
+        vec2 centre = vec2(corner(other, cells), corner(other + 17.3, cells));
+        vec2 off = step + centre - share; float distance = dot(off, off);
+        if (distance < nearest) { next = nearest; nearest = distance; own = other; }
+        else if (distance < next) { next = distance; }
+      }
+      return vec3(sqrt(nearest), sqrt(next), corner(own + 5.7, cells));
+    }
+    /** A hairline fracture: a line where two of the ice's big crystals meet, wandering, showing
+     * for a stretch and closing again. */
+    float fractures(vec2 uv) {
+      float wander = fractal(uv + 0.13, vec2(3.0, 3.0), 3) - 0.5;
+      vec3 crystal = cellAt(uv + wander * 0.14, 4.0);
+      float line = 1.0 - smoothstep(0.0, 0.018, crystal.y - crystal.x);
+      return line * smoothstep(0.64, 0.74, fractal(uv + 0.71, vec2(5.0, 5.0), 3));
+    }
+    /** A cryoconite hole: 1 in its dark middle. */
+    float hole(vec2 uv) {
+      vec3 pit = cellAt(uv + 0.29, 23.0);
+      return step(0.975, pit.z) * (1.0 - smoothstep(0.05, 0.15, pit.x));
+    }
+    float height(vec2 uv) {
+      float wander = fractal(uv, vec2(4.0, 4.0), 3);
+      vec2 bent = uv + (wander - 0.5) * 0.12;
+      vec3 cups = cellAt(bent, 7.0);
+      vec3 small = cellAt(bent + 0.37, 17.0);
+      float rims = 1.0 - smoothstep(0.0, 0.3, cups.y - cups.x);
+      float swell = fractal(uv + 0.2, vec2(6.0, 6.0), 4);
+      float grain = fractal(uv, vec2(64.0, 64.0), 3);
+      return cups.x * cups.x * 0.12 + rims * 0.01 + small.x * small.x * 0.03 + swell * 0.25
+        + grain * 0.03 - fractures(uv) * 0.006 - hole(uv) * 0.02;
+    }
+    vec4 pattern(vec2 uv) {
+      float step = 1.0 / 1024.0;
+      float here = height(uv);
+      vec2 slope = vec2(height(uv + vec2(step, 0.0)) - here, height(uv + vec2(0.0, step)) - here) / step;
+      // Clear ice in patches, white and bubbly between them, and whiter along a fracture.
+      float clear = 0.2 + 0.8 * smoothstep(0.38, 0.66, fractal(uv + 0.53, vec2(3.0, 3.0), 4));
+      float fracture = fractures(uv);
+      clear = mix(clear, 0.2, fracture * 0.6);
+      return vec4(clamp(0.5 - slope * 0.05, 0.0, 1.0), mix(clear, 0.05, hole(uv)), fracture);
     }
   `;
 
