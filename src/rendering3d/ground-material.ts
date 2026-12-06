@@ -7,6 +7,8 @@ import { SceneLight } from "./scene-light";
 export interface GroundTextures {
   readonly snow: Texture;
   readonly ice: Texture;
+  /** Bare ice seen from above (`TextureBaker.GLAZE`). */
+  readonly glaze: Texture;
   readonly stone: Texture;
   readonly tracks: Texture;
 }
@@ -18,6 +20,14 @@ export interface GroundTextures {
  * the light is the scene's (`SceneLight`): the sun or the moon with its shadows, the sky, the
  * snow's own light thrown back, the headlamp, the haze. Written to cost a laptop's built-in
  * graphics a few milliseconds a frame at full screen (#311): a dozen look-ups and no loops.
+ *
+ * Each pattern is read off the one of the world's three planes the surface faces most, and
+ * blended with the next where the surface turns between them (#352): read off a plane it doesn't
+ * face, a pattern is drawn out into streaks, and switched from one plane to another at once, it
+ * meets itself in a seam. The snow lies on what faces up, so its patterns are read from above;
+ * the ice's walls are read off the two upright planes, its layers level across them; and bare
+ * ice that faces up has its own pattern from above (`TextureBaker.GLAZE`), not the walls' layers
+ * laid flat.
  */
 export class GroundMaterial extends ShaderMaterial {
   private static readonly VERTEX = /* glsl */ `
@@ -38,8 +48,8 @@ export class GroundMaterial extends ShaderMaterial {
 
   private static readonly FRAGMENT = /* glsl */ `
     precision highp float;
-    uniform sampler2D uSnow; uniform sampler2D uIce; uniform sampler2D uStone;
-    uniform sampler2D uTracks;
+    uniform sampler2D uSnow; uniform sampler2D uIce; uniform sampler2D uGlaze;
+    uniform sampler2D uStone; uniform sampler2D uTracks;
     in vec3 vPoint; in vec3 vNormal; in float vDepth; in float vKind; in float vOpen;
     in float vSide;
     out highp vec4 fragment;
@@ -50,23 +60,46 @@ export class GroundMaterial extends ShaderMaterial {
       float distance = length(toEye);
       toEye /= distance;
       float near = exp(-distance / 30.0);
+      // How much of a pattern is read off each of the world's planes: the one facing x, the one
+      // facing up and the one facing z, blended over the turn from one to the next.
+      vec3 facing = normal * normal;
+      facing *= facing;
+      facing /= facing.x + facing.y + facing.z;
+      float upright = facing.x + facing.z;
 
-      // The patterns: the snow's from above, the ice's on whichever side the face looks to.
-      vec3 facing = abs(normal);
-      vec2 across = facing.x > facing.z ? vPoint.zy : vPoint.xy;
+      // The snow's patterns, from above.
       vec4 grain = texture(uSnow, vPoint.xz * 0.23);
       vec4 drift = texture(uSnow, vPoint.xz * 0.029 + 0.37);
-      vec4 chips = texture(uIce, across * 0.31);
-      vec4 layers = texture(uIce, across * vec2(0.041, 0.047) + 0.5);
+      float aged = texture(uSnow, vPoint.xz * 0.0043 + 0.61).b;
 
-      // Snow lies where the ground lies back, and thins out down a crevasse's wall.
-      float lying = normal.y + (drift.b - 0.5) * 0.5 + (layers.b - 0.5) * 0.2;
+      // Snow lies where the ground lies back, in drifts on a slope, and thins out down a
+      // crevasse's wall; it clings in patches to a slope too steep to hold it whole.
+      float lying = normal.y + (drift.b - 0.5) * 0.5 + (grain.b - 0.5) * 0.12;
       float snow = smoothstep(0.42, 0.7, lying) * (1.0 - smoothstep(0.3, 1.8, vDepth));
-      snow = max(snow, smoothstep(0.62, 0.8, drift.b + normal.y * 0.3) * (1.0 - smoothstep(0.0, 1.0, vDepth)) * 0.8);
+      snow = max(snow, smoothstep(0.62, 0.8, drift.b + normal.y * 0.3) * smoothstep(0.25, 0.5, normal.y) * (1.0 - smoothstep(0.0, 1.0, vDepth)) * 0.8);
       float bare = clamp(vKind, 0.0, 1.0);
       snow *= 1.0 - 0.85 * bare * smoothstep(0.35, 0.6, grain.b + drift.b * 0.4);
       float stone = clamp(vKind - 1.0, 0.0, 1.0);
       float trodden = clamp(-vKind, 0.0, 1.0);
+      // The ice's walls, off the two upright planes: the scallops, runnels and cracks near, the
+      // year's layers level across a face, each plane's slopes along its own two ways. Read at
+      // every point, as the snow's are: read in a branch, a pattern needs its size for the pixel
+      // given it (textureGrad), and that costs a frame more than the reads it saves (#352).
+      const vec2 LAYERS = vec2(0.041, 0.047);
+      vec4 chipsX = texture(uIce, vPoint.zy * 0.31);
+      vec4 chipsZ = texture(uIce, vPoint.xy * 0.31);
+      vec4 layersX = texture(uIce, vPoint.zy * LAYERS + 0.5);
+      vec4 layersZ = texture(uIce, vPoint.xy * LAYERS + 0.5);
+      float relief = 0.35 + 0.9 * near;
+      vec2 tiltX = (chipsX.rg - 0.5) * relief + (layersX.rg - 0.5) * 0.8;
+      vec2 tiltZ = (chipsZ.rg - 0.5) * relief + (layersZ.rg - 0.5) * 0.8;
+      vec3 iceTilt = facing.x * vec3(0.0, tiltX.y, tiltX.x) + facing.z * vec3(tiltZ.x, tiltZ.y, 0.0);
+      float sideways = facing.x / max(upright, 1e-4);
+      vec4 chips = mix(chipsZ, chipsX, sideways);
+      vec4 layers = mix(layersZ, layersX, sideways);
+      // Bare ice that faces up, from above: the sun's cups, the fractures and the dust's holes.
+      vec4 glaze = texture(uGlaze, vPoint.xz * 0.25);
+      iceTilt += facing.y * vec3(glaze.r - 0.5, 0.0, glaze.g - 0.5) * (0.5 + 1.2 * near);
 
       // The boots' tracks down the trail's middle: two sets of strides out of step with one
       // another, so no stretch of it repeats, the deeper print showing.
@@ -83,28 +116,37 @@ export class GroundMaterial extends ShaderMaterial {
                     + vec3(prints.r - 0.5, 0.0, -(prints.g - 0.5)) * 1.7 * exp(-distance / 60.0)
                     + vec3(drift.r - 0.5, 0.0, drift.g - 0.5) * 0.9;
       vec3 snowNormal = normalize(normal + flatTilt);
-      vec3 tangent = normalize(cross(vec3(0.0, 1.0, 0.0), normal) + vec3(1e-4, 0.0, 0.0));
-      vec3 upFace = cross(normal, tangent);
-      vec2 tilt = (chips.rg - 0.5) * (0.35 + 0.9 * near) + (layers.rg - 0.5) * 0.8;
-      vec3 iceNormal = normalize(normal + tangent * tilt.x + upFace * tilt.y);
+      vec3 iceNormal = normalize(normal + iceTilt);
       vec3 surface = normalize(mix(iceNormal, snowNormal, snow));
 
       float deep = smoothstep(0.5, 9.0, vDepth);
       // Old ice weathers white and grainy; where a block has broken off lately it is bare and
-      // blue, in patches; its layers show as fainter and darker bands, and its cracks as lines.
-      float fresh = smoothstep(0.42, 0.7, drift.b * 0.55 + layers.b * 0.55 + (1.0 - normal.y) * 0.12);
-      vec3 ice = mix(vec3(0.84, 0.89, 0.92), vec3(0.52, 0.74, 0.88), fresh * 0.7);
+      // blue, a face at a time; its layers show as fainter and darker bands, and its cracks as
+      // lines. Bare ice that faces up is clear and blue in patches, white and bubbly between,
+      // crossed by white fractures and pitted with the dust's dark holes.
+      float wallClear = smoothstep(0.42, 0.7, aged * 0.55 + layers.b * 0.55 + (1.0 - normal.y) * 0.12);
+      float flatClear = smoothstep(0.2, 0.8, glaze.b) * (0.8 + 0.4 * drift.b);
+      float clear = mix(wallClear, flatClear, facing.y);
+      // Clear ice up to the surface is bluer on a flat than down a wall, where the light comes
+      // back out of it sooner.
+      vec3 blue = mix(vec3(0.52, 0.74, 0.88), vec3(0.38, 0.62, 0.8), facing.y);
+      vec3 ice = mix(vec3(0.84, 0.89, 0.92), blue, clear * mix(0.7, 0.9, facing.y));
       float band = smoothstep(0.50, 0.56, layers.b) * (1.0 - smoothstep(0.60, 0.68, layers.b));
-      ice *= 1.0 - 0.1 * band;
-      float crack = max(chips.a * near, layers.a);
+      ice *= 1.0 - 0.1 * band * upright;
+      float crack = max(chips.a * near, layers.a) * upright;
       ice = mix(ice, vec3(0.16, 0.42, 0.62), crack * 0.6);
-      // Frost and wind-blown snow cling to a face in patches.
-      float frost = smoothstep(0.45, 0.75, grain.b * 0.6 + drift.b * 0.5 + chips.b * 0.2 - 0.12) * (1.0 - smoothstep(0.5, 3.0, vDepth));
+      ice = mix(ice, vec3(0.9, 0.94, 0.97), glaze.a * facing.y * (0.2 + 0.3 * near));
+      float dust = (1.0 - smoothstep(0.05, 0.16, glaze.b)) * facing.y;
+      ice = mix(ice, vec3(0.2, 0.17, 0.14), dust * 0.8);
+      // Frost and wind-blown snow cling to a face in patches, more where it leans back, and
+      // lie in a flat's hollows here and there.
+      float onWall = smoothstep(0.5, 0.78, chips.b * 0.25 + layers.b * 0.45 + aged * 0.3 + normal.y * 0.25);
+      float inHollows = smoothstep(0.62, 0.85, grain.b * 0.6 + drift.b * 0.4) * 0.6;
+      float frost = mix(onWall, inHollows, facing.y) * (1.0 - smoothstep(0.5, 3.0, vDepth));
       ice = mix(ice, vec3(0.92, 0.95, 0.97), frost * 0.55 * (1.0 - crack));
       ice = mix(ice, vec3(0.03, 0.19, 0.38), deep);
       ice = mix(ice, vec3(0.003, 0.028, 0.075), smoothstep(6.0, 24.0, vDepth));
       // New snow is whiter than old, in drifts, and a glacier's snow greyer in wide patches.
-      float aged = texture(uSnow, vPoint.xz * 0.0043 + 0.61).b;
       vec3 white = mix(vec3(0.80, 0.85, 0.91), vec3(0.94, 0.96, 0.975), 0.25 + 0.75 * drift.b) * (0.9 + 0.1 * aged)
                  * (1.0 - 0.26 * prints.b) * (1.0 - 0.12 * trodden * (0.4 + grain.b) * (1.0 - smoothstep(0.2, 0.5, abs(vSide))))
                  + vec3(-0.02, 0.0, 0.02) * prints.b;
@@ -135,8 +177,9 @@ export class GroundMaterial extends ShaderMaterial {
       float diffuse = mix(max(towards, 0.0), max(towards * 0.92 + 0.08, 0.0), snow) * lit;
 
       vec3 half_ = normalize(toEye + uSunDir);
-      float gloss = mix(110.0, 16.0, max(snow, stone));
-      float sheen = mix(0.9, 0.1, snow) * (1.0 - 0.95 * stone);
+      // Clear ice is glazed and shines; ice weathered white and grainy shines less, and wider.
+      float gloss = mix(mix(40.0, 110.0, clear), 16.0, max(snow, stone));
+      float sheen = mix(mix(0.5, 0.9, clear), 0.1, snow) * (1.0 - 0.95 * stone);
       float shine = pow(max(dot(surface, half_), 0.0), gloss) * sheen * lit;
       float crystal = step(0.972, grain.a) * snow * near;
       float glint = crystal * pow(max(dot(surface, half_), 0.0), 5.0) * 3.0 * lit;
@@ -178,6 +221,7 @@ export class GroundMaterial extends ShaderMaterial {
         ...light.uniforms,
         uSnow: { value: textures.snow },
         uIce: { value: textures.ice },
+        uGlaze: { value: textures.glaze },
         uStone: { value: textures.stone },
         uTracks: { value: textures.tracks },
       },

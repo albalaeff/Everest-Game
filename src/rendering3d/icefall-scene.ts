@@ -16,6 +16,7 @@ import { FaceMaterial } from "./face-material";
 import { FigureMaterial } from "./figure-material";
 import { FirstPersonLook } from "./first-person-look";
 import { FixedLines } from "./fixed-lines";
+import { Footprints } from "./footprints";
 import { FreeFlight } from "./free-flight";
 import { FreeFooting, PlayerFooting } from "./free-footing";
 import { GarmentMaterial } from "./garment-material";
@@ -32,6 +33,7 @@ import { IceAim } from "./ice-aim";
 import { IceMark } from "./ice-mark";
 import type { MarkBite } from "./ice-mark";
 import { IceStrikes, StrikeKick } from "./ice-strikes";
+import { KickedSnow } from "./kicked-snow";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
 import { RopeHardware } from "./rope-hardware";
@@ -53,6 +55,8 @@ import type { Passage, Passing } from "./tent-way";
 import { TextureBaker } from "./texture-baker";
 import { ToolHands } from "./tool-hand";
 import { Trail } from "./trail";
+import { Underfoot } from "./underfoot";
+import type { Footfall, Footing } from "./underfoot";
 import { ValleyWalls } from "./valley-walls";
 
 /** Where the player's look meets the ice within reach (#344): the swing a click makes there,
@@ -61,6 +65,19 @@ interface IcePick {
   readonly swing: Pick<Tool, "tool" | "x" | "y">;
   readonly world: Vector3;
   readonly out: Vector3;
+}
+
+/** A boot put down where the player can hear it (#352): what it came down on, how far it sank,
+ * how soft the snow is, whether it's their own, how far from their ears and how far to their
+ * right, from −1 on their left to 1 on their right, and how much of a walk it was. */
+export interface HeardStep {
+  readonly footing: Footing;
+  readonly sink: number;
+  readonly softness: number;
+  readonly own: boolean;
+  readonly distance: number;
+  readonly pan: number;
+  readonly pace: number;
 }
 
 /**
@@ -142,6 +159,19 @@ export class IcefallScene {
   private ropes: RopeWorld | null = null;
   private ropeMaterial: RopeMaterial | null = null;
   private climbers: Climbers | null = null;
+  /** What the boots come down on, their prints in the snow and the snow they kick up (#352);
+   * who hears each boot put down, and how many have been. */
+  private underfoot: Underfoot | null = null;
+  private footprints: Footprints | null = null;
+  private kicked: KickedSnow | null = null;
+  private readonly hearing: ((step: HeardStep) => void)[] = [];
+  private steps = 0;
+  /** The player's last boot put down, and whether it left a print. */
+  private lastStep: Footfall | null = null;
+  private printed = false;
+  /** The way from the ears to a boot put down, and the way to their right. */
+  private readonly toStep = new Vector3();
+  private readonly rightEar = new Vector3();
   /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
   private camps: Camps | null = null;
   private pitch: TentPitch | null = null;
@@ -334,6 +364,7 @@ export class IcefallScene {
       this.camera.updateMatrixWorld();
     }
     this.showMark();
+    this.tread(seconds);
 
     this.atmosphere = this.atmosphere.after(
       seconds,
@@ -365,6 +396,12 @@ export class IcefallScene {
     renderer.render(this.scene, this.camera);
     this.frames += 1;
     this.report();
+  }
+
+  /** Has `heard` told of each boot put down from now on, with how it sounds where the player's
+   * ears are (#352). */
+  whenStepped(heard: (step: HeardStep) => void): void {
+    this.hearing.push(heard);
   }
 
   /** Takes the camera off the climber's eyes, to fly from them, or brings it back (#330). */
@@ -699,6 +736,48 @@ export class IcefallScene {
     );
   }
 
+  /** The boots put down this frame (#352): the snow softened by the sun and the snowfall, a print
+   * pressed and the snow kicked up where each came down in it, and each one told to those who
+   * hear it, where the ears are. */
+  private tread(seconds: number): void {
+    const { climbers, underfoot, footprints, kicked } = this;
+    if (climbers === null || underfoot === null) {
+      return;
+    }
+    underfoot.soften(this.world.hazards.warmth, this.snowing);
+    const ears = this.camera.position;
+    const right = this.rightEar.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    for (const footfall of climbers.footfalls) {
+      const printed = footprints?.press(footfall, ears) ?? false;
+      kicked?.kick(footfall, ears);
+      const { at, footing, sink, own, pace, foot } = footfall;
+      const to = this.toStep.set(at.x, at.y, at.z).sub(ears);
+      const distance = to.length();
+      // The player's own boots are under them, the left a little to the left.
+      const pan = own ? (foot === 0 ? -0.2 : 0.2) : distance < 1e-3 ? 0 : to.dot(right) / distance;
+      const step = { footing, sink, softness: underfoot.softness, own, distance, pan, pace };
+      for (const heard of this.hearing) {
+        heard(step);
+      }
+      this.steps += 1;
+      if (own) {
+        this.lastStep = footfall;
+        this.printed = printed;
+      }
+    }
+    if (kicked !== null) {
+      kicked.pixelsAMetre = this.pixelsAMetre();
+      kicked.update(seconds);
+    }
+  }
+
+  /** How much of the sky is snowing, 0 to 1, as it turns from one weather to the next. */
+  private get snowing(): number {
+    const { from, to, share } = this.turning;
+    const falls = (weather: string): number => (weather === "snow" || weather === "storm" ? 1 : 0);
+    return falls(from) * (1 - share) + falls(to) * share;
+  }
+
   /** How many of the drawing's pixels a metre is, a metre from the eye. */
   private pixelsAMetre(): number {
     const height = this.renderer?.getContext().drawingBufferHeight ?? 1;
@@ -788,6 +867,7 @@ export class IcefallScene {
     const textures = {
       snow: baker.bake(TextureBaker.SNOW),
       ice: baker.bake(TextureBaker.ICE),
+      glaze: baker.bake(TextureBaker.GLAZE),
       stone: baker.bake(TextureBaker.STONE),
       tracks: baker.bake(TextureBaker.TRACKS, 512),
       fabric: baker.bake(TextureBaker.FABRIC, 512),
@@ -800,6 +880,7 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
     );
     this.shape = shape;
+    this.underfoot = new Underfoot(physics.terrain, physics.ice, shape, this.trail);
     // The camps' tents beside the trail, their ground levelled before it's cut (#314).
     const pitch = new TentPitch(
       physics.terrain,
@@ -913,6 +994,7 @@ export class IcefallScene {
     this.triangles =
       ground.triangles + seracs.triangles + walls.triangles + this.climbers.triangles;
     this.scene.add(this.kit.group, this.climbers.group);
+    this.climbers.tread(this.underfoot);
     this.camps = new Camps(
       pitch,
       this.form,
@@ -940,6 +1022,10 @@ export class IcefallScene {
     // The training's mark on the ice (#344), by its own light; the page says when it's shown.
     this.mark = new IceMark(new GlowMaterial(this.light, IcefallScene.MARK_LIGHT));
     this.scene.add(this.mark.group);
+    // The boots' prints in the snow, and the snow they kick up (#352).
+    this.footprints = new Footprints(this.light, baker.bake(TextureBaker.PRINT, 256));
+    this.kicked = new KickedSnow(this.light, IcefallScene.LEVEL_SEED);
+    this.scene.add(this.footprints.mesh, this.kicked.points);
     this.sky = new SkyDome(this.light, baker.bake(TextureBaker.CLOUD));
     this.scene.add(this.sky.group);
     this.shadows = new SunShadows(this.light, this.quality.name === "low" ? 1024 : 2048);
@@ -977,6 +1063,13 @@ export class IcefallScene {
     dataset.passage = this.passage;
     dataset.door = (this.passing?.open ?? 0).toFixed(2);
     dataset.mark = this.mark?.bite ?? "none";
+    dataset.steps = String(this.steps);
+    dataset.prints = String(this.footprints?.prints ?? 0);
+    dataset.grains = String(this.kicked?.flying ?? 0);
+    const { lastStep } = this;
+    dataset.underfoot =
+      lastStep === null ? "none" : `${lastStep.footing} ${lastStep.sink.toFixed(3)}`;
+    dataset.printed = String(this.printed);
     // The player's rope work (#329): each hand's job and each device's place, the carabiner's
     // then the jumar's; and whether the ropes move by their physics.
     const work = this.climbers?.playerRopes;

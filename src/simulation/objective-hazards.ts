@@ -174,6 +174,12 @@ export class HazardChance {
     return odds.rate * warmed * snow * wind;
   }
 
+  /** How warm the sun has made the ice at `timeOfDay` seconds after midnight, in `weather`: 0
+   * in the cold of the night to 1 at the warmest hour of a clear day (`DayWarmth`). */
+  warmthAt(timeOfDay: number, weather: HazardWeather): number {
+    return this.warmth.at(timeOfDay, weather);
+  }
+
   /** The chance `kind` goes on a climber under it within `seconds` of the mountain's time, at
    * that hour and in that weather. */
   within(seconds: number, kind: HazardKind, timeOfDay: number, weather: HazardWeather): number {
@@ -271,6 +277,13 @@ export class ObjectiveHazards implements Rule {
 
   get weather(): HazardWeather {
     return this.loaded.weather;
+  }
+
+  /** How warm the sun has made the ice now, in the hazards' weather: 0 in the cold of the night
+   * to 1 at the warmest hour of a clear day. What brings the seracs down softens the snow
+   * underfoot, as the picture shows it (#352). */
+  get warmth(): number {
+    return this.chance.warmthAt(this.clock.timeOfDay, this.weather);
   }
 
   /** Stages a training event (#209) between steps, as a scenario stages one, beside those staged
