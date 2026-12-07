@@ -107,6 +107,17 @@ export class SceneLight {
       return uLampColor * (cone + spill) * reach * max(dot(normal, toLamp), 0.0);
     }
 
+    /** What a glossy surface mirrors the way \`bounced\` goes from it, a length of 1: the snow's
+     * light thrown back below, the sky above, brighter round the sun, as much of that glow as
+     * \`lit\` lets through and some of it in shade, the sky round the sun being wide. No sun's
+     * glint: each surface's own is as tight as it is glossy. */
+    vec3 skyIn(vec3 bounced, float lit) {
+      float above = smoothstep(-0.25, 0.35, bounced.y);
+      float glow = pow(max(dot(bounced, uSunDir), 0.0), 3.0) * above;
+      return mix(uBounceColor * 1.3, uSkyColor * 1.7, above)
+        + uSunColor * glow * (0.07 + 0.13 * lit);
+    }
+
     /** The air between the eye and a point: haze by distance, lit towards the sun. */
     vec3 throughAir(vec3 colour, vec3 point) {
       vec3 ray = point - cameraPosition;

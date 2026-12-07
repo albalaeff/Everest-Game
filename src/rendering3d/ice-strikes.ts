@@ -17,7 +17,7 @@ import {
 } from "three";
 import type { Material, Object3D, Texture } from "three";
 
-import type { StrikeSink } from "./climber-tools";
+import type { Blade, StrikeSink } from "./climber-tools";
 import { SceneLight } from "./scene-light";
 import { Solid } from "./solid";
 import { SunShadows } from "./sun-shadows";
@@ -52,10 +52,12 @@ interface Burst {
  * from it, grown out in a tenth of a second (`TextureBaker.SCARS`); a spray of chips that spin
  * and fall, and a puff of powder that drifts and thins. Brittle ice, where a pick bites poorly,
  * breaks off in a plate: a bigger scar, the plate's rim cracked round it, and more chips, bigger.
- * A pick pulled out knocks a few crumbs off. Each scar lies on the ice where the pick went in,
- * found on the ground's mesh, so it sits on whatever facet the face has there; it stays a couple
- * of minutes and fades. Pools of so many, the oldest taken again, so a strike allocates nothing;
- * the player's own strikes also jolt their eyes (`StrikeKick`).
+ * A pick pulled out knocks a few crumbs off. Each scar lies on the ice where the pick's blade
+ * went in, found on the ground's mesh along the blade's own line, so it sits on whatever facet
+ * the face has there, its slot along the blade's flat as the blade cut it, into a face or down
+ * into the ground over its lip; it stays a couple of minutes and fades. Pools of so many, the
+ * oldest taken again, so a strike allocates nothing; the player's own strikes also jolt their
+ * eyes (`StrikeKick`).
  */
 export class IceStrikes implements StrikeSink {
   /** How many scars, chips and puffs of powder there are at most. */
@@ -70,8 +72,11 @@ export class IceStrikes implements StrikeSink {
   private static readonly GROW = 0.09;
   /** How far over the ice a scar is drawn, so it never sinks into it, in metres. */
   private static readonly OVER = 0.003;
-  /** How far in front of the pick the ice is looked for, and how far behind it. */
+  /** How far back along the blade from the point of it out of the ice the ice is looked for, and
+   * how far past its point. */
   private static readonly SEEK = { before: 0.35, past: 0.35 };
+  /** How far a scar is turned its own way about the blade's cut, at most, in radians. */
+  private static readonly WANDER = 0.06;
   private static readonly BURSTS: Readonly<Record<"sound" | "poor" | "pulled", Burst>> = {
     sound: {
       chips: 10,
@@ -218,6 +223,10 @@ export class IceStrikes implements StrikeSink {
   private readonly ray = new Raycaster();
   private readonly found = new Vector3();
   private readonly normal = new Vector3();
+  /** The way the blade cut the ice, along its flat, on the face. */
+  private readonly cut = new Vector3();
+  private readonly along = new Vector3();
+  private readonly start = new Vector3();
   private readonly up = new Vector3();
   private readonly aside = new Vector3();
   private readonly matrix = new Matrix4();
@@ -304,21 +313,21 @@ export class IceStrikes implements StrikeSink {
     return this.scarCount;
   }
 
-  /** A pick struck the ice at `at`, going in the way `into`: a scar where it went in, chips and
-   * powder off it, and a jolt of the eyes if it's the player's. */
-  struck(at: Vector3, into: Vector3, poor: boolean, own: boolean): void {
+  /** A pick struck the ice along `blade`: a scar where its blade went in, chips and powder off
+   * it, and a jolt of the eyes if it's the player's. */
+  struck(blade: Blade, poor: boolean, own: boolean): void {
     const { found, normal } = this;
-    this.surface(at, into);
-    this.scar(found, normal, poor);
+    this.surface(blade);
+    this.scar(found, normal, this.cut, poor);
     this.burst(found, normal, poor ? IceStrikes.BURSTS.poor : IceStrikes.BURSTS.sound);
     if (own) {
       this.kick?.strike(poor);
     }
   }
 
-  /** A pick pulled out of the ice at `at`: a few crumbs off its scar. */
-  pulled(at: Vector3, into: Vector3): void {
-    this.surface(at, into);
+  /** A pick pulled out of the ice along `blade`: a few crumbs off its scar. */
+  pulled(blade: Blade): void {
+    this.surface(blade);
     this.burst(this.found, this.normal, IceStrikes.BURSTS.pulled);
   }
 
@@ -362,39 +371,57 @@ export class IceStrikes implements StrikeSink {
     this.scarCount = live;
   }
 
-  /** Where the ice is at a pick, found on its mesh: a little in front of the pick, looking along
-   * the way it went in, the face's own slope there; or the pick's point and straight back out
-   * of the ice, if the mesh isn't found. Left in `found` and `normal`. */
-  private surface(at: Vector3, into: Vector3): void {
+  /** Where a blade went into the ice, found on its mesh: where the blade's line crosses it,
+   * looked for from a way back along it, the face's own slope there, and the way the blade's flat
+   * cut it, upwards; or the blade's point and straight back out along it, if the mesh isn't
+   * found. Left in `found`, `normal` and `cut`. */
+  private surface({ from, point, flat }: Blade): void {
     const { SEEK } = IceStrikes;
-    this.ray.set(this.way.copy(at).addScaledVector(into, -SEEK.before), into);
-    this.ray.far = SEEK.before + SEEK.past;
+    const { along, found, normal, cut } = this;
+    along.copy(point).sub(from);
+    const reach = along.length();
+    if (reach < 1e-6) {
+      along.set(0, 0, -1);
+    } else {
+      along.divideScalar(reach);
+    }
+    this.ray.set(this.start.copy(from).addScaledVector(along, -SEEK.before), along);
+    this.ray.far = SEEK.before + reach + SEEK.past;
     const hit = this.ray.intersectObject(this.ice, true)[0];
     if (hit?.face === undefined || hit.face === null) {
-      this.found.copy(at);
-      this.normal.copy(into).negate();
-      return;
+      found.copy(point);
+      normal.copy(along).negate();
+    } else {
+      found.copy(hit.point);
+      normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+      if (normal.dot(along) > 0) {
+        normal.negate();
+      }
     }
-    this.found.copy(hit.point);
-    this.normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
-    if (this.normal.dot(into) > 0) {
-      this.normal.negate();
+    // The blade's flat crosses the face along its cut; a blade lying flat on the ice, or none,
+    // cut it upright.
+    cut.crossVectors(flat, normal);
+    if (cut.lengthSq() < 1e-4) {
+      cut.set(0, 1, 0).addScaledVector(normal, -normal.y);
+      if (cut.lengthSq() < 1e-4) {
+        cut.set(0, 0, 1).addScaledVector(normal, -normal.z);
+      }
+    }
+    cut.normalize();
+    if (cut.y < 0) {
+      cut.negate();
     }
   }
 
-  /** A scar on the ice at `at`, facing `normal`: its slot upright on the face, its cracks one of
-   * the four drawn for sound strikes or for poor ones, turned a little its own way. */
-  private scar(at: Vector3, normal: Vector3, poor: boolean): void {
+  /** A scar on the ice at `at`, facing `normal`: its slot along the way the blade cut the ice,
+   * its cracks one of the four drawn for sound strikes or for poor ones, turned a little its own
+   * way. */
+  private scar(at: Vector3, normal: Vector3, cut: Vector3, poor: boolean): void {
     const index = this.nextScar;
     this.nextScar = (index + 1) % IceStrikes.SCARS;
     this.scars.count = Math.max(this.scars.count, index + 1);
     const { up, aside } = this;
-    // Upright on the face, as the pick's blade cut it: the vertical laid on the ice.
-    up.set(0, 1, 0).addScaledVector(normal, -normal.y);
-    if (up.lengthSq() < 1e-4) {
-      up.set(0, 0, 1).addScaledVector(normal, -normal.z);
-    }
-    up.normalize().applyAxisAngle(normal, (this.chance() - 0.5) * 0.3);
+    up.copy(cut).applyAxisAngle(normal, (this.chance() - 0.5) * 2 * IceStrikes.WANDER);
     aside.crossVectors(up, normal);
     const size =
       (poor ? IceStrikes.SCAR.poor : IceStrikes.SCAR.sound) * (0.85 + this.chance() * 0.3);

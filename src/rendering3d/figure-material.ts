@@ -77,7 +77,7 @@ export class FigureMaterial extends ShaderMaterial {
       else if (kind == 1) { gloss = 9.0; shine = 0.04; sheen = 0.18; creased = 0.25; layer = 1; finer = 1.5; weave = 1.0; grain = 0.2; }
       else if (kind == 2) { gloss = 10.0; shine = 0.05; creased = 0.1; layer = 1; finer = 0.6; weave = 1.2; grain = 0.3; }
       else if (kind == 3) { gloss = 90.0; shine = 0.6; mirror = 0.12; }
-      else if (kind == 4) { gloss = 55.0; shine = 1.1; mirror = 0.6; metal = 1.0; }
+      else if (kind == 4) { gloss = 32.0; shine = 0.8; mirror = 0.45; metal = 1.0; }
       else if (kind == 5) { gloss = 180.0; shine = 1.6; mirror = 0.92; }
       else if (kind == 6) { gloss = 16.0; shine = 0.08; wrap = 0.5; creased = 0.08; }
       else if (kind == 7) { gloss = 8.0; shine = 0.03; creased = 0.25; }
@@ -145,13 +145,14 @@ export class FigureMaterial extends ShaderMaterial {
       vec3 edgeLight = (uSkyColor * 0.7 + uSunColor * lit * max(towards + 0.35, 0.0) * 0.6)
                      * grazing * grazing * grazing * sheen * vOpen;
       vec3 bounced = reflect(-toEye, normal);
-      vec3 seen = mix(uBounceColor * 1.3, uSkyColor * 1.7, smoothstep(-0.25, 0.35, bounced.y))
+      vec3 seen = skyIn(bounced, lit)
                 + uSunColor * pow(max(dot(bounced, uSunDir), 0.0), gloss) * lit * 2.0;
       float mirrored = mirror * (metal > 0.5 ? 1.0 : 0.05 + 0.95 * fresnel) * (0.4 + 0.6 * vOpen);
       vec3 toLamp;
       vec3 lamp = lamplight(vPoint, normal, toLamp);
       vec3 base = colour * (1.0 - 0.75 * metal);
-      vec3 tint = mix(vec3(1.0), colour * 1.6, metal);
+      // Metal mirrors in its own colour, and white where it's seen edge-on.
+      vec3 tint = mix(vec3(1.0), mix(colour * 1.6, vec3(1.0), fresnel), metal);
       vec3 shaded = base * (ambient + uSunColor * diffuse + lamp)
                   + uSunColor * spec * tint
                   + seen * mirrored * tint

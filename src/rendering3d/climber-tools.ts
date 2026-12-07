@@ -1,11 +1,11 @@
-import { Mesh, Quaternion, Vector3 } from "three";
+import { Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import type { BufferGeometry, Group, Material, Object3D } from "three";
 
 import type { Point } from "../physics";
 import type { Hand } from "../simulation";
 import type { Hold } from "./climber-gait";
 import { HandTool } from "./hand-tools";
-import type { PickSeen, ToolKind, ToolPose, ToolShape } from "./hand-tools";
+import type { ToolKind, ToolPose, ToolShape } from "./hand-tools";
 import { SunShadows } from "./sun-shadows";
 import type { ToolGlove, ToolHands } from "./tool-hand";
 
@@ -18,21 +18,32 @@ export interface ToolLook {
   readonly hands?: ToolHands | null;
 }
 
-/** What a climber's picks do to the ice, as it happens, in the world: one strikes in at `at`,
- * going in the way `into`, a length of 1, biting poorly or not; one is pulled out of it. `own`
- * says whether it's the player's. */
+/** A pick's blade as it goes into the ice or comes out of it, in the world, the tool as it's
+ * drawn: a point down the middle of the blade a little back from its point, out of the ice; its
+ * point, in the ice; and the way through its flat, a length of 1. The ice is cut where the line
+ * between the two crosses it, along the blade's flat. */
+export interface Blade {
+  readonly from: Vector3;
+  readonly point: Vector3;
+  readonly flat: Vector3;
+}
+
+/** What a climber's picks do to the ice, as it happens: one strikes in along its blade, biting
+ * poorly or not; one is pulled out of it. `own` says whether it's the player's. */
 export interface StrikeSink {
-  struck(at: Vector3, into: Vector3, poor: boolean, own: boolean): void;
-  pulled(at: Vector3, into: Vector3, own: boolean): void;
+  struck(blade: Blade, poor: boolean, own: boolean): void;
+  pulled(blade: Blade, own: boolean): void;
 }
 
 /** A pick of a climber's in the ice, as their tools are told of it: where it is in the physics'
  * plane, where in the climber's own frame down the trail's middle, the way across the ice to
- * their right there, a length of 1, and whose hand's tool it is. */
+ * their right there, and the way into the ice there, each a length of 1, and whose hand's tool
+ * it is. */
 export interface ToolPick {
   readonly plane: Point;
   readonly at: Vector3;
   readonly across: Vector3;
+  readonly into: Vector3;
   readonly hand: Hand;
 }
 
@@ -78,11 +89,16 @@ interface Gloved {
 export class ClimberTools {
   /** The tools' shapes, in their own frames: the Grivel axe off the pack, and the technical
    * tool's model (`public/models/gear/ice-tool.glb`), held on its handle between the pinky rest
-   * and the trigger; the ones drawn in code are near enough. */
+   * and the trigger, each blade's middle measured off its mesh (`climber-tools.test.ts`); the
+   * ones drawn in code are near enough. */
   static readonly SHAPES: Readonly<Record<ToolKind, ToolShape>> = {
-    axe: { grip: 0.08, tip: { x: 0.14, y: 0.375 } },
-    tool: { grip: 0.115, tip: { x: 0.139, y: 0.366 } },
+    axe: { grip: 0.08, tip: { x: 0.14, y: 0.375 }, blade: { x: 0.09, y: 0.399 } },
+    tool: { grip: 0.115, tip: { x: 0.139, y: 0.366 }, blade: { x: 0.089, y: 0.392 } },
   };
+  /** How far across the physics' plane the ground is looked at on each side of a pick, to tell
+   * a face's from the ground's over its lip, and how near a pick is to be on it, in metres. */
+  private static readonly BESIDE = 0.02;
+  private static readonly ON = 0.01;
   /** Where the right shoulder is in a climber's frame, the arm reaching from it, and the left's
    * mirrors it; how far past the wrist a hand closes on what it holds (`ClimberFigure.hand`). */
   private static readonly SHOULDER = new Vector3(0.19, 1.43, 0.03);
@@ -123,6 +139,7 @@ export class ClimberTools {
   private body: ToolBody | null = null;
   private readonly where = new Vector3();
   private readonly into = new Vector3();
+  private readonly unturned = new Matrix4();
   /** Where each tool's pick was last seen in the plane: a new one is a swing. */
   private readonly seen: Record<ToolKind, Point | null> = { axe: null, tool: null };
   /** Where each tool's pick is in the world, as last seen; and the one it's coming out of, which
@@ -135,6 +152,23 @@ export class ClimberTools {
     axe: new Vector3(),
     tool: new Vector3(),
   };
+  /** The way into the ice at each tool's pick, in the climber's frame, and in the world as last
+   * seen; and at the one it's coming out of. */
+  private readonly intos: Readonly<Record<ToolKind, Vector3>> = {
+    axe: new Vector3(),
+    tool: new Vector3(),
+  };
+  private readonly intoWorld: Readonly<Record<ToolKind, Vector3>> = {
+    axe: new Vector3(),
+    tool: new Vector3(),
+  };
+  private readonly leavingInto: Readonly<Record<ToolKind, Vector3>> = {
+    axe: new Vector3(0, 0, -1),
+    tool: new Vector3(0, 0, -1),
+  };
+  /** A blade, as the ice is told of it, and the pose it's found off. */
+  private readonly blade = { from: new Vector3(), point: new Vector3(), flat: new Vector3() };
+  private readonly bladePose: ToolPose = { grip: new Vector3(), turn: new Quaternion() };
   private idle = 0;
   private carried = 1;
   private readonly poses: Readonly<Record<ToolKind, ToolPose>> = {
@@ -232,22 +266,27 @@ export class ClimberTools {
           this.aimed[hand] = null;
         }
         const at = this.picked[kind].copy(pick.at).addScaledVector(pick.across, this.asides[kind]);
+        const into = this.intos[kind].copy(pick.into);
         if (same) {
-          held.stayIn({ at, poor });
+          held.stayIn({ at, poor, into });
         } else {
           if (was !== null) {
-            this.leaving[kind].copy(this.inWorld[kind]);
+            this.leftBehind(kind);
           }
-          held.swingTo({ at, poor });
+          held.swingTo({ at, poor, into });
           this.seen[kind] = pick.plane;
         }
         this.parent.localToWorld(this.inWorld[kind].copy(at));
+        this.intoWorld[kind].copy(into).transformDirection(this.parent.matrixWorld);
       } else if (was !== null) {
-        this.leaving[kind].copy(this.inWorld[kind]);
+        this.leftBehind(kind);
         held.release();
         this.seen[kind] = null;
       }
-      held.leaveFrom(this.parent.worldToLocal(this.where.copy(this.leaving[kind])));
+      held.leaveFrom(
+        this.parent.worldToLocal(this.where.copy(this.leaving[kind])),
+        this.into.copy(this.leavingInto[kind]).transformDirection(this.inverse()),
+      );
       if (frame.ready && held.where === "pack") {
         held.draw();
       }
@@ -261,7 +300,6 @@ export class ClimberTools {
         held.stow();
       }
       held.advance(seconds);
-      this.tell(held);
     }
     // A second tool left behind in a camp is on the pack, unseen.
     if (frame.carried < 2 && tool.where !== "pack") {
@@ -278,7 +316,28 @@ export class ClimberTools {
         holds[held.side < 0 ? 0 : 1] = this.reachFor(kind, pose, held.side);
       }
     }
+    for (const kind of this.carrying()) {
+      this.tell(kind);
+    }
     return holds;
+  }
+
+  /**
+   * The way into the ice at a pick at `pick`, a point of the physics' plane, the ground `height`
+   * high at each `x` across it: into a face, the way the ground rises past it, where the pick is
+   * below the face's top; otherwise square into the ground, down into it over a face's lip, a
+   * length of 1.
+   */
+  static intoIce(height: (x: number) => number, pick: Point): Point {
+    const { BESIDE, ON } = ClimberTools;
+    const before = height(pick.x - BESIDE);
+    const after = height(pick.x + BESIDE);
+    if (pick.y < Math.max(before, after) - ON) {
+      return { x: after > before ? 1 : -1, y: 0 };
+    }
+    const rise = (after - before) / (2 * BESIDE);
+    const length = Math.hypot(rise, 1);
+    return { x: rise / length, y: -1 / length };
   }
 
   /** Once the figure is posed: each tool shown where its hand holds it, or its pick in the ice
@@ -393,25 +452,54 @@ export class ClimberTools {
     return { x: wanted.x, y: wanted.y, z: wanted.z, share };
   }
 
-  /** Tells the ice of a tool's pick that struck it this frame, or came out of it. */
-  private tell(held: HandTool): void {
+  /** A tool's pick is coming out of the ice where it was last seen in it, which stays where it
+   * is in the world as the body moves on. */
+  private leftBehind(kind: ToolKind): void {
+    this.leaving[kind].copy(this.inWorld[kind]);
+    this.leavingInto[kind].copy(this.intoWorld[kind]);
+  }
+
+  /** The climber's frame's turn back out of the world's, for a way in the world. */
+  private inverse(): Matrix4 {
+    return this.unturned.copy(this.parent.matrixWorld).invert();
+  }
+
+  /** Tells the ice of a tool's pick that struck it this frame, or came out of it: along its
+   * blade, as the tool rests in the ice at that pick once the weight is on it, which is where
+   * it's drawn while the pick is in. */
+  private tell(kind: ToolKind): void {
     const { ice } = this;
+    const held = this.tools[kind];
     if (ice === null) {
       return;
     }
-    const out = held.pulledOut;
     const struck = held.hit ? held.inIce : null;
-    const pick: PickSeen | null = struck ?? out;
-    if (pick === null) {
+    const out = held.pulledOut;
+    const pose =
+      struck !== null || out !== null
+        ? held.settled(ClimberTools.WALL, this.bladePose, struck === null)
+        : null;
+    if (pose === null) {
       return;
     }
+    const { grip, turn } = pose;
+    const shape = ClimberTools.SHAPES[kind];
+    const { blade } = this;
     this.parent.updateMatrixWorld();
-    const at = this.parent.localToWorld(this.where.copy(pick.at));
-    const into = this.into.copy(ClimberTools.WALL).transformDirection(this.parent.matrixWorld);
+    const { matrixWorld } = this.parent;
+    const inWorld = (x: number, y: number, into: Vector3): Vector3 =>
+      into
+        .set(x, y - shape.grip, 0)
+        .applyQuaternion(turn)
+        .add(grip)
+        .applyMatrix4(matrixWorld);
+    inWorld(shape.blade.x, shape.blade.y, blade.from);
+    inWorld(shape.tip.x, shape.tip.y, blade.point);
+    blade.flat.set(0, 0, 1).applyQuaternion(turn).transformDirection(matrixWorld);
     if (struck !== null) {
-      ice.struck(at, into, struck.poor, this.own);
+      ice.struck(blade, struck.poor, this.own);
     } else {
-      ice.pulled(at, into, this.own);
+      ice.pulled(blade, this.own);
     }
   }
 

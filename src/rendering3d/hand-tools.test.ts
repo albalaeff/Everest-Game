@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { HandTool } from "./hand-tools";
 import type { ToolPose, ToolShape } from "./hand-tools";
 
-/** A tool half a metre long, gripped 8 cm up its shaft, its pick's point 14 cm out and 37 cm up. */
-const SHAPE: ToolShape = { grip: 0.08, tip: { x: 0.14, y: 0.37 } };
+/** A tool half a metre long, gripped 8 cm up its shaft, its pick's point 14 cm out and 37 cm up,
+ * its blade dropping to it. */
+const SHAPE: ToolShape = { grip: 0.08, tip: { x: 0.14, y: 0.37 }, blade: { x: 0.09, y: 0.395 } };
 /** The ice in front of the climber, and a pick in it above their right shoulder. */
 const WALL = new Vector3(0, 0, -1);
 const PICK = { at: new Vector3(0.2, 1.9, -0.34), poor: false };
@@ -71,6 +72,44 @@ describe("HandTool", () => {
 
     expect(held.grip.y).toBeLessThan(1.9 - 0.2);
     expect(held.grip.z).toBeGreaterThan(head.z);
+  });
+
+  it("goes down into the ground over a face's lip, its shaft lying back over it towards the climber", () => {
+    const tool = inHand();
+    const DOWN = new Vector3(0, -1, 0);
+    tool.swingTo({ at: new Vector3(0.2, 1.6, -0.75), poor: false, into: DOWN });
+    const hits = run(tool, 1);
+    const held = tool.pose(WALL, pose()) ?? pose();
+    const tip = placed(held, SHAPE.tip.x, SHAPE.tip.y);
+    const blade = placed(held, SHAPE.blade.x, SHAPE.blade.y);
+    const head = placed(held, 0, 0.5);
+
+    expect(hits).toBe(1);
+    // Its point a little down in the ground, the blade above it, coming down into it.
+    expect(tip.x).toBeCloseTo(0.2, 6);
+    expect(tip.z).toBeCloseTo(-0.75, 6);
+    expect(tip.y).toBeLessThan(1.6);
+    expect(tip.y).toBeGreaterThan(1.55);
+    expect(blade.y).toBeGreaterThan(1.6);
+    // The shaft out over the ground behind the head, towards the climber, the grip a little
+    // above the head.
+    expect(held.grip.z).toBeGreaterThan(head.z + 0.2);
+    expect(held.grip.y).toBeGreaterThan(head.y);
+    expect(held.grip.y).toBeLessThan(head.y + 0.15);
+  });
+
+  it("is pulled back up out of the ground over a lip, the way its pick went in", () => {
+    const tool = inHand();
+    const DOWN = new Vector3(0, -1, 0);
+    tool.swingTo({ at: new Vector3(0.2, 1.6, -0.75), poor: false, into: DOWN });
+    run(tool, 1);
+    const planted = (tool.pose(WALL, pose()) ?? pose()).grip.clone();
+    tool.swingTo({ at: new Vector3(0.2, 2.3, -0.34), poor: false });
+    // Levered and rocked, then pulled.
+    run(tool, 0.07 + 0.12 + 0.09);
+    const pulled = (tool.pose(WALL, pose()) ?? pose()).grip;
+
+    expect(pulled.y - planted.y).toBeGreaterThan(0.05);
   });
 
   it("cocks behind the head before it strikes: its head back over the shoulder", () => {
@@ -173,6 +212,25 @@ describe("HandTool", () => {
 
     expect(settled.z).toBeLessThan((struck?.z ?? 0) - 0.002);
     expect(settled.z).toBeGreaterThan((struck?.z ?? 0) - 0.01);
+  });
+
+  it("rests bedded in at its pick, as it is once the weight is on it; and at the pick it's coming out of", () => {
+    const tool = inHand();
+    expect(tool.settled(WALL, pose())).toBeNull();
+    tool.swingTo(PICK);
+    const ahead = tool.settled(WALL, pose()) ?? pose();
+    run(tool, 1);
+    const resting = tool.pose(WALL, pose()) ?? pose();
+    tool.swingTo({ at: new Vector3(0.2, 2.3, -0.34), poor: false });
+    const leaving = tool.settled(WALL, pose(), true) ?? pose();
+
+    expect(ahead.grip.distanceTo(resting.grip)).toBeLessThan(1e-9);
+    expect(ahead.turn.angleTo(resting.turn)).toBeLessThan(1e-9);
+    expect(leaving.grip.distanceTo(resting.grip)).toBeLessThan(1e-9);
+    expect(placed(tool.settled(WALL, pose()) ?? pose(), SHAPE.tip.x, SHAPE.tip.y).y).toBeCloseTo(
+      2.3,
+      6,
+    );
   });
 
   it("is taken by the hand as it reaches for it on the pack, and let go of once strapped on again", () => {
