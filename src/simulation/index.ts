@@ -80,6 +80,8 @@ export type {
   Warning,
 } from "./objective-hazards";
 export { DayWarmth } from "./day-warmth";
+export { SnowSoftness } from "./snow-softness";
+export type { TurningSky } from "./snow-softness";
 export { DEVICE_KINDS, Devices } from "./devices";
 export type {
   DeviceGround,

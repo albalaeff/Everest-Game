@@ -109,6 +109,9 @@ export interface SectionData {
     readonly ice?: readonly PartStretchData[];
     /** The stretches of its faces of ice whose ice is brittle: a pick bites poorly there. */
     readonly brittle?: readonly PartStretchData[];
+    /** The stretches of the ground that are stones, the moraine's, with no snow on them for a
+     * boot to sink into (#357). */
+    readonly stones?: readonly PartStretchData[];
     readonly ropes: readonly RopeLayout[];
     readonly ladders: readonly LadderLayout[];
     readonly climbers: readonly ClimberLayout[];
@@ -209,7 +212,8 @@ export class Section {
     this.settings = new SlopeFacts(knowledge).settings;
     const terrain = Section.pairs(layout.terrain, data.id);
     const ground = new Terrain(terrain);
-    const ice = Section.iceOf(layout.ice ?? [], ground.length, data.id);
+    const ice = Section.stretchesOf("ice", layout.ice ?? [], ground.length, data.id);
+    const stones = Section.stretchesOf("stones", layout.stones ?? [], ground.length, data.id);
     this.layout = {
       terrain,
       ...(layout.snow === undefined
@@ -217,6 +221,7 @@ export class Section {
         : { snow: Section.snow(layout.snow, data.camps, ice, ground.length) }),
       ...(ice.length === 0 ? {} : { ice }),
       ...(layout.brittle === undefined ? {} : { brittle: layout.brittle }),
+      ...(stones.length === 0 ? {} : { stones }),
       altitude: {
         start: knowledge.number(`route.${data.from}-altitude`),
         end: knowledge.number(`route.${data.to}-altitude`),
@@ -583,18 +588,19 @@ export class Section {
     return { ...snow, level: [...level, ...ice] };
   }
 
-  /** The file's stretches of bare ice, each on the ground. */
-  private static iceOf(
-    ice: readonly PartStretchData[],
+  /** The file's stretches of bare ice, or of stones, each on the ground. */
+  private static stretchesOf(
+    what: "ice" | "stones",
+    stretches: readonly PartStretchData[],
     length: number,
     id: string,
   ): readonly PartStretchData[] {
-    for (const { from, to } of ice) {
+    for (const { from, to } of stretches) {
       if (!(from >= 0 && from < to && to <= length)) {
-        throw new RangeError(`The ice from ${from} to ${to} m isn't on the ground of ${id}`);
+        throw new RangeError(`The ${what} from ${from} to ${to} m isn't on the ground of ${id}`);
       }
     }
-    return ice.map(({ from, to }) => ({ from, to }));
+    return stretches.map(({ from, to }) => ({ from, to }));
   }
 
   private static pairs(points: readonly DataPair[], id: string): (readonly [number, number])[] {

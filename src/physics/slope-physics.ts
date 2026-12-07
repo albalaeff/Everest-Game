@@ -23,6 +23,8 @@ import { Slope } from "./slope";
 import type { AlongStretch, SlopeSettings } from "./slope";
 import { Snow } from "./snow";
 import type { SnowLayout } from "./snow";
+import { Snowpack } from "./snowpack";
+import type { Softness } from "./snowpack";
 import { Terrain } from "./terrain";
 import type { Pair, Point } from "./terrain";
 
@@ -39,6 +41,7 @@ export type { RescueLineView } from "./rescue-line";
 export type { RescueSettings } from "./rescue-work";
 export type { AlongStretch, FootingSettings, IceClimbSettings, SlopeSettings } from "./slope";
 export type { SnowLayout } from "./snow";
+export type { SinkDepths, Softness, SnowpackSettings } from "./snowpack";
 
 /** A rope as a level lays it: its anchors on the ground, by how far along it they are. */
 export interface RopeLayout {
@@ -67,12 +70,14 @@ export interface ClimberLayout {
 
 /** A section of the route as a scenario starts it: its ground and the snow on it, if any, the
  * stretches of it that are bare blue ice (#190), the stretches of its faces whose ice is brittle,
- * the real altitude of its ends, its ropes and ladders, and who's on it. */
+ * the stretches that are stones, with no snow on them (#357), the real altitude of its ends, its
+ * ropes and ladders, and who's on it. */
 export interface SlopeLayout {
   readonly terrain: readonly Pair[];
   readonly snow?: SnowLayout;
   readonly ice?: readonly AlongStretch[];
   readonly brittle?: readonly AlongStretch[];
+  readonly stones?: readonly AlongStretch[];
   readonly altitude: SectionAltitude;
   readonly ropes: readonly RopeLayout[];
   readonly ladders: readonly LadderLayout[];
@@ -86,6 +91,9 @@ type SlopeSave = {
   readonly snow?: SnowLayout;
   readonly ice?: readonly AlongStretch[];
   readonly brittle?: readonly AlongStretch[];
+  /** Missing from the saves of builds before the snow underfoot (#357), and where there's none:
+   * there, the moraine's stones are snow. */
+  readonly stones?: readonly AlongStretch[];
   readonly altitude: SectionAltitude;
   readonly ropes: readonly RopeSave[];
   readonly ladders: readonly LadderLayout[];
@@ -122,11 +130,19 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
   readonly name = SlopePhysics.NAME;
 
   private slope: Slope | null = null;
-  /** The ground as the save has it, once loaded: its line, the snow on it, and its ice. */
-  private ground: Pick<SlopeSave, "terrain" | "snow" | "ice" | "brittle"> = { terrain: [] };
+  /** The ground as the save has it, once loaded: its line, the snow on it, its ice and its
+   * stones. */
+  private ground: Pick<SlopeSave, "terrain" | "snow" | "ice" | "brittle" | "stones"> = {
+    terrain: [],
+  };
   private readonly onSlope = new Map<ClimberId, Climber>();
 
-  constructor(private readonly settings: SlopeSettings) {}
+  constructor(
+    private readonly settings: SlopeSettings,
+    /** How soft the snow is now (#357): the mountain's, by its hour and its weather; frozen hard
+     * where nothing softens it, as on the tests' mountains. */
+    private readonly softness: Softness = Snowpack.FROZEN,
+  ) {}
 
   /** A scenario's start state for a layout: the snow lying on the ground, the ropes and ladders
    * laid, every climber standing. */
@@ -154,12 +170,13 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
       }
       return Climber.standing(id, onTheGround(along, id), technique, kit, gear).save();
     });
-    const { terrain: line, snow, ice, brittle, altitude } = layout;
+    const { terrain: line, snow, ice, brittle, stones, altitude } = layout;
     const save: SlopeSave = {
       terrain: line,
       ...(snow === undefined ? {} : { snow }),
       ...(ice === undefined ? {} : { ice }),
       ...(brittle === undefined ? {} : { brittle }),
+      ...(stones === undefined ? {} : { stones }),
       altitude,
       ropes,
       ladders,
@@ -447,6 +464,17 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
     return this.ground.brittle ?? [];
   }
 
+  /** The stretches of the ground that are stones, the moraine's, with no snow on them (#357). */
+  get stones(): readonly AlongStretch[] {
+    return this.ground.stones ?? [];
+  }
+
+  /** The snow on the ground (#357): how far a boot sinks into it, how soft it is now, and how much
+   * it slows a walker off the trail. */
+  get snowpack(): Snowpack {
+    return this.loaded.snowpack;
+  }
+
   /** The faces of ice no ladder stands on or crosses, which the route goes up on the tools and
    * down on the rope: each one's ends along the ground, its foot first, for the picture. A face
    * between a ladder's ends, a wall it stands against or a crevasse's side, is the ladder's. */
@@ -508,6 +536,8 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
       new Map(ladders),
       save.ice ?? [],
       save.brittle ?? [],
+      save.stones ?? [],
+      this.softness,
     );
     this.slope = slope;
     this.ground = {
@@ -515,6 +545,7 @@ export class SlopePhysics implements Rule, HazardGround, JoltGround, Legs, Campg
       ...(save.snow === undefined ? {} : { snow: save.snow }),
       ...(save.ice === undefined ? {} : { ice: save.ice }),
       ...(save.brittle === undefined ? {} : { brittle: save.brittle }),
+      ...(save.stones === undefined ? {} : { stones: save.stones }),
     };
     for (const line of save.lines ?? []) {
       slope.lines.set(line.id, RescueLine.load(line));

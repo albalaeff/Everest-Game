@@ -2,6 +2,8 @@ import { Expedition } from "../../simulation";
 import type { ClimberId, Clip, ExpeditionSave, GameAction, Walk } from "../../simulation";
 import { SlopePhysics } from "../slope-physics";
 import type { SlopeLayout, SlopeSettings } from "../slope-physics";
+import { Snowpack } from "../snowpack";
+import type { Softness } from "../snowpack";
 import type { Point } from "../terrain";
 import { TestMountain } from "./test-mountain";
 
@@ -34,9 +36,15 @@ export class Climb {
   readonly physics: SlopePhysics;
   readonly expedition: Expedition;
 
-  /** A climb from a layout's start, or on from a save. */
-  constructor(settings: SlopeSettings, start: SlopeLayout | ExpeditionSave, seed = 1) {
-    this.physics = new SlopePhysics(settings);
+  /** A climb from a layout's start, or on from a save, its snow as soft as `softness` says, or
+   * frozen hard. */
+  constructor(
+    settings: SlopeSettings,
+    start: SlopeLayout | ExpeditionSave,
+    seed = 1,
+    private readonly softness: Softness = Snowpack.FROZEN,
+  ) {
+    this.physics = new SlopePhysics(settings, softness);
     this.expedition =
       "scenario" in start
         ? Expedition.resume(start, [this.physics])
@@ -48,7 +56,7 @@ export class Climb {
 
   /** The same climb from here on, on other numbers: a gust, say, that makes every step a slip. */
   under(settings: SlopeSettings): Climb {
-    return new Climb(settings, this.expedition.save());
+    return new Climb(settings, this.expedition.save(), 1, this.softness);
   }
 
   /** Plays `steps` steps, with `actions` in the first. */

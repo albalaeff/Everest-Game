@@ -1330,12 +1330,15 @@ export class Climber {
   }
 
   /** How fast they walk on `steepness`, at their technique's share of what their stride pays for
-   * and never past the fastest walk, and the share of their stride's power that takes. */
+   * and never past the fastest walk, slower through snow a boot sinks deeper into than the
+   * trail's, and the share of their stride's power that takes. */
   private walkingStep(slope: Slope, steepness: Steepness): WalkingStep {
     const step = slope.walking.step(steepness, this.gait(slope));
-    // Their technique's share, clipped or not, and never past the fastest walk (#197).
+    // Their technique's share, clipped or not, and never past the fastest walk (#197); off the
+    // trail's packed middle, the snow's share of it at the same effort (#357).
+    const snow = slope.snowpack.pace(this.along, this.side);
     return {
-      speed: Math.min(step.speed * this.technique, slope.settings.fastestWalk),
+      speed: Math.min(step.speed * this.technique, slope.settings.fastestWalk) * snow,
       exertion: step.exertion,
     };
   }

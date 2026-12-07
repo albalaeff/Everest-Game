@@ -35,7 +35,8 @@ export class TestMountain {
    * so. No landing hurts, unless a test says so (#241): then every hard one does, a leg on ground
    * a climber could stand on and an arm on a face; a rescue's anchor takes 4 s, a tourniquet 1,
    * a splint 3 and a wrap 2, a lift 1, a whole stride hauls a casualty up a rescue line at
-   * 0.5 m/s, and a rescuer carries one at half their stride. */
+   * 0.5 m/s, and a rescuer carries one at half their stride. A boot sinks into no snow, so it's
+   * walked at one pace on the trail and off it, unless a test lays `DEEP_SNOW` (#357). */
   static readonly SETTINGS: SlopeSettings = {
     gravity: 9.8,
     friction: 0.4,
@@ -115,12 +116,30 @@ export class TestMountain {
       lift: 1,
       carry: 0.5,
     },
+    snowpack: {
+      trodden: { hard: 0, soft: 0 },
+      untrodden: { hard: 0, soft: 0 },
+      factor: 1.3,
+      deeper: 8.2,
+    },
   };
   /** Nobody ever slips. */
   static readonly CALM: SlopeSettings = {
     ...TestMountain.SETTINGS,
     slipChance: [[0, 0]],
     ladderSlipChance: [[0, 0]],
+  };
+  /** Nobody slips, and the snow is as the Icefall's (#357): a boot sinks a centimetre into the
+   * trail and 3 into snow nobody has trodden frozen hard, 5 and 20 at its softest; walking on it
+   * costs 1.3 times a hard road's, and 0.082 more for each centimetre a boot sinks. */
+  static readonly DEEP_SNOW: SlopeSettings = {
+    ...TestMountain.CALM,
+    snowpack: {
+      trodden: { hard: 0.01, soft: 0.05 },
+      untrodden: { hard: 0.03, soft: 0.2 },
+      factor: 1.3,
+      deeper: 8.2,
+    },
   };
   /** Every step taken on any ground, or on a ladder, slips. */
   static readonly HARSH: SlopeSettings = {

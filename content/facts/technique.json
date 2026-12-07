@@ -219,6 +219,81 @@
       "fitted": "2026-11-08"
     },
     {
+      "id": "technique.snow-terrain-factor",
+      "kind": "fact",
+      "claim": "What walking on snow costs, as a multiple of walking on a hard road: the terrain factor of Pandolf's load-carriage equation, 1 on a black top road, for snow a boot sinks no depth into; it rises with the depth the boot sinks (technique.snow-terrain-factor-depth). The equation has walking on the level cost the terrain factor times the speed squared, so at the same effort a walker goes as one over its square root: the game slows a walker off the trail by the snow there against the trail's (#357).",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1.3,
+          "unit": "1",
+          "note": "T = 1.30 + 0.082 D, T the terrain factor and D the depth of the depression in cm, after Pandolf, Haisman & Goldman 1976 (Ergonomics 19:683–690), in Pandolf's equation Mw = 1.5 W + 2.0 (W + L)(L/W)² + T (W + L)(1.5 V² + 0.35 V G), where a black top road's T is 1.0.",
+          "source": {
+            "title": "Knapik et al. 1996, Energy Cost of Walking in Four Types of Snowshoes (ARL-TR-1175) → Background",
+            "url": "https://apps.dtic.mil/sti/pdfs/ADA318339.pdf"
+          },
+          "checked": "2026-12-07"
+        }
+      ]
+    },
+    {
+      "id": "technique.snow-terrain-factor-depth",
+      "kind": "fact",
+      "claim": "How much the terrain factor of walking on snow rises for each centimetre a boot sinks in, the depth of its footprint (technique.snow-terrain-factor).",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.082,
+          "unit": "1/cm",
+          "note": "T = 1.30 + 0.082 D, T the terrain factor and D the depth of the depression in cm, after Pandolf, Haisman & Goldman 1976 (Ergonomics 19:683–690), in Pandolf's equation Mw = 1.5 W + 2.0 (W + L)(L/W)² + T (W + L)(1.5 V² + 0.35 V G), where a black top road's T is 1.0.",
+          "source": {
+            "title": "Knapik et al. 1996, Energy Cost of Walking in Four Types of Snowshoes (ARL-TR-1175) → Background",
+            "url": "https://apps.dtic.mil/sti/pdfs/ADA318339.pdf"
+          },
+          "checked": "2026-12-07"
+        }
+      ]
+    },
+    {
+      "id": "technique.trail-sink",
+      "kind": "coefficient",
+      "claim": "How far a boot sinks into the trail's snow, packed by hundreds of boots (#357): from frozen hard in the cold of the night, when the Icefall is climbed (time.base-camp-departure), to its softest at the warmest hour of a clear day or while snow falls. On the trail's packed middle the walk keeps the pace the route's hours are fitted to, whatever the snow.",
+      "status": "source only",
+      "range": { "min": 1, "max": 5 },
+      "unit": "cm",
+      "fitted_to": [
+        "time.base-camp-departure",
+        "technique.snow-terrain-factor",
+        "technique.snow-terrain-factor-depth"
+      ],
+      "fitted": "2026-12-07"
+    },
+    {
+      "id": "technique.untrodden-sink",
+      "kind": "coefficient",
+      "claim": "How far a boot sinks into snow nobody has trodden, off the trail (#357): from frozen hard in the cold of the night to its softest at the warmest hour of a clear day or while snow falls. By the terrain factor's rise with the depth (technique.snow-terrain-factor-depth) against the trail's at the same hour (technique.trail-sink), a walker off the trail goes about a twentieth slower in the night's frost, and about a quarter slower at the snow's softest.",
+      "status": "source only",
+      "range": { "min": 3, "max": 20 },
+      "unit": "cm",
+      "fitted_to": [
+        "time.base-camp-departure",
+        "technique.snow-terrain-factor",
+        "technique.snow-terrain-factor-depth"
+      ],
+      "fitted": "2026-12-07"
+    },
+    {
+      "id": "technique.snow-sink",
+      "kind": "question",
+      "question": "How deep does a boot in crampons sink into the Icefall's and the Western Cwm's snow, down the trail's packed middle and off it, frozen in the night and at the warmest hour of a clear day? The game's: 1 cm on the trail and 3 off it in the night's frost, 5 and 20 at the warmest hour or while snow falls; off the trail a walker slows by Pandolf's terrain factor for the depth against the trail's at the same hour, while the trail keeps the pace the route's hours are fitted to. Does the trail's own snow slow a walker in the afternoon, and how much? Richmond et al. 2019 (Applied Ergonomics 74:48–54) refine the factor by the snow's density.",
+      "about": [
+        "technique.trail-sink",
+        "technique.untrodden-sink",
+        "technique.snow-terrain-factor",
+        "technique.snow-terrain-factor-depth"
+      ]
+    },
+    {
       "id": "technique.slip-free-steepness",
       "kind": "coefficient",
       "claim": "Up to this steepness, snow never slips under a climber in crampons (#208); steeper, the chance a metre of it slips grows in a straight line to technique.slip-steep at the steepest ground walked. Fitted to the Lhotse Face, about 30°, where a slip ends badly, and to the Icefall's 20° slopes, walked without a thought.",

@@ -368,6 +368,14 @@ describe("Section: the Khumbu Icefall from content/route/icefall.json", () => {
     expect(() => new Section(knowledge, { ...icefall, layout })).toThrow("ice");
   });
 
+  it("lays the moraine's stones, bare of snow, as far as the moraine goes (#357), and none off the ground", () => {
+    const moraine = section.parts.find(({ id }) => id === "moraine");
+    const layout = { ...icefall.layout, stones: [{ from: 680, to: 700 }] };
+
+    expect(section.layout.stones).toEqual([{ from: moraine?.from, to: moraine?.to }]);
+    expect(() => new Section(knowledge, { ...icefall, layout })).toThrow("stones");
+  });
+
   it("keeps its snow below the slip-free steepness where the climbers walk, so its hummocks slow a climber and never throw them", () => {
     const physics = new SlopePhysics(section.settings);
     Expedition.start(section.scenario(1), [physics]);

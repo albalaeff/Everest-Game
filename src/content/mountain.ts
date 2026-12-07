@@ -13,6 +13,7 @@ import {
   ObjectiveHazards,
   OxygenSystem,
   Packs,
+  SnowSoftness,
   Tents,
   Weather,
   Wind,
@@ -191,15 +192,6 @@ export class Mountain {
    * before the physics, so a climber they knock or upset falls in the same step. */
   rules(): ExpeditionRules {
     const clock = new MountainClock(this.knowledge.number(Mountain.COMPRESSION));
-    const physics = new SlopePhysics(this.route.settings);
-    const bodyFacts = new BodyFacts(this.knowledge);
-    const oxygen = new OxygenSystem(bodyFacts.oxygenNumbers(), clock);
-    // The body moves the climbers through the light they see their feet by (#196).
-    const lamps = new Lamplight(physics, clock, {
-      lasts: this.knowledge.number("technique.dead-lamp-hours") * Mountain.SECONDS_AN_HOUR,
-      firstLight: this.knowledge.number("time.first-light") * Mountain.SECONDS_AN_HOUR,
-      dark: this.knowledge.number("technique.dark-footing"),
-    });
     // The weather right after the clock (#272): the hazards and the jolts read the weather of the
     // hour from it, and the body feels its air and its wind in the same step.
     const weather = new Weather(
@@ -208,6 +200,18 @@ export class Mountain {
       new AirTemperature(this.airSettings()),
       new Wind(this.windSpeeds(), this.dayWarmth()),
     );
+    // The snow underfoot softens with the day's warmth and under new snow, by the clock's hour and
+    // the weather (#357): the physics sinks a boot into it and slows a walker off the trail.
+    const softness = new SnowSoftness(this.dayWarmth(), clock, weather);
+    const physics = new SlopePhysics(this.route.settings, softness);
+    const bodyFacts = new BodyFacts(this.knowledge);
+    const oxygen = new OxygenSystem(bodyFacts.oxygenNumbers(), clock);
+    // The body moves the climbers through the light they see their feet by (#196).
+    const lamps = new Lamplight(physics, clock, {
+      lasts: this.knowledge.number("technique.dead-lamp-hours") * Mountain.SECONDS_AN_HOUR,
+      firstLight: this.knowledge.number("time.first-light") * Mountain.SECONDS_AN_HOUR,
+      dark: this.knowledge.number("technique.dark-footing"),
+    });
     const hazards = new ObjectiveHazards(this.hazardSettings(), clock, physics, weather);
     const jolts = new Jolts(this.joltSettings(), clock, physics, weather);
     const cold = {

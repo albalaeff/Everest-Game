@@ -1,4 +1,4 @@
-import { SlopePhysics } from "../physics";
+import { SlopePhysics, Snowpack } from "../physics";
 import type { Terrain } from "../physics";
 import type { PartStretch } from "../rendering/glacier";
 import { FieldNoise } from "./field-noise";
@@ -231,20 +231,15 @@ export class GlacierShape {
 
   /** What the ground is made of at a row's point `side` metres off the trail: 0 for the
    * glacier's snow, up to 1 where the trail walks bare ice, and up to 2 on the moraine's rubble;
-   * and down to −1 on snow the climbers' boots have trodden, along the trail's middle. */
+   * and down to −1 on snow the climbers' boots have trodden, along the trail's middle, as the
+   * physics has it trodden (#357). */
   kind(row: Row, side: number): number {
     const bare = this.ice.some(({ from, to }) => row.along >= from - 0.5 && row.along <= to + 0.5);
     const onIce = bare ? 1 - FieldNoise.smooth(2.5, 7, Math.abs(side)) : 0;
     const hard = Math.max(onIce, this.rubble(row.x, this.trail.aside(row.x) + side));
     const onRoute = row.along >= 0 && row.along <= this.terrain.length && !row.steep;
-    const trodden = onRoute ? GlacierShape.trodden(side) : 0;
+    const trodden = onRoute ? Snowpack.trodden(side) : 0;
     return hard > 0.02 ? hard : -trodden;
-  }
-
-  /** How trodden the snow is `side` metres to the right of the trail's middle, 1 to 0: packed
-   * hard down the trench the boots keep to, and nobody's past it. */
-  static trodden(side: number): number {
-    return 1 - FieldNoise.smooth(0.3, 0.85, Math.abs(side));
   }
 
   /** How much of the ground is the moraine's rubble at a point of the world, 0 to 2: all of it

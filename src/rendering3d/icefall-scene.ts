@@ -736,15 +736,14 @@ export class IcefallScene {
     );
   }
 
-  /** The boots put down this frame (#352): the snow softened by the sun and the snowfall, a print
-   * pressed and the snow kicked up where each came down in it, and each one told to those who
+  /** The boots put down this frame (#352): a print pressed and the snow kicked up where each
+   * came down in it, as deep as the physics' snow takes it (#357), and each one told to those who
    * hear it, where the ears are. */
   private tread(seconds: number): void {
     const { climbers, underfoot, footprints, kicked } = this;
     if (climbers === null || underfoot === null) {
       return;
     }
-    underfoot.soften(this.world.hazards.warmth, this.snowing);
     const ears = this.camera.position;
     const right = this.rightEar.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     for (const footfall of climbers.footfalls) {
@@ -769,13 +768,6 @@ export class IcefallScene {
       kicked.pixelsAMetre = this.pixelsAMetre();
       kicked.update(seconds);
     }
-  }
-
-  /** How much of the sky is snowing, 0 to 1, as it turns from one weather to the next. */
-  private get snowing(): number {
-    const { from, to, share } = this.turning;
-    const falls = (weather: string): number => (weather === "snow" || weather === "storm" ? 1 : 0);
-    return falls(from) * (1 - share) + falls(to) * share;
   }
 
   /** How many of the drawing's pixels a metre is, a metre from the eye. */
@@ -881,7 +873,7 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
     );
     this.shape = shape;
-    this.underfoot = new Underfoot(physics.terrain, physics.ice, shape, this.trail);
+    this.underfoot = new Underfoot(physics, shape, this.trail);
     // The camps' tents beside the trail, their ground levelled before it's cut (#314).
     const pitch = new TentPitch(
       physics.terrain,

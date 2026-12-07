@@ -1,4 +1,4 @@
-import type { GradientPoint, SlopeSettings } from "../physics";
+import type { GradientPoint, SinkDepths, SlopeSettings } from "../physics";
 import type { KnowledgeBase } from "./knowledge-base";
 
 /**
@@ -12,7 +12,10 @@ import type { KnowledgeBase } from "./knowledge-base";
  * across to up one. And how a hard landing injures and a casualty is rescued (#241): the speeds
  * that sprain, break a bone and break it open, the chance of walking away and the limb that takes
  * it, and a sprain's pace (content/facts/medicine.json), a rescue's reach, the minutes of its
- * anchor and of each piece of first aid, the haul up a rescue line, the lift and the carry.
+ * anchor and of each piece of first aid, the haul up a rescue line, the lift and the carry. And the
+ * snow underfoot (#357): how far a boot sinks into the trail and into snow nobody has trodden,
+ * coefficients from frozen hard to the softest, and what walking costs as the boot sinks deeper,
+ * Pandolf's terrain factor, a fact.
  *
  * The records are life's numbers. The mountain's clock runs faster than the route is drawn
  * (`time.compression` over `route.drawn-scale`), so the climber walks and climbs that many
@@ -24,6 +27,9 @@ import type { KnowledgeBase } from "./knowledge-base";
 export class SlopeFacts {
   /** A wall, as a ladder's steepness in degrees: straight up. */
   static readonly WALL = 90;
+  /** Centimetres a metre: the records give how far a boot sinks, and how the terrain factor
+   * rises with it, by the centimetre. */
+  private static readonly CENTIMETRES = 100;
 
   readonly settings: SlopeSettings;
 
@@ -145,7 +151,22 @@ export class SlopeFacts {
         lift: minutes("carry-lift-minutes"),
         carry: number("carry-pace"),
       },
+      // A boot's sink is life's, as the picture draws it; the terrain factor has no unit but
+      // the depth's, and slows the sped-up walk by the same share as in life.
+      snowpack: {
+        trodden: SlopeFacts.sink(knowledge, "trail-sink"),
+        untrodden: SlopeFacts.sink(knowledge, "untrodden-sink"),
+        factor: number("snow-terrain-factor"),
+        deeper: number("snow-terrain-factor-depth") * SlopeFacts.CENTIMETRES,
+      },
     };
+  }
+
+  /** How far a boot sinks into the snow, in metres, by the record `technique.<name>`'s range of
+   * centimetres: frozen hard, its least, and at its softest, its most. */
+  private static sink(knowledge: KnowledgeBase, name: string): SinkDepths {
+    const { min, max } = knowledge.range(`technique.${name}`);
+    return { hard: min / SlopeFacts.CENTIMETRES, soft: max / SlopeFacts.CENTIMETRES };
   }
 
   /** The cost of walking by gradient, as Minetti et al. measured it: down the steepest gradient
