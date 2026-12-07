@@ -50,6 +50,21 @@ export class TextureBaker {
       }
       return sum / total;
     }
+    /** The cell of \`cells\` each way a point is in: how far its middle is, how far the next
+     * cell's is, and the cell's own number. */
+    vec3 cellAt(vec2 uv, float cells) {
+      vec2 at = uv * cells; vec2 cell = floor(at); vec2 share = fract(at);
+      float nearest = 9.0; float next = 9.0; vec2 own = vec2(0.0);
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 step = vec2(float(i), float(j));
+        vec2 other = mod(cell + step, cells);
+        vec2 centre = vec2(corner(other, cells), corner(other + 17.3, cells));
+        vec2 off = step + centre - share; float distance = dot(off, off);
+        if (distance < nearest) { next = nearest; nearest = distance; own = other; }
+        else if (distance < next) { next = distance; }
+      }
+      return vec3(sqrt(nearest), sqrt(next), corner(own + 5.7, cells));
+    }
   `;
 
   /** A boot's print, as the patterns draw it: the double boot's sole that `ClimberBody` sculpts,
@@ -89,6 +104,50 @@ export class TextureBaker {
       float blotch = fractal(uv + 0.31, vec2(3.0, 3.0), 5);
       float crystal = corner(floor(uv * 1024.0), 1024.0);
       return vec4(clamp(0.5 - slope * 0.06, 0.0, 1.0), blotch, crystal);
+    }
+  `;
+
+  /** How much a crust's slopes are scaled when baked, so the ground's shader can lay them back
+   * in metres a metre (`CRUST`). */
+  static readonly CRUST_SLOPES = 0.5;
+
+  /** The glacier's snow as the sun and the wind have worked it, 4 m of it across the texture,
+   * for the ground near the eye. In patches the sun has hollowed it into cups, 20 to 50 cm
+   * across and a few centimetres deep, with sharp rims between them (suncups: "two cm to half a
+   * meter in size", Betterton 2001, Physical Review E 63, 056129); between them the wind has
+   * packed it smoother and rippled it, the ripples 12.5 cm apart and 5 mm tall with their crests
+   * across the wind (snow ripples: 0.5 to 2 cm tall, 10 to 25 cm apart, Kochanski, Anderson &
+   * Tucker 2019, The Cryosphere 13, 1267), gentle on the side it comes from and steep on the
+   * other, wandering and broken; and over all of it the snow's grain. Its slopes in red and
+   * green, in metres a metre times `CRUST_SLOPES`; blotches a metre or so across in blue, where
+   * snow lies deeper or the ice shows through; and in alpha how far the sun has worked it, 0
+   * where the wind has packed it smooth. */
+  static readonly CRUST = /* glsl */ `
+    float worked(vec2 uv) {
+      return fractal(uv + 0.57, vec2(3.0, 3.0), 5);
+    }
+    float height(vec2 uv) {
+      float wander = fractal(uv, vec2(4.0, 4.0), 3) + (fractal(uv + 0.4, vec2(16.0, 16.0), 2) - 0.5) * 0.5;
+      vec2 bent = uv + (wander - 0.5) * 0.06;
+      vec3 cups = cellAt(bent, 9.0);
+      vec3 small = cellAt(bent + 0.37, 21.0);
+      float sun = smoothstep(0.25, 0.55, worked(uv));
+      float cup = cups.x * cups.x * 0.1 + small.x * small.x * 0.02;
+      // The ripples' crests run along x, across a wind down the valley (along z).
+      float phase = uv.y * 32.0 + (fractal(uv, vec2(6.0, 3.0), 3) - 0.5) * 5.0;
+      float rise = fract(phase);
+      float ripple = smoothstep(0.0, 0.75, rise) * (1.0 - smoothstep(0.75, 1.0, rise));
+      ripple *= smoothstep(0.4, 0.65, fractal(uv + 0.21, vec2(8.0, 16.0), 3));
+      float grain = fractal(uv, vec2(160.0, 160.0), 2);
+      return cup * mix(0.25, 1.0, sun) + ripple * 0.005 * (1.0 - sun) + grain * 0.004;
+    }
+    vec4 pattern(vec2 uv) {
+      float step = 1.0 / 1024.0;
+      float here = height(uv);
+      // The slopes in metres a metre: the texture is 4 m across.
+      vec2 slope = vec2(height(uv + vec2(step, 0.0)) - here, height(uv + vec2(0.0, step)) - here) / (step * 4.0);
+      float blotch = fractal(uv + 0.31, vec2(3.0, 3.0), 5);
+      return vec4(clamp(0.5 - slope * ${TextureBaker.CRUST_SLOPES.toFixed(2)}, 0.0, 1.0), blotch, worked(uv));
     }
   `;
 
@@ -200,21 +259,6 @@ export class TextureBaker {
    * alpha. Nothing in it runs one way more than another, so it reads the same however the trail
    * turns. */
   static readonly GLAZE = /* glsl */ `
-    /** The cell of \`cells\` each way a point is in: how far its middle is, how far the next
-     * cell's is, and the cell's own number. */
-    vec3 cellAt(vec2 uv, float cells) {
-      vec2 at = uv * cells; vec2 cell = floor(at); vec2 share = fract(at);
-      float nearest = 9.0; float next = 9.0; vec2 own = vec2(0.0);
-      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        vec2 step = vec2(float(i), float(j));
-        vec2 other = mod(cell + step, cells);
-        vec2 centre = vec2(corner(other, cells), corner(other + 17.3, cells));
-        vec2 off = step + centre - share; float distance = dot(off, off);
-        if (distance < nearest) { next = nearest; nearest = distance; own = other; }
-        else if (distance < next) { next = distance; }
-      }
-      return vec3(sqrt(nearest), sqrt(next), corner(own + 5.7, cells));
-    }
     /** A hairline fracture: a line where two of the ice's big crystals meet, wandering, showing
      * for a stretch and closing again. */
     float fractures(vec2 uv) {

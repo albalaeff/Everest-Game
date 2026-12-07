@@ -866,6 +866,7 @@ export class IcefallScene {
     const baker = new TextureBaker(renderer);
     const textures = {
       snow: baker.bake(TextureBaker.SNOW),
+      crust: baker.bake(TextureBaker.CRUST),
       ice: baker.bake(TextureBaker.ICE),
       glaze: baker.bake(TextureBaker.GLAZE),
       stone: baker.bake(TextureBaker.STONE),

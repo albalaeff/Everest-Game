@@ -17,6 +17,7 @@ const { shape } = new IcefallForTests();
 describe("the Icefall's meshes, against a laptop's budget", () => {
   const material = new GroundMaterial(new SceneLight(), {
     snow: null as never,
+    crust: null as never,
     ice: null as never,
     glaze: null as never,
     stone: null as never,
