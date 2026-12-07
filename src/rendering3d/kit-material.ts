@@ -10,6 +10,40 @@ import { SceneLight } from "./scene-light";
  * shine of its own, dull for cloth and bright for metal.
  */
 export class KitMaterial extends ShaderMaterial {
+  /** How a thing of the kit is lit, from its colour and its normal at a point of the world, with
+   * a glint `shineOf` bright and `glossOf` tight: the sun, the sky and the snow's light, the lamp,
+   * and the day under a tent's fly; before the air and the screen. It needs `SceneLight.GLSL`.
+   * The ropes' material lights them with it too (#329). */
+  static readonly LIT = /* glsl */ `
+    vec3 kitLit(vec3 colour, vec3 normal, vec3 point, float shineOf, float glossOf) {
+      vec3 toEye = normalize(cameraPosition - point);
+      float lit = sunlit(point, normal);
+      float towards = dot(normal, uSunDir);
+      // Cloth lets a little light round its edge: the shaded side is never flat.
+      float diffuse = max(towards * 0.9 + 0.1, 0.0) * lit;
+      vec3 ambient = mix(uBounceColor * 0.8, uSkyColor, normal.y * 0.5 + 0.5);
+      float shine = pow(max(dot(normal, normalize(toEye + uSunDir)), 0.0), glossOf) * shineOf * lit;
+      float edge = pow(1.0 - max(dot(normal, toEye), 0.0), 3.0);
+      vec3 away = uLampPos - point;
+      float lampFar = length(away);
+      vec3 toLamp = away / lampFar;
+      float cone = smoothstep(0.80, 0.96, dot(-toLamp, uLampDir)) + smoothstep(0.2, 0.9, dot(-toLamp, uLampDir)) * 0.07;
+      vec3 lamp = uLampColor * cone / (1.0 + lampFar * lampFar * 0.02);
+      float lampShine = pow(max(dot(normal, normalize(toEye + toLamp)), 0.0), glossOf) * shineOf;
+      vec3 shaded = colour * (ambient + uSunColor * diffuse + lamp * max(dot(normal, toLamp), 0.0))
+                  + uSunColor * shine + lamp * lampShine
+                  + (uSkyColor + uSunColor * 0.15 * lit) * edge * (0.12 + 0.3 * shineOf);
+      // Under a tent's fly (#314): the day through the cloth and the lantern, not the sun.
+      float under = sheltered(point);
+      if (under > 0.0) {
+        vec3 inside = colour * (indoors(point, normal) + lamp * max(dot(normal, toLamp), 0.0))
+                    + lamp * lampShine + uShelterLight * edge * (0.1 + 0.3 * shineOf);
+        shaded = mix(shaded, inside, under);
+      }
+      return shaded;
+    }
+  `;
+
   private static readonly VERTEX = /* glsl */ `
     in vec3 aColor;
     out vec3 vPoint; out vec3 vNormal; out vec3 vColor; out vec3 vOwn; out vec3 vOwnNormal;
@@ -33,6 +67,7 @@ export class KitMaterial extends ShaderMaterial {
     in vec3 vPoint; in vec3 vNormal; in vec3 vColor; in vec3 vOwn; in vec3 vOwnNormal;
     out highp vec4 fragment;
     ${SceneLight.GLSL}
+    ${KitMaterial.LIT}
     void main() {
       vec3 normal = normalize(vNormal);
       vec3 colour = vColor;
@@ -49,31 +84,7 @@ export class KitMaterial extends ShaderMaterial {
         normal = normalize(normal + (aside * tilt.x + upFace * tilt.y) * uCreased);
         colour *= 1.0 - uCreased * (0.12 * (1.0 - folds.b) + 0.03 * (1.0 - weave.b));
       }
-      vec3 toEye = normalize(cameraPosition - vPoint);
-      float lit = sunlit(vPoint, normal);
-      float towards = dot(normal, uSunDir);
-      // Cloth lets a little light round its edge: the shaded side is never flat.
-      float diffuse = max(towards * 0.9 + 0.1, 0.0) * lit;
-      vec3 ambient = mix(uBounceColor * 0.8, uSkyColor, normal.y * 0.5 + 0.5);
-      float shine = pow(max(dot(normal, normalize(toEye + uSunDir)), 0.0), uGloss) * uShine * lit;
-      float edge = pow(1.0 - max(dot(normal, toEye), 0.0), 3.0);
-      vec3 away = uLampPos - vPoint;
-      float lampFar = length(away);
-      vec3 toLamp = away / lampFar;
-      float cone = smoothstep(0.80, 0.96, dot(-toLamp, uLampDir)) + smoothstep(0.2, 0.9, dot(-toLamp, uLampDir)) * 0.07;
-      vec3 lamp = uLampColor * cone / (1.0 + lampFar * lampFar * 0.02);
-      float lampShine = pow(max(dot(normal, normalize(toEye + toLamp)), 0.0), uGloss) * uShine;
-      vec3 shaded = colour * (ambient + uSunColor * diffuse + lamp * max(dot(normal, toLamp), 0.0))
-                  + uSunColor * shine + lamp * lampShine
-                  + (uSkyColor + uSunColor * 0.15 * lit) * edge * (0.12 + 0.3 * uShine);
-      // Under a tent's fly (#314): the day through the cloth and the lantern, not the sun.
-      float under = sheltered(vPoint);
-      if (under > 0.0) {
-        vec3 inside = colour * (indoors(vPoint, normal) + lamp * max(dot(normal, toLamp), 0.0))
-                    + lamp * lampShine + uShelterLight * edge * (0.1 + 0.3 * uShine);
-        shaded = mix(shaded, inside, under);
-      }
-      fragment = vec4(toScreen(throughAir(shaded, vPoint)), 1.0);
+      fragment = vec4(toScreen(throughAir(kitLit(colour, normal, vPoint, uShine, uGloss), vPoint)), 1.0);
     }
   `;
 
