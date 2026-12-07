@@ -126,7 +126,7 @@ export class ClimberGait {
       return this.ice(stride, metres, holds);
     }
     if (mode === "hanging") {
-      return this.hanging(seconds);
+      return this.hanging(seconds, holds);
     }
     const across = mode === "across";
     const feet = [0, 1].map((foot) => {
@@ -300,8 +300,9 @@ export class ClimberGait {
     };
   }
 
-  /** Hanging on the rope: sat in the harness, the legs loose under them, the hands on the rope. */
-  private hanging(seconds: number): Stance {
+  /** Hanging on the rope: sat in the harness, the legs loose under them, the hands on the rope,
+   * where it is if the frame says (#329). */
+  private hanging(seconds: number, holds: GaitFrame["holds"]): Stance {
     this.phase = (this.phase + seconds * 0.15) % 1;
     const sway = Math.sin(2 * Math.PI * this.phase) * 0.05;
     return {
@@ -314,8 +315,8 @@ export class ClimberGait {
       ],
       toes: [0.5, 0.5],
       wrists: [
-        { x: -0.08, y: 1.62, z: -0.2 },
-        { x: 0.08, y: 1.5, z: -0.22 },
+        ClimberGait.held(holds?.[0], { x: -0.08, y: 1.62, z: -0.2 }),
+        ClimberGait.held(holds?.[1], { x: 0.08, y: 1.5, z: -0.22 }),
       ],
       phase: this.phase,
       pace: 0,
