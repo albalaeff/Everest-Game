@@ -1,10 +1,15 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { BoxGeometry, Group, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import type { Hand } from "../simulation";
+import { ClimberBody } from "./climber-body";
 import { ClimberTools } from "./climber-tools";
-import type { StrikeSink, ToolBody, ToolPick, ToolsFrame } from "./climber-tools";
+import type { Blade, StrikeSink, ToolBody, ToolPick, ToolsFrame } from "./climber-tools";
+import { GearModels } from "./gear-models";
 import { handModel } from "./testing/hand-model";
 import { ToolHands } from "./tool-hand";
 
@@ -65,8 +70,58 @@ const pick = (hand: Hand, y: number, x = 10): ToolPick => ({
   plane: { x, y },
   at: new Vector3(0, y, -0.34),
   across: new Vector3(1, 0, 0),
+  into: new Vector3(0, 0, -1),
   hand,
 });
+
+/** A blade as the ice was told of it, kept. */
+const kept = ({ from, point, flat }: Blade): Blade => ({
+  from: from.clone(),
+  point: point.clone(),
+  flat: flat.clone(),
+});
+
+/** Where a blade's line crosses the plane through `on` square to `normal`. */
+function crossing({ from, point }: Blade, on: Vector3, normal: Vector3): Vector3 {
+  const along = point.clone().sub(from);
+  const share = on.clone().sub(from).dot(normal) / along.dot(normal);
+  return from.clone().addScaledVector(along, share);
+}
+
+/** The points of a mesh in a tool's own frame, the real axe's or the technical tool's. */
+function toolPoints(kind: "axe" | "tool"): Vector3[] {
+  if (kind === "axe") {
+    const file = readFileSync(fileURLToPath(new URL("./gear/gear.bin", import.meta.url)));
+    const gear = GearModels.parse(
+      file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    );
+    const position = ClimberBody.tool("axe", gear).getAttribute("position");
+    return Array.from({ length: position.count }, (_, index) =>
+      new Vector3().fromBufferAttribute(position, index),
+    );
+  }
+  const file = readFileSync(new URL("../../public/models/gear/ice-tool.glb", import.meta.url));
+  const length = file.readUInt32LE(12);
+  const gltf = JSON.parse(file.subarray(20, 20 + length).toString("utf8")) as {
+    meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+    accessors: { bufferView: number; byteOffset?: number; count: number }[];
+    bufferViews: { byteOffset?: number; byteStride?: number }[];
+  };
+  const bin = file.subarray(20 + length + 8);
+  const accessor = gltf.accessors[gltf.meshes[0]?.primitives[0]?.attributes.POSITION ?? 0];
+  const view = gltf.bufferViews[accessor?.bufferView ?? 0];
+  const start = (view?.byteOffset ?? 0) + (accessor?.byteOffset ?? 0);
+  const stride = view?.byteStride ?? 12;
+  return Array.from(
+    { length: accessor?.count ?? 0 },
+    (_, index) =>
+      new Vector3(
+        bin.readFloatLE(start + index * stride),
+        bin.readFloatLE(start + index * stride + 4),
+        bin.readFloatLE(start + index * stride + 8),
+      ),
+  );
+}
 
 /** Runs the tools a second on, a frame at a time, with these picks in the ice. */
 function run(
@@ -154,42 +209,110 @@ describe("ClimberTools: each pick where the player looked (#344)", () => {
 });
 
 describe("ClimberTools: the hands on the tools, and the ice they strike", () => {
-  it("tells the ice once where each pick strikes, the way it goes in, and where one comes out", () => {
-    const struck: Vector3[] = [];
-    const pulled: Vector3[] = [];
-    const ways: Vector3[] = [];
+  it("tells the ice once along each blade that strikes it, which crosses the ice where the blade goes in, a little above the pick's point; and along one that comes out", () => {
+    const struck: Blade[] = [];
+    const pulled: Blade[] = [];
     const drawn = climber(false, {
-      struck: (at, into, poor, own) => {
-        struck.push(at.clone());
-        ways.push(into.clone());
+      struck: (blade, poor, own) => {
+        struck.push(kept(blade));
         expect([poor, own]).toEqual([false, false]);
       },
-      pulled: (at) => pulled.push(at.clone()),
+      pulled: (blade) => pulled.push(kept(blade)),
     });
     run(drawn, [pick("right", 1.9)]);
     run(drawn, [pick("right", 2.2)]);
+    const FACE = new Vector3(0, 0, 1);
+    const [first, second] = struck.map((blade) => crossing(blade, new Vector3(0, 0, -0.34), FACE));
 
-    expect(struck.map((at) => at.toArray().map((value) => Number(value.toFixed(6))))).toEqual([
-      [0.2, 1.9, -0.34],
-      [0.2, 2.2, -0.34],
-    ]);
-    expect(ways[0]?.toArray()).toEqual([0, 0, -1]);
+    expect(struck).toHaveLength(2);
+    expect(first?.x).toBeCloseTo(0.2, 6);
+    expect(first?.y).toBeGreaterThan(1.9 + 0.005);
+    expect(first?.y).toBeLessThan(1.9 + 0.035);
+    expect(second?.y).toBeCloseTo((first?.y ?? 0) + 0.3, 6);
+    // The blade's point in the ice, coming down into it, its flat square across the face.
+    expect(struck[0]?.point.z).toBeLessThan(-0.34);
+    expect(struck[0]?.from.z).toBeGreaterThan(-0.34);
+    expect(struck[0]?.from.y).toBeGreaterThan(struck[0]?.point.y ?? 0);
+    expect(Math.abs(struck[0]?.flat.x ?? 0)).toBeCloseTo(1, 6);
+    // Out of the ice where it went in.
     expect(pulled).toHaveLength(1);
-    expect(pulled[0]?.distanceTo(new Vector3(0.2, 1.9, -0.34))).toBeLessThan(1e-6);
+    const out = crossing(pulled[0] as Blade, new Vector3(0, 0, -0.34), FACE);
+    expect(out.distanceTo(first ?? new Vector3())).toBeLessThan(1e-6);
   });
 
   it("comes out of a pick where it is in the ice, however far the climber has gone up since", () => {
-    const pulled: Vector3[] = [];
+    const struck: Blade[] = [];
+    const pulled: Blade[] = [];
     const drawn = climber(false, {
-      struck: () => undefined,
-      pulled: (at) => pulled.push(at.clone()),
+      struck: (blade) => struck.push(kept(blade)),
+      pulled: (blade) => pulled.push(kept(blade)),
     });
     run(drawn, [pick("right", 1.9)]);
     drawn.root.position.y = 0.1;
     drawn.root.updateMatrixWorld();
     run(drawn, [pick("right", 2.2)]);
+    const FACE = new Vector3(0, 0, 1);
+    const went = crossing(struck[0] as Blade, new Vector3(0, 0, -0.34), FACE);
+    const came = crossing(pulled[0] as Blade, new Vector3(0, 0, -0.34), FACE);
 
-    expect(pulled[0]?.distanceTo(new Vector3(0.2, 1.9, -0.34))).toBeLessThan(1e-6);
+    expect(came.distanceTo(went)).toBeLessThan(1e-6);
+  });
+
+  it("plants a pick over a face's lip down into the ground there, and tells the ice so", () => {
+    const struck: Blade[] = [];
+    const drawn = climber(false, {
+      struck: (blade) => struck.push(kept(blade)),
+      pulled: () => undefined,
+    });
+    const overTheLip: ToolPick = {
+      ...pick("right", 1.6),
+      at: new Vector3(0, 1.6, -0.75),
+      into: new Vector3(0, -1, 0),
+    };
+    run(drawn, [overTheLip]);
+    const blade = struck[0] as Blade;
+    const went = crossing(blade, new Vector3(0, 1.6, 0), new Vector3(0, 1, 0));
+    const [axe] = points(drawn);
+
+    expect(struck).toHaveLength(1);
+    expect(blade.from.y).toBeGreaterThan(1.6);
+    expect(blade.point.y).toBeLessThan(1.6);
+    expect(went.x).toBeCloseTo(0.2, 6);
+    expect(went.distanceTo(new Vector3(0.2, 1.6, -0.75))).toBeLessThan(0.04);
+    expect(axe?.y).toBeLessThan(1.6);
+  });
+
+  it("finds the way into the ice at a pick: into a face, the way the ground rises past it; down into the ground over its lip; square into a slope", () => {
+    const wall = (x: number): number => (x < 20 ? 0 : 6);
+    const down = (x: number): number => (x < 20 ? 6 : 0);
+    const slope = (x: number): number => 0.5 * x;
+
+    expect(ClimberTools.intoIce(wall, { x: 20, y: 3 })).toEqual({ x: 1, y: 0 });
+    expect(ClimberTools.intoIce(down, { x: 20, y: 3 })).toEqual({ x: -1, y: 0 });
+    expect(ClimberTools.intoIce(wall, { x: 20.4, y: 6 })).toEqual({ x: 0, y: -1 });
+    const into = ClimberTools.intoIce(slope, { x: 4, y: 2 });
+    expect(into.x).toBeCloseTo(1 / Math.sqrt(5), 6);
+    expect(into.y).toBeCloseTo(-2 / Math.sqrt(5), 6);
+  });
+
+  it("knows each tool's blade off its mesh: its point the pick's furthest out, and the blade's middle five centimetres back", () => {
+    for (const kind of ["axe", "tool"] as const) {
+      const { tip, blade } = ClimberTools.SHAPES[kind];
+      const all = toolPoints(kind);
+      const furthest = all.reduce((best, point) => (point.x > best.x ? point : best));
+      const across = all.filter(
+        (point) => Math.abs(point.x - blade.x) < 0.004 && Math.abs(point.y - blade.y) < 0.03,
+      );
+      const low = Math.min(...across.map(({ y }) => y));
+      const high = Math.max(...across.map(({ y }) => y));
+
+      expect(furthest.x).toBeCloseTo(tip.x, 2);
+      expect(furthest.y).toBeCloseTo(tip.y, 2);
+      expect(Math.hypot(tip.x - blade.x, tip.y - blade.y)).toBeCloseTo(0.055, 2);
+      expect(low).toBeLessThan(blade.y);
+      expect(high).toBeGreaterThan(blade.y);
+      expect(Math.abs((low + high) / 2 - blade.y)).toBeLessThan(0.004);
+    }
   });
 
   it("holds the player's tools in the scanned gloves, the figure's own hands hidden till they're put away", () => {

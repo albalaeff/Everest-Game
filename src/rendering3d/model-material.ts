@@ -84,7 +84,14 @@ export class ModelMaterial extends ShaderMaterial {
       vec3 toLamp;
       vec3 lamp = lamplight(vPoint, normal, toLamp);
       vec3 base = colour * (1.0 - 0.7 * metal);
-      vec3 shaded = base * (ambient + uSunColor * diffuse + lamp)
+      // What it mirrors of the sky and the snow, the smoother the more: metal in its own colour,
+      // anything else only edge-on; both white where they're seen edge-on.
+      float grazing = 1.0 - max(dot(normal, toEye), 0.0);
+      float fresnel = grazing * grazing * grazing * grazing * grazing;
+      float polish = (1.0 - rough) * (1.0 - rough);
+      vec3 mirror = mix(vec3(0.04 + 0.96 * fresnel), mix(colour, vec3(1.0), fresnel), metal);
+      vec3 seen = skyIn(reflect(-toEye, normal), lit) * mirror * polish * occluded;
+      vec3 shaded = base * (ambient + uSunColor * diffuse + lamp) + seen
                   + mix(vec3(0.04), colour, metal) * (uSunColor * shine);
       float under = sheltered(vPoint);
       if (under > 0.0) {

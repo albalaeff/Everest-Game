@@ -5,11 +5,13 @@ import { Quaternion, Vector3 } from "three";
 export type ToolKind = "axe" | "tool";
 
 /** A tool's shape in its own frame, the spike's point at the origin, the shaft up `+y` and the
- * pick out along `+x`, its teeth curving down: how far up the shaft the hand closes on it, and
- * where the pick's point is, in metres. */
+ * pick out along `+x`, its teeth curving down: how far up the shaft the hand closes on it, where
+ * the pick's point is, and a point down the middle of its blade five centimetres back from that,
+ * the line from it to the point the way the blade goes into the ice, in metres. */
 export interface ToolShape {
   readonly grip: number;
   readonly tip: { readonly x: number; readonly y: number };
+  readonly blade: { readonly x: number; readonly y: number };
 }
 
 /** A tool's place in the climber's own frame (`x` to their right, `y` up, `z` behind them): the
@@ -62,10 +64,13 @@ interface Move {
   readonly ends: ToolPlace;
 }
 
-/** Where a tool's pick is in the ice, in the climber's frame, and whether it bites poorly. */
+/** Where a tool's pick is in the ice, in the climber's frame, whether it bites poorly, and the
+ * way into the ice there, a length of 1: into a face in front of the climber unless it says, as
+ * down into the ground over a face's lip. */
 export interface PickSeen {
   readonly at: Vector3;
   readonly poor: boolean;
+  readonly into?: Vector3;
 }
 
 /**
@@ -289,9 +294,17 @@ export class HandTool {
     this.begin([...HandTool.OUT, HandTool.step("carry")], "hand");
   }
 
-  /** The pick it's coming out of, where it is now, a little moved as the body does. */
-  leaveFrom(at: Vector3): void {
-    this.leaving?.at.copy(at);
+  /** The pick it's coming out of, where it is now, and the way into the ice there, a little
+   * moved and turned as the body does. */
+  leaveFrom(at: Vector3, into?: Vector3): void {
+    const { leaving } = this;
+    if (leaving === null) {
+      return;
+    }
+    leaving.at.copy(at);
+    if (into !== undefined) {
+      leaving.into?.copy(into);
+    }
   }
 
   /** Off the pack into the hand, ready. */
@@ -380,6 +393,24 @@ export class HandTool {
     return into;
   }
 
+  /**
+   * Where it rests in the ice once the climber's weight is on it, its teeth bedded in, in the
+   * climber's frame: at its pick, or at the one it's coming out of with `leaving`, its pose put in
+   * `into`; none with no such pick. Where the ice is cut is found along the blade there, where it
+   * stays while the pick is in.
+   */
+  settled(wall: Vector3, into: ToolPose, leaving = false): ToolPose | null {
+    const pick = leaving ? this.leaving : this.pick;
+    if (pick === null) {
+      return null;
+    }
+    const { SAG } = HandTool;
+    const key = this.planted(wall, pick, SAG.turn, SAG.deeper);
+    into.grip.copy(key.grip);
+    this.turnOf(key, into.turn);
+    return into;
+  }
+
   /** Where it rests with no move: in the ice at its pick, in the hand ready, or on the pack, the
    * hand reaching back to it. */
   private rest(wall: Vector3): Key {
@@ -413,7 +444,7 @@ export class HandTool {
       case "pull": {
         const loose = this.planted(wall, this.leaving, LEVER.turn, -ROCK.out);
         return {
-          grip: loose.grip.clone().addScaledVector(wall, -PULL.back),
+          grip: loose.grip.clone().addScaledVector(this.leaving?.into ?? wall, -PULL.back),
           pitch: loose.pitch + PULL.turn,
           splay: loose.splay,
         };
@@ -438,14 +469,17 @@ export class HandTool {
 
   /** In the ice at a pick: the pick's point a little into the ice, the shaft hanging under its
    * head, out from the ice at the grip, and where the grip is for that; turned `turn` further
-   * about the point, and the point `deeper` further in. */
+   * about the point, and the point `deeper` further in. All of it turned down with the ice: into
+   * a face in front of the climber as it is, into the ground over a face's lip a right angle
+   * further, the shaft lying back over it towards them. */
   private planted(wall: Vector3, at: PickSeen | null, turn: number, deeper = 0): Key {
     const pick = at ?? this.pick ?? HandTool.SOMEWHERE;
-    const pitch = (pick.poor ? HandTool.POOR_HANG : HandTool.HANG) + turn;
+    const into = pick.into ?? wall;
+    const pitch = (pick.poor ? HandTool.POOR_HANG : HandTool.HANG) + HandTool.tilt(into) + turn;
     const key = { grip: new Vector3(), pitch, splay: 0 };
     const tip = pick.at
       .clone()
-      .addScaledVector(wall, (pick.poor ? HandTool.SHALLOW : HandTool.DEEP) + deeper);
+      .addScaledVector(into, (pick.poor ? HandTool.SHALLOW : HandTool.DEEP) + deeper);
     // From the pick's point back down to the grip, in the tool's own frame, turned.
     const { shape } = this;
     const back = new Vector3(shape.tip.x, shape.tip.y - shape.grip, 0).applyQuaternion(
@@ -453,6 +487,13 @@ export class HandTool {
     );
     key.grip.copy(tip).sub(back);
     return key;
+  }
+
+  /** How far the way into the ice at a pick is turned down from straight ahead of the climber,
+   * about their right, in radians: none into a face in front of them, a right angle into the
+   * ground over its lip. */
+  private static tilt(into: Vector3): number {
+    return Math.atan2(-into.y, -into.z);
   }
 
   /** The tool's frame in the climber's for a key: its pick ahead of them and its shaft up, then
@@ -480,7 +521,13 @@ export class HandTool {
 
   /** A pick of its own, apart from the one it was told of, whose point may move on. */
   private static copied(pick: PickSeen | null): PickSeen | null {
-    return pick === null ? null : { at: pick.at.clone(), poor: pick.poor };
+    if (pick === null) {
+      return null;
+    }
+    const { at, poor, into } = pick;
+    return into === undefined
+      ? { at: at.clone(), poor }
+      : { at: at.clone(), poor, into: into.clone() };
   }
 
   /** Out of the ice: levered, rocked loose and pulled back. */

@@ -200,7 +200,9 @@ export class ClimberBody {
   private static readonly HELMET_SNUG = 0.93;
   /** How much wider the goggles' band is made, to go round the helmet rather than the head. */
   private static readonly BAND_WIDER = 1.07;
-  private static readonly STEEL = 0x9ea7b8;
+  /** Steel as a crampon's and an axe's head are made: satin, grey, the sky's blue only in what
+   * it mirrors. */
+  private static readonly STEEL = 0x9a9ea5;
   private static readonly built = new Map<string, Built>();
 
   /** `fit`: the measures of the real head it wears (`HeadModel`), or none: a sculpted one.
@@ -300,7 +302,8 @@ export class ClimberBody {
         gear.piece("axe").map(({ role, geometry }) => {
           const look = looks[role] ?? { colour: ClimberBody.STEEL, kind: "metal" as const };
           const placed = ClimberBody.placed(geometry, ClimberBody.OFF_THE_PACK, look.colour, false);
-          return ClimberBody.unskinned(placed, look.kind);
+          const steel = look.kind === "metal" ? ClimberBody.thickened(placed) : placed;
+          return ClimberBody.unskinned(steel, look.kind);
         }),
       );
     }
@@ -314,11 +317,54 @@ export class ClimberBody {
     ]);
   }
 
+  /** The real axe's pick, as its model has it, is a sheet of steel a millimetre and a half
+   * thick, which seen from the hand is a cut-out: a real one's is four and a half, its edges
+   * rounded. How thick it's made, how far its edges' light is turned round them, and how broad
+   * a plate of steel is to be one, in metres. */
+  private static readonly PICK = { thick: 0.0045, round: 0.8, broad: 0.05 };
+
   /** The axe as the real gear has it, on the pack head down, turned into a tool's own frame: its
    * spike's point, 30 cm up the pack and 9 cm to its right, to the origin, the head up. */
   private static readonly OFF_THE_PACK = new Matrix4()
     .makeTranslation(0.09, 0.3, 0)
     .multiply(new Matrix4().makeRotationX(Math.PI));
+
+  /** A broad plate of the real axe's steel that its model cut thinner than a real one's, as
+   * thick as a real one (`PICK`), the way its sides face turned to match, and the light on its
+   * edges turned round towards the side of the plate each is on, so they read rounded; any
+   * other part as it is. In the tool's own frame, the plate across `z`. */
+  private static thickened(geometry: BufferGeometry): BufferGeometry {
+    const { thick, round, broad } = ClimberBody.PICK;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (box === null) {
+      return geometry;
+    }
+    const half = Math.max(Math.abs(box.min.z), Math.abs(box.max.z));
+    const wide = Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
+    if (half <= 0 || 2 * half >= thick || wide < broad) {
+      return geometry;
+    }
+    const scale = thick / (2 * half);
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const facing = new Vector3();
+    for (let point = 0; point < position.count; point += 1) {
+      const z = position.getZ(point);
+      position.setZ(point, z * scale);
+      facing.set(normal.getX(point), normal.getY(point), normal.getZ(point) / scale).normalize();
+      if (Math.abs(facing.z) < 0.5) {
+        facing.z += Math.sign(z) * round;
+        facing.normalize();
+      }
+      normal.setXYZ(point, facing.x, facing.y, facing.z);
+    }
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
 
   /** A rigid piece's points made ready for the figure's material with no skeleton: of one stuff,
    * and open to the sky all round. */
@@ -1221,7 +1267,8 @@ export class ClimberBody {
       steel: { colour: ClimberBody.STEEL, kind: "metal" },
       plate: { colour: 0xcf8f1d, kind: "plastic" },
       binding: { colour: 0xd8b21f, kind: "plastic" },
-      shaft: { colour: 0x2b3038, kind: "plastic" },
+      // The axe's shaft: aluminium, anodised dark.
+      shaft: { colour: 0x2b3038, kind: "metal" },
       boot: { colour: 0x4a3c30, kind: "leather" },
       bag: { colour: outfit.pack, kind: "cordura" },
       // The real pack's lower and side panels, a shade of its colour as the model's navy is.

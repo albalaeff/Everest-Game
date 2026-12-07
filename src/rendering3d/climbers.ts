@@ -96,6 +96,9 @@ export class Climbers {
   };
   /** Half a boot's length, in metres: how far either way of a boot the ground's slope is found. */
   private static readonly UNDER_A_BOOT = 0.15;
+  /** How far into the ice a pick's way into it is measured, through the trail's bends, in
+   * metres. */
+  private static readonly INTO = 0.1;
 
   readonly group = new Group();
   private readonly drawn: readonly Drawn[];
@@ -698,11 +701,13 @@ export class Climbers {
 
   /** A climber's picks in the ice, the one they hang from first: each where it is in the
    * physics' plane, and in their own frame down the trail's middle, with the way across the ice
-   * there (#344). */
+   * there, and the way into it, into a face or down into the ground over its lip (#344). */
   private picksOf({ figure }: Drawn, view: ClimberView): readonly ToolPick[] {
     if (!view.onIce) {
       return [];
     }
+    const { terrain } = this.world.physics;
+    const height = (x: number): number => terrain.height(x);
     return view.picks.map((plane, index) => {
       const hand = view.pickHands[index] ?? "right";
       const spot = this.trail.place(plane);
@@ -715,7 +720,16 @@ export class Climbers {
       if (across.x < 0) {
         across.negate();
       }
-      return { plane, at, across, hand };
+      const way = ClimberTools.intoIce(height, plane);
+      const deeper = this.trail.place({
+        x: plane.x + way.x * Climbers.INTO,
+        y: plane.y + way.y * Climbers.INTO,
+      });
+      const into = figure.root
+        .worldToLocal(new Vector3(deeper.x, deeper.y, deeper.z))
+        .sub(at)
+        .normalize();
+      return { plane, at, across, into, hand };
     });
   }
 
