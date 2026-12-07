@@ -12,6 +12,8 @@ import type { RescueSettings } from "./rescue-work";
 import type { Rope, Slide } from "./rope";
 import { SectionScale } from "./section-scale";
 import type { SectionAltitude } from "./section-scale";
+import { Snowpack } from "./snowpack";
+import type { Softness, SnowpackSettings } from "./snowpack";
 import { SteepnessCurve } from "./steepness";
 import type { GradientPoint, SteepnessPoint } from "./steepness";
 import type { Point, Terrain, Way } from "./terrain";
@@ -187,6 +189,9 @@ export interface SlopeSettings {
   /** How a hard landing injures, and how a casualty is rescued (#241). */
   readonly injury: InjurySettings;
   readonly rescue: RescueSettings;
+  /** How far a boot sinks into the snow, on the trail and off it, and how much that slows a
+   * walker (#357). */
+  readonly snowpack: SnowpackSettings;
 }
 
 /**
@@ -234,6 +239,9 @@ export class Slope {
   readonly scale: SectionScale;
   /** The ground's faces, too steep to walk, and its dead ends. */
   readonly faces: Faces;
+  /** The snow on it, which a boot sinks into and a walker goes slower through off the trail
+   * (#357). */
+  readonly snowpack: Snowpack;
   /** The rescue lines thrown on it, built or half built, in the order they were begun (#241). */
   readonly lines = new Map<string, RescueLine>();
   /** Whether each rope's first anchor is the one further back along the ground, once asked: the
@@ -250,8 +258,14 @@ export class Slope {
     private readonly ice: readonly AlongStretch[] = [],
     /** The stretches of its faces whose ice is brittle: a pick swung into it bites poorly. */
     private readonly brittle: readonly AlongStretch[] = [],
+    /** The stretches of the ground that are stones, with no snow or ice on them: the moraine's
+     * (#357). */
+    stones: readonly AlongStretch[] = [],
+    /** How soft its snow is now (#357): frozen hard, unless the mountain softens it. */
+    softness: Softness = Snowpack.FROZEN,
   ) {
     this.scale = new SectionScale(terrain, altitude);
+    this.snowpack = new Snowpack(settings.snowpack, softness, [...ice, ...stones]);
     const { walkingCost, steepest, walkingPower, fastestWalk, uphillCostShare } = settings;
     this.walking = new Walking(walkingCost, steepest, walkingPower, fastestWalk, uphillCostShare);
     this.slipChance = new SteepnessCurve(settings.slipChance);

@@ -137,4 +137,27 @@ describe("SlopeFacts: the slope physics' numbers from the knowledge base", () =>
     expect(settings.arrestSpeed).toBe(number("technique.arrest-speed"));
     expect(settings.axeReach).toBe(number("technique.axe-reach"));
   });
+
+  it("sinks a boot by the fitted centimetres in metres, and costs it Pandolf's terrain factor (#357)", () => {
+    const { snowpack } = settings;
+    const trail = range("technique.trail-sink");
+    const untrodden = range("technique.untrodden-sink");
+    /** Pandolf's terrain factor for a footprint `depth` metres deep, in the records' centimetres. */
+    const factor = (depth: number): number =>
+      number("technique.snow-terrain-factor") +
+      number("technique.snow-terrain-factor-depth") * depth * 100;
+
+    expect(snowpack.trodden.hard).toBeCloseTo(trail.min / 100, 12);
+    expect(snowpack.trodden.soft).toBeCloseTo(trail.max / 100, 12);
+    expect(snowpack.untrodden.hard).toBeCloseTo(untrodden.min / 100, 12);
+    expect(snowpack.untrodden.soft).toBeCloseTo(untrodden.max / 100, 12);
+    expect(snowpack.factor).toBe(number("technique.snow-terrain-factor"));
+    expect(snowpack.factor + snowpack.deeper * 0.2).toBeCloseTo(factor(0.2), 12);
+    // A walker off the trail keeps about 19 twentieths of the trail's pace in the night's frost,
+    // and about three quarters of it at the snow's softest.
+    const pace = (trodden: number, untouched: number) =>
+      Math.sqrt(factor(trodden) / factor(untouched));
+    expect(pace(trail.min / 100, untrodden.min / 100)).toBeCloseTo(0.95, 1);
+    expect(pace(trail.max / 100, untrodden.max / 100)).toBeCloseTo(0.75, 1);
+  });
 });

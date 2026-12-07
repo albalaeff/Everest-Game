@@ -8,6 +8,7 @@ export type { LogPage, LoggedStretch } from "./logbook";
 export { SectionScale } from "./section-scale";
 export type { SectionAltitude } from "./section-scale";
 export { SlopePhysics } from "./slope-physics";
+export { Snowpack } from "./snowpack";
 export type {
   AidDue,
   AidSeconds,
@@ -23,9 +24,12 @@ export type {
   RescueLineView,
   RescueSettings,
   RopeLayout,
+  SinkDepths,
   SlopeLayout,
   SlopeSettings,
   SnowLayout,
+  SnowpackSettings,
+  Softness,
 } from "./slope-physics";
 export type { GradientPoint, SteepnessPoint } from "./steepness";
 export { Terrain } from "./terrain";
