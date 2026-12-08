@@ -371,6 +371,13 @@ CI also scans for what mustn't be in the repository:
   Run workflow runs it now. The game's audit fails on any advisory in what ships to players
   (`npm audit --omit=dev`), but only on a high or critical one in the build and test tools
   (`--audit-level=high`): a moderate one there waits for the fix to reach them.
+  Dependabot (`.github/dependabot.yml`) brings the fixes and the new releases: every Monday a PR
+  for each group, the game's tools, what ships to players, three.js alone, the scripts' Python
+  and the workflows' actions, of releases a week old at least; and, as soon as an advisory has
+  a fix, a PR with every fix for it (Repository settings below). Its PRs are others' to
+  `status`, so no agent takes them up: CI's job `dependabot` merges each once the rest has
+  passed, and starts main's run, which publishes it. One that bumps the workflows' actions waits
+  for a person: the workflow's own token may not change a workflow.
 
 ### When CI fails
 
@@ -417,6 +424,7 @@ Set once on GitHub, by the owner:
 - **Default branch `main`**, the only long-lived one (#300), so a merged PR's `Closes #n` closes the issue and the scripts' `status` reads the right thing.
 - **Ruleset:** "main": it changes only through a PR with the `checks` job green, by squash, no force pushes or deletions.
 - **Automatically delete head branches:** Settings → General → Pull Requests, so GitHub deletes a merged PR's branch, as [docs/workflow.md](docs/workflow.md) expects; without it, every merged branch stays on GitHub. `scripts/check_setup.py` says when it's off.
+- **Dependabot alerts and security updates:** Settings → Advanced Security → Dependabot: *Enable* both, so an advisory in a lock file opens a PR with its fix at once (Tests → Vulnerable dependencies above). The weekly version updates need nothing here: `.github/dependabot.yml` turns them on.
 - **GitHub Pages:** Settings → Pages → Source: *GitHub Actions*, for the game, and the environment `github-pages` taking deploys from `main` (Settings → Environments). Without them the job `preview` fails, on `main` only.
 - **Labels:** `scripts/setup.sh` makes `model:*`, `effort:*`, `priority:*` and `compact:*`; `claude:<login>` for each developer (hand an issue to their Claude); `postponed`. The `waiting:<login>` labels are made by the scripts.
 - **Secrets** (Settings → Secrets and variables → Actions): `PROJECT_TOKEN`, the board's owner's classic token with only the `project` scope, for `board.yml` (a fine-grained token can't reach a project a user owns: [github.com/settings/tokens/new?scopes=project](https://github.com/settings/tokens/new?scopes=project&description=Everest%20board) fills it in); `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the room server ([docs/production.md](docs/production.md)).

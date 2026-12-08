@@ -1,0 +1,73 @@
+# Dependabot keeps the dependencies current (README → Tests → Vulnerable dependencies): every
+# Monday one PR per group below, and, once the owner has turned on Dependabot alerts and security
+# updates (README → Repository settings), a PR as soon as an advisory has a fix. A new release
+# waits a week before it's offered (`cooldown`), so a hijacked release taken down within days never
+# reaches a lock file; a security fix doesn't wait. An update no group takes, such as a new major
+# version of a tool, comes in a PR of its own. Each PR merges itself once CI is green (ci.yml →
+# dependabot), so a group is what one red PR holds up.
+version: 2
+
+updates:
+  # The game: package.json and package-lock.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    cooldown:
+      default-days: 7
+    groups:
+      # three.js and its types move together, in a PR of their own: a release of three changes
+      # its API, and one the game isn't ready for holds up nothing else.
+      three:
+        patterns: ["three", "@types/three"]
+      # What ships to players (`dependencies`).
+      game:
+        dependency-type: production
+        update-types: [minor, patch]
+      # The build, check and test tools (`devDependencies`).
+      game-tools:
+        dependency-type: development
+        update-types: [minor, patch]
+      # Every fix for an advisory, in one PR.
+      game-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # TypeScript stays on 6.0: typescript-eslint refuses 7 (README → Tests).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # The types of the Node the game is built and tested on (.nvmrc).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The workflow's scripts: pyproject.toml and uv.lock.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    cooldown:
+      default-days: 7
+    groups:
+      scripts:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      scripts-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # The actions the workflows in .github/workflows use.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
