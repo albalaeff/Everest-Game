@@ -116,9 +116,11 @@ export class HandTool {
     pitch: 0.35,
     splay: 0.18,
   };
-  /** Cocked to swing: the hand up over the shoulder, the head dropped back behind the neck. */
+  /** Cocked to swing: the hand up over the shoulder and just outside it, so in the climber's own
+   * view the sleeve stays at the side as the tool comes over (#372), the head dropped back behind
+   * the neck. */
   private static readonly COCKED = {
-    grip: { x: 0.15, y: 1.8, z: 0.06 },
+    grip: { x: 0.24, y: 1.8, z: 0.1 },
     pitch: -1.95,
     splay: 0.05,
   };
