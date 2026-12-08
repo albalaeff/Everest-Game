@@ -592,6 +592,12 @@ export class GamePage {
         ? null
         : new GodPanel(window, texts.god, god, camera, sherpa === null ? null : voice.name);
     godPanel?.appendTo(this.elements.find("header"));
+    // Put somewhere by the god mode, the player looks up the route there (#366).
+    if (icefall !== null) {
+      god?.whenPut(() => {
+        icefall.faceTheRoute();
+      });
+    }
     // The god mode's flight over the 3D picture (#330).
     const flight =
       god === null || icefall === null
