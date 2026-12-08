@@ -200,6 +200,13 @@ export class ClimberFigure {
     wrist.copy(this.rig.places[side === 0 ? BONES.handL : BONES.handR] ?? wrist);
   }
 
+  /** Where a shoulder is, in the figure's own frame: the arm reaches from it. 0 the left, 1 the
+   * right. Call after `pose`. */
+  shoulder(side: 0 | 1, into: Vector3): Vector3 {
+    const { BONES } = ClimberRig;
+    return into.copy(this.rig.places[side === 0 ? BONES.upperArmL : BONES.upperArmR] ?? into);
+  }
+
   /** A hand of the figure's own hidden, shrunk into its wrist, while another is drawn in its
    * place, the scanned glove closed round a tool's shaft; or shown again. 0 the left, 1 the
    * right. */
