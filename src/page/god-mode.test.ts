@@ -104,6 +104,18 @@ describe("GodMode: the teleport", () => {
     expect(store.stored.length).toBeGreaterThan(0);
   });
 
+  it("tells the picture each time it puts the player somewhere, and not when it puts Pemba", () => {
+    const { god, sherpa } = aClimb();
+    const put: number[] = [];
+    god.whenPut((along) => put.push(along));
+
+    god.teleport("ladder:big-crevasse");
+    god.teleport(22);
+    god.teleport(120, sherpa);
+
+    expect(put).toEqual([318.75, 22]);
+  });
+
   it("stands them at a ladder's nearer end when sent under its span, at a step of ice's foot or top, and at the ground's ends past them", () => {
     const { god, rules } = aClimb();
     const [face] = rules.physics.bareFaces;

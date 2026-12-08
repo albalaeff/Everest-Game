@@ -45,7 +45,7 @@ export class SeracField {
   private static readonly FINE = [6, 9, 6] as const;
   private static readonly COARSE = [3, 4, 3] as const;
   /** The grid the towers are scattered on, in metres, one at most to a square. */
-  private static readonly GRID = 7;
+  private static readonly GRID = 6;
   /** How far from the trail a tower is still drawn in full, and how long a stretch of the
    * valley shares a mesh, in metres. */
   private static readonly NEAR = 70;
@@ -57,6 +57,25 @@ export class SeracField {
   /** A tower this tall has blocks fallen from it lying round its foot, in metres; and how big
    * the biggest of them is beside it. */
   private static readonly SHEDS = { from: 3.5, share: 0.3 };
+  /** How far inside the ice's edge the outermost towers stand, in metres; and how much of a
+   * tower's half-width stands clear of the glacier's own crevasses: the rest may overhang one. */
+  private static readonly INSIDE = 8;
+  private static readonly FOOTING = 0.3;
+  /** Where a tower whose own spot is over a crevasse may stand instead, up or down the valley,
+   * in half-widths of it, the nearest first. */
+  private static readonly SHIFTS = [0, 0.8, 1.6] as const;
+  /** A tower stands among its like: where the part's tallest are no less than this share of
+   * its own square's. */
+  private static readonly AMONG = 0.8;
+  /** The rows the towers stand in (#366): how tall a part's towers must be for some of them to
+   * stand in rows, and for all; how far up the flow from a slab's lower edge a row stands, and
+   * from where the slab's top is clear, in metres; how likely a tower is along a row and behind
+   * it, against anywhere in the Popcorn; and how far askew of its row a tower stands, in
+   * radians. */
+  private static readonly ROWS = {
+    ...{ from: 7, all: 12, lip: 2.5, clear: 7 },
+    ...{ along: 4.5, behind: 0.12, askew: 0.8 },
+  };
 
   readonly group = new Group();
   readonly triangles: number;
@@ -115,20 +134,31 @@ export class SeracField {
   /** Where the towers stand: one square of the grid at a time, by the level's seed. */
   static stand(shape: GlacierShape, seed: number): readonly Serac[] {
     const noise = new FieldNoise(seed + 77);
-    const { GRID, NEAR, CLEAR } = SeracField;
+    const { GRID, NEAR, CLEAR, ROWS } = SeracField;
     const [firstRow] = shape.rows;
     const from = (firstRow?.x ?? 0) + 20;
     const to = (shape.rows.at(-1)?.x ?? 0) - 20;
     const seracs: Serac[] = [];
-    const wide = GlacierShape.HALF_WIDTH - 40;
+    const wide = GlacierShape.HALF_WIDTH;
     for (let row = Math.floor(from / GRID); row * GRID < to; row += 1) {
       for (let column = Math.floor(-wide / GRID); column * GRID < wide; column += 1) {
-        const upValley = (row + 0.15 + 0.7 * noise.corner(column, row, 1)) * GRID;
+        const square = (row + 0.15 + 0.7 * noise.corner(column, row, 1)) * GRID;
         const x = (column + 0.15 + 0.7 * noise.corner(column, row, 2)) * GRID;
-        const tallest = shape.towers(upValley);
-        const patch = noise.fractal(x / 60, upValley / 60, 2, 3);
-        const chance = Math.min(tallest / 9, 1) * (0.1 + 1.2 * patch);
-        if (tallest < 0.5 || noise.corner(column, row, 4) > chance) {
+        const tallest = shape.towers(square);
+        if (tallest < 0.5 || shape.valley.outside(x, square) > -SeracField.INSIDE) {
+          continue;
+        }
+        // Where the ice breaks into slabs, its towers stand in rows along the slabs' lower
+        // edges, where they break off, the treads behind them clear; the Popcorn's small
+        // blocks lie anywhere.
+        const rows = FieldNoise.smooth(ROWS.from, ROWS.all, tallest);
+        const lip = 1 - FieldNoise.smooth(ROWS.lip, ROWS.clear, shape.slabAt(x, -square).below);
+        const patch = noise.fractal(x / 60, square / 60, 2, 3);
+        const chance =
+          Math.min(tallest / 9, 1) *
+          (0.1 + 1.2 * patch + 0.5 * rows) *
+          (1 - rows + rows * (ROWS.behind + ROWS.along * lip));
+        if (noise.corner(column, row, 4) > chance) {
           continue;
         }
         const share = noise.corner(column, row, 5);
@@ -138,17 +168,31 @@ export class SeracField {
           GRID * 1.7,
         );
         const depth = width * (0.7 + 0.6 * noise.corner(column, row, 7));
-        const reach = Math.abs(x - shape.asideOf(upValley));
         const half = Math.max(width, depth) * 0.6;
-        if (reach < half + CLEAR || shape.crevassed(x, -upValley, half)) {
+        // A tower stands at the lip of the glacier's own crevasse, not in it: where its square
+        // has a crevasse under it, the tower stands a little up or down the valley, on the
+        // slab beside.
+        const stands = (at: number): boolean =>
+          shape.towers(at) >= tallest * SeracField.AMONG &&
+          shape.valley.outside(x, at) <= -SeracField.INSIDE &&
+          Math.abs(x - shape.asideOf(at)) >= half + CLEAR &&
+          !shape.crossed(x, -at, half) &&
+          !shape.open(x, -at, half * SeracField.FOOTING);
+        const upValley = SeracField.SHIFTS.map((shift) => square + shift * half).find(stands);
+        if (upValley === undefined) {
           continue;
         }
+        const reach = Math.abs(x - shape.asideOf(upValley));
+        const lowest = (dx: number, dz: number): number => {
+          const ground = shape.floor(x + dx, dz - upValley);
+          return ground.y + ground.depth;
+        };
         const foot = Math.min(
-          shape.floor(x, -upValley).y,
-          shape.floor(x + half, -upValley).y,
-          shape.floor(x - half, -upValley).y,
-          shape.floor(x, -upValley + half).y,
-          shape.floor(x, -upValley - half).y,
+          lowest(0, 0),
+          lowest(half, 0),
+          lowest(-half, 0),
+          lowest(0, half),
+          lowest(0, -half),
         );
         seracs.push({
           x,
@@ -157,7 +201,12 @@ export class SeracField {
           width,
           height: height * 1.12,
           depth,
-          turn: noise.corner(column, row, 8) * Math.PI * 2,
+          // A tower in a row stands along the break it came off, either face to the valley.
+          turn:
+            noise.corner(column, row, 8) * Math.PI * 2 * (1 - rows) +
+            rows *
+              ((noise.corner(column, row, 8) - 0.5) * ROWS.askew +
+                Math.round(noise.corner(column, row, 11)) * Math.PI),
           lean: (noise.corner(column, row, 9) - 0.5) * 0.24,
           shape: Math.floor(noise.corner(column, row, 10) * SeracField.SHAPES),
           near: reach < NEAR,
@@ -178,7 +227,9 @@ export class SeracField {
           );
           if (
             Math.abs(blockX - shape.asideOf(blockUp)) < size + CLEAR ||
-            shape.crevassed(blockX, -blockUp, size)
+            shape.valley.outside(blockX, blockUp) > -size ||
+            shape.crossed(blockX, -blockUp, size) ||
+            shape.open(blockX, -blockUp, 0)
           ) {
             continue;
           }
@@ -226,14 +277,16 @@ export class SeracField {
     box.deleteAttribute("normal");
     const geometry = mergeVertices(box, 1e-4);
     const position = geometry.getAttribute("position");
-    const kind = Math.floor(noise.corner(40, 0) * 3);
+    // Two in five stand as blocks, two as fins, and one as a leaning tower.
+    const kind = [0, 2, 0, 2, 1][Math.floor(noise.corner(40, 0) * 5)] ?? 0;
     const planes: { normal: Vector3; far: number }[] = [];
     for (let cut = 0; cut < 11; cut += 1) {
       const round = noise.corner(cut, 0) * Math.PI * 2;
+      // A block's and a fin's fractures are all near upright; a tower's lean a few of them in.
       const tip =
-        noise.corner(cut, 1) < 0.7
-          ? (noise.corner(cut, 2) - 0.5) * 0.4
-          : (noise.corner(cut, 2) - 0.15) * 1.2;
+        kind !== 1 || noise.corner(cut, 1) < 0.7
+          ? (noise.corner(cut, 2) - 0.5) * 0.3
+          : (noise.corner(cut, 2) - 0.15) * 1.1;
       const normal = new Vector3(
         Math.cos(round) * Math.cos(tip),
         Math.sin(tip),
@@ -243,8 +296,9 @@ export class SeracField {
       const least = Math.max(normal.y, 0) * 0.5;
       planes.push({ normal, far: least + (whole - least) * (0.5 + 0.46 * noise.corner(cut, 3)) });
     }
-    // A broken top: two slants that meet in a ridge, or one alone; a block's is nearly level.
-    const slant = kind === 0 ? 0.35 : 1.3;
+    // A broken top: two slants that meet in a ridge, or one alone, lying back enough for the
+    // snow to stay on it; a block's is nearly level.
+    const slant = kind === 0 ? 0.3 : 0.75;
     for (const side of [0, 1]) {
       const top = new Vector3(
         (noise.corner(20 + side, 0) - 0.5) * slant,
@@ -254,7 +308,7 @@ export class SeracField {
       planes.push({ normal: top, far: (0.72 + 0.26 * noise.corner(20 + side, 2)) * top.y });
     }
     const taper =
-      kind === 1 ? 0.5 + 0.3 * noise.corner(30, 0) : 0.3 * Math.pow(noise.corner(30, 0), 2);
+      kind === 1 ? 0.3 + 0.2 * noise.corner(30, 0) : 0.22 * Math.pow(noise.corner(30, 0), 2);
     const thin = kind === 2 ? 0.4 + 0.2 * noise.corner(30, 3) : 1;
     const shearX = (noise.corner(30, 1) - 0.5) * 0.36;
     const shearZ = (noise.corner(30, 2) - 0.5) * 0.36;
@@ -289,8 +343,9 @@ export class SeracField {
       const notch =
         melt * Math.max(facing, 0) * Math.exp(-(((height - 0.16) / 0.11) ** 2)) +
         0.05 * Math.exp(-(((height - 0.1) / 0.1) ** 2));
+      // Runnels down its walls, where the meltwater has run: the lumps are drawn out upright.
       const big =
-        noise.fractal(point.x * 1.4 + point.y * 0.9, point.z * 1.4 - point.y * 0.6, 2, 30) - 0.5;
+        noise.fractal(point.x * 2.6 + point.y * 0.35, point.z * 2.6 - point.y * 0.25, 2, 30) - 0.5;
       const small =
         noise.fractal(point.x * 4.5 + point.y * 2, point.z * 4.5 + point.y * 3, 2, 32) - 0.5;
       const push = (big * 0.22 + small * 0.06) * Math.min(height * 5, 1) - notch;
@@ -303,6 +358,7 @@ export class SeracField {
     const points = creased.getAttribute("position");
     creased.setAttribute("aDepth", new BufferAttribute(new Float32Array(points.count), 1));
     creased.setAttribute("aKind", new BufferAttribute(new Float32Array(points.count), 1));
+    creased.setAttribute("aStone", new BufferAttribute(new Float32Array(points.count), 1));
     // A tower's foot stands among its neighbours and in its own shade: less of the sky there.
     const open = new Float32Array(points.count);
     for (let index = 0; index < points.count; index += 1) {

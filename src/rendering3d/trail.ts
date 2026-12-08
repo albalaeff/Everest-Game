@@ -18,14 +18,17 @@ export interface Spot {
  */
 export class Trail {
   /** The bends: how long each is in metres along the valley, how far it swings the trail, and
-   * where in its swing it starts. A long lazy one and a shorter one on it, so the trail never
-   * turns more than 25° off the valley's line, as a fixed line doesn't. */
+   * where in its swing it starts. A long one that takes the route out towards the West Shoulder
+   * low in the Icefall, back across the glacier's middle through the maze and out again under
+   * the Upper Icefall, as the Icefall Doctors' line wanders from one side to the other for the
+   * easiest ground (#366), and a shorter one on it; the trail never turns more than 25° off the
+   * valley's line, as a fixed line doesn't. */
   private static readonly BENDS = [
-    { length: 96, swing: 3.8, start: 0.7 },
-    { length: 41, swing: 1.2, start: 2.3 },
+    { length: 210, swing: 10, start: 3.1 },
+    { length: 47, swing: 1.1, start: 2.3 },
   ];
   /** How far from a camp's end the bends are at their full swing: the camps lie straight. */
-  private static readonly EASE_IN = 30;
+  private static readonly EASE_IN = 40;
 
   constructor(
     /** How far across the physics' plane the route runs, in metres. */
