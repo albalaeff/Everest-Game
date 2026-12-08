@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { RopeGround } from "./rope-ground";
+import type { LipTouch } from "./rope-ground";
 import { RopeStrand } from "./rope-strand";
 import { RopeWorld } from "./rope-world";
 import { SoftRope } from "./soft-rope";
@@ -251,13 +252,115 @@ describe("SoftRope", () => {
     expect(most).toBeLessThan(0.004);
     run(world, 2);
     expect(rope.asleep).toBe(true);
-    // Over the lip, not through it: the rope as it's drawn out of the ice all along.
+    // Up the face and over the lip, not through them: the rope as it's drawn out of the ice. On
+    // the snow at the foot, where its slack turns up the face, the curve drawn through its points
+    // can dip into the snow by as much as the rope is thick, with some slack, as it could before
+    // #391: there its own points are on the snow.
     const out = new Vector3();
     const drawn: Vector3[] = [];
     const count = RopeStrand.smoothed(rope.points, rope.count, 4, drawn, rope.bentAt);
     for (const { y, z } of drawn.slice(0, count)) {
-      expect(lip.above(y, z, out)).toBeGreaterThan(-0.005);
+      if (y > 0.05) {
+        expect(lip.above(y, z, out)).toBeGreaterThan(-0.005);
+      }
     }
+    for (let index = 0; index < rope.count; index += 1) {
+      const y = rope.points[3 * index + 1] ?? 0;
+      const z = rope.points[3 * index + 2] ?? 0;
+      expect(lip.above(y, z, out)).toBeGreaterThan(0.004);
+    }
+  });
+
+  it("tied in at the foot of a face, hangs up it and over its lip, never flung off (#391)", () => {
+    const world = RopeWorld.open();
+    // Flat to 4 m up the route, a face 5 m up, flat above it: the Maze's serac wall.
+    const ground = new RopeGround([
+      [-5, 0],
+      [4, 0],
+      [4, 5],
+      [14, 5],
+    ]);
+    world.ground(ground);
+    // Its lower anchor in the corner at the face's foot, a hair into the ice, as the physics'
+    // rope has it there; up the face, over the lip and on to its anchor on top, 6.5 m in all.
+    const from = { x: 10, y: 0, z: -4.005 };
+    const to = { x: 10, y: 5.005, z: -5 };
+    const rope = world.rope({
+      ...line(from, to, 6.5),
+      laid: [from, { x: 10, y: 5.005, z: -3.995 }, to],
+      spacing: 0.24,
+      bend: 0,
+      damping: 1,
+    });
+    world.rest(2.5);
+    const reach = (): number => {
+      let worst = 0;
+      const at = new Vector3();
+      for (let index = 0; index < rope.count; index += 1) {
+        at.set(
+          rope.points[3 * index] ?? 0,
+          rope.points[3 * index + 1] ?? 0,
+          rope.points[3 * index + 2] ?? 0,
+        );
+        const param = index * rope.spacing;
+        worst = Math.max(
+          worst,
+          at.distanceTo(new Vector3(from.x, from.y, from.z)) - param,
+          at.distanceTo(new Vector3(to.x, to.y, to.z)) - (rope.length - param),
+        );
+      }
+      return worst;
+    };
+    // No point of it further from either anchor than the rope between them reaches.
+    expect(reach()).toBeLessThan(0.02);
+    let worst = 0;
+    run(world, 3, () => {
+      worst = Math.max(worst, reach());
+    });
+    expect(worst).toBeLessThan(0.02);
+    // Its slack lies at the foot of the face, and the rest goes up it, near it.
+    const middle = rope.point(3.25, new Vector3());
+    expect(middle.z).toBeGreaterThan(-4.05);
+    expect(middle.z).toBeLessThan(-3.6);
+    expect(rope.mends).toBe(0);
+  });
+
+  it("laid back where it lay whole, still, if its steps ever tear it, never drawn torn", () => {
+    /** Ground whose every lip is 10 m above whatever piece asks: steps gone wrong. */
+    class Torn extends RopeGround {
+      override lip(
+        ay: number,
+        az: number,
+        by: number,
+        bz: number,
+        radius: number,
+        touch: LipTouch,
+      ): boolean {
+        touch.lift = 10;
+        touch.share = 0.5;
+        touch.y = (ay + by) / 2 + 10 + radius;
+        touch.z = (az + bz) / 2;
+        touch.out.set(0, 1, 0);
+        return true;
+      }
+    }
+    const world = RopeWorld.open();
+    world.ground(
+      new Torn([
+        [-5, 0],
+        [30, 0],
+      ]),
+    );
+    const rope = world.rope({ ...line({ x: 0, y: 0.01, z: 0 }, { x: 0, y: 0.01, z: -6 }, 6.6) });
+    const laid = rope.points.slice();
+    run(world, 1);
+    expect(rope.mends).toBeGreaterThan(0);
+    // Where it was laid, every point of it, and none of it anywhere else.
+    let most = 0;
+    for (let index = 0; index < laid.length; index += 1) {
+      most = Math.max(most, Math.abs((rope.points[index] ?? 0) - (laid[index] ?? 0)));
+    }
+    expect(most).toBeLessThan(1e-6);
   });
 
   it("finds how far along it a point of the world is nearest", () => {

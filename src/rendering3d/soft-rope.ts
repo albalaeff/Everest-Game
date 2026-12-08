@@ -143,6 +143,10 @@ export class SoftRope {
   private static readonly GRAVITY = 9.81;
   /** The most holds a rope takes at once. */
   private static readonly MOST_HOLDS = 12;
+  /** How much longer than its length a piece of it may be after a frame, in metres, before the
+   * rope is taken for torn: no pull it can take stretches a piece so far, and only steps gone
+   * wrong leave one so, its points flung across the glacier (#391). */
+  private static readonly TORN = 1;
 
   /** How many points it has, and how far apart, in metres, along it. */
   readonly count: number;
@@ -198,6 +202,10 @@ export class SoftRope {
   private dozing = false;
   private quiet = 0;
   private readonly lying: Float32Array;
+  /** Where its points were after the last frame it lay whole, and how many times it's been found
+   * torn and laid back there (`TORN`). */
+  private readonly whole: Float64Array;
+  private mended = 0;
   private stirred = false;
   private readonly out = new Vector3();
   private readonly scratch = new Vector3();
@@ -224,6 +232,7 @@ export class SoftRope {
       this.giving[this.count - 1] = 0;
     }
     this.lying = this.points.slice();
+    this.whole = Float64Array.from(this.points);
     const capacity = this.count + SoftRope.MOST_HOLDS;
     this.chain = new Float64Array(capacity * 3);
     this.chainGiving = new Float64Array(capacity);
@@ -253,6 +262,12 @@ export class SoftRope {
 
   get live(): boolean {
     return this.enabled;
+  }
+
+  /** How many times it's been found torn after a frame and laid back where it last lay whole
+   * (`TORN`): never, while its steps are sound. */
+  get mends(): number {
+    return this.mended;
   }
 
   /** Where an end is held this frame, a cowstail's at the harness or at its device. */
@@ -375,6 +390,10 @@ export class SoftRope {
     for (let time = each; time <= seconds + 1e-9; time += each) {
       this.step(each, 1, ground, slowing);
     }
+    if (this.torn()) {
+      this.mend();
+    }
+    this.whole.set(this.now);
     this.points.set(this.now);
     this.lying.set(this.points);
     this.quiet = 0;
@@ -1164,6 +1183,10 @@ export class SoftRope {
    * still long enough with nothing stirring it, it dozes. */
   private settle(seconds: number): void {
     const { points, lying } = this;
+    if (this.torn()) {
+      this.mend();
+    }
+    this.whole.set(this.now);
     points.set(this.now);
     let moved = 0;
     for (let index = 0; index < points.length; index += 1) {
@@ -1179,6 +1202,34 @@ export class SoftRope {
       this.dozing = true;
       this.ways.fill(0);
     }
+  }
+
+  /** Whether a piece of it is further from its length than any pull takes it (`TORN`), or lost
+   * altogether: its steps gone wrong. */
+  private torn(): boolean {
+    const { now, count } = this;
+    const most = (this.spacing + SoftRope.TORN) ** 2;
+    for (let point = 1; point < count; point += 1) {
+      const p = 3 * point;
+      const far =
+        ((now[p] ?? 0) - (now[p - 3] ?? 0)) ** 2 +
+        ((now[p + 1] ?? 0) - (now[p - 2] ?? 0)) ** 2 +
+        ((now[p + 2] ?? 0) - (now[p - 1] ?? 0)) ** 2;
+      if (!(far <= most)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Torn, it's laid back where it last lay whole, still, nothing put into its chain: so a step
+   * gone wrong is a frame of a rope held still, never a rope drawn across the glacier. */
+  private mend(): void {
+    this.now.set(this.whole);
+    this.was.set(this.whole);
+    this.ways.fill(0);
+    this.noded = 0;
+    this.mended += 1;
   }
 
   /** The frame's holds and weights done with: each hold kept as the next frame's start. */
@@ -1346,6 +1397,7 @@ export class SoftRope {
     }
     this.was.set(now);
     this.ways.fill(0);
+    this.whole.set(now);
     points.set(now);
     this.lying.set(points);
     this.lastEnds[0].copy(ends[0]);
