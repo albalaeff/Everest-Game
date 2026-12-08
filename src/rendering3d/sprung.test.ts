@@ -44,4 +44,20 @@ describe("Sprung", () => {
     expect(spring.lag).toBeCloseTo(0.25, 9);
     expect(wanted - spring.value).toBeCloseTo(0.5 * spring.lag, 2);
   });
+
+  it("is put somewhere at once, still, and sets off from there as from rest (#373)", () => {
+    const spring = new Sprung(10);
+    for (let frame = 0; frame < 20; frame += 1) {
+      spring.go(1, 1 / 60);
+    }
+    spring.put(0.25);
+    expect(spring.value).toBe(0.25);
+    // Still: it stays where it's put while that's where it's wanted.
+    expect(spring.go(0.25, 1 / 60)).toBe(0.25);
+    const fresh = new Sprung(10);
+    fresh.put(0.25);
+    fresh.go(0.25, 1 / 60);
+    // And goes on from there as one that was there all along.
+    expect(spring.go(0, 1 / 60)).toBeCloseTo(fresh.go(0, 1 / 60), 12);
+  });
 });
