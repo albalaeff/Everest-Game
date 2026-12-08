@@ -23,6 +23,12 @@ export class Sprung {
     return 2 / this.quick;
   }
 
+  /** Puts it at `value` at once, still: where a body is put somewhere, not moved there (#373). */
+  put(value: number): void {
+    this.at = value;
+    this.speed = 0;
+  }
+
   /** Goes `seconds` after `wanted`, and says where it got to. */
   go(wanted: number, seconds: number): number {
     const { quick } = this;

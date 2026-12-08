@@ -120,11 +120,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -154,5 +149,19 @@ jobs:
         with:
           path: dist
 
+  pages:
+    # The page built by `preview`, published in a job of its own: GitHub lists a job's artifact
+    # for the next job, while `deploy-pages` in the job that uploaded it found none twice on
+    # 2026-12-08 ("No artifacts named github-pages"), and main stayed unpublished (#371).
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

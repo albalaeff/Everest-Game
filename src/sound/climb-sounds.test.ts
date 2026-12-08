@@ -88,7 +88,6 @@ describe("What the player hears of the climb in 3D (#371)", () => {
       wind: 1,
       storm: 1,
       ice: 1,
-      points: 1,
       strike: 1,
       clip: 1,
       "breath-out": 1,
