@@ -1,6 +1,7 @@
 import {
   DataTexture,
   Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -8,13 +9,13 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import type { InstancedMesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import type { Blade } from "./climber-tools";
 import { IceStrikes, StrikeKick } from "./ice-strikes";
 import type { IceFall } from "./ice-strikes";
 import { SceneLight } from "./scene-light";
+import { instanceOf } from "./testing/instances";
 
 /** A face of ice leaning back a little from the climber, who faces it looking along `-z`, its
  * surface through the origin; and the way out of it. */
@@ -63,7 +64,7 @@ function strikes(
     if (mesh === undefined) {
       throw new Error(`No ${name} drawn`);
     }
-    return mesh as InstancedMesh;
+    return instanceOf(mesh, InstancedMesh);
   };
   return {
     strikes: made,
