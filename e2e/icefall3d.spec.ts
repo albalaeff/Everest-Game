@@ -256,14 +256,17 @@ test.describe("the Icefall in 3D", () => {
     await expect.poll(async () => (await seen(page, "player"))?.x ?? 0, WALKING).toBe(CRUX.x);
     await page.keyboard.up("KeyW");
 
-    // The ring where a pick would go: sound ice in reach, the band of brittle ice above it and
-    // full stretch poorly, and higher still, out of reach.
+    // The ring where a pick would go, as high up the ice as they look (#372): sound ice in reach
+    // looking up it, the band of brittle ice above it and full stretch poorly craning right up,
+    // and none looking away from the ice.
     await lookUp(page, 0.3);
     await expect(slope).toHaveAttribute("data-mark", "sound", DRAWN);
-    await lookUp(page, 0.65);
+    await lookUp(page, 1);
     await expect(slope).toHaveAttribute("data-mark", "poor", DRAWN);
-    await lookUp(page, 1.1);
-    await expect(slope).toHaveAttribute("data-mark", "out", DRAWN);
+    const [atTheIce = 0] = ((await drawn(page)).facing ?? "0 0").split(" ").map(Number);
+    await page.evaluate((yaw) => window.everest.look?.(yaw, 0.3), atTheIce + Math.PI / 2);
+    await expect(slope).toHaveAttribute("data-mark", "none", DRAWN);
+    await page.evaluate((yaw) => window.everest.look?.(yaw, 0), atTheIce);
 
     // The right button swings the right hand's tool where they look, and the left the left
     // hand's, the right's staying in the ice.

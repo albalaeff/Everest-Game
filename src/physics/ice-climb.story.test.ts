@@ -148,8 +148,86 @@ describe("A wall of ice, on the tools", () => {
     const onIt = climb.physics.climber("anna");
 
     expect(stopped).toMatchObject({ x: 20, y: 0, onIce: false, falling: false });
-    expect(onIt).toMatchObject({ x: 20, y: 0, onIce: true, falling: false, pickPoor: false });
+    expect(onIt).toMatchObject({ x: 20, onIce: true, falling: false, pickPoor: false });
+    // On the pick from the step it went in: her feet only just leaving the ground under it.
+    expect(onIt.y).toBeLessThan(0.05);
     expect(onIt.picks).toEqual([{ x: 20, y: 2 }]);
+  });
+
+  it("steps them up under a pick that bites soundly on their own, until they hang from it on a bent arm, and a key takes them on to the lock-off (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(5), [swing("anna", 20, 2)]);
+    const hanging = climb.physics.climber("anna");
+    climb.play(steps(5), [walk("anna", "up")]);
+    const lockedOff = climb.physics.climber("anna");
+
+    // 1.6 m under the pick, and then 1.4.
+    expect(hanging).toMatchObject({ onIce: true, x: 20, falling: false });
+    expect(hanging.y).toBeCloseTo(0.4, 9);
+    expect(lockedOff.y).toBeCloseTo(0.6, 9);
+  });
+
+  it("steps them up under a pick only once it has bitten, the swing's half a second on (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(CALM.iceClimb.swing), [swing("anna", 20, 2)]);
+    const swinging = climb.physics.climber("anna");
+    climb.play(steps(0.2));
+    const stepping = climb.physics.climber("anna");
+
+    expect(swinging).toMatchObject({ onIce: true, y: 0 });
+    expect(stepping.y).toBeGreaterThan(0.05);
+    expect(stepping.y).toBeLessThan(0.4);
+  });
+
+  it("leaves them where they are on a pick that bites poorly, to swing again or move on it as they choose (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(5), [swing("anna", 20, 2.15)]);
+    const onAPoorPick = climb.physics.climber("anna");
+    climb.play(steps(5), [swing("anna", 20, 1.9)]);
+    const onASoundOne = climb.physics.climber("anna");
+
+    expect(onAPoorPick).toMatchObject({ onIce: true, pickPoor: true, y: 0 });
+    expect(onASoundOne).toMatchObject({ onIce: true, pickPoor: false });
+    expect(onASoundOne.y).toBeCloseTo(0.3, 9);
+  });
+
+  it("stops the step up at a key that points down, which takes them down the face", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(5), [swing("anna", 20, 2), walk("anna", "up")]);
+    climb.play(steps(5), [swing("anna", 20, 2.6)]);
+    const risen = climb.physics.climber("anna").y;
+    climb.play(1, [swing("anna", 20, risen + 2)]);
+    climb.play(steps(0.2), [walk("anna", "down")]);
+    const turned = climb.physics.climber("anna").y;
+    climb.play(steps(1), [walk("anna", "stop")]);
+
+    expect(risen).toBeCloseTo(1.2, 9);
+    expect(turned).toBeLessThan(risen + 0.03);
+    expect(climb.physics.climber("anna").y).toBe(turned);
+  });
+
+  it("is climbed and topped out on swings alone, one hand's and then the other's, with no key (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    let hand: Hand = "right";
+    let swings = 0;
+    while (swings < 30 && climb.physics.climber("anna").y < 6) {
+      const { y } = climb.physics.climber("anna");
+      const place =
+        y + 1.95 >= 6 ? swingWith("anna", hand, 20.4, 6) : swingWith("anna", hand, 20, y + 1.95);
+      climb.play(steps(5), [place]);
+      hand = hand === "right" ? "left" : "right";
+      swings += 1;
+    }
+
+    // From the foot, 0.35 m a swing, the last over the lip.
+    expect(climb.physics.climber("anna")).toMatchObject({
+      x: 20,
+      y: 6,
+      onIce: false,
+      falling: false,
+    });
+    expect(climb.physics.climber("anna").falls).toHaveLength(0);
+    expect(swings).toBe(13);
   });
 
   it("walks their feet up until the pick is at their shoulder, and no further till the next one goes in", () => {
@@ -262,7 +340,8 @@ describe("A wall of ice, on the tools", () => {
     const climb = new Climb(slipping, anchored);
     climb.play(1, [clip("anna", "first"), swing("anna", 20, 2), walk("anna", "up")]);
     climb.play(steps(0.4));
-    // Standing still 0.2 m up the face, short of where the rope holds her: her calves give.
+    // Standing still 0.2 m up the face, short of where the rope holds her, the pick she swung
+    // not yet bitten for her to step up under it on her own: her calves give.
     climb.play(2, [walk("anna", "stop")]);
     const hanging = climb.physics.climber("anna");
     climb.play(steps(10), [walk("anna", "up")]);
@@ -273,7 +352,7 @@ describe("A wall of ice, on the tools", () => {
 
   it("tires a climber who hangs still on their tools", () => {
     const climb = new Climb(CALM, wall(TWO_TOOLS));
-    climb.play(steps(1), [swing("anna", 20, 2)]);
+    climb.play(steps(2), [swing("anna", 20, 2)]);
 
     expect(climb.physics.climber("anna")).toMatchObject({ onIce: true, moving: true });
     expect(climb.physics.climber("anna").exertion).toBe(CALM.iceClimb.hang);
@@ -289,6 +368,18 @@ describe("A wall of ice, on the tools", () => {
 
     expect(resumed.physics.climber("anna")).toEqual(climb.physics.climber("anna"));
     expect(resumed.physics.climber("anna")).toMatchObject({ onIce: true });
+  });
+
+  it("goes on stepping up under a pick from a save made as they did (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(0.3), [swing("anna", 20, 2)]);
+    const saved = JSON.parse(JSON.stringify(climb.expedition.save())) as ExpeditionSave;
+    const resumed = new Climb(CALM, saved);
+    climb.play(steps(3));
+    resumed.play(steps(3));
+
+    expect(resumed.physics.climber("anna")).toEqual(climb.physics.climber("anna"));
+    expect(resumed.physics.climber("anna").y).toBeCloseTo(0.4, 9);
   });
 });
 
