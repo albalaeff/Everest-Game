@@ -26,6 +26,7 @@ import type { LadderLimbs } from "./ladder-holds";
 import type { OwnHands } from "./own-hands";
 import type { RopeSoundKind } from "./rope-work";
 import type { RouteKit } from "./route-kit";
+import { StandOff } from "./stand-off";
 import type { Spot, Trail } from "./trail";
 import type { Footfall, Footing, Underfoot } from "./underfoot";
 
@@ -61,6 +62,9 @@ interface Drawn {
    * route or a step to their left, in metres, coming to it at a walk. */
   behind: number;
   beside: number;
+  /** How far the body stands back from where the physics has them, off a wall or a ladder,
+   * stepped to and not jumped to (#373). */
+  readonly standOff: StandOff;
   /** Their hands and feet on a ladder's rungs in the last frame, if they were up one. */
   rungs: LadderLimbs | null;
   /** How they moved in the last frame, and where they stood in the world: what a fall starts
@@ -281,6 +285,7 @@ export class Climbers {
         across: 0,
         behind: 0,
         beside: 0,
+        standOff: new StandOff(),
         rungs: null,
         mode: null,
         stood: new Vector3(Number.NaN, 0, 0),
@@ -458,22 +463,24 @@ export class Climbers {
       drawn.last = stood;
       drawn.across = side;
       const place = ground?.spot(stood, side) ?? this.trail.place(stood, side);
-      const back = onAWall
-        ? mode === "upright" && view.ladder !== null
-          ? Climbers.OFF_THE_LADDER
-          : Climbers.OFF_THE_WALL
-        : mode === "ground" && view.onTrail
-          ? this.offAWall(along, drawn.way, view)
-          : 0;
+      // A body steps back from a wall, and over a face's lip onto its top, over a moment: not
+      // a body's depth in a frame (#373).
+      const back = drawn.standOff.go(
+        onAWall
+          ? mode === "upright" && view.ladder !== null
+            ? Climbers.OFF_THE_LADDER
+            : Climbers.OFF_THE_WALL
+          : mode === "ground" && view.onTrail
+            ? this.offAWall(along, drawn.way, view)
+            : 0,
+        seconds,
+        last === null || jumped,
+      );
+      const standsX = place.x + Math.sin(drawn.heading) * back;
+      const standsZ = place.z + Math.cos(drawn.heading) * back;
       const lying = mode === "down" ? 1 : 0;
       // Turned towards a rope they're clipping to, as one does to reach it (`ClimberRopes.turn`).
-      drawn.figure.place(
-        place.x + Math.sin(drawn.heading) * back,
-        place.y,
-        place.z + Math.cos(drawn.heading) * back,
-        drawn.heading + drawn.ropes.turn,
-        lying,
-      );
+      drawn.figure.place(standsX, place.y, standsZ, drawn.heading + drawn.ropes.turn, lying);
       this.bringUp(drawn, seconds);
       drawn.figure.root.updateMatrixWorld(true);
       drawn.mode = mode;
@@ -592,7 +599,9 @@ export class Climbers {
         this.own?.place(drawn.figure, grips);
       }
       if (drawn.id === player) {
-        this.feet.set(place.x, place.y, place.z);
+        // Where the body stands, back from a wall too: the eyes are carried over it, and would
+        // trail into the body as it steps forward over a lip (#373).
+        this.feet.set(standsX, place.y, standsZ);
       }
       for (const foot of Climbers.landed(drawn, rungs?.limbs ?? null)) {
         // A boot stepped off a ladder's lowest rung is on the ground at its foot.
@@ -1090,7 +1099,8 @@ export class Climbers {
     return this.drawn.find(({ id }) => id === this.world.player)?.heading ?? 0;
   }
 
-  /** Where the player's feet are in the world, as last drawn. */
+  /** Where the player's feet are in the world, as last drawn: where their body stands, back
+   * from a wall it faces as far as it stands off it. */
   get playerFeet(): Vector3 {
     return this.feet;
   }
