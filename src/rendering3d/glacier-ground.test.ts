@@ -1,9 +1,9 @@
-import { MeshBasicMaterial } from "three";
-import type { Mesh } from "three";
+import { Mesh, MeshBasicMaterial } from "three";
 import { describe, expect, it } from "vitest";
 
 import { GlacierGround } from "./glacier-ground";
 import { IcefallForTests } from "./testing/icefall";
+import { instancesOf } from "./testing/instances";
 
 const icefall = new IcefallForTests();
 const { shape, physics, trail } = icefall;
@@ -12,7 +12,7 @@ const ground = new GlacierGround(shape, new MeshBasicMaterial());
 /** Every triangle the ground's meshes draw, its three corners in the world, one after another. */
 const corners = new Float64Array(ground.triangles * 9);
 let filled = 0;
-for (const mesh of ground.group.children as Mesh[]) {
+for (const mesh of instancesOf(ground.group.children, Mesh)) {
   const positions = mesh.geometry.getAttribute("position").array;
   for (const corner of mesh.geometry.index?.array ?? []) {
     corners.set(

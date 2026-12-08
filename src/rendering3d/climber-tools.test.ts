@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BoxGeometry, Group, MeshBasicMaterial, Quaternion, Vector3 } from "three";
-import type { Mesh } from "three";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import type { Hand } from "../simulation";
@@ -12,6 +11,7 @@ import { ClimberTools } from "./climber-tools";
 import type { Blade, StrikeSink, ToolBody, ToolPick, ToolsFrame } from "./climber-tools";
 import { GearModels } from "./gear-models";
 import { handModel } from "./testing/hand-model";
+import { instancesOf } from "./testing/instances";
 import { ToolHands } from "./tool-hand";
 
 /** A tool's look: a stick, its spike at its foot. */
@@ -186,7 +186,7 @@ function gloveOff(
   side: 0 | 1,
 ): number {
   const glove = gloves[kind]?.gloves[side];
-  const mesh = (root.children as Mesh[])[kind === "axe" ? 0 : 1];
+  const mesh = instancesOf(root.children, Mesh)[kind === "axe" ? 0 : 1];
   if (glove === undefined || mesh === undefined || !mesh.visible) {
     return 0;
   }
@@ -202,7 +202,7 @@ function gloveOff(
 
 /** Where each tool's pick's point is: the axe's, and the second tool's, in the climber's frame. */
 function points({ root }: ReturnType<typeof climber>): readonly Vector3[] {
-  const meshes = root.children as Mesh[];
+  const meshes = instancesOf(root.children, Mesh);
   return meshes.map((mesh, index) => {
     const { tip } = index === 0 ? ClimberTools.SHAPES.axe : ClimberTools.SHAPES.tool;
     return new Vector3(tip.x, tip.y, 0).applyQuaternion(mesh.quaternion).add(mesh.position);
@@ -452,7 +452,7 @@ describe("ClimberTools: the hands on the tools, and the ice they strike", () => 
       carried: 2,
       ready: true,
     });
-    const axe = (drawn.root.children as Mesh[])[0];
+    const axe = instancesOf(drawn.root.children, Mesh)[0];
     const grip = new Vector3(0, ClimberTools.SHAPES.axe.grip, 0)
       .applyQuaternion(axe?.quaternion ?? new Quaternion())
       .add(axe?.position ?? new Vector3());

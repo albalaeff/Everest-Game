@@ -36,6 +36,8 @@ export class GlacierDrawing extends Container {
   });
   /** Whether any lamp lit it when it was last lit. */
   private lit = true;
+  /** The shaders it made for its strips, which it destroys with itself. */
+  private readonly shaders: Shader[] = [];
 
   constructor() {
     super();
@@ -70,6 +72,7 @@ export class GlacierDrawing extends Container {
         }),
       },
     });
+    this.shaders.push(shader);
     this.addChild(new Mesh({ geometry, shader }));
   }
 
@@ -103,8 +106,8 @@ export class GlacierDrawing extends Container {
   }
 
   override destroy(options?: DestroyOptions): void {
-    for (const child of this.children) {
-      (child as Mesh).shader?.destroy();
+    for (const shader of this.shaders) {
+      shader.destroy();
     }
     super.destroy(options);
   }

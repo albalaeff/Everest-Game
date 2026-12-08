@@ -1,12 +1,12 @@
-import { MeshBasicMaterial, Quaternion, Vector3 } from "three";
-import type { Mesh } from "three";
+import { Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { IceMark } from "./ice-mark";
+import { instancesOf } from "./testing/instances";
 
 /** The rings on the ice now. */
 const seen = (mark: IceMark): Mesh[] =>
-  (mark.group.children as Mesh[]).filter((mesh) => mesh.visible);
+  instancesOf(mark.group.children, Mesh).filter((mesh) => mesh.visible);
 
 describe("IceMark: the training's mark where the next pick would go (#344)", () => {
   it("shows one ring, for how the pick would bite, on the ice and facing out of it", () => {
