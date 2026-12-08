@@ -5,6 +5,7 @@ import type { ClimberView, Point } from "../physics";
 import { ClimberGait } from "./climber-gait";
 import type { Hold, Reach, Stance } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
+import type { FallAnchor } from "./falling-body";
 import type { FixedLines } from "./fixed-lines";
 import type { OwnHands } from "./own-hands";
 import { RopeGloves } from "./rope-gloves";
@@ -238,6 +239,9 @@ export class ClimberRopes {
   private readonly scratch = new Vector3();
   private readonly other = new Vector3();
   private readonly belay = new Vector3();
+  /** What holds the climber if they fall, and where each device's rope is for it. */
+  private readonly held: [FallAnchor | null, FallAnchor | null] = [null, null];
+  private readonly anchorsAt: readonly [Vector3, Vector3] = [new Vector3(), new Vector3()];
   private readonly frame = new Matrix4();
   private readonly hands: [Vector3, Vector3] = [new Vector3(), new Vector3()];
   /** Where the rope or a device goes through each closed hand, in the world: the figure's fist,
@@ -576,6 +580,25 @@ export class ClimberRopes {
       lean: stance.lean + lean * stoop,
       wrists,
     };
+  }
+
+  /** What holds a falling climber (#375), the carabiner's cowstail and the jumar's: each device
+   * riding its rope, where the rope runs through it as the physics has the rope taut, and how far
+   * its cowstail reaches from the belay loop; none for a device in a hand or on the harness. */
+  anchors(): readonly [FallAnchor | null, FallAnchor | null] {
+    const { lines } = this.kit;
+    const { held } = this;
+    for (const side of [0, 1] as const) {
+      const device = this.devices[side];
+      held[side] =
+        device.rope !== null && device.onRope
+          ? {
+              at: lines.reference(device.rope, device.param, this.anchorsAt[side]),
+              reach: this.reachOf(side),
+            }
+          : null;
+    }
+    return held;
   }
 
   /**
@@ -1216,8 +1239,11 @@ export class ClimberRopes {
     device.loaded = loaded;
     const reach = this.reachOf(side);
     if (loaded) {
+      // Where the physics has the rope taut: there, or as far towards it as the cowstail reaches
+      // from a body hanging further off (#375).
       const taut = this.kit.lines.reference(device.rope, device.param, new Vector3());
-      const wanted = taut.sub(this.belay).setLength(reach).add(this.belay);
+      const off = taut.sub(this.belay);
+      const wanted = off.setLength(Math.min(off.length(), reach)).add(this.belay);
       rope.hold(device.param, wanted, new Vector3(), this.owner);
       return;
     }

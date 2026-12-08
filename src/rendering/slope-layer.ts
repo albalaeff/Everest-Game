@@ -25,6 +25,7 @@ import type {
 } from "../simulation";
 import type { Atmosphere } from "./atmosphere";
 import type { Beam } from "./beam";
+import { BrokenLadder } from "./broken-ladder";
 import { BlownSnow } from "./blown-snow";
 import type { Camera } from "./camera";
 import { CampSigns } from "./camp-signs";
@@ -106,9 +107,11 @@ interface DrawnLadder {
   readonly bow: LadderBow;
   readonly loads: number[];
   bowed: boolean;
-  /** Its condition as last drawn, and the picture's seconds it has been so since (#209). */
+  /** Its condition as last drawn, and the picture's seconds it has been so since (#209); and how
+   * it swings once broken. */
   condition: LadderCondition;
   since: number;
+  readonly broken: BrokenLadder;
   /** The twist's zone it lies under, a lashed ladder's (#197), or none: it rocks while the twist
    * is on its way, and settles after. */
   readonly lashed: string | null;
@@ -246,19 +249,9 @@ export class SlopeLayer extends ParallaxLayer {
    * how many times a second, and so many pieces its rails are drawn in while it does. */
   private static readonly BOUNCE_METRES = 0.035;
   private static readonly BOUNCE_HZ = 2.2;
-  /** A ladder staged to break (#209): broken, it swings down into the crevasse from its other end
-   * over so many seconds, knocks against the wall and settles; hanging there, it sways this far,
-   * in radians, so many times a second, more while it's hauled back up, catching up with the
-   * haul over so many seconds (#228). How it shakes is `LadderShake`'s; a lashed ladder's rock
-   * settles over so many seconds once its twist has come, and one laid back across bounces on
-   * the lip for so long. */
-  private static readonly HANGING = {
-    sway: 0.02,
-    hz: 0.3,
-    hauled: 0.035,
-    pulls: 0.9,
-    catches: 0.3,
-  };
+  /** A ladder staged to break (#209) swings down as `BrokenLadder` has it, and shakes as
+   * `LadderShake` has it; a lashed ladder's rock settles over so many seconds once its twist has
+   * come, and one laid back across bounces on the lip for so long. */
   private static readonly SETTLED = { twist: 2.5, landing: 1.5 };
   /** How much of a ladder's width the picture shows lying flat, seen from a little above: rolled
    * over its long axis, its rails close and open as they turn (#228). */
@@ -267,7 +260,6 @@ export class SlopeLayer extends ParallaxLayer {
   private static readonly SHAKE_SEED = 17;
   /** How near a twist zone's ends are to a ladder's, along the ground, to be its (#197). */
   private static readonly SAME = 1e-6;
-  private static readonly SWING = { fall: 0.55, knock: 0.35, back: 0.18, settle: 3 };
   /** How far under a ladder's lower end the ground between its ends goes for a crevasse to lie
    * under it. */
   private static readonly DIP_METRES = 1;
@@ -564,7 +556,8 @@ export class SlopeLayer extends ParallaxLayer {
         bowed: false,
         condition,
         // A ladder already broken when the climb loads hangs from the first frame.
-        since: condition === "broken" ? SlopeLayer.SWING.settle : 0,
+        since: condition === "broken" ? BrokenLadder.SWING.settle : 0,
+        broken: new BrokenLadder(length),
         lashed,
         shaker: new LadderShake(length, seed + SlopeLayer.SHAKE_SEED + index),
         twist: null,
@@ -1312,7 +1305,8 @@ export class SlopeLayer extends ParallaxLayer {
    * bounce on the lip once laid back, until it's settled; and how far it's drawn hauled back up,
    * catching up with the haul (#228). */
   private follow(ladder: DrawnLadder, seconds: number): void {
-    const { SETTLED, HANGING } = SlopeLayer;
+    const { SETTLED } = SlopeLayer;
+    const { HANGING } = BrokenLadder;
     if (this.twisting(ladder)) {
       ladder.twist =
         ladder.twist === null || ladder.twist.over > 0
@@ -1371,32 +1365,10 @@ export class SlopeLayer extends ParallaxLayer {
     // Hanging straight down from the end that holds: a quarter turn, the free end down. The
     // layer's y is up, so a turn the free end down is the other way round on its graphics.
     const quarter = (torn === "start" ? 1 : -1) * (Math.PI / 2);
-    // Hauled back up, it comes round again in pulls, swaying more for them (#228); hanging, the
-    // crevasse's air sways it a little.
-    const { HANGING } = SlopeLayer;
-    const hauled = ladder.raised;
-    const pull =
-      hauled > 0
-        ? HANGING.hauled * Math.max(Math.sin(2 * Math.PI * HANGING.pulls * this.elapsed), 0)
-        : 0;
-    const sway = HANGING.sway * Math.sin(2 * Math.PI * HANGING.hz * this.elapsed + ladder.length);
-    const round = SlopeLayer.swung(ladder.since) * (1 - hauled * hauled * (3 - 2 * hauled));
+    const { round, sway } = ladder.broken.hanging(ladder.since, ladder.raised, this.elapsed);
     graphics.pivot.set(holds.x, holds.y);
     graphics.position.set(holds.x, holds.y);
-    graphics.rotation =
-      quarter * round + (sway - pull) * (torn === "start" ? 1 : -1) * (1 - hauled);
-  }
-
-  /** How far round a broken ladder has swung, `seconds` after it broke: 0 laid, 1 hanging. It
-   * falls faster and faster, knocks against the wall, rebounds a little and settles. */
-  private static swung(seconds: number): number {
-    const { fall, knock, back } = SlopeLayer.SWING;
-    if (seconds < fall) {
-      const share = seconds / fall;
-      return share * share;
-    }
-    const after = seconds - fall;
-    return 1 - back * Math.abs(Math.sin((Math.PI * after) / knock)) * Math.exp(-3 * after);
+    graphics.rotation = quarter * round + sway * (torn === "start" ? 1 : -1);
   }
 
   /** Where a ladder longer than `SECTION_METRES` is lashed from sections end to end: at each joint,

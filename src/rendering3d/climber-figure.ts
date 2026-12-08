@@ -1,10 +1,11 @@
 import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three";
-import type { BufferGeometry, Material } from "three";
+import type { BufferGeometry, Material, Quaternion } from "three";
 
 import { ClimberBody } from "./climber-body";
 import type { Outfit } from "./climber-body";
 import type { Stance } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
+import type { Bearing } from "./climber-rig";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { HeadModel } from "./head-model";
@@ -165,6 +166,19 @@ export class ClimberFigure {
       : this.rig.from(BONES.handR, -palm, -down, 0, into);
   }
 
+  /** A point given in a bone's own frame, in the world (`ClimberRig.BONES`): where a falling
+   * body starts from (#375). Call after `pose`. */
+  onBone(bone: number, x: number, y: number, z: number, into: Vector3): Vector3 {
+    return this.root.localToWorld(this.rig.from(bone, x, y, z, into));
+  }
+
+  /** Where the eyes are in the world as the head is turned now, whatever way the body is: in a
+   * fall, the camera's (#375). Call after `pose`. */
+  face(into: Vector3): Vector3 {
+    const { up, forward } = ClimberRig.EYES;
+    return this.onBone(ClimberRig.BONES.head, 0, up - 0.09, -forward, into);
+  }
+
   /** Where the harness's belay loop is in the world: the cowstails start there. */
   belayLoop(into: Vector3): Vector3 {
     return this.root.localToWorld(this.rig.from(ClimberRig.BONES.pelvis, 0, -0.085, -0.17, into));
@@ -234,13 +248,22 @@ export class ClimberFigure {
     this.root.rotation.set(-lying * 1.45, heading, 0, "YXZ");
   }
 
+  /** Stands the figure as a falling body has it (#375): its root at `at`, turned `turn`. */
+  placeTurned(at: Vector3, turn: Quaternion): void {
+    this.root.position.copy(at);
+    this.root.quaternion.copy(turn);
+  }
+
   /** The body in a stance, `seconds` after the last: looking at `lookAt` in the world if it's
-   * given and in sight, each hand gripping as hard as `grips` says, 0 to 1. Call after `place`. */
+   * given and in sight, each hand gripping as hard as `grips` says, 0 to 1; or, with no point to
+   * look at, the head turned as `look` says, if it does, as a falling body's flops (#375). Call
+   * after `place`. */
   pose(
     stance: Stance,
     seconds = 0,
     lookAt: Vector3 | null = null,
     grips: readonly [number, number] = [0, 0],
+    look: Bearing["look"] = null,
   ): void {
     const time = Math.min(Math.max(seconds, 0), 0.1);
     this.clock += time;
@@ -268,7 +291,10 @@ export class ClimberFigure {
       this.packAt += this.packSpeed * time;
     }
     const sag = Math.min(Math.max(hips.y - this.packAt, -PACK.most), PACK.most);
-    this.rig.pose({ ...stance, hips }, { breath, look: this.look(lookAt), sag, grips });
+    this.rig.pose(
+      { ...stance, hips },
+      { breath, look: lookAt === null ? look : this.look(lookAt), sag, grips },
+    );
     for (const [index, bone] of this.bones.entries()) {
       const place = this.rig.places[index];
       const turn = this.rig.turns[index];
