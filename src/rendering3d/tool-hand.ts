@@ -16,6 +16,16 @@ export interface Shaft {
   readonly depth: number;
 }
 
+/** How the right hand closes on a shaft (`ToolHands.HOLD` has the words for each), in metres,
+ * in the frame `HandGrip` takes. */
+export interface ShaftHold {
+  readonly ahead: number;
+  readonly above: number;
+  readonly slant: number;
+  readonly elbow: { readonly back: number; readonly down: number; readonly out: number };
+  readonly thumb: { readonly across: number; readonly below: number; readonly out: number };
+}
+
 /** A hand closed round a tool's shaft, in the tool's own frame: the glove's skin and the suit's
  * cuff on its wrist; where the wrist's joint is, and the way from it up the forearm towards the
  * elbow, a length of 1. */
@@ -46,7 +56,7 @@ export class ToolHands {
    * pick, down the shaft and out from the body; where the thumb's pad rests, round the back of
    * the shaft.
    */
-  private static readonly HOLD = {
+  static readonly HOLD: ShaftHold = {
     ahead: 0.026,
     above: 0.034,
     slant: 0.2,
@@ -69,16 +79,18 @@ export class ToolHands {
   /** How many triangles a hand is drawn with, its cuff with it. */
   readonly triangles: number;
 
-  /** The right hand from `model` closed round `shaft` with its middle `grip` metres up it, and the
-   * left mirrored from it; drawn in `model`'s material, the cuff in `cloth`. */
+  /** The right hand from `model` closed round `shaft` with its middle `grip` metres up it, as
+   * `holding` says, and the left mirrored from it; drawn in `model`'s material, the cuff in
+   * `cloth`. */
   constructor(
     private readonly model: HandModel,
     grip: number,
     shaft: Shaft,
     private readonly cloth: Material,
+    holding: ShaftHold = ToolHands.HOLD,
   ) {
     const rig = new HandRig(model.geometry, model.bones);
-    const hold = new HandGrip(rig, ToolHands.grip(shaft));
+    const hold = new HandGrip(rig, ToolHands.grip(shaft, holding));
     const glove = model.geometry.clone();
     for (const name of ["position", "normal"]) {
       glove.setAttribute(name, (glove.getAttribute(name) as BufferAttribute).clone());
@@ -139,8 +151,8 @@ export class ToolHands {
   }
 
   /** How the right hand holds a shaft, in `HandGrip`'s terms. */
-  private static grip(shaft: Shaft): Grip {
-    const { ahead, above, slant, elbow, thumb } = ToolHands.HOLD;
+  private static grip(shaft: Shaft, holding: ShaftHold): Grip {
+    const { ahead, above, slant, elbow, thumb } = holding;
     const { width, depth } = shaft;
     return {
       ...ToolHands.shape(shaft),

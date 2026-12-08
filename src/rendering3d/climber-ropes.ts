@@ -6,6 +6,7 @@ import { ClimberGait } from "./climber-gait";
 import type { Hold, Reach, Stance } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
 import type { FixedLines } from "./fixed-lines";
+import type { OwnHands } from "./own-hands";
 import { RopeGloves } from "./rope-gloves";
 import type { RopeGrip } from "./rope-gloves";
 import { RopeHardware } from "./rope-hardware";
@@ -15,11 +16,13 @@ import { RopeWork } from "./rope-work";
 import type { DeviceAt, HandAt, HandJob } from "./rope-work";
 import type { RopeWorld } from "./rope-world";
 import type { SoftRope } from "./soft-rope";
+import { Sprung } from "./sprung";
 
 /** What a climber's rope work is drawn on: their figure, posed. `ClimberFigure` is one. */
 export interface RopeBody {
   readonly root: Object3D;
   hand(side: 0 | 1, into: Vector3): Vector3;
+  fist(side: 0 | 1, into: Vector3): Vector3;
   belayLoop(into: Vector3): Vector3;
   gearLoop(side: 0 | 1, into: Vector3): Vector3;
   forearm(side: 0 | 1, elbow: Vector3, wrist: Vector3): void;
@@ -35,6 +38,8 @@ export interface RopeKit {
   readonly lines: FixedLines;
   /** The scanned glove on the devices, for the player's own hands, if the hand's model loaded. */
   readonly gloves?: RopeGloves | null;
+  /** The player's own hands in it wherever else a hand of theirs is drawn (#365). */
+  readonly own?: OwnHands | null;
 }
 
 /** Where each hand goes for the rope work this frame, in the climber's own frame, or nowhere
@@ -87,14 +92,45 @@ export class ClimberRopes {
   /** The cowstails' colours: the player's, a Sherpa's, another climber's. */
   static readonly COLOURS = { player: 0x1ea89a, sherpa: 0x4c9a2e, other: 0x8a4fc0 } as const;
   /** Where a hand rests between jobs, in the climber's frame, the right's; and how far an arm
-   * reaches from its shoulder (`ClimberRig.shoulder`). */
+   * reaches from its shoulder (`ClimberRig.shoulder`) to where its fist holds, the wrist a little
+   * short of straight (`ClimberRig.UPPER_ARM` and `FOREARM`, and `HAND`). */
   private static readonly REST = new Vector3(0.27, 0.9, -0.08);
-  private static readonly ARM = 0.53;
+  /** Which way an elbow goes at the rope work, in the climber's frame, the right's: out to its
+   * side and a little up and back, as one's does reaching down for a rope, as much as the hand is
+   * out to its job (`Hold.elbow`). The rig's own way turns with the trunk, and bent right over
+   * for a rope on the snow it can lie along an arm reaching down, which then flips its elbow
+   * from one side to the other between two frames. */
+  private static readonly ELBOW = new Vector3(0.8, 0.2, 0.55);
+  private static readonly ARM = 0.6;
   /** How far the fist, where a hand holds what it holds (`RopeBody.hand`), is from the wrist,
    * in metres; and how far up the forearm from the scanned glove's wrist the figure's goes, so
    * its cuff goes over the sleeve (`ClimberTools.TUCK`). */
   private static readonly HAND = 0.085;
   private static readonly TUCK = 0.035;
+  /** How far the scanned glove's forearm may go from the figure's, radians, a device in the hand
+   * rolled about its length to bring them together, for the glove to be drawn on it: further,
+   * the device turns in the figure's fist, the player's own glove closed on it (`OwnHands`), as
+   * it comes off the harness the other way up and goes back on. Nearer than the first to take
+   * the glove on, further than the second to take it off, so it doesn't flicker between them,
+   * nor come off as the device turns in the hand to how it will hang on the rope (as far as
+   * 0.9, the wrist bent as a wrist bends). */
+  private static readonly MISFIT = { on: 0.5, off: 1 };
+  /** How a device in the hand turns about its length to bring the glove's forearm round to the
+   * figure's: so soon, in seconds, and no faster than a hand turns it, radians a second; and only
+   * while the figure's forearm goes far enough across the device's length (the sine of the angle
+   * between them) for the way round to be clear, starting slowly there and at full pace from
+   * twice as far across; along it, the least change of the arm would swing the device right
+   * round, and back the next frame. */
+  private static readonly ROLL = { seconds: 0.05, most: 6, across: 0.35 } as const;
+  /** How long a device let go of on its rope takes to come from where the hand let it go to where
+   * it rides the rope, in seconds, if the rope didn't come to the hand: as at an anchor. */
+  private static readonly LETTING = 0.2;
+  /** How long a device in the hand takes to come to where the glove has it as the glove goes on,
+   * from where the figure's fist has it, or back as it comes off, in seconds. */
+  private static readonly FITTING = 0.12;
+  /** How far out a hand still is from its last job, 0 to 1, for its next to start from there
+   * rather than from where it rests. */
+  private static readonly STILL_OUT = 0.05;
   /** How high the belay loop is over the climber's feet, in metres: where the physics has a
    * device is along the route beside the feet, and on the rope it's beside the belay loop, which
    * up a ladder is a metre higher (#329). */
@@ -119,23 +155,32 @@ export class ClimberRopes {
   private static readonly SLIDING = 3;
   private static readonly SLIDES_IN = 0.06;
   /** How much of a clip or an unclip a device in the hand takes to turn from how it hung on the
-   * harness, or to how it hangs on the rope (`RopeWork`'s progress); and how high a hand lifts
-   * it on its way, in metres. */
-  private static readonly TURNING = 0.12;
+   * harness, or to how it hangs on the rope (`RopeWork`'s progress), a quarter of a second, as
+   * a wrist turns it, not a flick; and how high a hand lifts it on its way, in metres. */
+  private static readonly TURNING = 0.2;
+  /** How much of an unclip's way the hand pulls the device in by its cowstail, as far as it lies
+   * out of reach: the device comes to the hand smoothly, at about a climber's quick pull, rather
+   * than flying to it at the last. */
+  private static readonly PULLING = 0.3;
   private static readonly LIFT = 0.09;
+  /** How much of a clip's or an unclip's way the fingers take to close on the device: the last of
+   * the way to it. */
+  private static readonly CLOSING = 0.08;
   /** How far a hand must be out to its job, 0 to 1, for it to hold the rope: until then it's on
    * its way to the rope. */
   private static readonly GRIPPED = 0.98;
   /** Bending down for the rope where it's lower than a hand reaches standing: at the most, the
    * hips so much lower and further back, in metres, and the trunk leaning so much further
-   * forward, in radians, as one bends at the knees and the waist to pick a rope off the snow;
-   * and how fast the body bends and straightens, a share of the most a second. */
-  static readonly STOOP = { drop: 0.4, back: 0.14, lean: 1.2 } as const;
-  private static readonly STOOPING = 2.6;
+   * forward, in radians, as one bends at the knees and the waist to pick a rope off the snow. */
+  static readonly STOOP = { drop: 0.6, back: 0.12, lean: 1.5 } as const;
   /** Turning towards the rope a hand goes for, on their feet, as one does for a rope lying on
-   * the other hand's side: so much of the way round to it, at the most so far, in radians, and
-   * so fast, radians a second. */
-  private static readonly TURN = { share: 0.7, most: 0.8, pace: 2.4 } as const;
+   * the other hand's side: so much of the way round to it, and at the most so far, in radians. */
+  private static readonly TURN = { share: 0.85, most: 1.3 } as const;
+  /** How quick the body bends and turns for the rope, a second, as a spring (`Sprung`): it sets
+   * off and comes to rest smoothly, taking about half a second to straighten from a squat; going
+   * for the rope, it bends and turns for where the hand will be a spring's lag later, so it's
+   * down when the hand gets there. */
+  private static readonly BODY = 12;
   /** How far apart the hands on the rope above are, hanging, along it, and how far along it the
    * hand going down holds it ahead of the carabiner, in metres. */
   private static readonly ABOVE = [0.48, 0.3] as const;
@@ -185,8 +230,8 @@ export class ClimberRopes {
   private readonly liftedFrom = new Matrix4();
   /** How far the body is bent down for the rope, 0 to 1; and turned towards it, in radians,
    * to the left. */
-  private stooping = 0;
-  private turning = 0;
+  private readonly stooping = new Sprung(ClimberRopes.BODY);
+  private readonly turning = new Sprung(ClimberRopes.BODY);
   private readonly turnFrom = new Quaternion();
   private readonly turnTo = new Quaternion();
   private readonly drawn: Vector3[] = [];
@@ -195,23 +240,50 @@ export class ClimberRopes {
   private readonly belay = new Vector3();
   private readonly frame = new Matrix4();
   private readonly hands: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  /** Where the rope or a device goes through each closed hand, in the world: the figure's fist,
+   * where a rung goes through it. */
+  private readonly grasps: [Vector3, Vector3] = [new Vector3(), new Vector3()];
   /** Where each hand last went for its job, in the climber's frame: it comes back from there. */
   private readonly lastHolds: [Vector3, Vector3] = [new Vector3(), new Vector3()];
   /** Where each hand holds the rope it's just clipped its device to, in the climber's frame, as
    * the body comes up from bending for it; and whether it does. */
   private readonly fists: [Vector3, Vector3] = [new Vector3(), new Vector3()];
   private readonly fisting: [boolean, boolean] = [false, false];
+  /** Each hand's job as last seen, and where its present job started from, in the climber's
+   * frame: the rest, or where the last job left the hand if it hadn't come back yet. */
+  private readonly lastJobs: [HandJob, HandJob] = ["free", "free"];
+  private readonly jobFrom: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  private readonly started = new Vector3();
   private readonly ropePoint = new Vector3();
   /** The player's hands in the scanned glove on their devices: the left's on the carabiner, the
-   * right's on the jumar; none for another climber, or without the hand's model. Which holds its
-   * device this frame; and, as it was last placed, how far from its grip's middle its wrist goes
-   * and which way its forearm goes from there, in the climber's frame. */
+   * right's on the jumar; none for another climber, or without the hand's model; and which is
+   * drawn on its device this frame. */
   private readonly gloveMeshes: readonly [Group, Group] | null = null;
   private readonly gloving: [boolean, boolean] = [false, false];
-  private readonly toWrist: [Vector3, Vector3] = [new Vector3(), new Vector3()];
-  private readonly forearms: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  /** Which hand holds a device this frame where a glove goes on it, drawn or not. */
+  private readonly inGlove: [boolean, boolean] = [false, false];
   private readonly elbow = new Vector3();
   private readonly wrist = new Vector3();
+  /** Whether the glove was drawn on each device in the hand last frame (`MISFIT`). */
+  private readonly fitted: [boolean, boolean] = [false, false];
+  private readonly arm = new Vector3();
+  private readonly toward = new Vector3();
+  private readonly roll = new Quaternion();
+  private readonly rolled = new Matrix4();
+  /** How far each device in the hand is turned about its length, radians, coming round to the
+   * figure's forearm (`ROLL`): none as the hand takes it. */
+  private readonly rolls: [number, number] = [0, 0];
+  /** Where each device in the hand goes for the glove's wrist to be the figure's, in the world,
+   * and how far it's come there (`FITTING`). */
+  private readonly gluedAt: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  private readonly fits: [number, number] = [0, 0];
+  /** Whether each device was in the hand last frame; where one let go of on its rope was, and how
+   * long ago, in seconds (`LETTING`). */
+  private readonly wasHeld: [boolean, boolean] = [false, false];
+  private readonly letFrom: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  private readonly letting: [number, number] = [Infinity, Infinity];
+  /** How long the frame is, in seconds, from `reach` to the next. */
+  private seconds = 0;
   private readonly turnOnly = new Matrix4();
   /** The cowstail whose device bears them on the rope: the jumar's if it's on one. */
   private bearer: 0 | 1 = 1;
@@ -310,7 +382,7 @@ export class ClimberRopes {
   /** How far the body is turned towards the rope a hand goes for, about the vertical, in
    * radians, to the left: on top of the way it faces, from the next frame. */
   get turn(): number {
-    return this.turning;
+    return this.turning.value;
   }
 
   /** What the hands are doing with the rope, for a test or a story: the left's job, then the
@@ -342,6 +414,7 @@ export class ClimberRopes {
     devices: readonly [Point | null, Point | null] = [view.secondAt, view.firstAt],
     bending = true,
   ): RopeHands {
+    this.seconds = seconds;
     const first = view.first !== null;
     const second = view.second !== null;
     const able =
@@ -392,6 +465,15 @@ export class ClimberRopes {
     const aimed: [boolean, boolean] = [false, false];
     for (const side of [0, 1] as const) {
       const hand = this.work.both[side];
+      if (hand.job !== this.lastJobs[side]) {
+        // A new job starts from where the hand is: out at the last, if it hasn't come back yet.
+        this.lastJobs[side] = hand.job;
+        if (hand.out > ClimberRopes.STILL_OUT) {
+          this.jobFrom[side].copy(this.lastHolds[side]);
+        } else {
+          this.hanging(side, this.jobFrom[side]);
+        }
+      }
       const fist = hand.job === "clip" && hand.progress >= RopeWork.CLIP_ON;
       if (fist && !this.fisting[side]) {
         this.fists[side].copy(this.lastHolds[side]);
@@ -419,17 +501,16 @@ export class ClimberRopes {
             share > turnShare
           ) {
             const { share: round, most } = ClimberRopes.TURN;
-            const bearing = Math.atan2(local.x, -local.z) - this.turning;
+            const bearing = Math.atan2(local.x, -local.z) - this.turning.value;
             turn = Math.min(Math.max(-round * bearing, -most), most) * share;
             turnShare = share;
           }
         }
       }
     }
-    const most = ClimberRopes.STOOPING * seconds;
-    this.stooping += Math.min(Math.max(bend - this.stooping, -most), most);
-    const turning = ClimberRopes.TURN.pace * seconds;
-    this.turning += Math.min(Math.max(turn - this.turning, -turning), turning);
+    const bent = this.stooping.value;
+    const stoop = this.stooping.go(bend, seconds);
+    this.turning.go(turn, seconds);
     for (const side of [0, 1] as const) {
       const hand = this.work.both[side];
       if (hand.out <= 0) {
@@ -437,51 +518,56 @@ export class ClimberRopes {
       }
       const last = this.lastHolds[side];
       if (aimed[side]) {
-        ClimberRopes.withinReach(last, side, this.stooping);
-      }
-      // The wrist, back from the fist: up the glove's forearm, as the glove was last on the
-      // device in the hand; or towards the shoulder.
-      const wrist = this.other;
-      const gloved = this.gloving[side];
-      if (gloved) {
-        wrist.copy(last).add(this.toWrist[side]);
+        ClimberRopes.withinReach(last, side, stoop);
       } else {
-        const shoulder = ClimberRopes.shoulderAt(this.stooping, side, wrist);
-        const way = last.clone().sub(shoulder);
-        wrist.copy(last).addScaledVector(way, -ClimberRopes.HAND / Math.max(way.length(), 1e-6));
+        // Back from its job, it hangs from its shoulder as the body straightens.
+        last
+          .add(ClimberRopes.shoulderAt(stoop, side, this.scratch))
+          .sub(ClimberRopes.shoulderAt(bent, side, this.scratch));
       }
+      // The wrist, back from the fist towards the shoulder: never from how a device in the hand
+      // was turned last frame, which turns with the arm, or the two would chase each other.
+      const wrist = this.other;
+      const shoulder = ClimberRopes.shoulderAt(stoop, side, wrist);
+      const way = last.clone().sub(shoulder);
+      wrist.copy(last).addScaledVector(way, -ClimberRopes.HAND / Math.max(way.length(), 1e-6));
+      // On its way out to its job or back, from where it would be with nothing to hold, as the
+      // gait has it (`Hold.share`), so it comes and goes from there whatever the body does; or up
+      // a ladder, from its rung.
       const from = free[side];
-      const rest =
-        from === null
-          ? this.scratch.copy(ClimberRopes.REST).setX(ClimberRopes.REST.x * (side * 2 - 1))
-          : this.scratch.set(from.x, from.y, from.z);
-      const local = rest.lerp(wrist, ClimberRopes.eased(hand.out));
-      const elbow = this.forearms[side];
-      holds[side] = gloved
-        ? { x: local.x, y: local.y, z: local.z, elbow: { x: elbow.x, y: elbow.y, z: elbow.z } }
-        : { x: local.x, y: local.y, z: local.z };
-      grips[side] = hand.out;
+      const share = ClimberRopes.eased(hand.out);
+      const { ELBOW } = ClimberRopes;
+      const elbow = { x: ELBOW.x * (side * 2 - 1) * share, y: ELBOW.y * share, z: ELBOW.z * share };
+      if (from === null) {
+        holds[side] = { x: wrist.x, y: wrist.y, z: wrist.z, share, elbow };
+      } else {
+        const local = this.scratch.set(from.x, from.y, from.z).lerp(wrist, share);
+        holds[side] = { x: local.x, y: local.y, z: local.z, elbow };
+      }
+      grips[side] = hand.out * ClimberRopes.gripping(hand);
     }
-    return { holds, grips, stoop: this.stooping };
+    return { holds, grips, stoop };
   }
 
   /**
    * A stance bent down for the rope, `stoop` of the way, 0 to 1: the hips lower and back, the
-   * trunk leaning forward; a hand that holds nothing (`held` says which do) hanging from its
-   * shoulder where it went.
+   * trunk leaning forward; a hand that holds nothing hanging from its shoulder where it went, and
+   * one on its way to what it holds as much less of the way as it's gone (`held`, each hand's
+   * share of the way to its hold, 0 to 1).
    */
-  static stooped(stance: Stance, stoop: number, held: readonly [boolean, boolean]): Stance {
+  static stooped(stance: Stance, stoop: number, held: readonly [number, number]): Stance {
     if (stoop <= 0) {
       return stance;
     }
     const { drop, back, lean } = ClimberRopes.STOOP;
     const wrists = stance.wrists.map((wrist, side) => {
-      if (held[side] === true) {
+      const loose = 1 - Math.min(Math.max(held[side] ?? 0, 0), 1);
+      if (loose <= 0) {
         return wrist;
       }
-      const shift = ClimberRopes.shoulderAt(stoop, side === 0 ? 0 : 1, new Vector3()).sub(
-        ClimberRopes.shoulderAt(0, side === 0 ? 0 : 1, new Vector3()),
-      );
+      const shift = ClimberRopes.shoulderAt(stoop, side === 0 ? 0 : 1, new Vector3())
+        .sub(ClimberRopes.shoulderAt(0, side === 0 ? 0 : 1, new Vector3()))
+        .multiplyScalar(loose);
       return { ...wrist, x: wrist.x + shift.x, y: wrist.y + shift.y, z: wrist.z + shift.z };
     }) as unknown as Stance["wrists"];
     return {
@@ -502,26 +588,50 @@ export class ClimberRopes {
     body.belayLoop(this.belay);
     body.hand(0, this.hands[0]);
     body.hand(1, this.hands[1]);
+    for (const side of [0, 1] as const) {
+      body.root.localToWorld(body.fist(side, this.grasps[side]));
+    }
     const loaded = view.hanging || view.lowering || (view.falling && !view.dead);
     this.gloving[0] = false;
     this.gloving[1] = false;
+    this.inGlove[0] = false;
+    this.inGlove[1] = false;
     for (const side of [0, 1] as const) {
       const device = this.devices[side];
       const at = side === 1 ? this.work.jumar : this.work.carabiner;
       const rope = device.rope === null ? null : lines.rope(device.rope);
       device.onRope = false;
+      let held = false;
+      let riding = false;
       if (side === 1 && this.work.eight) {
         this.racked(side, body);
       } else if (at === "harness" || rope === null || device.rope === null) {
         this.racked(side, body);
       } else if (at === "rope" && this.taking(side) > 0) {
         this.fisted(side, rope, device, this.taking(side), body);
+        held = true;
       } else if (at === "hand") {
         this.inHand(side, rope, device, body);
+        held = true;
       } else if (at === "held" && this.holding) {
         this.slid(rope, device, body);
       } else {
         this.onRope(side, rope, device, loaded);
+        riding = true;
+      }
+      if (this.wasHeld[side] && riding) {
+        // Let go of on its rope: from where the hand had it, as it was last drawn.
+        this.letFrom[side].setFromMatrixPosition(device.place);
+        this.letting[side] = 0;
+      }
+      this.wasHeld[side] = held;
+    }
+    for (const side of [0, 1] as const) {
+      // A device out of the hand takes the glove on afresh next time, and is turned in it afresh.
+      this.fitted[side] &&= this.gloving[side];
+      if (!this.inGlove[side]) {
+        this.rolls[side] = 0;
+        this.fits[side] = 0;
       }
     }
     this.lowering(view);
@@ -686,22 +796,24 @@ export class ClimberRopes {
         const rack = body.gearLoop(side, new Vector3()).add(this.other.set(0, -0.05, 0));
         const on = this.gripOn(side, rope, device.param, body, new Vector3());
         const { CLIP_TAKEN, CLIP_ON, UNCLIP_OFF, UNCLIP_RACKED } = RopeWork;
-        const rest = body.root.localToWorld(
-          this.scratch.copy(ClimberRopes.REST).setX(ClimberRopes.REST.x * (side * 2 - 1)),
-        );
+        const rest = body.root.localToWorld(this.hanging(side, this.scratch));
+        const from = body.root.localToWorld(this.started.copy(this.jobFrom[side]));
         if (job === "clip") {
           if (progress < CLIP_TAKEN) {
-            return target.lerpVectors(rest, rack, ClimberRopes.eased(progress / CLIP_TAKEN));
+            return target.lerpVectors(from, rack, ClimberRopes.eased(progress / CLIP_TAKEN));
           }
           if (progress >= CLIP_ON) {
-            // The rope in it, the hand holds it where it put it in as the body comes up.
-            return body.root.localToWorld(target.copy(this.fists[side]));
+            // The rope in it, the hand holds it where it put it in, the gate snapping shut; then
+            // lets it go and comes back as the body comes up.
+            const fist = body.root.localToWorld(target.copy(this.fists[side]));
+            const back = (progress - RopeWork.CLIP_LET) / (1 - RopeWork.CLIP_LET);
+            return fist.lerp(rest, ClimberRopes.eased(Math.min(Math.max(back, 0), 1)));
           }
           const share = (progress - CLIP_TAKEN) / (CLIP_ON - CLIP_TAKEN);
           return ClimberRopes.arc(rack, on, share, target);
         }
         if (progress < UNCLIP_OFF) {
-          return target.lerpVectors(rest, on, ClimberRopes.eased(progress / UNCLIP_OFF));
+          return target.lerpVectors(from, on, ClimberRopes.eased(progress / UNCLIP_OFF));
         }
         const share = Math.min((progress - UNCLIP_OFF) / (UNCLIP_RACKED - UNCLIP_OFF), 1);
         return ClimberRopes.arc(on, rack, share, target);
@@ -792,7 +904,7 @@ export class ClimberRopes {
    * top towards the rope; turning from how it hung on the harness as the hand takes it off, and
    * to how it hangs on the rope as the hand clips it on, and back the other way taking it off. */
   private inHand(side: 0 | 1, rope: SoftRope, device: Device, body: RopeBody): void {
-    const hand = this.hands[side];
+    const hand = this.grasps[side];
     const onRope = rope.point(device.param, new Vector3());
     const towards = onRope.clone().sub(hand);
     if (towards.lengthSq() < 1e-6) {
@@ -813,67 +925,111 @@ export class ClimberRopes {
       this.turnTo.setFromRotationMatrix(other);
       place.makeRotationFromQuaternion(this.turnFrom.slerp(this.turnTo, share));
     }
-    // In the glove; or its grip in the fist, by the harness going to where it hangs from its
+    // Its grip in the fist, or in the glove; by the harness going to where it hangs from its
     // gear loop.
-    if (this.glue(side, place, body)) {
-      return;
-    }
+    const glued = this.glue(side, place, body);
     const grip = side === 1 ? RopeHardware.JUMAR_GRIP : ClimberRopes.CARABINER_GRIP;
     const held = hand.clone().sub(new Vector3(grip.x, grip.y, grip.z).applyMatrix4(place));
+    held.lerp(this.gluedAt[side], glued);
     if (racked > roped) {
       held.lerp(rackedAt, racked);
     }
     place.setPosition(held);
   }
 
-  /** A device in a gloved hand where the hand is (`place`, turned as it's to be): the scanned
-   * glove's wrist where the figure's is, a little down its forearm. Kept for the next frame's
-   * reach, in the climber's frame: how far from the grip's middle the wrist is, and the way up
-   * the forearm. False if the hand isn't gloved. */
-  private glue(side: 0 | 1, place: Matrix4, body: RopeBody): boolean {
+  /** A device in a gloved hand where the hand is (`place`, turned as it's to be): rolled about
+   * its length (its `y`, the rope's way through it, or towards it) so the scanned glove's forearm
+   * comes as near the figure's as it can (`ROLL`); the glove drawn on it if the two meet
+   * (`MISFIT`), and where the device would go for the glove's wrist to be the figure's, a little
+   * down its forearm (`gluedAt`). How far the device goes there from where the figure's fist has
+   * it, 0 to 1: coming there over `FITTING` as the glove goes on, and back as it comes off; none
+   * if the hand isn't gloved. */
+  private glue(side: 0 | 1, place: Matrix4, body: RopeBody): number {
     const gloves = this.kit.gloves;
     if (this.gloveMeshes === null || gloves === undefined || gloves === null) {
-      return false;
+      return 0;
     }
     const grip: RopeGrip = side === 0 ? "carabiner" : "jumar";
     const glove = gloves.glove(grip, side);
     const shaft = RopeGloves.SHAFTS[grip];
-    // The glove's forearm, the figure's wrist up it, and its grip's middle, in the device's frame
-    // turned as the device is in the world.
-    const turn = this.turnOnly.extractRotation(place).multiply(shaft);
+    // The figure's forearm in the world, from its wrist towards its elbow.
+    body.forearm(side, this.arm, this.wrist);
+    this.arm.sub(this.wrist).transformDirection(body.root.matrixWorld);
+    // The device rolled about its length, coming round to bring the glove's forearm to the
+    // figure's, while the figure's goes far enough across the device's length to say which way.
+    const length = new Vector3().setFromMatrixColumn(place, 1).normalize();
+    let turn = this.turnOnly.extractRotation(place).multiply(shaft);
+    const away = this.elbow.copy(glove.forearm).transformDirection(turn);
+    away.addScaledVector(length, -away.dot(length));
+    const toward = this.toward.copy(this.arm).addScaledVector(length, -this.arm.dot(length));
+    const { seconds: soon, most, across } = ClimberRopes.ROLL;
+    const sure = Math.min(Math.max(toward.length() / across - 1, 0), 1);
+    if (away.lengthSq() > 1e-6 && sure > 0) {
+      const angle = Math.atan2(length.dot(away.clone().cross(toward)), away.dot(toward));
+      const gap = angle - this.rolls[side];
+      const shortest = Math.atan2(Math.sin(gap), Math.cos(gap));
+      const step = shortest * (1 - Math.exp(-this.seconds / soon)) * sure;
+      const fastest = most * this.seconds;
+      this.rolls[side] += Math.min(Math.max(step, -fastest), fastest);
+    }
+    this.roll.setFromAxisAngle(length, this.rolls[side]);
+    const at = new Vector3().setFromMatrixPosition(place);
+    place.premultiply(this.rolled.makeRotationFromQuaternion(this.roll)).setPosition(at);
+    // The glove's forearm, and the figure's wrist up it, in the device's frame turned as the
+    // device is in the world.
+    turn = this.turnOnly.extractRotation(place).multiply(shaft);
     const forearm = this.elbow.copy(glove.forearm).transformDirection(turn);
     const wrist = new Vector3()
       .copy(glove.wrist)
       .applyMatrix4(turn)
       .addScaledVector(forearm, ClimberRopes.TUCK);
-    const middle = new Vector3().applyMatrix4(turn);
+    this.inGlove[side] = true;
+    const { on, off } = ClimberRopes.MISFIT;
+    const fitted = forearm.angleTo(this.arm) <= (this.fitted[side] ? off : on);
+    this.fitted[side] = fitted;
+    this.gloving[side] = fitted;
+    // Where the device goes for the glove's wrist to be the figure's, which the device comes to
+    // as the glove goes on and leaves as it comes off, rather than jump between the two.
     body.forearm(side, new Vector3(), this.wrist);
     body.root.localToWorld(this.wrist);
-    place.setPosition(this.wrist.sub(wrist));
-    const inverse = this.turnOnly
-      .copy(body.root.matrixWorld)
-      .invert()
-      .extractRotation(this.turnOnly);
-    this.toWrist[side].copy(wrist).sub(middle).applyMatrix4(inverse);
-    this.forearms[side].copy(forearm).applyMatrix4(inverse).normalize();
-    this.gloving[side] = true;
-    return true;
+    this.gluedAt[side].copy(this.wrist).sub(wrist);
+    const step = this.seconds / ClimberRopes.FITTING;
+    this.fits[side] = Math.min(Math.max(this.fits[side] + (fitted ? step : -step), 0), 1);
+    return this.fits[side];
   }
 
   /** How far a device on its rope is in the hand, 0 to 1: from when a clip puts the rope into it
-   * to the clip's end; and as an unclip's hand comes to it, until the rope's out of it. */
+   * until the hand lets it go; and as an unclip's hand comes to it, until the rope's out of it,
+   * the hand pulling it in by its cowstail over the last of the way (`PULLING`) if it lies
+   * further off than the arm reaches. */
   private taking(side: 0 | 1): number {
     const { job, progress } = this.work.both[side];
-    const { CLIP_ON, UNCLIP_OFF } = RopeWork;
+    const { CLIP_ON, CLIP_LET, UNCLIP_OFF } = RopeWork;
     if (job === "clip") {
-      return progress >= CLIP_ON ? 1 : 0;
+      return progress >= CLIP_ON && progress < CLIP_LET ? 1 : 0;
     }
     if (job === "unclip" && progress < UNCLIP_OFF) {
-      return ClimberRopes.eased(
-        (progress - UNCLIP_OFF + ClimberRopes.TURNING) / ClimberRopes.TURNING,
-      );
+      const { PULLING } = ClimberRopes;
+      return ClimberRopes.eased((progress - UNCLIP_OFF + PULLING) / PULLING);
     }
     return 0;
+  }
+
+  /** How closed a hand at its job is, 0 to 1: a clip's and an unclip's from the last of the way to
+   * the device until it lets it go, open coming back; every other job's as it comes to the rope
+   * or the jumar. */
+  private static gripping({ job, progress }: HandAt): number {
+    const { CLIP_TAKEN, CLIP_LET, UNCLIP_OFF, UNCLIP_RACKED } = RopeWork;
+    const { CLOSING } = ClimberRopes;
+    const closing = (taken: number, gone: number): number =>
+      progress >= gone ? 0 : Math.min(Math.max((progress - taken + CLOSING) / CLOSING, 0), 1);
+    if (job === "clip") {
+      return closing(CLIP_TAKEN, CLIP_LET);
+    }
+    if (job === "unclip") {
+      return closing(UNCLIP_OFF, UNCLIP_RACKED);
+    }
+    return 1;
   }
 
   /** A device on its rope in the hand, as a clip puts the rope into it and an unclip takes it
@@ -882,11 +1038,11 @@ export class ClimberRopes {
   private fisted(side: 0 | 1, rope: SoftRope, device: Device, share: number, body: RopeBody): void {
     const at = rope.point(device.param, new Vector3());
     const place = this.aligned(side, rope, device.param, at, this.belay, device.place);
-    if (share < 1 || !this.glue(side, place, body)) {
-      const grip = side === 1 ? RopeHardware.JUMAR_GRIP : ClimberRopes.CARABINER_GRIP;
-      const offset = new Vector3(grip.x, grip.y, grip.z).applyMatrix4(place).sub(at);
-      place.setPosition(at.clone().lerp(this.hands[side].clone().sub(offset), share));
-    }
+    const glued = share < 1 ? 0 : this.glue(side, place, body);
+    const grip = side === 1 ? RopeHardware.JUMAR_GRIP : ClimberRopes.CARABINER_GRIP;
+    const offset = new Vector3(grip.x, grip.y, grip.z).applyMatrix4(place).sub(at);
+    const fist = this.grasps[side].clone().sub(offset).lerp(this.gluedAt[side], glued);
+    place.setPosition(at.clone().lerp(fist, share));
     rope.hold(device.param, new Vector3().setFromMatrixPosition(place), new Vector3(), this.owner);
   }
 
@@ -904,18 +1060,29 @@ export class ClimberRopes {
     const { job, progress, out } = hand;
     const device = this.devices[side];
     const rope = device.rope === null ? null : this.kit.lines.rope(device.rope);
-    const { CLIP_TAKEN, CLIP_ON, UNCLIP_OFF } = RopeWork;
+    const { CLIP_TAKEN, CLIP_ON, CLIP_LET, UNCLIP_OFF, UNCLIP_RACKED } = RopeWork;
     const eased = (share: number): number => ClimberRopes.eased(share);
     switch (job) {
       case "clip":
       case "unclip": {
-        if (rope === null || progress >= (job === "clip" ? CLIP_ON : UNCLIP_OFF)) {
+        if (rope === null) {
           return 0;
         }
+        if (job === "clip" && progress >= CLIP_ON) {
+          // Down where the hand holds the rope in it; coming up as it lets it go and comes back.
+          body.root.localToWorld(into.copy(this.fists[side]));
+          return 1 - eased((progress - CLIP_LET) / (1 - CLIP_LET));
+        }
         this.gripOn(side, rope, device.param, body, into);
-        return job === "clip"
-          ? eased((progress - CLIP_TAKEN) / (CLIP_ON - CLIP_TAKEN))
-          : eased(progress / UNCLIP_OFF);
+        // Going for the rope, as far on as the hand will be a spring's lag later.
+        const lasts = job === "clip" ? RopeWork.CLIP_SECONDS : RopeWork.UNCLIP_SECONDS;
+        const ahead = progress + this.stooping.lag / lasts;
+        if (job === "clip") {
+          return eased((ahead - CLIP_TAKEN) / (CLIP_ON - CLIP_TAKEN));
+        }
+        return progress < UNCLIP_OFF
+          ? eased(ahead / UNCLIP_OFF)
+          : 1 - eased((progress - UNCLIP_OFF) / (UNCLIP_RACKED - UNCLIP_OFF));
       }
       case "jumar": {
         if (this.holding && this.lifted >= 1) {
@@ -962,7 +1129,7 @@ export class ClimberRopes {
     if (device.rope === null) {
       return;
     }
-    const hand = this.hands[1];
+    const hand = this.grasps[1];
     const way = this.upway(device.rope, device.param, new Vector3());
     const at = this.stroked(device.rope, body.root, false, new Vector3());
     const place = RopeHardware.frame(at, way, this.belay.clone().sub(at), device.place);
@@ -979,14 +1146,16 @@ export class ClimberRopes {
     } else {
       place.setPosition(0, 0, 0);
     }
-    if (this.glue(1, place, body)) {
+    const glued = this.glue(1, place, body);
+    if (glued >= 1) {
       // In the glove, the rope drawn through it there.
-      rope.hold(this.stroke, new Vector3().setFromMatrixPosition(place), new Vector3(), this.owner);
+      place.setPosition(this.gluedAt[1]);
+      rope.hold(this.stroke, this.gluedAt[1].clone(), new Vector3(), this.owner);
       return;
     }
     const grip = RopeHardware.JUMAR_GRIP;
     const offset = new Vector3(grip.x, grip.y, grip.z).applyMatrix4(place);
-    const wanted = hand.clone().sub(offset);
+    const wanted = hand.clone().sub(offset).lerp(this.gluedAt[1], glued);
     if (lifting) {
       // Up from where it rode to the fist, as the hand pulls it up by its sling: where the
       // rope hangs out of the hand's reach too.
@@ -1077,6 +1246,13 @@ export class ClimberRopes {
   private riding(side: 0 | 1, rope: SoftRope, device: Device): void {
     const at = rope.point(device.param, new Vector3());
     device.taut = device.loaded || at.distanceTo(this.belay) > this.reachOf(side) - 0.01;
+    const { LETTING } = ClimberRopes;
+    if (this.letting[side] < LETTING) {
+      // Just let go of: coming from where the hand had it, if the rope didn't come to the hand.
+      const share = ClimberRopes.eased(this.letting[side] / LETTING);
+      at.copy(this.letFrom[side].clone().lerp(at, share));
+      this.letting[side] += this.seconds;
+    }
     this.aligned(side, rope, device.param, at, this.belay, device.place);
   }
 
@@ -1148,7 +1324,8 @@ export class ClimberRopes {
         continue;
       }
       const up = lines.upper(device.rope) === 1 ? 1 : -1;
-      const hand = this.hands[side];
+      // Through the fist, where a rung goes through it.
+      const hand = this.grasps[side];
       const from = rope.point(device.param, new Vector3());
       const way = job === "above" ? up : -up;
       rope.hold(
@@ -1189,6 +1366,20 @@ export class ClimberRopes {
   }
 
   /** Where a shoulder is in the climber's frame, the body bent `stoop` of the way down. */
+  /** Where a hand rests between jobs, in the climber's frame: hanging from its shoulder, as
+   * far down as the body is bent. */
+  private hanging(side: 0 | 1, into: Vector3): Vector3 {
+    const stoop = this.stooping.value;
+    const { REST } = ClimberRopes;
+    const down = ClimberRopes.shoulderAt(stoop, side, this.other).sub(
+      ClimberRopes.shoulderAt(0, side, into),
+    );
+    return into
+      .copy(REST)
+      .setX(REST.x * (side * 2 - 1))
+      .add(down);
+  }
+
   private static shoulderAt(stoop: number, side: 0 | 1, into: Vector3): Vector3 {
     const { drop, back, lean } = ClimberRopes.STOOP;
     const hips = { x: 0, y: ClimberGait.HIPS - drop * stoop, z: back * stoop };

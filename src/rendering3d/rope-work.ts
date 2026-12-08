@@ -63,6 +63,9 @@ export class RopeWork {
    * through an unclip it's off the rope, and on the harness again. */
   static readonly CLIP_TAKEN = 0.22;
   static readonly CLIP_ON = 0.66;
+  /** How far through a clip the hand lets the carabiner go, on the rope, its gate shut: the hand
+   * comes back from there. */
+  static readonly CLIP_LET = 0.78;
   static readonly UNCLIP_OFF = 0.42;
   static readonly UNCLIP_RACKED = 0.86;
   /** How much of a clip or an unclip the carabiner's gate takes to open, the thumb pressing it in

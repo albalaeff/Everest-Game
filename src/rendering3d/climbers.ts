@@ -15,10 +15,11 @@ import { ClimberTools } from "./climber-tools";
 import type { StrikeSink, ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
-import type { GaitMode, Reach, Stance } from "./climber-gait";
+import type { GaitMode, Hold, Reach, Stance } from "./climber-gait";
 import type { ToolKind } from "./hand-tools";
 import { LadderHolds } from "./ladder-holds";
 import type { LadderLimbs } from "./ladder-holds";
+import type { OwnHands } from "./own-hands";
 import type { RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 import type { Footfall, Footing, Underfoot } from "./underfoot";
@@ -129,6 +130,8 @@ export class Climbers {
   /** What the boots come down on, once the ground is built, and those put down this frame. */
   private underfoot: Underfoot | null = null;
   private readonly fallen: Footfall[] = [];
+  /** The player's own hands in the scanned glove, if the hand's model loaded (#365). */
+  private readonly own: OwnHands | null;
 
   constructor(
     private readonly world: SceneWorld,
@@ -148,6 +151,7 @@ export class Climbers {
     tools: Readonly<Record<ToolKind, ToolLook>> | null = null,
     ice: StrikeSink | null = null,
   ) {
+    this.own = ropes.own ?? null;
     const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
       const outfit =
@@ -165,6 +169,9 @@ export class Climbers {
         wear = { model: garments.model, material };
       }
       const figure = new ClimberFigure(outfit, figures, own, face, gear, wear);
+      if (own && this.own !== null) {
+        figure.root.add(this.own.group);
+      }
       const { COLOURS } = ClimberRopes;
       const rope = new ClimberRopes(
         ropes,
@@ -408,8 +415,8 @@ export class Climbers {
       ];
       // Bent down for the rope where it lies lower than a hand reaches standing.
       const bent = ClimberRopes.stooped(stepped, mode === "ground" ? work.stoop : 0, [
-        (tools[0] ?? work.holds[0]) !== null,
-        (tools[1] ?? work.holds[1]) !== null,
+        Climbers.holding(tools[0] ?? work.holds[0]),
+        Climbers.holding(tools[1] ?? work.holds[1]),
       ]);
       const stance: Stance =
         rungs === null
@@ -450,6 +457,10 @@ export class Climbers {
         } else if (drawn.tools === null) {
           drawn.figure.hideHand(hand, false);
         }
+      }
+      if (drawn.id === player) {
+        // The player's other hands, as they see them: the scanned glove too.
+        this.own?.place(drawn.figure, grips);
       }
       if (drawn.id === player) {
         this.feet.set(place.x, place.y, place.z);
@@ -590,9 +601,10 @@ export class Climbers {
     return this.drawn.reduce((sum, { figure }) => sum + figure.triangles, 0);
   }
 
-  /** How many triangles their rope work draws now: their cowstails and their devices. */
+  /** How many triangles their rope work draws now: their cowstails and their devices, and the
+   * player's own hands in the glove. */
   get ropeTriangles(): number {
-    return this.drawn.reduce((sum, { ropes }) => sum + ropes.triangles, 0);
+    return this.drawn.reduce((sum, { ropes }) => sum + ropes.triangles, this.own?.triangles ?? 0);
   }
 
   /** The way the player's body faces about the vertical, as last drawn. */
@@ -736,6 +748,11 @@ export class Climbers {
 
   private static wristFor(grip: Reach | null): Reach | null {
     return grip === null ? null : { x: grip.x, y: grip.y - 0.08, z: grip.z + 0.04 };
+  }
+
+  /** How much a hand is on what it holds, 0 to 1: nothing held, 0; a hold that doesn't say, all. */
+  private static holding(hold: Hold | null): number {
+    return hold === null ? 0 : (hold.share ?? 1);
   }
 
   /** Poses a climber up a ladder again until each hand that holds a rung grips it where

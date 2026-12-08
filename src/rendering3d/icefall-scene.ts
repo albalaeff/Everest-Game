@@ -36,6 +36,7 @@ import { IceStrikes, StrikeKick } from "./ice-strikes";
 import { KickedSnow } from "./kicked-snow";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
+import { OwnHands } from "./own-hands";
 import { RopeGloves } from "./rope-gloves";
 import { RopeHardware } from "./rope-hardware";
 import { RopeMaterial } from "./rope-material";
@@ -967,8 +968,10 @@ export class IcefallScene {
         rope,
         world,
         lines,
-        // The player's hands on the devices in the scanned glove, as on the tools.
+        // The player's hands on the devices in the scanned glove, as on the tools, and wherever
+        // else they're seen.
         gloves: hand === null ? null : new RopeGloves(hand, cloth),
+        own: hand === null ? null : new OwnHands(hand, cloth),
       },
       figures,
       {

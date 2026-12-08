@@ -452,7 +452,7 @@ export class FixedLines {
       base.map((point, index) => {
         const at = along[index] ?? 0;
         const share = at / flat;
-        const warped = share + 0.07 * Math.sin(2 * Math.PI * share) * Math.cos(turn);
+        const warped = share + 0.04 * Math.sin(2 * Math.PI * share) * Math.cos(turn);
         const swell = 0.7 + 0.3 * Math.sin(3 * Math.PI * share + turn);
         const aside =
           height *
