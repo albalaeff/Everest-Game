@@ -47,6 +47,10 @@ export class RopeHardware {
   /** What they weigh, in kilograms: a jumar with its carabiner, and a carabiner. */
   static readonly JUMAR_KILOS = 0.27;
   static readonly CARABINER_KILOS = 0.08;
+  /** Where the carabiner's gate is hinged, at the foot of its gate side, in its frame: it swings
+   * in about its z, the nose into the loop, to open; and how far it opens, in radians. */
+  static readonly GATE_HINGE: HardPoint = { x: 0.0135, y: -0.0695, z: 0 };
+  static readonly GATE_OPEN = 0.38;
   /** The anodised frame of the jumar, its rubber grip and the grip's top, its steel cam and the
    * red catch on it. */
   private static readonly FRAME = 0xb9c2cf;
@@ -57,12 +61,16 @@ export class RopeHardware {
 
   /** The climbers' devices, built once for all of them. */
   readonly jumar: BufferGeometry;
+  /** The climber's carabiner, its body and its gate apart, so the gate opens as it's clipped. */
   readonly carabiner: BufferGeometry;
+  readonly gate: BufferGeometry;
   readonly eight: BufferGeometry;
 
   constructor() {
     this.jumar = RopeHardware.jumar().build();
-    this.carabiner = RopeHardware.carabiner().build();
+    const { body, gate } = RopeHardware.carabinerParts();
+    this.carabiner = body.build();
+    this.gate = gate.build();
     this.eight = RopeHardware.figureEight().build();
   }
 
@@ -165,6 +173,51 @@ export class RopeHardware {
     alloy: number = Palette.JUMAR,
     sleeve = 0xc9a43a,
   ): Solid {
+    const solid = new Solid().piece(
+      new TubeGeometry(
+        RopeHardware.carabinerLoop(scale),
+        fine ? 32 : 12,
+        0.0052 * Math.sqrt(scale),
+        fine ? 6 : 4,
+        true,
+      ),
+      alloy,
+    );
+    return RopeHardware.sleeve(solid, sleeve, scale, fine ? 12 : 5);
+  }
+
+  /**
+   * The climber's screwgate carabiner of `carabiner`, in two: its body, the spine and its two
+   * bends, from the nose round to the hinge (`GATE_HINGE`); and its gate, from the hinge up to the
+   * nose, the sleeve on it, which swings in about the hinge to open.
+   */
+  static carabinerParts(): { readonly body: Solid; readonly gate: Solid } {
+    const loop = RopeHardware.carabinerLoop(1);
+    // The loop's points are a tenth of the way round it each: the hinge the seventh, the nose
+    // the tenth.
+    const part = (from: number, to: number, segments: number): BufferGeometry => {
+      const points = Array.from({ length: segments + 1 }, (_, index) =>
+        loop.getPoint((from + ((to - from) * index) / segments) % 1),
+      );
+      return new TubeGeometry(
+        new CatmullRomCurve3(points, false, "centripetal"),
+        segments,
+        0.0052,
+        6,
+        false,
+      );
+    };
+    const end = (solid: Solid, at: number): Solid => {
+      const { x, y, z } = loop.getPoint(at % 1);
+      return solid.ball(Palette.JUMAR, { at: [x, y, z], size: [0.0052, 0.0052, 0.0052] }, 6);
+    };
+    const body = end(end(new Solid().piece(part(0.9, 1.6, 22), Palette.JUMAR), 0.9), 0.6);
+    const gate = end(new Solid().piece(part(0.6, 0.9, 10), Palette.JUMAR), 0.9);
+    return { body, gate: RopeHardware.sleeve(gate, 0xc9a43a, 1, 12) };
+  }
+
+  /** The carabiner's loop, `scale` its size: pear-shaped, its top bend round the origin. */
+  private static carabinerLoop(scale: number): CatmullRomCurve3 {
     const loop = [
       [0.0, 0.0062],
       [-0.0175, 0.001],
@@ -177,28 +230,21 @@ export class RopeHardware {
       [0.0265, -0.0125],
       [0.0205, 0.003],
     ].map(([x = 0, y = 0]) => new Vector3(x * scale, y * scale, 0));
-    const solid = new Solid().piece(
-      new TubeGeometry(
-        new CatmullRomCurve3(loop, true, "centripetal"),
-        fine ? 32 : 12,
-        0.0052 * Math.sqrt(scale),
-        fine ? 6 : 4,
-        true,
-      ),
-      alloy,
-    );
-    // The sleeve, screwed down over the gate's nose, knurled.
-    solid.tube(
-      sleeve,
+    return new CatmullRomCurve3(loop, true, "centripetal");
+  }
+
+  /** The sleeve on a carabiner's gate, screwed down over its nose, knurled. */
+  private static sleeve(solid: Solid, colour: number, scale: number, sides: number): Solid {
+    return solid.tube(
+      colour,
       {
         at: [0.0235 * scale, -0.024 * scale, 0],
         size: [0.0148 * scale, 0.022 * scale, 0.0148 * scale],
         turn: [0, 0, -0.16],
       },
       1,
-      fine ? 12 : 5,
+      sides,
     );
-    return solid;
   }
 
   /** A figure-8 descender, cast flat in its own xy plane, bevelled: its big ring up +y, the rope

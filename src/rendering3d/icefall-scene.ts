@@ -36,6 +36,7 @@ import { IceStrikes, StrikeKick } from "./ice-strikes";
 import { KickedSnow } from "./kicked-snow";
 import { KitMaterial } from "./kit-material";
 import { Models } from "./models";
+import { RopeGloves } from "./rope-gloves";
 import { RopeHardware } from "./rope-hardware";
 import { RopeMaterial } from "./rope-material";
 import { RopeWorld } from "./rope-world";
@@ -330,7 +331,7 @@ export class IcefallScene {
     // The ropes, held where the climbers' hands and gear hold them, stepped through the frame
     // and drawn where they hang, as finely as they're near the eye, the gear on them with them
     // (#329).
-    this.ropes?.step(seconds, IcefallScene.WIND, this.atmosphere.gust);
+    this.ropes?.step(seconds, IcefallScene.WIND, this.atmosphere.gust, () => this.climbers?.tie());
     this.kit?.lines.draw(this.camera.position);
     this.climbers?.gear();
     this.held?.update(
@@ -829,7 +830,7 @@ export class IcefallScene {
   /** The level, built once: the textures drawn, the ground cut into meshes, the sky hung, with
    * the places' `models` as they load. */
   private async build(renderer: WebGLRenderer, models: Promise<Models>): Promise<void> {
-    // The ropes' physics, Rapier's, loaded while the level is made; without it, still ropes.
+    // The ropes' physics (#365).
     const ropes = RopeWorld.open();
     // The climbers' real heads, fetched while the level is made; without them, sculpted ones.
     const heads = Promise.all([
@@ -908,7 +909,7 @@ export class IcefallScene {
     const metal = new KitMaterial(this.light, 0.8, 50);
     // The fixed lines and the climbers' cowstails, each a rope in the ropes' world (#329),
     // drawn with the sheath's braid.
-    const world = await ropes;
+    const world = ropes;
     this.ropes = world;
     const rope = new RopeMaterial(this.light, baker.bake(TextureBaker.ROPE, 512));
     this.ropeMaterial = rope;
@@ -954,7 +955,15 @@ export class IcefallScene {
       this.world,
       this.trail,
       this.kit,
-      { hardware: new RopeHardware(), metal, rope, world, lines },
+      {
+        hardware: new RopeHardware(),
+        metal,
+        rope,
+        world,
+        lines,
+        // The player's hands on the devices in the scanned glove, as on the tools.
+        gloves: hand === null ? null : new RopeGloves(hand, cloth),
+      },
       figures,
       {
         // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.

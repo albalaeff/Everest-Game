@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { RopeGround } from "./rope-ground";
 import { RopeStrand } from "./rope-strand";
@@ -58,19 +58,8 @@ function slope(world: RopeWorld, grade: number): void {
 }
 
 describe("SoftRope", () => {
-  let maybe: RopeWorld | null = null;
-  beforeAll(async () => {
-    maybe = await RopeWorld.open();
-  });
-  const opened = (): RopeWorld => {
-    if (maybe === null || !maybe.moving) {
-      throw new Error("Rapier didn't load");
-    }
-    return maybe;
-  };
-
   it("hangs between its anchors in a sag, and doesn't stretch", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const rope = world.rope(line({ x: 0, y: 5, z: 0 }, { x: 6, y: 5, z: 0 }, 6.6, false));
     run(world, 4);
     const middle = rope.point(3.3, new Vector3());
@@ -86,7 +75,7 @@ describe("SoftRope", () => {
   });
 
   it("lies on the slope it falls onto, and comes to rest", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     slope(world, 0.5);
     // Laid a hand's breadth over the slope, up it towards −z.
     const rope = world.rope({
@@ -104,7 +93,7 @@ describe("SoftRope", () => {
   });
 
   it("runs straight through what holds it, where it holds it", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const rope = world.rope(line({ x: 0, y: 5, z: 3 }, { x: 6, y: 5, z: 3 }, 6.6, false));
     run(world, 2);
     const wanted = new Vector3(2, 4.3, 3.4);
@@ -116,7 +105,7 @@ describe("SoftRope", () => {
   });
 
   it("is held no further from its anchors than its length reaches, and moved no faster than a hand", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const rope = world.rope(line({ x: 0, y: 5, z: 6 }, { x: 6, y: 5, z: 6 }, 6.6, false));
     run(world, 2);
     const before = rope.point(3.3, new Vector3());
@@ -133,7 +122,7 @@ describe("SoftRope", () => {
   });
 
   it("lets go of what it held, and swings back down", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const rope = world.rope(line({ x: 0, y: 5, z: 9 }, { x: 6, y: 5, z: 9 }, 6.6, false));
     const held = new Vector3();
     run(world, 3, () => rope.hold(3.3, { x: 3, y: 5.2, z: 9.6 }, held));
@@ -143,7 +132,7 @@ describe("SoftRope", () => {
   });
 
   it("is blown downwind where it hangs free", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const rope = world.rope(line({ x: 0, y: 5, z: 12 }, { x: 6, y: 5, z: 12 }, 6.6, false));
     for (let frame = 0; frame < 300; frame += 1) {
       world.step(1 / 60, new Vector3(0, 0, 1), 1);
@@ -152,7 +141,7 @@ describe("SoftRope", () => {
   });
 
   it("holds a cowstail's ends where they're put each frame", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const cowstail = world.rope({
       laid: [
         { x: 0, y: 1, z: 15 },
@@ -183,7 +172,7 @@ describe("SoftRope", () => {
   });
 
   it("is laid afresh where its ends are when its climber is put somewhere else", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     const cowstail = world.rope({
       laid: [
         { x: 0, y: 1, z: 0 },
@@ -215,7 +204,7 @@ describe("SoftRope", () => {
   });
 
   it("goes over the lip of a face and lies still there, not stretched across it", () => {
-    const world = opened();
+    const world = RopeWorld.open();
     // Flat to 4 m up the route, a face 3 m up, flat above it.
     const lip = new RopeGround([
       [-5, 0],
@@ -272,19 +261,10 @@ describe("SoftRope", () => {
   });
 
   it("finds how far along it a point of the world is nearest", () => {
-    const rope = new SoftRope(line({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -6 }, 6), null);
+    const rope = new SoftRope(line({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -6 }, 6));
     expect(rope.nearest({ x: 0.5, y: 0.2, z: -2.25 })).toBeCloseTo(2.25, 5);
     expect(rope.nearest({ x: 0, y: 0, z: 3 })).toBe(0);
     expect(rope.nearest({ x: 0, y: 0, z: -2 }, 3, 5)).toBe(3);
     expect(rope.ahead(2, new Vector3()).z).toBeCloseTo(-1, 6);
-  });
-
-  it("lies where it was laid without Rapier, and goes through what holds it", () => {
-    const still = RopeWorld.still();
-    const rope = still.rope(line({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -6 }, 6));
-    rope.hold(3, { x: 0.1, y: 0.15, z: -3 }, new Vector3());
-    still.step(1 / 60, new Vector3(1, 0, 0), 0.5);
-    expect(rope.point(3, new Vector3()).distanceTo(new Vector3(0.1, 0.15, -3))).toBeLessThan(1e-6);
-    expect(rope.point(1, new Vector3()).distanceTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6);
   });
 });

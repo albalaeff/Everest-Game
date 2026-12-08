@@ -55,15 +55,20 @@ export interface HandAt {
 export class RopeWork {
   /** How long a hand takes to go out to a job, and back from one, in seconds. */
   static readonly REACH_SECONDS = 0.3;
-  /** How long a clip takes, from the harness to the rope, and an unclip, from the rope back. */
-  static readonly CLIP_SECONDS = 0.85;
-  static readonly UNCLIP_SECONDS = 0.75;
+  /** How long a clip takes, from the harness to the rope, and an unclip, from the rope back: the
+   * body bends down for a rope lying low, and straightens. */
+  static readonly CLIP_SECONDS = 1.4;
+  static readonly UNCLIP_SECONDS = 1.2;
   /** How far through a clip the device is in the hand, off the harness, and on the rope; how far
    * through an unclip it's off the rope, and on the harness again. */
-  static readonly CLIP_TAKEN = 0.3;
-  static readonly CLIP_ON = 0.82;
-  static readonly UNCLIP_OFF = 0.35;
-  static readonly UNCLIP_RACKED = 0.88;
+  static readonly CLIP_TAKEN = 0.22;
+  static readonly CLIP_ON = 0.66;
+  static readonly UNCLIP_OFF = 0.42;
+  static readonly UNCLIP_RACKED = 0.86;
+  /** How much of a clip or an unclip the carabiner's gate takes to open, the thumb pressing it in
+   * as the hand brings it to the rope, before the rope goes in or out; and to snap shut after. */
+  static readonly GATE_OPENING = 0.12;
+  static readonly GATE_SNAP = 0.03;
   /** How long a pull of the haul takes, one hand's: out along the rope and back. */
   static readonly HAUL_SECONDS = 1.3;
   /** How fast a tug dies away, a second. */
@@ -108,6 +113,19 @@ export class RopeWork {
     return this.hands[1].job === "brake";
   }
 
+  /** How far open the carabiner's gate is, 0 shut to 1 open: opened as the clip brings it to the
+   * rope and snapped shut on it; opened on the rope as the unclip takes it off, and shut. */
+  get gate(): number {
+    const { job, progress } = this.hands[0];
+    if (job === "clip") {
+      return RopeWork.opening(progress, RopeWork.CLIP_ON);
+    }
+    if (job === "unclip") {
+      return RopeWork.opening(progress, RopeWork.UNCLIP_OFF);
+    }
+    return 0;
+  }
+
   /** A frame on. */
   advance(moment: RopeMoment): void {
     const { seconds } = moment;
@@ -136,6 +154,11 @@ export class RopeWork {
       return "clip";
     }
     if (hand.job === "clip" && hand.progress < 1 && on) {
+      return "clip";
+    }
+    // On a rope again without the physics' clip, as one stepped aside to let another by clips
+    // on again: the hand clips it on all the same.
+    if (on && !wasOn && !moment.hanging && !moment.lowering) {
       return "clip";
     }
     if (wasOn && !on && !moment.hanging) {
@@ -173,6 +196,16 @@ export class RopeWork {
     const out =
       hand.out < toward ? Math.min(hand.out + step, toward) : Math.max(hand.out - step, toward);
     return { job, progress, out };
+  }
+
+  /** A gate `progress` through its job, the rope going in or out of it at `at`: opening before,
+   * and snapping shut after. */
+  private static opening(progress: number, at: number): number {
+    const { GATE_OPENING, GATE_SNAP } = RopeWork;
+    if (progress < at) {
+      return Math.max((progress - at + GATE_OPENING) / GATE_OPENING, 0);
+    }
+    return Math.max(1 - (progress - at) / GATE_SNAP, 0);
   }
 
   /** Where a hand's device is: in the hand from when a clip takes it off the harness to when

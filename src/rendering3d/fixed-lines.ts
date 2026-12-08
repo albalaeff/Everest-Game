@@ -24,9 +24,12 @@ interface Line {
   readonly id: string;
   readonly rope: SoftRope;
   readonly strand: RopeStrand;
-  /** How long the physics' rope is, and how many of the picture's metres of rope one of its is. */
+  /** How long the physics' rope is. */
   readonly length: number;
-  readonly scale: number;
+  /** How far along the physics' chain each of the rope's points lay as it came to rest, in its
+   * links from its first point, never less than the point's before: where a point of the chain
+   * is along the rope, and back (`param`, `reference`). */
+  along: Float64Array;
   /** Its anchors, in the world, and which is the higher. */
   readonly from: Vector3;
   readonly to: Vector3;
@@ -141,7 +144,7 @@ export class FixedLines {
       const scale = FixedLines.measure(placed) / Math.max(FixedLines.flat(shape), 1e-6);
       const long = Math.max(length * scale, FixedLines.measure(laid) * FixedLines.TAUT);
       const rope = world.rope({
-        laid: world.moving ? FixedLines.waved(laid, long, slope.ropes.indexOf(id), ground) : laid,
+        laid: FixedLines.waved(laid, long, slope.ropes.indexOf(id), ground),
         length: long,
         spacing: FixedLines.SPACING,
         kilos: FixedLines.KILOS,
@@ -165,7 +168,7 @@ export class FixedLines {
         rope,
         strand,
         length,
-        scale: rope.length / Math.max(length, 1e-6),
+        along: new Float64Array(rope.count),
         from,
         to,
         upper: to.y > from.y ? 1 : 0,
@@ -177,6 +180,9 @@ export class FixedLines {
     // The ropes fall from where they were laid and lie on the snow, sag across the crevasses and
     // hang down the faces, still, before the climb's first frame.
     world.rest(FixedLines.SETTLING);
+    for (const line of this.lines.values()) {
+      line.along = FixedLines.mapped(line.rope, slope.rope(line.id));
+    }
   }
 
   /** The rope `id` in the ropes' world, or none. */
@@ -210,36 +216,36 @@ export class FixedLines {
   }
 
   /** Where a point of the rope `id` in the physics' plane is along the picture's rope, in metres
-   * from its first end: the physics' own slide along its chain, as far along the picture's. */
+   * from its first end: where the picture's rope lay as far along the physics' chain, as it came
+   * to rest. It goes along the picture's rope as smoothly as the point goes along the chain. */
   param(id: string, point: Point): number {
     const line = this.lines.get(id);
     if (line === undefined) {
       return 0;
     }
-    const shape = this.slope.rope(id);
-    const links = Math.max(shape.length - 1, 1);
-    let best = Infinity;
-    let found = 0;
-    for (let index = 0; index < links; index += 1) {
-      const a = shape[index];
-      const b = shape[index + 1];
-      if (a === undefined || b === undefined) {
-        continue;
-      }
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const long = dx * dx + dy * dy;
-      const share =
-        long < 1e-12
-          ? 0
-          : Math.min(Math.max(((point.x - a.x) * dx + (point.y - a.y) * dy) / long, 0), 1);
-      const far = (a.x + dx * share - point.x) ** 2 + (a.y + dy * share - point.y) ** 2;
-      if (far < best) {
-        best = far;
-        found = index + share;
+    const found = FixedLines.onChain(this.slope.rope(id), point.x, point.y);
+    const { along, rope } = line;
+    // The first of the rope's points as far along the chain, or further, and the one before.
+    let low = 0;
+    let high = along.length - 1;
+    if (found <= (along[0] ?? 0)) {
+      return 0;
+    }
+    if (found >= (along[high] ?? 0)) {
+      return rope.length;
+    }
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if ((along[middle] ?? 0) < found) {
+        low = middle;
+      } else {
+        high = middle;
       }
     }
-    return (found / links) * line.length * line.scale;
+    const from = along[low] ?? 0;
+    const span = (along[high] ?? from) - from;
+    const share = span > 1e-9 ? (found - from) / span : 0;
+    return (low + share) * rope.spacing;
   }
 
   /** Where the physics has the rope `id` `param` metres along the picture's, in the world: the
@@ -251,7 +257,12 @@ export class FixedLines {
       return into.set(0, 0, 0);
     }
     const links = shape.length - 1;
-    const at = Math.min(Math.max((param / Math.max(line.rope.length, 1e-6)) * links, 0), links);
+    const { along, rope } = line;
+    const on = Math.min(Math.max(param / rope.spacing, 0), rope.count - 1);
+    const point = Math.min(Math.floor(on), rope.count - 2);
+    const lying =
+      (along[point] ?? 0) + ((along[point + 1] ?? 0) - (along[point] ?? 0)) * (on - point);
+    const at = Math.min(Math.max(lying, 0), links);
     const index = Math.min(Math.floor(at), links - 1);
     const share = at - index;
     const a = shape[index] ?? { x: 0, y: 0 };
@@ -307,6 +318,50 @@ export class FixedLines {
       sum += strand.mesh.visible ? strand.triangles : 0;
     }
     return sum;
+  }
+
+  /** How far along the physics' chain `shape` its point nearest (`x`, `y`) of the physics' plane
+   * is, in its links from its first point. */
+  private static onChain(shape: readonly Point[], x: number, y: number): number {
+    const links = Math.max(shape.length - 1, 1);
+    let best = Infinity;
+    let found = 0;
+    for (let index = 0; index < links; index += 1) {
+      const a = shape[index];
+      const b = shape[index + 1];
+      if (a === undefined || b === undefined) {
+        continue;
+      }
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const long = dx * dx + dy * dy;
+      const share =
+        long < 1e-12 ? 0 : Math.min(Math.max(((x - a.x) * dx + (y - a.y) * dy) / long, 0), 1);
+      const far = (a.x + dx * share - x) ** 2 + (a.y + dy * share - y) ** 2;
+      if (far < best) {
+        best = far;
+        found = index + share;
+      }
+    }
+    return found;
+  }
+
+  /** How far along the physics' chain `shape` each point of `rope` lies, in its links, as the
+   * physics' plane has it (a point `z` of the world is `−z` up the route), never less than the
+   * point's before. */
+  private static mapped(rope: SoftRope, shape: readonly Point[]): Float64Array {
+    const along = new Float64Array(rope.count);
+    let most = 0;
+    for (let point = 0; point < rope.count; point += 1) {
+      const found = FixedLines.onChain(
+        shape,
+        -(rope.points[3 * point + 2] ?? 0),
+        rope.points[3 * point + 1] ?? 0,
+      );
+      most = Math.max(most, found);
+      along[point] = most;
+    }
+    return along;
   }
 
   /** A point of the physics' plane where a rope lies on the snow, in the world. */

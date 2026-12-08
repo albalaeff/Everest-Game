@@ -37,11 +37,40 @@ describe("RopeWork", () => {
     through(work, 0.2, { first: true });
     expect(work.both[1].job).toBe("clip");
     expect(work.jumar).toBe("hand");
-    through(work, 0.3, { first: true });
+    through(work, 0.5, { first: true });
     expect(work.jumar).toBe("rope");
-    through(work, 0.2, { first: true });
+    through(work, 0.5, { first: true });
     expect(work.both[1].job).toBe("free");
     expect(work.both[0].job).toBe("free");
+  });
+
+  it("opens the carabiner's gate as the rope goes in, and snaps it shut on it", () => {
+    const work = new RopeWork();
+    const gates: number[] = [];
+    let on = -1;
+    for (let frame = 0; frame < 100; frame += 1) {
+      work.advance({ ...STILL, clipping: frame < 12 ? "second" : null, second: frame >= 12 });
+      gates.push(work.gate);
+      if (on < 0 && work.carabiner === "rope") {
+        on = frame;
+      }
+    }
+    expect(gates[on - 15]).toBe(0);
+    expect(gates[on - 1]).toBeGreaterThan(0.85);
+    expect(gates[on + 3]).toBe(0);
+    expect(Math.max(...gates)).toBeLessThanOrEqual(1);
+  });
+
+  it("clips a device on again that's back on a rope without the physics' clip", () => {
+    const work = new RopeWork();
+    through(work, 0.5, { second: true });
+    through(work, 1.5, {});
+    expect(work.carabiner).toBe("harness");
+    through(work, 0.4, { second: true });
+    expect(work.both[0].job).toBe("clip");
+    expect(work.carabiner).toBe("hand");
+    through(work, 1.3, { second: true });
+    expect(work.carabiner).toBe("rope");
   });
 
   it("takes the carabiner off the rope and back to the harness with the left hand", () => {
@@ -51,9 +80,10 @@ describe("RopeWork", () => {
     through(work, 0.1, {});
     expect(work.both[0].job).toBe("unclip");
     expect(work.carabiner).toBe("rope");
-    through(work, 0.3, {});
+    expect(work.gate).toBe(0);
+    through(work, 0.45, {});
     expect(work.carabiner).toBe("hand");
-    through(work, 0.4, {});
+    through(work, 0.5, {});
     expect(work.carabiner).toBe("harness");
     through(work, 0.4, {});
     expect(work.both[0].job).toBe("free");

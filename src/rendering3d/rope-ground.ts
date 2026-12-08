@@ -19,10 +19,10 @@ export interface LipTouch {
  * level across the trail, as the 3D ground beside the trail is (`GlacierShape`): a point `x`
  * metres up the route and `y` up is under the world's `z = −x`, whatever its `x`. Up a face, the
  * ground is the face; over a crevasse, its floor far below. It says how far a point is above it
- * and which way is out of it, for a rope to be pushed back out of it, and slowed on it as snow
- * and ice slow a rope: cheaper than Rapier's touches for a rope's every point, and as good for a
- * line that's the ground's own. Its lips, where the ground turns down over an edge, it knows
- * apart, so a rope's pieces go over them and not through them (`lip`).
+ * and which way is out of it, for a rope to be pushed back out of it, and gripped on it as snow
+ * and ice grip a rope: cheap enough for a rope's every point each step. Its lips, where the
+ * ground turns down over an edge, it knows apart, so a rope's pieces go over them and not
+ * through them (`lip`).
  */
 export class RopeGround {
   /** How far either side of a point along the route the line is looked at for the nearest of

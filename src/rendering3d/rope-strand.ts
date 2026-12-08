@@ -152,15 +152,15 @@ export class RopeStrand {
 
   /** A smooth line through `count` points of a rope, x, y and z each, `pieces` to the piece
    * between two, into `into`, which grows to hold it: a Catmull-Rom spline, as the points are
-   * evenly apart along the rope; but a piece `bent` over an edge (where the edge is, into its
-   * `at`), straight to the edge and on from it, as a rope goes over an edge. How many points it
-   * is. */
+   * evenly apart along the rope; but a piece `bent` (where, in order along it, into its `into`;
+   * how many bends), over an edge or through a carabiner, straight to each bend and on from it, as
+   * a rope goes over an edge or through a ring. How many points it is. */
   static smoothed(
     points: Float32Array,
     count: number,
     pieces: number,
     into: Vector3[],
-    bent?: (piece: number, at: Vector3) => boolean,
+    bent?: (piece: number, into: Vector3[]) => number,
   ): number {
     const total = (count - 1) * pieces + 1;
     while (into.length < total) {
@@ -168,18 +168,18 @@ export class RopeStrand {
     }
     const at = (index: number, axis: number): number =>
       points[3 * Math.min(Math.max(index, 0), count - 1) + axis] ?? 0;
-    const edge = RopeStrand.edge;
+    const bends = RopeStrand.bends;
     let made = 0;
     for (let index = 0; index < count - 1; index += 1) {
-      const over = bent?.(index, edge) ?? false;
+      const over = bent?.(index, bends) ?? 0;
       for (let piece = 0; piece < pieces; piece += 1) {
         const t = piece / pieces;
         const point = into[made];
         if (point === undefined) {
           break;
         }
-        if (over) {
-          RopeStrand.overEdge(points, index, edge, t, point);
+        if (over > 0) {
+          RopeStrand.through(points, index, bends, over, t, point);
         } else {
           const t2 = t * t;
           const t3 = t2 * t;
@@ -205,38 +205,63 @@ export class RopeStrand {
     return made + 1;
   }
 
-  /** Where an edge a piece is bent over is, as `smoothed` asks it. */
-  private static readonly edge = new Vector3();
+  /** Where the bends a piece goes through are, as `smoothed` asks for them. */
+  private static readonly bends: Vector3[] = [];
+  private static readonly corner = new Vector3();
 
-  /** The point `t` of the way along the piece `index` of a rope, from its first point to the
-   * edge at `edge` and on to its second, into `into`. */
-  private static overEdge(
+  /** The point `t` of the way along the piece `index` of a rope, from its first point through its
+   * `count` bends, at `bends`, and on to its second, into `into`: a share of the way, all told,
+   * so a bend near a point takes as little of it as it should. */
+  private static through(
     points: Float32Array,
     index: number,
-    edge: Vector3,
+    bends: readonly Vector3[],
+    count: number,
     t: number,
     into: Vector3,
   ): void {
     const a = 3 * index;
-    const ax = points[a] ?? 0;
-    const ay = points[a + 1] ?? 0;
-    const az = points[a + 2] ?? 0;
-    const bx = points[a + 3] ?? 0;
-    const by = points[a + 4] ?? 0;
-    const bz = points[a + 5] ?? 0;
-    const first = Math.hypot(edge.x - ax, edge.y - ay, edge.z - az);
-    const second = Math.hypot(bx - edge.x, by - edge.y, bz - edge.z);
-    const along = t * (first + second);
-    if (along <= first) {
-      const share = first > 1e-9 ? along / first : 0;
-      into.set(ax + (edge.x - ax) * share, ay + (edge.y - ay) * share, az + (edge.z - az) * share);
-    } else {
-      const share = second > 1e-9 ? (along - first) / second : 1;
-      into.set(
-        edge.x + (bx - edge.x) * share,
-        edge.y + (by - edge.y) * share,
-        edge.z + (bz - edge.z) * share,
-      );
+    const start = RopeStrand.corner.set(points[a] ?? 0, points[a + 1] ?? 0, points[a + 2] ?? 0);
+    const endX = points[a + 3] ?? 0;
+    const endY = points[a + 4] ?? 0;
+    const endZ = points[a + 5] ?? 0;
+    let total = 0;
+    let lastX = start.x;
+    let lastY = start.y;
+    let lastZ = start.z;
+    for (let bend = 0; bend <= count; bend += 1) {
+      const next = bends[bend];
+      const x = bend < count ? (next?.x ?? endX) : endX;
+      const y = bend < count ? (next?.y ?? endY) : endY;
+      const z = bend < count ? (next?.z ?? endZ) : endZ;
+      total += Math.hypot(x - lastX, y - lastY, z - lastZ);
+      lastX = x;
+      lastY = y;
+      lastZ = z;
+    }
+    let left = t * total;
+    lastX = start.x;
+    lastY = start.y;
+    lastZ = start.z;
+    for (let bend = 0; bend <= count; bend += 1) {
+      const next = bends[bend];
+      const x = bend < count ? (next?.x ?? endX) : endX;
+      const y = bend < count ? (next?.y ?? endY) : endY;
+      const z = bend < count ? (next?.z ?? endZ) : endZ;
+      const long = Math.hypot(x - lastX, y - lastY, z - lastZ);
+      if (left <= long || bend === count) {
+        const share = long > 1e-9 ? Math.min(left / long, 1) : 0;
+        into.set(
+          lastX + (x - lastX) * share,
+          lastY + (y - lastY) * share,
+          lastZ + (z - lastZ) * share,
+        );
+        return;
+      }
+      left -= long;
+      lastX = x;
+      lastY = y;
+      lastZ = z;
     }
   }
 
