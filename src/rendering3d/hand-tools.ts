@@ -102,8 +102,11 @@ export class HandTool {
     lift: 0.18,
     stow: 0.18,
   };
-  /** The cock after a draw off the pack, which comes up over the shoulder most of the way. */
+  /** The cock after a draw off the pack, which comes up over the shoulder most of the way; and
+   * the one from the hand, which comes all the way up from beside the hip as the climber stands
+   * up on their front points under it (#372). */
   private static readonly QUICK_COCK = 0.09;
+  private static readonly FULL_COCK = 0.28;
   /** The phases the tool is still on the pack in, only the hand moving. */
   private static readonly STRAPPED: ReadonlySet<Phase> = new Set<Phase>(["reach", "stow"]);
   /** Held ready in the hand: the grip beside the hip, a little forward, the shaft pitched forward
@@ -113,9 +116,11 @@ export class HandTool {
     pitch: 0.35,
     splay: 0.18,
   };
-  /** Cocked to swing: the hand up over the shoulder, the head dropped back behind the neck. */
+  /** Cocked to swing: the hand up over the shoulder and just outside it, so in the climber's own
+   * view the sleeve stays at the side as the tool comes over (#372), the head dropped back behind
+   * the neck. */
   private static readonly COCKED = {
-    grip: { x: 0.15, y: 1.8, z: 0.06 },
+    grip: { x: 0.24, y: 1.8, z: 0.1 },
     pitch: -1.95,
     splay: 0.05,
   };
@@ -245,6 +250,27 @@ export class HandTool {
     }
   }
 
+  /** How far up on their front points the climber is for its swing, 0 to 1 (#372): rising as
+   * its pick comes out of the ice and it's cocked, all the way as it strikes, and sinking back
+   * onto the tools as the new pick bites and takes their weight. None off a swing. */
+  get swinging(): number {
+    const { move } = this;
+    const striking = move?.steps.findIndex(({ phase }) => phase === "strike") ?? -1;
+    if (move === null || move.ends !== "ice" || striking < 0) {
+      return 0;
+    }
+    const from = HandTool.until(move.steps, striking - 1);
+    const struck = HandTool.until(move.steps, striking);
+    const end = HandTool.until(move.steps, move.steps.length - 1);
+    if (move.time < from) {
+      return HandTool.smooth(move.time / Math.max(from, 1e-6));
+    }
+    if (move.time < struck) {
+      return 1;
+    }
+    return 1 - HandTool.smooth((move.time - struck) / Math.max(end - struck, 1e-6));
+  }
+
   /** The pick it's in, or on its way into. */
   get inIce(): PickSeen | null {
     return this.where === "ice" ? this.pick : null;
@@ -271,7 +297,7 @@ export class HandTool {
       this.leaving = HandTool.copied(this.pick);
       steps.push(...HandTool.OUT, HandTool.step("cock"));
     } else {
-      steps.push(HandTool.step("cock"));
+      steps.push({ phase: "cock", seconds: HandTool.FULL_COCK });
     }
     steps.push(HandTool.step("strike"), HandTool.step("bite"), HandTool.step("settle"));
     this.begin(steps, "ice");

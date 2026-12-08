@@ -116,6 +116,8 @@ export class SlopeFacts {
         oneTool: number("ice-climb-one-tool"),
         reach: number("pick-reach"),
         lockOff: number("pick-lock-off"),
+        pull: number("pick-pull"),
+        swing: number("pick-swing"),
         stretch: number("pick-stretch"),
         snap: number("pick-snap"),
         overLip: number("pick-over-lip"),

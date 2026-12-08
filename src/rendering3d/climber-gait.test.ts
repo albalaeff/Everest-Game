@@ -197,6 +197,88 @@ describe("a climber's steps, made from how far they've gone", () => {
     expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.06);
   });
 
+  it("hangs back low on straight arms from the tools at rest, and stands up to the ice, the hips in and the trunk upright, as far as it's told: to swing or to step up (#372)", () => {
+    const hanging = ClimberGait.onIce(0);
+    const halfway = ClimberGait.onIce(0.5);
+    const up = ClimberGait.onIce(1);
+    const told = new ClimberGait().step({
+      metres: 0,
+      seconds: FRAME,
+      mode: "ice",
+      ground: FLAT,
+      standing: 1,
+    });
+
+    expect(hanging.hips.y).toBeLessThan(up.hips.y - 0.15);
+    expect(hanging.hips.z).toBeGreaterThan(up.hips.z + 0.1);
+    expect(hanging.lean).toBeLessThan(up.lean);
+    expect(hanging.knees).toBeGreaterThan(up.knees);
+    expect(halfway.hips.y).toBeGreaterThan(hanging.hips.y);
+    expect(halfway.hips.y).toBeLessThan(up.hips.y);
+    expect(ClimberGait.onIce(2)).toEqual(up);
+    expect(told.hips.y).toBeCloseTo(up.hips.y, 6);
+    expect(told.lean).toBeCloseTo(up.lean, 6);
+  });
+
+  it("stands up on the ice over a moment, not in a frame, sinks back onto the tools slower, and comes onto the ice from standing (#372)", () => {
+    const gait = new ClimberGait();
+    const on = (standing: number, seconds: number): Stance => {
+      let stance = gait.step({ metres: 0, seconds: FRAME, mode: "ice", ground: FLAT, standing });
+      for (let time = FRAME; time < seconds - 1e-9; time += FRAME) {
+        stance = gait.step({ metres: 0, seconds: FRAME, mode: "ice", ground: FLAT, standing });
+      }
+      return stance;
+    };
+    const hanging = ClimberGait.onIce(0);
+    const up = ClimberGait.onIce(1);
+
+    // Onto the ice from standing: still up on the front points, then hanging back.
+    expect(on(0, FRAME).hips.y).toBeGreaterThan(up.hips.y - 0.01);
+    expect(on(0, 0.2).hips.y).toBeGreaterThan(hanging.hips.y + 0.02);
+    expect(on(0, 1).hips.y).toBeCloseTo(hanging.hips.y, 6);
+    // Told to stand: not there in a frame, there in a third of a second.
+    const first = on(1, FRAME);
+    expect(first.hips.y).toBeLessThan(hanging.hips.y + 0.02);
+    expect(on(1, 0.3).hips.y).toBeCloseTo(up.hips.y, 6);
+    // Told to hang back: slower down than up.
+    expect(on(0, 0.3).hips.y).toBeGreaterThan(hanging.hips.y + 0.02);
+  });
+
+  it("goes onto the ice from how they stood, and off it onto their feet, the hips and the trunk over a moment, not in a frame (#372)", () => {
+    const gait = new ClimberGait();
+    const frames = (mode: GaitMode, count: number): Stance[] =>
+      Array.from({ length: count }, () =>
+        gait.step({ metres: 0, seconds: FRAME, mode, ground: FLAT, standing: 0 }),
+      );
+    const stood = frames("ground", 30).at(-1);
+    const onto = frames("ice", 60);
+    const off = frames("ground", 30);
+    const hanging = ClimberGait.onIce(0);
+    const moves = (stances: readonly Stance[], from: Stance | undefined): number =>
+      Math.max(
+        ...stances.map((stance, frame) => {
+          const before = stances[frame - 1] ?? from ?? stance;
+          return Math.hypot(
+            stance.hips.y - before.hips.y,
+            stance.hips.z - before.hips.z,
+            (stance.lean - before.lean) * 0.5,
+          );
+        }),
+      );
+
+    // Onto the ice: about how they stood the first frame, hanging back a second later.
+    expect(Math.abs((onto[0]?.hips.y ?? 0) - (stood?.hips.y ?? 1))).toBeLessThan(0.01);
+    expect(Math.abs((onto[0]?.lean ?? 0) - (stood?.lean ?? 1))).toBeLessThan(0.02);
+    expect(onto.at(-1)?.hips.y).toBeCloseTo(hanging.hips.y, 6);
+    expect(onto.at(-1)?.lean).toBeCloseTo(hanging.lean, 6);
+    // Off it: about how they hung the first frame, standing half a second later.
+    expect(Math.abs((off[0]?.hips.y ?? 0) - hanging.hips.y)).toBeLessThan(0.01);
+    expect(off.at(-1)?.hips.y).toBeCloseTo(stood?.hips.y ?? 0, 6);
+    // Never more than a few centimetres in a frame either way: as fast as a body moves.
+    expect(moves(onto, stood)).toBeLessThan(0.03);
+    expect(moves(off, onto.at(-1))).toBeLessThan(0.03);
+  });
+
   it("gives a hand to what it holds, and swings the other", () => {
     const gait = new ClimberGait();
     const hold = { x: 0.4, y: 1.1, z: -0.4 };

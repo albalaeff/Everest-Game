@@ -116,6 +116,13 @@ export class Climbers {
   private static readonly OFF_THE_WALL = 0.34;
   private static readonly OFF_THE_LADDER = 0.26;
   private static readonly TURN = 7;
+  /** A climber on a face standing up for the tools they hold (#372): how far an arm reaches
+   * from the shoulder to the wrist, a little short of straight, in metres, and in how many steps
+   * from hanging back to up on the front points it's tried. */
+  private static readonly STANDING = {
+    ARM: (ClimberRig.UPPER_ARM + ClimberRig.FOREARM) * 0.97,
+    STEPS: 8,
+  };
   /** How far in a frame is a climber put somewhere, not walked there, in metres, or in a long
    * frame, how fast, in metres a second: no climber walks faster. */
   private static readonly JUMP = 1.5;
@@ -202,6 +209,7 @@ export class Climbers {
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
+  private readonly held = new Vector3();
   /** How far one stood back is from where the physics has them, in the physics' plane. */
   private readonly shift = { x: 0, y: 0 };
   /** Where each climber's devices are, the carabiner's then the jumar's, drawn between the last
@@ -547,6 +555,7 @@ export class Climbers {
         sink: (ahead) =>
           mode === "ground" && underfoot !== null ? underfoot.sink(along + way * ahead, side) : 0,
         holds: [tools[0] ?? work.holds[0], tools[1] ?? work.holds[1]],
+        standing: mode === "ice" ? this.standing(drawn.tools?.swinging ?? 0, tools) : 0,
       });
       const hands: readonly [Reach | null, Reach | null] = [
         work.holds[0] === null ? (rungs?.hands[0] ?? null) : null,
@@ -612,6 +621,31 @@ export class Climbers {
         this.putDown(drawn, { view, stance, mode: on }, foot, { along, height });
       }
     }
+  }
+
+  /** How far up off hanging back on straight arms a climber on a face of ice stands (#372): all
+   * the way while a tool swings, `swinging` of the way as it comes and goes, and else as far as
+   * it takes for each hand to reach the tool it holds, `holds`, from its shoulder, which for a
+   * tool high over the head is up on the front points. */
+  private standing(swinging: number, holds: readonly [Hold | null, Hold | null]): number {
+    const { ARM, STEPS } = Climbers.STANDING;
+    const shoulder = this.scratch;
+    for (let step = 0; step <= STEPS; step += 1) {
+      const raised = Math.max(swinging, step / STEPS);
+      const { hips, lean } = ClimberGait.onIce(raised);
+      const reaches = holds.every(
+        (hold, side) =>
+          hold === null ||
+          Climbers.holding(hold) < 0.5 ||
+          ClimberRig.shoulder(hips, lean, side === 0 ? 0 : 1, shoulder).distanceTo(
+            this.held.set(hold.x, hold.y, hold.z),
+          ) <= ARM,
+      );
+      if (reaches || raised >= 1) {
+        return raised;
+      }
+    }
+    return 1;
   }
 
   /** Whether the picture's own body falls for a climber (#375): off their feet, or lying where

@@ -126,7 +126,7 @@ export class ClimberTools {
    * player looked elsewhere; how far each hand reaches, out to its own side and across to the
    * other's; and how far apart, to the side, two picks at about one height stay, the tools' heads
    * side by side. */
-  private static readonly ASIDE = 0.2;
+  static readonly ASIDE = 0.2;
   private static readonly REACH = { out: 0.45, over: 0.1 };
   private static readonly APART = { side: 0.09, height: 0.25 };
   /** The way into the ice in front of a climber, in their own frame. */
@@ -242,6 +242,12 @@ export class ClimberTools {
    * pick goes in there, as far as the hand reaches. */
   aimFor(hand: Hand, aside: number): void {
     this.aimed[hand] = ClimberTools.reach(hand, aside);
+  }
+
+  /** How far up on their front points the climber is for a swing of either tool's, 0 to 1
+   * (`HandTool.swinging`, #372). */
+  get swinging(): number {
+    return Math.max(...this.carrying().map((kind) => this.tools[kind].swinging), 0);
   }
 
   /** Whether the axe is out of the pack: in the hand, or on its way off it or onto it. */
