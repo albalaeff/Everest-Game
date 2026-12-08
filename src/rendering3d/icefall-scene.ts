@@ -5,7 +5,7 @@ import { Atmosphere } from "../rendering/atmosphere";
 import type { GraphicsQuality } from "../rendering/graphics-quality";
 import type { SceneWorld } from "../rendering/slope-scene";
 import type { BetweenSteps } from "../rendering/stepped-points";
-import type { DeviceKind, Hand, SkyTurn, Tool } from "../simulation";
+import type { DeviceKind, Hand, SkyTurn, Tiredness, Tool } from "../simulation";
 import { Camps } from "./camps";
 import type { Outfit } from "./climber-figure";
 import { ClimberBody } from "./climber-body";
@@ -27,6 +27,8 @@ import { GlacierShape } from "./glacier-shape";
 import { GlowMaterial } from "./glow-material";
 import { GroundMaterial } from "./ground-material";
 import type { HandModel } from "./glove-hand";
+import { HazardsHeard } from "./hazards-heard";
+import type { HazardGoing } from "./hazards-heard";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
 import { IceAim } from "./ice-aim";
@@ -42,6 +44,8 @@ import { RopeHardware } from "./rope-hardware";
 import { RopeMaterial } from "./rope-material";
 import { RopeWorld } from "./rope-world";
 import { RouteKit } from "./route-kit";
+import { SceneEars } from "./scene-ears";
+import type { HeardAir, SceneListener } from "./scene-ears";
 import { SceneLight } from "./scene-light";
 import { SeracField } from "./serac-field";
 import { Sharpness } from "./sharpness";
@@ -57,8 +61,9 @@ import type { Passage, Passing } from "./tent-way";
 import { TextureBaker } from "./texture-baker";
 import { ToolHands } from "./tool-hand";
 import { Trail } from "./trail";
+import type { Spot } from "./trail";
 import { Underfoot } from "./underfoot";
-import type { Footfall, Footing } from "./underfoot";
+import type { Footfall } from "./underfoot";
 import { ValleyWalls } from "./valley-walls";
 
 /** Where the player's look meets the ice within reach (#344): the swing a click makes there,
@@ -67,19 +72,6 @@ interface IcePick {
   readonly swing: Pick<Tool, "tool" | "x" | "y">;
   readonly world: Vector3;
   readonly out: Vector3;
-}
-
-/** A boot put down where the player can hear it (#352): what it came down on, how far it sank,
- * how soft the snow is, whether it's their own, how far from their ears and how far to their
- * right, from −1 on their left to 1 on their right, and how much of a walk it was. */
-export interface HeardStep {
-  readonly footing: Footing;
-  readonly sink: number;
-  readonly softness: number;
-  readonly own: boolean;
-  readonly distance: number;
-  readonly pan: number;
-  readonly pace: number;
 }
 
 /**
@@ -115,6 +107,14 @@ export class IcefallScene {
   /** Which way the wind blows the ropes, level: up the valley, as it does by day, and a little
    * across it (#329). */
   private static readonly WIND = new Vector3(0.45, 0, -0.9);
+  /** Where a hazard is heard from over the middle of its zone, in metres up (#371): a serac's
+   * top, an avalanche's slab and a cornice high on the valley's walls, a snow bridge in the
+   * trail. */
+  private static readonly FALLS_FROM = { serac: 15, avalanche: 250, cornice: 120, crevasse: 0 };
+  /** How far off a tent's cloth is heard in the wind, in metres, and how high its crest is. */
+  private static readonly TENT_HEARD = { far: 40, up: 0.8 };
+  /** How often the player's tiredness is read again for their breath, in seconds. */
+  private static readonly TIREDNESS_SECONDS = 1;
 
   readonly look = new FirstPersonLook();
   /** The player's eyes as the camera carries them, a jolt of the body's smoothed away. */
@@ -166,14 +166,16 @@ export class IcefallScene {
   private underfoot: Underfoot | null = null;
   private footprints: Footprints | null = null;
   private kicked: KickedSnow | null = null;
-  private readonly hearing: ((step: HeardStep) => void)[] = [];
   private steps = 0;
   /** The player's last boot put down, and whether it left a print. */
   private lastStep: Footfall | null = null;
   private printed = false;
-  /** The way from the ears to a boot put down, and the way to their right. */
-  private readonly toStep = new Vector3();
-  private readonly rightEar = new Vector3();
+  /** The player's ears (#371): what the picture's sounds are told to, the hazards as they're
+   * heard to go, and the player's tiredness as their breath last read it, and how long ago. */
+  private readonly ears = new SceneEars();
+  private readonly hazardsHeard = new HazardsHeard();
+  private tiredness: Tiredness = "fresh";
+  private tirednessRead = Number.POSITIVE_INFINITY;
   /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
   private camps: Camps | null = null;
   private pitch: TentPitch | null = null;
@@ -382,6 +384,7 @@ export class IcefallScene {
       this.seconds,
     );
     this.lightTents(seconds, passing);
+    this.hear(seconds, between, passing);
     if (this.ropeMaterial !== null) {
       this.ropeMaterial.pixelsAMetre = this.pixelsAMetre();
     }
@@ -400,10 +403,11 @@ export class IcefallScene {
     this.report();
   }
 
-  /** Has `heard` told of each boot put down from now on, with how it sounds where the player's
-   * ears are (#352). */
-  whenStepped(heard: (step: HeardStep) => void): void {
-    this.hearing.push(heard);
+  /** Has `listener` told of every sound the picture makes from now on, where the player's ears
+   * are (#352, #371): the boots put down, the picks, the rope work, the hazards, the player's
+   * breath, and the air round them each frame. */
+  listen(listener: SceneListener): void {
+    this.ears.listen(listener);
   }
 
   /** Takes the camera off the climber's eyes, to fly from them, or brings it back (#330). */
@@ -753,21 +757,13 @@ export class IcefallScene {
       return;
     }
     const ears = this.camera.position;
-    const right = this.rightEar.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.ears.place(this.camera);
     for (const footfall of climbers.footfalls) {
       const printed = footprints?.press(footfall, ears) ?? false;
       kicked?.kick(footfall, ears);
-      const { at, footing, sink, own, pace, foot } = footfall;
-      const to = this.toStep.set(at.x, at.y, at.z).sub(ears);
-      const distance = to.length();
-      // The player's own boots are under them, the left a little to the left.
-      const pan = own ? (foot === 0 ? -0.2 : 0.2) : distance < 1e-3 ? 0 : to.dot(right) / distance;
-      const step = { footing, sink, softness: underfoot.softness, own, distance, pan, pace };
-      for (const heard of this.hearing) {
-        heard(step);
-      }
+      this.ears.stepped(footfall, underfoot.softness);
       this.steps += 1;
-      if (own) {
+      if (footfall.own) {
         this.lastStep = footfall;
         this.printed = printed;
       }
@@ -776,6 +772,94 @@ export class IcefallScene {
       kicked.pixelsAMetre = this.pixelsAMetre();
       kicked.update(seconds);
     }
+  }
+
+  /** What the player hears this frame besides the boots (#371): the picks and the rope work's
+   * steel, the route's hazards going where their zones are, their own breath at the pace their
+   * body breathes, and the air round them: the wind, a tent near or the one they're in and its
+   * stove, and the day's warmth the ice moves in. Nothing is worked out with no one listening. */
+  private hear(seconds: number, between: BetweenSteps, passing: Passing | null): void {
+    const { ears, world } = this;
+    if (!ears.listening) {
+      return;
+    }
+    ears.place(this.camera);
+    ears.gear(this.climbers?.clinks ?? []);
+    for (const going of this.hazardsHeard.hear(world.hazards, between.taken)) {
+      const at = this.zoneAt(going);
+      if (at !== null) {
+        ears.hazard(going, at);
+      }
+    }
+    const { physics, player, oxygen, body } = world;
+    const view = physics.climber(player);
+    // Tiredness comes on over hours: read once a second, not every frame.
+    this.tirednessRead += seconds;
+    if (this.tirednessRead >= IcefallScene.TIREDNESS_SECONDS) {
+      this.tirednessRead = 0;
+      this.tiredness = body.climber(player).tiredness;
+    }
+    const asleep = this.shut > 0.5;
+    ears.breathe(seconds, {
+      altitude: view.altitude,
+      tiredness: this.tiredness,
+      moving: view.moving,
+      masked: oxygen.flow(player) > 0,
+      heard: !view.dead && !asleep,
+    });
+    const air: HeardAir = {
+      wind: this.atmosphere.gust,
+      blowing: this.atmosphere.blowing,
+      inside: passing?.inside ?? (view.sheltered ? 1 : 0),
+      stove: this.kitState.burning,
+      tent: this.nearestTent(),
+      warmth: world.hazards.warmth,
+      asleep,
+    };
+    ears.air(seconds, air);
+  }
+
+  /** Where a hazard going is heard from (#371): over the middle of its zone's stretch, as high
+   * as what comes down falls from; none for a zone the route hasn't. */
+  private zoneAt({ zone, kind }: HazardGoing): Spot | null {
+    const { hazards, physics } = this.world;
+    const stretch =
+      hazards.zones.find(({ id }) => id === zone) ?? hazards.events.find(({ id }) => id === zone);
+    if (stretch === undefined) {
+      return null;
+    }
+    const at = this.trail.place(physics.terrain.point((stretch.from + stretch.to) / 2));
+    return { x: at.x, y: at.y + IcefallScene.FALLS_FROM[kind], z: at.z };
+  }
+
+  /** The nearest tent outside within earshot of its cloth in the wind, and where it's heard
+   * from (#371): none where no tent is near. */
+  private nearestTent(): { readonly distance: number; readonly pan: number } | null {
+    const { pitch } = this;
+    if (pitch === null) {
+      return null;
+    }
+    const { x, z } = this.camera.position;
+    const { far, up } = IcefallScene.TENT_HEARD;
+    let nearest: Spot | null = null;
+    let best = far;
+    for (const tents of [pitch.tents, pitch.far]) {
+      for (const { at } of tents) {
+        const distance = Math.hypot(at.x - x, at.z - z);
+        if (distance < best) {
+          best = distance;
+          nearest = at;
+        }
+      }
+    }
+    if (nearest === null) {
+      return null;
+    }
+    const { distance, pan } = this.ears.from(
+      { x: nearest.x, y: nearest.y + up, z: nearest.z },
+      false,
+    );
+    return { distance, pan };
   }
 
   /** How many of the drawing's pixels a metre is, a metre from the eye. */
@@ -999,7 +1083,7 @@ export class IcefallScene {
             material: (outfit: Outfit) => new GarmentMaterial(this.light, worn, outfit),
           },
       tools,
-      this.strikes,
+      this.ears.picksInto(this.strikes),
     );
     this.climbers.standOn(free);
     this.triangles =

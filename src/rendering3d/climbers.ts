@@ -20,6 +20,7 @@ import type { ToolKind } from "./hand-tools";
 import { LadderHolds } from "./ladder-holds";
 import type { LadderLimbs } from "./ladder-holds";
 import type { OwnHands } from "./own-hands";
+import type { RopeSoundKind } from "./rope-work";
 import type { RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 import type { Footfall, Footing, Underfoot } from "./underfoot";
@@ -28,6 +29,14 @@ import type { Footfall, Footing, Underfoot } from "./underfoot";
  * so many metres to the right of the trail's middle, stands in the world (`FreeFooting`). */
 export interface ClimberGround {
   spot(point: Point, side: number): Spot;
+}
+
+/** A sound of a climber's rope work in the last frame (#371): whose, what, and where in the
+ * world, at the hand it's in by the harness. */
+export interface RopeClink {
+  readonly own: boolean;
+  readonly kind: RopeSoundKind;
+  readonly at: Spot;
 }
 
 /** One climber of the picture: their figure, their steps, and what the last frame left. */
@@ -64,7 +73,8 @@ interface Drawn {
  * hands clipping them, sliding the jumar and holding the rope (#329); up a ladder, a hand the
  * rope work doesn't need grips its rungs. The player's own figure is the body they look down at,
  * and their eyes are its eyes. On the snow the boots sink as far as it's soft (`Underfoot`), and
- * each boot put down is told, with what it came down on (`footfalls`, #352).
+ * each boot put down is told, with what it came down on (`footfalls`, #352); so is what their
+ * rope work was heard to do, and where (`clinks`, #371).
  */
 export class Climbers {
   /** How far a climber on a wall stands off from it, in metres, and how fast a body turns; on
@@ -84,6 +94,9 @@ export class Climbers {
    * the player, in metres. */
   private static readonly FAR_OFF = 16;
   private static readonly NEAR_BY = 6;
+  /** Where the rope work's steel is heard in a climber's own frame, in metres: at the hand it's
+   * in, to its side of the harness, and up from the ground. */
+  private static readonly HARNESS = { aside: 0.18, up: 0.95 };
   /** A climber's hands and feet on a ladder's rungs, in metres: a hand grips a rung a little
    * in from each rail, through its closed fingers, and is lifted off it and drawn back towards the body as
    * it moves to the next; a boot stands on a rung on its ball, the ankle over the sole and back
@@ -130,6 +143,8 @@ export class Climbers {
   /** What the boots come down on, once the ground is built, and those put down this frame. */
   private underfoot: Underfoot | null = null;
   private readonly fallen: Footfall[] = [];
+  /** What their rope work was heard to do this frame (#371). */
+  private readonly clinked: RopeClink[] = [];
   /** The player's own hands in the scanned glove, if the hand's model loaded (#365). */
   private readonly own: OwnHands | null;
 
@@ -212,6 +227,11 @@ export class Climbers {
     return this.fallen;
   }
 
+  /** What every climber's rope work was heard to do in the last frame (#371). */
+  get clinks(): readonly RopeClink[] {
+    return this.clinked;
+  }
+
   /** A frame: every climber where they're drawn between the last two steps, in their stance.
    * `lookYaw` is where the player's head is turned, about the vertical; `own` is the player's
    * body where the way into a tent or out of it has it, if it does (#314). */
@@ -231,6 +251,7 @@ export class Climbers {
     }
     devicePoints.follow(deviceViews, between);
     this.fallen.length = 0;
+    this.clinked.length = 0;
     this.sides.follow(
       views.map(({ side }) => ({ x: side, y: 0 })),
       between,
@@ -388,6 +409,13 @@ export class Climbers {
         ],
         mode === "ground",
       );
+      for (const { hand, kind } of drawn.ropes.sounds) {
+        const { aside, up } = Climbers.HARNESS;
+        const { x, y, z } = drawn.figure.root.localToWorld(
+          this.scratch.set(hand === 0 ? -aside : aside, up, 0),
+        );
+        this.clinked.push({ own: drawn.id === player, kind, at: { x, y, z } });
+      }
       const tools = drawn.tools?.update(seconds, {
         picks: this.picksOf(drawn, view),
         poor: view.pickPoor,
