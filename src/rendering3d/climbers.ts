@@ -1,4 +1,4 @@
-import { Group, Vector3 } from "three";
+import { Group, Quaternion, Vector3 } from "three";
 import type { Material } from "three";
 
 import type { ClimberView, Point } from "../physics";
@@ -11,8 +11,12 @@ import { ClimberRopes } from "./climber-ropes";
 import type { RopeKit } from "./climber-ropes";
 import type { Face, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
+import { ClimberRig } from "./climber-rig";
 import { ClimberTools } from "./climber-tools";
 import type { StrikeSink, ToolLook, ToolPick } from "./climber-tools";
+import { FallTerrain } from "./fall-ground";
+import { FallingBody, FallTies } from "./falling-body";
+import type { FallBar, FallEffort, FallPose } from "./falling-body";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Hold, Reach, Stance } from "./climber-gait";
@@ -59,6 +63,31 @@ interface Drawn {
   beside: number;
   /** Their hands and feet on a ladder's rungs in the last frame, if they were up one. */
   rungs: LadderLimbs | null;
+  /** How they moved in the last frame, and where they stood in the world: what a fall starts
+   * from (#375). */
+  mode: GaitMode | null;
+  readonly stood: Vector3;
+  /** Their body as it falls, from when they come off their feet until they're on them again,
+   * or as it lies where it came to rest (#375), and the devices it's tied to; how hard it tries,
+   * 0 to 1; how long they've been off their feet, and how long it has lain on something, in
+   * seconds; how far its hands have gone to the rope it hangs on, 0 to 1. */
+  readonly body: FallingBody;
+  readonly ties: FallTies;
+  strength: number;
+  off: number;
+  lain: number;
+  grab: number;
+  /** Getting up from a fall: how the body lay, and how far up they've come, in seconds. */
+  rising: Rising | null;
+}
+
+/** A climber getting up from a fall (#375): their root where the falling body had it, turned as
+ * it was, and its stance, from which they come to how they stand over a moment. */
+interface Rising {
+  readonly at: Vector3;
+  readonly turn: Quaternion;
+  readonly pose: FallPose;
+  seconds: number;
 }
 
 /**
@@ -119,6 +148,34 @@ export class Climbers {
   /** How far into the ice a pick's way into it is measured, through the trail's bends, in
    * metres. */
   private static readonly INTO = 0.1;
+  /** A falling body (#375): its middle kept within `leash` metres of `over` metres over where
+   * the physics has the climber's feet; how hard it tries, thrown out falling, sat in the harness
+   * hanging, lying hurt, and how fast that changes, a second; how long it lies on something
+   * before it lets go, in seconds; how fast a body comes off what it stood on at the most, in
+   * m/s; how long a climber hanging on their rope takes to reach for it, in seconds, and how
+   * long the hands take to get there; and how long getting up takes, in seconds. */
+  private static readonly FALL = {
+    leash: 1.2,
+    over: 0.45,
+    flail: 0.3,
+    hang: 0.6,
+    hurt: 0.04,
+    trying: 2,
+    lies: 0.35,
+    fastest: 8,
+    reacts: 0.25,
+    grabbing: 0.4,
+    rising: 0.8,
+  };
+  /** How a body comes off what it stood on, its feet and its head kicked, in m/s: off a ladder
+   * over a crevasse, to its side; off a ladder up a wall or a face, backwards off it; its feet
+   * gone from under it on the ground; crumpled where it stood. */
+  private static readonly KICK = {
+    across: { feet: 1.7, head: 0.9 },
+    wall: { feet: -0.5, head: -1.4 },
+    ground: { feet: 2.2, head: -0.7 },
+    crumple: 0.5,
+  };
 
   readonly group = new Group();
   private readonly drawn: readonly Drawn[];
@@ -138,6 +195,8 @@ export class Climbers {
   private readonly devicePoints = new SteppedPoints();
   private readonly deviceViews: Point[] = [];
   private ownTurns = true;
+  /** Where the player's head was turned in the last frame: they get up from a fall facing it. */
+  private lookYaw = 0;
   /** The glacier's ground across the trail, once the level is built: until then, the trail. */
   private ground: ClimberGround | null = null;
   /** What the boots come down on, once the ground is built, and those put down this frame. */
@@ -147,6 +206,14 @@ export class Climbers {
   private readonly clinked: RopeClink[] = [];
   /** The player's own hands in the scanned glove, if the hand's model loaded (#365). */
   private readonly own: OwnHands | null;
+  /** What a falling body comes down on, the ladders' bars near one, where the physics has the
+   * climber, and where its root goes (#375). */
+  private readonly fallGround: FallTerrain;
+  private readonly barsNear: FallBar[] = [];
+  private readonly leashAt = new Vector3();
+  private readonly middle = new Vector3();
+  private readonly root = { position: new Vector3(), quaternion: new Quaternion() };
+  private readonly turnTo = new Quaternion();
 
   constructor(
     private readonly world: SceneWorld,
@@ -207,19 +274,33 @@ export class Climbers {
         behind: 0,
         beside: 0,
         rungs: null,
+        mode: null,
+        stood: new Vector3(Number.NaN, 0, 0),
+        body: new FallingBody(),
+        ties: new FallTies(),
+        strength: 0,
+        off: 0,
+        lain: 0,
+        grab: 0,
+        rising: null,
       };
     });
+    this.fallGround = new FallTerrain(world.physics.terrain, trail);
   }
 
   /** Every climber stands on `ground` across the trail from now on: the level is built. */
   standOn(ground: ClimberGround): void {
     this.ground = ground;
+    this.fallGround.standOn(ground, this.underfoot);
   }
 
   /** The ground the climbers walk on, from now on: what their boots come down on, and how far
    * they sink into its snow (#352). */
   tread(underfoot: Underfoot): void {
     this.underfoot = underfoot;
+    if (this.ground !== null) {
+      this.fallGround.standOn(this.ground, underfoot);
+    }
   }
 
   /** The boots put down in the last frame, every climber's (#352). */
@@ -242,6 +323,7 @@ export class Climbers {
     own: { readonly at: Spot; readonly heading: number; readonly stance: Stance } | null = null,
   ): void {
     const { physics, player } = this.world;
+    this.lookYaw = lookYaw;
     const views = this.drawn.map(({ id }) => physics.climber(id));
     this.points.follow(views, between);
     const { deviceViews, devicePoints } = this;
@@ -269,6 +351,13 @@ export class Climbers {
       if (drawn.id === player && own !== null) {
         this.placeOwn(drawn, own, at, seconds);
         continue;
+      }
+      if (Climbers.fallen(view)) {
+        this.drawFall(drawn, view, index, at, seconds);
+        continue;
+      }
+      if (drawn.body.falling) {
+        this.getUp(drawn);
       }
       const mode = this.mode(view);
       const onAWall = mode === "upright" || mode === "ice";
@@ -377,7 +466,10 @@ export class Climbers {
         drawn.heading + drawn.ropes.turn,
         lying,
       );
+      this.bringUp(drawn, seconds);
       drawn.figure.root.updateMatrixWorld(true);
+      drawn.mode = mode;
+      drawn.stood.set(place.x, place.y, place.z);
       const { way } = drawn;
       // Up a ladder, the hands and the feet on its rungs (`LadderHolds`); but a hand the rope
       // work needs, as the right sliding the jumar, goes from its rung to the rope, and back.
@@ -469,7 +561,7 @@ export class Climbers {
         holding || tools[0] !== null ? 1 : work.grips[0],
         holding || tools[1] !== null ? 1 : work.grips[1],
       ];
-      drawn.figure.pose(stance, seconds, looking ? this.seen : null, grips);
+      drawn.figure.pose(Climbers.risen(drawn, stance), seconds, looking ? this.seen : null, grips);
       if (rungs !== null) {
         this.gripRungs(drawn.figure, stance, hands, looking ? this.seen : null, grips);
       }
@@ -499,6 +591,330 @@ export class Climbers {
         this.putDown(drawn, { view, stance, mode: on }, foot, { along, height });
       }
     }
+  }
+
+  /** Whether the picture's own body falls for a climber (#375): off their feet, or lying where
+   * they came to rest, dead or hurt; not a casualty on a rescue line or on someone's back. */
+  private static fallen(view: ClimberView): boolean {
+    if (view.hauled || view.onLine !== null || view.carriedBy !== null) {
+      return false;
+    }
+    return view.falling || view.dead || view.down;
+  }
+
+  /**
+   * A climber off their feet, or lying where they came to rest (#375): their own body falls, as
+   * `FallingBody` has it, from how they stood as they came off, caught by their cowstails at the
+   * harness, against the ladders' rails and rungs and on the ground, never further than its leash
+   * from where the physics has them; the figure posed from it, the hands going to the rope once
+   * it hangs still on it.
+   */
+  private drawFall(
+    drawn: Drawn,
+    view: ClimberView,
+    index: number,
+    at: Point,
+    seconds: number,
+  ): void {
+    const { FALL } = Climbers;
+    const { body, figure } = drawn;
+    const side = this.sides.x(index);
+    drawn.last = at;
+    drawn.across = side;
+    const spot = this.ground?.spot(at, side) ?? this.trail.place(at, side);
+    if (!body.falling) {
+      this.startFall(drawn, view, spot, seconds);
+    }
+    drawn.rising = null;
+    drawn.mode = "hanging";
+    // How hard it tries: thrown out falling, sat in the harness hanging, still lying hurt, and
+    // not at all dead; once it has lain on something a moment, it lets go.
+    drawn.lain = body.lying ? drawn.lain + seconds : 0;
+    const [effort, wanted]: readonly [FallEffort, number] = view.dead
+      ? ["limp", 0]
+      : view.hanging
+        ? ["hang", FALL.hang]
+        : view.down || drawn.lain > FALL.lies
+          ? ["limp", FALL.hurt]
+          : ["flail", FALL.flail];
+    drawn.strength += (wanted - drawn.strength) * Math.min(seconds * FALL.trying, 1);
+    // Hanging on the rope, alive, the hands go to the cowstails' devices as soon as the climber
+    // can reach for them, and hold on, the body upright under them.
+    drawn.off += seconds;
+    const reaching = view.hanging && !view.dead && drawn.off > FALL.reacts;
+    drawn.grab = Climbers.toward(drawn.grab, reaching ? 1 : 0, seconds / FALL.grabbing);
+    body.middle(this.middle);
+    this.fallGround.around(this.middle);
+    body.step({
+      seconds,
+      ground: this.fallGround,
+      bars: this.kit.bars(this.middle, FALL.leash, this.barsNear),
+      anchors: drawn.ties.follow(drawn.ropes.anchors(), seconds),
+      leash: { at: this.leashAt.set(spot.x, spot.y + FALL.over, spot.z), reach: FALL.leash },
+      effort,
+      strength: drawn.strength,
+      grip: drawn.grab,
+    });
+    const pose = body.place(this.root);
+    figure.placeTurned(this.root.position, this.root.quaternion);
+    figure.root.updateMatrixWorld(true);
+    drawn.heading = Climbers.headingOf(this.root.quaternion, drawn.heading);
+    drawn.ropes.show(true);
+    const work = drawn.ropes.reach(
+      view,
+      figure,
+      seconds,
+      drawn.way,
+      [null, null],
+      this.devicesOf(view, index),
+      false,
+    );
+    drawn.tools?.update(seconds, {
+      picks: [],
+      poor: view.pickPoor,
+      carried: view.gear.tools,
+      ready: false,
+    });
+    const stance: Stance = {
+      ...pose.stance,
+      wrists: [
+        Climbers.reachFor(pose.stance.wrists[0], work.holds[0], drawn.grab),
+        Climbers.reachFor(pose.stance.wrists[1], work.holds[1], drawn.grab),
+      ],
+    };
+    const away = Number.isNaN(this.seen.x) ? 0 : this.root.position.distanceTo(this.seen);
+    figure.detail(drawn.id === this.world.player || away < Climbers.FAR_OFF);
+    const grips: [number, number] = [drawn.grab, drawn.grab];
+    figure.pose(stance, seconds, null, grips, pose.look);
+    if (drawn.tools !== null) {
+      drawn.tools.place(figure);
+      figure.axeOnPack = !drawn.tools.axeOut;
+    }
+    drawn.ropes.hold(view, figure);
+    for (const hand of [0, 1] as const) {
+      if (drawn.ropes.gloved(hand)) {
+        figure.hideHand(hand, true);
+      } else if (drawn.tools === null) {
+        figure.hideHand(hand, false);
+      }
+    }
+    if (drawn.id === this.world.player) {
+      this.own?.place(figure, grips);
+      // The player's middle, which the eyes are kept over.
+      figure.onBone(ClimberRig.BONES.pelvis, 0, 0, 0, this.feet);
+    }
+    drawn.stood.set(spot.x, spot.y, spot.z);
+  }
+
+  /** A climber's fall begins (#375): the body as the figure stood, or, never drawn, or drawn
+   * somewhere else, standing where the physics has them; going as fast as the physics had them
+   * going since the last frame, and kicked as a body is that comes off what it stood on. */
+  private startFall(drawn: Drawn, view: ClimberView, spot: Spot, seconds: number): void {
+    const { FALL } = Climbers;
+    const { body, figure } = drawn;
+    const there = new Vector3(spot.x, spot.y, spot.z);
+    if (Number.isNaN(drawn.stood.x) || figure.root.position.distanceTo(there) > FALL.leash * 2) {
+      figure.place(there.x, there.y, there.z, drawn.heading);
+      figure.root.updateMatrixWorld(true);
+      figure.pose(ClimberRig.REST);
+      drawn.mode = null;
+    }
+    const points = FallingBody.POINTS.map(({ bone, at }) =>
+      figure.onBone(bone, at[0], at[1], at[2], new Vector3()),
+    );
+    const speed = new Vector3();
+    if (!Number.isNaN(drawn.stood.x) && seconds > 0) {
+      speed.subVectors(there, drawn.stood).divideScalar(Math.max(seconds, 1 / 60));
+      if (speed.length() > FALL.fastest) {
+        speed.setLength(FALL.fastest);
+      }
+    }
+    body.start(points, { speed, ...this.kick(drawn, view, speed) });
+    drawn.ties.loose(body.point(FallingBody.AT.belay, this.scratch));
+    drawn.off = 0;
+    drawn.strength = view.dead ? 0 : FALL.flail;
+    drawn.lain = 0;
+    drawn.grab = 0;
+  }
+
+  /** How a body comes off what it stood on (#375), its feet and its head kicked: off a ladder
+   * over a crevasse, to its side, the rope's if they're clipped to one; off a ladder up a wall
+   * or a face, backwards off the ice; on the ground, its feet gone from under it the way it was
+   * going; crumpled where it stood, gone down. */
+  private kick(
+    drawn: Drawn,
+    view: ClimberView,
+    speed: Vector3,
+  ): { readonly feet: Vector3; readonly head: Vector3 } {
+    const { KICK } = Climbers;
+    const turn = drawn.figure.root.quaternion;
+    const forward = new Vector3(0, 0, -1).applyQuaternion(turn).setY(0).normalize();
+    const right = new Vector3(1, 0, 0).applyQuaternion(turn).setY(0).normalize();
+    switch (drawn.mode) {
+      case "across": {
+        const way = this.offTheLadder(drawn, view, right);
+        return {
+          feet: right.clone().multiplyScalar(KICK.across.feet * way),
+          head: right.clone().multiplyScalar(KICK.across.head * way),
+        };
+      }
+      case "upright":
+      case "ice":
+        return {
+          feet: forward.clone().multiplyScalar(KICK.wall.feet),
+          head: forward.clone().multiplyScalar(KICK.wall.head),
+        };
+      case "ground": {
+        const going = speed.clone().setY(0);
+        const way = going.lengthSq() > 0.04 ? going.normalize() : forward;
+        return {
+          feet: way.clone().multiplyScalar(KICK.ground.feet),
+          head: way.clone().multiplyScalar(KICK.ground.head),
+        };
+      }
+      default:
+        return {
+          feet: new Vector3(),
+          head: right.multiplyScalar(KICK.crumple * Climbers.someWay(drawn.id, view)),
+        };
+    }
+  }
+
+  /** Which way off a ladder across a crevasse a climber falls, along `right`: towards the rope
+   * they're clipped to, which it holds them under; or one way or the other, the same each time
+   * the same fall is seen. */
+  private offTheLadder(drawn: Drawn, view: ClimberView, right: Vector3): 1 | -1 {
+    const rope = drawn.ropes.anchors().find((anchor) => anchor !== null) ?? null;
+    if (rope !== null) {
+      const off = this.scratch.copy(rope.at).sub(drawn.figure.root.position).dot(right);
+      if (Math.abs(off) > 0.02) {
+        return off > 0 ? 1 : -1;
+      }
+    }
+    return Climbers.someWay(drawn.id, view);
+  }
+
+  /** One way or the other for a climber's fall, the same each time it's seen: by who they are
+   * and how many times they have fallen. */
+  private static someWay(id: ClimberId, view: ClimberView): 1 | -1 {
+    let sum = view.falls.length;
+    for (const letter of id) {
+      sum += letter.charCodeAt(0);
+    }
+    return sum % 2 === 0 ? 1 : -1;
+  }
+
+  /** A climber's fall is over, they're on their feet (#375): they get up from how the body lay,
+   * over a moment. The player's body faces the way they look. */
+  private getUp(drawn: Drawn): void {
+    const pose = drawn.body.place(this.root);
+    drawn.rising = {
+      at: this.root.position.clone(),
+      turn: this.root.quaternion.clone(),
+      pose,
+      seconds: 0,
+    };
+    drawn.body.stop();
+    drawn.grab = 0;
+    if (drawn.id === this.world.player) {
+      drawn.heading = this.lookYaw;
+    }
+  }
+
+  /** A climber getting up from a fall, `seconds` on (#375): their root brought from where the
+   * body lay to where they stand, as far as they've come. */
+  private bringUp(drawn: Drawn, seconds: number): void {
+    const { rising, figure } = drawn;
+    if (rising === null) {
+      return;
+    }
+    rising.seconds += seconds;
+    const share = Climbers.eased(rising.seconds / Climbers.FALL.rising);
+    figure.root.position.lerpVectors(rising.at, figure.root.position, share);
+    this.turnTo.copy(figure.root.quaternion);
+    figure.root.quaternion.copy(rising.turn).slerp(this.turnTo, share);
+  }
+
+  /** A climber's stance as they get up from a fall (#375): from the body's as it lay to
+   * `stance`, as far as they've come; once up, `stance`. */
+  private static risen(drawn: Drawn, stance: Stance): Stance {
+    const { rising } = drawn;
+    if (rising === null) {
+      return stance;
+    }
+    const share = Climbers.eased(rising.seconds / Climbers.FALL.rising);
+    if (share >= 1) {
+      drawn.rising = null;
+      return stance;
+    }
+    const from = rising.pose.stance;
+    const mix = (a: number, b: number): number => a + (b - a) * share;
+    const point = (a: Reach, b: Reach): Reach => ({
+      x: mix(a.x, b.x),
+      y: mix(a.y, b.y),
+      z: mix(a.z, b.z),
+    });
+    const hand = (side: 0 | 1): Hold => {
+      const { elbow } = share < 0.5 ? from.wrists[side] : stance.wrists[side];
+      return {
+        ...point(from.wrists[side], stance.wrists[side]),
+        ...(elbow === undefined ? {} : { elbow }),
+      };
+    };
+    const knees = share < 0.5 ? from.knees : stance.knees;
+    return {
+      ...stance,
+      hips: point(from.hips, stance.hips),
+      lean: mix(from.lean, stance.lean),
+      twist: mix(from.twist, stance.twist),
+      ankles: [point(from.ankles[0], stance.ankles[0]), point(from.ankles[1], stance.ankles[1])],
+      toes: [mix(from.toes[0], stance.toes[0]), mix(from.toes[1], stance.toes[1])],
+      wrists: [hand(0), hand(1)],
+      ...(knees === undefined ? {} : { knees }),
+    };
+  }
+
+  /** A share of a move eased in and out, 0 to 1. */
+  private static eased(share: number): number {
+    const t = Math.min(Math.max(share, 0), 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  /** Where a hand of a falling body goes: where the body has its wrist, or `grab` of the way to
+   * the rope it holds (#375). */
+  private static reachFor(free: Hold, hold: Hold | null, grab: number): Hold {
+    if (hold === null || grab <= 0) {
+      return free;
+    }
+    const share = grab * (hold.share ?? 1);
+    const elbow = share > 0.5 ? (hold.elbow ?? free.elbow) : free.elbow;
+    return {
+      x: free.x + (hold.x - free.x) * share,
+      y: free.y + (hold.y - free.y) * share,
+      z: free.z + (hold.z - free.z) * share,
+      ...(elbow === undefined ? {} : { elbow }),
+    };
+  }
+
+  /** The way a turn faces about the vertical, as `ClimberFigure.place` takes it: its forward
+   * laid level; `before`, if it faces straight up or down. */
+  private static headingOf(turn: Quaternion, before: number): number {
+    const forward = new Vector3(0, 0, -1).applyQuaternion(turn);
+    return Math.hypot(forward.x, forward.z) < 0.2 ? before : Math.atan2(-forward.x, -forward.z);
+  }
+
+  /** Where a climber's devices are drawn in the physics' plane, the carabiner's and the
+   * jumar's, between the last two steps; none off a rope. */
+  private devicesOf(view: ClimberView, index: number): readonly [Point | null, Point | null] {
+    const { devicePoints } = this;
+    return [
+      view.secondAt === null
+        ? null
+        : { x: devicePoints.x(2 * index), y: devicePoints.y(2 * index) },
+      view.firstAt === null
+        ? null
+        : { x: devicePoints.x(2 * index + 1), y: devicePoints.y(2 * index + 1) },
+    ];
   }
 
   /** The boots a climber put down this frame: walking, those the gait put down; up a ladder,
@@ -651,6 +1067,12 @@ export class Climbers {
     return this.ownTurns;
   }
 
+  /** Whether the player's own body is falling, or lies where it came to rest (#375): nothing
+   * holds their head round to it. */
+  get playerFalling(): boolean {
+    return this.drawn.find(({ id }) => id === this.world.player)?.body.falling ?? false;
+  }
+
   /** The way the player's body faces along the route: 1 up it, −1 down. */
   get playerWay(): 1 | -1 {
     return this.drawn.find(({ id }) => id === this.world.player)?.way ?? 1;
@@ -663,7 +1085,9 @@ export class Climbers {
     const eyes =
       own === undefined
         ? into.copy(this.feet)
-        : own.figure.eyes(yaw - own.heading - own.ropes.turn, pitch, into);
+        : own.body.falling
+          ? own.figure.face(into)
+          : own.figure.eyes(yaw - own.heading - own.ropes.turn, pitch, into);
     this.seen.copy(eyes);
     return eyes;
   }

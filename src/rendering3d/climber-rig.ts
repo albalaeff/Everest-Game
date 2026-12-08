@@ -5,11 +5,12 @@ import type { Reach, Stance } from "./climber-gait";
 
 /** What a body does beyond its stance: how far through a breath it is, −1 out to 1 in; where
  * its head looks, about the vertical from the way the chest faces and up from level, or ahead
- * at the trail; how far the pack has sagged behind the body's last bob; and how hard each hand
- * holds something, 0 hanging free to 1 gripping the rope. */
+ * at the trail, and how far it tips to its left, as a head flopping in a fall does (#375); how
+ * far the pack has sagged behind the body's last bob; and how hard each hand holds something, 0
+ * hanging free to 1 gripping the rope. */
 export interface Bearing {
   readonly breath: number;
-  readonly look: { readonly yaw: number; readonly pitch: number } | null;
+  readonly look: { readonly yaw: number; readonly pitch: number; readonly roll?: number } | null;
   readonly sag: number;
   readonly grips: readonly [number, number];
 }
@@ -54,6 +55,9 @@ export class ClimberRig {
   static readonly FOREARM = 0.26;
   /** Where the eyes are from the base of the neck: up, and forward. */
   static readonly EYES = { up: 0.21, forward: 0.09 };
+  /** How far a head nods down and up, from level, and tips to a side, in radians: a neck's
+   * reach, a head flopping in a fall too (#375). */
+  private static readonly NOD = { down: -1.25, up: 0.6, tip: 0.5 };
   /** How much of the way an elbow bends anyway is kept when a hold says which way it goes. */
   private static readonly ELBOW_KEPT = 0.25;
   /** A body doing nothing beyond its stance. */
@@ -135,10 +139,11 @@ export class ClimberRig {
     this.child(BONES.head, BONES.neck, ClimberRig.HEAD, 0, 0, 0);
     // The head looks where it's told, or ahead at the trail, steadied against the chest's turn.
     const chestYaw = twist * (1 - 0.6 - 0.9);
+    const { NOD } = ClimberRig;
     this.euler.set(
-      Math.min(Math.max(bearing.look?.pitch ?? -0.15 * pace, -0.7), 0.5),
+      Math.min(Math.max(bearing.look?.pitch ?? -0.15 * pace, NOD.down), NOD.up),
       chestYaw * 0.4 + Math.min(Math.max(bearing.look?.yaw ?? 0, -1.1), 1.1),
-      0,
+      Math.min(Math.max(bearing.look?.roll ?? 0, -NOD.tip), NOD.tip),
     );
     this.turns[BONES.head]?.setFromEuler(this.euler);
 

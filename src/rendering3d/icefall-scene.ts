@@ -298,10 +298,11 @@ export class IcefallScene {
     const passing = this.passTents(seconds);
     // Flying, the player's body stays turned as it was, and is seen whole, head and all.
     const { flying } = this.flight;
-    // The head turns no further round than the body it's on lets it: flying, or carried into a
-    // tent, nothing holds it.
+    // The head turns no further round than the body it's on lets it: flying, carried into a
+    // tent, or falling, the body tumbling under it (#375), nothing holds it.
     const { climbers } = this;
-    const held = !flying && (passing?.body ?? null) === null && climbers !== null;
+    const held =
+      !flying && (passing?.body ?? null) === null && climbers !== null && !climbers.playerFalling;
     this.look.follow(seconds, held ? climbers.playerHeading : null, climbers?.playerTurns);
     if (!flying) {
       this.bodyYaw = this.look.yaw;
@@ -326,7 +327,10 @@ export class IcefallScene {
       this.look.face(passing.look.yaw, passing.look.pitch);
     }
     const feet = this.climbers?.playerFeet ?? this.eye;
-    this.kit?.update(feet);
+    if (this.kit?.update(feet, seconds) === true) {
+      // A ladder broke, or was laid back: its shadow on the ground goes, or comes back.
+      this.shadows?.redraw();
+    }
     this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
     this.steady.follow(seconds, feet, this.eye, this.eye);
     this.camera.position.copy(flying ? this.flight.at : this.eye);
