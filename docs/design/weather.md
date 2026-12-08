@@ -34,8 +34,8 @@ The coefficients no source states, with what they're fitted to, and the question
 
 ## Decisions and limits
 
-- The climb's first day is drawn like any other: choosing the day and the hour to set off by the forecast is #273's.
-- The stories hold the weather clear (`everest.weather` in the device's storage, `WEATHER` for the room server), so they never meet a storm by chance; a new climb in the game draws it.
+- The climb's first day is fine and clear all day, whatever the seed (8 Dec 2026, #369): albalaeff wants a new player to see the mountain at its most beautiful first, and the fog and the bad weather to come later. The days after it are drawn as before. Choosing the day and the hour to set off by the forecast is #273's.
+- The stories hold the weather clear (`everest.weather` in the device's storage, `WEATHER` for the room server), so they never meet a storm by chance; a new climb in the game draws it from its second day.
 - Not yet: Pemba carrying down a climber the cold has stopped, clothing and a lost mitten (#38); the jet stream's summit wind and the plume (#39); the season's windows (#57); frostbite on the toes.
 
 ## Testing with god mode (`?god`)

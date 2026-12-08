@@ -1,135 +1,111 @@
-import { SeededRandom } from "../simulation";
-import type { SoundOut } from "./sound-out";
-import { StepSynth } from "./step-synth";
-import type { StepKind } from "./step-synth";
+import type { SeededRandom } from "../simulation";
+import { Earshot } from "./earshot";
+import type { Heard } from "./earshot";
+import type { Player } from "./voices";
+
+/** The recordings a step is made of (#371): a boot in hard, cold snow, crunching, and in snow the
+ * sun has softened; crampons on hard ice, and their points biting; a boot on the moraine's
+ * stones; on a ladder's aluminium rung; and the front points kicked into a face of ice. */
+export type StepKind = "snow-cold" | "snow-soft" | "ice" | "points" | "rock" | "rung" | "face";
 
 /** A boot put down as it's heard (#352): what it came down on, how far it sank in metres, how
- * soft the snow is from 0 frozen hard to 1 at its softest, whether it's the player's own, how far
- * from their ears in metres, how far to their right from −1 on the left to 1 on the right, and
+ * soft the snow is from 0 frozen hard to 1 at its softest, whose it is and where (`Heard`), and
  * how much of a walk it was, from 0 a shuffle to 1 in full stride. The 3D picture tells it. */
-export interface StepHeard {
+export interface StepHeard extends Heard {
   readonly footing: "snow" | "ice" | "rock" | "rung" | "face";
   readonly sink: number;
   readonly softness: number;
-  readonly own: boolean;
-  readonly distance: number;
-  readonly pan: number;
   readonly pace: number;
 }
 
-/** How a step is played: which kinds of step's sound, each how loud; how far to a side; above
- * what pitch the air and the snow have taken it, in Hz; and how fast it's played, slower and
- * lower for a boot sunk deep. */
+/** How a step is played: which recordings, each how loud; how far to a side; above what pitch
+ * the air and the snow have taken it, in Hz; how fast it's played, slower and lower for a boot
+ * sunk deep; and how much of it is the Icefall's echo. */
 export interface StepMix {
   readonly layers: readonly { readonly kind: StepKind; readonly gain: number }[];
   readonly pan: number;
   readonly cutoff: number;
   readonly rate: number;
+  readonly echo: number;
 }
 
 /**
- * The boots' steps, heard (#352): the player's own under them, and each other climber's from where
- * they are, quieter and duller the farther off, as the snow all round soaks up the high notes, and
- * to the side they're on. A step in the snow squeaks in the cold of the night and goes soft and
- * muffled as the sun softens the snow, a boot sunk deep in it slower and lower; on bare ice and on
- * the moraine's stones the crampon's points bite; on a ladder's rung they ring. Each kind's takes
- * are made in code (`StepSynth`) the first time one is heard, a few of each, and one is picked at
- * random each step, a little faster or slower, so no two steps sound alike.
+ * The boots' steps, heard (#352), from real recordings (#371): the player's own under them, and
+ * each other climber's from where they are (`Earshot`), quieter and duller the farther off, as
+ * the snow all round soaks up the high notes, and to the side they're on. A step in the snow
+ * crunches hard in the cold of the night and goes soft and muffled as the sun softens the snow,
+ * a boot sunk deep in it slower and lower; the crampons' points bite under it in the hard snow,
+ * on bare ice, on a ladder's rung and kicked into a face; on the moraine's stones, before the
+ * crampons go on, the boots crunch on rock. A take is picked at random each step, a little
+ * faster or slower and louder or quieter, so no two steps sound alike.
  */
 export class Footsteps {
-  /** How many takes of each kind are made; how far off a step is heard at all, in metres, and
-   * how near it is as loud as the player's own; how loud the player's own are. */
-  private static readonly TAKES = 6;
-  private static readonly HEARD = 40;
-  private static readonly NEAR = 2;
-  private static readonly OWN = 0.5;
-  /** The highest pitch a step is heard to, in Hz, and how fast the snow and the air take the high
-   * notes from one farther off: to a third every so many metres. */
-  private static readonly BRIGHT = 18000;
-  private static readonly DULLED = 12;
-
-  private readonly random: SeededRandom;
-  private readonly made = new Map<StepKind, AudioBuffer[]>();
+  /** How far off a step is heard at all, and how near it's as loud as the player's own, in
+   * metres, and how far the snow takes a third of its brightness; how loud the player's own
+   * are. */
+  private static readonly EARSHOT = new Earshot(40, 2, 12);
+  private static readonly OWN = 0.7;
+  /** How loud the crampons' points are under a step, as a share of the step: in snow frozen
+   * hard, on bare ice, on a rung and kicked into a face. */
+  private static readonly POINTS = { snow: 0.3, ice: 0.6, rung: 0.35, face: 0.45 };
+  /** How quiet a layer may be and still be played. */
+  private static readonly QUIET = 0.005;
 
   constructor(
-    private readonly sound: SoundOut,
-    seed: number,
-  ) {
-    this.random = SeededRandom.fromSeed(seed);
-  }
+    private readonly player: Player,
+    private readonly random: SeededRandom,
+  ) {}
 
   /** How a step sounds where it's heard; none when it's too far off to hear. */
-  static mix({ footing, sink, softness, own, distance, pan, pace }: StepHeard): StepMix | null {
-    if (!own && distance > Footsteps.HEARD) {
+  static mix(step: StepHeard): StepMix | null {
+    const reached = Footsteps.EARSHOT.reach(step);
+    if (reached === null) {
       return null;
     }
-    const near = own ? Footsteps.OWN : Footsteps.OWN / (1 + Math.max(distance, 0) / Footsteps.NEAR);
+    const { footing, sink, softness, pace } = step;
     // A shuffle is quieter than a stride, and a boot sunk deep in snow makes more of it.
-    const loud = near * (0.55 + 0.45 * pace) * (1 + Math.min(sink, 0.25) * 2);
+    const loud =
+      Footsteps.OWN * reached.gain * (0.55 + 0.45 * pace) * (1 + Math.min(sink, 0.25) * 2);
     const soft = Math.min(Math.max(softness, 0), 1);
+    const points = (share: number): { readonly kind: StepKind; readonly gain: number } => ({
+      kind: "points",
+      gain: loud * share,
+    });
     const layers: StepMix["layers"] =
       footing === "snow"
         ? [
             { kind: "snow-cold", gain: loud * (1 - soft) },
             { kind: "snow-soft", gain: loud * soft },
+            points(Footsteps.POINTS.snow * (1 - soft)),
           ]
-        : [{ kind: footing, gain: loud }];
-    const cutoff = own
-      ? Footsteps.BRIGHT
-      : 700 + (Footsteps.BRIGHT - 700) * Math.exp(-Math.max(distance, 0) / Footsteps.DULLED);
+        : footing === "rock"
+          ? [{ kind: "rock", gain: loud }]
+          : [{ kind: footing, gain: loud }, points(Footsteps.POINTS[footing])];
     const rate = footing === "snow" ? 1 - Math.min(sink, 0.25) * 0.8 : 1;
-    return { layers, pan: Math.min(Math.max(pan, -1), 1), cutoff, rate };
+    return { layers, pan: reached.pan, cutoff: reached.cutoff, rate, echo: reached.echo };
   }
 
-  /** Plays a step as it's heard: true when it sounded, false when sound hasn't started yet or the
-   * step is too far off. */
+  /** Plays a step as it's heard: true when it sounded, false when sound isn't on yet, its
+   * recordings haven't come or the step is too far off. */
   play(step: StepHeard): boolean {
     const mix = Footsteps.mix(step);
-    const out = this.sound.out;
-    if (mix === null || out === null) {
+    if (mix === null) {
       return false;
     }
-    const { context, into } = out;
-    const pan = context.createStereoPanner();
-    pan.pan.value = mix.pan;
-    const muffle = context.createBiquadFilter();
-    muffle.type = "lowpass";
-    muffle.frequency.value = mix.cutoff;
-    muffle.connect(pan).connect(into);
+    let sounded = false;
     for (const { kind, gain } of mix.layers) {
-      if (gain < 0.005) {
+      if (gain < Footsteps.QUIET) {
         continue;
       }
-      const takes = this.takes(kind, context);
-      const take = takes[this.random.between(0, takes.length - 1)];
-      if (take === undefined) {
-        continue;
-      }
-      const source = context.createBufferSource();
-      source.buffer = take;
-      source.playbackRate.value = mix.rate * (0.94 + 0.12 * this.random.fraction());
-      const level = context.createGain();
-      level.gain.value = gain * (0.8 + 0.4 * this.random.fraction());
-      source.connect(level).connect(muffle);
-      source.start();
+      const played = this.player.play(kind, {
+        gain: gain * (0.8 + 0.4 * this.random.fraction()),
+        pan: mix.pan,
+        cutoff: mix.cutoff,
+        rate: mix.rate * (0.94 + 0.12 * this.random.fraction()),
+        echo: mix.echo,
+      });
+      sounded = played || sounded;
     }
-    return true;
-  }
-
-  /** The takes of a kind of step's sound, made the first time it's heard. */
-  private takes(kind: StepKind, context: BaseAudioContext): readonly AudioBuffer[] {
-    const made = this.made.get(kind);
-    if (made !== undefined) {
-      return made;
-    }
-    const synth = new StepSynth(context.sampleRate);
-    const takes = Array.from({ length: Footsteps.TAKES }, () => {
-      const samples = synth.make(kind, this.random);
-      const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      return buffer;
-    });
-    this.made.set(kind, takes);
-    return takes;
+    return sounded;
   }
 }

@@ -99,6 +99,21 @@ describe("the weather (#272)", () => {
     expect(kinds(7)).not.toEqual(kinds(8));
   });
 
+  it("starts every climb on a fine day, clear from midnight to midnight, whatever the seed (#369)", () => {
+    let badLater = 0;
+    for (let seed = 1; seed <= 100; seed += 1) {
+      const { weather } = weatherOf(seed);
+      expect(weather.dayOf(0)).toEqual({ kind: "fine", spells: [{ from: 0, weather: "clear" }] });
+      for (let hour = 0; hour < 24; hour += 1) {
+        expect(weather.at(hour * HOUR)).toBe("clear");
+        expect(weather.turnAt(hour * HOUR)).toEqual({ from: "clear", to: "clear", share: 1 });
+      }
+      badLater += [1, 2, 3].some((day) => bad(weather.dayOf(day))) ? 1 : 0;
+    }
+    // The bad weather comes later, as it would have.
+    expect(badLater).toBeGreaterThan(30);
+  });
+
   it("brings bad days about four in ten, in spells that last", () => {
     const { weather } = weatherOf(11);
     const days = Array.from({ length: 4000 }, (_, day) => weather.dayOf(day));

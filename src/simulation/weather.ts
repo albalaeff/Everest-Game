@@ -308,16 +308,18 @@ export class Weather implements Rule, WeatherTruth, Sky {
   }
 
   /** The next day from the seed, after `before`, or the first: its kind, then the hour each of
-   * its parts begins, every range drawn each day so a day's draws don't depend on its kind. */
+   * its parts begins, every range drawn each day so a day's draws don't depend on its kind. The
+   * first day is fine and clear all day long, whatever the seed: a new climber sees the mountain
+   * at its most beautiful first, and the cloud, the snow and the storms come in the days after. */
   private draw(before: DrawnDay | null): DrawnDay {
     const random = this.chance();
     const { bad, windy, stormy, hours } = this.numbers;
     const wasBad = before !== null && (before.kind === "unsettled" || before.kind === "stormy");
-    // The first day is as likely bad as any day in a long run of them.
+    // The first day draws as any day does, so the seed's chances run on in step after it, but it's
+    // fine and clear whatever they say, and the second day follows a good one.
     const settled = bad.afterGood / (1 - bad.afterBad + bad.afterGood);
     const isBad = random.chance(before === null ? settled : wasBad ? bad.afterBad : bad.afterGood);
     const worse = random.chance(isBad ? stormy : windy);
-    const kind: DayKind = isBad ? (worse ? "stormy" : "unsettled") : worse ? "windy" : "fine";
     const day = this.drawn.length * Weather.DAY;
     const hour = ({ min, max }: HourRange): number =>
       day + (min + (max - min) * random.fraction()) * Weather.HOUR;
@@ -328,6 +330,10 @@ export class Weather implements Rule, WeatherTruth, Sky {
     const calm = hour(hours.calm);
     const storm = hour(hours.storm);
     const easing = hour(hours.easing);
+    if (before === null) {
+      return { kind: "fine", spells: [{ from: day, weather: "clear" }] };
+    }
+    const kind: DayKind = isBad ? (worse ? "stormy" : "unsettled") : worse ? "windy" : "fine";
     const spells: Spell[] =
       kind === "fine"
         ? [
