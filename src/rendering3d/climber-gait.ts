@@ -102,6 +102,10 @@ export class ClimberGait {
     hang: { hips: { y: 0.72, z: 0.16 }, lean: -0.45, knees: 0.75 },
     up: { hips: { y: 0.93, z: 0.02 }, lean: -0.2, knees: 0.4 },
   };
+  /** How fast a climber on the ice stands up on their front points, and sinks back onto the
+   * tools, at the most, as a share of the way a second (#372): a body takes a moment to stand,
+   * and the eyes go up with it, not in a jolt. */
+  private static readonly STAND = { up: 3.5, down: 2 };
   /** How high a boot is lifted in a step, and how fast a walk starts and stops, a second. */
   private static readonly LIFT = 0.13;
   private static readonly EASE = 7;
@@ -111,6 +115,9 @@ export class ClimberGait {
 
   private phase = 0;
   private pace = 0;
+  /** How far up on their front points a climber on the ice is, 0 hanging back on the tools to 1
+   * up (`onIce`): standing, off the ice. */
+  private raised = 1;
   private landings = ClimberGait.NONE;
 
   /** The boots put down in the last step, 0 the left and 1 the right (#352): each as it comes
@@ -131,11 +138,13 @@ export class ClimberGait {
     this.landings = moving && onFeet ? ClimberGait.putDown(before, advance) : ClimberGait.NONE;
     this.pace += (moving - this.pace) * Math.min(seconds * ClimberGait.EASE, 1);
     const { phase, pace } = this;
+    if (mode === "ice") {
+      return this.ice(stride, metres, seconds, holds, standing ?? 0);
+    }
+    // Off the ice they stand, and come onto it from standing.
+    this.raised = 1;
     if (mode === "upright") {
       return this.upright(stride, holds);
-    }
-    if (mode === "ice") {
-      return this.ice(stride, metres, holds, standing ?? 0);
     }
     if (mode === "hanging") {
       return this.hanging(seconds, holds);
@@ -248,10 +257,16 @@ export class ClimberGait {
    * body goes up over it, and the other, its turn come, is pulled back off the ice, lifted and
    * kicked in a step higher, the body sinking a little onto it as its points bite. At rest they
    * hang back from the tools on straight arms, the hips low and out, the knees wide; to swing a
-   * tool in (`standing`) or step up under one, they stand up to the ice, and sink back onto the
-   * tools after (#372). The hands are where the tools have them.
+   * tool in (`standing`) or step up under one, they stand up to the ice over a moment, and sink
+   * back onto the tools after, slower (#372). The hands are where the tools have them.
    */
-  private ice(stride: number, metres: number, holds: GaitFrame["holds"], standing: number): Stance {
+  private ice(
+    stride: number,
+    metres: number,
+    seconds: number,
+    holds: GaitFrame["holds"],
+    standing: number,
+  ): Stance {
     const { phase, pace } = this;
     const { reach, back, sink, rise } = ClimberGait.KICK;
     const own = (foot: number): number => (phase + foot * 0.5) % 1;
@@ -285,7 +300,13 @@ export class ClimberGait {
       z: -0.3,
     });
     // Up on the front points while the feet go up, or a tool is swung; hanging back otherwise.
-    const body = ClimberGait.onIce(Math.max(standing, pace));
+    const wanted = Math.max(standing, pace);
+    const { up, down } = ClimberGait.STAND;
+    this.raised =
+      wanted > this.raised
+        ? Math.min(this.raised + up * seconds, wanted)
+        : Math.max(this.raised - down * seconds, wanted);
+    const body = ClimberGait.onIce(this.raised);
     const wide = body.knees;
     const knee = (foot: 0 | 1): Reach => ({
       x: (foot === 0 ? -1 : 1) * wide,

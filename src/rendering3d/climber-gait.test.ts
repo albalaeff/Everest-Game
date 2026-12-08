@@ -220,6 +220,33 @@ describe("a climber's steps, made from how far they've gone", () => {
     expect(told.lean).toBeCloseTo(up.lean, 6);
   });
 
+  it("stands up on the ice over a moment, not in a frame, sinks back onto the tools slower, and comes onto the ice from standing (#372)", () => {
+    const gait = new ClimberGait();
+    const on = (standing: number, seconds: number): Stance => {
+      let stance = gait.step({ metres: 0, seconds: FRAME, mode: "ice", ground: FLAT, standing });
+      for (let time = FRAME; time < seconds - 1e-9; time += FRAME) {
+        stance = gait.step({ metres: 0, seconds: FRAME, mode: "ice", ground: FLAT, standing });
+      }
+      return stance;
+    };
+    const hanging = ClimberGait.onIce(0);
+    const up = ClimberGait.onIce(1);
+
+    // Onto the ice from standing: still up on the front points, then hanging back.
+    expect(on(0, FRAME).hips.y).toBeGreaterThan(up.hips.y - 0.01);
+    expect(on(0, 0.2).hips.y).toBeGreaterThan(hanging.hips.y + 0.02);
+    expect(on(0, 1).hips.y).toBeCloseTo(hanging.hips.y, 6);
+    // Told to stand: not there in a frame, there in a third of a second.
+    const first = on(1, FRAME);
+    expect(first.hips.y).toBeLessThan(hanging.hips.y + 0.02);
+    expect(on(1, 0.3).hips.y).toBeCloseTo(up.hips.y, 6);
+    // Told to hang back: slower down than up.
+    expect(on(0, 0.3).hips.y).toBeGreaterThan(hanging.hips.y + 0.02);
+    // Off the ice and on again: from standing.
+    gait.step({ metres: 0, seconds: FRAME, mode: "ground", ground: FLAT });
+    expect(on(0, FRAME).hips.y).toBeGreaterThan(up.hips.y - 0.01);
+  });
+
   it("gives a hand to what it holds, and swings the other", () => {
     const gait = new ClimberGait();
     const hold = { x: 0.4, y: 1.1, z: -0.4 };

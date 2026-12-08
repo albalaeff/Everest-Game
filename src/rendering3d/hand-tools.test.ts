@@ -115,7 +115,7 @@ describe("HandTool", () => {
   it("cocks behind the head before it strikes: its head back over the shoulder", () => {
     const tool = inHand();
     tool.swingTo(PICK);
-    run(tool, 0.14);
+    run(tool, 0.27);
     const cocked = tool.pose(WALL, pose()) ?? pose();
     const head = placed(cocked, 0, 0.5);
 

@@ -102,8 +102,11 @@ export class HandTool {
     lift: 0.18,
     stow: 0.18,
   };
-  /** The cock after a draw off the pack, which comes up over the shoulder most of the way. */
+  /** The cock after a draw off the pack, which comes up over the shoulder most of the way; and
+   * the one from the hand, which comes all the way up from beside the hip as the climber stands
+   * up on their front points under it (#372). */
   private static readonly QUICK_COCK = 0.09;
+  private static readonly FULL_COCK = 0.28;
   /** The phases the tool is still on the pack in, only the hand moving. */
   private static readonly STRAPPED: ReadonlySet<Phase> = new Set<Phase>(["reach", "stow"]);
   /** Held ready in the hand: the grip beside the hip, a little forward, the shaft pitched forward
@@ -292,7 +295,7 @@ export class HandTool {
       this.leaving = HandTool.copied(this.pick);
       steps.push(...HandTool.OUT, HandTool.step("cock"));
     } else {
-      steps.push(HandTool.step("cock"));
+      steps.push({ phase: "cock", seconds: HandTool.FULL_COCK });
     }
     steps.push(HandTool.step("strike"), HandTool.step("bite"), HandTool.step("settle"));
     this.begin(steps, "ice");
