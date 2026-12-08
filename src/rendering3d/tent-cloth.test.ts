@@ -1,4 +1,5 @@
-import type { BufferAttribute, DataTexture } from "three";
+import { DataTexture } from "three";
+import type { BufferAttribute } from "three";
 import { describe, expect, it } from "vitest";
 
 import { KnowledgeBase } from "../content/knowledge-base";
@@ -6,6 +7,7 @@ import { KNOWLEDGE_FILES } from "../content/knowledge-files";
 import { Mountain } from "../content/mountain";
 import { TentCloth } from "./tent-cloth";
 import { TentForm } from "./tent-form";
+import { instanceOf } from "./testing/instances";
 
 const { sizes } = new Mountain(new KnowledgeBase(KNOWLEDGE_FILES)).tents;
 const form = new TentForm(sizes);
@@ -95,7 +97,7 @@ describe("a tent's cloth in 3D (#314)", () => {
 
   it("bakes the poles' shadows on the inner tent dark on a pole's line and clear between", () => {
     const shade = cloth.poleShade();
-    const texture = shade.texture as DataTexture;
+    const texture = instanceOf(shade.texture, DataTexture);
     const { data, width, height } = texture.image as {
       data: Uint8Array;
       width: number;
