@@ -17,7 +17,7 @@ export class CampSounds {
    * asleep. */
   private static readonly FLAP = { calm: 0.03, gale: 0.55, asleep: 0.6 };
   /** How loud the stove roars sat beside it, how bright, and to which side. */
-  private static readonly STOVE = { gain: 0.32, cutoff: 12000, pan: 0.3 };
+  private static readonly STOVE = { gain: 0.6, cutoff: 12000, pan: 0.3 };
   /** How fast they follow the wind, a tent and the stove, in seconds. */
   private static readonly SMOOTHING = 0.4;
 

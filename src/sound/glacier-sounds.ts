@@ -74,34 +74,35 @@ export class GlacierSounds {
       earshot: GlacierSounds.VALLEY,
     },
   ];
-  /** Each kind of hazard: its warning and its fall. */
+  /** Each kind of hazard: its warning and its fall, louder than anything else on the glacier:
+   * the limiter holds a near one down. */
   private static readonly HAZARDS: Readonly<
     Record<HazardKind, Readonly<Record<HazardHeard["phase"], readonly Part[]>>>
   > = {
     serac: {
       warning: [
-        { take: "crack", gain: 1 },
-        { take: "groan", gain: 0.9, after: 0.6 },
+        { take: "crack", gain: 1.4 },
+        { take: "groan", gain: 1.2, after: 0.6 },
       ],
-      falling: [{ take: "collapse", gain: 1.2 }],
+      falling: [{ take: "collapse", gain: 2 }],
     },
     avalanche: {
-      warning: [{ take: "crack", gain: 1 }],
-      falling: [{ take: "avalanche", gain: 1.2 }],
+      warning: [{ take: "crack", gain: 1.4 }],
+      falling: [{ take: "avalanche", gain: 2 }],
     },
     cornice: {
-      warning: [{ take: "crack", gain: 1 }],
+      warning: [{ take: "crack", gain: 1.4 }],
       falling: [
-        { take: "collapse", gain: 1 },
-        { take: "slough", gain: 0.8, after: 1.5 },
+        { take: "collapse", gain: 1.6 },
+        { take: "slough", gain: 1, after: 1.5 },
       ],
     },
     crevasse: {
       warning: [
-        { take: "creak", gain: 0.9 },
-        { take: "crack", gain: 0.6, after: 0.8 },
+        { take: "creak", gain: 1.2 },
+        { take: "crack", gain: 0.8, after: 0.8 },
       ],
-      falling: [{ take: "slough", gain: 1 }],
+      falling: [{ take: "slough", gain: 1.4 }],
     },
   };
   /** How much of the glacier a tent's walls let through, sat in it: of its loudness and of its

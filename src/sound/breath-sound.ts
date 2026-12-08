@@ -18,7 +18,7 @@ export interface BreathHeard {
  */
 export class BreathSound {
   /** How loud a breath is at rest and gasping, in and out. */
-  private static readonly LOUD = { in: { rest: 0.05, gasp: 0.3 }, out: { rest: 0.07, gasp: 0.4 } };
+  private static readonly LOUD = { in: { rest: 0.05, gasp: 0.38 }, out: { rest: 0.07, gasp: 0.5 } };
   /** How bright a breath is, in Hz, in the open air and through the mask. */
   private static readonly BRIGHT = { open: 9000, masked: 1500 };
   /** How much louder a breath through the mask is, for the hiss of it in the rubber. */
