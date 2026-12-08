@@ -107,7 +107,7 @@ describe("The player's ears in the 3D picture (#371)", () => {
     expect(theirs?.pan).toBeCloseTo(3 / Math.hypot(3, 1.6, 4), 5);
     expect(theirs?.softness).toBe(0.4);
     expect(own?.own).toBe(true);
-    expect(own?.pan).toBe(0.2);
+    expect(own?.pan).toBe(0.06);
   });
 
   it("tells the ice and the ears of each pick, and the ears once they're placed", () => {

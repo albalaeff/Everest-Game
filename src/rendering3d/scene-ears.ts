@@ -100,12 +100,12 @@ interface PickHeard {
  * side: the boots put down, the picks in the ice (told to the ice and the ears both, as
  * `PicksHeard`), the rope work's steel, the route's hazards going where their zones are, the
  * player's own breath at the pace their body breathes (`Breathing`, the 2D picture's), and the
- * air round them each frame. The player's own boots are under them, the left a little to the
+ * air round them each frame. The player's own boots are under them, the left a touch to the
  * left. It holds no game state: only where the ears are and where the breath is.
  */
 export class SceneEars {
-  /** How far to a side the player's own boots are heard. */
-  private static readonly OWN_FEET = 0.2;
+  /** How far to a side the player's own boots are heard: barely, as they're under them. */
+  private static readonly OWN_FEET = 0.06;
 
   private readonly listeners: SceneListener[] = [];
   private readonly ears = new Vector3();
