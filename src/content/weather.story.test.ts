@@ -54,6 +54,18 @@ describe("the weather on the Icefall (#272)", () => {
     expect(afternoons).toBeGreaterThan(2 * mornings);
   });
 
+  it("opens every new climb clear, all its first day, so the player sees the mountain (#369)", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const { rules, expedition } = climbOn(seed, "drawn");
+      expedition.advance();
+      expect(rules.weather.now).toBe("clear");
+      expect(rules.hazards.weather).toBe("clear");
+      for (let hour = 0; hour < 24; hour += 1) {
+        expect(rules.weather.turnAt(hour * HOUR)).toEqual({ from: "clear", to: "clear", share: 1 });
+      }
+    }
+  });
+
   it("is what the hazards and the jolts feel each step, a storm and all", () => {
     const { rules, expedition } = climbOn(9, "storm");
     expedition.advance();
