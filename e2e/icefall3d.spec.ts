@@ -167,7 +167,7 @@ test.describe("the Icefall in 3D", () => {
     await expect.poll(() => heard(["rock"]), DRAWN).toBeGreaterThan(0);
     await expect.poll(() => heard(["snow-cold", "snow-soft"]), DRAWN).toBeGreaterThan(0);
     await page.keyboard.up("KeyW");
-    expect(await heard(["wind"])).toBe(1);
+    await expect.poll(() => heard(["wind"]), DRAWN).toBe(1);
     await expect.poll(() => heard(["breath-in", "breath-out"]), DRAWN).toBeGreaterThan(0);
   });
 
