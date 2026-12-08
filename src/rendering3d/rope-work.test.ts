@@ -129,6 +129,24 @@ describe("RopeWork", () => {
     expect(work.tug).toBeLessThan(0.05);
   });
 
+  it("is heard as the hand works (#371): the device off the harness, its gate, the snap on the rope", () => {
+    const work = new RopeWork();
+    const heard: string[] = [];
+    for (let frame = 0; frame < 120; frame += 1) {
+      work.advance({ ...STILL, clipping: frame < 12 ? "second" : null, second: frame >= 12 });
+      heard.push(...work.sounds.map(({ hand, kind }) => `${hand} ${kind}`));
+    }
+    expect(heard).toEqual(["0 unrack", "0 gate", "0 clip"]);
+    heard.length = 0;
+    for (let frame = 0; frame < 120; frame += 1) {
+      work.advance(STILL);
+      heard.push(...work.sounds.map(({ hand, kind }) => `${hand} ${kind}`));
+    }
+    expect(heard).toEqual(["0 gate", "0 unclip", "0 rack"]);
+    work.advance(STILL);
+    expect(work.sounds).toEqual([]);
+  });
+
   it("does nothing with the rope with no hands for it", () => {
     const work = new RopeWork();
     through(work, 0.5, { first: true, jumarHeld: true, able: false });
