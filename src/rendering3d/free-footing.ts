@@ -6,8 +6,8 @@ import type { Pad } from "./glacier-shape";
 import type { Serac } from "./serac-field";
 import type { Spot, Trail } from "./trail";
 
-/** What the footing reads of the glacier: how high its ground is at a point of the world.
- * `GlacierShape` is one. */
+/** What the footing reads of the glacier: how high its ground is drawn at a point of the world,
+ * −∞ where none is. `DrawnGround` is one. */
 export interface FootingGround {
   heightAt(x: number, z: number): number;
 }
@@ -84,16 +84,21 @@ export class FreeFooting {
   }
 
   /** Where a climber the physics has at `point` stands in the world, `side` metres to the right
-   * of the trail: on the glacier's own ground there, as far above or below the line's as it is. */
+   * of the trail: on the ground as it's drawn there, where the eyes see it, from the line's
+   * height on the trail's middle to the drawn ground's at its edge. Not the glacier's shape's
+   * own height: beside a wall of the route that was up to 2.5 m under the drawn ice, and the
+   * eyes looked out from inside it. */
   spot(point: Point, side: number): Spot {
-    const on = this.trail.place(point, 0);
     const at = this.trail.place(point, side);
     const share = FieldNoise.smooth(FreeFooting.ON_LINE * 0.5, SlopePhysics.TRAIL, Math.abs(side));
     if (share === 0) {
       return at;
     }
-    const lift = this.ground.heightAt(at.x, at.z) - this.ground.heightAt(on.x, on.z);
-    return { x: at.x, y: point.y + lift * share, z: at.z };
+    const ground = this.ground.heightAt(at.x, at.z);
+    if (!Number.isFinite(ground)) {
+      return at;
+    }
+    return { x: at.x, y: point.y + (ground - point.y) * share, z: at.z };
   }
 
   /** How far a walk across the glacier `way`, to the right (1) or the left (−1), goes from `side`

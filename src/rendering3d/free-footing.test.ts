@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest";
 import { SlopePhysics } from "../physics";
 import { FreeFooting, PlayerFooting } from "./free-footing";
 import type { FootedSlope } from "./free-footing";
+import { GlacierGround } from "./glacier-ground";
 import { SeracField } from "./serac-field";
 import { IcefallForTests } from "./testing/icefall";
 
 const icefall = new IcefallForTests();
 const { shape, trail, physics, pitch } = icefall;
 const seracs = SeracField.stand(shape, IcefallForTests.SEED);
-const feet = new FreeFooting(trail, shape, seracs, pitch.pads);
+const drawn = GlacierGround.cut(shape);
+const feet = new FreeFooting(trail, drawn, seracs, pitch.pads);
 const { terrain } = physics;
 
 /** The point of the line `along` metres along the ground. */
@@ -36,12 +38,31 @@ describe("the glacier's ground across the trail (free movement, #338)", () => {
     }
   });
 
-  it("stands a climber off the trail on the glacier's own ground there", () => {
+  it("stands a climber off the trail on the glacier's own ground there, as it's drawn", () => {
     const point = at(20);
     const side = feet.reach(point, 0, 1, 6);
     expect(side).toBeGreaterThan(3);
     const spot = feet.spot(point, side);
-    expect(spot.y).toBeCloseTo(shape.heightAt(spot.x, spot.z), 1);
+    expect(spot.y).toBeCloseTo(drawn.heightAt(spot.x, spot.z), 6);
+  });
+
+  it("stands them on the drawn ice beside a wall of the route, never under it, however far the shape's own height is from it there", () => {
+    // Beside the Block, where the corridor's rows are carried along the valley at its wall: the
+    // shape's own height put the feet 2.5 m under the drawn ice, the eyes inside it.
+    const point = at(32.75);
+    let checked = 0;
+    for (const way of [1, -1] as const) {
+      const furthest = feet.reach(point, 0, way, 12);
+      for (let side = 0; Math.abs(side) <= Math.abs(furthest); side += way * 0.1) {
+        if (Math.abs(side) < 2 * FreeFooting.ON_LINE) {
+          continue;
+        }
+        const spot = feet.spot(point, side);
+        expect(spot.y).toBeCloseTo(drawn.heightAt(spot.x, spot.z), 6);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it("takes no walk across into a tower, nor up or down a step too steep: a wall, a crevasse's lip", () => {
@@ -88,10 +109,17 @@ describe("the glacier's ground across the trail (free movement, #338)", () => {
     expect(feet.reach(point, inside, toward, 30)).not.toBe(inside);
   });
 
-  it("keeps to the trench the trail walks down in, between its walls", () => {
-    // 225 m along, the trail is down in a crevasse, the glacier's surface far above.
-    expect(feet.reach(at(225), 0, 1, 10)).toBeLessThan(2);
-    expect(feet.reach(at(225), 0, -1, 20)).toBeGreaterThan(-2);
+  it("keeps to the crevasse the trail walks down into, along its floor, never up its walls", () => {
+    // 225 m along, the trail is down in a crevasse across the route, its walls a metre or two
+    // up and down the valley, the glacier's surface 20 m above: across the route is along it.
+    const point = at(225);
+    const right = feet.reach(point, 0, 1, 30);
+    const left = feet.reach(point, 0, -1, 30);
+    expect(right).toBeLessThan(10);
+    expect(left).toBeGreaterThan(-10);
+    for (let side = left; side <= right; side += 0.25) {
+      expect(feet.spot(point, side).y).toBeLessThan(point.y + 1.5);
+    }
   });
 
   it("looks no further than its horizon, nor past the valley's walls", () => {
