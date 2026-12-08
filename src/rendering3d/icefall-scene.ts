@@ -155,7 +155,8 @@ export class IcefallScene {
   /** What the picks do to the ice, its scars, chips and powder, and the jolt the player's own
    * strikes give their eyes. */
   private strikes: IceStrikes | null = null;
-  private readonly kick = new StrikeKick();
+  /** The jolt of the player's own strikes, none with motion reduced (#372). */
+  private readonly kick: StrikeKick;
   /** Where the ground is that the flying camera looks at, and a point on the way to it. */
   private readonly seenGround = new Vector3();
   private readonly ray = new Vector3();
@@ -236,6 +237,8 @@ export class IcefallScene {
     this.camera.rotation.order = "YXZ";
     this.sharpness = new Sharpness(quality.name);
     this.form = new TentForm(world.tentSizes);
+    const still = host.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
+    this.kick = new StrikeKick(still?.matches ?? false);
   }
 
   /** Opens the canvas in the host and builds the level, with the models that load in time:
@@ -376,6 +379,7 @@ export class IcefallScene {
     if (!flying) {
       this.camera.rotation.x += this.kick.pitch;
       this.camera.rotation.z += this.kick.roll;
+      this.camera.translateZ(-this.kick.push);
       this.camera.updateMatrixWorld();
     }
     this.showMark();
@@ -504,7 +508,7 @@ export class IcefallScene {
     if (!view.onIce && this.look.pitch < FEET) {
       return { tool: "crampons", x: view.x + this.way * AHEAD, y: view.y - 2 * AHEAD };
     }
-    const pick = this.pickAt();
+    const pick = this.pickAt(hand);
     if (pick !== null && hand !== undefined) {
       climbers.aimFor(hand, pick.world);
     }
@@ -519,8 +523,9 @@ export class IcefallScene {
 
   /** Where the player's look meets the ice within reach, the swing a click makes there and the
    * point of the world it's aimed at; none where it meets nothing so near (`aim`). On a face of
-   * ice or at its foot, the pick goes as high up it as they look (`IceReach`, #372). */
-  private pickAt(): IcePick | null {
+   * ice or at its foot, the pick goes as high up it as they look (`IceReach`, #372), to `hand`'s
+   * side of them, or the side of the hand that's free to swing next. */
+  private pickAt(hand?: Hand): IcePick | null {
     const { physics, player } = this.world;
     const { climbers } = this;
     if (climbers === null) {
@@ -533,7 +538,9 @@ export class IcefallScene {
     const view = physics.climber(player);
     const face = physics.face(along);
     if (face !== null && (view.onIce || physics.iceWall(player) === "foot")) {
-      return this.upTheFace(face, view.y, eyes, yaw, pitch);
+      // The hand that swings next is the one not holding the pick they hang from.
+      const next = hand ?? (view.pickHands[0] === "right" ? "left" : "right");
+      return this.upTheFace(face, view.y, eyes, yaw, pitch, next);
     }
     const level = Math.cos(pitch);
     // The look's direction in the world, a metre long, and its shadow on the physics' plane.
@@ -562,15 +569,17 @@ export class IcefallScene {
     };
   }
 
-  /** A pick of the player's up the face of ice they're on or at the foot of, as high up it as
-   * they look (`IceReach`), and as far to the side as they look, where their look, level, meets
-   * the face; none looking away from it, or with nowhere in their reach that a pick bites. */
+  /** A pick of `hand`'s up the face of ice the player is on or at the foot of, as high up it as
+   * they look (`IceReach`): to that hand's side of them, the left's to the left and the right's
+   * to the right, as far again to the side as they look, where their look, level, meets the face;
+   * none looking away from it, or with nowhere in their reach that a pick bites. */
   private upTheFace(
     face: { readonly foot: number; readonly top: number },
     feet: number,
     eyes: Vector3,
     yaw: number,
     pitch: number,
+    hand: Hand,
   ): IcePick | null {
     const spot = this.reach.spot(face, feet, pitch);
     if (spot === null) {
@@ -584,9 +593,10 @@ export class IcefallScene {
       return null;
     }
     const across = toIce / ahead;
+    const side = (hand === "left" ? -1 : 1) * ClimberTools.ASIDE * this.way;
     return {
       swing: { tool: "ice-axe", x: spot.at.x, y: spot.at.y },
-      world: this.gazed.set(eyes.x - Math.sin(yaw) * across, spot.at.y, -spot.at.x),
+      world: this.gazed.set(eyes.x - Math.sin(yaw) * across + side, spot.at.y, -spot.at.x),
       out: this.outAt(spot.along, eye),
     };
   }

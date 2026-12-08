@@ -999,6 +999,16 @@
       "fitted": "2026-12-08"
     },
     {
+      "id": "technique.pick-swing",
+      "kind": "coefficient",
+      "claim": "How long after a climber swings a pick in it has bitten and taken their weight, in seconds: the tool worked out of the ice where it was, swung in higher and set. Only then do they step their feet up under it.",
+      "status": "source only",
+      "value": 0.6,
+      "unit": "s",
+      "fitted_to": ["technique.front-pointing"],
+      "fitted": "2026-12-08"
+    },
+    {
       "id": "technique.pick-stretch",
       "kind": "coefficient",
       "claim": "Above this height over their feet, in metres, a pick is swung at full stretch and bites poorly: the climber who over-reaches can't put their weight behind the swing.",

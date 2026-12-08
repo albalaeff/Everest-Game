@@ -92,6 +92,9 @@ export interface IceClimbSettings {
    * metres: they kick their front points up until they hang from it on a bent arm (#372). Between
    * `lockOff` and `stretch`; a key that points up takes them on to `lockOff`. */
   readonly pull: number;
+  /** How long a pick takes to bite once it's swung in, in seconds: the feet come up under it on
+   * their own only after (#372). */
+  readonly swing: number;
   /** Above this height over their feet a pick is swung at full stretch, and bites poorly. */
   readonly stretch: number;
   /** How near the ice the player has to point for a pick to go in, and how far past a face's lip

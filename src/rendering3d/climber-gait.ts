@@ -52,6 +52,9 @@ export interface GaitFrame {
   readonly sink?: (ahead: number) => number;
   /** Where each hand has something to hold, the rope or a rail, or nothing: it swings. */
   readonly holds?: readonly [Hold | null, Hold | null];
+  /** On a face of ice, how far the climber is up on their front points to swing a tool in, from
+   * 0, hanging back on their tools, to 1, standing up to the ice (#372). */
+  readonly standing?: number;
 }
 
 /**
@@ -90,6 +93,15 @@ export class ClimberGait {
    * how far it's pulled back off it to be kicked in again; and how far the body sinks onto a boot
    * kicked in, and how fast it rises off it again, a second. */
   private static readonly KICK = { reach: -0.14, back: 0.11, sink: 0.022, rise: 9 };
+  /** On the ice (#372), at rest and up to move: the hips, how far the trunk leans forward, and
+   * how far out to the side the knees go, as a share of the way they point. At rest a climber
+   * hangs back on straight arms from the tools, the hips low and out from the ice, the knees out
+   * to the sides; to swing the next tool in, or to step the feet up under it, they stand up on
+   * their front points, the hips in to the ice and the trunk upright. */
+  private static readonly ON_ICE = {
+    hang: { hips: { y: 0.72, z: 0.16 }, lean: -0.45, knees: 0.75 },
+    up: { hips: { y: 0.93, z: 0.02 }, lean: -0.2, knees: 0.4 },
+  };
   /** How high a boot is lifted in a step, and how fast a walk starts and stops, a second. */
   private static readonly LIFT = 0.13;
   private static readonly EASE = 7;
@@ -109,7 +121,7 @@ export class ClimberGait {
   }
 
   /** The body a frame later. */
-  step({ metres, seconds, mode, ground, sink, holds }: GaitFrame): Stance {
+  step({ metres, seconds, mode, ground, sink, holds, standing }: GaitFrame): Stance {
     const stride = ClimberGait.STEP[mode];
     const before = this.phase;
     const advance = metres / (2 * stride);
@@ -123,7 +135,7 @@ export class ClimberGait {
       return this.upright(stride, holds);
     }
     if (mode === "ice") {
-      return this.ice(stride, metres, holds);
+      return this.ice(stride, metres, holds, standing ?? 0);
     }
     if (mode === "hanging") {
       return this.hanging(seconds, holds);
@@ -234,10 +246,12 @@ export class ClimberGait {
   /**
    * On a face of ice on the front points (#344): a boot stays where it was kicked in while the
    * body goes up over it, and the other, its turn come, is pulled back off the ice, lifted and
-   * kicked in a step higher, the body sinking a little onto it as its points bite. The hips are in
-   * to the ice and the chest hangs back from the tools, the hands where the tools have them.
+   * kicked in a step higher, the body sinking a little onto it as its points bite. At rest they
+   * hang back from the tools on straight arms, the hips low and out, the knees wide; to swing a
+   * tool in (`standing`) or step up under one, they stand up to the ice, and sink back onto the
+   * tools after (#372). The hands are where the tools have them.
    */
-  private ice(stride: number, metres: number, holds: GaitFrame["holds"]): Stance {
+  private ice(stride: number, metres: number, holds: GaitFrame["holds"], standing: number): Stance {
     const { phase, pace } = this;
     const { reach, back, sink, rise } = ClimberGait.KICK;
     const own = (foot: number): number => (phase + foot * 0.5) % 1;
@@ -270,13 +284,25 @@ export class ClimberGait {
       y: 1.62,
       z: -0.3,
     });
+    // Up on the front points while the feet go up, or a tool is swung; hanging back otherwise.
+    const { hang, up } = ClimberGait.ON_ICE;
+    const raised = Math.min(Math.max(Math.max(standing, pace), 0), 1);
+    const eased = raised * raised * (3 - 2 * raised);
+    const between = (from: number, to: number): number => from + (to - from) * eased;
+    const wide = between(hang.knees, up.knees);
+    const knee = (foot: 0 | 1): Reach => ({
+      x: (foot === 0 ? -1 : 1) * wide,
+      y: 0,
+      z: -Math.sqrt(1 - wide * wide),
+    });
     return {
-      hips: { x: 0, y: ClimberGait.HIPS - 0.04 - dip, z: 0 },
-      lean: -0.24,
+      hips: { x: 0, y: between(hang.hips.y, up.hips.y) - dip, z: between(hang.hips.z, up.hips.z) },
+      lean: between(hang.lean, up.lean),
       twist: 0,
       ankles: [ankle(0), ankle(1)],
       toes: [toe(0), toe(1)],
       wrists: [ClimberGait.held(holds?.[0], wrist(0)), ClimberGait.held(holds?.[1], wrist(1))],
+      knees: [knee(0), knee(1)],
       phase,
       pace,
     };

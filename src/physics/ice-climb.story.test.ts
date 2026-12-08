@@ -167,6 +167,18 @@ describe("A wall of ice, on the tools", () => {
     expect(lockedOff.y).toBeCloseTo(0.6, 9);
   });
 
+  it("steps them up under a pick only once it has bitten, the swing's half a second on (#372)", () => {
+    const climb = new Climb(CALM, wall(TWO_TOOLS));
+    climb.play(steps(CALM.iceClimb.swing), [swing("anna", 20, 2)]);
+    const swinging = climb.physics.climber("anna");
+    climb.play(steps(0.2));
+    const stepping = climb.physics.climber("anna");
+
+    expect(swinging).toMatchObject({ onIce: true, y: 0 });
+    expect(stepping.y).toBeGreaterThan(0.05);
+    expect(stepping.y).toBeLessThan(0.4);
+  });
+
   it("leaves them where they are on a pick that bites poorly, to swing again or move on it as they choose (#372)", () => {
     const climb = new Climb(CALM, wall(TWO_TOOLS));
     climb.play(steps(5), [swing("anna", 20, 2.15)]);
@@ -326,26 +338,21 @@ describe("A wall of ice, on the tools", () => {
       },
     };
     const climb = new Climb(slipping, anchored);
-    climb.play(1, [clip("anna", "first"), swing("anna", 20, 2)]);
-    // Up under the pick on her own, to 0.4 m up the face, short of where the rope holds her;
-    // standing still there, her calves give.
-    let stood = 0;
-    let slipped = false;
-    for (let step = 0; step < steps(3) && !slipped; step += 1) {
-      stood = climb.physics.climber("anna").y;
-      climb.play(1);
-      slipped = climb.physics.climber("anna").falling;
-    }
+    climb.play(1, [clip("anna", "first"), swing("anna", 20, 2), walk("anna", "up")]);
+    climb.play(steps(0.4));
+    // Standing still 0.2 m up the face, short of where the rope holds her, the pick she swung
+    // not yet bitten for her to step up under it on her own: her calves give.
+    climb.play(2, [walk("anna", "stop")]);
+    const hanging = climb.physics.climber("anna");
     climb.play(steps(10), [walk("anna", "up")]);
 
-    expect(slipped).toBe(true);
-    expect(stood).toBeCloseTo(0.4, 9);
+    expect(hanging.falling).toBe(true);
     expect(climb.physics.climber("anna")).toMatchObject({ falling: false, x: 20, y: 0 });
   });
 
   it("tires a climber who hangs still on their tools", () => {
     const climb = new Climb(CALM, wall(TWO_TOOLS));
-    climb.play(steps(1), [swing("anna", 20, 2)]);
+    climb.play(steps(2), [swing("anna", 20, 2)]);
 
     expect(climb.physics.climber("anna")).toMatchObject({ onIce: true, moving: true });
     expect(climb.physics.climber("anna").exertion).toBe(CALM.iceClimb.hang);

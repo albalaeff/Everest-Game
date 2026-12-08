@@ -208,6 +208,7 @@ type OnIceSave = {
   readonly hands?: readonly Hand[];
   readonly poor: boolean;
   readonly rising?: boolean;
+  readonly biting?: number;
 };
 
 /** A climber lowering themselves down a face on its rope, as saves keep them: a length along the
@@ -422,6 +423,9 @@ class OnIce {
     /** Whether they're stepping up under the pick they hang from on their own, as it bit soundly:
      * until it's `iceClimb.pull` above their feet, or over the lip it's planted past. */
     public rising = false,
+    /** How long until the pick they swung in last has bitten, in seconds: they step up under it
+     * on their own only after (`iceClimb.swing`). */
+    public biting = 0,
   ) {}
 
   /** A save's picks, each with its hand: one from before the hands has the right's first. */
@@ -431,17 +435,20 @@ class OnIce {
       along,
       hand: save.hands?.[index] ?? (index === 0 ? "right" : "left"),
     }));
-    return face === null ? null : new OnIce(face, picks, save.poor, save.rising ?? false);
+    return face === null
+      ? null
+      : new OnIce(face, picks, save.poor, save.rising ?? false, save.biting ?? 0);
   }
 
   save(): OnIceSave {
-    const { face, picks, poor, rising } = this;
+    const { face, picks, poor, rising, biting } = this;
     return {
       at: (face.from + face.to) / 2,
       picks: picks.map(({ along }) => along),
       hands: picks.map(({ hand }) => hand),
       poor,
       ...(rising ? { rising } : {}),
+      ...(biting > 0 ? { biting } : {}),
     };
   }
 
@@ -2542,7 +2549,8 @@ export class Climber {
       if (this.falling !== null && swung.stand !== null) {
         this.stand(this.falling, swung.stand);
       }
-      this.onIce = new OnIce(swung.face, [pick], swung.poor, !swung.poor);
+      const { swing: biting } = slope.settings.iceClimb;
+      this.onIce = new OnIce(swung.face, [pick], swung.poor, !swung.poor, biting);
       return;
     }
     const { onIce } = this;
@@ -2561,9 +2569,10 @@ export class Climber {
     }
     onIce.picks = [pick, ...kept];
     onIce.poor = swung.poor;
-    // A pick that bites soundly, they step up under it; on one that bites poorly they stay, to
-    // swing again or move on it as they choose (#372).
+    // A pick that bites soundly, they step up under it once it has; on one that bites poorly
+    // they stay, to swing again or move on it as they choose (#372).
     onIce.rising = !swung.poor;
+    onIce.biting = slope.settings.iceClimb.swing;
   }
 
   /**
@@ -2716,7 +2725,11 @@ export class Climber {
     if (down) {
       onIce.rising = false;
     }
-    const up = pushed || onIce.rising;
+    // The pick they swung in last bites, and only then do they step up under it on their own.
+    const biting = onIce.biting > 0;
+    const step = SimulationClock.STEP_SECONDS;
+    onIce.biting = onIce.biting > step + Climber.EXACT ? onIce.biting - step : 0;
+    const up = pushed || (onIce.rising && !biting);
     const pace = this.gait(slope) * this.injuries.grip(settings.injury);
     if ((!up && !down) || pace <= 0) {
       return;

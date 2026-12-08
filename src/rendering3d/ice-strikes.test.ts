@@ -193,12 +193,32 @@ describe("StrikeKick: the player's eyes jolted by their own pick", () => {
     return { most, after: Math.abs(kick.pitch) + Math.abs(kick.roll) };
   }
 
-  it("nods the eyes a little towards the ice and lets them settle back within half a second", () => {
+  it("nods the eyes towards the ice, a degree or two, and lets them settle back within half a second (#372)", () => {
     const { most, after } = jolt(new StrikeKick(), false);
 
-    expect(most).toBeGreaterThan(0.005);
-    expect(most).toBeLessThan(0.02);
+    expect(most).toBeGreaterThan(0.015);
+    expect(most).toBeLessThan(0.04);
     expect(after).toBe(0);
+  });
+
+  it("throws the eyes a centimetre or so at the ice with the blow, and back (#372)", () => {
+    const kick = new StrikeKick();
+    kick.strike(false);
+    kick.advance(0.02);
+    const thrown = kick.push;
+    kick.advance(0.5);
+
+    expect(thrown).toBeGreaterThan(0.005);
+    expect(thrown).toBeLessThan(0.02);
+    expect(kick.push).toBe(0);
+  });
+
+  it("keeps the eyes still with motion reduced", () => {
+    const kick = new StrikeKick(true);
+    kick.strike(true);
+    kick.advance(0.03);
+
+    expect([kick.pitch, kick.roll, kick.push].map(Math.abs)).toEqual([0, 0, 0]);
   });
 
   it("jolts harder where brittle ice shatters", () => {

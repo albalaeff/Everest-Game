@@ -530,29 +530,38 @@ export class IceStrikes implements StrikeSink {
 }
 
 /**
- * The jolt a pick of the player's own gives their eyes as it strikes the ice (#344): the head
- * nods towards the ice and back, a little more on brittle ice that shatters, over a tenth of a
- * second or so. Radians, to add to the camera's own turn. Pure, for the tests.
+ * The jolt a pick of the player's own gives their eyes as it strikes the ice (#344, #372): the
+ * head nods towards the ice and back, tips a little to the side of the hand that swung, and is
+ * thrown a centimetre or so at the ice with the blow, a little more on brittle ice that
+ * shatters, over a few tenths of a second, so the strike is felt as much as seen. Radians, to
+ * add to the camera's own turn, and metres, to move it along the way it looks. With motion
+ * reduced (`prefers-reduced-motion`), the eyes stay still. Pure, for the tests.
  */
 export class StrikeKick {
-  /** How far the head nods, and tips, at a sound strike, in radians; how many times a second it
-   * swings back and forth, and how fast that dies away; how much harder a poor strike jolts. */
-  private static readonly NOD = 0.012;
-  private static readonly TIP = 0.005;
-  private static readonly HZ = 8;
-  private static readonly DIES = 0.06;
+  /** How far the head nods, and tips, at a sound strike, in radians; how far it's thrown at the
+   * ice, in metres; how many times a second it swings back and forth, and how fast that dies
+   * away; how much harder a poor strike jolts. */
+  private static readonly NOD = 0.028;
+  private static readonly TIP = 0.01;
+  private static readonly PUSH = 0.012;
+  private static readonly HZ = 7;
+  private static readonly DIES = 0.075;
   private static readonly POOR = 1.5;
-  /** How long after a strike its jolt is over, in seconds. */
-  private static readonly OVER = 0.4;
+  /** How long after a strike its jolt is over, and how long the blow takes to land, in seconds. */
+  private static readonly OVER = 0.45;
+  private static readonly LANDS = 0.015;
 
   private age = Infinity;
   private strength = 0;
   private side = 1;
 
+  /** `still`: whether motion is reduced, so a strike jolts nothing. */
+  constructor(private readonly still = false) {}
+
   /** A strike, poor or sound. */
   strike(poor: boolean): void {
     this.age = 0;
-    this.strength = poor ? StrikeKick.POOR : 1;
+    this.strength = this.still ? 0 : poor ? StrikeKick.POOR : 1;
     this.side = -this.side;
   }
 
@@ -569,6 +578,16 @@ export class StrikeKick {
   /** How far the eyes are tipped now, about the way they look. */
   get roll(): number {
     return StrikeKick.TIP * this.side * this.shake();
+  }
+
+  /** How far the eyes are thrown along the way they look now, in metres. */
+  get push(): number {
+    const { age } = this;
+    if (age >= StrikeKick.OVER) {
+      return 0;
+    }
+    const landed = Math.min(age / StrikeKick.LANDS, 1);
+    return StrikeKick.PUSH * this.strength * landed * Math.exp(-age / StrikeKick.DIES);
   }
 
   /** The jolt's swing now, a share of its most. */

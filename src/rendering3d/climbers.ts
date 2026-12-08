@@ -408,6 +408,7 @@ export class Climbers {
         sink: (ahead) =>
           mode === "ground" && underfoot !== null ? underfoot.sink(along + way * ahead, side) : 0,
         holds: [tools[0] ?? work.holds[0], tools[1] ?? work.holds[1]],
+        standing: drawn.tools?.swinging ?? 0,
       });
       const hands: readonly [Reach | null, Reach | null] = [
         work.holds[0] === null ? (rungs?.hands[0] ?? null) : null,

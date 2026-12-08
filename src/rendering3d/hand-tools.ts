@@ -245,6 +245,27 @@ export class HandTool {
     }
   }
 
+  /** How far up on their front points the climber is for its swing, 0 to 1 (#372): rising as
+   * its pick comes out of the ice and it's cocked, all the way as it strikes, and sinking back
+   * onto the tools as the new pick bites and takes their weight. None off a swing. */
+  get swinging(): number {
+    const { move } = this;
+    const striking = move?.steps.findIndex(({ phase }) => phase === "strike") ?? -1;
+    if (move === null || move.ends !== "ice" || striking < 0) {
+      return 0;
+    }
+    const from = HandTool.until(move.steps, striking - 1);
+    const struck = HandTool.until(move.steps, striking);
+    const end = HandTool.until(move.steps, move.steps.length - 1);
+    if (move.time < from) {
+      return HandTool.smooth(move.time / Math.max(from, 1e-6));
+    }
+    if (move.time < struck) {
+      return 1;
+    }
+    return 1 - HandTool.smooth((move.time - struck) / Math.max(end - struck, 1e-6));
+  }
+
   /** The pick it's in, or on its way into. */
   get inIce(): PickSeen | null {
     return this.where === "ice" ? this.pick : null;
