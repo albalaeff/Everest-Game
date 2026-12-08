@@ -41,6 +41,17 @@ export interface HandAt {
   readonly out: number;
 }
 
+/** What the rope work is heard to do (#371): a device taken off the harness, a carabiner's gate
+ * pressed open, its snap shut on the rope, taken off the rope, and racked on the harness again;
+ * and by `ClimberRopes`, the jumar's cam ratcheting up the rope as the hand pushes it. */
+export type RopeSoundKind = "unrack" | "gate" | "clip" | "unclip" | "rack" | "jumar";
+
+/** A sound of the rope work, and the hand it's in: 0 the left, 1 the right. */
+export interface RopeSound {
+  readonly hand: 0 | 1;
+  readonly kind: RopeSoundKind;
+}
+
 /**
  * A climber's rope work as the 3D picture shows it (#329), the hands' part of it: the left hand
  * has the carabiner (the second cowstail), the right the jumar (the first), as the 2D picture
@@ -76,6 +87,23 @@ export class RopeWork {
   static readonly HAUL_SECONDS = 1.3;
   /** How fast a tug dies away, a second. */
   private static readonly TUG_FADE = 7;
+  /** What a clip and an unclip are heard to do, and how far through them (#371): the device off
+   * the harness, the gate pressed open, the rope in and the gate's snap; the gate pressed open on
+   * the rope, the rope out and the snap, and the device back on the harness. */
+  private static readonly HEARD: Readonly<
+    Record<"clip" | "unclip", readonly (readonly [number, RopeSoundKind])[]>
+  > = {
+    clip: [
+      [RopeWork.CLIP_TAKEN, "unrack"],
+      [RopeWork.CLIP_ON - RopeWork.GATE_OPENING, "gate"],
+      [RopeWork.CLIP_ON, "clip"],
+    ],
+    unclip: [
+      [RopeWork.UNCLIP_OFF - RopeWork.GATE_OPENING, "gate"],
+      [RopeWork.UNCLIP_OFF, "unclip"],
+      [RopeWork.UNCLIP_RACKED, "rack"],
+    ],
+  };
 
   private hands: [HandAt, HandAt] = [
     { job: "free", progress: 0, out: 0 },
@@ -84,6 +112,12 @@ export class RopeWork {
   private was: { first: boolean; second: boolean; heldBack: boolean } | null = null;
   private tugging = 0;
   private hauled = 0;
+  private readonly heard: RopeSound[] = [];
+
+  /** What the hands were heard to do in the last frame (#371). */
+  get sounds(): readonly RopeSound[] {
+    return this.heard;
+  }
 
   /** The left hand, then the right. */
   get both(): readonly [HandAt, HandAt] {
@@ -137,10 +171,14 @@ export class RopeWork {
     if (moment.heldBack && !was.heldBack) {
       this.tugging = 1;
     }
+    this.heard.length = 0;
     for (const side of [0, 1] as const) {
       const on = side === 1 ? moment.first : moment.second;
       const wasOn = side === 1 ? was.first : was.second;
-      this.hands[side] = this.next(this.hands[side], this.job(side, moment, on, wasOn), seconds);
+      const before = this.hands[side];
+      const after = this.next(before, this.job(side, moment, on, wasOn), seconds);
+      this.hands[side] = after;
+      this.hear(side, before, after);
     }
     this.hauled = moment.hauling ? (this.hauled + seconds / (2 * RopeWork.HAUL_SECONDS)) % 1 : 0;
     this.was = { first: moment.first, second: moment.second, heldBack: moment.heldBack };
@@ -199,6 +237,20 @@ export class RopeWork {
     const out =
       hand.out < toward ? Math.min(hand.out + step, toward) : Math.max(hand.out - step, toward);
     return { job, progress, out };
+  }
+
+  /** What a hand was heard to do from `before` to `after`: each of its clip's or its unclip's
+   * sounds it went past. */
+  private hear(side: 0 | 1, before: HandAt, after: HandAt): void {
+    if (after.job !== "clip" && after.job !== "unclip") {
+      return;
+    }
+    const from = after.job === before.job ? before.progress : 0;
+    for (const [at, kind] of RopeWork.HEARD[after.job]) {
+      if (from < at && after.progress >= at) {
+        this.heard.push({ hand: side, kind });
+      }
+    }
   }
 
   /** A gate `progress` through its job, the rope going in or out of it at `at`: opening before,

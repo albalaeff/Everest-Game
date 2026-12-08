@@ -47,6 +47,7 @@ import { IndexedDbStore } from "../saves";
 import type { ExpeditionStore } from "../saves";
 import { Expedition, Wind, WindChill } from "../simulation";
 import type { ClimberId, ExpeditionSave, HandView, PackOf, Scenario } from "../simulation";
+import type { ClimbSounds } from "../sound";
 import { ActionQueue, EverySink, ZoomSink } from "./action-queue";
 import { BrowserSockets } from "./browser-sockets";
 import { CarriedPace } from "./carried-pace";
@@ -136,6 +137,9 @@ export interface PageHooks {
   /** Turns the climber's head in the 3D picture, with `?3d` alone (#311): radians to the left
    * of up the valley, and up from level. */
   look?(yaw: number, pitch: number): void;
+  /** What the player has heard of the climb in 3D, with `?3d` alone (#371): how many takes of
+   * each kind have played, and which loops started. */
+  heard?(): Readonly<Record<string, number>>;
   /** The god mode's flying camera in the 3D picture, with `?3d&god` alone (#330). */
   fly?: FlyHooks;
 }
@@ -387,11 +391,11 @@ export class GamePage {
       ? await import("../rendering3d")
       : null;
     const icefall = threeD === null ? null : new threeD.IcefallScene(host, world, choice.chosen);
-    if (icefall !== null) {
-      // The boots' steps, heard where they're put down in the 3D picture (#352).
-      const { Footsteps, SoundOut } = await import("../sound");
-      const footsteps = new Footsteps(new SoundOut(window), scenario.seed);
-      icefall.whenStepped((step) => footsteps.play(step));
+    // What the player hears of the climb in 3D, all from real recordings (#352, #371): each
+    // sound where the picture makes it, the recordings fetched once it's open.
+    const sounds = icefall === null ? null : await this.climbSounds(scenario.seed);
+    if (icefall !== null && sounds !== null) {
+      icefall.listen(sounds);
     }
     const scene = icefall ?? new SlopeScene(host, camera, world, choice.chosen);
     const received = new ReceivedActions(this.elements.find("#received"));
@@ -643,9 +647,11 @@ export class GamePage {
               icefall.look.face(yaw, pitch);
             },
           }),
+      ...(sounds === null ? {} : { heard: () => sounds.played }),
     });
     if (await scene.open(window)) {
       drawn = true;
+      sounds?.load();
       scene.eachFrame((seconds, now) => {
         loop.frame(seconds);
         afterFrame(seconds);
@@ -655,6 +661,21 @@ export class GamePage {
       host.textContent = texts.rendering["no-webgl"];
       this.runWithoutPicture(loop, afterFrame);
     }
+  }
+
+  /** The climb's sound in 3D (#371): its code fetched only then, as the picture's is, and its
+   * recordings from the site's `sounds/`. */
+  private async climbSounds(seed: number): Promise<ClimbSounds> {
+    const { window } = this;
+    const { ClimbSounds, SoundBank, SoundOut } = await import("../sound");
+    const bank = new SoundBank(import.meta.env.BASE_URL, async (url) => {
+      const response = await window.fetch(url);
+      if (!response.ok) {
+        throw new Error(`${url}: ${response.status}`);
+      }
+      return response.arrayBuffer();
+    });
+    return new ClimbSounds(new SoundOut(window), bank, seed);
   }
 
   /** Saves the climb alone as the tab goes to the background or the page closes: a phone may end

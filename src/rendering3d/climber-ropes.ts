@@ -14,7 +14,7 @@ import { RopeHardware } from "./rope-hardware";
 import type { HardPoint } from "./rope-hardware";
 import { RopeStrand } from "./rope-strand";
 import { RopeWork } from "./rope-work";
-import type { DeviceAt, HandAt, HandJob } from "./rope-work";
+import type { DeviceAt, HandAt, HandJob, RopeSound } from "./rope-work";
 import type { RopeWorld } from "./rope-world";
 import type { SoftRope } from "./soft-rope";
 import { Sprung } from "./sprung";
@@ -223,6 +223,8 @@ export class ClimberRopes {
   /** Where the jumar is up its rope as the hand slides it, and whether it's being pushed. */
   private stroke = Number.NaN;
   private pushing = false;
+  /** What the rope work was heard to do in the last frame (#371). */
+  private readonly heard: RopeSound[] = [];
   /** Whether the right hand holds the jumar on its rope; how far it has lifted it from where it
    * rode the rope to its stroke, 0 to 1; and where it rode, in the climber's frame, as the fist
    * closed on it. */
@@ -389,6 +391,12 @@ export class ClimberRopes {
     return this.turning.value;
   }
 
+  /** What the rope work was heard to do in the last frame (#371): the hands' clips and unclips,
+   * and each push of the jumar up its rope. */
+  get sounds(): readonly RopeSound[] {
+    return this.heard;
+  }
+
   /** What the hands are doing with the rope, for a test or a story: the left's job, then the
    * right's. */
   get jobs(): readonly [HandJob, HandJob] {
@@ -436,6 +444,8 @@ export class ClimberRopes {
       heldBack: view.heldBack !== null,
       able,
     });
+    this.heard.length = 0;
+    this.heard.push(...this.work.sounds);
     const { lines } = this.kit;
     for (const side of [0, 1] as const) {
       const rope = side === 1 ? view.first : view.second;
@@ -457,7 +467,12 @@ export class ClimberRopes {
       }
     }
     this.bearer = first ? 1 : second ? 0 : this.bearer;
+    const pushed = this.pushing;
     this.slide(seconds, body);
+    if (this.pushing && !pushed) {
+      // The cam ratchets up the rope as the hand pushes the jumar.
+      this.heard.push({ hand: 1, kind: "jumar" });
+    }
     const holds: [Hold | null, Hold | null] = [null, null];
     const grips: [number, number] = [0, 0];
     // Where each hand goes, and how far the body bends down for it: as far as the rope it goes
