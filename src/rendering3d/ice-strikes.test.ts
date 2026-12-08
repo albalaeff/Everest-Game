@@ -90,6 +90,11 @@ function placed(
   const matrix = new Matrix4();
   mesh.getMatrixAt(index, matrix);
   matrix.decompose(at, turn, size);
+  // Shrunk to nothing, a piece is hidden: since three r187, `decompose` reads such a matrix as
+  // unscaled and unturned.
+  if (matrix.determinant() === 0) {
+    size.set(0, 0, 0);
+  }
   return { at, turn, size };
 }
 
