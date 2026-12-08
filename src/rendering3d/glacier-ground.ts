@@ -12,9 +12,15 @@ interface Sheet {
   readonly positions: Float32Array;
   readonly depths: Float32Array;
   readonly kinds: Float32Array;
+  /** How much of each point is stone: the moraine's rubble, and the walls' rock
+   * (`GlacierShape.rubble`). */
+  readonly stones: Float32Array;
   /** How far to the side of the trail's middle each point is, in metres: the boots' tracks
    * are drawn by it. Far off, away from the trail. */
   readonly sides: Float32Array;
+  /** How far each point is sunk under the ground it stands for, in metres: the field's edges,
+   * tucked under the corridor and under the valley's far sides. */
+  readonly sunk: Float32Array;
 }
 
 /**
@@ -30,7 +36,12 @@ export class GlacierGround {
   private static readonly COLUMN = { first: 0.3, wider: 1.085 };
   /** The field's: how far apart its rows are up the valley, its first columns, and how much
    * wider each next gap is; and how far it starts inside the corridor's edge, and under it. */
-  private static readonly FIELD = { rows: 1, first: 1, wider: 1.05, overlap: 2, under: 0.25 };
+  private static readonly FIELD = { rows: 1, first: 1, wider: 1.035, overlap: 2, under: 0.25 };
+  /** The flap the field ends in at its outer edge: how far out it goes on and how far under the
+   * ground it dips by there, in metres, so that no sky shows between the field and the far
+   * walls' coarser mesh, which is cut from the same ground and lies over the flap; and how far
+   * the field's two ends hang down. */
+  private static readonly FLAP = { out: 22, under: 16, ends: 30 };
   /** What a point away from the trail has for its distance to the side of it, in metres. */
   private static readonly OFF_THE_TRAIL = 99;
   /** How many rows a piece of the corridor has, and of the field. */
@@ -83,7 +94,8 @@ export class GlacierGround {
         const point = shape.across(row, side);
         const z = Math.min(point.z, furthest[c] ?? point.z);
         furthest[c] = z;
-        GlacierGround.put(sheet, r, c, { ...point, z }, shape.kind(row, side), side);
+        const stone = shape.rubble(row.x, point.x);
+        GlacierGround.put(sheet, r, c, { ...point, z }, shape.kind(row, side), stone, side);
       }
     }
     return sheet;
@@ -104,6 +116,7 @@ export class GlacierGround {
     const from = firstRow?.x ?? 0;
     const to = lastRow?.x ?? 0;
     const count = Math.floor((to - from) / step) + 1;
+    sides.push(GlacierShape.HALF_WIDTH, GlacierShape.HALF_WIDTH + GlacierGround.FLAP.out);
     const sheet = GlacierGround.sheet(count, sides.length);
     for (let r = 0; r < count; r += 1) {
       const upValley = from + r * step;
@@ -111,15 +124,19 @@ export class GlacierGround {
         // The same winding as the corridor's, so the two lie on one another where they meet.
         const x = shape.asideOf(upValley) + way * side;
         const point = shape.floor(x, -upValley);
-        const sunk = c === 0 ? under : 0;
+        const { FLAP } = GlacierGround;
+        const flap = c === sides.length - 1 ? FLAP.under : 0;
+        const sunk = c === 0 ? under : r === 0 || r === count - 1 ? FLAP.ends : flap;
         const column = way > 0 ? c : sides.length - 1 - c;
         GlacierGround.put(
           sheet,
           r,
           column,
           { ...point, y: point.y - sunk },
+          shape.bare(upValley, x),
           shape.rubble(upValley, x),
         );
+        sheet.sunk[r * sheet.columns + column] = sunk;
       }
     }
     return sheet;
@@ -132,7 +149,9 @@ export class GlacierGround {
       positions: new Float32Array(rows * columns * 3),
       depths: new Float32Array(rows * columns),
       kinds: new Float32Array(rows * columns),
+      stones: new Float32Array(rows * columns),
       sides: new Float32Array(rows * columns).fill(GlacierGround.OFF_THE_TRAIL),
+      sunk: new Float32Array(rows * columns),
     };
   }
 
@@ -142,6 +161,7 @@ export class GlacierGround {
     column: number,
     point: GroundPoint,
     kind: number,
+    stone: number,
     side = GlacierGround.OFF_THE_TRAIL,
   ): void {
     const index = row * sheet.columns + column;
@@ -150,6 +170,7 @@ export class GlacierGround {
     sheet.positions[3 * index + 2] = point.z;
     sheet.depths[index] = point.depth;
     sheet.kinds[index] = kind;
+    sheet.stones[index] = stone;
     sheet.sides[index] = side;
   }
 
@@ -166,6 +187,7 @@ export class GlacierGround {
     const normal = new BufferAttribute(GlacierGround.normals(sheet), 3);
     const depth = new BufferAttribute(sheet.depths, 1);
     const kind = new BufferAttribute(sheet.kinds, 1);
+    const stone = new BufferAttribute(sheet.stones, 1);
     const side = new BufferAttribute(sheet.sides, 1);
     const open = new BufferAttribute(sky.over(positions, rows, columns), 1);
     const meshes: Mesh[] = [];
@@ -187,6 +209,7 @@ export class GlacierGround {
       geometry.setAttribute("normal", normal);
       geometry.setAttribute("aDepth", depth);
       geometry.setAttribute("aKind", kind);
+      geometry.setAttribute("aStone", stone);
       geometry.setAttribute("aSide", side);
       geometry.setAttribute("aOpen", open);
       geometry.setIndex(new BufferAttribute(indices, 1));
@@ -207,19 +230,22 @@ export class GlacierGround {
     return meshes;
   }
 
-  /** Each point's normal: the mean of its triangles', weighted by their size. */
+  /** Each point's normal: the mean of its triangles', weighted by their size. Of the ground
+   * the points stand for, not of the edges sunk under their neighbours: an edge lit as the
+   * fold it is would draw a dark line along the valley's side. */
   private static normals(sheet: Sheet): Float32Array {
-    const { rows, columns, positions } = sheet;
+    const { rows, columns, positions, sunk } = sheet;
     const normals = new Float32Array(positions.length);
+    const height = (index: number): number => (positions[3 * index + 1] ?? 0) + (sunk[index] ?? 0);
     const add = (a: number, b: number, c: number): void => {
       const ax = positions[3 * a] ?? 0;
-      const ay = positions[3 * a + 1] ?? 0;
+      const ay = height(a);
       const az = positions[3 * a + 2] ?? 0;
       const ux = (positions[3 * b] ?? 0) - ax;
-      const uy = (positions[3 * b + 1] ?? 0) - ay;
+      const uy = height(b) - ay;
       const uz = (positions[3 * b + 2] ?? 0) - az;
       const vx = (positions[3 * c] ?? 0) - ax;
-      const vy = (positions[3 * c + 1] ?? 0) - ay;
+      const vy = height(c) - ay;
       const vz = (positions[3 * c + 2] ?? 0) - az;
       const nx = uy * vz - uz * vy;
       const ny = uz * vx - ux * vz;

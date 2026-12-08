@@ -7,34 +7,52 @@ import { SceneLight } from "./scene-light";
 import { SunShadows } from "./sun-shadows";
 
 /**
- * The walls of the valley the Icefall comes down: Everest's West Shoulder on the left as the
- * climb goes up, Nuptse's wall on the right, and the head of the Western Cwm far ahead under
- * Lhotse. One coarse mesh of rock and hanging snow, ribbed and fluted down the fall line as
- * Himalayan faces are, far enough off to need no detail the eye could walk up to: the rock and
- * the snow on it are told apart at each pixel from how the face lies, with two texture look-ups.
- * Made up, not surveyed: the real peaks' shapes come with their own issue.
+ * The walls of the valley the Icefall comes down (`Valley`): Everest's West Shoulder on the
+ * left as the climb goes up, Nuptse's wall on the right, the head of the Western Cwm far ahead
+ * under Lhotse, and behind Base Camp the ridge that carries Pumori, with the glacier going on
+ * down the valley under its rubble. One mesh of rock and hanging snow, ribbed and fluted down
+ * the fall line as Himalayan faces are, finer near the glacier, where the walls rise from the
+ * ice's edges, and coarser with distance: the rock and the snow on it are told apart at each
+ * pixel from how the face lies, with two texture look-ups. It goes on from where the ground's
+ * own meshes end. Made up, not surveyed: the real peaks' shapes come with their own issue.
  */
 export class ValleyWalls {
-  /** How far apart the mesh's points are, in metres, and how far it reaches each way. */
-  private static readonly STEP = 48;
-  private static readonly ACROSS = 4200;
-  private static readonly BEHIND = 2200;
+  /** How far apart the mesh's points are near the glacier, where the walls rise from its
+   * edges, in metres, and how far from the route's start that goes on, across the valley, down
+   * it and up it; past that each gap is wider than the last by `wider`, as far as the mesh
+   * reaches each way. */
+  private static readonly NEAR = {
+    ...{ step: 12, across: 420, behind: 240, ahead: 560 },
+    ...{ wider: 1.08, widest: 150 },
+  };
+  private static readonly ACROSS = 4600;
+  private static readonly BEHIND = 4600;
   private static readonly AHEAD = 7400;
+  /** How far inside the ground's own meshes this one starts to sink under them, and how far it
+   * sinks, in metres. */
+  private static readonly UNDER = { from: 4, over: 22, deep: 40 };
 
   readonly mesh: Mesh;
   readonly triangles: number;
 
   constructor(shape: GlacierShape, light: SceneLight, snow: Texture, stone: Texture, seed: number) {
     const noise = new FieldNoise(seed + 500);
-    const { STEP, ACROSS, BEHIND, AHEAD } = ValleyWalls;
-    const columns = Math.floor((2 * ACROSS) / STEP) + 1;
-    const rows = Math.floor((BEHIND + AHEAD) / STEP) + 1;
+    const { NEAR, ACROSS, BEHIND, AHEAD } = ValleyWalls;
+    const across = ValleyWalls.lines(-ACROSS, -NEAR.across, NEAR.across, ACROSS);
+    const along = ValleyWalls.lines(-AHEAD, -NEAR.ahead, NEAR.behind, BEHIND).toReversed();
+    const columns = across.length;
+    const rows = along.length;
     const positions = new Float32Array(rows * columns * 3);
-    for (let r = 0; r < rows; r += 1) {
-      for (let c = 0; c < columns; c += 1) {
-        const x = -ACROSS + c * STEP;
-        const z = BEHIND - r * STEP;
-        positions.set([x, ValleyWalls.height(shape, noise, x, z), z], 3 * (r * columns + c));
+    const debris = new Float32Array(rows * columns);
+    for (const [r, z] of along.entries()) {
+      for (const [c, x] of across.entries()) {
+        const index = r * columns + c;
+        positions.set([x, ValleyWalls.height(shape, x, z), z], 3 * index);
+        // The glacier below Base Camp lies under its rubble all the way down the valley.
+        debris[index] =
+          shape.valley.outside(x, -z) < 0
+            ? 1 - FieldNoise.smooth(-30, 30, -z + 40 * (noise.fractal(x / 90, z / 90, 2, 3) - 0.5))
+            : 0;
       }
     }
     const indices = new Uint32Array((rows - 1) * (columns - 1) * 6);
@@ -49,6 +67,7 @@ export class ValleyWalls {
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(positions, 3));
+    geometry.setAttribute("aDebris", new BufferAttribute(debris, 1));
     geometry.setIndex(new BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
     this.triangles = indices.length / 3;
@@ -58,13 +77,14 @@ export class ValleyWalls {
         glslVersion: GLSL3,
         uniforms: { ...light.uniforms, uSnow: { value: snow }, uStone: { value: stone } },
         vertexShader: /* glsl */ `
-          out vec3 vPoint; out vec3 vNormal;
-          void main() { vPoint = position; vNormal = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }
+          in float aDebris;
+          out vec3 vPoint; out vec3 vNormal; out float vDebris;
+          void main() { vPoint = position; vNormal = normal; vDebris = aDebris; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }
         `,
         fragmentShader: /* glsl */ `
           precision highp float;
           uniform sampler2D uSnow; uniform sampler2D uStone;
-          in vec3 vPoint; in vec3 vNormal;
+          in vec3 vPoint; in vec3 vNormal; in float vDebris;
           out highp vec4 fragment;
           ${SceneLight.GLSL}
           void main() {
@@ -83,7 +103,9 @@ export class ValleyWalls {
             vec3 fluted = normalize(normal + acrossFace * ((ribs.r - 0.5) * 2.4 + (flutes.r - 0.5) * 1.5) * smoothstep(0.12, 0.45, steep));
             vec3 rough = normalize(fluted + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.35 + vec3(broad.r - 0.5, 0.0, broad.g - 0.5) * 0.3);
             float lying = normal.y + (broad.b - 0.5) * 0.36 + (fine.b - 0.5) * 0.2 + cut * 0.22;
-            float snow = smoothstep(0.5, 0.6, lying);
+            float snow = smoothstep(0.6, 0.7, lying);
+            // The lower glacier's rubble, snow lying on it in patches.
+            snow *= 1.0 - vDebris * smoothstep(0.3, 0.55, fine.b * 0.6 + broad.b * 0.5);
             float strata = texture(uStone, vec2(vPoint.x * 0.0004, vPoint.y * 0.004 + broad.b * 0.3)).b;
             vec3 rock = mix(vec3(0.06, 0.056, 0.058), vec3(0.23, 0.19, 0.16), strata * 0.7 + fine.b * 0.3);
             // A band of paler, yellower rock across the faces, as the Himalaya's have.
@@ -106,46 +128,44 @@ export class ValleyWalls {
     this.mesh.layers.set(SunShadows.SKY);
   }
 
-  /** How high the ground is at a point of the world past the glacier's edge: the glacier's own
-   * ground under the mesh where the glacier is; the valley's sides rising from its edges, gently
-   * at first and then steeply to their crests a kilometre and more off, so the sky stays wide
-   * over the climb; the Cwm opening above the Icefall; and Lhotse's wall across its head. */
-  private static height(shape: GlacierShape, noise: FieldNoise, x: number, z: number): number {
-    const upValley = -z;
-    const floor =
-      shape.surfaceAt(Math.min(Math.max(upValley, -80), 400)) + Math.max(upValley - 400, 0) * 0.07;
-    const edge = GlacierShape.HALF_WIDTH - 25 + Math.max(upValley - 300, 0) * 0.1;
-    const rise = (off: number, width: number): number => {
-      const share = Math.max(off, 0) / width;
-      return share < 1 ? Math.pow(share, 1.6) : Math.max(1 - (share - 1) * 0.7, 0);
-    };
-    const wanderLeft = 220 * (noise.fractal(z * 0.0007, 3.1, 3, 5) - 0.5);
-    const wanderRight = 220 * (noise.fractal(z * 0.0006, 9.7, 3, 9) - 0.5);
-    // A ridge is its summits and the cols between them, a couple of kilometres apart: the West
-    // Shoulder climbs towards Everest up the valley; Nuptse's ridge stays high.
-    const summits = (at: number, layer: number): number => {
-      const peak = noise.ridged(at / 2400, layer, 2, layer);
-      return 0.72 + 0.5 * peak;
-    };
-    const crestLeft = (1150 + 0.2 * Math.max(upValley, 0)) * summits(z, 21);
-    const crestRight = 1650 * summits(z + 700, 33);
-    const behind = 1 - 0.55 * FieldNoise.smooth(200, -1400, upValley);
-    const left = crestLeft * behind * rise(-x - edge + wanderLeft, 1350);
-    const right = crestRight * behind * rise(x - edge + wanderRight, 1750);
-    const headAt = upValley - 5200 + 500 * (noise.fractal(x / 2500, 0.3, 3, 41) - 0.5);
-    const head = 2300 * rise(headAt + 2300, 2300) * summits(x + 1300, 43);
-    let height = Math.max(left + right, head);
-    const mass = Math.min(height / 300, 1);
-    if (mass > 0) {
-      // Buttresses and bowls, and a crest that is a knife's edge of rock in some stretches and
-      // a smooth one of snow in others. Nothing finer than the mesh can carry: the ribs and
-      // the flutings down a face are the shader's.
-      height *= 1 + 0.5 * (noise.ridged(x / 900, z / 900, 4, 50) - 0.45);
-      const jagged = noise.fractal(x / 1500, z / 1500, 2, 55);
-      height += mass * 190 * jagged * jagged * (noise.ridged(x / 380, z / 380, 2, 60) - 0.4);
+  /** Where the mesh's lines of points are, one way: `step` apart between `from` and `to`, and
+   * each gap wider than the last from there out to `least` and to `most`. */
+  private static lines(least: number, from: number, to: number, most: number): readonly number[] {
+    const { step, wider, widest } = ValleyWalls.NEAR;
+    const lines: number[] = [];
+    for (let at = from; at <= to; at += step) {
+      lines.push(at);
     }
-    const inside = Math.abs(x) < GlacierShape.HALF_WIDTH - 25 ? 1 : 0;
-    const apron = Math.max(Math.abs(x) - 170, 0) ** 2 * 0.004 * (1 - inside);
-    return floor + Math.max(height, 0) - 12 * inside + Math.min(apron, 60);
+    let gap = step;
+    for (let at = (lines.at(-1) ?? to) + gap; at < most; at += gap) {
+      lines.push(at);
+      gap = Math.min(gap * wider, widest);
+    }
+    lines.push(most);
+    gap = step;
+    for (let at = from - gap; at > least; at -= gap) {
+      lines.unshift(at);
+      gap = Math.min(gap * wider, widest);
+    }
+    lines.unshift(least);
+    return lines;
+  }
+
+  /** How high the mesh is at a point of the world: the glacier's own surface and the valley's
+   * sides on it (`GlacierShape.beyond`), which the ground's own meshes are cut from too, so the
+   * two meet at their edges; under the ground's meshes it sinks out of sight. */
+  private static height(shape: GlacierShape, x: number, z: number): number {
+    const { UNDER } = ValleyWalls;
+    const upValley = -z;
+    const first = shape.rows[0]?.x ?? 0;
+    const last = shape.rows.at(-1)?.x ?? 0;
+    const held = Math.min(Math.max(upValley, first), last);
+    const inside = Math.min(
+      GlacierShape.HALF_WIDTH - Math.abs(x - shape.asideOf(held)),
+      upValley - first,
+      last - upValley,
+    );
+    const sunk = UNDER.deep * FieldNoise.smooth(UNDER.from, UNDER.from + UNDER.over, inside);
+    return shape.beyond(x, z) - sunk;
   }
 }
