@@ -90,6 +90,7 @@ export class TestMountain {
       oneTool: 0.5,
       reach: 2.2,
       lockOff: 1.4,
+      pull: 1.6,
       stretch: 2,
       snap: 0.6,
       overLip: 0.5,

@@ -199,13 +199,15 @@ type FromSave = {
 };
 
 /** A climber on the ice, as saves keep them: a length along the ground on their face, where each
- * pick is along it and whose hand's tool it is, and whether the one they hang from bites poorly.
- * The hands are missing from the saves of builds before them (#344). */
+ * pick is along it and whose hand's tool it is, whether the one they hang from bites poorly, and
+ * whether they're stepping up under it on their own. The hands are missing from the saves of
+ * builds before them (#344), and the step up from those before it (#372). */
 type OnIceSave = {
   readonly at: number;
   readonly picks: readonly number[];
   readonly hands?: readonly Hand[];
   readonly poor: boolean;
+  readonly rising?: boolean;
 };
 
 /** A climber lowering themselves down a face on its rope, as saves keep them: a length along the
@@ -405,9 +407,10 @@ type InIce = { readonly along: number; readonly hand: Hand };
 /**
  * A climber on the ice: on a face too steep to walk, on their front points, hanging from the pick
  * they swung in last. Their feet go up until that pick is at their shoulder and down until their
- * arm is straight; to go further they swing the next one in. With two tools the other hand's pick
- * stays in the ice while the next goes in, if they take the tools in turns; on the axe alone,
- * there's a moment with none.
+ * arm is straight; to go further they swing the next one in. A pick that bites soundly has them
+ * kick their feet up under it on their own, until they hang from it on a bent arm (#372). With
+ * two tools the other hand's pick stays in the ice while the next goes in, if they take the tools
+ * in turns; on the axe alone, there's a moment with none.
  */
 class OnIce {
   constructor(
@@ -416,6 +419,9 @@ class OnIce {
     public picks: readonly InIce[],
     /** Whether the pick they hang from bites poorly: swung at full stretch, or into brittle ice. */
     public poor: boolean,
+    /** Whether they're stepping up under the pick they hang from on their own, as it bit soundly:
+     * until it's `iceClimb.pull` above their feet, or over the lip it's planted past. */
+    public rising = false,
   ) {}
 
   /** A save's picks, each with its hand: one from before the hands has the right's first. */
@@ -425,16 +431,17 @@ class OnIce {
       along,
       hand: save.hands?.[index] ?? (index === 0 ? "right" : "left"),
     }));
-    return face === null ? null : new OnIce(face, picks, save.poor);
+    return face === null ? null : new OnIce(face, picks, save.poor, save.rising ?? false);
   }
 
   save(): OnIceSave {
-    const { face, picks, poor } = this;
+    const { face, picks, poor, rising } = this;
     return {
       at: (face.from + face.to) / 2,
       picks: picks.map(({ along }) => along),
       hands: picks.map(({ hand }) => hand),
       poor,
+      ...(rising ? { rising } : {}),
     };
   }
 
@@ -2535,7 +2542,7 @@ export class Climber {
       if (this.falling !== null && swung.stand !== null) {
         this.stand(this.falling, swung.stand);
       }
-      this.onIce = new OnIce(swung.face, [pick], swung.poor);
+      this.onIce = new OnIce(swung.face, [pick], swung.poor, !swung.poor);
       return;
     }
     const { onIce } = this;
@@ -2554,6 +2561,9 @@ export class Climber {
     }
     onIce.picks = [pick, ...kept];
     onIce.poor = swung.poor;
+    // A pick that bites soundly, they step up under it; on one that bites poorly they stay, to
+    // swing again or move on it as they choose (#372).
+    onIce.rising = !swung.poor;
   }
 
   /**
@@ -2687,11 +2697,13 @@ export class Climber {
   /**
    * On the ice: a key that points up walks their feet up the face until the pick they hang from
    * is at their shoulder, and one that points down, down it until their arm is straight; the next
-   * pick, swung in, takes them further. A pick planted over the lip takes them up onto the ground
-   * at the top, and the face's foot puts them back on their feet. They go at the ice's speed, a
-   * share of it on the axe alone, as far as their ropes let them, and each metre slips at the
-   * ice's chance: more on the axe alone, and more on a pick that bites poorly. Hanging still on
-   * the tools is work too.
+   * pick, swung in, takes them further. A pick that bit soundly has them step up under it on
+   * their own, with no key, until they hang from it on a bent arm, `pull` under it (#372); a key
+   * that points down ends that. A pick planted over the lip takes them up onto the ground at the
+   * top, and the face's foot puts them back on their feet. They go at the ice's speed, a share of
+   * it on the axe alone, as far as their ropes let them, and each metre slips at the ice's
+   * chance: more on the axe alone, and more on a pick that bites poorly. Hanging still on the
+   * tools is work too.
    */
   private climbIce(onIce: OnIce, slope: Slope, moment: Moment): void {
     const { terrain, settings } = slope;
@@ -2699,20 +2711,27 @@ export class Climber {
     const { face } = onIce;
     this.moving = true;
     this.exertion = ice.hang;
-    const up = this.walking === "up" || this.walking.startsWith("up-");
+    const pushed = this.walking === "up" || this.walking.startsWith("up-");
     const down = this.walking === "down" || this.walking.startsWith("down-");
+    if (down) {
+      onIce.rising = false;
+    }
+    const up = pushed || onIce.rising;
     const pace = this.gait(slope) * this.injuries.grip(settings.injury);
     if ((!up && !down) || pace <= 0) {
       return;
     }
     const hold = terrain.point(onIce.hold).y;
     const over = !face.holds(onIce.hold);
+    const under = pushed ? ice.lockOff : ice.pull;
     const limit = up
-      ? face.alongAt(over ? face.topHeight : hold - ice.lockOff)
+      ? face.alongAt(over ? face.topHeight : hold - under)
       : face.alongAt(hold - ice.reach);
     const way: Way = up ? face.up : face.up > 0 ? -1 : 1;
     const room = (limit - this.along) * way;
     if (room <= Climber.EXACT) {
+      // Hanging from it on a bent arm: they've stepped up as far as they go on their own.
+      onIce.rising = false;
       return;
     }
     const twoTools = this.gear.tools >= 2;

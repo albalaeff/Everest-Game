@@ -30,6 +30,7 @@ import type { HandModel } from "./glove-hand";
 import { HeadModel } from "./head-model";
 import { HeldDevices } from "./held-devices";
 import { IceAim } from "./ice-aim";
+import { IceReach } from "./ice-reach";
 import { IceMark } from "./ice-mark";
 import type { MarkBite } from "./ice-mark";
 import { IceStrikes, StrikeKick } from "./ice-strikes";
@@ -94,8 +95,14 @@ export class IcefallScene {
   private static readonly LEVEL_SEED = 311;
   /** A climber's reach with a tool: how far ahead of their feet, in metres, the crampons go in,
    * looking down at their boots, and how low the head tips, in radians, before the hand goes to
-   * them; and how far past a face's lip a pick is planted to top out over it, as Pemba's is. */
-  private static readonly ARM = { AHEAD: 0.3, FEET: -0.9, OVER_LIP: 0.3 };
+   * them; how far past a face's lip a pick is planted to top out over it, as Pemba's is; and how
+   * square to a face of ice they look, the cosine of the angle off it, to swing at it. */
+  private static readonly ARM = {
+    AHEAD: 0.3,
+    FEET: -0.9,
+    OVER_LIP: IceReach.OVER_LIP,
+    FACING: 0.45,
+  };
   /** How bright the training's mark on the ice is, by its own light (#344). */
   private static readonly MARK_LIGHT = 1.4;
   /** How wide the climber sees, in degrees up and down. */
@@ -132,6 +139,12 @@ export class IcefallScene {
   /** Where the player's eyes are as they aim a tool, the way they look, the point of the ice the
    * look meets, the way out of the ice there, and where the pick would go. */
   private readonly aimed = new Vector3();
+  /** How high up a face of ice the player's picks go, as the physics says they bite (#372). */
+  private readonly reach = new IceReach({
+    point: (along) => this.world.physics.terrain.point(along),
+    bite: (at) =>
+      this.world.physics.pickBite(this.world.player, { tool: "ice-axe", x: at.x, y: at.y }),
+  });
   private readonly toward = new Vector3();
   private readonly gazed = new Vector3();
   private readonly outOfIce = new Vector3();
@@ -505,7 +518,8 @@ export class IcefallScene {
   }
 
   /** Where the player's look meets the ice within reach, the swing a click makes there and the
-   * point of the world it's aimed at; none where it meets nothing so near (`aim`). */
+   * point of the world it's aimed at; none where it meets nothing so near (`aim`). On a face of
+   * ice or at its foot, the pick goes as high up it as they look (`IceReach`, #372). */
   private pickAt(): IcePick | null {
     const { physics, player } = this.world;
     const { climbers } = this;
@@ -516,6 +530,11 @@ export class IcefallScene {
     const { yaw, pitch } = this.look;
     const eyes = climbers.eyes(yaw, pitch, this.aimed);
     const eye = { x: -eyes.z, y: eyes.y };
+    const view = physics.climber(player);
+    const face = physics.face(along);
+    if (face !== null && (view.onIce || physics.iceWall(player) === "foot")) {
+      return this.upTheFace(face, view.y, eyes, yaw, pitch);
+    }
     const level = Math.cos(pitch);
     // The look's direction in the world, a metre long, and its shadow on the physics' plane.
     const way = this.toward.set(-Math.sin(yaw) * level, Math.sin(pitch), -Math.cos(yaw) * level);
@@ -529,7 +548,6 @@ export class IcefallScene {
         out: this.outAt(hit.along, eye),
       };
     }
-    const face = physics.face(along);
     if (face === null || !aim.over(eye, look, physics.terrain.point(face.top))) {
       return null;
     }
@@ -541,6 +559,35 @@ export class IcefallScene {
       swing: { tool: "ice-axe", x: beyond.x, y: beyond.y },
       world: this.gazed.copy(eyes).addScaledVector(way, across),
       out: this.outAt(past, eye),
+    };
+  }
+
+  /** A pick of the player's up the face of ice they're on or at the foot of, as high up it as
+   * they look (`IceReach`), and as far to the side as they look, where their look, level, meets
+   * the face; none looking away from it, or with nowhere in their reach that a pick bites. */
+  private upTheFace(
+    face: { readonly foot: number; readonly top: number },
+    feet: number,
+    eyes: Vector3,
+    yaw: number,
+    pitch: number,
+  ): IcePick | null {
+    const spot = this.reach.spot(face, feet, pitch);
+    if (spot === null) {
+      return null;
+    }
+    const eye = { x: -eyes.z, y: eyes.y };
+    // The look's share up the physics' plane, level, and how far it goes to meet the face.
+    const ahead = Math.cos(yaw);
+    const toIce = spot.at.x - eye.x;
+    if (ahead * (Math.sign(toIce) || 1) < IcefallScene.ARM.FACING) {
+      return null;
+    }
+    const across = toIce / ahead;
+    return {
+      swing: { tool: "ice-axe", x: spot.at.x, y: spot.at.y },
+      world: this.gazed.set(eyes.x - Math.sin(yaw) * across, spot.at.y, -spot.at.x),
+      out: this.outAt(spot.along, eye),
     };
   }
 

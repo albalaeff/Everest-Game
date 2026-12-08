@@ -903,6 +903,14 @@
             "url": "https://gripped.com/?p=642"
           },
           "checked": "2026-11-12"
+        },
+        {
+          "note": "Each tool is sunk into the ice above the head, short of full extension; the climber hangs from it on straight arms, moves the feet up one at a time by kicking the toes in, legs wide, and steps up onto the crampons, hips into the wall, before the next tool goes in overhead, in a line up from the last.",
+          "source": {
+            "title": "Climbing: Ice Climbing Basics, The Tripod",
+            "url": "https://www.climbing.com/skills/ice-climbing-basics-the-tripod/"
+          },
+          "checked": "2026-12-08"
         }
       ]
     },
@@ -979,6 +987,16 @@
       "unit": "m",
       "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
       "fitted": "2026-11-12"
+    },
+    {
+      "id": "technique.pick-pull",
+      "kind": "coefficient",
+      "claim": "How far below a pick that has bitten soundly a climber's feet come up on their own, in metres: they hang from it and kick their front points up under it until they hang from it on a bent arm, the pick above their head, ready to swing the next one in. Further up, to the lock-off, is a step they choose.",
+      "status": "source only",
+      "value": 1.6,
+      "unit": "m",
+      "fitted_to": ["technique.front-pointing", "route.icefall-lessons"],
+      "fitted": "2026-12-08"
     },
     {
       "id": "technique.pick-stretch",
