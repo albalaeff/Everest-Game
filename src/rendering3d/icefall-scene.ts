@@ -334,6 +334,14 @@ export class IcefallScene {
       // A ladder broke, or was laid back: its shadow on the ground goes, or comes back.
       this.shadows?.redraw();
     }
+    // Down, falling, lying or getting up, the head turns from the body as far as a neck lets it
+    // and no further (#375): a look past that is carried round as the body tumbles, and the eyes
+    // never look back through it.
+    const kept = flying ? null : (climbers?.playerLook(this.look.yaw, this.look.pitch) ?? null);
+    if (kept !== null && (kept.yaw !== this.look.yaw || kept.pitch !== this.look.pitch)) {
+      this.look.face(kept.yaw, kept.pitch);
+      this.bodyYaw = this.look.yaw;
+    }
     this.climbers?.eyes(this.bodyYaw, flying ? 0 : this.look.pitch, this.eye);
     this.steady.follow(seconds, feet, this.eye, this.eye);
     this.camera.position.copy(flying ? this.flight.at : this.eye);

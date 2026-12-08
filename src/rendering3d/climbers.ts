@@ -9,7 +9,7 @@ import type { ClimberId, Hand } from "../simulation";
 import { ClimberFigure } from "./climber-figure";
 import { ClimberRopes } from "./climber-ropes";
 import type { RopeKit } from "./climber-ropes";
-import type { Face, Outfit } from "./climber-figure";
+import type { Face, HeadLook, HeadReach, Outfit } from "./climber-figure";
 import { ClimberGait } from "./climber-gait";
 import { ClimberRig } from "./climber-rig";
 import { ClimberTools } from "./climber-tools";
@@ -20,6 +20,7 @@ import type { FallBar, FallEffort, FallPose } from "./falling-body";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
 import type { GaitMode, Hold, Reach, Stance } from "./climber-gait";
+import { FirstPersonLook } from "./first-person-look";
 import type { ToolKind } from "./hand-tools";
 import { LadderHolds } from "./ladder-holds";
 import type { LadderLimbs } from "./ladder-holds";
@@ -176,6 +177,16 @@ export class Climbers {
     ground: { feet: 2.2, head: -0.7 },
     crumple: 0.5,
   };
+  /** How far the player's head turns from their neck while their body is down, falling, lying or
+   * getting up (#375): as far as their look turns it from a body held upright on a ladder. */
+  private static readonly NECK: HeadReach = {
+    around: FirstPersonLook.AROUND,
+    down: FirstPersonLook.DOWN,
+    up: FirstPersonLook.UP,
+  };
+  /** How far the player's eyes are kept off the ground and the ice while their body is down, in
+   * metres: past the picture's nearest corners, so nothing near is cut open (#375). */
+  private static readonly EYES_OFF_THE_GROUND = 0.15;
 
   readonly group = new Group();
   private readonly drawn: readonly Drawn[];
@@ -212,6 +223,7 @@ export class Climbers {
   private readonly barsNear: FallBar[] = [];
   private readonly leashAt = new Vector3();
   private readonly middle = new Vector3();
+  private readonly outOfTheGround = new Vector3();
   private readonly root = { position: new Vector3(), quaternion: new Quaternion() };
   private readonly turnTo = new Quaternion();
 
@@ -1078,18 +1090,43 @@ export class Climbers {
     return this.drawn.find(({ id }) => id === this.world.player)?.way ?? 1;
   }
 
+  /** While the player's body is down, falling, lying where it came to rest or getting up from
+   * it (#375): the way they can look, the world's way `yaw` about the vertical and `pitch` up
+   * kept as far round from their neck as it turns their head. None on their feet. */
+  playerLook(yaw: number, pitch: number): HeadLook | null {
+    const own = this.drawn.find(({ id }) => id === this.world.player);
+    if (own === undefined || !Climbers.down(own)) {
+      return null;
+    }
+    return own.figure.headLook(yaw, pitch, Climbers.NECK);
+  }
+
   /** Where the player's eyes are in the world, the head turned to `yaw` about the vertical and
-   * tipped `pitch`. */
+   * tipped `pitch`. Down, the head turns on the neck as the body carries it (#375), its eyes
+   * kept off the ground. */
   eyes(yaw: number, pitch: number, into: Vector3): Vector3 {
     const own = this.drawn.find(({ id }) => id === this.world.player);
-    const eyes =
-      own === undefined
-        ? into.copy(this.feet)
-        : own.body.falling
-          ? own.figure.face(into)
-          : own.figure.eyes(yaw - own.heading - own.ropes.turn, pitch, into);
-    this.seen.copy(eyes);
-    return eyes;
+    if (own === undefined) {
+      into.copy(this.feet);
+    } else if (Climbers.down(own)) {
+      own.figure.eyesOnNeck(own.figure.headLook(yaw, pitch, Climbers.NECK), into);
+      const { EYES_OFF_THE_GROUND } = Climbers;
+      this.fallGround.around(this.feet);
+      const depth = this.fallGround.depth(into, this.outOfTheGround);
+      if (depth < EYES_OFF_THE_GROUND) {
+        into.addScaledVector(this.outOfTheGround, EYES_OFF_THE_GROUND - depth);
+      }
+    } else {
+      own.figure.eyes(yaw - own.heading - own.ropes.turn, pitch, into);
+    }
+    this.seen.copy(into);
+    return into;
+  }
+
+  /** Whether a climber's body is down (#375): falling, lying where it came to rest, or getting up
+   * from it. */
+  private static down(drawn: Drawn): boolean {
+    return drawn.body.falling || drawn.rising !== null;
   }
 
   /** How far back from where the physics has their feet a climber on the ground stands, in

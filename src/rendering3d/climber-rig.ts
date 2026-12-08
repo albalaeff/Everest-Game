@@ -58,6 +58,9 @@ export class ClimberRig {
   /** How far a head nods down and up, from level, and tips to a side, in radians: a neck's
    * reach, a head flopping in a fall too (#375). */
   private static readonly NOD = { down: -1.25, up: 0.6, tip: 0.5 };
+  /** How much of a head's tip down or up its neck bends at its base, the head nodding on top of
+   * the neck for the rest (#375). */
+  private static readonly NECK_BENDS = 0.5;
   /** How much of the way an elbow bends anyway is kept when a hold says which way it goes. */
   private static readonly ELBOW_KEPT = 0.25;
   /** A body doing nothing beyond its stance. */
@@ -229,6 +232,25 @@ export class ClimberRig {
       .set(0, up, -forward)
       .applyEuler(this.euler)
       .add(this.places[ClimberRig.BONES.neck] ?? this.start);
+  }
+
+  /** Where the eyes are, in the climber's own frame, for a head turned `yaw` and tipped `pitch`
+   * from the neck it's on, the neck carried as the chest carries it, however the body lies
+   * (#375): the neck bends at its base for part of the tip, and the head turns and nods on top
+   * of it for the rest, so the eyes never come down among the shoulders. */
+  eyesOnNeck(yaw: number, pitch: number, into: Vector3): Vector3 {
+    const { EYES, HEAD, BONES, NECK_BENDS } = ClimberRig;
+    const bend = pitch * NECK_BENDS;
+    this.euler.set(pitch - bend, yaw, 0);
+    into
+      .set(0, EYES.up - HEAD[1], -EYES.forward - HEAD[2])
+      .applyEuler(this.euler)
+      .add(this.offset.set(HEAD[0], HEAD[1], HEAD[2]));
+    this.euler.set(bend, 0, 0);
+    return into
+      .applyEuler(this.euler)
+      .applyQuaternion(this.turns[BONES.neck] ?? this.local)
+      .add(this.places[BONES.neck] ?? this.start);
   }
 
   /** A point given in a bone's own frame, in the climber's. */

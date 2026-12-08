@@ -1,5 +1,5 @@
-import { Bone, Group, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three";
-import type { BufferGeometry, Material, Quaternion } from "three";
+import { Bone, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3 } from "three";
+import type { BufferGeometry, Material } from "three";
 
 import { ClimberBody } from "./climber-body";
 import type { Outfit } from "./climber-body";
@@ -17,6 +17,23 @@ export type { Outfit } from "./climber-body";
 export interface Face {
   readonly model: HeadModel;
   readonly material: Material;
+}
+
+/** How far a head turns from the neck it's on, either way, and tips down and up from straight
+ * ahead, in radians (#375). */
+export interface HeadReach {
+  readonly around: number;
+  readonly down: number;
+  readonly up: number;
+}
+
+/** A look as a body lets its head have it (#375): the world's way, about the vertical and up,
+ * and the head's from its neck, turned and tipped. */
+export interface HeadLook {
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly turn: number;
+  readonly tip: number;
 }
 
 /** Real garments for a figure, and how they're drawn in its outfit's colours. */
@@ -66,6 +83,8 @@ export class ClimberFigure {
   /** The axe on the pack, which goes from it when it's in the hand (#344). */
   private readonly packAxe: SkinnedMesh | null;
   private readonly scratch = new Vector3();
+  private readonly turned = new Quaternion();
+  private readonly undone = new Quaternion();
   /** Which of its own hands are hidden, the left and the right: for a glove on a tool or a
    * device, and for the player's own glove (`OwnHands`). */
   private readonly hidden: [boolean, boolean] = [false, false];
@@ -172,11 +191,56 @@ export class ClimberFigure {
     return this.root.localToWorld(this.rig.from(bone, x, y, z, into));
   }
 
-  /** Where the eyes are in the world as the head is turned now, whatever way the body is: in a
-   * fall, the camera's (#375). Call after `pose`. */
-  face(into: Vector3): Vector3 {
-    const { up, forward } = ClimberRig.EYES;
-    return this.onBone(ClimberRig.BONES.head, 0, up - 0.09, -forward, into);
+  /**
+   * A look the world's way, `yaw` about the vertical and `pitch` up, as the head of this body,
+   * however it lies now, can have it (#375): turned from its neck no further round, down or up
+   * than `reach`. A look past that comes back to the nearest the neck lets, along its turn, and
+   * its tip, so a body that tumbles carries a look round with it. Call after `pose`.
+   */
+  headLook(yaw: number, pitch: number, reach: HeadReach): HeadLook {
+    const neck = this.neckTurn();
+    const way = ClimberFigure.ahead(yaw, pitch, this.scratch).applyQuaternion(
+      this.undone.copy(neck).invert(),
+    );
+    const turn = Math.atan2(-way.x, -way.z);
+    const tip = Math.asin(Math.min(Math.max(way.y, -1), 1));
+    const keptTurn = Math.min(Math.max(turn, -reach.around), reach.around);
+    const keptTip = Math.min(Math.max(tip, reach.down), reach.up);
+    if (keptTurn === turn && keptTip === tip) {
+      return { yaw, pitch, turn, tip };
+    }
+    const kept = ClimberFigure.ahead(keptTurn, keptTip, this.scratch).applyQuaternion(neck);
+    const keptYaw = Math.atan2(-kept.x, -kept.z);
+    return {
+      // The short way round from the look's turn, so it keeps its count of whole turns.
+      yaw: yaw + Math.atan2(Math.sin(keptYaw - yaw), Math.cos(keptYaw - yaw)),
+      pitch: Math.asin(Math.min(Math.max(kept.y, -1), 1)),
+      turn: keptTurn,
+      tip: keptTip,
+    };
+  }
+
+  /** Where the eyes are in the world for a head turned from its neck as `look` has it, however
+   * the body lies (#375). Call after `pose`. */
+  eyesOnNeck(look: HeadLook, into: Vector3): Vector3 {
+    return this.root.localToWorld(this.rig.eyesOnNeck(look.turn, look.tip, into));
+  }
+
+  /** The neck's turn in the world, as the figure is posed. */
+  private neckTurn(): Quaternion {
+    return this.root
+      .getWorldQuaternion(this.turned)
+      .multiply(this.rig.turns[ClimberRig.BONES.neck] ?? this.undone.identity());
+  }
+
+  /** The way ahead of a head turned `yaw` about its vertical and tipped `pitch` up, as a camera
+   * turned so looks (`YXZ`). */
+  private static ahead(yaw: number, pitch: number, into: Vector3): Vector3 {
+    return into.set(
+      -Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch),
+    );
   }
 
   /** Where the harness's belay loop is in the world: the cowstails start there. */
