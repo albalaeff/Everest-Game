@@ -106,6 +106,9 @@ export class ClimberGait {
    * tools, at the most, as a share of the way a second (#372): a body takes a moment to stand,
    * and the eyes go up with it, not in a jolt. */
   private static readonly STAND = { up: 3.5, down: 2 };
+  /** How long the hips and the trunk take to go from how a climber stood onto a face of ice, or
+   * from how they hung on it onto their feet, in seconds (#372). */
+  private static readonly ONTO = 0.4;
   /** How high a boot is lifted in a step, and how fast a walk starts and stops, a second. */
   private static readonly LIFT = 0.13;
   private static readonly EASE = 7;
@@ -118,6 +121,12 @@ export class ClimberGait {
   /** How far up on their front points a climber on the ice is, 0 hanging back on the tools to 1
    * up (`onIce`): standing, off the ice. */
   private raised = 1;
+  /** How they moved the frame before, and the hips and trunk drawn then; and, coming onto the ice
+   * or off it, the hips and trunk they went from, and how long ago. */
+  private mode: GaitMode | null = null;
+  private last: Pick<Stance, "hips" | "lean"> | null = null;
+  private from: Pick<Stance, "hips" | "lean"> | null = null;
+  private since = 0;
   private landings = ClimberGait.NONE;
 
   /** The boots put down in the last step, 0 the left and 1 the right (#352): each as it comes
@@ -128,7 +137,46 @@ export class ClimberGait {
   }
 
   /** The body a frame later. */
-  step({ metres, seconds, mode, ground, sink, holds, standing }: GaitFrame): Stance {
+  step(frame: GaitFrame): Stance {
+    return this.onto(frame, this.posed(frame));
+  }
+
+  /** Onto a face of ice from how they stood, or off it onto their feet (#372): the hips and the
+   * trunk go from how they were to `stance` over a moment (`ONTO`), not in a frame. */
+  private onto({ mode, seconds }: GaitFrame, stance: Stance): Stance {
+    const before = this.mode;
+    this.mode = mode;
+    if (before !== null && before !== mode && (before === "ice" || mode === "ice")) {
+      this.from = this.last;
+      this.since = 0;
+    }
+    let drawn = stance;
+    const { from } = this;
+    if (from !== null) {
+      this.since += seconds;
+      const share = Math.min(this.since / ClimberGait.ONTO, 1);
+      const eased = share * share * (3 - 2 * share);
+      const mix = (a: number, b: number): number => a + (b - a) * eased;
+      const { hips, lean } = stance;
+      drawn = {
+        ...stance,
+        hips: {
+          x: mix(from.hips.x, hips.x),
+          y: mix(from.hips.y, hips.y),
+          z: mix(from.hips.z, hips.z),
+        },
+        lean: mix(from.lean, lean),
+      };
+      if (share >= 1) {
+        this.from = null;
+      }
+    }
+    this.last = { hips: drawn.hips, lean: drawn.lean };
+    return drawn;
+  }
+
+  /** The body a frame later, as `mode` has it. */
+  private posed({ metres, seconds, mode, ground, sink, holds, standing }: GaitFrame): Stance {
     const stride = ClimberGait.STEP[mode];
     const before = this.phase;
     const advance = metres / (2 * stride);
