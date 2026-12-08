@@ -15,10 +15,11 @@ import { ClimberTools } from "./climber-tools";
 import type { StrikeSink, ToolLook, ToolPick } from "./climber-tools";
 import type { GarmentModels } from "./garment-models";
 import type { GearModels } from "./gear-models";
-import type { GaitMode, Reach, Stance } from "./climber-gait";
+import type { GaitMode, Hold, Reach, Stance } from "./climber-gait";
 import type { ToolKind } from "./hand-tools";
 import { LadderHolds } from "./ladder-holds";
 import type { LadderLimbs } from "./ladder-holds";
+import type { OwnHands } from "./own-hands";
 import type { RouteKit } from "./route-kit";
 import type { Spot, Trail } from "./trail";
 import type { Footfall, Footing, Underfoot } from "./underfoot";
@@ -43,6 +44,10 @@ interface Drawn {
   last: Point | null;
   /** How far to the right of the trail they stood in the last frame, in metres. */
   across: number;
+  /** How far they stand back from where the physics has them, a step behind the player down the
+   * route or a step to their left, in metres, coming to it at a walk. */
+  behind: number;
+  beside: number;
   /** Their hands and feet on a ladder's rungs in the last frame, if they were up one. */
   rungs: LadderLimbs | null;
 }
@@ -73,6 +78,8 @@ export class Climbers {
   private static readonly RUN = 5;
   /** How near the player another climber is stood aside, and how far aside, in metres. */
   private static readonly ELBOW_ROOM = 0.7;
+  /** How fast one stood back goes there, or comes back, in metres a second: at a walk. */
+  private static readonly STEPPING = 0.8;
   /** How far off another climber is drawn with the coarse figure, and how near one looks at
    * the player, in metres. */
   private static readonly FAR_OFF = 16;
@@ -110,12 +117,21 @@ export class Climbers {
   /** Where the player's eyes were last drawn: those near look at them. */
   private readonly seen = new Vector3(Number.NaN, 0, 0);
   private readonly scratch = new Vector3();
+  /** How far one stood back is from where the physics has them, in the physics' plane. */
+  private readonly shift = { x: 0, y: 0 };
+  /** Where each climber's devices are, the carabiner's then the jumar's, drawn between the last
+   * two steps as the climbers are, so a device doesn't go up its rope in steps of 50 ms while its
+   * climber walks smoothly; one off its rope is where its climber is. */
+  private readonly devicePoints = new SteppedPoints();
+  private readonly deviceViews: Point[] = [];
   private ownTurns = true;
   /** The glacier's ground across the trail, once the level is built: until then, the trail. */
   private ground: ClimberGround | null = null;
   /** What the boots come down on, once the ground is built, and those put down this frame. */
   private underfoot: Underfoot | null = null;
   private readonly fallen: Footfall[] = [];
+  /** The player's own hands in the scanned glove, if the hand's model loaded (#365). */
+  private readonly own: OwnHands | null;
 
   constructor(
     private readonly world: SceneWorld,
@@ -135,6 +151,7 @@ export class Climbers {
     tools: Readonly<Record<ToolKind, ToolLook>> | null = null,
     ice: StrikeSink | null = null,
   ) {
+    this.own = ropes.own ?? null;
     const dressed = new Map<Outfit, Material>();
     this.drawn = world.climbers.map((id) => {
       const outfit =
@@ -152,10 +169,14 @@ export class Climbers {
         wear = { model: garments.model, material };
       }
       const figure = new ClimberFigure(outfit, figures, own, face, gear, wear);
+      if (own && this.own !== null) {
+        figure.root.add(this.own.group);
+      }
       const { COLOURS } = ClimberRopes;
       const rope = new ClimberRopes(
         ropes,
         own ? COLOURS.player : outfit === ClimberFigure.SHERPA ? COLOURS.sherpa : COLOURS.other,
+        own,
       );
       this.group.add(figure.root, rope.group);
       return {
@@ -168,6 +189,8 @@ export class Climbers {
         way: 1,
         last: null,
         across: 0,
+        behind: 0,
+        beside: 0,
         rungs: null,
       };
     });
@@ -201,6 +224,12 @@ export class Climbers {
     const { physics, player } = this.world;
     const views = this.drawn.map(({ id }) => physics.climber(id));
     this.points.follow(views, between);
+    const { deviceViews, devicePoints } = this;
+    deviceViews.length = 0;
+    for (const view of views) {
+      deviceViews.push(view.secondAt ?? view, view.firstAt ?? view);
+    }
+    devicePoints.follow(deviceViews, between);
     this.fallen.length = 0;
     this.sides.follow(
       views.map(({ side }) => ({ x: side, y: 0 })),
@@ -258,57 +287,107 @@ export class Climbers {
       // By the same share each second, however many frames it's cut into.
       drawn.heading += drawn.last === null ? off : off * (1 - Math.exp(-seconds * Climbers.TURN));
 
-      // Each stands where the physics has them across the glacier (#338).
+      // Each stands where the physics has them across the glacier (#338). Nobody stands inside
+      // anybody: one who has come up to the player, where the player stands across the glacier
+      // too, on foot behind them or level with them, stands a step behind them down the route,
+      // as climbers go one after another on a fixed line, clipped to it a step down from the
+      // player's devices; one going on past them, or off the ground, a step to their left, and
+      // stays there until they're clear of each other. Each comes to it at a walk.
       const across = this.sides.x(index);
+      const ahead =
+        self === undefined
+          ? 0
+          : (physics.along(drawn.id) - physics.along(player)) * (this.drawn[mine]?.way ?? 1);
+      const crowding =
+        drawn.id !== player &&
+        self !== undefined &&
+        Math.abs(across - selfSide) < Climbers.ELBOW_ROOM &&
+        Math.hypot(at.x - self.x, at.y - self.y) < Climbers.ELBOW_ROOM;
+      const following = crowding && mode === "ground" && ahead <= 0 && drawn.beside === 0;
+      const stepping = Math.min(Climbers.STEPPING * seconds, Climbers.ELBOW_ROOM);
+      drawn.behind = Climbers.toward(
+        drawn.behind,
+        following ? Math.max(Climbers.ELBOW_ROOM + ahead, 0) : 0,
+        stepping,
+      );
+      drawn.beside = Climbers.toward(
+        drawn.beside,
+        crowding && !following ? Climbers.ELBOW_ROOM : 0,
+        stepping,
+      );
+      const along = physics.along(drawn.id) - (this.drawn[mine]?.way ?? 1) * drawn.behind;
+      const shift = this.shift;
+      if (drawn.behind > 0) {
+        const there = physics.terrain.point(along);
+        const here = physics.terrain.point(physics.along(drawn.id));
+        shift.x = there.x - here.x;
+        shift.y = there.y - here.y;
+      } else {
+        shift.x = 0;
+        shift.y = 0;
+      }
+      const stood = { x: at.x + shift.x, y: at.y + shift.y };
+      const side = across - drawn.beside;
       const { last } = drawn;
-      const dx = last === null ? 0 : at.x - last.x;
-      const dy = last === null ? 0 : at.y - last.y;
+      const dx = last === null ? 0 : stood.x - last.x;
+      const dy = last === null ? 0 : stood.y - last.y;
       const far = Math.hypot(dx, dy);
-      const moved = Math.hypot(far, across - drawn.across);
+      const moved = Math.hypot(far, side - drawn.across);
       const forwards =
         far < 1e-6 ? 1 : onAWall ? Math.sign(dy) : Math.sign(dx * drawn.way) || Math.sign(dy);
       const jumped = moved > Math.max(Climbers.JUMP, seconds * Climbers.RUN);
       const metres = jumped ? 0 : moved * forwards;
-      drawn.last = at;
-      drawn.across = across;
-
-      // Nobody stands inside anybody: one who has come up beside the player, where the player
-      // stands across the glacier too, stands a step to the left of them.
-      const beside =
-        drawn.id !== player &&
-        self !== undefined &&
-        Math.abs(across - selfSide) < Climbers.ELBOW_ROOM &&
-        Math.hypot(at.x - self.x, at.y - self.y) < Climbers.ELBOW_ROOM
-          ? -Climbers.ELBOW_ROOM
-          : 0;
-      const side = across + beside;
-      const place = ground?.spot(at, side) ?? this.trail.place(at, side);
+      drawn.last = stood;
+      drawn.across = side;
+      const place = ground?.spot(stood, side) ?? this.trail.place(stood, side);
       const back = onAWall
         ? mode === "upright" && view.ladder !== null
           ? Climbers.OFF_THE_LADDER
           : Climbers.OFF_THE_WALL
         : mode === "ground" && view.onTrail
-          ? this.offAWall(physics.along(drawn.id), drawn.way, view)
+          ? this.offAWall(along, drawn.way, view)
           : 0;
       const lying = mode === "down" ? 1 : 0;
+      // Turned towards a rope they're clipping to, as one does to reach it (`ClimberRopes.turn`).
       drawn.figure.place(
         place.x + Math.sin(drawn.heading) * back,
         place.y,
         place.z + Math.cos(drawn.heading) * back,
-        drawn.heading,
+        drawn.heading + drawn.ropes.turn,
         lying,
       );
       drawn.figure.root.updateMatrixWorld(true);
-      const along = physics.along(drawn.id);
       const { way } = drawn;
       // Up a ladder, the hands and the feet on its rungs (`LadderHolds`); but a hand the rope
       // work needs, as the right sliding the jumar, goes from its rung to the rope, and back.
       const rungs = mode === "upright" ? this.onRungs(drawn, view, at) : null;
       drawn.ropes.show(true);
-      const work = drawn.ropes.reach(view, drawn.figure, seconds, way, [
-        Climbers.wristFor(rungs?.hands[0] ?? null),
-        Climbers.wristFor(rungs?.hands[1] ?? null),
-      ]);
+      // One stepped aside on foot, to go past the player or to let them by, takes their devices
+      // off the rope the player is on as they step out, and clips them on again once back in
+      // line: two climbers' devices don't go past each other along a rope.
+      const roped =
+        drawn.beside > 0 && mode === "ground" && Climbers.sharing(view, self)
+          ? Climbers.unroped(view)
+          : view;
+      const work = drawn.ropes.reach(
+        roped,
+        drawn.figure,
+        seconds,
+        way,
+        [Climbers.wristFor(rungs?.hands[0] ?? null), Climbers.wristFor(rungs?.hands[1] ?? null)],
+        [
+          roped.secondAt === null
+            ? null
+            : { x: devicePoints.x(2 * index) + shift.x, y: devicePoints.y(2 * index) + shift.y },
+          roped.firstAt === null
+            ? null
+            : {
+                x: devicePoints.x(2 * index + 1) + shift.x,
+                y: devicePoints.y(2 * index + 1) + shift.y,
+              },
+        ],
+        mode === "ground",
+      );
       const tools = drawn.tools?.update(seconds, {
         picks: this.picksOf(drawn, view),
         poor: view.pickPoor,
@@ -334,9 +413,14 @@ export class Climbers {
         work.holds[0] === null ? (rungs?.hands[0] ?? null) : null,
         work.holds[1] === null ? (rungs?.hands[1] ?? null) : null,
       ];
+      // Bent down for the rope where it lies lower than a hand reaches standing.
+      const bent = ClimberRopes.stooped(stepped, mode === "ground" ? work.stoop : 0, [
+        Climbers.holding(tools[0] ?? work.holds[0]),
+        Climbers.holding(tools[1] ?? work.holds[1]),
+      ]);
       const stance: Stance =
         rungs === null
-          ? stepped
+          ? bent
           : {
               ...stepped,
               ankles: rungs.ankles,
@@ -365,7 +449,19 @@ export class Climbers {
         drawn.tools.place(drawn.figure);
         drawn.figure.axeOnPack = !drawn.tools.axeOut;
       }
-      drawn.ropes.hold(view, drawn.figure);
+      drawn.ropes.hold(roped, drawn.figure);
+      for (const hand of [0, 1] as const) {
+        // A hand in the scanned glove on a device: the figure's own hidden, as on a tool.
+        if (drawn.ropes.gloved(hand)) {
+          drawn.figure.hideHand(hand, true);
+        } else if (drawn.tools === null) {
+          drawn.figure.hideHand(hand, false);
+        }
+      }
+      if (drawn.id === player) {
+        // The player's other hands, as they see them: the scanned glove too.
+        this.own?.place(drawn.figure, grips);
+      }
       if (drawn.id === player) {
         this.feet.set(place.x, place.y, place.z);
       }
@@ -455,6 +551,14 @@ export class Climbers {
     }
   }
 
+  /** After the fixed lines' steps, before the cowstails' (`RopeWorld`): each climber's devices
+   * on the ropes where the ropes went, and their cowstails tied to them. */
+  tie(): void {
+    for (const { ropes } of this.drawn) {
+      ropes.tie();
+    }
+  }
+
   /** After the ropes' steps (`RopeWorld`): each climber's cowstails and devices where the ropes
    * left them. */
   gear(): void {
@@ -497,9 +601,10 @@ export class Climbers {
     return this.drawn.reduce((sum, { figure }) => sum + figure.triangles, 0);
   }
 
-  /** How many triangles their rope work draws now: their cowstails and their devices. */
+  /** How many triangles their rope work draws now: their cowstails and their devices, and the
+   * player's own hands in the glove. */
   get ropeTriangles(): number {
-    return this.drawn.reduce((sum, { ropes }) => sum + ropes.triangles, 0);
+    return this.drawn.reduce((sum, { ropes }) => sum + ropes.triangles, this.own?.triangles ?? 0);
   }
 
   /** The way the player's body faces about the vertical, as last drawn. */
@@ -528,7 +633,9 @@ export class Climbers {
   eyes(yaw: number, pitch: number, into: Vector3): Vector3 {
     const own = this.drawn.find(({ id }) => id === this.world.player);
     const eyes =
-      own === undefined ? into.copy(this.feet) : own.figure.eyes(yaw - own.heading, pitch, into);
+      own === undefined
+        ? into.copy(this.feet)
+        : own.figure.eyes(yaw - own.heading - own.ropes.turn, pitch, into);
     this.seen.copy(eyes);
     return eyes;
   }
@@ -608,8 +715,44 @@ export class Climbers {
 
   /** Where the wrist goes for a hand to grip at `grip`, before the hand's own turn is known: a
    * little under it and back towards the body; `gripRungs` finds it. None for no grip. */
+  /** `from` brought `most` nearer `to`, or to it. */
+  /** Whether a climber on their feet is on a rope another is on too: neither hanging on it,
+   * lowering down it nor hauling on it. */
+  private static sharing(view: ClimberView, other: ClimberView | undefined): boolean {
+    if (other === undefined || view.hanging || view.lowering || view.hauling) {
+      return false;
+    }
+    const theirs = [other.first, other.second];
+    return (
+      (view.first !== null && theirs.includes(view.first)) ||
+      (view.second !== null && theirs.includes(view.second))
+    );
+  }
+
+  /** A climber as the physics has them, but their devices off the ropes. */
+  private static unroped(view: ClimberView): ClimberView {
+    return {
+      ...view,
+      first: null,
+      second: null,
+      firstAt: null,
+      secondAt: null,
+      clipping: null,
+      jumarHeld: false,
+    };
+  }
+
+  private static toward(from: number, to: number, most: number): number {
+    return from < to ? Math.min(from + most, to) : Math.max(from - most, to);
+  }
+
   private static wristFor(grip: Reach | null): Reach | null {
     return grip === null ? null : { x: grip.x, y: grip.y - 0.08, z: grip.z + 0.04 };
+  }
+
+  /** How much a hand is on what it holds, 0 to 1: nothing held, 0; a hold that doesn't say, all. */
+  private static holding(hold: Hold | null): number {
+    return hold === null ? 0 : (hold.share ?? 1);
   }
 
   /** Poses a climber up a ladder again until each hand that holds a rung grips it where

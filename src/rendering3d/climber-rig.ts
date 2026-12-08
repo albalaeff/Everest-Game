@@ -197,6 +197,24 @@ export class ClimberRig {
     this.child(BONES.pack, BONES.chest, [0, -bearing.sag, 0], 0, 0, 0);
   }
 
+  /** Where a shoulder is in the climber's own frame, the hips at `hips` and the trunk leaning
+   * `lean` forward, not turned, as `pose` has it with the collarbone down: 0 the left, 1 the
+   * right. */
+  static shoulder(hips: Reach, lean: number, side: 0 | 1, into: Vector3): Vector3 {
+    const { SPINE, CHEST } = ClimberRig;
+    into.set(hips.x + (side === 0 ? -1 : 1) * 0.19, hips.y, hips.z);
+    // Up the spine, the chest and the collarbone, each turned forward as `pose` turns it.
+    for (const [angle, y, z] of [
+      [-0.3 * lean, SPINE[1], SPINE[2]],
+      [-0.6 * lean, CHEST[1], CHEST[2]],
+      [-lean, 0.13, 0.02],
+    ] as const) {
+      into.y += y * Math.cos(angle) - z * Math.sin(angle);
+      into.z += y * Math.sin(angle) + z * Math.cos(angle);
+    }
+    return into;
+  }
+
   /** Where the eyes are, in the climber's own frame, the head turned `yaw` about the vertical
    * and tipped `pitch`: they swing forward over the chest as the head looks down. */
   eyes(yaw: number, pitch: number, into: Vector3): Vector3 {

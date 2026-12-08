@@ -1,5 +1,5 @@
 import { MeshBasicMaterial, Vector3 } from "three";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Pair, Point } from "../physics";
 import { FixedLines } from "./fixed-lines";
@@ -89,15 +89,9 @@ function sharpest(rope: SoftRope, from = 1, to = rope.count - 1): number {
   return most;
 }
 
-let moving: RopeWorld;
-
-beforeAll(async () => {
-  moving = await RopeWorld.open();
-});
-
 describe("FixedLines", () => {
   it("lays a rope longer than the physics' chain slack on the snow, in lazy curves, not kinks", () => {
-    const rope = lines(moving, flat(0.8)).rope("flat");
+    const rope = lines(RopeWorld.open(), flat(0.8)).rope("flat");
     if (rope === null) {
       throw new Error("no rope");
     }
@@ -127,7 +121,7 @@ describe("FixedLines", () => {
   });
 
   it("hangs down a face from its anchor above, near the face, its slack on the snow at its foot", () => {
-    const rope = lines(moving, face(0.9)).rope("face");
+    const rope = lines(RopeWorld.open(), face(0.9)).rope("face");
     if (rope === null) {
       throw new Error("no rope");
     }
@@ -145,7 +139,7 @@ describe("FixedLines", () => {
   });
 
   it("finds where a device rides the rope as it lies, beside where the physics has it", () => {
-    const fixed = lines(moving, face(0.9));
+    const fixed = lines(RopeWorld.open(), face(0.9));
     const rope = fixed.rope("face");
     if (rope === null) {
       throw new Error("no rope");
@@ -161,7 +155,7 @@ describe("FixedLines", () => {
   });
 
   it("is drawn finely near the eye, coarsely further off, and not at all far away", () => {
-    const fixed = lines(RopeWorld.still(), face(0.9));
+    const fixed = lines(RopeWorld.open(), face(0.9));
     fixed.draw(new Vector3(0, 1.6, 0));
     const near = fixed.triangles;
     fixed.draw(new Vector3(0, 1.6, 60));

@@ -51,7 +51,7 @@ export class ClimberFigure {
   /** Where a rung goes through a closed hand, in metres in the hand's frame: out from its middle
    * to the palm's side, as far as the glove's palm and the rung's half-thickness, and down from
    * the wrist to the fingers' first joints (`ClimberBody`'s glove). */
-  private static readonly FIST = { palm: 0.038, down: 0.104 };
+  static readonly FIST = { palm: 0.038, down: 0.104 };
 
   readonly root = new Group();
   /** How many triangles the figure draws, near. */
@@ -65,6 +65,10 @@ export class ClimberFigure {
   /** The axe on the pack, which goes from it when it's in the hand (#344). */
   private readonly packAxe: SkinnedMesh | null;
   private readonly scratch = new Vector3();
+  /** Which of its own hands are hidden, the left and the right: for a glove on a tool or a
+   * device, and for the player's own glove (`OwnHands`). */
+  private readonly hidden: [boolean, boolean] = [false, false];
+  private readonly swapped: [boolean, boolean] = [false, false];
   private breathing = 0;
   private clock = 0;
   private packAt = Number.NaN;
@@ -186,9 +190,40 @@ export class ClimberFigure {
    * place, the scanned glove closed round a tool's shaft; or shown again. 0 the left, 1 the
    * right. */
   hideHand(side: 0 | 1, hidden: boolean): void {
+    this.hidden[side] = hidden;
+    this.shrink(side);
+  }
+
+  /** Whether a hand of the figure's own is hidden for a glove on a tool or a device. */
+  handHidden(side: 0 | 1): boolean {
+    return this.hidden[side];
+  }
+
+  /** A hand of the figure's own hidden for the player's own glove drawn in its place
+   * (`OwnHands`), or shown again; apart from `hideHand`'s. */
+  swapHand(side: 0 | 1, swapped: boolean): void {
+    this.swapped[side] = swapped;
+    this.shrink(side);
+  }
+
+  /** A hand's frame in the figure's own: its wrist, and the way it's turned, the fingers down its
+   * `-y` and the palm towards the body's middle along `x` as it hangs (the left's `+x`, the
+   * right's `-x`). 0 the left, 1 the right. Call after `pose`. */
+  handFrame(side: 0 | 1, into: Matrix4): Matrix4 {
+    const bone = side === 0 ? ClimberRig.BONES.handL : ClimberRig.BONES.handR;
+    const turn = this.rig.turns[bone];
+    const place = this.rig.places[bone];
+    if (turn === undefined || place === undefined) {
+      return into.identity();
+    }
+    return into.makeRotationFromQuaternion(turn).setPosition(place);
+  }
+
+  /** A hand of the figure's own shrunk into its wrist while another is drawn in its place. */
+  private shrink(side: 0 | 1): void {
     const { BONES } = ClimberRig;
     this.bones[side === 0 ? BONES.handL : BONES.handR]?.scale.setScalar(
-      hidden ? ClimberFigure.HIDDEN : 1,
+      this.hidden[side] || this.swapped[side] ? ClimberFigure.HIDDEN : 1,
     );
   }
 
