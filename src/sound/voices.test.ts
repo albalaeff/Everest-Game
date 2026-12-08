@@ -66,6 +66,18 @@ describe("The one way the game's sounds are played (#371)", () => {
     expect(playing(false).voices.loop("wind", true)).toBeNull();
   });
 
+  it("plays nothing, and changes no loop, mixed with a setting that isn't a number", () => {
+    const { voices, context } = playing();
+    const mix = { gain: 1, pan: 0, cutoff: 20000, rate: 1, echo: 0 };
+
+    expect(voices.play("clip", { ...mix, gain: Number.NaN })).toBe(false);
+    expect(voices.play("clip", { ...mix, rate: Number.POSITIVE_INFINITY })).toBe(false);
+    expect(voices.play("clip", { ...mix, after: Number.NaN })).toBe(false);
+    const loop = voices.loop("wind", true);
+    loop?.set(Number.NaN, 2500, 0, 1);
+    expect(context.nodes.some(({ gain }) => gain.target !== null)).toBe(false);
+  });
+
   it("starts a loop once, wide twice half a cycle apart, round its stretch, silent till set", () => {
     const { voices, context } = playing();
 

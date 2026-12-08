@@ -64,7 +64,7 @@ export class Voices implements Player {
 
   play(kind: TakeKind, mix: Mix): boolean {
     const out = this.sound.out;
-    if (out === null || mix.gain < Voices.QUIET) {
+    if (out === null || !Voices.playable(mix)) {
       return false;
     }
     const { sprite, takes } = TAKES[kind];
@@ -99,6 +99,12 @@ export class Voices implements Player {
     this.loops.set(kind, voice);
     this.counts.set(kind, 1);
     return voice;
+  }
+
+  /** Whether a take mixed so is heard: loud enough, and every setting a number Web Audio takes,
+   * since a frame that went wrong upstream mustn't stop the picture. */
+  private static playable({ gain, pan, cutoff, rate, echo, after = 0 }: Mix): boolean {
+    return [gain, pan, cutoff, rate, echo, after].every(Number.isFinite) && gain >= Voices.QUIET;
   }
 
   /** What a take goes into: its level, the low-pass if it takes anything off, its side, and
@@ -186,6 +192,9 @@ class LoopVoice implements Loop {
   }
 
   set(gain: number, cutoff: number, pan: number, smoothing: number): void {
+    if (![gain, cutoff, pan, smoothing].every(Number.isFinite)) {
+      return;
+    }
     const level = Math.max(gain, 0);
     const bright = Math.min(Math.max(cutoff, 40), 20000);
     const side = Math.min(Math.max(pan, -1), 1);
