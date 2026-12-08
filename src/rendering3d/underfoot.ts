@@ -62,7 +62,7 @@ export class Underfoot {
       return "ice";
     }
     const { x } = this.ground.terrain.point(along);
-    return this.shape.rubble(x, this.trail.aside(x) + side) > 1 ? "rock" : "snow";
+    return this.shape.rubble(x, this.trail.aside(x) + side) > 0.5 ? "rock" : "snow";
   }
 
   /** How far a boot sinks into the snow `along` the ground, `side` metres to the right of the

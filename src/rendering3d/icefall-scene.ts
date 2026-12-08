@@ -453,6 +453,12 @@ export class IcefallScene {
     return this.trail.heading(this.world.physics.climber(this.world.player).x);
   }
 
+  /** Turns the player's head up the route where they stand, level as it was tipped: where the
+   * god mode has just put them, on a trail that heads another way than where they came from. */
+  faceTheRoute(): void {
+    this.look.face(this.heading);
+  }
+
   /** The way the player's body faces along the route, 1 up it and −1 down: the way they look,
    * near enough, and the way a push forward walks. */
   get way(): 1 | -1 {

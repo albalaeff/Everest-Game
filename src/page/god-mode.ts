@@ -83,6 +83,8 @@ export class GodMode implements GodHooks {
   private undying = false;
   private deadFor = 0;
   private times = 1;
+  /** What hears where the player was put, in metres along the ground: the 3D picture's look. */
+  private put: (along: number) => void = () => undefined;
 
   constructor(
     private readonly game: SoloGame,
@@ -121,6 +123,13 @@ export class GodMode implements GodHooks {
     };
   }
 
+  /** Tells `listener` each time the player is put somewhere: the 3D picture turns their head up
+   * the route there, which winds (#366), so the push forward that follows walks along it and
+   * not off the trail's side. */
+  whenPut(listener: (along: number) => void): void {
+    this.put = listener;
+  }
+
   /**
    * Puts `who`, the player unless it says, on their feet at `where`: a place's id, or metres along
    * the ground. Under a ladder, they stand at its nearer end; on a step of ice, at its foot or its
@@ -141,6 +150,9 @@ export class GodMode implements GodHooks {
       sherpa.afresh();
     }
     this.game.save();
+    if (who === this.player) {
+      this.put(along);
+    }
     return along;
   }
 
