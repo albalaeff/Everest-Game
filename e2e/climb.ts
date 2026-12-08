@@ -157,6 +157,9 @@ declare global {
       hand(climber: string): { readonly device: string | null; readonly was: string | null };
       /** In 3D, turns the climber's head: `yaw` round from up the valley, `pitch` up (#311). */
       look?(yaw: number, pitch: number): void;
+      /** In 3D, how many takes of each kind of sound have played, and which loops started
+       * (#371). */
+      heard?(): Readonly<Record<string, number>>;
       god?: SeenGod;
       fly?: SeenFlight;
     };

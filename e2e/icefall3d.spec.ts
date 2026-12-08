@@ -140,6 +140,37 @@ test.describe("the Icefall in 3D", () => {
     expect(Number(await slope.getAttribute("data-steps"))).toBeGreaterThan(3);
   });
 
+  test("is heard from real recordings: the boots on the moraine's stones, then in the snow, the wind all round and the climber's own breath (#371)", async ({
+    page,
+  }) => {
+    await climbFrom(
+      page,
+      (climb) => {
+        savedPlayer(climb).along = 12;
+      },
+      "/?3d",
+    );
+    await expect
+      .poll(async () => Number((await drawn(page)).frames ?? 0), DRAWN)
+      .toBeGreaterThan(2);
+    const heard = (kinds: readonly string[]): Promise<number> =>
+      page.evaluate(
+        (asked) => {
+          const played = window.everest.heard?.() ?? {};
+          return asked.reduce((sum, kind) => sum + (played[kind] ?? 0), 0);
+        },
+        [...kinds],
+      );
+
+    // Sound starts on the player's first key, as browsers ask, and the walk is heard.
+    await page.keyboard.down("KeyW");
+    await expect.poll(() => heard(["rock"]), DRAWN).toBeGreaterThan(0);
+    await expect.poll(() => heard(["snow-cold", "snow-soft"]), DRAWN).toBeGreaterThan(0);
+    await page.keyboard.up("KeyW");
+    await expect.poll(() => heard(["wind"]), DRAWN).toBe(1);
+    await expect.poll(() => heard(["breath-in", "breath-out"]), DRAWN).toBeGreaterThan(0);
+  });
+
   test("goes into a camp's tent through its door in first person, sits in it under the tent's panel, opens the door for the stove, and comes out (#314)", async ({
     page,
   }) => {
