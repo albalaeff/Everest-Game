@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Hand } from "../simulation";
 import { ClimberBody } from "./climber-body";
+import type { Hold } from "./climber-gait";
 import { ClimberTools } from "./climber-tools";
 import type { Blade, StrikeSink, ToolBody, ToolPick, ToolsFrame } from "./climber-tools";
 import { GearModels } from "./gear-models";
@@ -17,10 +18,23 @@ import { ToolHands } from "./tool-hand";
 const STICK = new BoxGeometry(0.02, 0.5, 0.02).translate(0, 0.25, 0);
 const MATERIAL = new MeshBasicMaterial();
 
+/** A body's arm as the tests pose it: its shoulder, in the climber's frame, its wrist, the
+ * elbow the forearm runs from, a forearm's length straight below the wrist, and how far it
+ * reaches. */
+interface TestArm {
+  readonly shoulder: Vector3;
+  readonly wrist: Vector3;
+}
+
+const ARM = 0.56;
+const FOREARM = 0.26;
+const PALM = 0.085;
+
 /** The climber's frame, which the tools hang in, and their hands, a little in front of the
- * chest, wherever the tools are; the player's, held in the scanned gloves, with `own`; the ice
- * told of their picks with `ice`. Which of the figure's own hands are hidden, the left and the
- * right. */
+ * chest until they're posed: then each wrist as near where its tool wants it as an arm's length
+ * from its shoulder lets it (`reach`); the player's, held in the scanned gloves, with `own`; the
+ * ice told of their picks with `ice`. Which of the figure's own hands are hidden, the left and
+ * the right. */
 function climber(
   own = false,
   ice: StrikeSink | null = null,
@@ -28,7 +42,9 @@ function climber(
   readonly root: Group;
   readonly tools: ClimberTools;
   readonly body: ToolBody;
+  readonly arms: readonly [TestArm, TestArm];
   readonly hidden: [boolean, boolean];
+  readonly gloves: Readonly<Record<"axe" | "tool", ToolHands | null>>;
 } {
   const root = new Group();
   const hands = (grip: number): ToolHands | null =>
@@ -40,28 +56,53 @@ function climber(
           MATERIAL,
         )
       : null;
+  const gloves = {
+    axe: hands(ClimberTools.SHAPES.axe.grip),
+    tool: hands(ClimberTools.SHAPES.tool.grip),
+  };
   const tools = new ClimberTools(
     {
-      axe: { geometry: STICK, material: MATERIAL, hands: hands(ClimberTools.SHAPES.axe.grip) },
-      tool: { geometry: STICK, material: MATERIAL, hands: hands(ClimberTools.SHAPES.tool.grip) },
+      axe: { geometry: STICK, material: MATERIAL, hands: gloves.axe },
+      tool: { geometry: STICK, material: MATERIAL, hands: gloves.tool },
     },
     root,
     own,
     ice,
   );
   const hidden: [boolean, boolean] = [false, false];
+  const arms = [
+    { shoulder: new Vector3(-0.19, 1.43, 0.03), wrist: new Vector3(-0.25, 1.2, -0.12) },
+    { shoulder: new Vector3(0.19, 1.43, 0.03), wrist: new Vector3(0.25, 1.2, -0.12) },
+  ] as const;
   const body: ToolBody = {
     root,
-    hand: (side, into) => into.set(side === 0 ? -0.25 : 0.25, 1.2, -0.2),
+    // The fist a palm on from the wrist, the hand straight on from the forearm, which hangs.
+    hand: (side, into) =>
+      root.localToWorld(into.copy(arms[side].wrist).add(new Vector3(0, PALM, 0))),
     forearm: (side, elbow, wrist) => {
-      elbow.set(side === 0 ? -0.3 : 0.3, 1.1, 0);
-      wrist.set(side === 0 ? -0.25 : 0.25, 1.2, -0.12);
+      wrist.copy(arms[side].wrist);
+      elbow.copy(wrist).add(new Vector3(0, -FOREARM, 0));
     },
+    shoulder: (side, into) => into.copy(arms[side].shoulder),
     hideHand: (side, hide) => {
       hidden[side] = hide;
     },
   };
-  return { root, tools, body, hidden };
+  return { root, tools, body, arms, hidden, gloves };
+}
+
+/** Each wrist posed as near its hold as the arm reaches from its shoulder, as the figure's arm
+ * would be; one with no hold stays where it was. */
+function reach(arms: readonly [TestArm, TestArm], holds: readonly (Hold | null)[]): void {
+  for (const side of [0, 1] as const) {
+    const hold = holds[side];
+    const arm = arms[side];
+    if (hold === null || hold === undefined) {
+      continue;
+    }
+    const way = new Vector3(hold.x, hold.y, hold.z).sub(arm.shoulder);
+    arm.wrist.copy(arm.shoulder).addScaledVector(way, Math.min(way.length(), ARM) / way.length());
+  }
 }
 
 /** A pick of a hand's in the ice down the climber's middle, `y` metres up, the ice square to
@@ -123,17 +164,40 @@ function toolPoints(kind: "axe" | "tool"): Vector3[] {
   );
 }
 
-/** Runs the tools a second on, a frame at a time, with these picks in the ice. */
+/** Runs the tools a second on, a frame at a time, with these picks in the ice, the body's arms
+ * posed for them each frame. */
 function run(
-  { tools, body }: ReturnType<typeof climber>,
+  { tools, body, arms }: ReturnType<typeof climber>,
   picks: readonly ToolPick[],
   carried = 2,
 ): void {
   const frame: ToolsFrame = { picks, poor: false, carried, ready: true };
   for (let time = 0; time < 1; time += 1 / 60) {
-    tools.update(1 / 60, frame);
+    reach(arms, tools.update(1 / 60, frame));
     tools.place(body);
   }
+}
+
+/** How far the figure's wrist is posed from where the glove drawn on a tool has it, up the
+ * glove's forearm into its cuff: 0 where the hand is on the tool. */
+function gloveOff(
+  { root, gloves, arms }: ReturnType<typeof climber>,
+  kind: "axe" | "tool",
+  side: 0 | 1,
+): number {
+  const glove = gloves[kind]?.gloves[side];
+  const mesh = (root.children as Mesh[])[kind === "axe" ? 0 : 1];
+  if (glove === undefined || mesh === undefined || !mesh.visible) {
+    return 0;
+  }
+  const TUCK = 0.035;
+  const up = glove.forearm.clone().normalize().applyQuaternion(mesh.quaternion);
+  const wrist = glove.wrist
+    .clone()
+    .applyQuaternion(mesh.quaternion)
+    .add(mesh.position)
+    .addScaledVector(up, TUCK);
+  return wrist.distanceTo(arms[side].wrist);
 }
 
 /** Where each tool's pick's point is: the axe's, and the second tool's, in the climber's frame. */
@@ -323,6 +387,60 @@ describe("ClimberTools: the hands on the tools, and the ice they strike", () => 
 
     expect(gloved).toEqual([true, true]);
     expect(drawn.hidden).toEqual([false, false]);
+  });
+
+  it("takes the lower tool out of the ice into the hand once the body has climbed up past it out of the arm's reach, the glove never off the wrist", () => {
+    const drawn = climber(true);
+    const { root, tools, body, arms } = drawn;
+    // The axe in the right hung from at about the head, the second tool in the left lower down.
+    const hold = { plane: { x: 10, y: 1.9 }, height: 1.9, hand: "right" as const };
+    const lower = { plane: { x: 10, y: 1.4 }, height: 1.4, hand: "left" as const };
+    const picks = (rise: number): ToolPick[] =>
+      [hold, lower].map(({ plane, height, hand }) => ({
+        ...pick(hand, height),
+        plane,
+        at: new Vector3(0, height - rise, -0.34),
+      }));
+    run(drawn, picks(0));
+    const lowerAt = points(drawn)[1]?.clone() ?? new Vector3();
+    const worst = [0, 0];
+    // Up the ice at a climber's pace, half a metre, till the axe's pick is at the shoulder.
+    for (let frame = 0; frame <= 150; frame += 1) {
+      const rise = Math.min(frame / 60, 1.43) * 0.35;
+      root.position.y = rise;
+      root.updateMatrixWorld();
+      reach(
+        arms,
+        tools.update(1 / 60, { picks: picks(rise), poor: false, carried: 2, ready: true }),
+      );
+      tools.place(body);
+      for (const [side, kind] of [
+        [0, "tool"],
+        [1, "axe"],
+      ] as const) {
+        worst[side] = Math.max(worst[side] ?? 0, gloveOff(drawn, kind, side));
+      }
+    }
+    const [axe, tool] = points(drawn);
+
+    expect(worst[0]).toBeLessThanOrEqual(0.02 + 1e-6);
+    expect(worst[1]).toBeLessThanOrEqual(0.02 + 1e-6);
+    // The axe still in its pick; the second tool out of its own, in the hand.
+    expect(axe?.y).toBeCloseTo(1.9 - 0.5, 2);
+    expect(root.localToWorld(tool?.clone() ?? new Vector3()).distanceTo(lowerAt)).toBeGreaterThan(
+      0.2,
+    );
+  });
+
+  it("brings a tool the arm can't reach in its pick as far as the hand, and leaves one above the shoulder in the ice", () => {
+    const drawn = climber(true);
+    // Hung from a pick above a stretched arm's reach.
+    run(drawn, [pick("right", 2.45)]);
+    const [axe] = points(drawn);
+
+    expect(gloveOff(drawn, "axe", 1)).toBeLessThanOrEqual(0.02 + 1e-6);
+    expect(axe?.y).toBeGreaterThan(2.2);
+    expect(axe?.y).toBeLessThan(2.45);
   });
 
   it("brings the player's wrist to where the glove's is on the tool, the elbow down its forearm", () => {

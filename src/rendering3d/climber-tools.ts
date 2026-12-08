@@ -4,6 +4,7 @@ import type { BufferGeometry, Group, Material, Object3D } from "three";
 import type { Point } from "../physics";
 import type { Hand } from "../simulation";
 import type { Hold } from "./climber-gait";
+import { ClimberRig } from "./climber-rig";
 import { HandTool } from "./hand-tools";
 import type { ToolKind, ToolPose, ToolShape } from "./hand-tools";
 import { SunShadows } from "./sun-shadows";
@@ -58,12 +59,14 @@ export interface ToolsFrame {
 }
 
 /** Where the body the tools are on holds them: the point a hand closes on, in the world; where
- * each forearm is, in the body's own frame, its elbow and its wrist; and a hand of its own hidden
- * while the scanned glove is drawn on the tool in its place. 0 the left, 1 the right. */
+ * each forearm is, in the body's own frame, its elbow and its wrist, and each shoulder the arm
+ * reaches from; and a hand of its own hidden while the scanned glove is drawn on the tool in its
+ * place. 0 the left, 1 the right. */
 export interface ToolBody {
   readonly root: Object3D;
   hand(side: 0 | 1, into: Vector3): Vector3;
   forearm(side: 0 | 1, elbow: Vector3, wrist: Vector3): void;
+  shoulder(side: 0 | 1, into: Vector3): Vector3;
   hideHand(side: 0 | 1, hidden: boolean): void;
 }
 
@@ -83,8 +86,11 @@ interface Gloved {
  * tools in them, or a tool in the ice where its pick is. The player's own hands, a hand's breadth
  * from their eyes, are the scanned glove closed round each shaft (`ToolHands`), the figure's own
  * hidden: the wrist goes where the glove's is, the elbow the way its forearm goes. Another
- * climber's hands are the figure's own, the shaft through the fist. A pick that strikes the ice,
- * or comes out of it, is told to the picture's ice (`StrikeSink`).
+ * climber's hands are the figure's own, the shaft through the fist. A hand stays on its tool:
+ * a pick the body has climbed past, below the shoulder and out of the arm's reach, as the lower
+ * tool is stepping up or both are pulling over a lip, is taken out of the ice into the hand, and
+ * a tool the hand can't reach where it is comes with the hand (#373). A pick that strikes the
+ * ice, or comes out of it, is told to the picture's ice (`StrikeSink`).
  */
 export class ClimberTools {
   /** The tools' shapes, in their own frames: the Grivel axe off the pack, and the technical
@@ -110,6 +116,12 @@ export class ClimberTools {
   /** How far up the glove's forearm the figure's own forearm ends, into the glove's cuff, so the
    * arm runs on into the hand, in metres. */
   private static readonly TUCK = 0.035;
+  /** How far an arm reaches from its shoulder to its wrist, a little short of straight, in
+   * metres: the figure's bones (`ClimberRig`). */
+  private static readonly ARM = (ClimberRig.UPPER_ARM + ClimberRig.FOREARM) * 0.99;
+  /** How far a hand is let be drawn off the tool it holds, the figure's wrist from the glove's or
+   * its fist from the grip, in metres, before the tool comes with it: less than the cuff hides. */
+  private static readonly OFF_THE_HAND = 0.02;
   /** How far to the side of a climber's middle each hand's pick goes in, in metres, unless the
    * player looked elsewhere; how far each hand reaches, out to its own side and across to the
    * other's; and how far apart, to the side, two picks at about one height stay, the tools' heads
@@ -135,6 +147,10 @@ export class ClimberTools {
   private readonly elbows = [new Vector3(), new Vector3()] as const;
   private readonly wrists = [new Vector3(), new Vector3()] as const;
   private readonly ways = [new Vector3(), new Vector3()] as const;
+  /** Each shoulder as the figure was last posed, the left's and the right's, and whether it has
+   * been. */
+  private readonly shoulders = [new Vector3(), new Vector3()] as const;
+  private posed = false;
   /** The body whose hands were last hidden, to show them again when the tools are put away. */
   private body: ToolBody | null = null;
   private readonly where = new Vector3();
@@ -278,6 +294,11 @@ export class ClimberTools {
         }
         this.parent.localToWorld(this.inWorld[kind].copy(at));
         this.intoWorld[kind].copy(into).transformDirection(this.parent.matrixWorld);
+        if (same && this.outOfReach(kind, held)) {
+          // Climbed up past it, as past the lower tool or over a lip onto both: out of the ice.
+          this.leftBehind(kind);
+          held.release();
+        }
       } else if (was !== null) {
         this.leftBehind(kind);
         held.release();
@@ -347,9 +368,11 @@ export class ClimberTools {
     this.body = body;
     for (const side of [0, 1] as const) {
       body.forearm(side, this.elbows[side], this.wrists[side]);
+      body.shoulder(side, this.shoulders[side]);
       const way = this.ways[side].copy(this.wrists[side]).sub(this.elbows[side]);
       way.multiplyScalar(way.lengthSq() > 1e-8 ? 1 / way.length() : 0);
     }
+    this.posed = true;
     const hidden: [boolean, boolean] = [false, false];
     for (const kind of ["axe", "tool"] as const) {
       const mesh = this.meshes[kind];
@@ -374,7 +397,14 @@ export class ClimberTools {
         off.copy(this.wrists[side]).sub(this.wanted[kind]);
         hidden[side] = true;
       }
-      const at = off.multiplyScalar(1 - held.pinned).add(grip);
+      // In the ice it stays at its pick, unless the arm can't reach it there: then it comes with
+      // the hand as far as it must, as a pick does that's being pulled out.
+      const apart = off.length();
+      const follow = Math.max(
+        1 - held.pinned,
+        apart > ClimberTools.OFF_THE_HAND ? 1 - ClimberTools.OFF_THE_HAND / apart : 0,
+      );
+      const at = off.multiplyScalar(follow).add(grip);
       // The tool's own frame: its spike's point back down the shaft from the grip.
       mesh.position.set(0, -ClimberTools.SHAPES[kind].grip, 0).applyQuaternion(turn).add(at);
       mesh.quaternion.copy(turn);
@@ -450,6 +480,18 @@ export class ClimberTools {
     }
     wanted.copy(grip).addScaledVector(way, -ClimberTools.PALM);
     return { x: wanted.x, y: wanted.y, z: wanted.z, share };
+  }
+
+  /** Whether a tool settled in the ice is out of its hand's reach below the shoulder, as the hand
+   * last reached for it: the body has climbed up past its pick. One above the shoulder they hang
+   * from, however far they stretch for it. */
+  private outOfReach(kind: ToolKind, held: HandTool): boolean {
+    if (!this.posed || held.where !== "ice" || held.moving) {
+      return false;
+    }
+    const shoulder = this.shoulders[held.side < 0 ? 0 : 1];
+    const wanted = this.wanted[kind];
+    return wanted.y < shoulder.y && wanted.distanceTo(shoulder) >= ClimberTools.ARM;
   }
 
   /** A tool's pick is coming out of the ice where it was last seen in it, which stays where it

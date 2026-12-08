@@ -23,6 +23,7 @@ import { GarmentMaterial } from "./garment-material";
 import { GarmentModels } from "./garment-models";
 import { GearModels } from "./gear-models";
 import { GlacierGround } from "./glacier-ground";
+import type { DrawnGround } from "./glacier-ground";
 import { GlacierShape } from "./glacier-shape";
 import { GlowMaterial } from "./glow-material";
 import { GroundMaterial } from "./ground-material";
@@ -147,8 +148,10 @@ export class IcefallScene {
   private readonly seenGround = new Vector3();
   private readonly ray = new Vector3();
   private readonly gaze = new Vector3();
-  /** The glacier's shape, once the level is built: how high its ground is. */
+  /** The glacier's shape, once the level is built: how high its ground is; and that ground as
+   * it's drawn, which is what the flying camera keeps over where it's cut. */
   private shape: GlacierShape | null = null;
+  private drawn: DrawnGround | null = null;
   /** Where the player's body was turned when the camera took off, and whether it flew last
    * frame. */
   private bodyYaw = 0;
@@ -800,9 +803,11 @@ export class IcefallScene {
     return weather?.turn ?? { from: hazards.weather, to: hazards.weather, share: 1 };
   }
 
-  /** How high the ground is under a point of the world: none before the level is built. */
+  /** How high the ground is under a point of the world: as it's drawn where it's cut into
+   * meshes, the shape's own past them (the far walls'); none before the level is built. */
   private groundAt(x: number, z: number): number {
-    return this.shape?.heightAt(x, z) ?? Number.NEGATIVE_INFINITY;
+    const drawn = this.drawn?.heightAt(x, z) ?? Number.NEGATIVE_INFINITY;
+    return Number.isFinite(drawn) ? drawn : (this.shape?.heightAt(x, z) ?? drawn);
   }
 
   /** The ground the flying camera looks at, for the wide shadows to be drawn round: where its
@@ -901,9 +906,11 @@ export class IcefallScene {
       IcefallScene.LEVEL_SEED,
       this.quality.name !== "low",
     );
-    const free = new FreeFooting(this.trail, shape, seracs.seracs, pitch.pads);
-    this.footing.ready(free);
     const ground = new GlacierGround(shape, material, new SkyShare(seracs.seracs));
+    this.drawn = ground.drawn;
+    // Off the trail a body stands on the ground as it's drawn, so the eyes never go under it.
+    const free = new FreeFooting(this.trail, ground.drawn, seracs.seracs, pitch.pads);
+    this.footing.ready(free);
     const walls = new ValleyWalls(
       shape,
       this.light,
