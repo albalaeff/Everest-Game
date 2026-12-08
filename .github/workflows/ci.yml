@@ -110,6 +110,37 @@ jobs:
       - name: Scan the history
         run: gitleaks git --redact --verbose --no-banner
 
+  dependabot:
+    # Every Dependabot PR (.github/dependabot.yml) merges itself once the rest has passed, by
+    # squash as anyone's (#382). main has no rule that makes a merge wait for CI, so this job,
+    # which needs the checks, is what waits. A merge by the workflow's own token starts no run,
+    # so the job then starts main's, which publishes it. That token may not change a workflow,
+    # so a PR that bumps the actions in .github/workflows waits for a person to merge it.
+    needs: [checks, secrets]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge, and publish main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          if grep -q '^\.github/workflows/' <<< "$files"; then
+            echo "::notice::It changes a workflow, which this job's token may not: a person merges it."
+            exit 0
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" \
+            -f merge_method=squash -f sha="$HEAD" -f commit_title="$TITLE (#$PR)"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   preview:
     # Every merge into main goes on GitHub Pages once the rest has passed, with its room
     # server on Cloudflare first (docs/production.md → The game). Run by hand on main, it

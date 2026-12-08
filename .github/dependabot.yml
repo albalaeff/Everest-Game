@@ -3,7 +3,8 @@
 # updates (README → Repository settings), a PR as soon as an advisory has a fix. A new release
 # waits a week before it's offered (`cooldown`), so a hijacked release taken down within days never
 # reaches a lock file; a security fix doesn't wait. An update no group takes, such as a new major
-# version of a tool, comes in a PR of its own.
+# version of a tool, comes in a PR of its own. Each PR merges itself once CI is green (ci.yml →
+# dependabot), so a group is what one red PR holds up.
 version: 2
 
 updates:
@@ -18,7 +19,7 @@ updates:
       default-days: 7
     groups:
       # three.js and its types move together, in a PR of their own: a release of three changes
-      # its API and can change the picture, so it's checked in the game, not merged with the tools.
+      # its API, and one the game isn't ready for holds up nothing else.
       three:
         patterns: ["three", "@types/three"]
       # What ships to players (`dependencies`).
@@ -53,6 +54,7 @@ updates:
     groups:
       scripts:
         patterns: ["*"]
+        update-types: [minor, patch]
       scripts-security:
         applies-to: security-updates
         patterns: ["*"]

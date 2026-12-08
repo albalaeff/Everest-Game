@@ -375,7 +375,9 @@ CI also scans for what mustn't be in the repository:
   for each group, the game's tools, what ships to players, three.js alone, the scripts' Python
   and the workflows' actions, of releases a week old at least; and, as soon as an advisory has
   a fix, a PR with every fix for it (Repository settings below). Its PRs are others' to
-  `status`, so no agent takes them up: merge one like any PR, by squash, once CI is green.
+  `status`, so no agent takes them up: CI's job `dependabot` merges each once the rest has
+  passed, and starts main's run, which publishes it. One that bumps the workflows' actions waits
+  for a person: the workflow's own token may not change a workflow.
 
 ### When CI fails
 
