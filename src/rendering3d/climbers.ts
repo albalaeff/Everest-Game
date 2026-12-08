@@ -69,11 +69,12 @@ interface Drawn {
   readonly stood: Vector3;
   /** Their body as it falls, from when they come off their feet until they're on them again,
    * or as it lies where it came to rest (#375), and the devices it's tied to; how hard it tries,
-   * 0 to 1; how long it has lain on something, in seconds; how far its hands have gone to the
-   * rope it hangs on, 0 to 1. */
+   * 0 to 1; how long they've been off their feet, and how long it has lain on something, in
+   * seconds; how far its hands have gone to the rope it hangs on, 0 to 1. */
   readonly body: FallingBody;
   readonly ties: FallTies;
   strength: number;
+  off: number;
   lain: number;
   grab: number;
   /** Getting up from a fall: how the body lay, and how far up they've come, in seconds. */
@@ -151,8 +152,8 @@ export class Climbers {
    * the physics has the climber's feet; how hard it tries, thrown out falling, sat in the harness
    * hanging, lying hurt, and how fast that changes, a second; how long it lies on something
    * before it lets go, in seconds; how fast a body comes off what it stood on at the most, in
-   * m/s; how slow it must swing for the hands to go to the rope, in m/s, and how long they take
-   * to; and how long getting up takes, in seconds. */
+   * m/s; how long a climber hanging on their rope takes to reach for it, in seconds, and how
+   * long the hands take to get there; and how long getting up takes, in seconds. */
   private static readonly FALL = {
     leash: 1.2,
     over: 0.45,
@@ -162,8 +163,8 @@ export class Climbers {
     trying: 2,
     lies: 0.35,
     fastest: 8,
-    still: 2.5,
-    grabbing: 0.6,
+    reacts: 0.25,
+    grabbing: 0.4,
     rising: 0.8,
   };
   /** How a body comes off what it stood on, its feet and its head kicked, in m/s: off a ladder
@@ -278,6 +279,7 @@ export class Climbers {
         body: new FallingBody(),
         ties: new FallTies(),
         strength: 0,
+        off: 0,
         lain: 0,
         grab: 0,
         rising: null,
@@ -636,9 +638,10 @@ export class Climbers {
           ? ["limp", FALL.hurt]
           : ["flail", FALL.flail];
     drawn.strength += (wanted - drawn.strength) * Math.min(seconds * FALL.trying, 1);
-    // Hanging on the rope, alive, and swinging no faster than a hand can catch it, the hands go to
-    // the cowstails' devices, and hold on, the body upright under them.
-    const reaching = view.hanging && !view.dead && body.speed < FALL.still;
+    // Hanging on the rope, alive, the hands go to the cowstails' devices as soon as the climber
+    // can reach for them, and hold on, the body upright under them.
+    drawn.off += seconds;
+    const reaching = view.hanging && !view.dead && drawn.off > FALL.reacts;
     drawn.grab = Climbers.toward(drawn.grab, reaching ? 1 : 0, seconds / FALL.grabbing);
     body.middle(this.middle);
     this.fallGround.around(this.middle);
@@ -727,7 +730,8 @@ export class Climbers {
       }
     }
     body.start(points, { speed, ...this.kick(drawn, view, speed) });
-    drawn.ties.loose();
+    drawn.ties.loose(body.point(FallingBody.AT.belay, this.scratch));
+    drawn.off = 0;
     drawn.strength = view.dead ? 0 : FALL.flail;
     drawn.lain = 0;
     drawn.grab = 0;

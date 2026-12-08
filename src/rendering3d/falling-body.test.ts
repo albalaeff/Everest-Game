@@ -276,6 +276,12 @@ describe("FallingBody", () => {
     expect(ties.follow([null, null], 1 / 60)).toHaveLength(0);
     device.at.set(5, 0, 0);
     expect(ties.follow([null, device], 1 / 60)[0]?.at.x).toBe(5);
+    // A fall that begins with the rope further off than the cowstail reaches is tied to where the
+    // cowstail reaches towards it, and pulled after it from there.
+    ties.loose(new Vector3(5, 2, 0));
+    expect(
+      ties.follow([null, device], 1 / 60)[0]?.at.distanceTo(new Vector3(5, 1.4, 0)),
+    ).toBeLessThan(1e-9);
   });
 
   it("bends a knee only forward, however it tumbles", () => {

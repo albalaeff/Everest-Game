@@ -42,11 +42,20 @@ export class FallTies {
   private readonly on: [boolean, boolean] = [false, false];
   private readonly tied: FallAnchor[] = [];
   private readonly off = new Vector3();
+  /** Where the belay loop was as the body was let go of the devices, if it was. */
+  private readonly belay = new Vector3();
+  private fromBelay = false;
 
-  /** Lets go of the devices: in the next frame, the body is tied to each where it is. */
-  loose(): void {
+  /** Lets go of the devices: in the next frame, the body is tied to each where it is, or, given
+   * where the belay loop is, as near it as that device's cowstail reaches, so a device the rope
+   * holds further off pulls the body there over a moment rather than throwing it. */
+  loose(belay: Vector3 | null = null): void {
     this.on[0] = false;
     this.on[1] = false;
+    this.fromBelay = belay !== null;
+    if (belay !== null) {
+      this.belay.copy(belay);
+    }
   }
 
   /** A frame, `seconds` after the last: what the body is tied to, each side's device, or none. */
@@ -64,12 +73,17 @@ export class FallTies {
         const off = this.off.subVectors(device.at, at);
         const away = off.length();
         at.add(away > most ? off.multiplyScalar(most / away) : off);
+      } else if (this.fromBelay) {
+        const off = this.off.subVectors(device.at, this.belay);
+        at.copy(this.belay).add(off.clampLength(0, device.reach));
+        this.on[side] = true;
       } else {
         at.copy(device.at);
         this.on[side] = true;
       }
       this.tied.push({ at, reach: device.reach });
     }
+    this.fromBelay = false;
     return this.tied;
   }
 }
@@ -886,7 +900,8 @@ export class FallingBody {
       return;
     }
     const { AT, GRIP } = FallingBody;
-    const reach = GRIP.free + (GRIP.held - GRIP.free) * grip;
+    // The hands close in on the devices fast at first, as a hand goes for what it grabs.
+    const reach = GRIP.free + (GRIP.held - GRIP.free) * Math.sqrt(grip);
     const [left, right] = AT.wrists.map((index) => this.masses[index]);
     if (left !== undefined) {
       this.tie(left, first.at, reach, GRIP.give, seconds);
