@@ -5,6 +5,7 @@ import type { Pair, Point } from "../physics";
 import { FixedLines } from "./fixed-lines";
 import type { LinedSlope } from "./fixed-lines";
 import { RopeWorld } from "./rope-world";
+import { IcefallForTests } from "./testing/icefall";
 import type { SoftRope } from "./soft-rope";
 import { Trail } from "./trail";
 
@@ -89,6 +90,23 @@ function sharpest(rope: SoftRope, from = 1, to = rope.count - 1): number {
   return most;
 }
 
+/** How much further from an anchor its point furthest past it is than the rope between them
+ * reaches, in metres: none for a rope that's whole. */
+function beyond(rope: SoftRope, from: Vector3, to: Vector3): number {
+  let most = 0;
+  const at = new Vector3();
+  for (let index = 0; index < rope.count; index += 1) {
+    at.set(
+      rope.points[3 * index] ?? 0,
+      rope.points[3 * index + 1] ?? 0,
+      rope.points[3 * index + 2] ?? 0,
+    );
+    const param = index * rope.spacing;
+    most = Math.max(most, at.distanceTo(from) - param, at.distanceTo(to) - (rope.length - param));
+  }
+  return most;
+}
+
 describe("FixedLines", () => {
   it("lays a rope longer than the physics' chain slack on the snow, in lazy curves, not kinks", () => {
     const rope = lines(RopeWorld.open(), flat(0.8)).rope("flat");
@@ -152,6 +170,46 @@ describe("FixedLines", () => {
     // Moved on a little from where it was, it looks no further than near there.
     const near = fixed.along("face", { x: 2.6, y: 0 }, param);
     expect(Math.abs(near - param)).toBeLessThan(0.5);
+  });
+
+  it("lays every line of the route whole, and keeps it whole as a hand pulls it about (#391)", () => {
+    const icefall = new IcefallForTests();
+    const world = RopeWorld.open();
+    const fixed = new FixedLines(icefall.physics, icefall.trail, world, material, material);
+    const calm = new Vector3(1, 0, 0);
+    for (const id of icefall.physics.ropes) {
+      const rope = fixed.rope(id);
+      const from = fixed.anchor(id, 0);
+      const to = fixed.anchor(id, 1);
+      if (rope === null || from === null || to === null) {
+        throw new Error(`no rope ${id}`);
+      }
+      // As it settled before the climb: every point within the rope's reach of both anchors.
+      expect(beyond(rope, from, to), id).toBeLessThan(0.02);
+      // A hand takes it a quarter, half and three quarters along, pulls it up and about, and lets
+      // it go: up the walls too, where it lies at the foot under the lip.
+      let worst = 0;
+      for (const share of [0.25, 0.5, 0.75]) {
+        const param = rope.length * share;
+        const start = rope.point(param, new Vector3());
+        for (let frame = 0; frame < 40; frame += 1) {
+          const t = frame / 40;
+          const wanted = new Vector3(0.6 * Math.sin(3 * t), 0.5 * t, 0.4 * Math.sin(5 * t));
+          rope.hold(param, wanted.add(start), new Vector3());
+          world.step(1 / 60, calm, 0);
+          worst = Math.max(worst, beyond(rope, from, to));
+        }
+        for (let frame = 0; frame < 20; frame += 1) {
+          world.step(1 / 60, calm, 0);
+          worst = Math.max(worst, beyond(rope, from, to));
+        }
+      }
+      // A little long while the hand pulls it straight round a lip from where it lies, at most:
+      // never metres, nor flung across the glacier.
+      expect(worst, id).toBeLessThan(0.5);
+      expect(beyond(rope, from, to), id).toBeLessThan(0.02);
+      expect(rope.mends, id).toBe(0);
+    }
   });
 
   it("is drawn finely near the eye, coarsely further off, and not at all far away", () => {

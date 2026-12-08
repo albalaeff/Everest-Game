@@ -37,11 +37,13 @@ export class RopeGround {
   private readonly outU: Float64Array;
   private readonly outV: Float64Array;
   /** Its lips: the corners where it turns down, more than a little, over an edge, up the route
-   * and up, and the way out of each, between its two pieces'. */
+   * and up, and the way out of each, between its two pieces'; and the ways out of the piece
+   * before it and the piece after it, the faces whose ice meets there. */
   private readonly lipU: Float64Array;
   private readonly lipV: Float64Array;
   private readonly lipOutU: Float64Array;
   private readonly lipOutV: Float64Array;
+  private readonly lipFaces: Float64Array;
 
   /** How sharply the ground must turn down at a corner for it to be a lip: the sine of the
    * turn. */
@@ -79,12 +81,17 @@ export class RopeGround {
     this.lipV = new Float64Array(lips.map((index) => this.vs[index] ?? 0));
     this.lipOutU = new Float64Array(lips.length);
     this.lipOutV = new Float64Array(lips.length);
+    this.lipFaces = new Float64Array(lips.length * 4);
     for (const [at, index] of lips.entries()) {
       const u = (this.outU[index - 1] ?? 0) + (this.outU[index] ?? 0);
       const v = (this.outV[index - 1] ?? 0) + (this.outV[index] ?? 0);
       const length = Math.hypot(u, v) || 1;
       this.lipOutU[at] = u / length;
       this.lipOutV[at] = v / length;
+      this.lipFaces[4 * at] = this.outU[index - 1] ?? 0;
+      this.lipFaces[4 * at + 1] = this.outV[index - 1] ?? 1;
+      this.lipFaces[4 * at + 2] = this.outU[index] ?? 0;
+      this.lipFaces[4 * at + 3] = this.outV[index] ?? 1;
     }
   }
 
@@ -146,9 +153,16 @@ export class RopeGround {
    * comes nearest it, and which way from the edge the piece goes round it: towards where it would
    * have gone, if it clears the ice, so a piece only grazing the edge goes round it no further than
    * it would have; or out of the edge, between its two sides, if it cuts into the ice.
+   *
+   * The ice under an edge is what's behind both its faces, the one up to it and the one on from
+   * it: a piece lying on the snow at the foot of a face, or hanging in front of it, is outside it,
+   * however far under the edge it is (#391). And a piece cuts into the ice under an edge no deeper
+   * than it's long: a piece in the ice further from the edge than that, at the foot of the face or
+   * behind it, is the ground's to push out (`above`), and bent round an edge metres away its
+   * length would go there and back, flinging the rope across the glacier.
    */
   lip(ay: number, az: number, by: number, bz: number, radius: number, touch: LipTouch): boolean {
-    const { lipU, lipV, lipOutU, lipOutV } = this;
+    const { lipU, lipV, lipOutU, lipOutV, lipFaces } = this;
     const au = -az;
     const bu = -bz;
     const du = bu - au;
@@ -184,7 +198,13 @@ export class RopeGround {
       const wayU = lipOutU[at] ?? 0;
       const wayV = lipOutV[at] ?? 1;
       const far = Math.hypot(offU, offV);
-      const outside = offU * wayU + offV * wayV > 0;
+      const f = 4 * at;
+      const outside =
+        offU * (lipFaces[f] ?? 0) + offV * (lipFaces[f + 1] ?? 1) > 0 ||
+        offU * (lipFaces[f + 2] ?? 0) + offV * (lipFaces[f + 3] ?? 1) > 0;
+      if (!outside && far * far > long) {
+        continue;
+      }
       const lift = outside ? radius - far : radius + far;
       if (lift <= touch.lift) {
         continue;
