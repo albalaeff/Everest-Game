@@ -295,67 +295,167 @@ export class TextureBaker {
     }
   `;
 
-  /** The scars a pick leaves in a face of ice, four to the texture, each its own: two where a
-   * pick bit soundly, above, and two where it bit poorly into brittle ice, below. Each is the
-   * slot the pick's blade cut, upright, with the ice crushed white round it; the cracks running
-   * out from it, wandering and branching, a few more and longer where it bit poorly, and there
-   * the rim of the plate of ice it broke off round most of it, the plate frosted inside. The
-   * cracks in red, the crushed ice in green, how far out from the slot a point is in blue, which a
-   * crack grows out to, and the slot and the shadowed sides of the cracks in alpha. Each fades out
-   * before its quarter's edge. */
-  static readonly SCARS = /* glsl */ `
-    float scarHash(float n) { return fract(sin(n) * 43758.5453); }
-    /** One crack from the slot's middle, at a point \`r\` out and turned \`angle\`: how much the
-     * point is on it, and on its shadowed side. */
-    vec2 scarCrack(float r, float angle, float base, float reach, float wide, float seed) {
+  /**
+   * What picks and front points do to a face of ice (#344, #372), eight to the texture, four
+   * across and two up, each its own: above, three craters a pick leaves where it bit soundly,
+   * and the two slots a boot's front points leave; below, three bowls a pick leaves where it bit
+   * poorly and a plate of ice broke off round it, and another boot's slots. A crater is the slot
+   * the blade cut, upright and deepest, the ice crushed white round it and spalled off in
+   * shallow scoops, their edges white with fractures, and the cracks running out from it,
+   * wandering and branching. A plate's bowl is shallow and glassy, rippled round where the pick
+   * struck a little off its middle, its rim a crisp white step, cracks running on out of it. The
+   * depth in red, from the face's surface at 0 to the bottom of the slot at 1; how white the ice
+   * is, crushed or fractured, in green; the cracks in blue; and how far out from where it was
+   * struck a point is in alpha, which a crack grows out to. Each fades out before its cell's edge.
+   */
+  static readonly CRATERS = /* glsl */ `
+    float craterHash(float n) { return fract(sin(n) * 43758.5453); }
+    /** One crack from the middle, at a point \`r\` out and turned \`angle\`: how much the point
+     * is on it, between \`from\` and \`reach\` out. */
+    float craterCrack(float r, float angle, float base, float from, float reach, float wide, float seed) {
       float wander = (lumps(vec2(r * 5.0 + seed * 5.3, seed * 3.1), 64.0) - 0.5) * 0.55;
       float along = base + wander / max(r, 0.12) * 0.22;
       float off = atan(sin(angle - along), cos(angle - along)) * r;
-      float width = mix(wide, 0.0035, clamp(r / reach, 0.0, 1.0));
-      float out_ = (1.0 - smoothstep(reach * 0.8, reach, r)) * smoothstep(0.06, 0.12, r);
-      float on = (1.0 - smoothstep(width * 0.45, width, abs(off))) * out_;
-      float shade = (1.0 - smoothstep(width, width * 2.6, off)) * step(0.0, off) * out_;
-      return vec2(on, shade);
+      float width = mix(wide, 0.003, clamp((r - from) / max(reach - from, 0.01), 0.0, 1.0));
+      float out_ = (1.0 - smoothstep(reach * 0.8, reach, r)) * smoothstep(from, from + 0.05, r);
+      return (1.0 - smoothstep(width * 0.45, width, abs(off))) * out_;
     }
-    vec4 scar(vec2 p, float seed, float poor) {
+    /** Cracks out from the middle, \`count\` of them, each from \`from\` out to a reach between
+     * \`near\` and \`far\`, with a branch off each partway. */
+    float craterCracks(vec2 p, float seed, float count, float from, float near, float far, float wide) {
       float r = length(p);
       float angle = atan(p.y, p.x);
-      float slot = (1.0 - smoothstep(0.026, 0.042, abs(p.x))) * (1.0 - smoothstep(0.15, 0.2, abs(p.y)));
-      float rough = (lumps(vec2(angle * 2.2 + seed * 7.0, seed), 64.0) - 0.5) * 0.16;
-      float edge = 0.19 + 0.11 * poor + rough;
-      float halo = 1.0 - smoothstep(edge * 0.6, edge, length(p * vec2(1.35, 0.8)));
       float crack = 0.0;
-      float shade = 0.0;
-      float count = poor > 0.5 ? 11.0 : 7.0;
-      for (int k = 0; k < 11; k++) {
+      for (int k = 0; k < 9; k++) {
         float fk = float(k);
         if (fk >= count) { break; }
-        float base = 6.2831853 * (fk + 0.7 * scarHash(seed * 13.1 + fk * 7.7)) / count;
-        float reach = mix(0.42, 0.92, scarHash(seed * 3.7 + fk * 1.31)) * (0.86 + 0.14 * poor);
-        vec2 one = scarCrack(r, angle, base, reach, 0.017, seed + fk);
-        // A branch off it partway out, shorter, turned off to one side.
-        float from = reach * mix(0.3, 0.55, scarHash(seed * 5.9 + fk * 2.3));
-        float turn = (scarHash(seed * 9.1 + fk) - 0.5) * 1.3;
-        vec2 branch = scarCrack(r, angle, base + turn * from / max(r, from), reach * 0.8, 0.008, seed + fk + 0.5)
-          * smoothstep(from, from + 0.04, r);
-        crack = max(crack, max(one.x, branch.x * 0.8));
-        shade = max(shade, max(one.y, branch.y * 0.8));
+        float base = 6.2831853 * (fk + 0.7 * craterHash(seed * 13.1 + fk * 7.7)) / count;
+        float reach = mix(near, far, craterHash(seed * 3.7 + fk * 1.31));
+        float one = craterCrack(r, angle, base, from, reach, wide, seed + fk);
+        float start = mix(from + 0.1, reach * 0.6, craterHash(seed * 5.9 + fk * 2.3));
+        float turn = (craterHash(seed * 9.1 + fk) - 0.5) * 1.3;
+        float branch = craterCrack(r, angle, base + turn * start / max(r, start), start, reach * 0.8,
+          wide * 0.5, seed + fk + 0.5) * smoothstep(start, start + 0.04, r);
+        crack = max(crack, max(one, branch * 0.8));
       }
-      if (poor > 0.5) {
-        // The plate's rim, round most of it, a gap where it held; the plate frosted inside.
-        float rim = 0.62 + (lumps(vec2(angle * 1.5 + seed, seed * 2.0), 64.0) - 0.5) * 0.18;
-        float gap = smoothstep(0.08, 0.16, fract(angle / 6.2831853 + seed * 0.37));
-        crack = max(crack, (1.0 - smoothstep(0.006, 0.016, abs(r - rim))) * gap);
-        shade = max(shade, (1.0 - smoothstep(0.0, 0.03, r - rim)) * step(rim, r) * gap * 0.8);
-        halo = max(halo, 0.3 * (1.0 - smoothstep(rim - 0.08, rim, r)));
+      return crack;
+    }
+    /** Lumps round a circle, \`way\` the way out from its middle, a length of 1, \`many\` of
+     * them round it: the same all the way round, with no seam where the angle turns over. */
+    float craterRound(vec2 way, float many, float seed) {
+      return lumps(way * many * 0.16 + vec2(seed * 5.3, seed * 2.9), 64.0);
+    }
+    /** A flake of ice spalled off, about an ellipse round \`c\` with \`radii\`, turned \`turn\`,
+     * its outline ragged, \`h\` deep: how deep it is at \`p\`, a shallow shell with a sharp edge,
+     * and how near \`p\` is to that edge, the step the flake broke off along. */
+    vec2 craterScoop(vec2 p, vec2 c, vec2 radii, float turn, float h, float seed) {
+      vec2 d = p - c;
+      float cs = cos(turn); float sn = sin(turn);
+      vec2 q = vec2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y) / radii;
+      float r = length(q) * (1.0 + (craterRound(q / max(length(q), 1e-4), 9.0, seed) - 0.5) * 0.35);
+      float inside = 1.0 - smoothstep(0.92, 1.0, r);
+      float depth = h * pow(max(1.0 - r * r, 0.0), 0.35) * inside;
+      float edge = (1.0 - smoothstep(0.0, 0.05, abs(r - 0.95))) * smoothstep(0.3, 0.6, h * 3.0);
+      return vec2(depth, edge);
+    }
+    /** Where a pick bit soundly: its slot, deepest, the ice knocked in round it, a few flakes
+     * spalled off beside it, most above, where the shaft levered, the ice round it starred
+     * white, whitest by the slot, and the cracks. */
+    vec4 craterStrike(vec2 p, float seed) {
+      float r = length(p);
+      vec2 way = p / max(r, 1e-4);
+      float slot = (1.0 - smoothstep(0.026, 0.046, abs(p.x)))
+        * (1.0 - smoothstep(0.16, 0.24, abs(p.y + 0.02)));
+      float depth = slot * (0.85 + 0.15 * (1.0 - smoothstep(0.0, 0.2, abs(p.y + 0.02))));
+      float funnel = 0.24 * pow(max(1.0 - length(p * vec2(1.4, 0.8)) / 0.22, 0.0), 1.5);
+      depth = max(depth, funnel);
+      float edges = 0.0;
+      float floors = 0.0;
+      float count = 1.0 + floor(craterHash(seed * 1.3) * 2.99);
+      for (int k = 0; k < 4; k++) {
+        float fk = float(k);
+        if (fk >= count) { break; }
+        float a = 1.5708 + (craterHash(seed * 3.1 + fk * 1.7) - 0.5) * 4.4 + fk * 2.1;
+        float off = mix(0.06, 0.18, craterHash(seed * 5.3 + fk * 2.9));
+        vec2 radii = vec2(mix(0.08, 0.2, craterHash(seed * 7.1 + fk)),
+          mix(0.06, 0.13, craterHash(seed * 9.7 + fk * 3.3)));
+        vec2 scoop = craterScoop(p, vec2(cos(a), sin(a)) * off, radii,
+          a + (craterHash(seed * 4.1 + fk) - 0.5) * 1.2, mix(0.1, 0.28, craterHash(seed * 11.3 + fk * 0.7)),
+          seed + fk * 7.0);
+        depth = max(depth, scoop.x);
+        edges = max(edges, scoop.y);
+        floors = max(floors, smoothstep(0.0, 0.03, scoop.x));
       }
-      float border = 1.0 - smoothstep(0.86, 0.98, max(abs(p.x), abs(p.y)));
-      return vec4(crack, halo, clamp(r, 0.0, 1.0), max(slot, shade * 0.45)) * vec4(border, border, 1.0, border);
+      // Starred white round it, ragged, whitest by the slot, and fine feathers of white out of it.
+      float ragged = (craterRound(way, 6.0, seed) - 0.5) * 0.2 + (craterRound(way, 18.0, seed + 3.0) - 0.5) * 0.08;
+      float reach = mix(0.32, 0.46, craterHash(seed * 2.7)) + ragged;
+      float far = length(p * vec2(1.1, 0.85));
+      float starred = 1.0 - smoothstep(reach * 0.45, reach, far);
+      float feathers = smoothstep(0.58, 0.82, craterRound(way, 40.0, seed + 9.0))
+        * (1.0 - smoothstep(reach * 0.6, reach * 1.35, far)) * smoothstep(0.05, 0.12, far);
+      float grains = lumps(p * 38.0 + seed * 17.0, 64.0);
+      depth = max(depth - starred * grains * 0.03, 0.0);
+      float crack = craterCracks(p, seed, 7.0, 0.12, 0.42, 0.92, 0.014);
+      float white = starred * (0.8 + 0.2 * grains) * (1.0 - 0.3 * smoothstep(0.08, reach, far));
+      // The flakes' floors are fresh ice, clear: only their edges are white.
+      white = max(white * (1.0 - 0.75 * floors), max(edges * 0.8, feathers * 0.6));
+      white = max(white, 1.0 - smoothstep(0.05, 0.11, length(p * vec2(1.6, 0.7))));
+      return vec4(depth, white, crack, clamp(r, 0.0, 1.0));
+    }
+    /** Where a pick bit poorly: the bowl a plate of ice left as it broke off way where it was
+     * struck, glassy, rippled faintly way the blow and streaked out from it, its rim a crisp
+     * white step; the pick's slot, the ice crushed white round it, and cracks running on out of
+     * the rim. */
+    vec4 craterPlate(vec2 p, float seed) {
+      vec2 hit = (vec2(craterHash(seed * 2.1), craterHash(seed * 4.3)) - 0.5) * 0.22;
+      vec2 from = p - hit;
+      float out_ = length(from);
+      vec2 way = from / max(out_, 1e-4);
+      float outline = 0.6 + (craterRound(way, 5.0, seed) - 0.5) * 0.28
+        + (craterRound(way, 16.0, seed + 1.7) - 0.5) * 0.08;
+      float r = out_ / outline;
+      float inside = 1.0 - smoothstep(0.97, 1.0, r);
+      float bowl = 0.3 * pow(max(1.0 - r * r, 0.0), 0.4);
+      float wobble = (craterRound(way, 7.0, seed + 4.0) - 0.5) * 2.5;
+      float ripples = 0.018 * sin(r * 21.0 + wobble + seed * 2.0) * (1.0 - r);
+      float hackles = (craterRound(way, 30.0, seed + 6.0) - 0.5) * 0.04 * smoothstep(0.15, 0.6, r);
+      float depth = (bowl + ripples + hackles + 0.1) * inside;
+      float slot = (1.0 - smoothstep(0.022, 0.04, abs(from.x)))
+        * (1.0 - smoothstep(0.08, 0.12, abs(from.y)));
+      depth = max(depth, slot);
+      float rim = (1.0 - smoothstep(0.0, 0.035, abs(r - 0.985))) * smoothstep(0.5, 0.9, r)
+        * (0.5 + 0.5 * smoothstep(0.3, 0.7, craterRound(way, 12.0, seed + 2.0)));
+      float milky = smoothstep(0.55, 0.85, lumps(p * 6.0 + seed * 3.0, 64.0)) * 0.25 * inside;
+      float crushed = 1.0 - smoothstep(0.05, 0.13, length(from * vec2(1.3, 0.8)));
+      float white = max(max(rim * 0.9, milky), crushed);
+      float crack = craterCracks(from, seed, 6.0, outline * 0.9, outline * 1.15, outline * 1.6, 0.012);
+      return vec4(depth, white, max(crack * (1.0 - inside * 0.8), rim * 0.4), clamp(out_, 0.0, 1.0));
+    }
+    /** A boot's front points kicked in: two slots side by side, the ice crushed way each, and a
+     * crack or two off them. */
+    vec4 craterKick(vec2 p, float seed) {
+      float depth = 0.0;
+      float white = 0.0;
+      for (int k = 0; k < 2; k++) {
+        vec2 at = p - vec2(k == 0 ? -0.5 : 0.5, (craterHash(seed + float(k)) - 0.5) * 0.12);
+        float slot = (1.0 - smoothstep(0.07, 0.12, abs(at.x)))
+          * (1.0 - smoothstep(0.22, 0.32, abs(at.y)));
+        depth = max(depth, slot * (0.8 + 0.2 * (1.0 - smoothstep(0.0, 0.3, abs(at.y)))));
+        float rough = (craterRound(at / max(length(at), 1e-4), 5.0, seed + float(k)) - 0.5) * 0.1;
+        white = max(white, 1.0 - smoothstep(0.16 + rough, 0.3 + rough, length(at * vec2(1.0, 0.6))));
+      }
+      float crack = craterCracks(p, seed, 4.0, 0.35, 0.6, 0.9, 0.02);
+      return vec4(depth, white * 0.9, crack, clamp(length(p) * 0.8, 0.0, 1.0));
     }
     vec4 pattern(vec2 uv) {
-      vec2 quarter = floor(uv * 2.0);
-      vec2 p = fract(uv * 2.0) * 2.0 - 1.0;
-      return scar(p, quarter.x + quarter.y * 2.0 + 1.0, 1.0 - quarter.y);
+      vec2 cell = floor(uv * vec2(4.0, 2.0));
+      vec2 p = fract(uv * vec2(4.0, 2.0)) * 2.0 - 1.0;
+      float seed = cell.x + cell.y * 4.0 + 1.0;
+      vec4 mark = cell.x > 2.5
+        ? craterKick(p, seed)
+        : cell.y > 0.5 ? craterStrike(p, seed) : craterPlate(p, seed);
+      float border = 1.0 - smoothstep(0.84, 0.97, max(abs(p.x), abs(p.y)));
+      return mark * vec4(border, border, border, 1.0);
     }
   `;
   /** High cloud: the thin streaks of ice that cross a clear Himalayan sky in red, drawn out
@@ -460,9 +560,9 @@ export class TextureBaker {
 
   constructor(private readonly renderer: WebGLRenderer) {}
 
-  /** A pattern drawn into a texture `size` pixels square, which repeats. */
-  bake(pattern: string, size = 1024): Texture {
-    const target = new WebGLRenderTarget(size, size, {
+  /** A pattern drawn into a texture `size` pixels across and `high` up, which repeats. */
+  bake(pattern: string, size = 1024, high = size): Texture {
+    const target = new WebGLRenderTarget(size, high, {
       generateMipmaps: true,
       minFilter: LinearMipmapLinearFilter,
       magFilter: LinearFilter,

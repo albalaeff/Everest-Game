@@ -197,6 +197,29 @@ describe("a climber's steps, made from how far they've gone", () => {
     expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.06);
   });
 
+  it("hangs back low on straight arms from the tools at rest, and stands up to the ice, the hips in and the trunk upright, as far as it's told: to swing or to step up (#372)", () => {
+    const hanging = ClimberGait.onIce(0);
+    const halfway = ClimberGait.onIce(0.5);
+    const up = ClimberGait.onIce(1);
+    const told = new ClimberGait().step({
+      metres: 0,
+      seconds: FRAME,
+      mode: "ice",
+      ground: FLAT,
+      standing: 1,
+    });
+
+    expect(hanging.hips.y).toBeLessThan(up.hips.y - 0.15);
+    expect(hanging.hips.z).toBeGreaterThan(up.hips.z + 0.1);
+    expect(hanging.lean).toBeLessThan(up.lean);
+    expect(hanging.knees).toBeGreaterThan(up.knees);
+    expect(halfway.hips.y).toBeGreaterThan(hanging.hips.y);
+    expect(halfway.hips.y).toBeLessThan(up.hips.y);
+    expect(ClimberGait.onIce(2)).toEqual(up);
+    expect(told.hips.y).toBeCloseTo(up.hips.y, 6);
+    expect(told.lean).toBeCloseTo(up.lean, 6);
+  });
+
   it("gives a hand to what it holds, and swings the other", () => {
     const gait = new ClimberGait();
     const hold = { x: 0.4, y: 1.1, z: -0.4 };

@@ -285,19 +285,16 @@ export class ClimberGait {
       z: -0.3,
     });
     // Up on the front points while the feet go up, or a tool is swung; hanging back otherwise.
-    const { hang, up } = ClimberGait.ON_ICE;
-    const raised = Math.min(Math.max(Math.max(standing, pace), 0), 1);
-    const eased = raised * raised * (3 - 2 * raised);
-    const between = (from: number, to: number): number => from + (to - from) * eased;
-    const wide = between(hang.knees, up.knees);
+    const body = ClimberGait.onIce(Math.max(standing, pace));
+    const wide = body.knees;
     const knee = (foot: 0 | 1): Reach => ({
       x: (foot === 0 ? -1 : 1) * wide,
       y: 0,
       z: -Math.sqrt(1 - wide * wide),
     });
     return {
-      hips: { x: 0, y: between(hang.hips.y, up.hips.y) - dip, z: between(hang.hips.z, up.hips.z) },
-      lean: between(hang.lean, up.lean),
+      hips: { ...body.hips, y: body.hips.y - dip },
+      lean: body.lean,
       twist: 0,
       ankles: [ankle(0), ankle(1)],
       toes: [toe(0), toe(1)],
@@ -305,6 +302,25 @@ export class ClimberGait {
       knees: [knee(0), knee(1)],
       phase,
       pace,
+    };
+  }
+
+  /** How a climber on a face of ice holds their body (#372), `raised` from hanging back on
+   * straight arms, 0, to up on their front points, 1, eased between the two: where the hips are,
+   * how far the trunk leans, and how far out to the side the knees go. */
+  static onIce(raised: number): {
+    readonly hips: Reach;
+    readonly lean: number;
+    readonly knees: number;
+  } {
+    const { hang, up } = ClimberGait.ON_ICE;
+    const share = Math.min(Math.max(raised, 0), 1);
+    const eased = share * share * (3 - 2 * share);
+    const between = (from: number, to: number): number => from + (to - from) * eased;
+    return {
+      hips: { x: 0, y: between(hang.hips.y, up.hips.y), z: between(hang.hips.z, up.hips.z) },
+      lean: between(hang.lean, up.lean),
+      knees: between(hang.knees, up.knees),
     };
   }
 

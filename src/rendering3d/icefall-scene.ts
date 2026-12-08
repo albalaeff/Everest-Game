@@ -188,6 +188,8 @@ export class IcefallScene {
   /** The way from the ears to a boot put down, and the way to their right. */
   private readonly toStep = new Vector3();
   private readonly rightEar = new Vector3();
+  /** Where a boot kicked its front points into a face, the middle of its sole (#372). */
+  private readonly sole = new Vector3();
   /** The camps' tents (#314), where they stand, and the player's way in and out of them. */
   private camps: Camps | null = null;
   private pitch: TentPitch | null = null;
@@ -237,7 +239,7 @@ export class IcefallScene {
     this.camera.rotation.order = "YXZ";
     this.sharpness = new Sharpness(quality.name);
     this.form = new TentForm(world.tentSizes);
-    const still = host.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const still = host.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)");
     this.kick = new StrikeKick(still?.matches ?? false);
   }
 
@@ -814,6 +816,10 @@ export class IcefallScene {
     for (const footfall of climbers.footfalls) {
       const printed = footprints?.press(footfall, ears) ?? false;
       kicked?.kick(footfall, ears);
+      if (footfall.footing === "face") {
+        const { x, y, z } = footfall.at;
+        this.strikes?.kickedIn(this.sole.set(x, y, z), footfall.heading);
+      }
       const { at, footing, sink, own, pace, foot } = footfall;
       const to = this.toStep.set(at.x, at.y, at.z).sub(ears);
       const distance = to.length();
@@ -1006,10 +1012,11 @@ export class IcefallScene {
       axe: { ...looks.axe, hands: held("axe") },
       tool: { ...looks.tool, hands: held("tool") },
     };
-    // The scars, chips and powder the picks knock off the ice.
+    // The craters, plates, chips and powder the picks knock off the ice, and the boots' front
+    // points (#372).
     this.strikes = new IceStrikes(
       this.light,
-      baker.bake(TextureBaker.SCARS, 512),
+      baker.bake(TextureBaker.CRATERS, 1024, 512),
       ground.group,
       new KitMaterial(this.light, 0.9, 60),
       this.kick,

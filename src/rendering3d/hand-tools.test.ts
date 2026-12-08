@@ -147,6 +147,33 @@ describe("HandTool", () => {
     expect(placed(held, SHAPE.tip.x, SHAPE.tip.y).y).toBeCloseTo(2.3, 6);
   });
 
+  it("has the climber up on their front points for its swing: rising as it's drawn back, all the way as it strikes, sinking back as it bites, and none at rest (#372)", () => {
+    const tool = inHand();
+    const resting = tool.swinging;
+    tool.swingTo(PICK);
+    const through: number[] = [];
+    let struckAt = -1;
+    for (let frame = 0; frame < 60; frame += 1) {
+      tool.advance(1 / 60);
+      tool.pose(WALL, pose());
+      through.push(tool.swinging);
+      if (tool.hit && struckAt < 0) {
+        struckAt = frame;
+      }
+    }
+
+    expect(resting).toBe(0);
+    expect(struckAt).toBeGreaterThan(0);
+    // Up all the way by the strike, from nothing, never jumping.
+    expect(through[struckAt]).toBeGreaterThan(0.9);
+    expect(through[0]).toBeLessThan(0.3);
+    for (let frame = 1; frame < through.length; frame += 1) {
+      expect(Math.abs((through[frame] ?? 0) - (through[frame - 1] ?? 0))).toBeLessThan(0.25);
+    }
+    // Back down once the pick has bitten and settled.
+    expect(tool.swinging).toBe(0);
+  });
+
   it("comes out of the pick it's in, there, not at the next: lifted and rocked about its point, backing out", () => {
     const tool = inHand();
     tool.swingTo(PICK);
