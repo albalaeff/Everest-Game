@@ -1,0 +1,34 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Everest (Godot test)"
+config/description="Stage 0 of moving Everest to Godot (#393): the Icefall from Base Camp to the big crevasse, with a benchmark."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "C#", "Mobile")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
+[dotnet]
+
+project/assembly_name="Everest"
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/driver.windows="vulkan"
+textures/vram_compression/import_etc2_astc=false
+textures/vram_compression/import_s3tc_bptc=true
