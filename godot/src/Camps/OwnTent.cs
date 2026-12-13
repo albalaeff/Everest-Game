@@ -103,8 +103,9 @@ internal sealed partial class OwnTent : Node3D
         {
             Name = "Lantern",
             Position = Vector(tent.LanternOwn) + new Vector3(0, -0.06f, 0),
-            LightColor = new Color(1f, 0.84f, 0.6f),
-            LightEnergy = 0.16f,
+            // Godot takes a light's colour as sRGB: today's lantern's, in linear light.
+            LightColor = new Color(1f, 0.84f, 0.6f).LinearToSrgb(),
+            LightEnergy = 0.22f,
             OmniRange = 3.6f,
             OmniAttenuation = 2f,
             ShadowEnabled = false,

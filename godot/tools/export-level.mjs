@@ -1,8 +1,9 @@
 // Exports today's 3D Icefall from the three.js game into the Godot test (#393): the valley's walls
-// and the far mountains, the ladders, anchors, ropes and tents, as glTF binaries in godot/level/,
+// and the far mountains, the ladders, anchors and ropes, as glTF binaries in godot/level/,
 // with the route's line, the light by the hour and the benchmark's places as JSON beside them. Both
 // engines then draw the same place. The glacier's ground and its towers are no longer exported:
-// Godot makes them from the C# core when the level loads (#452, src/World/Glacier.cs).
+// Godot makes them from the C# core when the level loads (#452, src/World/Glacier.cs), and the
+// camps' tents and their kit too (#454, src/Camps/Camps.cs).
 //
 // Run from the repository's root, with the game's dev server up (`npx vite --port 5173`):
 //   node godot/tools/export-level.mjs [http://localhost:5173]
@@ -88,9 +89,6 @@ await page.evaluate((routeTo) => {
     }
     if (name === "RopeMaterial") {
       return "ropes";
-    }
-    if (name === "FlyMaterial") {
-      return "tents";
     }
     return null;
   };
@@ -231,9 +229,14 @@ await page.evaluate((routeTo) => {
       if (!object.isMesh || object.isSkinnedMesh) {
         return;
       }
-      // A climber's gear goes with the climbers, which come later.
+      // A climber's gear goes with the climbers, which come later; the camps are Godot's own.
       for (let up = object.parent; up; up = up.parent) {
-        if (up === scene.climbers?.group || up === scene.held?.group || up === scene.mark?.group) {
+        if (
+          up === scene.climbers?.group ||
+          up === scene.held?.group ||
+          up === scene.mark?.group ||
+          up === scene.camps?.group
+        ) {
           return;
         }
       }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Climbers;
 
+using Everest.Core.Level;
+
 namespace Everest.Core.Camps;
 
 /// <summary>A stretch of a tent's surface by its bounds: from <c>Along</c> to <c>AlongTo</c> metres
@@ -247,7 +249,7 @@ public sealed class TentCloth
         var dz = bz - az;
         var lengthSquared = dx * dx + dz * dz;
         var share = lengthSquared < 1e-12 ? 0 : Math.Min(Math.Max(((x - ax) * dx + (z - az) * dz) / lengthSquared, 0), 1);
-        return TentForm.Hypot(x - (ax + dx * share), z - (az + dz * share));
+        return V8.Hypot(x - (ax + dx * share), z - (az + dz * share));
     }
 
     /// <summary>How far the fly sags in at a point: nothing on a pole or at the ground where it's
@@ -294,7 +296,7 @@ public sealed class TentCloth
         {
             foreach (var on in pole)
             {
-                nearest = Math.Min(nearest, TentForm.Hypot(on.X - point.X, on.Y - point.Y, on.Z - point.Z));
+                nearest = Math.Min(nearest, V8.Hypot(on.X - point.X, on.Y - point.Y, on.Z - point.Z));
             }
         }
         var crest = _form.Crest(at.Along);

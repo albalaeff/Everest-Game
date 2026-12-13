@@ -244,7 +244,7 @@ public sealed class TentForm : ITentFloor
         var a = ahead - behind;
         var b = right - left;
         var cross = new V3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
-        var size = Hypot(cross.X, cross.Y, cross.Z);
+        var size = V8.Hypot(cross.X, cross.Y, cross.Z);
         if (size < 1e-9)
         {
             return new V3(0, 1, 0);
@@ -276,36 +276,5 @@ public sealed class TentForm : ITentFloor
         }
         points.Add(Corner(corners.Count - 1));
         return [.. points];
-    }
-
-    /// <summary>JavaScript's <c>Math.hypot</c> as V8 works it: scaled by the largest, summed with
-    /// compensation, so the digits match today's game's.</summary>
-    internal static double Hypot(params double[] values)
-    {
-        var max = 0.0;
-        foreach (var value in values)
-        {
-            var abs = Math.Abs(value);
-            if (double.IsInfinity(abs))
-            {
-                return double.PositiveInfinity;
-            }
-            max = Math.Max(max, abs);
-        }
-        if (max == 0)
-        {
-            return 0;
-        }
-        var sum = 0.0;
-        var compensation = 0.0;
-        foreach (var value in values)
-        {
-            var scaled = value / max;
-            var summand = scaled * scaled - compensation;
-            var preliminary = sum + summand;
-            compensation = preliminary - sum - summand;
-            sum = preliminary;
-        }
-        return Math.Sqrt(sum) * max;
     }
 }

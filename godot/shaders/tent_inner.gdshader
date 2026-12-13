@@ -1,10 +1,11 @@
 // A tent's inner tent, its door and its floor (#454, today's FlyMaterial under the fly): it hangs
 // under the fly, which the sky doesn't reach through; outside it's lit by what comes through the
 // fly from all round above and by the sun through the fly; inside by the sun and the sky through
-// both, gold, the sun where its shadows say it's on the tent. The poles' shadows lie across it
+// both, gold. It takes no shadows: the light on its inside comes through its own cloth, which the
+// sun's shadow map would take for a shadow. The poles' shadows lie across it
 // sharp, its bathtub floor's grey comes up its walls, and a lantern hung inside lights it.
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque;
+render_mode cull_disabled, depth_draw_opaque, shadows_disabled;
 
 #include "res://shaders/tent.gdshaderinc"
 

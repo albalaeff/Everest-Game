@@ -6,6 +6,7 @@ using Everest.Content;
 using Everest.Core;
 using Everest.Core.Camps;
 using Everest.Core.Climbers;
+using Everest.Core.Level;
 using Everest.World;
 using Godot;
 
@@ -29,8 +30,11 @@ public sealed partial class Camps : Node3D, ITentPassage
     /// out for itself.</summary>
     public const uint FlyLayer = 1u << 18;
 
-    /// <summary>How fine the other teams' tents are cut: they're seen from afar.</summary>
-    private static readonly Fineness FarCut = new(26, 14);
+    /// <summary>How fine the other teams' tents are cut: finer than today's, for their doors' edges
+    /// to stay sharp from the trail through Base Camp.</summary>
+    private static readonly Fineness FarCut = new(44, 22);
+    /// <summary>How much finer than today's Base Camp's own dome is cut, beside the trail.</summary>
+    private const int DomeFiner = 3;
     /// <summary>How through a far tent's fly and a dome's the light is.</summary>
     private const float FarThrough = 0.3f;
 
@@ -83,6 +87,11 @@ public sealed partial class Camps : Node3D, ITentPassage
     public override void _Process(double delta)
     {
         _daylight ??= GetNodeOrNull<Daylight>("../Daylight");
+        // The camps stand where the level pitches them, once it's laid out.
+        if (_site is null && GetNodeOrNull<Level>("../Level") is { Icefall: { } icefall })
+        {
+            Build(CampSite.Of(icefall.Pitch, icefall.Ground.Drawn.HeightAt));
+        }
         if (_own.Count == 0 && !Made())
         {
             return;
@@ -93,9 +102,7 @@ public sealed partial class Camps : Node3D, ITentPassage
         var sunHeight = hour.Sun[1];
         var lamps = TentLight.Lamps(sunHeight);
         var day = TentLight.Daylight(sunHeight);
-        var sun = V(hour.LightColor);
-        var sky = V(hour.Sky);
-        var bounce = V(hour.Bounce);
+        var (sun, sky, bounce) = SceneLight(hour);
         var shelter = TentLight.Shelter(sun, sky, hour.LightDirection[1]);
         var kit = _watch.Watch(seconds, _in, _passing, lamps);
         var at = _passing?.Tent;
@@ -146,6 +153,7 @@ public sealed partial class Camps : Node3D, ITentPassage
         BigDome Dome,
         Geometry? DomeCloth,
         Geometry? DomeTrim,
+        IReadOnlyList<Stone> DomeStones,
         Geometry FarDome,
         (int Colour, Geometry Fly)[] FarFlies);
 
@@ -161,20 +169,23 @@ public sealed partial class Camps : Node3D, ITentPassage
             .ToArray();
         var dome = new BigDome(sizes.Dome.Width, sizes.Dome.Height);
         Geometry? domeCloth = null, domeTrim = null;
+        IReadOnlyList<Stone> domeStones = [];
         if (site.Dome is { } stood)
         {
-            var world = Stood.World(stood.At, stood.Heading);
-            domeCloth = dome.Cloth();
-            domeTrim = dome.Trim((x, z) =>
+            var world = TentFrame.World(stood.At, stood.Heading);
+            double Ground(double x, double z)
             {
                 var point = world.Point(new V3(x, 0, z));
                 return site.Ground(point.X, point.Z) - stood.At.Y;
-            });
+            }
+            domeCloth = dome.Cloth(finer: DomeFiner);
+            domeTrim = dome.Trim(Ground, drawStones);
+            domeStones = drawStones ? [] : dome.Stones(Ground);
         }
         var flies = site.Far.Where(far => !far.Big).Select(far => far.Colour).Distinct()
             .Select(colour => (colour, cloth.Fly(FarCut, false, colour)))
             .ToArray();
-        return new Built(form, cloth, cloth.PoleShadeOf(), own, dome, domeCloth, domeTrim, dome.Cloth(), flies);
+        return new Built(form, cloth, cloth.PoleShadeOf(), own, dome, domeCloth, domeTrim, domeStones, dome.Cloth(), flies);
     }
 
     private void Draw(Built made)
@@ -193,10 +204,15 @@ public sealed partial class Camps : Node3D, ITentPassage
             triangles += tent.Triangles.Outside;
         }
         triangles += made.Own.Select(own => own.Tent.Triangles.Inside + own.Kit.Triangles).DefaultIfEmpty(0).Max();
-        triangles += Rocks(made.Own.Select(own => own.Tent).ToArray());
+        var stones = made.Own.Select(own => (own.Tent.World, own.Tent.Pitched.Heading, own.Tent.Stones)).ToList();
+        if (_site!.Dome is { } dome)
+        {
+            stones.Add((TentFrame.World(dome.At, dome.Heading), dome.Heading, made.DomeStones));
+        }
+        triangles += Rocks(stones);
         if (_site!.Dome is { } stood && made.DomeCloth is { } cloth && made.DomeTrim is { } trim)
         {
-            var placed = new Node3D { Name = "Dome", Transform = OwnTent.Placed(Stood.World(stood.At, stood.Heading)) };
+            var placed = new Node3D { Name = "Dome", Transform = OwnTent.Placed(TentFrame.World(stood.At, stood.Heading)) };
             AddChild(placed);
             var fly = Fly(FarThrough, made.Dome.Lamp, byOwn: true, each: false, creases);
             placed.AddChild(new MeshInstance3D { Name = "Cloth", Mesh = CampMeshes.Cloth(cloth), MaterialOverride = fly });
@@ -233,7 +249,7 @@ public sealed partial class Camps : Node3D, ITentPassage
             };
             for (var at = 0; at < tents.Length; at++)
             {
-                many.SetInstanceTransform(at, OwnTent.Placed(Stood.World(tents[at].At, tents[at].Heading)));
+                many.SetInstanceTransform(at, OwnTent.Placed(TentFrame.World(tents[at].At, tents[at].Heading)));
                 many.SetInstanceCustomData(at, new Color(tents[at].Lit ? 1 : 0, 0, 0, 0));
             }
             var lamp = big ? made.Dome.Lamp : new V3(0, 0.6, -2);
@@ -248,9 +264,10 @@ public sealed partial class Camps : Node3D, ITentPassage
         return triangles;
     }
 
-    /// <summary>The stones by Base Camp's tents from photographs, each rock's model drawn as many
-    /// times as the stones it stands for, sat a little into the ground: how many triangles.</summary>
-    private int Rocks(CampTent[] tents)
+    /// <summary>The stones by Base Camp's tents and its dome from photographs, each rock's model
+    /// drawn as many times as the stones it stands for, sat a little into the ground: how many
+    /// triangles.</summary>
+    private int Rocks(IReadOnlyList<(Affine World, double Heading, IReadOnlyList<Stone> Stones)> tents)
     {
         var models = CampModels.Rocks.Select(rock => CampModels.Load(rock.File, rock.Tint, rock.Grey)).Where(model => model is not null).Select(model => model!).ToArray();
         if (models.Length == 0)
@@ -258,7 +275,7 @@ public sealed partial class Camps : Node3D, ITentPassage
             return 0;
         }
         var placed = models.Select(_ => new List<Transform3D>()).ToArray();
-        for (var index = 0; index < tents.Length; index++)
+        for (var index = 0; index < tents.Count; index++)
         {
             var tent = tents[index];
             for (var count = 0; count < tent.Stones.Count; count++)
@@ -270,7 +287,7 @@ public sealed partial class Camps : Node3D, ITentPassage
                 var scale = (float)size / longest;
                 var world = tent.World.Point(at);
                 var lift = (model.Bottom - model.Size.Y * 0.18f) * scale;
-                var basis = new Basis(Vector3.Up, (float)(turn + tent.Pitched.Heading)).Scaled(new Vector3(scale, scale * 0.9f, scale));
+                var basis = new Basis(Vector3.Up, (float)(turn + tent.Heading)).Scaled(new Vector3(scale, scale * 0.9f, scale));
                 placed[which].Add(new Transform3D(basis, Vector(world) + new Vector3(0, lift, 0)) * model.Own);
             }
         }
@@ -330,7 +347,27 @@ public sealed partial class Camps : Node3D, ITentPassage
         },
     };
 
+    /// <summary>The scene's light as the weather has it now (#450): the sun's as it reaches the
+    /// ground through the cloud, the sky's from all round, and the snow's thrown back; the clear
+    /// day's by the hour where there's no sky yet.</summary>
+    private (V3 Sun, V3 Sky, V3 Bounce) SceneLight(LightTable.Hour hour)
+    {
+        if (_daylight?.Air?.Sky?.SkyMaterial is not ShaderMaterial sky)
+        {
+            return (V(hour.LightColor), V(hour.Sky), V(hour.Bounce));
+        }
+        var light = _daylight.Sun;
+        var colour = light.LightColor.SrgbToLinear();
+        var energy = light.Visible ? light.LightEnergy : 0;
+        return (
+            new V3(colour.R * energy, colour.G * energy, colour.B * energy),
+            V(sky.GetShaderParameter("sky_light").AsVector3()),
+            V(sky.GetShaderParameter("bounce").AsVector3()));
+    }
+
     private static V3 V(double[] rgb) => new(rgb[0], rgb[1], rgb[2]);
+
+    private static V3 V(Vector3 rgb) => new(rgb.X, rgb.Y, rgb.Z);
 
     private static Vector3 Vector(V3 at) => OwnTent.Vector(at);
 }

@@ -69,7 +69,7 @@ kept 14 days.
   float: run it again, as its first lines say, when the TS generator changes. It takes 1.5 s at
   load; the game is built optimised however it's built, as the generator takes 8 s unoptimised.
 - **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
-  meshes as glTF by kind (mountains, kit, ropes, tents) and the light by the hour.
+  meshes as glTF by kind (mountains, kit, ropes) and the light by the hour.
   The route's line, where the feet go every quarter metre from Base Camp to Camp 1
   (`level/route.json`), is the C# core's own since Stage 2 (#451): its ground and ladders bent
   into the world by the trail (`src/Core/Level/IcefallRoute.cs`), on today's game's line to a
@@ -122,6 +122,18 @@ kept 14 days.
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
   `shaders/glove`). Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
   ones, the garments and the gloves: on the laptop that was most of what they cost.
+- **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
+  the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
+  `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
+  stakes, the stones on Base Camp's rubble (scanned rocks, `camps/rocks/`) and what's inside: the
+  inner tent, the mats, the stove, the lantern, the boots and the pack (`TentKit`,
+  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, a mesh for each
+  colour drawn many times. The flies let the light through as cloth does (`shaders/tent_fly`):
+  the sun's side glows through to the inside, the inside is lit only by what comes through, and
+  at night a lit tent glows round its lantern. The flies cast no sun shadow (render layer 19);
+  the inner tent casts the tent's. `Camps` is the way into a tent and out (`ITentPassage`, called
+  by the climb each frame, `TentWay`), opens the door, lights the stove and the lantern
+  (`TentWatch`), and says how far the eyes open to the dim light inside (`Adaptation`).
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
