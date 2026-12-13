@@ -47,21 +47,21 @@ public class OptionsTests
     }
 
     [Fact]
-    public void WithNothingThePictureIsDrawnAsTheFirstLaptopRunDrewIt()
+    public void WithNothingThePictureIsDrawnAsTheSecondSweepChose()
     {
         var graphics = Options.Parse([]).Graphics;
-        Assert.Equal(4, graphics.ShadowSplits);
-        Assert.Equal(160, graphics.ShadowDistance, 9);
-        Assert.Equal(4096, graphics.ShadowSize);
+        Assert.Equal(2, graphics.ShadowSplits);
+        Assert.Equal(100, graphics.ShadowDistance, 9);
+        Assert.Equal(2048, graphics.ShadowSize);
         Assert.Equal(2, graphics.ShadowFilter);
         Assert.Equal(2, graphics.Msaa);
         Assert.True(graphics.Glow);
         Assert.False(graphics.Fxaa);
         Assert.False(graphics.Smaa);
-        Assert.Equal(8, graphics.Aniso);
-        Assert.Equal(1, graphics.Lod, 9);
-        Assert.Equal(0, graphics.Far, 9);
-        Assert.False(graphics.Prepass);
+        Assert.Equal(4, graphics.Aniso);
+        Assert.Equal(4, graphics.Lod, 9);
+        Assert.Equal(40, graphics.Far, 9);
+        Assert.True(graphics.Prepass);
         Assert.False(graphics.NearFirst);
         Assert.False(graphics.FlatGround);
         Assert.Equal("", graphics.Differences(new Graphics()));
@@ -70,18 +70,18 @@ public class OptionsTests
     [Fact]
     public void ThePicturesSettingsComeFromTheCommandLine()
     {
-        var graphics = Options.Parse(["--shadows=2", "--shadow-distance=90", "--shadow-size=2048", "--shadow-filter=1", "--msaa=0", "--fxaa", "--no-glow", "--lod=4", "--far=45", "--flat-ground"]).Graphics;
-        Assert.Equal(2, graphics.ShadowSplits);
+        var graphics = Options.Parse(["--shadows=4", "--shadow-distance=90", "--shadow-size=4096", "--shadow-filter=1", "--msaa=0", "--fxaa", "--no-glow", "--lod=1", "--far=0", "--flat-ground"]).Graphics;
+        Assert.Equal(4, graphics.ShadowSplits);
         Assert.Equal(90, graphics.ShadowDistance, 9);
-        Assert.Equal(2048, graphics.ShadowSize);
+        Assert.Equal(4096, graphics.ShadowSize);
         Assert.Equal(1, graphics.ShadowFilter);
         Assert.Equal(0, graphics.Msaa);
         Assert.True(graphics.Fxaa);
         Assert.False(graphics.Glow);
-        Assert.Equal(4, graphics.Lod, 9);
-        Assert.Equal(45, graphics.Far, 9);
+        Assert.Equal(1, graphics.Lod, 9);
+        Assert.Equal(0, graphics.Far, 9);
         Assert.True(graphics.FlatGround);
-        Assert.Equal("shadows=2 shadow-distance=90 shadow-size=2048 shadow-filter=1 msaa=0 fxaa no-glow lod=4 far=45 flat-ground", graphics.Differences(new Graphics()));
+        Assert.Equal("shadows=4 shadow-distance=90 shadow-size=4096 shadow-filter=1 msaa=0 fxaa no-glow lod=1 far=0 flat-ground", graphics.Differences(new Graphics()));
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public class OptionsTests
         Assert.True(Options.Parse(["--prepass"]).Graphics.Prepass);
         Assert.True(Options.Parse(["--prepass=1"]).Graphics.Prepass);
         Assert.False(Options.Parse(["--prepass", "--prepass=0"]).Graphics.Prepass);
-        Assert.Equal("prepass", Options.Parse(["--prepass"]).Graphics.Differences(new Graphics()));
-        Assert.Equal("prepass=0", new Graphics().Differences(new Graphics { Prepass = true }));
+        Assert.Equal("prepass=0", Options.Parse(["--prepass=0"]).Graphics.Differences(new Graphics()));
+        Assert.Equal("prepass", new Graphics().Differences(new Graphics { Prepass = false }));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class OptionsTests
     {
         Assert.True(Options.Parse(["--near-first"]).Graphics.NearFirst);
         Assert.False(Options.Parse(["--near-first", "--near-first=off"]).Graphics.NearFirst);
-        Assert.Equal("prepass near-first", Options.Parse(["--near-first", "--prepass"]).Graphics.Differences(new Graphics()));
+        Assert.Equal("near-first", Options.Parse(["--near-first", "--prepass"]).Graphics.Differences(new Graphics()));
     }
 
     [Fact]

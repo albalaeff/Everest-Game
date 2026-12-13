@@ -24,15 +24,16 @@ build). Right-click the zip, Extract All, then in its folder:
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
-- **`run-sweep.bat`** (#398) times every place with the ground's hidden pixels skipped two ways
-  (`--prepass`, `--near-first`), with fewer samples for the ground seen at a slant (`--aniso`),
-  then with the cheapest settings the first sweep found (simpler meshes, plainer far off, the
-  sun's shadows in two splits), and edges smoothed by SMAA instead of MSAA, into
-  `results-sweep-2`: about 17 minutes. The first sweep, one setting changed at a time, is in its history (#420).
+- **`run-sweep.bat`** (#398) times every place with the defaults, then with one of them changed
+  at a time (the first sweep's shadows, a 4096 shadow map, shadows to 140 m, no prepass, LODs at
+  1 px, full detail far off, 8x and 2x slant samples, SMAA, the whole screen), into
+  `results-sweep-3`: about 12 minutes. The defaults (`src/Core/Graphics.cs`) are the second
+  sweep's choice: the ground's depth drawn first, slant samples 4x, LODs at 4 px, plainer past
+  40 m, the sun's shadows in 2 splits to 100 m on a 2048 map, 2x MSAA, the 3D at 75 %.
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
-(`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa --smaa
---aniso=4 --no-glow --lod=2 --far=50 --prepass --near-first`); they go after `--`. The renderer is Godot's own
+(`--shadows=4 --shadow-distance=160 --shadow-size=4096 --shadow-filter=1 --msaa=0 --fxaa --smaa
+--aniso=8 --no-glow --lod=1 --far=0 --prepass=0 --near-first`); they go after `--`. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
@@ -64,8 +65,8 @@ kept 14 days.
   past `--far` metres none of the snow's and the ice's finest bumps (#398). Godot's Mobile
   renderer draws opaque meshes by render priority, shader and material, never nearest first,
   so looking back down the Icefall it shaded the far ground first and then covered it with the
-  near; `--prepass` draws the ground's and the ice's depth first, with a material that does
-  nothing else, and the ground shader then runs once a pixel (#398). `--near-first` instead gives
+  near. So the ground's and the ice's depth is drawn first, with a material that does nothing
+  else, and the ground shader then runs once a pixel (#398; `--prepass=0` turns it off). `--near-first` instead gives
   each of their pieces a material of its own and ranks the pieces' render priority by distance
   as the eye moves, so they're drawn nearest first, without drawing anything twice.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
@@ -78,7 +79,8 @@ kept 14 days.
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
   camera is. A mixer of its own, on a thread, mixes them as Chromium's Web Audio does, with the
   same echo and limiter, into one `AudioStreamGenerator`; the tests check what's played against a
-  climb recorded from today's game.
+  climb recorded from today's game. The steps are Godot's own (#442): today's takes and more boots
+  and snows picked by ear, so `sounds/steps.mp3` and its takes differ from today's game's.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
 - **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
