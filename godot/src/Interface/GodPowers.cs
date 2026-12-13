@@ -117,7 +117,7 @@ public sealed class GodPowers : IGodPowers
         }
     }
 
-    public void Immortal(bool immortal) => _climb.God.Immortal = immortal;
+    public void Immortal(bool immortal) => _climb.Immortal = immortal;
 }
 
 /// <summary>

@@ -31,8 +31,10 @@ build). Right-click the zip, Extract All, then in its folder:
   again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
   the weather, stage a serac, a broken ladder, a gust, a twist, a slip or a broken leg, stay
   immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
-  altitude stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
-  their body comes to rest.
+  altitude stand top left, and the keys bottom left, each by the glyph of what it does. Each place reached is named across the top, and the climb ends
+  in its debrief (#488): at Camp 1, on a death, or carried down to Base Camp, over its last
+  picture, the verdict, what happened and the expert's review, then Continue or Start over. With
+  `--hour` or `--along` a climber who dies stands up again where their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
