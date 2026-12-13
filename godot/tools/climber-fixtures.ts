@@ -11,8 +11,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { Matrix4, MeshBasicMaterial, Vector3 } from "three";
-import type { BufferGeometry, SkinnedMesh } from "three";
+import { BufferAttribute, BufferGeometry, Matrix4, MeshBasicMaterial, Vector3 } from "three";
+import type { SkinnedMesh } from "three";
 
 import { ClimberBody } from "../../src/rendering3d/climber-body";
 import type { Outfit } from "../../src/rendering3d/climber-body";
@@ -23,7 +23,14 @@ import { ClimberRig } from "../../src/rendering3d/climber-rig";
 import type { Bearing } from "../../src/rendering3d/climber-rig";
 import { GarmentModels } from "../../src/rendering3d/garment-models";
 import { GearModels } from "../../src/rendering3d/gear-models";
+import { GloveHand } from "../../src/rendering3d/glove-hand";
+import type { HandModel } from "../../src/rendering3d/glove-hand";
+import { HandGrip } from "../../src/rendering3d/hand-grip";
+import { FINGERS, HandRig } from "../../src/rendering3d/hand-rig";
+import type { HandBone } from "../../src/rendering3d/hand-rig";
 import { HeadModel } from "../../src/rendering3d/head-model";
+import { OwnHands } from "../../src/rendering3d/own-hands";
+import { ToolHands } from "../../src/rendering3d/tool-hand";
 import { Sculpt } from "../../src/rendering3d/sculpt";
 
 const ROOT = resolve(process.cwd());
@@ -141,7 +148,11 @@ for (let pose = 0; pose < 14; pose += 1) {
       look:
         bearing.look === null
           ? null
-          : { yaw: n(bearing.look.yaw), pitch: n(bearing.look.pitch), roll: n(bearing.look.roll ?? 0) },
+          : {
+              yaw: n(bearing.look.yaw),
+              pitch: n(bearing.look.pitch),
+              roll: n(bearing.look.roll ?? 0),
+            },
       sag: n(bearing.sag),
       grips: bearing.grips.map(n),
     },
@@ -293,17 +304,36 @@ small
   ]);
 small
   .part("cuff", 0.01)
-  .cylinder([0.02, -0.1, 0.01], [0.022, -0.15, 0.012], 0.04, 0.038, 0.006, { colour: 0x23242a, kind: "softshell" }, 1);
-small.part("strap").band("arm", 0.004, [{ at: [0, 0.02, 0], normal: [0, 1, 0], half: 0.012 }], {
-  colour: 0x16171c,
-  kind: "webbing",
-}, 0);
+  .cylinder(
+    [0.02, -0.1, 0.01],
+    [0.022, -0.15, 0.012],
+    0.04,
+    0.038,
+    0.006,
+    { colour: 0x23242a, kind: "softshell" },
+    1,
+  );
+small.part("strap").band(
+  "arm",
+  0.004,
+  [{ at: [0, 0.02, 0], normal: [0, 1, 0], half: 0.012 }],
+  {
+    colour: 0x16171c,
+    kind: "webbing",
+  },
+  0,
+);
 small.join("arm", "cuff", [0.02, -0.11, 0.01], 0.05, 0.02);
 const smallMesh = small.mesh(0.01).geometry;
 const smallPoints: number[][] = [];
 const position = smallMesh.getAttribute("position");
 for (let index = 0; index < position.count; index += 37) {
-  smallPoints.push([index, n(position.getX(index)), n(position.getY(index)), n(position.getZ(index))]);
+  smallPoints.push([
+    index,
+    n(position.getX(index)),
+    n(position.getY(index)),
+    n(position.getZ(index)),
+  ]);
 }
 
 // The figures as the game builds them: real heads, real gear, dressed near.
@@ -335,7 +365,13 @@ for (const { name, outfit, head, own } of figures) {
   }
   // The same body sculpted with nothing real, as a cloud with no files makes it.
   const plain = new ClimberBody(outfit).build("far");
-  bodies.push({ name: `${name}-sculpted`, detail: "far", own: false, triangles: plain.triangles, body: sums(plain.body) });
+  bodies.push({
+    name: `${name}-sculpted`,
+    detail: "far",
+    own: false,
+    triangles: plain.triangles,
+    body: sums(plain.body),
+  });
 }
 
 // The figure as it moves, placed and posed frame after frame as the game does: walking, standing,
@@ -350,7 +386,12 @@ let walked = 0;
 for (let frame = 0; frame < 420; frame += 1) {
   const seconds = 1 / 60 + 0.004 * Math.sin(frame * 0.7);
   const speed = frame < 150 || (frame >= 300 && frame < 360) ? 1.1 : 0;
-  const made = figureGait.step({ metres: speed * seconds, seconds, mode: "ground", ground: () => 0 });
+  const made = figureGait.step({
+    metres: speed * seconds,
+    seconds,
+    mode: "ground",
+    ground: () => 0,
+  });
   walked += speed * seconds;
   const heading = 0.4 + 0.002 * frame;
   const x = 3 - Math.sin(heading) * walked;
@@ -401,6 +442,166 @@ for (let frame = 0; frame < 420; frame += 1) {
   }
 }
 
+// The scanned hand in its liner glove (#342), read from its glTF as three.js's loader reads it
+// (its skin's shares made to add up to one, its normals made unit by the identity it's moved by),
+// its skeleton's joints where they rest; the rig over it, a hand closed round a tool's shaft, and
+// the player's own hands, open and closed, as `OwnHands` makes them.
+function handModel(): HandModel {
+  const bytes = readFileSync(resolve(ROOT, "public/models/gear/hand.glb"));
+  const jsonLength = bytes.readUInt32LE(12);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString("utf8")) as {
+    nodes: { name: string; children?: number[]; translation?: number[] }[];
+    skins: { joints: number[] }[];
+    meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[];
+    accessors: {
+      bufferView: number;
+      count: number;
+      type: string;
+      componentType: number;
+      byteOffset?: number;
+    }[];
+    bufferViews: { byteOffset?: number; byteLength: number }[];
+  };
+  const binStart = 20 + jsonLength + 8;
+  const sizes: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const read = (accessor: number): Float32Array | Uint16Array => {
+    const { bufferView, count, type, componentType, byteOffset } = gltf.accessors[accessor]!;
+    const view = gltf.bufferViews[bufferView]!;
+    const start = binStart + (view.byteOffset ?? 0) + (byteOffset ?? 0);
+    const length = count * (sizes[type] ?? 1);
+    const copy = bytes.buffer.slice(
+      bytes.byteOffset + start,
+      bytes.byteOffset + start + length * (componentType === 5126 ? 4 : 2),
+    );
+    return componentType === 5126 ? new Float32Array(copy) : new Uint16Array(copy);
+  };
+  const primitive = gltf.meshes[0]!.primitives[0]!;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(read(primitive.attributes["POSITION"]!), 3),
+  );
+  geometry.setAttribute("normal", new BufferAttribute(read(primitive.attributes["NORMAL"]!), 3));
+  geometry.setAttribute("uv", new BufferAttribute(read(primitive.attributes["TEXCOORD_0"]!), 2));
+  geometry.setAttribute(
+    "skinIndex",
+    new BufferAttribute(read(primitive.attributes["JOINTS_0"]!), 4),
+  );
+  const weights = new BufferAttribute(read(primitive.attributes["WEIGHTS_0"]!), 4);
+  for (let point = 0; point < weights.count; point += 1) {
+    const [x, y, z, w] = [
+      weights.getX(point),
+      weights.getY(point),
+      weights.getZ(point),
+      weights.getW(point),
+    ];
+    const scale = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z) + Math.abs(w));
+    if (scale !== Infinity) {
+      weights.setXYZW(point, x * scale, y * scale, z * scale, w * scale);
+    } else {
+      weights.setXYZW(point, 1, 0, 0, 0);
+    }
+  }
+  geometry.setAttribute("skinWeight", weights);
+  geometry.setIndex(new BufferAttribute(read(primitive.indices), 1));
+  geometry.applyMatrix4(new Matrix4());
+  const joints = gltf.skins[0]!.joints;
+  const parentOf = (node: number): number =>
+    gltf.nodes.findIndex((each) => each.children?.includes(node) ?? false);
+  const at = (node: number): Vector3 => {
+    const own = new Vector3(
+      ...((gltf.nodes[node]!.translation ?? [0, 0, 0]) as [number, number, number]),
+    );
+    const parent = parentOf(node);
+    return parent < 0 ? own : at(parent).add(own);
+  };
+  const bones: HandBone[] = joints.map((node) => ({
+    name: gltf.nodes[node]!.name,
+    parent: joints.indexOf(parentOf(node)),
+    joint: at(node),
+  }));
+  return { geometry, bones, material: new MeshBasicMaterial() };
+}
+function matrix(m: Matrix4): number[] {
+  return m.elements.map(n);
+}
+const scan = handModel();
+const handRig = new HandRig(scan.geometry, scan.bones);
+const handNames = scan.bones.map(({ name }) => name);
+// A pose of every joint, to check the bones' places and the skin laid over them.
+const bentRig = new HandRig(scan.geometry, scan.bones);
+handNames.forEach((name, place) => {
+  if (name !== "arm" && name !== "hand" && !name.endsWith("4")) {
+    bentRig.bend(name, 0.2 + 0.07 * place, name.endsWith("1") ? 0.03 * (place % 3) - 0.03 : 0);
+  }
+});
+bentRig.turns[bentRig.bone("arm")]?.setFromAxisAngle(new Vector3(0.6, 0.0, 0.8), 0.4);
+bentRig.update();
+const bentSkin = scan.geometry.clone();
+for (const name of ["position", "normal"]) {
+  bentSkin.setAttribute(name, (bentSkin.getAttribute(name) as BufferAttribute).clone());
+}
+bentRig.skin(bentSkin);
+const gripRig = new HandRig(scan.geometry, scan.bones);
+const plain = { middle: 0, width: 0.032, depth: 0.022 };
+const toolGrip = (ToolHands as unknown as { grip: (shaft: unknown, hold: unknown) => never }).grip(
+  plain,
+  ToolHands.HOLD,
+);
+const handGrip = new HandGrip(gripRig, toolGrip);
+const tool = new ToolHands(scan, 0.3, plain, new MeshBasicMaterial());
+const own = new OwnHands(scan, new MeshBasicMaterial()) as unknown as {
+  open: readonly { group: { children: { geometry: BufferGeometry }[] }; fit: Matrix4 }[];
+  closed: readonly { group: { children: { geometry: BufferGeometry }[] }; fit: Matrix4 }[];
+  each: number;
+};
+const worn = (each: {
+  group: { children: { geometry: BufferGeometry }[] };
+  fit: Matrix4;
+}): unknown => ({
+  glove: sums(each.group.children[0]!.geometry),
+  cuff: sums(each.group.children[1]!.geometry),
+  fit: matrix(each.fit),
+});
+const hands = {
+  bones: scan.bones.map(({ name, parent, joint }) => [name, parent, v(joint)]),
+  model: sums(scan.geometry),
+  rig: {
+    along: v(handRig.along),
+    across: v(handRig.across),
+    palmar: v(handRig.palmar),
+    rest: handNames.map((name) => n(handRig.restBend(name))),
+    axes: handNames.map((name) => v(handRig.bendAxis(name))),
+    splay: FINGERS.map((finger) => n(handRig.splay(finger))),
+    ranges: handNames.map((name) => handRig.range(name).map(n)),
+    links: ["index2", "thumb3"].map((name) => Array.from(handRig.link(name)).length),
+    points: ["thumb1", "ring1"].map((name) => Array.from(handRig.pointsOf([name])).length),
+  },
+  bent: {
+    matrices: bentRig.matrices.map(matrix),
+    bent: handNames.map((name) => n(bentRig.bent(name))),
+    skin: sums(bentSkin),
+  },
+  sleeve: sums(GloveHand.sleeve(handRig, 0.07)),
+  mirrored: sums(GloveHand.mirrored(scan.geometry, 2)),
+  grip: {
+    place: matrix(handGrip.place),
+    pad: v(handGrip.pad),
+    thumbPad: v(handGrip.thumbPad()),
+    turns: gripRig.turns.map((turn) => [n(turn.x), n(turn.y), n(turn.z), n(turn.w)]),
+  },
+  tool: {
+    gloves: tool.gloves.map(({ glove, cuff, wrist, forearm }) => ({
+      glove: sums(glove),
+      cuff: sums(cuff),
+      wrist: v(wrist),
+      forearm: v(forearm),
+    })),
+    triangles: tool.triangles,
+  },
+  own: { open: own.open.map(worn), closed: own.closed.map(worn), each: own.each },
+};
+
 // One line a part, each part as compact as JSON goes: the file stays small and a change shows
 // where it is.
 const fixtures: Record<string, unknown> = {
@@ -413,6 +614,7 @@ const fixtures: Record<string, unknown> = {
   small: { sums: sums(smallMesh), points: smallPoints },
   bodies,
   figure: figureFrames,
+  hands,
 };
 writeFileSync(
   OUT,

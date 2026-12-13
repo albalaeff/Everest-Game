@@ -30,12 +30,14 @@ vec3 linear_of(vec3 srgb) {
 }
 
 // A normal map's normal, laid along the texture's places as they run over the screen (no tangents
-// needed), from the point and the texture's place there.
+// needed), from the point and the texture's place there. Godot's framebuffer runs down the screen,
+// WebGL's up it (dFdy of a view-space height is negative here): the frame is worked out as WebGL
+// works it out, the maps having been made for that, so their relief isn't turned inside out.
 vec3 relief_on(vec3 normal, vec3 mapped, vec3 point, vec2 uv) {
 	vec3 dp1 = dFdx(point);
-	vec3 dp2 = dFdy(point);
+	vec3 dp2 = -dFdy(point);
 	vec2 duv1 = dFdx(uv);
-	vec2 duv2 = dFdy(uv);
+	vec2 duv2 = -dFdy(uv);
 	vec3 dp2perp = cross(dp2, normal);
 	vec3 dp1perp = cross(normal, dp1);
 	vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;

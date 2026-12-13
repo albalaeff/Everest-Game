@@ -54,8 +54,9 @@ public readonly record struct V3(double X, double Y, double Z)
     /// <summary>A length of one the same way; nought stays nought.</summary>
     public V3 Normalized()
     {
+        // As three.js does it: times one over the length.
         var length = Length;
-        return length == 0 ? this : this / length;
+        return length == 0 ? this : this * (1 / length);
     }
 
     public double DistanceTo(V3 other) => (this - other).Length;
