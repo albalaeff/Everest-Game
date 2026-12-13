@@ -9,7 +9,8 @@ namespace Everest.Interface;
 /// square of glass, how many in the corner, chosen as a menu's line is (the arrow keys, the D-pad,
 /// the mouse over it) and lit the rope's orange round its edge while it's chosen, the picture a
 /// little larger. A thing there's none of is drawn faint. Its name and what it's for are said once,
-/// under the grid, for the one that's chosen, rather than on every square.
+/// under the grid, for the one that's chosen, rather than on every square. Enter, the gamepad's A or a
+/// click uses it.
 /// </summary>
 public sealed partial class Tile : Control
 {
@@ -53,12 +54,14 @@ public sealed partial class Tile : Control
     /// <summary>Whether there's none of the thing.</summary>
     public bool None { get; }
 
-    /// <summary>Said when the tile is chosen; when it's used (Enter, the gamepad's A, a click); and
-    /// when one is asked to be left (-) or taken (+).</summary>
+    /// <summary>Said when the tile is chosen.</summary>
     public event Action<Tile>? Chosen;
 
-    public event Action<Tile>? Used;
+    /// <summary>Said when the chosen tile is used: Enter, the gamepad's A, or a click.</summary>
+    public event Action<Tile>? Pressed;
 
+    /// <summary>Said when one of the thing is asked to be left (-, false) or taken (+, true), where
+    /// the sheet listens for it (the pack at a camp).</summary>
     public event Action<Tile, bool>? Moved;
 
     public override void _Ready()
@@ -105,8 +108,8 @@ public sealed partial class Tile : Control
         if (input.IsActionPressed("ui_accept") && !input.IsEcho()
             || input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
-            Used?.Invoke(this);
             AcceptEvent();
+            Pressed?.Invoke(this);
         }
         else if (input is InputEventKey { Pressed: true, Echo: false } key
             && key.PhysicalKeycode is Godot.Key.Minus or Godot.Key.KpSubtract or Godot.Key.Equal or Godot.Key.KpAdd

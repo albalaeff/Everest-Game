@@ -122,7 +122,7 @@ public sealed partial class PackSheet : Sheet
             count = count == number ? $"×{count}" : count;
             var tile = new Tile(Icons.Of(row.Item), count, "tile", "tile_icon", none: row.Count <= 0) { Key = row.Item };
             tile.Chosen += _ => Tell(Words.Pack.Say($"item.{row.Item}"), row.Store is { } store ? $"{store}.  {Words.Pack.Say($"why.{row.Item}")}" : Words.Pack.Say($"why.{row.Item}"));
-            tile.Used += _ =>
+            tile.Pressed += _ =>
             {
                 if (row.Usable)
                 {
