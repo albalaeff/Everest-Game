@@ -29,14 +29,14 @@ public class GodModeTests
     /// <summary>A new climb alone on the Icefall with its Sherpa, and the god mode over it.</summary>
     private sealed class AClimb
     {
-        public AClimb(double seed = 7)
+        public AClimb(double seed = 7, double sherpaAhead = 0)
         {
             Rules = Mountain.Rules();
             var scenario = Mountain.Scenario(seed, training: true, alone: true);
             Expedition = Expedition.Start(scenario, Rules.All);
             Game = new SoloClimb(Expedition, Queue, Store, Player);
             Sherpa = scenario.Npcs?[0] ?? "";
-            God = new GodMode(Game, Rules, Mountain.Route, Player, scenario.Npcs?[0], seed);
+            God = new GodMode(Game, Rules, Mountain.Route, Player, scenario.Npcs?[0], seed) { SherpaAhead = sherpaAhead };
         }
 
         public ExpeditionRules Rules { get; }
@@ -108,6 +108,25 @@ public class GodModeTests
         Assert.Equal(SherpaDoing.Waiting, a.Rules.Sherpa.View.Doing);
         Assert.Null(a.Rules.Sherpa.View.Client);
         Assert.NotEmpty(a.Store.Stored);
+    }
+
+    [Fact]
+    public void PutsPembaHisLeadAheadOfThePlayerAcrossALadderOrAtopAStepOfIceItFallsIn()
+    {
+        var a = new AClimb(sherpaAhead: 3);
+        var crevasse = Mountain.Route.Layout.Ladders.First(ladder => ladder.Id == "big-crevasse");
+        var face = a.Physics.BareFaces[0];
+
+        a.God.Teleport(22);
+        Assert.Equal(25, a.Physics.Along(a.Sherpa), 9);
+
+        a.God.Teleport("ladder:big-crevasse");
+        Assert.Equal(318.75, a.Physics.Along(Player));
+        Assert.Equal(crevasse.To, a.Physics.Along(a.Sherpa), 9);
+
+        a.God.Teleport(face.Foot - 1);
+        Assert.Equal(face.Top, a.Physics.Along(a.Sherpa), 9);
+        Assert.False(a.Physics.Climber(a.Sherpa).Dead);
     }
 
     [Fact]

@@ -118,6 +118,18 @@ public class ClimbControlsTests
     }
 
     [Fact]
+    public void GoesInAtATentsDoorAndOutOfTheTentTheyreInWithTheTentsKey()
+    {
+        var heard = new Heard();
+        heard.Controls.Press(ClimbKey.Tent);
+        heard.Icefall.Physics.Shelter(Player, true);
+        heard.Controls.Press(ClimbKey.Tent);
+        heard.Controls.Release(ClimbKey.Tent);
+
+        Assert.Equal([new TentDoorway(Player, Going.In), new TentDoorway(Player, Going.Out)], heard.Actions);
+    }
+
+    [Fact]
     public void SwingsTheToolOfTheMouseButtonsHandForTheSinkToAim()
     {
         var heard = new Heard();
