@@ -1,8 +1,7 @@
 namespace Everest.Physics;
 
-// The rescue's types that the slope's settings hold, ported ahead of the rescue work itself (#408):
-// the piece that ports `rescue-work.ts` (#414) adds the rest here (its tasks), and the work in
-// RescueWork.cs.
+// The rescue's types: the settings the slope's settings hold, ported ahead of the rescue work itself
+// (#408), and its tasks, with the work in RescueWork.cs (#414).
 
 /// <summary>
 /// A rescue's numbers (#241), handed to the physics with its others: how near a casualty a
@@ -13,3 +12,15 @@ namespace Everest.Physics;
 /// on their back.
 /// </summary>
 public sealed record RescueSettings(double Reach, double Anchor, AidSeconds Aid, double Haul, double Lift, double Carry);
+
+/// <summary>What a rescuer does for a casualty in a step, the haul held (#241): first aid; lifting
+/// them onto their back, or setting them down off it; building the anchor of a rescue
+/// <paramref name="Line"/> over them; or hauling them up one. The anchor's and the haul's have
+/// their line; the others have none.</summary>
+public sealed record RescueTask(RescueKind Kind, Climber Casualty, RescueLine? Line = null);
+
+/// <summary>Who works for a casualty this step, and at what.</summary>
+public interface IRescueTasks
+{
+    RescueTask? Of(Climber climber);
+}
