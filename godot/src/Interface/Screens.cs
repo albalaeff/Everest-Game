@@ -30,6 +30,7 @@ public sealed partial class Screens : CanvasLayer
     private Settings _settings = null!;
     private Daylight _daylight = null!;
     private Walker _walker = null!;
+    private Node? _snow;
     private CanvasLayer? _hud;
     private ScreensCheck? _check;
     private double _scale;
@@ -166,6 +167,7 @@ public sealed partial class Screens : CanvasLayer
         _walker.Lamp.Visible = _daylight.Dark;
         _walker.Camera.MakeCurrent();
         SetHud(true);
+        LiveSnow(false);
         _started = true;
         GetTree().Paused = false;
         await ToSignal(_curtain.Open(0.8), Tween.SignalName.Finished);
@@ -272,6 +274,7 @@ public sealed partial class Screens : CanvasLayer
         _daylight = main.GetNode<Daylight>("Daylight");
         _walker = main.GetNode<Walker>("Walker");
         _hud = main.GetNodeOrNull<CanvasLayer>("Hud");
+        _snow = main.GetNodeOrNull<Node>("Snowfall");
         _climbHour = _daylight.Hour;
         _view.Build(Route.Parse(FileAccess.GetFileAsString("res://level/route.json")));
         // The player's choice of window, unless the game was started in one to be tried.
@@ -299,6 +302,7 @@ public sealed partial class Screens : CanvasLayer
         _walker.Lamp.Visible = false;
         _daylight.SetHour(_check?.Hour ?? MenuView.Hour);
         _view.Look(_check?.Time ?? 0);
+        LiveSnow(true);
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
         Push(new MainMenu { Started = _started });
@@ -324,6 +328,18 @@ public sealed partial class Screens : CanvasLayer
         _busy = false;
     }
 
+    /// <summary>The snow in the air goes on falling and blowing behind the main menu, though the
+    /// climb is paused, its keys for the weather left to the climb.</summary>
+    private void LiveSnow(bool menu)
+    {
+        if (_snow is null)
+        {
+            return;
+        }
+        _snow.ProcessMode = menu ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
+        _snow.SetProcessUnhandledInput(!menu);
+    }
+
     /// <summary>Takes every screen down.</summary>
     private void Clear()
     {
@@ -335,11 +351,16 @@ public sealed partial class Screens : CanvasLayer
         _stack.Clear();
     }
 
+    /// <summary>The climb's words on the screen, the walk's and the weather's, shown or hidden.</summary>
     private void SetHud(bool visible)
     {
         if (_hud is not null)
         {
             _hud.Visible = visible;
+        }
+        if (_snow?.GetNodeOrNull<CanvasLayer>("SnowHud") is { } weather)
+        {
+            weather.Visible = visible;
         }
     }
 
@@ -423,6 +444,7 @@ public sealed partial class Screens : CanvasLayer
                 _daylight.SetHour(_check?.Hour ?? MenuView.Hour);
                 _view.Still = _check?.Time is not null;
                 _view.Look(_check?.Time ?? 0);
+                LiveSnow(true);
                 _veil.Visible = true;
                 Push(new MainMenu());
                 if (open == "settings")
