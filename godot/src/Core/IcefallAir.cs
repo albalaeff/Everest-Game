@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Everest.Content;
+using Everest.Simulation;
 
 namespace Everest.Core;
 
@@ -16,13 +18,13 @@ public sealed class IcefallAir
 
     private readonly double _coldest;
     private readonly double _warmest;
-    private readonly Knowledge.Span[] _days;
+    private readonly KnowledgeRange[] _days;
 
-    public IcefallAir(Knowledge knowledge)
+    public IcefallAir(KnowledgeBase knowledge)
     {
         _coldest = knowledge.Number("weather.icefall-coldest-hour");
         _warmest = knowledge.Number("weather.icefall-warmest-hour");
-        _days = [.. Enum.GetValues<WeatherKind>().Select(weather => knowledge.Range($"weather.icefall-air-{weather.Name()}"))];
+        _days = [.. Enum.GetValues<HazardWeather>().Select(weather => knowledge.Range($"weather.icefall-air-{weather.ToString().ToLowerInvariant()}"))];
         if (!(_coldest >= 0 && _coldest < _warmest && _warmest < Day))
         {
             throw new ArgumentException("The air has to warm from its coldest hour to its warmest within a day");
@@ -30,7 +32,7 @@ public sealed class IcefallAir
     }
 
     /// <summary>The air at the station, in °C, at <paramref name="hour"/> in <paramref name="weather"/>.</summary>
-    public double At(double hour, WeatherKind weather)
+    public double At(double hour, HazardWeather weather)
     {
         var day = _days[(int)weather];
         return day.Min + (day.Max - day.Min) * Warmed(hour);

@@ -16,7 +16,8 @@ from, as `build.txt` in the zip does ([../docs/production.md](../docs/production
 build). Right-click the zip, Extract All, then in its folder:
 
 - **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
-  `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
+  `[` and `]` turn the clock back and on by half an hour, 1 to 5 change the weather (clear, cloud,
+  snow, wind, storm), Esc twice leaves.
   `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
@@ -31,6 +32,11 @@ build). Right-click the zip, Extract All, then in its folder:
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
+
+The snow in the air follows the weather, clear unless it's set: in a Command Prompt,
+`set EVEREST_WEATHER=storm` (clear, cloud, snow, wind or storm) before `Everest.exe` or
+`run-benchmark.bat` starts it, or times it, in that weather; `set EVEREST_SNOW=0` draws no snow,
+`0.5` half of it (#407).
 
 The build isn't signed, so the first time Windows may say it protected your PC: More info, then
 Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
@@ -63,6 +69,19 @@ kept 14 days.
   walls' slopes from the map and shades the floor under the wall on the sun's side.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
+- **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
+  hour as today's game works them out (`src/Core/IcefallWind.cs`, `SnowLook.cs`, from the knowledge
+  base): graupel or snowflakes falling round the eye in two nested boxes of grains and a third of
+  veils (`shaders/snowfall.gdshader`), each grain drawn as long as it moves in a frame, a dot in
+  calm and a streak in a gale, and blurred within a metre and a half; ice crystals glinting in the
+  sun or the headlamp on a clear, calm, cold morning; the snow the wind lifts off the glacier
+  riding its top in ribbons; spindrift streaming off the lips of the towers and the crevasses, and
+  plumes off the summits seen from the glacier in the jet stream (`shaders/spindrift.gdshader`).
+  At load the level's meshes are baked into the glacier's top (`src/Core/TopSurface.cs`), which
+  the drift rides, the lips are found in, and the sun's shade over it is worked out from, so the
+  snow in the towers' shade isn't sunlit. Nothing moves on the processor: the shaders place each
+  grain from the time and the wind's drift, and the snow is lit by the scene's own sun, sky and
+  headlamp, worked out once a grain (`shaders/snow_light.gdshaderinc`).
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
   hour, lets the picture settle, times every frame on the processor and the graphics card with
   vsync off, and takes a picture.
@@ -80,4 +99,6 @@ their shading costs. Switches for looking into a picture, as environment variabl
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
 and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
-snow, blue: how much the ground lies back).
+snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
+sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
+summitplumes).

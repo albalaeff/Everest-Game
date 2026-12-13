@@ -110,8 +110,9 @@ public sealed class TopSurface : HeightGrid
     }
 
     /// <summary>The <paramref name="count"/> highest tops of the surface, highest first, none nearer
-    /// another than <paramref name="spacing"/> metres: the summits the jet stream blows plumes off.</summary>
-    public IReadOnlyList<Lip> Summits(int count, double spacing)
+    /// another than <paramref name="spacing"/> metres: the summits the jet stream blows plumes off.
+    /// With <paramref name="seenFrom"/>, only those seen from there, with nothing higher in the way.</summary>
+    public IReadOnlyList<Lip> Summits(int count, double spacing, (double X, double Y, double Z)? seenFrom = null)
     {
         var cells = new List<Lip>();
         for (var row = 0; row < Rows; row++)
@@ -126,7 +127,41 @@ public sealed class TopSurface : HeightGrid
                 }
             }
         }
-        return [.. Spread(cells, spacing).Take(count)];
+        var kept = new List<Lip>();
+        foreach (var cell in cells.OrderByDescending(cell => cell.Drop).ThenBy(cell => cell.X).ThenBy(cell => cell.Z))
+        {
+            if (kept.Count == count)
+            {
+                break;
+            }
+            if (kept.Any(other => Math.Sqrt((other.X - cell.X) * (other.X - cell.X) + (other.Z - cell.Z) * (other.Z - cell.Z)) < spacing))
+            {
+                continue;
+            }
+            if (seenFrom is { } eye && !Seen(eye, cell))
+            {
+                continue;
+            }
+            kept.Add(cell);
+        }
+        return kept;
+    }
+
+    /// <summary>Whether a top is seen from a point: no ground stands over the line to it, short of
+    /// the top's own cell and the one before it.</summary>
+    private bool Seen((double X, double Y, double Z) eye, Lip top)
+    {
+        var (dx, dy, dz) = (top.X - eye.X, top.Y - eye.Y, top.Z - eye.Z);
+        var steps = (int)(Math.Sqrt(dx * dx + dz * dz) / Cell);
+        for (var step = 1; step < steps - 1; step++)
+        {
+            var share = (double)step / steps;
+            if (Below(eye.X + dx * share, eye.Z + dz * share) > eye.Y + dy * share + Cell / 2)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>The height of the cell a point lies in, without reading between cells.</summary>

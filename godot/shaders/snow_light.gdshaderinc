@@ -29,7 +29,13 @@ uniform vec2 shade_origin;
 uniform float shade_cell = 1.0;
 uniform ivec2 shade_size = ivec2(0);
 
+// How much of the light a veil of grains sends back is spread evenly round it, as a cloud's
+// many grains, each lighting the next, spread it: 0 for one grain.
+uniform float diffuse = 0.0;
+
 const float SNOW_WHITE = 0.9;
+// The share of a white card's light a cloud of snow sends back, spread evenly.
+const float EVEN = 0.45;
 // How far forward the light a fine grain sends on through goes (Henyey-Greenstein's g).
 const float FORWARD = 0.65;
 
@@ -63,7 +69,7 @@ float grain_phase(vec3 towards, vec3 to_eye, float through) {
 	float ball = (2.0 / (3.0 * PI)) * (sin(a) + (PI - a) * c);
 	float g = FORWARD;
 	float on = (1.0 - g * g) / (4.0 * pow(1.0 + g * g + 2.0 * g * c, 1.5));
-	return mix(ball, on, through);
+	return mix(mix(ball, on, through), EVEN, diffuse);
 }
 
 // The headlamp's light at a point: its colour times its energy times Godot's fall-offs, and the

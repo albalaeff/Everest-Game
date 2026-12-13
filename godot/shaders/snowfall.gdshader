@@ -30,18 +30,20 @@ uniform float share = 1.0;
 uniform float eddies = 0.2;
 uniform float clock = 0.0;
 // How long the eye takes a grain in, in seconds: a gale's grain is a streak that long.
-uniform float shutter = 0.02;
+uniform float shutter = 0.0167;
 uniform float opacity = 1.0;
 // How much of its light a grain sends on through itself, rather than back.
 uniform float through = 0.15;
 // 1 for crystals too small to see, but for the flash off a face turned to the light.
 uniform float glints = 0.0;
 // How much less a streak shows than its grain would standing still, by its length.
-uniform float spread = 0.35;
+uniform float spread = 0.06;
 // The nearest a grain is drawn, in metres: nearer, it fades.
 uniform float nearest = 0.12;
 // 0 for a grain, crisp; 1 for a veil, a soft puff of many grains too small to see one by one.
 uniform float soft = 0.0;
+// How far a veil is drawn out along the way it goes, in metres: drift streams in ribbons.
+uniform float stretch = 0.0;
 
 // The drifting snow: it rides the glacier's top surface (R32F heights, as TopSurface has them), up
 // to `ride` metres over it, where the wind lifts it (`lift`, 0 to 1), in the ribbons a noise moved
@@ -60,6 +62,7 @@ varying vec3 grain_colour;
 varying vec2 shape;
 varying float streak;
 varying float seen;
+varying float fuzz;
 
 float surface_at(ivec2 cell) {
 	if (cell.x < 0 || cell.y < 0 || cell.x >= surface_size.x || cell.y >= surface_size.y) {
@@ -85,6 +88,7 @@ void vertex() {
 	vec4 own = COLOR;
 	vec2 more = UV2;
 	seen = 0.0;
+	fuzz = 0.0;
 	shape = vec2(0.0);
 	streak = 0.0;
 	grain_colour = vec3(0.0);
@@ -108,13 +112,15 @@ void vertex() {
 		vec2 xz = eye.xz + rel.xz;
 		float ground = ground_at(xz);
 		shown = step(-1000.0, ground);
-		float y = ground + 0.03 + high * ride * (1.0 + 0.3 * sway.y);
+		// A veil sits on the snow, most of it over it: a grain in the lowest few centimetres.
+		float lifted = soft * 0.4 * mix(size.x, size.y, own.r * own.r);
+		float y = ground + 0.03 + lifted + high * ride * (1.0 + 0.3 * sway.y);
 		rel.y = y - eye.y;
 		velocity = vec3(wind.x * k * 0.5, 0.4 * ride * sway_speed.y * high, wind.z * k * 0.5) + vec3(sway_speed.x, 0.0, sway_speed.z) * eddies;
 		// The ribbons: long down the valley, narrow across it, moved down it with the wind.
 		vec2 p = xz - ribbons_drift;
 		float noise = textureLod(ribbons, vec2(p.y / 96.0, p.x / 16.0), 0.0).r;
-		shown *= smoothstep(1.0 - lift * 0.9, 1.15 - lift * 0.9, noise + 0.2 * high);
+		shown *= smoothstep(0.62 - 0.3 * lift, 0.72 - 0.3 * lift, noise + 0.1 * high);
 	} else {
 		vec3 at = seed * box + vec3(drift.x, -k * drift.y, drift.z) + sway * eddies;
 		rel = mod(at - eye + 0.5 * box, box) - 0.5 * box;
@@ -131,14 +137,19 @@ void vertex() {
 		VERTEX = vec3(0.0, 0.0, 1.0);
 	} else {
 		float radius = 0.5 * mix(size.x, size.y, own.r * own.r);
+		// Nearer than a metre and a half the eye can't bring a grain into focus: it's a blur, wider
+		// and fainter by as much, and softer.
+		float blur = 1.0 + (1.0 - soft) * 2.0 * max(1.5 + head.z, 0.0);
+		fuzz = clamp(blur - 1.0, 0.0, 1.0);
 		// A pixel's width at the grain's distance: a grain smaller than three quarters of one is drawn
 		// that big, and fainter by as much.
 		float pixel = 2.0 * -head.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-		float drawn = max(radius, 0.75 * pixel);
+		float drawn = max(radius * blur, 0.75 * pixel);
 		float cover = (radius * radius) / (drawn * drawn);
 
 		// The streak: how far the grain moves across the line of sight while the eye takes it in.
-		vec3 moved = mat3(VIEW_MATRIX) * ((velocity - eye_velocity) * shutter);
+		vec3 relative = velocity - eye_velocity;
+		vec3 moved = mat3(VIEW_MATRIX) * (relative * shutter + normalize(relative + vec3(0.0, 1e-4, 0.0)) * stretch);
 		vec3 sight = normalize(head);
 		vec3 across = moved - dot(moved, sight) * sight;
 		float moving = length(across);
@@ -176,5 +187,5 @@ void fragment() {
 	ALBEDO = grain_colour;
 	float grain = 1.0 - smoothstep(0.35, 1.0, d);
 	float veil = exp(-3.0 * d * d) * (1.0 - smoothstep(0.75, 1.0, d));
-	ALPHA = seen * mix(grain, veil, soft);
+	ALPHA = seen * mix(grain, veil, max(soft, fuzz));
 }

@@ -26,7 +26,9 @@ uniform float scale = 1.0;
 // How fast a puff goes, of the wind's speed, and how fast the plume widens as it goes.
 uniform float pace = 0.8;
 uniform float widening = 0.2;
-uniform float opacity = 0.2;
+// How far a puff is drawn out along the wind, in its radii, where the wind crosses the view.
+uniform float stretch = 2.0;
+uniform float opacity = 0.35;
 uniform float through = 0.55;
 // The farthest a plume is drawn, in metres from the eye, fading from three quarters of it.
 uniform float farthest = 140.0;
@@ -68,10 +70,19 @@ void vertex() {
 		// Never under a pixel and a half, and fainter by as much.
 		float pixel = 2.0 * -centre.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		float drawn = max(radius, 1.5 * pixel);
-		VERTEX = centre + vec3(corner.x * 2.0 - 1.0, corner.y, 0.0) * drawn;
+		// Drawn out along the wind as much as the wind crosses the line of sight: a plume seen
+		// from the side streams, one seen end on doesn't.
+		vec3 sight = normalize(centre);
+		vec3 downwind = mat3(VIEW_MATRIX) * vec3(way.x, 0.0, way.y);
+		vec3 across = downwind - dot(downwind, sight) * sight;
+		float crossing = length(across);
+		vec3 along = crossing > 1e-4 ? across / crossing : vec3(1.0, 0.0, 0.0);
+		vec3 side = normalize(cross(along, sight));
+		float drawn_out = 1.0 + stretch * crossing;
+		VERTEX = centre + along * (corner.x * 2.0 - 1.0) * drawn * drawn_out + side * corner.y * drawn;
 		shape = vec2(corner.x * 2.0 - 1.0, corner.y);
 		puff_colour = grain_light(world, normalize(eye - world), through);
-		seen = opacity * shown * (radius * radius) / (drawn * drawn);
+		seen = opacity * shown * (radius * radius) / (drawn * drawn) / sqrt(drawn_out);
 	}
 }
 

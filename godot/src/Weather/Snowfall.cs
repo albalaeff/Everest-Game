@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Everest.Content;
 using Everest.Core;
+using Everest.Simulation;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -31,9 +32,10 @@ public sealed partial class Snowfall : Node3D
     /// <summary>How long the sky takes to turn from one weather to the next, in seconds.</summary>
     private const double Change = 4;
 
-    /// <summary>How long the eye takes a grain in, in seconds: a grain that crosses the view faster
-    /// than the eye can follow is seen as a streak as long as it moves in that time.</summary>
-    private const float Shutter = 1f / 30;
+    /// <summary>How long the eye takes a grain in, in seconds: a frame's time at 60 a second, so a
+    /// grain that crosses the view faster than the eye can follow is a streak from where it was the
+    /// frame before to where it is, and the streaks of one frame meet the next's.</summary>
+    private const float Shutter = 1f / 60;
 
     /// <summary>The most lips streaming at once, as the spindrift shader holds them.</summary>
     private const int MostLips = 48;
@@ -60,15 +62,15 @@ public sealed partial class Snowfall : Node3D
 
     private Daylight _daylight = null!;
     private Walker _walker = null!;
-    private Knowledge _knowledge = null!;
+    private KnowledgeBase _knowledge = null!;
     private IcefallWind _wind = null!;
     private IcefallAir _air = null!;
     private bool _built;
     private bool _walking;
     private float _amount = 1;
-    private WeatherKind _from;
-    private WeatherKind _to;
-    private double _turned = 1;
+    /// <summary>The sky turning from one weather to the next, as the core's weather will hand it
+    /// over (<see cref="ITurningSky"/>).</summary>
+    private SkyTurn _sky = new(HazardWeather.Clear, HazardWeather.Clear, 1);
     private double _seconds;
 
     private readonly List<ShaderMaterial> _materials = [];
@@ -116,6 +118,10 @@ public sealed partial class Snowfall : Node3D
         public float Scale { get; } = scale;
         public Vector3 Moved { get; private set; }
 
+        /// <summary>A veil's size across, smallest to largest, in metres; none for grains, which
+        /// are as big as the weather's.</summary>
+        public Vector2? Veil { get; set; }
+
         public void Carry(Vector3 wind, float fall, float seconds)
         {
             var moved = Moved + new Vector3(wind.X, fall, wind.Z) * seconds;
@@ -144,42 +150,61 @@ public sealed partial class Snowfall : Node3D
         _walker = main.GetNode<Walker>("Walker");
         var level = main.GetNode<Level>("Level");
         _walking = !main.HasNode("Benchmark");
-        _knowledge = new Knowledge(ContentFiles.Paths.Where(path => path.StartsWith("facts/", StringComparison.Ordinal)).Select(ContentFiles.Text));
+        _knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _wind = new IcefallWind(_knowledge);
         _air = new IcefallAir(_knowledge);
-        _from = _to = StartingWeather();
+        var weather = StartingWeather();
+        _sky = new SkyTurn(weather, weather, 1);
 
         var snowfall = GD.Load<Shader>("res://shaders/snowfall.gdshader");
         var spindrift = GD.Load<Shader>("res://shaders/spindrift.gdshader");
-        // Three boxes of falling snow, each farther box's grains fewer for its size but drawn
-        // bigger, coming in where the nearer box's thin out.
-        _falling.Add(Fall(snowfall, "Near", 12000, 4071, box: 7, scale: 1, nearest: 0.12f, opacity: 0.85f, order: 2));
-        _falling.Add(Fall(snowfall, "Middle", 12000, 4072, box: 20, scale: 1.5f, nearest: 1.2f, opacity: 0.8f, order: 1));
-        _falling.Add(Fall(snowfall, "Far", 6000, 4073, box: 50, scale: 2.5f, nearest: 3.5f, opacity: 0.7f, order: 0));
+        // Two boxes of falling grains, the farther box's fewer for its size but drawn bigger,
+        // coming in where the nearer box's thin out; past them, veils: soft puffs of the many
+        // grains too small to see one by one, which a heavy fall far off is made of.
+        _falling.Add(Fall(snowfall, "Near", 30000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 0.9f, order: 2));
+        _falling.Add(Fall(snowfall, "Middle", 20000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 0.85f, order: 1));
+        var veils = Fall(snowfall, "Veils", 2000, 4073, box: 60, scale: 1, nearest: 6, opacity: 0.035f, order: 0);
+        veils.Veil = new Vector2(1f, 2.5f);
+        veils.Field.Uniform("size", veils.Veil.Value);
+        veils.Field.Uniform("soft", 1f);
+        veils.Field.Uniform("through", 0.5f);
+        veils.Field.Uniform("diffuse", 0.6f);
+        veils.Field.Uniform("stretch", 1.5f);
+        veils.Field.Uniform("spread", 0f);
+        _falling.Add(veils);
         _crystals = Fall(snowfall, "Crystals", 6000, 4074, box: 8, scale: 1, nearest: 0.2f, opacity: 1, order: 2.5f);
         _crystals.Field.Uniform("glints", 1f);
 
-        _drift = Field(snowfall, "Drift", 10000, 4075, order: 1.5f);
+        // The drifting snow: veils riding the glacier's top in ribbons.
+        _drift = Field(snowfall, "Drift", 3000, 4075, order: 1.5f);
         _drift.Uniform("on_ground", true);
         _drift.Uniform("box", 30f);
-        _drift.Uniform("nearest", 0.2f);
-        _drift.Uniform("opacity", 0.35f);
-        _drift.Uniform("through", 0.4f);
-        _drift.Uniform("size", new Vector2(0.003f, 0.01f));
+        _drift.Uniform("nearest", 0.5f);
+        _drift.Uniform("opacity", 0.18f);
+        _drift.Uniform("through", 0.5f);
+        _drift.Uniform("diffuse", 0.6f);
+        _drift.Uniform("soft", 1f);
+        _drift.Uniform("stretch", 1.2f);
+        _drift.Uniform("spread", 0f);
+        _drift.Uniform("size", new Vector2(0.3f, 0.9f));
         _drift.Uniform("ribbons", Ribbons());
         _drift.Visible = false;
 
+        // Spindrift off the lips, short plumes of puffs; and the summits' plumes, a kilometre long.
         _plumes = Field(spindrift, "Plumes", MostLips * 48, 4076, order: 0.5f, groups: MostLips);
         _puffMaterials.Add(_plumes.Material);
         _plumes.Uniform("groups", (float)MostLips);
+        _plumes.Uniform("diffuse", 0.5f);
         _plumes.Visible = false;
-        _summitPlumes = Field(spindrift, "SummitPlumes", Summits * 64, 4077, order: -1, groups: Summits);
+        _summitPlumes = Field(spindrift, "SummitPlumes", Summits * 128, 4077, order: -1, groups: Summits);
         _puffMaterials.Add(_summitPlumes.Material);
         _summitPlumes.Uniform("groups", (float)Summits);
-        _summitPlumes.Uniform("scale", 40f);
+        _summitPlumes.Uniform("scale", 120f);
+        _summitPlumes.Uniform("diffuse", 0.5f);
         _summitPlumes.Uniform("lives", new Vector4(15, 20, 30, 60));
         _summitPlumes.Uniform("pace", 1f);
-        _summitPlumes.Uniform("opacity", 0.12f);
+        _summitPlumes.Uniform("widening", 0.12f);
+        _summitPlumes.Uniform("opacity", 0.25f);
         _summitPlumes.Uniform("farthest", 20000f);
         _summitPlumes.Visible = false;
 
@@ -208,7 +233,7 @@ public sealed partial class Snowfall : Node3D
         }
         Tune();
         _built = true;
-        GD.Print($"Snowfall: {_to.Name()}, {Count()} grains and puffs");
+        GD.Print($"Snowfall: {Called(_sky.To)}, {Count()} grains and puffs");
     }
 
     public override void _Process(double delta)
@@ -219,14 +244,14 @@ public sealed partial class Snowfall : Node3D
         }
         var seconds = (float)Math.Clamp(delta, 0, 0.1);
         _seconds += seconds;
-        _turned = Math.Min(1, _turned + seconds / Change);
+        _sky = _sky with { Share = Math.Min(1, _sky.Share + seconds / Change) };
         Baked();
         Shade();
 
         var hour = _daylight.Hour;
-        var t = _turned;
-        var look = Look(_from, hour).Toward(Look(_to, hour), t);
-        var kmh = Mix(_wind.At(hour, _from, _seconds), _wind.At(hour, _to, _seconds), t);
+        var t = _sky.Share;
+        var look = Look(_sky.From, hour).Toward(Look(_sky.To, hour), t);
+        var kmh = Mix(_wind.At(hour, _sky.From, _seconds), _wind.At(hour, _sky.To, _seconds), t);
         var way = Way(hour, t);
         var wind = new Vector3(way.X, 0, way.Y) * (float)(kmh / 3.6);
         var eye = _walker.Camera.GlobalPosition;
@@ -251,34 +276,32 @@ public sealed partial class Snowfall : Node3D
         {
             return;
         }
-        WeatherKind? next = key.Keycode switch
+        HazardWeather? next = key.Keycode switch
         {
-            Key.Key1 => WeatherKind.Clear,
-            Key.Key2 => WeatherKind.Cloud,
-            Key.Key3 => WeatherKind.Snow,
-            Key.Key4 => WeatherKind.Wind,
-            Key.Key5 => WeatherKind.Storm,
+            Key.Key1 => HazardWeather.Clear,
+            Key.Key2 => HazardWeather.Cloud,
+            Key.Key3 => HazardWeather.Snow,
+            Key.Key4 => HazardWeather.Wind,
+            Key.Key5 => HazardWeather.Storm,
             _ => null,
         };
-        if (next is not { } weather || weather == _to)
+        if (next is not { } weather || weather == _sky.To)
         {
             return;
         }
-        _from = _turned >= 0.5 ? _to : _from;
-        _to = weather;
-        _turned = 0;
+        _sky = new SkyTurn(_sky.Share >= 0.5 ? _sky.To : _sky.From, weather, 0);
         _told = double.NegativeInfinity;
         GetViewport().SetInputAsHandled();
     }
 
-    private SnowLook Look(WeatherKind weather, double hour) => SnowLook.Of(weather, hour, _air, _wind, _knowledge);
+    private SnowLook Look(HazardWeather weather, double hour) => SnowLook.Of(weather, hour, _air, _wind, _knowledge);
 
     /// <summary>The way the wind blows now, a unit vector in the world's (x, z), turning from the
     /// last weather's to the next's.</summary>
     private Vector2 Way(double hour, double t)
     {
-        var (fx, fz) = _wind.Towards(hour, _from, _seconds);
-        var (tx, tz) = _wind.Towards(hour, _to, _seconds);
+        var (fx, fz) = _wind.Towards(hour, _sky.From, _seconds);
+        var (tx, tz) = _wind.Towards(hour, _sky.To, _seconds);
         var way = new Vector2((float)Mix(fx, tx, t), (float)Mix(fz, tz, t));
         return way.LengthSquared() > 1e-6f ? way.Normalized() : new Vector2(0, -1);
     }
@@ -304,7 +327,10 @@ public sealed partial class Snowfall : Node3D
             field.Uniform("wind", wind);
             field.Uniform("eye_velocity", _eyeVelocity);
             field.Uniform("fall", fall);
-            field.Uniform("size", new Vector2((float)look.Size.Min, (float)look.Size.Max) * falling.Scale);
+            if (falling.Veil is null)
+            {
+                field.Uniform("size", new Vector2((float)look.Size.Min, (float)look.Size.Max) * falling.Scale);
+            }
             field.Uniform("share", (float)look.Falling);
             field.Uniform("eddies", eddies);
         }
@@ -328,13 +354,13 @@ public sealed partial class Snowfall : Node3D
     /// and thicker the harder it blows, in ribbons carried down the wind.</summary>
     private void Drift(double kmh, Vector3 wind, double t, float seconds)
     {
-        var lift = (float)Mix(_wind.Lift(kmh, _from), _wind.Lift(kmh, _to), t);
+        var lift = (float)Mix(_wind.Lift(kmh, _sky.From), _wind.Lift(kmh, _sky.To), t);
         _drift.Visible = _glacier is not null && lift > 0.001f;
         if (!_drift.Visible)
         {
             return;
         }
-        var ride = (float)Mix(_wind.DriftHeight(kmh, _from), _wind.DriftHeight(kmh, _to), t);
+        var ride = (float)Mix(_wind.DriftHeight(kmh, _sky.From), _wind.DriftHeight(kmh, _sky.To), t);
         // The grains go at about half the wind's speed, hopping along the snow.
         var carried = new Vector2(wind.X, wind.Z) * 0.5f * seconds;
         var wrap = 4 * 30f;
@@ -363,8 +389,8 @@ public sealed partial class Snowfall : Node3D
             _chosen = _seconds;
             Choose(eye);
         }
-        var lift = Mix(_wind.Lift(kmh, _from), _wind.Lift(kmh, _to), t);
-        var strength = Mix(_wind.Strength(kmh, _from), _wind.Strength(kmh, _to), t);
+        var lift = Mix(_wind.Lift(kmh, _sky.From), _wind.Lift(kmh, _sky.To), t);
+        var strength = Mix(_wind.Strength(kmh, _sky.From), _wind.Strength(kmh, _sky.To), t);
         var hard = (float)(lift * (0.25 + 0.75 * strength));
         var any = false;
         for (var i = 0; i < MostLips; i++)
@@ -436,7 +462,7 @@ public sealed partial class Snowfall : Node3D
         {
             return;
         }
-        var plumes = (float)Mix(_wind.Plumes(_from), _wind.Plumes(_to), t);
+        var plumes = (float)Mix(_wind.Plumes(_sky.From), _wind.Plumes(_sky.To), t);
         _summitPlumes.Visible = plumes > 0.001f && _glacier.Summits.Count > 0;
         if (!_summitPlumes.Visible)
         {
@@ -447,7 +473,7 @@ public sealed partial class Snowfall : Node3D
             var summit = _glacier.Summits[i];
             _summits[i] = new Vector4((float)summit.X, (float)summit.Y, (float)summit.Z, plumes);
         }
-        var aloft = (float)(Mix(_wind.OverTheSummits(_from), _wind.OverTheSummits(_to), t) / 3.6);
+        var aloft = (float)(Mix(_wind.OverTheSummits(_sky.From), _wind.OverTheSummits(_sky.To), t) / 3.6);
         // The jet stream blows out of the west, which is down the valley: towards its head, −z.
         _summitPlumes.Uniform("lips", _summits);
         _summitPlumes.Uniform("wind", new Vector3(0, 0, -aloft));
@@ -518,7 +544,8 @@ public sealed partial class Snowfall : Node3D
         _drift.Uniform("surface_cell", (float)surface.Cell);
         _drift.Uniform("surface_size", new Vector2I(surface.Columns, surface.Rows));
         Array.Fill(_summits, new Vector4(0, HeightGrid.Nothing, 0, 0));
-        GD.Print($"Snowfall: the glacier's top baked, {surface.Columns}x{surface.Rows} cells of {surface.Cell} m, {_glacier.Lips.Count} lips, {_glacier.Summits.Count} summits");
+        var summits = string.Join(", ", _glacier.Summits.Take(4).Select(summit => string.Create(CultureInfo.InvariantCulture, $"({summit.X:0}, {summit.Y:0}, {summit.Z:0})")));
+        GD.Print($"Snowfall: the glacier's top baked, {surface.Columns}x{surface.Rows} cells of {surface.Cell} m, {_glacier.Lips.Count} lips, {_glacier.Summits.Count} summits: {summits}...");
     }
 
     /// <summary>Keeps the sun's shade over the glacier up with the sun, worked out on another
@@ -587,7 +614,10 @@ public sealed partial class Snowfall : Node3D
             {
                 peaks.AddTriangles(mesh.Points, mesh.Indices);
             }
-            summits = peaks.Summits(Summits, SummitSpacing);
+            // Seen from the middle of the glacier's top, a climber's eyes over it.
+            var (x, z) = ((area.MinX + area.MaxX) / 2, (area.MinZ + area.MaxZ) / 2);
+            var under = surface.HeightAt(x, z);
+            summits = peaks.Summits(Summits, SummitSpacing, (x, (under > HeightGrid.Nothing ? under : 0) + 2, z));
         }
         return new Glacier(surface, lips, summits);
     }
@@ -656,26 +686,23 @@ public sealed partial class Snowfall : Node3D
         }
         _told = _seconds;
         var towards = way.Y < -0.7f ? "up the Icefall" : way.Y > 0.7f ? "down the Icefall" : "across the Icefall";
-        var falling = look.Falling > 0.01 ? (look.Weather == WeatherKind.Storm ? ", snowing" : ", graupel falling") : look.Crystals > 0.01 ? ", ice crystals" : "";
-        _label.Text = $"{_to.Name()}{falling}, wind {kmh:0} km/h {towards}    1 clear  2 cloud  3 snow  4 wind  5 storm";
+        var falling = look.Falling > 0.01 ? (look.Weather == HazardWeather.Storm ? ", snowing" : ", graupel falling") : look.Crystals > 0.01 ? ", ice crystals" : "";
+        _label.Text = $"{Called(_sky.To)}{falling}, wind {kmh:0} km/h {towards}    1 clear  2 cloud  3 snow  4 wind  5 storm";
     }
 
-    private static WeatherKind StartingWeather()
+    private static HazardWeather StartingWeather()
     {
         var name = System.Environment.GetEnvironmentVariable("EVEREST_WEATHER");
         if (string.IsNullOrWhiteSpace(name))
         {
-            return WeatherKind.Clear;
+            return HazardWeather.Clear;
         }
-        try
+        if (Enum.TryParse<HazardWeather>(name.Trim(), ignoreCase: true, out var weather) && Enum.IsDefined(weather))
         {
-            return WeatherKinds.Parse(name);
+            return weather;
         }
-        catch (ArgumentException error)
-        {
-            GD.PushWarning($"EVEREST_WEATHER: {error.Message}; clear it is");
-            return WeatherKind.Clear;
-        }
+        GD.PushWarning($"EVEREST_WEATHER: no weather is called {name} (clear, cloud, snow, wind or storm); clear it is");
+        return HazardWeather.Clear;
     }
 
     /// <summary>How much of the snow is drawn, from EVEREST_SNOW: 1 all of it, 0 none.</summary>
@@ -684,6 +711,9 @@ public sealed partial class Snowfall : Node3D
         var text = System.Environment.GetEnvironmentVariable("EVEREST_SNOW");
         return text is not null && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount) ? Math.Clamp(amount, 0, 4) : 1;
     }
+
+    /// <summary>A weather's name, as today's game writes it.</summary>
+    private static string Called(HazardWeather weather) => weather.ToString().ToLowerInvariant();
 
     private static Vector3 Linear(Color colour)
     {

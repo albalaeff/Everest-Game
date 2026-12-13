@@ -1,4 +1,6 @@
 using System;
+using Everest.Content;
+using Everest.Simulation;
 
 namespace Everest.Core;
 
@@ -15,7 +17,7 @@ namespace Everest.Core;
 /// about −10 °C (weather.diamond-dust-air).
 /// </summary>
 public sealed record SnowLook(
-    WeatherKind Weather,
+    HazardWeather Weather,
     double Falling,
     (double Min, double Max) Size,
     (double Min, double Max) Fall,
@@ -35,19 +37,19 @@ public sealed record SnowLook(
     /// they're all gone.</summary>
     private const double CrystalDegrees = 1;
 
-    public static SnowLook Of(WeatherKind weather, double hour, IcefallAir air, IcefallWind wind, Knowledge knowledge)
+    public static SnowLook Of(HazardWeather weather, double hour, IcefallAir air, IcefallWind wind, KnowledgeBase knowledge)
     {
-        var flakes = weather == WeatherKind.Storm;
+        var flakes = weather == HazardWeather.Storm;
         var size = knowledge.Range(flakes ? "weather.snowflake-size" : "weather.graupel-size");
         var fall = knowledge.Range(flakes ? "weather.snowflake-fall-speed" : "weather.graupel-fall-speed");
         var falling = weather switch
         {
-            WeatherKind.Snow or WeatherKind.Storm => 1,
-            WeatherKind.Cloud => Flurries,
+            HazardWeather.Snow or HazardWeather.Storm => 1,
+            HazardWeather.Cloud => Flurries,
             _ => 0.0,
         };
         var crystals = 0.0;
-        if (weather == WeatherKind.Clear && wind.Steady(hour, weather) < wind.Breeze)
+        if (weather == HazardWeather.Clear && wind.Steady(hour, weather) < wind.Breeze)
         {
             var under = knowledge.Number("weather.diamond-dust-air") - air.At(hour, weather);
             crystals = Math.Clamp(0.5 + under / (2 * CrystalDegrees), 0, 1);

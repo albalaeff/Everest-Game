@@ -89,6 +89,26 @@ public class TopSurfaceTests
     }
 
     [Fact]
+    public void OnlyTheSummitsSeenFromTheEyeStreamPlumesThere()
+    {
+        var surface = new TopSurface(-100, -100, 100, 100, cell: 5);
+        // A high peak at x 60, a nearer, lower one at x 30 hiding it from the eye at x −90, and a
+        // low one off to the side.
+        foreach (var (x, z, height) in new[] { (60f, 0f, 300f), (30f, 0f, 280f), (-50f, 60f, 150f) })
+        {
+            var points = new[] { x, height, z, x - 40, 0, z - 40, x + 40, 0, z - 40, x + 40, 0, z + 40, x - 40, 0, z + 40 };
+            surface.AddTriangles(points, [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
+        }
+        var everywhere = surface.Summits(2, spacing: 60);
+        Assert.InRange(everywhere[0].X, 55, 65);
+        var seen = surface.Summits(2, spacing: 60, seenFrom: (-90, 5, 0));
+        Assert.Equal(2, seen.Count);
+        Assert.InRange(seen[0].X, 25, 35);
+        Assert.InRange(seen[1].X, -55, -45);
+        Assert.InRange(seen[1].Z, 55, 65);
+    }
+
+    [Fact]
     public void TheTowersShadeFallsAwayFromTheSun()
     {
         var surface = Tower();

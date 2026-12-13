@@ -1,4 +1,6 @@
 using System;
+using Everest.Content;
+using Everest.Simulation;
 
 namespace Everest.Core;
 
@@ -21,12 +23,12 @@ public sealed class IcefallWind
 
     /// <summary>How far the gusts swing round the steady wind, a share of it, by weather: today's
     /// 2D picture's (`Gust.SWING` over `Gust.MEAN`).</summary>
-    private static double Gustiness(WeatherKind weather) => weather switch
+    private static double Gustiness(HazardWeather weather) => weather switch
     {
-        WeatherKind.Clear => 0.08 / 0.12,
-        WeatherKind.Cloud => 0.10 / 0.18,
-        WeatherKind.Snow => 0.18 / 0.30,
-        WeatherKind.Wind => 0.35 / 0.62,
+        HazardWeather.Clear => 0.08 / 0.12,
+        HazardWeather.Cloud => 0.10 / 0.18,
+        HazardWeather.Snow => 0.18 / 0.30,
+        HazardWeather.Wind => 0.35 / 0.62,
         _ => 0.30 / 0.78,
     };
 
@@ -47,20 +49,16 @@ public sealed class IcefallWind
     private readonly double _strong;
     private readonly double _storm;
     private readonly double _gust;
-    private readonly double _from;
-    private readonly double _peak;
-    private readonly double _until;
-    private readonly double _sunUnderCloud;
-    private readonly double _sunInSnow;
+    private readonly DayWarmth _warmth;
     private readonly double _breeze;
     private readonly double _meter;
-    private readonly Knowledge.Span _dry;
-    private readonly Knowledge.Span _wet;
+    private readonly KnowledgeRange _dry;
+    private readonly KnowledgeRange _wet;
     private readonly double _eyes;
     private readonly double _summitDay;
     private readonly double _jetStream;
 
-    public IcefallWind(Knowledge knowledge)
+    public IcefallWind(KnowledgeBase knowledge)
     {
         _still = knowledge.Number("weather.icefall-wind-still");
         _thermal = knowledge.Number("weather.icefall-wind-thermal");
@@ -68,11 +66,9 @@ public sealed class IcefallWind
         _strong = knowledge.Number("weather.icefall-wind-strong");
         _storm = knowledge.Number("weather.icefall-wind-storm");
         _gust = knowledge.Number("weather.icefall-gust");
-        _from = knowledge.Number("hazards.warmth-from");
-        _peak = knowledge.Number("hazards.warmth-peak");
-        _until = knowledge.Number("hazards.warmth-until");
-        _sunUnderCloud = knowledge.Number("hazards.sun-under-cloud");
-        _sunInSnow = knowledge.Number("hazards.sun-in-snow");
+        _warmth = new DayWarmth(
+            new WarmthHours(knowledge.Number("hazards.warmth-from"), knowledge.Number("hazards.warmth-peak"), knowledge.Number("hazards.warmth-until")),
+            new SunShares(knowledge.Number("hazards.sun-under-cloud"), knowledge.Number("hazards.sun-in-snow")));
         _breeze = knowledge.Range("weather.beaufort-light-breeze").Min;
         _meter = knowledge.Number("gear.wind-meter-chill-factor");
         _dry = knowledge.Range("weather.snow-drift-threshold-dry");
@@ -80,9 +76,9 @@ public sealed class IcefallWind
         _eyes = knowledge.Number("weather.blowing-snow-height");
         _summitDay = knowledge.Number("weather.safe-summit-wind");
         _jetStream = knowledge.Number("weather.jet-stream-wind");
-        if (!(_from < _peak && _peak < _until && _still >= 0 && _thermal >= 0 && _gust > 0 && _meter > 0 && _dry.Min > 0 && _wet.Min > 0 && _summitDay > 0 && _jetStream > 0))
+        if (!(_still >= 0 && _thermal >= 0 && _gust > 0 && _meter > 0 && _dry.Min > 0 && _wet.Min > 0 && _summitDay > 0 && _jetStream > 0))
         {
-            throw new ArgumentException("The wind's numbers have to rise through the day and its thresholds be over nothing");
+            throw new ArgumentException("The wind's numbers can't be under nothing, nor its thresholds nothing");
         }
     }
 
@@ -91,37 +87,26 @@ public sealed class IcefallWind
 
     /// <summary>The steady wind a pocket meter reads in the Icefall at <paramref name="hour"/> in
     /// <paramref name="weather"/>, in km/h: today's `Wind.steady`.</summary>
-    public double Steady(double hour, WeatherKind weather)
+    public double Steady(double hour, HazardWeather weather)
     {
         var weathers = weather switch
         {
-            WeatherKind.Snow => _snow,
-            WeatherKind.Wind => _strong,
-            WeatherKind.Storm => _storm,
+            HazardWeather.Snow => _snow,
+            HazardWeather.Wind => _strong,
+            HazardWeather.Storm => _storm,
             _ => _still,
         };
         return weathers + _thermal * Warmth(hour, weather);
     }
 
     /// <summary>The sun's warmth on the ice, 0 in the night to 1 at a clear day's warmest hour:
-    /// today's `DayWarmth.at`.</summary>
-    public double Warmth(double hour, WeatherKind weather)
-    {
-        var h = ((hour % 24) + 24) % 24;
-        var ofTheDay = h <= _from || h >= _until ? 0 : h < _peak ? (h - _from) / (_peak - _from) : (_until - h) / (_until - _peak);
-        var sun = weather switch
-        {
-            WeatherKind.Cloud => _sunUnderCloud,
-            WeatherKind.Snow or WeatherKind.Storm => _sunInSnow,
-            _ => 1,
-        };
-        return ofTheDay * sun;
-    }
+    /// the core's <see cref="DayWarmth"/>, at <paramref name="hour"/> of the day.</summary>
+    public double Warmth(double hour, HazardWeather weather) => _warmth.At((((hour % 24) + 24) % 24) * 3600, weather);
 
     /// <summary>The wind at a moment, <paramref name="seconds"/> into the picture, in km/h: the
     /// steady wind gusting and lulling, never past the gust that takes a climber off balance
     /// (weather.icefall-gust) unless the steady wind is past it already.</summary>
-    public double At(double hour, WeatherKind weather, double seconds)
+    public double At(double hour, HazardWeather weather, double seconds)
     {
         var steady = Steady(hour, weather);
         var speed = steady * (1 + Gustiness(weather) * Wave(seconds));
@@ -129,10 +114,10 @@ public sealed class IcefallWind
     }
 
     /// <summary>Which way the wind blows at a moment: a unit vector in the world's (x, z).</summary>
-    public (double X, double Z) Towards(double hour, WeatherKind weather, double seconds)
+    public (double X, double Z) Towards(double hour, HazardWeather weather, double seconds)
     {
         // From down the valley (0) through a cross wind (π/2) to up it (π).
-        var turned = weather is WeatherKind.Clear or WeatherKind.Cloud
+        var turned = weather is HazardWeather.Clear or HazardWeather.Cloud
             ? Math.PI * Smooth(Math.Clamp(_thermal * Warmth(hour, weather) / Math.Max(_still, 1e-9), 0, 1))
             : Math.PI;
         var angle = turned + Wander * Wave(seconds * 0.7 + 40);
@@ -145,7 +130,7 @@ public sealed class IcefallWind
     /// it, gear.wind-meter-chill-factor): new snow, falling or just fallen, goes at dry snow's
     /// lowest; a day of strong wind's old dry snow at dry snow's middle; and a clear or cloudy
     /// spring day's snow, crusted by the sun, at wet snow's middle.</summary>
-    public double Lift(double speed, WeatherKind weather)
+    public double Lift(double speed, HazardWeather weather)
     {
         var threshold = Threshold(weather);
         return Math.Clamp((speed / KilometresAnHour * _meter - threshold) / threshold, 0, 1);
@@ -153,7 +138,7 @@ public sealed class IcefallWind
 
     /// <summary>How hard a wind of <paramref name="speed"/> km/h drives the snow it lifts, 0 just at
     /// the threshold to 1 at four times it, where the blowing snow is over the eyes.</summary>
-    public double Strength(double speed, WeatherKind weather)
+    public double Strength(double speed, HazardWeather weather)
     {
         var threshold = Threshold(weather);
         return Math.Clamp((speed / KilometresAnHour * _meter - threshold) / (3 * threshold), 0, 1);
@@ -162,21 +147,21 @@ public sealed class IcefallWind
     /// <summary>How high over the ground the snow a wind of <paramref name="speed"/> km/h lifts
     /// rides, in metres: the grains hopping along the snow just over the threshold, a metre or so in
     /// a strong wind, and over the eyes in a storm; nothing under the threshold.</summary>
-    public double DriftHeight(double speed, WeatherKind weather) =>
+    public double DriftHeight(double speed, HazardWeather weather) =>
         Lift(speed, weather) <= 0 ? 0 : LowestDrift + (HighestDrift * _eyes - LowestDrift) * Math.Pow(Strength(speed, weather), 1.5);
 
     /// <summary>The wind over the summits round the Western Cwm, in km/h: the jet stream's on a day
     /// of strong wind or a storm (weather.jet-stream-wind), a summit day's on any other
     /// (weather.safe-summit-wind).</summary>
-    public double OverTheSummits(WeatherKind weather) => weather is WeatherKind.Wind or WeatherKind.Storm ? _jetStream : _summitDay;
+    public double OverTheSummits(HazardWeather weather) => weather is HazardWeather.Wind or HazardWeather.Storm ? _jetStream : _summitDay;
 
     /// <summary>How hard the summits stream their plumes of snow (weather.jet-stream-plumes), 0 to
     /// 1: fully in the jet stream; on a calmer day by the square of its wind's share of the jet
     /// stream's, since the snow a wind carries grows faster than the wind; and none while it snows,
     /// with the summits in the cloud.</summary>
-    public double Plumes(WeatherKind weather)
+    public double Plumes(HazardWeather weather)
     {
-        if (weather == WeatherKind.Snow)
+        if (weather == HazardWeather.Snow)
         {
             return 0;
         }
@@ -184,10 +169,10 @@ public sealed class IcefallWind
         return share * share;
     }
 
-    private double Threshold(WeatherKind weather) => weather switch
+    private double Threshold(HazardWeather weather) => weather switch
     {
-        WeatherKind.Snow or WeatherKind.Storm => _dry.Min,
-        WeatherKind.Wind => (_dry.Min + _dry.Max) / 2,
+        HazardWeather.Snow or HazardWeather.Storm => _dry.Min,
+        HazardWeather.Wind => (_dry.Min + _dry.Max) / 2,
         _ => (_wet.Min + _wet.Max) / 2,
     };
 
