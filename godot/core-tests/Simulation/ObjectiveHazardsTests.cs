@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Everest.Replays;
 using Everest.Simulation.Testing;
 using Xunit;
 using static Everest.Simulation.Tests.Exposed;
@@ -523,9 +524,26 @@ public class ObjectiveHazardsStagedBetweenStepsByTheGodModeTests
 
 /// <summary>Not in today's tests: the hazards held to today's game draw for draw, till the replays
 /// of whole climbs hold the joined core to it (#399). The steps, the draws and the JSON were
-/// recorded from today's game (<c>objective-hazards.ts</c>) playing the same scenarios.</summary>
+/// recorded from today's game (<c>objective-hazards.ts</c>) playing the same scenarios, and the climbs' states
+/// are the replays' own.</summary>
 public class ObjectiveHazardsAsTodaysGameTests
 {
+    /// <summary>The climbs today's game recorded with the hazards in them (<c>core-tests/Replays/</c>).</summary>
+    public static TheoryData<string> Climbs =>
+        [.. Replay.Names.Where(name => Replay.Read(name).RuleNames.Contains(ObjectiveHazards.RuleName))];
+
+    [Theory]
+    [MemberData(nameof(Climbs))]
+    public void SavesTheStateOfAClimbTodaysGameRecordedAsItLoadedIt(string climb)
+    {
+        var state = Replay.Read(climb).Checkpoint.Rules[ObjectiveHazards.RuleName];
+        var hazards = new ObjectiveHazards(Settings, new MountainClock(Compression), new TestGround());
+
+        hazards.Load(state);
+
+        Assert.Equal(state.GetRawText(), hazards.Save().GetRawText());
+    }
+
     [Fact]
     public void SavesTheSameJsonAsTodaysGameToTheLetter()
     {

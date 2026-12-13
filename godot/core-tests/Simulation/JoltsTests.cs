@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Everest.Replays;
 using Everest.Simulation.Testing;
 using Xunit;
 using static Everest.Simulation.Tests.Jolting;
@@ -291,9 +292,26 @@ public class JoltsBroughtBetweenStepsByTheGodModeTests
 
 /// <summary>Not in today's tests: the jolts held to today's game draw for draw, till the replays
 /// of whole climbs hold the joined core to it (#399). The steps, the draws and the JSON were
-/// recorded from today's game (<c>jolts.ts</c>) playing the same scenarios.</summary>
+/// recorded from today's game (<c>jolts.ts</c>) playing the same scenarios, and the climbs' states
+/// are the replays' own.</summary>
 public class JoltsAsTodaysGameTests
 {
+    /// <summary>The climbs today's game recorded with the jolts in them (<c>core-tests/Replays/</c>).</summary>
+    public static TheoryData<string> Climbs =>
+        [.. Replay.Names.Where(name => Replay.Read(name).RuleNames.Contains(Jolts.RuleName))];
+
+    [Theory]
+    [MemberData(nameof(Climbs))]
+    public void SavesTheStateOfAClimbTodaysGameRecordedAsItLoadedIt(string climb)
+    {
+        var state = Replay.Read(climb).Checkpoint.Rules[Jolts.RuleName];
+        var jolts = new Jolts(Settings, new MountainClock(Compression), new TestGround());
+
+        jolts.Load(state);
+
+        Assert.Equal(state.GetRawText(), jolts.Save().GetRawText());
+    }
+
     [Fact]
     public void SavesTheSameJsonAsTodaysGameToTheLetter()
     {
