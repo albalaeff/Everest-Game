@@ -42,3 +42,7 @@ sun_direction={
 "type": "vec3",
 "value": Vector3(0.3, 0.9, -0.2)
 }
+ice_glow={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

@@ -41,6 +41,8 @@ uniform float prints_layers = 1.0;
 uniform float trail_span = 281.0;
 // Where the sun is, towards it: its shade down in the prints.
 global uniform vec3 sun_direction;
+// The light gone into the ice that comes back out of it, by the hour (Daylight.SetHour).
+global uniform vec3 ice_glow;
 
 // Each texture's size on the ground, metres.
 uniform float snow_metres = 2.5;
@@ -163,7 +165,8 @@ void fragment() {
 
 	// The prints: where the snow is pressed down, the eye sees down into the hollow and across its
 	// floor, the floor's and walls' slopes come from the map, and the wall on the sun's side shades
-	// what's under it.
+	// what's under it. Only on ground that lies back: the map is laid flat, and a wall of ice the
+	// trail goes up took the trench's prints down its whole height, in a dark stripe.
 	vec2 at_map = vec2(w.x - trail_aside(-w.z), -w.z);
 	vec2 map_dx = dFdx(at_map);
 	vec2 map_dy = dFdy(at_map);
@@ -173,7 +176,7 @@ void fragment() {
 	float print_depth = 0.0;
 	float print_hollow = 0.0;
 	float sunlit = 1.0;
-	if (prints_on && abs(at_map.x) < PRINT_REACH - 0.2 && depth < 0.3) {
+	if (prints_on && abs(at_map.x) < PRINT_REACH - 0.2 && depth < 0.3 && n.y > 0.5) {
 		float here = pressed(at_map, print_lod);
 		if (here > 0.0004) {
 			float drift = (trail_aside(-w.z + 0.25) - trail_aside(-w.z - 0.25)) * 2.0;
@@ -322,9 +325,11 @@ void fragment() {
 	// Rubble on the moraine, where it lies back; snow in patches over it.
 	vec2 at_rubble = vec2(w.x, -w.z) / rubble_metres;
 	float stone = clamp(v_kind_stone.y, 0.0, 1.0) * (1.0 - bedrock) * smoothstep(0.5, 0.74, n.y);
+	float rubble_cover = 0.0;
 	if (stone > 0.0) {
 		vec3 rubble = texture(rubble_albedo, at_rubble).rgb * vec3(0.85, 0.84, 0.86);
 		float kept = max(smoothstep(0.6, 0.75, patch.g * 0.5 + wide.b * 0.5 + (1.0 - stone) * 0.6), 1.0 - stone);
+		rubble_cover = 1.0 - kept;
 		albedo = mix(rubble, albedo, kept);
 		normal_world = normalize(mix(from_above(unpack(texture(rubble_normal, at_rubble)), n), normal_world, kept));
 		roughness = mix(0.85, roughness, kept);
@@ -365,7 +370,10 @@ void fragment() {
 	}
 	ALBEDO = albedo;
 	ROUGHNESS = roughness;
-	SPECULAR = specular;
+	// Down a crevasse its walls mirror each other, not the sky: Godot's mirror of the sky is
+	// dimmed there (a low SPECULAR takes the shine at a glancing look away too), or the walls
+	// shone grey.
+	SPECULAR = specular * (1.0 - 0.9 * smoothstep(0.2, 3.0, depth));
 	METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal_world, 0.0)).xyz);
 	// The sky a point sees, less far down a crevasse and down a print; the sun's own light comes
@@ -374,6 +382,9 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.0;
 	// Thin ice with the light behind it glows blue-green from inside, as the Khumbu's seracs do.
 	BACKLIGHT = vec3(0.05, 0.32, 0.42) * (1.0 - snow) * (1.0 - deep) * 0.6;
+	// The light that has gone into a block of ice comes back out of its shaded faces blue-green,
+	// never grey, as today's game adds it (#366): less down a crevasse, more from clear ice.
+	EMISSION = ice_glow * (1.0 - snow) * (1.0 - rubble_cover) * (1.0 - bedrock) * (1.0 - 0.7 * deep) * (0.35 + 0.65 * clear);
 }
 
 // Godot's own light (Lambert's diffuse, Schlick-GGX's highlight), with the sun hidden down in a
