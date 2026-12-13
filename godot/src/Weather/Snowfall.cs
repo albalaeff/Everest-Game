@@ -254,7 +254,8 @@ public sealed partial class Snowfall : Node3D
         var kmh = Mix(_wind.At(hour, _sky.From, _seconds), _wind.At(hour, _sky.To, _seconds), t);
         var way = Way(hour, t);
         var wind = new Vector3(way.X, 0, way.Y) * (float)(kmh / 3.6);
-        var eye = _walker.Camera.GlobalPosition;
+        // The eyes the scene is drawn from: the climber's, or the main menu's behind it (#406).
+        var eye = (GetViewport().GetCamera3D() ?? _walker.Camera).GlobalPosition;
         Follow(eye, seconds);
         Light();
         var clock = (float)(_seconds % EddyTurn);

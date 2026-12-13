@@ -15,10 +15,12 @@ made again by CI (`.github/workflows/godot.yml`) on every merge to `main` that t
 from, as `build.txt` in the zip does ([../docs/production.md](../docs/production.md) → The Windows
 build). Right-click the zip, Extract All, then in its folder:
 
-- **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
-  `[` and `]` turn the clock back and on by half an hour, 1 to 5 change the weather (clear, cloud,
-  snow, wind, storm), M mutes the sound, Esc twice leaves.
-  `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
+- **`Everest.exe`** opens on the main menu (#406): Climb, Settings (the language, full screen or a
+  window) and Quit, with the keys, the mouse or a gamepad. On the route W and S walk, Shift
+  faster, click and move the mouse to look, `[` and `]` turn the clock back and on by half an
+  hour, 1 to 5 change the weather (clear, cloud, snow, wind, storm), M mutes the sound, and Esc
+  pauses: go on climbing, the settings, the main menu or quit.
+  `Everest.exe -- --hour=6:30 --along=120` climbs at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
@@ -95,6 +97,10 @@ kept 14 days.
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
   hour, lets the picture settle, times every frame on the processor and the graphics card with
   vsync off, and takes a picture.
+- **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
+  pause over the climb's last picture held still, the settings; one theme for all of them
+  (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in `src/Core/Palette.cs`), the words in
+  `content/screens.json` in English and Russian. `docs/design/godot-interface.md` is the design.
 
 ## Working on it
 
@@ -112,3 +118,10 @@ and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of 
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
 summitplumes).
+
+`EVEREST_SCREENS` puts the screens up without hands and takes a picture of them
+(`src/Interface/ScreensCheck.cs` lists its parts):
+`EVEREST_SCREENS="open=settings;language=ru;shot=/tmp/shots/settings.png"` with the line above
+minus its `--benchmark` options. `bare` takes the mountain without the screens, and
+`backdrop=/tmp/shots/bare.png` draws the screens over that picture instead of the mountain, in
+seconds rather than minutes.
