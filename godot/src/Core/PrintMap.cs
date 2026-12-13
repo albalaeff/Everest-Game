@@ -56,6 +56,20 @@ public sealed class PrintMap
     /// <summary>A layer's bytes, a row of <see cref="Size"/> for each centimetre up the valley.</summary>
     public byte[] Layer(int layer) => _layers[layer];
 
+    /// <summary>Every print and lane smoothed away, as for a new climb before its trench is trodden
+    /// again (<see cref="Footfalls.Tread"/>): each pressed layer to be drawn again.</summary>
+    public void Clear()
+    {
+        for (var layer = 0; layer < Count; layer++)
+        {
+            if (Array.Exists(_layers[layer], texel => texel != 0))
+            {
+                Array.Clear(_layers[layer]);
+                _changed[layer] = true;
+            }
+        }
+    }
+
     /// <summary>The layers pressed since the last call, and none after it.</summary>
     public IReadOnlyList<int> TakeChanged()
     {
