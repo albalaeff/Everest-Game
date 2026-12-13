@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using Everest.Agents;
 using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Climbers;
@@ -44,6 +47,18 @@ public sealed partial class Climbers : Node3D
     private const float Inside = 0.5f;
     private const float Clear = 0.65f;
 
+    /// <summary>Where Pemba stands holding a ladder's line for the player crossing it (the core's
+    /// <see cref="SherpaDoing.Holding"/>): this far to the side of the line, metres, out of their way,
+    /// and this far back from the ladder's end; how long he takes to step there and back, seconds.</summary>
+    private const double HoldAside = 0.8;
+    private const double HoldBack = 0.6;
+    private const double HoldSteps = 0.8;
+
+    /// <summary>His hands on the line, in his own frame (x to his right, y up, z behind him): the
+    /// left out in front of him, the right at his hip, as a belayer holds a rope.</summary>
+    private static readonly V3 LineAhead = new(-0.1, 1.02, -0.4);
+    private static readonly V3 LineAtHip = new(0.17, 0.93, -0.14);
+
     /// <summary>The render layer the player's own body is drawn on alone (layer 20): seen and lit
     /// as everything is, and casting the sun's shadow, but not the headlamp's. The lamp is on their
     /// own head, above their eyes, inside the helmet that's drawn only into the shadows: it would
@@ -70,6 +85,10 @@ public sealed partial class Climbers : Node3D
     private double _sherpaFrom;
     private double _sherpaTo;
     private bool _pembaSeen = true;
+    /// <summary>How far he has gone to stand holding a ladder's line, 0 to 1, and where that is.</summary>
+    private double _holding;
+    private LineHold _hold;
+    private readonly Dictionary<string, (double From, double To)> _ladderEnds = [];
     private double _pressed;
     private double _playerWas = double.NaN;
     private double _playerPace;
@@ -167,18 +186,47 @@ public sealed partial class Climbers : Node3D
     /// short of the place ahead of the player.</summary>
     private void ShowPemba(double player, double seconds)
     {
+        var holds = false;
         if (_climb is { Running: true, Sherpa: { } sherpa } climb)
         {
-            _leading.Follow(SherpaDrawn(climb, sherpa), player, seconds);
+            var drawn = SherpaDrawn(climb, sherpa);
+            if (climb.Rules.Sherpa.View is { Doing: SherpaDoing.Holding, Ladder: { } ladder })
+            {
+                holds = true;
+                _hold = HoldAt(climb, ladder, sherpa);
+            }
+            _holding = Math.Clamp(_holding + (holds ? 1 : -1) * seconds / HoldSteps, 0, 1);
+            _leading.Follow(drawn + (_hold.At - drawn) * Smooth(_holding), player, seconds);
         }
         else
         {
+            _holding = 0;
             _leading.Next(player, Walker.PembaAhead, _pressed, seconds);
         }
-        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, _leading.Turn, _leading.Settled, seconds);
+        var share = Smooth(_holding);
+        // Holding, he faces the ladder, turned round to his right if he crossed it up the route.
+        var turn = _leading.Turn * (1 - share) + (_hold.Way > 0 ? -Math.PI : 0) * share;
+        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, turn, _leading.Settled, seconds);
+        var grips = Grips(_pembaOn);
+        var look = _leading.Look;
+        if (share > 0)
+        {
+            // A step to the side of the line, out of the player's way, the line in his hands, and his
+            // eyes on them coming across, or up to him.
+            root = root with { Origin = root.Origin + _pembaSteps.Root(_leading.Distance).Ax * (HoldAside * share) };
+            stance = stance with
+            {
+                Wrists = new Pair<Hold>(
+                    new Hold(stance.Wrists.Left.At.Lerp(LineAhead, share), share < 0.5 ? stance.Wrists.Left.Elbow : null),
+                    new Hold(stance.Wrists.Right.At.Lerp(LineAtHip, share), share < 0.5 ? stance.Wrists.Right.Elbow : null)),
+            };
+            grips = new Pair<double>(Math.Max(grips.Left, share), Math.Max(grips.Right, share));
+            var watch = new Gaze(0, _hold.Wall ? -0.75 : -0.3);
+            look = new Gaze(look.Yaw + (watch.Yaw - look.Yaw) * share, look.Pitch + (watch.Pitch - look.Pitch) * share);
+        }
         var pose = _pemba!.Pose;
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        pose.Pose(stance, seconds, grips: Grips(_pembaOn), look: _leading.Look);
+        pose.Pose(stance, seconds, grips: grips, look: look);
         _pemba.Draw();
         var camera = _walker!.Camera.GlobalPosition;
         var at = new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z);
@@ -189,6 +237,25 @@ public sealed partial class Climbers : Node3D
         var middle = boots + up * Math.Clamp((camera - boots).Dot(up), 0, 1.55f);
         _pembaSeen = camera.DistanceTo(middle) > (_pembaSeen ? Inside : Clear);
         _pemba.Seen(_pembaSeen);
+    }
+
+    /// <summary>Where Pemba stands to hold <paramref name="ladder"/>'s line: a step back from the end
+    /// he crossed it to, how far along the route; which way he crossed it, up the route or down; and
+    /// whether it's a ladder up a wall, where he looks down it.</summary>
+    private LineHold HoldAt(Climb climb, string ladder, string sherpa)
+    {
+        if (!_ladderEnds.TryGetValue(ladder, out var ends))
+        {
+            // Where along the ground its ends are, as the rope team reads them.
+            var along = climb.Physics.Ladder(ladder).Select(point => climb.Physics.Terrain.Nearest(point).Along).ToList();
+            ends = (along.Min(), along.Max());
+            _ladderEnds[ladder] = ends;
+        }
+        var (from, to) = ends;
+        var way = climb.Physics.Along(sherpa) >= (from + to) / 2 ? 1 : -1;
+        var end = _route.DistanceAt(way > 0 ? to : from);
+        var wall = _pembaOn.ModeAt(_route.DistanceAt((from + to) / 2)) == GaitMode.Upright;
+        return new LineHold(Math.Clamp(end + way * HoldBack, 0, _route.Length), way, wall);
     }
 
     /// <summary>The player's own body: walking under their eyes, turned after their look, or hung
@@ -230,6 +297,11 @@ public sealed partial class Climbers : Node3D
         }
         var (root, stance) = _ownOn.Next(player, pace, _ownTurn, settled, seconds);
         var heading = _ownOn.Heading;
+        if (_climb is { Running: true } running)
+        {
+            // The way into a tent starts from the way the body faces (#454).
+            running.BodyHeading = heading;
+        }
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
         var grips = Grips(_ownOn);
@@ -276,6 +348,10 @@ public sealed partial class Climbers : Node3D
         }
         return _sherpaFrom + (_sherpaTo - _sherpaFrom) * climb.Solo.Progress;
     }
+
+    /// <summary>Where Pemba holds a ladder's line from: how far along the route, which way he crossed
+    /// it, and whether it's up a wall.</summary>
+    private readonly record struct LineHold(double At, int Way, bool Wall);
 
     /// <summary>How hard each hand grips: round a ladder's rungs or rails, or a tool in the ice,
     /// fully; walking, not at all.</summary>
