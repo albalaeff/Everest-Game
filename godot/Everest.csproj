@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Optimised however it's built, as the release is: the glacier's ground is made when the level
+         loads (#452), in 1.5 s optimised but 8 s without, on every run from the editor or a script. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <!-- The tests are a project of their own (tests/), built by `dotnet test`. -->
