@@ -6,64 +6,6 @@ using Xunit;
 
 namespace Everest.Simulation.Tests;
 
-/// <summary>
-/// The oxygen's bottles as the packs' tests need them, counted as <c>OxygenSystem</c> counts them:
-/// the one on the regulator, which a first one goes onto full, and those carried besides it. A
-/// stand-in until the body and the oxygen are ported (#410), with today's test numbers: the
-/// TypeScript tests play the real one, and so will these. It isn't game code.
-/// </summary>
-internal sealed class TestBottles : IRule, IBottles
-{
-    public const string RuleName = "oxygen";
-    private const double BottleLitres = 120;
-    private const double BottlePressure = 300;
-
-    private readonly OrderedDictionary<string, Regulator> _climbers = new(StringComparer.Ordinal);
-
-    public string Name => RuleName;
-
-    /// <summary>Each climber with <paramref name="bottles"/>, the first of them full on the regulator.</summary>
-    public static JsonElement StartState(IReadOnlyList<string> climbers, double bottles) =>
-        JsonState.From<IReadOnlyList<Regulator>>([.. climbers.Select(id => new Regulator(id, Math.Max(0, bottles - 1), bottles > 0 ? BottleLitres : 0))]);
-
-    public void Load(JsonElement state)
-    {
-        _climbers.Clear();
-        foreach (var climber in JsonState.To<IReadOnlyList<Regulator>>(state))
-        {
-            _climbers[climber.Id] = climber;
-        }
-    }
-
-    public JsonElement Save() => JsonState.From<IReadOnlyList<Regulator>>([.. _climbers.Values]);
-
-    public void Advance(Moment moment)
-    {
-    }
-
-    public BottlesClimber Climber(string id)
-    {
-        var regulator = _climbers[id];
-        return new BottlesClimber(regulator.Bottles + (regulator.Remaining > 0 ? 1 : 0));
-    }
-
-    /// <summary>The pressure the regulator's gauge reads, in bar.</summary>
-    public double Pressure(string id) => Math.Max(0, JsMath.Round(_climbers[id].Remaining / BottleLitres * BottlePressure));
-
-    /// <summary>The one on the regulator stays as full as it is, a first one goes on full, and with
-    /// none left there's nothing to breathe.</summary>
-    public void Stock(string id, double bottles)
-    {
-        var regulator = _climbers[id];
-        _climbers[id] = bottles == 0
-            ? regulator with { Bottles = 0, Remaining = 0 }
-            : regulator with { Bottles = bottles - 1, Remaining = regulator.Remaining <= 0 ? BottleLitres : regulator.Remaining };
-    }
-
-    /// <summary>A climber's bottles: those carried, and the litres left in the one on the regulator.</summary>
-    internal sealed record Regulator(string Id, double Bottles, double Remaining);
-}
-
 /// <summary>The body and the slope under the packs: what Anna carries, drank and ate, where she is
 /// and what's on her harness.</summary>
 internal sealed class PackWorld : IShoulders, IHarness
@@ -107,6 +49,10 @@ public class PacksTests
         Sip: 0.5,
         Bar: 250);
 
+    /// <summary>Bottles of 120 L at 300 bar, none carried but what the pack holds, and a regulator up
+    /// to 8 L/min.</summary>
+    internal static readonly OxygenNumbers Oxygen = new(BottleLitres: 120, BottlePressure: 300, Bottles: 0, MaximumFlow: 8);
+
     private static readonly IReadOnlyDictionary<PackItem, double> Packed = Counts(jumar: 1, iceTool: 0, water: 2, food: 2, oxygen: 0, firstAid: 0, rescueKit: 0);
     private static readonly IReadOnlyDictionary<PackItem, double> Nothing = Counts(jumar: 0, iceTool: 0, water: 0, food: 0, oxygen: 0, firstAid: 0, rescueKit: 0);
     private static readonly IReadOnlyDictionary<PackItem, double> WithKits = With(With(Packed, PackItem.FirstAid, 1), PackItem.RescueKit, 1);
@@ -130,17 +76,17 @@ public class PacksTests
 
     /// <summary>Anna with 8 kg besides her pack, at Base Camp, from 0 to 8 m along, whose stores
     /// never run out; Camp 1 is from 100 to 110 m, with its water alone, melted from the snow.</summary>
-    private static (Expedition Expedition, Packs Packs, PackWorld World, TestBottles Oxygen) Climb(IReadOnlyDictionary<PackItem, double>? items = null)
+    private static (Expedition Expedition, Packs Packs, PackWorld World, OxygenSystem Oxygen) Climb(IReadOnlyDictionary<PackItem, double>? items = null)
     {
         items ??= Packed;
         var clock = new MountainClock(60);
-        var oxygen = new TestBottles();
+        var oxygen = new OxygenSystem(Oxygen, clock);
         var world = new PackWorld();
         var packs = new Packs(Numbers, world, world, oxygen);
         var scenario = new Scenario(1, ["anna"], new Dictionary<string, JsonElement>
         {
             [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-05-20", "00:00")),
-            [TestBottles.RuleName] = TestBottles.StartState(["anna"], items[PackItem.Oxygen]),
+            [OxygenSystem.RuleName] = OxygenSystem.StartState(["anna"], items[PackItem.Oxygen]),
             [Packs.RuleName] = Packs.StartState(
                 new PackStart(
                     [new PackOf("anna", 8, items)],
@@ -270,15 +216,15 @@ public class PacksTests
     {
         var (expedition, packs, world, oxygen) = Climb();
         expedition.Advance([Pack(PackItem.Oxygen, PackMove.Take), Pack(PackItem.Oxygen, PackMove.Take)]);
-        var (taken, takenPressure) = (oxygen.Climber("anna").Bottles, oxygen.Pressure("anna"));
+        var taken = oxygen.Climber("anna");
         expedition.Advance([Pack(PackItem.Oxygen, PackMove.Leave)]);
 
-        Assert.Equal(2, taken);
-        Assert.Equal(300, takenPressure);
+        Assert.Equal(2, taken.Bottles);
+        Assert.Equal(300, taken.Pressure);
         Assert.Equal(1, packs.Pack("anna").Items[PackItem.Oxygen]);
         Expect.Close(8 + 2.4 + 4, world.Load, 9);
         Assert.Equal(1, oxygen.Climber("anna").Bottles);
-        Assert.Equal(300, oxygen.Pressure("anna"));
+        Assert.Equal(300, oxygen.Climber("anna").Pressure);
     }
 
     [Fact]
@@ -289,7 +235,7 @@ public class PacksTests
         expedition.Advance([Pack(PackItem.Food, PackMove.Leave), Use(Provision.Water)]);
         var saved = ThroughJson(expedition);
         var clock = new MountainClock(60);
-        var oxygen = new TestBottles();
+        var oxygen = new OxygenSystem(Oxygen, clock);
         var again = new PackWorld { At = 105 };
         var resumed = new Packs(Numbers, again, again, oxygen);
         Expedition.Resume(saved, [clock, resumed, oxygen]).Advance();
@@ -319,7 +265,7 @@ public class PacksTests
         expedition.Advance();
         var saved = ThroughJson(expedition);
         var clock = new MountainClock(60);
-        var oxygen = new TestBottles();
+        var oxygen = new OxygenSystem(Oxygen, clock);
         var again = new PackWorld { Used = new KitsUsed(1, 0) };
         var resumed = new Packs(Numbers, again, again, oxygen);
         Expedition.Resume(saved, [clock, resumed, oxygen]).Advance();
@@ -346,7 +292,7 @@ public class PacksTests
         anna.Remove("rescue-kit");
         var before = saved with { Rules = new Dictionary<string, JsonElement>(saved.Rules) { [Packs.RuleName] = JsonState.Parse(kept.ToJsonString()) } };
         var clock = new MountainClock(60);
-        var oxygen = new TestBottles();
+        var oxygen = new OxygenSystem(Oxygen, clock);
         var world = new PackWorld();
         var resumed = new Packs(Numbers, world, world, oxygen);
         Expedition.Resume(before, [clock, resumed, oxygen]).Advance();
