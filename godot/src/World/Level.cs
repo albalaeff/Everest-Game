@@ -12,8 +12,9 @@ namespace Everest.World;
 /// Today's Icefall in Godot (#393), from Base Camp to Camp 1, each kind drawn with its own material:
 /// the glacier's ground and its towers with scanned snow, ice and rock, made when the level loads
 /// from the C# core's <see cref="Icefall"/> (#452, <see cref="Glacier"/>); the valley's walls and
-/// peaks, the kit and the ropes in the game's own colours, still the meshes exported from the game
-/// (`level/*.glb`, tools/export-level.mjs). The camps' tents are <c>Camps</c>' (#454).
+/// peaks, still the meshes exported from the game (`level/mountains.glb`, tools/export-level.mjs).
+/// The route's ladders, anchors and ropes are the Kit node's, made from the core's physics (#453),
+/// and the camps' tents and their kit the Camps node's (#454).
 /// </summary>
 public sealed partial class Level : Node3D
 {
@@ -43,8 +44,6 @@ public sealed partial class Level : Node3D
         valley.SetShaderParameter("noise", noise);
         valley.SetShaderParameter("cliff_albedo", Texture("cliff_albedo"));
         valley.SetShaderParameter("cliff_normal", Texture("cliff_normal"));
-        var kit = Kit(metal: 1, cloth: 0);
-        var ropes = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         var started = Time.GetTicksMsec();
         Icefall = Icefall.Build();
         var placed = Time.GetTicksMsec();
@@ -52,9 +51,6 @@ public sealed partial class Level : Node3D
         Add(Glacier.Seracs(Icefall.Seracs), Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         GD.Print($"Everest Godot test: the Icefall laid out in {placed - started} ms, its ground and towers made in {Time.GetTicksMsec() - placed} ms");
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
-        Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
-        // A 9 mm rope is under a texel of the sun's shadow map: its shadow would only flicker.
-        Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.Off);
     }
 
     private void Add(string kind, Material material, GeometryInstance3D.ShadowCastingSetting shadows)
@@ -76,8 +72,6 @@ public sealed partial class Level : Node3D
             {
                 "ground" => Colors.White,
                 "seracs" => Colors.Green,
-                "kit" => Colors.Red,
-                "ropes" => Colors.Yellow,
                 _ => Colors.Gray,
             };
             material = new StandardMaterial3D { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
@@ -196,14 +190,6 @@ public sealed partial class Level : Node3D
             material.SetShaderParameter("debug_view", 1);
         }
         material.SetShaderParameter("drift_rough", Texture("snow_ripples_rough"));
-        return material;
-    }
-
-    private static ShaderMaterial Kit(float metal, float cloth)
-    {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kit.gdshader") };
-        material.SetShaderParameter("metal", metal);
-        material.SetShaderParameter("cloth", cloth);
         return material;
     }
 

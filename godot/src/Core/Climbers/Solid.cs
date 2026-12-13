@@ -58,6 +58,18 @@ public sealed class Solid
         return Add(Primitives.Lathe(profile, 12), colour, placing);
     }
 
+    /// <summary>A piece of any shape, made elsewhere: a tube along a curve, an outline cast flat
+    /// (the rope's hardware, #453).</summary>
+    public Solid Piece(Geometry geometry, int colour, Placing? placing = null) => Add(geometry, colour, placing ?? new Placing());
+
+    /// <summary>Another solid's pieces, in their own colours, moved by <paramref name="place"/>: a
+    /// thing made upright in its own frame, then stood and leant where it goes.</summary>
+    public Solid Merged(Solid other, Affine place)
+    {
+        _pieces.Add(other.Build().Apply(place));
+        return this;
+    }
+
     /// <summary>The pieces as one mesh's geometry, each point with its piece's colour (<c>aColor</c>,
     /// linear).</summary>
     public Geometry Build() => Geometry.Merge(_pieces);

@@ -44,6 +44,7 @@ public partial class Main : Node3D
         var climb = new Climb { Name = "Climb" };
         AddChild(climb);
         climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : ProjectSettings.GlobalizePath("user://saves"), options.Assisted);
+        GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
         walker.Build(route, map, climb);
