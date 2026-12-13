@@ -89,6 +89,9 @@ public sealed class RadioModel : DeviceModel
             At(Case.X - 1.2, 120, 2), new V3(1, 0, 0));
     }
 
+    /// <summary>Just proud of the screen's black frame.</summary>
+    public override double Glass => CaseDepth / 2 + 1.05;
+
     /// <summary>Held below its screen, the index finger round its left side on the push-to-talk, the
     /// thumb across the speaker's grille above the screen, where a relaxed thumb lies: it has no
     /// button the thumb presses.</summary>

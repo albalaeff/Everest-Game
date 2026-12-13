@@ -66,6 +66,9 @@ public sealed class MessengerModel : DeviceModel
             At(Sos.X + Sos.Width / 2 - 1.2, Sos.Y + Sos.Height / 2, -0.5), new V3(-1, 0, 0));
     }
 
+    /// <summary>Just proud of the screen's black frame.</summary>
+    public override double Glass => CaseDepth / 2 + 1.05;
+
     /// <summary>Held under its screen, the fingers round its left side below up and down, the thumb on
     /// its right side, where OK, back and the SOS are.</summary>
     public override Grip Grip { get; } = new(0.052, 0.089, 0.0261, 0.008,

@@ -43,7 +43,7 @@ internal static class DeviceMeshes
         }
         arrays[(int)Mesh.ArrayType.TexUV] = places;
         var mesh = new ArrayMesh { BlendShapeMode = Mesh.BlendShapeMode.Normalized };
-        var shapes = new Godot.Collections.Array();
+        var shapes = new Godot.Collections.Array<Godot.Collections.Array>();
         for (var shape = 0; shape < pressing.Count; shape++)
         {
             mesh.AddBlendShape($"thumb{shape}");

@@ -64,7 +64,8 @@ public sealed class WatchModel : DeviceModel
 
     public override bool RoundScreen => true;
 
-    public override double Glass => CaseDepth / 2 - 0.3;
+    /// <summary>On the bezel's top, inside its steel ring.</summary>
+    public override double Glass => CaseDepth / 2 - 0.6 + 0.8 + 0.05;
 
     private static Dictionary<string, double> Travels()
     {

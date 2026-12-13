@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Everest.Core.Climbers;
 
 namespace Everest.Core.Devices;
@@ -75,9 +74,9 @@ public sealed class DeviceHand
         {
             return new Forearm(sleeve, null, Affine.Identity);
         }
-        var geometry = GloveHand.Mirrored(scan.Geometry);
-        var bones = scan.Bones.Select(bone => bone with { Joint = bone.Joint with { X = -bone.Joint.X } }).ToArray();
-        var rig = new HandRig(geometry, bones);
+        // The right hand curled, then mirrored across its own x into a left one, as the player's own
+        // open hands are made (OwnHands).
+        var rig = new HandRig(scan.Geometry, scan.Bones);
         var middle = rig.Splay("middle");
         foreach (var finger in HandRig.Fingers)
         {
@@ -89,7 +88,9 @@ public sealed class DeviceHand
         rig.Bend("thumb2", 0.25);
         rig.Bend("thumb3", 0.2);
         rig.Update();
-        rig.Skin(geometry);
+        var curled = scan.Geometry.Clone();
+        rig.Skin(curled);
+        var geometry = GloveHand.Mirrored(curled);
         // The hand's frame in the watch's: its fingers (y) along x, its palm's face (z) down into the
         // watch (−z), so its thumb, towards −x of a left hand, goes towards −y.
         var place = Affine.Basis(new V3(0, 1, 0), new V3(1, 0, 0), new V3(0, 0, -1)) with { Origin = new V3(0.036, 0, arm) };

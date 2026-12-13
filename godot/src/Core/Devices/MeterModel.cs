@@ -78,6 +78,9 @@ public sealed class MeterModel : DeviceModel
         }
     }
 
+    /// <summary>Just proud of the screen's black frame.</summary>
+    public override double Glass => CaseDepth / 2 + 0.85;
+
     /// <summary>The impeller's hub and vanes, made about the hole's axis (z), which they turn about
     /// as the wind blows.</summary>
     public Geometry Vanes { get; }

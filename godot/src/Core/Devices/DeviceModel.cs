@@ -78,7 +78,8 @@ public abstract class DeviceModel
 
     public virtual IReadOnlyList<string> Thumbed => [];
 
-    /// <summary>How far out of the case's middle its glass is, in millimetres.</summary>
+    /// <summary>How far out of the case's middle its glass's face is, in millimetres: in front of
+    /// the frame or bezel round it, for its screen is drawn on it.</summary>
     public virtual double Glass => Depth / 2 + 0.6;
 
     /// <summary>The plane over its glass its screen is drawn on.</summary>

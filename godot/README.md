@@ -144,6 +144,17 @@ kept 14 days.
   the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
   the player's eyes, or place it again; once posed they put things in its hands and hide a hand
   they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
+- **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
+  weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
+  today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
+  last one used, or the next; Q the radio; Esc puts it away (the core's `DeviceInHand`). It comes
+  out of the chest harness, the chest pocket or the pack's strap into your right hand in its liner
+  glove, held round its case finger by finger, the thumb going to the cap it presses
+  (`DeviceHand`, a blend shape for each cap), and up in front of your eyes; the watch is read on the
+  raised left forearm, the radio brought to your mouth to talk into (`DeviceHolding`, at
+  `DeviceHold`'s pace). The meter's impeller turns with the wind. With one out its keys press its
+  caps: the arrows, Enter, Backspace, L and Delete. `EVEREST_DEVICE=wind` (radio, gps, wind,
+  tracker; `tracker:ok` holds a cap down) takes one out as the climb starts, for pictures.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
