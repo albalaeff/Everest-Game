@@ -92,10 +92,9 @@ public static class TentLight
     }
 
     /// <summary>How far the eyes open to the dimmer light inside: the exposure's multiplier,
-    /// <paramref name="inside"/> 0 at the door to 1 in, by <paramref name="daylight"/>, and none
-    /// with the eyes <paramref name="shut"/>.</summary>
-    public static double Adapted(double inside, double daylight, double shut) =>
-        (1 + 1.9 * inside * daylight) * (1 - Math.Clamp(shut, 0, 1));
+    /// <paramref name="inside"/> 0 at the door to 1 in, by <paramref name="daylight"/> (today's
+    /// scene light's, whose lids, shutting it, the climb takes from <see cref="TentWatch.Shut"/>).</summary>
+    public static double Adapted(double inside, double daylight) => 1 + 1.9 * inside * daylight;
 
     private static double Smooth(double from, double to, double value)
     {

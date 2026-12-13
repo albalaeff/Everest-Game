@@ -25,8 +25,8 @@ internal sealed record TentMaterials(
 /// stakes, the snow banked round it, what lies by it; and its inside, shown while the player is in
 /// it or at its door: the inner tent and its door, the floor, the kit, the stove's flame and the
 /// steam off the pot, the lantern lit. The fly casts no shadow of the sun (the light through it
-/// is worked out by the cloth under it, <c>tent_inner.gdshader</c>): the inner tent casts the
-/// tent's shadow, and the vestibules' cloth casts theirs alone.
+/// is worked out by the cloth under it, <c>tent_inner.gdshader</c>): unseen copies of the inner
+/// tent cast the tent's shadow, shown inside or not, and of the vestibules' cloth theirs.
 /// </summary>
 internal sealed partial class OwnTent : Node3D
 {
@@ -41,6 +41,7 @@ internal sealed partial class OwnTent : Node3D
     private ArrayMesh _door = null!;
     private ArrayMesh _innerDoor = null!;
     private MeshInstance3D _innerDoorShown = null!;
+    private MeshInstance3D _innerDoorShadow = null!;
     private MeshInstance3D _puller = null!;
     private Node3D _inside = null!;
     private MeshInstance3D _flame = null!;
@@ -79,11 +80,16 @@ internal sealed partial class OwnTent : Node3D
             Add("Stakes", CampMeshes.Solid(stakes), materials.MetalOut, GeometryInstance3D.ShadowCastingSetting.Off, range: Small);
         }
 
+        // The inner tent and its door cast the tent's shadow, whether its inside is shown or not.
+        var inner = CampMeshes.Cloth(tent.Inner);
+        _innerDoor = CampMeshes.Cloth(tent.InnerDoor);
+        Add("InnerShadow", inner, materials.Inner, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+        _innerDoorShadow = Add("InnerDoorShadow", _innerDoor, materials.Inner, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+
         _inside = new Node3D { Name = "Inside", Visible = false };
         AddChild(_inside);
-        Add("Inner", CampMeshes.Cloth(tent.Inner), materials.Inner, GeometryInstance3D.ShadowCastingSetting.On, parent: _inside);
-        _innerDoor = CampMeshes.Cloth(tent.InnerDoor);
-        _innerDoorShown = Add("InnerDoor", _innerDoor, materials.Inner, GeometryInstance3D.ShadowCastingSetting.On, parent: _inside);
+        Add("Inner", inner, materials.Inner, GeometryInstance3D.ShadowCastingSetting.Off, parent: _inside);
+        _innerDoorShown = Add("InnerDoor", _innerDoor, materials.Inner, GeometryInstance3D.ShadowCastingSetting.Off, parent: _inside);
         Add("Floor", CampMeshes.Cloth(tent.Floor), materials.Inner, GeometryInstance3D.ShadowCastingSetting.Off, parent: _inside);
         Add("Cloth", CampMeshes.Solid(kit.Cloth), materials.ClothIn, GeometryInstance3D.ShadowCastingSetting.On, parent: _inside);
         Add("Metal", CampMeshes.Solid(kit.Metal), materials.MetalIn, GeometryInstance3D.ShadowCastingSetting.On, parent: _inside);
@@ -163,6 +169,7 @@ internal sealed partial class OwnTent : Node3D
         CampMeshes.Remake(_door, _tent.Door);
         CampMeshes.Remake(_innerDoor, _tent.InnerDoor);
         _innerDoorShown.Visible = _tent.InnerDoorShown;
+        _innerDoorShadow.Visible = _tent.InnerDoorShown;
         var puller = _tent.Puller;
         _puller.Transform = new Transform3D(new Basis(new Quaternion((float)puller.Turn.X, (float)puller.Turn.Y, (float)puller.Turn.Z, (float)puller.Turn.W)), Vector(puller.At));
         _puller.Visible = puller.Shown;

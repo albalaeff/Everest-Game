@@ -101,10 +101,10 @@ public class TentWatchTests
         Assert.Equal((2 * 0.45 + 0.25) * 0.36, shelter.Z, 12);
         // Under the horizon the sun counts only its 0.2.
         Assert.Equal(2 * 0.2 + 0.1, TentLight.Shelter(new V3(2, 2, 2), new V3(0.2, 0.3, 0.5), -0.3).X, 12);
-        Assert.Equal(1, TentLight.Adapted(0, 1, 0));
-        Assert.Equal(2.9, TentLight.Adapted(1, 1, 0), 12);
-        Assert.Equal(1, TentLight.Adapted(1, 0, 0));
-        Assert.Equal(0, TentLight.Adapted(1, 1, 1));
+        Assert.Equal(1, TentLight.Adapted(0, 1));
+        Assert.Equal(2.9, TentLight.Adapted(1, 1), 12);
+        Assert.Equal(1.95, TentLight.Adapted(0.5, 1), 12);
+        Assert.Equal(1, TentLight.Adapted(1, 0));
     }
 
     private static (int Meals, int Canisters) Counted(KitState kit) => (kit.Meals, kit.Canisters);

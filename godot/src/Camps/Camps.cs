@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Everest.Content;
 using Everest.Core;
+using Everest.Core.Climb;
 using Everest.Core.Camps;
 using Everest.Core.Climbers;
 using Everest.Core.Level;
@@ -23,7 +24,7 @@ namespace Everest.Camps;
 /// camp's tents through their flies at night. <see cref="Adaptation"/> is how far the eyes open
 /// to the dimmer light inside, for the camera's exposure.
 /// </summary>
-public sealed partial class Camps : Node3D, ITentPassage
+public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
 {
     /// <summary>The render layer the own tents' flies are drawn on (layer 19): seen as everything
     /// is, but casting no shadow of the sun, whose light through them the cloth under them works
@@ -32,7 +33,7 @@ public sealed partial class Camps : Node3D, ITentPassage
 
     /// <summary>How fine the other teams' tents are cut: finer than today's, for their doors' edges
     /// to stay sharp from the trail through Base Camp.</summary>
-    private static readonly Fineness FarCut = new(44, 22);
+    private static readonly Fineness FarCut = new(36, 18);
     /// <summary>How much finer than today's Base Camp's own dome is cut, beside the trail.</summary>
     private const int DomeFiner = 3;
     /// <summary>How through a far tent's fly and a dome's the light is.</summary>
@@ -52,10 +53,11 @@ public sealed partial class Camps : Node3D, ITentPassage
     private double _seconds;
 
     /// <summary>How far the eyes open to the dimmer light inside the tent the player is in, as a
-    /// multiplier of the camera's exposure: 1 outside, none while they sleep.</summary>
+    /// multiplier of the camera's exposure: 1 outside, up to 2.9 inside by day. The climb sets the
+    /// exposure from it and from <see cref="Shut"/> (#451).</summary>
     public double Adaptation { get; private set; } = 1;
 
-    /// <summary>How far the eyes are shut, napping or asleep in a tent.</summary>
+    /// <summary>How far the eyes are shut, 0 open to 1 napping or asleep in a tent.</summary>
     public double Shut => _watch.Shut;
 
     /// <summary>How many triangles the camps draw, outside, and one tent's inside.</summary>
@@ -66,6 +68,11 @@ public sealed partial class Camps : Node3D, ITentPassage
         // After the walker and the climbers have put the camera and the bodies where they go.
         ProcessPriority = 15;
         _light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
+        // EVEREST_LOOK="camps=0" leaves the camps out, to learn what they cost.
+        if (Daylight.Look("camps", 1f) <= 0)
+        {
+            SetProcess(false);
+        }
     }
 
     /// <summary>Stands the camps where <paramref name="site"/> says, building them off the main
@@ -121,7 +128,7 @@ public sealed partial class Camps : Node3D, ITentPassage
             material.SetShaderParameter("sky_light", Vector(sky));
             material.SetShaderParameter("bounce_light", Vector(bounce));
         }
-        Adaptation = shown ? TentLight.Adapted(_passing!.Inside, day, _watch.Shut) : 1;
+        Adaptation = shown ? TentLight.Adapted(_passing!.Inside, day) : 1;
     }
 
     /// <summary>The camps drawn, once they're made.</summary>
@@ -303,7 +310,7 @@ public sealed partial class Camps : Node3D, ITentPassage
             {
                 many.SetInstanceTransform(at, placed[which][at]);
             }
-            AddChild(new MultiMeshInstance3D { Name = $"Rocks{which}", Multimesh = many, MaterialOverride = models[which].Material, VisibilityRangeEnd = 260 });
+            AddChild(new MultiMeshInstance3D { Name = $"Rocks{which}", Multimesh = many, MaterialOverride = models[which].Material, VisibilityRangeEnd = 150 });
             var mesh = models[which].Mesh;
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
