@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Everest.Agents;
 using Everest.Content;
+using Everest.Core.Camps;
 using Everest.Core.Climb;
 using Everest.Core.Level;
 using Everest.Physics;
@@ -43,6 +44,11 @@ public sealed partial class Climb : Node
     private ClimbControls _controls = null!;
     private FirstPersonPlayer _view = null!;
     private Footwork _footwork = null!;
+    private RopeTeam _team = null!;
+    private readonly ClimbTent _tent = new();
+    /// <summary>The camps' way through their tents' doors, once it's been looked for: none without camps.</summary>
+    private ITentPassage? _camps;
+    private bool _campsSought;
     /// <summary>The way along the route W or S sends the assisted climber, or none: they stand; and
     /// the way they face along it, as they looked when last on their feet on the ground.</summary>
     private RouteWay? _going;
@@ -106,6 +112,15 @@ public sealed partial class Climb : Node
     /// <summary>Whether it's dark enough for the headlamp, by the mountain's clock.</summary>
     public bool Dark => _daylight.Dark;
 
+    /// <summary>The way through a tent's door this frame, as the camps answer it (#454): where it
+    /// carries the body and how it's posed, for the climbers to draw; none outside with nothing under
+    /// way, or with no camps.</summary>
+    public Passing? Passing => _tent.Passing;
+
+    /// <summary>The way the player's own body faces, as the climbers draw it, for the way into a tent
+    /// to start from: the look's turn where nothing sets it.</summary>
+    public double? BodyHeading { get; set; }
+
     /// <summary>The climb saved last, or a new one: <paramref name="running"/> unless the benchmark holds
     /// the picture, the saves kept in <paramref name="saves"/> (none when null).</summary>
     public void Build(Daylight daylight, bool running, string? saves, bool assisted = true)
@@ -132,6 +147,8 @@ public sealed partial class Climb : Node
             // Until the game has a death and a debrief to show (Stage 3), a climber who dies stands up
             // again where their body comes to rest, rather than the climb stopping with no word.
             Immortal = true,
+            // Put somewhere, Pemba stands his lead ahead of the player, not on them.
+            SherpaAhead = Mountain.SherpaSettings().Lead.Near,
         };
         God.Put += _ => Settle(true);
         Trail = new Trail(Physics.Terrain.Points[^1].X);
@@ -140,6 +157,7 @@ public sealed partial class Climb : Node
         _sink = new FirstPersonSink(_queue.Send, new RouteSteering(new PhysicsSlope(Physics)), Player, _view);
         _controls = new ClimbControls(Player, () => Physics.Climber(Player), _sink.Send);
         _footwork = new Footwork(Physics, Player);
+        _team = new RopeTeam(Physics, Player, Sherpa);
         Solo.Assist = Assist;
         Settle(true);
         Light();
@@ -175,6 +193,7 @@ public sealed partial class Climb : Node
         }
         God.Update(delta);
         Look.Follow(delta, null);
+        PassTents(delta);
         Light();
     }
 
@@ -242,11 +261,35 @@ public sealed partial class Climb : Node
             _going = up > 0 ? _facing : up < 0 ? back : null;
             return;
         }
+        // Forward is the way they look along the route, or up the ladder, the face or the rope.
+        if (_team.HoldsBack((up * _view.Way) switch { > 0 => RouteWay.Up, < 0 => RouteWay.Down, _ => null }))
+        {
+            up = 0;
+        }
         _controls.Steer(across, up, Held(Faster, focused), Held(RestStep, focused));
     }
 
-    /// <summary>What the body does this step for the assisted player: the careful footwork's.</summary>
-    private IReadOnlyList<GameAction> Assist() => Assisted ? _footwork.Actions(_going) : [];
+    /// <summary>The camps told where the core has the player, and the look led through a tent's door.</summary>
+    private void PassTents(double seconds)
+    {
+        if (!_campsSought)
+        {
+            _campsSought = true;
+            _camps = GetNodeOrNull<Node>("../Camps") as ITentPassage;
+        }
+        if (_camps is null)
+        {
+            return;
+        }
+        var drawn = Drawn;
+        var standing = ClimbTent.Stood(Trail, drawn.X, drawn.Y, drawn.Side, BodyHeading ?? Look.Yaw, Look);
+        _tent.Frame(_camps, seconds, Physics.Climber(Player).Sheltered, Rules.Tents.Tent(Player), standing, Look);
+    }
+
+    /// <summary>What the body does this step for the assisted player: the careful footwork's, held back
+    /// a rope team's spacing behind Pemba.</summary>
+    private IReadOnlyList<GameAction> Assist() =>
+        Assisted ? _footwork.Actions(_team.HoldsBack(_going) ? null : _going) : [];
 
     /// <summary>The player where the physics has them now, the eyes taken there at once when
     /// <paramref name="jump"/>.</summary>
@@ -285,6 +328,7 @@ public sealed partial class Climb : Node
         Key.R => ClimbKey.ClipSecond,
         Key.Space => ClimbKey.Jumar,
         Key.F => ClimbKey.Haul,
+        Key.T => ClimbKey.Tent,
         _ => null,
     };
 

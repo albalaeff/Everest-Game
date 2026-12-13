@@ -23,7 +23,9 @@ build). Right-click the zip, Extract All, then in its folder:
   the ropes changed over at each anchor, the ladders and the faces of ice on the tools) until the
   game can teach you those (`--manual` leaves them to you: Space slides the jumar, E and R clip
   and unclip, a click swings a tool; A and D step across, Shift hurries, C rest-steps). Tab
-  checks your body, `-` and `+` turn the oxygen down and up, click and move the mouse to look,
+  checks your body, `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
+  stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
+  door), click and move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the

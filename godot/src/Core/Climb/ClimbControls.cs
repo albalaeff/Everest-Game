@@ -6,9 +6,9 @@ using Everest.Simulation;
 namespace Everest.Core.Climb;
 
 /// <summary>The keys of the climb that aren't a walk (today's `CONTROLS`): the game's actions alone,
-/// since the panels a key opens (the radio, the devices, the pack, the tent) are the Godot game's
-/// screens'.</summary>
-public enum ClimbKey { CheckSelf, OxygenDown, OxygenUp, ClipFirst, ClipSecond, Jumar, Haul }
+/// since the panels a key opens (the radio, the devices, the pack) are the Godot game's screens'.
+/// The tent's key goes in at the door the player stands at, or out of the tent they're in (#258).</summary>
+public enum ClimbKey { CheckSelf, OxygenDown, OxygenUp, ClipFirst, ClipSecond, Jumar, Haul, Tent }
 
 /// <summary>
 /// The player's keys and buttons turned into the game's actions (today's `PlayerInput` with the
@@ -16,8 +16,9 @@ public enum ClimbKey { CheckSelf, OxygenDown, OxygenUp, ClipFirst, ClipSecond, J
 /// hurries and C rest-steps (both or neither, the steady pace), each sent once when it changes; a
 /// key's press sends its action, and a held key's release sends its letting go, once; a mouse button
 /// swings the tool of its hand, which the first-person sink aims where the player looks (#344). The
-/// clip keys clip a cowstail that's off the rope, and unclip one that's on it, as the player sees
-/// their climber.
+/// clip keys clip a cowstail that's off the rope, and unclip one that's on it, and the tent's key goes
+/// out of a tent for one sheltered in it and in at a door for one who isn't, as the player sees their
+/// climber.
 /// </summary>
 public sealed class ClimbControls(string climber, Func<ClimberView> seen, Action<GameAction> sink)
 {
@@ -63,6 +64,7 @@ public sealed class ClimbControls(string climber, Func<ClimberView> seen, Action
             ClimbKey.ClipFirst => view.First is null ? new Clip(climber, Cowstail.First) : new Unclip(climber, Cowstail.First),
             ClimbKey.ClipSecond => view.Second is null ? new Clip(climber, Cowstail.Second) : new Unclip(climber, Cowstail.Second),
             ClimbKey.Jumar => new Jumar(climber, true),
+            ClimbKey.Tent => new TentDoorway(climber, view.Sheltered ? Going.Out : Going.In),
             _ => new Haul(climber, true),
         });
     }
