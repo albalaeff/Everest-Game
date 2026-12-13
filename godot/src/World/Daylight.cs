@@ -115,6 +115,10 @@ public sealed partial class Daylight : Node3D
         var day = Math.Clamp((light.Sun[1] + 0.1) / 0.15, 0, 1);
         Air.AdjustmentSaturation = (float)(0.55 + 0.45 * day * day * (3 - 2 * day));
         RenderingServer.GlobalShaderParameterSet("sun_direction", toward);
+        // The light that has gone into the ice and comes back out of it, as today's game works it
+        // out (GroundMaterial): from the sky, the snow's light thrown back and a quarter of the sun's.
+        var glow = new Vector3(0.05f, 0.29f, 0.36f) * (Vector(light.Sky) + Vector(light.Bounce) + colour * 0.25f) * 0.22f;
+        RenderingServer.GlobalShaderParameterSet("ice_glow", glow);
         Hour = hour;
     }
 }

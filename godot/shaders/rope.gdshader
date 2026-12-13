@@ -5,9 +5,9 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 
-// Two and a half pixels at the thinnest: thinner, a rope drawn under scaled-up 3D with 2x MSAA
-// comes and goes in dashes.
-const float LEAST_PIXELS = 2.6;
+// A pixel and a half at the thinnest: a little more than today's 1.3, for the 3D drawn at 75 %
+// and scaled up.
+const float LEAST_PIXELS = 1.5;
 
 void vertex() {
 	float radius = UV2.y;
@@ -16,8 +16,10 @@ void vertex() {
 	if (PROJECTION_MATRIX[3][3] < 0.5) {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float far = length(CAMERA_POSITION_WORLD - world);
-		// How wide a pixel is at that distance, in metres.
-		float pixel = 2.0 * far / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		// How wide a pixel is at that distance, in metres. The projection's height scale is
+		// negative here (Godot flips the picture for Vulkan): without abs() the rope was never
+		// widened, and was drawn at its own 9 mm, in dots.
+		float pixel = 2.0 * far / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		radius = max(radius, pixel * LEAST_PIXELS * 0.5);
 	}
 	VERTEX += NORMAL * radius;
