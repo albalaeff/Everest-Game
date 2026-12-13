@@ -137,7 +137,11 @@ kept 14 days.
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
   `shaders/glove`). Through a tent's door your body kneels, crawls and sits as the camps' way in
   and out has it (`climb.Passing`, #454), your eyes with it. Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
-  ones, the garments and the gloves: on the laptop that was most of what they cost.
+  ones, the garments and the gloves: on the laptop that was most of what they cost. Other nodes
+  change a figure as it's posed through one hook (`IFigureHook` in `src/Core/Climbers/FigureHooks.cs`,
+  the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
+  the player's eyes, or place it again; once posed they put things in its hands and hide a hand
+  they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
