@@ -1,16 +1,18 @@
 using Everest.Physics.Testing;
+using Everest.Simulation;
 using Xunit;
+using static Everest.Physics.Testing.Climb;
 
 namespace Everest.Physics.Tests;
 
 // section-scale.test.ts's second part, "SlopePhysics: the altitude", plays the whole slope physics,
-// so it comes with it (#414).
+// so it came with it (#414): SlopePhysicsAltitudeTests, below.
 
 public class SectionScaleTests
 {
     /// <summary><see cref="TestMountain.Slope"/>, which rises 42 m drawn, as a section drawn at a
     /// twelfth: 504 m real.</summary>
-    private static readonly SectionAltitude Twelfth = new(5000, 5504);
+    internal static readonly SectionAltitude Twelfth = new(5000, 5504);
 
     private readonly SectionScale _scale = new(TestMountain.Slope.Terrain, Twelfth);
 
@@ -58,5 +60,53 @@ public class SectionScaleTests
 
         Assert.Throws<ArgumentException>(() => flat.Ratio);
         Assert.Equal(4998, flat.AltitudeAt(new Point(50, -2)));
+    }
+}
+
+public class SlopePhysicsAltitudeTests
+{
+    [Fact]
+    public void ShowsEveryClimbersAltitudeWhereTheyAre30MDownACrevasseReads30MLower()
+    {
+        // Boris stands on the flat ground past the crevasse, 100 m along the ground from its start.
+        var layout = TestMountain.Crevasse.Layout([new ClimberLayout("anna", 19), new ClimberLayout("boris", 100)]);
+        var climb = new Climb(TestMountain.Calm, layout);
+        var before = climb.Physics.Climber("anna").Altitude;
+
+        climb.Play(200, [Walk("anna", Direction.Right)]);
+
+        Assert.Equal(TestMountain.Foot, before);
+        Assert.Equal((-30.0, false), (climb.Physics.Climber("anna").Y, climb.Physics.Climber("anna").Falling));
+        Assert.Equal(TestMountain.Foot - 30, climb.Physics.Climber("anna").Altitude);
+        Assert.Equal(TestMountain.Foot, climb.Physics.Climber("boris").Altitude);
+    }
+
+    [Fact]
+    public void ReadsTheAltimeterOnASectionDrawnAtATwelfthOfLife()
+    {
+        var layout = TestMountain.Slope.Layout(
+            [new ClimberLayout("anna", 0), new ClimberLayout("boris", TestMountain.Slope.Terrain.Length)],
+            [],
+            [],
+            SectionScaleTests.Twelfth);
+        var climb = new Climb(TestMountain.Calm, layout);
+
+        Assert.Equal(5000, climb.Physics.Climber("anna").Altitude);
+        Assert.Equal(5504, climb.Physics.Climber("boris").Altitude);
+    }
+
+    [Fact]
+    public void KeepsTheSectionsAltitudesInASaveThroughJson()
+    {
+        var layout = TestMountain.Slope.Layout([new ClimberLayout("anna", 60)], [], [], SectionScaleTests.Twelfth);
+        var climb = new Climb(TestMountain.Calm, layout);
+        var altitude = climb.Physics.Climber("anna").Altitude;
+
+        var physics = new SlopePhysics(TestMountain.Calm);
+        Expedition.Resume(climb.ThroughJson(), [physics]);
+
+        Assert.True(altitude > 5000);
+        Assert.Equal(altitude, physics.Climber("anna").Altitude);
+        Expect.SameJson(JsonState.From(SectionScaleTests.Twelfth), physics.Save().GetProperty("altitude"));
     }
 }
