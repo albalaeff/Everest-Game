@@ -128,6 +128,37 @@ public sealed class HandGrip
     /// <summary>Where the thumb's pad is now, in the thing's frame.</summary>
     public V3 ThumbPad() => Place.Point(_rig.Matrices[_rig.Bone("thumb3")].Point(Pad));
 
+    /// <summary>The thumb's pose with its pad on <paramref name="to"/>, a point in the thing's frame:
+    /// its three bones' turns (today's <c>thumbPose</c>, for a device's button, #486). Reached for two
+    /// ways, straight to it and round the case, and the one kept that ends nearer, the glove's depth
+    /// in the case counted as far as the pad is off. The rig is left as it was.</summary>
+    public Quat[] ThumbPose(V3 to)
+    {
+        var saved = (Quat[])_rig.Turns.Clone();
+        var target = _unplace.Point(to);
+        var thumb = _rig.Link("thumb2").Concat(_rig.Link("thumb3")).Distinct().ToArray();
+        var tries = new List<(Quat[] Pose, double Cost)>();
+        foreach (var round in new[] { false, true })
+        {
+            foreach (var name in Thumb)
+            {
+                var bone = _rig.Bone(name);
+                _rig.Turns[bone] = saved[bone];
+            }
+            Reach(target, 30, false);
+            if (round)
+            {
+                Reach(target, 40, true);
+            }
+            var off = ThumbPad().DistanceTo(to);
+            tries.Add((Thumb.Select(name => _rig.Turns[_rig.Bone(name)]).ToArray(), off + Math.Max(-Nearest(thumb), 0)));
+        }
+        Array.Copy(saved, _rig.Turns, saved.Length);
+        _rig.Update();
+        // The first of the cheapest, as a stable sort keeps it.
+        return tries.OrderBy(each => each.Cost).First().Pose;
+    }
+
     /// <summary>The square root of the sum of squares, worked out as V8's <c>Math.hypot</c> works it
     /// out (each over the largest, summed with Kahan's compensation), so that a hand closes here
     /// step for step as it does in today's game.</summary>

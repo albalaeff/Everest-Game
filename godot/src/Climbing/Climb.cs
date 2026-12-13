@@ -169,6 +169,10 @@ public sealed partial class Climb : Node
         GD.Print($"Everest Godot: the climb {(resumed is null ? "begun" : "resumed")}{(assisted ? ", assisted" : "")}, seed {scenario.Seed}, {Physics.Along(Player):F1} m along at {MountainClock.Text(Rules.Clock.TimeOfDay)}");
     }
 
+    /// <summary>Queues an action of the player's for the core's next step: a device taken out or put
+    /// away, a call on the radio (#486).</summary>
+    public void Send(GameAction action) => _queue.Send(action);
+
     /// <summary>Turns the mountain's clock on by <paramref name="hours"/> (back is tomorrow's), lit at once.</summary>
     public void TurnClock(double hours)
     {
