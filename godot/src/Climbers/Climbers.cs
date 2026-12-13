@@ -104,6 +104,10 @@ public sealed partial class Climbers : Node3D
     private List<IFigureHook> _hooks = [];
     private int _hooksFound = -1;
 
+    /// <summary>What the figures are made from, for the nodes that draw what they hold (the ice tools'
+    /// gloves, #456): none until it's loaded, or with the climbers left out.</summary>
+    internal ClimberKit? Kit => _kit;
+
     public override void _Ready()
     {
         // After the walker has put the camera where it goes this frame.

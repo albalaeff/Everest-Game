@@ -31,6 +31,7 @@ public sealed partial class ClimbSound : Node
     private const int DecodeChunk = 16384;
 
     private WalkEars? _ears;
+    private ClimbSounds? _sounds;
     private Walker? _walker;
     private Daylight? _daylight;
     private AudioStreamPlayer? _speakers;
@@ -66,7 +67,8 @@ public sealed partial class ClimbSound : Node
         _decoding.Start();
         _mixing.Start();
         var route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
-        _ears = new WalkEars(route, new ClimbSounds(mixer, Seed), Walker.PembaAhead);
+        _sounds = new ClimbSounds(mixer, Seed);
+        _ears = new WalkEars(route, _sounds, Walker.PembaAhead);
         GD.Print($"Everest Godot test: sound at {rate} Hz, M mutes it");
     }
 
@@ -87,6 +89,22 @@ public sealed partial class ClimbSound : Node
         var eye = camera.GlobalPosition;
         var right = camera.GlobalBasis.X.Normalized();
         _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
+    }
+
+    /// <summary>A pick heard (#456): struck into the ice, biting poorly, or worked out of it, at
+    /// <paramref name="at"/> in the world, the player's own if <paramref name="own"/>; panned by where it
+    /// is from the eyes.</summary>
+    public void Struck(StrikeKind kind, bool own, Vector3 at)
+    {
+        if (_sounds is null || _walker is null)
+        {
+            return;
+        }
+        var camera = _walker.Camera;
+        var off = at - camera.GlobalPosition;
+        var far = off.Length();
+        var pan = far < 1e-3 ? 0 : off.Dot(camera.GlobalBasis.X.Normalized()) / far;
+        _sounds.Struck(new StrikeHeard(kind, own, far, pan));
     }
 
     public override void _UnhandledInput(InputEvent input)
