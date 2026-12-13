@@ -17,6 +17,7 @@ internal static class InterfaceSamples
         {
             case "hud":
                 walk.Sun = new SunOnIce(2.17, false);
+                walk.Oxygen = new OxygenReading(2, 0.7);
                 hud.Say(words.Sherpa.Say("name"), words.Sherpa.Say("set-off.2", ("time", "06:24")));
                 break;
             case "hud-rope":

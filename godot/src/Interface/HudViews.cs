@@ -14,8 +14,9 @@ public sealed record OxygenReading(double Flow, double Bottle);
 /// how many hours it has been on it.</summary>
 public sealed record SunOnIce(double Hours, bool On);
 
-/// <summary>A key and what it does, the one to press now if <paramref name="Now"/>.</summary>
-public sealed record KeyPrompt(string Key, string Words, bool Now = false);
+/// <summary>A key and what it does, the one to press now if <paramref name="Now"/>; in a row of keys,
+/// drawn with the glyph of its job (icons/ui/) in place of its words, if it has one.</summary>
+public sealed record KeyPrompt(string Key, string Words, bool Now = false, string? Glyph = null);
 
 /// <summary>A coach's card: what it's about, what to do, and the steps, each done or still to do.
 /// Its words name keys as content/'s coach does, "{R}".</summary>

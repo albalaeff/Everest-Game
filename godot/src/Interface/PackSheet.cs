@@ -6,17 +6,24 @@ using Godot;
 namespace Everest.Interface;
 
 /// <summary>
-/// The pack, on a sheet over the climb (#406, docs/design/godot-interface.md → The pack): its load
-/// at the right of its name, the pack's weight and the climber's in all, on a meter under it that
-/// turns the rope's orange as the load grows heavy; each item drawn, named, and how many, the chosen
-/// one saying what it's for; and what's worn and carried besides, drawn smaller.
+/// The pack, on a sheet over the climb (#406, docs/design/godot-interface.md → The pack): drawn, not
+/// listed. Its load at the right of its name, the pack's weight, and the climber's in all by a
+/// climber's glyph, on a meter that turns the rope's orange as the load grows heavy;
+/// each item's picture on a square, how many in its corner, faint if there's none; what's worn and
+/// carried besides on smaller squares under them. The chosen thing alone is named, with what it's
+/// for, under the squares.
 /// </summary>
 public sealed partial class PackSheet : Sheet
 {
     /// <summary>The load the meter is full at, in kilograms, as today's pack screen has it.</summary>
     private const double FullLoad = 20;
 
+    /// <summary>How many squares a row of the pack's grid holds.</summary>
+    private const int Across = 4;
+
     private PackView _view;
+    private Label? _name;
+    private Label? _note;
 
     public PackSheet(PackView view)
     {
@@ -30,48 +37,48 @@ public sealed partial class PackSheet : Sheet
         Rebuild(Hud);
     }
 
-    protected override string Eyebrow => Words.Pack.Say("eyebrow");
-
     protected override string Title => Words.Pack.Say("panel-title");
 
-    protected override string? Lead => _view.Where;
+    protected override string? Glyph => "pack";
 
-    /// <summary>The load at the right of the pack's name: the pack's weight, and the climber's in all.</summary>
+    /// <summary>The load at the right of the pack's name: the pack's weight.</summary>
     protected override Control? Aside()
     {
-        var load = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        load.AddThemeConstantOverride("separation", 0);
         var weight = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         weight.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud) / 2);
-        var kilograms = Words.Pack.Say("kilograms", ("kilograms", "|")).Split('|');
         weight.AddChild(new Label { Text = Words.Language.Write(Math.Round(_view.Weight, 1)), ThemeTypeVariation = GameTheme.BigReading, MouseFilter = MouseFilterEnum.Ignore });
-        weight.AddChild(Baseline.Unit(this, kilograms[^1].Trim(), GameTheme.BigReading, GameTheme.ReadoutUnit));
-        load.AddChild(weight);
-        load.AddChild(new Label
-        {
-            Text = Words.Hud.Say("pack.in-all", ("total", Words.Language.Write(Math.Round(_view.Total, 1)))),
-            ThemeTypeVariation = GameTheme.Chip,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            MouseFilter = MouseFilterEnum.Ignore,
-        });
-        return load;
+        weight.AddChild(Baseline.Unit(this, Kilograms(), GameTheme.BigReading, GameTheme.ReadoutUnit));
+        return weight;
     }
 
     /// <summary>The load's meter under the pack's name, turning the ice's blue, then the rope's
-    /// orange, as the load grows heavy.</summary>
+    /// orange, as the load grows heavy; the climber's load in all at its right end.</summary>
     protected override Control? UnderTitle()
     {
+        var small = GetThemeConstant("small_gap", GameTheme.Hud);
         var share = _view.Total / FullLoad;
         var gauge = new Gauge
         {
             CustomMinimumSize = new Vector2(0, Constant("meter")),
             Fill = (share > 0.75 ? Palette.Rope : share > 0.55 ? Palette.Ice : Palette.Snow).Paint(),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         gauge.Show(share);
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", small + small / 2);
+        row.AddChild(gauge);
+        row.AddChild(Icons.GlyphPicture("person", GetThemeConstant("key_icon", GameTheme.Hud), Palette.Mist.Paint()));
+        row.AddChild(new Label
+        {
+            Text = $"{Words.Language.Write(Math.Round(_view.Total, 1))} {Kilograms()}",
+            ThemeTypeVariation = GameTheme.Chip,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
         var spaced = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        spaced.AddThemeConstantOverride("margin_top", GetThemeConstant("small_gap", GameTheme.Hud));
-        spaced.AddThemeConstantOverride("margin_bottom", GetThemeConstant("small_gap", GameTheme.Hud));
-        spaced.AddChild(gauge);
+        spaced.AddThemeConstantOverride("margin_top", small);
+        spaced.AddChild(row);
         return spaced;
     }
 
@@ -85,88 +92,67 @@ public sealed partial class PackSheet : Sheet
     protected override void Build(VBoxContainer column)
     {
         var gap = GetThemeConstant("gap", GameTheme.Hud);
-        var small = GetThemeConstant("small_gap", GameTheme.Hud);
-        column.AddChild(Gap(gap));
-        column.AddChild(Section(Words.Hud.Say("pack.items")));
-        column.AddChild(Gap(small));
-        var lines = new VBoxContainer { ThemeTypeVariation = GameTheme.Lines, MouseFilter = MouseFilterEnum.Ignore };
+        var tileGap = Constant("tile_gap");
+        column.AddChild(Gap(gap + gap / 2));
+        var grid = new GridContainer { Columns = Across, MouseFilter = MouseFilterEnum.Ignore };
+        grid.AddThemeConstantOverride("h_separation", tileGap);
+        grid.AddThemeConstantOverride("v_separation", tileGap);
         foreach (var row in _view.Rows)
         {
-            lines.AddChild(new PackLine(row, Words, Constant("icon")) { Key = row.Item });
+            // A plain count as "×2"; water in its litres, "1.5 L".
+            var number = Words.Language.Write(row.Count);
+            var count = Words.Pack.Say($"count.{row.Item}", ("count", number));
+            count = count == number ? $"×{count}" : count;
+            var tile = new Tile(Icons.Of(row.Item), count, "tile", "tile_icon", none: row.Count <= 0) { Key = row.Item };
+            tile.Chosen += _ => Tell(Words.Pack.Say($"item.{row.Item}"), row.Store is { } store ? $"{store}.  {Words.Pack.Say($"why.{row.Item}")}" : Words.Pack.Say($"why.{row.Item}"));
+            grid.AddChild(tile);
         }
-        column.AddChild(lines);
+        column.AddChild(Indented(grid));
 
+        // What's worn and carried besides, smaller, under a hairline.
         column.AddChild(Gap(gap));
-        column.AddChild(Section(Words.Hud.Say("pack.worn")));
-        column.AddChild(Gap(small + small / 2));
-        var worn = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        worn.AddThemeConstantOverride("h_separation", gap + small);
-        worn.AddThemeConstantOverride("v_separation", small + small / 2);
+        column.AddChild(Indented(new Rule()));
+        column.AddChild(Gap(gap));
+        var worn = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        worn.AddThemeConstantOverride("separation", tileGap);
         foreach (var thing in _view.Worn)
         {
-            var chip = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            chip.AddThemeConstantOverride("separation", small);
-            chip.AddChild(Icons.Picture(thing, Constant("small_icon"), Palette.Mist.Paint()));
-            chip.AddChild(new Label { Text = Words.Pack.Say($"worn.{thing}"), ThemeTypeVariation = GameTheme.Chip, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-            worn.AddChild(chip);
+            var tile = new Tile(Icons.Of(thing), null, "small_tile", "small_tile_icon") { Key = thing };
+            tile.Chosen += _ => Tell(Words.Pack.Say($"worn.{thing}"), null);
+            worn.AddChild(tile);
         }
         column.AddChild(Indented(worn));
 
+        // The chosen thing's name and what it's for.
+        column.AddChild(Gap(gap + gap / 2));
+        var said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        said.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud) / 2);
+        _name = new Label { ThemeTypeVariation = GameTheme.ItemName, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore };
+        _note = new Label { ThemeTypeVariation = GameTheme.ItemNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+        said.AddChild(_name);
+        said.AddChild(_note);
+        column.AddChild(Indented(said));
     }
 
-    /// <summary>An item's line: its picture, its name, how many, and once it's chosen what it's for
-    /// and what Enter does with it.</summary>
-    private sealed partial class PackLine : Line
+    private void Tell(string name, string? note)
     {
-        private readonly HBoxContainer _row = new() { MouseFilter = MouseFilterEnum.Ignore };
-        private readonly Label _note;
-        private readonly Label _count;
-        private readonly TextureRect _icon;
+        _name!.Text = name;
+        _note!.Text = note ?? "";
+        _note.Visible = note is not null;
+    }
 
-        public PackLine(PackRow row, Words words, int icon)
+    private string Kilograms() => Words.Pack.Say("kilograms", ("kilograms", "|")).Split('|')[^1].Trim();
+
+    /// <summary>A hairline across the sheet.</summary>
+    private sealed partial class Rule : Control
+    {
+        public Rule()
         {
-            _row.AddThemeConstantOverride("separation", icon / 2);
-            _icon = Icons.Picture(row.Item, icon, Palette.Snow.Paint());
-            _icon.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            _row.AddChild(_icon);
-            var words_ = new VBoxContainer { ThemeTypeVariation = GameTheme.LineWords, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            NameLabel.Text = words.Pack.Say($"item.{row.Item}");
-            NameLabel.ThemeTypeVariation = GameTheme.ItemName;
-            words_.AddChild(NameLabel);
-            var note = words.Pack.Say($"why.{row.Item}");
-            if (row.Store is { } store)
-            {
-                note = $"{store}.  {note}";
-            }
-            _note = new Label { Text = note, ThemeTypeVariation = GameTheme.ItemNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-            words_.AddChild(_note);
-            _row.AddChild(words_);
-            _count = new Label
-            {
-                Text = words.Pack.Say($"count.{row.Item}", ("count", words.Language.Write(row.Count))),
-                ThemeTypeVariation = GameTheme.ItemCount,
-                SizeFlagsVertical = SizeFlags.ShrinkBegin,
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            _row.AddChild(_count);
-            if (row.Count <= 0)
-            {
-                _icon.SelfModulate = Palette.Snow.WithAlpha(0.35).Paint();
-            }
+            MouseFilter = MouseFilterEnum.Ignore;
         }
 
-        protected override Control Content => _row;
+        public override Vector2 _GetMinimumSize() => new(0, 1);
 
-        protected override void Brighten(float lit)
-        {
-            base.Brighten(lit);
-            _count.Modulate = NameLabel.Modulate;
-            _icon.Modulate = NameLabel.Modulate;
-            var open = lit > 0.5f;
-            if (_note.Visible != open)
-            {
-                _note.Visible = open;
-            }
-        }
+        public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), Palette.Hairline.Paint());
     }
 }

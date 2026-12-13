@@ -6,11 +6,12 @@ using Godot;
 namespace Everest.Interface;
 
 /// <summary>
-/// A sheet over the climb (#406, docs/design/godot-interface.md → Sheets): frosted glass down the
-/// right of the screen, the mountain blurred and darkened behind it and fading in at its left edge,
-/// so the climb goes on beside and behind it. Its small capitals and its name at the top, as a
-/// screen's are, its lines chosen as a menu's are (the rope's orange mark, the glass), and its keys
-/// along its foot. It slides in from the right and out again.
+/// A sheet over the climb (#406, docs/design/godot-interface.md → Sheets): dark frosted glass down
+/// the right of the screen, the mountain blurred and darkened nearly to the night behind it, a
+/// hairline of light down its edge and a soft shadow on the mountain beside it, so it stands clear
+/// of a white scene while the climb goes on beside and behind it. Its glyph and its name at the top,
+/// its things chosen as a menu's lines are (a line's orange mark, a square's orange edge), and its
+/// keys along its foot. It slides in from the right and out again.
 /// </summary>
 public abstract partial class Sheet : Control
 {
@@ -26,10 +27,13 @@ public abstract partial class Sheet : Control
 
     protected Words Words => Hud.Words;
 
-    /// <summary>The sheet's small capitals and its name.</summary>
-    protected abstract string Eyebrow { get; }
+    /// <summary>The sheet's small capitals over its name, if it has them, its name, and the glyph
+    /// before its name (icons/ui/), if it has one.</summary>
+    protected virtual string? Eyebrow => null;
 
     protected abstract string Title { get; }
+
+    protected virtual string? Glyph => null;
 
     /// <summary>A line under its name, if it has one.</summary>
     protected virtual string? Lead => null;
@@ -48,7 +52,6 @@ public abstract partial class Sheet : Control
         MouseFilter = MouseFilterEnum.Stop;
         _glass.Material = new ShaderMaterial { Shader = Glass };
         AddChild(_glass);
-        _glass.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_hints);
     }
 
@@ -64,9 +67,14 @@ public abstract partial class Sheet : Control
     public void Rebuild(ClimbHud hud)
     {
         Hud = hud;
-        if (GetViewport()?.GuiGetFocusOwner() is Line line && IsAncestorOf(line))
+        switch (GetViewport()?.GuiGetFocusOwner())
         {
-            _chosen = line.Key;
+            case Line line when IsAncestorOf(line):
+                _chosen = line.Key;
+                break;
+            case Tile tile when IsAncestorOf(tile):
+                _chosen = tile.Key;
+                break;
         }
         if (_column is not null)
         {
@@ -77,8 +85,16 @@ public abstract partial class Sheet : Control
         _column.AddThemeConstantOverride("separation", 0);
         AddChild(_column);
         var heading = new VBoxContainer { ThemeTypeVariation = GameTheme.Heading, MouseFilter = MouseFilterEnum.Ignore };
-        heading.AddChild(new Label { Text = Eyebrow, ThemeTypeVariation = GameTheme.Eyebrow, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
+        if (Eyebrow is { } eyebrow)
+        {
+            heading.AddChild(new Label { Text = eyebrow, ThemeTypeVariation = GameTheme.Eyebrow, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
+        }
         var title = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        title.AddThemeConstantOverride("separation", Constant("glyph") / 3);
+        if (Glyph is { } glyph)
+        {
+            title.AddChild(Icons.GlyphPicture(glyph, Constant("glyph"), Everest.Core.Palette.Ice.Paint()));
+        }
         title.AddChild(new Label { Text = Title, ThemeTypeVariation = GameTheme.SheetTitle, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         if (Aside() is { } aside)
         {
@@ -99,8 +115,9 @@ public abstract partial class Sheet : Control
         _hints.Tell(Hints(), false);
         Place(0);
         Link();
-        var lines = Lines();
-        (lines.FirstOrDefault(each => each.Key == _chosen) ?? lines.FirstOrDefault())?.GrabFocus();
+        var picks = Picks();
+        var chosen = picks.Find(each => each.Key == _chosen).Pick ?? (picks.Count > 0 ? picks[0].Pick : null);
+        chosen?.GrabFocus();
     }
 
     /// <summary>Slides the sheet in from the right as it appears.</summary>
@@ -150,6 +167,13 @@ public abstract partial class Sheet : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide);
         OffsetLeft = -width + offset;
         OffsetRight = offset;
+        // The glass reaches its shadow's width out over the mountain, for the shadow.
+        var shadow = Constant("shadow");
+        _glass.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _glass.OffsetLeft = -shadow;
+        var material = (ShaderMaterial)_glass.Material;
+        material.SetShaderParameter("shadow", shadow / (float)(width + shadow));
+        material.SetShaderParameter("rim", Math.Max(1, Constant("meter") / 3f) / (width + shadow));
         if (_column is null)
         {
             return;
@@ -166,6 +190,20 @@ public abstract partial class Sheet : Control
     }
 
     private List<Line> Lines() => _column is null ? [] : Descendants(_column).OfType<Line>().ToList();
+
+    /// <summary>What can be chosen on the sheet, lines and squares, with their keys.</summary>
+    private List<(Control Pick, string Key)> Picks() => _column is null
+        ? []
+        : Descendants(_column)
+            .Select(node => node switch
+            {
+                Line line => ((Control)line, line.Key),
+                Tile tile => (tile, tile.Key),
+                _ => ((Control?)null, ""),
+            })
+            .Where(pick => pick.Item1 is not null)
+            .Select(pick => (pick.Item1!, pick.Item2))
+            .ToList();
 
     private static IEnumerable<Node> Descendants(Node node) => node.GetChildren().SelectMany(child => Descendants(child).Prepend(child));
 

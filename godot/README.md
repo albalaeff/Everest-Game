@@ -29,7 +29,7 @@ build). Right-click the zip, Extract All, then in its folder:
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
-  altitude stand top left. Until the game shows a death, a climber who dies stands up again where
+  altitude stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
   their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
@@ -179,9 +179,10 @@ kept 14 days.
   vsync off, and takes a picture.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
-  (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card) and the sheets over
-  it (the pack, the self-check); one theme for all of them (`GameTheme.cs`: Jost and Inter in
-  `fonts/`, the colours in `src/Core/Palette.cs`, the gear's line pictures in `icons/`), the words in
+  (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
+  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials); one theme
+  for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in
+  `src/Core/Palette.cs`, the gear's pictures in `icons/` and the glyphs in `icons/ui/`), the words in
   `content/screens.json` and `content/hud.json` in English and Russian.
   `docs/design/godot-interface.md` is the design.
 

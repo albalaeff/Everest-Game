@@ -6,8 +6,8 @@
     "metres": "m",
     "oxygen": "Oxygen",
     "flow": "L/min",
-    "sun.before": "Sun on the ice in {time}",
-    "sun.on": "Sun on the ice for {time}: keep moving",
+    "sun.before": "in {time}",
+    "sun.on": "{time}",
     "span.hours": "{hours} h {minutes} min",
     "span.minutes": "{minutes} min",
     "key.walk": "Walk",
@@ -44,7 +44,8 @@
     "body.pace.steady": "A steady pace",
     "body.pace.faster": "Hurrying",
     "coach.fixed-rope": "Fixed rope",
-    "key.keys": "Keys"
+    "key.keys": "Keys",
+    "key.oxygen": "Oxygen"
   },
   "ru": {
     "clock": "Время на горе",
@@ -52,8 +53,8 @@
     "metres": "м",
     "oxygen": "Кислород",
     "flow": "л/мин",
-    "sun.before": "Солнце на льду через {time}",
-    "sun.on": "Солнце на льду уже {time}: не задерживайся",
+    "sun.before": "через {time}",
+    "sun.on": "{time}",
     "span.hours": "{hours} ч {minutes} мин",
     "span.minutes": "{minutes} мин",
     "key.walk": "Идти",
@@ -90,6 +91,7 @@
     "body.pace.steady": "Ровный темп",
     "body.pace.faster": "Спешишь",
     "coach.fixed-rope": "Перила",
-    "key.keys": "Клавиши"
+    "key.keys": "Клавиши",
+    "key.oxygen": "Кислород"
   }
 }

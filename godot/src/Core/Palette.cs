@@ -36,6 +36,16 @@ public static class Palette
     /// <summary>Dark glass behind words over the mountain: a hint, a panel.</summary>
     public static readonly Rgba Glass = new(7, 11, 20, 0.74);
 
+    /// <summary>The climb's screen's dark glass (#406): behind the instruments, the keys, Pemba's
+    /// words and a coach's card, all over a mountain that is mostly white; its red for a warning
+    /// (the sun on the ice); a sheet's glass, darker still.</summary>
+    public static readonly Rgba Plate = new(9, 14, 25, 0.86);
+    public static readonly Rgba PlateDanger = new(96, 20, 16, 0.9);
+    public static readonly Rgba SheetGlass = new(7, 11, 20, 0.9);
+
+    /// <summary>The sun, in the sun's gold: its picture over the instruments.</summary>
+    public static readonly Rgba Sun = Rgba.Hex("#ffd36b");
+
     /// <summary>Rules and edges, and the glass of a chosen line.</summary>
     public static readonly Rgba Hairline = new(255, 255, 255, 0.16);
     public static readonly Rgba Chosen = new(255, 255, 255, 0.08);

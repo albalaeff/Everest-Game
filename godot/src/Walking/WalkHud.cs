@@ -15,7 +15,8 @@ namespace Everest.Walking;
 /// <summary>
 /// The walk's own screen (#393, #406): the climb's screen (<see cref="ClimbHud"/>) with what the
 /// walk knows, the mountain's clock and the altimeter's reading where the climber stands, and the
-/// walk's keys, shown at first and on F1, gone after a while so the mountain has the screen. The
+/// climb's keys, each by the glyph of its job, shown at first and on F1, gone after a while so the
+/// mountain has the screen. The
 /// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
 /// to clear, cloud, snow, wind or storm. Not drawn in the benchmark, whose pictures are of the
 /// place alone.
@@ -152,15 +153,17 @@ public sealed partial class WalkHud : CanvasLayer
         IReadOnlyList<KeyPrompt> standing = _keysShown
             ?
             [
-                new("W  S", hud.Say("key.walk")),
-                new("Shift", hud.Say("key.faster")),
-                new(hud.Say("key.mouse"), hud.Say("key.look")),
-                new("[  ]", hud.Say("key.clock")),
-                new("1–5", hud.Say("key.weather")),
-                new("M", hud.Say("key.sound")),
-                new("Esc", hud.Say("key.menu")),
+                new("W  S", hud.Say("key.walk"), Glyph: "walk"),
+                new("Shift", hud.Say("key.faster"), Glyph: "faster"),
+                new(KeyCaps.Mouse, hud.Say("key.look"), Glyph: "look"),
+                new("Tab", hud.Say("key.body"), Glyph: "body"),
+                new("-  +", hud.Say("key.oxygen"), Glyph: "oxygen"),
+                new("[  ]", hud.Say("key.clock"), Glyph: "clock"),
+                new("1–5", hud.Say("key.weather"), Glyph: "weather"),
+                new("M", hud.Say("key.sound"), Glyph: "sound"),
+                new("Esc", hud.Say("key.menu"), Glyph: "menu"),
             ]
-            : [new("F1", hud.Say("key.keys"))];
+            : [new("F1", hud.Say("key.keys"), Glyph: "keys")];
         Hud.Keys(_now, standing);
     }
 

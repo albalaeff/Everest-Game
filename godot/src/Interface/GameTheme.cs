@@ -53,16 +53,14 @@ public static class GameTheme
     public const string Screen = "Screen";
 
     /// <summary>The climb's own screen (docs/design/godot-interface.md → The climb's screen): its
-    /// instruments' numbers, their units and names, the line under them, Pemba's name and words as
-    /// the film's subtitles, a coach's card and its words, a key's cap for what to do now, and the
-    /// words beside a key; where each stands (<see cref="Hud"/>).</summary>
+    /// instruments' numbers and their units, the sun's time on its plate, Pemba's name and words as
+    /// the film's subtitles, a coach's card's topic and words and steps, a key's cap for what to do
+    /// now, and the words beside it; where each stands (<see cref="Hud"/>).</summary>
     public const string Readout = "Readout";
     public const string ReadoutUnit = "ReadoutUnit";
-    public const string ReadoutName = "ReadoutName";
     public const string Status = "Status";
     public const string Who = "Who";
     public const string Said = "Said";
-    public const string Card = "Card";
     public const string CardTopic = "CardTopic";
     public const string CardWords = "CardWords";
     public const string StepWords = "StepWords";
@@ -72,6 +70,13 @@ public static class GameTheme
     public const string Flow = "Flow";
     public const string Mark = "Mark";
     public const string Hud = "Hud";
+
+    /// <summary>The climb's screen's dark glass (<see cref="Interface.Plate"/>), roomy, small, and
+    /// small in the warning's red; keys' caps side by side.</summary>
+    public const string Plate = "Plate";
+    public const string PlateSmall = "PlateSmall";
+    public const string PlateWarning = "PlateWarning";
+    public const string CapRow = "CapRow";
 
     /// <summary>A sheet over the climb (the pack, the self-check): its name, a section's name, an
     /// item's name, how many, the words under it, a small thing named beside its picture, a big
@@ -84,6 +89,14 @@ public static class GameTheme
     public const string Chip = "Chip";
     public const string BigReading = "BigReading";
     public const string Sheet = "Sheet";
+
+    /// <summary>A grid's square's count (<see cref="Tile"/>), a word under a dial, a dial's number and
+    /// its unit, a symptom's name under its glyph.</summary>
+    public const string TileCount = "TileCount";
+    public const string Caption = "Caption";
+    public const string DialNumber = "DialNumber";
+    public const string DialUnit = "DialUnit";
+    public const string SymptomName = "SymptomName";
 
     private static readonly FontFile Jost = GD.Load<FontFile>("res://fonts/Jost.ttf");
     private static readonly FontFile Inter = GD.Load<FontFile>("res://fonts/Inter.ttf");
@@ -155,25 +168,17 @@ public static class GameTheme
 
     /// <summary>The climb's screen and its sheets: numbers in Jost's light face, as an instrument's
     /// dial writes them, each digit as wide as the next so a changing clock doesn't shuffle; names
-    /// in its small spaced capitals in the ice's blue; sentences in Inter. Pemba's words as a film's
-    /// subtitles, with a soft shadow, so they read over sunlit snow.</summary>
+    /// in its small spaced capitals in the ice's blue; sentences in Inter; all of it on dark plates,
+    /// which keep it readable over sunlit snow.</summary>
     private static void Climb(Theme theme, double scale)
     {
         int Px(double size) => Math.Max(1, (int)Math.Round(size * scale));
 
-        Words(theme, Readout, Face(Jost, 300, Px(1), 0, true), Px(46), Palette.Snow);
-        Words(theme, ReadoutUnit, Face(Jost, 400, Px(1)), Px(22), Palette.Mist);
-        Words(theme, ReadoutName, Face(Jost, 500, Px(3.5)), Px(13), Palette.Ice.WithAlpha(0.9));
-        Words(theme, Status, Face(Inter, 500, 0, Px(17)), Px(17), Palette.Mist);
+        Words(theme, Readout, Face(Jost, 300, Px(1), 0, true), Px(40), Palette.Snow);
+        Words(theme, ReadoutUnit, Face(Jost, 400, Px(1)), Px(20), Palette.Mist);
+        Words(theme, Status, Face(Jost, 400, Px(1), 0, true), Px(22), Palette.Snow);
         Words(theme, Who, Face(Jost, 500, Px(4)), Px(15), Palette.Rope);
-        Words(theme, Said, Face(Inter, 500, 0, Px(27)), Px(27), Palette.Snow);
-        foreach (var name in new[] { Readout, ReadoutUnit, Status, Who, Said, Prompt })
-        {
-            theme.SetColor("font_shadow_color", name, new Color(0, 0.01f, 0.03f, 0.55f));
-            theme.SetConstant("shadow_offset_x", name, 0);
-            theme.SetConstant("shadow_offset_y", name, Math.Max(1, Px(1)));
-            theme.SetConstant("shadow_outline_size", name, Px(9));
-        }
+        Words(theme, Said, Face(Inter, 500, 0, Px(26)), Px(26), Palette.Snow);
         Words(theme, CardTopic, Face(Jost, 500, Px(4)), Px(14), Palette.Ice);
         Words(theme, CardWords, Face(Inter, 400, 0, Px(19)), Px(19), Palette.Snow);
         Words(theme, StepWords, Face(Inter, 500, 0, Px(17)), Px(17), Palette.Snow);
@@ -185,26 +190,17 @@ public static class GameTheme
         var now = Cap(Px(5), Px(9), Px(3), 0);
         now.BgColor = Palette.Rope.Paint();
         theme.SetStylebox("panel", KeyCapNow, now);
+        Stack(theme, CapRow, "HBoxContainer", Px(4));
+        theme.SetTypeVariation(Plate, "PanelContainer");
+        theme.SetStylebox("panel", Plate, Glass(Palette.Plate, Palette.Hairline, Px(14), Px(20), Px(12), Math.Max(1, Px(1))));
+        theme.SetTypeVariation(PlateSmall, "PanelContainer");
+        theme.SetStylebox("panel", PlateSmall, Glass(Palette.Plate, Palette.Hairline, Px(12), Px(16), Px(10), Math.Max(1, Px(1))));
+        theme.SetTypeVariation(PlateWarning, "PanelContainer");
+        theme.SetStylebox("panel", PlateWarning, Glass(Palette.PlateDanger, Palette.Danger.WithAlpha(0.45), Px(12), Px(16), Px(10), Math.Max(1, Px(1))));
         theme.SetTypeVariation(Flow, "HFlowContainer");
         theme.SetConstant("h_separation", Flow, Px(4.5));
         theme.SetConstant("v_separation", Flow, Px(5));
 
-        var card = new StyleBoxFlat
-        {
-            BgColor = Palette.Glass.Paint(),
-            BorderColor = Palette.Hairline.Paint(),
-            AntiAliasing = true,
-            ContentMarginLeft = Px(26),
-            ContentMarginRight = Px(26),
-            ContentMarginTop = Px(20),
-            ContentMarginBottom = Px(22),
-        };
-        card.SetBorderWidthAll(Math.Max(1, Px(1)));
-        card.BorderWidthLeft = Math.Max(2, Px(3));
-        card.BorderColor = Palette.Hairline.Paint();
-        card.SetCornerRadiusAll(Px(6));
-        theme.SetTypeVariation(Card, "PanelContainer");
-        theme.SetStylebox("panel", Card, card);
 
         // Where the climb's screen puts things: its margins at the screen's edges, how far up the
         // keys and the subtitles stand, how wide the subtitles and the coach's card run.
@@ -219,9 +215,9 @@ public static class GameTheme
         theme.SetConstant("line", Hud, Math.Max(2, Px(2)));
         theme.SetConstant("gap", Hud, Px(22));
         theme.SetConstant("small_gap", Hud, Px(8));
-        theme.SetConstant("shade_width", Hud, Px(980));
-        theme.SetConstant("shade_height", Hud, Px(420));
-        theme.SetColor("shade", Hud, Palette.Night.WithAlpha(0.55).Paint());
+        theme.SetConstant("icon", Hud, Px(30));
+        theme.SetConstant("key_icon", Hud, Px(24));
+        theme.SetConstant("plate_gap", Hud, Px(10));
 
         Words(theme, SheetTitle, Face(Jost, 300, Px(7)), Px(50), Palette.Snow);
         Words(theme, Section, Face(Jost, 500, Px(4)), Px(14), Palette.Ice);
@@ -230,6 +226,11 @@ public static class GameTheme
         Words(theme, ItemNote, Face(Inter, 400, 0, Px(16)), Px(16), Palette.Faint);
         Words(theme, Chip, Face(Inter, 500, 0, Px(16)), Px(16), Palette.Mist);
         Words(theme, BigReading, Face(Jost, 300, Px(1.5), 0, true), Px(40), Palette.Snow);
+        Words(theme, TileCount, Face(Jost, 500, Px(0.5), 0, true), Px(19), Palette.Snow);
+        Words(theme, Caption, Face(Inter, 500, 0, Px(18)), Px(18), Palette.Snow);
+        Words(theme, DialNumber, Face(Jost, 300, Px(0.5), 0, true), Px(44), Palette.Snow);
+        Words(theme, DialUnit, Face(Jost, 400, Px(0.5)), Px(18), Palette.Mist);
+        Words(theme, SymptomName, Face(Inter, 500, 0, Px(15)), Px(15), Palette.Snow);
         theme.SetConstant("width", Sheet, Px(700));
         theme.SetConstant("left", Sheet, Px(84));
         theme.SetConstant("right", Sheet, Px(64));
@@ -239,6 +240,18 @@ public static class GameTheme
         theme.SetConstant("small_icon", Sheet, Px(26));
         theme.SetConstant("slide", Sheet, Px(36));
         theme.SetConstant("meter", Sheet, Math.Max(2, Px(4)));
+        theme.SetConstant("glyph", Sheet, Px(40));
+        theme.SetConstant("shadow", Sheet, Px(48));
+        theme.SetConstant("tile", Sheet, Px(122));
+        theme.SetConstant("tile_icon", Sheet, Px(84));
+        theme.SetConstant("small_tile", Sheet, Px(90));
+        theme.SetConstant("small_tile_icon", Sheet, Px(62));
+        theme.SetConstant("tile_gap", Sheet, Px(14));
+        theme.SetConstant("tile_corner", Sheet, Px(12));
+        theme.SetConstant("tile_inset", Sheet, Px(10));
+        theme.SetConstant("dial", Sheet, Px(140));
+        theme.SetConstant("dial_line", Sheet, Px(9));
+        theme.SetConstant("symptom", Sheet, Px(42));
     }
 
     /// <summary>The colour for Godot.</summary>
@@ -263,6 +276,24 @@ public static class GameTheme
     {
         theme.SetTypeVariation(name, "MarginContainer");
         theme.SetConstant("margin_top", name, height);
+    }
+
+    /// <summary>A plate: <paramref name="fill"/> inside a hairline <paramref name="edge"/>, round cornered.</summary>
+    private static StyleBoxFlat Glass(Rgba fill, Rgba edge, int corner, int across, int down, int border)
+    {
+        var glass = new StyleBoxFlat
+        {
+            BgColor = fill.Paint(),
+            BorderColor = edge.Paint(),
+            AntiAliasing = true,
+            ContentMarginLeft = across,
+            ContentMarginRight = across,
+            ContentMarginTop = down,
+            ContentMarginBottom = down,
+        };
+        glass.SetBorderWidthAll(border);
+        glass.SetCornerRadiusAll(corner);
+        return glass;
     }
 
     private static StyleBoxFlat Cap(int corner, int across, int down, int border)
