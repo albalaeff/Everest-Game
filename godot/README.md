@@ -50,8 +50,12 @@ kept 14 days.
 ## How it's made
 
 - **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
-  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents), the route's line every
-  quarter metre, and the light by the hour. `tools/capture-views.mjs` photographs today's game at
+  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents) and the light by the hour.
+  The route's line, where the feet go every quarter metre from Base Camp to Camp 1
+  (`level/route.json`), is the C# core's own since Stage 2 (#451): its ground and ladders bent
+  into the world by the trail (`src/Core/Level/IcefallRoute.cs`), on today's game's line to a
+  tenth of a millimetre as far as the export read it (`tests/Level/RouteLineTests.cs`);
+  `UPDATE_ROUTE=1 dotnet test tests` writes it again. `tools/capture-views.mjs` photographs today's game at
   the benchmark's places and keeps its camera in `level/views.json`, so Godot looks from the same
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
   A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
