@@ -8,12 +8,13 @@ namespace Everest.Interface;
 /// <summary>
 /// The screens put up without hands (#406), for pictures of them where nobody can press a key (the
 /// cloud, CI), from `EVEREST_SCREENS`, parts split by semicolons: `open=` menu, settings, pause,
-/// pause-settings or climb; `language=` en or ru, for this game only; `hour=` the menu's hour and
+/// pause-settings or climb, or the climb's screen with what it shows made up (`InterfaceSamples`):
+/// hud, hud-rope, pack or body; `language=` en or ru, for this game only; `hour=` the menu's hour and
 /// `time=` the seconds into its drift, held there; `chosen=` the line chosen, by its key; `gamepad`
 /// for the gamepad's hints; `frames=` how many frames are drawn first (12; the sky settles over 8);
 /// `shot=` where the picture is written, as a PNG; `backdrop=` a picture to draw the screens over in
 /// place of the mountain, which is then not drawn, so a check of the screens alone takes seconds;
-/// `bare` for the mountain without the screens. Then the game quits.
+/// `bare` for the mountain without the screens or the climb's screen. Then the game quits.
 /// </summary>
 public sealed partial class ScreensCheck : Node
 {
@@ -109,7 +110,7 @@ public sealed partial class ScreensCheck : Node
         screens.Stage(Open);
         if (Bare)
         {
-            screens.Visible = false;
+            screens.Bare();
         }
         if (Gamepad)
         {

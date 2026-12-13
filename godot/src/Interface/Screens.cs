@@ -92,7 +92,15 @@ public sealed partial class Screens : CanvasLayer
             if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start })
             {
                 GetViewport().SetInputAsHandled();
-                Pause();
+                // Esc closes a sheet open over the climb first, and pauses the climb once none is.
+                if ((_hud as WalkHud)?.Hud is { Open: not null } climb && input is InputEventKey)
+                {
+                    climb.Close();
+                }
+                else
+                {
+                    Pause();
+                }
             }
             return;
         }
@@ -232,6 +240,7 @@ public sealed partial class Screens : CanvasLayer
     {
         _settings.Language = language;
         Words = Words.In(language);
+        (_hud as WalkHud)?.Speak(Words);
         // Built anew once the row that changed it is done with the key.
         Callable.From(() =>
         {
@@ -274,6 +283,7 @@ public sealed partial class Screens : CanvasLayer
         _daylight = main.GetNode<Daylight>("Daylight");
         _walker = main.GetNode<Walker>("Walker");
         _hud = main.GetNodeOrNull<CanvasLayer>("Hud");
+        (_hud as WalkHud)?.Speak(Words);
         _snow = main.GetNodeOrNull<Node>("Snowfall");
         _climbHour = _daylight.Hour;
         _view.Build(Route.Parse(FileAccess.GetFileAsString("res://level/route.json")));
@@ -358,9 +368,10 @@ public sealed partial class Screens : CanvasLayer
         {
             _hud.Visible = visible;
         }
+        // The snow's own words were the test's; the climb's screen has taken their place.
         if (_snow?.GetNodeOrNull<CanvasLayer>("SnowHud") is { } weather)
         {
-            weather.Visible = visible;
+            weather.Visible = false;
         }
     }
 
@@ -414,6 +425,16 @@ public sealed partial class Screens : CanvasLayer
         input.IsActionPressed("ui_up") || input.IsActionPressed("ui_down") || input.IsActionPressed("ui_left")
         || input.IsActionPressed("ui_right") || input.IsActionPressed("ui_accept") || input.IsActionPressed("ui_focus_next");
 
+    /// <summary>For <see cref="ScreensCheck"/>: the mountain alone, with no screen and no climb's screen over it.</summary>
+    internal void Bare()
+    {
+        Visible = false;
+        if (_hud is not null)
+        {
+            _hud.Visible = false;
+        }
+    }
+
     /// <summary>For <see cref="ScreensCheck"/>: puts the screens as a check asks, at once.</summary>
     internal void Stage(string open)
     {
@@ -433,9 +454,18 @@ public sealed partial class Screens : CanvasLayer
                 Callable.From(() => HoldClimb(open == "pause-settings")).CallDeferred();
                 break;
             case "climb":
+            case "hud":
+            case "hud-rope":
+            case "pack":
+            case "body":
                 _daylight.SetHour(_climbHour);
                 _walker.Camera.MakeCurrent();
                 SetHud(true);
+                _started = true;
+                if (_hud is WalkHud walk)
+                {
+                    InterfaceSamples.Stage(open, walk, Words);
+                }
                 break;
             default:
                 GetTree().Paused = true;
@@ -484,9 +514,11 @@ public sealed partial class Screens : CanvasLayer
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
+        // Under everything, the climb's screen too, as the mountain would be.
+        var under = new CanvasLayer { Name = "Under", Layer = -1 };
+        AddChild(under);
+        under.AddChild(backdrop);
         backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _root.AddChild(backdrop);
-        _root.MoveChild(backdrop, 0);
         GetViewport().Disable3D = true;
     }
 
