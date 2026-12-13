@@ -137,7 +137,8 @@ kept 14 days.
   (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
   `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
-  `shaders/glove`). Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
+  `shaders/glove`). Through a tent's door your body kneels, crawls and sits as the camps' way in
+  and out has it (`climb.Passing`, #454), your eyes with it. Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
   ones, the garments and the gloves: on the laptop that was most of what they cost.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,

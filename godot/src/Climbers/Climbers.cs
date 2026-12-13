@@ -18,7 +18,8 @@ namespace Everest.Climbers;
 /// (<see cref="Leading"/>, <see cref="Core.Climbers.Walking"/>), over the ladders and up the faces
 /// of ice (<see cref="OnRoute"/>); and the player's own body under their eyes, its arms, its boots
 /// and its hands in their scanned gloves there when they look down (<see cref="OwnGloves"/>), its
-/// eyes where the camera is. A hand closes as it holds a ladder or a face of ice. Walking, the camera rides on the body's
+/// eyes where the camera is; through a tent's door, kneeling, crawling and sitting as the way in and
+/// out has it (#454). A hand closes as it holds a ladder or a face of ice. Walking, the camera rides on the body's
 /// eyes, a little of their bob with them; when the benchmark holds the eyes still, the body hangs
 /// from them. <c>EVEREST_LOOK="climbers=0"</c> leaves them out, to see what they cost.
 /// </summary>
@@ -26,6 +27,9 @@ public sealed partial class Climbers : Node3D
 {
     /// <summary>How far off a figure is drawn fine, metres (today's <c>FAR_OFF</c>).</summary>
     private const double FarOff = 16;
+
+    /// <summary>How far ahead of the neck the eyes are on a trunk leaned flat, metres: crawling.</summary>
+    private const double HeadReach = 0.2;
 
     /// <summary>How quickly the camera follows the body's eyes, a second: some of a step's bob
     /// reaches the eyes, not all of it.</summary>
@@ -297,16 +301,38 @@ public sealed partial class Climbers : Node3D
         }
         var (root, stance) = _ownOn.Next(player, pace, _ownTurn, settled, seconds);
         var heading = _ownOn.Heading;
-        if (_climb is { Running: true } running)
+        var grips = Grips(_ownOn);
+        var running = _climb is { Running: true } climb ? climb : null;
+        var through = running?.Passing?.Body;
+        if (through is not null)
         {
-            // The way into a tent starts from the way the body faces (#454).
+            // Through a tent's door (#454): where the way in or out carries the body, kneeling,
+            // crawling and sitting as it poses it, the hands open on the groundsheet; the eyes go with
+            // it, and the body faces the way it does once the way ends.
+            pose.Place(through.At.X, through.At.Y, through.At.Z, through.Heading);
+            stance = through.Stance;
+            heading = through.Heading;
+            grips = default;
+            _ownTurn = Wrap(heading - line);
+        }
+        else
+        {
+            pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
+        }
+        if (running is not null)
+        {
+            // The way into a tent starts from the way the body faces.
             running.BodyHeading = heading;
         }
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
-        pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        var grips = Grips(_ownOn);
         pose.Pose(stance, seconds, grips: grips, look: new Gaze(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6)));
         var eyes = pose.Eyes(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6));
+        if (through is not null)
+        {
+            // On hands and knees the head reaches out ahead of the neck along the trunk, as the rig's
+            // eyes, over the neck, don't: there, looking down, they'd look into the collar.
+            eyes += new V3(-Math.Sin(heading), 0, -Math.Cos(heading)) * (HeadReach * Math.Sin(Math.Clamp(stance.Lean, 0, Math.PI / 2)));
+        }
         var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
         if (walker.Still)
         {
