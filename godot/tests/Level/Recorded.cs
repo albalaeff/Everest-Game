@@ -15,7 +15,8 @@ internal static class Recorded
 
     /// <summary>A number today's game recorded to twelve figures, and this port's, the same to within a
     /// few billionths of it, or of a millimetre where it's near nought.</summary>
-    public static void Same(JsonElement today, double here, string what) => Same(today.GetDouble(), here, what);
+    public static void Same(JsonElement today, double here, string what, double within = 1e-9) =>
+        Same(today.GetDouble(), here, what, within);
 
     public static void Same(double today, double here, string what, double within = 1e-9)
     {

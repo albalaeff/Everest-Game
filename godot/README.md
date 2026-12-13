@@ -16,12 +16,21 @@ from, as `build.txt` in the zip does ([../docs/production.md](../docs/production
 build). Right-click the zip, Extract All, then in its folder:
 
 - **`Everest.exe`** opens on the main menu (#406): Climb, Settings (the language, full screen or a
-  window) and Quit, with the keys, the mouse or a gamepad. On the route W and S walk, Shift
-  faster, click and move the mouse to look, `[` and `]` turn the clock back and on by half an
-  hour, 1 to 5 change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows
-  the keys again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock
-  and the altitude stand top left.
-  `Everest.exe -- --hour=6:30 --along=120` climbs at another hour and place.
+  window) and Quit, with the keys, the mouse or a gamepad. The climb is played by the C# core
+  (#451): you set off from Base Camp at the sources' hour, 03:00, with Pemba, and the climb is
+  saved as you go, so the game opened again goes on where you were. On the route W goes on the
+  way you look along it and S back, and your body climbs as a careful climber does (the jumar,
+  the ropes changed over at each anchor, the ladders and the faces of ice on the tools) until the
+  game can teach you those (`--manual` leaves them to you: Space slides the jumar, E and R clip
+  and unclip, a click swings a tool; A and D step across, Shift hurries, C rest-steps). Tab
+  checks your body, `-` and `+` turn the oxygen down and up, click and move the mouse to look,
+  `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
+  change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
+  again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
+  altitude stand top left. Until the game shows a death, a climber who dies stands up again where
+  their body comes to rest.
+  `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
+  mode's powers, `src/Core/Climb/GodMode.cs`).
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
@@ -50,8 +59,17 @@ kept 14 days.
 
 ## How it's made
 
+- **The glacier's ground and its towers** (#452): made when the level loads, as today's game makes
+  them, by the C# port of its generator in `src/Core/Level/` (`FieldNoise`, `Valley`,
+  `GlacierShape`, `TentPitch`, `SeracField`, `SkyShare`, `GlacierGround`, `DrawnGround`, gathered by
+  `Icefall`), on the core's own route; `src/World/Glacier.cs` hands them to Godot, a mesh for each
+  piece of ground and each group of towers, with levels of detail and shadow meshes made as Godot's
+  importer made them for the exported ones. `tools/level-fixtures.ts` records today's numbers
+  (`tests/Level/level.json`), and the tests check the port against them, the whole place to the
+  float: run it again, as its first lines say, when the TS generator changes. It takes 1.5 s at
+  load; the game is built optimised however it's built, as the generator takes 8 s unoptimised.
 - **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
-  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents) and the light by the hour.
+  meshes as glTF by kind (mountains, kit, ropes, tents) and the light by the hour.
   The route's line, where the feet go every quarter metre from Base Camp to Camp 1
   (`level/route.json`), is the C# core's own since Stage 2 (#451): its ground and ladders bent
   into the world by the trail (`src/Core/Level/IcefallRoute.cs`), on today's game's line to a
@@ -61,8 +79,8 @@ kept 14 days.
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
   A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
   `ropes.glb` is imported without LODs: to the LOD maker its flat triangles are free to drop.
-  `ground.glb` is imported with them (#398): Godot's LOD maker keeps every edge a chunk shares
-  with the next, so chunks drawn at different LODs still meet without a crack.
+  The ground's pieces get them (#398): Godot's LOD maker keeps every edge a piece shares with the
+  next, so pieces drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
   a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads
@@ -78,6 +96,13 @@ kept 14 days.
   plane, metres along the route and up, bent into a trail that winds up the valley as today's game
   winds it; everything the core places, the climbers, the ladders and the ropes, goes into the world
   through `Trail.Place`, and the prints' map follows it.
+- **The climb** (`src/Climbing/Climb.cs`, `src/Core/Climb/`, #451): today's page in C#, the
+  expedition alone with Pemba stepped twenty times a second by `SoloClimb` and saved in the game's
+  folder (`user://saves/solo.json`, today's save as JSON), the keys turned into actions by
+  `ClimbControls` and, in first person, by `FirstPersonSink` (`RouteSteering`, `FirstPersonLook`,
+  `PlayerFooting`, today's #311 and #338), and `GodMode` with its places (#245). Other nodes read
+  the climb from the `Climb` node: `Along` (drawn between two steps), `Rules`, `Physics`, `God`;
+  the `Walker` puts the eyes there. Each port carries today's tests (`tests/Climb/`).
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a

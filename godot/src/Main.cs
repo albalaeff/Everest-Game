@@ -1,7 +1,9 @@
 using System;
 using System.Text.Json;
+using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Level;
+using Everest.Simulation;
 using Everest.Snow;
 using Everest.Timing;
 using Everest.Walking;
@@ -11,9 +13,9 @@ using Godot;
 namespace Everest;
 
 /// <summary>
-/// The Godot test of today's Icefall (#393): the level exported from the game, the snow pressed by
-/// boots, the sky and the light by the mountain's clock, the player's eyes on the route, and the
-/// built-in benchmark when it's asked for (`-- --benchmark`; Options lists the rest).
+/// The Godot game's Icefall (#393, #400): the level, the snow pressed by boots, the sky and the light
+/// by the mountain's clock, the climb played by the C# core (#451) and the player's eyes on it, and
+/// the built-in benchmark when it's asked for (`-- --benchmark`; Options lists the rest).
 /// </summary>
 public partial class Main : Node3D
 {
@@ -39,9 +41,12 @@ public partial class Main : Node3D
         var daylight = new Daylight { Name = "Daylight" };
         AddChild(daylight);
         daylight.Build(light, options.Graphics);
+        var climb = new Climb { Name = "Climb" };
+        AddChild(climb);
+        climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : ProjectSettings.GlobalizePath("user://saves"), options.Assisted);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
-        walker.Build(route, map);
+        walker.Build(route, map, climb);
 
         var viewport = GetViewport();
         // FSR needs Forward+; the Mobile renderer scales the 3D up as it is.
@@ -80,9 +85,20 @@ public partial class Main : Node3D
         }
         else
         {
-            daylight.SetHour(options.Hour);
+            // The god mode's hour and place, when the command line asks for them.
+            if (options.Hour is { } hour)
+            {
+                climb.God.Hour(MountainClock.Text(hour * 3600));
+            }
+            if (options.Along is { } along)
+            {
+                walker.Teleport(route.DistanceAt(along));
+            }
+            else
+            {
+                walker.Arrive();
+            }
             walker.Lamp.Visible = daylight.Dark;
-            walker.Teleport(route.DistanceAt(options.Along));
             var hud = new WalkHud { Name = "Hud" };
             AddChild(hud);
             hud.Build(daylight, walker);

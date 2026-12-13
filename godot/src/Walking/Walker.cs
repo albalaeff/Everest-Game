@@ -1,14 +1,16 @@
 using System;
+using Everest.Climbing;
 using Everest.Core;
 using Godot;
 
 namespace Everest.Walking;
 
 /// <summary>
-/// The player's eyes on the route (#393): 1.62 m over their boots, walking the route's line with W
-/// and S (Shift to hurry), over the ladders as the line crosses them and up them on the walls,
-/// looking about with the mouse. Each step presses a boot's print into the snow, and so does
-/// Pemba's, a few metres ahead on the same line, so the player walks in his steps as climbers do.
+/// The player's eyes on the route (#393): 1.62 m over their boots, where the climb (#451) has the
+/// player on the route's line, over the ladders as the line crosses them and up them on the walls,
+/// looking where the climb's look is turned. Each step presses a boot's print into the snow, and so
+/// does Pemba's, a few metres ahead on the same line, so the player walks in his steps as climbers
+/// do. Under the benchmark the climb doesn't run, and the benchmark puts and holds the eyes itself.
 /// </summary>
 public sealed partial class Walker : Node3D
 {
@@ -18,6 +20,7 @@ public sealed partial class Walker : Node3D
 
     private Route _route = null!;
     private PrintMap _prints = null!;
+    private Climb _climb = null!;
     private double _pressedTo;
     private double _pembaTo;
     private bool _held;
@@ -39,17 +42,22 @@ public sealed partial class Walker : Node3D
     /// <summary>How far along the route's line the player is, in metres walked.</summary>
     public double Distance { get; private set; }
 
-    /// <summary>Which way the head is turned from the trail's way (to the left) and tipped (up).</summary>
+    /// <summary>Which way the head is turned from the trail's way (to the left) and tipped (up), while
+    /// the climb doesn't run: the benchmark's.</summary>
     public double Yaw { get; set; }
     public double Pitch { get; set; }
 
     /// <summary>True while the benchmark holds the eyes still.</summary>
     public bool Still { get; set; }
 
-    public void Build(Route route, PrintMap prints)
+    /// <summary>Whether the eyes go where the climb has the player, and look where it looks.</summary>
+    private bool Climbing => _climb.Running && !Still;
+
+    public void Build(Route route, PrintMap prints, Climb climb)
     {
         _route = route;
         _prints = prints;
+        _climb = climb;
         AddChild(Camera);
         Camera.AddChild(Lamp);
         Lamp.Position = new Vector3(0, 0.08f, 0);
@@ -57,8 +65,24 @@ public sealed partial class Walker : Node3D
     }
 
     /// <summary>Puts the player <paramref name="distance"/> metres along the line, with the prints
-    /// they and Pemba left in the last stretch.</summary>
+    /// they and Pemba left in the last stretch: the climb's player too, on their feet where they can
+    /// stand nearest (the god mode's teleport), while it runs.</summary>
     public void Teleport(double distance)
+    {
+        if (_climb.Running)
+        {
+            _climb.God.Teleport(_route.At(Math.Clamp(distance, 0, _route.Length)).Along);
+            Arrive();
+            return;
+        }
+        Show(distance);
+    }
+
+    /// <summary>Takes the eyes to where the climb has the player, with the prints they and Pemba left
+    /// in the last stretch: the climb begun or resumed.</summary>
+    public void Arrive() => Show(_route.DistanceAt(_climb.Along));
+
+    private void Show(double distance)
     {
         _held = false;
         Distance = Math.Clamp(distance, 0, _route.Length);
@@ -78,15 +102,14 @@ public sealed partial class Walker : Node3D
 
     public override void _Process(double delta)
     {
+        if (Climbing)
+        {
+            _held = false;
+            Distance = _route.DistanceAt(_climb.Along);
+            Lamp.Visible = _climb.Dark;
+        }
         if (!Still)
         {
-            var move = (Input.IsKeyPressed(Key.W) ? 1 : 0) - (Input.IsKeyPressed(Key.S) ? 1 : 0);
-            if (move != 0)
-            {
-                _held = false;
-                var hurry = Input.IsKeyPressed(Key.Shift) ? 4 : 1;
-                Distance = Math.Clamp(Distance + move * Pace * hurry * delta, 0, _route.Length);
-            }
             Press();
         }
         if (!_held)
@@ -99,13 +122,10 @@ public sealed partial class Walker : Node3D
     {
         switch (input)
         {
-            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
-                _held = false;
-                Yaw -= motion.Relative.X * 0.0025;
-                Pitch = Math.Clamp(Pitch - motion.Relative.Y * 0.0025, -1.45, 1.45);
-                break;
-            case InputEventMouseButton { Pressed: true }:
+            // The climb's look turns with the mouse; a click first takes the mouse, and swings nothing.
+            case InputEventMouseButton { Pressed: true } when Input.MouseMode != Input.MouseModeEnum.Captured:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
+                GetViewport().SetInputAsHandled();
                 break;
             // Esc lets the mouse go; a second leaves the test.
             case InputEventKey { Pressed: true, Keycode: Key.Escape }:
@@ -143,6 +163,7 @@ public sealed partial class Walker : Node3D
             // Up a ladder on a wall: the eyes stand off it, a little lower than walking.
             eye += new Vector3((float)Math.Sin(heading), -0.25f, (float)Math.Cos(heading)) * 0.45f;
         }
-        Camera.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3((float)Pitch, (float)(heading + Yaw), 0), EulerOrder.Yxz), eye);
+        var (pitch, yaw) = Climbing ? (_climb.Look.Pitch, _climb.Look.Yaw) : (Pitch, heading + Yaw);
+        Camera.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3((float)pitch, (float)yaw, 0), EulerOrder.Yxz), eye);
     }
 }

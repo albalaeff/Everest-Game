@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Everest.Climbing;
 using Everest.Content;
 using Everest.Core;
 using Everest.Interface;
@@ -131,7 +132,15 @@ public sealed partial class WalkHud : CanvasLayer
         {
             return;
         }
-        _daylight.SetHour(((_daylight.Hour + turn) % 24 + 24) % 24);
+        // The climb's clock, which lights the sky (#451); the sky alone where no climb runs.
+        if (GetNodeOrNull<Climb>("../Climb") is { Running: true } climb)
+        {
+            climb.TurnClock(turn);
+        }
+        else
+        {
+            _daylight.SetHour(((_daylight.Hour + turn) % 24 + 24) % 24);
+        }
         _walker.Lamp.Visible = _daylight.Dark;
     }
 

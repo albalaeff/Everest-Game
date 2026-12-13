@@ -2,16 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core;
+using Everest.Core.Level;
 using Everest.Snow;
 using Godot;
 
 namespace Everest.World;
 
 /// <summary>
-/// Today's Icefall in Godot (#393), from Base Camp to past the big crevasse: the meshes exported
-/// from the game (`level/*.glb`, tools/export-level.mjs), each kind drawn with its own material:
-/// the glacier's ground and its towers with scanned snow, ice and rock, the valley's walls and
-/// peaks, and the kit, the ropes and the tents in the game's own colours.
+/// Today's Icefall in Godot (#393), from Base Camp to Camp 1, each kind drawn with its own material:
+/// the glacier's ground and its towers with scanned snow, ice and rock, made when the level loads
+/// from the C# core's <see cref="Icefall"/> (#452, <see cref="Glacier"/>); the valley's walls and
+/// peaks, the kit, the ropes and the tents in the game's own colours, still the meshes exported from
+/// the game (`level/*.glb`, tools/export-level.mjs).
 /// </summary>
 public sealed partial class Level : Node3D
 {
@@ -19,6 +21,10 @@ public sealed partial class Level : Node3D
     public ShaderMaterial Seracs { get; private set; } = null!;
 
     public int Meshes { get; private set; }
+
+    /// <summary>The place the ground and the towers are made from: the trail, the glacier's shape,
+    /// the tents' pitches, the towers and the ground as drawn (<see cref="GlacierGround.Drawn"/>).</summary>
+    public Icefall Icefall { get; private set; } = null!;
 
     private Graphics _graphics = new();
     private ShaderMaterial? _depthOnly;
@@ -40,8 +46,12 @@ public sealed partial class Level : Node3D
         var kit = Kit(metal: 1, cloth: 0);
         var ropes = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         var tents = Kit(metal: 0, cloth: 1);
-        Add("ground", Ground, GeometryInstance3D.ShadowCastingSetting.On);
-        Add("seracs", Seracs, GeometryInstance3D.ShadowCastingSetting.On);
+        var started = Time.GetTicksMsec();
+        Icefall = Icefall.Build();
+        var placed = Time.GetTicksMsec();
+        Add(Glacier.Ground(Icefall.Ground), Ground, GeometryInstance3D.ShadowCastingSetting.On);
+        Add(Glacier.Seracs(Icefall.Seracs), Seracs, GeometryInstance3D.ShadowCastingSetting.On);
+        GD.Print($"Everest Godot test: the Icefall laid out in {placed - started} ms, its ground and towers made in {Time.GetTicksMsec() - placed} ms");
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
         // A 9 mm rope is under a texel of the sun's shadow map: its shadow would only flicker.
@@ -51,9 +61,15 @@ public sealed partial class Level : Node3D
 
     private void Add(string kind, Material material, GeometryInstance3D.ShadowCastingSetting shadows)
     {
-        var scene = GD.Load<PackedScene>($"res://level/{kind}.glb");
-        var root = scene.Instantiate<Node3D>();
+        var root = GD.Load<PackedScene>($"res://level/{kind}.glb").Instantiate<Node3D>();
         root.Name = kind;
+        Add(root, material, shadows);
+    }
+
+    /// <summary>A kind's meshes, under <paramref name="root"/>, named for the kind.</summary>
+    private void Add(Node3D root, Material material, GeometryInstance3D.ShadowCastingSetting shadows)
+    {
+        var kind = root.Name.ToString();
         AddChild(root);
         // EVEREST_KINDS paints each kind a flat colour of its own, to tell them apart in a picture.
         if (System.Environment.GetEnvironmentVariable("EVEREST_KINDS") is not null)
