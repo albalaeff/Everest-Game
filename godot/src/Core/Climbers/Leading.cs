@@ -11,7 +11,8 @@ namespace Everest.Core.Climbers;
 /// look back down the trail for the player now and then, and up it; walking, he watches the trail
 /// in front of his boots and glances about. He never goes past where his prints are pressed
 /// (<c>pressed</c>, the furthest the player's way ahead has reached), so each boot he lifts leaves
-/// its print behind it.
+/// its print behind it. Where the climb's core walks him (#451), he goes where it has him
+/// (<see cref="Follow"/>): his walk, his stops and his looks drawn from how it moves him.
 /// </summary>
 public sealed class Leading
 {
@@ -59,8 +60,13 @@ public sealed class Leading
     /// <summary>How far along the route he is, metres.</summary>
     public double Distance { get; private set; }
 
-    /// <summary>How fast he walks, metres a second.</summary>
+    /// <summary>How fast he walks, metres a second: back down the route below nought, where the
+    /// core walks him there.</summary>
     public double Speed { get; private set; }
+
+    /// <summary>How far his boots have gone from his prints to stand together under him, 0 to 1:
+    /// where the core stops him wherever he is, not on one boot with the other beside it.</summary>
+    public double Settled { get; private set; }
 
     /// <summary>How much of a walk it is, 0 standing to 1 at his easy pace.</summary>
     public double Pace { get; private set; }
@@ -129,6 +135,45 @@ public sealed class Leading
         Looks(time, player);
     }
 
+    /// <summary>
+    /// A frame <paramref name="seconds"/> long, the climb's core having him <paramref name="distance"/>
+    /// metres along (drawn between its steps) and the player <paramref name="player"/>: he walks as
+    /// fast as it moves him, eases out of his walk as it stops him, his boots coming together under
+    /// him, and looks about as he does on his own. A jump (the god mode's, the first frame) puts him
+    /// there standing.
+    /// </summary>
+    public void Follow(double distance, double player, double seconds)
+    {
+        var time = Math.Clamp(seconds, 0, 0.1);
+        _clock += time;
+        var first = double.IsNaN(_player);
+        _player = player;
+        if (first || Math.Abs(distance - Distance) > Jump)
+        {
+            Distance = distance;
+            (Speed, Pace, Turn, Settled, _stopped) = (0, 0, 0, 1, 1);
+            Look = new Gaze(0, -0.3);
+            return;
+        }
+        if (time <= 0)
+        {
+            return;
+        }
+        var moved = distance - Distance;
+        Distance = distance;
+        // How fast it moves him, over a few frames: a step's worth of the core's at a time.
+        Speed += (moved / time - Speed) * Math.Min(time * 10, 1);
+        if (Math.Abs(moved) < 1e-6 && Math.Abs(Speed) < 0.05)
+        {
+            Speed = 0;
+        }
+        Pace += (Math.Min(Math.Abs(Speed) / Easy, 1) - Pace) * Math.Min(time * 8, 1);
+        // His boots come together as he stops, and back onto his prints in his first steps.
+        Settled += ((Speed == 0 ? 1.0 : 0.0) - Settled) * Math.Min(time * (Speed == 0 ? 3 : 6), 1);
+        _stopped = Speed == 0 ? _stopped + time : 0;
+        Looks(time, player);
+    }
+
     /// <summary>Where he stops: the last rest at or before <paramref name="goal"/> he can brake
     /// for, or the first he can past it, as far as his prints go.</summary>
     private double Stop(double goal, double soonest, double pressed)
@@ -189,7 +234,7 @@ public sealed class Leading
             }
             wanted = _clock < _glanceUntil
                 ? _glance
-                : new Gaze(0.08 * Math.Sin(_clock * 0.37), Speed > 0 ? -0.42 + 0.06 * Math.Sin(_clock * 0.53) : -0.15);
+                : new Gaze(0.08 * Math.Sin(_clock * 0.37), Speed != 0 ? -0.42 + 0.06 * Math.Sin(_clock * 0.53) : -0.15);
         }
         // A head turns quickly to look and the body slowly after it.
         var quick = Math.Min(time * 5, 1);
