@@ -43,7 +43,9 @@ public sealed partial class Level : Node3D
         var ropes = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         var tents = Kit(metal: 0, cloth: 1);
         var started = Time.GetTicksMsec();
-        Icefall = Icefall.Build();
+        // The valley's walls the real ones (#319), if the peaks are there to make them.
+        var peaks = GetParent()?.GetNodeOrNull<Peaks.Peaks>("Peaks");
+        Icefall = Icefall.Build(peaks is null ? null : peaks.Walls);
         var placed = Time.GetTicksMsec();
         Add(Glacier.Ground(Icefall.Ground), Ground, GeometryInstance3D.ShadowCastingSetting.On);
         Add(Glacier.Seracs(Icefall.Seracs), Seracs, GeometryInstance3D.ShadowCastingSetting.On);

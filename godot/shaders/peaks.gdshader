@@ -3,7 +3,7 @@
 // have them: snow wherever it holds, steeper faces higher up; flutings cut down the steep faces,
 // read off the face itself, never laid from above; dark schist and paler granite in bands; the
 // lower glacier's rubble and the dry slopes round Base Camp below the spring's snow line.
-// UV.x is the real height a point stands for, in metres over the sea.
+// UV.x is the real height a point stands for, in metres over the sea; UV.y how far off it counts.
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 
@@ -19,6 +19,8 @@ uniform float cliff_metres = 24.0;
 uniform float cliff_far = 300.0;
 uniform float rubble_metres = 9.0;
 uniform vec3 snow_tint : source_color = vec3(0.94, 0.955, 0.985);
+// How much higher the far peaks stand seen from where the eye is (PeakFit.Lift), in metres.
+uniform float lift = 0.0;
 
 // Less than this of a plane in a two-plane blend isn't read at all.
 const float PLANE_MIN = 0.02;
@@ -28,6 +30,9 @@ varying vec3 v_normal;
 varying float v_altitude;
 
 void vertex() {
+	// The far peaks lifted by where the eye is on the route (PeakFit.Lift), as much as each point
+	// counts as far off (UV.y).
+	VERTEX.y += lift * UV.y;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_altitude = UV.x;
@@ -66,22 +71,29 @@ void fragment() {
 	if (x_shows) {
 		flutes += (texture(noise, vec2(r.z * 0.004, r.y * 0.00045 + broad.b)) - 0.5) * facing.x;
 		fine_flutes += (texture(noise, vec2(r.z * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * facing.x;
-		strata += (texture(noise, vec2(r.z * 0.00035, r.y * 0.0045 + broad.g * 0.6)) - 0.5) * facing.x;
+		strata += (texture(noise, vec2(r.z * 0.0007, r.y * 0.0038 + broad.g * 1.3 + flutes.g * 0.45 + patch.a * 0.3)) - 0.5) * facing.x;
 	}
 	if (z_shows) {
 		flutes += (texture(noise, vec2(r.x * 0.004, r.y * 0.00045 + broad.b)) - 0.5) * facing.y;
 		fine_flutes += (texture(noise, vec2(r.x * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * facing.y;
-		strata += (texture(noise, vec2(r.x * 0.00035, r.y * 0.0045 + broad.g * 0.6)) - 0.5) * facing.y;
+		strata += (texture(noise, vec2(r.x * 0.0007, r.y * 0.0038 + broad.g * 1.3 + flutes.g * 0.45 + patch.a * 0.3)) - 0.5) * facing.y;
 	}
-	float faced = smoothstep(0.18, 0.55, steep);
+	float faced = smoothstep(0.12, 0.5, steep);
 	float cut = ((flutes.b - 0.5) * 1.4 + (fine_flutes.b - 0.5) * 0.9) * faced;
 
 	// The snow: on what lies back, holding to steeper faces the higher they stand; down the steep
 	// faces along the flutings' ribs and out of their gullies; patchy and then gone below the
 	// spring's snow line, which wanders round Base Camp's height.
-	float holds = mix(0.68, 0.46, smoothstep(5700.0, 7300.0, altitude));
-	float lying = n.y + (patch.b - 0.5) * 0.24 + (broad.b - 0.5) * 0.16 + cut * 0.3;
+	float holds = mix(0.66, 0.42, smoothstep(5600.0, 7000.0, altitude));
+	// On a rock face the snow lies on the ledges, along the strata; high on a steep snow face the
+	// rock breaks through in bands and ribs (Lhotse's face, its Yellow Band), where the strata say.
+	float ledges = (strata.g - 0.5) * 0.3 * smoothstep(0.3, 0.6, steep);
+	// Low down, where the slopes are the moraines' gravel, the snow doesn't keep to ribs.
+	float ribs = cut * 0.22 * mix(0.25, 1.0, smoothstep(5500.0, 6000.0, altitude));
+	float lying = n.y + (patch.b - 0.5) * 0.14 + (broad.b - 0.5) * 0.1 + ribs + ledges;
 	float snow = smoothstep(holds - 0.05, holds + 0.05, lying);
+	float bands = smoothstep(0.62, 0.72, strata.b + (fine_flutes.b - 0.5) * 0.35 + (patch.r - 0.5) * 0.2);
+	snow *= 1.0 - bands * smoothstep(0.16, 0.3, steep) * smoothstep(6400.0, 7000.0, altitude) * 0.9;
 	float line = altitude + (patch.g - 0.5) * 420.0 + (broad.r - 0.5) * 300.0;
 	snow *= smoothstep(5280.0, 5700.0, line);
 	// Rubble on what lies back low down: the lower glacier's and the moraines'.
@@ -115,9 +127,9 @@ void fragment() {
 		grain_colour = colour;
 		grain = normalize(bump);
 	}
-	float granite = smoothstep(0.55, 0.68, strata.b + smoothstep(6300.0, 7400.0, altitude) * 0.25);
-	vec3 rock = mix(vec3(0.075, 0.068, 0.066), vec3(0.2, 0.17, 0.145), strata.r * 0.7 + fine_flutes.g * 0.3);
-	rock = mix(rock, vec3(0.38, 0.33, 0.27), 0.75 * granite);
+	float granite = smoothstep(0.5, 0.78, strata.b + smoothstep(6300.0, 7400.0, altitude) * 0.2);
+	vec3 rock = mix(vec3(0.075, 0.068, 0.066), vec3(0.18, 0.155, 0.135), strata.r * 0.3 + fine_flutes.g * 0.35 + broad.a * 0.2 + patch.g * 0.15);
+	rock = mix(rock, vec3(0.32, 0.285, 0.24), 0.4 * granite);
 	rock *= 0.65 + 0.7 * dot(grain_colour, vec3(0.333));
 
 	vec3 rubble_colour = vec3(0.0);
@@ -133,7 +145,10 @@ void fragment() {
 	vec3 snowy = normalize(ribbed + vec3(patch.r - 0.5, 0.0, patch.g - 0.5) * 0.12);
 	vec3 shape = normalize(mix(mix(rocky, n, rubble), snowy, snow));
 
-	vec3 snow_colour = snow_tint * (0.9 + 0.1 * patch.a) * (1.0 - 0.05 * faced);
+	// On the steep faces the snow is wind-packed firn and ice, greyer and bluer, streaked down the
+	// flutings: Lhotse's face, Nuptse's.
+	vec3 snow_colour = snow_tint * (0.9 + 0.1 * patch.a);
+	snow_colour = mix(snow_colour, vec3(0.62, 0.7, 0.8), faced * (0.3 + 0.4 * fine_flutes.a + 0.25 * flutes.a));
 	vec3 colour = rock * rock_shows + rubble_colour * rubble + snow_colour * snow;
 	// A gully holds less of the sky than the rib beside it.
 	float open = 1.0 - 0.4 * smoothstep(0.0, -0.45, cut);

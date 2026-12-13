@@ -10,8 +10,8 @@ namespace Everest.Core.Peaks;
 /// The walls' and the peaks' mesh round the game's ground (#319): the real ground as
 /// <see cref="PeakFit"/> lays it, on a grid in the game's world every <see cref="Fine"/> metres near
 /// the ice, as fine as the map, growing to every <see cref="Coarse"/> metres far off, out to the
-/// map's edge, where it falls away below the horizon. Under the game's own ground, whose meshes
-/// are drawn there, it sinks out of the way. It comes in square chunks of
+/// map's edge, where it falls away below the horizon. Under the game's own ground over the ice,
+/// whose meshes are drawn there, it sinks out of the way; over the walls it lies just over it. It comes in square chunks of
 /// <see cref="ChunkQuads"/> quads, each with its own coarser levels of detail, and a skirt round
 /// each chunk hides the cracks where two chunks drawn at different levels meet.
 /// </summary>
@@ -28,7 +28,7 @@ public static class PeakMesh
 
     /// <summary>The fine part: across the valley and up it from below Base Camp to past Camp 1.</summary>
     public static readonly (double From, double To) FineAcross = (-650, 650);
-    public static readonly (double From, double To) FineUp = (-450, 1000);
+    public static readonly (double From, double To) FineUp = (-450, 1400);
 
     /// <summary>The whole mesh, as far as the map reaches, in the game's metres.</summary>
     public static readonly (double From, double To) Across = (-3600, 4900);
@@ -39,10 +39,17 @@ public static class PeakMesh
     public const int ChunkQuads = 64;
     public const int Levels = 4;
 
-    /// <summary>How deep the mesh sinks under the game's own ground, in metres, and how far in from
-    /// the ground's edge it's that deep.</summary>
+    /// <summary>How deep the mesh sinks under the game's own ground over the ice, in metres, and how
+    /// far in from the ground's edge it's that deep.</summary>
     private const double Under = 40;
     private static readonly (double From, double To) Sinking = (4, 26);
+
+    /// <summary>Over the walls the game's ground is cut from these same heights, and this mesh lies
+    /// just over it there, so the walls are drawn as the mountains are, not as the glacier: from
+    /// this far outside the ice's edge, in metres, where the moat is behind, by this much, more
+    /// than the ground's own coarser levels of detail stray.</summary>
+    private static readonly (double From, double To) Covering = (1, 9);
+    private const double Over = 2;
 
     /// <summary>A hair under the ground's own meshes where the two overlap at its edge, so the
     /// ground's are drawn there.</summary>
@@ -54,9 +61,11 @@ public static class PeakMesh
     private const double Falling = 3000;
 
     /// <summary>One chunk: its points (x, y, z, in the world: z is minus up the valley), their
-    /// normals, the real height each stands for (metres over the sea), and its triangles at each
-    /// level of detail, finest first, with how far, in metres, each level strays from the finest.</summary>
-    public sealed record Chunk(float[] Points, float[] Normals, float[] Altitudes, int[][] Triangles, float[] Errors)
+    /// normals, the real height each stands for (metres over the sea), how much of the eye's lift
+    /// each takes (<see cref="PeakFit.FarShare"/>), and its triangles at each level of detail,
+    /// finest first, with how far, in metres, each level strays from the finest. The skirt's points
+    /// come last, from <see cref="Skirt"/> on.</summary>
+    public sealed record Chunk(float[] Points, float[] Normals, float[] Altitudes, float[] FarShares, int[][] Triangles, float[] Errors, int Skirt)
     {
         public int Count => Points.Length / 3;
     }
@@ -99,6 +108,7 @@ public static class PeakMesh
         var (columns, rows) = (xs.Length, us.Length);
         var heights = new double[rows, columns];
         var altitudes = new float[rows, columns];
+        var farShares = new float[rows, columns];
         var kept = new bool[rows, columns];
         var drawn = new bool[rows, columns];
         Parallel.For(0, rows, j =>
@@ -111,13 +121,16 @@ public static class PeakMesh
                 var beyond = fit.OutsideGround(x, u);
                 var height = fit.Drawn(x, u, ground);
                 height -= Fall * (1 - FieldNoise.Smooth(0, Falling, inside));
-                height -= beyond < 0
+                var covering = FieldNoise.Smooth(Covering.From, Covering.To, fit.OutsideIce(x, u));
+                var sunk = beyond < 0
                     ? Below + Under * FieldNoise.Smooth(Sinking.From, Sinking.To, -beyond)
                     : Below * (1 - FieldNoise.Smooth(0, Sinking.From, beyond));
+                height += beyond < 0 ? Over * covering - sunk * (1 - covering) : -sunk * (1 - covering);
                 heights[j, i] = height;
                 altitudes[j, i] = (float)altitude;
+                farShares[j, i] = (float)fit.FarShare(x, u);
                 kept[j, i] = inside > 0;
-                drawn[j, i] = beyond > -Sinking.To - 4;
+                drawn[j, i] = beyond > -Sinking.To - 4 || covering > 0;
             }
         });
 
@@ -126,7 +139,7 @@ public static class PeakMesh
         {
             for (var column = 0; column < columns - 1; column += ChunkQuads)
             {
-                var chunk = Cut(xs, us, heights, altitudes, kept, drawn, column, row, Math.Min(column + ChunkQuads, columns - 1), Math.Min(row + ChunkQuads, rows - 1));
+                var chunk = Cut(xs, us, heights, altitudes, farShares, kept, drawn, column, row, Math.Min(column + ChunkQuads, columns - 1), Math.Min(row + ChunkQuads, rows - 1));
                 if (chunk is not null)
                 {
                     chunks.Add(chunk);
@@ -139,7 +152,7 @@ public static class PeakMesh
     /// <summary>One chunk, from grid column <paramref name="left"/> to <paramref name="right"/> and row
     /// <paramref name="low"/> to <paramref name="high"/>, their last included: none if nothing in it
     /// is drawn.</summary>
-    private static Chunk? Cut(double[] xs, double[] us, double[,] heights, float[,] altitudes, bool[,] kept, bool[,] drawn, int left, int low, int right, int high)
+    private static Chunk? Cut(double[] xs, double[] us, double[,] heights, float[,] altitudes, float[,] farShares, bool[,] kept, bool[,] drawn, int left, int low, int right, int high)
     {
         var (width, depth) = (right - left + 1, high - low + 1);
         int At(int i, int j) => (j - low) * width + (i - left);
@@ -205,6 +218,7 @@ public static class PeakMesh
         var points = new float[count * 3];
         var normals = new float[count * 3];
         var heightsAbove = new float[count];
+        var shares = new float[count];
         for (var j = low; j <= high; j++)
         {
             for (var i = left; i <= right; i++)
@@ -230,6 +244,7 @@ public static class PeakMesh
             var (nx, ny, nz) = Normal(xs, us, heights, i, j);
             (normals[index * 3], normals[index * 3 + 1], normals[index * 3 + 2]) = ((float)nx, (float)ny, (float)nz);
             heightsAbove[index] = altitudes[j, i];
+            shares[index] = farShares[j, i];
         }
 
         // Each level's skirt, along the edge's points that level keeps, facing out of the chunk.
@@ -265,7 +280,7 @@ public static class PeakMesh
                 Hang(columns[^2], j0, right, j1, right, j0, right, j1);
             }
         }
-        return new Chunk(points, normals, heightsAbove, [.. levels.Select(list => list.ToArray())], errors);
+        return new Chunk(points, normals, heightsAbove, shares, [.. levels.Select(list => list.ToArray())], errors, width * depth);
     }
 
     /// <summary>The points round a chunk's edge, each once.</summary>

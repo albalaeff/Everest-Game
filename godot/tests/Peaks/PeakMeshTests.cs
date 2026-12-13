@@ -69,9 +69,17 @@ public class PeakMeshTests(ITestOutputHelper output)
             for (var p = 0; p < chunk.Count; p++)
             {
                 var (x, y, z) = (chunk.Points[p * 3], chunk.Points[p * 3 + 1], chunk.Points[p * 3 + 2]);
-                if (Mountains.Fit.OutsideGround(x, -z) < -30)
+                var ground = Mountains.Glacier(-z) + Mountains.Walled.Sides(x, -z);
+                var skirt = p >= chunk.Skirt;
+                if (Mountains.Fit.OutsideGround(x, -z) < -30 && Mountains.Fit.OutsideIce(x, -z) < 0)
                 {
-                    Assert.True(y < Mountains.Glacier.At(-z) + Mountains.Walled.Sides(x, -z) - 30, $"the walls' mesh stands out of the ground at {x}, {-z}");
+                    // Over the ice it's out of sight under the game's ground,
+                    Assert.True(y < ground - 30, $"the walls' mesh stands out of the ice at {x}, {-z}");
+                }
+                else if (Mountains.Fit.OutsideGround(x, -z) < 0 && Mountains.Fit.OutsideIce(x, -z) > 9 && !skirt)
+                {
+                    // and over the walls a hair over it.
+                    Assert.InRange(y - ground, 1.5, 2.5);
                 }
             }
         }

@@ -227,6 +227,9 @@ public sealed class PeakFit : IValleyWalls
         return _glacier(u) - Scale * (_survey.Line(Along(u)).Height - _baseCamp) - _datum;
     }
 
+    /// <summary>How far outside the game's ice a point is, in metres: under 0 on it.</summary>
+    public double OutsideIce(double x, double upValley) => _plan.Outside(x, upValley);
+
     /// <summary>How far outside the game's own ground a point is, in metres: under 0 inside it, where
     /// the ground's meshes are drawn.</summary>
     public double OutsideGround(double x, double upValley)

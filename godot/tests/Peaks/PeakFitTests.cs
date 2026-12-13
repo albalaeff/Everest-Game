@@ -10,6 +10,15 @@ public class PeakFitTests(ITestOutputHelper output)
     private static PeakFit Fit => Mountains.Fit;
 
     [Fact]
+    public void ItsRouteIsTheLevels()
+    {
+        Assert.Equal(Mountains.Span, Mountains.TodaysSpan(), 6);
+        var parts = Mountains.Parts();
+        Assert.Equal(Mountains.Foot, parts["moraine"].To, 6);
+        Assert.Equal(Mountains.Lip, parts["western-cwm"].From, 6);
+    }
+
+    [Fact]
     public void ItLaysTheRealLipOnTheGamesAndTheRouteASeventhItsLength()
     {
         var places = Mountains.Survey.Places;
@@ -55,7 +64,7 @@ public class PeakFitTests(ITestOutputHelper output)
                 var at = Fit.Height(edge + side * 0.5, u);
                 Assert.True(at > -4 && at < 8, $"the ground at the {(side > 0 ? "right" : "left")} edge {u} up the valley stands {at:0.0} m over the ice");
                 var beyond = Enumerable.Range(1, 10).Select(i => Fit.Height(edge + side * 20 * i, u)).ToArray();
-                if (side > 0 && u < 10)
+                if (side > 0 && u < 0)
                 {
                     // Right of the ice at Base Camp the real glacier turns away down the lower
                     // Khumbu: open ice and moraine falling away from the game's glacier, no wall.
@@ -81,7 +90,7 @@ public class PeakFitTests(ITestOutputHelper output)
             foreach (var side in new[] { -1.0, 1.0 })
             {
                 var x = Mountains.TrailX(u) + side * PeakFit.Reach;
-                var ground = Mountains.Glacier.At(u) + valley.Sides(x, u);
+                var ground = Mountains.Glacier(u) + valley.Sides(x, u);
                 var off = Fit.Drawn(x, u, valley) - ground;
                 Assert.True(Math.Abs(off) < 2, $"the walls' mesh stands {off:0.00} m off the ground's {(side > 0 ? "right" : "left")} of the trail {u} up the valley");
             }
@@ -103,7 +112,7 @@ public class PeakFitTests(ITestOutputHelper output)
         // down at an angle to the Cwm, so straight ahead the game sees on past where the real
         // Icefall's side stands, and its walls stand farther off across its wider ice.
         var x = Mountains.TrailX(upValley);
-        var eye = Mountains.Glacier.At(upValley) + 1.7;
+        var eye = Mountains.Glacier(upValley) + 1.7;
         var (realEast, realNorth) = Fit.Real(x, upValley);
         var realEye = Mountains.Survey.Height(realEast, realNorth) + 2;
         var ahead = Fit.Far(x, upValley + 1);
@@ -151,7 +160,7 @@ public class PeakFitTests(ITestOutputHelper output)
         // and as high in the sky as from the real place, to within a couple of degrees.
         var distance = Math.Sqrt((x - fromX) * (x - fromX) + (u - fromU) * (u - fromU));
         var seen = Mountains.Fit.Ground(x, u) + Mountains.Fit.FarShare(x, u) * Mountains.Fit.Lift(upValley);
-        var game = Math.Atan2(seen - Mountains.Glacier.At(upValley), distance) * 180 / Math.PI;
+        var game = Math.Atan2(seen - Mountains.Glacier(upValley), distance) * 180 / Math.PI;
         var (realEast, realNorth) = Mountains.Fit.Real(fromX, fromU);
         var real = Math.Atan2(summit - Mountains.Survey.Height(realEast, realNorth), distance / PeakFit.Scale) * 180 / Math.PI;
         Assert.True(Math.Abs(game - real) < 2.5, $"{name} stands {game:0.0}° high in the game's sky, {real:0.0}° in the real one");

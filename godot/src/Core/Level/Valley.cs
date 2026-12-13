@@ -10,6 +10,11 @@ public interface IValleyWalls
     double Height(double x, double upValley);
 }
 
+/// <summary>Makes the walls for a valley (#319), once its glacier's shape knows its own surface: from
+/// the valley's plan (its walls unread), the trail, where the Cwm's lip and the route's end are up
+/// the valley, and the glacier's own surface up it (<see cref="GlacierShape.BaseAt"/>).</summary>
+public delegate IValleyWalls ValleyWallsMaker(Valley plan, Trail trail, double lip, double span, Func<double, double> glacier);
+
 /// <summary>
 /// The valley the Khumbu Glacier comes down, in plan (`Valley` in src/rendering3d/valley.ts): where
 /// the ice lies and how wide it is, and the walls that rise from its edges. Placed as the
@@ -64,6 +69,7 @@ public sealed class Valley
     private readonly double _foot;
     private readonly double _lip;
     private readonly double _span;
+    private readonly double _seed;
 
     /// <param name="foot">Where the Icefall's foot is, Crampon Point, in metres up the valley from the route's start.</param>
     /// <param name="lip">Where its top is, the Cwm's lip.</param>
@@ -76,8 +82,12 @@ public sealed class Valley
         _foot = foot;
         _lip = lip;
         _span = span;
+        _seed = seed;
         _noise = new FieldNoise(seed + 500);
     }
+
+    /// <summary>The same valley with <paramref name="walls"/> in place of its own.</summary>
+    public Valley With(IValleyWalls walls) => new(_foot, _lip, _span, _seed, walls);
 
     /// <summary>How far to the right the ice's middle lies, <paramref name="upValley"/> metres up the valley.</summary>
     public double Axis(double upValley)
