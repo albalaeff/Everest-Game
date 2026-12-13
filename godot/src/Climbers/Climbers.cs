@@ -11,8 +11,9 @@ namespace Everest.Climbers;
 /// <summary>
 /// The climbers on the route (#403): Pemba ahead of the player, walking in the prints he leaves
 /// (<see cref="Leading"/>, <see cref="Core.Climbers.Walking"/>), over the ladders and up the faces
-/// of ice (<see cref="OnRoute"/>); and the player's own body under their eyes, its arms and boots
-/// there when they look down, its eyes where the camera is. Walking, the camera rides on the body's
+/// of ice (<see cref="OnRoute"/>); and the player's own body under their eyes, its arms, its boots
+/// and its hands in their scanned gloves there when they look down (<see cref="OwnGloves"/>), its
+/// eyes where the camera is. A hand closes as it holds a ladder or a face of ice. Walking, the camera rides on the body's
 /// eyes, a little of their bob with them; when the benchmark holds the eyes still, the body hangs
 /// from them. <c>EVEREST_LOOK="climbers=0"</c> leaves them out, to see what they cost.
 /// </summary>
@@ -41,10 +42,11 @@ public sealed partial class Climbers : Node3D
     private OnRoute _pembaOn = null!;
     private OnRoute _ownOn = null!;
     private ClimberKit _kit = null!;
-    private Task<(Built Near, Built? Far, Built Own)>? _sculpting;
+    private Task<(Built Near, Built? Far, Built Own, OwnHands Hands)>? _sculpting;
     private Face? _pembaFace;
     private Figure? _pemba;
     private Figure? _own;
+    private OwnGloves? _gloves;
     private Walker? _walker;
     private double _pressed;
     private double _playerWas = double.NaN;
@@ -77,9 +79,10 @@ public sealed partial class Climbers : Node3D
         var fit = head.Fit;
         _sculpting = Task.Run(async () =>
         {
+            var hands = kit.OwnHands();
             var (near, far) = await kit.Sculpted(ClimberBody.Sherpa, fit, own: false);
             var (own, _) = await kit.Sculpted(ClimberBody.Player, null, own: true);
-            return (near, far, own);
+            return (near, far, own, await hands);
         });
         GD.Print($"Everest Godot test: the climbers' kit loaded in {Time.GetTicksMsec() - started} ms");
     }
@@ -115,14 +118,17 @@ public sealed partial class Climbers : Node3D
             SetProcess(false);
             return false;
         }
-        var (near, far, own) = sculpting.Result;
+        var (near, far, own, hands) = sculpting.Result;
         _pemba = new Figure { Name = "Pemba" };
         AddChild(_pemba);
         _pemba.Build(_kit, ClimberBody.Sherpa, near, far, _pembaFace);
         _own = new Figure { Name = "Own" };
         AddChild(_own);
         _own.Build(_kit, ClimberBody.Player, own, null, null);
-        GD.Print($"Everest Godot test: Pemba {_pemba.Triangles} triangles near, the player's own body {_own.Triangles}");
+        _gloves = new OwnGloves { Name = "Gloves" };
+        _own.AddChild(_gloves);
+        _gloves.Build(_kit, hands);
+        GD.Print($"Everest Godot test: Pemba {_pemba.Triangles} triangles near, the player's own body {_own.Triangles}, each of their gloves {hands.Each}");
         return true;
     }
 
@@ -133,7 +139,7 @@ public sealed partial class Climbers : Node3D
         var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, _leading.Turn, 0, seconds);
         var pose = _pemba!.Pose;
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        pose.Pose(stance, seconds, look: _leading.Look);
+        pose.Pose(stance, seconds, grips: Grips(_pembaOn), look: _leading.Look);
         _pemba.Draw();
         var camera = _walker!.Camera.GlobalPosition;
         _pemba.Detail(new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z).DistanceTo(camera) < FarOff);
@@ -180,7 +186,8 @@ public sealed partial class Climbers : Node3D
         var heading = _ownOn.Heading;
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        pose.Pose(stance, seconds, look: new Gaze(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6)));
+        var grips = Grips(_ownOn);
+        pose.Pose(stance, seconds, grips: grips, look: new Gaze(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6)));
         var eyes = pose.Eyes(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6));
         var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
         if (walker.Still)
@@ -200,9 +207,17 @@ public sealed partial class Climbers : Node3D
             camera.GlobalPosition = placed + _eyesOff;
             _cameraLeft = camera.GlobalPosition;
         }
-        _own.Seen(Math.Abs(gaze.Yaw) < Behind);
+        var seen = Math.Abs(gaze.Yaw) < Behind;
+        _own.Seen(seen);
+        // The gloves in the figure's hands' places, before its bones are drawn with them hidden.
+        _gloves!.Place(pose, grips);
+        _gloves.Seen(seen);
         _own.Draw();
     }
+
+    /// <summary>How hard each hand grips: round a ladder's rungs or rails, or a tool in the ice,
+    /// fully; walking, not at all.</summary>
+    private static Pair<double> Grips(OnRoute on) => on.Mode is GaitMode.Ground ? default : new Pair<double>(1, 1);
 
     private static double Smooth(double share)
     {

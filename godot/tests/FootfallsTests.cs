@@ -1,4 +1,5 @@
 using Everest.Core;
+using Everest.Core.Level;
 using Xunit;
 
 namespace Everest.Tests;
@@ -46,7 +47,7 @@ public class FootfallsTests
     [Fact]
     public void TheTrenchIsTroddenDownTheTrailsMiddle()
     {
-        var map = new PrintMap(new TrailShape(281), 0, 45);
+        var map = new PrintMap(new Trail(281), 0, 45);
         Footfalls.Tread(map, Line(), 6, 3);
         Assert.True(map.DepthAt(0, 30) > 0.01);
         Assert.Equal(0, map.DepthAt(1.5, 30));

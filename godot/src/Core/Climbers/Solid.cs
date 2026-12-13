@@ -38,6 +38,26 @@ public sealed class Solid
         return Add(ring, colour, placing);
     }
 
+    /// <summary>A limb of a down suit: a tube <paramref name="length"/> long down from its top,
+    /// <paramref name="top"/> across there and <paramref name="bottom"/> at its foot (radii), swelling
+    /// a little between and drawn in at <paramref name="baffles"/> seams, closed at both ends.</summary>
+    public Solid Limb(int colour, double length, double top, double bottom, int baffles, Placing placing)
+    {
+        var profile = new List<(double X, double Y)> { (0, 0) };
+        var steps = baffles * 6;
+        for (var step = 0; step <= steps; step++)
+        {
+            var share = (double)step / steps;
+            var seam = 1 - 0.09 * Math.Pow(Math.Abs(Math.Cos(Math.PI * baffles * share)), 10);
+            var swell = 1 + 0.06 * Math.Sin(Math.PI * share);
+            profile.Add(((top + (bottom - top) * share) * seam * swell, -length * share));
+        }
+        profile.Add((0, -length));
+        // Turned about the vertical with its outline given top down: its faces look outwards.
+        profile.Reverse();
+        return Add(Primitives.Lathe(profile, 12), colour, placing);
+    }
+
     /// <summary>The pieces as one mesh's geometry, each point with its piece's colour (<c>aColor</c>,
     /// linear).</summary>
     public Geometry Build() => Geometry.Merge(_pieces);
@@ -291,6 +311,69 @@ public static class Primitives
         into.Add((float)value.X);
         into.Add((float)value.Y);
         into.Add((float)value.Z);
+    }
+
+    /// <summary>An outline turned about the vertical, <paramref name="segments"/> steps round:
+    /// <c>LatheGeometry</c>, its normals averaged along the outline as three.js does.</summary>
+    public static Geometry Lathe(IReadOnlyList<(double X, double Y)> points, int segments = 12)
+    {
+        var vertices = new List<float>();
+        var normals = new List<float>();
+        var uvs = new List<float>();
+        var indices = new List<int>();
+        var initNormals = new List<double>();
+        var inverseSegments = 1.0 / segments;
+        var phiLength = Math.PI * 2;
+        var (prevX, prevY) = (0.0, 0.0);
+        var last = points.Count - 1;
+        for (var j = 0; j <= last; j++)
+        {
+            if (j == last)
+            {
+                var prev = new V3(prevX, prevY, 0).Normalized();
+                initNormals.AddRange([prev.X, prev.Y, prev.Z]);
+                continue;
+            }
+            var dx = points[j + 1].X - points[j].X;
+            var dy = points[j + 1].Y - points[j].Y;
+            var (nx, ny) = (dy * 1.0, -dx);
+            V3 normal;
+            if (j == 0)
+            {
+                (prevX, prevY) = (nx, ny);
+                normal = new V3(nx, ny, dy * 0.0).Normalized();
+            }
+            else
+            {
+                normal = new V3(nx + prevX, ny + prevY, dy * 0.0).Normalized();
+                (prevX, prevY) = (nx, ny);
+            }
+            initNormals.AddRange([normal.X, normal.Y, normal.Z]);
+        }
+        for (var i = 0; i <= segments; i++)
+        {
+            var phi = 0 + i * inverseSegments * phiLength;
+            var sin = Math.Sin(phi);
+            var cos = Math.Cos(phi);
+            for (var j = 0; j <= last; j++)
+            {
+                vertices.AddRange([(float)(points[j].X * sin), (float)points[j].Y, (float)(points[j].X * cos)]);
+                uvs.AddRange([(float)((double)i / segments), (float)((double)j / last)]);
+                normals.AddRange([(float)(initNormals[3 * j] * sin), (float)initNormals[3 * j + 1], (float)(initNormals[3 * j] * cos)]);
+            }
+        }
+        for (var i = 0; i < segments; i++)
+        {
+            for (var j = 0; j < last; j++)
+            {
+                var a = j + i * points.Count;
+                var b = a + points.Count;
+                var c = a + points.Count + 1;
+                var d = a + 1;
+                indices.AddRange([a, b, d, c, d, b]);
+            }
+        }
+        return Made(vertices, normals, uvs, indices);
     }
 
     private static Geometry Made(List<float> vertices, List<float> normals, List<float> uvs, List<int> indices)

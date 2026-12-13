@@ -69,6 +69,10 @@ kept 14 days.
   else, and the ground shader then runs once a pixel (#398; `--prepass=0` turns it off). `--near-first` instead gives
   each of their pieces a material of its own and ranks the pieces' render priority by distance
   as the eye moves, so they're drawn nearest first, without drawing anything twice.
+- **Where the route lies in the world** (`src/Core/Level/Trail.cs`, Stage 2, #400): the physics'
+  plane, metres along the route and up, bent into a trail that winds up the valley as today's game
+  winds it; everything the core places, the climbers, the ladders and the ropes, goes into the world
+  through `Trail.Place`, and the prints' map follows it.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
@@ -83,7 +87,10 @@ kept 14 days.
   the other leg; over the ladders and up the faces of ice as today's game has them (`OnRoute`).
   Pemba walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
   stops on one boot with the other beside it, and looks back for you when you fall behind
-  (`Leading`).
+  (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
+  `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
+  ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
+  `shaders/glove`).
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
