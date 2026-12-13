@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Everest.Core;
+using Everest.Core.Level;
 using Everest.Snow;
 using Everest.Timing;
 using Everest.Walking;
@@ -24,7 +25,7 @@ public partial class Main : Node3D
         var routeJson = FileAccess.GetFileAsString("res://level/route.json");
         var route = Route.Parse(routeJson);
         var light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
-        var trail = new TrailShape(Span(routeJson));
+        var trail = new Trail(Span(routeJson));
 
         var started = Time.GetTicksMsec();
         var map = new PrintMap(trail, -route.Points[0].Z - 3, -route.Points[^1].Z + 3);
