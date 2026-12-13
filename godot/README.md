@@ -50,8 +50,17 @@ kept 14 days.
 
 ## How it's made
 
+- **The glacier's ground and its towers** (#452): made when the level loads, as today's game makes
+  them, by the C# port of its generator in `src/Core/Level/` (`FieldNoise`, `Valley`,
+  `GlacierShape`, `TentPitch`, `SeracField`, `SkyShare`, `GlacierGround`, `DrawnGround`, gathered by
+  `Icefall`), on the core's own route; `src/World/Glacier.cs` hands them to Godot, a mesh for each
+  piece of ground and each group of towers, with levels of detail and shadow meshes made as Godot's
+  importer made them for the exported ones. `tools/level-fixtures.ts` records today's numbers
+  (`tests/Level/level.json`), and the tests check the port against them, the whole place to the
+  float: run it again, as its first lines say, when the TS generator changes. It takes 1.5 s at
+  load; the game is built optimised however it's built, as the generator takes 8 s unoptimised.
 - **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
-  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents) and the light by the hour.
+  meshes as glTF by kind (mountains, kit, ropes, tents) and the light by the hour.
   The route's line, where the feet go every quarter metre from Base Camp to Camp 1
   (`level/route.json`), is the C# core's own since Stage 2 (#451): its ground and ladders bent
   into the world by the trail (`src/Core/Level/IcefallRoute.cs`), on today's game's line to a
@@ -61,8 +70,8 @@ kept 14 days.
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
   A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
   `ropes.glb` is imported without LODs: to the LOD maker its flat triangles are free to drop.
-  `ground.glb` is imported with them (#398): Godot's LOD maker keeps every edge a chunk shares
-  with the next, so chunks drawn at different LODs still meet without a crack.
+  The ground's pieces get them (#398): Godot's LOD maker keeps every edge a piece shares with the
+  next, so pieces drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
   a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads

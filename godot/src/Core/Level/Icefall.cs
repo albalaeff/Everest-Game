@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Everest.Content;
+using Everest.Core.Camps;
 using Everest.Physics;
 using Everest.Simulation;
 
@@ -31,7 +32,7 @@ public sealed class Icefall
             rules.Physics.Ice,
             mountain.Route.Parts,
             mountain.Route.Camps,
-            TentFloor.Of(sizes),
+            new TentForm(sizes),
             sizes.Dome.Width);
     }
 

@@ -224,7 +224,7 @@ public static class SeracField
     /// <summary>The shapes: each a block a unit wide, deep and tall, its foot at the origin, cut by
     /// fractures and worn.</summary>
     public static IReadOnlyList<SeracShape> Shapes(double seed, (int Across, int Up, int Deep) cuts) =>
-        [.. Enumerable.Range(0, ShapeCount).Select(index => ShapeOf(new FieldNoise(seed + 100 + index), cuts))];
+        [.. Enumerable.Range(0, ShapeCount).AsParallel().AsOrdered().Select(index => ShapeOf(new FieldNoise(seed + 100 + index), cuts))];
 
     /// <summary>
     /// A block of ice: a box cut down by fracture planes, most of them near upright as ice cleaves, under

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Everest.Core.Level;
 
@@ -118,7 +119,8 @@ public sealed class SkyShare
     public float[] Over(float[] positions, int rows, int columns)
     {
         var shares = new float[rows * columns];
-        for (var r = 0; r < rows; r++)
+        // Row by row on the cores free: each point's share is its own.
+        Parallel.For(0, rows, r =>
         {
             for (var c = 0; c < columns; c++)
             {
@@ -153,7 +155,7 @@ public sealed class SkyShare
                 }
                 shares[index] = (float)((1 - hidden / Ways.Length) * Under(x, z));
             }
-        }
+        });
         return shares;
     }
 }

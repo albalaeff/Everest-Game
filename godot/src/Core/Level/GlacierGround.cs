@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Everest.Core.Level;
 
@@ -111,11 +112,17 @@ public sealed class GlacierGround
         Drawn = Cut(shape);
         var pieces = new List<GroundPiece>();
         var sizes = new[] { Piece.Corridor, Piece.Field, Piece.Field };
+        // Each sheet's normals and share of the sky on a core of its own: the same numbers, sooner.
+        var lit = new (float[] Normals, float[] Open)[Drawn.Sheets.Count];
+        Parallel.For(0, lit.Length, at =>
+        {
+            var sheet = Drawn.Sheets[at];
+            lit[at] = (Normals(sheet), sky.Over(sheet.Positions, sheet.Rows, sheet.Columns));
+        });
         for (var at = 0; at < Drawn.Sheets.Count; at++)
         {
             var sheet = Drawn.Sheets[at];
-            var normals = Normals(sheet);
-            var open = sky.Over(sheet.Positions, sheet.Rows, sheet.Columns);
+            var (normals, open) = lit[at];
             for (var from = 0; from < sheet.Rows - 1; from += sizes[at])
             {
                 pieces.Add(new GroundPiece(sheet, from, Math.Min(from + sizes[at], sheet.Rows - 1), normals, open));
@@ -141,8 +148,17 @@ public sealed class GlacierGround
 
     /// <summary>The ground cut into the sheets of points its meshes are made of, the corridor and the two
     /// fields, without the meshes: as it will be drawn, for whatever has to stand on it.</summary>
-    public static DrawnGround Cut(GlacierShape shape) =>
-        new([Corridor(shape), FieldOf(shape, -1), FieldOf(shape, 1)]);
+    public static DrawnGround Cut(GlacierShape shape)
+    {
+        // The three sheets at once, each row by row on the cores free: every point is worked out from
+        // the shape alone, so the numbers are the same whichever core works them out.
+        var sheets = new Sheet[3];
+        Parallel.Invoke(
+            () => sheets[0] = Corridor(shape),
+            () => sheets[1] = FieldOf(shape, -1),
+            () => sheets[2] = FieldOf(shape, 1));
+        return new DrawnGround(sheets);
+    }
 
     /// <summary>How far to the side each of the corridor's columns is, left to right.</summary>
     public static IReadOnlyList<double> Sides()
@@ -170,20 +186,32 @@ public sealed class GlacierGround
     private static Sheet Corridor(GlacierShape shape)
     {
         var sides = Sides();
-        var sheet = new Sheet(shape.Rows.Count, sides.Count, OffTheTrail);
-        var furthest = new double[sides.Count];
+        var columns = sides.Count;
+        var sheet = new Sheet(shape.Rows.Count, columns, OffTheTrail);
+        var points = new GroundPoint[shape.Rows.Count * columns];
+        var kinds = new double[points.Length];
+        var stones = new double[points.Length];
+        Parallel.For(0, shape.Rows.Count, r =>
+        {
+            var row = shape.Rows[r];
+            for (var c = 0; c < columns; c++)
+            {
+                var point = shape.Across(row, sides[c]);
+                points[r * columns + c] = point;
+                kinds[r * columns + c] = shape.Kind(row, sides[c]);
+                stones[r * columns + c] = shape.Rubble(row.X, point.X);
+            }
+        });
+        var furthest = new double[columns];
         Array.Fill(furthest, double.PositiveInfinity);
         for (var r = 0; r < shape.Rows.Count; r++)
         {
-            var row = shape.Rows[r];
-            for (var c = 0; c < sides.Count; c++)
+            for (var c = 0; c < columns; c++)
             {
-                var side = sides[c];
-                var point = shape.Across(row, side);
+                var point = points[r * columns + c];
                 var z = Math.Min(point.Z, furthest[c]);
                 furthest[c] = z;
-                var stone = shape.Rubble(row.X, point.X);
-                Put(sheet, r, c, point with { Z = z }, shape.Kind(row, side), stone, side);
+                Put(sheet, r, c, point with { Z = z }, kinds[r * columns + c], stones[r * columns + c], sides[c]);
             }
         }
         return sheet;
@@ -206,7 +234,7 @@ public sealed class GlacierGround
         sides.Add(GlacierShape.HalfWidth);
         sides.Add(GlacierShape.HalfWidth + Flap.Out);
         var sheet = new Sheet(count, sides.Count, OffTheTrail);
-        for (var r = 0; r < count; r++)
+        Parallel.For(0, count, r =>
         {
             var upValley = from + r * Field.Rows;
             for (var c = 0; c < sides.Count; c++)
@@ -220,7 +248,7 @@ public sealed class GlacierGround
                 Put(sheet, r, column, point with { Y = point.Y - sunk }, shape.Bare(upValley, x), shape.Rubble(upValley, x));
                 sheet.Sunk[r * sheet.Columns + column] = (float)sunk;
             }
-        }
+        });
         return sheet;
     }
 

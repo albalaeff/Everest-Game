@@ -33,19 +33,13 @@ public interface IPitchGround
     double Rubble(double upValley, double x);
 }
 
-/// <summary>What the pitch asks of a tent's form (`TentForm`): how long its floor is from the stake at
-/// its vestibule's point to its tail, and how wide it is, in metres.</summary>
+/// <summary>What the pitch asks of a tent's form (<see cref="Camps.TentForm"/>): how long its floor is
+/// from the stake at its vestibule's point to its tail, and how wide it is, in metres.</summary>
 public interface ITentFloor
 {
     double Span { get; }
 
     double Width { get; }
-}
-
-/// <summary>A tent's floor from the knowledge base's sizes, as today's <c>TentForm</c> reckons it.</summary>
-public sealed record TentFloor(double Span, double Width) : ITentFloor
-{
-    public static TentFloor Of(TentSizes sizes) => new(sizes.Vestibule + sizes.Length + sizes.Tail, sizes.Width);
 }
 
 /// <summary>

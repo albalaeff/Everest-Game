@@ -7,10 +7,11 @@
 // pressed (SnowPrints) is read here, the eye sees down into each print and across its floor, its
 // walls take their slopes from the map, and the sun is shaded by the wall on its side.
 //
-// The meshes come from today's game in world space (tools/export-level.mjs), with its numbers
-// packed where the glTF importer keeps them: UV = (depth into a crevasse, metres; side of the
-// trail, metres), UV2 = (kind: bare ice > 0, trodden < 0; stone: rubble to 1, bedrock to 2),
-// COLOR.a = how much of the sky the point sees.
+// The meshes are made when the level loads, in world space, from the C# core's Icefall as today's
+// game makes them (src/World/Glacier.cs, #452), with its numbers packed where the glTF importer
+// kept the exported ones': UV = (depth into a crevasse, metres; side of the trail, metres), UV2 =
+// (kind: bare ice > 0, trodden < 0; stone: rubble to 1, bedrock to 2), COLOR.a = how much of the
+// sky the point sees.
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
 

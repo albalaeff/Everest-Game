@@ -89,7 +89,12 @@ const fixtures: Record<string, unknown> = {};
     [5, 2, 7],
     [-8, 8, 3.25],
     [1.2, 5, 0.6],
-  ].map(([from, to, value]) => [from, to, value, n(FieldNoise.smooth(from ?? 0, to ?? 0, value ?? 0))]);
+  ].map(([from, to, value]) => [
+    from,
+    to,
+    value,
+    n(FieldNoise.smooth(from ?? 0, to ?? 0, value ?? 0)),
+  ]);
 }
 
 const icefall = new IcefallForTests();
@@ -115,7 +120,13 @@ const shape = icefall.shape;
       n(valley.sides(x, upValley)),
     ]);
   }
-  fixtures.valley = { foot: valley.foot, lip: valley.lip, span: valley.span, seed: IcefallForTests.SEED, points };
+  fixtures.valley = {
+    foot: valley.foot,
+    lip: valley.lip,
+    span: valley.span,
+    seed: IcefallForTests.SEED,
+    points,
+  };
 }
 
 // The glacier's shape: the line's rows, its crevasses and blocks, its breaks, and the ground across the
@@ -136,7 +147,9 @@ const shape = icefall.shape;
     each.feature,
   ];
   const sides = [-40, -19, -7.7, -2.2, -0.9, 0, 0.6, 1.4, 3.1, 12.3, 25, 40];
-  const sampled = shape.rows.filter((_, index) => index % 23 === 0 || shape.rows[index]?.wall === 1);
+  const sampled = shape.rows.filter(
+    (_, index) => index % 23 === 0 || shape.rows[index]?.wall === 1,
+  );
   const across = sampled
     .filter((_, index) => index % 2 === 0)
     .map((each) => [
@@ -182,7 +195,13 @@ const shape = icefall.shape;
     rows: shape.rows.length,
     sampled: sampled.map((each) => [shape.rows.indexOf(each), ...row(each)]),
     features: inside.features.length,
-    breaks: inside.breaks.map(({ at, gap, deep, open, long }) => [n(at), n(gap), n(deep), n(open), n(long)]),
+    breaks: inside.breaks.map(({ at, gap, deep, open, long }) => [
+      n(at),
+      n(gap),
+      n(deep),
+      n(open),
+      n(long),
+    ]),
     across,
     sides,
     points,
@@ -207,8 +226,21 @@ const shape = icefall.shape;
       tent.rubble ? 1 : 0,
     ]),
     bigDome: pitch.dome === null ? null : [spot(pitch.dome.at), n(pitch.dome.heading)],
-    far: pitch.far.map((tent) => [spot(tent.at), n(tent.heading), tent.colour, tent.lit ? 1 : 0, tent.big ? 1 : 0]),
-    pads: pitch.pads.map((pad) => [n(pad.x), n(pad.z), n(pad.heading), n(pad.long), n(pad.wide), n(pad.y)]),
+    far: pitch.far.map((tent) => [
+      spot(tent.at),
+      n(tent.heading),
+      tent.colour,
+      tent.lit ? 1 : 0,
+      tent.big ? 1 : 0,
+    ]),
+    pads: pitch.pads.map((pad) => [
+      n(pad.x),
+      n(pad.z),
+      n(pad.heading),
+      n(pad.long),
+      n(pad.wide),
+      n(pad.y),
+    ]),
   };
 }
 
@@ -346,7 +378,9 @@ const sky = new SkyShare(seracs);
   const heights: unknown[] = [];
   for (let sample = 0; sample < 600; sample += 1) {
     const upValley = exact(between(-150, 430));
-    const x = exact(icefall.trail.aside(upValley) + (sample < 400 ? between(-8, 8) : between(-240, 240)));
+    const x = exact(
+      icefall.trail.aside(upValley) + (sample < 400 ? between(-8, 8) : between(-240, 240)),
+    );
     heights.push([x, -upValley, n(drawn.heightAt(x, -upValley))]);
   }
   fixtures.drawn = heights;
