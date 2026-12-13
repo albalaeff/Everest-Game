@@ -131,6 +131,22 @@ the rest the same.
 - Each module has its purity test, as today: `new ModuleCode("Physics")`, its code checked for what
   the step may not use, and for using a module above it.
 
+## The mountain
+
+The join (#399) puts the pieces together as today's `section.ts` and `mountain.ts` do:
+`Content/Section.cs` reads the route's file (`content/route/icefall.json`) and builds a
+scenario's start, and `Content/Mountain.cs` adds the knowledge base's numbers and makes the rules,
+in today's order (`ExpeditionRules.All`).
+
+- Today's `HazardWeather | "drawn"`, the weather a scenario starts in, is `ClimbWeather`.
+- The route file's hazards and jolts stay words as read (`ZoneData`), and become the rules' kinds
+  when `Section.Hazards` and `Section.Jolts` are read: a kind the rules don't know throws at
+  `Scenario()`, with today's message, as it does today.
+- `Simulation` may not implement a `Physics` interface (the purity tests), so `Mountain` hands the
+  snow's softness to the physics in a `Physics.ISoftness` of its own.
+- `core-tests/Content/Testing/Crossing.cs` is today's `crossing.ts`: a careful player walked over
+  the section in tests.
+
 ## Replays
 
 Today's game records whole expeditions for this one to play the same (`godot-replays.test.ts`,
@@ -143,8 +159,8 @@ rule's own digest every 50 steps, and the whole state at one step, to resume fro
 - `Replay.Read(name).Divergence(rules)` plays one on the C# rules, fresh, and says the first step
   whose state isn't the recorded one, and which rules differ at the next 50, or null where
   everything is the same; `fromCheckpoint: true` starts from the saved state instead, read from
-  today's JSON. `Mountain`'s rules play the climbs once the pieces are joined (#399); the clock's
-  plays now (`ClockReplayTests`).
+  today's JSON. `new Mountain(knowledge).Rules().All` plays every climb, fresh and from its
+  checkpoint (`ExpeditionReplayTests`); the clock's plays alone (`ClockReplayTests`).
 - `RuleDivergence(rules)` plays some rules alone and holds each to its own digests every 50 steps:
   for one that draws on no chance but its own and reads nothing but the clock, as the weather,
   which plays alone as it did in the whole climb:

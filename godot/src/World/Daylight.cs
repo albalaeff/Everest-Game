@@ -71,8 +71,11 @@ public sealed partial class Daylight : Node3D
             DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
             DirectionalShadowBlendSplits = true,
             LightAngularDistance = 0.53f,
-            ShadowBias = 0.03f,
-            ShadowNormalBias = 1.2f,
+            // With a 2048 map the snow seen at a slant striped with the sun's own shadow (shadow
+            // acne): the depth bias now grows with the map's texels, and the normal bias, 1.2
+            // before, is 3, which leaves no stripes and no gap under the ladders' shadows.
+            ShadowBias = Look("shadow_bias", (float)graphics.ShadowBias),
+            ShadowNormalBias = Look("normal_bias", 3f),
             SkyMode = DirectionalLight3D.SkyModeEnum.LightAndSky,
         };
         AddChild(Sun);

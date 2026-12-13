@@ -98,7 +98,8 @@ public readonly record struct LoopStretch(Sprite Sprite, double From, double Len
 /// it's in, and each take's start and length there; each loop's stretch. Written with the sprites
 /// from the recordings `sounds/CREDITS.md` lists. The steps are Godot's own: today's takes of each
 /// footing, then the ones Albalaeff picked by ear on 13 Dec 2026 (#442), so hard snow, soft snow,
-/// ice and the rungs each have several boots and several snows to sound like. The other sprites'
+/// ice and the rungs each have several boots and several snows to sound like; the front points'
+/// kicks are only the two kicks picked, in place of today's. The other sprites'
 /// takes and every loop are today's game's `src/sound/takes.ts`, checked against it while both
 /// games live (`TakesTests`).
 /// </summary>
@@ -148,8 +149,9 @@ public static class Takes
             (93.3211, 0.4005), (93.8717, 0.4205), (94.4423, 0.253), (94.8454, 0.283), (95.2785, 0.2305),
             (95.6591, 0.403)),
         [TakeKind.Face] = Set(Sprite.Steps,
-            (96.2122, 0.26), (96.6222, 0.27), (97.0422, 0.36), (97.5522, 0.42), (98.1222, 0.26),
-            (98.5322, 0.24)),
+            (96.2122, 0.65), (97.0122, 0.65), (97.8122, 0.4805), (98.4428, 0.3905), (98.9834, 0.373),
+            (99.5065, 0.438), (100.095, 0.363), (100.608, 0.5355), (101.293, 0.2205), (101.664, 0.453),
+            (102.267, 0.4155), (102.833, 0.538)),
         [TakeKind.Strike] = Set(Sprite.Gear,
             (0.15, 0.356), (0.606, 0.356), (1.062, 0.356), (1.518, 0.356), (1.974, 0.25),
             (2.324, 0.265), (2.689, 0.275)),
