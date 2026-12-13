@@ -53,3 +53,36 @@ public interface IBottles
 
     void Stock(string id, double bottles);
 }
+
+/// <summary>The pack's numbers, from the knowledge base: what one of each weighs in kilograms, a
+/// litre for the water; the most of each a climber carries; the litres a drink takes; and the kcal
+/// in a bar. A count of each item (<c>PackCounts</c>) has every item in it: units of the jumar,
+/// the tool, the kits, the bars and the bottles, litres of water.</summary>
+public sealed record PackNumbers(
+    IReadOnlyDictionary<PackItem, double> Weights,
+    IReadOnlyDictionary<PackItem, double> Most,
+    double Sip,
+    double Bar);
+
+/// <summary>A camp's stretch of the ground and what it holds: how many of each, and the items it
+/// never runs out of, as Base Camp's stores don't, or a camp's water, melted from its snow.</summary>
+public sealed record CampStore(
+    string Id,
+    double From,
+    double To,
+    IReadOnlyDictionary<PackItem, double> Stock,
+    IReadOnlyList<PackItem> Endless);
+
+/// <summary>A climber's pack as they set off, and the load they carry besides it, in kilograms.</summary>
+public sealed record PackOf(string Id, double Base, IReadOnlyDictionary<PackItem, double> Items);
+
+/// <summary>Every climber's pack as they set off, and the camps' stores.</summary>
+public sealed record PackStart(IReadOnlyList<PackOf> Climbers, IReadOnlyList<CampStore> Camps);
+
+/// <summary>A climber's pack as the rest of the game sees it: what's in it, what it weighs, the camp
+/// they stand in, if any, and what that camp holds: null for an item it never runs out of.</summary>
+public sealed record PackView(
+    IReadOnlyDictionary<PackItem, double> Items,
+    double Weight,
+    string? Camp,
+    IReadOnlyDictionary<PackItem, double?>? Stock);
