@@ -144,6 +144,50 @@ public class ForecastTests
         Expect.Throws<ArgumentException>(() => new Forecast(Forecaster.General, General with { Air = -1 }, Truth, 1));
     }
 
+    /// <summary>The same numbers as today's game (#399): two forecasts of seed 7's weather, with the
+    /// weather test's numbers, as <c>forecast.ts</c> gives them, recorded from it to the last digit.
+    /// Not in forecast.test.ts.</summary>
+    [Fact]
+    public void ForecastsWhatTodaysGameForecastsToTheLastDigit()
+    {
+        var (weather, _, _) = WeatherTests.WeatherOf(7);
+        var baseCamp = new Forecast(Forecaster.BaseCamp, BaseCamp, weather, 7).Issued(Day + 7 * Hour + 123, 5500);
+        var general = new Forecast(Forecaster.General, General, weather, 7).Issued(3 * Day + 19 * Hour, 6400);
+
+        Assert.Equal(new Confidence?[] { Confidence.High, Confidence.Medium, Confidence.Low }, baseCamp.Select(day => day.Confidence));
+        Assert.Equal(
+            new ForecastPeriod[]
+            {
+                new(108000, 0, HazardWeather.Clear, -5.5273228187152, 12.160523905302398),
+                new(129600, 0, HazardWeather.Cloud, -6.730521270194797, 7.5560724292361385),
+                new(151200, 0, HazardWeather.Cloud, -9.433875022932991, 4.972607438318664),
+                new(172800, 1, HazardWeather.Clear, -11.098465411562898, 3.4962437715381385),
+                new(194400, 1, HazardWeather.Clear, -6.578540615927503, 11.580985108204187),
+                new(216000, 1, HazardWeather.Clear, -7.68357601913601, 10.29162183267763),
+                new(237600, 1, HazardWeather.Cloud, -9.787326407620432, 5.911137398355641),
+                new(259200, 2, HazardWeather.Clear, -14.201348895777443, 3.4214805628173055),
+                new(280800, 2, HazardWeather.Clear, -7.76169414697595, 14.518523427686887),
+                new(302400, 2, HazardWeather.Clear, -5.81959814450681, 8.121002390963257),
+                new(324000, 2, HazardWeather.Cloud, -11.69315422187756, 2.923323899984929),
+            },
+            baseCamp.SelectMany(day => day.Periods));
+        Assert.All(general, day => Assert.Null(day.Confidence));
+        Assert.Equal(
+            new ForecastPeriod[]
+            {
+                new(324000, 0, HazardWeather.Cloud, -15.82077747454132, 5.006425252332345),
+                new(345600, 1, HazardWeather.Clear, -18.045958283089526, 3.7509372172877193),
+                new(367200, 1, HazardWeather.Clear, -9.483586266920044, 6.708582893729909),
+                new(388800, 1, HazardWeather.Cloud, -11.875241442797478, 15.038900514767738),
+                new(410400, 1, HazardWeather.Cloud, -12.80151847391083, 5.841812275740085),
+                new(432000, 2, HazardWeather.Cloud, -21.719703335047193, 3.62436243025586),
+                new(453600, 2, HazardWeather.Wind, -13.02513055678989, 68.72472335991915),
+                new(475200, 2, HazardWeather.Storm, -17.030095428490696, 23.61590853076632),
+                new(496800, 2, HazardWeather.Clear, -18.274923875566675, 8.653740153333638),
+            },
+            general.SelectMany(day => day.Periods));
+    }
+
     /// <summary>The test's truth: snow every afternoon, a storm every third day.</summary>
     private sealed class MadeUpTruth : IWeatherTruth
     {

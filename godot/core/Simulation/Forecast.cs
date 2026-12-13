@@ -193,7 +193,8 @@ public sealed class Forecast
     /// <summary>How sure Base Camp's forecaster is of a day: less the further ahead, and less again
     /// of a day it calls snow or a storm, which forecasts get wrong more often
     /// (weather.forecast-precipitation-harder). The general model says nothing of it. TypeScript's
-    /// <c>confidence()</c>: in C# a member can't share its name with the type it gives back here.</summary>
+    /// <c>confidence()</c>, renamed: a method called <c>Confidence</c> would hide the type it gives
+    /// back inside this class.</summary>
     private Confidence? ConfidenceOf(int ahead, IReadOnlyList<ForecastPeriod> periods)
     {
         if (_forecaster == Forecaster.General)

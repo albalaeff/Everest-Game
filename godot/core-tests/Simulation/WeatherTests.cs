@@ -247,4 +247,57 @@ public class WeatherTests
         // A weather it doesn't know: in C#, one cast from a number HazardWeather has no name for.
         Expect.Throws<ArgumentException>(() => Weather.StartState(new WeatherStart(1, (HazardWeather)99)));
     }
+
+    // The same numbers as today's game (#399): what weather.ts gives for seed 7 with the test's
+    // numbers, recorded from it to the last digit. Not in weather.test.ts.
+
+    /// <summary>The first eight days seed 7 draws: every spell's second as today's game draws
+    /// it.</summary>
+    private static readonly DrawnDay[] SeedSeven =
+    [
+        new(DayKind.Fine, [new(0, HazardWeather.Clear)]),
+        new(DayKind.Fine, [new(86400, HazardWeather.Clear), new(130957.6049300842, HazardWeather.Cloud), new(156149.1893249564, HazardWeather.Clear)]),
+        new(DayKind.Fine, [new(172800, HazardWeather.Clear), new(224601.7672165297, HazardWeather.Cloud), new(247943.7275310047, HazardWeather.Clear)]),
+        new(DayKind.Fine, [new(259200, HazardWeather.Clear), new(309938.8229367323, HazardWeather.Cloud), new(328417.181687057, HazardWeather.Clear)]),
+        new(DayKind.Fine, [new(345600, HazardWeather.Clear), new(392328.53201776743, HazardWeather.Cloud), new(422517.5881644711, HazardWeather.Clear)]),
+        new(DayKind.Windy, [new(432000, HazardWeather.Clear), new(463084.4508625567, HazardWeather.Wind), new(493849.9633700587, HazardWeather.Clear)]),
+        new(DayKind.Unsettled, [new(518400, HazardWeather.Clear), new(557064.5756187849, HazardWeather.Cloud), new(566959.5445490442, HazardWeather.Snow), new(589050.1554046758, HazardWeather.Cloud)]),
+        new(DayKind.Stormy, [new(604800, HazardWeather.Cloud), new(621652.8351467103, HazardWeather.Storm), new(674899.9210953712, HazardWeather.Snow)]),
+    ];
+
+    [Fact]
+    public void DrawsTheDaysTodaysGameDrawsFromASeedToTheLastDigit()
+    {
+        var (weather, _, _) = WeatherOf(7);
+
+        for (var day = 0; day < SeedSeven.Length; day += 1)
+        {
+            Assert.Equal(SeedSeven[day].Kind, weather.DayOf(day).Kind);
+            Assert.Equal(SeedSeven[day].Spells, weather.DayOf(day).Spells);
+        }
+    }
+
+    [Fact]
+    public void TurnsTheSkyTheAirAndTheWindAsTodaysGameDoesToTheLastDigit()
+    {
+        // Seconds in the turns round seed 7's first six changes, how the sky has turned there, and
+        // the air 5,520.5 m up and the wind, as today's game gives them.
+        (double Seconds, SkyTurn Turn, double Air, double Wind)[] turns =
+        [
+            (129857.1049300842, new SkyTurn(HazardWeather.Clear, HazardWeather.Cloud, 0.04145833333333333), -1.4948932768132717, 11.369025531513559),
+            (155448.9393249564, new SkyTurn(HazardWeather.Cloud, HazardWeather.Clear, 0.20822916666666666), -8.131871734079093, 4.609012053757433),
+            (224598.0172165297, new SkyTurn(HazardWeather.Clear, HazardWeather.Cloud, 0.4984375), -4.450110964300025, 10.089529966632),
+            (247943.7275310047, new SkyTurn(HazardWeather.Cloud, HazardWeather.Clear, 0.5), -9.173075706797253, 4),
+            (310272.1229367323, new SkyTurn(HazardWeather.Clear, HazardWeather.Cloud, 0.6388749999999952), -4.692798295176363, 9.355865204681091),
+            (329617.08168705704, new SkyTurn(HazardWeather.Cloud, HazardWeather.Clear, 0.999958333333343), -8.5975596792594, 4.732811178005637),
+        ];
+        var (weather, _, _) = WeatherOf(7);
+
+        Assert.All(turns, turn =>
+        {
+            Assert.Equal(turn.Turn, weather.TurnAt(turn.Seconds));
+            Assert.Equal(turn.Air, weather.Air(turn.Seconds, 5520.5));
+            Assert.Equal(turn.Wind, weather.Wind(turn.Seconds));
+        });
+    }
 }
