@@ -107,6 +107,14 @@ the rest the same.
   left out as TypeScript leaves out what's `undefined`. A field TypeScript writes as `null` has
   `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`; an optional one (`impact?: number`) is
   nullable. Private `…Save` records hold the shapes. So a save from either game loads in the other.
+- The fields today's saves write as `null`, as the replays' climbs met them, every one a
+  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]` here: `weather` `held`; `tents`
+  `camps[].gas`, `camps[].meals`, `inside[].slept`, `inside[].task`; `slope-physics`
+  `climbers[].falling` (and its `from.ladder`), `first`, `second`, `onLadder`; `logbook`
+  `pages[].arrived`, `pages[].died`; `devices` `hands.<climber>.device`, `.was`,
+  `trackers[].incoming`, `last`, `lastAt`; `sherpa` `client`, `ladder`, `rescue`, `rest` (and its
+  `until`), `stillSince`, `footwork.beforeSlip`, `face`, `feetBefore`, `freedAt`, `pickedAt`, `way`.
+  No save holds an infinity or a NaN, which JSON can't.
 - `Expedition.Save()` and `ExpeditionSave` are today's; `Saves/FileStore` keeps the solo climb in a
   file, where the browser has IndexedDB.
 
