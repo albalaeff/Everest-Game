@@ -78,6 +78,9 @@ public sealed partial class Snowfall : Node3D
     private readonly List<Falling> _falling = [];
     private Falling _crystals = null!;
     private FlakeField _drift = null!;
+
+    /// <summary>The fields of soft puffs that ride the glacier's top or fade where they meet it.</summary>
+    private readonly List<FlakeField> _softOnTheSurface = [];
     private Vector2 _drifted;
     private Vector2 _ribbonsMoved;
     private FlakeField _plumes = null!;
@@ -163,15 +166,21 @@ public sealed partial class Snowfall : Node3D
         // grains too small to see one by one, which a heavy fall far off is made of.
         _falling.Add(Fall(snowfall, "Near", 30000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 0.9f, order: 2));
         _falling.Add(Fall(snowfall, "Middle", 20000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 0.85f, order: 1));
-        var veils = Fall(snowfall, "Veils", 2000, 4073, box: 60, scale: 1, nearest: 6, opacity: 0.035f, order: 0);
+        // A grain a hand's breadth from the headlamp is a blur, not a star.
+        _falling[0].Field.Uniform("lamp_nearest", 0.75f);
+        var veils = Fall(snowfall, "Veils", 1500, 4073, box: 60, scale: 1, nearest: 10, opacity: 0.045f, order: 0);
         veils.Veil = new Vector2(1f, 2.5f);
         veils.Field.Uniform("size", veils.Veil.Value);
         veils.Field.Uniform("soft", 1f);
         veils.Field.Uniform("through", 0.5f);
         veils.Field.Uniform("diffuse", 0.6f);
-        veils.Field.Uniform("stretch", 1.5f);
+        veils.Field.Uniform("stretch", 1f);
         veils.Field.Uniform("spread", 0f);
+        veils.Field.Uniform("ground_fade", 0.6f);
+        veils.Field.Uniform("lamp_nearest", 4f);
+        veils.Field.Uniform("lamp_share", 0.35f);
         _falling.Add(veils);
+        _softOnTheSurface.Add(veils.Field);
         _crystals = Fall(snowfall, "Crystals", 6000, 4074, box: 8, scale: 1, nearest: 0.2f, opacity: 1, order: 2.5f);
         _crystals.Field.Uniform("glints", 1f);
 
@@ -179,22 +188,32 @@ public sealed partial class Snowfall : Node3D
         _drift = Field(snowfall, "Drift", 3000, 4075, order: 1.5f);
         _drift.Uniform("on_ground", true);
         _drift.Uniform("box", 30f);
-        _drift.Uniform("nearest", 0.5f);
-        _drift.Uniform("opacity", 0.18f);
+        _drift.Uniform("nearest", 2f);
+        _drift.Uniform("opacity", 0.15f);
         _drift.Uniform("through", 0.5f);
         _drift.Uniform("diffuse", 0.6f);
         _drift.Uniform("soft", 1f);
-        _drift.Uniform("stretch", 1.2f);
+        _drift.Uniform("stretch", 0.9f);
         _drift.Uniform("spread", 0f);
-        _drift.Uniform("size", new Vector2(0.3f, 0.9f));
+        _drift.Uniform("size", new Vector2(0.15f, 0.5f));
         _drift.Uniform("ribbons", Ribbons());
+        _drift.Uniform("ground_fade", 0.25f);
+        _drift.Uniform("lamp_nearest", 3f);
+        _drift.Uniform("lamp_share", 0.35f);
+        _softOnTheSurface.Add(_drift);
         _drift.Visible = false;
 
         // Spindrift off the lips, short plumes of puffs; and the summits' plumes, a kilometre long.
-        _plumes = Field(spindrift, "Plumes", MostLips * 48, 4076, order: 0.5f, groups: MostLips);
+        _plumes = Field(spindrift, "Plumes", MostLips * 32, 4076, order: 0.5f, groups: MostLips);
         _puffMaterials.Add(_plumes.Material);
         _plumes.Uniform("groups", (float)MostLips);
         _plumes.Uniform("diffuse", 0.5f);
+        _plumes.Uniform("opacity", 0.45f);
+        _plumes.Uniform("stretch", 1.5f);
+        _plumes.Uniform("ground_fade", 0.5f);
+        _plumes.Uniform("lamp_nearest", 4f);
+        _plumes.Uniform("lamp_share", 0.35f);
+        _softOnTheSurface.Add(_plumes);
         _plumes.Visible = false;
         _summitPlumes = Field(spindrift, "SummitPlumes", Summits * 128, 4077, order: -1, groups: Summits);
         _puffMaterials.Add(_summitPlumes.Material);
@@ -232,6 +251,7 @@ public sealed partial class Snowfall : Node3D
             layer.AddChild(_label);
         }
         Tune();
+        HideFields();
         _built = true;
         GD.Print($"Snowfall: {Called(_sky.To)}, {Count()} grains and puffs");
     }
@@ -540,10 +560,14 @@ public sealed partial class Snowfall : Node3D
         }
         _glacier = baking.Result;
         var surface = _glacier.Surface;
-        _drift.Uniform("surface", LevelSurfaces.Texture(surface));
-        _drift.Uniform("surface_origin", new Vector2((float)surface.MinX, (float)surface.MinZ));
-        _drift.Uniform("surface_cell", (float)surface.Cell);
-        _drift.Uniform("surface_size", new Vector2I(surface.Columns, surface.Rows));
+        var texture = LevelSurfaces.Texture(surface);
+        foreach (var field in _softOnTheSurface)
+        {
+            field.Uniform("surface", texture);
+            field.Uniform("surface_origin", new Vector2((float)surface.MinX, (float)surface.MinZ));
+            field.Uniform("surface_cell", (float)surface.Cell);
+            field.Uniform("surface_size", new Vector2I(surface.Columns, surface.Rows));
+        }
         Array.Fill(_summits, new Vector4(0, HeightGrid.Nothing, 0, 0));
         var summits = string.Join(", ", _glacier.Summits.Take(4).Select(summit => string.Create(CultureInfo.InvariantCulture, $"({summit.X:0}, {summit.Y:0}, {summit.Z:0})")));
         GD.Print($"Snowfall: the glacier's top baked, {surface.Columns}x{surface.Rows} cells of {surface.Cell} m, {_glacier.Lips.Count} lips, {_glacier.Summits.Count} summits: {summits}...");
@@ -664,6 +688,23 @@ public sealed partial class Snowfall : Node3D
                 continue;
             }
             field.Uniform(names[1], value);
+        }
+    }
+
+    /// <summary>For timing the snow field by field: EVEREST_SNOW_HIDE names the fields that are never
+    /// drawn ("veils,drift"), though they're kept up as ever.</summary>
+    private void HideFields()
+    {
+        foreach (var name in (System.Environment.GetEnvironmentVariable("EVEREST_SNOW_HIDE") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var field = GetChildren().OfType<FlakeField>().FirstOrDefault(field => string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (field is null)
+            {
+                GD.PushWarning($"EVEREST_SNOW_HIDE: no field {name}");
+                continue;
+            }
+            // On no layer, no camera draws it.
+            field.Layers = 0;
         }
     }
 

@@ -22,6 +22,12 @@ uniform float lamp_range = 45.0;
 uniform float lamp_cutoff = 0.8;
 uniform float lamp_rim = 1.3;
 uniform float lamp_decay = 1.0;
+// The nearest the headlamp's light is reckoned from, in metres: a soft puff is many grains spread
+// over a metre or more, not all of them a hand's breadth from the lamp.
+uniform float lamp_nearest = 0.0;
+// How much of the headlamp's light the snow sends back towards the eye beside the lamp: a veil of
+// grains seen from the lamp's side is lit through, mostly, not on its face.
+uniform float lamp_share = 1.0;
 // The sun's shade over the glacier: a height a cell (R32F), the first cell's corner and the cells'
 // size, and how many there are each way.
 uniform sampler2D shade : filter_nearest, repeat_disable;
@@ -83,7 +89,7 @@ vec3 lamp_at(vec3 world, out vec3 towards) {
 	nd *= nd;
 	nd = max(1.0 - nd, 0.0);
 	nd *= nd;
-	float fall = nd * pow(max(d, 1e-4), -lamp_decay);
+	float fall = nd * pow(max(d, max(lamp_nearest, 1e-4)), -lamp_decay);
 	float scos = max(dot(-towards, lamp_direction), lamp_cutoff);
 	float rim = max(1e-4, (1.0 - scos) / (1.0 - lamp_cutoff));
 	return lamp_light * fall * (1.0 - pow(rim, lamp_rim));
@@ -96,7 +102,7 @@ vec3 grain_light(vec3 world, vec3 to_eye, float through) {
 	light += 0.5 * (1.1 * sky_light + snow_light);
 	vec3 to_lamp;
 	vec3 lamp = lamp_at(world, to_lamp);
-	light += lamp * grain_phase(to_lamp, to_eye, through);
+	light += lamp_share * lamp * grain_phase(to_lamp, to_eye, through);
 	return light * SNOW_WHITE;
 }
 

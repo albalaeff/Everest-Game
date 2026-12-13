@@ -129,7 +129,8 @@ and the prints off, and `climbers=0` leaves the climbers out, to see what they c
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
-summitplumes).
+summitplumes), and `EVEREST_SNOW_HIDE=veils,drift` leaves those fields undrawn, to time what each
+costs.
 
 `EVEREST_SCREENS` puts the screens up without hands and takes a picture of them
 (`src/Interface/ScreensCheck.cs` lists its parts):
