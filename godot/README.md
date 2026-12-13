@@ -39,10 +39,10 @@ build). Right-click the zip, Extract All, then in its folder:
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
 
-The snow in the air follows the weather, clear unless it's set: in a Command Prompt,
-`set EVEREST_WEATHER=storm` (clear, cloud, snow, wind or storm) before `Everest.exe` or
-`run-benchmark.bat` starts it, or times it, in that weather; `set EVEREST_SNOW=0` draws no snow,
-`0.5` half of it (#407).
+The sky, the light, the haze and the snow in the air follow the weather, clear unless it's set
+(#407, #450): in a Command Prompt, `set EVEREST_WEATHER=storm` (clear, cloud, snow, wind or storm)
+before `Everest.exe` or `run-benchmark.bat` starts it, or times it, in that weather;
+`set EVEREST_SNOW=0` draws no snow, `0.5` half of it.
 
 The build isn't signed, so the first time Windows may say it protected your PC: More info, then
 Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
@@ -95,7 +95,8 @@ kept 14 days.
   (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
   `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
-  `shaders/glove`).
+  `shaders/glove`). Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
+  ones, the garments and the gloves: on the laptop that was most of what they cost.
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
@@ -105,7 +106,21 @@ kept 14 days.
   and snows picked by ear, and new front-point kicks, so `sounds/steps.mp3` and its takes differ
   from today's game's.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
-  the sun casts shadows; at night the headlamp lights the way.
+  the sun casts shadows; at night the headlamp lights the way. **By the weather** (#450):
+  `Daylight` holds the scene's one weather, which the snow reads too, and turns it over 4 seconds.
+  `src/Core/WeatherSky.cs` says what each weather does to the sky (how much of it a deck of cloud
+  covers, how much light and how much of the sun come through it, how low its base is, how far
+  you see: snow's and a blizzard's from the knowledge base), and `SkyLight.cs` works the light out
+  of a clear day's: the sun dimmed or gone (with no sun its shadows are off, which saves their
+  cost), the sky's light greyer, the snow and the cloud's base lighting each other so a grey day
+  over snow stays bright, the haze thicker, the exposure opened as an eye adapts by day. The sky
+  shader draws cirrus streaking a clear sky and streaming in the wind, and a deck drifting over in
+  cloud, low in snow, dark and close in a storm, from one square of noise (`src/Core/CloudNoise.cs`);
+  `Daylight` reads the deck at the sun the same way, so the sun's light comes and goes as the
+  cloud drifts over it. The peaks above the cloud's base fade into it (Godot's height fog). The
+  drift and the deck's height reach the shader through global uniforms, so the sky's light, which
+  Godot works out again whenever the sky's material changes, is worked out only when the hour or
+  the weather does.
 - **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
   hour as today's game works them out (`src/Core/IcefallWind.cs`, `SnowLook.cs`, from the knowledge
   base): graupel or snowflakes falling round the eye in two nested boxes of grains and a third of

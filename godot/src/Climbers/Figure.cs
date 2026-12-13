@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Everest.Core.Climbers;
 using Godot;
+using ShadowCasting = Godot.GeometryInstance3D.ShadowCastingSetting;
 
 namespace Everest.Climbers;
 
@@ -14,7 +15,10 @@ internal sealed record Face(ArrayMesh Mesh, Texture2D Skin, Texture2D Relief, Te
 /// same bones in their shaders (<c>shaders/skin.gdshaderinc</c>), posed each frame through
 /// <see cref="Pose"/>: placed, given a stance, then drawn (<see cref="Draw"/>). Near, it's the fine mesh in
 /// its garments; far off, a coarse one. The player's own body is the same figure seen from its own
-/// eyes: its head and neck drawn only into the shadow.
+/// eyes: its head and neck drawn only into the shadow. The sun's shadow is cast by the coarse mesh
+/// (<see cref="Build"/>'s <c>caster</c>, or the far one), not the fine one and its garments: it's
+/// drawn into two splits of the shadow map, and the headlamp's too, where the fine mesh's detail is
+/// lost; the frame's dearest pass for the figures on the laptop before (#403).
 /// </summary>
 internal sealed partial class Figure : Node3D
 {
@@ -28,10 +32,15 @@ internal sealed partial class Figure : Node3D
     private readonly float[] _skin = new float[ClimberRig.Count * 12];
     private readonly Vector4[] _bones = new Vector4[ClimberRig.Count * 3];
     private readonly List<ShaderMaterial> _materials = [];
-    private MeshInstance3D _near = null!;
+    /// <summary>The fine figure's parts, drawn near and seen: the body, its garments, its face.</summary>
+    private readonly List<MeshInstance3D> _fine = [];
     private MeshInstance3D? _far;
-    private MeshInstance3D? _worn;
     private MeshInstance3D? _axe;
+    private MeshInstance3D? _head;
+    private MeshInstance3D? _caster;
+    private ShaderMaterial? _casting;
+    private float[]? _wholeSkin;
+    private Vector4[]? _wholeBones;
     private bool _nearShown = true;
     private bool _seen = true;
 
@@ -41,29 +50,38 @@ internal sealed partial class Figure : Node3D
     /// <summary>How many triangles the figure draws near.</summary>
     public int Triangles { get; private set; }
 
-    /// <summary>The figure made from <paramref name="built"/> (near and, if it's ever seen far off,
-    /// far), in the garments and with the face it wears.</summary>
-    public void Build(ClimberKit kit, Outfit outfit, Built near, Built? far, Face? face)
+    /// <summary>The figure made from <paramref name="near"/> and, if it's ever seen far off,
+    /// <paramref name="far"/>, in the garments and with the face it wears. Its shadow is cast by the
+    /// far one, or by <paramref name="caster"/>, a coarse figure never seen, its hands whole where
+    /// others are drawn in their places (the player's own gloves): then the near one casts none.</summary>
+    public void Build(ClimberKit kit, Outfit outfit, Built near, Built? far, Face? face, Built? caster = null)
     {
         var shader = GD.Load<Shader>("res://shaders/figure.gdshader");
         var body = Material(shader);
         body.SetShaderParameter("fabric", kit.Fabric);
         body.SetShaderParameter("cloth", kit.Cloth);
-        _near = Part(FigureMeshes.Body(near.Body), body);
+        _fine.Add(Part(FigureMeshes.Body(near.Body), body));
         Triangles = near.Triangles;
         if (near.Axe is { } axe)
         {
             _axe = Part(FigureMeshes.Body(axe), body);
         }
-        if (near.Head is { } head)
+        if (caster is not null)
+        {
+            // Its own bones, the hands whole: drawn with a material of its own.
+            _casting = new ShaderMaterial { Shader = shader };
+            _wholeSkin = new float[_skin.Length];
+            _wholeBones = new Vector4[_bones.Length];
+            _caster = Part(FigureMeshes.Body(caster.Body), _casting);
+        }
+        else if (near.Head is { } head)
         {
             // The player's own head, seen from its own eyes: only its shadow.
-            Part(FigureMeshes.Body(head), body).CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+            _head = Part(FigureMeshes.Body(head), body);
         }
         if (far is not null)
         {
             _far = Part(FigureMeshes.Body(far.Body), body);
-            _far.Visible = false;
         }
         var garment = Material(GD.Load<Shader>("res://shaders/garment.gdshader"));
         var shell = Linear(outfit.Suit);
@@ -81,7 +99,7 @@ internal sealed partial class Figure : Node3D
         garment.SetShaderParameter("chest", Vector(rest.Places[ClimberRig.Chest]));
         garment.SetShaderParameter("pelvis", Vector(rest.Places[ClimberRig.Pelvis]));
         garment.SetShaderParameter("trouser_tint", legs / TrousersMean);
-        _worn = Part(kit.Garments, garment);
+        _fine.Add(Part(kit.Garments, garment));
         Triangles += kit.GarmentGeometry.Triangles;
         if (face is not null)
         {
@@ -90,9 +108,10 @@ internal sealed partial class Figure : Node3D
             skin.SetShaderParameter("relief", face.Relief);
             skin.SetShaderParameter("oil", face.Oil);
             skin.SetShaderParameter("tint", face.Tint);
-            Part(face.Mesh, skin);
+            _fine.Add(Part(face.Mesh, skin));
             Triangles += face.Mesh.GetFaces().Length / 3;
         }
+        Arrange();
     }
 
     /// <summary>The figure as it's posed now: in its place, bent by its bones.</summary>
@@ -101,13 +120,16 @@ internal sealed partial class Figure : Node3D
         var root = Pose.Root;
         Transform = new Transform3D(new Basis(Vector(root.Ax), Vector(root.Ay), Vector(root.Az)), Vector(root.Origin));
         Pose.Skin(_skin);
-        for (var row = 0; row < _bones.Length; row++)
-        {
-            _bones[row] = new Vector4(_skin[row * 4], _skin[row * 4 + 1], _skin[row * 4 + 2], _skin[row * 4 + 3]);
-        }
+        Rows(_skin, _bones);
         foreach (var material in _materials)
         {
             material.SetShaderParameter("bones", _bones);
+        }
+        if (_casting is not null)
+        {
+            Pose.Skin(_wholeSkin!, whole: true);
+            Rows(_wholeSkin!, _wholeBones!);
+            _casting.SetShaderParameter("bones", _wholeBones!);
         }
     }
 
@@ -119,12 +141,7 @@ internal sealed partial class Figure : Node3D
             return;
         }
         _nearShown = near;
-        _near.Visible = near;
-        _far.Visible = !near;
-        if (_worn is not null)
-        {
-            _worn.Visible = near;
-        }
+        Arrange();
     }
 
     /// <summary>Whether the body is seen, or only its shadow: the player's own, turned from where
@@ -136,15 +153,45 @@ internal sealed partial class Figure : Node3D
             return;
         }
         _seen = seen;
-        var casting = seen ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
-        _near.CastShadow = casting;
-        if (_worn is not null)
+        Arrange();
+    }
+
+    /// <summary>Each part shown or not, and casting the shadow or not, as the figure is drawn now:
+    /// near or far, seen or not; with a coarse figure for its shadow or without one.</summary>
+    private void Arrange()
+    {
+        var fine = _seen && _nearShown;
+        // What casts the shadow while the fine figure is drawn: the coarse one, unseen.
+        var stand = _caster ?? _far;
+        foreach (var part in _fine)
         {
-            _worn.CastShadow = casting;
+            part.Visible = stand is null ? _nearShown : fine;
+            part.CastShadow = stand is not null ? ShadowCasting.Off : (_seen ? ShadowCasting.On : ShadowCasting.ShadowsOnly);
+        }
+        if (_head is not null)
+        {
+            _head.CastShadow = ShadowCasting.ShadowsOnly;
         }
         if (_axe is not null)
         {
-            _axe.CastShadow = casting;
+            _axe.CastShadow = _seen ? ShadowCasting.On : ShadowCasting.ShadowsOnly;
+        }
+        if (_far is not null)
+        {
+            _far.Visible = !_nearShown || _caster is null;
+            _far.CastShadow = !_nearShown && _seen ? ShadowCasting.On : ShadowCasting.ShadowsOnly;
+        }
+        if (_caster is not null)
+        {
+            _caster.CastShadow = ShadowCasting.ShadowsOnly;
+        }
+    }
+
+    private static void Rows(float[] skin, Vector4[] bones)
+    {
+        for (var row = 0; row < bones.Length; row++)
+        {
+            bones[row] = new Vector4(skin[row * 4], skin[row * 4 + 1], skin[row * 4 + 2], skin[row * 4 + 3]);
         }
     }
 

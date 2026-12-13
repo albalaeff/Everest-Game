@@ -22,16 +22,12 @@ namespace Everest.Weather;
 /// own light; this node only works out the weather and the wind each frame and hands them over.
 ///
 /// The scene's one node of the snow: it finds the level, the light and the eyes Main has built by
-/// their names, and bakes the glacier's top from the level's meshes once, on another thread. Until
-/// the game's own weather comes over (#399), EVEREST_WEATHER picks the weather (clear, cloud, snow,
-/// wind or storm; clear when it isn't set), and EVEREST_SNOW how much of the snow is drawn (1 all
-/// of it, 0.5 half, 0 none). In the walk, keys 1 to 5 change the weather.
+/// their names, and bakes the glacier's top from the level's meshes once, on another thread. The
+/// weather and its turning are the daylight's (#450), which the sky follows too; EVEREST_SNOW says
+/// how much of the snow is drawn (1 all of it, 0.5 half, 0 none).
 /// </summary>
 public sealed partial class Snowfall : Node3D
 {
-    /// <summary>How long the sky takes to turn from one weather to the next, in seconds.</summary>
-    private const double Change = 4;
-
     /// <summary>How long the eye takes a grain in, in seconds: a frame's time at 60 a second, so a
     /// grain that crosses the view faster than the eye can follow is a streak from where it was the
     /// frame before to where it is, and the streaks of one frame meet the next's.</summary>
@@ -68,9 +64,8 @@ public sealed partial class Snowfall : Node3D
     private bool _built;
     private bool _walking;
     private float _amount = 1;
-    /// <summary>The sky turning from one weather to the next, as the core's weather will hand it
-    /// over (<see cref="ITurningSky"/>).</summary>
-    private SkyTurn _sky = new(HazardWeather.Clear, HazardWeather.Clear, 1);
+    /// <summary>The sky turning from one weather to the next, as the daylight has it.</summary>
+    private SkyTurn _sky => _daylight.Turn;
     private double _seconds;
 
     private readonly List<ShaderMaterial> _materials = [];
@@ -156,16 +151,14 @@ public sealed partial class Snowfall : Node3D
         _knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _wind = new IcefallWind(_knowledge);
         _air = new IcefallAir(_knowledge);
-        var weather = StartingWeather();
-        _sky = new SkyTurn(weather, weather, 1);
 
         var snowfall = GD.Load<Shader>("res://shaders/snowfall.gdshader");
         var spindrift = GD.Load<Shader>("res://shaders/spindrift.gdshader");
         // Two boxes of falling grains, the farther box's fewer for its size but drawn bigger,
         // coming in where the nearer box's thin out; past them, veils: soft puffs of the many
         // grains too small to see one by one, which a heavy fall far off is made of.
-        _falling.Add(Fall(snowfall, "Near", 30000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 0.9f, order: 2));
-        _falling.Add(Fall(snowfall, "Middle", 20000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 0.85f, order: 1));
+        _falling.Add(Fall(snowfall, "Near", 20000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 1, order: 2));
+        _falling.Add(Fall(snowfall, "Middle", 13000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 1, order: 1));
         // A grain a hand's breadth from the headlamp is a blur, not a star.
         _falling[0].Field.Uniform("lamp_nearest", 0.75f);
         var veils = Fall(snowfall, "Veils", 1500, 4073, box: 60, scale: 1, nearest: 10, opacity: 0.045f, order: 0);
@@ -264,7 +257,6 @@ public sealed partial class Snowfall : Node3D
         }
         var seconds = (float)Math.Clamp(delta, 0, 0.1);
         _seconds += seconds;
-        _sky = _sky with { Share = Math.Min(1, _sky.Share + seconds / Change) };
         Baked();
         Shade();
 
@@ -289,30 +281,6 @@ public sealed partial class Snowfall : Node3D
         Stream(eye, kmh, wind, t, seconds);
         Plume(t);
         Tell(look, kmh, way);
-    }
-
-    public override void _UnhandledInput(InputEvent input)
-    {
-        if (!_built || !_walking || input is not InputEventKey { Pressed: true, Echo: false } key)
-        {
-            return;
-        }
-        HazardWeather? next = key.Keycode switch
-        {
-            Key.Key1 => HazardWeather.Clear,
-            Key.Key2 => HazardWeather.Cloud,
-            Key.Key3 => HazardWeather.Snow,
-            Key.Key4 => HazardWeather.Wind,
-            Key.Key5 => HazardWeather.Storm,
-            _ => null,
-        };
-        if (next is not { } weather || weather == _sky.To)
-        {
-            return;
-        }
-        _sky = new SkyTurn(_sky.Share >= 0.5 ? _sky.To : _sky.From, weather, 0);
-        _told = double.NegativeInfinity;
-        GetViewport().SetInputAsHandled();
     }
 
     private SnowLook Look(HazardWeather weather, double hour) => SnowLook.Of(weather, hour, _air, _wind, _knowledge);
@@ -730,21 +698,6 @@ public sealed partial class Snowfall : Node3D
         var towards = way.Y < -0.7f ? "up the Icefall" : way.Y > 0.7f ? "down the Icefall" : "across the Icefall";
         var falling = look.Falling > 0.01 ? (look.Weather == HazardWeather.Storm ? ", snowing" : ", graupel falling") : look.Crystals > 0.01 ? ", ice crystals" : "";
         _label.Text = $"{Called(_sky.To)}{falling}, wind {kmh:0} km/h {towards}    1 clear  2 cloud  3 snow  4 wind  5 storm";
-    }
-
-    private static HazardWeather StartingWeather()
-    {
-        var name = System.Environment.GetEnvironmentVariable("EVEREST_WEATHER");
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return HazardWeather.Clear;
-        }
-        if (Enum.TryParse<HazardWeather>(name.Trim(), ignoreCase: true, out var weather) && Enum.IsDefined(weather))
-        {
-            return weather;
-        }
-        GD.PushWarning($"EVEREST_WEATHER: no weather is called {name} (clear, cloud, snow, wind or storm); clear it is");
-        return HazardWeather.Clear;
     }
 
     /// <summary>How much of the snow is drawn, from EVEREST_SNOW: 1 all of it, 0 none.</summary>

@@ -35,6 +35,12 @@ public sealed partial class Climbers : Node3D
     /// eyes, and is drawn only into the shadow, radians.</summary>
     private const double Behind = 1.45;
 
+    /// <summary>The render layer the player's own body is drawn on alone (layer 20): seen and lit
+    /// as everything is, and casting the sun's shadow, but not the headlamp's. The lamp is on their
+    /// own head, above their eyes, inside the helmet that's drawn only into the shadows: it would
+    /// throw the helmet's and the body's shadow ahead of them down the trail.</summary>
+    private const uint OwnLayer = 1u << 19;
+
     private Route _route = null!;
     private Core.Climbers.Walking _pembaSteps = null!;
     private Core.Climbers.Walking _ownSteps = null!;
@@ -42,7 +48,7 @@ public sealed partial class Climbers : Node3D
     private OnRoute _pembaOn = null!;
     private OnRoute _ownOn = null!;
     private ClimberKit _kit = null!;
-    private Task<(Built Near, Built? Far, Built Own, OwnHands Hands)>? _sculpting;
+    private Task<(Built Near, Built Far, Built Own, Built OwnCaster, OwnHands Hands)>? _sculpting;
     private Face? _pembaFace;
     private Figure? _pemba;
     private Figure? _own;
@@ -81,15 +87,19 @@ public sealed partial class Climbers : Node3D
         {
             var hands = kit.OwnHands();
             var (near, far) = await kit.Sculpted(ClimberBody.Sherpa, fit, own: false);
-            var (own, _) = await kit.Sculpted(ClimberBody.Player, null, own: true);
-            return (near, far, own, await hands);
+            var (own, caster) = await kit.Sculpted(ClimberBody.Player, null, own: true);
+            return (near, far, own, caster, await hands);
         });
         GD.Print($"Everest Godot test: the climbers' kit loaded in {Time.GetTicksMsec() - started} ms");
     }
 
     public override void _Process(double delta)
     {
-        _walker ??= GetNodeOrNull<Walker>("../Walker");
+        if (_walker is null && GetNodeOrNull<Walker>("../Walker") is { } walker)
+        {
+            _walker = walker;
+            walker.Lamp.ShadowCasterMask &= ~OwnLayer;
+        }
         if (_walker is null || !Made())
         {
             return;
@@ -118,16 +128,20 @@ public sealed partial class Climbers : Node3D
             SetProcess(false);
             return false;
         }
-        var (near, far, own, hands) = sculpting.Result;
+        var (near, far, own, caster, hands) = sculpting.Result;
         _pemba = new Figure { Name = "Pemba" };
         AddChild(_pemba);
         _pemba.Build(_kit, ClimberBody.Sherpa, near, far, _pembaFace);
         _own = new Figure { Name = "Own" };
         AddChild(_own);
-        _own.Build(_kit, ClimberBody.Player, own, null, null);
+        _own.Build(_kit, ClimberBody.Player, own, null, null, caster);
         _gloves = new OwnGloves { Name = "Gloves" };
         _own.AddChild(_gloves);
         _gloves.Build(_kit, hands);
+        foreach (var part in _own.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        {
+            ((MeshInstance3D)part).Layers = OwnLayer;
+        }
         GD.Print($"Everest Godot test: Pemba {_pemba.Triangles} triangles near, the player's own body {_own.Triangles}, each of their gloves {hands.Each}");
         return true;
     }

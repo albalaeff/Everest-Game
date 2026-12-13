@@ -5,6 +5,7 @@ using Everest.Content;
 using Everest.Core;
 using Everest.Interface;
 using Everest.Physics;
+using Everest.Simulation;
 using Everest.World;
 using Godot;
 
@@ -14,8 +15,9 @@ namespace Everest.Walking;
 /// The walk's own screen (#393, #406): the climb's screen (<see cref="ClimbHud"/>) with what the
 /// walk knows, the mountain's clock and the altimeter's reading where the climber stands, and the
 /// walk's keys, shown at first and on F1, gone after a while so the mountain has the screen. The
-/// square brackets turn the clock back and on by half an hour. Not drawn in the benchmark, whose
-/// pictures are of the place alone.
+/// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
+/// to clear, cloud, snow, wind or storm. Not drawn in the benchmark, whose pictures are of the
+/// place alone.
 /// </summary>
 public sealed partial class WalkHud : CanvasLayer
 {
@@ -102,6 +104,21 @@ public sealed partial class WalkHud : CanvasLayer
         if (key.Keycode == Key.F1)
         {
             ShowKeys(!_keysShown);
+            return;
+        }
+        HazardWeather? weather = key.Keycode switch
+        {
+            Key.Key1 => HazardWeather.Clear,
+            Key.Key2 => HazardWeather.Cloud,
+            Key.Key3 => HazardWeather.Snow,
+            Key.Key4 => HazardWeather.Wind,
+            Key.Key5 => HazardWeather.Storm,
+            _ => null,
+        };
+        if (weather is { } next)
+        {
+            _daylight.TurnTo(next);
+            GetViewport().SetInputAsHandled();
             return;
         }
         var turn = key.Keycode switch

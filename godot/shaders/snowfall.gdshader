@@ -115,7 +115,12 @@ void vertex() {
 	shown *= step(own.a, share);
 
 	vec3 head = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
-	if (shown <= 0.0 || head.z > -0.05) {
+	// Past the screen's edges by more than the grain's card can reach (its streak, its blur, a
+	// veil drawn out, its eddies), it isn't seen: half the grains in front of the eye are, and they
+	// cost the most to light.
+	float reach = 0.12 * -head.z + stretch + 2.0 * size.y + eddies;
+	vec2 past = vec2(abs(PROJECTION_MATRIX[0][0]), abs(PROJECTION_MATRIX[1][1])) * (abs(head.xy) - reach) / max(-head.z, 1e-3);
+	if (shown <= 0.0 || head.z > -0.05 || max(past.x, past.y) > 1.0) {
 		// Off the screen, or not there: drawn as nothing.
 		VERTEX = vec3(0.0, 0.0, 1.0);
 	} else {
