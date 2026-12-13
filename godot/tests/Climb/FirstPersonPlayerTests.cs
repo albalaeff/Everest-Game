@@ -71,6 +71,21 @@ public class FirstPersonPlayerTests
     }
 
     [Fact]
+    public void ItsToolsAimWhereTheIceToolsSay()
+    {
+        var on = new OnTheIcefall();
+        Hand? asked = Hand.Left;
+        on.Player.Aiming = hand =>
+        {
+            asked = hand;
+            return hand == Hand.Right ? new Aimed(ToolKind.IceAxe, 64, 12) : null;
+        };
+        Assert.Equal(new Aimed(ToolKind.IceAxe, 64, 12), on.Player.Aim(Hand.Right));
+        Assert.Null(on.Player.Aim(null));
+        Assert.Null(asked);
+    }
+
+    [Fact]
     public void FacesTheWayALadderAgainstAWallClimbsWhereverTheyLook()
     {
         var on = new OnTheIcefall();

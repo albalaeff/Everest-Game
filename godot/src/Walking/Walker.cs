@@ -58,6 +58,7 @@ public sealed partial class Walker : Node3D
         _route = route;
         _prints = prints;
         _climb = climb;
+        _climb.Began += Afresh;
         AddChild(Camera);
         Camera.AddChild(Lamp);
         Lamp.Position = new Vector3(0, 0.08f, 0);
@@ -76,6 +77,17 @@ public sealed partial class Walker : Node3D
             return;
         }
         Show(distance);
+    }
+
+    /// <summary>A new climb begun: the prints the last one left smoothed away, the trench trodden
+    /// before the player as it was, and the eyes at Base Camp.</summary>
+    private void Afresh()
+    {
+        _prints.Clear();
+        Footfalls.Tread(_prints, _route);
+        _pressedTo = 0;
+        _pembaTo = 0;
+        Arrive();
     }
 
     /// <summary>Takes the eyes to where the climb has the player, with the prints they and Pemba left

@@ -458,6 +458,7 @@ public sealed partial class Screens : CanvasLayer
             case "hud-rope":
             case "pack":
             case "body":
+            case "god":
                 _daylight.SetHour(_climbHour);
                 _walker.Camera.MakeCurrent();
                 SetHud(true);

@@ -18,10 +18,10 @@ namespace Everest.Walking;
 /// climb's keys, each by the glyph of its job, shown at first and on F1, gone after a while so the
 /// mountain has the screen. The
 /// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
-/// to clear, cloud, snow, wind or storm. While the climb runs, its instruments read the C# core
-/// (the altimeter, the oxygen once the mask is on, the sun on the Icefall's ice), Tab opens the
-/// self-check and I the pack, each kept up to date while it's open. Not drawn in the benchmark,
-/// whose pictures are of the place alone.
+/// to clear, cloud, snow, wind or storm; F2 opens the god mode's sheet (#485). While the climb runs,
+/// its instruments read the C# core (the altimeter, the oxygen once the mask is on, the sun on the
+/// Icefall's ice), Tab opens the self-check and I the pack, each kept up to date while it's open.
+/// Not drawn in the benchmark, whose pictures are of the place alone.
 /// </summary>
 public sealed partial class WalkHud : CanvasLayer
 {
@@ -45,6 +45,7 @@ public sealed partial class WalkHud : CanvasLayer
     private Sheet? _live;
     private string _shown = "";
     private double _readIn;
+    private GodPowers? _god;
 
     /// <summary>The climb's screen it draws.</summary>
     public ClimbHud Hud { get; } = new() { Name = "Climb" };
@@ -193,6 +194,12 @@ public sealed partial class WalkHud : CanvasLayer
             ShowKeys(!_keysShown);
             return;
         }
+        if (key.Keycode == Key.F2)
+        {
+            God();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         HazardWeather? weather = key.Keycode switch
         {
             Key.Key1 => HazardWeather.Clear,
@@ -247,10 +254,28 @@ public sealed partial class WalkHud : CanvasLayer
                 new("[  ]", hud.Say("key.clock"), Glyph: "clock"),
                 new("1–5", hud.Say("key.weather"), Glyph: "weather"),
                 new("M", hud.Say("key.sound"), Glyph: "sound"),
+                new("F2", hud.Say("key.god"), Glyph: "god"),
                 new("Esc", hud.Say("key.menu"), Glyph: "menu"),
             ]
             : [new("F1", hud.Say("key.keys"), Glyph: "keys")];
         Hud.Keys(_now, standing);
+    }
+
+    /// <summary>Opens the god mode's sheet over the climb (#485), the mouse let go to use it, or closes it.</summary>
+    private void God()
+    {
+        if (Hud.Open is GodSheet)
+        {
+            Hud.Close();
+            return;
+        }
+        if (GetNodeOrNull<Climb>("../Climb") is not { Running: true } climb)
+        {
+            return;
+        }
+        // ClimbHud.Show lets the mouse go, and gives it back to the look when the sheet closes.
+        _god ??= new GodPowers(climb, _walker, _daylight);
+        Hud.Show(new GodSheet(_god));
     }
 
     /// <summary>Says the walk's keys in the climb screen's language again, once it changes.</summary>
@@ -263,7 +288,8 @@ public sealed partial class WalkHud : CanvasLayer
         _readIn = 0;
     }
 
-    /// <summary>The climb, while it runs and the pictures don't hold the screen.</summary>
+    /// <summary>The climb, once it's under way (not the stand-in waiting at Base Camp for the
+    /// player's choices), while the pictures don't hold the screen.</summary>
     private Climb? Live()
     {
         if (Staged)
@@ -274,7 +300,7 @@ public sealed partial class WalkHud : CanvasLayer
         {
             _climb = GetNodeOrNull<Climb>("../Climb");
         }
-        return _climb is { Running: true } ? _climb : null;
+        return _climb is { Running: true, Underway: true } ? _climb : null;
     }
 
     private void Show(Sheet sheet, string said)

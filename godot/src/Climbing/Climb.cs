@@ -55,6 +55,13 @@ public sealed partial class Climb : Node
     private RouteWay? _going;
     private RouteWay _facing = RouteWay.Up;
     private Daylight _daylight = null!;
+    /// <summary>Where the climb is kept (no saves under the benchmark), and the folder of its saves.</summary>
+    private IExpeditionStore _store = null!;
+    private string? _saves;
+    /// <summary>What the player chose at Base Camp (#489), for the climb started over: none yet.</summary>
+    private ClimbChoices? _choices;
+    private bool _immortal = true;
+    private bool _ownIce;
     /// <summary>Where the player stood after the step before the last one and after the last: the
     /// picture draws between them.</summary>
     private Spot _from;
@@ -93,6 +100,55 @@ public sealed partial class Climb : Node
     /// <summary>Whether the body climbs for the player, who only says which way (see above).</summary>
     public bool Assisted { get; private set; }
 
+    /// <summary>Whether the player climbs this face of ice themselves, the rest of the climb assisted
+    /// (the coach's "Climb it myself", #456): the ice tools' node sets it at a face and clears it off
+    /// it. While it holds, the keys, the clicks and the steering are the player's, as with
+    /// <c>--manual</c>; cleared, every key is let go and the body climbs on for them.</summary>
+    public bool OwnIce
+    {
+        get => _ownIce;
+        set
+        {
+            if (_ownIce && !value && Assisted)
+            {
+                _controls.LetGo();
+            }
+            _ownIce = value;
+        }
+    }
+
+    /// <summary>Where a click's swing goes, as the ice tools answer it from the eyes (#456): the
+    /// tool's hand (either when none) to the bite on the ice, or none.</summary>
+    public Func<Hand?, Aimed?>? ToolAim
+    {
+        get => _view.Aiming;
+        set => _view.Aiming = value;
+    }
+
+    /// <summary>Whether the climb is under way: begun or resumed, not the stand-in that waits behind
+    /// Base Camp's screens for <see cref="Begin"/> (#489), whose clock stands still and isn't saved.</summary>
+    public bool Underway { get; private set; }
+
+    /// <summary>Whether a climber who dies stands up again where their body comes to rest (the god
+    /// mode's), as until the game has its death screen (#489's debrief turns it off; <c>--hour</c> and
+    /// <c>--along</c> keep it on).</summary>
+    public bool Immortal
+    {
+        get => _immortal;
+        set
+        {
+            _immortal = value;
+            if (God is not null)
+            {
+                God.Immortal = value;
+            }
+        }
+    }
+
+    /// <summary>A new climb begun (<see cref="Begin"/>, <see cref="StartOver"/>): the player at Base
+    /// Camp on a new expedition, for the nodes that keep what the last one left (the prints) to forget it.</summary>
+    public event Action? Began;
+
     /// <summary>Where the player is drawn, between the last two steps.</summary>
     public Spot Drawn
     {
@@ -123,50 +179,98 @@ public sealed partial class Climb : Node
     public double? BodyHeading { get; set; }
 
     /// <summary>The climb saved last, or a new one: <paramref name="running"/> unless the benchmark holds
-    /// the picture, the saves kept in <paramref name="saves"/> (none when null).</summary>
-    public void Build(Daylight daylight, bool running, string? saves, bool assisted = true)
+    /// the picture, the saves kept in <paramref name="saves"/> (none when null). With
+    /// <paramref name="awaitBegin"/> and nothing saved, a stand-in waits at Base Camp, not under way,
+    /// until the player has chosen their climber and their pack (<see cref="Begin"/>).</summary>
+    public void Build(Daylight daylight, bool running, string? saves, bool assisted = true, bool awaitBegin = false)
     {
         _daylight = daylight;
         Running = running;
         Assisted = assisted;
+        _saves = saves;
         Mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
         Rules = Mountain.Rules();
-        IExpeditionStore store = saves is null ? new NoStore() : new FileStore(saves);
-        var resumed = SoloClimb.Resume(store.Load(), Rules.All);
-        // Training events (#209) wait for the falls (#455) and the ice tools (#456) to be drawn: a
-        // staged break or collapse with no body to fall would only puzzle.
-        Expedition = resumed ?? Expedition.Start(Mountain.Scenario(NewSeed(), training: false, alone: true), Rules.All);
-        Solo = new SoloClimb(Expedition, _queue, store, Player);
-        if (resumed is null)
-        {
-            Solo.Save();
-        }
-        var scenario = Expedition.Scenario;
-        Sherpa = scenario.Npcs is [var sherpa, ..] ? sherpa : null;
-        God = new GodMode(Solo, Rules, Mountain.Route, Player, Sherpa, scenario.Seed)
-        {
-            // Until the game has a death and a debrief to show (Stage 3), a climber who dies stands up
-            // again where their body comes to rest, rather than the climb stopping with no word.
-            Immortal = true,
-            // Put somewhere, Pemba stands his lead ahead of the player, not on them.
-            SherpaAhead = Mountain.SherpaSettings().Lead.Near,
-        };
-        God.Put += _ => Settle(true);
+        _store = saves is null ? new NoStore() : new FileStore(saves);
+        var resumed = SoloClimb.Resume(_store.Load(), Rules.All);
+        _choices = resumed is null ? null : ClimbChoices.Load(saves);
+        Underway = resumed is not null || !awaitBegin;
+        Start(resumed ?? Expedition.Start(ClimbChoices.StandIn(Mountain, NewSeed()), Rules.All), save: resumed is null && Underway);
         Trail = new Trail(Physics.Terrain.Points[^1].X);
         Footing = new PlayerFooting(Physics, Player);
         _view = new FirstPersonPlayer(Physics, Player, Trail, Look, Footing);
         _sink = new FirstPersonSink(_queue.Send, new RouteSteering(new PhysicsSlope(Physics)), Player, _view);
         _controls = new ClimbControls(Player, () => Physics.Climber(Player), _sink.Send);
-        _footwork = new Footwork(Physics, Player);
-        _team = new RopeTeam(Physics, Player, Sherpa);
-        Solo.Assist = Assist;
         Settle(true);
         Light();
         // Before the walkers and the climbers, who read where the player is this frame.
         ProcessPriority = -10;
         SetProcess(running);
         SetProcessUnhandledInput(running);
-        GD.Print($"Everest Godot: the climb {(resumed is null ? "begun" : "resumed")}{(assisted ? ", assisted" : "")}, seed {scenario.Seed}, {Physics.Along(Player):F1} m along at {MountainClock.Text(Rules.Clock.TimeOfDay)}");
+        var state = resumed is not null ? "resumed" : Underway ? "begun" : "waiting at Base Camp";
+        GD.Print($"Everest Godot: the climb {state}{(assisted ? ", assisted" : "")}, seed {Expedition.Scenario.Seed}, {Physics.Along(Player):F1} m along at {MountainClock.Text(Rules.Clock.TimeOfDay)}");
+    }
+
+    /// <summary>Sends <paramref name="action"/> to the climb, taken with the player's own at the next
+    /// step: the screens' actions (the devices, the tent's chores, the oxygen).</summary>
+    public void Send(GameAction action) => _queue.Send(action);
+
+    /// <summary>Begins a new climb with the climber the player made (<paramref name="answers"/>), what
+    /// they packed and their kit, kept for a climb started over: the stand-in's, or any climb before it,
+    /// given up.</summary>
+    public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, Everest.Physics.Kit kit)
+    {
+        _choices = new ClimbChoices(answers, pack, kit);
+        _choices.Store(_saves);
+        Restart(_choices.Make(Mountain, NewSeed()));
+    }
+
+    /// <summary>Starts the climb over from Base Camp, a new expedition with the same choices (the
+    /// stand-in's where none were made), the weather and the mountain's chances drawn afresh.</summary>
+    public void StartOver()
+    {
+        var seed = NewSeed();
+        Restart(_choices?.Make(Mountain, seed) ?? ClimbChoices.StandIn(Mountain, seed));
+    }
+
+    /// <summary>The climb <paramref name="expedition"/> played from now, saved first when
+    /// <paramref name="save"/>, with Pemba, the god mode's powers and the body's footwork for it. The
+    /// rules (and so the physics the other nodes hold) stay the same objects.</summary>
+    private void Start(Expedition expedition, bool save)
+    {
+        Expedition = expedition;
+        Solo = new SoloClimb(expedition, _queue, Underway ? _store : new NoStore(), Player) { Assist = Assist };
+        if (save)
+        {
+            Solo.Save();
+        }
+        var scenario = expedition.Scenario;
+        Sherpa = scenario.Npcs is [var sherpa, ..] ? sherpa : null;
+        God = new GodMode(Solo, Rules, Mountain.Route, Player, Sherpa, scenario.Seed)
+        {
+            Immortal = _immortal,
+            // Put somewhere, Pemba stands his lead ahead of the player, not on them.
+            SherpaAhead = Mountain.SherpaSettings().Lead.Near,
+        };
+        God.Put += _ => Settle(true);
+        _footwork = new Footwork(Physics, Player);
+        _team = new RopeTeam(Physics, Player, Sherpa);
+    }
+
+    /// <summary>A new climb from <paramref name="scenario"/>, under way and saved, the eyes at Base Camp
+    /// and every key let go.</summary>
+    private void Restart(Scenario scenario)
+    {
+        _controls.LetGo();
+        _queue.Take();
+        _ownIce = false;
+        Underway = true;
+        Start(Expedition.Start(scenario, Rules.All), save: true);
+        _going = null;
+        _facing = RouteWay.Up;
+        Settle(true);
+        Light();
+        GD.Print($"Everest Godot: a new climb begun, seed {scenario.Seed}");
+        Began?.Invoke();
     }
 
     /// <summary>Turns the mountain's clock on by <paramref name="hours"/> (back is tomorrow's), lit at once.</summary>
@@ -178,6 +282,12 @@ public sealed partial class Climb : Node
 
     public override void _Process(double delta)
     {
+        if (!Underway)
+        {
+            // The stand-in behind Base Camp's screens: the eyes may look round, the clock stands still.
+            Look.Follow(delta, null);
+            return;
+        }
         Steer();
         _view.Update();
         _sink.Update();
@@ -206,10 +316,10 @@ public sealed partial class Climb : Node
                 Look.Turn(-motion.Relative.X * FirstPersonLook.Mouse, -motion.Relative.Y * FirstPersonLook.Mouse);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } button
-                when Input.MouseMode == Input.MouseModeEnum.Captured && !Assisted:
+                when Input.MouseMode == Input.MouseModeEnum.Captured && ByHand && Underway:
                 _controls.Swing(button.ButtonIndex == MouseButton.Right ? Hand.Right : Hand.Left);
                 break;
-            case InputEventKey { Echo: false } key when KeyOf(key.PhysicalKeycode) is { } control && (!Assisted || !Technique(control)):
+            case InputEventKey { Echo: false } key when Underway && KeyOf(key.PhysicalKeycode) is { } control && (ByHand || !Technique(control)):
                 if (key.Pressed)
                 {
                     _controls.Press(control);
@@ -251,7 +361,7 @@ public sealed partial class Climb : Node
         var focused = GetWindow().HasFocus();
         var across = (Held(Right, focused) ? 1 : 0) - (Held(Left, focused) ? 1 : 0);
         var up = (Held(Forward, focused) ? 1 : 0) - (Held(Back, focused) ? 1 : 0);
-        if (Assisted)
+        if (!ByHand)
         {
             // On a ladder, a face or the rope they go on the way they came onto it, wherever they look.
             if (!Footing.OnLine)
@@ -295,7 +405,10 @@ public sealed partial class Climb : Node
     /// <summary>What the body does this step for the assisted player: the careful footwork's, held back
     /// a rope team's spacing behind Pemba.</summary>
     private IReadOnlyList<GameAction> Assist() =>
-        Assisted ? _footwork.Actions(_team.HoldsBack(_going) ? null : _going) : [];
+        ByHand ? [] : _footwork.Actions(_team.HoldsBack(_going) ? null : _going);
+
+    /// <summary>Whether the player climbs by hand now: not assisted, or on a face they climb themselves.</summary>
+    private bool ByHand => !Assisted || _ownIce;
 
     /// <summary>The player where the physics has them now, the eyes taken there at once when
     /// <paramref name="jump"/>.</summary>
