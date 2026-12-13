@@ -8,8 +8,12 @@ engines draw the same place.
 
 ## Running it
 
-CI (`.github/workflows/godot.yml`) builds it for Windows on every push that touches `godot/`; the
-run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, then:
+**The newest build:**
+[Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip),
+made again by CI (`.github/workflows/godot.yml`) on every merge to `main` that touches `godot/`.
+[Its release](https://github.com/albalaeff/Everest-Game/releases/latest) says which commit it's
+from, as `build.txt` in the zip does ([../docs/production.md](../docs/production.md) → The Windows
+build). Right-click the zip, Extract All, then in its folder:
 
 - **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
   `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
@@ -27,6 +31,10 @@ run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, th
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
+
+The build isn't signed, so the first time Windows may say it protected your PC: More info, then
+Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
+kept 14 days.
 
 ## How it's made
 
