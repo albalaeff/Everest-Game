@@ -1,0 +1,214 @@
+using System;
+using System.Threading.Tasks;
+using Everest.Core;
+using Everest.Core.Climbers;
+using Everest.Walking;
+using Everest.World;
+using Godot;
+
+namespace Everest.Climbers;
+
+/// <summary>
+/// The climbers on the route (#403): Pemba ahead of the player, walking in the prints he leaves
+/// (<see cref="Leading"/>, <see cref="Core.Climbers.Walking"/>), over the ladders and up the faces
+/// of ice (<see cref="OnRoute"/>); and the player's own body under their eyes, its arms and boots
+/// there when they look down, its eyes where the camera is. Walking, the camera rides on the body's
+/// eyes, a little of their bob with them; when the benchmark holds the eyes still, the body hangs
+/// from them. <c>EVEREST_LOOK="climbers=0"</c> leaves them out, to see what they cost.
+/// </summary>
+public sealed partial class Climbers : Node3D
+{
+    /// <summary>How far off a figure is drawn fine, metres (today's <c>FAR_OFF</c>).</summary>
+    private const double FarOff = 16;
+
+    /// <summary>How quickly the camera follows the body's eyes, a second: some of a step's bob
+    /// reaches the eyes, not all of it.</summary>
+    private const double Follows = 8;
+
+    /// <summary>How far the player's head turns from their body before the body turns after it,
+    /// standing, and how far round a walking body turns at most, radians.</summary>
+    private const double HeadAlone = 0.6;
+    private const double WalkingTurn = 0.45;
+
+    /// <summary>How far round from the body a look goes before the player's own body is behind their
+    /// eyes, and is drawn only into the shadow, radians.</summary>
+    private const double Behind = 1.45;
+
+    private Route _route = null!;
+    private Core.Climbers.Walking _pembaSteps = null!;
+    private Core.Climbers.Walking _ownSteps = null!;
+    private Leading _leading = null!;
+    private OnRoute _pembaOn = null!;
+    private OnRoute _ownOn = null!;
+    private ClimberKit _kit = null!;
+    private Task<(Built Near, Built? Far, Built Own)>? _sculpting;
+    private Face? _pembaFace;
+    private Figure? _pemba;
+    private Figure? _own;
+    private Walker? _walker;
+    private double _pressed;
+    private double _playerWas = double.NaN;
+    private double _playerPace;
+    private double _ownTurn;
+    private Vector3 _eyesOff;
+    private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
+
+    public override void _Ready()
+    {
+        // After the walker has put the camera where it goes this frame.
+        ProcessPriority = 10;
+        if (Daylight.Look("climbers", 1f) <= 0)
+        {
+            SetProcess(false);
+            return;
+        }
+        _route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
+        _pembaSteps = new Core.Climbers.Walking(_route, Footfalls.Gait.Pemba);
+        _ownSteps = new Core.Climbers.Walking(_route, Footfalls.Gait.Player);
+        _leading = new Leading(_pembaSteps, _route.Length);
+        _pembaOn = new OnRoute(_route, _pembaSteps);
+        _ownOn = new OnRoute(_route, _ownSteps);
+        var started = Time.GetTicksMsec();
+        _kit = ClimberKit.Load();
+        var head = ClimberKit.Head(HeadModel.Pemba);
+        // Weeks in the sun and the wind at altitude: a Sherpa's face is dark and weathered.
+        _pembaFace = new Face(FigureMeshes.Head(head.Geometry), head.Skin, head.Relief, head.Oil, new Vector3(0.8f, 0.64f, 0.52f));
+        var kit = _kit;
+        var fit = head.Fit;
+        _sculpting = Task.Run(async () =>
+        {
+            var (near, far) = await kit.Sculpted(ClimberBody.Sherpa, fit, own: false);
+            var (own, _) = await kit.Sculpted(ClimberBody.Player, null, own: true);
+            return (near, far, own);
+        });
+        GD.Print($"Everest Godot test: the climbers' kit loaded in {Time.GetTicksMsec() - started} ms");
+    }
+
+    public override void _Process(double delta)
+    {
+        _walker ??= GetNodeOrNull<Walker>("../Walker");
+        if (_walker is null || !Made())
+        {
+            return;
+        }
+        var seconds = Math.Min(delta, 0.1);
+        var player = _walker.Distance;
+        _pressed = Math.Max(_pressed, Math.Min(player + Walker.PembaAhead, _route.Length));
+        ShowPemba(player, seconds);
+        ShowOwn(player, seconds);
+    }
+
+    /// <summary>The figures, once they're sculpted.</summary>
+    private bool Made()
+    {
+        if (_pemba is not null)
+        {
+            return true;
+        }
+        if (_sculpting is not { IsCompleted: true } sculpting)
+        {
+            return false;
+        }
+        if (sculpting.IsFaulted)
+        {
+            GD.PushError($"The climbers weren't made: {sculpting.Exception?.GetBaseException().Message}");
+            SetProcess(false);
+            return false;
+        }
+        var (near, far, own) = sculpting.Result;
+        _pemba = new Figure { Name = "Pemba" };
+        AddChild(_pemba);
+        _pemba.Build(_kit, ClimberBody.Sherpa, near, far, _pembaFace);
+        _own = new Figure { Name = "Own" };
+        AddChild(_own);
+        _own.Build(_kit, ClimberBody.Player, own, null, null);
+        GD.Print($"Everest Godot test: Pemba {_pemba.Triangles} triangles near, the player's own body {_own.Triangles}");
+        return true;
+    }
+
+    /// <summary>Pemba where his pace has him, a little short of the place ahead of the player.</summary>
+    private void ShowPemba(double player, double seconds)
+    {
+        _leading.Next(player, Walker.PembaAhead, _pressed, seconds);
+        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, _leading.Turn, 0, seconds);
+        var pose = _pemba!.Pose;
+        pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
+        pose.Pose(stance, seconds, look: _leading.Look);
+        _pemba.Draw();
+        var camera = _walker!.Camera.GlobalPosition;
+        _pemba.Detail(new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z).DistanceTo(camera) < FarOff);
+    }
+
+    /// <summary>The player's own body: walking under their eyes, turned after their look, or hung
+    /// from the eyes where the benchmark holds them.</summary>
+    private void ShowOwn(double player, double seconds)
+    {
+        var walker = _walker!;
+        var camera = walker.Camera;
+        var pose = _own!.Pose;
+        // How fast they go, smoothed over a few frames, as a share of a walk.
+        var moved = double.IsNaN(_playerWas) || seconds <= 0 ? 0 : Math.Abs(player - _playerWas) / seconds;
+        var jumped = !double.IsNaN(_playerWas) && Math.Abs(player - _playerWas) > 2;
+        _playerWas = player;
+        _playerPace += (Math.Min(jumped ? 0 : moved / Walker.Pace, 1) - _playerPace) * Math.Min(seconds * 6, 1);
+        var pace = _playerPace < 0.02 ? 0 : _playerPace;
+        var settled = 1 - Smooth(pace / 0.3);
+        // The look, the world's way, from the camera.
+        var ahead = -camera.GlobalBasis.Z;
+        var lookYaw = Math.Atan2(-ahead.X, -ahead.Z);
+        var lookPitch = Math.Asin(Math.Clamp(ahead.Y, -1, 1));
+        var line = _ownSteps.Heading(player);
+        var wanted = Wrap(lookYaw - line);
+        if (walker.Still || jumped)
+        {
+            // Hung from the eyes the benchmark holds: facing the way they look.
+            _ownTurn = wanted;
+        }
+        else
+        {
+            // The body turns after the head once it has turned far, and less while walking.
+            var head = Wrap(wanted - _ownTurn);
+            var alone = HeadAlone + (1 - settled) * 0.5;
+            if (Math.Abs(head) > alone)
+            {
+                _ownTurn += (head - Math.Sign(head) * alone) * Math.Min(seconds * 4, 1);
+            }
+            var most = WalkingTurn + settled * Math.PI;
+            _ownTurn = Math.Clamp(Wrap(_ownTurn), -most, most);
+        }
+        var (root, stance) = _ownOn.Next(player, pace, _ownTurn, settled, seconds);
+        var heading = _ownOn.Heading;
+        var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
+        pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
+        pose.Pose(stance, seconds, look: new Gaze(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6)));
+        var eyes = pose.Eyes(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6));
+        var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
+        if (walker.Still)
+        {
+            // The body under the eyes where they're held.
+            var off = camera.GlobalPosition - eyesAt;
+            pose.PlaceTurned(root.Origin + new V3(off.X, off.Y, off.Z), Quat.FromRotation(root));
+            _eyesOff = Vector3.Zero;
+        }
+        else
+        {
+            // The eyes on the body's, some of its bob with them: from where the walker put them this
+            // frame, or, if it didn't, from where it last did.
+            var placed = camera.GlobalPosition.IsEqualApprox(_cameraLeft) ? _cameraLeft - _eyesOff : camera.GlobalPosition;
+            var off = eyesAt - placed;
+            _eyesOff = jumped || _eyesOff == Vector3.Zero ? off : _eyesOff.Lerp(off, (float)Math.Min(seconds * Follows, 1));
+            camera.GlobalPosition = placed + _eyesOff;
+            _cameraLeft = camera.GlobalPosition;
+        }
+        _own.Seen(Math.Abs(gaze.Yaw) < Behind);
+        _own.Draw();
+    }
+
+    private static double Smooth(double share)
+    {
+        var x = Math.Clamp(share, 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    private static double Wrap(double angle) => Math.Atan2(Math.Sin(angle), Math.Cos(angle));
+}
