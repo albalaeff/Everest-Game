@@ -14,16 +14,18 @@ Albalaeff asked for a new interface for the Godot game, not a port of today's (#
 
 From `godot/src/Core/Palette.cs`. `PaletteTests` checks each against the worst that can be behind it, sunlit snow: 4.5:1 for words and 3:1 for marks (WCAG 2.2).
 
-| Name   | Value                  | For                                                                    |
-| ------ | ---------------------- | ---------------------------------------------------------------------- |
-| Snow   | `#f3f6fa`              | words, the chosen line's                                               |
-| Mist   | Snow at 76 %           | a line not chosen, the motto                                           |
-| Faint  | Snow at 70 %           | the words under a line's name, the hints                               |
-| Rope   | `#ff8a3d`              | the mark beside the chosen line, the underline of the choice in force  |
-| Ice    | `#a9dcff`              | the small capitals over a title                                        |
-| Danger | `#ff5a4f`              | danger alone                                                           |
-| Night  | `#04070e`              | the shade (86 % at the left edge, 72 % over the words) and the curtain |
-| Glass  | `rgb(7 11 20)` at 74 % | behind words in a panel; Godot's own buttons and panels                |
+| Name   | Value                  | For                                                                     |
+| ------ | ---------------------- | ----------------------------------------------------------------------- |
+| Snow   | `#f3f6fa`              | words, the chosen line's                                                |
+| Mist   | Snow at 76 %           | a line not chosen, the motto                                            |
+| Faint  | Snow at 70 %           | the words under a line's name, the hints                                |
+| Rope   | `#ff8a3d`              | the mark beside the chosen line, the underline of the choice in force   |
+| Ice    | `#a9dcff`              | the small capitals over a title                                         |
+| Danger | `#ff5a4f`              | danger alone                                                            |
+| Night  | `#04070e`              | the shade (86 % at the left edge, 72 % over the words) and the curtain  |
+| Glass  | `rgb(7 11 20)` at 74 % | behind words in a panel; Godot's own buttons and panels                 |
+| Plate  | `rgb(9 14 25)` at 86 % | behind each part of the climb's screen; in red, `rgb(96 20 16)` at 90 % |
+| Sun    | `#ffd36b`              | the sun's glyph over the instruments                                    |
 
 ## Type and layout
 
@@ -62,24 +64,26 @@ The game is paused while any screen is up. Nothing of the screens is drawn in th
 
 Albalaeff then asked for the same rework of everything else (13 Dec 2026): "I meant not only main menu. Also inventory, User Interface Ingame, everything". The climb's own screen is `ClimbHud`, drawn by the walk's `WalkHud`.
 
-- **The mountain fills the screen.** What a climber would glance at sits at its edges, over a soft dark with no edge (`EdgeShade`), never in a box, so it reads over sunlit snow.
-- **Top left, the instruments**, as a watch shows them: the mountain's clock and the altitude in Jost's light face, 46 px, each digit as wide as the next; their names under them in small capitals in Ice; the oxygen's flow and the bottle's meter beside them once the mask is on. A line under them for the sun on the Icefall's ice: when it comes, and in red once it's there.
-- **Bottom left, the keys.** The one to press now on a cap of the rope's orange, with what it does; the walk's keys in a quiet row, up for the first 14 s and on F1, then only "F1 Keys".
-- **Bottom middle, what Pemba says**, as a film's subtitles: his name in small orange capitals, his words in Inter 27 px with a soft shadow.
-- **Top right, a coach's card** (glass, a hairline edge): what it's about in small capitals, what to do, its steps ticked off in Ice as they're done, the next one's key in orange. Keys in the coach's words (`{R}` in `content/coach.json`) are drawn on their caps (`CapsText`).
-- **A thing in the world is marked** with a thin orange ring and its name on a dark pill beside it (an anchor, the end of a rope).
+Albalaeff's word on the first version (13 Dec 2026): "The inteface need more contrast with the game, because game is white. Also it should be more visual, with less text. When possible use visual icon representation for something and less text. More beautiful tools icons". So every part of it stands on a dark plate, and a glyph says what a word said wherever a glyph can.
+
+- **The mountain fills the screen.** What a climber would glance at sits at its edges, each part on its own plate (`Plate`): the night's blue at 86 %, round cornered, a hairline edge. Plain panels rather than blurred glass, since they're up the whole climb and a blur copies the screen every frame.
+- **Top left, the instruments**, on one plate, each by its glyph in Ice (`icons/ui/`: a clock, a mountain, O₂) rather than a name: the mountain's clock and the altitude in Jost's light face, 40 px, each digit as wide as the next; the oxygen's flow and the bottle's meter beside them once the mask is on. Under it a small plate for the sun on the Icefall's ice: the sun's glyph in gold and when it comes ("in 2 h 10 min"); once it's there, the plate turns red with how long, and the glyph for faster beside it: keep moving.
+- **Bottom left, the keys**, on a plate. The one to press now on a cap of the rope's orange, with what it does in words; the climb's keys each beside the glyph of its job (walk, faster, look, the self-check, the oxygen, the clock, the weather, the sound, the menu), with no words, up for the first 14 s and on F1, then only F1 and a keyboard's glyph.
+- **Bottom middle, what Pemba says**, as a film's subtitles, on a plate as wide as his words: his name in small orange capitals, his words in Inter 26 px.
+- **Top right, a coach's card**, on a plate: a carabiner's glyph and what it's about in small capitals, what to do, its steps ticked off in Ice as they're done, the next one's key in orange. Keys in the coach's words (`{R}` in `content/coach.json`) are drawn on their caps (`CapsText`).
+- **A thing in the world is marked** with a thin orange ring on a dark halo and its name on a dark pill beside it (an anchor, the end of a rope).
 - No bar of health, no map: the body is told in words on the self-check, and the place by the devices, as today's game has it (spec.md → Simulation systems).
 
 The altitude is today's altimeter (`SectionScale` in the core): the Icefall's ground from `content/route/icefall.json` and the camps' altitudes from the knowledge base.
 
 ## Sheets
 
-A sheet opens over the right of the climb, 700 px wide, and the climb goes on beside and behind it (`Sheet`). It's frosted glass: the mountain behind it blurred by the screen's own mipmaps and darkened to the night's blue, fading in over its left edge (`shaders/sheet.gdshader`). Its heading is a screen's (small capitals, then its name in Jost 300, 50 px), its lines are chosen as a menu's are, and its keys stand along its foot. Esc closes it before it would pause the climb.
+A sheet opens over the right of the climb, 700 px wide, and the climb goes on beside and behind it (`Sheet`). It's dark frosted glass: the mountain behind it blurred by the screen's own mipmaps and darkened nearly to the night (90 %), a hairline of light down its edge and a soft shadow on the mountain beside it, so it stands clear of a white scene (`shaders/sheet.gdshader`). Its heading is its glyph and its name in Jost 300, 50 px; its things are chosen as a menu's lines are (a line's orange mark, a square's orange edge), and its keys stand along its foot. Esc closes it before it would pause the climb.
 
-- **The pack** (`PackSheet`): the load beside the pack's name, the pack's weight big and the climber's in all under it, on a meter that turns Ice at 11 kg and orange at 15 kg of 20 (today's pack meter); each item drawn in line (`icons/`), named, and how many, the chosen one saying what it's for (`content/pack.json`); what's worn and carried besides, drawn smaller.
-- **The self-check** (`BodySheet`): how the climber feels and their pace, in words; what they notice, the cold's injuries in red (`content/tent.json`'s symptoms); the pulse oximeter's reading on a meter from 60 to 100 %; their fingers' colour, as today's game reads it from the oximeter.
+- **The pack** (`PackSheet`), drawn, not listed: the pack's weight beside its name, the climber's in all by a climber's glyph, on a meter that turns Ice at 11 kg and orange at 15 kg of 20 (today's pack meter); each item's picture on a square (`Tile`), how many in its corner ("×2", "1.5 L"), faint if there's none; what's worn and carried besides on smaller squares under a hairline. Only the chosen thing is named, with what it's for (`content/pack.json`), under the squares.
+- **The self-check** (`BodySheet`), three dials (`Dial`): how much the climber has left, a bolt on a ring filled by how they feel, the word for it under (today's game says it in words, never as a number); the pulse oximeter's reading on a ring from 60 to 100 %; their fingers, a hand in their colour, the word for it under, as today's game reads it from the oximeter. Under them the pace, by how many of three marks are lit, and what they notice, each by its glyph with its name under it, the cold's injuries in red (`content/tent.json`'s symptoms).
 
-The gear is drawn as line pictures in one weight, round-ended, white (`godot/icons/*.svg`, imported at four times their size with mipmaps): jumar, ice tool, water, energy bar, oxygen, first-aid kit, rescue kit, ice axe, crampons, harness, helmet, headlamp.
+The gear is drawn in colour, lit from the top left, as a climber knows it (`godot/icons/*.svg`, 64 px, imported at four times their size with mipmaps): jumar, ice tool, water, energy bars, oxygen, first-aid kit, rescue kit, ice axe, crampons, harness, helmet, headlamp. The glyphs are plain white lines, 3 px on 48, tinted where they're drawn (`godot/icons/ui/*.svg`).
 
 Until the game's own climb runs in Godot, `InterfaceSamples` fills the pictures (`EVEREST_SCREENS` open=hud, hud-rope, pack or body).
 
@@ -99,7 +103,7 @@ The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets t
 
 A new screen derives from `Screen`: `Build()` fills its column with `Group`, `Text`, `Gap` and `Item` (or a `ChoiceRow`), in the theme's looks; `Back()` is what Esc does; `Hints()` lists its hints. `Screens.Push` puts it up over the one up now, and `Pop` takes it down. The words go in `content/screens.json`, in English and Russian, with the same names in both (`TextFileTests` checks it).
 
-A sheet derives from `Sheet`: `Eyebrow`, `Title` and `Lead` head it, `Aside()` and `UnderTitle()` stand beside and under its name, `Build(column)` fills it with `Section`, `Gap`, `Indented` and lines, and `Hints()` lists its keys. `ClimbHud.Show` opens it, `Close` closes it. Keys go on caps with `KeyCaps`, meters are `Gauge`, the gear's pictures `Icons`, and a unit stands on its number's baseline with `Baseline.Unit`. The climb's words go in `content/hud.json`.
+A sheet derives from `Sheet`: `Glyph`, `Title`, and if it needs them `Eyebrow` and `Lead` head it, `Aside()` and `UnderTitle()` stand beside and under its name, `Build(column)` fills it with `Section`, `Gap`, `Indented` and lines, and `Hints()` lists its keys. `ClimbHud.Show` opens it, `Close` closes it. Keys go on caps with `KeyCaps`, meters are `Gauge` and `Dial`, things to choose in a grid `Tile`, the gear's pictures and the glyphs `Icons`, a part of the climb's screen goes on a `Plate`, and a unit stands on its number's baseline with `Baseline.Unit`. The climb's words go in `content/hud.json`.
 
 ## Still to come
 

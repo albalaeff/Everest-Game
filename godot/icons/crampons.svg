@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M7 27h30c3 0 5 1.5 5 4v1H7z"/><path d="M9 32l-1.5 6M15 32v6M21 32v6M27 32v6M33 32v6M39 32l1.5 6"/><path d="M42 31l4 2"/><path d="M11 27l3-9h18l3 9" stroke-opacity="0.55"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f9fc"/><stop offset=".5" stop-color="#bcc7d1"/><stop offset="1" stop-color="#6c7a87"/></linearGradient>
+<linearGradient id="strap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbf8f"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#b9480f"/></linearGradient>
+</defs>
+<g stroke="#0b121c" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M10.4 30c-.4-6 1.4-9.4 5.6-10.6" fill="none" stroke="#0b121c" stroke-width="4"/>
+<path d="M10.4 30c-.4-6 1.4-9.4 5.6-10.6" fill="none" stroke="#9aa7b3" stroke-width="2.2"/>
+<path d="M46.6 30c.4-5.2 2.6-8 6.6-8.4" fill="none" stroke="#0b121c" stroke-width="4"/>
+<path d="M46.6 30c.4-5.2 2.6-8 6.6-8.4" fill="none" stroke="#9aa7b3" stroke-width="2.2"/>
+<path d="M15.6 19.6c11-4.2 25-4.2 38 2.2l-1.2 3.4c-12-5.6-24.4-5.8-35.4-2.2z" fill="url(#strap)"/>
+<rect x="30" y="15.2" width="7" height="6.4" rx="1.2" fill="url(#steel)"/>
+<path d="M11 36.6 12.4 47l3.2-10.4zM19.4 36.6 20.6 47l3.2-10.4zM28 36.6l1.2 10.4 3.2-10.4zM36.4 36.6l1.2 10.4 3.2-10.4zM44.6 36.4l1.4 9.6 3-9.6z" fill="url(#steel)"/>
+<path d="M51.4 35.2 61.6 42l-4.6-7.4zM49.4 36l8 9.6-3.4-9.4z" fill="url(#steel)"/>
+<path d="M8.4 33.6c0-3 2-4.6 5-4.6h33c5.2 0 8.8 1.8 11 5.6l.6 1.4-5.6.8c-1.8-2-4-3-7-3H13.4c-1.2 0-2 .4-2.4 1.6l-.6 2.2c-1.4-.6-2-1.8-2-4z" fill="url(#steel)"/>
+<path d="M13.4 30.6h32.8c3.8 0 6.6 1 8.4 3" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="1.1"/>
+<path d="M18 33.2h6M30 33.2h6" stroke="#4d5a66" stroke-width="1.1"/>
+</g>
+</svg>

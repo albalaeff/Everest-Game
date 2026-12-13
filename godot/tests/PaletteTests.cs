@@ -35,6 +35,19 @@ public class PaletteTests
     }
 
     [Fact]
+    public void TheClimbsScreenReadsOnItsGlassOverSunlitSnow()
+    {
+        Assert.True(Palette.Contrast(Palette.Snow, Palette.Plate, Sunlit) >= 7);
+        Assert.True(Palette.Contrast(Palette.Mist, Palette.Plate, Sunlit) >= 4.5);
+        Assert.True(Palette.Contrast(Palette.Ice, Palette.Plate, Sunlit) >= 4.5);
+        Assert.True(Palette.Contrast(Palette.Rope, Palette.Plate, Sunlit) >= 4.5);
+        Assert.True(Palette.Contrast(Palette.Sun, Palette.Plate, Sunlit) >= 4.5);
+        Assert.True(Palette.Contrast(Palette.Snow, Palette.PlateDanger, Sunlit) >= 7);
+        Assert.True(Palette.Contrast(Palette.Faint, Palette.SheetGlass, Sunlit) >= 4.5);
+        Assert.True(Palette.Contrast(Palette.Danger, Palette.SheetGlass, Sunlit) >= 4.5);
+    }
+
+    [Fact]
     public void ContrastIsCountedAsWcagCountsIt()
     {
         var black = Rgba.Hex("#000000");

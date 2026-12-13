@@ -8,13 +8,15 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The climb's own screen (#406, docs/design/godot-interface.md → The climb's screen): the mountain
-/// fills it, and what a climber would glance at sits at its edges, over a soft dark that has no
-/// edge. Top left, the instruments, as a watch shows them: the mountain's clock, the altitude, the
-/// oxygen's flow once the mask is on, and a line under them for the sun on the Icefall's ice. Bottom
-/// left, the keys: the one to press now on the rope's orange, the others in a quiet row. At the
-/// bottom, what Pemba says, as a film's subtitles. Top right, a coach's card, its steps ticked off
-/// as they're done. A thing in the world can be marked with a ring and its name. Sheets (the pack,
-/// the self-check) open over the right of it, and the climb goes on behind them.
+/// fills it, and what a climber would glance at sits at its edges, each part on its own dark plate
+/// (<see cref="Plate"/>), since the mountain behind is mostly white. Pictures in place of
+/// words wherever a picture says it: top left, the instruments, each by its glyph, as a watch shows
+/// them: the mountain's clock, the altitude, the oxygen's flow once the mask is on; under them the
+/// sun on the Icefall's ice, red once it's there. Bottom left, the keys: the one to press now on the
+/// rope's orange with what it does, the others each beside the glyph of its job. At the bottom, what
+/// Pemba says, as a film's subtitles. Top right, a coach's card, its steps ticked off as they're
+/// done. A thing in the world can be marked with a ring and its name. Sheets (the pack, the
+/// self-check) open over the right of it, and the climb goes on behind them.
 /// </summary>
 public sealed partial class ClimbHud : Control
 {
@@ -26,9 +28,6 @@ public sealed partial class ClimbHud : Control
     private CoachView? _coach;
     private MarkView? _mark;
 
-    private readonly EdgeShade _topShade = new(new Vector2(0, 0), new Color(0.016f, 0.027f, 0.055f, 0.55f));
-    private readonly EdgeShade _keysShade = new(new Vector2(0, 1), new Color(0.016f, 0.027f, 0.055f, 0.5f));
-    private readonly EdgeShade _saidShade = new(new Vector2(0.5f, 1), new Color(0.016f, 0.027f, 0.055f, 0.5f));
     private readonly VBoxContainer _instruments = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly VBoxContainer _keys = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly VBoxContainer _subtitle = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -40,6 +39,9 @@ public sealed partial class ClimbHud : Control
     private Label? _flow;
     private Gauge? _bottle;
     private Label? _status;
+    private Plate? _sunPlate;
+    private TextureRect? _sunGlyph;
+    private TextureRect? _hurry;
     private (bool Oxygen, bool Sun)? _built;
 
     /// <summary>The sheet open over the climb, if any.</summary>
@@ -51,7 +53,7 @@ public sealed partial class ClimbHud : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        foreach (var child in new Control[] { _topShade, _keysShade, _saidShade, _marks, _instruments, _keys, _subtitle, _cardHolder, _sheets })
+        foreach (var child in new Control[] { _marks, _instruments, _keys, _subtitle, _cardHolder, _sheets })
         {
             AddChild(child);
         }
@@ -99,7 +101,9 @@ public sealed partial class ClimbHud : Control
                 ? _words.Hud.Say("span.hours", ("hours", hours), ("minutes", minutes))
                 : _words.Hud.Say("span.minutes", ("minutes", minutes));
             _status!.Text = _words.Hud.Say(sun.On ? "sun.on" : "sun.before", ("time", time));
-            _status.AddThemeColorOverride("font_color", (sun.On ? Palette.Danger : Palette.Mist).Paint());
+            _sunPlate!.Warning = sun.On;
+            _sunGlyph!.SelfModulate = (sun.On ? Palette.Snow : Palette.Sun).Paint();
+            _hurry!.Visible = sun.On;
         }
     }
 
@@ -217,20 +221,6 @@ public sealed partial class ClimbHud : Control
         _cardHolder.OffsetLeft = -Constant("right") - card;
         _cardHolder.OffsetTop = top;
         _cardHolder.OffsetBottom = top;
-
-        var shadeWidth = Constant("shade_width");
-        var shadeHeight = Constant("shade_height");
-        _topShade.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
-        _topShade.Size = new Vector2(shadeWidth, shadeHeight);
-        _keysShade.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        _keysShade.OffsetTop = -shadeHeight * 0.8f;
-        _keysShade.OffsetRight = shadeWidth * 1.35f;
-        _saidShade.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
-        _saidShade.OffsetLeft = -width * 0.75f;
-        _saidShade.OffsetRight = width * 0.75f;
-        _saidShade.OffsetTop = -shadeHeight * 1.3f;
-        _saidShade.OffsetBottom = 0;
-        _saidShade.Visible = _said is not null;
     }
 
     private void BuildInstruments()
@@ -239,27 +229,46 @@ public sealed partial class ClimbHud : Control
         var oxygen = _readings?.Oxygen is not null;
         var sun = _readings?.Sun is not null;
         _built = (oxygen, sun);
-        _instruments.AddThemeConstantOverride("separation", Constant("small_gap"));
+        _instruments.AddThemeConstantOverride("separation", Constant("plate_gap"));
+        var plate = new Plate();
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", Constant("gap") + Constant("small_gap"));
-        _instruments.AddChild(row);
-        _clock = Instrument(row, null, _words.Hud.Say("clock"));
-        _altitude = Instrument(row, _words.Hud.Say("metres"), _words.Hud.Say("altitude"));
+        row.AddThemeConstantOverride("separation", Constant("gap"));
+        plate.AddChild(row);
+        _instruments.AddChild(plate);
+        _clock = Instrument(row, "clock", null);
+        row.AddChild(new Divider());
+        _altitude = Instrument(row, "altitude", _words.Hud.Say("metres"));
         if (oxygen)
         {
-            _flow = Instrument(row, _words.Hud.Say("flow"), _words.Hud.Say("oxygen"));
+            row.AddChild(new Divider());
+            _flow = Instrument(row, "oxygen", _words.Hud.Say("flow"));
             _bottle = new Gauge { CustomMinimumSize = new Vector2(0, Math.Max(2, Constant("line"))) };
             ((VBoxContainer)_flow.GetParent().GetParent()).AddChild(_bottle);
         }
-        _status = new Label { ThemeTypeVariation = GameTheme.Status, MouseFilter = MouseFilterEnum.Ignore, Visible = sun };
-        _instruments.AddChild(_status);
+        // The sun on the ice: when it comes, and once it's there, for how long, on the warning's red,
+        // with the glyph for "faster" beside it: keep moving.
+        _sunPlate = new Plate(GameTheme.PlateSmall) { Visible = sun, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        var sunRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        sunRow.AddThemeConstantOverride("separation", Constant("small_gap") + Constant("small_gap") / 2);
+        _sunGlyph = Icons.GlyphPicture("sun", Constant("icon"), Palette.Sun.Paint());
+        sunRow.AddChild(_sunGlyph);
+        _status = new Label { ThemeTypeVariation = GameTheme.Status, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        sunRow.AddChild(_status);
+        _hurry = Icons.GlyphPicture("faster", Constant("key_icon"), Palette.Snow.Paint());
+        _hurry.Visible = false;
+        sunRow.AddChild(_hurry);
+        _sunPlate.AddChild(sunRow);
+        _instruments.AddChild(_sunPlate);
     }
 
-    /// <summary>An instrument: its number, its unit beside it, its name under it.</summary>
-    private Label Instrument(HBoxContainer row, string? unit, string name)
+    /// <summary>An instrument: its glyph, its number, and its unit beside the number.</summary>
+    private Label Instrument(HBoxContainer row, string glyph, string? unit)
     {
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 0);
+        var instrument = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        instrument.AddThemeConstantOverride("separation", Constant("small_gap") + Constant("small_gap") / 2);
+        instrument.AddChild(Icons.GlyphPicture(glyph, Constant("icon"), Palette.Ice.Paint()));
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        column.AddThemeConstantOverride("separation", Constant("small_gap") / 2);
         var number = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         number.AddThemeConstantOverride("separation", Constant("small_gap") / 2);
         var reading = new Label { ThemeTypeVariation = GameTheme.Readout, MouseFilter = MouseFilterEnum.Ignore };
@@ -269,53 +278,65 @@ public sealed partial class ClimbHud : Control
             number.AddChild(Baseline.Unit(this, unit, GameTheme.Readout, GameTheme.ReadoutUnit));
         }
         column.AddChild(number);
-        column.AddChild(new Label { Text = name, ThemeTypeVariation = GameTheme.ReadoutName, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
-        row.AddChild(column);
+        instrument.AddChild(column);
+        row.AddChild(instrument);
         return reading;
     }
 
     private void BuildKeys()
     {
         Clear(_keys);
-        _keys.AddThemeConstantOverride("separation", Constant("small_gap") + Constant("small_gap") / 2);
+        _keys.AddThemeConstantOverride("separation", Constant("plate_gap"));
         foreach (var prompt in _now)
         {
-            _keys.AddChild(KeyCaps.Pair(prompt.Key, prompt.Words, GameTheme.Prompt, now: true));
+            var plate = new Plate(GameTheme.PlateSmall) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            plate.AddChild(KeyCaps.Pair(prompt.Key, prompt.Words, GameTheme.Prompt, now: true));
+            _keys.AddChild(plate);
         }
         if (_standing.Count > 0)
         {
-            if (_now.Count > 0)
-            {
-                _keys.AddChild(new Control { CustomMinimumSize = new Vector2(0, Constant("small_gap")), MouseFilter = MouseFilterEnum.Ignore });
-            }
-            var row = new HBoxContainer { ThemeTypeVariation = GameTheme.HintBar, MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", Constant("gap") + Constant("small_gap"));
+            var plate = new Plate(GameTheme.PlateSmall) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", Constant("gap"));
             foreach (var prompt in _standing)
             {
-                row.AddChild(KeyCaps.Pair(prompt.Key, prompt.Words, GameTheme.Hint));
+                row.AddChild(prompt.Glyph is { } glyph
+                    ? KeyCaps.Glyph(prompt.Key, glyph, Constant("key_icon"))
+                    : KeyCaps.Pair(prompt.Key, prompt.Words, GameTheme.Hint));
             }
-            _keys.AddChild(row);
+            plate.AddChild(row);
+            _keys.AddChild(plate);
         }
     }
 
     private void BuildSubtitle()
     {
         Clear(_subtitle);
-        _saidShade.Visible = _said is not null;
         if (_said is not { } said)
         {
             return;
         }
-        _subtitle.AddThemeConstantOverride("separation", Constant("small_gap") / 2);
-        _subtitle.AddChild(new Label { Text = said.Who, ThemeTypeVariation = GameTheme.Who, Uppercase = true, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
-        _subtitle.AddChild(new Label
+        var plate = new Plate { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", Constant("small_gap") / 2);
+        column.AddChild(new Label { Text = said.Who, ThemeTypeVariation = GameTheme.Who, Uppercase = true, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
+        var words = new Label
         {
             Text = said.Said,
             ThemeTypeVariation = GameTheme.Said,
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MouseFilter = MouseFilterEnum.Ignore,
-        });
+        };
+        // A wrapping line has no width of its own: as wide as its words, up to the subtitles' width.
+        var font = GetThemeFont("font", GameTheme.Said);
+        var size = GetThemeFontSize("font_size", GameTheme.Said);
+        var across = font.GetStringSize(said.Said, HorizontalAlignment.Left, -1, size).X + 2;
+        var room = Constant("said_width") - 2 * Constant("gap");
+        words.CustomMinimumSize = new Vector2(Math.Min(across, room), 0);
+        column.AddChild(words);
+        plate.AddChild(column);
+        _subtitle.AddChild(plate);
     }
 
     private void BuildCard()
@@ -325,10 +346,14 @@ public sealed partial class ClimbHud : Control
         {
             return;
         }
-        var card = new PanelContainer { ThemeTypeVariation = GameTheme.Card, MouseFilter = MouseFilterEnum.Ignore };
+        var card = new Plate();
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", Constant("small_gap") + 2);
-        column.AddChild(new Label { Text = coach.Topic, ThemeTypeVariation = GameTheme.CardTopic, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
+        var topic = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        topic.AddThemeConstantOverride("separation", Constant("small_gap"));
+        topic.AddChild(Icons.GlyphPicture("rope", Constant("key_icon"), Palette.Ice.Paint()));
+        topic.AddChild(new Label { Text = coach.Topic, ThemeTypeVariation = GameTheme.CardTopic, Uppercase = true, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        column.AddChild(topic);
         column.AddChild(new CapsText(coach.Words, GameTheme.CardWords));
         if (coach.Steps.Count > 0)
         {
@@ -404,6 +429,19 @@ public sealed partial class ClimbHud : Control
         }
     }
 
+    /// <summary>A hairline between two instruments on their plate.</summary>
+    private sealed partial class Divider : Control
+    {
+        public Divider()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override Vector2 _GetMinimumSize() => new(Math.Max(1, GetThemeConstant("line", GameTheme.Hud) / 2), GetThemeConstant("icon", GameTheme.Hud));
+
+        public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), Palette.Hairline.Paint());
+    }
+
     /// <summary>The marks on things in the world: a thin ring of the rope's orange round the thing,
     /// its name beside it on a dark pill.</summary>
     private sealed partial class Marks : Control
@@ -430,6 +468,10 @@ public sealed partial class ClimbHud : Control
             var ring = GetThemeConstant("ring", GameTheme.Hud);
             var line = GetThemeConstant("line", GameTheme.Hud);
             var rope = Palette.Rope.Paint();
+            // A dark halo under the ring and the dot, so they stand out on sunlit snow.
+            var halo = Palette.Plate.WithAlpha(0.6).Paint();
+            DrawArc(mark.At, ring, 0, Mathf.Tau, 64, halo, line * 3, true);
+            DrawCircle(mark.At, line * 2.4f, halo);
             DrawArc(mark.At, ring, 0, Mathf.Tau, 64, rope, line, true);
             DrawCircle(mark.At, line * 1.4f, rope);
             var font = GetThemeFont("font", GameTheme.Mark);
@@ -440,6 +482,7 @@ public sealed partial class ClimbHud : Control
             var padY = fontSize * 0.5f;
             var from = mark.At + new Vector2(ring + line * 2, 0);
             var leader = ring * 0.7f;
+            DrawLine(from, from + new Vector2(leader, 0), halo, Math.Max(1, line / 2f) * 3, true);
             DrawLine(from, from + new Vector2(leader, 0), rope with { A = 0.85f }, Math.Max(1, line / 2f), true);
             var box = new Rect2(from + new Vector2(leader, -textSize.Y / 2 - padY), new Vector2(textSize.X + padX * 2, textSize.Y + padY * 2));
             DrawStyleBox(Pill(box.Size.Y / 2), box);
@@ -448,7 +491,7 @@ public sealed partial class ClimbHud : Control
 
         private static StyleBoxFlat Pill(float radius)
         {
-            var pill = new StyleBoxFlat { BgColor = Palette.Glass.Paint(), BorderColor = Palette.Hairline.Paint(), AntiAliasing = true };
+            var pill = new StyleBoxFlat { BgColor = Palette.Plate.Paint(), BorderColor = Palette.Hairline.Paint(), AntiAliasing = true };
             pill.SetBorderWidthAll(1);
             pill.SetCornerRadiusAll((int)radius);
             return pill;

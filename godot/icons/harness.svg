@@ -1,1 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13c6 4.5 28 4.5 34 0"/><path d="M7 13c0 5.5 3 9.5 8 11.5l9 3.5 9-3.5c5-2 8-6 8-11.5"/><rect x="20" y="16" width="8" height="5" rx="1.5"/><path d="M15 24.5c-3 3-4 6-3 9.5s5 5 8 2.5l4-8"/><path d="M33 24.5c3 3 4 6 3 9.5s-5 5-8 2.5l-4-8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="web" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbf8f"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#b9480f"/></linearGradient>
+<linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb6f0"/><stop offset="1" stop-color="#1d4f8f"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f9fc"/><stop offset=".5" stop-color="#bcc7d1"/><stop offset="1" stop-color="#6c7a87"/></linearGradient>
+</defs>
+<g fill="none" stroke-linecap="round">
+<ellipse cx="20" cy="43" rx="10" ry="7.4" stroke="#0b121c" stroke-width="7.4"/>
+<ellipse cx="44" cy="43" rx="10" ry="7.4" stroke="#0b121c" stroke-width="7.4"/>
+<ellipse cx="20" cy="43" rx="10" ry="7.4" stroke="url(#pad)" stroke-width="5"/>
+<ellipse cx="44" cy="43" rx="10" ry="7.4" stroke="url(#pad)" stroke-width="5"/>
+<path d="M12.6 39.4c3-3 9.6-4.2 14-1.2M36.6 38.2c3.4-2.6 10.2-2.2 14 1" stroke="#cde8ff" stroke-opacity=".7" stroke-width="1.1"/>
+<path d="M32 27.6v14.6" stroke="#0b121c" stroke-width="6.4"/>
+<path d="M32 27.6v14.6" stroke="#ff8a3d" stroke-width="4"/>
+</g>
+<g stroke="#0b121c" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M6 17.4c16.6 7.4 35.4 7.4 52 0v8c-16.6 7.4-35.4 7.4-52 0z" fill="url(#pad)"/>
+<path d="M6 19.6c16.6 7 35.4 7 52 0v3.6c-16.6 7-35.4 7-52 0z" fill="url(#web)"/>
+<path d="M10 26.4c-.8 3 0 5 2 6.4M54 26.4c.8 3 0 5-2 6.4" fill="none" stroke-width="2.2"/>
+<rect x="27" y="21.4" width="10" height="7.6" rx="1.6" fill="url(#steel)"/>
+<path d="M29.6 23.8h4.8" stroke="#4d5a66" stroke-width="1.1"/>
+<path d="M30 46.4c-2 0-3 1.2-3 3v6.4c0 2.4 1.6 3.8 3.8 3.8h2.4c2.2 0 3.8-1.4 3.8-3.8v-6.4c0-1.8-1-3-3-3z" fill="none" stroke-width="4.4"/>
+<path d="M30 46.4c-2 0-3 1.2-3 3v6.4c0 2.4 1.6 3.8 3.8 3.8h2.4c2.2 0 3.8-1.4 3.8-3.8v-6.4c0-1.8-1-3-3-3z" fill="none" stroke="url(#steel)" stroke-width="2.2"/>
+<path d="M8.6 21.2c15.6 6 31.2 6 46.8 0" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1"/>
+</g>
+</svg>
