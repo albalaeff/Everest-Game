@@ -1,6 +1,7 @@
 using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Camps;
+using Everest.Devices;
 using Everest.Simulation;
 using Everest.Walking;
 using Godot;
@@ -22,9 +23,7 @@ public sealed partial class TentScreen : Node
     /// <summary>How often the open sheet reads the core, in seconds.</summary>
     private const double Every = 0.25;
 
-    /// <summary>The devices in the hand (#486): node Main/Devices, which takes them out with
-    /// <c>TakeOut()</c> and says whether one is out with <c>Out</c>. Called by name, so that the
-    /// tent's screen and the devices can come into the game in either order.</summary>
+    /// <summary>The devices in the hand (#486).</summary>
     private const string DevicesPath = "/root/Main/Devices";
 
     private readonly WalkHud _walk;
@@ -51,7 +50,7 @@ public sealed partial class TentScreen : Node
         var state = State(climb, devices is not null);
         // Sat in the tent: in it by the core, and through its door by the camps (there are none to
         // ask without the camps drawn, EVEREST_LOOK camps=0); and no device out in the hand.
-        if (state is null || climb.Passing?.Passage is Passage.GoingIn or Passage.ComingOut || devices?.Get("Out").AsBool() == true)
+        if (state is null || climb.Passing?.Passage is Passage.GoingIn or Passage.ComingOut || devices is { Out: true })
         {
             if (hud.Open is TentSheet)
             {
@@ -102,7 +101,7 @@ public sealed partial class TentScreen : Node
                 break;
             case TentAct.Devices when Devices() is { } devices:
                 _walk.Hud.Close();
-                devices.Call("TakeOut");
+                devices.TakeOut();
                 break;
             case TentAct.Leave:
                 Act(climb, new TentDoorway(climb.Player, Going.Out));
@@ -119,7 +118,7 @@ public sealed partial class TentScreen : Node
     }
 
     /// <summary>The devices in the hand, where the game has them.</summary>
-    private Node? Devices() => _walk.GetNodeOrNull(DevicesPath) is { } node && node.HasMethod("TakeOut") ? node : null;
+    private HeldDevices? Devices() => _walk.GetNodeOrNull<HeldDevices>(DevicesPath);
 
     /// <summary>The player's tent, body and pack as the core has them now, and whether there are
     /// <paramref name="devices"/> to take out; none outside a tent.</summary>
