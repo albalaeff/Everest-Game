@@ -6,13 +6,17 @@
 [ext_resource type="Script" path="res://src/Interface/Screens.cs" id="4_screens"]
 [ext_resource type="Script" path="res://src/Climbers/Climbers.cs" id="5_climbers"]
 [ext_resource type="Script" path="res://src/Kit/Kit.cs" id="6_kit"]
-[ext_resource type="Script" path="res://src/Camps/Camps.cs" id="7_camps"]
+[ext_resource type="Script" path="res://src/Peaks/Peaks.cs" id="7_peaks"]
+[ext_resource type="Script" path="res://src/Camps/Camps.cs" id="8_camps"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
 [node name="Sound" type="Node" parent="."]
 script = ExtResource("2_sound")
+
+[node name="Peaks" type="Node3D" parent="."]
+script = ExtResource("7_peaks")
 
 [node name="Snowfall" type="Node3D" parent="."]
 script = ExtResource("3_snow")
@@ -27,4 +31,4 @@ script = ExtResource("5_climbers")
 script = ExtResource("6_kit")
 
 [node name="Camps" type="Node3D" parent="."]
-script = ExtResource("7_camps")
+script = ExtResource("8_camps")

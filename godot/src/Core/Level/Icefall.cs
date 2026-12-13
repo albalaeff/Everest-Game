@@ -20,8 +20,9 @@ public sealed class Icefall
     /// <summary>The level's own seed: the same Icefall on every climb, as a place is.</summary>
     public const double Seed = 311;
 
-    /// <summary>The place round the core's own route, from a fresh expedition's ground.</summary>
-    public static Icefall Build()
+    /// <summary>The place round the core's own route, from a fresh expedition's ground, its valley's
+    /// walls made by <paramref name="walls"/> if given (#319), today's made-up ones if not.</summary>
+    public static Icefall Build(ValleyWallsMaker? walls = null)
     {
         var mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
         var rules = mountain.Rules();
@@ -33,7 +34,8 @@ public sealed class Icefall
             mountain.Route.Parts,
             mountain.Route.Camps,
             new TentForm(sizes),
-            sizes.Dome.Width);
+            sizes.Dome.Width,
+            walls);
     }
 
     /// <param name="terrain">The slope physics' line.</param>
@@ -42,17 +44,19 @@ public sealed class Icefall
     /// <param name="camps">The camps, with their tents' doors.</param>
     /// <param name="form">A tent's floor.</param>
     /// <param name="domeWidth">How wide Base Camp's big dome is across.</param>
+    /// <param name="walls">Makes the valley's walls in place of today's made-up ones (#319).</param>
     public Icefall(
         Terrain terrain,
         IReadOnlyList<Stretch> ice,
         IReadOnlyList<PartData> parts,
         IReadOnlyList<Camp> camps,
         ITentFloor form,
-        double domeWidth)
+        double domeWidth,
+        ValleyWallsMaker? walls = null)
     {
         Terrain = terrain;
         Trail = new Trail(terrain.Points.Count > 0 ? terrain.Points[^1].X : 0);
-        Shape = new GlacierShape(terrain, Trail, parts, ice, Seed);
+        Shape = new GlacierShape(terrain, Trail, parts, ice, Seed, walls);
         // The camps' tents beside the trail, their ground levelled before it's cut (#314).
         Pitch = new TentPitch(terrain, Trail, camps, form, Shape, Seed, domeWidth);
         Shape.Level(Pitch.Pads);

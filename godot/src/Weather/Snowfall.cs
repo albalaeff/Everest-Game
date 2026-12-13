@@ -224,7 +224,7 @@ public sealed partial class Snowfall : Node3D
         // the meshes as they lie in the world.
         var (glacier, glacierBounds) = LevelSurfaces.Of(level, "ground", "seracs");
         var towers = LevelSurfaces.BoundsOf(level, "seracs");
-        var (mountains, mountainBounds) = LevelSurfaces.Of(level, "mountains");
+        var (mountains, mountainBounds) = LevelSurfaces.Of(main, "Peaks");
         var area = (
             MinX: Math.Max(towers.Position.X - Around, glacierBounds.Position.X),
             MinZ: Math.Max(towers.Position.Z - Around, glacierBounds.Position.Z),

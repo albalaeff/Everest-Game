@@ -7,6 +7,16 @@ using Everest.Simulation;
 
 namespace Everest.Core.Climb;
 
+/// <summary>What a tent does to the player's eyes (#454), as the camps have it: how far they've opened
+/// to its dim light, a multiplier of the exposure, 1 outside; and how far the lids are shut while they
+/// nap or sleep, 0 open to 1.</summary>
+public interface ITentEyes
+{
+    double Adaptation { get; }
+
+    double Shut { get; }
+}
+
 /// <summary>
 /// The climb's side of the way into a tent and out of it (#454, agreed with #451): each frame the
 /// climb tells the camps whether the core has the player sheltered, the tent it has them in, where
@@ -32,6 +42,11 @@ public sealed class ClimbTent
         }
         return Passing;
     }
+
+    /// <summary>How much of the light the player's eyes let in through <paramref name="eyes"/>, as
+    /// today's scene light has it: the adaptation, darkened as the lids shut; 1 with no camps.</summary>
+    public static double Exposure(ITentEyes? eyes) =>
+        eyes is null ? 1 : eyes.Adaptation * (1 - Math.Clamp(eyes.Shut, 0, 1));
 
     /// <summary>The core's tent of a climber in one, as the camps read it: its camp, which of its
     /// tents, the chore in hand by its name in today's game ("melt", "cook", "nap", "sleep",

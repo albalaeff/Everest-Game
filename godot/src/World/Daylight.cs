@@ -63,6 +63,7 @@ public sealed partial class Daylight : Node3D
     private double _sunShare = 1;
     private Vector2 _deckDrift;
     private Vector2 _wispsDrift;
+    private double _eyes = 1;
 
     public DirectionalLight3D Sun { get; private set; } = null!;
 
@@ -72,6 +73,23 @@ public sealed partial class Daylight : Node3D
 
     /// <summary>True when it's dark enough for the headlamp.</summary>
     public bool Dark { get; private set; }
+
+    /// <summary>How much of the light the player's eyes let in, a multiplier of the exposure (#454,
+    /// today's scene light's <c>adapted * (1 - shut)</c>): more inside a tent as they open to its dim
+    /// light, none with the lids shut asleep; 1 outside.</summary>
+    public double Eyes
+    {
+        get => _eyes;
+        set
+        {
+            if (value == _eyes)
+            {
+                return;
+            }
+            _eyes = value;
+            Expose();
+        }
+    }
 
     /// <summary>The sky turning from one weather to the next, as the core's weather will hand it
     /// over (<see cref="ITurningSky"/>): steady once its share is 1.</summary>
@@ -203,6 +221,16 @@ public sealed partial class Daylight : Node3D
         Shine(seconds);
     }
 
+    /// <summary>The exposure of the hour's light, through the player's eyes.</summary>
+    private void Expose()
+    {
+        if (_light is null)
+        {
+            return;
+        }
+        Air.TonemapExposure = (float)_light.Exposure * ExposureScale * Look("exposure", 1f) * (float)_eyes;
+    }
+
     /// <summary>The light of the hour in the weather now: the sun, the sky and its cloud, the
     /// haze and the exposure. Godot works the sky's light out again after this, over a few frames.</summary>
     private void Apply()
@@ -217,7 +245,7 @@ public sealed partial class Daylight : Node3D
         var colour = Vector(light.LightColor);
         _sunEnergy = Math.Max(colour.X, Math.Max(colour.Y, colour.Z));
         Sun.LightColor = _sunEnergy > 0 ? new Color(colour.X / _sunEnergy, colour.Y / _sunEnergy, colour.Z / _sunEnergy) : Colors.Black;
-        Air.TonemapExposure = (float)_light.Exposure * ExposureScale * Look("exposure", 1f);
+        Expose();
         var fog = Vector(_light.Haze);
         var fogBright = Math.Max(fog.X, Math.Max(fog.Y, fog.Z));
         // Godot takes the fog's colour as sRGB, as a light's.
