@@ -68,6 +68,12 @@ public sealed class GodMode
 
     public bool Immortal { get; set; }
 
+    /// <summary>How far ahead of the player their Sherpa is put with them, in metres along the ground:
+    /// none puts him at their side, as today's god mode does; the climb puts him his lead ahead, so the
+    /// eyes don't stand in him. Where that's under a ladder's span he stands at its far end, and on a
+    /// step of ice at its top, as he'd wait there.</summary>
+    public double SherpaAhead { get; init; }
+
     public GodState State => new(
         Immortal,
         _climb.Times,
@@ -94,8 +100,9 @@ public sealed class GodMode
     /// Puts <paramref name="who"/>, the player unless it says, on their feet <paramref name="along"/>
     /// metres along the ground. Under a ladder, they stand at its nearer end; on a step of ice, at its
     /// foot or its top, the nearer; past the ground's ends, at the end. They're alive, still and clipped
-    /// to the rope there; the player's Sherpa comes with them, unless he lies with a bone broken (#241),
-    /// and takes the climb afresh. Where they stand, in metres along the ground.
+    /// to the rope there; the player's Sherpa comes with them, <see cref="SherpaAhead"/> of them, unless
+    /// he lies with a bone broken (#241), and takes the climb afresh. Where they stand, in metres along
+    /// the ground.
     /// </summary>
     public double Teleport(double along, string? who = null)
     {
@@ -107,7 +114,7 @@ public sealed class GodMode
         // lies, for the player to go to (#241).
         if (who == _player && _sherpa is not null && !physics.Climber(_sherpa).Down)
         {
-            physics.Stand(_sherpa, spot, true);
+            physics.Stand(_sherpa, Ahead(spot), true);
         }
         if (_sherpa is not null)
         {
@@ -263,6 +270,21 @@ public sealed class GodMode
         }
         var face = physics.BareFaces.FirstOrDefault(face => on > face.Foot && on < face.Top);
         return face is null ? on : Nearer(face.Foot, face.Top);
+    }
+
+    /// <summary>Where the Sherpa stands <see cref="SherpaAhead"/> of the player at <paramref name="spot"/>:
+    /// past a ladder's span, or a step of ice, that it falls in.</summary>
+    private double Ahead(double spot)
+    {
+        var physics = _rules.Physics;
+        var on = Math.Min(spot + SherpaAhead, physics.Terrain.Length);
+        var ladder = _route.Layout.Ladders.FirstOrDefault(ladder => on > ladder.From && on < ladder.To);
+        if (ladder is not null)
+        {
+            return ladder.To;
+        }
+        var face = physics.BareFaces.FirstOrDefault(face => on > face.Foot && on < face.Top);
+        return face is null ? on : face.Top;
     }
 
     private static ClimbWeather Climbing(HazardWeather weather) => weather switch
