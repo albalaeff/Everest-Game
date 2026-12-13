@@ -10,6 +10,10 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cliff_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cliff_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// The same scans read far off, where they're seldom seen at a slant: without the anisotropic
+// filter's extra reads.
+uniform sampler2D cliff_albedo_far : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D cliff_normal_far : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rubble_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // The game's metres to the map's: the walls are a seventh their real size.
 uniform float real = 7.0;
@@ -21,9 +25,17 @@ uniform float rubble_metres = 9.0;
 uniform vec3 snow_tint : source_color = vec3(0.94, 0.955, 0.985);
 // How much higher the far peaks stand seen from where the eye is (PeakFit.Lift), in metres.
 uniform float lift = 0.0;
+// Off, the faces are drawn without their flutings, strata and rock scans: for timing (peaks_detail).
+uniform bool detail = true;
 
-// Less than this of a plane in a two-plane blend isn't read at all.
-const float PLANE_MIN = 0.02;
+// Less than this of a plane in a two-plane blend isn't read at all: with the eighth power below,
+// a face within 33 degrees of a plane's axis is read off that plane alone.
+const float PLANE_MIN = 0.03;
+// The rock's scans blend off the two planes only where the lesser shows more than this (from 38 to
+// 52 degrees off a plane's axis).
+const float ROCK_PLANE_MIN = 0.12;
+// The fine flutings fade out between these distances, in the game's metres, and aren't read beyond.
+const vec2 FINE_FADE = vec2(1500.0, 2500.0);
 
 varying vec3 v_world;
 varying vec3 v_normal;
@@ -53,7 +65,10 @@ void fragment() {
 
 	// A face is read off the two upright planes, each as much as the face looks along it: x faces
 	// off the x plane, z faces off the z plane.
-	vec2 facing = pow(abs(n.xz) + 0.001, vec2(4.0));
+	vec2 facing = abs(n.xz) + 0.001;
+	facing *= facing;
+	facing *= facing;
+	facing *= facing;
 	facing /= facing.x + facing.y;
 	bool x_shows = facing.x > PLANE_MIN;
 	bool z_shows = facing.y > PLANE_MIN;
@@ -65,18 +80,27 @@ void fragment() {
 
 	// Flutings and ribs: tens of metres across a face, hundreds long down it, as the avalanches
 	// and the spindrift cut them; and the strata, long across the face, a few tens high.
+	// None of them shows on what lies back (nothing below `faced`'s start), and the fine ones not
+	// far off: there they aren't read.
+	bool patterned = detail && steep + fwidth(steep) > 0.1;
+	float fine = 1.0 - smoothstep(FINE_FADE.x, FINE_FADE.y, eye);
+	bool fine_shows = patterned && fine > 0.0;
 	vec4 flutes = vec4(0.5);
 	vec4 fine_flutes = vec4(0.5);
 	vec4 strata = vec4(0.5);
-	if (x_shows) {
+	if (patterned && x_shows) {
 		flutes += (texture(noise, vec2(r.z * 0.004, r.y * 0.00045 + broad.b)) - 0.5) * facing.x;
-		fine_flutes += (texture(noise, vec2(r.z * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * facing.x;
 		strata += (texture(noise, vec2(r.z * 0.0007, r.y * 0.0038 + broad.g * 1.3 + flutes.g * 0.45 + patch.a * 0.3)) - 0.5) * facing.x;
+		if (fine_shows) {
+			fine_flutes += (texture(noise, vec2(r.z * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * (facing.x * fine);
+		}
 	}
-	if (z_shows) {
+	if (patterned && z_shows) {
 		flutes += (texture(noise, vec2(r.x * 0.004, r.y * 0.00045 + broad.b)) - 0.5) * facing.y;
-		fine_flutes += (texture(noise, vec2(r.x * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * facing.y;
 		strata += (texture(noise, vec2(r.x * 0.0007, r.y * 0.0038 + broad.g * 1.3 + flutes.g * 0.45 + patch.a * 0.3)) - 0.5) * facing.y;
+		if (fine_shows) {
+			fine_flutes += (texture(noise, vec2(r.x * 0.013, r.y * 0.0016 + patch.b)) - 0.5) * (facing.y * fine);
+		}
 	}
 	float faced = smoothstep(0.12, 0.5, steep);
 	float cut = ((flutes.b - 0.5) * 1.4 + (fine_flutes.b - 0.5) * 0.9) * faced;
@@ -105,24 +129,39 @@ void fragment() {
 	vec3 grain_colour = vec3(0.5);
 	vec3 grain = vec3(0.0, 0.0, 1.0);
 	float rock_shows = 1.0 - snow - rubble;
-	if (rock_shows + fwidth(rock_shows) > 0.001) {
+	if (detail && rock_shows + fwidth(rock_shows) > 0.001) {
 		vec2 at_x = vec2(p.z, -p.y) / cliff_metres;
 		vec2 at_z = vec2(p.x, -p.y) / cliff_metres;
 		vec2 far_x = vec2(-at_x.y, at_x.x) * 0.2 + vec2(0.73, 0.59);
 		vec2 far_z = vec2(-at_z.y, at_z.x) * 0.2 + vec2(0.73, 0.59);
+		// The near scan isn't read where only the far one shows, nor the far one near; and the
+		// grain is read off both planes only where the face looks within a few degrees of halfway
+		// between them.
+		bool near_shows = far_share < 1.0;
+		bool far_shows = far_share > 0.0;
+		vec2 grained = max(facing - ROCK_PLANE_MIN, 0.0);
+		grained /= grained.x + grained.y;
 		vec3 colour = vec3(0.0);
 		vec3 bump = vec3(0.0);
-		if (x_shows) {
-			vec3 near_colour = texture(cliff_albedo, at_x).rgb;
-			vec3 far_colour = texture(cliff_albedo, far_x).rgb;
-			colour += mix(near_colour, far_colour, far_share) * facing.x;
-			bump += mix(unpack(texture(cliff_normal, at_x)), unpack(texture(cliff_normal, far_x)), far_share) * facing.x;
+		if (grained.x > 0.0) {
+			if (near_shows) {
+				colour += texture(cliff_albedo, at_x).rgb * (grained.x * (1.0 - far_share));
+				bump += unpack(texture(cliff_normal, at_x)) * (grained.x * (1.0 - far_share));
+			}
+			if (far_shows) {
+				colour += texture(cliff_albedo_far, far_x).rgb * (grained.x * far_share);
+				bump += unpack(texture(cliff_normal_far, far_x)) * (grained.x * far_share);
+			}
 		}
-		if (z_shows) {
-			vec3 near_colour = texture(cliff_albedo, at_z).rgb;
-			vec3 far_colour = texture(cliff_albedo, far_z).rgb;
-			colour += mix(near_colour, far_colour, far_share) * facing.y;
-			bump += mix(unpack(texture(cliff_normal, at_z)), unpack(texture(cliff_normal, far_z)), far_share) * facing.y;
+		if (grained.y > 0.0) {
+			if (near_shows) {
+				colour += texture(cliff_albedo, at_z).rgb * (grained.y * (1.0 - far_share));
+				bump += unpack(texture(cliff_normal, at_z)) * (grained.y * (1.0 - far_share));
+			}
+			if (far_shows) {
+				colour += texture(cliff_albedo_far, far_z).rgb * (grained.y * far_share);
+				bump += unpack(texture(cliff_normal_far, far_z)) * (grained.y * far_share);
+			}
 		}
 		grain_colour = colour;
 		grain = normalize(bump);
