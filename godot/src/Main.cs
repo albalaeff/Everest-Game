@@ -55,8 +55,16 @@ public partial class Main : Node3D
             8 => Viewport.Msaa.Msaa8X,
             _ => Viewport.Msaa.Msaa2X,
         };
-        viewport.ScreenSpaceAA = graphics.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        viewport.ScreenSpaceAA = graphics.Smaa ? Viewport.ScreenSpaceAAEnum.Smaa : graphics.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         viewport.MeshLodThreshold = (float)graphics.Lod;
+        viewport.AnisotropicFilteringLevel = graphics.Aniso switch
+        {
+            0 => Viewport.AnisotropicFiltering.Disabled,
+            2 => Viewport.AnisotropicFiltering.Anisotropy2X,
+            4 => Viewport.AnisotropicFiltering.Anisotropy4X,
+            16 => Viewport.AnisotropicFiltering.Anisotropy16X,
+            _ => Viewport.AnisotropicFiltering.Anisotropy8X,
+        };
         RenderingServer.GlobalShaderParameterSet("ground_far", (float)graphics.Far);
         // The whole screen to itself, at the screen's own size, as a game runs and as it's timed.
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed);

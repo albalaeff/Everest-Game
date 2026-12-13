@@ -15,22 +15,32 @@ made again by CI (`.github/workflows/godot.yml`) on every merge to `main` that t
 from, as `build.txt` in the zip does ([../docs/production.md](../docs/production.md) → The Windows
 build). Right-click the zip, Extract All, then in its folder:
 
-- **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
-  `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
-  `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
+- **`Everest.exe`** opens on the main menu (#406): Climb, Settings (the language, full screen or a
+  window) and Quit, with the keys, the mouse or a gamepad. On the route W and S walk, Shift
+  faster, click and move the mouse to look, `[` and `]` turn the clock back and on by half an
+  hour, 1 to 5 change the weather (clear, cloud, snow, wind, storm), M mutes the sound, and Esc
+  pauses: go on climbing, the settings, the main menu or quit.
+  `Everest.exe -- --hour=6:30 --along=120` climbs at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
-- **`run-sweep.bat`** (#398) times every place with one graphics setting changed at a time (the
-  sun's shadows, the smoothing of edges, the glow, the far-off detail, the simpler meshes), then
-  a few together, into `results-sweep`: about 20 minutes.
+- **`run-sweep.bat`** (#398) times every place with the ground's hidden pixels skipped two ways
+  (`--prepass`, `--near-first`), with fewer samples for the ground seen at a slant (`--aniso`),
+  then with the cheapest settings the first sweep found (simpler meshes, plainer far off, the
+  sun's shadows in two splits), and edges smoothed by SMAA instead of MSAA, into
+  `results-sweep-2`: about 17 minutes. The first sweep, one setting changed at a time, is in its history (#420).
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
-(`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa
---no-glow --lod=2 --far=50 --prepass`); they go after `--`. The renderer is Godot's own
+(`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa --smaa
+--aniso=4 --no-glow --lod=2 --far=50 --prepass --near-first`); they go after `--`. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
+
+The snow in the air follows the weather, clear unless it's set: in a Command Prompt,
+`set EVEREST_WEATHER=storm` (clear, cloud, snow, wind or storm) before `Everest.exe` or
+`run-benchmark.bat` starts it, or times it, in that weather; `set EVEREST_SNOW=0` draws no snow,
+`0.5` half of it (#407).
 
 The build isn't signed, so the first time Windows may say it protected your PC: More info, then
 Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
@@ -55,7 +65,9 @@ kept 14 days.
   renderer draws opaque meshes by render priority, shader and material, never nearest first,
   so looking back down the Icefall it shaded the far ground first and then covered it with the
   near; `--prepass` draws the ground's and the ice's depth first, with a material that does
-  nothing else, and the ground shader then runs once a pixel (#398).
+  nothing else, and the ground shader then runs once a pixel (#398). `--near-first` instead gives
+  each of their pieces a material of its own and ranks the pieces' render priority by distance
+  as the eye moves, so they're drawn nearest first, without drawing anything twice.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
@@ -71,11 +83,34 @@ kept 14 days.
   Pemba walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
   stops on one boot with the other beside it, and looks back for you when you fall behind
   (`Leading`).
+- **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
+  (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
+  Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
+  camera is. A mixer of its own, on a thread, mixes them as Chromium's Web Audio does, with the
+  same echo and limiter, into one `AudioStreamGenerator`; the tests check what's played against a
+  climb recorded from today's game.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
+- **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
+  hour as today's game works them out (`src/Core/IcefallWind.cs`, `SnowLook.cs`, from the knowledge
+  base): graupel or snowflakes falling round the eye in two nested boxes of grains and a third of
+  veils (`shaders/snowfall.gdshader`), each grain drawn as long as it moves in a frame, a dot in
+  calm and a streak in a gale, and blurred within a metre and a half; ice crystals glinting in the
+  sun or the headlamp on a clear, calm, cold morning; the snow the wind lifts off the glacier
+  riding its top in ribbons; spindrift streaming off the lips of the towers and the crevasses, and
+  plumes off the summits seen from the glacier in the jet stream (`shaders/spindrift.gdshader`).
+  At load the level's meshes are baked into the glacier's top (`src/Core/TopSurface.cs`), which
+  the drift rides, the lips are found in, and the sun's shade over it is worked out from, so the
+  snow in the towers' shade isn't sunlit. Nothing moves on the processor: the shaders place each
+  grain from the time and the wind's drift, and the snow is lit by the scene's own sun, sky and
+  headlamp, worked out once a grain (`shaders/snow_light.gdshaderinc`).
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
   hour, lets the picture settle, times every frame on the processor and the graphics card with
   vsync off, and takes a picture.
+- **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
+  pause over the climb's last picture held still, the settings; one theme for all of them
+  (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in `src/Core/Palette.cs`), the words in
+  `content/screens.json` in English and Russian. `docs/design/godot-interface.md` is the design.
 
 ## Working on it
 
@@ -90,4 +125,13 @@ their shading costs. Switches for looking into a picture, as environment variabl
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
 and the prints off, and `climbers=0` leaves the climbers out, to see what they cost; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
-snow, blue: how much the ground lies back).
+snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
+sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
+summitplumes).
+
+`EVEREST_SCREENS` puts the screens up without hands and takes a picture of them
+(`src/Interface/ScreensCheck.cs` lists its parts):
+`EVEREST_SCREENS="open=settings;language=ru;shot=/tmp/shots/settings.png"` with the line above
+minus its `--benchmark` options. `bare` takes the mountain without the screens, and
+`backdrop=/tmp/shots/bare.png` draws the screens over that picture instead of the mountain, in
+seconds rather than minutes.

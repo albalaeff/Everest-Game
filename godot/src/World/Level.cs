@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Everest.Core;
 using Everest.Snow;
 using Godot;
@@ -19,6 +22,8 @@ public sealed partial class Level : Node3D
 
     private Graphics _graphics = new();
     private ShaderMaterial? _depthOnly;
+    private readonly List<Piece> _pieces = [];
+    private Vector3 _rankedFrom = new(float.NaN, float.NaN, float.NaN);
 
     public void Build(SnowPrints prints, Graphics graphics)
     {
@@ -71,12 +76,19 @@ public sealed partial class Level : Node3D
             material = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.85f, 0.9f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         }
         var prepass = _graphics.Prepass && kind is "ground" or "seracs";
+        var nearFirst = _graphics.NearFirst && kind is "ground" or "seracs";
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
             mesh.MaterialOverride = material;
             mesh.CastShadow = shadows;
             Meshes++;
+            if (nearFirst)
+            {
+                var own = (Material)material.Duplicate();
+                mesh.MaterialOverride = own;
+                _pieces.Add(new Piece(mesh, own));
+            }
             if (prepass)
             {
                 mesh.GetParent().AddChild(new MeshInstance3D
@@ -92,12 +104,56 @@ public sealed partial class Level : Node3D
     }
 
     /// <summary>
+    /// `--near-first` (#398): each piece of the ground and the ice has a material of its own, its
+    /// render priority ranked by how near the eye the piece is (-127 the nearest, up to -1; the
+    /// other meshes stay at 0), ranked again whenever the eye has moved half a metre. Godot's
+    /// Mobile renderer draws the opaque meshes by priority, then shader and material, never
+    /// nearest first, and has no depth prepass: drawn nearest first, the ground the eye can't
+    /// see fails the depth test before the ground shader runs on it.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_pieces.Count == 0 || GetViewport().GetCamera3D() is not { } camera)
+        {
+            return;
+        }
+        var eye = camera.GlobalPosition;
+        if (eye.DistanceTo(_rankedFrom) < 0.5f)
+        {
+            return;
+        }
+        _rankedFrom = eye;
+        foreach (var piece in _pieces)
+        {
+            piece.Box ??= piece.Mesh.GlobalTransform * piece.Mesh.GetAabb();
+            piece.Distance = eye.Clamp(piece.Box.Value.Position, piece.Box.Value.End).DistanceTo(eye);
+        }
+        var ranked = _pieces.OrderBy(piece => piece.Distance).ToList();
+        for (var rank = 0; rank < ranked.Count; rank++)
+        {
+            var priority = (int)Material.RenderPriorityMin + 1 + rank * 126 / Math.Max(1, ranked.Count - 1);
+            if (ranked[rank].Material.RenderPriority != priority)
+            {
+                ranked[rank].Material.RenderPriority = priority;
+            }
+        }
+    }
+
+    private sealed class Piece(MeshInstance3D mesh, Material material)
+    {
+        public MeshInstance3D Mesh { get; } = mesh;
+        public Material Material { get; } = material;
+        public Aabb? Box { get; set; }
+        public float Distance { get; set; }
+    }
+
+    /// <summary>
     /// `--prepass` (#398): the ground and the ice drawn once more, before anything else, with
-    /// nothing but their depth (render priority -1: Godot's Mobile renderer draws the opaque
-    /// meshes by priority, then shader and material, never nearest first). The ground shader
-    /// then runs only where they show: the graphics chip skips every pixel that nearer ground
-    /// hides before shading it. The scene shader's `invariant gl_Position` gives both draws the
-    /// same depths.
+    /// nothing but their depth (the lowest render priority: Godot's Mobile renderer draws the
+    /// opaque meshes by priority, then shader and material, never nearest first). The ground
+    /// shader then runs only where they show: the graphics chip skips every pixel that nearer
+    /// ground hides before shading it. The scene shader's `invariant gl_Position` gives both
+    /// draws the same depths.
     /// </summary>
     private static ShaderMaterial DepthOnly() => new()
     {
@@ -105,7 +161,7 @@ public sealed partial class Level : Node3D
         {
             Code = "shader_type spatial;\nrender_mode unshaded, fog_disabled;\n\nvoid fragment() {\n\tALBEDO = vec3(0.0);\n}\n",
         },
-        RenderPriority = -1,
+        RenderPriority = (int)Material.RenderPriorityMin,
     };
 
     private static ShaderMaterial GroundMaterial(Texture2D noise, Texture2D relief)

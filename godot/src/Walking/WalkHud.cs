@@ -51,6 +51,6 @@ public sealed partial class WalkHud : CanvasLayer
     private void Tell()
     {
         var minutes = (int)Math.Round(_daylight.Hour * 60) % (24 * 60);
-        _label.Text = $"{minutes / 60:00}:{minutes % 60:00}    W / S walk, Shift faster    click, then the mouse to look    [ ] the clock    Esc twice to leave";
+        _label.Text = $"{minutes / 60:00}:{minutes % 60:00}    W / S walk, Shift faster    click, then the mouse to look    [ ] the clock    Esc the menu";
     }
 }
