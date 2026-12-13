@@ -33,6 +33,10 @@ public sealed record Graphics
     /// FXAA, dearer, and still cheaper than samples; it takes the place of FXAA.</summary>
     public bool Smaa { get; init; }
 
+    /// <summary>The most samples a texture read takes where the ground is seen at a slant
+    /// (anisotropic filtering): 0 (none), 2, 4, 8 or 16; fewer blur the far snow sooner.</summary>
+    public int Aniso { get; init; } = 8;
+
     /// <summary>The bright snow's glow.</summary>
     public bool Glow { get; init; } = true;
 
@@ -66,6 +70,7 @@ public sealed record Graphics
         "msaa" => this with { Msaa = Samples(value) },
         "fxaa" => this with { Fxaa = true },
         "smaa" => this with { Smaa = true },
+        "aniso" => this with { Aniso = Anisotropy(value) },
         "no-glow" => this with { Glow = false },
         "lod" => this with { Lod = Math.Clamp(Number(value), 0, 64) },
         "far" => this with { Far = Math.Clamp(Number(value), 0, 10000) },
@@ -93,6 +98,7 @@ public sealed record Graphics
         Add(Msaa != from.Msaa, $"msaa={Msaa}");
         Add(Fxaa != from.Fxaa, "fxaa");
         Add(Smaa != from.Smaa, "smaa");
+        Add(Aniso != from.Aniso, $"aniso={Aniso}");
         Add(Glow != from.Glow, Glow ? "glow" : "no-glow");
         Add(Lod != from.Lod, Invariant($"lod={Lod}"));
         Add(Far != from.Far, Invariant($"far={Far}"));
@@ -118,6 +124,16 @@ public sealed record Graphics
         "4" => 4,
         "8" => 8,
         _ => throw new ArgumentException($"--msaa takes 0, 2, 4 or 8, not {value}"),
+    };
+
+    private static int Anisotropy(string value) => value switch
+    {
+        "off" or "0" => 0,
+        "2" => 2,
+        "4" => 4,
+        "8" => 8,
+        "16" => 16,
+        _ => throw new ArgumentException($"--aniso takes 0, 2, 4, 8 or 16, not {value}"),
     };
 
     private static int PowerOfTwo(string value)

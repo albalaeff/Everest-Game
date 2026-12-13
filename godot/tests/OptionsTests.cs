@@ -58,6 +58,7 @@ public class OptionsTests
         Assert.True(graphics.Glow);
         Assert.False(graphics.Fxaa);
         Assert.False(graphics.Smaa);
+        Assert.Equal(8, graphics.Aniso);
         Assert.Equal(1, graphics.Lod, 9);
         Assert.Equal(0, graphics.Far, 9);
         Assert.False(graphics.Prepass);
@@ -112,6 +113,15 @@ public class OptionsTests
         Assert.True(Options.Parse(["--near-first"]).Graphics.NearFirst);
         Assert.False(Options.Parse(["--near-first", "--near-first=off"]).Graphics.NearFirst);
         Assert.Equal("prepass near-first", Options.Parse(["--near-first", "--prepass"]).Graphics.Differences(new Graphics()));
+    }
+
+    [Fact]
+    public void TheSlantSamplesComeFromTheCommandLine()
+    {
+        Assert.Equal(4, Options.Parse(["--aniso=4"]).Graphics.Aniso);
+        Assert.Equal(0, Options.Parse(["--aniso=off"]).Graphics.Aniso);
+        Assert.Equal("aniso=2", Options.Parse(["--aniso=2"]).Graphics.Differences(new Graphics()));
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--aniso=3"]));
     }
 
     [Fact]

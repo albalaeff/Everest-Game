@@ -22,13 +22,14 @@ build). Right-click the zip, Extract All, then in its folder:
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
 - **`run-sweep.bat`** (#398) times every place with the ground's hidden pixels skipped two ways
-  (`--prepass`, `--near-first`), alone and with the cheapest settings the first sweep found
-  (simpler meshes, plainer far off, the sun's shadows in two splits), and edges smoothed by SMAA
-  instead of MSAA, into `results-sweep-2`: about 16 minutes. The first sweep, one setting changed at a time, is in its history (#420).
+  (`--prepass`, `--near-first`), with fewer samples for the ground seen at a slant (`--aniso`),
+  then with the cheapest settings the first sweep found (simpler meshes, plainer far off, the
+  sun's shadows in two splits), and edges smoothed by SMAA instead of MSAA, into
+  `results-sweep-2`: about 17 minutes. The first sweep, one setting changed at a time, is in its history (#420).
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
 (`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa --smaa
---no-glow --lod=2 --far=50 --prepass --near-first`); they go after `--`. The renderer is Godot's own
+--aniso=4 --no-glow --lod=2 --far=50 --prepass --near-first`); they go after `--`. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
