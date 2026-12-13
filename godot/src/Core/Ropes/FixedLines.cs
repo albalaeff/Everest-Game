@@ -10,7 +10,7 @@ using Everest.Simulation;
 namespace Everest.Core.Ropes;
 
 /// <summary>What the fixed lines read of the slope: the ropes, where each lies and how long it is,
-/// the ground's line and where it's bare ice. The physics is one (<see cref="PhysicsSlope"/>).</summary>
+/// the ground's line and where it's bare ice. The physics is one (<see cref="RouteSlope"/>).</summary>
 public interface ILinedSlope : IAnchoredSlope
 {
     double RopeLength(string id);

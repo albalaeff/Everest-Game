@@ -163,7 +163,7 @@ public class FixedLinesTests
     {
         var recorded = Json.GetProperty("icefall");
         var physics = Icefall.Physics();
-        var slope = new PhysicsSlope(physics);
+        var slope = new RouteSlope(physics);
         // The physics the same as today's: its ground, its ropes and its ice.
         Assert.Equal(recorded.GetProperty("span").GetDouble(), physics.Terrain.Points[^1].X);
         Assert.Equal(Line(recorded.GetProperty("ground")), physics.Terrain.Points);

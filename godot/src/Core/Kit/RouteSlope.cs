@@ -21,7 +21,7 @@ public interface IKitLadders
 
 /// <summary>The physics' slope as the route's kit reads it: its ropes and ladders, its ground's line
 /// and its bare ice, read as they are each time (#453).</summary>
-public sealed class PhysicsSlope(SlopePhysics physics) : ILinedSlope, IKitLadders
+public sealed class RouteSlope(SlopePhysics physics) : ILinedSlope, IKitLadders
 {
     private readonly IReadOnlyList<string> _ropes = physics.Ropes;
     private readonly IReadOnlyList<string> _ladders = physics.Ladders;

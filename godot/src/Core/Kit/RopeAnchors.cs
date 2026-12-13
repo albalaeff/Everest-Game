@@ -10,7 +10,7 @@ namespace Everest.Core.Kit;
 
 /// <summary>What the anchors read of the slope: the ropes and where each lies, where the route
 /// is bare ice, and how far along the ground's line a point of the physics' plane is and back.
-/// The physics is one (<see cref="PhysicsSlope"/>).</summary>
+/// The physics is one (<see cref="RouteSlope"/>).</summary>
 public interface IAnchoredSlope
 {
     IReadOnlyList<string> Ropes { get; }
