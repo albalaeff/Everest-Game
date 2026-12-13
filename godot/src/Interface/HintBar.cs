@@ -44,6 +44,7 @@ public sealed partial class HintBar : HBoxContainer
         (Hint.Use, true) => ("A", true),
         (Hint.Close, false) => ("Esc", false),
         (Hint.Close, true) => ("B", true),
+        (Hint.Leave, _) => ("T", false),
         _ => ("↑  ↓", false),
     };
 }

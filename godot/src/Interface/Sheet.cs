@@ -35,6 +35,10 @@ public abstract partial class Sheet : Control
 
     protected virtual string? Glyph => null;
 
+    /// <summary>What's chosen when the sheet opens with nothing chosen on it yet, by its key: the first
+    /// thing on it, unless it says otherwise.</summary>
+    protected virtual string? FirstChosen => null;
+
     /// <summary>A line under its name, if it has one.</summary>
     protected virtual string? Lead => null;
 
@@ -46,6 +50,10 @@ public abstract partial class Sheet : Control
 
     /// <summary>The keys along its foot.</summary>
     public abstract IEnumerable<(Hint Hint, string Words)> Hints();
+
+    /// <summary>Whether it stays while what it shows lasts, as the tent's does while the climber is in
+    /// the tent (#487): Esc pauses the climb then, rather than closing it.</summary>
+    public virtual bool Lasting => false;
 
     public override void _Ready()
     {
@@ -116,7 +124,7 @@ public abstract partial class Sheet : Control
         Place(0);
         Link();
         var picks = Picks();
-        var chosen = picks.Find(each => each.Key == _chosen).Pick ?? (picks.Count > 0 ? picks[0].Pick : null);
+        var chosen = picks.Find(each => each.Key == _chosen).Pick ?? picks.Find(each => each.Key == FirstChosen).Pick ?? (picks.Count > 0 ? picks[0].Pick : null);
         chosen?.GrabFocus();
     }
 

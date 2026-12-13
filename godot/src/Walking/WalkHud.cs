@@ -68,6 +68,8 @@ public sealed partial class WalkHud : CanvasLayer
         _terrain = new Terrain([.. ground.EnumerateArray().Select(point => new Pair(point[0].GetDouble(), point[1].GetDouble()))]);
         var knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _scale = new SectionScale(_terrain, new SectionAltitude(knowledge.Number("route.base-camp-altitude"), knowledge.Number("route.camp-1-altitude")));
+        // The tent's sheet, while the player is in a tent (#487).
+        AddChild(new TentScreen(this));
         Tell();
     }
 

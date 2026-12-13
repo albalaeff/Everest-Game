@@ -92,8 +92,9 @@ public sealed partial class Screens : CanvasLayer
             if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start })
             {
                 GetViewport().SetInputAsHandled();
-                // Esc closes a sheet open over the climb first, and pauses the climb once none is.
-                if ((_hud as WalkHud)?.Hud is { Open: not null } climb && input is InputEventKey)
+                // Esc closes a sheet open over the climb first, and pauses the climb once none is, or
+                // the one open lasts (the tent's).
+                if ((_hud as WalkHud)?.Hud is { Open: { Lasting: false } } climb && input is InputEventKey)
                 {
                     climb.Close();
                 }
@@ -458,6 +459,10 @@ public sealed partial class Screens : CanvasLayer
             case "hud-rope":
             case "pack":
             case "body":
+            case "tent":
+            case "tent-cooking":
+            case "tent-lacking":
+            case "tent-asleep":
                 _daylight.SetHour(_climbHour);
                 _walker.Camera.MakeCurrent();
                 SetHud(true);
@@ -465,6 +470,23 @@ public sealed partial class Screens : CanvasLayer
                 if (_hud is WalkHud walk)
                 {
                     InterfaceSamples.Stage(open, walk, Words);
+                }
+                break;
+            case "in-tent":
+                // The climb itself into Base Camp's first tent, at the check's hour, if it asks for one:
+                // the camps carry the eyes in, and the tent's sheet opens by itself once they're sat.
+                _daylight.SetHour(_climbHour);
+                _walker.Camera.MakeCurrent();
+                SetHud(true);
+                _started = true;
+                if (GetParent().GetNodeOrNull<Climbing.Climb>("Climb") is { Running: true } climb)
+                {
+                    climb.God.Teleport(climb.Mountain.Route.Tents.Camps[0].Doors[0]);
+                    if (_check?.Hour is { } hour)
+                    {
+                        climb.God.Hour(Simulation.MountainClock.Text(hour * 3600));
+                    }
+                    climb.Send(new Simulation.TentDoorway(climb.Player, Simulation.Going.In));
                 }
                 break;
             default:

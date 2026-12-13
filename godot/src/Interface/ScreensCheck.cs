@@ -9,7 +9,8 @@ namespace Everest.Interface;
 /// The screens put up without hands (#406), for pictures of them where nobody can press a key (the
 /// cloud, CI), from `EVEREST_SCREENS`, parts split by semicolons: `open=` menu, settings, pause,
 /// pause-settings or climb, or the climb's screen with what it shows made up (`InterfaceSamples`):
-/// hud, hud-rope, pack or body; `language=` en or ru, for this game only; `hour=` the menu's hour and
+/// hud, hud-rope, pack, body, tent, tent-cooking, tent-lacking or tent-asleep; or in-tent, the climb
+/// itself into Base Camp's first tent at `hour=` (#487); `language=` en or ru, for this game only; `hour=` the menu's hour and
 /// `time=` the seconds into its drift, held there; `chosen=` the line chosen, by its key; `gamepad`
 /// for the gamepad's hints; `frames=` how many frames are drawn first (12; the sky settles over 8);
 /// `shot=` where the picture is written, as a PNG; `backdrop=` a picture to draw the screens over in
