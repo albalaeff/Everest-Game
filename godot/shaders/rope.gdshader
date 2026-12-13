@@ -5,7 +5,9 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 
-const float LEAST_PIXELS = 1.3;
+// Two and a half pixels at the thinnest: thinner, a rope drawn under scaled-up 3D with 2x MSAA
+// comes and goes in dashes.
+const float LEAST_PIXELS = 2.6;
 
 void vertex() {
 	float radius = UV2.y;
