@@ -32,8 +32,9 @@ public sealed record MarkView(Vector2 At, string Name);
 public sealed record PackView(string Where, IReadOnlyList<PackRow> Rows, IReadOnlyList<string> Worn, double Weight, double Total);
 
 /// <summary>An item of the pack: its name in content/pack.json, how many (litres for water), whether
-/// it can be used now, and what the camp's store holds of it, if the climber is at one.</summary>
-public sealed record PackRow(string Item, double Count, bool Usable, string? Store = null);
+/// it can be used now, what the camp's store holds of it, if the climber is at one, and whether one
+/// can be left there or taken from it.</summary>
+public sealed record PackRow(string Item, double Count, bool Usable, string? Store = null, bool Less = false, bool More = false);
 
 /// <summary>The body as its climber feels it (today's `BodyView`): how tired, the symptoms in
 /// content/tent.json's names, the pulse oximeter's reading in whole %, and the pace.</summary>
