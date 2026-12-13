@@ -66,13 +66,21 @@ float sun_seen(vec3 world) {
 	return smoothstep(top - 0.4, top + 0.4, world.y);
 }
 
+// acos to within a ten-thousandth of a radian (Abramowitz and Stegun 4.4.45), cheaper than the
+// graphics card's own, which each lit corner of every grain would pay for twice.
+float fast_acos(float x) {
+	float a = abs(x);
+	float r = sqrt(1.0 - a) * (1.5707288 + a * (-0.2121144 + a * (0.0742610 - 0.0187293 * a)));
+	return x < 0.0 ? PI - r : r;
+}
+
 // The share of the light a white card facing it would send back that a grain sends to the eye,
 // lit from `towards` (a unit vector to the light): a white ball's, and some sent on through.
 float grain_phase(vec3 towards, vec3 to_eye, float through) {
 	float c = clamp(dot(towards, to_eye), -1.0, 1.0);
-	float a = acos(c);
+	float a = fast_acos(c);
 	// A Lambert sphere: 2/3 of the card's full on, nothing straight through.
-	float ball = (2.0 / (3.0 * PI)) * (sin(a) + (PI - a) * c);
+	float ball = (2.0 / (3.0 * PI)) * (sqrt(1.0 - c * c) + (PI - a) * c);
 	float g = FORWARD;
 	float on = (1.0 - g * g) / (4.0 * pow(1.0 + g * g + 2.0 * g * c, 1.5));
 	return mix(mix(ball, on, through), EVEN, diffuse);

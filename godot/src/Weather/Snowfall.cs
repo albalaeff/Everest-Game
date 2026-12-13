@@ -164,8 +164,8 @@ public sealed partial class Snowfall : Node3D
         // Two boxes of falling grains, the farther box's fewer for its size but drawn bigger,
         // coming in where the nearer box's thin out; past them, veils: soft puffs of the many
         // grains too small to see one by one, which a heavy fall far off is made of.
-        _falling.Add(Fall(snowfall, "Near", 30000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 0.9f, order: 2));
-        _falling.Add(Fall(snowfall, "Middle", 20000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 0.85f, order: 1));
+        _falling.Add(Fall(snowfall, "Near", 20000, 4071, box: 7, scale: 1, nearest: 0.25f, opacity: 1, order: 2));
+        _falling.Add(Fall(snowfall, "Middle", 13000, 4072, box: 20, scale: 1.5f, nearest: 1.5f, opacity: 1, order: 1));
         // A grain a hand's breadth from the headlamp is a blur, not a star.
         _falling[0].Field.Uniform("lamp_nearest", 0.75f);
         var veils = Fall(snowfall, "Veils", 1500, 4073, box: 60, scale: 1, nearest: 10, opacity: 0.045f, order: 0);
