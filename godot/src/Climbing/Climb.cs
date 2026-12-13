@@ -48,6 +48,7 @@ public sealed partial class Climb : Node
     private readonly ClimbTent _tent = new();
     /// <summary>The camps' way through their tents' doors, once it's been looked for: none without camps.</summary>
     private ITentPassage? _camps;
+    private ITentEyes? _eyes;
     private bool _campsSought;
     /// <summary>The way along the route W or S sends the assisted climber, or none: they stand; and
     /// the way they face along it, as they looked when last on their feet on the ground.</summary>
@@ -269,13 +270,16 @@ public sealed partial class Climb : Node
         _controls.Steer(across, up, Held(Faster, focused), Held(RestStep, focused));
     }
 
-    /// <summary>The camps told where the core has the player, and the look led through a tent's door.</summary>
+    /// <summary>The camps told where the core has the player, the look led through a tent's door, and
+    /// the light let into the eyes as the tent has them.</summary>
     private void PassTents(double seconds)
     {
         if (!_campsSought)
         {
             _campsSought = true;
-            _camps = GetNodeOrNull<Node>("../Camps") as ITentPassage;
+            var camps = GetNodeOrNull<Node>("../Camps");
+            _camps = camps as ITentPassage;
+            _eyes = camps as ITentEyes;
         }
         if (_camps is null)
         {
@@ -284,6 +288,8 @@ public sealed partial class Climb : Node
         var drawn = Drawn;
         var standing = ClimbTent.Stood(Trail, drawn.X, drawn.Y, drawn.Side, BodyHeading ?? Look.Yaw, Look);
         _tent.Frame(_camps, seconds, Physics.Climber(Player).Sheltered, Rules.Tents.Tent(Player), standing, Look);
+        // The eyes opened to the tent's dim light, or shut asleep.
+        _daylight.Eyes = ClimbTent.Exposure(_eyes);
     }
 
     /// <summary>What the body does this step for the assisted player: the careful footwork's, held back
