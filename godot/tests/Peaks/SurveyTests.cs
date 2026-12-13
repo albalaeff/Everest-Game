@@ -7,7 +7,7 @@ public class SurveyTests
 {
     /// <summary>A point of the map from its latitude and longitude, as the cutting tool lays the map:
     /// metres east and north of 28.0 N, 86.86 E.</summary>
-    private static (double East, double North) At(double latitude, double longitude)
+    public static (double East, double North) At(double latitude, double longitude)
     {
         const double earth = 6371008.8;
         var north = (latitude - 28.0) * Math.PI / 180 * earth;

@@ -5,12 +5,16 @@
 [ext_resource type="Script" path="res://src/Weather/Snowfall.cs" id="3_snow"]
 [ext_resource type="Script" path="res://src/Interface/Screens.cs" id="4_screens"]
 [ext_resource type="Script" path="res://src/Climbers/Climbers.cs" id="5_climbers"]
+[ext_resource type="Script" path="res://src/Peaks/Peaks.cs" id="6_peaks"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
 [node name="Sound" type="Node" parent="."]
 script = ExtResource("2_sound")
+
+[node name="Peaks" type="Node3D" parent="."]
+script = ExtResource("6_peaks")
 
 [node name="Snowfall" type="Node3D" parent="."]
 script = ExtResource("3_snow")

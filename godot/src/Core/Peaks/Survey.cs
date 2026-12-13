@@ -125,6 +125,10 @@ public sealed class Survey
         return share >= 1 ? near.At(east, north) : far.At(east, north) + (near.At(east, north) - far.At(east, north)) * share * share * (3 - 2 * share);
     }
 
+    /// <summary>How far inside the map a point is, in metres: under 0 off it, where its heights are
+    /// only its edge's held.</summary>
+    public double Inside(double east, double north) => _grids[^1].Inside(east, north);
+
     /// <summary>The glacier's line <paramref name="along"/> metres up it from its lowest point,
     /// between its two nearest points, and held at its ends.</summary>
     public GlacierPoint Line(double along)

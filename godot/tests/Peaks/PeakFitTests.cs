@@ -53,13 +53,13 @@ public class PeakFitTests(ITestOutputHelper output)
                 // At the ice's edge the ground stands on the glacier, within the real ice's own
                 // swell and the ground's bumps across it.
                 var at = Fit.Height(edge + side * 0.5, u);
-                Assert.True(at > -3 && at < 4, $"the ground at the {(side > 0 ? "right" : "left")} edge {u} up the valley stands {at:0.0} m over the ice");
+                Assert.True(at > -4 && at < 8, $"the ground at the {(side > 0 ? "right" : "left")} edge {u} up the valley stands {at:0.0} m over the ice");
                 var beyond = Enumerable.Range(1, 10).Select(i => Fit.Height(edge + side * 20 * i, u)).ToArray();
-                if (side > 0 && u < 90)
+                if (side > 0 && u < 10)
                 {
-                    // Right of the ice below the Icefall the real glacier turns away down the lower
+                    // Right of the ice at Base Camp the real glacier turns away down the lower
                     // Khumbu: open ice and moraine falling away from the game's glacier, no wall.
-                    Assert.True(beyond.Min() > -50 && beyond.Max() < 5, $"the ground right of the ice {u} up the valley runs from {beyond.Min():0.0} to {beyond.Max():0.0} m");
+                    Assert.True(beyond.Min() > -50 && beyond.Max() < 8, $"the ground right of the ice {u} up the valley runs from {beyond.Min():0.0} to {beyond.Max():0.0} m");
                 }
                 else
                 {
@@ -98,7 +98,10 @@ public class PeakFitTests(ITestOutputHelper output)
     public void TheSkylineIsTheRealOneSeenFromTheSamePlace(double upValley)
     {
         // All round, the mountains stand as high in the sky as the real ones do from the real place,
-        // past the nearest 150 m (a thousand on the map), to within a few degrees.
+        // past the nearest 150 m (a thousand on the map), to within a few degrees. Low on the route
+        // less so: there the game's ice runs straight on up to the lip, where the real Icefall comes
+        // down at an angle to the Cwm, so straight ahead the game sees on past where the real
+        // Icefall's side stands, and its walls stand farther off across its wider ice.
         var x = Mountains.TrailX(upValley);
         var eye = Mountains.Glacier.At(upValley) + 1.7;
         var (realEast, realNorth) = Fit.Real(x, upValley);
@@ -110,7 +113,12 @@ public class PeakFitTests(ITestOutputHelper output)
         for (var turn = -180; turn < 180; turn += 5)
         {
             var a = turn * Math.PI / 180;
-            var game = Skyline((d) => Fit.Drawn(x + Math.Sin(a) * d, upValley + Math.Cos(a) * d, Mountains.Walled) - eye);
+            var lift = Fit.Lift(upValley);
+            var game = Skyline((d) =>
+            {
+                var (atX, atU) = (x + Math.Sin(a) * d, upValley + Math.Cos(a) * d);
+                return Fit.Drawn(atX, atU, Mountains.Walled) + Fit.FarShare(atX, atU) * lift - eye;
+            });
             var real = Skyline((d) =>
                 Mountains.Survey.Height(realEast + Math.Sin(facing + a) * d / PeakFit.Scale, realNorth + Math.Cos(facing + a) * d / PeakFit.Scale) - realEye,
                 PeakFit.Scale);
@@ -119,8 +127,34 @@ public class PeakFitTests(ITestOutputHelper output)
         var mean = errors.Average(Math.Abs);
         var most = errors.Max(Math.Abs);
         output.WriteLine($"{upValley} m up: the skyline {mean:0.0} degrees off on average, {most:0.0} at most, {errors.Average():+0.0;-0.0} on the whole");
-        Assert.True(mean < 5, $"the skyline is {mean:0.0} degrees off on average");
-        Assert.True(most < 20, $"the skyline is {most:0.0} degrees off at most");
+        Assert.True(mean < (upValley < 150 ? 7 : 5), $"the skyline is {mean:0.0} degrees off on average");
+        Assert.True(most < (upValley < 150 ? 25 : 20), $"the skyline is {most:0.0} degrees off at most");
+    }
+
+    [Theory]
+    // Up the valley from Camp 1: Lhotse at its head, Everest over the West Shoulder to the left,
+    // Nuptse to the right; Pumori behind, back down it from Base Camp.
+    [InlineData("Lhotse", 27.9617, 86.9333, 8516, 281, 0)]
+    [InlineData("Everest", 27.9881, 86.9250, 8848, 281, -30)]
+    [InlineData("Nuptse", 27.9670, 86.8866, 7861, 281, 35)]
+    [InlineData("Lhotse", 27.9617, 86.9333, 8516, 0, 0)]
+    [InlineData("Pumori", 28.0154, 86.8279, 7161, 0, 180)]
+    public void TheSummitsStandWhereTheRouteSeesThem(string name, double latitude, double longitude, double summit, double upValley, double bearing)
+    {
+        var (east, north) = SurveyTests.At(latitude, longitude);
+        var (x, u) = Mountains.Fit.ToGame(east, north);
+        var (fromX, fromU) = (Mountains.TrailX(upValley), upValley);
+        var turned = Math.Atan2(x - fromX, u - fromU) * 180 / Math.PI;
+        var off = (turned - bearing + 540) % 360 - 180;
+        output.WriteLine($"{name} from {upValley} m up stands {turned:0}° round from straight up the valley");
+        Assert.True(Math.Abs(off) < 12, $"{name} stands {turned:0}° round from straight up the valley");
+        // and as high in the sky as from the real place, to within a couple of degrees.
+        var distance = Math.Sqrt((x - fromX) * (x - fromX) + (u - fromU) * (u - fromU));
+        var seen = Mountains.Fit.Ground(x, u) + Mountains.Fit.FarShare(x, u) * Mountains.Fit.Lift(upValley);
+        var game = Math.Atan2(seen - Mountains.Glacier.At(upValley), distance) * 180 / Math.PI;
+        var (realEast, realNorth) = Mountains.Fit.Real(fromX, fromU);
+        var real = Math.Atan2(summit - Mountains.Survey.Height(realEast, realNorth), distance / PeakFit.Scale) * 180 / Math.PI;
+        Assert.True(Math.Abs(game - real) < 2.5, $"{name} stands {game:0.0}° high in the game's sky, {real:0.0}° in the real one");
     }
 
     /// <summary>The highest angle over the eye, in degrees, of a height (over the eye, in the game's

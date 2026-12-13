@@ -18,7 +18,7 @@ internal static class LevelSurfaces
     public sealed record Triangles(float[] Points, int[] Indices);
 
     /// <summary>The triangles of every mesh under the level's <paramref name="kinds"/> (its
-    /// children by name: "ground", "seracs", "mountains"), and the box round them all.</summary>
+    /// children by name: "ground", "seracs"; Main's "Peaks"), and the box round them all.</summary>
     public static (List<Triangles> Meshes, Aabb Bounds) Of(Node level, params string[] kinds)
     {
         var meshes = new List<Triangles>();

@@ -50,7 +50,7 @@ public sealed class PeakFit : IValleyWalls
 
     /// <summary>The stretch of the game's valley the turn and the move are fitted on, from the
     /// Icefall's foot to past Camp 1, in metres up it.</summary>
-    private static readonly (double From, double To) Fitted = (20, 400);
+    private static readonly (double From, double To) Fitted = (120, 650);
 
     /// <summary>The widest the real ice is taken to be to one side of its line, in the map's metres:
     /// where the glacier bends at Base Camp its edge on the inside runs off down the lower Khumbu, and
@@ -206,6 +206,27 @@ public sealed class PeakFit : IValleyWalls
         return far + (near - far) * counted;
     }
 
+    /// <summary>How much of a point's height counts from the route's mean, as far off, rather than
+    /// from the game's glacier, as near the ice: 0 near the ice and where the walls meet the game's
+    /// own ground, 1 far off. Seen from a place on the route, that much of <see cref="Lift"/> is
+    /// added to it.</summary>
+    public double FarShare(double x, double upValley)
+    {
+        var counted = (1 - FieldNoise.Smooth(Counted.From, Counted.To, _plan.Outside(x, upValley))) * Fitting(upValley);
+        return (1 - counted) * FieldNoise.Smooth(0, Meeting, OutsideGround(x, upValley));
+    }
+
+    /// <summary>How much higher the far mountains stand seen from <paramref name="eyeUp"/> metres up the
+    /// valley than <see cref="Ground"/> has them: the game's glacier climbs some 45 m from Base Camp to
+    /// Camp 1 where the real one, a seventh its size, climbs some 95, so the far peaks, laid on the
+    /// route's mean, would stand too low seen from Base Camp and too high from Camp 1. Moved by this,
+    /// they stand as high over the climber as the real ones over the real place.</summary>
+    public double Lift(double eyeUp)
+    {
+        var u = Math.Clamp(eyeUp, 0, _span);
+        return _glacier(u) - Scale * (_survey.Line(Along(u)).Height - _baseCamp) - _datum;
+    }
+
     /// <summary>How far outside the game's own ground a point is, in metres: under 0 inside it, where
     /// the ground's meshes are drawn.</summary>
     public double OutsideGround(double x, double upValley)
@@ -222,6 +243,14 @@ public sealed class PeakFit : IValleyWalls
     {
         var meets = _glacier(upValley) + ground.Sides(x, upValley);
         return meets + (Ground(x, upValley) - meets) * FieldNoise.Smooth(0, Meeting, OutsideGround(x, upValley));
+    }
+
+    /// <summary>The height the real ground at the game's point stands at over the sea, in metres, and
+    /// how far inside the real map it is (under 0 off it).</summary>
+    public (double Altitude, double Inside) Altitude(double x, double upValley)
+    {
+        var (east, north) = Real(x, upValley);
+        return (_survey.Height(east, north), _survey.Inside(east, north));
     }
 
     /// <summary>How high the walls stand over the game's glacier at a point (<see cref="IValleyWalls"/>):
