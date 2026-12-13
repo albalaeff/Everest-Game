@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Climbers;
 using Everest.Walking;
@@ -9,7 +10,8 @@ using Godot;
 namespace Everest.Climbers;
 
 /// <summary>
-/// The climbers on the route (#403): Pemba ahead of the player, walking in the prints he leaves
+/// The climbers on the route (#403): Pemba where the climb's core has him (#451), or, where no climb
+/// runs (the benchmark), ahead of the player at his own pace, walking in the prints he leaves
 /// (<see cref="Leading"/>, <see cref="Core.Climbers.Walking"/>), over the ladders and up the faces
 /// of ice (<see cref="OnRoute"/>); and the player's own body under their eyes, its arms, its boots
 /// and its hands in their scanned gloves there when they look down (<see cref="OwnGloves"/>), its
@@ -35,6 +37,13 @@ public sealed partial class Climbers : Node3D
     /// eyes, and is drawn only into the shadow, radians.</summary>
     private const double Behind = 1.45;
 
+    /// <summary>How near the player's eyes come to the line up Pemba's middle, from his boots to his
+    /// head, before he's drawn only into the shadow, and how far they go again before he's seen,
+    /// metres: the climb's core walks the player and him along one line, so it can have one walk
+    /// through the other.</summary>
+    private const float Inside = 0.5f;
+    private const float Clear = 0.65f;
+
     /// <summary>The render layer the player's own body is drawn on alone (layer 20): seen and lit
     /// as everything is, and casting the sun's shadow, but not the headlamp's. The lamp is on their
     /// own head, above their eyes, inside the helmet that's drawn only into the shadows: it would
@@ -54,6 +63,13 @@ public sealed partial class Climbers : Node3D
     private Figure? _own;
     private OwnGloves? _gloves;
     private Walker? _walker;
+    private Climb? _climb;
+    /// <summary>The core's step Pemba was last read at, and how far along the route he was after the
+    /// step before it and after it: he's drawn between them.</summary>
+    private int _sherpaStep = -1;
+    private double _sherpaFrom;
+    private double _sherpaTo;
+    private bool _pembaSeen = true;
     private double _pressed;
     private double _playerWas = double.NaN;
     private double _playerPace;
@@ -99,6 +115,7 @@ public sealed partial class Climbers : Node3D
         {
             _walker = walker;
             walker.Lamp.ShadowCasterMask &= ~OwnLayer;
+            _climb = GetNodeOrNull<Climb>("../Climb");
         }
         if (_walker is null || !Made())
         {
@@ -146,17 +163,32 @@ public sealed partial class Climbers : Node3D
         return true;
     }
 
-    /// <summary>Pemba where his pace has him, a little short of the place ahead of the player.</summary>
+    /// <summary>Pemba where the climb's core has him; with no climb, where his pace has him, a little
+    /// short of the place ahead of the player.</summary>
     private void ShowPemba(double player, double seconds)
     {
-        _leading.Next(player, Walker.PembaAhead, _pressed, seconds);
-        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, _leading.Turn, 0, seconds);
+        if (_climb is { Running: true, Sherpa: { } sherpa } climb)
+        {
+            _leading.Follow(SherpaDrawn(climb, sherpa), player, seconds);
+        }
+        else
+        {
+            _leading.Next(player, Walker.PembaAhead, _pressed, seconds);
+        }
+        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, _leading.Turn, _leading.Settled, seconds);
         var pose = _pemba!.Pose;
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
         pose.Pose(stance, seconds, grips: Grips(_pembaOn), look: _leading.Look);
         _pemba.Draw();
         var camera = _walker!.Camera.GlobalPosition;
-        _pemba.Detail(new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z).DistanceTo(camera) < FarOff);
+        var at = new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z);
+        _pemba.Detail(at.DistanceTo(camera) < FarOff);
+        // The line up his middle: under or over him on a ladder, the eyes are well clear of him.
+        var up = new Vector3((float)root.Ay.X, (float)root.Ay.Y, (float)root.Ay.Z);
+        var boots = at + up * 0.15f;
+        var middle = boots + up * Math.Clamp((camera - boots).Dot(up), 0, 1.55f);
+        _pembaSeen = camera.DistanceTo(middle) > (_pembaSeen ? Inside : Clear);
+        _pemba.Seen(_pembaSeen);
     }
 
     /// <summary>The player's own body: walking under their eyes, turned after their look, or hung
@@ -227,6 +259,22 @@ public sealed partial class Climbers : Node3D
         _gloves!.Place(pose, grips);
         _gloves.Seen(seen);
         _own.Draw();
+    }
+
+    /// <summary>How far along the route the core has Pemba, between its last two steps as the
+    /// player is drawn (<see cref="Climb.Drawn"/>): straight to the last where a frame took more
+    /// than one.</summary>
+    private double SherpaDrawn(Climb climb, string sherpa)
+    {
+        var step = climb.Solo.Step;
+        if (step != _sherpaStep)
+        {
+            var now = _route.DistanceAt(climb.Physics.Along(sherpa));
+            _sherpaFrom = step == _sherpaStep + 1 ? _sherpaTo : now;
+            _sherpaTo = now;
+            _sherpaStep = step;
+        }
+        return _sherpaFrom + (_sherpaTo - _sherpaFrom) * climb.Solo.Progress;
     }
 
     /// <summary>How hard each hand grips: round a ladder's rungs or rails, or a tool in the ice,

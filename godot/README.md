@@ -115,7 +115,9 @@ kept 14 days.
   `figure`, `garment`, `face`). They walk on their prints as a body does (`Walking`): heel down,
   rolled onto the sole and off the toe, the hips over the boot that stands, the arms swinging with
   the other leg; over the ladders and up the faces of ice as today's game has them (`OnRoute`).
-  Pemba walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
+  Pemba goes where the climb's core has him (#451), drawn between its steps, walking as fast as
+  it moves him, his boots coming together where it stops him; under the benchmark, where no climb
+  runs, he walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
   stops on one boot with the other beside it, and looks back for you when you fall behind
   (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
   `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
