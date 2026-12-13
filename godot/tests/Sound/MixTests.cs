@@ -55,7 +55,7 @@ public class TakesTests
     {
         // While today's game lives, the two must agree (`src/sound/takes.ts`), but for the steps:
         // Godot's own sprite starts each footing with today's takes, as long as today's, then the
-        // ones picked by ear (#442).
+        // ones picked by ear (#442); the front points' kicks were all picked anew.
         var blocks = Regex.Matches(TodaysTakes, @"""?([a-z-]+)""?: \{\s*sprite: ""(\w+)"",\s*takes: \[(.*?)\],\s*\}", RegexOptions.Singleline);
         Assert.Equal(Enum.GetValues<TakeKind>().Length, blocks.Count);
         foreach (Match block in blocks)
@@ -66,7 +66,12 @@ public class TakesTests
             var takes = Regex.Matches(block.Groups[3].Value, @"\[([\d.]+), ([\d.]+)\]")
                 .Select(take => new Take(Number(take.Groups[1].Value), Number(take.Groups[2].Value)))
                 .ToList();
-            if (set.Sprite == Sprite.Steps)
+            if (kind == TakeKind.Face)
+            {
+                Assert.Equal(Sprite.Steps, set.Sprite);
+                Assert.Equal(4 + 8, set.Takes.Count); // the two kicks picked, cut into their takes
+            }
+            else if (set.Sprite == Sprite.Steps)
             {
                 Assert.True(set.Takes.Count >= takes.Count, Takes.Name(kind));
                 Assert.Equal(takes.Select(take => take.Length), set.Takes.Take(takes.Count).Select(take => take.Length));
@@ -84,7 +89,7 @@ public class TakesTests
         // Godot's own steps (#442): each take after the last one's end, the last before the file's.
         var takes = Enum.GetValues<TakeKind>().Select(Takes.Of).Where(set => set.Sprite == Sprite.Steps)
             .SelectMany(set => set.Takes).ToList();
-        Assert.Equal(162, takes.Count);
+        Assert.Equal(168, takes.Count);
         for (var index = 1; index < takes.Count; index++)
         {
             Assert.True(takes[index].Start >= takes[index - 1].Start + takes[index - 1].Length + 0.1, $"take {index}");
