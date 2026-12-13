@@ -76,6 +76,10 @@ public sealed partial class Tile : Control
     /// <summary>Said when the chosen tile is used: Enter, the gamepad's A, or a click.</summary>
     public event Action<Tile>? Pressed;
 
+    /// <summary>Said when one of the thing is asked to be left (-, false) or taken (+, true), where
+    /// the sheet listens for it (the pack at a camp).</summary>
+    public event Action<Tile, bool>? Moved;
+
     public override void _Ready()
     {
         FocusMode = FocusModeEnum.All;
@@ -122,6 +126,13 @@ public sealed partial class Tile : Control
         {
             AcceptEvent();
             Pressed?.Invoke(this);
+        }
+        else if (input is InputEventKey { Pressed: true, Echo: false } key
+            && key.PhysicalKeycode is Godot.Key.Minus or Godot.Key.KpSubtract or Godot.Key.Equal or Godot.Key.KpAdd
+            && Moved is not null)
+        {
+            Moved.Invoke(this, key.PhysicalKeycode is Godot.Key.Equal or Godot.Key.KpAdd);
+            AcceptEvent();
         }
     }
 
