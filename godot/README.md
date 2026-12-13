@@ -23,7 +23,7 @@ run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, th
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
 (`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa
---no-glow --lod=2 --far=50`); they go after `--`. The renderer is Godot's own
+--no-glow --lod=2 --far=50 --prepass`); they go after `--`. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
@@ -43,7 +43,11 @@ sun's shadows, the scene, the glow) and lists the slowest in its table.
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
   a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads
   only the scans that show in it: under deep snow no ice is worked out, on bare ice no snow, and
-  past `--far` metres none of the snow's and the ice's finest bumps (#398).
+  past `--far` metres none of the snow's and the ice's finest bumps (#398). Godot's Mobile
+  renderer draws opaque meshes by render priority, shader and material, never nearest first,
+  so looking back down the Icefall it shaded the far ground first and then covered it with the
+  near; `--prepass` draws the ground's and the ice's depth first, with a material that does
+  nothing else, and the ground shader then runs once a pixel (#398).
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
