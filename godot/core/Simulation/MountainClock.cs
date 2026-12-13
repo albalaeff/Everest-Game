@@ -32,7 +32,7 @@ public sealed partial class MountainClock : IRule
     {
         if (!(compression > 0))
         {
-            throw new ArgumentException($"The mountain's time can't run {compression} times play's");
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The mountain's time can't run {compression} times play's"));
         }
         _compression = compression;
     }
@@ -76,7 +76,7 @@ public sealed partial class MountainClock : IRule
     {
         if (!(seconds >= 0))
         {
-            throw new ArgumentException($"The mountain's time can't skip {seconds} seconds: it never runs back");
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The mountain's time can't skip {seconds} seconds: it never runs back"));
         }
         _skipped += seconds;
     }

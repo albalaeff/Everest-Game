@@ -40,6 +40,41 @@ follow. Today's docs say what each part does (`docs/conventions/simulation-core.
 - `RangeError` is `ArgumentException`, with the same message; any other `Error` is
   `InvalidOperationException`.
 
+## What the pieces meet each other by
+
+The groundwork ported ahead the types one piece hands another, so every piece builds on `main`
+without waiting for the others. Each is where the TypeScript keeps it, in the `<Class>.Types.cs`
+of the class that comes later; the piece that ports the class adds the rest there.
+
+| Types | File | Given by | Read by |
+|---|---|---|---|
+| `ISky`, `SkyTurn` | `Simulation/Weather.Types.cs` | `Weather` | the hazards, the jolts |
+| `ITurningSky`, with `SnowSoftness` | `Simulation/SnowSoftness.cs` | `Weather` | the slope physics |
+| `IOutdoors`, `ILegs`, `Whereabouts` | `Simulation/Body/Body.Types.cs` | `Weather`; `SlopePhysics`, `Lamplight` | `Body` |
+| `HazardKind`, `HazardWeather`, `HazardOdds`, `HazardSettings`, `IHazardGround` | `Simulation/ObjectiveHazards.Types.cs` | `SlopePhysics` (the ground) | `HazardChance`, the hazards |
+| `IJoltGround` | `Simulation/Jolts.Types.cs` | `SlopePhysics` | `Jolts` |
+| `IShoulders`, `IHarness`, `IBottles`, `KitsUsed` | `Simulation/Packs.Types.cs` | `Body`; `SlopePhysics`; `OxygenSystem` | `Packs` |
+| `ICampground`, `IFlasks`, `ISleeper` | `Simulation/Tents.Types.cs` | `SlopePhysics`; `Packs`; `Body` | `Tents` |
+| `IDeviceGround` | `Simulation/Devices.Types.cs` | `SlopePhysics` | `Devices` |
+| `DayWarmth`, `HazardChance`, `WindChill` | `Simulation/` | | the weather, the hazards, the jolts, the body |
+| `KnowledgeBase`, `KnowledgeFiles` | `Content/` | | every `…Facts`, `Mountain` |
+
+- TypeScript hands a class what it needs by its shape, and anything with those members fits; C#
+  wants the class to say so: `Body : IRule, IShoulders, ISleeper`, as the table has it. Where
+  TypeScript's `climber(id)` hands back a slice of a richer view (`{ falling, dead }` of the
+  physics' `ClimberView`), the slice is a record of its own (`HarnessClimber`), which the class
+  gives explicitly:
+  `HarnessClimber IHarness.Climber(string id) { var view = Climber(id); return new(view.Falling, view.Dead); }`.
+- A method a TypeScript interface leaves optional (`perish?`) has a default that does nothing; a
+  field it leaves optional (`sheltered?`) defaults to false.
+- The unions of words an action already names are the action's enums, in `GameAction.cs`:
+  `Pace["pace"]` is `Gait`, `Walk["direction"]` is `Direction`, a radio call's channel is
+  `RadioChannel`, `Tool["tool"]` is `ToolKind`, `PackItem` is `PackItem`, a tent's `Chore` is
+  `Chore` but for its `Stop` (the action's own), and the devices' `DeviceKind` is `HandDevice` but
+  for its `None`.
+- A `Record<Kind, X>` handed in as numbers (`HazardSettings.Kinds`, `WindChillNumbers.Risks`) is an
+  `IReadOnlyDictionary<Kind, X>` with every kind in it.
+
 ## The same numbers
 
 A seed plays out to the last digit as it does today (docs/conventions/simulation-core.md → The same
