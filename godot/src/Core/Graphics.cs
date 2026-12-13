@@ -29,6 +29,10 @@ public sealed record Graphics
     /// <summary>Edges smoothed afterwards in the picture (FXAA), cheaper than samples.</summary>
     public bool Fxaa { get; init; }
 
+    /// <summary>Edges smoothed afterwards by finding them in the picture (SMAA): sharper than
+    /// FXAA, dearer, and still cheaper than samples; it takes the place of FXAA.</summary>
+    public bool Smaa { get; init; }
+
     /// <summary>The bright snow's glow.</summary>
     public bool Glow { get; init; } = true;
 
@@ -61,6 +65,7 @@ public sealed record Graphics
         "shadow-filter" => this with { ShadowFilter = Math.Clamp((int)Number(value), 0, 5) },
         "msaa" => this with { Msaa = Samples(value) },
         "fxaa" => this with { Fxaa = true },
+        "smaa" => this with { Smaa = true },
         "no-glow" => this with { Glow = false },
         "lod" => this with { Lod = Math.Clamp(Number(value), 0, 64) },
         "far" => this with { Far = Math.Clamp(Number(value), 0, 10000) },
@@ -87,6 +92,7 @@ public sealed record Graphics
         Add(ShadowFilter != from.ShadowFilter, $"shadow-filter={ShadowFilter}");
         Add(Msaa != from.Msaa, $"msaa={Msaa}");
         Add(Fxaa != from.Fxaa, "fxaa");
+        Add(Smaa != from.Smaa, "smaa");
         Add(Glow != from.Glow, Glow ? "glow" : "no-glow");
         Add(Lod != from.Lod, Invariant($"lod={Lod}"));
         Add(Far != from.Far, Invariant($"far={Far}"));

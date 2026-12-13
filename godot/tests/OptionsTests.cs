@@ -57,6 +57,7 @@ public class OptionsTests
         Assert.Equal(2, graphics.Msaa);
         Assert.True(graphics.Glow);
         Assert.False(graphics.Fxaa);
+        Assert.False(graphics.Smaa);
         Assert.Equal(1, graphics.Lod, 9);
         Assert.Equal(0, graphics.Far, 9);
         Assert.False(graphics.Prepass);
@@ -111,5 +112,13 @@ public class OptionsTests
         Assert.True(Options.Parse(["--near-first"]).Graphics.NearFirst);
         Assert.False(Options.Parse(["--near-first", "--near-first=off"]).Graphics.NearFirst);
         Assert.Equal("prepass near-first", Options.Parse(["--near-first", "--prepass"]).Graphics.Differences(new Graphics()));
+    }
+
+    [Fact]
+    public void EdgesCanBeSmoothedBySmaa()
+    {
+        var graphics = Options.Parse(["--msaa=0", "--smaa"]).Graphics;
+        Assert.True(graphics.Smaa);
+        Assert.Equal("msaa=0 smaa", graphics.Differences(new Graphics()));
     }
 }
