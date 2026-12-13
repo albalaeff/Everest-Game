@@ -79,6 +79,34 @@ internal static class FigureMeshes
         return Made(arrays, 0);
     }
 
+    /// <summary>The scanned glove (<c>glove.gdshader</c>): its points, normals and texture places,
+    /// already where its own bones have them, drawn where its node is.</summary>
+    public static ArrayMesh Glove(Geometry geometry)
+    {
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = Vectors(geometry[Geometry.Position]);
+        arrays[(int)Mesh.ArrayType.Normal] = Vectors(geometry[Geometry.Normal]);
+        arrays[(int)Mesh.ArrayType.TexUV] = Places(geometry);
+        arrays[(int)Mesh.ArrayType.Index] = Turned(geometry.Index ?? Sequence(geometry.Count));
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>A piece of the suit made of simple pieces (<see cref="Solid"/>), not bent by the
+    /// figure's bones but drawn where its node is (<c>figure.gdshader</c>, every point on the first
+    /// bone, which is left still): the cuff on a glove's wrist.</summary>
+    public static ArrayMesh Unbent(Geometry geometry)
+    {
+        var still = geometry.Clone();
+        still.Set(Geometry.Bones, Channel.Filled(still.Count, 0, 0, 0, 0));
+        still.Set(Geometry.Weights, Channel.Filled(still.Count, 1, 0, 0, 0));
+        var mesh = Body(still);
+        mesh.CustomAabb = default;
+        return mesh;
+    }
+
     /// <summary>The points, their normals, their bones (CUSTOM2, numbers over 255) and their shares
     /// of them (CUSTOM3), and the triangles, turned round.</summary>
     private static Godot.Collections.Array Arrays(Geometry geometry)
@@ -102,13 +130,19 @@ internal static class FigureMeshes
         }
         arrays[(int)Mesh.ArrayType.Custom2] = at;
         arrays[(int)Mesh.ArrayType.Custom3] = share;
-        var corners = geometry.Index is { } index ? (int[])index.Clone() : Sequence(count);
+        arrays[(int)Mesh.ArrayType.Index] = Turned(geometry.Index ?? Sequence(count));
+        return arrays;
+    }
+
+    /// <summary>The triangles' corners, each triangle turned round: three.js's fronts as Godot's.</summary>
+    private static int[] Turned(int[] index)
+    {
+        var corners = (int[])index.Clone();
         for (var corner = 0; corner + 2 < corners.Length; corner += 3)
         {
             (corners[corner + 1], corners[corner + 2]) = (corners[corner + 2], corners[corner + 1]);
         }
-        arrays[(int)Mesh.ArrayType.Index] = corners;
-        return arrays;
+        return corners;
     }
 
     private static ArrayMesh Made(Godot.Collections.Array arrays, long formats)

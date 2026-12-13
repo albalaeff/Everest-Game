@@ -83,7 +83,10 @@ kept 14 days.
   the other leg; over the ladders and up the faces of ice as today's game has them (`OnRoute`).
   Pemba walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
   stops on one boot with the other beside it, and looks back for you when you fall behind
-  (`Leading`).
+  (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
+  `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
+  ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
+  `shaders/glove`).
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
