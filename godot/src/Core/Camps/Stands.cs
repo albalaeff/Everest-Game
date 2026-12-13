@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Everest.Core.Climbers;
 
 namespace Everest.Core.Camps;
@@ -26,4 +28,13 @@ public static class Stood
 
     /// <summary>The way into a tent, as a unit step on the ground: where a heading looks.</summary>
     public static (double X, double Z) Inward(double heading) => (-Math.Sin(heading), -Math.Cos(heading));
+}
+
+/// <summary>Where the camps stand (#454): each camp's own tents, Base Camp's big dome (none where
+/// there's no Base Camp), the other expeditions' tents round both camps, and how high the ground is
+/// at a point of the world, under the guy lines' stones and stakes and the dome's trim.</summary>
+public sealed record CampSite(IReadOnlyList<TentStand> Tents, DomeStand? Dome, IReadOnlyList<FarStand> Far, Func<double, double, double> Ground)
+{
+    /// <summary>One of the camps' own tents, by its camp and which of its tents it is.</summary>
+    public TentStand? Tent(string camp, int index) => Tents.FirstOrDefault(tent => tent.Camp == camp && tent.Index == index);
 }

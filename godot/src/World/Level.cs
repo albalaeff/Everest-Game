@@ -11,7 +11,8 @@ namespace Everest.World;
 /// Today's Icefall in Godot (#393), from Base Camp to past the big crevasse: the meshes exported
 /// from the game (`level/*.glb`, tools/export-level.mjs), each kind drawn with its own material:
 /// the glacier's ground and its towers with scanned snow, ice and rock, the valley's walls and
-/// peaks, and the kit, the ropes and the tents in the game's own colours.
+/// peaks, and the kit and the ropes in the game's own colours. The camps' tents are
+/// <c>Camps</c>' (#454).
 /// </summary>
 public sealed partial class Level : Node3D
 {
@@ -39,14 +40,12 @@ public sealed partial class Level : Node3D
         valley.SetShaderParameter("cliff_normal", Texture("cliff_normal"));
         var kit = Kit(metal: 1, cloth: 0);
         var ropes = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
-        var tents = Kit(metal: 0, cloth: 1);
         Add("ground", Ground, GeometryInstance3D.ShadowCastingSetting.On);
         Add("seracs", Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
         // A 9 mm rope is under a texel of the sun's shadow map: its shadow would only flicker.
         Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.Off);
-        Add("tents", tents, GeometryInstance3D.ShadowCastingSetting.On);
     }
 
     private void Add(string kind, Material material, GeometryInstance3D.ShadowCastingSetting shadows)
@@ -64,7 +63,6 @@ public sealed partial class Level : Node3D
                 "seracs" => Colors.Green,
                 "kit" => Colors.Red,
                 "ropes" => Colors.Yellow,
-                "tents" => Colors.Magenta,
                 _ => Colors.Gray,
             };
             material = new StandardMaterial3D { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
