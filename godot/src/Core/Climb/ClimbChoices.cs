@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Everest.Content;
+using Everest.Simulation;
+
+namespace Everest.Core.Climb;
+
+/// <summary>
+/// What the player chose at Base Camp before the climb (#489): their answers on the Your climber
+/// screen, what they packed and their kit. Kept beside the climb's save, so a climb started over
+/// after the game was closed and opened again keeps the climber they made.
+/// </summary>
+public sealed record ClimbChoices(ClimberAnswers Answers, IReadOnlyDictionary<PackItem, double> Pack, Everest.Physics.Kit Kit)
+{
+    /// <summary>The file the choices are kept in, in the saves' folder.</summary>
+    public const string FileName = "choices.json";
+
+    /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba, and no
+    /// training events until the falls (#455) and the ice tools (#456) are drawn.</summary>
+    public Scenario Make(Mountain mountain, double seed) =>
+        mountain.Scenario(seed, Answers, Kit, training: false, Pack, alone: true);
+
+    /// <summary>The stand-in's climb, from <paramref name="seed"/>, before anyone has chosen.</summary>
+    public static Scenario StandIn(Mountain mountain, double seed) =>
+        mountain.Scenario(seed, training: false, alone: true);
+
+    /// <summary>The choices kept in <paramref name="folder"/>: none with no folder, no file, or one
+    /// that can't be read.</summary>
+    public static ClimbChoices? Load(string? folder)
+    {
+        if (folder is null)
+        {
+            return null;
+        }
+        var path = Path.Combine(folder, FileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+        try
+        {
+            return JsonState.To<ClimbChoices>(JsonState.Parse(File.ReadAllText(path)));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or NullReferenceException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Keeps the choices in <paramref name="folder"/>; nothing with no folder.</summary>
+    public void Store(string? folder)
+    {
+        if (folder is null)
+        {
+            return;
+        }
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, FileName), JsonState.Text(this));
+    }
+}
