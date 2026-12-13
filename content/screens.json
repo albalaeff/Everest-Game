@@ -1,0 +1,34 @@
+{
+  "en": {
+    "language": "English",
+    "languages": "Language",
+    "screen": "Screen",
+    "full-screen": "Full screen",
+    "window": "Window",
+    "climb": "Climb",
+    "settings": "Settings",
+    "quit": "Quit the game",
+    "paused": "Paused",
+    "resume": "Go on climbing",
+    "main-menu": "Go to the main menu",
+    "back": "Back",
+    "select": "Select",
+    "change": "Change"
+  },
+  "ru": {
+    "language": "Русский",
+    "languages": "Язык",
+    "screen": "Экран",
+    "full-screen": "Во весь экран",
+    "window": "В окне",
+    "climb": "Начать восхождение",
+    "settings": "Настройки",
+    "quit": "Выйти из игры",
+    "paused": "Пауза",
+    "resume": "Продолжить восхождение",
+    "main-menu": "Выйти в главное меню",
+    "back": "Назад",
+    "select": "Выбрать",
+    "change": "Изменить"
+  }
+}

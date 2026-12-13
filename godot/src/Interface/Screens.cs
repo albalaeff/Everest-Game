@@ -1,0 +1,482 @@
+using System;
+using System.Collections.Generic;
+using Everest.Core;
+using Everest.Walking;
+using Everest.World;
+using Godot;
+
+namespace Everest.Interface;
+
+/// <summary>
+/// The game's screens over the mountain (#406, docs/design/godot-interface.md): the main menu when
+/// the game starts, over the Icefall at dawn; the climb; the pause, over the climb's last
+/// picture held still, when Esc or the gamepad's Start is pressed (or the game loses the screen);
+/// the settings from either. Screens stand one over another and Esc goes back down them. The night
+/// closes between the menu and the climb and opens again, so the view never jumps. The game is
+/// paused while a screen is up; the screens themselves run on. Nothing of it is drawn in the
+/// benchmark, which times the climb alone.
+/// </summary>
+public sealed partial class Screens : CanvasLayer
+{
+    private readonly Control _root = new() { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly FrozenFrame _frozen = new() { Name = "Frozen" };
+    private readonly Control _veil = new() { Name = "Veil", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Shade _shade = new() { Name = "Shade" };
+    private readonly Control _stand = new() { Name = "Stand", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly HintBar _hints = new() { Name = "Hints" };
+    private readonly Curtain _curtain = new() { Name = "Curtain" };
+    private readonly MenuView _view = new() { Name = "MenuView" };
+    private readonly List<Screen> _stack = [];
+    private Settings _settings = null!;
+    private Daylight _daylight = null!;
+    private Walker _walker = null!;
+    private CanvasLayer? _hud;
+    private ScreensCheck? _check;
+    private double _scale;
+    private double _climbHour;
+    private bool _started;
+    private bool _busy = true;
+    private bool _gamepad;
+    private bool _mouseWasCaptured;
+
+    /// <summary>What the screens say, in the language chosen.</summary>
+    public Words Words { get; private set; } = null!;
+
+    /// <summary>True while the game fills the screen.</summary>
+    public bool Fullscreen => DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+
+    public override void _Ready()
+    {
+        if (Options.Parse(OS.GetCmdlineUserArgs()).Benchmark)
+        {
+            QueueFree();
+            return;
+        }
+        Layer = 10;
+        ProcessMode = ProcessModeEnum.Always;
+        AddChild(_view);
+        _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_root);
+        _root.AddChild(_frozen);
+        _veil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(_veil);
+        _veil.AddChild(_shade);
+        _stand.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _veil.AddChild(_stand);
+        _veil.AddChild(_hints);
+        _root.AddChild(_curtain);
+        _veil.Visible = false;
+
+        _settings = Settings.Load();
+        _check = ScreensCheck.FromEnvironment();
+        Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));
+        Fit();
+        GetViewport().SizeChanged += Fit;
+        Callable.From(Start).CallDeferred();
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        Notice(input);
+        if (_busy)
+        {
+            if (input is not InputEventMouseMotion)
+            {
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+        if (_stack.Count == 0)
+        {
+            if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start })
+            {
+                GetViewport().SetInputAsHandled();
+                Pause();
+            }
+            return;
+        }
+        if (input.IsActionPressed("ui_cancel") && !input.IsEcho()
+            || input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } && _stack[^1] is PauseScreen)
+        {
+            GetViewport().SetInputAsHandled();
+            _stack[^1].Back();
+            return;
+        }
+        // A key or a button with nothing chosen (the mouse left it so) chooses the screen's line again.
+        if (GetViewport().GuiGetFocusOwner() is null && IsMove(input))
+        {
+            GetViewport().SetInputAsHandled();
+            _stack[^1].Choose();
+        }
+    }
+
+    public override void _Notification(int what)
+    {
+        // The game left for another window: the climb waits on the pause.
+        if (what == NotificationApplicationFocusOut && _started && _stack.Count == 0 && !_busy && _check is null)
+        {
+            Pause();
+        }
+    }
+
+    /// <summary>Puts <paramref name="screen"/> up over the one up now.</summary>
+    public void Push(Screen screen)
+    {
+        if (_stack.Count > 0)
+        {
+            _stack[^1].Remember();
+            _stack[^1].Visible = false;
+        }
+        _stack.Add(screen);
+        _stand.AddChild(screen);
+        screen.Open(this);
+        Hint();
+    }
+
+    /// <summary>Takes the screen up now down, back to the one under it; never the first.</summary>
+    public void Pop()
+    {
+        if (_stack.Count <= 1)
+        {
+            return;
+        }
+        var top = _stack[^1];
+        _stack.RemoveAt(_stack.Count - 1);
+        _stand.RemoveChild(top);
+        top.QueueFree();
+        var under = _stack[^1];
+        under.Visible = true;
+        under.Enter();
+        under.Choose();
+        Hint();
+    }
+
+    /// <summary>From the main menu to the climb, behind the night.</summary>
+    public async void Climb()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
+        Clear();
+        _veil.Visible = false;
+        _daylight.SetHour(_climbHour);
+        _walker.Lamp.Visible = _daylight.Dark;
+        _walker.Camera.MakeCurrent();
+        SetHud(true);
+        _started = true;
+        GetTree().Paused = false;
+        await ToSignal(_curtain.Open(0.8), Tween.SignalName.Finished);
+        _busy = false;
+    }
+
+    /// <summary>From the pause back to the climb: the held picture fades into the moving one.</summary>
+    public async void Resume()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        var fade = _veil.CreateTween();
+        fade.SetPauseMode(Tween.TweenPauseMode.Process);
+        fade.TweenProperty(_veil, "modulate:a", 0f, 0.16).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+        await ToSignal(fade, Tween.SignalName.Finished);
+        Clear();
+        _veil.Visible = false;
+        _veil.Modulate = Colors.White;
+        GetViewport().Disable3D = false;
+        SetHud(true);
+        GetTree().Paused = false;
+        if (_mouseWasCaptured)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+        await ToSignal(_frozen.Thaw(0.24), Tween.SignalName.Finished);
+        _busy = false;
+    }
+
+    /// <summary>From the pause to the main menu, behind the night; the climb waits where it was.</summary>
+    public async void ToMainMenu()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        await ToSignal(_curtain.Close(0.45), Tween.SignalName.Finished);
+        Clear();
+        _frozen.Drop();
+        GetViewport().Disable3D = false;
+        OpenMainMenu(0.9);
+    }
+
+    /// <summary>Leaves the game, behind the night.</summary>
+    public async void Quit()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
+        GetTree().Quit();
+    }
+
+    /// <summary>Speaks <paramref name="language"/> from now on, and in the games to come.</summary>
+    public void SetLanguage(Language language)
+    {
+        _settings.Language = language;
+        Words = Words.In(language);
+        // Built anew once the row that changed it is done with the key.
+        Callable.From(() =>
+        {
+            foreach (var screen in _stack)
+            {
+                screen.Rebuild();
+            }
+            Hint();
+        }).CallDeferred();
+    }
+
+    /// <summary>Fills the screen, or runs in a window, from now on, and in the games to come.</summary>
+    public void SetFullscreen(bool fullscreen)
+    {
+        _settings.Fullscreen = fullscreen;
+        if (fullscreen)
+        {
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.ExclusiveFullscreen);
+        }
+        else
+        {
+            Windowed();
+        }
+    }
+
+    /// <summary>The game in a window four fifths of the screen's free space, in its middle.</summary>
+    private static void Windowed()
+    {
+        DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        var free = DisplayServer.ScreenGetUsableRect();
+        var size = (Vector2I)((Vector2)free.Size * 0.8f);
+        DisplayServer.WindowSetSize(size);
+        DisplayServer.WindowSetPosition(free.Position + (free.Size - size) / 2);
+    }
+
+    /// <summary>Once the mountain is built: the main menu, the night opening on it.</summary>
+    private void Start()
+    {
+        var main = GetParent();
+        _daylight = main.GetNode<Daylight>("Daylight");
+        _walker = main.GetNode<Walker>("Walker");
+        _hud = main.GetNodeOrNull<CanvasLayer>("Hud");
+        _climbHour = _daylight.Hour;
+        _view.Build(Route.Parse(FileAccess.GetFileAsString("res://level/route.json")));
+        // The player's choice of window, unless the game was started in one to be tried.
+        if (_settings.Fullscreen == false && !Array.Exists(OS.GetCmdlineUserArgs(), argument => argument == "--windowed"))
+        {
+            Windowed();
+        }
+        if (_check is not null)
+        {
+            _check.Run(this);
+            return;
+        }
+        OpenMainMenu(1.6);
+    }
+
+    /// <summary>The main menu over the mountain at the menu's hour, the night opening on it over
+    /// <paramref name="seconds"/>.</summary>
+    private async void OpenMainMenu(double seconds)
+    {
+        _busy = true;
+        GetTree().Paused = true;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        SetHud(false);
+        _climbHour = _started ? _daylight.Hour : _climbHour;
+        _walker.Lamp.Visible = false;
+        _daylight.SetHour(_check?.Hour ?? MenuView.Hour);
+        _view.Look(_check?.Time ?? 0);
+        _veil.Visible = true;
+        _veil.Modulate = Colors.White;
+        Push(new MainMenu { Started = _started });
+        await ToSignal(_curtain.Open(seconds), Tween.SignalName.Finished);
+        _busy = false;
+    }
+
+    /// <summary>From the climb to the pause: the climb's last picture held still under the menu.</summary>
+    private async void Pause()
+    {
+        _busy = true;
+        _mouseWasCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        GetTree().Paused = true;
+        SetHud(false);
+        // The picture without the walk's words: the next one drawn.
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.3);
+        GetViewport().Disable3D = true;
+        _veil.Visible = true;
+        _veil.Modulate = Colors.White;
+        Push(new PauseScreen());
+        _busy = false;
+    }
+
+    /// <summary>Takes every screen down.</summary>
+    private void Clear()
+    {
+        foreach (var screen in _stack)
+        {
+            _stand.RemoveChild(screen);
+            screen.QueueFree();
+        }
+        _stack.Clear();
+    }
+
+    private void SetHud(bool visible)
+    {
+        if (_hud is not null)
+        {
+            _hud.Visible = visible;
+        }
+    }
+
+    private void Hint()
+    {
+        if (_stack.Count > 0)
+        {
+            _hints.Tell(_stack[^1].Hints(), _gamepad);
+        }
+    }
+
+    /// <summary>Draws the screens for the window's size: the theme at its scale, the hints at its foot.</summary>
+    private void Fit()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        var scale = InterfaceScale.Of(size.X, size.Y);
+        if (Math.Abs(scale - _scale) > 1e-9)
+        {
+            _scale = scale;
+            _root.Theme = GameTheme.Build(scale);
+        }
+        var bottom = _root.Theme!.GetConstant("hints_bottom", GameTheme.Screen);
+        var left = _root.Theme.GetConstant("left", GameTheme.Screen);
+        _hints.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+        _hints.GrowVertical = Control.GrowDirection.Begin;
+        _hints.OffsetLeft = left;
+        _hints.OffsetRight = left;
+        _hints.OffsetBottom = -bottom;
+        _hints.OffsetTop = -bottom;
+    }
+
+    /// <summary>Hints for the keys or the gamepad, whichever the player touched last.</summary>
+    private void Notice(InputEvent input)
+    {
+        var gamepad = input switch
+        {
+            InputEventJoypadButton => true,
+            InputEventJoypadMotion motion => Math.Abs(motion.AxisValue) > 0.5f || _gamepad,
+            InputEventKey or InputEventMouseButton => false,
+            InputEventMouseMotion motion => motion.Relative.Length() < 3 && _gamepad,
+            _ => _gamepad,
+        };
+        if (gamepad != _gamepad)
+        {
+            _gamepad = gamepad;
+            Hint();
+        }
+    }
+
+    private static bool IsMove(InputEvent input) =>
+        input.IsActionPressed("ui_up") || input.IsActionPressed("ui_down") || input.IsActionPressed("ui_left")
+        || input.IsActionPressed("ui_right") || input.IsActionPressed("ui_accept") || input.IsActionPressed("ui_focus_next");
+
+    /// <summary>For <see cref="ScreensCheck"/>: puts the screens as a check asks, at once.</summary>
+    internal void Stage(string open)
+    {
+        _busy = true;
+        _curtain.Visible = false;
+        switch (open)
+        {
+            case "pause":
+            case "pause-settings":
+                _started = true;
+                _daylight.SetHour(_climbHour);
+                _walker.Lamp.Visible = _daylight.Dark;
+                _walker.Camera.MakeCurrent();
+                GetTree().Paused = true;
+                SetHud(false);
+                Callable.From(async () =>
+                {
+                    // The climb drawn for a while first, so the sky has settled in the held picture.
+                    for (var frame = 0; frame < 10; frame++)
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    }
+                    _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.01);
+                    GetViewport().Disable3D = true;
+                    _veil.Visible = true;
+                    Push(new PauseScreen());
+                    if (open == "pause-settings")
+                    {
+                        Push(new SettingsScreen());
+                    }
+                }).CallDeferred();
+                break;
+            case "climb":
+                _daylight.SetHour(_climbHour);
+                _walker.Camera.MakeCurrent();
+                SetHud(true);
+                break;
+            default:
+                GetTree().Paused = true;
+                SetHud(false);
+                _walker.Lamp.Visible = false;
+                _daylight.SetHour(_check?.Hour ?? MenuView.Hour);
+                _view.Still = _check?.Time is not null;
+                _view.Look(_check?.Time ?? 0);
+                _veil.Visible = true;
+                Push(new MainMenu());
+                if (open == "settings")
+                {
+                    Push(new SettingsScreen());
+                }
+                break;
+        }
+    }
+
+    /// <summary>For <see cref="ScreensCheck"/>: draws <paramref name="picture"/> in place of the mountain.</summary>
+    internal void Backdrop(Texture2D picture)
+    {
+        var backdrop = new TextureRect
+        {
+            Name = "Backdrop",
+            Texture = picture,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(backdrop);
+        _root.MoveChild(backdrop, 0);
+        GetViewport().Disable3D = true;
+    }
+
+    /// <summary>For <see cref="ScreensCheck"/>: hints for a gamepad.</summary>
+    internal void UseGamepad()
+    {
+        _gamepad = true;
+        Hint();
+    }
+
+    /// <summary>For <see cref="ScreensCheck"/>: chooses the line called <paramref name="key"/>.</summary>
+    internal void ChooseLine(string key)
+    {
+        if (_stack.Count > 0)
+        {
+            _stack[^1].Choose(key);
+        }
+    }
+}

@@ -32,5 +32,6 @@ Each page was written in chat as its part was built (16–19 Nov 2026). The merg
 | Weather that changes, the forecast and the cold                                      | #272                   | [design/weather.md](design/weather.md)     |
 | The Icefall's walls of ice: their look by day and night, and the taller steps        | #290                   | [design/ice-walls.md](design/ice-walls.md) |
 | The glacier's ice under the route: its layers, its bare blue ice, a headlamp in it   | #306                   | [design/glacier-ice.md](design/glacier-ice.md) |
+| The Godot game's screens: the main menu over the live Icefall, the pause, the settings | #406 | [design/godot-interface.md](design/godot-interface.md) |
 
 A change that alters what a page says updates the page in the same PR.

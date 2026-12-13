@@ -11,9 +11,11 @@ engines draw the same place.
 CI (`.github/workflows/godot.yml`) builds it for Windows on every push that touches `godot/`; the
 run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, then:
 
-- **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
-  `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
-  `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
+- **`Everest.exe`** opens on the main menu (#406): Climb, Settings (the language, full screen or a
+  window) and Quit, with the keys, the mouse or a gamepad. On the route W and S walk, Shift
+  faster, click and move the mouse to look, `[` and `]` turn the clock back and on by half an
+  hour, and Esc pauses: go on climbing, the settings, the main menu or quit.
+  `Everest.exe -- --hour=6:30 --along=120` climbs at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
@@ -54,6 +56,10 @@ sun's shadows, the scene, the glow) and lists the slowest in its table.
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
   hour, lets the picture settle, times every frame on the processor and the graphics card with
   vsync off, and takes a picture.
+- **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
+  pause over the climb's last picture held still, the settings; one theme for all of them
+  (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in `src/Core/Palette.cs`), the words in
+  `content/screens.json` in English and Russian. `docs/design/godot-interface.md` is the design.
 
 ## Working on it
 
@@ -69,3 +75,10 @@ tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and th
 and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back).
+
+`EVEREST_SCREENS` puts the screens up without hands and takes a picture of them
+(`src/Interface/ScreensCheck.cs` lists its parts):
+`EVEREST_SCREENS="open=settings;language=ru;shot=/tmp/shots/settings.png"` with the line above
+minus its `--benchmark` options. `bare` takes the mountain without the screens, and
+`backdrop=/tmp/shots/bare.png` draws the screens over that picture instead of the mountain, in
+seconds rather than minutes.
