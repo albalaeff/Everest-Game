@@ -1536,6 +1536,257 @@
       "fitted": "2026-11-21"
     },
     {
+      "id": "weather.graupel-size",
+      "kind": "fact",
+      "claim": "Graupel, the snow pellets of the Khumbu's spring showers, is this big across.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 1,
+            "max": 4
+          },
+          "unit": "mm",
+          "note": "Hexagonal graupel of 1 to 4 mm, as measured; lump and conical graupel from about 0.5 to 3 mm.",
+          "source": {
+            "title": "Locatelli and Hobbs 1974, Fall speeds and masses of solid precipitation particles (J. Geophys. Res. 79, 2185–2197)",
+            "url": "https://www.inscc.utah.edu/~garrett/ewExternalFiles/Fall%20speeds%20and%20masses%20of%20solid%20precipitation%20particles.pdf"
+          },
+          "checked": "2026-12-13"
+        },
+        {
+          "value": 5,
+          "unit": "mm",
+          "note": "Snow pellets: white, opaque ice particles, conical or rounded, their diameter as large as 5 mm; they bounce and often break on hard ground.",
+          "source": {
+            "title": "WMO International Cloud Atlas: Snow pellets",
+            "url": "https://cloudatlas.wmo.int/en/snow-pellets.html"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.graupel-fall-speed",
+      "kind": "fact",
+      "claim": "Graupel falls at this speed in still air.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 0.8,
+            "max": 2.4
+          },
+          "unit": "m/s",
+          "note": "Hexagonal graupel of 1 to 4 mm falls at 0.8 to 2.4 m/s; lump graupel's speed grows with its size as V = 1.16 D^0.46 (D in mm).",
+          "source": {
+            "title": "Locatelli and Hobbs 1974, Fall speeds and masses of solid precipitation particles (J. Geophys. Res. 79, 2185–2197)",
+            "url": "https://www.inscc.utah.edu/~garrett/ewExternalFiles/Fall%20speeds%20and%20masses%20of%20solid%20precipitation%20particles.pdf"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.snowflake-size",
+      "kind": "fact",
+      "claim": "Snowflakes, aggregates of crystals, are this big across.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 1,
+            "max": 14
+          },
+          "unit": "mm",
+          "note": "Unrimed aggregates of dendrites from 1 to 14 mm across.",
+          "source": {
+            "title": "Locatelli and Hobbs 1974, Fall speeds and masses of solid precipitation particles (J. Geophys. Res. 79, 2185–2197)",
+            "url": "https://www.inscc.utah.edu/~garrett/ewExternalFiles/Fall%20speeds%20and%20masses%20of%20solid%20precipitation%20particles.pdf"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.snowflake-fall-speed",
+      "kind": "fact",
+      "claim": "Snowflakes fall at this speed in still air.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 0.5,
+            "max": 1.4
+          },
+          "unit": "m/s",
+          "note": "Unrimed aggregates of dendrites, 1 to 14 mm across, fall at 0.5 to 1.4 m/s; densely rimed ones about 1.3 times faster.",
+          "source": {
+            "title": "Locatelli and Hobbs 1974, Fall speeds and masses of solid precipitation particles (J. Geophys. Res. 79, 2185–2197)",
+            "url": "https://www.inscc.utah.edu/~garrett/ewExternalFiles/Fall%20speeds%20and%20masses%20of%20solid%20precipitation%20particles.pdf"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.snow-drift-threshold-dry",
+      "kind": "fact",
+      "claim": "Dry snow starts to drift in a wind of this speed 10 m above the ground.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 4,
+            "max": 11
+          },
+          "unit": "m/s",
+          "note": "Most threshold 10-m wind speeds for dry snow transport, averaging 7.7 m/s, from the Canadian prairies' weather stations.",
+          "source": {
+            "title": "Li and Pomeroy 1997, Estimates of Threshold Wind Speeds for Snow Transport Using Meteorological Data (J. Appl. Meteor. 36, 205–213)",
+            "url": "https://scilit.com/publications/804a0cd2e731a83aa94fdede0ddd3b7c"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.snow-drift-threshold-wet",
+      "kind": "fact",
+      "claim": "Wet or crusted snow starts to drift in a wind of this speed 10 m above the ground.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 7,
+            "max": 14
+          },
+          "unit": "m/s",
+          "note": "Most threshold 10-m wind speeds for wet snow transport, averaging 9.9 m/s.",
+          "source": {
+            "title": "Li and Pomeroy 1997, Estimates of Threshold Wind Speeds for Snow Transport Using Meteorological Data (J. Appl. Meteor. 36, 205–213)",
+            "url": "https://scilit.com/publications/804a0cd2e731a83aa94fdede0ddd3b7c"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.blowing-snow-height",
+      "kind": "fact",
+      "claim": "Snow the wind lifts under this height is drifting snow; over it, blowing snow, in which one sees very little at eye level.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 1.8,
+          "unit": "m",
+          "note": "Blowing snow is raised to moderate or great heights, drifting snow to small ones; in blowing snow the horizontal visibility at eye level, 1.80 m above the ground, is generally very poor.",
+          "source": {
+            "title": "WMO International Cloud Atlas: Blowing snow",
+            "url": "https://cloudatlas.wmo.int/en/blowing-snow.html"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.diamond-dust-air",
+      "kind": "fact",
+      "claim": "Diamond dust, ice crystals that glitter in the air, falls from a clear sky in calm air colder than this.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": -10,
+          "unit": "°C",
+          "note": "Very small ice crystals, often plates about 100 µm across, falling from a clear sky in clear, calm, cold weather below about −10 °C, in polar and alpine places; seen mainly where they glitter in the sun.",
+          "source": {
+            "title": "WMO International Cloud Atlas: Diamond dust",
+            "url": "https://cloudatlas.wmo.int/en/diamond-dust.html"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.diamond-dust-size",
+      "kind": "fact",
+      "claim": "The ice crystals of diamond dust are this big across.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 0.1,
+          "unit": "mm",
+          "note": "Usually well-developed crystals, often plates, with typical diameters of about 100 µm; so tiny they seem to hang in the air, seen mainly where they sparkle in the sun.",
+          "source": {
+            "title": "WMO International Cloud Atlas: Diamond dust",
+            "url": "https://cloudatlas.wmo.int/en/diamond-dust.html"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.diamond-dust-fall-speed",
+      "kind": "fact",
+      "claim": "Ice crystals a tenth of a millimetre across fall at this speed in still air.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 0.07,
+            "max": 0.11
+          },
+          "unit": "m/s",
+          "note": "At most 0.07 m/s for a compact crystal 60 µm across; 0.107 m/s on average for the crystals of about 100 µm Yagi (1970) measured in a supercooled fog.",
+          "source": {
+            "title": "Westbrook 2008, The fall speeds of sub-100 µm ice crystals (Q. J. R. Meteorol. Soc. 134, 1243–1251)",
+            "url": "https://arxiv.org/abs/0801.1618"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.icefall-wind-direction",
+      "kind": "fact",
+      "claim": "At the head of the Khumbu valley the wind blows up the valley by day and weakly down it at night, and the jet stream's storms come out of the west: up the Icefall, which climbs east into the Western Cwm.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Up-valley winds by day, from around 09:00 to 18:00 in December; at the valley's top at night the wind was weak, under 1 m/s, and blew down the valley.",
+          "source": {
+            "title": "Atmospheric Chemistry and Physics 23, 821 (2023): the winds of four Himalayan valleys, the Khumbu among them",
+            "url": "https://acp.copernicus.org/articles/23/821/2023/"
+          },
+          "checked": "2026-12-13"
+        },
+        {
+          "note": "A storm coming out of the west, Nuptse sheltering the camp a little.",
+          "source": {
+            "title": "National Geographic: Jet stream winds whip fresh snow from the summit of Nuptse at night",
+            "url": "https://www.nationalgeographic.com/adventure/article/dispatch-may-11-text"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.jet-stream-plumes",
+      "kind": "fact",
+      "claim": "The jet stream's winds whip the fresh snow off the summits round the Western Cwm in plumes, Nuptse's among them.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "Jet stream winds whip fresh snow from the summit of Nuptse under the light of a full moon.",
+          "source": {
+            "title": "National Geographic: Jet stream winds whip fresh snow from the summit of Nuptse at night",
+            "url": "https://www.nationalgeographic.com/adventure/article/dispatch-may-11-text"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
       "id": "weather.icefall-spring-days",
       "kind": "question",
       "question": "How often in late April are the Icefall's days fine, windy, snowing from the afternoon or stormy, and how long do its bad spells last?",
