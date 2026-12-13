@@ -1,0 +1,196 @@
+using System;
+using System.Linq;
+using System.Threading;
+using Everest.Core;
+using Everest.Core.Sound;
+using Everest.Walking;
+using Everest.World;
+using Godot;
+
+namespace Everest.Sound;
+
+/// <summary>
+/// The climb's sound in the Godot test (#404): today's recordings (`sounds/`, credited in
+/// `sounds/CREDITS.md`) mixed as today's game mixes them (<see cref="Mixer"/>), on a thread of its
+/// own, and played through one <see cref="AudioStreamGenerator"/>. What the player hears is today's
+/// (<see cref="ClimbSounds"/>), told by the walk (<see cref="WalkEars"/>): the player's boots and
+/// Pemba's, their breath, the wind and the glacier, by the hour. The sprites are decoded on a thread
+/// as the test starts, the steps first; each kind of sound is heard once its sprite is ready. The
+/// benchmark is timed in silence. M mutes it.
+/// </summary>
+public sealed partial class ClimbSound : Node
+{
+    /// <summary>The seed the sounds draw their chances from: the same plays every run.</summary>
+    private const long Seed = 404;
+    /// <summary>How far ahead of the speakers the mix keeps, in samples, at first and at the most:
+    /// more after each time the speakers ran dry.</summary>
+    private const int Ahead = 2048;
+    private const int MostAhead = 8192;
+    private const int MoreAhead = 512;
+    /// <summary>How many samples of a sprite are decoded at a time.</summary>
+    private const int DecodeChunk = 16384;
+
+    private WalkEars? _ears;
+    private Walker? _walker;
+    private Daylight? _daylight;
+    private AudioStreamPlayer? _speakers;
+    private AudioStreamGenerator? _generator;
+    private AudioStreamGeneratorPlayback? _output;
+    private Thread? _decoding;
+    private Thread? _mixing;
+    private volatile bool _running;
+
+    public override void _Ready()
+    {
+        if (Options.Parse(OS.GetCmdlineUserArgs()).Benchmark)
+        {
+            return;
+        }
+        // After the walker has moved, so each frame hears where the eyes are now.
+        ProcessPriority = 10;
+        var rate = (int)AudioServer.GetMixRate();
+        var mixer = new Mixer(rate);
+        _generator = new AudioStreamGenerator
+        {
+            MixRateMode = AudioStreamGenerator.AudioStreamGeneratorMixRate.Output,
+            BufferLength = 0.25f,
+        };
+        _speakers = new AudioStreamPlayer { Name = "Speakers", Stream = _generator };
+        AddChild(_speakers);
+        _speakers.Play();
+        var output = _output = (AudioStreamGeneratorPlayback)_speakers.GetStreamPlayback();
+        var sprites = Takes.Order.Select(sprite => (sprite, GD.Load<AudioStreamMP3>($"res://sounds/{Takes.Name(sprite)}.mp3"))).ToArray();
+        _running = true;
+        _decoding = new Thread(() => Guarded(() => Decode(sprites, mixer))) { IsBackground = true, Name = "Everest sound sprites" };
+        _mixing = new Thread(() => Guarded(() => Mix(mixer, output))) { IsBackground = true, Name = "Everest sound mix" };
+        _decoding.Start();
+        _mixing.Start();
+        var route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
+        _ears = new WalkEars(route, new ClimbSounds(mixer, Seed), Walker.PembaAhead);
+        GD.Print($"Everest Godot test: sound at {rate} Hz, M mutes it");
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_ears is null)
+        {
+            return;
+        }
+        // The walk and the clock are the test's own, made after this node.
+        _walker ??= GetParent()?.GetNodeOrNull<Walker>("Walker");
+        _daylight ??= GetParent()?.GetNodeOrNull<Daylight>("Daylight");
+        if (_walker is null || _daylight is null)
+        {
+            return;
+        }
+        var camera = _walker.Camera;
+        var eye = camera.GlobalPosition;
+        var right = camera.GlobalBasis.X.Normalized();
+        _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (_ears is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.M })
+        {
+            AudioServer.SetBusMute(0, !AudioServer.IsBusMute(0));
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        _running = false;
+        _decoding?.Join();
+        _mixing?.Join();
+        // Let go of the speakers' stream and leave it playing: the player, freed with the scene,
+        // takes it along. Stopped here, it would wait for an audio frame that doesn't come at the
+        // end, and Godot count it as leaked.
+        _output?.Dispose();
+        _generator?.Dispose();
+    }
+
+    /// <summary>Runs a thread's work, and if it fails, says so and lets the test go on in silence:
+    /// an exception left on a thread of its own would end the whole game.</summary>
+    private static void Guarded(Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception failure)
+        {
+            GD.PushError($"Everest Godot test: the sound stopped: {failure}");
+        }
+    }
+
+    /// <summary>Decodes each sprite to mono samples at the mixer's rate and gives it to the mixer.</summary>
+    private void Decode((Sprite Sprite, AudioStreamMP3 Stream)[] sprites, Mixer mixer)
+    {
+        foreach (var (sprite, stream) in sprites)
+        {
+            using var playback = stream.InstantiatePlayback();
+            playback.Start(0);
+            var samples = new float[(int)(stream.GetLength() * mixer.Rate) + DecodeChunk];
+            var count = 0;
+            while (_running)
+            {
+                var frames = playback.MixAudio(1, DecodeChunk);
+                if (count + frames.Length > samples.Length)
+                {
+                    Array.Resize(ref samples, (count + frames.Length) * 2);
+                }
+                for (var index = 0; index < frames.Length; index++)
+                {
+                    // The recordings are mono: both sides alike.
+                    samples[count + index] = frames[index].X;
+                }
+                count += frames.Length;
+                if (frames.Length < DecodeChunk)
+                {
+                    break;
+                }
+            }
+            playback.Stop();
+            if (!_running)
+            {
+                return;
+            }
+            Array.Resize(ref samples, count);
+            mixer.Add(sprite, samples);
+        }
+    }
+
+    /// <summary>Keeps the speakers' buffer filled a little ahead with the mix, block by block, until
+    /// the test ends.</summary>
+    private void Mix(Mixer mixer, AudioStreamGeneratorPlayback output)
+    {
+        var left = new float[MostAhead];
+        var right = new float[MostAhead];
+        var frames = new Vector2[MostAhead];
+        var room = output.GetFramesAvailable();
+        var ahead = Ahead;
+        long? skips = null;
+        while (_running)
+        {
+            var queued = room - output.GetFramesAvailable();
+            var wanted = Math.Max(ahead - queued, 0) / Mixer.Quantum * Mixer.Quantum;
+            if (wanted > 0)
+            {
+                mixer.Render(left.AsSpan(0, wanted), right.AsSpan(0, wanted));
+                for (var index = 0; index < wanted; index++)
+                {
+                    frames[index] = new Vector2(left[index], right[index]);
+                }
+                output.PushBuffer(frames.AsSpan(0, wanted));
+            }
+            // Ran dry since: keep further ahead.
+            var skipped = output.GetSkips();
+            if (skips is { } before && skipped > before)
+            {
+                ahead = Math.Min(ahead + MoreAhead, MostAhead);
+            }
+            skips = skipped;
+            Thread.Sleep(2);
+        }
+    }
+}
