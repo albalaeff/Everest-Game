@@ -18,8 +18,9 @@ build). Right-click the zip, Extract All, then in its folder:
 - **`Everest.exe`** opens on the main menu (#406): Climb, Settings (the language, full screen or a
   window) and Quit, with the keys, the mouse or a gamepad. On the route W and S walk, Shift
   faster, click and move the mouse to look, `[` and `]` turn the clock back and on by half an
-  hour, 1 to 5 change the weather (clear, cloud, snow, wind, storm), M mutes the sound, and Esc
-  pauses: go on climbing, the settings, the main menu or quit.
+  hour, 1 to 5 change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows
+  the keys again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock
+  and the altitude stand top left.
   `Everest.exe -- --hour=6:30 --along=120` climbs at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
@@ -50,8 +51,12 @@ kept 14 days.
 ## How it's made
 
 - **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
-  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents), the route's line every
-  quarter metre, and the light by the hour. `tools/capture-views.mjs` photographs today's game at
+  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents) and the light by the hour.
+  The route's line, where the feet go every quarter metre from Base Camp to Camp 1
+  (`level/route.json`), is the C# core's own since Stage 2 (#451): its ground and ladders bent
+  into the world by the trail (`src/Core/Level/IcefallRoute.cs`), on today's game's line to a
+  tenth of a millimetre as far as the export read it (`tests/Level/RouteLineTests.cs`);
+  `UPDATE_ROUTE=1 dotnet test tests` writes it again. `tools/capture-views.mjs` photographs today's game at
   the benchmark's places and keeps its camera in `level/views.json`, so Godot looks from the same
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
   A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
@@ -118,9 +123,12 @@ kept 14 days.
   hour, lets the picture settle, times every frame on the processor and the graphics card with
   vsync off, and takes a picture.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
-  pause over the climb's last picture held still, the settings; one theme for all of them
-  (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in `src/Core/Palette.cs`), the words in
-  `content/screens.json` in English and Russian. `docs/design/godot-interface.md` is the design.
+  pause over the climb's last picture held still, the settings; the climb's own screen
+  (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card) and the sheets over
+  it (the pack, the self-check); one theme for all of them (`GameTheme.cs`: Jost and Inter in
+  `fonts/`, the colours in `src/Core/Palette.cs`, the gear's line pictures in `icons/`), the words in
+  `content/screens.json` and `content/hud.json` in English and Russian.
+  `docs/design/godot-interface.md` is the design.
 
 ## Working on it
 
@@ -137,11 +145,13 @@ and the prints off, and `climbers=0` leaves the climbers out, to see what they c
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
-summitplumes).
+summitplumes), and `EVEREST_SNOW_HIDE=veils,drift` leaves those fields undrawn, to time what each
+costs.
 
 `EVEREST_SCREENS` puts the screens up without hands and takes a picture of them
 (`src/Interface/ScreensCheck.cs` lists its parts):
 `EVEREST_SCREENS="open=settings;language=ru;shot=/tmp/shots/settings.png"` with the line above
-minus its `--benchmark` options. `bare` takes the mountain without the screens, and
+minus its `--benchmark` options; `open=hud`, `hud-rope`, `pack` or `body` shows the climb's screen
+with made-up readings. `bare` takes the mountain without the screens, and
 `backdrop=/tmp/shots/bare.png` draws the screens over that picture instead of the mountain, in
 seconds rather than minutes.

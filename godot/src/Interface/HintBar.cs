@@ -27,13 +27,8 @@ public sealed partial class HintBar : HBoxContainer
         }
         foreach (var (hint, words) in hints)
         {
-            var pair = new HBoxContainer { ThemeTypeVariation = GameTheme.HintPair, MouseFilter = MouseFilterEnum.Ignore };
             var (key, round) = Cap(hint, gamepad);
-            var cap = new PanelContainer { ThemeTypeVariation = round ? GameTheme.ButtonCap : GameTheme.KeyCap, MouseFilter = MouseFilterEnum.Ignore };
-            cap.AddChild(new Label { Text = key, ThemeTypeVariation = GameTheme.KeyName, HorizontalAlignment = HorizontalAlignment.Center });
-            pair.AddChild(cap);
-            pair.AddChild(new Label { Text = words, ThemeTypeVariation = GameTheme.Hint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
-            AddChild(pair);
+            AddChild(KeyCaps.Pair(key, words, GameTheme.Hint, round));
         }
     }
 
@@ -44,6 +39,11 @@ public sealed partial class HintBar : HBoxContainer
         (Hint.Select, true) => ("A", true),
         (Hint.Back, false) => ("Esc", false),
         (Hint.Back, true) => ("B", true),
-        _ => ("←  →", false),
+        (Hint.Change, _) => ("←  →", false),
+        (Hint.Use, false) => ("Enter", false),
+        (Hint.Use, true) => ("A", true),
+        (Hint.Close, false) => ("Esc", false),
+        (Hint.Close, true) => ("B", true),
+        _ => ("↑  ↓", false),
     };
 }
