@@ -48,7 +48,7 @@ public sealed partial class Climbers : Node3D
     private OnRoute _pembaOn = null!;
     private OnRoute _ownOn = null!;
     private ClimberKit _kit = null!;
-    private Task<(Built Near, Built? Far, Built Own, OwnHands Hands)>? _sculpting;
+    private Task<(Built Near, Built Far, Built Own, Built OwnCaster, OwnHands Hands)>? _sculpting;
     private Face? _pembaFace;
     private Figure? _pemba;
     private Figure? _own;
@@ -87,8 +87,8 @@ public sealed partial class Climbers : Node3D
         {
             var hands = kit.OwnHands();
             var (near, far) = await kit.Sculpted(ClimberBody.Sherpa, fit, own: false);
-            var (own, _) = await kit.Sculpted(ClimberBody.Player, null, own: true);
-            return (near, far, own, await hands);
+            var (own, caster) = await kit.Sculpted(ClimberBody.Player, null, own: true);
+            return (near, far, own, caster, await hands);
         });
         GD.Print($"Everest Godot test: the climbers' kit loaded in {Time.GetTicksMsec() - started} ms");
     }
@@ -128,13 +128,13 @@ public sealed partial class Climbers : Node3D
             SetProcess(false);
             return false;
         }
-        var (near, far, own, hands) = sculpting.Result;
+        var (near, far, own, caster, hands) = sculpting.Result;
         _pemba = new Figure { Name = "Pemba" };
         AddChild(_pemba);
         _pemba.Build(_kit, ClimberBody.Sherpa, near, far, _pembaFace);
         _own = new Figure { Name = "Own" };
         AddChild(_own);
-        _own.Build(_kit, ClimberBody.Player, own, null, null);
+        _own.Build(_kit, ClimberBody.Player, own, null, null, caster);
         _gloves = new OwnGloves { Name = "Gloves" };
         _own.AddChild(_gloves);
         _gloves.Build(_kit, hands);
