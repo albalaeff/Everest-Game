@@ -1,8 +1,8 @@
 namespace Everest.Simulation;
 
-// The body's types that other parts of the game meet it by, ported ahead of the rule (#399): where
-// a climber is, the legs that move them, and the weather outdoors. The piece that ports
-// `body/body.ts` adds the rest here (the cold it feels, the breathing, its views), and the rule in
+// The body's types that other parts of the game meet it by (#399): where a climber is, the legs
+// that move them and the weather outdoors, ported ahead of the rule; and the cold it feels, the
+// oxygen it breathes and the debrief's view of its cold, ported with it (#410). The rule is in
 // Body/Body.cs. The body's own classes are in Everest.Simulation too, as the README says.
 
 /// <summary>Where a climber is, as the body needs to know it.</summary>
@@ -53,4 +53,19 @@ public interface IOutdoors
     double AirNow(double altitude);
 
     double WindNow();
+}
+
+/// <summary>What the body feels the cold by (#272): the cold's numbers, the wind chill and the
+/// weather.</summary>
+public sealed record ColdSense(ColdNumbers Numbers, WindChill Chill, IOutdoors Outdoors);
+
+/// <summary>A climber's cold as the debrief reads it (#272): their core, in °C, the parts
+/// frostbitten, and whether the cold killed them.</summary>
+public sealed record ColdView(double Core, IReadOnlyList<FrostPart> Frostbitten, bool Froze);
+
+/// <summary>The supplemental oxygen the climbers breathe: the oxygen system's (#23).</summary>
+public interface IBreathing
+{
+    /// <summary>In L/min: nought on the air alone.</summary>
+    double Flow(string id);
 }
