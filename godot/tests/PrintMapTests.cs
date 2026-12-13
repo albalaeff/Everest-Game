@@ -61,4 +61,20 @@ public class PrintMapTests
         Assert.True(map.DepthAt(0.3, 10) < 0.01);
         Assert.Equal(0, map.DepthAt(1.0, 10));
     }
+
+    [Fact]
+    public void ClearedEveryPrintIsSmoothedAwayAndItsLayersDrawnAgain()
+    {
+        var map = Map();
+        var (x, z) = map.Trail.FromMap(0.1, 12);
+        map.Press(x, z, 0, left: false, depth: 0.04, slumped: 0);
+        map.Lane(30, 35, 0.9, _ => 0.02, _ => 0);
+        map.TakeChanged();
+        map.Clear();
+        Assert.Equal(0, map.DepthAtWorld(x, z + 0.1));
+        Assert.Equal(0, map.DepthAt(0, 32));
+        Assert.Equal([2, 5, 6], map.TakeChanged());
+        map.Clear();
+        Assert.Empty(map.TakeChanged());
+    }
 }

@@ -31,7 +31,7 @@ public partial class Main : Node3D
 
         var started = Time.GetTicksMsec();
         var map = new PrintMap(trail, -route.Points[0].Z - 3, -route.Points[^1].Z + 3);
-        Footfalls.Tread(map, route, walkers: 7, seed: 393);
+        Footfalls.Tread(map, route);
         _prints = new SnowPrints(map);
         GD.Print($"Everest Godot test: the trail's trench trodden in {Time.GetTicksMsec() - started} ms, {map.Count} layers");
 
