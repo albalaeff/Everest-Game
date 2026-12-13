@@ -10,7 +10,7 @@ namespace Everest.Core.Climb;
 /// the way the route heads where they stand, their footing, and the way their body faces along the
 /// route (today's `Climbers.playerWay`): up a ladder against a wall or a face, the way it climbs;
 /// otherwise the way they look along the route, with some give, so a glance sideways doesn't turn
-/// them about. The ice tools aim nowhere yet: #456 brings their swing.
+/// them about. Where the ice tools aim, the ice tools' node answers (<see cref="Aiming"/>, #456).
 /// </summary>
 public sealed class FirstPersonPlayer(SlopePhysics physics, string player, Trail trail, FirstPersonLook look, IFooting footing)
     : IFirstPersonView
@@ -31,7 +31,11 @@ public sealed class FirstPersonPlayer(SlopePhysics physics, string player, Trail
 
     public IFooting Footing => footing;
 
-    public Aimed? Aim(Hand? hand) => null;
+    /// <summary>Where a swing of <c>hand</c>'s tool (either hand's when none) would bite, as the ice
+    /// tools answer it from the eyes (#456); none until they do.</summary>
+    public Func<Hand?, Aimed?>? Aiming { get; set; }
+
+    public Aimed? Aim(Hand? hand) => Aiming?.Invoke(hand);
 
     /// <summary>A frame: the way the body faces, from where it climbs or where the head looks.</summary>
     public void Update()

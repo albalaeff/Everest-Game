@@ -463,6 +463,7 @@ public sealed partial class Screens : CanvasLayer
             case "tent-cooking":
             case "tent-lacking":
             case "tent-asleep":
+            case "god":
                 _daylight.SetHour(_climbHour);
                 _walker.Camera.MakeCurrent();
                 SetHud(true);

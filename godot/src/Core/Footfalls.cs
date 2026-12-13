@@ -57,7 +57,7 @@ public static class Footfalls
     /// trail's middle and, in it, the prints of <paramref name="walkers"/> who walked it, the older
     /// the more slumped, as the snow has settled and been blown into them.
     /// </summary>
-    public static void Tread(PrintMap map, Route route, int walkers, int seed)
+    public static void Tread(PrintMap map, Route route, int walkers = 7, int seed = 393)
     {
         var random = new Random(seed);
         var start = -route.Points[0].Z;

@@ -88,6 +88,18 @@ The gear is drawn in colour, lit from the top left, as a climber knows it (`godo
 
 Until the game's own climb runs in Godot, `InterfaceSamples` fills the pictures (`EVEREST_SCREENS` open=hud, hud-rope, pack, body, tent, tent-cooking, tent-lacking or tent-asleep; open=in-tent takes the climb itself into Base Camp's first tent at the check's hour).
 
+## God mode
+
+A tester's powers over the climb (#485, today's god mode, #245) on a sheet of its own, `GodSheet`, opened and closed with F2 (its key on the keys' plate by a spark's glyph); the mouse is let go to use it, and the climb goes on behind it. Every power is a glyph on a square (`Tile`), six to a row; the one in force is underlined in the rope's orange (`Tile.InForce`), and only the chosen thing is named, once, under them all, with a word on it: where a place is (metres along the ground, the altitude there), or why there's nothing of it to stage here, in red.
+
+- **Immortal**, at the right of the sheet's name: an endless loop.
+- **Go to**: the kinds of place as glyphs (a tent for the camps, a flag for the parts of the route, a ladder, steps of ice, a warning for the hazards, a target for the training), and under them the route's profile from Base Camp to Camp 1 (`RouteProfile`): the ground's line at its real altitude, the crevasses its dips, a tent at either end, the player a white dot under their glyph and Pemba a blue one, the places of the kind chosen as dots on the line, the chosen one in an orange ring. Left and right step from place to place, Enter goes; the mouse chooses the place nearest it, or the spot between places it's over, and a click goes there. Under it, the player's metres along the ground and altitude, and Pemba's metres.
+- **Clock**: the day as a band of its sky (`DayBand`), midnight's blue, the dawn's gold, the day's pale blue, the dusk, with a white needle at the time now; left and right move an orange needle half an hour at a time, its time over it, and Enter sets the clock on to it. Beside it the **speed**, ×1, ×5 and ×20, as one, two and three chevrons.
+- **Weather**: clear, cloud, snow, wind, storm, and the seed's own by a die. The sky turns to it too.
+- **Stage** on the spot: a serac falling, the ladder ahead breaking, a gust, a twist, a slip, a broken leg.
+
+The words are today's panel's (`content/god.json`), the places' names the climb's (`content/hud.json`, `place.*`). `IGodPowers` is what the sheet reads and does: `GodPowers` is the C# core's `GodMode` on the climb, `SampleGodPowers` the real route with a climb made up for pictures (`EVEREST_SCREENS` open=god). `GodRoute` (`src/Core/God`) draws the route's profile from the ground's corners and names the places.
+
 ## Every screen, as it will be
 
 The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets the same look, each from today's words in `content/`:
@@ -97,13 +109,13 @@ The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets t
 - **The debrief**, at Camp 1 or when the climb ends: over the climb's last picture, held, the verdict, the time it took, what happened, Pemba's words and the expert's review; Continue or Start over.
 - **Injury and rescue**: the coach's card in red for what to do now, and the casualty's state on the self-check.
 - **A place reached** (the Football Field, Camp 1): its name across the top for a moment, small capitals over it, the altitude under it.
-- **God mode**: a sheet of its own, the places, the clock, the weather.
+- **God mode**: a sheet of its own (below, built in #485).
 
 ## Building a screen
 
 A new screen derives from `Screen`: `Build()` fills its column with `Group`, `Text`, `Gap` and `Item` (or a `ChoiceRow`), in the theme's looks; `Back()` is what Esc does; `Hints()` lists its hints. `Screens.Push` puts it up over the one up now, and `Pop` takes it down. The words go in `content/screens.json`, in English and Russian, with the same names in both (`TextFileTests` checks it).
 
-A sheet derives from `Sheet`: `Glyph`, `Title`, and if it needs them `Eyebrow` and `Lead` head it, `Aside()` and `UnderTitle()` stand beside and under its name, `Build(column)` fills it with `Section`, `Gap`, `Indented` and lines, and `Hints()` lists its keys. `ClimbHud.Show` opens it, `Close` closes it. Keys go on caps with `KeyCaps`, meters are `Gauge` and `Dial`, things to choose in a grid `Tile`, the gear's pictures and the glyphs `Icons`, a part of the climb's screen goes on a `Plate`, and a unit stands on its number's baseline with `Baseline.Unit`. The climb's words go in `content/hud.json`.
+A sheet derives from `Sheet`: `Glyph`, `Title`, and if it needs them `Eyebrow` and `Lead` head it, `Aside()` and `UnderTitle()` stand beside and under its name, `Build(column)` fills it with `Section`, `Gap`, `Indented` and lines, and `Hints()` lists its keys. `ClimbHud.Show` opens it, `Close` closes it. Keys go on caps with `KeyCaps`, meters are `Gauge` and `Dial`, things to choose in a grid `Tile` (used with Enter or a click, `Pressed`; the one in force underlined, `InForce`), the gear's pictures and the glyphs `Icons`, a part of the climb's screen goes on a `Plate`, and a unit stands on its number's baseline with `Baseline.Unit`. The climb's words go in `content/hud.json`.
 
 ## Still to come
 

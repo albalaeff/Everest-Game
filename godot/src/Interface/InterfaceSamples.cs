@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using Everest.Climbing;
 using Everest.Content;
 using Everest.Core;
+using Everest.Core.Climb;
 using Everest.Simulation;
 using Everest.Walking;
 using Godot;
@@ -10,7 +12,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// What the climb's screen and its sheets show in their pictures (#406, `EVEREST_SCREENS`
-/// open=hud, hud-rope, pack or body) until the game's own climb runs in Godot and fills them:
+/// open=hud, hud-rope, pack, body or god) until the game's own climb runs in Godot and fills them:
 /// today's words from content/, with a climb's numbers made up to show every part; and the tent's
 /// sheet (#487) in each of its states, from the core's own views made up: open=tent (Base Camp, in
 /// the evening), tent-cooking (Camp 1, a meal on the stove), tent-lacking (Camp 1, the gas and the
@@ -55,6 +57,15 @@ internal static class InterfaceSamples
                 walk.ShowKeys(false);
                 var facts = new TentFacts(new KnowledgeBase(KnowledgeFiles.All));
                 hud.Show(new TentSheet(facts, Tent(open, facts)));
+                break;
+            case "god":
+                walk.ShowKeys(false);
+                if (walk.GetNodeOrNull<Climb>("../Climb") is { } climb)
+                {
+                    // The real route, its places, and where the climb has the player and Pemba (#485).
+                    var route = new GodPowers(climb, walk.GetNode<Walker>("../Walker"), walk.GetNode<World.Daylight>("../Daylight")).Route;
+                    hud.Show(new GodSheet(new SampleGodPowers(route, climb.God.Where), GodPlaceKind.Ladder));
+                }
                 break;
         }
     }

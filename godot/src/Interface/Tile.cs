@@ -10,10 +10,11 @@ namespace Everest.Interface;
 /// square of glass, how many in the corner, chosen as a menu's line is (the arrow keys, the D-pad,
 /// the mouse over it) and lit the rope's orange round its edge while it's chosen, the picture a
 /// little larger. A thing there's none of is drawn faint. Its name and what it's for are said once,
-/// under the grid, for the one that's chosen, rather than on every square. A square can also carry
-/// a thin meter inside its foot (how full the bottles are), a ring of the rope's orange round its
-/// edge (how far a chore in hand has gone, #487) and a small mark on the danger's red in its corner
-/// (what a chore lacks).
+/// under the grid, for the one that's chosen, rather than on every square. Enter, the gamepad's A or a
+/// click uses it; the one in force of a row (the god mode's weather, #485) is underlined in orange.
+/// A square can also carry a thin meter inside its foot (how full the bottles are), a ring of the
+/// rope's orange round its edge (how far a chore in hand has gone, #487) and a small mark on the
+/// danger's red in its corner (what a chore lacks).
 /// </summary>
 public sealed partial class Tile : Control
 {
@@ -26,6 +27,7 @@ public sealed partial class Tile : Control
     private readonly StyleBoxFlat _glass = new() { AntiAliasing = true };
     private Tween? _tween;
     private float _lit;
+    private bool _inForce;
 
     /// <summary>A square <paramref name="size"/> (a theme constant of <see cref="GameTheme.Sheet"/>)
     /// with <paramref name="picture"/> on it, <paramref name="pictureSize"/> square, and
@@ -59,8 +61,26 @@ public sealed partial class Tile : Control
     /// <summary>Whether there's none of the thing.</summary>
     public bool None { get; }
 
+    /// <summary>Whether the thing is the one in force of its row (the weather held, the speed): the
+    /// rope's orange under its picture, as a setting's choice in force is underlined.</summary>
+    public bool InForce
+    {
+        get => _inForce;
+        set
+        {
+            if (_inForce != value)
+            {
+                _inForce = value;
+                QueueRedraw();
+            }
+        }
+    }
+
     /// <summary>Said when the tile is chosen.</summary>
     public event Action<Tile>? Chosen;
+
+    /// <summary>Said when the chosen tile is used: Enter, the gamepad's A, or a click.</summary>
+    public event Action<Tile>? Pressed;
 
     /// <summary>How full the thing's meter is, 0 to 1, a thin bar inside the square's foot; none
     /// for a thing with no meter.</summary>
@@ -137,6 +157,16 @@ public sealed partial class Tile : Control
         }
     }
 
+    public override void _GuiInput(InputEvent input)
+    {
+        if (input.IsActionPressed("ui_accept") && !input.IsEcho()
+            || input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            AcceptEvent();
+            Pressed?.Invoke(this);
+        }
+    }
+
     public override Vector2 _GetMinimumSize()
     {
         var size = GetThemeConstant(_size, GameTheme.Sheet);
@@ -171,6 +201,14 @@ public sealed partial class Tile : Control
             DrawCircle(centre, radius, Palette.Danger.Paint());
             var glyph = radius * 1.25f;
             DrawTextureRect(Icons.Glyph(badge), new Rect2(centre - new Vector2(glyph, glyph) / 2, new Vector2(glyph, glyph)), false, Palette.Snow.Paint());
+        }
+        if (_inForce)
+        {
+            var width = Size.X * 0.3f;
+            var height = Math.Max(2, line);
+            var bar = new StyleBoxFlat { BgColor = Palette.Rope.Paint(), AntiAliasing = true };
+            bar.SetCornerRadiusAll((int)Math.Ceiling(height / 2f));
+            DrawStyleBox(bar, new Rect2((Size.X - width) / 2, Size.Y - corner * 0.75f - height, width, height));
         }
     }
 

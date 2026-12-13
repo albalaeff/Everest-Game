@@ -99,6 +99,10 @@ public sealed partial class Climbers : Node3D
     private double _ownTurn;
     private Vector3 _eyesOff;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
+    /// <summary>The nodes that change the figures as they're posed (<see cref="IFigureHook"/>: the rope
+    /// work, the ice tools, the devices), in the order they're asked, and how many there were when found.</summary>
+    private List<IFigureHook> _hooks = [];
+    private int _hooksFound = -1;
 
     public override void _Ready()
     {
@@ -144,6 +148,7 @@ public sealed partial class Climbers : Node3D
         {
             return;
         }
+        FindHooks();
         var seconds = Math.Min(delta, 0.1);
         var player = _walker.Distance;
         _pressed = Math.Max(_pressed, Math.Min(player + Walker.PembaAhead, _route.Length));
@@ -230,8 +235,13 @@ public sealed partial class Climbers : Node3D
         }
         var pose = _pemba!.Pose;
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        pose.Pose(stance, seconds, grips: grips, look: look);
+        var frame = new FigureFrame(FigureOf.Pemba, _climb is { Running: true } ? _climb.Sherpa : null, seconds, _pembaOn.Mode, pose, stance, grips);
+        FigureHooks.Posing(_hooks, frame);
+        pose.Pose(frame.Stance, seconds, grips: frame.Grips, look: frame.Look ?? look);
+        FigureHooks.Posed(_hooks, frame);
         _pemba.Draw();
+        // Where he stands, as the hooks left him: a fall carries him off the route.
+        root = pose.Root;
         var camera = _walker!.Camera.GlobalPosition;
         var at = new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z);
         _pemba.Detail(at.DistanceTo(camera) < FarOff);
@@ -325,9 +335,21 @@ public sealed partial class Climbers : Node3D
             running.BodyHeading = heading;
         }
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
-        pose.Pose(stance, seconds, grips: grips, look: new Gaze(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6)));
-        var eyes = pose.Eyes(Math.Clamp(gaze.Yaw, -1.1, 1.1), Math.Clamp(gaze.Pitch, -1.25, 0.6));
-        if (through is not null)
+        var frame = new FigureFrame(FigureOf.Own, running?.Player, seconds, _ownOn.Mode, pose, stance, grips);
+        FigureHooks.Posing(_hooks, frame);
+        // The head turned from the body as far as the look is, less what a hook turned the body.
+        var headYaw = Math.Clamp(Wrap(gaze.Yaw - frame.Turn), -1.1, 1.1);
+        var headPitch = Math.Clamp(gaze.Pitch, -1.25, 0.6);
+        stance = frame.Stance;
+        grips = frame.Grips;
+        pose.Pose(stance, seconds, grips: grips, look: frame.Look ?? new Gaze(headYaw, headPitch));
+        if (!walker.Still)
+        {
+            // Before the eyes: a hook may pose the figure again (its hands on a ladder's rungs).
+            FigureHooks.Posed(_hooks, frame);
+        }
+        var eyes = frame.Eyes ?? pose.Eyes(headYaw, headPitch);
+        if (through is not null && frame.Eyes is null)
         {
             // On hands and knees the head reaches out ahead of the neck along the trunk, as the rig's
             // eyes, over the neck, don't: there, looking down, they'd look into the collar.
@@ -336,9 +358,18 @@ public sealed partial class Climbers : Node3D
         var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
         if (walker.Still)
         {
-            // The body under the eyes where they're held.
+            // The body under the eyes where they're held, and then what the hooks do to it there.
             var off = camera.GlobalPosition - eyesAt;
-            pose.PlaceTurned(root.Origin + new V3(off.X, off.Y, off.Z), Quat.FromRotation(root));
+            var placed = pose.Root;
+            pose.PlaceTurned(placed.Origin + new V3(off.X, off.Y, off.Z), Quat.FromRotation(placed));
+            _eyesOff = Vector3.Zero;
+            FigureHooks.Posed(_hooks, frame);
+        }
+        else if (frame.Eyes is not null)
+        {
+            // A hook has the eyes (on a falling head): there at once, and followed afresh after.
+            camera.GlobalPosition = eyesAt;
+            _cameraLeft = eyesAt;
             _eyesOff = Vector3.Zero;
         }
         else
@@ -357,6 +388,18 @@ public sealed partial class Climbers : Node3D
         _gloves!.Place(pose, grips);
         _gloves.Seen(seen);
         _own.Draw();
+    }
+
+    /// <summary>The figure hooks (<see cref="IFigureHook"/>), looked for again when their group changes.</summary>
+    private void FindHooks()
+    {
+        var group = GetTree().GetNodesInGroup(IFigureHook.Group);
+        if (group.Count == _hooksFound)
+        {
+            return;
+        }
+        _hooksFound = group.Count;
+        _hooks = FigureHooks.Ordered(group.OfType<IFigureHook>());
     }
 
     /// <summary>How far along the route the core has Pemba, between its last two steps as the

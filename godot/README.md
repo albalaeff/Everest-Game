@@ -29,7 +29,9 @@ build). Right-click the zip, Extract All, then in its folder:
   move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
-  again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
+  again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
+  the weather, stage a serac, a broken ladder, a gust, a twist, a slip or a broken leg, stay
+  immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
   altitude stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
   their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
@@ -138,7 +140,11 @@ kept 14 days.
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
   `shaders/glove`). Through a tent's door your body kneels, crawls and sits as the camps' way in
   and out has it (`climb.Passing`, #454), your eyes with it. Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
-  ones, the garments and the gloves: on the laptop that was most of what they cost.
+  ones, the garments and the gloves: on the laptop that was most of what they cost. Other nodes
+  change a figure as it's posed through one hook (`IFigureHook` in `src/Core/Climbers/FigureHooks.cs`,
+  the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
+  the player's eyes, or place it again; once posed they put things in its hands and hide a hand
+  they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
