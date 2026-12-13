@@ -33,6 +33,22 @@ public class ClockReplayTests
         Assert.Equal("The state after 1 steps isn't the one recorded: after 50 steps, mountain-clock differ", divergence);
     }
 
+    /// <summary>A rule of no state but its name.</summary>
+    private sealed class Named(string name) : IRule
+    {
+        public string Name => name;
+
+        public void Load(System.Text.Json.JsonElement state)
+        {
+        }
+
+        public System.Text.Json.JsonElement Save() => JsonState.Parse("{}");
+
+        public void Advance(Moment moment)
+        {
+        }
+    }
+
     /// <summary>A clock that counts two steps for each one played.</summary>
     private sealed class Hurried(MountainClock clock) : IRule
     {
@@ -47,6 +63,16 @@ public class ClockReplayTests
             clock.Advance();
             clock.Advance();
         }
+    }
+
+    [Fact]
+    public void PlaysTheClockAloneAsItWentInAWholeClimbOfTheIcefall()
+    {
+        var climb = Replay.Read("icefall-up");
+
+        Assert.Null(climb.RuleDivergence(Rules()));
+        Assert.Equal("After 50 steps, mountain-clock differ", climb.RuleDivergence([new Hurried(new MountainClock(72))]));
+        Assert.Equal("icefall-up ran no weather-vane", climb.RuleDivergence([new Named("weather-vane")]));
     }
 
     [Fact]

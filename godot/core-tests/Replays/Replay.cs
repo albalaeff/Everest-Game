@@ -81,6 +81,36 @@ public sealed record Replay(
         return null;
     }
 
+    /// <summary>Plays the replay on some of its rules alone, fresh, from its scenario, holding each
+    /// one's state to its recorded digest every <see cref="RulesEvery"/> steps: for a rule that
+    /// draws on no chance but its own and reads no other's state but the clock's, as the weather
+    /// (#272), which so plays the same as in the whole expedition. What went its own way first, or
+    /// null where nothing did.</summary>
+    public string? RuleDivergence(IReadOnlyList<IRule> rules)
+    {
+        var unknown = rules.Select(rule => rule.Name).Where(name => !RuleNames.Contains(name)).ToList();
+        if (unknown.Count > 0)
+        {
+            return $"{Name} ran no {string.Join(", ", unknown)}";
+        }
+        var log = new ActionLog(Actions);
+        var expedition = Expedition.Start(Scenario, rules);
+        while (expedition.Step + RulesEvery <= Steps)
+        {
+            for (var step = 0; step < RulesEvery; step += 1)
+            {
+                expedition.Advance(log.ActionsAt(expedition.Step));
+            }
+            var states = expedition.Save().Rules;
+            var differ = rules.Select(rule => rule.Name).Where(rule => ReplayDigest.Of(states[rule]) != RuleDigestAfter(rule, expedition.Step)).ToList();
+            if (differ.Count > 0)
+            {
+                return $"After {expedition.Step} steps, {string.Join(", ", differ)} differ";
+            }
+        }
+        return null;
+    }
+
     /// <summary>Which rules' states aren't the ones recorded at the next step their digests were
     /// kept, played on from a step that went its own way.</summary>
     private string Which(Expedition expedition, ActionLog log)

@@ -145,6 +145,10 @@ rule's own digest every 50 steps, and the whole state at one step, to resume fro
   everything is the same; `fromCheckpoint: true` starts from the saved state instead, read from
   today's JSON. `Mountain`'s rules play the climbs once the pieces are joined (#399); the clock's
   plays now (`ClockReplayTests`).
+- `RuleDivergence(rules)` plays some rules alone and holds each to its own digests every 50 steps:
+  for one that draws on no chance but its own and reads nothing but the clock, as the weather,
+  which plays alone as it did in the whole climb:
+  `Replay.Read("icefall-up").RuleDivergence([clock, weather])`.
 - The digest (`ReplayDigest`, the same in both games) is taken of the saves, so a save of another
   shape fails as much as a step that works out otherwise: a field TypeScript writes as `null` is
   `null` here too, one it leaves out is left out here.
