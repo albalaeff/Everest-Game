@@ -44,6 +44,10 @@ public sealed record Graphics
     /// ground shader then runs only where they show, not on what nearer ground hides.</summary>
     public bool Prepass { get; init; }
 
+    /// <summary>The ground's and the ice's pieces drawn nearest first, ranked again as the eye
+    /// moves, so that what nearer ground hides is skipped before the ground shader runs on it.</summary>
+    public bool NearFirst { get; init; }
+
     /// <summary>For finding what costs: the ground and the ice drawn one flat colour, unlit.</summary>
     public bool FlatGround { get; init; }
 
@@ -61,6 +65,7 @@ public sealed record Graphics
         "lod" => this with { Lod = Math.Clamp(Number(value), 0, 64) },
         "far" => this with { Far = Math.Clamp(Number(value), 0, 10000) },
         "prepass" => this with { Prepass = value is not ("0" or "off") },
+        "near-first" => this with { NearFirst = value is not ("0" or "off") },
         "flat-ground" => this with { FlatGround = true },
         _ => null,
     };
@@ -86,6 +91,7 @@ public sealed record Graphics
         Add(Lod != from.Lod, Invariant($"lod={Lod}"));
         Add(Far != from.Far, Invariant($"far={Far}"));
         Add(Prepass != from.Prepass, Prepass ? "prepass" : "prepass=0");
+        Add(NearFirst != from.NearFirst, NearFirst ? "near-first" : "near-first=0");
         Add(FlatGround != from.FlatGround, "flat-ground");
         return string.Join(' ', parts);
     }

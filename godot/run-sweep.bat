@@ -1,27 +1,27 @@
 @echo off
-rem The speed-up's sweep (#398): every benchmark place timed with one graphics setting changed at a
-rem time, then a few together, all with the Mobile renderer at 75% of the screen and each of the
-rem graphics card's passes timed (Godot's --gpu-profile). Each run writes <label>-results.txt and
-rem .json into the results-sweep folder beside this file; the first and the last take pictures.
-rem Leave the laptop alone while it runs (about 20 minutes): plugged in, nothing else open.
+rem The speed-up's second sweep (#398): every benchmark place timed with the ground's hidden
+rem pixels skipped two ways (--prepass: its depth drawn first; --near-first: its pieces drawn
+rem nearest first), then each with the settings the first sweep found cheapest for their look,
+rem all with the Mobile renderer at 75% of the screen and each of the graphics card's passes
+rem timed (Godot's --gpu-profile). Each run writes <label>-results.txt and .json into the
+rem results-sweep-2 folder beside this file; the first and the last take pictures.
+rem Leave the laptop alone while it runs (about 15 minutes): plugged in, nothing else open.
 cd /d "%~dp0"
-set OUT=results-sweep
+set OUT=results-sweep-2
 if not exist %OUT% mkdir %OUT%
 set RUN=Everest.exe --rendering-method mobile --gpu-profile -- --benchmark --settle=1.5 --measure=3 --out=%OUT%
 %RUN% --label=01-usual-settings
-%RUN% --label=02-no-shadows --no-screenshots --shadows=0
-%RUN% --label=03-shadows-2-100m-2048 --no-screenshots --shadows=2 --shadow-distance=100 --shadow-size=2048
-%RUN% --label=04-shadows-2-80m-2048-soft1 --no-screenshots --shadows=2 --shadow-distance=80 --shadow-size=2048 --shadow-filter=1
-%RUN% --label=05-shadows-4-100m-2048 --no-screenshots --shadows=4 --shadow-distance=100 --shadow-size=2048
-%RUN% --label=06-no-msaa --no-screenshots --msaa=0
-%RUN% --label=07-fxaa --no-screenshots --msaa=0 --fxaa
-%RUN% --label=08-no-glow --no-screenshots --no-glow
-%RUN% --label=09-far-40m --no-screenshots --far=40
-%RUN% --label=10-far-70m --no-screenshots --far=70
-%RUN% --label=11-no-lods --no-screenshots --lod=0
-%RUN% --label=12-lod-2px --no-screenshots --lod=2
-%RUN% --label=13-lod-4px --no-screenshots --lod=4
-%RUN% --label=14-flat-ground --no-screenshots --flat-ground
-%RUN% --label=15-together --no-screenshots --shadows=2 --shadow-distance=100 --shadow-size=2048 --far=50 --lod=2
-%RUN% --label=16-together-at-60 --shadows=2 --shadow-distance=100 --shadow-size=2048 --far=50 --lod=2 --scale=0.6
+%RUN% --label=02-prepass --no-screenshots --prepass
+%RUN% --label=03-near-first --no-screenshots --near-first
+%RUN% --label=04-near-first-prepass --no-screenshots --near-first --prepass
+%RUN% --label=05-prepass-lod-4 --no-screenshots --prepass --lod=4
+%RUN% --label=06-near-first-lod-4 --no-screenshots --near-first --lod=4
+%RUN% --label=07-prepass-shadows-4-100m --no-screenshots --prepass --shadow-distance=100
+%RUN% --label=08-prepass-shadows-2-100m --no-screenshots --prepass --shadows=2 --shadow-distance=100
+%RUN% --label=09-prepass-shadows-2-100m-2048 --no-screenshots --prepass --shadows=2 --shadow-distance=100 --shadow-size=2048
+%RUN% --label=10-prepass-together-4096 --no-screenshots --prepass --lod=4 --far=40 --shadows=2 --shadow-distance=100
+%RUN% --label=11-prepass-together --no-screenshots --prepass --lod=4 --far=40 --shadows=2 --shadow-distance=100 --shadow-size=2048
+%RUN% --label=12-near-first-together --no-screenshots --near-first --lod=4 --far=40 --shadows=2 --shadow-distance=100 --shadow-size=2048
+%RUN% --label=13-both-together --no-screenshots --near-first --prepass --lod=4 --far=40 --shadows=2 --shadow-distance=100 --shadow-size=2048
+%RUN% --label=14-both-together-no-msaa --near-first --prepass --lod=4 --far=40 --shadows=2 --shadow-distance=100 --shadow-size=2048 --msaa=0
 start "" %OUT%

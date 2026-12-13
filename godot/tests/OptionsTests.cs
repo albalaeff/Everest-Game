@@ -60,6 +60,7 @@ public class OptionsTests
         Assert.Equal(1, graphics.Lod, 9);
         Assert.Equal(0, graphics.Far, 9);
         Assert.False(graphics.Prepass);
+        Assert.False(graphics.NearFirst);
         Assert.False(graphics.FlatGround);
         Assert.Equal("", graphics.Differences(new Graphics()));
     }
@@ -102,5 +103,13 @@ public class OptionsTests
         Assert.False(Options.Parse(["--prepass", "--prepass=0"]).Graphics.Prepass);
         Assert.Equal("prepass", Options.Parse(["--prepass"]).Graphics.Differences(new Graphics()));
         Assert.Equal("prepass=0", new Graphics().Differences(new Graphics { Prepass = true }));
+    }
+
+    [Fact]
+    public void TheGroundCanBeDrawnNearestFirst()
+    {
+        Assert.True(Options.Parse(["--near-first"]).Graphics.NearFirst);
+        Assert.False(Options.Parse(["--near-first", "--near-first=off"]).Graphics.NearFirst);
+        Assert.Equal("prepass near-first", Options.Parse(["--near-first", "--prepass"]).Graphics.Differences(new Graphics()));
     }
 }

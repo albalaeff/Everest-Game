@@ -21,13 +21,14 @@ build). Right-click the zip, Extract All, then in its folder:
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
-- **`run-sweep.bat`** (#398) times every place with one graphics setting changed at a time (the
-  sun's shadows, the smoothing of edges, the glow, the far-off detail, the simpler meshes), then
-  a few together, into `results-sweep`: about 20 minutes.
+- **`run-sweep.bat`** (#398) times every place with the ground's hidden pixels skipped two ways
+  (`--prepass`, `--near-first`), alone and with the cheapest settings the first sweep found
+  (simpler meshes, plainer far off, the sun's shadows in two splits), into `results-sweep-2`:
+  about 15 minutes. The first sweep, one setting changed at a time, is in its history (#420).
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
 (`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa
---no-glow --lod=2 --far=50 --prepass`); they go after `--`. The renderer is Godot's own
+--no-glow --lod=2 --far=50 --prepass --near-first`); they go after `--`. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.
@@ -55,7 +56,9 @@ kept 14 days.
   renderer draws opaque meshes by render priority, shader and material, never nearest first,
   so looking back down the Icefall it shaded the far ground first and then covered it with the
   near; `--prepass` draws the ground's and the ice's depth first, with a material that does
-  nothing else, and the ground shader then runs once a pixel (#398).
+  nothing else, and the ground shader then runs once a pixel (#398). `--near-first` instead gives
+  each of their pieces a material of its own and ranks the pieces' render priority by distance
+  as the eye moves, so they're drawn nearest first, without drawing anything twice.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
