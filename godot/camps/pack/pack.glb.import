@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dm1hy6d0oaajk"
-path="res://.godot/imported/tents.glb-d2721aee3ce86b0615711c0b00ce6f1f.scn"
+uid="uid://c4vi2vx0vmojx"
+path="res://.godot/imported/pack.glb-39caf02e576318ae123fa580bf3f61a5.scn"
 
 [deps]
 
-source_file="res://level/tents.glb"
-dest_files=["res://.godot/imported/tents.glb-d2721aee3ce86b0615711c0b00ce6f1f.scn"]
+source_file="res://camps/pack/pack.glb"
+dest_files=["res://.godot/imported/pack.glb-39caf02e576318ae123fa580bf3f61a5.scn"]
 
 [params]
 
@@ -24,14 +24,14 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=false
+meshes/ensure_tangents=true
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
-meshes/light_baking=0
+meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
-animation/import=false
+animation/import=true
 animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true

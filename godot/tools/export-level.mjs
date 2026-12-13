@@ -1,9 +1,10 @@
 // Exports today's 3D Icefall from the three.js game into the Godot test (#393): the valley's walls
-// and the far mountains, the camps' kit and the tents, as glTF binaries in godot/level/, with the
-// route's line, the light by the hour and the benchmark's places as JSON beside them. Both engines
-// then draw the same place. The glacier's ground and its towers are no longer exported: Godot makes
-// them from the C# core when the level loads (#452, src/World/Glacier.cs); nor are the route's
-// ladders, anchors and fixed ropes, which the Kit node makes from the core's physics (#453).
+// and the far mountains, as glTF binaries in godot/level/, with the route's line, the light by the
+// hour and the benchmark's places as JSON beside them. Both engines then draw the same place. The
+// glacier's ground and its towers are no longer exported: Godot makes them from the C# core when
+// the level loads (#452, src/World/Glacier.cs); nor are the route's ladders, anchors and fixed
+// ropes, which the Kit node makes from the core's physics (#453), nor the camps' tents and their
+// kit, which the Camps node makes as today's game does (#454).
 //
 // Run from the repository's root, with the game's dev server up (`npx vite --port 5173`):
 //   node godot/tools/export-level.mjs [http://localhost:5173]
@@ -83,12 +84,6 @@ await page.evaluate(() => {
       return mesh.geometry.boundingSphere?.radius > 3000 || mesh.layers.mask === 4
         ? "mountains"
         : "walls";
-    }
-    if (name === "KitMaterial") {
-      return "kit";
-    }
-    if (name === "FlyMaterial") {
-      return "tents";
     }
     return null;
   };

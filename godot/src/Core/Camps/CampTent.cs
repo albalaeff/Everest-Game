@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Climbers;
 
+using Everest.Core.Level;
+
 namespace Everest.Core.Camps;
 
 /// <summary>A stone by a tent, in its own frame: where it lies on the ground, how big it is
@@ -61,7 +63,7 @@ public sealed class CampTent
         _form = form;
         _cloth = cloth;
         _ground = ground;
-        World = Stood.World(pitched.At, pitched.Heading);
+        World = TentFrame.World(pitched.At, pitched.Heading);
         Frame = World.Inverse();
         LanternOwn = new V3(0, form.InnerCrest(TentKit.Lantern.Along) - TentKit.Lantern.Under, -TentKit.Lantern.Along);
         Lantern = World.Point(LanternOwn);
@@ -400,7 +402,7 @@ public sealed class CampTent
             var behind = form.Reach(Math.Max(along - 0.02, from));
             double outX = side;
             var outZ = (ahead - behind) / 0.04;
-            var outward = TentForm.Hypot(outX, outZ);
+            var outward = V8.Hypot(outX, outZ);
             var (ox, oz) = (outX / outward, outZ / outward);
             var foot = form.Reach(along) + 0.03;
             var wide = 0.27 + 0.05 * Math.Sin(along * 3.3 + side * 2);

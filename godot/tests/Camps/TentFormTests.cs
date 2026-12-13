@@ -125,14 +125,4 @@ public class TentFormTests
         Assert.True(Form_.FlyNormal(new OnFly(middle, -0.97)).X < -0.6);
         Assert.True(Form_.FlyNormal(new OnFly(0.05, 0)).Z > 0.3);
     }
-
-    [Fact]
-    public void Takes_hypot_as_V8_does()
-    {
-        // V8's Math.hypot scales by the largest and sums with Kahan's compensation; these are where
-        // a plain square root of the squares' sum differs from it in the last digit.
-        Assert.Equal(5, TentForm.Hypot(3, 4));
-        Assert.Equal(0, TentForm.Hypot(0, 0, 0));
-        Assert.Equal(Math.Sqrt(2) * 1e200, TentForm.Hypot(1e200, 1e200), 1e186);
-    }
 }

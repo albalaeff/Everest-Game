@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Everest.Core.Climbers;
+using Everest.Core.Level;
 
 namespace Everest.Core.Camps;
 
@@ -18,12 +21,28 @@ public sealed record DomeStand(V3 At, double Heading);
 public sealed record FarStand(V3 At, double Heading, int Colour, bool Lit, bool Big);
 
 /// <summary>A tent's frame in the world.</summary>
-public static class Stood
+public static class TentFrame
 {
     /// <summary>A tent's own frame into the world: its ground at <paramref name="at"/>, turned
     /// <paramref name="heading"/> about the vertical.</summary>
     public static Affine World(V3 at, double heading) => Affine.Compose(at, Quat.FromEuler(0, heading, 0), V3.One);
+}
 
-    /// <summary>The way into a tent, as a unit step on the ground: where a heading looks.</summary>
-    public static (double X, double Z) Inward(double heading) => (-Math.Sin(heading), -Math.Cos(heading));
+/// <summary>Where the camps stand (#454): each camp's own tents, Base Camp's big dome (none where
+/// there's no Base Camp), the other expeditions' tents round both camps, and how high the ground is
+/// at a point of the world, under the guy lines' stones and stakes and the dome's trim.</summary>
+public sealed record CampSite(IReadOnlyList<TentStand> Tents, DomeStand? Dome, IReadOnlyList<FarStand> Far, Func<double, double, double> Ground)
+{
+    /// <summary>One of the camps' own tents, by its camp and which of its tents it is.</summary>
+    public TentStand? Tent(string camp, int index) => Tents.FirstOrDefault(tent => tent.Camp == camp && tent.Index == index);
+
+    /// <summary>The camps where the level pitches them (<see cref="TentPitch"/>, #452), on the ground
+    /// as it's drawn.</summary>
+    public static CampSite Of(TentPitch pitch, Func<double, double, double> ground) => new(
+        [.. pitch.Tents.Select(tent => new TentStand(tent.Camp, tent.Index, At(tent.At), tent.Heading, tent.Rubble))],
+        pitch.Dome is { } dome ? new DomeStand(At(dome.At), dome.Heading) : null,
+        [.. pitch.Far.Select(far => new FarStand(At(far.At), far.Heading, far.Colour, far.Lit, far.Big))],
+        ground);
+
+    private static V3 At(Spot spot) => new(spot.X, spot.Y, spot.Z);
 }

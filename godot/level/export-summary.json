@@ -4,23 +4,5 @@
     "vertices": 31635,
     "triangles": 62560,
     "megabytes": 1.77
-  },
-  "kit": {
-    "meshes": 48,
-    "vertices": 40395,
-    "triangles": 42356,
-    "megabytes": 2.09
-  },
-  "ropes": {
-    "meshes": 38,
-    "vertices": 25389,
-    "triangles": 42684,
-    "megabytes": 1.42
-  },
-  "tents": {
-    "meshes": 15,
-    "vertices": 31784,
-    "triangles": 58336,
-    "megabytes": 1.77
   }
 }

@@ -30,4 +30,25 @@ public class BigDomeTests
         Same(domes.GetProperty("far"), Dome.Cloth(0x4a78c9), "a far dome's cloth");
         Same(domes.GetProperty("trim"), Dome.Trim((x, z) => Ground(x + 2, z - 5) - 0.4), "trim");
     }
+
+    [Fact]
+    public void Ties_its_guy_lines_to_the_scanned_rocks_where_they_stand_instead_of_its_own()
+    {
+        static double Ground(double x, double z) => 0.05 * x - 0.02 * z;
+        var stones = Dome.Stones(Ground);
+        Assert.Equal(4, stones.Count);
+        foreach (var stone in stones)
+        {
+            // On the ground, a metre and more out from its foot, as big as the rock it drew.
+            Assert.Equal(Ground(stone.At.X, stone.At.Z), stone.At.Y, 12);
+            Assert.True(Math.Sqrt(stone.At.X * stone.At.X + stone.At.Z * stone.At.Z) > Sizes.Dome.Width / 2 + 1);
+            Assert.InRange(stone.Size, 0.2, 0.4);
+        }
+        Assert.Equal(4, stones.Select(stone => stone.Turn).Distinct().Count());
+        // Its own rocks left out: four balls of 7 rings fewer, the guy lines kept.
+        var drawn = Dome.Trim(Ground);
+        var tied = Dome.Trim(Ground, drawStones: false);
+        Assert.True(tied.Triangles < drawn.Triangles);
+        Assert.Equal(0, (drawn.Triangles - tied.Triangles) % 4);
+    }
 }
