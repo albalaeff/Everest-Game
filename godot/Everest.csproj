@@ -11,5 +11,11 @@
     <!-- The tests are a project of their own (tests/), built by `dotnet test`. -->
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
+    <!-- The game's rules are a library of their own (core/, #399), with their tests (core-tests/). -->
+    <Compile Remove="core/**" />
+    <Compile Remove="core-tests/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="core/Everest.Core.csproj" />
   </ItemGroup>
 </Project>

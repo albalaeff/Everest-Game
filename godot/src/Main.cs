@@ -34,10 +34,10 @@ public partial class Main : Node3D
 
         var level = new Level { Name = "Level" };
         AddChild(level);
-        level.Build(_prints);
+        level.Build(_prints, options.Graphics);
         var daylight = new Daylight { Name = "Daylight" };
         AddChild(daylight);
-        daylight.Build(light);
+        daylight.Build(light, options.Graphics);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
         walker.Build(route, map);
@@ -47,11 +47,22 @@ public partial class Main : Node3D
         var renderer = RenderingServer.GetCurrentRenderingMethod();
         viewport.Scaling3DMode = renderer == "forward_plus" ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         viewport.Scaling3DScale = (float)options.Scale;
-        viewport.Msaa3D = Viewport.Msaa.Msaa2X;
+        var graphics = options.Graphics;
+        viewport.Msaa3D = graphics.Msaa switch
+        {
+            0 => Viewport.Msaa.Disabled,
+            4 => Viewport.Msaa.Msaa4X,
+            8 => Viewport.Msaa.Msaa8X,
+            _ => Viewport.Msaa.Msaa2X,
+        };
+        viewport.ScreenSpaceAA = graphics.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        viewport.MeshLodThreshold = (float)graphics.Lod;
+        RenderingServer.GlobalShaderParameterSet("ground_far", (float)graphics.Far);
         // The whole screen to itself, at the screen's own size, as a game runs and as it's timed.
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed);
 
-        GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {renderer}, {level.Meshes} meshes");
+        var settings = graphics.Differences(new Graphics());
+        GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {renderer}, {level.Meshes} meshes, {(settings.Length > 0 ? settings : "the usual settings")}");
         if (options.Benchmark)
         {
             var benchmark = new Benchmark { Name = "Benchmark" };

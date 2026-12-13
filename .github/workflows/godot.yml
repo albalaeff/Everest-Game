@@ -1,19 +1,22 @@
 name: Godot
 
-# The Godot test of moving the game (#393): the project in godot/ imported headless, its C# built
-# and tested, and exported for Windows, the build kept as the run's artifact. Runs where godot/
-# changes, on a task branch's pushes too: the rest of CI doesn't look at godot/.
+# The game in Godot (#393, #397): the project in godot/ imported headless, its C# built and
+# tested, the core's rules too (#399, godot/core), and exported for Windows, the build kept as the
+# run's artifact. Runs where godot/ or the content the core reads changes, on a task branch's
+# pushes too: the rest of CI doesn't look at godot/.
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
-    paths: ["godot/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
   pull_request:
-    paths: ["godot/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
   workflow_dispatch:
 
 concurrency:
+  # One run per branch or PR, a newer push cancelling the older. On main none is stopped halfway
+  # through publishing: the newest waits, and publishes last.
   group: godot-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -76,6 +79,10 @@ jobs:
       - name: Test the C#
         run: dotnet test tests --nologo
 
+      # The core's rules ported from src/ (#399): plain .NET, no Godot needed.
+      - name: Test the core
+        run: dotnet test core-tests --nologo
+
       - name: Import the project
         run: godot --headless --path . --import
 
@@ -89,10 +96,109 @@ jobs:
           if grep -q "ERROR" export.log; then exit 1; fi
           test -f build/windows/Everest.exe
           test -d build/windows/data_Everest_windows_x86_64
-          cp run-benchmark.bat build/windows/
+          cp run-benchmark.bat run-sweep.bat build/windows/
+
+      # So that a folder of the build says which commit it is.
+      - name: Name the commit in the build
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          printf 'Everest for Windows, built %s from %s at %s:\n%s/%s/commit/%s\n' \
+            "$(date -u '+%-d %b %Y, %H:%M UTC')" "$BRANCH" "${COMMIT::7}" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$COMMIT" > build/windows/build.txt
 
       - uses: actions/upload-artifact@v7
         with:
           name: everest-godot-windows
           path: godot/build/windows
           retention-days: 14
+
+  publish:
+    # Each build of main goes on one release, kept for it and marked latest, so a single link
+    # always gives the newest, with no login and no expiry (#405; docs/production.md → The Windows
+    # build): https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip
+    # The new zip goes up beside the old one and takes its name the moment the old one is off, so
+    # the link never breaks; then the release moves to a tag of its own on the commit, and its notes
+    # name it. A new tag each time, as this job's token may not move a tag past a change to any
+    # workflow. A run older than the build on the release (an old run re-run) leaves it alone.
+    needs: godot
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ASSET: Everest-Windows.zip # not ZIP: zip takes that variable as options of its own
+      TITLE: Everest for Windows, the newest build
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: everest-godot-windows
+          path: windows
+
+      - name: Publish the build
+        shell: bash
+        run: |
+          set -u
+          api="repos/$GH_REPO"
+          url="$GITHUB_SERVER_URL/$GH_REPO"
+          short=${GITHUB_SHA::7}
+          tag="windows-$short"
+          next="${ASSET%.zip}-$short.zip"
+
+          # The release kept for the build, if there is one yet: its id and its tag.
+          found=$(gh api "$api/releases?per_page=100" \
+            --jq 'first(.[] | select(.tag_name | startswith("windows-"))) | "\(.id) \(.tag_name)"')
+          id=${found% *}
+          held=${found#* }
+          if [ -n "$held" ] &&
+            [ "$(gh api "$api/compare/$held...$GITHUB_SHA" --jq .status)" = behind ]; then
+            echo "::notice::The release holds $held, newer than this run's $short: left as it is."
+            exit 0
+          fi
+
+          (cd windows && zip -q -r "../$next" .)
+          subject=$(gh api "$api/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0]')
+          readme="$url/blob/main/godot/README.md#running-it"
+          {
+            printf "Built by CI from \`main\` at [%s](%s/commit/%s), %s: %s\n\n" \
+              "$short" "$url" "$GITHUB_SHA" "$(date -u '+%-d %b %Y, %H:%M UTC')" "$subject"
+            printf '%s\n' \
+              "Download **$ASSET**, extract it (right-click, Extract All) and run \`Everest.exe\`." \
+              "The build isn't signed, so Windows may say it protected your PC: More info, Run anyway." \
+              "\`run-benchmark.bat\` measures the frame times. More in [godot/README.md]($readme)."
+          } > notes.md
+
+          # The tag on the commit, and the release on it the first time.
+          if ! gh api "$api/git/ref/tags/$tag" --silent 2>/dev/null; then
+            gh api "$api/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          if [ -z "$id" ]; then
+            id=$(gh api "$api/releases" -f tag_name="$tag" -f name="$TITLE" -F body=@notes.md \
+              -f make_latest=true --jq .id)
+            held=$tag
+          fi
+
+          # The new zip beside the old, then in its place; leftovers of a run stopped halfway go too.
+          gh release upload "$held" "$next" --clobber
+          assets() { gh api "$api/releases/$id/assets?per_page=100" --jq ".[] | select($1) | .id"; }
+          drop() { for a in $(assets "$1"); do gh api -X DELETE "$api/releases/assets/$a"; done; }
+          new=$(assets ".name == \"$next\"")
+          test -n "$new"
+          drop ".name == \"$ASSET\""
+          gh api -X PATCH "$api/releases/assets/$new" -f name="$ASSET" --silent
+          drop ".id != $new"
+
+          # The release on the new tag, saying what it holds; the old tags go, a stopped run's too.
+          gh api -X PATCH "$api/releases/$id" -f tag_name="$tag" -f name="$TITLE" -F body=@notes.md \
+            -f make_latest=true --silent
+          for ref in $(gh api "$api/git/matching-refs/tags/windows-" --jq '.[].ref'); do
+            if [ "$ref" != "refs/tags/$tag" ]; then
+              gh api -X DELETE "$api/git/$ref" || echo "::warning::$ref is left over."
+            fi
+          done
+          echo "::notice::Published $short: $url/releases/latest/download/$ASSET"

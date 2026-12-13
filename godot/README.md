@@ -8,8 +8,12 @@ engines draw the same place.
 
 ## Running it
 
-CI (`.github/workflows/godot.yml`) builds it for Windows on every push that touches `godot/`; the
-run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, then:
+**The newest build:**
+[Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip),
+made again by CI (`.github/workflows/godot.yml`) on every merge to `main` that touches `godot/`.
+[Its release](https://github.com/albalaeff/Everest-Game/releases/latest) says which commit it's
+from, as `build.txt` in the zip does ([../docs/production.md](../docs/production.md) → The Windows
+build). Right-click the zip, Extract All, then in its folder:
 
 - **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
   `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
@@ -17,9 +21,20 @@ run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, th
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
+- **`run-sweep.bat`** (#398) times every place with one graphics setting changed at a time (the
+  sun's shadows, the smoothing of edges, the glow, the far-off detail, the simpler meshes), then
+  a few together, into `results-sweep`: about 20 minutes.
 
-`src/Core/Options.cs` lists every option; they go after `--`. The renderer is Godot's own
-`--rendering-method mobile` (the default) or `forward_plus`, before the `--`.
+`src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
+(`--shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1 --msaa=0 --fxaa
+--no-glow --lod=2 --far=50`); they go after `--`. The renderer is Godot's own
+`--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
+`--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
+sun's shadows, the scene, the glow) and lists the slowest in its table.
+
+The build isn't signed, so the first time Windows may say it protected your PC: More info, then
+Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
+kept 14 days.
 
 ## How it's made
 
@@ -30,9 +45,13 @@ run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, th
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
   A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
   `ropes.glb` is imported without LODs: to the LOD maker its flat triangles are free to drop.
+  `ground.glb` is imported with them (#398): Godot's LOD maker keeps every edge a chunk shares
+  with the next, so chunks drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
-  a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle.
+  a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads
+  only the scans that show in it: under deep snow no ice is worked out, on bare ice no snow, and
+  past `--far` metres none of the snow's and the ice's finest bumps (#398).
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
@@ -52,7 +71,8 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
 (a frame takes seconds, and the first shader compile minutes).
 
-Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
+`--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
+their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
 and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:

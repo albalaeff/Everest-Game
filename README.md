@@ -2,6 +2,8 @@
 
 A 2D browser game: a simulator-trainer for climbing Everest by the South route. The player completes a whole expedition in about 2 hours and learns the decisions that save lives in real mountains: the turnaround time, the symptoms of altitude illness, the oxygen arithmetic, staying clipped in. Every number and piece of advice comes from an open source and says so; the game replaces no course, instructor or doctor, and says that too. [spec.md](spec.md) is the plan: the concept, the systems, the gameplay, co-op, the training, the real accidents, the architecture and the development plan.
 
+The game is moving to Godot, as a Windows desktop game (#397). Its newest build is always [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), made again on every merge that touches `godot/`; [godot/README.md](godot/README.md) → Running it says how to start it.
+
 ## Contents
 
 - [Architecture](#architecture)
@@ -394,7 +396,7 @@ One failure isn't the change's:
 
 ## Deployment
 
-The game is a static site, published free on GitHub Pages, with a small room server on Cloudflare for co-op ([spec.md](spec.md) → Technical architecture). The repository follows GitHub flow (#300): `main` is its only long-lived branch, and every merge into it is published, at https://albalaeff.github.io/Everest-Game/, to open on a PC or a phone, with its room server deployed first ([docs/production.md](docs/production.md) → The game). [docs/production.md](docs/production.md) is where the hosting and its secrets get written down.
+The game is a static site, published free on GitHub Pages, with a small room server on Cloudflare for co-op ([spec.md](spec.md) → Technical architecture). The repository follows GitHub flow (#300): `main` is its only long-lived branch, and every merge into it is published, at https://albalaeff.github.io/Everest-Game/, to open on a PC or a phone, with its room server deployed first ([docs/production.md](docs/production.md) → The game). The Godot game goes out as a Windows build instead: every merge that touches `godot/` is published as [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip) on the repository's latest release ([docs/production.md](docs/production.md) → The Windows build). [docs/production.md](docs/production.md) is where the hosting and its secrets get written down.
 
 ## The project board
 

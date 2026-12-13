@@ -45,4 +45,51 @@ public class OptionsTests
     {
         Assert.Throws<ArgumentException>(() => Options.Parse(["--fast"]));
     }
+
+    [Fact]
+    public void WithNothingThePictureIsDrawnAsTheFirstLaptopRunDrewIt()
+    {
+        var graphics = Options.Parse([]).Graphics;
+        Assert.Equal(4, graphics.ShadowSplits);
+        Assert.Equal(160, graphics.ShadowDistance, 9);
+        Assert.Equal(4096, graphics.ShadowSize);
+        Assert.Equal(2, graphics.ShadowFilter);
+        Assert.Equal(2, graphics.Msaa);
+        Assert.True(graphics.Glow);
+        Assert.False(graphics.Fxaa);
+        Assert.Equal(1, graphics.Lod, 9);
+        Assert.Equal(0, graphics.Far, 9);
+        Assert.False(graphics.FlatGround);
+        Assert.Equal("", graphics.Differences(new Graphics()));
+    }
+
+    [Fact]
+    public void ThePicturesSettingsComeFromTheCommandLine()
+    {
+        var graphics = Options.Parse(["--shadows=2", "--shadow-distance=90", "--shadow-size=2048", "--shadow-filter=1", "--msaa=0", "--fxaa", "--no-glow", "--lod=4", "--far=45", "--flat-ground"]).Graphics;
+        Assert.Equal(2, graphics.ShadowSplits);
+        Assert.Equal(90, graphics.ShadowDistance, 9);
+        Assert.Equal(2048, graphics.ShadowSize);
+        Assert.Equal(1, graphics.ShadowFilter);
+        Assert.Equal(0, graphics.Msaa);
+        Assert.True(graphics.Fxaa);
+        Assert.False(graphics.Glow);
+        Assert.Equal(4, graphics.Lod, 9);
+        Assert.Equal(45, graphics.Far, 9);
+        Assert.True(graphics.FlatGround);
+        Assert.Equal("shadows=2 shadow-distance=90 shadow-size=2048 shadow-filter=1 msaa=0 fxaa no-glow lod=4 far=45 flat-ground", graphics.Differences(new Graphics()));
+    }
+
+    [Fact]
+    public void ThePicturesSettingsStayWithinWhatTheEngineTakes()
+    {
+        Assert.Equal(0, Options.Parse(["--shadows=off"]).Graphics.ShadowSplits);
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--shadows=3"]));
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--msaa=3"]));
+        Assert.Equal(2048, Options.Parse(["--shadow-size=3000"]).Graphics.ShadowSize);
+        Assert.Equal(8192, Options.Parse(["--shadow-size=100000"]).Graphics.ShadowSize);
+        Assert.Equal(1024, Options.Parse(["--shadow-size=10"]).Graphics.ShadowSize);
+        Assert.Equal(5, Options.Parse(["--shadow-filter=9"]).Graphics.ShadowFilter);
+        Assert.Equal(10, Options.Parse(["--shadow-distance=1"]).Graphics.ShadowDistance, 9);
+    }
 }
