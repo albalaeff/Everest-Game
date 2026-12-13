@@ -14,12 +14,11 @@ public class TentReadoutTests
     private static readonly Dictionary<Chore, Lack?> Able = Tents.Chores.ToDictionary(chore => chore, _ => (Lack?)null);
 
     [Fact]
-    public void ItSaysWhereTheTentIsAndTheMountainsClock()
+    public void ItSaysTheCampTheTentIsIn()
     {
         var panel = Read(BaseCamp(), time: 19 * 3600 + 40 * 60 + 30);
 
-        Assert.Equal("Base Camp · 5,364 m", panel.Where);
-        Assert.Equal("19:40", panel.Clock);
+        Assert.Equal("Base Camp", panel.Where);
     }
 
     [Fact]
@@ -48,7 +47,7 @@ public class TentReadoutTests
         var stores = Read(BaseCamp()).Stores;
 
         Assert.Equal("∞", stores[1].Amount);
-        Assert.Equal(1, stores[1].Share);
+        Assert.Null(stores[1].Share);
         Assert.Equal("∞", stores[2].Amount);
         Assert.False(stores[2].None);
     }
@@ -138,6 +137,13 @@ public class TentReadoutTests
     }
 
     [Fact]
+    public void TheDevicesSquareIsFaintWithNoDevicesToTakeOut()
+    {
+        Assert.True(Read(BaseCamp()).Doings[3].Able);
+        Assert.False(Read(BaseCamp(), devices: false).Doings[3].Able);
+    }
+
+    [Fact]
     public void TheyFeelAsTheSelfCheckSaysTheColdsInjuriesInRed()
     {
         var thirsty = Read(BaseCamp(), body: new BodyView(Tiredness.Fresh, [Symptom.Thirsty, Symptom.Frostnip], 88, Gait.Steady)).Feel;
@@ -161,7 +167,7 @@ public class TentReadoutTests
     {
         var panel = Read(Tent("camp-1", gas: 300, meals: 2), language: Language.Russian, water: 0.5);
 
-        Assert.Equal("Лагерь 1 · 6\u00a0065 м", panel.Where);
+        Assert.Equal("Лагерь 1", panel.Where);
         Assert.Equal("0,5/2 л", panel.Stores[0].Amount);
         Assert.Equal("Натопить снега", panel.Chores[0].Name);
         Assert.Equal("Выйти из палатки", panel.Doings[4].Name);
@@ -181,13 +187,13 @@ public class TentReadoutTests
         double bottles = 2,
         double bars = 3,
         double oxygen = 1,
-        BodyView? body = null)
+        BodyView? body = null,
+        bool devices = true)
     {
         var spoken = language ?? Language.English;
         var camps = Camps.In(spoken);
-        var readout = new TentReadout(Words.In(spoken), Facts.Numbers, Facts.Canister, camp => camps.Say($"camp.{camp}"), spoken == Language.Russian ? "м" : "m");
-        var altitude = tent.Camp == "camp-1" ? 6065 : 5364;
-        return readout.Of(new TentState(tent, body ?? new BodyView(Tiredness.Tired, [], 90, Gait.Steady), time, altitude, water, bottles, bars, oxygen));
+        var readout = new TentReadout(Words.In(spoken), Facts.Numbers, Facts.Canister, camp => camps.Say($"camp.{camp}"));
+        return readout.Of(new TentState(tent, body ?? new BodyView(Tiredness.Tired, [], 90, Gait.Steady), time, water, bottles, bars, oxygen, devices));
     }
 
     private static TentView BaseCamp(Chore? chore = null, double progress = 0, SleepTime? slept = null) =>

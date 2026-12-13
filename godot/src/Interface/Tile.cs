@@ -70,7 +70,6 @@ public sealed partial class Tile : Control
         set
         {
             _meter = value is { } share ? Math.Clamp(share, 0, 1) : null;
-            Fit();
             QueueRedraw();
         }
     }
@@ -98,17 +97,6 @@ public sealed partial class Tile : Control
     /// <summary>A glyph (icons/ui/) on a small disc of the danger's red in the square's top right
     /// corner: what the thing lacks; none for a thing that lacks nothing.</summary>
     public string? Badge { get; init; }
-
-    /// <summary>Writes <paramref name="count"/> in the square's corner, for a tile made with one.</summary>
-    public void Count(string count)
-    {
-        if (_count is null || _count.Text == count)
-        {
-            return;
-        }
-        _count.Text = count;
-        Fit();
-    }
 
     public override void _Ready()
     {
@@ -293,9 +281,7 @@ public sealed partial class Tile : Control
             var inset = GetThemeConstant("tile_inset", GameTheme.Sheet);
             var size = _count.GetCombinedMinimumSize();
             _count.Size = size;
-            // Above the meter, where there is one.
-            var meter = _meter is null ? 0 : MeterRect().Height + inset * 0.35f;
-            _count.Position = Size - size - new Vector2(inset, inset * 0.55f + meter);
+            _count.Position = Size - size - new Vector2(inset, inset * 0.55f);
         }
     }
 }

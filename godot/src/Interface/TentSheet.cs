@@ -11,25 +11,26 @@ namespace Everest.Interface;
 /// <summary>
 /// The tent's screen (#487, docs/design/godot-interface.md → The tent): a sheet at the right over the
 /// tent's inside, which the camps draw round the climber sat on their mat. Drawn in squares, not
-/// listed: the stores, each by the gear's picture with its amount, the water and the gas on meters;
-/// the chores, each by its glyph, the one in hand ringed in the rope's orange as it goes, with the
-/// time it has left, and one that can't begin faint, what it lacks on a red mark in its corner; and
-/// what can be done now: drink, eat a bar, the pack, the devices, the way out. Where the tent is over
-/// its name, the mountain's clock beside it, how the climber feels under it, each feeling by its glyph.
-/// The chosen square alone is named, with what it takes and gives as glyphs with numbers, under the
-/// squares; the stove's warning or the night's under that. It lasts while the climber is in the
-/// tent: Esc pauses the climb, and T, or the door's square, goes out.
+/// listed, each with its number under it: the stores, each by the gear's picture with its amount, the
+/// water and the gas on meters; the chores, each by its glyph with how long it takes, the one in hand
+/// ringed in the rope's orange as it goes, with the time it has left, and one that can't begin faint,
+/// what it lacks on a red mark in its corner; and what can be done now: drink, eat a bar, the pack,
+/// the devices, the way out. The camp over the tent's name, how the climber feels under it, each
+/// feeling by its glyph (the clock and the height stay on the climb's own plates). The chosen square
+/// alone is named, with what it takes and gives as glyphs with numbers, under the squares; the
+/// stove's warning or the night's under that. It lasts while the climber is in the tent: Esc pauses
+/// the climb, and T, or the door's square, goes out.
 /// </summary>
 public sealed partial class TentSheet : Sheet
 {
     private readonly TentFacts _facts;
     private readonly Dictionary<string, Tile> _tiles = [];
+    private readonly Dictionary<string, Label> _amounts = [];
     private TentState _state;
     private TentPanel _panel = null!;
     private (Words Words, TentReadout Readout)? _readout;
     private string _shape = "";
     private string? _chosen;
-    private Label? _clock;
     private VBoxContainer? _said;
 
     /// <param name="facts">The tents' numbers and the canister's gas, from the knowledge base.</param>
@@ -67,17 +68,6 @@ public sealed partial class TentSheet : Sheet
     protected override string? FirstChosen => _panel.Chores.FirstOrDefault(chore => chore.Doing) is { } doing
         ? Key(doing.Chore)
         : Key(Chore.Melt);
-
-    /// <summary>The mountain's clock at the right of the tent's name.</summary>
-    protected override Control? Aside()
-    {
-        var clock = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        clock.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud));
-        clock.AddChild(Icons.GlyphPicture("clock", GetThemeConstant("icon", GameTheme.Hud), Palette.Ice.Paint()));
-        _clock = new Label { Text = _panel.Clock, ThemeTypeVariation = GameTheme.BigReading, MouseFilter = MouseFilterEnum.Ignore };
-        clock.AddChild(_clock);
-        return clock;
-    }
 
     /// <summary>How the climber feels under the tent's name, each feeling by its glyph, and the sleep
     /// they slept.</summary>
@@ -121,35 +111,25 @@ public sealed partial class TentSheet : Sheet
             return;
         }
         _panel = panel;
-        if (_clock is not null)
-        {
-            _clock.Text = panel.Clock;
-        }
         foreach (var store in panel.Stores)
         {
             if (_tiles.TryGetValue(Key(store), out var tile))
             {
-                tile.Count(store.Amount);
                 tile.Meter = store.Share;
             }
+            Amount(Key(store), store.Amount);
         }
         foreach (var chore in panel.Chores)
         {
             if (_tiles.TryGetValue(Key(chore.Chore), out var tile))
             {
-                tile.Progress = chore.Doing && chore.Left is not null ? chore.Progress : null;
-                if (chore.Left is { } left)
-                {
-                    tile.Count(left);
-                }
+                tile.Progress = Progress(chore);
             }
+            Amount(Key(chore.Chore), Amount(chore));
         }
         foreach (var doing in panel.Doings)
         {
-            if (doing.Count is { } count && _tiles.TryGetValue(Key(doing.Act), out var tile))
-            {
-                tile.Count(count);
-            }
+            Amount(Key(doing.Act), doing.Count);
         }
         Tell();
     }
@@ -157,16 +137,17 @@ public sealed partial class TentSheet : Sheet
     protected override void Build(VBoxContainer column)
     {
         _tiles.Clear();
+        _amounts.Clear();
         _shape = Shape(_panel);
         var gap = GetThemeConstant("gap", GameTheme.Hud);
         column.AddChild(Gap(gap + gap / 2));
-        column.AddChild(Indented(Row(_panel.Stores.Select(Store))));
+        column.AddChild(Indented(Row(_panel.Stores.Select(store => Cell(Store(store), store.Amount, store.None ? Palette.Faint : Palette.Snow)))));
         column.AddChild(Gap(gap));
         column.AddChild(Indented(new Rule()));
         column.AddChild(Gap(gap));
-        column.AddChild(Indented(Row(_panel.Chores.Select(ChoreTile))));
+        column.AddChild(Indented(Row(_panel.Chores.Select(chore => Cell(ChoreTile(chore), Amount(chore), chore.Doing ? Palette.Rope : Able(chore) ? Palette.Mist : Palette.Faint)))));
         column.AddChild(Gap(Constant("tent_gap")));
-        column.AddChild(Indented(Row(_panel.Doings.Select(DoingTile))));
+        column.AddChild(Indented(Row(_panel.Doings.Select(doing => Cell(DoingTile(doing), doing.Count, doing.Able ? Palette.Snow : Palette.Faint)))));
         column.AddChild(Gap(gap + gap / 2));
         _said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _said.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud));
@@ -182,33 +163,73 @@ public sealed partial class TentSheet : Sheet
     }
 
     /// <summary>A row of squares, as many as the tent's five across.</summary>
-    private HBoxContainer Row(IEnumerable<Tile> tiles)
+    private HBoxContainer Row(IEnumerable<Control> cells)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", Constant("tent_gap"));
-        foreach (var tile in tiles)
+        foreach (var cell in cells)
         {
-            _tiles[tile.Key] = tile;
-            tile.Chosen += Choose;
-            row.AddChild(tile);
+            row.AddChild(cell);
         }
         return row;
     }
 
+    /// <summary>A square with its number under it, in <paramref name="colour"/>: an amount, how long a
+    /// chore takes or has left; a blank line keeps the row even where there's none.</summary>
+    private VBoxContainer Cell(Tile tile, string? amount, Rgba colour)
+    {
+        _tiles[tile.Key] = tile;
+        tile.Chosen += Choose;
+        var cell = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        cell.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud) / 2);
+        cell.AddChild(tile);
+        var label = new Label
+        {
+            Text = amount ?? Blank,
+            ThemeTypeVariation = GameTheme.TileCount,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            CustomMinimumSize = new Vector2(Constant("tent_tile"), 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.AddThemeColorOverride("font_color", colour.Paint());
+        _amounts[tile.Key] = label;
+        cell.AddChild(label);
+        return cell;
+    }
+
+    /// <summary>Writes a square's number anew, where it has changed.</summary>
+    private void Amount(string key, string? amount)
+    {
+        if (_amounts.TryGetValue(key, out var label) && label.Text != (amount ?? Blank))
+        {
+            label.Text = amount ?? Blank;
+        }
+    }
+
+    /// <summary>Under a chore: the time it has left in hand, else how long it takes (or when the night's
+    /// sleep wakes); nothing for the guitar.</summary>
+    private static string? Amount(TentChoreView chore) =>
+        chore.Doing ? chore.Left : chore.Marks.FirstOrDefault(mark => mark.Glyph is "clock" or "alarm")?.Text;
+
+    private static double? Progress(TentChoreView chore) => chore.Doing && chore.Left is not null ? chore.Progress : null;
+
+    private bool Able(TentChoreView chore) => chore.Doing || chore.Able && !_panel.Asleep;
+
     private Tile Store(TentStore store) =>
-        new(Icons.Of(store.Picture), store.Amount, "tent_tile", "tent_picture", none: store.None) { Key = Key(store), Meter = store.Share };
+        new(Icons.Of(store.Picture), null, "tent_tile", "tent_picture", none: store.None) { Key = Key(store), Meter = store.Share };
 
     private Tile ChoreTile(TentChoreView chore)
     {
-        var able = chore.Doing || chore.Able && !_panel.Asleep;
-        var tile = new Tile(Icons.Glyph(chore.Glyph), chore.Left, "tent_tile", "tent_glyph", none: !able)
+        var able = Able(chore);
+        var tile = new Tile(Icons.Glyph(chore.Glyph), null, "tent_tile", "tent_glyph", none: !able)
         {
             Key = Key(chore.Chore),
             Badge = chore.Lacks,
             Tint = (chore.Doing ? Palette.Rope : Palette.Snow).Paint(),
-            Progress = chore.Doing && chore.Left is not null ? chore.Progress : null,
+            Progress = Progress(chore),
         };
-        tile.Used += _ =>
+        tile.Pressed += _ =>
         {
             if (able)
             {
@@ -220,8 +241,8 @@ public sealed partial class TentSheet : Sheet
 
     private Tile DoingTile(TentDoing doing)
     {
-        var tile = new Tile(Icons.Glyph(doing.Glyph), doing.Count, "tent_tile", "tent_glyph", none: !doing.Able) { Key = Key(doing.Act) };
-        tile.Used += _ =>
+        var tile = new Tile(Icons.Glyph(doing.Glyph), null, "tent_tile", "tent_glyph", none: !doing.Able) { Key = Key(doing.Act) };
+        tile.Pressed += _ =>
         {
             if (doing.Able)
             {
@@ -317,7 +338,7 @@ public sealed partial class TentSheet : Sheet
         if (_readout is not { } made || made.Words != Words)
         {
             var words = Words;
-            made = (words, new TentReadout(words.Tent, _facts.Numbers, _facts.Canister, camp => words.Pack.Say($"camp.{camp}"), words.Hud.Say("metres")));
+            made = (words, new TentReadout(words.Tent, _facts.Numbers, _facts.Canister, camp => words.Pack.Say($"camp.{camp}")));
             _readout = made;
         }
         return made.Readout;
@@ -334,6 +355,9 @@ public sealed partial class TentSheet : Sheet
         string.Join(',', panel.Stores.Select(store => store.None)),
         string.Join(',', panel.Chores.Select(chore => $"{chore.Able}{chore.Doing}{chore.Lacks}{chore.Left is null}{string.Join(';', chore.Marks.Where(_ => !chore.Doing))}")),
         string.Join(',', panel.Doings.Select(doing => doing.Able)));
+
+    /// <summary>A no-break space: an empty line that keeps its height.</summary>
+    private const string Blank = "\u00a0";
 
     private static string Key(TentStore store) => $"store.{store.Key}";
 

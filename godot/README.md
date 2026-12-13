@@ -25,7 +25,8 @@ build). Right-click the zip, Extract All, then in its folder:
   and unclip, a click swings a tool; A and D step across, Shift hurries, C rest-steps). Tab
   checks your body, `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
   stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
-  door), click and move the mouse to look,
+  door; sat inside, the tent's sheet has its stores, chores and what can be done, #487), click and
+  move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
@@ -193,7 +194,8 @@ kept 14 days.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
-  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials); one theme
+  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials, the tent's
+  stores, chores and doings as squares with their numbers under them); one theme
   for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in
   `src/Core/Palette.cs`, the gear's pictures in `icons/` and the glyphs in `icons/ui/`), the words in
   `content/screens.json` and `content/hud.json` in English and Russian.

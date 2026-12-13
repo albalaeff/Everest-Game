@@ -69,19 +69,19 @@ internal static class InterfaceSamples
             "tent-cooking" => new TentState(
                 new TentView("camp-1", 0, Chore.Cook, 0.35, facts.Numbers.Meal.Seconds, facts.Canister * 1.4, 4, false, new Dictionary<Chore, Lack?>(able) { [Chore.Guitar] = Lack.Guitar }, null),
                 new Simulation.BodyView(Tiredness.Tired, [Symptom.Hungry, Symptom.OutOfBreath], 86, Gait.Steady),
-                18 * hour + 10 * 60, 6065, 1.2, 2, 2, 1),
+                18 * hour + 10 * 60, 1.2, 2, 2, 1),
             "tent-lacking" => new TentState(
                 new TentView("camp-1", 0, null, 0, 0, 0, 0, false, new Dictionary<Chore, Lack?>(able) { [Chore.Melt] = Lack.Gas, [Chore.Cook] = Lack.Gas, [Chore.Guitar] = Lack.Guitar }, null),
                 new Simulation.BodyView(Tiredness.ProfoundlyTired, [Symptom.Thirsty, Symptom.Cold, Symptom.Frostnip], 79, Gait.Steady),
-                20 * hour + 45 * 60, 6065, 0.2, 2, 0, 0),
+                20 * hour + 45 * 60, 0.2, 2, 0, 0),
             "tent-asleep" => new TentState(
                 new TentView("camp-1", 0, Chore.Sleep, 0, 0, facts.Canister * 0.6, 3, false, new Dictionary<Chore, Lack?>(able) { [Chore.Guitar] = Lack.Guitar }, null),
                 new Simulation.BodyView(Tiredness.Tired, [Symptom.Sleepy], 88, Gait.Steady),
-                23 * hour + 30 * 60, 6065, 2, 2, 3, 1),
+                23 * hour + 30 * 60, 2, 2, 3, 1),
             _ => new TentState(
                 new TentView("base-camp", 0, null, 0, 0, null, null, true, able, new SleepTime(0, 7 * hour + 20 * 60)),
                 new Simulation.BodyView(Tiredness.Tired, [Symptom.Thirsty], 92, Gait.Steady),
-                19 * hour + 40 * 60, 5364, 1.5, 2, 3, 0),
+                19 * hour + 40 * 60, 1.5, 2, 3, 0),
         };
     }
 

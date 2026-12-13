@@ -7,9 +7,10 @@ using Everest.Simulation;
 namespace Everest.Core;
 
 /// <summary>What the tent's screen reads, each time it's drawn: the climber's tent, as the core has
-/// it; how they feel; the mountain's seconds since midnight and the altimeter's metres; the litres in
-/// their bottles and how many the bottles hold; the bars and the oxygen bottles in their pack.</summary>
-public sealed record TentState(TentView Tent, BodyView Body, double TimeOfDay, double Altitude, double Water, double Bottles, double Bars, double Oxygen);
+/// it; how they feel; the mountain's seconds since midnight; the litres in their bottles and how many
+/// the bottles hold; the bars and the oxygen bottles in their pack; and whether there are devices to
+/// take out (the devices in the hand, #486).</summary>
+public sealed record TentState(TentView Tent, BodyView Body, double TimeOfDay, double Water, double Bottles, double Bars, double Oxygen, bool Devices = true);
 
 /// <summary>What a climber can do in a tent besides the chores: drink, eat a bar, open the pack,
 /// take out the devices, and go out.</summary>
@@ -46,12 +47,12 @@ public sealed record TentDoing(TentAct Act, string Glyph, string Name, string? C
 /// night waits for the others; or above them, the sleep slept.</summary>
 public sealed record TentNote(string Glyph, string Text, bool Danger);
 
-/// <summary>The tent's screen: where the tent is, the mountain's clock, how the climber feels, the
-/// sleep they slept, the stores, the chores and what can be done now, the note under them, and
-/// whether they're asleep (every square but the sleep's is faint then).</summary>
+/// <summary>The tent's screen: the camp the tent is in (the climb's own plates show the clock and
+/// the altitude), how the climber feels, the sleep they slept, the stores, the chores and what can be
+/// done now, the note under them, and whether they're asleep (every square but the sleep's is faint
+/// then).</summary>
 public sealed record TentPanel(
     string Where,
-    string Clock,
     IReadOnlyList<TentMark> Feel,
     TentNote? Slept,
     IReadOnlyList<TentStore> Stores,
@@ -62,8 +63,8 @@ public sealed record TentPanel(
 
 /// <summary>
 /// The tent's screen (#487, today's <c>TentReadout</c>, #258, #264), in pictures more than words,
-/// from the core's tent, the body, the pack and the clock: where the tent is and what time it is;
-/// how the climber feels, the self-check's glyph and word for each; the water, gas, meals, bars and
+/// from the core's tent, the body, the pack and the clock: the camp the tent is in; how the climber
+/// feels, the self-check's glyph and word for each; the water, gas, meals, bars and
 /// oxygen there are, each by the gear's picture with its amount, the water and the gas on meters;
 /// each chore by its glyph, with what it takes and gives by the tent's numbers as glyphs with
 /// numbers, the glyph of what it lacks crossed out, or in hand how long it has left and its stop;
@@ -124,20 +125,17 @@ public sealed class TentReadout
     private readonly TentNumbers _numbers;
     private readonly double _canister;
     private readonly Func<string, string> _camps;
-    private readonly string _metres;
 
     /// <param name="tent">The tent's words (content/tent.json).</param>
     /// <param name="numbers">The tents' numbers, from the knowledge base.</param>
     /// <param name="canister">The grams of gas a full canister holds.</param>
     /// <param name="camps">Each camp's name, by its id.</param>
-    /// <param name="metres">The altimeter's unit, "m".</param>
-    public TentReadout(Texts tent, TentNumbers numbers, double canister, Func<string, string> camps, string metres)
+    public TentReadout(Texts tent, TentNumbers numbers, double canister, Func<string, string> camps)
     {
         _tent = tent;
         _numbers = numbers;
         _canister = canister;
         _camps = camps;
-        _metres = metres;
     }
 
     public TentPanel Of(TentState state)
@@ -147,8 +145,7 @@ public sealed class TentReadout
         var asleep = tent.Chore is Chore.Nap or Chore.Sleep;
         var burning = tent.Chore is Chore.Melt or Chore.Cook;
         return new TentPanel(
-            _tent.Say("where", ("camp", _camps(tent.Camp)), ("altitude", $"{Readouts.Altitude(_tent.Language, state.Altitude)} {_metres}")),
-            Readouts.Clock(state.TimeOfDay / SecondsAnHour),
+            _camps(tent.Camp),
             Feel(state.Body),
             slept >= SecondsAMinute && tent.Chore is null ? new TentNote("nap", _tent.Say("slept", ("time", Time(slept))), false) : null,
             Stores(state),
@@ -186,7 +183,7 @@ public sealed class TentReadout
             new TentStore("water", "water", _tent.Say("stock.water"), _tent.Say("water.short", ("have", water), ("room", Rounded(state.Bottles))), state.Bottles > 0 ? Math.Min(1, state.Water / state.Bottles) : 0, state.Water <= 0),
             tent.Gas is { } gas
                 ? new TentStore("gas", "gas", _tent.Say("stock.gas"), _tent.Say("gas", ("grams", Whole(gas))), GasShare(gas), gas <= 0)
-                : new TentStore("gas", "gas", _tent.Say("stock.gas"), _tent.Say("plenty.short"), 1, false),
+                : new TentStore("gas", "gas", _tent.Say("stock.gas"), _tent.Say("plenty.short"), null, false),
             Count("meals", "meal", tent.Meals),
             Count("bars", "food", state.Bars),
             Count("oxygen", "oxygen", state.Oxygen),
@@ -267,13 +264,13 @@ public sealed class TentReadout
     }
 
     /// <summary>What can be done now: drink and eat while there's water and a bar; the pack and the
-    /// devices while awake; the way out always.</summary>
+    /// devices while awake, where there are devices to take out; the way out always.</summary>
     private List<TentDoing> Doings(TentState state, bool asleep) =>
     [
         new(TentAct.Drink, "drop", _tent.Say("drink"), _tent.Say("litres", ("litres", Rounded(state.Water))), !asleep && state.Water > 0),
         new(TentAct.Eat, "food", _tent.Say("eat.label"), $"×{_tent.Language.Write(Rounded(state.Bars))}", !asleep && state.Bars >= 1),
         new(TentAct.Pack, "pack", _tent.Say("pack"), null, !asleep),
-        new(TentAct.Devices, "devices", _tent.Say("devices"), null, !asleep),
+        new(TentAct.Devices, "devices", _tent.Say("devices"), null, !asleep && state.Devices),
         new(TentAct.Leave, "door", _tent.Say("leave.label"), null, true),
     ];
 
