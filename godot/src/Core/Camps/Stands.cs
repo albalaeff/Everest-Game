@@ -1,0 +1,29 @@
+using System;
+using Everest.Core.Climbers;
+
+namespace Everest.Core.Camps;
+
+/// <summary>One of a camp's own tents where it stands (#454): which camp's and which of its tents,
+/// in the route's order; the stake at its vestibule's point, on its pad; the way in from its door,
+/// about the vertical, as a camera's yaw is (0 looks up the valley); and whether it stands on Base
+/// Camp's rubble or on snow. Where the route pitches it is <c>TentPitch</c>'s (#452).</summary>
+public sealed record TentStand(string Camp, int Index, V3 At, double Heading, bool Rubble);
+
+/// <summary>Base Camp's big dome where it stands: its middle, and the way in from its door.</summary>
+public sealed record DomeStand(V3 At, double Heading);
+
+/// <summary>Another expedition's tent: where it stands (a tent by its vestibule's stake, a dome by
+/// its middle) and its way in, its colour (sRGB), whether it's lit from inside at night, and
+/// whether it's a big dome, a team's mess tent, rather than a climbers' tent.</summary>
+public sealed record FarStand(V3 At, double Heading, int Colour, bool Lit, bool Big);
+
+/// <summary>A tent's frame in the world.</summary>
+public static class Stood
+{
+    /// <summary>A tent's own frame into the world: its ground at <paramref name="at"/>, turned
+    /// <paramref name="heading"/> about the vertical.</summary>
+    public static Affine World(V3 at, double heading) => Affine.Compose(at, Quat.FromEuler(0, heading, 0), V3.One);
+
+    /// <summary>The way into a tent, as a unit step on the ground: where a heading looks.</summary>
+    public static (double X, double Z) Inward(double heading) => (-Math.Sin(heading), -Math.Cos(heading));
+}
