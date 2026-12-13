@@ -95,7 +95,8 @@ kept 14 days.
   (`Leading`). Your own hands are the scanned hand in its liner glove (`climbers/hands/`,
   `HandScan`), curled a little as a hand hangs, or closed finger by finger round what it holds on a
   ladder or the ice (`HandGrip`, `OwnHands`), drawn in the figure's hands' places (`OwnGloves`,
-  `shaders/glove`).
+  `shaders/glove`). Their shadows are cast by their coarse far-off meshes, unseen, not by the fine
+  ones, the garments and the gloves: on the laptop that was most of what they cost.
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the

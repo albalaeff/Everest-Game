@@ -142,21 +142,25 @@ public sealed class FigurePose
 
     /// <summary>How a bone bends a point of the figure's rest pose to where it is now, in the
     /// figure's own frame: the bone's place and turn now after undoing its rest's.</summary>
-    public Affine Skin(int bone)
+    public Affine Skin(int bone) => Skin(bone, whole: false);
+
+    private Affine Skin(int bone, bool whole)
     {
         var turn = _rig.Turns[bone] * _restTurns[bone].Inverse();
-        var size = Size(bone);
+        var size = whole ? 1 : Size(bone);
         var bent = Affine.Compose(V3.Zero, turn, new V3(size, size, size));
         return bent with { Origin = _rig.Places[bone] - bent.Point(_restPlaces[bone]) };
     }
 
     /// <summary>Every bone's <see cref="Skin"/>, three rows of four numbers each (the bend, then the
-    /// shift), bone after bone: what the figure's shaders bend its meshes with.</summary>
-    public void Skin(Span<float> into)
+    /// shift), bone after bone: what the figure's shaders bend its meshes with. <paramref name="whole"/>:
+    /// no hand shrunk for another drawn in its place, for a coarse figure that only casts the
+    /// shadow, the gloves casting none of their own.</summary>
+    public void Skin(Span<float> into, bool whole = false)
     {
         for (var bone = 0; bone < ClimberRig.Count; bone++)
         {
-            var skin = Skin(bone);
+            var skin = Skin(bone, whole);
             var at = bone * 12;
             for (var row = 0; row < 3; row++)
             {
