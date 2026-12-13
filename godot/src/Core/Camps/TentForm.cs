@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Content;
 using Everest.Core.Climbers;
+using Everest.Core.Level;
 
 namespace Everest.Core.Camps;
 
@@ -23,7 +24,7 @@ public readonly record struct OnFly(double Along, double Share);
 /// it, and the one behind to its own. The inner tent is a dome of its own over the room's floor,
 /// as high inside as the knowledge base says, under the fly.
 /// </summary>
-public sealed class TentForm
+public sealed class TentForm : ITentFloor
 {
     /// <summary>How far out past the inner tent's walls the fly comes to the ground, in metres.</summary>
     private const double Overhang = 0.06;

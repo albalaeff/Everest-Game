@@ -1,16 +1,4 @@
 {
-  "ground": {
-    "meshes": 61,
-    "vertices": 214596,
-    "triangles": 414844,
-    "megabytes": 12
-  },
-  "seracs": {
-    "meshes": 69,
-    "vertices": 162176,
-    "triangles": 156348,
-    "megabytes": 8.15
-  },
   "mountains": {
     "meshes": 1,
     "vertices": 31635,

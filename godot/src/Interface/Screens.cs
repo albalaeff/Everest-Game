@@ -339,15 +339,15 @@ public sealed partial class Screens : CanvasLayer
     }
 
     /// <summary>The snow in the air goes on falling and blowing behind the main menu, though the
-    /// climb is paused, its keys for the weather left to the climb.</summary>
+    /// climb is paused, and the cloud drifting over (#450).</summary>
     private void LiveSnow(bool menu)
     {
+        _daylight.ProcessMode = menu ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
         if (_snow is null)
         {
             return;
         }
         _snow.ProcessMode = menu ? ProcessModeEnum.Always : ProcessModeEnum.Inherit;
-        _snow.SetProcessUnhandledInput(!menu);
     }
 
     /// <summary>Takes every screen down.</summary>

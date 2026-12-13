@@ -110,4 +110,23 @@ public class FigurePoseTests
         Assert.True(figure.Skin(ClimberRig.HandL).Point(restTip).DistanceTo(fingertip) < 1e-9);
         Assert.Equal(1, figure.Size(ClimberRig.HandR));
     }
+
+    [Fact]
+    public void AWholeSkinKeepsAHandSwappedForAGlove()
+    {
+        // The coarse figure that casts the player's shadow keeps the hands the gloves are drawn in.
+        var figure = new FigurePose();
+        figure.Place(0, 0, 0, 0);
+        figure.Pose(ClimberRig.RestStance);
+        var shown = new float[ClimberRig.Count * 12];
+        figure.Skin(shown);
+        figure.SwapHand(1, true);
+        var whole = new float[ClimberRig.Count * 12];
+        var swapped = new float[ClimberRig.Count * 12];
+        figure.Skin(whole, whole: true);
+        figure.Skin(swapped);
+        Assert.Equal(shown, whole);
+        Assert.NotEqual(shown.AsSpan(ClimberRig.HandR * 12, 12).ToArray(), swapped.AsSpan(ClimberRig.HandR * 12, 12).ToArray());
+        Assert.Equal(shown.AsSpan(ClimberRig.HandL * 12, 12).ToArray(), swapped.AsSpan(ClimberRig.HandL * 12, 12).ToArray());
+    }
 }
