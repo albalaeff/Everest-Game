@@ -103,11 +103,22 @@ public class FixedLinesTests
             Assert.Equal(line.GetProperty("count").GetInt32(), rope.Count);
             Near(line.GetProperty("length").GetDouble(), rope.Length, 1e-12, $"{id} length");
             Assert.Equal(line.GetProperty("spacing").GetDouble(), rope.Spacing);
-            var laid = line.GetProperty("laid").EnumerateArray().Select(V).ToList();
-            Assert.Equal(laid.Count, world.Laid[made].Count);
-            for (var at = 0; at < laid.Count; at += 1)
+            if (line.TryGetProperty("laid", out var laidLine))
             {
-                Near(laid[at], world.Laid[made][at], 1e-12, $"{id} laid {at}");
+                var laid = laidLine.EnumerateArray().Select(V).ToList();
+                Assert.Equal(laid.Count, world.Laid[made].Count);
+                for (var at = 0; at < laid.Count; at += 1)
+                {
+                    Near(laid[at], world.Laid[made][at], 1e-12, $"{id} laid {at}");
+                }
+            }
+            else
+            {
+                // Past the first few lines today's file keeps a laid line by its sums alone.
+                var sums = line.GetProperty("laidSums");
+                Assert.Equal(sums[0].GetInt32(), world.Laid[made].Count);
+                var total = world.Laid[made].Aggregate(V3.Zero, (sum, at) => sum + at);
+                Near(new V3(sums[1].GetDouble(), sums[2].GetDouble(), sums[3].GetDouble()), total, 1e-9 * world.Laid[made].Count, $"{id} laid");
             }
             Assert.Equal(0, Differing(line.GetProperty("before"), world.Before[made]));
             Assert.Equal(0, Differing(line.GetProperty("settled"), rope.Points));

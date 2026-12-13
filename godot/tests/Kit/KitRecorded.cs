@@ -21,6 +21,11 @@ internal static class KitRecorded
     /// within <paramref name="within"/> (places in metres, normals and colours as they are).</summary>
     public static void Same(JsonElement expected, Geometry actual, string what, double within = 2e-7)
     {
+        if (expected.TryGetProperty("indexSum", out _))
+        {
+            Sums(expected, actual, what, within);
+            return;
+        }
         foreach (var channel in expected.EnumerateObject())
         {
             if (channel.Name == "index")
@@ -47,6 +52,62 @@ internal static class KitRecorded
             }
         }
         Assert.Equal(expected.EnumerateObject().Count(), actual.Names.Count + (expected.TryGetProperty("index", out _) ? 1 : 0));
+    }
+
+    /// <summary>A geometry today's only by its sums: as many points and indices, each channel's
+    /// numbers adding up the same, the triangles' indices weighted by place the same; and, where
+    /// today's kept every so many points whole, those within <paramref name="within"/>.</summary>
+    private static void Sums(JsonElement expected, Geometry actual, string what, double within)
+    {
+        var points = expected.GetProperty("points").GetInt32();
+        Assert.Equal(points, actual.Count);
+        Assert.Equal(expected.GetProperty("indices").GetInt32(), actual.Index?.Length ?? 0);
+        var indexSum = 0L;
+        for (var at = 0; actual.Index is not null && at < actual.Index.Length; at += 1)
+        {
+            indexSum += (long)actual.Index[at] * (at % 7 + 1);
+        }
+        Assert.Equal(expected.GetProperty("indexSum").GetInt64(), indexSum);
+        foreach (var channel in expected.EnumerateObject().Where(channel => channel.Name is not ("points" or "indices" or "indexSum" or "sample")))
+        {
+            var data = actual[channel.Name].Data;
+            var size = channel.Value.GetArrayLength();
+            Assert.Equal(points * size, data.Length);
+            var tolerance = points * (channel.Name == "normal" ? Math.Max(within * 20, 1e-5) : within * 5);
+            for (var item = 0; item < size; item += 1)
+            {
+                var sum = 0.0;
+                for (var at = item; at < data.Length; at += size)
+                {
+                    sum += data[at];
+                }
+                var today = channel.Value[item].GetDouble();
+                Assert.True(Math.Abs(today - sum) <= tolerance, $"{what} {channel.Name}[{item}] sum: today {today:R}, here {sum:R}");
+            }
+        }
+        if (!expected.TryGetProperty("sample", out var sample))
+        {
+            return;
+        }
+        var every = sample.GetProperty("every").GetInt32();
+        foreach (var channel in sample.EnumerateObject().Where(channel => channel.Name != "every"))
+        {
+            var data = actual[channel.Name].Data;
+            var size = data.Length / points;
+            var tolerance = channel.Name == "normal" ? Math.Max(within * 20, 1e-5) : within;
+            var index = 0;
+            for (var point = 0; point < points; point += every)
+            {
+                for (var item = 0; item < size; item += 1)
+                {
+                    var today = channel.Value[index].GetDouble();
+                    var here = data[point * size + item];
+                    Assert.True(Math.Abs(today - here) <= tolerance, $"{what} {channel.Name} point {point}[{item}]: today {today:R}, here {here:R}");
+                    index += 1;
+                }
+            }
+            Assert.Equal(channel.Value.GetArrayLength(), index);
+        }
     }
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

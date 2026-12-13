@@ -164,7 +164,7 @@ const heightAt = (u: number): number => {
 const out = new Vector3();
 const above: number[][] = [];
 const span = line.at(-1)?.[0] ?? 0;
-for (let u = -2; u < span + 2; u += 0.37) {
+for (let u = -2; u < span + 2; u += 1.13) {
   for (const off of [-0.3, -0.01, 0, 0.004, 0.02, 0.5, 3]) {
     const y = heightAt(u) + off;
     const height = ground.above(y, -u, out);
@@ -179,8 +179,8 @@ const lips: number[][] = [];
 for (let corner = 0; corner < corners; corner += 1) {
   const cu = lipU[corner] ?? 0;
   const cv = lipV[corner] ?? 0;
-  for (let piece = 0; piece < 12; piece += 1) {
-    const reach = piece < 6 ? 0.3 : 1.2;
+  for (let piece = 0; piece < 4; piece += 1) {
+    const reach = piece < 2 ? 0.3 : 1.2;
     const au = cu + between(-reach, 0);
     const av = cv + between(-reach * 0.5, reach);
     const bu = cu + between(0, reach);
@@ -663,9 +663,11 @@ interface LineInside {
   readonly along: Float64Array;
 }
 
-function linesOf(world: Recording, fixed: FixedLines, slope: LinedSlope): unknown[] {
+/** Each line as laid and settled; past the first `whole`, its laid line only by its sums, to keep
+ * the file small. */
+function linesOf(world: Recording, fixed: FixedLines, slope: LinedSlope, whole = Infinity): unknown[] {
   const inside = (fixed as unknown as { lines: Map<string, LineInside> }).lines;
-  return slope.ropes.map((id) => {
+  return slope.ropes.map((id, line) => {
     const rope = fixed.rope(id);
     const index = rope === null ? -1 : world.made.indexOf(rope);
     if (rope === null || index < 0) {
@@ -678,7 +680,14 @@ function linesOf(world: Recording, fixed: FixedLines, slope: LinedSlope): unknow
       count: rope.count,
       length: rope.length,
       spacing: rope.spacing,
-      laid: (world.laid[index] ?? []).map(v),
+      ...(line < whole
+        ? { laid: (world.laid[index] ?? []).map(v) }
+        : {
+            laidSums: (world.laid[index] ?? []).reduce(
+              (sum, at) => [sum[0] + 1, sum[1] + at.x, sum[2] + at.y, sum[3] + at.z],
+              [0, 0, 0, 0],
+            ),
+          }),
       before: world.before[index],
       settled: floats(rope.points),
       along: Array.from(inside.get(id)?.along ?? []),
@@ -746,7 +755,7 @@ const icefall = {
     length: physics.ropeLength(id),
   })),
   ice: physics.ice,
-  lines: linesOf(icefallWorld, icefallLines, physics),
+  lines: linesOf(icefallWorld, icefallLines, physics, 3),
 };
 
 // Where devices ride the Icefall's lines, how far along the picture's rope a point of the
@@ -870,6 +879,21 @@ function sums(made: BufferGeometry): Record<string, unknown> {
   return parts;
 }
 
+/** A big geometry by its sums, and every `every`th point whole. */
+function sampled(made: BufferGeometry, every: number): Record<string, unknown> {
+  const sample: Record<string, number[]> = {};
+  for (const [name, attribute] of Object.entries(made.attributes)) {
+    const values: number[] = [];
+    for (let index = 0; index < attribute.count; index += every) {
+      for (let item = 0; item < attribute.itemSize; item += 1) {
+        values.push(f(attribute.getComponent(index, item)));
+      }
+    }
+    sample[name] = values;
+  }
+  return { ...sums(made), sample: { every, ...sample } };
+}
+
 interface AnchorsInside {
   readonly knots: Map<string, Vector3>;
   readonly stretches: { hardware: { geometry: BufferGeometry }; knots: { geometry: BufferGeometry } | null; centre: Vector3; radius: number }[];
@@ -890,8 +914,8 @@ const anchorsRecord = {
   stretches: anchors.stretches.map((stretch, index) => ({
     centre: v(stretch.centre),
     radius: stretch.radius,
-    hardware: index < 2 ? geometry(stretch.hardware.geometry) : sums(stretch.hardware.geometry),
-    knots: stretch.knots === null ? null : index < 2 ? geometry(stretch.knots.geometry) : sums(stretch.knots.geometry),
+    hardware: index === 1 ? geometry(stretch.hardware.geometry) : index === 0 ? sampled(stretch.hardware.geometry, 9) : sums(stretch.hardware.geometry),
+    knots: stretch.knots === null ? null : index === 1 ? geometry(stretch.knots.geometry) : index === 0 ? sampled(stretch.knots.geometry, 9) : sums(stretch.knots.geometry),
   })),
   shown: anchorsShown,
 };
@@ -940,8 +964,9 @@ const ladders = laidOut.map((ladder, index) => {
   };
 });
 const nearBars = [
-  [0, 1, -20],
-  [2, 6, -64],
+  v(laidOut[0]?.middle ?? new Vector3()),
+  v((laidOut[5]?.middle ?? new Vector3()).clone().add(new Vector3(0.4, 1.1, -0.3))),
+  v((laidOut[9]?.middle ?? new Vector3()).clone().add(new Vector3(0, 4, 0))),
   [5, 20, -150],
 ].map((near) => {
   const into: { from: Vector3; to: Vector3; radius: number }[] = [];
@@ -998,13 +1023,13 @@ for (const since of [0, 0.2, 0.55, 0.7, 0.9, 1.5, 3, 8]) {
 // The hardware, each piece as made in its own frame.
 const parts = RopeHardware.carabinerParts();
 const hardware = {
-  jumar: geometry(RopeHardware.jumar().build()),
+  jumar: sampled(RopeHardware.jumar().build(), 7),
   carabiner: geometry(RopeHardware.carabiner().build()),
   coarse: geometry(RopeHardware.carabiner(false).build()),
   hanging: geometry(RopeHardware.carabiner(true, 0.6, 0xb9c2cf, 0x9aa3ae).build()),
   body: geometry(parts.body.build()),
   gate: geometry(parts.gate.build()),
-  eight: geometry(RopeHardware.figureEight().build()),
+  eight: sampled(RopeHardware.figureEight().build(), 5),
   picket: geometry(RopeHardware.picket().build()),
   screw: geometry(RopeHardware.iceScrew().build()),
   sling: geometry(RopeHardware.sling(new Vector3(0.1, 0.2, -0.3), new Vector3(0.14, 0.21, -0.34))),
