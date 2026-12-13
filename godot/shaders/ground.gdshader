@@ -252,9 +252,9 @@ void fragment() {
 	drift_tangent = vec3(drift_tangent.y, -drift_tangent.x, drift_tangent.z);
 	vec3 snow_tangent = normalize(mix(unpack(texture(snow_normal, at_snow)), drift_tangent, drifted));
 	float snow_roughness = mix(texture(snow_rough, at_snow).r, texture(drift_rough, at_drift).r, drifted);
-	// Snow pressed into a print is packed: a little greyer and smoother than the snow round it.
+	// Snow pressed into a print is packed: greyer and smoother than the snow round it.
 	float packed = smoothstep(0.004, 0.025, print_depth);
-	snow_colour *= snow_tint * (0.92 + 0.12 * patch.b) * (1.0 - 0.03 * packed - 0.02 * lane);
+	snow_colour *= snow_tint * (0.92 + 0.12 * patch.b) * (1.0 - 0.08 * packed - 0.02 * lane);
 	snow_tangent = normalize(mix(snow_tangent, vec3(0.0, 0.0, 1.0), 0.45 * packed));
 
 	// Where the snow lies: on what lies back, thinning down a crevasse's wall, in patches on bare ice.
