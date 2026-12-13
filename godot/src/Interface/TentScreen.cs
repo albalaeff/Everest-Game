@@ -40,7 +40,9 @@ public sealed partial class TentScreen : Node
     public override void _Process(double delta)
     {
         _climb ??= _walk.GetNodeOrNull<Climb>("../Climb");
-        if (_climb is not { Running: true } climb)
+        // Not the stand-in waiting behind Base Camp's screens (#489), nor while the pictures hold the
+        // screen with their made-up tents.
+        if (_walk.Staged || _climb is not { Running: true, Underway: true } climb)
         {
             return;
         }
@@ -73,7 +75,8 @@ public sealed partial class TentScreen : Node
         }
     }
 
-    /// <summary>The tent's sheet over the right of the climb, the mouse let go to choose on it.</summary>
+    /// <summary>The tent's sheet over the right of the climb (the climb's screen lets the mouse go to
+    /// choose on it).</summary>
     private void Open(Climb climb, TentState state)
     {
         var sheet = new TentSheet(climb.Mountain.Tents, state);
@@ -82,7 +85,6 @@ public sealed partial class TentScreen : Node
         _since = 0;
         _walk.Hud.Show(sheet);
         _walk.ShowKeys(false);
-        Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
     private void Do(Climb climb, TentAct act)

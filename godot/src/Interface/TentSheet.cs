@@ -207,10 +207,14 @@ public sealed partial class TentSheet : Sheet
         }
     }
 
-    /// <summary>Under a chore: the time it has left in hand, else how long it takes (or when the night's
-    /// sleep wakes); nothing for the guitar.</summary>
-    private static string? Amount(TentChoreView chore) =>
-        chore.Doing ? chore.Left : chore.Marks.FirstOrDefault(mark => mark.Glyph is "clock" or "alarm")?.Text;
+    /// <summary>Under a chore: the time it has left in hand, else how long it takes; the night's sleep
+    /// by the hour it wakes, in hand or not (its hours left are too long for the square, and said
+    /// under the squares); nothing for the guitar.</summary>
+    private string? Amount(TentChoreView chore) => chore.Doing && chore.Chore != Chore.Sleep
+        ? chore.Left
+        : chore.Chore == Chore.Sleep
+            ? Readouts.Clock(_facts.Numbers.Wake / 3600)
+            : chore.Marks.FirstOrDefault(mark => mark.Glyph == "clock")?.Text;
 
     private static double? Progress(TentChoreView chore) => chore.Doing && chore.Left is not null ? chore.Progress : null;
 

@@ -82,6 +82,10 @@ public sealed partial class Tile : Control
     /// <summary>Said when the chosen tile is used: Enter, the gamepad's A, or a click.</summary>
     public event Action<Tile>? Pressed;
 
+    /// <summary>Said when one of the thing is asked to be left (-, false) or taken (+, true), where
+    /// the sheet listens for it (the pack at a camp).</summary>
+    public event Action<Tile, bool>? Moved;
+
     /// <summary>How full the thing's meter is, 0 to 1, a thin bar inside the square's foot; none
     /// for a thing with no meter.</summary>
     public double? Meter
@@ -94,8 +98,8 @@ public sealed partial class Tile : Control
         }
     }
 
-    /// <summary>How far through the thing in hand is, 0 to 1, a ring of the rope's orange round the
-    /// square's edge from the top's middle; none for a thing not in hand.</summary>
+    /// <summary>How far through the thing in hand is, 0 to 1, a ring of the rope's orange just inside
+    /// the square's edge from the top's middle; none for a thing not in hand.</summary>
     public double? Progress
     {
         get => _progress;
@@ -165,6 +169,13 @@ public sealed partial class Tile : Control
             AcceptEvent();
             Pressed?.Invoke(this);
         }
+        else if (input is InputEventKey { Pressed: true, Echo: false } key
+            && key.PhysicalKeycode is Godot.Key.Minus or Godot.Key.KpSubtract or Godot.Key.Equal or Godot.Key.KpAdd
+            && Moved is not null)
+        {
+            Moved.Invoke(this, key.PhysicalKeycode is Godot.Key.Equal or Godot.Key.KpAdd);
+            AcceptEvent();
+        }
     }
 
     public override Vector2 _GetMinimumSize()
@@ -220,19 +231,22 @@ public sealed partial class Tile : Control
         return (new Rect2(inset, Size.Y - inset * 0.7f - height, Size.X - inset * 2, height), height);
     }
 
-    /// <summary>The ring of a thing in hand: the square's rounded edge, traced from the top's middle
-    /// clockwise as far as <paramref name="share"/> of the way round, on a dark halo.</summary>
+    /// <summary>The ring of a thing in hand: a rounded square just inside the edge, traced from the
+    /// top's middle clockwise as far as <paramref name="share"/> of the way round, on a faint track.</summary>
     private void Ring(int corner, int line, float share)
     {
+        // Inside the square's edge, clear of the orange that lights the chosen one, on a faint track
+        // all the way round, so that the part gone reads as a part of the whole.
+        var width = line * 1.6f;
+        var inset = GetThemeConstant("tile_inset", GameTheme.Sheet) * 0.5f + width / 2;
+        var box = new Rect2(inset, inset, Size.X - inset * 2, Size.Y - inset * 2);
+        var radius = Math.Max(1, Math.Min(corner - inset * 0.5f, Math.Min(box.Size.X, box.Size.Y) / 2));
+        var points = RoundedEdge(box, radius);
+        DrawPolyline([.. points], new Color(1, 1, 1, 0.14f), width, true);
         if (share <= 0)
         {
             return;
         }
-        var width = line * 1.6f;
-        var half = width / 2;
-        var box = new Rect2(half, half, Size.X - width, Size.Y - width);
-        var radius = Math.Min(corner, Math.Min(box.Size.X, box.Size.Y) / 2);
-        var points = RoundedEdge(box, radius);
         var lengths = new float[points.Count];
         for (var i = 1; i < points.Count; i++)
         {
@@ -254,9 +268,7 @@ public sealed partial class Tile : Control
         {
             return;
         }
-        var array = traced.ToArray();
-        DrawPolyline(array, Palette.Night.WithAlpha(0.7).Paint(), width + line, true);
-        DrawPolyline(array, Palette.Rope.Paint(), width, true);
+        DrawPolyline([.. traced], Palette.Rope.Paint(), width, true);
     }
 
     /// <summary>The edge of a rounded square, from the top's middle, clockwise, back to the start.</summary>
