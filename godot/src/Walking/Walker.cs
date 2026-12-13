@@ -9,8 +9,8 @@ namespace Everest.Walking;
 /// The player's eyes on the route (#393): 1.62 m over their boots, where the climb (#451) has the
 /// player on the route's line, over the ladders as the line crosses them and up them on the walls,
 /// looking where the climb's look is turned. Each step presses a boot's print into the snow, and so
-/// does Pemba's, a few metres ahead on the same line, so the player walks in his steps as climbers
-/// do. Under the benchmark the climb doesn't run, and the benchmark puts and holds the eyes itself.
+/// does Pemba's, where the climb has him ahead on the same line, so the player walks in his steps as
+/// climbers do. Under the benchmark the climb doesn't run, and the benchmark puts and holds the eyes itself.
 /// </summary>
 public sealed partial class Walker : Node3D
 {
@@ -145,7 +145,10 @@ public sealed partial class Walker : Node3D
             _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
         }
         _pressedTo = Math.Max(_pressedTo, Distance);
-        var pemba = Math.Min(Distance + PembaAhead, _route.Length);
+        // Pemba's prints where the climb has him; a few metres ahead of the eyes where none runs.
+        var pemba = Math.Min(Climbing && _climb.Sherpa is { } sherpa
+            ? _route.DistanceAt(_climb.Physics.Along(sherpa))
+            : Distance + PembaAhead, _route.Length);
         foreach (var step in Footfalls.Walk(_route, _pembaTo + 1e-6, pemba, Footfalls.Gait.Pemba))
         {
             _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.036, 0);
