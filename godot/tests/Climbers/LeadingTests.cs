@@ -123,4 +123,79 @@ public class LeadingTests
         pemba.Next(120, Ahead, 127, 1.0 / 60);
         Assert.Equal(walking.RestBefore(127), pemba.Distance, 9);
     }
+    /// <summary>Pemba where the climb's core walks him, a frame at a time: the core steps twenty times
+    /// a second, at <paramref name="legs"/>' speeds, and he's drawn between its last two steps; the
+    /// player 6 m behind him.</summary>
+    private static IEnumerable<(double Time, double Core, Leading Pemba)> Followed(double from, params (double Seconds, double Speed)[] legs)
+    {
+        var route = Icefall.Value;
+        var pemba = new Leading(new Walking(route, Footfalls.Gait.Pemba), route.Length);
+        var (before, after, sinceStep, time) = (from, from, 0.0, 0.0);
+        foreach (var (seconds, speed) in legs)
+        {
+            for (var at = 0.0; at < seconds; at += 1.0 / 60)
+            {
+                var frame = 1.0 / 60 + 0.003 * Math.Sin(time * 41);
+                time += frame;
+                sinceStep += frame;
+                while (sinceStep >= 0.05)
+                {
+                    sinceStep -= 0.05;
+                    (before, after) = (after, after + speed * 0.05);
+                }
+                var drawn = before + (after - before) * sinceStep / 0.05;
+                pemba.Follow(drawn, drawn - 6, frame);
+                yield return (time, drawn, pemba);
+            }
+        }
+    }
+
+    [Fact]
+    public void FollowingTheCoreHeGoesWhereItHasHimAtItsPace()
+    {
+        foreach (var (time, core, pemba) in Followed(30, (3, 1.2), (3, 0.6)))
+        {
+            Assert.Equal(core, pemba.Distance, 9);
+            if (time is > 1 and < 3)
+            {
+                Assert.InRange(pemba.Speed, 1.1, 1.3);
+                Assert.Equal(1, pemba.Pace, 2);
+                Assert.True(pemba.Settled < 0.01);
+            }
+            if (time > 4.5)
+            {
+                Assert.InRange(pemba.Speed, 0.55, 0.65);
+                Assert.InRange(pemba.Pace, 0.55, 0.65);
+            }
+        }
+    }
+
+    [Fact]
+    public void StoppedByTheCoreHeStandsHisBootsTogetherAndLooksBack()
+    {
+        var (stood, lookedBack) = (false, false);
+        foreach (var (time, _, pemba) in Followed(30, (3, 1), (8, 0)))
+        {
+            if (time > 3.6)
+            {
+                Assert.Equal(0, pemba.Speed);
+                stood |= pemba.Settled > 0.95 && pemba.Pace < 0.01;
+                lookedBack |= pemba.Look.Yaw < -0.9;
+            }
+        }
+        Assert.True(stood && lookedBack);
+    }
+
+    [Fact]
+    public void FollowingTheCoreAJumpStandsHimThere()
+    {
+        var route = Icefall.Value;
+        var pemba = new Leading(new Walking(route, Footfalls.Gait.Pemba), route.Length);
+        pemba.Follow(40, 35, 1.0 / 60);
+        pemba.Follow(40.02, 35, 1.0 / 60);
+        pemba.Follow(140, 135, 1.0 / 60);
+        Assert.Equal(140, pemba.Distance);
+        Assert.Equal(0, pemba.Speed);
+        Assert.Equal(1, pemba.Settled);
+    }
 }
