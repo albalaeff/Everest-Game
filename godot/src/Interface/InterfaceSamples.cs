@@ -15,6 +15,7 @@ internal static class InterfaceSamples
     public static void Stage(string open, WalkHud walk, Words words)
     {
         var hud = walk.Hud;
+        walk.Staged = true;
         switch (open)
         {
             case "hud":
@@ -54,20 +55,25 @@ internal static class InterfaceSamples
         }
     }
 
-    public static PackView Pack(Words words) => new(
-        words.Pack.Say("where.route"),
-        [
-            new PackRow("jumar", 1, false),
-            new PackRow("ice-tool", 1, false),
-            new PackRow("water", 1.5, true),
-            new PackRow("food", 2, true),
-            new PackRow("oxygen", 0, false),
-            new PackRow("first-aid", 1, false),
-            new PackRow("rescue-kit", 0, false),
-        ],
-        ["ice-axe", "crampons", "harness", "helmet", "headlamp"],
-        4.9,
-        12.6);
+    /// <summary>The pack at Base Camp, its store beside it, to show every part.</summary>
+    public static PackView Pack(Words words)
+    {
+        var plenty = words.Pack.Say("store-endless");
+        return new(
+            words.Pack.Say("where.camp", ("camp", words.Pack.Say("camp.base-camp"))),
+            [
+                new PackRow("jumar", 1, false, plenty, true, false),
+                new PackRow("ice-tool", 1, false, plenty, true, false),
+                new PackRow("water", 1.5, true, plenty, true, true),
+                new PackRow("food", 2, true, plenty, true, true),
+                new PackRow("oxygen", 0, false, plenty, false, true),
+                new PackRow("first-aid", 1, false, plenty, true, false),
+                new PackRow("rescue-kit", 0, false, plenty, false, true),
+            ],
+            ClimbViews.Worn,
+            4.9,
+            12.6);
+    }
 
     /// <summary>A coach's step without its key, for the key's own cap beside it.</summary>
     private static string Strip(string step) => System.Text.RegularExpressions.Regex.Replace(step, @"^\{[^}]+\}\s*", "");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Everest.Core;
 using Godot;
 
@@ -11,7 +12,8 @@ namespace Everest.Interface;
 /// climber's glyph, on a meter that turns the rope's orange as the load grows heavy;
 /// each item's picture on a square, how many in its corner, faint if there's none; what's worn and
 /// carried besides on smaller squares under them. The chosen thing alone is named, with what it's
-/// for, under the squares.
+/// for, under the squares. Enter uses water or food; at a camp - and + leave one in its store or
+/// take one from it, and the camp's words stand under the pack's name.
 /// </summary>
 public sealed partial class PackSheet : Sheet
 {
@@ -30,6 +32,12 @@ public sealed partial class PackSheet : Sheet
         _view = view;
     }
 
+    /// <summary>Said when the player uses an item (water, food), and when they leave one in a camp's
+    /// store (false) or take one from it (true), by the item's name in content/pack.json.</summary>
+    public event Action<string>? Used;
+
+    public event Action<string, bool>? Moved;
+
     /// <summary>Shows the pack as it is now.</summary>
     public void Show(PackView view)
     {
@@ -40,6 +48,11 @@ public sealed partial class PackSheet : Sheet
     protected override string Title => Words.Pack.Say("panel-title");
 
     protected override string? Glyph => "pack";
+
+    /// <summary>At a camp, what can be done with its store; nothing on the route.</summary>
+    protected override string? Lead => AtCamp ? _view.Where : null;
+
+    private bool AtCamp => _view.Rows.Any(row => row.Store is not null);
 
     /// <summary>The load at the right of the pack's name: the pack's weight.</summary>
     protected override Control? Aside()
@@ -82,12 +95,16 @@ public sealed partial class PackSheet : Sheet
         return spaced;
     }
 
-    public override IEnumerable<(Hint Hint, string Words)> Hints() =>
-    [
-        (Hint.Choose, Words.Hud.Say("key.choose")),
-        (Hint.Use, Words.Hud.Say("key.use")),
-        (Hint.Close, Words.Hud.Say("key.close")),
-    ];
+    public override IEnumerable<(Hint Hint, string Words)> Hints()
+    {
+        yield return (Hint.Choose, Words.Hud.Say("key.choose"));
+        yield return (Hint.Use, Words.Hud.Say("key.use"));
+        if (AtCamp)
+        {
+            yield return (Hint.LeaveTake, Words.Hud.Say("key.leave-take"));
+        }
+        yield return (Hint.Close, Words.Hud.Say("key.close"));
+    }
 
     protected override void Build(VBoxContainer column)
     {
@@ -105,6 +122,24 @@ public sealed partial class PackSheet : Sheet
             count = count == number ? $"×{count}" : count;
             var tile = new Tile(Icons.Of(row.Item), count, "tile", "tile_icon", none: row.Count <= 0) { Key = row.Item };
             tile.Chosen += _ => Tell(Words.Pack.Say($"item.{row.Item}"), row.Store is { } store ? $"{store}.  {Words.Pack.Say($"why.{row.Item}")}" : Words.Pack.Say($"why.{row.Item}"));
+            tile.Pressed += _ =>
+            {
+                if (row.Usable)
+                {
+                    Used?.Invoke(row.Item);
+                }
+            };
+            if (AtCamp)
+            {
+                // Only at a camp: on the route - and + stay the oxygen's.
+                tile.Moved += (_, take) =>
+                {
+                    if (take ? row.More : row.Less)
+                    {
+                        Moved?.Invoke(row.Item, take);
+                    }
+                };
+            }
             grid.AddChild(tile);
         }
         column.AddChild(Indented(grid));
