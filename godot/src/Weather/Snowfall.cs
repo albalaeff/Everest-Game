@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Everest.Content;
 using Everest.Core;
+using Everest.Core.Peaks;
 using Everest.Simulation;
 using Everest.Walking;
 using Everest.World;
@@ -80,6 +81,7 @@ public sealed partial class Snowfall : Node3D
     private Vector2 _ribbonsMoved;
     private FlakeField _plumes = null!;
     private FlakeField _summitPlumes = null!;
+    private Peaks.Peaks? _peaks;
 
     private Task<Glacier>? _baking;
     private Glacier? _glacier;
@@ -211,7 +213,10 @@ public sealed partial class Snowfall : Node3D
         _summitPlumes = Field(spindrift, "SummitPlumes", Summits * 128, 4077, order: -1, groups: Summits);
         _puffMaterials.Add(_summitPlumes.Material);
         _summitPlumes.Uniform("groups", (float)Summits);
-        _summitPlumes.Uniform("scale", 120f);
+        // A real plume's puffs are a hundred metres or more and stream a kilometre or two: the
+        // peaks are a seventh their real size (PeakFit.Scale), and so are their plumes and the wind
+        // that carries them.
+        _summitPlumes.Uniform("scale", (float)(120 * PeakFit.Scale));
         _summitPlumes.Uniform("diffuse", 0.5f);
         _summitPlumes.Uniform("lives", new Vector4(15, 20, 30, 60));
         _summitPlumes.Uniform("pace", 1f);
@@ -225,6 +230,7 @@ public sealed partial class Snowfall : Node3D
         var (glacier, glacierBounds) = LevelSurfaces.Of(level, "ground", "seracs");
         var towers = LevelSurfaces.BoundsOf(level, "seracs");
         var (mountains, mountainBounds) = LevelSurfaces.Of(main, "Peaks");
+        _peaks = main.GetNodeOrNull<Peaks.Peaks>("Peaks");
         var area = (
             MinX: Math.Max(towers.Position.X - Around, glacierBounds.Position.X),
             MinZ: Math.Max(towers.Position.Z - Around, glacierBounds.Position.Z),
@@ -460,9 +466,11 @@ public sealed partial class Snowfall : Node3D
         for (var i = 0; i < _glacier.Summits.Count; i++)
         {
             var summit = _glacier.Summits[i];
-            _summits[i] = new Vector4((float)summit.X, (float)summit.Y, (float)summit.Z, plumes);
+            // The far summits stand higher than their mesh as the eye climbs (Peaks.LiftAt).
+            var lifted = summit.Y + (_peaks?.LiftAt(summit.X, summit.Z) ?? 0);
+            _summits[i] = new Vector4((float)summit.X, (float)lifted, (float)summit.Z, plumes);
         }
-        var aloft = (float)(Mix(_wind.OverTheSummits(_sky.From), _wind.OverTheSummits(_sky.To), t) / 3.6);
+        var aloft = (float)(Mix(_wind.OverTheSummits(_sky.From), _wind.OverTheSummits(_sky.To), t) / 3.6 * PeakFit.Scale);
         // The jet stream blows out of the west, which is down the valley: towards its head, −z.
         _summitPlumes.Uniform("lips", _summits);
         _summitPlumes.Uniform("wind", new Vector3(0, 0, -aloft));

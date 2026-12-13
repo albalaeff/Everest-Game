@@ -39,6 +39,9 @@ public static class PeakMesh
     public const int ChunkQuads = 64;
     public const int Levels = 4;
 
+    /// <summary>The peaks' bias on Godot's choice of their levels of detail (below 1 coarser).</summary>
+    public const double LodBias = 0.35;
+
     /// <summary>How deep the mesh sinks under the game's own ground over the ice, in metres, and how
     /// far in from the ground's edge it's that deep.</summary>
     private const double Under = 40;
@@ -182,7 +185,7 @@ public static class PeakMesh
             var columns = Kept(left, right, step);
             var rows = Kept(low, high, step);
             var triangles = new List<int>();
-            var error = 0.0;
+            var strays = new List<double>();
             for (var b = 0; b < rows.Length - 1; b++)
             {
                 for (var a = 0; a < columns.Length - 1; a++)
@@ -196,12 +199,12 @@ public static class PeakMesh
                     triangles.AddRange([At(i0, j0), At(i0, j1), At(i1, j1), At(i0, j0), At(i1, j1), At(i1, j0)]);
                     if (level > 0)
                     {
-                        error = Math.Max(error, Strays(xs, us, heights, i0, j0, i1, j1));
+                        strays.Add(Strays(xs, us, heights, i0, j0, i1, j1));
                     }
                 }
             }
             levels[level] = triangles;
-            errors[level] = (float)error;
+            errors[level] = (float)Typical(strays);
         }
         if (levels[0].Count == 0)
         {
@@ -226,7 +229,9 @@ public static class PeakMesh
                 Put(At(i, j), i, j, 0);
             }
         }
-        var skirt = errors[^1] + 2;
+        // Two chunks share an edge's points, so the most a crack between two levels can open is
+        // twice as far as any level's edge strays from the finest's: hung that far, and a little more.
+        var skirt = 2 * (float)EdgeStrays(xs, us, heights, left, low, right, high) + 1;
         var skirtOf = new Dictionary<int, int>();
         for (var k = 0; k < ring.Count; k++)
         {
@@ -298,6 +303,52 @@ public static class PeakMesh
             ring.Add((right, j));
         }
         return [.. ring];
+    }
+
+    /// <summary>How far a level strays from the finest, in metres, for Godot to choose it by: as far
+    /// as nine cells in ten of the chunk stray at most. The very most, set by a cliff or two, kept
+    /// whole chunks at their finest kilometres off (#319's laptop timings).</summary>
+    private static double Typical(List<double> strays)
+    {
+        if (strays.Count == 0)
+        {
+            return 0;
+        }
+        strays.Sort();
+        return strays[(int)Math.Floor((strays.Count - 1) * TypicalShare)];
+    }
+
+    /// <summary>The share of a chunk's cells whose straying sets its level's error.</summary>
+    private const double TypicalShare = 0.9;
+
+    /// <summary>How far any level's edge strays from the finest's along the chunk's four edges, in
+    /// metres.</summary>
+    private static double EdgeStrays(double[] xs, double[] us, double[,] heights, int left, int low, int right, int high)
+    {
+        var step = 1;
+        var most = 0.0;
+        void Along(int count, Func<int, double> at, Func<int, double> height)
+        {
+            for (var k0 = 0; k0 < count - 1; k0 += step)
+            {
+                var k1 = Math.Min(k0 + step, count - 1);
+                for (var k = k0; k <= k1; k++)
+                {
+                    var t = (at(k) - at(k0)) / (at(k1) - at(k0));
+                    most = Math.Max(most, Math.Abs(height(k) - (height(k0) + (height(k1) - height(k0)) * t)));
+                }
+            }
+        }
+        var (width, depth) = (right - left + 1, high - low + 1);
+        for (var level = 1; level < Levels; level++)
+        {
+            step = 1 << level;
+            Along(width, k => xs[left + k], k => heights[low, left + k]);
+            Along(width, k => xs[left + k], k => heights[high, left + k]);
+            Along(depth, k => us[low + k], k => heights[low + k, left]);
+            Along(depth, k => us[low + k], k => heights[low + k, right]);
+        }
+        return most;
     }
 
     /// <summary>How far the finest points of a coarse quad stray from the coarse quad, in metres.</summary>
