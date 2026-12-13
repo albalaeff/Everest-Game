@@ -103,7 +103,7 @@ The words are today's panel's (`content/god.json`), the places' names the climb'
 
 The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets the same look, each from today's words in `content/`:
 
-- **The devices** (radio, GPS watch, weather meter, satellite tracker): held up in the climber's hand at the lower right, the climb a little darker behind, each device's own screen drawn as the real thing's, its buttons on their caps along its foot; one device to the next with Tab.
+- **The devices** (radio, GPS watch, weather meter, satellite tracker): not a screen but the real things (Albalaeff, 13 Dec 2026: "Not screens, the devices should be real!", #486): each modelled in 3D to the millimetre, taken out into the gloved right hand and held up in front of the eyes, the watch read on the raised left forearm, the radio brought to the mouth; its own screen lit and live on its glass, its buttons caps that go in under the thumb. G takes one out or the next, Q the radio, Esc puts it away.
 - **The tent**: the inside of the tent filling the screen, a sheet at its right with the stores (water and gas on meters, meals, bars, oxygen), the chores and what can be done now (drink, eat, the pack, the devices), and the way out.
 - **Before the climb, at Base Camp**: the questionnaire (age, height, weight and the rest, each a line with its value changed by left and right), the pack chosen freely from Base Camp's store, and the gear check, as menu screens over the live Base Camp.
 - **The debrief**, at Camp 1 or when the climb ends: over the climb's last picture, held, the verdict, the time it took, what happened, Pemba's words and the expert's review; Continue or Start over.
