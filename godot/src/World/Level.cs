@@ -34,8 +34,7 @@ public sealed partial class Level : Node3D
         Add("seracs", Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
-        // A 9 mm rope is under a texel of the sun's shadow map: its shadow only flickered, and it
-        // shaded itself in dashes along its length.
+        // A 9 mm rope is under a texel of the sun's shadow map: its shadow would only flicker.
         Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("tents", tents, GeometryInstance3D.ShadowCastingSetting.On);
     }

@@ -28,6 +28,8 @@ run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, th
   quarter metre, and the light by the hour. `tools/capture-views.mjs` photographs today's game at
   the benchmark's places and keeps its camera in `level/views.json`, so Godot looks from the same
   eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
+  A rope's points all lie on its line until `shaders/rope.gdshader` puts them out round it, so
+  `ropes.glb` is imported without LODs: to the LOD maker its flat triangles are free to drop.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
   a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle.
