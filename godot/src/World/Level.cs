@@ -18,6 +18,7 @@ public sealed partial class Level : Node3D
     public int Meshes { get; private set; }
 
     private Graphics _graphics = new();
+    private ShaderMaterial? _depthOnly;
 
     public void Build(SnowPrints prints, Graphics graphics)
     {
@@ -69,14 +70,43 @@ public sealed partial class Level : Node3D
         {
             material = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.85f, 0.9f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         }
+        var prepass = _graphics.Prepass && kind is "ground" or "seracs";
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
             var mesh = (MeshInstance3D)node;
             mesh.MaterialOverride = material;
             mesh.CastShadow = shadows;
             Meshes++;
+            if (prepass)
+            {
+                mesh.GetParent().AddChild(new MeshInstance3D
+                {
+                    Name = $"{mesh.Name}_depth",
+                    Mesh = mesh.Mesh,
+                    Transform = mesh.Transform,
+                    MaterialOverride = _depthOnly ??= DepthOnly(),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+            }
         }
     }
+
+    /// <summary>
+    /// `--prepass` (#398): the ground and the ice drawn once more, before anything else, with
+    /// nothing but their depth (render priority -1: Godot's Mobile renderer draws the opaque
+    /// meshes by priority, then shader and material, never nearest first). The ground shader
+    /// then runs only where they show: the graphics chip skips every pixel that nearer ground
+    /// hides before shading it. The scene shader's `invariant gl_Position` gives both draws the
+    /// same depths.
+    /// </summary>
+    private static ShaderMaterial DepthOnly() => new()
+    {
+        Shader = new Shader
+        {
+            Code = "shader_type spatial;\nrender_mode unshaded, fog_disabled;\n\nvoid fragment() {\n\tALBEDO = vec3(0.0);\n}\n",
+        },
+        RenderPriority = -1,
+    };
 
     private static ShaderMaterial GroundMaterial(Texture2D noise, Texture2D relief)
     {
