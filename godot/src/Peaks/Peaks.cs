@@ -60,9 +60,22 @@ public sealed partial class Peaks : Node3D
         var started = Time.GetTicksMsec();
         var chunks = _building.Result;
         var waited = Time.GetTicksMsec() - started;
+        // Switches for timing them on the laptop (EVEREST_LOOK, see Daylight.Look): peaks=0 leaves
+        // them out, peaks_prepass=0 drops their depth twin, peaks_lod scales Godot's choice of their
+        // levels of detail (below 1 coarser), peaks_detail=0 draws them without their patterns.
+        if (Daylight.Look("peaks", 1f) <= 0)
+        {
+            GD.Print("Everest Godot test: the real peaks left out (EVEREST_LOOK peaks=0)");
+            return;
+        }
         var options = Options.Parse(OS.GetCmdlineUserArgs());
+        // Their levels of detail are chosen by the most a chunk strays anywhere in it, so a chunk
+        // with one cliff in it kept its finest far off: a third of Godot's bias showed no difference
+        // on lavapipe and drew 100-200k fewer triangles.
+        var lodBias = Daylight.Look("peaks_lod", Lod);
         _material = Material();
-        ShaderMaterial? depthOnly = options.Graphics.Prepass ? DepthOnly() : null;
+        _material.SetShaderParameter("detail", Daylight.Look("peaks_detail", 1f) > 0);
+        ShaderMaterial? depthOnly = options.Graphics.Prepass && Daylight.Look("peaks_prepass", 1f) > 0 ? DepthOnly() : null;
         var triangles = 0;
         foreach (var (chunk, index) in chunks.Select((chunk, index) => (chunk, index)))
         {
@@ -75,6 +88,7 @@ public sealed partial class Peaks : Node3D
                 MaterialOverride = _material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 ExtraCullMargin = Lifting,
+                LodBias = lodBias,
             });
             if (depthOnly is not null)
             {
@@ -85,11 +99,16 @@ public sealed partial class Peaks : Node3D
                     MaterialOverride = depthOnly,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     ExtraCullMargin = Lifting,
+                    // The same level as the drawn mesh, or its depth wouldn't match.
+                    LodBias = lodBias,
                 });
             }
         }
         GD.Print($"Everest Godot test: the real peaks, {chunks.Length} chunks, {triangles} triangles, waited {waited} ms and placed in {Time.GetTicksMsec() - started - waited} ms");
     }
+
+    /// <summary>The peaks' bias on Godot's choice of their levels of detail (below 1 coarser).</summary>
+    private const float Lod = 0.35f;
 
     /// <summary>The most the far peaks are ever lifted, up or down, in metres: room the culling leaves.</summary>
     private const float Lifting = 80;
@@ -148,8 +167,12 @@ public sealed partial class Peaks : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/peaks.gdshader") };
         material.SetShaderParameter("noise", World.Noise.Make());
         material.SetShaderParameter("real", 1 / PeakFit.Scale);
-        material.SetShaderParameter("cliff_albedo", GD.Load<Texture2D>("res://textures/cliff_albedo.jpg"));
-        material.SetShaderParameter("cliff_normal", GD.Load<Texture2D>("res://textures/cliff_normal.jpg"));
+        var albedo = GD.Load<Texture2D>("res://textures/cliff_albedo.jpg");
+        var normal = GD.Load<Texture2D>("res://textures/cliff_normal.jpg");
+        material.SetShaderParameter("cliff_albedo", albedo);
+        material.SetShaderParameter("cliff_normal", normal);
+        material.SetShaderParameter("cliff_albedo_far", albedo);
+        material.SetShaderParameter("cliff_normal_far", normal);
         material.SetShaderParameter("rubble_albedo", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
         return material;
     }
