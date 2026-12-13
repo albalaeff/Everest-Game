@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 
 #include "res://shaders/snow_light.gdshaderinc"
+#include "res://shaders/snow_surface.gdshaderinc"
 
 const int MOST_LIPS = 48;
 
@@ -32,10 +33,13 @@ uniform float opacity = 0.35;
 uniform float through = 0.55;
 // The farthest a plume is drawn, in metres from the eye, fading from three quarters of it.
 uniform float farthest = 140.0;
+// How far over the glacier's top a puff fades out, in metres: 0 for none.
+uniform float ground_fade = 0.0;
 
 varying vec3 puff_colour;
 varying vec2 shape;
 varying float seen;
+varying float above;
 
 void vertex() {
 	vec3 seed = VERTEX;
@@ -43,6 +47,7 @@ void vertex() {
 	vec4 own = COLOR;
 	vec2 more = UV2;
 	seen = 0.0;
+	above = 1e4;
 	shape = corner;
 	puff_colour = vec3(0.0);
 	int index = clamp(int(more.x * groups), 0, MOST_LIPS - 1);
@@ -81,6 +86,9 @@ void vertex() {
 		float drawn_out = 1.0 + stretch * crossing;
 		VERTEX = centre + along * (corner.x * 2.0 - 1.0) * drawn * drawn_out + side * corner.y * drawn;
 		shape = vec2(corner.x * 2.0 - 1.0, corner.y);
+		if (ground_fade > 0.0) {
+			above = card_over_surface(VERTEX, INV_VIEW_MATRIX);
+		}
 		puff_colour = grain_light(world, normalize(eye - world), through);
 		seen = opacity * shown * (radius * radius) / (drawn * drawn) / sqrt(drawn_out);
 	}
@@ -90,5 +98,5 @@ void fragment() {
 	float d = dot(shape, shape);
 	ALBEDO = puff_colour;
 	// A soft round puff, thinning to nothing at its edge.
-	ALPHA = seen * exp(-3.5 * d) * (1.0 - smoothstep(0.7, 1.0, d));
+	ALPHA = seen * exp(-3.5 * d) * (1.0 - smoothstep(0.7, 1.0, d)) * smoothstep(0.0, max(ground_fade, 1e-4), above);
 }

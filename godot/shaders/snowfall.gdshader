@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 
 #include "res://shaders/snow_light.gdshaderinc"
+#include "res://shaders/snow_surface.gdshaderinc"
 
 // The box the grains fill round the eye, in metres a side.
 uniform float box = 7.0;
@@ -45,42 +46,23 @@ uniform float soft = 0.0;
 // How far a veil is drawn out along the way it goes, in metres: drift streams in ribbons.
 uniform float stretch = 0.0;
 
-// The drifting snow: it rides the glacier's top surface (R32F heights, as TopSurface has them), up
-// to `ride` metres over it, where the wind lifts it (`lift`, 0 to 1), in the ribbons a noise moved
-// down the valley gives it.
+// The drifting snow: it rides the glacier's top surface (snow_surface.gdshaderinc), up to `ride`
+// metres over it, where the wind lifts it (`lift`, 0 to 1), in the ribbons a noise moved down the
+// valley gives it.
 uniform bool on_ground = false;
-uniform sampler2D surface : filter_nearest, repeat_disable;
-uniform vec2 surface_origin;
-uniform float surface_cell = 0.5;
-uniform ivec2 surface_size = ivec2(0);
 uniform float ride = 0.3;
 uniform float lift = 0.0;
 uniform sampler2D ribbons : filter_linear, repeat_enable;
 uniform vec2 ribbons_drift;
+// How far over the surface a soft puff fades out, in metres: 0 for none.
+uniform float ground_fade = 0.0;
 
 varying vec3 grain_colour;
 varying vec2 shape;
 varying float streak;
 varying float seen;
 varying float fuzz;
-
-float surface_at(ivec2 cell) {
-	if (cell.x < 0 || cell.y < 0 || cell.x >= surface_size.x || cell.y >= surface_size.y) {
-		return -1e4;
-	}
-	return texelFetch(surface, cell, 0).r;
-}
-
-float ground_at(vec2 xz) {
-	vec2 cell = (xz - surface_origin) / surface_cell - 0.5;
-	ivec2 c0 = ivec2(floor(cell));
-	vec2 f = cell - vec2(c0);
-	float a = surface_at(c0);
-	float b = surface_at(c0 + ivec2(1, 0));
-	float c = surface_at(c0 + ivec2(0, 1));
-	float d = surface_at(c0 + ivec2(1, 1));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
+varying float above;
 
 void vertex() {
 	vec3 seed = VERTEX;
@@ -89,6 +71,7 @@ void vertex() {
 	vec2 more = UV2;
 	seen = 0.0;
 	fuzz = 0.0;
+	above = 1e4;
 	shape = vec2(0.0);
 	streak = 0.0;
 	grain_colour = vec3(0.0);
@@ -113,14 +96,14 @@ void vertex() {
 		float ground = ground_at(xz);
 		shown = step(-1000.0, ground);
 		// A veil sits on the snow, most of it over it: a grain in the lowest few centimetres.
-		float lifted = soft * 0.4 * mix(size.x, size.y, own.r * own.r);
+		float lifted = soft * 0.5 * mix(size.x, size.y, own.r * own.r);
 		float y = ground + 0.03 + lifted + high * ride * (1.0 + 0.3 * sway.y);
 		rel.y = y - eye.y;
 		velocity = vec3(wind.x * k * 0.5, 0.4 * ride * sway_speed.y * high, wind.z * k * 0.5) + vec3(sway_speed.x, 0.0, sway_speed.z) * eddies;
 		// The ribbons: long down the valley, narrow across it, moved down it with the wind.
 		vec2 p = xz - ribbons_drift;
-		float noise = textureLod(ribbons, vec2(p.y / 96.0, p.x / 16.0), 0.0).r;
-		shown *= smoothstep(0.62 - 0.3 * lift, 0.72 - 0.3 * lift, noise + 0.1 * high);
+		float noise = textureLod(ribbons, vec2(p.y / 48.0, p.x / 12.0), 0.0).r;
+		shown *= smoothstep(0.5 - 0.2 * lift, 0.8 - 0.2 * lift, noise + 0.1 * high);
 	} else {
 		vec3 at = seed * box + vec3(drift.x, -k * drift.y, drift.z) + sway * eddies;
 		rel = mod(at - eye + 0.5 * box, box) - 0.5 * box;
@@ -154,13 +137,16 @@ void vertex() {
 		vec3 across = moved - dot(moved, sight) * sight;
 		float moving = length(across);
 		vec3 along = moving > 1e-6 ? across / moving : vec3(0.0, 1.0, 0.0);
-		// No streak longer than a fifth of the way to the eye: a grain that near is only a blur.
-		float length_across = min(moving, 0.2 * -head.z);
+		// No streak longer than an eighth of the way to the eye: a grain that near is only a blur.
+		float length_across = min(moving, 0.12 * -head.z);
 		vec3 side = normalize(cross(along, sight));
 		streak = length_across / drawn;
 		float back = corner.x < 0.5 ? -(length_across + drawn) : drawn;
 		VERTEX = head + along * back + side * drawn * corner.y;
 		shape = vec2(back / drawn, corner.y);
+		if (ground_fade > 0.0) {
+			above = card_over_surface(VERTEX, INV_VIEW_MATRIX);
+		}
 
 		vec3 world_to_eye = normalize(eye - world);
 		if (glints > 0.0) {
@@ -187,5 +173,5 @@ void fragment() {
 	ALBEDO = grain_colour;
 	float grain = 1.0 - smoothstep(0.35, 1.0, d);
 	float veil = exp(-3.0 * d * d) * (1.0 - smoothstep(0.75, 1.0, d));
-	ALPHA = seen * mix(grain, veil, max(soft, fuzz));
+	ALPHA = seen * mix(grain, veil, max(soft, fuzz)) * smoothstep(0.0, max(ground_fade, 1e-4), above);
 }
