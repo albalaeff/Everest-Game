@@ -21,7 +21,7 @@ public class TheReplaysCheckpointsTests
         var camp = new TentWorld();
         return
         [
-            new Packs(new PackFacts(Knowledge).Numbers, world, world, new TestBottles()),
+            new Packs(new PackFacts(Knowledge).Numbers, world, world, new OxygenSystem(PacksTests.Oxygen, new MountainClock(60))),
             new Tents(new TentFacts(Knowledge).Numbers, new MountainClock(60), camp, camp, camp, Camping.Pitched),
             new Devices(Carried.Numbers, new MountainClock(60), new DeviceSlope()),
         ];
