@@ -28,7 +28,7 @@ public sealed partial class Daylight : Node3D
     /// <summary>True when it's dark enough for the headlamp.</summary>
     public bool Dark { get; private set; }
 
-    public void Build(LightTable table)
+    public void Build(LightTable table, Graphics graphics)
     {
         _table = table;
         _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
@@ -45,7 +45,7 @@ public sealed partial class Daylight : Node3D
                 4f => Godot.Environment.ToneMapper.Aces,
                 _ => Godot.Environment.ToneMapper.Agx,
             },
-            GlowEnabled = true,
+            GlowEnabled = graphics.Glow,
             GlowIntensity = 0.35f,
             GlowBloom = 0.03f,
             GlowHdrThreshold = 1.4f,
@@ -57,11 +57,18 @@ public sealed partial class Daylight : Node3D
             AdjustmentEnabled = true,
         };
         AddChild(new WorldEnvironment { Environment = Air });
+        // The sun's shadows cost the laptop most of all (#398): their splits, reach, map and filter
+        // come from the command line, so the benchmark can try them.
         Sun = new DirectionalLight3D
         {
-            ShadowEnabled = Look("shadows", 1f) > 0,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 160,
+            ShadowEnabled = graphics.ShadowSplits > 0 && Look("shadows", 1f) > 0,
+            DirectionalShadowMode = graphics.ShadowSplits switch
+            {
+                1 => DirectionalLight3D.ShadowMode.Orthogonal,
+                2 => DirectionalLight3D.ShadowMode.Parallel2Splits,
+                _ => DirectionalLight3D.ShadowMode.Parallel4Splits,
+            },
+            DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
             DirectionalShadowBlendSplits = true,
             LightAngularDistance = 0.53f,
             ShadowBias = 0.03f,
@@ -69,6 +76,8 @@ public sealed partial class Daylight : Node3D
             SkyMode = DirectionalLight3D.SkyModeEnum.LightAndSky,
         };
         AddChild(Sun);
+        RenderingServer.DirectionalShadowAtlasSetSize(graphics.ShadowSize, true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)graphics.ShadowFilter);
     }
 
     private static Vector3 Vector(double[] rgb) => new((float)rgb[0], (float)rgb[1], (float)rgb[2]);

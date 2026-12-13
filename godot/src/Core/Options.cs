@@ -13,9 +13,9 @@ namespace Everest.Core;
 /// its results; `--settle` and `--measure` are the seconds each place settles and is timed for,
 /// `--frames` the fewest frames of each; `--windowed` runs in a window (`--resolution` sets its
 /// size); `--no-screenshots` takes no pictures; `--no-views` puts the eyes on the route rather than
-/// where today's game had them.
+/// where today's game had them. <see cref="Core.Graphics"/> lists the settings of the picture.
 /// </summary>
-public sealed class Options
+public sealed record Options
 {
     public bool Benchmark { get; private init; }
     public double Hour { get; private init; } = 10.0;
@@ -32,6 +32,8 @@ public sealed class Options
     public int Frames { get; private init; } = 4;
     /// <summary>False to put the eyes where the route says, not where today's game had them.</summary>
     public bool Views { get; private init; } = true;
+    /// <summary>How the picture is drawn.</summary>
+    public Graphics Graphics { get; private init; } = new();
 
     public static Options Parse(IEnumerable<string> arguments)
     {
@@ -41,54 +43,24 @@ public sealed class Options
             var (name, value) = Split(argument);
             options = name switch
             {
-                "benchmark" => options.With(benchmark: true),
-                "hour" => options.With(hour: LightTable.ParseTime(value)),
-                "along" => options.With(along: Number(value)),
-                "scale" => options.With(scale: Math.Clamp(Number(value), 0.25, 2.0)),
-                "out" => options.With(output: value),
-                "label" => options.With(label: value),
-                "places" => options.With(places: value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
-                "settle" => options.With(settle: Number(value)),
-                "measure" => options.With(measure: Number(value)),
-                "no-screenshots" => options.With(screenshots: false),
-                "windowed" => options.With(fullscreen: false),
-                "frames" => options.With(frames: Math.Max(1, (int)Number(value))),
-                "no-views" => options.With(views: false),
-                _ => throw new ArgumentException($"Unknown option --{name}"),
+                "benchmark" => options with { Benchmark = true },
+                "hour" => options with { Hour = LightTable.ParseTime(value) },
+                "along" => options with { Along = Number(value) },
+                "scale" => options with { Scale = Math.Clamp(Number(value), 0.25, 2.0) },
+                "out" => options with { Out = value },
+                "label" => options with { Label = value },
+                "places" => options with { Places = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) },
+                "settle" => options with { Settle = Number(value) },
+                "measure" => options with { Measure = Number(value) },
+                "no-screenshots" => options with { Screenshots = false },
+                "windowed" => options with { Fullscreen = false },
+                "frames" => options with { Frames = Math.Max(1, (int)Number(value)) },
+                "no-views" => options with { Views = false },
+                _ => options with { Graphics = options.Graphics.With(name, value) ?? throw new ArgumentException($"Unknown option --{name}") },
             };
         }
         return options;
     }
-
-    private Options With(
-        bool? benchmark = null,
-        double? hour = null,
-        double? along = null,
-        double? scale = null,
-        string? output = null,
-        string? label = null,
-        IReadOnlyList<string>? places = null,
-        double? settle = null,
-        double? measure = null,
-        bool? screenshots = null,
-        bool? fullscreen = null,
-        int? frames = null,
-        bool? views = null) => new()
-        {
-            Benchmark = benchmark ?? Benchmark,
-            Hour = hour ?? Hour,
-            Along = along ?? Along,
-            Scale = scale ?? Scale,
-            Out = output ?? Out,
-            Label = label ?? Label,
-            Places = places ?? Places,
-            Settle = settle ?? Settle,
-            Measure = measure ?? Measure,
-            Screenshots = screenshots ?? Screenshots,
-            Fullscreen = fullscreen ?? Fullscreen,
-            Frames = frames ?? Frames,
-            Views = views ?? Views,
-        };
 
     private static (string Name, string Value) Split(string argument)
     {

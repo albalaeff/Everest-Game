@@ -1,3 +1,4 @@
+using Everest.Core;
 using Everest.Snow;
 using Godot;
 
@@ -16,8 +17,11 @@ public sealed partial class Level : Node3D
 
     public int Meshes { get; private set; }
 
-    public void Build(SnowPrints prints)
+    private Graphics _graphics = new();
+
+    public void Build(SnowPrints prints, Graphics graphics)
     {
+        _graphics = graphics;
         var noise = Noise.Make();
         var relief = Relief.Make();
         Ground = GroundMaterial(noise, relief);
@@ -58,6 +62,12 @@ public sealed partial class Level : Node3D
                 _ => Colors.Gray,
             };
             material = new StandardMaterial3D { AlbedoColor = colour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        }
+        // `--flat-ground` draws the ground and the ice one colour, unlit, to learn what their
+        // shading costs: the time it saves is the ground shader's (#398).
+        else if (_graphics.FlatGround && kind is "ground" or "seracs")
+        {
+            material = new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.85f, 0.9f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         }
         foreach (var node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
