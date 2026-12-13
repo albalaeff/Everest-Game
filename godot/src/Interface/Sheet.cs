@@ -18,7 +18,8 @@ public abstract partial class Sheet : Control
     private static readonly Shader Glass = GD.Load<Shader>("res://shaders/sheet.gdshader");
 
     private readonly ColorRect _glass = new() { MouseFilter = MouseFilterEnum.Ignore };
-    private readonly HintBar _hints = new();
+    /// <summary>The keys along its foot, on as many rows as they take to fit its width.</summary>
+    private readonly VBoxContainer _hints = new() { MouseFilter = MouseFilterEnum.Ignore };
     private VBoxContainer? _column;
     private Tween? _tween;
     private string? _chosen;
@@ -112,7 +113,7 @@ public abstract partial class Sheet : Control
         }
         _column.AddChild(Indented(heading));
         Build(_column);
-        _hints.Tell(Hints(), false);
+        TellHints();
         Place(0);
         Link();
         var picks = Picks();
@@ -160,6 +161,36 @@ public abstract partial class Sheet : Control
 
     /// <summary>A section's name in small capitals.</summary>
     protected Control Section(string name) => Indented(new Label { Text = name, ThemeTypeVariation = GameTheme.Section, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
+
+    /// <summary>The keys along the foot, a row filled as far as the sheet's width allows before the
+    /// next is begun (the pack's four at a camp in Russian take two).</summary>
+    private void TellHints()
+    {
+        foreach (var row in _hints.GetChildren())
+        {
+            _hints.RemoveChild(row);
+            row.QueueFree();
+        }
+        _hints.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud));
+        var room = Constant("width") - Constant("left") - Constant("right");
+        var bar = new HintBar();
+        _hints.AddChild(bar);
+        var shown = new List<(Hint Hint, string Words)>();
+        foreach (var hint in Hints())
+        {
+            shown.Add(hint);
+            bar.Tell(shown, false);
+            if (shown.Count > 1 && bar.GetCombinedMinimumSize().X > room)
+            {
+                shown.RemoveAt(shown.Count - 1);
+                bar.Tell(shown, false);
+                shown = [hint];
+                bar = new HintBar();
+                _hints.AddChild(bar);
+                bar.Tell(shown, false);
+            }
+        }
+    }
 
     private void Place(int offset)
     {
