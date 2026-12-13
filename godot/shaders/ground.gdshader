@@ -28,6 +28,8 @@ uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // A tiling noise for patterns wider than any texture: where the drifts lie, old snow and new.
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+// The ice's relief (Relief.cs): the scallops' slopes in red and green, the swells' in blue and alpha.
+uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable;
 
 // The prints' map: a layer for each 5.12 m up the valley, 2.56 m to each side of the trail's
 // centre, a centimetre a texel; how deep the snow is pressed, 1 for 10 cm.
@@ -256,6 +258,12 @@ void fragment() {
 	float packed = smoothstep(0.004, 0.025, print_depth);
 	snow_colour *= snow_tint * (0.92 + 0.12 * patch.b) * (1.0 - 0.08 * packed - 0.02 * lane);
 	snow_tangent = normalize(mix(snow_tangent, vec3(0.0, 0.0, 1.0), 0.45 * packed));
+	// The snow's lie over a few metres, which the scan is too small to show: the wind's low waves
+	// and the sun's shallow cups, gentle, flatter where boots have packed it.
+	vec4 lie_wide = texture(relief, w.xz * 0.16 + 0.13);
+	vec4 lie_near = texture(relief, w.xz * 0.55 + 0.71);
+	float lies = smoothstep(0.55, 0.8, n.y) * (1.0 - 0.8 * lane) * (1.0 - packed);
+	vec3 snow_shape = (vec3(lie_wide.b - 0.5, 0.0, lie_wide.a - 0.5) * 0.55 + vec3(lie_near.r - 0.5, 0.0, lie_near.g - 0.5) * 0.25) * lies;
 
 	// Where the snow lies: on what lies back, thinning down a crevasse's wall, in patches on bare ice.
 	float lying = n.y + (patch.g - 0.5) * 0.45 + (wide.b - 0.5) * 0.2;
@@ -274,6 +282,20 @@ void fragment() {
 	// swells a serac's face has between its cracks.
 	vec3 ice_swell = triplanar(unpack_scaled(texture(ice_normal, at_x * 0.31 + 0.37), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_y * 0.31 + 0.37), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_z * 0.31 + 0.37), ICE_RELIEF), n, facing);
 	ice_tilt = normalize(ice_tilt + ice_swell - n);
+	// The ice's own shape, as today's game gives it: scallops a face's sun and wind melt into it,
+	// sharper near the eye, and the swells of a face between its cracks, which show from far off;
+	// cups and fractures on ice that faces up.
+	vec4 chips_x = texture(relief, w.zy * 0.31);
+	vec4 chips_z = texture(relief, w.xy * 0.31);
+	vec4 swell_x = texture(relief, w.zy * 0.043 + 0.5);
+	vec4 swell_z = texture(relief, w.xy * 0.043 + 0.5);
+	float scallops = 0.35 + 0.9 * near;
+	vec2 tilt_x = (chips_x.rg - 0.5) * scallops + (swell_x.ba - 0.5) * 0.8;
+	vec2 tilt_z = (chips_z.rg - 0.5) * scallops + (swell_z.ba - 0.5) * 0.8;
+	vec4 glaze = texture(relief, w.xz * 0.25 + 0.21);
+	vec3 shape = facing.x * vec3(0.0, tilt_x.y, tilt_x.x) + facing.z * vec3(tilt_z.x, tilt_z.y, 0.0)
+		+ facing.y * vec3(glaze.r - 0.5, 0.0, glaze.g - 0.5) * (0.5 + 1.2 * near);
+	ice_tilt = normalize(ice_tilt + shape);
 	// The ice's layers, laid down year on year: bands round a wall, level, wavering a little.
 	float layers = texture(noise, vec2((w.x + w.z) * 0.011, w.y * 0.23 + wide.r * 1.4 + patch.g * 0.5)).b;
 	float upright = 1.0 - facing.y;
@@ -293,7 +315,7 @@ void fragment() {
 	ice = mix(ice, vec3(0.004, 0.03, 0.08), smoothstep(6.0, 24.0, depth));
 
 	vec3 albedo = mix(ice, snow_colour, snow);
-	vec3 normal_world = normalize(mix(ice_tilt, from_above(snow_tangent, print_normal), snow));
+	vec3 normal_world = normalize(mix(ice_tilt, from_above(snow_tangent, normalize(print_normal + snow_shape)), snow));
 	float roughness = mix(mix(0.5, 0.22, clear) + 0.15 * frost, snow_roughness * 0.85 + 0.12, snow);
 	float specular = mix(0.55, 0.4, snow);
 

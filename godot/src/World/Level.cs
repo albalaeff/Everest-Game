@@ -19,9 +19,10 @@ public sealed partial class Level : Node3D
     public void Build(SnowPrints prints)
     {
         var noise = Noise.Make();
-        Ground = GroundMaterial(noise);
+        var relief = Relief.Make();
+        Ground = GroundMaterial(noise, relief);
         prints.Lay(Ground);
-        Seracs = GroundMaterial(noise);
+        Seracs = GroundMaterial(noise, relief);
         var valley = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/valley.gdshader") };
         valley.SetShaderParameter("noise", noise);
         valley.SetShaderParameter("cliff_albedo", Texture("cliff_albedo"));
@@ -33,7 +34,9 @@ public sealed partial class Level : Node3D
         Add("seracs", Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
-        Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.On);
+        // A 9 mm rope is under a texel of the sun's shadow map: its shadow only flickered, and it
+        // shaded itself in dashes along its length.
+        Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("tents", tents, GeometryInstance3D.ShadowCastingSetting.On);
     }
 
@@ -66,10 +69,11 @@ public sealed partial class Level : Node3D
         }
     }
 
-    private static ShaderMaterial GroundMaterial(Texture2D noise)
+    private static ShaderMaterial GroundMaterial(Texture2D noise, Texture2D relief)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
         material.SetShaderParameter("noise", noise);
+        material.SetShaderParameter("relief", relief);
         foreach (var (uniform, file) in new[]
         {
             ("snow", "snow_stamped"), ("drift", "snow_ripples"), ("ice", "ice"), ("rubble", "rubble"), ("rock", "rock"),
