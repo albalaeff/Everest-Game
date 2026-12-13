@@ -488,12 +488,12 @@ public sealed class FixedLines
                 var point = points[index];
                 var at = along[index];
                 var share = at / flat;
-                var warped = share + 0.04 * Math.Sin(2 * Math.PI * share) * Math.Cos(turn);
-                var swell = 0.7 + 0.3 * Math.Sin(3 * Math.PI * share + turn);
-                var aside = height * Aside * swell * Math.Sin(Math.PI * waves * warped) * lying[index];
+                var warped = share + 0.04 * JsTrig.Sin(2 * Math.PI * share) * JsTrig.Cos(turn);
+                var swell = 0.7 + 0.3 * JsTrig.Sin(3 * Math.PI * share + turn);
+                var aside = height * Aside * swell * JsTrig.Sin(Math.PI * waves * warped) * lying[index];
                 var run = runs.FindIndex(run => at >= run.From && at <= run.To);
                 var span = run < 0 ? 0 : runs[run].To - runs[run].From;
-                var sag = run < 0 || span <= 0 ? 0 : height * Sag * span * Math.Sin(Math.PI * (at - runs[run].From) / span);
+                var sag = run < 0 || span <= 0 ? 0 : height * Sag * span * JsTrig.Sin(Math.PI * (at - runs[run].From) / span);
                 made.Add(new V3(point.X + aside, point.Y - sag * hanging[index], point.Z));
             }
             return made;

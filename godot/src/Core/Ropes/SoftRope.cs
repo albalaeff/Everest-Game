@@ -371,7 +371,7 @@ public sealed class SoftRope
     {
         _wind = V3.Zero;
         Prepare();
-        var slowing = Math.Pow(kept, each * 60);
+        var slowing = JsTrig.Pow(kept, each * 60);
         _stepShare = 0;
         for (var time = each; time <= seconds + 1e-9; time += each)
         {
@@ -544,7 +544,7 @@ public sealed class SoftRope
     /// </summary>
     private void Step(double seconds, double share, RopeGround? ground, double slowing)
     {
-        var air = Math.Exp(-_make.Damping * seconds) * slowing;
+        var air = JsTrig.Exp(-_make.Damping * seconds) * slowing;
         var gravity = Gravity * seconds;
         Array.Copy(_now, _was, _now.Length);
         var blowing = _wind.LengthSquared > 1e-9;
@@ -1195,7 +1195,7 @@ public sealed class SoftRope
     /// tremble along it dies at once, the rope as a whole swinging on.</summary>
     private void Rub(double seconds)
     {
-        var share = 0.5 * (1 - Math.Exp(-Rubbing * seconds));
+        var share = 0.5 * (1 - JsTrig.Exp(-Rubbing * seconds));
         for (var axis = 0; axis < 3; axis += 1)
         {
             var before = _ways[axis];
@@ -1376,8 +1376,8 @@ public sealed class SoftRope
     {
         var time = _windTime;
         var strength = _wind.Length;
-        var wave = Math.Sin(time * 1.9 + point * Spacing * 1.7) * 0.5 + 0.5;
-        var flutter = Math.Sin(time * 7.3 + point * Spacing * 5.1);
+        var wave = JsTrig.Sin(time * 1.9 + point * Spacing * 1.7) * 0.5 + 0.5;
+        var flutter = JsTrig.Sin(time * 7.3 + point * Spacing * 5.1);
         var push = Spacing * (0.55 + 0.45 * wave);
         return new V3(_wind.X * push, strength * Spacing * 0.25 * flutter, _wind.Z * push);
     }

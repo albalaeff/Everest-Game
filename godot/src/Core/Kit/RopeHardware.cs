@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Climbers;
+using Everest.Core.Ropes;
 
 namespace Everest.Core.Kit;
 
@@ -100,8 +101,8 @@ public static class RopeHardware
         for (var step = 0; step <= 28; step += 1)
         {
             var share = step / 28.0;
-            var ridge = 1 - 0.13 * Math.Pow(Math.Abs(Math.Cos(Math.PI * 4 * share)), 6);
-            var ends = Math.Sin(Math.PI * Math.Min(share * 6, 1) * 0.5) * Math.Min((1 - share) * 9, 1);
+            var ridge = 1 - 0.13 * JsTrig.Pow(Math.Abs(JsTrig.Cos(Math.PI * 4 * share)), 6);
+            var ends = JsTrig.Sin(Math.PI * Math.Min(share * 6, 1) * 0.5) * Math.Min((1 - share) * 9, 1);
             profile.Add((0.0118 * ridge * (0.45 + 0.55 * ends), -0.108 * share));
         }
         profile.Add((0, -0.108));
@@ -201,8 +202,8 @@ public static class RopeHardware
         return [.. Enumerable.Range(0, points + 1).Select(index =>
         {
             var turn = (double)index / points * 2 * Math.PI;
-            var round = 2 + Math.Cos(2 * turn);
-            return new V3(round * Math.Cos(3 * turn) * scale, round * Math.Sin(3 * turn) * scale * 1.35, Math.Sin(4 * turn) * scale);
+            var round = 2 + JsTrig.Cos(2 * turn);
+            return new V3(round * JsTrig.Cos(3 * turn) * scale, round * JsTrig.Sin(3 * turn) * scale * 1.35, JsTrig.Sin(4 * turn) * scale);
         })];
     }
 

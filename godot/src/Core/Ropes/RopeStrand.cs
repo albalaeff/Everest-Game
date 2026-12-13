@@ -124,7 +124,7 @@ public sealed class RopeStrand
             for (var side = 0; side < Ring; side += 1)
             {
                 var angle = (double)side / Sides * 2 * Math.PI;
-                var turned = _out * Math.Cos(angle) + over * Math.Sin(angle);
+                var turned = _out * JsTrig.Cos(angle) + over * JsTrig.Sin(angle);
                 var index = at * Ring + side;
                 var three = 3 * index;
                 Centres[three] = (float)here.X;

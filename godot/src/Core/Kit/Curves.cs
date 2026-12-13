@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Everest.Core.Climbers;
+using Everest.Core.Ropes;
 
 namespace Everest.Core.Kit;
 
@@ -52,9 +53,9 @@ public sealed class CatmullRom(IReadOnlyList<V3> points, bool closed)
         var p1 = points[intPoint % l];
         var p2 = points[(intPoint + 1) % l];
         var p3 = Closed || intPoint + 2 < l ? points[(intPoint + 2) % l] : points[l - 1] - points[l - 2] + points[l - 1];
-        var dt0 = Math.Pow(Squared(p0, p1), 0.25);
-        var dt1 = Math.Pow(Squared(p1, p2), 0.25);
-        var dt2 = Math.Pow(Squared(p2, p3), 0.25);
+        var dt0 = JsTrig.Pow(Squared(p0, p1), 0.25);
+        var dt1 = JsTrig.Pow(Squared(p1, p2), 0.25);
+        var dt2 = JsTrig.Pow(Squared(p2, p3), 0.25);
         if (dt1 < 1e-4)
         {
             dt1 = 1.0;
@@ -220,8 +221,8 @@ public sealed class CatmullRom(IReadOnlyList<V3> points, bool closed)
     /// <c>makeRotationAxis</c> and <c>applyMatrix4</c> turn it.</summary>
     internal static V3 Turned(V3 way, V3 axis, double angle)
     {
-        var c = Math.Cos(angle);
-        var s = Math.Sin(angle);
+        var c = JsTrig.Cos(angle);
+        var s = JsTrig.Sin(angle);
         var t = 1 - c;
         var (x, y, z) = (axis.X, axis.Y, axis.Z);
         var tx = t * x;
@@ -279,8 +280,8 @@ public static class Tubes
             for (var j = 0; j <= radial; j += 1)
             {
                 var v = (double)j / radial * Math.PI * 2;
-                var sin = Math.Sin(v);
-                var cos = -Math.Cos(v);
+                var sin = JsTrig.Sin(v);
+                var cos = -JsTrig.Cos(v);
                 var normal = new V3(cos * n.X + sin * b.X, cos * n.Y + sin * b.Y, cos * n.Z + sin * b.Z).Normalized();
                 normals.AddRange([(float)normal.X, (float)normal.Y, (float)normal.Z]);
                 vertices.AddRange([(float)(p.X + radius * normal.X), (float)(p.Y + radius * normal.Y), (float)(p.Z + radius * normal.Z)]);
@@ -340,8 +341,8 @@ public static class Tubes
             {
                 var u = (double)x / radialSegments;
                 var theta = u * thetaLength + thetaStart;
-                var sin = Math.Sin(theta);
-                var cos = Math.Cos(theta);
+                var sin = JsTrig.Sin(theta);
+                var cos = JsTrig.Cos(theta);
                 vertices.AddRange([(float)(radius * sin), (float)(-v * height + halfHeight), (float)(radius * cos)]);
                 var normal = new V3(sin, slope, cos).Normalized();
                 normals.AddRange([(float)normal.X, (float)normal.Y, (float)normal.Z]);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Climbers;
+using Everest.Core.Ropes;
 
 namespace Everest.Core.Kit;
 
@@ -133,7 +134,7 @@ public sealed class Outline
                 delta = delta == twoPi ? -twoPi : delta - twoPi;
             }
             var angle = Start + t * delta;
-            return new Flat(X + Radius * Math.Cos(angle), Y + Radius * Math.Sin(angle));
+            return new Flat(X + Radius * JsTrig.Cos(angle), Y + Radius * JsTrig.Sin(angle));
         }
     }
 }
@@ -189,8 +190,8 @@ public static class Extrusion
         for (var b = 0; b < bevelSegments; b += 1)
         {
             var t = (double)b / bevelSegments;
-            var z = bevelThickness * Math.Cos(t * Math.PI / 2);
-            var bs = bevelSize * Math.Sin(t * Math.PI / 2) + bevelOffset;
+            var z = bevelThickness * JsTrig.Cos(t * Math.PI / 2);
+            var bs = bevelSize * JsTrig.Sin(t * Math.PI / 2) + bevelOffset;
             for (var i = 0; i < contour.Count; i += 1)
             {
                 var vert = Scaled(contour[i], contourMovements[i], bs);
@@ -233,8 +234,8 @@ public static class Extrusion
         for (var b = bevelSegments - 1; b >= 0; b -= 1)
         {
             var t = (double)b / bevelSegments;
-            var z = bevelThickness * Math.Cos(t * Math.PI / 2);
-            var bs = bevelSize * Math.Sin(t * Math.PI / 2) + bevelOffset;
+            var z = bevelThickness * JsTrig.Cos(t * Math.PI / 2);
+            var bs = bevelSize * JsTrig.Sin(t * Math.PI / 2) + bevelOffset;
             for (var i = 0; i < contour.Count; i += 1)
             {
                 var vert = Scaled(contour[i], contourMovements[i], bs);

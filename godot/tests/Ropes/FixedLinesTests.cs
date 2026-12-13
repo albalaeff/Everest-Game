@@ -198,12 +198,12 @@ public class FixedLinesTests
             for (var frame = 0; frame < 75; frame += 1)
             {
                 var t = frame / 40.0;
-                var seconds = 1.0 / 60 + 0.004 * Math.Sin(frameCount * 0.7);
-                var gust = 0.35 + 0.3 * Math.Sin(frameCount * 0.05);
+                var seconds = 1.0 / 60 + 0.004 * JsTrig.Sin(frameCount * 0.7);
+                var gust = 0.35 + 0.3 * JsTrig.Sin(frameCount * 0.05);
                 lines.Live(player);
                 if (frame < 40)
                 {
-                    rope.Hold(param, new V3(0.6 * Math.Sin(3 * t), 0.5 * t, 0.4 * Math.Sin(5 * t)) + start);
+                    rope.Hold(param, new V3(0.6 * JsTrig.Sin(3 * t), 0.5 * t, 0.4 * JsTrig.Sin(5 * t)) + start);
                 }
                 world.Step(seconds, wind, gust);
                 frameCount += 1;
