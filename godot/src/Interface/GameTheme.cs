@@ -258,7 +258,7 @@ public static class GameTheme
         theme.SetConstant("glyph_tile_icon", Sheet, Px(44));
         theme.SetConstant("aside_tile", Sheet, Px(58));
         theme.SetConstant("aside_tile_icon", Sheet, Px(32));
-        theme.SetConstant("profile", Sheet, Px(150));
+        theme.SetConstant("profile", Sheet, Px(140));
     }
 
     /// <summary>The colour for Godot.</summary>

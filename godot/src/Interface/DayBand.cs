@@ -7,7 +7,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The day as a band of its sky (#485, the god mode's sheet): midnight's blue at either end, the dawn's
-/// gold, the day's pale blue, the dusk; a white needle at the mountain's time now. Chosen as a square
+/// gold, the day's pale blue, the dusk; a white needle at the mountain's time now, its time over it. Chosen as a square
 /// of a sheet is (its edge turns orange), left and right move an orange needle half an hour at a time,
 /// its time over it, and Enter sets the clock on to it; the mouse over it moves the needle, and a click
 /// sets it.
@@ -178,14 +178,15 @@ public sealed partial class DayBand : Control
         }
 
         // Now: a white needle through the band; the time chosen: an orange one, its time over it.
-        Needle(band, _now, Palette.Snow.Paint(), line, null);
+        // The time now over its needle, unless a chosen time is over its own.
+        Needle(band, _now, Palette.Snow.Paint(), line, _chosen is null ? Readouts.Clock(_now) : null, false);
         if (_chosen is { } chosen)
         {
-            Needle(band, chosen, Palette.Rope.Paint(), line, Readouts.Clock(chosen));
+            Needle(band, chosen, Palette.Rope.Paint(), line, Readouts.Clock(chosen), true);
         }
     }
 
-    private void Needle(Rect2 band, double hours, Color colour, int line, string? time)
+    private void Needle(Rect2 band, double hours, Color colour, int line, string? time, bool pill)
     {
         var x = band.Position.X + (float)(hours / 24) * band.Size.X;
         var halo = Palette.Night.WithAlpha(0.7).Paint();
@@ -202,19 +203,22 @@ public sealed partial class DayBand : Control
         var pad = new Vector2(fontSize * 0.5f, fontSize * 0.2f);
         var box = new Rect2(x - size.X / 2 - pad.X, band.Position.Y - reach - size.Y - pad.Y * 2 - line, size.X + pad.X * 2, size.Y + pad.Y * 2);
         box.Position = new Vector2(Math.Clamp(box.Position.X, line, Size.X - box.Size.X - line), box.Position.Y);
-        var pill = new StyleBoxFlat { BgColor = Palette.Rope.Paint(), AntiAliasing = true };
-        pill.SetCornerRadiusAll((int)(box.Size.Y / 2));
-        DrawStyleBox(pill, box);
-        DrawString(font, new Vector2(box.Position.X + pad.X, box.Position.Y + pad.Y + font.GetAscent(fontSize)), time, HorizontalAlignment.Left, -1, fontSize, Palette.RopeInk.Paint());
+        if (pill)
+        {
+            var round = new StyleBoxFlat { BgColor = colour, AntiAliasing = true };
+            round.SetCornerRadiusAll((int)(box.Size.Y / 2));
+            DrawStyleBox(round, box);
+        }
+        DrawString(font, new Vector2(box.Position.X + pad.X, box.Position.Y + pad.Y + font.GetAscent(fontSize)), time, HorizontalAlignment.Left, -1, fontSize, (pill ? Palette.RopeInk : Palette.Snow).Paint());
     }
 
     /// <summary>The band inside the box: room above it for the chosen time, under it for the hours.</summary>
     private Rect2 Band()
     {
         var line = Math.Max(1, GetThemeConstant("line", GameTheme.Hud));
-        var height = line * 6f;
+        var height = line * 7f;
         var across = GetThemeConstant("tile_inset", GameTheme.Sheet) * 1.6f + height / 2;
-        var middle = Size.Y * 0.52f;
+        var middle = Size.Y * 0.55f;
         return new Rect2(across, middle - height / 2, Math.Max(1, Size.X - across * 2), height);
     }
 

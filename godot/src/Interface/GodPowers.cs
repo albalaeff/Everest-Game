@@ -121,9 +121,9 @@ public sealed class GodPowers : IGodPowers
 }
 
 /// <summary>
-/// The god mode's sheet in pictures without hands (#485, `EVEREST_SCREENS` open=god): the real route and
-/// its places from the climb's god mode, and a climb's state made up to show every part of the sheet,
-/// its powers changing only that.
+/// The god mode's sheet in pictures without hands (#485, `EVEREST_SCREENS` open=god): the real route,
+/// its places and where the climb has the player and Pemba, and how the god mode has set it made up
+/// to show every part of the sheet, its powers changing only that.
 /// </summary>
 public sealed class SampleGodPowers : IGodPowers
 {

@@ -96,10 +96,11 @@ public sealed partial class GodSheet : Sheet
         return _immortal;
     }
 
+    /// <summary>The pack's keys: left and right step along the route and the day, as they move
+    /// between squares, so they need no word of their own.</summary>
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
     [
         (Hint.Choose, Words.Hud.Say("key.choose")),
-        (Hint.Change, Words.Screens.Say("change")),
         (Hint.Use, Words.Hud.Say("key.use")),
         (Hint.Close, Words.Hud.Say("key.close")),
     ];
@@ -114,7 +115,7 @@ public sealed partial class GodSheet : Sheet
         _speeds.Clear();
 
         // Where to go: the kinds of place, then the route with the places of the kind on it.
-        column.AddChild(Gap(gap + small));
+        column.AddChild(Gap(gap));
         column.AddChild(Heading(Words.God.Say("go-to"), null));
         var kinds = Row(tileGap);
         foreach (var kind in _powers.Route.Kinds)
@@ -153,7 +154,7 @@ public sealed partial class GodSheet : Sheet
         column.AddChild(Indented(Whereabouts()));
 
         // The clock: the day's band, and the speed beside it.
-        column.AddChild(Gap(gap + small));
+        column.AddChild(Gap(gap));
         column.AddChild(Heading(Words.God.Say("clock"), Words.God.Say("speed")));
         var clock = Row(tileGap);
         _band = new DayBand { Now = Hours(_powers.State.Time) };
@@ -179,7 +180,7 @@ public sealed partial class GodSheet : Sheet
         column.AddChild(Indented(clock));
 
         // The weather, the seed's by a die.
-        column.AddChild(Gap(gap + small));
+        column.AddChild(Gap(gap));
         column.AddChild(Heading(Words.God.Say("weather"), null));
         var weathers = Row(tileGap);
         foreach (var (weather, glyph, words) in Weathers)
@@ -197,7 +198,7 @@ public sealed partial class GodSheet : Sheet
         column.AddChild(Indented(weathers));
 
         // What can be staged on the spot, and what came of it.
-        column.AddChild(Gap(gap + small));
+        column.AddChild(Gap(gap));
         column.AddChild(Heading(Words.God.Say("stage"), null));
         var stages = Row(tileGap);
         foreach (var (stage, glyph, words) in Stages)
@@ -210,7 +211,7 @@ public sealed partial class GodSheet : Sheet
         column.AddChild(Indented(stages));
 
         // The chosen thing's name, and a word on it.
-        column.AddChild(Gap(gap + small));
+        column.AddChild(Gap(gap));
         var said = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         said.AddThemeConstantOverride("separation", small / 2);
         _name = new Label { ThemeTypeVariation = GameTheme.ItemName, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore };
@@ -372,7 +373,7 @@ public sealed partial class GodSheet : Sheet
             row.AddChild(new Label { Text = right, ThemeTypeVariation = GameTheme.Section, Uppercase = true, CustomMinimumSize = new Vector2(width, 0), MouseFilter = MouseFilterEnum.Ignore });
         }
         var spaced = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        spaced.AddThemeConstantOverride("margin_bottom", GetThemeConstant("small_gap", GameTheme.Hud) + GetThemeConstant("small_gap", GameTheme.Hud) / 2);
+        spaced.AddThemeConstantOverride("margin_bottom", GetThemeConstant("small_gap", GameTheme.Hud));
         spaced.AddChild(row);
         return Indented(spaced);
     }

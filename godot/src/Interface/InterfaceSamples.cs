@@ -46,9 +46,9 @@ internal static class InterfaceSamples
                 walk.ShowKeys(false);
                 if (walk.GetNodeOrNull<Climb>("../Climb") is { } climb)
                 {
-                    // The real route and its places; the player in the maze, Pemba a lead ahead (#485).
+                    // The real route, its places, and where the climb has the player and Pemba (#485).
                     var route = new GodPowers(climb, walk.GetNode<Walker>("../Walker"), walk.GetNode<World.Daylight>("../Daylight")).Route;
-                    hud.Show(new GodSheet(new SampleGodPowers(route, new GodWhere(301.5, route.AltitudeAt(301.5), 304.5)), GodPlaceKind.Ladder));
+                    hud.Show(new GodSheet(new SampleGodPowers(route, climb.God.Where), GodPlaceKind.Ladder));
                 }
                 break;
         }
