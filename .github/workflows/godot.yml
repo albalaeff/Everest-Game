@@ -1,9 +1,8 @@
 name: Godot
 
-# The game in Godot (#393, the move: #397): the project in godot/ imported headless, its C# built
+# The Godot test of moving the game (#393): the project in godot/ imported headless, its C# built
 # and tested, and exported for Windows, the build kept as the run's artifact. Runs where godot/
-# changes, on a task branch's pushes too: the rest of CI doesn't look at godot/. On main, `publish`
-# then puts the build where one link always gives the newest (#405).
+# changes, on a task branch's pushes too: the rest of CI doesn't look at godot/.
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
@@ -85,11 +84,7 @@ jobs:
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror
 
-      # build.txt names the commit, so a folder of the build says which one it is.
       - name: Export for Windows
-        env:
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           mkdir -p build/windows
           godot --headless --path . --export-release "Windows" build/windows/Everest.exe 2>&1 | tee export.log
@@ -97,6 +92,13 @@ jobs:
           test -f build/windows/Everest.exe
           test -d build/windows/data_Everest_windows_x86_64
           cp run-benchmark.bat build/windows/
+
+      # So that a folder of the build says which commit it is.
+      - name: Name the commit in the build
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
           printf 'Everest for Windows, built %s from %s at %s:\n%s/%s/commit/%s\n' \
             "$(date -u '+%-d %b %Y, %H:%M UTC')" "$BRANCH" "${COMMIT::7}" \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$COMMIT" > build/windows/build.txt
