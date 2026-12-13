@@ -1,14 +1,15 @@
 name: Godot
 
-# The Godot test of moving the game (#393): the project in godot/ imported headless, its C# built
-# and tested, and exported for Windows, the build kept as the run's artifact. Runs where godot/
-# changes, on a task branch's pushes too: the rest of CI doesn't look at godot/.
+# The game in Godot (#393, #397): the project in godot/ imported headless, its C# built and
+# tested, the core's rules too (#399, godot/core), and exported for Windows, the build kept as the
+# run's artifact. Runs where godot/ or the content the core reads changes, on a task branch's
+# pushes too: the rest of CI doesn't look at godot/.
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
-    paths: ["godot/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
   pull_request:
-    paths: ["godot/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -75,6 +76,10 @@ jobs:
 
       - name: Test the C#
         run: dotnet test tests --nologo
+
+      # The core's rules ported from src/ (#399): plain .NET, no Godot needed.
+      - name: Test the core
+        run: dotnet test core-tests --nologo
 
       - name: Import the project
         run: godot --headless --path . --import
