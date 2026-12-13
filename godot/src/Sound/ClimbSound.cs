@@ -31,6 +31,7 @@ public sealed partial class ClimbSound : Node
     private const int DecodeChunk = 16384;
 
     private WalkEars? _ears;
+    private ClimbSounds? _sounds;
     private Walker? _walker;
     private Daylight? _daylight;
     private AudioStreamPlayer? _speakers;
@@ -66,7 +67,8 @@ public sealed partial class ClimbSound : Node
         _decoding.Start();
         _mixing.Start();
         var route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
-        _ears = new WalkEars(route, new ClimbSounds(mixer, Seed), Walker.PembaAhead);
+        _sounds = new ClimbSounds(mixer, Seed);
+        _ears = new WalkEars(route, _sounds, Walker.PembaAhead);
         GD.Print($"Everest Godot test: sound at {rate} Hz, M mutes it");
     }
 
@@ -87,6 +89,22 @@ public sealed partial class ClimbSound : Node
         var eye = camera.GlobalPosition;
         var right = camera.GlobalBasis.X.Normalized();
         _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
+    }
+
+    /// <summary>The rope work's steel (#455): a device racked, unracked, clipped or slid, the
+    /// player's own or another's, at <paramref name="at"/> in the world, heard from the eyes as the
+    /// steps are.</summary>
+    public void Roped(RopeKind kind, bool own, Vector3 at)
+    {
+        if (_sounds is null || _walker is null)
+        {
+            return;
+        }
+        var camera = _walker.Camera;
+        var to = at - camera.GlobalPosition;
+        var far = (double)to.Length();
+        var pan = far < 1e-3 ? 0 : to.Dot(camera.GlobalBasis.X.Normalized()) / far;
+        _sounds.Roped(new RopeHeard(kind, own, far, pan));
     }
 
     public override void _UnhandledInput(InputEvent input)
