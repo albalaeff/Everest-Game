@@ -12,8 +12,9 @@ namespace Everest.World;
 /// Today's Icefall in Godot (#393), from Base Camp to Camp 1, each kind drawn with its own material:
 /// the glacier's ground and its towers with scanned snow, ice and rock, made when the level loads
 /// from the C# core's <see cref="Icefall"/> (#452, <see cref="Glacier"/>); the valley's walls and
-/// peaks, the kit, the ropes and the tents in the game's own colours, still the meshes exported from
-/// the game (`level/*.glb`, tools/export-level.mjs).
+/// peaks, the camps' kit and the tents in the game's own colours, still the meshes exported from the
+/// game (`level/*.glb`, tools/export-level.mjs). The route's ladders, anchors and ropes are the Kit
+/// node's, made from the core's physics (#453).
 /// </summary>
 public sealed partial class Level : Node3D
 {
@@ -44,7 +45,6 @@ public sealed partial class Level : Node3D
         valley.SetShaderParameter("cliff_albedo", Texture("cliff_albedo"));
         valley.SetShaderParameter("cliff_normal", Texture("cliff_normal"));
         var kit = Kit(metal: 1, cloth: 0);
-        var ropes = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         var tents = Kit(metal: 0, cloth: 1);
         var started = Time.GetTicksMsec();
         Icefall = Icefall.Build();
@@ -54,8 +54,6 @@ public sealed partial class Level : Node3D
         GD.Print($"Everest Godot test: the Icefall laid out in {placed - started} ms, its ground and towers made in {Time.GetTicksMsec() - placed} ms");
         Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
-        // A 9 mm rope is under a texel of the sun's shadow map: its shadow would only flicker.
-        Add("ropes", ropes, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("tents", tents, GeometryInstance3D.ShadowCastingSetting.On);
     }
 
@@ -79,7 +77,6 @@ public sealed partial class Level : Node3D
                 "ground" => Colors.White,
                 "seracs" => Colors.Green,
                 "kit" => Colors.Red,
-                "ropes" => Colors.Yellow,
                 "tents" => Colors.Magenta,
                 _ => Colors.Gray,
             };

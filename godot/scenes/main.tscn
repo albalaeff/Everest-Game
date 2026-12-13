@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/Weather/Snowfall.cs" id="3_snow"]
 [ext_resource type="Script" path="res://src/Interface/Screens.cs" id="4_screens"]
 [ext_resource type="Script" path="res://src/Climbers/Climbers.cs" id="5_climbers"]
+[ext_resource type="Script" path="res://src/Kit/Kit.cs" id="6_kit"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -20,3 +21,6 @@ script = ExtResource("4_screens")
 
 [node name="Climbers" type="Node3D" parent="."]
 script = ExtResource("5_climbers")
+
+[node name="Kit" type="Node3D" parent="."]
+script = ExtResource("6_kit")

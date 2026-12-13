@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using Everest.Content;
 using Everest.Core;
+using Everest.Core.Climbers;
 using Everest.Core.Kit;
 using Everest.Core.Level;
 using Everest.Core.Ropes;
 using Everest.Physics;
-using Everest.Simulation;
 using Everest.World;
 using Godot;
 
@@ -20,8 +20,8 @@ namespace Everest.Kit;
 /// the anchors, their pickets and screws, carabiners and slings, and the ropes' knots, shown near
 /// the eye (<see cref="RouteKit"/>, <see cref="FixedLines"/>, <see cref="RopeAnchors"/>, ported
 /// from today's game point for point and checked against it). Main hands it the climb's physics
-/// and trail (<see cref="Build"/>); until it does, the kit builds the Icefall's own, as the climb
-/// starts it. Runs after the climbers (priority 20, theirs 10), whose gear will hold the ropes.
+/// and trail (<see cref="Build"/>), read as the climb changes them. Runs after the climbers
+/// (priority 20, theirs 10), whose gear will hold the ropes.
 /// </summary>
 public sealed partial class Kit : Node3D
 {
@@ -33,6 +33,7 @@ public sealed partial class Kit : Node3D
     private IcefallWind? _wind;
     private double _seconds;
     private bool _built;
+    private bool _off;
 
     /// <summary>The ropes' world: the fixed lines, and the climbers' cowstails tied to what's on them
     /// when their rope work comes (#455).</summary>
@@ -49,23 +50,7 @@ public sealed partial class Kit : Node3D
     {
         ProcessPriority = 20;
         // `EVEREST_LOOK="kit=0"` leaves the kit out, to see what it costs.
-        if (Daylight.Look("kit", 1f) <= 0)
-        {
-            SetProcess(false);
-            return;
-        }
-        // Main builds the level and the climb in its own _Ready, after this one: if it hasn't handed
-        // the kit the climb's physics by the end of the frame, the kit makes its own.
-        Callable.From(() =>
-        {
-            if (!_built)
-            {
-                var mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
-                var rules = mountain.Rules();
-                Expedition.Start(mountain.Scenario(393, alone: true), rules.All);
-                Build(rules.Physics, new Trail(rules.Physics.Terrain.Points[^1].X));
-            }
-        }).CallDeferred();
+        _off = Daylight.Look("kit", 1f) <= 0;
     }
 
     /// <summary>The kit laid where <paramref name="physics"/> has it, placed along
@@ -73,7 +58,7 @@ public sealed partial class Kit : Node3D
     /// climber holds).</summary>
     public void Build(SlopePhysics physics, Trail trail)
     {
-        if (_built)
+        if (_built || _off)
         {
             return;
         }

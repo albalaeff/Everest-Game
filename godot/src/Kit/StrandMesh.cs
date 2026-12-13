@@ -40,11 +40,11 @@ public sealed class StrandMesh
         _turned = turned;
         var format = (RenderingServer.ArrayFormat)mesh.SurfaceGetFormat(0);
         _vertexStride = (int)RenderingServer.MeshSurfaceGetFormatVertexStride(format, points);
-        _positionAt = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Mesh.ArrayType.Vertex);
+        _positionAt = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Godot.Mesh.ArrayType.Vertex);
         _attributeStride = (int)RenderingServer.MeshSurfaceGetFormatAttributeStride(format, points);
-        _customAt0 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Mesh.ArrayType.Custom0);
-        _customAt1 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Mesh.ArrayType.Custom1);
-        _customAt2 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Mesh.ArrayType.Custom2);
+        _customAt0 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Godot.Mesh.ArrayType.Custom0);
+        _customAt1 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Godot.Mesh.ArrayType.Custom1);
+        _customAt2 = (int)RenderingServer.MeshSurfaceGetFormatOffset(format, points, (int)Godot.Mesh.ArrayType.Custom2);
         _indexStride = (int)RenderingServer.MeshSurfaceGetFormatIndexStride(format, points);
         var surface = RenderingServer.MeshGetSurface(_rid, 0);
         _vertices = surface["vertex_data"].AsByteArray();

@@ -303,7 +303,14 @@ const scenes: Scene[] = [];
 
 // Over a slope, a lip and a crevasse, held by a hand that pulls it about, and let go.
 {
-  const laid = [spot(0.55, 0.006, 0), spot(0.55, 0.006, -2), spot(0.55, 1.506, -6), spot(0.55, 1.506, -12.2), spot(0.55, 1.406, -13.8), spot(0.55, 1.406, -18)];
+  const laid = [
+    spot(0.55, 0.006, 0),
+    spot(0.55, 0.006, -2),
+    spot(0.55, 1.506, -6),
+    spot(0.55, 1.506, -12.2),
+    spot(0.55, 1.406, -13.8),
+    spot(0.55, 1.406, -18),
+  ];
   const ops: Op[] = [{ op: "rest", seconds: 2.5, each: 1 / 120, kept: 0.88, record: true }];
   for (let frame = 0; frame < 80; frame += 1) {
     const t = frame / 40;
@@ -315,7 +322,13 @@ const scenes: Scene[] = [];
       wind: [0.05, 0, -0.1],
       time: 3 + frame / 60,
       holds: holding
-        ? [{ param: 9, at: [0.55 + 0.6 * Math.sin(3 * t), 1.7 + 0.5 * t, -8.5 + 0.4 * Math.sin(5 * t)], owner: 0 }]
+        ? [
+            {
+              param: 9,
+              at: [0.55 + 0.6 * Math.sin(3 * t), 1.7 + 0.5 * t, -8.5 + 0.4 * Math.sin(5 * t)],
+              owner: 0,
+            },
+          ]
         : [],
       record: frame % 10 === 9,
     });
@@ -336,7 +349,12 @@ const scenes: Scene[] = [];
 // Down a face from its anchor above, its slack at the foot; a device tethered on it from a
 // harness that climbs, then a hand; and a gust.
 {
-  const laid = [spot(0.55, 0.01, -1), spot(0.55, 0.01, -3.99), spot(0.55, 3.01, -4.02), spot(0.55, 3.01, -7)];
+  const laid = [
+    spot(0.55, 0.01, -1),
+    spot(0.55, 0.01, -3.99),
+    spot(0.55, 3.01, -4.02),
+    spot(0.55, 3.01, -7),
+  ];
   const ops: Op[] = [{ op: "rest", seconds: 2.5, each: 1 / 120, kept: 0.88, record: true }];
   for (let frame = 0; frame < 120; frame += 1) {
     const climbed = Math.min(frame / 100, 1);
@@ -384,7 +402,10 @@ const scenes: Scene[] = [];
         { param: first, from: [0.1, 0.9, -first], reach: 0.7, kilos: 0.27, owner: 0 },
         { param: second, from: [0.2, 0.95, -second], reach: 0.5, kilos: 0.08, owner: 1 },
       ],
-      holds: frame > 30 && frame < 90 ? [{ param: first + 0.004, at: [0.4, 1.1, -first], owner: 0 }] : [],
+      holds:
+        frame > 30 && frame < 90
+          ? [{ param: first + 0.004, at: [0.4, 1.1, -first], owner: 0 }]
+          : [],
       weighs: [{ param: 4.5, kilos: 0.2 }],
       record: frame % 12 === 11,
     });
@@ -417,7 +438,11 @@ const scenes: Scene[] = [];
       time: frame / 60,
       ends: [
         [0.1 + moved, 0.95, -1],
-        [0.1 + moved + 0.5 * Math.cos(turn), 0.95 + 0.3 * Math.sin(turn), -1 - 0.4 * Math.sin(turn)],
+        [
+          0.1 + moved + 0.5 * Math.cos(turn),
+          0.95 + 0.3 * Math.sin(turn),
+          -1 - 0.4 * Math.sin(turn),
+        ],
       ],
       record: frame % 10 === 9 || frame === 60,
     });
@@ -454,7 +479,13 @@ for (const held of [
       steps: 2,
       wind: calm,
       time: frame / 60,
-      ends: frame === 40 ? [[3, 2.5, -2], [3, 2.5, -2]] : undefined,
+      ends:
+        frame === 40
+          ? [
+              [3, 2.5, -2],
+              [3, 2.5, -2],
+            ]
+          : undefined,
       live: frame >= 50 && frame < 55 ? false : undefined,
       record: frame % 10 === 9 || frame === 40,
     });
@@ -494,7 +525,11 @@ for (const scene of scenes) {
       ahead: scene.params.map((param) => v(rope.ahead(param, into))),
       nearest: scene.targets.map((target) => [
         rope.nearest({ x: target[0] ?? 0, y: target[1] ?? 0, z: target[2] ?? 0 }),
-        rope.nearest({ x: target[0] ?? 0, y: target[1] ?? 0, z: target[2] ?? 0 }, 1, rope.length - 1),
+        rope.nearest(
+          { x: target[0] ?? 0, y: target[1] ?? 0, z: target[2] ?? 0 },
+          1,
+          rope.length - 1,
+        ),
       ]),
       bent: pieces,
     });
@@ -573,7 +608,10 @@ strandLine[16] = { ...(strandLine[15] ?? { x: 0, y: 0, z: 0 }) };
 const strand = new RopeStrand(30, 0.0045, 0xff6f3c, material);
 strand.along(strandLine, strandLine.length, 1.25);
 const strandAttributes = (name: string): number[] =>
-  floats(strand.mesh.geometry.getAttribute(name).array, strandLine.length * (RopeStrand.SIDES + 1) * strand.mesh.geometry.getAttribute(name).itemSize);
+  floats(
+    strand.mesh.geometry.getAttribute(name).array,
+    strandLine.length * (RopeStrand.SIDES + 1) * strand.mesh.geometry.getAttribute(name).itemSize,
+  );
 const strandShape = {
   points: strandLine.map(v),
   start: 1.25,
@@ -636,7 +674,11 @@ function faceSlope(slack: number): LinedSlope {
         along: point.x < 4 ? point.x : 4 + Math.min(point.y, 3) + (point.x - 4),
       }),
       point: (along: number): Point =>
-        along < 4 ? { x: along, y: 0 } : along < 7 ? { x: 4, y: along - 4 } : { x: along - 3, y: 3 },
+        along < 4
+          ? { x: along, y: 0 }
+          : along < 7
+            ? { x: 4, y: along - 4 }
+            : { x: along - 3, y: 3 },
     },
   };
 }
@@ -665,7 +707,12 @@ interface LineInside {
 
 /** Each line as laid and settled; past the first `whole`, its laid line only by its sums, to keep
  * the file small. */
-function linesOf(world: Recording, fixed: FixedLines, slope: LinedSlope, whole = Infinity): unknown[] {
+function linesOf(
+  world: Recording,
+  fixed: FixedLines,
+  slope: LinedSlope,
+  whole = Infinity,
+): unknown[] {
   const inside = (fixed as unknown as { lines: Map<string, LineInside> }).lines;
   return slope.ropes.map((id, line) => {
     const rope = fixed.rope(id);
@@ -896,7 +943,12 @@ function sampled(made: BufferGeometry, every: number): Record<string, unknown> {
 
 interface AnchorsInside {
   readonly knots: Map<string, Vector3>;
-  readonly stretches: { hardware: { geometry: BufferGeometry }; knots: { geometry: BufferGeometry } | null; centre: Vector3; radius: number }[];
+  readonly stretches: {
+    hardware: { geometry: BufferGeometry };
+    knots: { geometry: BufferGeometry } | null;
+    centre: Vector3;
+    radius: number;
+  }[];
 }
 
 const anchors = (icefallLines as unknown as { anchors: AnchorsInside }).anchors;
@@ -914,8 +966,20 @@ const anchorsRecord = {
   stretches: anchors.stretches.map((stretch, index) => ({
     centre: v(stretch.centre),
     radius: stretch.radius,
-    hardware: index === 1 ? geometry(stretch.hardware.geometry) : index === 0 ? sampled(stretch.hardware.geometry, 9) : sums(stretch.hardware.geometry),
-    knots: stretch.knots === null ? null : index === 1 ? geometry(stretch.knots.geometry) : index === 0 ? sampled(stretch.knots.geometry, 9) : sums(stretch.knots.geometry),
+    hardware:
+      index === 1
+        ? geometry(stretch.hardware.geometry)
+        : index === 0
+          ? sampled(stretch.hardware.geometry, 9)
+          : sums(stretch.hardware.geometry),
+    knots:
+      stretch.knots === null
+        ? null
+        : index === 1
+          ? geometry(stretch.knots.geometry)
+          : index === 0
+            ? sampled(stretch.knots.geometry, 9)
+            : sums(stretch.knots.geometry),
   })),
   shown: anchorsShown,
 };
@@ -980,12 +1044,17 @@ const breaks: { condition: string; torn: "start" | "end" | null; raised: number 
 const staged: KitLadders = {
   ladders: physics.ladders,
   ladder: (id) => physics.ladder(id),
-  ladderCondition: (id) => (id === brokenId ? ((breaks.at(-1)?.condition ?? "whole") as ReturnType<KitLadders["ladderCondition"]>) : physics.ladderCondition(id)),
+  ladderCondition: (id) =>
+    id === brokenId
+      ? ((breaks.at(-1)?.condition ?? "whole") as ReturnType<KitLadders["ladderCondition"]>)
+      : physics.ladderCondition(id),
   ladderTorn: (id) => (id === brokenId ? (breaks.at(-1)?.torn ?? null) : physics.ladderTorn(id)),
   ladderRaised: (id) => (id === brokenId ? (breaks.at(-1)?.raised ?? 0) : physics.ladderRaised(id)),
 };
 const swingKit = new RouteKit(staged, trail, material, icefallLines);
-const swinging = (swingKit as unknown as { laidOut: LadderInside[] }).laidOut.find((ladder) => ladder.id === brokenId);
+const swinging = (swingKit as unknown as { laidOut: LadderInside[] }).laidOut.find(
+  (ladder) => ladder.id === brokenId,
+);
 const swing: unknown[] = [];
 for (let frame = 0; frame < 300; frame += 1) {
   const condition = frame < 10 ? "whole" : frame < 20 ? "creaking" : "broken";

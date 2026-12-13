@@ -74,7 +74,7 @@ internal sealed class StubSlope(string id, IReadOnlyList<Pair> ground, IReadOnly
 }
 
 /// <summary>The Icefall as the fixtures tool sets off on it: seed 1, no training.</summary>
-internal static class Icefall
+internal static class IcefallPhysics
 {
     public static SlopePhysics Physics()
     {
@@ -162,7 +162,7 @@ public class FixedLinesTests
     public void Lies_up_the_Icefall_and_moves_as_today()
     {
         var recorded = Json.GetProperty("icefall");
-        var physics = Icefall.Physics();
+        var physics = IcefallPhysics.Physics();
         var slope = new RouteSlope(physics);
         // The physics the same as today's: its ground, its ropes and its ice.
         Assert.Equal(recorded.GetProperty("span").GetDouble(), physics.Terrain.Points[^1].X);

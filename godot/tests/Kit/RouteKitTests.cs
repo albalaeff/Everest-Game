@@ -17,7 +17,7 @@ public class RouteKitTests
 {
     private static readonly Lazy<(SlopePhysics Physics, RouteSlope Slope, Trail Trail, FixedLines Lines)> Laid = new(() =>
     {
-        var physics = Icefall.Physics();
+        var physics = IcefallPhysics.Physics();
         var slope = new RouteSlope(physics);
         var trail = new Trail(physics.Terrain.Points[^1].X);
         return (physics, slope, trail, new FixedLines(slope, trail, new RopeWorld()));
