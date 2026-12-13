@@ -185,9 +185,13 @@ public abstract partial class Screen : Control
     /// its words where the theme says, the lines' marks in the margin left of them.</summary>
     private void Place(int offset)
     {
-        Column.Position = new Vector2(Left() + offset, GetThemeConstant("top", GameTheme.Screen));
+        Column.Position = new Vector2(Left() + offset, Top());
         Column.Size = new Vector2(GetThemeConstant("width", GameTheme.Screen) + GetThemeConstant("left", GameTheme.Line), 0);
     }
 
     private int Left() => GetThemeConstant("left", GameTheme.Screen) - GetThemeConstant("left", GameTheme.Line);
+
+    /// <summary>How far down the column stands: where the theme says, unless a screen that holds more
+    /// stands it higher.</summary>
+    protected virtual int Top() => GetThemeConstant("top", GameTheme.Screen);
 }

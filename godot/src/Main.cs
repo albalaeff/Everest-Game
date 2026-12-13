@@ -19,6 +19,9 @@ namespace Everest;
 /// </summary>
 public partial class Main : Node3D
 {
+    /// <summary>The folder the climb is saved in, with what the player chose for it at Base Camp.</summary>
+    public static string Saves => ProjectSettings.GlobalizePath("user://saves");
+
     private SnowPrints _prints = null!;
 
     public override void _Ready()
@@ -43,7 +46,10 @@ public partial class Main : Node3D
         daylight.Build(light, options.Graphics);
         var climb = new Climb { Name = "Climb" };
         AddChild(climb);
-        climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : ProjectSettings.GlobalizePath("user://saves"), options.Assisted);
+        // With nothing saved, the climb waits at Base Camp for the player's climber and pack (#489),
+        // unless it's put somewhere at once.
+        var awaitBegin = !options.Benchmark && options.Along is null && options.Hour is null;
+        climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : Saves, options.Assisted, awaitBegin);
         GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
