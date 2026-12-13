@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The game's rules without any drawing (#399): the simulation core, the slope physics, the agents,
+    the content and the saves, ported from today's game (src/simulation, src/physics, src/agents,
+    src/content, src/saves). No Godot here, so the compiler keeps the rules engine-free: the Godot
+    project references this one, and its tests run with plain `dotnet test core-tests`.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Everest</RootNamespace>
+    <!-- Godot builds the game as ExportDebug or ExportRelease, and its references with it: the
+         rules run optimised in a release, as the game does. -->
+    <Optimize Condition="'$(Configuration)' == 'ExportRelease'">true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The knowledge base, the route and the texts, read where they are: built in from content/,
+         never copied (ContentFiles reads them back). -->
+    <EmbeddedResource Include="../../content/**/*.json" LogicalName="content/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
