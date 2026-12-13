@@ -76,6 +76,10 @@ const float SNOW_ROUGH = 0.51;
 const float DRIFT_ROUGH = 0.71;
 // Less than this of a plane in a triplanar blend isn't read at all (#398).
 const float PLANE_MIN = 0.002;
+// The rock's scan far off: read five times bigger, taking over from 30 to 90 m (#459).
+const float ROCK_FAR = 0.2;
+const float ROCK_FAR_FROM = 30.0;
+const float ROCK_FAR_TO = 90.0;
 
 varying vec3 v_world;
 varying vec3 v_normal;
@@ -160,6 +164,23 @@ vec3 triplanar_normal(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 n, vec3 fac
 		tz = unpack_scaled(texture(tex, az), strength);
 	}
 	return triplanar(tx, ty, tz, n, facing);
+}
+
+// The tiling noise read off all three planes and blended by how much the surface faces each, for
+// patterns down a steep face: read from above alone, a pattern on a wall is drawn out down its
+// whole height in streaks. The blend's contrast is kept up where two planes share a pixel.
+vec4 triplanar_noise(vec2 ax, vec2 ay, vec2 az, vec3 facing, bvec3 shows) {
+	vec4 sum = vec4(0.0);
+	if (shows.x) {
+		sum += texture(noise, ax) * facing.x;
+	}
+	if (shows.y) {
+		sum += texture(noise, ay) * facing.y;
+	}
+	if (shows.z) {
+		sum += texture(noise, az) * facing.z;
+	}
+	return (sum - 0.5) * inversesqrt(dot(facing, facing)) + 0.5;
 }
 
 // A number for each 5 mm crystal of the snow, the same every frame (Wellons' lowbias32).
@@ -301,7 +322,23 @@ void fragment() {
 	float stone = clamp(v_kind_stone.y, 0.0, 1.0) * (1.0 - bedrock) * smoothstep(0.5, 0.74, n.y);
 	float kept = max(smoothstep(0.6, 0.75, patch.g * 0.5 + wide.b * 0.5 + (1.0 - stone) * 0.6), 1.0 - stone);
 	float ice_share = (1.0 - snow) * kept * (1.0 - bedrock);
-	float snow_share = snow * kept * (1.0 - bedrock) + bedrock;
+	// Snow on the valley's rock, where it lies back: in patches read off the face itself, so that
+	// it lies on a ledge or a gentler slope as a patch; read from above, a patch was drawn out down
+	// the whole wall in a long band (#459). Worked out first, so that bare rock reads no snow and
+	// deep snow no rock.
+	vec2 face_x = w.zy * 0.047 + vec2(0.37, 0.61);
+	vec2 face_y = w.xz * 0.047 + vec2(0.37, 0.61);
+	vec2 face_z = w.xy * 0.047 + vec2(0.37, 0.61);
+	vec2 face_wide_x = w.zy * 0.011;
+	vec2 face_wide_y = w.xz * 0.011;
+	vec2 face_wide_z = w.xy * 0.011;
+	float rock_lies = 0.0;
+	if (bedrock + fwidth(bedrock) > 0.0) {
+		vec4 face_patch = triplanar_noise(face_x, face_y, face_z, facing, shows);
+		vec4 face_wide = triplanar_noise(face_wide_x, face_wide_y, face_wide_z, facing, shows);
+		rock_lies = smoothstep(0.58, 0.74, n.y + (face_wide.g - 0.5) * 0.5 + (face_patch.r - 0.5) * 0.3);
+	}
+	float snow_share = snow * kept * (1.0 - bedrock) + bedrock * rock_lies;
 
 	// Where each scan is read: worked out for every pixel, before the branches that read them,
 	// so the graphics card's slopes between neighbouring pixels stay right (#398).
@@ -323,6 +360,11 @@ void fragment() {
 	vec2 rx = vec2(w.z, -w.y) / rock_metres;
 	vec2 ry = vec2(w.x, -w.z) / rock_metres;
 	vec2 rz = vec2(w.x, -w.y) / rock_metres;
+	// The rock's scan far off: bigger, and turned a quarter, so that where the two meet their
+	// streaks don't run the same way.
+	vec2 rx_far = vec2(-rx.y, rx.x) * ROCK_FAR + vec2(0.73, 0.59);
+	vec2 ry_far = vec2(-ry.y, ry.x) * ROCK_FAR + vec2(0.73, 0.59);
+	vec2 rz_far = vec2(-rz.y, rz.x) * ROCK_FAR + vec2(0.73, 0.59);
 
 	// The snow, read from above: two scanned snows in patches, packed and wind-rippled; packed
 	// down the trail. Snow pressed into a print is packed: greyer and smoother than round it.
@@ -451,11 +493,26 @@ void fragment() {
 		snow *= kept;
 	}
 	// The rock of the valley's walls, under snow wherever it lies back. Its bumps stay however far
-	// off it is: the walls are always far, and without them they looked smooth as plastic.
+	// off it is: the walls are always far, and without them they looked smooth as plastic. Far off
+	// the scan is read five times bigger: at its own 3.5 m, its streaks repeated every few pixels
+	// across a wall a few hundred metres away, in a fine hatching (#459). Only where the rock shows.
 	if (bedrock > 0.0) {
-		vec3 rock = triplanar_colour(rock_albedo, rx, ry, rz, facing, shows) * 0.9;
-		vec3 rock_tilt = triplanar_normal(rock_normal, rx, ry, rz, n, facing, shows, 1.0);
-		float lies = smoothstep(0.6, 0.72, n.y + (wide.g - 0.5) * 0.36 + (patch.r - 0.5) * 0.2);
+		float lies = rock_lies;
+		float rock_far = smoothstep(ROCK_FAR_FROM, ROCK_FAR_TO, distance_to_eye);
+		float far_reach = fwidth(rock_far);
+		bool rock_shows = lies - fwidth(lies) < 0.999;
+		vec3 rock = vec3(0.0);
+		vec3 rock_tilt = n;
+		if (rock_shows && rock_far - far_reach < 1.0) {
+			rock = triplanar_colour(rock_albedo, rx, ry, rz, facing, shows) * (1.0 - rock_far);
+			rock_tilt = triplanar_normal(rock_normal, rx, ry, rz, n, facing, shows, 1.0);
+		}
+		if (rock_shows && rock_far + far_reach > 0.0) {
+			vec3 far_tilt = triplanar_normal(rock_normal, rx_far, ry_far, rz_far, n, facing, shows, 0.8);
+			rock += triplanar_colour(rock_albedo, rx_far, ry_far, rz_far, facing, shows) * rock_far;
+			rock_tilt = normalize(mix(rock_tilt, far_tilt, rock_far));
+		}
+		rock *= 0.9;
 		albedo = mix(albedo, mix(rock, snow_colour, lies), bedrock);
 		normal_world = normalize(mix(normal_world, mix(rock_tilt, from_above(snow_tangent, n), lies), bedrock));
 		roughness = mix(roughness, mix(0.8, snow_roughness, lies), bedrock);
