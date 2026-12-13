@@ -28,9 +28,11 @@ public sealed partial class Benchmark : Node
     private Daylight _daylight = null!;
     private IReadOnlyList<Places.Place> _places = [];
     private Dictionary<string, (Vector3 Position, Quaternion Rotation, float Fov)> _views = [];
-    /// <summary>How many frames the sky's light takes to follow a new hour: Godot works the sky's
-    /// radiance out over 8 frames (incremental, `sky_reflections/roughness_layers`), and a picture
-    /// taken sooner has the last place's sky lighting this one, the night's on a day's ice.</summary>
+    /// <summary>How many frames a new place is drawn before it's timed: Godot works the sky's radiance
+    /// out over 8 frames (incremental, `sky_reflections/roughness_layers`), and a picture taken sooner
+    /// had the last place's sky lighting this one, the night's on a day's ice. Daylight now has it
+    /// made anew in the next frame after a jump in the hour; these frames leave the frame that does
+    /// it out of the timing.</summary>
     private const int SkySettles = 12;
 
     private readonly List<double> _frames = [];
