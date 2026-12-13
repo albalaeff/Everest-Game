@@ -90,7 +90,8 @@ kept 14 days.
   camera is. A mixer of its own, on a thread, mixes them as Chromium's Web Audio does, with the
   same echo and limiter, into one `AudioStreamGenerator`; the tests check what's played against a
   climb recorded from today's game. The steps are Godot's own (#442): today's takes and more boots
-  and snows picked by ear, so `sounds/steps.mp3` and its takes differ from today's game's.
+  and snows picked by ear, and new front-point kicks, so `sounds/steps.mp3` and its takes differ
+  from today's game's.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
 - **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
