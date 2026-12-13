@@ -252,6 +252,13 @@ public static class GameTheme
         theme.SetConstant("dial", Sheet, Px(140));
         theme.SetConstant("dial_line", Sheet, Px(9));
         theme.SetConstant("symptom", Sheet, Px(42));
+        // The god mode's sheet (#485): its glyphs' squares, six across, the one by its name, and the
+        // route's profile.
+        theme.SetConstant("glyph_tile", Sheet, Px(82));
+        theme.SetConstant("glyph_tile_icon", Sheet, Px(44));
+        theme.SetConstant("aside_tile", Sheet, Px(58));
+        theme.SetConstant("aside_tile_icon", Sheet, Px(32));
+        theme.SetConstant("profile", Sheet, Px(150));
     }
 
     /// <summary>The colour for Godot.</summary>
