@@ -5,16 +5,20 @@ using Everest.Core;
 namespace Everest.Interface;
 
 /// <summary>
-/// What the screens say, in one language (#406): their own words (`content/screens.json`) and the
-/// main menu's and Pemba's name from the files today's game reads (`content/menu.json`,
-/// `content/sherpa.json`), so the two games say the same while both live.
+/// What the screens say, in one language (#406): their own words (`content/screens.json`,
+/// `content/hud.json`) and the rest from the files today's game reads (the main menu's, Pemba's, the
+/// pack's, the tent's, the coach's), so the two games say the same while both live.
 /// </summary>
 public sealed class Words
 {
-    private static readonly Lazy<(TextFile Screens, TextFile Menu, TextFile Sherpa)> Files = new(() => (
+    private static readonly Lazy<(TextFile Screens, TextFile Menu, TextFile Sherpa, TextFile Hud, TextFile Pack, TextFile Tent, TextFile Coach)> Files = new(() => (
         TextFile.Parse(ContentFiles.Text("screens.json")),
         TextFile.Parse(ContentFiles.Text("menu.json")),
-        TextFile.Parse(ContentFiles.Text("sherpa.json"))));
+        TextFile.Parse(ContentFiles.Text("sherpa.json")),
+        TextFile.Parse(ContentFiles.Text("hud.json")),
+        TextFile.Parse(ContentFiles.Text("pack.json")),
+        TextFile.Parse(ContentFiles.Text("tent.json")),
+        TextFile.Parse(ContentFiles.Text("coach.json"))));
 
     private Words(Language language)
     {
@@ -22,6 +26,10 @@ public sealed class Words
         Screens = Files.Value.Screens.In(language);
         Menu = Files.Value.Menu.In(language);
         Sherpa = Files.Value.Sherpa.In(language);
+        Hud = Files.Value.Hud.In(language);
+        Pack = Files.Value.Pack.In(language);
+        Tent = Files.Value.Tent.In(language);
+        Coach = Files.Value.Coach.In(language);
     }
 
     public Language Language { get; }
@@ -31,6 +39,17 @@ public sealed class Words
     public Texts Menu { get; }
 
     public Texts Sherpa { get; }
+
+    /// <summary>The climb's own screen and its sheets (`content/hud.json`), the pack's items
+    /// (`content/pack.json`), the body's words (`content/tent.json`) and the coach's
+    /// (`content/coach.json`).</summary>
+    public Texts Hud { get; }
+
+    public Texts Pack { get; }
+
+    public Texts Tent { get; }
+
+    public Texts Coach { get; }
 
     public static Words In(Language language) => new(language);
 
