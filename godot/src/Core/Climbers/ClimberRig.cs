@@ -164,7 +164,7 @@ public sealed class ClimberRig
             var shin = left ? ShinL : ShinR;
             var foot = left ? FootL : FootR;
             _places[foot] = Limb(hip, stance.Ankles[side], Thigh, Shin, thigh, shin, knee);
-            _turns[foot] = Quat.FromEuler(-stance.Toes[side], out_ * 0.06, 0, EulerOrder.Yxz);
+            _turns[foot] = Quat.FromEuler(-stance.Toes[side], stance.Splay is { } splay ? splay[side] : out_ * 0.06, 0, EulerOrder.Yxz);
         }
         Child(Pack, Chest, new V3(0, -bearing.Sag, 0), 0, 0, 0);
     }

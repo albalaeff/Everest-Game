@@ -25,8 +25,10 @@ public readonly record struct Hold(V3 At, V3? Elbow = null, double? Share = null
 /// trunk leans forward and turns, where each ankle and each wrist is, left then right, and how far
 /// each boot tips toe-down; which way each knee bends, as a way out from the hips, forward unless
 /// it says; how far through a stride they are, 0 to 1, and how much of a walk it is, 0 standing to
-/// 1 in full stride. All in the climber's own frame, in metres from the ground under them:
-/// <c>x</c> to their right, <c>y</c> up, <c>z</c> behind them.
+/// 1 in full stride; and, if it says, which way each boot points, a yaw from straight ahead (to the
+/// left positive), as a boot in its print points, rather than today's slight toe-in. All in the
+/// climber's own frame, in metres from the ground under them: <c>x</c> to their right, <c>y</c>
+/// up, <c>z</c> behind them.
 /// </summary>
 public sealed record Stance(
     V3 Hips,
@@ -37,7 +39,8 @@ public sealed record Stance(
     Pair<Hold> Wrists,
     double Phase,
     double Pace,
-    Pair<V3>? Knees = null);
+    Pair<V3>? Knees = null,
+    Pair<double>? Splay = null);
 
 /// <summary>Where a head looks: about the vertical from the way the chest faces, up from level,
 /// and how far it tips to its left, as a head flopping in a fall does.</summary>
