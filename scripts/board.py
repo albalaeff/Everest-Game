@@ -10,10 +10,11 @@ card's status follows its issue; and the project's README lists every iteration'
 The number is the project's, among the projects of the repository's owner. GitHub switches
 the Current iteration and Next iteration views by date (`iteration:@current`, `@next`), but it
 moves no card, adds no iteration and counts nothing: this does. `.github/workflows/board.yml`
-runs it every hour, whenever an issue is opened, closed or reopened, and when the plan changes
-on `main`, with the secret PROJECT_TOKEN, a classic token with the `project` scope: a
-fine-grained token can't reach a project a user owns. On a person's machine it acts with the
-token `scripts/github.py` finds; `gh auth login --scopes project` gives one that can.
+runs it on every push to `main`, whenever an issue is opened, closed or reopened, and on an
+hourly schedule that GitHub runs only two or three times a day, with the secret PROJECT_TOKEN,
+a classic token with the `project` scope: a fine-grained token can't reach a project a user
+owns. On a person's machine it acts with the token `scripts/github.py` finds;
+`gh auth login --scopes project` gives one that can.
 """
 
 import argparse
@@ -430,7 +431,8 @@ class Readme:
         "postponed ones go back to the backlog. A new issue goes where the plan puts it, else "
         "with its parent issue, else into the current iteration (a postponed one into the "
         "backlog). Status follows the issue. [scripts/board.py]({blob}/scripts/board.py) keeps "
-        "all this every hour and whenever an issue is opened or closed, and writes this README."
+        "all this whenever an issue is opened or closed and on every merge, and writes this "
+        "README."
     )
 
     def text(self) -> str:
