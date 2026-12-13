@@ -28,7 +28,9 @@ build). Right-click the zip, Extract All, then in its folder:
   door), click and move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
-  again, and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
+  again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
+  the weather, stage a serac, a broken ladder, a gust, a twist, a slip or a broken leg, stay
+  immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
   altitude stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
   their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god

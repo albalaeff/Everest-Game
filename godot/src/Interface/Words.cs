@@ -7,18 +7,19 @@ namespace Everest.Interface;
 /// <summary>
 /// What the screens say, in one language (#406): their own words (`content/screens.json`,
 /// `content/hud.json`) and the rest from the files today's game reads (the main menu's, Pemba's, the
-/// pack's, the tent's, the coach's), so the two games say the same while both live.
+/// pack's, the tent's, the coach's, the god mode's), so the two games say the same while both live.
 /// </summary>
 public sealed class Words
 {
-    private static readonly Lazy<(TextFile Screens, TextFile Menu, TextFile Sherpa, TextFile Hud, TextFile Pack, TextFile Tent, TextFile Coach)> Files = new(() => (
+    private static readonly Lazy<(TextFile Screens, TextFile Menu, TextFile Sherpa, TextFile Hud, TextFile Pack, TextFile Tent, TextFile Coach, TextFile God)> Files = new(() => (
         TextFile.Parse(ContentFiles.Text("screens.json")),
         TextFile.Parse(ContentFiles.Text("menu.json")),
         TextFile.Parse(ContentFiles.Text("sherpa.json")),
         TextFile.Parse(ContentFiles.Text("hud.json")),
         TextFile.Parse(ContentFiles.Text("pack.json")),
         TextFile.Parse(ContentFiles.Text("tent.json")),
-        TextFile.Parse(ContentFiles.Text("coach.json"))));
+        TextFile.Parse(ContentFiles.Text("coach.json")),
+        TextFile.Parse(ContentFiles.Text("god.json"))));
 
     private Words(Language language)
     {
@@ -30,6 +31,7 @@ public sealed class Words
         Pack = Files.Value.Pack.In(language);
         Tent = Files.Value.Tent.In(language);
         Coach = Files.Value.Coach.In(language);
+        God = Files.Value.God.In(language);
     }
 
     public Language Language { get; }
@@ -50,6 +52,10 @@ public sealed class Words
     public Texts Tent { get; }
 
     public Texts Coach { get; }
+
+    /// <summary>The god mode's (`content/god.json`, today's panel's words), for its sheet; the
+    /// places' names are the climb's (`content/hud.json`).</summary>
+    public Texts God { get; }
 
     public static Words In(Language language) => new(language);
 

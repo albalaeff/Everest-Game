@@ -9,7 +9,8 @@ namespace Everest.Interface;
 /// square of glass, how many in the corner, chosen as a menu's line is (the arrow keys, the D-pad,
 /// the mouse over it) and lit the rope's orange round its edge while it's chosen, the picture a
 /// little larger. A thing there's none of is drawn faint. Its name and what it's for are said once,
-/// under the grid, for the one that's chosen, rather than on every square.
+/// under the grid, for the one that's chosen, rather than on every square. Enter, the gamepad's A or a
+/// click uses it; the one in force of a row (the god mode's weather, #485) is underlined in orange.
 /// </summary>
 public sealed partial class Tile : Control
 {
@@ -20,6 +21,7 @@ public sealed partial class Tile : Control
     private readonly StyleBoxFlat _glass = new() { AntiAliasing = true };
     private Tween? _tween;
     private float _lit;
+    private bool _inForce;
 
     /// <summary>A square <paramref name="size"/> (a theme constant of <see cref="GameTheme.Sheet"/>)
     /// with <paramref name="picture"/> on it, <paramref name="pictureSize"/> square, and
@@ -53,8 +55,26 @@ public sealed partial class Tile : Control
     /// <summary>Whether there's none of the thing.</summary>
     public bool None { get; }
 
+    /// <summary>Whether the thing is the one in force of its row (the weather held, the speed): the
+    /// rope's orange under its picture, as a setting's choice in force is underlined.</summary>
+    public bool InForce
+    {
+        get => _inForce;
+        set
+        {
+            if (_inForce != value)
+            {
+                _inForce = value;
+                QueueRedraw();
+            }
+        }
+    }
+
     /// <summary>Said when the tile is chosen.</summary>
     public event Action<Tile>? Chosen;
+
+    /// <summary>Said when the chosen tile is used: Enter, the gamepad's A, or a click.</summary>
+    public event Action<Tile>? Pressed;
 
     public override void _Ready()
     {
@@ -95,6 +115,16 @@ public sealed partial class Tile : Control
         }
     }
 
+    public override void _GuiInput(InputEvent input)
+    {
+        if (input.IsActionPressed("ui_accept") && !input.IsEcho()
+            || input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            AcceptEvent();
+            Pressed?.Invoke(this);
+        }
+    }
+
     public override Vector2 _GetMinimumSize()
     {
         var size = GetThemeConstant(_size, GameTheme.Sheet);
@@ -111,6 +141,14 @@ public sealed partial class Tile : Control
         _glass.BorderColor = edge;
         _glass.SetBorderWidthAll((int)Math.Round(Mathf.Lerp(1, line, _lit)));
         DrawStyleBox(_glass, new Rect2(Vector2.Zero, Size));
+        if (_inForce)
+        {
+            var width = Size.X * 0.3f;
+            var height = Math.Max(2, line);
+            var bar = new StyleBoxFlat { BgColor = Palette.Rope.Paint(), AntiAliasing = true };
+            bar.SetCornerRadiusAll((int)Math.Ceiling(height / 2f));
+            DrawStyleBox(bar, new Rect2((Size.X - width) / 2, Size.Y - corner * 0.75f - height, width, height));
+        }
     }
 
     private void Light(float to)
