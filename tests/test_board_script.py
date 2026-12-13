@@ -1001,3 +1001,19 @@ def test_an_error_from_github_stops_it_with_github_s_words() -> None:
 
     with pytest.raises(SystemExit, match="Something went wrong"):
         Board(Graph(github), "albalaeff", 2, NO_PLAN, "x/y").keep(date(2026, 11, 14))
+
+
+@pytest.mark.parametrize(
+    "name", ["FIELDS", "CARDS", "SET_ITERATIONS", "SET_VALUE", "CLEAR_VALUE", "DESCRIBE"]
+)
+def test_each_question_to_github_closes_what_it_opens(name: str) -> None:
+    # The fake board reads none of them: a brace short only shows on GitHub (#421's first run).
+    query = getattr(Board, name)
+    depth = {"{": 0, "(": 0}
+    for char in query:
+        if char in "{(":
+            depth[char] += 1
+        elif char in "})":
+            depth["{" if char == "}" else "("] -= 1
+            assert min(depth.values()) >= 0, f"{name} closes more than it opened"
+    assert depth == {"{": 0, "(": 0}, f"{name} leaves {depth} open"

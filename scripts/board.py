@@ -582,7 +582,7 @@ class Board:
           iteration: fieldValueByName(name: "{Project.ITERATION}") {{
             ... on ProjectV2ItemFieldIterationValue {{ iterationId }} }}
           estimate: fieldValueByName(name: "{Project.ESTIMATE}") {{
-            ... on ProjectV2ItemFieldNumberValue {{ number }} }} }} }} }} }} }}"""
+            ... on ProjectV2ItemFieldNumberValue {{ number }} }} }} }} }} }} }} }}"""
     SET_ITERATIONS: ClassVar[str] = f"""mutation SetIterations($field: ID!,
         $config: ProjectV2IterationFieldConfigurationInput!) {{
         updateProjectV2Field(input: {{fieldId: $field, iterationConfiguration: $config}}) {{
