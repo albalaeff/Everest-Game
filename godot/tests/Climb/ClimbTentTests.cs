@@ -65,6 +65,18 @@ public class ClimbTentTests
         Assert.Equal((0.3, 0.1), (look.Yaw, look.Pitch));
     }
 
+    private sealed record Eyes(double Adaptation, double Shut) : ITentEyes;
+
+    [Fact]
+    public void LetsInTheLightTheEyesHaveOpenedToDarkenedAsTheLidsShut()
+    {
+        Assert.Equal(1, ClimbTent.Exposure(null));
+        Assert.Equal(1, ClimbTent.Exposure(new Eyes(1, 0)));
+        Assert.Equal(2.4, ClimbTent.Exposure(new Eyes(2.4, 0)), 12);
+        Assert.Equal(0.6, ClimbTent.Exposure(new Eyes(2.4, 0.75)), 12);
+        Assert.Equal(0, ClimbTent.Exposure(new Eyes(2.4, 1.2)));
+    }
+
     [Fact]
     public void ReadsTheCoresTentAsTheCampsDo()
     {
