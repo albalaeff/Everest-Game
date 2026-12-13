@@ -1,9 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace Everest.Simulation;
 
-// The objective hazards' types that other parts of the core meet them by, ported ahead of the
-// rule (#399): the weather they feel, their numbers, and the ground they see. The piece that ports
-// `objective-hazards.ts` adds the rest here (its zones, warnings and strikes), and the rule in
-// ObjectiveHazards.cs.
+// The objective hazards' types: those other parts of the core meet them by, ported ahead of the
+// rule (#399): the weather they feel, their numbers, and the ground they see; and, with the rule in
+// ObjectiveHazards.cs (#411), its zones, training events, warnings and strikes.
 
 /// <summary>What can come down on a climber, or give way under them (spec.md → Simulation
 /// systems).</summary>
@@ -93,3 +94,48 @@ public interface IHazardGround
     /// <summary>Kills a climber on this step: they fall, and never get up.</summary>
     void Kill(string climber, int step);
 }
+
+/// <summary>A stretch of the ground under a hazard, in metres along it, both ends in: a record, so
+/// that saves keep it as plain data. A training event is one too (<see cref="HazardEvent"/>).</summary>
+public record HazardZone(string Id, HazardKind Kind, double From, double To);
+
+/// <summary>
+/// A collapse staged for training (#209), as a flight simulator stages an engine failure: a stretch
+/// of the ground a hazard comes down on once, cracking first when the first of its
+/// <c>Trainees</c>, the players it's staged for (#212), or of anyone if none are named, comes
+/// within <c>Lead</c> metres of it, from either side, or onto it. Not the real odds: the zones'
+/// are. Its lead and trainees come after its stretch in its JSON, as in today's saves.
+/// </summary>
+public sealed record HazardEvent(
+    string Id,
+    HazardKind Kind,
+    double From,
+    double To,
+    [property: JsonPropertyOrder(1)] double Lead,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string>? Trainees = null) : HazardZone(Id, Kind, From, To);
+
+/// <summary>What a scenario sets: the weather, the zones of its section, and its training
+/// events.</summary>
+public sealed record HazardStart(
+    HazardWeather Weather,
+    IReadOnlyList<HazardZone> Zones,
+    IReadOnlyList<HazardEvent>? Events = null);
+
+/// <summary>A zone that's going: it began to on the step <c>Began</c>, and comes down on the step
+/// <c>Comes</c>; what falls from above breaks off on the step <c>Breaks</c> and falls till then
+/// (#229), missing where nothing does, and from the saves of builds before.</summary>
+public sealed record Warning(string Zone, HazardKind Kind, int Began, int? Breaks, int Comes);
+
+/// <summary>A zone that came down: when, on the mountain's clock too, who was under it then, if
+/// anyone, and who of them it killed; and whether it was a training event's (#209).</summary>
+/// <param name="TimeOfDay">The mountain's seconds since midnight.</param>
+/// <param name="Training">True for a training event's, and missing for any other, as today's saves
+/// have it.</param>
+public sealed record Strike(
+    string Zone,
+    HazardKind Kind,
+    int Step,
+    double TimeOfDay,
+    IReadOnlyList<string> Climbers,
+    IReadOnlyList<string> Killed,
+    bool? Training = null);

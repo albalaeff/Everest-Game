@@ -59,6 +59,7 @@ public class OptionsTests
         Assert.False(graphics.Fxaa);
         Assert.Equal(1, graphics.Lod, 9);
         Assert.Equal(0, graphics.Far, 9);
+        Assert.False(graphics.Prepass);
         Assert.False(graphics.FlatGround);
         Assert.Equal("", graphics.Differences(new Graphics()));
     }
@@ -91,5 +92,15 @@ public class OptionsTests
         Assert.Equal(1024, Options.Parse(["--shadow-size=10"]).Graphics.ShadowSize);
         Assert.Equal(5, Options.Parse(["--shadow-filter=9"]).Graphics.ShadowFilter);
         Assert.Equal(10, Options.Parse(["--shadow-distance=1"]).Graphics.ShadowDistance, 9);
+    }
+
+    [Fact]
+    public void TheGroundsDepthCanBeDrawnFirst()
+    {
+        Assert.True(Options.Parse(["--prepass"]).Graphics.Prepass);
+        Assert.True(Options.Parse(["--prepass=1"]).Graphics.Prepass);
+        Assert.False(Options.Parse(["--prepass", "--prepass=0"]).Graphics.Prepass);
+        Assert.Equal("prepass", Options.Parse(["--prepass"]).Graphics.Differences(new Graphics()));
+        Assert.Equal("prepass=0", new Graphics().Differences(new Graphics { Prepass = true }));
     }
 }
