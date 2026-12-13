@@ -53,7 +53,9 @@ public class TakesTests
     [Fact]
     public void EveryTakeIsWhereTodaysGameHasItInItsSprite()
     {
-        // While today's game lives, the two must agree (`src/sound/takes.ts`).
+        // While today's game lives, the two must agree (`src/sound/takes.ts`), but for the steps:
+        // Godot's own sprite starts each footing with today's takes, as long as today's, then the
+        // ones picked by ear (#442).
         var blocks = Regex.Matches(TodaysTakes, @"""?([a-z-]+)""?: \{\s*sprite: ""(\w+)"",\s*takes: \[(.*?)\],\s*\}", RegexOptions.Singleline);
         Assert.Equal(Enum.GetValues<TakeKind>().Length, blocks.Count);
         foreach (Match block in blocks)
@@ -64,8 +66,52 @@ public class TakesTests
             var takes = Regex.Matches(block.Groups[3].Value, @"\[([\d.]+), ([\d.]+)\]")
                 .Select(take => new Take(Number(take.Groups[1].Value), Number(take.Groups[2].Value)))
                 .ToList();
-            Assert.Equal(takes, set.Takes);
+            if (set.Sprite == Sprite.Steps)
+            {
+                Assert.True(set.Takes.Count >= takes.Count, Takes.Name(kind));
+                Assert.Equal(takes.Select(take => take.Length), set.Takes.Take(takes.Count).Select(take => take.Length));
+            }
+            else
+            {
+                Assert.Equal(takes, set.Takes);
+            }
         }
+    }
+
+    [Fact]
+    public void TheStepsTakesFollowOneAnotherWithinTheirSprite()
+    {
+        // Godot's own steps (#442): each take after the last one's end, the last before the file's.
+        var takes = Enum.GetValues<TakeKind>().Select(Takes.Of).Where(set => set.Sprite == Sprite.Steps)
+            .SelectMany(set => set.Takes).ToList();
+        Assert.Equal(162, takes.Count);
+        for (var index = 1; index < takes.Count; index++)
+        {
+            Assert.True(takes[index].Start >= takes[index - 1].Start + takes[index - 1].Length + 0.1, $"take {index}");
+        }
+        var last = takes[^1];
+        Assert.InRange(Seconds(File.ReadAllBytes(Here.Today("godot/sounds/steps.mp3"))) - (last.Start + last.Length), 0.1, 0.2);
+    }
+
+    /// <summary>How long an MP3 of MPEG-1 layer III frames plays: its frames, less the first, which
+    /// only tells the encoder's delay, at 1152 samples each, less that delay of 1105 samples.</summary>
+    private static double Seconds(byte[] mp3)
+    {
+        int[] kilobits = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+        int[] rates = [44100, 48000, 32000];
+        var at = mp3[..3] is [(byte)'I', (byte)'D', (byte)'3']
+            ? 10 + ((mp3[6] & 0x7f) << 21 | (mp3[7] & 0x7f) << 14 | (mp3[8] & 0x7f) << 7 | (mp3[9] & 0x7f))
+            : 0;
+        var frames = 0;
+        var rate = 0;
+        while (at + 4 <= mp3.Length && mp3[at] == 0xff && (mp3[at + 1] & 0xfe) == 0xfa)
+        {
+            rate = rates[(mp3[at + 2] >> 2) & 3];
+            at += 144000 * kilobits[mp3[at + 2] >> 4] / rate + ((mp3[at + 2] >> 1) & 1);
+            frames++;
+        }
+        Assert.Equal(mp3.Length, at);
+        return ((frames - 1) * 1152.0 - 1105) / rate;
     }
 
     [Fact]
@@ -83,9 +129,9 @@ public class TakesTests
     }
 
     [Fact]
-    public void TheSpritesAreTodaysOwnFiles()
+    public void TheSpritesButTheStepsAreTodaysOwnFiles()
     {
-        foreach (var sprite in Enum.GetValues<Sprite>())
+        foreach (var sprite in Enum.GetValues<Sprite>().Where(sprite => sprite != Sprite.Steps))
         {
             var name = $"{Takes.Name(sprite)}.mp3";
             Assert.Equal(File.ReadAllBytes(Here.Today($"public/sounds/{name}")), File.ReadAllBytes(Here.Today($"godot/sounds/{name}")));
@@ -184,8 +230,18 @@ public class GoldenPlaysTests
             var want = expected[index].EnumerateArray().ToList();
             var got = recorder.Calls[index];
             Assert.True(want.Count == got.Length, $"call {index}: {Show(got)}");
+            // Godot's steps are its own (#442): a step plays one of them, picked by the same draw.
+            var step = got is ["play", "steps", double, double, ..];
+            if (step)
+            {
+                Assert.Contains(new Take((double)got[2]!, (double)got[3]!), StepsTakes);
+            }
             for (var field = 0; field < want.Count; field++)
             {
+                if (step && field is 2 or 3)
+                {
+                    continue;
+                }
                 var same = (want[field].ValueKind, got[field]) switch
                 {
                     (JsonValueKind.String, string text) => want[field].GetString() == text,
@@ -199,6 +255,9 @@ public class GoldenPlaysTests
             }
         }
     }
+
+    private static readonly HashSet<Take> StepsTakes = Enum.GetValues<TakeKind>().Select(Takes.Of)
+        .Where(set => set.Sprite == Sprite.Steps).SelectMany(set => set.Takes).ToHashSet();
 
     /// <summary>Equal to the twelve figures the golden file keeps.</summary>
     private static bool Close(double want, double got) => Math.Abs(want - got) <= 1e-11 + 1e-10 * Math.Abs(want);
