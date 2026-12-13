@@ -1,11 +1,12 @@
 using Everest.Core;
+using Everest.Core.Level;
 using Xunit;
 
 namespace Everest.Tests;
 
 public class PrintMapTests
 {
-    private static PrintMap Map() => new(new TrailShape(281), 0, 40);
+    private static PrintMap Map() => new(new Trail(281), 0, 40);
 
     [Fact]
     public void ItCoversTheTrailInLayersAndIsUntroddenAtFirst()

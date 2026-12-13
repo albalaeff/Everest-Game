@@ -69,6 +69,10 @@ kept 14 days.
   else, and the ground shader then runs once a pixel (#398; `--prepass=0` turns it off). `--near-first` instead gives
   each of their pieces a material of its own and ranks the pieces' render priority by distance
   as the eye moves, so they're drawn nearest first, without drawing anything twice.
+- **Where the route lies in the world** (`src/Core/Level/Trail.cs`, Stage 2, #400): the physics'
+  plane, metres along the route and up, bent into a trail that winds up the valley as today's game
+  winds it; everything the core places, the climbers, the ladders and the ropes, goes into the world
+  through `Trail.Place`, and the prints' map follows it.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
