@@ -107,6 +107,14 @@ the rest the same.
   left out as TypeScript leaves out what's `undefined`. A field TypeScript writes as `null` has
   `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`; an optional one (`impact?: number`) is
   nullable. Private `…Save` records hold the shapes. So a save from either game loads in the other.
+- The fields today's saves write as `null`, as the replays' climbs met them, every one a
+  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]` here: `weather` `held`; `tents`
+  `camps[].gas`, `camps[].meals`, `inside[].slept`, `inside[].task`; `slope-physics`
+  `climbers[].falling` (and its `from.ladder`), `first`, `second`, `onLadder`; `logbook`
+  `pages[].arrived`, `pages[].died`; `devices` `hands.<climber>.device`, `.was`,
+  `trackers[].incoming`, `last`, `lastAt`; `sherpa` `client`, `ladder`, `rescue`, `rest` (and its
+  `until`), `stillSince`, `footwork.beforeSlip`, `face`, `feetBefore`, `freedAt`, `pickedAt`, `way`.
+  No save holds an infinity or a NaN, which JSON can't.
 - `Expedition.Save()` and `ExpeditionSave` are today's; `Saves/FileStore` keeps the solo climb in a
   file, where the browser has IndexedDB.
 
@@ -122,3 +130,28 @@ the rest the same.
   `Everest.<Module>.Testing`: they're no game code.
 - Each module has its purity test, as today: `new ModuleCode("Physics")`, its code checked for what
   the step may not use, and for using a module above it.
+
+## Replays
+
+Today's game records whole expeditions for this one to play the same (`godot-replays.test.ts`,
+`src/content/testing/replays.ts`): a careful player up the Icefall from Base Camp to Camp 1, up in
+a storm at night, down from Camp 1, a day and a night at Base Camp, and the clock alone. Each file
+of `core-tests/Replays/` holds the scenario, the rules it ran in order, what the players did on
+each step, the digest of the state (the generator's and every rule's save) after every step, each
+rule's own digest every 50 steps, and the whole state at one step, to resume from.
+
+- `Replay.Read(name).Divergence(rules)` plays one on the C# rules, fresh, and says the first step
+  whose state isn't the recorded one, and which rules differ at the next 50, or null where
+  everything is the same; `fromCheckpoint: true` starts from the saved state instead, read from
+  today's JSON. `Mountain`'s rules play the climbs once the pieces are joined (#399); the clock's
+  plays now (`ClockReplayTests`).
+- `RuleDivergence(rules)` plays some rules alone and holds each to its own digests every 50 steps:
+  for one that draws on no chance but its own and reads nothing but the clock, as the weather,
+  which plays alone as it did in the whole climb:
+  `Replay.Read("icefall-up").RuleDivergence([clock, weather])`.
+- The digest (`ReplayDigest`, the same in both games) is taken of the saves, so a save of another
+  shape fails as much as a step that works out otherwise: a field TypeScript writes as `null` is
+  `null` here too, one it leaves out is left out here.
+- `godot-replays.test.ts` plays them again in today's game on every run of its tests: when its
+  rules change on purpose, `UPDATE_REPLAYS=1 npx vitest run src/content/godot-replays.test.ts`
+  records them afresh, and the C# follows until it plays them the same again.
