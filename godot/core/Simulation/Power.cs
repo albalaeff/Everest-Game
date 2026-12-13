@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Everest.Simulation;
 
 /// <summary>
@@ -20,7 +22,7 @@ public sealed class Power
     {
         if (!(power >= 0 && power <= 1))
         {
-            throw new ArgumentException($"A power from 0 to 1 is raised to with roots, not {power}");
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"A power from 0 to 1 is raised to with roots, not {power}"));
         }
         Exponent = power;
         _digits = new bool[Digits];
@@ -46,7 +48,7 @@ public sealed class Power
     {
         if (!(value >= 0))
         {
-            throw new ArgumentException($"Only a number from nought up has a root, not {value}");
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Only a number from nought up has a root, not {value}"));
         }
         if (Exponent == 1)
         {
