@@ -1,3 +1,5 @@
+using Everest.Climbing;
+using Everest.Core.Climb;
 using Everest.Walking;
 using Godot;
 
@@ -5,7 +7,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// What the climb's screen and its sheets show in their pictures (#406, `EVEREST_SCREENS`
-/// open=hud, hud-rope, pack or body) until the game's own climb runs in Godot and fills them:
+/// open=hud, hud-rope, pack, body or god) until the game's own climb runs in Godot and fills them:
 /// today's words from content/, with a climb's numbers made up to show every part.
 /// </summary>
 internal static class InterfaceSamples
@@ -39,6 +41,15 @@ internal static class InterfaceSamples
                 walk.ShowKeys(false);
                 walk.Sun = new SunOnIce(2.17, false);
                 hud.Show(new BodySheet(new BodyView("tired", ["out-of-breath", "thirsty", "numb-fingers"], 84, "steady")));
+                break;
+            case "god":
+                walk.ShowKeys(false);
+                if (walk.GetNodeOrNull<Climb>("../Climb") is { } climb)
+                {
+                    // The real route, its places, and where the climb has the player and Pemba (#485).
+                    var route = new GodPowers(climb, walk.GetNode<Walker>("../Walker"), walk.GetNode<World.Daylight>("../Daylight")).Route;
+                    hud.Show(new GodSheet(new SampleGodPowers(route, climb.God.Where), GodPlaceKind.Ladder));
+                }
                 break;
         }
     }
