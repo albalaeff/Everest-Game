@@ -35,6 +35,12 @@ public sealed partial class Climbers : Node3D
     /// eyes, and is drawn only into the shadow, radians.</summary>
     private const double Behind = 1.45;
 
+    /// <summary>The render layer the player's own body is drawn on alone (layer 20): seen and lit
+    /// as everything is, and casting the sun's shadow, but not the headlamp's. The lamp is on their
+    /// own head, above their eyes, inside the helmet that's drawn only into the shadows: it would
+    /// throw the helmet's and the body's shadow ahead of them down the trail.</summary>
+    private const uint OwnLayer = 1u << 19;
+
     private Route _route = null!;
     private Core.Climbers.Walking _pembaSteps = null!;
     private Core.Climbers.Walking _ownSteps = null!;
@@ -89,7 +95,11 @@ public sealed partial class Climbers : Node3D
 
     public override void _Process(double delta)
     {
-        _walker ??= GetNodeOrNull<Walker>("../Walker");
+        if (_walker is null && GetNodeOrNull<Walker>("../Walker") is { } walker)
+        {
+            _walker = walker;
+            walker.Lamp.ShadowCasterMask &= ~OwnLayer;
+        }
         if (_walker is null || !Made())
         {
             return;
@@ -128,6 +138,10 @@ public sealed partial class Climbers : Node3D
         _gloves = new OwnGloves { Name = "Gloves" };
         _own.AddChild(_gloves);
         _gloves.Build(_kit, hands);
+        foreach (var part in _own.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        {
+            ((MeshInstance3D)part).Layers = OwnLayer;
+        }
         GD.Print($"Everest Godot test: Pemba {_pemba.Triangles} triangles near, the player's own body {_own.Triangles}, each of their gloves {hands.Each}");
         return true;
     }
