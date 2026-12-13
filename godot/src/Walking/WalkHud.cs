@@ -18,13 +18,18 @@ namespace Everest.Walking;
 /// climb's keys, each by the glyph of its job, shown at first and on F1, gone after a while so the
 /// mountain has the screen. The
 /// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
-/// to clear, cloud, snow, wind or storm. Not drawn in the benchmark, whose pictures are of the
-/// place alone.
+/// to clear, cloud, snow, wind or storm. While the climb runs, its instruments read the C# core
+/// (the altimeter, the oxygen once the mask is on, the sun on the Icefall's ice), Tab opens the
+/// self-check and I the pack, each kept up to date while it's open. Not drawn in the benchmark,
+/// whose pictures are of the place alone.
 /// </summary>
 public sealed partial class WalkHud : CanvasLayer
 {
     /// <summary>How long the walk's keys stay up once shown, in seconds.</summary>
     private const double KeysFor = 14;
+
+    /// <summary>How often an open sheet is read again from the climb, in seconds.</summary>
+    private const double ReadEvery = 0.25;
 
     private Daylight _daylight = null!;
     private Walker _walker = null!;
@@ -34,6 +39,12 @@ public sealed partial class WalkHud : CanvasLayer
     private double _keysLeft = KeysFor;
     private bool _keysShown = true;
     private IReadOnlyList<KeyPrompt> _now = [];
+    private Climb? _climb;
+    private WarmthHours? _warmth;
+    private double _bottle = 1;
+    private Sheet? _live;
+    private string _shown = "";
+    private double _readIn;
 
     /// <summary>The climb's screen it draws.</summary>
     public ClimbHud Hud { get; } = new() { Name = "Climb" };
@@ -55,6 +66,10 @@ public sealed partial class WalkHud : CanvasLayer
     /// <summary>The oxygen's flow and bottle, once the mask is on.</summary>
     public OxygenReading? Oxygen { get; set; }
 
+    /// <summary>Whether the pictures (#406, `EVEREST_SCREENS`) fill the screen with made-up numbers,
+    /// which the climb's own then leave as they are.</summary>
+    public bool Staged { get; set; }
+
     public void Build(Daylight daylight, Walker walker)
     {
         _daylight = daylight;
@@ -68,7 +83,37 @@ public sealed partial class WalkHud : CanvasLayer
         _terrain = new Terrain([.. ground.EnumerateArray().Select(point => new Pair(point[0].GetDouble(), point[1].GetDouble()))]);
         var knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _scale = new SectionScale(_terrain, new SectionAltitude(knowledge.Number("route.base-camp-altitude"), knowledge.Number("route.camp-1-altitude")));
+        _bottle = new BodyFacts(knowledge).OxygenNumbers().BottlePressure;
         Tell();
+    }
+
+    /// <summary>Opens the pack over the climb, read again from it while it's open: Enter uses the
+    /// water or the food chosen, and at a camp - and + leave one in its store or take one (today's
+    /// inventory card). Nothing while no climb runs.</summary>
+    public void OpenPack()
+    {
+        if (Live() is not { } climb)
+        {
+            return;
+        }
+        var view = ClimbViews.Pack(climb, Hud.Words);
+        var sheet = new PackSheet(view);
+        sheet.Used += item => Act(now => ClimbViews.Use(now, item));
+        sheet.Moved += (item, take) => Act(now => ClimbViews.Move(now, item, take));
+        Show(sheet, Said(view));
+    }
+
+    /// <summary>Opens the self-check over the climb (the climb's check-self action, as Tab is in
+    /// today's game), read again from it while it's open. Nothing while no climb runs.</summary>
+    public void OpenBody()
+    {
+        if (Live() is not { } climb)
+        {
+            return;
+        }
+        climb.Send(new CheckSelf(climb.Player));
+        var view = ClimbViews.Body(climb, Hud.Words);
+        Show(new BodySheet(view), Said(view));
     }
 
     /// <summary>Shows the walk's keys again for a while, or hides them.</summary>
@@ -85,7 +130,21 @@ public sealed partial class WalkHud : CanvasLayer
         {
             return;
         }
-        var altitude = _scale.AltitudeAt(_terrain.Point(_route.At(_walker.Distance).Along));
+        double altitude;
+        if (Live() is { } climb)
+        {
+            altitude = climb.Physics.Climber(climb.Player).Altitude;
+            var oxygen = climb.Rules.Oxygen.Climber(climb.Player);
+            Oxygen = oxygen.Flow > 0 ? new OxygenReading(oxygen.Flow, oxygen.Pressure / _bottle) : null;
+            _warmth ??= climb.Mountain.HazardSettings().Warmth;
+            var (hours, on) = Readouts.Sun(climb.Rules.Clock.TimeOfDay / 3600, _warmth.From, _warmth.Until);
+            Sun = new SunOnIce(hours, on);
+            ReadAgain(climb, delta);
+        }
+        else
+        {
+            altitude = _scale.AltitudeAt(_terrain.Point(_route.At(_walker.Distance).Along));
+        }
         Hud.Read(new HudReadings(_daylight.Hour, altitude, Oxygen, Sun));
         if (_keysShown)
         {
@@ -95,6 +154,32 @@ public sealed partial class WalkHud : CanvasLayer
                 ShowKeys(false);
             }
         }
+    }
+
+    /// <summary>Tab and I before the sheets' own keys, where Tab would move between their squares:
+    /// each opens its sheet, or closes it when it's the one open.</summary>
+    public override void _Input(InputEvent input)
+    {
+        if (input is not InputEventKey { Pressed: true, Echo: false, AltPressed: false, CtrlPressed: false } key)
+        {
+            return;
+        }
+        switch (key.PhysicalKeycode)
+        {
+            case Key.Tab when Hud.Open is BodySheet:
+            case Key.I when Hud.Open is PackSheet:
+                Hud.Close();
+                break;
+            case Key.Tab when Live() is not null:
+                OpenBody();
+                break;
+            case Key.I when Live() is not null:
+                OpenPack();
+                break;
+            default:
+                return;
+        }
+        GetViewport().SetInputAsHandled();
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -157,6 +242,7 @@ public sealed partial class WalkHud : CanvasLayer
                 new("Shift", hud.Say("key.faster"), Glyph: "faster"),
                 new(KeyCaps.Mouse, hud.Say("key.look"), Glyph: "look"),
                 new("Tab", hud.Say("key.body"), Glyph: "body"),
+                new("I", hud.Say("key.pack"), Glyph: "pack"),
                 new("-  +", hud.Say("key.oxygen"), Glyph: "oxygen"),
                 new("[  ]", hud.Say("key.clock"), Glyph: "clock"),
                 new("1–5", hud.Say("key.weather"), Glyph: "weather"),
@@ -172,5 +258,83 @@ public sealed partial class WalkHud : CanvasLayer
     {
         Hud.Speak(words);
         Tell();
+        // The sheet's own words (where the climber is, the camp's store) in the new language.
+        _shown = "";
+        _readIn = 0;
     }
+
+    /// <summary>The climb, while it runs and the pictures don't hold the screen.</summary>
+    private Climb? Live()
+    {
+        if (Staged)
+        {
+            return null;
+        }
+        if (_climb is null || !IsInstanceValid(_climb))
+        {
+            _climb = GetNodeOrNull<Climb>("../Climb");
+        }
+        return _climb is { Running: true } ? _climb : null;
+    }
+
+    private void Show(Sheet sheet, string said)
+    {
+        _live = sheet;
+        _shown = said;
+        _readIn = ReadEvery;
+        Hud.Show(sheet);
+    }
+
+    /// <summary>The player's action from a sheet, and the sheet read again as soon as the climb has
+    /// taken it.</summary>
+    private void Act(System.Action<Climb> act)
+    {
+        if (Live() is { } climb)
+        {
+            act(climb);
+            _readIn = System.Math.Min(_readIn, 0.1);
+        }
+    }
+
+    /// <summary>The open sheet read from the climb again every <see cref="ReadEvery"/> seconds, and
+    /// drawn again only where what it says has changed.</summary>
+    private void ReadAgain(Climb climb, double delta)
+    {
+        if (_live is null || Hud.Open != _live)
+        {
+            _live = null;
+            return;
+        }
+        _readIn -= delta;
+        if (_readIn > 0)
+        {
+            return;
+        }
+        _readIn = ReadEvery;
+        switch (_live)
+        {
+            case PackSheet pack:
+                var packView = ClimbViews.Pack(climb, Hud.Words);
+                if (Said(packView) is var packSaid && packSaid != _shown)
+                {
+                    _shown = packSaid;
+                    pack.Show(packView);
+                }
+                break;
+            case BodySheet body:
+                var bodyView = ClimbViews.Body(climb, Hud.Words);
+                if (Said(bodyView) is var bodySaid && bodySaid != _shown)
+                {
+                    _shown = bodySaid;
+                    body.Show(bodyView);
+                }
+                break;
+        }
+    }
+
+    private static string Said(Interface.PackView view) =>
+        $"{view.Where}|{view.Weight}|{view.Total}|{string.Join("|", view.Rows)}";
+
+    private static string Said(Interface.BodyView view) =>
+        $"{view.Tiredness}|{view.Oximeter}|{view.Pace}|{string.Join("|", view.Symptoms)}";
 }

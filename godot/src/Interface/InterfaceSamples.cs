@@ -13,6 +13,7 @@ internal static class InterfaceSamples
     public static void Stage(string open, WalkHud walk, Words words)
     {
         var hud = walk.Hud;
+        walk.Staged = true;
         switch (open)
         {
             case "hud":

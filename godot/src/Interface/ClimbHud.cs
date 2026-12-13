@@ -44,6 +44,10 @@ public sealed partial class ClimbHud : Control
     private TextureRect? _hurry;
     private (bool Oxygen, bool Sun)? _built;
 
+    /// <summary>Whether the mouse turned the look before a sheet opened, and takes it again once the
+    /// sheet closes.</summary>
+    private bool _mouseWasCaptured;
+
     /// <summary>The sheet open over the climb, if any.</summary>
     public Sheet? Open { get; private set; }
 
@@ -139,15 +143,23 @@ public sealed partial class ClimbHud : Control
     /// <summary>Opens <paramref name="sheet"/> over the right of the climb, closing the one open.</summary>
     public void Show(Sheet sheet)
     {
-        Close();
+        if (Open is null)
+        {
+            // The pointer, to choose on the sheet with; the look stays where it was.
+            _mouseWasCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+        Close(false);
         Open = sheet;
         _sheets.AddChild(sheet);
         sheet.Rebuild(this);
         sheet.Enter();
     }
 
-    /// <summary>Closes the sheet open, if any.</summary>
-    public void Close()
+    /// <summary>Closes the sheet open, if any, and gives the mouse back to the look if it had it.</summary>
+    public void Close() => Close(true);
+
+    private void Close(bool mouse)
     {
         if (Open is null)
         {
@@ -156,6 +168,10 @@ public sealed partial class ClimbHud : Control
         var sheet = Open;
         Open = null;
         sheet.Leave(() => sheet.QueueFree());
+        if (mouse && _mouseWasCaptured)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
     }
 
     public override void _Notification(int what)

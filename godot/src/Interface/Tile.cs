@@ -53,8 +53,13 @@ public sealed partial class Tile : Control
     /// <summary>Whether there's none of the thing.</summary>
     public bool None { get; }
 
-    /// <summary>Said when the tile is chosen.</summary>
+    /// <summary>Said when the tile is chosen; when it's used (Enter, the gamepad's A, a click); and
+    /// when one is asked to be left (-) or taken (+).</summary>
     public event Action<Tile>? Chosen;
+
+    public event Action<Tile>? Used;
+
+    public event Action<Tile, bool>? Moved;
 
     public override void _Ready()
     {
@@ -92,6 +97,23 @@ public sealed partial class Tile : Control
             case NotificationResized:
                 Fit();
                 break;
+        }
+    }
+
+    public override void _GuiInput(InputEvent input)
+    {
+        if (input.IsActionPressed("ui_accept") && !input.IsEcho()
+            || input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            Used?.Invoke(this);
+            AcceptEvent();
+        }
+        else if (input is InputEventKey { Pressed: true, Echo: false } key
+            && key.PhysicalKeycode is Godot.Key.Minus or Godot.Key.KpSubtract or Godot.Key.Equal or Godot.Key.KpAdd
+            && Moved is not null)
+        {
+            Moved.Invoke(this, key.PhysicalKeycode is Godot.Key.Equal or Godot.Key.KpAdd);
+            AcceptEvent();
         }
     }
 
