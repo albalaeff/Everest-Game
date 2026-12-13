@@ -1,3 +1,4 @@
+using Everest.Simulation;
 using Xunit;
 
 namespace Everest.Physics.Tests;
@@ -75,5 +76,20 @@ public class SteepnessCurveTests
     {
         Assert.Throws<ArgumentException>(() => new SteepnessCurve([new(10, 1), new(0, 1)]));
         Assert.Throws<ArgumentException>(() => new SteepnessCurve([]));
+    }
+}
+
+public class SteepnessPointTests
+{
+    [Fact]
+    public void WritesAPointAsTodaysGameDoesItsAngleOrGradientThenItsValue()
+    {
+        SteepnessPoint[] byAngle = [new(-30, 0.5), new(0, 1)];
+        GradientPoint[] byGradient = [new(-0.25, 2), new(1, 4)];
+
+        Assert.Equal("[[-30,0.5],[0,1]]", JsonState.Text(byAngle));
+        Assert.Equal("[[-0.25,2],[1,4]]", JsonState.Text(byGradient));
+        Assert.Equal(byAngle, JsonState.To<SteepnessPoint[]>(JsonState.Parse("[[-30,0.5],[0,1]]")));
+        Assert.Equal(byGradient, JsonState.To<GradientPoint[]>(JsonState.Parse("[[-0.25,2],[1,4]]")));
     }
 }
