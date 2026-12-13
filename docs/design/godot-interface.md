@@ -93,11 +93,21 @@ The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets t
 
 - **The devices** (radio, GPS watch, weather meter, satellite tracker): held up in the climber's hand at the lower right, the climb a little darker behind, each device's own screen drawn as the real thing's, its buttons on their caps along its foot; one device to the next with Tab.
 - **The tent**: the inside of the tent filling the screen, a sheet at its right with the stores (water and gas on meters, meals, bars, oxygen), the chores and what can be done now (drink, eat, the pack, the devices), and the way out.
-- **Before the climb, at Base Camp**: the questionnaire (age, height, weight and the rest, each a line with its value changed by left and right), the pack chosen freely from Base Camp's store, and the gear check, as menu screens over the live Base Camp.
+- **Before the climb, at Base Camp**: built (#489), see below.
 - **The debrief**, at Camp 1 or when the climb ends: over the climb's last picture, held, the verdict, the time it took, what happened, Pemba's words and the expert's review; Continue or Start over.
 - **Injury and rescue**: the coach's card in red for what to do now, and the casualty's state on the self-check.
 - **A place reached** (the Football Field, Camp 1): its name across the top for a moment, small capitals over it, the altitude under it.
 - **God mode**: a sheet of its own, the places, the clock, the weather.
+
+## Before the climb
+
+Climb on the main menu, when no climb is under way, or New climb beside Go on climbing when one is, leads through three screens at Base Camp before the climb (#489), over the mountain at dawn as the main menu stands, the choices in the column at the left over the night's shade and, at the right on a dark plate (`Plate`), what the chosen thing means (`BaseCampScreen`). At the top, the three steps by their glyphs, a climber, a pack and a tick, the one the player is on in the rope's orange and the ones done in Ice; Base Camp's name in small capitals and the screen's own in Jost 300, 50 px. Esc goes back a step; Set off closes the night on the screens and opens it on the new climb (`Climb.Begin`), saved at once.
+
+- **Your climber** (`ClimberScreen`): who's climbing, each question a line with its glyph: the age, the height and the weight as numbers between two arrows, ‹ 175 cm ›, stepped by left and right, held to run on, or the mouse's wheel; the sex as a word; the training as bars and the mountain experience as peaks, rising, as many lit as the answer is high, what the answer means in words under the question (`LevelMarks`); the illnesses had up high and the conditions doctors ask about as glyphs on squares, ticked by Enter or a click, the one under the cursor named beside them (`ToggleRow`). The plate says what the guide says of the answers (`GuideAdvice`), each line by its glyph: fitness a bolt, age an hourglass, the ladders a carabiner, the peak asked for a mountain, each illness and condition its own, the cautions in orange (`GuideGlyphs`). It opens on the answers kept from the last climb (`user://climber.json`), or the typical client's.
+- **Your pack** (`BaseCampPackScreen`): each thing drawn as many times as a climber carries it, the ones packed bright and the ones left in the tent faint, how many at the right between two arrows (`PackLine`); the pack's weight at the right of the screen's name and the load in all on today's meter under it; what's worn anyway, small, under them. The plate shows the chosen thing's picture large, its name, what it weighs as packed and what it's for. It opens on the route's pack.
+- **Gear check** (`GearCheckScreen`): the crampons, the headlamp and the water, each by its picture with what's checked and a box at the right that turns the rope's orange with a tick (`CheckLine`); nothing ticked to begin with. The plate shows the chosen check's picture and why it matters. Small at the foot: a game model, not instructions for the route.
+
+The words are today's (`content/climber.json`, `pack.json`, `gear.json`) and the screens' own (`content/screens.json`); the rules the C# core's (`Questionnaire`, `GuideAdvice`, `PackFacts`); the choices kept as they're made in `godot/src/Core/BaseCamp/` (`BaseCampFlow`). `EVEREST_SCREENS` open=climber, base-pack or gear-check shows them with made-up answers (`BaseCampSamples`).
 
 ## Building a screen
 

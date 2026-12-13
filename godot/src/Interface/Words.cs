@@ -20,6 +20,11 @@ public sealed class Words
         TextFile.Parse(ContentFiles.Text("tent.json")),
         TextFile.Parse(ContentFiles.Text("coach.json"))));
 
+    /// <summary>Base Camp's screens before the climb (#489): Your climber's and the gear check's.</summary>
+    private static readonly Lazy<(TextFile Climber, TextFile Gear)> BaseCampFiles = new(() => (
+        TextFile.Parse(ContentFiles.Text("climber.json")),
+        TextFile.Parse(ContentFiles.Text("gear.json"))));
+
     private Words(Language language)
     {
         Language = language;
@@ -30,6 +35,8 @@ public sealed class Words
         Pack = Files.Value.Pack.In(language);
         Tent = Files.Value.Tent.In(language);
         Coach = Files.Value.Coach.In(language);
+        Climber = BaseCampFiles.Value.Climber.In(language);
+        Gear = BaseCampFiles.Value.Gear.In(language);
     }
 
     public Language Language { get; }
@@ -50,6 +57,12 @@ public sealed class Words
     public Texts Tent { get; }
 
     public Texts Coach { get; }
+
+    /// <summary>Your climber's questions and the guide's words (`content/climber.json`), and the gear
+    /// check's (`content/gear.json`).</summary>
+    public Texts Climber { get; }
+
+    public Texts Gear { get; }
 
     public static Words In(Language language) => new(language);
 

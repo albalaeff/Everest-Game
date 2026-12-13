@@ -13,7 +13,12 @@
     "main-menu": "Go to the main menu",
     "back": "Back",
     "select": "Select",
-    "change": "Change"
+    "change": "Change",
+    "new-climb": "New climb",
+    "your-pack": "Your pack",
+    "gear-check": "Gear check",
+    "to-pack": "Next: your pack",
+    "tick": "Tick"
   },
   "ru": {
     "language": "Русский",
@@ -29,6 +34,11 @@
     "main-menu": "Выйти в главное меню",
     "back": "Назад",
     "select": "Выбрать",
-    "change": "Изменить"
+    "change": "Изменить",
+    "new-climb": "Новое восхождение",
+    "your-pack": "Твой рюкзак",
+    "gear-check": "Проверка снаряжения",
+    "to-pack": "Дальше: рюкзак",
+    "tick": "Отметить"
   }
 }
