@@ -1,8 +1,9 @@
 // Exports today's 3D Icefall from the three.js game into the Godot test (#393): the valley's walls
-// and the far mountains, the ladders, anchors, ropes and tents, as glTF binaries in godot/level/,
-// with the route's line, the light by the hour and the benchmark's places as JSON beside them. Both
-// engines then draw the same place. The glacier's ground and its towers are no longer exported:
-// Godot makes them from the C# core when the level loads (#452, src/World/Glacier.cs).
+// and the far mountains, the camps' kit and the tents, as glTF binaries in godot/level/, with the
+// route's line, the light by the hour and the benchmark's places as JSON beside them. Both engines
+// then draw the same place. The glacier's ground and its towers are no longer exported: Godot makes
+// them from the C# core when the level loads (#452, src/World/Glacier.cs); nor are the route's
+// ladders, anchors and fixed ropes, which the Kit node makes from the core's physics (#453).
 //
 // Run from the repository's root, with the game's dev server up (`npx vite --port 5173`):
 //   node godot/tools/export-level.mjs [http://localhost:5173]
@@ -59,7 +60,7 @@ await page.evaluate(async () => {
 await page.waitForFunction(() => window.zzScene !== undefined, null, { timeout: 120000 });
 
 // What each mesh is, by the material it's drawn with, and the arrays it goes to Godot with.
-await page.evaluate((routeTo) => {
+await page.evaluate(() => {
   const scene = window.zzScene;
   const toBase64 = (typed) => {
     const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
@@ -85,9 +86,6 @@ await page.evaluate((routeTo) => {
     }
     if (name === "KitMaterial") {
       return "kit";
-    }
-    if (name === "RopeMaterial") {
-      return "ropes";
     }
     if (name === "FlyMaterial") {
       return "tents";
@@ -154,17 +152,7 @@ await page.evaluate((routeTo) => {
       order.forEach((source, local) => {
         const at = offset + local;
         point.fromBufferAttribute(position, source);
-        if (kind === "ropes" && attributes.aAcross) {
-          // A rope's points lie on its line, and its shader puts each out round it, by its radius
-          // or a pixel's width, whichever is more: the line goes as it is, the way out as the
-          // normal, the radius in UV2's second number.
-          facing
-            .fromBufferAttribute(attributes.aAcross, source)
-            .applyMatrix3(normalMatrix)
-            .normalize();
-        } else {
-          facing.fromBufferAttribute(normal, source).applyMatrix3(normalMatrix).normalize();
-        }
+        facing.fromBufferAttribute(normal, source).applyMatrix3(normalMatrix).normalize();
         point.applyMatrix4(matrix);
         positions.set([point.x, point.y, point.z], at * 3);
         normals.set([facing.x, facing.y, facing.z], at * 3);
@@ -231,9 +219,15 @@ await page.evaluate((routeTo) => {
       if (!object.isMesh || object.isSkinnedMesh) {
         return;
       }
-      // A climber's gear goes with the climbers, which come later.
+      // A climber's gear goes with the climbers, which come later; the route's ladders, anchors
+      // and ropes are made in Godot (#453).
       for (let up = object.parent; up; up = up.parent) {
-        if (up === scene.climbers?.group || up === scene.held?.group || up === scene.mark?.group) {
+        if (
+          up === scene.climbers?.group ||
+          up === scene.held?.group ||
+          up === scene.mark?.group ||
+          up === scene.kit?.group
+        ) {
           return;
         }
       }
@@ -246,61 +240,12 @@ await page.evaluate((routeTo) => {
     return kinds;
   };
   window.__kinds = byKind();
-  // The fixed ropes and their anchors are drawn only near the eye (FixedLines.DRAWN, out to 120 m;
-  // RopeAnchors.SEEN): the eye goes up the route, and each is kept as it's drawn where the eye
-  // passes nearest it, so all of them go, each as finely as it's drawn close up.
-  const lines = scene.kit?.lines;
-  const nearest = new Map();
-  if (lines !== undefined) {
-    const { terrain } = scene.world.physics;
-    const eye = scene.camera.position.clone();
-    const centre = eye.clone();
-    const underLines = (object) => {
-      for (let up = object.parent; up; up = up.parent) {
-        if (up === lines.group) {
-          return true;
-        }
-      }
-      return false;
-    };
-    for (let along = 0; along <= routeTo; along += 5) {
-      const spot = scene.trail.place(terrain.point(along));
-      eye.set(spot.x, spot.y + 1.6, spot.z);
-      lines.draw(eye);
-      lines.group.traverseVisible((object) => {
-        if (!object.isMesh || !underLines(object)) {
-          return;
-        }
-        const kind = kindOf(object);
-        if (kind === null) {
-          return;
-        }
-        object.geometry.computeBoundingSphere();
-        object.updateMatrixWorld(true);
-        centre.copy(object.geometry.boundingSphere.center).applyMatrix4(object.matrixWorld);
-        const far = centre.distanceTo(eye);
-        const kept = nearest.get(object);
-        if (kept === undefined || far < kept.far) {
-          nearest.set(object, { kind, far, mesh: extract(object, kind) });
-        }
-      });
-    }
-    lines.draw(scene.camera.position);
-    for (const kind of Object.keys(window.__kinds)) {
-      window.__kinds[kind] = window.__kinds[kind].filter((object) => !underLines(object));
-    }
-  }
-  const gathered = {};
-  for (const { kind, mesh } of nearest.values()) {
-    (gathered[kind] ??= []).push(mesh);
-    window.__kinds[kind] ??= [];
-  }
   // A mesh with nothing in it (a kit's part not built yet) is left out: glTF has no empty accessor.
   window.__export = (kind) =>
-    [...window.__kinds[kind].map((mesh) => extract(mesh, kind)), ...(gathered[kind] ?? [])].filter(
-      (mesh) => mesh.vertices > 0 && mesh.triangles > 0,
-    );
-}, ROUTE_TO);
+    window.__kinds[kind]
+      .map((mesh) => extract(mesh, kind))
+      .filter((mesh) => mesh.vertices > 0 && mesh.triangles > 0);
+});
 
 const counts = await page.evaluate(() =>
   Object.fromEntries(Object.entries(window.__kinds).map(([kind, meshes]) => [kind, meshes.length])),
