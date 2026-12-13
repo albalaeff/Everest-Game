@@ -89,6 +89,7 @@ jobs:
           if grep -q "ERROR" export.log; then exit 1; fi
           test -f build/windows/Everest.exe
           test -d build/windows/data_Everest_windows_x86_64
+          cp run-benchmark.bat build/windows/
 
       - uses: actions/upload-artifact@v7
         with:

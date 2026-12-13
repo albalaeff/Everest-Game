@@ -1,0 +1,38 @@
+{
+  "ground": {
+    "meshes": 61,
+    "vertices": 214596,
+    "triangles": 414844,
+    "megabytes": 12
+  },
+  "seracs": {
+    "meshes": 69,
+    "vertices": 162176,
+    "triangles": 156348,
+    "megabytes": 8.15
+  },
+  "mountains": {
+    "meshes": 1,
+    "vertices": 31635,
+    "triangles": 62560,
+    "megabytes": 1.77
+  },
+  "kit": {
+    "meshes": 48,
+    "vertices": 40395,
+    "triangles": 42356,
+    "megabytes": 2.09
+  },
+  "ropes": {
+    "meshes": 38,
+    "vertices": 25389,
+    "triangles": 42684,
+    "megabytes": 1.42
+  },
+  "tents": {
+    "meshes": 15,
+    "vertices": 31784,
+    "triangles": 58336,
+    "megabytes": 1.77
+  }
+}

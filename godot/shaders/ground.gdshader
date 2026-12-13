@@ -1,0 +1,377 @@
+// The glacier's ground and its ice towers (#393): scanned snow where the ground lies back, bare ice
+// where it stands up, bluer and darker the deeper into a crevasse, rubble on the moraine and rock
+// where the valley's walls come down, as today's game decides them (GroundMaterial), lit by Godot:
+// the sun's shadows, the sky's light and its reflections, and the snow's sparkle.
+//
+// The snow down the trail is pressed down by boots for real: a map of how deep each centimetre is
+// pressed (SnowPrints) is read here, the eye sees down into each print and across its floor, its
+// walls take their slopes from the map, and the sun is shaded by the wall on its side.
+//
+// The meshes come from today's game in world space (tools/export-level.mjs), with its numbers
+// packed where the glTF importer keeps them: UV = (depth into a crevasse, metres; side of the
+// trail, metres), UV2 = (kind: bare ice > 0, trodden < 0; stone: rubble to 1, bedrock to 2),
+// COLOR.a = how much of the sky the point sees.
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+
+uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+uniform sampler2D drift_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D drift_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D drift_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ice_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ice_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rubble_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rubble_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// A tiling noise for patterns wider than any texture: where the drifts lie, old snow and new.
+uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+
+// The prints' map: a layer for each 5.12 m up the valley, 2.56 m to each side of the trail's
+// centre, a centimetre a texel; how deep the snow is pressed, 1 for 10 cm.
+uniform sampler2DArray prints : filter_linear_mipmap, repeat_disable;
+uniform bool prints_on = false;
+uniform float prints_from = 0.0;
+uniform float prints_layers = 1.0;
+// How far the route runs across the physics' plane, for the trail's bends (TrailShape).
+uniform float trail_span = 281.0;
+// Where the sun is, towards it: its shade down in the prints.
+global uniform vec3 sun_direction;
+
+// Each texture's size on the ground, metres.
+uniform float snow_metres = 2.5;
+uniform float drift_metres = 3.2;
+uniform float ice_metres = 3.0;
+uniform float rubble_metres = 1.6;
+uniform float rock_metres = 3.5;
+uniform float sparkle = 1.0;
+// 1 paints the packed numbers instead (red: depth / 3 m; green: snow; blue: how much the ground lies back).
+uniform int debug_view = 0;
+uniform vec3 snow_tint : source_color = vec3(0.96, 0.97, 1.0);
+uniform vec3 ice_weathered : source_color = vec3(0.82, 0.91, 0.94);
+// Clear ice, as today's game has it: bluer on a flat than down a wall.
+uniform vec3 ice_clear_wall : source_color = vec3(0.46, 0.76, 0.86);
+uniform vec3 ice_clear_flat : source_color = vec3(0.36, 0.64, 0.8);
+uniform vec3 ice_deep : source_color = vec3(0.05, 0.27, 0.45);
+
+const float PRINT_REACH = 2.56;
+const float PRINT_LAYER = 5.12;
+const float PRINT_DEEPEST = 0.1;
+// How far from the eye the eye sees down into the prints; past it they're only their shading.
+const float PRINT_NEAR = 24.0;
+// How much stronger than the scan the ice's relief is: the scan is of a flat sample, a serac's
+// face is rougher; and how much gentler the wind's ripples are than theirs.
+const float ICE_RELIEF = 1.8;
+const float RIPPLES = 0.6;
+
+varying vec3 v_world;
+varying vec3 v_normal;
+varying vec2 v_depth_side;
+varying vec2 v_kind_stone;
+varying float v_open;
+// How much of the sun reaches a point down in a print, past its walls (fragment to light).
+varying float v_sunlit;
+
+void vertex() {
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_depth_side = UV;
+	v_kind_stone = UV2;
+	v_open = COLOR.a;
+}
+
+vec3 unpack(vec4 texel) {
+	vec2 xy = texel.rg * 2.0 - 1.0;
+	return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+}
+
+// A normal map's normal with its slopes made `strength` times as steep.
+vec3 unpack_scaled(vec4 texel, float strength) {
+	vec3 t = unpack(texel);
+	return normalize(vec3(t.xy * strength, t.z));
+}
+
+float axis_sign(float value) {
+	return value < 0.0 ? -1.0 : 1.0;
+}
+
+// A normal map's normal read off the plane facing up, at (x, -z), turned into the world
+// (whiteout blend): its red is +x, its green +z.
+vec3 from_above(vec3 t, vec3 n) {
+	t.z *= axis_sign(n.y);
+	vec3 blended = vec3(t.xy + n.xz, abs(t.z) * n.y);
+	return normalize(blended.xzy);
+}
+
+// Normals read off all three planes, at (z, -y), (x, -z) and (x, -y), blended by how much the
+// surface faces each (Golus' whiteout triplanar).
+vec3 triplanar(vec3 tx, vec3 ty, vec3 tz, vec3 n, vec3 facing) {
+	tx.z *= axis_sign(n.x);
+	ty.z *= axis_sign(n.y);
+	tz.z *= axis_sign(n.z);
+	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+	tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+	return normalize(tx.zyx * facing.x + ty.xzy * facing.y + tz.xyz * facing.z);
+}
+
+// A number for each 5 mm crystal of the snow, the same every frame (Wellons' lowbias32).
+uint crystal_hash(uvec2 cell) {
+	uint h = cell.x * 0x9e3779b9u ^ (cell.y + 0x632be5abu) * 0x85ebca6bu;
+	h ^= h >> 16u;
+	h *= 0x7feb352du;
+	h ^= h >> 15u;
+	h *= 0x846ca68bu;
+	h ^= h >> 16u;
+	return h;
+}
+
+// How far to the right of the valley's axis the trail's centre is, x metres up it (TrailShape).
+float trail_aside(float x) {
+	float aside = 10.0 * sin(6.2831853 * x / 210.0 + 3.1) + 1.1 * sin(6.2831853 * x / 47.0 + 2.3);
+	float share = clamp(min(x, trail_span - x) / 40.0, 0.0, 1.0);
+	return aside * share * share * (3.0 - 2.0 * share);
+}
+
+// How deep the snow is pressed at a point of the prints' map, metres.
+float pressed(vec2 at, float lod) {
+	float along = (at.y - prints_from) / PRINT_LAYER;
+	float layer = floor(along);
+	if (layer < 0.0 || layer >= prints_layers || abs(at.x) >= PRINT_REACH) {
+		return 0.0;
+	}
+	return textureLod(prints, vec3(at.x / (2.0 * PRINT_REACH) + 0.5, along - layer, layer), lod).r * PRINT_DEEPEST;
+}
+
+void fragment() {
+	vec3 n = normalize(v_normal);
+	vec3 w = v_world;
+	float distance_to_eye = length(CAMERA_POSITION_WORLD - w);
+	float near = exp(-distance_to_eye / 30.0);
+	vec3 facing = n * n;
+	facing *= facing;
+	facing /= facing.x + facing.y + facing.z;
+	float depth = v_depth_side.x;
+	float side = v_depth_side.y;
+	float bare = clamp(v_kind_stone.x, 0.0, 1.0);
+	float trodden = clamp(-v_kind_stone.x, 0.0, 1.0);
+	float bedrock = clamp(v_kind_stone.y - 1.0, 0.0, 1.0);
+
+	// The prints: where the snow is pressed down, the eye sees down into the hollow and across its
+	// floor, the floor's and walls' slopes come from the map, and the wall on the sun's side shades
+	// what's under it.
+	vec2 at_map = vec2(w.x - trail_aside(-w.z), -w.z);
+	vec2 map_dx = dFdx(at_map);
+	vec2 map_dy = dFdy(at_map);
+	float print_lod = log2(max(max(length(map_dx), length(map_dy)) / 0.01, 1.0));
+	vec3 print_normal = n;
+	vec2 shift = vec2(0.0);
+	float print_depth = 0.0;
+	float print_hollow = 0.0;
+	float sunlit = 1.0;
+	if (prints_on && abs(at_map.x) < PRINT_REACH - 0.2 && depth < 0.3) {
+		float here = pressed(at_map, print_lod);
+		if (here > 0.0004) {
+			float drift = (trail_aside(-w.z + 0.25) - trail_aside(-w.z - 0.25)) * 2.0;
+			float closeness = 1.0 - smoothstep(PRINT_NEAR * 0.6, PRINT_NEAR, distance_to_eye);
+			vec2 at = at_map;
+			float sunk = here;
+			if (closeness > 0.0) {
+				// Down the eye's ray into the snow, a step at a time, to where it meets the floor.
+				vec3 into = normalize(w - CAMERA_POSITION_WORLD);
+				float steep = max(-dot(into, n), 0.2);
+				vec3 across = into + n * steep;
+				vec2 per_metre = vec2(across.x + drift * across.z, -across.z) / steep;
+				const int STEPS = 10;
+				float step_down = 0.075 / float(STEPS);
+				float ray_before = 0.0;
+				float floor_before = here;
+				float met = 0.075;
+				for (int i = 1; i <= STEPS; i++) {
+					float ray = step_down * float(i);
+					float floor_here = pressed(at_map + per_metre * ray, print_lod);
+					if (ray >= floor_here) {
+						float above = floor_before - ray_before;
+						float below = ray - floor_here;
+						met = mix(ray_before, ray, above / max(above + below, 1e-6));
+						break;
+					}
+					ray_before = ray;
+					floor_before = floor_here;
+				}
+				sunk = mix(here, met, closeness);
+				at = at_map + per_metre * met * closeness;
+			}
+			// The floor's and walls' slopes, from the map round the point the eye meets.
+			const float e = 0.012;
+			float lod = max(print_lod, 0.0);
+			vec2 slope = vec2(
+				pressed(at + vec2(e, 0.0), lod) - pressed(at - vec2(e, 0.0), lod),
+				pressed(at + vec2(0.0, e), lod) - pressed(at - vec2(0.0, e), lod)) / (2.0 * e);
+			// The map's u is the world's x less the trail's bend; its v is up the valley, -z.
+			vec2 world_slope = vec2(slope.x, drift * slope.x - slope.y);
+			print_normal = normalize(n + vec3(world_slope.x, 0.0, world_slope.y));
+			// The sun from down in the print: the walls between it and the sun hide it.
+			vec3 sun = normalize(sun_direction);
+			float rise = dot(sun, n);
+			if (rise > 0.0 && closeness > 0.0) {
+				vec3 sun_across = sun - n * rise;
+				vec2 per_rise = vec2(sun_across.x + drift * sun_across.z, -sun_across.z) / max(rise, 0.06);
+				float lit = 1.0;
+				for (int i = 1; i < 6; i++) {
+					float up = sunk * float(i) / 6.0;
+					lit = min(lit, 1.0 - smoothstep(0.0, 0.004, sunk - up - pressed(at + per_rise * up, lod)));
+				}
+				sunlit = mix(1.0, lit, closeness);
+			}
+			// A narrow hollow sees less of the sky than the snow round it.
+			print_hollow = smoothstep(0.0, 0.03, sunk - pressed(at, lod + 3.0));
+			print_depth = sunk;
+			vec2 moved = at - at_map;
+			shift = vec2(moved.x + drift * moved.y, -moved.y);
+		}
+	}
+	v_sunlit = sunlit;
+
+	// Patterns wider than a texture: the drifts' patches, old snow and new, clear ice and white.
+	vec4 wide = texture(noise, w.xz * 0.011);
+	vec4 patch = texture(noise, w.xz * 0.047 + vec2(0.37, 0.61));
+
+	// The snow, read from above: two scanned snows in patches, packed and wind-rippled; packed
+	// down the trail.
+	vec2 snow_xz = w.xz + shift;
+	vec2 at_snow = vec2(snow_xz.x, -snow_xz.y) / snow_metres;
+	vec2 at_drift = vec2(-snow_xz.y, -snow_xz.x) / drift_metres;
+	float lane = trodden * (1.0 - smoothstep(0.8, 1.4, abs(side)));
+	float drifted = smoothstep(0.4, 0.6, wide.r + (patch.g - 0.5) * 0.3) * (1.0 - lane);
+	vec3 snow_colour = mix(texture(snow_albedo, at_snow).rgb, texture(drift_albedo, at_drift).rgb, drifted);
+	vec3 drift_tangent = unpack_scaled(texture(drift_normal, at_drift), RIPPLES);
+	// The drift's texture lies turned a quarter: its red runs down -z, its green along -x.
+	drift_tangent = vec3(drift_tangent.y, -drift_tangent.x, drift_tangent.z);
+	vec3 snow_tangent = normalize(mix(unpack(texture(snow_normal, at_snow)), drift_tangent, drifted));
+	float snow_roughness = mix(texture(snow_rough, at_snow).r, texture(drift_rough, at_drift).r, drifted);
+	// Snow pressed into a print is packed: a little greyer and smoother than the snow round it.
+	float packed = smoothstep(0.004, 0.025, print_depth);
+	snow_colour *= snow_tint * (0.92 + 0.12 * patch.b) * (1.0 - 0.03 * packed - 0.02 * lane);
+	snow_tangent = normalize(mix(snow_tangent, vec3(0.0, 0.0, 1.0), 0.45 * packed));
+
+	// Where the snow lies: on what lies back, thinning down a crevasse's wall, in patches on bare ice.
+	float lying = n.y + (patch.g - 0.5) * 0.45 + (wide.b - 0.5) * 0.2;
+	float snow = smoothstep(0.42, 0.7, lying) * (1.0 - smoothstep(0.3, 1.8, depth));
+	snow *= 1.0 - 0.85 * bare * smoothstep(0.35, 0.6, patch.b + wide.g * 0.4);
+
+	// The ice, off all three planes: weathered white, clear and blue in patches, deep blue down a
+	// crevasse and dark at its bottom.
+	vec2 at_x = vec2(w.z, -w.y) / ice_metres;
+	vec2 at_y = vec2(w.x, -w.z) / ice_metres;
+	vec2 at_z = vec2(w.x, -w.y) / ice_metres;
+	vec3 ice_texture = texture(ice_albedo, at_x).rgb * facing.x + texture(ice_albedo, at_y).rgb * facing.y + texture(ice_albedo, at_z).rgb * facing.z;
+	float crackle = dot(ice_texture, vec3(0.3333));
+	vec3 ice_tilt = triplanar(unpack_scaled(texture(ice_normal, at_x), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_y), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_z), ICE_RELIEF), n, facing);
+	// The ice's relief twice over: the scanned ice's own, and the same three times bigger, for the
+	// swells a serac's face has between its cracks.
+	vec3 ice_swell = triplanar(unpack_scaled(texture(ice_normal, at_x * 0.31 + 0.37), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_y * 0.31 + 0.37), ICE_RELIEF), unpack_scaled(texture(ice_normal, at_z * 0.31 + 0.37), ICE_RELIEF), n, facing);
+	ice_tilt = normalize(ice_tilt + ice_swell - n);
+	// The ice's layers, laid down year on year: bands round a wall, level, wavering a little.
+	float layers = texture(noise, vec2((w.x + w.z) * 0.011, w.y * 0.23 + wide.r * 1.4 + patch.g * 0.5)).b;
+	float upright = 1.0 - facing.y;
+	// Old ice weathers white and grainy; where a block has broken off lately it is bare and blue, a
+	// face at a time, and bare ice that faces up is clear and blue in patches (today's game's ice).
+	float wall_clear = smoothstep(0.42, 0.7, patch.r * 0.6 + layers * 0.25 + wide.g * 0.25 + (1.0 - n.y) * 0.12);
+	float flat_clear = smoothstep(0.38, 0.72, patch.r * 0.7 + crackle * 0.25 + wide.g * 0.2);
+	float clear = mix(wall_clear, flat_clear, facing.y);
+	vec3 ice = mix(ice_weathered, mix(ice_clear_wall, ice_clear_flat, facing.y), clear * mix(0.75, 0.9, facing.y)) * (0.9 + 0.2 * crackle);
+	float band = smoothstep(0.50, 0.56, layers) * (1.0 - smoothstep(0.60, 0.68, layers));
+	ice *= 1.0 - 0.1 * band * upright;
+	// Frost and blown snow cling to a face in patches, more where it leans back.
+	float frost = smoothstep(0.5, 0.78, patch.b * 0.45 + layers * 0.2 + wide.r * 0.35 + n.y * 0.25) * upright * (1.0 - smoothstep(0.5, 3.0, depth));
+	ice = mix(ice, vec3(0.92, 0.95, 0.97), frost * 0.55);
+	float deep = smoothstep(0.5, 9.0, depth);
+	ice = mix(ice, ice_deep, deep);
+	ice = mix(ice, vec3(0.004, 0.03, 0.08), smoothstep(6.0, 24.0, depth));
+
+	vec3 albedo = mix(ice, snow_colour, snow);
+	vec3 normal_world = normalize(mix(ice_tilt, from_above(snow_tangent, print_normal), snow));
+	float roughness = mix(mix(0.5, 0.22, clear) + 0.15 * frost, snow_roughness * 0.85 + 0.12, snow);
+	float specular = mix(0.55, 0.4, snow);
+
+	// Rubble on the moraine, where it lies back; snow in patches over it.
+	vec2 at_rubble = vec2(w.x, -w.z) / rubble_metres;
+	float stone = clamp(v_kind_stone.y, 0.0, 1.0) * (1.0 - bedrock) * smoothstep(0.5, 0.74, n.y);
+	if (stone > 0.0) {
+		vec3 rubble = texture(rubble_albedo, at_rubble).rgb * vec3(0.85, 0.84, 0.86);
+		float kept = max(smoothstep(0.6, 0.75, patch.g * 0.5 + wide.b * 0.5 + (1.0 - stone) * 0.6), 1.0 - stone);
+		albedo = mix(rubble, albedo, kept);
+		normal_world = normalize(mix(from_above(unpack(texture(rubble_normal, at_rubble)), n), normal_world, kept));
+		roughness = mix(0.85, roughness, kept);
+		specular = mix(0.3, specular, kept);
+		snow *= kept;
+	}
+	// The rock of the valley's walls, under snow wherever it lies back.
+	vec2 rx = vec2(w.z, -w.y) / rock_metres;
+	vec2 ry = vec2(w.x, -w.z) / rock_metres;
+	vec2 rz = vec2(w.x, -w.y) / rock_metres;
+	if (bedrock > 0.0) {
+		vec3 rock = (texture(rock_albedo, rx).rgb * facing.x + texture(rock_albedo, ry).rgb * facing.y + texture(rock_albedo, rz).rgb * facing.z) * 0.9;
+		vec3 rock_tilt = triplanar(unpack(texture(rock_normal, rx)), unpack(texture(rock_normal, ry)), unpack(texture(rock_normal, rz)), n, facing);
+		float lies = smoothstep(0.6, 0.72, n.y + (wide.g - 0.5) * 0.36 + (patch.r - 0.5) * 0.2);
+		albedo = mix(albedo, mix(rock, snow_colour, lies), bedrock);
+		normal_world = normalize(mix(normal_world, mix(rock_tilt, from_above(snow_tangent, n), lies), bedrock));
+		roughness = mix(roughness, mix(0.8, snow_roughness, lies), bedrock);
+		snow = mix(snow, lies, bedrock);
+	}
+
+	// The snow's sparkle: one crystal in two a tiny mirror, turned its own way, near the eye, where
+	// a crystal is bigger than a pixel, and less of it on packed snow.
+	vec2 crystal_at = (w.xz + shift) * 200.0;
+	float crystal_pixels = max(length(dFdx(crystal_at)), length(dFdy(crystal_at)));
+	float crystals = snow * near * (1.0 - 0.6 * max(lane, packed)) * sparkle * (1.0 - smoothstep(0.6, 1.4, crystal_pixels));
+	if (crystals > 0.12) {
+		uint hashed = crystal_hash(uvec2(ivec2(floor(crystal_at)) + ivec2(100000)));
+		if ((hashed >> 31u) == 0u) {
+			vec3 tilt = vec3(uvec3(hashed, hashed >> 10u, hashed >> 20u) & uvec3(0x3ffu)) / 1023.0 - 0.5;
+			normal_world = normalize(mix(normal_world, normalize(normal_world + tilt * 1.4), crystals));
+			roughness = mix(roughness, 0.03, crystals);
+			specular = mix(specular, 1.0, crystals);
+		}
+	}
+
+	if (debug_view == 1) {
+		albedo = vec3(clamp(depth / 3.0, 0.0, 1.0), snow, clamp(n.y, 0.0, 1.0));
+	}
+	ALBEDO = albedo;
+	ROUGHNESS = roughness;
+	SPECULAR = specular;
+	METALLIC = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normal_world, 0.0)).xyz);
+	// The sky a point sees, less far down a crevasse and down a print; the sun's own light comes
+	// through the shadows.
+	AO = clamp(mix(0.3, 1.0, v_open) * (1.0 - 0.65 * smoothstep(1.0, 9.0, depth)) * (1.0 - 0.35 * print_hollow), 0.0, 1.0);
+	AO_LIGHT_AFFECT = 0.0;
+	// Thin ice with the light behind it glows blue-green from inside, as the Khumbu's seracs do.
+	BACKLIGHT = vec3(0.05, 0.32, 0.42) * (1.0 - snow) * (1.0 - deep) * 0.6;
+}
+
+// Godot's own light (Lambert's diffuse, Schlick-GGX's highlight), with the sun hidden down in a
+// print by its walls.
+void light() {
+	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? v_sunlit : 1.0);
+	float cosine = dot(NORMAL, LIGHT);
+	float facing_light = clamp(cosine, 0.0, 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * shade * (facing_light + BACKLIGHT * clamp(-cosine, 0.0, 1.0)) / PI;
+	vec3 halfway = normalize(VIEW + LIGHT);
+	float nh = clamp(dot(NORMAL, halfway), 0.0, 1.0);
+	float nv = clamp(dot(NORMAL, VIEW), 1e-4, 1.0);
+	float lh = clamp(dot(LIGHT, halfway), 0.0, 1.0);
+	float alpha = max(ROUGHNESS * ROUGHNESS, 0.002);
+	float a2 = alpha * alpha;
+	float d = nh * nh * (a2 - 1.0) + 1.0;
+	float distribution = a2 / (PI * d * d);
+	float k = alpha * 0.5;
+	float visibility = 0.25 / ((facing_light * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+	float f0 = 0.16 * SPECULAR_AMOUNT * SPECULAR_AMOUNT;
+	float fresnel = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * shade * facing_light * distribution * visibility * fresnel;
+}
