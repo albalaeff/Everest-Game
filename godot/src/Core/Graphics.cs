@@ -7,18 +7,20 @@ namespace Everest.Core;
 /// How the picture is drawn (#398): each of the settings that cost the laptop's graphics chip most,
 /// so that one run of the benchmark can try them all from the command line: the sun's shadows,
 /// the smoothing of edges, the glow, how soon simpler versions of the meshes take over, and from
-/// how far off the ground is drawn without its finest detail.
+/// how far off the ground is drawn without its finest detail. The defaults are the laptop's
+/// second sweep's run 11 (13 Dec 2026): 96 fps or more at every benchmark place, 99 % of frames
+/// within 12.2 ms, at 75 % of 1920x1080 with 2x MSAA.
 /// </summary>
 public sealed record Graphics
 {
     /// <summary>The sun's shadow in 0 (none), 1, 2 or 4 splits, the nearest the sharpest.</summary>
-    public int ShadowSplits { get; init; } = 4;
+    public int ShadowSplits { get; init; } = 2;
 
     /// <summary>How far from the eye the sun's shadows reach, metres.</summary>
-    public double ShadowDistance { get; init; } = 160;
+    public double ShadowDistance { get; init; } = 100;
 
     /// <summary>The side of the sun's shadow map, texels: a power of two, 1024 to 8192 (rounded down to one).</summary>
-    public int ShadowSize { get; init; } = 4096;
+    public int ShadowSize { get; init; } = 2048;
 
     /// <summary>How the shadows' edges are softened: 0 hard, to 5 the softest and dearest.</summary>
     public int ShadowFilter { get; init; } = 2;
@@ -35,22 +37,22 @@ public sealed record Graphics
 
     /// <summary>The most samples a texture read takes where the ground is seen at a slant
     /// (anisotropic filtering): 0 (none), 2, 4, 8 or 16; fewer blur the far snow sooner.</summary>
-    public int Aniso { get; init; } = 8;
+    public int Aniso { get; init; } = 4;
 
     /// <summary>The bright snow's glow.</summary>
     public bool Glow { get; init; } = true;
 
     /// <summary>By how many pixels a mesh's simpler version may stray before the full one is drawn
     /// (Godot's mesh LOD threshold): 0 always the full one.</summary>
-    public double Lod { get; init; } = 1;
+    public double Lod { get; init; } = 4;
 
     /// <summary>From how far off, metres, the ground and the ice are drawn without their finest
     /// detail (the scans' bumps and the snow's grain): 0 never.</summary>
-    public double Far { get; init; }
+    public double Far { get; init; } = 40;
 
     /// <summary>The ground and the ice drawn first with nothing but their depth, so that the
     /// ground shader then runs only where they show, not on what nearer ground hides.</summary>
-    public bool Prepass { get; init; }
+    public bool Prepass { get; init; } = true;
 
     /// <summary>The ground's and the ice's pieces drawn nearest first, ranked again as the eye
     /// moves, so that what nearer ground hides is skipped before the ground shader runs on it.</summary>
