@@ -84,13 +84,19 @@ void vertex() {
 		vec3 along = crossing > 1e-4 ? across / crossing : vec3(1.0, 0.0, 0.0);
 		vec3 side = normalize(cross(along, sight));
 		float drawn_out = 1.0 + stretch * crossing;
-		VERTEX = centre + along * (corner.x * 2.0 - 1.0) * drawn * drawn_out + side * corner.y * drawn;
-		shape = vec2(corner.x * 2.0 - 1.0, corner.y);
-		if (ground_fade > 0.0) {
-			above = card_over_surface(VERTEX, INV_VIEW_MATRIX);
+		// Past the screen's edges by more than the puff reaches, it isn't seen, and isn't lit.
+		vec2 past = vec2(abs(PROJECTION_MATRIX[0][0]), abs(PROJECTION_MATRIX[1][1])) * (abs(centre.xy) - drawn * drawn_out) / -centre.z;
+		if (max(past.x, past.y) > 1.0) {
+			VERTEX = vec3(0.0, 0.0, 1.0);
+		} else {
+			VERTEX = centre + along * (corner.x * 2.0 - 1.0) * drawn * drawn_out + side * corner.y * drawn;
+			shape = vec2(corner.x * 2.0 - 1.0, corner.y);
+			if (ground_fade > 0.0) {
+				above = card_over_surface(VERTEX, INV_VIEW_MATRIX);
+			}
+			puff_colour = grain_light(world, normalize(eye - world), through);
+			seen = opacity * shown * (radius * radius) / (drawn * drawn) / sqrt(drawn_out);
 		}
-		puff_colour = grain_light(world, normalize(eye - world), through);
-		seen = opacity * shown * (radius * radius) / (drawn * drawn) / sqrt(drawn_out);
 	}
 }
 

@@ -1,0 +1,63 @@
+using Everest.Core.Climb;
+using Everest.Physics;
+using Xunit;
+
+namespace Everest.Tests.Climb;
+
+/// <summary>The player's footing (#338): today's `free-footing.test.ts` → "the player's footing", on
+/// the Icefall's own physics.</summary>
+public class PlayerFootingTests
+{
+    private const string Player = "player";
+
+    /// <summary>A glacier whose ground goes as far as it's told, and is clear or not.</summary>
+    private sealed class Ground(double reach, bool clear) : IFreeFooting
+    {
+        public List<(Point From, Point To, double Side)> Asked { get; } = [];
+
+        public bool ClearAlong(Point from, Point to, double side)
+        {
+            Asked.Add((from, to, side));
+            return clear;
+        }
+
+        public double Reach(Point at, double side, int way, double horizon) => side + way * Math.Min(reach, horizon);
+    }
+
+    [Fact]
+    public void StandsWhereThePhysicsHasThemAcrossTheGlacierAndWalksAcrossItNowhereTillTheLevelIsBuilt()
+    {
+        var icefall = new TestIcefall(alone: true);
+        icefall.Physics.Stand(Player, 20, true);
+        var footing = new PlayerFooting(icefall.Physics, Player);
+
+        Assert.Equal(0, footing.Side);
+        Assert.False(footing.OffTrail);
+        Assert.False(footing.OnLine);
+        Assert.Equal(0, footing.Reach(1));
+        Assert.True(footing.ClearAlong(1));
+
+        var ground = new Ground(3, false);
+        footing.Ready(ground);
+
+        Assert.Equal(3, footing.Reach(1));
+        Assert.Equal(-3, footing.Reach(-1));
+        Assert.False(footing.ClearAlong(1));
+        var (from, to, side) = Assert.Single(ground.Asked);
+        Assert.Equal(icefall.Physics.Terrain.Point(20), from);
+        Assert.Equal(icefall.Physics.Terrain.Point(20.6), to);
+        Assert.Equal(0, side);
+    }
+
+    [Fact]
+    public void IsHeldOnTheRoutesLineOffItsFeet()
+    {
+        var icefall = new TestIcefall(alone: true);
+        icefall.Physics.Stand(Player, 66, true);
+        var footing = new PlayerFooting(icefall.Physics, Player);
+
+        icefall.Physics.Upset(Player, icefall.Expedition.Step);
+
+        Assert.True(footing.OnLine);
+    }
+}

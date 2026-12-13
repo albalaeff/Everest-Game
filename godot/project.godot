@@ -50,3 +50,11 @@ ground_far={
 "type": "float",
 "value": 0.0
 }
+sky_deck={
+"type": "vec4",
+"value": Vector4(1300, 6000, 0, 0)
+}
+sky_wisps={
+"type": "vec4",
+"value": Vector4(4500, 9000, 0, 0)
+}

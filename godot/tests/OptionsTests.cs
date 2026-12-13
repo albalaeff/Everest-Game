@@ -6,11 +6,14 @@ namespace Everest.Tests;
 public class OptionsTests
 {
     [Fact]
-    public void WithNothingItWalksTheMorningInAWindowFilledScreen()
+    public void WithNothingTheClimbGoesOnAsItWasInAWindowFilledScreen()
     {
         var options = Options.Parse([]);
         Assert.False(options.Benchmark);
-        Assert.Equal(10, options.Hour, 9);
+        Assert.Null(options.Hour);
+        Assert.Null(options.Along);
+        Assert.True(options.Assisted);
+        Assert.False(Options.Parse(["--manual"]).Assisted);
         Assert.True(options.Fullscreen);
         Assert.True(options.Views);
         Assert.Empty(options.Places);
@@ -21,7 +24,7 @@ public class OptionsTests
     {
         var options = Options.Parse(["--benchmark", "--hour=6:45", "--places=slot, big-crevasse", "--settle=0.5", "--measure=3", "--frames=8", "--out=results/run", "--label=high", "--windowed", "--no-views"]);
         Assert.True(options.Benchmark);
-        Assert.Equal(6.75, options.Hour, 9);
+        Assert.Equal(6.75, options.Hour!.Value, 9);
         Assert.Equal(["slot", "big-crevasse"], options.Places);
         Assert.Equal(0.5, options.Settle, 9);
         Assert.Equal(3, options.Measure, 9);

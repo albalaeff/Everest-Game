@@ -1787,6 +1787,79 @@
       ]
     },
     {
+      "id": "weather.moderate-snow-visibility",
+      "kind": "fact",
+      "claim": "In moderate snow by day, in cold air, the eye sees from half to three quarters of a statute mile.",
+      "status": "source only",
+      "versions": [
+        {
+          "range": {
+            "min": 805,
+            "max": 1207
+          },
+          "unit": "m",
+          "note": "Moderate snowfall at a prevailing visibility of 0.75 and 0.5 statute miles, by day at or under −1 °C; light at 1.5 and 1, heavy at 0.25 or less (FAA Holdover Time Guidelines, Winter 2006-2007, Table 1B).",
+          "source": {
+            "title": "NASA Glenn: Ground Icing, Anti-Icing Operations: Snow Intensity vs. Visibility",
+            "url": "https://aircrafticing.grc.nasa.gov/2_5_3_1.html"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.blizzard-visibility",
+      "kind": "fact",
+      "claim": "In a blizzard, falling and blown snow in a gale, the eye sees this far at most.",
+      "status": "source only",
+      "versions": [
+        {
+          "value": 100,
+          "unit": "m",
+          "note": "A blizzard: gale-force winds for an hour or more, below 0 °C, and visibility of 100 m or less.",
+          "source": {
+            "title": "Australian Antarctic Division: Antarctic weather",
+            "url": "https://www.antarctica.gov.au/about-antarctica/environment/weather/"
+          },
+          "checked": "2026-12-13"
+        },
+        {
+          "value": 402,
+          "unit": "m",
+          "note": "Visibility frequently below 1/4 mile in falling or blowing snow, with winds of 35 mph or more for 3 hours or longer.",
+          "source": {
+            "title": "National Weather Service, Detroit/Pontiac: Winter weather definitions",
+            "url": "https://www.weather.gov/dtx/winter_defs"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "weather.whiteout",
+      "kind": "fact",
+      "claim": "Over unbroken snow under an evenly grey sky the light comes from everywhere: shadows, the horizon and the cloud can't be told apart, and with them depth and the way ahead.",
+      "status": "source only",
+      "versions": [
+        {
+          "note": "An optical phenomenon in which the observer seems engulfed in a uniformly white glow; shadows, the horizon and clouds can't be seen, over unbroken snow under a uniformly overcast sky; blowing snow can add to it.",
+          "source": {
+            "title": "American Meteorological Society, Glossary of Meteorology: Whiteout",
+            "url": "https://glossary.ametsoc.org/wiki/Whiteout"
+          },
+          "checked": "2026-12-13"
+        },
+        {
+          "note": "Even light across the snow leaves no shadows, landmarks or horizon to tell apart; it comes with unbroken snow and an overcast sky.",
+          "source": {
+            "title": "Australian Antarctic Division: Antarctic weather",
+            "url": "https://www.antarctica.gov.au/about-antarctica/environment/weather/"
+          },
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
       "id": "weather.icefall-spring-days",
       "kind": "question",
       "question": "How often in late April are the Icefall's days fine, windy, snowing from the afternoon or stormy, and how long do its bad spells last?",

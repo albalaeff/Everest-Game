@@ -74,13 +74,12 @@ internal sealed class ClimberKit
         GD.Load<Texture2D>($"res://climbers/heads/{name}-normal.jpg"),
         GD.Load<Texture2D>($"res://climbers/heads/{name}-specular.jpg"));
 
-    /// <summary>A figure's meshes sculpted off the main thread: near, and far off unless it's the
-    /// player's own body, seen from its own eyes.</summary>
-    public Task<(Built Near, Built? Far)> Sculpted(Outfit outfit, HeadFit? fit, bool own) => Task.Run(() =>
+    /// <summary>A figure's meshes sculpted off the main thread: near, for the player's own eyes if
+    /// <paramref name="own"/>, and far off, which casts its shadow when it's near.</summary>
+    public Task<(Built Near, Built Far)> Sculpted(Outfit outfit, HeadFit? fit, bool own) => Task.Run(() =>
     {
         var body = new ClimberBody(outfit, fit, Gear, dressed: true);
-        var near = body.Build(Detail.Near, own);
-        return (near, own ? null : body.Build(Detail.Far));
+        return (body.Build(Detail.Near, own), body.Build(Detail.Far));
     });
 
     /// <summary>The player's own hands, open and closed round a rung, made off the main thread:
