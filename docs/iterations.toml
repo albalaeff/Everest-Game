@@ -41,14 +41,14 @@ issues = [
 goal = "Godot: the Icefall climb to Camp 1"
 issues = [
   400,  # stage 2
-  315, 316, 319, 338,  # asked of the three.js game: hazards, falls, the peaks, 3D ground
+  315, 319, 338,  # asked of the three.js game: the hazards, the peaks, 3D ground and free movement
 ]
 
 [[iteration]]
 goal = "Godot: menus, devices, coach and rescue"
 issues = [
   401,  # stage 3
-  320,  # the hints and the coach in 3D
+  316, 320,  # asked of the three.js game: falls and the rescue seen; the hints and the coach
   262,  # a casualty beyond a broken ladder: Albalaeff's choice
 ]
 
