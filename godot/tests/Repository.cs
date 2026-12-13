@@ -7,6 +7,9 @@ internal static class Repository
     /// <summary>The text of <paramref name="path"/>, from the repository's root.</summary>
     public static string Text(string path) => File.ReadAllText(Path.Combine(Root, path));
 
+    /// <summary>The bytes of <paramref name="path"/>, from the repository's root.</summary>
+    public static byte[] Bytes(string path) => File.ReadAllBytes(Path.Combine(Root, path));
+
     /// <summary>Writes <paramref name="path"/>, from the repository's root: a file a test keeps the same as what the code makes.</summary>
     public static void Write(string path, string text) => File.WriteAllText(Path.Combine(Root, path), text);
 

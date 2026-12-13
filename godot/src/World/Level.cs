@@ -11,10 +11,10 @@ namespace Everest.World;
 /// <summary>
 /// Today's Icefall in Godot (#393), from Base Camp to Camp 1, each kind drawn with its own material:
 /// the glacier's ground and its towers with scanned snow, ice and rock, made when the level loads
-/// from the C# core's <see cref="Icefall"/> (#452, <see cref="Glacier"/>); the valley's walls and
-/// peaks, the camps' kit and the tents in the game's own colours, still the meshes exported from the
-/// game (`level/*.glb`, tools/export-level.mjs). The route's ladders, anchors and ropes are the Kit
-/// node's, made from the core's physics (#453).
+/// from the C# core's <see cref="Icefall"/> (#452, <see cref="Glacier"/>); the camps' kit and the
+/// tents in the game's own colours, still the meshes exported from the game (`level/*.glb`,
+/// tools/export-level.mjs). The route's ladders, anchors and ropes are the Kit node's, made from the
+/// core's physics (#453); the valley's walls and the peaks round it are the real ones (Peaks, #319).
 /// </summary>
 public sealed partial class Level : Node3D
 {
@@ -40,19 +40,16 @@ public sealed partial class Level : Node3D
         Ground = GroundMaterial(noise, relief);
         prints.Lay(Ground);
         Seracs = GroundMaterial(noise, relief);
-        var valley = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/valley.gdshader") };
-        valley.SetShaderParameter("noise", noise);
-        valley.SetShaderParameter("cliff_albedo", Texture("cliff_albedo"));
-        valley.SetShaderParameter("cliff_normal", Texture("cliff_normal"));
         var kit = Kit(metal: 1, cloth: 0);
         var tents = Kit(metal: 0, cloth: 1);
         var started = Time.GetTicksMsec();
-        Icefall = Icefall.Build();
+        // The valley's walls the real ones (#319), if the peaks are there to make them.
+        var peaks = GetParent()?.GetNodeOrNull<Peaks.Peaks>("Peaks");
+        Icefall = Icefall.Build(peaks is null ? null : peaks.Walls);
         var placed = Time.GetTicksMsec();
         Add(Glacier.Ground(Icefall.Ground), Ground, GeometryInstance3D.ShadowCastingSetting.On);
         Add(Glacier.Seracs(Icefall.Seracs), Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         GD.Print($"Everest Godot test: the Icefall laid out in {placed - started} ms, its ground and towers made in {Time.GetTicksMsec() - placed} ms");
-        Add("mountains", valley, GeometryInstance3D.ShadowCastingSetting.Off);
         Add("kit", kit, GeometryInstance3D.ShadowCastingSetting.On);
         Add("tents", tents, GeometryInstance3D.ShadowCastingSetting.On);
     }

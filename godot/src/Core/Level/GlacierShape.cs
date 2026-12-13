@@ -149,7 +149,8 @@ public sealed class GlacierShape : IPitchGround
     /// <param name="parts">The route's parts, by how far along the ground.</param>
     /// <param name="ice">The stretches of the ground, by how far along it, where the trail walks bare ice.</param>
     /// <param name="seed">The level's seed.</param>
-    public GlacierShape(Terrain terrain, Trail trail, IReadOnlyList<PartData> parts, IReadOnlyList<Stretch> ice, double seed)
+    /// <param name="walls">Makes the valley's walls in place of today's made-up ones (#319).</param>
+    public GlacierShape(Terrain terrain, Trail trail, IReadOnlyList<PartData> parts, IReadOnlyList<Stretch> ice, double seed, ValleyWallsMaker? walls = null)
     {
         _terrain = terrain;
         _trail = trail;
@@ -159,8 +160,9 @@ public sealed class GlacierShape : IPitchGround
         _span = terrain.Points.Count > 0 ? terrain.Points[^1].X : 0;
         _crampons = _parts.FirstOrDefault(part => part.Id == "moraine") is { Id: not null } moraine ? moraine.To : 0;
         var cwm = _parts.FirstOrDefault(part => part.Id == "western-cwm") is { Id: not null } top ? top.From : _span;
-        Valley = new Valley(_crampons, cwm, _span, seed);
         _surface = Smoothed();
+        var plan = new Valley(_crampons, cwm, _span, seed);
+        Valley = walls is null ? plan : plan.With(walls(plan, trail, cwm, _span, BaseAt));
         var bare = LineRows();
         _features = Found(bare);
         _breaks = Broke();
