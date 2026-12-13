@@ -1,0 +1,57 @@
+# Everest in Godot: the Stage 0 test (#393)
+
+Today's 3D Icefall, from Base Camp to past the big crevasse, drawn by Godot 4.8 (C#), to decide
+whether the game moves to Godot: it has to run at 60 frames a second on the test laptop (an Intel
+i5-1334U with its built-in graphics) at 1920×1080, each frame within 13 ms, and look better than
+today's game. The level isn't rebuilt here: its meshes are exported from today's game, so both
+engines draw the same place.
+
+## Running it
+
+CI (`.github/workflows/godot.yml`) builds it for Windows on every push that touches `godot/`; the
+run's artifact `everest-godot-windows` is the whole build. Unzip it anywhere, then:
+
+- **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
+  `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
+  `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
+- **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
+  screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
+  frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
+
+`src/Core/Options.cs` lists every option; they go after `--`. The renderer is Godot's own
+`--rendering-method mobile` (the default) or `forward_plus`, before the `--`.
+
+## How it's made
+
+- **The level** (`level/`): `tools/export-level.mjs` opens today's game in Chromium and writes its
+  meshes as glTF by kind (ground, seracs, mountains, kit, ropes, tents), the route's line every
+  quarter metre, and the light by the hour. `tools/capture-views.mjs` photographs today's game at
+  the benchmark's places and keeps its camera in `level/views.json`, so Godot looks from the same
+  eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
+- **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
+  laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
+  a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle.
+- **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
+  is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
+  trench of the climbers before you at the start, and each step of yours and Pemba's presses a
+  boot print where it lands (`BootPrint`). The ground shader looks down into each print, takes its
+  walls' slopes from the map and shades the floor under the wall on the sun's side.
+- **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
+  the sun casts shadows; at night the headlamp lights the way.
+- **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
+  hour, lets the picture settle, times every frame on the processor and the graphics card with
+  vsync off, and takes a picture.
+
+## Working on it
+
+`dotnet test tests` runs the C# tests (the pure parts in `src/Core`). Godot 4.8 mono imports the
+project with `godot --headless --path . --import`; `dotnet build Everest.csproj -warnaserror`
+builds it. Without a graphics card (a cloud container), lavapipe draws it:
+`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
+(a frame takes seconds, and the first shader compile minutes).
+
+Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
+tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
+and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
+`EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
+snow, blue: how much the ground lies back).

@@ -1,0 +1,98 @@
+name: Godot
+
+# The Godot test of moving the game (#393): the project in godot/ imported headless, its C# built
+# and tested, and exported for Windows, the build kept as the run's artifact. Runs where godot/
+# changes, on a task branch's pushes too: the rest of CI doesn't look at godot/.
+on:
+  push:
+    branches: [main, "claude/**", "feature/**"]
+    paths: ["godot/**", ".github/workflows/godot.yml"]
+  pull_request:
+    paths: ["godot/**", ".github/workflows/godot.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: godot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT: "4.8-stable"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: godot
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # The editor and the Windows template, checked against the release's own sums.
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}-mono-windows
+
+      - name: Fetch Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          mkdir -p ~/godot/download && cd ~/godot/download
+          editor="Godot_v${GODOT}_mono_linux_x86_64.zip"
+          templates="Godot_v${GODOT}_mono_export_templates.tpz"
+          curl -fsSL --retry 4 -O "$base/SHA512-SUMS.txt"
+          curl -fsSL --retry 4 -O "$base/$editor"
+          curl -fsSL --retry 4 -O "$base/$templates"
+          grep -E "  ($editor|$templates)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor" -d ~/godot
+          unzip -q -j "$templates" templates/version.txt templates/windows_release_x86_64.exe \
+            templates/windows_release_x86_64_console.exe -d ~/godot/templates
+          cd ~ && rm -rf ~/godot/download
+
+      - name: Install Godot
+        working-directory: .
+        run: |
+          editor=$(ls ~/godot/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64)
+          sudo ln -sf "$editor" /usr/local/bin/godot
+          version=$(cat ~/godot/templates/version.txt)
+          mkdir -p ~/.local/share/godot/export_templates
+          ln -sfn ~/godot/templates ~/.local/share/godot/export_templates/"$version"
+          godot --version
+
+      - name: Test the C#
+        run: dotnet test tests --nologo
+
+      - name: Import the project
+        run: godot --headless --path . --import
+
+      - name: Build the C#
+        run: dotnet build Everest.csproj --nologo -warnaserror
+
+      - name: Export for Windows
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows" build/windows/Everest.exe 2>&1 | tee export.log
+          if grep -q "ERROR" export.log; then exit 1; fi
+          test -f build/windows/Everest.exe
+          test -d build/windows/data_Everest_windows_x86_64
+          cp run-benchmark.bat build/windows/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: everest-godot-windows
+          path: godot/build/windows
+          retention-days: 14

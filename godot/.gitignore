@@ -1,0 +1,7 @@
+# What Godot and dotnet make: the import cache, the builds, and the benchmark's results.
+.godot/
+bin/
+obj/
+/build/
+/results/
+*.translation

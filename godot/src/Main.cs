@@ -1,0 +1,84 @@
+using System;
+using System.Text.Json;
+using Everest.Core;
+using Everest.Snow;
+using Everest.Timing;
+using Everest.Walking;
+using Everest.World;
+using Godot;
+
+namespace Everest;
+
+/// <summary>
+/// The Godot test of today's Icefall (#393): the level exported from the game, the snow pressed by
+/// boots, the sky and the light by the mountain's clock, the player's eyes on the route, and the
+/// built-in benchmark when it's asked for (`-- --benchmark`; Options lists the rest).
+/// </summary>
+public partial class Main : Node3D
+{
+    private SnowPrints _prints = null!;
+
+    public override void _Ready()
+    {
+        var options = Options.Parse(OS.GetCmdlineUserArgs());
+        var routeJson = FileAccess.GetFileAsString("res://level/route.json");
+        var route = Route.Parse(routeJson);
+        var light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
+        var trail = new TrailShape(Span(routeJson));
+
+        var started = Time.GetTicksMsec();
+        var map = new PrintMap(trail, -route.Points[0].Z - 3, -route.Points[^1].Z + 3);
+        Footfalls.Tread(map, route, walkers: 7, seed: 393);
+        _prints = new SnowPrints(map);
+        GD.Print($"Everest Godot test: the trail's trench trodden in {Time.GetTicksMsec() - started} ms, {map.Count} layers");
+
+        var level = new Level { Name = "Level" };
+        AddChild(level);
+        level.Build(_prints);
+        var daylight = new Daylight { Name = "Daylight" };
+        AddChild(daylight);
+        daylight.Build(light);
+        var walker = new Walker { Name = "Walker" };
+        AddChild(walker);
+        walker.Build(route, map);
+
+        var viewport = GetViewport();
+        // FSR needs Forward+; the Mobile renderer scales the 3D up as it is.
+        var renderer = RenderingServer.GetCurrentRenderingMethod();
+        viewport.Scaling3DMode = renderer == "forward_plus" ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+        viewport.Scaling3DScale = (float)options.Scale;
+        viewport.Msaa3D = Viewport.Msaa.Msaa2X;
+        // The whole screen to itself, at the screen's own size, as a game runs and as it's timed.
+        DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed);
+
+        GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {renderer}, {level.Meshes} meshes");
+        if (options.Benchmark)
+        {
+            var benchmark = new Benchmark { Name = "Benchmark" };
+            benchmark.Build(options, route, walker, daylight);
+            AddChild(benchmark);
+        }
+        else
+        {
+            daylight.SetHour(options.Hour);
+            walker.Lamp.Visible = daylight.Dark;
+            walker.Teleport(route.DistanceAt(options.Along));
+            var hud = new WalkHud { Name = "Hud" };
+            AddChild(hud);
+            hud.Build(daylight, walker);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        _prints.Upload();
+    }
+
+    /// <summary>How far the route runs across the physics' plane, from the route's file; the
+    /// Icefall's if the file doesn't say.</summary>
+    private static double Span(string routeJson)
+    {
+        using var document = JsonDocument.Parse(routeJson);
+        return document.RootElement.TryGetProperty("span", out var span) ? span.GetDouble() : 281.0;
+    }
+}
