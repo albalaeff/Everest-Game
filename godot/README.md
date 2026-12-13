@@ -61,6 +61,16 @@ kept 14 days.
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
   boot print where it lands (`BootPrint`). The ground shader looks down into each print, takes its
   walls' slopes from the map and shades the floor under the wall on the sun's side.
+- **The climbers** (#403, `src/Climbers/`, `src/Core/Climbers/`): Pemba ahead of you and your own
+  body under your eyes, sculpted at load as today's game sculpts them (`ClimberBody`, checked
+  against it by `tools/climber-fixtures.ts`), in today's real gear, jacket, trousers and heads
+  (`climbers/`), and bent by their bones in their own shaders (`shaders/skin.gdshaderinc`,
+  `figure`, `garment`, `face`). They walk on their prints as a body does (`Walking`): heel down,
+  rolled onto the sole and off the toe, the hips over the boot that stands, the arms swinging with
+  the other leg; over the ladders and up the faces of ice as today's game has them (`OnRoute`).
+  Pemba walks at his own pace a little short of 7 m ahead of you, eases in and out of his walk,
+  stops on one boot with the other beside it, and looks back for you when you fall behind
+  (`Leading`).
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
@@ -78,6 +88,6 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
-and the prints off; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
+and the prints off, and `climbers=0` leaves the climbers out, to see what they cost; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back).
