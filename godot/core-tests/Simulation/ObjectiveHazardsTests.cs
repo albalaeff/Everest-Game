@@ -57,9 +57,9 @@ internal static class Exposed
 }
 
 /// <summary>An expedition of the clock and the hazards alone, on ground a test moves its climbers on.</summary>
-internal sealed class HazardRun
+internal sealed class HazardExposure
 {
-    public HazardRun(TestGround ground, string time, HazardStart start, HazardSettings? settings = null, double seed = 1)
+    public HazardExposure(TestGround ground, string time, HazardStart start, HazardSettings? settings = null, double seed = 1)
     {
         Ground = ground;
         Hazards = new ObjectiveHazards(settings ?? Settings, Clock, ground);
@@ -74,7 +74,7 @@ internal sealed class HazardRun
 
     public Expedition Expedition { get; }
 
-    public HazardRun Play(int steps)
+    public HazardExposure Play(int steps)
     {
         for (var step = 0; step < steps; step += 1)
         {
@@ -89,9 +89,9 @@ public class ObjectiveHazardsTests
     [Fact]
     public void FeelsTheSunsWarmthOnTheIceAtTheClocksHourInItsWeather()
     {
-        var night = new HazardRun(new TestGround(("first", 10), ("second", 40)), "04:00", Under(Serac));
-        var noon = new HazardRun(new TestGround(("first", 10), ("second", 40)), "14:00", Under(Serac));
-        var cloudy = new HazardRun(
+        var night = new HazardExposure(new TestGround(("first", 10), ("second", 40)), "04:00", Under(Serac));
+        var noon = new HazardExposure(new TestGround(("first", 10), ("second", 40)), "14:00", Under(Serac));
+        var cloudy = new HazardExposure(
             new TestGround(("first", 10), ("second", 40)),
             "14:00",
             Under(Serac, HazardWeather.Cloud));
@@ -104,7 +104,7 @@ public class ObjectiveHazardsTests
     [Fact]
     public void DrawsNothingWhileNobodyIsUnderAHazardSoTheRestOfTheGameDrawsAsBefore()
     {
-        var away = new HazardRun(new TestGround(("first", 10), ("second", 40)), "14:00", Under(Serac));
+        var away = new HazardExposure(new TestGround(("first", 10), ("second", 40)), "14:00", Under(Serac));
         var clockOnly = new MountainClock(Compression);
         var without = Expedition.Start(ScenarioOf(1, "14:00", Under(Serac)), [clockOnly]);
 
@@ -122,8 +122,8 @@ public class ObjectiveHazardsTests
     public void StrikesAClimberUnderASeracInTheAfternoonSunFarMoreOftenThanBeforeDawn()
     {
         static TestGround Ground() => new(("first", 25), ("second", 0));
-        var dawn = new HazardRun(Ground(), "04:00", Under(Serac)).Play(2000);
-        var afternoon = new HazardRun(Ground(), "14:00", Under(Serac)).Play(2000);
+        var dawn = new HazardExposure(Ground(), "04:00", Under(Serac)).Play(2000);
+        var afternoon = new HazardExposure(Ground(), "14:00", Under(Serac)).Play(2000);
 
         Assert.True(dawn.Hazards.Strikes.Count > 5);
         Assert.True(afternoon.Hazards.Strikes.Count > 3 * dawn.Hazards.Strikes.Count);
@@ -133,8 +133,8 @@ public class ObjectiveHazardsTests
     public void BringsDownMoreAvalanchesInSnowThanOnAClearNight()
     {
         static TestGround Ground() => new(("first", 60), ("second", 0));
-        var clear = new HazardRun(Ground(), "02:00", Under(Slope)).Play(2000);
-        var snow = new HazardRun(Ground(), "02:00", Under(Slope, HazardWeather.Snow)).Play(2000);
+        var clear = new HazardExposure(Ground(), "02:00", Under(Slope)).Play(2000);
+        var snow = new HazardExposure(Ground(), "02:00", Under(Slope, HazardWeather.Snow)).Play(2000);
 
         Assert.True(clear.Hazards.Strikes.Count > 5);
         Assert.True(snow.Hazards.Strikes.Count > 2 * clear.Hazards.Strikes.Count);
@@ -145,7 +145,7 @@ public class ObjectiveHazardsTests
     {
         var ground = new TestGround(("first", 22), ("second", 30));
         var start = new HazardStart(HazardWeather.Clear, [Serac, Slope]);
-        var exposure = new HazardRun(ground, "14:00", start, Certain);
+        var exposure = new HazardExposure(ground, "14:00", start, Certain);
 
         exposure.Play(1);
 
@@ -160,7 +160,7 @@ public class ObjectiveHazardsTests
     {
         var ground = new TestGround(("first", 22), ("second", 25));
         ground.Clip("second");
-        var exposure = new HazardRun(ground, "14:00", Under(Serac), Deadly);
+        var exposure = new HazardExposure(ground, "14:00", Under(Serac), Deadly);
 
         exposure.Play(1);
 
@@ -176,7 +176,7 @@ public class ObjectiveHazardsTests
     {
         var halfDeadly = With(Certain, HazardKind.Serac, Certain.Kinds[HazardKind.Serac] with { Deadly = 0.5 });
         var ground = new TestGround(("first", 25), ("second", 0));
-        new HazardRun(ground, "04:00", Under(Serac), halfDeadly).Play(400);
+        new HazardExposure(ground, "04:00", Under(Serac), halfDeadly).Play(400);
 
         Assert.Equal(400, ground.Kills.Count + ground.Knocks.Count);
         Assert.True(ground.Kills.Count > 150);
@@ -188,7 +188,7 @@ public class ObjectiveHazardsTests
     {
         var falling = With(Warned, HazardKind.Serac, Warned.Kinds[HazardKind.Serac] with { Fall = 1 });
         var ground = new TestGround(("first", 25), ("second", 0));
-        var exposure = new HazardRun(ground, "14:00", Under(Serac), falling);
+        var exposure = new HazardExposure(ground, "14:00", Under(Serac), falling);
 
         exposure.Play(1);
         var warned = exposure.Hazards.Warnings;
@@ -208,7 +208,7 @@ public class ObjectiveHazardsTests
     public void WarnsBeforeASeracComesDownAndSparesWhoeverGetsClearInTime()
     {
         var ground = new TestGround(("first", 22), ("second", 28));
-        var exposure = new HazardRun(ground, "14:00", Under(Serac), Warned);
+        var exposure = new HazardExposure(ground, "14:00", Under(Serac), Warned);
 
         exposure.Play(1);
         var (warnings, at) = (exposure.Hazards.Warnings, exposure.Hazards.WarningAt(25));
@@ -233,7 +233,7 @@ public class ObjectiveHazardsTests
     public void ComesDownAfterItsWarningEvenOnceEveryoneIsClearANearMissKept()
     {
         var ground = new TestGround(("first", 22), ("second", 0));
-        var exposure = new HazardRun(ground, "14:00", Under(Serac), Warned);
+        var exposure = new HazardExposure(ground, "14:00", Under(Serac), Warned);
 
         exposure.Play(1);
         ground.Put("first", 10);
@@ -252,7 +252,7 @@ public class ObjectiveHazardsTests
         var bridge = new HazardZone("bridge", HazardKind.Crevasse, 20, 30);
         var settings = With(Settings, HazardKind.Crevasse, Certain.Kinds[HazardKind.Serac]);
         var ground = new TestGround(("first", 25), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Under(bridge), settings);
+        var exposure = new HazardExposure(ground, "04:00", Under(bridge), settings);
 
         exposure.Play(1);
 
@@ -265,8 +265,8 @@ public class ObjectiveHazardsTests
     {
         static TestGround Ground() => new(("first", 25), ("second", 60));
         var start = new HazardStart(HazardWeather.Snow, [Serac, Slope]);
-        var unbroken = new HazardRun(Ground(), "13:00", start).Play(1200);
-        var broken = new HazardRun(Ground(), "13:00", start).Play(600);
+        var unbroken = new HazardExposure(Ground(), "13:00", start).Play(1200);
+        var broken = new HazardExposure(Ground(), "13:00", start).Play(600);
         var clock = new MountainClock(Compression);
         var resumedGround = Ground();
         var hazards = new ObjectiveHazards(Settings, clock, resumedGround);
@@ -285,7 +285,7 @@ public class ObjectiveHazardsTests
     [Fact]
     public void KeepsTheWeatherTheScenarioSetsAndItsZones()
     {
-        var exposure = new HazardRun(new TestGround(), "04:00", Under(Slope, HazardWeather.Wind));
+        var exposure = new HazardExposure(new TestGround(), "04:00", Under(Slope, HazardWeather.Wind));
 
         Assert.Equal(HazardWeather.Wind, exposure.Hazards.Weather);
         Assert.Equal([Slope], exposure.Hazards.Zones);
@@ -321,7 +321,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     {
         var falling = With(Settings, HazardKind.Serac, Settings.Kinds[HazardKind.Serac] with { Fall = 0.5 });
         var ground = new TestGround(("first", 37.5), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Staged(), falling);
+        var exposure = new HazardExposure(ground, "04:00", Staged(), falling);
 
         exposure.Play(1);
         var cracking = exposure.Hazards.Warnings;
@@ -336,7 +336,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void CracksAsTheFirstClimberComesWithinItsLeadAndComesDownOnItsStretchWhenTheCrackRunsOut()
     {
         var ground = new TestGround(("first", 30), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Staged());
+        var exposure = new HazardExposure(ground, "04:00", Staged());
 
         exposure.Play(5);
         var quiet = exposure.Hazards.Warnings;
@@ -359,7 +359,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void CracksOnlyAsOneOfTheClimbersItsStagedForComesNearWhenItNamesThem()
     {
         var ground = new TestGround(("first", 38), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Staged() with { Events = [Collapse with { Trainees = ["second"] }] });
+        var exposure = new HazardExposure(ground, "04:00", Staged() with { Events = [Collapse with { Trainees = ["second"] }] });
 
         exposure.Play(3);
         var ahead = exposure.Hazards.Warnings;
@@ -376,7 +376,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void SparesAClimberWhoStopsShortOfItOrBacksOffAndComesDownAllTheSame()
     {
         var ground = new TestGround(("first", 38), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Staged());
+        var exposure = new HazardExposure(ground, "04:00", Staged());
 
         exposure.Play(1);
         ground.Put("first", 35);
@@ -392,7 +392,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void GoesOnceAClimberComingBackPastItLaterSetsNothingOff()
     {
         var ground = new TestGround(("first", 38), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Staged());
+        var exposure = new HazardExposure(ground, "04:00", Staged());
 
         exposure.Play(20);
         ground.Put("first", 44);
@@ -406,10 +406,10 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void DrawsNothingToGoTheZonesChancesComeOutAsTheyWouldWithoutIt()
     {
         static TestGround Ground() => new(("first", 25), ("second", 39));
-        var without = new HazardRun(Ground(), "13:00", Under(Serac)).Play(400);
-        var withIt = new HazardRun(Ground(), "13:00", Staged([Serac])).Play(400);
+        var without = new HazardExposure(Ground(), "13:00", Under(Serac)).Play(400);
+        var withIt = new HazardExposure(Ground(), "13:00", Staged([Serac])).Play(400);
 
-        static IReadOnlyList<Strike> Zones(HazardRun exposure) =>
+        static IReadOnlyList<Strike> Zones(HazardExposure exposure) =>
             [.. exposure.Hazards.Strikes.Where(strike => strike.Zone == "serac")];
         Expect.SameJson(Zones(without), Zones(withIt));
         Assert.Contains(withIt.Hazards.Strikes, strike => strike.Zone == "collapse");
@@ -419,8 +419,8 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     public void GoesOnFromASaveAsItWouldHaveItsCrackAndItsStrikeKept()
     {
         static TestGround Ground() => new(("first", 38), ("second", 0));
-        var unbroken = new HazardRun(Ground(), "04:00", Staged()).Play(30);
-        var broken = new HazardRun(Ground(), "04:00", Staged()).Play(5);
+        var unbroken = new HazardExposure(Ground(), "04:00", Staged()).Play(30);
+        var broken = new HazardExposure(Ground(), "04:00", Staged()).Play(5);
         var clock = new MountainClock(Compression);
         var hazards = new ObjectiveHazards(Settings, clock, Ground());
         var resumed = Expedition.Resume(broken.Expedition.Save(), [clock, hazards]);
@@ -436,7 +436,7 @@ public class ObjectiveHazardsACollapseStagedForTrainingTests
     [Fact]
     public void GoesOnFromASaveOfABuildBeforeTrainingEventsWithNone()
     {
-        var exposure = new HazardRun(new TestGround(("first", 38)), "04:00", Under(Serac));
+        var exposure = new HazardExposure(new TestGround(("first", 38)), "04:00", Under(Serac));
         var save = exposure.Expedition.Save();
 
         Assert.False(save.Rules[ObjectiveHazards.RuleName].TryGetProperty("events", out _));
@@ -468,7 +468,7 @@ public class ObjectiveHazardsStagedBetweenStepsByTheGodModeTests
     public void StagesACollapseAsAScenarioDoesItCracksWithAClimberOnItAndComesDownOnItsStretch()
     {
         var ground = new TestGround(("first", 40), ("second", 0));
-        var exposure = new HazardRun(ground, "04:00", Under(Slope));
+        var exposure = new HazardExposure(ground, "04:00", Under(Slope));
         exposure.Play(3);
 
         exposure.Hazards.StageEvent(OverThem);
@@ -489,7 +489,7 @@ public class ObjectiveHazardsStagedBetweenStepsByTheGodModeTests
     public void KeepsTheSeedsEventsBesideItAndTakesThePlaceOfOneOfTheSameStretchsId()
     {
         var seeds = new HazardEvent("serac-collapse", HazardKind.Serac, 80, 88, Lead: 3);
-        var exposure = new HazardRun(new TestGround(("first", 0)), "04:00", Under(Slope) with { Events = [seeds] });
+        var exposure = new HazardExposure(new TestGround(("first", 0)), "04:00", Under(Slope) with { Events = [seeds] });
 
         exposure.Hazards.StageEvent(OverThem);
         exposure.Hazards.StageEvent(OverThem with { From = 60, To = 64 });
@@ -500,7 +500,7 @@ public class ObjectiveHazardsStagedBetweenStepsByTheGodModeTests
     [Fact]
     public void ChangesTheWeatherBetweenStepsAndASaveKeepsIt()
     {
-        var exposure = new HazardRun(new TestGround(("first", 0)), "04:00", Under(Slope));
+        var exposure = new HazardExposure(new TestGround(("first", 0)), "04:00", Under(Slope));
 
         exposure.Hazards.ChangeWeather(HazardWeather.Snow);
 
@@ -511,7 +511,7 @@ public class ObjectiveHazardsStagedBetweenStepsByTheGodModeTests
     [Fact]
     public void RefusesAnEventThatIsNotAStretchAndAWeatherItDoesNotKnow()
     {
-        var exposure = new HazardRun(new TestGround(("first", 0)), "04:00", Under(Slope));
+        var exposure = new HazardExposure(new TestGround(("first", 0)), "04:00", Under(Slope));
 
         Expect.Throws<ArgumentException>(
             () => exposure.Hazards.StageEvent(OverThem with { From = 42, To = 38 }),
@@ -556,7 +556,7 @@ public class ObjectiveHazardsAsTodaysGameTests
         // The serac goes on the first step and the collapse cracks under the first climber: each
         // cracks for ten steps and falls for ten, killing the first climber, off the rope, and
         // knocking the second, on it; the serac goes again on the next step.
-        var exposure = new HazardRun(ground, "04:00", start, settings).Play(25);
+        var exposure = new HazardExposure(ground, "04:00", start, settings).Play(25);
 
         Assert.Equal(
             OneLine("""
@@ -582,7 +582,7 @@ public class ObjectiveHazardsAsTodaysGameTests
     public void StrikesOnTheSameStepsAsTodaysGameForTheSameSeed()
     {
         var start = new HazardStart(HazardWeather.Snow, [Serac, Slope]);
-        var exposure = new HazardRun(new TestGround(("first", 25), ("second", 60)), "13:00", start).Play(1200);
+        var exposure = new HazardExposure(new TestGround(("first", 25), ("second", 60)), "13:00", start).Play(1200);
 
         Assert.Equal(
             [

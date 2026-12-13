@@ -408,22 +408,8 @@ public sealed partial class Screens : CanvasLayer
                 _walker.Camera.MakeCurrent();
                 GetTree().Paused = true;
                 SetHud(false);
-                Callable.From(async () =>
-                {
-                    // The climb drawn for a while first, so the sky has settled in the held picture.
-                    for (var frame = 0; frame < 10; frame++)
-                    {
-                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    }
-                    _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.01);
-                    GetViewport().Disable3D = true;
-                    _veil.Visible = true;
-                    Push(new PauseScreen());
-                    if (open == "pause-settings")
-                    {
-                        Push(new SettingsScreen());
-                    }
-                }).CallDeferred();
+                // An Action, not a Func<Task>: Godot can't hand a Task back as a Variant.
+                Callable.From(() => HoldClimb(open == "pause-settings")).CallDeferred();
                 break;
             case "climb":
                 _daylight.SetHour(_climbHour);
@@ -444,6 +430,24 @@ public sealed partial class Screens : CanvasLayer
                     Push(new SettingsScreen());
                 }
                 break;
+        }
+    }
+
+    /// <summary>For <see cref="Stage"/>: the climb drawn for a while first, so the sky has settled
+    /// in the held picture, then the pause over it.</summary>
+    private async void HoldClimb(bool settings)
+    {
+        for (var frame = 0; frame < 10; frame++)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.01);
+        GetViewport().Disable3D = true;
+        _veil.Visible = true;
+        Push(new PauseScreen());
+        if (settings)
+        {
+            Push(new SettingsScreen());
         }
     }
 
