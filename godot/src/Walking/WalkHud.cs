@@ -1,4 +1,10 @@
-using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Everest.Content;
+using Everest.Core;
+using Everest.Interface;
+using Everest.Physics;
 using Everest.Simulation;
 using Everest.World;
 using Godot;
@@ -6,32 +12,98 @@ using Godot;
 namespace Everest.Walking;
 
 /// <summary>
-/// The walk's few words on the screen (#393): the keys, and the mountain's clock, which the
-/// square brackets turn back and on by half an hour; keys 1 to 5 turn the weather (#450) to clear,
-/// cloud, snow, wind or storm. Not drawn in the benchmark, whose pictures are of the place alone.
+/// The walk's own screen (#393, #406): the climb's screen (<see cref="ClimbHud"/>) with what the
+/// walk knows, the mountain's clock and the altimeter's reading where the climber stands, and the
+/// walk's keys, shown at first and on F1, gone after a while so the mountain has the screen. The
+/// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
+/// to clear, cloud, snow, wind or storm. Not drawn in the benchmark, whose pictures are of the
+/// place alone.
 /// </summary>
 public sealed partial class WalkHud : CanvasLayer
 {
+    /// <summary>How long the walk's keys stay up once shown, in seconds.</summary>
+    private const double KeysFor = 14;
+
     private Daylight _daylight = null!;
     private Walker _walker = null!;
-    private readonly Label _label = new()
+    private Route? _route;
+    private Terrain? _terrain;
+    private SectionScale? _scale;
+    private double _keysLeft = KeysFor;
+    private bool _keysShown = true;
+    private IReadOnlyList<KeyPrompt> _now = [];
+
+    /// <summary>The climb's screen it draws.</summary>
+    public ClimbHud Hud { get; } = new() { Name = "Climb" };
+
+    /// <summary>The keys to press now, on the rope's orange, over the walk's.</summary>
+    public IReadOnlyList<KeyPrompt> Now
     {
-        Position = new Vector2(24, 18),
-        LabelSettings = new LabelSettings { FontSize = 20, OutlineSize = 6, OutlineColor = new Color(0, 0, 0, 0.7f) },
-    };
+        get => _now;
+        set
+        {
+            _now = value;
+            Tell();
+        }
+    }
+
+    /// <summary>The sun on the ice, for the line under the instruments, if it's known.</summary>
+    public SunOnIce? Sun { get; set; }
+
+    /// <summary>The oxygen's flow and bottle, once the mask is on.</summary>
+    public OxygenReading? Oxygen { get; set; }
 
     public void Build(Daylight daylight, Walker walker)
     {
         _daylight = daylight;
         _walker = walker;
-        AddChild(_label);
+        AddChild(Hud);
+        // The altimeter reads as today's game's does (`SectionScale`): by the Icefall's ground, which
+        // the route's points are measured along, and the camps' altitudes from the knowledge base.
+        _route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
+        using var icefall = JsonDocument.Parse(ContentFiles.Text("route/icefall.json"));
+        var ground = icefall.RootElement.GetProperty("layout").GetProperty("terrain");
+        _terrain = new Terrain([.. ground.EnumerateArray().Select(point => new Pair(point[0].GetDouble(), point[1].GetDouble()))]);
+        var knowledge = new KnowledgeBase(KnowledgeFiles.All);
+        _scale = new SectionScale(_terrain, new SectionAltitude(knowledge.Number("route.base-camp-altitude"), knowledge.Number("route.camp-1-altitude")));
         Tell();
+    }
+
+    /// <summary>Shows the walk's keys again for a while, or hides them.</summary>
+    public void ShowKeys(bool shown)
+    {
+        _keysShown = shown;
+        _keysLeft = KeysFor;
+        Tell();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_route is null || _terrain is null || _scale is null)
+        {
+            return;
+        }
+        var altitude = _scale.AltitudeAt(_terrain.Point(_route.At(_walker.Distance).Along));
+        Hud.Read(new HudReadings(_daylight.Hour, altitude, Oxygen, Sun));
+        if (_keysShown)
+        {
+            _keysLeft -= delta;
+            if (_keysLeft <= 0)
+            {
+                ShowKeys(false);
+            }
+        }
     }
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is not InputEventKey { Pressed: true } key)
+        if (input is not InputEventKey { Pressed: true, Echo: false } key)
         {
+            return;
+        }
+        if (key.Keycode == Key.F1)
+        {
+            ShowKeys(!_keysShown);
             return;
         }
         HazardWeather? weather = key.Keycode switch
@@ -45,10 +117,7 @@ public sealed partial class WalkHud : CanvasLayer
         };
         if (weather is { } next)
         {
-            if (!key.Echo)
-            {
-                _daylight.TurnTo(next);
-            }
+            _daylight.TurnTo(next);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -64,12 +133,32 @@ public sealed partial class WalkHud : CanvasLayer
         }
         _daylight.SetHour(((_daylight.Hour + turn) % 24 + 24) % 24);
         _walker.Lamp.Visible = _daylight.Dark;
-        Tell();
     }
 
+    /// <summary>The keys along the bottom: those to press now, the walk's while they're up, or the
+    /// one that brings them back.</summary>
     private void Tell()
     {
-        var minutes = (int)Math.Round(_daylight.Hour * 60) % (24 * 60);
-        _label.Text = $"{minutes / 60:00}:{minutes % 60:00}    W / S walk, Shift faster    click, then the mouse to look    [ ] the clock    Esc the menu";
+        var hud = Hud.Words.Hud;
+        IReadOnlyList<KeyPrompt> standing = _keysShown
+            ?
+            [
+                new("W  S", hud.Say("key.walk")),
+                new("Shift", hud.Say("key.faster")),
+                new(hud.Say("key.mouse"), hud.Say("key.look")),
+                new("[  ]", hud.Say("key.clock")),
+                new("1–5", hud.Say("key.weather")),
+                new("M", hud.Say("key.sound")),
+                new("Esc", hud.Say("key.menu")),
+            ]
+            : [new("F1", hud.Say("key.keys"))];
+        Hud.Keys(_now, standing);
+    }
+
+    /// <summary>Says the walk's keys in the climb screen's language again, once it changes.</summary>
+    public void Speak(Words words)
+    {
+        Hud.Speak(words);
+        Tell();
     }
 }

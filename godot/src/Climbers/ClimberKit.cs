@@ -8,9 +8,10 @@ namespace Everest.Climbers;
 /// <summary>
 /// What every climber's figure is made from (#403), loaded once: the real gear (the helmets, the
 /// goggles, the crampons, the boots, the axe and the pack), the real jacket and trousers, the real
-/// heads, all from today's game's files (<c>climbers/</c>); the cloth's scanned fabrics and its
-/// baked pattern of creases and wear; and the garments' and the faces' maps. The figures' own meshes
-/// are sculpted from these off the main thread (<see cref="Sculpted"/>): a second or so.
+/// heads and the scanned hand in its liner glove, all from today's game's files (<c>climbers/</c>);
+/// the cloth's scanned fabrics and its baked pattern of creases and wear; and the garments', the
+/// faces' and the glove's maps. The figures' own meshes are sculpted from these off the main thread
+/// (<see cref="Sculpted"/>): a second or so; the player's own hands too (<see cref="OwnHands"/>).
 /// </summary>
 internal sealed class ClimberKit
 {
@@ -36,6 +37,13 @@ internal sealed class ClimberKit
 
     public Texture2D TrouserRelief { get; private set; } = null!;
 
+    /// <summary>The scanned hand in its liner glove, and its glove's colour and relief.</summary>
+    public HandScan Hand { get; private set; } = null!;
+
+    public Texture2D GloveColour { get; private set; } = null!;
+
+    public Texture2D GloveRelief { get; private set; } = null!;
+
     /// <summary>The files read and the textures loaded, on the main thread.</summary>
     public static ClimberKit Load()
     {
@@ -52,6 +60,9 @@ internal sealed class ClimberKit
         kit.JacketRelief = GD.Load<Texture2D>("res://climbers/garments/jacket-normal.jpg");
         kit.TrouserColour = GD.Load<Texture2D>("res://climbers/garments/trousers-colour.jpg");
         kit.TrouserRelief = GD.Load<Texture2D>("res://climbers/garments/trousers-normal.jpg");
+        kit.Hand = HandScan.Read(FileAccess.GetFileAsBytes("res://climbers/hands/hand.glb"));
+        kit.GloveColour = GD.Load<Texture2D>("res://climbers/hands/glove-colour.jpg");
+        kit.GloveRelief = GD.Load<Texture2D>("res://climbers/hands/glove-normal.jpg");
         return kit;
     }
 
@@ -71,4 +82,8 @@ internal sealed class ClimberKit
         var near = body.Build(Detail.Near, own);
         return (near, own ? null : body.Build(Detail.Far));
     });
+
+    /// <summary>The player's own hands, open and closed round a rung, made off the main thread:
+    /// each finger closed bone by bone against what it holds, a few tenths of a second.</summary>
+    public Task<OwnHands> OwnHands() => Task.Run(() => new OwnHands(Hand));
 }

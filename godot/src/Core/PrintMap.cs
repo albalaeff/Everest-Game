@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Level;
 
 namespace Everest.Core;
 
 /// <summary>
 /// The snow's prints along the trail (#393): how deep each point of the snow has been pressed down,
-/// a byte for each centimetre square, on a map that follows the trail (<see cref="TrailShape"/>):
+/// a byte for each centimetre square, on a map that follows the trail (<see cref="Trail"/>):
 /// <see cref="Reach"/> metres to each side of its centre, in layers <see cref="LayerLength"/> metres
 /// up the valley, as the ground's shader reads them (a texture array, one layer each). A boot's
 /// print is pressed into whatever snow is there, so a print in a print goes deeper, and the trench
@@ -31,7 +32,7 @@ public sealed class PrintMap
     /// <param name="trail">How the trail winds.</param>
     /// <param name="from">How far up the valley the map starts, in metres.</param>
     /// <param name="to">How far up the valley it reaches.</param>
-    public PrintMap(TrailShape trail, double from, double to)
+    public PrintMap(Trail trail, double from, double to)
     {
         Trail = trail;
         From = Math.Floor(from / LayerLength) * LayerLength;
@@ -44,7 +45,7 @@ public sealed class PrintMap
         _changed = new bool[Count];
     }
 
-    public TrailShape Trail { get; }
+    public Trail Trail { get; }
 
     /// <summary>How far up the valley the first layer starts, in metres.</summary>
     public double From { get; }
