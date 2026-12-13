@@ -213,7 +213,7 @@ public class WalkEarsTests
     public void ReadsTheAltimeterAsThePhysicsDoes()
     {
         Assert.Equal(WalkEars.BaseCampAltitude, WalkEars.Altitude(Icefall.At(0)), 6);
-        var far = Icefall.At(Icefall.Length);
-        Assert.InRange(WalkEars.Altitude(far), 5600, 5800);
+        // The route's line runs to Camp 1 (#451).
+        Assert.Equal(WalkEars.CampOneAltitude, WalkEars.Altitude(Icefall.At(Icefall.Length)), 6);
     }
 }
