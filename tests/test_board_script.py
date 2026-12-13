@@ -11,6 +11,7 @@ import pytest
 from scripts.board import (
     Board,
     Card,
+    Estimates,
     Graph,
     Iteration,
     IterationPlan,
@@ -672,6 +673,33 @@ def test_a_card_s_estimate_is_the_one_in_its_title(title: str, estimate: float |
     assert a_card(title=title).estimated() == estimate
 
 
+def test_a_stage_and_its_parts_count_each_dollar_once() -> None:
+    cards = [
+        Card.from_graph(raw)
+        for raw in (
+            card(397, title="[~$2000] Move the game to Godot"),
+            card(399, parent=397, title="[~$400] Stage 1: the core"),
+            card(400, parent=397, title="[~$800] Stage 2: the Icefall"),
+            card(408, parent=399, title="[~$50] Stage 1: ground"),
+            card(405, parent=400, state="CLOSED", title="[~$30] The Windows build"),  # done
+            card(317, parent=400, state="CLOSED", reason="DUPLICATE", title="[~$90] Snow"),
+            card(315, parent=400, title="Hazards seen"),  # no estimate of its own
+            card(413, parent=399, title="[~$500] More than the stage was"),
+        )
+    ]
+    estimates = Estimates.of(card for card in cards if card is not None)
+
+    assert estimates.own == {
+        397: 800.0,  # 2,000, less its stages' 400 and 800
+        399: 0.0,  # its parts were estimated at more than it: none left of its own
+        400: 770.0,  # less the done Windows build's 30; the duplicate was nobody's work
+        408: 50.0,
+        405: 30.0,
+        317: 90.0,
+        413: 500.0,
+    }
+
+
 # --- the board, as the workflow runs it -----------------------------------------------------
 
 
@@ -930,6 +958,7 @@ def test_the_board_follows_the_plan_for_today_s_game() -> None:
     assert fake.status(398) == "In progress" and fake.status(500) == "Ready"
     assert fake.status(400) == "Backlog"  # its iteration hasn't begun
     assert fake.estimate(398) == 100 and fake.estimate(408) == 50 and fake.estimate(500) is None
+    assert fake.estimate(399) == 350  # its part #408 is counted on its own card
     assert fake.readme.startswith("**Everest: Simulator-Trainer.**\n\n**Now: Iteration 4, Godot")
     assert (
         fake.short

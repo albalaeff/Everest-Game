@@ -407,7 +407,7 @@ Every issue is a card on the [project board](https://github.com/users/albalaeff/
 - **An iteration ends:** its open cards move into the next one, and its postponed ones go back to the backlog, so cards nobody works on don't pile up in each iteration in turn.
 - **An iteration done early:** once every card of the current iteration is closed, it ends the day before, the next starts that day, and the ones after move up with it, so *Current* and *Next* switch within minutes (#120). An iteration lasts at least a day, and one with no cards ends by its date.
 - **Iterations ahead:** as many as the plan has, and two always ahead of today, two weeks each.
-- **Estimates:** a card's *Estimate* is the one in its issue's title, `[~$40]`, so a view can sum an iteration's.
+- **Estimates:** a card's *Estimate* is the one in its issue's title, `[~$40]`, less what its sub-issues' titles estimate, so a stage and its parts count each dollar once and a view can sum an iteration's.
 - **Status follows the issue:**
 
   | Issue | Status |

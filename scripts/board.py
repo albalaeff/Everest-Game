@@ -321,6 +321,34 @@ class Card:
         return float(found.group(1).replace(",", "")) if found else None
 
 
+@dataclass(frozen=True, slots=True)
+class Estimates:
+    """What each card counts for on the board (#421): its title's estimate, less its
+    sub-issues' own, so a stage and its parts count each dollar once, in an iteration's sum as
+    in a view's. A part closed as not planned or as a duplicate was nobody's work: it takes
+    nothing off; one estimated at more than its parent leaves the parent none of its own."""
+
+    own: Mapping[int, float]  # an issue's number: its dollars, beyond its sub-issues'
+
+    @classmethod
+    def of(cls, cards: Iterable[Card]) -> Estimates:
+        cards = list(cards)
+        parts: dict[int, float] = {}
+        for card in cards:
+            value = card.estimated()
+            if card.parent is not None and value is not None and (card.open or card.completed):
+                parts[card.parent] = parts.get(card.parent, 0.0) + value
+        own = {
+            card.number: max(0.0, value - parts.get(card.number, 0.0))
+            for card in cards
+            if (value := card.estimated()) is not None
+        }
+        return cls(own)
+
+    def of_card(self, card: Card) -> float | None:
+        return self.own.get(card.number)
+
+
 class Placement:
     """Where each card belongs on `day` (#421): an iteration, or None, the backlog.
 
@@ -385,17 +413,22 @@ class Progress:
     goal: str | None
     done: int
     total: int
-    estimate: float  # in dollars, of the issues whose titles have one
+    estimate: float  # in dollars, of its issues' own estimates (Estimates)
 
     @classmethod
     def of(
-        cls, plan: Plan, its: IterationPlan, cards: Sequence[Card], placement: Placement
+        cls,
+        plan: Plan,
+        its: IterationPlan,
+        cards: Sequence[Card],
+        placement: Placement,
+        estimates: Estimates,
     ) -> tuple[Progress, ...]:
         rows = []
         for n, it in enumerate(its.iterations, start=1):
             held = [card for card in cards if placement.of(card) == it]
             done = sum(not card.open for card in held)
-            estimate = sum(card.estimated() or 0 for card in held)
+            estimate = sum(estimates.of_card(card) or 0 for card in held)
             rows.append(cls(n, it, plan.goal(n) or it.goal(), done, len(held), estimate))
         return tuple(rows)
 
@@ -619,7 +652,8 @@ class Board:
             said.append(f"Iterations added: {', '.join(it.title for it in added)}")
         its = self._done_early(its, cards, day, said)
         placement = Placement(self._plan, its, day, cards)
-        rows = Progress.of(self._plan, its, cards, placement)
+        estimates = Estimates.of(cards)
+        rows = Progress.of(self._plan, its, cards, placement, estimates)
         named = its.named([row.title() for row in rows])
         said.extend(
             f"{new.title} (was {old.title})"
@@ -643,7 +677,7 @@ class Board:
         now = its.current(day)
         readme = Readme(self._plan.about, rows, its.number(now) if now else None, self._repo)
         self._describe(project, readme, said, dry_run)
-        self._estimate(project, cards, said, dry_run)
+        self._estimate(project, cards, estimates, said, dry_run)
         return said
 
     def _done_early(
@@ -706,14 +740,19 @@ class Board:
             self._graph.ask(self.DESCRIBE, project=project.id, readme=text, short=short)
 
     def _estimate(
-        self, project: Project, cards: Sequence[Card], said: list[str], dry_run: bool
+        self,
+        project: Project,
+        cards: Sequence[Card],
+        estimates: Estimates,
+        said: list[str],
+        dry_run: bool,
     ) -> None:
-        """Each card's Estimate, from its title's: what the board sums, iteration by
+        """Each card's Estimate, its own (Estimates): what the board sums, iteration by
         iteration. One whose title has none is left as it is."""
         if project.estimate is None:
             return
         for card in cards:
-            if (value := card.estimated()) is not None and value != card.estimate:
+            if (value := estimates.of_card(card)) is not None and value != card.estimate:
                 said.append(f"#{card.number}: estimate ${value:g}")
                 if not dry_run:
                     self._set(project, card, project.estimate, {"number": value})
