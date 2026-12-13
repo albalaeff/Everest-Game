@@ -400,24 +400,27 @@ The game is a static site, published free on GitHub Pages, with a small room ser
 
 ## The project board
 
-Every issue is a card on the [project board](https://github.com/users/albalaeff/projects/2), in a two-week iteration. Its *Current iteration* and *Next iteration* views switch by date by themselves; the rest is done by [scripts/board.py](scripts/board.py), which `.github/workflows/board.yml` runs every hour and whenever an issue is closed or reopened (#118):
+Every issue is a card on the [project board](https://github.com/users/albalaeff/projects/2), run as Scrum (#421): two-week iterations, each a sprint with a goal and the issues planned for it in [docs/iterations.toml](docs/iterations.toml), from the first, done, to the release. Each iteration is titled with its share done, `Iteration 4 · Godot: 60 fps and the core in C# · 17%`, and the project's README lists them all with their dates, goals, progress and estimates. GitHub switches the *Current iteration* and *Next iteration* views by date; the rest is done by [scripts/board.py](scripts/board.py), which `.github/workflows/board.yml` runs on every push to `main` and whenever an issue is opened, closed or reopened, as well as hourly (#118): GitHub runs that schedule only two or three times a day, at random, so the events keep the board current.
 
+- **The plan:** the n-th `[[iteration]]` of docs/iterations.toml is the board's n-th iteration: its `goal` names it, and the open issues in its `issues` go into it while it hasn't ended. `[backlog]` holds the open issues no iteration takes yet. Planning is a PR to that file.
+- **Where a card goes:** a closed issue stays in the iteration it closed in (closed as not planned or as a duplicate, in none); an open one goes where the plan puts it, else with its parent issue, else it stays where it is; a new one goes into the current iteration, a postponed one into the backlog.
+- **An iteration ends:** its open cards move into the next one, and its postponed ones go back to the backlog, so cards nobody works on don't pile up in each iteration in turn.
 - **An iteration done early:** once every card of the current iteration is closed, it ends the day before, the next starts that day, and the ones after move up with it, so *Current* and *Next* switch within minutes (#120). An iteration lasts at least a day, and one with no cards ends by its date.
-- **An iteration ends:** its open cards move into the next one. Closed cards stay where they were done.
-- **Iterations ahead:** two always lie ahead, two weeks each, named `Iteration <n>` after the last.
+- **Iterations ahead:** as many as the plan has, and two always ahead of today, two weeks each.
+- **Estimates:** a card's *Estimate* is the one in its issue's title, `[~$40]`, less what its sub-issues' titles estimate, so a stage and its parts count each dollar once and a view can sum an iteration's.
 - **Status follows the issue:**
 
   | Issue | Status |
   | --- | --- |
   | Closed | Done |
   | An open PR closes it | In review |
-  | Handed to a Claude (`claude:<login>`) and commented on | In progress |
+  | Handed to a Claude (`claude:<login>`) and commented on, or in the current iteration, not `postponed` and commented on | In progress |
   | Handed, or in the current iteration and not `postponed` (a `question` for the author counts as not) | Ready |
   | Anything else | Backlog |
 
   A status only moves forward, so a card a person moved ahead stays. It moves back only when an issue is reopened, or when its PR closed unmerged.
 
-`uv run python scripts/board.py 2 --dry-run` says what it would change now; Actions → Project board → Run workflow runs it at once. It needs the secret `PROJECT_TOKEN` (Repository settings below).
+`uv run python scripts/board.py 2 --dry-run` says what it would change now; Actions → Project board → Run workflow runs it at once, on the branch chosen, and its *dry-run* box only says what would change. It sends GitHub the iterations with their ids, so they keep their cards (`ProjectV2Iteration.id`); should GitHub make them anew all the same, it reads the cards again and sets them back. It needs the secret `PROJECT_TOKEN` (Repository settings below).
 
 ## Repository settings
 

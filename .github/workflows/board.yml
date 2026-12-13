@@ -1,17 +1,29 @@
 name: Project board
 
-# Keeps the project board current (#118, scripts/board.py): an ended iteration's open cards move
-# into the next, one whose cards are all closed ends early (#120), two iterations stay ahead,
-# and each card's status follows its issue. Every hour, on demand, and whenever an issue is
-# closed or reopened, so an iteration done early switches within minutes. The board is
+# Keeps the project board current (#118, #421, scripts/board.py): the iterations named and
+# filled from docs/iterations.toml, each with its share done; an ended iteration's open cards
+# move into the next and its postponed ones back to the backlog; one whose cards are all closed
+# ends early (#120); two iterations stay ahead; each card's status follows its issue; and the
+# project's README lists every iteration's progress. On every push to `main` (a merge, or a
+# change of the plan), whenever an issue is opened, closed or reopened, and on demand, so the
+# board follows the work within minutes; and hourly, though GitHub drops most of a schedule's
+# runs (two or three a day ran in Nov and Dec 2026), so the events carry it. The board is
 # albalaeff's project 2; PROJECT_TOKEN is a classic token with the `project` scope, since a
-# fine-grained token can't reach a project a user owns.
+# fine-grained token can't reach a project a user owns. Run workflow on a branch runs that
+# branch's script: tick dry-run to only see what it would change.
 on:
   schedule:
     - cron: "17 * * * *"
   issues:
-    types: [closed, reopened]
+    types: [opened, closed, reopened]
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Only say what would change"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +35,8 @@ concurrency:
 jobs:
   board:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The first run on a replanned board moves a few hundred cards, a second apart.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,9 +50,18 @@ jobs:
       - name: Keep the board current
         env:
           GITHUB_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          OPENED: ${{ github.event.action == 'opened' }}
         run: |
           if [ -z "$GITHUB_TOKEN" ]; then
             echo "::error::The secret PROJECT_TOKEN is missing: a classic token with the project scope (README → The project board)."
             exit 1
           fi
-          uv run --locked --no-dev python scripts/board.py 2
+          if [ "$OPENED" = "true" ]; then
+            sleep 30  # GitHub's own auto-add puts a new issue on the board first
+          fi
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          uv run --locked --no-dev python scripts/board.py 2 "${args[@]}"

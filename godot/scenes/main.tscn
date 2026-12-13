@@ -1,10 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/Main.cs" id="1_main"]
-[ext_resource type="Script" path="res://src/Weather/Snowfall.cs" id="2_snow"]
+[ext_resource type="Script" path="res://src/Sound/ClimbSound.cs" id="2_sound"]
+[ext_resource type="Script" path="res://src/Weather/Snowfall.cs" id="3_snow"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
+[node name="Sound" type="Node" parent="."]
+script = ExtResource("2_sound")
+
 [node name="Snowfall" type="Node3D" parent="."]
-script = ExtResource("2_snow")
+script = ExtResource("3_snow")

@@ -1,0 +1,116 @@
+# The project board's iterations, in order (README → The project board, #421): two weeks
+# each, a Scrum sprint with a goal and the issues planned for it. scripts/board.py names the
+# board's n-th iteration "Iteration <n> · <goal> · <done>%" and keeps each issue below in its
+# iteration while that one hasn't ended; `backlog` holds the open issues no iteration takes yet.
+# An issue named nowhere goes with its parent issue, or else into the current iteration (into
+# the backlog if it's postponed). A closed issue stays in the iteration it was closed in, so the
+# first three, done, need no list.
+#
+# Change the plan here, in a PR: once it's on `main`, the board follows it within minutes.
+
+# The top of the project's README; the board's script writes the rest of it.
+about = """
+**Everest: Simulator-Trainer**: climbing Everest by the South route, a Windows game in Godot 4.8 \
+and C#, moving there from the three.js browser game \
+([#397](https://github.com/albalaeff/Everest-Game/issues/397)). Every card is an issue of \
+[albalaeff/Everest-Game](https://github.com/albalaeff/Everest-Game).
+
+**Views:** *Iterations*, every iteration with its share done · *Current iteration*, the \
+sprint's board · *Next iteration* · *Backlog*, what no iteration holds yet · *Roadmap*, the \
+iterations on a timeline · *Decisions*, the questions open for Albalaeff.
+"""
+
+[[iteration]]
+goal = "Knowledge base, the core and the 2D Icefall"
+
+[[iteration]]
+goal = "Pemba, rescue, tents, devices and weather"
+
+[[iteration]]
+goal = "The Icefall in 3D, in first person"
+
+[[iteration]]
+goal = "Godot: 60 fps and the core in C#"
+issues = [
+  398,  # 60 fps on the laptop
+  399, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417,  # stage 1, the core, and its parts
+  403, 404, 405, 406, 407,  # started early: bodies, sound, the Windows build, the screens, snow
+]
+
+[[iteration]]
+goal = "Godot: the Icefall climb to Camp 1"
+issues = [
+  400,  # stage 2
+  315, 319, 338,  # asked of the three.js game: the hazards, the peaks, 3D ground and free movement
+]
+
+[[iteration]]
+goal = "Godot: menus, devices, coach and rescue"
+issues = [
+  401,  # stage 3
+  316, 320,  # asked of the three.js game: falls and the rescue seen; the hints and the coach
+  262,  # a casualty beyond a broken ladder: Albalaeff's choice
+]
+
+[[iteration]]
+goal = "Godot: co-op, the Windows build, three.js retired"
+issues = [
+  402,  # stage 4
+  340, 337,  # rooms in 3D; the old games gone
+  397,  # the move, done with its last stage
+]
+
+[[iteration]]
+goal = "The route above Camp 1 to the South Col"
+issues = [
+  339,  # the whole route in 3D
+  54, 55, 56,  # the Western Cwm, the Lhotse Face, Camp 3 to the South Col
+  273, 287,  # leaving a camp prepared; drinking and eating on the move
+]
+
+[[iteration]]
+goal = "The summit push"
+issues = [
+  35, 36, 44,  # the push, the turnaround time, death and turning back
+  37, 38, 39, 42, 43,  # altitude illness, cold, the jet stream, oxygen v2, hypoxia seen
+  288,  # oxygen bottles handled
+  32, 48,  # decide: on death; playtest the push
+]
+
+[[iteration]]
+goal = "The expedition: trek, Base Camp, season, crowds"
+issues = [
+  52, 53, 51, 57,  # the trek, Base Camp's strategy, acclimatization, the season
+  58, 59, 286,  # gear, tours, the pack in the tent
+  40, 41,  # other expeditions, the Sherpas and the guide
+  198, 200,  # seracs and snow bridges you feel, an Icefall that moves
+  33, 49, 50,  # decide: crowds, the tour, a story
+]
+
+[[iteration]]
+goal = "A whole expedition: saves, debrief, balance, playtest"
+issues = [60, 46, 47, 62]
+
+[[iteration]]
+goal = "Training and real accidents"
+issues = [63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 199]
+
+[[iteration]]
+goal = "Co-op and the leader's role"
+issues = [78, 79, 80, 81, 82, 83, 84, 85, 45, 34, 77]
+
+[[iteration]]
+goal = "Expert review and open beta"
+issues = [93, 94, 89, 90]
+
+[[iteration]]
+goal = "Release 1.0"
+issues = [95, 96]
+
+[backlog]
+issues = [
+  61, 91, 92,  # phones: none for now (13 Dec 2026)
+  88,  # synthesised sound, after the recorded sound (#371)
+  224,  # Pemba's live voice
+  151, 174, 178, 179,  # bateks's
+]
