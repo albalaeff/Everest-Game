@@ -16,7 +16,7 @@ from, as `build.txt` in the zip does ([../docs/production.md](../docs/production
 build). Right-click the zip, Extract All, then in its folder:
 
 - **`Everest.exe`** walks the route: W and S walk, Shift faster, click and move the mouse to look,
-  `[` and `]` turn the clock back and on by half an hour, Esc twice leaves.
+  `[` and `]` turn the clock back and on by half an hour, M mutes the sound, Esc twice leaves.
   `Everest.exe -- --hour=6:30 --along=120` starts at another hour and place.
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
   screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
@@ -61,6 +61,12 @@ kept 14 days.
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
   boot print where it lands (`BootPrint`). The ground shader looks down into each print, takes its
   walls' slopes from the map and shades the floor under the wall on the sun's side.
+- **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
+  (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
+  Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
+  camera is. A mixer of its own, on a thread, mixes them as Chromium's Web Audio does, with the
+  same echo and limiter, into one `AudioStreamGenerator`; the tests check what's played against a
+  climb recorded from today's game.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way.
 - **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
