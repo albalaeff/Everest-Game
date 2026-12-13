@@ -98,6 +98,14 @@ public class OptionsTests
     }
 
     [Fact]
+    public void ASmallerShadowMapGetsMoreDepthBiasSoTheSnowDoesntStripe()
+    {
+        Assert.Equal(0.03, Options.Parse(["--shadow-size=4096"]).Graphics.ShadowBias, 9);
+        Assert.Equal(0.06, new Graphics().ShadowBias, 9);
+        Assert.Equal(0.12, Options.Parse(["--shadow-size=1024"]).Graphics.ShadowBias, 9);
+    }
+
+    [Fact]
     public void TheGroundsDepthCanBeDrawnFirst()
     {
         Assert.True(Options.Parse(["--prepass"]).Graphics.Prepass);

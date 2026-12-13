@@ -25,6 +25,11 @@ public sealed record Graphics
     /// <summary>How the shadows' edges are softened: 0 hard, to 5 the softest and dearest.</summary>
     public int ShadowFilter { get; init; } = 2;
 
+    /// <summary>The sun's shadow depth bias for this map: Godot grows the normal bias with the map's
+    /// texels but not this one, so a 2048 map gets twice a 4096 map's, or the snow seen at a slant
+    /// stripes with the sun's own shadow (shadow acne, #398).</summary>
+    public double ShadowBias => 0.03 * 4096 / ShadowSize;
+
     /// <summary>The samples a pixel's edges are smoothed with: 0 (none), 2, 4 or 8.</summary>
     public int Msaa { get; init; } = 2;
 
