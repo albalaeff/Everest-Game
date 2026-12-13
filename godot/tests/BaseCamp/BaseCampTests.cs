@@ -1,13 +1,14 @@
 using Everest.Content;
 using Everest.Core;
 using Everest.Core.BaseCamp;
+using Everest.Core.Climb;
 using Everest.Simulation;
 using Xunit;
 
 namespace Everest.Tests.BaseCamp;
 
 /// <summary>Base Camp's screens before the climb (#489): the answers on Your climber as they're
-/// changed, kept for the next climb, the pack chosen from the store, and the guide's glyphs.</summary>
+/// changed, the pack chosen from the store, and the guide's glyphs.</summary>
 public class BaseCampTests
 {
     private static readonly KnowledgeBase Knowledge = new(KnowledgeFiles.All);
@@ -74,33 +75,6 @@ public class BaseCampTests
         Assert.True(choice.Ticked(SomeQuestion.Conditions, "diabetes"));
         Assert.NotNull(Mountain.Questionnaire.Check(choice.Answers));
         Assert.Throws<ArgumentException>(() => choice.Toggle(SomeQuestion.Illness, "asthma"));
-    }
-
-    [Fact]
-    public void TheAnswersAreKeptForTheNextClimb()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"everest-climber-{Guid.NewGuid():N}", "climber.json");
-        var kept = new KeptClimber(path, Mountain.Questionnaire);
-        var answers = Mountain.Questionnaire.Typical with { Age = 33, Sex = "female", Illness = ["ams"] };
-
-        Assert.Null(kept.Answers);
-        kept.Keep(answers);
-        var read = new KeptClimber(path, Mountain.Questionnaire).Answers;
-        Assert.NotNull(read);
-        Assert.Equal(33, read.Age);
-        Assert.Equal("female", read.Sex);
-        Assert.Equal(["ams"], read.Illness);
-        Assert.Empty(read.Conditions);
-    }
-
-    [Fact]
-    public void KeptAnswersTheQuestionnaireRefusesAreNone()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"everest-climber-{Guid.NewGuid():N}.json");
-        File.WriteAllText(path, """{ "age": 12, "sex": "male" }""");
-        Assert.Null(new KeptClimber(path, Mountain.Questionnaire).Answers);
-        File.WriteAllText(path, "not json");
-        Assert.Null(new KeptClimber(path, Mountain.Questionnaire).Answers);
     }
 
     [Fact]
@@ -177,7 +151,7 @@ public class BaseCampFlowTests
     [Fact]
     public void NothingIsCheckedUntilThePlayerTicksIt()
     {
-        var flow = new BaseCampFlow(Mountain, Knowledge, Path.Combine(Path.GetTempPath(), $"everest-{Guid.NewGuid():N}.json"));
+        var flow = new BaseCampFlow(Mountain, Knowledge);
 
         Assert.Equal(new Everest.Physics.Kit(false, false, false), flow.Kit);
         flow.Check("lamp");
@@ -188,17 +162,37 @@ public class BaseCampFlowTests
     }
 
     [Fact]
-    public void TheAnswersOfOneClimbOpenTheNext()
+    public void TheClimberAndThePackOfOneClimbOpenTheNext()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"everest-{Guid.NewGuid():N}.json");
-        var flow = new BaseCampFlow(Mountain, Knowledge, path);
+        var folder = Path.Combine(Path.GetTempPath(), $"everest-{Guid.NewGuid():N}");
+        var flow = new BaseCampFlow(Mountain, Knowledge, ClimbChoices.Load(folder));
         flow.Climber.Step(NumberQuestion.Age, 9);
         flow.Climber.Toggle(SomeQuestion.Illness, "ams");
-        flow.Keep();
+        flow.Pack.Set(PackItem.Food, 4);
+        flow.Check("lamp");
+        // What Set off hands the climb, which keeps it beside its save.
+        new ClimbChoices(flow.Climber.Answers, flow.Pack.Counts, flow.Kit).Store(folder);
 
-        var next = new BaseCampFlow(Mountain, Knowledge, path);
+        var next = new BaseCampFlow(Mountain, Knowledge, ClimbChoices.Load(folder));
         Assert.Equal(49, next.Climber.Answers.Age);
         Assert.Equal(["ams"], next.Climber.Answers.Illness);
+        Assert.Equal(4, next.Pack.Counts[PackItem.Food]);
+        Assert.Equal(flow.Pack.Weight, next.Pack.Weight);
+        // The gear is checked afresh before every climb.
+        Assert.False(next.Checked("lamp"));
+    }
+
+    [Fact]
+    public void AnswersOrAPackTheGameNoLongerTakesOpenOnTheTypicalClientAndTheMost()
+    {
+        var answers = Mountain.Questionnaire.Typical with { Age = 12 };
+        var pack = new Dictionary<PackItem, double> { [PackItem.Food] = 99, [PackItem.Water] = -3 };
+        var flow = new BaseCampFlow(Mountain, Knowledge, new ClimbChoices(answers, pack, new Everest.Physics.Kit(true, true, true)));
+
+        Assert.Equal(Mountain.Questionnaire.Typical, flow.Climber.Answers);
+        Assert.Equal(flow.Pack.Most(PackItem.Food), flow.Pack.Counts[PackItem.Food]);
+        Assert.Equal(0, flow.Pack.Counts[PackItem.Water]);
+        Assert.Equal(0, flow.Pack.Counts[PackItem.Jumar]);
     }
 
     [Fact]

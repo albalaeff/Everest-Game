@@ -82,9 +82,5 @@ public sealed partial class GearCheckScreen : BaseCampScreen
         plate.AddChild(top);
     }
 
-    private void SetOff()
-    {
-        Flow.Keep();
-        Host.Begin(Flow.Climber.Answers, Flow.Pack.Counts, Flow.Kit);
-    }
+    private void SetOff() => Host.Begin(Flow.Climber.Answers, Flow.Pack.Counts, Flow.Kit);
 }

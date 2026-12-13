@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Everest.Climbing;
 using Everest.Content;
 using Everest.Core.BaseCamp;
@@ -11,7 +10,7 @@ namespace Everest.Interface;
 /// What Base Camp's screens show in their pictures (#489, `EVEREST_SCREENS` open=climber, base-pack or
 /// gear-check): the real questions, guide, pack and checks from the core, with answers changed from
 /// the typical client's to show every part (an older climber who trains less, has had altitude
-/// sickness and has asthma), a fuller pack, and the headlamp checked. Nothing is kept.
+/// sickness and has asthma), a fuller pack, and the headlamp checked, not the last climb's.
 /// </summary>
 internal static class BaseCampSamples
 {
@@ -21,8 +20,7 @@ internal static class BaseCampSamples
         {
             throw new InvalidOperationException("Base Camp's screens need the climb's mountain");
         }
-        var nowhere = Path.Combine(Path.GetTempPath(), $"everest-sample-{Guid.NewGuid():N}.json");
-        var flow = new BaseCampFlow(climb.Mountain, new KnowledgeBase(KnowledgeFiles.All), nowhere);
+        var flow = new BaseCampFlow(climb.Mountain, new KnowledgeBase(KnowledgeFiles.All));
         flow.Climber.Step(NumberQuestion.Age, 12);
         flow.Climber.Step(NumberQuestion.Weight, 7);
         flow.Climber.Step(OneQuestion.Training, -2);

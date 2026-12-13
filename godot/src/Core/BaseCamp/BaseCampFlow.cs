@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Content;
+using Everest.Core.Climb;
 using CheckedKit = Everest.Physics.Kit;
 
 namespace Everest.Core.BaseCamp;
@@ -9,7 +10,8 @@ namespace Everest.Core.BaseCamp;
 /// What the player says and chooses at Base Camp before a new climb (#489, as today's game asks it in
 /// `GamePage.alone`): who's climbing on Your climber, with what the guide says of it; the pack, from
 /// Base Camp's store; and what they checked of their kit, nothing to begin with. Set off starts the
-/// climb with all three, and keeps the answers for the next climb.
+/// climb with all three (<c>Climb.Begin</c>, which keeps them as <see cref="ClimbChoices"/>): the next
+/// new climb opens on the last one's climber and pack.
 /// </summary>
 public sealed class BaseCampFlow
 {
@@ -17,18 +19,16 @@ public sealed class BaseCampFlow
     /// order, and the picture of each (icons/).</summary>
     public static readonly IReadOnlyList<(string Check, string Picture)> Checks = [("crampons", "crampons"), ("lamp", "headlamp"), ("water", "water")];
 
-    private readonly KeptClimber _kept;
     private readonly HashSet<string> _checked = [];
 
-    /// <param name="kept">Where the answers are kept for the next climb.</param>
-    public BaseCampFlow(Mountain mountain, KnowledgeBase knowledge, string kept)
+    /// <param name="last">What the player chose for the last climb, if anything.</param>
+    public BaseCampFlow(Mountain mountain, KnowledgeBase knowledge, ClimbChoices? last = null)
     {
         Questionnaire = mountain.Questionnaire;
         Guide = new GuideAdvice(knowledge, Questionnaire);
-        _kept = new KeptClimber(kept, Questionnaire);
-        Climber = new ClimberChoice(Questionnaire, _kept.Answers);
+        Climber = new ClimberChoice(Questionnaire, last?.Answers);
         var route = mountain.Route;
-        Pack = new PackChoice(route.PackNumbers, route.Packs.First(pack => pack.Id == Section.Player));
+        Pack = new PackChoice(route.PackNumbers, route.Packs.First(pack => pack.Id == Section.Player), last?.Pack);
     }
 
     public Questionnaire Questionnaire { get; }
@@ -52,7 +52,4 @@ public sealed class BaseCampFlow
             _checked.Add(check);
         }
     }
-
-    /// <summary>Keeps the answers for the next climb.</summary>
-    public void Keep() => _kept.Keep(Climber.Answers);
 }

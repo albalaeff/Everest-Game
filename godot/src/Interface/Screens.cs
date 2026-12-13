@@ -4,6 +4,7 @@ using Everest.Climbing;
 using Everest.Content;
 using Everest.Core;
 using Everest.Core.BaseCamp;
+using Everest.Core.Climb;
 using CheckedKit = Everest.Physics.Kit;
 using Everest.Simulation;
 using Everest.Walking;
@@ -178,7 +179,7 @@ public sealed partial class Screens : CanvasLayer
             Climb();
             return;
         }
-        var flow = new BaseCampFlow(_climb.Mountain, new KnowledgeBase(KnowledgeFiles.All), ProjectSettings.GlobalizePath("user://climber.json"));
+        var flow = new BaseCampFlow(_climb.Mountain, new KnowledgeBase(KnowledgeFiles.All), ClimbChoices.Load(Main.Saves));
         Push(new ClimberScreen(flow));
     }
 

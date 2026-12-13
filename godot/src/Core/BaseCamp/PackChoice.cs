@@ -17,7 +17,7 @@ public enum Load
 /// <summary>
 /// The pack chosen at Base Camp (#489, as today's `PackScreen`): from Base Camp's store, which never
 /// runs out, as many of each thing as a climber carries (<c>PackNumbers.Most</c>) or none, starting
-/// from the route's pack, the guide's list; what it weighs, and what the climber carries in all with
+/// from the last climb's pack, or the route's, the guide's list; what it weighs, and what the climber carries in all with
 /// what they have on them besides.
 /// </summary>
 public sealed class PackChoice
@@ -32,11 +32,13 @@ public sealed class PackChoice
     private readonly Dictionary<PackItem, double> _counts;
 
     /// <param name="packed">The route's pack for the player.</param>
-    public PackChoice(PackNumbers numbers, PackOf packed)
+    /// <param name="kept">The pack chosen for the last climb, which this one starts from instead.</param>
+    public PackChoice(PackNumbers numbers, PackOf packed, IReadOnlyDictionary<PackItem, double>? kept = null)
     {
         _numbers = numbers;
         Base = packed.Base;
-        _counts = Items.ToDictionary(item => item, item => Math.Clamp(packed.Items.GetValueOrDefault(item), 0, numbers.Most[item]));
+        var start = kept ?? packed.Items;
+        _counts = Items.ToDictionary(item => item, item => Math.Clamp(Math.Round(start.GetValueOrDefault(item)), 0, numbers.Most[item]));
     }
 
     /// <summary>What the climber has on them besides the pack, in kilograms.</summary>
