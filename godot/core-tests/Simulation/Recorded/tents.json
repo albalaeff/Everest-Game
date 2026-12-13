@@ -1,0 +1,16 @@
+{
+  "start": {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":100,"meals":2,"guitar":false}],"npcs":["pemba"],"inside":[]},
+  "saves": [
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":100,"meals":2,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":null,"slept":null},{"id":"boris","camp":"base-camp","tent":1,"task":null,"slept":null}]},
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":76.666666666666,"meals":2,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":{"kind":"melt","whole":720,"left":300},"slept":null},{"id":"boris","camp":"base-camp","tent":1,"task":null,"slept":null}]},
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":76.49999999999933,"meals":1,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":{"kind":"cook","whole":900,"left":900},"slept":null},{"id":"boris","camp":"base-camp","tent":1,"task":null,"slept":null}]},
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":66.4999999999999,"meals":1,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":null,"slept":null},{"id":"boris","camp":"base-camp","tent":1,"task":null,"slept":null}]},
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":66.4999999999999,"meals":1,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":{"kind":"sleep","whole":12765,"left":9165},"slept":{"from":1635,"to":1635}},{"id":"boris","camp":"base-camp","tent":1,"task":null,"slept":{"from":1635,"to":5235}}]},
+    {"camps":[{"id":"base-camp","doors":[3,7],"gas":null,"meals":null,"guitar":true},{"id":"camp-1","doors":[103],"gas":66.4999999999999,"meals":1,"guitar":false}],"npcs":["pemba"],"inside":[{"id":"anna","camp":"camp-1","tent":0,"task":{"kind":"melt","whole":720,"left":720},"slept":{"from":1635,"to":5238}}]}
+  ],
+  "bottles": {"anna":0.09999999999999998,"boris":1,"pemba":1},
+  "eaten": {"anna":600},
+  "slept": {"anna":2,"boris":1,"pemba":1},
+  "elapsed": 5238,
+  "facts": {"numbers":{"reach":1.25,"melt":{"seconds":720,"gas":38,"litres":1},"meal":{"seconds":900,"gas":10,"water":0.414,"kcal":600},"nap":3600,"wake":7200},"sizes":{"length":2.64,"width":2.16,"height":1.23,"vestibule":0.9259259259259258,"tail":0.4629629629629629,"dome":{"width":3.94,"height":2.11}},"canister":227}
+}

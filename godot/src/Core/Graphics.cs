@@ -29,6 +29,10 @@ public sealed record Graphics
     /// <summary>Edges smoothed afterwards in the picture (FXAA), cheaper than samples.</summary>
     public bool Fxaa { get; init; }
 
+    /// <summary>Edges smoothed afterwards by finding them in the picture (SMAA): sharper than
+    /// FXAA, dearer, and still cheaper than samples; it takes the place of FXAA.</summary>
+    public bool Smaa { get; init; }
+
     /// <summary>The bright snow's glow.</summary>
     public bool Glow { get; init; } = true;
 
@@ -44,6 +48,10 @@ public sealed record Graphics
     /// ground shader then runs only where they show, not on what nearer ground hides.</summary>
     public bool Prepass { get; init; }
 
+    /// <summary>The ground's and the ice's pieces drawn nearest first, ranked again as the eye
+    /// moves, so that what nearer ground hides is skipped before the ground shader runs on it.</summary>
+    public bool NearFirst { get; init; }
+
     /// <summary>For finding what costs: the ground and the ice drawn one flat colour, unlit.</summary>
     public bool FlatGround { get; init; }
 
@@ -57,10 +65,12 @@ public sealed record Graphics
         "shadow-filter" => this with { ShadowFilter = Math.Clamp((int)Number(value), 0, 5) },
         "msaa" => this with { Msaa = Samples(value) },
         "fxaa" => this with { Fxaa = true },
+        "smaa" => this with { Smaa = true },
         "no-glow" => this with { Glow = false },
         "lod" => this with { Lod = Math.Clamp(Number(value), 0, 64) },
         "far" => this with { Far = Math.Clamp(Number(value), 0, 10000) },
         "prepass" => this with { Prepass = value is not ("0" or "off") },
+        "near-first" => this with { NearFirst = value is not ("0" or "off") },
         "flat-ground" => this with { FlatGround = true },
         _ => null,
     };
@@ -82,10 +92,12 @@ public sealed record Graphics
         Add(ShadowFilter != from.ShadowFilter, $"shadow-filter={ShadowFilter}");
         Add(Msaa != from.Msaa, $"msaa={Msaa}");
         Add(Fxaa != from.Fxaa, "fxaa");
+        Add(Smaa != from.Smaa, "smaa");
         Add(Glow != from.Glow, Glow ? "glow" : "no-glow");
         Add(Lod != from.Lod, Invariant($"lod={Lod}"));
         Add(Far != from.Far, Invariant($"far={Far}"));
         Add(Prepass != from.Prepass, Prepass ? "prepass" : "prepass=0");
+        Add(NearFirst != from.NearFirst, NearFirst ? "near-first" : "near-first=0");
         Add(FlatGround != from.FlatGround, "flat-ground");
         return string.Join(' ', parts);
     }
