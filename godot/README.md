@@ -175,7 +175,13 @@ kept 14 days.
   broken off where it bites poorly, knocks chips, plates and powder off onto the drawn ground
   (`IceScars`, `DrawnIce`; drawn by `IceMarks` with `shaders/ice-craters`, baked once into a
   texture as the climb starts, `ice-mark` and `ice-powder`), is heard (`ClimbSound.Struck`), and
-  jolts your eyes if it's yours (`StrikeKick`).
+  jolts your eyes if it's yours (`StrikeKick`). The coach (`IceCoach`, `IceTools.Coach.cs`): while
+  the body climbs for you, its sheet asks at the foot of each face of ice come to from below whether
+  you climb it yourself (`IceCoachSheet`), the body waiting there; climbing it yourself (the climb's
+  `OwnIce`), its card ticks the steps (first pick, the other tool, feet up, over the lip), the keys
+  to press stand along the bottom, a ring on the ice shows where the next click's pick goes, green
+  where it bites, amber where poorly, red where not (`shaders/ice-ring`), and B hands the face back
+  to the body. Climbing by hand the whole way (`--manual`), the card comes up at every face unasked.
 - **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
   weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
   today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
@@ -185,8 +191,16 @@ kept 14 days.
   (`DeviceHand`, a blend shape for each cap), and up in front of your eyes; the watch is read on the
   raised left forearm, the radio brought to your mouth to talk into (`DeviceHolding`, at
   `DeviceHold`'s pace). The meter's impeller turns with the wind. With one out its keys press its
-  caps: the arrows, Enter, Backspace, L and Delete. `EVEREST_DEVICE=wind` (radio, gps, wind,
-  tracker; `tracker:ok` holds a cap down) takes one out as the climb starts, for pictures.
+  caps: the arrows, Enter, Backspace, L and Delete. Each one's screen is live on its glass
+  (`DeviceFace`: a viewport a few pixels to the millimetre, laid on `DeviceModel.Plane`, lit by
+  the sun or the headlamp, glowing while its backlight is on), read off the climb
+  (`DeviceReadings`) and worked as today's are (`RadioTalk` with `BaseCampCalls`, `WatchPages`
+  with `GpsWatch` and `SunClock`, `MeterScreens`, `MessengerMenu`, `SegmentDigits`, the long
+  presses in `CapPresses`); the radio's talk and phrases and the meter's frostbite risk show on a
+  plate at the left (`DeviceCaptions`), in content/devices.json's words. With the radio, the
+  arrows pick a phrase and Enter says it. `EVEREST_DEVICE=wind` (radio, gps, wind, tracker;
+  `tracker:ok` holds a cap down, `radio:ptt` says the first phrase) takes one out as the climb
+  starts, for pictures.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,

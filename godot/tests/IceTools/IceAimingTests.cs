@@ -55,6 +55,26 @@ public class IceAimingTests
     }
 
     [Fact]
+    public void With_the_feet_on_the_faces_line_and_the_eyes_leant_past_it_the_pick_still_goes_up_the_face()
+    {
+        var icefall = new TestIcefall();
+        icefall.Physics.Stand(Section.Player, Foot, clipped: true);
+        var trail = new Trail(icefall.Physics.Terrain.Points[^1].X);
+        var view = icefall.Physics.Climber(Section.Player);
+        var feet = trail.Place(new Everest.Physics.Point(view.X, view.Y));
+        // The eyes a hand's breadth up the valley of the feet, over the face's foot.
+        var eyes = new V3(feet.X, feet.Y + 1.62, feet.Z - 0.12);
+        var aiming = new IceAiming(icefall.Physics, Section.Player);
+        var heading = trail.Heading(-eyes.Z);
+        var swing = aiming.Aim(Hand.Right, eyes, heading, 0.35, 1, out var pick);
+        Assert.NotNull(swing);
+        Assert.Equal(ToolKind.IceAxe, swing.Value.Which);
+        Assert.InRange(swing.Value.Y, icefall.Physics.Terrain.Point(Foot).Y + 0.9, icefall.Physics.Terrain.Point(Foot).Y + 2.7);
+        Assert.True(IceAiming.Rightward(trail, pick!.Value.World, 1) > 0);
+        Assert.Null(aiming.Aim(Hand.Right, eyes, heading + Math.PI, 0.35, 1, out _));
+    }
+
+    [Fact]
     public void Looking_down_at_the_boots_on_the_feet_aims_the_crampons()
     {
         var (aiming, icefall, _, eyes) = AtTheFoot();
