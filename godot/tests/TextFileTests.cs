@@ -38,6 +38,9 @@ public class TextFileTests
     [InlineData("content/room.json")]
     [InlineData("content/sherpa.json")]
     [InlineData("content/screens.json")]
+    [InlineData("content/climber.json")]
+    [InlineData("content/pack.json")]
+    [InlineData("content/gear.json")]
     public void TheScreensFilesSayEverythingInBothLanguages(string path)
     {
         var file = TextFile.Parse(Repository.Text(path));

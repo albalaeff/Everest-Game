@@ -98,8 +98,8 @@ public static class GameTheme
     public const string DialUnit = "DialUnit";
     public const string SymptomName = "SymptomName";
 
-    private static readonly FontFile Jost = GD.Load<FontFile>("res://fonts/Jost.ttf");
-    private static readonly FontFile Inter = GD.Load<FontFile>("res://fonts/Inter.ttf");
+    internal static readonly FontFile Jost = GD.Load<FontFile>("res://fonts/Jost.ttf");
+    internal static readonly FontFile Inter = GD.Load<FontFile>("res://fonts/Inter.ttf");
 
     public static Theme Build(double scale)
     {
@@ -163,6 +163,7 @@ public static class GameTheme
 
         Controls(theme, scale);
         Climb(theme, scale);
+        BaseCampTheme.Add(theme, scale);
         return theme;
     }
 
@@ -271,7 +272,7 @@ public static class GameTheme
     /// <summary>The colour for Godot.</summary>
     public static Color Paint(this Rgba colour) => new(colour.R / 255f, colour.G / 255f, colour.B / 255f, (float)colour.A);
 
-    private static void Words(Theme theme, string name, Font font, int size, Rgba colour)
+    internal static void Words(Theme theme, string name, Font font, int size, Rgba colour)
     {
         theme.SetTypeVariation(name, "Label");
         theme.SetFont("font", name, font);
@@ -279,7 +280,7 @@ public static class GameTheme
         theme.SetColor("font_color", name, colour.Paint());
     }
 
-    private static void Stack(Theme theme, string name, string type, int separation)
+    internal static void Stack(Theme theme, string name, string type, int separation)
     {
         theme.SetTypeVariation(name, type);
         theme.SetConstant("separation", name, separation);
@@ -293,7 +294,7 @@ public static class GameTheme
     }
 
     /// <summary>A plate: <paramref name="fill"/> inside a hairline <paramref name="edge"/>, round cornered.</summary>
-    private static StyleBoxFlat Glass(Rgba fill, Rgba edge, int corner, int across, int down, int border)
+    internal static StyleBoxFlat Glass(Rgba fill, Rgba edge, int corner, int across, int down, int border)
     {
         var glass = new StyleBoxFlat
         {
@@ -368,7 +369,7 @@ public static class GameTheme
 
     /// <summary>A face of a variable font: how heavy, how far apart its letters, and for Inter the
     /// size it's drawn at, which it shapes its letters for.</summary>
-    private static FontVariation Face(FontFile font, int weight, int spacing, double opticalSize = 0, bool tabular = false)
+    internal static FontVariation Face(FontFile font, int weight, int spacing, double opticalSize = 0, bool tabular = false)
     {
         var axes = new Godot.Collections.Dictionary { [Tag("wght")] = weight };
         if (opticalSize > 0)

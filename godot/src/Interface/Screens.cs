@@ -1,6 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Everest.Climbing;
+using Everest.Content;
 using Everest.Core;
+using Everest.Core.BaseCamp;
+using Everest.Core.Climb;
+using CheckedKit = Everest.Physics.Kit;
+using Everest.Simulation;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -30,6 +36,7 @@ public sealed partial class Screens : CanvasLayer
     private Settings _settings = null!;
     private Daylight _daylight = null!;
     private Walker _walker = null!;
+    private Climb? _climb;
     private Node? _snow;
     private CanvasLayer? _hud;
     private ScreensCheck? _check;
@@ -162,7 +169,33 @@ public sealed partial class Screens : CanvasLayer
     }
 
     /// <summary>From the main menu to the climb, behind the night.</summary>
-    public async void Climb()
+    public void Climb() => IntoClimb(null);
+
+    /// <summary>Base Camp's screens before a new climb (#489): Your climber, the pack, the gear check,
+    /// over the mountain at dawn; Set off begins it (<see cref="Begin"/>).</summary>
+    public void NewClimb()
+    {
+        if (_climb is null)
+        {
+            Climb();
+            return;
+        }
+        var flow = new BaseCampFlow(_climb.Mountain, new KnowledgeBase(KnowledgeFiles.All), ClimbChoices.Load(Main.Saves));
+        Push(new ClimberScreen(flow));
+    }
+
+    /// <summary>From Base Camp's gear check to a new climb, behind the night: the climber the player
+    /// said they are, with the pack they chose and what they checked of their kit (#489).</summary>
+    public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, CheckedKit kit) => IntoClimb(() =>
+    {
+        _climb?.Begin(answers, pack, kit);
+        // The new climb's hour, as the climb has lit the sky for it.
+        _climbHour = _daylight.Hour;
+    });
+
+    /// <summary>From the menus to the climb, behind the night; <paramref name="first"/>, once the night
+    /// has closed, if anything.</summary>
+    private async void IntoClimb(Action? first)
     {
         if (_busy)
         {
@@ -170,6 +203,7 @@ public sealed partial class Screens : CanvasLayer
         }
         _busy = true;
         await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
+        first?.Invoke();
         Clear();
         _veil.Visible = false;
         _daylight.SetHour(_climbHour);
@@ -284,6 +318,7 @@ public sealed partial class Screens : CanvasLayer
         _daylight = main.GetNode<Daylight>("Daylight");
         _walker = main.GetNode<Walker>("Walker");
         _hud = main.GetNodeOrNull<CanvasLayer>("Hud");
+        _climb = main.GetNodeOrNull<Climb>("Climb");
         (_hud as WalkHud)?.Speak(Words);
         _snow = main.GetNodeOrNull<Node>("Snowfall");
         _climbHour = _daylight.Hour;
@@ -316,7 +351,7 @@ public sealed partial class Screens : CanvasLayer
         LiveSnow(true);
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
-        Push(new MainMenu { Started = _started });
+        Push(new MainMenu { Started = _started || _climb?.Underway == true });
         await ToSignal(_curtain.Open(seconds), Tween.SignalName.Finished);
         _busy = false;
     }
@@ -475,13 +510,19 @@ public sealed partial class Screens : CanvasLayer
                 break;
             case "in-tent":
                 // The climb itself into Base Camp's first tent, at the check's hour, if it asks for one:
-                // the camps carry the eyes in, and the tent's sheet opens by itself once they're sat.
+                // the camps carry the eyes in, and the tent's sheet opens by itself once they're sat. A
+                // climb still waiting behind Base Camp's screens (#489) is begun with the stand-in's
+                // choices first (saved, as every in-tent picture's climb is).
                 _daylight.SetHour(_climbHour);
                 _walker.Camera.MakeCurrent();
                 SetHud(true);
                 _started = true;
                 if (GetParent().GetNodeOrNull<Climbing.Climb>("Climb") is { Running: true } climb)
                 {
+                    if (!climb.Underway)
+                    {
+                        climb.StartOver();
+                    }
                     climb.God.Teleport(climb.Mountain.Route.Tents.Camps[0].Doors[0]);
                     if (_check?.Hour is { } hour)
                     {
@@ -489,6 +530,13 @@ public sealed partial class Screens : CanvasLayer
                     }
                     climb.Send(new Simulation.TentDoorway(climb.Player, Simulation.Going.In));
                 }
+                break;
+            case "climber":
+            case "base-pack":
+            case "gear-check":
+                MenuBehind();
+                Push(new MainMenu());
+                BaseCampSamples.Stage(open, this, _climb);
                 break;
             default:
                 GetTree().Paused = true;
@@ -506,6 +554,20 @@ public sealed partial class Screens : CanvasLayer
                 }
                 break;
         }
+    }
+
+    /// <summary>For <see cref="Stage"/>: the mountain at the menu's hour behind the screens, as the
+    /// main menu has it.</summary>
+    private void MenuBehind()
+    {
+        GetTree().Paused = true;
+        SetHud(false);
+        _walker.Lamp.Visible = false;
+        _daylight.SetHour(_check?.Hour ?? MenuView.Hour);
+        _view.Still = _check?.Time is not null;
+        _view.Look(_check?.Time ?? 0);
+        LiveSnow(true);
+        _veil.Visible = true;
     }
 
     /// <summary>For <see cref="Stage"/>: the climb drawn for a while first, so the sky has settled

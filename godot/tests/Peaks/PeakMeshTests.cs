@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Everest.Core;
 using Everest.Core.Peaks;
+using Everest.Tests.Level;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -84,4 +86,59 @@ public class PeakMeshTests(ITestOutputHelper output)
             }
         }
     }
+    [Fact]
+    public void GodotsLevelsOfDetailLeaveFewTrianglesInViewFromEveryPlace()
+    {
+        // Godot's choice (RendererSceneCull): the coarsest level whose error, over the distance to
+        // the chunk's box, stays under the threshold's pixels across the screen. 4 pixels of the
+        // laptop's 1920, the camera's 70 degrees high on 16:9 (2 tan(fovx / 2) = 2.489).
+        const double threshold = 4.0 / 1920 * 2.489;
+        const double budget = 100_000;
+        var chunks = Chunks.Value;
+        var boxes = chunks.Select(Box).ToArray();
+        var terrain = TodaysIcefall.Place.Terrain;
+        foreach (var place in Places.All)
+        {
+            var spot = Mountains.Trail.Place(terrain.Point(place.Along));
+            var (x, y, z) = (spot.X, spot.Y + 1.6, spot.Z);
+            var (lookX, lookZ) = (-Math.Sin(place.Yaw), -Math.Cos(place.Yaw));
+            var inView = 0;
+            for (var c = 0; c < chunks.Count; c++)
+            {
+                var (low, high) = boxes[c];
+                var (midX, midZ) = ((low.X + high.X) / 2 - x, (low.Z + high.Z) / 2 - z);
+                var distance = Math.Sqrt(Square(Outside(x, low.X, high.X)) + Square(Outside(y, low.Y, high.Y)) + Square(Outside(z, low.Z, high.Z)));
+                // In view, or near enough: the box's middle within 70 degrees of the look.
+                if (distance > 0 && (midX * lookX + midZ * lookZ) / Math.Sqrt(midX * midX + midZ * midZ) < Math.Cos(70 * Math.PI / 180))
+                {
+                    continue;
+                }
+                var level = 0;
+                while (level + 1 < PeakMesh.Levels && chunks[c].Triangles[level + 1].Length > 0
+                    && chunks[c].Errors[level + 1] * PeakMesh.LodBias < threshold * distance)
+                {
+                    level++;
+                }
+                inView += chunks[c].Triangles[level].Length / 3;
+            }
+            output.WriteLine($"{place.Name,-20} {inView,7} triangles in view");
+            Assert.True(inView < budget, $"{inView} of the peaks' triangles in view at {place.Name}");
+        }
+    }
+
+    private static ((double X, double Y, double Z) Low, (double X, double Y, double Z) High) Box(PeakMesh.Chunk chunk)
+    {
+        var (low, high) = ((X: double.MaxValue, Y: double.MaxValue, Z: double.MaxValue), (X: double.MinValue, Y: double.MinValue, Z: double.MinValue));
+        for (var p = 0; p < chunk.Count; p++)
+        {
+            var (x, y, z) = (chunk.Points[p * 3], chunk.Points[p * 3 + 1], chunk.Points[p * 3 + 2]);
+            low = (Math.Min(low.X, x), Math.Min(low.Y, y), Math.Min(low.Z, z));
+            high = (Math.Max(high.X, x), Math.Max(high.Y, y), Math.Max(high.Z, z));
+        }
+        return (low, high);
+    }
+
+    private static double Outside(double value, double low, double high) => Math.Max(0, Math.Max(low - value, value - high));
+
+    private static double Square(double value) => value * value;
 }
