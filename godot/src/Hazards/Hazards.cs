@@ -76,6 +76,7 @@ public sealed partial class Hazards : Node3D
     private IcefallWind? _wind;
     private ShaderMaterial _still = null!;
     private ShaderMaterial _moving = null!;
+    private ShaderMaterial? _depthOnly;
     private ShaderMaterial _pitTop = null!;
     private ShaderMaterial _pitDown = null!;
     private ShaderMaterial _pitLumps = null!;
@@ -104,6 +105,9 @@ public sealed partial class Hazards : Node3D
         _climb = climb;
         _still = level.Seracs;
         _moving = Moving(level.Seracs);
+        // The level's ice is drawn once first for its depth alone (#398's prepass), so the ground
+        // shader runs only where it shows; the towers that stand here are too.
+        _depthOnly = Options.Parse(OS.GetCmdlineUserArgs()).Graphics.Prepass && Daylight.Look("hazards_prepass", 1f) > 0 ? DepthOnly() : null;
         MakePits();
         _shapes = SeracField.Shapes(Icefall.Seed, SeracField.Fine);
         _height = level.Icefall.Ground.Drawn.HeightAt;
@@ -256,7 +260,7 @@ public sealed partial class Hazards : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         AddChild(mesh);
-        var standing = new Standing(tower, ice, mesh);
+        var standing = new Standing(tower, ice, mesh, _depthOnly);
         _towers.Add(standing);
         return standing;
     }
@@ -508,6 +512,17 @@ public sealed partial class Hazards : Node3D
 
     /// <summary>The ground shader as moving pieces of ice need it (<see cref="MovingIce"/>), with
     /// the towers' textures; the towers' own where Godot's shader has changed past the patch.</summary>
+    /// <summary>The depth alone, drawn before anything else (the lowest render priority), as the
+    /// level's prepass is: the ice's own shading then runs only where it shows.</summary>
+    private static ShaderMaterial DepthOnly() => new()
+    {
+        Shader = new Shader
+        {
+            Code = "shader_type spatial;\nrender_mode unshaded, fog_disabled;\n\nvoid fragment() {\n\tALBEDO = vec3(0.0);\n}\n",
+        },
+        RenderPriority = (int)Material.RenderPriorityMin,
+    };
+
     private static ShaderMaterial Moving(ShaderMaterial still)
     {
         var code = MovingIce.From(still.Shader.Code);
