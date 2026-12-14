@@ -14,15 +14,27 @@ public sealed partial class Hazards
 {
     /// <summary>A tower standing over a serac stretch: where and how it stands, its ice as it stands
     /// now (the stump once its top has gone), its mesh, and the rubble it has left.</summary>
-    private sealed class Standing(HazardTower tower, IceMesh ice, MeshInstance3D mesh)
+    private sealed class Standing
     {
         private readonly List<MeshInstance3D> _rubble = [];
+        private readonly Material? _depthOnly;
+        private readonly MeshInstance3D? _depth;
 
-        public HazardTower Tower { get; } = tower;
+        /// <param name="depthOnly">Its depth drawn first, if the picture has the prepass.</param>
+        public Standing(HazardTower tower, IceMesh ice, MeshInstance3D mesh, Material? depthOnly)
+        {
+            Tower = tower;
+            Ice = ice;
+            Mesh = mesh;
+            _depthOnly = depthOnly;
+            _depth = Depth(mesh);
+        }
 
-        public IceMesh Ice { get; private set; } = ice;
+        public HazardTower Tower { get; }
 
-        public MeshInstance3D Mesh { get; } = mesh;
+        public IceMesh Ice { get; private set; }
+
+        public MeshInstance3D Mesh { get; }
 
         /// <summary>Whether its top is falling now, and whether it has broken before.</summary>
         public bool Falling { get; set; }
@@ -44,6 +56,7 @@ public sealed partial class Hazards
         {
             Ice = stump;
             Mesh.Mesh = mesh;
+            _depth?.Mesh = mesh;
             Broke = true;
         }
 
@@ -58,7 +71,26 @@ public sealed partial class Hazards
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             };
             parent.AddChild(rubble);
+            Depth(rubble);
             _rubble.Add(rubble);
+        }
+
+        /// <summary><paramref name="drawn"/>'s depth drawn first, if the picture has the prepass.</summary>
+        private MeshInstance3D? Depth(MeshInstance3D drawn)
+        {
+            if (_depthOnly is null)
+            {
+                return null;
+            }
+            var depth = new MeshInstance3D
+            {
+                Name = "depth",
+                Mesh = drawn.Mesh,
+                MaterialOverride = _depthOnly,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            drawn.AddChild(depth);
+            return depth;
         }
 
         public void Free()
