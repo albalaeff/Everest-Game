@@ -161,8 +161,9 @@ kept 14 days.
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
   stakes, the stones on Base Camp's rubble (scanned rocks, `camps/rocks/`) and what's inside: the
   inner tent, the mats, the stove, the lantern, the boots and the pack (`TentKit`,
-  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, a mesh for each
-  colour drawn many times. The flies let the light through as cloth does (`shaders/tent_fly`):
+  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, each team's drawn
+  at once (`FarTeams`), cut coarser and shaded plainer from 40 m (`shaders/tent_far_plain`), their
+  shadows from the coarser cut; the small stones along the valances cast none. The flies let the light through as cloth does (`shaders/tent_fly`):
   the sun's side glows through to the inside, the inside is lit only by what comes through, and
   at night a lit tent glows round its lantern. The flies cast no sun shadow (render layer 19);
   the inner tent casts the tent's. `Camps` is the way into a tent and out (`ITentPassage`, called
