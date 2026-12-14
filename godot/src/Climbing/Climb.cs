@@ -464,9 +464,10 @@ public sealed partial class Climb : Node
         _ => null,
     };
 
-    /// <summary>The keys of the technique the assisted climb does for the player.</summary>
+    /// <summary>The keys of the technique the assisted climb does for the player. F stays the player's:
+    /// hauling, first aid, rescue lines, carrying and raising a broken ladder, which the body never does.</summary>
     private static bool Technique(ClimbKey key) =>
-        key is ClimbKey.ClipFirst or ClimbKey.ClipSecond or ClimbKey.Jumar or ClimbKey.Haul;
+        key is ClimbKey.ClipFirst or ClimbKey.ClipSecond or ClimbKey.Jumar;
 
     private static bool Held(Key[] keys, bool focused) =>
         focused && Array.Exists(keys, key => Input.IsPhysicalKeyPressed(key));
