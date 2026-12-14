@@ -14,7 +14,7 @@ namespace Everest.Interface;
 /// fonts, colours and spaces from here by the names below, and Godot's own controls (a button, a
 /// panel) look the same, for the screens still to come.
 /// </summary>
-public static class GameTheme
+public static partial class GameTheme
 {
     /// <summary>Words: the small capitals over a title, the game's title, the line under it, a
     /// screen's name, a line's name, the words under a line's name, a setting's choice, a hint, a
@@ -163,6 +163,7 @@ public static class GameTheme
 
         Controls(theme, scale);
         Climb(theme, scale);
+        Debrief(theme, scale);
         BaseCampTheme.Add(theme, scale);
         return theme;
     }
@@ -260,6 +261,13 @@ public static class GameTheme
         theme.SetConstant("aside_tile", Sheet, Px(58));
         theme.SetConstant("aside_tile_icon", Sheet, Px(32));
         theme.SetConstant("profile", Sheet, Px(140));
+        // The tent's sheet (#487): five squares across, the stores' pictures and the chores' glyphs on
+        // them, and the glyphs beside a chore's numbers and a feeling's word.
+        theme.SetConstant("tent_tile", Sheet, Px(94));
+        theme.SetConstant("tent_picture", Sheet, Px(64));
+        theme.SetConstant("tent_glyph", Sheet, Px(44));
+        theme.SetConstant("tent_gap", Sheet, Px(12));
+        theme.SetConstant("mark", Sheet, Px(22));
     }
 
     /// <summary>The colour for Godot.</summary>

@@ -26,14 +26,17 @@ build). Right-click the zip, Extract All, then in its folder:
   checks your body and I opens the pack (drink or eat with Enter; at a camp `-` and `+` leave
   things in its store or take them), `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
   stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
-  door), click and move the mouse to look,
+  door; sat inside, the tent's sheet has its stores, chores and what can be done, #487), click and
+  move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
   the weather, stage a serac, a broken ladder, a gust, a twist, a slip or a broken leg, stay
   immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock, the
-  altitude, the oxygen once it flows and when the sun comes onto the ice stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
-  their body comes to rest.
+  altitude, the oxygen once it flows and when the sun comes onto the ice stand top left, and the keys bottom left, each by the glyph of what it does. Each place reached is named across the top, and the climb ends
+  in its debrief (#488): at Camp 1, on a death, or carried down to Base Camp, over its last
+  picture, the verdict, what happened and the expert's review, then Continue or Start over. With
+  `--hour` or `--along` a climber who dies stands up again where their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
@@ -225,14 +228,16 @@ kept 14 days.
   snow in the towers' shade isn't sunlit. Nothing moves on the processor: the shaders place each
   grain from the time and the wind's drift, and the snow is lit by the scene's own sun, sky and
   headlamp, worked out once a grain (`shaders/snow_light.gdshaderinc`).
-- **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
-  hour, lets the picture settle, times every frame on the processor and the graphics card with
-  vsync off, and takes a picture.
+- **The benchmark** (`src/Timing/Benchmark.cs`) first goes round every place untimed, a second
+  each (`--warmup`), so the work that follows loading isn't timed at the first places; then it goes
+  to each place in `src/Core/Places.cs` at its hour, lets the picture settle, times every frame on
+  the processor and the graphics card with vsync off, and takes a picture.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
   plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials, both read live
-  from the core by `ClimbViews`); one theme
+  from the core by `ClimbViews`; the tent's stores, chores and doings as squares with their numbers
+  under them, #487); one theme
   for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in
   `src/Core/Palette.cs`, the gear's pictures in `icons/` and the glyphs in `icons/ui/`), the words in
   `content/screens.json` and `content/hud.json` in English and Russian.
@@ -243,13 +248,15 @@ kept 14 days.
 `dotnet test tests` runs the C# tests (the pure parts in `src/Core`). Godot 4.8 mono imports the
 project with `godot --headless --path . --import`; `dotnet build Everest.csproj -warnaserror`
 builds it. Without a graphics card (a cloud container), lavapipe draws it:
-`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
+`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --warmup=0 --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
 (a frame takes seconds, and the first shader compile minutes).
 
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
-and the prints off, and `climbers=0` leaves the climbers out, to see what they cost; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
+and the prints off, `lamp_shadow=0` the headlamp's shadows, and `climbers=0` leaves the climbers out, to see what they cost
+(`peaks=0`, `camps=0` and `kit=0` likewise); each place's results also give `processMedian`,
+the milliseconds the game's own nodes' `_Process` took a frame; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
