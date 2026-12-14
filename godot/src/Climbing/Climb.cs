@@ -45,6 +45,7 @@ public sealed partial class Climb : Node
     private FirstPersonPlayer _view = null!;
     private Footwork _footwork = null!;
     private RopeTeam _team = null!;
+    private DrawnAlong _drawnAlong = null!;
     private readonly ClimbTent _tent = new();
     /// <summary>The camps' way through their tents' doors, once it's been looked for: none without camps.</summary>
     private ITentPassage? _camps;
@@ -172,6 +173,11 @@ public sealed partial class Climb : Node
     /// <summary>How far along the ground the player is drawn, in metres.</summary>
     public double Along => Drawn.Along;
 
+    /// <summary>How far along the ground <paramref name="climber"/> is drawn now, in metres: the
+    /// physics' own measure, but straight over a ladder from one end to the other, where the ground's
+    /// would stand still at one lip and leap to the other (<see cref="DrawnAlong"/>).</summary>
+    public double AlongOf(string climber) => _drawnAlong.Of(climber);
+
     /// <summary>Whether it's dark enough for the headlamp, by the mountain's clock.</summary>
     public bool Dark => _daylight.Dark;
 
@@ -202,6 +208,7 @@ public sealed partial class Climb : Node
         Underway = resumed is not null || !awaitBegin;
         Start(resumed ?? Expedition.Start(ClimbChoices.StandIn(Mountain, NewSeed()), Rules.All), save: resumed is null && Underway);
         Trail = new Trail(Physics.Terrain.Points[^1].X);
+        _drawnAlong = new DrawnAlong(Physics, Mountain.Route.Layout.Ladders);
         Footing = new PlayerFooting(Physics, Player);
         _view = new FirstPersonPlayer(Physics, Player, Trail, Look, Footing);
         _sink = new FirstPersonSink(_queue.Send, new RouteSteering(new PhysicsSlope(Physics)), Player, _view);
@@ -431,7 +438,7 @@ public sealed partial class Climb : Node
     private Spot Now()
     {
         var view = Physics.Climber(Player);
-        return new Spot(view.X, view.Y, Physics.Along(Player), view.Side);
+        return new Spot(view.X, view.Y, _drawnAlong.Of(Player), view.Side);
     }
 
     /// <summary>The sky and the headlamp by the mountain's clock.</summary>
