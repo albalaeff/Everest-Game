@@ -279,7 +279,7 @@ kept 14 days.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
-  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials, both read live
+  plate; Pemba's words are today's lines at today's moments, `src/Core/Voice/`) and the sheets over it (the pack as a grid of pictures, the self-check as dials, both read live
   from the core by `ClimbViews`; the tent's stores, chores and doings as squares with their numbers
   under them, #487); one theme
   for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in

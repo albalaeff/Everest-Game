@@ -154,6 +154,7 @@ public sealed partial class ClimbHud : Control
         _sheets.AddChild(sheet);
         sheet.Rebuild(this);
         sheet.Enter();
+        Resay();
     }
 
     /// <summary>Closes the sheet open, if any, and gives the mouse back to the look if it had it.</summary>
@@ -172,6 +173,7 @@ public sealed partial class ClimbHud : Control
         {
             Input.MouseMode = Input.MouseModeEnum.Captured;
         }
+        Resay();
     }
 
     public override void _Notification(int what)
@@ -206,6 +208,26 @@ public sealed partial class ClimbHud : Control
 
     private int Constant(string name) => GetThemeConstant(name, GameTheme.Hud);
 
+    /// <summary>How wide the subtitles may run: the theme's width, or what a sheet leaves of the
+    /// screen beside it, less the edges.</summary>
+    private float SaidWidth()
+    {
+        var width = (float)Constant("said_width");
+        if (Open is null)
+        {
+            return width;
+        }
+        var left = GetViewportRect().Size.X - GetThemeConstant("width", GameTheme.Sheet);
+        return Math.Max(0, Math.Min(width, left - 2 * Constant("left")));
+    }
+
+    /// <summary>The subtitles placed again, as a sheet opens or closes beside them.</summary>
+    private void Resay()
+    {
+        Place();
+        BuildSubtitle();
+    }
+
     /// <summary>Stands everything where the theme says, at the screen's size.</summary>
     private void Place()
     {
@@ -221,12 +243,14 @@ public sealed partial class ClimbHud : Control
         _keys.OffsetTop = -Constant("keys_bottom");
         _keys.OffsetBottom = -Constant("keys_bottom");
 
-        var width = Constant("said_width");
+        // Under the middle of what the sheet leaves of the mountain, while one is open.
+        var width = SaidWidth();
+        var shift = Open is null ? 0 : -GetThemeConstant("width", GameTheme.Sheet) / 2f;
         _subtitle.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         _subtitle.GrowHorizontal = GrowDirection.Both;
         _subtitle.GrowVertical = GrowDirection.Begin;
-        _subtitle.OffsetLeft = -width / 2f;
-        _subtitle.OffsetRight = width / 2f;
+        _subtitle.OffsetLeft = shift - width / 2f;
+        _subtitle.OffsetRight = shift + width / 2f;
         _subtitle.OffsetTop = -Constant("said_bottom");
         _subtitle.OffsetBottom = -Constant("said_bottom");
 
@@ -348,7 +372,7 @@ public sealed partial class ClimbHud : Control
         var font = GetThemeFont("font", GameTheme.Said);
         var size = GetThemeFontSize("font_size", GameTheme.Said);
         var across = font.GetStringSize(said.Said, HorizontalAlignment.Left, -1, size).X + 2;
-        var room = Constant("said_width") - 2 * Constant("gap");
+        var room = SaidWidth() - 2 * Constant("gap");
         words.CustomMinimumSize = new Vector2(Math.Min(across, room), 0);
         column.AddChild(words);
         plate.AddChild(column);
