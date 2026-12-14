@@ -135,6 +135,7 @@ public sealed partial class Hazards : Node3D
         }
         _shapes = SeracField.Shapes(Icefall.Seed, SeracField.Fine);
         _height = level.Icefall.Ground.Drawn.HeightAt;
+        _ground = new PuffGround(_height);
         _crossed = [.. climb.Mountain.Route.Layout.Ladders.Select(ladder => (ladder.From, ladder.To))];
         _wind = new IcefallWind(new KnowledgeBase(KnowledgeFiles.All));
         _daylight = GetParent()?.GetNodeOrNull<Daylight>("Daylight");

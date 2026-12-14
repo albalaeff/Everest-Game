@@ -27,6 +27,10 @@ public sealed partial class Hazards
     private ShaderMaterial _whiteoutMaterial = null!;
     private float[] _buffer = [];
     private Vector3 _veil = new(0.9f, 0.9f, 0.9f);
+    private PuffGround _ground = new((_, _) => double.NegativeInfinity);
+
+    /// <summary>How far a puff off the ground is reckoned above it: too far for the ground to cut it.</summary>
+    private const float NoGround = 1e4f;
 
     /// <summary>A puff as it's drawn this frame: where, how big, how much of it shows, its seed, how
     /// white it is, and how far it is from the eye.</summary>
@@ -174,19 +178,27 @@ public sealed partial class Hazards
         {
             var puff = _drawn[_drawn.Count - 1 - index];
             var at = index * 16;
-            _buffer[at] = 1;
-            _buffer[at + 1] = 0;
-            _buffer[at + 2] = 0;
+            // Each stood square to the ground under it and sized by its radius, with how far above
+            // that ground it is: the shader thins it where the ground cuts it.
+            var (above, up) = _ground.Under(puff.At.X, puff.At.Z) is { } under
+                ? ((float)(puff.At.Y - under.Height), Vector(under.Normal))
+                : (NoGround, Vector3.Up);
+            var across = (Vector3.Right - up * up.X).Normalized();
+            var ahead = across.Cross(up);
+            var size = puff.Radius;
+            _buffer[at] = across.X * size;
+            _buffer[at + 1] = up.X * size;
+            _buffer[at + 2] = ahead.X * size;
             _buffer[at + 3] = puff.At.X;
-            _buffer[at + 4] = 0;
-            _buffer[at + 5] = 1;
-            _buffer[at + 6] = 0;
+            _buffer[at + 4] = across.Y * size;
+            _buffer[at + 5] = up.Y * size;
+            _buffer[at + 6] = ahead.Y * size;
             _buffer[at + 7] = puff.At.Y;
-            _buffer[at + 8] = 0;
-            _buffer[at + 9] = 0;
-            _buffer[at + 10] = 1;
+            _buffer[at + 8] = across.Z * size;
+            _buffer[at + 9] = up.Z * size;
+            _buffer[at + 10] = ahead.Z * size;
             _buffer[at + 11] = puff.At.Z;
-            _buffer[at + 12] = puff.Radius;
+            _buffer[at + 12] = above;
             _buffer[at + 13] = puff.Shows;
             _buffer[at + 14] = puff.Seed;
             _buffer[at + 15] = puff.Snow;
