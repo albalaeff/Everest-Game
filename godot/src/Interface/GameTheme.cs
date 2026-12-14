@@ -14,7 +14,7 @@ namespace Everest.Interface;
 /// fonts, colours and spaces from here by the names below, and Godot's own controls (a button, a
 /// panel) look the same, for the screens still to come.
 /// </summary>
-public static class GameTheme
+public static partial class GameTheme
 {
     /// <summary>Words: the small capitals over a title, the game's title, the line under it, a
     /// screen's name, a line's name, the words under a line's name, a setting's choice, a hint, a
@@ -163,6 +163,7 @@ public static class GameTheme
 
         Controls(theme, scale);
         Climb(theme, scale);
+        Debrief(theme, scale);
         BaseCampTheme.Add(theme, scale);
         return theme;
     }

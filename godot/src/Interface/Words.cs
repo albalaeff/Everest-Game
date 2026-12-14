@@ -9,7 +9,7 @@ namespace Everest.Interface;
 /// `content/hud.json`) and the rest from the files today's game reads (the main menu's, Pemba's, the
 /// pack's, the tent's, the coach's, the god mode's), so the two games say the same while both live.
 /// </summary>
-public sealed class Words
+public sealed partial class Words
 {
     private static readonly Lazy<(TextFile Screens, TextFile Menu, TextFile Sherpa, TextFile Hud, TextFile Pack, TextFile Tent, TextFile Coach, TextFile God)> Files = new(() => (
         TextFile.Parse(ContentFiles.Text("screens.json")),
