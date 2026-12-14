@@ -31,6 +31,7 @@ public sealed partial class ClimbSound : Node
     private const int DecodeChunk = 16384;
 
     private WalkEars? _ears;
+    private ClimbSounds? _sounds;
     private Walker? _walker;
     private Daylight? _daylight;
     private AudioStreamPlayer? _speakers;
@@ -66,7 +67,8 @@ public sealed partial class ClimbSound : Node
         _decoding.Start();
         _mixing.Start();
         var route = Route.Parse(FileAccess.GetFileAsString("res://level/route.json"));
-        _ears = new WalkEars(route, new ClimbSounds(mixer, Seed), Walker.PembaAhead);
+        _sounds = new ClimbSounds(mixer, Seed);
+        _ears = new WalkEars(route, _sounds, Walker.PembaAhead);
         GD.Print($"Everest Godot test: sound at {rate} Hz, M mutes it");
     }
 
@@ -88,6 +90,11 @@ public sealed partial class ClimbSound : Node
         var right = camera.GlobalBasis.X.Normalized();
         _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
     }
+
+    /// <summary>A hazard of the route heard going (#315), where the hazards' picture has it: a serac's
+    /// crack and its fall, an avalanche's slab and its roar, a bridge giving way. Nothing in the
+    /// benchmark's silence.</summary>
+    public void Hazard(HazardHeard hazard) => _sounds?.Hazard(hazard);
 
     public override void _UnhandledInput(InputEvent input)
     {
