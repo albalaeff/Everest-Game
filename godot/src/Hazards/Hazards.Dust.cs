@@ -243,7 +243,10 @@ public sealed partial class Hazards
         // Down a crevasse, the sky's light and the snow's, spread evenly, and a little of the sun's.
         var down = sunLight * 0.12f + 0.6f * (skyLight + bounce) + lampLight * 0.05f;
         _pitDown.SetShaderParameter("light", down);
-        _pitLumps.SetShaderParameter("light", down);
+        foreach (var hole in _holes)
+        {
+            hole.SetShaderParameter("light", down);
+        }
     }
 
     private static Vector3 Linear(Color colour)

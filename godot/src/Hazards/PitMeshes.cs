@@ -18,10 +18,12 @@ public static class PitMeshes
     /// <summary>How far over the drawn snow the hole's top lies, in metres.</summary>
     private const double OverSnow = 0.04;
 
-    private static readonly Color CutTop = new(0.84f, 0.89f, 0.95f);
-    private static readonly Color CutBottom = new(0.62f, 0.76f, 0.9f);
-    private static readonly Color IceTop = new(0.42f, 0.68f, 0.88f);
-    private static readonly Color IceBottom = new(0.04f, 0.12f, 0.24f);
+    // The snow's cut edge (alpha 0: in the open) and the crevasse's ice (alpha 1: under the bridge's
+    // snow), sRGB.
+    private static readonly Color CutTop = new(0.84f, 0.89f, 0.95f, 0);
+    private static readonly Color CutBottom = new(0.62f, 0.76f, 0.9f, 0);
+    private static readonly Color IceTop = new(0.42f, 0.68f, 0.88f, 1);
+    private static readonly Color IceBottom = new(0.04f, 0.12f, 0.24f, 1);
 
     /// <summary>The hole's top and what's seen down it, and the height of its edge, over the snow
     /// <paramref name="height"/> gives (minus infinity off it: the hole's own height then).</summary>
@@ -40,13 +42,13 @@ public static class PitMeshes
         var edge = sum / Math.Max(rim.Count, 1);
         var middle = new V3(pit.Middle.X, Math.Max(edge, double.IsFinite(middleGround) ? middleGround + OverSnow : edge), pit.Middle.Z);
 
-        var top = new Builder();
+        var top = new Builder(edge);
         for (var index = 0; index < rim.Count; index++)
         {
             top.Triangle(middle, rim[index], rim[(index + 1) % rim.Count], V3.Up, Colors.Black, Colors.Black, Colors.Black);
         }
 
-        var down = new Builder();
+        var down = new Builder(edge);
         // The snow's cut edge round the hole, a little ragged on its way down.
         var low = edge - pit.Snow;
         for (var index = 0; index < rim.Count; index++)
@@ -88,9 +90,11 @@ public static class PitMeshes
         return away.LengthSquared > 1e-9 ? point + away.Normalized() * by : point;
     }
 
-    private sealed class Builder
+    /// <summary>Triangles, each point with how far under the hole's edge (<paramref name="edge"/>) it is in UV.x.</summary>
+    private sealed class Builder(double edge)
     {
         private readonly List<Vector3> _points = [];
+        private readonly List<Vector2> _under = [];
         private readonly List<Vector3> _normals = [];
         private readonly List<Color> _colours = [];
 
@@ -109,6 +113,7 @@ public static class PitMeshes
                 _points.Add(new Vector3((float)point.X, (float)point.Y, (float)point.Z));
                 _normals.Add(normal);
                 _colours.Add(colour);
+                _under.Add(new Vector2((float)Math.Max(edge - point.Y, 0), 0));
             }
         }
 
@@ -119,6 +124,7 @@ public static class PitMeshes
             arrays[(int)Godot.Mesh.ArrayType.Vertex] = _points.ToArray();
             arrays[(int)Godot.Mesh.ArrayType.Normal] = _normals.ToArray();
             arrays[(int)Godot.Mesh.ArrayType.Color] = _colours.ToArray();
+            arrays[(int)Godot.Mesh.ArrayType.TexUV] = _under.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
             return mesh;

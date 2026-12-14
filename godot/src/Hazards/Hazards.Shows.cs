@@ -285,6 +285,7 @@ public sealed partial class Hazards
         private readonly MeshInstance3D? _top;
         private readonly MeshInstance3D? _down;
         private readonly float _edge;
+        private readonly ShaderMaterial? _under;
 
         public Crumbling(Hazards hazards, Crumble crumble, double starts)
             : base(starts, ShakenWithin * 0.25)
@@ -297,7 +298,9 @@ public sealed partial class Hazards
                 _edge = edge;
                 _top = Part("hole", top, hazards._pitTop);
                 _down = Part("hole-down", down, hazards._pitDown);
-                _down.SetInstanceShaderParameter("edge", edge);
+                _under = (ShaderMaterial)hazards._pitLumps.Duplicate();
+                _under.SetShaderParameter("edge", edge);
+                hazards._holes.Add(_under);
             }
             _lumps = [.. crumble.Lumps.Select((lump, index) => Part($"lump-{index}", IceMeshes.Of([lump.Mesh], detailed: false), hazards._moving))];
             At = crumble.Lumps.Count > 0 ? Vector(crumble.Lumps[0].From) : Vector3.Zero;
@@ -323,11 +326,7 @@ public sealed partial class Hazards
                     if (_down is not null)
                     {
                         var under = lump.Position.Y < _edge - Crumble.BridgeSnow * 0.5f;
-                        lump.MaterialOverride = under ? _hazards._pitLumps : _hazards._moving;
-                        if (under)
-                        {
-                            lump.SetInstanceShaderParameter("edge", _edge);
-                        }
+                        lump.MaterialOverride = under ? _under : _hazards._moving;
                     }
                 }
                 else
@@ -352,6 +351,10 @@ public sealed partial class Hazards
             }
             _top?.QueueFree();
             _down?.QueueFree();
+            if (_under is not null)
+            {
+                _hazards._holes.Remove(_under);
+            }
         }
 
         private MeshInstance3D Part(string name, Mesh mesh, Material material)

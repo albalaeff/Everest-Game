@@ -79,6 +79,7 @@ public sealed partial class Hazards : Node3D
     private ShaderMaterial _pitTop = null!;
     private ShaderMaterial _pitDown = null!;
     private ShaderMaterial _pitLumps = null!;
+    private readonly List<ShaderMaterial> _holes = [];
     private IReadOnlyList<SeracShape> _shapes = [];
     private IReadOnlyList<(double From, double To)> _crossed = [];
     private Func<double, double, double> _height = (_, _) => double.NegativeInfinity;
