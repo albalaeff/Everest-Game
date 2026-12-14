@@ -161,7 +161,7 @@ public sealed partial class Walker : Node3D
         _pressedTo = Math.Max(_pressedTo, Distance);
         // Pemba's prints where the climb has him; a few metres ahead of the eyes where none runs.
         var pemba = Math.Min(Climbing && _climb.Sherpa is { } sherpa
-            ? _route.DistanceAt(_climb.Physics.Along(sherpa))
+            ? _route.DistanceAt(_climb.AlongOf(sherpa))
             : Distance + PembaAhead, _route.Length);
         foreach (var step in Footfalls.Walk(_route, _pembaTo + 1e-6, pemba, Footfalls.Gait.Pemba))
         {
