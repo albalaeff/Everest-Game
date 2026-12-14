@@ -47,6 +47,8 @@ public sealed partial class Benchmark : Node
     private readonly Dictionary<string, List<double>> _passes = [];
     private ulong _passesFrame;
     private int _index = -1;
+    /// <summary>Whether this is the first, untimed lap of the places (<see cref="Options.Warmup"/>).</summary>
+    private bool _warming;
     private bool _measuring;
     private double _elapsed;
     private int _count;
@@ -74,6 +76,7 @@ public sealed partial class Benchmark : Node
         GetTree().ProcessFrame += () => _processStart = Time.GetTicksUsec();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         _walker.Still = true;
+        _warming = _options.Warmup > 0 && _places.Count > 0;
         Next();
     }
 
@@ -84,6 +87,16 @@ public sealed partial class Benchmark : Node
         _last = now;
         _elapsed += frame / 1000.0;
         _count++;
+        if (_warming)
+        {
+            // Two frames draw what's there with every pipeline it needs; the seconds let the work
+            // that follows the load end.
+            if (_elapsed >= _options.Warmup && _count >= 2)
+            {
+                Next();
+            }
+            return;
+        }
         if (!_measuring)
         {
             if (_elapsed >= _options.Settle && _count >= Math.Max(_options.Frames, SkySettles))
@@ -116,6 +129,11 @@ public sealed partial class Benchmark : Node
     private void Next()
     {
         _index++;
+        if (_index >= _places.Count && _warming)
+        {
+            (_warming, _index) = (false, 0);
+            GD.Print("Benchmark: warmed up, now timing each place");
+        }
         if (_index >= _places.Count)
         {
             Write();
@@ -133,7 +151,7 @@ public sealed partial class Benchmark : Node
             _walker.Hold(view.Position, view.Rotation, view.Fov);
         }
         (_measuring, _elapsed, _count) = (false, 0, 0);
-        GD.Print($"Benchmark: {place.Title}");
+        GD.Print($"Benchmark: {place.Title}{(_warming ? " (warming up)" : "")}");
     }
 
     /// <summary>The passes of the latest frame the graphics card has timed, as Godot's own

@@ -37,6 +37,7 @@ public sealed partial class Screens : CanvasLayer
     private Daylight _daylight = null!;
     private Walker _walker = null!;
     private Climb? _climb;
+    private Debriefing? _debriefing;
     private Node? _snow;
     private CanvasLayer? _hud;
     private ScreensCheck? _check;
@@ -276,6 +277,7 @@ public sealed partial class Screens : CanvasLayer
         _settings.Language = language;
         Words = Words.In(language);
         (_hud as WalkHud)?.Speak(Words);
+        _debriefing?.Speak(Words);
         // Built anew once the row that changed it is done with the key.
         Callable.From(() =>
         {
@@ -333,6 +335,13 @@ public sealed partial class Screens : CanvasLayer
             _check.Run(this);
             return;
         }
+        // The climb's end and its places, once a climb runs (#488).
+        if (_climb is { Running: true })
+        {
+            _debriefing = new Debriefing { Name = "Debriefing" };
+            AddChild(_debriefing);
+            _debriefing.Build(_climb, this, _hud as WalkHud);
+        }
         OpenMainMenu(1.6);
     }
 
@@ -357,7 +366,49 @@ public sealed partial class Screens : CanvasLayer
     }
 
     /// <summary>From the climb to the pause: the climb's last picture held still under the menu.</summary>
-    private async void Pause()
+    private void Pause() => Hold(new PauseScreen());
+
+    /// <summary>The climb's end (#488): its debrief over its last picture held still, if the climb is
+    /// on the screen to end; false while it isn't (a screen is up, or the night is passing).</summary>
+    public bool Debrief(DebriefView view)
+    {
+        if (_busy || _stack.Count > 0)
+        {
+            return false;
+        }
+        (_hud as WalkHud)?.Hud.Close();
+        Hold(new DebriefScreen(view));
+        return true;
+    }
+
+    /// <summary>From the debrief to a new climb at Base Camp, behind the night (#488).</summary>
+    public async void StartOver()
+    {
+        if (_busy || _climb is null)
+        {
+            return;
+        }
+        _busy = true;
+        await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
+        Clear();
+        _frozen.Drop();
+        _veil.Visible = false;
+        GetViewport().Disable3D = false;
+        _climb.StartOver();
+        _walker.Lamp.Visible = _daylight.Dark;
+        _walker.Camera.MakeCurrent();
+        SetHud(true);
+        GetTree().Paused = false;
+        if (_mouseWasCaptured)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+        await ToSignal(_curtain.Open(0.8), Tween.SignalName.Finished);
+        _busy = false;
+    }
+
+    /// <summary>From the climb to <paramref name="screen"/>: the climb's last picture held still under it.</summary>
+    private async void Hold(Screen screen)
     {
         _busy = true;
         _mouseWasCaptured = Input.MouseMode == Input.MouseModeEnum.Captured;
@@ -370,7 +421,7 @@ public sealed partial class Screens : CanvasLayer
         GetViewport().Disable3D = true;
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
-        Push(new PauseScreen());
+        Push(screen);
         _busy = false;
     }
 
@@ -489,6 +540,33 @@ public sealed partial class Screens : CanvasLayer
                 // An Action, not a Func<Task>: Godot can't hand a Task back as a Variant.
                 Callable.From(() => HoldClimb(open == "pause-settings")).CallDeferred();
                 break;
+            case "debrief":
+            case "debrief-died":
+            case "debrief-evacuated":
+            case "debrief-clean":
+                _started = true;
+                _daylight.SetHour(_climbHour);
+                _walker.Lamp.Visible = _daylight.Dark;
+                _walker.Camera.MakeCurrent();
+                GetTree().Paused = true;
+                SetHud(false);
+                Callable.From(() => HoldDebrief(DebriefSamples.View(open, _climb))).CallDeferred();
+                break;
+            case "banner":
+            case "banner-camp":
+                _daylight.SetHour(_climbHour);
+                _walker.Camera.MakeCurrent();
+                SetHud(true);
+                _started = true;
+                if (_hud is WalkHud banner)
+                {
+                    banner.ShowKeys(false);
+                    var shown = new PlaceBanner { Name = "PlaceBanner" };
+                    banner.AddChild(shown);
+                    shown.Speak(Words);
+                    shown.Show(DebriefSamples.Place(open, _climb), held: true);
+                }
+                break;
             case "climb":
             case "hud":
             case "hud-rope":
@@ -586,6 +664,20 @@ public sealed partial class Screens : CanvasLayer
         {
             Push(new SettingsScreen());
         }
+    }
+
+    /// <summary>For <see cref="Stage"/>: the climb drawn for a while first, then the debrief over its
+    /// picture held (#488).</summary>
+    private async void HoldDebrief(DebriefView view)
+    {
+        for (var frame = 0; frame < 10; frame++)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.01);
+        GetViewport().Disable3D = true;
+        _veil.Visible = true;
+        Push(new DebriefScreen(view));
     }
 
     /// <summary>For <see cref="ScreensCheck"/>: draws <paramref name="picture"/> in place of the mountain.</summary>
