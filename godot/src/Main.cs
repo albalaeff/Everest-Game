@@ -26,7 +26,14 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
-        var options = Options.Parse(OS.GetCmdlineUserArgs());
+        // The benchmark draws what the command line says, High unless it says otherwise; the game
+        // draws what the player chose in the settings, High until they choose.
+        var arguments = OS.GetCmdlineUserArgs();
+        var options = Options.Parse(arguments);
+        if (!options.Benchmark)
+        {
+            options = Options.Parse(arguments, Interface.Settings.Load().Graphics);
+        }
         var routeJson = FileAccess.GetFileAsString("res://level/route.json");
         var route = Route.Parse(routeJson);
         var light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
@@ -56,35 +63,13 @@ public partial class Main : Node3D
         AddChild(walker);
         walker.Build(route, map, climb);
 
-        var viewport = GetViewport();
-        // FSR needs Forward+; the Mobile renderer scales the 3D up as it is.
-        var renderer = RenderingServer.GetCurrentRenderingMethod();
-        viewport.Scaling3DMode = renderer == "forward_plus" ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
-        viewport.Scaling3DScale = (float)options.Scale;
         var graphics = options.Graphics;
-        viewport.Msaa3D = graphics.Msaa switch
-        {
-            0 => Viewport.Msaa.Disabled,
-            4 => Viewport.Msaa.Msaa4X,
-            8 => Viewport.Msaa.Msaa8X,
-            _ => Viewport.Msaa.Msaa2X,
-        };
-        viewport.ScreenSpaceAA = graphics.Smaa ? Viewport.ScreenSpaceAAEnum.Smaa : graphics.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
-        viewport.MeshLodThreshold = (float)graphics.Lod;
-        viewport.AnisotropicFilteringLevel = graphics.Aniso switch
-        {
-            0 => Viewport.AnisotropicFiltering.Disabled,
-            2 => Viewport.AnisotropicFiltering.Anisotropy2X,
-            4 => Viewport.AnisotropicFiltering.Anisotropy4X,
-            16 => Viewport.AnisotropicFiltering.Anisotropy16X,
-            _ => Viewport.AnisotropicFiltering.Anisotropy8X,
-        };
-        RenderingServer.GlobalShaderParameterSet("ground_far", (float)graphics.Far);
+        Picture.Draw(GetViewport(), daylight, graphics);
         // The whole screen to itself, at the screen's own size, as a game runs and as it's timed.
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed);
 
         var settings = graphics.Differences(new Graphics());
-        GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {renderer}, {level.Meshes} meshes, {(settings.Length > 0 ? settings : "the usual settings")}");
+        GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingMethod()}, {level.Meshes} meshes, {(settings.Length > 0 ? settings : "the usual settings")}");
         if (options.Benchmark)
         {
             var benchmark = new Benchmark { Name = "Benchmark" };

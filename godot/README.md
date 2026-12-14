@@ -39,19 +39,28 @@ build). Right-click the zip, Extract All, then in its folder:
   `--hour` or `--along` a climber who dies stands up again where their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
-- **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
-  screen, Forward+ at 75%) and opens the `results` folder: `<label>-results.txt` has each place's
+- **The picture's settings** are under Settings → Graphics: the quality (High, Medium, Low) sets
+  every row at once, and each row can be set on its own: the resolution the 3D is drawn at (100 %
+  is the screen's own pixels; less is scaled up, softer), the sun's shadows, anti-aliasing (8x,
+  4x or 2x MSAA, SMAA or off), texture filtering (16x down to 2x) and the detail far off. The game
+  starts at High, the screen's own pixels and nothing simplified; a slower computer can lower it
+  there. Low is what the test laptop was tuned to (#398). Choices take hold at once and are kept in
+  `settings.cfg` beside the saves (`src/Core/GraphicsChoices.cs`).
+- **`run-benchmark.bat`** times every benchmark place at each quality (High, Medium, Low) and opens
+  the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
-- **`run-sweep.bat`** (#398) times every place with the defaults, then with one of them changed
+- **`run-sweep.bat`** (#398) times every place at Low, then with one setting changed
   at a time (the first sweep's shadows, a 4096 shadow map, shadows to 140 m, no prepass, LODs at
   1 px, full detail far off, 8x and 2x slant samples, SMAA, the whole screen), into
-  `results-sweep-3`: about 12 minutes. The defaults (`src/Core/Graphics.cs`) are the second
-  sweep's choice: the ground's depth drawn first, slant samples 4x, LODs at 4 px, plainer past
-  40 m, the sun's shadows in 2 splits to 100 m on a 2048 map, 2x MSAA, the 3D at 75 %.
+  `results-sweep-3`: about 12 minutes. Low is the second sweep's choice: the 3D at 75 %, slant
+  samples 4x, LODs at 4 px, plainer past 40 m, the sun's shadows in 2 splits to 100 m on a 2048
+  map, 2x MSAA.
 
 `src/Core/Options.cs` lists every option, and `src/Core/Graphics.cs` the picture's settings
-(`--shadows=4 --shadow-distance=160 --shadow-size=4096 --shadow-filter=1 --msaa=0 --fxaa --smaa
---aniso=8 --no-glow --lod=1 --far=0 --prepass=0 --near-first`); they go after `--`. The renderer is Godot's own
+(`--quality=low --scale=0.75 --shadows=2 --shadow-distance=100 --shadow-size=2048 --shadow-filter=1
+--msaa=0 --fxaa --smaa --aniso=8 --no-glow --lod=4 --far=40 --prepass=0 --near-first`); they go
+after `--`. The benchmark starts from High, the game from the player's settings, and the command
+line changes what it names. The renderer is Godot's own
 `--rendering-method mobile` (the default) or `forward_plus`, before the `--`, and so is
 `--gpu-profile`, with which the benchmark also times each of the graphics card's passes (the
 sun's shadows, the scene, the glow) and lists the slowest in its table.

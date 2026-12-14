@@ -9,7 +9,8 @@ namespace Everest.Core;
 /// the benchmark's places and quits; `--hour=10:30` sets the climb's clock on to that hour;
 /// `--along=52` puts the climber that far along the route (both the god mode's, #451: without them
 /// the climb goes on where it was saved, or sets off from Base Camp at the sources' hour); `--scale=0.75` draws the 3D at that share of the window's
-/// size and scales it up (FSR with Forward+, plainly with Mobile); `--out=DIR` is where the
+/// size and scales it up (FSR with Forward+, plainly with Mobile), and `--quality=low` (high,
+/// medium or low) sets the picture as the settings' qualities do; `--out=DIR` is where the
 /// benchmark writes its results; `--places` limits it to some places; `--label` names the run in
 /// its results; `--settle` and `--measure` are the seconds each place settles and is timed for,
 /// `--frames` the fewest frames of each; `--windowed` runs in a window (`--resolution` sets its
@@ -23,7 +24,8 @@ public sealed record Options
     public bool Benchmark { get; private init; }
     public double? Hour { get; private init; }
     public double? Along { get; private init; }
-    public double Scale { get; private init; } = 0.75;
+    /// <summary>The share of the window's size the 3D is drawn at (<see cref="Core.Graphics.Scale"/>).</summary>
+    public double Scale => Graphics.Scale;
     public string Out { get; private init; } = "results";
     public string Label { get; private init; } = "";
     public IReadOnlyList<string> Places { get; private init; } = [];
@@ -44,9 +46,13 @@ public sealed record Options
     /// <summary>How the picture is drawn.</summary>
     public Graphics Graphics { get; private init; } = new();
 
-    public static Options Parse(IEnumerable<string> arguments)
+    public static Options Parse(IEnumerable<string> arguments) => Parse(arguments, new Graphics());
+
+    /// <summary>The options, the picture's settings starting from <paramref name="graphics"/> (the
+    /// player's own, from the settings) and changed by any the command line gives.</summary>
+    public static Options Parse(IEnumerable<string> arguments, Graphics graphics)
     {
-        var options = new Options();
+        var options = new Options { Graphics = graphics };
         foreach (var argument in arguments)
         {
             var (name, value) = Split(argument);
@@ -55,7 +61,6 @@ public sealed record Options
                 "benchmark" => options with { Benchmark = true },
                 "hour" => options with { Hour = LightTable.ParseTime(value) },
                 "along" => options with { Along = Number(value) },
-                "scale" => options with { Scale = Math.Clamp(Number(value), 0.25, 2.0) },
                 "out" => options with { Out = value },
                 "label" => options with { Label = value },
                 "places" => options with { Places = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) },

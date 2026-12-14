@@ -51,6 +51,9 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>What the screens say, in the language chosen.</summary>
     public Words Words { get; private set; } = null!;
 
+    /// <summary>How the picture is drawn: the player's choice in the settings, or the command line's.</summary>
+    public Graphics Graphics { get; private set; } = new();
+
     /// <summary>True while the game fills the screen.</summary>
     public bool Fullscreen => DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
 
@@ -77,6 +80,7 @@ public sealed partial class Screens : CanvasLayer
         _veil.Visible = false;
 
         _settings = Settings.Load();
+        Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
         _check = ScreensCheck.FromEnvironment();
         Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));
         Fit();
@@ -287,6 +291,14 @@ public sealed partial class Screens : CanvasLayer
             }
             Hint();
         }).CallDeferred();
+    }
+
+    /// <summary>Draws the picture as <paramref name="graphics"/> says from now on, and in the games to come.</summary>
+    public void SetGraphics(Graphics graphics)
+    {
+        Graphics = graphics;
+        _settings.Graphics = graphics;
+        Picture.Draw(GetViewport(), _daylight, graphics);
     }
 
     /// <summary>Fills the screen, or runs in a window, from now on, and in the games to come.</summary>
@@ -626,9 +638,13 @@ public sealed partial class Screens : CanvasLayer
                 LiveSnow(true);
                 _veil.Visible = true;
                 Push(new MainMenu());
-                if (open == "settings")
+                if (open is "settings" or "graphics")
                 {
                     Push(new SettingsScreen());
+                }
+                if (open == "graphics")
+                {
+                    Push(new GraphicsScreen());
                 }
                 break;
         }
