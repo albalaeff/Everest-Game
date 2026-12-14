@@ -110,9 +110,11 @@ public sealed class ClimberRopes
     private const double ShortBends = 0.3;
 
     /// <summary>Past the end of its line, or so taut the rope comes no nearer than this to the stroke, in
-    /// metres, the right hand lets the jumar go, its cam holding the rope (#455); and takes it again once
-    /// the rope comes this near.</summary>
+    /// metres, or where the rope comes further than this past the arm's reach, the body bent for it, the
+    /// right hand lets the jumar go, its cam holding the rope (#455); and takes it again once the rope
+    /// comes this near, within reach.</summary>
     private const double LetGo = 0.45;
+    private const double ReachGive = 0.15;
     private const double TakeAgain = 0.3;
 
     /// <summary>How long the right hand takes to come back from the jumar it let go of to swinging free,
@@ -641,9 +643,13 @@ public sealed class ClimberRopes
         {
             _let = false;
         }
-        else if (_let ? Short(device.Rope, body.Root).Length < TakeAgain : _holding && _lifted >= 1 && Short(device.Rope, body.Root).Length > LetGo)
+        else if (_let || (_holding && _lifted >= 1))
         {
-            _let = !_let;
+            var (shortBy, beyond) = Reaching(device.Rope, body.Root);
+            if (_let ? shortBy < TakeAgain && beyond < ReachGive / 2 : shortBy > LetGo || beyond > ReachGive)
+            {
+                _let = !_let;
+            }
         }
         if (hand.Job != HandJob.Jumar || device.Rope is null || hand.Out < Gripped || _let)
         {
@@ -714,6 +720,17 @@ public sealed class ClimberRopes
         }
         var at = Stroked(id, root, false);
         return rope.Reachable(_stroke, at) - at;
+    }
+
+    /// <summary>How far short of the stroke the rope <paramref name="id"/> comes, and how far the right
+    /// hand would go past the arm's reach of its shoulder to hold the jumar where it comes, the body bent
+    /// for it, in metres, the climber's frame <paramref name="root"/>.</summary>
+    private (double Short, double Beyond) Reaching(string id, Affine root)
+    {
+        var shortBy = Short(id, root);
+        var local = root.Inverse().Point(Stroked(id, root, true) + shortBy);
+        var stoop = StoopFor(local, 1) * Math.Min(shortBy.Length / ShortBends, 1);
+        return (shortBy.Length, local.DistanceTo(ShoulderAt(stoop, 1)) - Arm);
     }
 
     /// <summary>Where a hand goes in the world for its job, <paramref name="progress"/> through it:
