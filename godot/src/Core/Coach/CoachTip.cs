@@ -1,0 +1,60 @@
+namespace Everest.Core.Coach;
+
+/// <summary>
+/// What the coach can say (today's `CoachTip`, src/interface/coach.ts): the tutorial's tips, each said
+/// once where the route first needs it, but the ropes', said whenever the player is stuck on them, and
+/// the warnings, said whenever they matter. Each is named in content/coach.json as
+/// <see cref="Readouts.Word"/> writes it ("serac-crack").
+/// </summary>
+public enum CoachTip
+{
+    BrokenLeg,
+    BrokenArm,
+    Carried,
+    HauledUp,
+    Carrying,
+    CasualtyAid,
+    CasualtyNoFirstAid,
+    CasualtyAnchor,
+    CasualtyNoRescueKit,
+    CasualtyRopeDown,
+    CasualtyRopeUp,
+    CasualtyHaul,
+    CasualtyCarry,
+    Sprained,
+    Walk,
+    Clip,
+    Anchor,
+    RopeEnd,
+    Jumar,
+    LadderUp,
+    LadderDown,
+    Crossing,
+    Ice,
+    Seracs,
+    Hanging,
+    HangingCarabiner,
+    HangingNoJumar,
+    CrevasseFloor,
+    PickPoor,
+    IceWall,
+    OnIce,
+    IceDown,
+    Rappel,
+    Careless,
+    Unclipped,
+    StoppedUnderSeracs,
+    CramponLoose,
+    Lamp,
+    SeracCrack,
+    LadderCreak,
+    LadderBroken,
+    Haul,
+    Gust,
+    LadderTwist,
+    Passing,
+    LadderShared,
+    LadderBounced,
+    LadderWait,
+    FrontPoints,
+}

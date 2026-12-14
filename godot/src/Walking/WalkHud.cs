@@ -20,7 +20,8 @@ namespace Everest.Walking;
 /// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
 /// to clear, cloud, snow, wind or storm; F2 opens the god mode's sheet (#485). While the climb runs,
 /// its instruments read the C# core (the altimeter, the oxygen once the mask is on, the sun on the
-/// Icefall's ice), Tab opens the self-check and I the pack, each kept up to date while it's open.
+/// Icefall's ice), Pemba's words stand under them as subtitles (<see cref="PembaSubtitles"/>), Tab
+/// opens the self-check and I the pack, each kept up to date while it's open.
 /// Not drawn in the benchmark, whose pictures are of the place alone.
 /// </summary>
 public sealed partial class WalkHud : CanvasLayer
@@ -46,6 +47,7 @@ public sealed partial class WalkHud : CanvasLayer
     private string _shown = "";
     private double _readIn;
     private GodPowers? _god;
+    private PembaSubtitles? _pemba;
 
     /// <summary>The climb's screen it draws.</summary>
     public ClimbHud Hud { get; } = new() { Name = "Climb" };
@@ -85,6 +87,7 @@ public sealed partial class WalkHud : CanvasLayer
         var knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _scale = new SectionScale(_terrain, new SectionAltitude(knowledge.Number("route.base-camp-altitude"), knowledge.Number("route.camp-1-altitude")));
         _bottle = new BodyFacts(knowledge).OxygenNumbers().BottlePressure;
+        _pemba = new PembaSubtitles(Hud, new SherpaFacts(knowledge).Fills, knowledge.Number("time.first-light") * 3600);
         // The tent's sheet, while the player is in a tent (#487).
         AddChild(new TentScreen(this));
         Tell();
@@ -143,6 +146,7 @@ public sealed partial class WalkHud : CanvasLayer
             var (hours, on) = Readouts.Sun(climb.Rules.Clock.TimeOfDay / 3600, _warmth.From, _warmth.Until);
             Sun = new SunOnIce(hours, on);
             ReadAgain(climb, delta);
+            _pemba?.Hear(climb, delta);
         }
         else
         {
@@ -285,6 +289,7 @@ public sealed partial class WalkHud : CanvasLayer
     {
         Hud.Speak(words);
         Tell();
+        _pemba?.Speak();
         // The sheet's own words (where the climber is, the camp's store) in the new language.
         _shown = "";
         _readIn = 0;

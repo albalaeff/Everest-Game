@@ -50,6 +50,8 @@ internal static class InterfaceSamples
                 walk.ShowKeys(false);
                 walk.Sun = new SunOnIce(2.17, false);
                 hud.Show(new BodySheet(new BodyView("tired", ["out-of-breath", "thirsty", "numb-fingers"], 84, "steady")));
+                // Pemba's words beside a sheet: under the middle of what it leaves of the mountain.
+                hud.Say(words.Sherpa.Say("name"), words.Sherpa.Say("safe.2"));
                 break;
             case "tent":
             case "tent-cooking":
