@@ -19,8 +19,9 @@ public sealed record SunOnIce(double Hours, bool On);
 public sealed record KeyPrompt(string Key, string Words, bool Now = false, string? Glyph = null);
 
 /// <summary>A coach's card: what it's about, what to do, and the steps, each done or still to do.
-/// Its words name keys as content/'s coach does, "{R}".</summary>
-public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps);
+/// Its words name keys as content/'s coach does, "{R}". The glyph (icons/ui/) before what it's about:
+/// the rope's, or the ice's for the ice tools (#456).</summary>
+public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps, string Glyph = "rope");
 
 public sealed record CoachStep(string Words, bool Done);
 

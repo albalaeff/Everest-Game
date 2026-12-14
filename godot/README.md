@@ -157,7 +157,13 @@ kept 14 days.
   broken off where it bites poorly, knocks chips, plates and powder off onto the drawn ground
   (`IceScars`, `DrawnIce`; drawn by `IceMarks` with `shaders/ice-craters`, baked once into a
   texture as the climb starts, `ice-mark` and `ice-powder`), is heard (`ClimbSound.Struck`), and
-  jolts your eyes if it's yours (`StrikeKick`).
+  jolts your eyes if it's yours (`StrikeKick`). The coach (`IceCoach`, `IceTools.Coach.cs`): while
+  the body climbs for you, its sheet asks at the foot of each face of ice come to from below whether
+  you climb it yourself (`IceCoachSheet`), the body waiting there; climbing it yourself (the climb's
+  `OwnIce`), its card ticks the steps (first pick, the other tool, feet up, over the lip), the keys
+  to press stand along the bottom, a ring on the ice shows where the next click's pick goes, green
+  where it bites, amber where poorly, red where not (`shaders/ice-ring`), and B hands the face back
+  to the body. Climbing by hand the whole way (`--manual`), the card comes up at every face unasked.
 - **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
   weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
   today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
