@@ -145,6 +145,19 @@ kept 14 days.
   the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
   the player's eyes, or place it again; once posed they put things in its hands and hide a hand
   they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
+- **The ice tools** (#456, `src/IceTools/`, `src/Core/IceTools/`): the ice axe (the real one off
+  the pack, `ToolModels`) and, with a second tool, the technical tool (`climbers/gear/ice-tool.glb`)
+  in the climbers' hands as the core has their picks, drawn off the pack at a face of ice, swung
+  into each pick, levered out for the next and strapped on again after (`HandTool`,
+  `ClimberTools`, checked against today's game by `tools/icetools-fixtures.ts`); your hands are
+  the scanned glove closed round each shaft (`ToolHands`), and the body stands up on its front
+  points as far as its tools take (`ToolStance`), as the figures' hook at `Order` 10. A click
+  swings where you look (`IceAiming`, the climb's `ToolAim`): up a face as high as you look, over
+  its lip, or the crampons at your boots. Each strike leaves its crater, or the bowl of a plate
+  broken off where it bites poorly, knocks chips, plates and powder off onto the drawn ground
+  (`IceScars`, `DrawnIce`; drawn by `IceMarks` with `shaders/ice-craters`, baked once into a
+  texture as the climb starts, `ice-mark` and `ice-powder`), is heard (`ClimbSound.Struck`), and
+  jolts your eyes if it's yours (`StrikeKick`).
 - **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
   weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
   today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
@@ -161,8 +174,9 @@ kept 14 days.
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
   stakes, the stones on Base Camp's rubble (scanned rocks, `camps/rocks/`) and what's inside: the
   inner tent, the mats, the stove, the lantern, the boots and the pack (`TentKit`,
-  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, a mesh for each
-  colour drawn many times. The flies let the light through as cloth does (`shaders/tent_fly`):
+  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, each team's drawn
+  at once (`FarTeams`), cut coarser and shaded plainer from 40 m (`shaders/tent_far_plain`), their
+  shadows from the coarser cut; the small stones along the valances cast none. The flies let the light through as cloth does (`shaders/tent_fly`):
   the sun's side glows through to the inside, the inside is lit only by what comes through, and
   at night a lit tent glows round its lantern. The flies cast no sun shadow (render layer 19);
   the inner tent casts the tent's. `Camps` is the way into a tent and out (`ITentPassage`, called
