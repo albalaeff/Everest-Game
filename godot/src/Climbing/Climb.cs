@@ -113,6 +113,12 @@ public sealed partial class Climb : Node
             {
                 _controls.LetGo();
             }
+            if (_ownIce != value && Assisted)
+            {
+                // Afresh, so it says its keys again: what it last sent may no longer hold after a stretch
+                // by hand, and it sends a key only when it changes.
+                _footwork = new Footwork(Physics, Player);
+            }
             _ownIce = value;
         }
     }

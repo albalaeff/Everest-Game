@@ -24,7 +24,7 @@ public static partial class KeyCaps
         };
         if (key == Mouse)
         {
-            cap.AddChild(new CapGlyph("mouse"));
+            cap.AddChild(new CapGlyph("mouse", now ? Palette.RopeInk : Palette.Snow));
             return cap;
         }
         cap.AddChild(new Label
@@ -69,13 +69,13 @@ public static partial class KeyCaps
     /// <summary>A glyph on a key's cap, a little taller than the key's letters stand.</summary>
     private sealed partial class CapGlyph : TextureRect
     {
-        public CapGlyph(string glyph)
+        public CapGlyph(string glyph, Rgba ink)
         {
             Texture = Icons.Glyph(glyph);
             ExpandMode = ExpandModeEnum.IgnoreSize;
             StretchMode = StretchModeEnum.KeepAspectCentered;
             TextureFilter = TextureFilterEnum.LinearWithMipmaps;
-            SelfModulate = Palette.Snow.Paint();
+            SelfModulate = ink.Paint();
             MouseFilter = MouseFilterEnum.Ignore;
         }
 

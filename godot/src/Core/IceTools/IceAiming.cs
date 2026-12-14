@@ -110,14 +110,15 @@ public sealed class IceAiming
             return null;
         }
         var eye = new Point(-eyes.Z, eyes.Y);
-        // The look's share up the physics' plane, level, and how far it goes to meet the face.
+        // The look's share up the physics' plane, level, and how far it goes to meet the face. The face
+        // is ahead the way they climb it, though the eyes of a climber at its foot, leant in, may be a
+        // little past its foot's line: the look must go that way.
         var ahead = Math.Cos(yaw);
-        var toIce = spot.At.X - eye.X;
-        if (ahead * (Math.Sign(toIce) == 0 ? 1 : Math.Sign(toIce)) < Facing)
+        if (ahead * way < Facing)
         {
             return null;
         }
-        var across = toIce / ahead;
+        var across = Math.Max((spot.At.X - eye.X) * way, 0) / Math.Abs(ahead);
         var side = (hand == Hand.Left ? -1 : 1) * ClimberTools.Aside * way;
         return new IcePick(
             new Aimed(ToolKind.IceAxe, spot.At.X, spot.At.Y),
