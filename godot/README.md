@@ -148,6 +148,17 @@ kept 14 days.
   the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
   the player's eyes, or place it again; once posed they put things in its hands and hide a hand
   they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
+- **The rope work** (#455, `src/Ropework/`, `src/Core/Ropework/`): each climber's two cowstails,
+  the carabiner, the jumar and the figure of eight on the fixed lines where the core has them, today's
+  `ClimberRopes` and `RopeWork` hand for hand: clipped and unclipped by hand from the harness, the
+  jumar slid up the line a stroke at a time, the rope lowered on and hauled in, your own gloves on
+  the devices (`RopeGloves`); posed through the figures' hook at `Order` 0, the cowstails tied to
+  their devices between the kit's rope steps (`Kit.Between`), the steel heard (`ClimbSound.Roped`).
+  Better than today's game where a line can't come up to the hand: by a taut line's anchor the hand
+  holds the jumar where the rope comes (`SoftRope.Reachable`), and past a line's end it lets the
+  jumar go rather than hold an empty fist. `tools/ropework-fixtures.ts` records today's numbers
+  (`tests/Ropework/ropework.json`); a carabiner sliding on a line swings chaotically in today's game
+  itself, so the tests check the numbers for as long as today's keeps to itself when nudged.
 - **The ice tools** (#456, `src/IceTools/`, `src/Core/IceTools/`): the ice axe (the real one off
   the pack, `ToolModels`) and, with a second tool, the technical tool (`climbers/gear/ice-tool.glb`)
   in the climbers' hands as the core has their picks, drawn off the pack at a face of ice, swung
@@ -249,7 +260,7 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
 and the prints off, `lamp_shadow=0` the headlamp's shadows, and `climbers=0` leaves the climbers out, to see what they cost
-(`peaks=0`, `camps=0` and `kit=0` likewise); each place's results also give `processMedian`,
+(`peaks=0`, `camps=0`, `kit=0` and `ropework=0` likewise); each place's results also give `processMedian`,
 the milliseconds the game's own nodes' `_Process` took a frame; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
