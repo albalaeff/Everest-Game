@@ -20,13 +20,15 @@ public sealed record KeyPrompt(string Key, string Words, bool Now = false, strin
 
 /// <summary>A coach's card: what it's about, what to do, and the steps, each done or still to do.
 /// Its words name keys as content/'s coach does, "{R}". The glyph (icons/ui/) before what it's about:
-/// the rope's, or the ice's for the ice tools (#456).</summary>
-public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps, string Glyph = "rope");
+/// the rope's, or the ice's for the ice tools (#456). A warning's card stands on the warning's red.</summary>
+public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps, string Glyph = "rope", bool Warning = false);
 
 public sealed record CoachStep(string Words, bool Done);
 
-/// <summary>A thing marked in the world: where it is on the screen, and its name.</summary>
-public sealed record MarkView(Vector2 At, string Name);
+/// <summary>A thing marked in the world: where it is on the screen, and its name; the key to press
+/// there, on its cap before the name, if any. A thing off the screen is marked at its edge, by an arrow
+/// pointing <paramref name="Toward"/> it (a unit vector on the screen) in place of the ring.</summary>
+public sealed record MarkView(Vector2 At, string Name, string? Key = null, Vector2? Toward = null);
 
 /// <summary>The pack as its sheet shows it: where the climber is (on the route, or at a camp and its
 /// store), each item's row, what's worn and carried besides, and the weights in kilograms.</summary>

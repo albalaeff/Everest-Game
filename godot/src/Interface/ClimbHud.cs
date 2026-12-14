@@ -26,7 +26,8 @@ public sealed partial class ClimbHud : Control
     private IReadOnlyList<KeyPrompt> _standing = [];
     private (string Who, string Said)? _said;
     private CoachView? _coach;
-    private MarkView? _mark;
+    private CoachView? _tip;
+    private IReadOnlyList<MarkView> _mark = [];
 
     private readonly VBoxContainer _instruments = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly VBoxContainer _keys = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -126,18 +127,29 @@ public sealed partial class ClimbHud : Control
         BuildSubtitle();
     }
 
-    /// <summary>A coach's card, or none.</summary>
+    /// <summary>A coach's card, or none: the ice tools' on a face of ice (#456), over the route
+    /// coach's tip while it's up.</summary>
     public void Coach(CoachView? coach)
     {
         _coach = coach;
         BuildCard();
     }
 
-    /// <summary>A thing marked in the world, or none.</summary>
-    public void Mark(MarkView? mark)
+    /// <summary>The route coach's card (#192), or none: shown while no other coach's card is up.</summary>
+    public void Tip(CoachView? tip)
     {
-        _mark = mark;
-        _marks.Show(mark);
+        _tip = tip;
+        BuildCard();
+    }
+
+    /// <summary>A thing marked in the world, or none.</summary>
+    public void Mark(MarkView? mark) => Mark(mark is null ? [] : [mark]);
+
+    /// <summary>The things marked in the world, if any.</summary>
+    public void Mark(IReadOnlyList<MarkView> marks)
+    {
+        _mark = marks;
+        _marks.Show(marks);
     }
 
     /// <summary>Opens <paramref name="sheet"/> over the right of the climb, closing the one open.</summary>
@@ -382,17 +394,24 @@ public sealed partial class ClimbHud : Control
     private void BuildCard()
     {
         Clear(_cardHolder);
-        if (_coach is not { } coach)
+        if ((_coach ?? _tip) is not { } coach)
         {
             return;
         }
-        var card = new Plate();
+        var card = new Plate { Warning = coach.Warning };
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", Constant("small_gap") + 2);
         var topic = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         topic.AddThemeConstantOverride("separation", Constant("small_gap"));
-        topic.AddChild(Icons.GlyphPicture(coach.Glyph, Constant("key_icon"), Palette.Ice.Paint()));
-        topic.AddChild(new Label { Text = coach.Topic, ThemeTypeVariation = GameTheme.CardTopic, Uppercase = true, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        // On the warning's red, the glyph and what it's about in the snow's white.
+        var ink = (coach.Warning ? Palette.Snow : Palette.Ice).Paint();
+        topic.AddChild(Icons.GlyphPicture(coach.Glyph, Constant("key_icon"), ink));
+        var about = new Label { Text = coach.Topic, ThemeTypeVariation = GameTheme.CardTopic, Uppercase = true, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        if (coach.Warning)
+        {
+            about.AddThemeColorOverride("font_color", ink);
+        }
+        topic.AddChild(about);
         column.AddChild(topic);
         column.AddChild(new CapsText(coach.Words, GameTheme.CardWords));
         if (coach.Steps.Count > 0)
@@ -482,58 +501,134 @@ public sealed partial class ClimbHud : Control
         public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), Palette.Hairline.Paint());
     }
 
-    /// <summary>The marks on things in the world: a thin ring of the rope's orange round the thing,
-    /// its name beside it on a dark pill.</summary>
+    /// <summary>The marks on things in the world: a thin ring of the rope's orange round each thing, its
+    /// name beside it on a dark pill, after the cap of the key to press there, if any. The pills are
+    /// built again only when what they say changes, and moved with the things each frame.</summary>
     private sealed partial class Marks : Control
     {
-        private MarkView? _mark;
+        private IReadOnlyList<MarkView> _marks = [];
+        private readonly List<(string Name, string? Key, PanelContainer Pill)> _pills = [];
 
         public Marks()
         {
             MouseFilter = MouseFilterEnum.Ignore;
         }
 
-        public void Show(MarkView? mark)
+        public void Show(IReadOnlyList<MarkView> marks)
         {
-            _mark = mark;
+            _marks = marks;
+            var same = _pills.Count == marks.Count && _pills.Zip(marks).All(pair => pair.First.Name == pair.Second.Name && pair.First.Key == pair.Second.Key);
+            if (!same)
+            {
+                foreach (var (_, _, pill) in _pills)
+                {
+                    RemoveChild(pill);
+                    pill.QueueFree();
+                }
+                _pills.Clear();
+                foreach (var mark in marks)
+                {
+                    var pill = Pill(mark);
+                    AddChild(pill);
+                    _pills.Add((mark.Name, mark.Key, pill));
+                }
+            }
+            Place();
             QueueRedraw();
         }
 
+        public override void _Notification(int what)
+        {
+            if (what == NotificationThemeChanged && IsInsideTree() && _marks.Count > 0)
+            {
+                // A new scale: the pills built again at its sizes.
+                var marks = _marks;
+                _marks = [];
+                foreach (var (_, _, pill) in _pills)
+                {
+                    RemoveChild(pill);
+                    pill.QueueFree();
+                }
+                _pills.Clear();
+                Show(marks);
+            }
+        }
+
+        /// <summary>Each pill beside its ring, at the end of its leader, centred on the thing's height: to
+        /// its right, or to its left on the right of the screen.</summary>
+        private void Place()
+        {
+            var ring = GetThemeConstant("ring", GameTheme.Hud);
+            var line = GetThemeConstant("line", GameTheme.Hud);
+            for (var i = 0; i < _pills.Count && i < _marks.Count; i++)
+            {
+                var pill = _pills[i].Pill;
+                var size = pill.GetCombinedMinimumSize();
+                pill.Size = size;
+                var away = ring + line * 2 + ring * 0.7f;
+                pill.Position = _marks[i].At + (Leftward(_marks[i]) ? new Vector2(-away - size.X, -size.Y / 2) : new Vector2(away, -size.Y / 2));
+            }
+        }
+
+        /// <summary>Whether a mark's name stands to its left: on the right of the screen.</summary>
+        private bool Leftward(MarkView mark) => mark.At.X > Size.X * 0.62f;
+
         public override void _Draw()
         {
-            if (_mark is not { } mark)
-            {
-                return;
-            }
             var ring = GetThemeConstant("ring", GameTheme.Hud);
             var line = GetThemeConstant("line", GameTheme.Hud);
             var rope = Palette.Rope.Paint();
             // A dark halo under the ring and the dot, so they stand out on sunlit snow.
             var halo = Palette.Plate.WithAlpha(0.6).Paint();
-            DrawArc(mark.At, ring, 0, Mathf.Tau, 64, halo, line * 3, true);
-            DrawCircle(mark.At, line * 2.4f, halo);
-            DrawArc(mark.At, ring, 0, Mathf.Tau, 64, rope, line, true);
-            DrawCircle(mark.At, line * 1.4f, rope);
-            var font = GetThemeFont("font", GameTheme.Mark);
-            var fontSize = GetThemeFontSize("font_size", GameTheme.Mark);
-            var text = mark.Name.ToUpperInvariant();
-            var textSize = font.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize);
-            var padX = fontSize * 0.8f;
-            var padY = fontSize * 0.5f;
-            var from = mark.At + new Vector2(ring + line * 2, 0);
-            var leader = ring * 0.7f;
-            DrawLine(from, from + new Vector2(leader, 0), halo, Math.Max(1, line / 2f) * 3, true);
-            DrawLine(from, from + new Vector2(leader, 0), rope with { A = 0.85f }, Math.Max(1, line / 2f), true);
-            var box = new Rect2(from + new Vector2(leader, -textSize.Y / 2 - padY), new Vector2(textSize.X + padX * 2, textSize.Y + padY * 2));
-            DrawStyleBox(Pill(box.Size.Y / 2), box);
-            DrawString(font, new Vector2(box.Position.X + padX, mark.At.Y + fontSize * 0.36f), text, HorizontalAlignment.Left, -1, fontSize, Palette.Snow.Paint());
+            foreach (var mark in _marks)
+            {
+                if (mark.Toward is { } toward)
+                {
+                    // Off the screen: an arrowhead at its edge, pointing to the thing.
+                    var side = new Vector2(-toward.Y, toward.X);
+                    var tip = mark.At + toward * ring;
+                    Vector2[] head = [tip - toward * ring * 1.3f + side * ring * 0.9f, tip, tip - toward * ring * 1.3f - side * ring * 0.9f];
+                    DrawPolyline(head, halo, line * 3, true);
+                    DrawPolyline(head, rope, line * 1.5f, true);
+                }
+                else
+                {
+                    DrawArc(mark.At, ring, 0, Mathf.Tau, 64, halo, line * 3, true);
+                    DrawCircle(mark.At, line * 2.4f, halo);
+                    DrawArc(mark.At, ring, 0, Mathf.Tau, 64, rope, line, true);
+                    DrawCircle(mark.At, line * 1.4f, rope);
+                }
+                var way = Leftward(mark) ? -1 : 1;
+                var from = mark.At + new Vector2(way * (ring + line * 2), 0);
+                var leader = way * ring * 0.7f;
+                DrawLine(from, from + new Vector2(leader, 0), halo, Math.Max(1, line / 2f) * 3, true);
+                DrawLine(from, from + new Vector2(leader, 0), rope with { A = 0.85f }, Math.Max(1, line / 2f), true);
+            }
         }
 
-        private static StyleBoxFlat Pill(float radius)
+        /// <summary>A mark's pill: the cap of its key, if any, and its name in small capitals.</summary>
+        private PanelContainer Pill(MarkView mark)
         {
-            var pill = new StyleBoxFlat { BgColor = Palette.Plate.Paint(), BorderColor = Palette.Hairline.Paint(), AntiAliasing = true };
-            pill.SetBorderWidthAll(1);
-            pill.SetCornerRadiusAll((int)radius);
+            var fontSize = GetThemeFontSize("font_size", GameTheme.Mark);
+            var pill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var style = new StyleBoxFlat { BgColor = Palette.Plate.Paint(), BorderColor = Palette.Hairline.Paint(), AntiAliasing = true };
+            style.SetBorderWidthAll(1);
+            style.SetCornerRadiusAll((int)(fontSize * 1.4f));
+            style.ContentMarginLeft = style.ContentMarginRight = fontSize * 0.8f;
+            style.ContentMarginTop = style.ContentMarginBottom = fontSize * 0.45f;
+            if (mark.Key is not null)
+            {
+                style.ContentMarginLeft = fontSize * 0.45f;
+            }
+            pill.AddThemeStyleboxOverride("panel", style);
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", (int)(fontSize * 0.6f));
+            if (mark.Key is { } key)
+            {
+                row.AddChild(KeyCaps.Cap(key, now: true));
+            }
+            row.AddChild(new Label { Text = mark.Name, Uppercase = true, ThemeTypeVariation = GameTheme.Mark, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+            pill.AddChild(row);
             return pill;
         }
     }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Everest.Climbing;
+using Everest.Coaching;
 using Everest.Content;
 using Everest.Core;
 using Everest.Interface;
@@ -20,7 +21,8 @@ namespace Everest.Walking;
 /// square brackets turn the clock back and on by half an hour; keys 1 to 5 turn the weather (#450)
 /// to clear, cloud, snow, wind or storm; F2 opens the god mode's sheet (#485). While the climb runs,
 /// its instruments read the C# core (the altimeter, the oxygen once the mask is on, the sun on the
-/// Icefall's ice), Pemba's words stand under them as subtitles (<see cref="PembaSubtitles"/>), Tab
+/// Icefall's ice), the coach's card at the top right with the things it's about marked in the world
+/// (<see cref="ClimbCoach"/>), Pemba's words under them as subtitles (<see cref="PembaSubtitles"/>), Tab
 /// opens the self-check and I the pack, each kept up to date while it's open.
 /// Not drawn in the benchmark, whose pictures are of the place alone.
 /// </summary>
@@ -48,6 +50,7 @@ public sealed partial class WalkHud : CanvasLayer
     private double _readIn;
     private GodPowers? _god;
     private PembaSubtitles? _pemba;
+    private ClimbCoach? _coach;
 
     /// <summary>The climb's screen it draws.</summary>
     public ClimbHud Hud { get; } = new() { Name = "Climb" };
@@ -87,7 +90,11 @@ public sealed partial class WalkHud : CanvasLayer
         var knowledge = new KnowledgeBase(KnowledgeFiles.All);
         _scale = new SectionScale(_terrain, new SectionAltitude(knowledge.Number("route.base-camp-altitude"), knowledge.Number("route.camp-1-altitude")));
         _bottle = new BodyFacts(knowledge).OxygenNumbers().BottlePressure;
-        _pemba = new PembaSubtitles(Hud, new SherpaFacts(knowledge).Fills, knowledge.Number("time.first-light") * 3600);
+        _coach = new ClimbCoach(Hud, Main.Saves);
+        _pemba = new PembaSubtitles(Hud, new SherpaFacts(knowledge).Fills, knowledge.Number("time.first-light") * 3600)
+        {
+            Tip = () => _coach?.Tip,
+        };
         // The tent's sheet, while the player is in a tent (#487).
         AddChild(new TentScreen(this));
         Tell();
@@ -146,10 +153,12 @@ public sealed partial class WalkHud : CanvasLayer
             var (hours, on) = Readouts.Sun(climb.Rules.Clock.TimeOfDay / 3600, _warmth.From, _warmth.Until);
             Sun = new SunOnIce(hours, on);
             ReadAgain(climb, delta);
+            _coach?.Update(climb, delta, GetViewport().GetCamera3D());
             _pemba?.Hear(climb, delta);
         }
         else
         {
+            _coach?.Hush();
             altitude = _scale.AltitudeAt(_terrain.Point(_route.At(_walker.Distance).Along));
         }
         Hud.Read(new HudReadings(_daylight.Hour, altitude, Oxygen, Sun));
@@ -289,6 +298,7 @@ public sealed partial class WalkHud : CanvasLayer
     {
         Hud.Speak(words);
         Tell();
+        _coach?.Speak();
         _pemba?.Speak();
         // The sheet's own words (where the climber is, the camp's store) in the new language.
         _shown = "";
