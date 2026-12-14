@@ -125,7 +125,7 @@ internal sealed partial class RopeGear : Node3D
         }
         if (spot is { } stood)
         {
-            _fall.Stood(stood, frame.Mode);
+            _fall.Stood(stood, ClimberFall.ModeOf(view, view.Ladder is { } ladder ? physics.Ladder(ladder) : null));
         }
         var root = frame.Pose.Root;
         var turn = Ropes.Turn;

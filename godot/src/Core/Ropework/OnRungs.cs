@@ -33,6 +33,9 @@ public static class OnRungs
     private const double FootOff = 0.12;
     private const double FootTip = 0.35;
 
+    /// <summary>How far out to its side a knee bends up a ladder, the sine of its bend's turn from ahead.</summary>
+    private const double KneesOut = 0.99;
+
     /// <summary>How many times a climber up a ladder is posed again for the fists to close round
     /// their rungs.</summary>
     private const int Passes = 2;
@@ -77,6 +80,10 @@ public static class OnRungs
             limbs);
     }
 
+    /// <summary>Which way a knee bends up a ladder (as the ice's wide knees, in the figure's own
+    /// frame): out to its side, the rungs and the wall too near ahead of it to bend forward.</summary>
+    private static V3 Knee(int side) => new((side == 0 ? -1 : 1) * KneesOut, 0, -Math.Sqrt(1 - KneesOut * KneesOut));
+
     /// <summary>Where the wrist goes for a hand to grip at <paramref name="grip"/>, before the hand's
     /// own turn is known: a little under it and back towards the body; <see cref="Grip"/> finds it.</summary>
     public static V3 Wrist(V3 grip) => new(grip.X, grip.Y - 0.08, grip.Z + 0.04);
@@ -87,6 +94,7 @@ public static class OnRungs
     {
         Ankles = rungs.Ankles,
         Toes = rungs.Toes,
+        Knees = new Pair<V3>(Knee(0), Knee(1)),
         Wrists = new Pair<Hold>(
             hands.Left is { } left ? new Hold(Wrist(left)) : stance.Wrists.Left,
             hands.Right is { } right ? new Hold(Wrist(right)) : stance.Wrists.Right),

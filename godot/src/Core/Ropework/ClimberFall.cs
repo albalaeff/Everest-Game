@@ -66,6 +66,10 @@ public sealed class ClimberFall
     private const double GroundHead = -0.7;
     private const double Crumple = 0.5;
 
+    /// <summary>How far, in metres, a figure crossing a ladder may be drawn from where the physics has
+    /// its feet and still fall from where it's drawn.</summary>
+    private const double Astray = 0.25;
+
     private double _strength;
     private double _off;
     private double _lain;
@@ -86,8 +90,40 @@ public sealed class ClimberFall
     public static bool Fallen(ClimberView view) =>
         !view.Hauled && view.OnLine is null && view.CarriedBy is null && (view.Falling || view.Dead || view.Down);
 
+    /// <summary>How a climber on their feet is moving, as the physics has them: up the ice, up or down
+    /// a ladder steeper than it's long (<paramref name="ladder"/>, its ends, the one they're on), or
+    /// across one, or on the ground; down, dead or hurt, and hanging, falling or hauled. What a fall's
+    /// kick goes by, today's game's own choice: the route the figure's drawn on can lag the physics,
+    /// as across a crevasse's ladder.</summary>
+    public static GaitMode ModeOf(ClimberView view, IReadOnlyList<Point>? ladder)
+    {
+        if (view.Dead || view.Down)
+        {
+            return GaitMode.Down;
+        }
+        if (view.Falling || view.Hanging || view.Hauled)
+        {
+            return GaitMode.Hanging;
+        }
+        if (view.OnIce && !view.Lowering)
+        {
+            return GaitMode.Ice;
+        }
+        if (view.Lowering)
+        {
+            return GaitMode.Upright;
+        }
+        if (view.Ladder is not null && ladder is { Count: > 1 })
+        {
+            var (from, to) = (ladder[0], ladder[1]);
+            return Math.Abs(to.Y - from.Y) > Math.Abs(to.X - from.X) ? GaitMode.Upright : GaitMode.Across;
+        }
+        return GaitMode.Ground;
+    }
+
     /// <summary>A frame on their feet: where the physics has them, <paramref name="spot"/> in the
-    /// world, and how the route has them moving. A fall that's over, they start getting up.</summary>
+    /// world, and how the physics has them moving (<see cref="ModeOf"/>). A fall that's over, they
+    /// start getting up.</summary>
     public void Stood(V3 spot, GaitMode mode)
     {
         if (Body.Falling)
@@ -213,14 +249,23 @@ public sealed class ClimberFall
     private void Start(FallScene scene, FigurePose figure)
     {
         var there = scene.Spot;
-        if (double.IsNaN(_stood.X) || figure.Root.Origin.DistanceTo(there) > Leash * 2)
+        var off = there - figure.Root.Origin;
+        if (double.IsNaN(_stood.X) || off.Length > Leash * 2)
         {
             var forward = figure.Root.Az;
             figure.Place(there.X, there.Y, there.Z, Math.Atan2(forward.X, forward.Z));
             figure.Pose(ClimberRig.RestStance);
             _mode = null;
+            off = V3.Zero;
         }
-        var points = Array.ConvertAll(FallingBody.Points, point => figure.OnBone(point.Bone, point.At.X, point.At.Y, point.At.Z));
+        else if (_mode != GaitMode.Across || off.Length <= Astray)
+        {
+            off = V3.Zero;
+        }
+        // Across a crevasse's ladder the route the figure walks lags the physics, and the figure can
+        // stand on a lip while the physics has it out on the ladder: it falls from where it stood on
+        // the ladder, not from the lip. Anywhere else its stand-off is its own, as up a wall's rungs.
+        var points = Array.ConvertAll(FallingBody.Points, point => figure.OnBone(point.Bone, point.At.X, point.At.Y, point.At.Z) + off);
         var speed = V3.Zero;
         if (!double.IsNaN(_stood.X) && scene.Seconds > 0)
         {

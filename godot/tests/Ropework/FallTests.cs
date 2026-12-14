@@ -210,6 +210,52 @@ public class FallTests(ITestOutputHelper output)
         Assert.True(body.Speed < 0.2);
     }
 
+    /// <summary>The kick goes by how the physics has the climber, as today's game's did: across a
+    /// ladder longer than it's steep, up one steeper, on the ice, down, hanging; not by the route the
+    /// figure's drawn on.</summary>
+    [Fact]
+    public void AFallsKickGoesByHowThePhysicsHasTheClimber()
+    {
+        var view = Icefall.Value.Climber(Icefall.Value.Climbers[0]);
+        Assert.Equal(GaitMode.Ground, ClimberFall.ModeOf(view, null));
+        Assert.Equal(GaitMode.Across, ClimberFall.ModeOf(view with { Ladder = "l" }, [new Point(0, 0), new Point(4, 0.5)]));
+        Assert.Equal(GaitMode.Upright, ClimberFall.ModeOf(view with { Ladder = "l" }, [new Point(0, 0), new Point(0.5, 4)]));
+        Assert.Equal(GaitMode.Ice, ClimberFall.ModeOf(view with { OnIce = true }, null));
+        Assert.Equal(GaitMode.Upright, ClimberFall.ModeOf(view with { OnIce = true, Lowering = true }, null));
+        Assert.Equal(GaitMode.Hanging, ClimberFall.ModeOf(view with { Falling = true, Ladder = "l" }, [new Point(0, 0), new Point(4, 0)]));
+        Assert.Equal(GaitMode.Down, ClimberFall.ModeOf(view with { Dead = true, Falling = true }, null));
+    }
+
+    /// <summary>Off a crevasse's ladder, a figure drawn half a metre astray of the physics (the route
+    /// lags it there) falls from where the physics has its feet, kicked off the ladder's side, not
+    /// from where it's drawn.</summary>
+    [Fact]
+    public void AFigureDrawnAstrayFallsFromWhereThePhysicsHasItsFeet()
+    {
+        var view = Icefall.Value.Climber(Icefall.Value.Climbers[0]);
+        var figure = new FigurePose();
+        figure.Place(0, 0, 0, Math.PI);
+        figure.Pose(ClimberRig.RestStance);
+        var point = FallingBody.Points[FallingBody.At.Belay];
+        var standing = figure.OnBone(point.Bone, point.At.X, point.At.Y, point.At.Z);
+        var fall = new ClimberFall();
+        var spot = new V3(0, 0, 0.6);
+        fall.Stood(spot, ClimberFall.ModeOf(view with { Ladder = "l" }, [new Point(0, 0), new Point(4, 0)]));
+        var scene = new FallScene(view with { Falling = true }, "player", 1.0 / 60, spot, [], (_, _) => [], new FlatGround(-20));
+        fall.Fall(scene, figure);
+        var body = fall.Body;
+        var belay = body.Point(FallingBody.At.Belay);
+        Assert.True(belay.DistanceTo(standing + spot) < 0.05, $"The belay fell from {belay}, not {standing + spot}");
+        // Kicked off the ladder's side: its feet across, along x, not ahead of it along the ladder.
+        for (var step = 0; step < 10; step++)
+        {
+            fall.Fall(scene, figure);
+        }
+        var feet = (body.Point(FallingBody.At.Ankles.Left) + body.Point(FallingBody.At.Ankles.Right)) * 0.5;
+        Assert.True(Math.Abs(feet.X) > 0.15, $"The feet went {feet.X} m aside");
+        Assert.True(Math.Abs(feet.Z - 0.6) < Math.Abs(feet.X), $"The feet went {feet.Z - 0.6} m along");
+    }
+
     /// <summary>The body's points as the skeleton stands at rest, its soles so high.</summary>
     private static V3[] Standing(double feet)
     {

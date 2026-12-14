@@ -64,6 +64,31 @@ public class OnRungsTests
         }
     }
 
+    /// <summary>Up a ladder flat against a wall, its rungs as near as 21 cm ahead of the feet as the
+    /// figure is drawn there, a bent knee goes out to the side, not through the rungs into the wall:
+    /// nor does a falling body start with its legs through the ladder.</summary>
+    [Theory]
+    [InlineData(0.3)]
+    [InlineData(0.21)]
+    public void AKneeGoesOutToTheSideNotThroughTheLadder(double ahead)
+    {
+        var pose = new FigurePose();
+        var worst = double.NegativeInfinity;
+        for (var up = 0.0; up < 2.4; up += 0.02)
+        {
+            pose.Place(0, up, 0, 0);
+            var holds = OnRungs.Of(OnTheWall.At(up), along => new V3(0, along, -ahead), pose.Root);
+            var stance = OnRungs.On(ClimberRig.RestStance, holds, new Pair<V3?>(holds.Hands.Left, holds.Hands.Right));
+            pose.Pose(stance, 0, grips: new Pair<double>(1, 1));
+            foreach (var shin in (ReadOnlySpan<int>)[ClimberRig.ShinL, ClimberRig.ShinR])
+            {
+                // The knee's front, its capsule's 6 cm round it, past the rungs' plane.
+                worst = Math.Max(worst, -pose.OnBone(shin, 0, 0, 0).Z + 0.06 - ahead);
+            }
+        }
+        Assert.True(worst <= 0, $"a knee {worst:F3} m through the ladder");
+    }
+
     [Fact]
     public void AHandTheRopeWorkHasIsLeftWhereItWas()
     {
