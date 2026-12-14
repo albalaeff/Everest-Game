@@ -46,6 +46,15 @@ public sealed partial class Kit : Node3D
     /// eye's place until the climb says.</summary>
     public Func<Vector3>? Feet { get; set; }
 
+    /// <summary>Each frame, after the fixed lines' steps and before the cowstails' (<see cref="RopeWorld.Step"/>):
+    /// the climbers' devices on the lines where the lines went, their cowstails tied to them (#455).</summary>
+    public event Action? Between;
+
+    /// <summary>The kit's steel, and its ropes' look, for the climbers' devices and cowstails (#455).</summary>
+    public ShaderMaterial? Metal { get; private set; }
+
+    public ShaderMaterial? RopeLook { get; private set; }
+
     public override void _Ready()
     {
         ProcessPriority = 20;
@@ -74,6 +83,8 @@ public sealed partial class Kit : Node3D
         metal.SetShaderParameter("cloth", 0f);
         var rope = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         rope.SetShaderParameter("braid", Braid());
+        Metal = metal;
+        RopeLook = rope;
 
         foreach (var ladder in Route.Ladders)
         {
@@ -149,7 +160,7 @@ public sealed partial class Kit : Node3D
             }
         }
         var (way, gust) = Wind();
-        Ropes.Step(seconds, way, gust);
+        Ropes.Step(seconds, way, gust, Between);
         Draw(Eye());
     }
 

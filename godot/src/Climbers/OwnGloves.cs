@@ -21,6 +21,12 @@ internal sealed partial class OwnGloves : Node3D
     /// <summary>How many triangles the hands are drawn with now.</summary>
     public int Triangles { get; private set; }
 
+    /// <summary>The gloves' look and their cuffs', for the player's gloves drawn elsewhere: closed
+    /// round a device on the rope (#455).</summary>
+    public Material GloveLook { get; private set; } = null!;
+
+    public Material CuffLook { get; private set; } = null!;
+
     /// <summary>The hands, open and closed, each glove in the glove's look and each cuff in the
     /// figure's cloth.</summary>
     public void Build(ClimberKit kit, OwnHands own)
@@ -39,6 +45,8 @@ internal sealed partial class OwnGloves : Node3D
         still[1] = new Vector4(0, 1, 0, 0);
         still[2] = new Vector4(0, 0, 1, 0);
         cloth.SetShaderParameter("bones", still);
+        GloveLook = glove;
+        CuffLook = cloth;
         for (var closed = 0; closed < 2; closed++)
         {
             for (var side = 0; side < 2; side++)

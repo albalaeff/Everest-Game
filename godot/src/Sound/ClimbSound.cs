@@ -96,6 +96,22 @@ public sealed partial class ClimbSound : Node
     /// benchmark's silence.</summary>
     public void Hazard(HazardHeard hazard) => _sounds?.Hazard(hazard);
 
+    /// <summary>The rope work's steel (#455): a device racked, unracked, clipped or slid, the
+    /// player's own or another's, at <paramref name="at"/> in the world, heard from the eyes as the
+    /// steps are.</summary>
+    public void Roped(RopeKind kind, bool own, Vector3 at)
+    {
+        if (_sounds is null || _walker is null)
+        {
+            return;
+        }
+        var camera = _walker.Camera;
+        var to = at - camera.GlobalPosition;
+        var far = (double)to.Length();
+        var pan = far < 1e-3 ? 0 : to.Dot(camera.GlobalBasis.X.Normalized()) / far;
+        _sounds.Roped(new RopeHeard(kind, own, far, pan));
+    }
+
     /// <summary>A pick heard (#456): struck into the ice, biting poorly, or worked out of it, at
     /// <paramref name="at"/> in the world, the player's own if <paramref name="own"/>; panned by where it
     /// is from the eyes.</summary>

@@ -261,6 +261,13 @@ public static partial class GameTheme
         theme.SetConstant("aside_tile", Sheet, Px(58));
         theme.SetConstant("aside_tile_icon", Sheet, Px(32));
         theme.SetConstant("profile", Sheet, Px(140));
+        // The tent's sheet (#487): five squares across, the stores' pictures and the chores' glyphs on
+        // them, and the glyphs beside a chore's numbers and a feeling's word.
+        theme.SetConstant("tent_tile", Sheet, Px(94));
+        theme.SetConstant("tent_picture", Sheet, Px(64));
+        theme.SetConstant("tent_glyph", Sheet, Px(44));
+        theme.SetConstant("tent_gap", Sheet, Px(12));
+        theme.SetConstant("mark", Sheet, Px(22));
     }
 
     /// <summary>The colour for Godot.</summary>

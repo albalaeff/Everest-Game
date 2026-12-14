@@ -51,6 +51,7 @@ public sealed partial class IceTools : Node3D, IFigureHook
     private Made? _made;
     private readonly Dictionary<FigureOf, ToolSet> _sets = [];
     private IceScars? _scars;
+    private DrawnIce? _ice;
     private IceMarks? _marks;
     private readonly StrikeKick _kick = new();
     private (Terrain Terrain, IceAiming Aiming)? _aiming;
@@ -117,6 +118,7 @@ public sealed partial class IceTools : Node3D, IFigureHook
             }
             _marks!.Draw(_scars);
         }
+        Coach(seconds);
         Jolt(seconds);
     }
 
@@ -138,7 +140,8 @@ public sealed partial class IceTools : Node3D, IFigureHook
         {
             _level = level;
             var drawn = icefall.Ground.Drawn;
-            _scars = new IceScars(new DrawnIce(drawn.HeightAt));
+            _ice = new DrawnIce(drawn.HeightAt);
+            _scars = new IceScars(_ice);
         }
         if (_made is null && _making is { IsCompleted: true } making)
         {
@@ -298,7 +301,25 @@ public sealed partial class IceTools : Node3D, IFigureHook
     /// they looked.</summary>
     private Aimed? Aim(Hand? hand)
     {
-        if (_climb is not { Running: true } climb || _walker is null)
+        if (_climb is not { Running: true } climb || AimFrom(climb) is not { } from)
+        {
+            return null;
+        }
+        var swing = from.Aiming.Aim(hand, from.Eyes, climb.Look.Yaw, climb.Look.Pitch, from.Way, out var pick);
+        if (pick is { } picked && hand is { } swung && _sets.TryGetValue(FigureOf.Own, out var own) && _ownRoot is { } root)
+        {
+            var right = root.TurnedWay(new V3(1, 0, 0)).X < 0 ? -1 : 1;
+            own.Tools.AimFor(swung, IceAiming.Rightward(climb.Trail, picked.World, right));
+        }
+        return swing;
+    }
+
+    /// <summary>What a swing is aimed from now: the aiming over the climb's ground, the player's eyes in
+    /// the world, and the way the body faces along the route (1 up it): up the face it's on or at, else
+    /// the way it looks.</summary>
+    private (IceAiming Aiming, V3 Eyes, int Way)? AimFrom(Climb climb)
+    {
+        if (_walker is null)
         {
             return null;
         }
@@ -309,21 +330,13 @@ public sealed partial class IceTools : Node3D, IFigureHook
             _aiming = aiming;
         }
         var eye = _walker.Camera.GlobalPosition;
-        var eyes = new V3(eye.X, eye.Y, eye.Z);
         var physics = climb.Physics;
         var view = physics.Climber(climb.Player);
-        // The way the body faces along the route: up the face it's on or at, else the way it looks.
         var face = physics.Face(physics.Along(climb.Player));
         var way = face is not null && (view.OnIce || physics.IceWall(climb.Player) == IceWallEnd.Foot)
             ? (face.Top >= face.Foot ? 1 : -1)
             : Math.Cos(climb.Look.Yaw - climb.Trail.Heading(view.X)) >= 0 ? 1 : -1;
-        var swing = aiming.Aiming.Aim(hand, eyes, climb.Look.Yaw, climb.Look.Pitch, way, out var pick);
-        if (pick is { } picked && hand is { } swung && _sets.TryGetValue(FigureOf.Own, out var own) && _ownRoot is { } root)
-        {
-            var right = root.TurnedWay(new V3(1, 0, 0)).X < 0 ? -1 : 1;
-            own.Tools.AimFor(swung, IceAiming.Rightward(climb.Trail, picked.World, right));
-        }
-        return swing;
+        return (aiming.Aiming, new V3(eye.X, eye.Y, eye.Z), way);
     }
 
     /// <summary>The player's eyes jolted by a pick of their own striking the ice: nodded towards it and

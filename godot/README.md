@@ -26,7 +26,8 @@ build). Right-click the zip, Extract All, then in its folder:
   checks your body and I opens the pack (drink or eat with Enter; at a camp `-` and `+` leave
   things in its store or take them), `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
   stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
-  door), click and move the mouse to look,
+  door; sat inside, the tent's sheet has its stores, chores and what can be done, #487), click and
+  move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
@@ -147,6 +148,17 @@ kept 14 days.
   the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
   the player's eyes, or place it again; once posed they put things in its hands and hide a hand
   they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
+- **The rope work** (#455, `src/Ropework/`, `src/Core/Ropework/`): each climber's two cowstails,
+  the carabiner, the jumar and the figure of eight on the fixed lines where the core has them, today's
+  `ClimberRopes` and `RopeWork` hand for hand: clipped and unclipped by hand from the harness, the
+  jumar slid up the line a stroke at a time, the rope lowered on and hauled in, your own gloves on
+  the devices (`RopeGloves`); posed through the figures' hook at `Order` 0, the cowstails tied to
+  their devices between the kit's rope steps (`Kit.Between`), the steel heard (`ClimbSound.Roped`).
+  Better than today's game where a line can't come up to the hand: by a taut line's anchor the hand
+  holds the jumar where the rope comes (`SoftRope.Reachable`), and past a line's end it lets the
+  jumar go rather than hold an empty fist. `tools/ropework-fixtures.ts` records today's numbers
+  (`tests/Ropework/ropework.json`); a carabiner sliding on a line swings chaotically in today's game
+  itself, so the tests check the numbers for as long as today's keeps to itself when nudged.
 - **The ice tools** (#456, `src/IceTools/`, `src/Core/IceTools/`): the ice axe (the real one off
   the pack, `ToolModels`) and, with a second tool, the technical tool (`climbers/gear/ice-tool.glb`)
   in the climbers' hands as the core has their picks, drawn off the pack at a face of ice, swung
@@ -159,7 +171,13 @@ kept 14 days.
   broken off where it bites poorly, knocks chips, plates and powder off onto the drawn ground
   (`IceScars`, `DrawnIce`; drawn by `IceMarks` with `shaders/ice-craters`, baked once into a
   texture as the climb starts, `ice-mark` and `ice-powder`), is heard (`ClimbSound.Struck`), and
-  jolts your eyes if it's yours (`StrikeKick`).
+  jolts your eyes if it's yours (`StrikeKick`). The coach (`IceCoach`, `IceTools.Coach.cs`): while
+  the body climbs for you, its sheet asks at the foot of each face of ice come to from below whether
+  you climb it yourself (`IceCoachSheet`), the body waiting there; climbing it yourself (the climb's
+  `OwnIce`), its card ticks the steps (first pick, the other tool, feet up, over the lip), the keys
+  to press stand along the bottom, a ring on the ice shows where the next click's pick goes, green
+  where it bites, amber where poorly, red where not (`shaders/ice-ring`), and B hands the face back
+  to the body. Climbing by hand the whole way (`--manual`), the card comes up at every face unasked.
 - **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
   weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
   today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
@@ -169,8 +187,16 @@ kept 14 days.
   (`DeviceHand`, a blend shape for each cap), and up in front of your eyes; the watch is read on the
   raised left forearm, the radio brought to your mouth to talk into (`DeviceHolding`, at
   `DeviceHold`'s pace). The meter's impeller turns with the wind. With one out its keys press its
-  caps: the arrows, Enter, Backspace, L and Delete. `EVEREST_DEVICE=wind` (radio, gps, wind,
-  tracker; `tracker:ok` holds a cap down) takes one out as the climb starts, for pictures.
+  caps: the arrows, Enter, Backspace, L and Delete. Each one's screen is live on its glass
+  (`DeviceFace`: a viewport a few pixels to the millimetre, laid on `DeviceModel.Plane`, lit by
+  the sun or the headlamp, glowing while its backlight is on), read off the climb
+  (`DeviceReadings`) and worked as today's are (`RadioTalk` with `BaseCampCalls`, `WatchPages`
+  with `GpsWatch` and `SunClock`, `MeterScreens`, `MessengerMenu`, `SegmentDigits`, the long
+  presses in `CapPresses`); the radio's talk and phrases and the meter's frostbite risk show on a
+  plate at the left (`DeviceCaptions`), in content/devices.json's words. With the radio, the
+  arrows pick a phrase and Enter says it. `EVEREST_DEVICE=wind` (radio, gps, wind, tracker;
+  `tracker:ok` holds a cap down, `radio:ptt` says the first phrase) takes one out as the climb
+  starts, for pictures.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
@@ -241,7 +267,8 @@ kept 14 days.
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
   plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials, both read live
-  from the core by `ClimbViews`); one theme
+  from the core by `ClimbViews`; the tent's stores, chores and doings as squares with their numbers
+  under them, #487); one theme
   for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in
   `src/Core/Palette.cs`, the gear's pictures in `icons/` and the glyphs in `icons/ui/`), the words in
   `content/screens.json` and `content/hud.json` in English and Russian.
@@ -259,7 +286,7 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
 and the prints off, `lamp_shadow=0` the headlamp's shadows, and `climbers=0` leaves the climbers out, to see what they cost
-(`peaks=0`, `camps=0` and `kit=0` likewise); each place's results also give `processMedian`,
+(`peaks=0`, `camps=0`, `kit=0` and `ropework=0` likewise); each place's results also give `processMedian`,
 the milliseconds the game's own nodes' `_Process` took a frame; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`

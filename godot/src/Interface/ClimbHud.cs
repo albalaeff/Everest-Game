@@ -367,7 +367,7 @@ public sealed partial class ClimbHud : Control
         column.AddThemeConstantOverride("separation", Constant("small_gap") + 2);
         var topic = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         topic.AddThemeConstantOverride("separation", Constant("small_gap"));
-        topic.AddChild(Icons.GlyphPicture("rope", Constant("key_icon"), Palette.Ice.Paint()));
+        topic.AddChild(Icons.GlyphPicture(coach.Glyph, Constant("key_icon"), Palette.Ice.Paint()));
         topic.AddChild(new Label { Text = coach.Topic, ThemeTypeVariation = GameTheme.CardTopic, Uppercase = true, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
         column.AddChild(topic);
         column.AddChild(new CapsText(coach.Words, GameTheme.CardWords));
