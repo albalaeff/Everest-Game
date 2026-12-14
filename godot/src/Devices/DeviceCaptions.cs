@@ -200,9 +200,14 @@ internal sealed class DeviceCaptions
     /// <summary>The dark plate the words sit on, as the climb's screen's: red for a warning.</summary>
     private void Plate(Rect2 box, bool warning, float scale)
     {
-        var plate = new StyleBoxFlat { BgColor = (warning ? Palette.PlateDanger : Palette.Plate).Paint() };
-        plate.SetCornerRadiusAll((int)(14 * scale));
-        plate.BorderColor = Palette.Hairline.Paint();
+        // GameTheme's Plate and PlateWarning, drawn here: this layer has no theme of its own.
+        var plate = new StyleBoxFlat
+        {
+            BgColor = (warning ? Palette.PlateDanger : Palette.Plate).Paint(),
+            BorderColor = (warning ? Palette.Danger.WithAlpha(0.45) : Palette.Hairline).Paint(),
+            AntiAliasing = true,
+        };
+        plate.SetCornerRadiusAll((int)Math.Round((warning ? 12 : 14) * scale));
         plate.SetBorderWidthAll(Math.Max(1, (int)scale));
         _canvas.DrawStyleBox(plate, box);
     }
