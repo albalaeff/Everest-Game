@@ -133,6 +133,15 @@ internal sealed partial class Figure : Node3D
         }
     }
 
+    /// <summary>Whether the axe is strapped on the pack, or out of it, in the hand (the ice tools', #456).</summary>
+    public void AxeOnPack(bool on)
+    {
+        if (_axe is not null)
+        {
+            _axe.Visible = on;
+        }
+    }
+
     /// <summary>The fine figure, near, or the coarse one, far.</summary>
     public void Detail(bool near)
     {

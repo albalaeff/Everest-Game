@@ -69,10 +69,10 @@ public sealed partial class Peaks : Node3D
             return;
         }
         var options = Options.Parse(OS.GetCmdlineUserArgs());
-        // Their levels of detail are chosen by the most a chunk strays anywhere in it, so a chunk
-        // with one cliff in it kept its finest far off: a third of Godot's bias showed no difference
-        // on lavapipe and drew 100-200k fewer triangles.
-        var lodBias = Daylight.Look("peaks_lod", Lod);
+        // A third of Godot's bias on their levels of detail showed no difference on lavapipe and
+        // drew 100-200k fewer triangles (#484); since each level's error is a typical cell's
+        // (PeakMesh), not a chunk's worst cliff's, they draw half as many again.
+        var lodBias = Daylight.Look("peaks_lod", (float)PeakMesh.LodBias);
         _material = Material();
         _material.SetShaderParameter("detail", Daylight.Look("peaks_detail", 1f) > 0);
         ShaderMaterial? depthOnly = options.Graphics.Prepass && Daylight.Look("peaks_prepass", 1f) > 0 ? DepthOnly() : null;
@@ -107,9 +107,6 @@ public sealed partial class Peaks : Node3D
         GD.Print($"Everest Godot test: the real peaks, {chunks.Length} chunks, {triangles} triangles, waited {waited} ms and placed in {Time.GetTicksMsec() - started - waited} ms");
     }
 
-    /// <summary>The peaks' bias on Godot's choice of their levels of detail (below 1 coarser).</summary>
-    private const float Lod = 0.35f;
-
     /// <summary>The most the far peaks are ever lifted, up or down, in metres: room the culling leaves.</summary>
     private const float Lifting = 80;
 
@@ -127,6 +124,12 @@ public sealed partial class Peaks : Node3D
             _depth?.SetShaderParameter("lift", lift);
         }
     }
+
+    /// <summary>How much higher the peaks' point over (<paramref name="x"/>, <paramref name="z"/>)
+    /// stands this frame than in its mesh: as much of the far peaks' lift as the point counts as far
+    /// off (<see cref="PeakFit.FarShare"/>).</summary>
+    public double LiftAt(double x, double z) =>
+        _fit is null || float.IsNaN(_lifted) ? 0 : _fit.FarShare(x, -z) * _lifted;
 
     /// <summary>A chunk's mesh, with its coarser levels for Godot to pick from by how far off it is.</summary>
     private static ArrayMesh Mesh(PeakMesh.Chunk chunk)
