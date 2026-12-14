@@ -95,7 +95,7 @@ public sealed partial class TentSheet : Sheet
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
     [
         (Hint.Choose, Words.Hud.Say("key.choose")),
-        (Hint.Use, Words.Tent.Say("do")),
+        (Hint.Use, Words.Hud.Say("key.do")),
         (Hint.Leave, Words.Tent.Say("leave")),
     ];
 
