@@ -38,3 +38,13 @@ by [Marco Workspace](https://sketchfab.com/MarcoWorkspace), released under
   tall; a climber carries it at 80%, a Sherpa's load at 92%.
 - **Colours:** its texture is dropped for a colour at each point left. Its light blue and navy panels are each a
   brightness, dyed the outfit's pack colour and a shade of it; its buckles, webbing and mesh keep their own colours.
+
+## The technical tool
+
+`ice-tool.glb` (#456) is [Ice Climbing Pick](https://sketchfab.com/3d-models/ice-climbing-pick-b4534bd7024e44e98eadd68baaee06bc)
+by [Loopenkoopen](https://sketchfab.com/Loopenkoopen), released under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the same file as today's game's
+(`public/models/gear/ice-tool.glb`, credited in `public/models/CREDITS.md`): its 1,146 triangles as
+modelled, its maps shrunk to 1024 px and 512 px JPEG, set in metres with the spike at its origin, the
+shaft up and the pick out along +x. Godot takes its three maps out of it as it imports it
+(`ice-tool_0.jpg` to `ice-tool_2.jpg`).
