@@ -219,9 +219,10 @@ kept 14 days.
   snow in the towers' shade isn't sunlit. Nothing moves on the processor: the shaders place each
   grain from the time and the wind's drift, and the snow is lit by the scene's own sun, sky and
   headlamp, worked out once a grain (`shaders/snow_light.gdshaderinc`).
-- **The benchmark** (`src/Timing/Benchmark.cs`) goes to each place in `src/Core/Places.cs` at its
-  hour, lets the picture settle, times every frame on the processor and the graphics card with
-  vsync off, and takes a picture.
+- **The benchmark** (`src/Timing/Benchmark.cs`) first goes round every place untimed, a second
+  each (`--warmup`), so the work that follows loading isn't timed at the first places; then it goes
+  to each place in `src/Core/Places.cs` at its hour, lets the picture settle, times every frame on
+  the processor and the graphics card with vsync off, and takes a picture.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
@@ -237,7 +238,7 @@ kept 14 days.
 `dotnet test tests` runs the C# tests (the pure parts in `src/Core`). Godot 4.8 mono imports the
 project with `godot --headless --path . --import`; `dotnet build Everest.csproj -warnaserror`
 builds it. Without a graphics card (a cloud container), lavapipe draws it:
-`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
+`xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --warmup=0 --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
 (a frame takes seconds, and the first shader compile minutes).
 
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what

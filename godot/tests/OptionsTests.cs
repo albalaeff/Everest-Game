@@ -27,6 +27,9 @@ public class OptionsTests
         Assert.Equal(6.75, options.Hour!.Value, 9);
         Assert.Equal(["slot", "big-crevasse"], options.Places);
         Assert.Equal(0.5, options.Settle, 9);
+        Assert.Equal(1.0, options.Warmup, 9);
+        Assert.Equal(0, Options.Parse(["--benchmark", "--warmup=0"]).Warmup, 9);
+        Assert.Equal(0, Options.Parse(["--benchmark", "--warmup=-3"]).Warmup, 9);
         Assert.Equal(3, options.Measure, 9);
         Assert.Equal(8, options.Frames);
         Assert.Equal("results/run", options.Out);

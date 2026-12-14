@@ -29,6 +29,10 @@ public sealed record Options
     public IReadOnlyList<string> Places { get; private init; } = [];
     public double Settle { get; private init; } = 2.0;
     public double Measure { get; private init; } = 4.0;
+    /// <summary>Seconds the benchmark first spends at each place, untimed, so the game's work just
+    /// after loading (the snow's top baked, the camps and peaks made, the shaders' first pipelines)
+    /// is done before any place is timed; 0 for none (the cloud's pictures).</summary>
+    public double Warmup { get; private init; } = 1.0;
     public bool Screenshots { get; private init; } = true;
     public bool Fullscreen { get; private init; } = true;
     /// <summary>The fewest frames a place settles for, and is timed for, however slow they are.</summary>
@@ -57,6 +61,7 @@ public sealed record Options
                 "places" => options with { Places = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) },
                 "settle" => options with { Settle = Number(value) },
                 "measure" => options with { Measure = Number(value) },
+                "warmup" => options with { Warmup = Math.Max(0, Number(value)) },
                 "no-screenshots" => options with { Screenshots = false },
                 "windowed" => options with { Fullscreen = false },
                 "frames" => options with { Frames = Math.Max(1, (int)Number(value)) },
