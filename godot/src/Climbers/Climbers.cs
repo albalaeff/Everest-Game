@@ -414,7 +414,7 @@ public sealed partial class Climbers : Node3D
         var step = climb.Solo.Step;
         if (step != _sherpaStep)
         {
-            var now = _route.DistanceAt(climb.Physics.Along(sherpa));
+            var now = _route.DistanceAt(climb.AlongOf(sherpa));
             _sherpaFrom = step == _sherpaStep + 1 ? _sherpaTo : now;
             _sherpaTo = now;
             _sherpaStep = step;
