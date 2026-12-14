@@ -32,6 +32,7 @@ import { ClimberRig } from "../../src/rendering3d/climber-rig";
 import { ClimberRopes } from "../../src/rendering3d/climber-ropes";
 import type { RopeBody } from "../../src/rendering3d/climber-ropes";
 import { FixedLines } from "../../src/rendering3d/fixed-lines";
+import { LadderHolds } from "../../src/rendering3d/ladder-holds";
 import type { HandModel } from "../../src/rendering3d/glove-hand";
 import type { HandBone } from "../../src/rendering3d/hand-rig";
 import { RopeGloves } from "../../src/rendering3d/rope-gloves";
@@ -613,4 +614,13 @@ for (const [name, script] of Object.entries(CLIMBS)) {
   climbs[`${name}-gloved`] = climb(firstLine, script, true);
 }
 
-write(OUT, { whole: WHOLE, work: workFrames, ...climbs });
+// The hands and feet on a ladder 6 m up a wall, a rung every 28 cm from 14 cm up (#455): from
+// below its foot to over its top, each [up, then each limb's up and moving].
+const holds = new LadderHolds({ lowest: 0.14, highest: 0.14 + 20 * LadderHolds.SPACING });
+const ladder: number[][] = [];
+for (let step = 0; step <= 220; step += 1) {
+  const up = -0.6 + step * 0.0337;
+  ladder.push([d(up), ...holds.limbs(up).flatMap((limb) => [d(limb.up), d(limb.moving)])]);
+}
+
+write(OUT, { whole: WHOLE, work: workFrames, ...climbs, ladder });

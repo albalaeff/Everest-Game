@@ -154,6 +154,10 @@ kept 14 days.
   jumar slid up the line a stroke at a time, the rope lowered on and hauled in, your own gloves on
   the devices (`RopeGloves`); posed through the figures' hook at `Order` 0, the cowstails tied to
   their devices between the kit's rope steps (`Kit.Between`), the steel heard (`ClimbSound.Roped`).
+  Up a ladder against a wall the hands and the boots go onto its real rungs a rung at a time, the
+  right hand, the left foot, the left hand, the right foot (`LadderHolds`, `OnRungs`), each fist
+  posed again till it closes round its rung (`FigurePose.Again`); a hand the rope work needs goes
+  from its rung to the rope and back.
   Better than today's game where a line can't come up to the hand: by a taut line's anchor the hand
   holds the jumar where the rope comes (`SoftRope.Reachable`), and past a line's end it lets the
   jumar go rather than hold an empty fist. `tools/ropework-fixtures.ts` records today's numbers
