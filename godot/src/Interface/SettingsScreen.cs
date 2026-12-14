@@ -6,8 +6,8 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The settings (#406), from the main menu and from the pause alike: the language, each named in
-/// itself, and whether the game fills the screen or runs in a window. A choice takes hold at once,
-/// and is kept for the next game.
+/// itself, whether the game fills the screen or runs in a window, and the graphics, on a screen of
+/// their own (<see cref="GraphicsScreen"/>). A choice takes hold at once, and is kept for the next game.
 /// </summary>
 public sealed partial class SettingsScreen : Screen
 {
@@ -34,6 +34,7 @@ public sealed partial class SettingsScreen : Screen
             [Words.Screens.Say("full-screen"), Words.Screens.Say("window")],
             Host.Fullscreen ? 0 : 1,
             choice => Host.SetFullscreen(choice == 0)));
+        Item(lines, "graphics", Words.Screens.Say("graphics"), null, () => Host.Push(new GraphicsScreen()));
         Gap(GameTheme.GapSmall);
         var back = Group(GameTheme.Lines);
         Item(back, "back", Words.Screens.Say("back"), null, Host.Pop);

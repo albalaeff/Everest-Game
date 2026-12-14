@@ -125,7 +125,6 @@ public sealed partial class Daylight : Node3D
                 4f => Godot.Environment.ToneMapper.Aces,
                 _ => Godot.Environment.ToneMapper.Agx,
             },
-            GlowEnabled = graphics.Glow,
             GlowIntensity = 0.35f,
             GlowBloom = 0.03f,
             GlowHdrThreshold = 1.4f,
@@ -140,29 +139,36 @@ public sealed partial class Daylight : Node3D
             AdjustmentEnabled = true,
         };
         AddChild(new WorldEnvironment { Environment = Air });
-        // The sun's shadows cost the laptop most of all (#398): their splits, reach, map and filter
-        // come from the command line, so the benchmark can try them.
         Sun = new DirectionalLight3D
         {
-            ShadowEnabled = graphics.ShadowSplits > 0 && Look("shadows", 1f) > 0,
-            DirectionalShadowMode = graphics.ShadowSplits switch
-            {
-                1 => DirectionalLight3D.ShadowMode.Orthogonal,
-                2 => DirectionalLight3D.ShadowMode.Parallel2Splits,
-                _ => DirectionalLight3D.ShadowMode.Parallel4Splits,
-            },
-            DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
             DirectionalShadowBlendSplits = true,
             LightAngularDistance = SunWidth,
             // With a 2048 map the snow seen at a slant striped with the sun's own shadow (shadow
-            // acne): the depth bias now grows with the map's texels, and the normal bias, 1.2
+            // acne): the depth bias grows with the map's texels (Draw), and the normal bias, 1.2
             // before, is 3, which leaves no stripes and no gap under the ladders' shadows.
-            ShadowBias = Look("shadow_bias", (float)graphics.ShadowBias),
             ShadowNormalBias = Look("normal_bias", 3f),
             // The sky shader draws the sun from its own uniforms, not the scene's lights.
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(Sun);
+        Draw(graphics);
+    }
+
+    /// <summary>Draws the sun's shadows and the snow's glow as <paramref name="graphics"/> says, from
+    /// now on: at the start, and whenever the player changes them in the settings. The shadows cost
+    /// the graphics chip most of all (#398): their splits, reach, map and filter.</summary>
+    public void Draw(Graphics graphics)
+    {
+        Air.GlowEnabled = graphics.Glow;
+        Sun.ShadowEnabled = graphics.ShadowSplits > 0 && Look("shadows", 1f) > 0;
+        Sun.DirectionalShadowMode = graphics.ShadowSplits switch
+        {
+            1 => DirectionalLight3D.ShadowMode.Orthogonal,
+            2 => DirectionalLight3D.ShadowMode.Parallel2Splits,
+            _ => DirectionalLight3D.ShadowMode.Parallel4Splits,
+        };
+        Sun.DirectionalShadowMaxDistance = (float)graphics.ShadowDistance;
+        Sun.ShadowBias = Look("shadow_bias", (float)graphics.ShadowBias);
         RenderingServer.DirectionalShadowAtlasSetSize(graphics.ShadowSize, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)graphics.ShadowFilter);
     }

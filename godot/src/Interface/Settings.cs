@@ -5,8 +5,9 @@ namespace Everest.Interface;
 
 /// <summary>
 /// What the player chose in the settings (#406), kept between games in `user://settings.cfg`: the
-/// language, and whether the game fills the screen or runs in a window. Until the player chooses,
-/// nothing is kept, and the game speaks the computer's language and fills the screen.
+/// language, whether the game fills the screen or runs in a window, and the picture's settings.
+/// Until the player chooses, nothing is kept, and the game speaks the computer's language, fills
+/// the screen and draws the picture at its best (<see cref="GraphicsChoices"/>' High).
 /// </summary>
 public sealed class Settings
 {
@@ -45,9 +46,39 @@ public sealed class Settings
         }
     }
 
+    /// <summary>The picture's settings the player chose, row by row; High for any row they haven't.</summary>
+    public Graphics Graphics
+    {
+        get
+        {
+            var kept = new System.Collections.Generic.Dictionary<string, string>();
+            if (_file.HasSection("graphics"))
+            {
+                foreach (var key in _file.GetSectionKeys("graphics"))
+                {
+                    kept[key] = _file.GetValue("graphics", key).AsString();
+                }
+            }
+            return GraphicsChoices.Kept(kept);
+        }
+        set
+        {
+            foreach (var (row, choice) in GraphicsChoices.Keep(value))
+            {
+                _file.SetValue("graphics", row, choice);
+            }
+            Save();
+        }
+    }
+
     private void Keep(string section, string key, Variant value)
     {
         _file.SetValue(section, key, value);
+        Save();
+    }
+
+    private void Save()
+    {
         var error = _file.Save(File);
         if (error != Error.Ok)
         {

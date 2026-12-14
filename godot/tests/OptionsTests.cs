@@ -53,20 +53,21 @@ public class OptionsTests
     }
 
     [Fact]
-    public void WithNothingThePictureIsDrawnAsTheSecondSweepChose()
+    public void WithNothingThePictureIsDrawnAtItsBestAtTheScreensOwnSize()
     {
         var graphics = Options.Parse([]).Graphics;
-        Assert.Equal(2, graphics.ShadowSplits);
-        Assert.Equal(100, graphics.ShadowDistance, 9);
-        Assert.Equal(2048, graphics.ShadowSize);
+        Assert.Equal(1, graphics.Scale, 9);
+        Assert.Equal(4, graphics.ShadowSplits);
+        Assert.Equal(160, graphics.ShadowDistance, 9);
+        Assert.Equal(4096, graphics.ShadowSize);
         Assert.Equal(2, graphics.ShadowFilter);
-        Assert.Equal(2, graphics.Msaa);
+        Assert.Equal(4, graphics.Msaa);
         Assert.True(graphics.Glow);
         Assert.False(graphics.Fxaa);
         Assert.False(graphics.Smaa);
-        Assert.Equal(4, graphics.Aniso);
-        Assert.Equal(4, graphics.Lod, 9);
-        Assert.Equal(40, graphics.Far, 9);
+        Assert.Equal(16, graphics.Aniso);
+        Assert.Equal(1, graphics.Lod, 9);
+        Assert.Equal(0, graphics.Far, 9);
         Assert.True(graphics.Prepass);
         Assert.False(graphics.NearFirst);
         Assert.False(graphics.FlatGround);
@@ -74,20 +75,53 @@ public class OptionsTests
     }
 
     [Fact]
+    public void ThePlayersOwnPictureIsChangedOnlyByWhatTheCommandLineGives()
+    {
+        var low = GraphicsChoices.Quality("low");
+        Assert.Equal(low, Options.Parse([], low).Graphics);
+        Assert.Equal(low with { Msaa = 0 }, Options.Parse(["--msaa=0", "--hour=7"], low).Graphics);
+        Assert.Equal(0.75, Options.Parse([], low).Scale, 9);
+    }
+
+    [Fact]
+    public void AQualityOnTheCommandLineSetsItsRowsAndLaterOptionsChangeThem()
+    {
+        Assert.Equal(GraphicsChoices.Quality("low"), Options.Parse(["--quality=low"]).Graphics);
+        Assert.Equal(GraphicsChoices.Quality("medium"), Options.Parse(["--shadows=0", "--quality=medium"]).Graphics);
+        var graphics = Options.Parse(["--prepass=0", "--no-glow", "--quality=low", "--scale=0.5"]).Graphics;
+        Assert.False(graphics.Prepass);
+        Assert.False(graphics.Glow);
+        Assert.Equal(0.5, graphics.Scale, 9);
+        Assert.Equal(2048, graphics.ShadowSize);
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--quality=ultra"]));
+    }
+
+    [Fact]
+    public void SwitchesTakeAValueToo()
+    {
+        Assert.True(Options.Parse(["--smaa"]).Graphics.Smaa);
+        Assert.False(Options.Parse(["--smaa", "--smaa=0"]).Graphics.Smaa);
+        Assert.True(Options.Parse(["--fxaa=1"]).Graphics.Fxaa);
+        Assert.False(Options.Parse(["--glow=off"]).Graphics.Glow);
+        Assert.True(Options.Parse(["--no-glow", "--glow"]).Graphics.Glow);
+    }
+
+    [Fact]
     public void ThePicturesSettingsComeFromTheCommandLine()
     {
-        var graphics = Options.Parse(["--shadows=4", "--shadow-distance=90", "--shadow-size=4096", "--shadow-filter=1", "--msaa=0", "--fxaa", "--no-glow", "--lod=1", "--far=0", "--flat-ground"]).Graphics;
-        Assert.Equal(4, graphics.ShadowSplits);
+        var graphics = Options.Parse(["--scale=0.8", "--shadows=2", "--shadow-distance=90", "--shadow-size=2048", "--shadow-filter=1", "--msaa=0", "--fxaa", "--no-glow", "--lod=4", "--far=40", "--flat-ground"]).Graphics;
+        Assert.Equal(0.8, graphics.Scale, 9);
+        Assert.Equal(2, graphics.ShadowSplits);
         Assert.Equal(90, graphics.ShadowDistance, 9);
-        Assert.Equal(4096, graphics.ShadowSize);
+        Assert.Equal(2048, graphics.ShadowSize);
         Assert.Equal(1, graphics.ShadowFilter);
         Assert.Equal(0, graphics.Msaa);
         Assert.True(graphics.Fxaa);
         Assert.False(graphics.Glow);
-        Assert.Equal(1, graphics.Lod, 9);
-        Assert.Equal(0, graphics.Far, 9);
+        Assert.Equal(4, graphics.Lod, 9);
+        Assert.Equal(40, graphics.Far, 9);
         Assert.True(graphics.FlatGround);
-        Assert.Equal("shadows=4 shadow-distance=90 shadow-size=4096 shadow-filter=1 msaa=0 fxaa no-glow lod=1 far=0 flat-ground", graphics.Differences(new Graphics()));
+        Assert.Equal("scale=0.8 shadows=2 shadow-distance=90 shadow-size=2048 shadow-filter=1 msaa=0 fxaa no-glow lod=4 far=40 flat-ground", graphics.Differences(new Graphics()));
     }
 
     [Fact]
@@ -106,8 +140,8 @@ public class OptionsTests
     [Fact]
     public void ASmallerShadowMapGetsMoreDepthBiasSoTheSnowDoesntStripe()
     {
-        Assert.Equal(0.03, Options.Parse(["--shadow-size=4096"]).Graphics.ShadowBias, 9);
-        Assert.Equal(0.06, new Graphics().ShadowBias, 9);
+        Assert.Equal(0.03, new Graphics().ShadowBias, 9);
+        Assert.Equal(0.06, Options.Parse(["--shadow-size=2048"]).Graphics.ShadowBias, 9);
         Assert.Equal(0.12, Options.Parse(["--shadow-size=1024"]).Graphics.ShadowBias, 9);
     }
 
@@ -135,6 +169,7 @@ public class OptionsTests
         Assert.Equal(4, Options.Parse(["--aniso=4"]).Graphics.Aniso);
         Assert.Equal(0, Options.Parse(["--aniso=off"]).Graphics.Aniso);
         Assert.Equal("aniso=2", Options.Parse(["--aniso=2"]).Graphics.Differences(new Graphics()));
+        Assert.Equal(16, Options.Parse(["--aniso=16"]).Graphics.Aniso);
         Assert.Throws<ArgumentException>(() => Options.Parse(["--aniso=3"]));
     }
 

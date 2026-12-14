@@ -6,7 +6,8 @@ namespace Everest.Interface;
 
 /// <summary>
 /// A setting's row (#406): its name at the left, and at the right every choice it has, so the
-/// player sees them all at once, the one in force bright and underlined in the rope's orange.
+/// player sees them all at once, the one in force bright and underlined in the rope's orange (none
+/// when what's in force is none of them, as the graphics' quality once a row is set its own way).
 /// The left and right arrows (the gamepad's D-pad) move to the choice beside it, Enter (the
 /// gamepad's A) to the next one, and a click picks the one clicked.
 /// </summary>
@@ -37,7 +38,7 @@ public sealed partial class ChoiceRow : Line
             _labels.Add(label);
             _choices.AddChild(label);
         }
-        _chosen = Math.Clamp(chosen, 0, choices.Count - 1);
+        _chosen = Math.Clamp(chosen, -1, choices.Count - 1);
         _changed = changed;
         Brighten(_lit);
         return this;
@@ -86,7 +87,7 @@ public sealed partial class ChoiceRow : Line
     public override void _Draw()
     {
         base._Draw();
-        if (_labels.Count == 0)
+        if (_chosen < 0 || _labels.Count == 0)
         {
             return;
         }
@@ -115,6 +116,20 @@ public sealed partial class ChoiceRow : Line
         {
             _labels[i].Modulate = new Color(1, 1, 1, i == _chosen ? 1 : Mathf.Lerp(0.42f, 0.62f, lit));
         }
+    }
+
+    /// <summary>Shows <paramref name="choice"/> as the one in force (-1 for none), changed by
+    /// another row, without telling anyone.</summary>
+    public void ShowChosen(int choice)
+    {
+        choice = Math.Clamp(choice, -1, _labels.Count - 1);
+        if (choice == _chosen)
+        {
+            return;
+        }
+        _chosen = choice;
+        Brighten(_lit);
+        QueueRedraw();
     }
 
     private void Pick(int choice)

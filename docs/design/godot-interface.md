@@ -49,7 +49,8 @@ The column's words start 140 px from the left and 236 px down, 760 px wide. A li
 
 - **The main menu**, when the game starts, over the Icefall from above Base Camp at 06:24, as the climbers set off: the ice still in the blue shade, the first sun gold on the ridges and the peaks, the camera drifting slowly from one spot to another and back over 50 s (`MenuView`). It says the route, the title and the motto (`content/menu.json`, as today's menu), then Climb ("You and Pemba, your Sherpa"), Settings and Quit the game. Once a climb is under way, the first line is Go on climbing.
 - **The pause**, when Esc or the gamepad's Start is pressed during the climb, or the game loses the screen to another window: Go on climbing, Settings, Go to the main menu, Quit the game. The climb's last picture is held behind it, softened, darker and cooler (`FrozenFrame`); the mountain isn't drawn while it's up, so the laptop rests.
-- **The settings**, from either: the language, each named in itself (English, Русский), and the screen: full screen or a window. A choice takes hold at once and is kept for the next game (`Settings`, in `user://settings.cfg`). Until the player picks a language, the game speaks the computer's.
+- **The settings**, from either: the language, each named in itself (English, Русский), the screen: full screen or a window, and Graphics. A choice takes hold at once and is kept for the next game (`Settings`, in `user://settings.cfg`). Until the player picks a language, the game speaks the computer's.
+- **Graphics**, from the settings (`GraphicsScreen`): the quality, High, Medium or Low, which sets every row under it at once, then each row on its own, its choices from the best down: the resolution the 3D is drawn at (100 %, 85 %, 75 %, 50 % of the screen's own pixels, the size drawn said under the heading), shadows (High, Medium, Low, Off), anti-aliasing (8×, 4×, 2×, SMAA, Off), texture filtering (16× to 2×) and detail (High, Medium, Low). Once a row is set its own way, no quality is underlined. The game starts at High: the screen's own pixels and nothing simplified, the game as it's meant to look (Albalaeff, 14 Dec 2026: "Graphics are really important", never lowered to fit a slower computer). Low is what the test laptop was tuned to (#398). A change shows at once on the mountain behind the menu (`GraphicsChoices`, `Picture`).
 
 The game is paused while any screen is up. Nothing of the screens is drawn in the benchmark.
 
@@ -143,4 +144,3 @@ A sheet derives from `Sheet`: `Glyph`, `Title`, and if it needs them `Eyebrow` a
 ## Still to come
 
 - Sounds for moving between lines and doing one (with the recorded sound, #404).
-- The picture's settings (shadows, smoothing, detail) in the settings, once the speed-up (#398) has settled them.

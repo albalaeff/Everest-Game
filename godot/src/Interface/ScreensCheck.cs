@@ -7,7 +7,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The screens put up without hands (#406), for pictures of them where nobody can press a key (the
-/// cloud, CI), from `EVEREST_SCREENS`, parts split by semicolons: `open=` menu, settings, pause,
+/// cloud, CI), from `EVEREST_SCREENS`, parts split by semicolons: `open=` menu, settings, graphics, pause,
 /// pause-settings or climb, or the climb's screen with what it shows made up (`InterfaceSamples`):
 /// hud, hud-rope, pack, body, god, tent, tent-cooking, tent-lacking or tent-asleep; or in-tent, the
 /// climb itself into Base Camp's first tent at `hour=` (#487); the debrief over the climb held
