@@ -16,14 +16,14 @@ public sealed record ClimbChoices(ClimberAnswers Answers, IReadOnlyDictionary<Pa
     /// <summary>The file the choices are kept in, in the saves' folder.</summary>
     public const string FileName = "choices.json";
 
-    /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba, and no
-    /// training events until the falls (#455) and the ice tools (#456) are drawn.</summary>
+    /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba, with the
+    /// training events (#209), now that the falls (#455) and the ice tools (#456) are drawn.</summary>
     public Scenario Make(Mountain mountain, double seed) =>
-        mountain.Scenario(seed, Answers, Kit, training: false, Pack, alone: true);
+        mountain.Scenario(seed, Answers, Kit, training: true, Pack, alone: true);
 
     /// <summary>The stand-in's climb, from <paramref name="seed"/>, before anyone has chosen.</summary>
     public static Scenario StandIn(Mountain mountain, double seed) =>
-        mountain.Scenario(seed, training: false, alone: true);
+        mountain.Scenario(seed, training: true, alone: true);
 
     /// <summary>The choices kept in <paramref name="folder"/>: none with no folder, no file, or one
     /// that can't be read.</summary>

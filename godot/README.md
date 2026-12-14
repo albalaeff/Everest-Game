@@ -156,8 +156,15 @@ kept 14 days.
   their devices between the kit's rope steps (`Kit.Between`), the steel heard (`ClimbSound.Roped`).
   Up a ladder against a wall the hands and the boots go onto its real rungs a rung at a time, the
   right hand, the left foot, the left hand, the right foot (`LadderHolds`, `OnRungs`), each fist
-  posed again till it closes round its rung (`FigurePose.Again`); a hand the rope work needs goes
-  from its rung to the rope and back.
+  posed again till it closes round its rung (`FigurePose.Again`), the knees bent out to the side;
+  a hand the rope work needs goes from its rung to the rope and back.
+  A climber who falls, or lies dead or hurt, is today's falling body (`FallingBody`, `ClimberFall`):
+  kicked off the ladder's side, off a wall backwards or off their feet as the physics has them going,
+  tumbling against the drawn ground (`FallTerrain`) and the ladders' rails and rungs, caught by the
+  cowstails' devices (`FallTies`), the hands going to them as they hang; on their feet again they
+  get up from where the body lay, and your eyes ride on its head meanwhile (`FallEyes`). A broken
+  ladder swings away under the body. `tools/fall-fixtures.ts` records today's falls
+  (`tests/Ropework/falls.json`): the port keeps to them to 1e-8.
   Better than today's game where a line can't come up to the hand: by a taut line's anchor the hand
   holds the jumar where the rope comes (`SoftRope.Reachable`), and past a line's end it lets the
   jumar go rather than hold an empty fist. `tools/ropework-fixtures.ts` records today's numbers

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Everest.Climbers;
 using Everest.Climbing;
 using Everest.Core.Climbers;
@@ -16,9 +17,10 @@ namespace Everest.Ropework;
 /// from the belay loop, the screwgate carabiner on the left's and the jumar on the right's, and the
 /// figure of eight on the jumar's when they lower on it; each device on the rope where the climb has
 /// it, in the hand that works it, or racked at the harness; and, on the player's, the scanned glove
-/// closed round a device in their hand. Posed through the climbers' figure hook
-/// (<see cref="Ropework"/>), stepped with the fixed lines (<see cref="Kit.Kit.Between"/>), drawn
-/// after them.
+/// closed round a device in their hand. Off their feet, their body falls as its own physics has it
+/// (<see cref="ClimberFall"/>), caught by these cowstails, and gets up again; the player's eyes go
+/// with its head. Posed through the climbers' figure hook (<see cref="Ropework"/>), stepped with the
+/// fixed lines (<see cref="Kit.Kit.Between"/>), drawn after them.
 /// </summary>
 internal sealed partial class RopeGear : Node3D
 {
@@ -38,11 +40,20 @@ internal sealed partial class RopeGear : Node3D
     private ClimberView? _view;
     private int _way = 1;
     private bool _drawn;
+    /// <summary>The climber's own falls, and where the physics has them between the core's steps.</summary>
+    private readonly ClimberFall _fall = new();
+    private readonly DeviceSteps _spotSteps = new();
+    private readonly List<KitBar> _bars = [];
+    private IFallGround? _ground;
+    private Climb? _climb;
 
     /// <summary>Whose rope work this is.</summary>
     public FigureOf Who { get; private set; }
 
     public ClimberRopes Ropes { get; private set; } = null!;
+
+    /// <summary>Whether the body is down: falling, lying where it came to rest, or getting up.</summary>
+    public bool Down => _fall.Down;
 
     /// <summary>Whether the hands worked the rope since the last frame was drawn: its sounds are new.</summary>
     public bool Reached { get; set; }
@@ -78,13 +89,17 @@ internal sealed partial class RopeGear : Node3D
 
     /// <summary>Before the figure is posed: the body turned towards a rope a hand goes for, the
     /// hands' jobs with the rope this frame, and where they go for it, folded into the frame's stance
-    /// and grips. With no climb (<paramref name="running"/> false, as under the benchmark), nothing
-    /// is clipped: the devices hang racked at the harness.</summary>
-    public void Posing(FigureFrame frame, Climb climb, bool running)
+    /// and grips; or, off their feet, the body where its fall has it, and getting up from it after.
+    /// With no climb (<paramref name="running"/> false, as under the benchmark), nothing is clipped:
+    /// the devices hang racked at the harness. <paramref name="fallGround"/> is what a body falls on,
+    /// once the level is laid.</summary>
+    public void Posing(FigureFrame frame, Climb climb, bool running, IFallGround? fallGround)
     {
         var physics = climb.Physics;
         var view = running && frame.Climber is { } id ? physics.Climber(id) : Racked(physics.Climber(climb.Player));
         _view = view;
+        _climb = climb;
+        _ground = fallGround;
         // Through a tent's door the body crawls: its rope work is put away, as in a tent.
         var shown = !(frame.Who == FigureOf.Own && running && climb.Passing?.Body is not null);
         Ropes.Show(shown);
@@ -93,6 +108,25 @@ internal sealed partial class RopeGear : Node3D
             return;
         }
         _body ??= new FigureBody(frame.Pose);
+        var devices = running
+            ? _steps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(view.SecondAt, view.FirstAt))
+            : default;
+        // Where the physics has their feet in the world, between its steps as they're drawn.
+        V3? spot = null;
+        if (running && _spotSteps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(new Point(view.X, view.Y), null)).Left is { } point)
+        {
+            var place = climb.Trail.Place(point);
+            spot = new V3(place.X, place.Y, place.Z);
+        }
+        if (spot is { } there && fallGround is not null && frame.Climber is { } who && ClimberFall.Fallen(view))
+        {
+            Fall(frame, view, who, there, fallGround, devices);
+            return;
+        }
+        if (spot is { } stood)
+        {
+            _fall.Stood(stood, ClimberFall.ModeOf(view, view.Ladder is { } ladder ? physics.Ladder(ladder) : null));
+        }
         var root = frame.Pose.Root;
         var turn = Ropes.Turn;
         if (turn != 0)
@@ -100,12 +134,16 @@ internal sealed partial class RopeGear : Node3D
             frame.Pose.PlaceTurned(root.Origin, Quat.FromAxisAngle(new V3(0, 1, 0), turn) * Quat.FromRotation(root));
             frame.Turn += turn;
         }
+        if (_fall.Down)
+        {
+            // Getting up: the root brought from where the body lay.
+            var up = _fall.BringUp(frame.Pose.Root, frame.Seconds);
+            frame.Pose.PlaceTurned(up.Origin, Quat.FromRotation(up));
+        }
+        root = frame.Pose.Root;
         _way = frame.Who == FigureOf.Pemba
             ? (view.Facing < 0 ? -1 : 1)
             : RopeFrames.Way(_way, RopeFrames.Heading(root), climb.Trail.Heading(view.X));
-        var devices = running
-            ? _steps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(view.SecondAt, view.FirstAt))
-            : default;
         var ground = frame.Mode == GaitMode.Ground;
         // Up a ladder against a wall, the hands and the feet on its rungs; but a hand the rope work
         // needs, as the right sliding the jumar, goes from its rung to the rope, and back.
@@ -127,9 +165,36 @@ internal sealed partial class RopeGear : Node3D
                 hands.Holds.Right is null ? holds.Hands.Right : null);
             stance = OnRungs.On(stance, holds, _onRungs);
         }
-        frame.Stance = stance;
+        frame.Stance = _fall.Risen(stance);
         frame.Grips = new Pair<double>(Math.Max(frame.Grips.Left, hands.Grips.Left), Math.Max(frame.Grips.Right, hands.Grips.Right));
     }
+
+    /// <summary>A fallen frame: the body where its fall has it, caught by the cowstails, the figure
+    /// placed and posed from it, the hands going for the rope once it hangs on it; the hooks after
+    /// this one told it hangs.</summary>
+    private void Fall(FigureFrame frame, ClimberView view, string id, V3 spot, IFallGround ground, Pair<Point?> devices)
+    {
+        Ropes.Show(true);
+        var scene = new FallScene(view, id, frame.Seconds, spot, Ropes.Anchors(), Bars, ground);
+        var (pose, grab) = _fall.Fall(scene, frame.Pose);
+        frame.Pose.PlaceTurned(pose.Root.Origin, Quat.FromRotation(pose.Root));
+        frame.Mode = GaitMode.Hanging;
+        var hands = Hands = Ropes.Reach(view, _body!, frame.Seconds, _way, default, devices, false);
+        Reached = true;
+        _onRungs = default;
+        frame.Stance = pose.Stance with
+        {
+            Wrists = new Pair<Hold>(
+                ClimberFall.ReachFor(pose.Stance.Wrists.Left, hands.Holds.Left, grab),
+                ClimberFall.ReachFor(pose.Stance.Wrists.Right, hands.Holds.Right, grab)),
+        };
+        frame.Grips = new Pair<double>(grab, grab);
+        frame.Look = pose.Look;
+    }
+
+    /// <summary>The ladders' rails and rungs near a point, which a falling body doesn't go through.</summary>
+    private IReadOnlyList<KitBar> Bars(V3 near, double reach) =>
+        _kit is null ? [] : _kit.Bars(near, reach, _bars);
 
     /// <summary>Once the figure is posed: each device in the hand that holds it, and the player's own
     /// glove hidden where theirs is drawn on a device.</summary>
@@ -151,6 +216,18 @@ internal sealed partial class RopeGear : Node3D
             {
                 frame.Pose.HideHand(side, true);
             }
+        }
+        if (frame.Who == FigureOf.Own && _fall.Down && _climb is { } climb && _ground is { } ground)
+        {
+            // Down, the eyes on the head as the body carries it, turned on the neck where they look,
+            // and a look past the neck's reach carried round with the head, as today's scene faces it.
+            var look = climb.Look;
+            var (yaw, pitch) = FallEyes.Kept(frame.Pose, look.Yaw, look.Pitch);
+            if (yaw != look.Yaw || pitch != look.Pitch)
+            {
+                look.Face(yaw, pitch);
+            }
+            frame.Eyes = FallEyes.Of(frame.Pose, look.Yaw, look.Pitch, ground, frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
         }
         _drawn = true;
     }
