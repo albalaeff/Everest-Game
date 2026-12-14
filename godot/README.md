@@ -243,7 +243,9 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
-and the prints off, and `climbers=0` leaves the climbers out, to see what they cost; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
+and the prints off, `lamp_shadow=0` the headlamp's shadows, and `climbers=0` leaves the climbers out, to see what they cost
+(`peaks=0`, `camps=0` and `kit=0` likewise); each place's results also give `processMedian`,
+the milliseconds the game's own nodes' `_Process` took a frame; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
