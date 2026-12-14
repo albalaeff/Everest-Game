@@ -233,7 +233,10 @@ kept 14 days.
   stretch and across the trail (`PowderCloud`), and the view whitens inside it. A snow bridge
   leaves a hole down into the crevasse, seen through the stencil (`Crumble.Bridge`, `PitMeshes`,
   `shaders/hazard_pit*`); a broken ladder's lip crumbles after it. The dust is one draw of soft
-  puffs (`shaders/hazard_dust`); the shake goes through the camera's offsets, the sound through
+  puffs (`shaders/hazard_dust`), each thinned where the ground under it cuts it (`PuffGround`), not
+  by the scene's depth: once any material that reads `hint_depth_texture` is made, even off the
+  scene, Godot 4.8's Mobile renderer resolves the depth buffer every frame for the rest of the game
+  (about 0.5 ms on the laptop), so no 3D shader here reads it. The shake goes through the camera's offsets, the sound through
   `ClimbSound.Hazard` (`HazardsHeard`, today's in C#). `EVEREST_LOOK=hazards=0` leaves it all out.
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
