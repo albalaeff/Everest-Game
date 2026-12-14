@@ -195,6 +195,7 @@ public sealed partial class IceTools : Node3D, IFigureHook
         var figure = _climbers?.GetNodeOrNull<Figure>(own ? "Own" : "Pemba");
         if (!set.Active || set.Stowed)
         {
+            set.Points.Kicked(GaitMode.Ground, 0);
             set.Show(false, false);
             figure?.AxeOnPack(true);
             return;
@@ -230,6 +231,12 @@ public sealed partial class IceTools : Node3D, IFigureHook
             }
             var kind = !strike.Struck ? StrikeKind.Pull : strike.Poor ? StrikeKind.Poor : StrikeKind.Strike;
             _sound?.Struck(kind, own, Vector(strike.Blade.Point));
+        }
+        // Up a face, each boot's front points leave their slots where it's kicked in.
+        foreach (var foot in set.Points.Kicked(frame.Mode, frame.Stance.Phase))
+        {
+            var (sole, heading) = FrontPoints.Boot(frame.Pose, foot);
+            _scars!.KickedIn(sole, heading);
         }
     }
 
@@ -449,6 +456,9 @@ public sealed partial class IceTools : Node3D, IFigureHook
         public ClimberTools Tools { get; }
 
         public ToolStance Stance { get; } = new();
+
+        /// <summary>The boots' front points, kicked in up a face.</summary>
+        public FrontPoints Points { get; } = new();
 
         /// <summary>Whether the climb has the figure's climber this frame, and whether their tools are
         /// on the pack in a tent.</summary>
