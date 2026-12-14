@@ -284,6 +284,12 @@ public sealed class SoftRope
         return into;
     }
 
+    /// <summary>How near the rope <paramref name="param"/> metres along it can come to
+    /// <paramref name="wanted"/>, as far from each held end as the rope between them reaches (as
+    /// <see cref="Hold"/> takes it there, but at once and holding nothing): where a hand can't
+    /// lift a taut line to itself, the line lets it come no nearer (#455).</summary>
+    public V3 Reachable(double param, V3 wanted) => WithinAnchors(wanted, Clamped(param));
+
     /// <summary>
     /// Ties the rope <paramref name="param"/> metres along it within <paramref name="reach"/> of
     /// <paramref name="from"/> this frame, as a cowstail ties a device on the rope to a harness:

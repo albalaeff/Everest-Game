@@ -104,6 +104,21 @@ public sealed class ClimberRopes
     /// stroke, once the fist closes on it, in seconds.</summary>
     private const double LiftSeconds = 0.4;
 
+    /// <summary>Where its rope can't come up to the jumar's stroke, taut by an anchor, the right hand
+    /// holds the jumar as near the stroke as the rope comes, rather than an empty fist at the stroke as
+    /// today's game does (#455), and the body bends for it all the way this much short, in metres.</summary>
+    private const double ShortBends = 0.3;
+
+    /// <summary>Past the end of its line, or so taut the rope comes no nearer than this to the stroke, in
+    /// metres, the right hand lets the jumar go, its cam holding the rope (#455); and takes it again once
+    /// the rope comes this near.</summary>
+    private const double LetGo = 0.45;
+    private const double TakeAgain = 0.3;
+
+    /// <summary>How long the right hand takes to come back from the jumar it let go of to swinging free,
+    /// and to go out to it again, in seconds.</summary>
+    private const double LetSeconds = 0.35;
+
     /// <summary>How far up its rope a jumar let go of stays ahead of where the physics has it.</summary>
     private const double Cammed = 0.45;
 
@@ -178,6 +193,10 @@ public sealed class ClimberRopes
     private bool _pushing;
     private readonly List<RopeSound> _heard = [];
     private bool _holding;
+    private readonly bool _today;
+    private bool _let;
+    /// <summary>How far back from the jumar it let go of the right hand has come, 0 to 1.</summary>
+    private double _backFromJumar;
     private double _lifted;
     private Affine _liftedFrom = Affine.Identity;
     private readonly Sprung _stooping = new(BodyQuick);
@@ -220,9 +239,12 @@ public sealed class ClimberRopes
 
     /// <summary>A climber's rope work, its cowstails made in <paramref name="world"/>, its devices on
     /// <paramref name="lines"/>, the cowstails <paramref name="colour"/>; the player's hands in the
-    /// scanned glove on their devices with <paramref name="gloves"/>.</summary>
-    public ClimberRopes(RopeWorld world, FixedLines lines, int colour, RopeGloves? gloves = null)
+    /// scanned glove on their devices with <paramref name="gloves"/>. <paramref name="today"/>: the
+    /// right hand at the jumar's stroke wherever its rope comes, as today's game has it, for the check
+    /// against it (<see cref="ShortBends"/>, <see cref="LetGo"/>).</summary>
+    public ClimberRopes(RopeWorld world, FixedLines lines, int colour, RopeGloves? gloves = null, bool today = false)
     {
+        _today = today;
         _lines = lines;
         _gloves = gloves;
         _cowstails = new SoftRope[2];
@@ -358,6 +380,7 @@ public sealed class ClimberRopes
         _bearer = first ? 1 : second ? 0 : _bearer;
         var pushed = _pushing;
         SlideJumar(seconds, body);
+        _backFromJumar = Math.Min(Math.Max(_backFromJumar + (_let ? seconds : -seconds) / LetSeconds, 0), 1);
         if (_pushing && !pushed)
         {
             // The cam ratchets up the rope as the hand pushes the jumar.
@@ -376,7 +399,7 @@ public sealed class ClimberRopes
         var inverse = root.Inverse();
         for (var side = 0; side < 2; side++)
         {
-            var hand = _work.Both[side];
+            var hand = Worked(side);
             if (hand.Job != _lastJobs[side])
             {
                 // A new job starts from where the hand is: out at the last, if it hasn't come back yet.
@@ -421,7 +444,7 @@ public sealed class ClimberRopes
         _turning.Go(turn, seconds);
         for (var side = 0; side < 2; side++)
         {
-            var hand = _work.Both[side];
+            var hand = Worked(side);
             if (hand.Out <= 0)
             {
                 continue;
@@ -614,7 +637,15 @@ public sealed class ClimberRopes
     {
         var device = _devices[1];
         var hand = _work.Both[1];
-        if (hand.Job != HandJob.Jumar || device.Rope is null || hand.Out < Gripped)
+        if (hand.Job != HandJob.Jumar || device.Rope is null || _today)
+        {
+            _let = false;
+        }
+        else if (_let ? Short(device.Rope, body.Root).Length < TakeAgain : _holding && _lifted >= 1 && Short(device.Rope, body.Root).Length > LetGo)
+        {
+            _let = !_let;
+        }
+        if (hand.Job != HandJob.Jumar || device.Rope is null || hand.Out < Gripped || _let)
         {
             // Let go, the jumar stays where the hand left it, its cam holding the rope.
             if (_holding && !double.IsNaN(_stroke))
@@ -664,6 +695,27 @@ public sealed class ClimberRopes
         _stroke = up > 0 ? Math.Min(Math.Max(_stroke, least), most) : Math.Max(Math.Min(_stroke, least), most);
     }
 
+    /// <summary>A hand at its job, as the rope work has it: the right one less far out as it comes back
+    /// from a jumar it let go of (<see cref="LetGo"/>).</summary>
+    private HandAt Worked(int side)
+    {
+        var hand = _work.Both[side];
+        return side == 1 && _backFromJumar > 0 ? hand with { Out = hand.Out * (1 - _backFromJumar) } : hand;
+    }
+
+    /// <summary>How far short of where the stroke has the jumar its rope <paramref name="id"/> comes, in
+    /// the world, the climber's frame <paramref name="root"/>: from the stroke to as near it as the rope
+    /// can come; none as today's game has it.</summary>
+    private V3 Short(string id, Affine root)
+    {
+        if (_today || _lines.Rope(id) is not { } rope || double.IsNaN(_stroke))
+        {
+            return V3.Zero;
+        }
+        var at = Stroked(id, root, false);
+        return rope.Reachable(_stroke, at) - at;
+    }
+
     /// <summary>Where a hand goes in the world for its job, <paramref name="progress"/> through it:
     /// none, swinging free.</summary>
     private V3? Target(int side, IRopeBody body, HandJob job, double progress)
@@ -685,7 +737,13 @@ public sealed class ClimberRopes
         {
             case HandJob.Jumar:
             {
-                var stroke = Stroked(device.Rope, root, true);
+                if (_let)
+                {
+                    // Let go of where its rope can't come up to the hand: swinging free.
+                    return null;
+                }
+                // As near the stroke as its rope comes.
+                var stroke = Stroked(device.Rope, root, true) + Short(device.Rope, root);
                 if (_holding && _lifted >= 1)
                 {
                     return stroke;
@@ -961,7 +1019,8 @@ public sealed class ClimberRopes
             {
                 if (_holding && _lifted >= 1)
                 {
-                    return (0, target);
+                    // Down to the jumar where its rope can't come up to the stroke.
+                    return (Math.Min(Short(device.Rope!, body.Root).Length / ShortBends, 1), target);
                 }
                 var from = _holding ? body.Root * _liftedFrom : device.Place;
                 return (Eased(@out) * (_holding ? 1 - Eased(_lifted) : 1), from.Point(RopeHardware.JumarGrip));

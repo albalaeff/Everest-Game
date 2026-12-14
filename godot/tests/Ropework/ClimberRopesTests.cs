@@ -57,7 +57,7 @@ public class ClimberRopesTests(ITestOutputHelper output)
         var world = new RopeWorld();
         var lines = new FixedLines(new RouteSlope(physics), trail, world);
         var gloves = gloved ? new RopeGloves(HandScan.Read(Climbers.Today.Bytes("hands/hand.glb"))) : null;
-        var ropes = new ClimberRopes(world, lines, ClimberRopes.PlayerColour, gloves);
+        var ropes = new ClimberRopes(world, lines, ClimberRopes.PlayerColour, gloves, today: true);
         var body = new RigBody();
         var id = physics.Ropes[0];
         Assert.Equal(recorded.GetProperty("id").GetString(), id);

@@ -43,6 +43,9 @@ internal sealed partial class RopeGear : Node3D
     /// <summary>Whether the hands worked the rope since the last frame was drawn: its sounds are new.</summary>
     public bool Reached { get; set; }
 
+    /// <summary>What the hands did with the rope this frame, and how far the body bent for it.</summary>
+    public RopeHands Hands { get; private set; }
+
     /// <summary>The meshes made: <paramref name="ropes"/>' cowstails as the fixed lines are drawn, its
     /// devices in the kit's steel, and, with <paramref name="gloves"/>, the player's gloves on them.</summary>
     public void Build(FigureOf who, ClimberRopes ropes, Material metal, Material rope, RopeGloves? gloves, GloveLook? look)
@@ -103,7 +106,7 @@ internal sealed partial class RopeGear : Node3D
         var free = ground
             ? default
             : new Pair<V3?>(frame.Stance.Wrists.Left.At, frame.Stance.Wrists.Right.At);
-        var hands = Ropes.Reach(view, _body, frame.Seconds, _way, free, devices, ground);
+        var hands = Hands = Ropes.Reach(view, _body, frame.Seconds, _way, free, devices, ground);
         Reached = true;
         frame.Stance = RopeFrames.Held(frame.Stance, hands, ground);
         frame.Grips = new Pair<double>(Math.Max(frame.Grips.Left, hands.Grips.Left), Math.Max(frame.Grips.Right, hands.Grips.Right));
