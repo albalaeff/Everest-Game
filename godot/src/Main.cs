@@ -51,6 +51,7 @@ public partial class Main : Node3D
         var awaitBegin = !options.Benchmark && options.Along is null && options.Hour is null;
         climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : Saves, options.Assisted, awaitBegin);
         GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
+        GetNode<Hazards.Hazards>("Hazards").Build(level, climb);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
         walker.Build(route, map, climb);

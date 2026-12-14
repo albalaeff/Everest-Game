@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://src/Ropework/Ropework.cs" id="9_ropework"]
 [ext_resource type="Script" path="res://src/Devices/HeldDevices.cs" id="9_devices"]
 [ext_resource type="Script" path="res://src/IceTools/IceTools.cs" id="10_icetools"]
+[ext_resource type="Script" path="res://src/Hazards/Hazards.cs" id="11_hazards"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -44,3 +45,6 @@ script = ExtResource("9_devices")
 
 [node name="IceTools" type="Node3D" parent="."]
 script = ExtResource("10_icetools")
+
+[node name="Hazards" type="Node3D" parent="."]
+script = ExtResource("11_hazards")
