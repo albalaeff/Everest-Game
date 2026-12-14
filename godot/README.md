@@ -181,8 +181,16 @@ kept 14 days.
   (`DeviceHand`, a blend shape for each cap), and up in front of your eyes; the watch is read on the
   raised left forearm, the radio brought to your mouth to talk into (`DeviceHolding`, at
   `DeviceHold`'s pace). The meter's impeller turns with the wind. With one out its keys press its
-  caps: the arrows, Enter, Backspace, L and Delete. `EVEREST_DEVICE=wind` (radio, gps, wind,
-  tracker; `tracker:ok` holds a cap down) takes one out as the climb starts, for pictures.
+  caps: the arrows, Enter, Backspace, L and Delete. Each one's screen is live on its glass
+  (`DeviceFace`: a viewport a few pixels to the millimetre, laid on `DeviceModel.Plane`, lit by
+  the sun or the headlamp, glowing while its backlight is on), read off the climb
+  (`DeviceReadings`) and worked as today's are (`RadioTalk` with `BaseCampCalls`, `WatchPages`
+  with `GpsWatch` and `SunClock`, `MeterScreens`, `MessengerMenu`, `SegmentDigits`, the long
+  presses in `CapPresses`); the radio's talk and phrases and the meter's frostbite risk show on a
+  plate at the left (`DeviceCaptions`), in content/devices.json's words. With the radio, the
+  arrows pick a phrase and Enter says it. `EVEREST_DEVICE=wind` (radio, gps, wind, tracker;
+  `tracker:ok` holds a cap down, `radio:ptt` says the first phrase) takes one out as the climb
+  starts, for pictures.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,

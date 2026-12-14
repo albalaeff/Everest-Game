@@ -4,8 +4,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Everest.Climbers;
 using Everest.Climbing;
+using Everest.Content;
+using Everest.Core;
 using Everest.Core.Climbers;
 using Everest.Core.Devices;
+using Everest.Interface;
 using Everest.Simulation;
 using Godot;
 
@@ -19,10 +22,13 @@ namespace Everest.Devices;
 /// in front of the eyes in the liner-gloved right hand (<see cref="DeviceHand"/>), the thumb going to
 /// a button as it's pressed; the GPS watch read on the raised left forearm; the radio brought to the
 /// mouth to talk into. The figure's own hand on that side is hidden while a device is in it
-/// (<see cref="IFigureHook"/>).
+/// (<see cref="IFigureHook"/>). Each one's screen is live on its glass (<see cref="DeviceFace"/>), read
+/// off the climb (<see cref="DeviceReadings"/>), and what the radio and the meter say beyond it shows
+/// at the side of the climb's screen (<see cref="DeviceCaptions"/>).
 /// <para>Keys: G takes out the last device used, or the next while one is out; Q the radio, or puts
 /// it away; Esc puts away what's in the hand. With a device out its own buttons: the arrows, Enter,
-/// Backspace, L and Delete press the caps they stand for, which go in under the thumb.</para>
+/// Backspace, L and Delete press the caps they stand for, which go in under the thumb; with the radio,
+/// ▲ and ▼ pick a phrase and Enter says it.</para>
 /// <para><c>EVEREST_DEVICE=wind</c> (radio, gps, wind, tracker) takes one out as the climb starts,
 /// and <c>EVEREST_DEVICE=tracker:ok</c> holds a cap down too: for pictures.</para>
 /// </summary>
@@ -37,13 +43,19 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
     /// <summary>Which caps each device's keys press.</summary>
     private static readonly Dictionary<HandDevice, (Key Key, string Cap)[]> Buttons = new()
     {
-        [HandDevice.Radio] = [(Key.Enter, "ptt"), (Key.KpEnter, "ptt")],
+        [HandDevice.Radio] = [(Key.Enter, "ptt"), (Key.KpEnter, "ptt"), (Key.Up, "up"), (Key.Down, "down")],
         [HandDevice.Gps] = [(Key.Up, "up"), (Key.Down, "down"), (Key.Enter, "start"), (Key.KpEnter, "start"), (Key.Backspace, "back"), (Key.L, "light")],
         [HandDevice.Wind] = [(Key.Left, "left"), (Key.Right, "right"), (Key.L, "power")],
         [HandDevice.Tracker] = [(Key.Up, "up"), (Key.Down, "down"), (Key.Enter, "ok"), (Key.KpEnter, "ok"), (Key.Backspace, "back"), (Key.Delete, "sos")],
     };
 
     private readonly Dictionary<HandDevice, Held> _held = [];
+    private readonly Dictionary<HandDevice, DeviceFace> _faces = [];
+    private readonly Dictionary<Language, Texts> _texts = [];
+    private DeviceCaptions _captions = null!;
+    private DeviceReadings? _readings;
+    private Expedition? _readOn;
+    private HandDevice? _outBefore;
     private readonly HashSet<string> _down = [];
     private Task<Hands>? _making;
     private Climb? _climb;
@@ -77,6 +89,10 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
         var glass = new StandardMaterial3D { AlbedoColor = new Color(0.012f, 0.014f, 0.016f), Roughness = 0.06f, MetallicSpecular = 0.9f };
         var watch = new WatchModel();
         DeviceModel[] models = [new RadioModel(), watch, new MeterModel(), new MessengerModel()];
+        // The screens a few pixels to the millimetre, about as many as the glass has on the screen in
+        // the hand, a little more: sharp, and not so fine that it shimmers as it's drawn smaller.
+        var density = Math.Clamp(Math.Round(5 * GetViewport().GetVisibleRect().Size.Y / 1080), 4, 10);
+        _captions = new DeviceCaptions(this);
         foreach (var model in models)
         {
             var root = new Node3D { Name = model.Kind.ToString(), Visible = false };
@@ -97,6 +113,13 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
                 vanes.Position = DeviceMeshes.Vector(meter.Hub);
             }
             _held[model.Kind] = new Held(model, root, caps, vanes);
+            _faces[model.Kind] = model.Kind switch
+            {
+                HandDevice.Radio => new RadioFace(model, root, density, Send),
+                HandDevice.Gps => new WatchFace(model, root, density),
+                HandDevice.Wind => new MeterFace(model, root, density),
+                _ => new TrackerFace(model, root, density, Send),
+            };
         }
         // The hands that hold them, from the scanned glove, worked out off the main thread: each
         // thumb's pose on each cap is reached for joint by joint, a few tenths of a second a device.
@@ -144,6 +167,7 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
         }
         var hand = climb?.Rules.Devices.Hand(climb.Player);
         var shown = hand is null ? null : DeviceHold.Shown(hand, DeviceHold.Pace);
+        ReadScreens(climb, shown, delta);
         if (hand?.Device is { } device)
         {
             _last = device;
@@ -174,6 +198,7 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
         it.Root.GlobalTransform = new Transform3D(new Basis(DeviceMeshes.Turn(place.Turn)), DeviceMeshes.Vector(place.At));
         var ready = now.Out >= AllOut;
         var pressed = ready ? Pressed(now.Kind) : [];
+        pressed.UnionWith(_faces[now.Kind].HeldCaps);
         foreach (var (name, cap) in it.Caps)
         {
             var rest = it.Model.Caps[name];
@@ -263,6 +288,71 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
             frame.Pose.HideHand(shown.Kind == HandDevice.Gps ? 0 : 1, true);
         }
     }
+
+    /// <summary>Each device's screen this frame, read off the climb: the one in the hand drawn, and its
+    /// caps worked; the words beyond it beside.</summary>
+    private void ReadScreens(Climb? climb, InHand? shown, double delta)
+    {
+        if (climb is null)
+        {
+            _captions.Show(null, null, null);
+            return;
+        }
+        // A new climb, begun or started over: fresh readings, and the screens start afresh.
+        if (_readOn != climb.Expedition || _readings is null)
+        {
+            _readOn = climb.Expedition;
+            _readings = new DeviceReadings(climb.Mountain, climb.Rules, climb.Player, climb.Expedition.Scenario.Seed);
+            ((RadioFace)_faces[HandDevice.Radio]).Forget();
+            ((WatchFace)_faces[HandDevice.Gps]).Forget();
+            ((MeterFace)_faces[HandDevice.Wind]).Forget(_readings.Wind.Gusts);
+            ((TrackerFace)_faces[HandDevice.Tracker]).Forget();
+        }
+        var texts = Words();
+        var outNow = shown is { Out: > 0 } visible ? visible.Kind : (HandDevice?)null;
+        foreach (var (kind, face) in _faces)
+        {
+            var frame = new DeviceFrame(_readings, texts, delta, outNow == kind);
+            if (outNow == kind && _outBefore != kind)
+            {
+                face.TakenOut(frame);
+            }
+            face.Step(frame);
+            var ready = shown is { } held && held.Kind == kind && held.Out >= AllOut;
+            face.Work(ready ? Down(kind) : [], frame);
+        }
+        _outBefore = outNow;
+        _captions.Show(
+            texts,
+            outNow == HandDevice.Radio ? ((RadioFace)_faces[HandDevice.Radio]).Talk : null,
+            outNow == HandDevice.Wind ? ((MeterFace)_faces[HandDevice.Wind]).Caption : null);
+    }
+
+    /// <summary>The keys held down for device <paramref name="kind"/>'s caps, and the look switch's.</summary>
+    private HashSet<string> Down(HandDevice kind)
+    {
+        var down = Buttons[kind].Select(button => button.Cap).Where(_down.Contains).ToHashSet();
+        if (_holdAsked is { } asked && asked.Kind == kind)
+        {
+            down.Add(asked.Cap);
+        }
+        return down;
+    }
+
+    /// <summary>The devices' words in the player's language.</summary>
+    private Texts Words()
+    {
+        var language = GetNodeOrNull<Screens>("../Screens")?.Words?.Language ?? Language.English;
+        if (!_texts.TryGetValue(language, out var texts))
+        {
+            texts = TextFile.Parse(ContentFiles.Text("devices.json")).In(language);
+            _texts[language] = texts;
+        }
+        return texts;
+    }
+
+    /// <summary>A screen's action, sent to the climb.</summary>
+    private void Send(GameAction action) => _climb?.Send(action);
 
     /// <summary>The caps held down now: by their keys, and the one asked for by the look switch.</summary>
     private HashSet<string> Pressed(HandDevice kind)
