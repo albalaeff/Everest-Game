@@ -219,8 +219,14 @@ internal sealed partial class RopeGear : Node3D
         }
         if (frame.Who == FigureOf.Own && _fall.Down && _climb is { } climb && _ground is { } ground)
         {
-            // Down, the eyes on the head as the body carries it, turned on the neck where they look.
+            // Down, the eyes on the head as the body carries it, turned on the neck where they look,
+            // and a look past the neck's reach carried round with the head, as today's scene faces it.
             var look = climb.Look;
+            var (yaw, pitch) = FallEyes.Kept(frame.Pose, look.Yaw, look.Pitch);
+            if (yaw != look.Yaw || pitch != look.Pitch)
+            {
+                look.Face(yaw, pitch);
+            }
             frame.Eyes = FallEyes.Of(frame.Pose, look.Yaw, look.Pitch, ground, frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
         }
         _drawn = true;

@@ -39,13 +39,42 @@ public static class FallEyes
         return depth < OffTheGround ? eyes + outward * (OffTheGround - depth) : eyes;
     }
 
+    /// <summary>
+    /// A look the world's way <paramref name="yaw"/> about the vertical and <paramref name="pitch"/>
+    /// up as the head of the body, however it lies now, can have it (today's <c>headLook</c>'s yaw and
+    /// pitch): turned from its neck no further than the neck turns; a look past that comes back to the
+    /// nearest the neck lets, so a body that tumbles carries the look round with it, and the eyes
+    /// never look back through it. The look as it is where the neck lets it be, the yaw the short
+    /// way round from <paramref name="yaw"/>, keeping its whole turns.
+    /// </summary>
+    public static (double Yaw, double Pitch) Kept(FigurePose pose, double yaw, double pitch)
+    {
+        var neck = Quat.FromRotation(pose.Root) * pose.Rig.Turns[ClimberRig.Neck];
+        var way = Ahead(yaw, pitch).Rotated(neck.Inverse());
+        var turn = Math.Atan2(-way.X, -way.Z);
+        var tip = Math.Asin(Math.Clamp(way.Y, -1, 1));
+        var keptTurn = Math.Clamp(turn, -FirstPersonLook.Around, FirstPersonLook.Around);
+        var keptTip = Math.Clamp(tip, FirstPersonLook.Down, FirstPersonLook.Up);
+        if (keptTurn == turn && keptTip == tip)
+        {
+            return (yaw, pitch);
+        }
+        var kept = Ahead(keptTurn, keptTip).Rotated(neck);
+        var keptYaw = Math.Atan2(-kept.X, -kept.Z);
+        return (yaw + Math.Atan2(Math.Sin(keptYaw - yaw), Math.Cos(keptYaw - yaw)), Math.Asin(Math.Clamp(kept.Y, -1, 1)));
+    }
+
+    /// <summary>The way ahead of a look <paramref name="yaw"/> about the vertical and
+    /// <paramref name="pitch"/> up.</summary>
+    private static V3 Ahead(double yaw, double pitch) =>
+        new(-Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch), -Math.Cos(yaw) * Math.Cos(pitch));
+
     /// <summary>The head's turn about its neck and its tip up, towards the world's way
     /// <paramref name="yaw"/> and <paramref name="pitch"/>, kept within the neck's reach.</summary>
     public static (double Turn, double Tip) HeadLook(FigurePose pose, double yaw, double pitch)
     {
         var neck = Quat.FromRotation(pose.Root) * pose.Rig.Turns[ClimberRig.Neck];
-        var ahead = new V3(-Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch), -Math.Cos(yaw) * Math.Cos(pitch));
-        var way = ahead.Rotated(neck.Inverse());
+        var way = Ahead(yaw, pitch).Rotated(neck.Inverse());
         var turn = Math.Atan2(-way.X, -way.Z);
         var tip = Math.Asin(Math.Clamp(way.Y, -1, 1));
         return (Math.Clamp(turn, -FirstPersonLook.Around, FirstPersonLook.Around), Math.Clamp(tip, FirstPersonLook.Down, FirstPersonLook.Up));
