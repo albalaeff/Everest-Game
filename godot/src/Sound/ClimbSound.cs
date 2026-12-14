@@ -107,6 +107,22 @@ public sealed partial class ClimbSound : Node
         _sounds.Roped(new RopeHeard(kind, own, far, pan));
     }
 
+    /// <summary>A pick heard (#456): struck into the ice, biting poorly, or worked out of it, at
+    /// <paramref name="at"/> in the world, the player's own if <paramref name="own"/>; panned by where it
+    /// is from the eyes.</summary>
+    public void Struck(StrikeKind kind, bool own, Vector3 at)
+    {
+        if (_sounds is null || _walker is null)
+        {
+            return;
+        }
+        var camera = _walker.Camera;
+        var off = at - camera.GlobalPosition;
+        var far = off.Length();
+        var pan = far < 1e-3 ? 0 : off.Dot(camera.GlobalBasis.X.Normalized()) / far;
+        _sounds.Struck(new StrikeHeard(kind, own, far, pan));
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (_ears is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.M })

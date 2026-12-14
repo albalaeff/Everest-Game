@@ -23,16 +23,19 @@ build). Right-click the zip, Extract All, then in its folder:
   the ropes changed over at each anchor, the ladders and the faces of ice on the tools) until the
   game can teach you those (`--manual` leaves them to you: Space slides the jumar, E and R clip
   and unclip, a click swings a tool; A and D step across, Shift hurries, C rest-steps). Tab
-  checks your body, `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
+  checks your body and I opens the pack (drink or eat with Enter; at a camp `-` and `+` leave
+  things in its store or take them), `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
   stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
   door), click and move the mouse to look,
   `[` and `]` turn the mountain's clock on by half an hour or a day less half an hour, 1 to 5
   change the weather (clear, cloud, snow, wind, storm), M mutes the sound, F1 shows the keys
   again, F2 opens the god mode's sheet (go anywhere on the route, set the clock, the speed and
   the weather, stage a serac, a broken ladder, a gust, a twist, a slip or a broken leg, stay
-  immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock and the
-  altitude stand top left, and the keys bottom left, each by the glyph of what it does. Until the game shows a death, a climber who dies stands up again where
-  their body comes to rest.
+  immortal: #485), and Esc pauses: go on climbing, the settings, the main menu or quit. The clock, the
+  altitude, the oxygen once it flows and when the sun comes onto the ice stand top left, and the keys bottom left, each by the glyph of what it does. Each place reached is named across the top, and the climb ends
+  in its debrief (#488): at Camp 1, on a death, or carried down to Base Camp, over its last
+  picture, the verdict, what happened and the expert's review, then Continue or Start over. With
+  `--hour` or `--along` a climber who dies stands up again where their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
 - **`run-benchmark.bat`** times every benchmark place three ways (Mobile at 75% and 100% of the
@@ -144,13 +147,38 @@ kept 14 days.
   the Godot group `figure_hooks`): before posing they may change its stance, grips, look, turn and
   the player's eyes, or place it again; once posed they put things in its hands and hide a hand
   they draw a glove for, in `Order` (the rope work 0, the ice tools 10, the devices 20).
+- **The ice tools** (#456, `src/IceTools/`, `src/Core/IceTools/`): the ice axe (the real one off
+  the pack, `ToolModels`) and, with a second tool, the technical tool (`climbers/gear/ice-tool.glb`)
+  in the climbers' hands as the core has their picks, drawn off the pack at a face of ice, swung
+  into each pick, levered out for the next and strapped on again after (`HandTool`,
+  `ClimberTools`, checked against today's game by `tools/icetools-fixtures.ts`); your hands are
+  the scanned glove closed round each shaft (`ToolHands`), and the body stands up on its front
+  points as far as its tools take (`ToolStance`), as the figures' hook at `Order` 10. A click
+  swings where you look (`IceAiming`, the climb's `ToolAim`): up a face as high as you look, over
+  its lip, or the crampons at your boots. Each strike leaves its crater, or the bowl of a plate
+  broken off where it bites poorly, knocks chips, plates and powder off onto the drawn ground
+  (`IceScars`, `DrawnIce`; drawn by `IceMarks` with `shaders/ice-craters`, baked once into a
+  texture as the climb starts, `ice-mark` and `ice-powder`), is heard (`ClimbSound.Struck`), and
+  jolts your eyes if it's yours (`StrikeKick`).
+- **The devices** (#486, `src/Devices/`, `src/Core/Devices/`): the radio, the GPS watch, the
+  weather meter and the satellite tracker as real things in your hand, modelled to the millimetre of
+  today's drawings (`DeviceModel`), each button a cap that goes in as it's pressed. G takes out the
+  last one used, or the next; Q the radio; Esc puts it away (the core's `DeviceInHand`). It comes
+  out of the chest harness, the chest pocket or the pack's strap into your right hand in its liner
+  glove, held round its case finger by finger, the thumb going to the cap it presses
+  (`DeviceHand`, a blend shape for each cap), and up in front of your eyes; the watch is read on the
+  raised left forearm, the radio brought to your mouth to talk into (`DeviceHolding`, at
+  `DeviceHold`'s pace). The meter's impeller turns with the wind. With one out its keys press its
+  caps: the arrows, Enter, Backspace, L and Delete. `EVEREST_DEVICE=wind` (radio, gps, wind,
+  tracker; `tracker:ok` holds a cap down) takes one out as the climb starts, for pictures.
 - **The camps** (#454, `src/Camps/`, `src/Core/Camps/`): Base Camp's and Camp 1's own tents where
   the level pitches them (`TentPitch`), cut at load as today's game cuts them (`TentForm`,
   `TentCloth`, `CampTent`, checked against it by `tools/camp-fixtures.ts`), with their guy lines,
   stakes, the stones on Base Camp's rubble (scanned rocks, `camps/rocks/`) and what's inside: the
   inner tent, the mats, the stove, the lantern, the boots and the pack (`TentKit`,
-  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, a mesh for each
-  colour drawn many times. The flies let the light through as cloth does (`shaders/tent_fly`):
+  `camps/pack/`); Base Camp's big dome (`BigDome`); and the other teams' tents, each team's drawn
+  at once (`FarTeams`), cut coarser and shaded plainer from 40 m (`shaders/tent_far_plain`), their
+  shadows from the coarser cut; the small stones along the valances cast none. The flies let the light through as cloth does (`shaders/tent_fly`):
   the sun's side glows through to the inside, the inside is lit only by what comes through, and
   at night a lit tent glows round its lantern. The flies cast no sun shadow (render layer 19);
   the inner tent casts the tent's. `Camps` is the way into a tent and out (`ITentPassage`, called
@@ -199,7 +227,8 @@ kept 14 days.
 - **The screens** (`src/Interface/`, #406): the main menu over the Icefall at dawn, the
   pause over the climb's last picture held still, the settings; the climb's own screen
   (`ClimbHud`: the instruments, the keys, Pemba's subtitles, the coach's card, each on a dark
-  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials); one theme
+  plate) and the sheets over it (the pack as a grid of pictures, the self-check as dials, both read live
+  from the core by `ClimbViews`); one theme
   for all of them (`GameTheme.cs`: Jost and Inter in `fonts/`, the colours in
   `src/Core/Palette.cs`, the gear's pictures in `icons/` and the glyphs in `icons/ui/`), the words in
   `content/screens.json` and `content/hud.json` in English and Russian.
@@ -216,7 +245,9 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
-and the prints off, and `climbers=0` leaves the climbers out, to see what they cost; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
+and the prints off, `lamp_shadow=0` the headlamp's shadows, and `climbers=0` leaves the climbers out, to see what they cost
+(`peaks=0`, `camps=0` and `kit=0` likewise); each place's results also give `processMedian`,
+the milliseconds the game's own nodes' `_Process` took a frame; `EVEREST_KINDS=1` paints each kind of mesh a flat colour of its own;
 `EVEREST_GROUND_DEBUG=1` paints the ground's packed numbers (red: depth into a crevasse, green:
 snow, blue: how much the ground lies back); `EVEREST_SNOW_LOOK="near.spread=0.1;veils.opacity=0.05"`
 sets the snow's fields' fixed uniforms (the fields: near, middle, veils, crystals, drift, plumes,
