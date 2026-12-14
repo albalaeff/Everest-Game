@@ -31,6 +31,10 @@ internal sealed partial class RopeGear : Node3D
     private MeshInstance3D _jumar = null!;
     private MeshInstance3D _eight = null!;
     private FigureBody? _body;
+    private RouteKit? _kit;
+    /// <summary>Up a ladder against a wall, each hand on its rung for the fist to close round it
+    /// once posed: none for a hand the rope work has, or off a ladder.</summary>
+    private Pair<V3?> _onRungs;
     private ClimberView? _view;
     private int _way = 1;
     private bool _drawn;
@@ -48,8 +52,9 @@ internal sealed partial class RopeGear : Node3D
 
     /// <summary>The meshes made: <paramref name="ropes"/>' cowstails as the fixed lines are drawn, its
     /// devices in the kit's steel, and, with <paramref name="gloves"/>, the player's gloves on them.</summary>
-    public void Build(FigureOf who, ClimberRopes ropes, Material metal, Material rope, RopeGloves? gloves, GloveLook? look)
+    public void Build(FigureOf who, ClimberRopes ropes, RouteKit kit, Material metal, Material rope, RopeGloves? gloves, GloveLook? look)
     {
+        _kit = kit;
         Who = who;
         Ropes = ropes;
         for (var side = 0; side < 2; side++)
@@ -102,13 +107,27 @@ internal sealed partial class RopeGear : Node3D
             ? _steps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(view.SecondAt, view.FirstAt))
             : default;
         var ground = frame.Mode == GaitMode.Ground;
-        // Off the ground, a hand the rope work needs comes from where the gait has it, on a rung.
-        var free = ground
-            ? default
-            : new Pair<V3?>(frame.Stance.Wrists.Left.At, frame.Stance.Wrists.Right.At);
+        // Up a ladder against a wall, the hands and the feet on its rungs; but a hand the rope work
+        // needs, as the right sliding the jumar, goes from its rung to the rope, and back.
+        var rungs = frame.Mode == GaitMode.Upright && running ? Rungs(physics, view, frame.Pose.Root) : null;
+        // Off the ground, a hand the rope work needs comes from where it was, on a rung.
+        var free = rungs is { } on
+            ? new Pair<V3?>(OnRungs.Wrist(on.Hands.Left), OnRungs.Wrist(on.Hands.Right))
+            : ground
+                ? default
+                : new Pair<V3?>(frame.Stance.Wrists.Left.At, frame.Stance.Wrists.Right.At);
         var hands = Hands = Ropes.Reach(view, _body, frame.Seconds, _way, free, devices, ground);
         Reached = true;
-        frame.Stance = RopeFrames.Held(frame.Stance, hands, ground);
+        var stance = RopeFrames.Held(frame.Stance, hands, ground);
+        _onRungs = default;
+        if (rungs is { } holds)
+        {
+            _onRungs = new Pair<V3?>(
+                hands.Holds.Left is null ? holds.Hands.Left : null,
+                hands.Holds.Right is null ? holds.Hands.Right : null);
+            stance = OnRungs.On(stance, holds, _onRungs);
+        }
+        frame.Stance = stance;
         frame.Grips = new Pair<double>(Math.Max(frame.Grips.Left, hands.Grips.Left), Math.Max(frame.Grips.Right, hands.Grips.Right));
     }
 
@@ -120,6 +139,11 @@ internal sealed partial class RopeGear : Node3D
         {
             return;
         }
+        if (_onRungs.Left is not null || _onRungs.Right is not null)
+        {
+            // The fists closed round the rungs they hold, before a device goes in a hand.
+            frame.Stance = OnRungs.Grip(frame.Pose, frame.Stance, _onRungs, frame.Grips);
+        }
         Ropes.Hold(_view, _body);
         for (var side = 0; side < 2; side++)
         {
@@ -129,6 +153,29 @@ internal sealed partial class RopeGear : Node3D
             }
         }
         _drawn = true;
+    }
+
+    /// <summary>The hands and feet of a climber up a ladder against a wall on its rungs, in the
+    /// figure's frame <paramref name="root"/>, the feet as far up it as the figure stands: none off one.</summary>
+    private RungHolds? Rungs(SlopePhysics physics, ClimberView view, Affine root)
+    {
+        if (_kit is null || view.Ladder is not { } ladder || view.OnIce)
+        {
+            return null;
+        }
+        var points = physics.Ladder(ladder);
+        if (points.Count < 2)
+        {
+            return null;
+        }
+        var (from, to) = (points[0], points[^1]);
+        var foot = _kit.OnLadder(from, to, 0);
+        var rise = _kit.OnLadder(from, to, 1).Y - foot.Y;
+        if (Math.Abs(rise) < 1e-6)
+        {
+            return null;
+        }
+        return OnRungs.Of(_kit, from, to, (root.Origin.Y - foot.Y) / rise, root);
     }
 
     /// <summary>After the ropes' steps: the cowstails and the devices where the ropes left them,

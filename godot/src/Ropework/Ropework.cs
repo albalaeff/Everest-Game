@@ -130,7 +130,7 @@ public sealed partial class Ropework : Node3D, IFigureHook
         var ropes = new ClimberRopes(kit.Ropes, route.Lines, who == FigureOf.Own ? ClimberRopes.PlayerColour : ClimberRopes.SherpaColour, gloves);
         var gear = new RopeGear { Name = who.ToString() };
         AddChild(gear);
-        gear.Build(who, ropes, metal, rope, gloves, look);
+        gear.Build(who, ropes, route, metal, rope, gloves, look);
         kit.Between += ropes.Tie;
         _gear[who] = gear;
         return gear;

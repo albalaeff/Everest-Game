@@ -46,6 +46,7 @@ public sealed class FigurePose
     private double _clock;
     private double _packAt = double.NaN;
     private double _packSpeed;
+    private Gaze? _gaze;
 
     public FigurePose()
     {
@@ -101,8 +102,13 @@ public sealed class FigurePose
         }
         var sag = Math.Min(Math.Max(hips.Y - _packAt, -PackMost), PackMost);
         var gaze = lookAt is { } point ? LookAt(point) : look;
+        _gaze = gaze;
         _rig.Pose(stance with { Hips = hips }, new Bearing(breath, gaze, sag, grips));
     }
+
+    /// <summary>Posed again in <paramref name="stance"/> at the same moment, looking where it last
+    /// looked: a hook's change once it was posed (#455: the fists closed round a ladder's rungs).</summary>
+    public void Again(Stance stance, Pair<double> grips) => Pose(stance, 0, null, grips, _gaze);
 
     /// <summary>Where the eyes are in the world, for a head turned <paramref name="yaw"/> from the body
     /// and tipped <paramref name="pitch"/>. Call after <see cref="Pose"/>.</summary>
