@@ -16,8 +16,10 @@ namespace Everest.Ropework;
 /// <summary>
 /// The climbers' rope work on the climb (#455, today's <c>ClimberRopes</c> as <c>Climbers</c> drives
 /// it): Pemba's and the player's cowstails, carabiners and jumars, clipped on, slid up the rope,
-/// unclipped, lowered on and hauled with, their hands at the work and the clinks heard. A figure
-/// hook (<see cref="IFigureHook"/>, order 0, before the ice tools): before each figure is posed it
+/// unclipped, lowered on and hauled with, their hands at the work and the clinks heard; and, off
+/// their feet, their own bodies falling, caught by the cowstails, against the ladders' bars and on the
+/// ground, and getting up again (<see cref="ClimberFall"/>, #375), the player's eyes in the falling
+/// head. A figure hook (<see cref="IFigureHook"/>, order 0, before the ice tools): before each figure is posed it
 /// turns the body towards a rope a hand goes for and puts the hands where the work has them; once
 /// posed, the devices go in those hands. The kit steps the cowstails with its fixed lines, tying
 /// them to the devices between the lines' steps and their own (<see cref="Kit.Kit.Between"/>); this
@@ -44,6 +46,7 @@ public sealed partial class Ropework : Node3D, IFigureHook
     private ClimbSound? _sound;
     private Walker? _walker;
     private bool _pembaSeen = true;
+    private FallTerrain? _ground;
 
     public int Order => 0;
 
@@ -64,8 +67,22 @@ public sealed partial class Ropework : Node3D, IFigureHook
     {
         if (Gear(frame.Who) is { } gear && _climb is { } climb)
         {
-            gear.Posing(frame, climb, climb.Running);
+            gear.Posing(frame, climb, climb.Running, Ground(climb));
         }
+    }
+
+    /// <summary>What a falling body comes down on (<see cref="FallTerrain"/>): the physics' line, the
+    /// glacier's ground as the level draws it off the trail, the route's bare ice and the stones; once
+    /// the level is laid.</summary>
+    private FallTerrain? Ground(Climb climb)
+    {
+        if (_ground is null && GetNodeOrNull<Level>("../Level") is { Icefall: { } icefall })
+        {
+            var physics = climb.Physics;
+            var drawn = icefall.Ground.Drawn;
+            _ground = new FallTerrain(physics.Terrain, climb.Trail, drawn.HeightAt, physics.Ice, icefall.Shape.Rubble);
+        }
+        return _ground;
     }
 
     public void Posed(FigureFrame frame)
@@ -143,6 +160,11 @@ public sealed partial class Ropework : Node3D, IFigureHook
         if (gear.Root is not { } root)
         {
             return false;
+        }
+        if (gear.Who == FigureOf.Own && gear.Down)
+        {
+            // Down, the eyes are in the head, and the cowstails at the harness below them.
+            return true;
         }
         if (gear.Who == FigureOf.Own)
         {

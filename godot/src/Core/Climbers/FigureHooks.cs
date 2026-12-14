@@ -23,8 +23,9 @@ public sealed class FigureFrame(FigureOf who, string? climber, double seconds, G
 
     public double Seconds { get; } = seconds;
 
-    /// <summary>How the route has the figure moving: on the ground, up a ladder, on a face of ice.</summary>
-    public GaitMode Mode { get; } = mode;
+    /// <summary>How the route has the figure moving: on the ground, up a ladder, on a face of ice; as a
+    /// hook says once it takes the figure off the route (a falling body hangs), for the hooks after it.</summary>
+    public GaitMode Mode { get; set; } = mode;
 
     /// <summary>The figure, placed in the world; posed only once every hook's <see cref="IFigureHook.Posing"/>
     /// has run.</summary>
