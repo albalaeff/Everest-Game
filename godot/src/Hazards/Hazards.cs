@@ -103,7 +103,20 @@ public sealed partial class Hazards : Node3D
         var started = Time.GetTicksMsec();
         _level = level;
         _climb = climb;
+        // EVEREST_LOOK hazards_stop=N, for timing on the laptop: the build stops after its Nth part
+        // (0 nothing, 1 the materials, 2 the shapes and the wind, 3 the dust; the towers last), and
+        // the hazards are left out from there, as with hazards=0.
+        var stop = (int)Daylight.Look("hazards_stop", 9f);
+        bool Stops(int part)
+        {
+            _built = stop >= part;
+            return !_built;
+        }
         _still = level.Seracs;
+        if (Stops(1))
+        {
+            return;
+        }
         // EVEREST_LOOK switches, for timing what each part costs on the laptop: hazards_moving=0
         // draws falling ice with the towers' own material, hazards_pits=0 leaves a bridge no hole,
         // hazards_dust=0 leaves the dust and the whiteout out of the scene, hazards_towers=0 stands
@@ -116,13 +129,25 @@ public sealed partial class Hazards : Node3D
         {
             MakePits();
         }
+        if (Stops(2))
+        {
+            return;
+        }
         _shapes = SeracField.Shapes(Icefall.Seed, SeracField.Fine);
         _height = level.Icefall.Ground.Drawn.HeightAt;
         _crossed = [.. climb.Mountain.Route.Layout.Ladders.Select(ladder => (ladder.From, ladder.To))];
         _wind = new IcefallWind(new KnowledgeBase(KnowledgeFiles.All));
         _daylight = GetParent()?.GetNodeOrNull<Daylight>("Daylight");
         _sound = GetParent()?.GetNodeOrNull<ClimbSound>("Sound");
+        if (Stops(3))
+        {
+            return;
+        }
         MakeDust();
+        if (Stops(4))
+        {
+            return;
+        }
         if (Daylight.Look("hazards_towers", 1f) > 0)
         {
             Stand();
