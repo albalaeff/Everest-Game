@@ -77,9 +77,9 @@ public sealed partial class Hazards : Node3D
     private ShaderMaterial _still = null!;
     private ShaderMaterial _moving = null!;
     private ShaderMaterial? _depthOnly;
-    private ShaderMaterial _pitTop = null!;
-    private ShaderMaterial _pitDown = null!;
-    private ShaderMaterial _pitLumps = null!;
+    private ShaderMaterial? _pitTop;
+    private ShaderMaterial? _pitDown;
+    private ShaderMaterial? _pitLumps;
     private readonly List<ShaderMaterial> _holes = [];
     private IReadOnlyList<SeracShape> _shapes = [];
     private IReadOnlyList<(double From, double To)> _crossed = [];
@@ -104,11 +104,18 @@ public sealed partial class Hazards : Node3D
         _level = level;
         _climb = climb;
         _still = level.Seracs;
-        _moving = Moving(level.Seracs);
+        // EVEREST_LOOK switches, for timing what each part costs on the laptop: hazards_moving=0
+        // draws falling ice with the towers' own material, hazards_pits=0 leaves a bridge no hole,
+        // hazards_dust=0 leaves the dust and the whiteout out of the scene, hazards_towers=0 stands
+        // no towers, hazards_prepass=0 gives them no depth prepass.
+        _moving = Daylight.Look("hazards_moving", 1f) > 0 ? Moving(level.Seracs) : level.Seracs;
         // The level's ice is drawn once first for its depth alone (#398's prepass), so the ground
         // shader runs only where it shows; the towers that stand here are too.
         _depthOnly = Options.Parse(OS.GetCmdlineUserArgs()).Graphics.Prepass && Daylight.Look("hazards_prepass", 1f) > 0 ? DepthOnly() : null;
-        MakePits();
+        if (Daylight.Look("hazards_pits", 1f) > 0)
+        {
+            MakePits();
+        }
         _shapes = SeracField.Shapes(Icefall.Seed, SeracField.Fine);
         _height = level.Icefall.Ground.Drawn.HeightAt;
         _crossed = [.. climb.Mountain.Route.Layout.Ladders.Select(ladder => (ladder.From, ladder.To))];
@@ -116,7 +123,10 @@ public sealed partial class Hazards : Node3D
         _daylight = GetParent()?.GetNodeOrNull<Daylight>("Daylight");
         _sound = GetParent()?.GetNodeOrNull<ClimbSound>("Sound");
         MakeDust();
-        Stand();
+        if (Daylight.Look("hazards_towers", 1f) > 0)
+        {
+            Stand();
+        }
         climb.Began += Begin;
         // After the walker and the climbers: the eyes are where they'll be drawn from this frame.
         ProcessPriority = 30;
@@ -177,6 +187,7 @@ public sealed partial class Hazards : Node3D
         if (_built)
         {
             _climb.Began -= Begin;
+            FreeDust();
         }
     }
 

@@ -69,7 +69,11 @@ public sealed partial class Hazards
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
-        AddChild(_dust);
+        var drawn = World.Daylight.Look("hazards_dust", 1f) > 0;
+        if (drawn)
+        {
+            AddChild(_dust);
+        }
         _buffer = new float[PuffRoom * 16];
         _whiteoutMaterial = new ShaderMaterial
         {
@@ -86,7 +90,23 @@ public sealed partial class Hazards
             CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)),
             Visible = false,
         };
-        AddChild(_whiteout);
+        if (drawn)
+        {
+            AddChild(_whiteout);
+        }
+    }
+
+    /// <summary>The dust and the whiteout, if the hazards_dust switch left them out of the scene: they
+    /// aren't freed with it.</summary>
+    private void FreeDust()
+    {
+        foreach (var node in new Node?[] { _dust, _whiteout })
+        {
+            if (node is not null && !node.IsInsideTree() && IsInstanceValid(node))
+            {
+                node.Free();
+            }
+        }
     }
 
     /// <summary>Every show's puffs where they are <paramref name="now"/>, drifting on the wind, the
@@ -242,7 +262,7 @@ public sealed partial class Hazards
         _veil = (sunLight * 0.45f + 0.5f * (1.1f * skyLight + bounce) + lampLight * 0.02f) * 0.9f;
         // Down a crevasse, the sky's light and the snow's, spread evenly, and a little of the sun's.
         var down = sunLight * 0.12f + 0.6f * (skyLight + bounce) + lampLight * 0.05f;
-        _pitDown.SetShaderParameter("light", down);
+        _pitDown?.SetShaderParameter("light", down);
         foreach (var hole in _holes)
         {
             hole.SetShaderParameter("light", down);

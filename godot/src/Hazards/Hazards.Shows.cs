@@ -324,13 +324,13 @@ public sealed partial class Hazards
         {
             _hazards = hazards;
             _crumble = crumble;
-            if (crumble.Hole is { } hole)
+            if (crumble.Hole is { } hole && hazards._pitTop is { } pitTop && hazards._pitDown is { } pitDown && hazards._pitLumps is { } pitLumps)
             {
                 var (top, down, edge) = PitMeshes.Of(hole, hazards._height);
                 _edge = edge;
-                _top = Part("hole", top, hazards._pitTop);
-                _down = Part("hole-down", down, hazards._pitDown);
-                _under = (ShaderMaterial)hazards._pitLumps.Duplicate();
+                _top = Part("hole", top, pitTop);
+                _down = Part("hole-down", down, pitDown);
+                _under = (ShaderMaterial)pitLumps.Duplicate();
                 _under.SetShaderParameter("edge", edge);
                 hazards._holes.Add(_under);
             }
