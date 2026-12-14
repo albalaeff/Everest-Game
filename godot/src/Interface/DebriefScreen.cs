@@ -169,7 +169,7 @@ public sealed partial class DebriefScreen : Screen
         column.AddThemeConstantOverride("separation", Constant("small_gap"));
         _plate.AddChild(column);
 
-        column.AddChild(Heading("guide", Words.Screens.Say("debrief.review")));
+        column.AddChild(Heading("expert", Words.Screens.Say("debrief.review")));
         var review = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         review.AddThemeConstantOverride("separation", Constant("gap") - Constant("small_gap"));
         review.AddChild(new ColorRect { Color = Tones.Paint(said.Verdict.Tone), CustomMinimumSize = new Vector2(Constant("line") * 1.5f, 0), MouseFilter = MouseFilterEnum.Ignore });

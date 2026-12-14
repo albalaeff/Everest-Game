@@ -34,7 +34,12 @@
     "debrief.died.fall": "A fall with no rope",
     "debrief.died.fall-crampon": "A loose crampon",
     "debrief.died.ladder": "A ladder with no rope",
-    "debrief.died.ladder-two-on": "Two on a ladder"
+    "debrief.died.ladder-two-on": "Two on a ladder",
+    "new-climb": "New climb",
+    "your-pack": "Your pack",
+    "gear-check": "Gear check",
+    "to-pack": "Next: your pack",
+    "tick": "Tick"
   },
   "ru": {
     "language": "Русский",
@@ -71,6 +76,11 @@
     "debrief.died.fall": "Срыв без верёвки",
     "debrief.died.fall-crampon": "Слетевшая кошка",
     "debrief.died.ladder": "Лестница без верёвки",
-    "debrief.died.ladder-two-on": "Двое на лестнице"
+    "debrief.died.ladder-two-on": "Двое на лестнице",
+    "new-climb": "Новое восхождение",
+    "your-pack": "Твой рюкзак",
+    "gear-check": "Проверка снаряжения",
+    "to-pack": "Дальше: рюкзак",
+    "tick": "Отметить"
   }
 }

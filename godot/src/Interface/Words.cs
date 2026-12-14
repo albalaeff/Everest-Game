@@ -21,6 +21,11 @@ public sealed partial class Words
         TextFile.Parse(ContentFiles.Text("coach.json")),
         TextFile.Parse(ContentFiles.Text("god.json"))));
 
+    /// <summary>Base Camp's screens before the climb (#489): Your climber's and the gear check's.</summary>
+    private static readonly Lazy<(TextFile Climber, TextFile Gear)> BaseCampFiles = new(() => (
+        TextFile.Parse(ContentFiles.Text("climber.json")),
+        TextFile.Parse(ContentFiles.Text("gear.json"))));
+
     private Words(Language language)
     {
         Language = language;
@@ -32,6 +37,8 @@ public sealed partial class Words
         Tent = Files.Value.Tent.In(language);
         Coach = Files.Value.Coach.In(language);
         God = Files.Value.God.In(language);
+        Climber = BaseCampFiles.Value.Climber.In(language);
+        Gear = BaseCampFiles.Value.Gear.In(language);
     }
 
     public Language Language { get; }
@@ -56,6 +63,12 @@ public sealed partial class Words
     /// <summary>The god mode's (`content/god.json`, today's panel's words), for its sheet; the
     /// places' names are the climb's (`content/hud.json`).</summary>
     public Texts God { get; }
+
+    /// <summary>Your climber's questions and the guide's words (`content/climber.json`), and the gear
+    /// check's (`content/gear.json`).</summary>
+    public Texts Climber { get; }
+
+    public Texts Gear { get; }
 
     public static Words In(Language language) => new(language);
 

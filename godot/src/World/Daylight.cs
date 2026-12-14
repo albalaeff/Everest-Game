@@ -64,6 +64,7 @@ public sealed partial class Daylight : Node3D
     private Vector2 _deckDrift;
     private Vector2 _wispsDrift;
     private double _eyes = 1;
+    private bool _lit;
 
     public DirectionalLight3D Sun { get; private set; } = null!;
 
@@ -185,13 +186,29 @@ public sealed partial class Daylight : Node3D
         return fallback;
     }
 
+    /// <summary>Sets the mountain's clock: each frame as the climb runs it, or in a jump to another
+    /// hour (the benchmark's places, the menu, the walk's and god mode's keys).</summary>
     public void SetHour(double hour)
     {
+        var jump = HourJump.Between(Hour, hour) || !_lit;
         Hour = hour;
+        _lit = true;
         Apply();
-        // A jump to another hour: the sun's light as the cloud has it there, at once.
+        if (!jump)
+        {
+            return;
+        }
+        // The sun's light as the cloud has it there, at once; and the sky's light worked out again in
+        // the next frame. Godot spreads that over some eight frames (incremental), and finishes the
+        // round it's in before it starts on a change: a picture or a few frames after a jump had the
+        // hour before's sky lighting this one, Camp 1's dusk brown with the orange sun alone. A change
+        // of the sky's mode has Godot make its light anew, all in the next frame.
         _sunShare = SunShare();
         Shine(0);
+        var sky = Air.Sky;
+        sky.ProcessMode = sky.ProcessMode == Godot.Sky.ProcessModeEnum.Incremental
+            ? Godot.Sky.ProcessModeEnum.Automatic
+            : Godot.Sky.ProcessModeEnum.Incremental;
     }
 
     /// <summary>Starts the sky turning to <paramref name="weather"/>, from the weather it's nearer now.</summary>

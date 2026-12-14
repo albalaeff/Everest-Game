@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://src/Kit/Kit.cs" id="6_kit"]
 [ext_resource type="Script" path="res://src/Peaks/Peaks.cs" id="7_peaks"]
 [ext_resource type="Script" path="res://src/Camps/Camps.cs" id="8_camps"]
+[ext_resource type="Script" path="res://src/Devices/HeldDevices.cs" id="9_devices"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -32,3 +33,6 @@ script = ExtResource("6_kit")
 
 [node name="Camps" type="Node3D" parent="."]
 script = ExtResource("8_camps")
+
+[node name="Devices" type="Node3D" parent="."]
+script = ExtResource("9_devices")
