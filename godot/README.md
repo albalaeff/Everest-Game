@@ -154,6 +154,10 @@ kept 14 days.
   jumar slid up the line a stroke at a time, the rope lowered on and hauled in, your own gloves on
   the devices (`RopeGloves`); posed through the figures' hook at `Order` 0, the cowstails tied to
   their devices between the kit's rope steps (`Kit.Between`), the steel heard (`ClimbSound.Roped`).
+  Up a ladder against a wall the hands and the boots go onto its real rungs a rung at a time, the
+  right hand, the left foot, the left hand, the right foot (`LadderHolds`, `OnRungs`), each fist
+  posed again till it closes round its rung (`FigurePose.Again`); a hand the rope work needs goes
+  from its rung to the rope and back.
   Better than today's game where a line can't come up to the hand: by a taut line's anchor the hand
   holds the jumar where the rope comes (`SoftRope.Reachable`), and past a line's end it lets the
   jumar go rather than hold an empty fist. `tools/ropework-fixtures.ts` records today's numbers
@@ -212,6 +216,18 @@ kept 14 days.
   the inner tent casts the tent's. `Camps` is the way into a tent and out (`ITentPassage`, called
   by the climb each frame, `TentWay`), opens the door, lights the stove and the lantern
   (`TentWatch`), and says how far the eyes open to the dim light inside (`Adaptation`).
+- **The hazards seen** (#315, `src/Hazards/`, `src/Core/Hazards/`): drawn from the core's own
+  warnings and strikes (`Climb.Rules.Hazards`, `HazardsSeen`), on the step the core has them. Towers
+  of #452's shapes and ice stand over the serac stretches (`HazardTowers`), as the 2D picture
+  stands them, one moved over a training collapse; when one goes it cracks, leans out and breaks
+  into blocks cut from its own mesh (`IceMesh.Cut`), which land on the strike's step, shatter and
+  settle, the same whatever the frame rate and when a climb is loaded (`SeracFall`, worked out on
+  a thread); the stump and the rubble stay. An avalanche's powder pours off the wall above the
+  stretch and across the trail (`PowderCloud`), and the view whitens inside it. A snow bridge
+  leaves a hole down into the crevasse, seen through the stencil (`Crumble.Bridge`, `PitMeshes`,
+  `shaders/hazard_pit*`); a broken ladder's lip crumbles after it. The dust is one draw of soft
+  puffs (`shaders/hazard_dust`); the shake goes through the camera's offsets, the sound through
+  `ClimbSound.Hazard` (`HazardsHeard`, today's in C#). `EVEREST_LOOK=hazards=0` leaves it all out.
 - **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
   (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
   Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the

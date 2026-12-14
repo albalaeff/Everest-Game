@@ -91,6 +91,11 @@ public sealed partial class ClimbSound : Node
         _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
     }
 
+    /// <summary>A hazard of the route heard going (#315), where the hazards' picture has it: a serac's
+    /// crack and its fall, an avalanche's slab and its roar, a bridge giving way. Nothing in the
+    /// benchmark's silence.</summary>
+    public void Hazard(HazardHeard hazard) => _sounds?.Hazard(hazard);
+
     /// <summary>The rope work's steel (#455): a device racked, unracked, clipped or slid, the
     /// player's own or another's, at <paramref name="at"/> in the world, heard from the eyes as the
     /// steps are.</summary>
