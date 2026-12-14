@@ -28,19 +28,27 @@ public sealed partial class Benchmark : Node
     private Daylight _daylight = null!;
     private IReadOnlyList<Places.Place> _places = [];
     private Dictionary<string, (Vector3 Position, Quaternion Rotation, float Fov)> _views = [];
-    /// <summary>How many frames the sky's light takes to follow a new hour: Godot works the sky's
-    /// radiance out over 8 frames (incremental, `sky_reflections/roughness_layers`), and a picture
-    /// taken sooner has the last place's sky lighting this one, the night's on a day's ice.</summary>
+    /// <summary>How many frames a new place is drawn before it's timed: Godot works the sky's radiance
+    /// out over 8 frames (incremental, `sky_reflections/roughness_layers`), and a picture taken sooner
+    /// had the last place's sky lighting this one, the night's on a day's ice. Daylight now has it
+    /// made anew in the next frame after a jump in the hour; these frames leave the frame that does
+    /// it out of the timing.</summary>
     private const int SkySettles = 12;
 
     private readonly List<double> _frames = [];
     private readonly List<double> _gpu = [];
     private readonly List<double> _cpu = [];
+    /// <summary>The game's own nodes' time each frame, in milliseconds: from the frame's first
+    /// `_Process` to this node's, which goes last.</summary>
+    private readonly List<double> _process = [];
+    private ulong _processStart;
     private readonly List<Dictionary<string, object>> _results = [];
     /// <summary>Each pass of the graphics card's frame, the milliseconds it took in each frame timed.</summary>
     private readonly Dictionary<string, List<double>> _passes = [];
     private ulong _passesFrame;
     private int _index = -1;
+    /// <summary>Whether this is the first, untimed lap of the places (<see cref="Options.Warmup"/>).</summary>
+    private bool _warming;
     private bool _measuring;
     private double _elapsed;
     private int _count;
@@ -63,8 +71,12 @@ public sealed partial class Benchmark : Node
     public override void _Ready()
     {
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        // Last of the frame's nodes, so the time since the frame's processing began is theirs.
+        ProcessPriority = int.MaxValue;
+        GetTree().ProcessFrame += () => _processStart = Time.GetTicksUsec();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         _walker.Still = true;
+        _warming = _options.Warmup > 0 && _places.Count > 0;
         Next();
     }
 
@@ -75,6 +87,16 @@ public sealed partial class Benchmark : Node
         _last = now;
         _elapsed += frame / 1000.0;
         _count++;
+        if (_warming)
+        {
+            // Two frames draw what's there with every pipeline it needs; the seconds let the work
+            // that follows the load end.
+            if (_elapsed >= _options.Warmup && _count >= 2)
+            {
+                Next();
+            }
+            return;
+        }
         if (!_measuring)
         {
             if (_elapsed >= _options.Settle && _count >= Math.Max(_options.Frames, SkySettles))
@@ -84,6 +106,7 @@ public sealed partial class Benchmark : Node
                 _frames.Clear();
                 _gpu.Clear();
                 _cpu.Clear();
+                _process.Clear();
                 _passes.Clear();
             }
             return;
@@ -93,6 +116,7 @@ public sealed partial class Benchmark : Node
         _frames.Add(frame);
         _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
         _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu());
+        _process.Add(_processStart == 0 ? 0 : (now - _processStart) / 1000.0);
         _drawCalls = (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
         _primitives = (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame);
         if (_elapsed >= _options.Measure && _count >= _options.Frames)
@@ -105,6 +129,11 @@ public sealed partial class Benchmark : Node
     private void Next()
     {
         _index++;
+        if (_index >= _places.Count && _warming)
+        {
+            (_warming, _index) = (false, 0);
+            GD.Print("Benchmark: warmed up, now timing each place");
+        }
         if (_index >= _places.Count)
         {
             Write();
@@ -122,7 +151,7 @@ public sealed partial class Benchmark : Node
             _walker.Hold(view.Position, view.Rotation, view.Fov);
         }
         (_measuring, _elapsed, _count) = (false, 0, 0);
-        GD.Print($"Benchmark: {place.Title}");
+        GD.Print($"Benchmark: {place.Title}{(_warming ? " (warming up)" : "")}");
     }
 
     /// <summary>The passes of the latest frame the graphics card has timed, as Godot's own
@@ -166,6 +195,7 @@ public sealed partial class Benchmark : Node
         var stats = new FrameStats(_frames);
         var gpu = new FrameStats(_gpu);
         var cpu = new FrameStats(_cpu);
+        var process = new FrameStats(_process);
         var shot = "";
         if (_options.Screenshots)
         {
@@ -187,12 +217,13 @@ public sealed partial class Benchmark : Node
             ["gpuMedian"] = Round(gpu.Median),
             ["gpuP95"] = Round(gpu.P95),
             ["cpuMedian"] = Round(cpu.Median),
+            ["processMedian"] = Round(process.Median),
             ["drawCalls"] = _drawCalls,
             ["primitives"] = _primitives,
             ["passes"] = _passes.ToDictionary(pass => pass.Key, pass => Round(new FrameStats(pass.Value).Median)),
             ["screenshot"] = shot,
         });
-        GD.Print($"  {place.Name}: median {stats.Median:F2} ms, p99 {stats.P99:F2}, GPU {gpu.Median:F2}, late {stats.Late} of {stats.Count}");
+        GD.Print($"  {place.Name}: median {stats.Median:F2} ms, p99 {stats.P99:F2}, GPU {gpu.Median:F2}, nodes {process.Median:F2}, late {stats.Late} of {stats.Count}");
     }
 
     private void Write()

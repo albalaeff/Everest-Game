@@ -46,3 +46,39 @@ public sealed record CampSite(IReadOnlyList<TentStand> Tents, DomeStand? Dome, I
 
     private static V3 At(Spot spot) => new(spot.X, spot.Y, spot.Z);
 }
+
+/// <summary>The other expeditions' tents in the groups they stand in, for each group to be drawn
+/// at its own fineness by how near it is (#454): a team's row of tents of one colour, or the mess
+/// domes round a camp, each of a group within <c>apart</c> of another of it.</summary>
+public static class FarTeams
+{
+    /// <summary>The groups of <paramref name="stands"/>: tents of a colour, or domes, each within
+    /// <paramref name="apart"/> metres of another of its group across the ground, in the order
+    /// their first tents come.</summary>
+    public static IReadOnlyList<IReadOnlyList<FarStand>> Of(IEnumerable<FarStand> stands, double apart)
+    {
+        var groups = new List<List<FarStand>>();
+        foreach (var stand in stands)
+        {
+            var near = groups.Where(group => group.Any(other => Same(other, stand) && V8.Hypot(other.At.X - stand.At.X, other.At.Z - stand.At.Z) <= apart)).ToList();
+            if (near.Count == 0)
+            {
+                groups.Add([stand]);
+                continue;
+            }
+            // A tent between two groups joins them.
+            near[0].Add(stand);
+            foreach (var other in near.Skip(1))
+            {
+                near[0].AddRange(other);
+                groups.Remove(other);
+            }
+        }
+        return groups;
+    }
+
+    /// <summary>The middle of a group, among its tents' stakes.</summary>
+    public static V3 Middle(IReadOnlyList<FarStand> group) => group.Aggregate(new V3(0, 0, 0), (sum, stand) => sum + stand.At) / group.Count;
+
+    private static bool Same(FarStand one, FarStand other) => one.Big == other.Big && (one.Big || one.Colour == other.Colour);
+}

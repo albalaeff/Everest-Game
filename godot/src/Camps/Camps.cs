@@ -31,9 +31,18 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
     /// out for itself.</summary>
     public const uint FlyLayer = 1u << 18;
 
-    /// <summary>How fine the other teams' tents are cut: finer than today's, for their doors' edges
-    /// to stay sharp from the trail through Base Camp.</summary>
+    /// <summary>How fine the other teams' tents are cut near: finer than today's, for their doors'
+    /// edges to stay sharp from the trail through Base Camp.</summary>
     private static readonly Fineness FarCut = new(36, 18);
+    /// <summary>How fine they're cut from afar, and for their shadows.</summary>
+    private static readonly Fineness FarCoarse = new(18, 9);
+    /// <summary>How near the middle of a team's tents they're drawn at their finest, in metres.</summary>
+    private const float FarNear = 40;
+    /// <summary>How far apart a team's tents can stand, and a camp's mess domes.</summary>
+    private const double TeamApart = 6, DomesApart = 60;
+    /// <summary>The stones smaller than this weigh a valance down, too small to cast a shadow worth
+    /// drawing: drawn coarser, and casting none.</summary>
+    private const double SmallStone = 0.3;
     /// <summary>How much finer than today's Base Camp's own dome is cut, beside the trail.</summary>
     private const int DomeFiner = 3;
     /// <summary>How through a far tent's fly and a dome's the light is.</summary>
@@ -162,7 +171,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         Geometry? DomeTrim,
         IReadOnlyList<Stone> DomeStones,
         Geometry FarDome,
-        (int Colour, Geometry Fly)[] FarFlies);
+        (int Colour, Geometry Fine, Geometry Coarse)[] FarFlies);
 
     private static Built Make(CampSite site)
     {
@@ -190,7 +199,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
             domeStones = drawStones ? [] : dome.Stones(Ground);
         }
         var flies = site.Far.Where(far => !far.Big).Select(far => far.Colour).Distinct()
-            .Select(colour => (colour, cloth.Fly(FarCut, false, colour)))
+            .Select(colour => (colour, cloth.Fly(FarCut, false, colour), cloth.Fly(FarCoarse, false, colour)))
             .ToArray();
         return new Built(form, cloth, cloth.PoleShadeOf(), own, dome, domeCloth, domeTrim, domeStones, dome.Cloth(), flies);
     }
@@ -221,7 +230,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         {
             var placed = new Node3D { Name = "Dome", Transform = OwnTent.Placed(TentFrame.World(stood.At, stood.Heading)) };
             AddChild(placed);
-            var fly = Fly(FarThrough, made.Dome.Lamp, byOwn: true, each: false, creases);
+            var fly = Fly("tent_fly", FarThrough, made.Dome.Lamp, byOwn: true, each: false, creases);
             placed.AddChild(new MeshInstance3D { Name = "Cloth", Mesh = CampMeshes.Cloth(cloth), MaterialOverride = fly });
             placed.AddChild(new MeshInstance3D { Name = "Trim", Mesh = CampMeshes.Solid(trim), MaterialOverride = materials.ClothOut, VisibilityRangeEnd = 260 });
             triangles += cloth.Triangles + trim.Triangles;
@@ -236,44 +245,83 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         GD.Print($"Everest Godot test: the camps, {_own.Count} own tents and {_site.Far.Count} others, {Triangles} triangles");
     }
 
-    /// <summary>The other expeditions' tents, a mesh for each colour drawn as many times as there
-    /// are tents of it, and their mess domes, each lit or not at night: how many triangles.</summary>
+    /// <summary>The other expeditions' tents, each team's drawn at once and their mess domes round
+    /// each camp, each lit or not at night: a team near its finest, from afar coarser and plainer,
+    /// and its shadow from the coarser cut; how many triangles, near.</summary>
     private int Others(Built made, Texture2D creases)
     {
         var triangles = 0;
-        var groups = _site!.Far.GroupBy(far => far.Big ? -1 : far.Colour);
-        foreach (var group in groups)
+        var tentLamp = new V3(0, 0.6, -2);
+        var near = Fly("tent_far", FarThrough, tentLamp, byOwn: false, each: true, creases);
+        var far = Fly("tent_far_plain", FarThrough, tentLamp, byOwn: false, each: true, creases);
+        var meshes = new Dictionary<Geometry, Mesh>();
+        Mesh Of(Geometry geometry) => meshes.TryGetValue(geometry, out var mesh) ? mesh : meshes[geometry] = CampMeshes.Cloth(geometry);
+        var teams = FarTeams.Of(_site!.Far.Where(stand => !stand.Big), TeamApart);
+        for (var index = 0; index < teams.Count; index++)
         {
-            var big = group.Key < 0;
-            var geometry = big ? made.FarDome : made.FarFlies.First(fly => fly.Colour == group.Key).Fly;
-            var tents = group.ToArray();
-            var many = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseCustomData = true,
-                Mesh = CampMeshes.Cloth(geometry),
-                InstanceCount = tents.Length,
-            };
-            for (var at = 0; at < tents.Length; at++)
-            {
-                many.SetInstanceTransform(at, OwnTent.Placed(TentFrame.World(tents[at].At, tents[at].Heading)));
-                many.SetInstanceCustomData(at, new Color(tents[at].Lit ? 1 : 0, 0, 0, 0));
-            }
-            var lamp = big ? made.Dome.Lamp : new V3(0, 0.6, -2);
-            AddChild(new MultiMeshInstance3D
-            {
-                Name = big ? "FarDomes" : $"Far{group.Key:x6}",
-                Multimesh = many,
-                MaterialOverride = Fly(FarThrough, lamp, byOwn: big, each: true, creases),
-            });
-            triangles += geometry.Triangles * tents.Length;
+            var team = teams[index];
+            var cut = made.FarFlies.First(fly => fly.Colour == team[0].Colour);
+            var node = Placed($"Team{index}", team);
+            node.AddChild(Many("Near", Of(cut.Fine), team, near, GeometryInstance3D.ShadowCastingSetting.Off, end: FarNear));
+            node.AddChild(Many("Far", Of(cut.Coarse), team, far, GeometryInstance3D.ShadowCastingSetting.Off, begin: FarNear));
+            node.AddChild(Many("Shadow", Of(cut.Coarse), team, far, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly));
+            triangles += cut.Fine.Triangles * team.Count;
+        }
+        var domes = Fly("tent_far", FarThrough, made.Dome.Lamp, byOwn: true, each: true, creases);
+        var camps = FarTeams.Of(_site.Far.Where(stand => stand.Big), DomesApart);
+        for (var index = 0; index < camps.Count; index++)
+        {
+            Placed($"Domes{index}", camps[index]).AddChild(Many("Cloth", Of(made.FarDome), camps[index], domes, GeometryInstance3D.ShadowCastingSetting.On));
+            triangles += made.FarDome.Triangles * camps[index].Count;
         }
         return triangles;
+
+        // A group's node at its middle, for what it draws to be as far from the eyes as it is.
+        Node3D Placed(string name, IReadOnlyList<FarStand> group)
+        {
+            var node = new Node3D { Name = name, Position = Vector(FarTeams.Middle(group)) };
+            AddChild(node);
+            return node;
+        }
+    }
+
+    /// <summary>A group's tents drawn at once, from its middle, each saying whether it's lit; seen
+    /// from <paramref name="begin"/> metres away to <paramref name="end"/> (0 for no end).</summary>
+    private static MultiMeshInstance3D Many(string name, Mesh mesh, IReadOnlyList<FarStand> group, Material material, GeometryInstance3D.ShadowCastingSetting shadow, float begin = 0, float end = 0)
+    {
+        var middle = Vector(FarTeams.Middle(group));
+        var many = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = mesh,
+            InstanceCount = group.Count,
+        };
+        for (var at = 0; at < group.Count; at++)
+        {
+            var placed = OwnTent.Placed(TentFrame.World(group[at].At, group[at].Heading));
+            many.SetInstanceTransform(at, placed with { Origin = placed.Origin - middle });
+            many.SetInstanceCustomData(at, new Color(group[at].Lit ? 1 : 0, 0, 0, 0));
+        }
+        // The switch from the near cut to the far one waits a few metres past where it's due, for a
+        // climber walking at the line not to see the tents flicker between them.
+        return new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = many,
+            MaterialOverride = material,
+            CastShadow = shadow,
+            VisibilityRangeBegin = begin,
+            VisibilityRangeBeginMargin = begin > 0 ? 4 : 0,
+            VisibilityRangeEnd = end,
+            VisibilityRangeEndMargin = end > 0 ? 4 : 0,
+        };
     }
 
     /// <summary>The stones by Base Camp's tents and its dome from photographs, each rock's model
-    /// drawn as many times as the stones it stands for, sat a little into the ground: how many
-    /// triangles.</summary>
+    /// drawn as many times as the stones it stands for, sat a little into the ground: the guy lines'
+    /// stones as the model is, casting their shadows, and the small ones along the valances from a
+    /// coarser cut of it, casting none; how many triangles.</summary>
     private int Rocks(IReadOnlyList<(Affine World, double Heading, IReadOnlyList<Stone> Stones)> tents)
     {
         var models = CampModels.Rocks.Select(rock => CampModels.Load(rock.File, rock.Tint, rock.Grey)).Where(model => model is not null).Select(model => model!).ToArray();
@@ -281,7 +329,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         {
             return 0;
         }
-        var placed = models.Select(_ => new List<Transform3D>()).ToArray();
+        var placed = models.Select(_ => (Big: new List<Transform3D>(), Small: new List<Transform3D>())).ToArray();
         for (var index = 0; index < tents.Count; index++)
         {
             var tent = tents[index];
@@ -295,37 +343,38 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
                 var world = tent.World.Point(at);
                 var lift = (model.Bottom - model.Size.Y * 0.18f) * scale;
                 var basis = new Basis(Vector3.Up, (float)(turn + tent.Heading)).Scaled(new Vector3(scale, scale * 0.9f, scale));
-                placed[which].Add(new Transform3D(basis, Vector(world) + new Vector3(0, lift, 0)) * model.Own);
+                (size < SmallStone ? placed[which].Small : placed[which].Big).Add(new Transform3D(basis, Vector(world) + new Vector3(0, lift, 0)) * model.Own);
             }
         }
         var triangles = 0;
         for (var which = 0; which < models.Length; which++)
         {
-            if (placed[which].Count == 0)
+            var model = models[which];
+            triangles += Stones($"Rocks{which}", model.Mesh, placed[which].Big, GeometryInstance3D.ShadowCastingSetting.On);
+            triangles += Stones($"Pebbles{which}", CampModels.Coarser(model.Mesh, 2), placed[which].Small, GeometryInstance3D.ShadowCastingSetting.Off);
+
+            int Stones(string name, Mesh mesh, List<Transform3D> where, GeometryInstance3D.ShadowCastingSetting shadow)
             {
-                continue;
-            }
-            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = models[which].Mesh, InstanceCount = placed[which].Count };
-            for (var at = 0; at < placed[which].Count; at++)
-            {
-                many.SetInstanceTransform(at, placed[which][at]);
-            }
-            AddChild(new MultiMeshInstance3D { Name = $"Rocks{which}", Multimesh = many, MaterialOverride = models[which].Material, VisibilityRangeEnd = 150 });
-            var mesh = models[which].Mesh;
-            for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
-            {
-                var arrays = mesh.SurfaceGetArrays(surface);
-                var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                triangles += (index.Length > 0 ? index.Length : arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length) / 3 * placed[which].Count;
+                if (where.Count == 0)
+                {
+                    return 0;
+                }
+                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = where.Count };
+                for (var at = 0; at < where.Count; at++)
+                {
+                    many.SetInstanceTransform(at, where[at]);
+                }
+                AddChild(new MultiMeshInstance3D { Name = name, Multimesh = many, MaterialOverride = model.Material, CastShadow = shadow, VisibilityRangeEnd = 150 });
+                return CampModels.Triangles(mesh) * where.Count;
             }
         }
         return triangles;
     }
 
     /// <summary>A far tent's or a dome's cloth, lit inside at night with every lamp.</summary>
-    private ShaderMaterial Fly(float through, V3 lamp, bool byOwn, bool each, Texture2D creases)
+    private ShaderMaterial Fly(string shader, float through, V3 lamp, bool byOwn, bool each, Texture2D creases)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/tent_fly.gdshader") };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         material.SetShaderParameter("through", through);
         material.SetShaderParameter("lamp_own", Vector(lamp));
         material.SetShaderParameter("by_own", byOwn);

@@ -78,4 +78,47 @@ internal static class CampModels
             root.Free();
         }
     }
+
+    /// <summary>A model's mesh cut coarser, from the levels of detail Godot's importer made of it:
+    /// <paramref name="halved"/> times halved, or as coarse as it was made where it wasn't made so
+    /// many; the mesh itself where it has none.</summary>
+    public static Mesh Coarser(Mesh mesh, int halved)
+    {
+        var coarse = new ArrayMesh();
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            var data = RenderingServer.MeshGetSurface(mesh.GetRid(), surface);
+            var lods = data.TryGetValue("lods", out var found) ? found.AsGodotArray() : [];
+            if (lods.Count == 0 || !data.TryGetValue("index_count", out var count) || (int)count == 0)
+            {
+                return mesh;
+            }
+            // The importer's indices are two bytes each, or four for a mesh of more than 65,535 points.
+            var wide = data["index_data"].AsByteArray().Length / (int)count == 4;
+            var bytes = lods[Math.Clamp(halved, 1, lods.Count) - 1].AsGodotDictionary()["index_data"].AsByteArray();
+            var index = new int[bytes.Length / (wide ? 4 : 2)];
+            for (var at = 0; at < index.Length; at++)
+            {
+                index[at] = wide ? BitConverter.ToInt32(bytes, at * 4) : BitConverter.ToUInt16(bytes, at * 2);
+            }
+            var arrays = mesh.SurfaceGetArrays(surface);
+            arrays[(int)Mesh.ArrayType.Index] = index;
+            coarse.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            coarse.SurfaceSetMaterial(surface, mesh.SurfaceGetMaterial(surface));
+        }
+        return coarse;
+    }
+
+    /// <summary>How many triangles a mesh draws, at its finest.</summary>
+    public static int Triangles(Mesh mesh)
+    {
+        var triangles = 0;
+        for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+        {
+            var arrays = mesh.SurfaceGetArrays(surface);
+            var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            triangles += (index.Length > 0 ? index.Length : arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length) / 3;
+        }
+        return triangles;
+    }
 }

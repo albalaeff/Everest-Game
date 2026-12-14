@@ -62,6 +62,8 @@ public sealed partial class Walker : Node3D
         AddChild(Camera);
         Camera.AddChild(Lamp);
         Lamp.Position = new Vector3(0, 0.08f, 0);
+        // EVEREST_LOOK "lamp_shadow=0", for timing what the headlamp's shadows cost at night.
+        Lamp.ShadowEnabled = Everest.World.Daylight.Look("lamp_shadow", 1f) > 0;
         Camera.Current = true;
     }
 
