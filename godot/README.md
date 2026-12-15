@@ -146,7 +146,13 @@ kept 14 days.
   middle each climber walks a track of their own (`Core/Climbers/Footpath.cs`): the route's line
   as far as they left it, then each spot they walked through, walked by a `Walking` of its own, so
   the boots step the way they go and the prints the `Walker` presses are where they walked (within
-  the print map's 2.56 m of the trail for now).
+  the print map's 2.56 m of the trail for now). The same `FreeFooting` is the slope physics' own
+  ground off the trail (`Physics.Glacier`, the core's `IGlacier`): the physics stops every climber,
+  not only the player's push, where its towers, tents, steps over 50° and walls are in the way (a
+  walk across judged a stride, `Slope.GlacierStride`, at a time from the strides' marks, a walk
+  along `Slope.GlacierAhead` on, as the sink judges both, so the two agree), and off the trail
+  walks them at the pace and effort, and slips them at the chance, of the glacier's own slope the
+  way they go. On the trail the route's line stays the ground: every recorded climb plays as before.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
