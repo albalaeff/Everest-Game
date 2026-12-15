@@ -175,6 +175,11 @@ public sealed partial class Climb : Node
     /// <summary>How far along the ground the player is drawn, in metres.</summary>
     public double Along => Drawn.Along;
 
+    /// <summary>The steering keys held, as a player's W and S (<c>Up</c> 1 or −1) and D and A
+    /// (<c>Across</c> 1 or −1) would hold them, in place of the keyboard's: the climb through's player
+    /// (<c>Timing/ClimbThrough</c>). None, the keyboard steers.</summary>
+    public (int Up, int Across)? Driven { get; set; }
+
     /// <summary>How far along the ground <paramref name="climber"/> is drawn now, in metres: the
     /// physics' own measure, but straight over a ladder from one end to the other, where the ground's
     /// would stand still at one lip and leap to the other (<see cref="DrawnAlong"/>).</summary>
@@ -380,8 +385,8 @@ public sealed partial class Climb : Node
     private void Steer()
     {
         var focused = GetWindow().HasFocus();
-        var across = (Held(Right, focused) ? 1 : 0) - (Held(Left, focused) ? 1 : 0);
-        var up = (Held(Forward, focused) ? 1 : 0) - (Held(Back, focused) ? 1 : 0);
+        var across = Driven?.Across ?? (Held(Right, focused) ? 1 : 0) - (Held(Left, focused) ? 1 : 0);
+        var up = Driven?.Up ?? (Held(Forward, focused) ? 1 : 0) - (Held(Back, focused) ? 1 : 0);
         if (!ByHand)
         {
             // On a ladder, a face or the rope they go on the way they came onto it, wherever they look.

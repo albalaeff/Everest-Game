@@ -20,6 +20,28 @@ public class OptionsTests
     }
 
     [Fact]
+    public void TheClimbThroughTakesWhereItStopsItsRowsPicturesAndClock()
+    {
+        var plain = Options.Parse([]);
+        Assert.False(plain.ClimbThrough);
+        Assert.Null(plain.To);
+        Assert.Equal(25, plain.Segment, 9);
+        Assert.Equal(30, plain.Pictures, 9);
+        Assert.Equal(1, plain.TimeScale, 9);
+
+        var options = Options.Parse(["--climb-through", "--to=120", "--segment=10", "--pictures=0", "--minutes=5", "--time-scale=8", "--quality=low", "--label=low"]);
+        Assert.True(options.ClimbThrough);
+        Assert.Equal(120, options.To!.Value, 9);
+        Assert.Equal(10, options.Segment, 9);
+        Assert.Equal(0, options.Pictures, 9);
+        Assert.Equal(5, options.Minutes, 9);
+        Assert.Equal(8, options.TimeScale, 9);
+        Assert.Equal(0.75, options.Scale, 9);
+        Assert.Equal(1, Options.Parse(["--segment=0"]).Segment, 9);
+        Assert.Equal(100, Options.Parse(["--time-scale=1000"]).TimeScale, 9);
+    }
+
+    [Fact]
     public void TheBenchmarkTakesItsPlacesTimesAndFolder()
     {
         var options = Options.Parse(["--benchmark", "--hour=6:45", "--places=slot, big-crevasse", "--settle=0.5", "--measure=3", "--frames=8", "--out=results/run", "--label=high", "--windowed", "--no-views"]);

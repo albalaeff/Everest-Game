@@ -54,9 +54,11 @@ public partial class Main : Node3D
         var climb = new Climb { Name = "Climb" };
         AddChild(climb);
         // With nothing saved, the climb waits at Base Camp for the player's climber and pack (#489),
-        // unless it's put somewhere at once.
-        var awaitBegin = !options.Benchmark && options.Along is null && options.Hour is null;
-        climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : Saves, options.Assisted, awaitBegin);
+        // unless it's put somewhere at once. The climb through starts afresh and keeps nothing, so
+        // the player's own climb stays as they left it.
+        var awaitBegin = !options.Benchmark && !options.ClimbThrough && options.Along is null && options.Hour is null;
+        var saves = options.Benchmark || options.ClimbThrough ? null : Saves;
+        climb.Build(daylight, running: !options.Benchmark, saves, options.Assisted, awaitBegin);
         // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
         // steep for the feet and the valley's walls (free movement, #338).
         var icefall = level.Icefall;
@@ -103,6 +105,12 @@ public partial class Main : Node3D
             var hud = new WalkHud { Name = "Hud" };
             AddChild(hud);
             hud.Build(daylight, walker);
+            if (options.ClimbThrough)
+            {
+                var through = new ClimbThrough { Name = "ClimbThrough" };
+                through.Build(options, climb, walker, route);
+                AddChild(through);
+            }
         }
     }
 
