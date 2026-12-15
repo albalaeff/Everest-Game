@@ -28,8 +28,9 @@ public interface IFreeFooting
 /// </summary>
 public sealed class PlayerFooting(SlopePhysics slope, string player) : IFooting
 {
-    /// <summary>How far a step along is looked at ahead, and a walk across, in metres.</summary>
-    private const double Ahead = 0.6;
+    /// <summary>How far a step along is looked at ahead, as the physics looks (#338), and a walk
+    /// across, in metres.</summary>
+    private const double Ahead = Slope.GlacierAhead;
     private const double Horizon = 4;
 
     private IFreeFooting? _free;
@@ -56,7 +57,8 @@ public sealed class PlayerFooting(SlopePhysics slope, string player) : IFooting
 
     public bool ClearAlong(int way)
     {
-        if (_free is null)
+        // On the trail the route's line is the ground (#338): only off it does the glacier's stop a walk.
+        if (_free is null || !OffTrail)
         {
             return true;
         }

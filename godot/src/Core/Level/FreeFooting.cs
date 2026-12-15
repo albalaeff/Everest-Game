@@ -14,10 +14,12 @@ namespace Everest.Core.Level;
 /// feet: a wall of ice, a crevasse's lip or the side of the trench the trail walks down in, nor past
 /// the valley's walls. The trail's own middle is always clear: there the physics' line is the ground.
 /// Where a climber stands across the glacier is the physics' (<c>ClimberView.Side</c>): this is what
-/// the player's game reads of the ground to tell it how far the way is clear (<c>Across.To</c>).
-/// Pure, and the same on every machine.
+/// the player's game reads of the ground to tell it how far the way is clear (<c>Across.To</c>), and,
+/// handed to the slope physics as its glacier (<see cref="IGlacier"/>, #338), what the physics itself
+/// stops every climber by and walks them at the pace of off the trail. Pure, and the same on every
+/// machine.
 /// </summary>
-public sealed class FreeFooting : IFreeFooting
+public sealed class FreeFooting : IFreeFooting, IGlacier
 {
     /// <summary>A body's half-width, in metres: nothing comes nearer its middle.</summary>
     public const double Body = 0.32;
@@ -29,8 +31,8 @@ public sealed class FreeFooting : IFreeFooting
     /// <summary>The steepest a step goes up or down on the feet, as a rise over its run: 50°.</summary>
     public const double Steepest = 1.2;
 
-    /// <summary>How far a step is looked at in one, in metres.</summary>
-    private const double Stride = 0.2;
+    /// <summary>How far a step is looked at in one, in metres: the physics' stride across (#338).</summary>
+    private const double Stride = Slope.GlacierStride;
 
     /// <summary>The towers are kept in bands this long up the valley, to look at few of them.</summary>
     private const double Band = 10;
@@ -83,6 +85,10 @@ public sealed class FreeFooting : IFreeFooting
         }
     }
 
+    /// <summary>How high the glacier's ground is where a climber at <paramref name="at"/> of the route's
+    /// line, <paramref name="side"/> metres to the right of the trail's middle, stands (<see cref="Spot"/>).</summary>
+    public double Height(Point at, double side) => Spot(at, side).Y;
+
     /// <summary>
     /// Where a climber the physics has at <paramref name="point"/> stands in the world,
     /// <paramref name="side"/> metres to the right of the trail: on the ground as it's drawn there,
@@ -133,6 +139,28 @@ public sealed class FreeFooting : IFreeFooting
         }
         return here;
     }
+
+    /// <summary>
+    /// How far a walk across goes before something's in the way, judged a whole stride at a time, the
+    /// strides' marks a stride apart from the trail's middle (#338): from the mark at or behind where
+    /// they stand to the one at or past <paramref name="horizon"/> metres on, the walk then going no
+    /// further than the horizon. The same wherever in a stride they are and however short a way they
+    /// look, so a walk isn't stopped by a bump a stride steps over, and the physics, judging each step,
+    /// and the player's game, judging the way ahead, agree on where it stops: on a mark. Never behind
+    /// where they stand.
+    /// </summary>
+    public double ReachOnStrides(Point point, double side, int way, double horizon)
+    {
+        var mark = (way > 0 ? Math.Floor(side / Stride) : Math.Ceiling(side / Stride)) * Stride;
+        var end = side + way * horizon;
+        var last = (way > 0 ? Math.Ceiling(end / Stride) : Math.Floor(end / Stride)) * Stride;
+        var reach = Reach(point, mark, way, Math.Abs(last - mark));
+        return way > 0 ? Math.Min(Math.Max(reach, side), end) : Math.Max(Math.Min(reach, side), end);
+    }
+
+    double IFreeFooting.Reach(Point point, double side, int way, double horizon) => ReachOnStrides(point, side, way, horizon);
+
+    double IGlacier.Reach(Point at, double side, int way, double horizon) => ReachOnStrides(at, side, way, horizon);
 
     /// <summary>Whether a step along the route from <paramref name="from"/> to <paramref name="to"/> of
     /// the physics' plane is clear <paramref name="side"/> metres to the right of the trail.</summary>

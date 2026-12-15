@@ -87,11 +87,33 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
 
     private Slope? _slope;
 
+    private IGlacier? _glacier;
+
     /// <summary>The ground as the save has it, once loaded: its line, the snow on it, its ice and its
     /// stones.</summary>
     private Ground _ground = new([], null, null, null, null);
 
     public string Name => RuleName;
+
+    /// <summary>
+    /// The glacier's ground off the trail's middle, as the game's level draws it (free movement,
+    /// #338): once handed in, every climber off the trail is stopped where it is (a tower, a tent, a
+    /// step too steep, the valley's walls) and walks at the pace and effort its slope costs the way
+    /// they go, and slips by it. Not part of a save: the game hands it in again each time it builds
+    /// its level. None, the line alone, as before.
+    /// </summary>
+    public IGlacier? Glacier
+    {
+        get => _glacier;
+        set
+        {
+            _glacier = value;
+            if (_slope is not null)
+            {
+                _slope.Glacier = value;
+            }
+        }
+    }
 
     /// <summary>A scenario's start state for a layout: the snow lying on the ground, the ropes and
     /// ladders laid, every climber standing.</summary>
@@ -492,7 +514,10 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
             save.Ice ?? [],
             save.Brittle ?? [],
             save.Stones ?? [],
-            _softness);
+            _softness)
+        {
+            Glacier = _glacier,
+        };
         _slope = slope;
         _ground = new Ground(save.Terrain, save.Snow, save.Ice, save.Brittle, save.Stones);
         foreach (var line in save.Lines ?? [])

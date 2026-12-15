@@ -204,7 +204,7 @@ public sealed partial class Climber
             }
             else if (onLadder is null)
             {
-                WalkAcross(slope, WalkGround(slope, moment));
+                WalkAcross(slope, WalkGround(slope, moment), moment);
             }
             else
             {
@@ -231,9 +231,13 @@ public sealed partial class Climber
     /// further than where the player's game found the glacier clear (<c>Across.To</c>): there, the
     /// walk across is over. Clipped to a fixed rope, no further from it than a cowstail reaches: the
     /// rope holds them back while they push on. On their feet on the ground only: a ladder, a face, a
-    /// rope down one and a rescue line take them onto the line (<see cref="OntoLine"/>).
+    /// rope down one and a rescue line take them onto the line (<see cref="OntoLine"/>). On the
+    /// glacier's own ground, once the game has handed it in (<see cref="Slope.Glacier"/>), its towers,
+    /// tents, steps too steep and walls stop them where they are, the walk going on once the way is
+    /// clear again; off the trail, walking straight across, they go at the pace its slope across
+    /// costs, and slip by it.
     /// </summary>
-    private void WalkAcross(Slope slope, WalkingStep? along)
+    private void WalkAcross(Slope slope, WalkingStep? along, Moment moment)
     {
         var across = _across;
         if (across is null || !OnTheirFeet)
@@ -259,17 +263,92 @@ public sealed partial class Climber
             }
             return;
         }
-        var step = along ?? WalkingStepOn(slope, Level);
+        var glacier = slope.Glacier;
+        var steep = along is null ? GlacierSteepness(slope, 0) : null;
+        var step = along ?? WalkingStepOn(slope, steep ?? Level);
         var metres = step.Speed * Math.Abs(across.Share) * SimulationClock.StepSeconds;
+        if (steep is { } upOrDown && (slope.Walking.SteeperUp(upOrDown) || slope.Walking.SteeperDown(upOrDown)))
+        {
+            // Too steep across the glacier to walk: they stop, pushing on.
+            return;
+        }
+        if (glacier is not null)
+        {
+            // The glacier's ground in the way: as far as it's clear, the walk held there till it is.
+            var clear = glacier.Reach(slope.Terrain.Point(_along), _side, way, Math.Min(metres, left));
+            var room = (clear - _side) * way;
+            if (room <= Exact)
+            {
+                return;
+            }
+            if (room < Math.Min(metres, left) - Exact)
+            {
+                (to, left, metres) = (clear, room, room);
+            }
+        }
+        var from = _side;
         // To the last float there, where a step's metres land within a hair of it.
         _side = metres >= left - Exact ? to : _side + way * metres;
         if (!_took)
         {
-            _moving = true;
-            _took = true;
-            _onTheMove += SimulationClock.StepSeconds;
+            if (steep is { } slant)
+            {
+                // Off the trail on the glacier's own slope, the walk across slips by it as a walk along
+                // the ground does: down where they stand (#338; falls across it are yet to come).
+                Stepped(slope, moment, NoLaunch, step.Speed, Math.Abs(_side - from), slope.SlipChance.At(slant));
+            }
+            else
+            {
+                _moving = true;
+                _took = true;
+                _onTheMove += SimulationClock.StepSeconds;
+            }
             _exertion = step.Exertion;
         }
+    }
+
+    /// <summary>
+    /// How steep the glacier's own ground is off the trail the way they walk (free movement, #338), as
+    /// its heights have it: its rise along the ground <paramref name="way"/> (−1, 0 or 1) over the
+    /// stretch ahead a step along is judged by (<see cref="Slope.GlacierAhead"/>), and across it over
+    /// the stride from the mark at or behind them that the glacier judges a walk across by
+    /// (<see cref="Slope.GlacierStride"/>), each at its share of the walk. So ground the glacier lets them onto is
+    /// never steeper than anyone walks. None on the trail, where the route's line is the ground, or
+    /// with no glacier.
+    /// </summary>
+    private Steepness? GlacierSteepness(Slope slope, int way)
+    {
+        if (slope.Glacier is not { } glacier || OnTrail)
+        {
+            return null;
+        }
+        var across = _across?.Share ?? 0;
+        var alongShare = way == 0 ? 0 : AlongShare;
+        if (alongShare == 0 && across == 0)
+        {
+            return null;
+        }
+        var terrain = slope.Terrain;
+        var here = terrain.Point(_along);
+        var rise = 0.0;
+        if (alongShare != 0)
+        {
+            var there = terrain.Point(_along + way * Slope.GlacierAhead);
+            var run = Math.Abs(there.X - here.X);
+            if (run > Exact)
+            {
+                rise += alongShare * (glacier.Height(there, _side) - glacier.Height(here, _side)) / run;
+            }
+        }
+        if (across != 0)
+        {
+            var turn = across > 0 ? 1 : -1;
+            const double stride = Slope.GlacierStride;
+            var mark = (turn > 0 ? Math.Floor(_side / stride) : Math.Ceiling(_side / stride)) * stride;
+            var up = glacier.Height(here, mark + turn * stride) - glacier.Height(here, mark);
+            rise += Math.Abs(across) * up / stride;
+        }
+        return Steepness.OfWay(1, rise);
     }
 
     /// <summary>How fast they walk on <paramref name="steepness"/>, at their technique's share of
@@ -408,7 +487,8 @@ public sealed partial class Climber
         }
         var (terrain, walking) = (slope.Terrain, slope.Walking);
         var ahead = terrain.Ahead(_along, way);
-        var steepness = Steepness.OfWay(ahead.X, ahead.Y);
+        // Off the trail on the glacier's own ground, its slope the way they walk (#338).
+        var steepness = GlacierSteepness(slope, way) ?? Steepness.OfWay(ahead.X, ahead.Y);
         var step = WalkingStepOn(slope, steepness);
         var speed = step.Speed;
         if (walking.SteeperUp(steepness))
@@ -432,6 +512,13 @@ public sealed partial class Climber
         var along = way > 0 ? Math.Min(walked, stop) : Math.Max(walked, stop);
         if (!MayStep(terrain.Point(along), slope))
         {
+            return null;
+        }
+        if (!OnTrail && slope.Glacier is { } glacier
+            && !glacier.ClearAlong(terrain.Point(_along), terrain.Point(_along + way * Slope.GlacierAhead), _side))
+        {
+            // A tower, a tent or a step too steep just ahead along the glacier, off the trail: they go
+            // no further along it, where the player's game slides the push across instead.
             return null;
         }
         var metres = Math.Abs(along - _along);

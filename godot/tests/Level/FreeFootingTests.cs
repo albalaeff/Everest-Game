@@ -170,5 +170,72 @@ public class FreeFootingTests
     public void SaysAStepAlongTheRouteIsClearOnTheTrail() =>
         Assert.True(Feet.ClearAlong(At(100), At(100.6), 0));
 
+    [Theory]
+    [InlineData(20.0, 1)]
+    [InlineData(20.0, -1)]
+    [InlineData(225.0, 1)]
+    public void AsThePhysicsGlacierItStopsTheWalkAcrossWhereThePlayersGameFindsTheWayBlocked(double along, int way)
+    {
+        // The game hands it to the physics (#338): every climber is stopped there, not the player's
+        // game's walk alone.
+        var icefall = new Everest.Tests.Climb.TestIcefall(alone: true);
+        icefall.Physics.Glacier = Feet;
+        icefall.Physics.Stand("player", along, false);
+        var blocked = Feet.ReachOnStrides(At(along), 0, way, 30);
+        Assert.True(Math.Abs(blocked) < 29, $"{blocked}");
+
+        icefall.Expedition.Advance([new Everest.Simulation.Across("player", way, way * 30)]);
+        for (var step = 0; step < 20 * 20; step++)
+        {
+            icefall.Expedition.Advance();
+        }
+        var player = icefall.Physics.Climber("player");
+
+        Assert.Equal(blocked, player.Side, 9);
+        Assert.Equal(20 * 20 + 1, icefall.Expedition.Step);
+    }
+
+    [Theory]
+    [InlineData(10, 5)]
+    [InlineData(130, 5)]
+    [InlineData(200, 2)]
+    public void AsThePhysicsGlacierItStopsAWalkAlongOffTheTrailWhereThePlayersGameFindsTheWayBlocked(double along, double side)
+    {
+        // Off the trail the glacier is the ground (#338): a walk along it stops where the way just
+        // ahead isn't clear, as the player's game, looking as far, slides its push across there.
+        var icefall = new Everest.Tests.Climb.TestIcefall(alone: true);
+        icefall.Physics.Glacier = Feet;
+        icefall.Physics.Stand("player", along, false);
+        icefall.Expedition.Advance([new Everest.Simulation.Across("player", Math.Sign(side), side)]);
+        for (var step = 0; step < 5 * 20; step++)
+        {
+            icefall.Expedition.Advance();
+        }
+        Assert.Equal(side, icefall.Physics.Climber("player").Side, 9);
+
+        icefall.Expedition.Advance([new Everest.Simulation.Walk("player", Everest.Simulation.Direction.Right)]);
+        for (var step = 0; step < 15 * 20; step++)
+        {
+            icefall.Expedition.Advance();
+        }
+        var player = icefall.Physics.Climber("player");
+        var stopped = icefall.Physics.Along("player");
+        Clear(along, stopped);
+        icefall.Expedition.Advance();
+
+        Assert.False(player.Falling);
+        Assert.Equal(stopped, icefall.Physics.Along("player"));
+        Assert.True(stopped > along + 1, $"{stopped}");
+        Assert.False(Feet.ClearAlong(At(stopped), At(stopped + Slope.GlacierAhead), side));
+
+        void Clear(double from, double to)
+        {
+            for (var at = from; at < to - 0.3; at += 0.05)
+            {
+                Assert.True(Feet.ClearAlong(At(at), At(at + Slope.GlacierAhead), side), $"{at} clear, on the way to {to}");
+            }
+        }
+    }
+
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

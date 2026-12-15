@@ -60,7 +60,11 @@ public partial class Main : Node3D
         // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
         // steep for the feet and the valley's walls (free movement, #338).
         var icefall = level.Icefall;
-        climb.Footing.Ready(new FreeFooting(icefall.Trail, icefall.Ground.Drawn, icefall.Seracs, icefall.Pitch.Pads));
+        var glacier = new FreeFooting(icefall.Trail, icefall.Ground.Drawn, icefall.Seracs, icefall.Pitch.Pads);
+        climb.Footing.Ready(glacier);
+        // The physics' own, too: it stops every climber there, Pemba as well as the player, and walks
+        // them at the pace its slope costs (#338).
+        climb.Physics.Glacier = glacier;
         GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
         GetNode<Hazards.Hazards>("Hazards").Build(level, climb);
         var walker = new Walker { Name = "Walker" };

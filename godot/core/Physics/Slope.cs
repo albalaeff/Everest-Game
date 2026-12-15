@@ -46,6 +46,16 @@ public sealed class Slope
     /// it (free movement, #338). The engine's number.</summary>
     public const double Valley = 150;
 
+    /// <summary>How far ahead along the ground a step on the glacier's own ground off the trail is
+    /// judged, in metres (free movement, #338): by the slope physics, which stops a climber there, and
+    /// by the player's game, which slides a push along it across instead, alike.</summary>
+    public const double GlacierAhead = 0.6;
+
+    /// <summary>A stride across the glacier's own ground, in metres (free movement, #338): the glacier
+    /// judges a walk across it a stride at a time, from marks a stride apart from the trail's middle,
+    /// and the slope physics its steepness across over the same strides.</summary>
+    public const double GlacierStride = 0.2;
+
     /// <summary>How near each other two ropes' distances from a climber are for the ropes to be as
     /// near, in metres: at an anchor they share, where both are at the climber's feet. The engine's
     /// number.</summary>
@@ -103,6 +113,10 @@ public sealed class Slope
     public SlopeSettings Settings { get; }
 
     public Terrain Terrain { get; }
+
+    /// <summary>The glacier's ground off the trail's middle, once the game has handed it in (#338);
+    /// none on a mountain of the line alone.</summary>
+    public IGlacier? Glacier { get; set; }
 
     public OrderedDictionary<string, Rope> Ropes { get; }
 

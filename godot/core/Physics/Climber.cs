@@ -47,6 +47,9 @@ public sealed partial class Climber
     /// <summary>Straight down: TypeScript's <c>DOWN</c>, which C# can't name as <see cref="Down"/> is.</summary>
     private static readonly Point StraightDown = new(0, -1);
 
+    /// <summary>A fall that starts from rest: a slip that puts them down where they stand.</summary>
+    private static readonly Point NoLaunch = new(0, 0);
+
     private readonly double _technique;
     private readonly List<Fall> _falls;
     private double _along;
