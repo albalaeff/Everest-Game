@@ -38,6 +38,12 @@ uniform sampler2DArray prints : filter_linear_mipmap, repeat_disable;
 uniform bool prints_on = false;
 uniform float prints_from = 0.0;
 uniform float prints_layers = 1.0;
+// Off the trail's own map (#338): the patches pressed anywhere on the glacier, as big as its
+// layers, and which is where, a patch's width across and a layer up the valley a texel, its slot
+// and 1 (0 for none), print_columns of them to each side of the trail's own.
+uniform sampler2DArray print_patches : filter_linear_mipmap, repeat_disable;
+uniform sampler2D print_index : filter_nearest, repeat_disable;
+uniform float print_columns = 0.0;
 // How far the route runs across the physics' plane, for the trail's bends (TrailShape).
 uniform float trail_span = 281.0;
 // Where the sun is, towards it: its shade down in the prints.
@@ -202,14 +208,24 @@ float trail_aside(float x) {
 	return aside * share * share * (3.0 - 2.0 * share);
 }
 
-// How deep the snow is pressed at a point of the prints' map, metres.
+// How deep the snow is pressed at a point of the prints' map, metres: on the trail's own, or on
+// the patch beside it where one is laid (#338).
 float pressed(vec2 at, float lod) {
 	float along = (at.y - prints_from) / PRINT_LAYER;
 	float layer = floor(along);
-	if (layer < 0.0 || layer >= prints_layers || abs(at.x) >= PRINT_REACH) {
+	float across = at.x / (2.0 * PRINT_REACH) + 0.5;
+	float column = floor(across);
+	if (layer < 0.0 || layer >= prints_layers || abs(column) > print_columns) {
 		return 0.0;
 	}
-	return textureLod(prints, vec3(at.x / (2.0 * PRINT_REACH) + 0.5, along - layer, layer), lod).r * PRINT_DEEPEST;
+	if (column == 0.0) {
+		return textureLod(prints, vec3(across, along - layer, layer), lod).r * PRINT_DEEPEST;
+	}
+	float slot = texelFetch(print_index, ivec2(int(column + print_columns), int(layer)), 0).r * 255.0;
+	if (slot < 0.5) {
+		return 0.0;
+	}
+	return textureLod(print_patches, vec3(across - column, along - layer, floor(slot + 0.5) - 1.0), lod).r * PRINT_DEEPEST;
 }
 
 void fragment() {
@@ -242,7 +258,7 @@ void fragment() {
 	float print_depth = 0.0;
 	float print_hollow = 0.0;
 	float sunlit = 1.0;
-	if (prints_on && abs(at_map.x) < PRINT_REACH - 0.2 && depth < 0.3 && n.y > 0.5) {
+	if (prints_on && abs(at_map.x) < (2.0 * print_columns + 1.0) * PRINT_REACH && depth < 0.3 && n.y > 0.5) {
 		float here = pressed(at_map, print_lod);
 		if (here > 0.0004) {
 			float drift = (trail_aside(-w.z + 0.25) - trail_aside(-w.z - 0.25)) * 2.0;

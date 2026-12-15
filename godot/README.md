@@ -145,8 +145,8 @@ kept 14 days.
   where the rope holds a walk across back (the core's own `Sherpa.AcrossTo`). Off the trail's
   middle each climber walks a track of their own (`Core/Climbers/Footpath.cs`): the route's line
   as far as they left it, then each spot they walked through, walked by a `Walking` of its own, so
-  the boots step the way they go and the prints the `Walker` presses are where they walked (within
-  the print map's 2.56 m of the trail for now). The same `FreeFooting` is the slope physics' own
+  the boots step the way they go and the prints the `Walker` presses are where they walked, out to
+  the valley's walls (the print map's patches, below). The same `FreeFooting` is the slope physics' own
   ground off the trail (`Physics.Glacier`, the core's `IGlacier`): the physics stops every climber,
   not only the player's push, where its towers, tents, steps over 50° and walls are in the way (a
   walk across judged a stride, `Slope.GlacierStride`, at a time from the strides' marks, a walk
@@ -163,7 +163,11 @@ kept 14 days.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
-  boot print where it lands (`BootPrint`). The ground shader looks down into each print, takes its
+  boot print where it lands (`BootPrint`). Off the trail's own map, anywhere you walk on the
+  glacier (#338), prints go on patches of the same size beside it, out to the valley's walls: up to
+  `PrintMap.Patches` (32) at once, the one least lately pressed giving way to a new one, sent as a
+  second texture array (`print_patches`) with an index of which patch is where (`print_index`, a
+  texel for each patch's place). The ground shader looks down into each print, takes its
   walls' slopes from the map and shades the floor under the wall on the sun's side.
 - **The climbers** (#403, `src/Climbers/`, `src/Core/Climbers/`): Pemba ahead of you and your own
   body under your eyes, sculpted at load as today's game sculpts them (`ClimberBody`, checked
