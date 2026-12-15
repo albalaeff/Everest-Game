@@ -57,12 +57,11 @@ public sealed class Heavens
     /// <summary>The sky at the moment last shown.</summary>
     public SkyView View { get; private set; } = null!;
 
-    /// <summary>Shows the sky at <paramref name="hour"/> on <paramref name="date"/>, Nepal's time,
-    /// with the game's sun <paramref name="sunHeight"/> degrees up (its sky's twilight, which the
-    /// stars come out by) and its sky overhead drawn at <paramref name="zenith"/>.</summary>
-    public void Show(DateOnly date, double hour, double sunHeight, double[] zenith)
+    /// <summary>Shows the sky <paramref name="view"/> (<see cref="NightSky.At"/>), with the sun the
+    /// sky's colours follow <paramref name="sunHeight"/> degrees up (its twilight, which the stars
+    /// come out by) and its sky overhead drawn at <paramref name="zenith"/>.</summary>
+    public void Show(SkyView view, double sunHeight, double[] zenith)
     {
-        var view = NightSky.At(date, hour);
         View = view;
         var toStars = view.WorldToStars;
         // The shader's mat3 takes a Basis's columns: these make it the turn's rows.
@@ -71,11 +70,13 @@ public sealed class Heavens
             new Vector3((float)toStars.X.Y, (float)toStars.Y.Y, (float)toStars.Z.Y),
             new Vector3((float)toStars.X.Z, (float)toStars.Y.Z, (float)toStars.Z.Z)));
 
-        var faintest = StarLight.Faintest(sunHeight) + Daylight.Look("faintest", 0f);
+        // The Moon's light fills the sky: fewer stars, and the Milky Way fades (#527).
+        var moonUp = RealLight.MoonShare(view.Moon.Magnitude, SkyCompass.Height(view.Moon.Way));
+        var faintest = StarLight.Faintest(sunHeight) - RealLight.MoonDims * moonUp + Daylight.Look("faintest", 0f);
         _sky.SetShaderParameter("star_light", (float)(_zeroMagnitude * Daylight.Look("stars", 1f)));
         _sky.SetShaderParameter("star_fade", new Vector2((float)(faintest - StarLight.Fade), (float)faintest));
         // The Milky Way shows once the sky is dark, at the end of nautical twilight on.
-        var dark = Smooth(-11, -16, sunHeight);
+        var dark = Smooth(-11, -16, sunHeight) * (1 - moonUp) * (1 - moonUp);
         _sky.SetShaderParameter("milky_light", (float)(_milkyWay * dark * Daylight.Look("milky_way", 1f)));
 
         _sky.SetShaderParameter("planets", view.Planets.Select(planet => Four(toStars.Of(planet.Way), planet.Magnitude)).ToArray());

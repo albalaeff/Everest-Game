@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Everest.Content;
 using Everest.Core;
+using Everest.Core.Sky;
 using Everest.Simulation;
 using Godot;
 
@@ -25,7 +26,9 @@ namespace Everest.World;
 /// isn't set), and keys 1 to 5 change it in the walk.
 ///
 /// Behind it all the real sky (#525, <see cref="Heavens"/>): the stars, the Milky Way, the planets
-/// and the Moon where they are over Base Camp at the climb's <see cref="Date"/> and hour.
+/// and the Moon where they are over Base Camp at the climb's <see cref="Date"/> and hour; and the
+/// light comes from where the real sun and Moon are (#527, <see cref="RealLight"/>), in the table's
+/// colours by the sun's height.
 /// </summary>
 public sealed partial class Daylight : Node3D
 {
@@ -81,6 +84,10 @@ public sealed partial class Daylight : Node3D
 
     /// <summary>The real sky behind the day's light (#525): the stars, the Milky Way, the planets and the Moon.</summary>
     public Heavens Heavens { get; private set; } = null!;
+
+    /// <summary>The light of the hour as it's drawn: the table's colours by the real sun's height,
+    /// from the real sun or Moon (<see cref="RealLight"/>).</summary>
+    public LightTable.Hour Light { get; private set; } = null!;
 
     /// <summary>True when it's dark enough for the headlamp.</summary>
     public bool Dark { get; private set; }
@@ -269,7 +276,11 @@ public sealed partial class Daylight : Node3D
     /// haze and the exposure. Godot works the sky's light out again after this, over a few frames.</summary>
     private void Apply()
     {
-        var light = _table.At(Hour);
+        var view = NightSky.At(Date, Hour);
+        // The table's colours by the real sun's height, its light from the real sun or Moon (#527);
+        // EVEREST_LOOK real_light=0 keeps the table's own sun and moonlight, to compare.
+        var light = Look("real_light", 1f) > 0 ? RealLight.Of(_table, view) : _table.At(Hour);
+        Light = light;
         _look = Looks(Turn);
         _light = SkyLight.Of(light, _look);
         var toward = new Vector3((float)light.LightDirection[0], (float)light.LightDirection[1], (float)light.LightDirection[2]).Normalized();
@@ -298,7 +309,9 @@ public sealed partial class Daylight : Node3D
         _sky.SetShaderParameter("sky_light", Vector(_light.Sky));
         _sky.SetShaderParameter("disc", (float)light.Disc);
         // The stars come out by the height of the sun the sky's colours follow.
-        Heavens.Show(Date, Hour, Height(light.Sun), light.Zenith);
+        Heavens.Show(view, Height(light.Sun), light.Zenith);
+        // The Moon's glow in the air round it, as bright as its light (#527).
+        _sky.SetShaderParameter("moon_glow", Look("real_light", 1f) > 0 && RealLight.ByMoon(light) ? 1f : 0f);
         // The sun's light as the scene has it: Godot takes a light's colour as sRGB.
         _sky.SetShaderParameter("sun_light", Linear(Sun.LightColor) * _sunEnergy);
         _sky.SetShaderParameter("sun_share", (float)_light.SunShare);

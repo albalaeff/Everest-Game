@@ -114,7 +114,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         }
         var seconds = Math.Min(delta, 0.1);
         _seconds += seconds;
-        var hour = _light.At(_daylight?.Hour ?? 10);
+        var hour = _daylight?.Light ?? _light.At(10);
         var sunHeight = hour.Sun[1];
         var lamps = TentLight.Lamps(sunHeight);
         var day = TentLight.Daylight(sunHeight);
