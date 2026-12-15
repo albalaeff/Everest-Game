@@ -59,7 +59,8 @@ public sealed partial class Screens : CanvasLayer
 
     public override void _Ready()
     {
-        if (Options.Parse(OS.GetCmdlineUserArgs()).Benchmark)
+        // No menu over the benchmark, nor the climb through, which plays by itself.
+        if (Options.Parse(OS.GetCmdlineUserArgs()) is { Benchmark: true } or { ClimbThrough: true })
         {
             QueueFree();
             return;

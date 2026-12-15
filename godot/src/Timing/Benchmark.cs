@@ -271,7 +271,7 @@ public sealed partial class Benchmark : Node
     private static double Round(double value) => Math.Round(value, 2);
 
     /// <summary>Where the results go: a relative folder sits beside the game, or the project in the editor.</summary>
-    private static string OutFolder(string folder)
+    internal static string OutFolder(string folder)
     {
         var root = OS.HasFeature("editor") || !OS.HasFeature("template")
             ? ProjectSettings.GlobalizePath("res://")

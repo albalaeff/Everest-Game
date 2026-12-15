@@ -96,7 +96,7 @@ jobs:
           if grep -q "ERROR" export.log; then exit 1; fi
           test -f build/windows/Everest.exe
           test -d build/windows/data_Everest_windows_x86_64
-          cp run-benchmark.bat run-sweep.bat build/windows/
+          cp run-benchmark.bat run-sweep.bat run-climb-through.bat build/windows/
 
       # So that a folder of the build says which commit it is.
       - name: Name the commit in the build

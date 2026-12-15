@@ -54,6 +54,18 @@ build). Right-click the zip, Extract All, then in its folder:
 - **`run-benchmark.bat`** times every benchmark place at each quality (High, Medium, Low) and opens
   the `results` folder: `<label>-results.txt` has each place's
   frames a second, median and worst frame, the share over 13 ms, and the graphics card's time.
+- **`run-climb-through.bat`** (#400's gate: a climb from Base Camp to Camp 1 at 60 fps on the
+  laptop) has the body climb from Base Camp to Camp 1 by itself, as the game plays, at Low, vsync
+  on, and times every frame as it's shown: `results-climb/low-climb.txt` has a row for each 25 m,
+  the frames a second, the share of frames dropped (longer than one and a half refreshes), the
+  median and worst frame and the graphics card's time, then the worst hitches and what its player
+  did; a picture every half minute beside it. Its player holds W, looks up the route, lets the body
+  climb each face the coach asks about, holds F where the way is barred for a minute and, after two
+  and a half, is moved on 8 m (`src/Timing/ClimbThrough.cs`, `src/Core/Climb/StuckWatch.cs`). It
+  starts a fresh climb and saves nothing, so your own climb stays as you left it. `--climb-through`
+  takes `--to=<metres>` (Camp 1 unless given), `--segment=25`, `--pictures=30` (seconds; 0 for
+  none), `--minutes=90` and, for a quick look in the cloud, `--time-scale=8` (headless with
+  `--pictures=0`: the whole climb in about a minute).
 - **`run-sweep.bat`** (#398) times every place at Low, then with one setting changed
   at a time (the first sweep's shadows, a 4096 shadow map, shadows to 140 m, no prepass, LODs at
   1 px, full detail far off, 8x and 2x slant samples, SMAA, the whole screen), into

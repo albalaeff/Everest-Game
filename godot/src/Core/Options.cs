@@ -16,8 +16,12 @@ namespace Everest.Core;
 /// `--frames` the fewest frames of each; `--windowed` runs in a window (`--resolution` sets its
 /// size); `--no-screenshots` takes no pictures; `--no-views` puts the eyes on the route rather than
 /// where today's game had them; `--manual` leaves the climb's technique to the player (the ropes, the
-/// jumar, the ice tools) rather than the body's careful footwork. <see cref="Core.Graphics"/> lists the
-/// settings of the picture.
+/// jumar, the ice tools) rather than the body's careful footwork. `--climb-through` has the body climb
+/// from Base Camp to Camp 1 by itself, as the game plays, and times every frame of it (#400's gate:
+/// <c>Timing/ClimbThrough</c>): `--to` is how far along it stops, `--segment` the metres each row of
+/// its table covers, `--pictures` the seconds between its pictures (0 for none), `--minutes` the most
+/// it runs, and `--time-scale` runs the game's clock that many times faster, for a quick look in
+/// the cloud. <see cref="Core.Graphics"/> lists the settings of the picture.
 /// </summary>
 public sealed record Options
 {
@@ -45,6 +49,19 @@ public sealed record Options
     public bool Assisted { get; private init; } = true;
     /// <summary>How the picture is drawn.</summary>
     public Graphics Graphics { get; private init; } = new();
+    /// <summary>The body climbs from Base Camp to Camp 1 by itself, every frame timed.</summary>
+    public bool ClimbThrough { get; private init; }
+    /// <summary>How far along the ground the climb through stops, metres; none, at Camp 1.</summary>
+    public double? To { get; private init; }
+    /// <summary>The metres of the climb each row of the climb through's table covers.</summary>
+    public double Segment { get; private init; } = 25;
+    /// <summary>Seconds between the climb through's pictures; 0 for none.</summary>
+    public double Pictures { get; private init; } = 30;
+    /// <summary>The most minutes the climb through runs before it writes what it has and quits.</summary>
+    public double Minutes { get; private init; } = 90;
+    /// <summary>How many times faster than real time the game's clock runs (Godot's time scale): 1 as
+    /// it's played and timed, more for a quick look where the frames aren't the point.</summary>
+    public double TimeScale { get; private init; } = 1;
 
     public static Options Parse(IEnumerable<string> arguments) => Parse(arguments, new Graphics());
 
@@ -72,6 +89,12 @@ public sealed record Options
                 "frames" => options with { Frames = Math.Max(1, (int)Number(value)) },
                 "no-views" => options with { Views = false },
                 "manual" => options with { Assisted = false },
+                "climb-through" => options with { ClimbThrough = true },
+                "to" => options with { To = Number(value) },
+                "segment" => options with { Segment = Math.Max(1, Number(value)) },
+                "pictures" => options with { Pictures = Math.Max(0, Number(value)) },
+                "minutes" => options with { Minutes = Math.Max(0.1, Number(value)) },
+                "time-scale" => options with { TimeScale = Math.Clamp(Number(value), 0.1, 100) },
                 _ => options with { Graphics = options.Graphics.With(name, value) ?? throw new ArgumentException($"Unknown option --{name}") },
             };
         }
