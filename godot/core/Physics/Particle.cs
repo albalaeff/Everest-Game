@@ -42,6 +42,20 @@ public sealed class Particle
 
     public double Y => _y;
 
+    /// <summary>Where it was a sub-step ago.</summary>
+    public double OldX => _oldX;
+
+    public double OldY => _oldY;
+
+    /// <summary>Where it is now and where it was a sub-step ago, as the ground or a wall leaves it.</summary>
+    public void Set(double x, double y, double oldX, double oldY)
+    {
+        _x = x;
+        _y = y;
+        _oldX = oldX;
+        _oldY = oldY;
+    }
+
     /// <summary>Where it is, as a point.</summary>
     public static implicit operator Point(Particle particle) => new(particle._x, particle._y);
 

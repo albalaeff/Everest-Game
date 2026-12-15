@@ -153,6 +153,13 @@ kept 14 days.
   along `Slope.GlacierAhead` on, as the sink judges both, so the two agree), and off the trail
   walks them at the pace and effort, and slips them at the chance, of the glacier's own slope the
   way they go. On the trail the route's line stays the ground: every recorded climb plays as before.
+  A fall that starts off the trail goes on the glacier's own ground in 3D (`Climber.Glacier.cs`):
+  the body falls under gravity across the glacier as well as along it (`Falling.OldSide`, saved),
+  is pushed out of the drawn ground along its slope (the gentler of each side's, so a step's face
+  is a wall, not a slope), slides as far as the snow's friction lets it, is stopped by towers, tents,
+  the valley's walls and steps too steep to be slopes, and lands with the same injuries as on the
+  route's line; clipped, no further across than a cowstail reaches. Over, they stand where it left
+  them. `RopeGear` leashes the drawn falling body to that place, at the climber's side.
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a

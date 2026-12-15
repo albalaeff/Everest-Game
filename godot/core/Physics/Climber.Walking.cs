@@ -294,8 +294,8 @@ public sealed partial class Climber
             if (steep is { } slant)
             {
                 // Off the trail on the glacier's own slope, the walk across slips by it as a walk along
-                // the ground does: down where they stand (#338; falls across it are yet to come).
-                Stepped(slope, moment, NoLaunch, step.Speed, Math.Abs(_side - from), slope.SlipChance.At(slant));
+                // the ground does, the fall going on across the glacier the way they walked (#338).
+                Stepped(slope, moment, NoLaunch, step.Speed, Math.Abs(_side - from), slope.SlipChance.At(slant), across: across.Share);
             }
             else
             {
@@ -526,7 +526,8 @@ public sealed partial class Climber
         _exertion = step.Exertion;
         var footing = slope.Settings.Footing;
         var ice = slope.OnIce(along) ? footing.Ice * (1 + footing.IceSteep * Math.Abs(steepness.Sine)) : 0;
-        Stepped(slope, moment, ahead, speed, metres, slope.SlipChance.At(steepness) + ice);
+        // Off the trail, a slip goes across the glacier at the share of the walk that goes across it (#338).
+        Stepped(slope, moment, ahead, speed, metres, slope.SlipChance.At(steepness) + ice, across: _across?.Share ?? 0);
         return step;
     }
 
@@ -673,7 +674,7 @@ public sealed partial class Climber
     /// carabiners follow, and the step slips at <paramref name="chance"/> a metre, divided by how
     /// sure-footed they are (#208), drawn from the expedition's chance, at the speed they walk at in
     /// life. A step on safe ground draws nothing.</summary>
-    private void Stepped(Slope slope, Moment moment, Point ahead, double speed, double metres, double chance, FromSave? on = null)
+    private void Stepped(Slope slope, Moment moment, Point ahead, double speed, double metres, double chance, FromSave? on = null, double across = 0)
     {
         _moving = true;
         _took = true;
@@ -686,7 +687,7 @@ public sealed partial class Climber
             if (moment.Random.Chance(Math.Min(1, _slipChance * metres)))
             {
                 // The slip launches them at the speed they walk at in life, as the falls are (#278).
-                Fall(slope, ahead, speed / slope.Settings.Pace, moment.Step, on);
+                Fall(slope, ahead, speed / slope.Settings.Pace, moment.Step, on, across);
             }
         }
     }

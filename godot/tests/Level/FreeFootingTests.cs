@@ -237,5 +237,45 @@ public class FreeFootingTests
         }
     }
 
+    [Theory]
+    [InlineData(130, 5)]
+    [InlineData(200, 5)]
+    [InlineData(300, -5)]
+    public void KnockedDownOffTheTrailTheyFallOnTheGlaciersOwnGroundAndStandOnIt(double along, double side)
+    {
+        // Off the trail the fall goes on the glacier's ground as it's drawn (#338): never through it,
+        // nor into a tower or a tent, and over, they stand on it where it left them.
+        var icefall = new Everest.Tests.Climb.TestIcefall(alone: true);
+        icefall.Physics.Glacier = Feet;
+        icefall.Physics.Stand("player", along, false);
+        icefall.Expedition.Advance([new Everest.Simulation.Across("player", Math.Sign(side), side)]);
+        for (var step = 0; step < 10 * 20; step++)
+        {
+            icefall.Expedition.Advance();
+        }
+        Assert.Equal(side, icefall.Physics.Climber("player").Side, 9);
+
+        icefall.Physics.Knock("player", icefall.Expedition.Step);
+        var fell = false;
+        for (var step = 0; step < 20 * 20; step++)
+        {
+            icefall.Expedition.Advance();
+            var body = icefall.Physics.Climber("player");
+            fell |= body.Falling;
+            if (body.Falling)
+            {
+                var line = new Point(body.X, Terrain.Height(body.X));
+                Assert.True(body.Y >= Feet.Spot(line, body.Side).Y - 0.25, $"in the ground at {body.X}, {body.Side}: {body.Y}");
+                Assert.True(Feet.Free(Feet.Spot(line, body.Side)), $"in a tower at {body.X}, {body.Side}");
+            }
+        }
+        var stood = icefall.Physics.Climber("player");
+
+        Assert.True(fell);
+        Assert.False(stood.Falling);
+        Assert.False(stood.OnTrail && Math.Abs(stood.Side) < 0.01, $"{stood.Side}");
+        Assert.True(Feet.Free(Feet.Spot(At(icefall.Physics.Along("player")), stood.Side)));
+    }
+
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

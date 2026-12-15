@@ -450,11 +450,12 @@ public sealed partial class Climb : Node
     /// <paramref name="side"/> metres to the right of the trail's middle stands in the world: on the
     /// ground as it's drawn there off the trail, once the level has handed it in (#338); on the route's
     /// own line until then.</summary>
-    public Core.Level.Spot Stands(double along, double side)
-    {
-        var point = Physics.Terrain.Point(along);
-        return Footing.Free?.Spot(point, side) ?? Trail.Place(point, side);
-    }
+    public Core.Level.Spot Stands(double along, double side) => StandsOver(Physics.Terrain.Point(along), side);
+
+    /// <summary>Where a climber the physics has at <paramref name="point"/> of the route's line,
+    /// <paramref name="side"/> metres to the right of its middle, stands in the world: as
+    /// <see cref="Stands"/>.</summary>
+    public Core.Level.Spot StandsOver(Point point, double side) => Footing.Free?.Spot(point, side) ?? Trail.Place(point, side);
 
     /// <summary>What the body does this step for the assisted player: the careful footwork's, held back
     /// a rope team's spacing behind Pemba, its cowstails off where the player walks away from the

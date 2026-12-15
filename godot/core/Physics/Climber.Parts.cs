@@ -162,9 +162,10 @@ internal sealed class Falling
     private double _lowest;
     private double _speed;
 
-    /// <summary>Where the body was when the step began.</summary>
+    /// <summary>Where the body was when the step began, across the glacier too.</summary>
     private double _startX;
     private double _startY;
+    private double _startSide;
 
     public Falling(Particle body, int step, double top, double lowest, double speed, FromSave? from)
     {
@@ -214,6 +215,17 @@ internal sealed class Falling
 
     public bool OnFace { get; set; }
 
+    /// <summary>
+    /// Off the trail on the glacier's own ground (#338), the fall goes across the glacier as well as
+    /// along it: how far to the right of the trail's middle the body was a sub-step ago, the climber's
+    /// side being where it is now, so the two make its speed across, as a <see cref="Particle"/>'s do
+    /// along. None for a fall on the route's line, which keeps its side.
+    /// </summary>
+    public double? OldSide { get; set; }
+
+    /// <summary>Whether it falls on the glacier's own ground, across it as well as along.</summary>
+    public bool OnGlacier => OldSide is not null;
+
     public static Falling Load(FallingSave save) => new(
         Particle.Load(save.Body),
         save.Step,
@@ -232,6 +244,7 @@ internal sealed class Falling
         Lip = save.Lip,
         Judged = save.Judged ?? 0,
         OnFace = save.OnFace ?? false,
+        OldSide = save.OldSide,
     };
 
     public FallingSave Save() => new(
@@ -250,30 +263,48 @@ internal sealed class Falling
         Lip,
         Pullers.Count == 0 ? null : [.. Pullers],
         Judged > 0 ? Judged : null,
-        OnFace ? true : null);
+        OnFace ? true : null,
+        OldSide);
 
-    public void BeginStep()
+    /// <summary>A step begins, the body <paramref name="side"/> metres to the right of the trail's
+    /// middle.</summary>
+    public void BeginStep(double side)
     {
         _startX = Body.X;
         _startY = Body.Y;
+        _startSide = side;
     }
 
-    /// <summary>Notes the body's height and speed after a sub-step of <paramref name="seconds"/>.</summary>
-    public void Note(double seconds)
+    /// <summary>Notes the body's height and speed after a sub-step of <paramref name="seconds"/>, the
+    /// body <paramref name="side"/> metres to the right of the trail's middle.</summary>
+    public void Note(double seconds, double side)
     {
         _lowest = Math.Min(_lowest, Body.Y);
-        _speed = Math.Max(_speed, Body.Speed(seconds));
+        _speed = Math.Max(_speed, Speed(seconds, side));
     }
 
     /// <summary>Whether the body lies still on the ground: it has moved less than
     /// <paramref name="speed"/> a second for a whole step of <paramref name="step"/> seconds, and is
-    /// slower than that at its end.</summary>
-    public bool Resting(double speed, double step, double substep)
+    /// slower than that at its end, <paramref name="side"/> metres to the right of the trail's middle.</summary>
+    public bool Resting(double speed, double step, double substep, double side)
     {
         var x = Body.X - _startX;
         var y = Body.Y - _startY;
-        var moved = Math.Sqrt(x * x + y * y);
-        return Grounded && moved < speed * step && Body.Speed(substep) < speed;
+        var across = OnGlacier ? side - _startSide : 0;
+        var moved = Math.Sqrt(x * x + y * y + across * across);
+        return Grounded && moved < speed * step && Speed(substep, side) < speed;
+    }
+
+    /// <summary>How fast the body went over the last sub-step of <paramref name="seconds"/>, in m/s:
+    /// across the glacier too, on its own ground.</summary>
+    private double Speed(double seconds, double side)
+    {
+        if (OldSide is not { } old)
+        {
+            return Body.Speed(seconds);
+        }
+        var (x, y, across) = (Body.X - Body.OldX, Body.Y - Body.OldY, side - old);
+        return Math.Sqrt(x * x + y * y + across * across) / seconds;
     }
 
     public Fall Record(bool held, bool looseCrampon) => new(

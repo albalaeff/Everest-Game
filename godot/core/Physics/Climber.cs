@@ -47,7 +47,7 @@ public sealed partial class Climber
     /// <summary>Straight down: TypeScript's <c>DOWN</c>, which C# can't name as <see cref="Down"/> is.</summary>
     private static readonly Point StraightDown = new(0, -1);
 
-    /// <summary>A fall that starts from rest: a slip that puts them down where they stand.</summary>
+    /// <summary>No launch along the ground: a slip on a walk straight across the glacier goes across it alone.</summary>
     private static readonly Point NoLaunch = new(0, 0);
 
     private readonly double _technique;
@@ -617,8 +617,11 @@ public sealed partial class Climber
     /// <summary>The ropes their cowstails are clipped to.</summary>
     public IReadOnlyList<Rope> Ropes => [.. Carabiners.Select(carabiner => carabiner.Rope)];
 
-    /// <summary>How far along the ground they are: their feet, or the ground nearest their body.</summary>
-    public double AlongNow(Slope slope) => slope.Terrain.Nearest(Where(slope)).Along;
+    /// <summary>How far along the ground they are: their feet, or the ground nearest their body; in a
+    /// fall on the glacier's own ground, the route's ground as far up the valley as the body (#338).</summary>
+    public double AlongNow(Slope slope) => _falling is { OnGlacier: true } falling && slope.Glacier is not null
+        ? AlongOver(slope.Terrain, falling.Body.X)
+        : slope.Terrain.Nearest(Where(slope)).Along;
 
     /// <summary>The way along the ground a key takes a climber: 1 on, -1 back, 0 neither.</summary>
     private static int Ways(Direction direction) => direction switch
