@@ -186,6 +186,8 @@ public sealed class FreeFooting : IFreeFooting, IGlacier
         return rise <= Steepest * run;
     }
 
+    bool IGlacier.Free(Point at, double side) => Free(Spot(at, side));
+
     /// <summary>Whether a body stands at a point of the world: no tower or tent in it.</summary>
     public bool Free(Spot at)
     {

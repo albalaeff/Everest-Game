@@ -111,11 +111,15 @@ internal sealed partial class RopeGear : Node3D
         var devices = running
             ? _steps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(view.SecondAt, view.FirstAt))
             : default;
-        // Where the physics has their feet in the world, between its steps as they're drawn.
+        // Where the physics has their feet in the world, between its steps as they're drawn: at their
+        // side of the trail's middle (#338), a falling body as high as the fall has it, across the
+        // glacier too off the trail, and one on the ground on it as it's drawn.
         V3? spot = null;
-        if (running && _spotSteps.At(climb.Solo.Step, climb.Solo.Progress, new Pair<Point?>(new Point(view.X, view.Y), null)).Left is { } point)
+        var spotNow = new Pair<Point?>(new Point(view.X, view.Y), new Point(view.Side, 0));
+        if (running && _spotSteps.At(climb.Solo.Step, climb.Solo.Progress, spotNow) is { Left: { } point } drawn)
         {
-            var place = climb.Trail.Place(point);
+            var side = drawn.Right?.X ?? view.Side;
+            var place = view.Falling ? climb.Trail.Place(point, side) : climb.StandsOver(point, side);
             spot = new V3(place.X, place.Y, place.Z);
         }
         if (spot is { } there && fallGround is not null && frame.Climber is { } who && ClimberFall.Fallen(view))

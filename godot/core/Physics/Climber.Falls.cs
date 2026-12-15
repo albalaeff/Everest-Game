@@ -6,7 +6,7 @@ namespace Everest.Physics;
 // landing that hurts or kills, hanging and climbing back up the rope, and being hauled.
 public sealed partial class Climber
 {
-    public void BeginStep() => _falling?.BeginStep();
+    public void BeginStep() => _falling?.BeginStep(_side);
 
     public void Integrate(Slope slope)
     {
@@ -14,6 +14,13 @@ public sealed partial class Climber
         {
             _falling.Grounded = false;
             _falling.Body.Integrate(slope.Settings.Gravity, slope.SubstepSeconds);
+            if (_falling.OldSide is { } old && slope.Glacier is not null)
+            {
+                // Across the glacier it goes on at its speed: gravity pulls it down, not across (#338).
+                var side = _side;
+                _side += side - old;
+                _falling.OldSide = side;
+            }
         }
     }
 
@@ -36,6 +43,17 @@ public sealed partial class Climber
             {
                 carabiner.Hold(_falling.Body, slope.Settings.Cowstail, Grips(carabiner));
             }
+            if (_falling.OnGlacier && Carabiners.Count > 0)
+            {
+                // Across the glacier, no further from the rope than a cowstail reaches (#338).
+                var reach = slope.Settings.Cowstail;
+                var held = Math.Min(Math.Max(_side, Slope.RopeSide - reach), Slope.RopeSide + reach);
+                if (held != _side)
+                {
+                    _side = held;
+                    _falling.OldSide = held;
+                }
+            }
         }
     }
 
@@ -50,7 +68,11 @@ public sealed partial class Climber
             return;
         }
         var body = falling.Body;
-        var (impact, fromBelow) = body.Landing(slope.Terrain, slope.SubstepSeconds);
+        // Off the trail, on the glacier's own ground, across it as well as along (#338).
+        var glacier = falling.OnGlacier ? slope.Glacier : null;
+        var (impact, fromBelow) = glacier is null
+            ? body.Landing(slope.Terrain, slope.SubstepSeconds)
+            : LandingOnGlacier(slope, glacier, falling);
         if (impact > falling.Impact)
         {
             falling.Impact = impact;
@@ -63,14 +85,14 @@ public sealed partial class Climber
                 _walking = Direction.Stop;
             }
         }
-        if (body.Land(slope.Terrain, slope.FrictionAt(body)))
+        if (glacier is null ? body.Land(slope.Terrain, slope.FrictionAt(body)) : LandOnGlacier(slope, glacier, falling))
         {
             falling.Grounded = true;
         }
     }
 
     /// <summary>After a sub-step, the fall notes how it goes.</summary>
-    public void Note(Slope slope) => _falling?.Note(slope.SubstepSeconds);
+    public void Note(Slope slope) => _falling?.Note(slope.SubstepSeconds, _side);
 
     /// <summary>After they or the ropes move, the carabiners that run slide after them.</summary>
     public void Slide(Slope slope)
@@ -90,12 +112,11 @@ public sealed partial class Climber
     {
         var falling = _falling;
         var step = SimulationClock.StepSeconds;
-        if (falling?.Resting(Slope.RestSpeed, step, slope.SubstepSeconds) == true)
+        if (falling?.Resting(Slope.RestSpeed, step, slope.SubstepSeconds, _side) == true)
         {
-            var along = slope.Terrain.Nearest(falling.Body).Along;
-            if (StandsAt(along, slope))
+            if (StandsWhereItLies(falling, slope))
             {
-                Stand(falling, along);
+                Stand(falling, AlongNow(slope));
             }
         }
     }
@@ -313,8 +334,14 @@ public sealed partial class Climber
         {
             return true;
         }
-        return !StandsAt(slope.Terrain.Nearest(falling.Body).Along, slope);
+        return !StandsWhereItLies(falling, slope);
     }
+
+    /// <summary>Whether a climber whose fall has come to rest stands where it left them: on the
+    /// glacier's own ground off the trail, anywhere (#338); on the route's line, where it lets them
+    /// (<see cref="StandsAt"/>).</summary>
+    private bool StandsWhereItLies(Falling falling, Slope slope) =>
+        (falling.OnGlacier && slope.Glacier is not null && !OnTrail) || StandsAt(AlongNow(slope), slope);
 
     /// <summary>Hanging on their rope, a key that points up climbs them back up it toward where they
     /// slipped, at the climb's speed, on the jumar: with the first cowstail on the rope and a jumar
@@ -470,22 +497,31 @@ public sealed partial class Climber
         var reached = y >= 0 && Math.Sqrt(x * x + y * y) <= axeReach;
         if (reached && body.Speed(slope.SubstepSeconds) <= arrestSpeed)
         {
-            Stand(falling, slope.Terrain.Nearest(body).Along);
+            Stand(falling, AlongNow(slope));
         }
     }
 
     /// <summary>Off their feet from where they stand, going <paramref name="ahead"/> at
     /// <paramref name="speed"/>: off a ladder, past it, from the rung <paramref name="on"/> it they
-    /// stood on, or from the ground; in the air if their feet weren't on it.</summary>
-    private void Fall(Slope slope, Point ahead, double speed, int step, FromSave? on = null)
+    /// stood on, or from the ground; in the air if their feet weren't on it. Off the trail on the
+    /// glacier's own ground, from where they stand on it, and across it too, at
+    /// <paramref name="across"/>'s share of their speed, the rest of it along (#338).</summary>
+    private void Fall(Slope slope, Point ahead, double speed, int step, FromSave? on = null, double across = 0)
     {
         var foot = Where(slope);
         var seconds = slope.SubstepSeconds;
+        var onGlacier = FallsOnGlacier(slope);
+        var along = 1.0;
+        if (onGlacier)
+        {
+            foot = new Point(foot.X, GroundUnder(slope, slope.Glacier!, foot.X, _side));
+            along = Math.Sqrt(Math.Max(0, 1 - across * across));
+        }
         var body = new Particle(
             foot.X,
             foot.Y,
-            foot.X - ahead.X * speed * seconds,
-            foot.Y - ahead.Y * speed * seconds);
+            foot.X - ahead.X * speed * along * seconds,
+            foot.Y - ahead.Y * speed * along * seconds);
         var from = on
             ?? (_onLadder is null
                 ? new FromSave(null, 0, _along)
@@ -494,7 +530,10 @@ public sealed partial class Climber
         _onIce = null;
         _lowering = null;
         _towardViewer = false;
-        _falling = new Falling(body, step, foot.Y, foot.Y, speed, from);
+        _falling = new Falling(body, step, foot.Y, foot.Y, speed, from)
+        {
+            OldSide = onGlacier ? _side - across * speed * seconds : null,
+        };
     }
 
     /// <summary>Where a climber who slipped at <paramref name="along"/> gets back on their feet:

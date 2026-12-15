@@ -239,6 +239,8 @@ public sealed record LoweringSave(double At);
 /// <param name="Judged">The hardest landing judged for what it injured so far (#241): missing from
 /// the saves of falls before it, and where none was judged.</param>
 /// <param name="OnFace">Whether the hardest was onto a face of ice (#241): missing where not.</param>
+/// <param name="OldSide">Off the trail on the glacier's own ground, where across it the body was a
+/// sub-step before (#338): missing for a fall on the route's line, and from the saves before it.</param>
 public sealed record FallingSave(
     int Step,
     double Top,
@@ -255,7 +257,8 @@ public sealed record FallingSave(
     double? Lip = null,
     IReadOnlyList<string>? Pullers = null,
     double? Judged = null,
-    bool? OnFace = null);
+    bool? OnFace = null,
+    double? OldSide = null);
 
 /// <summary>A casualty being lifted onto a rescuer's back, or set down off it: by whom, and the
 /// seconds of it so far.</summary>

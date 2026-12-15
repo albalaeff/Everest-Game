@@ -23,4 +23,8 @@ public interface IGlacier
     /// <paramref name="side"/> metres to the right of the trail's middle, is clear: the physics looks
     /// <see cref="Slope.GlacierAhead"/> on, off the trail.</summary>
     bool ClearAlong(Point from, Point to, double side);
+
+    /// <summary>Whether a body stands, or falls, <paramref name="side"/> metres to the right of the
+    /// trail's middle at <paramref name="at"/> of the route's line: no tower of ice or tent there.</summary>
+    bool Free(Point at, double side);
 }
