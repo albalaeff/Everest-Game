@@ -285,6 +285,18 @@ kept 14 days.
   `sky_turn`, so the sky turning costs nothing more. `tests/Sky/` checks the positions against
   astropy's (`tools/sky_reference.py`): stars within 0.012°, the Sun, Moon and planets within 0.07°.
   `EVEREST_LOOK` tries looks: `stars=<times>`, `milky_way=<times>`, `faintest=<magnitudes more>`.
+- **The light comes from the real sun and Moon** (#527, `src/Core/Sky/RealLight.cs`): the light
+  table's colours, sky and exposure are read where its own sun is as high as the real one, on the
+  same side of noon, and the light shines from where the real sun is (rising at 05:33 in the
+  east-north-east on 20 April, due south and 74° up at noon), not the table's sun, which rose up
+  the valley at 06:00. At night it's the real Moon's, the table's moonlight times its share by
+  phase and height (`MoonShare`: a quarter Moon about a third, a thin crescent a few hundredths,
+  none once it's set), and the exposure opens as the eyes adapt, up to twice on a moonless night.
+  `Daylight.Light` is the light as drawn; `EVEREST_LOOK` `real_light=0` brings back the table's own.
+  A full Moon high up dims the stars to about magnitude 4.5 and hides the Milky Way, and the air
+  glows round it. Dark nights no longer step in bands: the Mobile renderer's screen buffer keeps ten
+  bits a channel, which the night's exposure opens up to four times, so `use_debanding` is on for the
+  scene and the sky shader adds its own half-step grain.
 - **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
   hour as today's game works them out (`src/Core/IcefallWind.cs`, `SnowLook.cs`, from the knowledge
   base): graupel or snowflakes falling round the eye in two nested boxes of grains and a third of

@@ -79,6 +79,11 @@ uniform vec4 moon_way = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec4 moon_sun = vec4(0.0);
 uniform float moon_most = 1.0;
 uniform float moon_earth = 0.0;
+// 1 when the scene's light is the Moon's (sun_light, from sun_direction): the air round it glows.
+uniform float moon_glow = 0.0;
+
+// One step of the Mobile renderer's screen buffer: ten bits a channel over a range of two.
+const float BUFFER_STEP = 2.0 / 1023.0;
 
 // As StarCells.cs has them.
 const int STAR_SIDE = 48;
@@ -253,6 +258,8 @@ vec3 visible(vec3 eye, float up, float above, float cosine, float towards, float
 	// The glow round the sun and its disc, half a degree across.
 	vec3 glow = sun_light * (pow(towards, 12.0) * 0.08 + pow(towards, 200.0) * 0.5) * disc * step(-0.02, up);
 	vec3 sun_disc = sun_light * smoothstep(0.999955, 0.999968, towards) * 40.0 * disc;
+	// The Moon's glow, when the light's its: as the sun's, from as much light as it gives.
+	glow += sun_light * (pow(towards, 12.0) * 0.08 + pow(towards, 200.0) * 0.5) * moon_glow * step(-0.02, up);
 	colour += glow + sun_disc;
 	float hidden = 0.0;
 	if (wisps > 0.001 && up > 0.0) {
@@ -360,6 +367,12 @@ void sky() {
 		dx.x = abs(plain.x) < abs(turned.x) ? plain.x : turned.x;
 		dy.x = abs(plain.y) < abs(turned.y) ? plain.y : turned.y;
 		colour = visible(eye, up, above, cosine, towards, below, wash, pixel, vec4(dx, dy));
+		// The screen's buffer keeps ten bits a channel (twice the range of one), and the night's
+		// exposure opens it four times over: a dark sky's gradients, the Moon's glow most, would
+		// step in rings. Half a step's noise either way, a different one each channel, turns the
+		// steps into a fine grain, as the scene's own shaders do with use_debanding.
+		vec3 grain = fract(vec3(dot(vec2(171.0, 231.0), FRAGCOORD.xy)) / vec3(103.0, 71.0, 97.0)) - 0.5;
+		colour = max(colour + grain * BUFFER_STEP, vec3(0.0));
 	}
 	COLOR = colour;
 }

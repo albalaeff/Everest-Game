@@ -30,6 +30,7 @@ project/assembly_name="Everest"
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 rendering_device/driver.windows="vulkan"
+anti_aliasing/quality/use_debanding=true
 textures/vram_compression/import_etc2_astc=false
 textures/vram_compression/import_s3tc_bptc=true
 lights_and_shadows/directional_shadow/size=4096
