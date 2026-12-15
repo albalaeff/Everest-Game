@@ -23,6 +23,9 @@ namespace Everest.World;
 /// comes and goes, read from the same cloud the sky shader draws. Until the game's own weather
 /// comes over (#399), EVEREST_WEATHER picks it (clear, cloud, snow, wind or storm; clear when it
 /// isn't set), and keys 1 to 5 change it in the walk.
+///
+/// Behind it all the real sky (#525, <see cref="Heavens"/>): the stars, the Milky Way, the planets
+/// and the Moon where they are over Base Camp at the climb's <see cref="Date"/> and hour.
 /// </summary>
 public sealed partial class Daylight : Node3D
 {
@@ -72,6 +75,13 @@ public sealed partial class Daylight : Node3D
 
     public double Hour { get; private set; }
 
+    /// <summary>The mountain's date, for the night sky (<see cref="Heavens"/>): the Icefall's, 20 April
+    /// 2026, until the climb sets its own day; the sky changes with it at the next <see cref="SetHour"/>.</summary>
+    public DateOnly Date { get; set; } = new(2026, 4, 20);
+
+    /// <summary>The real sky behind the day's light (#525): the stars, the Milky Way, the planets and the Moon.</summary>
+    public Heavens Heavens { get; private set; } = null!;
+
     /// <summary>True when it's dark enough for the headlamp.</summary>
     public bool Dark { get; private set; }
 
@@ -112,6 +122,7 @@ public sealed partial class Daylight : Node3D
         image.GenerateMipmaps();
         _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
         _sky.SetShaderParameter("cloud_noise", ImageTexture.CreateFromImage(image));
+        Heavens = new Heavens(_sky, table);
         Air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -286,7 +297,8 @@ public sealed partial class Daylight : Node3D
         _sky.SetShaderParameter("bounce", Vector(_light.Bounce));
         _sky.SetShaderParameter("sky_light", Vector(_light.Sky));
         _sky.SetShaderParameter("disc", (float)light.Disc);
-        _sky.SetShaderParameter("stars", (float)light.Stars);
+        // The stars come out by the height of the sun the sky's colours follow.
+        Heavens.Show(Date, Hour, Height(light.Sun), light.Zenith);
         // The sun's light as the scene has it: Godot takes a light's colour as sRGB.
         _sky.SetShaderParameter("sun_light", Linear(Sun.LightColor) * _sunEnergy);
         _sky.SetShaderParameter("sun_share", (float)_light.SunShare);
@@ -376,6 +388,10 @@ public sealed partial class Daylight : Node3D
         GD.PushWarning($"EVEREST_WEATHER: no weather is called {name} (clear, cloud, snow, wind or storm); clear it is");
         return HazardWeather.Clear;
     }
+
+    /// <summary>How high a way points, in degrees over the horizon.</summary>
+    private static double Height(double[] way) =>
+        Math.Asin(Math.Clamp(way[1] / Math.Sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]), -1, 1)) * 180 / Math.PI;
 
     private static Vector3 Linear(Color colour)
     {

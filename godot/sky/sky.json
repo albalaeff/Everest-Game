@@ -1,0 +1,18 @@
+{
+ "note": "The real night sky's stars and Milky Way, made by godot/tools/make_sky.py from the Hipparcos Main Catalogue, the Yale Bright Star Catalogue and NASA's Deep Star Maps 2020: sources and credits in CREDITS.md.",
+ "stars": {
+  "file": "stars.bin",
+  "count": 25729,
+  "faintest": 7.5,
+  "epoch": 2026.3,
+  "frame": "ICRS",
+  "record": "x, y, z, V, B-V: little-endian float32, zlib-compressed, brightest first"
+ },
+ "milkyWay": {
+  "file": "milky-way.jpg",
+  "frame": "ICRS, plate carree: right ascension 0 h at the left edge growing to the right, declination +90 at the top",
+  "one": 19.17320621434113,
+  "oneNote": "the V magnitude a square arcsecond of a texel whose linear value is 1.0",
+  "brightest": 19.9
+ }
+}

@@ -271,6 +271,20 @@ kept 14 days.
   drift and the deck's height reach the shader through global uniforms, so the sky's light, which
   Godot works out again whenever the sky's material changes, is worked out only when the hour or
   the weather does.
+- **The night sky is the real one** (#525, `src/Core/Sky/`, `src/World/Heavens.cs`): the
+  stars of the Hipparcos catalogue to magnitude 7, the naked eye's limit on a dark night up here,
+  and the Milky Way's glow from NASA's map of its faint stars (`sky/`, made by
+  `tools/make_sky.py`, credited in `sky/CREDITS.md`), where they stand over Base Camp at the climb's
+  date and hour, turning with its clock, the Pole Star over the real north (`SkyCompass` turns the
+  sky as the peaks are turned); the planets and the Moon at its phase where they are that night
+  (`SolarSystem`, Schlyter's elements, Mallama and Hilton's magnitudes). Each star is a point as
+  bright as it is against the night's sky (`StarLight`), dimmed and reddened low down, the brightest
+  a little bigger, the faint ones white as the eye sees them; they come out through twilight by the
+  sun's height, the brightest first. The shader finds a pixel's stars by its cell of the sky
+  (`StarCells`) and turns the world's ways into the stars' frame with one global uniform,
+  `sky_turn`, so the sky turning costs nothing more. `tests/Sky/` checks the positions against
+  astropy's (`tools/sky_reference.py`): stars within 0.012°, the Sun, Moon and planets within 0.07°.
+  `EVEREST_LOOK` tries looks: `stars=<times>`, `milky_way=<times>`, `faintest=<magnitudes more>`.
 - **The snow in the air** (#407, `src/Weather/Snowfall.cs`), by the weather and the wind of the
   hour as today's game works them out (`src/Core/IcefallWind.cs`, `SnowLook.cs`, from the knowledge
   base): graupel or snowflakes falling round the eye in two nested boxes of grains and a third of

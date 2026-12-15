@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Everest.Agents;
 using Everest.Content;
 using Everest.Core.Camps;
@@ -444,6 +445,8 @@ public sealed partial class Climb : Node
     /// <summary>The sky and the headlamp by the mountain's clock.</summary>
     private void Light()
     {
+        // The night sky's date, whatever sets the hour: the climb's day by its clock.
+        _daylight.Date = DateOnly.ParseExact(Rules.Clock.Start.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays((int)Rules.Clock.Day);
         if (!Running)
         {
             return;

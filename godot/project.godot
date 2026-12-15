@@ -58,3 +58,7 @@ sky_wisps={
 "type": "vec4",
 "value": Vector4(4500, 9000, 0, 0)
 }
+sky_turn={
+"type": "mat3",
+"value": Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
+}
