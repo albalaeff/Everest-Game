@@ -1,3 +1,4 @@
+using Everest.Core.Level;
 using Everest.Physics;
 
 namespace Everest.Core.Climb;
@@ -14,6 +15,10 @@ public interface IFreeFooting
     /// <paramref name="side"/> at <paramref name="at"/> goes before something's in the way, within
     /// <paramref name="horizon"/> metres.</summary>
     double Reach(Point at, double side, int way, double horizon);
+
+    /// <summary>Where a climber the physics has at <paramref name="at"/>, <paramref name="side"/>
+    /// metres to the right of the trail's middle, stands in the world: on the ground as it's drawn.</summary>
+    Spot Spot(Point at, double side);
 }
 
 /// <summary>
@@ -31,6 +36,9 @@ public sealed class PlayerFooting(SlopePhysics slope, string player) : IFooting
 
     /// <summary>The level is built: from now on the glacier's ground is theirs.</summary>
     public void Ready(IFreeFooting free) => _free = free;
+
+    /// <summary>The glacier's ground off the trail, once the level has handed it in.</summary>
+    public IFreeFooting? Free => _free;
 
     /// <summary>How far to the right of the trail's middle the player stands, in metres: the physics'.</summary>
     public double Side => slope.Climber(player).Side;

@@ -82,6 +82,9 @@ public sealed class OnRoute
     /// <summary>How the body moves now.</summary>
     public GaitMode Mode { get; private set; } = GaitMode.Ground;
 
+    /// <summary>The body's walk on the ground along the line.</summary>
+    public Walking Walking => _walking;
+
     /// <summary>The way the body faces, a yaw (0 up the valley, −z).</summary>
     public double Heading { get; private set; }
 

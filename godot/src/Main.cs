@@ -57,6 +57,10 @@ public partial class Main : Node3D
         // unless it's put somewhere at once.
         var awaitBegin = !options.Benchmark && options.Along is null && options.Hour is null;
         climb.Build(daylight, running: !options.Benchmark, saves: options.Benchmark ? null : Saves, options.Assisted, awaitBegin);
+        // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
+        // steep for the feet and the valley's walls (free movement, #338).
+        var icefall = level.Icefall;
+        climb.Footing.Ready(new FreeFooting(icefall.Trail, icefall.Ground.Drawn, icefall.Seracs, icefall.Pitch.Pads));
         GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
         GetNode<Hazards.Hazards>("Hazards").Build(level, climb);
         var walker = new Walker { Name = "Walker" };

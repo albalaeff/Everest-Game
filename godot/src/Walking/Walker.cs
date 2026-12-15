@@ -24,6 +24,11 @@ public sealed partial class Walker : Node3D
     private double _pressedTo;
     private double _pembaTo;
     private bool _held;
+    /// <summary>The climbers, whose own walk puts the player's boots off the trail (#338), and how far
+    /// along the player's track off it their prints are pressed: none while they're on the route's line.</summary>
+    private Climbers.Climbers? _climbers;
+    private bool _climbersSought;
+    private double? _pressedOnTrack;
 
     public Camera3D Camera { get; } = new() { Fov = 70, Near = 0.03f, Far = 40000 };
 
@@ -89,6 +94,7 @@ public sealed partial class Walker : Node3D
         Footfalls.Tread(_prints, _route);
         _pressedTo = 0;
         _pembaTo = 0;
+        _pressedOnTrack = null;
         Arrive();
     }
 
@@ -154,11 +160,31 @@ public sealed partial class Walker : Node3D
 
     private void Press()
     {
-        foreach (var step in Footfalls.Walk(_route, _pressedTo + 1e-6, Distance, Footfalls.Gait.Player))
+        if (OwnPath is { Off: true } path)
         {
-            _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
+            // Off the trail's middle, where their own walk puts their boots (#338): their track measures
+            // the route's line as the route does as far as they left it.
+            var from = _pressedOnTrack ?? _pressedTo;
+            foreach (var step in path.Steps(from + 1e-6, path.OnTrack))
+            {
+                _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
+            }
+            _pressedOnTrack = Math.Max(from, path.OnTrack);
         }
-        _pressedTo = Math.Max(_pressedTo, Distance);
+        else
+        {
+            if (_pressedOnTrack is not null)
+            {
+                // Back on the route's walk: its prints from here on.
+                _pressedOnTrack = null;
+                _pressedTo = Math.Max(_pressedTo, Distance);
+            }
+            foreach (var step in Footfalls.Walk(_route, _pressedTo + 1e-6, Distance, Footfalls.Gait.Player))
+            {
+                _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
+            }
+            _pressedTo = Math.Max(_pressedTo, Distance);
+        }
         // Pemba's prints where the climb has him; a few metres ahead of the eyes where none runs.
         var pemba = Math.Min(Climbing && _climb.Sherpa is { } sherpa
             ? _route.DistanceAt(_climb.AlongOf(sherpa))
@@ -170,11 +196,31 @@ public sealed partial class Walker : Node3D
         _pembaTo = Math.Max(_pembaTo, pemba);
     }
 
+    /// <summary>The player's own walk, as the climbers draw it: none with no climbers.</summary>
+    private Core.Climbers.Footpath? OwnPath
+    {
+        get
+        {
+            if (!_climbersSought)
+            {
+                _climbersSought = true;
+                _climbers = GetNodeOrNull<Climbers.Climbers>("../Climbers");
+            }
+            return Climbing ? _climbers?.OwnPath : null;
+        }
+    }
+
     private void Place()
     {
         var at = _route.At(Distance);
         var heading = at.Heading;
         var eye = new Vector3((float)at.X, (float)(at.Y + Eyes), (float)at.Z);
+        if (Climbing && _climb.Drawn is { } drawn && Math.Abs(drawn.Side) > Core.Climbers.Footpath.Aside)
+        {
+            // Across the glacier, on its ground as it's drawn there (#338).
+            var spot = _climb.Stands(drawn.Along, drawn.Side);
+            eye = new Vector3((float)spot.X, (float)(spot.Y + Eyes), (float)spot.Z);
+        }
         if (Math.Abs(_route.Steepness(Distance)) > 0.8)
         {
             // Up a ladder on a wall: the eyes stand off it, a little lower than walking.

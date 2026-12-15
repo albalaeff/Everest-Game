@@ -76,6 +76,11 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
     /// a look a hair off the route walks along it.</summary>
     private const double Shares = 16;
     private const double Least = 0.1;
+    /// <summary>Assisted, the least share across that walks across: the sine of how far, about 20°, the
+    /// look may turn off the route with W still walking along it alone, so the body keeps to the route
+    /// round its bends while they look roughly along it, and walks off it where they look well away
+    /// from it or press A or D (#338).</summary>
+    public const double KeptOn = 0.34;
     /// <summary>How much further the way across is clear, in metres, before it's sent again; any
     /// nearer, it is at once.</summary>
     private const double Further = 1;
@@ -88,6 +93,36 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
     /// <summary>The walk across last sent: its share, and how far it goes.</summary>
     private double _sentShare;
     private double _sentTo;
+
+    /// <summary>Whether the sink sends the walk along the route itself: false where the body's own
+    /// footwork walks it (the assisted climb, #338), which reads <see cref="Going"/> instead.</summary>
+    public bool WalksAlong { get; set; } = true;
+
+    /// <summary>Whether the push keeps to the route while the look is roughly along it
+    /// (<see cref="KeptOn"/>): the assisted climb's.</summary>
+    public bool Keeps { get; set; }
+
+    /// <summary>The way along the route the push held walks the climber this frame, on their feet on the
+    /// ground: 1 up it, −1 down it, 0 not along it (standing, walking straight across, or held where
+    /// something's in the way along it); on a ladder, a face or the rope, nought: the way they came
+    /// onto it is theirs.</summary>
+    public int Going { get; private set; }
+
+    /// <summary>Whether the climber stands for now, the push kept but walking them nowhere: assisted,
+    /// while their hands take their cowstails off the rope (#338).</summary>
+    public bool Waits { get; set; }
+
+    /// <summary>The share of the push held that goes across the glacier, whether or not it walks them
+    /// there this frame (<see cref="Waits"/>): nought where it goes along the route alone.</summary>
+    public double Aside { get; private set; }
+
+    /// <summary>The push held, as the assisted climb reads its keys: <paramref name="forward"/> 1 or −1
+    /// (W or S) and <paramref name="strafe"/> 1 to the right or −1 to the left (D or A), nought for none.</summary>
+    public void Push(int forward, int strafe)
+    {
+        _forward = Math.Sign(forward);
+        _strafe = Math.Sign(strafe);
+    }
 
     public void Send(GameAction action)
     {
@@ -126,8 +161,14 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
     /// ground the climber has come to has it, each sent if it isn't the one sent last.</summary>
     public void Update()
     {
-        var (direction, share) = Split();
-        if (direction != _sent)
+        var (direction, way, share) = Split();
+        Aside = share;
+        if (Waits)
+        {
+            (direction, way, share) = (Direction.Stop, 0, 0);
+        }
+        Going = direction == Direction.Stop ? 0 : way;
+        if (WalksAlong && direction != _sent)
         {
             _sent = direction;
             next(new Walk(climber, direction));
@@ -161,17 +202,17 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
     }
 
     /// <summary>The push held, split into the walk along the route and the share of it across.</summary>
-    private (Direction Direction, double Share) Split()
+    private (Direction Direction, int Way, double Share) Split()
     {
         var footing = view.Footing;
         if (_forward == 0 && _strafe == 0)
         {
-            return (Direction.Stop, 0);
+            return (Direction.Stop, 0, 0);
         }
         if (footing.OnLine)
         {
             // On a ladder, a face or the rope: forward is up it, back down, as the route goes.
-            return (_forward == 0 ? Direction.Stop : steering.Way(climber, _forward > 0, view.Way), 0);
+            return (_forward == 0 ? Direction.Stop : steering.Way(climber, _forward > 0, view.Way), 0, 0);
         }
         // The way the push goes, as a yaw: the look's, turned to the right by a push to the right.
         var going = view.LookYaw - Math.Atan2(_strafe, _forward);
@@ -179,7 +220,7 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
         var right = Share(-Math.Sin(going - view.Heading));
         if (Math.Abs(along) < Along)
         {
-            return (Direction.Stop, Math.Sign(right));
+            return (Direction.Stop, 0, Math.Sign(right));
         }
         var way = along > 0 ? 1 : -1;
         var walk = steering.Way(climber, true, way);
@@ -187,11 +228,12 @@ public sealed class FirstPersonSink(Action<GameAction> next, ISteering steering,
         if ((footing.OffTrail && !level) || !footing.ClearAlong(way))
         {
             // Something's in the way along the route: they slide along it, across.
-            return (Direction.Stop, right);
+            return (Direction.Stop, 0, right);
         }
-        return (walk, right);
+        return (walk, way, right);
     }
 
-    /// <summary>A share of the walk across, in its steps: none for a hair's.</summary>
-    private static double Share(double right) => Math.Abs(right) < Least ? 0 : JsMath.Round(right * Shares) / Shares;
+    /// <summary>A share of the walk across, in its steps: none for a hair's, or assisted, for a look
+    /// roughly along the route.</summary>
+    private double Share(double right) => Math.Abs(right) < (Keeps ? KeptOn : Least) ? 0 : JsMath.Round(right * Shares) / Shares;
 }
