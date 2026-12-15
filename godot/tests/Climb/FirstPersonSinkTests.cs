@@ -262,4 +262,95 @@ public class FirstPersonSinkTests
         rig.First.Send(others);
         Assert.Equal([clip, others], rig.Heard);
     }
+    [Fact]
+    public void AssistedItWalksThemAcrossTheGlacierAndLeavesTheWalkAlongToTheirFootworkTheWayItGoes()
+    {
+        // The assisted climb (#338): the body's footwork walks along the route, the sink only across.
+        var rig = new Rig();
+        rig.First.WalksAlong = false;
+        rig.First.Push(1, 0);
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        rig.First.Push(-1, 0);
+        rig.First.Update();
+        Assert.Equal(-1, rig.First.Going);
+        // Looking a quarter of a turn to the left of the route and pushing on: straight across.
+        rig.View.LookYaw = Math.PI / 2;
+        rig.First.Push(1, 0);
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        // A push to the right looking up the route: across it, to the right.
+        rig.View.LookYaw = 0;
+        rig.First.Push(0, 1);
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        // On, and to the right, half and half: along it and across it.
+        rig.First.Push(1, 1);
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        rig.First.Push(0, 0);
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        Assert.Empty(rig.Walks);
+        Assert.Equal([(-1, -4), (1, 4), (0.6875, 4), (0, 0)], rig.Acrosses);
+    }
+
+    [Fact]
+    public void AssistedItKeepsThemToTheRouteWhileTheyLookRoughlyAlongIt()
+    {
+        var rig = new Rig();
+        rig.First.WalksAlong = false;
+        rig.First.Keeps = true;
+        // Looking a little off the route, round a bend: along it alone.
+        rig.View.LookYaw = Math.Asin(FirstPersonSink.KeptOn) - 0.01;
+        rig.First.Push(1, 0);
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        Assert.Equal(0, rig.First.Aside);
+        // Further off: across it too, as far as they look.
+        rig.View.LookYaw = Math.Asin(FirstPersonSink.KeptOn) + 0.02;
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        Assert.Equal(-0.375, rig.First.Aside);
+        // By hand, a look a hair off walks across.
+        rig.First.Keeps = false;
+        rig.View.LookYaw = 0.15;
+        rig.First.Update();
+        Assert.Equal(-0.125, rig.First.Aside);
+    }
+
+    [Fact]
+    public void WaitingItKeepsThePushButWalksThemNowhereTillTheWaitIsOver()
+    {
+        // The assisted body standing to take its cowstails off the rope (#338).
+        var rig = new Rig();
+        rig.First.WalksAlong = false;
+        rig.First.Push(1, 1);
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        rig.First.Waits = true;
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        Assert.Equal(0.6875, rig.First.Aside);
+        rig.First.Waits = false;
+        rig.First.Update();
+        Assert.Equal(1, rig.First.Going);
+        Assert.Equal([(0.6875, 4), (0, 0), (0.6875, 4)], rig.Acrosses);
+    }
+
+    [Fact]
+    public void AssistedItWalksThemNowhereAlongTheRouteWhereSomethingsInTheWayNorOnALine()
+    {
+        var rig = new Rig();
+        rig.First.WalksAlong = false;
+        rig.Footing.Clear = false;
+        rig.First.Push(1, 0);
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        rig.Footing.Clear = true;
+        rig.Footing.OnLine = true;
+        rig.First.Update();
+        Assert.Equal(0, rig.First.Going);
+        Assert.Empty(rig.Walks);
+    }
 }

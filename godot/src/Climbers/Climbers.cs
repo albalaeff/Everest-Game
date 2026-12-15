@@ -75,6 +75,14 @@ public sealed partial class Climbers : Node3D
     private Leading _leading = null!;
     private OnRoute _pembaOn = null!;
     private OnRoute _ownOn = null!;
+    /// <summary>Each one's walk wherever they go on the glacier, the route's or a track of their own off
+    /// the trail's middle (free movement, #338).</summary>
+    private Footpath _pembaPath = null!;
+    private Footpath _ownPath = null!;
+    /// <summary>How far to the right of the trail's middle the core had Pemba after the step before the
+    /// last one and after the last: he's drawn between them.</summary>
+    private double _sherpaSideFrom;
+    private double _sherpaSideTo;
     private ClimberKit _kit = null!;
     private Task<(Built Near, Built Far, Built Own, Built OwnCaster, OwnHands Hands)>? _sculpting;
     private Face? _pembaFace;
@@ -96,6 +104,7 @@ public sealed partial class Climbers : Node3D
     private double _pressed;
     private double _playerWas = double.NaN;
     private double _playerPace;
+    private double _pembaPace;
     private double _ownTurn;
     private Vector3 _eyesOff;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
@@ -107,6 +116,10 @@ public sealed partial class Climbers : Node3D
     /// <summary>What the figures are made from, for the nodes that draw what they hold (the ice tools'
     /// gloves, #456): none until it's loaded, or with the climbers left out.</summary>
     internal ClimberKit? Kit => _kit;
+
+    /// <summary>The player's own walk, the route's or their track off the trail's middle (#338), for the
+    /// walker to press their prints where it puts their boots: none with the climbers left out.</summary>
+    public Footpath? OwnPath => IsProcessing() ? _ownPath : null;
 
     public override void _Ready()
     {
@@ -123,6 +136,8 @@ public sealed partial class Climbers : Node3D
         _leading = new Leading(_pembaSteps, _route.Length);
         _pembaOn = new OnRoute(_route, _pembaSteps);
         _ownOn = new OnRoute(_route, _ownSteps);
+        _pembaPath = new Footpath(_route, _pembaOn, Footfalls.Gait.Pemba, 0.03, Stands);
+        _ownPath = new Footpath(_route, _ownOn, Footfalls.Gait.Player, 0.03, Stands);
         var started = Time.GetTicksMsec();
         _kit = ClimberKit.Load();
         var head = ClimberKit.Head(HeadModel.Pemba);
@@ -219,8 +234,25 @@ public sealed partial class Climbers : Node3D
         var share = Smooth(_holding);
         // Holding, he faces the ladder, turned round to his right if he crossed it up the route.
         var turn = _leading.Turn * (1 - share) + (_hold.Way > 0 ? -Math.PI : 0) * share;
-        var (root, stance) = _pembaOn.Next(_leading.Distance, _leading.Pace, turn, _leading.Settled, seconds);
-        var grips = Grips(_pembaOn);
+        // Across the glacier where the core has him (#338): off the trail's middle he walks a track of
+        // his own, at the pace he goes on it.
+        var (side, onLine) = _climb is { Running: true, Sherpa: { } his } running ? (SherpaSide(running), OnLine(running, his)) : (0, false);
+        var walked = _pembaPath.Walked;
+        _pembaPath.Follow(_leading.Distance, _route.At(_leading.Distance).Along, side, onLine, seconds);
+        var (pace, settled) = (_leading.Pace, _leading.Settled);
+        if (_pembaPath.Off)
+        {
+            var going = seconds > 0 && !_pembaPath.Jumped ? (_pembaPath.Walked - walked) / seconds : 0;
+            _pembaPace += (Math.Min(going / Walker.Pace, 1) - _pembaPace) * Math.Min(seconds * 6, 1);
+            pace = _pembaPace < 0.02 ? 0 : _pembaPace;
+            settled = 1 - Smooth(pace / 0.3);
+        }
+        else
+        {
+            _pembaPace = pace;
+        }
+        var (root, stance) = _pembaPath.Pose(pace, turn, settled, seconds);
+        var grips = Grips(_pembaPath.Mode);
         var look = _leading.Look;
         if (share > 0)
         {
@@ -239,7 +271,7 @@ public sealed partial class Climbers : Node3D
         }
         var pose = _pemba!.Pose;
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
-        var frame = new FigureFrame(FigureOf.Pemba, _climb is { Running: true } ? _climb.Sherpa : null, seconds, _pembaOn.Mode, pose, stance, grips);
+        var frame = new FigureFrame(FigureOf.Pemba, _climb is { Running: true } ? _climb.Sherpa : null, seconds, _pembaPath.Mode, pose, stance, grips);
         FigureHooks.Posing(_hooks, frame);
         pose.Pose(frame.Stance, seconds, grips: frame.Grips, look: frame.Look ?? look);
         FigureHooks.Posed(_hooks, frame);
@@ -283,10 +315,17 @@ public sealed partial class Climbers : Node3D
         var walker = _walker!;
         var camera = walker.Camera;
         var pose = _own!.Pose;
-        // How fast they go, smoothed over a few frames, as a share of a walk.
-        var moved = double.IsNaN(_playerWas) || seconds <= 0 ? 0 : Math.Abs(player - _playerWas) / seconds;
-        var jumped = !double.IsNaN(_playerWas) && Math.Abs(player - _playerWas) > 2;
-        _playerWas = player;
+        // Where they stand across the glacier, as the climb draws them between its steps (#338): off the
+        // trail's middle they walk a track of their own.
+        var drawn = _climb is { Running: true } climbing ? climbing.Drawn : default;
+        var onLine = _climb is { Running: true } && _climb.Footing.OnLine;
+        _ownPath.Follow(player, _climb is { Running: true } ? drawn.Along : _route.At(player).Along, drawn.Side, onLine, seconds);
+        // How fast they go, smoothed over a few frames, as a share of a walk: how far they walked,
+        // along the route or across the glacier.
+        var walked = _ownPath.Walked;
+        var moved = double.IsNaN(_playerWas) || seconds <= 0 ? 0 : Math.Abs(walked - _playerWas) / seconds;
+        var jumped = !double.IsNaN(_playerWas) && _ownPath.Jumped;
+        _playerWas = walked;
         _playerPace += (Math.Min(jumped ? 0 : moved / Walker.Pace, 1) - _playerPace) * Math.Min(seconds * 6, 1);
         var pace = _playerPace < 0.02 ? 0 : _playerPace;
         var settled = 1 - Smooth(pace / 0.3);
@@ -294,7 +333,7 @@ public sealed partial class Climbers : Node3D
         var ahead = -camera.GlobalBasis.Z;
         var lookYaw = Math.Atan2(-ahead.X, -ahead.Z);
         var lookPitch = Math.Asin(Math.Clamp(ahead.Y, -1, 1));
-        var line = _ownSteps.Heading(player);
+        var line = _ownPath.LineHeading;
         var wanted = Wrap(lookYaw - line);
         if (walker.Still || jumped)
         {
@@ -313,9 +352,9 @@ public sealed partial class Climbers : Node3D
             var most = WalkingTurn + settled * Math.PI;
             _ownTurn = Math.Clamp(Wrap(_ownTurn), -most, most);
         }
-        var (root, stance) = _ownOn.Next(player, pace, _ownTurn, settled, seconds);
-        var heading = _ownOn.Heading;
-        var grips = Grips(_ownOn);
+        var (root, stance) = _ownPath.Pose(pace, _ownTurn, settled, seconds);
+        var heading = _ownPath.Heading;
+        var grips = Grips(_ownPath.Mode);
         var running = _climb is { Running: true } climb ? climb : null;
         var through = running?.Passing?.Body;
         if (through is not null)
@@ -339,7 +378,7 @@ public sealed partial class Climbers : Node3D
             running.BodyHeading = heading;
         }
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
-        var frame = new FigureFrame(FigureOf.Own, running?.Player, seconds, _ownOn.Mode, pose, stance, grips);
+        var frame = new FigureFrame(FigureOf.Own, running?.Player, seconds, _ownPath.Mode, pose, stance, grips);
         FigureHooks.Posing(_hooks, frame);
         // The head turned from the body as far as the look is, less what a hook turned the body.
         var headYaw = Math.Clamp(Wrap(gaze.Yaw - frame.Turn), -1.1, 1.1);
@@ -415,8 +454,12 @@ public sealed partial class Climbers : Node3D
         if (step != _sherpaStep)
         {
             var now = _route.DistanceAt(climb.AlongOf(sherpa));
-            _sherpaFrom = step == _sherpaStep + 1 ? _sherpaTo : now;
+            var side = climb.Physics.Climber(sherpa).Side;
+            var next = step == _sherpaStep + 1;
+            _sherpaFrom = next ? _sherpaTo : now;
             _sherpaTo = now;
+            _sherpaSideFrom = next ? _sherpaSideTo : side;
+            _sherpaSideTo = side;
             _sherpaStep = step;
         }
         return _sherpaFrom + (_sherpaTo - _sherpaFrom) * climb.Solo.Progress;
@@ -428,7 +471,32 @@ public sealed partial class Climbers : Node3D
 
     /// <summary>How hard each hand grips: round a ladder's rungs or rails, or a tool in the ice,
     /// fully; walking, not at all.</summary>
-    private static Pair<double> Grips(OnRoute on) => on.Mode is GaitMode.Ground ? default : new Pair<double>(1, 1);
+    private static Pair<double> Grips(GaitMode mode) => mode is GaitMode.Ground ? default : new Pair<double>(1, 1);
+
+    /// <summary>Where a climber so far along the ground and so far to the right of the trail's middle
+    /// stands in the world, as the climb has the glacier's ground (#338); beside the route's line, as
+    /// high as it is, with no climb.</summary>
+    private V3 Stands(double along, double side)
+    {
+        if (_climb is { } climb)
+        {
+            var spot = climb.Stands(along, side);
+            return new V3(spot.X, spot.Y, spot.Z);
+        }
+        var at = _route.At(_route.DistanceAt(along));
+        return new V3(at.X + side, at.Y, at.Z);
+    }
+
+    /// <summary>How far to the right of the trail's middle the core has Pemba, between its last two
+    /// steps as the player is drawn.</summary>
+    private double SherpaSide(Climb climb) => _sherpaSideFrom + (_sherpaSideTo - _sherpaSideFrom) * climb.Solo.Progress;
+
+    /// <summary>Whether the core holds a climber on the route's line: on a ladder, a face, the rope or in the air.</summary>
+    private static bool OnLine(Climb climb, string id)
+    {
+        var view = climb.Physics.Climber(id);
+        return view.Ladder is not null || view.Falling || view.Hanging || view.OnIce || view.Lowering;
+    }
 
     private static double Smooth(double share)
     {

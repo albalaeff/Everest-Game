@@ -22,6 +22,8 @@ public class PlayerFootingTests
         }
 
         public double Reach(Point at, double side, int way, double horizon) => side + way * Math.Min(reach, horizon);
+
+        public Everest.Core.Level.Spot Spot(Point at, double side) => new(side, at.Y, -at.X);
     }
 
     [Fact]

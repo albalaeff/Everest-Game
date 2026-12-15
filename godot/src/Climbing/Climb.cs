@@ -46,6 +46,7 @@ public sealed partial class Climb : Node
     private FirstPersonPlayer _view = null!;
     private Footwork _footwork = null!;
     private RopeTeam _team = null!;
+    private OffTheRope _offTheRope = null!;
     private DrawnAlong _drawnAlong = null!;
     private readonly ClimbTent _tent = new();
     /// <summary>The camps' way through their tents' doors, once it's been looked for: none without camps.</summary>
@@ -268,6 +269,7 @@ public sealed partial class Climb : Node
         God.Put += _ => Settle(true);
         _footwork = new Footwork(Physics, Player);
         _team = new RopeTeam(Physics, Player, Sherpa);
+        _offTheRope = new OffTheRope(Physics, Player);
     }
 
     /// <summary>A new climb from <paramref name="scenario"/>, under way and saved, the eyes at Base Camp
@@ -304,7 +306,12 @@ public sealed partial class Climb : Node
         }
         Steer();
         _view.Update();
+        // Assisted, the body's footwork walks along the route the way the push goes, and the sink
+        // only walks them across the glacier; by hand, the sink walks both.
+        _sink.WalksAlong = ByHand;
+        _sink.Keeps = !ByHand;
         _sink.Update();
+        GoAssisted();
         var steps = Solo.Advance(delta);
         if (steps > 0)
         {
@@ -384,6 +391,11 @@ public sealed partial class Climb : Node
             }
             var back = _facing == RouteWay.Up ? RouteWay.Down : RouteWay.Up;
             _going = up > 0 ? _facing : up < 0 ? back : null;
+            // On their feet on the ground, W, A, S and D walk where they look and to the sides, along
+            // the route and across the glacier (#338): the sink splits the push (see GoAssisted). They
+            // stand while their hands take their cowstails off the rope.
+            _sink.Waits = _offTheRope.Unclipping;
+            _sink.Push(up, across);
             return;
         }
         // Forward is the way they look along the route, or up the ladder, the face or the rope.
@@ -416,10 +428,39 @@ public sealed partial class Climb : Node
         _daylight.Eyes = ClimbTent.Exposure(_eyes);
     }
 
+    /// <summary>Assisted, on their feet on the ground, the way along the route the sink found the push
+    /// walks them (#338): none where they walk straight across the glacier or something's in the way
+    /// along it; the walk across is the sink's own. On a ladder, a face or the rope, forward is still
+    /// the way they came onto it (<see cref="Steer"/>).</summary>
+    private void GoAssisted()
+    {
+        if (ByHand || Footing.OnLine)
+        {
+            return;
+        }
+        _going = _sink.Going switch
+        {
+            > 0 => RouteWay.Up,
+            < 0 => RouteWay.Down,
+            _ => null,
+        };
+    }
+
+    /// <summary>Where a climber <paramref name="along"/> metres along the ground and
+    /// <paramref name="side"/> metres to the right of the trail's middle stands in the world: on the
+    /// ground as it's drawn there off the trail, once the level has handed it in (#338); on the route's
+    /// own line until then.</summary>
+    public Core.Level.Spot Stands(double along, double side)
+    {
+        var point = Physics.Terrain.Point(along);
+        return Footing.Free?.Spot(point, side) ?? Trail.Place(point, side);
+    }
+
     /// <summary>What the body does this step for the assisted player: the careful footwork's, held back
-    /// a rope team's spacing behind Pemba.</summary>
+    /// a rope team's spacing behind Pemba, its cowstails off where the player walks away from the
+    /// rope across the glacier (#338).</summary>
     private IReadOnlyList<GameAction> Assist() =>
-        ByHand ? [] : _footwork.Actions(_team.HoldsBack(_going) ? null : _going);
+        ByHand ? [] : _offTheRope.Step(_footwork.Actions(_team.HoldsBack(_going) ? null : _going), across: _sink.Aside != 0);
 
     /// <summary>Whether the player climbs by hand now: not assisted, or on a face they climb themselves.</summary>
     private bool ByHand => !Assisted || _ownIce;

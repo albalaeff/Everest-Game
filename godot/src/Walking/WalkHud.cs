@@ -260,7 +260,7 @@ public sealed partial class WalkHud : CanvasLayer
         IReadOnlyList<KeyPrompt> standing = _keysShown
             ?
             [
-                new("W  S", hud.Say("key.walk"), Glyph: "walk"),
+                new("W  A  S  D", hud.Say("key.walk"), Glyph: "walk"),
                 new("Shift", hud.Say("key.faster"), Glyph: "faster"),
                 new(KeyCaps.Mouse, hud.Say("key.look"), Glyph: "look"),
                 new("Tab", hud.Say("key.body"), Glyph: "body"),

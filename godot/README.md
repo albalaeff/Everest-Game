@@ -22,7 +22,12 @@ build). Right-click the zip, Extract All, then in its folder:
   way you look along it and S back, and your body climbs as a careful climber does (the jumar,
   the ropes changed over at each anchor, the ladders and the faces of ice on the tools) until the
   game can teach you those (`--manual` leaves them to you: Space slides the jumar, E and R clip
-  and unclip, a click swings a tool; A and D step across, Shift hurries, C rest-steps). Tab
+  and unclip, a click swings a tool; Shift hurries, C rest-steps). On your feet you walk anywhere
+  on the glacier (#338): A and D walk across it, and W and S where you look once you look well
+  off the route (about 20°; nearer, they keep to it round its bends); the towers, the tents, steps
+  too steep for the feet and the valley's walls stop you. Walking away from the rope your body
+  stands to take its cowstails off it, as Pemba does, and clips them on again once you stand back
+  on the trail beside it. Tab
   checks your body and I opens the pack (drink or eat with Enter; at a camp `-` and `+` leave
   things in its store or take them), `-` and `+` turn the oxygen down and up, T goes into the tent whose door you
   stand at and out of the one you're in (once the camps are drawn, #454, you crawl through its
@@ -128,8 +133,20 @@ kept 14 days.
   folder (`user://saves/solo.json`, today's save as JSON), the keys turned into actions by
   `ClimbControls` and, in first person, by `FirstPersonSink` (`RouteSteering`, `FirstPersonLook`,
   `PlayerFooting`, today's #311 and #338), and `GodMode` with its places (#245). Other nodes read
-  the climb from the `Climb` node: `Along` (drawn between two steps), `Rules`, `Physics`, `God`;
-  the `Walker` puts the eyes there. Each port carries today's tests (`tests/Climb/`).
+  the climb from the `Climb` node: `Along` and `Drawn` (drawn between two steps, `Side` across the
+  glacier), `Stands` (where a climber so far along and across stands on the drawn ground), `Rules`,
+  `Physics`, `God`; the `Walker` puts the eyes there. Each port carries today's tests (`tests/Climb/`).
+- **Walking anywhere on the glacier** (#338): `Core/Level/FreeFooting.cs` is today's
+  `FreeFooting` (the drawn ground off the trail, the towers' and tents' blocks, steps over 50°,
+  the valley's walls), checked against today's numbers over the whole route
+  (`tools/footing-fixtures.ts` records `tests/Level/footing.json`); Main hands it to the climb's
+  `PlayerFooting` once the level is built. Assisted, the sink walks the player across and the
+  body's `Footwork` along (`FirstPersonSink.Going`, `Keeps`); `OffTheRope` takes the cowstails off
+  where the rope holds a walk across back (the core's own `Sherpa.AcrossTo`). Off the trail's
+  middle each climber walks a track of their own (`Core/Climbers/Footpath.cs`): the route's line
+  as far as they left it, then each spot they walked through, walked by a `Walking` of its own, so
+  the boots step the way they go and the prints the `Walker` presses are where they walked (within
+  the print map's 2.56 m of the trail for now).
 - **The footprints are real**: `src/Core/PrintMap.cs` keeps how deep each centimetre of the trail
   is pressed (a layer for every 5.12 m, 2.56 m to each side of the trail), `Footfalls` treads the
   trench of the climbers before you at the start, and each step of yours and Pemba's presses a
