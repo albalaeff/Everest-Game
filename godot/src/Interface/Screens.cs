@@ -65,6 +65,10 @@ public sealed partial class Screens : CanvasLayer
             QueueFree();
             return;
         }
+        // Godot 4.8's default UI actions include the directional buttons and stick,
+        // but not A/B. Extend only accept and cancel, keeping the existing keys.
+        InputMap.ActionAddEvent("ui_accept", new InputEventJoypadButton { Device = -1, ButtonIndex = JoyButton.A });
+        InputMap.ActionAddEvent("ui_cancel", new InputEventJoypadButton { Device = -1, ButtonIndex = JoyButton.B });
         Layer = 10;
         ProcessMode = ProcessModeEnum.Always;
         AddChild(_view);
