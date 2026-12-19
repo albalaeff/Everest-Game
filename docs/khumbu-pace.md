@@ -8,9 +8,38 @@ The speed curve leaves an already slow step alone. Above the reference speed it 
 
 The ground calculation uses the original technique and cap, then applies the same snow multiplier to the new speed. It shares one step between forward and sideways movement. Slips and stepping off edges retain the original launch speed. Carriage, rescue, emergency retreat, falls, lowering, jumar, haul, tool placement, assistance, input bindings and time scale retain their existing rules. The policy lives outside the save and the reference simulation. Changes to movement can still change exposure to weather and hazards, which climber is waiting and which random events occur.
 
-## Travel and stride
+## Playability after the main refresh
 
-Godot 4.8 .NET, actual main scene on Linux, stock Medium, assisted climb-through, seed 1 at 03:00. Both traces sampled poses at fixed 30 Hz and physics at 20 Hz. Baseline `6de3b0891c8d4c1b841868a67c5b97c47bae826a` includes the snow work in #542. The instrumentation is opt-in. The comparison excludes the unmerged traversal pilot #541, wider traversal #540, the camera work, the tool changes in #545 and Pemba’s visual changes in #546. Review the combined build after those owners have integrated their changes.
+Hold for rendered Windows play. The comparison below uses main `8f3ec42` and the merged pace code at `076e57b`, including the camera, axe and Pemba work. The original pose grid below retains its original baseline. The traversal pilot #541 is separate.
+
+Both builds ran the same scene headless on Linux with stock Medium, 30 Hz frames, 20 Hz simulation, a fresh profile per run and the normal 03:00 start. The standard assisted driver had a 10-minute limit, no skip permission and no start, hour, target or rate overrides. Both climbers used all 16 ladders on each through-run. All four runs reached the 655.5 m diagnostic target with zero skips. None logged a player arrival at 659.5 m. The driver reports interpolated metres, which can differ slightly from the last physics tick.
+
+| Scenario | Build | Player end (m) | Elapsed h:mm:ss | Exposed / under seracs (s) | Water / food deficit (L / kcal) | End fatigue | Falls / held |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Driver 1 | Main | 655.59 | 6:19:59 | 662 / 4417 | 0.871 / 1140 | 1.08% | 2 / 1 |
+| Driver 1 | Tuned | 655.53 | 10:13:59 | 893 / 9011 | 1.407 / 1842 | 1.14% | 2 / 2 |
+| Driver 12 | Main | 655.52 | 6:23:49 | 562 / 4846 | 0.880 / 1152 | 0.46% | 2 / 2 |
+| Driver 12 | Tuned | 655.53 | 10:19:52 | 893 / 8978 | 1.421 / 1860 | 0.61% | 3 / 3 |
+| Continue 1 | Main | 657.72 | 6:40:05 | 662 / 4417 | 0.917 / 1201 | 0% | 2 / 1 |
+| Continue 1 | Tuned | 657.60 | 10:34:55 | 893 / 9011 | 1.455 / 1905 | 0% | 2 / 2 |
+| Unchecked 1179280607 | Main | 657.65 | 7:45:18 | 562 / 10184 | 2.066 / 1396 | 0% | 4 / 4 |
+| Unchecked 1179280607 | Tuned | 7.66 | 4:24:32 | 4050 / 0 | 1.606 / 794 | 0% | 2 / 0 |
+
+Elapsed time includes waits. Exposed counts unclipped time where a slip would cause a fall. The serac column is an independent measure. Deficits come from the body at the last tick. Both actors stayed rated Fresh and kept their supplies (player 2 L and 2 bars, Pemba 3 L and 3 bars). On driver seed 1 Pemba's exposure rose from 425 to 749 s and time under seracs from 4165 to 7974 s. His deficits matched the player's, fatigue rose from 0.17% to 0.61%, and his fall records changed from one unheld to two held, all zero drop. On both driver seeds he logged arrival on main and stopped just short on the tuned build. The tuned player was hungry and Pemba was hungry and thirsty. These clear-weather samples cannot establish a typical success rate.
+
+For the menu checks a temporary observer saved the expedition at step zero. Go on climbing opened an identical copy on each build with normal screens enabled. The harness steered forward along the trail, closed ice coaching, used the existing F recovery timing and stopped after 15 seconds without progress near camp or 800 seconds of play. On seed 1 Pemba arrived at 659.54 / 659.52 m. The player held just under 2 m behind him, consistent with the spacing rule on both builds. A nearby pack location of Camp 1 is insufficient evidence of arrival. Neither player entered, so neither got an arrival debrief.
+
+The unchecked case started via New Game, Next and Set off with default choices, including the 1 L starting deficit. Replaying its step-zero save produced identical motion logs within each build across two trials. On main Pemba arrived and the player stopped behind him. With tuning, unheld falls at 73.35 and 144.14 m led to evacuation to Base Camp. Pemba ended at 5.51% fatigue carrying the player. The game paused on evacuation. Headless rendering did not show a debrief. Compare normal controls, gear choices, resource use and the actual ending on Windows before deciding whether the pace is playable.
+
+### Matched movement and fall checks
+
+On seeds 1 and 12 the same player's median steady route speed at 12–18 m changed from 4.200 to 1.720 m/s. At 21–31 m, about 43% grade, it stayed at 0.931 m/s. The corresponding medians along the drawn line were 4.298 to 1.765 and 0.975 to 0.973 m/s. Pemba's route medians were 4.200 to 1.720 and 1.349 to 1.150 m/s. These are consecutive advancing ticks on the centre line with both samples moving on foot, excluding ladders, ice, hanging, falling and incapacitation. The player's uphill speed already falls below the ground reference.
+
+On the block ladder the original 60 Hz check waited for both visible devices to be riding the line simultaneously after 34.25 m. At the slower pace the right hand was sliding the attached jumar there. The next release at 34.793 m put the forced slip in the upper half, where Pemba recovered onto the upper lip. A later control slip on main at 35.173 m also ended on the lip. The opt-in audit now observes both anchors on approach, requires both physical attachments throughout the armed approach and accepts the right wrist on the sliding jumar at the slip. It fails if the lower half is missed. The recovery, grip and casualty assertions are unchanged. At both 30 and 60 Hz it triggered at 34.262 m on main and 34.261 m tuned. All four checks passed.
+
+## Original travel and stride measurements
+
+Godot 4.8 .NET, actual main scene on Linux, stock Medium, assisted climb-through, seed 1 at 03:00. Both traces sampled poses at fixed 30 Hz and physics at 20 Hz. Baseline `6de3b0891c8d4c1b841868a67c5b97c47bae826a` includes the snow work in #542. The instrumentation is opt-in. The comparison excludes the unmerged traversal pilot #541, wider traversal #540, the camera work, the tool changes in #545 and Pemba’s visual changes in #546. The refresh above measures the combined gameplay changes. The original pose samples here predate those changes.
 
 | Mode and selected gait | Metres per step | Player m/s | Player steps/min | Pemba m/s | Pemba steps/min |
 | --- | ---: | ---: | ---: | ---: | ---: |
