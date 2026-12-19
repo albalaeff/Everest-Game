@@ -69,6 +69,46 @@ public static class Relief
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>One repeating snow tile for the whole level. Store the negative gradient and
+    /// height together so light on the slopes and cool shading in the hollows agree.</summary>
+    public static ImageTexture Snow()
+    {
+        const int size = 256;
+        using var field = new FastNoiseLite
+        {
+            Seed = 542,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            Frequency = 5f / size,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm,
+            FractalOctaves = 2,
+            FractalGain = 0.3f,
+        };
+        using var noise = field.GetSeamlessImage(size, size, false, false, 0.25f, true);
+        var height = new float[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                // Ease the crests and troughs before taking the slopes.
+                var h = noise.GetPixel(x, y).R;
+                height[y * size + x] = h * h * (3 - 2 * h);
+            }
+        }
+        var (dx, dy) = Slopes(height, size);
+        var scale = Percentile(dx, dy, 0.99f);
+        using var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var i = y * size + x;
+                image.SetPixel(x, y, new Color(Stored(dx[i], scale), Stored(dy[i], scale), height[i]));
+            }
+        }
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
     /// <summary>A slope as stored: 0.5 less it, the steepest one in a hundred at 0.45 from 0.5.</summary>
     private static float Stored(float slope, float steep) => 0.5f - 0.45f * Math.Clamp(slope / steep, -1f, 1f);
 
