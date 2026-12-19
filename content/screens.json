@@ -65,6 +65,10 @@
     "new-climb": "New climb",
     "your-pack": "Your pack",
     "gear-check": "Gear check",
+    "optional-gear": "Check gear (optional)",
+    "gear-count": "Gear checks   {count} / {total}",
+    "gear-risk": "Skipped checks can leave you short of water, with a loose crampon or a dead headlamp.",
+    "replace-climb": "Setting off replaces your saved climb.",
     "to-pack": "Next: your pack",
     "tick": "Tick"
   },
@@ -134,6 +138,10 @@
     "new-climb": "Новое восхождение",
     "your-pack": "Твой рюкзак",
     "gear-check": "Проверка снаряжения",
+    "optional-gear": "Проверка снаряжения (по желанию)",
+    "gear-count": "Проверено   {count} из {total}",
+    "gear-risk": "Без проверки в пути может погаснуть фонарь, ослабнуть крепление кошки или раньше времени закончиться вода.",
+    "replace-climb": "Выход на маршрут заменит текущее сохранение.",
     "to-pack": "Дальше: рюкзак",
     "tick": "Отметить"
   }
