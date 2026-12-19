@@ -89,6 +89,10 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
 
     private IGlacier? _glacier;
 
+    /// <summary>Optional pacing for ordinary foot travel. The scene supplies it per climber,
+    /// outside the save. Without it the reference simulation uses the original rates.</summary>
+    public Func<string, TravelPace?>? Travel { get; set; }
+
     /// <summary>The ground as the save has it, once loaded: its line, the snow on it, its ice and its
     /// stones.</summary>
     private Ground _ground = new([], null, null, null, null);
@@ -481,6 +485,7 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
         {
             ClimberFor(action.Climber).Hear(action, slope);
         }
+        slope.Travel = Travel;
         slope.Advance([.. _onSlope.Values], moment);
     }
 

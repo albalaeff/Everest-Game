@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Everest.Climbing;
 using Everest.Core;
+using Everest.Core.Climb;
 using Everest.Core.Level;
 using Everest.Simulation;
 using Everest.Snow;
@@ -54,6 +55,10 @@ public partial class Main : Node3D
         var awaitBegin = !options.Benchmark && !options.ClimbThrough && options.Along is null && options.Hour is null;
         var saves = options.Benchmark || options.ClimbThrough ? null : Saves;
         climb.Build(daylight, running: !options.Benchmark, saves, options.Assisted, awaitBegin, options.Seed);
+        if (climb.Running)
+        {
+            KhumbuPace.Apply(climb.Rules, climb.Sherpa);
+        }
         // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
         // steep for the feet and the valley's walls (free movement, #338).
         var icefall = level.Icefall;
