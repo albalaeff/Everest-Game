@@ -120,7 +120,14 @@ public sealed partial class Climb : Node
             {
                 // Afresh, so it says its keys again: what it last sent may no longer hold after a stretch
                 // by hand, and it sends a key only when it changes.
-                _footwork = new Footwork(Physics, Player);
+                if (value)
+                {
+                    // The assisted push bypassed ClimbControls. Don't keep walking on a W
+                    // released while the player was choosing who climbs the face.
+                    _sink.Push(0, 0);
+                    _sink.Waits = false;
+                }
+                _footwork = BodyFootwork();
             }
             _ownIce = value;
         }
@@ -285,10 +292,17 @@ public sealed partial class Climb : Node
             SherpaAhead = Mountain.SherpaSettings().Lead.Near,
         };
         God.Put += _ => Settle(true);
-        _footwork = new Footwork(Physics, Player);
+        _footwork = BodyFootwork();
         _team = new RopeTeam(Physics, Player, Sherpa);
         _offTheRope = new OffTheRope(Physics, Player);
     }
+
+    // Footwork cannot change direction mid-face. Handing back or resuming on the picks
+    // must keep the ascent direction, otherwise even W leaves it standing indefinitely.
+    private Footwork BodyFootwork() => new(Physics, Player, save: Assisted && Physics.Climber(Player).OnIce
+        && Physics.Face(Physics.Along(Player)) is { } face && face.Top > face.Foot
+            ? Footwork.Standing with { Way = RouteWay.Up }
+            : null);
 
     /// <summary>A new climb from <paramref name="scenario"/>, under way and saved, the eyes at Base Camp
     /// and every key let go.</summary>

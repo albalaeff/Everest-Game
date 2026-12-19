@@ -52,9 +52,6 @@ internal sealed partial class RopeGear : Node3D
 
     public ClimberRopes Ropes { get; private set; } = null!;
 
-    /// <summary>Whether the body is down: falling, lying where it came to rest, or getting up.</summary>
-    public bool Down => _fall.Down;
-
     /// <summary>Whether the hands worked the rope since the last frame was drawn: its sounds are new.</summary>
     public bool Reached { get; set; }
 
@@ -160,7 +157,15 @@ internal sealed partial class RopeGear : Node3D
                 : new Pair<V3?>(frame.Stance.Wrists.Left.At, frame.Stance.Wrists.Right.At);
         var hands = Hands = Ropes.Reach(view, _body, frame.Seconds, _way, free, devices, ground);
         Reached = true;
-        var stance = RopeFrames.Held(frame.Stance, hands, ground);
+        var pemba = frame.Who == FigureOf.Pemba && running && !_fall.Down && !view.Hanging && !view.Hauled && view.CarriedBy is null;
+        var stance = pemba
+            ? PembaMotion.AtRope(frame.Stance, hands, frame.Mode, turn, rungs is not null)
+            : RopeFrames.Held(frame.Stance, hands, ground);
+        if (pemba && !view.OnIce && view.Ladder is null && Math.Abs(view.Side) <= Footpath.Aside &&
+            frame.Mode is GaitMode.Ground or GaitMode.Upright && _kit is { } kit)
+        {
+            stance = PembaMotion.Approach(stance, root, kit, physics, view.Facing);
+        }
         _onRungs = default;
         if (rungs is { } holds)
         {
@@ -168,6 +173,10 @@ internal sealed partial class RopeGear : Node3D
                 hands.Holds.Left is null ? holds.Hands.Left : null,
                 hands.Holds.Right is null ? holds.Hands.Right : null);
             stance = OnRungs.On(stance, holds, _onRungs);
+            if (pemba)
+            {
+                stance = PembaMotion.ReachRungs(stance);
+            }
         }
         frame.Stance = _fall.Risen(stance);
         frame.Grips = new Pair<double>(Math.Max(frame.Grips.Left, hands.Grips.Left), Math.Max(frame.Grips.Right, hands.Grips.Right));

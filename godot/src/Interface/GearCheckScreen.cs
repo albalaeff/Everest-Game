@@ -17,14 +17,14 @@ namespace Everest.Interface;
 /// </summary>
 public sealed partial class GearCheckScreen : BaseCampScreen
 {
-    private string _chosen = BaseCampFlow.Checks[0].Check;
+    private string? _chosen = BaseCampFlow.Checks[0].Check;
 
     public GearCheckScreen(BaseCampFlow flow)
         : base(flow)
     {
     }
 
-    protected override int Step => 2;
+    protected override int Step => 1;
 
     protected override string Title => Words.Screens.Say("gear-check");
 
@@ -32,7 +32,7 @@ public sealed partial class GearCheckScreen : BaseCampScreen
 
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
     [
-        (Hint.Select, Words.Screens.Say("tick")),
+        (Hint.Select, Words.Screens.Say("select")),
         (Hint.Back, Words.Screens.Say("back")),
     ];
 
@@ -52,7 +52,11 @@ public sealed partial class GearCheckScreen : BaseCampScreen
         }
         Gap(GameTheme.GapSmall);
         var off = Group(GameTheme.Lines);
-        Item(off, "set-off", Words.Gear.Say("set-off"), null, SetOff);
+        Departure(off).FocusEntered += () =>
+        {
+            _chosen = null;
+            Tell();
+        };
         Gap(GameTheme.GapLarge);
         var model = Group(GameTheme.Heading);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -67,6 +71,11 @@ public sealed partial class GearCheckScreen : BaseCampScreen
     /// <summary>The chosen check's picture large, and why it matters.</summary>
     protected override void Say(VBoxContainer plate)
     {
+        if (_chosen is null)
+        {
+            GearSummary(plate);
+            return;
+        }
         var picture = BaseCampFlow.Checks.First(each => each.Check == _chosen).Picture;
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         top.AddThemeConstantOverride("separation", GetThemeConstant("gap", GameTheme.Hud));
@@ -82,6 +91,4 @@ public sealed partial class GearCheckScreen : BaseCampScreen
         top.AddChild(words);
         plate.AddChild(top);
     }
-
-    private void SetOff() => Host.Begin(Flow.Climber.Answers, Flow.Pack.Counts, Flow.Kit);
 }

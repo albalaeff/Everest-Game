@@ -37,8 +37,9 @@ public sealed partial class Level : Node3D
         _graphics = graphics;
         var noise = Noise.Make();
         var relief = Relief.Make();
-        Ground = GroundMaterial(noise, relief);
-        Seracs = GroundMaterial(noise, relief);
+        var drifts = Relief.Snow();
+        Ground = GroundMaterial(noise, relief, drifts);
+        Seracs = GroundMaterial(noise, relief, drifts);
         var started = Time.GetTicksMsec();
         // The valley's walls the real ones (#319), if the peaks are there to make them.
         var peaks = GetParent()?.GetNodeOrNull<Peaks.Peaks>("Peaks");
@@ -166,11 +167,12 @@ public sealed partial class Level : Node3D
         RenderPriority = (int)Material.RenderPriorityMin,
     };
 
-    private static ShaderMaterial GroundMaterial(Texture2D noise, Texture2D relief)
+    private static ShaderMaterial GroundMaterial(Texture2D noise, Texture2D relief, Texture2D drifts)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
         material.SetShaderParameter("noise", noise);
         material.SetShaderParameter("relief", relief);
+        material.SetShaderParameter("drifts", drifts);
         foreach (var (uniform, file) in new[]
         {
             ("snow", "snow_stamped"), ("drift", "snow_ripples"), ("ice", "ice"), ("rubble", "rubble"), ("rock", "rock"),

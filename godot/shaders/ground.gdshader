@@ -1,7 +1,7 @@
 // The glacier's ground and its ice towers (#393): scanned snow where the ground lies back, bare ice
 // where it stands up, bluer and darker the deeper into a crevasse, rubble on the moraine and rock
 // where the valley's walls come down, as today's game decides them (GroundMaterial), lit by Godot:
-// the sun's shadows, the sky's light and its reflections, and the snow's sparkle.
+// the sun's shadows, the sky's light and its reflections, and the snow's rounded drifts.
 //
 // The snow down the trail is pressed down by boots for real: a map of how deep each centimetre is
 // pressed (SnowPrints) is read here, the eye sees down into each print and across its floor, its
@@ -31,6 +31,8 @@ uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 // The ice's relief (Relief.cs): the scallops' slopes in red and green, the swells' in blue and alpha.
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable;
+// The drift tile (Relief.Snow): negative slopes in red and green, height in blue.
+uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 
 // The prints' map: a layer for each 5.12 m up the valley, 2.56 m to each side of the trail's
 // centre, a centimetre a texel; how deep the snow is pressed, 1 for 10 cm.
@@ -59,7 +61,6 @@ uniform float drift_metres = 3.2;
 uniform float ice_metres = 3.0;
 uniform float rubble_metres = 1.6;
 uniform float rock_metres = 3.5;
-uniform float sparkle = 1.0;
 // 1 paints the packed numbers instead (red: depth / 3 m; green: snow; blue: how much the ground lies back).
 uniform int debug_view = 0;
 uniform vec3 snow_tint : source_color = vec3(0.96, 0.97, 1.0);
@@ -188,17 +189,6 @@ vec4 triplanar_noise(vec2 ax, vec2 ay, vec2 az, vec3 facing, bvec3 shows) {
 		sum += texture(noise, az) * facing.z;
 	}
 	return (sum - 0.5) * inversesqrt(dot(facing, facing)) + 0.5;
-}
-
-// A number for each 5 mm crystal of the snow, the same every frame (Wellons' lowbias32).
-uint crystal_hash(uvec2 cell) {
-	uint h = cell.x * 0x9e3779b9u ^ (cell.y + 0x632be5abu) * 0x85ebca6bu;
-	h ^= h >> 16u;
-	h *= 0x7feb352du;
-	h ^= h >> 15u;
-	h *= 0x846ca68bu;
-	h ^= h >> 16u;
-	return h;
 }
 
 // How far to the right of the valley's axis the trail's centre is, x metres up it (TrailShape).
@@ -363,8 +353,10 @@ void fragment() {
 	vec2 snow_xz = w.xz + shift;
 	vec2 at_snow = vec2(snow_xz.x, -snow_xz.y) / snow_metres;
 	vec2 at_drift = vec2(-snow_xz.y, -snow_xz.x) / drift_metres;
-	vec2 at_lie_wide = w.xz * 0.16 + 0.13;
-	vec2 at_lie_near = w.xz * 0.55 + 0.71;
+	// Stretch the banks along the valley and turn the smaller ridges across them.
+	vec2 bank_uv = w.xz / vec2(8.0, 13.0);
+	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec2 ridge_uv = turn * w.xz / vec2(2.8, 4.2) + vec2(0.31, 0.67);
 	vec2 at_x = vec2(w.z, -w.y) / ice_metres;
 	vec2 at_y = vec2(w.x, -w.z) / ice_metres;
 	vec2 at_z = vec2(w.x, -w.y) / ice_metres;
@@ -412,11 +404,16 @@ void fragment() {
 		// Use the local floor-to-rim difference so the packed lane stays bright.
 		float compressed = print_hollow * smoothstep(0.008, 0.055, print_depth);
 		snow_colour *= vec3(1.0) - compressed * vec3(0.31, 0.24, 0.16);
-		// The snow's lie over a few metres, which the scan is too small to show: the wind's low
-		// waves and the sun's shallow cups, gentle, flatter where boots have packed it.
-		vec4 lie_wide = texture(relief, at_lie_wide);
-		float lies = smoothstep(0.55, 0.8, n.y) * (1.0 - 0.8 * lane) * (1.0 - packed);
-		snow_shape = vec3(lie_wide.b - 0.5, 0.0, lie_wide.a - 0.5) * 0.55 * lies;
+		// Shape the loose shoulders, tapering to the boot hollows and exposed surfaces.
+		// Scale each gradient inversely to its stretch. In shade the troughs still read cool.
+		float loose = smoothstep(0.55, 0.85, n.y) * (1.0 - bare) * (1.0 - stone)
+			* (1.0 - bedrock) * (1.0 - 0.85 * lane) * (1.0 - packed);
+		vec3 bank = texture(drifts, bank_uv).rgb;
+		snow_shape.xz = (bank.rg - 0.5) * vec2(1.05, 0.65) * loose;
+		float hollow = 1.0 - smoothstep(0.1, 0.85, bank.b);
+		snow_colour *= vec3(1.0) + loose * (vec3(0.13, 0.11, 0.08) - hollow * vec3(0.29, 0.22, 0.13));
+		// Leave room for sunlight on the brightest rippled scan without clipping the crests.
+		snow_colour -= max(snow_colour - vec3(0.54), vec3(0.0)) * (0.48 * loose);
 		if (fine > 0.0) {
 			vec3 stamped_tangent = vec3(0.0, 0.0, 1.0);
 			vec3 drift_tangent = vec3(0.0, 0.0, 1.0);
@@ -436,8 +433,8 @@ void fragment() {
 			grain = normalize(mix(grain, vec3(0.0, 0.0, 1.0), 0.45 * packed));
 			snow_tangent = normalize(mix(snow_tangent, grain, fine));
 			snow_roughness = mix(snow_roughness, mix(stamped_roughness, drift_roughness, drifted), fine);
-			vec4 lie_near = texture(relief, at_lie_near);
-			snow_shape += vec3(lie_near.r - 0.5, 0.0, lie_near.g - 0.5) * 0.25 * lies * fine;
+			vec2 ridge = texture(drifts, ridge_uv).rg - 0.5;
+			snow_shape.xz += transpose(turn) * (ridge * vec2(0.32, 0.21)) * loose * fine;
 		}
 	}
 
@@ -539,21 +536,6 @@ void fragment() {
 		normal_world = normalize(mix(normal_world, mix(rock_tilt, from_above(snow_tangent, n), lies), bedrock));
 		roughness = mix(roughness, mix(0.8, snow_roughness, lies), bedrock);
 		snow = mix(snow, lies, bedrock);
-	}
-
-	// The snow's sparkle: one crystal in two a tiny mirror, turned its own way, near the eye, where
-	// a crystal is bigger than a pixel, and less of it on packed snow.
-	vec2 crystal_at = (w.xz + shift) * 200.0;
-	float crystal_pixels = max(length(dFdx(crystal_at)), length(dFdy(crystal_at)));
-	float crystals = snow * near * (1.0 - 0.6 * max(lane, packed)) * sparkle * (1.0 - smoothstep(0.6, 1.4, crystal_pixels));
-	if (crystals > 0.12) {
-		uint hashed = crystal_hash(uvec2(ivec2(floor(crystal_at)) + ivec2(100000)));
-		if ((hashed >> 31u) == 0u) {
-			vec3 tilt = vec3(uvec3(hashed, hashed >> 10u, hashed >> 20u) & uvec3(0x3ffu)) / 1023.0 - 0.5;
-			normal_world = normalize(mix(normal_world, normalize(normal_world + tilt * 1.4), crystals));
-			roughness = mix(roughness, 0.03, crystals);
-			specular = mix(specular, 1.0, crystals);
-		}
 	}
 
 	if (debug_view == 1) {

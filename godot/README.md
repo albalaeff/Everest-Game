@@ -115,7 +115,8 @@ kept 14 days.
   next, so pieces drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
-  a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads
+  a crevasse). Snowbanks share a small tile of heights and slopes (`Relief.Snow`). The slopes catch
+  the sun and the hollows stay cool in shade, easing off in the packed lane and prints. A pixel reads
   only the scans that show in it: under deep snow no ice is worked out, on bare ice no snow, and
   past `--far` metres none of the snow's and the ice's finest bumps (#398). Godot's Mobile
   renderer draws opaque meshes by render priority, shader and material, never nearest first,
@@ -379,6 +380,14 @@ project with `godot --headless --path . --import`; `dotnet build Everest.csproj 
 builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --warmup=0 --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
 (a frame takes seconds, and the first shader compile minutes).
+
+For the save/Continue integration check (#401), after importing and building with Godot .NET,
+run `bash tools/check-save-continue.sh` from `godot/` on Linux. It launches three separate headless
+processes per language (English and Russian), through the normal main scene and UI inputs:
+start a climb with changed choices, consume food and wait for an autosave; Continue from that
+checkpoint; then begin New climb and verify the prior progress is replaced. The runner creates
+and removes its own temporary user-data profiles. This checks persisted state and UI wiring,
+not rendered Windows gameplay or walking distance.
 
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
