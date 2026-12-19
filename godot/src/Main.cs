@@ -39,15 +39,10 @@ public partial class Main : Node3D
         var light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
         var trail = new Trail(Span(routeJson));
 
-        var started = Time.GetTicksMsec();
         var map = new PrintMap(trail, -route.Points[0].Z - 3, -route.Points[^1].Z + 3);
-        Footfalls.Tread(map, route);
-        _prints = new SnowPrints(map);
-        GD.Print($"Everest Godot test: the trail's trench trodden in {Time.GetTicksMsec() - started} ms, {map.Count} layers");
-
         var level = new Level { Name = "Level" };
         AddChild(level);
-        level.Build(_prints, options.Graphics);
+        _prints = level.Build(map, route, options.Graphics);
         var daylight = new Daylight { Name = "Daylight" };
         AddChild(daylight);
         daylight.Build(light, options.Graphics);
@@ -62,7 +57,7 @@ public partial class Main : Node3D
         // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
         // steep for the feet and the valley's walls (free movement, #338).
         var icefall = level.Icefall;
-        var glacier = new FreeFooting(icefall.Trail, icefall.Ground.Drawn, icefall.Seracs, icefall.Pitch.Pads);
+        var glacier = new FreeFooting(icefall.Trail, icefall.Ground.Drawn, icefall.Seracs, icefall.Pitch.Pads, climb.Rules.Weather);
         climb.Footing.Ready(glacier);
         // The physics' own, too: it stops every climber there, Pemba as well as the player, and walks
         // them at the pace its slope costs (#338).
@@ -71,7 +66,7 @@ public partial class Main : Node3D
         GetNode<Hazards.Hazards>("Hazards").Build(level, climb);
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
-        walker.Build(route, map, climb);
+        walker.Build(route, map, climb, icefall.Ground.Drawn, daylight);
 
         var graphics = options.Graphics;
         Picture.Draw(GetViewport(), daylight, graphics);

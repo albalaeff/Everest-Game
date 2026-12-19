@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Everest.Core.Climb;
 using Everest.Physics;
+using Everest.Simulation;
 
 namespace Everest.Core.Level;
 
@@ -41,6 +42,8 @@ public sealed class FreeFooting : IFreeFooting, IGlacier
     /// each way from it, and how it's turned about the vertical.</summary>
     private readonly record struct Block(double X, double Z, double Half, double Deep, double Turn);
 
+    private readonly DrawnGround? _ground;
+    private readonly ITurningSky? _sky;
     private readonly Trail _trail;
     private readonly Func<double, double, double> _heightAt;
     private readonly Dictionary<long, List<Block>> _bands = [];
@@ -49,9 +52,30 @@ public sealed class FreeFooting : IFreeFooting, IGlacier
     /// <param name="ground">The ground as it's drawn.</param>
     /// <param name="seracs">The towers of ice, and the blocks fallen from them.</param>
     /// <param name="pads">The camps' tents' pitches.</param>
-    public FreeFooting(Trail trail, DrawnGround ground, IEnumerable<Serac> seracs, IEnumerable<Pad> pads)
+    /// <param name="sky">The expedition's weather for wind scour.</param>
+    public FreeFooting(Trail trail, DrawnGround ground, IEnumerable<Serac> seracs, IEnumerable<Pad> pads, ITurningSky? sky = null)
         : this(trail, ground.HeightAt, seracs, pads)
     {
+        _ground = ground;
+        _sky = sky;
+    }
+
+    public double SnowCover(Point at, double side)
+    {
+        var spot = _trail.Place(at, side);
+        return _ground is null ? 1 : Cover(_ground.SurfaceAt(spot.X, spot.Z), side, _sky?.Turn);
+    }
+
+    // Dry wind scours the loose shoulders. The packed trench is sheltered and storms bring new snow.
+    internal static double Cover(GroundSkin skin, double side, SkyTurn? turn)
+    {
+        if (turn is null)
+        {
+            return skin.Cover;
+        }
+        var wind = (turn.From == HazardWeather.Wind ? 1 - turn.Share : 0)
+            + (turn.To == HazardWeather.Wind ? turn.Share : 0);
+        return skin.Cover * (1 - 0.75 * wind * (1 - Snowpack.Trodden(side)));
     }
 
     /// <param name="heightAt">How high the ground is drawn at a point of the world (x, z), −∞ where none is.</param>

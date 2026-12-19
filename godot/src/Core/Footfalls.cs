@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Level;
 
 namespace Everest.Core;
 
@@ -33,8 +34,25 @@ public static class Footfalls
     {
         // Steps fall at whole numbers of strides from the route's start, so the same walker leaves
         // the same prints wherever they started walking.
-        var first = Math.Ceiling(from / gait.Step);
-        for (var count = first; count * gait.Step <= to; count++)
+        return Between(route, Math.Ceiling(from / gait.Step), to, gait, 1);
+    }
+
+    /// <summary>Only landings crossed this frame, in travel order. The departing endpoint
+    /// is open so a stop or reversal on a mark never stamps it twice.</summary>
+    public static IEnumerable<Footfall> Crossed(Route route, double from, double to, Gait gait)
+    {
+        if (from == to || Math.Abs(to - from) > 1.5)
+        {
+            return [];
+        }
+        var way = to > from ? 1 : -1;
+        var first = way * (Math.Floor(way * from / gait.Step + 1e-9) + 1);
+        return Between(route, first, to, gait, way);
+    }
+
+    private static IEnumerable<Footfall> Between(Route route, double first, double to, Gait gait, int way)
+    {
+        for (var count = first; way * (count * gait.Step - to) <= 1e-9; count += way)
         {
             var distance = count * gait.Step;
             var left = ((long)count & 1) == 0;
@@ -48,7 +66,8 @@ public static class Footfalls
             var (rightX, rightZ) = (Math.Cos(heading), -Math.Sin(heading));
             var side = gait.Aside + (left ? -0.5 : 0.5) * gait.Apart + jitter.Across * gait.Wander;
             var toeOut = (left ? 1 : -1) * (gait.ToeOut + jitter.Turn * 0.06);
-            yield return new Footfall(at.X + rightX * side, at.Y, at.Z + rightZ * side, heading + toeOut, left, distance);
+            yield return new Footfall(at.X + rightX * side, at.Y, at.Z + rightZ * side, heading + toeOut + (way < 0 ? Math.PI : 0),
+                way > 0 ? left : !left, distance);
         }
     }
 
@@ -57,12 +76,14 @@ public static class Footfalls
     /// trail's middle and, in it, the prints of <paramref name="walkers"/> who walked it, the older
     /// the more slumped, as the snow has settled and been blown into them.
     /// </summary>
-    public static void Tread(PrintMap map, Route route, int walkers = 7, int seed = 393)
+    public static void Tread(PrintMap map, Route route, int walkers = 7, int seed = 393, DrawnGround? ground = null)
     {
         var random = new Random(seed);
         var start = -route.Points[0].Z;
         var end = -route.Points[^1].Z;
-        map.Lane(start, end, 0.9, v => 0.012 + 0.012 * Wave(v, seed), v => 0.05 * Math.Sin(v / 7.3 + seed));
+        double Cover(double x, double z) => ground?.SurfaceAt(x, z).Cover ?? 1;
+        map.Lane(start, end, 0.9, v => Cover(map.Trail.Aside(v), -v) * (0.012 + 0.012 * Wave(v, seed)),
+            v => 0.05 * Math.Sin(v / 7.3 + seed));
         for (var walker = 0; walker < walkers; walker++)
         {
             var age = 1 - (walker + 1.0) / walkers;
@@ -76,7 +97,12 @@ public static class Footfalls
             var depth = 0.018 + 0.02 * random.NextDouble();
             foreach (var step in Walk(route, 0, route.Length, gait))
             {
-                map.Press(step.X, step.Z, step.Heading, step.Left, depth * (0.8 + 0.4 * Jitter(gait.Seed, (long)(step.Distance * 7)).Along), 0.45 + 0.55 * age);
+                var cover = Cover(step.X, step.Z);
+                if (cover <= 0)
+                {
+                    continue;
+                }
+                map.Press(step.X, step.Z, step.Heading, step.Left, depth * cover * (0.8 + 0.4 * Jitter(gait.Seed, (long)(step.Distance * 7)).Along), 0.45 + 0.55 * age);
             }
         }
     }
