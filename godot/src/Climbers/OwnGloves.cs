@@ -82,9 +82,6 @@ internal sealed partial class OwnGloves : Node3D
         }
     }
 
-    /// <summary>Whether the hands are seen, as the body they're on.</summary>
-    public void Seen(bool seen) => Visible = seen;
-
     private static void Part(Node3D hand, Mesh mesh, Material material) =>
         hand.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
