@@ -469,7 +469,7 @@ public sealed partial class Climb : Node
         ByHand ? [] : _offTheRope.Step(_footwork.Actions(_team.HoldsBack(_going) ? null : _going), across: _sink.Aside != 0);
 
     /// <summary>Whether the player climbs by hand now: not assisted, or on a face they climb themselves.</summary>
-    private bool ByHand => !Assisted || _ownIce;
+    internal bool ByHand => !Assisted || _ownIce;
 
     /// <summary>The player where the physics has them now, the eyes taken there at once when
     /// <paramref name="jump"/>.</summary>
