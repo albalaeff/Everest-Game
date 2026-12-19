@@ -42,6 +42,7 @@ public sealed partial class GearCheckScreen : BaseCampScreen
         foreach (var (check, picture) in BaseCampFlow.Checks)
         {
             var line = new CheckLine { Key = check }.Say(picture, Words.Gear.Say(check), () => Flow.Checked(check), () => Flow.Check(check));
+            line.Changed += Tell;
             line.FocusEntered += () =>
             {
                 _chosen = check;
