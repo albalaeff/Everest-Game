@@ -48,7 +48,9 @@ public sealed partial class PackLine : Line
 
     public override void _Ready()
     {
+        // This icon row still owns Line's hidden label when the pack is rebuilt or closed.
         NameLabel.Visible = false;
+        _row.AddChild(NameLabel);
         for (var i = 0; i < _most; i++)
         {
             var picture = new TextureRect

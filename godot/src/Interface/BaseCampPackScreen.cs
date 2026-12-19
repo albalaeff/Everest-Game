@@ -12,16 +12,16 @@ namespace Everest.Interface;
 /// they carry up the Icefall from Base Camp's store, each thing drawn as many times as a climber
 /// carries it, the ones packed bright, the rest faint; the pack's weight at the right of its name,
 /// and the climber's load in all on a meter under it that turns the ice's blue and the rope's orange
-/// as it grows heavy (today's). Under the things, what every climber has on them anyway. It opens on
-/// the route's pack, the guide's list. The chosen thing's picture, name, weight and what it's for
-/// stand on the plate at the right. Next goes on to the gear check.
+/// as it grows heavy. It opens on the last pack or the guide's list.
+/// The chosen thing's picture, name, weight and what it's for
+/// stand on the plate at the right. Set off here or open the optional gear check first.
 /// </summary>
 public sealed partial class BaseCampPackScreen : BaseCampScreen
 {
     /// <summary>What every climber wears and carries anyway (content/pack.json's worn.*).</summary>
     private static readonly string[] Worn = ["ice-axe", "crampons", "harness", "helmet", "headlamp"];
 
-    private PackItem _chosen = PackItem.Jumar;
+    private PackItem? _chosen = PackItem.Jumar;
     private Label? _weight;
     private Label? _total;
     private Gauge? _meter;
@@ -102,10 +102,32 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
             lines.AddChild(line);
         }
 
-        // What's worn and carried besides, small and faint, under a hairline.
         Gap(GameTheme.GapSmall);
-        var worn = Group(GameTheme.Heading);
-        Text(worn, GameTheme.Section, Words.Pack.Say("always"), capitals: true);
+        var actions = Group(GameTheme.Lines);
+        Item(actions, "next", Words.Screens.Say("check-gear"), Words.Screens.Say("optional-gear"),
+            () => Host.Push(new GearCheckScreen(Flow))).FocusEntered += ShowDeparture;
+        Departure(actions).FocusEntered += ShowDeparture;
+    }
+
+    private void ShowDeparture()
+    {
+        _chosen = null;
+        Tell();
+    }
+
+    protected override void Say(VBoxContainer plate)
+    {
+        if (_chosen is PackItem item)
+        {
+            Describe(plate, item);
+        }
+        else
+        {
+            GearSummary(plate);
+            plate.AddChild(Wrapped(Words.Gear.Say("model"), GameTheme.LineNote));
+        }
+
+        Text(plate, GameTheme.Section, Words.Pack.Say("always"), capitals: true);
         var things = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         things.AddThemeConstantOverride("separation", GetThemeConstant("tile_gap", GameTheme.Sheet));
         foreach (var thing in Worn)
@@ -116,17 +138,13 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
             picture.Modulate = new Color(1, 1, 1, 0.8f);
             things.AddChild(picture);
         }
-        worn.AddChild(things);
-
-        Gap(GameTheme.GapSmall);
-        var next = Group(GameTheme.Lines);
-        Item(next, "next", Words.Pack.Say("next"), null, () => Host.Push(new GearCheckScreen(Flow)));
+        plate.AddChild(things);
     }
 
     /// <summary>The chosen thing: its picture large, its name, what it weighs as packed, and what it's for.</summary>
-    protected override void Say(VBoxContainer plate)
+    private void Describe(VBoxContainer plate, PackItem item)
     {
-        var name = PackChoice.Name(_chosen);
+        var name = PackChoice.Name(item);
         var pack = Flow.Pack;
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         top.AddThemeConstantOverride("separation", GetThemeConstant("gap", GameTheme.Hud));
@@ -136,10 +154,10 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
         words.AddChild(new Label { Text = Words.Pack.Say($"item.{name}"), ThemeTypeVariation = GameTheme.ItemName, Uppercase = true, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore });
         var weight = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         weight.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud) / 2);
-        weight.AddChild(new Label { Text = Count(_chosen), ThemeTypeVariation = BaseCampTheme.RowValue, MouseFilter = MouseFilterEnum.Ignore });
+        weight.AddChild(new Label { Text = Count(item), ThemeTypeVariation = BaseCampTheme.RowValue, MouseFilter = MouseFilterEnum.Ignore });
         weight.AddChild(new Control { CustomMinimumSize = new Vector2(GetThemeConstant("gap", GameTheme.Hud), 0), MouseFilter = MouseFilterEnum.Ignore });
         weight.AddChild(Icons.GlyphPicture("weight", GetThemeConstant("key_icon", GameTheme.Hud), Palette.Mist.Paint()));
-        weight.AddChild(new Label { Text = Words.Pack.Say("kilograms", ("kilograms", Math.Round(pack.Kilograms(_chosen), 2))), ThemeTypeVariation = GameTheme.Chip, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        weight.AddChild(new Label { Text = Words.Pack.Say("kilograms", ("kilograms", Math.Round(pack.Kilograms(item), 2))), ThemeTypeVariation = GameTheme.Chip, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
         words.AddChild(weight);
         top.AddChild(words);
         plate.AddChild(top);

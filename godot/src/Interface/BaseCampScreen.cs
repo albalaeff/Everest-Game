@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Everest.Core;
 using Everest.Core.BaseCamp;
 using Godot;
@@ -7,8 +8,8 @@ namespace Everest.Interface;
 
 /// <summary>
 /// A screen of Base Camp before a new climb (#489, docs/design/godot-interface.md → Before the climb):
-/// Your climber, the pack, the gear check, one after another over the mountain at dawn, as the main
-/// menu stands. At the top, the three steps by their glyphs, a climber, a pack and a tick, the one
+/// Your climber and the pack, with an optional gear check from the pack.
+/// At the top, the two steps by their glyphs, a climber and a pack, the one
 /// the player is on in the rope's orange, the ones done in the ice's blue; Base Camp's name in small
 /// capitals and the screen's own under them. The choices in the column at the left, over the night's
 /// shade; at the right, on a dark plate, what the chosen thing means. Esc goes back a step.
@@ -16,7 +17,7 @@ namespace Everest.Interface;
 public abstract partial class BaseCampScreen : Screen
 {
     /// <summary>The steps' glyphs, in order (icons/ui/).</summary>
-    private static readonly string[] Steps = ["person", "pack", "check"];
+    private static readonly string[] Steps = ["person", "pack"];
 
     private Plate? _plate;
     private VBoxContainer? _said;
@@ -30,7 +31,7 @@ public abstract partial class BaseCampScreen : Screen
     /// <summary>What the player says and chooses at Base Camp, the three screens alike.</summary>
     protected BaseCampFlow Flow { get; }
 
-    /// <summary>Which step the screen is: 0, 1 or 2.</summary>
+    /// <summary>The climber (0) or the pack, including its optional gear check (1).</summary>
     protected abstract int Step { get; }
 
     protected abstract string Title { get; }
@@ -111,6 +112,22 @@ public abstract partial class BaseCampScreen : Screen
     /// <summary>Fills the column with the screen's lines, under its heading.</summary>
     protected abstract void Fill();
 
+    /// <summary>Both ways out of Base Camp commit the same choices, including only explicit checks.</summary>
+    protected MenuItem Departure(Container into) =>
+        Item(into, "set-off", Words.Gear.Say("set-off"), Host.ReplacesClimb ? Words.Screens.Say("replace-climb") : null,
+            () => Host.Begin(Flow.Climber.Answers, Flow.Pack.Counts, Flow.Kit));
+
+    protected void GearSummary(VBoxContainer plate)
+    {
+        var checks = BaseCampFlow.Checks;
+        var count = checks.Count(each => Flow.Checked(each.Check));
+        Text(plate, GameTheme.ItemName, Words.Screens.Say("gear-count", ("count", count), ("total", checks.Count)), capitals: true);
+        if (count < checks.Count)
+        {
+            plate.AddChild(Wrapped(Words.Screens.Say("gear-risk"), BaseCampTheme.GuideWords));
+        }
+    }
+
     /// <summary>Fills the plate at the right with what the chosen thing means.</summary>
     protected abstract void Say(VBoxContainer plate);
 
@@ -170,7 +187,7 @@ public abstract partial class BaseCampScreen : Screen
         MouseFilter = MouseFilterEnum.Ignore,
     };
 
-    /// <summary>The three steps by their glyphs, joined by hairlines.</summary>
+    /// <summary>The steps by their glyphs, joined by hairlines.</summary>
     private HBoxContainer StepRow()
     {
         var size = GetThemeConstant("step", BaseCampTheme.BaseCamp);
