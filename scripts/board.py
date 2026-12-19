@@ -10,7 +10,7 @@ card's status follows its issue; and the project's README lists every iteration'
 The number is the project's, among the projects of the repository's owner. GitHub switches
 the Current iteration and Next iteration views by date (`iteration:@current`, `@next`), but it
 moves no card, adds no iteration and counts nothing: this does. `.github/workflows/board.yml`
-runs it on every push to `main`, whenever an issue is opened, closed or reopened, and on an
+runs it on pushes to `main`, issue changes including labels and milestones, and on an
 hourly schedule that GitHub runs only two or three times a day, with the secret PROJECT_TOKEN,
 a classic token with the `project` scope: a fine-grained token can't reach a project a user
 owns. On a person's machine it acts with the token `scripts/github.py` finds;
@@ -24,7 +24,7 @@ import sys
 import time
 import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
@@ -225,6 +225,7 @@ class Plan:
     planned: Mapping[int, int]  # an issue's number: the iteration it's planned for, from 1
     backlog: frozenset[int]
     about: str = ""
+    phases: Mapping[int, tuple[int, ...]] = field(default_factory=dict)
 
     FILE: ClassVar[Path] = Path(__file__).resolve().parents[1] / "docs" / "iterations.toml"
 
@@ -239,7 +240,12 @@ class Plan:
         which was meant can't be told."""
         goals: list[str] = []
         planned: dict[int, int] = {}
+        phases: dict[int, tuple[int, ...]] = {}
         for n, iteration in enumerate(data.get("iteration", []), start=1):
+            for milestone in iteration.get("milestones", []):
+                if type(milestone) is not int or milestone < 1:
+                    raise SystemExit(f"Invalid milestone in iteration {n}: {milestone}")
+                phases[milestone] = (*phases.get(milestone, ()), n)
             goals.append(str(iteration.get("goal", "")))
             for issue in iteration.get("issues", []):
                 if issue in planned:
@@ -251,7 +257,7 @@ class Plan:
         if both := sorted(backlog & planned.keys()):
             named = ", ".join(f"#{issue}" for issue in both)
             raise SystemExit(f"Planned for an iteration and in the backlog: {named}.")
-        return cls(tuple(goals), planned, backlog, str(data.get("about", "")).strip())
+        return cls(tuple(goals), planned, backlog, str(data.get("about", "")).strip(), phases)
 
     def goal(self, number: int) -> str | None:
         if not 1 <= number <= len(self.goals):
@@ -284,6 +290,8 @@ class Card:
     iteration: str | None
     estimate: float | None  # the board's Estimate
 
+    milestone: int | None = None
+
     HANDED: ClassVar[str] = "claude:"
     HELD: ClassVar[str] = "postponed"
     QUESTION: ClassVar[str] = "question"  # answered by the author, postponed or not
@@ -313,6 +321,7 @@ class Card:
             (node.get("status") or {}).get("name"),
             (node.get("iteration") or {}).get("iterationId"),
             (node.get("estimate") or {}).get("number"),
+            (issue.get("milestone") or {}).get("number"),
         )
 
     def estimated(self) -> float | None:
@@ -355,7 +364,8 @@ class Placement:
     - Closed, it stays in its iteration if it closed in that one's days, or on the day after,
       when the iteration ended early for it; otherwise it goes to the iteration it closed in.
       Closed as not planned or as a duplicate, it was no iteration's work.
-    - Open, it goes where the plan puts it while that iteration hasn't ended, into the backlog
+    - Open, the milestone limits the eligible sprints. An explicit backlog entry wins.
+      Within that phase it follows the plan while its sprint is live, or goes to the backlog
       if the plan says so, and with its parent issue if the plan names it nowhere. Otherwise it
       stays in an iteration that hasn't ended; from none, or from one that has, it goes into
       the current one, as work going on, and a postponed one into the backlog, since nobody may
@@ -382,12 +392,26 @@ class Placement:
         if self._plan.holds_back(card.number):
             return None
         planned = self._plan.iteration_of(card.number)
+        phase = self._plan.phases.get(card.milestone or 0, ())
+        if phase and planned not in phase:
+            planned = None
         if (it := self._its.numbered(planned)) is not None and not it.ended(self._day):
             return it
-        if planned is None and (with_parent := self._with_parent(card)) is not None:
-            return with_parent
+        if planned is None and (parent := self._with_parent(card)) is not None:
+            if not phase or self._its.number(parent) in phase:
+                return parent
         if now is not None and not now.ended(self._day):
-            return now
+            if not phase or self._its.number(now) in phase:
+                return now
+        # A postponed card must stay out after its sprint ends, even on a second
+        # run when its old iteration value has already been cleared.
+        if card.held and phase:
+            first = self._its.numbered(planned or phase[0])
+            if first is not None and first.ended(self._day):
+                return None
+        for number in phase:
+            if (it := self._its.numbered(number)) is not None and not it.ended(self._day):
+                return it
         return None if card.held else self._its.current(self._day)
 
     def _done(self, card: Card, now: Iteration | None) -> Iteration | None:
@@ -461,11 +485,12 @@ class Readme:
         "planned for it in [docs/iterations.toml]({blob}/docs/iterations.toml). It ends on its "
         "last day, or as soon as every issue in it is closed: the next one starts that day, and "
         "the ones after move up. When it ends, its open issues move into the next one and its "
-        "postponed ones go back to the backlog. A new issue goes where the plan puts it, else "
-        "with its parent issue, else into the current iteration (a postponed one into the "
-        "backlog). Status follows the issue. [scripts/board.py]({blob}/scripts/board.py) keeps "
-        "all this whenever an issue is opened or closed and on every merge, and writes this "
-        "README."
+        "postponed ones go back to the backlog. Explicit backlog entries stay there. "
+        "Within a milestone, a planned sprint takes priority, followed by the parent's sprint, "
+        "a matching existing assignment and the earliest remaining sprint. Unscheduled work "
+        "without a matching sprint goes into the current iteration unless postponed. "
+        "[scripts/board.py]({blob}/scripts/board.py) updates this board on issue changes, "
+        "merges and scheduled runs."
     )
 
     def text(self) -> str:
@@ -610,6 +635,7 @@ class Board:
     CARDS: ClassVar[str] = f"""query BoardCards($owner: String!, $number: Int!, $after: String) {{
         {OWNER} items(first: 100, after: $after) {{ pageInfo {{ hasNextPage endCursor }}
           nodes {{ id content {{ ... on Issue {{ number title state stateReason closedAt
+            milestone {{ number }}
             labels(first: 50) {{ nodes {{ name }} }} comments {{ totalCount }}
             closedByPullRequestsReferences(first: 1) {{ totalCount }} parent {{ number }} }} }}
           status: fieldValueByName(name: "{Project.STATUS}") {{

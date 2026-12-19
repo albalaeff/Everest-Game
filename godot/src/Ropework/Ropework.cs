@@ -31,9 +31,6 @@ public sealed partial class Ropework : Node3D, IFigureHook
     /// <summary>Where a device clinks, at its hand's side of the harness, in a climber's own frame.</summary>
     private const double HarnessAside = 0.18;
     private const double HarnessUp = 0.95;
-    /// <summary>How far round from the way the body faces the player may look before their own body
-    /// is left undrawn, its eyes inside it (the climbers' own).</summary>
-    private const double Behind = 1.45;
     /// <summary>How near the player's eyes come to the line up Pemba's middle before he's left
     /// undrawn, and how far off they go before he's drawn again (the climbers' own).</summary>
     private const float Inside = 0.5f;
@@ -153,25 +150,17 @@ public sealed partial class Ropework : Node3D, IFigureHook
         return gear;
     }
 
-    /// <summary>Whether a climber's rope work is seen: not where the eyes are inside the body it's
-    /// on, as the climbers leave the body itself undrawn.</summary>
+    /// <summary>The player's rig stays visible through a turn. Hide Pemba's gear with him
+    /// while the camera is inside his body.</summary>
     private bool Seen(RopeGear gear, Camera3D camera)
     {
         if (gear.Root is not { } root)
         {
             return false;
         }
-        if (gear.Who == FigureOf.Own && gear.Down)
-        {
-            // Down, the eyes are in the head, and the cowstails at the harness below them.
-            return true;
-        }
         if (gear.Who == FigureOf.Own)
         {
-            var ahead = -camera.GlobalBasis.Z;
-            var look = Math.Atan2(-ahead.X, -ahead.Z);
-            var faces = RopeFrames.Heading(root) - gear.Ropes.Turn;
-            return Math.Abs(Mathf.Wrap(look - faces, -Math.PI, Math.PI)) < Behind;
+            return true;
         }
         var at = new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z);
         var up = new Vector3((float)root.Ay.X, (float)root.Ay.Y, (float)root.Ay.Z);
