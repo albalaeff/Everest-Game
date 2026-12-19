@@ -18,8 +18,8 @@ namespace Everest.Timing;
 /// The climb through (#400's gate: "a climb from Base Camp to Camp 1 plays in the Windows build at
 /// 60 fps on the laptop"): a fresh climb, nothing saved, that the body climbs by itself as the game
 /// plays it, its player holding W and looking up the route, letting the body climb each face the
-/// coach asks about, holding F where the way is barred and, as a last resort, moved on past where it
-/// stuck (<see cref="StuckWatch"/>). Every frame is timed as it's shown, vsync and all, as a player
+/// coach asks about, holding F where the way is barred and stopping if still stuck
+/// (<see cref="StuckWatch"/>). Every frame is timed as it's shown, vsync and all, as a player
 /// sees it: so many metres a row, the frames a second, those dropped, the graphics card's time and
 /// the game's nodes' (<see cref="ClimbThroughLog"/>); now and then a picture. At Camp 1 it writes
 /// the results, a JSON file and a table, beside the benchmark's, and quits.
@@ -57,7 +57,7 @@ public sealed partial class ClimbThrough : Node
     private Route _route = null!;
     private WalkHud? _hud;
     private ClimbThroughLog _log = null!;
-    private readonly StuckWatch _stuck = new();
+    private StuckWatch _stuck = null!;
     private readonly List<string> _events = [];
     private readonly List<Task> _saving = [];
     private string _out = "";
@@ -67,7 +67,7 @@ public sealed partial class ClimbThrough : Node
     private int _untimed;
     private double _nextPicture;
     private double _nextReport;
-    private double _hauling = -1;
+    private bool _hauling;
     private int _sheets;
     private bool _done;
     private string _startHour = "";
@@ -77,6 +77,7 @@ public sealed partial class ClimbThrough : Node
     public void Build(Options options, Climb climb, Walker walker, Route route)
     {
         _options = options;
+        _stuck = new StuckWatch(options);
         _climb = climb;
         _walker = walker;
         _route = route;
@@ -91,7 +92,7 @@ public sealed partial class ClimbThrough : Node
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         GetTree().ProcessFrame += () => _processStart = Time.GetTicksUsec();
         Engine.TimeScale = _options.TimeScale;
-        _climb.Immortal = true;
+        _climb.Immortal = _options.AllowSkip;
         var refresh = DisplayServer.ScreenGetRefreshRate();
         _log = new ClimbThroughLog(_options.Segment, refresh > 0 ? refresh : 60);
         _hud = GetNodeOrNull<WalkHud>("../Hud");
@@ -122,14 +123,28 @@ public sealed partial class ClimbThrough : Node
         }
         _untimed = Math.Max(0, _untimed - 1);
 
-        KeepPlaying(seconds);
-        Drive(delta, along, seconds);
-        Picture(seconds, along);
-        Report(seconds, along);
+        // A terminal frame must never trigger a skip, even if the watchdog is due now too.
+        if (_climb.Physics.Climber(_climb.Player).Dead && !_options.AllowSkip)
+        {
+            Finish(seconds, along, "dead");
+            return;
+        }
         if (along >= _end || seconds >= _options.Minutes * 60)
         {
-            Finish(seconds, along);
+            Finish(seconds, along, along >= _end ? "target" : "timeout");
+            return;
         }
+        var move = _stuck.Frame(delta, along);
+        if (move == StuckMove.Stop)
+        {
+            Note(seconds, $"still stuck at {along:F1} m ({State()}): stopping");
+            Finish(seconds, along, "no-progress");
+            return;
+        }
+        KeepPlaying(seconds);
+        Drive(delta, along, seconds, move);
+        Picture(seconds, along);
+        Report(seconds, along);
     }
 
     /// <summary>Nothing between the player and the climb: a sheet the coach opened closed, so the
@@ -151,7 +166,7 @@ public sealed partial class ClimbThrough : Node
 
     /// <summary>The player's hands on the keys: W held, the look turned up the route, F held or the
     /// climber moved on where they've stuck.</summary>
-    private void Drive(double delta, double along, double seconds)
+    private void Drive(double delta, double along, double seconds, StuckMove move)
     {
         _climb.Driven = (1, 0);
         var x = _climb.Physics.Climber(_climb.Player).X;
@@ -160,46 +175,21 @@ public sealed partial class ClimbThrough : Node
         var turn = TurnRate * delta;
         _climb.Look.Turn(Math.Clamp(off, -turn, turn), Math.Clamp(Tip - _climb.Look.AimPitch, -turn, turn));
 
-        switch (_stuck.Frame(delta, along))
+        if (move == StuckMove.Haul && !_hauling)
         {
-            case StuckMove.Haul:
-                if (_hauling < 0)
-                {
-                    Note(seconds, $"stuck at {along:F1} m ({State()}): holding F");
-                    _hauling = 0;
-                }
-                // Pressed again now and then, in case the window lost its focus and let it go.
-                _hauling -= delta;
-                if (_hauling <= 0)
-                {
-                    Key(Godot.Key.F, true);
-                    _hauling = 1;
-                }
-                break;
-            case StuckMove.Skip:
-                LetGoOfF();
-                var to = along + SkipMetres;
-                Note(seconds, $"still stuck at {along:F1} m ({State()}): moved on to {to:F1} m");
-                _walker.Teleport(_route.DistanceAt(to));
-                _untimed = AfterSkip;
-                break;
-            default:
-                LetGoOfF();
-                break;
+            Note(seconds, $"stuck at {along:F1} m ({State()}): holding F");
+        }
+        // Press is idempotent and restores a hold released on focus loss.
+        _hauling = move == StuckMove.Haul;
+        _climb.DriveHaul(_hauling);
+        if (move == StuckMove.Skip)
+        {
+            var to = along + SkipMetres;
+            Note(seconds, $"still stuck at {along:F1} m ({State()}): moved on to {to:F1} m");
+            _walker.Teleport(_route.DistanceAt(to));
+            _untimed = AfterSkip;
         }
     }
-
-    private void LetGoOfF()
-    {
-        if (_hauling >= 0)
-        {
-            Key(Godot.Key.F, false);
-            _hauling = -1;
-        }
-    }
-
-    private static void Key(Key key, bool pressed) =>
-        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = pressed });
 
     /// <summary>A picture every so often, read back from the graphics card (the frames after it left
     /// untimed) and saved smaller, as a JPEG, off the main thread.</summary>
@@ -217,7 +207,11 @@ public sealed partial class ClimbThrough : Node
         {
             var height = Math.Max(1, image.GetHeight() * PictureWidth / Math.Max(1, image.GetWidth()));
             image.Resize(PictureWidth, height, Image.Interpolation.Bilinear);
-            image.SaveJpg(path, 0.85f);
+            var error = image.SaveJpg(path, 0.85f);
+            if (error != Error.Ok)
+            {
+                throw new System.IO.IOException($"Could not save {path} ({error})");
+            }
         }));
     }
 
@@ -271,16 +265,17 @@ public sealed partial class ClimbThrough : Node
         return string.Join(", ", parts);
     }
 
-    private void Finish(double seconds, double along)
+    private void Finish(double seconds, double along, string reason)
     {
         _done = true;
         _climb.Driven = null;
-        LetGoOfF();
+        _climb.DriveHaul(false);
         Engine.TimeScale = 1;
-        Task.WaitAll([.. _saving]);
         var size = GetViewport().GetVisibleRect().Size;
         var whole = _log.Whole;
         var reached = along >= _end;
+        var headless = DisplayServer.GetName() == "headless";
+        var (outcome, routeEligible) = _stuck.Result(reason == "target", whole.Frames.Count > 0, headless);
         var summary = new Dictionary<string, object>
         {
             ["label"] = _options.Label,
@@ -296,6 +291,15 @@ public sealed partial class ClimbThrough : Node
             ["from"] = Round(_startAlong),
             ["to"] = Round(along),
             ["reached"] = reached,
+            ["seed"] = _climb.Expedition.Scenario.Seed,
+            ["outcome"] = outcome,
+            ["headless"] = headless,
+            ["routeEligible"] = routeEligible,
+            ["gateEligible"] = routeEligible,
+            ["gateEligibilityScope"] = "route-only",
+            ["gateChecksPending"] = new[] { "targetHardware", "resolution", "graphicsSettings", "performanceThresholds" },
+            ["stopReason"] = reason,
+            ["skips"] = _stuck.Skips,
             ["minutes"] = Round(seconds / 60),
             ["hours"] = $"{_startHour}-{Hour()}",
             ["whole"] = Row(whole),
@@ -313,6 +317,17 @@ public sealed partial class ClimbThrough : Node
         var table = Table(summary, whole, reached, seconds, along);
         System.IO.File.WriteAllText(System.IO.Path.Combine(_out, $"{Prefix()}climb.txt"), table);
         GD.Print(table);
+        // Preserve both timing reports even if an optional picture stalls or fails.
+        try
+        {
+            Task.WaitAll([.. _saving]);
+        }
+        catch (AggregateException error)
+        {
+            GD.PushError($"Climb through: screenshot save failed after writing the timing reports. {error.Flatten().Message}");
+            GetTree().Quit(1);
+            return;
+        }
         GetTree().Quit();
     }
 
@@ -322,6 +337,8 @@ public sealed partial class ClimbThrough : Node
         var invariant = CultureInfo.InvariantCulture;
         text.AppendLine(invariant, $"Everest climb through {_options.Label}: {summary["adapter"]}, {summary["renderer"]}, {summary["window"]} at {_options.Scale:P0}, {(summary["settings"] is string { Length: > 0 } settings ? settings : "the usual settings")}, vsync {summary["vsync"]} ({_log.Period:F2} ms a refresh)");
         text.AppendLine(invariant, $"{(reached ? "Reached" : "Stopped at")} {along:F1} m from {_startAlong:F1} m in {seconds / 60:F1} minutes, {summary["hours"]} on the mountain{(_options.TimeScale != 1 ? $", the clock {_options.TimeScale}x" : "")}");
+        text.AppendLine(invariant, $"Seed {summary["seed"]}, {summary["outcome"]} ({summary["stopReason"]}), skips {summary["skips"]}, route eligible {summary["routeEligible"]}");
+        text.AppendLine("The performance gate is unverified. Check target hardware, resolution, graphics settings and frame-time thresholds separately.");
         text.AppendLine(invariant, $"Whole climb: {whole.Fps:F1} fps, {whole.DroppedShare:P1} of frames dropped, frame median {whole.Frames.Median:F2} ms (p99 {whole.Frames.P99:F2}), GPU median {whole.Gpu.Median:F2} ms (p99 {whole.Gpu.P99:F2}), nodes {whole.Process.Median:F2} ms");
         text.AppendLine();
         text.AppendLine("metres     hour    min    fps  median    p99   worst  dropped    GPU  GPU p99  nodes");

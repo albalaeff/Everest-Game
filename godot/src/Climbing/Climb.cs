@@ -180,6 +180,19 @@ public sealed partial class Climb : Node
     /// (<c>Timing/ClimbThrough</c>). None, the keyboard steers.</summary>
     public (int Up, int Across)? Driven { get; set; }
 
+    /// <summary>The climb through's F key, through the same controls as the player's.</summary>
+    internal void DriveHaul(bool held)
+    {
+        if (held)
+        {
+            _controls.Press(ClimbKey.Haul);
+        }
+        else
+        {
+            _controls.Release(ClimbKey.Haul);
+        }
+    }
+
     /// <summary>How far along the ground <paramref name="climber"/> is drawn now, in metres: the
     /// physics' own measure, but straight over a ladder from one end to the other, where the ground's
     /// would stand still at one lip and leap to the other (<see cref="DrawnAlong"/>).</summary>
@@ -201,7 +214,7 @@ public sealed partial class Climb : Node
     /// the picture, the saves kept in <paramref name="saves"/> (none when null). With
     /// <paramref name="awaitBegin"/> and nothing saved, a stand-in waits at Base Camp, not under way,
     /// until the player has chosen their climber and their pack (<see cref="Begin"/>).</summary>
-    public void Build(Daylight daylight, bool running, string? saves, bool assisted = true, bool awaitBegin = false)
+    public void Build(Daylight daylight, bool running, string? saves, bool assisted = true, bool awaitBegin = false, uint? seed = null)
     {
         _daylight = daylight;
         Running = running;
@@ -213,7 +226,7 @@ public sealed partial class Climb : Node
         var resumed = SoloClimb.Resume(_store.Load(), Rules.All);
         _choices = resumed is null ? null : ClimbChoices.Load(saves);
         Underway = resumed is not null || !awaitBegin;
-        Start(resumed ?? Expedition.Start(ClimbChoices.StandIn(Mountain, NewSeed()), Rules.All), save: resumed is null && Underway);
+        Start(resumed ?? Expedition.Start(ClimbChoices.StandIn(Mountain, seed ?? NewSeed()), Rules.All), save: resumed is null && Underway);
         Trail = new Trail(Physics.Terrain.Points[^1].X);
         _drawnAlong = new DrawnAlong(Physics, Mountain.Route.Layout.Ladders);
         Footing = new PlayerFooting(Physics, Player);

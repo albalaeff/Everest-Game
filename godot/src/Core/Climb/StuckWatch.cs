@@ -12,6 +12,9 @@ public enum StuckMove
     /// broken ladder back up, a rescue line, a hand to Pemba.</summary>
     Haul,
 
+    /// <summary>Ends the run where the climber is stuck.</summary>
+    Stop,
+
     /// <summary>Gives up on the way here and is put further along, as the god mode would.</summary>
     Skip,
 }
@@ -20,10 +23,10 @@ public enum StuckMove
 /// Whether a climb through (#400's gate) has stuck where the body alone can't go on, by how long it's
 /// been since the climber was last a metre further along than ever: a minute stood, and its player
 /// holds F for half a minute, as the coach would have them; two and a half minutes, and it gives up
-/// on the way there and moves on. Pemba's waits on a ladder and a slow face never come near it.
+/// and writes the result there. Only a diagnostic run may skip ahead.
 /// Its seconds are the mountain's, so a clock run faster gets stuck as soon, in steps, as in play.
 /// </summary>
-public sealed class StuckWatch
+public sealed class StuckWatch(Options options)
 {
     /// <summary>Metres further along than ever that count as getting on.</summary>
     public const double Progress = 1;
@@ -37,7 +40,22 @@ public sealed class StuckWatch
 
     private double _clock;
     private double _best = double.NegativeInfinity;
+    private double _lastSkip = double.NegativeInfinity;
     private double _since;
+
+    public int Skips { get; private set; }
+
+    /// <summary>Only the route and timing mode are checked here. The target hardware, resolution,
+    /// settings and frame times need separate verification, even on a rendered run.</summary>
+    public (string Outcome, bool RouteEligible) Result(bool complete, bool timed, bool headless)
+    {
+        if (options.AllowSkip || options.Along is not null || Skips > 0)
+        {
+            return ("assisted", false);
+        }
+        var eligible = complete && timed && !headless && options.To is null && options.Hour is null && options.TimeScale == 1;
+        return (complete ? "complete" : "stalled", eligible);
+    }
 
     /// <summary>A frame <paramref name="seconds"/> long, the climber <paramref name="along"/> metres
     /// along: what the player does now.</summary>
@@ -53,6 +71,13 @@ public sealed class StuckWatch
         var stood = _clock - _since;
         if (stood >= SkipAfter)
         {
+            // A jump over a ladder can put the climber back at the same lip. Don't loop there.
+            if (!options.AllowSkip || along < _lastSkip + Progress)
+            {
+                return StuckMove.Stop;
+            }
+            Skips++;
+            _lastSkip = along;
             _since = _clock;
             _best = along;
             return StuckMove.Skip;

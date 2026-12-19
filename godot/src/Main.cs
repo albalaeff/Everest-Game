@@ -58,7 +58,7 @@ public partial class Main : Node3D
         // the player's own climb stays as they left it.
         var awaitBegin = !options.Benchmark && !options.ClimbThrough && options.Along is null && options.Hour is null;
         var saves = options.Benchmark || options.ClimbThrough ? null : Saves;
-        climb.Build(daylight, running: !options.Benchmark, saves, options.Assisted, awaitBegin);
+        climb.Build(daylight, running: !options.Benchmark, saves, options.Assisted, awaitBegin, options.Seed);
         // Off the trail a body walks the glacier's own ground, stopped by its towers, tents, steps too
         // steep for the feet and the valley's walls (free movement, #338).
         var icefall = level.Icefall;
