@@ -153,8 +153,7 @@ internal sealed partial class Figure : Node3D
         Arrange();
     }
 
-    /// <summary>Whether the body is seen, or only its shadow: the player's own, turned from where
-    /// they look so far that their eyes would be inside it; Pemba, with the player's eyes inside him.</summary>
+    /// <summary>Keep only Pemba's shadow while the player's eyes are inside him.</summary>
     public void Seen(bool seen)
     {
         if (seen == _seen)

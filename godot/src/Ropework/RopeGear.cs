@@ -52,9 +52,6 @@ internal sealed partial class RopeGear : Node3D
 
     public ClimberRopes Ropes { get; private set; } = null!;
 
-    /// <summary>Whether the body is down: falling, lying where it came to rest, or getting up.</summary>
-    public bool Down => _fall.Down;
-
     /// <summary>Whether the hands worked the rope since the last frame was drawn: its sounds are new.</summary>
     public bool Reached { get; set; }
 
