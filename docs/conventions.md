@@ -13,7 +13,7 @@ Every change to this codebase follows the rules in this file, and those of each 
 | the rendering and the page: `src/rendering/`, `src/page/` | [conventions/rendering.md](conventions/rendering.md) |
 | the 3D picture: `src/rendering3d/`, the sound in `src/sound/`, and the page's `FirstPersonSink` | [conventions/rendering-3d.md](conventions/rendering-3d.md) |
 | the room server: `src/room/`, and the page's `RoomClient` | [conventions/room-server.md](conventions/room-server.md) |
-| what the player sees, hears or touches: `src/rendering/`, `src/rendering3d/`, `src/sound/`, `src/interface/`, `src/input/`, `src/page/`, `index.html`, `src/style.css`, the texts in `content/` | [guidelines.md](guidelines.md), the design guidelines, and its page for the change |
+| what the player sees, hears or touches: `src/rendering/`, `src/rendering3d/`, `src/sound/`, `src/interface/`, `src/input/`, `src/page/`, `reference/browser.html`, `src/style.css`, the texts in `content/` | [guidelines.md](guidelines.md), the design guidelines, and its page for the change |
 | the game's other areas, once they have rules of their own | their file in `docs/conventions/`, named here when it comes |
 
 A change to `scripts/` or to the docs alone follows this file only. (Fill the table in as areas get rules of their own, one file each in `docs/conventions/`; [../spec.md](../spec.md) is what the game's areas implement.)
@@ -30,7 +30,7 @@ A change to `scripts/` or to the docs alone follows this file only. (Fill the ta
 
 ## Modules
 
-The game is a static TypeScript site; the Python under `scripts/` runs the workflow, not the game ([../spec.md](../spec.md) → Technical architecture). Its code is in `src/`, which Vite bundles from `index.html`; a module below gets its folder there with its first issue.
+The supported game is Godot/.NET; the retained TypeScript reference and room server live in `src/`. The Python under `scripts/` runs the workflow, not the game ([../spec.md](../spec.md) → Technical architecture). Vite serves `reference/browser.html` only for Godot migration tooling. The retained TypeScript modules have these boundaries:
 
 ```
 simulation core  →  agents, slope physics  →  rendering, interface, sound  →  the page
@@ -78,7 +78,7 @@ Text files use LF line endings on every OS (`.gitattributes`, and ruff formats w
 ## Tests
 
 - Write the tests first, watch them fail, then implement.
-- The game's tests: Vitest for the simulation, the agents and the physics, each on a seed, so a failure replays; Playwright for the page, as a story a player would recognise; and a balance check that plays many seeded expeditions headless and holds the outcomes to the knowledge base (the summit times and death rates the spec cites). A Vitest test sits beside its code as `<name>.test.ts`; a Playwright story goes in `e2e/`: the 3D game's as `<name>3d.spec.ts`, on a PC for now (`playwright.config.ts`), the only ones CI runs; the 2D game's stay, on a PC and each phone, and run with `npm run e2e:2d` on request. CI runs them beside the scripts' checks (README → Tests has the commands); the balance check comes with #47.
+- The shared TypeScript tests use Vitest for simulation, agents, physics, reference parity and room protocol; a test sits beside its code as `<name>.test.ts`. Native game tests are in `godot/tests` and `godot/core-tests`, run by the Godot workflow. The browser player E2E suites are retired; Playwright is retained only for migration extraction tools.
 - The scripts' tests, in `tests/`: mark pure tests `pytest.mark.unit`; the agent manager's database test is `pytest.mark.db`, skipped without `TEST_DATABASE_URL`. Deprecation warnings fail the run (`filterwarnings` in `pyproject.toml`): fix them when they appear; ignore one only for third-party code, with a comment. Shared helpers live in `tests/fakes.py`.
 - Tests run in parallel (pytest-xdist; README → Tests), so a test never relies on another having run before it, writes files only under its `tmp_path`, and never depends on the developer's environment.
 - End-to-end tests run the real parts together: the game's on one seed and a recorded sequence of actions, as a story a player would recognise; the scripts' on a fake clock and a fake GitHub, as a story a user would recognise. Add one when a change crosses modules.
@@ -91,7 +91,7 @@ A step is done when:
 2. `uv run ruff format --check` passes.
 3. `uv run mypy scripts` passes.
 4. `uv run pytest` passes.
-5. The game's own checks pass (its lint, format, type check, Vitest and Playwright); README → Tests names them.
+5. The game's own checks pass (shared lint, format, type check, Vitest and relevant Godot checks); README → Tests names them.
 6. CI is green on the task's PR, and the PR is merged into `main`.
 7. Nothing is left unwired: every new piece of code is reachable from an entry point, or is used by the very next step.
 8. The code it adds or touches follows **Objects** above.

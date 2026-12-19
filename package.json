@@ -2,32 +2,27 @@
   "name": "everest",
   "version": "0.1.0",
   "private": true,
-  "description": "Everest, a browser simulator-trainer for climbing Everest",
+  "description": "Everest Godot migration reference and shared room server",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
     "room": "wrangler dev",
-    "lint": "eslint src e2e \"*.config.ts\"",
-    "format": "prettier --write index.html src e2e \"*.config.*\"",
-    "format:check": "prettier --check index.html src e2e \"*.config.*\"",
+    "lint": "eslint src \"*.config.ts\"",
+    "format": "prettier --write src \"*.config.*\" reference/browser.html",
+    "format:check": "prettier --check src \"*.config.*\" reference/browser.html",
     "typecheck": "tsc && tsc -p tsconfig.core.json && tsc -p tsconfig.node.json && tsc -p tsconfig.worker.json",
-    "test": "vitest run",
-    "e2e": "playwright test",
-    "e2e:2d": "playwright test -c playwright.2d.config.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",
     "@eslint/js": "^10.0.0",
     "@fontsource-variable/jost": "^5.3.1",
-    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "@types/three": "^0.187.0",
     "eslint": "^10.16.0",
+    "playwright": "^1.65.2",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",

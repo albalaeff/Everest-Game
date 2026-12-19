@@ -25,7 +25,7 @@ missing one, and never prints a secret. Without uv yet, Claude installs it first
 | Piece | Why | Who fixes it |
 |---|---|---|
 | uv and Python 3.14 | runs the workflow's scripts; `uv sync` fetches Python and the dependencies | Claude: `winget install --id astral-sh.uv`, `uv sync` |
-| Node | builds and tests the game, 24 or later; npm comes with it and `npm ci` fetches its tools | Claude: `winget install --id OpenJS.NodeJS.LTS`, then a new terminal and `npm ci` |
+| Node | tests the retained TypeScript reference and room server, 24 or later; npm comes with it and `npm ci` fetches its tools | Claude: `winget install --id OpenJS.NodeJS.LTS`, then a new terminal and `npm ci` |
 | Git hooks | refuse pushes to `main` from your clone | Claude: `git config core.hooksPath .githooks` |
 | GitHub | a token for the scripts (`GITHUB_TOKEN`, else `gh auth token`, else the one Git stores for github.com), and push access to the repository | **You**: sign in when asked; the owner adds new collaborators. A fine-grained token of yours can't write to a repository another person owns (403 on a push, an issue or a label, though the check says you can push): sign in through GitHub's window instead, or use a classic token with the `repo` scope |
 | Claude's prices | `docs/claude-prices.csv`, which prices Claude's work on each issue (PEB#390); in the repo, kept current by the watcher | Claude: `uv run python scripts/claude_prices.py refresh` |
@@ -62,8 +62,7 @@ key), never production's.
 
 ## Running it
 
-`npm ci`, then `npm run dev`: README → Local development has the rest, opening it on a phone
-included.
+Open `godot/project.godot` in Godot 4.8 .NET with the .NET 10 SDK. See [Godot README](../godot/README.md). Run `npm ci` for the shared room server and reference tooling.
 
 ## What Claude keeps running
 

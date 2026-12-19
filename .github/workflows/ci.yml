@@ -1,8 +1,8 @@
 name: CI
 
 # Every pull request is checked before it may be merged; main is checked again after each
-# merge, then published (`preview`; GitHub flow, #300). Task branches aren't checked on push:
-# their PR is.
+# merge (GitHub flow, #300). Task branches aren't checked on push: their PR is.
+# Production room deployment is deliberately separate and never runs here.
 on:
   pull_request:
   push:
@@ -17,8 +17,6 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # The 3D game's stories draw a whole glacier in software: minutes each, and room over that for
-    # a slow runner.
     timeout-minutes: 30
 
     steps:
@@ -65,14 +63,6 @@ jobs:
       - name: Test the game
         run: npm test
 
-      # The 3D game's stories alone, on a PC (playwright.config.ts): the game is made in 3D now,
-      # and the 2D game's stories (`npm run e2e:2d`) aren't checked here any more.
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Test the 3D game's page
-        run: npm run e2e
-
   secrets:
     # No secret in the history (PEB#59, PEB#538): gitleaks over every commit of what's checked
     # out, a PR's with main's, or main's on a push, but for the findings .gitleaksignore
@@ -114,7 +104,7 @@ jobs:
     # Every Dependabot PR (.github/dependabot.yml) merges itself once the rest has passed, by
     # squash as anyone's (#382). main has no rule that makes a merge wait for CI, so this job,
     # which needs the checks, is what waits. A merge by the workflow's own token starts no run,
-    # so the job then starts main's, which publishes it. That token may not change a workflow,
+    # so the job then starts main's checks. That token may not change a workflow,
     # so a PR that bumps the actions in .github/workflows waits for a person to merge it.
     needs: [checks, secrets]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
@@ -125,7 +115,7 @@ jobs:
       pull-requests: write
       actions: write
     steps:
-      - name: Merge, and publish main
+      - name: Merge, and check main
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -140,59 +130,3 @@ jobs:
           gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" \
             -f merge_method=squash -f sha="$HEAD" -f commit_title="$TITLE (#$PR)"
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
-
-  preview:
-    # Every merge into main goes on GitHub Pages once the rest has passed, with its room
-    # server on Cloudflare first (docs/production.md → The game). Run by hand on main, it
-    # publishes main again.
-    needs: [checks, secrets]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install the game's dependencies
-        run: npm ci
-
-      # Before the page: a page of this build finds a room server of its own build.
-      - name: Deploy the room server
-        run: npx wrangler deploy --var GAME_VERSION:${{ github.sha }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: "false"
-
-      - name: Build the game
-        run: npm run build
-        env:
-          VITE_COMMIT: ${{ github.sha }}
-          VITE_ROOM_SERVER: https://everest-room.alexalbalaeff.workers.dev
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-
-  pages:
-    # The page built by `preview`, published in a job of its own: GitHub lists a job's artifact
-    # for the next job, while `deploy-pages` in the job that uploaded it found none twice on
-    # 2026-12-08 ("No artifacts named github-pages"), and main stayed unpublished (#371).
-    needs: preview
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
