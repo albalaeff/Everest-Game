@@ -1,20 +1,20 @@
 # Production
 
-Where the game runs for real: the hosting, how a change gets there, its secrets. Whoever changes the hosting keeps this page true. The game is published free as a static site on GitHub Pages, with a small room server on Cloudflare Workers and Durable Objects for co-op ([../spec.md](../spec.md) → Technical architecture): every merge into `main` goes live (GitHub flow, #300). The Godot game, which the game is moving to (#397), goes out as a Windows build on a GitHub release instead (The Windows build, below).
+The supported game is a Godot Windows desktop build distributed via GitHub releases. The Cloudflare Worker and Durable Objects are retained for planned Godot co-op. The standalone browser game and its Pages deployment are retired (#402, #337).
 
 ## The hosting
 
-- **The game:** GitHub Pages of this repository, https://albalaeff.github.io/Everest-Game/: The game, below.
-- **The room server:** the Worker `everest-room`, at https://everest-room.alexalbalaeff.workers.dev, on the Cloudflare account **Everest Cloudflare (albalaeff)**, albalaeff's, on the free plan with no card ([conventions/room-server.md](conventions/room-server.md)). Each room is a Durable Object of the class `RoomObject`, stored in SQLite, the only kind the free plan runs. The job that publishes the game deploys it (The game, below); its address is the build's `VITE_ROOM_SERVER`.
+- **The game:** Windows release (The Windows build, below).
+- **The room server:** the Worker `everest-room`, at https://everest-room.alexalbalaeff.workers.dev, on the Cloudflare account **Everest Cloudflare (albalaeff)**, albalaeff's, on the free plan with no card ([conventions/room-server.md](conventions/room-server.md)). Each room is a Durable Object of the class `RoomObject`, stored in SQLite, the only kind the free plan runs. The independent room job deploys it (The room deployment, below).
   - **Rooms are never deleted:** a paused room waits with its climbers where they were. A room saved by a build the current one can't go on with is kept as well, and its players are told so.
   - **The free plan's daily limits** are 100,000 requests and 13,000 GB·s of Durable Objects. A room in play counts 128 MB for every second anyone's in it, so the day holds about 28 hours of rooms in play. Writes are limited too, to 100,000 rows: a room writes a few every ten seconds of play. albalaeff watches them, on the dashboard: Workers & Pages → `everest-room` → Metrics.
 - **Secrets:** in the repository's Actions secrets, nothing in git. `CLOUDFLARE_API_TOKEN` is the token `everest-room-server-deploy` (Workers Scripts · Edit, no expiry), and `CLOUDFLARE_ACCOUNT_ID` the account's ID. Nobody can read them back: to change the token, albalaeff edits its rights on Cloudflare, or makes a new one and pastes it over the secret.
 
-## The game
+## The room deployment
 
-Every merge into `main` is published to https://albalaeff.github.io/Everest-Game/, to open on a PC or a phone; the page's last line names the commit. The job `preview` in `ci.yml` does it once `checks` and `secrets` pass. It deploys the room server first, `wrangler deploy` with the Cloudflare secrets and the commit as `GAME_VERSION`, then builds the page with the same commit, and the job `pages` publishes it with GitHub Pages' own actions: in a job of its own, as `deploy-pages` in the job that uploaded the page found no page to publish (#371). Between the two, a page still open on the old build is asked to reload, and says the game is being updated until the new page is published. Actions → CI → Run workflow on `main` publishes `main` again; re-running an older run would publish its older commit. A merge that breaks the game is undone with a PR that reverts it.
+After `checks` and `secrets` pass on `main`, the `room` job in `ci.yml` runs `wrangler deploy` with the same Cloudflare configuration and commit-based `GAME_VERSION` as before. No page is built or published. The existing Worker, protocol, SQLite Durable Objects, migrations and saved rooms are unchanged. Actions → CI → Run workflow on `main` deploys the room server again; an old run would deploy its old commit.
 
-Pages is turned on once, by the repository's owner: Settings → Pages → Source: *GitHub Actions*; its environment, `github-pages`, takes deploys from `main` only (Settings → Environments). Each publish replaces the whole site.
+The last published GitHub Pages site and the repository's Pages configuration are not deleted by this PR. No new Pages artifacts or deployments are produced. Any live site decommissioning or saved-data changes require separate review.
 
 ## The Windows build
 
