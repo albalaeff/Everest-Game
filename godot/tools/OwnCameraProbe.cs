@@ -1,5 +1,8 @@
+using System;
 using System.Linq;
+using Everest.Climbers;
 using Everest.Climbing;
+using Everest.Core;
 using Everest.Core.Camps;
 using Everest.Core.Climbers;
 using Everest.Simulation;
@@ -97,6 +100,40 @@ public partial class OwnCameraProbe : Node, IFigureHook
         {
             return "no fall eyes";
         }
-        return (_climb.Passing?.Passage ?? Passage.Outside).ToString();
+        var passage = _climb.Passing?.Passage ?? Passage.Outside;
+        if (passage == Passage.ComingOut && SleeveAtCamera(camera))
+        {
+            return "garment in front of the near plane on tent exit";
+        }
+        return passage.ToString();
+    }
+
+    // Sample the worn garment in the box from the eye to the 16:9 near plane.
+    // The headless viewport itself is square. Use the same view as the rendered smoke.
+    private bool SleeveAtCamera(Camera3D camera)
+    {
+        var figure = GetNode<Figure>("../Climbers/Own");
+        var cloth = GetNode<Climbers>("../Climbers").Kit!.GarmentGeometry;
+        var bones = Enumerable.Range(0, ClimberRig.Count).Select(figure.Pose.Skin).ToArray();
+        var points = cloth[Geometry.Position];
+        var indices = cloth[Geometry.Bones];
+        var weights = cloth[Geometry.Weights];
+        var view = camera.GlobalTransform.AffineInverse() * figure.GlobalTransform;
+        var halfHeight = camera.Near * Math.Tan(camera.Fov * Math.PI / 360);
+        for (var p = 0; p < points.Count; p++)
+        {
+            var v = V3.Zero;
+            for (var i = 0; i < 4; i++)
+            {
+                v += bones[(int)indices[p, i]].Point(points.Vector(p)) * weights[p, i];
+            }
+            var eye = view * new Vector3((float)v.X, (float)v.Y, (float)v.Z);
+            if (eye.Z <= 0 && eye.Z >= -camera.Near && Math.Abs(eye.Y) <= halfHeight
+                && Math.Abs(eye.X) <= halfHeight * 16 / 9)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

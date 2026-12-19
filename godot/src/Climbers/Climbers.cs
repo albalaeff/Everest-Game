@@ -388,7 +388,9 @@ public sealed partial class Climbers : Node3D
             // Before the eyes: a hook may pose the figure again (its hands on a ladder's rungs).
             FigureHooks.Posed(_hooks, frame);
         }
-        var eyes = frame.Eyes ?? (walker.Still || through is not null
+        // The doorway leads the look while crawling. Once seated, a free look needs the same
+        // clearance over the shoulder as outside, including as the camera follows into the exit.
+        var eyes = frame.Eyes ?? (walker.Still || running?.Passing?.Look is not null
             ? pose.Eyes(headYaw, headPitch)
             : pose.FirstPersonEyes(headYaw, headPitch));
         if (through is not null && frame.Eyes is null)

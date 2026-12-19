@@ -62,12 +62,14 @@ func run():
             probe.Enter()
         elif state == "Inside":
             probe.Turn()
-            await process_frame
-            var seated = probe.Sample()
-            if seated != "Inside":
-                push_error("Expected seated pose after sharp turn, got %s" % seated)
-                quit(1)
-                return
+            # Let the camera follow the turn before the first kneeling frames on exit.
+            for j in 8:
+                await process_frame
+                var seated = probe.Sample()
+                if seated != "Inside":
+                    push_error("Expected seated pose after sharp turn, got %s" % seated)
+                    quit(1)
+                    return
             print("PASS own camera seated turn")
             probe.Leave()
     push_error("Timed out waiting for %s" % phases[0])
