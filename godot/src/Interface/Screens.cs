@@ -485,7 +485,8 @@ public sealed partial class Screens : CanvasLayer
     {
         if (_stack.Count > 0)
         {
-            _hints.Tell(_stack[^1].Hints(), _gamepad);
+            var screen = _stack[^1];
+            _hints.Tell(screen.Hints(), _gamepad, screen is BaseCampScreen ? screen.Back : null);
         }
     }
 

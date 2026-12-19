@@ -18,7 +18,7 @@ public sealed partial class HintBar : HBoxContainer
 
     /// <summary>Shows <paramref name="hints"/>, for the keyboard or, if <paramref name="gamepad"/>,
     /// for a gamepad.</summary>
-    public void Tell(IEnumerable<(Hint Hint, string Words)> hints, bool gamepad)
+    public void Tell(IEnumerable<(Hint Hint, string Words)> hints, bool gamepad, System.Action? back = null)
     {
         foreach (var child in GetChildren())
         {
@@ -28,7 +28,23 @@ public sealed partial class HintBar : HBoxContainer
         foreach (var (hint, words) in hints)
         {
             var (key, round) = Cap(hint, gamepad);
-            AddChild(KeyCaps.Pair(key, words, GameTheme.Hint, round));
+            var pair = KeyCaps.Pair(key, words, GameTheme.Hint, round);
+            if (hint == Hint.Back && back is not null)
+            {
+                // Base Camp has no Back row. Make the existing hint usable by mouse too.
+                pair.MouseFilter = MouseFilterEnum.Stop;
+                pair.MouseDefaultCursorShape = CursorShape.PointingHand;
+                pair.GuiInput += input =>
+                {
+                    if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } click
+                        && new Rect2(Vector2.Zero, pair.Size).HasPoint(click.Position))
+                    {
+                        pair.AcceptEvent();
+                        back();
+                    }
+                };
+            }
+            AddChild(pair);
         }
     }
 
