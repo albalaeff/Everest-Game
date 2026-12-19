@@ -112,6 +112,7 @@ func run():
             return
         var end := line("set-off").get_global_rect().end
         check(focus_key() == "jumar" and end.y < hints.global_position.y and end.x < panels[0].global_position.x, "departure clears hints and panel at " + str(size))
+    var empty_water := replacing and mode == "mouse"
     if replacing:
         await select("next")
         check(has_text(warning), "optional departure also warns")
@@ -122,9 +123,14 @@ func run():
         check(file_text(SAVE) == save and file_text(CHOICES) == choices, "cancelling preserves both files")
         await select(start)
         await select("next")
+        if empty_water:
+            await click(line("water"), MOUSE_BUTTON_WHEEL_DOWN)
+            await click(line("water"), MOUSE_BUTTON_WHEEL_DOWN)
+            check(value(line("water")) == local("0 L", "0 л"), "empty water selection")
         await select("next")
         check(gear_state("alert"), "cancelled check discarded")
-        await select("lamp")
+        check(has_text(local("Water supply checked", "Запас воды проверен")), "water check makes no quantity claim")
+        await select("water" if empty_water else "lamp")
         await back("next")
     if mode == "mouse":
         await click(line("jumar"), MOUSE_BUTTON_WHEEL_UP if replacing else MOUSE_BUTTON_WHEEL_DOWN)
@@ -144,8 +150,11 @@ func run():
     var chosen = JSON.parse_string(file_text(CHOICES))
     var saved = JSON.parse_string(file_text(SAVE))
     if chosen is Dictionary and saved is Dictionary:
-        check(chosen.kit == {"crampons": false, "lamp": replacing, "water": false}, "only explicit checks committed")
+        check(chosen.kit == {"crampons": false, "lamp": replacing and not empty_water, "water": empty_water}, "only explicit checks committed")
         check(chosen.pack.jumar == int(replacing), "jumar selection")
+        if empty_water:
+            var pack = saved.rules.packs.climbers[0]
+            check(pack.id == "player" and chosen.pack.water == 0 and pack.items.water == 0, "checking water adds no bottles")
         var player = saved.scenario.start["slope-physics"].climbers[0]
         check(player.id == "player" and player.kit == chosen.kit and player.gear.jumar == replacing, "actual player kit and gear")
     else:

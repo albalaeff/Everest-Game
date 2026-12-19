@@ -68,7 +68,7 @@
     "check-gear": "Check gear",
     "optional-gear": "Optional. Skipping checks affects your climb.",
     "gear-count": "Gear checks   {count} / {total}",
-    "gear-risk": "Skipped checks can leave you short of water, with a loose crampon or a dead headlamp.",
+    "gear-risk": "If you skip checks, you may get thirsty sooner, lose light or have a crampon come loose.",
     "replace-climb": "Setting off replaces your saved climb.",
     "to-pack": "Next: your pack",
     "tick": "Tick"
@@ -142,7 +142,7 @@
     "check-gear": "Проверить снаряжение",
     "optional-gear": "По желанию. Пропущенные проверки влияют на подъём.",
     "gear-count": "Проверено   {count} из {total}",
-    "gear-risk": "Без проверки в пути может погаснуть фонарь, ослабнуть крепление кошки или раньше времени закончиться вода.",
+    "gear-risk": "Если пропустить проверки, пить захочется раньше, фонарь может погаснуть, а крепление кошки — ослабнуть.",
     "replace-climb": "Выход на маршрут заменит текущее сохранение.",
     "to-pack": "Дальше: рюкзак",
     "tick": "Отметить"
