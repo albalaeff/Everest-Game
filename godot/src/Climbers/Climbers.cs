@@ -40,10 +40,6 @@ public sealed partial class Climbers : Node3D
     private const double HeadAlone = 0.6;
     private const double WalkingTurn = 0.45;
 
-    /// <summary>How far round from the body a look goes before the player's own body is behind their
-    /// eyes, and is drawn only into the shadow, radians.</summary>
-    private const double Behind = 1.45;
-
     /// <summary>How near the player's eyes come to the line up Pemba's middle, from his boots to his
     /// head, before he's drawn only into the shadow, and how far they go again before he's seen,
     /// metres: the climb's core walks the player and him along one line, so it can have one walk
@@ -405,7 +401,11 @@ public sealed partial class Climbers : Node3D
             // Before the eyes: a hook may pose the figure again (its hands on a ladder's rungs).
             FigureHooks.Posed(_hooks, frame);
         }
-        var eyes = frame.Eyes ?? pose.Eyes(headYaw, headPitch);
+        // The doorway leads the look while crawling. Once seated, a free look needs the same
+        // clearance over the shoulder as outside, including as the camera follows into the exit.
+        var eyes = frame.Eyes ?? (walker.Still || running?.Passing?.Look is not null
+            ? pose.Eyes(headYaw, headPitch)
+            : pose.FirstPersonEyes(headYaw, headPitch));
         if (through is not null && frame.Eyes is null)
         {
             // On hands and knees the head reaches out ahead of the neck along the trunk, as the rig's
@@ -439,11 +439,8 @@ public sealed partial class Climbers : Node3D
             camera.GlobalPosition = placed + _eyesOff;
             _cameraLeft = camera.GlobalPosition;
         }
-        var seen = Math.Abs(gaze.Yaw) < Behind;
-        _own.Seen(seen);
         // The gloves in the figure's hands' places, before its bones are drawn with them hidden.
         _gloves!.Place(pose, grips);
-        _gloves.Seen(seen);
         _own.Draw();
     }
 

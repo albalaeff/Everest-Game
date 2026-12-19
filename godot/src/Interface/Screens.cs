@@ -181,8 +181,10 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>From the main menu to the climb, behind the night.</summary>
     public void Climb() => IntoClimb(null);
 
-    /// <summary>Base Camp's screens before a new climb (#489): Your climber, the pack, the gear check,
-    /// over the mountain at dawn; Set off begins it (<see cref="Begin"/>).</summary>
+    /// <summary>Whether setting off from Base Camp will replace an existing climb.</summary>
+    internal bool ReplacesClimb => _climb?.Underway == true;
+
+    /// <summary>Choose a climber and a pack, with an optional gear check, before setting off.</summary>
     public void NewClimb()
     {
         if (_climb is null)
@@ -194,7 +196,7 @@ public sealed partial class Screens : CanvasLayer
         Push(new ClimberScreen(flow));
     }
 
-    /// <summary>From Base Camp's gear check to a new climb, behind the night: the climber the player
+    /// <summary>From Base Camp to a new climb, behind the night: the climber the player
     /// said they are, with the pack they chose and what they checked of their kit (#489).</summary>
     public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, CheckedKit kit) => IntoClimb(() =>
     {
@@ -483,7 +485,8 @@ public sealed partial class Screens : CanvasLayer
     {
         if (_stack.Count > 0)
         {
-            _hints.Tell(_stack[^1].Hints(), _gamepad);
+            var screen = _stack[^1];
+            _hints.Tell(screen.Hints(), _gamepad, screen is BaseCampScreen ? screen.Back : null);
         }
     }
 
@@ -496,6 +499,15 @@ public sealed partial class Screens : CanvasLayer
         {
             _scale = scale;
             _root.Theme = GameTheme.Build(scale);
+            // The pack's header icons and spacers take their sizes when built. Refit them
+            // with the rows so Set off and its save warning stay above the Back hint.
+            foreach (var screen in _stack)
+            {
+                if (screen is BaseCampPackScreen)
+                {
+                    screen.Rebuild();
+                }
+            }
         }
         var bottom = _root.Theme!.GetConstant("hints_bottom", GameTheme.Screen);
         var left = _root.Theme.GetConstant("left", GameTheme.Screen);
