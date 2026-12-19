@@ -41,7 +41,7 @@ const browser = await chromium.launch({
 });
 const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
 page.on("pageerror", (error) => console.error("page:", error.message));
-await page.goto(`${base}/?3d&god`);
+await page.goto(`${base}/reference/browser.html?3d&god`);
 await page.getByRole("button", { name: "I understand" }).click();
 await page.locator("#start").getByRole("button", { name: "Alone", exact: true }).click();
 await page.getByRole("button", { name: "Climb" }).click();
