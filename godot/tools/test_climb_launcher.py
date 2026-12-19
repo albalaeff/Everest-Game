@@ -1,10 +1,11 @@
 """Run with python godot/tools/test_climb_launcher.py. Windows exercises the batch file."""
+
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 launcher = Path(__file__).resolve().parents[1] / "run-climb-through.bat"
 source = launcher.read_text()
@@ -25,10 +26,20 @@ def fixture(mode, args):
 class Launcher(unittest.TestCase):
     def test_arguments(self):
         args = command.replace("%run%", "run-123").split()[1:]
-        self.assertEqual(args, [
-            "--log-file", "results-climb/run-123/engine.log", "--rendering-method", "mobile",
-            "--", "--climb-through", "--quality=low", "--label=low", "--out=results-climb/run-123",
-        ])
+        self.assertEqual(
+            args,
+            [
+                "--log-file",
+                "results-climb/run-123/engine.log",
+                "--rendering-method",
+                "mobile",
+                "--",
+                "--climb-through",
+                "--quality=low",
+                "--label=low",
+                "--out=results-climb/run-123",
+            ],
+        )
 
     @unittest.skipUnless(os.name == "nt", "requires Windows cmd.exe")
     def test_runs(self):
@@ -36,7 +47,9 @@ class Launcher(unittest.TestCase):
             root = Path(temp)
             # Replace only the game process and Explorer in a temporary launcher copy.
             stub = f'"{sys.executable}" "{Path(__file__).resolve()}" %fixture_mode%'
-            batch = source.replace(r".\Everest.exe", stub).replace('start "" "%out%"', "rem skip Explorer")
+            batch = source.replace(r".\Everest.exe", stub).replace(
+                'start "" "%out%"', "rem skip Explorer"
+            )
             (root / launcher.name).write_text(batch)
             results = root / "results-climb"
             results.mkdir()
@@ -44,12 +57,22 @@ class Launcher(unittest.TestCase):
                 (results / f"low-climb.{suffix}").write_text("stale")
             # Force every child to choose the same base name, even on slow machines.
             runs = {}
-            for mode, code in [("new", 0), ("missing", 1), ("partial", 1), ("empty", 1), ("failed", 7)]:
+            for mode, code in [
+                ("new", 0),
+                ("missing", 1),
+                ("partial", 1),
+                ("empty", 1),
+                ("failed", 7),
+            ]:
                 with self.subTest(mode=mode):
-                    proc = subprocess.run(["cmd.exe", "/d", "/c", launcher.name], cwd=root,
-                                          env=dict(os.environ, fixture_mode=mode, RANDOM="123"), timeout=15)
+                    proc = subprocess.run(
+                        ["cmd.exe", "/d", "/c", launcher.name],
+                        cwd=root,
+                        env=dict(os.environ, fixture_mode=mode, RANDOM="123"),
+                        timeout=15,
+                    )
                     self.assertEqual(proc.returncode, code)
-                    run, = set(results.glob("run-*")) - runs.keys()
+                    (run,) = set(results.glob("run-*")) - runs.keys()
                     suffix = f"-{len(runs)}" if runs else ""
                     self.assertEqual(run.name, "run-123-123" + suffix)
                     runs[run] = mode
