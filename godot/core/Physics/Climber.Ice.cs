@@ -252,7 +252,7 @@ public sealed partial class Climber
         }
         var twoTools = _gear.Tools >= 2;
         var speed = ice.Speed * pace * _technique * (twoTools ? 1 : ice.OneTool);
-        var metres = Math.Min((Travel(slope)?.Climbing(speed) ?? speed) * SimulationClock.StepSeconds, room);
+        var metres = Math.Min(speed * SimulationClock.StepSeconds, room);
         var next = _along + way * metres;
         if (!MayStep(terrain.Point(next), slope))
         {

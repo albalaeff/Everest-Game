@@ -1,6 +1,5 @@
 using Everest.Agents;
 using Everest.Content;
-using Everest.Core;
 using Everest.Core.Climb;
 using Everest.Physics;
 using Everest.Simulation;
@@ -13,21 +12,61 @@ public class TravelPaceTests
     private const string Player = Section.Player;
     private const string Pemba = "pemba";
 
-    [Fact]
-    public void SteadyGroundFitsTheExistingFootprintsAndSlowStepsStaySlow()
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(0.931, 0.931)]
+    [InlineData(1.1, 1.1)]
+    [InlineData(1.35, 1.225)]
+    [InlineData(2.08, 1.59)]
+    [InlineData(3.19, 2.145)]
+    [InlineData(4.2, 2.65)]
+    public void WalkingKeepsHalfOnlyAboveTheReference(double speed, double expected)
     {
-        var pace = KhumbuPace.Normal;
-        Assert.Equal(0, pace.Walking(0));
-        Assert.Equal(0.5, pace.Walking(0.5));
-        Assert.Equal(0.2, pace.Climbing(0.2));
-        Assert.True(pace.Walking(2) < pace.Walking(3));
-        Assert.True(pace.Walking(3) < pace.Walking(4));
-        Assert.InRange(pace.Walking(2.08) / Footfalls.Gait.Player.Step, 1.6, 2.45);
-        Assert.InRange(pace.Walking(3.19) / Footfalls.Gait.Pemba.Step, 1.6, 2.65);
-        var up = pace.Ladder(1.38, Steepness.OfWay(0, 1));
-        Assert.Equal(up, pace.Ladder(1.38, Steepness.OfWay(0, -1)));
-        Assert.True(up < pace.Ladder(1.38, Steepness.OfWay(1, 0)));
-        Assert.True(pace.Climbing(1.58) < up);
+        Assert.Equal(expected, KhumbuPace.Normal.Walking(speed), 10);
+    }
+
+    [Theory]
+    [InlineData("block")]
+    [InlineData("first-crevasse")]
+    [InlineData("ice")]
+    public void LaddersAndIceMatchTheOriginalTravelFromTheSameEntry(string kind)
+    {
+        var control = new TestIcefall(alone: true);
+        var walker = new TestIcefall(alone: true);
+        var start = kind switch
+        {
+            "block" => 32,
+            "first-crevasse" => 39.5,
+            _ => control.Physics.BareFaces[0].Foot - 1
+        };
+        bool OnTarget(TestIcefall a) => kind == "ice" ? a.Physics.Climber(Player).OnIce : a.Physics.Climber(Player).Ladder == kind;
+        var footwork = new Footwork(control.Physics, Player);
+        control.Physics.Stand(Player, start, true);
+        walker.Physics.Stand(Player, start, true);
+        void AdvanceBoth()
+        {
+            var actions = footwork.Actions(RouteWay.Up);
+            control.Expedition.Advance(actions);
+            walker.Expedition.Advance(actions);
+        }
+        // Enable the travel policy only once both bodies are on the same rung or face.
+        for (var i = 0; i < 250 && !OnTarget(control); i++) AdvanceBoth();
+        Assert.True(OnTarget(control) && OnTarget(walker));
+        KhumbuPace.Apply(walker.Rules, null);
+        var moved = 0;
+        for (var i = 0; i < 300 && moved < 10 && OnTarget(control); i++)
+        {
+            var previous = control.Physics.Climber(Player);
+            var position = (previous.X, previous.Y);
+            AdvanceBoth();
+            var a = control.Physics.Climber(Player);
+            var b = walker.Physics.Climber(Player);
+            Assert.Equal((a.X, a.Y, a.Ladder, a.OnIce), (b.X, b.Y, b.Ladder, b.OnIce));
+            Assert.False(a.Falling);
+            if ((a.X, a.Y) != position) moved++;
+        }
+        Assert.Equal(10, moved);
     }
 
     [Fact]

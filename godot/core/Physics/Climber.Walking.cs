@@ -621,7 +621,7 @@ public sealed partial class Climber
         var step = slope.LadderClimbing.Step(steepness, Gait(slope));
         var speed = step.Speed * _technique;
         var end = ladder.End(way);
-        var climbed = rung + way * (Travel(slope)?.Ladder(speed, steepness) ?? speed) * SimulationClock.StepSeconds;
+        var climbed = rung + way * speed * SimulationClock.StepSeconds;
         var next = way > 0 ? Math.Min(climbed, end.Rung) : Math.Max(climbed, end.Rung);
         if (!MayStep(ladder.Point(next), slope))
         {
