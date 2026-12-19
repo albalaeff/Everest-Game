@@ -1,0 +1,71 @@
+name: Room server deployment (manual)
+
+# The last browser build stays hosted. A new main SHA is not automatically compatible with it.
+# Deploy only a deliberately verified client/server revision; see docs/production.md.
+on:
+  workflow_dispatch:
+    inputs:
+      compatible_version:
+        description: Full verified client build commit SHA (also the Worker source revision)
+        required: true
+        type: string
+      compatibility_confirmed:
+        description: I verified this exact revision against the supported client and stored-room protocol
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: room-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  room:
+    if: github.ref == 'refs/heads/main' && inputs.compatibility_confirmed == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate and select the compatible revision
+        env:
+          COMPATIBLE_VERSION: ${{ inputs.compatible_version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$COMPATIBLE_VERSION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Supply the full verified client build commit SHA.'
+            exit 1
+          fi
+          test "$(git cat-file -t "$COMPATIBLE_VERSION")" = commit
+          git merge-base --is-ancestor "$COMPATIBLE_VERSION" "$GITHUB_SHA"
+          git checkout --detach "$COMPATIBLE_VERSION"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check shared TypeScript and room protocol
+        run: npm run typecheck && npm test
+
+      - name: Verify the Worker bundle without deploying
+        env:
+          COMPATIBLE_VERSION: ${{ inputs.compatible_version }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler deploy --dry-run --var "GAME_VERSION:$COMPATIBLE_VERSION"
+
+      - name: Deploy the explicitly selected compatible Worker
+        env:
+          COMPATIBLE_VERSION: ${{ inputs.compatible_version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler deploy --var "GAME_VERSION:$COMPATIBLE_VERSION"

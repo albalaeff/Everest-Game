@@ -110,7 +110,7 @@ kept 14 days.
   tenth of a millimetre as far as the export read it (`tests/Level/RouteLineTests.cs`);
   `UPDATE_ROUTE=1 dotnet test tests` writes it again. `tools/capture-views.mjs` photographs today's game at
   the benchmark's places and keeps its camera in `level/views.json`, so Godot looks from the same
-  eyes. Both need the game's dev server (`npx vite --port 5173`) and run from the repository root.
+  eyes. Both need the internal reference server (`npx vite --port 5173`) and run from the repository root. They open `reference/browser.html`, retained only for migration; it is not a supported browser game.
   The ground's pieces get LODs (#398): Godot's LOD maker keeps every edge a piece shares with the
   next, so pieces drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),

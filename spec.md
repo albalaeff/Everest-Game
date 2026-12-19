@@ -1,5 +1,7 @@
 # Everest: Simulator-Trainer — Game Plan
 
+> Platform update (#402, #337): Godot/.NET on Windows is the supported client. Browser and mobile player clients and Pages publishing are retired; references to the original browser architecture are historical migration context. See [browser retirement inventory](docs/browser-retirement.md).
+
 Nov 1, 2026 · @Alex
 
 ## Concept and requirements
