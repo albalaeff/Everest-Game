@@ -166,6 +166,12 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
             TakeOut(asked);
         }
         var hand = climb?.Rules.Devices.Hand(climb.Player);
+        // A release after stowing or swapping goes to no device or to a different cap.
+        // Never carry a held button (notably push-to-talk) into the next use.
+        if (_down.Count > 0 && hand?.Device != _last)
+        {
+            _down.Clear();
+        }
         var shown = hand is null ? null : DeviceHold.Shown(hand, DeviceHold.Pace);
         ReadScreens(climb, shown, delta);
         if (hand?.Device is { } device)
