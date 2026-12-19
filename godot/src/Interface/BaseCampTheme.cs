@@ -46,7 +46,8 @@ public static class BaseCampTheme
 
         // The column stands higher than a menu's; the plate at the right, its width, how far from the
         // screen's right edge, and how far down.
-        theme.SetConstant("top", BaseCamp, Px(84));
+        // Leave room between the questionnaire's last action and the clickable Back hint.
+        theme.SetConstant("top", BaseCamp, Px(48));
         theme.SetConstant("plate_width", BaseCamp, Px(600));
         theme.SetConstant("plate_right", BaseCamp, Px(100));
         theme.SetConstant("plate_top", BaseCamp, Px(234));
