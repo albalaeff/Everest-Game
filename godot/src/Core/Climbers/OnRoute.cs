@@ -35,11 +35,15 @@ public sealed class OnRoute
     /// <summary>How far a body can go in a frame before it's taken to have been put there, metres.</summary>
     private const double Jump = 1.5;
 
+    private const string BigCrevasse = "big-crevasse";
+
     private readonly Route _route;
     private readonly Walking _walking;
     private readonly ClimberGait _gait = new();
     /// <summary>Each ladder's climb, the sine of its slope from its first point to its last.</summary>
     private readonly Dictionary<string, double> _ladders = [];
+    /// <summary>The big crossing's two banks, in metres walked along the line.</summary>
+    private readonly (double From, double To)? _bigCrevasse;
     /// <summary>The faces of ice along the line, from where to where, and up (1) or down (−1).</summary>
     private readonly List<(double From, double To, double Way)> _faces = [];
     private double _last = double.NaN;
@@ -56,6 +60,10 @@ public sealed class OnRoute
             var (first, last) = (route.Points.First(point => point.Ladder == name), route.Points.Last(point => point.Ladder == name));
             var (run, rise) = (Math.Sqrt(Square(last.X - first.X) + Square(last.Z - first.Z)), last.Y - first.Y);
             _ladders[name] = run * run + rise * rise < 1e-12 ? 0 : rise / Math.Sqrt(run * run + rise * rise);
+            if (name == BigCrevasse && Math.Abs(_ladders[name]) <= Wall)
+            {
+                _bigCrevasse = (route.DistanceAt(first.Along), route.DistanceAt(last.Along));
+            }
         }
         const double step = 0.05;
         var from = double.NaN;
@@ -116,7 +124,18 @@ public sealed class OnRoute
         if (mode == GaitMode.Ground)
         {
             var root = _walking.Root(distance, turn);
-            now = (root.Origin, Quat.FromRotation(root), _walking.At(distance, pace, turn, settled));
+            var stance = _walking.At(distance, pace, turn, settled);
+            if (_bigCrevasse is { } banks)
+            {
+                // Ease into the crossing over eight metres of snow on either bank, going either way.
+                var away = Math.Max(banks.From - distance, distance - banks.To);
+                var near = Math.Clamp(1 - away / 8, 0, 1);
+                if (near > 0)
+                {
+                    stance = Brace(stance, near * near * (3 - 2 * near), across: false);
+                }
+            }
+            now = (root.Origin, Quat.FromRotation(root), stance);
             Heading = _walking.Heading(distance) + turn;
         }
         else
@@ -139,6 +158,10 @@ public sealed class OnRoute
             };
             var place = new V3(at.X + Math.Sin(facing) * back, at.Y, at.Z + Math.Cos(facing) * back);
             var stance = _gait.Next(new GaitFrame(down ? -metres : metres, Math.Max(seconds, 1e-4), mode, _ => 0, Standing: 1));
+            if (mode == GaitMode.Across && at.Ladder == BigCrevasse)
+            {
+                stance = Brace(stance, 1, across: true);
+            }
             now = (place, Quat.FromEuler(0, facing, 0, EulerOrder.Yxz), stance);
             Heading = facing;
         }
@@ -165,6 +188,26 @@ public sealed class OnRoute
         }
         _drawn = now;
         return (Affine.Compose(now.Place, now.Turn, V3.One), now.Stance);
+    }
+
+    /// <summary>Settle under the pack and carry the weight over the supporting boot. On the snow
+    /// follow the walk's sway; on level rungs the lifted boot tells us which one bears the load.
+    /// Only the free arms on the banks open out. The boots and ladder holds stay where they were.</summary>
+    private Stance Brace(Stance stance, double near, bool across)
+    {
+        var brace = near * (0.65 + 0.35 * stance.Pace);
+        var shift = across
+            ? 0.3 * (stance.Ankles.Left.Y - stance.Ankles.Right.Y)
+            : 0.5 * (stance.Hips.X - _walking.Gait.Aside);
+        Hold Arm(Hold hand, double side) =>
+            hand with { At = hand.At.Lerp(new V3(side * 0.36, stance.Hips.Y, -0.14), 0.6 * brace) };
+        return stance with
+        {
+            Hips = stance.Hips + new V3(shift * near, -0.035 * brace, 0),
+            Lean = stance.Lean + 0.085 * brace,
+            Twist = stance.Twist * (1 - 0.5 * brace),
+            Wrists = across ? stance.Wrists : new Pair<Hold>(Arm(stance.Wrists.Left, -1), Arm(stance.Wrists.Right, 1)),
+        };
     }
 
     /// <summary>A stance <paramref name="share"/> of the way from one to another.</summary>

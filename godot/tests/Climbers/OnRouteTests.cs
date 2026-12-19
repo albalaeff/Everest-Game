@@ -24,6 +24,179 @@ public class OnRouteTests
         Assert.True(root.Origin.DistanceTo(walking.Root(20, 0.1).Origin) < 1e-12);
     }
 
+    [Theory]
+    [InlineData(316.0)]
+    [InlineData(382.0)]
+    public void BigCrevasseBanksBraceWithoutMovingThePrints(double along)
+    {
+        var distance = Icefall.Value.DistanceAt(along);
+        var (walking, body) = Body();
+        var plain = walking.At(distance, 0.8, 0.1);
+        var (root, braced) = body.Next(distance, 0.8, 0.1, 0, 1.0 / 60);
+        Assert.Equal(GaitMode.Ground, body.Mode);
+        Assert.Equal(walking.Root(distance, 0.1).Origin, root.Origin);
+        Assert.Equal(plain.Ankles, braced.Ankles);
+        Assert.Equal(plain.Toes, braced.Toes);
+        Assert.Equal(plain.Splay, braced.Splay);
+        Assert.Equal(plain.Phase, braced.Phase);
+        Assert.Equal(plain.Pace, braced.Pace);
+        Assert.InRange(plain.Hips.Y - braced.Hips.Y, 0.01, 0.06);
+        Assert.InRange(braced.Lean - plain.Lean, 0.03, 0.13);
+        Assert.True(Math.Abs(braced.Twist) < Math.Abs(plain.Twist));
+        Assert.True(braced.Wrists.Left.At.X < plain.Wrists.Left.At.X);
+        Assert.True(braced.Wrists.Right.At.X > plain.Wrists.Right.At.X);
+        AssertBootsReach(braced);
+    }
+
+    private static void AssertBootsReach(Stance stance)
+    {
+        var rig = new ClimberRig();
+        rig.Pose(stance);
+        Assert.True(rig.Places[ClimberRig.FootL].DistanceTo(stance.Ankles.Left) < 0.002);
+        Assert.True(rig.Places[ClimberRig.FootR].DistanceTo(stance.Ankles.Right) < 0.002);
+    }
+
+    [Fact]
+    public void BigCrevasseBridgeBracesWithoutMovingTheLadderContacts()
+    {
+        var route = Icefall.Value;
+        var distance = route.DistanceAt(350);
+        var (_, body) = Body();
+        var (_, braced) = body.Next(distance, 0, 0, 0, 1.0 / 60);
+        var gait = new ClimberGait();
+        var plain = gait.Next(new GaitFrame(0, 1.0 / 60, GaitMode.Across, _ => 0, Standing: 1));
+        Assert.Equal(GaitMode.Across, body.Mode);
+        Assert.Equal(plain.Ankles, braced.Ankles);
+        Assert.Equal(plain.Toes, braced.Toes);
+        Assert.Equal(plain.Wrists, braced.Wrists);
+        Assert.InRange(plain.Hips.Y - braced.Hips.Y, 0.01, 0.06);
+        Assert.InRange(braced.Lean - plain.Lean, 0.03, 0.13);
+        // Mid-step over the left boot, then over the right one.
+        foreach (var step in new[] { 0.28, 0.56 })
+        {
+            var next = distance + step;
+            (_, braced) = body.Next(next, 1, 0, 0, 0.4);
+            plain = gait.Next(new GaitFrame(next - distance, 0.4, GaitMode.Across, _ => 0, Standing: 1));
+            Assert.Equal(plain.Ankles, braced.Ankles);
+            Assert.Equal(plain.Toes, braced.Toes);
+            Assert.Equal(plain.Wrists, braced.Wrists);
+            Assert.Equal(Math.Sign(plain.Ankles.Left.Y - plain.Ankles.Right.Y), Math.Sign(braced.Hips.X));
+            AssertBootsReach(braced);
+            distance = next;
+        }
+    }
+
+    [Fact]
+    public void TheFirstCrevasseKeepsItsUsualCrossing()
+    {
+        var (_, body) = Body();
+        var (_, stance) = body.Next(41.5, 0, 0, 0, 1.0 / 60);
+        Assert.Equal(new ClimberGait().Next(new GaitFrame(0, 1.0 / 60, GaitMode.Across, _ => 0, Standing: 1)), stance);
+    }
+
+    private static OnRoute OrdinaryCrossing(Footfalls.Gait gait)
+    {
+        // Same route and transitions with an ordinary crossing in place of the named pilot.
+        var control = new Route(Icefall.Value.Points.Select(point =>
+            point.Ladder == "big-crevasse" ? point with { Ladder = "ordinary" } : point).ToArray());
+        return new OnRoute(control, new Walking(control, gait));
+    }
+
+    private static void PoseAndCheckSteps(Affine root, Stance stance, Affine plainRoot, Stance plain, ClimberRig rig)
+    {
+        Assert.Equal(plainRoot, root);
+        Assert.Equal(plain.Ankles, stance.Ankles);
+        Assert.Equal(plain.Toes, stance.Toes);
+        Assert.Equal(plain.Splay, stance.Splay);
+        Assert.Equal(plain.Phase, stance.Phase);
+        Assert.Equal(plain.Pace, stance.Pace);
+        rig.Pose(stance);
+        for (var foot = 0; foot < 2; foot++)
+        {
+            var bone = foot == 0 ? ClimberRig.FootL : ClimberRig.FootR;
+            var ankle = root.Point(rig.Places[bone]);
+            var miss = ankle.DistanceTo(plainRoot.Point(plain.Ankles[foot]));
+            Assert.True(miss < 0.002, $"Boot {foot} missed by {miss:F4} m at {root.Origin}");
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BigCrevasseBraceEasesAtAStopAndPicksUpInReverse(bool player)
+    {
+        var route = Icefall.Value;
+        var gait = player ? Footfalls.Gait.Player : Footfalls.Gait.Pemba;
+        var body = new OnRoute(route, new Walking(route, gait));
+        var usual = OrdinaryCrossing(gait);
+        var rig = new ClimberRig();
+        var distance = route.DistanceAt(350);
+        double? previous = null;
+        foreach (var step in new[] { 0.015, 0, -0.015 })
+        {
+            var pace = step == 0 ? 0 : 0.8;
+            for (var frame = 0; frame < 60; frame++)
+            {
+                distance += step;
+                var (root, stance) = body.Next(distance, pace, 0, 0, 1.0 / 60);
+                var (plainRoot, plain) = usual.Next(distance, pace, 0, 0, 1.0 / 60);
+                Assert.Equal(GaitMode.Across, body.Mode);
+                PoseAndCheckSteps(root, stance, plainRoot, plain, rig);
+                Assert.Equal(plain.Wrists, stance.Wrists);
+                var lean = stance.Lean - plain.Lean;
+                if (previous is { } was)
+                {
+                    Assert.True(Math.Abs(lean - was) < 0.005);
+                }
+                previous = lean;
+            }
+            // Still braced at rest, but less than when taking a step either way.
+            Assert.InRange(previous!.Value, step == 0 ? 0.04 : 0.075, step == 0 ? 0.065 : 0.10);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BigCrevassePilotBlendsInBothDirectionsAndDoesNotLeakAfterTeleport(bool player)
+    {
+        var route = Icefall.Value;
+        var start = route.DistanceAt(311);
+        var end = route.DistanceAt(388);
+        var walking = new Walking(route, player ? Footfalls.Gait.Player : Footfalls.Gait.Pemba);
+        var body = new OnRoute(route, walking);
+        var usual = OrdinaryCrossing(walking.Gait);
+        var rig = new ClimberRig();
+        foreach (var direction in new[] { 1, -1 })
+        {
+            (V3 Hips, V3 Eyes, double Lean)? before = null;
+            var distance = direction > 0 ? start : end;
+            while (distance >= start && distance <= end)
+            {
+                var (root, stance) = body.Next(distance, 0.8, 0, 0, 1.0 / 60);
+                var (plainRoot, plain) = usual.Next(distance, 0.8, 0, 0, 1.0 / 60);
+                PoseAndCheckSteps(root, stance, plainRoot, plain, rig);
+                var hips = root.Point(stance.Hips);
+                var eyes = root.Point(rig.Eyes(0, 0));
+                if (before is { } was)
+                {
+                    Assert.True(hips.DistanceTo(was.Hips) < 0.08, $"Hip jump at {distance:F2}, {body.Mode}");
+                    Assert.True(eyes.DistanceTo(was.Eyes) < 0.08, $"Eye jump at {distance:F2}, {body.Mode}");
+                    Assert.True(Math.Abs(stance.Lean - was.Lean) < 0.02, $"Lean jump at {distance:F2}, {body.Mode}");
+                }
+                else
+                {
+                    Assert.Equal(walking.At(distance, 0.8), stance);
+                }
+                before = (hips, eyes, stance.Lean);
+                distance += direction * 0.015;
+            }
+        }
+        body.Next(route.DistanceAt(350), 0.8, 0, 0, 1.0 / 60);
+        var (_, away) = body.Next(20, 0.8, 0, 0, 1.0 / 60);
+        Assert.Equal(walking.At(20, 0.8), away);
+    }
+
     [Fact]
     public void ItClimbsTheLaddersAndTheFacesOfIce()
     {
