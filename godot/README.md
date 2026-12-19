@@ -115,7 +115,8 @@ kept 14 days.
   next, so pieces drawn at different LODs still meet without a crack.
 - **The snow and the ice** (`shaders/ground.gdshader`): scanned textures (`textures/CREDITS.md`),
   laid as today's game decides (snow where the ground lies back, ice where it stands up, bluer down
-  a crevasse), lit by Godot: the sun's shadows, the sky's light, the snow's sparkle. A pixel reads
+  a crevasse). Snowbanks share a small tile of heights and slopes (`Relief.Snow`). The slopes catch
+  the sun and the hollows stay cool in shade, easing off in the packed lane and prints. A pixel reads
   only the scans that show in it: under deep snow no ice is worked out, on bare ice no snow, and
   past `--far` metres none of the snow's and the ice's finest bumps (#398). Godot's Mobile
   renderer draws opaque meshes by render priority, shader and material, never nearest first,
