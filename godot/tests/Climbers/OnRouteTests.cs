@@ -86,6 +86,42 @@ public class OnRouteTests
         }
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void ThePlayersHarnessKeepsItsHeightThroughTheJumarHandover(int hz)
+    {
+        var route = Icefall.Value;
+        var gait = Footfalls.Gait.Player;
+        var player = new OnRoute(route, new Walking(route, gait));
+        var control = OrdinaryCrossing(gait);
+        var body = new Everest.Core.Ropework.FigureBody(new FigurePose());
+        var ordinary = new Everest.Core.Ropework.FigureBody(new FigurePose());
+        var seconds = 1.0 / hz;
+        // The hand starts to release on the last rungs and takes the jumar again on snow.
+        // Compare the actual pelvis attachment used by ClimberRopes, one pose before each reach.
+        var rung = false;
+        var bank = false;
+        for (var distance = route.DistanceAt(350); distance <= route.DistanceAt(380.4); distance += 1.4 * seconds)
+        {
+            var (root, stance) = player.Next(distance, 1, 0, 0, seconds);
+            var (plainRoot, plain) = control.Next(distance, 1, 0, 0, seconds);
+            body.Pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
+            ordinary.Pose.PlaceTurned(plainRoot.Origin, Quat.FromRotation(plainRoot));
+            body.Pose.Pose(stance, seconds);
+            ordinary.Pose.Pose(plain, seconds);
+            if (route.At(distance).Along < 372)
+            {
+                continue;
+            }
+            rung |= player.Mode == GaitMode.Across;
+            bank |= player.Mode == GaitMode.Ground;
+            // A small rotation from leaning is fine. An extra crouch made the hand let go early.
+            Assert.InRange(Math.Abs(body.BelayLoop().Y - ordinary.BelayLoop().Y), 0, 0.005);
+        }
+        Assert.True(rung && bank);
+    }
+
     [Fact]
     public void TheFirstCrevasseKeepsItsUsualCrossing()
     {

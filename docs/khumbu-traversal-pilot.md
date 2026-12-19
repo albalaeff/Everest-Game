@@ -34,3 +34,15 @@ godot --headless --path godot -- --climb-through --seed=1 --quality=medium --tim
 ```
 
 This invokes the normal main scene, drives the normal climb controls with the existing climb-through runner, and must finish beyond the pilot without recovery skips. It does not replace a real Windows launch, a player-driven menu-to-climb run, rendered evidence or target hardware performance checks.
+
+### Far-bank jumar handover
+
+The jumar uses the previous pose’s belay loop to decide when the hand lets go. At 30 Hz the extra crouch made the player release early on the final rungs, then turn farther toward the rope on the bank. Only the player’s extra hip drop eases out here. The ordinary ladder crouch, weight shift, lean and rope solver remain active.
+
+Run `dotnet test godot/tests --filter FullyQualifiedName~ThePlayersHarnessKeepsItsHeightThroughTheJumarHandover` for the 30 and 60 Hz rig regression. It compares belay-loop height against the same path without the pilot. For a separate main-scene replay, use a fresh profile and output directory per build and rate, repeating at `--fixed-fps 60`.
+
+```sh
+godot --headless --path godot --fixed-fps 30 -- --climb-through --seed=1 --quality=medium --pictures=0 --along=318 --hour=7:10 --to=388 --out=<temporary-directory> --windowed
+```
+
+In a frame trace, match simulation step and interpolation fraction within each rate. Compare right-hand grip on the last rungs near 373 m, then body turn, world ankles and eye height through 380–381 m. The runner’s finish distance alone cannot detect an early hand release.

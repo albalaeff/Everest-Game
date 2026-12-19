@@ -132,7 +132,7 @@ public sealed class OnRoute
                 var near = Math.Clamp(1 - away / 8, 0, 1);
                 if (near > 0)
                 {
-                    stance = Brace(stance, near * near * (3 - 2 * near), across: false);
+                    stance = Brace(stance, distance, near * near * (3 - 2 * near), across: false);
                 }
             }
             now = (root.Origin, Quat.FromRotation(root), stance);
@@ -160,7 +160,7 @@ public sealed class OnRoute
             var stance = _gait.Next(new GaitFrame(down ? -metres : metres, Math.Max(seconds, 1e-4), mode, _ => 0, Standing: 1));
             if (mode == GaitMode.Across && at.Ladder == BigCrevasse)
             {
-                stance = Brace(stance, 1, across: true);
+                stance = Brace(stance, distance, 1, across: true);
             }
             now = (place, Quat.FromEuler(0, facing, 0, EulerOrder.Yxz), stance);
             Heading = facing;
@@ -193,9 +193,17 @@ public sealed class OnRoute
     /// <summary>Settle under the pack and carry the weight over the supporting boot. On the snow
     /// follow the walk's sway; on level rungs the lifted boot tells us which one bears the load.
     /// Only the free arms on the banks open out. The boots and ladder holds stay where they were.</summary>
-    private Stance Brace(Stance stance, double near, bool across)
+    private Stance Brace(Stance stance, double distance, double near, bool across)
     {
         var brace = near * (0.65 + 0.35 * stance.Pace);
+        var drop = 0.035 * brace;
+        // Jumar reach depends on the posed harness. Keep the player's normal hip height
+        // for two steps either side of the far lip and ease the extra crouch over the next two.
+        if (_walking.Gait == Footfalls.Gait.Player && _bigCrevasse is { } banks)
+        {
+            var clear = Math.Clamp(Math.Abs(distance - banks.To) / (2 * _walking.Gait.Step) - 1, 0, 1);
+            drop *= clear * clear * (3 - 2 * clear);
+        }
         var shift = across
             ? 0.3 * (stance.Ankles.Left.Y - stance.Ankles.Right.Y)
             : 0.5 * (stance.Hips.X - _walking.Gait.Aside);
@@ -203,7 +211,7 @@ public sealed class OnRoute
             hand with { At = hand.At.Lerp(new V3(side * 0.36, stance.Hips.Y, -0.14), 0.6 * brace) };
         return stance with
         {
-            Hips = stance.Hips + new V3(shift * near, -0.035 * brace, 0),
+            Hips = stance.Hips + new V3(shift * near, -drop, 0),
             Lean = stance.Lean + 0.085 * brace,
             Twist = stance.Twist * (1 - 0.5 * brace),
             Wrists = across ? stance.Wrists : new Pair<Hold>(Arm(stance.Wrists.Left, -1), Arm(stance.Wrists.Right, 1)),
