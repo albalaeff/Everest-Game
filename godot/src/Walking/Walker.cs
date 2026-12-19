@@ -1,6 +1,10 @@
 using System;
 using Everest.Climbing;
 using Everest.Core;
+using Footpath = Everest.Core.Climbers.Footpath;
+using GaitMode = Everest.Core.Climbers.GaitMode;
+using Everest.Core.Level;
+using Everest.World;
 using Godot;
 
 namespace Everest.Walking;
@@ -24,11 +28,9 @@ public sealed partial class Walker : Node3D
     private double _pressedTo;
     private double _pembaTo;
     private bool _held;
-    /// <summary>The climbers, whose own walk puts the player's boots off the trail (#338), and how far
-    /// along the player's track off it their prints are pressed: none while they're on the route's line.</summary>
-    private Climbers.Climbers? _climbers;
-    private bool _climbersSought;
-    private double? _pressedOnTrack;
+    private Daylight _daylight = null!;
+    private DrawnGround _ground = null!;
+    public SnowTracks Tracks { get; private set; } = null!;
 
     public Camera3D Camera { get; } = new() { Fov = 70, Near = 0.03f, Far = 40000 };
 
@@ -58,11 +60,15 @@ public sealed partial class Walker : Node3D
     /// <summary>Whether the eyes go where the climb has the player, and look where it looks.</summary>
     private bool Climbing => _climb.Running && !Still;
 
-    public void Build(Route route, PrintMap prints, Climb climb)
+    public void Build(Route route, PrintMap prints, Climb climb, DrawnGround ground, Daylight daylight)
     {
         _route = route;
         _prints = prints;
         _climb = climb;
+        _ground = ground;
+        _daylight = daylight;
+        Tracks = new SnowTracks(prints, ground, climb.Physics, climb.Rules.Weather);
+        _climb.God.Put += _ => Tracks.Arrive();
         _climb.Began += Afresh;
         AddChild(Camera);
         Camera.AddChild(Lamp);
@@ -72,9 +78,7 @@ public sealed partial class Walker : Node3D
         Camera.Current = true;
     }
 
-    /// <summary>Puts the player <paramref name="distance"/> metres along the line, with the prints
-    /// they and Pemba left in the last stretch: the climb's player too, on their feet where they can
-    /// stand nearest (the god mode's teleport), while it runs.</summary>
+    /// <summary>Reposition without laying tracks between the old and new locations.</summary>
     public void Teleport(double distance)
     {
         if (_climb.Running)
@@ -90,25 +94,25 @@ public sealed partial class Walker : Node3D
     /// before the player as it was, and the eyes at Base Camp.</summary>
     private void Afresh()
     {
-        _prints.Clear();
-        Footfalls.Tread(_prints, _route);
-        _pressedTo = 0;
-        _pembaTo = 0;
-        _pressedOnTrack = null;
+        _prints.ResetTracks();
+        _climb.God.Put += _ => Tracks.Arrive();
         Arrive();
     }
 
-    /// <summary>Takes the eyes to where the climb has the player, with the prints they and Pemba left
-    /// in the last stretch: the climb begun or resumed.</summary>
+    /// <summary>Begin or resume the climb at the player's current position.</summary>
     public void Arrive() => Show(_route.DistanceAt(_climb.Along));
 
     private void Show(double distance)
     {
         _held = false;
         Distance = Math.Clamp(distance, 0, _route.Length);
-        _pressedTo = Math.Max(_pressedTo, Distance - 30);
-        _pembaTo = Math.Max(_pembaTo, Distance - 23);
-        Press();
+        Tracks.Arrive();
+        if (!_climb.Running)
+        {
+            _pressedTo = Math.Max(_pressedTo, Distance - 30);
+            _pembaTo = Math.Max(_pembaTo, Distance - 23);
+            Preview();
+        }
         Place();
     }
 
@@ -128,9 +132,13 @@ public sealed partial class Walker : Node3D
             Distance = _route.DistanceAt(_climb.Along);
             Lamp.Visible = _climb.Dark;
         }
-        if (!Still)
+        // Include both expedition weather and the existing visual weather preview.
+        var weather = _climb.Rules.Weather.Turn;
+        Tracks.Frame(Climbing && _climb.Underway ? delta : 0,
+            PrintMap.Erosion(weather) > PrintMap.Erosion(_daylight.Turn) ? weather : _daylight.Turn);
+        if (!Still && !_climb.Running)
         {
-            Press();
+            Preview();
         }
         if (!_held)
         {
@@ -158,56 +166,49 @@ public sealed partial class Walker : Node3D
         }
     }
 
-    private void Press()
+    // Called after both paths have followed the current frame. No pose or input changes.
+    public void Landings(Footpath own, Footpath pemba, double lead)
     {
-        if (OwnPath is { Off: true } path)
+        if (!Climbing || !_climb.Underway)
         {
-            // Off the trail's middle, where their own walk puts their boots (#338): their track measures
-            // the route's line as the route does as far as they left it.
-            var from = _pressedOnTrack ?? _pressedTo;
-            foreach (var step in path.Steps(from + 1e-6, path.OnTrack))
-            {
-                _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
-            }
-            _pressedOnTrack = Math.Max(from, path.OnTrack);
+            Tracks.Arrive();
+            return;
         }
-        else
+        Follow(own, Distance, _climb.Player, true);
+        if (_climb.Sherpa is { } sherpa)
         {
-            if (_pressedOnTrack is not null)
-            {
-                // Back on the route's walk: its prints from here on.
-                _pressedOnTrack = null;
-                _pressedTo = Math.Max(_pressedTo, Distance);
-            }
-            foreach (var step in Footfalls.Walk(_route, _pressedTo + 1e-6, Distance, Footfalls.Gait.Player))
-            {
-                _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.032, 0);
-            }
-            _pressedTo = Math.Max(_pressedTo, Distance);
+            Follow(pemba, lead, sherpa, false);
         }
-        // Pemba's prints where the climb has him; a few metres ahead of the eyes where none runs.
-        var pemba = Math.Min(Climbing && _climb.Sherpa is { } sherpa
-            ? _route.DistanceAt(_climb.AlongOf(sherpa))
-            : Distance + PembaAhead, _route.Length);
-        foreach (var step in Footfalls.Walk(_route, _pembaTo + 1e-6, pemba, Footfalls.Gait.Pemba))
-        {
-            _prints.Press(step.X, step.Z, step.Heading, step.Left, 0.036, 0);
-        }
-        _pembaTo = Math.Max(_pembaTo, pemba);
     }
 
-    /// <summary>The player's own walk, as the climbers draw it: none with no climbers.</summary>
-    private Core.Climbers.Footpath? OwnPath
+    private void Follow(Footpath path, double distance, string id, bool own)
     {
-        get
+        var body = _climb.Physics.Climber(id);
+        var grounded = !path.Jumped && path.Mode == GaitMode.Ground && (!own || _climb.Passing is null)
+            && body.Ladder is null && body.OnLine is null && body.CarriedBy is null
+            && !body.Falling && !body.Hanging && !body.OnIce && !body.Lowering && !body.Dead
+            && !body.Down && !body.Hauled && !body.Sheltered;
+        Tracks.Move(path.Track ?? _route, path.Off ? path.OnTrack : distance, own, grounded, path.Off);
+    }
+
+    // Only the camera benchmark pre-fills a short approach to each view.
+    private void Preview()
+    {
+        void Walk(double from, double to, Footfalls.Gait gait, double depth)
         {
-            if (!_climbersSought)
+            foreach (var step in Footfalls.Walk(_route, from + 1e-6, to, gait))
             {
-                _climbersSought = true;
-                _climbers = GetNodeOrNull<Climbers.Climbers>("../Climbers");
+                if (_ground.SurfaceAt(step.X, step.Z).Cover > 0)
+                {
+                    _prints.Press(step.X, step.Z, step.Heading, step.Left, depth, 0);
+                }
             }
-            return Climbing ? _climbers?.OwnPath : null;
         }
+        Walk(_pressedTo, Distance, Footfalls.Gait.Player, 0.032);
+        _pressedTo = Math.Max(_pressedTo, Distance);
+        var pemba = Math.Min(Distance + PembaAhead, _route.Length);
+        Walk(_pembaTo, pemba, Footfalls.Gait.Pemba, 0.036);
+        _pembaTo = Math.Max(_pembaTo, pemba);
     }
 
     private void Place()

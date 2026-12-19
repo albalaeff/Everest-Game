@@ -16,7 +16,7 @@ namespace Everest.Core;
 /// index of which patch is where), as many as <see cref="Patches"/>: the one least lately pressed
 /// gives way to a new one.
 /// </summary>
-public sealed class PrintMap
+public sealed partial class PrintMap
 {
     /// <summary>Texels a layer has each way, and how big one is, in metres.</summary>
     public const int Size = 512;
@@ -98,6 +98,7 @@ public sealed class PrintMap
     /// again (<see cref="Footfalls.Tread"/>): each pressed layer to be drawn again.</summary>
     public void Clear()
     {
+        ResetTracks();
         for (var layer = 0; layer < Count; layer++)
         {
             if (Array.Exists(_layers[layer], texel => texel != 0))
@@ -180,7 +181,10 @@ public sealed class PrintMap
     /// the valley, towards −z, growing to the left), sinking <paramref name="depth"/> metres into the
     /// snow it came down on, fresh or <paramref name="slumped"/>. False if it's off the map.
     /// </summary>
-    public bool Press(double x, double z, double heading, bool left, double depth, double slumped)
+    public bool Press(double x, double z, double heading, bool left, double depth, double slumped) =>
+        Press(x, z, heading, left, depth, slumped, null);
+
+    private bool Press(double x, double z, double heading, bool left, double depth, double slumped, Mark? live)
     {
         var (toeX, toeZ) = (-Math.Sin(heading), -Math.Cos(heading));
         var (rightX, rightZ) = (Math.Cos(heading), -Math.Sin(heading));
@@ -241,7 +245,12 @@ public sealed class PrintMap
                 var local = column - patch * Size;
                 if (value > Byte(patch, layer, offset + local))
                 {
-                    Bytes(patch, layer, press)[offset + local] = value;
+                    var bytes = Bytes(patch, layer, press);
+                    if (live is not null)
+                    {
+                        Remember(live, patch, layer, offset + local, bytes[offset + local], value);
+                    }
+                    bytes[offset + local] = value;
                     Touched(patch, layer);
                 }
             }
@@ -342,6 +351,7 @@ public sealed class PrintMap
                 _index[row * IndexWidth + column + Columns] = 0;
             }
             Array.Clear(Patch(slot));
+            _generation[slot]++;
             _holds[slot] = (patch, layer);
             _slots[(patch, layer)] = slot;
             _index[layer * IndexWidth + patch + Columns] = (byte)(slot + 1);

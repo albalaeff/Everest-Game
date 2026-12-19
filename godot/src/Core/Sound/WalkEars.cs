@@ -109,13 +109,29 @@ public sealed class WalkEars
     /// metres along the line, the clock at <paramref name="hour"/>, the ears where
     /// <paramref name="ears"/> says and turned so that <paramref name="right"/> (a length of one)
     /// points to their right. The steps come down, then a breath if one is due, then the air.</summary>
-    public void Hear(double seconds, double distance, double hour, Spot ears, Spot right)
+    public void Hear(double seconds, double distance, double hour, Spot ears, Spot right,
+        IReadOnlyList<SnowContact>? contacts = null)
     {
         seconds = Math.Max(seconds, 0);
         var softness = ClearDay.Softness(hour);
         var jumped = _player.Last is not { } last || Math.Abs(distance - last) > Jump;
-        Walk(_player, seconds, distance, jumped, softness, ears, right);
-        Walk(_pemba, seconds, Math.Min(distance + _pembaAhead, _route.Length), jumped, softness, ears, right);
+        Walk(_player, seconds, distance, jumped, softness, ears, right, contacts is null);
+        Walk(_pemba, seconds, Math.Min(distance + _pembaAhead, _route.Length), jumped, softness, ears, right, contacts is null);
+        if (contacts is not null)
+        {
+            for (var i = 0; i < contacts.Count; i++)
+            {
+                var contact = contacts[i];
+                var step = contact.Step;
+                var (x, y, z) = (step.X - ears.X, step.Y - contact.Sink - ears.Y, step.Z - ears.Z);
+                var far = Math.Sqrt(x * x + y * y + z * z);
+                var pan = contact.Own
+                    ? (step.Left ? -OwnFeet : OwnFeet)
+                    : far < 1e-3 ? 0 : (x * right.X + y * right.Y + z * right.Z) / far;
+                var walker = contact.Own ? _player : _pemba;
+                _listener.Stepped(contact.Heard(walker.Pace, far, pan));
+            }
+        }
         _elapsed += seconds;
         var altitude = Altitude(_route.At(distance));
         foreach (var breath in _breathing.Breathe(seconds, altitude, Tiredness.Fresh, _player.Moving, masked: false))
@@ -127,7 +143,7 @@ public sealed class WalkEars
 
     /// <summary>A walker's frame: their pace eased towards walking or standing, and each boot they
     /// put down between where they were and where they are, told; none for a jump.</summary>
-    private void Walk(Walking walker, double seconds, double to, bool jumped, double softness, Spot ears, Spot right)
+    private void Walk(Walking walker, double seconds, double to, bool jumped, double softness, Spot ears, Spot right, bool ground)
     {
         var from = walker.Last ?? to;
         walker.Last = to;
@@ -137,7 +153,7 @@ public sealed class WalkEars
         {
             return;
         }
-        Steps(walker.Gait, from, to);
+        Steps(walker.Gait, from, to, ground);
         foreach (var (distance, footing, left, at) in _steps)
         {
             var sink = footing == Footing.Snow ? ClearDay.TrailSink(softness) : 0;
@@ -154,11 +170,11 @@ public sealed class WalkEars
     /// <paramref name="from"/> to <paramref name="to"/> metres along the line, in the order they come
     /// down, either way: on the ground where their prints go, off it a stride at a time. Each comes
     /// down as its mark along the line is crossed, so none is heard twice or lost between frames.</summary>
-    private void Steps(Footfalls.Gait gait, double from, double to)
+    private void Steps(Footfalls.Gait gait, double from, double to, bool ground)
     {
         _steps.Clear();
         var (low, high) = from < to ? (from, to) : (to, from);
-        for (var count = Mark(gait.Step, low) + 1; count <= Mark(gait.Step, high); count++)
+        for (var count = Mark(gait.Step, low) + 1; ground && count <= Mark(gait.Step, high); count++)
         {
             // Footfalls' own step at the mark: none on a ladder or up a wall.
             foreach (var step in Footfalls.Walk(_route, (count - 0.5) * gait.Step, (count + 0.5) * gait.Step, gait))

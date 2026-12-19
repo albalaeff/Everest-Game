@@ -32,13 +32,12 @@ public sealed partial class Level : Node3D
     private readonly List<Piece> _pieces = [];
     private Vector3 _rankedFrom = new(float.NaN, float.NaN, float.NaN);
 
-    public void Build(SnowPrints prints, Graphics graphics)
+    public SnowPrints Build(PrintMap map, Route route, Graphics graphics)
     {
         _graphics = graphics;
         var noise = Noise.Make();
         var relief = Relief.Make();
         Ground = GroundMaterial(noise, relief);
-        prints.Lay(Ground);
         Seracs = GroundMaterial(noise, relief);
         var started = Time.GetTicksMsec();
         // The valley's walls the real ones (#319), if the peaks are there to make them.
@@ -48,6 +47,12 @@ public sealed partial class Level : Node3D
         Add(Glacier.Ground(Icefall.Ground), Ground, GeometryInstance3D.ShadowCastingSetting.On);
         Add(Glacier.Seracs(Icefall.Seracs), Seracs, GeometryInstance3D.ShadowCastingSetting.On);
         GD.Print($"Everest Godot test: the Icefall laid out in {placed - started} ms, its ground and towers made in {Time.GetTicksMsec() - placed} ms");
+        var trodden = Time.GetTicksMsec();
+        Footfalls.Tread(map, route, ground: Icefall.Ground.Drawn);
+        var prints = new SnowPrints(map);
+        prints.Lay(Ground);
+        GD.Print($"Everest Godot test: the trail's trench trodden in {Time.GetTicksMsec() - trodden} ms, {map.Count} layers");
+        return prints;
     }
 
     /// <summary>A kind's meshes, under <paramref name="root"/>, named for the kind.</summary>
