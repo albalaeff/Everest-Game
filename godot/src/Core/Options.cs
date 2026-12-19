@@ -21,7 +21,8 @@ namespace Everest.Core;
 /// <c>Timing/ClimbThrough</c>): `--to` is how far along it stops, `--segment` the metres each row of
 /// its table covers, `--pictures` the seconds between its pictures (0 for none), `--minutes` the most
 /// it runs, and `--time-scale` runs the game's clock that many times faster, for a quick look in
-/// the cloud. <see cref="Core.Graphics"/> lists the settings of the picture.
+/// the cloud. `--seed` replays a climb through's scenario. `--allow-skip` permits diagnostic
+/// skips and disqualifies the run. <see cref="Core.Graphics"/> lists the settings of the picture.
 /// </summary>
 public sealed record Options
 {
@@ -51,6 +52,8 @@ public sealed record Options
     public Graphics Graphics { get; private init; } = new();
     /// <summary>The body climbs from Base Camp to Camp 1 by itself, every frame timed.</summary>
     public bool ClimbThrough { get; private init; }
+    public uint? Seed { get; private init; }
+    public bool AllowSkip { get; private init; }
     /// <summary>How far along the ground the climb through stops, metres; none, at Camp 1.</summary>
     public double? To { get; private init; }
     /// <summary>The metres of the climb each row of the climb through's table covers.</summary>
@@ -90,6 +93,8 @@ public sealed record Options
                 "no-views" => options with { Views = false },
                 "manual" => options with { Assisted = false },
                 "climb-through" => options with { ClimbThrough = true },
+                "seed" => options with { Seed = uint.Parse(value, NumberStyles.None, CultureInfo.InvariantCulture) },
+                "allow-skip" when value.Length == 0 => options with { AllowSkip = true },
                 "to" => options with { To = Number(value) },
                 "segment" => options with { Segment = Math.Max(1, Number(value)) },
                 "pictures" => options with { Pictures = Math.Max(0, Number(value)) },
@@ -97,6 +102,10 @@ public sealed record Options
                 "time-scale" => options with { TimeScale = Math.Clamp(Number(value), 0.1, 100) },
                 _ => options with { Graphics = options.Graphics.With(name, value) ?? throw new ArgumentException($"Unknown option --{name}") },
             };
+        }
+        if ((options.Seed is not null || options.AllowSkip) && (!options.ClimbThrough || options.Benchmark))
+        {
+            throw new ArgumentException("--seed and --allow-skip require a climb through");
         }
         return options;
     }

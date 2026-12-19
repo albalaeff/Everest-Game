@@ -1,4 +1,5 @@
 using Everest.Content;
+using Everest.Core;
 using Everest.Core.Climb;
 using Everest.Simulation;
 using Xunit;
@@ -29,6 +30,24 @@ public sealed class ClimbChoicesTests : IDisposable
         {
             Directory.Delete(_folder, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AClimbThroughCanReplayTheSameScenarioWithoutChangingNormalPlay()
+    {
+        var mountain = new Mountain(TestIcefall.Knowledge);
+        var first = Options.Parse(["--climb-through", "--seed=4294967295"]);
+        var retry = Options.Parse(["--seed=4294967295", "--climb-through", "--quality=medium"]);
+        Assert.Equal(uint.MaxValue, first.Seed);
+        Assert.Equal(JsonState.Text(ClimbChoices.StandIn(mountain, first.Seed!.Value)),
+            JsonState.Text(ClimbChoices.StandIn(mountain, retry.Seed!.Value)));
+        Assert.Equal(0u, Options.Parse(["--climb-through", "--seed=0"]).Seed);
+        Assert.Null(Options.Parse(["--climb-through"]).Seed);
+        Assert.Null(Options.Parse([]).Seed);
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--seed=451"]));
+        Assert.Throws<ArgumentException>(() => Options.Parse(["--allow-skip"]));
+        Assert.Throws<FormatException>(() => Options.Parse(["--climb-through", "--seed=1.5"]));
+        Assert.Throws<OverflowException>(() => Options.Parse(["--climb-through", "--seed=4294967296"]));
     }
 
     [Fact]
