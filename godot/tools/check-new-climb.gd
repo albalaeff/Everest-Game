@@ -96,13 +96,22 @@ func run():
     var hints := current_scene.find_child("Hints", true, false) as Control
     check(line("next").get_global_rect().end.y < hints.get_global_rect().position.y, "questionnaire clears hints")
     await select("next")
-    check(has_text(local("Check gear (optional)", "Проверка снаряжения (по желанию)")), "localized optional gear entry")
+    check(has_text(local("Check gear", "Проверить снаряжение")), "localized gear entry")
+    check(has_text(local("Optional. Skipping checks affects your climb.", "По желанию. Пропущенные проверки влияют на подъём.")), "optional checks explained")
     var warning := local("Setting off replaces your saved climb.", "Выход на маршрут заменит текущее сохранение.")
     check(has_text(warning) == replacing, "save warning only when replacing")
     if not check(focus_key() == "jumar" and line("set-off") != null and line("crampons") == null, "pack offers direct departure"):
         quit(1)
         return
-    check(line("set-off").get_global_rect().end.y < hints.get_global_rect().position.y, "departure clears hints")
+    for size in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(960, 540)]:
+        root.size = size
+        await settle(0.3)
+        var panels := current_scene.find_children("Said", "Control", true, false).filter(func(node): return node.is_visible_in_tree())
+        if not check(panels.size() == 1, "one pack detail panel"):
+            quit(1)
+            return
+        var end := line("set-off").get_global_rect().end
+        check(focus_key() == "jumar" and end.y < hints.global_position.y and end.x < panels[0].global_position.x, "departure clears hints and panel at " + str(size))
     if replacing:
         await select("next")
         check(has_text(warning), "optional departure also warns")

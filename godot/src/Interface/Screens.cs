@@ -499,6 +499,15 @@ public sealed partial class Screens : CanvasLayer
         {
             _scale = scale;
             _root.Theme = GameTheme.Build(scale);
+            // The pack's header icons and spacers take their sizes when built. Refit them
+            // with the rows so Set off and its save warning stay above the Back hint.
+            foreach (var screen in _stack)
+            {
+                if (screen is BaseCampPackScreen)
+                {
+                    screen.Rebuild();
+                }
+            }
         }
         var bottom = _root.Theme!.GetConstant("hints_bottom", GameTheme.Screen);
         var left = _root.Theme.GetConstant("left", GameTheme.Screen);

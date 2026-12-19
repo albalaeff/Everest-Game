@@ -104,7 +104,8 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
 
         Gap(GameTheme.GapSmall);
         var actions = Group(GameTheme.Lines);
-        Item(actions, "next", Words.Screens.Say("optional-gear"), null, () => Host.Push(new GearCheckScreen(Flow))).FocusEntered += ShowDeparture;
+        Item(actions, "next", Words.Screens.Say("check-gear"), Words.Screens.Say("optional-gear"),
+            () => Host.Push(new GearCheckScreen(Flow))).FocusEntered += ShowDeparture;
         Departure(actions).FocusEntered += ShowDeparture;
     }
 
