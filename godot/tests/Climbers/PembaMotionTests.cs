@@ -1,0 +1,196 @@
+using Everest.Core;
+using Everest.Core.Climbers;
+using Everest.Core.Kit;
+using Everest.Core.Level;
+using Everest.Core.Ropes;
+using Everest.Core.Ropework;
+using LadderCondition = Everest.Physics.LadderCondition;
+using Everest.Tests.Ropes;
+using Xunit;
+
+namespace Everest.Tests.Climbers;
+
+public class PembaMotionTests
+{
+    private static readonly Lazy<Route> Icefall = new(() => Route.Parse(File.ReadAllText(Path.Combine(Today.Project, "level", "route.json"))));
+
+    private static RungHolds Rungs() =>
+        OnRungs.Of(new LadderHolds(0.14, 3.5).At(0), y => new V3(0, y, -0.18), Affine.Identity);
+
+    [Theory]
+    [InlineData(GaitMode.Across)]
+    [InlineData(GaitMode.Upright)]
+    public void TheShouldersRiseWithTheRopeHands(GaitMode mode)
+    {
+        var stance = ClimberRig.RestStance;
+        var hands = new RopeHands(new(new Hold(new V3(-0.15, 0.6, -0.4)), null), new(1, 0), 0.96);
+        var rig = new ClimberRig();
+        var last = RopeFrames.Held(stance, hands, true);
+        rig.Pose(last);
+        var spring = new Sprung(12);
+        spring.Put(hands.Stoop);
+        for (var i = 0; i < 60; i++)
+        {
+            var head = rig.Places[ClimberRig.Head];
+            hands = hands with { Stoop = spring.Go(0, 1.0 / 60) };
+            last = PembaMotion.AtRope(stance, hands, mode, 0);
+            rig.Pose(last);
+            Assert.Equal(hands.Holds.Left!.Value.At, last.Wrists.Left.At);
+            Assert.True(rig.Places[ClimberRig.Head].DistanceTo(head) < 0.095);
+        }
+        Assert.Equal(stance.Hips.Y, last.Hips.Y, 4);
+        Assert.Equal(stance.Lean, last.Lean, 3);
+    }
+
+    [Fact]
+    public void TurningForTheApproachRopeKeepsTheBootsOnTheirPrints()
+    {
+        var walk = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var rig = new ClimberRig();
+        var last = V3.Zero;
+        // The left knee used to flip as the lifted boot passed under him at 21.39 m.
+        for (var i = 0; i < 28; i++)
+        {
+            var at = 21.5 + 0.024 * i;
+            var turn = -1.05 + i * 0.01;
+            var stance = walk.At(at, 1);
+            var held = PembaMotion.AtRope(stance, new RopeHands(default, default, 0.98), GaitMode.Ground, turn);
+            var root = walk.Root(at, turn);
+            rig.Pose(held);
+            for (var leg = 0; leg < 2; leg++)
+            {
+                var wanted = walk.Root(at).Point(stance.Ankles[leg]);
+                var ankle = root.Point(rig.Places[ClimberRig.FootL + leg]);
+                Assert.True(ankle.DistanceTo(wanted) < 0.002);
+                Assert.Equal(stance.Splay!.Value[leg], held.Splay!.Value[leg] + turn, 9);
+            }
+            var knee = root.Point(rig.Places[ClimberRig.ShinL]);
+            if (i > 0)
+            {
+                Assert.True(knee.DistanceTo(last) < 0.25, $"Knee moved {knee.DistanceTo(last):F3} m at {at:F3}");
+            }
+            last = knee;
+        }
+    }
+
+    [Fact]
+    public void TheLastStepMeetsTheRungWithoutTakingOverTheHands()
+    {
+        var walk = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var stance = walk.At(Icefall.Value.DistanceAt(32.8), 0.8);
+        var rungs = Rungs();
+        var arrived = PembaMotion.Mount(stance, rungs, 0);
+        Assert.Equal(rungs.Ankles, arrived.Ankles);
+        Assert.Equal(rungs.Toes, arrived.Toes);
+        Assert.Equal(stance.Wrists, arrived.Wrists);
+        Assert.Equal(stance.Hips, arrived.Hips);
+        var first = PembaMotion.Mount(stance, rungs, Footfalls.Gait.Pemba.Step);
+        Assert.Equal(stance.Ankles, first.Ankles);
+        var lifting = PembaMotion.Mount(stance, rungs, 0.5);
+        Assert.True(lifting.Ankles.Left == first.Ankles.Left || lifting.Ankles.Right == first.Ankles.Right);
+    }
+
+    [Fact]
+    public void OnlyTheNearEndOfAnIntactUprightTakesTheBoots()
+    {
+        var physics = IcefallPhysics.Physics();
+        var slope = new RouteSlope(physics);
+        var trail = new Trail(physics.Terrain.Points[^1].X);
+        var kit = new RouteKit(slope, trail, new FixedLines(slope, trail, new RopeWorld()));
+        var wall = kit.Ladders.Single(item => item.Id == "block");
+        var bridge = kit.Ladders.Single(item => item.Id == "big-crevasse");
+        var walk = ClimberRig.RestStance;
+        Stance At(V3 end, int facing) => PembaMotion.Approach(walk, Affine.Identity with { Origin = end }, kit, physics, facing);
+        Assert.Same(walk, At(bridge.Start, 1));
+        Assert.Same(walk, At(bridge.End, -1));
+        Assert.Same(walk, At(wall.End, 1));
+        Assert.Same(walk, At(wall.Start, -1));
+        Assert.NotEqual(walk.Ankles, At(wall.Start, 1).Ankles);
+        Assert.NotEqual(walk.Ankles, At(wall.End, -1).Ankles);
+        wall.Condition = LadderCondition.Broken;
+        Assert.Same(walk, At(wall.Start, 1));
+        wall.Condition = LadderCondition.Whole;
+        wall.Swung = true;
+        Assert.Same(walk, At(wall.End, -1));
+    }
+
+    [Fact]
+    public void TheLastRungStaysInReachUntilTheBootsComeOff()
+    {
+        var last = ClimberRig.RestStance with
+        {
+            Hips = new V3(0, 0.93, 0.06),
+            Lean = 0.16,
+            Ankles = new(new V3(-0.1, 0, -0.12), new V3(0.1, 0, -0.14)),
+        };
+        var rig = new ClimberRig();
+        rig.Pose(last);
+        Assert.True(rig.Places[ClimberRig.FootR].DistanceTo(last.Ankles.Right) > 0.05);
+        var held = PembaMotion.ReachRungs(last);
+        rig.Pose(held);
+        Assert.Equal(last.Wrists, held.Wrists);
+        Assert.Equal(last.Ankles, held.Ankles);
+        Assert.True(rig.Places[ClimberRig.FootL].DistanceTo(last.Ankles.Left) < 0.001);
+        Assert.True(rig.Places[ClimberRig.FootR].DistanceTo(last.Ankles.Right) < 0.001);
+        var first = new PembaMotion().LeaveRungs(last, rig, true, 1.0 / 60, false);
+        Assert.InRange(first.Hips.Y - held.Hips.Y, 0, 0.002);
+    }
+
+    [Fact]
+    public void PlantedRungsAndIcePosesKeepTheirTargets()
+    {
+        var gait = ClimberRig.RestStance;
+        var hands = new RopeHands(default, default, 0.8);
+        var on = PembaMotion.AtRope(gait, hands, GaitMode.Upright, -1.2, onRungs: true);
+        Assert.Equal(gait.Ankles, on.Ankles);
+        Assert.Equal(gait.Splay, on.Splay);
+        Assert.Equal(gait.Toes, on.Toes);
+        Assert.Equal(RopeFrames.Held(gait, hands, false), PembaMotion.AtRope(gait, hands, GaitMode.Ice, -1.2));
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void LetGoFromThePosedLimbsAndForgetThemOnAJump(int fps)
+    {
+        var motion = new PembaMotion();
+        var rig = new ClimberRig();
+        var rungs = Rungs();
+        var walk = ClimberRig.RestStance;
+        var high = OnRungs.On(walk, rungs, new(rungs.Hands.Left, rungs.Hands.Right));
+        rig.Pose(high);
+        var dt = 1.0 / fps;
+        var first = motion.LeaveRungs(walk, rig, true, dt, false);
+        for (var leg = 0; leg < 2; leg++)
+        {
+            Assert.True(first.Ankles[leg].DistanceTo(rig.Places[ClimberRig.FootL + leg]) < 0.025);
+            Assert.True(first.Wrists[leg].At.DistanceTo(rig.Places[ClimberRig.HandL + leg]) < 0.06);
+        }
+        Stance last = first;
+        for (var i = 0; i < fps / 3; i++)
+        {
+            last = motion.LeaveRungs(walk, rig, false, dt, false);
+        }
+        Assert.Same(walk, last);
+        motion.LeaveRungs(walk, rig, true, dt, false);
+        Assert.Same(walk, motion.LeaveRungs(walk, rig, false, dt, true));
+        Assert.Same(walk, motion.LeaveRungs(walk, rig, false, dt, false));
+    }
+
+    [Fact]
+    public void AlreadyFacingTheLadderAtTheBottomAndReadyToLookAgainAfterRecovery()
+    {
+        var motion = new PembaMotion();
+        const double dt = 1.0 / 60;
+        Assert.Equal(-Math.PI, motion.Turn(0, true, false, dt, false));
+        for (var i = 0; i < 48; i++)
+        {
+            Assert.Equal(-Math.PI, motion.Turn(-Math.PI * i / 48, false, true, dt, false), 9);
+        }
+        var look = new Gaze(-1.1, -0.12);
+        Assert.True(Math.Abs(motion.Look(look, dt, false).Yaw) < 0.05);
+        Assert.Equal(look, motion.Look(look, dt, true));
+        Assert.Equal(0, motion.Turn(0, false, false, dt, true));
+    }
+}

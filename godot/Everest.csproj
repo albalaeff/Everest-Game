@@ -16,6 +16,7 @@
     <Compile Remove="tools/**" />
     <Compile Include="tools/SnowProbe.cs" Condition="'$(CheckSnow)' == 'true'" />
     <Compile Include="tools/OwnCameraProbe.cs" Condition="'$(CheckOwnCamera)' == 'true'" />
+    <Compile Include="tools/PembaFallProbe.cs" Condition="'$(CheckPembaFall)' == 'true'" />
     <!-- The game's rules are a library of their own (core/, #399), with their tests (core-tests/). -->
     <Compile Remove="core/**" />
     <Compile Remove="core-tests/**" />
