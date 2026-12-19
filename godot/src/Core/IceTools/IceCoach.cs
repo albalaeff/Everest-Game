@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Physics;
+using Everest.Simulation;
 
 namespace Everest.Core.IceTools;
 
@@ -29,6 +30,56 @@ public sealed record IceCoachCard(IceCoachSay Say, IReadOnlyList<IceCoachTick> S
 /// the body (<c>Climb.OwnIce</c>), held while it asks so the body waits at the foot; and its card, if any.</summary>
 public readonly record struct IceCoaching(bool Ask, bool Hold, IceCoachCard? Card);
 
+/// <summary>What the axe card and the next key say. A missing key with an action means the mouse.
+/// Only a swing uses a hand, the same one as the ring previews.</summary>
+public readonly record struct IceCue(string Words, string? Action = null, string? Key = null)
+{
+    public static Hand Next(ClimberView view) => view.PickHands.Count == 0 ? Hand.Right
+        : view.Gear.Tools < 2 ? view.PickHands[0]
+        : view.PickHands[0] == Hand.Right ? Hand.Left : Hand.Right;
+
+    public static IceCue At(ClimberView view, bool captured, bool atFoot, double pitch, Bite? bite, bool over)
+    {
+        if (!captured)
+        {
+            return new("ice.say.capture", "ice.capture");
+        }
+        if (!view.OnIce && !view.OnTrail)
+        {
+            return new("ice.say.trail");
+        }
+        if (!view.OnIce && !atFoot)
+        {
+            return new("ice.say.approach", "ice.approach", "W");
+        }
+        if (view.RisingOnPick)
+        {
+            return new("ice.say.loading");
+        }
+        if (bite is null)
+        {
+            return new("ice.say.aim", "ice.aim");
+        }
+        if (bite == Bite.Poor)
+        {
+            return new(view.PickPoor ? "ice.say.poor" : "ice.say.weak", "ice.aim");
+        }
+        if (!over && pitch < IceReach.LookSound)
+        {
+            return new("ice.say.higher", "ice.aim");
+        }
+        var key = Next(view) == Hand.Left ? "ice.left" : "ice.right";
+        if (view.PickPoor)
+        {
+            return new("ice.say.retry", "ice.retry", key);
+        }
+        var say = over ? "ice.say.lip"
+            : !view.OnIce ? "ice.say.wall"
+            : view.Gear.Tools < 2 ? "ice.say.single" : "ice.say.on-ice";
+        return new(say, view.OnIce ? "ice.replant" : "key.swing", key);
+    }
+}
+
 /// <summary>
 /// The coach of the ice tools (#456): while the body climbs for the player, it asks them at the foot of
 /// each face of ice with no ladder, approached from below, whether they climb it themselves, the body
@@ -46,10 +97,9 @@ public sealed class IceCoach(SlopePhysics physics, string player)
     public const double Near = 0.6;
     public const double AtFace = 0.3;
 
-    /// <summary>How far back below the foot, off the ice, a face climbed by hand is given up; how far past
-    /// the lip it's climbed; how far the feet must rise over the foot to count as up under the picks.</summary>
+    /// <summary>How far back below the foot, off the ice, a face climbed by hand is given up;
+    /// how far the feet must rise over the foot to count as up under the picks.</summary>
     public const double Away = 2.0;
-    public const double Over = 0.3;
     public const double Risen = 0.6;
 
     /// <summary>How long the card stays, every step ticked, once over the lip, in seconds.</summary>
@@ -93,7 +143,7 @@ public sealed class IceCoach(SlopePhysics physics, string player)
             return new IceCoaching(false, true, null);
         }
         var standing = !view.OnIce && !view.Falling && view.Ladder is null && !view.Lowering;
-        if (assisted && _own is null && ahead is not null && _armed == ahead.Foot && standing
+        if (assisted && _own is null && ahead is not null && _armed == ahead.Foot && standing && view.OnTrail
             && along >= ahead.Foot - Near && along <= ahead.Foot + AtFace)
         {
             _asking = ahead;
@@ -109,18 +159,30 @@ public sealed class IceCoach(SlopePhysics physics, string player)
         {
             return default;
         }
+        if (view.Ladder is not null || view.Lowering || view.Down || (_topped && view.Falling)
+            || (!view.OnIce && !view.Falling && (along < own.Foot - Away || along > own.Top + Away)))
+        {
+            // Give up the wall when the player retreats or moves on to another obstacle.
+            _own = null;
+            return default;
+        }
         if (!_topped)
         {
-            if (!view.OnIce && !view.Falling && (along < own.Foot - Away || along > own.Top + Away))
+            if (!view.OnIce && along < own.Top)
             {
-                // Back down off its foot, or gone elsewhere: the face given up.
-                _own = null;
-                return default;
+                // A slip or a retreat cleared the picks. Start the next attempt afresh.
+                _first = _second = _feet = false;
+            }
+            if (view.Falling || view.HeldBack is not null)
+            {
+                // Keep manual controls, but let the existing rope coach explain the catch,
+                // locked jumar or anchor changeover rather than asking for another swing.
+                return new IceCoaching(false, assisted, null);
             }
             _first |= view.Picks.Count >= 1;
             _second |= view.Picks.Count >= 2;
             _feet |= view.OnIce && view.Y - physics.Terrain.Point(own.Foot).Y >= Risen;
-            if (!view.OnIce && !view.Falling && along > own.Top + Over)
+            if (!view.OnIce && along >= own.Top)
             {
                 _topped = true;
                 _since = 0;

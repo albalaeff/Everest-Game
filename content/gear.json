@@ -7,8 +7,8 @@
     "crampons-why": "A climber's fall from a ladder near Camp 1 in 2012 began with a crampon caught on a rung.",
     "lamp": "Fresh batteries in your headlamp",
     "lamp-why": "You set off in the dark, hours before first light.",
-    "water": "Both water bottles filled",
-    "water-why": "In their insulated covers, so they don't freeze: thirst tires you faster.",
+    "water": "Water supply checked",
+    "water-why": "Skip this check and you'll get thirsty sooner. To carry more water, add it to your pack.",
     "set-off": "Set off"
   },
   "ru": {
@@ -19,8 +19,8 @@
     "crampons-why": "В 2012 году падение альпиниста с лестницы у Лагеря 1 началось с кошки, зацепившейся за перекладину.",
     "lamp": "Свежие батарейки в налобном фонаре",
     "lamp-why": "Ты выходишь в темноте, за несколько часов до рассвета.",
-    "water": "Обе бутылки с водой наполнены",
-    "water-why": "В утеплённых чехлах, чтобы не замёрзли: жажда утомляет быстрее.",
+    "water": "Запас воды проверен",
+    "water-why": "Если пропустить проверку, пить захочется раньше. Количество воды можно изменить в рюкзаке.",
     "set-off": "В путь"
   }
 }

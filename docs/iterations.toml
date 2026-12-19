@@ -2,10 +2,9 @@
 # each, a Scrum sprint with a goal and the issues planned for it. scripts/board.py names the
 # board's n-th iteration "Iteration <n> · <goal> · <done>%" and keeps each issue below in its
 # iteration while that one hasn't ended; `backlog` holds the open issues no iteration takes yet.
-# An issue named nowhere goes with its parent issue, or else into the current iteration (into
-# the backlog if it's postponed). A closed issue stays in the iteration it was closed in, so the
-# first three, done, need no list.
-#
+# milestones lists GitHub milestone numbers (not the prefixes in their titles).
+# Open work follows the first unfinished matching iteration unless scheduled more
+# precisely below or attached to a parent in the same phase. Backlog overrides both.
 # Change the plan here, in a PR: once it's on `main`, the board follows it within minutes.
 
 # The top of the project's README; the board's script writes the rest of it.
@@ -21,15 +20,19 @@ iterations on a timeline · *Decisions*, the questions open for Albalaeff.
 """
 
 [[iteration]]
+milestones = [1, 2, 11]
 goal = "Knowledge base, the core and the 2D Icefall"
 
 [[iteration]]
+milestones = [2]
 goal = "Pemba, rescue, tents, devices and weather"
 
 [[iteration]]
+milestones = [2]
 goal = "The Icefall in 3D, in first person"
 
 [[iteration]]
+milestones = [10]
 goal = "Godot: 60 fps and the core in C#"
 issues = [
   398,  # 60 fps on the laptop
@@ -38,13 +41,16 @@ issues = [
 ]
 
 [[iteration]]
+milestones = [10, 2]
 goal = "Godot: the Icefall climb to Camp 1"
 issues = [
-  400,  # stage 2
+  400, 451, 540,  # stage 2, the playable climb and grounded traversal
+  174, 178, 179,  # ladders, cliffs and uphill pace
   315, 319, 338,  # asked of the three.js game: the hazards, the peaks, 3D ground and free movement
 ]
 
 [[iteration]]
+milestones = [10]
 goal = "Godot: menus, devices, coach and rescue"
 issues = [
   401,  # stage 3
@@ -53,6 +59,7 @@ issues = [
 ]
 
 [[iteration]]
+milestones = [10]
 goal = "Godot: co-op, the Windows build, three.js retired"
 issues = [
   402,  # stage 4
@@ -61,6 +68,7 @@ issues = [
 ]
 
 [[iteration]]
+milestones = [4]
 goal = "The route above Camp 1 to the South Col"
 issues = [
   339,  # the whole route in 3D
@@ -69,41 +77,50 @@ issues = [
 ]
 
 [[iteration]]
+milestones = [3]
 goal = "The summit push"
 issues = [
   35, 36, 44,  # the push, the turnaround time, death and turning back
   37, 38, 39, 42, 43,  # altitude illness, cold, the jet stream, oxygen v2, hypoxia seen
   288,  # oxygen bottles handled
+  33, 40, 41,  # crowds, other expeditions and guides
+  34, 45,  # summit pair and leadership decision
+  46, 47,  # debrief and balance before playtesting
   32, 48,  # decide: on death; playtest the push
 ]
 
 [[iteration]]
-goal = "The expedition: trek, Base Camp, season, crowds"
+milestones = [4]
+goal = "The expedition: trek, Base Camp, season and hazards"
 issues = [
   52, 53, 51, 57,  # the trek, Base Camp's strategy, acclimatization, the season
   58, 59, 286,  # gear, tours, the pack in the tent
-  40, 41,  # other expeditions, the Sherpas and the guide
   198, 200,  # seracs and snow bridges you feel, an Icefall that moves
-  33, 49, 50,  # decide: crowds, the tour, a story
+  49, 50,  # decide: the tour and story
 ]
 
 [[iteration]]
-goal = "A whole expedition: saves, debrief, balance, playtest"
-issues = [60, 46, 47, 62]
+milestones = [4]
+goal = "A whole expedition: saves and playtest"
+issues = [60, 62]
 
 [[iteration]]
+milestones = [5]
 goal = "Training and real accidents"
 issues = [63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 199]
 
 [[iteration]]
+milestones = [6]
 goal = "Co-op and the leader's role"
-issues = [78, 79, 80, 81, 82, 83, 84, 85, 45, 34, 77]
+issues = [78, 79, 80, 81, 82, 83, 84, 85, 77]
 
 [[iteration]]
-goal = "Expert review and open beta"
+milestones = [7, 8]
+goal = "Graphics, sound, languages, expert review and open beta"
 issues = [93, 94, 89, 90]
 
 [[iteration]]
+milestones = [9]
 goal = "Release 1.0"
 issues = [95, 96]
 
@@ -112,5 +129,5 @@ issues = [
   61, 91, 92,  # phones: none for now (13 Dec 2026)
   88,  # synthesised sound, after the recorded sound (#371)
   224,  # Pemba's live voice
-  151, 174, 178, 179,  # bateks's
+  151,  # postponed falls work
 ]

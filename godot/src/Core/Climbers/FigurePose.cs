@@ -114,6 +114,20 @@ public sealed class FigurePose
     /// and tipped <paramref name="pitch"/>. Call after <see cref="Pose"/>.</summary>
     public V3 Eyes(double yaw, double pitch) => Root.Point(_rig.Eyes(yaw, pitch));
 
+    /// <summary>For the local camera, nod over the chest even when looking to the side. Turning
+    /// the entire neck-to-eye offset sideways on a deep nod puts the eyes in the raised sleeve.
+    /// Only the face's forward reach swings sideways. The view direction is independent.</summary>
+    public V3 FirstPersonEyes(double yaw, double pitch)
+    {
+        if (pitch >= 0)
+        {
+            return Eyes(yaw, pitch);
+        }
+        var reach = new V3(0, ClimberRig.EyesUp, -ClimberRig.EyesForward);
+        var offset = reach.Rotated(Quat.FromEuler(pitch, yaw, 0, EulerOrder.Xyz));
+        return Root.Point(_rig.Places[ClimberRig.Neck] + offset);
+    }
+
     /// <summary>Where a hand grips, in the world: 0 the left, 1 the right.</summary>
     public V3 Hand(int side) => Root.Point(_rig.From(HandBone(side), 0, -0.085, 0));
 
