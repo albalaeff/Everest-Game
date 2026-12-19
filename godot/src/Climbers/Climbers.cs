@@ -173,6 +173,7 @@ public sealed partial class Climbers : Node3D
         _pressed = Math.Max(_pressed, Math.Min(player + Walker.PembaAhead, _route.Length));
         ShowPemba(player, seconds);
         ShowOwn(player, seconds);
+        _walker.Landings(_ownPath, _pembaPath, _leading.Distance);
     }
 
     /// <summary>The figures, once they're sculpted.</summary>

@@ -360,7 +360,9 @@ public sealed partial class Climber
         var step = slope.Walking.Step(steepness, Gait(slope));
         // Their technique's share, clipped or not, and never past the fastest walk (#197); off the
         // trail's packed middle, the snow's share of it at the same effort (#357).
-        var snow = slope.Snowpack.Pace(_along, _side);
+        var cover = Math.Abs(_side) > Snowpack.Packed && slope.Glacier is { } glacier
+            ? glacier.SnowCover(slope.Terrain.Point(_along), _side) : 1;
+        var snow = slope.Snowpack.Pace(_along, _side, cover);
         return new WalkingStep(Math.Min(step.Speed * _technique, slope.Settings.FastestWalk) * snow, step.Exertion);
     }
 

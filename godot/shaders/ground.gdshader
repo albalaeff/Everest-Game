@@ -258,7 +258,8 @@ void fragment() {
 	float print_depth = 0.0;
 	float print_hollow = 0.0;
 	float sunlit = 1.0;
-	if (prints_on && abs(at_map.x) < (2.0 * print_columns + 1.0) * PRINT_REACH && depth < 0.3 && n.y > 0.5) {
+	if (prints_on && bare < 0.5 && v_kind_stone.y < 0.5 && depth < 0.3 && n.y > 0.5
+			&& abs(at_map.x) < (2.0 * print_columns + 1.0) * PRINT_REACH) {
 		float here = pressed(at_map, print_lod);
 		if (here > 0.0004) {
 			float drift = (trail_aside(-w.z + 0.25) - trail_aside(-w.z - 0.25)) * 2.0;
@@ -407,6 +408,10 @@ void fragment() {
 		}
 		snow_colour = mix(stamped_colour, drift_colour, drifted);
 		snow_colour *= snow_tint * (0.92 + 0.12 * patch.b) * (1.0 - 0.08 * packed - 0.02 * lane);
+		// The deeper the sole, the more blue skylight dominates in the hollow.
+		// Use the local floor-to-rim difference so the packed lane stays bright.
+		float compressed = print_hollow * smoothstep(0.008, 0.055, print_depth);
+		snow_colour *= vec3(1.0) - compressed * vec3(0.31, 0.24, 0.16);
 		// The snow's lie over a few metres, which the scan is too small to show: the wind's low
 		// waves and the sun's shallow cups, gentle, flatter where boots have packed it.
 		vec4 lie_wide = texture(relief, at_lie_wide);

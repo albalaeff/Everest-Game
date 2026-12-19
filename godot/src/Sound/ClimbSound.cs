@@ -48,7 +48,7 @@ public sealed partial class ClimbSound : Node
             return;
         }
         // After the walker has moved, so each frame hears where the eyes are now.
-        ProcessPriority = 10;
+        ProcessPriority = 20;
         var rate = (int)AudioServer.GetMixRate();
         var mixer = new Mixer(rate);
         _generator = new AudioStreamGenerator
@@ -88,7 +88,8 @@ public sealed partial class ClimbSound : Node
         var camera = _walker.Camera;
         var eye = camera.GlobalPosition;
         var right = camera.GlobalBasis.X.Normalized();
-        _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z));
+        _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z),
+            _walker.Tracks.Contacts);
     }
 
     /// <summary>A hazard of the route heard going (#315), where the hazards' picture has it: a serac's

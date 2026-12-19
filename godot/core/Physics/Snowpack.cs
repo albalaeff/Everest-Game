@@ -91,22 +91,23 @@ public sealed class Snowpack
     /// <paramref name="side"/> metres to the right of the trail's middle, in metres: between the
     /// trail's and untrodden snow's by how trodden it is there, and between frozen hard and its
     /// softest by how soft it is now; none on bare ice or stones.</summary>
-    public double Sink(double along, double side) => OnBare(along) ? 0 : Depth(Trodden(side));
+    public double Sink(double along, double side, double cover = 1) =>
+        OnBare(along) ? 0 : Depth(Trodden(side)) * Math.Clamp(cover, 0, 1);
 
     /// <summary>The share of the trail's pace a walker keeps <paramref name="along"/> the ground,
     /// <paramref name="side"/> metres to the right of its middle: the square root of the terrain
     /// factor down the trail's middle over the one here, at the same hour; all of it on the trail's
     /// packed middle, and on bare ice and stones.</summary>
-    public double Pace(double along, double side)
+    public double Pace(double along, double side, double cover = 1)
     {
-        if (OnBare(along))
+        if (cover <= 0 || Math.Abs(side) <= Packed || OnBare(along))
         {
             return 1;
         }
         var (_, _, factor, deeper) = _settings;
         var trail = factor + deeper * Depth(1);
-        var here = factor + deeper * Depth(Trodden(side));
-        return Math.Sqrt(trail / here);
+        var here = factor + deeper * Depth(Trodden(side)) * Math.Min(1, cover);
+        return here <= trail ? 1 : Math.Sqrt(trail / here);
     }
 
     /// <summary>How far a boot sinks into snow as <paramref name="trodden"/> as that, 1 to 0, now.</summary>

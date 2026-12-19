@@ -14,6 +14,9 @@ public interface IGlacier
     /// at <paramref name="at"/> of the route's line, as the slope's own heights go.</summary>
     double Height(Point at, double side);
 
+    /// <summary>Fraction of snow remaining at a point. Line-only models use the whole snowpack.</summary>
+    double SnowCover(Point at, double side) => 1;
+
     /// <summary>How far to the right of the trail's middle a walk across it from <paramref name="side"/>,
     /// the way <paramref name="way"/> (1 to the right, −1 to the left) goes at <paramref name="at"/>
     /// before something's in the way, <paramref name="horizon"/> metres on at the most.</summary>

@@ -3,6 +3,14 @@ using System.Collections.Generic;
 
 namespace Everest.Core.Level;
 
+/// <summary>Interpolated attributes of the top triangle, in the same units as ground.gdshader.
+/// A missing sheet has no upward face. Depth here is a crevasse, not loose snow.</summary>
+public readonly record struct GroundSkin(double Kind, double Stones, double Depth, double Up)
+{
+    public double Cover => Up <= 0.5 || Depth >= 0.3 ? 0
+        : 1 - FieldNoise.Smooth(0, 0.5, Math.Max(Kind, Stones));
+}
+
 /// <summary>
 /// The glacier's ground as the graphics card draws it (`DrawnGround` in
 /// src/rendering3d/glacier-ground.ts): the sheets' points, and between each four of them the two
@@ -26,12 +34,21 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
 
     /// <summary>How high the ground is drawn at a point of the world: the top of the triangles over it, of
     /// every sheet; −∞ off them all.</summary>
-    public double HeightAt(double x, double z)
+    public double HeightAt(double x, double z) => Top(x, z, false, out _);
+
+    public GroundSkin SurfaceAt(double x, double z)
     {
+        Top(x, z, true, out var surface);
+        return surface;
+    }
+
+    private double Top(double x, double z, bool sample, out GroundSkin surface)
+    {
+        surface = default;
         var top = double.NegativeInfinity;
         foreach (var sheet in Sheets)
         {
-            top = Math.Max(top, Over(sheet, x, z));
+            Over(sheet, x, z, sample, ref top, ref surface);
         }
         return top;
     }
@@ -43,12 +60,12 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
     /// halving that row, each again from the other, and the triangles looked through in the squares
     /// round there, as far as the rows are carried along the valley.
     /// </summary>
-    private static double Over(Sheet sheet, double x, double z)
+    private static void Over(Sheet sheet, double x, double z, bool sample, ref double top, ref GroundSkin surface)
     {
         var (rows, columns, positions) = (sheet.Rows, sheet.Columns, sheet.Positions);
         if (rows < 2 || columns < 2)
         {
-            return double.NegativeInfinity;
+            return;
         }
         // The last row of a column whose point lies no further up the valley than `z`: −1 if every one does.
         int RowIn(int column)
@@ -96,7 +113,6 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
         {
             column = Clamp(ColumnIn(Clamp(RowIn(column), lastRow)), lastColumn);
         }
-        var top = double.NegativeInfinity;
         for (var c = Math.Max(column - Around, 0); c <= Math.Min(column + Around, lastColumn); c++)
         {
             var left = RowIn(c);
@@ -108,16 +124,16 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
                 var a = r * columns + c;
                 var b = a + columns;
                 // The square's two triangles, as the meshes cut it.
-                top = Math.Max(top, Math.Max(Within(positions, a, a + 1, b, x, z), Within(positions, b, a + 1, b + 1, x, z)));
+                Within(sheet, a, a + 1, b, x, z, sample, ref top, ref surface);
+                Within(sheet, b, a + 1, b + 1, x, z, sample, ref top, ref surface);
             }
         }
-        return top;
     }
 
-    /// <summary>How high a triangle of points is over a point, seen from above: −∞ if it isn't over it, or
-    /// stands on its edge.</summary>
-    private static double Within(float[] positions, int a, int b, int c, double x, double z)
+    private static void Within(Sheet sheet, int a, int b, int c, double x, double z,
+        bool sample, ref double top, ref GroundSkin surface)
     {
+        var positions = sheet.Positions;
         double ax = positions[3 * a];
         double az = positions[3 * a + 2];
         double bx = positions[3 * b];
@@ -127,7 +143,7 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
         var area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
         if (Math.Abs(area) < 1e-9)
         {
-            return double.NegativeInfinity;
+            return;
         }
         var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area;
         var v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
@@ -135,8 +151,24 @@ public sealed class DrawnGround(IReadOnlyList<Sheet> sheets)
         const double edge = -1e-7;
         if (u < edge || v < edge || w < edge)
         {
-            return double.NegativeInfinity;
+            return;
         }
-        return u * positions[3 * a + 1] + v * positions[3 * b + 1] + w * positions[3 * c + 1];
+        double ay = positions[3 * a + 1];
+        double by = positions[3 * b + 1];
+        double cy = positions[3 * c + 1];
+        var height = u * ay + v * by + w * cy;
+        if (height <= top)
+        {
+            return;
+        }
+        top = height;
+        if (sample)
+        {
+            double At(float[] values) => u * values[a] + v * values[b] + w * values[c];
+            var nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+            var nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+            var up = Math.Abs(area) / Math.Sqrt(nx * nx + area * area + nz * nz);
+            surface = new GroundSkin(At(sheet.Kinds), At(sheet.Stones), At(sheet.Depths), up);
+        }
     }
 }
