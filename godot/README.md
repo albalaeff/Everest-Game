@@ -380,6 +380,14 @@ builds it. Without a graphics card (a cloud container), lavapipe draws it:
 `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 960x540 -- --benchmark --windowed --warmup=0 --settle=0 --measure=0 --frames=2 --out=/tmp/shots`
 (a frame takes seconds, and the first shader compile minutes).
 
+For the save/Continue integration check (#401), after importing and building with Godot .NET,
+run `bash tools/check-save-continue.sh` from `godot/` on Linux. It launches three separate headless
+processes per language (English and Russian), through the normal main scene and UI inputs:
+start a climb with changed choices, consume food and wait for an autosave; Continue from that
+checkpoint; then begin New climb and verify the prior progress is replaced. The runner creates
+and removes its own temporary user-data profiles. This checks persisted state and UI wiring,
+not rendered Windows gameplay or walking distance.
+
 `--flat-ground` draws the ground and the ice one flat colour, unlit: the time it saves is what
 their shading costs. Switches for looking into a picture, as environment variables: `EVEREST_LOOK="tonemap=2;exposure=1.2;shadows=0;prints=0"`
 tries the tone curve (1 Reinhard, 2 Filmic, 3 AgX, 4 ACES), the exposure, and the sun's shadows
