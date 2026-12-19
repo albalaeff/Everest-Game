@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // Relative paths: GitHub Pages serves the game under /Everest-Game/, and itch.io under its own.
+  // Vite is retained for Vitest and the internal Godot migration reference page.
   base: "./",
   test: {
     include: ["src/**/*.test.ts"],

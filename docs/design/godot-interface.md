@@ -116,7 +116,7 @@ The climb's end (#488), built in `godot/src/Interface/`: `Debriefing` watches th
 
 ## Every screen, as it will be
 
-The rest of today's interface (`src/page`, `src/interface`, `index.html`) gets the same look, each from today's words in `content/`:
+The rest of today's interface (`src/page`, `src/interface`, `reference/browser.html`) gets the same look, each from today's words in `content/`:
 
 - **The devices** (radio, GPS watch, weather meter, satellite tracker): not a screen but the real things (Albalaeff, 13 Dec 2026: "Not screens, the devices should be real!", #486): each modelled in 3D to the millimetre, taken out into the gloved right hand and held up in front of the eyes, the watch read on the raised left forearm, the radio brought to the mouth; its own screen lit and live on its glass, as the real one's LCD (the radio's channel, the watch's pages, the meter's segment number, the tracker's menu and forecast), its buttons caps that go in under the thumb. G takes one out or the next, Q the radio, Esc puts it away. Only what a real one can't show goes on a plate at the left: the radio's words heard, as subtitles, with its ready phrases (arrows to pick, Enter to talk), and the meter's wind name and frostbite risk, red once bare skin can freeze.
 - **Before the climb, at Base Camp**: built (#489), see below.

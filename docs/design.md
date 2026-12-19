@@ -1,5 +1,7 @@
 # Design notes
 
+> Platform update (#402, #337): Godot/.NET on Windows is the supported client. Browser and mobile player clients and Pages publishing are retired; references to the original browser architecture are historical migration context. See [browser retirement inventory](browser-retirement.md).
+
 What Alex (albalaeff) decided in chats with Claude on claude.ai, and the notes those chats wrote on four parts of the game as they were built, here so that Claude Code sessions and agents know them too. [spec.md](../spec.md) is the plan, [guidelines.md](guidelines.md) the rules for what the player sees and [conventions.md](conventions.md) those for the code; this page holds what they don't say. Moved here from the claude.ai project "Everest Game" on 21 Nov 2026.
 
 ## Decided in chat
