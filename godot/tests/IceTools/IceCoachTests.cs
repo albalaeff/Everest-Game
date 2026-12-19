@@ -1,4 +1,6 @@
 using Everest.Agents;
+using Everest.Content;
+using Everest.Core;
 using Everest.Core.Climb;
 using Everest.Core.IceTools;
 using Everest.Physics;
@@ -131,7 +133,8 @@ public class IceCoachTests
         });
         // Held, its hands climbing, till over the lip; then the body's again.
         Assert.All(frames.SkipLast(1), coaching => Assert.True(coaching.Hold));
-        Assert.True(rig.Along > face.Top + IceCoach.Over, $"over the lip: {rig.Along}");
+        Assert.Equal(face.Top, rig.Along, 6);
+        Assert.False(rig.View.OnIce);
         Assert.Equal(IceCoachSay.Wall, cards[0].Say);
         Assert.All(cards[0].Steps, tick => Assert.False(tick.Done));
         // The other tool's step only with a second tool to swing.
@@ -151,6 +154,78 @@ public class IceCoachTests
         Assert.Null(lingering[^1].Card);
         Assert.False(lingering[^1].Hold);
         Assert.Null(rig.Coach.Own);
+    }
+
+    [Fact]
+    public void Only_a_reachable_axe_target_prompts_a_swing_and_one_axe_never_asks_for_another_tool()
+    {
+        var rig = new Rig(84.25);
+        var feet = rig.View;
+        const double pitch = IceReach.LookSound;
+        var cues = new[]
+        {
+            IceCue.At(feet, false, true, pitch, Bite.Sound, false),
+            IceCue.At(feet, true, false, pitch, null, false),
+            IceCue.At(feet, true, true, pitch, null, false),
+            IceCue.At(feet, true, true, -0.3, Bite.Sound, false),
+            IceCue.At(feet, true, true, 1.1, Bite.Poor, false),
+            IceCue.At(feet, true, true, pitch, Bite.Sound, false),
+        };
+        Assert.Equal(new[] { "ice.say.capture", "ice.say.approach", "ice.say.aim", "ice.say.higher", "ice.say.weak", "ice.say.wall" },
+            cues.Select(cue => cue.Words));
+        Assert.Equal("W", cues[1].Key);
+        Assert.All(cues.SkipLast(1), cue => Assert.DoesNotContain(cue.Key, new[] { "ice.left", "ice.right" }));
+        Assert.Equal("ice.right", cues[^1].Key);
+
+        var one = feet with { OnIce = true, PickHands = [Hand.Left], Gear = feet.Gear with { Tools = 1 } };
+        var two = one with { Gear = one.Gear with { Tools = 2 } };
+        IceCue Ready(ClimberView view) => IceCue.At(view, true, false, pitch, Bite.Sound, false);
+        Assert.Equal(new IceCue("ice.say.single", "ice.replant", "ice.left"), Ready(one));
+        Assert.Equal(new IceCue("ice.say.on-ice", "ice.replant", "ice.right"), Ready(two));
+        Assert.Equal(Hand.Left, IceCue.Next(two with { PickHands = [Hand.Right, Hand.Left] }));
+        var weak = one with { PickPoor = true };
+        Assert.Equal("ice.say.poor", IceCue.At(weak, true, false, 1.1, Bite.Poor, false).Words);
+        Assert.Equal(new IceCue("ice.say.retry", "ice.retry", "ice.left"), Ready(weak));
+        Assert.Equal("ice.say.lip", IceCue.At(one, true, false, pitch, Bite.Sound, true).Words);
+        var loading = Ready(two with { RisingOnPick = true });
+        Assert.Equal("ice.say.loading", loading.Words);
+        Assert.Null(loading.Action);
+        var hud = TextFile.Parse(ContentFiles.Text("hud.json"));
+        foreach (var language in Language.All)
+        {
+            var words = hud.In(language);
+            foreach (var cue in cues.Append(Ready(one)).Append(Ready(two)).Append(loading))
+            {
+                Assert.NotEmpty(words.Say(cue.Words));
+                if (cue.Action is { } action)
+                {
+                    Assert.NotEmpty(words.Say(action));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_slip_hides_the_axe_card_and_a_retry_starts_with_no_pick()
+    {
+        var rig = new Rig(80);
+        rig.Run(60, coaching => coaching.Ask);
+        rig.Coach.Answer(myself: true);
+        rig.Myself = true;
+        rig.Run(15, _ => rig.View.OnIce);
+        Assert.True(rig.View.OnIce);
+        Assert.True(rig.View.RisingOnPick);
+        rig.Myself = false;
+        rig.Physics.Upset(Player, rig.Climb.Step);
+        Assert.True(rig.View.Falling);
+        var recovery = rig.Coach.Frame(Frame, assisted: true);
+        Assert.True(recovery.Hold);
+        Assert.Null(recovery.Card);
+        Assert.False(rig.View.RisingOnPick);
+        rig.Physics.Stand(Player, rig.Face.Foot, clipped: true);
+        var retry = rig.Step();
+        Assert.Equal(IceCoachSay.Wall, retry.Card?.Say);
+        Assert.All(retry.Card!.Steps, tick => Assert.False(tick.Done));
     }
 
     [Fact]

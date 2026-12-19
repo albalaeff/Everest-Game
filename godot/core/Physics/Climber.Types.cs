@@ -146,6 +146,7 @@ public sealed record Swing(ToolKind Which, double X, double Y, Hand? Hand = null
 /// <param name="Across">The share of their walk that goes across the glacier, the sine of its angle
 /// with the route, to the right above nought (<c>Across</c>); nought where they walk no way across
 /// it. The picture turns them the way they walk, and the agents read it.</param>
+/// <param name="RisingOnPick">The last sound placement is taking weight or lifting the feet.</param>
 public sealed record ClimberView(
     double X,
     double Y,
@@ -190,7 +191,8 @@ public sealed record ClimberView(
     bool Sheltered,
     double Side,
     bool OnTrail,
-    double Across);
+    double Across,
+    bool RisingOnPick = false);
 
 /// <summary>A cowstail's carabiner going onto a rope (#197), as saves keep it: which cowstail, the
 /// rope and where on it, and the seconds of the clip still to go.</summary>
