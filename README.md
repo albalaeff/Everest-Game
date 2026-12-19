@@ -302,7 +302,7 @@ One failure isn't the change's:
 
 ## Deployment
 
-The supported distribution is [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), published by the existing Godot release workflow. The shared Cloudflare room server is deployed independently by CI. Browser Pages publishing has ended; existing published data is not removed by this change. See [docs/production.md](docs/production.md).
+The supported distribution is [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), published by the existing Godot release workflow. The shared Cloudflare room server is left deployed as-is; future deployments are explicit, compatibility-verified manual operations. Browser Pages publishing has ended; existing published data is not removed by this change. See [docs/production.md](docs/production.md).
 
 ## The project board
 

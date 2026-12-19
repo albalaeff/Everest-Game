@@ -15,10 +15,10 @@ migration's reference implementation. This inventory is based on the main tree a
 | `e2e/`, `playwright.config.ts`, `playwright.2d.config.ts` | Browser user stories (PC and mobile), including old browser-room integration | Remove. Keep pure room protocol/server tests in `src/room` and reference room-client tests. |
 | `package.json`, `package-lock.json`, TypeScript/ESLint/Prettier configs | Shared worker and TS reference checks, Vite reference tooling, three.js/PixiJS | Keep shared packages and checks; replace E2E-only `@playwright/test` with direct `playwright` for Godot tools. |
 | `src/room`, `wrangler.jsonc`, `src/simulation`, `src/physics`, `src/agents`, `src/content`, `src/saves`, `content/` | Worker authoritative simulation, durable rooms, facts, replay tests, ported Godot systems | Preserve for planned Godot co-op; no protocol, storage, migrations, or knowledge changes. |
-| `.github/workflows/ci.yml` | Required `checks` and `secrets`; `preview` deploys the room Worker before the browser build; `pages` publishes the browser artifact | Keep Python and TS checks, secrets and Dependabot. Remove browser E2E and Pages publishing only; preserve Worker deployment and version variable. |
+| `.github/workflows/ci.yml` | Required `checks` and `secrets`; `preview` deploys the room Worker before the browser build; `pages` publishes the browser artifact | Keep Python and TS checks, secrets and Dependabot. Remove browser E2E and Pages publishing only; separate Worker deployment into an explicit, compatibility-verified manual workflow; leave the live binding untouched. |
 | `.github/workflows/godot.yml`, `godot/` | .NET 10/Godot 4.8 Mono tests, import, strict C# build, Windows export and release | Preserve pipeline, C# sources, tests and Windows release behavior. |
 | `.github/workflows/audit.yml`, `.github/dependabot.yml`, `.gitleaksignore`, licensing/credits | Security and attribution for retained code | Preserve. |
 
-Stopping future Pages deployment does not delete the last published site, releases,
+Stopping automatic Pages and Worker deployment leaves the last published site and the deployed Worker version unchanged. It does not delete releases,
 saved browser data or Cloudflare Durable Objects. Production decommissioning and
 any retirement of the internal reference implementation require separate review.

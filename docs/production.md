@@ -5,14 +5,22 @@ The supported game is a Godot Windows desktop build distributed via GitHub relea
 ## The hosting
 
 - **The game:** Windows release (The Windows build, below).
-- **The room server:** the Worker `everest-room`, at https://everest-room.alexalbalaeff.workers.dev, on the Cloudflare account **Everest Cloudflare (albalaeff)**, albalaeff's, on the free plan with no card ([conventions/room-server.md](conventions/room-server.md)). Each room is a Durable Object of the class `RoomObject`, stored in SQLite, the only kind the free plan runs. The independent room job deploys it (The room deployment, below).
+- **The room server:** the Worker `everest-room`, at https://everest-room.alexalbalaeff.workers.dev, on the Cloudflare account **Everest Cloudflare (albalaeff)**, albalaeff's, on the free plan with no card ([conventions/room-server.md](conventions/room-server.md)). Each room is a Durable Object of the class `RoomObject`, stored in SQLite, the only kind the free plan runs. Its deployment is manual only (The room deployment, below).
   - **Rooms are never deleted:** a paused room waits with its climbers where they were. A room saved by a build the current one can't go on with is kept as well, and its players are told so.
   - **The free plan's daily limits** are 100,000 requests and 13,000 GB·s of Durable Objects. A room in play counts 128 MB for every second anyone's in it, so the day holds about 28 hours of rooms in play. Writes are limited too, to 100,000 rows: a room writes a few every ten seconds of play. albalaeff watches them, on the dashboard: Workers & Pages → `everest-room` → Metrics.
 - **Secrets:** in the repository's Actions secrets, nothing in git. `CLOUDFLARE_API_TOKEN` is the token `everest-room-server-deploy` (Workers Scripts · Edit, no expiry), and `CLOUDFLARE_ACCOUNT_ID` the account's ID. Nobody can read them back: to change the token, albalaeff edits its rights on Cloudflare, or makes a new one and pastes it over the secret.
 
 ## The room deployment
 
-After `checks` and `secrets` pass on `main`, the `room` job in `ci.yml` runs `wrangler deploy` with the same Cloudflare configuration and commit-based `GAME_VERSION` as before. No page is built or published. The existing Worker, protocol, SQLite Durable Objects, migrations and saved rooms are unchanged. Actions → CI → Run workflow on `main` deploys the room server again; an old run would deploy its old commit.
+CI no longer deploys the room Worker on a push, PR, Dependabot merge or ordinary manual CI run. The existing Worker, its deployed `GAME_VERSION`, SQLite Durable Objects, migrations and saved rooms are left untouched. The frozen Pages client was built with a specific commit, not necessarily the latest `main`. The Worker rejects any client whose `hello.version` differs from its `GAME_VERSION`, so changing that binding without matching client compatibility would stop existing browser co-op.
+
+For a future deliberate deployment, use Actions → **Room server deployment (manual)** (`room-deploy.yml`) on `main` only. Before dispatching:
+
+1. Establish the exact supported client's full build SHA from verified release/deployment evidence (not a guess based on `main`), and verify that the Worker at that same revision is compatible with the client handshake, simulation and persisted-room format. Review the existing Worker configuration/migrations and test compatibility without modifying production rooms. If the matching source or compatibility cannot be established, do not deploy.
+2. Enter that full SHA as `compatible_version`, and set `compatibility_confirmed` only after that review. The workflow rejects non-commit or non-main-ancestor revisions, checks out the specified revision rather than latest main, runs the shared TypeScript tests/type checks and bundles the Worker in dry-run mode.
+3. Only this explicitly confirmed workflow can invoke Wrangler with production credentials, deploying the chosen revision with the same explicit `GAME_VERSION`. Do not use it to bypass the version check, change storage or retire the hosted site. A later Godot co-op versioning transition needs its own compatibility review before deployment.
+
+Do not rerun pre-retirement CI workflows: historical workflow definitions still contain the old automatic deploy and Pages steps. Check that any earlier publishing run has finished before the cutover.
 
 The last published GitHub Pages site and the repository's Pages configuration are not deleted by this PR. No new Pages artifacts or deployments are produced. Any live site decommissioning or saved-data changes require separate review.
 
