@@ -237,7 +237,7 @@ public sealed partial class Climber
     /// clear again; off the trail, walking straight across, they go at the pace its slope across
     /// costs, and slip by it.
     /// </summary>
-    private void WalkAcross(Slope slope, WalkingStep? along, Moment moment)
+    private void WalkAcross(Slope slope, GroundStep? along, Moment moment)
     {
         var across = _across;
         if (across is null || !OnTheirFeet)
@@ -295,7 +295,7 @@ public sealed partial class Climber
             {
                 // Off the trail on the glacier's own slope, the walk across slips by it as a walk along
                 // the ground does, the fall going on across the glacier the way they walked (#338).
-                Stepped(slope, moment, NoLaunch, step.Speed, Math.Abs(_side - from), slope.SlipChance.At(slant), across: across.Share);
+                Stepped(slope, moment, NoLaunch, step.Launch, Math.Abs(_side - from), slope.SlipChance.At(slant), across: across.Share);
             }
             else
             {
@@ -351,11 +351,17 @@ public sealed partial class Climber
         return Steepness.OfWay(1, rise);
     }
 
+    private readonly record struct GroundStep(double Speed, double Exertion, double Launch);
+
+    // A casualty riding on a rescuer's back uses the existing carry pace. A slip still
+    // launches at the unmodified physical speed, even when the drawn step is shorter.
+    private TravelPace? Travel(Slope slope) => _passenger is null ? slope.Travel?.Invoke(Id) : null;
+
     /// <summary>How fast they walk on <paramref name="steepness"/>, at their technique's share of
     /// what their stride pays for and never past the fastest walk, slower through snow a boot sinks
     /// deeper into than the trail's, and the share of their stride's power that takes: TypeScript's
     /// <c>walkingStep</c>.</summary>
-    private WalkingStep WalkingStepOn(Slope slope, Steepness steepness)
+    private GroundStep WalkingStepOn(Slope slope, Steepness steepness)
     {
         var step = slope.Walking.Step(steepness, Gait(slope));
         // Their technique's share, clipped or not, and never past the fastest walk (#197); off the
@@ -363,7 +369,8 @@ public sealed partial class Climber
         var cover = Math.Abs(_side) > Snowpack.Packed && slope.Glacier is { } glacier
             ? glacier.SnowCover(slope.Terrain.Point(_along), _side) : 1;
         var snow = slope.Snowpack.Pace(_along, _side, cover);
-        return new WalkingStep(Math.Min(step.Speed * _technique, slope.Settings.FastestWalk) * snow, step.Exertion);
+        var speed = Math.Min(step.Speed * _technique, slope.Settings.FastestWalk);
+        return new GroundStep((Travel(slope)?.Walking(speed) ?? speed) * snow, step.Exertion, speed * snow);
     }
 
     /// <summary>The share of their walk that goes along the ground: all of it, but for what their
@@ -472,7 +479,7 @@ public sealed partial class Climber
     /// ladder; ground too steep to walk down is a fall. Each metre walked on steep snow or blue ice
     /// slips at the same chance, however fast: more the steeper it is (#208).
     /// </summary>
-    private WalkingStep? WalkGround(Slope slope, Moment moment)
+    private GroundStep? WalkGround(Slope slope, Moment moment)
     {
         var way = Ways(_walking);
         // The ropes down the faces are on the trail: off it, no lip is theirs to go down.
@@ -504,7 +511,7 @@ public sealed partial class Climber
             // isn't under their feet: they stop.
             if (OnTrail && RopedDown(slope, way) is null)
             {
-                Fall(slope, ahead, speed / slope.Settings.Pace, moment.Step);
+                Fall(slope, ahead, step.Launch / slope.Settings.Pace, moment.Step);
             }
             return null;
         }
@@ -529,7 +536,7 @@ public sealed partial class Climber
         var footing = slope.Settings.Footing;
         var ice = slope.OnIce(along) ? footing.Ice * (1 + footing.IceSteep * Math.Abs(steepness.Sine)) : 0;
         // Off the trail, a slip goes across the glacier at the share of the walk that goes across it (#338).
-        Stepped(slope, moment, ahead, speed, metres, slope.SlipChance.At(steepness) + ice, across: _across?.Share ?? 0);
+        Stepped(slope, moment, ahead, step.Launch, metres, slope.SlipChance.At(steepness) + ice, across: _across?.Share ?? 0);
         return step;
     }
 
@@ -614,7 +621,7 @@ public sealed partial class Climber
         var step = slope.LadderClimbing.Step(steepness, Gait(slope));
         var speed = step.Speed * _technique;
         var end = ladder.End(way);
-        var climbed = rung + way * speed * SimulationClock.StepSeconds;
+        var climbed = rung + way * (Travel(slope)?.Ladder(speed, steepness) ?? speed) * SimulationClock.StepSeconds;
         var next = way > 0 ? Math.Min(climbed, end.Rung) : Math.Max(climbed, end.Rung);
         if (!MayStep(ladder.Point(next), slope))
         {
