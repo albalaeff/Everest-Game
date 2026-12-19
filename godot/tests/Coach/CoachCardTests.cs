@@ -60,6 +60,18 @@ public class CoachCardTests
         Assert.Empty(manual.Steps);
     }
 
+    [Theory]
+    [InlineData("en", "Gamepad: Start pauses; use keyboard and mouse to climb")]
+    [InlineData("ru", "Геймпад: Start — пауза; для восхождения нужны клавиатура и мышь")]
+    public void Beginner_walk_explains_the_gamepad_limit(string code, string gamepad)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        var world = new FakeWorld { Assisted = true };
+        var card = CoachCard.Of(Showing(world), world, said, hud)!;
+        Assert.Equal(CoachTip.Walk, card.Tip);
+        Assert.Contains(gamepad, card.Words);
+    }
+
     [Fact]
     public void Lists_under_the_clip_the_carabiner_and_the_jumar_ticked_as_each_goes_on()
     {
