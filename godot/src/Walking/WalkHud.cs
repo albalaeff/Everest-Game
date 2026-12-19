@@ -41,6 +41,7 @@ public sealed partial class WalkHud : CanvasLayer
     private SectionScale? _scale;
     private double _keysLeft = KeysFor;
     private bool _keysShown = true;
+    private bool _paceKey;
     private IReadOnlyList<KeyPrompt> _now = [];
     private Climb? _climb;
     private WarmthHours? _warmth;
@@ -146,6 +147,11 @@ public sealed partial class WalkHud : CanvasLayer
         double altitude;
         if (Live() is { } climb)
         {
+            // Taking an ice face or handing it back changes who controls the pace.
+            if (_keysShown && _paceKey != climb.ByHand)
+            {
+                Tell();
+            }
             altitude = climb.Physics.Climber(climb.Player).Altitude;
             var oxygen = climb.Rules.Oxygen.Climber(climb.Player);
             Oxygen = oxygen.Flow > 0 ? new OxygenReading(oxygen.Flow, oxygen.Pressure / _bottle) : null;
@@ -257,11 +263,12 @@ public sealed partial class WalkHud : CanvasLayer
     private void Tell()
     {
         var hud = Hud.Words.Hud;
+        _paceKey = GetNodeOrNull<Climb>("../Climb") is { ByHand: true };
         IReadOnlyList<KeyPrompt> standing = _keysShown
             ?
             [
                 new("W  A  S  D", hud.Say("key.walk"), Glyph: "walk"),
-                new("Shift", hud.Say("key.faster"), Glyph: "faster"),
+                .. (_paceKey ? new[] { new KeyPrompt("Shift", hud.Say("key.faster"), Glyph: "faster") } : []),
                 new(KeyCaps.Mouse, hud.Say("key.look"), Glyph: "look"),
                 new("Tab", hud.Say("key.body"), Glyph: "body"),
                 new("I", hud.Say("key.pack"), Glyph: "pack"),
