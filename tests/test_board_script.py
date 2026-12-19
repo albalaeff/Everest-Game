@@ -55,12 +55,14 @@ def card(
     closed: str | None = None,
     reason: str | None = None,
     parent: int | None = None,
+    milestone: int | None = None,
     estimate: float | None = None,
 ) -> dict[str, Any]:
     return {
         "id": f"item-{number}",
         "content": {
             "number": number,
+            "milestone": {"number": milestone} if milestone else None,
             "title": title or f"Issue {number}",
             "state": state,
             "stateReason": reason or ("COMPLETED" if state == "CLOSED" else None),
@@ -96,7 +98,7 @@ class FakeBoard:
     iterations it's sent anew, as GitHub did before `ProjectV2Iteration.id`: every card loses
     its iteration."""
 
-    STATUSES = ("Backlog", "Ready", "In progress", "In review", "Done")
+    STATUSES: tuple[str, ...] = ("Backlog", "Ready", "In progress", "In review", "Done")
 
     def __init__(
         self,
@@ -1046,3 +1048,31 @@ def test_each_question_to_github_closes_what_it_opens(name: str) -> None:
             depth["{" if char == "}" else "("] -= 1
             assert min(depth.values()) >= 0, f"{name} closes more than it opened"
     assert depth == {"{": 0, "(": 0}, f"{name} leaves {depth} open"
+
+
+def test_milestone_routes_new_and_reassigned_work_without_rewriting_history() -> None:
+    cards = [
+        card(600, milestone=3, iteration=None),
+        card(401, milestone=3, iteration="it-6"),
+        card(601, milestone=4, parent=401),
+        card(602, milestone=10, parent=402),
+        card(402, milestone=10),
+        card(603, milestone=4, iteration="it-11"),
+        card(224, milestone=7),
+        card(604, milestone=9, state="CLOSED", closed="2026-11-02"),
+        card(605, milestone=99, iteration=None),
+    ]
+    assert placed(cards, Plan.read(), 15) == [9, 9, 8, 7, 7, 11, None, 1, 4]
+
+
+def test_postponed_work_does_not_roll_through_a_multisprint_milestone() -> None:
+    goals = Plan.of({"iteration": [{"milestones": [3]} for _ in range(5)]})
+    cards = [card(601, milestone=3, labels=("postponed",), iteration=it) for it in ("it-3", None)]
+    for node in cards:
+        assert placed([node], goals) == [None]
+    assert placed([card(602, milestone=3, iteration="it-3")], goals) == [4]
+
+
+def test_milestones_use_positive_github_numbers() -> None:
+    with pytest.raises(SystemExit, match="Invalid milestone"):
+        Plan.of({"iteration": [{"milestones": ["Godot"]}]})
