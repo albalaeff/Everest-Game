@@ -412,7 +412,8 @@ public sealed partial class Climber
             Sheltered: _sheltered,
             Side: SideNow,
             OnTrail: OnTrail,
-            Across: _across?.Share ?? 0);
+            Across: _across?.Share ?? 0,
+            RisingOnPick: _onIce?.Rising ?? false);
     }
 
     /// <summary>Where they stand across the glacier now, in metres to the right of the trail's
