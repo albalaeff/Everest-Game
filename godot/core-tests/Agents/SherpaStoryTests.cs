@@ -444,8 +444,7 @@ public class ASherpaAtAWallsLadderWhoseRopeBeginsWhereTheLastOneEnds305Tests
 
 public class ASherpaAndAClientHangingOnAStepOfIce305Tests
 {
-    [Fact]
-    public void GoesToItsLipAndHaulsHerUpItFromThereHoweverFarBelowItSheHangs()
+    private static GuidedClimb ThreeMetresUpTheWall(HazardStart? hazards = null)
     {
         // The wall, 10 m of ice with no ladder, its rope from a metre before its foot to a metre past
         // its lip; Anna at its foot on two tools, Pemba 2 m past its lip, where he waits for her.
@@ -453,15 +452,23 @@ public class ASherpaAndAClientHangingOnAStepOfIce305Tests
             TestMountain.Wall.Layout(
                 [new ClimberLayout("anna", 20, Gear: new Gear(true, 2)), new ClimberLayout("pemba", 32)],
                 [new RopeLayout("fixed", 19, 31, 12.3)]),
-            new SherpaStart("pemba", ["anna"], new SherpaStretch(50, 60)));
+            new SherpaStart("pemba", ["anna"], new SherpaStretch(50, 60)),
+            hazards);
         climb.Play(Steps(5));
         climb.Play(1, [Guided.Clip("anna", Cowstail.First), Guided.Clip("anna", Cowstail.Second), new Jumar("anna", true)]);
-        // Six picks, each 1.9 m over her feet, take her 3 m up; there her feet slip.
+        // Six picks, each 1.9 m over her feet, take her 3 m up.
         for (var pick = 0; pick < 6; pick += 1)
         {
             var y = climb.Physics.Climber("anna").Y;
             climb.Play(Steps(1.5), [new Tool("anna", ToolKind.IceAxe, 20, y + 1.9), Walk("anna", Direction.Up)]);
         }
+        return climb;
+    }
+
+    [Fact]
+    public void GoesToItsLipAndHaulsHerUpItFromThereHoweverFarBelowItSheHangs()
+    {
+        var climb = ThreeMetresUpTheWall();
         var climbing = climb.Physics.Climber("anna");
         climb.Physics.Upset("anna", 0);
         climb.Play(Steps(2), [Walk("anna", Direction.Stop)]);
@@ -488,6 +495,56 @@ public class ASherpaAndAClientHangingOnAStepOfIce305Tests
         var fall = Assert.Single(anna.Falls);
         Assert.Equal((true, true), (fall.Held, fall.Pulled));
         Assert.Equal(["pemba"], fall.PulledBy!);
+    }
+
+    [Theory]
+    [InlineData(30.0625, 33, true)]
+    [InlineData(33, 36, false)]
+    public void ANewHaulWaitsOnlyIfTheCrackingSeracIsInTheWay(double from, double to, bool across)
+    {
+        // The lip is at 30 m. He braces just short of it, so even ice falling just past the
+        // lip can catch him. In the other case he and the lip are on the same safe side.
+        // The last pick brings Anna into the lead, 2.9 m above the foot of the wall.
+        var collapse = new HazardEvent("collapse", HazardKind.Serac, from, to, from - 22.9, ["anna"]);
+        var climb = ThreeMetresUpTheWall(new HazardStart(HazardWeather.Clear, [], [collapse]));
+        Assert.Single(climb.Hazards.Warnings);
+        Assert.Equal(SherpaDoing.Retreating, climb.Sherpa.View.Doing);
+        climb.Physics.Upset("anna", climb.Expedition.Step);
+        climb.Play(1, [Walk("anna", Direction.Stop)]);
+        Assert.True(climb.Until(() => climb.Physics.Climber("anna").Hanging, Steps(1)));
+        climb = new GuidedClimb(climb.ThroughJson());
+        Assert.True(climb.Until(() => climb.Physics.Climber("pemba").Hauling || climb.Hazards.Strikes.Count > 0, Steps(8)));
+        Assert.Equal(!across, climb.Physics.Climber("pemba").Hauling);
+        Assert.True(climb.Until(() => climb.Hazards.Strikes.Count > 0, Steps(8)));
+        var strike = Assert.Single(climb.Hazards.Strikes);
+        Assert.DoesNotContain("pemba", strike.Climbers);
+        if (across)
+        {
+            Assert.True(climb.Along("pemba") > to);
+            Assert.True(climb.Physics.Climber("anna").Hanging);
+            climb.Play(1);
+            Assert.Equal(SherpaDoing.Rescuing, climb.Sherpa.View.Doing);
+        }
+        Assert.True(climb.Until(() => !climb.Physics.Climber("anna").Falling, Steps(60)));
+        var fall = Assert.Single(climb.Physics.Climber("anna").Falls);
+        Assert.True(fall.Held);
+        Assert.Equal(["pemba"], fall.PulledBy!);
+    }
+
+    [Fact]
+    public void DoesNotDropAnOngoingHaulOrEscapeTheStrikeByHoldingIt()
+    {
+        var climb = ThreeMetresUpTheWall();
+        climb.Physics.Upset("anna", climb.Expedition.Step);
+        climb.Play(1, [Walk("anna", Direction.Stop)]);
+        Assert.True(climb.Until(() => climb.Physics.Climber("pemba").Hauling, Steps(20)));
+
+        // This time he was already pulling when the crack sounded.
+        climb.Hazards.StageEvent(new HazardEvent("collapse", HazardKind.Serac, 30, 33, 0));
+        climb.Play(Steps(5));
+        Assert.True(climb.Physics.Climber("pemba").Hauling);
+        Assert.True(climb.Until(() => climb.Hazards.Strikes.Count > 0, Steps(2)));
+        Assert.Contains("pemba", Assert.Single(climb.Hazards.Strikes).Climbers);
     }
 
     [Fact]

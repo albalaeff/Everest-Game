@@ -307,6 +307,14 @@ public sealed class Sherpa : IRule
             return null;
         }
         var client = hanging[0];
+        // Don't turn back through a cracking serac mid-retreat. Even a lip just outside the
+        // strike can leave him braced inside it. A haul on his safe side can start at once.
+        if (state.Doing == SherpaDoing.Retreating && client.Spot is { } target &&
+            GoingOver(along) is { Kind: HazardKind.Serac } ice &&
+            Math.Min(along, target) <= ice.To && Math.Max(along, target) >= ice.From)
+        {
+            return Retreat(along);
+        }
         _state = state with { Rescue = client.Id, Rest = null, Holding = false, Ladder = null };
         if (client.Spot is not { } haulFrom)
         {
@@ -820,7 +828,7 @@ public sealed class Sherpa : IRule
 
     /// <summary>The stretch of the hazard going over <paramref name="along"/>, a zone's or a training
     /// event's with its lead, or none.</summary>
-    private (double From, double To)? GoingOver(double along)
+    private HazardZone? GoingOver(double along)
     {
         var (zones, events) = (_hazards.Zones, _hazards.Events);
         foreach (var warning in _hazards.Warnings)
@@ -828,12 +836,12 @@ public sealed class Sherpa : IRule
             var zone = zones.FirstOrDefault(zone => zone.Id == warning.Zone);
             if (zone is not null && along >= zone.From && along <= zone.To)
             {
-                return (zone.From, zone.To);
+                return zone;
             }
             var staged = events.FirstOrDefault(staged => staged.Id == warning.Zone);
             if (staged is not null && along >= staged.From - staged.Lead && along <= staged.To + staged.Lead)
             {
-                return (staged.From, staged.To);
+                return staged;
             }
         }
         return null;
