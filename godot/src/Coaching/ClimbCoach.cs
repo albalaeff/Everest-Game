@@ -15,7 +15,7 @@ namespace Everest.Coaching;
 /// steps ticked off as they're done, and the things it's about marked in the world, a ring round each
 /// and its name, with the key to press there (<see cref="CoachCard"/>). While the body climbs for the
 /// player it says nothing of what the body does, and the ice tools' coach has the faces of ice (#456),
-/// its card over this one's except when a serac cracks. What's been learnt is kept in the saves' folder
+/// its card over this one's while it's up. What's been learnt is kept in the saves' folder
 /// (<c>coach.json</c>), so the next climb doesn't teach it again. A new climb, begun or started over,
 /// starts the coach afresh with it, what's learnt kept.
 /// </summary>
@@ -115,8 +115,7 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
         _card = said;
         hud.Tip(card is null
             ? null
-            : new CoachView(card.Topic, card.Words, [.. card.Steps.Select(step => new CoachStep(step.Words, step.Done))],
-                card.Glyph, card.Warning, InterruptsIce: card.Tip == CoachTip.SeracCrack));
+            : new CoachView(card.Topic, card.Words, [.. card.Steps.Select(step => new CoachStep(step.Words, step.Done))], card.Glyph, card.Warning));
     }
 
     /// <summary>The things the coach is about, where they are on the screen this frame: ringed where the
