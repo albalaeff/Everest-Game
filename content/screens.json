@@ -67,6 +67,8 @@
     "replace-climb": "Setting off replaces your saved climb.",
     "save-failed": "Couldn't save your choices. The new climb hasn't started. Select “Set off” to try again or choose “Back”.",
     "to-pack": "Next: your pack",
+    "browse-answers": "Browse answers",
+    "toggle-answer": "Tick or untick  ·  {down} to “Next”",
     "tick": "Tick"
   },
   "ru": {
@@ -137,6 +139,8 @@
     "replace-climb": "Выход на маршрут заменит текущее сохранение.",
     "save-failed": "Не удалось сохранить выбор. Новое восхождение не началось. Выбери «В путь», чтобы повторить попытку, или «Назад».",
     "to-pack": "Дальше: рюкзак",
+    "browse-answers": "Варианты",
+    "toggle-answer": "Поставить/снять галочку  ·  {down} до «Дальше»",
     "tick": "Отметить"
   }
 }

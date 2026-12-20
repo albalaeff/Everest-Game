@@ -497,7 +497,7 @@ public sealed partial class Screens : CanvasLayer
         }
     }
 
-    private void Hint()
+    internal void Hint()
     {
         if (_stack.Count > 0)
         {
