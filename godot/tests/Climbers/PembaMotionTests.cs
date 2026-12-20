@@ -133,6 +133,83 @@ public class PembaMotionTests
     }
 
     [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void FallingOutOfTheSideStepStartsFromTheWalkButDrawsFromTheBoots(int hz)
+    {
+        var dt = 1.0 / hz;
+        var motion = new PembaMotion();
+        var walk = new Walking(Icefall.Value, Footfalls.Gait.Pemba).At(37.2, 0.87, -1.37);
+        var step = motion.StepAside(walk, -1.37, 0.46, 0.8, 0.6);
+        var grip = new Pair<double>(1, 0.45);
+        var wrists = new Pair<Hold>(new V3(-0.2, 1, -0.3), new V3(0.35, 1.2, -0.3));
+        var pose = new FigurePose();
+        var frame = new FigureFrame(FigureOf.Pemba, "pemba", dt, GaitMode.Ground, pose, step with { Wrists = wrists }, grip);
+        motion.AfterStep(frame, step, walk);
+        pose.Pose(frame.Stance, dt, grips: grip);
+        var feet = new Pair<V3>(pose.Rig.Places[ClimberRig.FootL], pose.Rig.Places[ClimberRig.FootR]);
+
+        var reference = new FigurePose();
+        reference.Pose(walk with { Wrists = wrists }, dt, grips: grip);
+        motion.BeforeFall(pose, fallen: true, reset: false);
+        foreach (var point in FallingBody.Points)
+        {
+            var p = point.At;
+            Assert.Equal(reference.OnBone(point.Bone, p.X, p.Y, p.Z), pose.OnBone(point.Bone, p.X, p.Y, p.Z));
+        }
+        frame.Mode = GaitMode.Hanging;
+        frame.Stance = walk with { Splay = null };
+        pose.PlaceTurned(new V3(0.04, -0.12, 0), Quat.Identity);
+        motion.AfterStep(frame, step, null);
+        Assert.Equal(walk.Wrists, frame.Stance.Wrists);
+        Assert.Equal(grip, frame.Grips);
+        for (var leg = 0; leg < 2; leg++)
+        {
+            Assert.True(feet[leg].DistanceTo(walk.Ankles[leg]) > 0.1);
+            Assert.True(feet[leg].DistanceTo(pose.Root.Point(frame.Stance.Ankles[leg])) < 0.05);
+        }
+
+        var caught = frame.Stance;
+        frame.Mode = GaitMode.Ground;
+        for (var i = 0; i <= hz * ClimberFall.Rising; i++)
+        {
+            motion.BeforeFall(pose, fallen: false, reset: false);
+            frame.Stance = step with { Wrists = wrists };
+            motion.AfterStep(frame, step, walk);
+            Assert.Equal(wrists, frame.Stance.Wrists);
+            Assert.True(frame.Stance.Ankles.Left.X < frame.Stance.Ankles.Right.X);
+            if (i == 0)
+            {
+                Assert.True(frame.Stance.Ankles.Left.DistanceTo(caught.Ankles.Left) < 0.005);
+                Assert.True(frame.Stance.Ankles.Right.DistanceTo(caught.Ankles.Right) < 0.005);
+            }
+        }
+        Assert.Equal(step with { Wrists = wrists }, frame.Stance);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheStepDoesNotReplaceNewFootingOrSurviveAJump(bool jump)
+    {
+        var motion = new PembaMotion();
+        var pose = new FigurePose();
+        var walk = ClimberRig.RestStance;
+        var step = motion.StepAside(walk, -1.3, 0.46, 0.8, 0.6);
+        var shown = jump ? step : step with { Ankles = step.Ankles.With(0, new V3(-0.2, 0.2, 0)) };
+        var frame = new FigureFrame(FigureOf.Pemba, "pemba", 1.0 / 60, GaitMode.Ground, pose, shown, default);
+        motion.AfterStep(frame, step, walk);
+        pose.Pose(shown);
+        var bones = pose.Rig.Places.ToArray();
+        motion.BeforeFall(pose, fallen: true, reset: jump);
+        Assert.Equal(bones, pose.Rig.Places.ToArray());
+        frame.Mode = GaitMode.Hanging;
+        frame.Stance = walk;
+        motion.AfterStep(frame, step, null);
+        Assert.Same(walk, frame.Stance);
+    }
+
+    [Theory]
     [InlineData(30, false)]
     [InlineData(60, false)]
     [InlineData(30, true)]

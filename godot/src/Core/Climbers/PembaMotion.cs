@@ -19,6 +19,86 @@ public sealed class PembaMotion
     private readonly Sprung _yaw = new(18);
     private readonly Sprung _pitch = new(18);
 
+    private (Stance Shown, Stance Walk, Pair<double> Grips)? _lastStep;
+    private Stance? _takeoff;
+    private Stance? _caught;
+    private double _elapsed;
+
+    /// <summary>The fall starts from the previous bones. Keep the rope's wrists, grip
+    /// and body pose, but give the solver the walk underneath the step aside.</summary>
+    public void BeforeFall(FigurePose pose, bool fallen, bool reset)
+    {
+        if (reset)
+        {
+            _takeoff = _caught = null;
+        }
+        else if (fallen && _lastStep is { } last)
+        {
+            // Save the drawn contacts in world space before the fall moves the root.
+            var feet = pose.Rig.Places;
+            _takeoff = last.Shown with
+            {
+                Ankles = new(pose.Root.Point(feet[ClimberRig.FootL]), pose.Root.Point(feet[ClimberRig.FootR])),
+            };
+            _elapsed = 0;
+            pose.Again(last.Shown with
+            {
+                Ankles = last.Walk.Ankles, Toes = last.Walk.Toes, Splay = last.Walk.Splay,
+            }, last.Grips);
+        }
+        else if (!fallen && _takeoff is not null)
+        {
+            // Caught before the boots had let go. Rise from the legs as last drawn.
+            _takeoff = null;
+            _elapsed = 0;
+        }
+        _lastStep = null;
+    }
+
+    /// <summary>After the hooks, ease just the legs into the fall. On a quick recovery
+    /// follow the same rise as the body, from the caught pose in its own frame.</summary>
+    public void AfterStep(FigureFrame frame, Stance requested, Stance? walk)
+    {
+        var stance = frame.Stance;
+        var falling = frame.Mode == GaitMode.Hanging;
+        var from = falling ? _takeoff : _caught;
+        var duration = falling ? Release : ClimberFall.Rising;
+        if (from is not null && _elapsed + frame.Seconds < duration)
+        {
+            _elapsed += frame.Seconds;
+            var t = Smooth(_elapsed / duration);
+            var to = falling ? stance : requested;
+            var local = falling ? frame.Pose.Root.Inverse() : Affine.Identity;
+            V3 Ankle(int leg) => local.Point(from.Ankles[leg]).Lerp(to.Ankles[leg], t);
+            V3 Knee(int leg)
+            {
+                var forward = new V3(leg == 0 ? -0.12 : 0.12, 0, -1);
+                return (from.Knees?[leg] ?? forward).Lerp(to.Knees?[leg].Normalized() ?? forward, t);
+            }
+            Pair<double> Mix(Pair<double> a, Pair<double> b) =>
+                new(a.Left + (b.Left - a.Left) * t, a.Right + (b.Right - a.Right) * t);
+            frame.Stance = stance with
+            {
+                Ankles = new(Ankle(0), Ankle(1)),
+                Knees = new(Knee(0), Knee(1)),
+                Toes = Mix(from.Toes, to.Toes),
+                Splay = Mix(from.Splay!.Value, to.Splay ?? new(-0.06, 0.06)),
+            };
+            if (falling)
+            {
+                _caught = frame.Stance;
+            }
+            return;
+        }
+        _takeoff = _caught = null;
+        // Never undo a hook's placement or a release from the rungs.
+        if (walk is not null && frame.Mode == GaitMode.Ground && _released >= Release && stance.Splay is not null &&
+            stance.Ankles == requested.Ankles && stance.Knees == walk.Knees)
+        {
+            _lastStep = (stance, walk, frame.Grips);
+        }
+    }
+
     /// <summary>At the bottom of a descent he is already looking back up the ladder. Don't
     /// start a half turn away and reverse it when the order to hold the rope arrives.</summary>
     public double Turn(double turn, bool facingBack, bool holdingBack, double seconds, bool reset)
