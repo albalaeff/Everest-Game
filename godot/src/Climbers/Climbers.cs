@@ -104,6 +104,7 @@ public sealed partial class Climbers : Node3D
     private double _pembaPace;
     private readonly PembaMotion _pembaMotion = new();
     private IceBrace _brace = null!;
+    private Level? _level;
     private double _ownTurn;
     private Vector3 _eyesOff;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
@@ -406,7 +407,8 @@ public sealed partial class Climbers : Node3D
                 running.Physics.Face(running.Physics.Along(running.Player)) is { } face && face.Top > face.Foot)
             {
                 var lip = running.Physics.Terrain.Point(face.Top);
-                _brace.Reach(frame, view.PickHands[0] == Simulation.Hand.Right ? 0 : 1, lip.Y, -lip.X);
+                _level ??= GetNodeOrNull<Level>("../Level");
+                _brace.Reach(frame, view.PickHands[0] == Simulation.Hand.Right ? 0 : 1, lip.Y, _level?.Icefall, face);
             }
             else
             {

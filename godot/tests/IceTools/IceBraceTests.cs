@@ -1,5 +1,6 @@
 using Everest.Core.Climbers;
 using Everest.Core.IceTools;
+using Everest.Core.Level;
 using Xunit;
 
 namespace Everest.Tests.IceTools;
@@ -8,6 +9,14 @@ public class IceBraceTests
 {
     private static readonly Lazy<OwnHands> Hands = new(() =>
         new OwnHands(HandScan.Read(Climbers.Today.Bytes("hands/hand.glb"))));
+
+    private static BraceFace Wall(double tilt = 0)
+    {
+        var sheet = new Sheet(2, 2, 0);
+        new float[] { -1, 0, (float)-tilt, 1, 0, (float)tilt, -1, 3, (float)-tilt, 1, 3, (float)tilt }
+            .CopyTo(sheet.Positions, 0);
+        return new BraceFace(sheet, 0, 1);
+    }
 
     [Theory]
     [InlineData(0, 0.085)]
@@ -19,6 +28,7 @@ public class IceBraceTests
         var brace = new IceBrace(Hands.Value);
         var pose = new FigurePose();
         var gait = new ClimberGait();
+        var face = Wall();
         var held = new Hold(new V3(free == 0 ? 0.22 : -0.22, 1.48, -0.08));
         var last = V3.Zero;
         for (var i = 0; i < 145; i++)
@@ -28,7 +38,7 @@ public class IceBraceTests
             var stance = gait.Next(new GaitFrame(0.02, 1.0 / 30, GaitMode.Ice, _ => 0, Standing: 1));
             stance = stance with { Wrists = stance.Wrists.With(1 - free, held) };
             var frame = new FigureFrame(FigureOf.Own, "own", 1.0 / 30, GaitMode.Ice, pose, stance, new(1, 1));
-            brace.Reach(frame, free, 3, 0);
+            brace.Reach(frame, free, 3, face);
             pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
             var eyes = pose.FirstPersonEyes(0, -0.12);
             var toolHand = pose.HandFrame(1 - free);
@@ -66,7 +76,7 @@ public class IceBraceTests
         var pose = new FigurePose();
         pose.Place(0, 0, OnRoute.OffTheWall, 0);
         var frame = new FigureFrame(FigureOf.Own, "own", 0.04, GaitMode.Ice, pose, ClimberRig.RestStance, new(1, 1));
-        brace.Reach(frame, 0, 3, 0);
+        brace.Reach(frame, 0, 3, Wall());
         var rope = new Hold(new V3(-0.2, 1.3, -0.1));
         frame.Stance = frame.Stance with { Wrists = frame.Stance.Wrists.With(0, rope) };
         pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
@@ -86,7 +96,7 @@ public class IceBraceTests
         var high = new Hold(new V3(0.24, 1.62, -0.3));
         var ground = ClimberRig.RestStance;
         var frame = new FigureFrame(FigureOf.Own, "own", 0.04, GaitMode.Ice, pose, ground, new(1, 1));
-        brace.Reach(frame, 1, 0.2, 0);
+        brace.Reach(frame, 1, 0.2, Wall());
         frame.Mode = GaitMode.Ground;
         frame.Stance = ground with { Wrists = ground.Wrists.With(1, high) };
         brace.Leave(frame, true);
@@ -96,5 +106,86 @@ public class IceBraceTests
         brace.Leave(frame, true);
         Assert.False(brace.Active);
         Assert.Equal(ground, frame.Stance);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void FingersFollowTheTiltAndEaseOffAtTheEdge(int free)
+    {
+        var brace = new IceBrace(Hands.Value);
+        var pose = new FigurePose();
+        var gait = new ClimberGait();
+        const double tilt = 0.08;
+        var face = Wall(tilt);
+        var last = V3.Zero;
+        for (var i = 0; i < 80; i++)
+        {
+            var x = (free == 0 ? -1 : 1) * Math.Min(i * 0.02, 0.95);
+            pose.Place(x, 0, OnRoute.OffTheWall, 0);
+            var stance = gait.Next(new GaitFrame(0, 1.0 / 60, GaitMode.Ice, _ => 0, Standing: 1));
+            var frame = new FigureFrame(FigureOf.Own, "own", 1.0 / 60, GaitMode.Ice, pose, stance, new(1, 1));
+            brace.Reach(frame, free, 3, face);
+            pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
+            brace.Touch(frame);
+            var wrist = pose.HandFrame(free).Origin;
+            if (i is >= 18 and <= 25)
+            {
+                var glove = Hands.Value.Open[free];
+                var world = pose.Root * pose.HandFrame(free) * glove.Fit;
+                var points = glove.Glove[Geometry.Position];
+                var gap = Enumerable.Range(0, points.Count).Select(j => world.Point(points.Vector(j)))
+                    .Min(p => p.Z - tilt * p.X);
+                Assert.InRange(gap, 0, 0.001);
+            }
+            if (i >= 30)
+            {
+                Assert.InRange(wrist.DistanceTo(last), 0, 0.075);
+            }
+            last = wrist;
+        }
+        Assert.InRange(last.Y, 0.94, 0.96);
+    }
+
+    [Theory]
+    [InlineData(0, 0.27)]
+    [InlineData(1, -0.27)]
+    public void ScannedGloveAtTheSideOfTheFirstIceFace(int free, double turn)
+    {
+        var ice = Level.TodaysIcefall.Place;
+        var ends = new Everest.Physics.FaceEnds(84.25, 88.875);
+        var foot = ice.Terrain.Point(ends.Foot);
+        var face = BraceFace.Find(ice, ends)!.Value;
+        var brace = new IceBrace(Hands.Value);
+        var pose = new FigurePose();
+        var gait = new ClimberGait();
+        var x = ice.Trail.Aside(foot.X) + (free == 0 ? -1.2 : 1.2);
+        pose.Place(x, foot.Y + 1, -foot.X + OnRoute.OffTheWall, turn);
+        for (var i = 0; i < 22; i++)
+        {
+            var stance = gait.Next(new GaitFrame(0.01, 1.0 / 60, GaitMode.Ice, _ => 0, Standing: 1));
+            var frame = new FigureFrame(FigureOf.Own, "own", 1.0 / 60, GaitMode.Ice, pose, stance, new(1, 1));
+            brace.Reach(frame, free, ice.Terrain.Point(ends.Top).Y, ice, ends);
+            pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
+            brace.Touch(frame);
+        }
+        var glove = Hands.Value.Open[free];
+        var world = pose.Root * pose.HandFrame(free) * glove.Fit;
+        var points = glove.Glove[Geometry.Position];
+        var gap = Enumerable.Range(0, points.Count).Select(i => world.Point(points.Vector(i)))
+            .Min(p => p.Z - face.At(p)!.Value.Z);
+        Assert.InRange(gap, 0, 0.001);
+    }
+
+    [Fact]
+    public void OnlyTheTwoFiniteTrianglesOfTheSelectedCellCanBeHit()
+    {
+        var face = Wall();
+        face.Sheet.Positions[11] = 0.3f;
+        Assert.Equal(0d, face.At(new V3(-0.5, 0.75, 0))!.Value.Z);
+        Assert.InRange(face.At(new V3(0.5, 2.25, 0))!.Value.Z, 0.14999, 0.15001);
+        Assert.Null(face.At(new V3(1.01, 1, 0)));
+        Assert.Null(face.At(new V3(0, 3.01, 0)));
+        Assert.Null(face.At(new V3(0, -0.01, 0)));
     }
 }
