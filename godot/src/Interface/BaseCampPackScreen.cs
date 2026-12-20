@@ -14,7 +14,7 @@ namespace Everest.Interface;
 /// and the climber's load in all on a meter under it that turns the ice's blue and the rope's orange
 /// as it grows heavy. It opens on the last pack or the guide's list.
 /// The chosen thing's picture, name, weight and what it's for
-/// stand on the plate at the right. Set off here or open the optional gear check first.
+/// stand on the plate at the right. Set off starts the climb with this pack.
 /// </summary>
 public sealed partial class BaseCampPackScreen : BaseCampScreen
 {
@@ -22,6 +22,7 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
     private static readonly string[] Worn = ["ice-axe", "crampons", "harness", "helmet", "headlamp"];
 
     private PackItem? _chosen = PackItem.Jumar;
+    private bool _saveFailed;
     private Label? _weight;
     private Label? _total;
     private Gauge? _meter;
@@ -104,9 +105,19 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
 
         Gap(GameTheme.GapSmall);
         var actions = Group(GameTheme.Lines);
-        Item(actions, "next", Words.Screens.Say("check-gear"), Words.Screens.Say("optional-gear"),
-            () => Host.Push(new GearCheckScreen(Flow))).FocusEntered += ShowDeparture;
-        Departure(actions).FocusEntered += ShowDeparture;
+        Item(actions, "set-off", Words.Gear.Say("set-off"), Host.ReplacesClimb ? Words.Screens.Say("replace-climb") : null,
+            () => Host.Begin(Flow.Climber.Answers, pack.Counts, Flow.Kit)).FocusEntered += ShowDeparture;
+    }
+
+    internal void SaveFailed()
+    {
+        Choose("set-off");
+        // A repeated failure already has the same message and settled panel height.
+        if (!_saveFailed)
+        {
+            _saveFailed = true;
+            Tell();
+        }
     }
 
     private void ShowDeparture()
@@ -117,13 +128,18 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
 
     protected override void Say(VBoxContainer plate)
     {
+        if (_saveFailed)
+        {
+            var message = Wrapped(Words.Screens.Say("save-failed"), BaseCampTheme.GuideWords);
+            message.AddThemeColorOverride("font_color", Palette.Rope.Paint());
+            plate.AddChild(message);
+        }
         if (_chosen is PackItem item)
         {
             Describe(plate, item);
         }
         else
         {
-            GearSummary(plate);
             plate.AddChild(Wrapped(Words.Gear.Say("model"), GameTheme.LineNote));
         }
 

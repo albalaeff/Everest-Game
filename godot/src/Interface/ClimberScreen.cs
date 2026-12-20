@@ -36,12 +36,22 @@ public sealed partial class ClimberScreen : BaseCampScreen
 
     protected override string Title => Words.Climber.Say("title");
 
-    public override IEnumerable<(Hint Hint, string Words)> Hints() =>
-    [
-        (Hint.Change, Words.Screens.Say("change")),
-        (Hint.Select, Words.Screens.Say("select")),
-        (Hint.Back, Words.Screens.Say("back")),
-    ];
+    public override IEnumerable<(Hint Hint, string Words)> Hints()
+    {
+        var screens = Words.Screens;
+        if (GetViewport().GuiGetFocusOwner() is ToggleRow row)
+        {
+            var down = row.Key == "illness" ? "↓ ↓" : "↓";
+            yield return (Hint.Change, screens.Say("browse-answers"));
+            yield return (Hint.Select, screens.Say("toggle-answer", ("down", down)));
+        }
+        else
+        {
+            yield return (Hint.Change, screens.Say("change"));
+            yield return (Hint.Select, screens.Say("select"));
+        }
+        yield return (Hint.Back, screens.Say("back"));
+    }
 
     protected override void Fill()
     {
@@ -82,7 +92,25 @@ public sealed partial class ClimberScreen : BaseCampScreen
         heading.AddThemeConstantOverride("separation", GetThemeConstant("small_gap", GameTheme.Hud));
         heading.AddChild(Glyph("guide", "guide_glyph", Palette.Ice.Paint()));
         heading.AddChild(new Label { Text = Words.Climber.Say("guide"), ThemeTypeVariation = GameTheme.Section, Uppercase = true, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        var advice = new Advice(plate.GetParent<Plate>(), Column)
+        {
+            AccessibilityRegion = true,
+            AccessibilityName = Words.Climber.Say("guide"),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.MaximizeFirst,
+        };
+        var pages = Wrapped("↑\u00a0PgUp/LB   ↓\u00a0PgDn/RB", GameTheme.Hint);
+        pages.HorizontalAlignment = HorizontalAlignment.Right;
+        pages.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var bar = advice.GetVScrollBar();
+        pages.Visible = bar.Visible;
+        bar.VisibilityChanged += () => pages.Visible = bar.Visible;
+        heading.AddChild(pages);
         plate.AddChild(heading);
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        rows.AddThemeConstantOverride("separation", plate.GetThemeConstant("separation"));
+        advice.AddChild(rows);
+        plate.AddChild(advice);
         foreach (var line in Flow.Guide.Lines(Flow.Climber.Answers))
         {
             var (glyph, caution) = GuideGlyphs.Of(line.Name);
@@ -93,7 +121,65 @@ public sealed partial class ClimberScreen : BaseCampScreen
             row.AddChild(picture);
             var fills = line.Fills.Select(fill => (fill.Key, (object)fill.Value)).ToArray();
             row.AddChild(Wrapped(Words.Climber.Say(line.Name, fills), BaseCampTheme.GuideWords));
-            plate.AddChild(row);
+            rows.AddChild(row);
+        }
+    }
+
+    /// <summary>Grow with the guide's words, stopping above the bottom margin. Only the words
+    /// scroll, so the guide's name and the page controls stay in view.</summary>
+    private sealed partial class Advice(Plate panel, Control questions) : ScrollContainer
+    {
+        public override void _Ready()
+        {
+            GetViewport().SizeChanged += Fit;
+            ItemRectChanged += Fit;
+            panel.SortChildren += Fit;
+            Fit();
+        }
+
+        public override void _ExitTree()
+        {
+            GetViewport().SizeChanged -= Fit;
+            ItemRectChanged -= Fit;
+            panel.SortChildren -= Fit;
+        }
+
+        private void Fit()
+        {
+            var bottom = GetThemeConstant("hints_bottom", GameTheme.Screen) + GetThemeStylebox("panel", GameTheme.Plate).GetMargin(Side.Bottom);
+            var window = GetViewportRect().Size;
+            CustomMaximumSize = new Vector2(-1, Math.Max(1, window.Y - GlobalPosition.Y - bottom));
+
+            // After a wide window narrows, a question can still be wider than the theme's
+            // column. Use the right margin before the scroll area can intercept that row.
+            var left = Math.Min(questions.GetRect().End.X + GetThemeConstant("small_gap", GameTheme.Hud), window.X - panel.Size.X);
+            if (panel.Position.X < left)
+            {
+                panel.Position = new Vector2(left, panel.Position.Y);
+            }
+        }
+
+        // Leave focus and ordinary navigation to the questions. Overlap pages so even a
+        // message that straddles the page edge can be read in full.
+        public override void _UnhandledInput(InputEvent input)
+        {
+            if (!IsVisibleInTree() || !GetVScrollBar().Visible)
+            {
+                return;
+            }
+            var direction = input switch
+            {
+                InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
+                InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
+                _ when input.IsActionPressed("ui_page_up", allowEcho: true) => -1,
+                _ when input.IsActionPressed("ui_page_down", allowEcho: true) => 1,
+                _ => 0,
+            };
+            if (direction != 0)
+            {
+                ScrollVertical += direction * (int)(Size.Y / 2);
+                GetViewport().SetInputAsHandled();
+            }
         }
     }
 
@@ -107,6 +193,8 @@ public sealed partial class ClimberScreen : BaseCampScreen
                 break;
             case ToggleRow ticks:
                 ticks.Changed += Tell;
+                ticks.FocusEntered += Host.Hint;
+                ticks.FocusExited += Host.Hint;
                 break;
         }
         return line;

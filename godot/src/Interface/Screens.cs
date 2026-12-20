@@ -184,7 +184,7 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>Whether setting off from Base Camp will replace an existing climb.</summary>
     internal bool ReplacesClimb => _climb?.Underway == true;
 
-    /// <summary>Choose a climber and a pack, with an optional gear check, before setting off.</summary>
+    /// <summary>Choose a climber and a pack before setting off.</summary>
     public void NewClimb()
     {
         if (_climb is null)
@@ -197,27 +197,39 @@ public sealed partial class Screens : CanvasLayer
     }
 
     /// <summary>From Base Camp to a new climb, behind the night: the climber the player
-    /// said they are, with the pack they chose and what they checked of their kit (#489).</summary>
+    /// said they are, with the pack they chose and prepared kit (#489).</summary>
     public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, CheckedKit kit) => IntoClimb(() =>
     {
-        _climb?.Begin(answers, pack, kit);
+        if (_climb?.Begin(answers, pack, kit) != true)
+        {
+            if (_stack[^1] is BaseCampPackScreen screen)
+            {
+                screen.SaveFailed();
+            }
+            return false;
+        }
         // The new climb's hour, as the climb has lit the sky for it.
         _climbHour = _daylight.Hour;
+        return true;
     });
 
-    /// <summary>From the menus to the climb, behind the night; <paramref name="first"/>, once the night
-    /// has closed, if anything.</summary>
-    private async void IntoClimb(Action? first)
+    /// <summary>From the menus to the climb. Only a new climb has choices to save behind the curtain.</summary>
+    private async void IntoClimb(Func<bool>? begin)
     {
         if (_busy)
         {
             return;
         }
         _busy = true;
-        var trace = (GetParent() as Main)?.Startup?.Transition(first is not null ? "new_game" : _started ? "return" : "continue");
+        var trace = (GetParent() as Main)?.Startup?.Transition(begin is not null ? "new_game" : _started ? "return" : "continue");
         await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
         trace?.Mark("climb.setup.begin");
-        first?.Invoke();
+        if (begin?.Invoke() == false)
+        {
+            await ToSignal(_curtain.Open(0.5), Tween.SignalName.Finished);
+            _busy = false;
+            return;
+        }
         Clear();
         _veil.Visible = false;
         _daylight.SetHour(_climbHour);
@@ -485,7 +497,7 @@ public sealed partial class Screens : CanvasLayer
         }
     }
 
-    private void Hint()
+    internal void Hint()
     {
         if (_stack.Count > 0)
         {
@@ -644,7 +656,6 @@ public sealed partial class Screens : CanvasLayer
                 break;
             case "climber":
             case "base-pack":
-            case "gear-check":
                 MenuBehind();
                 Push(new MainMenu());
                 BaseCampSamples.Stage(open, this, _climb);
