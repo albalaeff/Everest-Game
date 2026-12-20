@@ -1,4 +1,4 @@
-# Actual beginner climb, through the main menu and gear check (no staged screens).
+# Actual beginner climb, through the main menu, questionnaire and pack (no staged screens).
 # Run after import/build, for en/ru and mouse/gamepad:
 # profile=$(mktemp -d)
 # EVEREST_PRECLIMB_TEST=en:gamepad XDG_DATA_HOME="$profile" godot --headless --script tools/check-coach-input.gd

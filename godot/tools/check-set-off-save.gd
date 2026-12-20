@@ -39,10 +39,7 @@ func run():
         "Не удалось сохранить выбор. Новое восхождение не началось. Выбери «В путь», чтобы повторить попытку, или «Назад».")
     await select("new-climb" if replacing else "climb")
     await select("next")
-    await key_press(KEY_LEFT)
-    if not replacing:
-        await select("next")
-        await select("lamp")
+    await change_jumar(false)
     for attempt in 2:
         await select("set-off")
         await settle(1.0)
@@ -52,6 +49,7 @@ func run():
             return
         var panels := current_scene.find_children("Said", "Control", true, false).filter(func(node): return node.is_visible_in_tree())
         check(panels.size() == 1 and root.get_visible_rect().encloses(panels[0].get_global_rect()), "recovery panel fits")
+        check(has_text(local("Setting off replaces your saved climb.", "Выход на маршрут заменит текущее сохранение.")) == replacing, "replacement warning retained")
         check(has_text(error) and value(line("jumar")) == "×0", "localized recovery and edited pack")
         check(file_text(SAVE) == save and file_text(CHOICES) == choices, "neither file changed")
     if replacing:
@@ -71,8 +69,11 @@ func run():
         await select("set-off")
         await settle(1.0)
         var chosen = JSON.parse_string(file_text(CHOICES))
-        check(chosen is Dictionary and chosen.pack.jumar == 0 and chosen.kit.lamp, "retry keeps pack and gear edits")
+        check(chosen is Dictionary and chosen.pack.jumar == 0 and chosen.kit == {"crampons": true, "lamp": true, "water": true},
+            "retry keeps edited pack and prepared kit")
         check(FileAccess.file_exists(SAVE), "retry creates the first save")
     check(not paused and climb.Underway and not curtain.visible, "climbing after recovery")
     print("Set off save ", language, " replace=", replacing, ": ", failures, " failures")
+    unload_current_scene()
+    await settle(0.2)
     quit(0 if failures == 0 else 1)

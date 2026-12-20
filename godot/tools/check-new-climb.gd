@@ -80,6 +80,15 @@ func back(expected: String):
 func file_text(path: String) -> String:
     return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 
+func change_jumar(take: bool):
+    if mode == "mouse":
+        await click(line("jumar"), MOUSE_BUTTON_WHEEL_UP if take else MOUSE_BUTTON_WHEEL_DOWN)
+    elif mode == "gamepad":
+        await joy(JOY_BUTTON_DPAD_RIGHT if take else JOY_BUTTON_DPAD_LEFT)
+    else:
+        await key_press(KEY_RIGHT if take else KEY_LEFT)
+    check(value(line("jumar")) == ("×1" if take else "×0"), "jumar changed")
+
 func run():
     var save := file_text(SAVE)
     var choices := file_text(CHOICES)
@@ -96,11 +105,12 @@ func run():
     var hints := current_scene.find_child("Hints", true, false) as Control
     check(line("next").get_global_rect().end.y < hints.get_global_rect().position.y, "questionnaire clears hints")
     await select("next")
-    check(has_text(local("Check gear", "Проверить снаряжение")), "localized gear entry")
-    check(has_text(local("Optional. Skipping checks affects your climb.", "По желанию. Пропущенные проверки влияют на подъём.")), "optional checks explained")
+    if not direct_departure():
+        quit(1)
+        return
     var warning := local("Setting off replaces your saved climb.", "Выход на маршрут заменит текущее сохранение.")
     check(has_text(warning) == replacing, "save warning only when replacing")
-    if not check(focus_key() == "jumar" and line("set-off") != null and line("crampons") == null, "pack offers direct departure"):
+    if not check(focus_key() == "jumar", "pack opens on jumar"):
         quit(1)
         return
     for size in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(960, 540)]:
@@ -114,35 +124,19 @@ func run():
         check(focus_key() == "jumar" and end.y < hints.global_position.y and end.x < panels[0].global_position.x, "departure clears hints and panel at " + str(size))
     var empty_water := replacing and mode == "mouse"
     if replacing:
-        await select("next")
-        check(has_text(warning), "optional departure also warns")
-        await select("crampons")
-        await back("next")
+        # Change the inherited pack, then cancel without writing either file.
+        await change_jumar(true)
         await back("next")
         await back(start)
         check(file_text(SAVE) == save and file_text(CHOICES) == choices, "cancelling preserves both files")
         await select(start)
         await select("next")
+        check(value(line("jumar")) == "×0" and has_text(warning), "cancelled edit discarded and warning restored")
         if empty_water:
             await click(line("water"), MOUSE_BUTTON_WHEEL_DOWN)
             await click(line("water"), MOUSE_BUTTON_WHEEL_DOWN)
             check(value(line("water")) == local("0 L", "0 л"), "empty water selection")
-        await select("next")
-        check(gear_state("alert"), "cancelled check discarded")
-        check(has_text(local("Water supply checked", "Запас воды проверен")), "water check makes no quantity claim")
-        await select("water" if empty_water else "lamp")
-        await back("next")
-    if mode == "mouse":
-        await click(line("jumar"), MOUSE_BUTTON_WHEEL_UP if replacing else MOUSE_BUTTON_WHEEL_DOWN)
-    elif mode == "gamepad":
-        await go_to("jumar")
-        await joy(JOY_BUTTON_DPAD_RIGHT if replacing else JOY_BUTTON_DPAD_LEFT)
-    else:
-        if replacing:
-            await key_press(KEY_DOWN)
-            await key_press(KEY_DOWN)
-        await key_press(KEY_RIGHT if replacing else KEY_LEFT)
-    check(value(line("jumar")) == ("×1" if replacing else "×0"), "jumar changed")
+    await change_jumar(replacing)
     check(file_text(SAVE) == save and file_text(CHOICES) == choices, "no write until departure")
     await select("set-off")
     await settle(1.2)
@@ -150,14 +144,18 @@ func run():
     var chosen = JSON.parse_string(file_text(CHOICES))
     var saved = JSON.parse_string(file_text(SAVE))
     if chosen is Dictionary and saved is Dictionary:
-        check(chosen.kit == {"crampons": false, "lamp": replacing and not empty_water, "water": empty_water}, "only explicit checks committed")
+        check(chosen.kit == {"crampons": true, "lamp": true, "water": true}, "prepared kit committed")
+        check(saved.rules.packs.climbers[0].items == chosen.pack, "exact pack with no extra supplies")
+        check(saved.rules.body.climbers[0].water == 0, "starts hydrated")
         check(chosen.pack.jumar == int(replacing), "jumar selection")
         if empty_water:
             var pack = saved.rules.packs.climbers[0]
-            check(pack.id == "player" and chosen.pack.water == 0 and pack.items.water == 0, "checking water adds no bottles")
+            check(pack.id == "player" and chosen.pack.water == 0 and pack.items.water == 0, "empty pack water stays empty")
         var player = saved.scenario.start["slope-physics"].climbers[0]
         check(player.id == "player" and player.kit == chosen.kit and player.gear.jumar == replacing, "actual player kit and gear")
     else:
         check(false, "new save and choices")
     print("New climb ", language, " ", mode, " replace=", replacing, ": ", failures, " failures")
+    unload_current_scene()
+    await settle(0.2)
     quit(0 if failures == 0 else 1)

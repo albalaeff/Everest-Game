@@ -64,14 +64,11 @@
     "debrief.died.ladder-two-on": "Two on a ladder",
     "new-climb": "New climb",
     "your-pack": "Your pack",
-    "gear-check": "Gear check",
-    "check-gear": "Check gear",
-    "optional-gear": "Optional. Skipping checks affects your climb.",
-    "gear-count": "Gear checks   {count} / {total}",
-    "gear-risk": "If you skip checks, you may get thirsty sooner, lose light or have a crampon come loose.",
     "replace-climb": "Setting off replaces your saved climb.",
     "save-failed": "Couldn't save your choices. The new climb hasn't started. Select “Set off” to try again or choose “Back”.",
     "to-pack": "Next: your pack",
+    "browse-answers": "Browse answers",
+    "toggle-answer": "Tick or untick  ·  {down} to “Next”",
     "tick": "Tick"
   },
   "ru": {
@@ -139,14 +136,11 @@
     "debrief.died.ladder-two-on": "Двое на лестнице",
     "new-climb": "Новое восхождение",
     "your-pack": "Твой рюкзак",
-    "gear-check": "Проверка снаряжения",
-    "check-gear": "Проверить снаряжение",
-    "optional-gear": "По желанию. Пропущенные проверки влияют на подъём.",
-    "gear-count": "Проверено   {count} из {total}",
-    "gear-risk": "Если пропустить проверки, пить захочется раньше, фонарь может погаснуть, а крепление кошки — ослабнуть.",
     "replace-climb": "Выход на маршрут заменит текущее сохранение.",
     "save-failed": "Не удалось сохранить выбор. Новое восхождение не началось. Выбери «В путь», чтобы повторить попытку, или «Назад».",
     "to-pack": "Дальше: рюкзак",
+    "browse-answers": "Варианты",
+    "toggle-answer": "Поставить/снять галочку  ·  {down} до «Дальше»",
     "tick": "Отметить"
   }
 }

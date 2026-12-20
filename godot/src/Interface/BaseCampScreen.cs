@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Everest.Core;
 using Everest.Core.BaseCamp;
 using Godot;
@@ -8,7 +7,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// A screen of Base Camp before a new climb (#489, docs/design/godot-interface.md → Before the climb):
-/// Your climber and the pack, with an optional gear check from the pack.
+/// Your climber and the pack.
 /// At the top, the two steps by their glyphs, a climber and a pack, the one
 /// the player is on in the rope's orange, the ones done in the ice's blue; Base Camp's name in small
 /// capitals and the screen's own under them. The choices in the column at the left, over the night's
@@ -28,16 +27,13 @@ public abstract partial class BaseCampScreen : Screen
         Flow = flow;
     }
 
-    /// <summary>What the player says and chooses at Base Camp, the three screens alike.</summary>
+    /// <summary>What the player says and chooses at Base Camp.</summary>
     protected BaseCampFlow Flow { get; }
 
-    /// <summary>The climber (0) or the pack, including its optional gear check (1).</summary>
+    /// <summary>The climber (0) or the pack (1).</summary>
     protected abstract int Step { get; }
 
     protected abstract string Title { get; }
-
-    /// <summary>A line under the screen's name, if it has one.</summary>
-    protected virtual string? Lead => null;
 
     /// <summary>What stands at the right of the screen's name, if anything (the pack's weight), and
     /// under it the column's width (the load's meter).</summary>
@@ -86,10 +82,6 @@ public abstract partial class BaseCampScreen : Screen
         {
             heading.AddChild(under);
         }
-        if (Lead is { } lead)
-        {
-            heading.AddChild(new Label { Text = lead, ThemeTypeVariation = GameTheme.LineNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore });
-        }
         Gap(GameTheme.GapSmall);
         Fill();
 
@@ -111,22 +103,6 @@ public abstract partial class BaseCampScreen : Screen
 
     /// <summary>Fills the column with the screen's lines, under its heading.</summary>
     protected abstract void Fill();
-
-    /// <summary>Both ways out of Base Camp commit the same choices, including only explicit checks.</summary>
-    protected MenuItem Departure(Container into) =>
-        Item(into, "set-off", Words.Gear.Say("set-off"), Host.ReplacesClimb ? Words.Screens.Say("replace-climb") : null,
-            () => Host.Begin(Flow.Climber.Answers, Flow.Pack.Counts, Flow.Kit));
-
-    protected void GearSummary(VBoxContainer plate)
-    {
-        var checks = BaseCampFlow.Checks;
-        var count = checks.Count(each => Flow.Checked(each.Check));
-        Text(plate, GameTheme.ItemName, Words.Screens.Say("gear-count", ("count", count), ("total", checks.Count)), capitals: true);
-        if (count < checks.Count)
-        {
-            plate.AddChild(Wrapped(Words.Screens.Say("gear-risk"), BaseCampTheme.GuideWords));
-        }
-    }
 
     /// <summary>Fills the plate at the right with what the chosen thing means.</summary>
     protected abstract void Say(VBoxContainer plate);
