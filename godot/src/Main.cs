@@ -24,8 +24,13 @@ public partial class Main : Node3D
 
     private SnowPrints _prints = null!;
 
+    internal StartupTrace? Startup { get; private set; }
+
+    public override void _EnterTree() => Startup = StartupTrace.Open(this);
+
     public override void _Ready()
     {
+        Startup?.Mark("main.ready.begin");
         // The benchmark draws what the command line says, High unless it says otherwise; the game
         // draws what the player chose in the settings, High until they choose.
         var arguments = OS.GetCmdlineUserArgs();
@@ -34,6 +39,7 @@ public partial class Main : Node3D
         {
             options = Options.Parse(arguments, Interface.Settings.Load().Graphics);
         }
+        Startup?.Mark(options.Benchmark ? "mode.benchmark" : options.ClimbThrough ? "mode.climb_through" : "mode.menu");
         var routeJson = FileAccess.GetFileAsString("res://level/route.json");
         var route = Route.Parse(routeJson);
         var light = LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json"));
@@ -42,10 +48,13 @@ public partial class Main : Node3D
         var map = new PrintMap(trail, -route.Points[0].Z - 3, -route.Points[^1].Z + 3);
         var level = new Level { Name = "Level" };
         AddChild(level);
+        Startup?.Mark("level.begin");
         _prints = level.Build(map, route, options.Graphics);
+        Startup?.Mark("level.end");
         var daylight = new Daylight { Name = "Daylight" };
         AddChild(daylight);
         daylight.Build(light, options.Graphics);
+        Startup?.Mark("climb.setup.begin");
         var climb = new Climb { Name = "Climb" };
         AddChild(climb);
         // With nothing saved, the climb waits at Base Camp for the player's climber and pack (#489),
@@ -62,17 +71,21 @@ public partial class Main : Node3D
         // The physics' own, too: it stops every climber there, Pemba as well as the player, and walks
         // them at the pace its slope costs (#338).
         climb.Physics.Glacier = glacier;
+        Startup?.Mark("climb.setup.end");
         GetNode<Kit.Kit>("Kit").Build(climb.Physics, climb.Trail);
         GetNode<Hazards.Hazards>("Hazards").Build(level, climb);
+        Startup?.Mark("kit_hazards.end");
         var walker = new Walker { Name = "Walker" };
         AddChild(walker);
         walker.Build(route, map, climb, icefall.Ground.Drawn, daylight);
 
+        Startup?.Mark("walker.end");
         var graphics = options.Graphics;
         Picture.Draw(GetViewport(), daylight, graphics);
         // The whole screen to itself, at the screen's own size, as a game runs and as it's timed.
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.ExclusiveFullscreen : DisplayServer.WindowMode.Windowed);
 
+        Startup?.Mark("picture_window.end");
         var settings = graphics.Differences(new Graphics());
         GD.Print($"Everest Godot test: {RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingMethod()}, {level.Meshes} meshes, {(settings.Length > 0 ? settings : "the usual settings")}");
         if (options.Benchmark)
@@ -97,15 +110,21 @@ public partial class Main : Node3D
                 walker.Arrive();
             }
             walker.Lamp.Visible = daylight.Dark;
+            Startup?.Mark("placement.end");
             var hud = new WalkHud { Name = "Hud" };
             AddChild(hud);
             hud.Build(daylight, walker);
             if (options.ClimbThrough)
             {
-                var through = new ClimbThrough { Name = "ClimbThrough" };
+                var through = new ClimbThrough { Name = "ClimbThrough", Startup = Startup };
                 through.Build(options, climb, walker, route);
                 AddChild(through);
             }
+        }
+        if (Startup is { } trace)
+        {
+            trace.Mark("main.ready.end");
+            Callable.From(() => trace.Mark("main.deferred")).CallDeferred();
         }
     }
 

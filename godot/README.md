@@ -91,6 +91,50 @@ The build isn't signed, so the first time Windows may say it protected your PC: 
 Run anyway. A branch's build, before it's merged, is its CI run's artifact `everest-godot-windows`,
 kept 14 days.
 
+### Startup markers (#400)
+
+For one diagnostic run, set `EVEREST_STARTUP_TRACE` to exactly `1` in a fresh Command Prompt.
+Keep the same game arguments, display, profile and cache state as the run under investigation.
+For example, from an extracted Windows build, this short Medium climb through uses no player saves.
+Use a new empty output directory for each run.
+
+```bat
+mkdir startup-01
+set "EVEREST_STARTUP_TRACE=1"
+Everest.exe --log-file startup-01/engine.log -- --climb-through --quality=medium --along=318.3 --minutes=0.5 --out=startup-01
+set "EVEREST_STARTUP_TRACE="
+```
+
+Search the engine log for `EverestStartup`. Logging is off by default. It adds at most 48 lines
+per process and may affect timing. Keep uninstrumented runs for performance comparisons.
+
+- `engine_us` is monotonic time since Godot started. `gap_us` is the difference from the previous
+  marker in this window. Window 0 (`launch`) begins at Main entering the scene tree. Its first
+  timestamp includes earlier engine work. OS process creation, engine initialization and scene
+  loading cannot be separated here. A fresh process says nothing about cold disk or shader caches.
+- Child setup precedes `main.ready.begin`. The next markers cover level construction, climb setup
+  (including save restoration and footing), kit and hazards, walker, picture and window, and
+  placement. `main.deferred` is a queued callback after Main's setup. Background work can continue.
+  In a climb through, compare `through.clock`'s `origin_us` with the first process and first counted
+  `sample_us`. A long interval ending after the five-second warm-up can itself be counted.
+- For menu runs omit the game arguments after `--`. The next two windows start at curtain close for
+  Set off (`new_game`), Continue (`continue`) or a later return from the main menu (`return`).
+  Their gaps restart at zero. Setup here runs from curtain closed through unpause.
+- Each window observes up to three SceneTree process signals (before node processing, even at a paused
+  menu) and up to two pairs of [Godot draw signals](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html#signals).
+  `frame_pre_draw` and `frame_post_draw` bracket viewport updates. Use the subsequent process
+  marker to see delays after the callback. A missing signal is unknown. Headless runs have no
+  displayed frame. Neither signal proves driver submission, GPU completion or native presentation.
+- On Windows, use a separate supported ETW trace started before launch to investigate process
+  start and presentation. Match the PID and compare the raw `counter` ([QPC](https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps),
+  ticks per second in `counter_hz`) with [PresentMon](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md)
+  `--qpc_time` on the same machine. CPUStartQPC is a CPU timestamp. Require display events on the
+  right swap chain and distinguish dropped frames and the splash screen. Leave native timing
+  unavailable if correlation is ambiguous. The game starts no external tracer.
+
+On Linux after import and build, `python3 tools/test_startup.py` checks the log in disposable
+profiles. Its dummy-driver draw calls exercise signal wiring only.
+
 ## How it's made
 
 - **The glacier's ground and its towers** (#452): made when the level loads, as today's game makes

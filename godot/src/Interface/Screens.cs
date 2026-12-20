@@ -214,7 +214,9 @@ public sealed partial class Screens : CanvasLayer
             return;
         }
         _busy = true;
+        var trace = (GetParent() as Main)?.Startup?.Transition(first is not null ? "new_game" : _started ? "return" : "continue");
         await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
+        trace?.Mark("climb.setup.begin");
         first?.Invoke();
         Clear();
         _veil.Visible = false;
@@ -225,6 +227,8 @@ public sealed partial class Screens : CanvasLayer
         LiveSnow(false);
         _started = true;
         GetTree().Paused = false;
+        trace?.Mark("climb.setup.end");
+        trace?.WatchFrames();
         await ToSignal(_curtain.Open(0.8), Tween.SignalName.Finished);
         _busy = false;
     }

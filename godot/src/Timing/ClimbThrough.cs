@@ -74,6 +74,8 @@ public sealed partial class ClimbThrough : Node
     private double _startAlong;
     private double _end;
 
+    internal StartupTrace? Startup { private get; set; }
+
     public void Build(Options options, Climb climb, Walker walker, Route route)
     {
         _options = options;
@@ -97,6 +99,7 @@ public sealed partial class ClimbThrough : Node
         _log = new ClimbThroughLog(_options.Segment, refresh > 0 ? refresh : 60);
         _hud = GetNodeOrNull<WalkHud>("../Hud");
         _start = _last = Time.GetTicksUsec();
+        Startup?.Mark($"through.clock origin_us={_start}");
         _nextPicture = Warmup;
         _startHour = Hour();
         _startAlong = _climb.Along;
@@ -112,6 +115,10 @@ public sealed partial class ClimbThrough : Node
         }
         var now = Time.GetTicksUsec();
         var milliseconds = (now - _last) / 1000.0;
+        if (Startup is not null && _last == _start)
+        {
+            Startup.Mark($"through.first_process sample_us={now}");
+        }
         _last = now;
         var seconds = (now - _start) / 1e6;
         var along = _climb.Along;
@@ -120,6 +127,11 @@ public sealed partial class ClimbThrough : Node
             var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
             var process = _processStart > 0 && now >= _processStart ? (now - _processStart) / 1000.0 : 0;
             _log.Add(along, seconds, milliseconds, gpu, process, Hour());
+            if (Startup is { } trace)
+            {
+                trace.Mark(FormattableString.Invariant($"through.first_counted sample_us={now} interval_ms={milliseconds:F3}"));
+                Startup = null;
+            }
         }
         _untimed = Math.Max(0, _untimed - 1);
 
