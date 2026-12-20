@@ -191,6 +191,12 @@ public sealed class PembaMotion
     {
         var onFeet = mode is GaitMode.Ground or GaitMode.Across or GaitMode.Upright;
         var stance = RopeFrames.Held(gait, hands, onFeet);
+        // The walking blend can retain a print yaw for the first few rung frames.
+        // Use the rig's usual rung orientation from first contact.
+        if (onRungs && mode == GaitMode.Upright && stance.Splay is not null)
+        {
+            return stance with { Splay = null };
+        }
         // Keep the normal stance for residual turns within the boot's usual splay.
         // The fall solver starts from these same bones.
         var brace = mode == GaitMode.Ground && gait.Splay is not null
@@ -277,11 +283,15 @@ public sealed class PembaMotion
         {
             return walk;
         }
-        var target = OnRungs.On(walk, rungs, default);
+        // The rope may have turned his torso well away from his prints. Unwind
+        // that correction as the feet leave the prints, before the rung takeover.
+        var target = OnRungs.On(walk, rungs, default) with { Splay = null };
         if (progress == 1)
         {
             return target;
         }
+        // Change direction after the leading boot is halfway through its lift.
+        var align = Smooth((progress - 0.375) / 0.625);
         var left = rungs.Ankles.Left.Y >= rungs.Ankles.Right.Y;
         V3 Ankle(int leg)
         {
@@ -293,6 +303,9 @@ public sealed class PembaMotion
         return walk with
         {
             Ankles = new(Ankle(0), Ankle(1)),
+            Splay = walk.Splay is { } yaw
+                ? new Pair<double>(yaw.Left + (-0.06 - yaw.Left) * align, yaw.Right + (0.06 - yaw.Right) * align)
+                : walk.Splay,
             Knees = new(Knee(0), Knee(1)),
             Toes = new(walk.Toes.Left + (target.Toes.Left - walk.Toes.Left) * t,
                 walk.Toes.Right + (target.Toes.Right - walk.Toes.Right) * t),

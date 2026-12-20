@@ -123,6 +123,16 @@ public class PembaMotionTests
     }
 
     [Fact]
+    public void ResidualRopeYawDoesNotMoveTheBootsBeforeASlip()
+    {
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var walk = steps.At(50.63, 1);
+        Assert.Same(walk, PembaMotion.AtRope(walk, new RopeHands(default, default, 0), GaitMode.Ground, 0.045));
+        var lift = PembaMotion.Mount(walk, Rungs(), 0.65 * Footfalls.Gait.Pemba.Step);
+        Assert.Equal(walk.Splay, lift.Splay);
+    }
+
+    [Fact]
     public void TheFirstUphillPushRollsAboutTheFrontPoints()
     {
         var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
@@ -140,6 +150,26 @@ public class PembaMotionTests
         Assert.True(Front().DistanceTo(pivot) < 0.001);
         Assert.True(rig.Places[ClimberRig.FootL].DistanceTo(restart.Ankles.Left) < 1e-6);
         Assert.Equal(walk.Hips, restart.Hips);
+    }
+
+    [Fact]
+    public void TheBootMeetsTheUsualRungYawWithoutBringingTheRopeTurnAlong()
+    {
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var walk = steps.At(101.9, 1);
+        var hands = new RopeHands(default, default, 0.9);
+        var approach = PembaMotion.AtRope(walk, hands, GaitMode.Ground, -1.25);
+        var mount = PembaMotion.Mount(approach, Rungs(), 0.01);
+        var on = PembaMotion.AtRope(walk, hands, GaitMode.Upright, -1.25, onRungs: true);
+        var rig = new ClimberRig();
+        rig.Pose(mount);
+        var left = rig.Turns[ClimberRig.FootL];
+        var right = rig.Turns[ClimberRig.FootR];
+        rig.Pose(OnRungs.On(on, Rungs(), default));
+        Assert.True(left.AngleTo(rig.Turns[ClimberRig.FootL]) < 0.01);
+        Assert.True(right.AngleTo(rig.Turns[ClimberRig.FootR]) < 0.01);
+        Assert.Equal(walk.Ankles, on.Ankles);
+        Assert.Equal(walk.Toes, on.Toes);
     }
 
     [Fact]
