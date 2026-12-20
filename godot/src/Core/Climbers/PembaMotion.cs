@@ -90,12 +90,10 @@ public sealed class PembaMotion
     public static Stance ReachRungs(Stance stance)
     {
         const double reach = (ClimberRig.Thigh + ClimberRig.Shin) * 0.99;
-        var sway = 0.04 * stance.Pace * Math.Sin(2 * Math.PI * stance.Phase);
-        var pelvis = Quat.FromEuler(-stance.Lean * 0.3, stance.Twist, sway, EulerOrder.Yxz);
         var height = stance.Hips.Y;
         for (var leg = 0; leg < 2; leg++)
         {
-            var joint = new V3((leg == 0 ? -1 : 1) * ClimberGait.HipWidth, -0.04, 0).Rotated(pelvis);
+            var joint = HipOffset(stance, leg);
             var gap = stance.Ankles[leg] - (stance.Hips + joint);
             var vertical = reach * reach - gap.X * gap.X - gap.Z * gap.Z;
             if (vertical > 0)
@@ -109,6 +107,83 @@ public sealed class PembaMotion
         return height < stance.Hips.Y ? stance with { Hips = stance.Hips with { Y = height } } : stance;
     }
 
+    /// <summary>When he stops between prints, put the free boot down beside the loaded
+    /// one. Keep the standing boot facing up the trail when he looks over his shoulder.</summary>
+    public static Stance Settle(Stance walk, Walking steps, double distance, double turn, double settled)
+    {
+        if (settled < 0.0001 || walk.Splay is not { } splay)
+        {
+            return walk;
+        }
+        var planted = steps.At(distance, walk.Pace, turn);
+        var back = Quat.FromAxisAngle(V3.Up, -turn);
+        var ankles = walk.Ankles;
+        var toes = walk.Toes;
+        for (var leg = 0; leg < 2; leg++)
+        {
+            // Walking blends a print towards a flat boot under the hips in the turned
+            // frame. Only that part needs undoing. The print is already in world space.
+            var x = walk.Hips.X + (leg == 0 ? -1 : 1) * (ClimberGait.HipWidth + 0.01);
+            var under = new V3(x, 0, 0);
+            var flat = ankles[leg] + (under.Rotated(back) - under) * settled;
+            var phase = steps.OnPrint(leg, distance);
+            // A boot trailing a whole boot length has to come alongside at a stop.
+            // Don't drag it back onto that spent print as he takes off again.
+            var behind = planted.Ankles[leg].Rotated(Quat.FromAxisAngle(V3.Up, turn)).Z;
+            var weight = Smooth(phase / 0.25) * Smooth((1 - phase) / 0.5) * Smooth((0.28 - behind) / 0.2);
+            ankles = ankles.With(leg, flat.Lerp(planted.Ankles[leg], weight));
+            toes = toes.With(leg, toes[leg] + (planted.Toes[leg] - toes[leg]) * weight);
+            var yaw = splay[leg] - turn * settled;
+            splay = splay.With(leg, yaw + (planted.Splay!.Value[leg] - yaw) * weight);
+            if (weight > 0)
+            {
+                // Starting uphill, the hips can rise before the old heel would lift.
+                // Roll about the same front points just enough to stay within reach.
+                var (ankle, pitch) = RollOff(walk.Hips + HipOffset(walk, leg), ankles[leg], toes[leg], splay[leg]);
+                ankles = ankles.With(leg, ankle);
+                toes = toes.With(leg, pitch);
+            }
+        }
+        return walk with { Ankles = ankles, Toes = toes, Splay = splay };
+    }
+
+    private static V3 HipOffset(Stance stance, int leg)
+    {
+        var sway = 0.04 * stance.Pace * Math.Sin(2 * Math.PI * stance.Phase);
+        var pelvis = Quat.FromEuler(-stance.Lean * 0.3, stance.Twist, sway, EulerOrder.Yxz);
+        return new V3((leg == 0 ? -1 : 1) * ClimberGait.HipWidth, -0.04, 0).Rotated(pelvis);
+    }
+
+    // Keep a rigid point on the sole when a full flat plant would straighten
+    // the leg. The trailing boot pushes off its toe, the leading boot lands on its heel.
+    private static (V3, double) RollOff(V3 hip, V3 ankle, double pitch, double yaw, bool landing = false)
+    {
+        const double reach = (ClimberRig.Thigh + ClimberRig.Shin) * 0.99;
+        if (hip.DistanceTo(ankle) <= reach)
+        {
+            return (ankle, pitch);
+        }
+        var sole = new V3(0, -ClimberGait.Ankle, landing ? 0.104 : -0.17);
+        double Pitch(double roll) => landing ? pitch - roll : pitch + roll;
+        V3 Point(double roll) => sole.Rotated(Quat.FromEuler(-Pitch(roll), yaw, 0, EulerOrder.Yxz));
+        var anchor = ankle + Point(0);
+        var low = 0.0;
+        var high = 0.3;
+        for (var i = 0; i < 10; i++)
+        {
+            var mid = (low + high) / 2;
+            if (hip.DistanceTo(anchor - Point(mid)) > reach)
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid;
+            }
+        }
+        return (anchor - Point(high), Pitch(high));
+    }
+
     /// <summary>The rope already eases the bend back to zero once he leaves the ground.
     /// Use the same bend as his wrist targets until it dies away. Turning his trunk towards
     /// the rope mustn't rotate planted boots off their prints.</summary>
@@ -116,11 +191,17 @@ public sealed class PembaMotion
     {
         var onFeet = mode is GaitMode.Ground or GaitMode.Across or GaitMode.Upright;
         var stance = RopeFrames.Held(gait, hands, onFeet);
-        if (!onFeet || onRungs || hands.Stoop <= 0.001)
+        // Keep the normal stance for residual turns within the boot's usual splay.
+        // The fall solver starts from these same bones.
+        var brace = mode == GaitMode.Ground && gait.Splay is not null
+            ? Smooth((Math.Abs(turn) - 0.06) / 0.04) : 0;
+        if (!onFeet || onRungs || (hands.Stoop <= 0.001 && brace == 0))
         {
             return stance;
         }
-        var undo = -turn * Smooth(hands.Stoop / 0.2);
+        // Rope yaw and stoop ease independently. Even a shallow reach turns the root.
+        var stoop = Smooth(hands.Stoop / 0.2);
+        var undo = -turn * (stoop + (1 - stoop) * brace);
         var back = Quat.FromAxisAngle(V3.Up, undo);
         var splay = stance.Splay ?? new Pair<double>(-0.06, 0.06);
         var ankles = new Pair<V3>(stance.Ankles.Left.Rotated(back), stance.Ankles.Right.Rotated(back));
@@ -138,7 +219,7 @@ public sealed class PembaMotion
         }
         return stance with
         {
-            Knees = new(Knee(0), Knee(1)),
+            Knees = hands.Stoop <= 0.001 ? stance.Knees : new(Knee(0), Knee(1)),
             Ankles = ankles,
             Splay = new(splay.Left + undo, splay.Right + undo),
         };

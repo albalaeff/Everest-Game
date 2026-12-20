@@ -265,6 +265,10 @@ public sealed partial class Climbers : Node3D
         var reset = _pembaPath.Jumped || recover || _climb is not { Running: true };
         turn = _pembaMotion.Turn(turn, back, holds && _hold.Way > 0, seconds, reset);
         var (root, stance) = _pembaPath.Pose(pace, turn, settled, seconds);
+        if (!reset && !_pembaPath.Off && _pembaPath.Mode == GaitMode.Ground && share == 0)
+        {
+            stance = PembaMotion.Settle(stance, _pembaSteps, _leading.Distance, turn, settled);
+        }
         var grips = Grips(_pembaPath.Mode);
         var look = _leading.Look;
         stance = _pembaMotion.LeaveRungs(stance, pose.Rig, leaving, seconds, reset || _pembaPath.Mode != GaitMode.Ground);

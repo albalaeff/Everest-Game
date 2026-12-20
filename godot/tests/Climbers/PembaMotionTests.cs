@@ -73,6 +73,75 @@ public class PembaMotionTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 30.187)]
+    [InlineData(1, 26.914)]
+    public void TheLoadedBootStaysPutThroughAStopAndLookBack(int leg, double at)
+    {
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var rig = new ClimberRig();
+        var standing = steps.At(at, 0);
+        var expected = steps.Root(at).Point(standing.Ankles[leg]);
+        Assert.InRange(steps.OnPrint(leg, at), 0.15, 0.58);
+        for (var i = 0; i <= 20; i++)
+        {
+            var settled = Math.Min(1, i / 10.0);
+            var turn = -0.55 * Math.Max(0, i - 10) / 10;
+            var walk = steps.At(at, 0, turn, settled);
+            var pose = PembaMotion.Settle(walk, steps, at, turn, settled);
+            rig.Pose(pose);
+            var boot = steps.Root(at, turn).Point(rig.Places[ClimberRig.FootL + leg]);
+            Assert.True(boot.DistanceTo(expected) < 0.001, $"Drift {boot.DistanceTo(expected)}");
+            Assert.Equal(standing.Splay!.Value[leg], pose.Splay!.Value[leg] + turn, 9);
+            Assert.Equal(standing.Toes[leg], pose.Toes[leg], 9);
+            Assert.Equal(walk, pose with { Ankles = walk.Ankles, Splay = walk.Splay, Toes = walk.Toes });
+        }
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.05)]
+    [InlineData(0.18)]
+    public void EvenAShallowReachKeepsBothBootsOnCourse(double stoop)
+    {
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        for (var i = 0; i < 60; i++)
+        {
+            var at = 25.0 + i * 0.024;
+            var walk = steps.At(at, 1);
+            var turn = -0.1 - 0.14 * Math.Sin(Math.PI * i / 60);
+            var hands = new RopeHands(default, default, stoop);
+            var held = PembaMotion.AtRope(walk, hands, GaitMode.Ground, turn);
+            for (var leg = 0; leg < 2; leg++)
+            {
+                var wanted = steps.Root(at).Point(walk.Ankles[leg]);
+                Assert.True(steps.Root(at, turn).Point(held.Ankles[leg]).DistanceTo(wanted) < 1e-8);
+                Assert.Equal(walk.Splay!.Value[leg], held.Splay!.Value[leg] + turn, 9);
+            }
+            Assert.Equal(RopeFrames.Held(walk, hands, true).Wrists, held.Wrists);
+        }
+    }
+
+    [Fact]
+    public void TheFirstUphillPushRollsAboutTheFrontPoints()
+    {
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var rig = new ClimberRig();
+        var toe = new V3(0, -ClimberGait.Ankle, -0.17);
+        V3 Front() => rig.Places[ClimberRig.FootL] + toe.Rotated(rig.Turns[ClimberRig.FootL]);
+        const double turn = -0.034;
+        var print = steps.At(30.309, 0.322, turn);
+        rig.Pose(print);
+        var pivot = Front();
+        var walk = steps.At(30.309, 0.322, turn, 0.59);
+        var restart = PembaMotion.Settle(walk, steps, 30.309, turn, 0.59);
+        rig.Pose(restart);
+        Assert.True(restart.Toes.Left > print.Toes.Left);
+        Assert.True(Front().DistanceTo(pivot) < 0.001);
+        Assert.True(rig.Places[ClimberRig.FootL].DistanceTo(restart.Ankles.Left) < 1e-6);
+        Assert.Equal(walk.Hips, restart.Hips);
+    }
+
     [Fact]
     public void TheLastStepMeetsTheRungWithoutTakingOverTheHands()
     {
