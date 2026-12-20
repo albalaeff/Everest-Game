@@ -229,6 +229,7 @@ public sealed partial class Climb : Node
         _saves = saves;
         Mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
         Rules = Mountain.Rules();
+        Rules.Sherpa.KeepLeadInCamp = assisted;
         _store = saves is null ? new NoStore() : new FileStore(saves);
         var resumed = SoloClimb.Resume(_store.Load(), Rules.All);
         _choices = resumed is null ? null : ClimbChoices.Load(saves);
