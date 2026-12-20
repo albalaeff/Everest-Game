@@ -173,6 +173,45 @@ public class PembaMotionTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 0.25)]
+    [InlineData(1, 0.25)]
+    [InlineData(0, 1.33)]
+    [InlineData(1, 1.33)]
+    public void OnlyTheBootOverTheRisingBankClearsItDuringTheSideStep(int leg, double grade)
+    {
+        var stance = ClimberRig.RestStance with
+        {
+            Hips = new V3(0, 0.94, 0),
+            Ankles = new(new V3(-0.12, 0.07, 0), new V3(0.12, 0.07, 0)),
+            Splay = new Pair<double>(0, 0),
+        };
+        // A finite strip under just this boot. The other boot is outside both triangles.
+        var x = stance.Ankles[leg].X;
+        var sheet = new Sheet(2, 2, 0);
+        for (var i = 0; i < 4; i++)
+        {
+            var z = i < 2 ? 0.1 : -0.3;
+            sheet.Positions[3 * i] = (float)(x + (i % 2 == 0 ? -0.08 : 0.08));
+            sheet.Positions[3 * i + 1] = (float)(-grade * z);
+            sheet.Positions[3 * i + 2] = (float)z;
+        }
+        var bank = new DrawnGround([sheet]);
+        var pose = PembaMotion.ClearStep(stance, Affine.Identity, 0.25, bank);
+        var rig = new ClimberRig();
+        rig.Pose(pose);
+        var toe = rig.From(ClimberRig.FootL + leg, 0, -ClimberGait.Ankle, -0.17);
+        Assert.Equal(-0.03, toe.Y - bank.HeightAt(toe.X, toe.Z), 6);
+        Assert.Equal(stance, pose with { Ankles = pose.Ankles.With(leg, stance.Ankles[leg]) });
+        Assert.Equal(stance, PembaMotion.ClearStep(stance, Affine.Identity, 0, bank));
+        Assert.Equal(stance, PembaMotion.ClearStep(stance, Affine.Identity, 1, bank));
+        for (var i = 0; i < 4; i++)
+        {
+            sheet.Positions[3 * i + 1] += 1;
+        }
+        Assert.Equal(stance, PembaMotion.ClearStep(stance, Affine.Identity, 0.25, bank));
+    }
+
     [Fact]
     public void TheFirstUphillPushRollsAboutTheFrontPoints()
     {

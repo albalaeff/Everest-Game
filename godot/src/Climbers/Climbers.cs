@@ -265,18 +265,17 @@ public sealed partial class Climbers : Node3D
         var reset = _pembaPath.Jumped || recover || _climb is not { Running: true };
         turn = _pembaMotion.Turn(turn, back, holds && _hold.Way > 0, seconds, reset);
         var (root, stance) = _pembaPath.Pose(pace, turn, settled, seconds);
-        if (!reset && !_pembaPath.Off && _pembaPath.Mode == GaitMode.Ground)
+        var walking = !reset && !_pembaPath.Off && _pembaPath.Mode == GaitMode.Ground;
+        var steppingAside = walking && share > 0 && _hold.Way > 0;
+        if (steppingAside)
         {
-            if (share > 0 && _hold.Way > 0)
-            {
-                // How far along the trail the step aside goes, before the hold blend.
-                var stride = (_hold.At - _leading.Distance) / Math.Max(1 - share, 1e-6);
-                stance = _pembaMotion.StepAside(stance, turn, _holding, HoldAside, Math.Clamp(stride, -HoldBack, HoldBack));
-            }
-            else if (share == 0)
-            {
-                stance = PembaMotion.Settle(stance, _pembaSteps, _leading.Distance, turn, settled);
-            }
+            // How far along the trail the step aside goes, before the hold blend.
+            var stride = (_hold.At - _leading.Distance) / Math.Max(1 - share, 1e-6);
+            stance = _pembaMotion.StepAside(stance, turn, _holding, HoldAside, Math.Clamp(stride, -HoldBack, HoldBack));
+        }
+        else if (walking && share == 0)
+        {
+            stance = PembaMotion.Settle(stance, _pembaSteps, _leading.Distance, turn, settled);
         }
         var grips = Grips(_pembaPath.Mode);
         var look = _leading.Look;
@@ -286,6 +285,14 @@ public sealed partial class Climbers : Node3D
             // A step to the side of the line, out of the player's way, the line in his hands, and his
             // eyes on them coming across, or up to him.
             root = root with { Origin = root.Origin + _pembaSteps.Root(_leading.Distance).Ax * (HoldAside * share) };
+            if (steppingAside && share < 1)
+            {
+                _level ??= GetNodeOrNull<Level>("../Level");
+                if (_level?.Icefall is { } level)
+                {
+                    stance = PembaMotion.ClearStep(stance, root, _holding, level.Ground.Drawn);
+                }
+            }
             stance = stance with
             {
                 Wrists = new Pair<Hold>(

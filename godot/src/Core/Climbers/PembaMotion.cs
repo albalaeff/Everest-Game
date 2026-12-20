@@ -224,6 +224,39 @@ public sealed class PembaMotion
         return walk with { Ankles = ankles, Toes = toes, Splay = splay };
     }
 
+    /// <summary>On the diagonal step, the front of a boot can reach higher ground
+    /// than the route under his hips. Lift it out along the slope normal, leaving
+    /// the usual 3 cm of sink. Fade at either end of the step and ignore cliffs.</summary>
+    public static Stance ClearStep(Stance stance, Affine root, double progress, Level.DrawnGround ground)
+    {
+        if (stance.Splay is not { } splay)
+        {
+            return stance;
+        }
+        const double front = 0.17;
+        var blend = Smooth(progress / 0.12) * Smooth((1 - progress) / 0.12);
+        var ankles = stance.Ankles;
+        for (var leg = 0; leg < 2; leg++)
+        {
+            var boot = Quat.FromEuler(-stance.Toes[leg], splay[leg], 0, EulerOrder.Yxz);
+            V3 Sole(double ahead) => root.Point(ankles[leg] + new V3(0, -ClimberGait.Ankle, -ahead).Rotated(boot));
+            var toe = Sole(front);
+            var middle = Sole(ClimberGait.Sole);
+            var top = ground.HeightAt(toe.X, toe.Z);
+            var rise = top - ground.HeightAt(middle.X, middle.Z);
+            var depth = top - toe.Y - 0.03;
+            if (!(depth > 0 && rise > 0 && double.IsFinite(rise)))
+            {
+                continue;
+            }
+            var grade = rise / (front - ClimberGait.Sole);
+            var back = new V3(0, 0, 1).Rotated(Quat.FromAxisAngle(V3.Up, splay[leg]));
+            var lift = blend * Smooth(rise / 0.01) * Smooth((0.32 - depth) / 0.08) * depth / (1 + grade * grade);
+            ankles = ankles.With(leg, ankles[leg] + (V3.Up + back * grade) * lift);
+        }
+        return stance with { Ankles = ankles };
+    }
+
     /// <summary>The rope already eases the bend back to zero once he leaves the ground.
     /// Use the same bend as his wrist targets until it dies away. Turning his trunk towards
     /// the rope mustn't rotate planted boots off their prints.</summary>
