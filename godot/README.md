@@ -135,6 +135,28 @@ per process and may affect timing. Keep uninstrumented runs for performance comp
 On Linux after import and build, `python3 tools/test_startup.py` checks the log in disposable
 profiles. Its dummy-driver draw calls exercise signal wiring only.
 
+#### Pipeline counts for the first two draws
+
+For a counter run, also set `EVEREST_STARTUP_PIPELINES=1` in the same shell and clear it
+afterwards. Both variables must equal `1`. Leave the second unset for a marker-only control
+with the same executable and arguments. These reads can affect timing.
+
+On Mobile and Forward+, each window samples five global Godot counters immediately before
+each `frame_pre_draw.N` marker and immediately after its `frame_post_draw.N` marker. Once the
+callbacks detach, look for `phase=pipeline.1` and `phase=pipeline.2` in that window. Their
+timestamps describe reporting. Use the original frame markers for elapsed time.
+
+- `pre` and `post` are absolute vectors in `canvas,mesh,surface,draw,specialization` order.
+  `delta` is signed `post - pre` for that pair. The second pre can differ from the first post.
+  Treat a decrease, an unavailable endpoint or a missing pair as inconclusive.
+- At most four vectors per window, 20 getter calls, two report lines. The process limits
+  remain three windows and 48 lines total. Headless runs skip counter reads entirely.
+- Godot 4.8 takes locks during these sequential reads. The vector can change while sampled.
+  [Draw includes both canvas and scene](https://github.com/godotengine/godot/blob/4.8-stable/servers/rendering/rendering_server_default.cpp#L314-L323).
+  The counters track [pipeline requests as work is queued](https://github.com/godotengine/godot/blob/4.8-stable/servers/rendering/renderer_rd/pipeline_hash_map_rd.h#L111-L159).
+  Early queries can return zero, and earlier work can still block a draw with no increase.
+  Counts alone cannot identify a stall's cause, time a wait or upload, or establish presentation.
+
 ## How it's made
 
 - **The glacier's ground and its towers** (#452): made when the level loads, as today's game makes
