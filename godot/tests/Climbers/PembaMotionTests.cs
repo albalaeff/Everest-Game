@@ -132,6 +132,47 @@ public class PembaMotionTests
         Assert.Equal(walk.Splay, lift.Splay);
     }
 
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(60, false)]
+    [InlineData(30, true)]
+    [InlineData(60, true)]
+    public void TheStepOutToHoldTheLineDoesNotCrossOrSpinTheBoots(int hz, bool descending)
+    {
+        var motion = new PembaMotion();
+        var steps = new Walking(Icefall.Value, Footfalls.Gait.Pemba);
+        var rig = new ClimberRig();
+        var count = (int)(0.8 * hz);
+        var previous = new double[2];
+        for (var i = 0; i <= 2 * count; i++)
+        {
+            var progress = 1 - Math.Abs(1 - (double)i / count);
+            var share = progress * progress * (3 - 2 * progress);
+            var turn = motion.Turn(-Math.PI * share, descending && i == 0, i <= count, 1.0 / hz, false);
+            var walk = steps.At(36.94 + 0.6 * share, 0.8, turn, i > count ? Math.Pow(0.9, i - count) : 0);
+            var pose = motion.StepAside(walk, turn, progress, 0.8, i <= count ? 0.6 : -0.6);
+            Assert.Equal(walk, pose with { Ankles = walk.Ankles, Splay = walk.Splay, Toes = walk.Toes });
+            rig.Pose(pose);
+            if (share >= 0.3)
+            {
+                Assert.True(rig.Places[ClimberRig.FootR].X - rig.Places[ClimberRig.FootL].X > 0.12);
+                double Sole(int foot, double z) => rig.Places[foot].Y +
+                    new V3(0, -ClimberGait.Ankle, z).Rotated(rig.Turns[foot]).Y;
+                double Contact(int foot) => Math.Min(Sole(foot, 0.104), Sole(foot, -0.17));
+                Assert.InRange(Math.Min(Contact(ClimberRig.FootL), Contact(ClimberRig.FootR)), -0.031, -0.029);
+            }
+            for (var leg = 0; leg < 2; leg++)
+            {
+                var yaw = turn + pose.Splay!.Value[leg];
+                if (i > 0)
+                {
+                    Assert.True(Math.Abs(yaw - previous[leg]) * hz < 18);
+                }
+                previous[leg] = yaw;
+            }
+        }
+    }
+
     [Fact]
     public void TheFirstUphillPushRollsAboutTheFrontPoints()
     {

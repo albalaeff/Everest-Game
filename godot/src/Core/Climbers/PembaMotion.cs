@@ -184,6 +184,46 @@ public sealed class PembaMotion
         return (anchor - Point(high), Pitch(high));
     }
 
+    /// <summary>Step out to hold the line, then back along the same steps. The regular
+    /// prints face up the trail. Following them through a half turn crosses the legs and
+    /// interpolating their wrapped yaw through zero can spin a boot in one frame.</summary>
+    public Stance StepAside(Stance walk, double turn, double progress, double aside, double forward)
+    {
+        var share = Smooth(progress);
+        var facingBack = Smooth(_back);
+        var blend = Smooth(Math.Max(progress / 0.23, facingBack));
+        var back = Quat.FromAxisAngle(V3.Up, -turn);
+        var ankles = walk.Ankles;
+        var toes = walk.Toes;
+        var splay = walk.Splay ?? new Pair<double>(-0.06, 0.06);
+        for (var leg = 0; leg < 2; leg++)
+        {
+            // Two short steps each. Only one foot lifts at a time. While the other
+            // bears weight, aim for a fixed point along the diagonal step.
+            var sign = leg == 0 ? -1 : 1;
+            var phase = 4 * progress - leg;
+            var first = Smooth(phase);
+            var second = Smooth(phase - 2);
+            // Aim the first landing at the middle of its support interval.
+            var station = first * (leg == 0 ? 0.375 : 0.625);
+            station += (1 - station) * second;
+            var lift = 4 * (first * (1 - first) + second * (1 - second));
+            var yaw = Math.PI * (share - station) * (1 - facingBack);
+            var shift = new V3(aside, 0, -forward).Rotated(back) * (station - share);
+            var boot = new V3(sign * 0.14, ClimberGait.Ankle - 0.03 + 0.075 * lift, 0)
+                .Rotated(Quat.FromAxisAngle(V3.Up, yaw)) + shift;
+            // Keep the inside foot clear as the pelvis pivots over the stance.
+            boot = boot with { X = sign * Math.Max(sign * boot.X, 0.07) };
+            splay = splay.With(leg, splay[leg] + (yaw - sign * 0.1 - splay[leg]) * blend);
+            var target = ankles[leg].Lerp(boot, blend);
+            var hip = walk.Hips + HipOffset(walk, leg);
+            var (ankle, pitch) = RollOff(hip, target, toes[leg] * (1 - blend), splay[leg], target.Z < hip.Z);
+            ankles = ankles.With(leg, ankle);
+            toes = toes.With(leg, pitch);
+        }
+        return walk with { Ankles = ankles, Toes = toes, Splay = splay };
+    }
+
     /// <summary>The rope already eases the bend back to zero once he leaves the ground.
     /// Use the same bend as his wrist targets until it dies away. Turning his trunk towards
     /// the rope mustn't rotate planted boots off their prints.</summary>
