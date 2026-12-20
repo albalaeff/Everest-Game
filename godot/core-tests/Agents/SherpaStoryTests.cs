@@ -444,7 +444,8 @@ public class ASherpaAtAWallsLadderWhoseRopeBeginsWhereTheLastOneEnds305Tests
 
 public class ASherpaAndAClientHangingOnAStepOfIce305Tests
 {
-    private static GuidedClimb ThreeMetresUpTheWall(HazardStart? hazards = null)
+    private static GuidedClimb ThreeMetresUpTheWall(
+        HazardStart? hazards = null, HazardSettings? odds = null, int seed = 1)
     {
         // The wall, 10 m of ice with no ladder, its rope from a metre before its foot to a metre past
         // its lip; Anna at its foot on two tools, Pemba 2 m past its lip, where he waits for her.
@@ -453,7 +454,7 @@ public class ASherpaAndAClientHangingOnAStepOfIce305Tests
                 [new ClimberLayout("anna", 20, Gear: new Gear(true, 2)), new ClimberLayout("pemba", 32)],
                 [new RopeLayout("fixed", 19, 31, 12.3)]),
             new SherpaStart("pemba", ["anna"], new SherpaStretch(50, 60)),
-            hazards);
+            hazards, seed: seed, odds: odds);
         climb.Play(Steps(5));
         climb.Play(1, [Guided.Clip("anna", Cowstail.First), Guided.Clip("anna", Cowstail.Second), new Jumar("anna", true)]);
         // Six picks, each 1.9 m over her feet, take her 3 m up.
@@ -532,7 +533,94 @@ public class ASherpaAndAClientHangingOnAStepOfIce305Tests
     }
 
     [Fact]
-    public void DoesNotDropAnOngoingHaulOrEscapeTheStrikeByHoldingIt()
+    public void StaysOutsideANaturallyCrackingZoneUntilTheStrikeAndThenHauls()
+    {
+        // On this seed the tower cracks on the first step, with Pemba beneath it. He
+        // clears its far edge while Anna climbs. The zone has no training event or lead.
+        var zone = new HazardZone("tower", HazardKind.Serac, 30.0625, 33);
+        var kinds = new Dictionary<HazardKind, HazardOdds>(Quiet.Kinds)
+        {
+            [zone.Kind] = Quiet.Kinds[zone.Kind] with { Rate = 1, Warning = 180 },
+        };
+        var climb = ThreeMetresUpTheWall(new HazardStart(HazardWeather.Clear, [zone]), Quiet with { Kinds = kinds }, seed: 3038);
+        Assert.Equal(0, Assert.Single(climb.Hazards.Warnings).Began);
+        Assert.InRange(climb.Along("pemba") - zone.To, double.Epsilon, 0.1);
+        Slip(climb);
+        ClearUntilImpact(climb, zone);
+    }
+
+    [Theory]
+    [InlineData(HazardKind.Avalanche, 35, 38)]
+    [InlineData(HazardKind.Serac, 30.9, 31.2)]
+    public void AnEarlierWarningDoesNotMaskTheIceOverHim(HazardKind kind, double from, double to)
+    {
+        var first = new HazardEvent("first", kind, from, to, from - 22.8, ["anna"]);
+        var ice = new HazardEvent("ice", HazardKind.Serac, 30.0625, 33, 30.0625 - 22.9, ["anna"]);
+        var climb = ThreeMetresUpTheWall(new HazardStart(HazardWeather.Clear, [], [first, ice]));
+        Assert.Equal(["first", "ice"], climb.Hazards.Warnings.Select(warning => warning.Zone));
+        Slip(climb);
+        ClearUntilImpact(climb, ice);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HeedsTheCrackAtTheSlipOrOnTheWayBeforeHeStartsPulling(bool approaching)
+    {
+        var climb = ThreeMetresUpTheWall();
+        var ice = new HazardEvent("ice", HazardKind.Serac, 30.0625, 33, 0);
+        if (!approaching)
+        {
+            climb.Hazards.StageEvent(ice);
+        }
+        Slip(climb);
+        if (approaching)
+        {
+            Assert.True(climb.Until(() => climb.Sherpa.View.Doing == SherpaDoing.Rescuing, Steps(1)));
+            climb.Hazards.StageEvent(ice);
+            climb.Play(1);
+            Assert.Equal(SherpaDoing.Rescuing, climb.Sherpa.View.Doing);
+        }
+        Assert.Single(climb.Hazards.Warnings);
+        Assert.False(climb.Physics.Climber("pemba").Hauling);
+        ClearUntilImpact(climb, ice);
+    }
+
+    private static void Slip(GuidedClimb climb)
+    {
+        climb.Physics.Upset("anna", climb.Expedition.Step);
+        climb.Play(1, [Walk("anna", Direction.Stop)]);
+        Assert.True(climb.Until(() => climb.Physics.Climber("anna").Hanging, Steps(1)));
+    }
+
+    private static void ClearUntilImpact(GuidedClimb climb, HazardZone ice)
+    {
+        var left = climb.Along("pemba") > ice.To;
+        var warning = Assert.Single(climb.Hazards.Warnings, warning => warning.Zone == ice.Id);
+        while (climb.Expedition.Step <= warning.Comes)
+        {
+            climb.Play(1);
+            if (left)
+            {
+                Assert.True(climb.Along("pemba") > ice.To);
+            }
+            left |= climb.Along("pemba") > ice.To;
+            Assert.False(climb.Physics.Climber("pemba").Hauling);
+        }
+        var strike = Assert.Single(climb.Hazards.Strikes, strike => strike.Zone == ice.Id);
+        Assert.Equal(ice is HazardEvent, strike.Training == true);
+        Assert.DoesNotContain("pemba", strike.Climbers);
+        Assert.True(climb.Physics.Climber("anna").Hanging);
+        Assert.True(climb.Until(() => !climb.Physics.Climber("anna").Falling, Steps(60)));
+        var fall = Assert.Single(climb.Physics.Climber("anna").Falls);
+        Assert.True(fall.Held);
+        Assert.Equal(["pemba"], fall.PulledBy!);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DoesNotDropAnOngoingHaulOrEscapeTheStrikeByHoldingIt(bool resume)
     {
         var climb = ThreeMetresUpTheWall();
         climb.Physics.Upset("anna", climb.Expedition.Step);
@@ -541,7 +629,12 @@ public class ASherpaAndAClientHangingOnAStepOfIce305Tests
 
         // This time he was already pulling when the crack sounded.
         climb.Hazards.StageEvent(new HazardEvent("collapse", HazardKind.Serac, 30, 33, 0));
-        climb.Play(Steps(5));
+        climb.Play(Steps(1));
+        if (resume)
+        {
+            climb = new GuidedClimb(climb.ThroughJson());
+        }
+        climb.Play(Steps(4));
         Assert.True(climb.Physics.Climber("pemba").Hauling);
         Assert.True(climb.Until(() => climb.Hazards.Strikes.Count > 0, Steps(2)));
         Assert.Contains("pemba", Assert.Single(climb.Hazards.Strikes).Climbers);

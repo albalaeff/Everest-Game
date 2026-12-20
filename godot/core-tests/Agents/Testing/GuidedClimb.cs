@@ -33,9 +33,9 @@ public sealed class GuidedClimb
     public const double Compression = 10;
 
     /// <summary>A climb from a layout's start with its hazards, none unless it says, and a Sherpa.</summary>
-    public GuidedClimb(SlopeLayout layout, SherpaStart sherpa, HazardStart? hazards = null, SlopeSettings? settings = null, double seed = 1)
+    public GuidedClimb(SlopeLayout layout, SherpaStart sherpa, HazardStart? hazards = null, SlopeSettings? settings = null, double seed = 1, HazardSettings? odds = null)
     {
-        (Physics, Clock, Hazards, Sherpa) = Rules(settings);
+        (Physics, Clock, Hazards, Sherpa) = Rules(settings, odds);
         var start = new Dictionary<string, JsonElement>
         {
             [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", "03:00")),
@@ -98,11 +98,11 @@ public sealed class GuidedClimb
     public ExpeditionSave ThroughJson() =>
         JsonSerializer.Deserialize<ExpeditionSave>(JsonState.Text(Expedition.Save()), JsonState.Options)!;
 
-    private static (SlopePhysics, MountainClock, ObjectiveHazards, Sherpa) Rules(SlopeSettings? settings)
+    private static (SlopePhysics, MountainClock, ObjectiveHazards, Sherpa) Rules(SlopeSettings? settings, HazardSettings? odds = null)
     {
         var physics = new SlopePhysics(settings ?? TestMountain.Calm);
         var clock = new MountainClock(Compression);
-        var hazards = new ObjectiveHazards(Quiet, clock, physics);
+        var hazards = new ObjectiveHazards(odds ?? Quiet, clock, physics);
         return (physics, clock, hazards, new Sherpa(Numbers, physics, hazards, clock));
     }
 

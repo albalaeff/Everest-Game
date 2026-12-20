@@ -307,13 +307,12 @@ public sealed class Sherpa : IRule
             return null;
         }
         var client = hanging[0];
-        // Don't turn back through a cracking serac mid-retreat. Even a lip just outside the
-        // strike can leave him braced inside it. A haul on his safe side can start at once.
-        if (state.Doing == SherpaDoing.Retreating && client.Spot is { } target &&
-            GoingOver(along) is { Kind: HazardKind.Serac } ice &&
-            Math.Min(along, target) <= ice.To && Math.Max(along, target) >= ice.From)
+        // A walk to the lip is still an approach. Only keep a pull already held for this
+        // client. The key survives a save even though the physics' Hauling flag lasts one step.
+        var pulling = me.HaulHeld && state.Doing == SherpaDoing.Rescuing && state.Client == client.Id;
+        if (!pulling && client.Spot is { } target && SeracBetween(along, target) is { } ice)
         {
-            return Retreat(along);
+            return Retreat(along, ice);
         }
         _state = state with { Rescue = client.Id, Rest = null, Holding = false, Ladder = null };
         if (client.Spot is not { } haulFrom)
@@ -329,6 +328,32 @@ public sealed class Sherpa : IRule
         var here = _physics.Terrain.Point(along);
         var inReach = client.Points.Any(point => Within(point, here));
         return new Plan(way, way is null && afoot && inReach, SherpaDoing.Rescuing, client.Id);
+    }
+
+    /// <summary>Cracking ice across the walk to the haul point, even when he has just
+    /// stepped clear. Get out from under ice over him before waiting short of any other.</summary>
+    private HazardZone? SeracBetween(double along, double target)
+    {
+        HazardZone? across = null;
+        foreach (var warning in _hazards.Warnings)
+        {
+            if (warning.Kind != HazardKind.Serac)
+            {
+                continue;
+            }
+            var ice = _hazards.Zones.FirstOrDefault(zone => zone.Id == warning.Zone)
+                ?? _hazards.Events.FirstOrDefault(staged => staged.Id == warning.Zone);
+            if (ice is null || Math.Min(along, target) > ice.To || Math.Max(along, target) < ice.From)
+            {
+                continue;
+            }
+            if (along >= ice.From && along <= ice.To)
+            {
+                return ice;
+            }
+            across = ice;
+        }
+        return across;
     }
 
     /// <summary>Whether he's where he hauls from, <paramref name="spot"/>: on it; or, at the lip of a step
@@ -509,12 +534,10 @@ public sealed class Sherpa : IRule
 
     /// <summary>A hazard going over him: out from under its stretch to its nearer end, or, short of it,
     /// standing where he is.</summary>
-    private Plan? Retreat(double along)
+    private Plan? Retreat(double along) => GoingOver(along) is { } stretch ? Retreat(along, stretch) : null;
+
+    private Plan Retreat(double along, HazardZone stretch)
     {
-        if (GoingOver(along) is not { } stretch)
-        {
-            return null;
-        }
         if (along < stretch.From || along > stretch.To)
         {
             return new Plan(null, false, SherpaDoing.Retreating, null);
