@@ -1,6 +1,8 @@
 using System;
 using Everest.Core.Climb;
 using Everest.Core.Climbers;
+using Everest.Core.Kit;
+using Everest.Physics;
 
 namespace Everest.Core.Ropework;
 
@@ -16,6 +18,9 @@ public static class FallEyes
 {
     /// <summary>How far the eyes are kept off the ground, in metres.</summary>
     public const double OffTheGround = 0.15;
+
+    /// <summary>How close to a rail's centre the returning eyes can follow the head up, in metres.</summary>
+    private const double RailReach = 0.1;
 
     /// <summary>How much of a head's tip the neck bends at its base (today's <c>NECK_BENDS</c>).</summary>
     private const double NeckBends = 0.5;
@@ -37,6 +42,40 @@ public static class FallEyes
         ground.Around(middle);
         var depth = ground.Depth(eyes, out var outward);
         return depth < OffTheGround ? eyes + outward * (OffTheGround - depth) : eyes;
+    }
+
+    /// <summary>Coming back over a horizontal ladder, the head can be clear while the eyes
+    /// on the posed neck still look through a rail. Bring them up only as far as its top,
+    /// easing in with the head's rise and out with the distance from the rail.</summary>
+    internal static V3 OverRail(V3 eyes, V3 head, double pitch, ClimberView view, RouteKit kit)
+    {
+        if (view is not { Falling: true, Hanging: true, Moving: true, Hauled: false, First: { } line } || pitch <= 0)
+        {
+            return eyes;
+        }
+        // Only a short crossing on the jumar's own line, never a wall or a long span.
+        foreach (var ladder in kit.Ladders)
+        {
+            if (ladder.Id != line || ladder.Condition != LadderCondition.Whole || ladder.Start.Y != ladder.End.Y ||
+                ladder.Length > 2 * RouteKit.Section)
+            {
+                continue;
+            }
+            var off = eyes - ladder.Start;
+            var along = off.Dot(ladder.Laid.Az);
+            if (along < 0 || along > ladder.Length || Math.Abs(off.Y) >= RouteKit.Rail)
+            {
+                return eyes;
+            }
+            var across = Math.Abs(off.Dot(ladder.Right)) - RouteKit.Width / 2;
+            var distance = Math.Sqrt(across * across + off.Y * off.Y);
+            var top = ladder.Start.Y + RouteKit.Rail;
+            // Limit the lift to the upward part of the face's reach. Keep the look itself.
+            var lift = Math.Min(top - eyes.Y, head.Y - top);
+            lift = Math.Min(lift, ClimberRig.EyesForward * Math.Sin(pitch));
+            return eyes + V3.Up * Math.Max(0, Math.Min(lift, RailReach - distance));
+        }
+        return eyes;
     }
 
     /// <summary>
