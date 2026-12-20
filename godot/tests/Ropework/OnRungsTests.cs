@@ -1,4 +1,5 @@
 using Everest.Core.Climbers;
+using Everest.Core.Kit;
 using Everest.Core.Ropework;
 using Xunit;
 
@@ -14,6 +15,82 @@ public class OnRungsTests
 
     /// <summary>The ladder 30 cm ahead of the figure's feet (it faces −z), straight up.</summary>
     private static V3 Rung(double up) => new(0, up, -0.3);
+
+    // Seed 1, facing slightly across the block ladder. The bar is level in the world,
+    // not parallel to the shoulders. Its height here is relative to the player's feet.
+    private static (FigureFrame Frame, Pair<V3?> Hands) Block(double height, int? rope = null)
+    {
+        var pose = new FigurePose();
+        pose.Place(0.055815, 0, 0.253934, 0.21643);
+        var middle = new V3(0, height, 0.055);
+        var half = new V3(0.18, 0, 0);
+        var bar = new KitBar(middle + half, middle - half, RouteKit.Rung);
+        var target = pose.Root.Inverse().Point(middle);
+        var hands = new Pair<V3?>(target - half, target + half);
+        if (rope is { } held)
+        {
+            hands = hands.With(held, null);
+        }
+        var stance = ClimberRig.RestStance with { Hips = new V3(0, 0.93, 0.06), Lean = 0.16, Pace = 1 };
+        var frame = new FigureFrame(FigureOf.Own, "player", 1.0 / 30, GaitMode.Upright, pose, stance, new(1, 1));
+        pose.Pose(stance, frame.Seconds, grips: frame.Grips);
+        var neck = pose.Rig.Places[ClimberRig.Neck];
+        OnRungs.Dismount(frame, bar, ref hands);
+        Assert.Equal(neck, pose.Rig.Places[ClimberRig.Neck]);
+        Assert.Equal(stance.Ankles, frame.Stance.Ankles);
+        return (frame, hands);
+    }
+
+    [Theory]
+    [InlineData(0.810)]
+    [InlineData(0.777)]
+    public void BothFreeFistsCloseOnTheFiniteLastBar(double height)
+    {
+        var (frame, hands) = Block(height);
+        for (var side = 0; side < 2; side++)
+        {
+            var centre = frame.Pose.Root.Point(frame.Pose.Fist(side));
+            Assert.NotNull(hands[side]);
+            Assert.Equal(1, frame.Grips[side]);
+            Assert.InRange(centre.X * (side == 0 ? -1 : 1), 0.06, 0.12);
+            Assert.InRange(Math.Abs(centre.Y - height), 0, 0.002);
+            Assert.InRange(Math.Abs(centre.Z - 0.055), 0, 0.002);
+        }
+    }
+
+    [Fact]
+    public void TheBarFallsOutOfReachOnceAndTheHandsStayOpen()
+    {
+        var (previous, _) = Block(0.777);
+        for (var height = 0.761; height > 0.05; height -= 0.016)
+        {
+            var (frame, hands) = Block(height);
+            for (var side = 0; side < 2; side++)
+            {
+                Assert.Null(hands[side]);
+                Assert.True(frame.Grips[side] < OwnHands.ClosedFrom);
+                Assert.True(frame.Grips[side] <= previous.Grips[side]);
+                var wrist = frame.Pose.HandFrame(side).Origin;
+                Assert.True(wrist.DistanceTo(previous.Pose.HandFrame(side).Origin) < 0.08);
+            }
+            previous = frame;
+        }
+        Assert.Equal(default, previous.Grips);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AHandOnTheRopeKeepsItsWristAndGrip(int side)
+    {
+        foreach (var height in new[] { 0.81, 0.74, 0.067 })
+        {
+            var (frame, hands) = Block(height, side);
+            Assert.Null(hands[side]);
+            Assert.Equal(ClimberRig.RestStance.Wrists[side], frame.Stance.Wrists[side]);
+            Assert.Equal(1, frame.Grips[side]);
+        }
+    }
 
     [Fact]
     public void EachFistClosesRoundTheRungItHolds()

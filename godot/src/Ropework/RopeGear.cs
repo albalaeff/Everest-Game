@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Everest.Climbers;
 using Everest.Climbing;
 using Everest.Core.Climbers;
@@ -37,6 +38,13 @@ internal sealed partial class RopeGear : Node3D
     /// <summary>Up a ladder against a wall, each hand on its rung for the fist to close round it
     /// once posed: none for a hand the rope work has, or off a ladder.</summary>
     private Pair<V3?> _onRungs;
+    /// <summary>The player's last hold on the block ladder, then only the wrist
+    /// displacement for the upright-to-walk blend.</summary>
+    private KitBar? _lastRung;
+    private (Stance Stance, Pair<double> Grips)? _beforeRelease;
+    private Pair<Hold> _raised;
+    private Pair<V3> _wristOffset;
+    private double _ontoBank = OnRoute.Changing;
     private ClimberView? _view;
     private int _way = 1;
     private bool _drawn;
@@ -92,9 +100,25 @@ internal sealed partial class RopeGear : Node3D
     /// once the level is laid.</summary>
     public void Posing(FigureFrame frame, Climb climb, bool running, IFallGround? fallGround)
     {
+        // The fall solver starts from the previous skeleton. Keep the drawn release
+        // out of that starting pose and out of the next frame's rope work.
+        if (_beforeRelease is { } before)
+        {
+            frame.Pose.Again(before.Stance, before.Grips);
+            _beforeRelease = null;
+        }
+        _lastRung = null;
         var physics = climb.Physics;
         var view = running && frame.Climber is { } id ? physics.Climber(id) : Racked(physics.Climber(climb.Player));
         _view = view;
+        var dismount = frame.Who == FigureOf.Own && running && climb.Assisted && !_fall.Down &&
+            !view.Falling && !view.Dead && !view.Down && !view.Hanging && !view.Lowering &&
+            !view.Hauled && view.CarriedBy is null && !view.OnIce && climb.Passing?.Body is null &&
+            view.Walking is not (Simulation.Direction.Down or Simulation.Direction.DownLeft or Simulation.Direction.DownRight);
+        if (!dismount || frame.Mode != GaitMode.Ground || view.Ladder is not (null or "block"))
+        {
+            _ontoBank = OnRoute.Changing;
+        }
         _climb = climb;
         _ground = fallGround;
         // Through a tent's door the body crawls: its rope work is put away, as in a tent.
@@ -172,6 +196,14 @@ internal sealed partial class RopeGear : Node3D
             _onRungs = new Pair<V3?>(
                 hands.Holds.Left is null ? holds.Hands.Left : null,
                 hands.Holds.Right is null ? holds.Hands.Right : null);
+            // Only the last rung is shared by both stationary hand cycles.
+            if (dismount && _onRungs != default && view.Ladder == "block" &&
+                holds.Limbs.LeftHand == holds.Limbs.RightHand && holds.Limbs.LeftHand.Moving == 0 &&
+                _kit?.Ladders.FirstOrDefault(ladder => ladder.Id == view.Ladder) is { Condition: LadderCondition.Whole } block)
+            {
+                _lastRung = block.Bars[^1];
+                _raised = frame.Stance.Wrists;
+            }
             stance = OnRungs.On(stance, holds, _onRungs);
             if (pemba)
             {
@@ -245,7 +277,38 @@ internal sealed partial class RopeGear : Node3D
                 ? FallEyes.OverRail(eyes, _fall.Body.Point(FallingBody.At.Head), look.Pitch, _view, kit)
                 : eyes;
         }
+        Dismount(frame);
         _drawn = true;
+    }
+
+    /// <summary>After the rope has taken its hands, release only the remaining rung grips.</summary>
+    private void Dismount(FigureFrame frame)
+    {
+        if (_lastRung is { } bar)
+        {
+            _beforeRelease = (frame.Stance, frame.Grips);
+            OnRungs.Dismount(frame, bar, ref _onRungs);
+            if (frame.Grips == default)
+            {
+                // OnRoute blends from the raised gait wrists. Replace only their
+                // contribution to that blend with the position after letting go.
+                var wrists = frame.Stance.Wrists;
+                _wristOffset = new(wrists.Left.At - _raised.Left.At, wrists.Right.At - _raised.Right.At);
+                _ontoBank = 0;
+            }
+        }
+        else if (_ontoBank < OnRoute.Changing)
+        {
+            _ontoBank += frame.Seconds;
+            if (_ontoBank < OnRoute.Changing && Hands.Holds == default && frame.Grips == default)
+            {
+                _beforeRelease = (frame.Stance, frame.Grips);
+                var t = _ontoBank / OnRoute.Changing;
+                Hold Hand(int side) => frame.Stance.Wrists[side].At + _wristOffset[side] * (1 - t * t * (3 - 2 * t));
+                frame.Stance = frame.Stance with { Wrists = new(Hand(0), Hand(1)) };
+                frame.Pose.Again(frame.Stance, frame.Grips);
+            }
+        }
     }
 
     /// <summary>The hands and feet of a climber up a ladder against a wall on its rungs, in the
