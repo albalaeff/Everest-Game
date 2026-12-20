@@ -99,6 +99,34 @@ public class CoachCardTests
     }
 
     [Theory]
+    [InlineData("en", "A gust could knock you off balance.")]
+    [InlineData("ru", "От порыва ветра можно потерять равновесие.")]
+    public void Gust_only_drops_the_stop_instruction_while_the_body_climbs_ice(string code, string alert)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        string Words(bool assisted, bool onIce)
+        {
+            var (own, name) = CoachCard.WordsOf(CoachTip.Gust, assisted, onIce);
+            return (own ? hud : said).Say(name);
+        }
+
+        // On high-pitch the same warning stays up as the climber steps over the lip.
+        Assert.Equal(alert, Words(assisted: true, onIce: true));
+        Assert.Equal(said.Say("gust.pc"), Words(assisted: true, onIce: false));
+        Assert.Equal(said.Say("gust.pc"), Words(assisted: false, onIce: true));
+        Assert.Equal(said.Say("gust.pc"), Words(assisted: false, onIce: false));
+    }
+
+    [Fact]
+    public void Gust_remains_an_assisted_warning_below_serac_crack_and_above_haul()
+    {
+        Assert.True(Coach.IsWarning(CoachTip.Gust));
+        Assert.DoesNotContain(CoachTip.Gust, Coach.BodyDoes);
+        Assert.Equal([CoachTip.SeracCrack, CoachTip.Gust, CoachTip.Haul],
+            Coach.Order.Where(tip => tip is CoachTip.SeracCrack or CoachTip.Gust or CoachTip.Haul));
+    }
+
+    [Theory]
     [InlineData("en", "Step left with {A}")]
     [InlineData("ru", "Нажми {A} и шагни влево")]
     public void Guides_the_manual_climber_back_onto_the_trail_before_the_first_ladder_rope(string code, string step)
