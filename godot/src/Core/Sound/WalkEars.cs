@@ -220,12 +220,14 @@ public sealed class WalkEars
                 _steps.Add((step.Distance, Ground(_route.At(step.Distance).Along), step.Left, new Spot(step.X, step.Y, step.Z)));
             }
         }
-        foreach (var stride in (ReadOnlySpan<double>)[AcrossStride, UprightStride, IceStride])
+        ReadOnlySpan<double> strides = [AcrossStride, UprightStride, IceStride];
+        const int ladderStrides = 2;
+        if (!rungs)
         {
-            if (!rungs && stride != IceStride)
-            {
-                continue;
-            }
+            strides = strides[ladderStrides..];
+        }
+        foreach (var stride in strides)
+        {
             for (var count = Mark(stride, low) + 1; count <= Mark(stride, high); count++)
             {
                 var distance = count * stride;
