@@ -1,0 +1,100 @@
+using Everest.Core.Climbers;
+using Everest.Core.IceTools;
+using Xunit;
+
+namespace Everest.Tests.IceTools;
+
+public class IceBraceTests
+{
+    private static readonly Lazy<OwnHands> Hands = new(() =>
+        new OwnHands(HandScan.Read(Climbers.Today.Bytes("hands/hand.glb"))));
+
+    [Theory]
+    [InlineData(0, 0.085)]
+    [InlineData(1, -0.085)]
+    [InlineData(0, -0.27)]
+    [InlineData(1, 0.27)]
+    public void EmptyGloveFindsFaceAndLeavesItBelowTheLip(int free, double turn)
+    {
+        var brace = new IceBrace(Hands.Value);
+        var pose = new FigurePose();
+        var gait = new ClimberGait();
+        var held = new Hold(new V3(free == 0 ? 0.22 : -0.22, 1.48, -0.08));
+        var last = V3.Zero;
+        for (var i = 0; i < 145; i++)
+        {
+            var height = i * 0.02;
+            pose.Place(0, height, OnRoute.OffTheWall, turn);
+            var stance = gait.Next(new GaitFrame(0.02, 1.0 / 30, GaitMode.Ice, _ => 0, Standing: 1));
+            stance = stance with { Wrists = stance.Wrists.With(1 - free, held) };
+            var frame = new FigureFrame(FigureOf.Own, "own", 1.0 / 30, GaitMode.Ice, pose, stance, new(1, 1));
+            brace.Reach(frame, free, 3, 0);
+            pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
+            var eyes = pose.FirstPersonEyes(0, -0.12);
+            var toolHand = pose.HandFrame(1 - free);
+            brace.Touch(frame);
+            Assert.Equal(eyes, pose.FirstPersonEyes(0, -0.12));
+            Assert.Equal(toolHand, pose.HandFrame(1 - free));
+            Assert.Equal(held, frame.Stance.Wrists[1 - free]);
+            Assert.Equal(1d, frame.Grips[1 - free]);
+            Assert.True(frame.Grips[free] < OwnHands.ClosedFrom);
+            var wrist = pose.HandFrame(free).Origin;
+            if (i > 10)
+            {
+                Assert.InRange(wrist.DistanceTo(last), 0, 0.065);
+                if (height < 1.45)
+                {
+                    var glove = Hands.Value.Open[free];
+                    var world = pose.Root * pose.HandFrame(free) * glove.Fit;
+                    var points = glove.Glove[Geometry.Position];
+                    var gap = Enumerable.Range(0, points.Count).Min(j => world.Point(points.Vector(j)).Z);
+                    Assert.InRange(gap, -0.003, 0.003);
+                }
+                if (height > 2)
+                {
+                    Assert.True(wrist.Y < 1.1);
+                }
+            }
+            last = wrist;
+        }
+    }
+
+    [Fact]
+    public void LaterHoldTakesPriorityAndInterruptionClearsTheBrace()
+    {
+        var brace = new IceBrace(Hands.Value);
+        var pose = new FigurePose();
+        pose.Place(0, 0, OnRoute.OffTheWall, 0);
+        var frame = new FigureFrame(FigureOf.Own, "own", 0.04, GaitMode.Ice, pose, ClimberRig.RestStance, new(1, 1));
+        brace.Reach(frame, 0, 3, 0);
+        var rope = new Hold(new V3(-0.2, 1.3, -0.1));
+        frame.Stance = frame.Stance with { Wrists = frame.Stance.Wrists.With(0, rope) };
+        pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);
+        var hand = pose.HandFrame(0);
+        brace.Touch(frame);
+        Assert.Equal(rope, frame.Stance.Wrists[0]);
+        Assert.Equal(hand, pose.HandFrame(0));
+        brace.Leave(frame, false);
+        Assert.False(brace.Active);
+    }
+
+    [Fact]
+    public void TopOutReturnsToWalkingWithoutRaisingAnEmptyFist()
+    {
+        var brace = new IceBrace(Hands.Value);
+        var pose = new FigurePose();
+        var high = new Hold(new V3(0.24, 1.62, -0.3));
+        var ground = ClimberRig.RestStance;
+        var frame = new FigureFrame(FigureOf.Own, "own", 0.04, GaitMode.Ice, pose, ground, new(1, 1));
+        brace.Reach(frame, 1, 0.2, 0);
+        frame.Mode = GaitMode.Ground;
+        frame.Stance = ground with { Wrists = ground.Wrists.With(1, high) };
+        brace.Leave(frame, true);
+        Assert.Equal(0.95, frame.Stance.Wrists[1].At.Y);
+        Assert.Equal(0d, frame.Grips[1]);
+        frame.Stance = ground;
+        brace.Leave(frame, true);
+        Assert.False(brace.Active);
+        Assert.Equal(ground, frame.Stance);
+    }
+}

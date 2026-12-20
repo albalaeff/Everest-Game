@@ -6,6 +6,7 @@ using Everest.Agents;
 using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Climbers;
+using Everest.Core.IceTools;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -102,6 +103,7 @@ public sealed partial class Climbers : Node3D
     private double _playerPace;
     private double _pembaPace;
     private readonly PembaMotion _pembaMotion = new();
+    private IceBrace _brace = null!;
     private double _ownTurn;
     private Vector3 _eyesOff;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
@@ -200,6 +202,7 @@ public sealed partial class Climbers : Node3D
         _gloves = new OwnGloves { Name = "Gloves" };
         _own.AddChild(_gloves);
         _gloves.Build(_kit, hands);
+        _brace = new IceBrace(hands);
         foreach (var part in _own.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
         {
             ((MeshInstance3D)part).Layers = OwnLayer;
@@ -389,6 +392,27 @@ public sealed partial class Climbers : Node3D
         }
         var gaze = new Gaze(Wrap(lookYaw - heading), lookPitch);
         var frame = new FigureFrame(FigureOf.Own, running?.Player, seconds, _ownPath.Mode, pose, stance, grips);
+        if (frame.Mode == GaitMode.Ice || _brace.Active)
+        {
+            // Before the rope and tool hooks, so either can take the hand as usual.
+            var view = running?.Physics.Climber(running.Player);
+            var upright = !walker.Still && through is null && view is
+            {
+                Ladder: null, Falling: false, Down: false, Dead: false, Hanging: false, Lowering: false, Sheltered: false,
+                Walking: not (Simulation.Direction.Down or Simulation.Direction.DownLeft or Simulation.Direction.DownRight),
+            };
+            if (upright && running is not null && frame.Mode == GaitMode.Ice && pose.Root.Az.Z > 0.5 &&
+                view is { OnIce: true, Gear.Tools: 1, PickHands.Count: 1 } &&
+                running.Physics.Face(running.Physics.Along(running.Player)) is { } face && face.Top > face.Foot)
+            {
+                var lip = running.Physics.Terrain.Point(face.Top);
+                _brace.Reach(frame, view.PickHands[0] == Simulation.Hand.Right ? 0 : 1, lip.Y, -lip.X);
+            }
+            else
+            {
+                _brace.Leave(frame, upright && view is { OnIce: false });
+            }
+        }
         FigureHooks.Posing(_hooks, frame);
         // The head turned from the body as far as the look is, less what a hook turned the body.
         var headYaw = Math.Clamp(Wrap(gaze.Yaw - frame.Turn), -1.1, 1.1);
@@ -398,6 +422,7 @@ public sealed partial class Climbers : Node3D
         pose.Pose(stance, seconds, grips: grips, look: frame.Look ?? new Gaze(headYaw, headPitch));
         if (!walker.Still)
         {
+            _brace.Touch(frame);
             // Before the eyes: a hook may pose the figure again (its hands on a ladder's rungs).
             FigureHooks.Posed(_hooks, frame);
         }
