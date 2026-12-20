@@ -22,6 +22,7 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
     private static readonly string[] Worn = ["ice-axe", "crampons", "harness", "helmet", "headlamp"];
 
     private PackItem? _chosen = PackItem.Jumar;
+    private bool _saveFailed;
     private Label? _weight;
     private Label? _total;
     private Gauge? _meter;
@@ -109,6 +110,17 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
         Departure(actions).FocusEntered += ShowDeparture;
     }
 
+    internal void SaveFailed()
+    {
+        Choose("set-off");
+        // A repeated failure already has the same message and settled panel height.
+        if (!_saveFailed)
+        {
+            _saveFailed = true;
+            Tell();
+        }
+    }
+
     private void ShowDeparture()
     {
         _chosen = null;
@@ -117,6 +129,12 @@ public sealed partial class BaseCampPackScreen : BaseCampScreen
 
     protected override void Say(VBoxContainer plate)
     {
+        if (_saveFailed)
+        {
+            var message = Wrapped(Words.Screens.Say("save-failed"), BaseCampTheme.GuideWords);
+            message.AddThemeColorOverride("font_color", Palette.Rope.Paint());
+            plate.AddChild(message);
+        }
         if (_chosen is PackItem item)
         {
             Describe(plate, item);
