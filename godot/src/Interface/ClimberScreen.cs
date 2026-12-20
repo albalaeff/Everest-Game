@@ -36,12 +36,22 @@ public sealed partial class ClimberScreen : BaseCampScreen
 
     protected override string Title => Words.Climber.Say("title");
 
-    public override IEnumerable<(Hint Hint, string Words)> Hints() =>
-    [
-        (Hint.Change, Words.Screens.Say("change")),
-        (Hint.Select, Words.Screens.Say("select")),
-        (Hint.Back, Words.Screens.Say("back")),
-    ];
+    public override IEnumerable<(Hint Hint, string Words)> Hints()
+    {
+        var screens = Words.Screens;
+        if (GetViewport().GuiGetFocusOwner() is ToggleRow row)
+        {
+            var down = row.Key == "illness" ? "↓ ↓" : "↓";
+            yield return (Hint.Change, screens.Say("browse-answers"));
+            yield return (Hint.Select, screens.Say("toggle-answer", ("down", down)));
+        }
+        else
+        {
+            yield return (Hint.Change, screens.Say("change"));
+            yield return (Hint.Select, screens.Say("select"));
+        }
+        yield return (Hint.Back, screens.Say("back"));
+    }
 
     protected override void Fill()
     {
@@ -183,6 +193,8 @@ public sealed partial class ClimberScreen : BaseCampScreen
                 break;
             case ToggleRow ticks:
                 ticks.Changed += Tell;
+                ticks.FocusEntered += Host.Hint;
+                ticks.FocusExited += Host.Hint;
                 break;
         }
         return line;
