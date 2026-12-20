@@ -172,7 +172,7 @@ public abstract partial class Sheet : Control
 
     /// <summary>The keys along the foot, a row filled as far as the sheet's width allows before the
     /// next is begun (the pack's four at a camp in Russian take two).</summary>
-    private void TellHints()
+    protected void TellHints()
     {
         foreach (var row in _hints.GetChildren())
         {
