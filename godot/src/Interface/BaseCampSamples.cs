@@ -7,10 +7,8 @@ using Everest.Simulation;
 namespace Everest.Interface;
 
 /// <summary>
-/// What Base Camp's screens show in their pictures (#489, `EVEREST_SCREENS` open=climber, base-pack or
-/// gear-check): the real questions, guide, pack and checks from the core, with answers changed from
-/// the typical client's to show every part (an older climber who trains less, has had altitude
-/// sickness and has asthma), a fuller pack, and the headlamp checked, not the last climb's.
+/// The climber and pack samples for EVEREST_SCREENS open=climber or base-pack (#489).
+/// They show an older climber with a fuller pack, independent of the last climb.
 /// </summary>
 internal static class BaseCampSamples
 {
@@ -35,11 +33,5 @@ internal static class BaseCampSamples
         flow.Pack.Set(PackItem.Food, 4);
         flow.Pack.Set(PackItem.IceTool, 1);
         screens.Push(new BaseCampPackScreen(flow));
-        if (open == "base-pack")
-        {
-            return;
-        }
-        flow.Check("lamp");
-        screens.Push(new GearCheckScreen(flow));
     }
 }
