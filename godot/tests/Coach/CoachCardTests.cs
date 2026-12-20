@@ -72,6 +72,32 @@ public class CoachCardTests
         Assert.Contains(gamepad, card.Words);
     }
 
+    [Theory]
+    [InlineData("en", "Danger of falling ice.")]
+    [InlineData("ru", "Опасность падения льда.")]
+    public void Warns_without_asking_for_a_turn_only_while_the_body_climbs_the_ice(string code, string alert)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        var world = new FakeWorld { Going = HazardKind.Serac, Assisted = true, View = Made.Walking(86) };
+        var coach = Showing(world);
+        CardView Card() => CoachCard.Of(coach, world, said, hud)!;
+
+        var ground = Card();
+        Assert.Equal(CoachTip.SeracCrack, ground.Tip);
+        Assert.Equal(said.Say("serac-crack.pc"), ground.Words);
+        world.View = world.View with { OnIce = true };
+        var ice = Card();
+        Assert.Equal((ground.Tip, true, ground.Topic, "serac", alert), (ice.Tip, ice.Warning, ice.Topic, ice.Glyph, ice.Words));
+        Assert.Empty(ice.Steps);
+
+        world.Assisted = false;
+        Assert.Equal(ground.Words, Card().Words);
+        world.View = world.View with { OnIce = false };
+        Assert.Equal(ground.Words, Card().Words);
+        world.Assisted = true;
+        Assert.Equal(ground.Words, Card().Words);
+    }
+
     [Fact]
     public void Lists_under_the_clip_the_carabiner_and_the_jumar_ticked_as_each_goes_on()
     {

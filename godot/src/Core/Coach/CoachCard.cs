@@ -121,7 +121,10 @@ public static class CoachCard
         }
         var view = world.Player();
         var (topic, glyph) = Topic(tip);
-        var (own, name) = WordsOf(tip, world.Assisted);
+        // Footwork defers a stop or reversal while the body is climbing the ice.
+        var (own, name) = tip == CoachTip.SeracCrack && world.Assisted && view.OnIce
+            ? (true, "coach.say.serac-crack-assisted-ice")
+            : WordsOf(tip, world.Assisted);
         IReadOnlyList<CardStep> steps = [];
         if (coach.Changeover is { } change)
         {
