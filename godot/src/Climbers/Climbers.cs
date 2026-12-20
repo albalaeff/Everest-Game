@@ -7,6 +7,7 @@ using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Climbers;
 using Everest.Core.IceTools;
+using Everest.Core.Ropework;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -218,6 +219,7 @@ public sealed partial class Climbers : Node3D
     {
         var holds = false;
         var recover = false;
+        var fallen = false;
         var side = 0.0;
         var onLine = false;
         if (_climb is { Running: true, Sherpa: { } sherpa } climb)
@@ -226,6 +228,7 @@ public sealed partial class Climbers : Node3D
             var view = climb.Physics.Climber(sherpa);
             side = SherpaSide(climb);
             onLine = view.Ladder is not null || view.Falling || view.Hanging || view.OnIce || view.Lowering;
+            fallen = ClimberFall.Fallen(view);
             recover = view.Falling || view.Down || view.Hanging || view.Hauled || view.CarriedBy is not null;
             if (climb.Rules.Sherpa.View is { Doing: SherpaDoing.Holding, Ladder: { } ladder })
             {
@@ -265,6 +268,19 @@ public sealed partial class Climbers : Node3D
         var reset = _pembaPath.Jumped || recover || _climb is not { Running: true };
         turn = _pembaMotion.Turn(turn, back, holds && _hold.Way > 0, seconds, reset);
         var (root, stance) = _pembaPath.Pose(pace, turn, settled, seconds);
+        var walking = !reset && !_pembaPath.Off && _pembaPath.Mode == GaitMode.Ground;
+        var steppingAside = walking && share > 0 && _hold.Way > 0;
+        var beforeStep = steppingAside ? stance : null;
+        if (steppingAside)
+        {
+            // How far along the trail the step aside goes, before the hold blend.
+            var stride = (_hold.At - _leading.Distance) / Math.Max(1 - share, 1e-6);
+            stance = _pembaMotion.StepAside(stance, turn, _holding, HoldAside, Math.Clamp(stride, -HoldBack, HoldBack));
+        }
+        else if (walking && share == 0)
+        {
+            stance = PembaMotion.Settle(stance, _pembaSteps, _leading.Distance, turn, settled);
+        }
         var grips = Grips(_pembaPath.Mode);
         var look = _leading.Look;
         stance = _pembaMotion.LeaveRungs(stance, pose.Rig, leaving, seconds, reset || _pembaPath.Mode != GaitMode.Ground);
@@ -273,6 +289,14 @@ public sealed partial class Climbers : Node3D
             // A step to the side of the line, out of the player's way, the line in his hands, and his
             // eyes on them coming across, or up to him.
             root = root with { Origin = root.Origin + _pembaSteps.Root(_leading.Distance).Ax * (HoldAside * share) };
+            if (steppingAside && share < 1)
+            {
+                _level ??= GetNodeOrNull<Level>("../Level");
+                if (_level?.Icefall is { } level)
+                {
+                    stance = PembaMotion.ClearStep(stance, root, _holding, level.Ground.Drawn);
+                }
+            }
             stance = stance with
             {
                 Wrists = new Pair<Hold>(
@@ -284,9 +308,11 @@ public sealed partial class Climbers : Node3D
             look = new Gaze(look.Yaw + (watch.Yaw - look.Yaw) * share, look.Pitch + (watch.Pitch - look.Pitch) * share);
         }
         look = _pembaMotion.Look(look, seconds, reset);
+        _pembaMotion.BeforeFall(pose, fallen, _pembaPath.Jumped || !fallen && !walking);
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
         var frame = new FigureFrame(FigureOf.Pemba, _climb is { Running: true } ? _climb.Sherpa : null, seconds, _pembaPath.Mode, pose, stance, grips);
         FigureHooks.Posing(_hooks, frame);
+        _pembaMotion.AfterStep(frame, stance, beforeStep);
         pose.Pose(frame.Stance, seconds, grips: frame.Grips, look: frame.Look ?? look);
         FigureHooks.Posed(_hooks, frame);
         _pemba.Draw();
