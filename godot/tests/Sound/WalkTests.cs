@@ -152,6 +152,92 @@ public class WalkEarsTests
     }
 
     [Fact]
+    public void ThePlayerClimbingTheBlockDoesNotRingTheNextLadderWhilePembaHoldsTheLine()
+    {
+        var heard = new FakeListener();
+        var ears = new WalkEars(Icefall, heard, 7);
+        // Pemba at the top of the block. Seven metres ahead of the player is the first crevasse.
+        foreach (var player in new[] { 33.85, 34.5, 35.5, 36.5 })
+        {
+            ears.Hear(1.0 / 30, player, 3, Eyes(player), Right(player), [], new(Icefall.DistanceAt(36), null, 0));
+        }
+
+        var demo = Walk(33.85, 36.5, 3).Steps;
+        Assert.Equal(5, demo.Count(step => !step.Own && step.Footing == Footing.Rung));
+        Assert.Equal(demo.Count(step => step.Own && step.Footing == Footing.Rung),
+            heard.Steps.Count(step => step.Own && step.Footing == Footing.Rung));
+        Assert.DoesNotContain(heard.Steps, step => !step.Own);
+    }
+
+    [Theory]
+    [InlineData("block", 33, 36, 10)]
+    [InlineData("first-crevasse", 39.5, 64.5, 5)]
+    [InlineData("popcorn-crevasse", 92.5, 124.625, 8)]
+    public void ThePlayerCanWaitThroughPembasWholeCrossing(string ladder, double start, double end, int count)
+    {
+        var heard = new FakeListener();
+        var ears = new WalkEars(Icefall, heard, 7);
+        var from = Icefall.DistanceAt(start);
+        var to = Icefall.DistanceAt(end);
+        var player = from - 3;
+        void Frame(double distance, string? support) =>
+            ears.Hear(1.0 / 30, player, 3, Eyes(player), Right(player), [], new(distance, support, 0.9));
+
+        Frame(from, null);
+        for (var distance = from + 0.07; distance < to; distance += 0.07)
+        {
+            Frame(distance, ladder);
+            Frame(distance, ladder);
+        }
+        Frame(to, null);
+        Frame(to + 0.4, null);
+
+        Assert.Equal(count, heard.Steps.Count);
+        Assert.All(heard.Steps, step =>
+        {
+            Assert.Equal((Footing.Rung, false, 0.9, 0.0), (step.Footing, step.Own, step.Pace, step.Sink));
+            Assert.InRange(step.Distance, 1, 8);
+        });
+    }
+
+    [Fact]
+    public void ResumingOnALadderAndTurningOnAMarkDoNotReplayTheLanding()
+    {
+        var heard = new FakeListener();
+        var ears = new WalkEars(Icefall, heard, 7);
+        void Frame(double distance) =>
+            ears.Hear(1.0 / 30, 38, 3, Eyes(38), Right(38), [], new(distance, "first-crevasse", 1));
+
+        var mark = 75 * WalkEars.AcrossStride;
+        Frame(mark - 0.1);
+        Frame(mark);
+        Frame(mark);
+        Frame(mark - 0.1);
+        var step = Assert.Single(heard.Steps);
+        Frame(mark - 2 * WalkEars.AcrossStride);
+        Assert.Equal(3, heard.Steps.Count);
+        Frame(mark);
+        Assert.Equal(5, heard.Steps.Count);
+        Assert.Equal(step, heard.Steps[^1]);
+        Assert.Equal(heard.Steps[1], heard.Steps[3]);
+    }
+
+    [Fact]
+    public void NoRungsForMissingSupportAJumpOrTheFirstFrameBack()
+    {
+        var heard = new FakeListener();
+        var ears = new WalkEars(Icefall, heard, 7);
+        void Frame(PembaFooting? pemba) => ears.Hear(1.0 / 30, 38, 3, Eyes(38), Right(38), [], pemba);
+
+        Frame(new(40.8, "first-crevasse", 1));
+        Frame(null);
+        Frame(new(41.8, "first-crevasse", 1));
+        Frame(new(42.4, null, 0));
+        Frame(new(73, "popcorn-crevasse", 1));
+        Assert.Empty(heard.Steps);
+    }
+
+    [Fact]
     public void HearsTheFrontPointsKickedIntoTheIceUpAStepWithNoLadder()
     {
         var kicks = Walk(63, 69).Steps.Where(step => step.Own && step.Footing == Footing.Face).ToList();
