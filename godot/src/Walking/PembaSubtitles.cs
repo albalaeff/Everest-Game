@@ -18,6 +18,7 @@ internal sealed class PembaSubtitles(ClimbHud hud, IReadOnlyDictionary<string, o
     private SherpaVoice? _voice;
     private SherpaClimb? _world;
     private SherpaLine? _said;
+    private bool _assistedIceCrack;
 
     /// <summary>The coach's tip on the screen now, whose warnings are his cues too; none until the
     /// coach is drawn.</summary>
@@ -73,12 +74,17 @@ internal sealed class PembaSubtitles(ClimbHud hud, IReadOnlyDictionary<string, o
 
     private void Show(SherpaLine? line)
     {
-        if (ReferenceEquals(line, _said))
+        // Footwork defers turns on ice. A line can stay up as the player leaves the ice.
+        var assistedIceCrack = line?.Cue == "crack" && _climb is { ByHand: false } climb
+            && climb.Physics.Climber(climb.Player) is { OnIce: true, Hanging: false };
+        if (ReferenceEquals(line, _said) && assistedIceCrack == _assistedIceCrack)
         {
             return;
         }
         _said = line;
-        hud.Say(line is null ? null : _voice?.Name, line?.Words);
+        _assistedIceCrack = assistedIceCrack;
+        var words = assistedIceCrack ? hud.Words.Sherpa.Say("crack-assisted-ice") : line?.Words;
+        hud.Say(line is null ? null : _voice?.Name, words);
     }
 
     /// <summary>A new climb: his voice begun again on its seed, nothing up.</summary>
