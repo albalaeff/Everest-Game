@@ -98,12 +98,32 @@ public sealed class MessengerMenu
 
     /// <summary>The status line under the menu, by its text's name: the sky first, then the SOS, the
     /// weather asked for, a message leaving, the weather on its way; none with nothing to say.</summary>
-    public static string? Status(TrackerView tracker) =>
-        !tracker.Sky ? "tracker.no-sky"
-        : tracker.Sos == SosState.Sending ? "tracker.sos-sending"
-        : tracker.Sos == SosState.Sent ? "tracker.sos-sent"
-        : tracker.Weather.Asking ? "tracker.weather-asking"
-        : tracker.Sending > 0 ? "tracker.sending"
-        : tracker.Weather.Coming ? "tracker.weather-coming"
-        : null;
+    public static string? Status(TrackerView tracker)
+    {
+        if (!tracker.Sky)
+        {
+            return "tracker.no-sky";
+        }
+        if (tracker.Sos == SosState.Sending)
+        {
+            return "tracker.sos-sending";
+        }
+        if (tracker.Sos == SosState.Sent)
+        {
+            return "tracker.sos-sent";
+        }
+        if (tracker.Weather.Asking)
+        {
+            return "tracker.weather-asking";
+        }
+        if (tracker.Sending > 0)
+        {
+            return "tracker.sending";
+        }
+        if (tracker.Weather.Coming)
+        {
+            return "tracker.weather-coming";
+        }
+        return null;
+    }
 }
