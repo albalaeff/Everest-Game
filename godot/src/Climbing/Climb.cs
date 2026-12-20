@@ -258,12 +258,21 @@ public sealed partial class Climb : Node
 
     /// <summary>Begins a new climb with the climber the player made (<paramref name="answers"/>), what
     /// they packed and their kit, kept for a climb started over: the stand-in's, or any climb before it,
-    /// given up.</summary>
-    public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, Everest.Physics.Kit kit)
+    /// given up only once the choices are saved. Returns false if they couldn't be written.</summary>
+    public bool Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, Everest.Physics.Kit kit)
     {
-        _choices = new ClimbChoices(answers, pack, kit);
-        _choices.Store(_saves);
+        var choices = new ClimbChoices(answers, pack, kit);
+        try
+        {
+            choices.Store(_saves);
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        _choices = choices;
         Restart(_choices.Make(Mountain, NewSeed()));
+        return true;
     }
 
     /// <summary>Starts the climb over from Base Camp, a new expedition with the same choices (the
