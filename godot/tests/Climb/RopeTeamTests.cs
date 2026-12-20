@@ -1,5 +1,6 @@
 using Everest.Agents;
 using Everest.Core.Climb;
+using Everest.Core.Debrief;
 using Everest.Physics;
 using Everest.Saves;
 using Everest.Simulation;
@@ -125,6 +126,31 @@ public class RopeTeamTests
 
         Assert.True(a.Team.HoldsBack(RouteWay.Up), $"Pemba {a.Physics.Along(a.Sherpa)} m on the ladder from {foot} m");
         Assert.False(a.Team.HoldsBack(RouteWay.Down));
+    }
+
+    [Fact]
+    public void PembaLeavesRoomForTheAssistedPlayerToEnterCamp1()
+    {
+        var a = new ATeam();
+        a.Icefall.Rules.Sherpa.KeepLeadInCamp = true;
+        var camp = a.Icefall.Mountain.Route.Destination;
+        var end = new ClimbEnd(camp.From);
+        var feet = new Footwork(a.Physics, Player);
+        Ending? ending = null;
+        for (var step = 0; step < 400 * SimulationClock.StepsPerSecond && ending is null; step++)
+        {
+            a.Icefall.Expedition.Advance(feet.Actions(a.Team.HoldsBack(RouteWay.Up) ? null : RouteWay.Up));
+            var player = a.Physics.Climber(Player);
+            var page = a.Icefall.Rules.Logbook.Page(Player);
+            ending = end.Frame(SimulationClock.StepSeconds, player.Dead, player.Falling, a.Physics.Along(Player), page.Evacuated is not null);
+        }
+
+        var along = a.Physics.Along(Player);
+        var pemba = a.Physics.Along(a.Sherpa);
+        Assert.True(along >= camp.From, $"Player at {along} m, Pemba at {pemba} m, Camp 1 from {camp.From} m");
+        Assert.InRange(pemba, along + RopeTeam.Spacing, camp.To);
+        Assert.NotNull(a.Icefall.Rules.Logbook.Page(Player).Arrived);
+        Assert.Equal(Ending.Arrived, ending);
     }
 
     [Fact]
