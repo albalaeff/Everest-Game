@@ -14,4 +14,5 @@ public enum Hint
     LeaveTake,
     Close,
     Leave,
+    ChooseInPack,
 }

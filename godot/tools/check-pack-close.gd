@@ -36,7 +36,7 @@ func check_hints(item: String, usable: bool):
     for label in hud.Open.find_children("*", "Label", true, false):
         if label.is_visible_in_tree() and label.theme_type_variation in ["KeyName", "Hint"]:
             actual.append(label.text)
-    var expected := ["↑", "↓", local("Choose", "Выбрать")]
+    var expected := ["↕ ↔", local("Choose", "Выбрать")]
     if usable:
         expected.append_array(["Enter", local("Use", "Использовать")])
     expected.append_array(["-", "+", local("Leave · take", "Оставить · взять"), "Esc", local("Close", "Закрыть")])
@@ -117,6 +117,10 @@ func run():
         quit(1)
         return
     check_hints("jumar", false)
+    await key_press(KEY_DOWN)
+    check_hints("oxygen", false)
+    await key_press(KEY_UP)
+    check_hints("jumar", false)
     tap(KEY_ENTER)
     for item in ["water", "food"]:
         await try_closing(item)
@@ -138,6 +142,9 @@ func reopen_while_held():
     check_hints("ice-tool", false)
     await joy(JOY_BUTTON_DPAD_RIGHT)
     check_hints("water", true)
+    await joy(JOY_BUTTON_DPAD_LEFT)
+    check_hints("ice-tool", false)
+    await joy(JOY_BUTTON_DPAD_RIGHT)
     check(focus_key() == "water", "D-pad selects water before toggle")
     var old: Control = hud.Open
     tap(KEY_I)
