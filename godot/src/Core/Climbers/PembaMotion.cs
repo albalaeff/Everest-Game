@@ -215,6 +215,16 @@ public sealed class PembaMotion
             var hip = stance.Hips + new V3(sign * ClimberGait.HipWidth, -0.04, 0);
             var axis = (hip - ankles[side]).Normalized();
             var across = new V3(sign, 0, -0.45).Rotated(back).Rotated(Quat.FromUnitVectors(V3.Up, axis));
+            if (hands.Stoop > 0.5)
+            {
+                // Deep in a crouch the raised ankle passes very close to the hip.
+                // Bend across the direction of travel so a fore-aft swing doesn't
+                // whip the knee up and down. Fade out before the leg goes horizontal.
+                var leg = (stance.Hips + HipOffset(stance, side) - ankles[side]).Normalized();
+                var lateral = leg.Cross(new V3(0, 0, sign).Rotated(back));
+                var folded = Smooth((hands.Stoop - 0.5) / 0.4) * Smooth(leg.Y / 0.15);
+                across = across.Lerp(lateral.Normalized(), folded);
+            }
             return forward.Lerp(across, outwards);
         }
         return stance with

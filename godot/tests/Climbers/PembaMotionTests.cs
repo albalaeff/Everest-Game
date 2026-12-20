@@ -67,7 +67,7 @@ public class PembaMotionTests
             var knee = root.Point(rig.Places[ClimberRig.ShinL]);
             if (i > 0)
             {
-                Assert.True(knee.DistanceTo(last) < 0.25, $"Knee moved {knee.DistanceTo(last):F3} m at {at:F3}");
+                Assert.True(knee.DistanceTo(last) < 0.13, $"Knee moved {knee.DistanceTo(last):F3} m at {at:F3}");
             }
             last = knee;
         }
