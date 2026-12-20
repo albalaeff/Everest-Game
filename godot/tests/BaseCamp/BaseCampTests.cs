@@ -2,6 +2,7 @@ using Everest.Content;
 using Everest.Core;
 using Everest.Core.BaseCamp;
 using Everest.Core.Climb;
+using Everest.Saves;
 using Everest.Simulation;
 using Xunit;
 
@@ -143,43 +144,70 @@ public class BaseCampTests
     }
 }
 
-public class BaseCampFlowTests
+public class BaseCampFlowTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"everest-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
     private static readonly KnowledgeBase Knowledge = new(KnowledgeFiles.All);
     private static readonly Mountain Mountain = new(Knowledge);
 
-    [Fact]
-    public void NothingIsCheckedUntilThePlayerTicksIt()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void ANewClimbMatchesCheckingAllThreeWithTheSamePack(int water)
     {
         var flow = new BaseCampFlow(Mountain, Knowledge);
+        flow.Pack.Set(PackItem.Water, water);
+        var choices = new ClimbChoices(flow.Climber.Answers, flow.Pack.Counts, flow.Kit);
+        var prepared = new Everest.Physics.Kit(Crampons: true, Lamp: true, Water: true);
+        var expected = Mountain.Scenario(7, choices.Answers, prepared, training: true, choices.Pack, alone: true);
 
-        Assert.Equal(new Everest.Physics.Kit(false, false, false), flow.Kit);
-        flow.Check("lamp");
-        flow.Check("water");
-        flow.Check("water");
-        Assert.Equal(new Everest.Physics.Kit(false, true, false), flow.Kit);
-        Assert.Equal(["crampons", "lamp", "water"], BaseCampFlow.Checks.Select(check => check.Check));
+        Assert.Equal(JsonState.Text(expected), JsonState.Text(choices.Make(Mountain, 7)));
+        Assert.Equal(water, choices.Pack[PackItem.Water]);
     }
 
-    [Fact]
-    public void TheClimberAndThePackOfOneClimbOpenTheNext()
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    public void OnlyTheAnswersAndPackCarryOverFromAnOlderClimb(bool crampons, bool lamp, bool water)
     {
-        var folder = Path.Combine(Path.GetTempPath(), $"everest-{Guid.NewGuid():N}");
-        var flow = new BaseCampFlow(Mountain, Knowledge, ClimbChoices.Load(folder));
+        var flow = new BaseCampFlow(Mountain, Knowledge, ClimbChoices.Load(_folder));
         flow.Climber.Step(NumberQuestion.Age, 9);
         flow.Climber.Toggle(SomeQuestion.Illness, "ams");
         flow.Pack.Set(PackItem.Food, 4);
-        flow.Check("lamp");
-        // What Set off hands the climb, which keeps it beside its save.
-        new ClimbChoices(flow.Climber.Answers, flow.Pack.Counts, flow.Kit).Store(folder);
+        var saved = new ClimbChoices(flow.Climber.Answers, flow.Pack.Counts, new Everest.Physics.Kit(crampons, lamp, water));
+        saved.Store(_folder);
+        var expedition = Expedition.Start(saved.Make(Mountain, 7), Mountain.Rules().All);
+        expedition.Advance();
+        var store = new FileStore(_folder);
+        store.Store(expedition.Save());
+        var previous = ClimbChoices.Load(_folder);
+        Assert.NotNull(previous);
 
-        var next = new BaseCampFlow(Mountain, Knowledge, ClimbChoices.Load(folder));
+        var next = new BaseCampFlow(Mountain, Knowledge, previous);
         Assert.Equal(49, next.Climber.Answers.Age);
         Assert.Equal(["ams"], next.Climber.Answers.Illness);
         Assert.Equal(4, next.Pack.Counts[PackItem.Food]);
         Assert.Equal(flow.Pack.Weight, next.Pack.Weight);
-        // The gear is checked afresh before every climb.
-        Assert.False(next.Checked("lamp"));
+        Assert.Equal(new Everest.Physics.Kit(true, true, true), next.Kit);
+        Assert.Equal(saved.Kit, previous.Kit);
+        Assert.Equal(JsonState.Text(saved.Make(Mountain, 7)), JsonState.Text(previous.Make(Mountain, 7)));
+
+        var rules = Mountain.Rules();
+        var resumed = SoloClimb.Resume(store.Load(), rules.All);
+        Assert.NotNull(resumed);
+        Assert.Equal(saved.Kit, rules.Physics.Climber(Section.Player).Kit);
+        expedition.Advance();
+        resumed.Advance();
+        Assert.Equal(JsonState.Text(expedition.Save()), JsonState.Text(resumed.Save()));
     }
 
     [Fact]
@@ -196,14 +224,22 @@ public class BaseCampFlowTests
     }
 
     [Fact]
-    public void TheGearChecksWordsAreInBothLanguages()
+    public void DepartureAndWornGearHaveWordsAndPicturesInBothLanguages()
     {
         var gear = TextFile.Parse(Repository.Text("content/gear.json"));
-        foreach (var (check, picture) in BaseCampFlow.Checks)
+        var pack = TextFile.Parse(Repository.Text("content/pack.json"));
+        var screens = TextFile.Parse(Repository.Text("content/screens.json"));
+        foreach (var language in Language.All)
         {
-            Assert.True(gear.In(Language.Russian).Has(check));
-            Assert.True(gear.In(Language.English).Has($"{check}-why"));
-            Assert.NotEmpty(Repository.Bytes($"godot/icons/{picture}.svg"));
+            Assert.True(gear.In(language).Has("set-off"));
+            Assert.True(gear.In(language).Has("model"));
+            Assert.True(screens.In(language).Has("replace-climb"));
+            Assert.True(screens.In(language).Has("save-failed"));
+            foreach (var picture in new[] { "ice-axe", "crampons", "harness", "helmet", "headlamp" })
+            {
+                Assert.True(pack.In(language).Has($"worn.{picture}"));
+                Assert.NotEmpty(Repository.Bytes($"godot/icons/{picture}.svg"));
+            }
         }
     }
 }

@@ -120,6 +120,7 @@ func loadout(save: Dictionary, choices: Dictionary) -> bool:
     return not choices.is_empty() and player(start, "packs").get("items") == choices.get("pack") and player(start, "slope-physics").get("kit") == choices.get("kit")
 
 func run():
+    var settings := FileAccess.get_file_as_string("user://settings.cfg")
     var before := read_json(SAVE)
     var old_choices := read_json(CHOICES)
     if change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
@@ -140,7 +141,10 @@ func run():
             await continue_climb(before, old_choices, climb)
         else:
             await start_climb(before, old_choices, climb)
+    check(FileAccess.get_file_as_string("user://settings.cfg") == settings, "settings unchanged")
     print("Save/Continue ", language, " ", phase, ": ", failures, " failures")
+    unload_current_scene()
+    await settle(0.2)
     quit(0 if failures == 0 else 1)
 
 func start_climb(before: Dictionary, old_choices: Dictionary, climb: Node):
@@ -164,15 +168,8 @@ func start_climb(before: Dictionary, old_choices: Dictionary, climb: Node):
     if not await click("food", MOUSE_BUTTON_WHEEL_DOWN if phase == "start" else MOUSE_BUTTON_WHEEL_UP):
         return
     check(value(line("food")) != food_before, "changed food through pack")
-    if not await click("next"):
-        return
-    await settle(0.4)
-    if not check(has_text(local("Gear check", "Проверка снаряжения")), "localized gear check"):
-        return
-    if not await click("crampons" if phase == "start" else "lamp"):
-        return
-    if not await click("water"):
-        return
+    check(line("next") == null and has_text(local("Set off", "В путь")), "depart directly from the pack")
+    check(has_text(local("Setting off replaces your saved climb.", "Выход на маршрут заменит текущее сохранение.")) == (phase == "new"), "warn only for replacement")
     check(read_json(SAVE) == before and read_json(CHOICES) == old_choices, "uncommitted choices leave previous save alone")
     if not await click("set-off"):
         return
@@ -185,7 +182,9 @@ func start_climb(before: Dictionary, old_choices: Dictionary, climb: Node):
         return
     check(initial.get("step") == 0 and initial.get("actions") == [], "committed expedition starts at step zero")
     check(loadout(initial, choices), "chosen pack and kit committed into scenario")
-    check(choices.get("kit") == {"crampons": phase == "start", "lamp": phase == "new", "water": true}, "exact gear check committed")
+    check(choices.get("kit") == {"crampons": true, "lamp": true, "water": true}, "new climb has prepared kit")
+    check(player(initial["rules"], "slope-physics").get("kit") == choices["kit"], "live kit matches committed choices")
+    check(player(initial["rules"], "body").get("water") == 0, "no initial thirst penalty")
     check(choices.get("answers", {}).get("age") == (41 if phase == "start" else 42), "changed questionnaire committed")
     check(choices.get("pack", {}).get("food") == (1 if phase == "start" else 2), "changed pack committed")
     var position = player(initial.get("rules", {}), "slope-physics").get("along")
@@ -208,6 +207,7 @@ func start_climb(before: Dictionary, old_choices: Dictionary, climb: Node):
     await advance_to_save(initial, choices, climb)
 
 func continue_climb(before: Dictionary, choices: Dictionary, climb: Node):
+    var committed := FileAccess.get_file_as_string(CHOICES)
     if not await click("climb"):
         return
     await settle(1.6)
@@ -218,6 +218,7 @@ func continue_climb(before: Dictionary, choices: Dictionary, climb: Node):
     check(food_count() == "×0", "resumed live pack shows previously consumed food")
     await key_press(KEY_I)
     await advance_to_save(before, choices, climb)
+    check(FileAccess.get_file_as_string(CHOICES) == committed, "Continue leaves saved choices byte-for-byte intact")
 
 func advance_to_save(before: Dictionary, choices: Dictionary, climb: Node):
     # Wait for the ordinary ten-second autosave, not a call to Solo.Save.

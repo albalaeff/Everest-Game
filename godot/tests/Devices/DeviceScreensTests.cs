@@ -271,6 +271,33 @@ public class DeviceScreensTests
         Assert.Null(MessengerMenu.Status(tracker with { Sky = true, Sos = SosState.None, Sending = 0, Weather = weather with { Asking = false } }));
     }
 
+    [Theory]
+    [InlineData(false, 0, false, null)]
+    [InlineData(false, 0, true, "tracker.weather-coming")]
+    [InlineData(false, 1, false, "tracker.sending")]
+    [InlineData(false, 1, true, "tracker.sending")]
+    [InlineData(true, 0, false, "tracker.weather-asking")]
+    [InlineData(true, 0, true, "tracker.weather-asking")]
+    [InlineData(true, 2, false, "tracker.weather-asking")]
+    [InlineData(true, 2, true, "tracker.weather-asking")]
+    [InlineData(false, -1, false, null)]
+    [InlineData(false, int.MinValue, true, "tracker.weather-coming")]
+    [InlineData(false, int.MaxValue, true, "tracker.sending")]
+    public void TheSkyAndSosTakePriorityOverMessagesAndWeather(bool asking, int sending, bool coming, string? ordinary)
+    {
+        var weather = new TrackerWeather(asking, coming, null);
+        var tracker = new TrackerView(false, 1, 0, null, 0, sending, SosState.None, true, weather);
+        Assert.Equal(ordinary, MessengerMenu.Status(tracker));
+        Assert.Equal(ordinary, MessengerMenu.Status(tracker with { Sos = (SosState)(-1) }));
+        Assert.Equal("tracker.sos-sending", MessengerMenu.Status(tracker with { Sos = SosState.Sending }));
+        Assert.Equal("tracker.sos-sent", MessengerMenu.Status(tracker with { Sos = SosState.Sent }));
+
+        foreach (var sos in Enum.GetValues<SosState>())
+        {
+            Assert.Equal("tracker.no-sky", MessengerMenu.Status(tracker with { Sky = false, Sos = sos }));
+        }
+    }
+
     [Fact]
     public void SegmentDigitsLightTheBarsOfEachCharacterRightAligned()
     {

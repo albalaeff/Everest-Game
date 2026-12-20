@@ -41,6 +41,8 @@ func run():
     else:
         await mouse_flow()
     print("Preclimb ", language, " ", mode, ": ", failures, " failures")
+    unload_current_scene()
+    await settle(0.2)
     quit(0 if failures == 0 else 1)
 
 func check(ok: bool, what: String) -> bool:
@@ -92,21 +94,28 @@ func answer_picture(row: Control, glyph: String) -> TextureRect:
             return picture
     return null
 
-func checked_kit_saved() -> bool:
+func prepared_kit_saved() -> bool:
     var saved = JSON.parse_string(FileAccess.get_file_as_string("user://saves/choices.json"))
     if not saved is Dictionary or not saved.get("kit") is Dictionary:
         return false
     var kit: Dictionary = saved["kit"]
     return kit.get("crampons") == true and kit.get("lamp") == true and kit.get("water") == true
 
-func gear_state(expected: String) -> bool:
-    for plate in current_scene.find_children("Said", "Control", true, false):
-        if not plate.is_visible_in_tree():
-            continue
-        for picture in plate.find_children("*", "TextureRect", true, false):
-            if picture.texture != null and picture.texture.resource_path == "res://icons/ui/" + expected + ".svg":
-                return true
-    return false
+func direct_departure() -> bool:
+    var rows := []
+    for node in current_scene.find_children("*", "Control", true, false):
+        if node.is_visible_in_tree() and node.get("Key") != null:
+            rows.append(node.get("Key"))
+    return check(rows == ["jumar", "ice-tool", "water", "food", "oxygen", "first-aid", "rescue-kit", "set-off"]
+        and has_text(local("Set off", "В путь")), "only pack choices and Set off")
+
+func departure_details():
+    check(focus_key() == "set-off" and has_text(local("Always with you", "Всегда с тобой")), "departure shows worn gear")
+    var obsolete := [local("Gear checks", "Проверено   "), local("If you skip checks", "Если пропустить проверки"),
+        local("Optional. Skipping", "По желанию. Пропущенные")]
+    var labels := current_scene.find_children("*", "Label", true, false)
+    for prefix in obsolete:
+        check(not labels.any(func(label): return label.is_visible_in_tree() and label.text.begins_with(prefix)), "no " + prefix)
 
 func hover(at: Vector2):
     var motion := InputEventMouseMotion.new()
@@ -178,21 +187,17 @@ func mouse_flow():
     await settle(0.5)
     if not check(heading(local("Your pack", "Твой рюкзак")), "mouse opens localized pack"):
         return
-    await click(line("next"))
-    await settle(0.5)
-    if not check(heading(local("Gear check", "Проверка снаряжения")), "mouse opens localized gear check"):
+    if not direct_departure():
         return
-    for key in ["crampons", "lamp", "water"]:
-        var row := line(key)
-        await hover(row.get_global_rect().get_center())
-        check(focus_key() == key and gear_state("alert"), "mouse focuses unchecked " + key)
-        for expected in ["check", "alert", "check"]:
-            await click(row)
-            check(focus_key() == key and gear_state(expected), "mouse " + key + " detail " + expected)
+    await hover(line("water").get_global_rect().get_center())
+    check(focus_key() == "water" and has_text(local("Thirst tires you faster. A drink is half a litre.",
+        "Жажда утомляет быстрее. Один глоток — пол-литра.")), "mouse shows water description")
+    await hover(line("set-off").get_global_rect().get_center())
+    departure_details()
     await click(line("set-off"))
     await settle(1.5)
     check(not paused and current_scene.get_node("Climb").Underway, "mouse set off begins climb")
-    check(checked_kit_saved(), "mouse checked kit saved in temporary profile")
+    check(prepared_kit_saved(), "mouse prepared kit saved in temporary profile")
 
 func gamepad_flow():
     await joy(JOY_BUTTON_DPAD_UP)
@@ -247,27 +252,16 @@ func gamepad_flow():
     check(heading(local("Your climber", "Ваш альпинист")) and focus_key() == "next", "B restores questionnaire focus")
     await joy(JOY_BUTTON_A)
     await settle(0.5)
-    await go_to("next")
-    await joy(JOY_BUTTON_A)
-    await settle(0.5)
-    if not check(heading(local("Gear check", "Проверка снаряжения")), "A opens localized gear check"):
+    if not direct_departure():
         return
-    for key in ["crampons", "lamp", "water"]:
-        await go_to(key)
-        check(focus_key() == key and gear_state("alert"), "gamepad focuses unchecked " + key)
-        for expected in ["check", "alert", "check"]:
-            await joy(JOY_BUTTON_A)
-            check(focus_key() == key and gear_state(expected), "A toggles " + key + " detail " + expected)
-    await joy(JOY_BUTTON_B)
-    await settle(0.5)
-    check(heading(local("Your pack", "Твой рюкзак")) and focus_key() == "next", "B restores pack focus")
+    await joy(JOY_BUTTON_DPAD_UP)
+    departure_details()
+    await joy(JOY_BUTTON_DPAD_DOWN)
+    check(focus_key() == "jumar", "D-pad wraps directly back to the first pack item")
+    await go_to("rescue-kit")
     await joy(JOY_BUTTON_A)
-    await settle(0.5)
-    for key in ["crampons", "lamp", "water"]:
-        await go_to(key)
-        check(gear_state("check"), "reopened gear preserves " + key)
-    await go_to("set-off")
+    check(paused and focus_key() == "set-off", "A on the last pack item focuses Set off")
     await joy(JOY_BUTTON_A)
     await settle(1.5)
     check(not paused and current_scene.get_node("Climb").Underway, "A set off begins climb")
-    check(checked_kit_saved(), "gamepad checked kit saved in temporary profile")
+    check(prepared_kit_saved(), "gamepad prepared kit saved in temporary profile")

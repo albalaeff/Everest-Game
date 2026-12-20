@@ -30,6 +30,18 @@ func count_of(item: String) -> String:
                 return label.text
     return ""
 
+func check_hints(item: String, usable: bool):
+    # Read the active sheet only. Its predecessor can still be sliding out.
+    var actual := []
+    for label in hud.Open.find_children("*", "Label", true, false):
+        if label.is_visible_in_tree() and label.theme_type_variation in ["KeyName", "Hint"]:
+            actual.append(label.text)
+    var expected := ["↑", "↓", local("Choose", "Выбрать")]
+    if usable:
+        expected.append_array(["Enter", local("Use", "Использовать")])
+    expected.append_array(["-", "+", local("Leave · take", "Оставить · взять"), "Esc", local("Close", "Закрыть")])
+    check(focus_key() == item and actual == expected, item + " " + count_of(item) + " hints " + str(actual))
+
 func open_pack() -> bool:
     tap(KEY_I)
     await settle(0.45)
@@ -56,6 +68,7 @@ func try_closing(item: String):
         await process_frame
     if not check(focus_key() == item, "focused " + item):
         return
+    check_hints(item, true)
     var sheet: Control = hud.Open
     var tile := root.gui_get_focus_owner()
     tap(KEY_ESCAPE)
@@ -103,6 +116,8 @@ func run():
     if not check(not paused and current_scene.get_node("Climb").Underway and start.step == 0, "fresh climb") or not await open_pack():
         quit(1)
         return
+    check_hints("jumar", false)
+    tap(KEY_ENTER)
     for item in ["water", "food"]:
         await try_closing(item)
         if not await open_pack():
@@ -120,7 +135,9 @@ func run():
 func reopen_while_held():
     # Press Enter as the pack slides out and hold it while opening the next one.
     await joy(JOY_BUTTON_DPAD_RIGHT)
+    check_hints("ice-tool", false)
     await joy(JOY_BUTTON_DPAD_RIGHT)
+    check_hints("water", true)
     check(focus_key() == "water", "D-pad selects water before toggle")
     var old: Control = hud.Open
     tap(KEY_I)
@@ -128,6 +145,7 @@ func reopen_while_held():
     await process_frame
     tap(KEY_I)
     check(is_instance_valid(old) and hud.Open != old and focus_key() == "jumar", "new focus during old slide")
+    check_hints("jumar", false)
     await settle(0.45)
     tap(KEY_RIGHT)
     tap(KEY_RIGHT)
@@ -135,17 +153,25 @@ func reopen_while_held():
     button(KEY_ENTER, false)
     await settle(0.3)
     check(focus_key() == "water" and count_of("water") == local("2 L", "2 л"), "echo and release do not drink")
+    check_hints("water", true)
 
 func use_open_pack():
     await key_press(KEY_ENTER)
     await settle(0.3)
     check(count_of("water") == local("1.5 L", "1,5 л"), "Enter drinks once")
+    check_hints("water", true)
     await joy(JOY_BUTTON_A)
     await settle(0.3)
     check(count_of("water") == local("1 L", "1 л"), "gamepad A drinks once")
+    await hover(line("helmet").get_global_rect().get_center())
+    check_hints("helmet", false)
+    await joy(JOY_BUTTON_A)
+    await hover(line("food").get_global_rect().get_center())
+    check_hints("food", true)
     await click(line("food"))
     await settle(0.3)
     check(focus_key() == "food" and count_of("food") == "×0", "click eats the bar")
+    check_hints("food", false)
     await key_press(KEY_ENTER)
     await click(line("jumar"))
     await settle(0.3)
