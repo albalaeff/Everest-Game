@@ -382,6 +382,26 @@ public sealed class ClimberTools
     /// <summary>The tools the climber carries: the axe, and the second tool with it.</summary>
     private ToolOf[] Carrying() => _carried >= 2 ? Both : _carried >= 1 ? [ToolOf.Axe] : [];
 
+    /// <summary>Preview the other wrist on the same shaft as this pick beds in. Use the
+    /// settled pose so the empty hand doesn't follow the swing or shudder.</summary>
+    internal Hold? Receiving()
+    {
+        var axe = _tools[ToolOf.Axe];
+        if (!_own || _carried != 1 || !_shown[ToolOf.Axe] || _gloves[ToolOf.Axe] is not { } gloves ||
+            axe.InIce is not { Poor: false, Into.Y: > -0.5 } || axe.Settled(Wall) is not { } settled)
+        {
+            return null;
+        }
+        return OnShaft(gloves[axe.Side < 0 ? 1 : 0], AxeShape, settled);
+    }
+
+    private static Hold OnShaft(GloveGrip glove, ToolShape shape, ToolPose pose)
+    {
+        var elbow = glove.Forearm.Rotated(pose.Turn);
+        var wanted = (glove.Wrist with { Y = glove.Wrist.Y - shape.Grip }).Rotated(pose.Turn) + pose.Grip + elbow * Tuck;
+        return new Hold(wanted, elbow);
+    }
+
     /// <summary>Where the wrist goes for a hand to hold a tool where its pose has it. The scanned
     /// glove's wrist, where it is on the tool, a little up its forearm, and the elbow the way that goes;
     /// or, the figure's own hand, a palm's length back from the grip down the forearm as it was last
@@ -390,14 +410,12 @@ public sealed class ClimberTools
     {
         var at = side < 0 ? 0 : 1;
         var share = _holding[kind];
-        var (grip, turn) = pose;
+        var grip = pose.Grip;
         if (_gloves[kind] is { } gloves && _shown[kind])
         {
-            var glove = gloves[at];
-            var elbow = glove.Forearm.Rotated(turn);
-            var wanted = (glove.Wrist with { Y = glove.Wrist.Y - ShapeOf(kind).Grip }).Rotated(turn) + grip + elbow * Tuck;
-            _wanted[kind] = wanted;
-            return new Hold(wanted, elbow, share);
+            var hold = OnShaft(gloves[at], ShapeOf(kind), pose);
+            _wanted[kind] = hold.At;
+            return hold with { Share = share };
         }
         var way = _ways[at];
         if (way.LengthSquared < 0.5)
