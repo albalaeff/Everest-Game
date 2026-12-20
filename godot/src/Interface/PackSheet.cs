@@ -98,7 +98,7 @@ public sealed partial class PackSheet : Sheet
 
     public override IEnumerable<(Hint Hint, string Words)> Hints()
     {
-        yield return (Hint.Choose, Words.Hud.Say("key.choose"));
+        yield return (Hint.ChooseInPack, Words.Hud.Say("key.choose"));
         if (_canUse)
         {
             yield return (Hint.Use, Words.Hud.Say("key.use"));

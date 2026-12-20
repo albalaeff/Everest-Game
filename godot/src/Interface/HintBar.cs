@@ -56,6 +56,8 @@ public sealed partial class HintBar : HBoxContainer
         (Hint.Back, false) => ("Esc", false),
         (Hint.Back, true) => ("B", true),
         (Hint.Change, _) => ("←  →", false),
+        // Both axes on one cap keep the camp footer compact in Russian.
+        (Hint.ChooseInPack, _) => ("↕ ↔", false),
         (Hint.Use, false) => ("Enter", false),
         (Hint.Use, true) => ("A", true),
         (Hint.LeaveTake, _) => ("-  +", false),
