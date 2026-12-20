@@ -125,6 +125,12 @@ public static class CoachCard
         var (own, name) = tip == CoachTip.SeracCrack && world.Assisted && view.OnIce
             ? (true, "coach.say.serac-crack-assisted-ice")
             : WordsOf(tip, world.Assisted);
+        // Right of the trail, forward stops short of the first ladder. A clip still takes the approach rope.
+        if (tip == CoachTip.LadderUp && !world.Assisted && view is { OnTrail: false, Side: > 0, Ladder: null, Falling: false }
+            && (view.First == "approach" || view.Second == "approach") && world.RopeWithin() == "approach")
+        {
+            (own, name) = (true, "coach.say.ladder-approach");
+        }
         IReadOnlyList<CardStep> steps = [];
         if (coach.Changeover is { } change)
         {

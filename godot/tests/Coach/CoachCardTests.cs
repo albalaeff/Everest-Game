@@ -98,6 +98,47 @@ public class CoachCardTests
         Assert.Equal(ground.Words, Card().Words);
     }
 
+    [Theory]
+    [InlineData("en", "Step left with {A}")]
+    [InlineData("ru", "Нажми {A} и шагни влево")]
+    public void Guides_the_manual_climber_back_onto_the_trail_before_the_first_ladder_rope(string code, string step)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        var off = Made.Standing(39.4) with { First = "approach", Second = "approach", Side = 1.35, OnTrail = false };
+        var world = new FakeWorld { View = off, Within = () => "approach", Ladders = ["block"], Ropes = ["approach", "block"] };
+        world.Shapes["approach"] = [new Point(27, 0), new Point(39, 0)];
+        world.Shapes["block"] = [new Point(40, 0), new Point(40, 3)];
+        var coach = Showing(world);
+        CardView Card() => CoachCard.Of(coach, world, said, hud)!;
+
+        var cue = Card();
+        Assert.Equal(CoachTip.LadderUp, cue.Tip);
+        Assert.Contains(step, cue.Words);
+        Assert.Empty(cue.Steps);
+        Assert.Empty(CoachCard.Marks(coach, world, said));
+        world.View = off with { Second = null };
+        Assert.Equal(cue.Words, Card().Words);
+
+        // The card can stay up while the player steps back in line or reaches the next rope.
+        var usual = said.Say("ladder-up.pc");
+        world.View = off with { OnTrail = true, Side = 1 };
+        Assert.Equal(usual, Card().Words);
+        world.View = off with { Side = -off.Side };
+        Assert.Equal(usual, Card().Words);
+        world.View = off with { First = null, Second = null };
+        Assert.Equal(usual, Card().Words);
+        world.View = off;
+        world.Assisted = true;
+        Assert.Equal(usual, Card().Words);
+        world.Assisted = false;
+        world.Within = () => "block";
+        Assert.Equal(usual, Card().Words);
+        world.View = off with { X = 39.6, OnTrail = true, Side = 1 };
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, Coach.LeastSeconds));
+        Assert.Equal(said.Say("anchor.pc"), Card().Words);
+        Assert.Equal("R", CoachCard.Marks(coach, world, said)[1].Key);
+    }
+
     [Fact]
     public void Lists_under_the_clip_the_carabiner_and_the_jumar_ticked_as_each_goes_on()
     {
