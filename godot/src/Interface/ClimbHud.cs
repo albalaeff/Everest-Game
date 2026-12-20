@@ -180,6 +180,12 @@ public sealed partial class ClimbHud : Control
         }
         var sheet = Open;
         Open = null;
+        if (sheet is PackSheet)
+        {
+            // The pack stays on screen for the slide out. Its tiles must stop taking input now.
+            sheet.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
+            sheet.MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled;
+        }
         sheet.Leave(() => sheet.QueueFree());
         if (mouse && _mouseWasCaptured)
         {
