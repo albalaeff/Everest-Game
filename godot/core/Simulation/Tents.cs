@@ -261,24 +261,18 @@ public sealed class Tents : IRule
     private Lack? LackOf(Dweller dweller, Chore chore)
     {
         var camp = CampOf(dweller);
-        var noGas = camp.Gas is { } gas && gas <= Spent;
-        if (chore == Chore.Melt)
+        var noGas = camp.Gas is <= Spent;
+        // The first missing supply for each chore is the one the tent reports.
+        return chore switch
         {
-            return noGas ? Lack.Gas : _flasks.Room(dweller.Id) <= Spent ? Lack.Room : null;
-        }
-        if (chore == Chore.Cook)
-        {
-            if (camp.Meals is { } meals && meals < 1)
-            {
-                return Lack.Meals;
-            }
-            if (_flasks.Water(dweller.Id) + Spent < _numbers.Meal.Water)
-            {
-                return Lack.Water;
-            }
-            return noGas ? Lack.Gas : null;
-        }
-        return chore == Chore.Guitar && !camp.Guitar ? Lack.Guitar : null;
+            Chore.Melt when noGas => Lack.Gas,
+            Chore.Melt when _flasks.Room(dweller.Id) <= Spent => Lack.Room,
+            Chore.Cook when camp.Meals is < 1 => Lack.Meals,
+            Chore.Cook when _flasks.Water(dweller.Id) + Spent < _numbers.Meal.Water => Lack.Water,
+            Chore.Cook when noGas => Lack.Gas,
+            Chore.Guitar when !camp.Guitar => Lack.Guitar,
+            _ => null,
+        };
     }
 
     /// <summary>A step of the chore in hand: the stove burns the camp's gas, and what's done is done.</summary>

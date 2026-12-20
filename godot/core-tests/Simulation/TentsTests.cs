@@ -226,6 +226,55 @@ public class TentsGoingInAndOutTests
 
 public class TentsTheStoveTests
 {
+    private sealed class Flasks(double water, double room) : IFlasks
+    {
+        public List<string> Reads { get; } = [];
+
+        public double Room(string id)
+        {
+            Reads.Add(nameof(Room));
+            return room;
+        }
+
+        public double Water(string id)
+        {
+            Reads.Add(nameof(Water));
+            return water;
+        }
+
+        public void Pour(string id, double litres) => throw new InvalidOperationException("Checking a chore must not pour water.");
+    }
+
+    [Theory]
+    [InlineData(0d, 0d, 3, 0, Lack.Gas, Lack.Meals)]
+    [InlineData(0d, 1d, 0, 3, Lack.Gas, Lack.Water, "Water")]
+    [InlineData(1e-6, 1d, 3, 0, Lack.Gas, Lack.Gas, "Water")]
+    [InlineData(1d, 0.5, 3, 0, Lack.Room, Lack.Meals, "Room")]
+    [InlineData(null, null, 3, 1e-6, Lack.Room, null, "Room", "Water")]
+    [InlineData(2e-6, 1d, 0.4 - 1e-6, 2e-6, null, null, "Room", "Water")]
+    public void ReportsTheFirstShortageAndOnlyReadsTheBottlesWhenNeeded(
+        double? gas, double? meals, double water, double room, Lack? melt, Lack? cook, params string[] reads)
+    {
+        var camp = new TentCamp("camp", [3], gas, meals, false);
+        var start = new TentStart([camp], []);
+        var world = new TentWorld();
+        var flasks = new Flasks(water, room);
+        var tents = new Tents(Camping.Numbers, new MountainClock(60), world, flasks, world, start);
+        tents.Load(Tents.StartState(start));
+        tents.Advance(new Moment(0, 0, [Camping.GoIn("anna")], SeededRandom.FromSeed(1)));
+        var before = tents.Save().GetRawText();
+
+        for (var read = 0; read < 2; read++)
+        {
+            flasks.Reads.Clear();
+            var lacks = tents.Tent("anna")!.Lacks;
+            Assert.Equal(melt, lacks[Chore.Melt]);
+            Assert.Equal(cook, lacks[Chore.Cook]);
+            Assert.Equal(reads, flasks.Reads);
+            Assert.Equal(before, tents.Save().GetRawText());
+        }
+    }
+
     [Fact]
     public void MeltsALitreOfSnowIntoTheBottlesInItsMinutesAndBaseCampsGasNeverRunsOut()
     {
