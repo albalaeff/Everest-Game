@@ -33,6 +33,7 @@ public sealed partial class ClimbSound : Node
     private WalkEars? _ears;
     private ClimbSounds? _sounds;
     private Walker? _walker;
+    private Climbers.Climbers? _climbers;
     private Daylight? _daylight;
     private AudioStreamPlayer? _speakers;
     private AudioStreamGenerator? _generator;
@@ -80,6 +81,7 @@ public sealed partial class ClimbSound : Node
         }
         // The walk and the clock are the test's own, made after this node.
         _walker ??= GetParent()?.GetNodeOrNull<Walker>("Walker");
+        _climbers ??= GetParent()?.GetNodeOrNull<Climbers.Climbers>("Climbers");
         _daylight ??= GetParent()?.GetNodeOrNull<Daylight>("Daylight");
         if (_walker is null || _daylight is null)
         {
@@ -89,7 +91,7 @@ public sealed partial class ClimbSound : Node
         var eye = camera.GlobalPosition;
         var right = camera.GlobalBasis.X.Normalized();
         _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z),
-            _walker.Tracks.Contacts);
+            _walker.Tracks.Contacts, _climbers?.PembaStep);
     }
 
     /// <summary>A hazard of the route heard going (#315), where the hazards' picture has it: a serac's

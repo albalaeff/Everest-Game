@@ -122,6 +122,10 @@ public sealed partial class Climbers : Node3D
     /// walker to press their prints where it puts their boots: none with the climbers left out.</summary>
     public Footpath? OwnPath => IsProcessing() ? _ownPath : null;
 
+    /// <summary>The last simulation step, before the visual offset for holding a line.
+    /// The sound follows his progress across the ladder even when the player waits.</summary>
+    internal Core.Sound.PembaFooting? PembaStep { get; private set; }
+
     public override void _Ready()
     {
         // After the walker has put the camera where it goes this frame.
@@ -217,6 +221,7 @@ public sealed partial class Climbers : Node3D
     /// short of the place ahead of the player.</summary>
     private void ShowPemba(double player, double seconds)
     {
+        PembaStep = null;
         var holds = false;
         var recover = false;
         var fallen = false;
@@ -237,6 +242,10 @@ public sealed partial class Climbers : Node3D
             }
             _holding = Math.Clamp(_holding + (holds ? 1 : -1) * seconds / HoldSteps, 0, 1);
             _leading.Follow(drawn + (_hold.At - drawn) * Smooth(_holding), player, seconds);
+            if (climb.Underway && !recover && !view.Dead && !view.Lowering)
+            {
+                PembaStep = new(_sherpaTo, view.Ladder, _leading.Pace);
+            }
         }
         else
         {
