@@ -24,6 +24,7 @@ public sealed partial class PackSheet : Sheet
     private const int Across = 4;
 
     private PackView _view;
+    private bool _canUse;
     private Label? _name;
     private Label? _note;
 
@@ -98,7 +99,10 @@ public sealed partial class PackSheet : Sheet
     public override IEnumerable<(Hint Hint, string Words)> Hints()
     {
         yield return (Hint.Choose, Words.Hud.Say("key.choose"));
-        yield return (Hint.Use, Words.Hud.Say("key.use"));
+        if (_canUse)
+        {
+            yield return (Hint.Use, Words.Hud.Say("key.use"));
+        }
         if (AtCamp)
         {
             yield return (Hint.LeaveTake, Words.Hud.Say("key.leave-take"));
@@ -122,13 +126,12 @@ public sealed partial class PackSheet : Sheet
             count = count == number ? $"×{count}" : count;
             var tile = new Tile(Icons.Of(row.Item), count, "tile", "tile_icon", none: row.Count <= 0) { Key = row.Item };
             tile.Chosen += _ => Tell(Words.Pack.Say($"item.{row.Item}"), row.Store is { } store ? $"{store}.  {Words.Pack.Say($"why.{row.Item}")}" : Words.Pack.Say($"why.{row.Item}"));
-            tile.Pressed += _ =>
+            if (row.Usable)
             {
-                if (row.Usable)
-                {
-                    Used?.Invoke(row.Item);
-                }
-            };
+                tile.Pressed += _ => Used?.Invoke(row.Item);
+                tile.FocusEntered += () => ShowUse(true);
+                tile.FocusExited += () => ShowUse(false);
+            }
             if (AtCamp)
             {
                 // Only at a camp: on the route - and + stay the oxygen's.
@@ -167,6 +170,12 @@ public sealed partial class PackSheet : Sheet
         said.AddChild(_name);
         said.AddChild(_note);
         column.AddChild(Indented(said));
+    }
+
+    private void ShowUse(bool show)
+    {
+        _canUse = show;
+        TellHints();
     }
 
     private void Tell(string name, string? note)
