@@ -240,7 +240,10 @@ internal sealed partial class RopeGear : Node3D
             {
                 look.Face(yaw, pitch);
             }
-            frame.Eyes = FallEyes.Of(frame.Pose, look.Yaw, look.Pitch, ground, frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
+            var eyes = FallEyes.Of(frame.Pose, look.Yaw, look.Pitch, ground, frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
+            frame.Eyes = _kit is { } kit
+                ? FallEyes.OverRail(eyes, _fall.Body.Point(FallingBody.At.Head), look.Pitch, _view, kit)
+                : eyes;
         }
         _drawn = true;
     }
