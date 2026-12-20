@@ -221,13 +221,11 @@ public sealed class WalkEars
             }
         }
         ReadOnlySpan<double> strides = [AcrossStride, UprightStride, IceStride];
-        const int ladderStrides = 2;
-        if (!rungs)
+        const int iceIndex = 2;
+        var first = rungs ? 0 : iceIndex;
+        for (var index = first; index < strides.Length; index++)
         {
-            strides = strides[ladderStrides..];
-        }
-        foreach (var stride in strides)
-        {
+            var stride = strides[index];
             for (var count = Mark(stride, low) + 1; count <= Mark(stride, high); count++)
             {
                 var distance = count * stride;
