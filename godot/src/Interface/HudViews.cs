@@ -21,7 +21,8 @@ public sealed record KeyPrompt(string Key, string Words, bool Now = false, strin
 /// <summary>A coach's card: what it's about, what to do, and the steps, each done or still to do.
 /// Its words name keys as content/'s coach does, "{R}". The glyph (icons/ui/) before what it's about:
 /// the rope's, or the ice's for the ice tools (#456). A warning's card stands on the warning's red.</summary>
-public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps, string Glyph = "rope", bool Warning = false);
+public sealed record CoachView(string Topic, string Words, IReadOnlyList<CoachStep> Steps, string Glyph = "rope",
+    bool Warning = false, bool InterruptsIce = false);
 
 public sealed record CoachStep(string Words, bool Done);
 

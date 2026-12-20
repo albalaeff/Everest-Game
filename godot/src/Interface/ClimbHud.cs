@@ -128,14 +128,14 @@ public sealed partial class ClimbHud : Control
     }
 
     /// <summary>A coach's card, or none: the ice tools' on a face of ice (#456), over the route
-    /// coach's tip while it's up.</summary>
+    /// coach's tip unless a serac is cracking.</summary>
     public void Coach(CoachView? coach)
     {
         _coach = coach;
         BuildCard();
     }
 
-    /// <summary>The route coach's card (#192), or none: shown while no other coach's card is up.</summary>
+    /// <summary>The route coach's card (#192), or none. The collapse warning interrupts the ice lesson.</summary>
     public void Tip(CoachView? tip)
     {
         _tip = tip;
@@ -394,7 +394,8 @@ public sealed partial class ClimbHud : Control
     private void BuildCard()
     {
         Clear(_cardHolder);
-        if ((_coach ?? _tip) is not { } coach)
+        var coach = _tip is { InterruptsIce: true } ? _tip : _coach ?? _tip;
+        if (coach is null)
         {
             return;
         }
