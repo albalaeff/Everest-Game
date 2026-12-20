@@ -1,0 +1,6 @@
+<Project>
+  <!-- Import explicitly for this fixture only. Everest.csproj excludes tools/ by default. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Everest'">
+    <Compile Include="$(MSBuildThisFileDirectory)WideRepairProbe.cs" />
+  </ItemGroup>
+</Project>
