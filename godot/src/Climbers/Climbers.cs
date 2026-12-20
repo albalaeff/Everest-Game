@@ -480,7 +480,7 @@ public sealed partial class Climbers : Node3D
             _cameraLeft = camera.GlobalPosition;
         }
         // The gloves in the figure's hands' places, before its bones are drawn with them hidden.
-        _gloves!.Place(pose, grips);
+        _gloves!.Place(pose, frame.Mode == GaitMode.Upright ? frame.Grips : grips);
         _own.Draw();
     }
 

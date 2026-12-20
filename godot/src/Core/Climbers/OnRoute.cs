@@ -30,7 +30,7 @@ public sealed class OnRoute
     public static readonly double Wall = Math.Sqrt(0.5);
 
     /// <summary>How long a body takes to go from walking to a ladder's steps, or back, seconds.</summary>
-    private const double Changing = 0.35;
+    internal const double Changing = 0.35;
 
     /// <summary>How far a body can go in a frame before it's taken to have been put there, metres.</summary>
     private const double Jump = 1.5;
