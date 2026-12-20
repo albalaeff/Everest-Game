@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using Everest.Core;
 using Godot;
+using Info = Godot.RenderingServer.RenderingInfo;
 
 namespace Everest.Timing;
 
@@ -12,14 +14,14 @@ internal sealed class StartupTrace(SceneTree tree)
 {
     private static bool _opened;
     private readonly bool _headless = DisplayServer.GetName() == "headless";
+    private readonly bool _pipelines = OS.GetEnvironment("EVEREST_STARTUP_PIPELINES") == "1";
     private int _lines;
     private int _window;
     private string _scope = "launch";
     private ulong? _last;
     private bool _watching;
     private int _processes;
-    private int _pre;
-    private int _post;
+    private StartupDraws _draws = null!;
 
     internal static StartupTrace? Open(Main main)
     {
@@ -69,14 +71,27 @@ internal sealed class StartupTrace(SceneTree tree)
     internal void WatchFrames()
     {
         _watching = true;
-        _processes = _pre = _post = 0;
+        _processes = 0;
         tree.ProcessFrame += Process;
+        Func<StartupDraws.Counts>? read = null;
         if (_headless)
         {
             Mark("draw.unavailable reason=headless");
         }
-        RenderingServer.FramePreDraw += PreDraw;
-        RenderingServer.FramePostDraw += PostDraw;
+        else if (_pipelines)
+        {
+            if (RenderingServer.GetCurrentRenderingMethod() is "mobile" or "forward_plus")
+            {
+                read = ReadPipelines;
+            }
+            else
+            {
+                Mark("pipeline.unavailable reason=renderer");
+            }
+        }
+        _draws = new StartupDraws(Mark, read);
+        RenderingServer.FramePreDraw += _draws.PreDraw;
+        RenderingServer.FramePostDraw += _draws.PostDraw;
     }
 
     private void Process()
@@ -84,7 +99,7 @@ internal sealed class StartupTrace(SceneTree tree)
         Mark($"process.{++_processes}");
         if (_processes == 3)
         {
-            if (!_headless && _post == 0)
+            if (!_headless && !_draws.HasPair)
             {
                 Mark("draw.unavailable reason=no_complete_pair");
             }
@@ -92,22 +107,13 @@ internal sealed class StartupTrace(SceneTree tree)
         }
     }
 
-    // These bracket Godot's viewport updates. Neither signal is a native present or a GPU fence.
-    private void PreDraw()
-    {
-        if (_pre < 2)
-        {
-            Mark($"frame_pre_draw.{++_pre}");
-        }
-    }
-
-    private void PostDraw()
-    {
-        if (_post < _pre)
-        {
-            Mark($"frame_post_draw.{++_post}");
-        }
-    }
+    // Five sequential locked reads. Godot already combines canvas and scene for Draw.
+    private static StartupDraws.Counts ReadPipelines() => new(
+        (long)RenderingServer.GetRenderingInfo(Info.PipelineCompilationsCanvas),
+        (long)RenderingServer.GetRenderingInfo(Info.PipelineCompilationsMesh),
+        (long)RenderingServer.GetRenderingInfo(Info.PipelineCompilationsSurface),
+        (long)RenderingServer.GetRenderingInfo(Info.PipelineCompilationsDraw),
+        (long)RenderingServer.GetRenderingInfo(Info.PipelineCompilationsSpecialization));
 
     private void Stop()
     {
@@ -117,7 +123,8 @@ internal sealed class StartupTrace(SceneTree tree)
         }
         _watching = false;
         tree.ProcessFrame -= Process;
-        RenderingServer.FramePreDraw -= PreDraw;
-        RenderingServer.FramePostDraw -= PostDraw;
+        RenderingServer.FramePreDraw -= _draws.PreDraw;
+        RenderingServer.FramePostDraw -= _draws.PostDraw;
+        _draws.Report();
     }
 }

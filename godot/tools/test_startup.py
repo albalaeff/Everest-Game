@@ -10,15 +10,19 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 FLAG = "EVEREST_STARTUP_TRACE"
+PIPELINES = "EVEREST_STARTUP_PIPELINES"
 
 
 @unittest.skipUnless(sys.platform == "linux", "uses disposable XDG profiles")
 class Startup(unittest.TestCase):
-    def launch(self, home, flag, *arguments, phase=None):
+    def launch(self, home, flag, *arguments, phase=None, pipelines=False):
         env = dict(os.environ, XDG_DATA_HOME=str(home))
         env.pop(FLAG, None)
+        env.pop(PIPELINES, None)
         if flag is not None:
             env[FLAG] = flag
+        if pipelines:
+            env[PIPELINES] = "1"
         if phase:
             env["EVEREST_SAVE_CONTINUE_TEST"] = f"en:{phase}"
         log = home / f"{flag}-{phase}.log"
@@ -58,6 +62,8 @@ class Startup(unittest.TestCase):
             last, counter = now, int(row["counter"])
         for phases in windows.values():
             self.assertEqual(phases["draw.unavailable"]["reason"], "headless")
+            # Even explicit dummy draw signals must never produce pipeline measurements.
+            self.assertFalse(any(p.startswith("pipeline.") for p in phases))
             # A stall can exceed the climb-through time limit on the very first frame.
             processes = [p for p in phases if p.startswith("process.")]
             expected = ["process.1", "process.2", "process.3"]
@@ -84,6 +90,7 @@ class Startup(unittest.TestCase):
             ]
             for flag in (None, "0"):
                 self.launch(home, flag, "--quit-after", "6", *args)
+            self.launch(home, None, "--quit-after", "6", *args, pipelines=True)
             windows = self.launch(home, "1", *args)
             self.assertEqual(list(windows), [("0", "launch")])
             phases = windows["0", "launch"]
@@ -122,7 +129,9 @@ class Startup(unittest.TestCase):
             home = Path(temp)
             (home / "save-continue.fixture").touch()
             args = ["--fixed-fps", "60", "--script"]
-            windows = self.launch(home, "1", *args, "tools/check-startup.gd", phase="start")
+            windows = self.launch(
+                home, "1", *args, "tools/check-startup.gd", phase="start", pipelines=True
+            )
             self.assertEqual(list(windows), [("0", "launch"), ("1", "new_game"), ("2", "return")])
             resumed = self.launch(home, "1", *args, "tools/check-startup.gd", phase="continue")
             self.assertEqual(list(resumed), [("0", "launch"), ("1", "continue")])
