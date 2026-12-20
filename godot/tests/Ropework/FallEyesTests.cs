@@ -5,6 +5,7 @@ using Everest.Core.Level;
 using Everest.Core.Ropes;
 using Everest.Core.Ropework;
 using Everest.Physics;
+using Everest.Simulation;
 using Everest.Tests.Ropes;
 using Xunit;
 
@@ -50,6 +51,58 @@ public class FallEyesTests
         var look = FallEyes.Kept(Posed(Turned(0, 0)), 4 * Math.PI + 2.5, 0);
         Assert.Equal(4 * Math.PI + FirstPersonLook.Around, look.Yaw, 9);
         Assert.Equal(0, look.Pitch, 9);
+    }
+
+    [Theory]
+    [InlineData(0.72936, 0.33127, -0.07051, 1.62582, -0.35371, 0.45866, 0.23774, -0.23217, 0.82414, -3.62185, 0.51973)]
+    [InlineData(0.60251, 0.21978, -0.07843, 1.62764, -0.18045, 0.31698, 0.20587, -0.24410, 0.89306, -3.75941, 0.58074)]
+    public void OnlyClimbingBackUnderTheLadderClearsTheCrossedCuff(double lean, double twist,
+        double x, double y, double z, double qx, double qy, double qz, double qw, double yaw, double pitch)
+    {
+        // Seed 578324007, steps 1078 and 1079. Replay the trunk, left hold, root rotation and look.
+        var pose = new FigurePose();
+        pose.PlaceTurned(V3.Zero, new Quat(qx, qy, qz, qw).Normalized());
+        var left = new Hold(new V3(x, y, z), new V3(-0.8, 0.2, 0.55));
+        pose.Pose(ClimberRig.RestStance with
+        {
+            Lean = lean, Twist = twist, Pace = 0.3, Wrists = ClimberRig.RestStance.Wrists.With(0, left),
+        });
+        var physics = IcefallPhysics.Physics();
+        var slope = new RouteSlope(physics);
+        var trail = new Trail(physics.Terrain.Points[^1].X);
+        var kit = new RouteKit(slope, trail, new FixedLines(slope, trail, new RopeWorld()));
+        var climbing = physics.Climber(physics.Climbers[0]) with
+        {
+            Falling = true, Hanging = true, Moving = true, Walking = Direction.Up,
+            First = "first-crevasse", Second = "first-crevasse",
+        };
+        var ground = new FlatGround(-2);
+        V3 Eyes(ClimberView view) => FallEyes.Of(pose, yaw, pitch, ground, view, kit);
+        var stock = FallEyes.Of(pose, yaw, pitch, ground, climbing, null);
+        var cuff = pose.OnBone(ClimberRig.HandL, 0, 0.05, 0);
+        // Clearance to the actual near rectangle at 70 degrees vertical, 16:9.
+        double Gap(V3 eyes)
+        {
+            const double near = 0.03;
+            var half = near * Math.Tan(35 * Math.PI / 180);
+            var extent = new V3(half * 16 / 9, half, 0);
+            var point = (cuff - eyes).Rotated(Quat.FromEuler(pitch, yaw, 0, EulerOrder.Yxz).Inverse());
+            var fromCentre = point + new V3(0, 0, near);
+            return fromCentre.DistanceTo(fromCentre.Min(extent).Max(-extent));
+        }
+        var clear = Eyes(climbing);
+        Assert.True(Gap(stock) < 0.06);
+        Assert.True(Gap(clear) > 0.06);
+        Assert.InRange(clear.DistanceTo(stock), 0, ClimberRig.EyesForward + 1e-9);
+        Assert.Equal(stock, Eyes(climbing with { Moving = false }));
+        Assert.Equal(stock, Eyes(climbing with { Walking = Direction.Stop }));
+        Assert.Equal(stock, Eyes(climbing with { Hanging = false }));
+        Assert.Equal(stock, Eyes(climbing with { Hauled = true }));
+        Assert.Equal(stock, Eyes(climbing with { Second = null }));
+        Assert.Equal(stock, Eyes(climbing with { First = "big-crevasse", Second = "big-crevasse" }));
+        var ice = new FlatGround(stock.Y - FallEyes.OffTheGround - 0.01);
+        var limited = FallEyes.Of(pose, yaw, pitch, ice, climbing, kit);
+        Assert.Equal(0.01, limited.DistanceTo(stock), 8);
     }
 
     [Fact]
