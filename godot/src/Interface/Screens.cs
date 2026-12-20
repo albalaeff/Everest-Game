@@ -200,24 +200,41 @@ public sealed partial class Screens : CanvasLayer
     /// said they are, with the pack they chose and what they checked of their kit (#489).</summary>
     public void Begin(ClimberAnswers answers, IReadOnlyDictionary<PackItem, double> pack, CheckedKit kit) => IntoClimb(() =>
     {
-        _climb?.Begin(answers, pack, kit);
+        if (_climb?.Begin(answers, pack, kit) != true)
+        {
+            // Both Set off buttons use the same pack, including any optional checks.
+            if (_stack[^1] is GearCheckScreen)
+            {
+                Pop();
+            }
+            if (_stack[^1] is BaseCampPackScreen screen)
+            {
+                screen.SaveFailed();
+            }
+            return false;
+        }
         // The new climb's hour, as the climb has lit the sky for it.
         _climbHour = _daylight.Hour;
+        return true;
     });
 
-    /// <summary>From the menus to the climb, behind the night; <paramref name="first"/>, once the night
-    /// has closed, if anything.</summary>
-    private async void IntoClimb(Action? first)
+    /// <summary>From the menus to the climb. Only a new climb has choices to save behind the curtain.</summary>
+    private async void IntoClimb(Func<bool>? begin)
     {
         if (_busy)
         {
             return;
         }
         _busy = true;
-        var trace = (GetParent() as Main)?.Startup?.Transition(first is not null ? "new_game" : _started ? "return" : "continue");
+        var trace = (GetParent() as Main)?.Startup?.Transition(begin is not null ? "new_game" : _started ? "return" : "continue");
         await ToSignal(_curtain.Close(0.5), Tween.SignalName.Finished);
         trace?.Mark("climb.setup.begin");
-        first?.Invoke();
+        if (begin?.Invoke() == false)
+        {
+            await ToSignal(_curtain.Open(0.5), Tween.SignalName.Finished);
+            _busy = false;
+            return;
+        }
         Clear();
         _veil.Visible = false;
         _daylight.SetHour(_climbHour);
