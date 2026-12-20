@@ -181,6 +181,11 @@ public sealed partial class IceTools : Node3D, IFigureHook
         var root = frame.Pose.Root;
         var tools = new ToolsFrame(PicksOf(climb, root, view), view.PickPoor, (int)Math.Round(view.Gear.Tools), ReadyForIce(climb, id, view));
         var holds = set.Tools.Update(frame.Seconds, tools, root);
+        if (frame.Who == FigureOf.Own && frame.Mode == GaitMode.Ice && !climb.ByHand &&
+            view.Walking == Direction.Up && view.Clipping is null)
+        {
+            frame.Receiving = set.Tools.Receiving();
+        }
         frame.Stance = set.Stance.Held(frame.Stance, holds, frame.Mode, set.Tools.Swinging, frame.Seconds);
         frame.Grips = new Pair<double>(holds.Left is null ? frame.Grips.Left : 1, holds.Right is null ? frame.Grips.Right : 1);
     }

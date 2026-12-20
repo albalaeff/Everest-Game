@@ -19,6 +19,82 @@ public class IceBraceTests
     }
 
     [Theory]
+    [InlineData(0, 30)]
+    [InlineData(0, 60)]
+    [InlineData(1, 30)]
+    [InlineData(1, 60)]
+    public void OpenHandApproachesWithoutTakingTheAxeEarly(int free, int hz)
+    {
+        var tools = new ClimberTools(own: true, axeGloves: Grips.Value);
+        var brace = new IceBrace(Hands.Value);
+        var face = Wall();
+        var pose = new FigurePose();
+        var gait = new ClimberGait();
+        var holding = free == 0 ? Everest.Simulation.Hand.Right : Everest.Simulation.Hand.Left;
+        var dt = 1.0 / hz;
+        var last = Affine.Identity;
+        var take = (int)(0.9 * hz);
+        for (var i = 0; i <= take; i++)
+        {
+            var height = Math.Min(0.55, i * dt * 0.68);
+            pose.Place(0, height, OnRoute.OffTheWall, 0);
+            var side = i < take ? holding : (Everest.Simulation.Hand)free;
+            var y = i < take ? 1.95 : 2.5;
+            var pick = new ToolPick(new(0, y), new(0, y - height, -OnRoute.OffTheWall), new(1, 0, 0), ClimberTools.Wall, side);
+            var holds = tools.Update(dt, new([pick], false, 1, true), pose.Root);
+            var stance = gait.Next(new GaitFrame(dt * 0.68, dt, GaitMode.Ice, _ => 0, Standing: 1));
+            var frame = new FigureFrame(FigureOf.Own, "own", dt, GaitMode.Ice, pose, stance, new(1, 1));
+            brace.Reach(frame, 1 - (int)side, 3, face);
+            frame.Receiving = tools.Receiving();
+            frame.Stance = frame.Stance with { Wrists = frame.Stance.Wrists.With((int)side, holds[(int)side]!.Value) };
+            pose.Pose(frame.Stance, dt, grips: frame.Grips);
+            var owner = pose.HandFrame((int)side);
+            brace.Touch(frame);
+            Assert.Equal(owner, pose.HandFrame((int)side));
+            Assert.Equal((int)side, tools[ToolOf.Axe].Side < 0 ? 0 : 1);
+            Assert.Null(holds[1 - (int)side]);
+            Assert.True(frame.Grips[1 - (int)side] < OwnHands.ClosedFrom);
+            var now = pose.HandFrame(free);
+            if (i * dt > 0.28)
+            {
+                var turn = Quat.FromRotation(last).AngleTo(Quat.FromRotation(now));
+                Assert.InRange(turn, 0, i == take ? 0.75 : 22 * dt);
+                Assert.InRange(now.Origin.DistanceTo(last.Origin), 0, i == take ? 0.14 : 3.5 * dt);
+            }
+            if (i == take - 1)
+            {
+                Assert.InRange(now.Origin.DistanceTo(frame.Receiving!.Value.At), 0.05, 0.12);
+            }
+            last = now;
+        }
+    }
+
+    private static readonly Lazy<GloveGrip[]> Grips = new(() =>
+    {
+        var grip = ClimberTools.AxeShape.Grip;
+        var shaft = ToolModels.ShaftOf(ToolModels.Axe(Climbers.Today.Gear), grip);
+        var hands = new ToolHands(HandScan.Read(Climbers.Today.Bytes("hands/hand.glb")), grip, shaft);
+        return hands.Gloves.Select(glove => new GloveGrip(glove.Wrist, glove.Forearm)).ToArray();
+    });
+
+    [Fact]
+    public void PreviewNeedsOneSoundAxeOnTheFace()
+    {
+        var tool = new ClimberTools(own: true, axeGloves: Grips.Value);
+        var pick = new ToolPick(new(0, 1.5), new(0, 1.5, -0.35), new(1, 0, 0), ClimberTools.Wall, Everest.Simulation.Hand.Right);
+        tool.Update(1, new([pick], false, 1, true), Affine.Identity);
+        Assert.NotNull(tool.Receiving());
+        tool.Update(1, new([pick], true, 1, true), Affine.Identity);
+        Assert.Null(tool.Receiving());
+        tool.Update(1, new([pick with { Into = -V3.Up }], false, 1, true), Affine.Identity);
+        Assert.Null(tool.Receiving());
+        tool.Update(1, new([pick], false, 2, true), Affine.Identity);
+        Assert.Null(tool.Receiving());
+        tool.Update(1, new([], false, 1, false), Affine.Identity);
+        Assert.Null(tool.Receiving());
+    }
+
+    [Theory]
     [InlineData(0, 0.085)]
     [InlineData(1, -0.085)]
     [InlineData(0, -0.27)]
@@ -69,14 +145,17 @@ public class IceBraceTests
         }
     }
 
-    [Fact]
-    public void LaterHoldTakesPriorityAndInterruptionClearsTheBrace()
+    [Theory]
+    [InlineData(0.04)]
+    [InlineData(0.8)]
+    public void LaterHoldTakesPriorityAndInterruptionClearsTheBrace(double seconds)
     {
         var brace = new IceBrace(Hands.Value);
         var pose = new FigurePose();
         pose.Place(0, 0, OnRoute.OffTheWall, 0);
-        var frame = new FigureFrame(FigureOf.Own, "own", 0.04, GaitMode.Ice, pose, ClimberRig.RestStance, new(1, 1));
+        var frame = new FigureFrame(FigureOf.Own, "own", seconds, GaitMode.Ice, pose, ClimberRig.RestStance, new(1, 1));
         brace.Reach(frame, 0, 3, Wall());
+        frame.Receiving = new Hold(new V3(0.15, 1.2, -0.25), -V3.Up);
         var rope = new Hold(new V3(-0.2, 1.3, -0.1));
         frame.Stance = frame.Stance with { Wrists = frame.Stance.Wrists.With(0, rope) };
         pose.Pose(frame.Stance, frame.Seconds, grips: frame.Grips);

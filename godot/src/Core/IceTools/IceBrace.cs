@@ -97,6 +97,26 @@ public sealed class IceBrace(OwnHands hands)
             return;
         }
         var pose = frame.Pose;
+        var touch = _touch;
+        if (touch == 1 && frame.Receiving is { Elbow: { } elbow } target && _hold.Elbow is { } from)
+        {
+            // Finish bracing first. Allow 370 ms to cross, and wait for the shaft
+            // to descend from shoulder height by 25 cm even on a slower lift.
+            var lift = Math.Min((_time - ReachSeconds) / 0.37, (1.57 - target.At.Y) / 0.25);
+            if (lift > 0)
+            {
+                // Pass on the body side of the shaft, then come in one glove width
+                // above the occupied grip. Only the next pick changes hands.
+                var across = HandTool.Smooth(lift);
+                var backOff = 0.015 + 0.115 * HandTool.Smooth((1.28 - lift) / 0.48);
+                var beside = target.At + new V3(0, 0.09, backOff);
+                var at = _hold.At.Lerp(beside, across) + new V3(0, 0, 0.38 * across * across * (1 - across));
+                var receiving = new Hold(at, from.Lerp(elbow, across));
+                frame.Stance = frame.Stance with { Wrists = frame.Stance.Wrists.With(_side, receiving) };
+                pose.Again(frame.Stance, frame.Grips);
+                touch *= 1 - across;
+            }
+        }
         var glove = hands.Open[_side];
         var points = glove.Glove[Geometry.Position].Data;
         var back = pose.Root.Inverse().Direction(new V3(0, 0, 1));
@@ -133,7 +153,7 @@ public sealed class IceBrace(OwnHands hands)
                 break;
             }
             // Pull clear immediately. Only move toward the face as the fingers reach it.
-            off *= 0.7 * (off < 0 ? _touch : 1);
+            off *= 0.7 * (off < 0 ? touch : 1);
             var wrists = frame.Stance.Wrists;
             var wrist = wrists[_side];
             var moved = wrist with { At = wrist.At + back * off };

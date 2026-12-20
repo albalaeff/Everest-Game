@@ -37,6 +37,9 @@ public sealed class FigureFrame(FigureOf who, string? climber, double seconds, G
     /// <summary>How hard each hand grips, 0 hanging free to 1 closed round what it holds.</summary>
     public Pair<double> Grips { get; set; } = grips;
 
+    /// <summary>Where the empty hand would take the single axe after the current lift.</summary>
+    internal Hold? Receiving { get; set; }
+
     /// <summary>Where the head looks, or none for the climbers' own look (the player's look, less
     /// <see cref="Turn"/>; Pemba's glances).</summary>
     public Gaze? Look { get; set; }
