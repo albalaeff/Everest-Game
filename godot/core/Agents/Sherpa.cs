@@ -83,6 +83,10 @@ public sealed class Sherpa : IRule
 
     public string Name => RuleName;
 
+    /// <summary>When the client holds back at rope-team spacing, lead far enough into camp for
+    /// them to cross its boundary. Climbs without that spacing stop at the edge as before.</summary>
+    public bool KeepLeadInCamp { get; set; }
+
     /// <summary>A scenario's start state for a Sherpa: standing, nobody set off yet.</summary>
     public static JsonElement StartState(SherpaStart start) => JsonState.From(Started(start));
 
@@ -640,7 +644,7 @@ public sealed class Sherpa : IRule
         {
             return Stand(SherpaDoing.Waiting, last.Id);
         }
-        if (along >= state.Arrival.From)
+        if (along >= state.Arrival.From + (KeepLeadInCamp ? lead.Near : 0))
         {
             return Stand(SherpaDoing.Arrived, null);
         }
