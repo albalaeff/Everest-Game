@@ -246,6 +246,28 @@ public class WalkEarsTests
         Assert.InRange(kicks.Count, 19, 23);
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    public void PembaKeepsTheSameIceKicksInBothDirectionsWithLiveContacts(int hz)
+    {
+        var demo = new FakeListener();
+        var live = new FakeListener();
+        var walk = new WalkEars(Icefall, demo, 7);
+        var climb = new WalkEars(Icefall, live, 7);
+        // Four kicks up the Popcorn face, a pause on the last mark and four back down.
+        foreach (var mark in new[] { 299, 303, 303, 299 })
+        {
+            var player = mark * WalkEars.IceStride - 7;
+            walk.Hear(1.0 / hz, player, 10, Eyes(player), Right(player));
+            climb.Hear(1.0 / hz, player, 10, Eyes(player), Right(player), []);
+        }
+
+        Assert.Equal(8, live.Steps.Count);
+        Assert.All(live.Steps, step => Assert.Equal(Footing.Face, step.Footing));
+        Assert.Equal(demo.Steps.Where(step => !step.Own), live.Steps);
+    }
+
     [Fact]
     public void HearsTheCramponsOnTheRoutesBareIce()
     {
