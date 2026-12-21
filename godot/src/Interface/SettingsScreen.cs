@@ -13,7 +13,9 @@ public sealed partial class SettingsScreen : Screen
 {
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
     [
-        (Hint.Change, Words.Screens.Say("change")),
+        GetViewport().GuiGetFocusOwner() is MenuItem { Key: "graphics" }
+            ? (Hint.Select, Words.Screens.Say("select"))
+            : (Hint.Change, Words.Screens.Say("change")),
         (Hint.Back, Words.Screens.Say("back")),
     ];
 
@@ -34,7 +36,9 @@ public sealed partial class SettingsScreen : Screen
             [Words.Screens.Say("full-screen"), Words.Screens.Say("window")],
             Host.Fullscreen ? 0 : 1,
             choice => Host.SetFullscreen(choice == 0)));
-        Item(lines, "graphics", Words.Screens.Say("graphics"), null, () => Host.Push(new GraphicsScreen()));
+        var graphics = Item(lines, "graphics", Words.Screens.Say("graphics"), null, () => Host.Push(new GraphicsScreen()));
+        graphics.FocusEntered += Host.Hint;
+        graphics.FocusExited += Host.Hint;
         Gap(GameTheme.GapSmall);
         var back = Group(GameTheme.Lines);
         Item(back, "back", Words.Screens.Say("back"), null, Host.Pop);
