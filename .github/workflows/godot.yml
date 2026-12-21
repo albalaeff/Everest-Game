@@ -97,6 +97,11 @@ jobs:
           test -f build/windows/Everest.exe
           test -d build/windows/data_Everest_windows_x86_64
           cp run-benchmark.bat run-sweep.bat run-climb-through.bat build/windows/
+          # Keep the city guide and asset notices readable beside the game.
+          mkdir -p build/windows/Credits
+          cp KATHMANDU.md build/windows/
+          cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
+          cp fonts/*-OFL.txt build/windows/Credits/
 
       # So that a folder of the build says which commit it is.
       - name: Name the commit in the build
