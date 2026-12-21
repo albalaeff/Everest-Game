@@ -12,7 +12,7 @@ namespace Everest.Interface;
 /// for, on a death or after an evacuation, over the climb's last picture held still. At the left,
 /// where and when by their glyphs, the camp's name or the death's, the route with how far the climb
 /// got, the verdict as a badge in the colour of how it went, the time the climb took against the
-/// hours the sources give it the first time, and [Continue] and [Start over]. At the right, on a dark
+/// hours the sources give it the first time, and the two actions. At the right, on a dark
 /// plate, the expert's review, the verdict with what would have prevented it (today's
 /// <c>Debrief</c>, <see cref="ClimbDebrief"/>), then what happened as tiles, each a glyph in the
 /// colour of how it went, a number and a few words, the gear checked as the gear's own pictures, and
@@ -30,13 +30,17 @@ public sealed partial class DebriefScreen : Screen
         _view = view;
     }
 
+    private string ResumeLabel => _view.Ending == Ending.Arrived
+        ? Words.Camps.Say("continue")
+        : Words.Screens.Say("debrief.close");
+
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
     [
         (Hint.Select, Words.Screens.Say("select")),
-        (Hint.Back, Words.Camps.Say("continue")),
+        (Hint.Back, ResumeLabel),
     ];
 
-    /// <summary>Esc goes on with the climb, as [Continue] does.</summary>
+    /// <summary>Esc and B close the report. Only at Camp 1 can the player keep climbing.</summary>
     public override void Back() => Host.Resume();
 
     public override void _Ready()
@@ -127,7 +131,7 @@ public sealed partial class DebriefScreen : Screen
 
         Gap(GameTheme.GapLarge);
         var lines = Group(GameTheme.Lines);
-        Item(lines, "continue", Words.Camps.Say("continue"), null, Host.Resume);
+        Item(lines, "continue", ResumeLabel, null, Host.Resume);
         Item(lines, "start-over", Words.Debrief.Say("start-over"), null, Host.StartOver);
     }
 
