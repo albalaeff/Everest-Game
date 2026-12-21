@@ -60,7 +60,8 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
                 climb.Player,
                 climb.Rules.Jolts,
                 climb.Mountain.Route.Base?.To ?? 0,
-                () => climb.Assisted && !climb.OwnIce);
+                () => climb.Assisted && !climb.OwnIce,
+                climb.Sherpa is null ? null : (climb.Rules.Sherpa, climb.Mountain.Route));
         }
         _coach.Tip(_world, seconds);
         Card(_coach, _world);

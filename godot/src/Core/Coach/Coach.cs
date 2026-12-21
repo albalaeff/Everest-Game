@@ -194,6 +194,7 @@ public sealed class Coach
     private readonly ICoachStorage? _storage;
     private readonly HashSet<CoachTip> _done;
     private CoachTip? _shown;
+    private bool _keepRepair;
     private double _shownFor;
     private bool _assisted;
 
@@ -242,6 +243,10 @@ public sealed class Coach
     /// <summary>The tip shown now, or none.</summary>
     public CoachTip? Shown => _shown;
 
+    // Pemba's voice follows the original warning transitions. Only the card and its
+    // pointer stay on the repair while he steps back to help.
+    internal CoachTip? CardTip => _keepRepair ? CoachTip.LadderBroken : _shown;
+
     /// <summary>The changeover the card shows now, or none (#247): its anchor and its steps.</summary>
     public Changeover? Changeover => _shown is CoachTip.Anchor or CoachTip.RopeEnd ? _change : null;
 
@@ -254,6 +259,7 @@ public sealed class Coach
         if (view.Dead)
         {
             _shown = null;
+            _keepRepair = false;
             return null;
         }
         var along = world.Along();
@@ -283,6 +289,13 @@ public sealed class Coach
             && _shownFor < LeastSeconds
             && !firstLadderChange && !finishedFirstLadderChange
             && !(wanted is { } warning && Warnings.Contains(warning));
+        // Keep an existing repair cue only if it still wins without this particular pass.
+        // During the warning's dwell the normal selection already gives us that answer.
+        _keepRepair = held
+            ? _keepRepair && wanted == CoachTip.LadderBroken
+            : wanted == CoachTip.Passing && CardTip == CoachTip.LadderBroken
+                && world is CoachedClimb climb && climb.ReturningToRepair()
+                && Order.FirstOrDefault(t => t != CoachTip.Passing && Wants(t, world, view, along)) == CoachTip.LadderBroken;
         if (held)
         {
             return _shown;
