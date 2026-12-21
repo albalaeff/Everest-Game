@@ -14,6 +14,7 @@ internal sealed class StreetMesh
         Wood = new("5e342a"), Red = new("ad4535"), Glass = new("33414a");
     private readonly Node3D _root;
     private readonly ShaderMaterial _surface;
+    internal ShaderMaterial Surface => _surface;
     private readonly Mesh _box = new BoxMesh();
     private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
     private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };

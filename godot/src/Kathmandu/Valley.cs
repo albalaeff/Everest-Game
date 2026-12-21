@@ -22,6 +22,7 @@ internal sealed partial class Valley
     private float R(float min, float max) => float.Lerp(min, max, _random.NextSingle());
     private static Vector3 Y(float by) => Vector3.Up * by;
     internal readonly List<(Vector3 A, Vector3 B)> Walks = [];
+    internal RoadGrade Grade { get; }
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
     public Valley(Node3D root, Graphics graphics)
@@ -29,9 +30,11 @@ internal sealed partial class Valley
         _root = root;
         _m = new(root, graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116);
         Lighting(graphics);
-        Hills();
+        var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
+        Hills(data);
+        Grade = new RoadGrade(data);
         _m.Box(Y(-.125f), new(1900, .15f, 1450), new("96886b"), kind: Finish.Stone, range: 0);
-        _m.Wall(Y(-1), new(1900, 2, 1450), floor: true);
+        Grade.Build(root, _m);
         foreach (var s in new[] { -1, 1 })
         {
             _m.Box(P(s * 758, 0) + Y(1.3f), new(1, 2.6f, 1180), Red, kind: Finish.Brick, solid: true);
@@ -99,10 +102,9 @@ internal sealed partial class Valley
         });
     }
 
-    private void Hills()
+    private void Hills(byte[] data)
     {
         // COP30 sample every sixth cell. Compress the horizontal extent with the roads.
-        var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
         const int nx = 216, nz = 192;
@@ -141,8 +143,11 @@ internal sealed partial class Valley
         var side = d.Cross(Vector3.Up);
         var mid = (road.A + road.B) / 2;
         float yaw = Mathf.Atan2(d.X, d.Z);
-        _m.Box(mid - Y(.041f + R(0, .003f)), new(road.Width, .08f, len + road.Width * .72f), new("626365"), yaw, Finish.Tar, 0);
-        if (road.Width > 8)
+        bool graded = road.A == Gate && road.B == Bridge;
+        float asphaltOffset = .041f + R(0, .003f); // Keep the seeded city sequence identical.
+        if (graded) Grade.Markings(_m);
+        else _m.Box(mid - Y(asphaltOffset), new(road.Width, .08f, len + road.Width * .72f), new("626365"), yaw, Finish.Tar, 0);
+        if (!graded && road.Width > 8)
         {
             for (float i = 8; i < len - 7; i += 8)
                 _m.Box(road.A + d * i + Y(.009f), new(.105f, .012f, 3.8f), White, yaw);
@@ -156,7 +161,7 @@ internal sealed partial class Valley
             var face = -across;
             var angle = Mathf.Atan2(face.X, face.Z);
             var foot = mid + across * (edge + .92f);
-            if (len > 26)
+            if (!graded && len > 26)
             {
                 _m.Box(foot, new(1.8f, .12f, len - 19), new("b7a99a"), yaw, Finish.Stone);
                 _m.Box(foot - across * .91f, new(.16f, .16f, len - 19), new("99928a"), yaw);
@@ -169,6 +174,7 @@ internal sealed partial class Valley
             {
                 var pole = road.A + i * d + across * (edge + 1.67f);
                 if (Reserved(pole) || Roads.Any(r => r != road && r.Distance(pole) < r.Width / 2 + 1)) { last = null; continue; }
+                if (graded) pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
                 _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), new("807c70"), solid: true);
                 _m.Beam(pole + Y(6.7f), pole + Y(6.7f) + face * 1.35f, .07f, Ink);
@@ -191,6 +197,16 @@ internal sealed partial class Valley
                 if (Reserved(p) || Roads.Any(r => r != road && r.Distance(p) < r.Width / 2 + depth * .7f)
                     || _plots.Exists(q => q.DistanceSquaredTo(p) < 30)) continue;
                 _plots.Add(p);
+                if (graded)
+                {
+                    // Keep the plot and its roof level. Continue the foundation down
+                    // past the rear falloff, with the sill at the high end of the walk.
+                    var front = p + face * (depth / 2);
+                    var half = d * (width / 2);
+                    float sill = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
+                    _m.Box(p + Y((sill - .1f) / 2), new(width, sill + .1f, depth), new("948576"), angle, Finish.Stone, 0, true);
+                    p.Y = sill;
+                }
                 House(p, width, depth, angle, old);
             }
         }

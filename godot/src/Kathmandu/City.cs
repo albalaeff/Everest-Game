@@ -65,7 +65,7 @@ public partial class City : Node3D
         var wheel = Model.Wheel();
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
-        Vehicle.Build(wheel);
+        Vehicle.Build(wheel, _valley.Grade);
         _life = new StreetLife(this, _valley, wheel);
         AddChild(_camera);
         var layer = new CanvasLayer { ProcessMode = ProcessModeEnum.Always };
@@ -163,7 +163,7 @@ public partial class City : Node3D
             foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
             {
                 var point = Vehicle.Position + Vehicle.Basis.X * side;
-                point.Y = .08f;
+                point.Y = _valley.Grade.Height(point) + .08f;
                 var query = new PhysicsShapeQueryParameters3D
                 {
                     Shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f },

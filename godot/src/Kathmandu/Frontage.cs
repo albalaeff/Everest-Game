@@ -41,7 +41,9 @@ internal sealed partial class Valley
                 _m.Beam(at(x, 2.54f, .05f), at(x, 2.54f - drop, 1.16f), w / n, shade, 2, .055f);
                 Trim(x, 2.46f - drop, 1.145f, w / n, .17f, .065f, shade);
             }
-            Trim(0, .15f, .38f, w - .28f, .21f, .66f, new("968577"), Finish.Stone);
+            // Continue a raised display plinth down to the sloping footway.
+            float skirt = p.Y > 0 ? p.Y + .1f : 0;
+            Trim(0, .15f - skirt / 2, .38f, w - .28f, .21f + skirt, .66f, new("968577"), Finish.Stone);
             Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
             for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
             Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);

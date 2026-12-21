@@ -12,6 +12,7 @@ public partial class ExpeditionCar : RigidBody3D
     private readonly PhysicsRayQueryParameters3D[] _rays = new PhysicsRayQueryParameters3D[4];
     private float _steer;
     private float _rotation;
+    private RoadGrade _grade = null!;
     public bool Driving { get; set; }
     internal Key CheckKey { get; set; }
     public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
@@ -19,8 +20,9 @@ public partial class ExpeditionCar : RigidBody3D
     public int Gear { get; private set; } = 1;
     private static readonly float[] Ratios = [3.78f, 2.18f, 1.53f, 1.12f, .85f, .68f];
 
-    internal void Build(Mesh wheel)
+    internal void Build(Mesh wheel, RoadGrade grade)
     {
+        _grade = grade;
         Mass = 1830;
         CollisionLayer = 4;
         CollisionMask = 1 | 2 | 8;
@@ -63,7 +65,7 @@ public partial class ExpeditionCar : RigidBody3D
         Street best = Streets.Roads[0];
         foreach (var r in Streets.Roads) if (r.Distance(p) < best.Distance(p)) best = r;
         var forward = best.Dir.Dot(-Basis.Z) < 0 ? -best.Dir : best.Dir;
-        GlobalTransform = new(Basis.LookingAt(forward), best.Nearest(p) + Vector3.Up * .83f);
+        GlobalTransform = _grade.AxlePose(best.Nearest(p), forward).Translated(Vector3.Up * .83f);
         LinearVelocity = AngularVelocity = Vector3.Zero;
         ResetPhysicsInterpolation();
     }
@@ -116,9 +118,18 @@ public partial class ExpeditionCar : RigidBody3D
             var forward = (-basis.Z).Rotated(basis.Y, angle).Slide(normal).Normalized();
             var right = forward.Cross(normal);
             float brake = park && i >= 2 ? 1 : braking ? (i < 2 ? 1 : .71f) : pedal == 0 ? .054f : 0;
-            var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f,
-                brake, park && Driving && i >= 2 ? grip * .77f : grip);
-            ApplyForce(normal * load + forward * (float)force.Along + right * (float)force.Across, point);
+            float traction = park && Driving && i >= 2 ? grip * .77f : grip;
+            var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
+            var shear = forward * (float)force.Along + right * (float)force.Across;
+            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f && _grade.Height(ray.From) > 0)
+            {
+                // Slip-based braking alone needs downhill motion to develop force.
+                // At rest on the grade, balance the horizontal push of each spring
+                // with static friction in the contact plane, within the same grip limit.
+                var hold = (Vector3.Up / normal.Y - normal) * load;
+                shear = (shear + hold).LimitLength(traction * load);
+            }
+            ApplyForce(normal * load + shear, point);
         }
         ApplyCentralForce(-LinearVelocity * LinearVelocity.Length() * .61f);
     }

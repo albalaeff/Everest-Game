@@ -21,6 +21,7 @@ internal sealed class StreetLife
     private readonly List<Motor> _motors = [];
     private readonly List<Walker> _people = [];
     private readonly Node3D _root;
+    private readonly RoadGrade _grade;
     private readonly Random _random = new(163);
     private readonly List<PackedScene> _cast = [];
     internal IReadOnlyList<PackedScene> Cast => _cast;
@@ -33,6 +34,7 @@ internal sealed class StreetLife
     public StreetLife(Node3D root, Valley valley, Mesh wheel)
     {
         _root = root;
+        _grade = valley.Grade;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
         var names = new[] { "Security_Male_01" }.Concat(
             Enumerable.Range(1, 21).SelectMany(i => new[] { $"Male_Adult_{i:00}", $"Female_Adult_{i:00}" }))
@@ -167,6 +169,7 @@ internal sealed class StreetLife
     private sealed class Walker(CharacterBody3D body, int style, Vector3 a, Vector3 b)
     {
         public readonly CharacterBody3D Body = body;
+        public readonly bool GradedWalk = body.Position.Y > 0;
         public readonly int Style = style;
         public readonly Vector3 A = a, B = b;
         public Node3D? Model;
@@ -190,6 +193,8 @@ internal sealed class StreetLife
             Position = a.Lerp(b, _random.NextSingle()),
             Visible = false
         };
+        // These paths start and turn on the level-width portion of the footway.
+        body.Position += Vector3.Up * _grade.Height(body.Position);
         _root.AddChild(body);
         body.AddChild(new CollisionShape3D { Position = Vector3.Up * .91f, Shape = new CapsuleShape3D { Radius = .24f, Height = 1.77f } });
         _people.Add(new Walker(body, style, a, b));
@@ -212,7 +217,8 @@ internal sealed class StreetLife
         p.Model = pool.TryPop(out var free) ? free : _cast[p.Style].Instantiate<Node3D>();
         p.Body.AddChild(p.Model);
         p.Model.Rotation = Vector3.Up * Mathf.Pi;
-        p.Model.Position = Vector3.Up * .055f;
+        // The pilot's footway is already included in the body's elevation.
+        p.Model.Position = Vector3.Up * (.055f - (p.GradedWalk ? RoadGrade.Kerb : 0));
         p.Motion = (AnimationPlayer)p.Model.FindChild("AnimationPlayer", true, false);
         string clip = p.Motion.GetAnimationList().First(n => n != "RESET");
         p.Motion.Play(clip);
@@ -228,11 +234,11 @@ internal sealed class StreetLife
             foreach (var model in pool) model.Free();
     }
 
-    private static void Place(Motor m, float dt)
+    private void Place(Motor m, float dt)
     {
         m.At = (m.At + m.Speed * dt) % m.Path.GetBakedLength();
-        var forward = m.Here.DirectionTo(m.Ahead(.75f));
-        m.Body.Transform = new(Basis.LookingAt(forward), m.Here);
+        var here = m.Here;
+        m.Body.Transform = _grade.AxlePose(here, here.DirectionTo(m.Ahead(.75f)));
         if (m.Body.Visible)
             foreach (var w in m.Wheels) w.Rotation = Vector3.Left * (m.At / .38f);
     }
@@ -252,6 +258,7 @@ internal sealed class StreetLife
             if (walking)
             {
                 var diff = (p.Back ? p.A : p.B) - body.Position;
+                if (p.GradedWalk) diff.Y = 0;
                 var heading = diff.Normalized();
                 if (diff.LengthSquared() < .12f || p.Wait > .7f) { p.Back = !p.Back; p.Wait = 0; }
                 else
@@ -260,6 +267,7 @@ internal sealed class StreetLife
                     var start = body.Position;
                     body.Velocity = heading * 1.35f;
                     body.MoveAndSlide();
+                    if (p.GradedWalk) body.Position = body.Position with { Y = _grade.Height(body.Position) };
                     float step = start.DistanceTo(body.Position);
                     p.Wait = step < dt * .35f ? p.Wait + dt : 0;
                     p.Stride += step;
