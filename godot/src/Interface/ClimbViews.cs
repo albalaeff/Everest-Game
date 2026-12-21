@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Climbing;
 using Everest.Core;
+using Everest.Physics;
 using Everest.Simulation;
 using CoreBody = Everest.Simulation.BodyView;
 using CorePack = Everest.Simulation.PackView;
@@ -39,12 +40,13 @@ public static class ClimbViews
             Rounded(carried + pack.Weight));
     }
 
-    /// <summary>The player's body as they feel it, in content/tent.json's words.</summary>
-    public static BodyView Body(Climb climb, Words words) => Body(climb.Rules.Body.Climber(climb.Player));
+    /// <summary>The player's self-check reads both their condition and the injuries from their falls.</summary>
+    public static BodyView Body(Climb climb, Words words) =>
+        Body(climb.Rules.Body.Climber(climb.Player), climb.Physics.Climber(climb.Player).Injuries);
 
-    public static BodyView Body(CoreBody body) => new(
+    public static BodyView Body(CoreBody body, IReadOnlyList<Injury> injuries) => new(
         Readouts.Word(body.Tiredness),
-        [.. body.Symptoms.Select(symptom => Readouts.Word(symptom))],
+        Readouts.SelfCheck(body.Symptoms, injuries),
         (int)Math.Round(body.Oximeter),
         Readouts.Word(body.Pace));
 

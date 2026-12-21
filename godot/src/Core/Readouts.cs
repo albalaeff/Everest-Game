@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
+using Everest.Physics;
+using Everest.Simulation;
 
 namespace Everest.Core;
 
@@ -11,6 +15,14 @@ namespace Everest.Core;
 /// </summary>
 public static class Readouts
 {
+    /// <summary>The self-check names a landing's injuries even when the body reports no symptoms.
+    /// Only the limb and injury belong here, so first-aid progress doesn't redraw the sheet.</summary>
+    public static IReadOnlyList<string> SelfCheck(IReadOnlyList<Symptom> symptoms, IReadOnlyList<Injury> injuries) =>
+    [
+        .. injuries.Select(injury => $"injury.{Word(injury.Kind)}.{Word(injury.Part)}"),
+        .. symptoms.Select(symptom => Word(symptom)),
+    ];
+
     /// <summary>The clock at <paramref name="hour"/>, "06:24": the minute it is, not the one it nears.</summary>
     public static string Clock(double hour)
     {
