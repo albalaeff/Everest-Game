@@ -124,7 +124,7 @@ public static class CoachCard
     /// <paramref name="said"/> (content/coach.json) and <paramref name="hud"/> (content/hud.json).</summary>
     public static CardView? Of(Coach coach, ICoachWorld world, Texts said, Texts hud)
     {
-        if (coach.Shown is not { } tip)
+        if (coach.CardTip is not { } tip)
         {
             return null;
         }
@@ -160,7 +160,7 @@ public static class CoachCard
         {
             marks.Add(new WorldMark(change.Anchor, Slope.RopeSide, said.Say(change.Next is null ? "mark.rope-end" : "mark.anchor"), null));
         }
-        if (CoachPointer.Point(coach.Shown, world, change) is { AtThePlace: true } pointing)
+        if (CoachPointer.Point(coach.CardTip, world, change) is { AtThePlace: true } pointing)
         {
             var side = OnTheRope.Contains(pointing.Says) ? Slope.RopeSide : pointing.Says == PointerSays.Raise ? 0 : view.Side;
             var (key, words) = Key(said.Say($"point.{Readouts.Word(pointing.Says)}.pc"));

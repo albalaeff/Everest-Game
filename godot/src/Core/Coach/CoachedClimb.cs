@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Agents;
+using Everest.Content;
 using Everest.Physics;
 using Everest.Simulation;
 
@@ -22,7 +23,8 @@ public sealed class CoachedClimb(
     string player,
     Jolts? jolts,
     double safeBelow,
-    Func<bool> assisted) : IPointerWorld
+    Func<bool> assisted,
+    (Sherpa Guide, Section Route)? team = null) : IPointerWorld
 {
     /// <summary>How near behind the player, along the ground, someone coming past them on their rope is
     /// said to be passing them: a few steps.</summary>
@@ -39,6 +41,27 @@ public sealed class CoachedClimb(
     public JoltKind? Jolt() => jolts?.ComingTo(player);
 
     public bool Passing() => physics.PasserOf(player, PassingWithin) is not null;
+
+    // PasserOf also sees Pemba's steps back towards the lip. In Raising he stops there to
+    // take the haul. Keep the warning if anyone else could be passing or his target is unclear.
+    internal bool ReturningToRepair()
+    {
+        const string wide = "wide-crevasse";
+        if (!Assisted || team is not { } solo || solo.Guide.View is not { Doing: SherpaDoing.Raising } guide
+            || physics.Climbers.Count != 2 || physics.PasserOf(player, PassingWithin) != guide.Climber)
+        {
+            return false;
+        }
+        if (Player() is not { OnTrail: true, Walking: Direction.Stop, First: wide, Second: wide }
+            || !Ladders.Where(id => Condition(id) == LadderCondition.Broken).SequenceEqual([wide]))
+        {
+            return false;
+        }
+        // Only the first step onto the far bank. Further along he could actually walk past us.
+        var ladder = solo.Route.Layout.Ladders.FirstOrDefault(l => l.Id == wide);
+        var step = solo.Route.Settings.FastestWalk * SimulationClock.StepSeconds;
+        return ladder is not null && Along() >= ladder.To && Along() <= ladder.To + step && physics.Along(guide.Climber) > Along();
+    }
 
     public LadderCondition Condition(string ladder) => physics.LadderCondition(ladder);
 
