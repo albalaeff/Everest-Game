@@ -177,7 +177,9 @@ internal sealed partial class Valley
         _m.Box(Park + Y(.01f), new(62, .12f, 76), new("869153"), kind: Finish.Leaves);
         for (int i = 0; i < 24; i++) Tree(Park + P(R(-27, 27), R(-31, 31)));
         _m.Box(Durbar + Y(.025f), new(76, .055f, 70), new("bc7863"), kind: Finish.Stone);
-        Pagoda(Durbar + P(-20, -17), 1, 4);
+        var shrine = Durbar + P(-20, -17);
+        _m.Wall(shrine + Y(2), new(15, 4, 15)); // Keep the original plaza contact.
+        DurbarShrine.Build(_root, shrine, _m.Surface);
         Pagoda(Durbar + P(17, -22), .8f, 3);
         Pagoda(Durbar + P(16, 19), .66f, 3);
         Pagoda(Thamel + P(-13, 15), .41f, 1);
