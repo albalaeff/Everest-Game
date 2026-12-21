@@ -23,12 +23,16 @@ internal sealed partial class Valley
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
-        Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
-        Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
-        Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
-        Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
-        Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
-        if (title.Length > 0) _m.Sign(at(0, 2.90f, .41f), angle, title, Math.Min(.4f, w / (title.Length * .82f)), light, 57);
+        bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
+        if (!market)
+        {
+            Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
+            Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
+            Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
+            Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
+            Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
+            if (title.Length > 0) _m.Sign(at(0, 2.90f, .41f), angle, title, Math.Min(.4f, w / (title.Length * .82f)), light, 57);
+        }
         if (open)
         {
             int stock = _detail.Next(3);
@@ -83,6 +87,7 @@ internal sealed partial class Valley
             Trim(x, y, 1.36f, .14f, 1.01f, 1.44f, White);
             Trim(x, y, 1.36f, .16f, .92f, 1.35f, accent);
             var word = _blades[_detail.Next(_blades.Length)];
+            if (market) word = "दाल";
             foreach (int s in new[] { 1, -1 })
                 _m.Sign(at(x + s * .092f, y, 1.36f), angle + s * Mathf.Pi / 2, word, .3f, White, 45);
             _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
