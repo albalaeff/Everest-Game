@@ -45,6 +45,7 @@ public sealed partial class BodySheet : Sheet
     };
 
     private BodyView _view;
+    private Control? _close;
 
     public BodySheet(BodyView view)
     {
@@ -61,7 +62,30 @@ public sealed partial class BodySheet : Sheet
 
     protected override string? Glyph => "body";
 
-    public override IEnumerable<(Hint Hint, string Words)> Hints() => [(Hint.Close, Words.Hud.Say("key.close"))];
+    // The usual Close cap says Esc, which stows a held device first. Tab always closes just this sheet.
+    public override IEnumerable<(Hint Hint, string Words)> Hints() => [];
+
+    private void CloseHint()
+    {
+        if (_close is { } previous)
+        {
+            RemoveChild(previous);
+            previous.QueueFree();
+        }
+        var hint = KeyCaps.Pair("Tab", Words.Hud.Say("key.close"), GameTheme.Hint);
+        _close = hint;
+        AddChild(hint);
+        hint.SetAnchorsPreset(LayoutPreset.BottomLeft);
+        hint.GrowVertical = GrowDirection.Begin;
+        hint.ThemeChanged += Place;
+        Place();
+
+        void Place()
+        {
+            hint.OffsetLeft = hint.OffsetRight = Constant("left");
+            hint.OffsetTop = hint.OffsetBottom = -Constant("bottom");
+        }
+    }
 
     protected override void Build(VBoxContainer column)
     {
@@ -83,6 +107,7 @@ public sealed partial class BodySheet : Sheet
         column.AddChild(Indented(new Rule()));
         column.AddChild(Gap(gap));
         column.AddChild(Indented(Symptoms()));
+        CloseHint();
     }
 
     /// <summary>How much the climber has left: a bolt on a dial, the word for how they feel under it.</summary>
