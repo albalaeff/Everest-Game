@@ -111,6 +111,15 @@ public static class CoachCard
     public static (bool Own, string Name) WordsOf(CoachTip tip, bool assisted) =>
         OwnWords.TryGetValue((tip, assisted), out var own) ? (true, own) : (false, $"{Coach.Name(tip)}.pc");
 
+    // Footwork defers a stop or reversal while the body is climbing the ice.
+    internal static (bool Own, string Name) WordsOf(CoachTip tip, bool assisted, bool onIce) =>
+        (tip, assisted, onIce) switch
+        {
+            (CoachTip.SeracCrack, true, true) => (true, "coach.say.serac-crack-assisted-ice"),
+            (CoachTip.Gust, true, true) => (true, "coach.say.gust-assisted-ice"),
+            _ => WordsOf(tip, assisted),
+        };
+
     /// <summary>The card for the coach's tip now, or none: <paramref name="coach"/>'s words from
     /// <paramref name="said"/> (content/coach.json) and <paramref name="hud"/> (content/hud.json).</summary>
     public static CardView? Of(Coach coach, ICoachWorld world, Texts said, Texts hud)
@@ -121,10 +130,7 @@ public static class CoachCard
         }
         var view = world.Player();
         var (topic, glyph) = Topic(tip);
-        // Footwork defers a stop or reversal while the body is climbing the ice.
-        var (own, name) = tip == CoachTip.SeracCrack && world.Assisted && view.OnIce
-            ? (true, "coach.say.serac-crack-assisted-ice")
-            : WordsOf(tip, world.Assisted);
+        var (own, name) = WordsOf(tip, world.Assisted, view.OnIce);
         // Right of the trail, forward stops short of the first ladder. A clip still takes the approach rope.
         if (tip == CoachTip.LadderUp && !world.Assisted && view is { OnTrail: false, Side: > 0, Ladder: null, Falling: false }
             && (view.First == "approach" || view.Second == "approach") && world.RopeWithin() == "approach")
