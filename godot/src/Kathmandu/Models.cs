@@ -77,6 +77,7 @@ internal sealed class Model
 
     public static Mesh Coachwork(Color c, bool expedition, bool van)
     {
+        if (!expedition && !van && c == new Color("556776")) return TrafficHatchback.Build(c);
         var m = new Model();
         var trim = new Color("171d23"); var silver = new Color("afb2ae");
         float roof = van ? 2.16f : expedition ? 1.83f : 1.55f;
