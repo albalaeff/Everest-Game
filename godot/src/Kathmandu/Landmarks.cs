@@ -12,7 +12,7 @@ internal sealed partial class Valley
     private void AirportHall()
     {
         float east = Mathf.Pi / 2;
-        _m.Box(new(677, 0, 150), new(23, .04f, 24), new("bcaf98"), kind: Finish.Tile);
+        new ArrivalBay(_root, _m).Build();
         _m.Box(new(677, 5.55f, 150), new(24, .5f, 25), new("d1c9bc"), solid: true);
         _m.Box(new(688, 2.7f, 150), new(.5f, 5.4f, 24), Red, kind: Finish.Brick, solid: true);
         foreach (int dir in new[] { -1, 1 })
@@ -36,29 +36,8 @@ internal sealed partial class Valley
         }
         _m.Box(new(661.4f, 5, 150), new(10, .55f, 85), White);
         _m.Box(new(666, 4.1f, 150), new(.55f, 2.4f, 4.1f), Blue);
-        _m.Sign(new(666.31f, 3.81f, 150), east, "EXIT    /    KATHMANDU", .29f, White);
         _m.Box(new(666, 6.6f, 150), new(.6f, 2.6f, 25), Red, kind: Finish.Brick);
         _m.Sign(new(665.6f, 6.65f, 150), -east, "TRIBHUVAN INTERNATIONAL AIRPORT", .87f, White, 112);
-        for (int x = 668; x < 688; x += 3)
-        {
-            _m.Box(new(x, 5.24f, 150), new(.14f, .22f, 24), Wood);
-            for (int z = 142; z <= 158; z += 4)
-                _m.Box(new(x + 1.4f, 5.21f, z), new(1.88f, .1f, .45f), White, kind: Finish.Lamp);
-        }
-        for (int z = 141; z <= 159; z += 4)
-        {
-            _m.Box(new(676, .55f, z), new(1.14f, 1.1f, 2.75f), Wood, solid: true);
-            _m.Box(new(676, 1.12f, z), new(1.32f, .11f, 2.91f), new("d7c6ae"));
-            _m.Box(new(676, 1.38f, z - .67f), new(.12f, .45f, .68f), Ink);
-            _m.Box(new(676, 2.12f, z - 1.26f), new(.18f, 4.22f, .13f), Wood);
-            _m.Box(new(676, 2.12f, z + 1.26f), new(.18f, 4.22f, .13f), Wood);
-            _m.Box(new(676, 2.64f, z), new(.34f, .65f, 2.72f), z == 149 ? new("087452") : Blue);
-            _m.Sign(new(676.19f, 2.64f, z), east, z == 149 ? "03    OPEN" : "CLOSED", .27f, White);
-        }
-        _m.Sign(new(676.3f, 3.78f, 150.55f), east, "IMMIGRATION    /    VISITORS", .46f, White);
-        _m.Box(new(676, 3.78f, 150), new(.5f, 1.05f, 23.8f), Blue);
-        _m.Sign(new(676.28f, 3.8f, 157.41f), east, "अध्यागमन", .48f, White);
-        _m.Sign(new(676.28f, 3.8f, 143.6f), east, "नेपाल", .49f, White);
         foreach (int sign in new[] { -1, 1 })
         {
             for (int i = 0; i < 4; i++)
@@ -91,17 +70,6 @@ internal sealed partial class Valley
             MaterialOverride = new StandardMaterial3D { AlbedoColor = Red }
         });
         _root.AddChild(GateDoor);
-        for (int i = 0; i < 5; i++)
-        {
-            foreach (float z in new[] { 147.5f, 152.6f })
-            {
-                var post = P(678 + i * 1.6f, z);
-                _m.Drum(post + Y(.5f), .08f, 1, Ink);
-                _m.Drum(post + Y(.065f), .35f, .09f, Ink);
-            }
-        }
-        foreach (float z in new[] { 147.5f, 152.6f })
-            _m.Box(new(681.2f, .86f, z), new(6.4f, .09f, .035f), Red, solid: true);
         _m.Box(new(635, -.026f, 150), new(63, .046f, 62), new("89847a"), kind: Finish.Tar);
         for (int i = 0; i < 12; i++)
             _m.Box(new(655, .018f, 145 + i * .92f), new(3.9f, .015f, .47f), White);
@@ -113,7 +81,6 @@ internal sealed partial class Valley
         _m.Box(new(583, 6.2f, 150), new(.26f, .17f, 14), Ink);
         Walks.Add((P(659, 141), P(659, 159)));
         Walks.Add((P(617, 157), P(646, 157)));
-        Light(new(680, 4, 150), new("fff2d6"), 10, 1.55f);
     }
 
     private void Light(Vector3 p, Color color, float radius, float energy) =>
