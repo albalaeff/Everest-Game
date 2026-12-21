@@ -167,6 +167,126 @@ public class CoachCardTests
         Assert.Equal("R", CoachCard.Marks(coach, world, said)[1].Key);
     }
 
+    private static (Coach Coach, FakeWorld World) ApproachingLadder(string from = "approach", string next = "block")
+    {
+        var view = Made.Walking(39.4) with { First = from, Second = from };
+        var world = new FakeWorld { View = view, Within = () => from, Ladders = [next], Ropes = [from, next] };
+        world.Shapes[from] = [new Point(27, 0), new Point(39, 0)];
+        world.Shapes[next] = [new Point(40, 0), new Point(40, 3)];
+        var coach = new Coach(new Kept { Text = """["walk"]""" });
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+        world.View = view with { X = 39.6 };
+        world.Within = () => next;
+        return (coach, world);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ru")]
+    public void Shows_the_first_ladder_changeover_from_the_first_available_clip_through_the_last_step(string code)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        var (coach, world) = ApproachingLadder();
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        var card = CoachCard.Of(coach, world, said, hud)!;
+        Assert.Equal(said.Say("anchor.pc"), card.Words);
+        Assert.Equal(["R", "R", "E", "E"], card.Steps.Select(step => CoachCard.Key(step.Words).Key));
+        Assert.Equal([null, "R"], CoachCard.Marks(coach, world, said).Select(mark => mark.Key));
+
+        world.View = world.View with { Second = "block", Ladder = "block" };
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        Assert.Equal(ChangeoverStep.JumarOff, coach.Changeover!.Now(world.View));
+        world.View = world.View with { First = null, Clipping = Cowstail.First };
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        Assert.Equal(ChangeoverStep.JumarOn, coach.Changeover!.Going(world.View));
+        Assert.Equal("E", CoachCard.Marks(coach, world, said)[1].Key);
+        Assert.False(coach.Learnt(CoachTip.Anchor));
+
+        world.View = world.View with { First = "block", Clipping = null };
+        Assert.Null(coach.Tip(world, 0.1));
+        Assert.Null(CoachCard.Of(coach, world, said, hud));
+        Assert.Empty(CoachCard.Marks(coach, world, said));
+        Assert.True(coach.Learnt(CoachTip.Anchor));
+    }
+
+    [Fact]
+    public void Completing_the_changeover_before_stepping_on_the_ladder_returns_to_the_ladder_tip()
+    {
+        var (coach, world) = ApproachingLadder();
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        world.View = world.View with { First = "block", Second = "block" };
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+    }
+
+    [Fact]
+    public void Finishing_the_first_changeover_does_not_hide_another_one_that_is_due()
+    {
+        var (coach, world) = ApproachingLadder();
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        world.Ropes = [.. world.Ropes, "next"];
+        world.Shapes["next"] = [new Point(40, 3), new Point(50, 3)];
+        world.View = world.View with { X = 40, Y = 3, First = "block", Second = "block", HeldBack = HeldBack.Rope };
+        world.Within = () => "next";
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        Assert.Equal(("block", "next"), (coach.Changeover!.From, coach.Changeover.Next));
+        Assert.Equal(ChangeoverStep.CarabinerOff, coach.Changeover.Now(world.View));
+    }
+
+    [Theory]
+    [InlineData("approach-2", "block")]
+    [InlineData("approach", "block-2")]
+    [InlineData("popcorn-drop", "tower")]
+    public void Other_rope_pairs_keep_the_reading_time_of_both_cards(string from, string next)
+    {
+        var (coach, world) = ApproachingLadder(from, next);
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, Coach.LeastSeconds));
+        world.View = world.View with { First = next, Second = next, Ladder = next };
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        Assert.Null(coach.Tip(world, Coach.LeastSeconds));
+    }
+
+    [Fact]
+    public void A_remembered_changeover_alone_cannot_cut_the_ladder_card_short()
+    {
+        var (coach, world) = ApproachingLadder();
+        var aligned = world.View;
+        world.View = aligned with { OnTrail = false, Side = 1.35 };
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+        world.View = aligned;
+        world.Within = () => "approach";
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+        world.Within = () => "block";
+        world.View = aligned with { X = 41 };
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+        world.View = aligned with { First = null, Second = "block" };
+        Assert.Equal(CoachTip.LadderUp, coach.Tip(world, 0.1));
+    }
+
+    [Fact]
+    public void A_warning_still_interrupts_the_first_ladder_and_keeps_its_reading_time()
+    {
+        var (coach, world) = ApproachingLadder();
+        world.Going = HazardKind.Serac;
+        Assert.Equal(CoachTip.SeracCrack, coach.Tip(world, 0.1));
+        world.Going = null;
+        Assert.Equal(CoachTip.SeracCrack, coach.Tip(world, 0.1));
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, Coach.LeastSeconds));
+    }
+
+    [Fact]
+    public void Completing_the_first_transfer_does_not_cut_short_a_warning_that_replaced_the_anchor()
+    {
+        var (coach, world) = ApproachingLadder();
+        Assert.Equal(CoachTip.Anchor, coach.Tip(world, 0.1));
+        world.Going = HazardKind.Serac;
+        Assert.Equal(CoachTip.SeracCrack, coach.Tip(world, 0.1));
+        world.Going = null;
+        world.View = world.View with { First = "block", Second = "block", Ladder = "block" };
+        Assert.Equal(CoachTip.SeracCrack, coach.Tip(world, 0.1));
+        Assert.Null(coach.Tip(world, Coach.LeastSeconds));
+    }
+
     [Fact]
     public void Lists_under_the_clip_the_carabiner_and_the_jumar_ticked_as_each_goes_on()
     {
