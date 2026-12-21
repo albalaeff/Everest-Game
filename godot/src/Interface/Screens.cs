@@ -181,6 +181,39 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>From the main menu to the climb, behind the night.</summary>
     public void Climb() => IntoClimb(null);
 
+    internal static bool FromCity { get; set; }
+
+    private static bool _openedCity;
+
+    public async void Kathmandu()
+    {
+        if (_busy) return;
+        _busy = true;
+        _openedCity = true;
+        await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
+        var loading = new Label
+        {
+            Text = "KATHMANDU    /    NEPAL",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AddChild(loading);
+        loading.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Callable.From(() =>
+        {
+            var tree = GetTree();
+            if (tree.ChangeSceneToFile("res://scenes/kathmandu.tscn") == Error.Ok)
+                tree.Paused = false;
+            else
+            {
+                loading.QueueFree();
+                _curtain.Open(0.35);
+                _busy = false;
+            }
+        }).CallDeferred();
+    }
+
     /// <summary>Whether setting off from Base Camp will replace an existing climb.</summary>
     internal bool ReplacesClimb => _climb?.Underway == true;
 
@@ -193,6 +226,9 @@ public sealed partial class Screens : CanvasLayer
             return;
         }
         var flow = new BaseCampFlow(_climb.Mountain, new KnowledgeBase(KnowledgeFiles.All), ClimbChoices.Load(Main.Saves));
+        var supplies = Core.Kathmandu.Arrival.Load(Main.Saves);
+        foreach (var item in Core.BaseCamp.PackChoice.Items)
+            flow.Pack.Set(item, supplies.Packed(item, flow.Pack.Counts[item]));
         Push(new ClimberScreen(flow));
     }
 
@@ -396,8 +432,28 @@ public sealed partial class Screens : CanvasLayer
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
         Push(new MainMenu { Started = _started || _climb?.Underway == true });
+        bool returned = FromCity;
+        if (FromCity)
+        {
+            _stack[^1].Choose("climb");
+            FromCity = false;
+        }
         await ToSignal(_curtain.Open(seconds), Tween.SignalName.Finished);
         _busy = false;
+        if (!_openedCity && !returned && Options.Parse(OS.GetCmdlineUserArgs()).Kathmandu)
+        {
+            Kathmandu();
+            return;
+        }
+        if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_MENU") == "1"
+            && OS.GetEnvironment("EVEREST_KTM_CHECK") is { Length: > 0 } folder)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var frame = GetViewport().GetTexture().GetImage();
+            frame.SavePng(System.IO.Path.Combine(folder, returned ? "return.png" : "menu.png"));
+            if (returned) GetTree().Quit();
+            else Kathmandu();
+        }
     }
 
     /// <summary>From the climb to the pause: the climb's last picture held still under the menu.</summary>

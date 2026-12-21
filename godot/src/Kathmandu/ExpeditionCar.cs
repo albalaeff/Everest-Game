@@ -1,0 +1,136 @@
+using System;
+using Godot;
+using Everest.Core.Kathmandu;
+
+namespace Everest.Kathmandu;
+
+/// <summary>Four independently sprung tyres. Body origin is the centre of mass, 67 cm above
+/// the road at rest. Forces are applied at the patches, so braking and turns transfer load.</summary>
+public partial class ExpeditionCar : RigidBody3D
+{
+    private readonly MeshInstance3D[] _wheels = new MeshInstance3D[4];
+    private readonly PhysicsRayQueryParameters3D[] _rays = new PhysicsRayQueryParameters3D[4];
+    private float _steer;
+    private float _rotation;
+    private RoadGrade _grade = null!;
+    public bool Driving { get; set; }
+    internal Key CheckKey { get; set; }
+    public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
+    public float Rpm { get; private set; }
+    public int Gear { get; private set; } = 1;
+    private static readonly float[] Ratios = [3.78f, 2.18f, 1.53f, 1.12f, .85f, .68f];
+
+    internal void Build(Mesh wheel, RoadGrade grade)
+    {
+        _grade = grade;
+        Mass = 1830;
+        CollisionLayer = 4;
+        CollisionMask = 1 | 2 | 8;
+        CenterOfMassMode = CenterOfMassModeEnum.Custom;
+        CenterOfMass = Vector3.Zero;
+        Inertia = new(3200, 3550, 1030);
+        ContinuousCd = true;
+        CanSleep = false;
+        LinearDampMode = DampMode.Replace;
+        LinearDamp = 0;
+        AngularDamp = .28f;
+        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
+        AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
+        _shell = Model.Part(this, Model.Coachwork(new("eab354"), true, false), Vector3.Down * .67f);
+        BuildCabin();
+        for (int i = 0; i < 4; i++)
+        {
+            _wheels[i] = Model.Part(this, wheel, Mount(i) + Vector3.Down * .29f);
+            _rays[i] = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Down, 2);
+        }
+        AddChild(new Label3D
+        {
+            Position = new(0, -.031f, 2.245f),
+            Text = "BA  8  8848",
+            FontSize = 36,
+            PixelSize = .0023f,
+            OutlineSize = 0,
+            DoubleSided = false
+        });
+        Position = Streets.Car + Vector3.Up * .71f;
+        Rotation = Vector3.Up * (Mathf.Pi / 2);
+    }
+
+    private static Vector3 Mount(int i) => new(i % 2 == 0 ? -.907f : .907f, 0, i < 2 ? -1.39f : 1.39f);
+
+    public void Recover()
+    {
+        Vector3 p = Position;
+        p.Y = 0;
+        Street best = Streets.Roads[0];
+        foreach (var r in Streets.Roads) if (r.Distance(p) < best.Distance(p)) best = r;
+        var forward = best.Dir.Dot(-Basis.Z) < 0 ? -best.Dir : best.Dir;
+        GlobalTransform = _grade.AxlePose(best.Nearest(p), forward).Translated(Vector3.Up * .83f);
+        LinearVelocity = AngularVelocity = Vector3.Zero;
+        ResetPhysicsInterpolation();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        bool Down(Key k) => Driving && (CheckKey == k || Input.IsPhysicalKeyPressed(k));
+        int pedal = (Down(Key.W) ? 1 : 0) - (Down(Key.S) ? 1 : 0);
+        int turn = (Down(Key.A) ? 1 : 0) - (Down(Key.D) ? 1 : 0);
+        float speed = Speed, v = MathF.Abs(speed);
+        float lockAngle = .586f / (1 + .0078f * v * v);
+        _steer = Mathf.MoveToward(_steer, turn * lockAngle, dt * (turn == 0 ? 2.45f : 1.34f));
+        bool braking = pedal * speed < -.4f;
+        bool park = !Driving || Down(Key.Space);
+        float rpm = v * Ratios[Gear - 1] * 97;
+        if (rpm > 4600 && Gear < Ratios.Length) Gear++;
+        else if (rpm < 1900 && Gear > 1) Gear--;
+        float ratio = pedal < 0 ? 3.5f : Ratios[Gear - 1];
+        Rpm = Mathf.Lerp(Rpm, Math.Max(820 + Math.Abs(pedal) * 560, v * ratio * 97), Math.Min(1, dt * 10));
+        if (_cabin.Visible) Instruments();
+        float torque = 270 - 85 * Mathf.Pow((Rpm - 3100) / 3000, 2);
+        float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;
+        var space = GetWorld3D().DirectSpaceState;
+        var basis = GlobalBasis;
+        float grip = .94f;
+        if (Driving)
+        {
+            var p = GlobalPosition with { Y = 0 };
+            grip = .57f;
+            foreach (var r in Streets.Roads) if (r.Distance(p) < r.Width / 2 + .1f) { grip = .94f; break; }
+        }
+        _rotation = Mathf.Wrap(_rotation - speed * dt / .38f, -Mathf.Pi, Mathf.Pi);
+        for (int i = 0; i < 4; i++)
+        {
+            var mount = Mount(i);
+            var ray = _rays[i];
+            ray.From = GlobalPosition + basis * mount;
+            ray.To = ray.From - basis.Y * .88f;
+            var hit = space.IntersectRay(ray);
+            float angle = i < 2 ? Mathf.Atan2(2.78f * Mathf.Tan(_steer), 2.78f + mount.X * Mathf.Tan(_steer)) : 0;
+            float travel = hit.Count == 0 ? .88f : ray.From.DistanceTo(hit["position"].AsVector3());
+            _wheels[i].Position = mount + Vector3.Down * (travel - .38f);
+            _wheels[i].Basis = new Basis(Vector3.Up, angle) * new Basis(Vector3.Right, _rotation);
+            if (hit.Count == 0) continue;
+            var normal = hit["normal"].AsVector3();
+            var point = hit["position"].AsVector3() - GlobalPosition;
+            var velocity = LinearVelocity + AngularVelocity.Cross(point);
+            float load = Mathf.Clamp((.79f - travel) * 37400 - velocity.Dot(normal) * 4520, 0, 18000);
+            var forward = (-basis.Z).Rotated(basis.Y, angle).Slide(normal).Normalized();
+            var right = forward.Cross(normal);
+            float brake = park && i >= 2 ? 1 : braking ? (i < 2 ? 1 : .71f) : pedal == 0 ? .054f : 0;
+            float traction = park && Driving && i >= 2 ? grip * .77f : grip;
+            var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
+            var shear = forward * (float)force.Along + right * (float)force.Across;
+            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f && _grade.Height(ray.From) > 0)
+            {
+                // Slip-based braking alone needs downhill motion to develop force.
+                // At rest on the grade, balance the horizontal push of each spring
+                // with static friction in the contact plane, within the same grip limit.
+                var hold = (Vector3.Up / normal.Y - normal) * load;
+                shear = (shear + hold).LimitLength(traction * load);
+            }
+            ApplyForce(normal * load + shear, point);
+        }
+        ApplyCentralForce(-LinearVelocity * LinearVelocity.Length() * .61f);
+    }
+}

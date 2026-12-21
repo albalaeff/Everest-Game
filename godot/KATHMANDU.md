@@ -1,0 +1,60 @@
+# Everest · Kathmandu preview
+
+## Start
+
+Open **Everest.exe**. Choose **Kathmandu** for arrivals or **Everest** for the mountain. For the preview on Windows, keep the executable, Everest.pck and the data_Everest_windows_x86_64 directory together. First launch and location changes may take a little while as Godot builds the scenery and loads the cast.
+
+The optional **Kathmandu Medium** shortcut opens the city with the Medium preset. The normal executable retains Everest’s graphics preferences. The command line equivalent is `Everest.exe -- --kathmandu --quality=medium`.
+
+## First visit
+
+1. Walk to lane 03. Press **E** near the desk, then **Enter** to present your passport. Pass through the gap on the left of the open desk and head straight outside.
+2. Walk up to your gold expedition 4×4 and press **E**. Only this vehicle can be driven. Traffic keeps left. Press **C** to alternate between driver and chase views.
+3. Press **M** and select a destination. Follow the orange line. The distance shown is straight-line distance. The orange square marks your parked car.
+4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
+5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
+
+| Action | Controls |
+| --- | --- |
+| Walk, look, run | W A S D, mouse, Shift |
+| Interact, enter or exit the 4×4 | E |
+| Accelerate, brake then reverse, steer | W, S, A / D |
+| Camera, look around, hold view | C while driving, mouse, right mouse button |
+| Handbrake, horn, recover | Space, H, R |
+| Map, inventory, locations | M, I, Esc |
+| Select, confirm, back | Up / Down, Enter, Esc |
+
+## Shops and saves
+
+You start with NPR 24,000. Prices and shops are fictional.
+
+| District | Shop | Stock |
+| --- | --- | --- |
+| Thamel | Khumbu Alpine | Second ice tool · 8,500 / Rescue kit · 6,400 |
+| Maitidevi | Summit Oxygen | Oxygen cylinder · 11,500 |
+| Ason | Ason Provisions | Two extra trail bars · 600 / Extra litre of water · 150 |
+
+The city saves passport clearance and receipts in `user://saves/kathmandu.txt`. A return visit starts outside arrivals with the car at pickup. The game keeps your climbing save separately. Current vehicle position and traffic reset between visits. To replay immigration from scratch, close the game and move just kathmandu.txt to a backup location.
+
+## Scope of this build
+
+The road graph covers 63 links and about 12.1 km in game space. The seven destinations also include Boudha Stupa, Durbar Square, Ratna Park and Tribhuvan Airport. It is a compressed interpretation with invented connecting blocks. Street grades, interiors, traffic behaviour and building detail are simplified. Only the three listed shops sell goods.
+
+The 649 people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+
+## References and credits
+
+- [Google Maps street panorama on Thamel Marg](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7157826,85.3115519&heading=345) informed the depth of awnings, projecting signs, shutters, overhead services, close fronts and roadside displays. Google imagery was used for visual reference only.
+- Visual and location references include [Tribhuvan International Airport](https://tiairport.com.np/faq/en), [Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa) and [Kathmandu Durbar Square](https://en.wikipedia.org/wiki/Kathmandu_Durbar_Square). The shop brands, street dressing and geometry were created for this game.
+- Map and building scale references © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Footprint samples in Thamel, Ason, Durbar and Boudha informed the variation in frontage sizes. The playable roads are laid out by hand.
+- Valley terrain in terrain/kathmandu.bin is a resampled Copernicus GLO-30 grid from [OpenTopography](https://opentopography.org/). Bounds in WGS84 are 85.15–85.51 E and 27.55–27.87 N. Grid sample 3 then every sixth cell, 216 × 192 signed 16-bit heights in metres. The surrounding ring is compressed for play. Copernicus DEM, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; distributed by OpenTopography.
+- [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft and the Rocketbox team, MIT. Full adult meshes, skeletal rigs, colour and normal textures and walk and stop poses were converted in Blender for Godot. The full notice is in climbers/city/LICENSE.md in source and Credits/city-LICENSE.md in the Windows preview.
+- [Poly Haven](https://polyhaven.com/license), CC0. [Red Brick](https://polyhaven.com/a/red_brick) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel. [Asphalt 03](https://polyhaven.com/a/asphalt_03) by Charlotte Baglioni and Dario Barresi. [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter) by Dario Barresi, Rico Cilliers and Charlotte Baglioni. [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest is used as the sky.
+- [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari), © 2022 The Noto Project Authors under the SIL Open Font License 1.1. Inter and Jost are the existing Everest fonts.
+- Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.
+
+## Development checks
+
+From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
+
+For the debug scene check, set EVEREST_KTM_CHECK to an **empty, existing absolute folder**, EVEREST_KTM_MENU to 1 and optionally EVEREST_KTM_FACES to 1, then start the project with `-- --quality=medium --windowed`. The probe uses its own city save under that folder. It takes pictures, checks clearance, entry, steering and braking, moves to the shops and landmarks, checks paths and saved receipts and returns to the mountain menu. The optional portrait sheet renders the full cast in a separate viewport. The frame sample is a short stationary check in Thamel and excludes scene loads. Unset the variables before normal play.

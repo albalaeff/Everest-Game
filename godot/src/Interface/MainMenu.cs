@@ -28,16 +28,19 @@ public sealed partial class MainMenu : Screen
         Text(heading, GameTheme.Motto, Words.Menu.Say("motto"));
         Gap(GameTheme.GapLarge);
         var lines = Group(GameTheme.Lines);
+        bool ru = Words.Language.Code == "ru";
+        Item(lines, "kathmandu", ru ? "Катманду" : "Kathmandu",
+            ru ? "Прибытие и снаряжение" : "Arrival and expedition supplies", Host.Kathmandu);
         var with = Words.Menu.Say("alone-with", ("name", Words.Sherpa.Say("name")));
         if (Started)
         {
-            Item(lines, "climb", Words.Screens.Say("resume"), with, Host.Climb);
+            Item(lines, "climb", (ru ? "Эверест  ·  " : "Everest  ·  ") + Words.Screens.Say("resume"), with, Host.Climb);
             // A new climb in place of the one under way, from Base Camp's screens (#489).
             Item(lines, "new-climb", Words.Screens.Say("new-climb"), null, Host.NewClimb);
         }
         else
         {
-            Item(lines, "climb", Words.Screens.Say("climb"), with, Host.NewClimb);
+            Item(lines, "climb", ru ? "Эверест" : "Everest", with, Host.NewClimb);
         }
         Item(lines, "settings", Words.Screens.Say("settings"), null, () => Host.Push(new SettingsScreen()));
         Item(lines, "quit", Words.Screens.Say("quit"), null, Host.Quit);

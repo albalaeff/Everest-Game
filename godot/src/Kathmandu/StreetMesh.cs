@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Everest.Kathmandu;
+
+internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric }
+
+/// <summary>Batch static detail by block and range. Each block uses one material, including
+/// the masonry, shutters, glazing and metal fittings. Collision is separate from trim.</summary>
+internal sealed class StreetMesh
+{
+    internal static readonly Color Ink = new("27272c"), White = new("efe5cf"), Gold = new("e5a945"),
+        Wood = new("5e342a"), Red = new("ad4535"), Glass = new("33414a");
+    private readonly Node3D _root;
+    private readonly ShaderMaterial _surface;
+    internal ShaderMaterial Surface => _surface;
+    private readonly Mesh _box = new BoxMesh();
+    private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
+    private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };
+    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color)>> _blocks = [];
+    private readonly Dictionary<(int, int), StaticBody3D> _walls = [];
+    private readonly int _range;
+    public int Pieces { get; private set; }
+
+    internal StreetMesh(Node3D root, int range)
+    {
+        _root = root;
+        _range = range;
+        var pixels = new byte[128 * 128 * 3];
+        new Random(809).NextBytes(pixels);
+        var noise = Image.CreateFromData(128, 128, false, Image.Format.Rgb8, pixels);
+        noise.GenerateMipmaps();
+        _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
+        _surface.SetShaderParameter("grain", ImageTexture.CreateFromImage(noise));
+        _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
+        _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
+        _surface.SetShaderParameter("shutter", GD.Load<Texture2D>("res://textures/kt_shutter.jpg"));
+        _surface.SetShaderParameter("plaster", GD.Load<Texture2D>("res://textures/kt_plaster.jpg"));
+    }
+
+    public void Add(Mesh mesh, Vector3 p, Vector3 size, Color color, Basis basis, Finish kind, int range)
+    {
+        var key = ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72), mesh, range);
+        if (!_blocks.TryGetValue(key, out var batch)) _blocks.Add(key, batch = []);
+        color.A = (int)kind / 15f;
+        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color));
+        Pieces++;
+    }
+
+    public void Box(Vector3 p, Vector3 size, Color color, float yaw = 0, Finish kind = Finish.Paint,
+        int range = 1, bool solid = false)
+    {
+        var basis = new Basis(Vector3.Up, yaw);
+        Add(_box, p, size, color, basis, kind, range);
+        if (solid) Wall(p, size, yaw);
+    }
+
+    public void Wall(Vector3 p, Vector3 size, float yaw = 0, bool floor = false)
+    {
+        var key = floor ? (-100, -100) : ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72));
+        if (!_walls.TryGetValue(key, out var body))
+        {
+            _walls[key] = body = new StaticBody3D { CollisionLayer = floor ? 2u : 1u };
+            _root.AddChild(body);
+        }
+        body.AddChild(new CollisionShape3D
+        {
+            Position = p,
+            Rotation = Vector3.Up * yaw,
+            Shape = new BoxShape3D { Size = size }
+        });
+    }
+
+    public void Ball(Vector3 p, Vector3 size, Color color, int range = 1, Finish kind = Finish.Paint) =>
+        Add(_sphere, p, size, color, Basis.Identity, kind, range);
+
+    public void Drum(Vector3 p, float diameter, float height, Color color, int range = 1) =>
+        Add(_drum, p, new(diameter, height, diameter), color, Basis.Identity, Finish.Paint, range);
+
+    public void Beam(Vector3 a, Vector3 b, float width, Color color, int range = 2, float height = 0)
+    {
+        var axis = b - a;
+        var basis = Basis.LookingAt(axis, Math.Abs(axis.Normalized().Y) > .99f ? Vector3.Forward : Vector3.Up);
+        Add(_box, (a + b) / 2, new(width, height == 0 ? width : height, axis.Length()), color, basis, Finish.Paint, range);
+    }
+
+    public void Sign(Vector3 position, float angle, string text, float height, Color color, float distance = 48)
+    {
+        _root.AddChild(new Label3D
+        {
+            Text = text,
+            Position = position,
+            Rotation = Vector3.Up * angle,
+            FontSize = 56,
+            Font = GD.Load<Font>(text[0] >= '\u0900' && text[0] <= '\u097f' ?
+                "res://fonts/NotoSansDevanagari.ttf" : "res://fonts/Inter.ttf"),
+            PixelSize = height / 50,
+            Modulate = color,
+            OutlineSize = 0,
+            Shaded = false,
+            VisibilityRangeEnd = distance,
+            DoubleSided = false
+        });
+    }
+
+    public void Flush()
+    {
+        foreach (var ((_, _, mesh, range), pieces) in _blocks)
+        {
+            var batch = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = mesh,
+                InstanceCount = pieces.Count
+            };
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                batch.SetInstanceTransform(i, pieces[i].Item1);
+                batch.SetInstanceColor(i, pieces[i].Item2);
+            }
+            _root.AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = batch,
+                MaterialOverride = _surface,
+                VisibilityRangeEnd = range switch { 0 => 0, 1 => _range, 2 => _range * .52f, _ => _range * .33f },
+                CastShadow = range > 1 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
+            });
+        }
+        _blocks.Clear();
+    }
+}
