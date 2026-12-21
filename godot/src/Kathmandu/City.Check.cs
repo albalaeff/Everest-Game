@@ -1,0 +1,192 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Everest.Core.Kathmandu;
+
+namespace Everest.Kathmandu;
+
+public partial class City
+{
+    // Set EVEREST_KTM_CHECK to an empty output folder for a repeatable, isolated smoke test
+    // of the actual Godot scene. Nothing in this probe reads or writes the climb's saves.
+    private async void CheckCity()
+    {
+        if (!_checking) return;
+        async Task Frames(int n)
+        {
+            for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        async Task Capture(string name)
+        {
+            await Frames(5);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            var error = image.SavePng(Path.Combine(_probe, name + ".png"));
+            GD.Print($"KTM {name} {error} pos={Player} speed={Vehicle.Speed:F2} fps={Engine.GetFramesPerSecond():F0}");
+        }
+        static void Verify(bool test, string label)
+        {
+            if (!test) throw new InvalidOperationException(label);
+            GD.Print($"KTM PASS {label}");
+        }
+        void Stand(Vector3 p, float yaw)
+        {
+            _feet.Position = p + Vector3.Up * .08f;
+            _yaw = yaw;
+            _pitch = -.045f;
+        }
+        try
+        {
+            if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
+            await Capture("arrival");
+            Verify(!Trip.Cleared && !_valley.GateDoor.IsQueuedForDeletion(), "passport required");
+            Stand(Streets.P(677.55f, 150.5f), 1.06f);
+            await Capture("counter");
+            Verify(_feet.TestMove(_feet.Transform, Vector3.Left * 3), "lane blocked before clearance");
+            Interact();
+            Verify(Panel == Page.Passport, "passport interaction");
+            Select();
+            await Frames(4);
+            Verify(Trip.Cleared && !IsInstanceValid(_valley.GateDoor), "lane opens");
+            Stand(Streets.P(677.55f, 150.84f), Mathf.Pi / 2);
+            Verify(!_feet.TestMove(_feet.Transform, Vector3.Left * 8), "passable lane after clearance");
+            Stand(Streets.P(653, 150), 2.1f);
+            await Capture("pickup");
+            Stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
+            Interact();
+            Verify(Driving, "enter vehicle");
+            await Frames(45);
+            Vehicle.CheckKey = Key.W;
+            await Frames(80);
+            await Capture("cockpit");
+            using var cameraKey = new InputEventKey { Pressed = true, Keycode = Key.C };
+            Handle(cameraKey);
+            Verify(!_driverView, "switch to chase camera");
+            await Frames(81);
+            await Capture("drive");
+            Verify(Vehicle.Speed > 7 && Vehicle.Position.X < 639, "acceleration on suspension");
+            Interact();
+            Verify(Driving, "moving vehicle stays occupied");
+            Vehicle.CheckKey = Key.D;
+            var before = Vehicle.Rotation.Y;
+            await Frames(13);
+            Verify(Vehicle.Rotation.Y < before - .008f, "steer right");
+            Vehicle.CheckKey = Key.S;
+            for (int i = 0; i < 165 && Vehicle.Speed > .6f; i++) await Frames(1);
+            Vehicle.CheckKey = Key.None;
+            await Frames(35);
+            GD.Print($"KTM braking {Vehicle.Speed} at {Vehicle.Position}");
+            Interact();
+            Verify(!Driving, "brake and exit");
+            Handle(cameraKey);
+            Verify(!_driverView, "walking cannot toggle vehicle camera");
+            foreach (var shop in Streets.Shops)
+            {
+                Stand(shop.Door + Vector3.Back.Rotated(Vector3.Up, shop.Yaw) * 7, shop.Yaw);
+                await Capture(shop.Name.Split(' ')[0]);
+                var test = Transform3D.Identity;
+                test.Origin = shop.Door + new Vector3(0, .1f, .8f).Rotated(Vector3.Up, shop.Yaw);
+                Verify(!_feet.TestMove(test, Vector3.Forward.Rotated(Vector3.Up, shop.Yaw) * 4), "clear entrance " + shop.Name);
+                Stand(shop.Door + new Vector3(1, .01f, -4.88f).Rotated(Vector3.Up, shop.Yaw), shop.Yaw);
+                Toast = 0;
+                await Capture("seller" + shop.Name.Split(' ')[0]);
+                await Frames(4);
+                Interact();
+                Verify(Panel == Page.Checkout, "browse " + shop.Name);
+                Select();
+                Open(Page.Play);
+            }
+            Verify(Arrival.Load(SaveFolder).Cash == 3400, "saved receipts");
+            Stand(Streets.P(-469, -272), 0);
+            Toast = 0;
+            await Frames(24);
+            ulong start = Time.GetTicksUsec();
+            for (int i = 0; i < 120; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GD.Print($"KTM Thamel 120 frames {120000000d / (Time.GetTicksUsec() - start):F1} FPS, viewport {GetViewport().GetVisibleRect().Size}");
+            await Capture("thamel");
+            Open(Page.Map);
+            await Capture("map");
+            Open(Page.Play);
+            Stand(Streets.Stupa + Streets.P(0, 40), 0);
+            _pitch = .36f;
+            await Capture("boudha");
+            Stand(Streets.Durbar + Streets.P(0, 14), .32f);
+            _pitch = .24f;
+            await Capture("durbar");
+            foreach (var destination in Streets.Places)
+                Verify(Streets.Guide(Streets.Car, destination.Point).Length > 2, destination.Name);
+            GD.Print("KTM CHECK COMPLETE");
+            if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
+            {
+                Open(Page.Pause);
+                Selection = 1;
+                Select();
+                return;
+            }
+            GetTree().Quit();
+        }
+        catch (Exception e)
+        {
+            GD.PushError(e.ToString());
+            GetTree().Quit(1);
+        }
+    }
+
+    // Render each actual skinned mesh in the same light. This catches import, rigging,
+    // transparency and texture regressions even for people missed on a walk through town.
+    private async Task Portraits()
+    {
+        const int size = 196;
+        var viewport = new SubViewport
+        {
+            Size = new(size, size),
+            OwnWorld3D = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            Msaa3D = Viewport.Msaa.Msaa2X
+        };
+        AddChild(viewport);
+        var camera = new Camera3D
+        {
+            Current = true,
+            Fov = 27,
+            Environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color,
+                BackgroundColor = new("22303b"),
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                AmbientLightColor = new("e8ecff"),
+                AmbientLightEnergy = .47f
+            }
+        };
+        viewport.AddChild(camera);
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-31, -39, 0), LightEnergy = 1.45f, LightColor = new("ffe5cd") });
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new(-23, 136, 0), LightEnergy = 2.1f });
+        using var sheet = Image.CreateEmpty(size * 8, size * ((_life.Cast.Count + 7) / 8), false, Image.Format.Rgba8);
+        int i = 0;
+        foreach (var scene in _life.Cast)
+        {
+            var actor = scene.Instantiate<Node3D>();
+            viewport.AddChild(actor);
+            actor.Rotation = Vector3.Up * .18f;
+            var motion = (AnimationPlayer)actor.FindChild("AnimationPlayer", true, false);
+            motion.Play(motion.GetAnimationList().First(n => n != "RESET"));
+            motion.Pause();
+            motion.Seek(motion.CurrentAnimationLength, true);
+            var rig = (Skeleton3D)actor.FindChildren("*", "Skeleton3D", true, false)[0];
+            _ = new Face(actor, Streets.P(i, 4));
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var eye = rig.ToGlobal(rig.GetBoneGlobalPose(rig.FindBone("Bip01 LEye")).Origin);
+            camera.Position = new(0, eye.Y - .029f, eye.Z + .945f);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var frame = viewport.GetTexture().GetImage();
+            frame.Convert(Image.Format.Rgba8);
+            sheet.BlitRect(frame, new Rect2I(0, 0, size, size), new(i % 8 * size, i / 8 * size));
+            actor.Free();
+            i++;
+        }
+        GD.Print($"KTM portraits {i} {sheet.SavePng(Path.Combine(_probe, "cast.png"))}");
+        viewport.QueueFree();
+    }
+}

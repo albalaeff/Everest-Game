@@ -1,0 +1,302 @@
+using System;
+using System.Linq;
+using Everest.Core;
+using Everest.Core.Kathmandu;
+using Everest.Interface;
+using Godot;
+using static Everest.Kathmandu.Streets;
+
+namespace Everest.Kathmandu;
+
+public partial class City : Node3D
+{
+    internal enum Page { Play, Map, Checkout, Passport, Pause, Bag }
+    internal Page Panel;
+    internal int Selection;
+    internal int Target;
+    internal Shop? Shop;
+    internal Arrival Trip = null!;
+    internal ExpeditionCar Vehicle = null!;
+    internal Vector3 Player => Vehicle.Driving ? Vehicle.Position : _feet.Position;
+    internal Vector3[] Route = [];
+    internal string Notice = "";
+    internal float Toast;
+    internal string Prompt = "";
+    internal bool Collected;
+    internal float Heading => _yaw;
+    internal bool InTerminal => Player.X > 665 && Player.X < 689 && Math.Abs(Player.Z - 150) < 12;
+    internal bool Driving => Vehicle.Driving;
+    private readonly CharacterBody3D _feet = new()
+    {
+        Name = "OnFoot",
+        CollisionLayer = 32,
+        CollisionMask = 1 | 2 | 4 | 8 | 16,
+        FloorSnapLength = .25f
+    };
+    private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 5800, Fov = 71 };
+    private readonly CityHud _hud = new();
+    private Valley _valley = null!;
+    private StreetLife _life = null!;
+    private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
+    private bool _changing;
+    private bool _driverView = true;
+    private readonly string _probe = OS.GetEnvironment("EVEREST_KTM_CHECK");
+    private bool _checking;
+    private CitySound _sound = null!;
+    private string? _checkFolder;
+    private string SaveFolder => _checkFolder ?? Main.Saves;
+
+    public override void _Ready()
+    {
+        _checking = OS.IsDebugBuild() && !string.IsNullOrEmpty(_probe);
+        if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
+        var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
+        var vp = GetViewport();
+        vp.Scaling3DScale = (float)g.Scale;
+        vp.Msaa3D = g.Msaa switch { 0 => Viewport.Msaa.Disabled, 4 => Viewport.Msaa.Msaa4X, 8 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Msaa2X };
+        vp.ScreenSpaceAA = g.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        RenderingServer.DirectionalShadowAtlasSetSize(g.ShadowSize, true);
+        Trip = Arrival.Load(SaveFolder);
+        _valley = new(this, g);
+        if (Trip.Cleared) _valley.GateDoor.QueueFree();
+        AddChild(_feet);
+        _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
+        _feet.Position = (Trip.Cleared ? P(661, 150) : P(683, 150.65f)) + Vector3.Up * .08f;
+        var wheel = Model.Wheel();
+        Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
+        AddChild(Vehicle);
+        Vehicle.Build(wheel);
+        _life = new StreetLife(this, _valley, wheel);
+        AddChild(_camera);
+        var layer = new CanvasLayer { ProcessMode = ProcessModeEnum.Always };
+        AddChild(layer);
+        layer.AddChild(_hud);
+        _hud.Game = this;
+        _sound = new CitySound(this);
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        _camera.Position = _feet.Position + Vector3.Up * 1.65f;
+        _camera.Rotation = new(_pitch, _yaw, 0);
+        if (_checking) CallDeferred(nameof(CheckCity));
+    }
+
+    public override void _ExitTree() => _life?.Dispose();
+
+    private void Say(string text)
+    {
+        Notice = text;
+        Toast = 3.5f;
+    }
+
+    internal void Open(Page next)
+    {
+        Panel = next;
+        Selection = next == Page.Map ? Target : 0;
+        GetTree().Paused = next != Page.Play;
+        Input.MouseMode = next == Page.Play ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        _hud.QueueRedraw();
+        _sound.Pause(next != Page.Play);
+    }
+
+    internal void Select()
+    {
+        switch (Panel)
+        {
+            case Page.Pause:
+                if (Selection == 1)
+                {
+                    _changing = true;
+                    Screens.FromCity = true;
+                    var tree = GetTree();
+                    tree.Paused = false;
+                    Input.MouseMode = Input.MouseModeEnum.Visible;
+                    if (tree.ChangeSceneToFile("res://scenes/main.tscn") != Error.Ok)
+                    {
+                        _changing = false;
+                        Screens.FromCity = false;
+                        Open(Page.Play);
+                        Say("Could not load Everest.");
+                    }
+                    return;
+                }
+                if (Selection == 2)
+                {
+                    if (Driving) Vehicle.Recover();
+                    else _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(683, .1f, 150.65f);
+                    _nav = 0;
+                }
+                break;
+            case Page.Map:
+                Target = Selection;
+                _nav = 0;
+                break;
+            case Page.Passport:
+                Trip.Clear();
+                if (Trip.Save(SaveFolder))
+                {
+                    _valley.GateDoor.QueueFree();
+                    Say("Passport stamped. Walk through lane 03 to your gold 4×4.");
+                }
+                else { Trip = new Arrival(); Say("Could not save your clearance. Try again."); }
+                break;
+            case Page.Checkout:
+                int item = Shop!.Stock[Selection];
+                if (Trip.Has(item)) Say("Already packed");
+                else if (!Trip.Buy(item)) Say("Insufficient funds");
+                else if (!Trip.Save(SaveFolder))
+                {
+                    Trip = Arrival.Load(SaveFolder);
+                    Say("Purchase could not be saved.");
+                }
+                else Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                _hud.QueueRedraw();
+                return;
+        }
+        Open(Page.Play);
+    }
+
+    internal void Interact()
+    {
+        if (Driving)
+        {
+            if (Vehicle.LinearVelocity.Length() > 1.1f) { Say("Stop before stepping out"); return; }
+            var space = GetWorld3D().DirectSpaceState;
+            foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
+            {
+                var point = Vehicle.Position + Vehicle.Basis.X * side;
+                point.Y = .08f;
+                var query = new PhysicsShapeQueryParameters3D
+                {
+                    Shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f },
+                    Transform = new(Basis.Identity, point + Vector3.Up * .91f),
+                    CollisionMask = 1 | 4 | 8 | 16
+                };
+                if (space.IntersectShape(query, 1).Count != 0) continue;
+                if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(Vehicle.Position, point + Vector3.Up, 1 | 8)).Count != 0) continue;
+                _feet.Position = point;
+                _feet.CollisionMask = 1 | 2 | 4 | 8 | 16;
+                _feet.CollisionLayer = 32;
+                Vehicle.Driving = false;
+                Vehicle.ShowCabin(false);
+                _yaw = Vehicle.Rotation.Y;
+                _pitch = -.065f;
+                _orbit = 0;
+                _nav = 0;
+                return;
+            }
+            Say("Both doors are blocked");
+        }
+        else if (!Trip.Cleared && Player.DistanceTo(Desk) < 3.15f) Open(Page.Passport);
+        else if (Shop != null) Open(Page.Checkout);
+        else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f)
+        {
+            Collected = true;
+            Toast = 0;
+            _feet.CollisionMask = 0;
+            _feet.CollisionLayer = 0;
+            Vehicle.Driving = true;
+            Vehicle.ShowCabin(_driverView);
+            _yaw = Vehicle.Rotation.Y;
+            _orbit = 0;
+            _pitch = 0;
+            _nav = 0;
+        }
+    }
+
+    internal void Handle(InputEvent input)
+    {
+        if (_changing) return;
+        if (input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            if (Driving) _orbit = Mathf.Clamp(_orbit - motion.Relative.X * .003f, _driverView ? -1.42f : -Mathf.Pi, _driverView ? 1.42f : Mathf.Pi);
+            else _yaw -= motion.Relative.X * .0026f;
+            _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * .0023f, Driving ? -.36f : -1.35f, Driving ? .2f : 1.35f);
+        }
+        if (input is not InputEventKey { Pressed: true, Echo: false } k) return;
+        var key = k.Keycode;
+        if (key == Key.Escape) { Open(Panel == Page.Play ? Page.Pause : Page.Play); return; }
+        if (key == Key.M && Trip.Cleared && Panel is Page.Play or Page.Map)
+        {
+            Open(Panel == Page.Map ? Page.Play : Page.Map);
+            return;
+        }
+        if (key == Key.I && Panel is Page.Play or Page.Bag) { Open(Panel == Page.Bag ? Page.Play : Page.Bag); return; }
+        if (Panel != Page.Play)
+        {
+            int count = _hud.Count;
+            if (key is Key.Up or Key.W) Selection = (Selection + count - 1) % count;
+            if (key is Key.Down or Key.S) Selection = (Selection + 1) % count;
+            if (key is Key.Enter or Key.KpEnter or Key.E) Select();
+            _hud.QueueRedraw();
+            return;
+        }
+        if (key == Key.E) Interact();
+        if (key == Key.C && Driving)
+        {
+            _orbit = _pitch = 0;
+            _driverView = !_driverView;
+            Vehicle.ShowCabin(_driverView);
+        }
+        if (key == Key.R && Driving) Vehicle.Recover();
+        if (key == Key.H && Driving) _sound.Horn();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        if (!Driving)
+        {
+            static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
+            _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
+            var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
+            var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
+            var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
+            velocity.Y = -2;
+            _feet.Velocity = velocity;
+            var last = _feet.Position;
+            _feet.MoveAndSlide();
+            _step += last.DistanceTo(_feet.Position) * 5.05f;
+            if (_feet.Position.Y < -1) _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+        }
+        _life.Step(dt, Player, Vehicle.Position);
+        Shop = Driving ? null : Shops.FirstOrDefault(s => Player.DistanceTo(s.Inside) < 2.78f && (Player - s.Door).Dot(s.Inside - s.Door) > 2.1f);
+        Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
+            Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
+        _nav -= dt;
+        if (_nav <= 0)
+        {
+            _nav = .32f;
+            Route = Guide(Player, Streets.Places[Target].Point);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        Toast -= dt;
+        if (Driving)
+        {
+            _yaw = Mathf.LerpAngle(_yaw, Vehicle.Rotation.Y, 1 - MathF.Exp(-6 * dt));
+            if (!Input.IsMouseButtonPressed(MouseButton.Right)) _orbit = Mathf.MoveToward(_orbit, 0, dt * 1.7f);
+            if (_driverView)
+            {
+                _camera.GlobalTransform = Vehicle.GlobalTransform * new Transform3D(
+                    Basis.FromEuler(new(_pitch - .159f, _orbit, 0)), new(.395f, .796f, .144f));
+            }
+            else
+            {
+                var focus = Vehicle.Position + Vector3.Up * 1.13f;
+                var offset = new Vector3(0, 1.71f - 6 * _pitch, 6.41f + Math.Min(1.45f, Math.Abs(Vehicle.Speed) * .065f)).Rotated(Vector3.Up, _yaw + _orbit);
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1));
+                _camera.Position = hit.Count == 0 ? focus + offset : hit["position"].AsVector3() - offset.Normalized() * .21f;
+                _camera.LookAt(focus - Vector3.Back.Rotated(Vector3.Up, _yaw + _orbit) * 2);
+            }
+        }
+        else
+        {
+            _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step));
+            _camera.Rotation = new(_pitch, _yaw, 0);
+        }
+        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal, _step);
+        _hud.QueueRedraw();
+    }
+}

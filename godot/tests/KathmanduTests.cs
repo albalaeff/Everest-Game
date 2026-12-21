@@ -1,0 +1,63 @@
+using Everest.Core.Kathmandu;
+using Everest.Simulation;
+using Xunit;
+
+namespace Everest.Tests;
+
+public class KathmanduTests
+{
+    [Fact]
+    public void CityCanBeSelectedExplicitlyWithoutChangingTheNormalLaunch()
+    {
+        Assert.False(Everest.Core.Options.Parse([]).Kathmandu);
+        Assert.True(Everest.Core.Options.Parse(["--kathmandu", "--quality=medium"]).Kathmandu);
+        Assert.Throws<ArgumentException>(() => Everest.Core.Options.Parse(["--kathmandu=other"]));
+    }
+
+    [Fact]
+    public void ClearingImmigrationUnlocksPurchasesAndSavingKeepsTheReceipt()
+    {
+        var trip = new Arrival();
+        Assert.False(trip.Buy(0));
+        Assert.False(trip.Buy(-1));
+        trip.Clear();
+        Assert.True(trip.Buy(0));
+        Assert.False(trip.Buy(0));
+        var loaded = Arrival.Read(trip.Write());
+        Assert.True(loaded.Cleared);
+        Assert.Equal(Arrival.Budget - Arrival.Stock[0].Price, loaded.Cash);
+        Assert.True(loaded.Has(0));
+        Assert.False(loaded.Buy(0));
+        Assert.Equal(1, loaded.Packed(PackItem.IceTool, 0));
+        Assert.Equal(2, loaded.Packed(PackItem.IceTool, 2));
+        Assert.Equal(0, loaded.Packed(PackItem.Oxygen, 0));
+    }
+
+    [Fact]
+    public void AShortWalletCannotBuyAnythingElseOrBecomeNegative()
+    {
+        var trip = new Arrival();
+        trip.Clear();
+        for (int i = 0; i < Arrival.Stock.Length; i++)
+        {
+            var before = trip.Cash;
+            Assert.Equal(before >= Arrival.Stock[i].Price, trip.Buy(i));
+            Assert.True(trip.Cash >= 0);
+        }
+        Assert.Contains(Enumerable.Range(0, Arrival.Stock.Length), i => !trip.Has(i));
+        Assert.False(Arrival.Read("bad").Cleared);
+    }
+
+    [Fact]
+    public void TyreForcesOpposeSlipAndShareOneGripLimit()
+    {
+        var dry = Tyre.Forces(4000, 10, 4, 6000, 0, 1);
+        var dust = Tyre.Forces(4000, 10, 4, 6000, 0, .55);
+        Assert.True(dry.Across < 0 && dry.Along > 0);
+        Assert.InRange(Math.Sqrt(dry.Across * dry.Across + dry.Along * dry.Along), 3999, 4001);
+        Assert.True(Math.Abs(dust.Across) < Math.Abs(dry.Across));
+        Assert.Equal((0d, 0d), Tyre.Forces(0, 10, 4, 6000, 0, 1));
+        Assert.True(Tyre.Forces(4000, -6, 0, 0, 1, 1).Along > 0);
+        Assert.Equal((0d, 0d), Tyre.Forces(4000, 0, 0, 0, 1, 1));
+    }
+}

@@ -1,0 +1,143 @@
+using System;
+using Godot;
+using static Everest.Kathmandu.StreetMesh;
+using static Everest.Kathmandu.Streets;
+
+namespace Everest.Kathmandu;
+
+internal sealed partial class Valley
+{
+    // Dressing has its own seed so a change to the stock never moves a whole street.
+    private readonly Random _detail = new(492);
+    private readonly string[] _blades = ["TEA", "INN", "CAFÉ", "मोमो", "खाजा", "चिया", "ART", "MAPS", "होटल", "SPA", "WOOL", "BAGS"];
+    private readonly Color[] _cloth = [new("ab3020"),new("b7661f"),new("27425d"),new("55a097"),new("742f50"),
+        new("a08c66"),new("ece1c3"),new("9d2844"),new("344d47"),new("c38b18")];
+
+    private void Frontage(Vector3 p, float w, float depth, float h, float angle, bool old, Color banner, string title,
+        Func<float, float, float, Vector3> at)
+    {
+        void Trim(float x, float y, float z, float width, float height, float d, Color c, Finish finish = Finish.Paint, int detail = 2)
+            => _m.Box(at(x, y, z), new(width, height, d), c, angle, finish, detail);
+        var dark = Ink.Darkened(.53f);
+        bool busy = old || title.Length > 0;
+        var light = banner == White ? Ink : White;
+        var accent = _cloth[_detail.Next(_cloth.Length)];
+        bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
+        Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
+        Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
+        Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
+        Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
+        Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
+        if (title.Length > 0) _m.Sign(at(0, 2.90f, .41f), angle, title, Math.Min(.4f, w / (title.Length * .82f)), light, 57);
+        if (open)
+        {
+            int stock = _detail.Next(3);
+            float drop = .12f + _detail.NextSingle() * .23f;
+            int n = old ? 11 : 1;
+            for (int i = 0; i < n; i++)
+            {
+                var shade = i % 2 == 0 ? accent : White;
+                var x = -w / 2 + w * (i + .5f) / n;
+                _m.Beam(at(x, 2.54f, .05f), at(x, 2.54f - drop, 1.16f), w / n, shade, 2, .055f);
+                Trim(x, 2.46f - drop, 1.145f, w / n, .17f, .065f, shade);
+            }
+            Trim(0, .15f, .38f, w - .28f, .21f, .66f, new("968577"), Finish.Stone);
+            Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
+            for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
+            Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
+            if (stock == 0 || stock == 1 && old)
+            {
+                for (int i = 0; i < 9; i++)
+                {
+                    float x = w * (.056f + .045f * i);
+                    float length = 1.28f + _detail.NextSingle() * .45f;
+                    Trim(x, 2.14f - length / 2, .345f + .05f * (i % 2), w * .047f, length, .117f,
+                        _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Trim(.25f * w, .36f + i * .55f, .38f, w * .41f, .08f, .52f, Wood);
+                    for (int j = 0; j < 5; j++)
+                        Trim(w * (.09f + j * .08f), .58f + i * .55f, .36f, w * .072f, .25f + _detail.NextSingle() * .15f, .33f,
+                            _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                }
+            }
+            if (old)
+            {
+                Trim(-w * .33f, .49f, .49f, 1.36f, .51f, .64f, Wood);
+                for (int j = 0; j < 6; j++)
+                    Trim(-w * .33f, .81f + j * .069f, .51f, 1.25f - .04f * j, .066f, .56f, _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+            }
+        }
+
+        if (busy)
+        {
+            float x = w * .405f;
+            float y = 3.92f + _detail.NextSingle() * .88f;
+            Trim(x, y + .59f, .99f, .09f, .074f, 2.1f, Ink);
+            Trim(x, y, 1.36f, .14f, 1.01f, 1.44f, White);
+            Trim(x, y, 1.36f, .16f, .92f, 1.35f, accent);
+            var word = _blades[_detail.Next(_blades.Length)];
+            foreach (int s in new[] { 1, -1 })
+                _m.Sign(at(x + s * .092f, y, 1.36f), angle + s * Mathf.Pi / 2, word, .3f, White, 45);
+            _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
+            if (old && _detail.Next(2) == 0)
+                for (int j = 0; j < 3; j++)
+                {
+                    var pot = at(-w * .34f + j * .44f, 3.49f, .81f);
+                    _m.Drum(pot, .34f, .45f, Red, 3);
+                    _m.Ball(pot + Y(.31f), new(.48f, .51f, .48f), new("486233"), 3, Finish.Leaves);
+                }
+        }
+        foreach (int s in new[] { -1, 1 })
+        {
+            float x = s * (w / 2 + .033f);
+            for (float floor = 3.1f; floor < h - .5f; floor += 3.1f)
+            {
+                for (int j = 0; j < 2; j++)
+                {
+                    float z = -(.22f + .5f * j) * depth;
+                    Trim(x, floor + 1.6f, z, .09f, 1.64f, 1.53f, Glass, Finish.Glass);
+                    Trim(x + s * .04f, floor + 1.6f, z, .07f, 1.67f, .074f, Wood);
+                    Trim(x + s * .04f, floor + .8f, z, .23f, .12f, 1.74f, White);
+                }
+            }
+        }
+    }
+
+    private void Bazaar()
+    {
+        // Cross-street bundles anchored above the pavement and the narrow Thamel shops.
+        for (int i = 0; i < 8; i++)
+        {
+            var a = P(-474.5f, -257 - i * 14) + Y(6.6f + (i % 3) * 1.12f);
+            var b = a + new Vector3(11, 1.2f, -2 - i % 4);
+            for (int j = 0; j < 4; j++) StringLine(a + Y(j * .15f), b + Y(.17f * j), .7f + j * .19f, false);
+            if (i % 2 == 0) StringLine(a - Y(.6f), b - Y(.52f), 1.48f, true);
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            float z = -268 - i * 20;
+            var pole = P(-464.2f, z);
+            _m.Drum(pole + Y(3.64f), .19f, 7.28f, new("796c60"));
+            _m.Wall(pole + Y(2), new(.19f, 4, .19f));
+            _m.Box(pole + Y(5.58f), new(.48f, .68f, .42f), Ink);
+            for (int j = 0; j < 6; j++) StringLine(pole + Y(5.68f + j * .21f), pole + P(0, -20) + Y(5.81f + j * .21f), .39f + .17f * j, false);
+        }
+        foreach (int s in new[] { -1, 1 })
+        {
+            Walks.Add((P(-469 + s * 2.85f, -250), P(-469 + s * 2.85f, -366)));
+            Walks.Add((Durbar + P(-30, 4 * s), Durbar + P(31, 4 * s)));
+            Walks.Add((Stupa + P(-27, 26 * s), Stupa + P(27, 26 * s)));
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            var a = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 12);
+            var b = Vector3.Back.Rotated(Vector3.Up, (i + 1) * Mathf.Tau / 12);
+            Walks.Add((Stupa + a * 24, Stupa + b * 24));
+        }
+    }
+}

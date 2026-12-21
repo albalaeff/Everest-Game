@@ -27,6 +27,8 @@ namespace Everest.Core;
 public sealed record Options
 {
     public bool Benchmark { get; private init; }
+    /// <summary>Open the city on the first visit to the location menu.</summary>
+    public bool Kathmandu { get; private init; }
     public double? Hour { get; private init; }
     public double? Along { get; private init; }
     /// <summary>The share of the window's size the 3D is drawn at (<see cref="Core.Graphics.Scale"/>).</summary>
@@ -79,6 +81,7 @@ public sealed record Options
             options = name switch
             {
                 "benchmark" => options with { Benchmark = true },
+                "kathmandu" when value.Length == 0 => options with { Kathmandu = true },
                 "hour" => options with { Hour = LightTable.ParseTime(value) },
                 "along" => options with { Along = Number(value) },
                 "out" => options with { Out = value },
