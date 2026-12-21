@@ -14,12 +14,13 @@ namespace Everest.Interface;
 /// the ground's sharpness at a slant and the detail far off (<see cref="GraphicsChoices"/>). The
 /// game starts at High, the screen's own pixels and nothing simplified; a slower computer lowers
 /// them here. A choice takes hold at once, over the mountain behind, and is kept for the next game;
-/// once a row is set its own way, no quality is underlined.
+/// when no quality matches, the heading says Custom and no quality is underlined.
 /// </summary>
 public sealed partial class GraphicsScreen : Screen
 {
     private readonly List<(GraphicsChoices.Row Row, ChoiceRow View)> _rows = [];
     private ChoiceRow? _quality;
+    private Label? _custom;
     private Label? _drawn;
 
     public override IEnumerable<(Hint Hint, string Words)> Hints() =>
@@ -35,7 +36,11 @@ public sealed partial class GraphicsScreen : Screen
     protected override void Build()
     {
         var heading = Group(GameTheme.Heading);
-        Text(heading, GameTheme.ScreenTitle, Words.Screens.Say("graphics"), capitals: true);
+        var title = new HBoxContainer { ThemeTypeVariation = GameTheme.Choices, MouseFilter = MouseFilterEnum.Ignore };
+        heading.AddChild(title);
+        Text(title, GameTheme.ScreenTitle, Words.Screens.Say("graphics"), capitals: true);
+        _custom = Text(title, GameTheme.Eyebrow, Words.Screens.Say("graphics.custom"), capitals: true);
+        _custom.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _drawn = Text(heading, GameTheme.LineNote, "");
         Gap(GameTheme.GapLarge);
         var lines = Group(GameTheme.Lines);
@@ -73,7 +78,9 @@ public sealed partial class GraphicsScreen : Screen
     private void ShowGraphics()
     {
         var graphics = Host.Graphics;
-        _quality?.ShowChosen(GraphicsChoices.QualityOf(graphics));
+        var quality = GraphicsChoices.QualityOf(graphics);
+        _quality?.ShowChosen(quality);
+        _custom?.Visible = quality < 0;
         foreach (var (row, view) in _rows)
         {
             view.ShowChosen(row.Of(graphics));
