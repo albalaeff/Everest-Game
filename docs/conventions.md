@@ -95,3 +95,4 @@ A step is done when:
 6. CI is green on the task's PR, and the PR is merged into `main`.
 7. Nothing is left unwired: every new piece of code is reachable from an entry point, or is used by the very next step.
 8. The code it adds or touches follows **Objects** above.
+9. The implementation must be bug-free, with highly realistic animation and no jitter or clipping through walls, terrain or objects. This applies to every task, including new mechanics, objects and changes to existing interactions. Check affected movement in the game at normal speed and frame by frame. Verify timing, weight and contact through starts, stops and turns, including in tight spaces. Fix and retest any defects before closing the issue.
