@@ -156,7 +156,7 @@ public sealed partial class Walker : Node3D
                 GetViewport().SetInputAsHandled();
                 break;
             // Esc lets the mouse go; a second leaves the test.
-            case InputEventKey { Pressed: true, Keycode: Key.Escape }:
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }:
                 if (Input.MouseMode == Input.MouseModeEnum.Visible)
                 {
                     GetTree().Quit();
