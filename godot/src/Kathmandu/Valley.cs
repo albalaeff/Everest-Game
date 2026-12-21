@@ -11,6 +11,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class Valley
 {
     private readonly StreetMesh _m;
+    private readonly int _streetRange;
     private readonly Node3D _root;
     private readonly Random _random = new(8848);
     private readonly List<Vector3> _plots = [];
@@ -28,7 +29,8 @@ internal sealed partial class Valley
     public Valley(Node3D root, Graphics graphics)
     {
         _root = root;
-        _m = new(root, graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116);
+        _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
+        _m = new(root, _streetRange);
         Lighting(graphics);
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         Hills(data);
@@ -311,15 +313,26 @@ internal sealed partial class Valley
     private void Tree(Vector3 p)
     {
         float h = R(4, 8);
-        _m.Drum(p + Y(h * .32f), .34f, h * .65f, Wood);
+        // Only the two rows placed by AirportHall. Keep the same wall and city seed below.
+        bool approach = (p.Z is 130 or 170) && (p.X is 600 or 611 or 622 or 633 or 644);
+        if (approach)
+        {
+            int slot = (int)(p.X - 600) / 11 + (p.Z == 170 ? 5 : 0);
+            using var generator = (GodotObject)GD.Load<GDScript>("res://src/Kathmandu/ApproachTree.gd").New();
+            var tree = generator.Call("build", slot, _streetRange).As<Node3D>();
+            tree.Position = p;
+            _root.AddChild(tree);
+        }
+        else _m.Drum(p + Y(h * .32f), .34f, h * .65f, Wood);
         _m.Wall(p + Y(1.5f), new(.34f, 3, .34f));
         for (int i = 0; i < 7; i++)
         {
             var a = p + Y(h * .44f);
             var b = p + new Vector3(R(-1.7f, 1.7f), h * R(.7f, 1), R(-1.7f, 1.7f));
-            _m.Beam(a, b, .12f, Wood);
             var size = new Vector3(R(2, 3.5f), R(2, 3.7f), R(2, 3.5f));
             var hue = new Color("384722").Lightened(R(0, .085f));
+            if (approach) continue;
+            _m.Beam(a, b, .12f, Wood);
             _m.Ball(b, size * .58f, hue, 1, Finish.Leaves);
             _root.AddChild(new MeshInstance3D
             {
