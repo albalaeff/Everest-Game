@@ -39,6 +39,6 @@ public sealed record PackView(string Where, IReadOnlyList<PackRow> Rows, IReadOn
 /// can be left there or taken from it.</summary>
 public sealed record PackRow(string Item, double Count, bool Usable, string? Store = null, bool Less = false, bool More = false);
 
-/// <summary>The body as its climber feels it (today's `BodyView`): how tired, the symptoms in
-/// content/tent.json's names, the pulse oximeter's reading in whole %, and the pace.</summary>
+/// <summary>The self-check: tiredness, injuries (debrief.json's injury.* keys) and symptoms
+/// (tent.json's names), the pulse oximeter's reading in whole %, and the pace.</summary>
 public sealed record BodyView(string Tiredness, IReadOnlyList<string> Symptoms, int Oximeter, string Pace);

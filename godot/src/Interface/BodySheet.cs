@@ -197,16 +197,18 @@ public sealed partial class BodySheet : Sheet
         var width = (Constant("dial") * 3 + GetThemeConstant("gap", GameTheme.Hud) * 4 - 3 * (small + small / 2)) / 4;
         foreach (var symptom in _view.Symptoms)
         {
-            var injury = Injuries.Contains(symptom);
+            var landing = symptom.StartsWith("injury.", StringComparison.Ordinal);
+            var injury = landing || Injuries.Contains(symptom);
             var colour = (injury ? Palette.Danger : Palette.Snow).Paint();
             var cell = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(width, 0) };
             cell.AddThemeConstantOverride("separation", small);
-            var picture = Icons.GlyphPicture(Glyphs.GetValueOrDefault(symptom, "alert"), Constant("symptom"), colour);
+            var glyph = landing ? "injury" : Glyphs.GetValueOrDefault(symptom, "alert");
+            var picture = Icons.GlyphPicture(glyph, Constant("symptom"), colour);
             picture.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
             cell.AddChild(picture);
             var name = new Label
             {
-                Text = Capital(Words.Tent.Say($"symptom.{symptom}")),
+                Text = Capital(landing ? Words.Debrief.Say(symptom) : Words.Tent.Say($"symptom.{symptom}")),
                 ThemeTypeVariation = GameTheme.SymptomName,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,

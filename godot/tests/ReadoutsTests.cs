@@ -1,10 +1,33 @@
+using Everest.Content;
 using Everest.Core;
+using Everest.Physics;
+using Everest.Simulation;
 using Xunit;
 
 namespace Everest.Tests;
 
 public class ReadoutsTests
 {
+    [Fact]
+    public void TheSelfCheckNamesABrokenLegEvenWhenTheClimberFeelsFresh()
+    {
+        var leg = new Injury(InjuryPart.Leg, InjuryKind.Fracture, 1392, Tourniquet: false, Splinted: false, Aid: 0);
+        var words = TextFile.Parse(ContentFiles.Text("debrief.json"));
+        var key = Assert.Single(Readouts.SelfCheck([], [leg]));
+
+        Assert.Equal("a broken leg", words.In(Language.English).Say(key));
+        Assert.Equal("перелом ноги", words.In(Language.Russian).Say(key));
+        Assert.Equal([key], Readouts.SelfCheck([], [leg with { Splinted = true }]));
+        Assert.Equal([key, "numb-fingers"], Readouts.SelfCheck([Symptom.NumbFingers], [leg]));
+    }
+
+    [Fact]
+    public void WithoutAnInjuryTheSelfCheckKeepsTheUsualSymptoms()
+    {
+        Assert.Empty(Readouts.SelfCheck([], []));
+        Assert.Equal(["out-of-breath", "thirsty"], Readouts.SelfCheck([Symptom.OutOfBreath, Symptom.Thirsty], []));
+    }
+
     [Theory]
     [InlineData(6.4, "06:24")]
     [InlineData(6.4166, "06:24")]
