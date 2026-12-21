@@ -8,6 +8,10 @@ Everest is a 2D browser simulator-trainer for climbing Everest by the South rout
 - [docs/workflow.md](docs/workflow.md): how work goes from an issue to a merge, in full: what this file says in brief, and why. Read the part your step touches.
 - [docs/design.md](docs/design.md): what Alex decided in chat that holds for every change (realistic and beautiful, graphics and sound by any means, Pemba talking like a Sherpa), and the notes on the main menu, the devices, the tents and the rescue as built: read the part your change touches.
 
+## Vehicle work
+
+For cars, driving physics, vehicle models and Kathmandu traffic, use the relevant tools and checks in [Vehicle work in Everest](docs/vehicles.md).
+
 ## Words used here
 
 - **A session** is Claude Code in VS Code, with a person at the keyboard. **An agent** is Claude Code run headless by the agent manager, alone in a worktree, on one issue (How agents work here). Both follow this file: "Claude" below means either.
