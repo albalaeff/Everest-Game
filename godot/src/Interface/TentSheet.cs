@@ -92,12 +92,19 @@ public sealed partial class TentSheet : Sheet
         return spaced;
     }
 
-    public override IEnumerable<(Hint Hint, string Words)> Hints() =>
-    [
-        (Hint.Choose, Words.Hud.Say("key.choose")),
-        (Hint.Use, Words.Hud.Say("key.do")),
-        (Hint.Leave, Words.Tent.Say("leave")),
-    ];
+    private bool CanUse =>
+        _panel.Chores.Any(chore => Key(chore.Chore) == _chosen && Able(chore))
+        || _panel.Doings.Any(doing => Key(doing.Act) == _chosen && doing.Able);
+
+    public override IEnumerable<(Hint Hint, string Words)> Hints()
+    {
+        yield return (Hint.Choose, Words.Hud.Say("key.choose"));
+        if (CanUse)
+        {
+            yield return (Hint.Use, Words.Hud.Say("key.do"));
+        }
+        yield return (Hint.Leave, Words.Tent.Say("leave"));
+    }
 
     /// <summary>Shows the tent as it is now: its numbers change in place, and the sheet is built anew
     /// only when what's on it changes (a chore begun, a store run out, a symptom felt).</summary>
@@ -258,7 +265,12 @@ public sealed partial class TentSheet : Sheet
 
     private void Choose(Tile tile)
     {
+        var couldUse = CanUse;
         _chosen = tile.Key;
+        if (CanUse != couldUse)
+        {
+            TellHints();
+        }
         Tell();
     }
 
