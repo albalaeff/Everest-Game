@@ -258,6 +258,9 @@ public sealed class Coach
         }
         var along = world.Along();
         _start ??= along;
+        // Watch learns and drops a completed changeover. Check the displayed one while we still know its ropes.
+        var finishedFirstLadderChange = !_assisted && _shown == CoachTip.Anchor
+            && _change is { From: "approach", Next: "block" } anchor && anchor.Over(view);
         Watch(world, view, along, seconds);
         CoachTip? wanted = null;
         foreach (var tip in Order)
@@ -268,9 +271,17 @@ public sealed class Coach
                 break;
             }
         }
+        // The approach rope can stop the player before the first ladder card expires.
+        // A changeover can outlast the reach of its anchor, so check the clip available now.
+        var firstLadderChange = _shown == CoachTip.LadderUp && wanted == CoachTip.Anchor
+            && !_assisted && view is { OnTrail: true, Ladder: null or "block" }
+            && _change is { From: "approach", Next: "block" } change
+            && (view.First == change.From || view.Second == change.From)
+            && change.Away(view.X, view.Y) <= NearAnchor && world.RopeWithin() == change.Next;
         var held = _shown is not null
             && wanted != _shown
             && _shownFor < LeastSeconds
+            && !firstLadderChange && !finishedFirstLadderChange
             && !(wanted is { } warning && Warnings.Contains(warning));
         if (held)
         {
