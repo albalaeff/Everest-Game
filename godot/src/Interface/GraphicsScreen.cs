@@ -28,6 +28,10 @@ public sealed partial class GraphicsScreen : Screen
         (Hint.Back, Words.Screens.Say("back")),
     ];
 
+    public override void _EnterTree() => GetViewport().SizeChanged += ShowResolution;
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= ShowResolution;
+
     protected override void Build()
     {
         var heading = Group(GameTheme.Heading);
@@ -74,8 +78,14 @@ public sealed partial class GraphicsScreen : Screen
         {
             view.ShowChosen(row.Of(graphics));
         }
+        ShowResolution();
+    }
+
+    private void ShowResolution()
+    {
         if (_drawn is not null)
         {
+            var graphics = Host.Graphics;
             var size = GetViewport().GetVisibleRect().Size;
             _drawn.Text = Words.Screens.Say("graphics.drawn",
                 ("width", Pixels(size.X * graphics.Scale)),
