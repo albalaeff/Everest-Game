@@ -164,7 +164,9 @@ internal sealed partial class ValleyTerrain
             float dx = (x - neck) * side;
             if (dx < -10 || dx > length + 40) return;
             float line = start - dx * .25f + 36 * Sin(dx / 83) + 19 * Sin(dx / 42);
-            float edge = Abs(z - line) - 9 + Max(0, dx - length);
+            // Keep each reach wider than the half-diagonal of the outer grid.
+            float half = 9 + 5 * Ease(1420, 1590, Max(Abs(x), Abs(z)));
+            float edge = Abs(z - line) - half + Max(0, dx - length);
             if (edge >= bank) return;
             float baseT = Max(0, -start - 736);
             float stream = .04f + baseT * baseT * .000033f + 68 * Pow(Max(0, dx / length), 2.6f);

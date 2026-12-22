@@ -72,9 +72,9 @@ internal sealed partial class ValleyFlora
         float turn = rng.NextSingle() * Mathf.Tau;
         if (site.Rock > .45f && rng.NextSingle() < site.Rock)
         {
-            float width = 1 + rng.NextSingle() * 3.8f;
-            if (!_terrain.Clear(x, z, width * 1.4f)) return;
-            var size = new Vector3(width, width * (.32f + rng.NextSingle() * .52f), width * .73f);
+            float rockWidth = 1 + rng.NextSingle() * 3.8f;
+            if (!_terrain.Clear(x, z, rockWidth * 1.4f)) return;
+            var size = new Vector3(rockWidth, rockWidth * (.32f + rng.NextSingle() * .52f), rockWidth * .73f);
             stand.Stones.Add(new(Form.Outcrop, Pose(basePoint, turn, size), Colors.White));
             return;
         }
@@ -182,7 +182,10 @@ internal sealed partial class ValleyFlora
                 float z = key.Y * PatchSize + (j + rng.NextSingle()) * .5f;
                 if (Math.Abs(x) > 3450 || Math.Abs(z) > 3450) continue;
                 var site = _terrain.Sample(x, z);
-                if (site.Rock > .4f || site.Bank < -.24f) continue;
+                // Small shelves of reeds inside the retaining walls. Keep swimmers,
+                // all decks and the open centre of the channel clear.
+                bool fringe = z is > -141 and < 301 && Math.Abs(x - 477) is > 7.1f and < 8.5f;
+                if (site.Rock > .4f || (site.Bank < -.24f && !fringe)) continue;
                 float cover = .48f + .24f * MathF.Sin(.37f * x + MathF.Sin(.63f * z)) + .24f * MathF.Cos(.56f * z - .19f * x);
                 Form form;
                 if (site.Bank < 1.65f && cover > .3f) form = Form.Reed;

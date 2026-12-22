@@ -22,6 +22,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
 | Handbrake, horn, recover | Space, H, R |
 | Map, inventory, locations | M, I, Esc |
+| Select, confirm, back | Up / Down, Enter, Esc |
 | Switch between clear weather and monsoon cloud | F7 |
 | Advance local light by three hours | F8 |
 
@@ -30,7 +31,6 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 Start at 08:00 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks below the bridge, pigeons over the roofs and kites circling above the city. To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The clock runs through a day in 48 minutes of active play. Weather and time changes last for this visit only.
 
 The valley is compressed to match the street plan. The four main ridges blend the sampled terrain with shaped shoulders. The northern snow peaks are a scenic layer with exaggerated height for visibility from town. The urban river stays inside its existing embankments and runs under built-up blocks between the open reaches. The fields, birds, woods and water are procedural.
-| Select, confirm, back | Up / Down, Enter, Esc |
 
 ## Shops and saves
 
