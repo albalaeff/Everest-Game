@@ -58,9 +58,9 @@ internal sealed class ApronReflection
     {
         foreach (var node in root.GetChildren())
         {
-            if (node is MeshInstance3D or MultiMeshInstance3D)
+            if (node is MeshInstance3D or MultiMeshInstance3D or Label3D)
                 ((VisualInstance3D)node).Layers |= Buildings;
-            if (node.Name != "CityGround") continue;
+            if (node is not StaticBody3D || node.Name != "CityGround") continue;
             foreach (var tile in node.GetChildren())
                 if (tile is MeshInstance3D road) road.Layers |= Buildings;
         }

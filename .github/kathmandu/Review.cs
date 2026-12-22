@@ -171,9 +171,9 @@ public partial class City
 
                 // Keep all clock changes in this disposable run. Use the actual car,
                 // materials, lighting, glass and key handling at each inspection.
-                var spot = Car + P(-3.67f, 3.17f);
-                float facing = Mathf.Atan2(spot.X - Car.X, spot.Z - Car.Z);
-                StartAt(spot, facing);
+                var goldSpot = Car + P(-3.67f, 3.17f);
+                float facing = Mathf.Atan2(goldSpot.X - Car.X, goldSpot.Z - Car.Z);
+                StartAt(goldSpot, facing);
                 await View("goldDry", facing, -.154f);
                 _life.ReviewClock(472);
                 await Ticks(18);
