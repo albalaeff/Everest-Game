@@ -100,21 +100,27 @@ public partial class Impact605Probe : Node3D
             _car.Driving=true;Guard();Need(_car.LinearVelocity.Length()<.1f&&Gap()>5&&Marks().count==0,"not clean parked start");
             // Camera follows while keeping the rear and side visible during the isolated contacts.
             void ViewRear(){_camera.GlobalPosition=_car.GlobalPosition+new Vector3(3.2f,1.9f,4.2f);_camera.LookAt(_car.GlobalPosition+Vector3.Up*.2f);}
-            async Task Hit(string phase){
+            async Task Hit(string phase,float target=3.12f){
                 bool touched=false;float prior=Gap();float beforeSpeed=_car.Speed;
                 for(int i=0;i<600;i++){
                     await Tick();Guard();float gap=Gap();
-                    if(gap<=.012f&&prior>.012f&&NearWall(.012f,true))touched=true;
+                    // A margin-only hit can be one tick before the body reaches the wall.
+                    if(gap<=0&&prior>0&&NearWall(.012f,true))touched=true;
                     if(i%6==0||touched)Log(phase,i);
+                    Need(gap>-.045f,$"{phase} crossed too deeply at {gap:R} m");
                     if(touched)break;
-                    Need(gap>-.045f&&_car.Speed<=.08f,"unexpected contact or reverse direction");
-                    KeyEvent(Key.S,-_car.Speed<3.12f);
+                    Need(_car.Speed<=.08f,"unexpected contact or reverse direction");
+                    KeyEvent(Key.S,-_car.Speed<target);
                     prior=gap;beforeSpeed=_car.Speed;
                 }
                 KeyEvent(Key.S,false);
                 Need(touched&&-beforeSpeed>=2.5f&&-beforeSpeed<3.7f,"no qualifying prior-tick approach speed");
                 GD.Print($"IMPACT605 approach speed {-beforeSpeed:R}");
-                for(int i=0;i<18;i++){await Tick();Guard();Need(Gap()<=.018f&&Gap()>-.045f&&NearWall(.018f),"first actual contact episode separated");KeyEvent(Key.S,Mathf.Abs(_car.Speed)<.4f);}
+                for(int i=0;i<18;i++){
+                    await Tick();Guard();float gap=Gap();
+                    Need(gap<=.018f&&gap>-.045f&&NearWall(.018f),$"{phase} contact lost at tick {i}, gap {gap:R} m");
+                    KeyEvent(Key.S,Mathf.Abs(_car.Speed)<.4f);
+                }
                 KeyEvent(Key.S,false);
                 ViewRear();Log(phase+"-hit",0);
             }
@@ -189,7 +195,9 @@ public partial class Impact605Probe : Node3D
             Need(Mathf.Abs(_car.GlobalPosition.Y-.67f)<.02f&&_car.LinearVelocity.Length()<.1f
                 &&_car.AngularVelocity.Length()<.1f,"vehicle did not settle on four tyres");
             await Chase("chase-recovered");
-            await Hit("third");
+            // Leave one 60 Hz step below the 45 mm penetration guard after
+            // recovery, including pedal overshoot. Still require a light hit.
+            await Hit("third",2.60f);
             var third=Marks();
             Need(third.count==(candidate?3:0)&&_car.Qa605Events.Count==third.count
                 &&secondMarks.entries.All(e=>third.entries.Contains(e,StringComparer.Ordinal)),"wrong marks after recontact");
