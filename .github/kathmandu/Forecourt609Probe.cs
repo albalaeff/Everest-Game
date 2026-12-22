@@ -23,6 +23,54 @@ internal sealed partial class StreetLife
     internal bool Qa609Visible {get;private set;}
     internal ulong Qa609Id=>_rankTaxi?.GetInstanceId()??0;
 
+    internal bool Qa609CaptureView(Camera3D camera,Rid feet,int phase,bool report)
+    {
+        if(_rankTaxi is not {} taxi||Qa609Phase!=phase||phase is <1 or >3)return false;
+        var label=taxi.GetChildren().OfType<Label3D>().SingleOrDefault(l=>l.Text=="TAXI");
+        if(label==null)return false;
+        var c=label.GlobalPosition;
+        // Exact shipped Gold roof-box geometry; the label is one-sided, so its
+        // front cannot be required from the back during the naturally turned dwell.
+        var meshes=taxi.GetChildren().OfType<MeshInstance3D>().Where(m=>{
+            var a=m.GetAabb();return (a.GetCenter()-new Vector3(0,1.72f,0)).Length()<.015f&&
+                (a.Size-new Vector3(.53f,.18f,.22f)).Length()<.015f;
+        }).ToArray();
+        if(meshes.Length!=1)return false;
+        var roof=meshes[0];var aabb=roof.GetAabb();
+        var boxCentre=roof.ToGlobal(aabb.GetCenter());
+        var corners=new System.Collections.Generic.List<Vector3>{boxCentre};
+        foreach(float x in new[]{aabb.Position.X,aabb.End.X})foreach(float y in new[]{aabb.Position.Y,aabb.End.Y})
+            foreach(float z in new[]{aabb.Position.Z,aabb.End.Z})corners.Add(roof.ToGlobal(new(x,y,z)));
+        var signs=corners.ToArray();
+        float labelFacing=label.GlobalBasis.Z.Normalized().Dot((camera.GlobalPosition-c).Normalized());
+        var b0=taxi.ToGlobal(new Vector3(-.72f,.82f,-1.55f));
+        var b1=taxi.ToGlobal(new Vector3(.72f,.82f,-1.55f));
+        var b2=taxi.ToGlobal(new Vector3(-.72f,.82f,1.55f));
+        var b3=taxi.ToGlobal(new Vector3(.72f,.82f,1.55f));
+        Vector3[] body=[b0,b1,b2,b3];
+        var screen=camera.GetViewport().GetVisibleRect().Size;
+        bool In(Vector3 x){if(!camera.IsPositionInFrustum(x))return false;
+            var p=camera.UnprojectPosition(x);return p.X>=16&&p.Y>=16&&p.X<=screen.X-16&&p.Y<=screen.Y-16;}
+        if(!signs.All(In)||body.Count(In)<3)return false;
+        var sp=signs.Select(camera.UnprojectPosition).ToArray();
+        var bp=body.Where(In).Select(camera.UnprojectPosition).ToArray();
+        float sw=sp.Max(p=>p.X)-sp.Min(p=>p.X),sh=sp.Max(p=>p.Y)-sp.Min(p=>p.Y);
+        float bw=bp.Max(p=>p.X)-bp.Min(p=>p.X);
+        if(sw<12||sh<4||bw<45)return false;
+        var labelSpan=taxi.GlobalBasis.X*.265f;
+        float labelWidth=camera.UnprojectPosition(c+labelSpan).DistanceTo(camera.UnprojectPosition(c-labelSpan));
+        if(phase==1&&(labelFacing<.2f||labelWidth<12))return false;
+        bool Clear(Vector3 point){
+            using var q=PhysicsRayQueryParameters3D.Create(camera.GlobalPosition,point,1|2|4|8|16|32);
+            q.Exclude=new Godot.Collections.Array<Rid>{taxi.GetRid(),feet};
+            return taxi.GetWorld3D().DirectSpaceState.IntersectRay(q).Count==0;
+        }
+        int signClear=signs.Count(Clear),bodyClear=body.Where(In).Count(Clear);
+        bool visible=Clear(boxCentre)&&signClear>=6&&bodyClear>=3&&(phase!=1||Clear(c));
+        if(visible&&report)GD.Print("KTM609 VIEW "+System.Text.Json.JsonSerializer.Serialize(new{phase,id=taxi.GetInstanceId(),tick=Engine.GetPhysicsFrames(),frame=Engine.GetProcessFrames(),path=taxi.Get("_at").AsDouble(),cam=new[]{camera.GlobalPosition.X,camera.GlobalPosition.Y,camera.GlobalPosition.Z},yaw=camera.GlobalRotation.Y,screen=new[]{sp[0].X,sp[0].Y},roofBoxWidth=sw,roofBoxHeight=sh,bodyWidth=bw,signClear,bodyClear,labelFacing,labelWidth,frontLabelVisible=labelFacing>=.2f&&Clear(c)}));
+        return visible;
+    }
+
     private void ObserveForecourt(Vector3 viewer,Vector3 car)
     {
         if(_observe609 is not ("fresh" or "reload"))return;
@@ -77,7 +125,7 @@ public partial class City
     {
         int exit=1;string visit=OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE");
         Key[] keys=[Key.W,Key.A,Key.E,Key.Escape];
-        var tree=GetTree();ulong id=0;bool capture=false;
+        var tree=GetTree();ulong id=0;var capture=new System.Collections.Generic.HashSet<int>();
         static void Need(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
         static void KeyEvent(Key k,bool press){
             using var e=new InputEventKey{Keycode=k,PhysicalKeycode=k,Pressed=press,Echo=false};
@@ -119,12 +167,15 @@ public partial class City
             }finally{KeyEvent(k,false);}
             for(int i=0;i<8;i++){await Tick();Ground();}
         }
-        async Task View(string file)
+        async Task<bool> View(int phase)
         {
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            Need(Focus(),"view focus lost");
+            Need(Focus()&&!Driving&&Panel==Page.Play&&Input.MouseMode==Input.MouseModeEnum.Captured,"visual focus lost");
+            if(!_life.Qa609CaptureView(_camera,_feet.GetRid(),phase,true))return false;
+            string file=phase switch{1=>"taxi-approach",2=>"taxi-dwell",_=>"taxi-depart"};
             using var png=GetViewport().GetTexture().GetImage();
             Need(png.GetWidth()==960&&png.GetHeight()==540&&png.SavePng(Path.Combine(OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT"),file+".png"))==Error.Ok,"view write failed");
+            return true;
         }
         try{
             Need(visit is "fresh" or "reload"&&!_checking&&OS.IsDebugBuild()&&Engine.PhysicsTicksPerSecond==60
@@ -156,24 +207,28 @@ public partial class City
                     new Vector2(_feet.Position.X-661,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload");
                 await Walk(Key.W,p=>p.X<=654.45f);
             }
-            await Walk(Key.W,p=>p.X<=649.55f);
-            Need(Prompt.Contains("Drive",StringComparison.OrdinalIgnoreCase),"gold vehicle approach blocked");
-            await Tap(Key.E);
-            Need(Driving,"normal car entry failed");
-            for(int i=0;i<12;i++)await Tick();
-            await Tap(Key.E);
-            Need(!Driving&&_feet.CollisionLayer==32,"normal stationary exit failed");
-            // Do not alter taxi phase/path or force a sighting. Remain safely at ordinary exit.
+            // The previous run proved actual pickup and stationary E/E. This distinct visual case
+            // stops at the previously accepted grounded waypoint before the gold car can obscure the taxi.
+            Ground();Need(new Vector2(_feet.Position.X-654.3f,_feet.Position.Z-(visit=="fresh"?150.95f:150f)).Length()<.65f,"unexpected safe sightline");
+            float dyaw=Mathf.Wrap(.60f-_yaw,-Mathf.Pi,Mathf.Pi);
+            using(var motion=new InputEventMouseMotion{Relative=new Vector2(-dyaw/.0026f,(_pitch-.02f)/.0023f)}){
+                Input.ParseInputEvent(motion);Input.FlushBufferedEvents();
+            }
+            await Tick();Ground();Need(Mathf.Abs(Mathf.Wrap(_yaw-.60f,-Mathf.Pi,Mathf.Pi))<.025f,"ordinary visual look missing");
+            var standing=_feet.Position;
             int done=0;
             for(int i=0;i<2700;i++){
                 await Tick();Ground();Need(_life.Qa609Id==id,"taxi actor changed");
-                if(!capture&&_life.Qa609Visible&&_life.Qa609Phase is >0 and <4){
-                    await View("taxi-visible");capture=true;
+                Need(new Vector2(_feet.Position.X-standing.X,_feet.Position.Z-standing.Z).Length()<.20f,"viewer moved");
+                int phase=_life.Qa609Phase;
+                if(phase is >=1 and <=3&&!capture.Contains(phase)&&_life.Qa609CaptureView(_camera,_feet.GetRid(),phase,false)){
+                    if(await View(phase))capture.Add(phase);
                 }
                 if(_life.Qa609Phase==4){if(++done>=60)break;}
             }
-            GD.Print($"KTM609 RESULT {visit} phase={_life.Qa609Phase} captured={capture} id={id}");
+            GD.Print($"KTM609 RESULT {visit} phase={_life.Qa609Phase} captured={string.Join(",",capture.OrderBy(x=>x))} id={id}");
             Need(_life.Qa609FullCycle,"full ordered taxi cycle / dwell / home / identity / moving clearance unverified");
+            Need(capture.Contains(2)&&capture.Contains(3)&&(visit=="fresh"||capture.Contains(1)),"natural visible signed taxi roof/body frame(s) missing: retain actual trace without forcing phase");
             GD.Print($"KTM609 COMPLETE {visit}");exit=0;
         }catch(Exception e){GD.PushError($"KTM609 FAILED {e}");}
         finally{

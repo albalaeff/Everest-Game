@@ -142,7 +142,7 @@ jobs:
             if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM609 COMPLETE $visit") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
           }
           if ($failed) { throw 'Visit probe did not complete; inspect retained output' }
-          "Real fresh visit and cleared reload observed. Exact phase, clearance, visibility and wheel review remains." >> $env:GITHUB_STEP_SUMMARY
+          "Real fresh/reload safe foot sightline, signed actor phase and actual projected roof/body views; read label facing separately." >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7
@@ -151,7 +151,7 @@ jobs:
           name: forecourt609
           path: |
             ${{ runner.temp }}/forecourt609-output/*/trajectory.log
-            ${{ runner.temp }}/forecourt609-output/*/taxi-visible.png
+            ${{ runner.temp }}/forecourt609-output/*/taxi-*.png
           retention-days: 1
           if-no-files-found: warn
 
