@@ -211,7 +211,7 @@ public sealed partial class DebriefScreen : Screen
             var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             words.AddThemeConstantOverride("separation", Constant("small_gap") / 2);
             words.AddChild(new Label { Text = Words.Sherpa.Say("name"), ThemeTypeVariation = GameTheme.Who, Uppercase = true, MouseFilter = MouseFilterEnum.Ignore });
-            var said2 = Words.Sherpa.Say(line2, ("campAltitude", Math.Round(_view.Altitude)));
+            var said2 = Words.Sherpa.Say(line2, ("campAltitude", Readouts.Altitude(Words.Language, _view.Altitude)));
             words.AddChild(new Label
             {
                 Text = Words.Screens.Say("debrief.quote", ("said", said2)),

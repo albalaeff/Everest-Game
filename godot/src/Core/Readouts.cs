@@ -30,8 +30,8 @@ public static class Readouts
         return $"{minutes / 60:00}:{minutes % 60:00}";
     }
 
-    /// <summary>An altitude to the metre, as <paramref name="language"/> writes it: 5,412 or 5 412.</summary>
-    public static string Altitude(Language language, double metres) => language.Write(Math.Round(metres));
+    /// <summary>An altitude to the metre in <paramref name="language"/>, rounding halves up as on the GPS watch.</summary>
+    public static string Altitude(Language language, double metres) => language.Write(JsMath.Round(metres));
 
     /// <summary>A while of <paramref name="hours"/> as whole hours and minutes, to the nearest minute.</summary>
     public static (int Hours, int Minutes) Span(double hours)
