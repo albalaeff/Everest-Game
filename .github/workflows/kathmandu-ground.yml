@@ -86,7 +86,7 @@ jobs:
       - name: Check all ground views
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($name in 'basin terrace confluence dhobi courtyard patan cover repair pothole-dry pothole-rain descent brick slab avenue-dry avenue-rain stone-dry stone-rain earth-dry earth-rain'.Split(' ')) {
+          foreach ($name in 'basin terrace confluence dhobi courtyard patan boudha cover repair pothole-dry pothole-rain descent brick slab avenue-dry avenue-rain stone-dry stone-rain earth-dry earth-rain'.Split(' ')) {
             $frame = [System.Drawing.Bitmap]::new("$env:RUNNER_TEMP\ground\$name.png")
             try {
               if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw "Unexpected size for $name" }

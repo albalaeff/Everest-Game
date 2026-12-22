@@ -78,18 +78,43 @@ void fragment() {
         float along = clamp(dot(local,approach)/dot(approach,approach),0.,1.);
         float aisle = length(local-approach*along);
         float square = max(abs(local.x),abs(local.y));
-        if (square < 22. || aisle < 3.2) {
-            bool border = (square > 19.8 && aisle > 3.2) || square < 10.;
-            vec2 tile = p / (border ? vec2(.68,.46) : vec2(.345,.1725));
-            tile.x += mod(floor(tile.y),2.)*.5;
-            vec2 seam = abs(fract(tile)-.5);
-            float pixel = clamp(length(fwidth(tile)),.014,.5);
-            float close = 1.-smoothstep(.15,.5,pixel);
-            joint = smoothstep(.47-pixel*.52,.48+pixel*.52,max(seam.x,seam.y))*close;
-            vec3 clay = border ? vec3(.26,.205,.168) : vec3(.295,.125,.076);
-            base = clay * (.95 + close*(.28*block_hash(floor(tile))-.12)-.36*joint);
-            rough = .83;
-            relief = .14;
+        vec2 stupa = p - vec2(619.,-400.);
+        bool ring = abs(stupa.x)<34.5 && abs(stupa.y)<34.;
+        if (square < 22. || aisle < 3.2 || ring) {
+            bool border = ring ? length(stupa)<21.5 : (square > 19.8 && aisle > 3.2) || square < 10.;
+            vec2 q = (ring ? stupa : local) + (fleck.rg-.5)*.004;
+            float course = ring ? .135 : .1725;
+            // Soldier courses bound the diagonal brick fields. Two consecutive
+            // phases of each four-cell diagonal share one rectangular paver.
+            bool banding = abs(abs(q.x)-(ring ? 23. : 13.)) < course;
+            vec2 tile;
+            vec2 size;
+            if (border || banding) {
+                size = border ? vec2(.68,.46) : vec2(2.,1.)*course;
+                tile = q/size;
+                if (border) tile.x += mod(floor(tile.y),2.)*.5;
+                else tile.x = (abs(q.x)-(ring ? 23. : 13.))/size.x+.5;
+            } else {
+                vec2 grid = vec2(q.x+q.y,q.y-q.x)*(.70710678/course);
+                vec2 cell = floor(grid);
+                float phase = mod(cell.x-cell.y,4.);
+                size = vec2(2.,1.)*course;
+                if (phase >= 2.) {
+                    grid = grid.yx;
+                    cell = cell.yx;
+                    phase = 3.-phase;
+                }
+                tile = vec2(cell.x-phase+.5*(fract(grid.x)+phase),grid.y);
+            }
+            vec2 seam = (.5-abs(fract(tile)-.5))*size;
+            float close = 1.-smoothstep(.014,.092,aa);
+            float gap = .004+.003*smoothstep(.57,.87,fleck.b);
+            joint = (1.-smoothstep(gap-aa,gap+aa,min(seam.x,seam.y)))*close;
+            vec3 clay = border ? vec3(.26,.205,.168) : (ring ? vec3(.34,.225,.169) : vec3(.295,.125,.076));
+            base = clay * (.95 + close*(.32*block_hash(floor(tile))-.15)-.46*joint);
+            base *= .89+.20*texture(brick,p/2.12).r+.13*drift.r;
+            rough = border ? .7 : .83;
+            relief = .17;
             basin = .18*joint;
         }
     } else if (kind == 3. || kind == 4.) {

@@ -125,8 +125,9 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
     internal static RoadSurface At(Vector3 p)
     {
         p.Y = 0;
-        if (Precinct(p) || Abs(p.X - Durbar.X) < 38 && Abs(p.Z - Durbar.Z) < 35 ||
-            Abs(p.X - Stupa.X) < 34.5f && Abs(p.Z - Stupa.Z) < 34) return new(GroundKind.Stone);
+        if (Precinct(p) || Abs(p.X - Durbar.X) < 38 && Abs(p.Z - Durbar.Z) < 35) return new(GroundKind.Stone);
+        if (Abs(p.X - Stupa.X) < 34.5f && Abs(p.Z - Stupa.Z) < 34)
+            return new(p.DistanceSquaredTo(Stupa) < 21.5f * 21.5f ? GroundKind.Stone : GroundKind.Brick);
         if (Abs(p.X - 635) < 31.5f && Abs(p.Z - 150) < 31) return new(GroundKind.Asphalt);
         if (StreetDetail.Inset(StreetDetail.Yard(p)) >= 0) return new(GroundKind.Brick);
         GroundKind fallback = GroundKind.Soil;

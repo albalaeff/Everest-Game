@@ -31,6 +31,9 @@ public partial class City
         if (RoadSurface.At(P(-55,412)).Kind != GroundKind.Stone ||
             RoadSurface.At(P(-55,396)).Kind != GroundKind.Brick)
             throw new InvalidOperationException("Missing Patan paving");
+        if (RoadSurface.At(Stupa + P(24,0)).Kind != GroundKind.Brick ||
+            RoadSurface.At(Stupa + P(20,0)).Kind != GroundKind.Stone)
+            throw new InvalidOperationException("Missing Boudha paving");
         var yard = StreetDetail.Centre;
         float drop = Support(yard + StreetDetail.Axis * 5.61f) - Support(yard);
         if (drop is < .119f or > .137f || RoadSurface.At(yard).Kind != GroundKind.Brick)

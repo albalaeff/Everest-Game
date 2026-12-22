@@ -52,6 +52,9 @@ public partial class City
             var shrine = P(-55, 412);
             await Shot("patan", plaza + Vector3.Up * (_valley.Grade.Height(plaza) + 1.65f),
                 shrine + Vector3.Up * (_valley.Grade.Height(shrine) + 2.9f));
+            var ring = Stupa + P(16, 20);
+            await Shot("boudha", ring + Vector3.Up * (_valley.Grade.Height(ring) + 1.52f),
+                ring + P(-5, 1) + Vector3.Up * _valley.Grade.Height(ring));
             var street = Array.Find(RoadSurface.Strips, r => r.Road.A == Gaushala && r.Road.B == Maitidevi);
             async Task Detail(string name, int bay)
             {

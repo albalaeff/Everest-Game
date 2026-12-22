@@ -24,6 +24,19 @@ This pass keeps every street endpoint, plot centre, shop and traffic circuit. It
 | [Dhobi Khola](https://commons.wikimedia.org/wiki/File:Dhobi_Khola_River_Kathmandu.jpg), [Bishnumati](https://commons.wikimedia.org/wiki/File:Bisnumati_River_in_Kathmandu.jpg) and [Bagmati](https://commons.wikimedia.org/wiki/File:Banks_of_the_Bagmati_River,_Kathmandu_Nepal.JPG) | Narrow hard banks, an asymmetric gravel shelf with vegetation and stepped masonry at the water respectively. These profiles differ by reach. |
 | Kathmandu Post [Chabahil works](https://kathmandupost.com/visual-stories/2017/04/03/chabahil-locals-protest-slowpaced-dusty-roadworks), [monsoon mud](https://kathmandupost.com/visual-stories/2017/07/13/travelers-woeful-plight-on-muddy-roads-photo-feature) and [pedestrian routes](https://kathmandupost.com/visual-stories/2019/08/12/no-city-for-pedestrians) | Dated reports document utility cuts, constricted shoulders, mud and standing water beside drains. They establish possible wear mechanisms. Present-day damage at those points is unknown. |
 
+### Additional street checks during the combined review
+
+These [Google Maps Street View](https://www.google.com/maps) samples include contributed panoramas. The listed dates describe the images. Current conditions can differ.
+
+| Reference | What guided the artwork |
+|---|---|
+| [Patan Darbar Square, May 2017](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.6734,85.325&pitch=-25) | Warm herringbone, straight courses and local changes in paving direction beside the plinth. |
+| [Boudha, December 2022](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7215,85.362&pitch=-25) | Paler herringbone with flush straight borders. Keep an uninterrupted walking circuit. |
+| [Bhaktapur, June 2015](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.6721,85.4282&pitch=-25) | Pale diagonal fields separated by transverse rows. Reference for the shared brick pattern. |
+| [Swayambhu, August 2016](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7149,85.2904&pitch=-25) | Buff and grey rectangular stone paving, worn platform edges and small level changes. |
+| [Thamel Marg, May 2024](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7158,85.31155&pitch=-25) | Some narrow tar lanes retain yellow edges. The adjacent gutter and raised shop steps occupy little width. |
+| [Pashupati, October 2015](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7105,85.3489&pitch=-25) | Brick on the upper walk, stone parapet and an apparent drop to the stepped bank. |
+
 **Assumptions.** All dimensions below, locations of individual defects, repairs, steps and stains, surface assignments on fictional connecting lanes, friction coefficients, particle densities, cloud response and water depths are authored. No map tiles, Google imagery, photo pixels or third-party game assets are shipped. No religious activity or ritual path is inferred from damage photographs.
 
 ## 2. Ground audit
@@ -78,7 +91,7 @@ Reuse the project's credited CC0 maps. [Asphalt 03](https://polyhaven.com/a/asph
 | Earth / mud | Ochre fines, compacted ruts, damp darkening below exposed chips | 0.93 − 0.19 × rain | 0.57 → 0.37 |
 | Gravel | Same fines with higher exposed aggregate, stronger normal detail at edges | 0.93 − 0.19 × rain | 0.64 → 0.52 |
 | Concrete and curb | 0.94 × 1.27 slabs, 0.34 × 0.88 edge blocks, chipped joints and recessed drains on selected links | 0.81 | 0.90 → 0.70 |
-| Patan | Preserve 0.345 × 0.1725 clay courses and 0.68 × 0.46 stone border in the soil layer | 0.83 | Match brick or stone |
+| Patan and Boudha | Patan 0.345 × 0.1725 clay and 0.68 × 0.46 stone, Boudha 0.27 × 0.135 clay with a stone inner band. Herringbone fields with straight border courses | 0.83 clay, 0.70 stone | Match brick or stone |
 | Exposed soil and riverbank | Gravel, silt, slope rock, paddies and grass, darker wet line on outer banks | City soil 0.94 | City soil 0.57 → 0.37 |
 | Ironwork | Circular stamped cover with rings and diagonal grooves, intermittent drain bars | Cover 0.55, metallic 0.64 | Underlying lane |
 
@@ -91,7 +104,7 @@ The wet film lowers roughness by up to 0.43 and darkens the base. Puddle weight 
 1. **Verify the height source.** Keep the north-up COP30 extent, datum and units. Reproduce the 216 × 192 signed metre grid with every sixth pixel starting at (3,3). Preserve the neighbourhood controls independently of this coarser rim raster. See [valley terrain](../godot/src/Kathmandu/ValleyTerrain.cs).
 2. **Fit to the existing plan.** Use east-positive X and north-negative Z. Keep the 8 m city grid, 1,329 m airport datum and 0.23 vertical transfer. Ease into the compressed outer relief at 0.335 with local shoulders. Use the Patan and Bhaktapur references to shape benches at 0.28 × height over an assumed 1,285 m base. The outer Patan bench and the small walkable Patan precinct represent different map scales.
 3. **Cut drainage.** Use [downstream control lines](../godot/src/Kathmandu/ValleyTerrain.Rivers.cs), narrowing Dhobi Khola and broadening the Bishnumati shelf. Match the southern confluences at (117,908) and (−614,949). The central Bagmati crossing stays open. Intervening urban stretches of the tributaries remain covered to preserve blocks. Their full real courses would require new bridges, a parcel survey and a separate street-layout decision.
-4. **Reshape shared ground.** Split along walk edges, tracks, drain lips, repair stations and the existing angled courtyard. Share cut points along tile edges. Emit the same triangles for meshes, height queries and layer 2 collision. Keep the court perimeter and approach on the original datum. Retain the building team's high-side plinths, stairs and foundations. No planimetric street, traffic, shop, plot or landmark relocations are part of this patch.
+4. **Reshape shared ground.** Split along walk edges, tracks, drain lips, repair stations and the existing angled courtyard. Share cut points along tile edges. Emit the same triangles for meshes, height queries and layer 2 collision. Keep the court perimeter and approach on the original datum. Retain the building team's high-side plinths, stairs and foundations. The former render-only Boudha covering is replaced in place by the same 69 × 68 m area of ground material, removing its 4 mm offset. No street, traffic, shop, plot or landmark is relocated by this patch.
 5. **Paint and dress.** Assign the six lane families in [RoadSurface](../godot/src/Kathmandu/RoadSurface.cs), keeping wide roads sealed. Make repair masks and paint flush in the shader. Seed spills, oil and braking marks in road coordinates. Scatter small rubble, paper and leaves near edges, a few petals near Asan and occasional droppings only on eligible dirt links. Separate random streams keep building and traffic generation stable. Reserve the sacred areas and terminal.
 6. **Bound work.** City ground batches cover up to 24 × 24 cells. Terrain index LODs preserve tile boundaries, rice bunds and shorelines, with 0.64 and 2.8 m midpoint tolerances. Physics retains full resolution. Two 256² RGB splat clipmaps cover 32 and 128 m, refreshed on 8 and 32 m camera steps. Budget 384 KiB per pair of CPU or GPU maps before allocator overhead. Fine wear fades over 18–45 m. Stamps use no individual decal nodes. Base maps use resident mipmaps. Streaming applies to the wear layers, with tiled LOD for geometry. Reuse the street instancing and culling system for debris.
 
@@ -110,7 +123,7 @@ The [ground review](../.github/workflows/kathmandu-ground.yml) injects a tempora
 | Review | How to evaluate | Acceptance |
 |---|---|---|
 | Aerial | Compare basin, terrace, confluence and Dhobi frames | Separate shoulders, asymmetrical shelves, connected water, no visible cracks |
-| Street | Compare descent, court, Patan, brick, slab, patch and cover | Original street alignment, intact steps and thresholds, no duplicated floors |
+| Street | Compare descent, court, Patan, Boudha, brick, slab, patch and cover | Original street alignment, intact steps and thresholds, no duplicated floors |
 | Weather | Compare identical avenue, stone, dirt and pothole views dry and in monsoon | Dust declines, soft ground darkens, depressions glint, no blanket mirror |
 | Support | Run [grade probe](../godot/tools/check-kathmandu-grade.gd) in the real scene | Every street within 2 mm of physical support, sampled travel grade below 12.1%, court drop 119–137 mm, protected Thamel foundation |
 | Travel | Walk, cross the bank, enter shops, board, drive both ways and park | Check wheel contact, grade response, stopping distance, drift, clearance, NPC routines and return to walking |

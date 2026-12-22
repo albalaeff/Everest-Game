@@ -11,8 +11,12 @@ internal sealed partial class Valley
     private static readonly Color Blue = new("14467a");
 
     // Keep the decorative finish just above the shared walking surface on each level pad.
-    private void Paving(Vector3 centre, float width, float depth, Color color, Finish finish, float yaw = 0) =>
-        _m.Box(centre - Y(.036f), new(width, .08f, depth), color, yaw, finish);
+    private void Paving(Vector3 centre, float width, float depth, Color color, Finish finish, float yaw = 0)
+    {
+        // Boudha's brick apron now lives directly on the graded walking surface.
+        if (centre != Stupa)
+            _m.Box(centre - Y(.036f), new(width, .08f, depth), color, yaw, finish);
+    }
 
     private void AirportHall()
     {
