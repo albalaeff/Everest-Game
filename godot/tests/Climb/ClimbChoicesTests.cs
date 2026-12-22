@@ -67,6 +67,22 @@ public sealed class ClimbChoicesTests : IDisposable
     }
 
     [Fact]
+    public void StartOverKeepsTheSavedPackWhenNewItemsWereAdded()
+    {
+        var mountain = new Mountain(TestIcefall.Knowledge);
+        var choices = Choices();
+        var older = new Dictionary<PackItem, double>(choices.Pack);
+        older.Remove(PackItem.Oxygen);
+        older.Remove(PackItem.RescueKit);
+        (choices with { Pack = older }).Store(_folder);
+
+        var kept = ClimbChoices.Load(_folder);
+        Assert.NotNull(kept);
+        var expected = mountain.Scenario(7, choices.Answers, choices.Kit, training: true, choices.Pack, alone: true);
+        Assert.Equal(JsonState.Text(expected), JsonState.Text(kept.Make(mountain, 7)));
+    }
+
+    [Fact]
     public void NoFolderNoFileOrABrokenFileIsNoChoices()
     {
         Assert.Null(ClimbChoices.Load(null));

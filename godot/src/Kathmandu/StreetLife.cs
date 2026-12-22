@@ -29,6 +29,8 @@ internal sealed class StreetLife
     private int _style;
     private int _publicCount;
     private readonly Dictionary<int, List<Vector3>> _assigned = [];
+    private readonly Walker? _curbWalker;
+    private readonly AnimatableBody3D? _rankTaxi;
     private float _time;
 
     public StreetLife(Node3D root, Valley valley, Mesh wheel)
@@ -86,12 +88,24 @@ internal sealed class StreetLife
         for (int j = 0; j < 9; j++)
         {
             if (j == 3 || j == 7) continue;
-            var taxi = new StaticBody3D
+            if (j == 8)
             {
-                CollisionLayer = 8,
-                CollisionMask = 0,
-                Position = P(614.5f + j * 3, 140),
-                Rotation = Vector3.Up * (Mathf.Pi + (j % 3 - 1) * .025f)
+                // Bind the trimmed AirportHall walk, never a pool index or a second actor.
+                _curbWalker = _people.Find(p => p.A.IsEqualApprox(P(659, 142.26f)) && p.B.IsEqualApprox(P(659, 157.74f)));
+                var spur = Roads.Find(r => r.A == Airport && r.B == Gate);
+                if (_curbWalker != null && spur.Width == 12)
+                {
+                    var edge = Airport + Vector3.Up.Cross(-spur.Dir) * (spur.Width / 2);
+                    _rankTaxi = GD.Load<GDScript>("res://src/Kathmandu/ForecourtTaxi.gd").New(edge).As<AnimatableBody3D>();
+                }
+            }
+            var taxi = j == 8 && _rankTaxi != null ? _rankTaxi : new StaticBody3D();
+            taxi.CollisionLayer = 8;
+            taxi.CollisionMask = 0;
+            taxi.Transform = new Transform3D
+            {
+                Origin = P(614.5f + j * 3, 140),
+                Basis = Basis.FromEuler(Vector3.Up * (Mathf.Pi + (j % 3 - 1) * .025f))
             };
             root.AddChild(taxi);
             taxi.AddChild(new CollisionShape3D { Position = Vector3.Up * .81f, Shape = new BoxShape3D { Size = new(2, 1.43f, 4.52f) } });
@@ -252,10 +266,25 @@ internal sealed class StreetLife
             float dist = body.Position.DistanceSquaredTo(viewer);
             bool active = dist < (body.Visible ? 73 * 73 : 65 * 65);
             if (active != body.Visible) Show(p, active);
+            // Keep the taxi running off camera. The helper may pause this walker on its own path.
+            bool waiting = p == _curbWalker && _rankTaxi != null
+                && _rankTaxi.Call("advance", dt, viewer, viewer == car, body, p.Back).AsBool();
             if (!active) continue;
             bool walking = p.A != p.B;
+            // Start the normal blocked-path timer before the capsule touches a parked vehicle.
+            if (p == _curbWalker && !waiting && p.Wait <= .7f
+                && body.TestMove(body.Transform, (p.Back ? Vector3.Forward : Vector3.Back) * .5f))
+            {
+                p.Wait += dt;
+                waiting = true;
+            }
 
-            if (walking)
+            if (waiting)
+            {
+                body.Velocity = Vector3.Zero;
+                p.Motion!.Seek(p.Cycle + 1d / 30, true);
+            }
+            else if (walking)
             {
                 var diff = (p.Back ? p.A : p.B) - body.Position;
                 if (p.GradedWalk) diff.Y = 0;

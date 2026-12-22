@@ -77,7 +77,19 @@ public sealed class ClimbThroughLog
     public IReadOnlyList<Row> Rows => [.. _rows.OrderBy(row => row.Key).Select(row => row.Value.Row(_segment))];
 
     /// <summary>The whole climb as one row.</summary>
-    public Row Whole => _whole.Row(0) with { From = Rows.FirstOrDefault()?.From ?? 0, To = Rows.LastOrDefault()?.To ?? 0 };
+    public Row Whole
+    {
+        get
+        {
+            var whole = _whole.Row(0);
+            if (_rows.Count == 0)
+            {
+                return whole;
+            }
+            // The bounds only need the segment keys, without rebuilding each row's frame statistics.
+            return whole with { From = _rows.Keys.Min() * _segment, To = _rows.Keys.Max() * _segment + _segment };
+        }
+    }
 
     /// <summary>The frames longer than <see cref="HitchAt"/>, the worst first.</summary>
     public IReadOnlyList<Hitch> Worst => [.. _hitches.OrderByDescending(hitch => hitch.Milliseconds)];
