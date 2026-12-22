@@ -24,4 +24,5 @@ func frame(t: float) -> void:
 	elif t < 7.68:
 		view(Vector3(.348,1.845,.244),Vector3(.573,1.300,-.012),49)
 	else:
-		view(Vector3(.128,1.877,.232),Vector3(.889,1.564,-.508),36)
+		# From inside the desk, clear of the officer’s hair and hands.
+		view(Vector3(.33,1.65,-.53),Vector3(1.052,1.542,-.72),34)

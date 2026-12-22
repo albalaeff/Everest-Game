@@ -42,7 +42,7 @@ func lamps(stage: Node3D) -> void:
 	env.background_color = Color("425664")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("dbe6ef")
-	env.ambient_light_energy = .66
+	env.ambient_light_energy = .55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var world = WorldEnvironment.new()
 	world.environment = env
@@ -51,7 +51,7 @@ func lamps(stage: Node3D) -> void:
 	stage.add_child(key)
 	key.rotation_degrees = Vector3(-54,145,0)
 	key.light_color = Color("ffe6cc")
-	key.light_energy = 1.65
+	key.light_energy = .85
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 6
 	key.shadow_normal_bias = .35
@@ -60,7 +60,7 @@ func lamps(stage: Node3D) -> void:
 		var light = OmniLight3D.new()
 		light.omni_range = 2.4
 		light.light_color = Color("ffdbb0") if pos.x < 0 else Color("def2ff")
-		light.light_energy = 1.15 if pos.y > 1.4 else .47
+		light.light_energy = .62 if pos.y > 1.4 else .29
 		light.position = pos
 		stage.add_child(light)
 
