@@ -61,6 +61,7 @@ internal sealed partial class Valley
             for (float j = 3; j < h - 1; j += 3)
                 _m.Box(p + Y(j), new(12.08f, 1, 12.08f), Glass, kind: Finish.Glass);
         }
+        NewarCourt.Build(_m, _plots);
         _m.Flush();
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
