@@ -173,6 +173,78 @@ func key(code: Key, pressed: bool):
     Input.parse_input_event(event)
     Input.flush_buffered_events()
 
+# Count the entire simulation separately from the visible rigs. This is a
+# headless motion check, not a simultaneous rendering or graphics benchmark.
+var traffic := {}
+var last_hub := {}
+var min_moving := 0
+var max_visible := 0
+var roll_samples := 0
+var max_roll_error := 0.0
+var max_contact_error := 0.0
+var max_lock := 0.0
+
+func collect_traffic():
+    for node in current_scene.get_children():
+        var body := node as AnimatableBody3D
+        # The scripted airport taxi has its own path and wheel controller.
+        if body and body.collision_layer == 8 and not body.get_script():
+            traffic[body] = body.global_position
+    min_moving = traffic.size()
+
+func check_hub(body: AnimatableBody3D, hub: MeshInstance3D, tick: int):
+    var centre := hub.global_position
+    var forward := body.global_basis.y.cross(hub.global_basis.x)
+    var spin := atan2(hub.basis.z.y, hub.basis.y.y)
+    var steer := atan2(-hub.basis.x.z, hub.basis.x.x)
+    if absf(steer) > (0.561 if hub.position.z < 0 else 0.0001):
+        fail("Traffic wheel lock", centre)
+    max_lock = maxf(max_lock, absf(steer))
+    if tick % 15 == 0:
+        var patch := centre - body.global_basis.y * 0.38
+        max_contact_error = maxf(max_contact_error, absf(patch.y - floor_at(patch)))
+    if last_hub.has(hub):
+        var old: Array = last_hub[hub]
+        if old[0] == tick - 1:
+            var delta: Vector3 = centre - old[1]
+            var tangent: Vector3 = forward + old[2]
+            var distance := delta.dot(tangent.normalized())
+            var rolled := angle_difference(old[3], spin) * 0.38
+            max_roll_error = maxf(max_roll_error, absf(rolled - distance))
+            if absf(distance) > 0.002:
+                roll_samples += 1
+    last_hub[hub] = [tick, centre, forward, spin]
+
+func sample_traffic(tick: int):
+    var moving := 0
+    var shown := 0
+    for vehicle in traffic:
+        var body := vehicle as AnimatableBody3D
+        if body.global_position.distance_to(traffic[body]) > 0.001:
+            moving += 1
+        traffic[body] = body.global_position
+        if not body.visible:
+            continue
+        shown += 1
+        var count := 0
+        for part in body.get_children():
+            var hub := part as MeshInstance3D
+            if (hub and is_equal_approx(absf(hub.position.x), 0.9)
+                    and is_equal_approx(absf(hub.position.z), 1.39)):
+                count += 1
+                check_hub(body, hub, tick)
+        if count != 4:
+            fail("Missing traffic hub", body.position)
+    min_moving = mini(min_moving, moving)
+    max_visible = maxi(max_visible, shown)
+
+func report_traffic():
+    print("KTM traffic total=", traffic.size(), " min moving=", min_moving,
+        " max visible=", max_visible, " rolling samples=", roll_samples, " max lock=", max_lock,
+        " roll error m=", max_roll_error, " contact error m=", max_contact_error)
+    if min_moving < 50 or roll_samples < 100 or max_roll_error > 0.002 or max_contact_error > 0.005:
+        fail("Traffic movement, wheel phase or road contact", feet.position)
+
 func walk():
     # The initial heading is due west. Use the steepest central stretch of the
     # straight Maitidevi road, between the two streams of moving traffic.
@@ -192,9 +264,12 @@ func walk():
         await physics_frame
     var gap := 0.0
     var previous := feet.position
+    collect_traffic()
     key(KEY_W, true)
     for i in 300:
         await physics_frame
+        if i < 120:
+            sample_traffic(i)
         var p := feet.position
         gap = maxf(gap, absf(p.y - floor_at(p)))
         if not feet.is_on_floor() or gap > 0.02 or absf(p.y - previous.y) > 0.02:
@@ -204,6 +279,7 @@ func walk():
         if start.x - p.x >= 8:
             break
     key(KEY_W, false)
+    report_traffic()
     var distance := start.x - feet.position.x
     var change := floor_at(feet.position) - floor_at(start)
     print("KTM walk from=", start, " distance=", distance, " rise=", change, " max foot gap=", gap)
@@ -268,6 +344,15 @@ func wheels():
             if space.intersect_ray(ray).is_empty():
                 fail("Suspension lost road contact", mount)
 
+func check_beams(lit: bool):
+    var beams := car.find_children("*", "SpotLight3D", true, false)
+    if beams.size() != 2:
+        fail("Missing headlamps", car.position)
+    for node in beams:
+        var beam := node as SpotLight3D
+        if beam.visible != lit or (beam.light_energy > 0) != lit:
+            fail("Headlamp state", car.position)
+
 func drive(a: Vector3, b: Vector3):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
@@ -313,6 +398,9 @@ func drive(a: Vector3, b: Vector3):
     if feet.collision_layer != 0:
         fail("Could not board on incline", feet.position)
         return
+    check_beams(false)
+    key(KEY_L, true)
+    key(KEY_L, false)
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
@@ -324,6 +412,7 @@ func drive(a: Vector3, b: Vector3):
         if run >= 9:
             break
     key(KEY_W, false)
+    check_beams(true)
     var change := floor_at(car.position) - floor_at(parked)
     key(KEY_S, true)
     for i in 150:
@@ -341,6 +430,7 @@ func drive(a: Vector3, b: Vector3):
     key(KEY_E, false)
     for i in 30:
         await physics_frame
+    check_beams(false)
     if (feet.collision_layer != 32 or not feet.is_on_floor() or absf(feet.position.y - floor_at(feet.position)) > 0.03
             or feet.position.distance_to(car.position) > 3):
         fail("Exit lost contact with street", feet.position)
@@ -359,7 +449,16 @@ func check():
         push_error("Missing car or walking body")
         quit(1)
         return
+    var hero_triangles := 0
+    for part in car.find_children("*", "MeshInstance3D", true, false):
+        var mesh: Mesh = part.mesh
+        if mesh and part.is_visible_in_tree():
+            hero_triangles += mesh.get_faces().size() / 3
+    print("KTM expedition parked triangles=", hero_triangles)
+    if hero_triangles < 80000 or hero_triangles > 150000:
+        fail("Expedition triangle budget", car.position)
     check_mesh()
+    check_parked()
     check_roads()
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
@@ -374,3 +473,55 @@ func check():
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
+
+# The two level paving meshes sit 4 mm above the corresponding shared ground.
+func check_parked():
+    var row := current_scene.get_node_or_null("ParkedTransport")
+    var berths := {
+        "Bus": Vector2(627,163.5), "Tempo": Vector2(636,163), "Freight": Vector2(650,175),
+        "Moto": Vector2(648.7,163), "Scooter": Vector2(650.15,163.25), "Bicycle": Vector2(651.6,163.1),
+        "Moto2": Vector2(652.95,163.04), "Scooter2": Vector2(654.4,163.25), "Rickshaw": Vector2(-625,72)
+    }
+    if not row or row.get_child_count() != berths.size():
+        fail("Missing parked transport", AIRPORT)
+        return
+    var contacts := 0
+    var worst := 0.0
+    for label in berths:
+        var body := row.get_node_or_null(str(label)) as StaticBody3D
+        if not body or body.collision_layer != 8 or not body.has_node("Shell") or not body.has_node("Distance"):
+            fail("Missing parked rig " + str(label), AIRPORT)
+            continue
+        var here := body.global_position
+        if Vector2(here.x, here.z).distance_to(berths[label]) > 0.01 or body.has_node("Driver"):
+            fail("Incorrect parked pose", here)
+        var shell := body.get_node("Shell") as MeshInstance3D
+        var far := body.get_node("Distance") as MeshInstance3D
+        var box := shell.custom_aabb
+        if box.size.is_zero_approx() or shell.visibility_range_end <= 0 or far.visibility_range_begin != shell.visibility_range_end or far.visibility_range_end <= far.visibility_range_begin:
+            fail("Parked LOD seam", here)
+        var shape := BoxShape3D.new()
+        shape.size = box.size + Vector3(0.10, 0, 0.10)
+        var test := PhysicsShapeQueryParameters3D.new()
+        test.shape = shape
+        test.transform = body.global_transform.translated_local(box.get_center())
+        test.exclude = [body.get_rid()]
+        test.collision_mask = 1 | 4 | 8 | 16 | 32
+        if not space.intersect_shape(test, 1).is_empty():
+            fail("Occupied parked envelope", here)
+        if body.find_children("*", "CollisionShape3D", false, false).is_empty():
+            fail("Parked vehicle has no contact shape", here)
+        var wheels := body.find_children("Wheel*", "MeshInstance3D", false, false)
+        var expected := 4 if label in ["Freight", "Bus"] else (3 if label in ["Rickshaw", "Tempo"] else 2)
+        if wheels.size() != expected:
+            fail("Missing parked wheels", here)
+        for part in wheels:
+            var wheel := part as MeshInstance3D
+            var patch := wheel.global_position
+            patch.y += wheel.mesh.get_aabb().position.y
+            var gap := absf(patch.y - floor_at(patch) - 0.004)
+            worst = maxf(worst, gap)
+            contacts += 1
+            if gap > 0.001 or wheel.visibility_range_end != shell.visibility_range_end:
+                fail("Parked contact or visibility", patch)
+    print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)

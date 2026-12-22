@@ -62,11 +62,11 @@ public partial class City : Node3D
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
         _feet.Position = (Trip.Cleared ? P(661, 150) : P(683, 150.65f)) + Vector3.Up * .08f;
-        var wheel = Model.Wheel();
+        var fleet = new CityFleet(this, _valley.Grade);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
-        Vehicle.Build(wheel, _valley.Grade);
-        _life = new StreetLife(this, _valley, wheel);
+        fleet.Equip(Vehicle, _valley.Grade);
+        _life = new StreetLife(this, _valley, fleet);
         AddChild(_camera);
         var layer = new CanvasLayer { ProcessMode = ProcessModeEnum.Always };
         AddChild(layer);
@@ -279,6 +279,8 @@ public partial class City : Node3D
         }
         if (key == Key.R && Driving) Vehicle.Recover();
         if (key == Key.H && Driving) _sound.Horn();
+        if (key == Key.L && Driving && !k.CtrlPressed && !k.AltPressed && !k.MetaPressed)
+            Vehicle.ToggleLights();
     }
 
     public override void _PhysicsProcess(double delta)
