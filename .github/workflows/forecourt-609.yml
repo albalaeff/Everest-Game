@@ -70,6 +70,7 @@ jobs:
           if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
           function Replace-Once($path,$old,$replacement) {
             $p=(Resolve-Path $path).Path; $content=[IO.File]::ReadAllText($p).Replace("`r`n","`n")
+            $old=$old.Replace("`r`n","`n"); $replacement=$replacement.Replace("`r`n","`n")
             if ([regex]::Matches($content,[regex]::Escape($old)).Count -ne 1) { throw "Unexpected source anchor in $path" }
             [IO.File]::WriteAllText($p,$content.Replace($old,$replacement))
           }
