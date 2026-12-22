@@ -7,6 +7,26 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
+    // Cleared saves start at (661,150), looking straight across the zebra.
+    // Leave its centre and the car access free. Walk along the covered edge
+    // or the paved apron in front of the bus, never across the taxi path.
+    private void PickupParties()
+    {
+        void WaitForRide(Vector3 from, Vector3 to, Vector3 start, Vector3 lookAt, string place)
+        {
+            var delta = to - from;
+            var p = Person(from, to, Mathf.Atan2(-delta.X, -delta.Z), NextStyle(start), Trade.Passenger);
+            p.Body.Position = Ground(start);
+            p.Facing = lookAt - to;
+            p.Place = place;
+        }
+
+        WaitForRide(P(656.4f, 136), P(656.4f, 147.1f), P(656.4f, 144.75f), P(639, 140), "the taxi rank");
+        WaitForRide(P(656.2f, 153), P(656.2f, 161.2f), P(656.2f, 153.55f), P(653, 163), "the bikes");
+        WaitForRide(P(654, 159.5f), P(635, 159.5f), P(652.2f, 159.5f), P(636, 163), "the tempo");
+        WaitForRide(P(616, 159.3f), P(631.4f, 159.3f), P(621, 159.3f), P(627, 163.5f), "the bus");
+    }
+
     // Two aisles on each side of the passport lane. The cases and pillars sit
     // between them. Leave a gap for companions even at the ends of their walks.
     private void WaitingAreas(float tile)
@@ -54,7 +74,7 @@ internal sealed partial class StreetLife
     {
         p.Leaving = false;
         p.Wait = 0;
-        if (!p.Person.BetweenVisits || p == _curbWalker || p.A == p.B) return;
+        if (!p.Person.BetweenVisits || p.A == p.B) return;
         int beat = (p.Person.Id * 13 + p.Stops++ * 7) % 17;
         p.WaitingLook = blocked ? Vector3.Zero : WaitingDirection(p, p.Target);
         // Alternate between the two ends of the strip. Prefer a real shop
@@ -69,6 +89,8 @@ internal sealed partial class StreetLife
         }
         if (blocked) next = p.Target.DistanceSquaredTo(p.A) < p.Target.DistanceSquaredTo(p.B) ? p.B : p.A;
         p.NextStop = next;
+        // Retain the taxi's existing crossing priority after its first pickup.
+        if (p == _curbWalker) p.Back = next.Z < here.Z;
         p.Depart = blocked ? 1.2f : 1.7f + beat * .26f;
         if (p.InHall && p.Stops == 1) p.Depart = .68f + p.Person.Id % 5 * .77f;
         if (p.Stops == 1 && p.Person.Goal is Errand.Eat or Errand.Rest) p.Depart += 18;

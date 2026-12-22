@@ -139,7 +139,7 @@ internal sealed partial class StreetLife
                 "the bags" => "I’m keeping an eye on our luggage.",
                 _ => "I’m checking which desk is open."
             },
-            Trade.Passenger => "My ride should be here soon.",
+            Trade.Passenger => $"I’m meeting someone by {p.Place}.",
             Trade.Guide when p.Body.Position.DistanceTo(Ground(Durbar)) < 70 => "For Asan, take the northeast road.",
             Trade.Guide => "The trekking shop is on the west side of Thamel Marg.",
             Trade.Visitor => $"I’m comparing prices near {p.Place}.",

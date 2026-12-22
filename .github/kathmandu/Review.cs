@@ -40,6 +40,21 @@ public partial class City
                 throw new IOException(name);
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
         }
+        async Task Parked(string name, Vector3 at, float yaw, float pitch, params string[] labels)
+        {
+            StartAt(at, yaw);
+            await View(name, yaw, pitch);
+            foreach (string label in labels)
+            {
+                var vehicle = GetNodeOrNull<Node3D>("ParkedTransport/" + label);
+                if (vehicle == null || !vehicle.IsVisibleInTree() ||
+                    !_camera.IsPositionInFrustum(vehicle.GlobalPosition + Vector3.Up * .72f) ||
+                    !vehicle.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+                        .Any(mesh => mesh.Mesh != null && mesh.IsVisibleInTree()))
+                    throw new InvalidOperationException($"Missing parked {label} in {name}");
+            }
+            GD.Print($"REVIEW PARKED {name} {string.Join(" ", labels)}");
+        }
         async Task Walk(Vector3 target)
         {
             var origin = Player;
@@ -135,6 +150,14 @@ public partial class City
             await View("courtRelief", -.4993467f, -.045f);
             for (int i = path.Length - 2; i >= 0; --i) await Walk(path[i]);
             await View("courtReturn", 1.07f, 0);
+            // Sample the new stops last so the timed traffic pass and all walks keep their original ticks.
+            if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
+            {
+                await Parked("airportTransit", P(633.15f, 155.25f), 2.94f, -.149f, "Bus", "Tempo");
+                await Parked("airportCycles", P(651.15f, 159.45f), -3.071f, -.345f,
+                    "Moto", "Scooter", "Bicycle", "Moto2", "Scooter2", "Freight");
+                await Parked("durbarRickshaw", P(-622.78f, 73.52f), .87f, -.21f, "Rickshaw");
+            }
             GD.Print("REVIEW COMPLETE");
             GetTree().Quit();
         }

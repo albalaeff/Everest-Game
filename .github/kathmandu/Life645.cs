@@ -53,6 +53,31 @@ public partial class City
             }
             await Draw();
             await Draw();
+            if (Trip.Cleared)
+            {
+                Require(Player.DistanceTo(P(661, 150)) < .2f, "Wrong return point");
+                var curb = _life.AtPickup();
+                long outside = (long)Engine.GetPhysicsFrames();
+                int visible = 0;
+                for (int i = 0; i <= 40; i++)
+                {
+                    if (i > 0) await Draw();
+                    var now = _life.AtPickup();
+                    Require(now.Length == 4, "Missing pickup group");
+                    for (int j = 0; j < now.Length; j++)
+                    {
+                        Require(Math.Abs(now[j].Z - 150) > 2.8f, "Crossing obstructed");
+                        if (_camera.IsPositionInFrustum(now[j] + Vector3.Up) && now[j].DistanceTo(curb[j]) > .65f)
+                            visible |= 1 << j;
+                    }
+                    Capture("pickup", i, (long)Engine.GetPhysicsFrames() - outside);
+                }
+                GD.Print($"LIFE pickup visibleMask={visible}");
+                Require((visible & 3) == 3, "No movement on both sides of the crossing");
+                GD.Print("LIFE PICKUP COMPLETE");
+                GetTree().Quit();
+                return;
+            }
             var boarding = _life.Passengers();
             long opened = (long)Engine.GetPhysicsFrames();
             int seen = 0;
@@ -175,6 +200,7 @@ public partial class City
         GD.Print($"LIFE hall minimum travel={previous.Min(p => p.Metres):F2} minimum stops={previous.Min(p => p.Stops)}");
         if (previous.Any(p => p.Stops < 2 || p.Metres < 4 || p.Visits != 1))
             throw new InvalidOperationException("No repeat movement or duplicate arrival");
+        _life.CheckPickup();
         Trip.Clear();
         _valley.GateDoor.QueueFree();
         _feet.Position = P(-469, -306) + Vector3.Up * (_valley.Grade.Height(P(-469, -306)) + .1f);
@@ -195,6 +221,19 @@ public partial class City
 
 internal sealed partial class StreetLife
 {
+    private static bool PickupParty(Walker p) => p.Person.Job == Trade.Passenger && !p.InHall && p.Place != "the pickup lane";
+
+    internal Vector3[] AtPickup() => _near.Where(PickupParty).Select(p => p.Body.Position).ToArray();
+
+    internal void CheckPickup()
+    {
+        var parties = _near.Where(PickupParty).ToArray();
+        if (parties.Length != 4 || parties.Any(p => p.Stops < 1 || p.Stride < 7 || p.Person.Visits != 1
+            || p.Body.Position.DistanceTo(Ground(p.Body.Position)) > .002f))
+            throw new InvalidOperationException("Pickup walk blocked or ungrounded");
+        GD.Print($"LIFE pickup minimum travel={parties.Min(p => p.Stride):F2}");
+    }
+
     internal (Vector3 At, float Metres, int Stops, int Visits, bool Grounded)[] Passengers() =>
         _near.Where(p => p.InHall).Select(p => (p.Body.Position, p.Stride, p.Stops, p.Person.Visits,
             p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f)).ToArray();

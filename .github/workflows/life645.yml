@@ -85,6 +85,19 @@ jobs:
           if ($code -or $lines -cnotcontains 'LIFE LONG WALK COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Long walk failed' }
           ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Verify the return view with an isolated cleared airport save
+        timeout-minutes: 7
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\pickup").FullName
+          $save = New-Item -ItemType Directory "$env:EVEREST_KTM_CHECK\saves"
+          Set-Content -LiteralPath "$save\kathmandu.txt" -Value 'KTM1:0' -NoNewline -Encoding ascii
+          $log = Join-Path $env:RUNNER_TEMP pickup.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $lines = Get-Content $log
+          if ($code -or $lines -cnotcontains 'LIFE PICKUP COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Pickup view failed' }
+          ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
+
       - name: Observe arrivals, Boudha, Ason and Thamel in the Windows scene
         timeout-minutes: 22
         run: |
@@ -103,18 +116,19 @@ jobs:
           "Fixed-step Windows scene at 60 physics ticks/s. Play frame sequences at 10 fps. No hardware speed measurement." >> $env:GITHUB_STEP_SUMMARY
           ($lines -match '^LIFE (arrivals |trade |boudha 40 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Verify all four frame sequences and keep only named game images
+      - name: Verify all five frame sequences and keep only named game images
         if: always()
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $missing = 0
-          $ranges = @{ arrivals = 60; boudha = 40; ason = 200; thamel = 30 }
+          $ranges = @{ pickup = 40; arrivals = 60; boudha = 40; ason = 200; thamel = 30 }
           foreach ($place in $ranges.Keys) {
             $last = $ranges[$place]
+            $source = if ($place -eq 'pickup') { 'pickup' } else { 'life' }
             foreach ($i in 0..$last) {
               $name = '{0}-{1:D3}.jpg' -f $place,$i
-              $file = "$env:RUNNER_TEMP\life\$name"
+              $file = "$env:RUNNER_TEMP\$source\$name"
               if (!(Test-Path $file)) { $missing++; continue }
               $frame = [System.Drawing.Bitmap]::new($file)
               try {
