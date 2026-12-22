@@ -123,7 +123,7 @@ public sealed partial class Climbers : Node3D
     public Footpath? OwnPath => IsProcessing() ? _ownPath : null;
 
     /// <summary>The last simulation step, before the visual offset for holding a line.
-    /// The sound follows his progress across the ladder even when the player waits.</summary>
+    /// The sound follows his progress on ladders and ice even when the player waits.</summary>
     internal Core.Sound.PembaFooting? PembaStep { get; private set; }
 
     public override void _Ready()
@@ -244,7 +244,7 @@ public sealed partial class Climbers : Node3D
             _leading.Follow(drawn + (_hold.At - drawn) * Smooth(_holding), player, seconds);
             if (climb.Underway && !recover && !view.Dead && !view.Lowering)
             {
-                PembaStep = new(_sherpaTo, view.Ladder, _leading.Pace);
+                PembaStep = new(_sherpaTo, view.Ladder, _leading.Pace, view.OnIce);
             }
         }
         else

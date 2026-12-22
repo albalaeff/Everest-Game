@@ -30,6 +30,11 @@ public partial class ExpeditionCar : RigidBody3D
     internal Key CheckKey { get; set; }
     public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
     public float Rpm { get; private set; }
+    internal bool Pulling { get; private set; }
+    internal bool Braking { get; private set; }
+    internal float SoundRpm { get; private set; }
+    internal float GroundedShare { get; private set; }
+    internal float LooseShare { get; private set; }
     public int Gear { get; private set; } = 1;
     private static readonly float[] Ratios = [3.78f, 2.18f, 1.53f, 1.12f, .85f, .68f];
 
@@ -100,6 +105,12 @@ public partial class ExpeditionCar : RigidBody3D
         if (_cabin.Visible) Instruments();
         float torque = 270 - 85 * Mathf.Pow((Rpm - 3100) / 3000, 2);
         float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;
+        // Braking with S selects the reverse ratio for the drivetrain calculation.
+        // Hear the engaged forward gear until actual travel changes direction.
+        Pulling = drive != 0;
+        Braking = Driving && (braking || park);
+        SoundRpm = braking ? Math.Max(820, v * (speed > 0 ? Ratios[Gear - 1] : 3.5f) * 97) : Rpm;
+        GroundedShare = LooseShare = 0;
         var space = GetWorld3D().DirectSpaceState;
         var basis = GlobalBasis;
         for (int i = 0; i < 4; i++)
@@ -154,7 +165,11 @@ public partial class ExpeditionCar : RigidBody3D
             }
             ApplyForce(normal * load + shear, point);
             if (Driving && load > 0)
+            {
+                GroundedShare += .25f;
+                if (loose || surface.Kind == GroundKind.Gravel) LooseShare += .25f;
                 Contacts?.Tyre(contact, velocity.Slide(normal), right * Math.Sign(mount.X), surface, Rain, dt);
+            }
         }
         ApplyCentralForce(-LinearVelocity * LinearVelocity.Length() * .61f);
     }

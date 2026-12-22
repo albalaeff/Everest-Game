@@ -253,23 +253,48 @@ public class WalkEarsTests
     [Theory]
     [InlineData(30)]
     [InlineData(60)]
-    public void PembaKeepsTheSameIceKicksInBothDirectionsWithLiveContacts(int hz)
+    public void PembaKicksInBothDirectionsWhileThePlayerWaits(int hz)
     {
-        var demo = new FakeListener();
         var live = new FakeListener();
-        var walk = new WalkEars(Icefall, demo, 7);
         var climb = new WalkEars(Icefall, live, 7);
         // Four kicks up the Popcorn face, a pause on the last mark and four back down.
         foreach (var mark in new[] { 299, 303, 303, 299 })
         {
-            var player = mark * WalkEars.IceStride - 7;
-            walk.Hear(1.0 / hz, player, 10, Eyes(player), Right(player));
-            climb.Hear(1.0 / hz, player, 10, Eyes(player), Right(player), []);
+            climb.Hear(1.0 / hz, 58, 10, Eyes(58), Right(58), [],
+                new PembaFooting(mark * WalkEars.IceStride, null, 0.8, OnIce: true));
         }
 
         Assert.Equal(8, live.Steps.Count);
-        Assert.All(live.Steps, step => Assert.Equal(Footing.Face, step.Footing));
-        Assert.Equal(demo.Steps.Where(step => !step.Own), live.Steps);
+        Assert.All(live.Steps, step => Assert.Equal((Footing.Face, false, 0.8), (step.Footing, step.Own, step.Pace)));
+        Assert.Equal(live.Steps[0], live.Steps[6]);
+    }
+
+    [Fact]
+    public void PembasOwnPaceSetsHisSnowStepEvenWhenThePlayerWaits()
+    {
+        var heard = new FakeListener();
+        var climb = new WalkEars(Icefall, heard, 7);
+        var boot = new Footfalls.Footfall(0, 0, 0, 0, false, 24);
+        var snow = new SnowContact(boot, false, Footing.Snow, 0.02, 0.25);
+        climb.Hear(1.0 / 60, 19, 10, Eyes(19), Right(19), [snow], new(24, null, 0.85));
+        Assert.Equal(0.85, Assert.Single(heard.Steps).Pace);
+    }
+
+    [Fact]
+    public void ThePlayersProgressCannotKickForAStationaryOrUnsupportedPemba()
+    {
+        var live = new FakeListener();
+        var climb = new WalkEars(Icefall, live, 7);
+        void Hear(double player, PembaFooting? pemba) =>
+            climb.Hear(1.0 / 60, player, 10, Eyes(player), Right(player), [], pemba);
+        // The isolated walk's seven-metre lead would be crossing the ice here.
+        var waiting = new PembaFooting(65.8, null, 0, OnIce: true);
+        Hear(58.8, waiting);
+        Hear(59.6, waiting);
+        Hear(59.8, new PembaFooting(66.2, null, 0));
+        Hear(59.8, null);
+        Hear(59.8, waiting);
+        Assert.Empty(live.Steps);
     }
 
     [Fact]

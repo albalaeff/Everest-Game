@@ -43,6 +43,7 @@ public partial class City : Node3D
     private readonly string _probe = OS.GetEnvironment("EVEREST_KTM_CHECK");
     private bool _checking;
     private CitySound _sound = null!;
+    private bool _inShop;
     private string? _checkFolder;
     private string SaveFolder => _checkFolder ?? Main.Saves;
 
@@ -312,6 +313,8 @@ public partial class City : Node3D
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+            _sound.Walk(dt, _feet.Position - last, _feet.IsOnFloor(), Player,
+                InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
         }
         _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
         _valley.TradeHours(_valley.Day, Player, dt);
@@ -357,9 +360,9 @@ public partial class City : Node3D
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
-        bool inShop = _valley.VisitStores(_camera.Position, dt);
-        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step, Player,
-            _valley.Day.Rain, _feet.IsOnFloor(), _life.Contacts);
+        _inShop = _valley.VisitStores(_camera.Position, dt);
+        _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,
+            _valley.Day, _life.Contacts);
         _hud.QueueRedraw();
     }
 }

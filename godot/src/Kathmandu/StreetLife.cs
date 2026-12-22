@@ -357,6 +357,6 @@ internal sealed partial class StreetLife
             _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }
         _fleet.FlushProxies();
-        _trafficAudio.End(dt);
+        _trafficAudio.End(dt, cockpit);
     }
 }

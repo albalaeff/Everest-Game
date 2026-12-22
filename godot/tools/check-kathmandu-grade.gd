@@ -18,6 +18,7 @@ var charm: MeshInstance3D
 var feet: CharacterBody3D
 var failures := 0
 var seam_pairs := 0
+var sound := preload("res://tools/check-city-audio.gd").new()
 
 func _initialize():
     var home := OS.get_environment("XDG_DATA_HOME")
@@ -267,9 +268,11 @@ func walk():
     var gap := 0.0
     var previous := feet.position
     collect_traffic()
+    sound.begin()
     key(KEY_W, true)
     for i in 300:
         await physics_frame
+        sound.sample_steps()
         if i < 120:
             sample_traffic(i)
         var p := feet.position
@@ -281,6 +284,7 @@ func walk():
         if start.x - p.x >= 8:
             break
     key(KEY_W, false)
+    sound.finish("walk")
     report_traffic()
     var distance := start.x - feet.position.x
     var change := floor_at(feet.position) - floor_at(start)
@@ -417,6 +421,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
         drift = maxf(drift, parked.distance_to(car.position))
     if drift > 0.02 or absf(car.position.y - floor_at(car.position) - 0.67) > 0.015:
         fail("Parked car drift or ride height", car.position)
+    sound.begin()
+    var steps_before := sound.steps
     key(KEY_E, true)
     await physics_frame
     key(KEY_E, false)
@@ -424,6 +430,9 @@ func drive(a: Vector3, b: Vector3, wet := false):
         fail("Could not board on incline", feet.position)
         return
     check_beams(false)
+    if a == BRIDGE:
+        key(KEY_C, true)
+        key(KEY_C, false)
     key(KEY_L, true)
     key(KEY_L, false)
     key(KEY_W, true)
@@ -444,6 +453,16 @@ func drive(a: Vector3, b: Vector3, wet := false):
         if run >= 9:
             break
     key(KEY_W, false)
+    var engine := current_scene.get_node("Car_motor3" if a == BRIDGE else "Car_cab3") as AudioStreamPlayer
+    sound.sample_steps()
+    var tyres := current_scene.get_node("Car_rolling") as AudioStreamPlayer
+    if engine.volume_linear < .02 or tyres.volume_linear < .01 or sound.steps != steps_before:
+        fail("Missing drive audio or footsteps while driving", car.position)
+    if wet and current_scene.get_node("Car_wetRoad").volume_linear < .01:
+        fail("Missing wet road audio", car.position)
+    if a == BRIDGE:
+        key(KEY_C, true)
+        key(KEY_C, false)
     check_beams(true)
     var change := floor_at(car.position) - floor_at(parked)
     key(KEY_S, true)
@@ -470,6 +489,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     key(KEY_E, false)
     for i in 30:
         await physics_frame
+    sound.finish("monsoon" if wet else ("chase" if a == BRIDGE else "cabin"))
     check_beams(false)
     if (feet.collision_layer != 32 or not feet.is_on_floor() or absf(feet.position.y - floor_at(feet.position)) > 0.03
             or feet.position.distance_to(car.position) > 3):
@@ -684,6 +704,7 @@ func check():
     check_storefronts()
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
+    sound.start(current_scene)
     await walk()
     await valley()
     await drive(GATE, BRIDGE)
@@ -712,7 +733,9 @@ func check():
             fail("Mirror charm failed to reset on recovery", car.position)
     if not failures:
         await drive_repair()
+    sound.stop()
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
+    failures += preload("res://tools/check-mountain-audio.gd").check_bank()
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
 
