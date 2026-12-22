@@ -24,7 +24,7 @@ jobs:
   scene:
     if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 55
     defaults:
       run:
         shell: pwsh
@@ -109,7 +109,8 @@ jobs:
           if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
 
       - name: Run the city and verify shutdown and cursor release
-        timeout-minutes: 30
+        # The two full exchanges add about 12 minutes on the software adapter.
+        timeout-minutes: 45
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName

@@ -208,8 +208,10 @@ public partial class City
         Press(Key.KpEnter);
         verify(_hud.PresentingPassport, "keypad starts passport");
         await frames(8);
+        // Keep this inside the physics tick to exercise idle-only resume.
         Press(Key.Escape);
-        await frames(4);
+        verify(GetTree().Paused && Closed(), "passport cancel cannot resume during physics");
+        await frames(7);
         verify(Panel == Page.Play && !GetTree().Paused && !_hud.PresentingPassport && Closed(), "passport canceled");
 
         // A freshly created regular file cannot also be a save directory.

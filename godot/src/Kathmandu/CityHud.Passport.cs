@@ -9,6 +9,7 @@ public partial class CityHud
     private Control? _passport;
     private double _passportTime;
     private bool _restoreWorld;
+    private bool _cancelPassport;
     internal bool PresentingPassport => _passport is not null;
 
     // The existing menu keeps the city paused. Its Always canvas and this
@@ -18,10 +19,7 @@ public partial class CityHud
         if (_passport is not null)
         {
             if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-            {
-                DropPassport();
-                Game.Open(Page.Play);
-            }
+                _cancelPassport = true;
             return true;
         }
         if (Game.Panel != Page.Passport ||
@@ -65,7 +63,7 @@ public partial class CityHud
 
     private void FinishPassport(Control scene, bool completed)
     {
-        if (!ReferenceEquals(_passport, scene)) return;
+        if (!ReferenceEquals(_passport, scene) || _cancelPassport) return;
         // Reject an early completion even if a malformed scene signals success.
         bool valid = completed && _passportTime >= 12.65 && IsInstanceValid(scene) && scene.IsInsideTree() &&
             !scene.IsQueuedForDeletion() && GetTree().Paused;
@@ -94,6 +92,7 @@ public partial class CityHud
     {
         var scene = _passport;
         _passport = null;
+        _cancelPassport = false;
         if (_restoreWorld) GetViewport().Disable3D = false;
         _restoreWorld = false;
         if (scene is not null && IsInstanceValid(scene) && !scene.IsQueuedForDeletion())
@@ -104,6 +103,14 @@ public partial class CityHud
     public override void _Process(double delta)
     {
         if (_passport is not { } scene) return;
+        // Escape can arrive mid-physics. Resume in idle so moving bodies
+        // flush their previous queries before the next physics step.
+        if (_cancelPassport)
+        {
+            DropPassport();
+            if (Game.Panel == Page.Passport) Game.Open(Page.Play);
+            return;
+        }
         _passportTime += delta;
         if (_passportTime > 20 || Game.Panel != Page.Passport || !GetTree().Paused ||
             !IsInstanceValid(scene) || !scene.IsInsideTree() || scene.IsQueuedForDeletion())
@@ -126,6 +133,7 @@ public partial class CityHud
     {
         if (_passport is null) return;
         _passport = null;
+        _cancelPassport = false;
         if (_restoreWorld) GetViewport().Disable3D = false;
         _restoreWorld = false;
         // Do not recapture the pointer while the city is being torn down.
