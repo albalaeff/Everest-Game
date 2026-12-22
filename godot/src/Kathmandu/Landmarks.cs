@@ -109,16 +109,20 @@ internal sealed partial class Valley
         Part(0, 7, -4, 9.3f, 6.3f, 8.35f, Red, true, Finish.Brick);
         Part(0, 3.82f, -4, 9.3f, .14f, 8.37f, Wood);
         Part(0, 3.23f, .22f, 9.45f, 1.2f, .44f, banner);
-        _m.Sign(At(0, 3.25f, .46f), yaw, shop.Name.ToUpperInvariant(), .6f, White, 73);
-        for (int x = -8; x <= 8; x++)
-            Part(x * .54f, 2.62f, .72f, .546f, .17f, 1.53f, x % 2 == 0 ? banner : White);
-        for (int i = -1; i <= 1; i++)
+        if (type == 0) new ThamelBlock(_m, shop).Build();
+        else
         {
-            for (int j = 0; j < 2; j++)
+            _m.Sign(At(0, 3.25f, .46f), yaw, shop.Name.ToUpperInvariant(), .6f, White, 73);
+            for (int x = -8; x <= 8; x++)
+                Part(x * .54f, 2.62f, .72f, .546f, .17f, 1.53f, x % 2 == 0 ? banner : White);
+            for (int i = -1; i <= 1; i++)
             {
-                Part(i * 2.85f, 5.35f + j * 3, .23f, 2.13f, 2, .19f, Wood);
-                Part(i * 2.85f, 5.35f + j * 3, .36f, 1.87f, 1.68f, .13f, Glass, false, Finish.Glass);
-                Part(i * 2.85f, 5.35f + j * 3, .45f, .08f, 1.71f, .05f, Wood);
+                for (int j = 0; j < 2; j++)
+                {
+                    Part(i * 2.85f, 5.35f + j * 3, .23f, 2.13f, 2, .19f, Wood);
+                    Part(i * 2.85f, 5.35f + j * 3, .36f, 1.87f, 1.68f, .13f, Glass, false, Finish.Glass);
+                    Part(i * 2.85f, 5.35f + j * 3, .45f, .08f, 1.71f, .05f, Wood);
+                }
             }
         }
         foreach (var s in new[] { -1, 1 })
