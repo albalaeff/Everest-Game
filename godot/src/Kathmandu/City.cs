@@ -274,10 +274,13 @@ public partial class City : Node3D
             var last = _feet.Position;
             _feet.MoveAndSlide();
             _step += last.DistanceTo(_feet.Position) * 5.05f;
-            if (_feet.Position.Y < -1) _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+            // A whole district can lie below the airport datum.
+            if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
+                _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
         }
         _life.Step(dt, Player, Vehicle.Position);
-        Shop = Driving ? null : Shops.FirstOrDefault(s => Player.DistanceTo(s.Inside) < 2.78f && (Player - s.Door).Dot(s.Inside - s.Door) > 2.1f);
+        var plan = Player with { Y = 0 };
+        Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
         _nav -= dt;
@@ -305,7 +308,7 @@ public partial class City : Node3D
             {
                 var focus = Vehicle.Position + Vector3.Up * 1.13f;
                 var offset = new Vector3(0, 1.71f - 6 * _pitch, 6.41f + Math.Min(1.45f, Math.Abs(Vehicle.Speed) * .065f)).Rotated(Vector3.Up, _yaw + _orbit);
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1));
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1 | 2));
                 _camera.Position = hit.Count == 0 ? focus + offset : hit["position"].AsVector3() - offset.Normalized() * .21f;
                 _camera.LookAt(focus - Vector3.Back.Rotated(Vector3.Up, _yaw + _orbit) * 2);
             }

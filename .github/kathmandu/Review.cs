@@ -25,7 +25,7 @@ public partial class City
         void StartAt(Vector3 point, float yaw)
         {
             _feet.Velocity = Vector3.Zero;
-            _feet.Position = point + Vector3.Up * .1f;
+            _feet.Position = point with { Y = _valley.Grade.Height(point) + .1f };
             _yaw = yaw;
             _pitch = -.045f;
         }
@@ -80,9 +80,9 @@ public partial class City
             var shell = sample.GetChildren().OfType<MeshInstance3D>().First().Mesh;
             var car = GetChildren().OfType<AnimatableBody3D>().First(b =>
                 b.CollisionLayer == 8 && b.GetChildren().OfType<MeshInstance3D>().First().Mesh == shell &&
-                Roads.Any(r => r.Width >= 12 && r.Distance(b.Position) < 2.2f &&
-                    b.Position.DistanceTo(r.A) > 30 && b.Position.DistanceTo(r.B) > 30 &&
-                    Mathf.Abs(r.Dir.Dot(b.Basis.Z)) > .999f));
+                Roads.Any(r => r.Width >= 12 && r.Distance(b.Position with { Y = 0 }) < 2.2f &&
+                    P(b.Position.X, b.Position.Z).DistanceTo(r.A) > 30 && P(b.Position.X, b.Position.Z).DistanceTo(r.B) > 30 &&
+                    Mathf.Abs(r.Dir.Dot(P(b.Basis.Z.X, b.Basis.Z.Z).Normalized())) > .999f));
             var first = car.Position;
             var right = car.Basis.X;
             var forward = -car.Basis.Z;

@@ -46,7 +46,9 @@ internal sealed partial class Valley
                 Trim(x, 2.46f - drop, 1.145f, w / n, .17f, .065f, shade);
             }
             // Continue a raised display plinth down to the sloping footway.
-            float skirt = p.Y > 0 ? p.Y + .1f : 0;
+            float end = w / 2 - .14f;
+            float lowest = Math.Min(Grade.Height(at(-end, 0, .71f)), Grade.Height(at(end, 0, .71f)));
+            float skirt = Math.Max(0, p.Y - Math.Min(lowest, Grade.Height(at(0, 0, .71f))) + .1f);
             Trim(0, .15f - skirt / 2, .38f, w - .28f, .21f + skirt, .66f, new("968577"), Finish.Stone);
             Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
             for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
@@ -117,22 +119,26 @@ internal sealed partial class Valley
 
     private void Bazaar()
     {
+        Vector3 Ground(Vector3 p) => p + Y(Grade.Height(p));
         // Cross-street bundles anchored above the pavement and the narrow Thamel shops.
         for (int i = 0; i < 8; i++)
         {
-            var a = P(-474.5f, -257 - i * 14) + Y(6.6f + (i % 3) * 1.12f);
-            var b = a + new Vector3(11, 1.2f, -2 - i % 4);
+            float z = -257 - i * 14;
+            float height = 6.6f + (i % 3) * 1.12f;
+            var a = Ground(P(-474.5f, z)) + Y(height);
+            var b = Ground(P(-463.5f, z - 2 - i % 4)) + Y(height + 1.2f);
             for (int j = 0; j < 4; j++) StringLine(a + Y(j * .15f), b + Y(.17f * j), .7f + j * .19f, false);
             if (i % 2 == 0) StringLine(a - Y(.6f), b - Y(.52f), 1.48f, true);
         }
         for (int i = 0; i < 5; i++)
         {
             float z = -268 - i * 20;
-            var pole = P(-464.2f, z);
+            var pole = Ground(P(-464.2f, z));
+            var next = Ground(P(-464.2f, z - 20));
             _m.Drum(pole + Y(3.64f), .19f, 7.28f, new("796c60"));
             _m.Wall(pole + Y(2), new(.19f, 4, .19f));
             _m.Box(pole + Y(5.58f), new(.48f, .68f, .42f), Ink);
-            for (int j = 0; j < 6; j++) StringLine(pole + Y(5.68f + j * .21f), pole + P(0, -20) + Y(5.81f + j * .21f), .39f + .17f * j, false);
+            for (int j = 0; j < 6; j++) StringLine(pole + Y(5.68f + j * .21f), next + Y(5.81f + j * .21f), .39f + .17f * j, false);
         }
         foreach (int s in new[] { -1, 1 })
         {

@@ -55,10 +55,11 @@ internal sealed class StreetLife
         }
         GD.Print($"Kathmandu cast: {_cast.Count} character scenes");
         _publicCount = _cast.Count - 4;
-        Person(P(675, 149), P(675, 149), -Mathf.Pi / 2, 0);
-        Person(P(670, 144), P(670, 158), 0, _cast.Count - 3);
-        Person(P(668, 157), P(668, 143), 0, _cast.Count - 2);
-        Person(P(674, 153), P(674, 153), -Mathf.Pi / 2, _cast.Count - 1);
+        const float hallTile = .02f;
+        Person(P(675, 149), P(675, 149), -Mathf.Pi / 2, 0, hallTile);
+        Person(P(670, 144), P(670, 158), 0, _cast.Count - 3, hallTile);
+        Person(P(668, 157), P(668, 143), 0, _cast.Count - 2, hallTile);
+        Person(P(674, 153), P(674, 153), -Mathf.Pi / 2, _cast.Count - 1, hallTile);
         foreach (var shop in Shops)
         {
             var pos = shop.Door + new Vector3(1.02f, 0, -6.66f).Rotated(Vector3.Up, shop.Yaw);
@@ -74,7 +75,7 @@ internal sealed class StreetLife
             for (int i = 0; i < 4; i++)
             {
                 var start = P(678.9f + i * 2, 150 + sign * (4 + i % 2));
-                Person(start, start, Mathf.Pi / 2, NextStyle(start));
+                Person(start, start, Mathf.Pi / 2, NextStyle(start), hallTile);
             }
         }
         foreach (var (a, b) in valley.Walks)
@@ -180,10 +181,10 @@ internal sealed class StreetLife
         return best;
     }
 
-    private sealed class Walker(CharacterBody3D body, int style, Vector3 a, Vector3 b)
+    private sealed class Walker(CharacterBody3D body, int style, Vector3 a, Vector3 b, float floorTrim)
     {
         public readonly CharacterBody3D Body = body;
-        public readonly bool GradedWalk = body.Position.Y > 0;
+        public readonly float FloorTrim = floorTrim;
         public readonly int Style = style;
         public readonly Vector3 A = a, B = b;
         public Node3D? Model;
@@ -194,24 +195,23 @@ internal sealed class StreetLife
         public bool Back;
     }
 
-    private void Person(Vector3 a, Vector3 b, float yaw, int style)
+    private void Person(Vector3 a, Vector3 b, float yaw, int style, float floorTrim = 0)
     {
         if (!_assigned.TryGetValue(style, out var locations)) _assigned[style] = locations = [];
         locations.Add((a + b) / 2);
+        var start = a.Lerp(b, _random.NextSingle());
         var body = new CharacterBody3D
         {
             Rotation = Vector3.Up * yaw,
             CollisionLayer = 0,
             CollisionMask = 1 | 4 | 8 | 16 | 32,
             MotionMode = CharacterBody3D.MotionModeEnum.Floating,
-            Position = a.Lerp(b, _random.NextSingle()),
+            Position = start with { Y = _grade.Height(start) },
             Visible = false
         };
-        // These paths start and turn on the level-width portion of the footway.
-        body.Position += Vector3.Up * _grade.Height(body.Position);
         _root.AddChild(body);
         body.AddChild(new CollisionShape3D { Position = Vector3.Up * .91f, Shape = new CapsuleShape3D { Radius = .24f, Height = 1.77f } });
-        _people.Add(new Walker(body, style, a, b));
+        _people.Add(new Walker(body, style, a, b, floorTrim));
     }
 
     private void Show(Walker p, bool active)
@@ -232,8 +232,8 @@ internal sealed class StreetLife
         p.Model = pool.TryPop(out var free) ? free : _cast[p.Style].Instantiate<Node3D>();
         p.Body.AddChild(p.Model);
         p.Model.Rotation = Vector3.Up * Mathf.Pi;
-        // The pilot's footway is already included in the body's elevation.
-        p.Model.Position = Vector3.Up * (.055f - (p.GradedWalk ? RoadGrade.Kerb : 0));
+        // Keep the original sole adjustment. Height already includes the footway.
+        p.Model.Position = Vector3.Up * (p.FloorTrim - .005f);
         p.Motion = (AnimationPlayer)p.Model.FindChild("AnimationPlayer", true, false);
         string clip = p.Motion.GetAnimationList().First(n => n != "RESET");
         p.Motion.Play(clip);
@@ -288,7 +288,7 @@ internal sealed class StreetLife
             else if (walking)
             {
                 var diff = (p.Back ? p.A : p.B) - body.Position;
-                if (p.GradedWalk) diff.Y = 0;
+                diff.Y = 0;
                 var heading = diff.Normalized();
                 if (diff.LengthSquared() < .12f || p.Wait > .7f) { p.Back = !p.Back; p.Wait = 0; }
                 else
@@ -297,7 +297,7 @@ internal sealed class StreetLife
                     var start = body.Position;
                     body.Velocity = heading * 1.35f;
                     body.MoveAndSlide();
-                    if (p.GradedWalk) body.Position = body.Position with { Y = _grade.Height(body.Position) };
+                    body.Position = body.Position with { Y = _grade.Height(body.Position) };
                     float step = start.DistanceTo(body.Position);
                     p.Wait = step < dt * .35f ? p.Wait + dt : 0;
                     p.Stride += step;
@@ -313,7 +313,7 @@ internal sealed class StreetLife
         foreach (var m in _motors)
         {
             var here = m.Here;
-            float distance = here.DistanceSquaredTo(viewer);
+            float distance = m.Body.Position.DistanceSquaredTo(viewer);
             m.Body.Visible = distance < 205 * 205;
             float goal = m.Cruise;
             if (distance < 155 * 155)

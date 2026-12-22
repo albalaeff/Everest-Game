@@ -26,7 +26,9 @@ internal sealed class AsonMarket(StreetMesh street, float angle, Func<float, flo
         var along = Ason.DirectionTo(Durbar);
         var side = along.Cross(Vector3.Up);
         var wall = Ason + along * Station + side * WallOffset;
-        if (place(0, 0, 0).DistanceTo(wall) >= .01f || Vector3.Back.Rotated(Vector3.Up, yaw).Dot(-side) <= .99999f)
+        // Chainage identifies the plot in plan, independently of its raised sill.
+        var front = place(0, 0, 0);
+        if (P(front.X, front.Z).DistanceTo(wall) >= .01f || Vector3.Back.Rotated(Vector3.Up, yaw).Dot(-side) <= .99999f)
             return false;
         if (!Roads.Exists(r => r.A == Ason && r.B == Durbar && r.Width == 7)) return false;
         new AsonMarket(mesh, yaw, place).Draw();
