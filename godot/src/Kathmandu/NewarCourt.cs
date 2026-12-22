@@ -15,6 +15,9 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
     private static readonly Color Slate = new("837870"), Clay = new("a8533b"),
         Sal = new("48291f"), Sandstone = new("c1aa8d"), Bronze = new("b0844b");
     private const float Rear = 3.5f + 2.1f + 8;
+    private const float YardCentre = 28.7f, YardWest = YardCentre - 5.9f;
+    // The stock visual slab is at -.05 m; its separate collider stays at 0.
+    private const float PavingHeight = -.046f;
     private readonly float _yaw = Mathf.Atan2(-along.Z, along.X);
 
     private Vector3 At(float x, float y, float z) =>
@@ -28,9 +31,9 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         if (!court.Matches(plots, 25.612f, 32.028f) ||
             !lane.Matches(plots, -14.350f, -20.624f, -26.862f)) return;
 
-        // The darker strip follows the oblique wall and meets the higher brick field
-        // beneath its edge. Both surfaces stay at or below the existing floor.
-        lane.Paving(-19.7f, 1.24f, 17.4f, 2.1f, Slate, Finish.Stone, -.012f);
+        // Join the angled lane to the court's west course, without overlapping
+        // boxes or raised sides. Both finishes use the same render-only height.
+        court.JoinLane(lane);
         lane.Screen(-14.35f, 4.48f);
         lane.Screen(-20.624f, 4.48f);
         lane.Votive(-26.862f);
@@ -53,19 +56,63 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         Finish finish = Finish.Paint, int range = 1) =>
         mesh.Box(At(x, y, z), new(w, h, d), paint, _yaw, finish, range);
 
-    private void Paving(float x, float z, float w, float d, Color color, Finish finish, float top = 0) =>
-        Block(x, top - .04f, z, w, .08f, d, color, finish);
+    private void JoinLane(NewarCourt lane)
+    {
+        Vector3[] corners =
+        [
+            lane.At(-28.4f, PavingHeight, .19f), lane.At(-11f, PavingHeight, .19f),
+            lane.At(-11f, PavingHeight, 2.29f), lane.At(-28.4f, PavingHeight, 2.29f)
+        ];
+        var clipped = new List<Vector3>(4);
+        Vector3 Local(Vector3 world) => (world - Ason).Rotated(Vector3.Up, -_yaw);
+
+        for (int i = 0; i < corners.Length; i++)
+        {
+            var a = Local(corners[i]);
+            var b = Local(corners[(i + 1) % corners.Length]);
+            bool keepA = a.X <= YardWest, keepB = b.X <= YardWest;
+            if (keepA) clipped.Add(At(a.X, PavingHeight, a.Z - Rear));
+            if (keepA != keepB)
+            {
+                float z = Mathf.Lerp(a.Z, b.Z, (YardWest - a.X) / (b.X - a.X));
+                clipped.Add(At(YardWest, PavingHeight, z - Rear));
+            }
+        }
+
+        PavingFace(clipped, Slate, Finish.Stone);
+    }
+
+    private void PavingFace(List<Vector3> corners, Color color, Finish finish)
+    {
+        if (corners.Count < 3) return;
+        var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 1; i < corners.Count - 1; i++)
+        {
+            foreach (int index in new[] { 0, i, i + 1 })
+            {
+                surface.SetNormal(Vector3.Up);
+                surface.AddVertex(corners[index] - Ason);
+            }
+        }
+        mesh.Add(surface.Commit(), Ason, Vector3.One, color, Basis.Identity, finish, 1);
+    }
+
+    private void Paving(float left, float right, float near, float far, Color color, Finish finish) =>
+        PavingFace(
+        [
+            At(left, PavingHeight, near), At(right, PavingHeight, near),
+            At(right, PavingHeight, far), At(left, PavingHeight, far)
+        ], color, finish);
 
     private void Yard()
     {
-        // The perimeter courses meet edge to edge around a level brick field.
-        const float x = 28.7f;
-        Paving(x, 4.2f, 10.96f, 7.56f, Clay, Finish.Brick);
-        foreach (int side in new[] { -1, 1 })
-        {
-            Paving(x + side * 5.69f, 4.2f, .42f, 7.56f, Slate, Finish.Stone);
-            Paving(x, 4.2f + side * 3.99f, 11.8f, .42f, Sandstone, Finish.Stone);
-        }
+        const float westInner = YardWest + .42f, eastInner = YardCentre + 5.48f, east = YardCentre + 5.9f;
+        Paving(westInner, eastInner, .42f, 7.98f, Clay, Finish.Brick);
+        Paving(YardWest, westInner, .42f, 7.98f, Slate, Finish.Stone);
+        Paving(eastInner, east, .42f, 7.98f, Slate, Finish.Stone);
+        Paving(YardWest, east, 0, .42f, Sandstone, Finish.Stone);
+        Paving(YardWest, east, 7.98f, 8.4f, Sandstone, Finish.Stone);
     }
 
     private void Bay(float x)
