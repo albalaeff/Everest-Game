@@ -77,8 +77,7 @@ public partial class ExpeditionCar : RigidBody3D
         int pedal = (Down(Key.W) ? 1 : 0) - (Down(Key.S) ? 1 : 0);
         int turn = (Down(Key.A) ? 1 : 0) - (Down(Key.D) ? 1 : 0);
         float speed = Speed, v = MathF.Abs(speed);
-        float lockAngle = .586f / (1 + .0078f * v * v);
-        _steer = Mathf.MoveToward(_steer, turn * lockAngle, dt * (turn == 0 ? 2.45f : 1.34f));
+        _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
         bool park = !Driving || Down(Key.Space);
         float rpm = v * Ratios[Gear - 1] * 97;
@@ -95,7 +94,7 @@ public partial class ExpeditionCar : RigidBody3D
         if (Driving)
         {
             var p = GlobalPosition with { Y = 0 };
-            grip = .57f;
+            grip = ExpeditionHandling.OffRoadGrip;
             foreach (var r in Streets.Roads) if (r.Distance(p) < r.Width / 2 + .1f) { grip = .94f; break; }
         }
         _rotation = Mathf.Wrap(_rotation - speed * dt / .38f, -Mathf.Pi, Mathf.Pi);
@@ -117,8 +116,10 @@ public partial class ExpeditionCar : RigidBody3D
             float load = Mathf.Clamp((.79f - travel) * 37400 - velocity.Dot(normal) * 4520, 0, 18000);
             var forward = (-basis.Z).Rotated(basis.Y, angle).Slide(normal).Normalized();
             var right = forward.Cross(normal);
-            float brake = park && i >= 2 ? 1 : braking ? (i < 2 ? 1 : .71f) : pedal == 0 ? .054f : 0;
-            float traction = park && Driving && i >= 2 ? grip * .77f : grip;
+            float brake = park && i >= 2 ? 1 : braking
+                ? ExpeditionHandling.ServiceBrake(i >= 2, load, grip, _steer)
+                : pedal == 0 ? .054f : 0;
+            float traction = park && Driving && i >= 2 ? ExpeditionHandling.RearGrip(grip, speed, _steer) : grip;
             var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
             var shear = forward * (float)force.Along + right * (float)force.Across;
             if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f && _grade.Height(ray.From) > 0)
