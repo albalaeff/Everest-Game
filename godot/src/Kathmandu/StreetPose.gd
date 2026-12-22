@@ -78,3 +78,46 @@ func release() -> void:
     _standing.clear()
     _takes.clear()
     _length = 0.0
+
+# Added after breathe, which restores these bones to the sampled standing take every tick.
+# Apply in the counter's axes so the three differently rotated shops share one gesture.
+var _gaze := Vector2.ZERO
+var _ack := 0.0
+var _was_serving := false
+var _last_time := -1.0
+
+func attend(time: float, customer: Vector3, attention: float) -> void:
+    var dt := clampf(time-_last_time, 0., .05)
+    _last_time = time
+    var cycle := fmod(time * _rate + 16.*_offset, 16.)
+    var take := floori(cycle/5.34)
+    var glance := smoothstep(.5,1.4,fmod(cycle,5.34)) * (1.-smoothstep(3.12,4.29,fmod(cycle,5.34)))
+    # Register, ledger, shelf. Let the eyes rest between checks.
+    var task: Vector2 = [Vector2(.23,-.19),Vector2(-.09,-.24),Vector2(-.34,-.065)][take]
+    var serving := attention > .84
+    if serving and not _was_serving:
+        _ack = .73
+    _was_serving = serving
+    _ack = maxf(0.,_ack-dt)
+    var nod := sin(PI*_ack/.73)
+    var strength := smoothstep(0.,1.,attention)
+    var yaw := clampf(atan2(-customer.x, maxf(.5,-customer.z)),-.51,.51)
+    var aim := (task*glance).lerp(Vector2(yaw,-.084*nod*nod),strength)
+    _gaze = _gaze.lerp(aim, 1.-exp(-dt*7.))
+    var actor := _rig.get_parent()
+    while actor != null and not (actor is CharacterBody3D):
+        actor = actor.get_parent()
+    if actor is not CharacterBody3D:
+        return
+    var axes: Basis = actor.global_basis.orthonormalized()
+    var turn := axes * Basis.from_euler(Vector3(_gaze.y,_gaze.x,0)) * axes.inverse()
+    for part in ["Spine2","Neck","Head"]:
+        var joint := _rig.find_bone("Bip01 " + part)
+        if joint < 0:
+            continue
+        var parent := _rig.get_bone_parent(joint)
+        var ref := (_rig.global_basis * _rig.get_bone_global_pose(parent).basis).orthonormalized()
+        var rotation := (ref.inverse() * turn * ref).get_rotation_quaternion()
+        var weight := .5 if part == "Head" else .25
+        _rig.set_bone_pose_rotation(joint, (Quaternion.IDENTITY.slerp(rotation,weight) *
+            _rig.get_bone_pose_rotation(joint)).normalized())

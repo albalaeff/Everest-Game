@@ -475,6 +475,121 @@ func drive(a: Vector3, b: Vector3, wet := false):
             or feet.position.distance_to(car.position) > 3):
         fail("Exit lost contact with street", feet.position)
 
+# The three expedition shops share the real player and the isolated return-visit save.
+# Stage only on the pavement, then turn, enter, buy, close and reverse out using input.
+func check_storefronts():
+    # Physical clearances are independent of pooled people and visual streaming.
+    var route := PhysicsShapeQueryParameters3D.new()
+    route.shape = feet.get_child(0).shape
+    route.collision_mask = 1
+    var names := {}
+    var n := 0
+    for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
+        var trade: String = room.store_name()
+        names[trade] = true
+        var here: Vector3 = room.to_global(Vector3(0,.965,.35))
+        var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
+        for reverse in [false,true]:
+            route.transform = Transform3D(Basis.IDENTITY, back if reverse else here)
+            route.motion = here-back if reverse else back-here
+            if space.cast_motion(route)[0] < .999:
+                fail("Obstructed " + trade + " aisle",here)
+        var at: Vector3 = room.to_global(Vector3(0,0,-2.5))
+        if absf(floor_at(at)-at.y) > .016:
+            fail("Missing shop floor " + trade,at)
+        n += 1
+    print("KTM SHOP rooms=", n, " trades=", names.size())
+    if names.size() != 16:
+        fail("Missing shop family",GATE)
+
+func shop_walk(index: int, expected_receipt: String):
+    var room := current_scene.get_node_or_null("ShopRoom%d" % index) as Node3D
+    var camera := root.get_camera_3d()
+    if not room or not camera:
+        fail("Missing expedition shop or player camera", feet.position)
+        return
+    var target_x := .82 if index < 3 else .10
+    var start := room.to_global(Vector3(target_x, 0, 0.39))
+    start.y = floor_at(start) + 0.06
+    feet.position = start
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    var facing := camera.global_basis.z.slide(Vector3.UP).normalized()
+    var turn := facing.signed_angle_to(room.global_basis.z, Vector3.UP)
+    var arrow := KEY_LEFT if turn > 0 else KEY_RIGHT
+    key(arrow, true)
+    for i in roundi(absf(turn) * Engine.physics_ticks_per_second / 1.9):
+        await physics_frame
+    key(arrow, false)
+    for i in 10:
+        await physics_frame
+    if camera.global_basis.z.dot(room.global_basis.z) < 0.995:
+        fail("Could not face shop", feet.position)
+        return
+    if not await shop_leg(room, KEY_W, -4.7):
+        return
+    var counter := room.to_local(feet.position)
+    if counter.z < -5.0 or absf(counter.x - target_x) > 0.18:
+        fail("Missed the seller", feet.position)
+        return
+    key(KEY_E, true)
+    key(KEY_E, false)
+    await process_frame
+    if index >= 3:
+        for i in 45:
+            await physics_frame
+        if paused or not room._offered or room._slide < .99:
+            fail("Sample did not open",feet.position)
+            return
+        if await shop_leg(room, KEY_S, .30):
+            if paused or room._offered or room._slide > .01 or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+                fail("Sample changed purchases or did not return",feet.position)
+                return
+            print("KTM sample ",room.store_name()," returned, save unchanged")
+        return
+    if not paused:
+        fail("Checkout did not open", feet.position)
+        return
+    key(KEY_ENTER, true)
+    key(KEY_ENTER, false)
+    key(KEY_ESCAPE, true)
+    key(KEY_ESCAPE, false)
+    await process_frame
+    if paused or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+        fail("Checkout did not save or close", feet.position)
+        return
+    if await shop_leg(room, KEY_S, 0.30):
+        key(KEY_E, true)
+        key(KEY_E, false)
+        if paused:
+            fail("Checkout still active outside", feet.position)
+            return
+        print("KTM shop ", index, " counter=", counter, " exit=", room.to_local(feet.position), " saved=", expected_receipt)
+
+func shop_leg(room: Node3D, code: Key, target: float) -> bool:
+    key(code, true)
+    var reached := false
+    for i in 170:
+        await physics_frame
+        var p := room.to_local(feet.position)
+        # The 60 mm kerb bevel continues right up to some thresholds.
+        # Compare soles with the actual collision triangle throughout the crossing.
+        var gap := absf(feet.position.y-floor_at(feet.position))
+        if not feet.is_on_floor() or gap > 0.025:
+            print("KTM SHOP contact ",p," gap=",gap," grounded=",feet.is_on_floor())
+            break
+        if (code == KEY_W and p.z <= target) or (code == KEY_S and p.z >= target):
+            reached = true
+            break
+    key(code, false)
+    for i in 10:
+        await physics_frame
+    if not reached:
+        fail("Blocked shop walk or lost floor contact", feet.position)
+    return reached
+
 func check():
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
         quit(1)
@@ -510,6 +625,7 @@ func check():
     if not current_scene.call("CheckStreetSupport"):
         fail("Citywide kerb and road support", GATE)
     check_kerbs()
+    check_storefronts()
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     await walk()
@@ -517,19 +633,27 @@ func check():
     await drive(GATE, BRIDGE)
     var dry := last_brake
     await drive(BRIDGE, GATE)
-    key(KEY_F7, true)
-    key(KEY_F7, false)
-    for i in 432:
-        await physics_frame
-    await drive(GATE, BRIDGE, true)
-    # Compare identical geometry and pedal positions. Allow modest variation in
-    # entry speed, correcting by v² before comparing effective deceleration.
-    print("KTM repeated descent speed/distance dry=", dry, " monsoon=", last_brake)
-    if absf(last_brake.x - dry.x) > .5 or last_brake.y * dry.x * dry.x <= dry.y * last_brake.x * last_brake.x:
-        fail("Missing wet braking response or changed approach", car.position)
-    car.call("Recover")
-    if not charm.basis.is_equal_approx(Basis.IDENTITY):
-        fail("Mirror charm failed to reset on recovery", car.position)
+    # First item from each store, in room order. The save records a cumulative bit mask.
+    for i in 3:
+        await shop_walk(i, ["KTM1:1", "KTM1:5", "KTM1:13"][i])
+        if failures:
+            break
+    if not failures:
+        await shop_walk(3, "KTM1:13")
+    if not failures:
+        key(KEY_F7, true)
+        key(KEY_F7, false)
+        for i in 432:
+            await physics_frame
+        await drive(GATE, BRIDGE, true)
+        # Compare identical geometry and pedal positions. Allow modest variation in
+        # entry speed, correcting by v² before comparing effective deceleration.
+        print("KTM repeated descent speed/distance dry=", dry, " monsoon=", last_brake)
+        if absf(last_brake.x - dry.x) > .5 or last_brake.y * dry.x * dry.x <= dry.y * last_brake.x * last_brake.x:
+            fail("Missing wet braking response or changed approach", car.position)
+        car.call("Recover")
+        if not charm.basis.is_equal_approx(Basis.IDENTITY):
+            fail("Mirror charm failed to reset on recovery", car.position)
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)

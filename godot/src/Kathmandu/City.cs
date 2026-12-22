@@ -167,7 +167,11 @@ public partial class City : Node3D
                     Trip = Arrival.Load(SaveFolder);
                     Say("Purchase could not be saved.");
                 }
-                else Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                else
+                {
+                    GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
+                    Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                }
                 _hud.QueueRedraw();
                 return;
         }
@@ -225,6 +229,7 @@ public partial class City : Node3D
         }
         else if (!Trip.Cleared && Player.DistanceTo(Desk) < 3.15f) Open(Page.Passport);
         else if (Shop != null) Open(Page.Checkout);
+        else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f)
         {
             Collected = true;
@@ -303,10 +308,13 @@ public partial class City : Node3D
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
         }
         _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
+        _valley.TradeHours(_valley.Day, Player, dt);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
+        if (!Driving && Shop == null && _valley.DisplayTray(Player) is { } display)
+            Prompt = display.Call("sample_prompt").AsString();
         if (!Driving && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
@@ -343,7 +351,8 @@ public partial class City : Node3D
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
-        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal, _step);
+        bool inShop = _valley.VisitStores(_camera.Position, dt);
+        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step);
         _hud.QueueRedraw();
     }
 }

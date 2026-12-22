@@ -128,3 +128,7 @@ XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/
 [Windows vehicle inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51056771432) rendered all eleven model types and the three paint selections for the parked types. In the fixed headlamp comparison, 74 sampled pixels brightened by more than 0.18 in the red channel. The shader tests checked the 2,048² maps and 11 mip levels.
 
 The high-detail grid used 785 draw calls including the ground. The same 56 placements with four instanced proxy meshes used five. This is a deliberately dense comparison of two representations. The Microsoft Basic Render Driver took a median 2,571 ms and p95 2,631 ms per frame over 30 measured high-detail frames at 1280 × 720 after six warm-up frames. Use a hardware run to set shipping limits.
+
+### Measured wet braking
+
+[Integrated terrain and vehicle run](https://github.com/albalaeff/Everest-Game/actions/runs/51061333748) counted 99,526 triangles on the parked 4×4 including the moving wipers and mirror ornament. The driver started at the same spot on the descent, accelerated for nine metres and braked to below 0.6 m/s. Both runs entered the braking zone at 9.363 m/s. The dry distance was 5.640 m and the monsoon distance was 6.144 m. The dry wipers stayed at 0.108 radians and the wet blades reached 1.433 radians. The grade run covered 3,134 physics ticks in 52.1 seconds. These results are specific to the tested grade and grip model.
