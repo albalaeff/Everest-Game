@@ -45,6 +45,7 @@ internal sealed partial class Valley
                 Boundary(P(i + 5, s * 571), new(10, 0, 1));
         }
         foreach (var road in Roads) Block(road);
+        GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
         AirportHall();
         foreach (var shop in Shops) Outfitter(shop);
         Monuments();
@@ -221,7 +222,6 @@ internal sealed partial class Valley
         Vector3 At(float x, float y, float z) => p + new Vector3(x, y, z + depth / 2).Rotated(Vector3.Up, angle);
         bool brick = old ? _detail.Next(5) < 3 : _random.Next(3) == 0;
         if (!brick && old) color = _plaster[_detail.Next(3, _plaster.Length)];
-        _m.Box(p + Y(h / 2), new(w, h, depth), color, angle, brick ? Finish.Brick : Finish.Stucco, 0, true);
         _m.Box(p + Y(h), new(w + .45f, .22f, depth + .45f), White.Darkened(.18f), angle);
         _m.Box(p + Y(h + .73f), new(w * .55f, 1.42f, depth * .53f), color, angle);
         _m.Drum(At(w * .29f, h + .94f, -2), 1.42f, 1.76f, Ink);
@@ -247,7 +247,10 @@ internal sealed partial class Valley
         }
         bool signed = old || _random.Next(4) == 0;
         var title = signed ? _signs[_random.Next(_signs.Length)] : "";
-        Frontage(p, w, depth, h, angle, old, banner, title, At);
+        bool store = Frontage(p, w, depth, h, angle, old, banner, title, At);
+        float start = store ? 2.98f : 0;
+        _m.Box(p + Y((h + start) / 2), new(w, h - start, depth), color, angle,
+            brick ? Finish.Brick : Finish.Stucco, 0, true);
     }
 
     private void StringLine(Vector3 a, Vector3 b, float sag, bool flags)

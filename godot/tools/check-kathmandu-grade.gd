@@ -296,6 +296,79 @@ func drive(a: Vector3, b: Vector3):
             or feet.position.distance_to(car.position) > 3):
         fail("Exit lost contact with street", feet.position)
 
+# The three expedition shops share the real player and the isolated return-visit save.
+# Stage only on the pavement, then turn, enter, buy, close and reverse out using input.
+func shop_walk(index: int, expected_receipt: String):
+    var room := current_scene.get_node_or_null("ShopRoom%d" % index) as Node3D
+    var camera := root.get_camera_3d()
+    if not room or not camera:
+        fail("Missing expedition shop or player camera", feet.position)
+        return
+    var start := room.to_global(Vector3(0.82, 0, 0.39))
+    start.y = floor_at(start) + 0.06
+    feet.position = start
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    var facing := camera.global_basis.z.slide(Vector3.UP).normalized()
+    var turn := facing.signed_angle_to(room.global_basis.z, Vector3.UP)
+    var arrow := KEY_LEFT if turn > 0 else KEY_RIGHT
+    key(arrow, true)
+    for i in roundi(absf(turn) * Engine.physics_ticks_per_second / 1.9):
+        await physics_frame
+    key(arrow, false)
+    for i in 10:
+        await physics_frame
+    if camera.global_basis.z.dot(room.global_basis.z) < 0.995:
+        fail("Could not face shop", feet.position)
+        return
+    if not await shop_leg(room, KEY_W, -4.7):
+        return
+    var counter := room.to_local(feet.position)
+    if counter.z < -5.0 or absf(counter.x - 0.82) > 0.18:
+        fail("Missed the seller", feet.position)
+        return
+    key(KEY_E, true)
+    key(KEY_E, false)
+    await process_frame
+    if not paused:
+        fail("Checkout did not open", feet.position)
+        return
+    key(KEY_ENTER, true)
+    key(KEY_ENTER, false)
+    key(KEY_ESCAPE, true)
+    key(KEY_ESCAPE, false)
+    await process_frame
+    if paused or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+        fail("Checkout did not save or close", feet.position)
+        return
+    if await shop_leg(room, KEY_S, 0.30):
+        key(KEY_E, true)
+        key(KEY_E, false)
+        if paused:
+            fail("Checkout still active outside", feet.position)
+            return
+        print("KTM shop ", index, " counter=", counter, " exit=", room.to_local(feet.position), " saved=", expected_receipt)
+
+func shop_leg(room: Node3D, code: Key, target: float) -> bool:
+    key(code, true)
+    var reached := false
+    for i in 170:
+        await physics_frame
+        var p := room.to_local(feet.position)
+        if not feet.is_on_floor() or absf(p.y) > 0.025:
+            break
+        if (code == KEY_W and p.z <= target) or (code == KEY_S and p.z >= target):
+            reached = true
+            break
+    key(code, false)
+    for i in 10:
+        await physics_frame
+    if not reached:
+        fail("Blocked shop walk or lost floor contact", feet.position)
+    return reached
+
 func check():
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
         quit(1)
@@ -321,6 +394,11 @@ func check():
     await walk()
     await drive(GATE, BRIDGE)
     await drive(BRIDGE, GATE)
+    # First item from each store, in room order. The save records a cumulative bit mask.
+    for i in 3:
+        await shop_walk(i, ["KTM1:1", "KTM1:5", "KTM1:13"][i])
+        if failures:
+            break
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)

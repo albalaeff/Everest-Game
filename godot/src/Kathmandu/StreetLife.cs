@@ -63,7 +63,7 @@ internal sealed class StreetLife
         foreach (var shop in Shops)
         {
             var pos = shop.Door + new Vector3(1.02f, 0, -6.66f).Rotated(Vector3.Up, shop.Yaw);
-            Person(pos, pos, shop.Yaw + Mathf.Pi, new[] { 19, 22, 29 }[Array.IndexOf(Shops, shop)]);
+            Person(pos, pos, shop.Yaw + Mathf.Pi, new[] { 19, 22, 29 }[Array.IndexOf(Shops, shop)], clerk: true);
         }
         for (int i = 0; i < 4; i++)
         {
@@ -161,6 +161,13 @@ internal sealed class StreetLife
                     Place(motor, 0);
                 }
             }
+        // Add local keepers after all seeded movement choices. Their floor is the shop slab.
+        for (int i = 0; i < valley.Stores.Count - Shops.Length; i++)
+        {
+            var room = valley.Stores[i];
+            var pos = room.ToGlobal(new Vector3(1.02f, 0, -6.66f));
+            Person(pos, pos, room.Rotation.Y + Mathf.Pi, 1 + (i * 13 + 5) % 42, .006f, true, pos.Y);
+        }
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -187,6 +194,8 @@ internal sealed class StreetLife
         public readonly float FloorTrim = floorTrim;
         public readonly int Style = style;
         public readonly Vector3 A = a, B = b;
+        public bool Clerk;
+        public float Attention;
         public Node3D? Model;
         public AnimationPlayer? Motion;
         public Face? Expression;
@@ -195,7 +204,7 @@ internal sealed class StreetLife
         public bool Back;
     }
 
-    private void Person(Vector3 a, Vector3 b, float yaw, int style, float floorTrim = 0)
+    private void Person(Vector3 a, Vector3 b, float yaw, int style, float floorTrim = 0, bool clerk = false, float? level = null)
     {
         if (!_assigned.TryGetValue(style, out var locations)) _assigned[style] = locations = [];
         locations.Add((a + b) / 2);
@@ -206,12 +215,12 @@ internal sealed class StreetLife
             CollisionLayer = 0,
             CollisionMask = 1 | 4 | 8 | 16 | 32,
             MotionMode = CharacterBody3D.MotionModeEnum.Floating,
-            Position = start with { Y = _grade.Height(start) },
+            Position = start with { Y = level ?? _grade.Height(start) },
             Visible = false
         };
         _root.AddChild(body);
         body.AddChild(new CollisionShape3D { Position = Vector3.Up * .91f, Shape = new CapsuleShape3D { Radius = .24f, Height = 1.77f } });
-        _people.Add(new Walker(body, style, a, b, floorTrim));
+        _people.Add(new Walker(body, style, a, b, floorTrim) { Clerk = clerk });
     }
 
     private void Show(Walker p, bool active)
@@ -266,6 +275,11 @@ internal sealed class StreetLife
             var body = p.Body;
             float dist = body.Position.DistanceSquaredTo(viewer);
             bool active = dist < (body.Visible ? 73 * 73 : 65 * 65);
+            if (p.Clerk)
+            {
+                var local = body.ToLocal(viewer);
+                active = dist < (body.Visible ? 36 * 36 : 31 * 31) && local.Z < 1.6f;
+            }
             if (active != body.Visible) Show(p, active);
             // Keep the taxi running off camera. The helper may pause this walker on its own path.
             bool waiting = p == _curbWalker && _rankTaxi != null
@@ -307,6 +321,13 @@ internal sealed class StreetLife
             else
             {
                 p.Expression!.Breathe(_time);
+                if (p.Clerk)
+                {
+                    var customer = body.ToLocal(viewer);
+                    bool serving = customer.Z is < -.55f and > -4.7f && Math.Abs(customer.X) < 3.2f;
+                    p.Attention = Mathf.MoveToward(p.Attention, serving ? 1 : 0, dt * 1.65f);
+                    p.Expression.Attend(_time, customer, p.Attention);
+                }
             }
             p.Expression!.Update(_time, dist < 14 * 14);
         }

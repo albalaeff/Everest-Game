@@ -318,7 +318,8 @@ public partial class City : Node3D
             _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step));
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
-        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal, _step);
+        bool inShop = _valley.VisitStores(_camera.Position, dt);
+        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step);
         _hud.QueueRedraw();
     }
 }

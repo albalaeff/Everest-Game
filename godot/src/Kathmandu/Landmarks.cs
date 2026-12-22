@@ -92,19 +92,6 @@ internal sealed partial class Valley
         Walks.Add((P(617, 157), P(646, 157)));
     }
 
-    private void Light(Vector3 p, Color color, float radius, float energy) =>
-        _root.AddChild(new OmniLight3D
-        {
-            Position = p,
-            LightColor = color,
-            LightEnergy = energy,
-            OmniRange = radius,
-            OmniAttenuation = .7f,
-            DistanceFadeEnabled = true,
-            DistanceFadeBegin = 24,
-            DistanceFadeLength = 12
-        });
-
     private void Outfitter(Shop shop)
     {
         float level = Grade.Height(shop.Inside);
@@ -115,7 +102,6 @@ internal sealed partial class Valley
             _m.Box(At(x, y, z), new(w, h, d), c, yaw, finish, solid: solid);
         int type = Array.IndexOf(Shops, shop);
         Color banner = type == 0 ? new("9f3026") : type == 1 ? Blue : new("116355");
-        Paving(At(0, 0, -4), 9, 8, new("ac8268"), Finish.Tile, yaw);
         Part(0, 2, -8, 9, 4, .27f, Red, true, Finish.Brick);
         Part(0, 7, -4, 9.3f, 6.3f, 8.35f, Red, true, Finish.Brick);
         Part(0, 3.82f, -4, 9.3f, .14f, 8.37f, Wood);
@@ -133,54 +119,10 @@ internal sealed partial class Valley
             }
         }
         foreach (var s in new[] { -1, 1 })
-        {
             Part(s * 4.5f, 2, -4, .21f, 4, 8, new("ae795e"), true, Finish.Brick);
-            Part(s * 2.95f, 1.32f, 0, 3.12f, 2.64f, .22f, Wood, true);
-            Part(s * 2.95f, 1.52f, .13f, 2.83f, 1.86f, .1f, Glass, false, Finish.Glass);
-            Part(s * 3.93f, 1.19f, -4, .83f, 2.4f, 6, Wood, true);
-            for (int i = 0; i < 4; i++)
-            {
-                Part(s * 3.66f, .32f + i * .54f, -4, .78f, .067f, 5.94f, White);
-                for (int j = 0; j < 11; j++)
-                    Part(s * 3.59f, .56f + i * .54f, -1.43f - j * .51f, .46f, .41f, .4f, _banners[_random.Next(5)]);
-            }
-            Part(1.8f * s, 3.66f, -3.6f, .2f, .17f, 4, White, false, Finish.Lamp);
-        }
-        Part(0, .53f, -5.7f, 5, 1.06f, .88f, banner, true);
-        Part(0, 1.08f, -5.7f, 5.17f, .12f, 1, Wood);
-        Part(0, 2.7f, -7.8f, 6.1f, .88f, .11f, banner);
-        _m.Sign(At(0, 2.7f, -7.72f), yaw, shop.Name.ToUpperInvariant(), .39f, White);
-        Part(2.02f, 1.28f, -5.94f, .065f, .29f, .08f, Ink);
-        Part(2.02f, 1.49f, -5.94f, .61f, .38f, .06f, Ink);
-        Part(2.02f, 1.49f, -5.906f, .55f, .32f, .02f, Glass, false, Finish.Glass);
-        Part(1.03f, 1.156f, -5.74f, .23f, .016f, .31f, White);
-        Part(1.146f, 1.169f, -5.74f, .013f, .01f, .26f, Blue);
-        for (int i = 0; i < 3; i++)
-        {
-            Part(-1.88f, 1.24f + i * .41f, -7.57f, 2.64f, .05f, .52f, Wood);
-            for (int k = 0; k < 6; k++)
-                Part(-2.87f + k * .39f, 1.42f + i * .41f, -7.53f, .31f, .29f, .36f, _cloth[(i + k) % _cloth.Length], false, Finish.Fabric);
-        }
-        _m.Sign(At(0, .64f, -5.22f), yaw, "EXPEDITION SUPPLIES", .26f, White);
-        for (int i = -3; i <= 3; i++)
-        {
-            if (i >= 1) continue; // Clear sight line across the till to the shopkeeper.
-            var p = At(.51f * i, 1.15f, -5.55f);
-            if (type == 0)
-            {
-                _m.Beam(p, p + Y(.64f), .042f, Gold);
-                _m.Beam(p + Y(.64f), p + Y(.6f) + P(.22f, .13f), .05f, Ink);
-                _m.Beam(p + Y(.61f), p + Y(.52f) + P(-.18f, -.1f), .044f, Ink);
-            }
-            else if (type == 1)
-            {
-                _m.Drum(p + Y(.29f), .19f, .58f, White);
-                _m.Ball(p + Y(.58f), new(.19f, .14f, .19f), Blue);
-                _m.Drum(p + Y(.685f), .065f, .12f, Gold);
-            }
-            else Part(i * .51f, 1.26f, -5.56f, .29f, .22f, .29f, _banners[(i + 3) % 5]);
-        }
-        Light(At(0, level + 3.22f, -3.9f), new("ffe4af"), 7, 2.4f);
+        // Preserve the city seed formerly used by four tiers of eleven boxes on each side.
+        for (int i = 0; i < 88; i++) _random.Next(_banners.Length);
+        Room(shop.Door + Y(level), yaw, 9, type, Trades[type], type);
         _m.Level(0);
     }
 
