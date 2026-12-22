@@ -66,6 +66,18 @@ public class DeviceScreensTests
         Assert.Equal(6 * 3600, sun.Sunrise);
     }
 
+    [Theory]
+    [InlineData(5450.49, "5,450 m", "5\u00a0450 м")]
+    [InlineData(5450.5, "5,451 m", "5\u00a0451 м")]
+    [InlineData(5451.5, "5,452 m", "5\u00a0452 м")]
+    public void TheClimbAndWatchShowTheSameAltitude(double metres, string english, string russian)
+    {
+        Assert.Equal(english, DeviceReadouts.Altitude(English, metres));
+        Assert.Equal(russian, DeviceReadouts.Altitude(Russian, metres));
+        Assert.Equal(english, $"{Readouts.Altitude(Language.English, metres)} m");
+        Assert.Equal(russian, $"{Readouts.Altitude(Language.Russian, metres)} м");
+    }
+
     [Fact]
     public void ReadingsAreWrittenAsTheLanguageWritesThem()
     {

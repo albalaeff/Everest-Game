@@ -42,7 +42,7 @@ public static class DeviceReadouts
     }
 
     /// <summary>The altimeter's reading of <paramref name="metres"/>, whole, with the thousands marked.</summary>
-    public static string Altitude(Texts texts, double metres) => texts.Say("gps.metres", ("metres", (int)Round(metres)));
+    public static string Altitude(Texts texts, double metres) => texts.Say("gps.metres", ("metres", Readouts.Altitude(texts.Language, metres)));
 
     /// <summary>A distance along the route: whole metres under a kilometre, and kilometres to a tenth
     /// from there.</summary>
