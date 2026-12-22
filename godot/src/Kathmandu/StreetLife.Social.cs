@@ -76,6 +76,7 @@ internal sealed partial class StreetLife
         p.Person.Finish(_day, true, seller.Person);
         if (p.Person.Visits == visits) return;
         _tray!.Show(_day.Stock);
+        if (p == _courier) _delivered = true;
         p.Depart = 1.2f;
         _trades++;
     }
@@ -140,7 +141,7 @@ internal sealed partial class StreetLife
                 _ => "I’m checking which desk is open."
             },
             Trade.Passenger => $"I’m meeting someone by {p.Place}.",
-            Trade.Guide when p.Body.Position.DistanceTo(Ground(Durbar)) < 70 => "For Asan, take the northeast road.",
+            Trade.Guide when p.Body.Position.DistanceTo(Ground(Durbar)) < 70 => "Head north past the palace and follow the cloth stalls to Asan.",
             Trade.Guide => "The trekking shop is on the west side of Thamel Marg.",
             Trade.Visitor => $"I’m comparing prices near {p.Place}.",
             Trade.Runner => $"I’m checking the pickup point by {p.Place}.",

@@ -26,7 +26,7 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
     private void Band(float x, float y, float z, float w, float h, float d, Color c, int strip, int lod = 2) =>
         mesh.Trim(At(x, y, z), new(w, h, d), yaw, c, strip, lod);
 
-    internal void Build(bool store, bool street)
+    internal void Build(bool store, bool street, bool carved = false)
     {
         float start = store ? 2.98f : 0;
         float setback = plan.Recess;
@@ -61,7 +61,8 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
                 float projection = gallery ? 1.02f : _wood ? .14f : .24f;
                 Box(0,y-.045f,(projection+z)*.5f-.05f,width-.04f,.14f,projection-z+.1f,slab,1);
             }
-            if (_wood && j == plan.Storeys - 1) ProjectedBay(y);
+            if (carved && j == 1) TailorBay(y);
+            else if (_wood && j == plan.Storeys - 1) ProjectedBay(y);
             else WindowRow(j, y, z);
             if (gallery || z < -.6f) Rail(y, gallery ? .96f : .08f);
             if (street && j > 1 && j == plan.Storeys-1 && plan.Detail%5 == 0 && !_wood && !_glass)
@@ -71,6 +72,38 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
         }
         if (street) StreetDetails(store);
         Cap(street);
+    }
+
+    private void TailorBay(float baseY)
+    {
+        float mid = baseY + 1.33f;
+        Box(0,mid,.05f,4.52f,1.97f,.11f,Ink.Darkened(.62f),1);
+        for (int i = -1; i <= 1; i++)
+        {
+            float x = i * 1.44f;
+            for (int j = -1; j <= 1; j++)
+            for (int k = -1; k <= 1; k++)
+            {
+                float u = x + j*.42f, v = mid + k*.5f;
+                foreach (int side in new[]{-1,1})
+                {
+                    var peak = At(u,v+side*.25f,.19f);
+                    mesh.Beam(peak,At(u-.21f,v,.19f),.048f,Wood,2);
+                    mesh.Beam(peak,At(u+.21f,v,.19f),.048f,Wood,2);
+                }
+            }
+        }
+        foreach (int i in new[]{-3,-1,1,3})
+        {
+            Box(i*.72f,mid,.24f,.2f,1.89f,.46f,_frame,1);
+            for (int j = -2; j <= 2; j++) Box(i*.72f,mid+j*.31f,.47f,.14f,.15f,.08f,Wood);
+        }
+        foreach (int side in new[]{-1,1})
+        {
+            Box(0,mid+.84f*side,.27f,4.73f,.2f,.56f,Wood,1);
+            Box(0,mid+1.01f*side,.32f,5.04f,.14f,.67f,_frame,1);
+            Box(0,mid+1.09f*side,.38f,5.25f,.052f,.76f,Wood,1);
+        }
     }
 
     private void Door()

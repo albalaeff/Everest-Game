@@ -89,7 +89,10 @@ internal sealed class CityAmbience
         var (road, traffic) = Traffic(p);
         traffic *= MathF.Sqrt(1 - pickup * pickup);
         var market = Geometry3D.GetClosestPointToSegment(p, Ason, StreetLife.Stall);
-        float crowd = (1 - Mathf.SmoothStep(5, 49, p.DistanceTo(market))) * day.Activity(true);
+        // Let the voices round the textile bend, then fall away into Makhan.
+        var cloth = Geometry3D.GetClosestPointToSegment(p, Indra, Indra.Lerp(Makhan,.32f));
+        if (p.DistanceSquaredTo(cloth) < p.DistanceSquaredTo(market)) market = cloth;
+        float crowd = (1 - Mathf.SmoothStep(5, 34, p.DistanceTo(market))) * day.Activity(true);
         var water = P(477, Math.Clamp(p.Z, -145, 305));
         float river = 1 - Mathf.SmoothStep(10, 48, p.DistanceTo(water));
 

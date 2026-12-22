@@ -179,6 +179,7 @@ internal sealed partial class StreetLife
         }
         // Add the pickup parties last so no existing identity or traffic seed shifts.
         PickupParties();
+        MarketPeople();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -210,6 +211,7 @@ internal sealed partial class StreetLife
         public Node3D? Model;
         public AnimationPlayer? Motion;
         public Face? Expression;
+        public MarketPose? Hands;
         public double Cycle;
         public float Stride, Wait;
         public bool Back, Sheltering, Pickup, Standing, Leaving;
@@ -266,6 +268,9 @@ internal sealed partial class StreetLife
         p.Body.CollisionLayer = active ? 16u : 0;
         if (!active)
         {
+            p.Hands?.Restore();
+            p.Hands = null;
+            if (p == _courier) _barrow.Enable(false);
             if (p == _guest || p == _vendor) _guest = null;
             p.Expression!.Release();
             p.Body.RemoveChild(p.Model!);
@@ -289,6 +294,9 @@ internal sealed partial class StreetLife
         p.Standing = true;
         p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
+        if (p == _courier) _barrow.Enable(true);
+        if (p == _vendor || p == _courier || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer)
+            p.Hands = new MarketPose(p.Body, p.Model);
     }
 
     internal void Dispose()

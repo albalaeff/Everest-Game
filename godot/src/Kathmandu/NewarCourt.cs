@@ -26,7 +26,7 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
     internal static void Build(StreetMesh mesh, List<Vector3> plots)
     {
         var court = new NewarCourt(mesh, Ason.DirectionTo(Durbar));
-        var lane = new NewarCourt(mesh, P(-582, -122).DirectionTo(Ason));
+        var lane = new NewarCourt(mesh, Chittadhar.DirectionTo(Ason));
         // Fail closed if a new street layout moves either jamb or the supporting houses.
         if (!court.Matches(plots, 25.612f, 32.028f) ||
             !lane.Matches(plots, -14.350f, -20.624f, -26.862f)) return;

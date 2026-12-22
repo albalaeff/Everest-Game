@@ -74,6 +74,7 @@ internal sealed partial class Valley
         RearRows();
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
+        CourtPassage();
         _m.Level(0);
         Civic.Build(_m, Grade, _plots, _root);
         BoudhaRing();
@@ -96,6 +97,7 @@ internal sealed partial class Valley
     internal void Step(float dt, Vector3 camera)
     {
         Sky.Step(dt);
+        UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);
         _m.Surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));
         _m.Surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
@@ -121,6 +123,8 @@ internal sealed partial class Valley
 
     private void Block(Street road)
     {
+        if (road.A == Ason && road.B == Indra) { MarketRow(); return; }
+        if (road.A == Makhan && road.B == Durbar) return; // the palace forecourt
         float len = road.Length, edge = road.Width / 2;
         var d = road.Dir;
         float yaw = Mathf.Atan2(d.X, d.Z);
@@ -178,6 +182,8 @@ internal sealed partial class Valley
                 var p = road.A + d * along + across * (edge + 2.1f + depth / 2);
                 if (Reserved(p) || Roads.Any(r => r != road && r.Distance(p) < r.Width / 2 + depth * .7f)
                     || _plots.Exists(q => q.DistanceSquaredTo(p) < 30)) continue;
+                // The backs of these three houses form the west court passage.
+                if (road.A == Chittadhar && road.B == Ason && dir == 1 && len - along < 34) continue;
                 _plots.Add(p);
                 // Step adjacent houses independently. Keep each storey plumb and put
                 // the sill above the high end of its walk, extending into the rear lot.

@@ -31,6 +31,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
     {
         if (r.Width >= 9) return GroundKind.Asphalt;
         var mid = (r.A + r.B) * .5f;
+        if (r.A == Indra || r.A == Makhan) return GroundKind.Brick;
         if (r.A == Ason || r.B == Durbar || r.A == Boudha || r.B == Boudha) return GroundKind.Stone;
         if (r.B == Ason || mid.X < -540 && mid.Z < 0) return GroundKind.Brick;
         if (mid.Z > 355) return GroundKind.Dirt;
