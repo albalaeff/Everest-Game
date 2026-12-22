@@ -4,6 +4,9 @@ const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
 var _shutter: Shutter
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
+const Dining := preload("res://src/Kathmandu/ShopDining.gd")
+const Service := preload("res://src/Kathmandu/ShopService.gd")
+const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const TRADES := {
     "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e"],
     "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d"],
@@ -36,6 +39,8 @@ var _colour: String
 var _stock := Stock.new()
 var _solid := StaticBody3D.new()
 var _fittings := Node3D.new()
+var _shell := Node3D.new()
+var _proxy := Node3D.new()
 var _fan := Node3D.new()
 var _lamp := OmniLight3D.new()
 var _display: Array[Vector3] = []
@@ -78,7 +83,9 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     _solid.collision_mask = 0
     add_child(_solid)
     add_child(_fittings)
-    var base := Kit.new(self, 100.)
+    add_child(_shell)
+    add_child(_proxy)
+    var base := Kit.new(_shell, 105.)
     if not anchor:
         _threshold(base)
         _shutter = Shutter.new()
@@ -92,8 +99,30 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
         _make_steam()
     _make_tracks()
     base.flush()
+    _distant()
     if anchor:
         _dress()
+
+# One opaque batch keeps the recess, colours and opening legible from across
+# the block. The independent panes, shutter and collision never change tier.
+func _distant() -> void:
+    _proxy.visible = false
+    var k := Kit.new(_proxy,105.)
+    var opening := 1.39 if _anchor else .94
+    var panel := _half-opening
+    for side in [-1,1]:
+        var x: float = side*(opening+panel*.5)
+        k.box(Vector3(x,.26,0),Vector3(panel,.52,.225),DARK,"wood")
+        k.box(Vector3(x,1.43,.04),Vector3(.041,1.8,.087),DARK,"metal")
+        for post in [opening+.055,_half-.068]:
+            k.box(Vector3(side*post,1.33,0),Vector3(.11,2.66,.25),DARK,"wood")
+        k.box(Vector3(side*(_half-.52),1.,-3.37),Vector3(.58,2.,3.54),OAK,"wood")
+        k.box(Vector3(side*(_half-1.07),.38,-.83),Vector3(1.55,.76,.70),_colour)
+    k.box(Vector3(0,2.6,0),Vector3(2*_half,.55,.24),DARK,"wood")
+    k.box(Vector3(0,.5,TABLE_Z),Vector3(4.94 if _anchor else _half*2-3.20,1.,.94),OAK,"wood")
+    k.box(Vector3(0,1.44,-7.82),Vector3(2*_half-.25,2.88,.07),"dbc499","plaster")
+    k.box(Vector3(0,.001,-3.98),Vector3(2*_half-.25,.01,7.82),"ad866a","tile")
+    k.flush()
 
 func schedule(minute: int) -> void:
     if _shutter:
@@ -212,9 +241,12 @@ func _fixtures(k: Kit) -> void:
     k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
     k.box(Vector3(0,.57,-5.195),Vector3(1.91,.37,.056),_colour)
     k.label(Vector3(0,.57,-5.156),["OUTFITTING","SERVICE","PROVISIONS"][_layout] if _anchor else TRADES[_trade][0],.12,CREAM)
-    # A full-height wall rack and a lower rack leave open sight lines over the window tables.
+    # Keep one display wall opposite the work area. Mirror the whole plan for layout 1.
     for side in [-1,1]:
         var x: float = side * (_half-.52)
+        if _work_side(side):
+            _workstation(side,x)
+            continue
         k.bay(Vector3(x,0,-3.37), -side*PI*.5)
         var rows := _rows(side)
         var h := .33 + .465*rows
@@ -247,9 +279,45 @@ func _fixtures(k: Kit) -> void:
     if _trade in ["tea","momo","cafe"]:
         _seating(k)
     elif not _anchor and _half > 3.32:
-        var lateral := -1.63 if _layout == 0 else 1.63
+        var lateral := 1.63 if _layout == 1 else -1.63
         _table(k,Vector3(lateral,.72,-2.36-_layout*.58))
     _backbar(k)
+
+func _work_side(side: int) -> bool:
+    return not _anchor and side == (-1 if _layout == 1 else 1)
+
+func _workstation(side: int, x: float) -> void:
+    var work := Kit.new(_fittings,38.)
+    var yaw := -side*PI*.5
+    var centre := Vector3(x,0,-3.37)
+    work.bay(centre,yaw)
+    match _trade:
+        "momo","cafe","tea":
+            Dining.new().build(work,_trade,_layout)
+        "mobile","tailor","barber","pharmacy":
+            Service.new().build(work,_trade,_layout)
+        _:
+            Market.new().build(work,_trade,_layout)
+    if _trade in ["mithai","butcher"]:
+        var pane := MeshInstance3D.new()
+        var glass := QuadMesh.new()
+        var h := .885 if _trade == "mithai" else .59
+        glass.size = Vector2(2.84,h)
+        pane.mesh = glass
+        pane.material_override = _glass
+        pane.rotation.y = yaw
+        pane.position = centre + Basis(Vector3.UP,yaw)*Vector3((_layout-1)*.205,.59+h*.5,.696)
+        pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        _fittings.add_child(pane)
+    # Follow the usable edge of a refrigerated case, bench or chair. Recesses
+    # either side of the main working position stay open to the shopper.
+    var depths := work.front_depths()
+    for i in depths.size():
+        var z := -3.37+side*(i-3)*.5
+        var d := depths[i]+.30
+        if d > .10:
+            _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,.5))
+    work.flush()
 
 func _seating(k: Kit) -> void:
     var side := 1 if _layout == 1 else -1
@@ -325,6 +393,8 @@ func _lighting(k: Kit) -> void:
 func _dress() -> void:
     var k := Kit.new(_shown,38.)
     for side in [-1,1]:
+        if _work_side(side):
+            continue
         k.bay(Vector3(side * (_half-.52),0,-3.37), -side*PI*.5)
         for row in _rows(side):
             for col in 6:
@@ -426,11 +496,15 @@ func _ring() -> void:
 
 func visit(eye: Vector3, dt: float) -> void:
     var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
+    _proxy.visible = d > (54.*54. if _proxy.visible else 60.*60.)
+    _shell.visible = not _proxy.visible
     # Keep detail while inside or looking through a window. Hysteresis covers passing cars.
     var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9. and not closed()
     if nearby and not _loaded:
         _dress()
     _fittings.visible = nearby
+    _wet = maxf(0.,_wet-dt)
+    _tracks.visible = nearby and _wet > 0. and d < 12.*12.
     if not _anchor and _loaded and d > 55.*55.:
         for item in _shown.get_children():
             _shown.remove_child(item)
@@ -500,15 +574,14 @@ func _operate(dt: float) -> void:
     _rpm = move_toward(_rpm,3.25+_layout*.51 if _power else 0.,dt*1.35)
     _fan.rotate_y(dt*_rpm)
     var supply := move_toward(_supply,1. if _power else 0.,dt*3.1)
+    # A single brief dip in the local fixture on failure. Never pulse the scene exposure.
+    var light := supply if _power else supply*(1.-.56*maxf(0.,1.-absf(supply-.74)*6.))
     if not is_equal_approx(_supply, supply):
         _supply = supply
-        for mesh in get_children():
+        for mesh in _shell.get_children() + _fittings.get_children():
             if mesh is MultiMeshInstance3D:
-                mesh.set_instance_shader_parameter("supply",supply)
-    _lamp.light_energy = (2.18 if _night else 1.96)*_supply
-    if _wet > 0.:
-        _wet = maxf(_wet-dt,0.)
-        _tracks.visible = _wet > 0.
+                mesh.set_instance_shader_parameter("supply",light)
+    _lamp.light_energy = (2.18 if _night else 1.96)*light
 
 func _make_tracks() -> void:
     add_child(_tracks)

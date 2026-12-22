@@ -53,7 +53,8 @@ func shelf(kit, trade: String, p: Vector3, slot: int) -> void:
                 _jar(kit, right, "6c4a31", 0.25, c)
             else:
                 _cup(kit, left, c)
-                _cup(kit, right, c)
+                if i % 4:
+                    _cup(kit, right, c)
         "textile":
             if i % 2:
                 _fold(kit, p, i)
@@ -88,7 +89,7 @@ func shelf(kit, trade: String, p: Vector3, slot: int) -> void:
         "produce":
             _tray(kit, p, 0.47, 0.32, "b78c5c", "wood")
             for j in 3:
-                kit.oval(p + Vector3(-0.144 + j * 0.144, 0.107, 0), Vector3(0.137, 0.15, 0.15), FRUIT[i % 5])
+                kit.fruit(p + Vector3(-0.144 + j * 0.144, 0.107, 0), Vector3(0.137, 0.15, 0.15), FRUIT[i % 5])
         "mithai":
             _tray(kit, p, 0.45, 0.29, STEEL, "metal")
             for j in 5 + i % 5:
@@ -210,7 +211,7 @@ func feature(kit, trade: String, p: Vector3, variant: int) -> void:
                     _tray(kit, q, 0.46, 0.51, "b78958", "wood")
                     for n in 9:
                         var pos := q + Vector3(-0.13 + n % 3 * 0.13, 0.1, -0.14 + floorf(n / 3.0) * 0.14)
-                        kit.oval(pos, Vector3(0.126, 0.136, 0.134), FRUIT[(i + j) % 5])
+                        kit.fruit(pos, Vector3(0.126, 0.136, 0.134), FRUIT[(i + j) % 5])
                 else:
                     _tray(kit, q, 0.46, 0.51, STEEL, "metal")
                     for n in 16:

@@ -329,7 +329,8 @@ func shop_walk(index: int, expected_receipt: String):
     if not room or not camera:
         fail("Missing expedition shop or player camera", feet.position)
         return
-    var start := room.to_global(Vector3(0.82, 0, 0.39))
+    var target_x := .82 if index < 3 else .10
+    var start := room.to_global(Vector3(target_x, 0, 0.39))
     start.y = floor_at(start) + 0.06
     feet.position = start
     feet.velocity = Vector3.ZERO
@@ -351,12 +352,24 @@ func shop_walk(index: int, expected_receipt: String):
     if not await shop_leg(room, KEY_W, -4.7):
         return
     var counter := room.to_local(feet.position)
-    if counter.z < -5.0 or absf(counter.x - 0.82) > 0.18:
+    if counter.z < -5.0 or absf(counter.x - target_x) > 0.18:
         fail("Missed the seller", feet.position)
         return
     key(KEY_E, true)
     key(KEY_E, false)
     await process_frame
+    if index >= 3:
+        for i in 45:
+            await physics_frame
+        if paused or not room._offered or room._slide < .99:
+            fail("Sample did not open",feet.position)
+            return
+        if await shop_leg(room, KEY_S, .30):
+            if paused or room._offered or room._slide > .01 or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+                fail("Sample changed purchases or did not return",feet.position)
+                return
+            print("KTM sample ",room.store_name()," returned, save unchanged")
+        return
     if not paused:
         fail("Checkout did not open", feet.position)
         return
@@ -429,6 +442,8 @@ func check():
         await shop_walk(i, ["KTM1:1", "KTM1:5", "KTM1:13"][i])
         if failures:
             break
+    if not failures:
+        await shop_walk(3, "KTM1:13")
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)

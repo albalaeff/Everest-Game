@@ -5,7 +5,7 @@ const FINISH := {"paint":0,"wood":1,"metal":2,"fabric":3,"paper":4,"brass":5,
 const SURFACE := preload("res://shaders/shop_fittings.gdshader")
 static var _shapes: Array[Mesh] = []
 static var _shader: ShaderMaterial
-var _items: Array = [[], [], []]
+var _items: Array = [[], [], [], []]
 var _parent: Node3D
 var _frame := Transform3D.IDENTITY
 var _limit: float
@@ -22,7 +22,23 @@ func _init(parent: Node3D, limit: float) -> void:
     drum.radial_segments = 12
     drum.rings = 0
     drum.height = 1
-    _shapes.assign([BoxMesh.new(), oval_mesh, drum])
+    var fruit := SphereMesh.new()
+    fruit.radial_segments = 8
+    fruit.rings = 2
+    # The primitive has a zero-area triangle per segment at each pole.
+    # Preserve its smooth normals and UVs, omitting only those redundant faces.
+    var arrays := fruit.get_mesh_arrays()
+    var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+    var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+    var trimmed := PackedInt32Array()
+    for i in range(0,ids.size(),3):
+        var a := verts[ids[i]]
+        if (verts[ids[i+1]]-a).cross(verts[ids[i+2]]-a).length_squared() > 1e-10:
+            trimmed.append_array(ids.slice(i,i+3))
+    arrays[Mesh.ARRAY_INDEX] = trimmed
+    var small := ArrayMesh.new()
+    small.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+    _shapes.assign([BoxMesh.new(), oval_mesh, drum, small])
     _shader = ShaderMaterial.new()
     _shader.shader = SURFACE
 
@@ -42,6 +58,9 @@ func oval(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation
 
 func tube(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation := Vector3.ZERO) -> void:
     _piece(2, p, size, colour, finish, Basis.from_euler(rotation))
+
+func fruit(p: Vector3, size: Vector3, colour: String) -> void:
+    _piece(3, p, size, colour, "paint", Basis.IDENTITY)
 
 func rod(a: Vector3, b: Vector3, diameter: float, colour: String, finish := "paint") -> void:
     var direction := b - a
@@ -64,6 +83,25 @@ func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0)
     text.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _parent.add_child(text)
     return text
+
+# Seven half-metre slices of a work bay, measured before its batches are flushed.
+# Ignore shades and beams high enough to pass underneath.
+func front_depths() -> PackedFloat32Array:
+    var result := PackedFloat32Array()
+    result.resize(7)
+    result.fill(-.30)
+    var local := _frame.affine_inverse()
+    var unit := AABB(Vector3(-.5,-.5,-.5),Vector3.ONE)
+    for batch in _items:
+        for record in batch:
+            var bounds: AABB = (local * record[0]) * unit
+            if bounds.position.y > 1.80:
+                continue
+            for i in 7:
+                var left := i*.5-1.75
+                if bounds.end.x > left and bounds.position.x < left+.5:
+                    result[i] = maxf(result[i],bounds.end.z)
+    return result
 
 func flush() -> void:
     for index in _items.size():

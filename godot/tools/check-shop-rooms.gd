@@ -1,7 +1,18 @@
 extends SceneTree
 ## Exercise every dressing at the narrowest permitted shell, independent of the city seed.
 const ROOM = preload("res://src/Kathmandu/ShopRoom.gd")
+const LIMIT := {"trek":78000,"oxygen":58000,"kirana":74000,"craft":44000,"momo":76000,
+    "tea":17000,"textile":43000,"pharmacy":32000,"mobile":20000,"barber":39000,
+    "tailor":41000,"butcher":36000,"produce":20000,"mithai":42000,"books":37000,"cafe":77000}
 var failures := 0
+
+func submitted(node: Node3D) -> int:
+    var triangles := 0
+    for batch in node.find_children("*","MultiMeshInstance3D",true,false):
+        if batch.is_visible_in_tree():
+            var multi: MultiMesh = batch.multimesh
+            triangles += multi.instance_count * (multi.mesh.get_faces().size() / 3)
+    return triangles
 
 func check(ok: bool, message: String) -> void:
     if not ok:
@@ -28,12 +39,19 @@ func run() -> void:
                 tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
                 instances += multi.instance_count
             check(instances > 110 and tris < 95000, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
+            check(submitted(room) <= LIMIT[trade], "%s #%d: near batches exceed budget" % [trade,layout])
             peak = maxi(peak, tris)
             check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")
             for shape in room.find_children("*","CollisionShape3D",true,false):
                 if shape.shape is BoxShape3D:
                     var bounds: AABB = (room.global_transform.affine_inverse() * shape.global_transform) * AABB(-shape.shape.size / 2, shape.shape.size)
                     check(not bounds.intersects(AABB(Vector3(-0.65,0.12,-4.75),Vector3(1.3,1.9,5.25))), "Blocked aisle " + trade)
+            if not anchor:
+                var work := 0
+                for child in room.get_node("Fittings").get_children():
+                    if child is MultiMeshInstance3D:
+                        work += child.multimesh.instance_count
+                check(work > 35, "%s #%d: missing workstation" % [trade,layout])
             if anchor:
                 room.paid(600)
                 room.visit(Vector3(1.,1.63,-4.8),.44)
@@ -71,6 +89,7 @@ func run() -> void:
             check(room._lamp.visible and room._lamp.light_energy > 2. and room._rpm > 0.,"Restore")
             room.visit(Vector3(0,1.63,92), 0.1)
             check(not room.get_node("Fittings").visible, "Distant stock still visible")
+            check(submitted(room) in range(1,601), "Missing or excessive far proxy")
             room.visit(Vector3(0,1.63,2), 0.1)
             check(room.get_node("Fittings").visible, "Stock did not return")
             room.free()
