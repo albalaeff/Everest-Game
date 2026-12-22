@@ -7,6 +7,7 @@ namespace Everest.Kathmandu;
 internal sealed class CitySound
 {
     private readonly AudioStreamPlayer _engine, _road, _horn, _walk;
+    private readonly AudioStreamPlayer3D _traffic = new() { VolumeDb = -16, MaxDistance = 36, UnitSize = 6 };
     private int _lastFoot;
 
     public CitySound(Node root)
@@ -42,9 +43,17 @@ internal sealed class CitySound
         _walk = Make(t => (.53f * Noise() + .4f * Note(t, 92)) * MathF.Exp(-25 * t), false);
         _walk.VolumeDb = -23;
         _horn.VolumeDb = -16;
+        _traffic.Stream = _horn.Stream;
+        root.AddChild(_traffic);
     }
     public void Pause(bool pause) => _engine.StreamPaused = _road.StreamPaused = pause;
     public void Horn() => _horn.Play();
+    public void TrafficHorn(Vector3 source)
+    {
+        _traffic.Position = source + Vector3.Up;
+        _traffic.PitchScale = .89f + .06f * MathF.Sin(source.X);
+        _traffic.Play();
+    }
     public void Update(bool driving, float rpm, float speed, bool inside, float step)
     {
         _engine.PitchScale = Math.Clamp(rpm / 1200, .65f, 4.2f);

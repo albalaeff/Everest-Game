@@ -46,7 +46,7 @@ The people across the level reuse 64 adult character models with small changes t
 
 Look through the windows and walk straight in. At the three expedition stores, **E** still opens the sale list. A saved purchase updates the register. In the other open shops, walk to the middle of the counter and press **E** to slide out a sample tray. Press **E** again or step back to return it. Samples are for inspection only. They never affect the expedition budget or pack.
 
-The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. Night, rain and power loss are test states for the room kit. This preview has no citywide weather or utility clock.
+The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. The neighbourhood showrooms have trading hours. Shutters stay open for visitors inside. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
 
 ## Following the terrain
 

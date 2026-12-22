@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Everest.Core.Kathmandu;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
 
@@ -53,6 +54,25 @@ internal sealed partial class Valley
         _m.Box(at(0, 1.53f, -7.94f), new(w, 3.06f, .12f), Red, angle, Finish.Brick, 0, true);
         _m.Box(at(0, 2.98f, 0), new(w, .34f, .16f), Wood, angle);
         return true;
+    }
+
+    private (int Minute, bool Night, bool Wet, bool Outage)? _previous;
+
+    internal void TradeHours(CityDay day, Vector3 player, float dt)
+    {
+        var conditions = (day.Minute, Night: day.Daylight < .45f, Wet: day.Rain > .18f, day.Outage);
+        bool changed = _previous != conditions;
+        _previous = conditions;
+        foreach (var room in Stores)
+        {
+            if (changed)
+            {
+                room.Call("set_conditions", conditions.Night, conditions.Wet, !day.Outage);
+                room.Call("schedule", day.Minute);
+            }
+            if (changed || room.Position.DistanceSquaredTo(player) < 44 * 44)
+                room.Call("shutter", room.ToLocal(player), dt);
+        }
     }
 
     internal Node3D? DisplayTray(Vector3 player)

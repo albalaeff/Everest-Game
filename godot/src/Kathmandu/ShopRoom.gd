@@ -1,5 +1,7 @@
 extends Node3D
 ## One floor, no transfers between scenes. The shell, silhouettes and collision stay resident.
+const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
+var _shutter: Shutter
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const TRADES := {
@@ -79,6 +81,9 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     var base := Kit.new(self, 100.)
     if not anchor:
         _threshold(base)
+        _shutter = Shutter.new()
+        _shutter.install(trade,layout,width)
+        add_child(_shutter)
     _front(base)
     _walls(base)
     _fixtures(base)
@@ -89,6 +94,17 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     base.flush()
     if anchor:
         _dress()
+
+func schedule(minute: int) -> void:
+    if _shutter:
+        _shutter.schedule(minute)
+
+func shutter(player: Vector3, dt: float) -> void:
+    if _shutter:
+        _shutter.advance(player,dt)
+
+func closed() -> bool:
+    return _shutter != null and _shutter.closed()
 
 func store_name() -> String:
     return TRADES[_trade][0]
@@ -411,7 +427,7 @@ func _ring() -> void:
 func visit(eye: Vector3, dt: float) -> void:
     var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
     # Keep detail while inside or looking through a window. Hysteresis covers passing cars.
-    var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9.
+    var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9. and not closed()
     if nearby and not _loaded:
         _dress()
     _fittings.visible = nearby
@@ -464,7 +480,7 @@ func _make_sample() -> void:
     kit.flush()
 
 func can_inspect(eye: Vector3) -> bool:
-    return not _anchor and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
+    return not _anchor and not closed() and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
 
 func sample_prompt() -> String:
     return "E   Return the tray" if _offered else "E   Inspect the sample"
