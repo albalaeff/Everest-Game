@@ -73,12 +73,24 @@ public partial class City
         GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
     }
 
+    // The standalone headless stair script and the rendered survey both
+    // start beyond arrivals. Stage the same visit without writing a save.
+    public bool PrepareStairWalk()
+    {
+        if (!OS.IsDebugBuild() || (!_checking && DisplayServer.GetName() != "headless")) return false;
+        Trip.Clear();
+        Trip.Stow();
+        ResetLuggage();
+        return Trip.Stowed;
+    }
+
     // Triggered only from CheckCity's isolated debug path. Keep fixed game-metre
     // viewpoints independent of the building generator so the same route can
     // be used on either side of an architecture change.
     private async Task CheckArchitecture()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        if (!PrepareStairWalk()) throw new InvalidOperationException("Stair visit");
         CheckPublicRoutes();
         var day = _valley.Day;
         day.SkipHours(4); // 11:30, clear after the first morning shower.

@@ -143,7 +143,8 @@ func check_roads():
     for route in [
         [AIRPORT, GATE, BRIDGE, GAUSHALA, MAITIDEVI, DILLIBAZAR, RATNA, Vector3(-294,0,-224), THAMEL],
         [GAUSHALA, Vector3(450,0,-253), BOUDHA],
-        [THAMEL, Vector3(-472,0,-62), Vector3(-611,0,58), Vector3(-330,0,73), RATNA],
+        [THAMEL, Vector3(-472,0,-62), Vector3(-472,0,-62) + Vector3(-139,0,120).normalized() * 65,
+            Vector3(-611,0,16), Vector3(-611,0,58), Vector3(-330,0,73), RATNA],
         [GATE, Vector3(517,0,359), Vector3(270,0,246), Vector3(-173,0,201), Vector3(-352,0,250)]
     ]:
         for i in range(1, route.size()):
@@ -772,7 +773,8 @@ func check_parked():
     var berths := {
         "Bus": Vector2(627,163.5), "Tempo": Vector2(636,163), "Freight": Vector2(650,175),
         "Moto": Vector2(648.7,163), "Scooter": Vector2(650.15,163.25), "Bicycle": Vector2(651.6,163.1),
-        "Moto2": Vector2(652.95,163.04), "Scooter2": Vector2(654.4,163.25), "Rickshaw": Vector2(-625,72)
+        "Moto2": Vector2(652.95,163.04), "Scooter2": Vector2(654.4,163.25), "Rickshaw": Vector2(-644,56),
+        "SquareScooter": Vector2(-647,51)
     }
     if not row or row.get_child_count() != berths.size():
         fail("Missing parked transport", AIRPORT)

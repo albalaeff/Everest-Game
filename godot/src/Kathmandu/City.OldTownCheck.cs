@@ -15,9 +15,6 @@ public partial class City
     {
         Delivery = Drawings = 0;
         _valley.Parcel.Visible = true;
-        Trip.Clear();
-        Trip.Stow();
-        ResetLuggage();
         Open(Page.Pause);
         Selection = 3;
         Select();
