@@ -8,10 +8,7 @@ namespace Everest.Kathmandu;
 /// <summary>Street-level effects only. The city clock owns every change of conditions.</summary>
 internal sealed class StreetWeather
 {
-    private readonly Godot.Environment? _air;
-    private readonly DirectionalLight3D? _sun;
-    private readonly PanoramaSkyMaterial? _sky;
-    private float _nextLight, _fall;
+    private float _fall;
 
     private readonly record struct Roof(Vector3 Center, Basis Local, Vector3 Half);
     private readonly List<Roof> _roofs = [], _nearby = new(64);
@@ -33,12 +30,6 @@ internal sealed class StreetWeather
     {
         foreach (var child in root.GetChildren())
         {
-            if (child is WorldEnvironment world && world.Environment?.Sky?.SkyMaterial is PanoramaSkyMaterial sky)
-            {
-                _air = world.Environment;
-                _sky = sky;
-            }
-            if (child is DirectionalLight3D sun) _sun = sun;
             if (child is StaticBody3D { CollisionLayer: 1 } block)
                 foreach (var part in block.GetChildren())
                     if (part is CollisionShape3D { Shape: BoxShape3D box } wall
@@ -74,13 +65,7 @@ internal sealed class StreetWeather
 
     internal void Step(float dt, Vector3 viewer, CityDay day, bool sheltered = false)
     {
-        // ShopRoom drives both its local fixture and its fan from this same city day.
-        _nextLight -= dt;
-        if (_nextLight <= 0)
-        {
-            _nextLight = .25f;
-            Panorama(day);
-        }
+        // ShopRoom drives its own light and fan from the shared Valley.Day.
         int drops = (int)(day.Rain * Count);
         if (drops > 0 && !sheltered) FindRoofs(viewer with { Y = 0 });
         if (sheltered || drops == 0)
@@ -89,21 +74,6 @@ internal sealed class StreetWeather
             return;
         }
         DrawRain(dt, viewer, drops);
-    }
-
-    // Only the original static panorama needs this. A shader sky owns all its lighting.
-    private void Panorama(CityDay day)
-    {
-        if (_sky == null || _air == null || _sun == null) return;
-        float light = day.Daylight, rain = day.Rain;
-        float energy = float.Lerp(.055f, .45f, light) * (1 - .38f * rain);
-        if (Math.Abs(_sky.EnergyMultiplier - energy) > .003f) _sky.EnergyMultiplier = energy;
-        _sun.LightEnergy = float.Lerp(.12f, 1.77f, light) * (1 - .73f * rain);
-        _sun.LightColor = new Color(.65f, .76f, 1).Lerp(new(1, .898f, .769f), light * (1 - .55f * rain));
-        _air.AmbientLightEnergy = float.Lerp(.19f, .43f, light) + .05f * rain;
-        _air.FogDensity = .00031f + .0003f * day.Haze + .00088f * rain;
-        _air.FogLightColor = new Color(.45f, .53f, .66f).Lerp(new(.878f, .831f, .773f), light * (1 - .6f * rain));
-        _air.FogLightEnergy = float.Lerp(.21f, 1f, light);
     }
 
     private void FindRoofs(Vector3 viewer)

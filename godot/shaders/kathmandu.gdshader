@@ -30,6 +30,18 @@ void fragment() {
     if (kind == 1.0) {
         paint = texture(brick,vec2(uv.x,-uv.y)/2.05).rgb*(0.33+paint*1.46);
         wear *= 0.62+0.38*smoothstep(.04,.31,fract(wall.y/3.1));
+    } else if (kind == 12.0) {
+        // Unpaved ground. Between the built plots, dry winter grass takes over
+        // towards the fields. The irrigated banks remain greener than the lots.
+        float margin = max(abs(world.x)-745.0,abs(world.z)-560.0);
+        float bank = max(abs(world.x-477.0)-9.5,abs(world.z-80.0)-225.0);
+        float wet = 1.0-smoothstep(0.0,22.0,bank + (patina-.5)*8.0);
+        float green = smoothstep(.20,.80,cloud*.55 + patina*.45 + .22*wet);
+        vec3 grass = mix(vec3(.245,.192,.076),vec3(.062,.12,.026),green);
+        float edge = smoothstep(-30.,125.,margin + (cloud-.5)*40.);
+        paint = mix(paint,grass,max(wet, .28*green + .72*edge));
+        wear = .51 + .34*cloud + .36*patina + .27*grit;
+        rough = .92 - .18*wet;
     } else if (kind == 5.0 || kind == 6.0) {
         vec2 t = uv / (kind == 5.0 ? vec2(0.48,0.32) : vec2(0.82));
         t.x += kind == 6.0 ? 0.0 : mod(floor(t.y),2.0) * 0.5;

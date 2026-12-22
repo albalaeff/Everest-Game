@@ -33,7 +33,7 @@ public partial class City : Node3D
         CollisionMask = 1 | 2 | 4 | 8 | 16,
         FloorSnapLength = .25f
     };
-    private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 5800, Fov = 71 };
+    private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
     private Valley _valley = null!;
     private StreetLife _life = null!;
@@ -178,24 +178,42 @@ public partial class City : Node3D
         Open(Page.Play);
     }
 
+    // Raycast the actual surface. A centre height alone can't tell whether the
+    // capsule fits against the uphill side or stands on a walkable triangle.
+    private Vector3? FindFooting(Vector3 origin, Vector3 right)
+    {
+        var space = GetWorld3D().DirectSpaceState;
+        using var shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f };
+        using var query = new PhysicsShapeQueryParameters3D { Shape = shape, CollisionMask = 1 | 2 | 4 | 8 | 16 };
+        foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
+        {
+            var start = origin + right * side;
+            using var down = PhysicsRayQueryParameters3D.Create(start + Vector3.Up * 1.3f, start + Vector3.Down * 2, 2);
+            var ground = RoadGrade.Contact(space, down);
+            if (ground.Count == 0 || ground["normal"].AsVector3().Y < Mathf.Cos(_feet.FloorMaxAngle)) continue;
+            var point = ground["position"].AsVector3() + Vector3.Up * .08f;
+            query.Transform = new(Basis.Identity, point + Vector3.Up * .91f);
+            if (space.IntersectShape(query, 1).Count != 0) continue;
+            using var across = PhysicsRayQueryParameters3D.Create(origin, point + Vector3.Up, 1 | 2 | 8);
+            if (space.IntersectRay(across).Count == 0) return point;
+        }
+        return null;
+    }
+
+    private Vector3 ChasePosition(Vector3 focus, Vector3 offset)
+    {
+        using var path = PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1 | 2);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(path);
+        return hit.Count == 0 ? focus + offset : hit["position"].AsVector3() - offset.Normalized() * .21f;
+    }
+
     internal void Interact()
     {
         if (Driving)
         {
             if (Vehicle.LinearVelocity.Length() > 1.1f) { Say("Stop before stepping out"); return; }
-            var space = GetWorld3D().DirectSpaceState;
-            foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
+            if (FindFooting(Vehicle.Position, Vehicle.Basis.X) is { } point)
             {
-                var point = Vehicle.Position + Vehicle.Basis.X * side;
-                point.Y = _valley.Grade.Height(point) + .08f;
-                var query = new PhysicsShapeQueryParameters3D
-                {
-                    Shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f },
-                    Transform = new(Basis.Identity, point + Vector3.Up * .91f),
-                    CollisionMask = 1 | 4 | 8 | 16
-                };
-                if (space.IntersectShape(query, 1).Count != 0) continue;
-                if (space.IntersectRay(PhysicsRayQueryParameters3D.Create(Vehicle.Position, point + Vector3.Up, 1 | 8)).Count != 0) continue;
                 _feet.Position = point;
                 _feet.CollisionMask = 1 | 2 | 4 | 8 | 16;
                 _feet.CollisionLayer = 32;
@@ -255,6 +273,8 @@ public partial class City : Node3D
             _hud.QueueRedraw();
             return;
         }
+        if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
+        if (key == Key.F8) _valley.Day.SkipHours(3);
         if (key == Key.E) Interact();
         if (key == Key.C && Driving)
         {
@@ -286,7 +306,7 @@ public partial class City : Node3D
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
         }
         _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
-        _valley.TradeHours(_life.Calendar, Player, dt);
+        _valley.TradeHours(_valley.Day, Player, dt);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
@@ -319,8 +339,7 @@ public partial class City : Node3D
             {
                 var focus = Vehicle.Position + Vector3.Up * 1.13f;
                 var offset = new Vector3(0, 1.71f - 6 * _pitch, 6.41f + Math.Min(1.45f, Math.Abs(Vehicle.Speed) * .065f)).Rotated(Vector3.Up, _yaw + _orbit);
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1 | 2));
-                _camera.Position = hit.Count == 0 ? focus + offset : hit["position"].AsVector3() - offset.Normalized() * .21f;
+                _camera.Position = ChasePosition(focus, offset);
                 _camera.LookAt(focus - Vector3.Back.Rotated(Vector3.Up, _yaw + _orbit) * 2);
             }
         }
@@ -329,6 +348,7 @@ public partial class City : Node3D
             _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step));
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
+        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         bool inShop = _valley.VisitStores(_camera.Position, dt);
         _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step);
         _hud.QueueRedraw();

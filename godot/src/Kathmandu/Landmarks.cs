@@ -191,7 +191,6 @@ internal sealed partial class Valley
         _m.Drum(Stupa + Y(32), .34f, 2, Gold, 0);
         // Bagmati channel, with the road decks kept above the water.
         _m.Level(Grade.Height(P(477, 80)));
-        _m.Box(P(477, 80) - Y(.036f), new(19, .02f, 450), new("4e7575"), kind: Finish.Glass);
         foreach (int s in new[] { -1, 1 })
             for (int i = -141; i < 300; i += 4)
             {

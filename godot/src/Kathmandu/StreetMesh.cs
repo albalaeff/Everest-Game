@@ -4,7 +4,7 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street }
+internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street, Soil }
 
 /// <summary>Batch static detail by block and range. Each block uses one material, including
 /// the masonry, shutters, glazing and metal fittings. Collision is separate from trim.</summary>

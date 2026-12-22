@@ -10,8 +10,7 @@ internal sealed partial class StreetLife
 {
     private Vector3 Ground(Vector3 point) => point with { Y = _grade.Height(point) };
 
-    private readonly CityDay _day = new();
-    internal CityDay Calendar => _day;
+    private readonly CityDay _day;
     private readonly StreetWeather _weather;
     private readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> _fronts;
     private readonly List<Walker> _near = [];

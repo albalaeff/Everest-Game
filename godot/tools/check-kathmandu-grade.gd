@@ -210,6 +210,55 @@ func walk():
     if distance < 8 or distance > 8.1 or absf(rise) < 0.03 or absf(change - rise) > 0.02:
         fail("Incomplete walk on grade", feet.position)
 
+# Cross the crest using normal movement, then watch a pair on the river at 1x.
+func valley():
+    var crest := Vector3(765, 0, 150)
+    crest.y = floor_at(crest) + 0.06
+    feet.position = crest
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    key(KEY_W, true)
+    var gap := 0.0
+    for i in 305:
+        await physics_frame
+        gap = maxf(gap, absf(feet.position.y - floor_at(feet.position)))
+        if not feet.is_on_floor() or gap > 0.02:
+            fail("Lost contact crossing the east wall", feet.position)
+            break
+    key(KEY_W, false)
+    print("KTM bank crossing x=", feet.position.x, " max foot gap=", gap)
+    if feet.position.x > 754 or absf(feet.position.z - crest.z) > 0.1:
+        fail("Did not walk over the boundary", feet.position)
+
+    var bank := Vector3(477, 0, 29.35)
+    bank.y = floor_at(bank) + 0.06
+    feet.position = bank
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    var duck := current_scene.get_node("ValleyBirds/Shelduck4") as Node3D
+    var mate := current_scene.get_node("ValleyBirds/Shelduck5") as Node3D
+    for i in 15:
+        await physics_frame
+    var last := duck.position
+    var span := 0.0
+    var nearest := 100.0
+    var start := Time.get_ticks_msec()
+    for i in 240:
+        await physics_frame
+        var here := duck.position
+        nearest = minf(nearest, here.distance_to(mate.position))
+        span += last.distance_to(here)
+        if not duck.visible or not mate.visible or absf(here.y - (bank.y - .086)) > .005 or nearest < .6:
+            fail("Swimming pair lost water contact or spacing", here)
+            break
+        last = here
+    print("KTM river at 1x ticks=240 elapsed_ms=", Time.get_ticks_msec() - start,
+        " travel=", span, " closest pair=", nearest)
+    if span < .08:
+        fail("Shelduck stalled", last)
+
 # Match the contact rays in ExpeditionCar. Sample every physics tick, including braking.
 func wheels():
     for x in [-0.907, 0.907]:
@@ -435,6 +484,7 @@ func check():
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     await walk()
+    await valley()
     await drive(GATE, BRIDGE)
     await drive(BRIDGE, GATE)
     # First item from each store, in room order. The save records a cumulative bit mask.
