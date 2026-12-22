@@ -71,15 +71,22 @@ jobs:
           Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge"
           # The integration checkout is a GitHub synthetic merge. Fetch the exact
           # base for a scope check and for the matched stock fixture.
-          git -C .. fetch --depth=1 origin $env:BASE_SHA
+          # GitHub's event base SHA can be the PR's opening base, not the
+          # actual integration parent after main has advanced.
+          $parents = @(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
+          $actualBase = $parents[0]
+          Write-Host "actual integration base=$actualBase"
+          git -C .. fetch --depth=1 origin $actualBase
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $allowed = @('.github/kathmandu/ThamelMotion.cs','.github/workflows/thamel-motion.yml','godot/src/Kathmandu/Landmarks.cs','godot/src/Kathmandu/ThamelBlock.cs','godot/src/Kathmandu/ThamelBlock.cs.uid')
-          $changed = @(git -C .. diff --name-only $env:BASE_SHA $merge)
+          $changed = @(git -C .. diff --name-only $actualBase $merge)
+          Write-Host ("Integration paths: " + ($changed -join ", "))
           if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
           Copy-Item ../.github/kathmandu/ThamelMotion.cs $fixture
           if ($env:VERSION -eq 'stock') {
             # Checkout exact base only; no remote ref or production files change.
-            git -C .. checkout --detach $env:BASE_SHA
+            git -C .. checkout --detach $actualBase
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           Write-Host "QA source $(git rev-parse HEAD), fixture $((Get-FileHash $fixture -Algorithm SHA256).Hash)"
