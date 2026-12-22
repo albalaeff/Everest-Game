@@ -16,7 +16,7 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         Sal = new("48291f"), Sandstone = new("c1aa8d"), Bronze = new("b0844b");
     private const float Rear = 3.5f + 2.1f + 8;
     private const float YardCentre = 28.7f, YardWest = YardCentre - 5.9f;
-    // The courtyard and adjoining lane share one level pad.
+    // The lane and the perimeter courses stay on the original level pad.
     private const float PavingHeight = .004f;
     private readonly float _yaw = Mathf.Atan2(-along.Z, along.X);
 
@@ -108,7 +108,7 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
     private void Yard()
     {
         const float westInner = YardWest + .42f, eastInner = YardCentre + 5.48f, east = YardCentre + 5.9f;
-        Paving(westInner, eastInner, .42f, 7.98f, Clay, Finish.Brick);
+        // RoadGrade now cuts the brick floor, steps and access ramp into the shared mesh.
         Paving(YardWest, westInner, .42f, 7.98f, Slate, Finish.Stone);
         Paving(eastInner, east, .42f, 7.98f, Slate, Finish.Stone);
         Paving(YardWest, east, 0, .42f, Sandstone, Finish.Stone);

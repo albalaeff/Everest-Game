@@ -23,6 +23,7 @@ internal sealed partial class StreetLife
     private readonly List<Motor> _motors = [];
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
     private readonly TrafficAudio _trafficAudio;
+    internal readonly RoadContacts Contacts;
     private readonly CityFleet _fleet;
     private readonly List<Walker> _people = [];
     private readonly Node3D _root;
@@ -43,6 +44,7 @@ internal sealed partial class StreetLife
         _root = root;
         _fleet = fleet;
         _trafficAudio = new TrafficAudio(root);
+        Contacts = new RoadContacts(root);
         _grade = valley.Grade;
         _day = valley.Day;
         _weather = new StreetWeather(root);
@@ -291,6 +293,7 @@ internal sealed partial class StreetLife
 
     internal void Dispose()
     {
+        Contacts.Stop();
         _trafficAudio.Stop();
         foreach (var pool in _waiting.Values)
             foreach (var model in pool) model.Free();
@@ -308,6 +311,7 @@ internal sealed partial class StreetLife
     {
         _time += dt;
         _day.Advance(dt);
+        Contacts.Step(dt, viewer, _day.Daylight);
         _weather.Step(dt, viewer, _day, cockpit);
         Pedestrians(dt, viewer, car);
         _fleet.Weather(_day.Rain, _day.Daylight);
@@ -339,6 +343,16 @@ internal sealed partial class StreetLife
             m.Speed = Mathf.MoveToward(m.Speed, goal, (goal < m.Speed ? 8 : 2.4f) * dt);
             Place(m, dt);
             if (!m.Body.Visible) continue;
+            if (distance < 22 * 22 && m.Speed > 1.4f)
+            {
+                var basis = m.Body.Basis;
+                foreach (var wheel in m.Visual.Wheels)
+                {
+                    var point = wheel.GlobalPosition - basis.Y * .38f;
+                    Contacts.Tyre(point, -basis.Z * m.Speed, basis.X * Math.Sign(wheel.Position.X),
+                        RoadSurface.At(point), _day.Rain, dt);
+                }
+            }
             m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal, dipped);
             _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }

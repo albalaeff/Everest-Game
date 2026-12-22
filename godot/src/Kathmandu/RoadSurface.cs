@@ -39,6 +39,13 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         return GroundKind.Asphalt;
     }
 
+    // The corresponding pads and stair are built by SacredSites and SacredHill.
+    internal static bool Precinct(Vector3 p) =>
+        p.DistanceSquaredTo(P(-703,-154)) < 15.3f * 15.3f ||
+        p.X is >= -690 and <= -670 && Abs(p.Z + 154) <= 3 ||
+        Abs(p.X + 55) < 10 && Abs(p.Z - 412) < 10 ||
+        Abs(p.Z + 113) < 10 && (Abs(p.X - 453) < 10 || Abs(p.X - 497) < 10);
+
     internal static bool Protected(Vector3 p) =>
         Abs(p.X - 635) < 33 && Abs(p.Z - 150) < 33 ||
         Abs(p.X - Durbar.X) < 41 && Abs(p.Z - Durbar.Z) < 38 ||
@@ -102,9 +109,10 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
     internal static RoadSurface At(Vector3 p)
     {
         p.Y = 0;
-        if (Abs(p.X - Durbar.X) < 38 && Abs(p.Z - Durbar.Z) < 35 ||
+        if (Precinct(p) || Abs(p.X - Durbar.X) < 38 && Abs(p.Z - Durbar.Z) < 35 ||
             Abs(p.X - Stupa.X) < 34.5f && Abs(p.Z - Stupa.Z) < 34) return new(GroundKind.Stone);
         if (Abs(p.X - 635) < 31.5f && Abs(p.Z - 150) < 31) return new(GroundKind.Asphalt);
+        if (StreetDetail.Inset(StreetDetail.Yard(p)) >= 0) return new(GroundKind.Brick);
         GroundKind fallback = GroundKind.Soil;
         foreach (ref readonly var r in Strips.AsSpan())
         {
@@ -117,7 +125,8 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
                     .48f * (1 - Mathf.SmoothStep(.12f, 1.15f, margin));
                 return new(r.Kind, r.Shape(p, uv).Depth, dust);
             }
-            if (Min(uv.Y, r.Length - uv.Y) > 9.5f) fallback = GroundKind.Concrete;
+            if (Min(uv.Y, r.Length - uv.Y) > 9.5f)
+                fallback = margin > -.32f ? GroundKind.Kerb : GroundKind.Concrete;
         }
         return new(fallback, 0, fallback == GroundKind.Soil ? .72f : 0);
     }

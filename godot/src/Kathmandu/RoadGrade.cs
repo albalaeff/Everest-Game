@@ -188,12 +188,14 @@ internal sealed class RoadGrade
                 strip = r;
             }
         }
+        bool court = StreetDetail.Inset(StreetDetail.Yard(centre)) > 0;
+        if (court) kind = GroundKind.Brick;
         bool channel = kind == GroundKind.Soil && Abs(centre.X - 477) < 9.5f && Abs(centre.Z - 80) < 225;
         tool.SetUV2(lane && strip is { } road ? new(road.Edge, road.Length) : Vector2.Zero);
         for (int k = 0; k < poly.Count; k++)
         {
             var p = poly[k];
-            p.Y += Lip(p, nearby);
+            p.Y += Lip(p, nearby) - StreetDetail.Drop(StreetDetail.Yard(p));
             // Shared junction vertices use the same winner on both sides of a
             // material boundary. Blend down to the common datum at intersections.
             foreach (var r in nearby)
@@ -215,7 +217,7 @@ internal sealed class RoadGrade
         }
         void Vertex(Vector3 p)
         {
-            var uv = strip?.Local(p) ?? Vector2.Zero;
+            var uv = court ? StreetDetail.Yard(p) : strip?.Local(p) ?? Vector2.Zero;
             var shape = lane ? strip!.Value.Shape(p, uv) : default;
             tool.SetColor(new Color((int)kind / 8f, shape.Depth * 18, shape.Mask, (strip?.Seed ?? 0) / 255f));
             tool.SetUV(uv);
@@ -279,6 +281,17 @@ internal sealed class RoadGrade
                                 foreach (float d in new[] { 0, .32f, 2.05f, 2.5f })
                                     Cut(polygons, r.Road.A, r.Side, side * (r.Edge + d));
                         }
+                        if (mid.DistanceSquaredTo(StreetDetail.Centre) < 14 * 14)
+                        {
+                            foreach (int side in new[] { -1, 1 })
+                                foreach (float d in new[] { 0, .22f, .53f, .75f, 1.35f })
+                                {
+                                    Cut(polygons, StreetDetail.Centre, StreetDetail.Axis, side * (5.48f - d));
+                                    Cut(polygons, StreetDetail.Centre, StreetDetail.Across, side * (3.78f - d));
+                                }
+                            foreach (float d in new[] { -1.24f, -.65f, .65f, 1.24f })
+                                Cut(polygons, StreetDetail.Centre, StreetDetail.Across, d);
+                        }
                         if (Abs(mid.X - 477) <= 14 && Abs(mid.Z - 80) <= 229)
                         {
                             Cut(polygons, Vector3.Zero, Vector3.Right, 467.5f);
@@ -300,5 +313,6 @@ internal sealed class RoadGrade
                 shape.SetFaces(collision.ToArray());
                 ground.AddChild(new CollisionShape3D { Shape = shape });
             }
+        StreetDetail.Scatter(streets, this);
     }
 }

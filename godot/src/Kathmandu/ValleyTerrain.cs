@@ -32,6 +32,12 @@ internal sealed partial class ValleyTerrain
         Reserve(Stupa, 48);
         Reserve(Park, 47);
         Reserve(P(-499, -56), 30);
+        // Keep streamed meadow patches off Swayambhu's stairs, the corners of
+        // Krishna's plinth and the stepped river precinct on either side.
+        Reserve(P(-703, -154), 34);
+        Reserve(P(-55, 412), 14);
+        Reserve(P(453, -113), 14);
+        Reserve(P(497, -113), 13);
         for (int j = 0; j < Count; j++)
             for (int i = 0; i < Count; i++)
                 _grid[j * Count + i] = Generate(Axis(i), Axis(j));
@@ -130,7 +136,7 @@ internal sealed partial class ValleyTerrain
 
     private float Relief(float x, float z, float fine)
     {
-        // Preserve the irregular COP30 spurs and ravines. Broaden the four shoulders
+        // Preserve the irregular COP30 spurs and ravines. Broaden the main shoulders
         // to keep a readable rim at the road map's compressed horizontal scale.
         float dem = Elevation(x, z);
         float Shoulder(float cx, float cz, float w, float d, float metres, float slant)
@@ -138,11 +144,14 @@ internal sealed partial class ValleyTerrain
             float dx = (x - cx) / w, dz = (z - cz + (x - cx) * slant) / d;
             return (metres - 1400) * Exp(-dx * dx - dz * dz);
         }
-        float north = Shoulder(265, -2490, 1530, 666, 2732, -.03f);
-        float jamacho = Shoulder(-1960, -1170, 649, 706, 2095, .15f);
-        float west = Shoulder(-2070, 1650, 1110, 660, 2551, -.28f);
-        float east = Shoulder(2000, 2530, 984, 965, 2762, .53f);
-        float shoulder = Max(Max(north, jamacho), Max(west, east));
+        float north = Shoulder(265, -2490, 1530, 666, 2727, -.03f);
+        float jamacho = Shoulder(-1960, -1170, 649, 706, 2090, .15f);
+        float chandragiri = Shoulder(-2466, 976, 1110, 660, 2552, -.28f);
+        float phulchoki = Shoulder(2000, 2530, 984, 965, 2757, .53f);
+        // Champadevi is a separate, lower spur. COP30 at 27.64601 N, 85.25407 E
+        // puts its crown SE of Chandragiri, at the west side of the outlet.
+        float champadevi = Shoulder(-1504, 1420, 429, 422, 2246, .39f);
+        float shoulder = Max(Max(north, jamacho), Max(champadevi, Max(chandragiri, phulchoki)));
         float ridges = Max(0, dem - 1380);
         float rise = Max(ridges * .81f, shoulder * .77f + ridges * .23f);
         float radius = Sqrt(x * x + z * z);
@@ -152,42 +161,21 @@ internal sealed partial class ValleyTerrain
             far * (62 + 162 * Noise(x / 647, z / 547));
     }
 
-    // The middle reach stays between the original stone walls. The two built-up
-    // intervals between it and the floodplain are covered drains, below street level.
-    private static (float Bank, float Level, Vector2 Flow) River(float x, float z)
+    // Broad terrace shoulders beyond the corresponding architectural districts.
+    // The COP30 neighbourhoods are 1,315 m at Patan and 1,338 m at Bhaktapur.
+    // Keep their relative relief above a 1,285 m lower floodplain. Move the Patan
+    // bench south of the compressed river bend, away from the city seam.
+    private static float Terrace(float x, float z, float patch, float fine, float y, ref float rice)
     {
-        float t = Max(0, -z - 736);
-        float centre = 477 + 126 * Sin(z * .005f) + 39 * Sin(z * .014f) + t * .39f;
-        var flow = new Vector2(.63f * Cos(z * .005f) + .546f * Cos(z * .014f) - (t > 0 ? .39f : 0), 1).Normalized();
-        float width = 17 + 3 * Cos(z * .023f);
-        float bank = Abs(x - centre) - width + Max(0, Abs(z) - 2280) * .8f;
-        float y = .04f + t * t * .000033f;
-        void Branch(float start, int side, float length)
-        {
-            float neck = 477 + 126 * Sin(start * .005f) + 39 * Sin(start * .014f)
-                + Max(0, -start - 736) * .39f;
-            float dx = (x - neck) * side;
-            // Extend a rounded headwater cap beyond the source. Its influence has
-            // fully faded at the search boundary, including the floodplain shoulder.
-            if (dx < -240 || dx > length + 240) return;
-            float along = Math.Clamp(dx, 0, length);
-            float line = start - along * .25f + 36 * Sin(along / 83) + 19 * Sin(along / 42);
-            // Keep each reach wider than the half-diagonal of the outer grid.
-            float half = 9 + 5 * Ease(1420, 1590, Max(Abs(x), Abs(z)));
-            float excess = dx - along;
-            float edge = Sqrt((z - line) * (z - line) + excess * excess) - half;
-            if (edge >= bank) return;
-            float baseT = Max(0, -start - 736);
-            float stream = .04f + baseT * baseT * .000033f + 68 * Pow(along / length, 2.6f);
-            y = float.Lerp(y, stream, Ease(0, 42, dx));
-            var descending = new Vector2(-side, .25f - (36f / 83) * Cos(along / 83) - (19f / 42) * Cos(along / 42));
-            flow = flow.Lerp(descending.Normalized(), Ease(0, 40, dx));
-            bank = edge;
-        }
-        Branch(-975, -1, 2370);
-        Branch(-1360, 1, 1360);
-        Branch(1460, -1, 2470);
-        return (bank, y, flow);
+        if (z < 440 || x < -620 || x > 2690) return y;
+        bool patan = x < 640;
+        float dx = patan ? (x + 99) / 465 : (x - 1944) / 634;
+        float dz = patan ? (z - 1256) / 345 : (z - 841) / 361;
+        float r = Sqrt(dx * dx + dz * dz) + .19f * (patch - .5f);
+        float weight = 1 - Ease(.53f, 1, r);
+        rice *= 1 - weight;
+        float bench = ((patan ? 1315 : 1338) - 1285) * .28f;
+        return float.Lerp(y, bench + 1.8f * dz + .82f * dx + .68f * (fine - .5f), weight);
     }
 
     private Site Generate(float x, float z)
@@ -199,18 +187,21 @@ internal sealed partial class ValleyTerrain
 
         float land = Noise(x / 310, z / 310), fine = Noise(x / 46, z / 46);
         float patch = .58f * Noise(x / 123, z / 123) + .42f * fine;
-        var (shore, water, _) = River(x, z);
+        var (shore, water, _, shelf) = River(x, z);
         float blend = Ease(0, 86, distance);
-        float cut = Ease(2, 118, shore);
+        // Broad gravel bars alternate with high cut banks. Limit the steep profile
+        // to the valley floor, keeping the springs and ridgeline cuts gradual.
+        float width = float.Lerp(43, 102, shelf);
+        float cut = Ease(2, float.Lerp(width, 118, Ease(220, 550, distance)), shore);
         float hill = Ease(335, 1000, distance);
         float contour = (distance + 45 * land + 16 * Noise(x / 86, z / 86)) / 26;
         float rice = Ease(54, 138, distance) * (1 - Ease(390, 568, distance)) *
             Ease(.2f, .43f, land) * Ease(28, 99, shore);
         float step = Floor(contour) + Ease(.79f, 1, contour - Floor(contour));
         float plain = 1.4f + 3 * land + .54f * fine + distance * .022f;
-        float y = float.Lerp(plain, Relief(x, z, fine), hill);
+        float y = Terrace(x, z, patch, fine, float.Lerp(plain, Relief(x, z, fine), hill), ref rice);
         y = float.Lerp(y, 1.12f * step, rice);
-        float bed = water - .46f + 1.24f * Ease(-7, 8, shore);
+        float bed = water - .53f + (1.84f - .92f * shelf) * Ease(-6, 9 + 5 * shelf, shore);
         y = float.Lerp(bed, Max(y, (water + .82f) * (1 - Ease(45, 202, shore))), cut);
         // Keep the alluvial ground near the springs continuous as creeks taper out.
         y = float.Lerp(0, y, blend);

@@ -624,6 +624,8 @@ func check():
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
         fail("Citywide kerb and road support", GATE)
+    if not current_scene.call("CheckPavement"):
+        fail("Missing ground materials, depressions or raised covers", GATE)
     check_kerbs()
     check_storefronts()
     var first := Engine.get_physics_frames()

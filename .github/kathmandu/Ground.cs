@@ -43,6 +43,11 @@ public partial class City
             }
             await Shot("basin", new(-185, 555, 721), new(65, 0, -180));
             await Shot("terrace", new(-590, 96, 142), new(-513, 0, -16));
+            await Shot("confluence", new(-560,160,1190), new(-612,0,939));
+            await Shot("dhobi", new(20,110,-813), new(140,0,-1030));
+            var yard = StreetDetail.Centre;
+            yard.Y = _valley.Grade.Height(yard);
+            await Shot("courtyard", yard - StreetDetail.Axis * 5 + Vector3.Up * 1.72f, yard + StreetDetail.Across * 2);
             await Lane("descent", Gate, Bridge, 18, 3.8f, 9);
             await Lane("brick", P(-582,-122), Ason, 32, -2.6f, 3.9f);
             await Lane("slab", P(-107,-395), Naxal, 35, 2.4f, 4);

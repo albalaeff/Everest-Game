@@ -13,6 +13,7 @@ public partial class ExpeditionCar : RigidBody3D
     private float _steer;
     private readonly float[] _rotation = new float[4];
     internal float Rain { private get; set; }
+    internal RoadContacts? Contacts { private get; set; }
     private ExpeditionWipers _wipers = null!;
     private ExpeditionLights _lights = null!;
     private bool _driving;
@@ -101,13 +102,6 @@ public partial class ExpeditionCar : RigidBody3D
         float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;
         var space = GetWorld3D().DirectSpaceState;
         var basis = GlobalBasis;
-        float grip = .94f;
-        if (Driving)
-        {
-            var p = GlobalPosition with { Y = 0 };
-            grip = ExpeditionHandling.OffRoadGrip;
-            foreach (var r in Streets.Roads) if (r.Distance(p) < r.Width / 2 + .1f) { grip = ExpeditionHandling.PavedGrip(Rain); break; }
-        }
         for (int i = 0; i < 4; i++)
         {
             var mount = Mount(i);
@@ -125,7 +119,12 @@ public partial class ExpeditionCar : RigidBody3D
                 continue;
             }
             var normal = hit["normal"].AsVector3();
-            var point = hit["position"].AsVector3() - GlobalPosition;
+            var contact = hit["position"].AsVector3();
+            var point = contact - GlobalPosition;
+            // Sample each tyre separately when straddling a soft shoulder. The
+            // ray already follows the actual rut, so never add a second impulse.
+            var surface = RoadSurface.At(contact);
+            float grip = surface.Grip(Rain);
             var velocity = LinearVelocity + AngularVelocity.Cross(point);
             float load = Mathf.Clamp((.79f - travel) * 37400 - velocity.Dot(normal) * 4520, 0, 18000);
             var forward = (-basis.Z).Rotated(basis.Y, angle).Slide(normal).Normalized();
@@ -136,7 +135,13 @@ public partial class ExpeditionCar : RigidBody3D
             float brake = park && i >= 2 ? 1 : braking
                 ? ExpeditionHandling.ServiceBrake(i >= 2, load, grip, _steer)
                 : pedal == 0 ? .054f : 0;
-            float traction = park && Driving && i >= 2 ? ExpeditionHandling.RearGrip(grip, speed, _steer) : grip;
+            bool loose = surface.Kind is GroundKind.Dirt or GroundKind.Soil;
+            float traction = grip;
+            if (park && Driving && i >= 2 && loose)
+            {
+                const float dry = ExpeditionHandling.OffRoadGrip;
+                traction *= ExpeditionHandling.RearGrip(dry, speed, _steer) / dry;
+            }
             var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
             var shear = forward * (float)force.Along + right * (float)force.Across;
             if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f)
@@ -148,6 +153,8 @@ public partial class ExpeditionCar : RigidBody3D
                 shear = (shear + hold).LimitLength(traction * load);
             }
             ApplyForce(normal * load + shear, point);
+            if (Driving && load > 0)
+                Contacts?.Tyre(contact, velocity.Slide(normal), right * Math.Sign(mount.X), surface, Rain, dt);
         }
         ApplyCentralForce(-LinearVelocity * LinearVelocity.Length() * .61f);
     }

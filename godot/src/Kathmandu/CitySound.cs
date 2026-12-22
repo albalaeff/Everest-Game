@@ -6,7 +6,7 @@ namespace Everest.Kathmandu;
 /// <summary>Original seamless motor and tyre loops, horn and shoe transients.</summary>
 internal sealed class CitySound
 {
-    private readonly AudioStreamPlayer _engine, _road, _horn, _walk;
+    private readonly AudioStreamPlayer _engine, _road, _horn;
     private readonly AudioStreamPlayer3D _traffic = new() { VolumeDb = -16, MaxDistance = 36, UnitSize = 6 };
     private int _lastFoot;
 
@@ -40,8 +40,6 @@ internal sealed class CitySound
         _engine = Make(t => .43f * Note(t, 40) + .26f * Note(t, 80) + .17f * Note(t, 120) + (.06f + Note(t, 40) * .05f) * Noise(), true);
         _road = Make(t => low = low * .91f + .09f * Noise(), true);
         _horn = Make(t => (Note(t, 398) + Note(t, 501)) * .38f * Mathf.SmoothStep(0, .01f, t) * (1 - Mathf.SmoothStep(.26f, .34f, t)), false);
-        _walk = Make(t => (.53f * Noise() + .4f * Note(t, 92)) * MathF.Exp(-25 * t), false);
-        _walk.VolumeDb = -23;
         _horn.VolumeDb = -16;
         _traffic.Stream = _horn.Stream;
         root.AddChild(_traffic);
@@ -54,12 +52,14 @@ internal sealed class CitySound
         _traffic.PitchScale = .89f + .06f * MathF.Sin(source.X);
         _traffic.Play();
     }
-    public void Update(bool driving, float rpm, float speed, bool inside, float step)
+    public void Update(bool driving, float rpm, float speed, bool inside, float step,
+        Vector3 position, float rain, bool supported, RoadContacts contacts)
     {
         _engine.PitchScale = Math.Clamp(rpm / 1200, .65f, 4.2f);
         _engine.VolumeDb = driving ? -20 : -75;
         _road.VolumeDb = driving ? -26 + Math.Min(11, Math.Abs(speed) * .48f) : inside ? -41 : -31;
-        if ((int)(step / Mathf.Pi) != _lastFoot && !driving) _walk.Play();
+        if ((int)(step / Mathf.Pi) != _lastFoot && !driving && supported)
+            contacts.Foot(position, inside, rain, player: true);
         _lastFoot = (int)(step / Mathf.Pi);
     }
 }
