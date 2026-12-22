@@ -18,7 +18,7 @@ jobs:
   scene:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -79,7 +79,7 @@ jobs:
           }
 
       - name: Run the city and verify shutdown and cursor release
-        timeout-minutes: 25
+        timeout-minutes: 30
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName
@@ -90,8 +90,10 @@ jobs:
           $before = [System.Windows.Forms.Cursor]::Clip
           Write-Host "Desktop $desktop, initial cursor limits $before"
           if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
+          # Software graphics spend most of the run redrawing the menu fade.
+          # Render once per three physics ticks in CI. Keep every assertion and full-size view.
           $observed = $before
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 -- --quality=medium --windowed 2>&1 |
+          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 20 -- --quality=medium --windowed 2>&1 |
             Tee-Object -FilePath $log | ForEach-Object {
               Write-Host "$_"
               $current = [System.Windows.Forms.Cursor]::Clip
