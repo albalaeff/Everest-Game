@@ -135,13 +135,21 @@ public partial class City
     private async Task ClaySquare(Func<string,Vector3,float,float,float,Task> shot)
     {
         var clay = new StandardMaterial3D { AlbedoColor = new("a69177"), Roughness = 1 };
+        // The lens moves from the market to the square. Crowd and weather
+        // batches can be freed during the cut. Only recolour permanent buildings.
         var surfaces = FindChildren("*","MultiMeshInstance3D",true,false).OfType<MultiMeshInstance3D>()
+            .Where(m => m.MaterialOverride is ShaderMaterial s &&
+                s.Shader?.ResourcePath is "res://shaders/kathmandu.gdshader" or "res://shaders/durbar_shrine.gdshader")
             .Select(m => (Part:m, Saved:m.MaterialOverride)).ToArray();
         try
         {
             foreach (var s in surfaces) s.Part.MaterialOverride = clay;
             await shot("massing",Durbar + P(-4,53),-.065f,-.64f,37);
         }
-        finally { foreach (var s in surfaces) s.Part.MaterialOverride = s.Saved; }
+        finally
+        {
+            foreach (var s in surfaces)
+                if (GodotObject.IsInstanceValid(s.Part)) s.Part.MaterialOverride = s.Saved;
+        }
     }
 }
