@@ -64,6 +64,14 @@ void vertex() {
                swatch(c, vec3(0.84687, 0.05286, 0.02519)) ||
                swatch(c, vec3(0.58408, 0.01938, 0.01600))) { // f4432b, ed412c, c92622
         finish.w = 1.0;
+        // The small tail strips share their lenses with the brake lamps.
+        // Leave the central high-mounted lamp dark until the brakes come on.
+        if (linear_vertex && local.z > 2.0 && abs(local.x) > 0.35) {
+            running.y = 1.0;
+        }
+    } else if (linear_vertex && local.z < -2.05 && local.y > 0.64 && abs(local.x) > 0.4 &&
+               swatch(c, vec3(0.84687, 0.85499, 0.85499))) { // edeeee
+        running.x = 1.0;
     } else if (VERTEX.z < -2.245 && VERTEX.y > 0.70 &&
                (swatch(c, vec3(0.81485, 0.84687, 0.73791)) ||
                 swatch(c, vec3(0.59062, 0.70838, 0.71569)))) { // e9eddf, cadbdc
@@ -85,7 +93,7 @@ float fleck(vec3 p) {
 void fragment() {
     float panel = finish.x;
     float metal = finish.y;
-    float lens = finish.z + finish.w + running.x + running.y + abs(running.z);
+    float lens = finish.z + max(finish.w, running.y) + running.x + abs(running.z);
     float footprint = max(0.0001, length(fwidth(local)));
     float close = 1.0 - smoothstep(0.002, 0.007, footprint);
     float grain = 0.0;
