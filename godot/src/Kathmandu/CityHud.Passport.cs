@@ -105,6 +105,7 @@ public partial class CityHud
 
     public override void _Process(double delta)
     {
+        if (Game.Panel == Page.Passport) Game.ParkForPassport((float)delta);
         if (_passport is not { } scene) return;
         // Escape can arrive mid-physics. Resume in idle so moving bodies
         // flush their previous queries before the next physics step.

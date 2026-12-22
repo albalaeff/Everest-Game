@@ -130,9 +130,10 @@ public partial class CityHud : Node2D
             Rect(label, 24, 4, 85, _orange);
             Text(district, label + 20, 50, 14, _ice, true);
             string task = !trip.Cleared ? "Passport control   /   Lane 03" : Game.InTerminal ? "Exit to the vehicle pickup" :
+                !trip.Stowed ? "Load the gold 4×4 at the rear" :
                 !Game.Collected ? "Collect your gold 4×4" : Places[Game.Target].Name;
             Text(task, label + 20, 80, 20, _white, true);
-            if (trip.Cleared && !Game.InTerminal)
+            if (trip.Cleared && !Game.InTerminal && !Game.Loading)
             {
                 Chart(false);
                 var dest = Game.Collected ? Places[Game.Target].Point : Car;
@@ -151,7 +152,9 @@ public partial class CityHud : Node2D
                 }
             }
             string help = Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
-                "W A S D   Walk     Mouse   Look     Shift   Run     I   Supplies     Esc   Locations";
+                Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
+                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     I   Supplies     Esc   Locations" :
+                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     I   Supplies     Esc   Locations";
             float w = _font.GetStringSize(help, fontSize: 14).X;
             Rect((_width - w) / 2 - 12, 674, w + 24, 32, _dark);
             Text(help, (_width - w) / 2, 696, 14, _white);
@@ -230,8 +233,11 @@ public partial class CityHud : Node2D
         if (Game.Toast > 0)
         {
             float w = _font.GetStringSize(Game.Notice, fontSize: 16).X;
-            Rect((_width - w) / 2 - 18, 522, w + 36, 37, _dark);
-            Text(Game.Notice, (_width - w) / 2, 546, 16, _orange);
+            bool arrival = Game.Panel == Page.Play && (Game.InTerminal || Game.Loading);
+            float x = arrival ? _width - w - 44 : (_width - w) / 2;
+            float y = arrival ? 24 : 522;
+            Rect(x - 18, y, w + 36, 37, _dark);
+            Text(Game.Notice, x, y + 24, 16, _orange);
         }
     }
 }

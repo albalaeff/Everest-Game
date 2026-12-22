@@ -97,6 +97,8 @@ public partial class City
             Select();
             await Ticks(8);
             if (!Trip.Cleared) throw new InvalidOperationException("Clearance");
+            // This visit jumps straight to traffic and the stores. The Windows scene plays the loading sequence.
+            Trip.Stow();
             Toast = 0;
 
             StartAt(P(619.4f, 145.4f), .338f);

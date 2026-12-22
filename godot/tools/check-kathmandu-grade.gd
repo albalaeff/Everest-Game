@@ -29,12 +29,12 @@ func _initialize():
         push_error("Use a fresh isolated XDG_DATA_HOME and the normal 60 Hz simulation.")
         quit(1)
         return
-    # Stage a repeat visit, with passport clearance but no purchases.
+    # Stage a repeat visit, with passport clearance and luggage in the car, but no purchases.
     var save := FileAccess.open("user://saves/kathmandu.txt", FileAccess.WRITE)
     if not save:
         quit(1)
         return
-    save.store_string("KTM1:0")
+    save.store_string("KTM2:0")
     save.close()
     check.call_deferred()
 
@@ -122,7 +122,7 @@ func check_kerbs():
     print("KTM kerbs max lip error=", worst)
 
 func check_roads():
-    for p in [AIRPORT, Vector3(683,0,150.65), Vector3(676,0,150), Vector3(661,0,150), Vector3(648,0,153)]:
+    for p in [AIRPORT, Vector3(683,0,151.22), Vector3(676,0,150), Vector3(671.5,0,150), Vector3(648,0,153)]:
         if absf(floor_at(p)) > 0.002:
             fail("Terminal or pickup moved off datum", p)
     # This point is on the bridge deck at the centre of the channel.
@@ -726,11 +726,11 @@ func check():
     await drive(BRIDGE, GATE)
     # First item from each store, in room order. The save records a cumulative bit mask.
     for i in 3:
-        await shop_walk(i, ["KTM1:1", "KTM1:5", "KTM1:13"][i])
+        await shop_walk(i, ["KTM2:1", "KTM2:5", "KTM2:13"][i])
         if failures:
             break
     if not failures:
-        await shop_walk(3, "KTM1:13")
+        await shop_walk(3, "KTM2:13")
     if not failures:
         key(KEY_F7, true)
         key(KEY_F7, false)

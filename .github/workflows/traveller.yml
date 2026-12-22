@@ -8,6 +8,9 @@ on:
       - "godot/src/Kathmandu/City.cs"
       - "godot/src/Kathmandu/City.BodyCheck.cs"
       - "godot/src/Kathmandu/Traveller*.cs"
+      - "godot/src/Kathmandu/City.L*.cs"
+      - "godot/src/Kathmandu/Suitcase.cs"
+      - "godot/src/Kathmandu/Tailgate.cs"
       - "godot/src/Kathmandu/Cabin.cs"
       - "godot/src/Kathmandu/ExpeditionCar.cs"
       - "godot/src/Core/Kathmandu/Traveller*.cs"
@@ -23,7 +26,7 @@ jobs:
   traveller:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 23
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -66,6 +69,26 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
+      - name: Tow, interrupt a lift and load the suitcase at normal speed
+        timeout-minutes: 4
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\realtime").FullName
+          $env:EVEREST_KTM_BAG = 'realtime'
+          & $env:GODOT --headless --path . res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath bag.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path bag.log -Pattern '^KTM BAG COMPLETE') -or
+              (Select-String -Quiet -Path bag.log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Luggage check failed' }
+
+      - name: Inspect the case, traveller and moving hatch on the desktop renderer
+        timeout-minutes: 20
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\bag").FullName
+          $env:EVEREST_KTM_BAG = 'frames'
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 640x360 --fixed-fps 20 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath frames.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path frames.log -Pattern '^KTM BAG COMPLETE') -or
+              (Select-String -Quiet -Path frames.log -Pattern '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Luggage review failed' }
+
       - name: Walk, drive, reverse steering and step out
         timeout-minutes: 16
         run: |
@@ -90,6 +113,11 @@ jobs:
           from os import environ
           from PIL import Image
 
+          bag = Path(environ['RUNNER_TEMP']) / 'bag'
+          frames = [Image.open(path).convert('RGB') for path in sorted(bag.glob('luggage-*.png'))]
+          if len(frames) < 225 or any(image.size != (640, 360) for image in frames):
+              raise ValueError('Missing luggage sequence')
+          frames[0].save(bag / 'arrival.gif', save_all=True, append_images=frames[1:], duration=50, loop=0)
           root = Path(environ['RUNNER_TEMP']) / 'traveller'
           def frame(name):
               with Image.open(root / f'{name}.png') as source:
@@ -111,6 +139,8 @@ jobs:
         with:
           name: first-person-review
           path: |
+            ${{ runner.temp }}/bag/*.png
+            ${{ runner.temp }}/bag/*.gif
             ${{ runner.temp }}/traveller/*.png
             ${{ runner.temp }}/traveller/*.gif
             ${{ runner.temp }}/traveller/samples.txt

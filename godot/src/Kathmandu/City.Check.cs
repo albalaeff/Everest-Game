@@ -50,6 +50,13 @@ public partial class City
         }
         try
         {
+            if (OS.GetEnvironment("EVEREST_KTM_BAG") != "")
+            {
+                bool realtime = OS.GetEnvironment("EVEREST_KTM_BAG") == "realtime";
+                await CheckLuggage(Frames, Verify, realtime ? null : SaveView, realtime);
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetEnvironment("EVEREST_KTM_BODY") == "1")
             {
                 await CheckBody(Frames, SaveView, Stand, Verify);
@@ -87,13 +94,14 @@ public partial class City
             Verify(!_feet.TestMove(_feet.Transform, Vector3.Left * 8), "passable lane after clearance");
             Stand(Streets.P(653, 150), 2.1f);
             await Capture("pickup");
-            Stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
+            await CheckLuggage(Frames, Verify);
             Interact();
             Verify(Driving, "enter vehicle");
             await Frames(45);
             Vehicle.CheckKey = Key.W;
             await Frames(80);
             await Capture("cockpit");
+            Verify(Vehicle.ToLocal(_case.World.Origin).DistanceTo(Stored) < .003f, "case rides with chassis");
             using var cameraKey = new InputEventKey { Pressed = true, Keycode = Key.C };
             Handle(cameraKey);
             Verify(!_driverView, "switch to chase camera");
@@ -422,7 +430,7 @@ public partial class City
             if (key == Key.Enter)
             {
                 // Capture waits five physics ticks and the end of the render.
-                // Keep each still inside its shot at both 20 and 60 Hz.
+                // Keep each still inside its shot at 12, 20 and 60 draws per second.
                 await frames(70);
                 await capture("passport-draw");
                 await frames(104);

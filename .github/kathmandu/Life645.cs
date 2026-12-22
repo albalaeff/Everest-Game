@@ -55,7 +55,10 @@ public partial class City
             await Draw();
             if (Trip.Cleared)
             {
-                Require(Player.DistanceTo(P(661, 150)) < .2f, "Wrong return point");
+                Require(InTerminal && Player.DistanceTo(P(671.5f, 150)) < .2f, "Wrong return point");
+                // Revisit the original curbside sightline after verifying the interior spawn.
+                _feet.Position = P(661, 150) + Vector3.Up * .05f;
+                await Draw();
                 var curb = _life.AtPickup();
                 long outside = (long)Engine.GetPhysicsFrames();
                 int visible = 0;

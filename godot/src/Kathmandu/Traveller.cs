@@ -6,7 +6,7 @@ namespace Everest.Kathmandu;
 
 /// <summary>The passport passenger, sampled independently of the street crowd. Work in metres
 /// relative to the feet or chassis, never relative to the pitch or shake of the eye camera.</summary>
-internal sealed class Traveller
+internal sealed partial class Traveller
 {
     private readonly Node3D _root = new() { Name = "Traveller" };
     private readonly Node3D _model;
@@ -52,7 +52,7 @@ internal sealed class Traveller
 
         // Keep the whole actor for the shadow pass. The model has separate body and
         // face materials. Override only this instance, leaving the cutaway untouched.
-        var mesh = (MeshInstance3D)_model.FindChildren("*", "MeshInstance3D", true, false)[0];
+        var mesh = _skin = (MeshInstance3D)_model.FindChildren("*", "MeshInstance3D", true, false)[0];
         var shadow = new MeshInstance3D
         {
             Mesh = mesh.Mesh, Skin = mesh.Skin, Transform = mesh.Transform,
@@ -61,7 +61,7 @@ internal sealed class Traveller
         mesh.GetParent().AddChild(shadow);
         shadow.Skeleton = mesh.Skeleton;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        mesh.SetSurfaceOverrideMaterial(1, new StandardMaterial3D
+        mesh.SetSurfaceOverrideMaterial(1, _hiddenFace = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
             AlbedoColor = Colors.Transparent
@@ -139,7 +139,7 @@ internal sealed class Traveller
         return Mathf.SmoothStep(.31f, .64f, room);
     }
 
-    internal void Walk(CharacterBody3D feet, float yaw, float dt)
+    internal void Walk(CharacterBody3D feet, float yaw, float dt, PoseCue cue = default)
     {
         if (!_walking)
         {
@@ -152,7 +152,12 @@ internal sealed class Traveller
         // The gaze can lead a turn without rotating the body when looking down.
         float turn = Mathf.AngleDifference(_heading, yaw);
         _heading += turn - Mathf.Clamp(turn * Mathf.Exp(-dt * (6 + 8 * _blend)), -.5f, .5f);
+        if (cue.Right.Weight > 0 || cue.Left.Weight > 0 || cue.Squat > 0) _heading = yaw;
         _root.Transform = new(new Basis(Vector3.Up, _heading), feet.Position);
+        GripError = 0;
+        _model.Position = new Vector3(0, -cue.Squat, cue.Squat * .22f);
+        _space = _bind;
+        _space.Origin += _model.Position;
         // Frames 1..33 loop. Frame 34 is the separate stop used at lane 03.
         const double frame = 1d / 30;
         _motion.Seek(frame + (_end - 2 * frame) * (_phase / Mathf.Tau), true);
@@ -160,6 +165,17 @@ internal sealed class Traveller
         for (int i = 0; i < _standing.Length; i++)
             _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), weight));
 
+        // On this Biped rig both thighs descend from Spine. Preserve the
+        // sampled feet before hinging the torso, then solve back to the floor.
+        var leftFoot = Pose(_sides[0].Foot);
+        var rightFoot = Pose(_sides[1].Foot);
+        if (cue.Bend > 0)
+        {
+            int waist = _rig.GetBoneParent(_spine);
+            Orient(waist, new Basis(Vector3.Right, -.68f * cue.Bend) * Pose(waist).Basis);
+            Orient(_spine, new Basis(Vector3.Right, -.32f * cue.Bend) * Pose(_spine).Basis);
+        }
+        Pivot(dt, cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
         var travel = _root.Basis.Transposed() * _direction;
         foreach (var limb in _sides)
         {
@@ -171,8 +187,8 @@ internal sealed class Traveller
                 Orient(limb.Arm, new Basis(Vector3.Right, -.25f * tuck) * Pose(limb.Arm).Basis);
                 Orient(limb.Elbow, new Basis(Vector3.Right, .92f * tuck) * Pose(limb.Elbow).Basis);
             }
-            var foot = Pose(limb.Foot);
-            var target = foot.Origin;
+            var foot = limb.Side < 0 ? leftFoot : rightFoot;
+            var target = foot.Origin - _model.Position;
             // Redirect the sampled stride for reverse travel and sidesteps. Keep
             // the feet on their own side of the midline during a lateral pass.
             float stride = -target.Z;
@@ -186,6 +202,16 @@ internal sealed class Traveller
             target.X += travel.X * stride * .65f * weight;
             target.X = limb.Side * Mathf.Max(.065f, limb.Side * target.X);
             target.Z = Mathf.Lerp(target.Z, travel.Z * stride, weight);
+            float pivotLift = 0;
+            if (_planted)
+            {
+                float angle = _pivotBlend * Mathf.AngleDifference(_heading, limb.Side < 0 ? _leftYaw : _rightYaw);
+                var pivot = new Basis(Vector3.Up, angle);
+                target = pivot * target;
+                foot.Basis = pivot * foot.Basis;
+                if (_swingSide == limb.Side)
+                    pivotLift = _pivotBlend * .046f * Mathf.Pow(Mathf.Sin(Mathf.Pi * _pivotTime), 2);
+            }
             if (feet.IsOnFloor())
             {
                 var up = _root.Basis.Transposed() * feet.GetFloorNormal();
@@ -195,12 +221,14 @@ internal sealed class Traveller
                 float sole = Mathf.Max(-.102f * axis.X.Y + .072f * axis.Y.Y,
                     Mathf.Max(-.103f * axis.X.Y - .12f * axis.Y.Y, -.097f * axis.X.Y - .206f * axis.Y.Y));
                 float lift = Mathf.Max(0, target.Y - sole - .008f);
-                target.Y = sole + Mathf.Lerp(lift, .115f * swing, _run * weight);
+                target.Y = sole + pivotLift + Mathf.Lerp(lift, .115f * swing, _run * weight);
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
                 foot.Basis = new Basis(new Quaternion(Vector3.Up, up)) * foot.Basis;
             }
-            Reach(limb.Hip, limb.Knee, limb.Foot, target, Vector3.Forward + Vector3.Right * limb.Side * .12f);
+            var pole = Vector3.Forward + Vector3.Right * limb.Side * (.12f + cue.Squat * 1.05f);
+            Reach(limb.Hip, limb.Knee, limb.Foot, target, pole);
             Orient(limb.Foot, foot.Basis);
+            Hold(limb, limb.Side < 0 ? cue.Left : cue.Right);
         }
     }
 
