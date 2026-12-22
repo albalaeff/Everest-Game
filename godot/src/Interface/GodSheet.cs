@@ -312,7 +312,7 @@ public sealed partial class GodSheet : Sheet
         {
             return;
         }
-        _you.Text = $"{Metres(where.Along)}  ·  {Words.Language.Write(Math.Round(where.Altitude))} {Words.Hud.Say("metres")}";
+        _you.Text = $"{Metres(where.Along)}  ·  {Readouts.Altitude(Words.Language, where.Altitude)} {Words.Hud.Say("metres")}";
         _sherpa.Visible = where.Sherpa is not null;
         if (where.Sherpa is { } sherpa)
         {
@@ -334,7 +334,7 @@ public sealed partial class GodSheet : Sheet
     }
 
     private string Spot(double along) =>
-        $"{Metres(along)}  ·  {Words.Language.Write(Math.Round(_powers.Route.AltitudeAt(along)))} {Words.Hud.Say("metres")}";
+        $"{Metres(along)}  ·  {Readouts.Altitude(Words.Language, _powers.Route.AltitudeAt(along))} {Words.Hud.Say("metres")}";
 
     private string Metres(double along) => $"{Words.Language.Write(Math.Round(along))} {Words.Hud.Say("metres")}";
 

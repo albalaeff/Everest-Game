@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using static Everest.Core.OptionValue;
 
 namespace Everest.Core;
 
@@ -82,7 +83,7 @@ public sealed record Options
             {
                 "benchmark" => options with { Benchmark = true },
                 "kathmandu" when value.Length == 0 => options with { Kathmandu = true },
-                "hour" => options with { Hour = LightTable.ParseTime(value) },
+                "hour" => options with { Hour = StartHour(value) },
                 "along" => options with { Along = Number(value) },
                 "out" => options with { Out = value },
                 "label" => options with { Label = value },
@@ -120,14 +121,24 @@ public sealed record Options
         return equals < 0 ? (text, "") : (text[..equals], text[(equals + 1)..]);
     }
 
+    private static double StartHour(string value)
+    {
+        var hour = LightTable.ParseTime(value);
+        // Main passes seconds to the mountain clock.
+        return double.IsFinite(hour * 3600) ? hour : throw new FormatException("Expected a finite number of seconds for --hour");
+    }
+
     private static double RunMinutes(string value)
     {
         var minutes = Math.Max(0.1, Number(value));
         // ClimbThrough compares elapsed seconds against this limit.
         return double.IsFinite(minutes * 60) ? minutes : throw new FormatException("--minutes overflows in seconds");
     }
+}
 
-    private static double Number(string value)
+internal static class OptionValue
+{
+    public static double Number(string value)
     {
         var number = double.Parse(value, CultureInfo.InvariantCulture);
         return double.IsFinite(number) ? number : throw new FormatException("Expected a finite number");
