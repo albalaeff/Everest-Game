@@ -30,6 +30,11 @@ public class ShopSignTests
             Assert.True(names.Add(name), name);
             Assert.Equal(name, Tile($"blade-{i}", i % 16 * 256, 1280 + i / 16 * 256));
         }
+        for (int i = 38; i < 48; ++i)
+        {
+            string tenant = Tile($"blade-{i}", i % 16 * 256, 1280 + i / 16 * 256);
+            Assert.True(names.Add(tenant), tenant);
+        }
         Assert.Contains("Khumbu Alpine", names);
         Assert.Contains("Summit Oxygen", names);
         Assert.Contains("Ason Provisions", names);

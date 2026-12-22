@@ -12,6 +12,7 @@ internal sealed partial class Valley
 
     // Dressing has its own seed so a change to the stock never moves a whole street.
     private readonly Random _detail = new(492);
+
     // Slots in kt_signs.svg. Keep the one original draw per signed plot, then prefer
     // a name that hasn't appeared nearby, including across the street.
     private static readonly string[] StreetNames =
@@ -39,8 +40,11 @@ internal sealed partial class Valley
 
     // The box is fixed to a steel angle, clear of the balcony rail and the shop awning.
     private void Blade(Func<float, float, float, Vector3> at, float angle, float x, float bottom,
-        int slot, float width, float height, float inset = 1.12f)
+        int slot, float width, float height)
     {
+        const float inset = 1.12f;
+        // Keep the brace below the second balcony slab, including on tall boards.
+        bottom = Math.Min(bottom, 5.75f - height);
         float top = bottom + height;
         float reach = inset + width;
         _m.Box(at(x, top + .03f, reach / 2), new(.08f, .067f, reach + .06f), Ink, angle);
@@ -169,12 +173,12 @@ internal sealed partial class Valley
                 Blade(at, angle, 0, 4.42f, 36, 1.28f, .89f);
             }
             else if (old && p.Z < -210 && mount < 7)
-                Blade(at, angle, -w * .39f, 5.37f + .2f * (mount % 3), 38 + (mount + slot) % 10, 1.14f, .77f);
+                Blade(at, angle, -w * .438f, 4.64f + .15f * (mount % 3), 38 + (mount + slot) % 10, 1.14f, .77f);
             _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
             if (old && _detail.Next(2) == 0)
                 for (int j = 0; j < 3; j++)
                 {
-                    var pot = at(-w * .34f + j * .44f, 3.49f, .81f);
+                    var pot = at(-w * .34f + j * .44f, 3.46f, balcony ? .81f : .415f);
                     _m.Drum(pot, .34f, .45f, Red, 3);
                     _m.Ball(pot + Y(.31f), new(.48f, .51f, .48f), new("486233"), 3, Finish.Leaves);
                 }
