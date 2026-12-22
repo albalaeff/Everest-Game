@@ -1,0 +1,173 @@
+name: Windows scene
+
+# Use Windows and the real desktop renderer. A software adapter is suitable
+# for frame review and input checks, but cannot establish GPU performance.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/windows-scene.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-scene-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  scene:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Confirm the Windows desktop can render with the project renderer
+        timeout-minutes: 2
+        run: |
+          $probe = New-Item -ItemType Directory "$env:RUNNER_TEMP\graphics"
+          @'
+          extends SceneTree
+          func _initialize():
+              await RenderingServer.frame_post_draw
+              print("WINDOWS FRAME ", RenderingServer.get_video_adapter_name())
+              quit()
+          '@ | Set-Content "$probe\probe.gd"
+          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --script "$probe\probe.gd" 2>&1 |
+            Tee-Object -FilePath probe.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path probe.log -Pattern '^WINDOWS FRAME .+')) {
+            throw 'Windows graphics initialization failed'
+          }
+
+      - name: Close the Windows game window while it has the mouse
+        timeout-minutes: 5
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected an unrestricted cursor' }
+          # Use the GUI executable and its own window, without the debug driver or a console wrapper.
+          $editor = $env:GODOT -replace '_console\.exe$', '.exe'
+          $options = '--path . --windowed --resolution 960x540 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy res://scenes/kathmandu.tscn'
+          $game = Start-Process -FilePath $editor -ArgumentList $options -WorkingDirectory $PWD.Path -PassThru
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          do {
+            Start-Sleep -Milliseconds 250
+            $game.Refresh()
+            if ($game.HasExited) { throw 'The city exited before capture' }
+            $clip = [System.Windows.Forms.Cursor]::Clip
+          } until (($game.MainWindowHandle -ne 0 -and $clip -ne $desktop) -or $timer.Elapsed.TotalSeconds -gt 150)
+          Write-Host "Before close $clip, desktop $desktop"
+          if ($clip -eq $desktop -or !$game.CloseMainWindow()) { throw 'Could not close while captured' }
+          if (!$game.WaitForExit(90000)) { throw 'The city stayed open after the window close request' }
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "After direct close $after, exit $($game.ExitCode)"
+          if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
+
+      - name: Run the city and verify shutdown and cursor release
+        timeout-minutes: 30
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName
+          $env:EVEREST_KTM_MENU = '1'
+          $env:EVEREST_KTM_CURSOR = '1'
+          $log = Join-Path $env:RUNNER_TEMP city.log
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $before = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "Desktop $desktop, initial cursor limits $before"
+          if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
+          # Software graphics spend most of the run redrawing the menu fade.
+          # Render once per three physics ticks in CI. Keep every assertion and full-size view.
+          $observed = $before
+          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 20 -- --quality=medium --windowed 2>&1 |
+            Tee-Object -FilePath $log | ForEach-Object {
+              Write-Host "$_"
+              $current = [System.Windows.Forms.Cursor]::Clip
+              if ($current -ne $observed) {
+                Write-Host "Cursor limits changed to $current"
+                $observed = $current
+              }
+            }
+          $result = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "Exit $result, final cursor limits $after"
+          if ($result -ne 0 -or $before -ne $after) { throw 'Shutdown or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          $lines = Get-Content $log
+          $expected = 'KTM PASS city captures pointer','KTM PASS focus releases pointer',
+                      'KTM PASS resume captures pointer','KTM PASS close releases pointer',
+                      'KTM PASS brake and exit','KTM PASS saved receipts','KTM CHECK COMPLETE'
+          foreach ($marker in $expected) {
+            if ($lines -cnotcontains $marker) { throw "Missing $marker" }
+          }
+          if (($lines -match '^KTM PASS ').Count -lt 30 -or ($lines -match '^(SCRIPT )?ERROR:')) {
+            throw 'Scene assertions or engine checks failed'
+          }
+
+      - name: Verify and collect the 17 game views
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
+          $names = 'menu arrival counter pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar return'
+          foreach ($name in $names.Split(' ')) {
+            $file = "$env:RUNNER_TEMP\city\$name.png"
+            $frame = [System.Drawing.Bitmap]::new($file)
+            try {
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
+                }
+              }
+              Write-Host "$name $($frame.Width)x$($frame.Height) sampled colors $($colors.Count)"
+              if ($colors.Count -lt 8) { throw "Blank or incomplete frame $name" }
+            } finally { $frame.Dispose() }
+            Copy-Item $file $out.FullName
+          }
+          "Windows scene passed at $(git rev-parse HEAD) with 17 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
+
+      # Only named in-game images from the public debug scene, never the desktop or saves.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-scene
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 1
+          if-no-files-found: error

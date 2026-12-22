@@ -41,6 +41,18 @@ public partial class City
         {
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             await Capture("arrival");
+            // Deliver to this node only. Closing the root window would end the probe.
+            if (OS.GetEnvironment("EVEREST_KTM_CURSOR") == "1")
+            {
+                Verify(Input.MouseMode == Input.MouseModeEnum.Captured, "city captures pointer");
+                Notification((int)NotificationApplicationFocusOut);
+                Verify(Input.MouseMode == Input.MouseModeEnum.Visible, "focus releases pointer");
+                Open(Page.Play);
+                Verify(Input.MouseMode == Input.MouseModeEnum.Captured, "resume captures pointer");
+                Notification((int)NotificationWMCloseRequest);
+                Verify(Input.MouseMode == Input.MouseModeEnum.Visible, "close releases pointer");
+                Open(Page.Play);
+            }
             Verify(!Trip.Cleared && !_valley.GateDoor.IsQueuedForDeletion(), "passport required");
             Stand(Streets.P(677.55f, 150.5f), 1.06f);
             await Capture("counter");
