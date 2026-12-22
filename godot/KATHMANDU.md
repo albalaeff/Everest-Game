@@ -16,7 +16,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 
 | Action | Controls |
 | --- | --- |
-| Switch to a view of the suitcase while walking or loading | C |
+| Switch between first-person and follow views on foot or while loading | C |
 | Walk, look, run | W A S D, mouse, Shift |
 | Interact, enter or exit the 4×4 | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |

@@ -8,6 +8,7 @@ public partial class City
     private Suitcase _case = null!;
     private float _towYaw, _trail, _grasp = 1;
     private bool _outsideView;
+    private float _cameraSwing;
     private Traveller.PoseCue _cue;
     private readonly AnimatableBody3D _caseBody = new()
     {
@@ -26,6 +27,7 @@ public partial class City
 
     private void ResetLuggage()
     {
+        _cameraSwing = 0;
         _towYaw = _yaw;
         _grasp = 1;
         _trail = 0;
@@ -140,14 +142,21 @@ public partial class City
     private void RideAlong()
     {
         _caseBody.CollisionLayer = 0;
-        _case.Pose(Vehicle.GlobalTransform.TranslatedLocal(Stored), 0, 0, false);
+        _case.Secure(Vehicle, Stored);
         _cue = default;
     }
 
-    private void FollowCamera()
+    private void FollowCamera(float dt)
     {
         var focus = _feet.Position + Vector3.Up * 1.02f;
-        var offset = new Basis(Vector3.Up, _towYaw) * new Vector3(.83f, .59f - _pitch, 2.49f);
+        // Arc toward the loading side to see both the sill and the lifted
+        // wheels. Hold this mark through the squat and the lift.
+        _cameraSwing = Mathf.MoveToward(_cameraSwing, Loading ? 1 : 0, dt * .94f);
+        float blend = Mathf.SmoothStep(0, 1, _cameraSwing);
+        var axes = new Basis(Vector3.Up, _towYaw);
+        var walk = axes * new Vector3(.93f, .54f - _pitch, 2.29f);
+        focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
+        var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
         var position = ChasePosition(focus, offset);
         if (position.DistanceSquaredTo(focus) < .73f)
         {
@@ -156,6 +165,6 @@ public partial class City
         }
         _traveller.External(true);
         _camera.Position = position;
-        _camera.LookAt(focus + Vector3.Right.Rotated(Vector3.Up, _towYaw) * .17f);
+        _camera.LookAt(focus + axes.X * (.17f * (1 - blend)));
     }
 }

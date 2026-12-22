@@ -175,6 +175,7 @@ internal sealed partial class Traveller
             Orient(waist, new Basis(Vector3.Right, -.68f * cue.Bend) * Pose(waist).Basis);
             Orient(_spine, new Basis(Vector3.Right, -.32f * cue.Bend) * Pose(_spine).Basis);
         }
+        Pivot(dt, cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
         var travel = _root.Basis.Transposed() * _direction;
         foreach (var limb in _sides)
         {
@@ -201,6 +202,16 @@ internal sealed partial class Traveller
             target.X += travel.X * stride * .65f * weight;
             target.X = limb.Side * Mathf.Max(.065f, limb.Side * target.X);
             target.Z = Mathf.Lerp(target.Z, travel.Z * stride, weight);
+            float pivotLift = 0;
+            if (_planted)
+            {
+                float angle = _pivotBlend * Mathf.AngleDifference(_heading, limb.Side < 0 ? _leftYaw : _rightYaw);
+                var pivot = new Basis(Vector3.Up, angle);
+                target = pivot * target;
+                foot.Basis = pivot * foot.Basis;
+                if (_swingSide == limb.Side)
+                    pivotLift = _pivotBlend * .046f * Mathf.Pow(Mathf.Sin(Mathf.Pi * _pivotTime), 2);
+            }
             if (feet.IsOnFloor())
             {
                 var up = _root.Basis.Transposed() * feet.GetFloorNormal();
@@ -210,7 +221,7 @@ internal sealed partial class Traveller
                 float sole = Mathf.Max(-.102f * axis.X.Y + .072f * axis.Y.Y,
                     Mathf.Max(-.103f * axis.X.Y - .12f * axis.Y.Y, -.097f * axis.X.Y - .206f * axis.Y.Y));
                 float lift = Mathf.Max(0, target.Y - sole - .008f);
-                target.Y = sole + Mathf.Lerp(lift, .115f * swing, _run * weight);
+                target.Y = sole + pivotLift + Mathf.Lerp(lift, .115f * swing, _run * weight);
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
                 foot.Basis = new Basis(new Quaternion(Vector3.Up, up)) * foot.Basis;
             }

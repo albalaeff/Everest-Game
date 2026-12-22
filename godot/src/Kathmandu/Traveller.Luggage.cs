@@ -34,6 +34,41 @@ internal sealed partial class Traveller
                 : new Basis(Vector3.Forward, Vector3.Down, Vector3.Left)), weight);
     }
 
+    // A heading change with no translation is a step around the supporting
+    // shoe. Leave the support in world space until the other foot has landed.
+    private float _pivotBlend, _leftYaw, _rightYaw, _pivotTime, _plantYaw, _landYaw;
+    private int _swingSide;
+    private bool _planted;
+
+    private void Pivot(float dt, bool active)
+    {
+        _pivotBlend = Mathf.MoveToward(_pivotBlend, active ? 1 : 0, dt * 7);
+        if (!active && _pivotBlend > 0) return;
+        if (!_planted || !active)
+        {
+            _leftYaw = _rightYaw = _heading;
+            _swingSide = 0;
+            _planted = active;
+            return;
+        }
+        if (_swingSide == 0)
+        {
+            float left = Mathf.AngleDifference(_leftYaw, _heading);
+            float right = Mathf.AngleDifference(_rightYaw, _heading);
+            if (Mathf.Max(Mathf.Abs(left), Mathf.Abs(right)) < .19f) return;
+            _swingSide = Mathf.Abs(left) > Mathf.Abs(right) ? -1 : 1;
+            _plantYaw = _swingSide < 0 ? _leftYaw : _rightYaw;
+            _landYaw = _heading;
+            _pivotTime = 0;
+        }
+        _landYaw = Mathf.LerpAngle(_landYaw, _heading, 1 - Mathf.Exp(-26 * dt));
+        _pivotTime = Mathf.Min(1, _pivotTime + dt * 6.3f);
+        float mark = Mathf.LerpAngle(_plantYaw, _landYaw, Mathf.SmoothStep(0, 1, _pivotTime));
+        if (_swingSide < 0) _leftYaw = mark;
+        else _rightYaw = mark;
+        if (_pivotTime == 1) _swingSide = 0;
+    }
+
     private void Hold(Limb limb, Contact grip)
     {
         if (grip.Weight <= 0) return;

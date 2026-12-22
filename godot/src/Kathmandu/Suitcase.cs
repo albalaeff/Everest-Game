@@ -20,7 +20,7 @@ internal sealed class Suitcase
     private readonly Node3D _root = new() { Name = "Suitcase" };
     private readonly MeshInstance3D _lower, _upper, _release;
     private readonly Caster[] _casters = new Caster[4];
-    internal Transform3D World { get; private set; }
+    internal Transform3D World => _root.GlobalTransform;
     internal float Extension { get; private set; }
     internal float WheelTravel { get; private set; }
 
@@ -43,10 +43,21 @@ internal sealed class Suitcase
                 new(i % 2 == 0 ? -Track : Track, Radius, i < 2 ? -Offset : Offset));
     }
 
+    // After the latch catches, ride the chassis directly. Copying its pose
+    // every physics tick would leave the case a tick behind during steering.
+    internal void Secure(Node3D car, Vector3 position)
+    {
+        if (_root.GetParent() == car) return;
+        Pose(car.GlobalTransform.TranslatedLocal(position), 0, 0, false);
+        _root.Reparent(car);
+        _root.Transform = new(Basis.Identity, position);
+        _root.ResetPhysicsInterpolation();
+    }
+
     internal void Pose(Transform3D world, float extension, float dt, bool grounded = true, float pitch = 0)
     {
         var previous = World;
-        _root.GlobalTransform = World = world;
+        _root.GlobalTransform = world;
         Extension = Mathf.Clamp(extension, 0, 1);
         _lower.Position = Grip(Extension * .5f);
         _upper.Position = Grip(Extension);

@@ -174,7 +174,6 @@ public partial class City
         }
         Trip = saved;
         _until = _take = 0;
-        _outsideView = false;
         RideAlong();
         Say("Suitcase secured. Press E to drive.");
     }

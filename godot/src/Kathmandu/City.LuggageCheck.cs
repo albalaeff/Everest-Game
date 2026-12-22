@@ -73,9 +73,56 @@ public partial class City
             await frames(12);
             verify(InTerminal && Player.X < Streets.Desk.X && Trip.Cleared && !Trip.Stowed, "return inside beyond control");
         }
-        // Approach from the terminal side of the actual rear bumper.
-        _feet.Position = Streets.Car + new Vector3(3.43f, .05f, -.36f);
-        _feet.Velocity = Vector3.Zero;
+        if (exerciseCancel)
+        {
+            // A narrow post catches the case while the walking capsule fits.
+            // Back out under input, remove only the fixture, and resume the route.
+            var post = new StaticBody3D { Position = Player + new Vector3(-1.25f, .55f, -.48f) };
+            post.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(.08f, 1, .08f) } });
+            AddChild(post);
+            await frames(3);
+            Press(Key.W, true);
+            await frames(60);
+            Press(Key.W, false);
+            verify(_case.World.Origin.X > post.Position.X + .14f && Player.X < 670.9f, "post stops case before penetration");
+            Press(Key.S, true);
+            await frames(23);
+            Press(Key.S, false);
+            post.QueueFree();
+            await frames(20);
+            verify(Player.X > 670.6f, "back away from obstruction");
+            var standing = Player;
+            Press(Key.Left, true);
+            await frames(42);
+            Press(Key.Left, false);
+            Press(Key.Right, true);
+            await frames(42);
+            Press(Key.Right, false);
+            await frames(20);
+            verify(Player.DistanceTo(standing) < .02f && Mathf.Abs(_yaw - Mathf.Pi / 2) < .01f,
+                "pivot with luggage");
+            Press(Key.W, true);
+            try
+            {
+                for (int i = 0; i < 850 && Player.X > 651.58f; i++) await Sample();
+            }
+            finally { Press(Key.W, false); }
+            await frames(20);
+            GD.Print($"KTM BAG exit {Player} case={_case.World.Origin}");
+            verify(Player.X < 651.7f && Player.X > 651, "walk out across the pickup crossing");
+            Press(Key.A, true);
+            try
+            {
+                for (int i = 0; i < 100 && Player.Z < 152.53f; i++) await Sample();
+            }
+            finally { Press(Key.A, false); }
+        }
+        else
+        {
+            // The desktop visit starts its close-ups on the same rear approach.
+            _feet.Position = Streets.Car + new Vector3(3.43f, .05f, -.36f);
+            _feet.Velocity = Vector3.Zero;
+        }
         _yaw = Mathf.Pi / 2;
         _pitch = -.25f;
         _feet.ResetPhysicsInterpolation();

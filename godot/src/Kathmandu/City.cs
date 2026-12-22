@@ -301,7 +301,7 @@ public partial class City : Node3D
             _hud.QueueRedraw();
             return;
         }
-        if (key == Key.C && !Driving && !Trip.Stowed) _outsideView = !_outsideView;
+        if (key == Key.C && !Driving) _outsideView = !_outsideView;
         if (Loading && key == Key.Backspace) CancelLoading();
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
@@ -400,7 +400,8 @@ public partial class City : Node3D
             _camera.Position += Vector3.Down * (_cue.Squat + .22f * _cue.Bend)
                 + Vector3.Forward.Rotated(Vector3.Up, _yaw) * (.22f * _cue.Bend);
             _camera.Rotation = new(_pitch, _yaw, 0);
-            if (_outsideView) FollowCamera();
+            if (Trip.Stowed) _towYaw = _yaw;
+            if (_outsideView) FollowCamera(dt);
             else _traveller.External(false);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
