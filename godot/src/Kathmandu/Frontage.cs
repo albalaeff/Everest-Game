@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Everest.Core.Kathmandu;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
 
@@ -67,13 +68,30 @@ internal sealed partial class Valley
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
+        bool market = old && AsonMarket.TryDraw(_m, w, angle, at);
+        if (market) open = false;
         bool store = open && old && OpenStore(p, w, depth, angle, at);
-        bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
         if (store) slot = Stores[^1].Call("sign_slot").AsInt32();
         else if (market) slot = 37;
         else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot);
         string title = market ? "दाल र चामल" : busy ? StreetNames[slot] : "";
         Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
+        var area = CityArchitecture.At(p.X,p.Z);
+        if (!busy && (area is District.Lazimpat or District.Baluwatar or District.Bhaktapur ||
+            area == District.Residential && !open))
+        {
+            float x = w*.23f;
+            Trim(x,1.31f,.08f,1.62f,2.62f,.17f,Wood,detail: 1);
+            Trim(x,1.25f,.19f,1.39f,2.46f,.09f,banner.Darkened(.38f),detail: 1);
+            for (int i = 0; i < 3; i++)
+                Trim(x, .46f+.74f*i,.255f,1.12f,.58f,.064f,banner.Darkened(.5f));
+            Trim(x-.51f,1.19f,.32f,.074f,.35f,.078f,Gold);
+            Trim(-x,1.52f,.08f,w*.34f,1.55f,.15f,Wood,detail: 1);
+            Trim(-x,1.52f,.175f,w*.32f,1.37f,.09f,Glass,Finish.Window,1);
+            for (int i = -3; i <= 3; i++) Trim(-x+i*w*.045f,1.52f,.235f,.032f,1.41f,.035f,Ink);
+            Fronts[^1] = (Fronts[^1].Wall, Fronts[^1].Normal, "", false);
+            return false;
+        }
         if (!market)
         {
             if (!store) Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
@@ -174,7 +192,6 @@ internal sealed partial class Valley
             }
             else if (old && p.Z < -210 && mount < 7)
                 Blade(at, angle, -w * .438f, 4.64f + .15f * (mount % 3), 38 + (mount + slot) % 10, 1.14f, .77f);
-            _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
             if (old && _detail.Next(2) == 0)
                 for (int j = 0; j < 3; j++)
                 {
@@ -182,20 +199,6 @@ internal sealed partial class Valley
                     _m.Drum(pot, .34f, .45f, Red, 3);
                     _m.Ball(pot + Y(.31f), new(.48f, .51f, .48f), new("486233"), 3, Finish.Leaves);
                 }
-        }
-        foreach (int s in new[] { -1, 1 })
-        {
-            float x = s * (w / 2 + .033f);
-            for (float floor = 3.1f; floor < h - .5f; floor += 3.1f)
-            {
-                for (int j = 0; j < 2; j++)
-                {
-                    float z = -(.22f + .5f * j) * depth;
-                    Trim(x, floor + 1.6f, z, .09f, 1.64f, 1.53f, Glass, Finish.Glass);
-                    Trim(x + s * .04f, floor + 1.6f, z, .07f, 1.67f, .074f, Wood);
-                    Trim(x + s * .04f, floor + .8f, z, .23f, .12f, 1.74f, White);
-                }
-            }
         }
         return store;
     }

@@ -52,6 +52,8 @@ public partial class City : Node3D
         if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
         var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
         var vp = GetViewport();
+        _previousCulling = vp.UseOcclusionCulling;
+        RenderingServer.ViewportSetUseOcclusionCulling(vp.GetViewportRid(), true);
         vp.Scaling3DScale = (float)g.Scale;
         vp.Msaa3D = g.Msaa switch { 0 => Viewport.Msaa.Disabled, 4 => Viewport.Msaa.Msaa4X, 8 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Msaa2X };
         vp.ScreenSpaceAA = g.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
@@ -95,9 +97,12 @@ public partial class City : Node3D
         }
     }
 
+    private bool _previousCulling;
+
     public override void _ExitTree()
     {
         Input.MouseMode = Input.MouseModeEnum.Visible;
+        RenderingServer.ViewportSetUseOcclusionCulling(GetViewport().GetViewportRid(), _previousCulling);
         _life?.Dispose();
     }
 

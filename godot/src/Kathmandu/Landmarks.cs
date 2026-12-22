@@ -144,57 +144,19 @@ internal sealed partial class Valley
         var shrine = Durbar + P(-20, -17);
         _m.Wall(shrine + Y(2), new(15, 4, 15)); // Keep the original plaza contact.
         DurbarShrine.Build(_root, shrine + Y(square), _m.Surface);
-        Pagoda(Durbar + P(17, -22), .8f, 3);
+        var material = DurbarShrine.Material(_m.Surface);
+        Pagoda(Durbar + P(17, -22), .8f, 3, material, guardians: true);
         var southeast = Durbar + P(16, 19);
         const float southeastScale = .66f;
-        Pagoda(southeast, southeastScale, 3);
+        Pagoda(southeast, southeastScale, 3, material);
         new DurbarScreen(_m, southeast, southeastScale).Build();
         var pagoda = Thamel + P(-13, 15);
         _m.Level(Grade.Height(pagoda));
-        Pagoda(pagoda, .41f, 1);
+        Pagoda(pagoda, .41f, 1, material);
 
         _m.Level(Grade.Height(Stupa));
         Paving(Stupa, 69, 68, new("b08d74"), Finish.Stone);
-        for (int i = 0; i < 4; i++)
-        {
-            _m.Drum(Stupa + Y(i + .5f), 42 - 3 * i, 1.03f, White, 0);
-            _m.Drum(Stupa + Y(i + .86f), 42.28f - 3 * i, .16f, new("d1c5b5"), 0);
-        }
-        _m.Wall(Stupa + Y(2), new(30, 4, 30));
-        for (int i = 0; i < 32; i++)
-        {
-            float a = i * Mathf.Tau / 32;
-            var offset = Vector3.Back.Rotated(Vector3.Up, a);
-            _m.Wall(Stupa + offset * 20 + Y(.5f), new(4.2f, 1, 1.9f), a);
-            _m.Drum(Stupa + offset * 19.72f + Y(1.46f), .53f, .91f, White);
-            if (i % 2 == 0) StringLine(Stupa + Y(30), Stupa + offset * 21 + Y(1.75f), 2.5f, true);
-        }
-        _m.Ball(Stupa + Y(4), new(30, 25, 30), White, 0);
-        _m.Box(Stupa + Y(18), new(7, 4.8f, 7), new("e6c594"), range: 0);
-        for (int i = 0; i < 4; i++)
-        {
-            float a = i * Mathf.Pi / 2;
-            Vector3 Face(float x, float y, float z) => Stupa + new Vector3(x, y, z).Rotated(Vector3.Up, a);
-            foreach (int s in new[] { -1, 1 })
-            {
-                _m.Box(Face(s * 1.55f, 18.64f, 3.53f), new(2.31f, .83f, .09f), White, a, range: 0);
-                _m.Ball(Face(s * 1.55f, 18.64f, 3.64f), new(.72f, .75f, .72f), Ink, 0);
-                _m.Beam(Face(.4f * s, 19.1f, 3.61f), Face(1.66f * s, 19.47f, 3.61f), .14f, Blue, 0);
-                _m.Beam(Face(1.66f * s, 19.47f, 3.61f), Face(2.9f * s, 19.17f, 3.61f), .15f, Blue, 0);
-            }
-            _m.Sign(Face(0, 17.81f, 3.62f), a, "१", 1.82f, Blue, 170);
-            _m.Ball(Face(0, 19.5f, 3.56f), new(.35f, .35f, .35f), Red, 0);
-        }
-        _m.Box(Stupa + Y(20.3f), new(8, .37f, 8), Red, range: 0);
-        for (int i = 0; i < 13; i++)
-        {
-            float s = 7.6f - i * .46f;
-            _m.Box(Stupa + Y(20.8f + i * .64f), new(s, .66f, s), Gold, range: 0);
-            _m.Box(Stupa + Y(21 + i * .64f), new(s + .15f, .09f, s + .15f), new("a4712e"), range: 0);
-        }
-        _m.Drum(Stupa + Y(29.6f), 3.7f, .51f, Gold, 0);
-        _m.Ball(Stupa + Y(30.65f), new(1.85f, 2.3f, 1.85f), Gold, 0);
-        _m.Drum(Stupa + Y(32), .34f, 2, Gold, 0);
+        SacredSites(material);
         // Bagmati channel, with the road decks kept above the water.
         _m.Level(Grade.Height(P(477, 80)));
         foreach (int s in new[] { -1, 1 })
@@ -207,34 +169,42 @@ internal sealed partial class Valley
         _m.Level(0);
     }
 
-    private void Pagoda(Vector3 p, float scale, int tiers)
+    private void Pagoda(Vector3 p, float scale, int tiers, ShaderMaterial material, bool gilded = false, bool guardians = false)
     {
         void Cube(float x, float y, float z, float w, float h, float d, Color color, Finish finish = Finish.Paint) =>
             _m.Box(p + new Vector3(x, y, z) * scale, new Vector3(w, h, d) * scale, color, kind: finish, range: 0);
         _m.Wall(p + Y(2 * scale), new Vector3(15, 4, 15) * scale);
+        DurbarShrine.Canopies(_root, p + Y(_m.Offset), material, scale, tiers, gilded);
+        if (guardians) DurbarShrine.Guardians(_root, p + Y(_m.Offset), material, scale);
         for (int j = 0; j < 5; j++) Cube(0, .17f + j * .34f, 0, 15 - j, .34f, 15 - j, Red, Finish.Brick);
         for (int i = 0; i < tiers; i++)
         {
-            float w = 10 - i * 1.66f, y = 1.7f + i * 4.4f;
-            Cube(0, y + 1.88f, 0, w, 3.78f, w, Red, Finish.Brick);
+            float w = 10 - i * 2.7f, y = 1.7f + i * 4.4f;
+            // Return the walls into the sloped soffit, including the steeper
+            // shoulders of the lower tiers. Close the corners under the flare.
+            bool top = i + 1 == tiers;
+            float run = top ? w / 2 + 2.04f : 3.67f;
+            float t = 2.25f / run;
+            float height = 3.27f + (top ? 2.48f : 1.94f) * t * (.66f + .34f * t);
+            Cube(0, y + height / 2, 0, w, height, w, Red, Finish.Brick);
             for (int j = 0; j < 4; j++)
             {
                 Vector3 At(float x, float dy, float z) => p + new Vector3(x, y + dy, w / 2 + z).Rotated(Vector3.Up, j * Mathf.Pi / 2) * scale;
+                _m.Box(At(0, 3.26f, 1.84f), new Vector3(w + 3.69f, .22f, .2f) * scale, Wood, j * Mathf.Pi / 2);
                 for (float x = .42f; x < w; x += 1.17f)
                 {
                     _m.Beam(At(x - w / 2, 1.87f, .11f), At(x - w / 2, 3.16f, 1.84f), .22f * scale, Wood, 1);
                     _m.Beam(At(x - w / 2, 0, .1f), At(x - w / 2, 3.14f, .1f), .19f * scale, Wood, 1);
                 }
                 _m.Box(At(0, 1.27f, .07f), new Vector3(w * .58f, 2.08f, .18f) * scale, Ink, j * Mathf.Pi / 2);
-            }
-            Cube(0, y + 3.1f, 0, w + 4.4f, .22f, w + 4.4f, Wood);
-            Cube(0, y + 3.25f, 0, w + 4.53f, .13f, w + 4.53f, Gold);
-            for (int j = 0; j < 12; j++)
-            {
-                float side = w + 4.4f - j * .55f;
-                Cube(0, y + 3.36f + j * .094f, 0, side, .115f, side, new("714035"));
+                if (gilded && i == 0)
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        _m.Box(At(k * .66f, 1.15f, .23f), new Vector3(1.27f, 2.24f, .11f) * scale,
+                            new("b8b2a7"), j * Mathf.Pi / 2);
+                        _m.Ball(At(k * .18f, 1.1f, .32f), Vector3.One * (.15f * scale), Gold, 2);
+                    }
             }
         }
-        _m.Ball(p + Y(scale * (1.9f + tiers * 4.4f)), new Vector3(1, 2.2f, 1) * scale, Gold);
     }
 }

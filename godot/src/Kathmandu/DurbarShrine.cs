@@ -7,7 +7,7 @@ namespace Everest.Kathmandu;
 /// <summary>Original Jagannath-inspired exterior on the northwest Durbar plinth.
 /// One side and its right corner are instanced around the centre. All dimensions
 /// are artistic approximations inside the existing 15 m square. No physics here.</summary>
-internal sealed class DurbarShrine
+internal sealed partial class DurbarShrine
 {
     // Proportion and craft references only. No photographic data is embedded.
     // https://ntb.gov.np/kathmandu-durbar-square
@@ -32,12 +32,18 @@ internal sealed class DurbarShrine
         art._body.Turn(new(0, 10.91f, 0), Gilt, 1, true,
             (.49f, 0), (.51f, .09f), (.39f, .14f), (.19f, .62f), (.24f, .7f),
             (.15f, .79f), (.21f, .9f), (.16f, 1.04f), (.09f, 1.1f), (.12f, 1.2f), (.01f, 1.52f));
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/durbar_shrine.gdshader") };
-        foreach (var name in new[] { "brick", "plaster", "grain" })
-            material.SetShaderParameter(name, street.GetShaderParameter(name));
+        var material = Material(street);
         art._body.Place(root, centre, material, "DurbarShrine", 0);
         art._trim.Place(root, centre, material, "DurbarJoinery", 62);
         art._fine.Place(root, centre, material, "DurbarRelief", 33);
+    }
+
+    internal static ShaderMaterial Material(ShaderMaterial street)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/durbar_shrine.gdshader") };
+        foreach (var name in new[] { "brick", "plaster", "grain" })
+            material.SetShaderParameter(name, street.GetShaderParameter(name));
+        return material;
     }
 
     private sealed class Batch
@@ -47,7 +53,7 @@ internal sealed class DurbarShrine
         private readonly List<Color> _paint = [];
         private readonly List<int> _indices = [];
 
-        public void Place(Node3D root, Vector3 centre, ShaderMaterial material, string name, float range)
+        public void Place(Node3D root, Vector3 centre, ShaderMaterial material, string name, float range, float scale = 1)
         {
             using var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
@@ -63,7 +69,7 @@ internal sealed class DurbarShrine
                 batch.SetInstanceTransform(i, new(new Basis(Vector3.Up, i * Mathf.Pi / 2), Vector3.Zero));
             root.AddChild(new MultiMeshInstance3D
             {
-                Name = name, Position = centre, Multimesh = batch, MaterialOverride = material,
+                Name = name, Position = centre, Scale = Vector3.One * scale, Multimesh = batch, MaterialOverride = material,
                 VisibilityRangeEnd = range, VisibilityRangeEndMargin = range > 0 ? 3 : 0,
                 CastShadow = range == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
             });
@@ -88,7 +94,7 @@ internal sealed class DurbarShrine
             }
             Put(a, 0, 0); Put(b, w, 0); Put(c, w, h); Put(d, 0, h);
             _indices.Add(k); _indices.Add(k + 2); _indices.Add(k + 1);
-            _indices.Add(k); _indices.Add(k + 3); _indices.Add(k + 2);
+            if (c != d) { _indices.Add(k); _indices.Add(k + 3); _indices.Add(k + 2); }
         }
 
         public void Box(Vector3 p, float w, float h, float d, Color paint, Surface finish = Surface.Timber) =>
@@ -311,7 +317,7 @@ internal sealed class DurbarShrine
     // A flared hip, including the soffit, projecting ridge, rafters and folded
     // cloth below the lip. The small corner shrine uses the same construction
     // with shorter tile runs and its own four faces.
-    private void Roof(Vector3 origin, float outer, float inner, float rise, bool small)
+    private void Roof(Vector3 origin, float outer, float inner, float rise, bool small, bool gilded = false)
     {
         float scale = small ? .37f : 1;
         int courses = small ? 3 : 15, spans = small ? 4 : 12;
@@ -330,7 +336,9 @@ internal sealed class DurbarShrine
                 for (int j = 0; j < courses; j++)
                 {
                     float lo = j / (float)courses, hi = (j + 1f) / courses;
-                    _body.Face(At(lo, a), At(lo, b), At(hi, b), At(hi, a), Clay, Surface.Tile);
+                    _body.Face(At(lo, a), At(lo, b), At(hi, b), At(hi, a),
+                        gilded ? Gilt : Clay, gilded ? Surface.Brass : Surface.Tile);
+                    if (gilded) _trim.Beam(At(lo, a, .015f), At(hi, a, .015f), .047f, .06f, Bronze, Surface.Brass);
                     float thickness = -.148f * scale;
                     _body.Face(At(lo, b, thickness), At(lo, a, thickness), At(hi, a, thickness), At(hi, b, thickness), Dark);
                 }
@@ -345,7 +353,7 @@ internal sealed class DurbarShrine
             }
             for (int j = 0; j < courses; j++)
                 _body.Beam(At(j / (float)courses, 1, .034f * scale), At((j + 1f) / courses, 1, .034f * scale),
-                    .19f * scale, .132f * scale, Clay.Lightened(.11f), Surface.Tile);
+                    .19f * scale, .132f * scale, gilded ? Bronze : Clay.Lightened(.11f), gilded ? Surface.Brass : Surface.Tile);
             var corner = At(0, 1);
             _body.Beam(corner, corner + basis * new Vector3(.136f, .21f, .136f) * scale, .126f * scale, .14f * scale, Bronze, Surface.Brass);
             int folds = small ? 10 : 86;

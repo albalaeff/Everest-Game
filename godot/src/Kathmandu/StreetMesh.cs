@@ -4,7 +4,7 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street, Soil, Lettering }
+internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street, Soil, Lettering, Window, Joinery }
 
 /// <summary>Batch static detail by block and range. Each block uses one material, including
 /// the masonry, shutters, glazing and metal fittings. Collision is separate from trim.</summary>
@@ -37,6 +37,7 @@ internal sealed class StreetMesh
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("grain", ImageTexture.CreateFromImage(noise));
         _surface.SetShaderParameter("signs", GD.Load<Texture2D>("res://textures/kt_signs.svg"));
+        _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
         _surface.SetShaderParameter("shutter", GD.Load<Texture2D>("res://textures/kt_shutter.jpg"));
@@ -61,6 +62,32 @@ internal sealed class StreetMesh
         if (solid) Wall(p, size, yaw);
     }
 
+    internal void Trim(Vector3 centre, Vector3 size, float yaw, Color tint, int strip, int range = 2) =>
+        Add(_box, centre, size, tint, new Basis(Vector3.Up, yaw), Finish.Joinery, range, strip);
+
+    private readonly List<Vector3> _occlusion = [];
+    private readonly List<int> _indices = [];
+
+    // A conservative closed hull inside the permanent shell. Leave shop rooms,
+    // rooftop terraces and overhanging balconies out of the depth buffer.
+    internal void Occlude(Vector3 p, Vector3 size, float yaw)
+    {
+        int start = _occlusion.Count;
+        var half = size * .5f - Vector3.One * .12f;
+        for (int i = 0; i < 8; ++i)
+        {
+            var v = new Vector3((i & 1) == 0 ? -half.X : half.X, (i & 2) == 0 ? -half.Y : half.Y,
+                (i & 4) == 0 ? -half.Z : half.Z);
+            _occlusion.Add(p + Vector3.Up * Offset + v.Rotated(Vector3.Up, yaw));
+        }
+        void Face(int a, int b, int c, int d)
+        {
+            _indices.AddRange([start+a, start+b, start+c, start+a, start+c, start+d]);
+        }
+        Face(0,1,3,2); Face(4,6,7,5); Face(0,2,6,4);
+        Face(1,5,7,3); Face(0,4,5,1); Face(2,3,7,6);
+    }
+
     public void Wall(Vector3 p, Vector3 size, float yaw = 0, bool floor = false)
     {
         var key = floor ? (-100, -100) : ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72));
@@ -76,6 +103,30 @@ internal sealed class StreetMesh
             Shape = new BoxShape3D { Size = size }
         });
     }
+
+    private readonly ArrayMesh _gable = GableMesh();
+    private static ArrayMesh GableMesh()
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (float side in new[] { -.5f, .5f })
+        {
+            tool.SetNormal(Vector3.Right * Math.Sign(side));
+            tool.AddVertex(new(side,0,-.5f));
+            tool.AddVertex(new(side,1,0));
+            tool.AddVertex(new(side,0,.5f));
+        }
+        return tool.Commit();
+    }
+
+    internal void Gable(Vector3 centre, Vector3 size, float yaw, Color c, bool brick) =>
+        Add(_gable,centre,size,c,new Basis(Vector3.Up,yaw),brick ? Finish.Brick : Finish.Stucco,0);
+    internal void Pitch(Vector3 p, Vector3 size, Basis basis, Color c, Finish finish) =>
+        Add(_box,p,size,c,basis,finish,0);
+    internal void Pipe(Vector3 p, float length, float diameter, Basis basis, Color c) =>
+        Add(_drum,p,new(diameter,length,diameter),c,basis,Finish.Paint,1);
+    internal void Dish(Vector3 p, Basis basis) =>
+        Add(_sphere,p,new(1.01f,1.01f,.19f),White,basis,Finish.Paint,1);
 
     public void Ball(Vector3 p, Vector3 size, Color color, int range = 1, Finish kind = Finish.Paint) =>
         Add(_sphere, p, size, color, Basis.Identity, kind, range);
@@ -140,5 +191,11 @@ internal sealed class StreetMesh
             });
         }
         _blocks.Clear();
+        if (_indices.Count == 0) return;
+        var hulls = new ArrayOccluder3D();
+        hulls.SetArrays(_occlusion.ToArray(), _indices.ToArray());
+        _root.AddChild(new OccluderInstance3D { Name = "BuildingSolids", Occluder = hulls });
+        _indices.Clear();
+        _occlusion.Clear();
     }
 }

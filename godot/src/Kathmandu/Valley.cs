@@ -16,8 +16,6 @@ internal sealed partial class Valley
     private readonly Node3D _root;
     private readonly Random _random = new(8848);
     private readonly List<Vector3> _plots = [];
-    private readonly Color[] _plaster = [new("b7684b"),new("b1654d"),new("b2876f"),new("c99874"),
-        new("ead4aa"),new("e6af6b"),new("91babb"),new("c7c496"),new("c48c78"),new("e2d4ba")];
     private readonly Color[] _banners = [new("265798"), White, new("b83230"), new("228260"), Gold];
     private float R(float min, float max) => float.Lerp(min, max, _random.NextSingle());
     private static Vector3 Y(float by) => Vector3.Up * by;
@@ -60,23 +58,23 @@ internal sealed partial class Valley
         for (int i = 0; i < 3200; i++)
         {
             var p = P(R(-840, 840), R(-660, 660));
-            if (Reserved(p) || Roads.Any(r => r.Distance(p) < 31)) continue;
-            if (_random.Next(5) == 0) { Tree(p + Y(Grade.Height(p))); continue; }
+            if (Reserved(p) || Civic.Reserved(p) || SacredReserve(p) || Roads.Any(r => r.Distance(p) < 31)) continue;
             if (_plots.Exists(q => p.DistanceSquaredTo(q) < 245)) continue;
+            var district = CityArchitecture.At(p.X,p.Z);
+            if (district == District.Bhaktapur && _random.Next(3) != 0) continue;
+            if (_random.Next(5) == 0 || district == District.Swayambhu && _random.Next(3) != 0)
+            {
+                Tree(p + Y(Grade.Height(p)));
+                continue;
+            }
             _plots.Add(p);
-            p.Y = Grade.Height(p);
-            _m.Sill = p.Y;
-            float h = R(5, 22);
-            var col = _plaster[_random.Next(_plaster.Length)];
-            _m.Box(p + Y(h / 2 - 1), new(12, h + 2, 12), col, kind: Finish.Brick, range: 0, solid: true);
-            _m.Box(p + Y(h), new(12.5f, .28f, 12.5f), White);
-            for (float j = 3; j < h - 1; j += 3)
-                _m.Box(p + Y(j), new(12.08f, 1, 12.08f), Glass, kind: Finish.Glass);
-            _m.Sill = 0;
+            Infill(p, district);
         }
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
         _m.Level(0);
+        Civic.Build(_m, Grade, _plots, _root);
+        BoudhaRing();
         _m.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
         _flora = new ValleyFlora(root, Terrain, _streetRange);
@@ -87,6 +85,10 @@ internal sealed partial class Valley
     internal void Step(float dt, Vector3 camera)
     {
         Sky.Step(dt);
+        StepSacredFlags(dt, camera);
+        _m.Surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));
+        _m.Surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
+        _m.Surface.SetShaderParameter("rainfall", Day.Rain);
         _flora.Step(camera, Sky.Cloud);
         Terrain.Weather(Sky.Cloud);
         Birds.Step(dt, camera, Day.Rain, Sky.Hour);
@@ -157,7 +159,6 @@ internal sealed partial class Valley
                 var half = d * (width / 2);
                 p.Y = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
                 _m.Sill = p.Y;
-                _m.Box(p - Y(1), new(width, 2, depth), new("948576"), angle, Finish.Stone, 0, true);
                 House(p, width, depth, angle, old);
                 _m.Sill = 0;
             }
@@ -166,42 +167,37 @@ internal sealed partial class Valley
 
     private void House(Vector3 p, float w, float depth, float angle, bool old)
     {
-        int stories = _random.Next(3, old ? 6 : 8);
-        float h = stories * 3.1f;
-        var color = _plaster[_random.Next(old ? 6 : 10)];
+        // Keep the plot and stock streams aligned through the last named shop.
+        // Consume legacy draws even where a landmark approach now cuts a lane.
+        _random.Next(3, old ? 6 : 8);
+        _random.Next(old ? 6 : 10);
         var banner = _banners[_random.Next(5)];
-        Vector3 At(float x, float y, float z) => p + new Vector3(x, y, z + depth / 2).Rotated(Vector3.Up, angle);
-        bool brick = old ? _detail.Next(5) < 3 : _random.Next(3) == 0;
-        if (!brick && old) color = _plaster[_detail.Next(3, _plaster.Length)];
-        _m.Box(p + Y(h), new(w + .45f, .22f, depth + .45f), White.Darkened(.18f), angle);
-        _m.Box(p + Y(h + .73f), new(w * .55f, 1.42f, depth * .53f), color, angle);
-        _m.Drum(At(w * .29f, h + .94f, -2), 1.42f, 1.76f, Ink);
-        bool balcony = _random.Next(3) != 0;
-        var frames = old ? Wood : White;
-        for (int j = 1; j < stories; j++)
+        if (old)
         {
-            float y = 3.1f * j;
-            int windows = w > 9 ? 3 : 2;
-            for (int i = 0; i < windows; i++)
-            {
-                float x = (i + .5f) * w / windows - w / 2;
-                float size = w / windows * .63f;
-                _m.Box(At(x, y + 1.55f, .045f), new(size + .21f, 1.86f, .14f), frames, angle, range: 2);
-                _m.Box(At(x, y + 1.55f, .13f), new(size, 1.66f, .07f), Glass, angle, Finish.Glass);
-                _m.Box(At(x, y + 1.55f, .18f), new(.085f, 1.69f, .04f), frames, angle, range: 2);
-                _m.Box(At(x, y + 1.98f, .18f), new(size, .065f, .04f), frames, angle, range: 2);
-            }
-            _m.Box(At(0, y + .045f, .28f), new(w, .18f, balcony ? 1.52f : .7f), frames, angle);
-            if (!balcony) continue;
-            for (int i = 0; i < 3; i++) _m.Box(At(0, y + .48f + .31f * i, 1), new(w, .042f, .05f), Ink, angle, range: 2);
-            for (float x = .12f; x < w; x += 1.2f) _m.Box(At(x - w / 2, y + .61f, 1), new(.05f, 1, .05f), Ink, angle, range: 2);
+            if (_detail.Next(5) >= 3) _detail.Next(3, 10);
         }
+        else _random.Next(3);
+        _random.Next(3);
         bool signed = old || _random.Next(4) == 0;
         int slot = signed ? _random.Next(StreetNames.Length) : -1;
-        bool store = Frontage(p, w, depth, h, angle, old, balcony, banner, slot, At);
-        float start = store ? 2.98f : 0;
-        _m.Box(p + Y((h + start) / 2), new(w, h - start, depth), color, angle,
-            brick ? Finish.Brick : Finish.Stucco, 0, true);
+        var flat = p with { Y = 0 };
+        var district = CityArchitecture.At(p.X, p.Z);
+        var plan = CityArchitecture.Plan(district, Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z), w);
+        if (SacredReserve(flat) || Civic.Reserved(flat)) return;
+        // Narrow breaks expose the surviving party walls. Never remove an old-town shop.
+        if (!old && !signed && (district == District.Bhaktapur && plan.Detail%2 == 0 ||
+            plan.Detail%29 == 0)) return;
+
+        float garden = plan.Style == Facade.Villa ? 1.65f : district == District.Bhaktapur ? 1f : 0;
+        var normal = Vector3.Back.Rotated(Vector3.Up, angle);
+        var front = p + normal * (depth*.5f - garden);
+        p -= normal * (garden*.5f);
+        depth -= garden;
+        _m.Box(p - Y(1), new(w,2,depth), new("948576"), angle, Finish.Stone, 0, true);
+        var kit = new HouseKit(_m, plan, front, w, depth, angle);
+        bool store = Frontage(p, w, depth, kit.Height, angle, old, kit.Balcony, banner, slot, kit.At);
+        kit.Build(store, true);
+        _built.Add(plan);
     }
 
     private void StringLine(Vector3 a, Vector3 b, float sag, bool flags)
