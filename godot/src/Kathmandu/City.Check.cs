@@ -50,6 +50,12 @@ public partial class City
         }
         try
         {
+            if (OS.GetEnvironment("EVEREST_KTM_BODY") == "1")
+            {
+                await CheckBody(Frames, SaveView, Stand, Verify);
+                GetTree().Quit();
+                return;
+            }
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");

@@ -6,6 +6,9 @@ namespace Everest.Kathmandu;
 public partial class ExpeditionCar
 {
     private readonly Node3D _cabin = new() { Visible = false };
+    internal Transform3D WheelPose => _rim.Transform;
+    internal const float GripRadius = .178f;
+    private const float GripThickness = .023f;
     private MeshInstance3D _shell = null!, _rim = null!, _needle = null!, _tach = null!;
     private readonly SubViewport _rear = new()
     {
@@ -18,6 +21,7 @@ public partial class ExpeditionCar
     {
         _shell.Visible = !show;
         _cabin.Visible = show;
+        if (show) TurnWheel();
         if (!show) _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
     }
 
@@ -28,10 +32,15 @@ public partial class ExpeditionCar
             _rearLens.GlobalTransform = GlobalTransform * new Transform3D(Basis.FromEuler(new(-.066f, Mathf.Pi, 0)), new(0, .82f, 2.4f));
             _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
-        _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, _steer * 9.8f);
+        TurnWheel();
         _needle.Rotation = Vector3.Back * (2.28f - Mathf.Clamp(Mathf.Abs(Speed) * .092f, 0, 4.56f));
         _tach.Rotation = Vector3.Back * (2.28f - Rpm * .00076f);
     }
+
+    // Keep both hands on their spokes, even at parking lock. This changes only
+    // the visible handwheel. The tyre angle and steering forces are independent.
+    private void TurnWheel() =>
+        _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, .65f * Mathf.Atan(_steer * 3.8f));
 
     private void BuildCabin()
     {
@@ -122,11 +131,11 @@ public partial class ExpeditionCar
         wheel.Box(0, .009f, .034f, .036f, .009f, .007f, chrome, .6f);
         wheel.Box(.026f, .009f, .034f, .036f, .009f, .007f, chrome, -.6f);
         var spokes = wheel.Done();
-        _rim = Model.Part(_cabin, spokes, new(.395f, .332f, -.424f));
+        _rim = Model.Part(_cabin, spokes, new(.395f, .373f, -.416f));
         var hoop = new TorusMesh
         {
-            InnerRadius = .155f,
-            OuterRadius = .201f,
+            InnerRadius = GripRadius - GripThickness,
+            OuterRadius = GripRadius + GripThickness,
             Rings = 48,
             RingSegments = 14,
             Material = new StandardMaterial3D { AlbedoColor = leather, Roughness = .52f }
@@ -174,7 +183,8 @@ public partial class ExpeditionCar
             Vent(m, pad, satin, side);
             m.Box(.395f + side * .126f, .327f, -.491f, .116f, .021f, .027f, top, side * .18f);
         }
-        m.Box(.395f, .317f, -.498f, .128f, .084f, .121f, top, 0, -.32f);
+        m.Box(.395f, .348f, -.489f, .128f, .084f, .145f, top, 0, -.32f);
+        m.Box(.423f, -.241f, -.448f, .543f, .046f, .53f, dark);
 
         // Blend the centre stack into the dash and retain the existing radio glass.
         pad.Sweep(top, -28,
