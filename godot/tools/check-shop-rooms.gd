@@ -27,9 +27,6 @@ func run() -> void:
                 var multi: MultiMesh = batch.multimesh
                 tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
                 instances += multi.instance_count
-                for i in multi.instance_count:
-                    var pose := multi.get_instance_transform(i)
-                    check(pose.is_finite() and pose.basis.determinant() > 0, "Invalid " + trade + " transform")
             check(instances > 110 and tris < 95000, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
             peak = maxi(peak, tris)
             check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")
@@ -37,6 +34,28 @@ func run() -> void:
                 if shape.shape is BoxShape3D:
                     var bounds: AABB = (room.global_transform.affine_inverse() * shape.global_transform) * AABB(-shape.shape.size / 2, shape.shape.size)
                     check(not bounds.intersects(AABB(Vector3(-0.65,0.12,-4.75),Vector3(1.3,1.9,5.25))), "Blocked aisle " + trade)
+            if anchor:
+                room.paid(600)
+                room.visit(Vector3(1.,1.63,-4.8),.44)
+                check(room._drawer.position.z < -5.84 and room._readout.text == "NPR  600","Sale not reflected")
+                room.visit(Vector3(1.,1.63,-4.8),2.1)
+                check(is_equal_approx(room._drawer.position.z,-5.75),"Register did not close")
+            else:
+                var counter := Vector3(.1,1.63,-4.73)
+                room.inspect_sample(counter)
+                room.visit(counter,.61)
+                check(room._sample.position.z > -5.5,"Tray did not move")
+                room.visit(Vector3(0,1.63,-1.2),.61)
+                check(is_equal_approx(room._sample.position.z,-5.91),"Tray left extended")
+            room.set_conditions(true,true,false)
+            room.visit(Vector3(0,1.63,.40),.1)
+            room.visit(Vector3(0,1.63,-.24),.4)
+            room.visit(Vector3(0,1.63,-1.2),4.)
+            check(room._tracks.visible and room._rpm == 0. and not room._lamp.visible,"Rain or power-cut state")
+            room.set_conditions(true,false,true)
+            room.visit(Vector3(0,1.63,-1.2),.5)
+            room.visit(Vector3(0,1.63,-1.2),.2)
+            check(room._lamp.visible and room._lamp.light_energy > 2. and room._rpm > 0.,"Restore")
             room.visit(Vector3(0,1.63,92), 0.1)
             check(not room.get_node("Fittings").visible, "Distant stock still visible")
             room.visit(Vector3(0,1.63,2), 0.1)

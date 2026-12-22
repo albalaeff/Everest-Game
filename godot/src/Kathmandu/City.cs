@@ -166,7 +166,11 @@ public partial class City : Node3D
                     Trip = Arrival.Load(SaveFolder);
                     Say("Purchase could not be saved.");
                 }
-                else Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                else
+                {
+                    GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
+                    Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                }
                 _hud.QueueRedraw();
                 return;
         }
@@ -206,6 +210,7 @@ public partial class City : Node3D
         }
         else if (!Trip.Cleared && Player.DistanceTo(Desk) < 3.15f) Open(Page.Passport);
         else if (Shop != null) Open(Page.Checkout);
+        else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f)
         {
             Collected = true;
@@ -283,6 +288,8 @@ public partial class City : Node3D
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
+        if (!Driving && Shop == null && _valley.DisplayTray(Player) is { } display)
+            Prompt = display.Call("sample_prompt").AsString();
         _nav -= dt;
         if (_nav <= 0)
         {

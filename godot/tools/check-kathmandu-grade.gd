@@ -298,6 +298,31 @@ func drive(a: Vector3, b: Vector3):
 
 # The three expedition shops share the real player and the isolated return-visit save.
 # Stage only on the pavement, then turn, enter, buy, close and reverse out using input.
+func check_storefronts():
+    # Physical clearances are independent of pooled people and visual streaming.
+    var route := PhysicsShapeQueryParameters3D.new()
+    route.shape = feet.get_child(0).shape
+    route.collision_mask = 1
+    var names := {}
+    var n := 0
+    for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
+        var trade: String = room.store_name()
+        names[trade] = true
+        var here: Vector3 = room.to_global(Vector3(0,.965,.35))
+        var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
+        for reverse in [false,true]:
+            route.transform = Transform3D(Basis.IDENTITY, back if reverse else here)
+            route.motion = here-back if reverse else back-here
+            if space.cast_motion(route)[0] < .999:
+                fail("Obstructed " + trade + " aisle",here)
+        var at: Vector3 = room.to_global(Vector3(0,0,-2.5))
+        if absf(floor_at(at)-at.y) > .016:
+            fail("Missing shop floor " + trade,at)
+        n += 1
+    print("KTM SHOP rooms=", n, " trades=", names.size())
+    if names.size() != 16:
+        fail("Missing shop family",GATE)
+
 func shop_walk(index: int, expected_receipt: String):
     var room := current_scene.get_node_or_null("ShopRoom%d" % index) as Node3D
     var camera := root.get_camera_3d()
@@ -357,7 +382,11 @@ func shop_leg(room: Node3D, code: Key, target: float) -> bool:
     for i in 170:
         await physics_frame
         var p := room.to_local(feet.position)
-        if not feet.is_on_floor() or absf(p.y) > 0.025:
+        # The 60 mm kerb bevel continues right up to some thresholds.
+        # Compare soles with the actual collision triangle throughout the crossing.
+        var gap := absf(feet.position.y-floor_at(feet.position))
+        if not feet.is_on_floor() or gap > 0.025:
+            print("KTM SHOP contact ",p," gap=",gap," grounded=",feet.is_on_floor())
             break
         if (code == KEY_W and p.z <= target) or (code == KEY_S and p.z >= target):
             reached = true
@@ -389,6 +418,7 @@ func check():
     if not current_scene.call("CheckStreetSupport"):
         fail("Citywide kerb and road support", GATE)
     check_kerbs()
+    check_storefronts()
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     await walk()

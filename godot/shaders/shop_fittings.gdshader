@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 
 // Keep colours in the same authored sRGB space as StreetMesh. Material identity and
 // dimensions travel per instance so all finishes can share a draw for each shape.
+instance uniform float supply = 1.;
 varying flat float finish;
 varying vec3 local;
 varying vec2 panel;
@@ -55,7 +56,7 @@ void fragment() {
     } else if (finish == 7.) {
         rough = .23;
     } else if (finish == 8.) {
-        EMISSION = c * 1.75;
+        EMISSION = c * 1.75 * supply;
         rough = .36;
     } else if (finish == 9.) {
         // Glazed quarry tiles. Darken under toe kicks and vary the traffic polish.

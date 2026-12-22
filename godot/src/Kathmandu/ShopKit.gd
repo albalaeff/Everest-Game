@@ -48,7 +48,7 @@ func rod(a: Vector3, b: Vector3, diameter: float, colour: String, finish := "pai
     var q := Quaternion(Vector3.UP, direction.normalized())
     _piece(2, (a+b)*.5, Vector3(diameter,direction.length(),diameter), colour, finish, Basis(q))
 
-func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0) -> void:
+func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0) -> Label3D:
     var text := Label3D.new()
     text.transform = _frame * Transform3D(Basis(Vector3.UP,yaw),p)
     text.text = caption
@@ -63,6 +63,7 @@ func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0)
     text.visibility_range_end = minf(_limit, 26.)
     text.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _parent.add_child(text)
+    return text
 
 func flush() -> void:
     for index in _items.size():

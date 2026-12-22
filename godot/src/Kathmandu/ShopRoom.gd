@@ -39,6 +39,21 @@ var _lamp := OmniLight3D.new()
 var _display: Array[Vector3] = []
 var _loaded := false
 var _inside := false
+var _shown := Node3D.new()
+var _drawer := Node3D.new()
+var _readout: Label3D
+var _receipt := 0.
+var _sample: Node3D
+var _offered := false
+var _slide := 0.
+var _rpm := 0.
+var _night := false
+var _rain := false
+var _power := true
+var _supply := 1.
+var _steam: CPUParticles3D
+var _tracks := Node3D.new()
+var _wet := 0.
 var _bell := AudioStreamPlayer3D.new()
 static var _chime: AudioStreamWAV
 static var _glass: StandardMaterial3D
@@ -50,6 +65,12 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     _anchor = anchor
     _colour = TRADES[trade][3]
     _fittings.name = "Fittings"
+    _drawer.name = "CashDrawer"
+    _shown.name = "Stock"
+    _fittings.add_child(_shown)
+    _fittings.add_child(_drawer)
+    if not anchor:
+        _make_sample()
     _fittings.visible = false
     _solid.collision_layer = 1
     _solid.collision_mask = 0
@@ -62,6 +83,9 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     _walls(base)
     _fixtures(base)
     _lighting(base)
+    if trade in ["momo","tea"]:
+        _make_steam()
+    _make_tracks()
     base.flush()
     if anchor:
         _dress()
@@ -160,7 +184,7 @@ func _walls(k: Kit) -> void:
     k.box(Vector3(0,.51,-7.75),Vector3(w,1.02,.08),DARK,"wood")
 
 func _fixtures(k: Kit) -> void:
-    var length := 4.94 if _anchor else _half*2-1.10
+    var length := 4.94 if _anchor else _half*2-3.20
     var center := Vector3(0,.495,TABLE_Z)
     _block(center,Vector3(length,.99,.94))
     k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
@@ -283,7 +307,7 @@ func _lighting(k: Kit) -> void:
     hub.flush()
 
 func _dress() -> void:
-    var k := Kit.new(_fittings,37.)
+    var k := Kit.new(_shown,38.)
     for side in [-1,1]:
         k.bay(Vector3(side * (_half-.52),0,-3.37), -side*PI*.5)
         for row in _rows(side):
@@ -318,14 +342,25 @@ func _till(k: Kit) -> void:
     k.box(p+Vector3.UP*.164,Vector3(.06,.172,.07),DARK,"metal")
     k.box(p+Vector3.UP*.312,Vector3(.431,.226,.061),"25282d","rubber")
     k.box(p+Vector3(0,.312,.034),Vector3(.395,.194,.013),"243c39")
-    k.label(p+Vector3(0,.312,.044),"NPR     0.00",.039,"a6e5ca")
+    _readout = k.label(p+Vector3(0,.312,.044),"NPR     0.00",.039,"a6e5ca")
+    if _anchor:
+        _drawer.position = p
+        var slide := Kit.new(_drawer,17.)
+        slide.box(Vector3(0,.044,-.19),Vector3(.41,.071,.32),STEEL,"metal")
+        slide.box(Vector3(0,.046,-.359),Vector3(.42,.083,.025),"283237","metal")
+        slide.box(Vector3(0,.052,-.38),Vector3(.123,.023,.024),BRASS,"brass")
+        for j in 3:
+            slide.box(Vector3((j-1)*.119,.081,-.248),Vector3(.094,.012,.141),
+                ["bac89b","c7a6a4","a7c6ce"][j],"paper")
+        slide.flush()
     for j in 3:
         k.box(Vector3(.69+j*.014,1.024+j*.004,-5.62),Vector3(.208,.004,.293),CREAM,"paper",Vector3(0,.08*j,0))
     for j in 8:
         k.box(Vector3(.697,1.036,-5.73+j*.026),Vector3(.152,.001,.002),"847568","paper")
     k.rod(Vector3(.88,1.03,-5.76),Vector3(.929,1.03,-5.6),.013,"18456c")
-    k.tube(Vector3(.21,1.066,-5.62),Vector3(.088,.092,.088),_colour,"ceramic")
-    k.tube(Vector3(.21,1.114,-5.62),Vector3(.076,.003,.076),"713a24")
+    if _anchor:
+        k.tube(Vector3(.21,1.066,-5.62),Vector3(.088,.092,.088),_colour,"ceramic")
+        k.tube(Vector3(.21,1.114,-5.62),Vector3(.076,.003,.076),"713a24")
     if _anchor:
         _stock.shelf(k, _trade, Vector3(-1.81,1.02,-5.65),0)
         _stock.shelf(k, _trade, Vector3(-1.11,1.02,-5.62),1)
@@ -380,11 +415,123 @@ func visit(eye: Vector3, dt: float) -> void:
     if nearby and not _loaded:
         _dress()
     _fittings.visible = nearby
-    _lamp.visible = nearby and d < 24.*24.
+    if not _anchor and _loaded and d > 55.*55.:
+        for item in _shown.get_children():
+            _shown.remove_child(item)
+            item.queue_free()
+        _loaded = false
+        _readout = null
+    _lamp.visible = nearby and d < 24.*24. and _supply > .01
+    if _steam:
+        _steam.emitting = nearby and d < 14.*14. and _power
+    if not _anchor and _offered and not can_inspect(eye):
+        _offered = false
     if nearby:
-        _fan.rotate_y(dt*(3.25+_layout*.51))
+        _operate(dt)
+    elif _receipt > 0:
+        _receipt = 0
+        _drawer.position.z = -5.75
     var entered := eye.z < -.19 and eye.z > -7.87 and absf(eye.x) < _half and eye.y < 2.98
     if entered and not _inside and eye.z > -.61 and absf(eye.x) < 1.4:
         _ring()
+        if _rain:
+            _wet = 28.
+            _tracks.visible = true
     if entered or eye.z > .18 or not nearby:
         _inside = entered
+
+# Only confirmed saves drive the till. The expedition inventory remains the single owner.
+func paid(amount: int) -> void:
+    if _anchor and _readout:
+        _readout.text = "NPR  %d" % amount
+        _receipt = 2.4
+
+func set_conditions(night: bool, raining: bool, power: bool) -> void:
+    _night = night
+    _rain = raining
+    _power = power
+
+# A physical sliding tray keeps the sample supported, even when the visitor walks away.
+# Inspecting it never adds goods to the expedition manifest.
+func _make_sample() -> void:
+    _sample = Node3D.new()
+    _fittings.add_child(_sample)
+    _sample.position = Vector3(.126,1.02,-5.91)
+    var kit := Kit.new(_sample,19.)
+    kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
+    kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
+    _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    kit.flush()
+
+func can_inspect(eye: Vector3) -> bool:
+    return not _anchor and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
+
+func sample_prompt() -> String:
+    return "E   Return the tray" if _offered else "E   Inspect the sample"
+
+func inspect_sample(eye: Vector3) -> void:
+    if can_inspect(eye):
+        _offered = not _offered
+
+func _operate(dt: float) -> void:
+    if not _anchor:
+        _slide = move_toward(_slide,1. if _offered else 0.,dt*1.77)
+        _sample.position.z = -5.91+.441*smoothstep(0.,1.,_slide)
+    if _receipt > 0.:
+        _receipt = maxf(0.,_receipt-dt)
+        var travel := smoothstep(0.,.49,_receipt)*(1.-smoothstep(2.07,2.4,_receipt))
+        _drawer.position.z = -5.75-.125*travel
+    _rpm = move_toward(_rpm,3.25+_layout*.51 if _power else 0.,dt*1.35)
+    _fan.rotate_y(dt*_rpm)
+    var supply := move_toward(_supply,1. if _power else 0.,dt*3.1)
+    if not is_equal_approx(_supply, supply):
+        _supply = supply
+        for mesh in get_children():
+            if mesh is MultiMeshInstance3D:
+                mesh.set_instance_shader_parameter("supply",supply)
+    _lamp.light_energy = (2.18 if _night else 1.96)*_supply
+    if _wet > 0.:
+        _wet = maxf(_wet-dt,0.)
+        _tracks.visible = _wet > 0.
+
+func _make_tracks() -> void:
+    add_child(_tracks)
+    _tracks.visible = false
+    var kit := Kit.new(_tracks,12.)
+    for i in 4:
+        var foot := Vector3((i%2-.5)*.24,.009,-1.15-i*.48)
+        kit.oval(foot,Vector3(.106,.003,.15),"645446","ceramic")
+        kit.oval(foot+Vector3.BACK*.13,Vector3(.088,.003,.083),"645446","ceramic")
+    kit.flush()
+
+func _make_steam() -> void:
+    _steam = CPUParticles3D.new()
+    var card := QuadMesh.new()
+    card.size = Vector2(.175,.22)
+    var fog := StandardMaterial3D.new()
+    fog.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    fog.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+    fog.vertex_color_use_as_albedo = true
+    var texture := GradientTexture2D.new()
+    texture.fill = GradientTexture2D.FILL_RADIAL
+    texture.fill_from = Vector2(.5,.5)
+    texture.fill_to = Vector2(1.,.5)
+    texture.gradient = Gradient.new()
+    texture.gradient.colors = PackedColorArray([Color(1,1,1,.20),Color(1,1,1,0)])
+    fog.albedo_texture = texture
+    card.material = fog
+    _steam.mesh = card
+    _steam.position = _display[0]+(Vector3(-.25,.408,0) if _trade=="momo" else Vector3(-.13,.345,.095))
+    _steam.emitting = false
+    _steam.amount = 12
+    _steam.lifetime = 1.72
+    _steam.direction = Vector3.UP
+    _steam.spread = 11.
+    _steam.initial_velocity_min = .16
+    _steam.initial_velocity_max = .24
+    _steam.gravity = Vector3(.052,.031,0)
+    _steam.color_ramp = Gradient.new()
+    _steam.color_ramp.offsets = PackedFloat32Array([0.,.18,1.])
+    _steam.color_ramp.colors = PackedColorArray([Color(1,1,1,0),Color.WHITE,Color(1,1,1,0)])
+    _steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _fittings.add_child(_steam)

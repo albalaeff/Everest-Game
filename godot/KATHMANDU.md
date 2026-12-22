@@ -40,7 +40,13 @@ The city saves passport clearance and receipts in `user://saves/kathmandu.txt`. 
 
 The road graph covers 63 links and about 12.1 km in game space. The seven destinations also include Boudha Stupa, Durbar Square, Ratna Park and Tribhuvan Airport. It is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
-The 649 people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+The people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+
+## Exploring the shops
+
+Look through the windows and walk straight in. At the three expedition stores, **E** still opens the sale list. A saved purchase updates the register. In the other open shops, walk to the middle of the counter and press **E** to slide out a sample tray. Press **E** again or step back to return it. Samples are for inspection only. They never affect the expedition budget or pack.
+
+The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. Night, rain and power loss are test states for the room kit. This preview has no citywide weather or utility clock.
 
 ## Following the terrain
 
@@ -67,6 +73,8 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 ## Development checks
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
+
+The standalone tests `godot --headless --path . --script tools/check-shop-rooms.gd` and `godot --headless --path . --script tools/check-shop-street.gd` exercise all 48 trade and layout combinations and a synthetic street of 24 shops respectively. The second check reports visibility and stock counts. It does not measure rendered frame rate. See [the production guide](../docs/kathmandu-shops.md) for the art and playtest targets.
 
 The hosted Linux grade check uses a fresh save directory. From godot/ after import and build, run `XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium`. It checks the pavement mesh, clearance under the surface, kerbs, walking, parking and a drive in each direction on the airport grade.
 

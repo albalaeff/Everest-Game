@@ -51,10 +51,9 @@ internal sealed partial class Valley
             // Sample the original display colours in the same order even in a real room.
             if (store)
             {
-                if (stock <= 1)
-                    for (int i = 0; i < 9; i++) { _detail.NextSingle(); _detail.Next(_cloth.Length); }
-                else
-                    for (int i = 0; i < 15; i++) { _detail.NextSingle(); _detail.Next(_cloth.Length); }
+                int samples = stock <= 1 ? 9 : 15;
+                for (int i = 0; i < samples; i++) { _detail.NextSingle(); _detail.Next(_cloth.Length); }
+                for (int j = 0; j < 6; j++) _detail.Next(_cloth.Length);
             }
             else
             {

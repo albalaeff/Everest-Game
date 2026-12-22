@@ -55,6 +55,16 @@ internal sealed partial class Valley
         return true;
     }
 
+    internal Node3D? DisplayTray(Vector3 player)
+    {
+        foreach (var room in Stores)
+        {
+            if (room.Position.DistanceSquaredTo(player) > 40) continue;
+            if (room.Call("can_inspect", room.ToLocal(player)).AsBool()) return room;
+        }
+        return null;
+    }
+
     internal bool VisitStores(Vector3 eye, float dt)
     {
         bool indoors = false;
@@ -63,8 +73,7 @@ internal sealed partial class Valley
             if (room.Position.DistanceSquaredTo(eye) > 110 * 110 && !room.Visible) continue;
             var here = room.ToLocal(eye);
             room.Visible = here.LengthSquared() < 105 * 105;
-            if (here.LengthSquared() < 48 * 48 || room.GetNode<Node3D>("Fittings").Visible)
-                room.Call("visit", here, dt);
+            room.Call("visit", here, dt);
             if (here.Z is < -.1f and > -7.86f && here.Y is > 0 and < 2.9f &&
                 Math.Abs(here.X) < room.Call("half_width").AsSingle()) indoors = true;
         }
