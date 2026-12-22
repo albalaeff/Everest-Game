@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core;
+using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
@@ -24,6 +25,7 @@ internal sealed partial class Valley
     private static Vector3 Y(float by) => Vector3.Up * by;
     internal readonly List<(Vector3 A, Vector3 B)> Walks = [];
     private readonly List<Vector3> _trees = [];
+    internal CityDay Day { get; } = new();
     internal ValleySky Sky { get; }
     internal ValleyTerrain Terrain { get; }
     private readonly ValleyFlora _flora;
@@ -36,7 +38,7 @@ internal sealed partial class Valley
         _root = root;
         _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
         _m = new(root, _streetRange);
-        Sky = new ValleySky(root, graphics);
+        Sky = new ValleySky(root, graphics, Day);
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         // The original DEM mesh drew one tint from the city RNG per sample.
         // Preserve its exact stream so existing plots, houses and trees stay put.
@@ -88,7 +90,7 @@ internal sealed partial class Valley
         Sky.Step(dt);
         _flora.Step(camera, Sky.Cloud);
         Terrain.Weather(Sky.Cloud);
-        Birds.Step(dt, camera, Sky.Monsoon, Sky.Hour);
+        Birds.Step(dt, camera, Day.Rain, Sky.Hour);
     }
 
     private void Boundary(Vector3 p, Vector3 size)

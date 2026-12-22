@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Everest.Core;
+using Everest.Core.Kathmandu;
 using Everest.Core.Climbers;
 using Everest.Core.Sky;
 using Everest.World;
@@ -18,16 +19,17 @@ internal sealed class ValleySky
     private readonly Godot.Environment _air;
     private readonly DirectionalLight3D _sun;
     private readonly MeshInstance3D _peaks, _pool;
-    private DateOnly _date = new(2026, 1, 3);
-    private double _clock = 8;
-    private float _elapsed, _wind, _cover;
-    internal float Cloud => Mathf.SmoothStep(0, 1, _cover);
+    private static readonly DateOnly Winter = new(2026, 1, 3);
+    private readonly CityDay _day;
+    private float _elapsed, _wind;
 
-    internal float Hour => (float)_clock;
-    internal bool Monsoon { get; private set; }
+    // Local showers thin the view. A full monsoon closes the entire horizon.
+    internal float Cloud => Math.Max(_day.MonsoonCloud, _day.Rain * .52f);
+    internal float Hour => (float)_day.LocalHour;
 
-    internal ValleySky(Node3D root, Graphics graphics)
+    internal ValleySky(Node3D root, Graphics graphics, CityDay day)
     {
+        _day = day;
         // The cloud deck and high cirrus use the same noise channels as Everest's weather.
         var noise = new CloudNoise(256, 738);
         using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, noise.Rgba8());
@@ -84,28 +86,13 @@ internal sealed class ValleySky
 
     internal void Step(float dt)
     {
-        // One day in 48 minutes of unpaused play. Advance cloud drift smoothly between
-        // light updates without forcing the sky's reflection cubemap to rebuild each frame.
-        _clock += dt / 120.0;
-        if (_clock >= 24) { _clock %= 24; _date = _date.AddDays(1); }
+        // Physics advances the shared city clock. Drift smoothly between light
+        // updates without forcing the reflection cubemap to rebuild each frame.
         _wind = (_wind + dt * .0014f) % 1;
         RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(550, 4700, _wind, 0));
         RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _wind, 0));
-        _cover = Mathf.MoveToward(_cover, Monsoon ? 1 : 0, dt / 7);
         _elapsed += dt;
         if (_elapsed >= .125f) Apply();
-    }
-
-    internal void ToggleMonsoon()
-    {
-        Monsoon = !Monsoon;
-        Apply();
-    }
-
-    internal void SetHour(float hour)
-    {
-        _clock = Mathf.PosMod(hour, 24f);
-        Apply();
     }
 
     private SkyView LocalSky()
@@ -113,8 +100,9 @@ internal sealed class ValleySky
         // NightSky's observer faces along the Khumbu glacier. Transform its ephemerides
         // through the equator of date to the basin's east, up and south axes. Retain the
         // small lunar parallax correction computed at Base Camp.
-        var sky = NightSky.At(_date, _clock);
-        double sidereal = Earth.SiderealTime(SkyClock.JulianDay(_date, _clock));
+        var date = Winter.AddDays(_day.Day);
+        var sky = NightSky.At(date, _day.LocalHour);
+        double sidereal = Earth.SiderealTime(SkyClock.JulianDay(date, _day.LocalHour));
         var old = Earth.Overhead(sidereal + NightSky.Longitude, NightSky.Latitude);
         var here = Earth.Overhead(sidereal + 85.33, 27.71);
         var city = new Turn(new V3(1, 0, 0), new V3(0, 0, 1), new V3(0, -1, 0));
@@ -129,7 +117,7 @@ internal sealed class ValleySky
         _elapsed = 0;
         var view = LocalSky();
         float altitude = (float)SkyCompass.Height(view.Sun);
-        float day = Mathf.SmoothStep(-8, 8, altitude);
+        float day = Mathf.SmoothStep(-8, 4, altitude);
         float high = Mathf.SmoothStep(4, 33, altitude);
         float mist = Mathf.SmoothStep(3, 6, Hour) * (1 - Mathf.SmoothStep(8, 11, Hour));
         bool night = altitude < -4;
@@ -137,7 +125,7 @@ internal sealed class ValleySky
         var toward = new Vector3((float)source.X, (float)source.Y, (float)source.Z).Normalized();
         float moon = (float)RealLight.MoonShare(view.Moon.Magnitude, SkyCompass.Height(view.Moon.Way));
         float direct = night ? .19f * moon * Mathf.SmoothStep(4, 9, -altitude) :
-            Mathf.SmoothStep(-1, 9, altitude) * float.Lerp(1.95f, 2.45f, high);
+            Mathf.SmoothStep(-1, 4, altitude) * float.Lerp(1.95f, 2.45f, high);
         _sun.Basis = Basis.LookingAt(-toward, Math.Abs(toward.Y) > .99f ? Vector3.Forward : Vector3.Up);
         _sun.LightColor = night ? new("b8d5ff") : new Color("ffbc7b").Lerp(new("fff3db"), high);
         float cloud = Cloud;

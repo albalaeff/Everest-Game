@@ -194,21 +194,33 @@ public partial class City
             Verify(_feet.IsOnFloor() && Math.Abs(Player.Y - _valley.Grade.Height(Player)) < .12f &&
                 CityRelief.Embankment(Player.X, Player.Z) > 2.6f, "east embankment walkable");
             var sky = _valley.Sky;
+            var day = _valley.Day;
             using var weatherKey = new InputEventKey { Pressed = true, Keycode = Key.F7 };
+            using var timeKey = new InputEventKey { Pressed = true, Keycode = Key.F8 };
             Handle(weatherKey);
-            sky.Step(3.5f);
-            Verify(sky.Monsoon && sky.Cloud is > .4f and < .6f, "monsoon builds gradually");
-            sky.Step(3.5f);
-            Verify(sky.Cloud == 1, "monsoon on");
+            day.Advance(3.5f);
+            sky.Step(.2f);
+            Verify(day.Monsoon && day.MonsoonCloud is > .4f and < .6f, "monsoon builds gradually");
+            day.Advance(3.5f);
+            sky.Step(.2f);
+            Verify(sky.Cloud == 1 && day.Rain == 1, "monsoon on");
             await Capture("monsoon");
+            var drops = GetNode<MultiMeshInstance3D>("StreetRain").Multimesh;
+            Verify(drops.VisibleInstanceCount > 0 && !GetNode<Node3D>("Himalaya").Visible, "rain and cloud agree");
             Handle(weatherKey);
-            sky.Step(7);
-            Verify(!sky.Monsoon && sky.Cloud == 0, "monsoon off");
-            sky.SetHour(23.999f);
-            sky.Step(1);
-            Verify(sky.Hour < 1, "midnight rollover");
+            day.Advance(7);
+            float previousHour = sky.Hour;
+            Handle(timeKey);
+            sky.Step(.2f);
+            Verify(Math.Abs(sky.Hour - previousHour - 3) < .001f && !day.Rush, "street and sky clock");
+            Verify(!day.Monsoon && sky.Cloud == 0, "monsoon off");
+            int date = day.Day;
+            day.Advance((float)((24 - day.LocalHour) * 300 + .25));
+            sky.Step(.2f);
+            Verify(sky.Hour < 1 && day.Day == date + 1, "midnight rollover");
             await Capture("night");
-            sky.SetHour(8);
+            day.SkipHours(8);
+            sky.Step(.2f);
             var view = new Camera3D { Far = _camera.Far, Fov = 52 };
             AddChild(view);
             view.MakeCurrent();
@@ -254,7 +266,7 @@ public partial class City
         float stroke = 0, minSeparation = 20;
         for (int i = 0; i < 5400; i++)
         {
-            _valley.Birds.Step(1f / 60, anchor, false, 8);
+            _valley.Birds.Step(1f / 60, anchor, 0, 8);
             var position = duck.Position;
             minSeparation = Math.Min(minSeparation, position.DistanceTo(mate.Position));
             if (!duck.Visible || !mate.Visible || _valley.Terrain.Sample(position.X, position.Z).Bank > -1 ||

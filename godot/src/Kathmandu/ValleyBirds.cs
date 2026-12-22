@@ -65,10 +65,10 @@ internal sealed class ValleyBirds
         }
     }
 
-    internal void Step(float dt, Vector3 camera, bool monsoon, float hour)
+    internal void Step(float dt, Vector3 camera, float rain, float hour)
     {
         _time += dt;
-        _storm = Mathf.MoveToward(_storm, monsoon ? 1 : 0, dt * .16f);
+        _storm = Mathf.MoveToward(_storm, rain, dt * .16f);
         float daylight = Mathf.SmoothStep(5.8f, 6.7f, hour) * (1 - Mathf.SmoothStep(17, 18.4f, hour));
         _kites.Step(_time, camera, daylight * (1 - _storm * .88f));
         _pigeons.Step(_time, camera, daylight * (1 - _storm * .65f));

@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using Everest.Core.Kathmandu;
+using Godot;
+using static Everest.Kathmandu.Streets;
+
+namespace Everest.Kathmandu;
+
+internal sealed partial class StreetLife
+{
+    private Vector3 Ground(Vector3 point) => point with { Y = _grade.Height(point) };
+
+    private readonly CityDay _day;
+    private readonly StreetWeather _weather;
+    private readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> _fronts;
+    private readonly List<Walker> _near = [];
+    private Walker? _vendor, _guest;
+    private FruitTray? _tray;
+    private int _trades;
+    private static readonly Vector3 MarketWay = Ason.DirectionTo(Durbar);
+    private static readonly Vector3 MarketSide = MarketWay.Cross(Vector3.Up);
+    private static readonly Vector3 Stall = Ason + MarketWay * 56.64f + MarketSide * 4.42f;
+
+    // Bind to the untrimmed footway. No new bodies, road crossings or changes to the cast seed.
+    private Trade Occupation(Vector3 a, Vector3 b, int index)
+    {
+        if (Math.Abs(a.DistanceTo(Stupa) - 24) < .02f && Math.Abs(b.DistanceTo(Stupa) - 24) < .02f)
+            return Trade.Pilgrim;
+        if (a.IsEqualApprox(Ason + MarketWay * 14 + MarketSide * 4.42f) && index < 3)
+            return index switch { 0 => Trade.Buyer, 1 => Trade.Vendor, _ => Trade.Supplier };
+        if (a.DistanceSquaredTo(Airport) < 40 * 40) return Trade.Passenger;
+        if (a.DistanceSquaredTo(Durbar) < 42 * 42 || a.DistanceSquaredTo(Thamel) < 70 * 70)
+            return index % 3 == 0 ? Trade.Guide : Trade.Visitor;
+        return (_people.Count % 4) switch { 0 => Trade.Runner, 1 => Trade.Visitor, _ => Trade.Neighbour };
+    }
+
+    private void Bind(Walker p)
+    {
+        switch (p.Person.Job)
+        {
+            case Trade.Pilgrim:
+                var radial = p.A - Stupa;
+                p.Bearing = Mathf.Atan2(radial.X, radial.Z);
+                p.Body.Position = Stupa + radial.Normalized() * 24;
+                p.Body.Rotation = Vector3.Up * (p.Bearing + Mathf.Pi / 2);
+                p.Place = "the stupa";
+                break;
+            case Trade.Vendor:
+                _vendor = p;
+                _tray = new FruitTray(_root, Ground(Stall + MarketSide * .74f + MarketWay * .58f), -MarketSide);
+                _tray.Show(_day.Stock);
+                p.Body.Position = p.Work = Stall + MarketSide * .16f;
+                p.Facing = -MarketSide;
+                p.Place = "the market";
+                break;
+            case Trade.Supplier:
+            case Trade.Buyer:
+                int side = p.Person.Job == Trade.Buyer ? -1 : 1;
+                p.Body.Position = p.Home = Stall + MarketWay * (side * (side < 0 ? 7 : 10));
+                p.Work = Stall + MarketWay * (side * 1.18f);
+                p.Facing = -side * MarketWay;
+                p.Place = "Mira’s stall";
+                break;
+            case Trade.Passenger:
+                p.Place = p.A == p.B ? "the passport queue" : "the pickup lane";
+                break;
+            default:
+                if (p.A != p.B) Front(p);
+                break;
+        }
+    }
+
+    // Only use a real facade facing this particular piece of pavement. Aim along the
+    // safe strip, not at a shop door or through the solid display plinth.
+    private void Front(Walker p)
+    {
+        var direction = p.A.DirectionTo(p.B);
+        float length = p.A.DistanceTo(p.B);
+        float best = float.MaxValue;
+        foreach (var (wall, normal, sign, open) in _fronts)
+        {
+            if (Math.Abs(direction.Dot(normal)) > .01f) continue;
+            float along = (wall - p.A).Dot(direction);
+            if (along < .4f || along > length - .4f) continue;
+            var point = p.A + direction * along;
+            float depth = (point - wall).Dot(normal);
+            if (depth is < 1.1f or > 1.3f) continue;
+            if (open) p.Awning = point - normal * .12f;
+            float score = Math.Abs(along - length * .72f) + (open ? 0 : length);
+            if (score >= best) continue;
+            best = score;
+            p.Work = point;
+            p.Facing = -normal;
+            p.Place = sign.Length == 0 ? "the storefront" : sign;
+        }
+    }
+
+    private void Pedestrians(float dt, Vector3 viewer, Vector3 car)
+    {
+        _near.Clear();
+        float market = _day.Activity(true), regular = _day.Activity(false);
+        foreach (var p in _people)
+        {
+            float distance = viewer.DistanceSquaredTo(p.Body.Position);
+            bool active = distance < (p.Body.Visible ? 73 * 73 : 65 * 65);
+            // Change density on admission only. A visible person must never vanish at noon.
+            if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
+                active = (p.Person.Id * 37 % 100) < 100 * (p.A.X < -390 ? market : regular);
+            if (active != p.Body.Visible) Show(p, active);
+            if (active) _near.Add(p);
+        }
+        // The taxi follows its own clearance envelope, including when off camera.
+        bool watch = _curbWalker != null && _rankTaxi != null &&
+            _rankTaxi.Call("advance", dt, viewer, viewer == car, _curbWalker.Body, _curbWalker.Back).AsBool();
+        foreach (var p in _near)
+        {
+            Think(p, dt);
+            Act(p, dt, watch && p == _curbWalker);
+            if (p.Standing) p.Expression!.Breathe(_time);
+            p.Expression!.Update(_time, p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14);
+        }
+    }
+
+    private void Think(Walker p, float dt)
+    {
+        p.Chat = Math.Max(0, p.Chat - dt);
+        p.Cooldown = Math.Max(0, p.Cooldown - dt);
+        p.Think -= dt;
+        if (p.Think > 0) return;
+        p.Think = .34f + .023f * (p.Person.Id % 9);
+        if (p.Person.Plan(_day)) Start(p);
+        p.Sheltering = p.Awning != Vector3.Zero && _day.Rain > .25f;
+        if (p.Cooldown <= 0 && p.Chat <= 0 && !p.Sheltering) Meet(p);
+    }
+
+    private void Start(Walker p)
+    {
+        if (p == _guest || p == _vendor) _guest = null;
+        p.Leaving = false;
+        p.Depart = p.Wait = p.Rest = 0;
+        p.Pickup = p == _curbWalker && p.Person.Goal == Errand.Queue;
+        p.Back = false;
+        p.Target = p.Person.Goal switch
+        {
+            Errand.Home or Errand.Close => p.Home,
+            Errand.Meet or Errand.Rest or Errand.Eat => p.A.Lerp(p.B, .35f),
+            _ => p.Work
+        };
+        if (p.Person.Job == Trade.Pilgrim)
+        {
+            p.Corners = p.Person.Goal == Errand.Circuit ? 48 : 0;
+            if (p.Corners > 0) NextArc(p);
+            else p.Target = p.Body.Position;
+        }
+    }
+
+    private static void NextArc(Walker p)
+    {
+        // South -> west on the XZ plan. Keep the stupa on the walker's right.
+        p.Bearing -= Mathf.Tau / 48;
+        p.Target = Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * 24;
+    }
+
+    private static void FaceToward(Walker p, Vector3 direction, float dt)
+    {
+        if (direction.LengthSquared() < .001f) return;
+        float yaw = Mathf.Atan2(-direction.X, -direction.Z);
+        p.Body.Rotation = Vector3.Up * Mathf.LerpAngle(p.Body.Rotation.Y, yaw, Math.Min(1, dt * 6));
+    }
+
+    private static void Stand(Walker p, float dt, Vector3 look)
+    {
+        p.Speed = 0;
+        p.Body.Velocity = Vector3.Zero;
+        FaceToward(p, look, dt);
+        if (p.Standing) return;
+        p.Standing = true;
+        p.Motion!.Seek(p.Cycle + 1d / 30, true);
+    }
+
+    private void Act(Walker p, float dt, bool watch)
+    {
+        if (watch || p.Chat > 0)
+        {
+            Stand(p, dt, watch ? Vector3.Zero : p.Look - p.Body.Position);
+            return;
+        }
+        if (p.Depart > 0 && !p.Sheltering)
+        {
+            p.Depart -= dt;
+            if (p.Depart <= 0)
+            {
+                p.Leaving = true;
+                p.Target = p.Home;
+                p.Wait = 0;
+            }
+        }
+        if (!p.Person.Travelling && !p.Sheltering && !p.Leaving)
+        {
+            Stand(p, dt, p.Facing);
+            return;
+        }
+        var end = p.Sheltering ? p.Awning : p.Target;
+        var delta = end - p.Body.Position;
+        delta.Y = 0;
+        if (delta.LengthSquared() > .0225f)
+        {
+            Walk(p, dt, delta);
+            return;
+        }
+        if (p.Leaving && !p.Sheltering)
+        {
+            p.Leaving = false;
+            p.Facing = p.B - p.A;
+        }
+        if (p.Corners > 1)
+        {
+            p.Corners--;
+            NextArc(p);
+            return;
+        }
+        Stand(p, dt, p.Facing);
+        if (p.Person.Travelling && !p.Sheltering) Arrive(p, dt);
+    }
+
+    private void Walk(Walker p, float dt, Vector3 delta)
+    {
+        var heading = delta.Normalized();
+        var body = p.Body;
+        FaceToward(p, heading, dt);
+        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f : 1.23f + .04f * (p.Person.Id % 5);
+        // Keep the walk in phase with distance and the turn in phase with the feet.
+        float alignment = Math.Max(0, -body.Basis.Z.Dot(heading));
+        float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
+        p.Speed = Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
+        var start = body.Position;
+        bool blocked = body.TestMove(body.Transform, heading * .26f);
+        if (!blocked)
+        {
+            body.Velocity = heading * p.Speed;
+            body.MoveAndSlide();
+            body.Position = Ground(body.Position);
+        }
+        float step = start.DistanceTo(body.Position);
+        if (blocked || p.Speed > .25f && step < dt * .05f)
+        {
+            Stand(p, dt, heading);
+            p.Wait += dt;
+            if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
+            {
+                p.Person.Finish(_day, false);
+                p.Leaving = false;
+            }
+            return;
+        }
+        if (step <= .00001f) return;
+        p.Wait = 0;
+        // Release the additive standing pose before the next stride owns those bones.
+        if (p.Standing) p.Expression!.Release();
+        p.Standing = false;
+        p.Stride += step;
+        p.Motion!.Seek(p.Cycle * (p.Stride / (p.Style % 2 == 0 ? 1.60 : 1.50) % 1), true);
+    }
+
+    private void Arrive(Walker p, float dt)
+    {
+        p.Rest += dt;
+        if (p.Rest < (p.Pickup ? 1.1f : 2.1f + p.Person.Id % 4 * .42f)) return;
+        if (p.Pickup)
+        {
+            // Check the approaching cab once, then walk to the north pickup point.
+            p.Pickup = false;
+            p.Back = true;
+            p.Target = p.A;
+            p.Rest = 0;
+            return;
+        }
+        if (p.Person.Goal is Errand.Buy or Errand.Deliver)
+        {
+            Exchange(p);
+            return;
+        }
+        p.Person.Finish(_day, true);
+        if (p.Person.Goal is Errand.Compare or Errand.Inspect or Errand.Visit or Errand.Guide && p.A.X < 600)
+            p.Depart = 5 + p.Person.Id % 18;
+    }
+}
