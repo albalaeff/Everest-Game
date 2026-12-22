@@ -85,7 +85,7 @@ public partial class CityHud : Node2D
         foreach (var road in Roads)
             Stroke(At(road.A), At(road.B), new("687a81"), large ? road.Width * .36f : road.Width * scale);
         var route = large ? Guide(Game.Player, Places[Game.Selection].Point) : Game.Route;
-        if (Game.Collected || Game.OnWalk || large)
+        if (large || (Game.Collected && !Game.OnWalk))
             for (int i = 1; i < route.Length; i++) Stroke(At(route[i - 1]), At(route[i]), _orange, large ? 3 : 4);
         for (int i = 0; i < Places.Length; i++)
         {
@@ -137,15 +137,16 @@ public partial class CityHud : Node2D
             Text(district, label + 20, 50, 14, _ice, true);
             string task = !trip.Cleared ? "Passport control   /   Lane 03" : Game.InTerminal ? "Exit to the vehicle pickup" :
                 !trip.Stowed ? "Load the gold 4×4 at the rear" :
-                !Game.Collected && !Game.OnWalk ? "Collect your gold 4×4" : Places[Game.Target].Name;
+                Game.OnWalk ? Game.Delivery switch { 0 => "Find the parcel desk", 1 => "Find the tailor", _ => Game.Recorded(4) ? "Old city walk" : "Find the courtyard" } :
+                !Game.Collected ? "Collect your gold 4×4" : Places[Game.Target].Name;
             Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal && !Game.Loading)
             {
                 Chart(false);
-                var dest = Game.Collected || Game.OnWalk ? Places[Game.Target].Point : Car;
+                var dest = Game.Collected ? Places[Game.Target].Point : Car;
                 var meters = player.DistanceTo(Flat(dest));
                 Rect(26, 426, 218, 29, _dark);
-                Text(meters >= 1000 ? $"{meters / 1000:F1} km" : $"{meters:F0} m", 38, 446, 15, _white);
+                Text(Game.OnWalk ? "ON FOOT" : meters >= 1000 ? $"{meters / 1000:F1} km" : $"{meters:F0} m", 38, 446, 15, _white);
                 Text("M    MAP", 168, 446, 13, _ice);
                 if (Game.Driving)
                 {

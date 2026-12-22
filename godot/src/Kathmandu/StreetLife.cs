@@ -295,7 +295,8 @@ internal sealed partial class StreetLife
         p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
         if (p == _courier) _barrow.Enable(true);
-        if (p == _vendor || p == _courier || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer)
+        if (p == _vendor || p == _courier || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
+            || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
             p.Hands = new MarketPose(p.Body, p.Model);
     }
 

@@ -292,7 +292,9 @@ internal sealed partial class StreetLife
             p.Wait += dt;
             if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
             {
-                if (p.Leaving && p.Person.BetweenVisits) PauseAtStop(p, blocked: true);
+                // Keep a completed trade intact when the player blocks the return path.
+                if (p.Leaving && p.Person.Job is Trade.Supplier or Trade.Buyer) p.Wait = 0;
+                else if (p.Leaving && p.Person.BetweenVisits) PauseAtStop(p, blocked: true);
                 else
                 {
                     p.Person.Finish(_day, false);

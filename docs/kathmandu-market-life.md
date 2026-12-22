@@ -2,6 +2,12 @@
 
 The new market shifts use the existing five seconds per city minute and the same [resident schedules](../godot/src/Core/Kathmandu/Resident.cs). They are fictional appointments. For the performances and provenance see [the animation inventory](kathmandu-animation.md) and [the licensed standing clips](kathmandu-animation-sources.md).
 
+## Street plan and evidence
+
+Checked on 22 December 2026 against map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [Yogbir Singh Marg line](https://www.openstreetmap.org/way/351924481) passes northeast from the Makhan end near 27.70524, 85.30826 through [Indrachowk](https://www.openstreetmap.org/#map=19/27.70589/85.30948) near 27.70589, 85.30948 to [Asan Tol](https://www.openstreetmap.org/node/31019262) near 27.70748, 85.31226. The [Nepal Tourism Board](https://ntb.gov.np/asan) describes Asan’s diagonal trade route and the range of goods. The [walking account](https://www.jatralaya.com/walks/asan-to-indra-chowk/) records shawls and a bead lane. Compare the [street photography](kathmandu-street-photos.md#asan-and-indra-chowk) and the existing sign atlas, including its Nepali grain board.
+
+The walk goes north past the west palace gate, then east and northeast. The game keeps the original Asan and Durbar anchors, shortens the last shop row to 65 m and exaggerates the bend to delay the market reveal. The two short spurs at Asan suggest the remaining junction approaches. This is a compressed interpretation. The parcel counter, tailor, neighbouring courtyard, delivery and opening hours are invented. The route adds no festival practice or additional public access to sacred interiors.
+
 ## In the street
 
 Stations in this table are metres from Asan towards Indra along the shop row. Positive offsets are on the courtyard side. The anchors use the same coordinate system as the shopfronts.

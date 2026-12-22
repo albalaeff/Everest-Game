@@ -36,7 +36,7 @@ internal sealed partial class PalaceSquare(StreetMesh mesh)
             Mesh.Box(Point(x, y, z), new(w, h, d), c, Yaw, finish, range, solid);
 
         internal void Band(float x, float y, float z, float w, float h, float d, int strip = 0) =>
-            Mesh.Trim(Point(x, y, z), Yaw, new(w, h, d), new("d4976d"), strip, 1);
+            Mesh.Trim(Point(x, y, z), new(w, h, d), Yaw, new("d4976d"), strip, 1);
 
         internal void Arch(float x, float y, float z, float radius, float height, float width, Color color)
         {

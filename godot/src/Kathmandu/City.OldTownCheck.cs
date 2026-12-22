@@ -13,6 +13,8 @@ public partial class City
     // Aim the stock on-foot controller at each corner and hold physical W.
     private async Task CheckOldTown()
     {
+        Delivery = Drawings = 0;
+        _valley.Parcel.Visible = true;
         Trip.Clear();
         Trip.Stow();
         ResetLuggage();

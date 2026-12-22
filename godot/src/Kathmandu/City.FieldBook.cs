@@ -56,7 +56,9 @@ public partial class City
     internal int Drawings { get; private set; }
     internal int Delivery { get; private set; }
     internal bool Recorded(int index) => (Drawings & (1 << index)) != 0;
-    internal bool OnWalk => !Driving && Trip.Stowed && Player.X < -460 && Player.Z is > -120 and < 120;
+    private bool _walkingTour;
+    internal bool OnWalk => !Driving && Player.X < -460 && Player.Z is > -120 and < 120 &&
+        (_walkingTour || Delivery == 1);
     internal bool CanVisitSquare => Trip.Stowed && !Driving && !Loading;
     private string Notebook => Path.Combine(SaveFolder,"old-town.txt");
 
@@ -90,7 +92,20 @@ public partial class City
 
     private void VisitSquare()
     {
-        _feet.Position = Durbar + Vector3.Up * (_valley.Grade.Height(Durbar) + .05f);
+        var space = GetWorld3D().DirectSpaceState;
+        using var shape = new CapsuleShape3D { Radius = .4f, Height = 1.8f };
+        using var query = new PhysicsShapeQueryParameters3D { Shape = shape, CollisionMask = 1 | 4 | 8 | 16 };
+        Vector3? spot = null;
+        foreach (var offset in new[] { Vector3.Zero, P(-5,0), P(5,0), P(0,-7), P(-5,-7) })
+        {
+            var p = Durbar + offset + Vector3.Up * (_valley.Grade.Height(Durbar) + .05f);
+            query.Transform = new(Basis.Identity,p + Vector3.Up * .9f);
+            if (space.IntersectShape(query,1).Count != 0) continue;
+            spot = p;
+            break;
+        }
+        if (spot == null) { Say("The square is busy. Try again in a moment."); return; }
+        _feet.Position = spot.Value;
         _feet.Velocity = Vector3.Zero;
         _feet.ResetPhysicsInterpolation();
         _outsideView = false;
@@ -98,8 +113,8 @@ public partial class City
         _yaw = -.32f;
         _pitch = .14f;
         _nav = 0;
-        Target = Array.FindIndex(Places, x => x.Point == Indra);
-        Say("J   Field journal     •     Find the parcel desk beside the north exit.");
+        _walkingTour = true;
+        Say(Delivery == 0 ? "J   Field journal     •     Find the parcel desk beside the north exit." : "J   Field journal");
     }
 
     private string OldTownAction(bool use)

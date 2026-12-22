@@ -66,7 +66,7 @@ internal sealed partial class Valley
         void Part(float x, float y, float z, float w, float h, float d, Color c, Finish f = Finish.Paint, bool solid = false) =>
             _m.Box(At(x,y,z),new(w,h,d),c,yaw,f,1,solid);
         var lime = new Color("ded0ad");
-        // Clear opening 2.24 m high. The path widens and turns to the right
+        // Clear opening 2.24 m high. The path widens and turns to the left
         // before descending the ramp already cut into the shared ground.
         Part(21.34f, 2.71f, 9.57f, 2.92f, .66f, 8, Red, Finish.Brick, true);
         Part(21.34f, 2.31f, 5.59f, 2.96f, .14f, .44f, Wood);

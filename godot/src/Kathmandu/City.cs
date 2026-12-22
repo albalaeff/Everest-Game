@@ -177,6 +177,7 @@ public partial class City : Node3D
                 }
                 break;
             case Page.Map:
+                _walkingTour = false;
                 Target = Selection;
                 _nav = 0;
                 break;
