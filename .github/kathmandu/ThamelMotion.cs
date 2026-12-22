@@ -230,13 +230,18 @@ public partial class City
         return count==2;
     }
 
+    // Stay inside the southbound half of the road. At the earlier staging
+    // position the padded sweep crossed the sidewalk walker's capsule.
+    private const float SouthboundX = -467.98f;
+
     private bool MotionDrivePoseOk()
     {
         var here=Vehicle.GlobalPosition;float v=Vehicle.Speed;
         bool play=Driving&&Panel==Page.Play, focus=GetWindow().HasFocus(),
             capture=Input.MouseMode==Input.MouseModeEnum.Captured, mouse=Input.IsMouseButtonPressed(MouseButton.Right),
             wheel=MotionWheels(), orbit=Mathf.Abs(_orbit+.96f)<.02f,
-            lane=Mathf.Abs(here.X+467.65f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Forward)>.998f,
+            lane=Mathf.Abs(here.X-SouthboundX)<.20f && here.X - (.985f*Mathf.Abs(Vehicle.GlobalBasis.X.X)
+                + 2.215f*Mathf.Abs(Vehicle.GlobalBasis.Z.X) + .405f*Mathf.Abs(Vehicle.GlobalBasis.Y.X)) > -469f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Forward)>.998f,
             speed=v>=-.05f&&v<2.8f, position=here.Z>-302.35f&&here.Z<-285.35f;
         bool hull=MotionActualChassisClear();
         bool ok=play&&focus&&capture&&mouse&&wheel&&orbit&&lane&&heading&&speed&&position&&hull;
@@ -324,8 +329,8 @@ public partial class City
         // Fresh isolated cleared debug state, not an actual arrival.
         Trip.Clear();
         if(IsInstanceValid(_valley.GateDoor)) _valley.GateDoor.QueueFree();
-        var p=Streets.P(-467.65f,-302f);
-        var f=Streets.P(-465.65f,-302f);
+        var p=Streets.P(SouthboundX,-302f);
+        var f=Streets.P(SouthboundX + 2f,-302f);
         p.Y=_valley.Grade.Height(p)+.71f;
         f.Y=_valley.Grade.Height(f)+.08f;
         using var chassis=new BoxShape3D{Size=new Vector3(3.1f,2.45f,5.15f)};
