@@ -45,6 +45,7 @@ public partial class City : Node3D
     private readonly string _probe = OS.GetEnvironment("EVEREST_KTM_CHECK");
     private bool _checking;
     private CitySound _sound = null!;
+    private bool _inShop;
     private string? _checkFolder;
     private string SaveFolder => _checkFolder ?? Main.Saves;
 
@@ -79,6 +80,7 @@ public partial class City : Node3D
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
+        Vehicle.Impact = _sound.Impact;
         _life.Horn = _sound.TrafficHorn;
         Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -96,7 +98,11 @@ public partial class City : Node3D
         _feet.ResetPhysicsInterpolation();
         _yaw = Mathf.Pi / 2;
         _pitch = -.035f;
-        if (_case is not null) ResetLuggage();
+        if (_case is not null)
+        {
+            _traveller.ResetStance();
+            ResetLuggage();
+        }
     }
 
     public override void _Notification(int what)
@@ -131,6 +137,7 @@ public partial class City : Node3D
 
     internal void Open(Page next)
     {
+        if (next == Page.Bag || Panel == Page.Bag) _sound.Bag(next == Page.Bag);
         Panel = next;
         Selection = next == Page.Map ? Target : 0;
         GetTree().Paused = next != Page.Play;
@@ -222,9 +229,9 @@ public partial class City : Node3D
         return null;
     }
 
-    private Vector3 ChasePosition(Vector3 focus, Vector3 offset)
+    private Vector3 ChasePosition(Vector3 focus, Vector3 offset, uint mask = 1 | 2)
     {
-        using var path = PhysicsRayQueryParameters3D.Create(focus, focus + offset, 1 | 2);
+        using var path = PhysicsRayQueryParameters3D.Create(focus, focus + offset, mask);
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(path);
         return hit.Count == 0 ? focus + offset : hit["position"].AsVector3() - offset.Normalized() * .21f;
     }
@@ -320,6 +327,7 @@ public partial class City : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        var start = _feet.Position;
         float dt = (float)delta;
         if (Loading) AtPickup(dt);
         else if (!Driving)
@@ -343,6 +351,9 @@ public partial class City : Node3D
         if (Trip.Stowed) RideAlong();
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
+        if (!Driving)
+            _sound.Walk(dt, _feet.Position - start, _feet.IsOnFloor(), Player,
+                InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
@@ -366,6 +377,7 @@ public partial class City : Node3D
     {
         float dt = (float)delta;
         Toast -= dt;
+        if (!_outsideView || Driving) _cameraSwing = 0;
         if (Driving)
         {
             _yaw = Mathf.LerpAngle(_yaw, Vehicle.Rotation.Y, 1 - MathF.Exp(-6 * dt));
@@ -393,21 +405,25 @@ public partial class City : Node3D
         else
         {
             _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue);
-            _camera.Fov = 71;
-            float lean = .237f * Mathf.SmoothStep(.25f, 1.4f, -_pitch);
+            // Let the eye follow the trailing wrist when looking down. Keep
+            // level walking, the lift and the seated camera independent.
+            float glance = Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
+            _camera.Fov = 71 + 6 * glance;
+            float lean = .237f * Mathf.SmoothStep(.25f, 1.4f, -_pitch) - .065f * glance * _trail;
             _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step))
                 + Vector3.Forward.Rotated(Vector3.Up, _yaw) * lean;
             _camera.Position += Vector3.Down * (_cue.Squat + .22f * _cue.Bend)
                 + Vector3.Forward.Rotated(Vector3.Up, _yaw) * (.22f * _cue.Bend);
-            _camera.Rotation = new(_pitch, _yaw, 0);
+            _camera.Position += Vector3.Right.Rotated(Vector3.Up, _towYaw) * (.145f * glance);
+            _camera.Rotation = new(_pitch - .06f * glance * _trail, _yaw, 0);
             if (Trip.Stowed) _towYaw = _yaw;
             if (_outsideView) FollowCamera(dt);
             else _traveller.External(false);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
-        bool inShop = _valley.VisitStores(_camera.Position, dt);
-        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step, Player,
-            _valley.Day.Rain, _feet.IsOnFloor(), _life.Contacts);
+        _inShop = _valley.VisitStores(_camera.Position, dt);
+        _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,
+            _valley.Day, _life);
         _hud.QueueRedraw();
     }
 }

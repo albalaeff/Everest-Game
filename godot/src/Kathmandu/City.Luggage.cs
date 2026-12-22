@@ -154,10 +154,15 @@ public partial class City
         _cameraSwing = Mathf.MoveToward(_cameraSwing, Loading ? 1 : 0, dt * .94f);
         float blend = Mathf.SmoothStep(0, 1, _cameraSwing);
         var axes = new Basis(Vector3.Up, _towYaw);
+        // The tall divider at lane 03 is a visual panel above the counter.
+        // Centre the follow camera through the opening, including on exit.
+        float lane = (1 - Mathf.SmoothStep(2.9f, 4.9f, Mathf.Abs(Player.X - 675.5f))) *
+            (1 - Mathf.SmoothStep(.6f, 1.45f, Mathf.Abs(Player.Z - 151)));
         var walk = axes * new Vector3(.93f, .54f - _pitch, 2.29f);
+        walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
-        var position = ChasePosition(focus, offset);
+        var position = ChasePosition(focus, offset, 1 | 2 | 4 | 8);
         if (position.DistanceSquaredTo(focus) < .73f)
         {
             _traveller.External(false);

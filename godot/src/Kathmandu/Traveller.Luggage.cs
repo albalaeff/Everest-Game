@@ -40,6 +40,12 @@ internal sealed partial class Traveller
     private int _swingSide;
     private bool _planted;
 
+    internal void ResetStance()
+    {
+        _planted = _walking = false;
+        _pivotBlend = _phase = _run = _blend = 0;
+    }
+
     private void Pivot(float dt, bool active)
     {
         _pivotBlend = Mathf.MoveToward(_pivotBlend, active ? 1 : 0, dt * 7);

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
+using Everest.Climbing;
 using Everest.Core;
 using Everest.Core.Sound;
 using Everest.Walking;
@@ -32,6 +33,13 @@ public sealed partial class ClimbSound : Node
 
     private WalkEars? _ears;
     private ClimbSounds? _sounds;
+    private Climb? _climb;
+    private Camps.Camps? _camps;
+    private double _gustSpeed;
+    private double _nextFatigueRead;
+    private int _lastStep = -1;
+    private BreathState _body;
+    private bool _sheltered, _gust;
     private Walker? _walker;
     private Climbers.Climbers? _climbers;
     private Daylight? _daylight;
@@ -79,19 +87,52 @@ public sealed partial class ClimbSound : Node
         {
             return;
         }
-        // The walk and the clock are the test's own, made after this node.
+        // The climb and its camera are built after this node.
+        _climb ??= GetParent()?.GetNodeOrNull<Climb>("Climb");
+        _camps ??= GetParent()?.GetNodeOrNull<Camps.Camps>("Camps");
         _walker ??= GetParent()?.GetNodeOrNull<Walker>("Walker");
         _climbers ??= GetParent()?.GetNodeOrNull<Climbers.Climbers>("Climbers");
         _daylight ??= GetParent()?.GetNodeOrNull<Daylight>("Daylight");
-        if (_walker is null || _daylight is null)
+        if (_walker is null || _daylight is null || _climb is not { Running: true })
         {
             return;
         }
         var camera = _walker.Camera;
-        var eye = camera.GlobalPosition;
-        var right = camera.GlobalBasis.X.Normalized();
-        _ears.Hear(delta, _walker.Distance, _daylight.Hour, new Spot(eye.X, eye.Y, eye.Z), new Spot(right.X, right.Y, right.Z),
-            _walker.Tracks.Contacts, _climbers?.PembaStep);
+        static Spot At(Vector3 v) => new(v.X, v.Y, v.Z);
+        var eye = At(camera.GlobalPosition);
+        var right = At(camera.GlobalBasis.X.Normalized());
+        ReadClimber(_climb, _ears.Elapsed);
+        var air = AirHeard.Outside(_daylight.Wind, _daylight.Turn, _daylight.Hour, _ears.Elapsed + delta, _gustSpeed, _gust) with
+        {
+            Inside = _camps?.Inside ?? (_sheltered ? 1 : 0),
+            Stove = _camps?.Burning == true,
+            Asleep = _camps?.Shut > 0.5,
+            Tent = CampSounds.Nearest(_camps?.Site, eye, right),
+        };
+        _ears.Hear(delta, _walker.Distance, _daylight.Hour, eye, right,
+            _walker.Tracks.Contacts, _climbers?.PembaStep, air, _body);
+    }
+
+    // Physics changes once per simulation step. Fatigue changes over hours, so avoid
+    // rebuilding a full symptom report every frame, as in the reference climb.
+    private void ReadClimber(Climb climb, double seconds)
+    {
+        var step = climb.Solo.Step;
+        if (step == _lastStep) return;
+        var player = climb.Player;
+        var rules = climb.Rules;
+        var view = climb.Physics.Climber(player);
+        var tired = _body.Tiredness;
+        if (seconds >= _nextFatigueRead || step < _lastStep)
+        {
+            tired = rules.Body.Climber(player).Tiredness;
+            _nextFatigueRead = seconds + 1;
+        }
+        _body = new BreathState(view.Altitude, tired, view.Moving, rules.Oxygen.Flow(player) > 0, view.Dead || !climb.Underway);
+        _sheltered = view.Sheltered;
+        _gust = rules.Jolts.ComingTo(player) == Simulation.JoltKind.Gust;
+        if (_lastStep < 0) _gustSpeed = climb.Mountain.WindSpeeds().Gust;
+        _lastStep = step;
     }
 
     /// <summary>A hazard of the route heard going (#315), where the hazards' picture has it: a serac's

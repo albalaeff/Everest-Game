@@ -37,6 +37,19 @@ Start at 07:30 on a clear winter morning. Follow the road west from the airport 
 
 The valley is compressed to match the street plan. The four main ridges blend the sampled terrain with shaped shoulders. The northern snow peaks are a scenic layer with exaggerated height for visibility from town. The urban river stays inside its existing embankments and runs under built-up blocks between the open reaches. The fields, birds, woods and water are procedural.
 
+## Listening to Kathmandu
+
+| Route | What to listen for |
+| --- | --- |
+| Arrivals to the airport gate | Walk from the hall under the canopy to the taxi rank. The hall fades behind you. Pickup traffic gives way to through traffic as you head west. Retrace the route to hear the transition in reverse. |
+| Bagmati crossing | Turn towards each bank. The water follows the open channel under the bridge and fades as you move away. |
+| Ason to Indra Chowk | Follow the stalls to the fruit vendor, then step into the recessed courtyard. The surrounding walls soften the crowd and traffic. Use **F8** to compare the morning rush with late evening. |
+| A shop doorway in rain | Press **F7** and walk inside. Listen for a single bell as you enter, quieter rain and dry indoor steps. Walk back outside and cross a puddle. |
+
+Footsteps follow the ground under you. Running changes the rhythm and weight of the steps. Nearby pedestrians have their own positional footsteps. On a wet street, listen for a splash when a moving tyre crosses standing water. Switch between cockpit and chase views with **C** to hear how the cabin softens outdoor sounds.
+
+The passport rustles as the clerk opens and closes it. The reader beeps at the end of the scan. Listen for the zip when opening the bag and the till after a successful purchase. During a shower, the wipers follow the blades on the glass. When the car hits something, the force of the knock depends on its change in velocity.
+
 ## Shops and saves
 
 You start with NPR 24,000. Prices and shops are fictional.
@@ -79,6 +92,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 
 ## References and credits
 
+- The [Kathmandu recording credits](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/city/CREDITS.md) and [mountain recording credits](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/CREDITS.md) list the sound sources, authors, edits and licences.
 - Street lettering draws on [Thamel shopfronts](https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_001_-_streets_of_Thamel.jpg), [stacked signs in Thamel](https://www.atravelinglife.com/memories-of-nepal-part-1-my-first-days-in-kathmandu/) and [Asan street lettering](https://commons.wikimedia.org/wiki/File:Kathmandu,_Nepal,_Streets_of_Kathmandu.jpg). The artwork and shop marks are original. See the [lettering credits](fonts/CREDITS.md).
 - [Google Maps street panorama on Thamel Marg](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7157826,85.3115519&heading=345) informed the depth of awnings, projecting signs, shutters, overhead services, close fronts and roadside displays. Google imagery was used for visual reference only.
 - Visual and location references include [Tribhuvan International Airport](https://tiairport.com.np/faq/en), [Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa) and [Kathmandu Durbar Square](https://en.wikipedia.org/wiki/Kathmandu_Durbar_Square). The shop brands, street dressing and geometry were created for this game.

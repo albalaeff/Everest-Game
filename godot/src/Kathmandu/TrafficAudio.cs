@@ -16,10 +16,11 @@ internal sealed class TrafficAudio
 
     internal TrafficAudio(Node3D root)
     {
-        var motor = Sample(false);
-        var brake = Sample(true);
+        var motor = CityRecordings.Load("traffic");
+        var van = CityRecordings.Load("motor1");
+        var brake = CityRecordings.Load("brake");
         for (int i = 0; i < Capacity; i++)
-            _voices[i] = new Voice(root, motor, brake, i);
+            _voices[i] = new Voice(root, motor, van, brake, i);
     }
 
     internal void Begin() => _count = 0;
@@ -48,11 +49,11 @@ internal sealed class TrafficAudio
         return null;
     }
 
-    internal void End(float dt)
+    internal void End(float dt, float attenuationDb)
     {
         foreach (var voice in _voices) voice.Selected = false;
         for (int i = 0; i < _count; i++)
-            (Find(_near[i].Car) ?? Find(null))?.Follow(_near[i], dt);
+            (Find(_near[i].Car) ?? Find(null))?.Follow(_near[i], dt, attenuationDb);
         foreach (var voice in _voices)
             if (voice.Source != null && !voice.Selected) voice.Release(dt);
     }
@@ -65,16 +66,23 @@ internal sealed class TrafficAudio
     private sealed class Voice
     {
         private readonly AudioStreamPlayer3D _player;
-        private readonly AudioStreamWav _motor, _brake;
+        private readonly AudioStream _motor, _van;
+        private readonly AudioStreamPlayer3D _brake;
         private readonly float _offset;
-        private float _speed, _tail;
+        private float _speed;
         internal Node3D? Source { get; private set; }
         internal bool Selected;
 
-        internal Voice(Node3D root, AudioStreamWav motor, AudioStreamWav brake, int index)
+        internal Voice(Node3D root, AudioStream motor, AudioStream van, AudioStream brake, int index)
         {
             _motor = motor;
-            _brake = brake;
+            _van = van;
+            _brake = new AudioStreamPlayer3D
+            {
+                Name = $"TrafficBrake{index}", Stream = brake, UnitSize = 4,
+                MaxDistance = 22, MaxDb = -18, PitchScale = .91f + .047f * index
+            };
+            root.AddChild(_brake);
             _offset = .213f * index;
             _player = new AudioStreamPlayer3D
             {
@@ -84,29 +92,24 @@ internal sealed class TrafficAudio
             root.AddChild(_player);
         }
 
-        internal void Follow(Pass pass, float dt)
+        internal void Follow(Pass pass, float dt, float attenuationDb)
         {
             Selected = true;
-            _player.Position = pass.Car.Position + Vector3.Up * .5f;
-            float target = -26 + Math.Min(6, pass.Speed * .5f);
+            _brake.Position = _player.Position = pass.Car.Position + Vector3.Up * .5f;
+            float target = -23 + Math.Min(6, pass.Speed * .5f) - attenuationDb;
             _player.VolumeDb = Mathf.MoveToward(_player.VolumeDb, target, 210 * dt);
-            bool finishing = _tail > 0;
-            _tail = Math.Max(0, _tail - dt);
-            // At the stock 8 m/s² stop, 3.2 m/s leaves a 400 ms tail.
-            // The transient takes the same slot as this car’s motor.
+            // Only play a pad chirp on a firm stop. Keep the motor's phase underneath.
             if (pass.Braking && _speed >= 3.2f && pass.Speed < 3.2f && _speed - pass.Speed > 5 * dt)
             {
-                _player.Stream = _brake;
-                _player.PitchScale = 1;
-                _player.Play();
-                _tail = .4f;
+                _brake.VolumeDb = -27 - attenuationDb;
+                _brake.Play();
             }
-            else if (Source == null || (finishing && _tail == 0))
+            if (Source == null)
             {
-                _player.Stream = _motor;
+                _player.Stream = pass.Van ? _van : _motor;
                 _player.Play(_offset);
             }
-            if (_tail <= 0) _player.PitchScale = (pass.Van ? .79f : 1.03f) + .035f * pass.Speed;
+            _player.PitchScale = (pass.Van ? .76f : 1.03f) + .042f * pass.Speed;
             Source = pass.Car;
             _speed = pass.Speed;
         }
@@ -121,42 +124,10 @@ internal sealed class TrafficAudio
         internal void Stop()
         {
             _player.Stop();
+            _brake.Stop();
             _player.VolumeDb = -60;
             Source = null;
-            _speed = _tail = 0;
+            _speed = 0;
         }
-    }
-
-    // One-second periodic crank harmonics and band-limited tyre noise,
-    // with an optional short, falling brake squeal on the stopping sample.
-    private static AudioStreamWav Sample(bool stopping)
-    {
-        const int rate = 22050;
-        int count = stopping ? rate * 2 / 5 : rate;
-        var data = new byte[count * 2];
-        var random = new Random(654);
-        float air = 0, low = 0;
-        for (int i = 0; i < count; i++)
-        {
-            float t = (float)i / rate;
-            float fade = Math.Min(1, Math.Min(i, count - i - 1) / 220f);
-            air += .45f * (random.NextSingle() * 2 - 1 - air);
-            low += .12f * (air - low);
-            float a = Mathf.Tau * 62 * t + .42f * MathF.Sin(Mathf.Tau * 2 * t);
-            float value = .22f * MathF.Sin(a) + .11f * MathF.Sin(2 * a) + .06f * MathF.Sin(3 * a) + .46f * (air - low) * fade;
-            if (stopping)
-            {
-                float chirp = MathF.Sin(Mathf.Tau * (1670 * t - 330 * t * t) + .18f * MathF.Sin(Mathf.Tau * 19 * t));
-                float envelope = MathF.Sin(Mathf.Pi * t / .4f);
-                value = fade * (value * (1 - t / .4f) + .095f * chirp * envelope * envelope);
-            }
-            BitConverter.TryWriteBytes(data.AsSpan(i * 2), (short)(Math.Clamp(value, -1, 1) * 30000));
-        }
-        return new AudioStreamWav
-        {
-            MixRate = rate, Data = data, Format = AudioStreamWav.FormatEnum.Format16Bits,
-            LoopMode = stopping ? AudioStreamWav.LoopModeEnum.Disabled : AudioStreamWav.LoopModeEnum.Forward,
-            LoopEnd = count
-        };
     }
 }

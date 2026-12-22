@@ -148,7 +148,13 @@ public partial class City
             Interact();
             await PlayTo(OpenAt);
             Interact();
-            await frames(140);
+            using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
+            Handle(camera);
+            await frames(100);
+            verify(_outsideView && _cameraSwing == 1, "follow camera sees lift");
+            Handle(camera);
+            await frames(40);
+            verify(!_outsideView && _cameraSwing == 0, "no stale camera focus");
             verify(_take > 4.5f && _take < 5.2f, "cancel mid-lift");
             using var cancel = new InputEventKey { Keycode = Key.Backspace, Pressed = true };
             Handle(cancel);

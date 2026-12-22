@@ -31,6 +31,13 @@ public partial class ExpeditionCar : RigidBody3D
     internal Key CheckKey { get; set; }
     public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
     public float Rpm { get; private set; }
+    internal bool Pulling { get; private set; }
+    internal bool Braking { get; private set; }
+    internal float SoundRpm { get; private set; }
+    internal float GroundedShare { get; private set; }
+    internal float LooseShare { get; private set; }
+    internal Action<float>? Impact { private get; set; }
+    private Vector3 _previousVelocity;
     public int Gear { get; private set; } = 1;
     private static readonly float[] Ratios = [3.78f, 2.18f, 1.53f, 1.12f, .85f, .68f];
 
@@ -38,6 +45,8 @@ public partial class ExpeditionCar : RigidBody3D
     {
         _grade = grade;
         Mass = 1830;
+        MaxContactsReported = 4;
+        ContactMonitor = true;
         CollisionLayer = 4;
         CollisionMask = 1 | 2 | 8;
         CenterOfMassMode = CenterOfMassModeEnum.Custom;
@@ -75,6 +84,7 @@ public partial class ExpeditionCar : RigidBody3D
         var forward = best.Dir.Dot(-Basis.Z) < 0 ? -best.Dir : best.Dir;
         GlobalTransform = _grade.AxlePose(best.Nearest(p), forward).Translated(Vector3.Up * .83f);
         LinearVelocity = AngularVelocity = Vector3.Zero;
+        _previousVelocity = Vector3.Zero;
         ResetCharm();
         ResetPhysicsInterpolation();
     }
@@ -88,6 +98,14 @@ public partial class ExpeditionCar : RigidBody3D
         int pedal = (Down(Key.W) ? 1 : 0) - (Down(Key.S) ? 1 : 0);
         int turn = (Down(Key.A) ? 1 : 0) - (Down(Key.D) ? 1 : 0);
         float speed = Speed, v = MathF.Abs(speed);
+        // The tyres use rays. Only a physical chassis contact with a sudden
+        // change of velocity can knock the bodywork, never a service stop.
+        if (Driving && GetContactCount() > 0)
+        {
+            float change = _previousVelocity.DistanceTo(LinearVelocity);
+            if (change > 1.1f + 12 * dt) Impact?.Invoke(change);
+        }
+        _previousVelocity = LinearVelocity;
         _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
         bool park = !Driving || Down(Key.Space);
@@ -102,6 +120,12 @@ public partial class ExpeditionCar : RigidBody3D
         if (_cabin.Visible) Instruments();
         float torque = 270 - 85 * Mathf.Pow((Rpm - 3100) / 3000, 2);
         float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;
+        // Braking with S selects the reverse ratio for the drivetrain calculation.
+        // Hear the engaged forward gear until actual travel changes direction.
+        Pulling = drive != 0;
+        Braking = Driving && (braking || park);
+        SoundRpm = Math.Max(Pulling ? 1380 : 820, v * (speed < 0 ? 3.5f : Ratios[Gear - 1]) * 97);
+        GroundedShare = LooseShare = 0;
         var space = GetWorld3D().DirectSpaceState;
         var basis = GlobalBasis;
         for (int i = 0; i < 4; i++)
@@ -156,7 +180,11 @@ public partial class ExpeditionCar : RigidBody3D
             }
             ApplyForce(normal * load + shear, point);
             if (Driving && load > 0)
+            {
+                GroundedShare += .25f;
+                if (loose || surface.Kind == GroundKind.Gravel) LooseShare += .25f;
                 Contacts?.Tyre(contact, velocity.Slide(normal), right * Math.Sign(mount.X), surface, Rain, dt);
+            }
         }
         ApplyCentralForce(-LinearVelocity * LinearVelocity.Length() * .61f);
     }

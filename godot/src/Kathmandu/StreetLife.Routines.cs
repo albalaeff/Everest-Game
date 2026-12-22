@@ -19,7 +19,7 @@ internal sealed partial class StreetLife
     private int _trades;
     private static readonly Vector3 MarketWay = Ason.DirectionTo(Durbar);
     private static readonly Vector3 MarketSide = MarketWay.Cross(Vector3.Up);
-    private static readonly Vector3 Stall = Ason + MarketWay * 56.64f + MarketSide * 4.42f;
+    internal static readonly Vector3 Stall = Ason + MarketWay * 56.64f + MarketSide * 4.42f;
 
     // Bind to the untrimmed footway. No new bodies, road crossings or changes to the cast seed.
     private Trade Occupation(Vector3 a, Vector3 b, int index)
@@ -302,7 +302,7 @@ internal sealed partial class StreetLife
         p.Stride += step;
         p.Motion!.Seek(p.Cycle * (p.Stride / cycleLength % 1), true);
         if ((int)(2 * p.Stride / cycleLength) != previous)
-            Contacts.Foot(body.Position, covered, _day.Rain, player: false);
+            Contacts.Foot(body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
     private void Arrive(Walker p, float dt)

@@ -1,103 +1,123 @@
 using System;
+using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu;
 
-/// <summary>Short mono samples, synthesized once. A busy pavement cannot steal
-/// the listener's own step or allocate another voice for every passer-by.</summary>
+/// <summary>One recording per contact. Separate voice pools let a heel's tail
+/// die away under the next step, even in a crowd or beside a passing car.</summary>
 internal sealed class GroundAudio
 {
-    private const int Takes = 3;
-    private readonly AudioStreamPlayer _player = new() { VolumeDb = -21 };
-    private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[6];
-    private readonly AudioStreamWav[,,] _steps = new AudioStreamWav[Enum.GetValues<GroundKind>().Length, 2, Takes];
-    private readonly AudioStreamWav _spray = Make(GroundKind.Asphalt, true, 0, tyre: true);
-    private readonly Random _random = new(204);
+    private sealed class Bank
+    {
+        private readonly AudioStream[] _clips;
+        private readonly ContactTakes _own, _street;
+
+        internal Bank(string name, int count = 6)
+        {
+            _clips = new AudioStream[count];
+            for (int i = 0; i < count; i++) _clips[i] = CityRecordings.Load($"{name}{i + 1}");
+            _own = new ContactTakes(count);
+            _street = new ContactTakes(count);
+        }
+
+        internal AudioStream Next(bool player, Random random) =>
+            _clips[(player ? _own : _street).Next(random)];
+    }
+
+    private readonly Bank _asphalt = new("asphalt"), _stone = new("stone"), _concrete = new("concrete"),
+        _gravel = new("gravel"), _dirt = new("dirt"), _soil = new("soil"),
+        _brick = new("brick"), _indoor = new("indoor"),
+        _wet = new("wet"), _spray = new("spray");
+    private readonly AudioStreamPlayer[] _boots = new AudioStreamPlayer[3];
+    private readonly AudioStreamPlayer3D[] _pedestrians, _tyres;
+    private readonly Random _own = new(204), _street = new(205);
+    private int _next;
+    private bool _inside, _cabin;
 
     internal GroundAudio(Node3D root)
     {
-        root.AddChild(_player);
-        for (int i = 0; i < _voices.Length; i++)
+        for (int i = 0; i < _boots.Length; i++)
         {
-            _voices[i] = new AudioStreamPlayer3D { Name = $"Pavement{i}", UnitSize = 2, MaxDistance = 11 };
-            root.AddChild(_voices[i]);
+            _boots[i] = new AudioStreamPlayer { Name = $"Footstep{i}" };
+            root.AddChild(_boots[i]);
         }
-        foreach (var kind in Enum.GetValues<GroundKind>())
-            for (int wet = 0; wet < 2; wet++)
-                for (int take = 0; take < Takes; take++)
-                    _steps[(int)kind, wet, take] = Make(kind, wet == 1, take);
+
+        AudioStreamPlayer3D[] Pool(string name, int count, float maxDb)
+        {
+            var voices = new AudioStreamPlayer3D[count];
+            for (int i = 0; i < count; i++)
+            {
+                voices[i] = new AudioStreamPlayer3D
+                {
+                    Name = $"{name}{i}", UnitSize = 2, MaxDistance = 11, MaxDb = maxDb
+                };
+                root.AddChild(voices[i]);
+            }
+            return voices;
+        }
+        _pedestrians = Pool("Pavement", 6, -17);
+        _tyres = Pool("Spray", 2, -11);
     }
 
     internal void Stop()
     {
-        _player.Stop();
-        foreach (var voice in _voices) voice.Stop();
+        foreach (var voice in _boots) voice.Stop();
+        foreach (var voice in _pedestrians) voice.Stop();
+        foreach (var voice in _tyres) voice.Stop();
     }
 
-    private void Local(Vector3 at, AudioStreamWav stream, float gain, float pitch)
+    internal void Listener(bool inside, bool cabin) => (_inside, _cabin) = (inside, cabin);
+
+    private void Local(AudioStreamPlayer3D[] pool, Vector3 at, Bank bank, float gain, float pitch, bool indoors)
     {
-        foreach (var voice in _voices)
+        foreach (var voice in pool)
         {
             if (voice.Playing) continue;
             voice.Position = at;
-            voice.Stream = stream;
-            voice.VolumeDb = gain;
+            voice.Stream = bank.Next(false, _street);
+            bool wall = _inside != indoors;
+            voice.VolumeDb = gain - (wall ? 12 : 0) - (_cabin ? 6 : 0);
+            voice.AttenuationFilterCutoffHz = wall ? 1700 : _cabin ? 2800 : 6500;
             voice.PitchScale = pitch;
             voice.Play();
             return;
         }
     }
 
-    internal void Splash(Vector3 at) => Local(at, _spray, -15, .87f + _random.NextSingle() * .24f);
+    internal void Splash(Vector3 at, float power) =>
+        Local(_tyres, at, _spray, -19 + 8 * power, .96f + .08f * _street.NextSingle(), indoors: false);
 
-    internal void Foot(Vector3 at, GroundKind kind, bool player, bool splash)
+    internal void Foot(Vector3 at, GroundKind kind, bool inside, bool player, float speed, float water)
     {
-        var sample = _steps[(int)kind, splash ? 1 : 0, _random.Next(Takes)];
-        float pitch = .94f + _random.NextSingle() * .12f;
-        if (player)
+        // Wet takes already contain the shoe impact. Only a filled depression
+        // replaces the dry step, so the first rain leaves the paving audible.
+        var bank = water > 0 ? _wet : inside ? _indoor : kind switch
         {
-            _player.Stream = sample;
-            _player.PitchScale = pitch;
-            _player.Play();
-        }
-        else Local(at, sample, -24, pitch);
-    }
-
-    private static AudioStreamWav Make(GroundKind kind, bool splash, int take, bool tyre = false)
-    {
-        // Heel resonance (Hz), upper-mid grit and grain decay. Authored timbres.
-        var (hz, grit, decay) = kind switch
-        {
-            GroundKind.Stone => (186f, .29f, 27f),
-            GroundKind.Brick => (143f, .43f, 32f),
-            GroundKind.Gravel => (108f, .84f, 15f),
-            GroundKind.Dirt => (83f, .28f, 21f),
-            GroundKind.Soil => (76f, .21f, 17f),
-            GroundKind.Concrete or GroundKind.Kerb => (157f, .35f, 39f),
-            _ => (113f, .47f, 26f)
+            GroundKind.Stone => _stone,
+            GroundKind.Brick => _brick,
+            GroundKind.Kerb or GroundKind.Concrete => _concrete,
+            GroundKind.Gravel => _gravel,
+            GroundKind.Dirt => _dirt,
+            GroundKind.Soil => _soil,
+            _ => _asphalt
         };
-        const int rate = 22050;
-        int count = rate / 4;
-        var data = new byte[count * 2];
-        var rng = new Random(396 + 17 * (int)kind + take);
-        float low = 0, mid = 0, grain = 1;
-        for (int i = 0; i < count; i++)
+        var random = player ? _own : _street;
+        float weight = Mathf.SmoothStep(0, 2.55f, speed);
+        float run = Mathf.SmoothStep(2.55f, 5.55f, speed);
+        float pitch = .975f + .05f * random.NextSingle() + .04f * run;
+        float gain = 4 * weight + 3 * run + 2 * water + 1.6f * (random.NextSingle() - .5f);
+        if (!player)
         {
-            float t = (float)i / rate;
-            float noise = rng.NextSingle() * 2 - 1;
-            low += .13f * (noise - low);
-            mid += .58f * (noise - mid);
-            if (i % 109 == 0) grain = .18f + rng.NextSingle();
-            float body = MathF.Sin(Mathf.Tau * hz * (1.13f - .8f * t) * t);
-            float heel = (.4f * body + .68f * low) * MathF.Exp(-34 * t);
-            float toe = MathF.Max(0, t - .055f - take * .006f);
-            float scuff = MathF.Exp(-decay * t) + 10 * toe * MathF.Exp(-21 * toe);
-            float value = tyre ? 0 : heel + grit * (mid - low) * scuff * grain;
-            if (splash)
-                value += (tyre ? 1.6f : .91f) * mid * (grain + .24f) * MathF.Exp(-13 * t);
-            float fade = Math.Min(1, Math.Min(i, count - i - 1) / 55f);
-            BitConverter.TryWriteBytes(data.AsSpan(i * 2), (short)(Math.Clamp(value * fade, -1, 1) * 29500));
+            Local(_pedestrians, at, bank, -22 + gain, pitch, inside);
+            return;
         }
-        return new AudioStreamWav { MixRate = rate, Data = data, Format = AudioStreamWav.FormatEnum.Format16Bits };
+
+        var voice = _boots[_next];
+        _next = (_next + 1) % _boots.Length;
+        voice.Stream = bank.Next(true, random);
+        voice.VolumeDb = -17 + gain;
+        voice.PitchScale = pitch;
+        voice.Play();
     }
 }

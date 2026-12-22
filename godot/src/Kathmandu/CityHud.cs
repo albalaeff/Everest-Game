@@ -233,8 +233,11 @@ public partial class CityHud : Node2D
         if (Game.Toast > 0)
         {
             float w = _font.GetStringSize(Game.Notice, fontSize: 16).X;
-            Rect((_width - w) / 2 - 18, 522, w + 36, 37, _dark);
-            Text(Game.Notice, (_width - w) / 2, 546, 16, _orange);
+            bool arrival = Game.Panel == Page.Play && (Game.InTerminal || Game.Loading);
+            float x = arrival ? _width - w - 44 : (_width - w) / 2;
+            float y = arrival ? 24 : 522;
+            Rect(x - 18, y, w + 36, 37, _dark);
+            Text(Game.Notice, x, y + 24, 16, _orange);
         }
     }
 }
