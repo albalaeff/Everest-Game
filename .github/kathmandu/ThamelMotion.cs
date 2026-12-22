@@ -199,16 +199,48 @@ public partial class City
         Input.FlushBufferedEvents();
     }
 
+    // The parked wait can be inside the conservative padded envelope but
+    // must never overlap either actual chassis shape, including pedestrians.
+    private bool MotionActualChassisClear(Transform3D? stagedPose=null)
+    {
+        int count=0;
+        foreach(var node in Vehicle.GetChildren())
+        {
+            if(node is not CollisionShape3D shape)continue;
+            if(shape.Disabled||shape.Shape is not BoxShape3D box)return false;
+            bool lower=box.Size.IsEqualApprox(new Vector3(1.97f,.78f,4.43f))&&shape.Position.IsEqualApprox(new Vector3(0,.015f,0));
+            bool upper=box.Size.IsEqualApprox(new Vector3(1.79f,.86f,2.99f))&&shape.Position.IsEqualApprox(new Vector3(0,.84f,.57f));
+            if(!lower&&!upper)return false;
+            count++;
+            var t=stagedPose.HasValue?stagedPose.Value*shape.Transform:shape.GlobalTransform;
+            var half=box.Size*.5f;
+            float dx=Mathf.Abs(t.Basis.X.X)*half.X+Mathf.Abs(t.Basis.Y.X)*half.Y+Mathf.Abs(t.Basis.Z.X)*half.Z;
+            if(t.Origin.X-dx < -472.5f || t.Origin.X+dx > -469f)return false;
+            using var q=new PhysicsShapeQueryParameters3D{
+                Shape=box,Transform=t,CollisionMask=1|8|16,
+                Exclude=new Godot.Collections.Array<Rid>{Vehicle.GetRid(),_feet.GetRid()}
+            };
+            var hits=GetWorld3D().DirectSpaceState.IntersectShape(q,1);
+            if(hits.Count!=0){
+                var obj=hits[0]["collider"].AsGodotObject() as CollisionObject3D;
+                GD.Print($"THAMEL QA ACTUAL CHASSIS occupied layer={obj?.CollisionLayer} name={obj?.Name}");
+                return false;
+            }
+        }
+        return count==2;
+    }
+
     private bool MotionDrivePoseOk()
     {
         var here=Vehicle.GlobalPosition;float v=Vehicle.Speed;
         bool play=Driving&&Panel==Page.Play, focus=GetWindow().HasFocus(),
             capture=Input.MouseMode==Input.MouseModeEnum.Captured, mouse=Input.IsMouseButtonPressed(MouseButton.Right),
             wheel=MotionWheels(), orbit=Mathf.Abs(_orbit-.96f)<.02f,
-            lane=Mathf.Abs(here.X+470.75f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Back)>.998f,
+            lane=Mathf.Abs(here.X+470.35f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Back)>.998f,
             speed=v>=-.05f&&v<2.8f, position=here.Z<-281.7f&&here.Z>-292.4f;
-        bool ok=play&&focus&&capture&&mouse&&wheel&&orbit&&lane&&heading&&speed&&position;
-        if(!ok)GD.Print($"THAMEL QA DRIVE GUARD play={play} focus={focus} capture={capture} rmb={mouse} wheels={wheel} orbit={_orbit:F4}/{orbit} lane={lane} heading={Vehicle.GlobalBasis.Z.Dot(Vector3.Back):F5}/{heading} speed={v:F4}/{speed} pos={here}/{position}");
+        bool hull=MotionActualChassisClear();
+        bool ok=play&&focus&&capture&&mouse&&wheel&&orbit&&lane&&heading&&speed&&position&&hull;
+        if(!ok)GD.Print($"THAMEL QA DRIVE GUARD play={play} focus={focus} capture={capture} rmb={mouse} wheels={wheel} orbit={_orbit:F4}/{orbit} lane={lane} heading={Vehicle.GlobalBasis.Z.Dot(Vector3.Back):F5}/{heading} speed={v:F4}/{speed} pos={here}/{position} actualHull={hull}");
         return ok;
     }
 
@@ -247,15 +279,15 @@ public partial class City
         MotionNeed(MotionDrivePoseOk(),"initial non-clear drive guard failed");
         var first=MotionLookahead(chassis);
         if(first.clear)return;
-        MotionNeed(first.transient&&MotionLookahead(chassis,true).clear,"initial sweep blocked by static/unknown obstacle or actual chassis occupied");
+        MotionNeed(first.transient&&MotionActualChassisClear(),"initial sweep blocked by static/unknown obstacle or actual chassis occupied");
         MotionKey(Key.W,false);MotionKey(Key.Space,true);
         bool sawMotion=false;int clearTicks=0;
         try{
-            for(int i=0;i<240;i++){
+            for(int i=0;i<480;i++){
                 await MotionTick();
                 MotionNeed(MotionDrivePoseOk()&&Input.IsPhysicalKeyPressed(Key.Space)&&
                     Vehicle.LinearVelocity.Length()<.10f&&Vehicle.AngularVelocity.Length()<.10f&&
-                    MotionLookahead(chassis,true).clear,"not a quiet unobstructed wait");
+                    MotionActualChassisClear(),"not a quiet unobstructed wait");
                 var current=MotionLookahead(chassis);
                 MotionNeed(current.clear||current.transient,"static/unknown lookahead obstruction");
                 foreach(var (id,pos) in current.actors)
@@ -292,14 +324,14 @@ public partial class City
         // Fresh isolated cleared debug state, not an actual arrival.
         Trip.Clear();
         if(IsInstanceValid(_valley.GateDoor)) _valley.GateDoor.QueueFree();
-        var p=Streets.P(-470.75f,-282f);
-        var f=Streets.P(-468.75f,-282f);
+        var p=Streets.P(-470.35f,-282f);
+        var f=Streets.P(-468.35f,-282f);
         p.Y=_valley.Grade.Height(p)+.71f;
         f.Y=_valley.Grade.Height(f)+.08f;
         using var chassis=new BoxShape3D{Size=new Vector3(3.1f,2.45f,5.15f)};
         using var person=new CapsuleShape3D{Radius=.34f,Height=1.8f};
-        MotionNeed(MotionClear(chassis,new(Basis.Identity,p+Vector3.Up*.62f)) &&
-                   MotionClear(person,new(Basis.Identity,f+Vector3.Up*.91f)),"staged start occupied");
+        MotionNeed(MotionActualChassisClear(new Transform3D(Basis.Identity,p)) &&
+                   MotionClear(person,new(Basis.Identity,f+Vector3.Up*.91f)),"actual staged start occupied");
         Vehicle.GlobalTransform=new(Basis.Identity,p);
         Vehicle.LinearVelocity=Vehicle.AngularVelocity=Vector3.Zero;
         Vehicle.ResetPhysicsInterpolation();
