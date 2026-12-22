@@ -42,6 +42,21 @@ public class OptionsTests
     }
 
     [Theory]
+    [InlineData("--hour=NaN")]
+    [InlineData("--hour=Infinity")]
+    [InlineData("--hour=1e307")]
+    [InlineData("--scale=NaN")]
+    [InlineData("--far=-Infinity")]
+    [InlineData("--lod=1e999")]
+    [InlineData("--shadow-distance=NaN")]
+    [InlineData("--shadow-filter=Infinity")]
+    [InlineData("--shadow-size=NaN")]
+    public void InvalidClockAndGraphicsValuesCannotReachTheScene(string option)
+    {
+        Assert.Throws<FormatException>(() => Options.Parse(["--benchmark", option]));
+    }
+
+    [Theory]
     [InlineData("--climb-through", "--minutes=NaN")]
     [InlineData("--climb-through", "--minutes=Infinity")]
     [InlineData("--climb-through", "--minutes=1e307")]
