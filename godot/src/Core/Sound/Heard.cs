@@ -1,3 +1,6 @@
+using System;
+using Everest.Simulation;
+
 namespace Everest.Core.Sound;
 
 /// <summary>Where a sound is made, as the player's ears hear it (#371): whether it's their own, how
@@ -92,7 +95,18 @@ public readonly record struct TentHeard(double Distance, double Pan);
 /// outside to 1 sat in it, and whether its stove burns; the nearest tent outside, if one is near;
 /// how warm the day is for the ice, 0 in the cold of the night to 1 at its warmest; and whether they
 /// sleep.</summary>
-public readonly record struct AirHeard(double Wind, double Blowing, double Inside, bool Stove, TentHeard? Tent, double Warmth, bool Asleep);
+public readonly record struct AirHeard(double Wind, double Blowing, double Inside, bool Stove, TentHeard? Tent, double Warmth, bool Asleep)
+{
+    /// <summary>Use the wind that drives the snow, with full volume at the Icefall's strongest gust.
+    /// A gust about to hit the player has its own warning, independent of the continuous wind.</summary>
+    public static AirHeard Outside(IcefallWind wind, SkyTurn sky, double hour, double seconds, double gale, bool gust)
+    {
+        double Blend(double from, double to) => from + sky.Share * (to - from);
+        var speed = Blend(wind.At(hour, sky.From, seconds), wind.At(hour, sky.To, seconds));
+        var warmth = Blend(wind.Warmth(hour, sky.From), wind.Warmth(hour, sky.To));
+        return new AirHeard(Math.Clamp(speed / gale, 0, 1), gust ? 1 : 0, 0, false, null, warmth, false);
+    }
+}
 
 /// <summary>
 /// What hears the climb (#352, #371, #404): told each sound the 3D picture makes, with where it's

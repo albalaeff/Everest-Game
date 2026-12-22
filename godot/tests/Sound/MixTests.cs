@@ -50,35 +50,45 @@ public class TakesTests
     /// <summary>A number as today's file writes it.</summary>
     private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
 
-    [Fact]
-    public void EveryTakeIsWhereTodaysGameHasItInItsSprite()
+    internal static Dictionary<TakeKind, TakeSet> Reference()
     {
-        // While today's game lives, the two must agree (`src/sound/takes.ts`), but for the steps:
-        // Godot's own sprite starts each footing with today's takes, as long as today's, then the
-        // ones picked by ear (#442); the front points' kicks were all picked anew.
+        var sets = new Dictionary<TakeKind, TakeSet>();
         var blocks = Regex.Matches(TodaysTakes, @"""?([a-z-]+)""?: \{\s*sprite: ""(\w+)"",\s*takes: \[(.*?)\],\s*\}", RegexOptions.Singleline);
         Assert.Equal(Enum.GetValues<TakeKind>().Length, blocks.Count);
         foreach (Match block in blocks)
         {
             var kind = Enum.GetValues<TakeKind>().Single(each => Takes.Name(each) == block.Groups[1].Value);
-            var set = Takes.Of(kind);
-            Assert.Equal(block.Groups[2].Value, Takes.Name(set.Sprite));
+            var sprite = Enum.Parse<Sprite>(block.Groups[2].Value, ignoreCase: true);
             var takes = Regex.Matches(block.Groups[3].Value, @"\[([\d.]+), ([\d.]+)\]")
                 .Select(take => new Take(Number(take.Groups[1].Value), Number(take.Groups[2].Value)))
                 .ToList();
-            if (kind == TakeKind.Face)
+            sets.Add(kind, new TakeSet(sprite, takes));
+        }
+        return sets;
+    }
+
+    [Fact]
+    public void EachFootingRetainsItsRecordedCutsAndOtherSoundsMatchTheReference()
+    {
+        foreach (var (kind, reference) in Reference())
+        {
+            var set = Takes.Of(kind);
+            Assert.Equal(reference.Sprite, set.Sprite);
+            if (set.Sprite == Sprite.Steps)
             {
-                Assert.Equal(Sprite.Steps, set.Sprite);
-                Assert.Equal(4 + 8, set.Takes.Count); // the two kicks picked, cut into their takes
-            }
-            else if (set.Sprite == Sprite.Steps)
-            {
-                Assert.True(set.Takes.Count >= takes.Count, Takes.Name(kind));
-                Assert.Equal(takes.Select(take => take.Length), set.Takes.Take(takes.Count).Select(take => take.Length));
+                var extra = kind switch
+                {
+                    TakeKind.SnowCold => 28,
+                    TakeKind.SnowSoft => 24,
+                    TakeKind.Ice => 8,
+                    _ => 0,
+                };
+                Assert.Equal(reference.Takes.Count + extra, set.Takes.Count);
+                Assert.Equal(reference.Takes.Select(t => t.Length), set.Takes.Take(reference.Takes.Count).Select(t => t.Length));
             }
             else
             {
-                Assert.Equal(takes, set.Takes);
+                Assert.Equal(reference.Takes, set.Takes);
             }
         }
     }
@@ -86,13 +96,14 @@ public class TakesTests
     [Fact]
     public void TheStepsTakesFollowOneAnotherWithinTheirSprite()
     {
-        // Godot's own steps (#442): each take after the last one's end, the last before the file's.
+        // The 150 ms gaps vary slightly at the four joins on MP3 frame boundaries.
         var takes = Enum.GetValues<TakeKind>().Select(Takes.Of).Where(set => set.Sprite == Sprite.Steps)
             .SelectMany(set => set.Takes).ToList();
-        Assert.Equal(168, takes.Count);
+        Assert.Equal(114, takes.Count);
         for (var index = 1; index < takes.Count; index++)
         {
-            Assert.True(takes[index].Start >= takes[index - 1].Start + takes[index - 1].Length + 0.1, $"take {index}");
+            var gap = takes[index].Start - (takes[index - 1].Start + takes[index - 1].Length);
+            Assert.InRange(gap, 0.13, 0.16);
         }
         var last = takes[^1];
         Assert.InRange(Seconds(File.ReadAllBytes(Here.Today("godot/sounds/steps.mp3"))) - (last.Start + last.Length), 0.1, 0.2);
@@ -134,12 +145,22 @@ public class TakesTests
     }
 
     [Fact]
-    public void TheSpritesButTheStepsAreTodaysOwnFiles()
+    public void TheSpritesMatchTheCreditedFieldAndFoleyRecordings()
     {
-        foreach (var sprite in Enum.GetValues<Sprite>().Where(sprite => sprite != Sprite.Steps))
+        foreach (var sprite in Enum.GetValues<Sprite>())
         {
             var name = $"{Takes.Name(sprite)}.mp3";
-            Assert.Equal(File.ReadAllBytes(Here.Today($"public/sounds/{name}")), File.ReadAllBytes(Here.Today($"godot/sounds/{name}")));
+            var actual = File.ReadAllBytes(Here.Today($"godot/sounds/{name}"));
+            if (sprite == Sprite.Steps)
+            {
+                // Pin the recording-only edit documented in sounds/CREDITS.md.
+                Assert.Equal("3cb7df5353519e602fac07354e6ab5fa252127b73453642c87de3f4590bf6aa7",
+                    Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(actual)));
+            }
+            else
+            {
+                Assert.Equal(File.ReadAllBytes(Here.Today($"public/sounds/{name}")), actual);
+            }
         }
     }
 }
@@ -147,7 +168,7 @@ public class TakesTests
 /// <summary>
 /// The same climb heard in both games (#404): a scripted climb (steps of every kind, near and far,
 /// breaths, picks, rope work, hazards, the air from a calm night to a gale in a tent), told to
-/// <see cref="ClimbSounds"/> with today's seed, plays exactly what today's game plays for it:
+/// <see cref="ClimbSounds"/> with today's seed, plays the same events with a wider choice of steps.
 /// `golden-plays.json` was recorded from today's `src/sound` with a fake audio context.
 /// </summary>
 public class GoldenPlaysTests
@@ -222,12 +243,15 @@ public class GoldenPlaysTests
     }
 
     [Fact]
-    public void PlaysExactlyWhatTodaysGamePlaysForTheSameClimbAndSeed()
+    public void PlaysTheSameFootingsAndMixAsTheReferenceForTheSameClimbAndSeed()
     {
         using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(Here.Folder(), "golden-plays.json")));
         var recorder = new Recorder();
         Climb(new ClimbSounds(recorder, golden.RootElement.GetProperty("seed").GetInt64()));
 
+        var footsteps = TakesTests.Reference().Where(pair => pair.Value.Sprite == Sprite.Steps)
+            .SelectMany(pair => pair.Value.Takes.Select(take => (take, pair.Key)))
+            .ToDictionary(item => item.take, item => item.Key);
         var expected = golden.RootElement.GetProperty("calls").EnumerateArray().ToList();
         Assert.Equal(expected.Count, recorder.Calls.Count);
         for (var index = 0; index < expected.Count; index++)
@@ -235,18 +259,16 @@ public class GoldenPlaysTests
             var want = expected[index].EnumerateArray().ToList();
             var got = recorder.Calls[index];
             Assert.True(want.Count == got.Length, $"call {index}: {Show(got)}");
-            // Godot's steps are its own (#442): a step plays one of them, picked by the same draw.
             var step = got is ["play", "steps", double, double, ..];
             if (step)
             {
-                Assert.Contains(new Take((double)got[2]!, (double)got[3]!), StepsTakes);
+                // A larger pool changes the random take. It must still match the exact footing.
+                var kind = footsteps[new Take(want[2].GetDouble(), want[3].GetDouble())];
+                Assert.Contains(new Take((double)got[2]!, (double)got[3]!), Takes.Of(kind).Takes);
             }
             for (var field = 0; field < want.Count; field++)
             {
-                if (step && field is 2 or 3)
-                {
-                    continue;
-                }
+                if (step && field is 2 or 3) continue;
                 var same = (want[field].ValueKind, got[field]) switch
                 {
                     (JsonValueKind.String, string text) => want[field].GetString() == text,
@@ -260,9 +282,6 @@ public class GoldenPlaysTests
             }
         }
     }
-
-    private static readonly HashSet<Take> StepsTakes = Enum.GetValues<TakeKind>().Select(Takes.Of)
-        .Where(set => set.Sprite == Sprite.Steps).SelectMany(set => set.Takes).ToHashSet();
 
     /// <summary>Equal to the twelve figures the golden file keeps.</summary>
     private static bool Close(double want, double got) => Math.Abs(want - got) <= 1e-11 + 1e-10 * Math.Abs(want);

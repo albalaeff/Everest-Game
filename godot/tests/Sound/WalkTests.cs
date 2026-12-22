@@ -1,5 +1,9 @@
+using Everest.Content;
 using Everest.Core;
+using Everest.Core.Camps;
 using Everest.Core.Sound;
+using Everest.Simulation;
+using SeededRandom = Everest.Core.Sound.SeededRandom;
 using Xunit;
 
 namespace Everest.Tests.Sound;
@@ -315,6 +319,62 @@ public class WalkEarsTests
         Assert.All(airs, air => Assert.Equal(0.5, air.Air.Warmth, 9));
         Assert.All(airs, air => Assert.Equal((0.0, 0.0, false, false), (air.Air.Blowing, air.Air.Inside, air.Air.Stove, air.Air.Asleep)));
         Assert.Equal(ClearDay.Gust(56 / 60.0), airs[^1].Air.Wind, 9);
+    }
+
+    [Fact]
+    public void TheWindFollowsTheTurningSkyAndAComingGustSoundsOnce()
+    {
+        var knowledge = new KnowledgeBase(KnowledgeFiles.All);
+        var wind = new IcefallWind(knowledge);
+        var gale = knowledge.Number("weather.icefall-gust");
+        AirHeard At(double share) => AirHeard.Outside(wind, new SkyTurn(HazardWeather.Clear, HazardWeather.Storm, share), 14, 0, gale, true);
+        var clear = At(0);
+        var storm = At(1);
+        Assert.True(storm.Wind > clear.Wind);
+        Assert.Equal((clear.Wind + storm.Wind) / 2, At(0.5).Wind, 9);
+        Assert.True(storm.Warmth < clear.Warmth);
+        var player = new FakePlayer();
+        var blowing = new WindSound(player, SeededRandom.FromSeed(404));
+        blowing.Blow(0, storm);
+        blowing.Blow(0, storm);
+        Assert.Equal([TakeKind.Gust], player.Kinds);
+        Assert.True(player.Loops[LoopKind.Storm].Gain > 0);
+        Assert.True(player.Loops[LoopKind.Whistle].Gain > 0);
+    }
+
+    [Fact]
+    public void TheNearestTentOnEitherTeamPansWithTheCameraAndFallsSilentFarAway()
+    {
+        var site = new CampSite(
+            [new TentStand("base-camp", 0, new(-4, 0, 0), 0, true)], null,
+            [new FarStand(new(3, 0, 0), 0, 0, false, false)], (_, _) => 0);
+        var eye = new Spot(0, 0.8, 0);
+        var right = new Spot(1, 0, 0);
+        Assert.Equal(new TentHeard(3, 1), CampSounds.Nearest(site, eye, right));
+        Assert.Equal(new TentHeard(3, -1), CampSounds.Nearest(site, eye, new(-1, 0, 0)));
+        Assert.Equal(new TentHeard(2, -1), CampSounds.Nearest(site, new(-2, 0.8, 0), right));
+        Assert.Null(CampSounds.Nearest(site, new(0, 0.8, 60), right));
+    }
+
+    [Fact]
+    public void TheWalkPassesOnTentAndBodyStateAndStopsBreathsWhenAsleepOrDead()
+    {
+        var heard = new FakeListener();
+        var ears = new WalkEars(Icefall, heard, 7);
+        var camp = new AirHeard(0.7, 0, 1, true, null, 0.3, false);
+        var body = new BreathState(5500, Tiredness.Exhausted, true, true, false);
+        void Listen(AirHeard air, BreathState state)
+        {
+            for (var frame = 0; frame < 60; frame++)
+                ears.Hear(1.0 / 60, 10, 10, Eyes(10), Right(10), air: air, body: state);
+        }
+        Listen(camp, body);
+        Assert.Equal(camp, heard.Airs[^1].Air);
+        var breath = Assert.Single(heard.Breaths);
+        Assert.True(breath.Masked && breath.Hard > 0.9);
+        Listen(camp with { Asleep = true, Stove = false }, body);
+        Listen(camp, body with { Dead = true });
+        Assert.Single(heard.Breaths);
     }
 
     [Fact]

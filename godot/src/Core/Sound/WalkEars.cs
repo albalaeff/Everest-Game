@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Simulation;
 
 namespace Everest.Core.Sound;
 
@@ -16,10 +17,8 @@ public readonly record struct PembaFooting(double Distance, string? Ladder, doub
 /// down, on the ground where the Godot test presses its print (<see cref="Footfalls"/>), on a
 /// ladder's rungs (every other rung across a crevasse, each rung up a wall) and kicked into the ice up
 /// the two steps with no ladder, as today's gait steps them; what each comes down on, the moraine's
-/// stones, the route's bare ice or the snow as soft as the hour has it; the player's breath, paced by
-/// the altitude and the walk; and the air, the wind as a clear day gusts and the sun's warmth on the
-/// ice by the hour (<see cref="ClearDay"/>). The rest of the sounds, the picks, the rope work, the
-/// hazards and the tents, come with the core (#399).
+/// stones, the route's bare ice or the snow as soft as the hour has it. The live climb supplies the
+/// player's breathing, weather and camp state. Isolated walks default to a fresh climber on a clear day.
 /// </summary>
 public sealed class WalkEars
 {
@@ -114,7 +113,7 @@ public sealed class WalkEars
     /// <paramref name="ears"/> says and turned so that <paramref name="right"/> (a length of one)
     /// points to their right. The steps come down, then a breath if one is due, then the air.</summary>
     public void Hear(double seconds, double distance, double hour, Spot ears, Spot right,
-        IReadOnlyList<SnowContact>? contacts = null, PembaFooting? pemba = null)
+        IReadOnlyList<SnowContact>? contacts = null, PembaFooting? pemba = null, AirHeard? air = null, BreathState? body = null)
     {
         seconds = Math.Max(seconds, 0);
         var softness = ClearDay.Softness(hour);
@@ -137,12 +136,16 @@ public sealed class WalkEars
             }
         }
         _elapsed += seconds;
-        var altitude = Altitude(_route.At(distance));
-        foreach (var breath in _breathing.Breathe(seconds, altitude, Tiredness.Fresh, _player.Moving, masked: false))
+        var weather = air ?? new AirHeard(ClearDay.Gust(_elapsed), 0, 0, false, null, ClearDay.Warmth(hour), false);
+        var state = body ?? new BreathState(Altitude(_route.At(distance)), Tiredness.Fresh, _player.Moving, false, false);
+        if (!state.Dead && !weather.Asleep)
         {
-            _listener.Breathed(breath);
+            foreach (var breath in _breathing.Breathe(seconds, state.Altitude, state.Tiredness, state.Moving, state.Masked))
+            {
+                _listener.Breathed(breath);
+            }
         }
-        _listener.Heard(seconds, new AirHeard(ClearDay.Gust(_elapsed), 0, 0, false, null, ClearDay.Warmth(hour), false));
+        _listener.Heard(seconds, weather);
     }
 
     /// <summary>A walker's frame: their pace eased towards walking or standing, and each boot they
