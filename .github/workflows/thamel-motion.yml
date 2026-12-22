@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [stock, candidate]
-        mode: [drive] # Distinct opposite southbound lane; retain completed matched walk evidence.
+        mode: [walk] # Inspect both lane returns. Keep the completed drive pair.
     defaults:
       run:
         shell: pwsh
@@ -114,7 +114,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Run distinct southbound normal-input drive and stationary observation
+      - name: Walk beyond both awning returns, browse and cancel
         timeout-minutes: 25
         env:
           MODE: ${{ matrix.mode }}

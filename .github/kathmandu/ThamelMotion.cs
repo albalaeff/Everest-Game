@@ -91,7 +91,7 @@ public partial class City
         return safe.Length==2&&safe[0]>=.9999f;
     }
 
-    private async Task MotionWalk(Key k, Func<Vector3, bool> reached)
+    private async Task MotionWalk(Key k, Func<Vector3, bool> reached, int limit=240)
     {
         MotionGround();
         using var capsule=new CapsuleShape3D{Radius=.296f,Height=1.76f};
@@ -102,7 +102,7 @@ public partial class City
         var dir=local.Rotated(Vector3.Up,_yaw);
         bool waited=false;
         try {
-            for(int i=0;i<240;i++){
+            for(int i=0;i<limit;i++){
                 var v=new Vector2(_feet.Velocity.X,_feet.Velocity.Z).Length();
                 var probe=dir*(.043f+Mathf.Max(v*v/44f,.13f)+.05f);
                 MotionNeed(MotionFootClear(capsule,probe,1|4|8),"static/vehicle walk sweep blocked");
@@ -142,17 +142,44 @@ public partial class City
         var shop = Streets.Shops[0];
         MotionNeed(shop.Name == "Khumbu Alpine" &&
                    shop.Door.DistanceTo(new Vector3(-475,0,-292)) < .001f,"shop anchor changed");
-        // Disclosed location staging only. No subsequent position or view teleport.
-        _feet.Position = new Vector3(-474f,.08f,-288.60f);
+        // Stage a cleared visit in the disposable test profile, as for the drive.
+        // Walk from beyond both the south downpipe and the outer awning edge.
+        Trip.Clear();
+        if(IsInstanceValid(_valley.GateDoor)) _valley.GateDoor.QueueFree();
+        _feet.Position = new Vector3(-474f,.08f,-286.50f);
         _feet.Velocity = Vector3.Zero;
         _yaw = Mathf.Pi/2;
         _pitch = -.045f;
-        GD.Print("THAMEL QA STAGED near-door walk, not airport arrival");
+        GD.Print("THAMEL QA STAGED cleared walk across both lane returns, not airport arrival");
         for(int i=0;i<12;i++) await MotionTick();
         MotionGround();
-        await MotionShot("south");
-        await MotionWalk(Key.D,p=>p.Z<=-295.30f);
-        await MotionShot("north");
+
+        async Task LookAtReturn(string name, int direction)
+        {
+            void Look(float dx, float dy)
+            {
+                using var mouse=new InputEventMouseMotion{Relative=new Vector2(dx,dy)};
+                Input.ParseInputEvent(mouse);
+                Input.FlushBufferedEvents();
+            }
+            float yaw=_yaw, pitch=_pitch;
+            Look(direction*420,-210);
+            await MotionTick();
+            MotionGround();
+            MotionNeed(Mathf.Abs(_yaw-yaw+direction*1.092f)<.01f &&
+                Mathf.Abs(_pitch-pitch-.483f)<.01f,"oblique look input not accepted");
+            await MotionShot(name);
+            Look(-direction*420,210);
+            await MotionTick();
+            MotionGround();
+            MotionNeed(Mathf.Abs(_yaw-yaw)<.001f&&Mathf.Abs(_pitch-pitch)<.001f,"look did not return");
+        }
+
+        MotionNeed(_feet.Position.Z-shop.Door.Z>5.3f,"short south approach");
+        await LookAtReturn("south",1);
+        await MotionWalk(Key.D,p=>p.Z<=-297.35f,300);
+        MotionNeed(shop.Door.Z-_feet.Position.Z>5.3f,"short north approach");
+        await LookAtReturn("north",-1);
         await MotionWalk(Key.A,p=>p.Z>=-292.13f);
         MotionNeed(Math.Abs(_feet.Position.Z+292)<.17f,"door cross-track error");
         await MotionWalk(Key.W,p=>p.X<=-476.20f);
