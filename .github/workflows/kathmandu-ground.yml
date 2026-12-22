@@ -73,7 +73,6 @@ jobs:
         timeout-minutes: 20
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\ground").FullName
-          $env:EVEREST_KTM_GROUND = '1'
           $log = Join-Path $env:RUNNER_TEMP ground.log
           & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
             Tee-Object -FilePath $log
@@ -88,7 +87,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           foreach ($name in 'basin terrace descent brick slab avenue-dry avenue-rain stone-dry stone-rain earth-dry earth-rain'.Split(' ')) {
-            $frame = [System.Drawing.Bitmap]::new("$env:EVEREST_KTM_CHECK\$name.png")
+            $frame = [System.Drawing.Bitmap]::new("$env:RUNNER_TEMP\ground\$name.png")
             try {
               if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw "Unexpected size for $name" }
               $colors = [Collections.Generic.HashSet[int]]::new()
