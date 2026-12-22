@@ -158,7 +158,7 @@ public partial class City
                                                      0, i < 2 ? -1.39f : 1.39f));
                     using var q = PhysicsRayQueryParameters3D.Create(mount, mount - Vehicle.GlobalBasis.Y * .88f, 2);
                     var hit = space.IntersectRay(q);
-                    Need(!hit.IsEmpty(), $"Missing wheel support {i}");
+                    Need(hit.Count != 0, $"Missing wheel support {i}");
                     var point = hit["position"].AsVector3();
                     var normal = hit["normal"].AsVector3();
                     var vel = Vehicle.LinearVelocity +
