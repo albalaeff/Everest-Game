@@ -1,0 +1,168 @@
+name: Kathmandu isolated walk ratio
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/walk-ratio-review.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-ratio-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'chore/610-walk-ratio-review'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [stock, candidate]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage matched debug-only observer in runner checkout
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          $merge=git rev-parse HEAD
+          $parents=@(git cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge parents=$parents"
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD -or $parents[0] -ne $env:BASE_SHA) { throw 'Unexpected merge parents' }
+          git fetch --depth=1 origin $env:BASE_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $paths=@(git -C .. diff --name-only $env:BASE_SHA $merge)
+          if ($LASTEXITCODE -or $paths.Count -ne 1 -or $paths[0] -ne '.github/workflows/walk-ratio-review.yml') { throw 'Expected a workflow-only change' }
+          $pin='d394c8c3b4a6f30c01a3cf73f10da8cdf50a36ab'
+          git fetch --depth=1 origin refs/heads/dot-ci/walk-610-hosted-qa
+          if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $pin) { throw 'Candidate changed' }
+          $city='godot/src/Kathmandu/City.cs'
+          $walk='godot/src/Kathmandu/WalkPresentation.cs'
+          $observer='.github/kathmandu/Motion610.cs'
+          if ((git rev-parse "HEAD:$city") -ne '7ee323e94dbc690527daa4e7afc4a8bf62f872b2' -or (Test-Path "../$walk")) { throw 'Stock camera changed' }
+          if ((git rev-parse "${pin}:$observer") -ne '720505e9c08d5fa9a83a39556ad574085db7ccf5' -or
+              (git rev-parse "${pin}:$city") -ne '775ec2ca3dcbdedd927f0e982a02feeb3d908272' -or
+              (git rev-parse "${pin}:$walk") -ne '954b6e17ce3939bbaace269399a6526ee06bb8ff') { throw 'Unreviewed source' }
+          git -C .. restore --source=$pin --worktree -- $observer
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:VERSION -eq 'candidate') {
+            git -C .. restore --source=$pin --worktree -- $city $walk
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            Write-Host "APPLIED $pin $city $walk"
+          }
+          $fixture=Join-Path $env:RUNNER_TEMP Motion610.cs
+          Copy-Item ../.github/kathmandu/Motion610.cs $fixture
+          Write-Host "Version=$env:VERSION base=$env:BASE_SHA observer=$pin City=$(git hash-object src/Kathmandu/City.cs)"
+          $src='src/Kathmandu/City.cs'
+          $old='if (_checking) CallDeferred(nameof(CheckCity));'
+          $content=[IO.File]::ReadAllText((Resolve-Path $src).Path)
+          if ([regex]::Matches($content,[regex]::Escape($old)).Count -ne 1) { throw 'Expected single debug dispatch' }
+          $replacement=@'
+          if (_checking) CallDeferred(nameof(CheckCity));
+          #if DEBUG
+                  if (!_checking && OS.GetEnvironment("EVEREST_KTM_610") == "1")
+                      CallDeferred(nameof(Check610Motion));
+          #endif
+          '@
+          [IO.File]::WriteAllText((Resolve-Path $src).Path,$content.Replace($old,$replacement))
+          Copy-Item $fixture src/Kathmandu/Motion610.cs
+
+      - name: Import and compile exact fixture
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Measure 120 fixed draws per simulated second at 60 physics ticks
+        timeout-minutes: 30
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
+          $out=New-Item -ItemType Directory "$env:RUNNER_TEMP\walk610-output"
+          $original=[IO.File]::ReadAllText((Resolve-Path 'project.godot').Path)
+          $anchor='[application]'
+          if ([regex]::Matches($original,[regex]::Escape($anchor)).Count -ne 1 -or $original.Contains('config/use_custom_user_dir')) { throw 'Unexpected project profile settings' }
+          Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
+          $env:EVEREST_KTM_610='1'
+          $failed=$false
+          foreach ($case in @('ratio')) {
+            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected free cursor before case' }
+            $name='ktm-610-'+[Guid]::NewGuid().ToString('N')
+            $env:EVEREST_610_PROFILE_NAME=$name
+            $env:EVEREST_610_CASE=$case
+            $settings=$anchor+"`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$name`""
+            [IO.File]::WriteAllText((Resolve-Path 'project.godot').Path,$original.Replace($anchor,$settings))
+            $log=Join-Path $env:RUNNER_TEMP "walk610-$case.log"
+            $err=Join-Path $env:RUNNER_TEMP "walk610-$case.err"
+            $caseDir=(New-Item -ItemType Directory "$env:RUNNER_TEMP\walk610-$case-views").FullName
+            $env:EVEREST_610_OUTPUT=$caseDir
+            $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
+            if ($case -eq "ratio") { $options=$options.Replace("res://scenes/kathmandu.tscn","--fixed-fps 120 res://scenes/kathmandu.tscn") }
+            $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+            # 68 physics ticks require about 136 software draws plus startup.
+            $expired = !$proc.WaitForExit(1080000)
+            if ($expired) {
+              # Only the exact previously started disposable process tree.
+              $proc.Kill($true); $proc.WaitForExit()
+
+            }
+            $status=$proc.ExitCode
+            $trace=@(Get-Content $log | Where-Object { $_ -match '^KTM610(,| COMPLETE| FAILED)' })
+            $trace | Set-Content (Join-Path $out.FullName "$case.log")
+            Get-Content $log,$err
+            if ($expired) { throw "Ratio exceeded 18 minutes, retained $($trace.Count) records" }
+            Write-Host "WALK610 $case exit $status cursor $([System.Windows.Forms.Cursor]::Clip)"
+            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Unexpected cursor/process residue' }
+            $draws=@($trace -match '^KTM610,draw,ratio,')
+            $ticks=@($trace -match '^KTM610,tick,ratio,')
+            if ($draws.Count -lt 132 -or $draws.Count -gt 140 -or $ticks.Count -ne 56) { throw "Unexpected samples: $($draws.Count) draws and $($ticks.Count) inspected ticks" }
+            if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM610 COMPLETE $case") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
+          }
+          if ($failed) { throw 'Walk, cursor, or process check failed' }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ratio-${{ matrix.version }}
+          path: ${{ runner.temp }}/walk610-output/ratio.log
+          retention-days: 1
+          if-no-files-found: warn
