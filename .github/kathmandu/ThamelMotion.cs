@@ -30,10 +30,23 @@ public partial class City
 
     private async Task MotionTap(Key k)
     {
-        MotionKey(k, true);
-        await MotionTick();
-        MotionKey(k, false);
-        await MotionTick();
+        // Menu-changing inputs must not be dispatched inside a physics/render signal.
+        async Task Edge(bool pressed)
+        {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            bool done=false;
+            Callable.From(()=>{
+                GD.Print($"THAMEL QA INPUT {k} pressed={pressed} panel={Panel} cursor={Input.MouseMode} frame={Engine.GetProcessFrames()}");
+                MotionKey(k,pressed);
+                done=true;
+            }).CallDeferred();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            MotionNeed(done,"deferred input not dispatched");
+            GD.Print($"THAMEL QA INPUT RESULT {k} panel={Panel} cursor={Input.MouseMode} frame={Engine.GetProcessFrames()}");
+        }
+        await Edge(true);
+        await Edge(false);
+        await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
     }
 
     private async Task MotionShot(string name)
@@ -170,7 +183,11 @@ public partial class City
         foreach(float z in new[]{-1.39f,1.39f}) {
             var a=Vehicle.ToGlobal(new Vector3(x,0,z));
             using var q=PhysicsRayQueryParameters3D.Create(a,a-Vehicle.GlobalBasis.Y*.88f,2);
-            if(space.IntersectRay(q).Count==0) return false;
+            var hit=space.IntersectRay(q);
+            if(hit.Count==0){
+                GD.Print($"THAMEL QA WHEEL MISS local=({x},0,{z}) ray={a} to={a-Vehicle.GlobalBasis.Y*.88f}");
+                return false;
+            }
         }
         return true;
     }
@@ -182,18 +199,73 @@ public partial class City
         Input.FlushBufferedEvents();
     }
 
+    private bool MotionDrivePoseOk()
+    {
+        var here=Vehicle.GlobalPosition;float v=Vehicle.Speed;
+        bool play=Driving&&Panel==Page.Play, focus=GetWindow().HasFocus(),
+            capture=Input.MouseMode==Input.MouseModeEnum.Captured, mouse=Input.IsMouseButtonPressed(MouseButton.Right),
+            wheel=MotionWheels(), orbit=Mathf.Abs(_orbit-.96f)<.02f,
+            lane=Mathf.Abs(here.X+470.75f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Back)>.998f,
+            speed=v>=-.05f&&v<2.8f, position=here.Z<-281.7f&&here.Z>-292.4f;
+        bool ok=play&&focus&&capture&&mouse&&wheel&&orbit&&lane&&heading&&speed&&position;
+        if(!ok)GD.Print($"THAMEL QA DRIVE GUARD play={play} focus={focus} capture={capture} rmb={mouse} wheels={wheel} orbit={_orbit:F4}/{orbit} lane={lane} heading={Vehicle.GlobalBasis.Z.Dot(Vector3.Back):F5}/{heading} speed={v:F4}/{speed} pos={here}/{position}");
+        return ok;
+    }
+
+    private (bool clear,bool transient, System.Collections.Generic.Dictionary<ulong,Vector3> actors) MotionLookahead(BoxShape3D chassis,bool immediate=false)
+    {
+        float v=Vehicle.Speed,lead=immediate?0:5f+v*v/4f;
+        chassis.Size=new Vector3(3.1f,2.45f,5.15f+lead);
+        using var q=new PhysicsShapeQueryParameters3D {
+            Shape=chassis, Transform=new(Vehicle.GlobalBasis,Vehicle.ToGlobal(new(0,.62f,-lead*.5f))),
+            CollisionMask=1|8|16,
+            Exclude=new Godot.Collections.Array<Rid>{Vehicle.GetRid(),_feet.GetRid()}
+        };
+        var hits=GetWorld3D().DirectSpaceState.IntersectShape(q,32);
+        var actors=new System.Collections.Generic.Dictionary<ulong,Vector3>();
+        bool dynamicOnly=hits.Count>0;
+        foreach(var hit in hits){
+            var obj=hit["collider"].AsGodotObject() as CollisionObject3D;
+            bool isDynamic=obj is AnimatableBody3D&&obj.CollisionLayer==8 ||
+                obj is CharacterBody3D&&obj.CollisionLayer==16;
+            if(isDynamic&&obj!=null)actors[obj.GetInstanceId()]=obj.GlobalPosition;
+            dynamicOnly &= isDynamic;
+            GD.Print($"THAMEL QA SWEEP immediate={immediate} layer={obj?.CollisionLayer} type={obj?.GetClass()} name={obj?.Name} shape={hit["shape"]} position={obj?.GlobalPosition} transient={isDynamic}");
+        }
+        return(hits.Count==0,dynamicOnly&&hits.Count<32,actors);
+    }
+
     private bool MotionDriveGuard(BoxShape3D chassis)
     {
-        var here=Vehicle.GlobalPosition;
-        float v=Vehicle.Speed, lead=5f+v*v/4f;
-        chassis.Size=new Vector3(3.1f,2.45f,5.15f+lead);
-        return Driving && Panel==Page.Play && GetWindow().HasFocus()
-            && Input.MouseMode==Input.MouseModeEnum.Captured
-            && Input.IsMouseButtonPressed(MouseButton.Right) && MotionWheels()
-            && Mathf.Abs(_orbit-.96f)<.02f
-            && Mathf.Abs(here.X+470.75f)<.20f && Vehicle.GlobalBasis.Z.Dot(Vector3.Back)>.998f
-            && v>=-.05f&&v<2.8f&&here.Z<-281.7f&&here.Z>-292.4f
-            && MotionClear(chassis,new(Vehicle.GlobalBasis,Vehicle.ToGlobal(new(0,.62f,-lead*.5f))));
+        bool pose=MotionDrivePoseOk();
+        bool clear=MotionLookahead(chassis).clear;
+        return pose&&clear;
+    }
+
+    private async Task MotionInitialDriveClear(BoxShape3D chassis)
+    {
+        MotionNeed(MotionDrivePoseOk(),"initial non-clear drive guard failed");
+        var first=MotionLookahead(chassis);
+        if(first.clear)return;
+        MotionNeed(first.transient&&MotionLookahead(chassis,true).clear,"initial sweep blocked by static/unknown obstacle or actual chassis occupied");
+        MotionKey(Key.W,false);MotionKey(Key.Space,true);
+        bool sawMotion=false;int clearTicks=0;
+        try{
+            for(int i=0;i<240;i++){
+                await MotionTick();
+                MotionNeed(MotionDrivePoseOk()&&Input.IsPhysicalKeyPressed(Key.Space)&&
+                    Vehicle.LinearVelocity.Length()<.10f&&Vehicle.AngularVelocity.Length()<.10f&&
+                    MotionLookahead(chassis,true).clear,"not a quiet unobstructed wait");
+                var current=MotionLookahead(chassis);
+                MotionNeed(current.clear||current.transient,"static/unknown lookahead obstruction");
+                foreach(var (id,pos) in current.actors)
+                    if(first.actors.TryGetValue(id,out var old)&&old.DistanceTo(pos)>.08f)sawMotion=true;
+                clearTicks=current.clear?clearTicks+1:0;
+                if(clearTicks>=8&&sawMotion)break;
+            }
+            MotionNeed(clearTicks>=8&&sawMotion,"no verified transient clearance in bounded wait");
+        }finally{MotionKey(Key.Space,false);}
+        MotionNeed(MotionDriveGuard(chassis),"initial drive guard still failed after wait");
     }
 
     private async Task<bool> MotionStop(BoxShape3D chassis)
@@ -246,6 +318,7 @@ public partial class City
             Input.FlushBufferedEvents();
         }
         MotionNeed(Mathf.Abs(_orbit-.96f)<.02f,"normal mouse orbit not accepted");
+        await MotionInitialDriveClear(chassis);
         bool captured=false;
         try {
         for(int i=0;i<480;i++){
