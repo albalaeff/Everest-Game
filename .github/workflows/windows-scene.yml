@@ -109,7 +109,8 @@ jobs:
           if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
 
       - name: Run the city and verify shutdown and cursor release
-        timeout-minutes: 30
+        # Allow the additional full-size terrain and weather views on software D3D12.
+        timeout-minutes: 38
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName

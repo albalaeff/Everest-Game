@@ -27,7 +27,7 @@ internal sealed partial class Valley
     internal ValleySky Sky { get; }
     internal ValleyTerrain Terrain { get; }
     private readonly ValleyFlora _flora;
-    private readonly ValleyBirds _birds;
+    internal ValleyBirds Birds { get; }
     internal RoadGrade Grade { get; }
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
@@ -71,15 +71,16 @@ internal sealed partial class Valley
         _m.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees);
         _flora = new ValleyFlora(root, Terrain, _streetRange);
-        _birds = new ValleyBirds(root);
+        Birds = new ValleyBirds(root);
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
 
     internal void Step(float dt, Vector3 camera)
     {
         Sky.Step(dt);
-        _flora.Step(camera, Sky.Monsoon);
-        _birds.Step(dt, camera, Sky.Monsoon, Sky.Hour);
+        _flora.Step(camera, Sky.Cloud);
+        Terrain.Weather(Sky.Cloud);
+        Birds.Step(dt, camera, Sky.Monsoon, Sky.Hour);
     }
 
     private static bool Reserved(Vector3 p) => (p.X > 603 && Math.Abs(p.Z - 150) < 55)

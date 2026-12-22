@@ -32,13 +32,16 @@ internal sealed partial class ValleyFlora
     };
     private readonly int _patchRadius;
     private Vector2I? _lastPatch;
-    private bool _monsoon;
+    private float _monsoon;
 
     internal ValleyFlora(Node3D root, ValleyTerrain terrain, int streetRange)
     {
         _terrain = terrain;
         _patchRadius = streetRange > 120 ? 2 : 1;
         root.AddChild(_root);
+        _far.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+        _far.AlphaScissorThreshold = .22f;
+        _far.AlbedoTexture = Crown();
         _leaves.SetShaderParameter("sprig", Sprig());
         foreach (var form in Enum.GetValues<Form>()) _models[form] = Model(form);
         _rockHull = [.. new HashSet<Vector3>(_models[Form.Outcrop].GetFaces())];
@@ -81,7 +84,7 @@ internal sealed partial class ValleyFlora
 
         // Groves on the alluvial banks, occasional shade trees on vacant plots.
         float grove = (1 - Mathf.SmoothStep(4, 33, site.Bank)) * .7f;
-        float density = Math.Max(grove, .075f + site.Forest * .91f);
+        float density = Math.Max(grove, .108f + site.Forest * .88f);
         if (rng.NextSingle() >= density) return;
         float pick = rng.NextSingle();
         Form form = pick < site.Forest * .25f ? Form.Rhododendron :
@@ -99,7 +102,7 @@ internal sealed partial class ValleyFlora
     private static Transform3D Pose(Vector3 p, float turn, Vector3 size) =>
         new(new Basis(Vector3.Up, turn) * Basis.FromScale(size), p);
 
-    internal void Step(Vector3 player, bool monsoon = false)
+    internal void Step(Vector3 player, float monsoon)
     {
         if (_monsoon != monsoon)
         {

@@ -143,6 +143,30 @@ public partial class City
             Verify(!terrain.Clear(676, 150, 1) && !terrain.Clear(-611, 58, 1)
                 && !terrain.Clear(619, -400, 1) && !terrain.Clear(-469, -260, 1), "landmark planting exclusions");
             Verify(terrain.Sample(477, -90).Bank < 0 && terrain.Sample(490, -90).Bank > 0, "Bagmati banks");
+            // The former hard cutoff at the tributary head created a 25 m rise in
+            // one grid cell. Also check the chase lens at both reported pitches.
+            float west = terrain.Sample(-1904, 752).Height, east = terrain.Sample(-1888, 752).Height;
+            Verify(Math.Abs(west - east) < 12, "continuous headwater slope");
+            var focus = new Vector3(-1891, terrain.Sample(-1891, 755).Height + 1.8f, 755);
+            foreach (float pitch in new[] { 0f, .2f })
+            {
+                var lens = ChasePosition(focus, new(6.41f, 1.71f - pitch * 6, 0));
+                Verify(lens.Y > terrain.Sample(lens.X, lens.Z).Height, "chase lens above bank");
+            }
+
+            // Reproduce a 59 degree bank on the first side, with a clear fallback.
+            // A fixed test slope keeps the case even when the real stream moves.
+            var origin = new Vector3(704, .67f, 150);
+            var slope = new StaticBody3D { CollisionLayer = 2, Position = origin + Vector3.Right * 1.65f };
+            slope.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(5, .15f, 5) },
+                Rotation = Vector3.Back * Mathf.DegToRad(59) });
+            AddChild(slope);
+            await Frames(3);
+            var exit = FindFooting(origin, Vector3.Right);
+            Verify(exit.HasValue && Math.Abs(exit.Value.X - (origin.X - 1.65f)) < .01f, "exit across from steep ground");
+            var chase = ChasePosition(origin + Vector3.Up * 1.13f, new(6.41f, .51f, 0));
+            Verify(chase.X > origin.X && chase.X < slope.Position.X + 1, "chase lens stops before steep ground");
+            slope.QueueFree();
             Stand(Streets.P(477, 29.35f), 0);
             _pitch = .12f;
             await Capture("bagmati");
@@ -153,10 +177,14 @@ public partial class City
             var sky = _valley.Sky;
             using var weatherKey = new InputEventKey { Pressed = true, Keycode = Key.F7 };
             Handle(weatherKey);
-            Verify(sky.Monsoon, "monsoon on");
+            sky.Step(3.5f);
+            Verify(sky.Monsoon && sky.Cloud is > .4f and < .6f, "monsoon builds gradually");
+            sky.Step(3.5f);
+            Verify(sky.Cloud == 1, "monsoon on");
             await Capture("monsoon");
             Handle(weatherKey);
-            Verify(!sky.Monsoon, "monsoon off");
+            sky.Step(7);
+            Verify(!sky.Monsoon && sky.Cloud == 0, "monsoon off");
             sky.SetHour(23.999f);
             sky.Step(1);
             Verify(sky.Hour < 1, "midnight rollover");
@@ -175,6 +203,9 @@ public partial class City
             _camera.MakeCurrent();
             view.QueueFree();
             _hud.Visible = true;
+            // Exercise the same articulated birds at their normal simulation rate.
+            // A minute and a half covers all three feeding approaches and kite turns.
+            CheckRiverLife();
             GD.Print("KTM CHECK COMPLETE");
             if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
             {
@@ -190,6 +221,34 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private void CheckRiverLife()
+    {
+        var anchor = Streets.P(477, 74);
+        var wildlife = GetNode<Node3D>("ValleyBirds");
+        var duck = wildlife.GetNode<Node3D>("Shelduck4");
+        var mate = wildlife.GetNode<Node3D>("Shelduck5");
+        var kite = wildlife.GetNode<MultiMeshInstance3D>("BlackKiteBody").Multimesh;
+        var pigeons = wildlife.GetNode<MultiMeshInstance3D>("RockPigeonWings").Multimesh;
+        var previous = Vector3.Zero;
+        float stroke = 0, minSeparation = 20;
+        for (int i = 0; i < 5400; i++)
+        {
+            _valley.Birds.Step(1f / 60, anchor, false, 8);
+            var position = duck.Position;
+            minSeparation = Math.Min(minSeparation, position.DistanceTo(mate.Position));
+            if (!duck.Visible || !mate.Visible || _valley.Terrain.Sample(position.X, position.Z).Bank > -1 ||
+                Math.Abs(position.Y + .026f) > .001f || i > 0 && position.DistanceTo(previous) > .04f)
+                throw new InvalidOperationException($"Shelduck lost river contact at {i}");
+            if (kite.VisibleInstanceCount == 0 || pigeons.VisibleInstanceCount == 0 ||
+                !kite.GetInstanceTransform(0).IsFinite() || !pigeons.GetInstanceTransform(0).IsFinite())
+                throw new InvalidOperationException($"Invalid flight pose at {i}");
+            stroke = Math.Max(stroke, Math.Abs(pigeons.GetInstanceTransform(0).Basis.X.Y));
+            previous = position;
+        }
+        if (minSeparation < .6f || stroke < .1f) throw new InvalidOperationException("Wildlife movement");
+        GD.Print($"KTM PASS river wildlife 5400 samples, separation {minSeparation:F2}, wing stroke {stroke:F2}");
     }
 
     // Render each actual skinned mesh in the same light. This catches import, rigging,

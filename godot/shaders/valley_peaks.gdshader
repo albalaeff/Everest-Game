@@ -8,6 +8,7 @@ uniform sampler2D ridges : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_light;
 uniform vec3 sky_light;
 uniform vec3 haze;
+uniform float cloud;
 varying vec3 world;
 
 void vertex() {
@@ -15,6 +16,9 @@ void vertex() {
 }
 
 void fragment() {
+    // The advancing cloud bank first veils the foothills and finally swallows
+    // the summits. Screen-door fade keeps the mountain in the opaque depth pass.
+    float coverage = smoothstep(.47, 1., cloud);
     vec3 n = normalize(cross(dFdx(world), dFdy(world)));
     if (n.y < 0.0) n = -n;
     // Sample along the arcuate front of the range. Vertical flutings on the steep
@@ -39,5 +43,7 @@ void fragment() {
     vec3 lit = colour * (sky_light * (.65 + .35 * n.y) + sun_light * light);
     float veil = mix(.76, .36, smoothstep(.12, .36, altitude));
     veil += .12 * smoothstep(8500.0, 12000.0, reach);
+    if (coverage > fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(.06711, .00584))))) discard;
+    veil = mix(veil, 1., cloud);
     ALBEDO = mix(lit, haze * vec3(1.02, 1.09, 1.14), veil);
 }

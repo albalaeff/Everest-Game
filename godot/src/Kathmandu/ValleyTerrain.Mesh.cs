@@ -10,6 +10,14 @@ internal sealed partial class ValleyTerrain
     private readonly ShaderMaterial _ground = new() { Shader = GD.Load<Shader>("res://shaders/valley_ground.gdshader") };
     private readonly ShaderMaterial _water = new() { Shader = GD.Load<Shader>("res://shaders/valley_river.gdshader") };
 
+    private float _lastCloud;
+    internal void Weather(float cloud)
+    {
+        if (_lastCloud == cloud) return;
+        _lastCloud = cloud;
+        _water.SetShaderParameter("storm", cloud);
+    }
+
     private void Build(Node3D root)
     {
         var land = new Node3D { Name = "KathmanduValley" };
@@ -41,6 +49,7 @@ internal sealed partial class ValleyTerrain
             foreach (var p in new[] { a, b, c, a, c, d })
             {
                 river.SetUV(new(p.X - 477, 1));
+                river.SetUV2(Vector2.Down);
                 river.SetNormal(Vector3.Up);
                 river.AddVertex(p);
             }
@@ -119,6 +128,7 @@ internal sealed partial class ValleyTerrain
                             p.Y = _grid[(z + id / n) * Count + x + id % n].Level;
                             river.SetNormal(Vector3.Up);
                             river.SetUV(new(uv[id].X, 0));
+                            river.SetUV2(River(p.X, p.Z).Flow);
                             river.AddVertex(p);
                         }
                         Surface(l);

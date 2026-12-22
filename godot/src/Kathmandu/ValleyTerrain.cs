@@ -150,10 +150,11 @@ internal sealed partial class ValleyTerrain
 
     // The middle reach stays between the original stone walls. The two built-up
     // intervals between it and the floodplain are covered drains, below street level.
-    private static (float Bank, float Level) River(float x, float z)
+    private static (float Bank, float Level, Vector2 Flow) River(float x, float z)
     {
         float t = Max(0, -z - 736);
         float centre = 477 + 126 * Sin(z * .005f) + 39 * Sin(z * .014f) + t * .39f;
+        var flow = new Vector2(.63f * Cos(z * .005f) + .546f * Cos(z * .014f) - (t > 0 ? .39f : 0), 1).Normalized();
         float width = 17 + 3 * Cos(z * .023f);
         float bank = Abs(x - centre) - width + Max(0, Abs(z) - 2280) * .8f;
         float y = .04f + t * t * .000033f;
@@ -162,21 +163,27 @@ internal sealed partial class ValleyTerrain
             float neck = 477 + 126 * Sin(start * .005f) + 39 * Sin(start * .014f)
                 + Max(0, -start - 736) * .39f;
             float dx = (x - neck) * side;
-            if (dx < -10 || dx > length + 40) return;
-            float line = start - dx * .25f + 36 * Sin(dx / 83) + 19 * Sin(dx / 42);
+            // Extend a rounded headwater cap beyond the source. Its influence has
+            // fully faded at the search boundary, including the floodplain shoulder.
+            if (dx < -240 || dx > length + 240) return;
+            float along = Math.Clamp(dx, 0, length);
+            float line = start - along * .25f + 36 * Sin(along / 83) + 19 * Sin(along / 42);
             // Keep each reach wider than the half-diagonal of the outer grid.
             float half = 9 + 5 * Ease(1420, 1590, Max(Abs(x), Abs(z)));
-            float edge = Abs(z - line) - half + Max(0, dx - length);
+            float excess = dx - along;
+            float edge = Sqrt((z - line) * (z - line) + excess * excess) - half;
             if (edge >= bank) return;
             float baseT = Max(0, -start - 736);
-            float stream = .04f + baseT * baseT * .000033f + 68 * Pow(Max(0, dx / length), 2.6f);
+            float stream = .04f + baseT * baseT * .000033f + 68 * Pow(along / length, 2.6f);
             y = float.Lerp(y, stream, Ease(0, 42, dx));
+            var descending = new Vector2(-side, .25f - (36f / 83) * Cos(along / 83) - (19f / 42) * Cos(along / 42));
+            flow = flow.Lerp(descending.Normalized(), Ease(0, 40, dx));
             bank = edge;
         }
         Branch(-975, -1, 2370);
         Branch(-1360, 1, 1360);
         Branch(1460, -1, 2470);
-        return (bank, y);
+        return (bank, y, flow);
     }
 
     private Site Generate(float x, float z)
@@ -192,7 +199,7 @@ internal sealed partial class ValleyTerrain
 
         float land = Noise(x / 310, z / 310), fine = Noise(x / 46, z / 46);
         float patch = .58f * Noise(x / 123, z / 123) + .42f * fine;
-        var (shore, water) = River(x, z);
+        var (shore, water, _) = River(x, z);
         float blend = Ease(0, 86, distance);
         float cut = Ease(2, 118, shore);
         float hill = Ease(335, 1000, distance);

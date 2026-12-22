@@ -10,7 +10,9 @@ namespace Everest.Kathmandu;
 internal sealed class ValleyBirds
 {
     private readonly Flight _kites, _pigeons;
-    private readonly List<(Node3D Root, Node3D Head, MeshInstance3D Wake, float Reach, float Phase)> _ducks = [];
+    private sealed record Swimmer(Node3D Root, Node3D Body, Node3D Head, Node3D Left, Node3D Right,
+        Node3D Wake, Node3D Drops, float Reach, int Id);
+    private readonly List<Swimmer> _ducks = [];
     private float _time, _storm;
 
     internal ValleyBirds(Node3D root)
@@ -33,6 +35,15 @@ internal sealed class ValleyBirds
         var body = Shelduck(false);
         var head = Shelduck(true);
         var wake = Wake();
+        var web = new Plumage();
+        web.Shell("47291a", new(0, -.044f, 0), new(.009f, .059f, .009f), rings: 3);
+        web.Quad(new("6a3621"), new(-.01f, -.082f, 0), new(-.033f, -.095f, -.06f),
+            new(.033f, -.095f, -.06f), new(.01f, -.082f, 0));
+        var foot = web.Done();
+        var spray = new Plumage();
+        for (int i = -1; i <= 1; i++)
+            spray.Shell("b7d6e0", new(.017f * i, .023f * i, -.01f * i), new(.004f, .008f, .004f), rings: 3);
+        var drops = spray.Done();
         foreach (float reach in new[] { -92f, 9f, 74f, 211f })
         {
             // Reserve the entire swim loop plus a metre of trailing wake on each side.
@@ -41,11 +52,15 @@ internal sealed class ValleyBirds
             {
                 var bird = new Node3D { Name = $"Shelduck{_ducks.Count}", Visible = false };
                 wildlife.AddChild(bird);
-                Model.Part(bird, body, Vector3.Zero);
-                var neck = Model.Part(bird, head, new(0, .132f, -.155f));
+                var trunk = Model.Part(bird, body, Vector3.Zero);
+                var neck = Model.Part(trunk, head, new(0, .132f, -.155f));
+                var left = Model.Part(trunk, foot, new(-.055f, .029f, .086f));
+                var right = Model.Part(trunk, foot, new(.055f, .029f, .086f));
                 var ripple = Model.Part(bird, wake, new(0, .009f, 0));
                 ripple.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                _ducks.Add((bird, neck, ripple, reach, reach * .29f + i * .55f));
+                var splash = Model.Part(bird, drops, Vector3.Zero);
+                splash.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                _ducks.Add(new(bird, trunk, neck, left, right, ripple, splash, reach, _ducks.Count));
             }
         }
     }
@@ -57,29 +72,62 @@ internal sealed class ValleyBirds
         float daylight = Mathf.SmoothStep(5.8f, 6.7f, hour) * (1 - Mathf.SmoothStep(17, 18.4f, hour));
         _kites.Step(_time, camera, daylight * (1 - _storm * .88f));
         _pigeons.Step(_time, camera, daylight * (1 - _storm * .65f));
-        foreach (var (bird, neck, ripple, reach, phase) in _ducks)
+        foreach (var duck in _ducks)
         {
-            var centre = new Vector3(477, -.026f, reach);
+            var centre = new Vector3(477, -.026f, duck.Reach);
             bool near = camera.DistanceSquaredTo(centre) < 110 * 110;
-            if (bird.Visible != near) bird.Visible = near;
-            if (!near) continue;
-            float paddle = _time * .24f + phase;
-            float a = phase + _time * .098f + .16f * MathF.Sin(paddle);
-            var position = centre + P(3.1f * MathF.Cos(a), 7 * MathF.Sin(a));
-            var velocity = P(-3.1f * MathF.Sin(a), 7 * MathF.Cos(a)) * (.098f + .0384f * MathF.Cos(paddle));
-            bird.Transform = new(Basis.LookingAt(velocity, Vector3.Up), position);
-            float bob = MathF.Sin(phase + _time * 3);
-            neck.Rotation = new(.05f * bob - 1.21f * Mathf.SmoothStep(.84f, 1, MathF.Sin(.71f * _time + phase)),
-                .46f * MathF.Sin(_time * 1.24f + phase), 0);
-            ripple.Scale = new(1 + .045f * bob, 1, .55f + .74f * velocity.Length());
+            if (duck.Root.Visible != near) duck.Root.Visible = near;
+            if (near) Paddle(duck, centre, _time);
         }
     }
 
-    // One instanced draw each for torsos, upper wings and primaries. The second
+    private static void Paddle(Swimmer bird, Vector3 centre, float time)
+    {
+        // Each pair follows a common course. Slow at the two shallows, never
+        // closer than a body length to the reed shelves, even when upending.
+        float seed = bird.Id * 2.37f;
+        float lap = time * .103f + bird.Reach * .29f + (bird.Id % 2) * .88f;
+        float a = lap - .475f * MathF.Sin(2 * lap);
+        var position = centre + P(5.85f * MathF.Cos(a), 6.8f * MathF.Sin(a));
+        var tangent = P(-5.85f * MathF.Sin(a), 6.8f * MathF.Cos(a));
+        var through = tangent * (.103f * (1 - .95f * MathF.Cos(2 * lap))) - Vector3.Back * .05f;
+        // Follow, steer with one deeper stroke, then tread against the current.
+        float hold = Mathf.SmoothStep(.7f, .99f, -MathF.Cos(lap));
+        float turn = .31f * MathF.Sin(a * 2) + .19f * hold;
+        float beat = time * (6.6f + .54f * MathF.Sin(seed)) + seed;
+        float coast = Mathf.SmoothStep(.35f, .86f, MathF.Sin(time * 1.82f + seed));
+        float drive = float.Lerp(1 - .91f * coast, .53f, hold);
+        bird.Root.Transform = new(Basis.LookingAt(tangent, Vector3.Up), position);
+        bird.Left.Rotation = Vector3.Right * ((.84f + turn) * drive * MathF.Sin(beat) - .42f);
+        bird.Right.Rotation = Vector3.Right * ((turn - .84f) * drive * MathF.Sin(beat) - .42f);
+        float speed = through.Length();
+        bird.Wake.Visible = speed > .08f;
+        bird.Wake.Scale = new(.48f + .41f * speed, 1, .16f + .83f * speed);
+
+        // One feeding action per approach, with an independent offset from the mate.
+        int pass = Mathf.FloorToInt(lap / Mathf.Pi + .5f);
+        int take = ((pass + bird.Id) % 3 + 3) % 3;
+        float duration = take == 0 ? 1f : take == 1 ? 1.4f : 1.8f;
+        float local = (lap - pass * Mathf.Pi) / .103f + .5f * duration;
+        float dip = Mathf.SmoothStep(0, .34f * duration, local) *
+            (1 - Mathf.SmoothStep(.6f * duration, duration, local));
+        float tip = take == 0 ? .13f : take == 1 ? .35f : 1.04f;
+        float reach = take == 0 ? 1.08f : take == 1 ? 1.24f : .65f;
+        bird.Body.Rotation = new(-tip * dip, 0, .031f * drive * MathF.Cos(beat));
+        bird.Head.Rotation = new(.042f * MathF.Sin(beat) - reach * dip,
+            .44f * MathF.Sin(time * 1.24f + seed) * (1 - dip), 0);
+        float fall = local - duration;
+        bird.Drops.Visible = fall >= 0 && fall < .22f;
+        if (bird.Drops.Visible)
+            bird.Drops.Position = bird.Body.Transform * (bird.Head.Transform * new Vector3(0, .09f, -.2f))
+                + Vector3.Down * (4.9f * fall * fall);
+    }
+
+    // One instanced draw each for torsos, tails, upper wings and primaries. The second
     // joint lags the shoulder on the recovery stroke and levels out in a glide.
     private sealed class Flight
     {
-        private readonly MultiMesh _bodies, _shoulders, _tips;
+        private readonly MultiMesh _bodies, _tails, _shoulders, _tips;
         private readonly Vector3[] _centres;
         private readonly bool _kite;
         private readonly int _count;
@@ -104,8 +152,59 @@ internal sealed class ValleyBirds
                 return batch;
             }
             _bodies = Batch("Body", Body(kite), 1);
+            _tails = Batch("Tail", TailFan(kite), 1);
             _shoulders = Batch("Wings", Wing(kite, false), 2);
             _tips = Batch("Primaries", Wing(kite, true), 2);
+        }
+
+        // Absolute-time paths preserve the same take, heading and wing phase
+        // after leaving view. Each manoeuvre blends back onto its shared course.
+        private Vector3 Course(float time, int group, int member, float seed, float radius, float rate,
+            out int take, out float local)
+        {
+            float interval = _kite ? 11 : 4;
+            float clock = time + (_kite ? 3.17f * group : 1.37f * group - .13f * member) + 2;
+            int leg = Mathf.FloorToInt(clock / interval);
+            take = leg % 3;
+            local = clock - leg * interval;
+            float u = local / interval;
+            float weight = MathF.Sin(Mathf.Pi * u);
+            weight *= weight;
+            float a = group * 2.4f + rate * time;
+            float r = radius;
+            Vector3 offset = Vector3.Zero;
+            if (_kite)
+            {
+                if (take == 0) // rise and tighten into lift
+                {
+                    r -= 10 * weight;
+                    offset.Y = 6 * weight;
+                }
+                else if (take == 1) // turn with the drifting thermal
+                    offset = new Vector3(12, 4, 6) * weight;
+                else
+                {
+                    // Project the middle of the arc onto the slope's tangent.
+                    float straight = Mathf.SmoothStep(0, .28f, u) * (1 - Mathf.SmoothStep(.72f, 1, u));
+                    r = float.Lerp(r, r / MathF.Cos(rate * (local - 5.5f)), straight);
+                    offset.Y = (u - .25f) * weight * 11;
+                }
+                // Bleed speed and height as lift falls away. The next 1.6 s
+                // of powered strokes then carry the bird back to its course.
+                float sink = Mathf.SmoothStep(7.7f, 9.4f, local) * (1 - Mathf.SmoothStep(9.4f, 11, local));
+                a -= rate * .26f * sink;
+                offset.Y -= (take == 0 ? 2.8f : take == 1 ? .65f : 1.55f) * sink;
+            }
+            else
+            {
+                // Follow the neighbour ahead, coast, then part into two lanes
+                // above the roofline. Keep a longitudinal gap through the split.
+                a -= rate * member * (.24f - (take == 0 ? .058f * weight : 0));
+                r += 1.38f * MathF.Sin(seed + time * .57f);
+                if (take == 2) r += (member % 2 == 0 ? 5 : -5) * weight;
+                offset.Y = 2.7f * MathF.Sin(2 * a + seed) - (take == 1 ? weight : 0);
+            }
+            return offset + P(r * MathF.Cos(a), r * MathF.Sin(a));
         }
 
         public void Step(float t, Vector3 eye, float activity)
@@ -119,35 +218,42 @@ internal sealed class ValleyBirds
                 float radius = _kite ? 55 + i * 4 : 42 + i * 3;
                 float speed = _kite ? 9 : 12;
                 float rate = (i % 2 == 0 ? 1 : -1) * speed / radius;
-                float turn = i * 2.4f + rate * t;
                 for (int j = 0; j < _count; j++)
                 {
                     int slot = i * _count + j;
                     float seed = slot * 1.83f;
-                    float drift = .9f * t + seed, spread = seed + t * .57f;
-                    float a = turn - rate * j * .21f + .026f * MathF.Sin(drift);
-                    float r = radius + 3.2f * MathF.Sin(spread);
-                    float climb = a * 2 + seed;
-                    var radial = P(MathF.Cos(a), MathF.Sin(a));
-                    var p = centre + radial * r + Vector3.Up * (4 * MathF.Sin(climb));
-                    // Track the tangent of the drifting orbit, including the climb.
-                    float angular = rate + .0234f * MathF.Cos(drift);
-                    var forward = radial * (1.824f * MathF.Cos(spread))
-                        + new Vector3(-r * radial.Z, 8 * MathF.Cos(climb), r * radial.X) * angular;
-                    float bank = -MathF.Atan(r * angular * MathF.Abs(angular) / 9.81f);
-                    var basis = Basis.LookingAt(forward, Vector3.Up) * new Basis(Vector3.Back, bank);
+                    var here = Course(t, i, j, seed, radius, rate, out int take, out float local);
+                    var before = Course(t - .24f, i, j, seed, radius, rate, out _, out _);
+                    var after = Course(t + .24f, i, j, seed, radius, rate, out _, out _);
+                    var heading = Basis.LookingAt(after - before, Vector3.Up);
+                    var acceleration = (after + before - 2 * here) / (.24f * .24f);
+                    float bank = -MathF.Atan(acceleration.Dot(heading.X) / 9.81f);
+                    var basis = heading * new Basis(Vector3.Back, bank);
                     float size = (_kite ? 1 : .47f) * (1 + .07f * MathF.Cos(seed));
-                    var pose = new Transform3D(basis * Basis.FromScale(Vector3.One * size), p);
+                    var pose = new Transform3D(basis * Basis.FromScale(Vector3.One * size), centre + here);
                     _bodies.SetInstanceTransform(n, pose);
-                    float phase = t * (_kite ? 16 : 34 + .8f * MathF.Sin(seed)) + seed;
-                    float effort = Mathf.SmoothStep(_kite ? .62f : -.65f, _kite ? .92f : -.24f,
-                        MathF.Sin(t * (_kite ? .68f : 1.6f) + seed));
+                    float phase = t * (34 + .8f * MathF.Sin(seed)) + seed;
+                    float effort = take == 1 ? 1 - Mathf.SmoothStep(.8f, 1.34f, local) *
+                        (1 - Mathf.SmoothStep(2, 2.55f, local)) : 1;
+                    if (_kite)
+                    {
+                        // Leave lift with a climbing burst, shallow correction
+                        // or banked turn exit. Ease wrists back to full span.
+                        int beats = take == 0 ? 4 : take == 1 ? 2 : 3;
+                        float recovery = Mathf.Clamp((local - 9.4f) / 1.6f, 0, 1);
+                        phase = Mathf.Tau * beats * recovery;
+                        effort = Mathf.SmoothStep(0, .11f, recovery) * (1 - Mathf.SmoothStep(.89f, 1, recovery))
+                            * (take == 1 ? .55f : 1);
+                    }
+                    var trim = Basis.FromEuler(new(-heading.Z.Y * .52f, bank * .46f, -bank * .28f));
+                    _tails.SetInstanceTransform(n, pose * new Transform3D(trim, Vector3.Back * .104f));
                     float stroke = .1f + (_kite ? .55f : .89f) * effort * MathF.Sin(phase);
                     float wrist = -.1f - .5f * effort * MathF.Cos(phase);
                     for (int side = 0; side < 2; side++)
                     {
                         float sign = side == 0 ? -1 : 1;
-                        var wing = pose * new Transform3D(new Basis(Vector3.Back, sign * stroke)
+                        float steering = _kite && take == 2 ? bank * .51f * effort : 0;
+                        var wing = pose * new Transform3D(new Basis(Vector3.Back, sign * stroke + steering)
                             * Basis.FromScale(new(sign, 1, 1)), new(sign * .032f, .018f, 0));
                         _shoulders.SetInstanceTransform(2 * n + side, wing);
                         _tips.SetInstanceTransform(2 * n + side, wing * new Transform3D(
@@ -157,7 +263,7 @@ internal sealed class ValleyBirds
                 }
             }
             if (_bodies.VisibleInstanceCount == n) return;
-            _bodies.VisibleInstanceCount = n;
+            _bodies.VisibleInstanceCount = _tails.VisibleInstanceCount = n;
             _shoulders.VisibleInstanceCount = _tips.VisibleInstanceCount = n * 2;
         }
     }
@@ -220,12 +326,18 @@ internal sealed class ValleyBirds
         m.Shell(kite ? "5e4836" : "70849a", Vector3.Zero, new(.069f, .067f, .182f), rings: 4);
         m.Shell(kite ? "826951" : "43575b", new(0, .026f, -.164f), new(.043f, .047f, .068f), rings: 3);
         m.Shell("322d27", new(0, .01f, -.22f), new(.018f, .016f, .041f), rings: 3);
-        Vector3 Tail(float x) => new(x * .112f, -.012f, kite ? .271f + .068f * MathF.Abs(x) : .282f - .029f * x * x);
+        return m.Done();
+    }
+
+    private static ArrayMesh TailFan(bool kite)
+    {
+        var m = new Plumage();
+        Vector3 Tail(float x) => new(x * .112f, -.012f, kite ? .167f + .068f * MathF.Abs(x) : .178f - .029f * x * x);
         for (int i = -5; i < 5; i++)
         {
             float x = i / 5f;
             m.Quad(new Color(kite ? "463629" : "384452").Lightened(.015f * (i & 1)),
-                P(x * .038f, .104f), P((x + .2f) * .038f, .104f), Tail(x + .2f), Tail(x));
+                P(x * .038f, 0), P((x + .2f) * .038f, 0), Tail(x + .2f), Tail(x));
         }
         return m.Done();
     }

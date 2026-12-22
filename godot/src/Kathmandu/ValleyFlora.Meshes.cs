@@ -35,34 +35,63 @@ internal sealed partial class ValleyFlora
         return mesh.Commit();
     }
 
+    // Two crossed, mipmapped profiles keep the canopy irregular beyond the
+    // detailed stands. The crown and trunk use the same local scale as Tree().
     private static ArrayMesh Silhouette()
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        var leaf = new Color("516e37");
-        var wood = new Color("554737");
-        for (int i = 0; i < 5; i++)
-        {
-            var a = Radial(i * Mathf.Tau / 5);
-            var b = Radial((i + 1) * Mathf.Tau / 5);
-            var p = .86f * a + Up * (.6f + .07f * a.X);
-            var q = .86f * b + Up * (.6f + .07f * b.X);
-            Vertex(mesh, p, a, leaf);
-            Vertex(mesh, q, b, leaf);
-            Vertex(mesh, Up, Up, leaf.Lightened(.11f));
-            Vertex(mesh, q, b, leaf);
-            Vertex(mesh, p, a, leaf);
-            Vertex(mesh, Up * .28f, -Up, leaf.Darkened(.45f));
-        }
         for (int j = 0; j < 2; j++)
         {
-            var radius = Radial(j * Mathf.Pi / 2) * .065f;
-            Vertex(mesh, -radius - Up * .035f, Up, wood);
-            Vertex(mesh, radius - Up * .035f, Up, wood);
-            Vertex(mesh, Up * .66f, Up, wood);
+            var radius = Radial(j * Mathf.Pi / 2) * 1.14f;
+            void Corner(float u, float v)
+            {
+                var point = radius * (2 * u - 1) + Up * (v * 1.19f - .04f);
+                Vertex(mesh, point, (Up + radius * (u - .5f)).Normalized(), Colors.White, 0, 0, u, v);
+            }
+            Corner(0, 0); Corner(0, 1); Corner(1, 1);
+            Corner(0, 0); Corner(1, 1); Corner(1, 0);
         }
         mesh.Index();
         return mesh.Commit();
+    }
+
+    private static ImageTexture Crown()
+    {
+        const int n = 160;
+        var pixels = new byte[n * n * 4];
+        var rng = new Random(489);
+        void Paint(int x, int y, Color colour)
+        {
+            int k = 4 * (y * n + x);
+            pixels[k] = (byte)colour.R8;
+            pixels[k + 1] = (byte)colour.G8;
+            pixels[k + 2] = (byte)colour.B8;
+            pixels[k + 3] = 255;
+        }
+        var wood = new Color("594934");
+        for (int y = 0; y < 94; y++)
+            for (int x = 76 + y / 30; x <= 84 - y / 30; x++) Paint(x, y, wood);
+        var deep = new Color("273e23");
+        var light = new Color("789244");
+        for (int i = 0; i < 142; i++)
+        {
+            float a = rng.NextSingle() * Mathf.Tau;
+            float radius = MathF.Sqrt(rng.NextSingle());
+            float cx = 80 + 60 * radius * MathF.Cos(a), cy = 98 + 40 * radius * MathF.Sin(a);
+            float size = 8 + rng.NextSingle() * 12;
+            for (int y = (int)(cy - size); y <= Math.Min(n - 1, cy + size); y++)
+                for (int x = Math.Max(0, (int)(cx - size)); x <= Math.Min(n - 1, cx + size); x++)
+                {
+                    float d = new Vector2(cx - x, cy - y).Length() / size;
+                    if (d > .68f + rng.NextSingle() * .32f) continue;
+                    float value = .24f + (y - 60) * .006f + .27f * rng.NextSingle() - .28f * d;
+                    Paint(x, y, deep.Lerp(light, Mathf.Clamp(value, 0, 1)));
+                }
+        }
+        using var image = Image.CreateFromData(n, n, false, Image.Format.Rgba8, pixels);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
     }
 
     private static void Limb(SurfaceTool mesh, Vector3 from, Vector3 to, float baseRadius, float endRadius, int sides)

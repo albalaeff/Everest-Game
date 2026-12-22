@@ -20,7 +20,8 @@ internal sealed class ValleySky
     private readonly MeshInstance3D _peaks, _pool;
     private DateOnly _date = new(2026, 1, 3);
     private double _clock = 8;
-    private float _elapsed, _wind;
+    private float _elapsed, _wind, _cover;
+    internal float Cloud => Mathf.SmoothStep(0, 1, _cover);
 
     internal float Hour => (float)_clock;
     internal bool Monsoon { get; private set; }
@@ -90,6 +91,7 @@ internal sealed class ValleySky
         _wind = (_wind + dt * .0014f) % 1;
         RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(550, 4700, _wind, 0));
         RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _wind, 0));
+        _cover = Mathf.MoveToward(_cover, Monsoon ? 1 : 0, dt / 7);
         _elapsed += dt;
         if (_elapsed >= .125f) Apply();
     }
@@ -138,17 +140,18 @@ internal sealed class ValleySky
             Mathf.SmoothStep(-1, 9, altitude) * float.Lerp(1.95f, 2.45f, high);
         _sun.Basis = Basis.LookingAt(-toward, Math.Abs(toward.Y) > .99f ? Vector3.Forward : Vector3.Up);
         _sun.LightColor = night ? new("b8d5ff") : new Color("ffbc7b").Lerp(new("fff3db"), high);
-        _sun.LightEnergy = Monsoon ? 0 : direct;
+        float cloud = Cloud;
+        _sun.LightEnergy = (1 - cloud) * direct;
         _sun.Visible = _sun.LightEnergy > .001f;
         RenderingServer.GlobalShaderParameterSet("sun_direction", toward);
 
-        _air.AmbientLightColor = new Color("8ba9e4").Lerp(Monsoon ? new("c7d4e4") : new("b8d3f8"), day);
-        _air.AmbientLightEnergy = float.Lerp(.075f, Monsoon ? .57f : .45f, day);
+        _air.AmbientLightColor = new Color("8ba9e4").Lerp(new Color("b8d3f8").Lerp(new("c7d4e4"), cloud), day);
+        _air.AmbientLightEnergy = float.Lerp(.075f, .45f + cloud * .12f, day);
         _air.TonemapExposure = float.Lerp(1.95f, 1.12f, day);
-        _air.FogDensity = Monsoon ? .00118f : .00021f + .00013f * mist;
-        _air.FogHeightDensity = .0008f * mist;
-        _air.FogLightColor = new Color("788bb0").Lerp(Monsoon ? new("aab6c5") : new("b0c9e2"), day);
-        _air.FogLightEnergy = float.Lerp(.055f, Monsoon ? .68f : .83f, day);
+        _air.FogDensity = float.Lerp(.00021f + .00013f * mist, .00118f, cloud);
+        _air.FogHeightDensity = .00044f * mist;
+        _air.FogLightColor = new Color("788bb0").Lerp(new Color("b0c9e2").Lerp(new("aab6c5"), cloud), day);
+        _air.FogLightEnergy = float.Lerp(.055f, .83f - .15f * cloud, day);
 
         static Vector3 Linear(Color c, float energy)
         {
@@ -158,9 +161,9 @@ internal sealed class ValleySky
         var light = Linear(_sun.LightColor, direct);
         var ambient = Linear(_air.AmbientLightColor, _air.AmbientLightEnergy);
         var haze = Linear(_air.FogLightColor, _air.FogLightEnergy);
-        var blue = new Vector3(.003f, .006f, .018f).Lerp(new(.06f, .205f, .53f), day);
+        var blue = new Vector3(.003f, .006f, .018f).Lerp(new(.045f, .205f, .54f), day);
         var rim = new Vector3(.012f, .02f, .045f).Lerp(
-            new Vector3(1.1f, .65f, .36f).Lerp(new(.62f, .79f, 1.04f), high), day);
+            new Vector3(.84f, .76f, .69f).Lerp(new(.56f, .76f, 1.04f), high), day);
         _heavens.Show(view, altitude, [blue.X, blue.Y, blue.Z]);
         _sky.SetShaderParameter("zenith", blue);
         _sky.SetShaderParameter("horizon", rim);
@@ -170,14 +173,15 @@ internal sealed class ValleySky
         _sky.SetShaderParameter("sun_light", light);
         _sky.SetShaderParameter("disc", night ? 0f : Mathf.SmoothStep(-1, 2, altitude));
         _sky.SetShaderParameter("moon_glow", night ? 1f : 0f);
-        _sky.SetShaderParameter("cover", Monsoon ? 1f : 0f);
-        _sky.SetShaderParameter("wisps", Monsoon ? 0f : .2f);
+        _sky.SetShaderParameter("cover", cloud);
+        _sky.SetShaderParameter("wisps", .2f * (1 - cloud));
         _sky.SetShaderParameter("sun_through", 0f);
-        _sky.SetShaderParameter("sun_share", Monsoon ? 0f : 1f);
+        _sky.SetShaderParameter("sun_share", 1 - cloud);
         _sky.SetShaderParameter("deck_light", ambient);
-        _sky.SetShaderParameter("dark", Monsoon ? .86f : 0f);
-        _sky.SetShaderParameter("murk", Monsoon ? .00027f : 0f);
-        _peaks.Visible = !Monsoon;
+        _sky.SetShaderParameter("dark", .86f * cloud);
+        _sky.SetShaderParameter("murk", .00027f * cloud);
+        _peaks.Visible = cloud < 1;
+        _snow.SetShaderParameter("cloud", cloud);
         _snow.SetShaderParameter("sun_light", light);
         _snow.SetShaderParameter("sky_light", ambient);
         _snow.SetShaderParameter("haze", haze);

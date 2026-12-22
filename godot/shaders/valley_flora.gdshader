@@ -2,17 +2,24 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 
 uniform sampler2D sprig : repeat_disable, filter_linear_mipmap;
-uniform bool monsoon = false;
+uniform float monsoon = 0.0;
 varying flat float kind;
 varying vec3 world;
 
 void vertex() {
     kind = round(UV2.x);
     world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    vec2 breeze = vec2(.78, .36);
+    float exposure = mix(.45, 1.0, smoothstep(0., 95., world.y));
+    float wind = TIME * 1.2 - dot(world.xz, vec2(.078, .036));
+    float bend = sin(wind) + .27 * sin(wind * 2.6);
+    // The branches respond to a broad gust. Tips flutter slightly later.
+    if (kind < 1.5) {
+        VERTEX.xz += breeze * (.012 + .021 * monsoon) * exposure * bend * pow(max(VERTEX.y,0.),2.);
+    }
     if (UV2.y > 0.0) {
-        float wind = TIME * (monsoon ? 2.5 : 1.2) + dot(world.xz, vec2(0.61, 0.31));
-        float gust = sin(wind) + 0.27 * sin(wind * 2.6);
-        VERTEX.xz += vec2(0.78, 0.36) * gust * UV2.y * (monsoon ? 1.45 : 0.66);
+        float flutter = sin(wind - .32) + .33 * sin(4.2 * wind + world.y * 1.7);
+        VERTEX.xz += breeze * flutter * UV2.y * (.66 + .79 * monsoon);
     }
 }
 
@@ -42,7 +49,8 @@ void fragment() {
             pigment *= 1.0 + detail * 0.29 * smoothstep(0.91, 1.0, seam);
         }
     }
-    if (monsoon) {
+    vec3 dry = pigment;
+    if (monsoon > 0.) {
         if (kind == 3.0) {
             pigment *= vec3(0.33, 0.80, 0.49);
         } else if (kind == 4.0) {
@@ -51,6 +59,6 @@ void fragment() {
             pigment *= vec3(0.55, 0.92, 0.86);
         }
     }
-    ALBEDO = pigment;
-    ROUGHNESS = monsoon ? 0.62 : 0.91;
+    ALBEDO = mix(dry, pigment, monsoon);
+    ROUGHNESS = mix(.91, .62, monsoon);
 }
