@@ -79,7 +79,26 @@ public partial class City : Node3D
         if (_checking) CallDeferred(nameof(CheckCity));
     }
 
-    public override void _ExitTree() => _life?.Dispose();
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+        else if (what == NotificationApplicationFocusOut && Panel == Page.Play && !_changing && _sound != null)
+        {
+            // Release before cleanup or a long frame. Like the climb, wait for an explicit resume.
+            // An unattended probe must still finish when the desktop loses focus.
+            if (_checking) Input.MouseMode = Input.MouseModeEnum.Visible;
+            else Open(Page.Pause);
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _life?.Dispose();
+    }
 
     private void Say(string text)
     {

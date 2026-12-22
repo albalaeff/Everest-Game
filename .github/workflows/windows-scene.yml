@@ -61,19 +61,37 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
+      - name: Confirm the Windows desktop can render with the project renderer
+        timeout-minutes: 2
+        run: |
+          $probe = New-Item -ItemType Directory "$env:RUNNER_TEMP\graphics"
+          @'
+          extends SceneTree
+          func _initialize():
+              await RenderingServer.frame_post_draw
+              print("WINDOWS FRAME ", RenderingServer.get_video_adapter_name())
+              quit()
+          '@ | Set-Content "$probe\probe.gd"
+          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --script "$probe\probe.gd" 2>&1 |
+            Tee-Object -FilePath probe.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path probe.log -Pattern '^WINDOWS FRAME .+')) {
+            throw 'Windows graphics initialization failed'
+          }
+
       - name: Run the city and verify shutdown and cursor release
         timeout-minutes: 25
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName
           $env:EVEREST_KTM_MENU = '1'
+          $env:EVEREST_KTM_CURSOR = '1'
           $log = Join-Path $env:RUNNER_TEMP city.log
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $before = [System.Windows.Forms.Cursor]::Clip
           Write-Host "Desktop $desktop, initial cursor limits $before"
           if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
           $observed = $before
-          & $env:GODOT --path . --display-driver windows --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 -- --quality=medium --windowed 2>&1 |
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 -- --quality=medium --windowed 2>&1 |
             Tee-Object -FilePath $log | ForEach-Object {
               Write-Host "$_"
               $current = [System.Windows.Forms.Cursor]::Clip
@@ -88,10 +106,13 @@ jobs:
           if ($result -ne 0 -or $before -ne $after) { throw 'Shutdown or cursor release failed' }
           if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
           $lines = Get-Content $log
-          foreach ($marker in 'KTM PASS brake and exit','KTM PASS saved receipts','KTM CHECK COMPLETE') {
+          $expected = 'KTM PASS city captures pointer','KTM PASS focus releases pointer',
+                      'KTM PASS resume captures pointer','KTM PASS close releases pointer',
+                      'KTM PASS brake and exit','KTM PASS saved receipts','KTM CHECK COMPLETE'
+          foreach ($marker in $expected) {
             if ($lines -cnotcontains $marker) { throw "Missing $marker" }
           }
-          if (($lines -match '^KTM PASS ').Count -lt 26 -or ($lines -match '^(SCRIPT )?ERROR:')) {
+          if (($lines -match '^KTM PASS ').Count -lt 30 -or ($lines -match '^(SCRIPT )?ERROR:')) {
             throw 'Scene assertions or engine checks failed'
           }
 

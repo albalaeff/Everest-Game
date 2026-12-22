@@ -1,0 +1,108 @@
+name: Kathmandu scene
+
+# Functional coverage only. Software rendering and fixed timing cannot verify
+# Windows presentation, movement quality or performance. Never publish a build.
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional full commit SHA of a reviewed Everest branch to test
+        type: string
+        required: false
+  pull_request:
+    paths: [".github/workflows/kathmandu-scene.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kathmandu-scene-${{ inputs.revision || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  scene:
+    if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GODOT: "4.8-stable"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: Require an exact revision
+        env:
+          REVISION: ${{ inputs.revision || github.sha }}
+        run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]'
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install the .NET editor and a virtual display
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libvulkan1 python3-pil
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          editor="Godot_v${GODOT}_mono_linux_x86_64.zip"
+          curl -fsSL --retry 4 -O "$base/SHA512-SUMS.txt"
+          curl -fsSL --retry 4 -O "$base/$editor"
+          awk -v file="$editor" '$2 == file' SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor"
+          ln -s "$PWD"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Import assets and build the debug project
+        working-directory: godot
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          godot --version
+          godot --headless --path . --import
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Exercise the menu, passport desk, drive, shops and return
+        working-directory: godot
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          export EVEREST_KTM_CHECK="$(mktemp -d)"
+          export EVEREST_KTM_MENU=1
+          # A dummy display cannot deliver the viewport images the probe reads.
+          icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${icds[0]}"
+          export VK_DRIVER_FILES="${icds[0]}"
+          timeout -k 15s 15m xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path . --display-driver x11 --rendering-driver vulkan --audio-driver Dummy \
+            --resolution 960x540 --fixed-fps 60 -- --quality=medium --windowed \
+            2>&1 | tee "$RUNNER_TEMP/scene.log"
+          grep -Fx 'KTM CHECK COMPLETE' "$RUNNER_TEMP/scene.log"
+          grep -Fx 'KTM PASS brake and exit' "$RUNNER_TEMP/scene.log"
+          grep -Fx 'KTM PASS saved receipts' "$RUNNER_TEMP/scene.log"
+          test "$(grep -c '^KTM PASS ' "$RUNNER_TEMP/scene.log")" -ge 26
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/scene.log"; then exit 1; fi
+          # The completion line precedes the return to the menu. Check the
+          # actual pictures as well as a clean process exit above.
+          /usr/bin/python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+
+          folder = Path(os.environ["EVEREST_KTM_CHECK"])
+          shots = ("menu arrival counter pickup cockpit drive Khumbu sellerKhumbu "
+                   "Summit sellerSummit Ason sellerAson thamel map boudha durbar return")
+          for name in shots.split():
+              with Image.open(folder / f"{name}.png") as shot:
+                  shot.load()
+                  low, high = shot.convert("L").getextrema()
+                  if shot.format != "PNG" or low == high:
+                      raise SystemExit(f"Invalid or blank frame: {name}")
+          print("Verified 17 rendered views and clean exit")
+          PY
+          echo "Kathmandu scene passed on $(git rev-parse HEAD) using software Vulkan." >> "$GITHUB_STEP_SUMMARY"
