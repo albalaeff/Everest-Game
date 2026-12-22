@@ -1,30 +1,290 @@
-# Godot .NET, fresh user data directory: godot --headless --fixed-fps 60 --script tools/check-kathmandu-grade.gd
-# This checks mesh geometry and physics queries. It does not inspect rendered frames.
+# From godot/ on a hosted Linux runner after import and build:
+# XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium
+# Real-time physics and controls. The Windows scene probe checks rendered views.
 extends SceneTree
 
-const GATE = Vector3(551, 0, 150)
-const BRIDGE = Vector3(520, 0, 42)
+const AIRPORT := Vector3(640, 0, 150)
+const GATE := Vector3(551, 0, 150)
+const BRIDGE := Vector3(520, 0, 42)
+const GAUSHALA := Vector3(418, 0, 12)
+const BOUDHA := Vector3(618, 0, -353)
+const MAITIDEVI := Vector3(175, 0, -44)
+const DILLIBAZAR := Vector3(0, 0, -44)
+const RATNA := Vector3(-315, 0, -63)
+const THAMEL := Vector3(-469, 0, -246)
 var space: PhysicsDirectSpaceState3D
-var failures = 0
+var car: RigidBody3D
+var feet: CharacterBody3D
+var failures := 0
 
 func _initialize():
-    if DirAccess.dir_exists_absolute("user://saves") or OS.get_environment("EVEREST_KTM_CHECK") != "":
-        push_error("Use an isolated, empty user data directory and unset EVEREST_KTM_CHECK.")
+    var home := OS.get_environment("XDG_DATA_HOME")
+    if (not home.is_absolute_path() or not ProjectSettings.globalize_path("user://").begins_with(home + "/")
+            or DirAccess.dir_exists_absolute("user://saves") or FileAccess.file_exists("user://settings.cfg")
+            or OS.has_environment("EVEREST_KTM_CHECK") or Engine.physics_ticks_per_second != 60
+            or Engine.time_scale != 1.0 or DirAccess.make_dir_absolute("user://saves") != OK):
+        push_error("Use a fresh isolated XDG_DATA_HOME and the normal 60 Hz simulation.")
         quit(1)
         return
+    # Stage a repeat visit, with passport clearance but no purchases.
+    var save := FileAccess.open("user://saves/kathmandu.txt", FileAccess.WRITE)
+    if not save:
+        quit(1)
+        return
+    save.store_string("KTM1:0")
+    save.close()
     check.call_deferred()
 
-func fail(reason, point):
+func fail(reason: String, point: Vector3):
     if failures < 8:
         push_error("%s at %s" % [reason, point])
     failures += 1
 
-func floor_at(p):
-    var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3, p + Vector3.DOWN * 3, 2))
+func floor_at(p: Vector3) -> float:
+    p.y = 0
+    var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 30, p + Vector3.DOWN * 30, 2))
     if hit.is_empty() or hit.normal.y < 0.94:
         fail("Missing or steep support", p)
-        return -10.0
+        return 0
     return hit.position.y
+
+func check_mesh():
+    var ground := current_scene.get_node_or_null("CityGround") as StaticBody3D
+    if not ground or ground.collision_layer != 2:
+        fail("Missing ground on the suspension layer", GATE)
+        return
+    var drawings := ground.find_children("*", "MeshInstance3D", false, false)
+    var colliders := ground.find_children("*", "CollisionShape3D", false, false)
+    if drawings.is_empty() or drawings.size() != colliders.size():
+        fail("Unpaired ground tiles", GATE)
+        return
+    var vertices := 0
+    var inset := 0
+    for i in drawings.size():
+        var tile := drawings[i] as MeshInstance3D
+        var body := colliders[i] as CollisionShape3D
+        var shape := body.shape as ConcavePolygonShape3D
+        if (not shape or body.disabled or not tile.is_visible_in_tree() or not tile.mesh
+                or tile.mesh.get_surface_count() != 1 or not tile.transform.is_equal_approx(body.transform)):
+            fail("Missing, disabled or misaligned tile", tile.position)
+            continue
+        # Each unindexed mesh and its support are emitted in the same triangle order.
+        var arrays := tile.mesh.surface_get_arrays(0)
+        var drawn: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+        var road: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+        var faces := shape.get_faces()
+        if drawn.is_empty() or drawn.size() != faces.size() or road.size() != drawn.size():
+            fail("Incomplete ground mesh or collision", tile.position)
+            continue
+        vertices += drawn.size()
+        for j in drawn.size():
+            if drawn[j] == faces[j]:
+                continue
+            # Only the river bed sits below its support. Road decks have nonzero UV2.
+            var p := drawn[j]
+            if (road[j] == Vector2.ZERO and absf(p.x - 477) <= 9.501 and absf(p.z - 80) <= 225.001
+                    and (p + Vector3.UP * 0.06).distance_to(faces[j]) < 0.0001):
+                inset += 1
+            else:
+                fail("Drawn triangle disagrees with collision", p)
+    print("KTM ground tiles=", drawings.size(), " vertices=", vertices, " inset river vertices=", inset)
+
+func check_kerbs():
+    var along := GATE.direction_to(BRIDGE)
+    var worst := 0.0
+    for station in [28, 48, 68, 88]:
+        for side in [-1, 1]:
+            var outward: Vector3 = along.cross(Vector3.UP) * side
+            var edge: Vector3 = GATE + along * station + outward * 6
+            var step := outward * 0.32
+            var road := floor_at(edge)
+            var walk := floor_at(edge + step)
+            # Extrapolate both the road and the pavement to the middle of the
+            # bevel so that side slopes do not count towards the 6 cm lip.
+            var before := road - floor_at(edge - step)
+            var after := floor_at(edge + step * 2) - walk
+            var lip := walk - road - (before + after) * 0.5
+            worst = maxf(worst, absf(lip - 0.06))
+            if absf(lip - 0.06) > 0.01 or absf(floor_at(edge + step * 0.5) - (walk + road) * 0.5) > 0.004:
+                fail("Missing or abrupt kerb ramp", edge)
+    print("KTM kerbs max lip error=", worst)
+
+func check_roads():
+    for p in [AIRPORT, Vector3(683,0,150.65), Vector3(676,0,150), Vector3(661,0,150), Vector3(648,0,153)]:
+        if absf(floor_at(p)) > 0.002:
+            fail("Terminal or pickup moved off datum", p)
+    # This point is on the bridge deck at the centre of the channel.
+    var river := BRIDGE.lerp(GAUSHALA, (477.0 - BRIDGE.x) / (GAUSHALA.x - BRIDGE.x))
+    print("KTM levels gate=", floor_at(GATE), " bridge=", floor_at(BRIDGE), " crossing=", floor_at(river),
+        " Gaushala=", floor_at(GAUSHALA), " Boudha=", floor_at(BOUDHA), " Ratna=", floor_at(RATNA),
+        " Thamel=", floor_at(THAMEL))
+    if floor_at(GATE) <= floor_at(BRIDGE) or floor_at(river) > -1:
+        fail("Missing descent from the airport", BRIDGE)
+    for p in [GAUSHALA, BOUDHA]:
+        if floor_at(p) <= floor_at(river):
+            fail("Missing rise from the Bagmati", p)
+    if floor_at(THAMEL) <= floor_at(RATNA):
+        fail("Missing rise towards Thamel", THAMEL)
+    # Check the centre and both lanes through junctions, the river and western districts.
+    var max_grade := 0.0
+    var samples := 0
+    for route in [
+        [AIRPORT, GATE, BRIDGE, GAUSHALA, MAITIDEVI, DILLIBAZAR, RATNA, Vector3(-294,0,-224), THAMEL],
+        [GAUSHALA, Vector3(450,0,-253), BOUDHA],
+        [THAMEL, Vector3(-472,0,-62), Vector3(-611,0,58), Vector3(-330,0,73), RATNA],
+        [GATE, Vector3(517,0,359), Vector3(270,0,246), Vector3(-173,0,201), Vector3(-352,0,250)]
+    ]:
+        for i in range(1, route.size()):
+            var a: Vector3 = route[i - 1]
+            var b: Vector3 = route[i]
+            var n := ceili(a.distance_to(b) * 2)
+            var across := a.direction_to(b).cross(Vector3.UP)
+            for offset in [-2.0, 0.0, 2.0]:
+                var last := floor_at(a + across * offset)
+                for j in range(1, n + 1):
+                    var p: Vector3 = a.lerp(b, float(j) / n) + across * offset
+                    p.y = floor_at(p)
+                    var grade := absf(p.y - last) * n / a.distance_to(b)
+                    max_grade = maxf(max_grade, grade)
+                    if grade > 0.121:
+                        fail("Road grade exceeds 12%% (%.3f)" % grade, p)
+                    var under := PhysicsRayQueryParameters3D.create(p - Vector3.UP * 0.01, p - Vector3.UP * 30, 2)
+                    if not space.intersect_ray(under).is_empty():
+                        fail("Duplicate underlying floor", p)
+                    last = p.y
+                    samples += 1
+    print("KTM lanes samples=", samples, " max grade=", max_grade * 100, "%")
+
+func key(code: Key, pressed: bool):
+    var event := InputEventKey.new()
+    event.keycode = code
+    event.physical_keycode = code
+    event.pressed = pressed
+    Input.parse_input_event(event)
+    Input.flush_buffered_events()
+
+func walk():
+    # The initial heading is due west. Use the steepest central stretch of the
+    # straight Maitidevi road, between the two streams of moving traffic.
+    var start := MAITIDEVI
+    var rise := 0.0
+    for x in range(32, 152):
+        var p := Vector3(x, 0, MAITIDEVI.z)
+        var change := floor_at(p + Vector3.LEFT * 8) - floor_at(p)
+        if absf(change) > absf(rise):
+            start = p
+            rise = change
+    start.y = floor_at(start) + 0.06
+    feet.position = start
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    var gap := 0.0
+    var previous := feet.position
+    key(KEY_W, true)
+    for i in 300:
+        await physics_frame
+        var p := feet.position
+        gap = maxf(gap, absf(p.y - floor_at(p)))
+        if not feet.is_on_floor() or gap > 0.02 or absf(p.y - previous.y) > 0.02:
+            fail("Walk lost contact or jumped", p)
+            break
+        previous = p
+        if start.x - p.x >= 8:
+            break
+    key(KEY_W, false)
+    var distance := start.x - feet.position.x
+    var change := floor_at(feet.position) - floor_at(start)
+    print("KTM walk from=", start, " distance=", distance, " rise=", change, " max foot gap=", gap)
+    if distance < 8 or distance > 8.1 or absf(rise) < 0.03 or absf(change - rise) > 0.02:
+        fail("Incomplete walk on grade", feet.position)
+
+# Match the contact rays in ExpeditionCar. Sample every physics tick, including braking.
+func wheels():
+    for x in [-0.907, 0.907]:
+        for z in [-1.39, 1.39]:
+            var mount := car.to_global(Vector3(x, 0, z))
+            var ray := PhysicsRayQueryParameters3D.create(mount, mount - car.global_basis.y * 0.88, 2)
+            if space.intersect_ray(ray).is_empty():
+                fail("Suspension lost road contact", mount)
+
+func drive(a: Vector3, b: Vector3):
+    var along := a.direction_to(b)
+    var side := along.cross(Vector3.UP)
+    # Keep clear of the AI lanes at ±2.02 m. Pick a sustained slope on this
+    # shoulder, leaving room before both junctions to stop and step out.
+    var spot := a
+    var rise := 0.0
+    var direction := -1.0 if a == GATE else 1.0
+    for station in range(23, 81):
+        var p := a + along * station + side * 4.5
+        var change := floor_at(p + along * 9) - floor_at(p)
+        if change * direction > rise * direction:
+            rise = change
+            spot = p
+    if absf(rise) < 0.05:
+        fail("No sustained incline on airport road", spot)
+        return
+    spot.y = floor_at(spot) + 0.68
+    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
+    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
+    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
+    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
+    car.linear_velocity = Vector3.ZERO
+    car.angular_velocity = Vector3.ZERO
+    car.reset_physics_interpolation()
+    feet.position = spot + side * 1.65
+    feet.position.y = floor_at(feet.position) + 0.08
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 120:
+        await physics_frame
+    var parked := car.position
+    var drift := 0.0
+    for i in 300:
+        await physics_frame
+        wheels()
+        drift = maxf(drift, parked.distance_to(car.position))
+    if drift > 0.02 or absf(car.position.y - floor_at(car.position) - 0.67) > 0.015:
+        fail("Parked car drift or ride height", car.position)
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    if feet.collision_layer != 0:
+        fail("Could not board on incline", feet.position)
+        return
+    key(KEY_W, true)
+    var run := 0.0
+    var speed := 0.0
+    for i in 200:
+        await physics_frame
+        wheels()
+        run = (car.position - parked).dot(along)
+        speed = car.linear_velocity.length()
+        if run >= 9:
+            break
+    key(KEY_W, false)
+    var change := floor_at(car.position) - floor_at(parked)
+    key(KEY_S, true)
+    for i in 150:
+        await physics_frame
+        wheels()
+        if car.linear_velocity.length() < 0.6:
+            break
+    key(KEY_S, false)
+    print("KTM drive from=", parked, " drift=", drift, " run=", run, " rise=", change,
+        " speed=", speed, " brake distance=", (car.position - parked).dot(along) - run)
+    if run < 9 or speed < 3 or change * direction < 0.03 or absf(change - rise) > 0.08 or car.linear_velocity.length() > 0.7:
+        fail("Incomplete drive or brake on grade", car.position)
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    for i in 30:
+        await physics_frame
+    if (feet.collision_layer != 32 or not feet.is_on_floor() or absf(feet.position.y - floor_at(feet.position)) > 0.03
+            or feet.position.distance_to(car.position) > 3):
+        fail("Exit lost contact with street", feet.position)
 
 func check():
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
@@ -34,92 +294,20 @@ func check():
     await physics_frame
     await physics_frame
     space = current_scene.get_world_3d().direct_space_state
-    var street = current_scene.get_node_or_null("GateBridgeSurface")
-    var car = current_scene.get_node_or_null("Expedition4x4")
-    if not street or not street.mesh or not street.is_visible_in_tree() or not car:
-        push_error("Missing visible road mesh or expedition car.")
+    car = current_scene.get_node_or_null("Expedition4x4") as RigidBody3D
+    feet = current_scene.get_node_or_null("OnFoot") as CharacterBody3D
+    if not car or not feet:
+        push_error("Missing car or walking body")
         quit(1)
         return
-    var faces = street.mesh.get_faces()
-    var error = 0.0
-    var raised = 0
-    # Compare each drawn triangle against the layer used by the four suspension rays.
-    for i in range(0, faces.size(), 3):
-        var p = street.to_global((faces[i] + faces[i+1] + faces[i+2]) / 3)
-        var delta = absf(floor_at(p) - p.y)
-        error = maxf(error, delta)
-        if delta > 0.002:
-            fail("Mesh and support disagree", p)
-        if p.y > 0.03:
-            raised += 1
-            var under = PhysicsRayQueryParameters3D.create(p - Vector3.UP * 0.01, p - Vector3.UP * 2, 2)
-            if not space.intersect_ray(under).is_empty():
-                fail("Duplicate underlying floor", p)
-    var axis = GATE.direction_to(BRIDGE)
-    var side = axis.cross(Vector3.UP)
-    var peak = 0.0
-    var slope = 0.0
-    var previous = 0.0
-    for i in 451:
-        var p = GATE + axis * (i * 0.25)
-        var y = floor_at(p)
-        peak = maxf(peak, y)
-        slope = maxf(slope, absf(y - previous) * 4)
-        previous = y
-        if y < -0.002 or ((i <= 46 or i >= 404) and absf(y) > 0.002):
-            fail("Changed approach or unsupported depression", p)
-        for u in [-17, -6.92, -2, 2, 6.92, 17]:
-            var h = floor_at(p + side * u)
-            if abs(u) == 17 and absf(h) > 0.002:
-                fail("Outside pilot", p + side * u)
-            if abs(u) == 2 and absf(h - y) > 0.002:
-                fail("Lane mismatch", p + side * u)
-            if is_equal_approx(absf(u), 6.92) and i >= 56 and i <= 392 and absf(h - y - 0.06) > 0.002:
-                fail("Footway mismatch", p + side * u)
-        if i >= 56 and i <= 392:
-            for sign_x in [-1, 1]:
-                var curb = p + side * (sign_x * 6.15)
-                if absf(floor_at(curb) - y - 0.03) > 0.002:
-                    fail("Missing kerb blend", curb)
-    if peak < 0.8 or peak > 1.0 or slope > 0.05 or raised == 0 or absf(floor_at(GATE.lerp(BRIDGE, 0.375)) - peak) > 0.002:
-        fail("Unexpected grade", Vector3(peak, slope, raised))
-    for p in [GATE, BRIDGE, Vector3(683,0,150.65), Vector3(676,0,150), Vector3(661,0,150), Vector3(648,0,153), Vector3(640,0,150),
-            Vector3(418,0,12), Vector3(175,0,-44), Vector3(-475,0,-292), Vector3(99,0,-52), Vector3(-438,0,-55)]:
-        if absf(floor_at(p)) > 0.002:
-            fail("Moved junction, interaction or spawn", p)
-    # Probe the wheel tracks on each adjoining road.
-    for ends in [[GATE, Vector3(640,0,150)], [GATE, Vector3(387,0,149)],
-            [GATE, Vector3(517,0,359)], [BRIDGE, Vector3(418,0,12)]]:
-        var lateral = ends[0].direction_to(ends[1]).cross(Vector3.UP)
-        for i in 201:
-            for u in [-3, 0, 3]:
-                var p = ends[0].lerp(ends[1], i / 200.0) + lateral * u
-                if absf(floor_at(p)) > 0.002:
-                    fail("Changed neighbouring road", p)
-    # Include the exact four seams as well as both sides of each join.
-    for delta in [-0.005, 0, 0.005]:
-        for i in 121:
-            for p in [Vector3(497+delta,0,30+i*1.1), Vector3(574+delta,0,30+i*1.1),
-                    Vector3(497+77*i/120.0,0,30+delta), Vector3(497+77*i/120.0,0,162+delta)]:
-                if absf(floor_at(p)) > 0.002:
-                    fail("Support gap at seam", p)
-    # Let the stock springs settle before measuring the unoccupied car on both slopes.
-    var drift = 0.0
-    for station in [26, 67]:
-        var spot = GATE + axis * station - side * 4.5 # clear the traffic lane
-        spot.y = floor_at(spot) + 0.68
-        car.global_transform = Transform3D(Basis.looking_at(axis), spot)
-        car.linear_velocity = Vector3.ZERO
-        car.angular_velocity = Vector3.ZERO
-        car.reset_physics_interpolation()
-        for i in 120:
-            await physics_frame
-        var parked = car.position
-        for i in 300:
-            await physics_frame
-            drift = maxf(drift, parked.distance_to(car.position))
-        if drift > 0.02 or absf(car.position.y - floor_at(car.position) - 0.67) > 0.015:
-            fail("Parked car drift or ride height", car.position)
-    print("Gate-Bridge triangles=", faces.size()/3, " raised=", raised, " max error=", error,
-        " m peak=", peak, " m max grade=", slope*100, "% park drift=", drift, " m failures=", failures)
+    check_mesh()
+    check_roads()
+    check_kerbs()
+    var first := Engine.get_physics_frames()
+    var start := Time.get_ticks_msec()
+    await walk()
+    await drive(GATE, BRIDGE)
+    await drive(BRIDGE, GATE)
+    print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
+    print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)

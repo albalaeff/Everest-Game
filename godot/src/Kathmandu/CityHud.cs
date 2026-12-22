@@ -102,8 +102,9 @@ public partial class CityHud : Node2D
         var trip = Game.Trip;
         if (Game.Panel == Page.Play)
         {
-            var nearby = Places.MinBy(p => p.Point.DistanceTo(Game.Player));
-            string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : nearby.Point.DistanceTo(Game.Player) < 112 ?
+            var player = Flat(Game.Player);
+            var nearby = Places.MinBy(p => Flat(p.Point).DistanceSquaredTo(player));
+            string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : Flat(nearby.Point).DistanceTo(player) < 112 ?
                 nearby.Name.Split("  /")[0].ToUpperInvariant() : "KATHMANDU VALLEY";
             Rect(26, 24, 355, 85, _dark);
             Rect(26, 24, 4, 85, _orange);
@@ -115,7 +116,7 @@ public partial class CityHud : Node2D
             {
                 Chart(false);
                 var dest = Game.Collected ? Places[Game.Target].Point : Car;
-                var meters = Game.Player.DistanceTo(dest);
+                var meters = player.DistanceTo(Flat(dest));
                 Rect(26, 426, 218, 29, _dark);
                 Text(meters >= 1000 ? $"{meters / 1000:F1} km" : $"{meters:F0} m", 38, 446, 15, _white);
                 Text("M    MAP", 168, 446, 13, _ice);

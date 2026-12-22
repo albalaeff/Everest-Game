@@ -148,11 +148,11 @@ jobs:
             throw 'Scene assertions or engine checks failed'
           }
 
-      - name: Verify and collect the 17 game views
+      - name: Verify and collect the 20 game views
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'menu arrival counter pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar return'
+          $names = 'menu arrival counter pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar descent terrace oldtown return'
           foreach ($name in $names.Split(' ')) {
             $file = "$env:RUNNER_TEMP\city\$name.png"
             $frame = [System.Drawing.Bitmap]::new($file)
@@ -168,7 +168,7 @@ jobs:
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
           }
-          "Windows scene passed at $(git rev-parse HEAD) with 17 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
+          "Windows scene passed at $(git rev-parse HEAD) with 20 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
 
       # Only named in-game images from the public debug scene, never the desktop or saves.
       - uses: actions/upload-artifact@v7

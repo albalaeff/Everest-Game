@@ -122,7 +122,7 @@ public partial class ExpeditionCar : RigidBody3D
             float traction = park && Driving && i >= 2 ? ExpeditionHandling.RearGrip(grip, speed, _steer) : grip;
             var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
             var shear = forward * (float)force.Along + right * (float)force.Across;
-            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f && _grade.Height(ray.From) > 0)
+            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f)
             {
                 // Slip-based braking alone needs downhill motion to develop force.
                 // At rest on the grade, balance the horizontal push of each spring

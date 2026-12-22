@@ -33,7 +33,9 @@ public partial class City
         }
         void Stand(Vector3 p, float yaw)
         {
-            _feet.Position = p + Vector3.Up * .08f;
+            _feet.Velocity = Vector3.Zero;
+            _feet.Position = p + Vector3.Up * (_valley.Grade.Height(p) + .08f);
+            _feet.ResetPhysicsInterpolation();
             _yaw = yaw;
             _pitch = -.045f;
         }
@@ -100,6 +102,7 @@ public partial class City
                 await Capture(shop.Name.Split(' ')[0]);
                 var test = Transform3D.Identity;
                 test.Origin = shop.Door + new Vector3(0, .1f, .8f).Rotated(Vector3.Up, shop.Yaw);
+                test.Origin += Vector3.Up * _valley.Grade.Height(test.Origin);
                 Verify(!_feet.TestMove(test, Vector3.Forward.Rotated(Vector3.Up, shop.Yaw) * 4), "clear entrance " + shop.Name);
                 Stand(shop.Door + new Vector3(1, .01f, -4.88f).Rotated(Vector3.Up, shop.Yaw), shop.Yaw);
                 Toast = 0;
@@ -129,6 +132,46 @@ public partial class City
             await Capture("durbar");
             foreach (var destination in Streets.Places)
                 Verify(Streets.Guide(Streets.Car, destination.Point).Length > 2, destination.Name);
+            // Compare both wheel paths and the walks with the physical surface on every link.
+            var space = GetWorld3D().DirectSpaceState;
+            float error = 0, low = 0, high = 0, steepest = 0;
+            int samples = 0;
+            foreach (var road in Streets.Roads)
+            {
+                var side = road.Dir.Cross(Vector3.Up);
+                foreach (float offset in new[] { -road.Width / 2 - .92f, -2f, 0, 2f, road.Width / 2 + .92f })
+                {
+                    float last = 0;
+                    for (int i = 0; i <= road.Length; i++)
+                    {
+                        var point = road.A + road.Dir * i + side * offset;
+                        float level = _valley.Grade.Height(point);
+                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(
+                            point + Vector3.Up * 30, point - Vector3.Up * 30, 2));
+                        if (hit.Count == 0) throw new InvalidOperationException($"Street gap at {point}");
+                        error = Math.Max(error, Math.Abs(hit["position"].AsVector3().Y - level));
+                        if (i > 0 && Math.Abs(offset) <= 2) steepest = Math.Max(steepest, Math.Abs(level - last));
+                        last = level;
+                        low = Math.Min(low, level);
+                        high = Math.Max(high, level);
+                        samples++;
+                    }
+                }
+            }
+            GD.Print($"KTM streets samples={samples} levels={low:F2}..{high:F2} m max grade={100 * steepest:F2}% support error={error:F5} m");
+            Verify(high - low > 8 && steepest < .121f && error < .002f, "street relief and suspension support");
+            async Task Slope(string name, Vector3 from, Vector3 to, float station)
+            {
+                var direction = from.DirectionTo(to);
+                Stand(from + direction * station, Mathf.Atan2(-direction.X, -direction.Z));
+                _pitch = -.08f;
+                await Frames(15);
+                Verify(_feet.IsOnFloor(), $"standing on {name}");
+                await Capture(name);
+            }
+            await Slope("descent", Streets.Airport, Streets.Gate, 52);
+            await Slope("terrace", Streets.Bridge, Streets.Gaushala, 38);
+            await Slope("oldtown", Streets.Ratna, Streets.Ason, 18);
             GD.Print("KTM CHECK COMPLETE");
             if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
             {

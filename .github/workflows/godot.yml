@@ -89,6 +89,15 @@ jobs:
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror
 
+      - name: Walk, drive and park on Kathmandu grades
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 3
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
+          grep -Fx 'KTM GRADE COMPLETE failures=0' "$RUNNER_TEMP/grades.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/grades.log"; then exit 1; fi
+
       - name: Check that invalid options stop before loading the Icefall
         if: github.event_name == 'pull_request'
         timeout-minutes: 2
