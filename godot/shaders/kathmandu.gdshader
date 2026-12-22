@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://shaders/shop_signs.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -17,6 +18,10 @@ void vertex() {
     wall = vec2(n.x > n.z ? p.z : p.x, world.y - INSTANCE_CUSTOM.r);
     up = n.y;
     kind = round(COLOR.a * 15.0);
+    if (kind == 13.) {
+        if (n.z > .9) UV = lettering_uv(VERTEX, NORMAL, INSTANCE_CUSTOM.g);
+        else kind = 0.; // Folded metal or wood edge
+    }
 }
 float hash(vec2 p) { return fract(sin(dot(p,vec2(13.71,78.13))) * 1597.23); }
 void fragment() {
@@ -27,7 +32,13 @@ void fragment() {
     vec3 paint = pow(COLOR.rgb,vec3(2.15));
     float wear = 0.78 + grit*0.17 + patina*0.18 + cloud*0.09;
     float rough = 0.82;
-    if (kind == 1.0) {
+    if (kind == 13.) {
+        paint = texture(signs, UV).rgb;
+        // A little sun bleaching and streaking, with the same light and shadows as the wall.
+        paint = mix(paint, vec3(.52, .45, .34), .012 + .06 * cloud * patina);
+        wear *= .95 + .1 * texture(grain, uv * vec2(.08, .006)).g;
+        rough = .54;
+    } else if (kind == 1.0) {
         paint = texture(brick,vec2(uv.x,-uv.y)/2.05).rgb*(0.33+paint*1.46);
         wear *= 0.62+0.38*smoothstep(.04,.31,fract(wall.y/3.1));
     } else if (kind == 12.0) {

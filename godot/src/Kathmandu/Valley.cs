@@ -19,8 +19,6 @@ internal sealed partial class Valley
     private readonly Color[] _plaster = [new("b7684b"),new("b1654d"),new("b2876f"),new("c99874"),
         new("ead4aa"),new("e6af6b"),new("91babb"),new("c7c496"),new("c48c78"),new("e2d4ba")];
     private readonly Color[] _banners = [new("265798"), White, new("b83230"), new("228260"), Gold];
-    private readonly string[] _signs = ["BHAKTAPUR POTTERY","MOMO HOUSE","HIMAL TRAVELS","YAK WOOL",
-        "MOUNTAIN TEA","KTM  GUEST HOUSE","THAKALI KITCHEN","BOOKS & MAPS","BAKERY","HANDLOOM","PASHMINA"];
     private float R(float min, float max) => float.Lerp(min, max, _random.NextSingle());
     private static Vector3 Y(float by) => Vector3.Up * by;
     internal readonly List<(Vector3 A, Vector3 B)> Walks = [];
@@ -199,8 +197,8 @@ internal sealed partial class Valley
             for (float x = .12f; x < w; x += 1.2f) _m.Box(At(x - w / 2, y + .61f, 1), new(.05f, 1, .05f), Ink, angle, range: 2);
         }
         bool signed = old || _random.Next(4) == 0;
-        var title = signed ? _signs[_random.Next(_signs.Length)] : "";
-        bool store = Frontage(p, w, depth, h, angle, old, banner, title, At);
+        int slot = signed ? _random.Next(StreetNames.Length) : -1;
+        bool store = Frontage(p, w, depth, h, angle, old, balcony, banner, slot, At);
         float start = store ? 2.98f : 0;
         _m.Box(p + Y((h + start) / 2), new(w, h - start, depth), color, angle,
             brick ? Finish.Brick : Finish.Stucco, 0, true);

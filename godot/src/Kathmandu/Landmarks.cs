@@ -105,8 +105,9 @@ internal sealed partial class Valley
         Part(0, 2, -8, 9, 4, .27f, Red, true, Finish.Brick);
         Part(0, 7, -4, 9.3f, 6.3f, 8.35f, Red, true, Finish.Brick);
         Part(0, 3.82f, -4, 9.3f, .14f, 8.37f, Wood);
-        Part(0, 3.23f, .22f, 9.45f, 1.2f, .44f, banner);
-        _m.Sign(At(0, 3.25f, .46f), yaw, shop.Name.ToUpperInvariant(), .6f, White, 73);
+        int slot = 32 + type;
+        _m.Board(At(0, 3.23f, .22f), yaw, new(9.45f, 1.2f, .44f), banner, slot);
+        Blade(At, yaw, 4.23f, 4.15f, slot, type == 1 ? 1.42f : 1.13f, type == 0 ? 1.49f : 1.06f);
         for (int x = -8; x <= 8; x++)
             Part(x * .54f, 2.62f, .72f, .546f, .17f, 1.53f, x % 2 == 0 ? banner : White);
         for (int i = -1; i <= 1; i++)

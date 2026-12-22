@@ -51,6 +51,8 @@ public partial class City
         try
         {
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
+            var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
+            Verify(signs.GetWidth() == 4096 && signs.GetHeight() == 2048, "shop artwork imported");
             await Capture("arrival");
             // Deliver to this node only. Closing the root window would end the probe.
             if (OS.GetEnvironment("EVEREST_KTM_CURSOR") == "1")
@@ -109,6 +111,8 @@ public partial class City
             {
                 var name = shop.Name.Split(' ')[0];
                 var room = GetNode<Node3D>($"ShopRoom{Array.IndexOf(Streets.Shops, shop)}");
+                Verify(room.Call("sign_slot").AsInt32() == 32 + Array.IndexOf(Streets.Shops, shop),
+                    "matching shop identity " + shop.Name);
                 var basis = new Basis(Vector3.Up, shop.Yaw);
                 var door = shop.Door + Vector3.Up * _valley.Grade.Height(shop.Inside);
                 Vector3 At(float x, float y, float z) => door + basis * new Vector3(x, y, z);
@@ -169,7 +173,25 @@ public partial class City
             ulong start = Time.GetTicksUsec();
             for (int i = 0; i < 120; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GD.Print($"KTM Thamel 120 frames {120000000d / (Time.GetTicksUsec() - start):F1} FPS, viewport {GetViewport().GetVisibleRect().Size}");
-            await Capture("thamel");
+            // Keep the original street view, a reverse angle on the blades and a close
+            // look at the three market boards together, like the two seller views above.
+            using (var street = await View())
+            {
+                var size = street.GetSize();
+                using var review = Image.CreateEmpty(size.X, 3 * size.Y, false, street.GetFormat());
+                review.BlitRect(street, new Rect2I(Vector2I.Zero, size), Vector2I.Zero);
+                Stand(Streets.P(-468, -303), Mathf.Pi - .38f);
+                _pitch = .23f;
+                using var reverse = await View();
+                review.BlitRect(reverse, new Rect2I(Vector2I.Zero, size), new Vector2I(0, size.Y));
+                var market = _valley.Fronts.Single(f => f.Sign == "दाल र चामल");
+                Stand(market.Wall + market.Normal * 5, Mathf.Atan2(market.Normal.X, market.Normal.Z));
+                _pitch = .14f;
+                using var bays = await View();
+                review.BlitRect(bays, new Rect2I(Vector2I.Zero, size), new Vector2I(0, 2 * size.Y));
+                SaveView("thamel", review);
+            }
+            Stand(Streets.P(-469, -272), 0);
             Open(Page.Map);
             await Capture("map");
             Open(Page.Play);

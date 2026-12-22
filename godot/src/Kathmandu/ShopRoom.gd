@@ -8,22 +8,22 @@ const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const TRADES := {
-    "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e"],
-    "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d"],
-    "kirana":["ASON PROVISIONS","दाल र चामल","मसला","206454"],
-    "craft":["COURTYARD CRAFTS","BOWLS","BRASSWORK","914337"],
-    "momo":["MOMO  &  DAL BHAT","मोमो","दाल भात","943d29"],
-    "tea":["CHIYA PASAL","चिया","BISCUITS","28716b"],
-    "textile":["ASAN HANDLOOM","सल र कम्बल","COTTON","753451"],
-    "pharmacy":["PHARMACY","FIRST AID","DRESSINGS","267966"],
-    "mobile":["PHONE REPAIRS","HANDSETS","SERVICE","35567c"],
-    "barber":["BARBER","SHAVE","CUT","316069"],
-    "tailor":["TAILOR","ALTERATIONS","THREAD","795535"],
-    "butcher":["MEAT COUNTER","FRESH CUTS","ORDERS","8b3636"],
-    "produce":["VEGETABLE MARKET","तरकारी","फलफूल","497042"],
-    "mithai":["MITHAI","मिठाई","GIFT BOXES","aa5128"],
-    "books":["BOOKS & MAPS","MAPS","FICTION","73482d"],
-    "cafe":["HILL CAFÉ","COFFEE","TEA","664534"]
+    "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
+    "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d",33],
+    "kirana":["ASON PROVISIONS","दाल र चामल","मसला","206454",34],
+    "craft":["COURTYARD CRAFTS","BOWLS","BRASSWORK","914337",11],
+    "momo":["MOMO  &  DAL BHAT","मोमो","दाल भात","943d29",12],
+    "tea":["CHIYA PASAL","चिया","BISCUITS","28716b",13],
+    "textile":["ASAN HANDLOOM","सल र कम्बल","COTTON","753451",14],
+    "pharmacy":["PHARMACY","FIRST AID","DRESSINGS","267966",15],
+    "mobile":["PHONE REPAIRS","HANDSETS","SERVICE","35567c",16],
+    "barber":["BARBER","SHAVE","CUT","316069",17],
+    "tailor":["TAILOR","ALTERATIONS","THREAD","795535",18],
+    "butcher":["MEAT COUNTER","FRESH CUTS","ORDERS","8b3636",19],
+    "produce":["VEGETABLE MARKET","तरकारी","फलफूल","497042",20],
+    "mithai":["MITHAI","मिठाई","GIFT BOXES","aa5128",21],
+    "books":["BOOKS & MAPS","MAPS","FICTION","73482d",7],
+    "cafe":["HILL CAFÉ","COFFEE","TEA","664534",22]
 }
 const CREAM := "f3e7c9"
 const DARK := "302824"
@@ -135,6 +135,10 @@ func shutter(player: Vector3, dt: float) -> void:
 func closed() -> bool:
     return _shutter != null and _shutter.closed()
 
+# One identity for the street, back wall and counter, across all room layouts.
+func sign_slot() -> int:
+    return TRADES[_trade][4]
+
 func store_name() -> String:
     return TRADES[_trade][0]
 
@@ -223,8 +227,7 @@ func _walls(k: Kit) -> void:
         k.box(Vector3(side*(_half-.141),1.42,-3.96),Vector3(.063,2.84,7.85),"d6bc96","plaster")
         k.box(Vector3(side*(_half-.18),.45,-3.96),Vector3(.04,.90,7.85),OAK,"wood")
     k.box(Vector3(0,1.44,-7.82),Vector3(w,2.88,.07),"dbc499","plaster")
-    k.box(Vector3(0,2.36,-7.73),Vector3(minf(5,w-.3),.52,.092),_colour,"wood")
-    k.label(Vector3(0,2.36,-7.675),TRADES[_trade][0],.21,CREAM)
+    k.board(Vector3(0,2.36,-7.73),Vector3(minf(5,w-.3),.52,.092),_colour,sign_slot())
     k.box(Vector3(0,2.09,-7.722),Vector3(minf(5,w-.3),.023,.14),BRASS,"brass")
     k.box(Vector3(0,.51,-7.75),Vector3(w,1.02,.08),DARK,"wood")
 
@@ -239,8 +242,7 @@ func _fixtures(k: Kit) -> void:
             OAK if i%4 else "865437","wood")
     k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
     k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
-    k.box(Vector3(0,.57,-5.195),Vector3(1.91,.37,.056),_colour)
-    k.label(Vector3(0,.57,-5.156),["OUTFITTING","SERVICE","PROVISIONS"][_layout] if _anchor else TRADES[_trade][0],.12,CREAM)
+    k.board(Vector3(0,.57,-5.195),Vector3(1.91,.28,.056),_colour,sign_slot())
     # Keep one display wall opposite the work area. Mirror the whole plan for layout 1.
     for side in [-1,1]:
         var x: float = side * (_half-.52)

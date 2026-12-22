@@ -1,6 +1,6 @@
 # Fonts
 
-Both are variable fonts with Latin and Cyrillic, under the SIL Open Font License 1.1 (the
+Jost and Inter are variable fonts with Latin and Cyrillic, under the SIL Open Font License 1.1 (the
 `-OFL.txt` beside each), from Google Fonts' repository (github.com/google/fonts).
 
 - **Jost** (`Jost.ttf`, `ofl/jost/Jost[wght].ttf`), weights 100 to 900, © 2020 The Jost Project
@@ -8,3 +8,19 @@ Both are variable fonts with Latin and Cyrillic, under the SIL Open Font License
 - **Inter** (`Inter.ttf`, `ofl/inter/Inter[opsz,wght].ttf`), weights 100 to 900 and optical sizes
   14 to 32, © 2020 The Inter Project Authors (Rasmus Andersson): the screens' smaller words and
   hints (#406).
+
+## Kathmandu sign painting
+
+[kt_signs.svg](../textures/kt_signs.svg) contains original marks and lettering shaped
+with HarfBuzz and converted to vector outlines. No additional font files are required.
+The Latin and Devanagari lettering uses Jost and Inter above and these SIL Open Font
+License families from [Google Fonts](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl).
+
+- Alfa Slab One, Anton, Baloo 2, Bebas Neue, Berkshire Swash, Bree Serif, Cinzel,
+  Courgette, Kalam, Khand, Lilita One, Lobster, Modak, Mukta, Oswald, Pacifico,
+  Rozha One, Rye, Teko and Yatra One. Each family directory contains its authors and licence.
+
+Each SVG group names its business. The wide boards occupy four columns of 1024 × 128.
+The projecting boards occupy sixteen columns of 256 × 256 starting at y = 1280.
+Keep the same number on both faces of a business. Leave six pixels of bleed and
+keep the outlined paths so the lettering survives import without system fonts.
