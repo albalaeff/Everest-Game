@@ -296,6 +296,65 @@ func drive(a: Vector3, b: Vector3):
             or feet.position.distance_to(car.position) > 3):
         fail("Exit lost contact with street", feet.position)
 
+func cross_bridge(a: Vector3, b: Vector3):
+    var along := a.direction_to(b)
+    var side := along.cross(Vector3.UP)
+    var crossing := a.lerp(b, (477.0 - a.x) / (b.x - a.x))
+    var spot := crossing - along * 22 + side * 4.5
+    spot.y = floor_at(spot) + 0.68
+    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
+    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
+    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
+    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
+    car.linear_velocity = Vector3.ZERO
+    car.angular_velocity = Vector3.ZERO
+    car.reset_physics_interpolation()
+    feet.position = spot + side * 1.65
+    feet.position.y = floor_at(feet.position) + 0.08
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 100:
+        await physics_frame
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    if feet.collision_layer != 0:
+        fail("Could not board on bridge approach", feet.position)
+        return
+    var ticks := 0
+    var throttle := false
+    var deviation := 0.0
+    var gap := 0.0
+    while ticks < 570 and (car.position - spot).dot(along) < 44:
+        var accelerate := car.linear_velocity.length() < 8
+        if throttle != accelerate:
+            key(KEY_W, accelerate)
+            throttle = accelerate
+        await physics_frame
+        ticks += 1
+        wheels()
+        deviation = maxf(deviation, absf((car.position - spot).dot(side)))
+        gap = maxf(gap, absf(car.position.y - floor_at(car.position) - 0.67))
+    key(KEY_W, false)
+    key(KEY_S, true)
+    for i in 150:
+        await physics_frame
+        wheels()
+        if car.linear_velocity.length() < 0.6:
+            break
+    key(KEY_S, false)
+    print("KTM bridge from=", spot, " to=", car.position, " ticks=", ticks, " lateral=", deviation, " ride error=", gap)
+    if (ticks >= 570 or (spot.x - 477) * (car.position.x - 477) >= 0 or absf(car.position.x - 477) < 16
+            or deviation > 1 or gap > 0.08 or car.linear_velocity.length() > 0.7):
+        fail("Bridge crossing", car.position)
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    for i in 30:
+        await physics_frame
+    if feet.collision_layer != 32 or not feet.is_on_floor():
+        fail("Bridge exit", feet.position)
+
 func check():
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
         quit(1)
@@ -321,6 +380,8 @@ func check():
     await walk()
     await drive(GATE, BRIDGE)
     await drive(BRIDGE, GATE)
+    await cross_bridge(BRIDGE, GAUSHALA)
+    await cross_bridge(GAUSHALA, BRIDGE)
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
