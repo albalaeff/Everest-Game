@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Everest.Content;
 using Everest.Simulation;
 
@@ -40,7 +41,13 @@ public sealed record ClimbChoices(ClimberAnswers Answers, IReadOnlyDictionary<Pa
         }
         try
         {
-            return JsonState.To<ClimbChoices>(JsonState.Parse(File.ReadAllText(path)));
+            var choices = JsonState.To<ClimbChoices>(JsonState.Parse(File.ReadAllText(path)));
+            if (choices.Pack is not { } pack || Packs.PackItems.All(pack.ContainsKey))
+            {
+                return choices;
+            }
+            // As in Packs.Load, a pack saved before an item existed contains none of it.
+            return choices with { Pack = Packs.PackItems.ToDictionary(item => item, item => pack.GetValueOrDefault(item)) };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or NullReferenceException)
         {
