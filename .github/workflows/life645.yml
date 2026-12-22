@@ -88,7 +88,7 @@ jobs:
           $lines = Get-Content $log
           if ($lines -cnotcontains 'LIFE COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Incomplete street life run' }
           "Fixed-step Windows scene at 60 physics ticks/s. Play frame sequences at 10 fps. No hardware speed measurement." >> $env:GITHUB_STEP_SUMMARY
-          ($lines -match '^LIFE (trade |boudha 10 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
+          ($lines -match '^LIFE (trade |boudha 40 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Verify the two frame sequences and keep only named game images
         if: always()
@@ -97,7 +97,7 @@ jobs:
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $missing = 0
           foreach ($place in 'boudha','ason') {
-            $last = if ($place -eq 'boudha') { 10 } else { 200 }
+            $last = if ($place -eq 'boudha') { 40 } else { 200 }
             foreach ($i in 0..$last) {
               $name = '{0}-{1:D3}.jpg' -f $place,$i
               $file = "$env:RUNNER_TEMP\life\$name"
@@ -129,7 +129,7 @@ jobs:
           $font = [System.Drawing.Font]::new('Segoe UI',13)
           try {
             $canvas.Clear([System.Drawing.Color]::Black)
-            $keys = 0,5,10,([Math]::Max(0,$trade - 30)),$trade,([Math]::Min(200,$trade + 30))
+            $keys = 0,20,40,([Math]::Max(0,$trade - 30)),$trade,([Math]::Min(200,$trade + 30))
             foreach ($i in 0..5) {
               $place = if ($i -lt 3) { 'boudha' } else { 'ason' }
               $name = '{0}-{1:D3}' -f $place,$keys[$i]

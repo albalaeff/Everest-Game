@@ -5,6 +5,14 @@ namespace Everest.Tests;
 
 public class ResidentTests
 {
+    private static Resident OpenStall(CityDay day)
+    {
+        var seller = new Resident(8, Trade.Vendor);
+        seller.Plan(day);
+        seller.Finish(day, true);
+        return seller;
+    }
+
     [Fact]
     public void TheRosterHasStableLivesAndOrderedDays()
     {
@@ -37,8 +45,11 @@ public class ResidentTests
         Assert.Equal(8, day.Stock);
         day.Advance(30);
         Assert.True(courier.Plan(day));
-        courier.Finish(day, true);
-        courier.Finish(day, true);
+        var seller = OpenStall(day);
+        int cash = seller.Money;
+        courier.Finish(day, true, seller);
+        courier.Finish(day, true, seller);
+        Assert.Equal(cash + start, seller.Money + courier.Money);
         Assert.Equal(9, day.Stock);
         Assert.True(courier.Money > start);
         Assert.False(courier.Plan(day));
@@ -52,12 +63,15 @@ public class ResidentTests
         int purse = buyer.Money;
         Assert.True(buyer.Plan(day));
         Assert.Equal(Errand.Buy, buyer.Goal);
-        buyer.Finish(day, false);
+        buyer.Finish(day, true); // Arrived but nobody is selling.
         Assert.Equal(purse, buyer.Money);
         day.Advance(30);
         Assert.True(buyer.Plan(day));
         int price = day.Price;
-        buyer.Finish(day, true);
+        var seller = OpenStall(day);
+        int cash = seller.Money;
+        buyer.Finish(day, true, seller);
+        Assert.Equal(cash + price, seller.Money);
         Assert.Equal(purse - price, buyer.Money);
         Assert.Equal(7, day.Stock);
         Assert.False(buyer.Plan(day));

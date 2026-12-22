@@ -34,8 +34,9 @@ internal sealed class Resident
         Job = job;
         Name = job switch { Trade.Vendor => "Mira", Trade.Buyer => "Jo", Trade.Supplier => "Hari",
             _ => Names[id * 7 % Names.Length] };
-        Family = Families[(id / 3) % Families.Length];
-        Age = 21 + id * 13 % 44;
+        Family = job switch { Trade.Vendor => "helps her brother with school pickup", Trade.Buyer => "finishing her mother’s sketchbook",
+            Trade.Supplier => "shares a home with a cousin", _ => Families[(id / 3) % Families.Length] };
+        Age = job switch { Trade.Vendor => 38, Trade.Buyer => 29, Trade.Supplier => 35, _ => 21 + id * 13 % 44 };
         Money = 100 + id * 17 % 130;
         Mood = 43 + id * 23 % 45;
         Hunger = 15 + id * 19 % 30;
@@ -98,11 +99,11 @@ internal sealed class Resident
         Mood = Math.Min(100, Mood + 6);
     }
 
-    public void Finish(CityDay day, bool reached)
+    public void Finish(CityDay day, bool reached, Resident? seller = null)
     {
         if (!Travelling) return;
         Travelling = false;
-        _done = reached && Resolve(day);
+        _done = reached && Resolve(day, seller);
         if (!_done)
         {
             _retry = day.TotalMinutes + 4 + Id % 3;
@@ -113,18 +114,20 @@ internal sealed class Resident
         Mood = Math.Min(100, Mood + 3);
     }
 
-    private bool Resolve(CityDay day)
+    private bool Resolve(CityDay day, Resident? seller)
     {
         switch (Goal)
         {
             case Errand.Buy:
                 int price = day.Price;
-                if (!day.Buy(Money)) return false;
+                if (seller is not { Job: Trade.Vendor, Goal: Errand.Sell, Travelling: false } || !day.Buy(Money)) return false;
                 Money -= price;
+                seller.Money += price;
                 Hunger = Math.Max(0, Hunger - 35);
                 break;
             case Errand.Deliver:
-                if (!day.Deliver()) return false;
+                if (seller is not { Job: Trade.Vendor, Goal: Errand.Sell, Travelling: false, Money: >= 12 } || !day.Deliver()) return false;
+                seller.Money -= 12;
                 Money += 12;
                 break;
             case Errand.Eat: Hunger = 5; break; // Packed meal.

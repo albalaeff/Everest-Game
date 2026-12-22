@@ -12,7 +12,8 @@ internal sealed partial class StreetLife
     private readonly StreetWeather _weather;
     private readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> _fronts;
     private readonly List<Walker> _near = [];
-    private Walker? _vendor;
+    private Walker? _vendor, _guest;
+    private FruitTray? _tray;
     private int _trades;
     private static readonly Vector3 MarketWay = Ason.DirectionTo(Durbar);
     private static readonly Vector3 MarketSide = MarketWay.Cross(Vector3.Up);
@@ -44,6 +45,8 @@ internal sealed partial class StreetLife
                 break;
             case Trade.Vendor:
                 _vendor = p;
+                _tray = new FruitTray(_root, Stall + MarketSide * .74f + MarketWay * .58f, -MarketSide);
+                _tray.Show(_day.Stock);
                 p.Body.Position = p.Work = Stall + MarketSide * .16f;
                 p.Facing = -MarketSide;
                 p.Place = "the market";
@@ -129,8 +132,9 @@ internal sealed partial class StreetLife
 
     private void Start(Walker p)
     {
-        p.Serving = false;
-        p.Wait = p.Rest = 0;
+        if (p == _guest || p == _vendor) _guest = null;
+        p.Leaving = false;
+        p.Depart = p.Wait = p.Rest = 0;
         p.Pickup = p == _curbWalker && p.Person.Goal == Errand.Queue;
         p.Back = false;
         p.Target = p.Person.Goal switch
@@ -166,6 +170,8 @@ internal sealed partial class StreetLife
         p.Speed = 0;
         p.Body.Velocity = Vector3.Zero;
         FaceToward(p, look, dt);
+        if (p.Standing) return;
+        p.Standing = true;
         p.Motion!.Seek(p.Cycle + 1d / 30, true);
     }
 
@@ -176,7 +182,17 @@ internal sealed partial class StreetLife
             Stand(p, dt, watch ? Vector3.Zero : p.Look - p.Body.Position);
             return;
         }
-        if (!p.Person.Travelling && !p.Sheltering)
+        if (p.Depart > 0 && !p.Sheltering)
+        {
+            p.Depart -= dt;
+            if (p.Depart <= 0)
+            {
+                p.Leaving = true;
+                p.Target = p.Home;
+                p.Wait = 0;
+            }
+        }
+        if (!p.Person.Travelling && !p.Sheltering && !p.Leaving)
         {
             Stand(p, dt, p.Facing);
             p.Model!.Rotation = Vector3.Up * (Mathf.Pi + .048f * MathF.Sin(_time * .76f + p.Person.Id));
@@ -190,6 +206,11 @@ internal sealed partial class StreetLife
             Walk(p, dt, delta);
             return;
         }
+        if (p.Leaving && !p.Sheltering)
+        {
+            p.Leaving = false;
+            p.Facing = p.B - p.A;
+        }
         if (p.Corners > 1)
         {
             p.Corners--;
@@ -197,7 +218,7 @@ internal sealed partial class StreetLife
             return;
         }
         Stand(p, dt, p.Facing);
-        if (!p.Sheltering) Arrive(p, dt);
+        if (p.Person.Travelling && !p.Sheltering) Arrive(p, dt);
     }
 
     private void Walk(Walker p, float dt, Vector3 delta)
@@ -219,14 +240,20 @@ internal sealed partial class StreetLife
             if (p.GradedWalk) body.Position = body.Position with { Y = _grade.Height(body.Position) };
         }
         float step = start.DistanceTo(body.Position);
-        if (blocked || step < dt * .05f && alignment > .9f)
+        if (blocked || p.Speed > .25f && step < dt * .05f)
         {
             Stand(p, dt, heading);
             p.Wait += dt;
-            if (p.Wait > 5 && !p.Sheltering && p.Corners == 0) p.Person.Finish(_day, false);
+            if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
+            {
+                p.Person.Finish(_day, false);
+                p.Leaving = false;
+            }
             return;
         }
+        if (step <= .00001f) return;
         p.Wait = 0;
+        p.Standing = false;
         p.Stride += step;
         p.Motion!.Seek(p.Cycle * (p.Stride / (p.Style % 2 == 0 ? 1.60 : 1.50) % 1), true);
     }
@@ -250,17 +277,7 @@ internal sealed partial class StreetLife
             return;
         }
         p.Person.Finish(_day, true);
-    }
-
-    internal (int Pilgrims, int Visits, int Trades, float Angle, float Radius) LifeSample()
-    {
-        int count = 0, visits = 0;
-        Vector3 offset = default;
-        foreach (var p in _near)
-        {
-            visits += p.Person.Visits;
-            if (p.Person.Job == Trade.Pilgrim && count++ == 0) offset = p.Body.Position - Stupa;
-        }
-        return (count, visits, _trades, Mathf.Atan2(offset.X, offset.Z), offset.Length());
+        if (p.Person.Goal is Errand.Compare or Errand.Inspect or Errand.Visit or Errand.Guide && p.A.X < 600)
+            p.Depart = 5 + p.Person.Id % 18;
     }
 }

@@ -1,4 +1,5 @@
 using Godot;
+using Everest.Core.Kathmandu;
 using System;
 using System.IO;
 using System.Linq;
@@ -44,12 +45,13 @@ public partial class City
         {
             Require(Engine.PhysicsTicksPerSecond == 60 && Engine.TimeScale == 1, "Expected 60 Hz at 1x");
             await Draw();
-            Stand(Stupa + P(-.75f, 27.8f), Stupa + P(-.75f, 24));
+            Stand(Stupa + P(-2, 28.5f), Stupa + P(-2, 24));
             await Draw();
             var start = (long)Engine.GetPhysicsFrames();
             var first = _life.LifeSample();
+            var initial = _life.CircuitPositions();
             float previous = first.Angle, travel = 0;
-            for (int i = 0; i <= 10; i++)
+            for (int i = 0; i <= 40; i++)
             {
                 if (i > 0) await Draw();
                 var ticks = (long)Engine.GetPhysicsFrames() - start;
@@ -65,7 +67,16 @@ public partial class City
                 Require(_camera.IsPositionInFrustum(point + Vector3.Up), "First walker out of view");
                 Require(arc >= -.01f && arc < .3f, "Reversed or jumped around stupa");
             }
-            Require(travel > .4f, "No sustained clockwise movement");
+            Require(travel > 3.2f, "No sustained clockwise movement");
+            var final = _life.CircuitPositions();
+            Require(initial.Length == 12 && final.Length == 12, "Missing walker");
+            for (int i = 0; i < 12; i++)
+            {
+                float arc = initial[i].SignedAngleTo(final[i], Vector3.Up) * -24;
+                Require(arc is > 3.2f and < 4.6f && Math.Abs(final[i].Length() - 24) < .35f,
+                    $"Walker {i} did not continue clockwise past the first arc, metres={arc}");
+            }
+            GD.Print("LIFE all 12 passed the first arc");
 
             var along = Ason.DirectionTo(Durbar);
             var side = along.Cross(Vector3.Up);
@@ -85,13 +96,12 @@ public partial class City
                     GD.Print($"LIFE ason {i} ticks={ticks} visits={s.Visits} trades={s.Trades}");
                 if (s.Trades <= first.Trades || tradeFrame >= 0) continue;
                 tradeFrame = i;
-                int present = GetChildren().OfType<CharacterBody3D>().Count(b =>
-                    b != _feet && b.IsVisibleInTree() && b.Position.DistanceTo(stall) < 3 &&
-                    _camera.IsPositionInFrustum(b.Position + Vector3.Up));
+                int present = _life.Participants(_camera);
                 GD.Print($"LIFE trade {i} ticks={ticks} people={present} visits={s.Visits} trades={s.Trades}");
                 Require(present >= 2, "Trade without visible participants at Ason");
             }
             Require(tradeFrame >= 0 && _life.LifeSample().Visits > first.Visits, "No completed trade and visit at Ason");
+            Require(_life.MarketComplete(), "Expected a sale, a delivery and departure after service");
             GD.Print("LIFE COMPLETE");
             GetTree().Quit();
         }
@@ -100,5 +110,31 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+}
+
+internal sealed partial class StreetLife
+{
+    internal Vector3[] CircuitPositions() => _near.Where(p => p.Person.Job == Trade.Pilgrim)
+        .Select(p => p.Body.Position - Stupa).ToArray();
+
+    internal int Participants(Camera3D camera) => _near.Count(p =>
+        p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier &&
+        p.Person.Visits > 0 && p.Body.Position.DistanceTo(Stall) < 3 &&
+        p.Body.IsVisibleInTree() && camera.IsPositionInFrustum(p.Body.Position + Vector3.Up));
+
+    internal bool MarketComplete() => _trades == 2 && _day.Stock == 8 &&
+        _near.Exists(p => p.Person.Job == Trade.Buyer && p.Person.Visits == 1 && p.Body.Position.DistanceTo(Stall) > 3);
+
+    internal (int Pilgrims, int Visits, int Trades, float Angle, float Radius) LifeSample()
+    {
+        int count = 0, visits = 0;
+        Vector3 offset = default;
+        foreach (var p in _near)
+        {
+            visits += p.Person.Visits;
+            if (p.Person.Job == Trade.Pilgrim && count++ == 0) offset = p.Body.Position - Stupa;
+        }
+        return (count, visits, _trades, Mathf.Atan2(offset.X, offset.Z), offset.Length());
     }
 }

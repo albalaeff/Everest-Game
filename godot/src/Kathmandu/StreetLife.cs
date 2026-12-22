@@ -198,11 +198,11 @@ internal sealed partial class StreetLife
         public Face? Expression;
         public double Cycle;
         public float Stride, Wait;
-        public bool Back, Sheltering, Pickup, Serving;
+        public bool Back, Sheltering, Pickup, Standing, Leaving;
         public readonly Resident Person = person;
         public Vector3 Target, Facing, Home = a, Work = b, Awning, Look;
         public string Place = "the corner";
-        public float Rest, Speed, Chat, Cooldown, Think, Bearing;
+        public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
         public int Corners;
     }
 
@@ -235,6 +235,7 @@ internal sealed partial class StreetLife
         p.Body.CollisionLayer = active ? 16u : 0;
         if (!active)
         {
+            if (p == _guest || p == _vendor) _guest = null;
             p.Body.RemoveChild(p.Model!);
             pool.Push(p.Model!);
             p.Model = null;
@@ -253,6 +254,8 @@ internal sealed partial class StreetLife
         p.Motion.Pause();
         p.Cycle = p.Motion.GetAnimation(clip).Length - 1d / 30;
         p.Motion.Seek(p.Cycle + 1d / 30, true);
+        p.Standing = true;
+        p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
     }
 

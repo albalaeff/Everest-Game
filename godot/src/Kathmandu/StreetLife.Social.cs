@@ -46,20 +46,24 @@ internal sealed partial class StreetLife
         if (_vendor is not { } seller || !seller.Body.Visible || seller.Person.Goal != Errand.Sell
             || seller.Body.Position.DistanceSquaredTo(p.Body.Position) > 2.4f)
         {
+            if (_guest == p) _guest = null;
             p.Person.Finish(_day, false);
             return;
         }
-        if (seller.Chat > 0) return;
-        if (!p.Serving)
+        if (seller.Chat > 0 || seller.Person.Travelling || _guest != null && _guest != p) return;
+        if (_guest == null)
         {
-            p.Serving = true;
+            _guest = p;
             Converse(seller, p, p.Person.Goal == Errand.Buy ? 3.2f : 1.8f);
             return;
         }
-        p.Serving = false;
+        _guest = null;
         int visits = p.Person.Visits;
-        p.Person.Finish(_day, true);
-        if (p.Person.Visits != visits) _trades++;
+        p.Person.Finish(_day, true, seller.Person);
+        if (p.Person.Visits == visits) return;
+        _tray!.Show(_day.Stock);
+        p.Depart = 1.2f;
+        _trades++;
     }
 
     private static bool Clear(Walker p, Vector3 to)
@@ -76,7 +80,7 @@ internal sealed partial class StreetLife
         float range = 2.4f * 2.4f;
         foreach (var p in _near)
         {
-            if (p.Chat > 0 || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
+            if (p.Chat > 0 || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
             var gap = p.Body.Position - viewer;
             if (gap.LengthSquared() >= range || gap.Normalized().Dot(forward) < .84f) continue;
             closest = p;

@@ -93,7 +93,7 @@ internal sealed class StreetWeather
         }
         int drops = (int)(day.Rain * Count);
         if (drops > 0 && !sheltered) FindRoofs(viewer with { Y = 0 });
-        if (sheltered || drops == 0 || Covered(viewer))
+        if (sheltered || drops == 0)
         {
             if (_rain.VisibleInstanceCount != 0) _rain.VisibleInstanceCount = 0;
             return;
