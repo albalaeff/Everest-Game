@@ -7,6 +7,7 @@ public partial class ExpeditionCar
 {
     private readonly Node3D _cabin = new() { Visible = false };
     private MeshInstance3D _shell = null!, _rim = null!, _needle = null!, _tach = null!;
+    private MeshInstance3D _heading = null!;
     private readonly SubViewport _rear = new()
     {
         Size = new(384, 132),
@@ -29,8 +30,9 @@ public partial class ExpeditionCar
             _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
         _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, _steer * 9.8f);
-        _needle.Rotation = Vector3.Back * (2.28f - Mathf.Clamp(Mathf.Abs(Speed) * .092f, 0, 4.56f));
-        _tach.Rotation = Vector3.Back * (2.28f - Rpm * .00076f);
+        _heading.Rotation = Vector3.Back * Mathf.Atan2(GlobalBasis.Z.X, GlobalBasis.Z.Z);
+        _needle.Rotation = Vector3.Back * Sweep(Mathf.Abs(Speed) * 3.6f, 180);
+        _tach.Rotation = Vector3.Back * Sweep(Rpm, 6000);
     }
 
     private void BuildCabin()
@@ -53,12 +55,12 @@ public partial class ExpeditionCar
         Mirror(new(0, 1.015f, -.604f), new(.271f, .084f));
         Mirror(new(1.072f, .567f, -.70f), new(.276f, .175f));
         Mirror(new(-1.072f, .567f, -.70f), new(.276f, .175f));
-        Color leather = new("22242a"), dash = new("303339"), chrome = new("a9b0b3"), black = new("0e1218");
+        Color leather = new("22242a"), dash = new("303339"), black = new("0e1218");
         var m = new Model();
         var dials = new ExpeditionBody.Panels();
         var pad = new Moulding();
         var satin = new Moulding();
-        Dashboard(m, dials, pad, satin);
+        Dashboard(m, pad, satin);
         pad.Sweep(black, 0, (-654, 1015, 144, 46, 16), (-639, 1015, 150, 51, 15),
             (-620, 1015, 150, 51, 13), (-614, 1015, 146, 49, 11));
         m.Box(0, 1.015f, -.612f, .271f, .084f, .012f, Glass);
@@ -76,60 +78,37 @@ public partial class ExpeditionCar
             m.Box(s * .953f, .469f, -.78f, .087f, .122f, .097f, leather, -s * .58f);
             m.Box(s * .426f, .47f, -1.196f, .71f, .018f, .043f, black, -.035f);
             m.Box(s * .426f - .14f, .465f, -1.174f, .34f, .018f, .033f, dash, .13f);
-            Upholstery(m, s);
+            // Sill follows the belt line. The front seats and door cards are in Cabin.glb.
+            m.Box(s * .885f, .403f, .412f, .108f, .086f, 3.176f, leather, 0, -.02f);
+            m.Box(s * .395f, .809f, 1.519f, .262f, .174f, .129f, leather, 0, .088f);
         }
         m.Loft(leather, (.283f, 1.49f, 1.167f, 1.587f), (.412f, 1.475f, 1.267f, 1.592f),
             (.715f, 1.394f, 1.415f, 1.59f), (.739f, 1.304f, 1.453f, 1.578f));
-        _cabin.AddChild(new Label3D
-        {
-            Text = "KTM    /    88.4 FM",
-            Position = new(-.028f, .285f, -.411f),
-            OutlineSize = 0,
-            PixelSize = .00053f,
-            FontSize = 41
-        });
-        var pointer = new Model();
-        pointer.Box(0, .032f, 0, .005f, .068f, .007f, new("ff4d21"));
-        var hand = pointer.Done();
-        for (int j = 0; j < 2; j++)
-        {
-            float x = .299f + .192f * j;
-            dials.Bezel(new(x, .363f, -.553f), .094f, chrome, black);
-            for (int i = 0; i < 41; i++)
-            {
-                float a = 2.28f - i * .114f;
-                m.Box(x - .081f * Mathf.Sin(a), .363f + .081f * Mathf.Cos(a), -.549f, .003f, i % 5 == 0 ? .015f : .007f, .004f,
-                    j == 0 && i > 33 ? Red : White, a);
-            }
-            var needle = Model.Part(_cabin, hand, new(x, .363f, -.538f));
-            if (j == 0) _tach = needle; else _needle = needle;
-        }
-        // The static interior is also visible from the street through the inset glass.
+        BuildInstruments(dials);
+
+        // The fixed trim is also visible from the street through the inset glass.
+        var trim = CityFleet.Load("Cabin");
+        var shader = GD.Load<Shader>("res://shaders/vehicle_cabin.gdshader");
+        var finish = new ShaderMaterial { Shader = shader };
+        var fascia = new ShaderMaterial { Shader = shader };
+        fascia.SetShaderParameter("dash", true);
+        var wrap = new ShaderMaterial { Shader = shader };
+        wrap.SetShaderParameter("grip", true);
+        Model.Part(this, trim["Interior"].Mesh, Vector3.Zero).MaterialOverride = finish;
         Model.Part(this, m.Done(.72f), Vector3.Zero);
         Model.Part(this, dials.Finish(.39f), Vector3.Zero);
-        Model.Part(this, pad.Finish(.81f), Vector3.Zero);
+        Model.Part(this, pad.Finish(.81f), Vector3.Zero).MaterialOverride = fascia;
         Model.Part(this, satin.Finish(.44f, .32f), Vector3.Zero);
-        var wheel = new Model();
-        for (int s = -1; s <= 1; s += 2)
-        {
-            wheel.Box(s * .12f, -.012f, 0, .127f, .049f, .035f, leather, s * .07f);
-            wheel.Box(s * .115f, -.032f, .018f, .111f, .005f, .008f, chrome, s * .07f);
-            for (int k = 0; k < 3; k++)
-                wheel.Box(s * (.09f + .017f * k), -.004f, .02f, .013f, .014f, .006f, dash, s * .07f);
-            wheel.Box(s * .045f, -.108f, 0, .028f, .136f, .035f, dash, -s * .2f);
-        }
-        wheel.Box(0, 0, 0, .165f, .137f, .061f, leather);
-        wheel.Box(0, .009f, .034f, .036f, .009f, .007f, chrome, .6f);
-        wheel.Box(.026f, .009f, .034f, .036f, .009f, .007f, chrome, -.6f);
-        var spokes = wheel.Done();
+        var spokes = trim["Hub"].Mesh;
+        spokes.SurfaceSetMaterial(0, finish);
         _rim = Model.Part(_cabin, spokes, new(.395f, .332f, -.424f));
         var hoop = new TorusMesh
         {
             InnerRadius = .155f,
             OuterRadius = .201f,
-            Rings = 48,
-            RingSegments = 14,
-            Material = new StandardMaterial3D { AlbedoColor = leather, Roughness = .52f }
+            Rings = 96,
+            RingSegments = 20,
+            Material = wrap
         };
         // The street view borrows the same mesh at rest. Only the original cabin rim moves.
         var parked = Model.Part(_shell, spokes, _rim.Position - _shell.Position);
@@ -138,9 +117,88 @@ public partial class ExpeditionCar
             Model.Part(hub, hoop, Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
     }
 
-    private static void Dashboard(Model m, ExpeditionBody.Panels dials, Moulding pad, Moulding satin)
+    // The two scales share a 261-degree sweep. The heading arrow is in the
+    // tilted face's frame, with north along the map's negative Z axis.
+    private static float Sweep(float value, float maximum) =>
+        Mathf.Lerp(2.28f, -2.28f, Mathf.Clamp(value / maximum, 0, 1));
+
+    private void BuildInstruments(ExpeditionBody.Panels dials)
     {
-        Color top = new("272b30"), lower = new("46484a"), dark = new("11161a"), rim = new("959b9d");
+        var ink = new SurfaceTool();
+        ink.Begin(Mesh.PrimitiveType.Triangles);
+        var pointer = new ExpeditionBody.Panels();
+        pointer.Quad(new(-.004f, -.017f, 0), new(-.0016f, .077f, 0),
+            new(.0016f, .077f, 0), new(.004f, -.017f, 0), new("ff501e"));
+        pointer.Bezel(new(0, 0, .002f), .012f, new("c7cfca"), new("30383b"));
+        var hand = Luminous(pointer);
+        for (int j = 0; j < 2; j++)
+        {
+            float x = .299f + .192f * j;
+            dials.Bezel(new(x, .363f, -.553f), .094f, new("7f8a91"), new("080b0f"));
+            var centre = new Vector3(x, .363f, -.546f);
+            var pixel = new Vector2(256 + 512 * j, 256);
+            for (int i = 0; i < 64; i++)
+            {
+                Mark(centre, pixel, Vector3.Back);
+                Edge(i + 1);
+                Edge(i);
+            }
+            void Edge(int index)
+            {
+                var point = Vector2.FromAngle(index * Mathf.Tau / 64);
+                Mark(centre + new Vector3(point.X, point.Y, 0) * .085f,
+                    pixel + new Vector2(point.X, -point.Y) * 240, Vector3.Back);
+            }
+            var needle = Model.Part(_cabin, hand, centre + Vector3.Back * .006f);
+            needle.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            if (j == 0) _tach = needle; else _needle = needle;
+        }
+
+        // Match the glass recess in Cabin.glb. One mipmapped sheet for both
+        // analogue faces and the radio, with no extra cameras or font loads.
+        var frame = new Basis(Vector3.Up, .27f) * new Basis(Vector3.Right, -.42f);
+        var screen = new Transform3D(frame, new(-.028f, .39f, -.55f));
+        Vector3 Display(float x, float y) =>
+            screen * new Vector3((x - 512) * .000296f, (768 - y) * .000296f, .027f);
+        void Corner(int x, int y) => Mark(Display(x, y), new(x, y), frame.Z);
+        Corner(0, 516); Corner(1024, 516); Corner(1024, 1024);
+        Corner(0, 516); Corner(1024, 1024); Corner(0, 1024);
+        ink.SetMaterial(new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoTexture = GD.Load<Texture2D>("res://vehicles/Instruments.svg"),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+            TextureRepeat = false
+        });
+        Model.Part(_cabin, ink.Commit(), Vector3.Zero).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+
+        void Mark(Vector3 point, Vector2 uv, Vector3 normal)
+        {
+            ink.SetUV(uv / 1024);
+            ink.SetNormal(normal);
+            ink.AddVertex(point);
+        }
+
+        var arrow = new ExpeditionBody.Panels();
+        arrow.Triangle(new(-.007f, -.015f, 0), new(0, .026f, 0), Vector3.Zero, new("ff9c36"));
+        arrow.Triangle(Vector3.Zero, new(0, .026f, 0), new(.007f, -.015f, 0), new("fff1ca"));
+        var mount = new Node3D { Basis = frame, Position = Display(819, 728) + frame.Z * .001f };
+        _cabin.AddChild(mount);
+        _heading = Model.Part(mount, Luminous(arrow), Vector3.Zero);
+        _heading.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+
+        static ArrayMesh Luminous(ExpeditionBody.Panels source)
+        {
+            var mesh = source.Finish(.45f);
+            var material = (StandardMaterial3D)mesh.SurfaceGetMaterial(0);
+            material.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+            return mesh;
+        }
+    }
+
+    private static void Dashboard(Model m, Moulding pad, Moulding satin)
+    {
+        Color top = new("272b30"), lower = new("46484a"), rim = new("959b9d");
         // Padded roll at the windshield base. A narrow reveal separates the glovebox.
         pad.Sweep(lower, 0,
             (-913, 119, 862, 121, 67), (-687, 79, 886, 164, 64),
@@ -156,8 +214,6 @@ public partial class ExpeditionCar
             (-556, 255, 860, 5, 13));
         satin.Sweep(rim, -442, (-568, 241, 270, 5, 5), (-551, 241, 270, 5, 5),
             (-546, 241, 268, 4, 4), (-545, 241, 266, 2, 3));
-        m.Box(-.451f, .147f, -.543f, .429f, .009f, .035f, dark);
-        m.Box(-.451f, .139f, -.523f, .115f, .022f, .011f, rim);
 
         // Roll the hood back into a shadowed recess just behind the stock dial faces.
         pad.Sweep(new("202329"), 395,
@@ -175,24 +231,6 @@ public partial class ExpeditionCar
             m.Box(.395f + side * .126f, .327f, -.491f, .116f, .021f, .027f, top, side * .18f);
         }
         m.Box(.395f, .317f, -.498f, .128f, .084f, .121f, top, 0, -.32f);
-
-        // Blend the centre stack into the dash and retain the existing radio glass.
-        pad.Sweep(top, -28,
-            (-703, 122, 192, 260, 55), (-615, 121, 193, 271, 51),
-            (-535, 119, 191, 272, 42), (-486, 116, 188, 269, 37),
-            (-454, 111, 185, 265, 31), (-439, 107, 181, 261, 26),
-            (-435, 105, 175, 253, 21));
-        pad.Sweep(dark, -28, (-468, 260, 175, 108, 16), (-431, 260, 175, 108, 16),
-            (-426, 260, 173, 106, 14), (-423, 260, 169, 102, 10));
-        m.Box(-.028f, .27f, -.421f, .321f, .157f, .01f, new("214658"));
-        m.Box(-.028f, .213f, -.414f, .284f, .003f, .002f, new("7ab6c1"));
-        for (int i = -1; i <= 1; i++)
-        {
-            float x = i * .102f;
-            m.Box(x, .076f, -.401f, .054f, .054f, .075f, dark);
-            dials.Bezel(new(x, .076f, -.359f), .039f, rim, top);
-            m.Box(x, .099f, -.355f, .003f, .012f, .003f, White);
-        }
     }
 
     private static void Vent(Model m, Moulding pad, Moulding satin, int side)
@@ -306,32 +344,6 @@ public partial class ExpeditionCar
             });
             _tool.Index();
             return _tool.Commit();
-        }
-    }
-
-    private static void Upholstery(Model m, int side)
-    {
-        Color trim = new("27292b"), cloth = new("474643"), seam = new("ae834e");
-        // The sill steps in under the lowered side glass. Its top rises with the belt.
-        m.Box(side * .885f, .403f, .412f, .108f, .086f, 3.176f, trim, 0, -.02f);
-        m.Box(side * .917f, .117f, .001f, .106f, .519f, 1.691f, trim);
-        m.Box(side * .867f, .262f, -.164f, .027f, .159f, .857f, cloth);
-        m.Box(side * .848f, .304f, -.355f, .042f, .033f, .167f, trim);
-        m.Box(side * .829f, .311f, -.355f, .013f, .013f, .147f, new("aaada8"));
-        m.Box(side * .823f, .165f, -.062f, .107f, .063f, .521f, trim);
-        m.Box(side * .775f, .184f, -.06f, .016f, .006f, .483f, seam);
-        float x = side * .395f;
-        m.Box(x, -.115f, .058f, .401f, .326f, .406f, trim);
-        m.Box(x, .096f, .048f, .511f, .122f, .514f, cloth, 0, .073f);
-        m.Box(x, .397f, .331f, .493f, .618f, .144f, trim, 0, .162f);
-        m.Box(x, .397f, .266f, .338f, .55f, .049f, cloth, 0, .162f);
-        m.Box(x, .809f, 1.519f, .262f, .174f, .129f, trim, 0, .088f);
-        m.Box(x, .819f, .418f, .281f, .193f, .133f, trim, 0, .073f);
-        foreach (int edge in new[] { -1, 1 })
-        {
-            m.Box(x + edge * .065f, .723f, .391f, .012f, .099f, .012f, new("878886"));
-            m.Box(x + edge * .196f, .397f, .265f, .068f, .557f, .119f, trim, 0, .162f);
-            m.Box(x + edge * .163f, .397f, .204f, .005f, .539f, .009f, seam, 0, .162f);
         }
     }
 }
