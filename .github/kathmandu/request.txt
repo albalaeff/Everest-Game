@@ -1,4 +1,1 @@
-af73f0fd7be88163ea2bc2fefc3ce1093d366fb2 feature/598-thamel-alpine-block
 2db0b242df1f90fd0b8a4c3443835ff966c762d2 feature/599-newar-court
-14fa3b8c20349a83ac9017b0e1c522000c953173 feature/598-traffic-hatchback
-70eaaa2834781bfb2618433da1bbaf09fc33d785 feature/599-durbar-timber-screen
