@@ -99,7 +99,7 @@ jobs:
           cat "$profile/startup.log"
           test "$status" -eq 2
           grep -Fq 'Invalid Everest options: Expected a finite number' "$profile/startup.log"
-          if grep -Eq 'SCRIPT ERROR:|ERROR:|Everest Godot test:' "$profile/startup.log"; then exit 1; fi
+          if grep -Eq 'ERROR:|were leaked|Everest Godot test:' "$profile/startup.log"; then exit 1; fi
 
       - name: Export for Windows
         run: |
