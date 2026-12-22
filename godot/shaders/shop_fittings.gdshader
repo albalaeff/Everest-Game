@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#include "res://shaders/shop_signs.gdshaderinc"
 
 // Keep colours in the same authored sRGB space as StreetMesh. Material identity and
 // dimensions travel per instance so all finishes can share a draw for each shape.
@@ -17,6 +18,10 @@ void vertex() {
     high = wp.y;
     panel = n.y > 0.6 ? m.xz : (n.x > n.z ? m.zy : m.xy);
     finish = round(INSTANCE_CUSTOM.x);
+    if (finish >= 16.) {
+        if (NORMAL.z > .9) UV = lettering_uv(VERTEX, NORMAL, finish - 16.);
+        else finish = 1.;
+    }
 }
 float grain(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031,0.1030,0.0973));
@@ -35,7 +40,10 @@ void fragment() {
     float rough = 0.61;
     float metal = 0.;
     float wear = 1.0 + (speckle-.5) * .095 * close;
-    if (finish == 1.) {
+    if (finish >= 16.) {
+        c = texture(signs, UV).rgb;
+        rough = .5;
+    } else if (finish == 1.) {
         vec2 st = panel;
         st.y += .005*sin(14.*st.x+high*4.)+.003*sin(33.*st.x+st.y*7.);
         float grooves = texture_noise(st*vec2(6.,190.));

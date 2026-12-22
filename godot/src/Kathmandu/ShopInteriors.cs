@@ -29,9 +29,8 @@ internal sealed partial class Valley
     // Only open an existing signed shop where a low sill can bridge the street grade.
     // Use the original foundation. Reject sloping lots, crossings and the bespoke Thamel block.
     private bool OpenStore(Vector3 p, float w, float depth, float angle,
-        Func<float, float, float, Vector3> at, out string name)
+        Func<float, float, float, Vector3> at)
     {
-        name = "";
         if (Stores.Count >= 3 * LocalTrades.Length || depth != 8 || w < 5.4f ||
             (Math.Abs(p.X + 469) < 20 && p.Z is > -370 and < -244)) return false;
         float top = p.Y;
@@ -47,7 +46,6 @@ internal sealed partial class Valley
         var trade = LocalTrades[id % LocalTrades.Length];
         var door = at(0, 0, 0) with { Y = top + .009f };
         Room(door, angle, w, Shops.Length + id, trade, id / LocalTrades.Length);
-        name = Stores[^1].Call("store_name").AsString();
         // Keep the side and rear contacts in the bounds of the old solid house.
         for (int side = -1; side <= 1; side += 2)
             _m.Box(at(side * (w * .5f - .058f), 1.53f, -4), new(.116f, 3.06f, 8), Red, angle, Finish.Brick, 0, true);

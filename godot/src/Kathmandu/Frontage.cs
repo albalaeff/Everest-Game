@@ -12,33 +12,88 @@ internal sealed partial class Valley
 
     // Dressing has its own seed so a change to the stock never moves a whole street.
     private readonly Random _detail = new(492);
-    private readonly string[] _blades = ["TEA", "INN", "CAFÉ", "मोमो", "खाजा", "चिया", "ART", "MAPS", "होटल", "SPA", "WOOL", "BAGS"];
+
+    // Slots in kt_signs.svg. Keep the one original draw per signed plot, then prefer
+    // a name that hasn't appeared nearby, including across the street.
+    private static readonly string[] StreetNames =
+    [
+        "Bhaktapur Pottery", "Momo House", "Himal Travels", "Yak Wool",
+        "Mountain Tea", "KTM Guest House", "Thakali Kitchen", "Books & Maps",
+        "Bakery", "Handloom", "Pashmina", "Courtyard Crafts",
+        "Momo & Dal Bhat", "Chiya Pasal", "Asan Handloom", "Pharmacy",
+        "Phone Repairs", "Barber", "Tailor", "Meat Counter",
+        "Vegetable Market", "Mithai", "Hill Café", "Nepal Paper",
+        "Peak Outfitters", "Mandala Art", "Didi Khaja Ghar", "Shrestha Stores",
+        "Rupa Jewellers", "City Photo", "Valley Lodge", "Tara Footwear"
+    ];
+
+    private int NearbyTrade(Vector3 p, int slot)
+    {
+        for (int i = 0; i < StreetNames.Length; i++)
+        {
+            if (!Fronts.Exists(f => f.Sign.Equals(StreetNames[slot], StringComparison.OrdinalIgnoreCase)
+                && f.Wall.DistanceSquaredTo(p) < 38 * 38)) break;
+            slot = (slot + 7) % StreetNames.Length;
+        }
+        return slot;
+    }
+
+    // The box is fixed to a steel angle, clear of the balcony rail and the shop awning.
+    private void Blade(Func<float, float, float, Vector3> at, float angle, float x, float bottom,
+        int slot, float width, float height)
+    {
+        const float inset = 1.12f;
+        // Keep the brace below the second balcony slab, including on tall boards.
+        bottom = Math.Min(bottom, 5.75f - height);
+        float top = bottom + height;
+        float reach = inset + width;
+        _m.Box(at(x, top + .03f, reach / 2), new(.08f, .067f, reach + .06f), Ink, angle);
+        _m.Box(at(x, top + .16f, .04f), new(.12f, .41f, .09f), Ink, angle);
+        _m.Beam(at(x, top + .34f, .06f), at(x, top + .048f, inset + .09f), .045f, Ink, 1);
+        _m.Board(at(x, bottom + height / 2, inset + width / 2), angle + Mathf.Pi / 2,
+            new(width, height, .106f), Ink, slot, projecting: true);
+    }
+
     private readonly Color[] _cloth = [new("ab3020"),new("b7661f"),new("27425d"),new("55a097"),new("742f50"),
         new("a08c66"),new("ece1c3"),new("9d2844"),new("344d47"),new("c38b18")];
 
-    private bool Frontage(Vector3 p, float w, float depth, float h, float angle, bool old, Color banner, string title,
+    private bool Frontage(Vector3 p, float w, float depth, float h, float angle, bool old, bool balcony, Color banner, int slot,
         Func<float, float, float, Vector3> at)
     {
         void Trim(float x, float y, float z, float width, float height, float d, Color c, Finish finish = Finish.Paint, int detail = 2)
             => _m.Box(at(x, y, z), new(width, height, d), c, angle, finish, detail);
         var dark = Ink.Darkened(.53f);
-        bool busy = old || title.Length > 0;
+        bool busy = slot >= 0;
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
-        string storeName = "";
-        bool store = open && old && OpenStore(p, w, depth, angle, at, out storeName);
-        if (store) title = storeName;
-        Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
+        bool store = open && old && OpenStore(p, w, depth, angle, at);
         bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
+        if (store) slot = Stores[^1].Call("sign_slot").AsInt32();
+        else if (market) slot = 37;
+        else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot);
+        string title = market ? "दाल र चामल" : busy ? StreetNames[slot] : "";
+        Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
         if (!market)
         {
             if (!store) Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
             if (!store) Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
-            Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
-            Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
-            Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
-            if (title.Length > 0) _m.Sign(at(0, 2.90f, .41f), angle, title, Math.Min(.4f, w / (title.Length * .82f)), light, 57);
+            if (busy)
+            {
+                // Hang from the outer lip of the first slab. Its overhang would cut
+                // through the upper strokes of a fascia mounted flat on the wall.
+                float width = Math.Min(w - .18f, 8.5f);
+                float height = Math.Clamp(width / 8.5f, .64f, .8f);
+                float lip = balcony ? 1.04f : .63f;
+                _m.Board(at(0, 2.53f + height / 2, lip + .055f), angle,
+                    new(width, height, .12f), old ? Wood : Ink, slot);
+            }
+            else
+            {
+                Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
+                Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
+                Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
+            }
         }
         if (open)
         {
@@ -100,21 +155,30 @@ internal sealed partial class Valley
 
         if (busy)
         {
-            float x = w * .405f;
-            float y = 3.92f + _detail.NextSingle() * .88f;
-            Trim(x, y + .59f, .99f, .09f, .074f, 2.1f, Ink);
-            Trim(x, y, 1.36f, .14f, 1.01f, 1.44f, White);
-            Trim(x, y, 1.36f, .16f, .92f, 1.35f, accent);
-            var word = _blades[_detail.Next(_blades.Length)];
-            if (store) word = title.Split(' ')[0];
-            if (market) word = "दाल";
-            foreach (int s in new[] { 1, -1 })
-                _m.Sign(at(x + s * .092f, y, 1.36f), angle + s * Mathf.Pi / 2, word, store ? Math.Min(.28f, 1.55f / word.Length) : .3f, White, 45);
+            float bottom = 3.92f + _detail.NextSingle() * .8f;
+            int mount = _detail.Next(12);
+            float x = w * .452f;
+            (float width, float height) = (slot % 5) switch
+            {
+                0 => (1.14f, 1.18f),
+                1 => (1.42f, .84f),
+                2 => (.89f, 1.54f),
+                3 => (1.04f, 1.34f),
+                _ => (1.37f, 1.04f)
+            };
+            Blade(at, angle, x, bottom, slot, width, height);
+            if (market)
+            {
+                Blade(at, angle, -w * .39f, 4.12f, 35, .91f, 1.18f);
+                Blade(at, angle, 0, 4.42f, 36, 1.28f, .89f);
+            }
+            else if (old && p.Z < -210 && mount < 7)
+                Blade(at, angle, -w * .438f, 4.64f + .15f * (mount % 3), 38 + (mount + slot) % 10, 1.14f, .77f);
             _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
             if (old && _detail.Next(2) == 0)
                 for (int j = 0; j < 3; j++)
                 {
-                    var pot = at(-w * .34f + j * .44f, 3.49f, .81f);
+                    var pot = at(-w * .34f + j * .44f, 3.46f, balcony ? .81f : .415f);
                     _m.Drum(pot, .34f, .45f, Red, 3);
                     _m.Ball(pot + Y(.31f), new(.48f, .51f, .48f), new("486233"), 3, Finish.Leaves);
                 }

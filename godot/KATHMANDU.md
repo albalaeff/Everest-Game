@@ -72,6 +72,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 
 ## References and credits
 
+- Street lettering draws on [Thamel shopfronts](https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_001_-_streets_of_Thamel.jpg), [stacked signs in Thamel](https://www.atravelinglife.com/memories-of-nepal-part-1-my-first-days-in-kathmandu/) and [Asan street lettering](https://commons.wikimedia.org/wiki/File:Kathmandu,_Nepal,_Streets_of_Kathmandu.jpg). The artwork and shop marks are original. See the [lettering credits](fonts/CREDITS.md).
 - [Google Maps street panorama on Thamel Marg](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7157826,85.3115519&heading=345) informed the depth of awnings, projecting signs, shutters, overhead services, close fronts and roadside displays. Google imagery was used for visual reference only.
 - Visual and location references include [Tribhuvan International Airport](https://tiairport.com.np/faq/en), [Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa) and [Kathmandu Durbar Square](https://en.wikipedia.org/wiki/Kathmandu_Durbar_Square). The shop brands, street dressing and geometry were created for this game.
 - Map and building scale references © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Footprint samples in Thamel, Ason, Durbar and Boudha informed the variation in frontage sizes. The playable roads are laid out by hand.

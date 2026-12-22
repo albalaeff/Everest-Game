@@ -12,13 +12,11 @@ internal sealed class AsonMarket(StreetMesh street, float angle, Func<float, flo
     private const float Station = 56.64f;
     private const float WallOffset = 5.60f;
     private const float TrimFace = .142f;
-    private const float InkGap = .010f;
-    private const float TypeSize = .35f;
 
-    private readonly record struct Bay(float X, float Width, float Header, float Face, string Text, Color Metal, Color Board);
-    private static readonly Bay Cloth = new(-2.78f, 3.10f, 2.37f, .076f, "सल र कम्बल", new("407875"), new("263557"));
-    private static readonly Bay Brass = new(.25f, 2.60f, 2.18f, .057f, "पित्तलका भाँडा", new("77716a"), new("7f2c24"));
-    private static readonly Bay Grain = new(3.07f, 2.50f, 2.26f, .086f, "दाल र चामल", new("71774c"), new("164839"));
+    private readonly record struct Bay(float X, float Width, float Header, float Face, int Slot, Color Metal, Color Board);
+    private static readonly Bay Cloth = new(-2.78f, 3.10f, 2.37f, .076f, 35, new("407875"), new("263557"));
+    private static readonly Bay Brass = new(.25f, 2.60f, 2.18f, .057f, 36, new("77716a"), new("7f2c24"));
+    private static readonly Bay Grain = new(3.07f, 2.50f, 2.26f, .086f, 37, new("71774c"), new("164839"));
 
     internal static bool TryDraw(StreetMesh mesh, float width, float yaw, Func<float, float, float, Vector3> place)
     {
@@ -70,8 +68,7 @@ internal sealed class AsonMarket(StreetMesh street, float angle, Func<float, flo
         Panel(b.X, .225f, b.Face + .037f, .22f, .065f, .046f, new("a29a84"));
         foreach (int side in new[] { -1, 1 })
             Panel(b.X + side * (b.Width / 2 - .042f), top / 2, b.Face + .034f, .084f, top, .052f, Wood);
-        Panel(b.X, b.Header, TrimFace, b.Width, .62f, .15f, b.Board, range: 1);
-        street.Sign(at(b.X, b.Header, TrimFace + InkGap), angle, b.Text, TypeSize, White, 40);
+        street.Board(at(b.X, b.Header, TrimFace - .075f), angle, new(b.Width, .62f, .15f), b.Board, b.Slot);
     }
 
     private void Shawl(float offset, float length, Color cloth)

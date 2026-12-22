@@ -4,7 +4,7 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street, Soil }
+internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street, Soil, Lettering }
 
 /// <summary>Batch static detail by block and range. Each block uses one material, including
 /// the masonry, shutters, glazing and metal fittings. Collision is separate from trim.</summary>
@@ -18,7 +18,7 @@ internal sealed class StreetMesh
     private readonly Mesh _box = new BoxMesh();
     private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
     private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };
-    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color, float)>> _blocks = [];
+    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color, float Sill, int Print)>> _blocks = [];
     private readonly Dictionary<(int, int), StaticBody3D> _walls = [];
     private readonly int _range;
     internal float Offset { get; private set; }
@@ -36,19 +36,20 @@ internal sealed class StreetMesh
         noise.GenerateMipmaps();
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("grain", ImageTexture.CreateFromImage(noise));
+        _surface.SetShaderParameter("signs", GD.Load<Texture2D>("res://textures/kt_signs.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
         _surface.SetShaderParameter("shutter", GD.Load<Texture2D>("res://textures/kt_shutter.jpg"));
         _surface.SetShaderParameter("plaster", GD.Load<Texture2D>("res://textures/kt_plaster.jpg"));
     }
 
-    public void Add(Mesh mesh, Vector3 p, Vector3 size, Color color, Basis basis, Finish kind, int range)
+    public void Add(Mesh mesh, Vector3 p, Vector3 size, Color color, Basis basis, Finish kind, int range, int print = 0)
     {
         var key = ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72), mesh, range);
         if (!_blocks.TryGetValue(key, out var batch)) _blocks.Add(key, batch = []);
         color.A = (int)kind / 15f;
         p.Y += Offset;
-        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color, Sill + Offset));
+        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color, Sill + Offset, print));
         Pieces++;
     }
 
@@ -89,6 +90,10 @@ internal sealed class StreetMesh
         Add(_box, (a + b) / 2, new(width, height == 0 ? width : height, axis.Length()), color, basis, Finish.Paint, range);
     }
 
+    // Print directly on the case. Its two sides share a slot but read in opposite directions.
+    internal void Board(Vector3 centre, float yaw, Vector3 size, Color rim, int slot, bool projecting = false) =>
+        Add(_box, centre, size, rim, new Basis(Vector3.Up, yaw), Finish.Lettering, 1, slot + (projecting ? 40 : 0));
+
     public void Sign(Vector3 position, float angle, string text, float height, Color color, float distance = 48)
     {
         _root.AddChild(new Label3D
@@ -124,7 +129,7 @@ internal sealed class StreetMesh
             {
                 batch.SetInstanceTransform(i, pieces[i].Item1);
                 batch.SetInstanceColor(i, pieces[i].Item2);
-                batch.SetInstanceCustomData(i, new Color(pieces[i].Item3, 0, 0));
+                batch.SetInstanceCustomData(i, new Color(pieces[i].Sill, pieces[i].Print, 0));
             }
             _root.AddChild(new MultiMeshInstance3D
             {

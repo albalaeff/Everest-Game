@@ -41,6 +41,7 @@ func _init(parent: Node3D, limit: float) -> void:
     _shapes.assign([BoxMesh.new(), oval_mesh, drum, small])
     _shader = ShaderMaterial.new()
     _shader.shader = SURFACE
+    _shader.set_shader_parameter("signs", load("res://textures/kt_signs.svg"))
 
 func bay(p := Vector3.ZERO, yaw := 0.0) -> void:
     _frame = Transform3D(Basis(Vector3.UP, yaw), p)
@@ -52,6 +53,11 @@ func _piece(index: int, p: Vector3, size: Vector3, colour: String, finish: Strin
 
 func box(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation := Vector3.ZERO) -> void:
     _piece(0, p, size, colour, finish, Basis.from_euler(rotation))
+
+# Use the same box batch as the stock, reserving finishes from 16 for printed faces.
+func board(p: Vector3, size: Vector3, colour: String, slot: int) -> void:
+    var pose := _frame * Transform3D(Basis.from_scale(size), p)
+    _items[0].append([pose, Color(colour), Color(16 + slot, size.x, size.y, size.z)])
 
 func oval(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation := Vector3.ZERO) -> void:
     _piece(1, p, size, colour, finish, Basis.from_euler(rotation))
