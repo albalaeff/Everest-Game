@@ -44,8 +44,60 @@ public partial class City
         try
         {
             Require(Engine.PhysicsTicksPerSecond == 60 && Engine.TimeScale == 1, "Expected 60 Hz at 1x");
+            if (DisplayServer.GetName() == "headless")
+            {
+                await LongWalk();
+                GD.Print("LIFE LONG WALK COMPLETE");
+                GetTree().Quit();
+                return;
+            }
             await Draw();
-            // The probe starts beyond the terminal. Use the same clearance as a returning visitor.
+            await Draw();
+            if (Trip.Cleared)
+            {
+                Require(Player.DistanceTo(P(661, 150)) < .2f, "Wrong return point");
+                var curb = _life.AtPickup();
+                long outside = (long)Engine.GetPhysicsFrames();
+                int visible = 0;
+                for (int i = 0; i <= 40; i++)
+                {
+                    if (i > 0) await Draw();
+                    var now = _life.AtPickup();
+                    Require(now.Length == 4, "Missing pickup group");
+                    for (int j = 0; j < now.Length; j++)
+                    {
+                        Require(Math.Abs(now[j].Z - 150) > 2.8f, "Crossing obstructed");
+                        if (_camera.IsPositionInFrustum(now[j] + Vector3.Up) && now[j].DistanceTo(curb[j]) > .65f)
+                            visible |= 1 << j;
+                    }
+                    Capture("pickup", i, (long)Engine.GetPhysicsFrames() - outside);
+                }
+                GD.Print($"LIFE pickup visibleMask={visible}");
+                Require((visible & 3) == 3, "No movement on both sides of the crossing");
+                GD.Print("LIFE PICKUP COMPLETE");
+                GetTree().Quit();
+                return;
+            }
+            var boarding = _life.Passengers();
+            long opened = (long)Engine.GetPhysicsFrames();
+            int seen = 0;
+            for (int i = 0; i <= 60; i++)
+            {
+                if (i > 0) await Draw();
+                var crowd = _life.Passengers();
+                Require(crowd.Length == 8, "Missing arrivals");
+                for (int j = 0; j < crowd.Length; j++)
+                {
+                    var point = crowd[j].At;
+                    Require(point.Z is < 147 or > 153 && crowd[j].Grounded, "Lane or floor contact lost");
+                    if (boarding[j].At.DistanceTo(point) > .7f && _camera.IsPositionInFrustum(point + Vector3.Up))
+                        seen |= 1 << j;
+                }
+                Capture("arrivals", i, (long)Engine.GetPhysicsFrames() - opened);
+            }
+            int moved = _life.Passengers().Count(p => p.Metres > .9f);
+            GD.Print($"LIFE arrivals moved={moved} visibleMask={seen}");
+            Require(moved == 8 && (seen & 17) == 17, "The opening view is still static");
             Trip.Clear();
             _valley.GateDoor.QueueFree();
             Stand(Stupa + P(-2, 28.5f), Stupa + P(-2, 24));
@@ -107,6 +159,14 @@ public partial class City
             Require(tradeFrame >= 0 && _life.LifeSample().Visits > first.Visits, "No completed trade and visit at Ason");
             Require(_life.MarketSupported(), "Market participants lost ground support");
             Require(_life.MarketComplete(), "Expected a sale, a delivery and departure after service");
+            Stand(P(-469, -306), P(-470, -325));
+            await Draw();
+            start = (long)Engine.GetPhysicsFrames();
+            for (int i = 0; i <= 30; i++)
+            {
+                if (i > 0) await Draw();
+                Capture("thamel", i, (long)Engine.GetPhysicsFrames() - start);
+            }
             GD.Print("LIFE COMPLETE");
             GetTree().Quit();
         }
@@ -116,10 +176,73 @@ public partial class City
             GetTree().Quit(1);
         }
     }
+
+    // Same scene at 60 Hz without the cost of rendering two minutes of desktop frames.
+    private async Task LongWalk()
+    {
+        async Task Tick() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < 3; i++) await Tick();
+        var previous = _life.Passengers();
+        for (int tick = 0; tick < 30 * 60; tick++)
+        {
+            await Tick();
+            var passengers = _life.Passengers();
+            if (passengers.Length != 8) throw new InvalidOperationException("Lost passenger");
+            for (int i = 0; i < passengers.Length; i++)
+            {
+                var p = passengers[i];
+                if (p.At.DistanceTo(previous[i].At) > .024f || !p.Grounded || p.At.Z is >= 147 and <= 153 ||
+                    passengers.Where((_, j) => i != j).Any(q => q.At.DistanceTo(p.At) < 1.1f))
+                    throw new InvalidOperationException($"Passenger {i} jumped, crossed the lane or lost clearance");
+            }
+            previous = passengers;
+        }
+        GD.Print($"LIFE hall minimum travel={previous.Min(p => p.Metres):F2} minimum stops={previous.Min(p => p.Stops)}");
+        if (previous.Any(p => p.Stops < 2 || p.Metres < 4 || p.Visits != 1))
+            throw new InvalidOperationException("No repeat movement or duplicate arrival");
+        _life.CheckPickup();
+        Trip.Clear();
+        _valley.GateDoor.QueueFree();
+        _feet.Position = P(-469, -306) + Vector3.Up * (_valley.Grade.Height(P(-469, -306)) + .1f);
+        _feet.Velocity = Vector3.Zero;
+        for (int i = 0; i < 3; i++) await Tick();
+        _valley.Day.Monsoon = true;
+        for (int i = 0; i < 75 * 60; i++) await Tick();
+        var late = _life.ThamelSteps();
+        _valley.Day.Monsoon = false;
+        for (int i = 0; i < 20 * 60; i++) await Tick();
+        var after = _life.ThamelSteps();
+        int restarted = late.Count(p => p.Stops >= 2 && after.Any(q =>
+            q.Id == p.Id && q.Metres > p.Metres + 4 && q.Visits == 1 && q.Supported));
+        GD.Print($"LIFE Thamel repeat walkers={restarted} of {late.Length} after 75 seconds");
+        if (restarted < 4) throw new InvalidOperationException("Thamel stopped between appointments");
+    }
 }
 
 internal sealed partial class StreetLife
 {
+    private static bool PickupParty(Walker p) => p.Person.Job == Trade.Passenger && !p.InHall && p.Place != "the pickup lane";
+
+    internal Vector3[] AtPickup() => _near.Where(PickupParty).Select(p => p.Body.Position).ToArray();
+
+    internal void CheckPickup()
+    {
+        var parties = _near.Where(PickupParty).ToArray();
+        if (parties.Length != 4 || parties.Any(p => p.Stops < 1 || p.Stride < 7 || p.Person.Visits != 1
+            || p.Body.Position.DistanceTo(Ground(p.Body.Position)) > .002f))
+            throw new InvalidOperationException("Pickup walk blocked or ungrounded");
+        GD.Print($"LIFE pickup minimum travel={parties.Min(p => p.Stride):F2}");
+    }
+
+    internal (Vector3 At, float Metres, int Stops, int Visits, bool Grounded)[] Passengers() =>
+        _near.Where(p => p.InHall).Select(p => (p.Body.Position, p.Stride, p.Stops, p.Person.Visits,
+            p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f)).ToArray();
+
+    internal (int Id, float Metres, int Stops, int Visits, bool Supported)[] ThamelSteps() =>
+        _near.Where(p => Math.Abs(Math.Abs(p.A.X + 469) - 2.85f) < .02f)
+            .Select(p => (p.Person.Id, p.Stride, p.Stops, p.Person.Visits,
+                p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f)).ToArray();
+
     internal Vector3[] CircuitPositions() => _near.Where(p => p.Person.Job == Trade.Pilgrim)
         .Select(p => p.Body.Position - Ground(Stupa)).ToArray();
 

@@ -15,6 +15,20 @@ internal sealed partial class StreetLife
 
     private void Meet(Walker p)
     {
+        if (p.InHall && p.Standing)
+        {
+            // Travelling together. Only talk across the small gap at the
+            // shared end of the aisle, never through the luggage or belts.
+            foreach (var other in _near)
+            {
+                if (other == p || !other.InHall || !other.Standing || other.Cooldown > 0 || other.Chat > 0
+                    || p.A.Z != other.A.Z || p.Body.Position.DistanceSquaredTo(other.Body.Position) > 4
+                    || !Clear(p, other.Body.Position)) continue;
+                Converse(p, other, 1.8f + .35f * (p.Person.Id % 3));
+                break;
+            }
+            return;
+        }
         if (!Neighbours(p) || p.Person.Mood < 30) return;
         foreach (var other in _near)
         {
@@ -119,7 +133,13 @@ internal sealed partial class StreetLife
             Trade.Supplier => p.Person.Travelling ? "I’ve got Mira’s order." : "That was my last delivery.",
             Trade.Buyer when p.Person.Goal == Errand.Compare => "I’m saving the rest for my taxi.",
             Trade.Buyer => p.Person.Travelling ? "I’m checking the price of fruit." : "I’ll eat on the way.",
-            Trade.Passenger => p.A == p.B ? "I’m waiting for my turn at the desk." : "My ride should be here soon.",
+            Trade.Passenger when p.InHall => p.Place switch
+            {
+                "the seats" => "We’re waiting here until our group arrives.",
+                "the bags" => "I’m keeping an eye on our luggage.",
+                _ => "I’m checking which desk is open."
+            },
+            Trade.Passenger => $"I’m meeting someone by {p.Place}.",
             Trade.Guide when p.Body.Position.DistanceTo(Ground(Durbar)) < 70 => "For Asan, take the northeast road.",
             Trade.Guide => "The trekking shop is on the west side of Thamel Marg.",
             Trade.Visitor => $"I’m comparing prices near {p.Place}.",

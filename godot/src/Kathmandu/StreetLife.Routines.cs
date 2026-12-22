@@ -62,7 +62,7 @@ internal sealed partial class StreetLife
                 p.Place = "Mira’s stall";
                 break;
             case Trade.Passenger:
-                p.Place = p.A == p.B ? "the passport queue" : "the pickup lane";
+                p.Place = "the pickup lane";
                 break;
             default:
                 if (p.A != p.B) Front(p);
@@ -142,7 +142,14 @@ internal sealed partial class StreetLife
         if (p.Think > 0) return;
         p.Think = .34f + .023f * (p.Person.Id % 9);
         if (p.Person.Plan(_day)) Start(p);
-        p.Sheltering = p.Awning != Vector3.Zero && _day.Rain > .25f;
+        bool sheltered = p.Sheltering;
+        Cover(p);
+        // A queue at the awning is not a blockage on the original route.
+        if (sheltered != p.Sheltering)
+        {
+            p.Wait = 0;
+            p.Rest = 0;
+        }
         if (p.Cooldown <= 0 && p.Chat <= 0 && !p.Sheltering) Meet(p);
     }
 
@@ -150,6 +157,8 @@ internal sealed partial class StreetLife
     {
         if (p == _guest || p == _vendor) _guest = null;
         p.Leaving = false;
+        p.Stops = 0;
+        p.WaitingLook = Vector3.Zero;
         p.Depart = p.Wait = p.Rest = 0;
         p.Pickup = p == _curbWalker && p.Person.Goal == Errand.Queue;
         p.Back = false;
@@ -159,6 +168,7 @@ internal sealed partial class StreetLife
             Errand.Meet or Errand.Rest or Errand.Eat => p.A.Lerp(p.B, .35f),
             _ => p.Work
         };
+        p.NextStop = p.Home;
         if (p.Person.Job == Trade.Pilgrim)
         {
             p.Corners = p.Person.Goal == Errand.Circuit ? 48 : 0;
@@ -178,7 +188,10 @@ internal sealed partial class StreetLife
     {
         if (direction.LengthSquared() < .001f) return;
         float yaw = Mathf.Atan2(-direction.X, -direction.Z);
-        p.Body.Rotation = Vector3.Up * Mathf.LerpAngle(p.Body.Rotation.Y, yaw, Math.Min(1, dt * 6));
+        float current = p.Body.Rotation.Y;
+        float turn = Mathf.AngleDifference(current, yaw);
+        float limit = p.InHall ? dt * 3.2f : p.Stops > 0 ? dt * 4.5f : Mathf.Pi;
+        p.Body.Rotation = Vector3.Up * (current + Mathf.Clamp(turn * Math.Min(1, dt * 6), -limit, limit));
     }
 
     private static void Stand(Walker p, float dt, Vector3 look)
@@ -204,13 +217,13 @@ internal sealed partial class StreetLife
             if (p.Depart <= 0)
             {
                 p.Leaving = true;
-                p.Target = p.Home;
+                p.Target = p.NextStop;
                 p.Wait = 0;
             }
         }
         if (!p.Person.Travelling && !p.Sheltering && !p.Leaving)
         {
-            Stand(p, dt, p.Facing);
+            Stand(p, dt, p.Stops > 0 ? p.WaitingLook : p.Facing);
             return;
         }
         var end = p.Sheltering ? p.Awning : p.Target;
@@ -223,8 +236,9 @@ internal sealed partial class StreetLife
         }
         if (p.Leaving && !p.Sheltering)
         {
-            p.Leaving = false;
-            p.Facing = p.B - p.A;
+            PauseAtStop(p);
+            Stand(p, dt, p.Stops > 0 ? p.WaitingLook : p.B - p.A);
+            return;
         }
         if (p.Corners > 1)
         {
@@ -241,11 +255,13 @@ internal sealed partial class StreetLife
         var heading = delta.Normalized();
         var body = p.Body;
         FaceToward(p, heading, dt);
-        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f : 1.23f + .04f * (p.Person.Id % 5);
+        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f :
+            p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
         // Keep the walk in phase with distance and the turn in phase with the feet.
         float alignment = Math.Max(0, -body.Basis.Z.Dot(heading));
         float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
-        p.Speed = Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
+        // Never carry speed backwards into a turn when the destination changes.
+        p.Speed = alignment <= 0 ? 0 : Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
         var start = body.Position;
         bool blocked = body.TestMove(body.Transform, heading * .26f);
         if (!blocked)
@@ -261,8 +277,12 @@ internal sealed partial class StreetLife
             p.Wait += dt;
             if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
             {
-                p.Person.Finish(_day, false);
-                p.Leaving = false;
+                if (p.Leaving && p.Person.BetweenVisits) PauseAtStop(p, blocked: true);
+                else
+                {
+                    p.Person.Finish(_day, false);
+                    p.Leaving = false;
+                }
             }
             return;
         }
@@ -278,7 +298,7 @@ internal sealed partial class StreetLife
     private void Arrive(Walker p, float dt)
     {
         p.Rest += dt;
-        if (p.Rest < (p.Pickup ? 1.1f : 2.1f + p.Person.Id % 4 * .42f)) return;
+        if (p.Rest < (p.InHall ? .7f : p.Pickup ? 1.1f : 2.1f + p.Person.Id % 4 * .42f)) return;
         if (p.Pickup)
         {
             // Check the approaching cab once, then walk to the north pickup point.
@@ -294,7 +314,6 @@ internal sealed partial class StreetLife
             return;
         }
         p.Person.Finish(_day, true);
-        if (p.Person.Goal is Errand.Compare or Errand.Inspect or Errand.Visit or Errand.Guide && p.A.X < 600)
-            p.Depart = 5 + p.Person.Id % 18;
+        PauseAtStop(p);
     }
 }

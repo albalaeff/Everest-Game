@@ -26,6 +26,9 @@ internal sealed class Resident
     public bool Travelling { get; private set; }
     public int Visits { get; private set; }
     public bool ReadyToSell => Job == Trade.Vendor && Goal == Errand.Sell && _done;
+    // Local movement has no economic effect. A failed appointment waits for Plan's retry.
+    public bool BetweenVisits => _done && Goal is not (Errand.Home or Errand.Close)
+        && Job is Trade.Passenger or Trade.Runner or Trade.Neighbour or Trade.Guide or Trade.Visitor;
     private int _slot = -1, _last = -1, _retry;
     private bool _done;
 

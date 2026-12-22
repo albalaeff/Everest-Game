@@ -5,6 +5,52 @@ namespace Everest.Tests;
 
 public class ResidentTests
 {
+    [Theory]
+    [InlineData((int)Trade.Runner)]
+    [InlineData((int)Trade.Passenger)]
+    [InlineData((int)Trade.Visitor)]
+    [InlineData((int)Trade.Neighbour)]
+    [InlineData((int)Trade.Guide)]
+    public void LocalStopsDoNotReplayAnAppointment(int job)
+    {
+        var day = new CityDay();
+        var person = new Resident(17, (Trade)job);
+        Assert.True(person.Plan(day));
+        Assert.False(person.BetweenVisits);
+        person.Finish(day, true);
+        int paid = person.Money;
+        for (int i = 0; i < 80; i++)
+        {
+            day.Advance(5);
+            Assert.False(person.Plan(day));
+            Assert.True(person.BetweenVisits);
+            person.Finish(day, true);
+        }
+        Assert.Equal(1, person.Visits);
+        Assert.Equal(paid, person.Money);
+        day.SkipHours(13);
+        Assert.True(person.Plan(day));
+        person.Finish(day, true);
+        Assert.False(person.BetweenVisits);
+    }
+
+    [Fact]
+    public void PostsTransactionsCircuitsAndFailedTripsKeepTheirOwnRules()
+    {
+        var day = new CityDay();
+        foreach (var job in new[] { Trade.Clerk, Trade.Keeper, Trade.Vendor, Trade.Pilgrim, Trade.Buyer, Trade.Supplier })
+        {
+            var person = new Resident(6, job);
+            person.Plan(day);
+            person.Finish(day, true, OpenStall(day));
+            Assert.False(person.BetweenVisits);
+        }
+        var blocked = new Resident(4, Trade.Runner);
+        blocked.Plan(day);
+        blocked.Finish(day, false);
+        Assert.False(blocked.BetweenVisits);
+    }
+
     private static Resident OpenStall(CityDay day)
     {
         var seller = new Resident(8, Trade.Vendor);

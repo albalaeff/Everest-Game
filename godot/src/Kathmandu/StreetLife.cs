@@ -80,14 +80,7 @@ internal sealed partial class StreetLife
             var start = Park + P(-19 + i * 12, -28);
             Person(start, start + P(0, 55), 0, 51 + i, Trade.Neighbour);
         }
-        foreach (int sign in new[] { -1, 1 })
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                var start = P(678.9f + i * 2, 150 + sign * (4 + i % 2));
-                Person(start, start, Mathf.Pi / 2, NextStyle(start), Trade.Passenger, hallTile);
-            }
-        }
+        WaitingAreas(hallTile);
         foreach (var (a, b) in valley.Walks)
         {
             int count = Math.Max(1, (int)(a.DistanceTo(b) / (a.X < -390 ? 20 : 36)));
@@ -181,6 +174,8 @@ internal sealed partial class StreetLife
             _people[^1].Body.Position = pos;
             _people[^1].Room = room;
         }
+        // Add the pickup parties last so no existing identity or traffic seed shifts.
+        PickupParties();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -216,13 +211,17 @@ internal sealed partial class StreetLife
         public float Stride, Wait;
         public bool Back, Sheltering, Pickup, Standing, Leaving;
         public readonly Resident Person = person;
+        public bool InHall => Person.Job == Trade.Passenger && FloorTrim > 0;
+        public Vector3 WaitingLook, NextStop;
+        public int Stops;
+        public float CoverUntil, SeekCoverAfter;
         public Vector3 Target, Facing, Home = a, Work = b, Awning, Look;
         public string Place = "the corner";
         public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
         public int Corners;
     }
 
-    private void Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)
+    private Walker Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)
     {
         // The three named market roles use shipped adult scenes. Resolve by resource
         // because missing optional cast members change the numeric pool indices.
@@ -254,6 +253,7 @@ internal sealed partial class StreetLife
         // Binding may place a person at an authored stop. Resolve support there.
         body.Position = Ground(body.Position);
         _people.Add(walker);
+        return walker;
     }
 
     private void Show(Walker p, bool active)
