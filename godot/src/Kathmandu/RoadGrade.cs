@@ -22,7 +22,7 @@ internal sealed class RoadGrade
 
     internal RoadGrade(byte[] data)
     {
-        // Same compressed COP30 registration as Hills. This surface model approximates
+        // Same compressed COP30 registration as ValleyTerrain. This surface model approximates
         // broad relief only. Take the positive mean residual above the endpoint chord
         // at three stations around the rise, then ease back to both fixed junctions.
         float Sample(float t)
@@ -87,10 +87,10 @@ internal sealed class RoadGrade
         const float west = 497, east = 574, north = 30, south = 162;
         void Slab(float x0, float x1, float z0, float z1) =>
             streets.Wall(new((x0 + x1) / 2, -1, (z0 + z1) / 2), new(x1 - x0, 2, z1 - z0), floor: true);
-        Slab(-950, west, -725, 725);
-        Slab(east, 950, -725, 725);
-        Slab(west, east, -725, north);
-        Slab(west, east, south, 725);
+        Slab(-960, west, -736, 736);
+        Slab(east, 960, -736, 736);
+        Slab(west, east, -736, north);
+        Slab(west, east, south, 736);
 
         using var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);

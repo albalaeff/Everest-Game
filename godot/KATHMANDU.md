@@ -22,6 +22,14 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
 | Handbrake, horn, recover | Space, H, R |
 | Map, inventory, locations | M, I, Esc |
+| Switch between clear weather and monsoon cloud | F7 |
+| Advance local light by three hours | F8 |
+
+## Seeing the valley
+
+Start at 08:00 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks below the bridge, pigeons over the roofs and kites circling above the city. To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The clock runs through a day in 48 minutes of active play. Weather and time changes last for this visit only.
+
+The valley is compressed to match the street plan. The four main ridges blend the sampled terrain with shaped shoulders. The northern snow peaks are a scenic layer with exaggerated height for visibility from town. The urban river stays inside its existing embankments and runs under built-up blocks between the open reaches. The fields, birds, woods and water are procedural.
 | Select, confirm, back | Up / Down, Enter, Esc |
 
 ## Shops and saves
@@ -52,7 +60,7 @@ The 649 people across the level reuse 64 adult character models with small chang
   - The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
   - If you redistribute this terrain, follow [Article 6 of the Copernicus WorldDEM-30 licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf#page=2) and require recipients to do the same.
 - [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft and the Rocketbox team, MIT. Full adult meshes, skeletal rigs, colour and normal textures and walk and stop poses were converted in Blender for Godot. The full notice is in climbers/city/LICENSE.md in source and Credits/city-LICENSE.md in the Windows preview.
-- [Poly Haven](https://polyhaven.com/license), CC0. [Red Brick](https://polyhaven.com/a/red_brick) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel. [Asphalt 03](https://polyhaven.com/a/asphalt_03) by Charlotte Baglioni and Dario Barresi. [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter) by Dario Barresi, Rico Cilliers and Charlotte Baglioni. [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest is used as the sky.
+- [Poly Haven](https://polyhaven.com/license), CC0. [Red Brick](https://polyhaven.com/a/red_brick) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel. [Asphalt 03](https://polyhaven.com/a/asphalt_03) by Charlotte Baglioni and Dario Barresi. [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter) by Dario Barresi, Rico Cilliers and Charlotte Baglioni. [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest was the original preview sky. The valley now uses Everest’s procedural sky. See [terrain texture credits](textures/CREDITS.md) for the reused stone and gravel maps.
 - [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari), © 2022 The Noto Project Authors under the SIL Open Font License 1.1. Inter and Jost are the existing Everest fonts.
 - Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.
 

@@ -1,0 +1,258 @@
+using System;
+using System.Linq;
+using Everest.Core;
+using Everest.Core.Climbers;
+using Everest.Core.Sky;
+using Everest.World;
+using Godot;
+
+namespace Everest.Kathmandu;
+
+/// <summary>Winter light for the city. The climb's clock, saves and weather are independent.</summary>
+internal sealed class ValleySky
+{
+    private readonly ShaderMaterial _sky = new() { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
+    private readonly ShaderMaterial _snow = new() { Shader = GD.Load<Shader>("res://shaders/valley_peaks.gdshader") };
+    private readonly ShaderMaterial _mist = new() { Shader = GD.Load<Shader>("res://shaders/valley_sky_mist.gdshader") };
+    private readonly Heavens _heavens;
+    private readonly Godot.Environment _air;
+    private readonly DirectionalLight3D _sun;
+    private readonly MeshInstance3D _peaks, _pool;
+    private DateOnly _date = new(2026, 1, 3);
+    private double _clock = 8;
+    private float _elapsed, _wind;
+
+    internal float Hour => (float)_clock;
+    internal bool Monsoon { get; private set; }
+
+    internal ValleySky(Node3D root, Graphics graphics)
+    {
+        // The cloud deck and high cirrus use the same noise channels as Everest's weather.
+        var noise = new CloudNoise(256, 738);
+        using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, noise.Rgba8());
+        image.GenerateMipmaps();
+        var texture = ImageTexture.CreateFromImage(image);
+        _sky.SetShaderParameter("cloud_noise", texture);
+        _snow.SetShaderParameter("ridges", texture);
+        _mist.SetShaderParameter("cloud_noise", texture);
+        _heavens = new Heavens(_sky, LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json")));
+        _air = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            Sky = new Godot.Sky
+            {
+                SkyMaterial = _sky,
+                RadianceSize = Godot.Sky.RadianceSizeEnum.Size128,
+                ProcessMode = Godot.Sky.ProcessModeEnum.Incremental
+            },
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+            FogEnabled = true, FogHeight = 12, FogSkyAffect = 0,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            TonemapWhite = 4
+        };
+        _sun = new DirectionalLight3D
+        {
+            Name = "ValleyLight",
+            SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
+            ShadowEnabled = graphics.ShadowSplits > 0,
+            DirectionalShadowMode = graphics.ShadowSplits >= 4 ? DirectionalLight3D.ShadowMode.Parallel4Splits :
+                graphics.ShadowSplits == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal,
+            DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
+            ShadowBias = (float)graphics.ShadowBias,
+            DirectionalShadowBlendSplits = true,
+            ShadowNormalBias = 1.3f
+        };
+        _peaks = new MeshInstance3D
+        {
+            Name = "Himalaya", Mesh = Himalaya(noise), MaterialOverride = _snow,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        _pool = new MeshInstance3D
+        {
+            Name = "MorningMist", Mesh = new QuadMesh { Size = new Vector2(2, 2) },
+            MaterialOverride = _mist, ExtraCullMargin = 5000,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        root.AddChild(new WorldEnvironment { Environment = _air });
+        root.AddChild(_sun);
+        root.AddChild(_peaks);
+        root.AddChild(_pool);
+        Apply();
+    }
+
+    internal void Step(float dt)
+    {
+        // One day in 48 minutes of unpaused play. Advance cloud drift smoothly between
+        // light updates without forcing the sky's reflection cubemap to rebuild each frame.
+        _clock += dt / 120.0;
+        if (_clock >= 24) { _clock %= 24; _date = _date.AddDays(1); }
+        _wind = (_wind + dt * .0014f) % 1;
+        RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(550, 4700, _wind, 0));
+        RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _wind, 0));
+        _elapsed += dt;
+        if (_elapsed >= .125f) Apply();
+    }
+
+    internal void ToggleMonsoon()
+    {
+        Monsoon = !Monsoon;
+        Apply();
+    }
+
+    internal void SetHour(float hour)
+    {
+        _clock = Mathf.PosMod(hour, 24f);
+        Apply();
+    }
+
+    private SkyView LocalSky()
+    {
+        // NightSky's observer faces along the Khumbu glacier. Transform its ephemerides
+        // through the equator of date to the basin's east, up and south axes. Retain the
+        // small lunar parallax correction computed at Base Camp.
+        var sky = NightSky.At(_date, _clock);
+        double sidereal = Earth.SiderealTime(SkyClock.JulianDay(_date, _clock));
+        var old = Earth.Overhead(sidereal + NightSky.Longitude, NightSky.Latitude);
+        var here = Earth.Overhead(sidereal + 85.33, 27.71);
+        var city = new Turn(new V3(1, 0, 0), new V3(0, 0, 1), new V3(0, -1, 0));
+        var local = SkyCompass.Frame.Then(old.Back).Then(here).Then(city);
+        return new SkyView(local.Back.Then(sky.WorldToStars), local.Of(sky.Sun),
+            sky.Moon with { Way = local.Of(sky.Moon.Way), Sunward = local.Of(sky.Moon.Sunward) },
+            sky.Planets.Select(p => p with { Way = local.Of(p.Way) }).ToArray());
+    }
+
+    private void Apply()
+    {
+        _elapsed = 0;
+        var view = LocalSky();
+        float altitude = (float)SkyCompass.Height(view.Sun);
+        float day = Mathf.SmoothStep(-8, 8, altitude);
+        float high = Mathf.SmoothStep(4, 33, altitude);
+        float mist = Mathf.SmoothStep(3, 6, Hour) * (1 - Mathf.SmoothStep(8, 11, Hour));
+        bool night = altitude < -4;
+        var source = night ? view.Moon.Way : view.Sun;
+        var toward = new Vector3((float)source.X, (float)source.Y, (float)source.Z).Normalized();
+        float moon = (float)RealLight.MoonShare(view.Moon.Magnitude, SkyCompass.Height(view.Moon.Way));
+        float direct = night ? .19f * moon * Mathf.SmoothStep(4, 9, -altitude) :
+            Mathf.SmoothStep(-1, 9, altitude) * float.Lerp(1.95f, 2.45f, high);
+        _sun.Basis = Basis.LookingAt(-toward, Math.Abs(toward.Y) > .99f ? Vector3.Forward : Vector3.Up);
+        _sun.LightColor = night ? new("b8d5ff") : new Color("ffbc7b").Lerp(new("fff3db"), high);
+        _sun.LightEnergy = Monsoon ? 0 : direct;
+        _sun.Visible = _sun.LightEnergy > .001f;
+        RenderingServer.GlobalShaderParameterSet("sun_direction", toward);
+
+        _air.AmbientLightColor = new Color("8ba9e4").Lerp(Monsoon ? new("c7d4e4") : new("b8d3f8"), day);
+        _air.AmbientLightEnergy = float.Lerp(.075f, Monsoon ? .57f : .45f, day);
+        _air.TonemapExposure = float.Lerp(1.95f, 1.12f, day);
+        _air.FogDensity = Monsoon ? .00118f : .00021f + .00013f * mist;
+        _air.FogHeightDensity = .0008f * mist;
+        _air.FogLightColor = new Color("788bb0").Lerp(Monsoon ? new("aab6c5") : new("b0c9e2"), day);
+        _air.FogLightEnergy = float.Lerp(.055f, Monsoon ? .68f : .83f, day);
+
+        static Vector3 Linear(Color c, float energy)
+        {
+            var rgb = c.SrgbToLinear();
+            return new Vector3(rgb.R, rgb.G, rgb.B) * energy;
+        }
+        var light = Linear(_sun.LightColor, direct);
+        var ambient = Linear(_air.AmbientLightColor, _air.AmbientLightEnergy);
+        var haze = Linear(_air.FogLightColor, _air.FogLightEnergy);
+        var blue = new Vector3(.003f, .006f, .018f).Lerp(new(.06f, .205f, .53f), day);
+        var rim = new Vector3(.012f, .02f, .045f).Lerp(
+            new Vector3(1.1f, .65f, .36f).Lerp(new(.62f, .79f, 1.04f), high), day);
+        _heavens.Show(view, altitude, [blue.X, blue.Y, blue.Z]);
+        _sky.SetShaderParameter("zenith", blue);
+        _sky.SetShaderParameter("horizon", rim);
+        _sky.SetShaderParameter("bounce", ambient * .32f);
+        _sky.SetShaderParameter("sky_light", ambient);
+        _sky.SetShaderParameter("haze", haze);
+        _sky.SetShaderParameter("sun_light", light);
+        _sky.SetShaderParameter("disc", night ? 0f : Mathf.SmoothStep(-1, 2, altitude));
+        _sky.SetShaderParameter("moon_glow", night ? 1f : 0f);
+        _sky.SetShaderParameter("cover", Monsoon ? 1f : 0f);
+        _sky.SetShaderParameter("wisps", Monsoon ? 0f : .2f);
+        _sky.SetShaderParameter("sun_through", 0f);
+        _sky.SetShaderParameter("sun_share", Monsoon ? 0f : 1f);
+        _sky.SetShaderParameter("deck_light", ambient);
+        _sky.SetShaderParameter("dark", Monsoon ? .86f : 0f);
+        _sky.SetShaderParameter("murk", Monsoon ? .00027f : 0f);
+        _peaks.Visible = !Monsoon;
+        _snow.SetShaderParameter("sun_light", light);
+        _snow.SetShaderParameter("sky_light", ambient);
+        _snow.SetShaderParameter("haze", haze);
+        _pool.Visible = mist > .001f;
+        _mist.SetShaderParameter("haze", haze);
+        _mist.SetShaderParameter("density", mist * .00053f);
+    }
+
+    // Artistic bearings, ranges and relief angles for the compressed map. Each asymmetric
+    // summit falls away along two ridges. Secondary summits separate the major massifs.
+    private readonly record struct Summit(float Bearing, float Range, float Rise, float West, float East);
+    private static readonly Summit[] Summits =
+    [
+        new(-43, 10700, .21f, .7f, .9f), new(-35, 10100, .24f, .9f, .6f),
+        new(-28, 9650, .30f, .85f, 1.4f), new(-23, 10000, .34f, 1.3f, .8f), // Ganesh Himal
+        new(-17, 9870, .37f, 1.1f, 1.5f), // Yangra
+        new(-12, 9360, .28f, .7f, 1.2f), new(-5, 8750, .245f, 1.5f, .7f),
+        new(6, 8300, .395f, 1.3f, .91f), // Langtang Lirung
+        new(12, 8660, .305f, 1.1f, 1.35f),
+        new(20, 9000, .355f, 1.05f, 1.45f), // Dorje Lakpa
+        new(27, 10500, .31f, .85f, 1.2f), new(32, 10800, .34f, 1.4f, .8f), // Jugal
+        new(40, 9950, .24f, .6f, .7f),
+        new(49, 11400, .315f, 1.2f, .96f), new(51, 11450, .329f, 1.5f, 1.4f), // Gaurishankar
+        new(58, 10600, .26f, .6f, 1.1f), new(67, 10100, .21f, .9f, .8f)
+    ];
+
+    private static ArrayMesh Himalaya(CloudNoise noise)
+    {
+        const int across = 720, deep = 94;
+        var vertices = new Vector3[(across + 1) * (deep + 1)];
+        var indices = new int[across * deep * 6];
+        int next = 0;
+        for (int i = 0; i <= across; i++)
+        {
+            float t = (float)i / across;
+            float angle = float.Lerp(-67, 86, t);
+            var ray = Vector3.Forward.Rotated(Vector3.Up, -Mathf.DegToRad(angle));
+            for (int j = 0; j <= deep; j++)
+            {
+                float depth = (float)j / deep;
+                float r = float.Lerp(5800, 12100, depth);
+                // Warp the spurs at two scales and cut narrow, downhill ravines. Taper the
+                // irregularity near each summit so that its silhouette remains identifiable.
+                float broad = (float)noise.Sample(0, t * 5, depth * 1.4f) - .5f;
+                float ribs = (float)noise.Sample(1, t * 10 + broad * .038f, depth * .81f) - .5f;
+                float fine = (float)noise.Sample(0, t * 33, depth * 3.2f) - .5f;
+                float y = 1280 + 500 * broad + 190 * ribs;
+                foreach (var peak in Summits)
+                {
+                    if (Math.Abs(peak.Bearing - angle) > 24) continue;
+                    float dz = r - peak.Range;
+                    float dx = Mathf.DegToRad(angle - peak.Bearing) * peak.Range;
+                    float rough = Mathf.SmoothStep(0, 680, Math.Abs(dx) + Math.Abs(dz));
+                    dx += rough * (440 * broad + 145 * ribs);
+                    float drop = Math.Abs(dx) * (dx < 0 ? peak.West : peak.East);
+                    float face = Math.Abs(dz) * .85f;
+                    float spur = Math.Max(drop, face) + .36f * Math.Min(drop, face);
+                    y = Math.Max(y, peak.Rise * peak.Range - spur + rough * (380 * broad + 245 * ribs));
+                }
+                y += fine * 108;
+                y *= Mathf.SmoothStep(0, .26f, depth) * Mathf.SmoothStep(0, .14f, Math.Min(t, 1 - t));
+                int k = i * (deep + 1) + j;
+                vertices[k] = ray * r + Vector3.Up * y;
+                if (i == 0 || j == 0) continue;
+                int prev = k - deep - 1;
+                indices[next++] = prev - 1; indices[next++] = prev; indices[next++] = k;
+                indices[next++] = prev - 1; indices[next++] = k; indices[next++] = k - 1;
+            }
+        }
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+}

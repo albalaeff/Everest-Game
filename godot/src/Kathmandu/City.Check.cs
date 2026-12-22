@@ -129,6 +129,52 @@ public partial class City
             await Capture("durbar");
             foreach (var destination in Streets.Places)
                 Verify(Streets.Guide(Streets.Car, destination.Point).Length > 2, destination.Name);
+            // The camera is normally driven from the feet, including on the bank.
+            // Check the visible surface against actual layer-2 support beyond town.
+            var terrain = _valley.Terrain;
+            foreach (var p in new[] { Streets.P(758, 150), Streets.P(1050, 130), Streets.P(-1260, -160),
+                Streets.P(280, -1980), Streets.P(-1600, 2050), Streets.P(2000, 2180) })
+            {
+                var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 700, p + Vector3.Down * 5, 2);
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                Verify(hit.Count > 0 && Math.Abs(hit["position"].AsVector3().Y -
+                    terrain.Sample(p.X, p.Z).Height) < .06f, $"valley support {p}");
+            }
+            Verify(!terrain.Clear(676, 150, 1) && !terrain.Clear(-611, 58, 1)
+                && !terrain.Clear(619, -400, 1) && !terrain.Clear(-469, -260, 1), "landmark planting exclusions");
+            Verify(terrain.Sample(477, -90).Bank < 0 && terrain.Sample(490, -90).Bank > 0, "Bagmati banks");
+            Stand(Streets.P(477, 29.35f), 0);
+            _pitch = .12f;
+            await Capture("bagmati");
+            Stand(Streets.P(758, 150) + Vector3.Up * terrain.Sample(758, 150).Height, -.19f);
+            _pitch = .13f;
+            await Capture("rim");
+            Verify(_feet.IsOnFloor() && Player.Y > 2.6f, "east embankment walkable");
+            var sky = _valley.Sky;
+            using var weatherKey = new InputEventKey { Pressed = true, Keycode = Key.F7 };
+            Handle(weatherKey);
+            Verify(sky.Monsoon, "monsoon on");
+            await Capture("monsoon");
+            Handle(weatherKey);
+            Verify(!sky.Monsoon, "monsoon off");
+            sky.SetHour(23.999f);
+            sky.Step(1);
+            Verify(sky.Hour < 1, "midnight rollover");
+            await Capture("night");
+            sky.SetHour(8);
+            var view = new Camera3D { Far = _camera.Far, Fov = 52 };
+            AddChild(view);
+            view.MakeCurrent();
+            _hud.Visible = false;
+            view.Position = new(1160, 115, 370);
+            view.LookAt(new(330, 55, -1240));
+            await Capture("valley");
+            view.Position = new(-1280, 71, 360);
+            view.LookAt(new(-1140, 8, 24));
+            await Capture("terraces");
+            _camera.MakeCurrent();
+            view.QueueFree();
+            _hud.Visible = true;
             GD.Print("KTM CHECK COMPLETE");
             if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
             {

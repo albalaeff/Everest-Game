@@ -33,7 +33,7 @@ public partial class City : Node3D
         CollisionMask = 1 | 2 | 4 | 8 | 16,
         FloorSnapLength = .25f
     };
-    private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 5800, Fov = 71 };
+    private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
     private Valley _valley = null!;
     private StreetLife _life = null!;
@@ -182,7 +182,8 @@ public partial class City : Node3D
             foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
             {
                 var point = Vehicle.Position + Vehicle.Basis.X * side;
-                point.Y = _valley.Grade.Height(point) + .08f;
+                point.Y = Math.Max(_valley.Grade.Height(point),
+                    _valley.Terrain.Sample(point.X, point.Z).Height) + .08f;
                 var query = new PhysicsShapeQueryParameters3D
                 {
                     Shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f },
@@ -248,6 +249,8 @@ public partial class City : Node3D
             _hud.QueueRedraw();
             return;
         }
+        if (key == Key.F7) _valley.Sky.ToggleMonsoon();
+        if (key == Key.F8) _valley.Sky.SetHour((_valley.Sky.Hour + 3) % 24);
         if (key == Key.E) Interact();
         if (key == Key.C && Driving)
         {
@@ -315,6 +318,7 @@ public partial class City : Node3D
             _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step));
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
+        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal, _step);
         _hud.QueueRedraw();
     }
