@@ -94,6 +94,23 @@ public class ResidentTests
     }
 
     [Fact]
+    public void MissingTheShiftDoesNotOpenTheStall()
+    {
+        var day = new CityDay();
+        var seller = new Resident(8, Trade.Vendor);
+        var buyer = new Resident(7, Trade.Buyer);
+        int purse = buyer.Money;
+        seller.Plan(day);
+        seller.Finish(day, false);
+        buyer.Plan(day);
+        buyer.Finish(day, true, seller);
+        Assert.False(seller.ReadyToSell);
+        Assert.Equal(0, buyer.Visits);
+        Assert.Equal(8, day.Stock);
+        Assert.Equal(purse, buyer.Money);
+    }
+
+    [Fact]
     public void ABlockedVisitCanExpireWithoutTurningIntoASale()
     {
         var day = new CityDay();

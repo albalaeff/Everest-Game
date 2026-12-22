@@ -45,6 +45,9 @@ public partial class City
         {
             Require(Engine.PhysicsTicksPerSecond == 60 && Engine.TimeScale == 1, "Expected 60 Hz at 1x");
             await Draw();
+            // The probe starts beyond the terminal. Use the same clearance as a returning visitor.
+            Trip.Clear();
+            _valley.GateDoor.QueueFree();
             Stand(Stupa + P(-2, 28.5f), Stupa + P(-2, 24));
             await Draw();
             var start = (long)Engine.GetPhysicsFrames();

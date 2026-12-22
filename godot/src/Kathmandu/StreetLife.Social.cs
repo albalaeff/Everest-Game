@@ -43,14 +43,14 @@ internal sealed partial class StreetLife
     // Recheck the seller and both positions after the conversation before settling.
     private void Exchange(Walker p)
     {
-        if (_vendor is not { } seller || !seller.Body.Visible || seller.Person.Goal != Errand.Sell
+        if (_vendor is not { } seller || !seller.Body.Visible || !seller.Person.ReadyToSell
             || seller.Body.Position.DistanceSquaredTo(p.Body.Position) > 2.4f)
         {
             if (_guest == p) _guest = null;
             p.Person.Finish(_day, false);
             return;
         }
-        if (seller.Chat > 0 || seller.Person.Travelling || _guest != null && _guest != p) return;
+        if (seller.Chat > 0 || _guest != null && _guest != p) return;
         if (_guest == null)
         {
             _guest = p;
@@ -113,9 +113,11 @@ internal sealed partial class StreetLife
             return $"I’m meeting family for {_day.Festival}.";
         return p.Person.Job switch
         {
+            Trade.Vendor when !p.Person.ReadyToSell => "I’ll be back at the stall later.",
             Trade.Vendor when _day.Stock == 0 => "Sold out. I’m waiting for the next delivery.",
             Trade.Vendor => $"Oranges are {_day.Price} each. I have {_day.Stock} left.",
             Trade.Supplier => p.Person.Travelling ? "I’ve got Mira’s order." : "That was my last delivery.",
+            Trade.Buyer when p.Person.Goal == Errand.Compare => "I’m saving the rest for my taxi.",
             Trade.Buyer => p.Person.Travelling ? "I’m checking the price of fruit." : "I’ll eat on the way.",
             Trade.Passenger => p.A == p.B ? "I’m waiting for my turn at the desk." : "My ride should be here soon.",
             Trade.Guide when p.Body.Position.DistanceTo(Durbar) < 70 => "For Asan, take the northeast road.",

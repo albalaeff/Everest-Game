@@ -208,6 +208,18 @@ internal sealed partial class StreetLife
 
     private void Person(Vector3 a, Vector3 b, float yaw, int style, Trade job)
     {
+        // The three named market roles use shipped adult scenes. Resolve by resource
+        // because missing optional cast members change the numeric pool indices.
+        string? role = job switch
+        {
+            Trade.Vendor => "Female_Adult_08", Trade.Buyer => "Female_Adult_03",
+            Trade.Supplier => "Delivery_Male_01", _ => null
+        };
+        if (role != null)
+        {
+            int match = _cast.FindIndex(scene => scene.ResourcePath == $"res://climbers/city/{role}.gltf");
+            if (match >= 0) style = match;
+        }
         if (!_assigned.TryGetValue(style, out var locations)) _assigned[style] = locations = [];
         locations.Add((a + b) / 2);
         var body = new CharacterBody3D

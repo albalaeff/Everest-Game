@@ -10,6 +10,7 @@ on:
       - "godot/src/Kathmandu/StreetLife.Routines.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
       - "godot/src/Kathmandu/StreetWeather.cs"
+      - "godot/src/Kathmandu/FruitTray.cs"
       - "godot/src/Core/Kathmandu/Resident.cs"
       - "godot/src/Core/Kathmandu/CityDay.cs"
 

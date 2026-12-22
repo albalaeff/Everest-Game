@@ -25,6 +25,7 @@ internal sealed class Resident
     public int Mood { get; private set; }
     public bool Travelling { get; private set; }
     public int Visits { get; private set; }
+    public bool ReadyToSell => Job == Trade.Vendor && Goal == Errand.Sell && _done;
     private int _slot = -1, _last = -1, _retry;
     private bool _done;
 
@@ -120,13 +121,13 @@ internal sealed class Resident
         {
             case Errand.Buy:
                 int price = day.Price;
-                if (seller is not { Job: Trade.Vendor, Goal: Errand.Sell, Travelling: false } || !day.Buy(Money)) return false;
+                if (seller is not { ReadyToSell: true } || !day.Buy(Money)) return false;
                 Money -= price;
                 seller.Money += price;
                 Hunger = Math.Max(0, Hunger - 35);
                 break;
             case Errand.Deliver:
-                if (seller is not { Job: Trade.Vendor, Goal: Errand.Sell, Travelling: false, Money: >= 12 } || !day.Deliver()) return false;
+                if (seller is not { ReadyToSell: true, Money: >= 12 } || !day.Deliver()) return false;
                 seller.Money -= 12;
                 Money += 12;
                 break;
