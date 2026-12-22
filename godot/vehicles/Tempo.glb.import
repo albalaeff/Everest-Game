@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwo8i2cwiebvv"
-path="res://.godot/imported/Bus.glb-9cb30e3909a8860897ef6dac54981fab.scn"
+uid="uid://v6706qsnt4pm"
+path="res://.godot/imported/Tempo.glb-5a19084175848b7d5cfa48758c8a37fb.scn"
 
 [deps]
 
-source_file="res://tools/fleet/Bus.glb"
-dest_files=["res://.godot/imported/Bus.glb-9cb30e3909a8860897ef6dac54981fab.scn"]
+source_file="res://vehicles/Tempo.glb"
+dest_files=["res://.godot/imported/Tempo.glb-5a19084175848b7d5cfa48758c8a37fb.scn"]
 
 [params]
 

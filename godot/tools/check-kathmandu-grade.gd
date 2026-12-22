@@ -14,6 +14,7 @@ const RATNA := Vector3(-315, 0, -63)
 const THAMEL := Vector3(-469, 0, -246)
 var space: PhysicsDirectSpaceState3D
 var car: RigidBody3D
+var charm: MeshInstance3D
 var feet: CharacterBody3D
 var failures := 0
 var seam_pairs := 0
@@ -237,6 +238,7 @@ func sample_traffic(tick: int):
             fail("Missing traffic hub", body.position)
     min_moving = mini(min_moving, moving)
     max_visible = maxi(max_visible, shown)
+    check_batches()
 
 func report_traffic():
     print("KTM traffic total=", traffic.size(), " min moving=", min_moving,
@@ -288,12 +290,33 @@ func walk():
 
 # Match the contact rays in ExpeditionCar. Sample every physics tick, including braking.
 func wheels():
+    if not charm.is_visible_in_tree() or not charm.basis.is_finite() or charm.basis.y.y < 0.9569:
+        fail("Mirror charm hidden, invalid or beyond its stop", car.position)
     for x in [-0.907, 0.907]:
         for z in [-1.39, 1.39]:
             var mount := car.to_global(Vector3(x, 0, z))
             var ray := PhysicsRayQueryParameters3D.create(mount, mount - car.global_basis.y * 0.88, 2)
             if space.intersect_ray(ray).is_empty():
                 fail("Suspension lost road contact", mount)
+
+# The driver's eye stays put when looking around. Project the swept cord and
+# flower onto the live rear mirror plane and preserve the central 40 degrees.
+func check_charm():
+    var eye := Vector3(0.395, 0.796, 0.144)
+    var vertices := charm.mesh.get_faces()
+    if vertices.is_empty() or vertices.size() > 3000 or not charm.position.is_equal_approx(Vector3(0, 0.966, -0.628)):
+        fail("Mirror charm attachment or triangle budget", car.position)
+        return
+    for i in 16:
+        var tilt := Vector2.from_angle(TAU * i / 16) * 0.29
+        var down := Vector3(tilt.x, -sqrt(1.0 - tilt.length_squared()), tilt.y)
+        var frame := Basis(Quaternion(Vector3.DOWN, down))
+        for vertex in vertices:
+            var ray := charm.position + frame * vertex - eye
+            var mirror_y := eye.y + ray.y * (-0.604 - eye.z) / ray.z
+            if mirror_y > 0.970 or ray.x > 0.364 * ray.z:
+                fail("Mirror charm obstructs sightline", car.position)
+                return
 
 func check_beams(lit: bool):
     var beams := car.find_children("*", "SpotLight3D", true, false)
@@ -355,9 +378,13 @@ func drive(a: Vector3, b: Vector3):
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
+    var idle := -charm.basis.y.z
+    var pull := 0.0
+    var brake := 0.0
     for i in 200:
         await physics_frame
         wheels()
+        pull = maxf(pull, -charm.basis.y.z - idle)
         run = (car.position - parked).dot(along)
         speed = car.linear_velocity.length()
         if run >= 9:
@@ -369,9 +396,13 @@ func drive(a: Vector3, b: Vector3):
     for i in 150:
         await physics_frame
         wheels()
+        brake = minf(brake, -charm.basis.y.z - idle)
         if car.linear_velocity.length() < 0.6:
             break
     key(KEY_S, false)
+    print("KTM mirror charm drive=", pull, " brake=", brake)
+    if pull < 0.02 or brake > -0.02:
+        fail("Mirror charm did not react to acceleration or braking", car.position)
     print("KTM drive from=", parked, " drift=", drift, " run=", run, " rise=", change,
         " speed=", speed, " brake distance=", (car.position - parked).dot(along) - run)
     if run < 9 or speed < 3 or change * direction < 0.03 or absf(change - rise) > 0.08 or car.linear_velocity.length() > 0.7:
@@ -400,6 +431,12 @@ func check():
         push_error("Missing car or walking body")
         quit(1)
         return
+    charm = car.get_node_or_null("Marigold") as MeshInstance3D
+    if not charm or not charm.mesh:
+        push_error("Missing mirror charm")
+        quit(1)
+        return
+    check_charm()
     var hero_triangles := 0
     for part in car.find_children("*", "MeshInstance3D", true, false):
         var mesh: Mesh = part.mesh
@@ -409,6 +446,7 @@ func check():
     if hero_triangles < 80000 or hero_triangles > 150000:
         fail("Expedition triangle budget", car.position)
     check_mesh()
+    check_parked()
     check_roads()
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
@@ -419,6 +457,86 @@ func check():
     await walk()
     await drive(GATE, BRIDGE)
     await drive(BRIDGE, GATE)
+    car.call("Recover")
+    if not charm.basis.is_equal_approx(Basis.IDENTITY):
+        fail("Mirror charm failed to reset on recovery", car.position)
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
+
+# The two level paving meshes sit 4 mm above the corresponding shared ground.
+func check_parked():
+    var row := current_scene.get_node_or_null("ParkedTransport")
+    var berths := {
+        "Bus": Vector2(627,163.5), "Tempo": Vector2(636,163), "Freight": Vector2(650,175),
+        "Moto": Vector2(648.7,163), "Scooter": Vector2(650.15,163.25), "Bicycle": Vector2(651.6,163.1),
+        "Moto2": Vector2(652.95,163.04), "Scooter2": Vector2(654.4,163.25), "Rickshaw": Vector2(-625,72)
+    }
+    if not row or row.get_child_count() != berths.size():
+        fail("Missing parked transport", AIRPORT)
+        return
+    var contacts := 0
+    var worst := 0.0
+    for label in berths:
+        var body := row.get_node_or_null(str(label)) as StaticBody3D
+        if not body or body.collision_layer != 8 or not body.has_node("Shell") or not body.has_node("Distance"):
+            fail("Missing parked rig " + str(label), AIRPORT)
+            continue
+        var here := body.global_position
+        if Vector2(here.x, here.z).distance_to(berths[label]) > 0.01 or body.has_node("Driver"):
+            fail("Incorrect parked pose", here)
+        var shell := body.get_node("Shell") as MeshInstance3D
+        var far := body.get_node("Distance") as MeshInstance3D
+        var box := shell.custom_aabb
+        if box.size.is_zero_approx() or shell.visibility_range_end <= 0 or far.visibility_range_begin != shell.visibility_range_end or far.visibility_range_end <= far.visibility_range_begin:
+            fail("Parked LOD seam", here)
+        var shape := BoxShape3D.new()
+        shape.size = box.size + Vector3(0.10, 0, 0.10)
+        var test := PhysicsShapeQueryParameters3D.new()
+        test.shape = shape
+        test.transform = body.global_transform.translated_local(box.get_center())
+        test.exclude = [body.get_rid()]
+        test.collision_mask = 1 | 4 | 8 | 16 | 32
+        if not space.intersect_shape(test, 1).is_empty():
+            fail("Occupied parked envelope", here)
+        if body.find_children("*", "CollisionShape3D", false, false).is_empty():
+            fail("Parked vehicle has no contact shape", here)
+        var wheels := body.find_children("Wheel*", "MeshInstance3D", false, false)
+        var expected := 4 if label in ["Freight", "Bus"] else (3 if label in ["Rickshaw", "Tempo"] else 2)
+        if wheels.size() != expected:
+            fail("Missing parked wheels", here)
+        for part in wheels:
+            var wheel := part as MeshInstance3D
+            var patch := wheel.global_position
+            patch.y += wheel.mesh.get_aabb().position.y
+            var gap := absf(patch.y - floor_at(patch) - 0.004)
+            worst = maxf(worst, gap)
+            contacts += 1
+            if gap > 0.001 or wheel.visibility_range_end != shell.visibility_range_end:
+                fail("Parked contact or visibility", patch)
+    print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)
+
+# The headless dummy renderer
+# tracks counts and custom bounds, but returns zeroes for instance buffer reads.
+func check_batches():
+    var expected := 0
+    var drawn := 0
+    var capacity := 0
+    for vehicle in traffic:
+        var body := vehicle as AnimatableBody3D
+        if body.visible and not body.get_node("Shell").visible and not body.get_node("Distance").visible:
+            expected += 1
+    for model in ["Kite", "Local", "Rank", "Ridge"]:
+        var node := current_scene.get_node_or_null("TrafficProxy" + model) as MultiMeshInstance3D
+        if not node or not node.multimesh:
+            fail("Missing traffic batch", feet.position)
+            return
+        var batch := node.multimesh
+        var n := batch.visible_instance_count
+        if (not batch.use_custom_data or node.visible != (n > 0) or n < 0 or n > batch.instance_count
+                or (n > 0 and not batch.custom_aabb.has_volume())):
+            fail("Invalid traffic batch", feet.position)
+        drawn += n
+        capacity += batch.instance_count
+    if drawn != expected or capacity != traffic.size():
+        fail("Missing or duplicate traffic proxy", feet.position)

@@ -10,6 +10,12 @@ internal static class FleetFinish
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vehicle_body.gdshader") };
         material.SetShaderParameter("linear_vertex", linear);
+        if (!linear)
+        {
+            material.SetShaderParameter("base_map", GD.Load<Texture2D>("res://vehicles/HeroAlbedo.png"));
+            material.SetShaderParameter("normal_map", GD.Load<Texture2D>("res://vehicles/HeroNormal.png"));
+            material.SetShaderParameter("arm_map", GD.Load<Texture2D>("res://vehicles/HeroARM.png"));
+        }
         Tint(material, paint, dust);
         return material;
     }
@@ -26,5 +32,47 @@ internal static class FleetFinish
         material.SetShaderParameter("linear_vertex", linear);
         material.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
         return material;
+    }
+}
+
+/// <summary>One fixed capture of the terminal, pavement and skyline. Tag the static
+/// city before the fleet, cast or weather is built. No moving car can reflect itself.</summary>
+internal sealed class ApronReflection
+{
+    internal const uint Vehicle = 1u << 17;
+    private const uint Buildings = 1u << 18;
+    private readonly ReflectionProbe _probe = new()
+    {
+        Name = "ApronReflection",
+        Position = new(636, 2.45f, 151),
+        Size = new(62, 18, 54),
+        BoxProjection = true,
+        MaxDistance = 79,
+        EnableShadows = false,
+        CullMask = Buildings,
+        ReflectionMask = Vehicle,
+        Intensity = .62f
+    };
+
+    internal ApronReflection(Node3D root)
+    {
+        foreach (var node in root.GetChildren())
+        {
+            if (node is MeshInstance3D or MultiMeshInstance3D)
+                ((VisualInstance3D)node).Layers |= Buildings;
+            if (node.Name != "CityGround") continue;
+            foreach (var tile in node.GetChildren())
+                if (tile is MeshInstance3D road) road.Layers |= Buildings;
+        }
+        root.AddChild(_probe);
+    }
+
+    private int _light = 64;
+    internal void Step(float daylight, float rain)
+    {
+        int light = Mathf.RoundToInt(64 * daylight * (1f - .42f * rain));
+        if (light == _light) return;
+        _light = light;
+        _probe.Intensity = .065f + .555f * light / 64;
     }
 }

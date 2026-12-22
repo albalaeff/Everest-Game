@@ -7,6 +7,17 @@ using static Everest.Kathmandu.Streets;
 
 namespace Everest.Kathmandu;
 
+// This partial is compiled into the disposable inspection build only.
+internal sealed partial class StreetLife
+{
+    internal void ReviewClock(int minute)
+    {
+        if (_day.Minute > minute) throw new InvalidOperationException("The city has passed this inspection time");
+        _day.Advance((minute - _day.Minute) * 5f);
+        GD.Print($"REVIEW CLOCK {_day.Minute} rain={_day.Rain} daylight={_day.Daylight}");
+    }
+}
+
 // Copied into the disposable Windows build only. A waypoint supplies the forward
 // axis to the stock on-foot controller. Physics, contacts and the camera stay live.
 public partial class City
@@ -39,6 +50,21 @@ public partial class City
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
                 throw new IOException(name);
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
+        }
+        async Task Parked(string name, Vector3 at, float yaw, float pitch, params string[] labels)
+        {
+            StartAt(at, yaw);
+            await View(name, yaw, pitch);
+            foreach (string label in labels)
+            {
+                var vehicle = GetNodeOrNull<Node3D>("ParkedTransport/" + label);
+                if (vehicle == null || !vehicle.IsVisibleInTree() ||
+                    !_camera.IsPositionInFrustum(vehicle.GlobalPosition + Vector3.Up * .72f) ||
+                    !vehicle.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+                        .Any(mesh => mesh.Mesh != null && mesh.IsVisibleInTree()))
+                    throw new InvalidOperationException($"Missing parked {label} in {name}");
+            }
+            GD.Print($"REVIEW PARKED {name} {string.Join(" ", labels)}");
         }
         async Task Walk(Vector3 target)
         {
@@ -135,6 +161,57 @@ public partial class City
             await View("courtRelief", -.4993467f, -.045f);
             for (int i = path.Length - 2; i >= 0; --i) await Walk(path[i]);
             await View("courtReturn", 1.07f, 0);
+            // Sample the new stops last so the timed traffic pass and all walks keep their original ticks.
+            if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
+            {
+                await Parked("airportTransit", P(633.15f, 155.25f), 2.94f, -.149f, "Bus", "Tempo");
+                await Parked("airportCycles", P(651.15f, 159.45f), -3.071f, -.345f,
+                    "Moto", "Scooter", "Bicycle", "Moto2", "Scooter2", "Freight");
+                await Parked("durbarRickshaw", P(-622.78f, 73.52f), .87f, -.21f, "Rickshaw");
+
+                // Keep all clock changes in this disposable run. Use the actual car,
+                // materials, lighting, glass and key handling at each inspection.
+                var spot = Car + P(-3.67f, 3.17f);
+                float facing = Mathf.Atan2(spot.X - Car.X, spot.Z - Car.Z);
+                StartAt(spot, facing);
+                await View("goldDry", facing, -.154f);
+                _life.ReviewClock(472);
+                await Ticks(18);
+                await View("goldWet", facing, -.154f);
+                var pane = Vehicle.GetNode<MeshInstance3D>("Windscreen");
+                var glass = (ShaderMaterial)pane.MaterialOverride;
+                if (glass.GetShaderParameter("rain").AsSingle() < .99f)
+                    throw new InvalidOperationException("Dry paint test advanced but glass stayed dry");
+
+                StartAt(Car + P(0, 2.45f), 0);
+                await Ticks(8);
+                Interact();
+                if (!Driving) throw new InvalidOperationException("Cannot enter in rain");
+                await Ticks(12);
+                await View("rainCockpit", Vehicle.Rotation.Y, 0);
+                var arm = Vehicle.GetNode<Node3D>("RightWiper").GetChild<MeshInstance3D>(0);
+                float sweep = arm.Rotation.Z;
+                await Ticks(24);
+                await View("rainReturn", Vehicle.Rotation.Y, 0);
+                GD.Print($"REVIEW WIPERS {sweep:F3} {arm.Rotation.Z:F3}");
+                if (!glass.GetShaderParameter("cockpit").AsBool() || !pane.IsVisibleInTree() ||
+                    Math.Abs(sweep - arm.Rotation.Z) < .15f)
+                    throw new InvalidOperationException("No visible wipe in heavy rain");
+
+                _life.ReviewClock(1200);
+                Handle(new InputEventKey { Keycode = Key.L, Pressed = true });
+                await Ticks(65);
+                await View("nightCockpit", Vehicle.Rotation.Y, 0);
+                Handle(new InputEventKey { Keycode = Key.C, Pressed = true });
+                await View("nightBeams", Vehicle.Rotation.Y, -.04f);
+                if (Math.Abs(arm.Rotation.Z + .108f) > .002f ||
+                    Vehicle.GetChildren().OfType<SpotLight3D>().Count(beam => beam.Visible) != 2)
+                    throw new InvalidOperationException("Dry wiper park or headlamp pair");
+                Interact();
+                await Ticks(8);
+                if (Driving || Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
+                    throw new InvalidOperationException("Headlamps on after exit");
+            }
             GD.Print("REVIEW COMPLETE");
             GetTree().Quit();
         }

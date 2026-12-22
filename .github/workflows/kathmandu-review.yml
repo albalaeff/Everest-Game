@@ -40,6 +40,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
+      EVEREST_KTM_PARKED_CHECK: ${{ matrix.build == 'branch' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -139,6 +140,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $names = 'parked approach passing depart durbarApproach durbarNorth thamelSouth thamelNorth shopDoor shopInside courtEntrance courtBays courtRelief courtReturn'
+          if ($env:EVEREST_KTM_PARKED_CHECK -eq '1') { $names += ' airportTransit airportCycles durbarRickshaw goldDry goldWet rainCockpit rainReturn nightCockpit nightBeams' }
           $missing = @()
           foreach ($name in $names.Split(' ')) {
             $file = "$env:RUNNER_TEMP\review\$name.png"

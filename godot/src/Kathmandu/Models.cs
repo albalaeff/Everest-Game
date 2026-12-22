@@ -69,7 +69,7 @@ internal sealed class Model
 
     public static MeshInstance3D Part(Node3D root, Mesh mesh, Vector3 p)
     {
-        var node = new MeshInstance3D { Position = p, Mesh = mesh };
+        var node = new MeshInstance3D { Position = p, Mesh = mesh, Layers = 1u | ApronReflection.Vehicle };
         root.AddChild(node);
         return node;
     }

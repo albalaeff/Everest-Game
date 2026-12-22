@@ -62,7 +62,7 @@ public partial class City : Node3D
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
         _feet.Position = (Trip.Cleared ? P(661, 150) : P(683, 150.65f)) + Vector3.Up * .08f;
-        var fleet = new CityFleet();
+        var fleet = new CityFleet(this, _valley.Grade);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
         fleet.Equip(Vehicle, _valley.Grade);
@@ -73,6 +73,7 @@ public partial class City : Node3D
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
+        _life.Horn = _sound.TrafficHorn;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
@@ -219,6 +220,7 @@ public partial class City : Node3D
             _pitch = 0;
             _nav = 0;
         }
+        else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
 
     internal void Handle(InputEvent input)
@@ -280,11 +282,12 @@ public partial class City : Node3D
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
         }
-        _life.Step(dt, Player, Vehicle.Position);
+        _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
+        if (!Driving && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {

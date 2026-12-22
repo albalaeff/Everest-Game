@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cwmj0tk5vcwq2"
-path="res://.godot/imported/Freight.glb-fd7251fd4b04380f6332a426908922a9.scn"
+uid="uid://ctx7jd0ghlhad"
+path="res://.godot/imported/Moto.glb-78378a5d13437d2ffc9569a96a7d312a.scn"
 
 [deps]
 
-source_file="res://tools/fleet/Freight.glb"
-dest_files=["res://.godot/imported/Freight.glb-fd7251fd4b04380f6332a426908922a9.scn"]
+source_file="res://vehicles/Moto.glb"
+dest_files=["res://.godot/imported/Moto.glb-78378a5d13437d2ffc9569a96a7d312a.scn"]
 
 [params]
 

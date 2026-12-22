@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://hbw61fqgti3y"
-path="res://.godot/imported/Scooter.glb-97f2b792c12feb279f28eb549a99cd5b.scn"
+uid="uid://s6fdlbw0c5lr"
+path="res://.godot/imported/Bicycle.glb-52cc0373a78e36f27cf77a12e67c9903.scn"
 
 [deps]
 
-source_file="res://tools/fleet/Scooter.glb"
-dest_files=["res://.godot/imported/Scooter.glb-97f2b792c12feb279f28eb549a99cd5b.scn"]
+source_file="res://vehicles/Bicycle.glb"
+dest_files=["res://.godot/imported/Bicycle.glb-52cc0373a78e36f27cf77a12e67c9903.scn"]
 
 [params]
 

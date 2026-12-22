@@ -14,7 +14,7 @@ const PALETTE := {
     "Bicycle": ["265361", "933f2b", "344137"],
     "Rickshaw": ["b22c43", "167f83", "d06a24"]
 }
-const SHIPPED := ["Kite", "Rank", "Ridge", "Local"]
+const THROUGH_TRAFFIC := ["Kite", "Rank", "Ridge", "Local"]
 const WIDTH := 8
 const HEIGHT := 7
 var stage := Node3D.new()
@@ -22,6 +22,7 @@ var camera := Camera3D.new()
 var sun := DirectionalLight3D.new()
 var sky := Environment.new()
 var models := {}
+var proxies := {}
 var finishes := {}
 var out := ""
 var errors := 0
@@ -81,8 +82,8 @@ func material(name: String, variant: int, glass: bool) -> ShaderMaterial:
     return finishes[key]
 
 func inspect_model(name: String):
-    var stock := name in SHIPPED
-    var path := "res://vehicles/" if stock else "res://tools/fleet/"
+    var stock := name in THROUGH_TRAFFIC
+    var path := "res://vehicles/"
     var asset := load(path + name + ".glb") as PackedScene
     if not asset:
         expect(false, name + " could not import")
@@ -93,7 +94,10 @@ func inspect_model(name: String):
     var far_count := 0
     for part in scene.find_children("*", "MeshInstance3D", true, false):
         var label := str(part.name)
-        if label == "Summit" or label == "Proxy":
+        if label == "Proxy":
+            proxies[name] = part.mesh
+            continue
+        if label == "Summit":
             continue
         var mesh: Mesh = part.mesh
         var count := mesh.get_faces().size() / 3
@@ -106,6 +110,7 @@ func inspect_model(name: String):
         parts[label] = [mesh, part.position]
     scene.free()
     if stock:
+        expect(proxies.has(name), name + " missing extreme proxy")
         var wheel: Mesh = wheelset.get_node("Road").mesh
         for i in 4:
             parts["Wheel" + str(i)] = [wheel, Vector3(-0.9 if i % 2 == 0 else 0.9, 0.38, -1.39 if i < 2 else 1.39)]
@@ -143,8 +148,8 @@ func fit(name: String, variant: int, wear: int) -> Node3D:
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         car.add_child(part)
         part.set_instance_shader_parameter("part_origin", part.position)
-        part.set_instance_shader_parameter("wear", float(wear if name in SHIPPED else -1))
-        if not glass and name in SHIPPED:
+        part.set_instance_shader_parameter("wear", float(wear if name in THROUGH_TRAFFIC else -1))
+        if not glass and name in THROUGH_TRAFFIC:
             part.set_instance_shader_parameter("damage_side", -1.0)
     return car
 
@@ -155,10 +160,13 @@ func light(night: bool, rain: bool):
     for mat in finishes.values():
         mat.set_shader_parameter("rain", 1.0 if rain else 0.0)
 
-func capture(label: String):
+func pixels() -> Image:
     for frame in 3:
         await RenderingServer.frame_post_draw
-    var image := root.get_texture().get_image()
+    return root.get_texture().get_image()
+
+func capture(label: String):
+    var image := await pixels()
     expect(image != null and not image.is_empty(), label + " no pixels")
     if image and not image.is_empty():
         var colours := {}
@@ -182,6 +190,18 @@ func study(name: String):
     light(false, false)
     await capture(name)
     if name == "Rank":
+        light(true, false)
+        var before := await pixels()
+        car.get_node("Shell").set_instance_shader_parameter("dipped", 1.0)
+        await capture("RankDipped")
+        var after := root.get_texture().get_image()
+        var lit := 0
+        for y in range(0, after.get_height(), 2):
+            for x in range(0, after.get_width(), 2):
+                if after.get_pixel(x,y).r > before.get_pixel(x,y).r + 0.18:
+                    lit += 1
+        expect(lit >= 16, "Traffic headlights did not brighten at night")
+        print("FLEET dipped changed samples=", lit)
         camera.position = target + Vector3(-0.79, 0.20, 0.80) * radius
         camera.look_at(target)
         var lamp := SpotLight3D.new()
@@ -201,6 +221,7 @@ func study(name: String):
         car.get_node("Shell").set_instance_shader_parameter("turn_signal", 0.0)
         camera.position = target + Vector3(-0.48, 0.14, -0.36) * radius
         camera.look_at(target + Vector3(0, 0.25, -0.65))
+        car.get_node("Shell").set_instance_shader_parameter("dipped", 0.0)
         light(false, true)
         await capture("RankWet")
     car.free()
@@ -210,7 +231,7 @@ func variants(render: bool):
     stage.add_child(family)
     var row := 0
     for name in PALETTE:
-        if name in SHIPPED:
+        if name in THROUGH_TRAFFIC:
             continue
         for variant in 3:
             var rig := fit(name, variant, 0)
@@ -229,11 +250,13 @@ func variants(render: bool):
 
 func field(render: bool):
     # All 56 use the high-detail rig. Keep the whole grid in frame.
+    var high: Array[Node3D] = []
     for i in WIDTH * HEIGHT:
-        var name: String = SHIPPED[i % 4]
+        var name: String = THROUGH_TRAFFIC[i % 4]
         var car := fit(name, (i / 4) % 3, i % 5)
         car.position = Vector3((i % WIDTH - 3.5) * 5.4, 0, (i / WIDTH - 3) * 5.8)
         car.rotation.y = -0.38
+        high.append(car)
     camera.projection = Camera3D.PROJECTION_ORTHOGONAL
     camera.size = 29
     camera.position = Vector3(0, 46, -62)
@@ -252,8 +275,51 @@ func field(render: bool):
             " p50_ms=", times[15], " p95_ms=", times[28], " samples=", times.size(),
             " draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 
+    var groups := {}
+    var shader := ShaderMaterial.new()
+    shader.shader = load("res://shaders/vehicle_body.gdshader")
+    shader.set_shader_parameter("linear_vertex", true)
+    shader.set_shader_parameter("proxy_instance", true)
+    for name in THROUGH_TRAFFIC:
+        var node := MultiMeshInstance3D.new()
+        var batch := MultiMesh.new()
+        batch.transform_format = MultiMesh.TRANSFORM_3D
+        batch.use_custom_data = true
+        batch.mesh = proxies[name]
+        batch.instance_count = WIDTH * HEIGHT / 4
+        node.multimesh = batch
+        node.material_override = shader
+        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        stage.add_child(node)
+        groups[name] = batch
+    for i in high.size():
+        var name: String = THROUGH_TRAFFIC[i % 4]
+        var batch: MultiMesh = groups[name]
+        batch.set_instance_transform(i / 4, high[i].transform)
+        batch.set_instance_custom_data(i / 4, Color(PALETTE[name][(i / 4) % 3]).srgb_to_linear())
+        high[i].free()
+    if render:
+        await capture("Proxy56")
+        var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+        print("FLEET proxy grid total draws=", draws)
+        expect(draws >= 4 and draws < 30, "Unexpected proxy batches")
+
+func inspect_maps():
+    for channel in ["ARM", "Albedo", "Normal"]:
+        var tex := load("res://vehicles/Hero" + channel + ".png") as Texture2D
+        expect(tex != null and tex.get_size() == Vector2(2048,2048), channel + " size")
+        if tex:
+            var data := tex.get_image()
+            expect(data.get_mipmap_count() == 11, channel + " mip chain")
+            if channel == "ARM":
+                expect(data.get_pixel(1090,398).r < .65 and data.get_pixel(850,454).r > .9, "Door handle occlusion")
+                expect(absf(data.get_pixel(850,454).g - .32) < .05, "Body roughness")
+                expect(absf(data.get_pixel(850,454).b - .23) < .05, "Body metallic")
+    print("FLEET MAPS 2048 complete")
+
 func run():
     setup()
+    inspect_maps()
     for name in PALETTE:
         inspect_model(name)
     var render := DisplayServer.get_name() != "headless"

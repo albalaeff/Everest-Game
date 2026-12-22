@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 namespace Everest.Kathmandu;
 
@@ -14,12 +15,13 @@ internal sealed class ExpeditionBody
     private static readonly Color Paint = new("eab354"), Shadow = new("ba772f"),
         Lip = new("383a3b"), Seal = new("191e23"), Steel = new("afb6b6"),
         Felt = new("313135"), Lining = new("13171a"), Lens = new("e9eddf");
-    private readonly Panels _skin = new(), _windows = new();
+    private readonly Panels _skin = new(), _windows = new(), _front = new();
     private readonly Model _trim = new(), _outside = new();
 
-    internal static MeshInstance3D Build(Node3D car) => new ExpeditionBody().Assemble(car);
+    internal static MeshInstance3D Build(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers) =>
+        new ExpeditionBody().Assemble(car, register, out wipers);
 
-    private MeshInstance3D Assemble(Node3D car)
+    private MeshInstance3D Assemble(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers)
     {
         Sides();
         Ends();
@@ -32,8 +34,12 @@ internal sealed class ExpeditionBody
         var shell = Model.Part(car, _outside.Done(.43f), origin);
         shell.MaterialOverride = finish;
         var glass = Model.Part(shell, _windows.Finish(.16f, glass: true), Vector3.Zero);
-        glass.MaterialOverride = FleetFinish.Glass();
+        var panes = FleetFinish.Glass();
+        glass.MaterialOverride = panes;
+        register(finish);
+        register(panes);
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        wipers = new ExpeditionWipers(car, _front.Finish(.16f, glass: true), register);
         return shell;
     }
 
@@ -258,7 +264,7 @@ internal sealed class ExpeditionBody
         var inset = Vector3.Left * .052f;
         _skin.Pair(b + inset, c, c.Lerp(d, .055f), b.Lerp(a, .055f) + inset, Seal);
         _skin.Pair(a + inset, d, d.Lerp(c, .07f), a.Lerp(b, .07f) + inset, Seal);
-        _windows.Pair(a.Lerp(b, .07f) + inset, b.Lerp(a, .055f) + inset,
+        (bottom < 0 ? _front : _windows).Pair(a.Lerp(b, .07f) + inset, b.Lerp(a, .055f) + inset,
             c.Lerp(d, .055f), d.Lerp(c, .07f), new("94b2bc"));
     }
 

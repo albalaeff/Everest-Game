@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dwljfxamsqeq6"
-path="res://.godot/imported/Rickshaw.glb-415ecd8cd1cbb4e0bdd5a0ad6508044c.scn"
+uid="uid://hbw61fqgti3y"
+path="res://.godot/imported/Scooter.glb-13631982323d2ea1bcda3ffbd375ea22.scn"
 
 [deps]
 
-source_file="res://tools/fleet/Rickshaw.glb"
-dest_files=["res://.godot/imported/Rickshaw.glb-415ecd8cd1cbb4e0bdd5a0ad6508044c.scn"]
+source_file="res://vehicles/Scooter.glb"
+dest_files=["res://.godot/imported/Scooter.glb-13631982323d2ea1bcda3ffbd375ea22.scn"]
 
 [params]
 

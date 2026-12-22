@@ -11,7 +11,9 @@ public partial class ExpeditionCar : RigidBody3D
     private readonly MeshInstance3D[] _wheels = new MeshInstance3D[4];
     private readonly PhysicsRayQueryParameters3D[] _rays = new PhysicsRayQueryParameters3D[4];
     private float _steer;
-    private float _rotation;
+    private readonly float[] _rotation = new float[4];
+    internal float Rain { private get; set; }
+    private ExpeditionWipers _wipers = null!;
     private ExpeditionLights _lights = null!;
     private bool _driving;
     private RoadGrade _grade = null!;
@@ -30,7 +32,7 @@ public partial class ExpeditionCar : RigidBody3D
     public int Gear { get; private set; } = 1;
     private static readonly float[] Ratios = [3.78f, 2.18f, 1.53f, 1.12f, .85f, .68f];
 
-    internal void Build(Mesh wheel, RoadGrade grade)
+    internal void Build(Mesh wheel, RoadGrade grade, Action<ShaderMaterial> register)
     {
         _grade = grade;
         Mass = 1830;
@@ -46,9 +48,10 @@ public partial class ExpeditionCar : RigidBody3D
         AngularDamp = .28f;
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
-        _shell = ExpeditionBody.Build(this);
+        _shell = ExpeditionBody.Build(this, register, out _wipers);
         _lights = new ExpeditionLights(this, _shell);
         BuildCabin();
+        BuildCharm();
         for (int i = 0; i < 4; i++)
         {
             _wheels[i] = Model.Part(this, wheel, Mount(i) + Vector3.Down * .29f);
@@ -69,6 +72,7 @@ public partial class ExpeditionCar : RigidBody3D
         var forward = best.Dir.Dot(-Basis.Z) < 0 ? -best.Dir : best.Dir;
         GlobalTransform = _grade.AxlePose(best.Nearest(p), forward).Translated(Vector3.Up * .83f);
         LinearVelocity = AngularVelocity = Vector3.Zero;
+        ResetCharm();
         ResetPhysicsInterpolation();
     }
 
@@ -84,12 +88,14 @@ public partial class ExpeditionCar : RigidBody3D
         _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
         bool park = !Driving || Down(Key.Space);
+        _wipers.Step(dt, Driving, _cabin.Visible, Rain);
         _lights.Step(dt, Driving && (braking || park));
         float rpm = v * Ratios[Gear - 1] * 97;
         if (rpm > 4600 && Gear < Ratios.Length) Gear++;
         else if (rpm < 1900 && Gear > 1) Gear--;
         float ratio = pedal < 0 ? 3.5f : Ratios[Gear - 1];
         Rpm = Mathf.Lerp(Rpm, Math.Max(820 + Math.Abs(pedal) * 560, v * ratio * 97), Math.Min(1, dt * 10));
+        StepCharm(dt);
         if (_cabin.Visible) Instruments();
         float torque = 270 - 85 * Mathf.Pow((Rpm - 3100) / 3000, 2);
         float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;
@@ -100,9 +106,8 @@ public partial class ExpeditionCar : RigidBody3D
         {
             var p = GlobalPosition with { Y = 0 };
             grip = ExpeditionHandling.OffRoadGrip;
-            foreach (var r in Streets.Roads) if (r.Distance(p) < r.Width / 2 + .1f) { grip = .94f; break; }
+            foreach (var r in Streets.Roads) if (r.Distance(p) < r.Width / 2 + .1f) { grip = ExpeditionHandling.PavedGrip(Rain); break; }
         }
-        _rotation = Mathf.Wrap(_rotation - speed * dt / .38f, -Mathf.Pi, Mathf.Pi);
         for (int i = 0; i < 4; i++)
         {
             var mount = Mount(i);
@@ -113,14 +118,21 @@ public partial class ExpeditionCar : RigidBody3D
             float angle = i < 2 ? Mathf.Atan2(2.78f * Mathf.Tan(_steer), 2.78f + mount.X * Mathf.Tan(_steer)) : 0;
             float travel = hit.Count == 0 ? .88f : ray.From.DistanceTo(hit["position"].AsVector3());
             _wheels[i].Position = mount + Vector3.Down * (travel - .38f);
-            _wheels[i].Basis = new Basis(Vector3.Up, angle) * new Basis(Vector3.Right, _rotation);
-            if (hit.Count == 0) continue;
+            var yaw = new Basis(Vector3.Up, angle);
+            if (hit.Count == 0)
+            {
+                _wheels[i].Basis = yaw * new Basis(Vector3.Right, _rotation[i]);
+                continue;
+            }
             var normal = hit["normal"].AsVector3();
             var point = hit["position"].AsVector3() - GlobalPosition;
             var velocity = LinearVelocity + AngularVelocity.Cross(point);
             float load = Mathf.Clamp((.79f - travel) * 37400 - velocity.Dot(normal) * 4520, 0, 18000);
             var forward = (-basis.Z).Rotated(basis.Y, angle).Slide(normal).Normalized();
             var right = forward.Cross(normal);
+            // The outside hub travels farther through a turn. Exclude sideways slip.
+            _rotation[i] = Mathf.Wrap(_rotation[i] - velocity.Dot(forward) * dt / .38f, -Mathf.Pi, Mathf.Pi);
+            _wheels[i].Basis = yaw * new Basis(Vector3.Right, _rotation[i]);
             float brake = park && i >= 2 ? 1 : braking
                 ? ExpeditionHandling.ServiceBrake(i >= 2, load, grip, _steer)
                 : pedal == 0 ? .054f : 0;

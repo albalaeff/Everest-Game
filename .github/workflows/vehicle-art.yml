@@ -10,6 +10,7 @@ on:
       - ".github/workflows/vehicle-art.yml"
       - "godot/vehicles/**"
       - "godot/shaders/vehicle_*.gdshader"
+      - "godot/shaders/hero_uv.gdshaderinc"
       - "godot/tools/check_fleet.gd"
       - "godot/tools/fleet/**"
 
@@ -54,6 +55,7 @@ jobs:
           Copy-Item godot/vehicles "$bay\vehicles" -Recurse
           Copy-Item godot/tools/fleet "$bay\tools\fleet" -Recurse
           Copy-Item godot/tools/check_fleet.gd "$bay\tools"
+          Copy-Item godot/shaders/hero_uv.gdshaderinc "$bay\shaders"
           Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
           "config_version=5" | Set-Content "$bay\project.godot"
           git rev-parse HEAD
@@ -71,7 +73,7 @@ jobs:
           $lines = Get-Content $log
           if ($lines -cnotcontains 'FLEET COMPLETE rendered=true failures=0' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Fleet inspection failed' }
           if (!($lines -match '^FLEET 56 adapter=.+samples=30')) { throw 'No field timing' }
-          if (@(Get-ChildItem "$env:RUNNER_TEMP\views" -Filter '*.png').Count -ne 15) { throw 'Missing view' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\views" -Filter '*.png').Count -ne 17) { throw 'Missing view' }
 
       - uses: actions/upload-artifact@v7
         if: always()

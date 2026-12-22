@@ -6,6 +6,10 @@ internal static class ExpeditionHandling
 {
     internal const float OffRoadGrip = .57f;
 
+    // The dry road stays at its original limit. A wet road retains more purchase
+    // than a loose shoulder and never qualifies for the off-road handbrake boost.
+    internal static float PavedGrip(float rain) => .94f - .18f * Math.Clamp(rain, 0f, 1f);
+
     // #606, 2026-12-21. Fitted to the stock 6/14/22 m/s steering runs on 0120e00.
     // Keep the parking lock. At road speed spread the smaller steering range
     // over at least 1/6 s from centre, with quicker unwinding for a correction.
