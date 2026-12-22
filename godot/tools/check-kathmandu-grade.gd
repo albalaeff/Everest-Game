@@ -16,6 +16,7 @@ var space: PhysicsDirectSpaceState3D
 var car: RigidBody3D
 var feet: CharacterBody3D
 var failures := 0
+var seam_pairs := 0
 
 func _initialize():
     var home := OS.get_environment("XDG_DATA_HOME")
@@ -43,6 +44,15 @@ func fail(reason: String, point: Vector3):
 func floor_at(p: Vector3) -> float:
     p.y = 0
     var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 30, p + Vector3.DOWN * 30, 2))
+    if hit.is_empty():
+        # Check both sides of an exact triangle boundary, as in RoadGrade.Contact.
+        var delta := Vector3(0.0006, 0, 0.0004)
+        var a := space.intersect_ray(PhysicsRayQueryParameters3D.create(p - delta + Vector3.UP * 30, p - delta + Vector3.DOWN * 30, 2))
+        var b := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + delta + Vector3.UP * 30, p + delta + Vector3.DOWN * 30, 2))
+        if (not a.is_empty() and not b.is_empty() and a.normal.y >= 0.94 and b.normal.y >= 0.94
+                and absf(a.position.y - b.position.y) <= 0.001):
+            seam_pairs += 1
+            return (a.position.y + b.position.y) * 0.5
     if hit.is_empty() or hit.normal.y < 0.94:
         fail("Missing or steep support", p)
         return 0
@@ -302,6 +312,9 @@ func check():
         return
     check_mesh()
     check_roads()
+    print("KTM confirmed seam pairs=", seam_pairs)
+    if not current_scene.call("CheckStreetSupport"):
+        fail("Citywide kerb and road support", GATE)
     check_kerbs()
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()

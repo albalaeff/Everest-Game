@@ -53,8 +53,9 @@ internal sealed class CityRelief
     internal const int Nx = 2 * East / Step, Nz = 2 * SouthEdge / Step;
     private readonly float[,] _grid = new float[Nx + 1, Nz + 1];
     internal static readonly Vector3 Court = P(-499, -56);
-    // Mean of the three low samples along the built-up channel, relative to arrivals.
-    internal const float River = (1299 - 1329) * .23f;
+    // Rounded mean at the bridge, Sinamangal and Bagmati, relative to arrivals.
+    private const float Scale = .23f;
+    internal const float River = (1300 - 1329) * Scale;
 
     // A soft distance weight avoids both pointed peaks at control sites and a
     // long-distance pull from the opposite bank. The outer wall meets the valley at zero.
@@ -69,7 +70,7 @@ internal sealed class CityRelief
             weight += w;
         }
         float blend = Mathf.SmoothStep(0, 184, Min(East - Abs(p.X), SouthEdge - Abs(p.Z)));
-        return .23f * blend * total / weight;
+        return Scale * blend * total / weight;
     }
 
     internal CityRelief()
@@ -79,7 +80,7 @@ internal sealed class CityRelief
         var pads = new (Vector3 At, float X, float Z)[]
         {
             (Park, 39, 46), (Stupa, 43, 42), (Durbar, 46, 43), (Court, 24, 23),
-            (Thamel + P(-13,15), 12, 12),
+            (Thamel + P(-13, 15), 12, 12),
             (Shops[0].Inside, 16, 16), (Shops[1].Inside, 16, 16), (Shops[2].Inside, 16, 16)
         };
         var levels = Array.ConvertAll(pads, pad => Relief(pad.At));
@@ -97,7 +98,7 @@ internal sealed class CityRelief
                     y = float.Lerp(levels[k], y, Mathf.SmoothStep(0, 42, distance));
                     if (distance <= 0) { fixedPoint[i, j] = true; break; }
                 }
-                // The river and the terminal stand only 96 game metres apart. Blend
+                // The river and the terminal pads stand only 88 game metres apart. Blend
                 // those two grades across the full approach, including the bridge.
                 float bank = Max(Abs(p.X - 477) - 19, Abs(p.Z - 80) - 233);
                 float apron = Max(Abs(p.X - 648) - 64, Abs(p.Z - 150) - 52);

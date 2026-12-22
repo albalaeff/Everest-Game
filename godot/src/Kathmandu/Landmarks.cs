@@ -82,7 +82,11 @@ internal sealed partial class Valley
             _m.Box(new(613 + i * 3, .02f, 140), new(.11f, .016f, 5), White);
         _m.Box(new(583, 5.5f, 150), new(.22f, 1.6f, 10.1f), new("116147"));
         _m.Sign(new(583.14f, 5.54f, 150), east, "GAUSHALA    /    CITY CENTRE     ↑", .49f, White, 85);
-        foreach (var z in new[] { 143, 157 }) _m.Box(new(583, 3, z), new(.24f, 6, .24f), Ink, solid: true);
+        foreach (int z in new[] { 143, 157 })
+        {
+            float y = Grade.Height(P(583, z)) - .05f;
+            _m.Box(new(583, (6 + y) / 2, z), new(.24f, 6 - y, .24f), Ink, solid: true);
+        }
         _m.Box(new(583, 6.2f, 150), new(.26f, .17f, 14), Ink);
         Walks.Add((P(659, 141), P(659, 159)));
         Walks.Add((P(617, 157), P(646, 157)));

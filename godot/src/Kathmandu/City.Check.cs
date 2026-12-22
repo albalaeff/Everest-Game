@@ -132,34 +132,7 @@ public partial class City
             await Capture("durbar");
             foreach (var destination in Streets.Places)
                 Verify(Streets.Guide(Streets.Car, destination.Point).Length > 2, destination.Name);
-            // Compare both wheel paths and the walks with the physical surface on every link.
-            var space = GetWorld3D().DirectSpaceState;
-            float error = 0, low = 0, high = 0, steepest = 0;
-            int samples = 0;
-            foreach (var road in Streets.Roads)
-            {
-                var side = road.Dir.Cross(Vector3.Up);
-                foreach (float offset in new[] { -road.Width / 2 - .92f, -2f, 0, 2f, road.Width / 2 + .92f })
-                {
-                    float last = 0;
-                    for (int i = 0; i <= road.Length; i++)
-                    {
-                        var point = road.A + road.Dir * i + side * offset;
-                        float level = _valley.Grade.Height(point);
-                        var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(
-                            point + Vector3.Up * 30, point - Vector3.Up * 30, 2));
-                        if (hit.Count == 0) throw new InvalidOperationException($"Street gap at {point}");
-                        error = Math.Max(error, Math.Abs(hit["position"].AsVector3().Y - level));
-                        if (i > 0 && Math.Abs(offset) <= 2) steepest = Math.Max(steepest, Math.Abs(level - last));
-                        last = level;
-                        low = Math.Min(low, level);
-                        high = Math.Max(high, level);
-                        samples++;
-                    }
-                }
-            }
-            GD.Print($"KTM streets samples={samples} levels={low:F2}..{high:F2} m max grade={100 * steepest:F2}% support error={error:F5} m");
-            Verify(high - low > 8 && steepest < .121f && error < .002f, "street relief and suspension support");
+            Verify(CheckStreetSupport(), "street relief and suspension support");
             async Task Slope(string name, Vector3 from, Vector3 to, float station)
             {
                 var direction = from.DirectionTo(to);
@@ -187,6 +160,39 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // Also called by the isolated real-time physics check.
+    public bool CheckStreetSupport()
+    {
+        // Compare both wheel paths and the walks with the physical surface on every link.
+        var space = GetWorld3D().DirectSpaceState;
+        float error = 0, low = 0, high = 0, steepest = 0;
+        int samples = 0;
+        foreach (var road in Streets.Roads)
+        {
+            var side = road.Dir.Cross(Vector3.Up);
+            foreach (float offset in new[] { -road.Width / 2 - .92f, -2f, 0, 2f, road.Width / 2 + .92f })
+            {
+                float last = 0;
+                for (int i = 0; i <= road.Length; i++)
+                {
+                    var point = road.A + road.Dir * i + side * offset;
+                    float level = _valley.Grade.Height(point);
+                    var hit = RoadGrade.Contact(space, PhysicsRayQueryParameters3D.Create(
+                        point + Vector3.Up * 30, point - Vector3.Up * 30, 2));
+                    if (hit.Count == 0) throw new InvalidOperationException($"Street gap at {point}");
+                    error = Math.Max(error, Math.Abs(hit["position"].AsVector3().Y - level));
+                    if (i > 0 && Math.Abs(offset) <= 2) steepest = Math.Max(steepest, Math.Abs(level - last));
+                    last = level;
+                    low = Math.Min(low, level);
+                    high = Math.Max(high, level);
+                    samples++;
+                }
+            }
+        }
+        GD.Print($"KTM streets samples={samples} levels={low:F2}..{high:F2} m max grade={100 * steepest:F2}% support error={error:F5} m");
+        return high - low > 8 && steepest < .121f && error < .002f;
     }
 
     // Render each actual skinned mesh in the same light. This catches import, rigging,

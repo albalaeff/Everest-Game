@@ -40,6 +40,34 @@ internal sealed class RoadGrade
         throw new InvalidOperationException($"Missing ground at {p}");
     }
 
+    // A ray exactly on a shared edge can round outside both triangles. Sample a
+    // sub-millimetre pair on either side. Require continuous support on BOTH sides,
+    // so a wheel cannot acquire traction past a drop or outside its spring travel.
+    internal static Godot.Collections.Dictionary Contact(PhysicsDirectSpaceState3D space,
+        PhysicsRayQueryParameters3D ray)
+    {
+        var hit = space.IntersectRay(ray);
+        if (hit.Count != 0) return hit;
+        var from = ray.From;
+        var to = ray.To;
+        var delta = new Vector3(.0006f, 0, .0004f);
+        ray.From = from - delta;
+        ray.To = to - delta;
+        var left = space.IntersectRay(ray);
+        ray.From = from + delta;
+        ray.To = to + delta;
+        var right = space.IntersectRay(ray);
+        ray.From = from;
+        ray.To = to;
+        if (left.Count == 0 || right.Count == 0) return hit;
+        var a = left["position"].AsVector3();
+        var b = right["position"].AsVector3();
+        if (Abs(a.Y - b.Y) > .001f) return hit;
+        left["position"] = (a + b) * .5f;
+        left["normal"] = (left["normal"].AsVector3() + right["normal"].AsVector3()).Normalized();
+        return left;
+    }
+
     // Fit a plane to the four contact patches. A diagonal route can have both pitch and roll.
     internal Transform3D AxlePose(Vector3 centre, Vector3 forward)
     {

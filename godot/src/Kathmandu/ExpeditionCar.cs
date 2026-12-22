@@ -104,7 +104,7 @@ public partial class ExpeditionCar : RigidBody3D
             var ray = _rays[i];
             ray.From = GlobalPosition + basis * mount;
             ray.To = ray.From - basis.Y * .88f;
-            var hit = space.IntersectRay(ray);
+            var hit = RoadGrade.Contact(space, ray);
             float angle = i < 2 ? Mathf.Atan2(2.78f * Mathf.Tan(_steer), 2.78f + mount.X * Mathf.Tan(_steer)) : 0;
             float travel = hit.Count == 0 ? .88f : ray.From.DistanceTo(hit["position"].AsVector3());
             _wheels[i].Position = mount + Vector3.Down * (travel - .38f);
