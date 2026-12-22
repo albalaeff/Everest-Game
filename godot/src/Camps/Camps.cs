@@ -69,6 +69,11 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
     /// <summary>How far the eyes are shut, 0 open to 1 napping or asleep in a tent.</summary>
     public double Shut => _watch.Shut;
 
+    // The sound follows the same tents, door movement and stove flame as the picture.
+    internal CampSite? Site => _own.Count == 0 ? null : _site;
+    internal double? Inside => _passing?.Inside;
+    internal bool Burning => _watch.Kit.Burning;
+
     /// <summary>How many triangles the camps draw, outside, and one tent's inside.</summary>
     public int Triangles { get; private set; }
 

@@ -56,9 +56,10 @@ internal sealed class RoadContacts
     }
 
     internal void Stop() => _audio.Stop();
+    internal void Listener(bool inside, bool cabin) => _audio.Listener(inside, cabin);
 
     // The terminal canopy extends past the hall. Its sheltered apron gets a dry contact.
-    private static bool Canopy(Vector3 p) => p.X is >= 656.4f and <= 689 && Math.Abs(p.Z - 150) <= 42.5f;
+    internal static bool Canopy(Vector3 p) => p.X is >= 656.4f and <= 689 && Math.Abs(p.Z - 150) <= 42.5f;
 
     // Same physical basin and fill curve as street_ground. Painted seams and
     // shader-only flecks of moisture have no displaced volume.
@@ -95,19 +96,19 @@ internal sealed class RoadContacts
         Burst(point, outwards * 1.28f - velocity.LimitLength(18) * .1f, wet, power, false);
         if (wet && power > .32f && _splashDelay <= 0 && point.DistanceSquaredTo(_viewer) < 11 * 11)
         {
-            _audio.Splash(point);
+            _audio.Splash(point, power);
             _splashDelay = .22f;
         }
     }
 
-    internal void Foot(Vector3 point, bool inside, float rain, bool player)
+    internal void Foot(Vector3 point, bool inside, float rain, bool player, float speed)
     {
         if (!player && point.DistanceSquaredTo(_viewer) > 10 * 10) return;
         if (inside || Canopy(point)) rain = 0;
         var surface = inside ? new RoadSurface(GroundKind.Concrete) : RoadSurface.At(point);
         float water = Water(surface, rain);
         bool splash = water > .1f;
-        _audio.Foot(point, surface.Kind, player, splash);
+        _audio.Foot(point, surface.Kind, inside, player, speed, splash ? water : 0);
         if (splash) Burst(point, Vector3.Zero, true, water, true);
         else if (rain < .13f && surface.Dust > .35f)
             Burst(point, Vector3.Zero, false, surface.Dust * (1 - rain / .13f), true);

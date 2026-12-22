@@ -12,6 +12,8 @@ internal sealed class ExpeditionWipers
     private readonly MeshInstance3D _left, _right;
     private readonly MeshInstance3D _front;
     private readonly ShaderMaterial _pane;
+    private readonly AudioStreamPlayer _out = new() { Name = "WipeOut", Stream = CityRecordings.Load("wipeOut") };
+    private readonly AudioStreamPlayer _back = new() { Name = "WipeReturn", Stream = CityRecordings.Load("wipeReturn") };
     private float _phase = -1, _delay = -1;
     private bool _inside;
 
@@ -36,6 +38,8 @@ internal sealed class ExpeditionWipers
         var mesh = arm.Done(.52f);
         _left = Pivot(-.030f, -1, "LeftWiper");
         _right = Pivot(.718f, 1, "RightWiper");
+        car.AddChild(_out);
+        car.AddChild(_back);
         Step(0, false, false, 0);
 
         MeshInstance3D Pivot(float x, int sign, string label)
@@ -65,6 +69,18 @@ internal sealed class ExpeditionWipers
         bool show = !inside || rain > 0;
         if (_front.Visible != show) _front.Visible = show;
         if (_phase == _drive.Phase && _delay == _drive.SincePark) return;
+        // The short rubber and linkage sounds peak at each reversal. Follow
+        // actual strokes, including the final return after the rain clears.
+        if (_phase < .25f && _drive.Phase >= .25f)
+        {
+            _out.VolumeDb = inside ? -22 : -30;
+            _out.Play();
+        }
+        if (_phase < .74f && _drive.Phase >= .74f)
+        {
+            _back.VolumeDb = inside ? -19 : -27;
+            _back.Play();
+        }
         _phase = _drive.Phase;
         _delay = _drive.SincePark;
         _left.Rotation = _right.Rotation = Vector3.Forward * _drive.Angle;

@@ -360,14 +360,14 @@ timestamps describe reporting. Use the original frame markers for elapsed time.
   scene, Godot 4.8's Mobile renderer resolves the depth buffer every frame for the rest of the game
   (about 0.5 ms on the laptop), so no 3D shader here reads it. The shake goes through the camera's offsets, the sound through
   `ClimbSound.Hazard` (`HazardsHeard`, today's in C#). `EVEREST_LOOK=hazards=0` leaves it all out.
-- **The sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404): today's recordings
-  (`sounds/`, credited in `sounds/CREDITS.md`) played as today's game plays them, your boots and
-  Pemba's on snow, ice, rock and rungs, your breath, the wind and the glacier, heard from where the
-  camera is. A mixer of its own, on a thread, mixes them as Chromium's Web Audio does, with the
-  same echo and limiter, into one `AudioStreamGenerator`; the tests check what's played against a
-  climb recorded from today's game. The steps are Godot's own (#442): today's takes and more boots
-  and snows picked by ear, and new front-point kicks, so `sounds/steps.mp3` and its takes differ
-  from today's game's.
+- **Mountain sound** (`src/Sound/ClimbSound.cs`, `src/Core/Sound/`, #404) uses the six field and
+  foley collections credited in [sounds/CREDITS.md](sounds/CREDITS.md). Your boots and Pemba's
+  draw from 114 takes of hard and soft snow, ice, gravel, ladder rungs and ice breaking under
+  the front points. The wind follows the changing sky and warns of gusts. Nearby tents flutter,
+  the walls muffle the wind inside and the stove burns while cooking or melting snow. Breathing
+  follows altitude, movement, fatigue and oxygen flow. A dedicated thread mixes these sounds with
+  the gear, glacier and hazards through an echo and limiter into one `AudioStreamGenerator`.
+  Tests compare the files, cut times and playback events with the reference climb.
 - **The sky** (`shaders/sky.gdshader`, `src/World/Daylight.cs`) has today's colours by the hour;
   the sun casts shadows; at night the headlamp lights the way. **By the weather** (#450):
   `Daylight` holds the scene's one weather, which the snow reads too, and turns it over 4 seconds.

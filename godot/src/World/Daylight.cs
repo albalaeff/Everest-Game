@@ -113,6 +113,8 @@ public sealed partial class Daylight : Node3D
     /// over (<see cref="ITurningSky"/>): steady once its share is 1.</summary>
     public SkyTurn Turn { get; private set; } = new(HazardWeather.Clear, HazardWeather.Clear, 1);
 
+    internal IcefallWind Wind => _wind;
+
     public void Build(LightTable table, Graphics graphics)
     {
         _table = table;

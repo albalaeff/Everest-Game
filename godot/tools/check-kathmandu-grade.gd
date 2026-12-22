@@ -18,6 +18,7 @@ var charm: MeshInstance3D
 var feet: CharacterBody3D
 var failures := 0
 var seam_pairs := 0
+var sound := preload("res://tools/check-city-audio.gd").new()
 
 func _initialize():
     var home := OS.get_environment("XDG_DATA_HOME")
@@ -267,9 +268,11 @@ func walk():
     var gap := 0.0
     var previous := feet.position
     collect_traffic()
+    sound.begin()
     key(KEY_W, true)
     for i in 300:
         await physics_frame
+        sound.sample_steps()
         if i < 120:
             sample_traffic(i)
         var p := feet.position
@@ -281,6 +284,7 @@ func walk():
         if start.x - p.x >= 8:
             break
     key(KEY_W, false)
+    sound.finish("walk")
     report_traffic()
     var distance := start.x - feet.position.x
     var change := floor_at(feet.position) - floor_at(start)
@@ -417,6 +421,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
         drift = maxf(drift, parked.distance_to(car.position))
     if drift > 0.02 or absf(car.position.y - floor_at(car.position) - 0.67) > 0.015:
         fail("Parked car drift or ride height", car.position)
+    sound.begin()
+    var steps_before := sound.steps
     key(KEY_E, true)
     await physics_frame
     key(KEY_E, false)
@@ -424,6 +430,9 @@ func drive(a: Vector3, b: Vector3, wet := false):
         fail("Could not board on incline", feet.position)
         return
     check_beams(false)
+    if a == BRIDGE:
+        key(KEY_C, true)
+        key(KEY_C, false)
     key(KEY_L, true)
     key(KEY_L, false)
     key(KEY_W, true)
@@ -431,12 +440,19 @@ func drive(a: Vector3, b: Vector3, wet := false):
     var speed := 0.0
     var blade := car.get_node("RightWiper").get_child(0) as MeshInstance3D
     var sweep := 0.0
+    var outward := car.get_node("WipeOut") as AudioStreamPlayer
+    var returning := car.get_node("WipeReturn") as AudioStreamPlayer
+    var heard_out := false
+    var heard_return := false
     var idle := -charm.basis.y.z
     var pull := 0.0
     var brake := 0.0
     for i in 200:
         await physics_frame
+        sound.sample_steps()
         wheels()
+        heard_out = heard_out or outward.playing
+        heard_return = heard_return or returning.playing
         sweep = maxf(sweep, -blade.rotation.z)
         pull = maxf(pull, -charm.basis.y.z - idle)
         run = (car.position - parked).dot(along)
@@ -444,6 +460,15 @@ func drive(a: Vector3, b: Vector3, wet := false):
         if run >= 9:
             break
     key(KEY_W, false)
+    var engine := current_scene.get_node("Car_motor3" if a == BRIDGE else "Car_cab3") as AudioStreamPlayer
+    var tyres := current_scene.get_node("Car_rolling") as AudioStreamPlayer
+    if engine.volume_linear < .02 or tyres.volume_linear < .01 or sound.steps != steps_before:
+        fail("Missing drive audio or footsteps while driving", car.position)
+    if wet and current_scene.get_node("Car_wetRoad").volume_linear < .01:
+        fail("Missing wet road audio", car.position)
+    if a == BRIDGE:
+        key(KEY_C, true)
+        key(KEY_C, false)
     check_beams(true)
     var change := floor_at(car.position) - floor_at(parked)
     key(KEY_S, true)
@@ -456,6 +481,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
     key(KEY_S, false)
     last_brake = Vector2(speed, (car.position - parked).dot(along) - run)
     print("KTM wiper maximum radians=", sweep, " heavy rain=", wet)
+    if heard_out != wet or heard_return != wet:
+        fail("Wiper recordings did not follow the sweep", car.position)
     if (wet and sweep < 1.4) or (not wet and sweep > 0.11):
         fail("Unexpected wiper travel", car.position)
     print("KTM mirror charm drive=", pull, " brake=", brake)
@@ -470,6 +497,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     key(KEY_E, false)
     for i in 30:
         await physics_frame
+    sound.finish("monsoon" if wet else ("chase" if a == BRIDGE else "cabin"))
     check_beams(false)
     if (feet.collision_layer != 32 or not feet.is_on_floor() or absf(feet.position.y - floor_at(feet.position)) > 0.03
             or feet.position.distance_to(car.position) > 3):
@@ -528,6 +556,8 @@ func shop_walk(index: int, expected_receipt: String):
     if camera.global_basis.z.dot(room.global_basis.z) < 0.995:
         fail("Could not face shop", feet.position)
         return
+    if index == 0:
+        sound.begin()
     if not await shop_leg(room, KEY_W, -4.7):
         return
     var counter := room.to_local(feet.position)
@@ -560,6 +590,8 @@ func shop_walk(index: int, expected_receipt: String):
     if paused or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
         fail("Checkout did not save or close", feet.position)
         return
+    if not (room.get_node("Till") as AudioStreamPlayer).playing:
+        fail("Missing cash drawer after purchase", feet.position)
     if await shop_leg(room, KEY_S, 0.30):
         key(KEY_E, true)
         key(KEY_E, false)
@@ -567,6 +599,8 @@ func shop_walk(index: int, expected_receipt: String):
             fail("Checkout still active outside", feet.position)
             return
         print("KTM shop ", index, " counter=", counter, " exit=", room.to_local(feet.position), " saved=", expected_receipt)
+        if index == 0:
+            sound.finish("shop")
 
 func shop_leg(room: Node3D, code: Key, target: float) -> bool:
     key(code, true)
@@ -684,6 +718,7 @@ func check():
     check_storefronts()
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
+    sound.start(current_scene)
     await walk()
     await valley()
     await drive(GATE, BRIDGE)
@@ -711,8 +746,23 @@ func check():
         if not charm.basis.is_equal_approx(Basis.IDENTITY):
             fail("Mirror charm failed to reset on recovery", car.position)
     if not failures:
+        # A player can inspect the bag with world audio paused. The zipper
+        # should still play in both directions, including after resuming.
+        var zip := current_scene.get_node("BagZip") as AudioStreamPlayer
+        sound.begin()
+        for action in ["bagOpen", "bagClose"]:
+            key(KEY_I, true)
+            key(KEY_I, false)
+            await process_frame
+            if paused != (action == "bagOpen") or not zip.playing or not zip.stream.resource_path.ends_with(action + ".ogg"):
+                fail("Missing bag sound " + action, feet.position)
+            await create_timer(.8, true).timeout
+        sound.finish("bag")
+    if not failures:
         await drive_repair()
+    sound.stop()
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
+    failures += preload("res://tools/check-mountain-audio.gd").check_bank()
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
 

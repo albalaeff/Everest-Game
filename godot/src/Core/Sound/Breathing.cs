@@ -1,16 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Everest.Simulation;
 
 namespace Everest.Core.Sound;
 
-/// <summary>How tired a climber is, as today's body has it: fresh to exhausted.</summary>
-public enum Tiredness
-{
-    Fresh,
-    Tired,
-    ProfoundlyTired,
-    Exhausted,
-}
+/// <summary>The live climber's exertion and oxygen regulator, read by the audio system.</summary>
+public readonly record struct BreathState(double Altitude, Tiredness Tiredness, bool Moving, bool Masked, bool Dead);
 
 /// <summary>
 /// The player's breath as it's heard (#371, #404), as today's game paces it
