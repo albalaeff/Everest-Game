@@ -11,7 +11,7 @@ All sounds are edited recordings. The names below refer to the Ogg Vorbis files 
 | cab0, motor0 | [Idle](https://freesound.org/people/GiocoSound/sounds/401550/) | [Idle](https://freesound.org/people/GiocoSound/sounds/401552/) | 0.075–3.05 |
 | cab1, motor1 | [Low](https://freesound.org/people/GiocoSound/sounds/401548/) | [Low](https://freesound.org/people/GiocoSound/sounds/401556/) | 0.075–2.04 |
 | cab2, motor2 | [Medium](https://freesound.org/people/GiocoSound/sounds/401547/) | [Medium](https://freesound.org/people/GiocoSound/sounds/401555/) | 0.075–2.72 |
-| cab3, motor3 | [High](https://freesound.org/people/GiocoSound/sounds/401549/) | [High](https://freesound.org/people/GiocoSound/sounds/401551/) | 0.075–1.97 |
+| cab3, motor3 | [High](https://freesound.org/people/GiocoSound/sounds/401549/) | [High](https://freesound.org/people/GiocoSound/sounds/401551/) | 0.075–1.97, reduced 2.57 kHz whistle and softened treble |
 | starter | [Start](https://freesound.org/people/GiocoSound/sounds/401554/) | | 0.06–1.51 |
 | stop | | [Stop](https://freesound.org/people/GiocoSound/sounds/401557/) | 0.55–2.00 |
 

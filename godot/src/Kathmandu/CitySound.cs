@@ -62,9 +62,9 @@ internal sealed class CitySound
     }
 
     internal void Update(float dt, ExpeditionCar car, bool cabin, bool inside, Vector3 player,
-        CityDay day, RoadContacts contacts)
+        CityDay day, StreetLife life)
     {
-        contacts.Listener(inside, cabin);
+        life.ListenFrom(inside, cabin);
         _traffic.VolumeDb = inside ? -28 : cabin ? -23 : -15;
         _ambience.Update(dt, inside, cabin, day, player);
         _vehicle.Update(dt, car, cabin, day.Rain);

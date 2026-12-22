@@ -440,6 +440,10 @@ func drive(a: Vector3, b: Vector3, wet := false):
     var speed := 0.0
     var blade := car.get_node("RightWiper").get_child(0) as MeshInstance3D
     var sweep := 0.0
+    var outward := car.get_node("WipeOut") as AudioStreamPlayer
+    var returning := car.get_node("WipeReturn") as AudioStreamPlayer
+    var heard_out := false
+    var heard_return := false
     var idle := -charm.basis.y.z
     var pull := 0.0
     var brake := 0.0
@@ -447,6 +451,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
         await physics_frame
         sound.sample_steps()
         wheels()
+        heard_out = heard_out or outward.playing
+        heard_return = heard_return or returning.playing
         sweep = maxf(sweep, -blade.rotation.z)
         pull = maxf(pull, -charm.basis.y.z - idle)
         run = (car.position - parked).dot(along)
@@ -475,6 +481,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
     key(KEY_S, false)
     last_brake = Vector2(speed, (car.position - parked).dot(along) - run)
     print("KTM wiper maximum radians=", sweep, " heavy rain=", wet)
+    if heard_out != wet or heard_return != wet:
+        fail("Wiper recordings did not follow the sweep", car.position)
     if (wet and sweep < 1.4) or (not wet and sweep > 0.11):
         fail("Unexpected wiper travel", car.position)
     print("KTM mirror charm drive=", pull, " brake=", brake)
@@ -548,6 +556,8 @@ func shop_walk(index: int, expected_receipt: String):
     if camera.global_basis.z.dot(room.global_basis.z) < 0.995:
         fail("Could not face shop", feet.position)
         return
+    if index == 0:
+        sound.begin()
     if not await shop_leg(room, KEY_W, -4.7):
         return
     var counter := room.to_local(feet.position)
@@ -580,6 +590,8 @@ func shop_walk(index: int, expected_receipt: String):
     if paused or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
         fail("Checkout did not save or close", feet.position)
         return
+    if not (room.get_node("Till") as AudioStreamPlayer).playing:
+        fail("Missing cash drawer after purchase", feet.position)
     if await shop_leg(room, KEY_S, 0.30):
         key(KEY_E, true)
         key(KEY_E, false)
@@ -587,6 +599,8 @@ func shop_walk(index: int, expected_receipt: String):
             fail("Checkout still active outside", feet.position)
             return
         print("KTM shop ", index, " counter=", counter, " exit=", room.to_local(feet.position), " saved=", expected_receipt)
+        if index == 0:
+            sound.finish("shop")
 
 func shop_leg(room: Node3D, code: Key, target: float) -> bool:
     key(code, true)
@@ -731,6 +745,19 @@ func check():
         car.call("Recover")
         if not charm.basis.is_equal_approx(Basis.IDENTITY):
             fail("Mirror charm failed to reset on recovery", car.position)
+    if not failures:
+        # A player can inspect the bag with world audio paused. The zipper
+        # should still play in both directions, including after resuming.
+        var zip := current_scene.get_node("BagZip") as AudioStreamPlayer
+        sound.begin()
+        for action in ["bagOpen", "bagClose"]:
+            key(KEY_I, true)
+            key(KEY_I, false)
+            await process_frame
+            if paused != (action == "bagOpen") or not zip.playing or not zip.stream.resource_path.ends_with(action + ".ogg"):
+                fail("Missing bag sound " + action, feet.position)
+            await create_timer(.8, true).timeout
+        sound.finish("bag")
     if not failures:
         await drive_repair()
     sound.stop()

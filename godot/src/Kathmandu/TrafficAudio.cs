@@ -101,7 +101,7 @@ internal sealed class TrafficAudio
             // Only play a pad chirp on a firm stop. Keep the motor's phase underneath.
             if (pass.Braking && _speed >= 3.2f && pass.Speed < 3.2f && _speed - pass.Speed > 5 * dt)
             {
-                _brake.VolumeDb = -21 - attenuationDb;
+                _brake.VolumeDb = -27 - attenuationDb;
                 _brake.Play();
             }
             if (Source == null)

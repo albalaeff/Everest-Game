@@ -14,8 +14,8 @@ var required: Array[Node] = []
 var elapsed := 0.0
 var active := false
 var scanned := false
-var paper := AudioStreamPlayer.new()
-var reader := AudioStreamPlayer.new()
+var paper: AudioStreamPlayer
+var reader: AudioStreamPlayer
 
 func _ready() -> void:
 	set_process(false)
@@ -25,6 +25,8 @@ func _ready() -> void:
 		call_deferred("emit_signal","finished",false)
 		return
 	actors.clerk.choose_inspection(get_meta("passport_visit",0))
+	paper = AudioStreamPlayer.new()
+	reader = AudioStreamPlayer.new()
 	paper.volume_db = -11
 	reader.stream = preload("res://sounds/city/reader.ogg")
 	reader.volume_db = -15

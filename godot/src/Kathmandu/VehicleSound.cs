@@ -126,14 +126,14 @@ internal sealed class VehicleSound
         for (int i = 0; i < _cabin.Length; i++)
         {
             var (pitch, gain) = EngineBands.At(i, _rpm);
-            Fade(_cabin[i], level * gain * MathF.Sqrt(_view), pitch, response);
+            Fade(_cabin[i], .83f * level * gain * MathF.Sqrt(_view), pitch, response);
             Fade(_outside[i], level * gain * MathF.Sqrt(1 - _view), pitch, response);
         }
 
         float roll = _driving ? car.GroundedShare * Math.Min(1, speed / 17) : 0;
         float roadPitch = .81f + Math.Min(.5f, speed * .021f);
         float wet = RoadContacts.Canopy(car.Position) ? 0 : rain;
-        Fade(_road, roll * (.21f - .08f * car.LooseShare), roadPitch, response);
+        Fade(_road, roll * (.21f - .08f * car.LooseShare) * (1 - .25f * _view), roadPitch, response);
         Fade(_rough, .24f * roll * car.LooseShare, roadPitch, response);
         Fade(_water, roll * .23f * wet * (1 - .5f * _view), roadPitch, response);
         Fade(_window, _driving ? .20f * wet * _view : 0, 1, response);
@@ -143,7 +143,8 @@ internal sealed class VehicleSound
             _brakeArmed = false;
             if (car.Braking && car.GroundedShare > 0 && car.LooseShare < .5f)
             {
-                _brake.VolumeDb = -17 - 5 * _view;
+                _brake.VolumeDb = -23 - 8 * _view;
+                _brake.PitchScale = .85f + .07f * rain;
                 _brake.Play();
             }
         }

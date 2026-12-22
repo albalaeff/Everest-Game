@@ -307,7 +307,15 @@ internal sealed partial class StreetLife
         m.Motion.Step(m.Body.Transform, m.Speed, dt, m.Body.Visible, _grade);
     }
 
-    public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false, bool inside = false)
+    private float _trafficAttenuationDb;
+
+    internal void ListenFrom(bool inside, bool cabin)
+    {
+        Contacts.Listener(inside, cabin);
+        _trafficAttenuationDb = inside ? 13 : cabin ? 9 : 0;
+    }
+
+    public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false)
     {
         _time += dt;
         _day.Advance(dt);
@@ -357,6 +365,6 @@ internal sealed partial class StreetLife
             _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }
         _fleet.FlushProxies();
-        _trafficAudio.End(dt, inside ? 13 : cockpit ? 9 : 0);
+        _trafficAudio.End(dt, _trafficAttenuationDb);
     }
 }
