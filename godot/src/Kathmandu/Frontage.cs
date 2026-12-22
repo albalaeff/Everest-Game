@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
@@ -7,6 +8,8 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class Valley
 {
+    internal readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> Fronts = [];
+
     // Dressing has its own seed so a change to the stock never moves a whole street.
     private readonly Random _detail = new(492);
     private readonly string[] _blades = ["TEA", "INN", "CAFÉ", "मोमो", "खाजा", "चिया", "ART", "MAPS", "होटल", "SPA", "WOOL", "BAGS"];
@@ -23,6 +26,7 @@ internal sealed partial class Valley
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
+        Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
         bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
         if (!market)
         {
