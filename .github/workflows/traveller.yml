@@ -23,7 +23,7 @@ jobs:
   traveller:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 18
+    timeout-minutes: 23
     defaults:
       run:
         shell: pwsh
@@ -67,7 +67,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Walk, drive, reverse steering and step out
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\traveller").FullName
           $env:EVEREST_KTM_BODY = '1'
@@ -98,9 +98,9 @@ jobs:
                   raise ValueError(f'Unexpected dimensions or empty frame: {name}')
               return image
 
-          for name in ('standing', 'cockpit', 'lap', 'chase', 'return', 'exit'):
+          for name in ('standing', 'cockpit', 'lap', 'driver-left', 'driver-right', 'chase', 'return', 'exit'):
               frame(name)
-          for clip, count in [('walk', 24), ('steer', 35)]:
+          for clip, count in [('walk', 24), ('sidestep', 15), ('reverse', 15), ('run', 22), ('steer', 35)]:
               images = [frame(f'{clip}-{i:02}') for i in range(count)]
               images[0].save(root / f'{clip}.gif', save_all=True, append_images=images[1:], duration=50, loop=0)
           '@ | python -

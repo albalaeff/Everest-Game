@@ -19,7 +19,7 @@ internal sealed class Traveller
     private readonly Limb[] _sides;
     private Transform3D _space;
     private Vector3 _direction;
-    private float _phase, _blend, _heading;
+    private float _phase, _blend, _heading, _run;
     private bool _walking;
 
     internal bool Visible => _root.Visible;
@@ -101,16 +101,38 @@ internal sealed class Traveller
         Orient(lower, Frame((dir * d - elbow).Normalized()));
     }
 
-    internal float Step(Vector3 travel, float dt)
+    internal float Step(CharacterBody3D feet, Vector3 travel, float dt)
     {
         float speed = travel.Length() / dt;
-        float run = Mathf.SmoothStep(2.6f, 5.55f, speed);
-        float advance = travel.Length() * Mathf.Tau / Mathf.Lerp(1.55f, 2.45f, run);
+        _run = Mathf.MoveToward(_run, Mathf.SmoothStep(2.6f, 5.55f, speed), dt * 6);
+        float advance = travel.Length() * Mathf.Tau / Mathf.Lerp(1.55f, 2.45f, _run);
         _phase = (_phase + advance) % Mathf.Tau;
         _blend = Mathf.MoveToward(_blend, Mathf.SmoothStep(.03f, 1.65f, speed), dt * 7);
         if (speed > .03f)
+        {
             _direction = _blend < .15f ? travel.Normalized() : _direction.Lerp(travel.Normalized(), 1 - Mathf.Exp(-24 * dt));
+            // The toe and swinging hand reach beyond the capsule. Shorten the
+            // stride before the player stops against a wall or a counter.
+            if (_blend > 0) _blend = Mathf.Min(_blend, Clearance(feet, travel.Normalized()));
+        }
         return advance;
+    }
+
+    private static float Clearance(CharacterBody3D feet, Vector3 direction)
+    {
+        var space = feet.GetWorld3D().DirectSpaceState;
+        using var ray = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Zero, feet.CollisionMask);
+        float room = .64f;
+        for (int i = 0; i < 4; i++)
+        {
+            ray.From = feet.Position + Vector3.Up * (i < 2 ? .16f : .89f)
+                + direction.Cross(Vector3.Up) * (i % 2 == 0 ? -.14f : .14f);
+            ray.To = ray.From + direction * room;
+            using var hit = space.IntersectRay(ray);
+            if (hit.Count != 0) room = ray.From.DistanceTo(hit["position"].AsVector3());
+            if (room <= .31f) return 0;
+        }
+        return Mathf.SmoothStep(.31f, .64f, room);
     }
 
     internal void Walk(CharacterBody3D feet, float yaw, float dt)
@@ -142,12 +164,26 @@ internal sealed class Traveller
             // Redirect the sampled stride for reverse travel and sidesteps. Keep
             // the feet on their own side of the midline during a lateral pass.
             float stride = -target.Z;
-            target.X += travel.X * stride * .65f;
+            // The source walk plants halfway through each leg's cycle. Running
+            // uses a shorter support interval and a higher, longer return swing.
+            float cycle = Mathf.Wrap(_phase / Mathf.Tau + (limb.Side > 0 ? .5f : 0), 0f, 1f) - .5f;
+            float swing = Mathf.SmoothStep(.135f, .32f, Mathf.Abs(cycle));
+            float running = -Mathf.Clamp(cycle * 2.45f, -.34f, .34f)
+                * (1 - Mathf.SmoothStep(.25f, .5f, Mathf.Abs(cycle)));
+            stride = Mathf.Lerp(stride, running, _run);
+            target.X += travel.X * stride * .65f * weight;
             target.X = limb.Side * Mathf.Max(.065f, limb.Side * target.X);
             target.Z = Mathf.Lerp(target.Z, travel.Z * stride, weight);
             if (feet.IsOnFloor())
             {
                 var up = _root.Basis.Transposed() * feet.GetFloorNormal();
+                // Support the lowest of the heel, ball and toe of this shoe.
+                // The clip has up to 19 mm of baked-in toe penetration on release.
+                var axis = foot.Basis;
+                float sole = Mathf.Max(-.102f * axis.X.Y + .072f * axis.Y.Y,
+                    Mathf.Max(-.103f * axis.X.Y - .12f * axis.Y.Y, -.097f * axis.X.Y - .206f * axis.Y.Y));
+                float lift = Mathf.Max(0, target.Y - sole - .008f);
+                target.Y = sole + Mathf.Lerp(lift, .115f * swing, _run * weight);
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
                 foot.Basis = new Basis(new Quaternion(Vector3.Up, up)) * foot.Basis;
             }
@@ -159,14 +195,14 @@ internal sealed class Traveller
     internal void Hide()
     {
         _walking = _root.Visible = false;
-        _blend = 0;
+        _run = _blend = 0;
     }
 
     internal void Drive(ExpeditionCar car)
     {
         _walking = false;
         _root.Visible = true;
-        _blend = 0;
+        _run = _blend = 0;
         _root.Transform = car.Transform;
         for (int i = 0; i < _standing.Length; i++) _rig.SetBonePose(i, _standing[i]);
         const float scale = .9f;
@@ -195,13 +231,13 @@ internal sealed class Traveller
         var palm = new Basis(-wheel.Basis.Z, -radial, wheel.Basis.Z.Cross(radial));
         // Centre of the 46 mm leather section in the closed hand, measured from
         // the wrist. Solve for the wrist, then curl the two links of each digit.
-        var socket = new Vector3(.078f, .04f, 0);
+        var socket = new Vector3(.066f, .042f, 0);
         Reach(limb.Arm, limb.Elbow, limb.Wrist, centre - palm * socket, new Vector3(side * .57f, -1, .2f));
         Orient(limb.Wrist, palm);
         for (int i = 0; i < limb.Fingers.Length; i++)
         {
             int finger = limb.Fingers[i];
-            float curl = i < 2 ? .26f : i % 2 == 0 ? .66f : 1.02f;
+            float curl = i < 2 ? .59f : i % 2 == 0 ? .40f : 1.03f;
             Orient(finger, new Basis(palm.Z, curl) * Pose(finger).Basis);
         }
         GripError = Mathf.Max(GripError, (Pose(limb.Wrist) * socket).DistanceTo(centre));

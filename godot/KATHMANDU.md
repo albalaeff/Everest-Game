@@ -26,6 +26,10 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 | Toggle heavy monsoon rain and cloud | F7 |
 | Advance the city clock by three hours | F8 |
 
+## Looking down
+
+Move the mouse down while standing or walking to see your clothes, hands and shoes. In the gold 4×4, the driver sits on the right. Look down past the wheel to see your lap, or press **C** to switch to the chase camera. Both hands follow the wheel as you steer. The wheel in the cabin has a shorter visible turn so you can keep both hands on the rim at parking speeds.
+
 ## Seeing the valley
 
 Start at 07:30 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks below the bridge, pigeons over the roofs and kites circling above the city. To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The sky and street routines share a clock, with a full day in two hours of active play. Brief local showers veil the peaks. The monsoon takes seven seconds to build and hides them completely. Weather and time changes last for this visit only.

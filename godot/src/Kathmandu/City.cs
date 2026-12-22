@@ -36,7 +36,6 @@ public partial class City : Node3D
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
     private Traveller _traveller = null!;
-    private Vector3 _checkMove;
     private Valley _valley = null!;
     private StreetLife _life = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
@@ -262,7 +261,7 @@ public partial class City : Node3D
         {
             if (Driving) _orbit = Mathf.Clamp(_orbit - motion.Relative.X * .003f, _driverView ? -1.42f : -Mathf.Pi, _driverView ? 1.42f : Mathf.Pi);
             else _yaw -= motion.Relative.X * .0026f;
-            float down = !Driving ? -1.35f : _driverView ? -1.32f : -.36f;
+            float down = !Driving ? -1.47f : _driverView ? -1.32f : -.36f;
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * .0023f, down, Driving ? .2f : 1.35f);
         }
         if (input is not InputEventKey { Pressed: true, Echo: false } k) return;
@@ -305,8 +304,7 @@ public partial class City : Node3D
         {
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
             _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
-            var input = _checking ? _checkMove : P(Axis(Key.D, Key.A), Axis(Key.S, Key.W));
-            var move = input.Normalized().Rotated(Vector3.Up, _yaw);
+            var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
             var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
             velocity.Y = -2;
@@ -314,7 +312,7 @@ public partial class City : Node3D
             var last = _feet.Position;
             _feet.MoveAndSlide();
             var travel = (_feet.Position - last) with { Y = 0 };
-            _step += _traveller.Step(travel, dt);
+            _step += _traveller.Step(_feet, travel, dt);
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
@@ -347,13 +345,17 @@ public partial class City : Node3D
             if (_driverView)
             {
                 _traveller.Drive(Vehicle);
-                float lean = Mathf.SmoothStep(0, 1, Mathf.Max(-_pitch, Mathf.Abs(_orbit)));
+                // Keep the lens ahead of the collar even at level pitch. A wider
+                // field includes the mirrors and both wrists from this eye point.
+                float lean = Mathf.SmoothStep(0, 1, -_pitch);
+                _camera.Fov = 82;
                 _camera.GlobalTransform = Vehicle.GlobalTransform * new Transform3D(
-                    Basis.FromEuler(new(_pitch - .19f, _orbit, 0)), new(.395f, .824f, .064f - .245f * lean));
+                    Basis.FromEuler(new(_pitch - .29f + .12f * lean, _orbit, 0)), new(.395f, .816f, -.115f - .071f * lean));
             }
             else
             {
                 _traveller.Hide();
+                _camera.Fov = 71;
                 var focus = Vehicle.Position + Vector3.Up * 1.13f;
                 var offset = new Vector3(0, 1.71f - 6 * _pitch, 6.41f + Math.Min(1.45f, Math.Abs(Vehicle.Speed) * .065f)).Rotated(Vector3.Up, _yaw + _orbit);
                 _camera.Position = ChasePosition(focus, offset);
@@ -363,7 +365,8 @@ public partial class City : Node3D
         else
         {
             _traveller.Walk(_feet, _yaw, dt);
-            float lean = .21f * Mathf.SmoothStep(.25f, 1.3f, -_pitch);
+            _camera.Fov = 71;
+            float lean = .237f * Mathf.SmoothStep(.25f, 1.4f, -_pitch);
             _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step))
                 + Vector3.Forward.Rotated(Vector3.Up, _yaw) * lean;
             _camera.Rotation = new(_pitch, _yaw, 0);

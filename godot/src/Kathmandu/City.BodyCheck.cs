@@ -35,13 +35,39 @@ public partial class City
         await Shot("standing");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot looking down");
         var start = _feet.Position;
-        for (int i = 0; i < 24; i++)
+        static void Press(Key code, bool down)
         {
-            _checkMove = i < 17 ? Vector3.Forward : Vector3.Zero;
-            await Shot($"walk-{i:D2}");
+            using var key = new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down };
+            Input.ParseInputEvent(key);
+            Input.FlushBufferedEvents();
         }
+        async Task Move(string name, Key key, int held, int total, bool run = false)
+        {
+            Press(key, true);
+            if (run) Press(Key.Shift, true);
+            try
+            {
+                for (int i = 0; i < held; i++) await Shot($"{name}-{i:D2}");
+            }
+            finally
+            {
+                Press(key, false);
+                if (run) Press(Key.Shift, false);
+            }
+            for (int i = held; i < total; i++) await Shot($"{name}-{i:D2}");
+        }
+        await Move("walk", Key.W, 17, 24);
         verify(start.X - _feet.Position.X > 1 && _feet.IsOnFloor() && Math.Abs(_feet.Velocity.X) < .02f,
             "walk and settle in arrivals");
+        start = _feet.Position;
+        await Move("sidestep", Key.D, 9, 15);
+        verify(start.Z - _feet.Position.Z > .4f && _feet.IsOnFloor(), "sidestep and settle");
+        start = _feet.Position;
+        await Move("reverse", Key.S, 9, 15);
+        verify(_feet.Position.X - start.X > .4f && _feet.IsOnFloor(), "walk backwards and settle");
+        start = _feet.Position;
+        await Move("run", Key.W, 13, 22, run: true);
+        verify(start.X - _feet.Position.X > 2 && _feet.IsOnFloor(), "run and stop");
 
         // The full city check covers both passport exchanges. This visit never saves.
         Trip.Clear();
@@ -55,6 +81,12 @@ public partial class City
         Handle(down);
         await Shot("lap");
         verify(_pitch < -1.2f, "look down in the driver seat");
+        _pitch = -.31f;
+        _orbit = -1.42f;
+        await Shot("driver-right");
+        _orbit = 1.42f;
+        await Shot("driver-left");
+        _orbit = 0;
 
         // At parking speed allow time to reach each steering stop, then let go.
         _pitch = -.46f;
