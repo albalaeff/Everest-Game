@@ -10,7 +10,7 @@ namespace Everest.Kathmandu;
 
 public partial class City : Node3D
 {
-    internal enum Page { Play, Map, Checkout, Passport, Pause, Bag }
+    internal enum Page { Play, Map, Checkout, Passport, Pause, Bag, Journal }
     internal Page Panel;
     internal int Selection;
     internal int Target;
@@ -63,6 +63,7 @@ public partial class City : Node3D
         RenderingServer.DirectionalShadowAtlasSetSize(g.ShadowSize, true);
         Trip = Arrival.Load(SaveFolder);
         _valley = new(this, g);
+        ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
@@ -167,6 +168,7 @@ public partial class City : Node3D
                     }
                     return;
                 }
+                if (Selection == 3 && CanVisitSquare) VisitSquare();
                 if (Selection == 2)
                 {
                     if (Driving) Vehicle.Recover();
@@ -277,6 +279,7 @@ public partial class City : Node3D
             _pitch = 0;
             _nav = 0;
         }
+        else if (OldTownAction(true) != "") return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
 
@@ -296,6 +299,11 @@ public partial class City : Node3D
         if (key == Key.M && Trip.Cleared && Panel is Page.Play or Page.Map)
         {
             Open(Panel == Page.Map ? Page.Play : Page.Map);
+            return;
+        }
+        if (key == Key.J && !Driving && !Loading && Panel is Page.Play or Page.Journal)
+        {
+            Open(Panel == Page.Journal ? Page.Play : Page.Journal);
             return;
         }
         if (key == Key.I && Panel is Page.Play or Page.Bag) { Open(Panel == Page.Bag ? Page.Play : Page.Bag); return; }
@@ -364,6 +372,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && AtTrunk) Prompt = "E   Open trunk";
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
+        if (!Driving && Prompt == "") Prompt = OldTownAction(false);
         if (!Driving && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)

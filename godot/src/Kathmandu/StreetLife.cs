@@ -177,7 +177,7 @@ internal sealed partial class StreetLife
             _people[^1].Body.Position = pos;
             _people[^1].Room = room;
         }
-        // Add the pickup parties last so no existing identity or traffic seed shifts.
+        // Add the pickup parties and authored market visits after seeded traffic.
         PickupParties();
         MarketPeople();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");

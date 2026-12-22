@@ -1,4 +1,3 @@
-using System;
 using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -10,6 +9,7 @@ internal sealed partial class StreetLife
     internal static readonly Vector3 CourtResident =
         StreetDetail.Centre + StreetDetail.Axis * 2.8f - StreetDetail.Across * 1.65f;
     private Walker _resident = null!, _courier = null!, _sweeper = null!;
+    private Walker _passing = null!, _flowerSeller = null!, _clothSeller = null!;
     private Barrow _barrow = null!;
     private MeshInstance3D _broom = null!;
     private float _sweepTime;
@@ -21,7 +21,7 @@ internal sealed partial class StreetLife
     // either side of the bend. The handcart has its own strip below the kerb.
     private void MarketPeople()
     {
-        Vector3 At(float station, float across) => Ason + MarketWay * station + MarketSide * across;
+        Vector3 At(float station, float across) => Valley.Market(station, across);
         Walker Stop(Vector3 at, Vector3 facing, string name)
         {
             var p = Person(at, at, Heading(facing), NextStyle(at), Trade.Neighbour);
@@ -51,8 +51,27 @@ internal sealed partial class StreetLife
         Browse(21.3f, 14.2f, "the flower seller");
         Browse(32.4f, 42.8f, "the lengths of cloth");
         Browse(24.2f, 26.9f, "the carved bay");
+        _flowerSeller = Stop(At(12.86f, -4.43f), MarketWay, "the flower baskets");
+        _clothSeller = Stop(At(44.06f, -4.43f), -MarketWay, "the cloth stalls");
         _sweeper = Stop(At(45.2f, -4.42f), MarketWay, "the cloth stalls");
         _broom = MarketPose.Broom(_sweeper.Body);
+        // Keep a through route in both directions. The innermost walker steps
+        // out to pass Hari, then eases back to the edge of the lane.
+        Walker Through(float from, float to, float offset)
+        {
+            var a = At(from, offset);
+            var b = At(to, offset);
+            var p = Person(a, b, Heading(a.DirectionTo(b)), NextStyle(a), Trade.Runner);
+            p.Body.Position = Ground(a);
+            p.Place = "the market junction";
+            return p;
+        }
+        _passing = Through(51, 63, 2.34f);
+        Through(47, 10, 2.32f);
+        Through(10, 36, -2.29f);
+        Through(60, 39, -2.24f);
+        Through(12, 18, 3.92f);
+        Through(19, 10, -3.27f);
 
         // Both neighbours stand on the lower brick floor, clear of the steps,
         // projecting screens and the ramp at the opposite end of the courtyard.
@@ -60,9 +79,18 @@ internal sealed partial class StreetLife
         Stop(CourtResident - MarketWay * 1.38f - MarketSide * .32f, MarketWay, "the courtyard");
     }
 
+    private Vector3 PassCart(Vector3 here, Vector3 target)
+    {
+        float distance = Mathf.Abs((_courier.Body.Position - here).Dot(MarketWay));
+        float clear = _courier.Body.Visible ? 1 - Mathf.SmoothStep(2, 4.3f, distance) : 0;
+        float cross = (target - here).Dot(MarketSide) - .81f * clear;
+        float along = (target - here).Dot(MarketWay);
+        return MarketWay * Mathf.Clamp(along, -1.6f, 1.6f) + MarketSide * cross;
+    }
+
     internal bool GreetResident(Vector3 viewer, float yaw)
     {
-        var offset = _resident.Body.Position - viewer;
+        var offset = (_resident.Body.Position - viewer) with { Y = 0 };
         if (!_resident.Body.Visible || offset.LengthSquared() > 2.7f * 2.7f ||
             offset.Normalized().Dot(Vector3.Forward.Rotated(Vector3.Up, yaw)) < .72f ||
             !Clear(_resident, viewer)) return false;
@@ -86,9 +114,9 @@ internal sealed partial class StreetLife
         else if (p == _sweeper)
         {
             bool open = !_day.Bandh && _day.Minute is >= 330 and < 600;
-            if (open && p.Chat <= 0 && viewer.DistanceSquaredTo(p.Body.Position) > 1.65f)
-                _sweepTime += dt;
-            p.Hands!.Sweep(_broom, _sweepTime, open && p.Chat <= 0, _grade, p.Body, dt);
+            bool sweep = open && p.Chat <= 0 && viewer.DistanceSquaredTo(p.Body.Position) > 1.65f;
+            if (sweep) _sweepTime += dt;
+            p.Hands!.Sweep(_broom, _sweepTime, sweep, _grade, p.Body, dt);
         }
         else if (p == _resident)
         {
@@ -101,7 +129,7 @@ internal sealed partial class StreetLife
                 selling && _day.Stock > 0, dt);
         }
         else if (p.Standing && p.Person.Job is Trade.Visitor or Trade.Buyer &&
-            p.Body.Position.DistanceSquaredTo(Ground(p.Work)) < .26f && p.Work.DistanceSquaredTo(Ason) < 70 * 70)
+            p.Work.DistanceSquaredTo(Ason) < 70 * 70 && p.Body.Position.DistanceSquaredTo(Ground(p.Work)) < .26f)
         {
             // Different shoppers inspect the nearest bolt, look up to compare
             // the next shelf and turn to a companion before walking on.

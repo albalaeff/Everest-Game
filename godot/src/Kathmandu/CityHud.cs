@@ -14,7 +14,7 @@ public partial class CityHud : Node2D
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
     private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
-    public int Count => Game.Panel switch { Page.Pause => 3, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
+    public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
     private void Text(string text, float x, float y, int size, Color color, bool title = false) =>
         DrawString(title ? _display : _font, new(x, y), text, HorizontalAlignment.Left, -1, size, color);
@@ -39,6 +39,7 @@ public partial class CityHud : Node2D
             QueueRedraw();
             if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
+                if (Game.Panel == Page.Journal) return;
                 if (Game.Panel != Page.Passport) Game.Select();
                 else
                 {
@@ -84,7 +85,7 @@ public partial class CityHud : Node2D
         foreach (var road in Roads)
             Stroke(At(road.A), At(road.B), new("687a81"), large ? road.Width * .36f : road.Width * scale);
         var route = large ? Guide(Game.Player, Places[Game.Selection].Point) : Game.Route;
-        if (Game.Collected || large)
+        if (Game.Collected || Game.OnWalk || large)
             for (int i = 1; i < route.Length; i++) Stroke(At(route[i - 1]), At(route[i]), _orange, large ? 3 : 4);
         for (int i = 0; i < Places.Length; i++)
         {
@@ -118,6 +119,11 @@ public partial class CityHud : Node2D
         _width = size.X / _scale;
         DrawSetTransform(Vector2.Zero, 0, Vector2.One * _scale);
         var trip = Game.Trip;
+        if (Game.Panel == Page.Journal)
+        {
+            Journal();
+            return;
+        }
         if (Game.Panel == Page.Play)
         {
             var player = Flat(Game.Player);
@@ -131,12 +137,12 @@ public partial class CityHud : Node2D
             Text(district, label + 20, 50, 14, _ice, true);
             string task = !trip.Cleared ? "Passport control   /   Lane 03" : Game.InTerminal ? "Exit to the vehicle pickup" :
                 !trip.Stowed ? "Load the gold 4×4 at the rear" :
-                !Game.Collected ? "Collect your gold 4×4" : Places[Game.Target].Name;
+                !Game.Collected && !Game.OnWalk ? "Collect your gold 4×4" : Places[Game.Target].Name;
             Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal && !Game.Loading)
             {
                 Chart(false);
-                var dest = Game.Collected ? Places[Game.Target].Point : Car;
+                var dest = Game.Collected || Game.OnWalk ? Places[Game.Target].Point : Car;
                 var meters = player.DistanceTo(Flat(dest));
                 Rect(26, 426, 218, 29, _dark);
                 Text(meters >= 1000 ? $"{meters / 1000:F1} km" : $"{meters:F0} m", 38, 446, 15, _white);
@@ -154,7 +160,12 @@ public partial class CityHud : Node2D
             string help = Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
                 !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     I   Supplies     Esc   Locations" :
-                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     I   Supplies     Esc   Locations";
+                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     I   Supplies     J   Journal     Esc   Locations";
+            if (Game.Delivery == 1 && !Game.Driving)
+            {
+                Rect(_width - 348, 25, 322, 58, _dark);
+                Text("Tailor’s parcel     /     J   Directions", _width - 332, 61, 17, _orange);
+            }
             float w = _font.GetStringSize(help, fontSize: 14).X;
             Rect((_width - w) / 2 - 12, 674, w + 24, 32, _dark);
             Text(help, (_width - w) / 2, 696, 14, _white);
@@ -203,6 +214,7 @@ public partial class CityHud : Node2D
             {
                 Text("Your purchases are saved for the next new climb.", 60, 191, 16, _ice);
                 lines = ["Resume Kathmandu", "Everest   /   Mountain menu", Game.Driving ? "Recover vehicle" : "Return to arrivals"];
+                if (Game.CanVisitSquare) lines = [..lines, "Old city walk   /   Durbar Square"];
             }
             else
             {

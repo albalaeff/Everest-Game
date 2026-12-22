@@ -21,8 +21,7 @@ internal sealed partial class StreetLife
     private static readonly Vector3 MarketSide = MarketWay.Cross(Vector3.Up);
     internal static readonly Vector3 Stall = Ason + MarketWay * 56.64f + MarketSide * 4.42f;
 
-    // The short footway can no longer guarantee three slots. Keep its walker on
-    // the junction end. MarketPeople binds the three trading roles explicitly.
+    // MarketPeople binds the three trading roles on the short shop run explicitly.
     private Trade Occupation(Vector3 a, Vector3 b, int index)
     {
         if (Math.Abs(a.DistanceTo(Stupa) - 24) < .02f && Math.Abs(b.DistanceTo(Stupa) - 24) < .02f)
@@ -110,6 +109,11 @@ internal sealed partial class StreetLife
             // Change density on admission only. A visible person must never vanish at noon.
             if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
                 active = (p.Person.Id * 37 % 100) < 100 * (p.A.X < -390 ? market : regular);
+            if (active && !p.Body.Visible && (p == _clothSeller || p == _flowerSeller || p == _sweeper))
+            {
+                int close = p == _flowerSeller ? 1088 : p == _clothSeller ? 1135 : 600;
+                active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < close;
+            }
             if (active != p.Body.Visible) Show(p, active);
             if (active) _near.Add(p);
         }
@@ -230,7 +234,7 @@ internal sealed partial class StreetLife
             return;
         }
         var end = p.Sheltering ? p.Awning : p.Target;
-        var delta = end - p.Body.Position;
+        var delta = p == _passing ? PassCart(p.Body.Position, end) : end - p.Body.Position;
         delta.Y = 0;
         if (delta.LengthSquared() > .0225f)
         {
@@ -258,7 +262,8 @@ internal sealed partial class StreetLife
         var heading = delta.Normalized();
         var body = p.Body;
         FaceToward(p, heading, dt);
-        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f :
+        bool backing = p == _courier && heading.Dot(p.Facing) < 0;
+        float pace = p == _courier ? (backing ? .68f : 1.1f) : p.Person.Job == Trade.Pilgrim ? 1.06f :
             p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
         if (!covered && _day.Rain > 0)
@@ -267,8 +272,6 @@ internal sealed partial class StreetLife
             pace *= 1 - _day.Rain * Math.Clamp(.84f - surface.Grip(_day.Rain), 0, .45f) * .45f;
         }
         // Keep the walk in phase with distance and the turn in phase with the feet.
-        bool backing = p == _courier && heading.Dot(p.Facing) < 0;
-        if (p == _courier) pace = backing ? .68f : 1.1f;
         float alignment = Math.Max(0, (backing ? body.Basis.Z : -body.Basis.Z).Dot(heading));
         float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
         // Never carry speed backwards into a turn when the destination changes.

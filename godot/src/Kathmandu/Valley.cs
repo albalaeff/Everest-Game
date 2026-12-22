@@ -117,7 +117,8 @@ internal sealed partial class Valley
     }
 
     private static bool Reserved(Vector3 p) => (p.X > 603 && Math.Abs(p.Z - 150) < 55)
-        || p.DistanceTo(Stupa) < 45 || p.DistanceTo(Durbar) < 48 || p.DistanceTo(Park) < 42
+        || p.DistanceTo(Stupa) < 45 || p.DistanceTo(Durbar) < 48
+        || (p.X - Durbar.X is > 0 and < 42 && p.Z - Durbar.Z is > -41 and < 0) || p.DistanceTo(Park) < 42
         || Shops.Any(s => s.Inside.DistanceTo(p) < 12)
         || (p.X > 462 && p.X < 491 && p.Z > -148 && p.Z < 310);
 

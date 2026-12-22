@@ -124,6 +124,24 @@ public partial class City
             Shot(name, from + from.DirectionTo(to) * metres, Towards(from, to) + turn, .24f);
         Task ThamelView(string name) => StreetView(name, Thamel, North, 26, .12f);
 
+        await ClaySquare(Shot);
+        await Shot("square", Durbar + P(-2,32), -.15f, -.46f, 29);
+        await Shot("palace", Durbar + P(-7,-12), -1.32f, .22f);
+        await Shot("taleju", Durbar + P(-5,-28), -1.55f, .24f);
+        await Shot("gate", Durbar + P(4,-17), -Mathf.Pi/2, .22f);
+        await Shot("nasal", Durbar + P(14,-17), -Mathf.Pi/2, .37f);
+        await Shot("pavilion", Durbar + P(-7,1), 2.48f, .32f);
+        await Shot("timber", Durbar + P(-21,7), Mathf.Pi, .26f);
+        await Shot("kumari", Durbar + P(19,-1), -2.91f, .26f);
+        await Shot("inside-kumari", Durbar + P(22,17), Mathf.Pi, .41f);
+        await Shot("makhan", Makhan + P(10,-4), Towards(Makhan, Indra), .15f);
+        await Shot("bend", Indra.Lerp(Makhan,.15f), Towards(Makhan, Indra), .12f);
+        await Shot("shawls", Valley.Market(48,0), Towards(Valley.Market(48,0),Valley.Market(43,-5)), .14f);
+        await Shot("tailor", Valley.Market(28.7f,1), Towards(Ason,Ason-StreetDetail.Across), .24f);
+        await Shot("passage", Valley.Market(21.34f,-1), Towards(Ason,Ason+StreetDetail.Across), .1f);
+        await Shot("court", Valley.Market(25,18.75f), Towards(Valley.Market(25,18.75f),StreetLife.CourtResident), .09f);
+        await Shot("flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
+        await Shot("junction", Valley.Market(10,0), Towards(Indra,Ason), .12f);
         await ThamelView("thamel");
         await Shot("basantapur", Durbar + P(0, 14), .14f, .22f);
         await StreetView("asan", Ason, Ratna, 12, -.28f);
@@ -178,6 +196,8 @@ public partial class City
             throw new InvalidOperationException($"Landing traversal stopped at {_feet.Position}");
         lens.MakeCurrent();
 
+        await CheckOldTown();
+        lens.MakeCurrent();
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
