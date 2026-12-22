@@ -164,7 +164,11 @@ internal sealed class RoadGrade
         float variation = .006f * Sin(p.X * .47f + p.Z * .29f) * Cos(p.Z * .31f);
         var pagoda = Thamel + P(-13,15);
         float threshold = Max(Abs(p.X - pagoda.X), Abs(p.Z - pagoda.Z));
-        return (.06f + variation) * height * Max(0, clearance) * Mathf.SmoothStep(6, 10, threshold);
+        // The entire brick apron is a shared surface. Raise the road kerbs
+        // only after leaving it, so they cannot cut through the paving.
+        float apron = Max(Abs(p.X - Durbar.X) - 38, Abs(p.Z - Durbar.Z) - 35);
+        return (.06f + variation) * height * Max(0, clearance) * Mathf.SmoothStep(6, 10, threshold)
+            * Mathf.SmoothStep(1, 4, apron);
 
         static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     }

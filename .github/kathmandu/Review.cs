@@ -136,9 +136,9 @@ public partial class City
                     throw new InvalidOperationException($"Incomplete traffic pass at {name}");
             }
 
-            StartAt(P(-595, 65), Mathf.Pi);
+            StartAt(Durbar + P(22, 6), Mathf.Pi);
             await View("durbarApproach", Mathf.Pi, .14f);
-            await Walk(P(-595, 68));
+            await Walk(Durbar + P(22, 9));
             await View("durbarNorth", Mathf.Pi, .14f);
 
             StartAt(P(-472.8f, -287.4f), .58f);
@@ -154,8 +154,11 @@ public partial class City
             await View("shopInside", Mathf.Pi / 2, 0);
             await Walk(P(-473, -292));
 
-            Vector3[] path = [P(-489.257f,-52.914f), P(-493.598f,-56.565f), P(-496.171f,-58.704f),
-                P(-496.95f,-59.484f), P(-500.516f,-58.916f), P(-505.356f,-56.719f)];
+            // Walk under the new lintel, turn along the stone course and descend
+            // the original ramp. Return through the same five clear openings.
+            Vector3[] path = [Valley.Market(21.34f,3.8f), Valley.Market(21.34f,8.5f),
+                Valley.Market(21.34f,13.4f), Valley.Market(22.36f,16.9f),
+                Valley.Market(24.6f,17.8f), Valley.Market(28.1f,17.8f)];
             StartAt(path[0], 1.07f);
             await View("courtEntrance", 1.07f, 0);
             for (int i = 1; i < path.Length; ++i) await Walk(path[i]);
@@ -169,7 +172,7 @@ public partial class City
                 await Parked("airportTransit", P(633.15f, 155.25f), 2.94f, -.149f, "Bus", "Tempo");
                 await Parked("airportCycles", P(651.15f, 159.45f), -3.071f, -.345f,
                     "Moto", "Scooter", "Bicycle", "Moto2", "Scooter2", "Freight");
-                await Parked("durbarRickshaw", P(-622.78f, 73.52f), .87f, -.21f, "Rickshaw");
+                await Parked("durbarRickshaw", P(-640, 57), 1.32f, -.21f, "Rickshaw", "SquareScooter");
 
                 // Keep all clock changes in this disposable run. Use the actual car,
                 // materials, lighting, glass and key handling at each inspection.

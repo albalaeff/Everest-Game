@@ -12,7 +12,7 @@ internal static class ParkedTransport
     private readonly record struct Bay(string Model, string Paint, Vector3 At, float Yaw, string? Name = null);
 
     // Stay south of the pickup walk at Z=157 and clear of the tree row at Z=170.
-    // The bus's passenger door faces the walk. The rickshaw waits west of Durbar's south road.
+    // The bus's passenger door faces the walk. The rickshaw waits at the west edge of Durbar Square.
     private static readonly Bay[] Bays =
     [
         new("Bus", "117472", P(627, 163.5f), -90),
@@ -23,7 +23,8 @@ internal static class ParkedTransport
         new("Bicycle", "265361", P(651.6f, 163.1f), 3),
         new("Moto", "344d68", P(652.95f, 163.04f), -7, "Moto2"),
         new("Scooter", "e1d7bc", P(654.4f, 163.25f), 9, "Scooter2"),
-        new("Rickshaw", "b22c43", P(-625, 72), -48)
+        new("Rickshaw", "b22c43", P(-644, 56), -48),
+        new("Scooter", "214646", P(-647, 51), 24, "SquareScooter")
     ];
 
     internal static void Build(Node3D root, RoadGrade grade, Action<ShaderMaterial> register)

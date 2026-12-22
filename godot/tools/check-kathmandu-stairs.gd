@@ -23,6 +23,12 @@ func walk():
     await scene_changed
     await physics_frame
     await physics_frame
+    # The stair walk starts after airport pickup. A fresh arrival is still
+    # pulling a case whose caster heights follow the street below this hill.
+    if not current_scene.call("PrepareStairWalk"):
+        push_error("Could not stage a return visit")
+        quit(1)
+        return
     var feet := current_scene.get_node("OnFoot") as CharacterBody3D
     var space := feet.get_world_3d().direct_space_state
     var start := Vector3(-667.96, 0, -154.03)

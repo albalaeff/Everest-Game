@@ -31,6 +31,11 @@ internal static class Streets
         Ason = P(-472, -62), Durbar = P(-611, 58), NewRoad = P(-330, 73),
         Baneshwor = P(270, 246), Koteshwor = P(517, 359), Maitighar = P(-173, 201),
         South = P(-352, 250), Naxal = P(48, -283), Park = P(-372, -2);
+    // Keep the 65 m shop run on its surveyed game axis. Turn around the north
+    // side of the palace instead of cutting through the west-facing gate.
+    internal static readonly Vector3 Makhan = Durbar + P(0, -42),
+        Indra = Ason + Ason.DirectionTo(Durbar) * 65,
+        Chittadhar = P(-582, -122);
     internal static readonly Shop[] Shops =
     [
         new("Khumbu Alpine",P(-475,-292),Mathf.Pi/2,[0,1]),
@@ -43,7 +48,7 @@ internal static class Streets
         ("Ason  /  Provisions",Shops[2].Door), ("Durbar Square",Durbar), ("Boudha Stupa",Stupa + P(0,29)),
         ("Ratna Park",Park), ("Tribhuvan Airport",Airport),
         // Drop the route at a public approach, clear of plinths and compound walls.
-        ("Indra Chowk",Ason.Lerp(Durbar,.35f)), ("New Road",NewRoad.Lerp(Durbar,.32f)),
+        ("Indra Chowk",Indra), ("New Road",NewRoad.Lerp(Durbar,.32f)),
         ("Dharahara  /  Sundhara",P(-335,130)), ("Singha Durbar",P(-90,80)),
         ("Lazimpat",P(-292,-316)), ("Baluwatar",P(-35,-338)),
         ("Swayambhunath  /  East stair",P(-667,-154)), ("Pashupatinath  /  West",P(440,-106)),
@@ -75,8 +80,14 @@ internal static class Streets
         Link(10, Maitidevi, Baneshwor);
         Link(9, Kanti, Thamel, Ason, Ratna);
         Link(7, Thamel, North, P(-287, -356), Kanti);
-        Link(7, North, P(-624, -324), P(-642, -176), P(-582, -122), Ason, Durbar, P(-583, 203), South);
-        Link(8, Thamel, P(-582, -122), Durbar, NewRoad);
+        Link(7, North, P(-624, -324), P(-642, -176), Chittadhar, Ason, Indra);
+        Link(6, Indra, Makhan, Durbar);
+        Link(7, Durbar, P(-583, 203), South);
+        Link(8, Thamel, Chittadhar, Makhan);
+        Link(8, Durbar, NewRoad);
+        // Two short approaches complete the six-way Asan junction.
+        Link(4, Ason, Ason + P(27, -17));
+        Link(4, Ason, Ason + P(21, 28));
         Link(7, Boudha, P(690, -395), P(662, -467), P(543, -435), Boudha);
         Link(8, Naxal, P(251, -349), Chabahil);
         Link(7, P(251, -349), Maitidevi);

@@ -14,6 +14,14 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
 5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
 
+## Old city walk
+
+After you stow the suitcase, stay on foot and choose **Esc → Locations → Old city walk**. This leaves the car where you parked it. You can also travel to Durbar Square from the map. Use **E** to sketch a nearby feature, take or deliver the parcel and speak to the resident. Press **J** to open the journal, **↑ / ↓** to turn pages and **J** to return. Your drawings and parcel progress are kept in `old-town.txt` beside the expedition save.
+
+From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The flower and textile shops close at different times.
+
+The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) and [market](../docs/kathmandu-market-life.md) notes cover the references, public areas and fictional daily routines.
+
 | Action | Controls |
 | --- | --- |
 | Switch between first-person and follow views on foot or while loading | C |

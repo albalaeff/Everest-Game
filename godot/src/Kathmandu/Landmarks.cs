@@ -168,11 +168,9 @@ internal sealed partial class Valley
         _m.Wall(shrine + Y(2), new(15, 4, 15)); // Keep the original plaza contact.
         DurbarShrine.Build(_root, shrine + Y(square), _m.Surface);
         var material = DurbarShrine.Material(_m.Surface);
-        Pagoda(Durbar + P(17, -22), .8f, 3, material, guardians: true);
-        var southeast = Durbar + P(16, 19);
-        const float southeastScale = .66f;
-        Pagoda(southeast, southeastScale, 3, material);
-        new DurbarScreen(_m, southeast, southeastScale).Build();
+        PalaceSquare.Build(_m);
+        OuterSquare.Build(_m);
+        ParcelDesk();
         var pagoda = Thamel + P(-13, 15);
         _m.Level(Grade.Height(pagoda));
         Pagoda(pagoda, .41f, 1, material);

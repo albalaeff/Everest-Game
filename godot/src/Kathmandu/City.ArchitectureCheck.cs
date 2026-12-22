@@ -73,15 +73,26 @@ public partial class City
         GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
     }
 
+    // The standalone headless stair script and the rendered survey both
+    // start beyond arrivals. Stage the same visit without writing a save.
+    public bool PrepareStairWalk()
+    {
+        if (!OS.IsDebugBuild() || (!_checking && DisplayServer.GetName() != "headless")) return false;
+        Trip.Clear();
+        Trip.Stow();
+        ResetLuggage();
+        return Trip.Stowed;
+    }
+
     // Triggered only from CheckCity's isolated debug path. Keep fixed game-metre
     // viewpoints independent of the building generator so the same route can
     // be used on either side of an architecture change.
     private async Task CheckArchitecture()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        if (!PrepareStairWalk()) throw new InvalidOperationException("Stair visit");
         CheckPublicRoutes();
         var day = _valley.Day;
-        day.SkipHours(4); // 11:30, clear after the first morning shower.
         _hud.Visible = false;
         var lens = new Camera3D { Near = _camera.Near, Far = _camera.Far, Fov = _camera.Fov };
         AddChild(lens);
@@ -124,6 +135,26 @@ public partial class City
             Shot(name, from + from.DirectionTo(to) * metres, Towards(from, to) + turn, .24f);
         Task ThamelView(string name) => StreetView(name, Thamel, North, 26, .12f);
 
+        await Shot("morning", Valley.Market(48,0), Towards(Valley.Market(48,0),Valley.Market(43,-5)), .14f);
+        day.SkipHours(4); // 11:30, clear after the first morning shower.
+        await ClaySquare(Shot);
+        await Shot("square", Durbar + P(-4,53), -.065f, -.64f, 37);
+        await Shot("palace", Durbar + P(-7,-12), -1.32f, .22f);
+        await Shot("taleju", Durbar + P(-5,-28), -1.55f, .24f);
+        await Shot("gate", Durbar + P(4,-17), -Mathf.Pi/2, .22f);
+        await Shot("nasal", Durbar + P(14,-17), -Mathf.Pi/2, .37f);
+        await Shot("pavilion", Durbar + P(-7,1), 2.48f, .32f);
+        await Shot("timber", Durbar + P(-21,7), Mathf.Pi, .26f);
+        await Shot("kumari", Durbar + P(19,-1), -2.91f, .26f);
+        await Shot("inside-kumari", Durbar + P(22,17), Mathf.Pi, .41f);
+        await Shot("makhan", Makhan + P(10,-4), Towards(Makhan, Indra), .15f);
+        await Shot("bend", Indra.Lerp(Makhan,.15f), Towards(Makhan, Indra), .12f);
+        await Shot("shawls", Valley.Market(48,0), Towards(Valley.Market(48,0),Valley.Market(43,-5)), .14f);
+        await Shot("tailor", Valley.Market(28.7f,1), Towards(Ason,Ason-StreetDetail.Across), .24f);
+        await Shot("passage", Valley.Market(21.34f,-1), Towards(Ason,Ason+StreetDetail.Across), .1f);
+        await Shot("court", Valley.Market(25,18.75f), Towards(Valley.Market(25,18.75f),StreetLife.CourtResident), .09f);
+        await Shot("flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
+        await Shot("junction", Valley.Market(10,0), Towards(Indra,Ason), .12f);
         await ThamelView("thamel");
         await Shot("basantapur", Durbar + P(0, 14), .14f, .22f);
         await StreetView("asan", Ason, Ratna, 12, -.28f);
@@ -178,8 +209,11 @@ public partial class City
             throw new InvalidOperationException($"Landing traversal stopped at {_feet.Position}");
         lens.MakeCurrent();
 
+        await CheckOldTown();
+        lens.MakeCurrent();
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
+        await Shot("closed-flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
         day.Advance(14 * 5); // 19:20, inside the day-zero outage.
         await ThamelView("thamel-outage");

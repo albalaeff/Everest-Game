@@ -6,6 +6,9 @@ namespace Everest.Kathmandu;
 internal sealed class FruitTray
 {
     private readonly MultiMesh _fruit;
+    private readonly StaticBody3D _stand;
+    private readonly MeshInstance3D _pointer;
+    private static readonly Vector3 First = new(.056f, .811f, .098f);
 
     internal FruitTray(Node3D root, Vector3 at, Vector3 outward)
     {
@@ -15,6 +18,7 @@ internal sealed class FruitTray
             Rotation = Vector3.Up * Mathf.Atan2(outward.X, outward.Z)
         };
         root.AddChild(stand);
+        _stand = stand;
         stand.AddChild(new CollisionShape3D
         {
             Shape = new BoxShape3D { Size = new(.67f, .84f, .35f) }, Position = Vector3.Up * .42f
@@ -31,6 +35,27 @@ internal sealed class FruitTray
             for (int i = 0; i < 3; i++)
                 wood.Box(x, .176f + i * .28f, 0, .02f, .13f, .303f, pine.Darkened(.11f));
         wood.Box(0, .745f, 0, .615f, .043f, .31f, StreetMesh.Wood);
+        // The small spring scale next to the crate faces the customer.
+        stand.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new(.405f, .89f, .34f) }, Position = new(.571f, .445f, .053f)
+        });
+        var enamel = new Color("31716a");
+        foreach (float x in new[] { .414f, .722f })
+            foreach (float z in new[] { -.073f, .182f })
+                wood.Box(x, .29f, z, .044f, .58f, .044f, pine);
+        wood.Box(.57f, .59f, .05f, .402f, .062f, .329f, pine);
+        wood.Box(.57f, .721f, .05f, .286f, .203f, .238f, enamel);
+        wood.Box(.57f, .721f, .177f, .236f, .14f, .018f, StreetMesh.White);
+        wood.Box(.57f, .841f, .05f, .065f, .043f, .065f, StreetMesh.Ink);
+        wood.Box(.57f, .875f, .08f, .32f, .026f, .233f, StreetMesh.Gold);
+        for (int i = -3; i <= 3; i++)
+            wood.Box(.57f + i * .027f, .768f - i*i*.003f, .189f, .006f, .016f, .003f, StreetMesh.Ink);
+        var needle = new Model();
+        needle.Box(0, .037f, 0, .011f, .084f, .004f, StreetMesh.Red);
+        _pointer = Model.Part(stand, needle.Done(), new(.57f, .677f, .195f));
+        _pointer.Rotation = Vector3.Back;
+        _pointer.VisibilityRangeEnd = 38;
         Model.Part(stand, wood.Done(), Vector3.Zero).VisibilityRangeEnd = 60;
         _fruit = new MultiMesh
         {
@@ -41,7 +66,7 @@ internal sealed class FruitTray
         };
         for (int i = 0; i < 12; i++)
         {
-            int slot = i * 5 % 12;
+            int slot = (i * 5 + 10) % 12;
             _fruit.SetInstanceTransform(i, new(Basis.Identity, new((slot % 4 - 1.5f) * .112f, .811f, (slot / 4 - 1) * .098f)));
             _fruit.SetInstanceColor(i, new Color("e57d20").Lerp(new Color("fac242"), (i % 5) * .17f));
         }
@@ -49,4 +74,15 @@ internal sealed class FruitTray
     }
 
     internal void Show(int stock) => _fruit.VisibleInstanceCount = stock;
+
+    // Transfer a real instance so the tray plus the scale still add up to stock.
+    internal Vector3 Weigh(float portion)
+    {
+        var p = First.Lerp(new(.57f, .933f, .102f), portion);
+        p.Y += .18f * Mathf.Sin(Mathf.Pi * portion);
+        p.Z += .056f * Mathf.Sin(Mathf.Pi * portion);
+        _fruit.SetInstanceTransform(0, new(Basis.Identity, p));
+        _pointer.Rotation = Vector3.Back * (1 - 1.65f * Mathf.SmoothStep(.95f, 1, portion));
+        return _stand.ToGlobal(p);
+    }
 }
