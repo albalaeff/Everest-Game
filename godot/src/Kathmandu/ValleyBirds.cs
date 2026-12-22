@@ -74,7 +74,7 @@ internal sealed class ValleyBirds
         _pigeons.Step(_time, camera, daylight * (1 - _storm * .65f));
         foreach (var duck in _ducks)
         {
-            var centre = new Vector3(477, -.026f, duck.Reach);
+            var centre = new Vector3(477, ValleyTerrain.Waterline, duck.Reach);
             bool near = camera.DistanceSquaredTo(centre) < 110 * 110;
             if (duck.Root.Visible != near) duck.Root.Visible = near;
             if (near) Paddle(duck, centre, _time);

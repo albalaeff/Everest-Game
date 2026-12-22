@@ -33,7 +33,9 @@ public partial class City
         }
         void Stand(Vector3 p, float yaw)
         {
-            _feet.Position = p + Vector3.Up * .08f;
+            _feet.Velocity = Vector3.Zero;
+            _feet.Position = p + Vector3.Up * (_valley.Grade.Height(p) + .08f);
+            _feet.ResetPhysicsInterpolation();
             _yaw = yaw;
             _pitch = -.045f;
         }
@@ -100,6 +102,7 @@ public partial class City
                 await Capture(shop.Name.Split(' ')[0]);
                 var test = Transform3D.Identity;
                 test.Origin = shop.Door + new Vector3(0, .1f, .8f).Rotated(Vector3.Up, shop.Yaw);
+                test.Origin += Vector3.Up * _valley.Grade.Height(test.Origin);
                 Verify(!_feet.TestMove(test, Vector3.Forward.Rotated(Vector3.Up, shop.Yaw) * 4), "clear entrance " + shop.Name);
                 Stand(shop.Door + new Vector3(1, .01f, -4.88f).Rotated(Vector3.Up, shop.Yaw), shop.Yaw);
                 Toast = 0;
@@ -129,14 +132,28 @@ public partial class City
             await Capture("durbar");
             foreach (var destination in Streets.Places)
                 Verify(Streets.Guide(Streets.Car, destination.Point).Length > 2, destination.Name);
+            Verify(CheckStreetSupport(), "street relief and suspension support");
+            async Task Slope(string name, Vector3 from, Vector3 to, float station)
+            {
+                var direction = from.DirectionTo(to);
+                Stand(from + direction * station, Mathf.Atan2(-direction.X, -direction.Z));
+                _pitch = -.08f;
+                await Frames(15);
+                Verify(_feet.IsOnFloor(), $"standing on {name}");
+                await Capture(name);
+            }
+            await Slope("descent", Streets.Airport, Streets.Gate, 52);
+            await Slope("terrace", Streets.Bridge, Streets.Gaushala, 38);
+            await Slope("oldtown", Streets.Ratna, Streets.Ason, 18);
             // The camera is normally driven from the feet, including on the bank.
             // Check the visible surface against actual layer-2 support beyond town.
             var terrain = _valley.Terrain;
-            foreach (var p in new[] { Streets.P(758, 150), Streets.P(1050, 130), Streets.P(-1260, -160),
+            foreach (var p in new[] { Streets.P(758, 150), Streets.P(959, 139), Streets.P(961, 139),
+                Streets.P(126, -735), Streets.P(126, -737), Streets.P(1050, 130), Streets.P(-1260, -160),
                 Streets.P(280, -1980), Streets.P(-1600, 2050), Streets.P(2000, 2180) })
             {
-                var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 700, p + Vector3.Down * 5, 2);
-                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up * 700, p + Vector3.Down * 30, 2);
+                var hit = RoadGrade.Contact(GetWorld3D().DirectSpaceState, ray);
                 Verify(hit.Count > 0 && Math.Abs(hit["position"].AsVector3().Y -
                     terrain.Sample(p.X, p.Z).Height) < .06f, $"valley support {p}");
             }
@@ -156,7 +173,8 @@ public partial class City
 
             // Reproduce a 59 degree bank on the first side, with a clear fallback.
             // A fixed test slope keeps the case even when the real stream moves.
-            var origin = new Vector3(704, .67f, 150);
+            var origin = Streets.P(704, 150);
+            origin.Y = _valley.Grade.Height(origin) + .67f;
             var slope = new StaticBody3D { CollisionLayer = 2, Position = origin + Vector3.Right * 1.65f };
             slope.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(5, .15f, 5) },
                 Rotation = Vector3.Back * Mathf.DegToRad(59) });
@@ -170,10 +188,11 @@ public partial class City
             Stand(Streets.P(477, 29.35f), 0);
             _pitch = .12f;
             await Capture("bagmati");
-            Stand(Streets.P(758, 150) + Vector3.Up * terrain.Sample(758, 150).Height, -.19f);
+            Stand(Streets.P(758, 150), -.19f);
             _pitch = .13f;
             await Capture("rim");
-            Verify(_feet.IsOnFloor() && Player.Y > 2.6f, "east embankment walkable");
+            Verify(_feet.IsOnFloor() && Math.Abs(Player.Y - _valley.Grade.Height(Player)) < .12f &&
+                CityRelief.Embankment(Player.X, Player.Z) > 2.6f, "east embankment walkable");
             var sky = _valley.Sky;
             using var weatherKey = new InputEventKey { Pressed = true, Keycode = Key.F7 };
             Handle(weatherKey);
@@ -239,7 +258,7 @@ public partial class City
             var position = duck.Position;
             minSeparation = Math.Min(minSeparation, position.DistanceTo(mate.Position));
             if (!duck.Visible || !mate.Visible || _valley.Terrain.Sample(position.X, position.Z).Bank > -1 ||
-                Math.Abs(position.Y + .026f) > .001f || i > 0 && position.DistanceTo(previous) > .04f)
+                Math.Abs(position.Y - ValleyTerrain.Waterline) > .001f || i > 0 && position.DistanceTo(previous) > .04f)
                 throw new InvalidOperationException($"Shelduck lost river contact at {i}");
             if (kite.VisibleInstanceCount == 0 || pigeons.VisibleInstanceCount == 0 ||
                 !kite.GetInstanceTransform(0).IsFinite() || !pigeons.GetInstanceTransform(0).IsFinite())
@@ -249,6 +268,39 @@ public partial class City
         }
         if (minSeparation < .6f || stroke < .1f) throw new InvalidOperationException("Wildlife movement");
         GD.Print($"KTM PASS river wildlife 5400 samples, separation {minSeparation:F2}, wing stroke {stroke:F2}");
+    }
+
+    // Also called by the isolated real-time physics check.
+    public bool CheckStreetSupport()
+    {
+        // Compare both wheel paths and the walks with the physical surface on every link.
+        var space = GetWorld3D().DirectSpaceState;
+        float error = 0, low = 0, high = 0, steepest = 0;
+        int samples = 0;
+        foreach (var road in Streets.Roads)
+        {
+            var side = road.Dir.Cross(Vector3.Up);
+            foreach (float offset in new[] { -road.Width / 2 - .92f, -2f, 0, 2f, road.Width / 2 + .92f })
+            {
+                float last = 0;
+                for (int i = 0; i <= road.Length; i++)
+                {
+                    var point = road.A + road.Dir * i + side * offset;
+                    float level = _valley.Grade.Height(point);
+                    var hit = RoadGrade.Contact(space, PhysicsRayQueryParameters3D.Create(
+                        point + Vector3.Up * 30, point - Vector3.Up * 30, 2));
+                    if (hit.Count == 0) throw new InvalidOperationException($"Street gap at {point}");
+                    error = Math.Max(error, Math.Abs(hit["position"].AsVector3().Y - level));
+                    if (i > 0 && Math.Abs(offset) <= 2) steepest = Math.Max(steepest, Math.Abs(level - last));
+                    last = level;
+                    low = Math.Min(low, level);
+                    high = Math.Max(high, level);
+                    samples++;
+                }
+            }
+        }
+        GD.Print($"KTM streets samples={samples} levels={low:F2}..{high:F2} m max grade={100 * steepest:F2}% support error={error:F5} m");
+        return high - low > 8 && steepest < .121f && error < .002f;
     }
 
     // Render each actual skinned mesh in the same light. This catches import, rigging,

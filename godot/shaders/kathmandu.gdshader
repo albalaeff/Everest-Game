@@ -14,7 +14,7 @@ void vertex() {
     world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     vec3 n = abs(NORMAL);
     vec3 p = VERTEX * vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
-    wall = vec2(n.x > n.z ? p.z : p.x, world.y);
+    wall = vec2(n.x > n.z ? p.z : p.x, world.y - INSTANCE_CUSTOM.r);
     up = n.y;
     kind = round(COLOR.a * 15.0);
 }
@@ -29,7 +29,19 @@ void fragment() {
     float rough = 0.82;
     if (kind == 1.0) {
         paint = texture(brick,vec2(uv.x,-uv.y)/2.05).rgb*(0.33+paint*1.46);
-        wear *= 0.62+0.38*smoothstep(.04,.31,fract(world.y/3.1));
+        wear *= 0.62+0.38*smoothstep(.04,.31,fract(wall.y/3.1));
+    } else if (kind == 12.0) {
+        // Unpaved ground. Between the built plots, dry winter grass takes over
+        // towards the fields. The irrigated banks remain greener than the lots.
+        float margin = max(abs(world.x)-745.0,abs(world.z)-560.0);
+        float bank = max(abs(world.x-477.0)-9.5,abs(world.z-80.0)-225.0);
+        float wet = 1.0-smoothstep(0.0,22.0,bank + (patina-.5)*8.0);
+        float green = smoothstep(.20,.80,cloud*.55 + patina*.45 + .22*wet);
+        vec3 grass = mix(vec3(.245,.192,.076),vec3(.062,.12,.026),green);
+        float edge = smoothstep(-30.,125.,margin + (cloud-.5)*40.);
+        paint = mix(paint,grass,max(wet, .28*green + .72*edge));
+        wear = .51 + .34*cloud + .36*patina + .27*grit;
+        rough = .92 - .18*wet;
     } else if (kind == 5.0 || kind == 6.0) {
         vec2 t = uv / (kind == 5.0 ? vec2(0.48,0.32) : vec2(0.82));
         t.x += kind == 6.0 ? 0.0 : mod(floor(t.y),2.0) * 0.5;
@@ -43,15 +55,33 @@ void fragment() {
         vec3 ray = reflect(-VIEW,NORMAL);
         float horizon = (INV_VIEW_MATRIX * vec4(ray,0.)).y;
         paint += vec3(0.085,0.14,0.19) * smoothstep(-0.2,0.85,horizon);
-        paint *= 0.67+0.33*smoothstep(0.05,0.30,fract(world.y/3.1));
+        paint *= 0.67+0.33*smoothstep(0.05,0.30,fract(wall.y/3.1));
         rough = 0.22;
-    } else if (kind == 3.0) {
+    } else if (kind == 3.0 || kind == 11.0) {
         paint = mix(paint,texture(asphalt,uv/3.5).rgb,0.8);
         wear *= 0.7 + 0.32*grit + 0.24*patina + 0.15*cloud;
         wear *= 1.0 - 0.32*smoothstep(0.82,0.91,texture(grain,uv*0.008).r);
+        // Street UVs are in metres from the centre line and start junction.
+        // Paint follows the pavement without a second, almost coplanar mesh.
+        if (kind == 11.0) {
+            float end = min(UV.y, UV2.y - UV.y);
+            float across = abs(UV.x);
+            float aa = max(0.005, fwidth(UV.x) * 0.55);
+            float fade = 1.0 - smoothstep(0.05, 0.25, aa);
+            float edge = 1.0 - smoothstep(0.045-aa, 0.045+aa, abs(across-UV2.x+0.29));
+            if (end > 8.5) paint = mix(paint, vec3(0.79,0.40,0.06), edge * fade);
+            if (UV2.x > 4.0 && end > 6.0) {
+                float dash = 1.0 - smoothstep(0.05-aa, 0.05+aa, across);
+                if (abs(mod(UV.y+4.0,8.0)-4.0) < 1.9) paint = mix(paint, vec3(0.85,0.78,0.63), dash * fade);
+                if (UV2.y > 90.0 && abs(UV.y-10.0) < 1.3 && across < UV2.x-0.65) {
+                    float stripe = abs(mod(UV.x+UV2.x-0.575,0.85)-0.425);
+                    paint = mix(paint, vec3(0.85,0.78,0.63), 1.0-smoothstep(0.225-aa,0.225+aa,stripe));
+                }
+            }
+        }
     } else if (kind == 4.0) {
         paint = (paint*2.7+0.13)*texture(shutter,vec2(uv.x,-uv.y)/2.3).rgb;
-        wear *= 0.85 + 0.15*sin(world.y*88.)*(1.0-smoothstep(8.,32.,length(VERTEX)));
+        wear *= 0.85 + 0.15*sin(wall.y*88.)*(1.0-smoothstep(8.,32.,length(VERTEX)));
         rough = 0.56;
     } else if (kind == 7.0) {
         wear = 0.56 + 0.35*grit + 0.59*patina;
@@ -59,12 +89,12 @@ void fragment() {
         EMISSION = paint * 1.3;
     } else if (kind == 9.0) {
         paint *= texture(plaster,uv/3.95).rgb*2.7;
-        wear *= 0.64+0.36*smoothstep(.03,.25,fract(world.y/3.1));
+        wear *= 0.64+0.36*smoothstep(.03,.25,fract(wall.y/3.1));
     } else if (kind == 10.0) {
         wear *= 0.8+0.2*cos(uv.x*76.)+0.15*step(0.82,fract(uv.y*5.));
         paint += vec3(.32,.23,.09)*step(.76,fract(abs(uv.y*3.1)))*step(.59,fract(uv.x*19.));
     }
-    if (up < 0.55 && kind != 8.0) wear *= mix(0.37,1.,smoothstep(0.,0.82+0.56*patina,world.y));
+    if (up < 0.55 && kind != 8.0) wear *= mix(0.37,1.,smoothstep(0.,0.82+0.56*patina,wall.y));
     ALBEDO = paint*wear;
     ROUGHNESS = rough;
 }

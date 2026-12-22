@@ -9,6 +9,11 @@ namespace Everest.Kathmandu;
 internal sealed partial class Valley
 {
     private static readonly Color Blue = new("14467a");
+
+    // Keep the decorative finish just above the shared walking surface on each level pad.
+    private void Paving(Vector3 centre, float width, float depth, Color color, Finish finish, float yaw = 0) =>
+        _m.Box(centre - Y(.036f), new(width, .08f, depth), color, yaw, finish);
+
     private void AirportHall()
     {
         float east = Mathf.Pi / 2;
@@ -70,14 +75,18 @@ internal sealed partial class Valley
             MaterialOverride = new StandardMaterial3D { AlbedoColor = Red }
         });
         _root.AddChild(GateDoor);
-        _m.Box(new(635, -.026f, 150), new(63, .046f, 62), new("89847a"), kind: Finish.Tar);
+        Paving(P(635, 150), 63, 62, new("89847a"), Finish.Tar);
         for (int i = 0; i < 12; i++)
             _m.Box(new(655, .018f, 145 + i * .92f), new(3.9f, .015f, .47f), White);
         for (int i = 0; i < 10; i++)
             _m.Box(new(613 + i * 3, .02f, 140), new(.11f, .016f, 5), White);
         _m.Box(new(583, 5.5f, 150), new(.22f, 1.6f, 10.1f), new("116147"));
         _m.Sign(new(583.14f, 5.54f, 150), east, "GAUSHALA    /    CITY CENTRE     ↑", .49f, White, 85);
-        foreach (var z in new[] { 143, 157 }) _m.Box(new(583, 3, z), new(.24f, 6, .24f), Ink, solid: true);
+        foreach (int z in new[] { 143, 157 })
+        {
+            float y = Grade.Height(P(583, z)) - .05f;
+            _m.Box(new(583, (6 + y) / 2, z), new(.24f, 6 - y, .24f), Ink, solid: true);
+        }
         _m.Box(new(583, 6.2f, 150), new(.26f, .17f, 14), Ink);
         Walks.Add((P(659, 141), P(659, 159)));
         Walks.Add((P(617, 157), P(646, 157)));
@@ -98,13 +107,15 @@ internal sealed partial class Valley
 
     private void Outfitter(Shop shop)
     {
+        float level = Grade.Height(shop.Inside);
+        _m.Level(level);
         var yaw = shop.Yaw;
         Vector3 At(float x, float y, float z) => shop.Door + new Vector3(x, y, z).Rotated(Vector3.Up, yaw);
         void Part(float x, float y, float z, float w, float h, float d, Color c, bool solid = false, Finish finish = Finish.Paint) =>
             _m.Box(At(x, y, z), new(w, h, d), c, yaw, finish, solid: solid);
         int type = Array.IndexOf(Shops, shop);
         Color banner = type == 0 ? new("9f3026") : type == 1 ? Blue : new("116355");
-        Part(0, .01f, -4, 9, .08f, 8, new("ac8268"), false, Finish.Tile);
+        Paving(At(0, 0, -4), 9, 8, new("ac8268"), Finish.Tile, yaw);
         Part(0, 2, -8, 9, 4, .27f, Red, true, Finish.Brick);
         Part(0, 7, -4, 9.3f, 6.3f, 8.35f, Red, true, Finish.Brick);
         Part(0, 3.82f, -4, 9.3f, .14f, 8.37f, Wood);
@@ -169,24 +180,33 @@ internal sealed partial class Valley
             }
             else Part(i * .51f, 1.26f, -5.56f, .29f, .22f, .29f, _banners[(i + 3) % 5]);
         }
-        Light(At(0, 3.22f, -3.9f), new("ffe4af"), 7, 2.4f);
+        Light(At(0, level + 3.22f, -3.9f), new("ffe4af"), 7, 2.4f);
+        _m.Level(0);
     }
 
     private void Monuments()
     {
-        _m.Box(Park + Y(.01f), new(62, .12f, 76), new("869153"), kind: Finish.Leaves);
+        _m.Level(Grade.Height(Park));
+        Paving(Park, 62, 76, new("869153"), Finish.Leaves);
         for (int i = 0; i < 24; i++) Tree(Park + P(R(-27, 27), R(-31, 31)));
-        _m.Box(Durbar + Y(.025f), new(76, .055f, 70), new("bc7863"), kind: Finish.Stone);
+
+        float square = Grade.Height(Durbar);
+        _m.Level(square);
+        Paving(Durbar, 76, 70, new("bc7863"), Finish.Stone);
         var shrine = Durbar + P(-20, -17);
         _m.Wall(shrine + Y(2), new(15, 4, 15)); // Keep the original plaza contact.
-        DurbarShrine.Build(_root, shrine, _m.Surface);
+        DurbarShrine.Build(_root, shrine + Y(square), _m.Surface);
         Pagoda(Durbar + P(17, -22), .8f, 3);
         var southeast = Durbar + P(16, 19);
         const float southeastScale = .66f;
         Pagoda(southeast, southeastScale, 3);
         new DurbarScreen(_m, southeast, southeastScale).Build();
-        Pagoda(Thamel + P(-13, 15), .41f, 1);
-        _m.Box(Stupa, new(69, .082f, 68), new("b08d74"), kind: Finish.Stone);
+        var pagoda = Thamel + P(-13, 15);
+        _m.Level(Grade.Height(pagoda));
+        Pagoda(pagoda, .41f, 1);
+
+        _m.Level(Grade.Height(Stupa));
+        Paving(Stupa, 69, 68, new("b08d74"), Finish.Stone);
         for (int i = 0; i < 4; i++)
         {
             _m.Drum(Stupa + Y(i + .5f), 42 - 3 * i, 1.03f, White, 0);
@@ -228,6 +248,7 @@ internal sealed partial class Valley
         _m.Ball(Stupa + Y(30.65f), new(1.85f, 2.3f, 1.85f), Gold, 0);
         _m.Drum(Stupa + Y(32), .34f, 2, Gold, 0);
         // Bagmati channel, with the road decks kept above the water.
+        _m.Level(Grade.Height(P(477, 80)));
         foreach (int s in new[] { -1, 1 })
             for (int i = -141; i < 300; i += 4)
             {
@@ -235,6 +256,7 @@ internal sealed partial class Valley
                 if (Roads.Any(r => r.Distance(p) < r.Width / 2 + 3)) continue;
                 _m.Box(p + Y(.43f), new(.61f, .93f, 4), new("817b6e"), kind: Finish.Stone, solid: true);
             }
+        _m.Level(0);
     }
 
     private void Pagoda(Vector3 p, float scale, int tiers)

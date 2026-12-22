@@ -41,12 +41,15 @@ internal sealed partial class Valley
         // The original DEM mesh drew one tint from the city RNG per sample.
         // Preserve its exact stream so existing plots, houses and trees stay put.
         for (int i = 0; i < 216 * 192; i++) _random.NextSingle();
-        Grade = new RoadGrade(data);
+        Grade = new RoadGrade();
         Grade.Build(root, _m);
         foreach (var s in new[] { -1, 1 })
         {
-            _m.Box(P(s * 758, 0) + Y(1.3f), new(1, 2.6f, 1180), Red, kind: Finish.Brick, solid: true);
-            _m.Box(P(0, s * 571) + Y(1.3f), new(1520, 2.6f, 1), Red, kind: Finish.Brick, solid: true);
+            // Step the perimeter footings along the same surface as the plots.
+            for (int i = -590; i < 590; i += 10)
+                Boundary(P(s * 758, i + 5), new(1, 0, 10));
+            for (int i = -760; i < 760; i += 10)
+                Boundary(P(i + 5, s * 571), new(10, 0, 1));
         }
         foreach (var road in Roads) Block(road);
         AirportHall();
@@ -57,19 +60,24 @@ internal sealed partial class Valley
         {
             var p = P(R(-840, 840), R(-660, 660));
             if (Reserved(p) || Roads.Any(r => r.Distance(p) < 31)) continue;
-            if (_random.Next(5) == 0) { Tree(p); continue; }
+            if (_random.Next(5) == 0) { Tree(p + Y(Grade.Height(p))); continue; }
             if (_plots.Exists(q => p.DistanceSquaredTo(q) < 245)) continue;
             _plots.Add(p);
+            p.Y = Grade.Height(p);
+            _m.Sill = p.Y;
             float h = R(5, 22);
             var col = _plaster[_random.Next(_plaster.Length)];
-            _m.Box(p + Y(h / 2), new(12, h, 12), col, kind: Finish.Brick, range: 0, solid: true);
+            _m.Box(p + Y(h / 2 - 1), new(12, h + 2, 12), col, kind: Finish.Brick, range: 0, solid: true);
             _m.Box(p + Y(h), new(12.5f, .28f, 12.5f), White);
             for (float j = 3; j < h - 1; j += 3)
                 _m.Box(p + Y(j), new(12.08f, 1, 12.08f), Glass, kind: Finish.Glass);
+            _m.Sill = 0;
         }
+        _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
+        _m.Level(0);
         _m.Flush();
-        Terrain = new ValleyTerrain(root, data, _plots, _trees);
+        Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
         _flora = new ValleyFlora(root, Terrain, _streetRange);
         Birds = new ValleyBirds(root);
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
@@ -83,6 +91,15 @@ internal sealed partial class Valley
         Birds.Step(dt, camera, Sky.Monsoon, Sky.Hour);
     }
 
+    private void Boundary(Vector3 p, Vector3 size)
+    {
+        // Keep the original wall on its foundations underneath the walkable bank.
+        p.Y = Grade.Height(p) - CityRelief.Embankment(p.X, p.Z);
+        _m.Sill = p.Y;
+        _m.Box(p + Y(.8f), size + Y(3.6f), Red, kind: Finish.Brick, solid: true);
+        _m.Sill = 0;
+    }
+
     private static bool Reserved(Vector3 p) => (p.X > 603 && Math.Abs(p.Z - 150) < 55)
         || p.DistanceTo(Stupa) < 45 || p.DistanceTo(Durbar) < 48 || p.DistanceTo(Park) < 42
         || Shops.Any(s => s.Inside.DistanceTo(p) < 12)
@@ -92,33 +109,17 @@ internal sealed partial class Valley
     {
         float len = road.Length, edge = road.Width / 2;
         var d = road.Dir;
+        float yaw = Mathf.Atan2(d.X, d.Z);
         var side = d.Cross(Vector3.Up);
         var mid = (road.A + road.B) / 2;
-        float yaw = Mathf.Atan2(d.X, d.Z);
-        bool graded = road.A == Gate && road.B == Bridge;
-        float asphaltOffset = .041f + R(0, .003f); // Keep the seeded city sequence identical.
-        if (graded) Grade.Markings(_m);
-        else _m.Box(mid - Y(asphaltOffset), new(road.Width, .08f, len + road.Width * .72f), new("626365"), yaw, Finish.Tar, 0);
-        if (!graded && road.Width > 8)
-        {
-            for (float i = 8; i < len - 7; i += 8)
-                _m.Box(road.A + d * i + Y(.009f), new(.105f, .012f, 3.8f), White, yaw);
-            if (len > 90)
-                for (float x = -edge + 1; x < edge; x += .85f)
-                    _m.Box(road.A + d * 10 + side * x + Y(.018f), new(.45f, .01f, 2.6f), White, yaw);
-        }
+        // Paving is part of the ground mesh. Preserve the old asphalt colour RNG draw.
+        R(0, .003f);
         foreach (int dir in new[] { -1, 1 })
         {
             var across = side * dir;
             var face = -across;
             var angle = Mathf.Atan2(face.X, face.Z);
             var foot = mid + across * (edge + .92f);
-            if (!graded && len > 26)
-            {
-                _m.Box(foot, new(1.8f, .12f, len - 19), new("b7a99a"), yaw, Finish.Stone);
-                _m.Box(foot - across * .91f, new(.16f, .16f, len - 19), new("99928a"), yaw);
-                _m.Box(mid + across * (edge - .29f) + Y(.006f), new(.09f, .012f, len - 17), Gold, yaw);
-            }
             if (len > 55 && !(mid.X > 603 && Math.Abs(mid.Z - 150) < 30))
                 Walks.Add((foot - d * (len / 2 - 14), foot + d * (len / 2 - 14)));
             Vector3? last = null;
@@ -126,7 +127,7 @@ internal sealed partial class Valley
             {
                 var pole = road.A + i * d + across * (edge + 1.67f);
                 if (Reserved(pole) || Roads.Any(r => r != road && r.Distance(pole) < r.Width / 2 + 1)) { last = null; continue; }
-                if (graded) pole.Y = Grade.Height(pole);
+                pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
                 _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), new("807c70"), solid: true);
                 _m.Beam(pole + Y(6.7f), pole + Y(6.7f) + face * 1.35f, .07f, Ink);
@@ -149,17 +150,15 @@ internal sealed partial class Valley
                 if (Reserved(p) || Roads.Any(r => r != road && r.Distance(p) < r.Width / 2 + depth * .7f)
                     || _plots.Exists(q => q.DistanceSquaredTo(p) < 30)) continue;
                 _plots.Add(p);
-                if (graded)
-                {
-                    // Keep the plot and its roof level. Continue the foundation down
-                    // past the rear falloff, with the sill at the high end of the walk.
-                    var front = p + face * (depth / 2);
-                    var half = d * (width / 2);
-                    float sill = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
-                    _m.Box(p + Y((sill - .1f) / 2), new(width, sill + .1f, depth), new("948576"), angle, Finish.Stone, 0, true);
-                    p.Y = sill;
-                }
+                // Step adjacent houses independently. Keep each storey plumb and put
+                // the sill above the high end of its walk, extending into the rear lot.
+                var front = p + face * (depth / 2);
+                var half = d * (width / 2);
+                p.Y = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
+                _m.Sill = p.Y;
+                _m.Box(p - Y(1), new(width, 2, depth), new("948576"), angle, Finish.Stone, 0, true);
                 House(p, width, depth, angle, old);
+                _m.Sill = 0;
             }
         }
     }
@@ -271,7 +270,7 @@ internal sealed partial class Valley
             int slot = (int)(p.X - 600) / 11 + (p.Z == 170 ? 5 : 0);
             using var generator = (GodotObject)GD.Load<GDScript>("res://src/Kathmandu/ApproachTree.gd").New();
             var tree = generator.Call("build", slot, _streetRange).As<Node3D>();
-            tree.Position = p;
+            tree.Position = p + Y(_m.Offset);
             _root.AddChild(tree);
         }
         else _m.Drum(p + Y(h * .32f), .34f, h * .65f, Wood);
@@ -288,7 +287,7 @@ internal sealed partial class Valley
             _root.AddChild(new MeshInstance3D
             {
                 Mesh = _canopy,
-                Position = b,
+                Position = b + Y(_m.Offset),
                 Scale = size * .59f,
                 Rotation = Vector3.Up * (i * 2.39f),
                 VisibilityRangeEnd = 130

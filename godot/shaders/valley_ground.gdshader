@@ -20,14 +20,13 @@ void fragment() {
     vec3 warp = texture(noise_tex, p / 12800.0).rgb;
     vec3 mottling = texture(noise_tex, (p + warp.xy * 5.) / 1880.).rgb;
     vec3 grit = texture(noise_tex, p * .014).rgb;
-    float built = smoothstep(.19,.81, COLOR.a + .25 * (mottling.g-.5));
     float wet = 1.0 - smoothstep(.0, 21., UV.x + (mottling.g-.5)*8.);
     float shade = smoothstep(.04, .74, COLOR.r + .25 * (mottling.r-.5));
     float stone = max(COLOR.b, 1.-smoothstep(.68,.89,up));
     vec3 grass = mix(vec3(.245,.192,.076),vec3(.062,.12,.026),smoothstep(.19,.79,warp.g * .6 + .4 * mottling.r));
     grass = mix(grass,vec3(.076,.124,.048), wet);
     grass = mix(grass,vec3(.031,.066,.032),shade);
-    vec3 ground = mix(grass,vec3(.30,.241,.16),built);
+    vec3 ground = grass;
     vec3 rubble = texture(gravel, p / 3.65).rgb;
     vec3 rock = texture(cliff, p / 9.3 + world.yy*.064).rgb;
     ground = mix(ground, rock*1.35, smoothstep(.17,.8,stone));

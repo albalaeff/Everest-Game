@@ -14,13 +14,16 @@ internal sealed partial class ValleyTerrain
     // behind the skyline so the far side of the hills doesn't end at a straight edge.
     private const int Inner = 1600, Edge = 3520, Centre = 340, Count = Centre * 2 + 1;
     private readonly record struct Site(float Y, float Trees, float Bank, float Rice, float Rock,
-        float Level, float Contour, float Built);
+        float Level, float Contour);
     private readonly Site[] _grid = new Site[Count * Count];
+    internal const float Waterline = CityRelief.River - .026f;
+    private readonly RoadGrade _grade;
     private readonly byte[] _dem;
     private readonly Dictionary<(int, int), List<(Vector3 Centre, float Radius)>> _lots = [];
 
-    internal ValleyTerrain(Node3D root, byte[] dem, List<Vector3> plots, List<Vector3> trees)
+    internal ValleyTerrain(Node3D root, byte[] dem, List<Vector3> plots, List<Vector3> trees, RoadGrade grade)
     {
+        _grade = grade;
         _dem = dem;
         foreach (var p in plots) Reserve(p, 9.6f);
         foreach (var p in trees) Reserve(p, 2.4f);
@@ -51,6 +54,7 @@ internal sealed partial class ValleyTerrain
 
     private void Reserve(Vector3 p, float radius)
     {
+        p.Y = 0;
         int i = (int)Floor(p.X / 64), j = (int)Floor(p.Z / 64);
         for (int z = j - 1; z <= j + 1; z++)
             for (int x = i - 1; x <= i + 1; x++)
@@ -83,6 +87,8 @@ internal sealed partial class ValleyTerrain
 
     internal (float Height, float Forest, float Bank, float Paddy, float Rock) Sample(float x, float z)
     {
+        if (Abs(x) <= CityRelief.East && Abs(z) <= CityRelief.SouthEdge)
+            return (_grade.Height(P(x, z)), 0, Max(Abs(x - 477) - 9.5f, Max(-145 - z, z - 305)), 0, 0);
         float u = Index(x), v = Index(z);
         int i = (int)u, j = (int)v, k = j * Count + i;
         u -= i;
@@ -93,9 +99,7 @@ internal sealed partial class ValleyTerrain
         var c = _grid[k + Count + 1];
         float Blend(float low, float mid, float high) =>
             low * (1 - Max(u, v)) + mid * Abs(u - v) + high * Min(u, v);
-        float bank = Blend(a.Bank, b.Bank, c.Bank);
-        if (Abs(x - 477) < 55 && z is >= -145 and <= 305) bank = Abs(x - 477) - 9.5f;
-        return (Blend(a.Y, b.Y, c.Y), Blend(a.Trees, b.Trees, c.Trees), bank,
+        return (Blend(a.Y, b.Y, c.Y), Blend(a.Trees, b.Trees, c.Trees), Blend(a.Bank, b.Bank, c.Bank),
             Blend(a.Rice, b.Rice, c.Rice), Blend(a.Rock, b.Rock, c.Rock));
     }
 
@@ -188,14 +192,10 @@ internal sealed partial class ValleyTerrain
 
     private Site Generate(float x, float z)
     {
-        float distance = Max(Abs(x) - 960, Abs(z) - 736);
-        if (distance <= 0)
-        {
-            float hump = (1 - Ease(5, 48, Abs(x - 758))) * (1 - Ease(9, 36, Abs(z - 150)));
-            float bank = Max(Abs(x - 477) - 9.5f, Max(-145 - z, z - 305));
-            float built = Clear(x, z, .6f) ? 0 : 1 - hump;
-            return new(-.05f + 3.2f * hump, 0, bank, 0, 0, -.026f, 0, built);
-        }
+        float distance = Max(Abs(x) - CityRelief.East, Abs(z) - CityRelief.SouthEdge);
+        // The last ring of the street mesh tapers to zero. Only its perimeter is
+        // shared. Interior ground, including the riverbed, belongs to RoadGrade.
+        if (distance <= 0) return new(0, 0, River(x, z).Bank, 0, 0, -.026f, 0);
 
         float land = Noise(x / 310, z / 310), fine = Noise(x / 46, z / 46);
         float patch = .58f * Noise(x / 123, z / 123) + .42f * fine;
@@ -213,11 +213,11 @@ internal sealed partial class ValleyTerrain
         float bed = water - .46f + 1.24f * Ease(-7, 8, shore);
         y = float.Lerp(bed, Max(y, (water + .82f) * (1 - Ease(45, 202, shore))), cut);
         // Keep the alluvial ground near the springs continuous as creeks taper out.
-        y = float.Lerp(-.05f, y, blend);
+        y = float.Lerp(0, y, blend);
         float shade = Max(Ease(800, 1700, -z), Ease(800, 1500, x) * Ease(700, 1600, z));
         float rock = Ease(64, 190, y) * Ease(.65f, .83f, patch);
         float forest = Ease(18, 83, y) * Ease(.18f, .48f, patch + shade * .08f)
             * (.72f + .28f * shade) * (1 - rock) * (1 - rice) * Ease(12, 55, shore);
-        return new(y, forest, shore, rice, rock, float.Lerp(-.026f, water, blend), contour, 0);
+        return new(y, forest, shore, rice, rock, float.Lerp(-.026f, water, blend), contour);
     }
 }

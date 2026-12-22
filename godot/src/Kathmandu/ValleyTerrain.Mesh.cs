@@ -44,7 +44,7 @@ internal sealed partial class ValleyTerrain
         // Render the preserved urban reach continuously below all three crossing decks.
         for (int j = -145; j < 305; j += 2)
         {
-            Vector3 a = new(467.5f, -.026f, j), b = new(486.5f, -.026f, j);
+            Vector3 a = new(467.5f, Waterline, j), b = new(486.5f, Waterline, j);
             Vector3 c = b + Vector3.Back * 2, d = a + Vector3.Back * 2;
             foreach (var p in new[] { a, b, c, a, c, d })
             {
@@ -99,14 +99,13 @@ internal sealed partial class ValleyTerrain
                 var dx = Point(Math.Min(Count - 1, a + 1), b) - Point(Math.Max(a - 1, 0), b);
                 var dz = Point(a, Math.Min(Count - 1, b + 1)) - Point(a, Math.Max(b - 1, 0));
                 normals[k] = dz.Cross(dx).Normalized();
-                masks[k] = new(s.Trees, s.Rice, s.Rock, s.Built);
+                masks[k] = new(s.Trees, s.Rice, s.Rock);
                 uv[k] = new(s.Bank, s.Contour);
                 if (i == 0 || j == 0) continue;
                 float px = (points[k].X + points[k - 1].X) / 2;
                 float pz = (points[k].Z + points[k - n].Z) / 2;
-                bool city = Abs(px) <= 960 && Abs(pz) <= 736;
-                bool contact = (!city || Abs(px - 758) < 56 && Abs(pz - 150) < 44)
-                    && Abs(px) < Edge && Abs(pz) < Edge;
+                if (Abs(px) <= CityRelief.East && Abs(pz) <= CityRelief.SouthEdge) continue;
+                bool contact = Abs(px) < Edge && Abs(pz) < Edge;
 
                 void Triangle(int l, int m, int r)
                 {
@@ -119,7 +118,6 @@ internal sealed partial class ValleyTerrain
                         floor.Add(points[m]);
                         floor.Add(points[r]);
                     }
-                    if (city) return;
                     if (Min(uv[l].X, Min(uv[m].X, uv[r].X)) < 18)
                     {
                         void Surface(int id)
@@ -142,6 +140,8 @@ internal sealed partial class ValleyTerrain
                 Triangle(k - n - 1, k, k - 1);
             }
 
+        if (next == 0) return;
+        Array.Resize(ref indices, next);
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
