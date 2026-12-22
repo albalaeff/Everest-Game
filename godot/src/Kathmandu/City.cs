@@ -34,6 +34,8 @@ public partial class City : Node3D
         FloorSnapLength = .25f
     };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 5800, Fov = 71 };
+    private readonly WalkPresentation _walk = new();
+    private WalkPose OnFootPose => new(_feet.Position, _step);
     private readonly CityHud _hud = new();
     private Valley _valley = null!;
     private StreetLife _life = null!;
@@ -74,7 +76,8 @@ public partial class City : Node3D
         _hud.Game = this;
         _sound = new CitySound(this);
         Input.MouseMode = Input.MouseModeEnum.Captured;
-        _camera.Position = _feet.Position + Vector3.Up * 1.65f;
+        _walk.Reset();
+        _camera.Position = OnFootPose.Eye;
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
     }
@@ -108,6 +111,7 @@ public partial class City : Node3D
 
     internal void Open(Page next)
     {
+        _walk.Reset();
         Panel = next;
         Selection = next == Page.Map ? Target : 0;
         GetTree().Paused = next != Page.Play;
@@ -194,6 +198,7 @@ public partial class City : Node3D
                 _feet.Position = point;
                 _feet.CollisionMask = 1 | 2 | 4 | 8 | 16;
                 _feet.CollisionLayer = 32;
+                _walk.Reset();
                 Vehicle.Driving = false;
                 Vehicle.ShowCabin(false);
                 _yaw = Vehicle.Rotation.Y;
@@ -212,6 +217,7 @@ public partial class City : Node3D
             Toast = 0;
             _feet.CollisionMask = 0;
             _feet.CollisionLayer = 0;
+            _walk.Reset();
             Vehicle.Driving = true;
             Vehicle.ShowCabin(_driverView);
             _yaw = Vehicle.Rotation.Y;
@@ -272,9 +278,15 @@ public partial class City : Node3D
             velocity.Y = -2;
             _feet.Velocity = velocity;
             var last = _feet.Position;
+            float lastStep = _step;
             _feet.MoveAndSlide();
             _step += last.DistanceTo(_feet.Position) * 5.05f;
-            if (_feet.Position.Y < -1) _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+            if (_feet.Position.Y < -1)
+            {
+                _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+                _walk.Reset();
+            }
+            else _walk.Accept(new(last, lastStep), OnFootPose);
         }
         _life.Step(dt, Player, Vehicle.Position);
         Shop = Driving ? null : Shops.FirstOrDefault(s => Player.DistanceTo(s.Inside) < 2.78f && (Player - s.Door).Dot(s.Inside - s.Door) > 2.1f);
@@ -312,7 +324,8 @@ public partial class City : Node3D
         }
         else
         {
-            _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step));
+            var pose = _walk.Sample(OnFootPose, Engine.GetPhysicsInterpolationFraction());
+            _camera.Position = pose.Eye;
             _camera.Rotation = new(_pitch, _yaw, 0);
         }
         _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal, _step);
