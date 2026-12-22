@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using static Everest.Core.OptionValue;
 
 namespace Everest.Core;
 
@@ -161,8 +162,6 @@ public sealed record Graphics
         var size = (int)Math.Clamp(Number(value), 1024, 8192);
         return 1 << (int)Math.Floor(Math.Log2(size));
     }
-
-    private static double Number(string value) => double.Parse(value, CultureInfo.InvariantCulture);
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }
