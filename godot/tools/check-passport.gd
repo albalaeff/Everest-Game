@@ -13,14 +13,18 @@ func verify(ok: bool, label: String) -> void:
 		failed = true
 		push_error(label)
 
-func trial(hz: int, fault: String) -> void:
+func trial(hz: int, fault: String, visit := 0) -> void:
 	var scene = Scene.instantiate()
 	var signals := []
 	scene.finished.connect(func(result): signals.append(result))
 	scene.size = Vector2(1280,720)
+	scene.set_meta("passport_visit",visit)
 	root.add_child(scene)
 	scene.set_process(false)
 	var pair = scene.actors
+	var expected = pair.Clerk.new()
+	expected.choose_inspection(visit)
+	verify(pair.clerk.inspection == expected.inspection,"visit metadata selects take")
 	verify(scene.active and scene.can_process(),"process while city paused")
 	verify(scene.get_node("Picture/View").size == Vector2i(1280,720),"HUD size")
 	verify(pair.registered(3.20) and pair.registered(10.40),"two live wrist registrations")
@@ -66,13 +70,48 @@ func trial(hz: int, fault: String) -> void:
 		verify(signals.is_empty(),"no finish on cancel")
 	else:
 		verify(signals == [false],"reject lost actor or missed grip")
-	print("Passport ",hz," Hz ",fault," seconds ",scene.elapsed," scan frames ",sweeps," signals ",signals)
+	print("Passport take ",pair.clerk.inspection," at ",hz," Hz ",fault," seconds ",scene.elapsed," scan frames ",sweeps," signals ",signals)
+	scene.free()
+
+func check_takes() -> void:
+	var scene = Scene.instantiate()
+	root.add_child(scene)
+	var pair = scene.actors
+	var previous = -1
+	var marks = {}
+	for visit in 12:
+		if visit % 3 == 0:
+			marks.clear()
+		pair.clerk.choose_inspection(visit)
+		var take = pair.clerk.inspection
+		verify(take != previous and not marks.has(take),"distinct inspections")
+		previous = take
+		marks[take] = true
+		for t in [3.2,10.4]:
+			verify(pair.registered(t),"shared marker")
+		pair.pose(7.7)
+		verify(scene.on_reader(),"shared scan position")
+		for t in [5.6,8.6]:
+			pair.pose(t)
+			var hand = pair.lid.affine_inverse()*pair.clerk.pose("L Hand").origin
+			pair.clerk.choose_inspection(0)
+			pair.pose(t)
+			var rest = pair.lid.affine_inverse()*pair.clerk.pose("L Hand").origin
+			var shift = .0
+			if take == pair.clerk.Inspection.TRACE and t < 6:
+				shift = .028
+			if take == pair.clerk.Inspection.BRACE and t > 8:
+				shift = -.041
+			verify(absf(hand.z-rest.z-shift)<.001,"left grip follows page")
+			pair.clerk.choose_inspection(visit)
 	scene.free()
 
 func run() -> void:
 	paused = true
-	for hz in [20,24,30,59,60,120]:
-		trial(hz,"")
+	check_takes()
+	for visit in 3:
+		for hz in [20,24,30,59,60,120]:
+			trial(hz,"",visit)
 	for fault in ["cancel","drop","cover","camera","mismatch"]:
 		trial(30,fault)
 	quit(1 if failed else 0)

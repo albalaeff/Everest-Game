@@ -8,6 +8,7 @@ public partial class CityHud
     private const string PassportScene = "res://src/Kathmandu/Passport/scene.tscn";
     private Control? _passport;
     private double _passportTime;
+    private int _passportVisit;
     private bool _restoreWorld;
     private bool _cancelPassport;
     internal bool PresentingPassport => _passport is not null;
@@ -47,6 +48,8 @@ public partial class CityHud
             FinishPassport(scene, false);
             return;
         }
+        // This lane has a private performance sequence. No trip or city RNG.
+        scene.SetMeta("passport_visit", _passportVisit++);
         scene.ProcessMode = ProcessModeEnum.Always;
         // A Node2D parent provides no Control anchor rect. DrawSetTransform
         // scales HUD draws alone, so size the child in actual viewport units.

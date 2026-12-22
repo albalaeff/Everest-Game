@@ -22,6 +22,7 @@ func _ready() -> void:
 	if not actors.build(stage):
 		call_deferred("emit_signal","finished",false)
 		return
+	actors.clerk.choose_inspection(get_meta("passport_visit",0))
 	props = Props.new()
 	props.build(stage)
 	camera = Shots.new()

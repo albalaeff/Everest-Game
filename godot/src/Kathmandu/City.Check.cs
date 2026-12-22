@@ -204,6 +204,7 @@ public partial class City
             using var input = new InputEventKey { Pressed = true, Keycode = key };
             GetViewport().PushInput(input, true);
         }
+        int Visit() => _hud.GetNode<Control>("Passport").GetMeta("passport_visit", -1).AsInt32();
         bool Closed() => !Trip.Cleared && IsInstanceValid(_valley.GateDoor) && !_valley.GateDoor.IsQueuedForDeletion();
         async Task Run(Key key, string name)
         {
@@ -213,6 +214,7 @@ public partial class City
             var position = Player;
             Press(Key.Enter);
             verify(_hud.PresentingPassport && GetTree().Paused && Closed(), "one passport check");
+            verify(Visit() == (key == Key.Enter ? 2 : 1), "one take per confirmation");
             if (key == Key.Enter)
             {
                 // Capture waits five physics ticks and the end of the render.
@@ -255,7 +257,7 @@ public partial class City
 
         Press(Key.E);
         Press(Key.KpEnter);
-        verify(_hud.PresentingPassport, "keypad starts passport");
+        verify(_hud.PresentingPassport && Visit() == 0, "keypad starts passport");
         await frames(8);
         // Keep this inside the physics tick to exercise idle-only resume.
         Press(Key.Escape);

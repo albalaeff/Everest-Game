@@ -1,11 +1,26 @@
 extends "officer.gd"
+const Reading = preload("reading.gd")
 
 const EXTRA = ["L Forearm","L Hand","L Finger1","L Finger11","L Finger2","L Finger21","L Finger3","L Finger4"]
 const SCREEN = Vector3(1.05,1.54,-.72)
+enum Inspection { TILT, TRACE, BRACE }
+var inspection := Inspection.TILT
 var rest: Transform3D
 var left_margin: float
 var segment_a: float
 var segment_b: float
+
+# Start each three-take set with a tilt. Shuffle the other two by actor,
+# action and set number, so even across refills the preceding take changes.
+func choose_inspection(visit: int) -> void:
+	var slot = visit % 3
+	var first_trace = hash([MODEL,"inspect",floori(visit/3.0)]) % 2 == 0
+	if slot == 0:
+		inspection = Inspection.TILT
+	elif (slot == 1) == first_trace:
+		inspection = Inspection.TRACE
+	else:
+		inspection = Inspection.BRACE
 
 func bind(actor: Node3D, anchor := Transform3D.IDENTITY) -> bool:
 	if not super.bind(actor,anchor):
@@ -52,7 +67,13 @@ func left(goal: Transform3D, blend: float) -> void:
 func page_hand(book: Transform3D,t: float) -> void:
 	var w = window(t,3.40,4.43,9.14,10.22)
 	var leaf = cover(book,t)
-	var target = leaf * Vector3(-.0625,0,.006)
+	# The left index travels along the short edge of the moving leaf.
+	var edge := .006
+	if inspection == Inspection.TRACE:
+		edge += .028*window(t,4.91,5.48,5.84,6.35)
+	elif inspection == Inspection.BRACE:
+		edge -= .041*window(t,8.25,8.49,8.70,9.04)
+	var target = leaf * Vector3(-.0625,0,edge)
 	var curl = Basis(Vector3.UP,-.22)*Basis(Vector3.RIGHT,PI)
 	var wrist = Transform3D(book.basis*curl, target - book.basis*curl*Vector3(.16205,.029,-.021))
 	var goal = rest.interpolate_with(wrist,w)
@@ -76,7 +97,15 @@ func evaluate(t: float) -> Transform3D:
 	if clock >= .89999:
 		restore()
 		var pitch = 19 + 10*draw - 5*inspect + 3*scan - 23*look
-		lean(.99 - .72*draw+.26*scan, pitch,15-11*draw-32*look)
+		var reading = Reading.offset(t)
+		var angle = 15-11*draw-32*look
+		lean(.99 - .72*draw+.26*scan,pitch,angle)
+		# Neck also parents both clavicles on this rig. Keep the donor
+		# motion on Head so the two arm solves retain their exact anchors.
+		if reading != Vector2.ZERO:
+			var facing = Basis(Vector3.UP,deg_to_rad(-angle-reading.y))
+			var dip = Basis(Vector3.BACK,deg_to_rad(-pitch-reading.x))
+			orient("Head", facing*dip*initial_head)
 		var dest = Vector3(.342,1.418,.127) + Vector3(.014,.028,-.005)*inspect
 		dest = dest.lerp(Vector3(.453,1.334,.125),scan)
 		var basis = Basis(Vector3.UP,.23*draw)*Basis(Vector3.BACK,.29*draw+.15*inspect-.34*scan)*at_edge.basis
