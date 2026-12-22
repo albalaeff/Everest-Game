@@ -24,13 +24,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
 
       - name: Check that the parent is the reviewed game and only this probe differs
         working-directory: .
         run: |
           $reviewed = '7f07c1671932b0c73912a8d4aca68f44e72c55ab'
-          if ((git rev-parse HEAD~1) -ne $reviewed) { throw 'Unexpected base' }
+          if ((git rev-parse HEAD~2) -ne $reviewed) { throw 'Unexpected base' }
           $paths = @(git diff --name-only $reviewed HEAD --)
           $expected = @('.github/kathmandu/StandingQA.gd', '.github/workflows/standing-qa.yml')
           if ($LASTEXITCODE -or (Compare-Object $expected $paths)) { throw "Unexpected paths $paths" }
@@ -74,7 +74,7 @@ jobs:
           $env:STANDING_OUT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\standing").FullName
           $env:STANDING_PROFILE = "EverestStanding-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           if (Test-Path override.cfg) { throw 'Unexpected project override' }
-          @('[application]', 'config/use_custom_user_dir=true', ('config/custom_user_dir="' + $env:STANDING_PROFILE + '"')) |
+          @('[application]', 'config/use_custom_user_dir=true', ('config/custom_user_dir_name="' + $env:STANDING_PROFILE + '"')) |
             Set-Content override.cfg -Encoding utf8NoBOM
           if (Test-Path tools/StandingQA.gd) { throw 'Unexpected existing probe' }
           Copy-Item ../.github/kathmandu/StandingQA.gd tools/StandingQA.gd
