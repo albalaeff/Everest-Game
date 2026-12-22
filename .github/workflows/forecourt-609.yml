@@ -1,0 +1,156 @@
+name: Kathmandu forecourt taxi review
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/forecourt-609.yml"
+      - ".github/kathmandu/Forecourt609Probe.cs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forecourt-609-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot-ci/forecourt-609-hosted-qa'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage bounded native observer in disposable checkout
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $merge=git rev-parse HEAD
+          $parents=@(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
+          $base=$parents[0]
+          Write-Host "actual base=$base PR head=$env:PR_HEAD integration=$merge"
+          git -C .. fetch --depth=1 origin $base
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $allowed=@('.github/kathmandu/Forecourt609Probe.cs','.github/workflows/forecourt-609.yml','godot/src/Kathmandu/StreetLife.cs','godot/src/Kathmandu/ForecourtTaxi.gd','godot/src/Kathmandu/ForecourtTaxi.gd.uid')
+          $changed=@(git -C .. diff --name-only $base $merge)
+          if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
+          function Replace-Once($path,$old,$replacement) {
+            $p=(Resolve-Path $path).Path; $content=[IO.File]::ReadAllText($p).Replace("`r`n","`n")
+            if ([regex]::Matches($content,[regex]::Escape($old)).Count -ne 1) { throw "Unexpected source anchor in $path" }
+            [IO.File]::WriteAllText($p,$content.Replace($old,$replacement))
+          }
+          Replace-Once 'src/Kathmandu/StreetLife.cs' 'internal sealed class StreetLife' 'internal sealed partial class StreetLife'
+          $end=@'
+                      Place(m, dt);
+                  }
+              }
+          }
+          '@
+          # After actual existing motor/walker loops, no extra simulation step.
+          $instrumented=@'
+                      Place(m, dt);
+                  }
+          #if DEBUG
+                  ObserveForecourt(viewer, car);
+          #endif
+              }
+          }
+          '@
+          Replace-Once 'src/Kathmandu/StreetLife.cs' $end $instrumented
+          $dispatch=@'
+          if (_checking) CallDeferred(nameof(CheckCity));
+          #if DEBUG
+                  if (!_checking && OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") is "fresh" or "reload")
+                      CallDeferred(nameof(CheckForecourt609));
+          #endif
+          '@
+          Replace-Once 'src/Kathmandu/City.cs' 'if (_checking) CallDeferred(nameof(CheckCity));' $dispatch
+          Copy-Item ../.github/kathmandu/Forecourt609Probe.cs src/Kathmandu/Forecourt609Probe.cs
+
+      - name: Import and compile exact candidate
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Observe actual fresh visit and saved clearance reload
+        timeout-minutes: 25
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
+          $root=New-Item -ItemType Directory "$env:RUNNER_TEMP\forecourt609-output"
+          $name='ktm-609-'+[Guid]::NewGuid().ToString('N')
+          $env:EVEREST_FORECOURT_PROFILE_NAME=$name
+          $p=(Resolve-Path 'project.godot').Path
+          $original=[IO.File]::ReadAllText($p)
+          $anchor='[application]'
+          if ([regex]::Matches($original,[regex]::Escape($anchor)).Count -ne 1 -or $original.Contains('config/use_custom_user_dir')) { throw 'Unexpected project profile settings' }
+          $settings=$anchor+"`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$name`""
+          [IO.File]::WriteAllText($p,$original.Replace($anchor,$settings))
+          Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
+          $failed=$false
+          foreach ($visit in @('fresh','reload')) {
+            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected free cursor' }
+            $env:EVEREST_FORECOURT_OBSERVE=$visit
+            $env:EVEREST_FORECOURT_OUTPUT=(New-Item -ItemType Directory "$root\$visit").FullName
+            $log=Join-Path $env:RUNNER_TEMP "forecourt-$visit.log"
+            $err=Join-Path $env:RUNNER_TEMP "forecourt-$visit.err"
+            $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
+            $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+            if (!$proc.WaitForExit(600000)) { $proc.Kill($true); $proc.WaitForExit(); throw "Owned $visit exceeded its bound" }
+            $status=$proc.ExitCode
+            Get-Content $log,$err
+            Write-Host "KTM609 $visit exit $status cursor $([System.Windows.Forms.Cursor]::Clip)"
+            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Unexpected cursor/process residue' }
+            Get-Content $log | Where-Object { $_ -match '^KTM609 ' } | Set-Content (Join-Path $env:EVEREST_FORECOURT_OUTPUT 'trajectory.log')
+            if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM609 COMPLETE $visit") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
+          }
+          if ($failed) { throw 'Visit probe did not complete; inspect retained output' }
+          "Real fresh visit and cleared reload observed. Exact phase, clearance, visibility and wheel review remains." >> $env:GITHUB_STEP_SUMMARY
+
+      # Only authored in-game telemetry and a visible game viewport, never profile/saves.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: forecourt609
+          path: |
+            ${{ runner.temp }}/forecourt609-output/*/trajectory.log
+            ${{ runner.temp }}/forecourt609-output/*/taxi-visible.png
+          retention-days: 1
+          if-no-files-found: warn
+
