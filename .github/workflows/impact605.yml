@@ -115,14 +115,14 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Check broad walls and narrow contacts at both ends
+      - name: Check broad walls, seams and narrow contacts at both ends
         if: matrix.version == 'candidate'
         timeout-minutes: 2
         run: |
           $lines = @(& $env:GODOT --headless --path . --fixed-fps 60 --script ../.github/kathmandu/Contact605Test.gd 2>&1)
           $result = $LASTEXITCODE
           $lines
-          if ($result -ne 0 -or @($lines -match '^CONTACT605 ').Count -ne 6 -or ($lines -match 'ERROR:')) { throw 'Contact selection regression failed' }
+          if ($result -ne 0 -or @($lines -match '^CONTACT605 ').Count -ne 6 -or @($lines -match '^SEAM605 ').Count -ne 4 -or ($lines -match 'ERROR:')) { throw 'Contact selection regression failed' }
 
       - name: Run exact stock car in isolated empty fixture
         timeout-minutes: 18

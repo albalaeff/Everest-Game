@@ -36,7 +36,7 @@ func _panel(car: Probe, node: MeshInstance3D, size: Vector3, height: float) -> v
 	node.position.y = height
 	car.add_child(node)
 
-func _case(n: int, end: int, size: Vector3, expected: int) -> Probe:
+func _case(n: int, end: int, size: Vector3, expected: int, gap: float = -1.0) -> Probe:
 	var car := Probe.new()
 	car.position = Vector3(n * 12, .67, 0)
 	car.expected = expected
@@ -52,6 +52,14 @@ func _case(n: int, end: int, size: Vector3, expected: int) -> Probe:
 	_panel(car, car.skin, Vector3(1.9, .78, 4.368), .015)
 	_panel(car, car.bumper, Vector3(1.9, .2, 4.48), -.235)
 	root.add_child(car)
+	if gap >= 0:
+		for side in [-1, 1]:
+			var tile := StaticBody3D.new()
+			tile.collision_mask = 0
+			tile.collision_layer = 1
+			_shape(tile, Vector3(n * 12 + side * (size.x + gap) * .5, .685, end * 3.25), size)
+			root.add_child(tile)
+		return car
 	var wall := StaticBody3D.new()
 	wall.collision_mask = 0
 	wall.collision_layer = 1
@@ -65,6 +73,10 @@ func _test() -> void:
 		cases.append(_case(cases.size(), end, Vector3(10, 3, .5), 1))
 		cases.append(_case(cases.size(), end, Vector3(10, .12, .5), 0))
 		cases.append(_case(cases.size(), end, Vector3(.12, 3, .5), 0))
+	var seams: Array[Probe] = []
+	for end in [-1, 1]:
+		for gap in [0.0, 0.2]:
+			seams.append(_case(cases.size() + seams.size(), end, Vector3(5, 3, .5), 1 if gap == 0 else 2, gap))
 	for i in 45:
 		await physics_frame
 	var passed := true
@@ -74,4 +86,7 @@ func _test() -> void:
 		print("CONTACT605 ", car.events, " owner ", owner, " expected ", car.expected, " hit ", car.point)
 		if car.events != 1 or owner != car.expected or absf(car.point.y - y) > .001:
 			passed = false
+	for car in seams:
+		print("SEAM605 ", car.events, " expected ", car.expected)
+		if car.events != car.expected: passed = false
 	quit(0 if passed else 1)

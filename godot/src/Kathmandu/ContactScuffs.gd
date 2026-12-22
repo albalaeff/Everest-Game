@@ -51,29 +51,44 @@ func observe(body: RigidBody3D, state: PhysicsDirectBodyState3D, skin: MeshInsta
 			sources[id] = other
 			faces[id] = []
 			order.append(id)
-		# Godot's named local contact position/normal are world-space at pair setup.
-		var face := _world_face(other, state.get_contact_collider_shape(i), state.get_contact_local_normal(i), state.get_contact_local_position(i))
+		# The point on the wall stays on its plane even when the chassis penetrates it.
+		var face := _world_face(other, state.get_contact_collider_shape(i), state.get_contact_local_normal(i), state.get_contact_collider_position(i))
 		if not face.is_empty(): faces[id].append(face)
 	if not _active.is_empty(): _retain_nearby(body, state, touching)
+	# Two flush wall tiles can first touch the bumper in the same physics step.
+	# Count that continuous face once, without suppressing a separated obstacle.
+	var handled: Dictionary[int, bool] = {}
 	for id in order:
-		if not armed or _active.has(id): continue
+		if not armed or _active.has(id) or handled.has(id): continue
+		var group: Array[int] = [id]
+		handled[id] = true
 		var joined := false
-		for previous in _active:
-			if not touching.has(previous): continue
-			for a: Dictionary in _faces.get(previous, []):
-				for b: Dictionary in faces[id]:
-					if _joins_face(a, b):
-						joined = true
-						break
-				if joined: break
-			if joined: break
+		var cursor := 0
+		while cursor < group.size():
+			var current := group[cursor]
+			cursor += 1
+			if faces[current].is_empty(): continue
+			for previous in _active:
+				if touching.has(previous) and _shares_seam(_faces.get(previous, []), faces[current]):
+					joined = true
+					break
+			for peer in order:
+				if handled.has(peer) or _active.has(peer): continue
+				if _shares_seam(faces[current], faces[peer]):
+					handled[peer] = true
+					group.append(peer)
 		if not joined:
-			var other: StaticBody3D = sources[id]
-			_first_touch(body, state, pose, skin, bumper, other, first[id])
+			_first_touch(body, state, pose, skin, bumper, sources[id], first[id], group)
 	for id in touching:
 		if not first.has(id) and _faces.has(id): faces[id] = _faces[id]
 	_active = touching
 	_faces = faces
+
+static func _shares_seam(earlier: Array, current: Array) -> bool:
+	for a: Dictionary in earlier:
+		for b: Dictionary in current:
+			if _joins_face(a, b): return true
+	return false
 
 static func _world_face(other: StaticBody3D, index: int, n: Vector3, point: Vector3) -> Dictionary:
 	if other.collision_layer != WORLD or other is AnimatableBody3D or index < 0 or not n.is_normalized() or not point.is_finite():
@@ -128,12 +143,12 @@ static func _joins_face(a: Dictionary,b: Dictionary) -> bool:
 	return p.x >= seam_lo.x-.04 and p.x <= seam_hi.x+.04 and p.y >= seam_lo.y-.04 and p.y <= seam_hi.y+.04
 
 func _first_touch(body: RigidBody3D, state: PhysicsDirectBodyState3D, pose: Transform3D, skin: MeshInstance3D, bumper: MeshInstance3D,
-		other: StaticBody3D, first: int) -> void:
+		other: StaticBody3D, first: int, group: Array[int]) -> void:
 	var peak := 0.0
 	var face := Vector3.ZERO
 	var candidates: Array[int] = []
 	for i in range(first, state.get_contact_count()):
-		if state.get_contact_collider_id(i) != other.get_instance_id():
+		if not group.has(state.get_contact_collider_id(i)):
 			continue
 		# Godot Physics 4.8 reports a world normal toward us and world point velocities.
 		# New points can have zero impulse. Later points can carry warm-start impulses.
