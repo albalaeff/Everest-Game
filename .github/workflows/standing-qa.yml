@@ -1,0 +1,120 @@
+name: Standing motion review
+
+on:
+  push:
+    branches: [codex/648-standing-qa]
+
+permissions:
+  contents: read
+
+jobs:
+  standing:
+    if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Check that the parent is the reviewed game and only this probe differs
+        working-directory: .
+        run: |
+          $reviewed = '7f07c1671932b0c73912a8d4aca68f44e72c55ab'
+          if ((git rev-parse HEAD~1) -ne $reviewed) { throw 'Unexpected base' }
+          $paths = @(git diff --name-only $reviewed HEAD --)
+          $expected = @('.github/kathmandu/StandingQA.gd', '.github/workflows/standing-qa.yml')
+          if ($LASTEXITCODE -or (Compare-Object $expected $paths)) { throw "Unexpected paths $paths" }
+          Write-Host "Standing game $reviewed at QA head $env:GITHUB_SHA"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Observe two stationary actors in the ordinary arrival view
+        timeout-minutes: 15
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected an unrestricted cursor' }
+          $env:STANDING_OUT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\standing").FullName
+          $env:STANDING_PROFILE = "EverestStanding-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (Test-Path override.cfg) { throw 'Unexpected project override' }
+          @('[application]', 'config/use_custom_user_dir=true', ('config/custom_user_dir="' + $env:STANDING_PROFILE + '"')) |
+            Set-Content override.cfg -Encoding utf8NoBOM
+          if (Test-Path tools/StandingQA.gd) { throw 'Unexpected existing probe' }
+          Copy-Item ../.github/kathmandu/StandingQA.gd tools/StandingQA.gd
+          $log = Join-Path $env:RUNNER_TEMP standing.log
+          # Leave both clocks unforced. The draw timestamps reveal actual renderer cadence.
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --script res://tools/StandingQA.gd -- --quality=medium --windowed 2>&1 |
+            Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "Exit $result, final cursor limits $after"
+          if ($result -ne 0 -or $after -ne $desktop) { throw 'Shutdown or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          $lines = @(Get-Content $log)
+          if ($lines -match '^(SCRIPT )?ERROR:|^STANDING FAIL' -or $lines -cnotcontains 'STANDING COMPLETE' -or
+              ($lines -match '^STANDING SAMPLE ').Count -ne 481 -or ($lines -match '^STANDING RESULT ').Count -ne 2) {
+            throw 'Incomplete motion evidence or engine error'
+          }
+          $lines -cmatch '^STANDING ' | Set-Content "$env:STANDING_OUT\trace.txt"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in 0,1) {
+            $frame = [System.Drawing.Bitmap]::new("$env:STANDING_OUT\arrival$n.png")
+            try {
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x, $y).ToArgb())
+                }
+              }
+              if ($colors.Count -lt 8) { throw "Blank arrival frame $n" }
+              Write-Host "Arrival $n at $($frame.Width)x$($frame.Height), sampled colors $($colors.Count)"
+            } finally { $frame.Dispose() }
+          }
+          "Arrival at $env:GITHUB_SHA. See the timestamps for render cadence. The trace covers eight simulated seconds." >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standing-motion
+          path: |
+            ${{ runner.temp }}/standing/trace.txt
+            ${{ runner.temp }}/standing/arrival0.png
+            ${{ runner.temp }}/standing/arrival1.png
+          retention-days: 1
+          if-no-files-found: error
