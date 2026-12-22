@@ -14,6 +14,7 @@ const RATNA := Vector3(-315, 0, -63)
 const THAMEL := Vector3(-469, 0, -246)
 var space: PhysicsDirectSpaceState3D
 var car: RigidBody3D
+var charm: MeshInstance3D
 var feet: CharacterBody3D
 var failures := 0
 var seam_pairs := 0
@@ -237,6 +238,7 @@ func sample_traffic(tick: int):
             fail("Missing traffic hub", body.position)
     min_moving = mini(min_moving, moving)
     max_visible = maxi(max_visible, shown)
+    check_batches()
 
 func report_traffic():
     print("KTM traffic total=", traffic.size(), " min moving=", min_moving,
@@ -337,12 +339,33 @@ func valley():
 
 # Match the contact rays in ExpeditionCar. Sample every physics tick, including braking.
 func wheels():
+    if not charm.is_visible_in_tree() or not charm.basis.is_finite() or charm.basis.y.y < 0.9569:
+        fail("Mirror charm hidden, invalid or beyond its stop", car.position)
     for x in [-0.907, 0.907]:
         for z in [-1.39, 1.39]:
             var mount := car.to_global(Vector3(x, 0, z))
             var ray := PhysicsRayQueryParameters3D.create(mount, mount - car.global_basis.y * 0.88, 2)
             if space.intersect_ray(ray).is_empty():
                 fail("Suspension lost road contact", mount)
+
+# The driver's eye stays put when looking around. Project the swept cord and
+# flower onto the live rear mirror plane and preserve the central 40 degrees.
+func check_charm():
+    var eye := Vector3(0.395, 0.796, 0.144)
+    var vertices := charm.mesh.get_faces()
+    if vertices.is_empty() or vertices.size() > 3000 or not charm.position.is_equal_approx(Vector3(0, 0.966, -0.628)):
+        fail("Mirror charm attachment or triangle budget", car.position)
+        return
+    for i in 16:
+        var tilt := Vector2.from_angle(TAU * i / 16) * 0.29
+        var down := Vector3(tilt.x, -sqrt(1.0 - tilt.length_squared()), tilt.y)
+        var frame := Basis(Quaternion(Vector3.DOWN, down))
+        for vertex in vertices:
+            var ray := charm.position + frame * vertex - eye
+            var mirror_y := eye.y + ray.y * (-0.604 - eye.z) / ray.z
+            if mirror_y > 0.970 or ray.x > 0.364 * ray.z:
+                fail("Mirror charm obstructs sightline", car.position)
+                return
 
 func check_beams(lit: bool):
     var beams := car.find_children("*", "SpotLight3D", true, false)
@@ -353,7 +376,9 @@ func check_beams(lit: bool):
         if beam.visible != lit or (beam.light_energy > 0) != lit:
             fail("Headlamp state", car.position)
 
-func drive(a: Vector3, b: Vector3):
+var last_brake := Vector2.ZERO
+
+func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
     # Keep clear of the AI lanes at ±2.02 m. Pick a sustained slope on this
@@ -404,9 +429,16 @@ func drive(a: Vector3, b: Vector3):
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
+    var blade := car.get_node("RightWiper").get_child(0) as MeshInstance3D
+    var sweep := 0.0
+    var idle := -charm.basis.y.z
+    var pull := 0.0
+    var brake := 0.0
     for i in 200:
         await physics_frame
         wheels()
+        sweep = maxf(sweep, -blade.rotation.z)
+        pull = maxf(pull, -charm.basis.y.z - idle)
         run = (car.position - parked).dot(along)
         speed = car.linear_velocity.length()
         if run >= 9:
@@ -418,9 +450,17 @@ func drive(a: Vector3, b: Vector3):
     for i in 150:
         await physics_frame
         wheels()
+        brake = minf(brake, -charm.basis.y.z - idle)
         if car.linear_velocity.length() < 0.6:
             break
     key(KEY_S, false)
+    last_brake = Vector2(speed, (car.position - parked).dot(along) - run)
+    print("KTM wiper maximum radians=", sweep, " heavy rain=", wet)
+    if (wet and sweep < 1.4) or (not wet and sweep > 0.11):
+        fail("Unexpected wiper travel", car.position)
+    print("KTM mirror charm drive=", pull, " brake=", brake)
+    if pull < 0.02 or brake > -0.02:
+        fail("Mirror charm did not react to acceleration or braking", car.position)
     print("KTM drive from=", parked, " drift=", drift, " run=", run, " rise=", change,
         " speed=", speed, " brake distance=", (car.position - parked).dot(along) - run)
     if run < 9 or speed < 3 or change * direction < 0.03 or absf(change - rise) > 0.08 or car.linear_velocity.length() > 0.7:
@@ -564,6 +604,12 @@ func check():
         push_error("Missing car or walking body")
         quit(1)
         return
+    charm = car.get_node_or_null("Marigold") as MeshInstance3D
+    if not charm or not charm.mesh:
+        push_error("Missing mirror charm")
+        quit(1)
+        return
+    check_charm()
     var hero_triangles := 0
     for part in car.find_children("*", "MeshInstance3D", true, false):
         var mesh: Mesh = part.mesh
@@ -585,6 +631,7 @@ func check():
     await walk()
     await valley()
     await drive(GATE, BRIDGE)
+    var dry := last_brake
     await drive(BRIDGE, GATE)
     # First item from each store, in room order. The save records a cumulative bit mask.
     for i in 3:
@@ -593,6 +640,20 @@ func check():
             break
     if not failures:
         await shop_walk(3, "KTM1:13")
+    if not failures:
+        key(KEY_F7, true)
+        key(KEY_F7, false)
+        for i in 432:
+            await physics_frame
+        await drive(GATE, BRIDGE, true)
+        # Compare identical geometry and pedal positions. Allow modest variation in
+        # entry speed, correcting by v² before comparing effective deceleration.
+        print("KTM repeated descent speed/distance dry=", dry, " monsoon=", last_brake)
+        if absf(last_brake.x - dry.x) > .5 or last_brake.y * dry.x * dry.x <= dry.y * last_brake.x * last_brake.x:
+            fail("Missing wet braking response or changed approach", car.position)
+        car.call("Recover")
+        if not charm.basis.is_equal_approx(Basis.IDENTITY):
+            fail("Mirror charm failed to reset on recovery", car.position)
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
@@ -648,3 +709,28 @@ func check_parked():
             if gap > 0.001 or wheel.visibility_range_end != shell.visibility_range_end:
                 fail("Parked contact or visibility", patch)
     print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)
+
+# The headless dummy renderer
+# tracks counts and custom bounds, but returns zeroes for instance buffer reads.
+func check_batches():
+    var expected := 0
+    var drawn := 0
+    var capacity := 0
+    for vehicle in traffic:
+        var body := vehicle as AnimatableBody3D
+        if body.visible and not body.get_node("Shell").visible and not body.get_node("Distance").visible:
+            expected += 1
+    for model in ["Kite", "Local", "Rank", "Ridge"]:
+        var node := current_scene.get_node_or_null("TrafficProxy" + model) as MultiMeshInstance3D
+        if not node or not node.multimesh:
+            fail("Missing traffic batch", feet.position)
+            return
+        var batch := node.multimesh
+        var n := batch.visible_instance_count
+        if (not batch.use_custom_data or node.visible != (n > 0) or n < 0 or n > batch.instance_count
+                or (n > 0 and not batch.custom_aabb.has_volume())):
+            fail("Invalid traffic batch", feet.position)
+        drawn += n
+        capacity += batch.instance_count
+    if drawn != expected or capacity != traffic.size():
+        fail("Missing or duplicate traffic proxy", feet.position)

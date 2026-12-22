@@ -140,7 +140,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $names = 'parked approach passing depart durbarApproach durbarNorth thamelSouth thamelNorth shopDoor shopInside courtEntrance courtBays courtRelief courtReturn'
-          if ($env:EVEREST_KTM_PARKED_CHECK -eq '1') { $names += ' airportTransit airportCycles durbarRickshaw' }
+          if ($env:EVEREST_KTM_PARKED_CHECK -eq '1') { $names += ' airportTransit airportCycles durbarRickshaw goldDry goldWet rainCockpit rainReturn nightCockpit nightBeams' }
           $missing = @()
           foreach ($name in $names.Split(' ')) {
             $file = "$env:RUNNER_TEMP\review\$name.png"

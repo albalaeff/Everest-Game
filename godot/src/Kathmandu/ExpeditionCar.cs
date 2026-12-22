@@ -13,6 +13,7 @@ public partial class ExpeditionCar : RigidBody3D
     private float _steer;
     private readonly float[] _rotation = new float[4];
     internal float Rain { private get; set; }
+    private ExpeditionWipers _wipers = null!;
     private ExpeditionLights _lights = null!;
     private bool _driving;
     private RoadGrade _grade = null!;
@@ -47,9 +48,10 @@ public partial class ExpeditionCar : RigidBody3D
         AngularDamp = .28f;
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
-        _shell = ExpeditionBody.Build(this, register);
+        _shell = ExpeditionBody.Build(this, register, out _wipers);
         _lights = new ExpeditionLights(this, _shell);
         BuildCabin();
+        BuildCharm();
         for (int i = 0; i < 4; i++)
         {
             _wheels[i] = Model.Part(this, wheel, Mount(i) + Vector3.Down * .29f);
@@ -70,6 +72,7 @@ public partial class ExpeditionCar : RigidBody3D
         var forward = best.Dir.Dot(-Basis.Z) < 0 ? -best.Dir : best.Dir;
         GlobalTransform = _grade.AxlePose(best.Nearest(p), forward).Translated(Vector3.Up * .83f);
         LinearVelocity = AngularVelocity = Vector3.Zero;
+        ResetCharm();
         ResetPhysicsInterpolation();
     }
 
@@ -85,12 +88,14 @@ public partial class ExpeditionCar : RigidBody3D
         _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
         bool park = !Driving || Down(Key.Space);
+        _wipers.Step(dt, Driving, _cabin.Visible, Rain);
         _lights.Step(dt, Driving && (braking || park));
         float rpm = v * Ratios[Gear - 1] * 97;
         if (rpm > 4600 && Gear < Ratios.Length) Gear++;
         else if (rpm < 1900 && Gear > 1) Gear--;
         float ratio = pedal < 0 ? 3.5f : Ratios[Gear - 1];
         Rpm = Mathf.Lerp(Rpm, Math.Max(820 + Math.Abs(pedal) * 560, v * ratio * 97), Math.Min(1, dt * 10));
+        StepCharm(dt);
         if (_cabin.Visible) Instruments();
         float torque = 270 - 85 * Mathf.Pow((Rpm - 3100) / 3000, 2);
         float drive = braking || park || Rpm > 5500 || (pedal < 0 && speed < -8) ? 0 : pedal * torque * ratio * 3.85f * .88f / .38f;

@@ -1,8 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+#include "res://shaders/hero_uv.gdshaderinc"
+
+uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D arm_map : filter_linear_mipmap_anisotropic, repeat_disable;
+varying flat vec3 panel_axis;
 // The generated wagon stores sRGB swatches. glTF vertex colors arrive in linear space.
 uniform bool linear_vertex = false;
+uniform bool proxy_instance = false;
 uniform vec4 paint : source_color = vec4(0.918, 0.702, 0.329, 1.0);
 uniform float dust : hint_range(0.0, 1.0) = 0.35;
 uniform float rain : hint_range(0.0, 1.0) = 0.0;
@@ -33,6 +40,7 @@ const vec2 RADIUS = vec2(0.31, 0.173);
 
 void vertex() {
     local = VERTEX + part_origin;
+    panel_axis = NORMAL;
     vec3 c = COLOR.rgb;
     if (!linear_vertex) {
         c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -43,7 +51,7 @@ void vertex() {
     running = vec3(0.0);
     if (swatch(c, vec3(0.82279, 0.45079, 0.08866))) { // eab354
         finish.x = 1.0;
-        c = paint.rgb;
+        c = proxy_instance ? INSTANCE_CUSTOM.rgb : paint.rgb;
         if (wear == 2.0 && damage_side * local.x > 0.94) {
             // Zero offset and slope at the rim. Only the metal moves, never the handle or glass.
             vec2 d = (local.zy - CENTER) / RADIUS;
@@ -110,8 +118,23 @@ void fragment() {
     dirt *= mix(0.21, 1.0, panel);
     vec3 color = COLOR.rgb * (1.0 + grain * 0.075);
     float rough = 0.68 - panel * 0.36 - metal * 0.49 - lens * 0.51;
+    float base_metal = 0.23;
+    AO = 1.0;
+    if (!linear_vertex && panel > 0.0) {
+        vec3 along;
+        vec3 up;
+        vec2 st = hero_uv(local, panel_axis, along, up);
+        vec3 arm = texture(arm_map, st).rgb;
+        AO = arm.r;
+        rough = arm.g;
+        base_metal = arm.b;
+        color *= texture(base_map, st).rgb;
+        vec2 xy = texture(normal_map, st).rg * 2.0 - 1.0;
+        vec3 relief = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (xy.x * along + xy.y * up);
+        NORMAL = normalize(NORMAL + relief - NORMAL * dot(relief, NORMAL));
+    }
     ALBEDO = mix(color, vec3(0.245, 0.173, 0.112), dirt);
-    METALLIC = (metal * 0.91 + panel * (0.23 + grain * 0.16)) * (1.0 - dirt);
+    METALLIC = (metal * 0.91 + panel * (base_metal + grain * 0.16)) * (1.0 - dirt);
     ROUGHNESS = mix(rough + grain * 0.045, 0.86, dirt) * (1.0 - 0.39 * rain);
     CLEARCOAT = (panel * 0.68 + lens * 0.52) * (1.0 - dirt);
     CLEARCOAT_ROUGHNESS = 0.17 + dirt * 0.46 - rain * 0.075;

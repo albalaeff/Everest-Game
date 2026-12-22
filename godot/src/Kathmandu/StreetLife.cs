@@ -165,6 +165,7 @@ internal sealed partial class StreetLife
                     Place(motor, 0);
                 }
             }
+        fleet.PrepareProxies();
         // Add local keepers after all seeded movement choices. Their floor is the shop slab.
         for (int i = 0; i < valley.Stores.Count - Shops.Length; i++)
         {
@@ -309,7 +310,7 @@ internal sealed partial class StreetLife
         _day.Advance(dt);
         _weather.Step(dt, viewer, _day, cockpit);
         Pedestrians(dt, viewer, car);
-        _fleet.Weather(_day.Rain);
+        _fleet.Weather(_day.Rain, _day.Daylight);
         bool dipped = _day.Daylight < .45f || _day.Rain > .32f;
         foreach (var (taxi, visual) in _rank)
             visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, dipped && taxi == _rankTaxi);
@@ -341,6 +342,7 @@ internal sealed partial class StreetLife
             m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal, dipped);
             _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }
+        _fleet.FlushProxies();
         _trafficAudio.End(dt);
     }
 }

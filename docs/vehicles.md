@@ -1,5 +1,7 @@
 # Vehicle work in Everest
 
+See the [Kathmandu fleet](kathmandu-fleet.md) for the roster, Blender pivots, Godot materials, driver controls, triangle budgets and test scenes.
+
 For changes to the expedition 4×4, other vehicles, cabins, wheels or Kathmandu traffic, use the relevant tools below. Record the revision tested, the scenario and what you observed. Keep the game playable without development tools installed.
 
 ## Handling and suspension
