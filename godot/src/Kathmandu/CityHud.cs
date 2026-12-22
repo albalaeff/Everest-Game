@@ -23,6 +23,11 @@ public partial class CityHud : Node2D
     public override void _Input(InputEvent input)
     {
         if (Game == null) return;
+        if (PassportInput(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         Game.Handle(input);
         if (Game.Panel == Page.Play || _scale <= 0) return;
         if (input is InputEventMouse mouse)
@@ -32,7 +37,15 @@ public partial class CityHud : Node2D
             if (p.X < 55 || p.X > 495 || row < 0 || row >= Count) return;
             Game.Selection = row;
             QueueRedraw();
-            if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Game.Select();
+            if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                if (Game.Panel != Page.Passport) Game.Select();
+                else
+                {
+                    GetViewport().SetInputAsHandled();
+                    StartPassport();
+                }
+            }
         }
     }
 
@@ -94,7 +107,7 @@ public partial class CityHud : Node2D
 
     public override void _Draw()
     {
-        if (Game == null) return;
+        if (Game == null || PresentingPassport) return;
         Vector2 size = GetViewportRect().Size;
         _scale = Math.Min(size.Y / 720, size.X / 1100);
         _width = size.X / _scale;
@@ -172,7 +185,7 @@ public partial class CityHud : Node2D
                 Text("Mount Everest expedition", 60, 304, 24, _white);
                 Text("Your vehicle is waiting outside arrivals.", 60, 360, 17, _white);
                 _rowY = 454;
-                lines = ["Present passport and enter Nepal"];
+                lines = ["Present passport for inspection"];
             }
             else if (Game.Panel == Page.Pause)
             {

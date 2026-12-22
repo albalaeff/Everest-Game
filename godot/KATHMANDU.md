@@ -8,7 +8,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 
 ## First visit
 
-1. Walk to lane 03. Press **E** near the desk, then **Enter** to present your passport. Pass through the gap on the left of the open desk and head straight outside.
+1. Walk to lane 03. Press **E** near the desk, then **Enter** or **E** to present your passport. The officer examines it, scans it and hands it back. Press **Esc** during the exchange to cancel. Once your clearance is saved, walk through the gap on the left and head outside. If saving fails, the lane stays closed and you can try again at the desk.
 2. Walk up to your gold expedition 4×4 and press **E**. Only this vehicle can be driven. Traffic keeps left. Press **C** to alternate between driver and chase views.
 3. Press **M** and select a destination. Follow the orange line. The distance shown is straight-line distance. The orange square marks your parked car.
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.

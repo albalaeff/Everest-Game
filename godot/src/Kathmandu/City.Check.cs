@@ -57,9 +57,7 @@ public partial class City
             Stand(Streets.P(677.55f, 150.5f), 1.06f);
             await Capture("counter");
             Verify(_feet.TestMove(_feet.Transform, Vector3.Left * 3), "lane blocked before clearance");
-            Interact();
-            Verify(Panel == Page.Passport, "passport interaction");
-            Select();
+            await CheckPassport(Frames, Capture, Verify);
             await Frames(4);
             Verify(Trip.Cleared && !IsInstanceValid(_valley.GateDoor), "lane opens");
             Stand(Streets.P(677.55f, 150.84f), Mathf.Pi / 2);
@@ -144,6 +142,94 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // Route the actual desk confirmations through CityHud, including while
+    // paused. All saves belong to this debug run's isolated output folder.
+    private async Task CheckPassport(Func<int, Task> frames, Func<string, Task> capture, Action<bool, string> verify)
+    {
+        if (!_checking || _checkFolder is null) throw new InvalidOperationException("Missing isolated save folder");
+        string folder = _checkFolder;
+        void Press(Key key)
+        {
+            using var input = new InputEventKey { Pressed = true, Keycode = key };
+            GetViewport().PushInput(input, true);
+        }
+        bool Closed() => !Trip.Cleared && IsInstanceValid(_valley.GateDoor) && !_valley.GateDoor.IsQueuedForDeletion();
+        async Task Run(Key key, string name)
+        {
+            Press(Key.E);
+            verify(Panel == Page.Passport && !_hud.PresentingPassport, "passport interaction");
+            Press(key);
+            var position = Player;
+            Press(Key.Enter);
+            verify(_hud.PresentingPassport && GetTree().Paused && Closed(), "one passport check");
+            if (key == Key.Enter)
+            {
+                // Capture waits five physics ticks and the end of the render.
+                // Keep each still inside its shot at both 20 and 60 Hz.
+                await frames(70);
+                await capture("passport-draw");
+                await frames(104);
+                await capture("passport-offer");
+                await frames(109);
+                await capture("passport-open");
+                await frames(38);
+                await capture("passport-look");
+                await frames(88);
+                await capture("passport-reader");
+                await frames(58);
+            }
+            else await frames(468);
+            verify(_hud.PresentingPassport && Player == position && Closed(), "lane closed during scan");
+            await capture(name);
+            var view = _hud.FindChildren("*", "SubViewport", true, false).OfType<SubViewport>().First(v => v.OwnWorld3D);
+            using var picture = view.GetTexture().GetImage();
+            var colors = new System.Collections.Generic.HashSet<Color>();
+            for (int y = 0; y < picture.GetHeight(); y += 19)
+                for (int x = 0; x < picture.GetWidth(); x += 19)
+                    colors.Add(picture.GetPixel(x, y));
+            verify(colors.Count >= 8, "passport scan viewport rendered");
+            await frames(key == Key.Enter ? 128 : 158);
+            verify(_hud.PresentingPassport && Closed(), "lane closed through handback");
+            if (key == Key.Enter)
+            {
+                await capture("passport-return");
+                await frames(130);
+                await capture("passport-stow");
+                verify(Closed(), "lane closed through stow");
+                await frames(80);
+            }
+            else await frames(212);
+            verify(!_hud.PresentingPassport && Panel == Page.Play && !GetTree().Paused, "passport returns to play");
+        }
+
+        Press(Key.E);
+        Press(Key.KpEnter);
+        verify(_hud.PresentingPassport, "keypad starts passport");
+        await frames(8);
+        Press(Key.Escape);
+        await frames(4);
+        verify(Panel == Page.Play && !GetTree().Paused && !_hud.PresentingPassport && Closed(), "passport canceled");
+
+        // A freshly created regular file cannot also be a save directory.
+        // Restore the probe path even if a presentation assertion fails.
+        string occupied = Path.Combine(_probe, Path.GetRandomFileName());
+        File.Open(occupied, FileMode.CreateNew, System.IO.FileAccess.Write).Dispose();
+        try
+        {
+            _checkFolder = occupied;
+            await Run(Key.E, "passport-retry");
+            verify(Closed() && Notice == "Could not save your clearance. Try again.", "save failure keeps gate shut");
+        }
+        finally
+        {
+            _checkFolder = folder;
+            File.Delete(occupied);
+        }
+        await Run(Key.Enter, "passport-scan");
+        verify(Trip.Cleared && Arrival.Load(SaveFolder).Cleared && Notice.StartsWith("Passport returned.", StringComparison.Ordinal),
+            "returned passport and persisted clearance");
     }
 
     // Render each actual skinned mesh in the same light. This catches import, rigging,
