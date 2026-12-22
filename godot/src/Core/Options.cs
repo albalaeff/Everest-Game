@@ -101,7 +101,7 @@ public sealed record Options
                 "to" => options with { To = Number(value) },
                 "segment" => options with { Segment = Math.Max(1, Number(value)) },
                 "pictures" => options with { Pictures = Math.Max(0, Number(value)) },
-                "minutes" => options with { Minutes = Math.Max(0.1, Number(value)) },
+                "minutes" => options with { Minutes = RunMinutes(value) },
                 "time-scale" => options with { TimeScale = Math.Clamp(Number(value), 0.1, 100) },
                 _ => options with { Graphics = options.Graphics.With(name, value) ?? throw new ArgumentException($"Unknown option --{name}") },
             };
@@ -120,5 +120,16 @@ public sealed record Options
         return equals < 0 ? (text, "") : (text[..equals], text[(equals + 1)..]);
     }
 
-    private static double Number(string value) => double.Parse(value, CultureInfo.InvariantCulture);
+    private static double RunMinutes(string value)
+    {
+        var minutes = Math.Max(0.1, Number(value));
+        // ClimbThrough compares elapsed seconds against this limit.
+        return double.IsFinite(minutes * 60) ? minutes : throw new FormatException("--minutes overflows in seconds");
+    }
+
+    private static double Number(string value)
+    {
+        var number = double.Parse(value, CultureInfo.InvariantCulture);
+        return double.IsFinite(number) ? number : throw new FormatException("Expected a finite number");
+    }
 }

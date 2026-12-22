@@ -26,19 +26,39 @@ public partial class Main : Node3D
 
     internal StartupTrace? Startup { get; private set; }
 
-    public override void _EnterTree() => Startup = StartupTrace.Open(this);
+    private Options? _options;
+
+    public override void _EnterTree()
+    {
+        Startup = StartupTrace.Open(this);
+        // Validate before the sound and menu children read the same arguments in _Ready.
+        var arguments = OS.GetCmdlineUserArgs();
+        try
+        {
+            var options = Options.Parse(arguments);
+            // The benchmark ignores the player's saved graphics settings.
+            _options = options.Benchmark ? options : Options.Parse(arguments, Interface.Settings.Load().Graphics);
+        }
+        catch (Exception error) when (error is FormatException or OverflowException or ArgumentException)
+        {
+            GD.PrintErr($"Invalid Everest options: {error.Message}");
+            // Quit takes effect at the end of the frame. Don't start child scripts or upload snow.
+            foreach (var child in GetChildren())
+            {
+                child.Free();
+            }
+            ProcessMode = ProcessModeEnum.Disabled;
+            GetTree().Quit(2);
+        }
+    }
 
     public override void _Ready()
     {
-        Startup?.Mark("main.ready.begin");
-        // The benchmark draws what the command line says, High unless it says otherwise; the game
-        // draws what the player chose in the settings, High until they choose.
-        var arguments = OS.GetCmdlineUserArgs();
-        var options = Options.Parse(arguments);
-        if (!options.Benchmark)
+        if (_options is not { } options)
         {
-            options = Options.Parse(arguments, Interface.Settings.Load().Graphics);
+            return;
         }
+        Startup?.Mark("main.ready.begin");
         Startup?.Mark(options.Benchmark ? "mode.benchmark" : options.ClimbThrough ? "mode.climb_through" : "mode.menu");
         var routeJson = FileAccess.GetFileAsString("res://level/route.json");
         var route = Route.Parse(routeJson);
