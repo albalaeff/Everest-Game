@@ -142,7 +142,7 @@ jobs:
             if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM609 COMPLETE $visit") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
           }
           if ($failed) { throw 'Visit probe did not complete; inspect retained output' }
-          "Real fresh/reload safe foot sightline, signed actor phase and actual projected roof/body views; read label facing separately." >> $env:GITHUB_STEP_SUMMARY
+          "Fresh visit only prepares genuine saved clearance; reload observes the same signed actor after ≥3.5m actual departure displacement." >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7

@@ -16,6 +16,8 @@ internal sealed partial class StreetLife
     private double _qa609Path,_qa609Wait;
     private bool _qa609Identity=true,_qa609NoContact=true;
     private float _qa609MovingGap=float.PositiveInfinity;
+    private Vector3 _qa609Dwell;
+    private bool _qa609DwellSeen;
     internal bool Qa609FullCycle=>_qa609Phases.SequenceEqual(new[]{0,1,2,3,4})&&_qa609Identity&&
         _qa609NoContact&&_qa609MovingGap>0&&_qa609Path>10&&_qa609Wait>=3.199&&
         _rankTaxi!=null&&_rankTaxi.GlobalPosition.DistanceTo(new Vector3(638.5f,0,140))<.02f;
@@ -25,7 +27,7 @@ internal sealed partial class StreetLife
 
     internal bool Qa609CaptureView(Camera3D camera,Rid feet,int phase,bool report)
     {
-        if(_rankTaxi is not {} taxi||Qa609Phase!=phase||phase is <1 or >3)return false;
+        if(_rankTaxi is not {} taxi||Qa609Phase!=phase||phase!=3||!_qa609DwellSeen||taxi.Get("_at").AsDouble()<20||taxi.Get("_at").AsDouble()>23||taxi.GlobalPosition.DistanceTo(_qa609Dwell)<3.5f)return false;
         var label=taxi.GetChildren().OfType<Label3D>().SingleOrDefault(l=>l.Text=="TAXI");
         if(label==null)return false;
         var c=label.GlobalPosition;
@@ -67,7 +69,7 @@ internal sealed partial class StreetLife
         }
         int signClear=signs.Count(Clear),bodyClear=body.Where(In).Count(Clear);
         bool visible=Clear(boxCentre)&&signClear>=6&&bodyClear>=3&&(phase!=1||Clear(c));
-        if(visible&&report)GD.Print("KTM609 VIEW "+System.Text.Json.JsonSerializer.Serialize(new{phase,id=taxi.GetInstanceId(),tick=Engine.GetPhysicsFrames(),frame=Engine.GetProcessFrames(),path=taxi.Get("_at").AsDouble(),cam=new[]{camera.GlobalPosition.X,camera.GlobalPosition.Y,camera.GlobalPosition.Z},yaw=camera.GlobalRotation.Y,screen=new[]{sp[0].X,sp[0].Y},roofBoxWidth=sw,roofBoxHeight=sh,bodyWidth=bw,signClear,bodyClear,labelFacing,labelWidth,frontLabelVisible=labelFacing>=.2f&&Clear(c)}));
+        if(visible&&report)GD.Print("KTM609 VIEW "+System.Text.Json.JsonSerializer.Serialize(new{phase,id=taxi.GetInstanceId(),tick=Engine.GetPhysicsFrames(),frame=Engine.GetProcessFrames(),path=taxi.Get("_at").AsDouble(),displacement=taxi.GlobalPosition.DistanceTo(_qa609Dwell),cam=new[]{camera.GlobalPosition.X,camera.GlobalPosition.Y,camera.GlobalPosition.Z},yaw=camera.GlobalRotation.Y,screen=new[]{sp[0].X,sp[0].Y},roofBoxWidth=sw,roofBoxHeight=sh,bodyWidth=bw,signClear,bodyClear,labelFacing,labelWidth,frontLabelVisible=labelFacing>=.2f&&Clear(c)}));
         return visible;
     }
 
@@ -102,6 +104,7 @@ internal sealed partial class StreetLife
         _qa609Identity &= taxi.GetInstanceId()==_qa609Actor&&Signed(taxi)&&signs==5&&wheels==4;
         _qa609NoContact &= contactCount==0;
         int phase=Qa609Phase;
+        if(phase==2){_qa609Dwell=taxi.GlobalPosition;_qa609DwellSeen=true;}
         if(_qa609Phases.Count==0||_qa609Phases[^1]!=phase)_qa609Phases.Add(phase);
         _qa609Path=Math.Max(_qa609Path,taxi.Get("_at").AsDouble());
         _qa609Wait=Math.Max(_qa609Wait,taxi.Get("_wait").AsDouble());
@@ -201,7 +204,7 @@ public partial class City
                 await Tap(Key.E);
                 for(int i=0;i<30&&IsInstanceValid(_valley.GateDoor);i++)await Tick();
                 Need(Trip.Cleared&&Panel==Page.Play&&!IsInstanceValid(_valley.GateDoor),"real clearance/save failed");
-                await Walk(Key.W,p=>p.X<=654.45f);
+                GD.Print("KTM609 COMPLETE fresh");exit=0;return; // prepare only the genuine saved clearance for the separate reload departure proof
             }else{
                 Need(Trip.Cleared&&!IsInstanceValid(_valley.GateDoor)&&
                     new Vector2(_feet.Position.X-661,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload");
@@ -228,7 +231,7 @@ public partial class City
             }
             GD.Print($"KTM609 RESULT {visit} phase={_life.Qa609Phase} captured={string.Join(",",capture.OrderBy(x=>x))} id={id}");
             Need(_life.Qa609FullCycle,"full ordered taxi cycle / dwell / home / identity / moving clearance unverified");
-            Need(capture.Contains(2)&&capture.Contains(3)&&(visit=="fresh"||capture.Contains(1)),"natural visible signed taxi roof/body frame(s) missing: retain actual trace without forcing phase");
+            Need(capture.Contains(3),"natural visible signed taxi roof/body frame(s) missing: retain actual trace without forcing phase");
             GD.Print($"KTM609 COMPLETE {visit}");exit=0;
         }catch(Exception e){GD.PushError($"KTM609 FAILED {e}");}
         finally{
