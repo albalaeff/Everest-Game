@@ -28,6 +28,23 @@ public class ClimbThroughLogTests
     }
 
     [Fact]
+    public void WholeUsesTheBoundsOfTheSampledSegments()
+    {
+        var log = new ClimbThroughLog(25, 60);
+        Assert.Equal(0, log.Whole.From);
+        Assert.Equal(0, log.Whole.To);
+        Assert.Equal(0, log.Whole.Frames.Count);
+
+        log.Add(110, 0, 16, 9, 1, "04:00");
+        log.Add(35, 1, 16, 9, 1, "03:50");
+
+        var whole = log.Whole;
+        Assert.Equal(25, whole.From);
+        Assert.Equal(125, whole.To);
+        Assert.Equal(2, whole.Frames.Count);
+    }
+
+    [Fact]
     public void CountsAFrameLongerThanARefreshAndAHalfAsDroppedAndReadsTheFramesASecond()
     {
         var log = new ClimbThroughLog(25, 60);
