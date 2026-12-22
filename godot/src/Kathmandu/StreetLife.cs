@@ -221,6 +221,7 @@ internal sealed class StreetLife
         p.Body.CollisionLayer = active ? 16u : 0;
         if (!active)
         {
+            p.Expression!.Release();
             p.Body.RemoveChild(p.Model!);
             pool.Push(p.Model!);
             p.Model = null;
@@ -305,9 +306,9 @@ internal sealed class StreetLife
             }
             else
             {
-                p.Model!.Rotation = Vector3.Up * (Mathf.Pi + .055f * MathF.Sin(_time * .9f + body.Position.X));
+                p.Expression!.Breathe(_time);
             }
-            if (dist < 14 * 14) p.Expression!.Update(_time);
+            p.Expression!.Update(_time, dist < 14 * 14);
         }
         foreach (var m in _motors)
         {
