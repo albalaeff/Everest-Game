@@ -35,7 +35,18 @@ public partial class City : Node3D
     };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 5800, Fov = 71 };
     private readonly WalkPresentation _walk = new();
-    private WalkPose OnFootPose => new(_feet.Position, _step);
+    private float _stride;
+    private WalkPose OnFootPose => new(WalkSupport(_feet.Position), _step, _stride);
+
+    // RoadGrade also builds the layer-2 floor. The arrival capsule can settle
+    // several centimetres inside its large flat slabs. Use the actual road
+    // surface only in that contact band, never move the physics body.
+    private Vector3 WalkSupport(Vector3 feet)
+    {
+        float surface = _valley.Grade.Height(feet);
+        return _feet.IsOnFloor() && Mathf.Abs(feet.Y - surface) <= .06f
+            ? feet with { Y = surface } : feet;
+    }
     private readonly CityHud _hud = new();
     private Valley _valley = null!;
     private StreetLife _life = null!;
@@ -76,6 +87,7 @@ public partial class City : Node3D
         _hud.Game = this;
         _sound = new CitySound(this);
         Input.MouseMode = Input.MouseModeEnum.Captured;
+        _stride = 0;
         _walk.Reset();
         _camera.Position = OnFootPose.Eye;
         _camera.Rotation = new(_pitch, _yaw, 0);
@@ -144,7 +156,11 @@ public partial class City : Node3D
                 if (Selection == 2)
                 {
                     if (Driving) Vehicle.Recover();
-                    else _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(683, .1f, 150.65f);
+                    else
+                    {
+                        _stride = 0;
+                        _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(683, .1f, 150.65f);
+                    }
                     _nav = 0;
                 }
                 break;
@@ -198,6 +214,7 @@ public partial class City : Node3D
                 _feet.Position = point;
                 _feet.CollisionMask = 1 | 2 | 4 | 8 | 16;
                 _feet.CollisionLayer = 32;
+                _stride = 0;
                 _walk.Reset();
                 Vehicle.Driving = false;
                 Vehicle.ShowCabin(false);
@@ -217,6 +234,7 @@ public partial class City : Node3D
             Toast = 0;
             _feet.CollisionMask = 0;
             _feet.CollisionLayer = 0;
+            _stride = 0;
             _walk.Reset();
             Vehicle.Driving = true;
             Vehicle.ShowCabin(_driverView);
@@ -277,16 +295,27 @@ public partial class City : Node3D
             var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
             velocity.Y = -2;
             _feet.Velocity = velocity;
-            var last = _feet.Position;
-            float lastStep = _step;
+            var before = OnFootPose;
+            bool grounded = _feet.IsOnFloor();
             _feet.MoveAndSlide();
-            _step += last.DistanceTo(_feet.Position) * 5.05f;
             if (_feet.Position.Y < -1)
             {
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+                _stride = 0;
                 _walk.Reset();
             }
-            else _walk.Accept(new(last, lastStep), OnFootPose);
+            else
+            {
+                var feet = WalkSupport(_feet.Position);
+                // Count supported travel, not landing, recovery or a vertical
+                // correction at rest. Footfalls keep using this same phase.
+                float distance = grounded && _feet.IsOnFloor() &&
+                    (feet.X != before.Feet.X || feet.Z != before.Feet.Z)
+                    ? before.Feet.DistanceTo(feet) : 0;
+                _step += distance * 5.05f;
+                _stride = Mathf.MoveToward(_stride, Mathf.Min(1, distance / (dt * 2.55f)), dt * 8);
+                _walk.Accept(before, new(feet, _step, _stride));
+            }
         }
         _life.Step(dt, Player, Vehicle.Position);
         Shop = Driving ? null : Shops.FirstOrDefault(s => Player.DistanceTo(s.Inside) < 2.78f && (Player - s.Door).Dot(s.Inside - s.Door) > 2.1f);

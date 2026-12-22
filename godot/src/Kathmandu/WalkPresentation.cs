@@ -2,9 +2,9 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal readonly record struct WalkPose(Vector3 Feet, float Phase)
+internal readonly record struct WalkPose(Vector3 Feet, float Phase, float Stride)
 {
-    internal Vector3 Eye => Feet + Vector3.Up * (1.63f + .021f * Mathf.Sin(Phase));
+    internal Vector3 Eye => Feet + Vector3.Up * (1.63f + .006f * Stride * Mathf.Sin(Phase));
     internal bool SamePlanarPosition(WalkPose other) => Feet.X == other.Feet.X && Feet.Z == other.Feet.Z;
 }
 
@@ -35,6 +35,7 @@ internal sealed class WalkPresentation
         // At locked 60 Hz the fraction can stay zero. Show half the first accepted
         // stride immediately, then finish it continuously without predicting motion.
         if (_starting) t = .5f + .5f * t;
-        return new(_from.Feet.Lerp(_to.Feet, t), Mathf.Lerp(_from.Phase, _to.Phase, t));
+        return new(_from.Feet.Lerp(_to.Feet, t), Mathf.Lerp(_from.Phase, _to.Phase, t),
+            Mathf.Lerp(_from.Stride, _to.Stride, t));
     }
 }

@@ -27,9 +27,23 @@ public partial class City
         ulong epoch=Time.GetTicksUsec();int exitCode=1;bool connected=false;
         bool Held(Key k)=>Input.IsPhysicalKeyPressed(k);
         int HeldMask()=>(Held(Key.W)?1:0)|(Held(Key.A)?2:0)|(Held(Key.Left)?4:0)|(Held(Key.Escape)?8:0);
+        int images=0, supported=0;
+        float peak=0;
+        bool captureFailed=false;
         void Draw()
         {
             draws++;
+            if(tick>=18 && (phase is "move" or "stop")){
+                var eye=_camera.Position;
+                peak=Mathf.Max(peak,Mathf.Abs(eye.Y-_valley.Grade.Height(eye)-1.63f));
+                supported++;
+                if(mode!="ratio" && images<24){
+                    using var image=GetViewport().GetTexture().GetImage();
+                    string path=Path.Combine(OS.GetEnvironment("EVEREST_610_OUTPUT"),$"{mode}-{images:D2}.png");
+                    captureFailed|=image.GetWidth()!=960||image.GetHeight()!=540||image.SavePng(path)!=Error.Ok;
+                    images++;
+                }
+            }
             GD.Print($"{prefix},draw,{mode},{phase},{tick},{Time.GetTicksUsec()-epoch},"
                 +$"{Num(Engine.GetPhysicsInterpolationFraction())},{Vec(_camera.Position)},"
                 +$"{Vec(_camera.Rotation)},{(int)Panel},{(int)Input.MouseMode}");
@@ -48,6 +62,7 @@ public partial class City
             Need(hit.Count!=0,"missing layer-2 support ray");
             var point=hit["position"].AsVector3();var support=hit["collider"].AsGodotObject() as CollisionObject3D;
             Need(support!=null,"unidentified support");
+            Need(Mathf.Abs(point.Y-_valley.Grade.Height(p))<.001f,"road height disagrees with physical support");
             GD.Print($"{prefix},tick,{mode},{phase},{tick},{Time.GetTicksUsec()-epoch},"
                 +$"{HeldMask()},{Vec(p)},{Vec(_feet.Velocity)},{Num(_step)},{Num(_yaw)},{Num(_pitch)},{Num(point.Y)},"
                 +$"{_feet.IsOnFloor()},{_feet.GetSlideCollisionCount()},{support!.GetClass()},{support.Name},{support.CollisionLayer}");
@@ -136,7 +151,11 @@ public partial class City
                 for(int i=0;i<12;i++)await Tick(i>=2);
                 Need(Panel==Page.Play&&!GetTree().Paused&&Input.MouseMode==Input.MouseModeEnum.Captured,"ordinary resume failed");
             }
-            Need(draws>=12,"insufficient native rendered samples");
+            Need(draws>=12&&supported>=3,"insufficient native rendered samples");
+            GD.Print($"{prefix},support,{mode},{supported},{Num(peak)},{images}");
+            Need(!captureFailed&&(mode=="ratio"||images>=3),"missing rendered walk sequence");
+            if(OS.GetEnvironment("EVEREST_610_VERSION")=="candidate")
+                Need(float.IsFinite(peak)&&peak<=.0065f,"rendered eye outside supported gait envelope");
             GD.Print($"{prefix} COMPLETE {mode} ticks={tick} draws={draws}");exitCode=0;
         }
         catch(Exception ex){GD.PushError($"{prefix} FAILED {mode}: {ex}");}

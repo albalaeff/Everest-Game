@@ -23,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [stock, candidate]
+        suite: [transfer, walking]
     defaults:
       run:
         shell: pwsh
@@ -30,6 +31,8 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
+      EVEREST_610_VERSION: ${{ matrix.version }}
+      EVEREST_610_SUITE: ${{ matrix.suite }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,7 +120,8 @@ jobs:
           $env:EVEREST_KTM_610='1'
           $failed=$false
           Add-Type -AssemblyName System.Drawing
-          foreach ($case in @('owner','ratio')) {
+          $cases = if ($env:EVEREST_610_SUITE -eq "transfer") { @("owner","ratio") } else { @("forward","strafe","turn","pause","grade") }
+          foreach ($case in $cases) {
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected free cursor before case' }
             $name='ktm-610-'+[Guid]::NewGuid().ToString('N')
             $env:EVEREST_610_PROFILE_NAME=$name
@@ -137,7 +141,7 @@ jobs:
             Write-Host "Launching $options"
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
             # Software rendering can take over nine minutes for the 136-draw ratio case.
-            $expired = !$proc.WaitForExit($(if($case -eq "owner"){720000}else{1080000}))
+            $expired = !$proc.WaitForExit($(if($case -eq "ratio"){1080000}elseif($case -eq "owner"){720000}else{360000}))
             if ($expired) {
               # Only the exact previously started disposable process tree.
               $proc.Kill($true); $proc.WaitForExit()
@@ -153,8 +157,9 @@ jobs:
               $draws=@($trace -match '^KTM610,draw,ratio,')
               $ticks=@($trace -match '^KTM610,tick,ratio,')
               if ($draws.Count -lt 132 -or $draws.Count -gt 140 -or $ticks.Count -ne 56) { throw "Unexpected samples: $($draws.Count) draws and $($ticks.Count) inspected ticks" }
-              for ($tick=21; $tick -le 44; $tick++) {
-                $pair=@($draws | Where-Object { ($_ -split ',')[4] -eq "$tick" })
+              if (@($draws -match '^KTM610,draw,ratio,move,').Count -ne 48) { throw 'Expected 48 moving draws' }
+              for ($tick=20; $tick -le 43; $tick++) {
+                $pair=@($draws -match "^KTM610,draw,ratio,move,$tick,")
                 if ($pair.Count -ne 2) { throw "Expected two draws on moving tick $tick" }
                 $fractions=@($pair | ForEach-Object { [double](($_ -split ',')[6]) } | Sort-Object)
                 if ([Math]::Abs($fractions[0]) -gt 0.001 -or [Math]::Abs($fractions[1]-0.5) -gt 0.001) { throw "Unexpected phases $fractions on tick $tick" }
@@ -162,8 +167,10 @@ jobs:
               Write-Host 'Measured 24 moving ticks with both 0 and 0.5 render phases'
             }
             if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM610 COMPLETE $case") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
-          }
-          if (!$failed) {
+            if ($case -ne "owner") {
+              if ($case -ne "ratio") { Copy-Item "$caseDir\*.png" $out.FullName }
+              continue
+            }
             foreach($name in @("cockpit","chase","after-exit")){
               $file=Join-Path "$env:RUNNER_TEMP\walk610-owner-views" "$name.png"
               $frame=[System.Drawing.Bitmap]::new($file)
@@ -177,13 +184,13 @@ jobs:
             }
           }
           if ($failed) { throw 'One or more distinct cases failed; inspect retained logs' }
-          "Parked ownership and controlled-ratio telemetry captured on ${{ matrix.version }}; physics/camera parity requires independent comparison; fixed ratio is not wall-time performance." >> $env:GITHUB_STEP_SUMMARY
+          "Captured $env:EVEREST_610_SUITE evidence on ${{ matrix.version }}; physics/camera parity requires independent comparison; fixed ratio is not wall-time performance." >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game pose/clock telemetry and explicit view frames, never saves or desktop files.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: walk610-${{ matrix.version }}
+          name: walk610-${{ matrix.version }}-${{ matrix.suite }}
           path: |
             ${{ runner.temp }}/walk610-output/*.log
             ${{ runner.temp }}/walk610-output/*.png

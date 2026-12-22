@@ -1,0 +1,158 @@
+name: Hero 4x4 arch motion review
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/hero-arch.yml"
+      - ".github/kathmandu/HeroArch.cs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hero-arch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot-ci/hero-v4-hosted-qa'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        lock: [grade] # New independent incline case; prior exact production-mesh left/right proofs retained.
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage only the exact debug motion probe in the disposable runner
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $merge = git rev-parse HEAD
+          Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge"
+          # GitHub's event base SHA can be the PR's opening base, not the
+          # actual integration parent after main has advanced.
+          $parents = @(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
+          $actualBase = $parents[0]
+          Write-Host "actual integration base=$actualBase"
+          git -C .. fetch --depth=1 origin $actualBase
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $allowed = @('.github/kathmandu/HeroArch.cs','.github/workflows/hero-arch.yml','godot/src/Kathmandu/Cabin.cs','godot/src/Kathmandu/ExpeditionCar.cs','godot/src/Kathmandu/ExpeditionBody.cs')
+          $changed = @(git -C .. diff --name-only $actualBase $merge)
+          Write-Host ("Integration paths: " + ($changed -join ", "))
+          if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
+          function Replace-Once($path, $old, $replacement) {
+            $p = (Resolve-Path $path).Path
+            $s = [IO.File]::ReadAllText($p)
+            if ([regex]::Matches($s,[regex]::Escape($old)).Count -ne 1) { throw "Expected a unique debug instrumentation anchor in $path" }
+            [IO.File]::WriteAllText($p,$s.Replace($old,$replacement))
+          }
+          $body='src/Kathmandu/ExpeditionBody.cs'
+          Replace-Once $body 'Model.Part(car, _skin.Finish(.36f), origin);' 'Model.Part(car, _skin.Finish(.36f), origin).Name = "V4QaSkin";'
+          Replace-Once $body 'Model.Part(car, _trim.Done(.65f), origin);' 'Model.Part(car, _trim.Done(.65f), origin).Name = "V4QaTrim";'
+          Replace-Once $body 'var shell = Model.Part(car, _outside.Done(.43f), origin);' 'var shell = Model.Part(car, _outside.Done(.43f), origin); shell.Name = "V4QaOutside";'
+          $replacement = @'
+          #if DEBUG
+                  if (_checking && !string.IsNullOrEmpty(OS.GetEnvironment("EVEREST_KTM_V4_LOCK")))
+                      CallDeferred(nameof(CheckV4Arch));
+                  else if (_checking) CallDeferred(nameof(CheckCity));
+          #else
+                  if (_checking) CallDeferred(nameof(CheckCity));
+          #endif
+          '@
+          Replace-Once 'src/Kathmandu/City.cs' 'if (_checking) CallDeferred(nameof(CheckCity));' $replacement
+          Copy-Item ../.github/kathmandu/HeroArch.cs src/Kathmandu/HeroArch.cs
+          Write-Host "Probe SHA $((Get-FileHash src/Kathmandu/HeroArch.cs -Algorithm SHA256).Hash)"
+
+      - name: Import and compile exact candidate and debug observer
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Capture actual supported motion and clean exit
+        timeout-minutes: 20
+        env:
+          LOCK: ${{ matrix.lock }}
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Cursor was not initially free' }
+          $env:EVEREST_KTM_CHECK=(New-Item -ItemType Directory "$env:RUNNER_TEMP\hero-arch").FullName
+          $env:EVEREST_KTM_V4_LOCK=$env:LOCK
+          Remove-Item Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES,Env:EVEREST_KTM_THAMEL -ErrorAction SilentlyContinue
+          $log=Join-Path $env:RUNNER_TEMP "hero-$env:LOCK.log"
+          $clock=[Diagnostics.Stopwatch]::StartNew()
+          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code=$LASTEXITCODE
+          Write-Host "HERO ARCH EXIT $code after $($clock.Elapsed.TotalSeconds)s cursor $([System.Windows.Forms.Cursor]::Clip)"
+          if ($code -ne 0 -or [System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Motion fixture or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot process remains' }
+          if (!(Select-String -Quiet -Path $log -Pattern "^V4 ARCH MOTION COMPLETE $env:LOCK$") -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Motion probe result missing' }
+          $poses=Get-Content "$env:EVEREST_KTM_CHECK\poses.jsonl" | ForEach-Object { ConvertFrom-Json $_ }
+          $complete=@($poses | Where-Object kind -eq 'complete')
+          if ($complete.Count -ne 1 -or !(Test-Path "$env:EVEREST_KTM_CHECK\geometry.json")) { throw 'Incomplete telemetry' }
+          if ($env:LOCK -eq "grade") {
+            if ($complete[0].movingGradeSamples -lt 60 -or $complete[0].rise -lt .12 -or @($complete[0].compression | Where-Object { $_ -ge .005 }).Count -lt 1) { throw "Incomplete actual grade compression evidence" }
+          } elseif ($complete[0].movingFullLockSamples -lt 16) { throw "Incomplete supported steering evidence" }
+          $frame=[System.Drawing.Bitmap]::new("$env:EVEREST_KTM_CHECK\moving.png")
+          try {
+            if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw 'Bad moving viewport' }
+            $colors=[Collections.Generic.HashSet[int]]::new()
+            for ($y=0; $y -lt 540; $y+=19) {
+              for ($x=0; $x -lt 960; $x+=19) { [void]$colors.Add($frame.GetPixel($x,$y).ToArgb()) }
+            }
+            if ($colors.Count -lt 8) { throw 'Blank moving viewport' }
+          } finally { $frame.Dispose() }
+          "Captured in-game supported ${{ matrix.lock }} telemetry; finite clearance is a separate offline review, not established by this job." >> $env:GITHUB_STEP_SUMMARY
+
+      # Only authored public game mesh/pose evidence and one in-game viewport.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hero-arch-${{ matrix.lock }}
+          path: |
+            ${{ runner.temp }}/hero-arch/geometry.json
+            ${{ runner.temp }}/hero-arch/poses.jsonl
+            ${{ runner.temp }}/hero-arch/moving.png
+          retention-days: 1
+          if-no-files-found: warn
+
