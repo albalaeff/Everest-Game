@@ -207,15 +207,19 @@ static func _bumper_point(point: Vector3, pose: Transform3D, face: Vector3,
 	if absf(face.dot(pose.basis.z)) < .98 or absf(point.x) > HALF_WIDTH or absf(point.y) > .10:
 		return point
 	var to_body := pose.affine_inverse()
-	var shape := -1
+	# Shape indices are local to each collider. A joined wall can have
+	# different indices on its tiles, but separate shapes on one body
+	# still cannot justify spanning an unverified gap.
+	var shapes: Dictionary[int, int] = {}
 	var left := false
 	var right := false
 	for i in candidates:
 		if state.get_contact_local_shape(i) != 0 or state.get_contact_local_normal(i).dot(face) < .95:
 			continue
 		var other := state.get_contact_collider_shape(i)
-		if shape >= 0 and shape != other: return point
-		shape = other
+		var id := state.get_contact_collider_id(i)
+		if shapes.has(id) and shapes[id] != other: return point
+		shapes[id] = other
 		var p := to_body * state.get_contact_local_position(i)
 		if p.y <= LIP_Y and absf(p.z - point.z) < .01:
 			left = left or p.x <= point.x - HALF_WIDTH

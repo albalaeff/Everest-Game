@@ -36,7 +36,7 @@ func _panel(car: Probe, node: MeshInstance3D, size: Vector3, height: float) -> v
 	node.position.y = height
 	car.add_child(node)
 
-func _case(n: int, end: int, size: Vector3, expected: int, gap: float = -1.0, offset: float = 0.0) -> Probe:
+func _case(n: int, end: int, size: Vector3, expected: int, gap: float = -1.0, offset: float = 0.0, extra_side: int = 0) -> Probe:
 	var car := Probe.new()
 	car.position = Vector3(n * 12, .67, 0)
 	car.expected = expected
@@ -57,6 +57,9 @@ func _case(n: int, end: int, size: Vector3, expected: int, gap: float = -1.0, of
 			var tile := StaticBody3D.new()
 			tile.collision_mask = 0
 			tile.collision_layer = 1
+			# An unrelated box changes the wall's local shape index only.
+			if side == extra_side:
+				_shape(tile, Vector3(n * 12, 30, 0), Vector3.ONE)
 			_shape(tile, Vector3(n * 12 + offset + side * (size.x + gap) * .5, .685, end * 3.25), size)
 			root.add_child(tile)
 		return car
@@ -82,6 +85,10 @@ func _test() -> void:
 		for offset in [-.8, -.5, .5, .8]:
 			var n := cases.size() + seams.size() + offsets.size()
 			offsets.append(_case(n, end, Vector3(5, 3, .5), 1, 0.0, offset))
+		for side in [-1, 1]:
+			for offset in [-.8, .8]:
+				var n := cases.size() + seams.size() + offsets.size()
+				offsets.append(_case(n, end, Vector3(5, 3, .5), 1, 0.0, offset, side))
 	for i in 45:
 		await physics_frame
 	var passed := true
