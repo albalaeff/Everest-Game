@@ -1,0 +1,626 @@
+extends Node3D
+## One floor, no transfers between scenes. The shell, silhouettes and collision stay resident.
+const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
+var _shutter: Shutter
+const Kit := preload("res://src/Kathmandu/ShopKit.gd")
+const Stock := preload("res://src/Kathmandu/ShopStock.gd")
+const Dining := preload("res://src/Kathmandu/ShopDining.gd")
+const Service := preload("res://src/Kathmandu/ShopService.gd")
+const Market := preload("res://src/Kathmandu/ShopMarket.gd")
+const TRADES := {
+    "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e"],
+    "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d"],
+    "kirana":["ASON PROVISIONS","दाल र चामल","मसला","206454"],
+    "craft":["COURTYARD CRAFTS","BOWLS","BRASSWORK","914337"],
+    "momo":["MOMO  &  DAL BHAT","मोमो","दाल भात","943d29"],
+    "tea":["CHIYA PASAL","चिया","BISCUITS","28716b"],
+    "textile":["ASAN HANDLOOM","सल र कम्बल","COTTON","753451"],
+    "pharmacy":["PHARMACY","FIRST AID","DRESSINGS","267966"],
+    "mobile":["PHONE REPAIRS","HANDSETS","SERVICE","35567c"],
+    "barber":["BARBER","SHAVE","CUT","316069"],
+    "tailor":["TAILOR","ALTERATIONS","THREAD","795535"],
+    "butcher":["MEAT COUNTER","FRESH CUTS","ORDERS","8b3636"],
+    "produce":["VEGETABLE MARKET","तरकारी","फलफूल","497042"],
+    "mithai":["MITHAI","मिठाई","GIFT BOXES","aa5128"],
+    "books":["BOOKS & MAPS","MAPS","FICTION","73482d"],
+    "cafe":["HILL CAFÉ","COFFEE","TEA","664534"]
+}
+const CREAM := "f3e7c9"
+const DARK := "302824"
+const OAK := "985e3c"
+const BRASS := "c6944f"
+const STEEL := "a8b2b1"
+const TABLE_Z := -5.70
+var _trade: String
+var _layout: int
+var _anchor: bool
+var _half: float
+var _colour: String
+var _stock := Stock.new()
+var _solid := StaticBody3D.new()
+var _fittings := Node3D.new()
+var _shell := Node3D.new()
+var _proxy := Node3D.new()
+var _fan := Node3D.new()
+var _lamp := OmniLight3D.new()
+var _display: Array[Vector3] = []
+var _loaded := false
+var _inside := false
+var _shown := Node3D.new()
+var _drawer := Node3D.new()
+var _readout: Label3D
+var _receipt := 0.
+var _sample: Node3D
+var _offered := false
+var _slide := 0.
+var _rpm := 0.
+var _night := false
+var _rain := false
+var _power := true
+var _supply := 1.
+var _steam: CPUParticles3D
+var _tracks := Node3D.new()
+var _wet := 0.
+var _bell := AudioStreamPlayer3D.new()
+static var _chime: AudioStreamWAV
+static var _glass: StandardMaterial3D
+
+func build(trade: String, layout: int, width: float, anchor: bool) -> void:
+    _trade = trade
+    _layout = layout
+    _half = width * .5
+    _anchor = anchor
+    _colour = TRADES[trade][3]
+    _fittings.name = "Fittings"
+    _drawer.name = "CashDrawer"
+    _shown.name = "Stock"
+    _fittings.add_child(_shown)
+    _fittings.add_child(_drawer)
+    if not anchor:
+        _make_sample()
+    _fittings.visible = false
+    _solid.collision_layer = 1
+    _solid.collision_mask = 0
+    add_child(_solid)
+    add_child(_fittings)
+    add_child(_shell)
+    add_child(_proxy)
+    var base := Kit.new(_shell, 105.)
+    if not anchor:
+        _threshold(base)
+        _shutter = Shutter.new()
+        _shutter.install(trade,layout,width)
+        add_child(_shutter)
+    _front(base)
+    _walls(base)
+    _fixtures(base)
+    _lighting(base)
+    if trade in ["momo","tea"]:
+        _make_steam()
+    _make_tracks()
+    base.flush()
+    _distant()
+    if anchor:
+        _dress()
+
+# One opaque batch keeps the recess, colours and opening legible from across
+# the block. The independent panes, shutter and collision never change tier.
+func _distant() -> void:
+    _proxy.visible = false
+    var k := Kit.new(_proxy,105.)
+    var opening := 1.39 if _anchor else .94
+    var panel := _half-opening
+    for side in [-1,1]:
+        var x: float = side*(opening+panel*.5)
+        k.box(Vector3(x,.26,0),Vector3(panel,.52,.225),DARK,"wood")
+        k.box(Vector3(x,1.43,.04),Vector3(.041,1.8,.087),DARK,"metal")
+        for post in [opening+.055,_half-.068]:
+            k.box(Vector3(side*post,1.33,0),Vector3(.11,2.66,.25),DARK,"wood")
+        k.box(Vector3(side*(_half-.52),1.,-3.37),Vector3(.58,2.,3.54),OAK,"wood")
+        k.box(Vector3(side*(_half-1.07),.38,-.83),Vector3(1.55,.76,.70),_colour)
+    k.box(Vector3(0,2.6,0),Vector3(2*_half,.55,.24),DARK,"wood")
+    k.box(Vector3(0,.5,TABLE_Z),Vector3(4.94 if _anchor else _half*2-3.20,1.,.94),OAK,"wood")
+    k.box(Vector3(0,1.44,-7.82),Vector3(2*_half-.25,2.88,.07),"dbc499","plaster")
+    k.box(Vector3(0,.001,-3.98),Vector3(2*_half-.25,.01,7.82),"ad866a","tile")
+    k.flush()
+
+func schedule(minute: int) -> void:
+    if _shutter:
+        _shutter.schedule(minute)
+
+func shutter(player: Vector3, dt: float) -> void:
+    if _shutter:
+        _shutter.advance(player,dt)
+
+func closed() -> bool:
+    return _shutter != null and _shutter.closed()
+
+func store_name() -> String:
+    return TRADES[_trade][0]
+
+func half_width() -> float:
+    return _half
+
+func _threshold(k: Kit) -> void:
+    # Gentle 1:8 bevel meets the footway even where it falls 55 mm below the shop.
+    var support := StaticBody3D.new()
+    support.collision_layer = 2
+    support.collision_mask = 0
+    add_child(support)
+    for bevel in [false,true]:
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(1.94,.085,.72) if bevel else Vector3(_half*2-.19,.112,7.955)
+        var slab := CollisionShape3D.new()
+        slab.shape = shape
+        slab.rotation.x = .125 if bevel else 0.
+        slab.position = Vector3(0,-.085,.325) if bevel else Vector3(0,-.056,-3.9625)
+        support.add_child(slab)
+        if bevel:
+            k.box(slab.position, shape.size, "8c7f70","metal",slab.rotation)
+
+func _block(p: Vector3, size: Vector3) -> void:
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size
+    collision.shape = shape
+    collision.position = p
+    _solid.add_child(collision)
+
+func _front(k: Kit) -> void:
+    var opening := 1.39 if _anchor else .94
+    var w := _half-opening
+    if not _glass:
+        _glass = StandardMaterial3D.new()
+        _glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        _glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+        _glass.albedo_color = Color(.68,.81,.82,.105)
+        _glass.roughness = .14
+        _glass.metallic_specular = .48
+    for side in [-1,1]:
+        var x: float = side*(opening+w*.5)
+        _block(Vector3(x,1.32,0), Vector3(w,2.64,.22))
+        k.box(Vector3(x,.26,0),Vector3(w,.52,.225),DARK,"wood")
+        k.box(Vector3(x,.51,0),Vector3(w,.06,.33),OAK,"wood")
+        k.box(Vector3(x,2.44,0),Vector3(w,.24,.225),DARK,"wood")
+        for post in [opening+.055,_half-.068]:
+            k.box(Vector3(side*post,1.33,0),Vector3(.11,2.66,.25),DARK,"wood")
+        k.box(Vector3(x,1.43,.04),Vector3(.041,1.8,.087),DARK,"metal")
+        k.box(Vector3(x,2.06,.04),Vector3(w,.046,.09),DARK,"metal")
+        k.box(Vector3(x,.87,.048),Vector3(w,.022,.032),BRASS,"brass")
+        var glass := MeshInstance3D.new()
+        var pane := QuadMesh.new()
+        pane.size = Vector2(w-.17,1.81)
+        glass.mesh = pane
+        glass.position = Vector3(x,1.43,.031)
+        glass.material_override = _glass
+        glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        glass.visibility_range_end = 72
+        add_child(glass)
+    k.box(Vector3(0,2.69,0),Vector3(2*_half,.38,.24),DARK,"wood")
+    for j in 4:
+        k.box(Vector3(0,2.51+j*.056,.135),Vector3(opening*2,.051,.07),"85827a","metal")
+    k.box(Vector3(0,.009,-.52),Vector3(1.63,.009,.82),"584339","rubber")
+    for j in 10:
+        k.box(Vector3(0,.015,-.86+j*.075),Vector3(1.53,.004,.013),"866746","fabric")
+    _bell.position = Vector3(.65,2.27,-.14)
+    _bell.unit_size = 1.65
+    _bell.max_distance = 8
+    _bell.volume_db = -16
+    add_child(_bell)
+    k.rod(Vector3(.65,2.54,-.14), _bell.position,.009,BRASS,"brass")
+    k.oval(_bell.position,Vector3(.09,.09,.09),BRASS,"brass")
+    k.tube(_bell.position-Vector3.UP*.04,Vector3(.114,.026,.114),BRASS,"brass")
+
+func _walls(k: Kit) -> void:
+    # Shallow painted linings inside the existing brick shell. Keep the original floor support.
+    var w := _half*2-.25
+    k.box(Vector3(0,2.92,-3.96),Vector3(w,.08,7.89),"c9b998","plaster")
+    k.box(Vector3(0,.001,-3.98),Vector3(w,.01,7.82),
+        ["ad866a","9fa8a7","b49978"][_layout],"tile")
+    for i in 4:
+        k.box(Vector3(0,2.804,-.41-i*2.35),Vector3(w,.15,.17),DARK,"wood")
+    for side in [-1,1]:
+        k.box(Vector3(side*(_half-.141),1.42,-3.96),Vector3(.063,2.84,7.85),"d6bc96","plaster")
+        k.box(Vector3(side*(_half-.18),.45,-3.96),Vector3(.04,.90,7.85),OAK,"wood")
+    k.box(Vector3(0,1.44,-7.82),Vector3(w,2.88,.07),"dbc499","plaster")
+    k.box(Vector3(0,2.36,-7.73),Vector3(minf(5,w-.3),.52,.092),_colour,"wood")
+    k.label(Vector3(0,2.36,-7.675),TRADES[_trade][0],.21,CREAM)
+    k.box(Vector3(0,2.09,-7.722),Vector3(minf(5,w-.3),.023,.14),BRASS,"brass")
+    k.box(Vector3(0,.51,-7.75),Vector3(w,1.02,.08),DARK,"wood")
+
+func _fixtures(k: Kit) -> void:
+    var length := 4.94 if _anchor else _half*2-3.20
+    var center := Vector3(0,.495,TABLE_Z)
+    _block(center,Vector3(length,.99,.94))
+    k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
+    var strips := floori(length/.14)
+    for i in strips:
+        k.box(Vector3((i-(strips-1)*.5)*.136,.51,-5.245),Vector3(.127,.83,.04),
+            OAK if i%4 else "865437","wood")
+    k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
+    k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
+    k.box(Vector3(0,.57,-5.195),Vector3(1.91,.37,.056),_colour)
+    k.label(Vector3(0,.57,-5.156),["OUTFITTING","SERVICE","PROVISIONS"][_layout] if _anchor else TRADES[_trade][0],.12,CREAM)
+    # Keep one display wall opposite the work area. Mirror the whole plan for layout 1.
+    for side in [-1,1]:
+        var x: float = side * (_half-.52)
+        if _work_side(side):
+            _workstation(side,x)
+            continue
+        k.bay(Vector3(x,0,-3.37), -side*PI*.5)
+        var rows := _rows(side)
+        var h := .33 + .465*rows
+        _block(Vector3(x,h*.5,-3.37),Vector3(.58,h,3.54))
+        k.box(Vector3(0,h*.5,-.257),Vector3(3.54,h,.06),"563a2c","wood")
+        for j in 4:
+            k.box(Vector3(-1.735+1.156*j,h*.5,0),Vector3(.061,h,.535),DARK,"wood")
+        for j in rows+1:
+            k.box(Vector3(0,.195+j*.465,0),Vector3(3.53,.042,.545),OAK,"wood")
+            k.box(Vector3(0,.19+j*.465,.275),Vector3(3.53,.024,.018),BRASS,"brass")
+        k.box(Vector3(0,h-.062,0),Vector3(3.57,.196,.56),_colour,"wood")
+        k.label(Vector3(0,h-.063,.287),TRADES[_trade][1 if side<0 else 2],.113,CREAM)
+        k.bay()
+    var wx := _half-1.07
+    # Offset a freestanding display in larger bays without cutting across the walk.
+    var stand := -wx if _anchor or _layout != 2 else -1.53
+    _table(k,Vector3(stand,.64,-.83))
+    if _layout != 1:
+        _table(k,Vector3(wx,.66,-.83))
+    elif _anchor:
+        _table(k,Vector3(wx,.54,-.84))
+    if _anchor:
+        var dx := [2.22,2.42,2.05][_layout] as float
+        var dz := [-3.34,-2.62,-2.06][_layout] as float
+        _table(k,Vector3(-dx,.74,dz))
+        if _layout == 2:
+            _table(k,Vector3(dx,.63,-3.66))
+    elif _layout == 1:
+        _table(k,Vector3(wx,.76,-1.03))
+    if _trade in ["tea","momo","cafe"]:
+        _seating(k)
+    elif not _anchor and _half > 3.32:
+        var lateral := 1.63 if _layout == 1 else -1.63
+        _table(k,Vector3(lateral,.72,-2.36-_layout*.58))
+    _backbar(k)
+
+func _work_side(side: int) -> bool:
+    return not _anchor and side == (-1 if _layout == 1 else 1)
+
+func _workstation(side: int, x: float) -> void:
+    var work := Kit.new(_fittings,38.)
+    var yaw := -side*PI*.5
+    var centre := Vector3(x,0,-3.37)
+    work.bay(centre,yaw)
+    match _trade:
+        "momo","cafe","tea":
+            Dining.new().build(work,_trade,_layout)
+        "mobile","tailor","barber","pharmacy":
+            Service.new().build(work,_trade,_layout)
+        _:
+            Market.new().build(work,_trade,_layout)
+    if _trade in ["mithai","butcher"]:
+        var pane := MeshInstance3D.new()
+        var glass := QuadMesh.new()
+        var h := .885 if _trade == "mithai" else .59
+        glass.size = Vector2(2.84,h)
+        pane.mesh = glass
+        pane.material_override = _glass
+        pane.rotation.y = yaw
+        pane.position = centre + Basis(Vector3.UP,yaw)*Vector3((_layout-1)*.205,.59+h*.5,.696)
+        pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        _fittings.add_child(pane)
+    # Follow the usable edge of a refrigerated case, bench or chair. Recesses
+    # either side of the main working position stay open to the shopper.
+    var depths := work.front_depths()
+    for i in depths.size():
+        var z := -3.37+side*(i-3)*.5
+        var d := depths[i]+.30
+        if d > .10:
+            _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,.5))
+    work.flush()
+
+func _seating(k: Kit) -> void:
+    var side := 1 if _layout == 1 else -1
+    var x := side * maxf(_half-1.36,1.35)
+    var z := -2.72-_layout*.43
+    _block(Vector3(x,.388,z),Vector3(.88,.77,1.93))
+    k.box(Vector3(x,.74,z),Vector3(.84,.065,.82),OAK,"wood")
+    k.tube(Vector3(x,.37,z),Vector3(.093,.74,.093),STEEL,"metal")
+    k.tube(Vector3(x,.036,z),Vector3(.50,.07,.50),DARK,"metal")
+    for facing in [-1,1]:
+        var seat := Vector3(x,.424,z+.734*facing)
+        k.box(seat,Vector3(.82,.084,.368),_colour,"wood")
+        for leg in [-1,1]:
+            k.box(seat+Vector3(.318*leg,-.21,0),Vector3(.082,.42,.29),DARK,"wood")
+    _stock.shelf(k,_trade,Vector3(x,.773,z),1)
+
+
+func _rows(side: int) -> int:
+    if _trade in ["tea","momo","cafe","barber"]:
+        return 2 if side == 1 else 3
+    return 3 if (_layout == 1 and side < 0) or (_layout == 2 and side > 0) else 5
+
+func _table(k: Kit, p: Vector3) -> void:
+    _display.append(p)
+    var body := Vector3(p.x,p.y*.5,p.z)
+    _block(body,Vector3(1.55,p.y,.70))
+    k.box(p-Vector3.UP*.036,Vector3(1.55,.072,.70),OAK,"wood")
+    k.box(p-Vector3.UP*.093,Vector3(1.48,.046,.64),_colour)
+    for x in [-.69,.69]:
+        for z in [-.27,.27]:
+            k.box(body+Vector3(x,0,z),Vector3(.072,p.y-.055,.07),DARK,"wood")
+    k.box(Vector3(p.x,.17,p.z),Vector3(1.45,.056,.61),DARK,"wood")
+    k.box(Vector3(p.x,.31,p.z),Vector3(1.21,.224,.52),_colour,"fabric")
+
+func _backbar(k: Kit) -> void:
+    var w := minf(2.62,_half-.48)
+    var x := -.26-w*.5
+    _block(Vector3(x,1.0,-7.455),Vector3(w,2.,.51))
+    k.box(Vector3(x,1.,-7.69),Vector3(w,2.,.07),DARK,"wood")
+    for j in 4:
+        k.box(Vector3(x,.527+j*.484,-7.45),Vector3(w,.048,.51),OAK,"wood")
+    for side in [-1,1]:
+        k.box(Vector3(x+side*(w*.5-.028),1.0,-7.45),Vector3(.056,2.,.51),DARK,"wood")
+
+func _lighting(k: Kit) -> void:
+    var white: String = ["ffe3b1","e2f5ff","ffdeb2"][_layout]
+    _lamp.position = Vector3(0,2.42,-3.83)
+    _lamp.light_color = Color(white)
+    _lamp.omni_attenuation = .73
+    _lamp.omni_range = 5.85
+    _lamp.light_energy = 1.96
+    _lamp.visible = false
+    add_child(_lamp)
+    for side in [-1,1]:
+        var x: float = side * _half*.54
+        k.box(Vector3(x,2.795,-4.1),Vector3(.21,.16,1.83),STEEL,"metal")
+        for n in [-1,1]:
+            k.rod(Vector3(x+.051*n,2.694,-4.92),Vector3(x+.051*n,2.694,-3.28),.042,white,"light")
+        var socket := Vector3(x,2.47,-1.18)
+        k.rod(socket,Vector3(x,2.88,-1.18),.025,DARK,"rubber")
+        k.tube(socket,Vector3(.26,.115,.26),_colour,"metal")
+        k.oval(socket-Vector3.UP*.074,Vector3(.158,.088,.158),white,"light")
+    _fan.position = Vector3(0,2.54,-3.05)
+    _fittings.add_child(_fan)
+    var hub := Kit.new(_fan,32.)
+    hub.tube(Vector3.UP*.165,Vector3(.029,.33,.029),STEEL,"metal")
+    hub.tube(Vector3.ZERO,Vector3(.206,.117,.206),DARK,"metal")
+    for j in 3:
+        hub.bay(Vector3.ZERO,j*TAU/3)
+        hub.box(Vector3(.339,0,0),Vector3(.514,.018,.104),"76604b","metal",Vector3(.115,0,0))
+    hub.flush()
+
+func _dress() -> void:
+    var k := Kit.new(_shown,38.)
+    for side in [-1,1]:
+        if _work_side(side):
+            continue
+        k.bay(Vector3(side * (_half-.52),0,-3.37), -side*PI*.5)
+        for row in _rows(side):
+            for col in 6:
+                var slot: int = row*6+col+_layout*17+(7 if side>0 else 0)
+                if slot%11 == 3 or (col < 3 and row == 1 and side == 1):
+                    continue
+                var x := (col-2.5)*.577
+                _stock.shelf(k,_trade,Vector3(x,.216+row*.465,.017),slot)
+                if (col+row)%3 == 0:
+                    k.box(Vector3(x,.183+row*.465,.293),Vector3(.128,.053,.008),CREAM,"paper")
+    k.bay()
+    for i in _display.size():
+        _stock.feature(k,_trade,_display[i],i%3)
+    var w := minf(2.62,_half-.48)
+    var cols := floori((w-.12)/.54)
+    for row in 3:
+        for i in cols:
+            if row == 1 and i == 0:
+                continue
+            _stock.shelf(k,_trade,Vector3(-.26-w*.5+(i-(cols-1)*.5)*.54,.551+row*.484,-7.43),row*7+i+9)
+    _till(k)
+    _wiring(k)
+    k.flush()
+    _loaded = true
+
+func _till(k: Kit) -> void:
+    # Preserve the view of the existing seller. The register display faces the queue.
+    var x := 1.77 if _anchor else -.45
+    var p := Vector3(x,1.02,-5.75)
+    k.box(p+Vector3.UP*.042,Vector3(.44,.084,.37),"434340","metal")
+    k.box(p+Vector3.UP*.164,Vector3(.06,.172,.07),DARK,"metal")
+    k.box(p+Vector3.UP*.312,Vector3(.431,.226,.061),"25282d","rubber")
+    k.box(p+Vector3(0,.312,.034),Vector3(.395,.194,.013),"243c39")
+    _readout = k.label(p+Vector3(0,.312,.044),"NPR     0.00",.039,"a6e5ca")
+    if _anchor:
+        _drawer.position = p
+        var slide := Kit.new(_drawer,17.)
+        slide.box(Vector3(0,.044,-.19),Vector3(.41,.071,.32),STEEL,"metal")
+        slide.box(Vector3(0,.046,-.359),Vector3(.42,.083,.025),"283237","metal")
+        slide.box(Vector3(0,.052,-.38),Vector3(.123,.023,.024),BRASS,"brass")
+        for j in 3:
+            slide.box(Vector3((j-1)*.119,.081,-.248),Vector3(.094,.012,.141),
+                ["bac89b","c7a6a4","a7c6ce"][j],"paper")
+        slide.flush()
+    for j in 3:
+        k.box(Vector3(.69+j*.014,1.024+j*.004,-5.62),Vector3(.208,.004,.293),CREAM,"paper",Vector3(0,.08*j,0))
+    for j in 8:
+        k.box(Vector3(.697,1.036,-5.73+j*.026),Vector3(.152,.001,.002),"847568","paper")
+    k.rod(Vector3(.88,1.03,-5.76),Vector3(.929,1.03,-5.6),.013,"18456c")
+    if _anchor:
+        k.tube(Vector3(.21,1.066,-5.62),Vector3(.088,.092,.088),_colour,"ceramic")
+        k.tube(Vector3(.21,1.114,-5.62),Vector3(.076,.003,.076),"713a24")
+    if _anchor:
+        _stock.shelf(k, _trade, Vector3(-1.81,1.02,-5.65),0)
+        _stock.shelf(k, _trade, Vector3(-1.11,1.02,-5.62),1)
+        if _trade == "kirana":
+            k.box(Vector3(-.38,1.068,-5.69),Vector3(.445,.096,.314),"5a7883","metal")
+            k.tube(Vector3(-.38,1.135,-5.69),Vector3(.29,.048,.29),STEEL,"metal")
+            k.label(Vector3(-.38,1.062,-5.521),"0.000 kg",.035,CREAM)
+    # A tear-off stock sheet, pin, ruled columns and a turned corner behind the seller.
+    p = Vector3(1.71,1.60,-7.76)
+    k.box(p,Vector3(.49,.69,.022),CREAM,"paper")
+    k.box(p+Vector3(0,.27,.013),Vector3(.49,.15,.008),_colour,"paper")
+    k.label(p+Vector3(0,.27,.02),"DELIVERIES",.049,CREAM)
+    for j in 9:
+        k.box(p+Vector3(0,.15-j*.051,.015),Vector3(.443,.004,.004),"ac937a","paper")
+        if j%4 != 2:
+            k.box(p+Vector3(-.08,.165-j*.051,.016),Vector3(.12+j*.009,.009,.005),"67584c","paper")
+    k.oval(p+Vector3(0,.32,.024),Vector3(.022,.022,.012),BRASS,"brass")
+
+func _wiring(k: Kit) -> void:
+    var x := _half-.33
+    k.box(Vector3(x,1.64,-7.735),Vector3(.23,.31,.069),"979081","metal")
+    for index in 3:
+        var a := Vector3(x-.055+index*.047,1.78,-7.69)
+        var b := Vector3(x-.12,2.77,-7.61)
+        k.rod(a,b,.012,DARK,"rubber")
+        for j in 7:
+            var u := (j+1)/7.
+            var end := Vector3(lerpf(x-.12,-x,u),2.77-(.09+.04*index)*sin(PI*u),-7.61)
+            k.rod(b,end,.012,DARK,"rubber")
+            b = end
+
+func _ring() -> void:
+    if not _chime:
+        var samples := PackedByteArray()
+        samples.resize(22050)
+        for i in 11025:
+            var t := i/22050.
+            var v := (sin(TAU*1391*t)+.46*sin(TAU*2081*t)+.21*sin(TAU*3521*t))
+            samples.encode_s16(2*i,roundi(v*14000*exp(-12*t)*minf(1.,t*500)))
+        _chime = AudioStreamWAV.new()
+        _chime.format = AudioStreamWAV.FORMAT_16_BITS
+        _chime.mix_rate = 22050
+        _chime.data = samples
+    _bell.stream = _chime
+    _bell.pitch_scale = .91+.063*_layout
+    _bell.play()
+
+func visit(eye: Vector3, dt: float) -> void:
+    var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
+    _proxy.visible = d > (54.*54. if _proxy.visible else 60.*60.)
+    _shell.visible = not _proxy.visible
+    # Keep detail while inside or looking through a window. Hysteresis covers passing cars.
+    var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9. and not closed()
+    if nearby and not _loaded:
+        _dress()
+    _fittings.visible = nearby
+    _wet = maxf(0.,_wet-dt)
+    _tracks.visible = nearby and _wet > 0. and d < 12.*12.
+    if not _anchor and _loaded and d > 55.*55.:
+        for item in _shown.get_children():
+            _shown.remove_child(item)
+            item.queue_free()
+        _loaded = false
+        _readout = null
+    _lamp.visible = nearby and d < 24.*24. and _supply > .01
+    if _steam:
+        _steam.emitting = nearby and d < 14.*14. and _power
+    if not _anchor and _offered and not can_inspect(eye):
+        _offered = false
+    if nearby:
+        _operate(dt)
+    elif _receipt > 0:
+        _receipt = 0
+        _drawer.position.z = -5.75
+    var entered := eye.z < -.19 and eye.z > -7.87 and absf(eye.x) < _half and eye.y < 2.98
+    if entered and not _inside and eye.z > -.61 and absf(eye.x) < 1.4:
+        _ring()
+        if _rain:
+            _wet = 28.
+            _tracks.visible = true
+    if entered or eye.z > .18 or not nearby:
+        _inside = entered
+
+# Only confirmed saves drive the till. The expedition inventory remains the single owner.
+func paid(amount: int) -> void:
+    if _anchor and _readout:
+        _readout.text = "NPR  %d" % amount
+        _receipt = 2.4
+
+func set_conditions(night: bool, raining: bool, power: bool) -> void:
+    _night = night
+    _rain = raining
+    _power = power
+
+# A physical sliding tray keeps the sample supported, even when the visitor walks away.
+# Inspecting it never adds goods to the expedition manifest.
+func _make_sample() -> void:
+    _sample = Node3D.new()
+    _fittings.add_child(_sample)
+    _sample.position = Vector3(.126,1.02,-5.91)
+    var kit := Kit.new(_sample,19.)
+    kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
+    kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
+    _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    kit.flush()
+
+func can_inspect(eye: Vector3) -> bool:
+    return not _anchor and not closed() and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
+
+func sample_prompt() -> String:
+    return "E   Return the tray" if _offered else "E   Inspect the sample"
+
+func inspect_sample(eye: Vector3) -> void:
+    if can_inspect(eye):
+        _offered = not _offered
+
+func _operate(dt: float) -> void:
+    if not _anchor:
+        _slide = move_toward(_slide,1. if _offered else 0.,dt*1.77)
+        _sample.position.z = -5.91+.441*smoothstep(0.,1.,_slide)
+    if _receipt > 0.:
+        _receipt = maxf(0.,_receipt-dt)
+        var travel := smoothstep(0.,.49,_receipt)*(1.-smoothstep(2.07,2.4,_receipt))
+        _drawer.position.z = -5.75-.125*travel
+    _rpm = move_toward(_rpm,3.25+_layout*.51 if _power else 0.,dt*1.35)
+    _fan.rotate_y(dt*_rpm)
+    var supply := move_toward(_supply,1. if _power else 0.,dt*3.1)
+    # A single brief dip in the local fixture on failure. Never pulse the scene exposure.
+    var light := supply if _power else supply*(1.-.56*maxf(0.,1.-absf(supply-.74)*6.))
+    if not is_equal_approx(_supply, supply):
+        _supply = supply
+        for mesh in _shell.get_children() + _fittings.get_children():
+            if mesh is MultiMeshInstance3D:
+                mesh.set_instance_shader_parameter("supply",light)
+    _lamp.light_energy = (2.18 if _night else 1.96)*light
+
+func _make_tracks() -> void:
+    add_child(_tracks)
+    _tracks.visible = false
+    var kit := Kit.new(_tracks,12.)
+    for i in 4:
+        var foot := Vector3((i%2-.5)*.24,.009,-1.15-i*.48)
+        kit.oval(foot,Vector3(.106,.003,.15),"645446","ceramic")
+        kit.oval(foot+Vector3.BACK*.13,Vector3(.088,.003,.083),"645446","ceramic")
+    kit.flush()
+
+func _make_steam() -> void:
+    _steam = CPUParticles3D.new()
+    var card := QuadMesh.new()
+    card.size = Vector2(.175,.22)
+    var fog := StandardMaterial3D.new()
+    fog.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    fog.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+    fog.vertex_color_use_as_albedo = true
+    var texture := GradientTexture2D.new()
+    texture.fill = GradientTexture2D.FILL_RADIAL
+    texture.fill_from = Vector2(.5,.5)
+    texture.fill_to = Vector2(1.,.5)
+    texture.gradient = Gradient.new()
+    texture.gradient.colors = PackedColorArray([Color(1,1,1,.20),Color(1,1,1,0)])
+    fog.albedo_texture = texture
+    card.material = fog
+    _steam.mesh = card
+    _steam.position = _display[0]+(Vector3(-.25,.408,0) if _trade=="momo" else Vector3(-.13,.345,.095))
+    _steam.emitting = false
+    _steam.amount = 12
+    _steam.lifetime = 1.72
+    _steam.direction = Vector3.UP
+    _steam.spread = 11.
+    _steam.initial_velocity_min = .16
+    _steam.initial_velocity_max = .24
+    _steam.gravity = Vector3(.052,.031,0)
+    _steam.color_ramp = Gradient.new()
+    _steam.color_ramp.offsets = PackedFloat32Array([0.,.18,1.])
+    _steam.color_ramp.colors = PackedColorArray([Color(1,1,1,0),Color.WHITE,Color(1,1,1,0)])
+    _steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _fittings.add_child(_steam)

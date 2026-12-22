@@ -103,6 +103,12 @@ internal sealed partial class StreetLife
         {
             float distance = viewer.DistanceSquaredTo(p.Body.Position);
             bool active = distance < (p.Body.Visible ? 73 * 73 : 65 * 65);
+            if (p.Person.Job == Trade.Keeper)
+            {
+                active = distance < (p.Body.Visible ? 36 * 36 : 31 * 31)
+                    && p.Body.ToLocal(viewer).Z < 1.6f
+                    && (p.Room == null || !p.Room.Call("closed").AsBool());
+            }
             // Change density on admission only. A visible person must never vanish at noon.
             if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
                 active = (p.Person.Id * 37 % 100) < 100 * (p.A.X < -390 ? market : regular);
@@ -117,6 +123,13 @@ internal sealed partial class StreetLife
             Think(p, dt);
             Act(p, dt, watch && p == _curbWalker);
             if (p.Standing) p.Expression!.Breathe(_time);
+            if (p.Standing && p.Person.Job == Trade.Keeper)
+            {
+                var customer = p.Body.ToLocal(viewer);
+                bool serving = customer.Z is < -.55f and > -4.7f && Math.Abs(customer.X) < 3.2f;
+                p.Attention = Mathf.MoveToward(p.Attention, serving ? 1 : 0, dt * 1.65f);
+                p.Expression!.Attend(_time, customer, p.Attention);
+            }
             p.Expression!.Update(_time, p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14);
         }
     }

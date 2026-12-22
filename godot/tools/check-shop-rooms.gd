@@ -1,0 +1,98 @@
+extends SceneTree
+## Exercise every dressing at the narrowest permitted shell, independent of the city seed.
+const ROOM = preload("res://src/Kathmandu/ShopRoom.gd")
+const LIMIT := {"trek":78000,"oxygen":58000,"kirana":74000,"craft":44000,"momo":76000,
+    "tea":17000,"textile":43000,"pharmacy":32000,"mobile":20000,"barber":39000,
+    "tailor":41000,"butcher":36000,"produce":20000,"mithai":42000,"books":37000,"cafe":77000}
+var failures := 0
+
+func submitted(node: Node3D) -> int:
+    var triangles := 0
+    for batch in node.find_children("*","MultiMeshInstance3D",true,false):
+        if batch.is_visible_in_tree():
+            var multi: MultiMesh = batch.multimesh
+            triangles += multi.instance_count * (multi.mesh.get_faces().size() / 3)
+    return triangles
+
+func check(ok: bool, message: String) -> void:
+    if not ok:
+        push_error(message)
+        failures += 1
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func run() -> void:
+    var peak := 0
+    var samples := 0
+    for trade in ROOM.TRADES:
+        for layout in 3:
+            var room = ROOM.new()
+            var anchor: bool = trade in ["trek", "oxygen", "kirana"]
+            room.build(trade, layout, 9.0 if anchor else 5.4, anchor)
+            root.add_child(room)
+            room.visit(Vector3(0, 1.63, -2.0), 0.1)
+            var tris := 0
+            var instances := 0
+            for batch in room.get_node("Fittings").find_children("*", "MultiMeshInstance3D", true, false):
+                var multi: MultiMesh = batch.multimesh
+                tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
+                instances += multi.instance_count
+            check(instances > 110 and tris < 95000, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
+            check(submitted(room) <= LIMIT[trade], "%s #%d: near batches exceed budget" % [trade,layout])
+            peak = maxi(peak, tris)
+            check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")
+            for shape in room.find_children("*","CollisionShape3D",true,false):
+                if shape.shape is BoxShape3D:
+                    var bounds: AABB = (room.global_transform.affine_inverse() * shape.global_transform) * AABB(-shape.shape.size / 2, shape.shape.size)
+                    check(not bounds.intersects(AABB(Vector3(-0.65,0.12,-4.75),Vector3(1.3,1.9,5.25))), "Blocked aisle " + trade)
+            if not anchor:
+                var work := 0
+                for child in room.get_node("Fittings").get_children():
+                    if child is MultiMeshInstance3D:
+                        work += child.multimesh.instance_count
+                check(work > 35, "%s #%d: missing workstation" % [trade,layout])
+            if anchor:
+                room.paid(600)
+                room.visit(Vector3(1.,1.63,-4.8),.44)
+                check(room._drawer.position.z < -5.84 and room._readout.text == "NPR  600","Sale not reflected")
+                room.visit(Vector3(1.,1.63,-4.8),2.1)
+                check(is_equal_approx(room._drawer.position.z,-5.75),"Register did not close")
+            else:
+                var counter := Vector3(.1,1.63,-4.73)
+                room.inspect_sample(counter)
+                room.visit(counter,.61)
+                check(room._sample.position.z > -5.5,"Tray did not move")
+                room.visit(Vector3(0,1.63,-1.2),.61)
+                check(is_equal_approx(room._sample.position.z,-5.91),"Tray left extended")
+            room.schedule(3)
+            room.shutter(Vector3(0,0,-1),4.)
+            check(not room.closed(),"Closed on visitor")
+            room.shutter(Vector3(0,0,4),1.5)
+            room.shutter(Vector3(0,0,.92),1.0)
+            check(not room.closed(),"Closing on approach")
+            room.shutter(Vector3(0,0,4),4.)
+            check(room.closed() != anchor,"Trading hours")
+            if not anchor:
+                check(room._shutter.collision_layer == 1, "Closed contact")
+            room.schedule(450)
+            room.shutter(Vector3(0,0,4),4.)
+            check(not room.closed(),"Morning opening")
+            room.set_conditions(true,true,false)
+            room.visit(Vector3(0,1.63,.40),.1)
+            room.visit(Vector3(0,1.63,-.24),.4)
+            room.visit(Vector3(0,1.63,-1.2),4.)
+            check(room._tracks.visible and room._rpm == 0. and not room._lamp.visible,"Rain or power-cut state")
+            room.set_conditions(true,false,true)
+            room.visit(Vector3(0,1.63,-1.2),.5)
+            room.visit(Vector3(0,1.63,-1.2),.2)
+            check(room._lamp.visible and room._lamp.light_energy > 2. and room._rpm > 0.,"Restore")
+            room.visit(Vector3(0,1.63,92), 0.1)
+            check(not room.get_node("Fittings").visible, "Distant stock still visible")
+            check(submitted(room) in range(1,601), "Missing or excessive far proxy")
+            room.visit(Vector3(0,1.63,2), 0.1)
+            check(room.get_node("Fittings").visible, "Stock did not return")
+            room.free()
+            samples += 1
+    print("ROOM CHECK layouts=",samples," peak fitting triangles=",peak," failures=",failures)
+    quit(1 if failures else 0)

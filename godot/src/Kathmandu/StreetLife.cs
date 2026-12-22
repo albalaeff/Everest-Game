@@ -165,6 +165,15 @@ internal sealed partial class StreetLife
                     Place(motor, 0);
                 }
             }
+        // Add local keepers after all seeded movement choices. Their floor is the shop slab.
+        for (int i = 0; i < valley.Stores.Count - Shops.Length; i++)
+        {
+            var room = valley.Stores[i];
+            var pos = room.ToGlobal(new Vector3(1.02f, 0, -6.66f));
+            Person(pos, pos, room.Rotation.Y + Mathf.Pi, 1 + (i * 13 + 5) % 42, Trade.Keeper, .006f);
+            _people[^1].Body.Position = pos;
+            _people[^1].Room = room;
+        }
         // Add the pickup parties last so no existing identity or traffic seed shifts.
         PickupParties();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
@@ -193,6 +202,8 @@ internal sealed partial class StreetLife
         public readonly float FloorTrim = floorTrim;
         public readonly int Style = style;
         public readonly Vector3 A = a, B = b;
+        public Node3D? Room;
+        public float Attention;
         public Node3D? Model;
         public AnimationPlayer? Motion;
         public Face? Expression;
