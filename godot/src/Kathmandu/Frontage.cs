@@ -109,8 +109,14 @@ internal sealed partial class Valley
         if (area == District.Indra && !market) TradingEave(at,angle,w);
         if (grain && !open)
         {
+            float span = Math.Min(w-.44f,6);
+            float drop = 0;
+            for (int i = -2; i <= 2; i++)
+                drop = Math.Max(drop,p.Y-Grade.Height(at(i*span*.25f,0,.74f)));
+            // A stepped masonry shoe carries both uprights across the slope.
+            Trim(0,-drop*.5f,.38f,span,.26f+drop,.72f,new("968577"),Finish.Stone,1);
             MarketCounter(at,angle,w,display);
-            _m.Wall(at(0,.63f,.37f),new(Math.Min(w-.44f,6),1.35f,.74f),angle);
+            _m.Wall(at(0,.63f-drop*.5f,.37f),new(span,1.35f+drop,.74f),angle);
         }
         if (!market)
         {

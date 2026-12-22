@@ -37,7 +37,7 @@ internal sealed partial class Valley
         }
         // Check the walk against the corners of the gallery's outer cap and
         // the attachment posts, including a metre of clearance.
-        return Math.Max(20.91f + .06f, GalleryRadius / Mathf.Cos(Mathf.Pi / 16) + .36f) + 1 < 24;
+        return Math.Max(FlagRadius + .06f, GalleryRadius / Mathf.Cos(Mathf.Pi / 16) + .36f) + 1 < 24;
     }
 
     private void SacredSites(ShaderMaterial material)
@@ -74,6 +74,8 @@ internal sealed partial class Valley
     }
 
     private const float GalleryRadius = 20.48f;
+    // Each flag post seats in the coping at the middle of a flat panel.
+    private const float FlagRadius = GalleryRadius + .20f;
 
     private void BoudhaPrecinct(ShaderMaterial material)
     {
@@ -81,7 +83,7 @@ internal sealed partial class Valley
         _m.Drum(Stupa + Y(.65f), 41.64f, 1.3f, new("c5ada0"), 0);
         _m.Wall(Stupa + Y(4), new(28, 8, 28));
         WheelGallery(Stupa, GalleryRadius, false);
-        PrayerFlags(Stupa, 16, 20.91f, 2.79f, 27.03f, 1.68f, 1.35f);
+        PrayerFlags(Stupa, 16, FlagRadius, 2.79f, 27.03f, 1.68f, 1.35f);
     }
 
     // One segment per side of the outer drum. The horizontal caps close at
