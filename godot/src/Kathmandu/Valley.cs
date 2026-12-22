@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core;
+using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
@@ -23,6 +24,12 @@ internal sealed partial class Valley
     private float R(float min, float max) => float.Lerp(min, max, _random.NextSingle());
     private static Vector3 Y(float by) => Vector3.Up * by;
     internal readonly List<(Vector3 A, Vector3 B)> Walks = [];
+    private readonly List<Vector3> _trees = [];
+    internal CityDay Day { get; } = new();
+    internal ValleySky Sky { get; }
+    internal ValleyTerrain Terrain { get; }
+    private readonly ValleyFlora _flora;
+    internal ValleyBirds Birds { get; }
     internal RoadGrade Grade { get; }
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
@@ -31,9 +38,11 @@ internal sealed partial class Valley
         _root = root;
         _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
         _m = new(root, _streetRange);
-        Lighting(graphics);
+        Sky = new ValleySky(root, graphics, Day);
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
-        Hills(data);
+        // The original DEM mesh drew one tint from the city RNG per sample.
+        // Preserve its exact stream so existing plots, houses and trees stay put.
+        for (int i = 0; i < 216 * 192; i++) _random.NextSingle();
         Grade = new RoadGrade();
         Grade.Build(root, _m);
         foreach (var s in new[] { -1, 1 })
@@ -70,80 +79,24 @@ internal sealed partial class Valley
         NewarCourt.Build(_m, _plots);
         _m.Level(0);
         _m.Flush();
+        Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
+        _flora = new ValleyFlora(root, Terrain, _streetRange);
+        Birds = new ValleyBirds(root);
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
 
-    private void Lighting(Graphics graphics)
+    internal void Step(float dt, Vector3 camera)
     {
-        var sky = new PanoramaSkyMaterial
-        {
-            Panorama = GD.Load<Texture2D>("res://textures/kt_sky.hdr"),
-            EnergyMultiplier = .45f
-        };
-        var env = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = sky },
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new("cbd5e6"),
-            AmbientLightEnergy = .43f,
-            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            FogEnabled = true,
-            FogLightColor = new("e0d4c5"),
-            FogDensity = .00056f,
-            FogSkyAffect = .18f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic,
-            TonemapExposure = 1.12f,
-            TonemapWhite = 4
-        };
-        _root.AddChild(new WorldEnvironment { Environment = env });
-        _root.AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new(-34, -54, 0),
-            LightColor = new("ffe5c4"),
-            LightEnergy = 1.77f,
-            ShadowEnabled = graphics.ShadowSplits > 0,
-            DirectionalShadowMode = graphics.ShadowSplits >= 4 ? DirectionalLight3D.ShadowMode.Parallel4Splits :
-                graphics.ShadowSplits == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal,
-            DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
-            ShadowBias = (float)graphics.ShadowBias,
-            DirectionalShadowBlendSplits = true,
-            ShadowNormalBias = 1.3f
-        });
-    }
-
-    private void Hills(byte[] data)
-    {
-        // COP30 sample every sixth cell. Compress the horizontal extent with the roads.
-        var mesh = new SurfaceTool();
-        mesh.Begin(Mesh.PrimitiveType.Triangles);
-        const int nx = 216, nz = 192;
-        for (int z = 0; z < nz; z++)
-            for (int x = 0; x < nx; x++)
-            {
-                int i = z * nx + x;
-                float elevation = BitConverter.ToInt16(data, 2 * i);
-                var p = P((x - 108) * 33, (z - 96) * 37);
-                var fade = Mathf.SmoothStep(875, 1400, p.Length());
-                p.Y = float.Lerp(-18, (elevation - 1360) * .26f, fade);
-                mesh.SetColor(new Color("596641").Lerp(new Color("324e48"), Mathf.Clamp((elevation - 1370) / 800, 0, 1)).Lightened(R(0, .07f)));
-                mesh.AddVertex(p);
-                if (x == 0 || z == 0) continue;
-                foreach (var idx in new[] { i - nx - 1, i - nx, i, i - nx - 1, i, i - 1 }) mesh.AddIndex(idx);
-            }
-        mesh.GenerateNormals();
-        _root.AddChild(new MeshInstance3D
-        {
-            Mesh = mesh.Commit(),
-            MaterialOverride = new StandardMaterial3D
-            { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+        Sky.Step(dt);
+        _flora.Step(camera, Sky.Cloud);
+        Terrain.Weather(Sky.Cloud);
+        Birds.Step(dt, camera, Day.Rain, Sky.Hour);
     }
 
     private void Boundary(Vector3 p, Vector3 size)
     {
-        p.Y = Grade.Height(p);
+        // Keep the original wall on its foundations underneath the walkable bank.
+        p.Y = Grade.Height(p) - CityRelief.Embankment(p.X, p.Z);
         _m.Sill = p.Y;
         _m.Box(p + Y(.8f), size + Y(3.6f), Red, kind: Finish.Brick, solid: true);
         _m.Sill = 0;
@@ -310,6 +263,7 @@ internal sealed partial class Valley
 
     private void Tree(Vector3 p)
     {
+        _trees.Add(p);
         float h = R(4, 8);
         // Only the two rows placed by AirportHall. Keep the same wall and city seed below.
         bool approach = (p.Z is 130 or 170) && (p.X is 600 or 611 or 622 or 633 or 644);

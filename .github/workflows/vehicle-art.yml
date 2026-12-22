@@ -1,9 +1,6 @@
 name: Vehicle art
 
 on:
-  push:
-    branches: ["codex/654-vehicle-inspection"]
-    paths: ["godot/tools/fleet/**", ".github/workflows/vehicle-art.yml"]
   pull_request:
     branches: [main]
     paths:
@@ -23,7 +20,7 @@ concurrency:
 
 jobs:
   fleet:
-    if: github.event.repository.private == false && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 12
     defaults:

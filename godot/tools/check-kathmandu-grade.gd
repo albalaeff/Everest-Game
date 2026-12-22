@@ -288,6 +288,55 @@ func walk():
     if distance < 8 or distance > 8.1 or absf(rise) < 0.03 or absf(change - rise) > 0.02:
         fail("Incomplete walk on grade", feet.position)
 
+# Cross the crest using normal movement, then watch a pair on the river at 1x.
+func valley():
+    var crest := Vector3(765, 0, 150)
+    crest.y = floor_at(crest) + 0.06
+    feet.position = crest
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    key(KEY_W, true)
+    var gap := 0.0
+    for i in 305:
+        await physics_frame
+        gap = maxf(gap, absf(feet.position.y - floor_at(feet.position)))
+        if not feet.is_on_floor() or gap > 0.02:
+            fail("Lost contact crossing the east wall", feet.position)
+            break
+    key(KEY_W, false)
+    print("KTM bank crossing x=", feet.position.x, " max foot gap=", gap)
+    if feet.position.x > 754 or absf(feet.position.z - crest.z) > 0.1:
+        fail("Did not walk over the boundary", feet.position)
+
+    var bank := Vector3(477, 0, 29.35)
+    bank.y = floor_at(bank) + 0.06
+    feet.position = bank
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    var duck := current_scene.get_node("ValleyBirds/Shelduck4") as Node3D
+    var mate := current_scene.get_node("ValleyBirds/Shelduck5") as Node3D
+    for i in 15:
+        await physics_frame
+    var last := duck.position
+    var span := 0.0
+    var nearest := 100.0
+    var start := Time.get_ticks_msec()
+    for i in 240:
+        await physics_frame
+        var here := duck.position
+        nearest = minf(nearest, here.distance_to(mate.position))
+        span += last.distance_to(here)
+        if not duck.visible or not mate.visible or absf(here.y - (bank.y - .086)) > .005 or nearest < .6:
+            fail("Swimming pair lost water contact or spacing", here)
+            break
+        last = here
+    print("KTM river at 1x ticks=240 elapsed_ms=", Time.get_ticks_msec() - start,
+        " travel=", span, " closest pair=", nearest)
+    if span < .08:
+        fail("Shelduck stalled", last)
+
 # Match the contact rays in ExpeditionCar. Sample every physics tick, including braking.
 func wheels():
     if not charm.is_visible_in_tree() or not charm.basis.is_finite() or charm.basis.y.y < 0.9569:
@@ -327,7 +376,9 @@ func check_beams(lit: bool):
         if beam.visible != lit or (beam.light_energy > 0) != lit:
             fail("Headlamp state", car.position)
 
-func drive(a: Vector3, b: Vector3):
+var last_brake := Vector2.ZERO
+
+func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
     # Keep clear of the AI lanes at ±2.02 m. Pick a sustained slope on this
@@ -378,12 +429,15 @@ func drive(a: Vector3, b: Vector3):
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
+    var blade := car.get_node("RightWiper").get_child(0) as MeshInstance3D
+    var sweep := 0.0
     var idle := -charm.basis.y.z
     var pull := 0.0
     var brake := 0.0
     for i in 200:
         await physics_frame
         wheels()
+        sweep = maxf(sweep, -blade.rotation.z)
         pull = maxf(pull, -charm.basis.y.z - idle)
         run = (car.position - parked).dot(along)
         speed = car.linear_velocity.length()
@@ -400,6 +454,10 @@ func drive(a: Vector3, b: Vector3):
         if car.linear_velocity.length() < 0.6:
             break
     key(KEY_S, false)
+    last_brake = Vector2(speed, (car.position - parked).dot(along) - run)
+    print("KTM wiper maximum radians=", sweep, " heavy rain=", wet)
+    if (wet and sweep < 1.4) or (not wet and sweep > 0.11):
+        fail("Unexpected wiper travel", car.position)
     print("KTM mirror charm drive=", pull, " brake=", brake)
     if pull < 0.02 or brake > -0.02:
         fail("Mirror charm did not react to acceleration or braking", car.position)
@@ -455,8 +513,20 @@ func check():
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     await walk()
+    await valley()
     await drive(GATE, BRIDGE)
+    var dry := last_brake
     await drive(BRIDGE, GATE)
+    key(KEY_F7, true)
+    key(KEY_F7, false)
+    for i in 432:
+        await physics_frame
+    await drive(GATE, BRIDGE, true)
+    # Compare identical geometry and pedal positions. Allow modest variation in
+    # entry speed, correcting by v² before comparing effective deceleration.
+    print("KTM repeated descent speed/distance dry=", dry, " monsoon=", last_brake)
+    if absf(last_brake.x - dry.x) > .5 or last_brake.y * dry.x * dry.x <= dry.y * last_brake.x * last_brake.x:
+        fail("Missing wet braking response or changed approach", car.position)
     car.call("Recover")
     if not charm.basis.is_equal_approx(Basis.IDENTITY):
         fail("Mirror charm failed to reset on recovery", car.position)

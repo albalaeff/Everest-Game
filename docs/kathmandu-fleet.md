@@ -16,6 +16,10 @@ Set the following limits before cutting panels. Count wheels, visible occupants 
 
 ## 2. Fleet
 
+![Airport bus, tempo and bike row, Durbar rickshaw and taxi rank](vehicles/kathmandu.jpg)
+
+*Hosted Windows captures in Kathmandu, Medium preset. The [parked vehicle inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51054616781) recorded the first three views. The [traffic test](https://github.com/albalaeff/Everest-Game/actions/runs/51054694773) recorded the rank and a moving hatchback.*
+
 The 4×4 is drivable. The next four models travel on the existing circuits. At the airport, look south from pickup for the bus, tempo, truck and five smaller two-wheelers. The cycle rickshaw waits southwest of Durbar Square. These nine parked vehicles have their own collision shapes, hub locations and distance meshes. They stay parked until riders, route clearance and turning geometry are in place. The [Godot inspection scene](../godot/tools/fleet/review.gd) presents the eleven traffic and parked types together. Near counts for cars include both occupants. The taxi roof sign is a separate rank fitting.
 
 | Vehicle | Role | Variants | Triangles near / far | Special features |
@@ -51,6 +55,18 @@ The [Nepal Police historical plate illustrations](https://www.nepalpolice.gov.np
 6. **Build distance levels.** Collapse interiors, handles and small lenses first. Keep the wheel centres and the fender silhouette. Combine glass into an opaque reflecting window band. Bake wheels into the last proxy only. Export the selected meshes as glTF binary with linear vertex colours, identity bases and explicit pivot translations. Preserve the hand-built distance meshes on import.
 7. **Assemble in Godot.** Import each GLB as a PackedScene. [CityFleet](../godot/src/Kathmandu/CityFleet.cs) reads its meshes once, shares them across cars and keeps four direct hub children for the rank controller. Keep the physics body and suspension outside the leaning shell. Check the [fleet budgets](../godot/tools/check_fleet.gd) before reviewing the city.
 
+### Rebuild the 4×4 atlases
+
+[The bake script](../godot/tools/fleet/bake_hero.gd) uses the wagon dimensions and a fixed noise seed. If the geometry changes, update the panel coordinates and UV function together. The script writes into a separate directory and will refuse to replace a map.
+
+```sh
+out="$(mktemp -d)"
+godot --headless --path godot --script res://tools/fleet/bake_hero.gd -- "$out"
+for map in HeroAlbedo HeroNormal HeroARM; do
+    cmp "godot/vehicles/$map.png" "$out/$map.png"
+done
+```
+
 ## 4. Godot 4.8 surfaces and lights
 
 - [Body shader](../godot/shaders/vehicle_body.gdshader) uses linear glTF colours or converts the expedition mesh's sRGB values once. The gold swatch selects paint. Dry starting values are roughness 0.32, metallic 0.23, clearcoat 0.68 and coat roughness 0.17. Silver trim uses metallic 0.91 and roughness 0.19. Rubber and moulded plastic stay near roughness 0.68. Subtle flake and slope noise fade before they shimmer. For oxidised steel, start at metallic 0.05 and roughness 0.84 inside an exposed-metal mask.
@@ -58,6 +74,10 @@ The [Nepal Police historical plate illustrations](https://www.nepalpolice.gov.np
 - [FleetFinish](../godot/src/Kathmandu/FleetFinish.cs) shares the material while instance parameters carry the rest pivot, damage side, wear, stop light and turn signal. On a replacement door set part_origin to the rest translation. A changed paint colour cannot switch on a brake light.
 - On the [Mobile renderer](https://docs.godotengine.org/en/stable/tutorials/3d/environment_and_post_processing.html), an [update-once reflection probe](https://docs.godotengine.org/en/stable/classes/class_reflectionprobe.html) covers the airport pickup, measuring 62 × 18 × 54 m. It captures the static terminal and pavement. Separate render layers keep cars and actors out of the capture. The probe intensity falls with the city light and rain. Away from the airport the sky supplies specular reflections. No real-time street capture runs per car.
 - **L** toggles the expedition beams while driving. Two warm 19° spots point 3.5° down and 2° out with a 24 m range. Their energy ramps to 3.8 over about 0.14 s. They switch off on exit. Through traffic uses emissive brake and turn lenses. Its running lamps come on below 45% daylight or above 32% rain. No per-car real lights are allocated for distant traffic.
+
+![Gold wagon in dry weather and rain, wipers at work, and dipped headlamps](vehicles/conditions.jpg)
+
+*The [Windows lighting inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51057116099) used the same camera for both exterior views. The cockpit and chase views used the normal driving cameras. These captures predate integration with the new valley sky. In the current build, press **F7** to toggle the monsoon. **F8** advances the city by three hours.*
 
 ## 5. Rigging, grip and motion
 
@@ -102,3 +122,9 @@ XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/
 ### Measurements before the cabin and atlas pass
 
 [Hosted Godot test of 1530c48](https://github.com/albalaeff/Everest-Game/actions/runs/51054694970) counted 98,514 visible triangles on the parked player vehicle. All 24 wheel contacts on nine parked vehicles cleared the collision and paving checks. The live grade walk found 120 traffic vehicles, at least 118 moving each sampled tick, with up to 25 in display range. Across 11,460 rolling samples the maximum wheel arc error was 0.016 mm rounded up and the maximum road contact error was 0.034 mm rounded up. Both drives passed the headlight, boarding, braking and exit checks. The measured stopping distances were 5.64 m from 9.36 m/s downhill and 4.70 m from 8.84 m/s uphill. Entry speeds differed, so these are two separate regression observations.
+
+### Isolated renderer check
+
+[Windows vehicle inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51056771432) rendered all eleven model types and the three paint selections for the parked types. In the fixed headlamp comparison, 74 sampled pixels brightened by more than 0.18 in the red channel. The shader tests checked the 2,048² maps and 11 mip levels.
+
+The high-detail grid used 785 draw calls including the ground. The same 56 placements with four instanced proxy meshes used five. This is a deliberately dense comparison of two representations. The Microsoft Basic Render Driver took a median 2,571 ms and p95 2,631 ms per frame over 30 measured high-detail frames at 1280 × 720 after six warm-up frames. Use a hardware run to set shipping limits.

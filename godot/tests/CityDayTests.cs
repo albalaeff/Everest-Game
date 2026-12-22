@@ -6,6 +6,29 @@ namespace Everest.Tests;
 public class CityDayTests
 {
     [Fact]
+    public void WeatherAndTimeSkipsFollowTheStreetClock()
+    {
+        var day = new CityDay();
+        Assert.Equal(7.5, day.LocalHour);
+        day.Monsoon = true;
+        day.Advance(3.5f);
+        Assert.Equal(.5f, day.Rain);
+        day.Monsoon = false;
+        day.Advance(1.75f);
+        Assert.InRange(day.Rain, .15f, .16f);
+        day.Advance(1.75f);
+        Assert.Equal(0f, day.Rain);
+        double hour = day.LocalHour;
+        day.SkipHours(3);
+        Assert.Equal(hour + 3, day.LocalHour, 8);
+        Assert.False(day.Rush);
+        day.SkipHours(15);
+        Assert.Equal(1, day.Day);
+        Assert.Equal(hour - 6, day.LocalHour, 8);
+        Assert.Equal(0f, day.Daylight);
+    }
+
+    [Fact]
     public void TheClockKeepsFractionalSecondsAndRollsOverAtMidnight()
     {
         var day = new CityDay();

@@ -44,6 +44,7 @@ internal sealed partial class StreetLife
         _fleet = fleet;
         _trafficAudio = new TrafficAudio(root);
         _grade = valley.Grade;
+        _day = valley.Day;
         _weather = new StreetWeather(root);
         _fronts = valley.Fronts;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
