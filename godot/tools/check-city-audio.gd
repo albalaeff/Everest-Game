@@ -34,6 +34,11 @@ func sample_steps():
         steps += 1
 
 func begin():
+    # The grade check includes other walks between the recorded sections.
+    # Ignore their clips when we check for stray footsteps in the car.
+    for voice in boots:
+        previous[voice] = voice.stream
+    last = null
     tap.set_recording_active(true)
 
 func finish(label: String):

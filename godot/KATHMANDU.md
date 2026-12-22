@@ -43,6 +43,8 @@ The valley is compressed to match the street plan. The four main ridges blend th
 
 Footsteps follow the ground under you. Running changes the rhythm and weight of the steps. Nearby pedestrians have their own positional footsteps. On a wet street, listen for a splash when a moving tyre crosses standing water. Switch between cockpit and chase views with **C** to hear how the cabin softens outdoor sounds.
 
+The passport rustles as the clerk opens and closes it. The reader beeps at the end of the scan. Listen for the zip when opening the bag and the till after a successful purchase. During a shower, the wipers follow the blades on the glass. When the car hits something, the force of the knock depends on its change in velocity.
+
 ## Shops and saves
 
 You start with NPR 24,000. Prices and shops are fictional.

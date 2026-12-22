@@ -49,11 +49,11 @@ internal sealed class TrafficAudio
         return null;
     }
 
-    internal void End(float dt, bool cockpit)
+    internal void End(float dt, float attenuationDb)
     {
         foreach (var voice in _voices) voice.Selected = false;
         for (int i = 0; i < _count; i++)
-            (Find(_near[i].Car) ?? Find(null))?.Follow(_near[i], dt, cockpit);
+            (Find(_near[i].Car) ?? Find(null))?.Follow(_near[i], dt, attenuationDb);
         foreach (var voice in _voices)
             if (voice.Source != null && !voice.Selected) voice.Release(dt);
     }
@@ -92,16 +92,16 @@ internal sealed class TrafficAudio
             root.AddChild(_player);
         }
 
-        internal void Follow(Pass pass, float dt, bool cockpit)
+        internal void Follow(Pass pass, float dt, float attenuationDb)
         {
             Selected = true;
             _brake.Position = _player.Position = pass.Car.Position + Vector3.Up * .5f;
-            float target = -23 + Math.Min(6, pass.Speed * .5f) - (cockpit ? 9 : 0);
+            float target = -23 + Math.Min(6, pass.Speed * .5f) - attenuationDb;
             _player.VolumeDb = Mathf.MoveToward(_player.VolumeDb, target, 210 * dt);
             // Only play a pad chirp on a firm stop. Keep the motor's phase underneath.
             if (pass.Braking && _speed >= 3.2f && pass.Speed < 3.2f && _speed - pass.Speed > 5 * dt)
             {
-                _brake.VolumeDb = cockpit ? -30 : -21;
+                _brake.VolumeDb = -21 - attenuationDb;
                 _brake.Play();
             }
             if (Source == null)

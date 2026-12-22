@@ -14,6 +14,8 @@ var required: Array[Node] = []
 var elapsed := 0.0
 var active := false
 var scanned := false
+var paper := AudioStreamPlayer.new()
+var reader := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	set_process(false)
@@ -23,6 +25,11 @@ func _ready() -> void:
 		call_deferred("emit_signal","finished",false)
 		return
 	actors.clerk.choose_inspection(get_meta("passport_visit",0))
+	paper.volume_db = -11
+	reader.stream = preload("res://sounds/city/reader.ogg")
+	reader.volume_db = -15
+	add_child(paper)
+	add_child(reader)
 	props = Props.new()
 	props.build(stage)
 	camera = Shots.new()
@@ -63,6 +70,15 @@ func advance(t: float) -> bool:
 		scanned = on_reader()
 		if not scanned:
 			return false
+		reader.play()
+	# Match the opening and closing edges of Clerk.cover. The players inherit
+	# the cutaway's pause mode and leave with it if the exchange is cancelled.
+	if elapsed < 4.45 and t >= 4.45:
+		paper.stream = preload("res://sounds/city/pageOpen.ogg")
+		paper.play()
+	if elapsed < 8.53 and t >= 8.53:
+		paper.stream = preload("res://sounds/city/pageClose.ogg")
+		paper.play()
 	draw_frame(t)
 	if t >= Pair.SCAN_START and t < Pair.SCAN_END and not on_reader():
 		return false

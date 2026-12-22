@@ -9,6 +9,11 @@ internal sealed class CitySound
     private readonly CityAmbience _ambience;
     private readonly VehicleSound _vehicle;
     private readonly StreetStride _stride = new();
+    private readonly AudioStream _open = CityRecordings.Load("bagOpen"), _close = CityRecordings.Load("bagClose");
+    private readonly AudioStreamPlayer _zip = new()
+    {
+        Name = "BagZip", VolumeDb = -15, ProcessMode = Node.ProcessModeEnum.Always
+    };
     private readonly AudioStreamPlayer3D _traffic = new()
     {
         Name = "TrafficHorn", Stream = CityRecordings.Load("beep"),
@@ -20,6 +25,7 @@ internal sealed class CitySound
         _ambience = new CityAmbience(root);
         _vehicle = new VehicleSound(root);
         root.AddChild(_traffic);
+        root.AddChild(_zip);
     }
 
     internal void Pause(bool pause)
@@ -30,6 +36,13 @@ internal sealed class CitySound
     }
 
     internal void Horn() => _vehicle.Horn();
+    internal void Impact(float change) => _vehicle.Impact(change);
+
+    internal void Bag(bool opening)
+    {
+        _zip.Stream = opening ? _open : _close;
+        _zip.Play();
+    }
 
     internal void TrafficHorn(Vector3 source)
     {

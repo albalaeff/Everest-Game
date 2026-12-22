@@ -62,6 +62,7 @@ var _steam: CPUParticles3D
 var _tracks := Node3D.new()
 var _wet := 0.
 var _bell := AudioStreamPlayer3D.new()
+var _till_sound := AudioStreamPlayer.new()
 static var _glass: StandardMaterial3D
 
 func build(trade: String, layout: int, width: float, anchor: bool) -> void:
@@ -215,6 +216,11 @@ func _front(k: Kit) -> void:
     _bell.volume_db = -13
     _bell.max_db = -10
     add_child(_bell)
+    _till_sound.name = "Till"
+    _till_sound.stream = preload("res://sounds/city/till.ogg")
+    _till_sound.process_mode = Node.PROCESS_MODE_ALWAYS
+    _till_sound.volume_db = -14
+    add_child(_till_sound)
     k.rod(Vector3(.65,2.54,-.14), _bell.position,.009,BRASS,"brass")
     k.oval(_bell.position,Vector3(.09,.09,.09),BRASS,"brass")
     k.tube(_bell.position-Vector3.UP*.04,Vector3(.114,.026,.114),BRASS,"brass")
@@ -524,6 +530,7 @@ func visit(eye: Vector3, dt: float) -> void:
 func paid(amount: int) -> void:
     if _anchor and _readout:
         _readout.text = "NPR  %d" % amount
+        _till_sound.play()
         _receipt = 2.4
 
 func set_conditions(night: bool, raining: bool, power: bool) -> void:

@@ -307,7 +307,7 @@ internal sealed partial class StreetLife
         m.Motion.Step(m.Body.Transform, m.Speed, dt, m.Body.Visible, _grade);
     }
 
-    public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false)
+    public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false, bool inside = false)
     {
         _time += dt;
         _day.Advance(dt);
@@ -357,6 +357,6 @@ internal sealed partial class StreetLife
             _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }
         _fleet.FlushProxies();
-        _trafficAudio.End(dt, cockpit);
+        _trafficAudio.End(dt, inside ? 13 : cockpit ? 9 : 0);
     }
 }

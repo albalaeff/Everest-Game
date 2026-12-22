@@ -12,6 +12,9 @@ internal sealed class VehicleSound
     private readonly AudioStreamPlayer[] _outside = new AudioStreamPlayer[EngineBands.Count];
     private readonly AudioStreamPlayer _road, _rough, _water, _window;
     private readonly AudioStreamPlayer _horn, _brake, _doorIn, _doorOut, _starter, _stop;
+    private readonly AudioStreamPlayer[] _impacts;
+    private int _nextImpact;
+    private float _cooldown;
     private bool _driving, _brakeArmed;
     private float _elapsed, _load, _view, _rpm = 820;
     private const float Floor = .0001f;
@@ -42,12 +45,14 @@ internal sealed class VehicleSound
         _doorOut = Add("doorOut", -11);
         _horn = Add("horn", -10);
         _brake = Add("brake", -17);
+        _impacts = [Add("impact0"), Add("impact1"), Add("impact2")];
     }
 
     internal void Pause(bool pause)
     {
         foreach (var voice in _cabin) voice.StreamPaused = pause;
         foreach (var voice in _outside) voice.StreamPaused = pause;
+        foreach (var voice in _impacts) voice.StreamPaused = pause;
         _road.StreamPaused = _rough.StreamPaused = _water.StreamPaused = _window.StreamPaused = pause;
         _horn.StreamPaused = _brake.StreamPaused = _doorIn.StreamPaused =
             _doorOut.StreamPaused = _starter.StreamPaused = _stop.StreamPaused = pause;
@@ -56,6 +61,18 @@ internal sealed class VehicleSound
     internal void Horn()
     {
         if (!_horn.Playing) _horn.Play();
+    }
+
+    internal void Impact(float change)
+    {
+        if (_cooldown > 0) return;
+        _cooldown = .38f;
+        var voice = _impacts[_nextImpact];
+        _nextImpact = (_nextImpact + 1) % _impacts.Length;
+        float weight = Mathf.SmoothStep(1, 10, change);
+        voice.VolumeDb = -21 + 15 * weight;
+        voice.PitchScale = 1.08f - .19f * weight;
+        voice.Play();
     }
 
     private static void Fade(AudioStreamPlayer voice, float target, float pitch, float response)
@@ -95,6 +112,7 @@ internal sealed class VehicleSound
             }
         }
         _elapsed += dt;
+        _cooldown = Math.Max(0, _cooldown - dt);
         if (!_driving && _elapsed > 1.5f && dt < .5f) return;
         float response = 1 - MathF.Exp(-20 * dt);
         _view = float.Lerp(_view, cabin ? 1 : 0, 1 - MathF.Exp(-10 * dt));

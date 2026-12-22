@@ -445,6 +445,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     var brake := 0.0
     for i in 200:
         await physics_frame
+        sound.sample_steps()
         wheels()
         sweep = maxf(sweep, -blade.rotation.z)
         pull = maxf(pull, -charm.basis.y.z - idle)
@@ -454,7 +455,6 @@ func drive(a: Vector3, b: Vector3, wet := false):
             break
     key(KEY_W, false)
     var engine := current_scene.get_node("Car_motor3" if a == BRIDGE else "Car_cab3") as AudioStreamPlayer
-    sound.sample_steps()
     var tyres := current_scene.get_node("Car_rolling") as AudioStreamPlayer
     if engine.volume_linear < .02 or tyres.volume_linear < .01 or sound.steps != steps_before:
         fail("Missing drive audio or footsteps while driving", car.position)

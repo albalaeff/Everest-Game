@@ -18,6 +18,6 @@ internal static class EngineBands
         int next = speed > centre ? band + 1 : band - 1;
         float share = next < 0 || next >= Count ? 0 : (speed - centre) / (Centres[next] - centre);
         float gain = share >= 1 ? 0 : MathF.Cos(share * MathF.PI * .5f);
-        return (Math.Clamp(speed / centre, .70f, 1.94f), gain);
+        return (Math.Clamp(speed / centre, .57f, 1.94f), gain);
     }
 }

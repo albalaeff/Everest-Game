@@ -36,7 +36,7 @@ public class CitySoundTests
             {
                 var (pitch, gain) = EngineBands.At(band, rpm);
                 power += gain * gain;
-                Assert.InRange(pitch, .70f, 1.94f);
+                Assert.InRange(pitch, .57f, 1.94f);
                 Assert.InRange(gain, 0, 1);
                 Assert.InRange(Math.Abs(gain - EngineBands.At(band, rpm + 1).Gain), 0, .004f);
             }
@@ -44,5 +44,6 @@ public class CitySoundTests
         }
         Assert.Equal(1, EngineBands.At(0, 820).Gain);
         Assert.Equal(1, EngineBands.At(3, 4600).Gain);
+        Assert.Equal(840 * EngineBands.At(0, 950).Pitch, 1470 * EngineBands.At(1, 950).Pitch, 2);
     }
 }

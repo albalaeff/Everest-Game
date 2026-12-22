@@ -17,11 +17,17 @@ All sounds are edited recordings. The names below refer to the Ogg Vorbis files 
 
 ## Roads, shops and weather
 
-These recordings are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) except the Yle archive track. Cuts were band-limited, levelled and faded. The loops crossfade at the seam. Rain and water peaks are softened. Spatial sources are mono. The hall, rain and window retain stereo where available.
+These recordings are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) except the two Yle archive tracks. Cuts were band-limited, levelled and faded. The loops crossfade at the seam. Rain and water peaks are softened. Spatial sources are mono. The hall, rain and window retain stereo where available.
 
 | Files | Recording | Recordist | Cuts (s) |
 |---|---|---|---|
 | doorIn, doorOut | [Peugeot Bipper doors](https://freesound.org/people/Nox_Sound/sounds/558146/) | Nox_Sound | 3.69–4.22, 4.69–5.22 |
+| impact0–2 | [Metal impacts](https://freesound.org/people/Nox_Sound/sounds/569555/) | Nox_Sound | 33.68–34.59, 35.86–36.73, 38.11–39.16 |
+| wipeOut, wipeReturn | [Windshield wipers](https://freesound.org/people/RutgerMuller/sounds/50902/) | RutgerMuller | 1.497–1.978, 0.94–1.36 |
+| bagOpen, bagClose | [Backpack zipper](https://freesound.org/people/Nox_Sound/sounds/519477/) | Nox_Sound | 0.004–0.538, 1.035–1.55 |
+| pageOpen, pageClose | [Handling paper](https://freesound.org/people/kyles/sounds/450043/) | kyles | 1.66–2.652, 0.731–1.30 |
+| reader | [Kassa, viivakoodi / Cash register with bar code at work in a shop, beeps](https://freesound.org/people/YleArkisto/sounds/345709/) | YleArkisto, Finnish Broadcasting Company, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2.54–2.81, mono and filtered |
+| till | [Mechanical register](https://freesound.org/people/kyles/sounds/452573/) | kyles | 0.26–1.15 |
 | horn, beep | [Pickup horn](https://freesound.org/people/kyles/sounds/450820/) | kyles | 16.829–17.245, 8.825–9.102 |
 | brake | [R04-12 Car Comes to a Stop](https://freesound.org/people/craigsmith/sounds/481706/) | craigsmith, USC selection | 8.775–9.026 |
 | bell | [R04-62 Shop Bell](https://freesound.org/people/craigsmith/sounds/479988/) | craigsmith, USC selection | 2.446–3.64 |
