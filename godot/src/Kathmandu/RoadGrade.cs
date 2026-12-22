@@ -160,7 +160,7 @@ internal sealed class RoadGrade
         foreach (var p in poly) centre += p;
         centre /= poly.Count;
         var color = Soil;
-        var kind = Finish.Stone;
+        var kind = Finish.Soil;
         Strip? asphalt = null;
         foreach (var r in nearby)
         {

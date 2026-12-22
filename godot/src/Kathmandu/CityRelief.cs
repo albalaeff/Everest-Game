@@ -123,5 +123,14 @@ internal sealed class CityRelief
         }
     }
 
-    internal Vector3 Point(int i, int j) => new(i * Step - East, _grid[i, j], j * Step - SouthEdge);
+    // The vacant strip behind the airport carries a gentle walk over the east wall.
+    // The breakpoints fall on grid lines, including a flat crest across the masonry.
+    internal static float Embankment(float x, float z) => 3.2f *
+        Math.Clamp((48 - Abs(x - 760)) / 40, 0, 1) * Math.Clamp((40 - Abs(z - 152)) / 32, 0, 1);
+
+    internal Vector3 Point(int i, int j)
+    {
+        int x = i * Step - East, z = j * Step - SouthEdge;
+        return new(x, _grid[i, j] + Embankment(x, z), z);
+    }
 }

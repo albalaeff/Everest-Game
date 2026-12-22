@@ -41,7 +41,8 @@ public partial class CityHud : Node2D
     {
         var center = large ? new Vector2(525 + (_width - 550) / 2, 364) : new Vector2(135, 564);
         float extent = large ? Math.Min(_width - 560, 935) : 208;
-        float scale = large ? extent / 1520 : Game.Driving ? .64f : 1.55f;
+        float across = Math.Max(Math.Abs(Game.Player.X), Math.Abs(Game.Player.Z + 46));
+        float scale = large ? extent / Math.Max(1520, 2 * across + 48) : Game.Driving ? .64f : 1.55f;
         var origin = large ? new Vector2(0, -46) : Flat(Game.Player);
         Vector2 At(Vector3 p) => center + (Flat(p) - origin) * scale;
         float radius = extent / 2;

@@ -109,7 +109,8 @@ jobs:
           if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
 
       - name: Run the city and verify shutdown and cursor release
-        timeout-minutes: 30
+        # Allow the additional full-size terrain and weather views on software D3D12.
+        timeout-minutes: 38
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName
@@ -148,11 +149,11 @@ jobs:
             throw 'Scene assertions or engine checks failed'
           }
 
-      - name: Verify and collect the 20 game views
+      - name: Verify and collect the 26 game views
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'menu arrival counter pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar descent terrace oldtown return'
+          $names = 'menu arrival counter pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar descent terrace oldtown return bagmati rim monsoon night valley terraces'
           foreach ($name in $names.Split(' ')) {
             $file = "$env:RUNNER_TEMP\city\$name.png"
             $frame = [System.Drawing.Bitmap]::new($file)
@@ -168,7 +169,7 @@ jobs:
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
           }
-          "Windows scene passed at $(git rev-parse HEAD) with 20 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
+          "Windows scene passed at $(git rev-parse HEAD) with 26 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
 
       # Only named in-game images from the public debug scene, never the desktop or saves.
       - uses: actions/upload-artifact@v7
