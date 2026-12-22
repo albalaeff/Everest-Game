@@ -51,30 +51,76 @@ public partial class City
     {
         MotionNeed(!Driving && Panel == Page.Play && _feet.IsOnFloor(), "not ordinary grounded foot play");
         MotionNeed(Math.Abs(_feet.Position.Y) < .15f, "unexpected floor elevation");
-        for (int i = 0; i < _feet.GetSlideCollisionCount(); i++)
-            MotionNeed(_feet.GetSlideCollision(i).GetNormal().Dot(Vector3.Up) > .8f, "side contact during walk");
+        for (int i = 0; i < _feet.GetSlideCollisionCount(); i++) {
+            var hit=_feet.GetSlideCollision(i);
+            if(hit.GetNormal().Dot(Vector3.Up) <= .8f){
+                var collider=hit.GetCollider();
+                var layer=collider is CollisionObject3D obj ? obj.CollisionLayer : 0u;
+                var name=collider is Node n ? n.Name.ToString() : collider?.GetClass() ?? "unknown";
+                GD.Print($"THAMEL QA CONTACT layer={layer} collider={name} point={hit.GetPosition()} normal={hit.GetNormal()} feet={_feet.Position} tick={Engine.GetPhysicsFrames()}");
+                throw new InvalidOperationException("side contact during walk");
+            }
+        }
+    }
+
+    // Pre-sweep uses the exact player capsule, without road/ground (layer 2).
+    // No character or world collision is disabled by this observer.
+    private bool MotionFootClear(CapsuleShape3D shape, Vector3 motion, uint mask)
+    {
+        using var q=new PhysicsShapeQueryParameters3D {
+            Shape=shape, Transform=new(Basis.Identity,_feet.GlobalPosition+Vector3.Up*.885f),
+            CollisionMask=mask, Exclude=new Godot.Collections.Array<Rid>{_feet.GetRid()}
+        };
+        var space=GetWorld3D().DirectSpaceState;
+        if(space.IntersectShape(q,1).Count!=0)return false;
+        q.Motion=motion;
+        var safe=space.CastMotion(q);
+        return safe.Length==2&&safe[0]>=.9999f;
     }
 
     private async Task MotionWalk(Key k, Func<Vector3, bool> reached)
     {
         MotionGround();
-        var start = _feet.Position;
-        MotionNeed(!reached(start), "waypoint already satisfied");
-        MotionKey(k, true);
+        using var capsule=new CapsuleShape3D{Radius=.296f,Height=1.76f};
+        var start=_feet.Position;
+        MotionNeed(!reached(start),"waypoint already satisfied");
+        var local=k switch { Key.D=>Vector3.Right,Key.A=>Vector3.Left,
+            Key.W=>Vector3.Forward,Key.S=>Vector3.Back,_=>throw new InvalidOperationException("bad walk key") };
+        var dir=local.Rotated(Vector3.Up,_yaw);
+        bool waited=false;
         try {
-            for (int i = 0; i < 240; i++) {
+            for(int i=0;i<240;i++){
+                var v=new Vector2(_feet.Velocity.X,_feet.Velocity.Z).Length();
+                var probe=dir*(.043f+Mathf.Max(v*v/44f,.13f)+.05f);
+                MotionNeed(MotionFootClear(capsule,probe,1|4|8),"static/vehicle walk sweep blocked");
+                if(!MotionFootClear(capsule,probe,16)){
+                    MotionNeed(!waited,"repeated pedestrian obstruction");
+                    waited=true;
+                    MotionKey(k,false);
+                    GD.Print($"THAMEL QA WAIT pedestrian pre-sweep feet={_feet.Position} tick={Engine.GetPhysicsFrames()}");
+                    int clear=0;
+                    for(int j=0;j<240;j++){
+                        await MotionTick();MotionGround();
+                        MotionNeed(MotionFootClear(capsule,probe,1|4|8),"static obstacle during pedestrian wait");
+                        bool settled=new Vector2(_feet.Velocity.X,_feet.Velocity.Z).Length()<.02f;
+                        clear=settled&&MotionFootClear(capsule,probe,16)?clear+1:0;
+                        if(clear>=8)break;
+                    }
+                    MotionNeed(clear>=8,"pedestrian did not clear bounded wait");
+                }
+                MotionKey(k,true);
                 await MotionTick();
-                MotionNeed(Input.IsPhysicalKeyPressed(k), "held input not accepted");
+                MotionNeed(Input.IsPhysicalKeyPressed(k),"held input not accepted");
                 MotionGround();
-                if (i % 6 == 0) GD.Print($"THAMEL QA FOOT {k} {i} pos={_feet.Position} floor={_feet.IsOnFloor()}");
-                if (reached(_feet.Position)) break;
+                if(i%6==0)GD.Print($"THAMEL QA FOOT {k} {i} pos={_feet.Position} floor={_feet.IsOnFloor()}");
+                if(reached(_feet.Position))break;
             }
-            MotionNeed(reached(_feet.Position), "walk waypoint not reached");
-        } finally { MotionKey(k, false); }
-        for (int i = 0; i < 8; i++) { await MotionTick(); MotionGround(); }
-        MotionNeed(!Input.IsPhysicalKeyPressed(k) && new Vector2(_feet.Velocity.X,_feet.Velocity.Z).Length() < .02f,
+            MotionNeed(reached(_feet.Position),"walk waypoint not reached");
+        } finally { MotionKey(k,false); }
+        for(int i=0;i<8;i++){await MotionTick();MotionGround();}
+        MotionNeed(!Input.IsPhysicalKeyPressed(k)&&new Vector2(_feet.Velocity.X,_feet.Velocity.Z).Length()<.02f,
             "foot motion did not settle");
-        MotionNeed(start.DistanceTo(_feet.Position) > 1, "no genuine displacement");
+        MotionNeed(start.DistanceTo(_feet.Position)>1,"no genuine displacement");
         GD.Print($"THAMEL QA WALK {k} from={start} to={_feet.Position}");
     }
 
@@ -84,7 +130,7 @@ public partial class City
         MotionNeed(shop.Name == "Khumbu Alpine" &&
                    shop.Door.DistanceTo(new Vector3(-475,0,-292)) < .001f,"shop anchor changed");
         // Disclosed location staging only. No subsequent position or view teleport.
-        _feet.Position = new Vector3(-473.42f,.08f,-288.60f);
+        _feet.Position = new Vector3(-474f,.08f,-288.60f);
         _feet.Velocity = Vector3.Zero;
         _yaw = Mathf.Pi/2;
         _pitch = -.045f;
@@ -103,7 +149,7 @@ public partial class City
         MotionNeed(Panel==Page.Checkout && Shop==shop,"normal checkout not opened");
         await MotionTap(Key.Escape);
         MotionNeed(Panel==Page.Play,"checkout did not close");
-        await MotionWalk(Key.S,p=>p.X>=-473.55f);
+        await MotionWalk(Key.S,p=>p.X>=-474.05f);
         MotionNeed(Math.Abs(_feet.Position.Z+292)<.17f,"doorway return drift");
         GD.Print("THAMEL QA WALK COMPLETE");
     }

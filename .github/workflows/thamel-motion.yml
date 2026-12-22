@@ -24,6 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         version: [stock, candidate]
+        mode: [walk, drive]
     defaults:
       run:
         shell: pwsh
@@ -113,14 +114,16 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Run matched focused walks and drives at normal time scale
-        timeout-minutes: 30
+      - name: Run independent focused walk or drive at normal time scale
+        timeout-minutes: 25
+        env:
+          MODE: ${{ matrix.mode }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\thamel-output"
-          foreach ($mode in @('walk','drive')) {
+          foreach ($mode in @($env:MODE)) {
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Cursor was not initially free' }
             $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\thamel-$mode").FullName
             if (@(Get-ChildItem -Force $env:EVEREST_KTM_CHECK).Count -ne 0) { throw 'Expected fresh test save root' }
@@ -157,7 +160,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: thamel-motion-${{ matrix.version }}
+          name: thamel-motion-${{ matrix.version }}-${{ matrix.mode }}
           path: |
             ${{ runner.temp }}/thamel-output/*.png
           retention-days: 1
