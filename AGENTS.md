@@ -33,3 +33,7 @@ Apply this rule to every task in this repository, including Kathmandu. Follow th
 ## Vehicle work
 
 For cars, driving physics, vehicle models and Kathmandu traffic, use the relevant tools and checks in [Vehicle work in Everest](docs/vehicles.md).
+
+## Kathmandu animation
+
+For active and new city work, use the [Kathmandu animation inventory](docs/kathmandu-animation.md). Apply the relevant performances to each changed person, animal, vehicle, prop, effect and interface response. Start with licensed clips and the shipped rigs. Match support, timing, interruption and release to the actual scene. Give each NPC three to five distinct compatible takes per core action and vary phase independently. Preserve deliberate stillness. Check the affected movement at normal speed and frame by frame as part of the existing definition of done. Report which performances are specified, implemented and verified separately.
