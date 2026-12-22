@@ -1,0 +1,118 @@
+name: Kathmandu first-person review
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/traveller.yml"
+      - "godot/src/Kathmandu/City.cs"
+      - "godot/src/Kathmandu/City.BodyCheck.cs"
+      - "godot/src/Kathmandu/Traveller*.cs"
+      - "godot/src/Kathmandu/Cabin.cs"
+      - "godot/src/Kathmandu/ExpeditionCar.cs"
+      - "godot/src/Core/Kathmandu/Traveller*.cs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: traveller-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  traveller:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 23
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Walk, drive, reverse steering and step out
+        timeout-minutes: 16
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\traveller").FullName
+          $env:EVEREST_KTM_BODY = '1'
+          $log = Join-Path $env:RUNNER_TEMP traveller.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 640x360 --fixed-fps 20 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $lines = Get-Content $log
+          $lines -cmatch '^KTM ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
+          if ($result -ne 0 -or $lines -cnotcontains 'KTM BODY COMPLETE') { throw "Incomplete review, exit $result" }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          if ($lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Godot error' }
+
+      - name: Check frame sequences and make 1x previews from fixed simulation time
+        run: |
+          python -m pip install --only-binary=:all: Pillow
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          from pathlib import Path
+          from os import environ
+          from PIL import Image
+
+          root = Path(environ['RUNNER_TEMP']) / 'traveller'
+          def frame(name):
+              with Image.open(root / f'{name}.png') as source:
+                  image = source.convert('RGB')
+              if image.size != (640, 360) or image.resize((32, 18)).getcolors(16):
+                  raise ValueError(f'Unexpected dimensions or empty frame: {name}')
+              return image
+
+          for name in ('standing', 'cockpit', 'lap', 'driver-left', 'driver-right', 'chase', 'return', 'exit'):
+              frame(name)
+          for clip, count in [('walk', 24), ('sidestep', 15), ('reverse', 15), ('run', 22), ('steer', 35)]:
+              images = [frame(f'{clip}-{i:02}') for i in range(count)]
+              images[0].save(root / f'{clip}.gif', save_all=True, append_images=images[1:], duration=50, loop=0)
+          '@ | python -
+
+      # Keep partial captures if an assertion fails. Never upload the debug save directory.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-person-review
+          path: |
+            ${{ runner.temp }}/traveller/*.png
+            ${{ runner.temp }}/traveller/*.gif
+            ${{ runner.temp }}/traveller/samples.txt
+          retention-days: 3
+          if-no-files-found: warn

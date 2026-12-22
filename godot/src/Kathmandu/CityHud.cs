@@ -124,12 +124,14 @@ public partial class CityHud : Node2D
             var nearby = Places.MinBy(p => Flat(p.Point).DistanceSquaredTo(player));
             string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : Flat(nearby.Point).DistanceTo(player) < 112 ?
                 nearby.Name.Split("  /")[0].ToUpperInvariant() : "KATHMANDU VALLEY";
-            Rect(26, 24, 355, 85, _dark);
-            Rect(26, 24, 4, 85, _orange);
-            Text(district, 46, 50, 14, _ice, true);
+            // The rear-view mirror occupies the upper left in the right-hand seat.
+            float label = Game.DriverView ? _width - 381 : 26;
+            Rect(label, 24, 355, 85, _dark);
+            Rect(label, 24, 4, 85, _orange);
+            Text(district, label + 20, 50, 14, _ice, true);
             string task = !trip.Cleared ? "Passport control   /   Lane 03" : Game.InTerminal ? "Exit to the vehicle pickup" :
                 !Game.Collected ? "Collect your gold 4×4" : Places[Game.Target].Name;
-            Text(task, 46, 80, 20, _white, true);
+            Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal)
             {
                 Chart(false);

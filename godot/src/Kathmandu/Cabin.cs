@@ -6,6 +6,9 @@ namespace Everest.Kathmandu;
 public partial class ExpeditionCar
 {
     private readonly Node3D _cabin = new() { Visible = false };
+    internal Transform3D WheelPose => _rim.Transform;
+    internal const float GripRadius = .178f;
+    private const float GripThickness = .023f;
     private MeshInstance3D _shell = null!, _rim = null!, _needle = null!, _tach = null!;
     private MeshInstance3D _heading = null!;
     private readonly SubViewport _rear = new()
@@ -19,6 +22,7 @@ public partial class ExpeditionCar
     {
         _shell.Visible = !show;
         _cabin.Visible = show;
+        if (show) UpdateDials();
         if (!show) _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
     }
 
@@ -29,11 +33,21 @@ public partial class ExpeditionCar
             _rearLens.GlobalTransform = GlobalTransform * new Transform3D(Basis.FromEuler(new(-.066f, Mathf.Pi, 0)), new(0, .82f, 2.4f));
             _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
-        _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, _steer * 9.8f);
+        UpdateDials();
+    }
+
+    private void UpdateDials()
+    {
+        TurnWheel();
         _heading.Rotation = Vector3.Back * Mathf.Atan2(GlobalBasis.Z.X, GlobalBasis.Z.Z);
         _needle.Rotation = Vector3.Back * Sweep(Mathf.Abs(Speed) * 3.6f, 180);
         _tach.Rotation = Vector3.Back * Sweep(Rpm, 6000);
     }
+
+    // Keep both hands on their spokes, even at parking lock. This changes only
+    // the visible handwheel. The tyre angle and steering forces are independent.
+    private void TurnWheel() =>
+        _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, .65f * Mathf.Atan(_steer * 3.8f));
 
     private void BuildCabin()
     {
@@ -101,11 +115,11 @@ public partial class ExpeditionCar
         Model.Part(this, satin.Finish(.44f, .32f), Vector3.Zero);
         var spokes = trim["Hub"].Mesh;
         spokes.SurfaceSetMaterial(0, finish);
-        _rim = Model.Part(_cabin, spokes, new(.395f, .332f, -.424f));
+        _rim = Model.Part(_cabin, spokes, new(.395f, .373f, -.416f));
         var hoop = new TorusMesh
         {
-            InnerRadius = .155f,
-            OuterRadius = .201f,
+            InnerRadius = GripRadius - GripThickness,
+            OuterRadius = GripRadius + GripThickness,
             Rings = 96,
             RingSegments = 20,
             Material = wrap
@@ -226,7 +240,8 @@ public partial class ExpeditionCar
             (-533, 365, 205, 119, 129), (-545, 365, 204, 119, 128),
             (-561, 365, 204, 119, 128));
         foreach (int side in new[] { -1, 1 }) Vent(m, pad, satin, side);
-        m.Box(.395f, .317f, -.498f, .128f, .084f, .121f, top, 0, -.32f);
+        m.Box(.395f, .348f, -.489f, .086f, .069f, .145f, top, 0, -.32f);
+        m.Box(.423f, -.241f, -.448f, .543f, .046f, .53f, new("11161a"));
     }
 
     private static void Vent(Model m, Moulding pad, Moulding satin, int side)

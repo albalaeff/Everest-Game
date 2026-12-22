@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
+using Everest.Simulation;
 
 namespace Everest.Core.Sound;
 
 /// <summary>A point of the world, in metres, −z up the valley.</summary>
 public readonly record struct Spot(double X, double Y, double Z);
 
-/// <summary>Pemba's distance along the route line, the ladder supporting him (if any), and his gait's pace.</summary>
-public readonly record struct PembaFooting(double Distance, string? Ladder, double Pace);
+/// <summary>Pemba's distance along the route line, his support and his gait's pace.</summary>
+public readonly record struct PembaFooting(double Distance, string? Ladder, double Pace, bool OnIce = false);
 
 /// <summary>
 /// What the player hears of the Godot test's walk up the route (#404), told to what hears the climb
@@ -16,10 +17,8 @@ public readonly record struct PembaFooting(double Distance, string? Ladder, doub
 /// down, on the ground where the Godot test presses its print (<see cref="Footfalls"/>), on a
 /// ladder's rungs (every other rung across a crevasse, each rung up a wall) and kicked into the ice up
 /// the two steps with no ladder, as today's gait steps them; what each comes down on, the moraine's
-/// stones, the route's bare ice or the snow as soft as the hour has it; the player's breath, paced by
-/// the altitude and the walk; and the air, the wind as a clear day gusts and the sun's warmth on the
-/// ice by the hour (<see cref="ClearDay"/>). The rest of the sounds, the picks, the rope work, the
-/// hazards and the tents, come with the core (#399).
+/// stones, the route's bare ice or the snow as soft as the hour has it. The live climb supplies the
+/// player's breathing, weather and camp state. Isolated walks default to a fresh climber on a clear day.
 /// </summary>
 public sealed class WalkEars
 {
@@ -114,7 +113,7 @@ public sealed class WalkEars
     /// <paramref name="ears"/> says and turned so that <paramref name="right"/> (a length of one)
     /// points to their right. The steps come down, then a breath if one is due, then the air.</summary>
     public void Hear(double seconds, double distance, double hour, Spot ears, Spot right,
-        IReadOnlyList<SnowContact>? contacts = null, PembaFooting? pemba = null)
+        IReadOnlyList<SnowContact>? contacts = null, PembaFooting? pemba = null, AirHeard? air = null, BreathState? body = null)
     {
         seconds = Math.Max(seconds, 0);
         var softness = ClearDay.Softness(hour);
@@ -132,17 +131,21 @@ public sealed class WalkEars
                 var pan = contact.Own
                     ? (step.Left ? -OwnFeet : OwnFeet)
                     : far < 1e-3 ? 0 : (x * right.X + y * right.Y + z * right.Z) / far;
-                var walker = contact.Own ? _player : _pemba;
-                _listener.Stepped(contact.Heard(walker.Pace, far, pan));
+                var pace = contact.Own ? _player.Pace : pemba?.Pace ?? _pemba.Pace;
+                _listener.Stepped(contact.Heard(pace, far, pan));
             }
         }
         _elapsed += seconds;
-        var altitude = Altitude(_route.At(distance));
-        foreach (var breath in _breathing.Breathe(seconds, altitude, Tiredness.Fresh, _player.Moving, masked: false))
+        var weather = air ?? new AirHeard(ClearDay.Gust(_elapsed), 0, 0, false, null, ClearDay.Warmth(hour), false);
+        var state = body ?? new BreathState(Altitude(_route.At(distance)), Tiredness.Fresh, _player.Moving, false, false);
+        if (!state.Dead && !weather.Asleep)
         {
-            _listener.Breathed(breath);
+            foreach (var breath in _breathing.Breathe(seconds, state.Altitude, state.Tiredness, state.Moving, state.Masked))
+            {
+                _listener.Breathed(breath);
+            }
         }
-        _listener.Heard(seconds, new AirHeard(ClearDay.Gust(_elapsed), 0, 0, false, null, ClearDay.Warmth(hour), false));
+        _listener.Heard(seconds, weather);
     }
 
     /// <summary>A walker's frame: their pace eased towards walking or standing, and each boot they
@@ -154,17 +157,16 @@ public sealed class WalkEars
         walker.Last = to;
         walker.Moving = !jumped && Math.Abs(to - from) > 1e-5;
         walker.Pace += ((walker.Moving ? 1 : 0) - walker.Pace) * Math.Min(seconds * Ease, 1);
-        // The isolated walk has no live contacts. In play the fixed lead still supplies ice
-        // kicks, but only Pemba's own movement can ring a ladder.
+        // Only the isolated walk uses a fixed lead for Pemba's ice kicks and ladder steps.
         var livePemba = !walker.Own && !ground;
         _steps.Clear();
-        if (walker.Moving)
-        {
-            Steps(walker.Gait, from, to, ground, !livePemba);
-        }
         if (livePemba)
         {
-            Rungs(pemba);
+            PembaSteps(pemba);
+        }
+        else if (walker.Moving)
+        {
+            Steps(walker.Gait, from, to, ground);
         }
         foreach (var (distance, footing, left, at) in _steps)
         {
@@ -174,33 +176,34 @@ public sealed class WalkEars
             var pan = walker.Own
                 ? (left ? -OwnFeet : OwnFeet)
                 : far < 1e-3 ? 0 : (x * right.X + y * right.Y + z * right.Z) / far;
-            var pace = footing == Footing.Rung && pemba is { } step ? step.Pace : walker.Pace;
+            var pace = livePemba && pemba is { } step ? step.Pace : walker.Pace;
             _listener.Stepped(new StepHeard(footing, sink, softness, pace, walker.Own, far, pan));
         }
     }
 
-    /// <summary>Use the supported ladder and its stride. Include the arrival mark only, even
-    /// going backwards, so turning on a rung never plays it twice.</summary>
-    private void Rungs(PembaFooting? pemba)
+    /// <summary>Use the stride of the ladder or ice face Pemba is actually climbing. Include
+    /// the arrival mark only so turning on a rung or a front point never plays it twice.</summary>
+    private void PembaSteps(PembaFooting? pemba)
     {
         var last = _lastPemba;
         _lastPemba = pemba?.Distance;
-        if (pemba is not { Ladder: { } ladder } now || last is not { } from
+        if (pemba is not { } now || last is not { } from || (now.Ladder is null && !now.OnIce)
             || now.Distance == from || Math.Abs(now.Distance - from) > Jump)
         {
             return;
         }
-        var stride = _upright.GetValueOrDefault(ladder) ? UprightStride : AcrossStride;
+        var stride = now.Ladder is not { } ladder ? IceStride
+            : _upright.GetValueOrDefault(ladder) ? UprightStride : AcrossStride;
         var way = now.Distance > from ? 1 : -1;
         // As in Footfalls.Crossed, allow for rounding when a stride ends exactly on a mark.
         long Reached(double at) => (long)Math.Floor(way * at / stride + 1e-9);
         for (var count = Reached(from) + 1; count <= Reached(now.Distance); count++)
         {
             var distance = way * count * stride;
-            if (_route.At(distance).Ladder == ladder)
+            if (OffTheGround(distance) is { } off && off.Stride == stride && _route.At(distance).Ladder == now.Ladder)
             {
                 var left = (count & 1) == 0;
-                _steps.Add((distance, Footing.Rung, left, Beside(distance, Footfalls.Gait.Pemba, left)));
+                _steps.Add((distance, off.Footing, left, Beside(distance, Footfalls.Gait.Pemba, left)));
             }
         }
     }
@@ -209,7 +212,7 @@ public sealed class WalkEars
     /// <paramref name="from"/> to <paramref name="to"/> metres along the line, in the order they come
     /// down, either way: on the ground where their prints go, off it a stride at a time. Each comes
     /// down as its mark along the line is crossed, so none is heard twice or lost between frames.</summary>
-    private void Steps(Footfalls.Gait gait, double from, double to, bool ground, bool rungs)
+    private void Steps(Footfalls.Gait gait, double from, double to, bool ground)
     {
         var (low, high) = from < to ? (from, to) : (to, from);
         for (var count = Mark(gait.Step, low) + 1; ground && count <= Mark(gait.Step, high); count++)
@@ -221,11 +224,8 @@ public sealed class WalkEars
             }
         }
         ReadOnlySpan<double> strides = [AcrossStride, UprightStride, IceStride];
-        const int iceIndex = 2;
-        var first = rungs ? 0 : iceIndex;
-        for (var index = first; index < strides.Length; index++)
+        foreach (var stride in strides)
         {
-            var stride = strides[index];
             for (var count = Mark(stride, low) + 1; count <= Mark(stride, high); count++)
             {
                 var distance = count * stride;

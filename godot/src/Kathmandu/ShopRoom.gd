@@ -62,7 +62,7 @@ var _steam: CPUParticles3D
 var _tracks := Node3D.new()
 var _wet := 0.
 var _bell := AudioStreamPlayer3D.new()
-static var _chime: AudioStreamWAV
+var _till_sound := AudioStreamPlayer.new()
 static var _glass: StandardMaterial3D
 
 func build(trade: String, layout: int, width: float, anchor: bool) -> void:
@@ -206,11 +206,21 @@ func _front(k: Kit) -> void:
     k.box(Vector3(0,.009,-.52),Vector3(1.63,.009,.82),"584339","rubber")
     for j in 10:
         k.box(Vector3(0,.015,-.86+j*.075),Vector3(1.53,.004,.013),"866746","fabric")
+    _bell.name = "DoorBell"
+    _bell.stream = preload("res://sounds/city/bell.ogg")
+    _bell.pitch_scale = .96+.04*_layout
+    _bell.max_polyphony = 2
     _bell.position = Vector3(.65,2.27,-.14)
     _bell.unit_size = 1.65
     _bell.max_distance = 8
-    _bell.volume_db = -16
+    _bell.volume_db = -13
+    _bell.max_db = -10
     add_child(_bell)
+    _till_sound.name = "Till"
+    _till_sound.stream = preload("res://sounds/city/till.ogg")
+    _till_sound.process_mode = Node.PROCESS_MODE_ALWAYS
+    _till_sound.volume_db = -14
+    add_child(_till_sound)
     k.rod(Vector3(.65,2.54,-.14), _bell.position,.009,BRASS,"brass")
     k.oval(_bell.position,Vector3(.09,.09,.09),BRASS,"brass")
     k.tube(_bell.position-Vector3.UP*.04,Vector3(.114,.026,.114),BRASS,"brass")
@@ -480,22 +490,6 @@ func _wiring(k: Kit) -> void:
             k.rod(b,end,.012,DARK,"rubber")
             b = end
 
-func _ring() -> void:
-    if not _chime:
-        var samples := PackedByteArray()
-        samples.resize(22050)
-        for i in 11025:
-            var t := i/22050.
-            var v := (sin(TAU*1391*t)+.46*sin(TAU*2081*t)+.21*sin(TAU*3521*t))
-            samples.encode_s16(2*i,roundi(v*14000*exp(-12*t)*minf(1.,t*500)))
-        _chime = AudioStreamWAV.new()
-        _chime.format = AudioStreamWAV.FORMAT_16_BITS
-        _chime.mix_rate = 22050
-        _chime.data = samples
-    _bell.stream = _chime
-    _bell.pitch_scale = .91+.063*_layout
-    _bell.play()
-
 func visit(eye: Vector3, dt: float) -> void:
     var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
     _proxy.visible = d > (54.*54. if _proxy.visible else 60.*60.)
@@ -525,7 +519,7 @@ func visit(eye: Vector3, dt: float) -> void:
         _drawer.position.z = -5.75
     var entered := eye.z < -.19 and eye.z > -7.87 and absf(eye.x) < _half and eye.y < 2.98
     if entered and not _inside and eye.z > -.61 and absf(eye.x) < 1.4:
-        _ring()
+        _bell.play()
         if _rain:
             _wet = 28.
             _tracks.visible = true
@@ -536,6 +530,7 @@ func visit(eye: Vector3, dt: float) -> void:
 func paid(amount: int) -> void:
     if _anchor and _readout:
         _readout.text = "NPR  %d" % amount
+        _till_sound.play()
         _receipt = 2.4
 
 func set_conditions(night: bool, raining: bool, power: bool) -> void:
