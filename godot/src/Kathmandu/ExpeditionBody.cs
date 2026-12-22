@@ -26,10 +26,13 @@ internal sealed class ExpeditionBody
         Greenhouse();
         Roof();
         var origin = Vector3.Down * .67f;
-        Model.Part(car, _skin.Finish(.36f), origin);
-        Model.Part(car, _trim.Done(.65f), origin);
+        var finish = FleetFinish.Body(Paint);
+        Model.Part(car, _skin.Finish(.36f), origin).MaterialOverride = finish;
+        Model.Part(car, _trim.Done(.65f), origin).MaterialOverride = finish;
         var shell = Model.Part(car, _outside.Done(.43f), origin);
+        shell.MaterialOverride = finish;
         var glass = Model.Part(shell, _windows.Finish(.16f, glass: true), Vector3.Zero);
+        glass.MaterialOverride = FleetFinish.Glass();
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return shell;
     }

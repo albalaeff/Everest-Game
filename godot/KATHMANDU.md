@@ -20,7 +20,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 | Interact, enter or exit the 4×4 | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
-| Handbrake, horn, recover | Space, H, R |
+| Handbrake, horn, headlights, recover | Space, H, L, R |
 | Map, inventory, locations | M, I, Esc |
 | Select, confirm, back | Up / Down, Enter, Esc |
 

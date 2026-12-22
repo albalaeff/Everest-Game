@@ -12,8 +12,18 @@ public partial class ExpeditionCar : RigidBody3D
     private readonly PhysicsRayQueryParameters3D[] _rays = new PhysicsRayQueryParameters3D[4];
     private float _steer;
     private float _rotation;
+    private ExpeditionLights _lights = null!;
+    private bool _driving;
     private RoadGrade _grade = null!;
-    public bool Driving { get; set; }
+    public bool Driving
+    {
+        get => _driving;
+        set
+        {
+            _driving = value;
+            if (!value) _lights?.Off();
+        }
+    }
     internal Key CheckKey { get; set; }
     public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
     public float Rpm { get; private set; }
@@ -37,21 +47,13 @@ public partial class ExpeditionCar : RigidBody3D
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
         _shell = ExpeditionBody.Build(this);
+        _lights = new ExpeditionLights(this, _shell);
         BuildCabin();
         for (int i = 0; i < 4; i++)
         {
             _wheels[i] = Model.Part(this, wheel, Mount(i) + Vector3.Down * .29f);
             _rays[i] = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Down, 2);
         }
-        AddChild(new Label3D
-        {
-            Position = new(0, -.031f, 2.245f),
-            Text = "BA  8  8848",
-            FontSize = 36,
-            PixelSize = .0023f,
-            OutlineSize = 0,
-            DoubleSided = false
-        });
         Position = Streets.Car + Vector3.Up * .71f;
         Rotation = Vector3.Up * (Mathf.Pi / 2);
     }
@@ -70,6 +72,8 @@ public partial class ExpeditionCar : RigidBody3D
         ResetPhysicsInterpolation();
     }
 
+    internal void ToggleLights() => _lights.Toggle();
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
@@ -80,6 +84,7 @@ public partial class ExpeditionCar : RigidBody3D
         _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
         bool park = !Driving || Down(Key.Space);
+        _lights.Step(dt, Driving && (braking || park));
         float rpm = v * Ratios[Gear - 1] * 97;
         if (rpm > 4600 && Gear < Ratios.Length) Gear++;
         else if (rpm < 1900 && Gear > 1) Gear--;

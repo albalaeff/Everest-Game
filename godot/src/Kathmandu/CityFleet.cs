@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Everest.Kathmandu;
+
+/// <summary>One set of imported meshes for the whole city. The first six slots match
+/// the original seeded choices, including the signed taxi and the blue rank hatch.</summary>
+internal sealed class CityFleet
+{
+    internal sealed record Part(Mesh Mesh, Vector3 Origin);
+
+    private sealed class Pattern(string name, params string[] colours)
+    {
+        internal readonly Dictionary<string, Part> Parts = Load(name);
+        internal readonly ShaderMaterial[] Paint = Array.ConvertAll(colours,
+            hex => FleetFinish.Body(new Color(hex), linear: true));
+    }
+
+    private readonly Pattern _kite = new("Kite", "556776", "b1bdc5", "a74138", "52516a");
+    private readonly Pattern _ridge = new("Ridge", "a45239", "64715b", "747b82", "d7cba8");
+    private readonly Pattern _local = new("Local", "dddbcc", "508a8b", "d0d5da", "9ea5a8");
+    private readonly Pattern _rank = new("Rank", "ece4cf", "f0f0eb", "dddcd2", "cac8b9");
+    private readonly Dictionary<string, Part> _wheels = Load("Wheels");
+    private readonly ShaderMaterial _rubber = FleetFinish.Body(Colors.White, .23f, true);
+    private readonly ShaderMaterial _glass = FleetFinish.Glass(linear: true);
+
+    private static Dictionary<string, Part> Load(string name)
+    {
+        var scene = GD.Load<PackedScene>($"res://vehicles/{name}.glb").Instantiate();
+        var result = new Dictionary<string, Part>();
+        foreach (var node in scene.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var mesh = (MeshInstance3D)node;
+            result.Add(mesh.Name.ToString(), new(mesh.Mesh, mesh.Position));
+        }
+        scene.Free();
+        return result;
+    }
+
+    internal void Equip(ExpeditionCar car, RoadGrade grade)
+    {
+        var wheel = _wheels["Hero"].Mesh;
+        wheel.SurfaceSetMaterial(0, _rubber);
+        car.Build(wheel, grade);
+        var digits = Model.Part(car, _rank.Parts["Summit"].Mesh, Vector3.Down * .67f);
+        digits.MaterialOverride = _rubber;
+    }
+
+    internal FleetCar Fit(Node3D car, int slot, int serial, bool occupied, bool parked = false)
+    {
+        var model = slot switch { 0 or 3 => _local, 2 => _ridge, 4 => _rank, _ => _kite };
+        int variant = parked ? 0 : (serial / 3 + slot) % model.Paint.Length;
+        if (slot == 3 && parked) variant = 1;
+        if (slot == 5 && parked) variant = 3;
+        var paint = model.Paint[variant];
+        var wear = parked ? serial % 2 : serial % 5;
+        return new FleetCar(car, model.Parts, paint, _glass, _rubber, _wheels["Road"].Mesh,
+            _wheels["Far"].Mesh, model == _local, occupied, !parked && serial % 3 == 0,
+            wear, serial % 2 == 0 ? -1 : 1);
+    }
+}
+
+/// <summary>Keep the original direct wheel children for ForecourtTaxi. Only the shell
+/// leans. The wheels stay on their sampled road contacts through mesh changes.</summary>
+internal sealed class FleetCar
+{
+    internal readonly MeshInstance3D Shell;
+    internal readonly MeshInstance3D[] Wheels = new MeshInstance3D[4];
+    internal readonly bool IsVan;
+    private readonly MeshInstance3D _distance;
+    private readonly Mesh _roadWheel, _farWheel, _middle, _proxy;
+    private int _lod = -1;
+    private float _signal;
+    private bool _braking;
+
+    internal FleetCar(Node3D root, Dictionary<string, CityFleet.Part> parts, ShaderMaterial paint,
+        ShaderMaterial glass, ShaderMaterial rubber, Mesh roadWheel, Mesh farWheel,
+        bool van, bool driver, bool passenger, int wear, int side)
+    {
+        IsVan = van;
+        _roadWheel = roadWheel;
+        _farWheel = farWheel;
+        _middle = parts["Distance"].Mesh;
+        _proxy = parts["Proxy"].Mesh;
+        MeshInstance3D Attach(Node3D parent, string name)
+        {
+            var part = parts[name];
+            var node = Model.Part(parent, part.Mesh, part.Origin);
+            node.Name = name;
+            node.MaterialOverride = paint;
+            node.SetInstanceShaderParameter("wear", (float)wear);
+            node.SetInstanceShaderParameter("damage_side", (float)side);
+            if (part.Origin != Vector3.Zero) node.SetInstanceShaderParameter("part_origin", part.Origin);
+            return node;
+        }
+        Shell = Attach(root, "Shell");
+        foreach (string key in new[] { "DoorLF", "DoorRF", "DoorLR", "DoorRR", "Hood", "Gate" })
+            Attach(Shell, key);
+        var panes = Attach(Shell, "Windows");
+        panes.MaterialOverride = glass;
+        panes.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        if (driver) Attach(Shell, "Driver");
+        if (passenger) Attach(Shell, "Passenger");
+        _distance = Attach(root, "Distance");
+        _distance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        for (int k = 0; k < Wheels.Length; k++)
+        {
+            var centre = new Vector3(k % 2 == 0 ? -.9f : .9f, .38f, k < 2 ? -1.39f : 1.39f);
+            Wheels[k] = Model.Part(root, roadWheel, centre);
+            Wheels[k].MaterialOverride = rubber;
+        }
+        Detail(0);
+    }
+
+    internal void Update(float metresSquared, bool braking, float signal)
+    {
+        // Hysteresis keeps a camera near the threshold from swapping every frame.
+        int near = _lod == 0 ? 43 : 37;
+        int far = _lod == 2 ? 110 : 122;
+        int level = metresSquared < near * near ? 0 : metresSquared < far * far ? 1 : 2;
+        if (level != _lod) Detail(level);
+        if (_braking == braking && _signal == signal) return;
+        _braking = braking;
+        _signal = signal;
+        Shell.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
+        Shell.SetInstanceShaderParameter("turn_signal", signal);
+        _distance.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
+    }
+
+    private void Detail(int level)
+    {
+        _lod = level;
+        Shell.Visible = level == 0;
+        _distance.Visible = level != 0;
+        _distance.Mesh = level == 2 ? _proxy : _middle;
+        foreach (var wheel in Wheels)
+        {
+            wheel.Visible = level != 2;
+            wheel.Mesh = level == 0 ? _roadWheel : _farWheel;
+            wheel.CastShadow = level == 0 ? GeometryInstance3D.ShadowCastingSetting.On
+                                         : GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+    }
+}

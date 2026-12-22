@@ -8,17 +8,20 @@ namespace Everest.Kathmandu;
 
 internal sealed class StreetLife
 {
-    private sealed class Motor(AnimatableBody3D body, Curve3D path, float at, float speed, MeshInstance3D[] wheels)
+    private sealed class Motor(AnimatableBody3D body, Curve3D path, float at, float speed, FleetCar visual)
     {
         public readonly AnimatableBody3D Body = body;
         public readonly Curve3D Path = path;
-        public readonly MeshInstance3D[] Wheels = wheels;
+        public readonly FleetCar Visual = visual;
+        public readonly TrafficMotion Motion = new(visual.Shell, visual.Wheels);
         public float At = at, Cruise = speed, Speed;
         public Vector3 Here => Path.SampleBaked(At);
         public Vector3 Ahead(float by) => Path.SampleBaked((At + by) % Path.GetBakedLength());
     }
 
     private readonly List<Motor> _motors = [];
+    private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
+    private readonly TrafficAudio _trafficAudio;
     private readonly List<Walker> _people = [];
     private readonly Node3D _root;
     private readonly RoadGrade _grade;
@@ -33,9 +36,10 @@ internal sealed class StreetLife
     private readonly AnimatableBody3D? _rankTaxi;
     private float _time;
 
-    public StreetLife(Node3D root, Valley valley, Mesh wheel)
+    public StreetLife(Node3D root, Valley valley, CityFleet fleet)
     {
         _root = root;
+        _trafficAudio = new TrafficAudio(root);
         _grade = valley.Grade;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
         var names = new[] { "Security_Male_01" }.Concat(
@@ -84,8 +88,7 @@ internal sealed class StreetLife
             for (int i = 0; i < count; i++)
                 Person(a.Lerp(b, (i + .07f) / count), a.Lerp(b, (i + .93f) / count), 0, NextStyle(a.Lerp(b, (i + .5f) / count)));
         }
-        Color[] colors = [new("dddbcc"), new("556776"), new("a45239"), new("508a8b"), new("ece4cf"), new("52516a")];
-        var cars = Array.ConvertAll(colors, c => Model.Coachwork(c, false, c == colors[0] || c == colors[3]));
+        const int slots = 6;
         for (int j = 0; j < 9; j++)
         {
             if (j == 3 || j == 7) continue;
@@ -110,8 +113,8 @@ internal sealed class StreetLife
             };
             root.AddChild(taxi);
             taxi.AddChild(new CollisionShape3D { Position = Vector3.Up * .81f, Shape = new BoxShape3D { Size = new(2, 1.43f, 4.52f) } });
-            Model.Part(taxi, cars[j % 2 == 0 ? 4 : j % cars.Length], Vector3.Zero);
-            for (int k = 0; k < 4; k++) Model.Part(taxi, wheel, new(k % 2 == 0 ? -.9f : .9f, .38f, k < 2 ? -1.39f : 1.39f));
+            var visual = fleet.Fit(taxi, j % 2 == 0 ? 4 : j % slots, j, taxi == _rankTaxi, parked: true);
+            _rank.Add((taxi, visual));
             if (j % 2 == 0)
             {
                 var taxiSign = new Model();
@@ -153,10 +156,8 @@ internal sealed class StreetLife
                     var car = new AnimatableBody3D { CollisionLayer = 8, CollisionMask = 0, SyncToPhysics = false };
                     root.AddChild(car);
                     car.AddChild(new CollisionShape3D { Position = Vector3.Up * .81f, Shape = new BoxShape3D { Size = new(2, 1.43f, 4.52f) } });
-                    Model.Part(car, cars[_random.Next(cars.Length)], Vector3.Zero);
-                    var wheels = new MeshInstance3D[4];
-                    for (int k = 0; k < 4; k++) wheels[k] = Model.Part(car, wheel, new(k % 2 == 0 ? -.9f : .9f, .38f, k < 2 ? -1.39f : 1.39f));
-                    var motor = new Motor(car, path, (j + _random.NextSingle() * .45f) * path.GetBakedLength() / n, 8 + _random.NextSingle() * 4, wheels);
+                    var visual = fleet.Fit(car, _random.Next(slots), _motors.Count, occupied: true);
+                    var motor = new Motor(car, path, (j + _random.NextSingle() * .45f) * path.GetBakedLength() / n, 8 + _random.NextSingle() * 4, visual);
                     _motors.Add(motor);
                     Place(motor, 0);
                 }
@@ -245,6 +246,7 @@ internal sealed class StreetLife
 
     internal void Dispose()
     {
+        _trafficAudio.Stop();
         foreach (var pool in _waiting.Values)
             foreach (var model in pool) model.Free();
     }
@@ -254,8 +256,7 @@ internal sealed class StreetLife
         m.At = (m.At + m.Speed * dt) % m.Path.GetBakedLength();
         var here = m.Here;
         m.Body.Transform = _grade.AxlePose(here, here.DirectionTo(m.Ahead(.75f)));
-        if (m.Body.Visible)
-            foreach (var w in m.Wheels) w.Rotation = Vector3.Left * (m.At / .38f);
+        m.Motion.Step(m.Body.Transform, m.Speed, dt, m.Body.Visible, _grade);
     }
 
     public void Step(float dt, Vector3 viewer, Vector3 car)
@@ -310,6 +311,9 @@ internal sealed class StreetLife
             }
             p.Expression!.Update(_time, dist < 14 * 14);
         }
+        foreach (var (taxi, visual) in _rank)
+            visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0);
+        _trafficAudio.Begin();
         foreach (var m in _motors)
         {
             var here = m.Here;
@@ -332,6 +336,10 @@ internal sealed class StreetLife
             }
             m.Speed = Mathf.MoveToward(m.Speed, goal, (goal < m.Speed ? 8 : 2.4f) * dt);
             Place(m, dt);
+            if (!m.Body.Visible) continue;
+            m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal);
+            _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
         }
+        _trafficAudio.End(dt);
     }
 }

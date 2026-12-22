@@ -1,0 +1,55 @@
+extends SceneTree
+# Run after import using godot --headless --path godot --script res://tools/check_fleet.gd
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        push_error(label)
+        failures += 1
+
+func parts(car: String) -> Dictionary:
+    var scene := load("res://vehicles/" + car + ".glb") as PackedScene
+    if not scene:
+        check(false, car + " failed to import")
+        return {}
+    var root := scene.instantiate()
+    var result := {}
+    for part in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh: Mesh = part.mesh
+        check(mesh.get_surface_count() == 1, str(part.name) + " material splits")
+        check(part.basis.is_equal_approx(Basis.IDENTITY), str(part.name) + " orientation")
+        var data := mesh.surface_get_arrays(0)
+        check(data[Mesh.ARRAY_COLOR] != null, str(part.name) + " no colour")
+        var n := mesh.get_faces().size() / 3
+        var bounds := (part.transform as Transform3D) * mesh.get_aabb()
+        result[str(part.name)] = [n, bounds]
+    root.free()
+    return result
+
+func _initialize() -> void:
+    var wheels := parts("Wheels")
+    for name in ["Hero", "Road", "Far"]:
+        if not wheels.has(name):
+            check(false, name + " wheel missing")
+            continue
+        var b: AABB = wheels[name][1]
+        check(b.get_center().length() < .001 and absf(b.size.y - .76) < .001 and absf(b.size.z - .76) < .001 and b.size.x <= .299, name + " hub")
+        print(name, " wheel ", wheels[name])
+    for name in ["Kite", "Rank", "Ridge", "Local"]:
+        var car := parts(name)
+        if name == "Rank":
+            check(car.has("Summit"), "Missing expedition plate")
+        var near_count := 4 * int(wheels.get("Road", [0])[0])
+        for piece in ["Shell", "DoorLF", "DoorRF", "DoorLR", "DoorRR", "Hood", "Gate", "Windows", "Driver", "Passenger"]:
+            check(car.has(piece), name + " missing " + piece)
+            if not car.has(piece):
+                continue
+            near_count += car[piece][0]
+            var b: AABB = car[piece][1]
+            check(b.position.y > .12 and b.end.y < 2.5 and absf(b.position.z) < 2.28 and absf(b.end.z) < 2.28 and maxf(absf(b.position.x), absf(b.end.x)) < 1.24, name + " envelope " + piece)
+        var far_count := 4 * int(wheels.get("Far", [0])[0]) + int(car.get("Distance", [0])[0])
+        check(near_count >= 30000 and near_count <= 60000, name + " traffic triangle count")
+        check(far_count >= 5000 and far_count <= 15000, name + " far triangle count")
+        check(car.has("Proxy") and car.Proxy[0] < 1000, name + " silhouette")
+        print(name, " assembled triangles ", near_count, " / ", far_count, " / ", car.get("Proxy",[0])[0])
+    quit(1 if failures else 0)
