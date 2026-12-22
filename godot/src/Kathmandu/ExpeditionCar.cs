@@ -36,7 +36,7 @@ public partial class ExpeditionCar : RigidBody3D
         AngularDamp = .28f;
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
-        _shell = ExpeditionBody.Build(this);
+        _shell = ExpeditionBody.Build(this, out _damageSkin, out _damageBumper);
         BuildCabin();
         for (int i = 0; i < 4; i++)
         {

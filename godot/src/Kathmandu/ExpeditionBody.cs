@@ -15,20 +15,21 @@ internal sealed class ExpeditionBody
         Lip = new("383a3b"), Seal = new("191e23"), Steel = new("afb6b6"),
         Felt = new("313135"), Lining = new("13171a"), Lens = new("e9eddf");
     private readonly Panels _skin = new(), _windows = new();
-    private readonly Model _trim = new(), _outside = new();
+    private readonly Model _trim = new(), _outside = new(), _bumpers = new();
 
-    internal static MeshInstance3D Build(Node3D car) => new ExpeditionBody().Assemble(car);
+    internal static MeshInstance3D Build(Node3D car, out MeshInstance3D damageSkin, out MeshInstance3D damageBumper) => new ExpeditionBody().Assemble(car, out damageSkin, out damageBumper);
 
-    private MeshInstance3D Assemble(Node3D car)
+    private MeshInstance3D Assemble(Node3D car, out MeshInstance3D damageSkin, out MeshInstance3D damageBumper)
     {
         Sides();
         Ends();
         Greenhouse();
         Roof();
         var origin = Vector3.Down * .67f;
-        Model.Part(car, _skin.Finish(.36f), origin);
+        damageSkin = Model.Part(car, _skin.Finish(.36f), origin);
         Model.Part(car, _trim.Done(.65f), origin);
         var shell = Model.Part(car, _outside.Done(.43f), origin);
+        damageBumper = Model.Part(shell, _bumpers.Done(.43f), Vector3.Zero);
         var glass = Model.Part(shell, _windows.Finish(.16f, glass: true), Vector3.Zero);
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return shell;
@@ -159,13 +160,13 @@ internal sealed class ExpeditionBody
         Cap(Nose);
         Cap(Tail);
         _skin.Pair(Shoulder(2), Shoulder(Tail), new(0, Belt(Tail), Tail), new(0, Belt(2), 2), Paint);
-        _outside.Loft(Seal, (.322f, 1.53f, -2.234f, -1.96f), (.46f, 1.91f, -2.25f, -1.955f),
+        _bumpers.Loft(Seal, (.322f, 1.53f, -2.234f, -1.96f), (.46f, 1.91f, -2.25f, -1.955f),
             (.572f, 1.88f, -2.239f, -1.96f));
         _outside.Box(0, .411f, -2.253f, .97f, .094f, .031f, Steel);
         _outside.Box(0, .752f, -2.211f, 1.057f, .341f, .034f, Seal);
         for (int i = -2; i <= 2; i++)
             _outside.Box(0, .746f + .058f * i, -2.239f, .975f, .018f, .031f, i == 2 ? Steel : Lip);
-        _outside.Loft(Seal, (.314f, 1.59f, 1.96f, 2.192f), (.437f, 1.88f, 1.96f, 2.251f),
+        _bumpers.Loft(Seal, (.314f, 1.59f, 1.96f, 2.192f), (.437f, 1.88f, 1.96f, 2.251f),
             (.523f, 1.894f, 1.96f, 2.232f));
         _outside.Box(0, .433f, 2.254f, 1.36f, .062f, .032f, Steel);
         _outside.Box(0, .638f, 2.208f, .505f, .178f, .066f, new("a01b23"));

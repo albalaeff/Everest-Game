@@ -1,0 +1,160 @@
+name: V4 contact scuffs native review
+
+# Isolated actual game vehicle, no StreetLife actors, no external assets.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/impact605.yml"
+      - ".github/kathmandu/Impact605Probe.cs"
+      - ".github/kathmandu/Impact605Access.cs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: impact605-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    if: github.event.pull_request.head.ref == 'dot-ci/v4-contact-scuffs-hosted-qa' && github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [stock, candidate]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage matched debug-only test in runner checkout
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP Impact605Probe.cs
+          $merge = git rev-parse HEAD
+          Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge"
+          # The integration checkout is a GitHub synthetic merge. Fetch the exact
+          # base for a scope check and for the matched stock fixture.
+          # GitHub's event base SHA can be the PR's opening base, not the
+          # actual integration parent after main has advanced.
+          $parents = @(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
+          $actualBase = $parents[0]
+          Write-Host "actual integration base=$actualBase"
+          git -C .. fetch --depth=1 origin $actualBase
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $allowed = @('.github/kathmandu/Impact605Probe.cs','.github/kathmandu/Impact605Access.cs','.github/workflows/impact605.yml','godot/src/Kathmandu/ExpeditionBody.cs','godot/src/Kathmandu/ExpeditionCar.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs.uid','godot/src/Kathmandu/ContactScuffs.gd','godot/src/Kathmandu/ContactScuffs.gd.uid','godot/shaders/contact_scuffs.gdshader','godot/shaders/contact_scuffs.gdshader.uid')
+          $changed = @(git -C .. diff --name-only $actualBase $merge)
+          Write-Host ("Integration paths: " + ($changed -join ", "))
+          if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
+          Copy-Item ../.github/kathmandu/Impact605Probe.cs $fixture
+          $access=Join-Path $env:RUNNER_TEMP Impact605Access.cs
+          Copy-Item ../.github/kathmandu/Impact605Access.cs $access
+          if ($env:VERSION -eq 'stock') {
+            # Checkout exact base only; no remote ref or production files change.
+            git -C .. checkout --detach $actualBase
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          Write-Host "QA source $(git rev-parse HEAD), fixture $((Get-FileHash $fixture -Algorithm SHA256).Hash)"
+          Copy-Item $fixture src/Kathmandu/Impact605Probe.cs
+          $accessSource=[IO.File]::ReadAllText($access)
+          if ($env:VERSION -eq 'candidate') { $accessSource="#define QA605_CANDIDATE"+[Environment]::NewLine+$accessSource }
+          [IO.File]::WriteAllText((Join-Path $PWD.Path 'src/Kathmandu/Impact605Access.cs'),$accessSource)
+          $scene=@'
+          [gd_scene load_steps=2 format=3]
+
+          [ext_resource type="Script" path="res://src/Kathmandu/Impact605Probe.cs" id="1"]
+
+          [node name="Impact605Probe" type="Node3D"]
+          script = ExtResource("1")
+          '@
+          [IO.File]::WriteAllText((Join-Path $PWD.Path 'scenes/impact605-probe.tscn'),$scene)
+
+      - name: Import and compile exact test fixture
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Run exact stock car in isolated empty fixture
+        timeout-minutes: 18
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Cursor was not initially free' }
+          $env:EVEREST_IMPACT605_OUTPUT=(New-Item -ItemType Directory "$env:RUNNER_TEMP\impact605-output").FullName
+          $env:EVEREST_IMPACT605_VERSION=$env:VERSION
+          Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR -ErrorAction SilentlyContinue
+          $log=Join-Path $env:RUNNER_TEMP 'impact605.log'
+          $err=Join-Path $env:RUNNER_TEMP 'impact605.err'
+          $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/impact605-probe.tscn -- --quality=medium --windowed'
+          $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+          if (!$proc.WaitForExit(840000)) { $proc.Kill($true); $proc.WaitForExit(); throw 'Exact disposable fixture timed out' }
+          $result=$proc.ExitCode
+          Get-Content $log,$err
+          Get-Content $log | Where-Object { $_ -match '^IMPACT605 ' } | Set-Content (Join-Path $env:EVEREST_IMPACT605_OUTPUT 'trajectory.log')
+          if ($result -ne 0 -or [System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Test or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game process remains' }
+          if (!(Select-String -Quiet -Path $log -Pattern "^IMPACT605 COMPLETE $env:VERSION$") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { throw 'Fixture/engine error or missing completion' }
+          foreach ($name in @('first','second','cabin','exterior-return')) {
+            $frame=[System.Drawing.Bitmap]::new((Join-Path $env:EVEREST_IMPACT605_OUTPUT "$name.png"))
+            try {
+              if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw 'Unexpected frame size' }
+              $colors=[Collections.Generic.HashSet[int]]::new()
+              for ($y=0; $y -lt 540; $y+=19) {
+                for ($x=0; $x -lt 960; $x+=19) { [void]$colors.Add($frame.GetPixel($x,$y).ToArgb()) }
+              }
+              if ($colors.Count -lt 8) { throw 'Blank image' }
+            } finally { $frame.Dispose() }
+          }
+          "Isolated actual game car and inputs; no StreetLife, city arrival or normal chase claim. Compare traces/views independently." >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: impact605-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/impact605-output/trajectory.log
+            ${{ runner.temp }}/impact605-output/*.png
+          retention-days: 1
+          if-no-files-found: warn
