@@ -305,6 +305,12 @@ func field(render: bool):
         expect(draws >= 4 and draws < 30, "Unexpected proxy batches")
 
 func inspect_maps():
+    var instruments := load("res://vehicles/Instruments.svg") as Texture2D
+    expect(instruments != null and instruments.get_size() == Vector2(1024, 1024), "Instrument atlas size")
+    if instruments:
+        var face := instruments.get_image()
+        expect(face.get_mipmap_count() == 10, "Instrument mip chain")
+        expect(face.get_pixel(567, 614).r > .8 and face.get_pixel(819, 728).r < .2, "Radio artwork")
     for channel in ["ARM", "Albedo", "Normal"]:
         var tex := load("res://vehicles/Hero" + channel + ".png") as Texture2D
         expect(tex != null and tex.get_size() == Vector2(2048,2048), channel + " size")

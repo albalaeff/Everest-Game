@@ -156,8 +156,8 @@ public partial class ExpeditionCar
 
         // Match the glass recess in Cabin.glb. One mipmapped sheet for both
         // analogue faces and the radio, with no extra cameras or font loads.
-        var frame = new Basis(Vector3.Up, .27f) * new Basis(Vector3.Right, -.42f);
-        var screen = new Transform3D(frame, new(-.028f, .39f, -.55f));
+        var frame = new Basis(Vector3.Up, .17f) * new Basis(Vector3.Right, -.5f);
+        var screen = new Transform3D(frame, new(-.012f, .419f, -.635f));
         Vector3 Display(float x, float y) =>
             screen * new Vector3((x - 512) * .000296f, (768 - y) * .000296f, .027f);
         void Corner(int x, int y) => Mark(Display(x, y), new(x, y), frame.Z);
@@ -225,11 +225,7 @@ public partial class ExpeditionCar
             (-524, 365, 210, 122, 134), (-527, 365, 207, 120, 131),
             (-533, 365, 205, 119, 129), (-545, 365, 204, 119, 128),
             (-561, 365, 204, 119, 128));
-        foreach (int side in new[] { -1, 1 })
-        {
-            Vent(m, pad, satin, side);
-            m.Box(.395f + side * .126f, .327f, -.491f, .116f, .021f, .027f, top, side * .18f);
-        }
+        foreach (int side in new[] { -1, 1 }) Vent(m, pad, satin, side);
         m.Box(.395f, .317f, -.498f, .128f, .084f, .121f, top, 0, -.32f);
     }
 
