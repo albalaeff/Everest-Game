@@ -110,7 +110,7 @@ jobs:
 
       - name: Run the city and verify shutdown and cursor release
         # Allow the additional full-size terrain and weather views on software D3D12.
-        # The two full passport exchanges add about 12 minutes on this adapter.
+        # Exercise both passport exchanges and the full loading interaction.
         timeout-minutes: 53
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -122,10 +122,12 @@ jobs:
           $before = [System.Windows.Forms.Cursor]::Clip
           Write-Host "Desktop $desktop, initial cursor limits $before"
           if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
-          # Software graphics spend most of the run redrawing the menu fade.
-          # Render once per three physics ticks in CI. Keep every assertion and full-size view.
+          # The added loading sequence alone took 19 minutes on software D3D12.
+          # Keep all 60 Hz simulation ticks and all 34 full-size stills. Draw once
+          # per five ticks here. traveller.yml separately runs real-time input
+          # and captures the entire loading performance at 20 frames per second.
           $observed = $before
-          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 20 -- --quality=medium --windowed 2>&1 |
+          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 12 -- --quality=medium --windowed 2>&1 |
             Tee-Object -FilePath $log | ForEach-Object {
               Write-Host "$_"
               $current = [System.Windows.Forms.Cursor]::Clip

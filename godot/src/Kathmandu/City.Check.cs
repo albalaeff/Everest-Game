@@ -430,7 +430,7 @@ public partial class City
             if (key == Key.Enter)
             {
                 // Capture waits five physics ticks and the end of the render.
-                // Keep each still inside its shot at both 20 and 60 Hz.
+                // Keep each still inside its shot at 12, 20 and 60 draws per second.
                 await frames(70);
                 await capture("passport-draw");
                 await frames(104);
