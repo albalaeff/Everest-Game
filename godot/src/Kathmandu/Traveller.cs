@@ -101,16 +101,20 @@ internal sealed class Traveller
         Orient(lower, Frame((dir * d - elbow).Normalized()));
     }
 
-    internal float Step(CharacterBody3D feet, Vector3 travel, float dt)
+    internal float Step(CharacterBody3D feet, Vector3 travel, float yaw, float dt)
     {
         float speed = travel.Length() / dt;
         _run = Mathf.MoveToward(_run, Mathf.SmoothStep(2.6f, 5.55f, speed), dt * 6);
         float advance = travel.Length() * Mathf.Tau / Mathf.Lerp(1.55f, 2.45f, _run);
-        _phase = (_phase + advance) % Mathf.Tau;
+        // Reverse the whole performance on a backstep, including opposite arm
+        // swing and toe roll. Sound and head movement still count distance.
+        bool reverse = travel.Dot(Vector3.Back.Rotated(Vector3.Up, yaw)) > .2f * travel.Length();
+        _phase = Mathf.PosMod(_phase + (reverse ? -advance : advance), Mathf.Tau);
         _blend = Mathf.MoveToward(_blend, Mathf.SmoothStep(.03f, 1.65f, speed), dt * 7);
         if (speed > .03f)
         {
-            _direction = _blend < .15f ? travel.Normalized() : _direction.Lerp(travel.Normalized(), 1 - Mathf.Exp(-24 * dt));
+            var stride = (reverse ? -travel : travel).Normalized();
+            _direction = _blend < .15f ? stride : _direction.Lerp(stride, 1 - Mathf.Exp(-24 * dt));
             // The toe and swinging hand reach beyond the capsule. Shorten the
             // stride before the player stops against a wall or a counter.
             if (_blend > 0) _blend = Mathf.Min(_blend, Clearance(feet, travel.Normalized()));
@@ -159,6 +163,14 @@ internal sealed class Traveller
         var travel = _root.Basis.Transposed() * _direction;
         foreach (var limb in _sides)
         {
+            // Tuck the elbows in a run. Blend back to the original relaxed
+            // arm swing before standing or squeezing past an obstacle.
+            float tuck = _run * weight;
+            if (tuck > 0)
+            {
+                Orient(limb.Arm, new Basis(Vector3.Right, -.25f * tuck) * Pose(limb.Arm).Basis);
+                Orient(limb.Elbow, new Basis(Vector3.Right, .92f * tuck) * Pose(limb.Elbow).Basis);
+            }
             var foot = Pose(limb.Foot);
             var target = foot.Origin;
             // Redirect the sampled stride for reverse travel and sidesteps. Keep

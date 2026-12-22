@@ -26,6 +26,7 @@ public partial class City : Node3D
     internal float Heading => _yaw;
     internal bool InTerminal => Player.X > 665 && Player.X < 689 && Math.Abs(Player.Z - 150) < 12;
     internal bool Driving => Vehicle.Driving;
+    internal bool DriverView => Driving && _driverView;
     private readonly CharacterBody3D _feet = new()
     {
         Name = "OnFoot",
@@ -312,12 +313,12 @@ public partial class City : Node3D
             var last = _feet.Position;
             _feet.MoveAndSlide();
             var travel = (_feet.Position - last) with { Y = 0 };
-            _step += _traveller.Step(_feet, travel, dt);
+            _step += _traveller.Step(_feet, travel, _yaw, dt);
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
         }
-        _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
+        _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
@@ -348,9 +349,9 @@ public partial class City : Node3D
                 // Keep the lens ahead of the collar even at level pitch. A wider
                 // field includes the mirrors and both wrists from this eye point.
                 float lean = Mathf.SmoothStep(0, 1, -_pitch);
-                _camera.Fov = 82;
+                _camera.Fov = 85;
                 _camera.GlobalTransform = Vehicle.GlobalTransform * new Transform3D(
-                    Basis.FromEuler(new(_pitch - .29f + .12f * lean, _orbit, 0)), new(.395f, .816f, -.115f - .071f * lean));
+                    Basis.FromEuler(new(_pitch - .255f + .085f * lean, _orbit, 0)), new(.395f, .816f, -.115f - .071f * lean));
             }
             else
             {
