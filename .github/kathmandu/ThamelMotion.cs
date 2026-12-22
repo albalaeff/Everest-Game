@@ -215,7 +215,7 @@ public partial class City
             var t=stagedPose.HasValue?stagedPose.Value*shape.Transform:shape.GlobalTransform;
             var half=box.Size*.5f;
             float dx=Mathf.Abs(t.Basis.X.X)*half.X+Mathf.Abs(t.Basis.Y.X)*half.Y+Mathf.Abs(t.Basis.Z.X)*half.Z;
-            if(t.Origin.X-dx < -472.5f || t.Origin.X+dx > -469f)return false;
+            if(t.Origin.X-dx < -469f || t.Origin.X+dx > -465.5f)return false;
             using var q=new PhysicsShapeQueryParameters3D{
                 Shape=box,Transform=t,CollisionMask=1|8|16,
                 Exclude=new Godot.Collections.Array<Rid>{Vehicle.GetRid(),_feet.GetRid()}
@@ -235,12 +235,12 @@ public partial class City
         var here=Vehicle.GlobalPosition;float v=Vehicle.Speed;
         bool play=Driving&&Panel==Page.Play, focus=GetWindow().HasFocus(),
             capture=Input.MouseMode==Input.MouseModeEnum.Captured, mouse=Input.IsMouseButtonPressed(MouseButton.Right),
-            wheel=MotionWheels(), orbit=Mathf.Abs(_orbit-.96f)<.02f,
-            lane=Mathf.Abs(here.X+470.35f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Back)>.998f,
-            speed=v>=-.05f&&v<2.8f, position=here.Z<-281.7f&&here.Z>-292.4f;
+            wheel=MotionWheels(), orbit=Mathf.Abs(_orbit+.96f)<.02f,
+            lane=Mathf.Abs(here.X+467.65f)<.20f, heading=Vehicle.GlobalBasis.Z.Dot(Vector3.Forward)>.998f,
+            speed=v>=-.05f&&v<2.8f, position=here.Z>-302.35f&&here.Z<-285.35f;
         bool hull=MotionActualChassisClear();
         bool ok=play&&focus&&capture&&mouse&&wheel&&orbit&&lane&&heading&&speed&&position&&hull;
-        if(!ok)GD.Print($"THAMEL QA DRIVE GUARD play={play} focus={focus} capture={capture} rmb={mouse} wheels={wheel} orbit={_orbit:F4}/{orbit} lane={lane} heading={Vehicle.GlobalBasis.Z.Dot(Vector3.Back):F5}/{heading} speed={v:F4}/{speed} pos={here}/{position} actualHull={hull}");
+        if(!ok)GD.Print($"THAMEL QA DRIVE GUARD play={play} focus={focus} capture={capture} rmb={mouse} wheels={wheel} orbit={_orbit:F4}/{orbit} lane={lane} heading={Vehicle.GlobalBasis.Z.Dot(Vector3.Forward):F5}/{heading} speed={v:F4}/{speed} pos={here}/{position} actualHull={hull}");
         return ok;
     }
 
@@ -324,36 +324,36 @@ public partial class City
         // Fresh isolated cleared debug state, not an actual arrival.
         Trip.Clear();
         if(IsInstanceValid(_valley.GateDoor)) _valley.GateDoor.QueueFree();
-        var p=Streets.P(-470.35f,-282f);
-        var f=Streets.P(-468.35f,-282f);
+        var p=Streets.P(-467.65f,-302f);
+        var f=Streets.P(-465.65f,-302f);
         p.Y=_valley.Grade.Height(p)+.71f;
         f.Y=_valley.Grade.Height(f)+.08f;
         using var chassis=new BoxShape3D{Size=new Vector3(3.1f,2.45f,5.15f)};
         using var person=new CapsuleShape3D{Radius=.34f,Height=1.8f};
-        MotionNeed(MotionActualChassisClear(new Transform3D(Basis.Identity,p)) &&
+        MotionNeed(MotionActualChassisClear(new Transform3D(new Basis(Vector3.Up,Mathf.Pi),p)) &&
                    MotionClear(person,new(Basis.Identity,f+Vector3.Up*.91f)),"actual staged start occupied");
-        Vehicle.GlobalTransform=new(Basis.Identity,p);
+        Vehicle.GlobalTransform=new(new Basis(Vector3.Up,Mathf.Pi),p);
         Vehicle.LinearVelocity=Vehicle.AngularVelocity=Vector3.Zero;
         Vehicle.ResetPhysicsInterpolation();
         _feet.GlobalPosition=f;
         _feet.Velocity=Vector3.Zero;
         _feet.ResetPhysicsInterpolation();
-        GD.Print($"THAMEL QA STAGED cleared parked car={p} feet={f} forward=-Z");
+        GD.Print($"THAMEL QA STAGED cleared parked car={p} feet={f} forward=+Z, opposite southbound lane");
         for(int i=0;i<24;i++)await MotionTick();
         MotionNeed(MotionWheels()&&Vehicle.LinearVelocity.Length()<.1f,"parked support missing");
         MotionNeed(Prompt.Contains("Drive",StringComparison.Ordinal),"ordinary E prompt missing");
         await MotionTap(Key.E);
         MotionNeed(Driving&&_driverView,"normal E did not enter cockpit");
         MotionMouseButton(true);
-        using(var mouse=new InputEventMouseMotion{Relative=new Vector2(-320,0)}) {
+        using(var mouse=new InputEventMouseMotion{Relative=new Vector2(320,0)}) {
             Input.ParseInputEvent(mouse);
             Input.FlushBufferedEvents();
         }
-        MotionNeed(Mathf.Abs(_orbit-.96f)<.02f,"normal mouse orbit not accepted");
+        MotionNeed(Mathf.Abs(_orbit+.96f)<.02f,"normal mouse orbit not accepted");
         await MotionInitialDriveClear(chassis);
         bool captured=false;
         try {
-        for(int i=0;i<480;i++){
+        for(int i=0;i<620;i++){
             var here=Vehicle.GlobalPosition;
             float v=Vehicle.Speed;
             if(!MotionDriveGuard(chassis)){
@@ -362,14 +362,14 @@ public partial class City
             MotionKey(Key.W,v<2.05f);
             MotionNeed(Input.IsPhysicalKeyPressed(Key.W)==(v<2.05f),"accelerator event not accepted");
             if(i%6==0) GD.Print($"THAMEL QA DRIVE {i} car={here} v={v:F3} wheels=4");
-            if(!captured&&here.Z<=-289f&&v>=.7f){
+            if(!captured&&here.Z>=-293.5f&&v>=.7f){
                 await MotionShot("drive");
-                if(!MotionDriveGuard(chassis)||Vehicle.Speed<.7f||Mathf.Abs(Vehicle.GlobalPosition.Z+289f)>.22f){
+                if(!MotionDriveGuard(chassis)||Vehicle.Speed<.7f||Vehicle.GlobalPosition.Z < -294f || Vehicle.GlobalPosition.Z > -292.5f){
                     throw new InvalidOperationException("moving capture off gate");
                 }
                 captured=true;
             }
-            if(captured&&Vehicle.GlobalPosition.Z<=-290.5f)break;
+            if(captured&&Vehicle.GlobalPosition.Z>=-286.5f)break;
             await MotionTick();
         }
         MotionNeed(await MotionStop(chassis),"bounded safe stop failed");
@@ -378,14 +378,14 @@ public partial class City
             if(Driving) await MotionStop(chassis);
             throw;
         }
-        MotionNeed(captured&&Vehicle.GlobalPosition.Z<=-290.5f&&MotionDriveGuard(chassis),"short pass incomplete");
+        MotionNeed(captured&&Vehicle.GlobalPosition.Z>=-286.5f&&MotionDriveGuard(chassis),"short pass incomplete");
         await MotionShot("parked");
         MotionNeed(MotionDriveGuard(chassis)&&Vehicle.LinearVelocity.Length()<.10f&&Vehicle.AngularVelocity.Length()<.10f,
             "car not settled after parked view");
         MotionMouseButton(false);
         await MotionTap(Key.E);
         MotionNeed(!Driving&&_feet.CollisionLayer==32,"actual stock exit blocked");
-        GD.Print($"THAMEL QA DRIVE COMPLETE stopped={Vehicle.GlobalPosition} feet={_feet.GlobalPosition}");
+        GD.Print($"THAMEL QA DRIVE COMPLETE stopped (temporary stationary observation, not a parking bay)={Vehicle.GlobalPosition} feet={_feet.GlobalPosition}");
     }
 
     private async void CheckThamelMotion()
