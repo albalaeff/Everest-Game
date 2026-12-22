@@ -9,6 +9,7 @@ on:
       - "godot/src/Kathmandu/StreetLife.cs"
       - "godot/src/Kathmandu/StreetLife.Routines.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
+      - "godot/src/Kathmandu/StreetLife.Stops.cs"
       - "godot/src/Kathmandu/StreetWeather.cs"
       - "godot/src/Kathmandu/FruitTray.cs"
       - "godot/src/Core/Kathmandu/Resident.cs"
@@ -73,7 +74,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Observe 1x physics at Boudha and Ason in the Windows scene
+      - name: Follow passengers and Thamel walkers beyond their first appointments
+        timeout-minutes: 4
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\long-walk").FullName
+          $log = Join-Path $env:RUNNER_TEMP long-walk.log
+          & $env:GODOT --headless --path . --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $lines = Get-Content $log
+          if ($code -or $lines -cnotcontains 'LIFE LONG WALK COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Long walk failed' }
+          ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Observe arrivals, Boudha, Ason and Thamel in the Windows scene
         timeout-minutes: 22
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -89,16 +101,17 @@ jobs:
           $lines = Get-Content $log
           if ($lines -cnotcontains 'LIFE COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Incomplete street life run' }
           "Fixed-step Windows scene at 60 physics ticks/s. Play frame sequences at 10 fps. No hardware speed measurement." >> $env:GITHUB_STEP_SUMMARY
-          ($lines -match '^LIFE (trade |boudha 40 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
+          ($lines -match '^LIFE (arrivals |trade |boudha 40 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Verify the two frame sequences and keep only named game images
+      - name: Verify all four frame sequences and keep only named game images
         if: always()
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $missing = 0
-          foreach ($place in 'boudha','ason') {
-            $last = if ($place -eq 'boudha') { 40 } else { 200 }
+          $ranges = @{ arrivals = 60; boudha = 40; ason = 200; thamel = 30 }
+          foreach ($place in $ranges.Keys) {
+            $last = $ranges[$place]
             foreach ($i in 0..$last) {
               $name = '{0}-{1:D3}.jpg' -f $place,$i
               $file = "$env:RUNNER_TEMP\life\$name"
