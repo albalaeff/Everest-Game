@@ -24,14 +24,14 @@ namespace Everest.Interface;
 /// </summary>
 public sealed partial class Screens : CanvasLayer
 {
-    private readonly Control _root = new() { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly FrozenFrame _frozen = new() { Name = "Frozen" };
-    private readonly Control _veil = new() { Name = "Veil", MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly Shade _shade = new() { Name = "Shade" };
-    private readonly Control _stand = new() { Name = "Stand", MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly HintBar _hints = new() { Name = "Hints" };
-    private readonly Curtain _curtain = new() { Name = "Curtain" };
-    private readonly MenuView _view = new() { Name = "MenuView" };
+    private Control _root = null!;
+    private FrozenFrame _frozen = null!;
+    private Control _veil = null!;
+    private Shade _shade = null!;
+    private Control _stand = null!;
+    private HintBar _hints = null!;
+    private Curtain _curtain = null!;
+    private MenuView _view = null!;
     private readonly List<Screen> _stack = [];
     private Settings _settings = null!;
     private Daylight _daylight = null!;
@@ -65,6 +65,16 @@ public sealed partial class Screens : CanvasLayer
             QueueFree();
             return;
         }
+        // Only allocate the menu controls and camera when they will enter the tree.
+        _root = new() { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _frozen = new() { Name = "Frozen" };
+        _veil = new() { Name = "Veil", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _shade = new() { Name = "Shade" };
+        _stand = new() { Name = "Stand", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _hints = new() { Name = "Hints" };
+        _curtain = new() { Name = "Curtain" };
+        _view = new() { Name = "MenuView" };
+
         // Godot 4.8's default UI actions include the directional buttons and stick,
         // but not A/B. Extend only accept and cancel, keeping the existing keys.
         InputMap.ActionAddEvent("ui_accept", new InputEventJoypadButton { Device = -1, ButtonIndex = JoyButton.A });

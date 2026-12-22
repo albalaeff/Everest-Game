@@ -89,6 +89,18 @@ jobs:
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror
 
+      - name: Check that an invalid climb timeout stops before loading the Icefall
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 1
+        run: |
+          profile=$(mktemp -d)
+          status=0
+          XDG_DATA_HOME="$profile" timeout 30s godot --headless --path . -- --climb-through --minutes=NaN > "$profile/startup.log" 2>&1 || status=$?
+          cat "$profile/startup.log"
+          test "$status" -eq 2
+          grep -Fq 'Invalid Everest options: Expected a finite number' "$profile/startup.log"
+          if grep -Eq 'ERROR:|were leaked|Everest Godot test:' "$profile/startup.log"; then exit 1; fi
+
       - name: Export for Windows
         run: |
           mkdir -p build/windows

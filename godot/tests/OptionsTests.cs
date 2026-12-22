@@ -41,6 +41,26 @@ public class OptionsTests
         Assert.Equal(100, Options.Parse(["--time-scale=1000"]).TimeScale, 9);
     }
 
+    [Theory]
+    [InlineData("--climb-through", "--minutes=NaN")]
+    [InlineData("--climb-through", "--minutes=Infinity")]
+    [InlineData("--climb-through", "--minutes=1e307")]
+    [InlineData("--climb-through", "--time-scale=NaN")]
+    [InlineData("--benchmark", "--settle=-Infinity")]
+    [InlineData("--benchmark", "--measure=1e999")]
+    [InlineData("--benchmark", "--warmup=NaN")]
+    public void InvalidTimingCannotDisableAnUnattendedRunsStoppingConditions(string mode, string option)
+    {
+        Assert.Throws<FormatException>(() => Options.Parse([mode, option]));
+    }
+
+    [Fact]
+    public void FiniteTimingStillAcceptsScientificNotationAndKeepsTheMinimumTimeout()
+    {
+        Assert.Equal(0.25, Options.Parse(["--climb-through", "--minutes=2.5e-1"]).Minutes);
+        Assert.Equal(0.1, Options.Parse(["--climb-through", "--minutes=-1"]).Minutes);
+    }
+
     [Fact]
     public void TheBenchmarkTakesItsPlacesTimesAndFolder()
     {
