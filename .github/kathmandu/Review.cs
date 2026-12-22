@@ -85,17 +85,28 @@ public partial class City
                     Mathf.Abs(r.Dir.Dot(b.Basis.Z)) > .999f));
             var first = car.Position;
             var right = car.Basis.X;
-            var spot = first - car.Basis.Z * 5 - right * 5;
+            var forward = -car.Basis.Z;
+            var spot = first + forward * 5 - right * 5;
             spot.Y = _valley.Grade.Height(spot);
             float across = Mathf.Atan2(-right.X, -right.Z);
             StartAt(spot, across);
-            foreach (var name in new[] { "approach", "passing", "depart" })
+            // Traffic accelerates from rest. Trigger on signed distance from the
+            // observer, not elapsed time, and confirm the position at each draw.
+            float Along() => (car.Position - spot).Dot(forward);
+            foreach (var (name, trigger, low, high) in new[]
             {
+                ("approach", -5f, -6f, -2.5f),
+                ("passing", -.75f, -1.5f, 1.5f),
+                ("depart", 2.7f, 2.5f, 5f)
+            })
+            {
+                for (int i = 0; i < 300 && Along() < trigger; ++i) await Ticks(1);
                 await View(name, across, -.16f);
-                GD.Print($"REVIEW CAR {name} position={car.Position}");
-                await Ticks(16);
+                float offset = Along();
+                GD.Print($"REVIEW CAR {name} position={car.Position} offset={offset:F3}");
+                if (!car.Visible || offset < low || offset > high)
+                    throw new InvalidOperationException($"Incomplete traffic pass at {name}");
             }
-            if (car.Position.DistanceTo(first) < 3) throw new InvalidOperationException("Traffic did not move");
 
             StartAt(P(-595, 65), Mathf.Pi);
             await View("durbarApproach", Mathf.Pi, .14f);
