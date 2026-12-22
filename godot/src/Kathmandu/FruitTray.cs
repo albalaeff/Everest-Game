@@ -11,7 +11,7 @@ internal sealed class FruitTray
     {
         var stand = new StaticBody3D
         {
-            CollisionLayer = 1, CollisionMask = 0, Position = at + Vector3.Up * .06f,
+            CollisionLayer = 1, CollisionMask = 0, Position = at,
             Rotation = Vector3.Up * Mathf.Atan2(outward.X, outward.Z)
         };
         root.AddChild(stand);

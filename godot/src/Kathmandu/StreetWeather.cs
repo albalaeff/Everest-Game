@@ -43,7 +43,7 @@ internal sealed class StreetWeather
             if (child is DirectionalLight3D sun) _sun = sun;
             if (child is OmniLight3D lamp)
                 foreach (var shop in Streets.Shops)
-                    if (lamp.Position.DistanceSquaredTo(shop.Inside) < 16)
+                    if ((lamp.Position with { Y = 0 }).DistanceSquaredTo(shop.Inside) < 16)
                         _shops.Add((lamp, lamp.LightEnergy));
             if (child is StaticBody3D { CollisionLayer: 1 } block)
                 foreach (var part in block.GetChildren())

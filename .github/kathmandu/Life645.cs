@@ -23,7 +23,7 @@ public partial class City
         void Stand(Vector3 point, Vector3 target)
         {
             _feet.Velocity = Vector3.Zero;
-            _feet.Position = point + Vector3.Up * .1f;
+            _feet.Position = point with { Y = _valley.Grade.Height(point) + .1f };
             _yaw = Mathf.Atan2(point.X - target.X, point.Z - target.Z);
             _pitch = -.14f;
             Toast = 0;
@@ -67,6 +67,7 @@ public partial class City
                 GD.Print($"LIFE boudha {i} ticks={ticks} walkers={s.Pilgrims} radius={s.Radius:F3} clockwise_m={travel:F3}");
                 var point = Stupa + P(Mathf.Sin(s.Angle), Mathf.Cos(s.Angle)) * s.Radius;
                 Require(s.Pilgrims == 12 && Mathf.Abs(s.Radius - 24) < .35f, "Kora count or radius");
+                point.Y = _valley.Grade.Height(point);
                 Require(_camera.IsPositionInFrustum(point + Vector3.Up), "First walker out of view");
                 Require(arc >= -.01f && arc < .3f, "Reversed or jumped around stupa");
             }
@@ -104,6 +105,7 @@ public partial class City
                 Require(present >= 2, "Trade without visible participants at Ason");
             }
             Require(tradeFrame >= 0 && _life.LifeSample().Visits > first.Visits, "No completed trade and visit at Ason");
+            Require(_life.MarketSupported(), "Market participants lost ground support");
             Require(_life.MarketComplete(), "Expected a sale, a delivery and departure after service");
             GD.Print("LIFE COMPLETE");
             GetTree().Quit();
@@ -119,15 +121,18 @@ public partial class City
 internal sealed partial class StreetLife
 {
     internal Vector3[] CircuitPositions() => _near.Where(p => p.Person.Job == Trade.Pilgrim)
-        .Select(p => p.Body.Position - Stupa).ToArray();
+        .Select(p => p.Body.Position - Ground(Stupa)).ToArray();
 
     internal int Participants(Camera3D camera) => _near.Count(p =>
         p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier &&
-        p.Person.Visits > 0 && p.Body.Position.DistanceTo(Stall) < 3 &&
+        p.Person.Visits > 0 && p.Body.Position.DistanceTo(Ground(Stall)) < 3 &&
         p.Body.IsVisibleInTree() && camera.IsPositionInFrustum(p.Body.Position + Vector3.Up));
 
+    internal bool MarketSupported() => _near.Where(p => p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier)
+        .Count(p => p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f) == 3;
+
     internal bool MarketComplete() => _trades == 2 && _day.Stock == 8 &&
-        _near.Exists(p => p.Person.Job == Trade.Buyer && p.Person.Visits == 1 && p.Body.Position.DistanceTo(Stall) > 3);
+        _near.Exists(p => p.Person.Job == Trade.Buyer && p.Person.Visits == 1 && p.Body.Position.DistanceTo(Ground(Stall)) > 3);
 
     internal (int Pilgrims, int Visits, int Trades, float Angle, float Radius) LifeSample()
     {
@@ -136,7 +141,7 @@ internal sealed partial class StreetLife
         foreach (var p in _near)
         {
             visits += p.Person.Visits;
-            if (p.Person.Job == Trade.Pilgrim && count++ == 0) offset = p.Body.Position - Stupa;
+            if (p.Person.Job == Trade.Pilgrim && count++ == 0) offset = p.Body.Position - Ground(Stupa);
         }
         return (count, visits, _trades, Mathf.Atan2(offset.X, offset.Z), offset.Length());
     }

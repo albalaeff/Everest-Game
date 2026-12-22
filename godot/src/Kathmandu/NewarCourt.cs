@@ -16,8 +16,8 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         Sal = new("48291f"), Sandstone = new("c1aa8d"), Bronze = new("b0844b");
     private const float Rear = 3.5f + 2.1f + 8;
     private const float YardCentre = 28.7f, YardWest = YardCentre - 5.9f;
-    // The stock visual slab is at -.05 m; its separate collider stays at 0.
-    private const float PavingHeight = -.046f;
+    // The courtyard and adjoining lane share one level pad.
+    private const float PavingHeight = .004f;
     private readonly float _yaw = Mathf.Atan2(-along.Z, along.X);
 
     private Vector3 At(float x, float y, float z) =>

@@ -8,6 +8,8 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
+    private Vector3 Ground(Vector3 point) => point with { Y = _grade.Height(point) };
+
     private readonly CityDay _day = new();
     private readonly StreetWeather _weather;
     private readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> _fronts;
@@ -45,7 +47,7 @@ internal sealed partial class StreetLife
                 break;
             case Trade.Vendor:
                 _vendor = p;
-                _tray = new FruitTray(_root, Stall + MarketSide * .74f + MarketWay * .58f, -MarketSide);
+                _tray = new FruitTray(_root, Ground(Stall + MarketSide * .74f + MarketWay * .58f), -MarketSide);
                 _tray.Show(_day.Stock);
                 p.Body.Position = p.Work = Stall + MarketSide * .16f;
                 p.Facing = -MarketSide;
@@ -237,7 +239,7 @@ internal sealed partial class StreetLife
         {
             body.Velocity = heading * p.Speed;
             body.MoveAndSlide();
-            if (p.GradedWalk) body.Position = body.Position with { Y = _grade.Height(body.Position) };
+            body.Position = Ground(body.Position);
         }
         float step = start.DistanceTo(body.Position);
         if (blocked || p.Speed > .25f && step < dt * .05f)

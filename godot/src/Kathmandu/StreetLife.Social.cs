@@ -120,7 +120,7 @@ internal sealed partial class StreetLife
             Trade.Buyer when p.Person.Goal == Errand.Compare => "I’m saving the rest for my taxi.",
             Trade.Buyer => p.Person.Travelling ? "I’m checking the price of fruit." : "I’ll eat on the way.",
             Trade.Passenger => p.A == p.B ? "I’m waiting for my turn at the desk." : "My ride should be here soon.",
-            Trade.Guide when p.Body.Position.DistanceTo(Durbar) < 70 => "For Asan, take the northeast road.",
+            Trade.Guide when p.Body.Position.DistanceTo(Ground(Durbar)) < 70 => "For Asan, take the northeast road.",
             Trade.Guide => "The trekking shop is on the west side of Thamel Marg.",
             Trade.Visitor => $"I’m comparing prices near {p.Place}.",
             Trade.Runner => $"I’m checking the pickup point by {p.Place}.",
@@ -144,7 +144,7 @@ internal sealed partial class StreetLife
         m.Queued = goal == 0 && m.Speed < .3f ? previous + dt : 0;
         if (previous >= 2.8f || m.Queued < 2.8f || _time < _nextHorn || distance > 36 * 36) return;
         if (_day.Minute is < 420 or > 1190 || m.Here.DistanceTo(Stupa) < 90 || m.Here.DistanceTo(Durbar) < 80) return;
-        Horn?.Invoke(m.Here);
+        Horn?.Invoke(m.Body.Position);
         _nextHorn = _time + 14;
     }
 }
