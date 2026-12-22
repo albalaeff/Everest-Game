@@ -18,7 +18,7 @@ jobs:
   scene:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -77,6 +77,30 @@ jobs:
           if ($LASTEXITCODE -or !(Select-String -Quiet -Path probe.log -Pattern '^WINDOWS FRAME .+')) {
             throw 'Windows graphics initialization failed'
           }
+
+      - name: Close the Windows game window while it has the mouse
+        timeout-minutes: 5
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected an unrestricted cursor' }
+          # Use the GUI executable and its own window, without the debug driver or a console wrapper.
+          $editor = $env:GODOT -replace '_console\.exe$', '.exe'
+          $options = '--path . --windowed --resolution 960x540 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy res://scenes/kathmandu.tscn'
+          $game = Start-Process -FilePath $editor -ArgumentList $options -WorkingDirectory $PWD.Path -PassThru
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          do {
+            Start-Sleep -Milliseconds 250
+            $game.Refresh()
+            if ($game.HasExited) { throw 'The city exited before capture' }
+            $clip = [System.Windows.Forms.Cursor]::Clip
+          } until (($game.MainWindowHandle -ne 0 -and $clip -ne $desktop) -or $timer.Elapsed.TotalSeconds -gt 150)
+          Write-Host "Before close $clip, desktop $desktop"
+          if ($clip -eq $desktop -or !$game.CloseMainWindow()) { throw 'Could not close while captured' }
+          if (!$game.WaitForExit(90000)) { throw 'The city stayed open after the window close request' }
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "After direct close $after, exit $($game.ExitCode)"
+          if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
 
       - name: Run the city and verify shutdown and cursor release
         timeout-minutes: 30
