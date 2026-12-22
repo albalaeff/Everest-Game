@@ -20,6 +20,14 @@ public partial class City
     {
         int exit = 1;
         StreamWriter? log = null;
+        var mode = System.Environment.GetEnvironmentVariable("EVEREST_KTM_V4_LOCK");
+        bool grade = mode == "grade";
+        var g = _valley.Grade;
+        var along = Streets.Gate.DirectionTo(Streets.Bridge);
+        var across = along.Cross(Vector3.Up);
+        Vector3 At(float station,float offset)=>Streets.Gate+along*station+across*offset;
+        float Station()=> (Vehicle.GlobalPosition-Streets.Gate).Dot(along);
+        float Offset()=> (Vehicle.GlobalPosition-Streets.Gate).Dot(across);
         static void Need(bool ok, string detail)
         {
             if (!ok) throw new InvalidOperationException(detail);
@@ -64,6 +72,14 @@ public partial class City
             var p = Vehicle.GlobalPosition;
             float v = Mathf.Abs(Vehicle.Speed);
             float lead = 5f + v * v / 4f;
+            if(grade){
+                float station=Station();
+                if(station<23f||station>39f||Mathf.Abs(Offset()+2.8f)>.45f||v>3.1f||
+                    Vehicle.Speed<-.05f||Mathf.Abs(Vehicle.V4QaSteer)>.01f||Vehicle.GlobalBasis.Y.Y<.94f||Vehicle.GlobalBasis.Z.Dot(-along)<.995f)return false;
+                // Include rear approach and forward stopping space; no live traffic override.
+                chassis.Size=new(3.55f,2.45f,5.15f+lead+4f);
+                return Area(chassis,new(Vehicle.GlobalBasis,Vehicle.ToGlobal(new(0,.62f,(4f-lead)*.5f))));
+            }
             chassis.Size = new(3.55f, 2.45f, 5.15f + lead);
             return p.X is >= 642f and <= 650f && p.Z is >= 157.6f and <= 164.6f &&
                 Vehicle.GlobalBasis.Y.Y > .94f && v < 1.65f &&
@@ -101,10 +117,9 @@ public partial class City
 
         try
         {
-            var mode = System.Environment.GetEnvironmentVariable("EVEREST_KTM_V4_LOCK");
             Need(_checking && !string.IsNullOrEmpty(_probe) && OS.IsDebugBuild() &&
                  DisplayServer.GetName() != "headless" && Engine.PhysicsTicksPerSecond == 60 &&
-                 mode is "left" or "right" && Focus() && !Driving,
+                 mode is "left" or "right" or "grade" && Focus() && !Driving,
                  "Expected isolated focused V4 Debug fixture");
             Need(Path.IsPathFullyQualified(_probe) && Directory.Exists(_probe) &&
                  !Directory.EnumerateFileSystemEntries(_probe).Any(), "Probe root not fresh");
@@ -120,21 +135,49 @@ public partial class City
             // Not a passport-arrival test; never save the staged clearance.
             Trip.Clear();
             if (IsInstanceValid(_valley.GateDoor)) _valley.GateDoor.QueueFree();
-            var p = Streets.P(648f, 160.5f);
-            var f = Streets.P(648f, 162.5f);
-            p.Y = _valley.Grade.Height(p) + .71f;
-            f.Y = _valley.Grade.Height(f) + .08f;
-            var yaw = new Basis(Vector3.Up, Mathf.Pi / 2);
-            Need(Area(chassis, new(yaw, p + Vector3.Up * .62f)) &&
-                 Area(feetShape, new(Basis.Identity, f + Vector3.Up * .91f)), "Staged start occupied");
-            Vehicle.GlobalTransform = new(yaw, p);
+            var p = grade?At(24f,-2.8f):Streets.P(648f,160.5f);
+            var f = grade?At(24f,-4.8f):Streets.P(648f,162.5f);
+            p.Y=g.Height(p)+.71f;f.Y=g.Height(f)+.08f;
+            var pose=grade?g.AxlePose(p,along).Translated(Vector3.Up*.71f):new Transform3D(new Basis(Vector3.Up,Mathf.Pi/2),p);
+            if(grade){
+                chassis.Size=new(3.55f,2.45f,14.15f);
+                var desired=new Transform3D(pose.Basis,pose*new Vector3(0,.62f,-.5f));
+                bool CanStage(Shape3D shape, Transform3D t) {
+                    using var q=new PhysicsShapeQueryParameters3D{
+                        Shape=shape,Transform=t,CollisionMask=1|8|16,
+                        Exclude=new Godot.Collections.Array<Rid>{Vehicle.GetRid(),_feet.GetRid()}
+                    };
+                    var hits=GetWorld3D().DirectSpaceState.IntersectShape(q,32);
+                    foreach(var hit in hits){
+                        var obj=hit["collider"].AsGodotObject() as CollisionObject3D;
+                        bool moving=obj is AnimatableBody3D&&obj.CollisionLayer==8 ||
+                            obj is CharacterBody3D&&obj.CollisionLayer==16;
+                        Need(moving,$"grade staging static/unknown obstacle {obj?.Name}");
+                    }
+                    return hits.Count==0;
+                }
+                int clear=0;
+                for(int i=0;i<600;i++){
+                    await Tick();
+                    Need(Focus()&&!Driving,"lost normal staged entry ownership");
+                    bool carClear=CanStage(chassis,desired);
+                    bool feetClear=CanStage(feetShape,new(Basis.Identity,f+Vector3.Up*.91f));
+                    clear=carClear&&feetClear?clear+1:0;
+                    if(clear>=18)break;
+                }
+                Need(clear>=18,"grade staging traffic did not clear bounded wait");
+            }else{
+                Need(Area(chassis,new(pose.Basis,pose.Origin+pose.Basis.Y*.62f))&&
+                     Area(feetShape,new(Basis.Identity,f+Vector3.Up*.91f)),"Staged start occupied");
+            }
+            Vehicle.GlobalTransform=pose;
             Vehicle.LinearVelocity = Vehicle.AngularVelocity = Vector3.Zero;
             _feet.GlobalPosition = f;
             _feet.Velocity = Vector3.Zero;
             Vehicle.ResetPhysicsInterpolation();
             _feet.ResetPhysicsInterpolation();
             log = new StreamWriter(Path.Combine(_probe, "poses.jsonl"));
-            Record(new { kind = "staged", mode, car = V(p), feet = V(f), arrival = false });
+            Record(new { kind = "staged", mode, car = T(pose), feet = V(f), arrival = false });
 
             var wheels = Vehicle.V4QaWheels;
             Need(wheels.Length == 4 && wheels.All(w => w?.Mesh != null), "Missing wheel meshes");
@@ -148,10 +191,10 @@ public partial class City
             File.WriteAllText(Path.Combine(_probe, "geometry.json"),
                 JsonSerializer.Serialize(new { shell, wheels = wheelFaces }));
 
-            (float distance, float load)[] Support()
+            (float distance,float load,float height,float slope,string collider)[] Support()
             {
                 var space = GetWorld3D().DirectSpaceState;
-                var result = new (float distance, float load)[4];
+                var result = new (float distance,float load,float height,float slope,string collider)[4];
                 for (int i = 0; i < 4; ++i)
                 {
                     var mount = Vehicle.ToGlobal(new(i % 2 == 0 ? -.907f : .907f,
@@ -165,8 +208,11 @@ public partial class City
                         Vehicle.AngularVelocity.Cross(point - Vehicle.GlobalPosition);
                     var d = mount.DistanceTo(point);
                     float load = Mathf.Clamp((.79f - d) * 37400f - vel.Dot(normal) * 4520f, 0f, 18000f);
-                    Need(normal.Y > .9f && load > 0, $"Invalid road support {i}");
-                    result[i] = (d, load);
+                    string collider=(hit["collider"].AsGodotObject() as Node)?.Name.ToString()??"unknown";
+                    float slope=-normal.Dot(along)/normal.Y;
+                    Need(normal.Y>.9f&&load>0,$"Invalid road support {i}");
+                    if(grade)Need(collider=="GateBridgeFloor"&&slope>.005f,$"Not supported on actual uphill floor {i} {collider} slope={slope}");
+                    result[i]=(d,load,point.Y,slope,collider);
                 }
                 return result;
             }
@@ -182,7 +228,9 @@ public partial class City
                     steering = Vehicle.V4QaSteer, steer = new[] { a, b },
                     keys = new[] { Down(Key.W), Down(steer), Down(Key.Space) },
                     wheels = wheels.Select(w => T(inv * w.GlobalTransform)).ToArray(),
-                    ray = support.Select(s => new[] { s.distance, s.load }).ToArray()
+                    ray = support.Select(s => new[] { s.distance, s.load }).ToArray(),
+                    road = support.Select(s=>new {s.height,s.slope,s.collider}).ToArray(),
+                    station=Station(),offset=Offset()
                 });
             }
             bool FullLock()
@@ -203,11 +251,69 @@ public partial class City
                  Prompt.Contains("Drive", StringComparison.Ordinal), "Invalid parked approach");
             Support();
             Sample("parked",0);
+            float[] baseline=new float[4],baselineLow=new[]{float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity},
+                baselineHigh=new float[4];
+            float riseStart=0;
+            if(grade){
+                for(int i=0;i<10;i++){
+                    await Tick();
+                    Need(Focus()&&Sweep()&&Vehicle.LinearVelocity.Length()<.1f,"grade parking did not settle");
+                    var rr=Support();for(int j=0;j<4;j++){
+                        baseline[j]+=rr[j].distance/10f;
+                        baselineLow[j]=Mathf.Min(baselineLow[j],rr[j].distance);
+                        baselineHigh[j]=Mathf.Max(baselineHigh[j],rr[j].distance);
+                    }
+                    riseStart+=rr.Average(x=>x.height)/10f;
+                    Sample("grade_baseline",i);
+                }
+            }
             await Tap(Key.E);
             Need(Driving && Focus() && _driverView, "Normal E did not enter cockpit");
             await Tap(Key.C);
             Need(Driving && Focus() && !_driverView, "Normal C did not switch chase");
             bool captured=false;
+            if(grade){
+                float[] compression=new float[2];ulong[] compressedAt=new ulong[2];int moving=0;
+                float lastStation=Station();
+                void GradeSample(string phase,int i){
+                    float station=Station();
+                    Need(station>=lastStation-.01f,"grade retreat beyond tolerance");
+                    lastStation=Mathf.Max(lastStation,station);
+                    Sample(phase,i);
+                    var rr=Support();
+                    for(int j=0;j<2;j++){
+                        float delta=baseline[j]-rr[j].distance;
+                        if(delta>compression[j]){compression[j]=delta;compressedAt[j]=Engine.GetPhysicsFrames();}
+                    }
+                }
+                try{
+                    for(int i=0;i<420;i++){
+                        await Tick();
+                        Need(Focus()&&Driving&&Sweep()&&Mathf.Abs(Vehicle.V4QaSteer)<.01f&&!Down(Key.A)&&!Down(Key.D),"grade motion guard");
+                        GradeSample("grade_drive",i);
+                        float speed=Vehicle.Speed;
+                        if(speed>.7f) moving++;
+                        if(!captured&&Station()>28f&&speed>1.5f){
+                            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                            Need(Focus()&&Driving&&Sweep()&&Vehicle.Speed>1.2f,"grade capture guard");
+                            using var im=GetViewport().GetTexture().GetImage();
+                            Need(im.GetWidth()==960&&im.GetHeight()==540&&im.SavePng(Path.Combine(_probe,"moving.png"))==Error.Ok,"grade capture failed");
+                            GradeSample("grade_capture",i);captured=true;
+                        }
+                        if(Station()>=35.5f)break;
+                        KeyEvent(Key.W,speed<2.65f);
+                    }
+                    Need(captured&&Station()>=35.5f&&moving>=60,"incomplete uphill journey");
+                    Need(await Brake(i=>GradeSample("grade_brake",i)),"grade brake guard");
+                    var settled=Support();float rise=settled.Average(x=>x.height)-riseStart;
+                    Need(rise>=.12f&&compression.Max()>=.005f,$"unqualified grade/compression rise={rise:F4} compression={compression.Max():F4}");
+                    Sample("grade_settled",0);
+                    await Tap(Key.E);
+                    Need(!Driving&&_feet.CollisionLayer==32,"grade stock exit failed");
+                    Record(new {kind="complete", mode, movingGradeSamples=moving,rise,compression,compressedAt,baseline,baselineLow,baselineHigh});
+                    GD.Print($"V4 ARCH MOTION COMPLETE {mode}");exit=0;return;
+                }catch{if(Driving)await Brake();throw;}
+            }
             try
             {
                 KeyEvent(steer, true);

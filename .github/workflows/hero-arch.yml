@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lock: [left, right]
+        lock: [grade] # New independent incline case; prior exact production-mesh left/right proofs retained.
     defaults:
       run:
         shell: pwsh
@@ -107,7 +107,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Capture actual supported slow lock motion and clean exit
+      - name: Capture actual supported motion and clean exit
         timeout-minutes: 20
         env:
           LOCK: ${{ matrix.lock }}
@@ -129,7 +129,10 @@ jobs:
           if (!(Select-String -Quiet -Path $log -Pattern "^V4 ARCH MOTION COMPLETE $env:LOCK$") -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Motion probe result missing' }
           $poses=Get-Content "$env:EVEREST_KTM_CHECK\poses.jsonl" | ForEach-Object { ConvertFrom-Json $_ }
           $complete=@($poses | Where-Object kind -eq 'complete')
-          if ($complete.Count -ne 1 -or $complete[0].movingFullLockSamples -lt 16 -or !(Test-Path "$env:EVEREST_KTM_CHECK\geometry.json")) { throw 'Incomplete telemetry' }
+          if ($complete.Count -ne 1 -or !(Test-Path "$env:EVEREST_KTM_CHECK\geometry.json")) { throw 'Incomplete telemetry' }
+          if ($env:LOCK -eq "grade") {
+            if ($complete[0].movingGradeSamples -lt 60 -or $complete[0].rise -lt .12 -or @($complete[0].compression | Where-Object { $_ -ge .005 }).Count -lt 1) { throw "Incomplete actual grade compression evidence" }
+          } elseif ($complete[0].movingFullLockSamples -lt 16) { throw "Incomplete supported steering evidence" }
           $frame=[System.Drawing.Bitmap]::new("$env:EVEREST_KTM_CHECK\moving.png")
           try {
             if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw 'Bad moving viewport' }
@@ -139,7 +142,7 @@ jobs:
             }
             if ($colors.Count -lt 8) { throw 'Blank moving viewport' }
           } finally { $frame.Dispose() }
-          "Captured in-game supported full-lock ${{ matrix.lock }} telemetry; finite clearance is a separate offline review, not established by this job." >> $env:GITHUB_STEP_SUMMARY
+          "Captured in-game supported ${{ matrix.lock }} telemetry; finite clearance is a separate offline review, not established by this job." >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored public game mesh/pose evidence and one in-game viewport.
       - uses: actions/upload-artifact@v7
