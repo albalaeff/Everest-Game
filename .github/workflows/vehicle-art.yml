@@ -1,0 +1,82 @@
+name: Vehicle art
+
+on:
+  push:
+    branches: ["codex/654-vehicle-inspection"]
+    paths: ["godot/tools/fleet/**", ".github/workflows/vehicle-art.yml"]
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/vehicle-art.yml"
+      - "godot/vehicles/**"
+      - "godot/shaders/vehicle_*.gdshader"
+      - "godot/tools/check_fleet.gd"
+      - "godot/tools/fleet/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vehicle-art-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fleet:
+    if: github.event.repository.private == false && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check official editor and stage only the fleet test resources
+        run: |
+          $url = 'https://github.com/godotengine/godot/releases/download/4.8-stable'
+          $archive = 'Godot_v4.8-stable_win64.exe.zip'
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          $bay = New-Item -ItemType Directory "$env:RUNNER_TEMP\bay"
+          New-Item -ItemType Directory "$bay\tools","$bay\shaders","$env:RUNNER_TEMP\views"
+          Copy-Item godot/vehicles "$bay\vehicles" -Recurse
+          Copy-Item godot/tools/fleet "$bay\tools\fleet" -Recurse
+          Copy-Item godot/tools/check_fleet.gd "$bay\tools"
+          Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
+          "config_version=5" | Set-Content "$bay\project.godot"
+          git rev-parse HEAD
+
+      - name: Verify the imported rigs, compare finishes and draw 56 complete cars
+        run: |
+          $bay = "$env:RUNNER_TEMP\bay"
+          & $env:GODOT --headless --path $bay --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:GODOT --headless --path $bay --script res://tools/check_fleet.gd
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $log = "$env:RUNNER_TEMP\bay.log"
+          & $env:GODOT --path $bay --windowed --resolution 1280x720 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --disable-vsync --script res://tools/fleet/review.gd -- "--out=$env:RUNNER_TEMP\views" 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'FLEET COMPLETE rendered=true failures=0' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Fleet inspection failed' }
+          if (!($lines -match '^FLEET 56 adapter=.+samples=30')) { throw 'No field timing' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\views" -Filter '*.png').Count -ne 15) { throw 'Missing view' }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fleet-inspection
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 3
+          if-no-files-found: warn
