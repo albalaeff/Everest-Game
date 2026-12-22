@@ -24,7 +24,7 @@ The 4×4 is drivable. The next four models travel on the existing circuits. At t
 
 | Vehicle | Role | Variants | Triangles near / far | Special features |
 | --- | --- | --- | ---: | --- |
-| Expedition 4×4 | Player, pickup to shops | Gold in play. Sand and dark pine proposed | 99,526 parked | Existing V4 cabin and luggage, new wheels, rear serial ८८४८, working dipped beams, twin wipers and a swinging marigold |
+| Expedition 4×4 | Player, pickup to shops | Gold in play. Sand and dark pine proposed | 41,228 in the new trim | Stitched seats and wheel, illuminated instruments, compass, rear serial ८८४८, working dipped beams, twin wipers and a swinging marigold |
 | Kite five-door | Compact, Alto / Maruti influence | Steel blue, silver, red, violet-grey | 44,512 / 8,620 | Short tail, high stop lamps, small spoiler |
 | Rank sedan | Airport taxis and through cars, Hyundai influence | Ivory, white, pearl, stone | 43,664 / 8,496 | Sloping rear screen, boot, black serial plate, separate taxi sign at pickup |
 | Ridge utility | Valley transfers, Sumo / Mahindra influence | Clay, olive, slate, sand | 43,180 / 8,696 | Upright rear side glass, roof rails, protective sills |
@@ -54,6 +54,14 @@ The [Nepal Police historical plate illustrations](https://www.nepalpolice.gov.np
 5. **UV and bake.** The gold 4×4 uses independent left and right sides, bonnet, tail, roof and ends in a 2,048² atlas. The [UV function](../godot/shaders/hero_uv.gdshaderinc) projects rest coordinates at 432 px/m on the sides and 320 px/m on the other panels. Match these planes before moving trim. Keep gutters of at least 16 px and check the mip chain. Bake [base colour multipliers](../godot/vehicles/HeroAlbedo.png) in sRGB. Store [surface slopes](../godot/vehicles/HeroNormal.png) and [AO, roughness and metallic](../godot/vehicles/HeroARM.png) in linear space. The contact masks follow the arch lips, handles, side steps, lamp and rack footprints. The green normal channel points toward decreasing V. Use a separate cabin atlas if new seats need close textures. Reserve 4,096² for a demonstrable improvement at the normal camera distance.
 6. **Build distance levels.** Collapse interiors, handles and small lenses first. Keep the wheel centres and the fender silhouette. Combine glass into an opaque reflecting window band. Bake wheels into the last proxy only. Export the selected meshes as glTF binary with linear vertex colours, identity bases and explicit pivot translations. Preserve the hand-built distance meshes on import.
 7. **Assemble in Godot.** Import each GLB as a PackedScene. [CityFleet](../godot/src/Kathmandu/CityFleet.cs) reads its meshes once, shares them across cars and keeps four direct hub children for the rank controller. Keep the physics body and suspension outside the leaning shell. Check the [fleet budgets](../godot/tools/check_fleet.gd) before reviewing the city.
+
+### Inside the expedition 4×4
+
+[Cabin.glb](../godot/vehicles/Cabin.glb) contains original Blender geometry in metres, with two single-surface parts. Interior uses the chassis origin and includes the doors, pillar handles, seats, console and fascia fittings. Hub uses the wheel pivot and includes the stitching around the inside of the rim. [Cabin.cs](../godot/src/Kathmandu/Cabin.cs) supplies the rubber seals, moulded dash, live mirrors, rim and instrumentation. Keep the 178 mm grip radius and 23 mm section radius when changing the spokes.
+
+The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex colour and a finish index in the first UV channel's U coordinate. In order, 0 to 5 select plastic, leather, fabric, alloy, speaker mesh and illuminated markings. Preserve the integer values on export. The wheel stripe and fine grain use local positions so the surface follows steering and suspension motion.
+
+[Instruments.svg](../godot/vehicles/Instruments.svg) is an original 1024² atlas of paths with no font dependencies. The top half holds the rev counter and speedometer. Each spans 4.56 radians from zero to 6,000 rpm or 180 km/h. The lower half holds the radio and compass. The direction arrow follows the chassis heading relative to map north. The tuning scale and climate controls are decorative. When moving the display, update the recess, artwork transform and sightline check in [check_fleet.gd](../godot/tools/check_fleet.gd) together.
 
 ### Rebuild the 4×4 atlases
 

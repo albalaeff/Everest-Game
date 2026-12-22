@@ -20,13 +20,46 @@ func parts(car: String) -> Dictionary:
         check(part.basis.is_equal_approx(Basis.IDENTITY), str(part.name) + " orientation")
         var data := mesh.surface_get_arrays(0)
         check(data[Mesh.ARRAY_COLOR] != null, str(part.name) + " no colour")
+        if car == "Cabin":
+            check(data[Mesh.ARRAY_TEX_UV] != null, str(part.name) + " missing finish IDs")
+            check(part.position.is_zero_approx(), str(part.name) + " trim pivot")
+            if part.name == &"Interior":
+                check_radio(mesh)
         var n := mesh.get_faces().size() / 3
         var bounds := (part.transform as Transform3D) * mesh.get_aabb()
         result[str(part.name)] = [n, bounds]
     root.free()
     return result
 
+func check_radio(mesh: Mesh) -> void:
+    # The upper fascia must stay behind the full display, including the lower
+    # frequency scale. Check the right-hand driver's view and a forward lean.
+    var trim := mesh.generate_triangle_mesh()
+    var frame := Basis(Vector3.UP, .17) * Basis(Vector3.RIGHT, -.5)
+    for eye in [Vector3(.395, .796, .144), Vector3(.395, .816, -.115), Vector3(.395, .816, -.186)]:
+        for i in 9:
+            for j in 5:
+                var p := Vector3(-.012, .419, -.635) + frame * Vector3((i - 4) * .037, (j - 2) * .037, .027)
+                check(trim.intersect_segment(eye, p).is_empty(), "Obstructed radio at " + str(p))
+
 func _initialize() -> void:
+    var cabin := parts("Cabin")
+    var triangles := 0
+    for piece in ["Interior", "Hub"]:
+        check(cabin.has(piece), "Missing cabin " + piece)
+        if not cabin.has(piece):
+            continue
+        triangles += int(cabin[piece][0])
+        var bounds: AABB = cabin[piece][1]
+        if piece == "Hub":
+            # The rotating spokes overlap the 155 mm inner edge of the leather.
+            check(bounds.position.x < -.155 and bounds.end.x > .155 and
+                bounds.size.x < .37 and bounds.end.z < .06, "Steering hub fit")
+        else:
+            check(bounds.position.y > -.28 and bounds.end.y < 1.13 and
+                bounds.position.x > -.98 and bounds.end.x < .98, "Cabin envelope")
+    print("Cabin trim triangles ", triangles)
+    check(triangles > 0 and triangles <= 44000, "Cabin trim budget")
     var wheels := parts("Wheels")
     for name in ["Hero", "Road", "Far"]:
         if not wheels.has(name):
