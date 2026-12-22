@@ -4,6 +4,7 @@ uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform float storm;
 varying vec3 world;
 varying float up;
 
@@ -27,7 +28,7 @@ void fragment() {
     grass = mix(grass,vec3(.076,.124,.048), wet);
     grass = mix(grass,vec3(.031,.066,.032),shade);
     vec3 ground = grass;
-    vec3 rubble = texture(gravel, p / 3.65).rgb;
+    vec3 rubble = texture(gravel, (p + 2.3 * warp.xy) / 3.65).rgb;
     vec3 rock = texture(cliff, p / 9.3 + world.yy*.064).rgb;
     ground = mix(ground, rock*1.35, smoothstep(.17,.8,stone));
     float field = floor(UV.y + .14);
@@ -44,9 +45,22 @@ void fragment() {
     ground = mix(ground, paddy, COLOR.g);
     float nearby = 1. - smoothstep(25.,130.,distance_to_eye);
     ground *= mix(vec3(1.),.56 + rubble * 2.45, .70*nearby);
+    // Silt at the waterline, then loose stones and vegetated shoulders.
+    // The bank distance comes from the same signed field as the water mesh.
+    float edge = UV.x + (mottling.g - .5) * 9. + (grit.r - .5) * 1.8;
+    float bar = 1. - smoothstep(4., 12. + 13. * warp.b, edge);
+    float aggregate = smoothstep(.055, .23, rubble.r + .11 * (grit.b - .5));
+    vec3 stones = mix(vec3(.155,.113,.078), rubble * vec3(1.09,.98,.85), .38 + .62 * aggregate);
+    vec3 silt = vec3(.127,.091,.058) * (.8 + .4 * mottling.r);
+    ground = mix(ground, mix(silt, stones, smoothstep(-1., 4., edge + aggregate * 3.)), bar);
     ground *= (.51+.34*warp.r+.36*mottling.g+.27*grit.b);
+    // Saturation spreads beyond the low water mark in rain. Keep the high
+    // stones matte above wet fines and limit reflective film to low slopes.
+    float damp = 1. - smoothstep(-.5, 3. + 7. * storm, edge + aggregate * 2.);
+    float film = damp * smoothstep(.87,.98,up) * (1. - aggregate);
+    ground *= 1. - .32 * damp - .14 * storm;
     ALBEDO = ground;
-    ROUGHNESS = .92 - .18 * wet;
-    NORMAL_MAP = texture(normal_map, p / 3.65).rgb;
-    NORMAL_MAP_DEPTH = .46 * nearby;
+    ROUGHNESS = mix(.94 - .12 * wet - .13 * storm - .11 * bar * aggregate, .29, film);
+    NORMAL_MAP = texture(normal_map, (p + 2.3 * warp.xy) / 3.65).rgb;
+    NORMAL_MAP_DEPTH = (.46 + .36 * bar) * (1. - .72 * film) * nearby;
 }

@@ -590,6 +590,60 @@ func shop_leg(room: Node3D, code: Key, target: float) -> bool:
         fail("Blocked shop walk or lost floor contact", feet.position)
     return reached
 
+# The first unsealed repair is 24 m down this quiet link, 2.83 m right.
+# Put the front right tyre on the hollow and read its actual suspension ray.
+func drive_repair():
+    var a := Vector3(-61,0,371)
+    var d := a.direction_to(Vector3(181,0,366))
+    var side := d.cross(Vector3.UP)
+    var spot := a + d * 16.0 + side * (2.83 - .907)
+    spot.y = floor_at(spot) + .68
+    car.global_transform = Transform3D(Basis.looking_at(d), spot)
+    car.linear_velocity = Vector3.ZERO
+    car.angular_velocity = Vector3.ZERO
+    car.reset_physics_interpolation()
+    feet.position = spot - side * 1.65
+    feet.position.y = floor_at(feet.position) + .08
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 45:
+        await physics_frame
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    if feet.collision_layer != 0:
+        fail("Could not board on dirt lane", car.position)
+        return
+    key(KEY_W, true)
+    var low := 1.0
+    var high := 0.0
+    var closest := 100.0
+    var pool := current_scene.get_node("RoadContacts") as MultiMeshInstance3D
+    var spray := 0
+    for i in 195:
+        await physics_frame
+        var mount := car.to_global(Vector3(.907,0,-1.39))
+        var along := (mount - a).dot(d)
+        if along > 27:
+            break
+        wheels()
+        spray = maxi(spray,pool.multimesh.visible_instance_count)
+        if along < 22.5:
+            continue
+        var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(mount, mount - car.global_basis.y*.88, 2))
+        if hit.is_empty():
+            fail("Tyre left repair", mount)
+            break
+        var patch: Vector3 = hit.position
+        var stroke := mount.distance_to(patch)
+        low = minf(low,stroke)
+        high = maxf(high,stroke)
+        closest = minf(closest,Vector2(along-24,(patch-a).dot(side)-2.83).length())
+    key(KEY_W,false)
+    print("KTM wet dirt crossing nearest=",closest," stroke=",high-low," active particles=",spray)
+    if closest > .37 or high-low < .012 or high-low > .16 or spray == 0:
+        fail("Unconfirmed wet depression response",car.position)
+
 func check():
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
         quit(1)
@@ -624,6 +678,8 @@ func check():
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
         fail("Citywide kerb and road support", GATE)
+    if not current_scene.call("CheckPavement"):
+        fail("Missing ground materials, depressions or raised covers", GATE)
     check_kerbs()
     check_storefronts()
     var first := Engine.get_physics_frames()
@@ -654,6 +710,8 @@ func check():
         car.call("Recover")
         if not charm.basis.is_equal_approx(Basis.IDENTITY):
             fail("Mirror charm failed to reset on recovery", car.position)
+    if not failures:
+        await drive_repair()
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)

@@ -257,6 +257,12 @@ internal sealed partial class StreetLife
         FaceToward(p, heading, dt);
         float pace = p.Person.Job == Trade.Pilgrim ? 1.06f :
             p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
+        bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
+        if (!covered && _day.Rain > 0)
+        {
+            var surface = RoadSurface.At(body.Position);
+            pace *= 1 - _day.Rain * Math.Clamp(.84f - surface.Grip(_day.Rain), 0, .45f) * .45f;
+        }
         // Keep the walk in phase with distance and the turn in phase with the feet.
         float alignment = Math.Max(0, -body.Basis.Z.Dot(heading));
         float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
@@ -291,8 +297,12 @@ internal sealed partial class StreetLife
         // Release the additive standing pose before the next stride owns those bones.
         if (p.Standing) p.Expression!.Release();
         p.Standing = false;
+        double cycleLength = p.Style % 2 == 0 ? 1.60 : 1.50;
+        int previous = (int)(2 * p.Stride / cycleLength);
         p.Stride += step;
-        p.Motion!.Seek(p.Cycle * (p.Stride / (p.Style % 2 == 0 ? 1.60 : 1.50) % 1), true);
+        p.Motion!.Seek(p.Cycle * (p.Stride / cycleLength % 1), true);
+        if ((int)(2 * p.Stride / cycleLength) != previous)
+            Contacts.Foot(body.Position, covered, _day.Rain, player: false);
     }
 
     private void Arrive(Walker p, float dt)

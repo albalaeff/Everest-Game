@@ -9,6 +9,10 @@ namespace Everest.Kathmandu;
 internal sealed class StreetWeather
 {
     private float _fall;
+    private readonly ShaderMaterial _pavement;
+    private float _lastRain = -1;
+    private readonly StreetWear _wear = new();
+    private readonly Viewport _view;
 
     private readonly record struct Roof(Vector3 Center, Basis Local, Vector3 Half);
     private readonly List<Roof> _roofs = [], _nearby = new(64);
@@ -28,6 +32,9 @@ internal sealed class StreetWeather
 
     internal StreetWeather(Node3D root)
     {
+        _view = root.GetViewport();
+        var ground = root.GetNode<StaticBody3D>("CityGround");
+        _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
         foreach (var child in root.GetChildren())
         {
             if (child is StaticBody3D { CollisionLayer: 1 } block)
@@ -66,6 +73,17 @@ internal sealed class StreetWeather
     internal void Step(float dt, Vector3 viewer, CityDay day, bool sheltered = false)
     {
         // ShopRoom drives its own light and fan from the shared Valley.Day.
+        var eye = _view.GetCamera3D()?.GlobalPosition ?? viewer;
+        _wear.Stream(eye, _pavement);
+        // Keep rain around the active lens horizontally. Anchor its vertical
+        // cycle at the feet or chassis, even when the chase lens rises overhead.
+        // For remote inspection shots estimate a standing eye above the pavement.
+        viewer = eye with { Y = eye.DistanceSquaredTo(viewer) < 144 ? viewer.Y : eye.Y - 1.65f };
+        if (day.Rain != _lastRain)
+        {
+            _lastRain = day.Rain;
+            _pavement.SetShaderParameter("rain", _lastRain);
+        }
         int drops = (int)(day.Rain * Count);
         if (drops > 0 && !sheltered) FindRoofs(viewer with { Y = 0 });
         if (sheltered || drops == 0)
@@ -114,7 +132,7 @@ internal sealed class StreetWeather
             float z = Mathf.Wrap(seed.Z - viewer.Z, -9f, 9f);
             float d = x * x + z * z;
             if (d is < 1 or > 81) continue;
-            var p = viewer + new Vector3(x, Mathf.Wrap(seed.Y - _fall - viewer.Y, -.5f, 6.5f), z);
+            var p = viewer + new Vector3(x, Mathf.Wrap(seed.Y - _fall - viewer.Y, -1.6f, 5.4f), z);
             if (Covered(p)) continue;
             int row = shown++ * 12;
             _buffer[row + 3] = p.X;

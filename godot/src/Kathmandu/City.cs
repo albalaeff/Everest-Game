@@ -76,6 +76,7 @@ public partial class City : Node3D
         _hud.Game = this;
         _sound = new CitySound(this);
         _life.Horn = _sound.TrafficHorn;
+        Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
@@ -357,7 +358,8 @@ public partial class City : Node3D
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         bool inShop = _valley.VisitStores(_camera.Position, dt);
-        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step);
+        _sound.Update(Driving, Vehicle.Rpm, Vehicle.Speed, InTerminal || inShop, _step, Player,
+            _valley.Day.Rain, _feet.IsOnFloor(), _life.Contacts);
         _hud.QueueRedraw();
     }
 }

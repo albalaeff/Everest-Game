@@ -375,7 +375,10 @@ public partial class City
                     var hit = RoadGrade.Contact(space, PhysicsRayQueryParameters3D.Create(
                         point + Vector3.Up * 30, point - Vector3.Up * 30, 2));
                     if (hit.Count == 0) throw new InvalidOperationException($"Street gap at {point}");
-                    error = Math.Max(error, Math.Abs(hit["position"].AsVector3().Y - level));
+                    float separation = Math.Abs(hit["position"].AsVector3().Y - level);
+                    if (separation >= .002f && separation > error)
+                        GD.Print($"KTM support mismatch at {point} offset={offset} height={level:F5} hit={hit["position"].AsVector3()}");
+                    error = Math.Max(error, separation);
                     if (i > 0 && Math.Abs(offset) <= 2) steepest = Math.Max(steepest, Math.Abs(level - last));
                     last = level;
                     low = Math.Min(low, level);

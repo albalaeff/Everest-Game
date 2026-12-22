@@ -1,0 +1,109 @@
+name: Kathmandu ground review
+
+# Review only the isolated branch. The Windows scene PR job still covers gameplay.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/598-kathmandu-ground]
+    paths: ["godot/**", ".github/kathmandu/Ground.cs", ".github/workflows/kathmandu-ground.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kathmandu-ground-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  ground:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Connect the camera in the disposable build
+        run: |
+          $code = Get-Content -Raw src/Kathmandu/City.cs
+          $start = 'CallDeferred(nameof(CheckCity))'
+          if (!$code.Contains($start)) { throw 'Review hook changed' }
+          $code.Replace($start, 'CallDeferred(nameof(ReviewGround))') | Set-Content src/Kathmandu/City.cs
+          Copy-Item ../.github/kathmandu/Ground.cs src/Kathmandu/City.GroundReview.cs
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Capture the road surfaces and verify clean exit
+        timeout-minutes: 20
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\ground").FullName
+          $log = Join-Path $env:RUNNER_TEMP ground.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $lines = Get-Content $log
+          $lines -cmatch '^GROUND ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
+          if ($result -ne 0 -or $lines -cnotcontains 'GROUND COMPLETE') { throw "Incomplete review, exit $result" }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          if ($lines -match '^(SCRIPT )?ERROR:') { throw 'Engine or script error' }
+
+      - name: Check all ground views
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($name in 'basin terrace confluence dhobi courtyard patan boudha cover repair pothole-dry pothole-rain descent brick slab avenue-dry avenue-rain stone-dry stone-rain earth-dry earth-rain'.Split(' ')) {
+            $frame = [System.Drawing.Bitmap]::new("$env:RUNNER_TEMP\ground\$name.png")
+            try {
+              if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw "Unexpected size for $name" }
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y=0; $y -lt 540; $y+=17) {
+                for ($x=0; $x -lt 960; $x+=17) { [void]$colors.Add($frame.GetPixel($x,$y).ToArgb()) }
+              }
+              if ($colors.Count -lt 24) { throw "Blank view $name" }
+            } finally { $frame.Dispose() }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kathmandu-ground
+          path: |
+            ${{ runner.temp }}/ground/*.png
+            ${{ runner.temp }}/ground/samples.txt
+          retention-days: 7
+          if-no-files-found: warn

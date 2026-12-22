@@ -16,6 +16,7 @@ internal sealed partial class ValleyTerrain
         if (_lastCloud == cloud) return;
         _lastCloud = cloud;
         _water.SetShaderParameter("storm", cloud);
+        _ground.SetShaderParameter("storm", cloud);
     }
 
     private void Build(Node3D root)
@@ -150,7 +151,21 @@ internal sealed partial class ValleyTerrain
         arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        // Never bridge an opening in the street mesh. The fine triangles remain
+        // authoritative for physics regardless of the viewport's visual LOD.
+        using var lods = new Godot.Collections.Dictionary();
+        if (next == 6 * (n - 1) * (n - 1))
+        {
+            int previous = next;
+            foreach (float tolerance in new[] { .64f, 2.8f })
+            {
+                var coarse = ReduceTile(n, points, masks, uv, tolerance);
+                if (coarse.Length >= .9f * previous) continue;
+                lods[2 * tolerance] = coarse;
+                previous = coarse.Length;
+            }
+        }
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, lods);
         land.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         if (floor.Count == 0) return;
