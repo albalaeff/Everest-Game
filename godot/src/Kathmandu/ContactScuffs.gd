@@ -163,18 +163,21 @@ func _first_touch(body: RigidBody3D, state: PhysicsDirectBodyState3D, pose: Tran
 			peak = closing
 	if candidates.is_empty():
 		return
-	var local := pose.affine_inverse() * _centre(state, candidates, face)
+	var local := _centre(state, candidates, face, pose.affine_inverse(), group.size() > 1)
 	local = _bumper_point(local, pose, face, state, candidates)
 	var heavy := peak >= HEAVY_MPS
 	if _paint(body, skin, bumper, local, heavy):
 		marked.emit(other.collision_layer, local, peak, heavy)
 
-func _centre(state: PhysicsDirectBodyState3D, candidates: Array[int], face: Vector3) -> Vector3:
+func _centre(state: PhysicsDirectBodyState3D, candidates: Array[int], face: Vector3,
+		to_body: Transform3D, joined: bool) -> Vector3:
 	# StreetMesh batches several walls per body. Don't average perpendicular faces.
 	# On a broad side hit, prefer the lower box (shape 0) to the cabin glazing.
 	var shape := -1
 	var point := Vector3.ZERO
 	var count := 0
+	var low := Vector3.ZERO
+	var high := Vector3.ZERO
 	for i in candidates:
 		if state.get_contact_local_normal(i).dot(face) < 0.95:
 			continue
@@ -184,9 +187,16 @@ func _centre(state: PhysicsDirectBodyState3D, candidates: Array[int], face: Vect
 			point = Vector3.ZERO
 			count = 0
 		if index == shape:
-			point += state.get_contact_local_position(i)
+			var p := state.get_contact_local_position(i)
+			if joined:
+				# Internal tile edges add duplicate samples. Centre the continuous
+				# patch on its outer bounds in the car's own axes.
+				var local := to_body * p
+				low = local if count == 0 else low.min(local)
+				high = local if count == 0 else high.max(local)
+			point += p
 			count += 1
-	return point / count
+	return (low + high) * .5 if joined else to_body * (point / count)
 
 # A square hit can centre the scrape behind the plate or grille. Aim at
 # the exposed V4 bumper lip only if the same contact patch spans it.
