@@ -50,6 +50,7 @@ public partial class City
         }
         try
         {
+            if (OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1") { await CheckArchitecture(); return; }
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
             Verify(signs.GetWidth() == 4096 && signs.GetHeight() == 2048, "shop artwork imported");
