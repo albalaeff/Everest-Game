@@ -77,6 +77,19 @@ public partial class City
                 }
                 await Detail("pothole-"+phase, 0);
                 await Lane("avenue-"+phase, Gaushala, Maitidevi, 24, 4.85f, 4.7f);
+                if (phase == "rain")
+                {
+                    var rain = GetNode<MultiMeshInstance3D>("StreetRain").Multimesh;
+                    int close = 0;
+                    for (int i = 0; i < rain.VisibleInstanceCount; i++)
+                    {
+                        var drop = rain.GetInstanceTransform(i).Origin;
+                        float height = drop.Y - _valley.Grade.Height(drop);
+                        if (height is > 0 and < .75f) close++;
+                    }
+                    GD.Print($"GROUND rain within 75 cm of grade={close}");
+                    if (close == 0) throw new InvalidOperationException("Rain ends above the road");
+                }
                 await Lane("stone-"+phase, Ason, Durbar, 65, -2.7f, 4);
                 await Lane("earth-"+phase, P(-61,371), P(181,366), 25, -2.65f, 4.8f);
             }

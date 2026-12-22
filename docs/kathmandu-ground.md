@@ -120,3 +120,19 @@ The [ground review](../.github/workflows/kathmandu-ground.yml) injects a tempora
 | Performance | Compare same camera and settings in samples.txt, then profile continuous traversal on target hardware | Record draw calls and primitives separately from frame time. Check clipping, texture shifts, frame-time percentiles and memory after warm-up |
 
 Hosted Windows D3D12 software captures at 960 × 540 and fixed simulation steps are reproducible visual checks. They cannot establish hardware frame rate, subjective handling or audio quality. The game retains its existing procedural art direction and compressed geography. Photorealistic parity, survey-accurate individual alleys, full inner tributaries and field-recorded sound remain outside this verified pass.
+
+### Measured on the terrain branch
+
+The [3c439c8 gameplay run](https://github.com/albalaeff/Everest-Game/actions/runs/51086431815) completed 4,783 physical ticks in 79.56 s, with zero grade failures. The previous worst mismatch of 31.7 mm near the Thamel pagoda fell below the 2 mm limit after protecting the pad. These figures describe this simulation, without the companion architecture changes.
+
+| Check | Result |
+|---|---|
+| 60,895 street samples | −10.75 to +0.49 game metres, 8.92% maximum sampled grade, 1.22 mm worst support error |
+| 113 sampled repairs | 66 depressions and 46 covers met the physical thresholds. One sample did not meet either threshold |
+| Walk / bank | 8.04 m walked, 0.194 m gained. Maximum foot gap 3.99 mm walking and 4.29 mm crossing the bank |
+| Dry uphill / downhill | 8.85 / 9.37 m/s after approximately 9.1 m under power |
+| Same descent, same 9.366 m/s entry | 5.64 m dry stop and 6.14 m in monsoon |
+| Dirt crossing | Right front wheel came within 37 mm of target, 41 mm stroke, 128 active particles in shared pool |
+| Traffic / parked | 120 vehicles, at least 118 moving. All 24 inspected tyre contacts across nine parked vehicles were within 0.01 mm |
+
+Consult the latest PR checks for the combined revision and the subsequent rain-height check. The player and traffic physics tests exercise the Godot checkout. External simulator baselines are independent of these results.
