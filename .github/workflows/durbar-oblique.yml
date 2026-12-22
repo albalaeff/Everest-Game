@@ -1,0 +1,156 @@
+name: Durbar oblique motion review
+
+# One independent paired local staged plaza test; no third-party assets.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/durbar-oblique.yml"
+      - ".github/kathmandu/DurbarOblique.cs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: durbar-oblique-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  motion:
+    if: github.event.pull_request.head.ref == 'dot-ci/durbar-oblique-hosted-qa' && github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [stock, candidate]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage matched debug-only test in runner checkout
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP DurbarOblique.cs
+          $merge = git rev-parse HEAD
+          Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge"
+          # The integration checkout is a GitHub synthetic merge. Fetch the exact
+          # base for a scope check and for the matched stock fixture.
+          # GitHub's event base SHA can be the PR's opening base, not the
+          # actual integration parent after main has advanced.
+          $parents = @(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
+          $actualBase = $parents[0]
+          Write-Host "actual integration base=$actualBase"
+          git -C .. fetch --depth=1 origin $actualBase
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $allowed = @('.github/kathmandu/DurbarOblique.cs','.github/workflows/durbar-oblique.yml','godot/src/Kathmandu/Landmarks.cs','godot/src/Kathmandu/DurbarScreen.cs','godot/src/Kathmandu/DurbarScreen.cs.uid')
+          $changed = @(git -C .. diff --name-only $actualBase $merge)
+          Write-Host ("Integration paths: " + ($changed -join ", "))
+          if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
+          Copy-Item ../.github/kathmandu/DurbarOblique.cs $fixture
+          if ($env:VERSION -eq 'stock') {
+            # Checkout exact base only; no remote ref or production files change.
+            git -C .. checkout --detach $actualBase
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          Write-Host "QA source $(git rev-parse HEAD), fixture $((Get-FileHash $fixture -Algorithm SHA256).Hash)"
+          $src = 'src/Kathmandu/City.cs'
+          $old = 'if (_checking) CallDeferred(nameof(CheckCity));'
+          $content = [IO.File]::ReadAllText((Resolve-Path $src))
+          if ([regex]::Matches($content,[regex]::Escape($old)).Count -ne 1) { throw 'Expected single debug dispatch' }
+          $replacement = @'
+          #if DEBUG
+                  if (_checking && !string.IsNullOrEmpty(OS.GetEnvironment("EVEREST_KTM_DURBAR_OBLIQUE")))
+                      CallDeferred(nameof(CheckDurbarOblique));
+                  else if (_checking) CallDeferred(nameof(CheckCity));
+          #else
+                  if (_checking) CallDeferred(nameof(CheckCity));
+          #endif
+          '@
+          [IO.File]::WriteAllText((Resolve-Path $src),$content.Replace($old,$replacement))
+          Copy-Item $fixture src/Kathmandu/DurbarOblique.cs
+
+      - name: Import and compile exact test fixture
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Run exact local staged oblique walk and ordinary menu return
+        timeout-minutes: 25
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Cursor was not initially free' }
+          $env:EVEREST_KTM_CHECK=(New-Item -ItemType Directory "$env:RUNNER_TEMP\durbar-output").FullName
+          $env:EVEREST_KTM_DURBAR_OBLIQUE='1'
+          $env:EVEREST_KTM_MENU='1'
+          Remove-Item Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
+          $log=Join-Path $env:RUNNER_TEMP 'durbar-motion.log'
+          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $result=$LASTEXITCODE
+          if ($result -ne 0 -or [System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Test or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game process remains' }
+          $lines=Get-Content $log
+          if ($lines -match '^(SCRIPT )?ERROR:' -or $lines -match 'DURBAR OBLIQUE FAILED') { throw 'Fixture/engine recorded an error' }
+          if (!(Select-String -Quiet -Path $log -Pattern '^DURBAR OBLIQUE WALK COMPLETE$')) { throw 'Missing completed oblique walk' }
+          foreach ($name in @('durbarObliqueStill','durbarObliqueMoving','return')) {
+            $frame=[System.Drawing.Bitmap]::new((Join-Path $env:EVEREST_KTM_CHECK "$name.png"))
+            try {
+              if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw 'Unexpected frame size' }
+              $colors=[Collections.Generic.HashSet[int]]::new()
+              for ($y=0; $y -lt 540; $y+=19) {
+                for ($x=0; $x -lt 960; $x+=19) { [void]$colors.Add($frame.GetPixel($x,$y).ToArgb()) }
+              }
+              if ($colors.Count -lt 8) { throw 'Blank image' }
+            } finally { $frame.Dispose() }
+          }
+          "Local staged normal-input view, not full arrival or hardware performance." >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: durbar-oblique-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/durbar-output/durbarObliqueStill.png
+            ${{ runner.temp }}/durbar-output/durbarObliqueMoving.png
+            ${{ runner.temp }}/durbar-output/return.png
+          retention-days: 1
+          if-no-files-found: warn
