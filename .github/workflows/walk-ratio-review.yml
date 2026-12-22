@@ -66,10 +66,15 @@ jobs:
           $merge=git rev-parse HEAD
           $parents=@(git cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
           Write-Host "event base=$env:BASE_SHA PR head=$env:PR_HEAD integration=$merge parents=$parents"
-          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD -or $parents[0] -ne $env:BASE_SHA) { throw 'Unexpected merge parents' }
-          git fetch --depth=1 origin $env:BASE_SHA
+          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected merge parents' }
+          # A synchronize event can retain the base recorded when the PR opened.
+          # Check the real integration against reviewed main, never substitute event metadata.
+          $actualBase=$parents[0]
+          Write-Host "Actual integration base=$actualBase"
+          if ($actualBase -ne 'c20c52f503a3c295c809699a740fd6c447a0713f') { throw 'Integration differs from reviewed main' }
+          git fetch --depth=1 origin $actualBase
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $paths=@(git -C .. diff --name-only $env:BASE_SHA $merge)
+          $paths=@(git -C .. diff --name-only $actualBase $merge)
           if ($LASTEXITCODE -or $paths.Count -ne 1 -or $paths[0] -ne '.github/workflows/walk-ratio-review.yml') { throw 'Expected a workflow-only change' }
           $pin='d394c8c3b4a6f30c01a3cf73f10da8cdf50a36ab'
           git fetch --depth=1 origin refs/heads/dot-ci/walk-610-hosted-qa
@@ -90,7 +95,7 @@ jobs:
           }
           $fixture=Join-Path $env:RUNNER_TEMP Motion610.cs
           Copy-Item ../.github/kathmandu/Motion610.cs $fixture
-          Write-Host "Version=$env:VERSION base=$env:BASE_SHA observer=$pin City=$(git hash-object src/Kathmandu/City.cs)"
+          Write-Host "Version=$env:VERSION base=$actualBase observer=$pin City=$(git hash-object src/Kathmandu/City.cs)"
           $src='src/Kathmandu/City.cs'
           $old='if (_checking) CallDeferred(nameof(CheckCity));'
           $content=[IO.File]::ReadAllText((Resolve-Path $src).Path)
