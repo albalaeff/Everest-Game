@@ -409,6 +409,7 @@ func check():
     if hero_triangles < 80000 or hero_triangles > 150000:
         fail("Expedition triangle budget", car.position)
     check_mesh()
+    check_parked()
     check_roads()
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
@@ -422,3 +423,55 @@ func check():
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
+
+# The two level paving meshes sit 4 mm above the corresponding shared ground.
+func check_parked():
+    var row := current_scene.get_node_or_null("ParkedTransport")
+    var berths := {
+        "Bus": Vector2(627,163.5), "Tempo": Vector2(636,163), "Freight": Vector2(650,175),
+        "Moto": Vector2(648.7,163), "Scooter": Vector2(650.15,163.25), "Bicycle": Vector2(651.6,163.1),
+        "Moto2": Vector2(652.95,163.04), "Scooter2": Vector2(654.4,163.25), "Rickshaw": Vector2(-625,72)
+    }
+    if not row or row.get_child_count() != berths.size():
+        fail("Missing parked transport", AIRPORT)
+        return
+    var contacts := 0
+    var worst := 0.0
+    for label in berths:
+        var body := row.get_node_or_null(str(label)) as StaticBody3D
+        if not body or body.collision_layer != 8 or not body.has_node("Shell") or not body.has_node("Distance"):
+            fail("Missing parked rig " + str(label), AIRPORT)
+            continue
+        var here := body.global_position
+        if Vector2(here.x, here.z).distance_to(berths[label]) > 0.01 or body.has_node("Driver"):
+            fail("Incorrect parked pose", here)
+        var shell := body.get_node("Shell") as MeshInstance3D
+        var far := body.get_node("Distance") as MeshInstance3D
+        var box := shell.custom_aabb
+        if box.size.is_zero_approx() or shell.visibility_range_end <= 0 or far.visibility_range_begin != shell.visibility_range_end or far.visibility_range_end <= far.visibility_range_begin:
+            fail("Parked LOD seam", here)
+        var shape := BoxShape3D.new()
+        shape.size = box.size + Vector3(0.10, 0, 0.10)
+        var test := PhysicsShapeQueryParameters3D.new()
+        test.shape = shape
+        test.transform = body.global_transform.translated_local(box.get_center())
+        test.exclude = [body.get_rid()]
+        test.collision_mask = 1 | 4 | 8 | 16 | 32
+        if not space.intersect_shape(test, 1).is_empty():
+            fail("Occupied parked envelope", here)
+        if body.find_children("*", "CollisionShape3D", false, false).is_empty():
+            fail("Parked vehicle has no contact shape", here)
+        var wheels := body.find_children("Wheel*", "MeshInstance3D", false, false)
+        var expected := 4 if label in ["Freight", "Bus"] else (3 if label in ["Rickshaw", "Tempo"] else 2)
+        if wheels.size() != expected:
+            fail("Missing parked wheels", here)
+        for part in wheels:
+            var wheel := part as MeshInstance3D
+            var patch := wheel.global_position
+            patch.y += wheel.mesh.get_aabb().position.y
+            var gap := absf(patch.y - floor_at(patch) - 0.004)
+            worst = maxf(worst, gap)
+            contacts += 1
+            if gap > 0.001 or wheel.visibility_range_end != shell.visibility_range_end:
+                fail("Parked contact or visibility", patch)
+    print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)

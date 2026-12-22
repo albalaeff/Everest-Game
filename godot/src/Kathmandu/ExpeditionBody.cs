@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 namespace Everest.Kathmandu;
 
@@ -17,9 +18,10 @@ internal sealed class ExpeditionBody
     private readonly Panels _skin = new(), _windows = new();
     private readonly Model _trim = new(), _outside = new();
 
-    internal static MeshInstance3D Build(Node3D car) => new ExpeditionBody().Assemble(car);
+    internal static MeshInstance3D Build(Node3D car, Action<ShaderMaterial> register) =>
+        new ExpeditionBody().Assemble(car, register);
 
-    private MeshInstance3D Assemble(Node3D car)
+    private MeshInstance3D Assemble(Node3D car, Action<ShaderMaterial> register)
     {
         Sides();
         Ends();
@@ -32,7 +34,10 @@ internal sealed class ExpeditionBody
         var shell = Model.Part(car, _outside.Done(.43f), origin);
         shell.MaterialOverride = finish;
         var glass = Model.Part(shell, _windows.Finish(.16f, glass: true), Vector3.Zero);
-        glass.MaterialOverride = FleetFinish.Glass();
+        var panes = FleetFinish.Glass();
+        glass.MaterialOverride = panes;
+        register(finish);
+        register(panes);
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return shell;
     }

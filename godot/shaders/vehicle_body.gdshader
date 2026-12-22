@@ -12,6 +12,7 @@ uniform float headlights : hint_range(0.0, 1.0) = 0.0;
 instance uniform vec3 part_origin = vec3(0.0);
 instance uniform float wear = -1.0;
 instance uniform float damage_side = -1.0;
+instance uniform float dipped = 0.0;
 instance uniform float brake : hint_range(0.0, 1.0) = 0.0;
 // Signed lamp intensity. The traffic controller owns the phase and the maneuver.
 instance uniform float turn_signal : hint_range(-1.0, 1.0) = 0.0;
@@ -133,5 +134,5 @@ void fragment() {
     }
     EMISSION = vec3(2.4, 0.057, 0.018) * finish.w * brake
              + vec3(3.1, 0.74, 0.03) * max(0.0, running.z * turn_signal)
-             + (vec3(3.1, 2.45, 1.6) * running.x + vec3(0.38, 0.013, 0.008) * running.y) * headlights;
+             + (vec3(3.1, 2.45, 1.6) * running.x + vec3(0.38, 0.013, 0.008) * running.y) * max(dipped, headlights);
 }

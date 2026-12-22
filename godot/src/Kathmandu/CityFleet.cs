@@ -25,7 +25,30 @@ internal sealed class CityFleet
     private readonly ShaderMaterial _rubber = FleetFinish.Body(Colors.White, .23f, true);
     private readonly ShaderMaterial _glass = FleetFinish.Glass(linear: true);
 
-    private static Dictionary<string, Part> Load(string name)
+    private readonly List<ShaderMaterial> _surfaces = [];
+    private ExpeditionCar _driver = null!;
+    private int _rainStep;
+
+    internal CityFleet(Node3D root, RoadGrade grade)
+    {
+        foreach (var pattern in new[] { _kite, _ridge, _local, _rank })
+            _surfaces.AddRange(pattern.Paint);
+        _surfaces.Add(_rubber);
+        _surfaces.Add(_glass);
+        ParkedTransport.Build(root, grade, _surfaces.Add);
+    }
+
+    // Only the shared surfaces need updates. Keep the physics input continuous.
+    internal void Weather(float rain)
+    {
+        _driver.Rain = rain;
+        int step = Mathf.RoundToInt(rain * 64);
+        if (_rainStep == step) return;
+        _rainStep = step;
+        foreach (var surface in _surfaces) surface.SetShaderParameter("rain", step / 64f);
+    }
+
+    internal static Dictionary<string, Part> Load(string name)
     {
         var scene = GD.Load<PackedScene>($"res://vehicles/{name}.glb").Instantiate();
         var result = new Dictionary<string, Part>();
@@ -42,7 +65,8 @@ internal sealed class CityFleet
     {
         var wheel = _wheels["Hero"].Mesh;
         wheel.SurfaceSetMaterial(0, _rubber);
-        car.Build(wheel, grade);
+        _driver = car;
+        car.Build(wheel, grade, _surfaces.Add);
         var digits = Model.Part(car, _rank.Parts["Summit"].Mesh, Vector3.Down * .67f);
         digits.MaterialOverride = _rubber;
     }
@@ -72,7 +96,7 @@ internal sealed class FleetCar
     private readonly Mesh _roadWheel, _farWheel, _middle, _proxy;
     private int _lod = -1;
     private float _signal;
-    private bool _braking;
+    private bool _braking, _dipped;
 
     internal FleetCar(Node3D root, Dictionary<string, CityFleet.Part> parts, ShaderMaterial paint,
         ShaderMaterial glass, ShaderMaterial rubber, Mesh roadWheel, Mesh farWheel,
@@ -113,13 +137,19 @@ internal sealed class FleetCar
         Detail(0);
     }
 
-    internal void Update(float metresSquared, bool braking, float signal)
+    internal void Update(float metresSquared, bool braking, float signal, bool dipped)
     {
         // Hysteresis keeps a camera near the threshold from swapping every frame.
         int near = _lod == 0 ? 43 : 37;
         int far = _lod == 2 ? 110 : 122;
         int level = metresSquared < near * near ? 0 : metresSquared < far * far ? 1 : 2;
         if (level != _lod) Detail(level);
+        if (_dipped != dipped)
+        {
+            _dipped = dipped;
+            Shell.SetInstanceShaderParameter("dipped", dipped ? 1f : 0f);
+            _distance.SetInstanceShaderParameter("dipped", dipped ? 1f : 0f);
+        }
         if (_braking == braking && _signal == signal) return;
         _braking = braking;
         _signal = signal;

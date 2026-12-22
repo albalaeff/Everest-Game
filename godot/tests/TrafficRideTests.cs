@@ -94,4 +94,44 @@ public class TrafficRideTests
         Assert.Equal(0f, ride.Pitch, 5);
         Assert.Equal(0f, ride.Roll, 5);
     }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(14)]
+    [InlineData(22)]
+    public void LiveRainIncreasesStoppingDistanceWithoutRequestingADrift(float speed)
+    {
+        var day = new CityDay();
+        float dry = ExpeditionHandling.PavedGrip(day.Rain);
+        day.Advance(75);
+        float damp = ExpeditionHandling.PavedGrip(day.Rain);
+        day.Advance(25);
+        float wet = ExpeditionHandling.PavedGrip(day.Rain);
+        Assert.Equal(.94f, dry);
+        Assert.Equal(.85f, damp, 4);
+        Assert.Equal(.76f, wet, 4);
+        Assert.Equal(wet, ExpeditionHandling.RearGrip(wet, speed, .2f));
+        Assert.True(wet > ExpeditionHandling.OffRoadGrip);
+        Assert.True(Stop(dry) < Stop(damp));
+        Assert.True(Stop(damp) < Stop(wet));
+        day.Advance(125);
+        Assert.Equal(dry, ExpeditionHandling.PavedGrip(day.Rain));
+
+        // Compare equal-speed straight stops on level ground with constant corner loads.
+        double Stop(float grip)
+        {
+            const float load = 1830f * 9.81f / 4;
+            double v = speed, distance = 0;
+            float rear = ExpeditionHandling.ServiceBrake(true, load, grip, 0);
+            for (int i = 0; i < 600 && v > .6; i++)
+            {
+                double force = Tyre.Forces(load, v, 0, 0, 1, grip).Along
+                    + Tyre.Forces(load, v, 0, 0, rear, grip).Along;
+                distance += v / 60;
+                v += force * 2 / (1830 * 60);
+            }
+            Assert.True(v <= .6);
+            return distance;
+        }
+    }
 }

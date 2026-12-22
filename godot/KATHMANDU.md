@@ -42,6 +42,12 @@ The road graph covers 63 links and about 12.1 km in game space. The seven destin
 
 The 649 people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
 
+### Vehicles around arrivals
+
+Look south from pickup for the local bus, electric tempo and row of bikes. A painted freight truck stands farther back on the apron. Look for a cycle rickshaw on the southwest side of Durbar Square. These vehicles are parked. The compact, sedan, utility car and microbus use the street circuits.
+
+Press **L** in the gold 4×4 to toggle the dipped headlights. They turn off when you get out. Rain changes grip on paved roads, so leave a longer braking distance. Watch for stop lamps and turn signals on through traffic.
+
 ## Following the terrain
 
 Head west from pickup to descend from the airport terrace. Turn right at the gate and follow the road across the Bagmati. The next climb leads towards Gaushala. For a gentler rise in the old city, go west from Ratna towards Ason and turn north into Thamel. Expect level ground at the shops and paved squares.
