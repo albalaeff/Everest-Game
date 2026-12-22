@@ -53,7 +53,7 @@ internal sealed partial class DurbarShrine
         private readonly List<Color> _paint = [];
         private readonly List<int> _indices = [];
 
-        public void Place(Node3D root, Vector3 centre, ShaderMaterial material, string name, float range, float scale = 1)
+        public void Place(Node3D root, Vector3 centre, ShaderMaterial material, string name, float range, float scale = 1, int copies = 4)
         {
             using var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
@@ -64,8 +64,8 @@ internal sealed partial class DurbarShrine
             arrays[(int)Mesh.ArrayType.Index] = _indices.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = 4 };
-            for (int i = 0; i < 4; i++)
+            var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = copies };
+            for (int i = 0; i < copies; i++)
                 batch.SetInstanceTransform(i, new(new Basis(Vector3.Up, i * Mathf.Pi / 2), Vector3.Zero));
             root.AddChild(new MultiMeshInstance3D
             {

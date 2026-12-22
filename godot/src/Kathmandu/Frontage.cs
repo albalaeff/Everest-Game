@@ -142,7 +142,26 @@ internal sealed partial class Valley
                 Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
                 for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
                 Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
-                if (stock == 0 || stock == 1 && old)
+                bool textile = slot is 3 or 9 or 10 or 14 or 18 or 24 || !busy && stock == 0;
+                if (slot == 20)
+                {
+                    // Produce crates and baskets, set back within the display plinth.
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        float y = .4f + .47f*i;
+                        Trim(w*.25f,y-.09f,.38f,w*.41f,.09f,.52f,Wood);
+                        Trim(w*.25f,y,.61f,w*.41f,.16f,.046f,new("b58651"));
+                        for (int j = 0; j < 5; ++j)
+                        {
+                            float x = w*(.09f+.08f*j);
+                            _m.Drum(at(x,y+.045f,.385f),.39f,.18f,new("966037"),2);
+                            for (int n = -1; n <= 1; ++n)
+                                _m.Ball(at(x+n*.109f,y+.154f-.037f*Math.Abs(n),.42f),
+                                    new(.163f,.157f,.166f),new Color(i==0 ? "819945" : i==1 ? "d39e29" : "c74028"),3);
+                        }
+                    }
+                }
+                else if (textile)
                 {
                     for (int i = 0; i < 9; i++)
                     {
@@ -158,11 +177,24 @@ internal sealed partial class Valley
                     {
                         Trim(.25f * w, .36f + i * .55f, .38f, w * .41f, .08f, .52f, Wood);
                         for (int j = 0; j < 5; j++)
-                            Trim(w * (.09f + j * .08f), .58f + i * .55f, .36f, w * .072f, .25f + _detail.NextSingle() * .15f, .33f,
-                                _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                        {
+                            float x = w*(.09f+.08f*j), y = .4f + i*.55f;
+                            float size = .25f + _detail.NextSingle()*.15f;
+                            var hue = _cloth[_detail.Next(_cloth.Length)];
+                            if (slot is 0 or 1 or 4 or 6 or 8 or 12 or 13 or 21 or 22 or 26)
+                            {
+                                _m.Drum(at(x,y+size*.5f,.39f),.26f,size,slot == 0 ? Red : hue,3);
+                                _m.Drum(at(x,y+size,.39f),.29f,.037f,slot == 0 ? Wood : White,3);
+                            }
+                            else
+                            {
+                                Trim(x,y+size*.5f,.36f,w*.066f,size,.33f,slot == 15 ? White : hue,detail:3);
+                                Trim(x,y+size*.62f,.533f,w*.057f,.045f,.018f,slot == 15 ? hue : White,detail:3);
+                            }
+                        }
                     }
                 }
-                if (old)
+                if (old && textile)
                 {
                     Trim(-w * .33f, .49f, .49f, 1.36f, .51f, .64f, Wood);
                     for (int j = 0; j < 6; j++)

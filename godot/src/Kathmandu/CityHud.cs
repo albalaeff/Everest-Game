@@ -13,7 +13,7 @@ public partial class CityHud : Node2D
     private readonly Color _dark = new("0e1b23ed"), _orange = new("ffae51"), _ice = new("b5d8e6"), _white = new("f5f4ec");
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
-    private const float Row = 45;
+    private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
     public int Count => Game.Panel switch { Page.Pause => 3, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
     private void Text(string text, float x, float y, int size, Color color, bool title = false) =>
@@ -92,7 +92,11 @@ public partial class CityHud : Node2D
             if (!In(p)) continue;
             bool selected = i == (large ? Game.Selection : Game.Target);
             DrawCircle(p, selected ? 8 : 5, selected ? _orange : _ice);
-            if (large) Text((i + 1).ToString(), p.X + 8, p.Y - 6, 16, _white);
+            if (large)
+            {
+                float offset = Places[i].Name.StartsWith("Dharahara") ? 18 : -6;
+                Text((i + 1).ToString(), p.X + 7, p.Y + offset, 15, selected ? _orange : _white);
+            }
         }
         if (!Game.Driving && In(At(Game.Vehicle.Position)))
         {
@@ -177,7 +181,8 @@ public partial class CityHud : Node2D
             if (map)
             {
                 Chart(true);
-                Text("Select a destination to set your route.", 60, 190, 17, _ice);
+                _rowY = 192;
+                Text("Select a destination to set your route.", 60, 176, 16, _ice);
                 lines = Places.Select((p, i) => $"{i + 1}     {p.Name}").ToArray();
             }
             else if (Game.Panel == Page.Passport)
@@ -216,7 +221,7 @@ public partial class CityHud : Node2D
             {
                 float y = _rowY + i * Row;
                 if (i == Game.Selection) { Rect(56, y, 443, Row - 2, new("30404a")); Rect(56, y, 3, Row - 2, _orange); }
-                Text(lines[i], 72, y + 29, 20, i == Game.Selection ? _orange : _white, true);
+                Text(lines[i], 72, y + (map ? 17 : 29), map ? 17 : 20, i == Game.Selection ? _orange : _white, true);
             }
             Text("↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
         }

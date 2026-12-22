@@ -12,8 +12,8 @@ internal sealed partial class DurbarShrine
     {
         var art = new DurbarShrine();
         foreach (int side in new[] { -1, 1 }) art.Lion(new Vector3(side * 1.94f, 1.32f, 6.43f));
-        art._body.Place(root, p, material, "PlinthGuardians", 104, scale);
-        art._trim.Place(root, p, material, "LionDetails", 39, scale);
+        art._body.Place(root, p, material, "PlinthGuardians", 104, scale, copies: 1);
+        art._trim.Place(root, p, material, "LionDetails", 39, scale, copies: 1);
     }
 
     private void Lion(Vector3 foot)

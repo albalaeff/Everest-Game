@@ -58,7 +58,7 @@ internal sealed partial class HouseKit
         if (stair)
         {
             Box(stairX,h+1.23f,stairZ,core,2.4f,2.44f,_wall,0,Finish.Stucco);
-            Box(stairX,h+2.49f,stairZ,core+.29f,.19f,2.69f,_cement,1);
+            Box(stairX,h+2.49f,stairZ,core+.29f,.19f,2.69f,_cement,0);
             Box(stairX,h+1.14f,stairZ+1.24f,.94f,2.12f,.064f,_frame,1);
         }
         if (plan.Top == Roof.Tank || plan.Top == Roof.Solar || plan.Top == Roof.Garden)
@@ -105,7 +105,7 @@ internal sealed partial class HouseKit
                 for (int j = -1; j <= 1; j += 2)
                 {
                     float d = 2.25f-j*.16f;
-                    Box(x0+i*(w*.5f-.14f),h+d*.5f,mid+j*1.37f,.081f,d,.081f,_iron,1);
+                    Box(x0+i*(w*.5f-.14f),h+d*.5f,mid+j*1.37f,.081f,d,.081f,_iron,0);
                 }
             var tint = new Color(plan.Detail%3 == 0 ? "994737" : "457787");
             mesh.Pitch(At(x0,h+2.25f,mid),new(w,.113f,3.21f),_axes*new Basis(Vector3.Right,.116f),tint,Finish.Shutter);

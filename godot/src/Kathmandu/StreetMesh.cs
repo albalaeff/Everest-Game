@@ -35,6 +35,7 @@ internal sealed class StreetMesh
         var noise = Image.CreateFromData(128, 128, false, Image.Format.Rgb8, pixels);
         noise.GenerateMipmaps();
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
+        _surface.SetShaderParameter("facade_range", (float)range);
         _surface.SetShaderParameter("grain", ImageTexture.CreateFromImage(noise));
         _surface.SetShaderParameter("signs", GD.Load<Texture2D>("res://textures/kt_signs.svg"));
         _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
@@ -60,6 +61,16 @@ internal sealed class StreetMesh
         var basis = new Basis(Vector3.Up, yaw);
         Add(_box, p, size, color, basis, kind, range);
         if (solid) Wall(p, size, yaw);
+    }
+
+    // Encode bay count and course in centimetres for the facade impostor.
+    // The west/east ends use the local mesh axes, even on a diagonal parcel.
+    internal void Shell(Vector3 centre, Vector3 size, Color tint, float yaw, Finish finish,
+        float course, int bays, bool street)
+    {
+        int profile = (street ? 10000 : 0) + bays * 1000 + Mathf.RoundToInt(course * 100);
+        Add(_box, centre, size, tint, new Basis(Vector3.Up, yaw), finish, 0, -profile);
+        Wall(centre, size, yaw);
     }
 
     internal void Trim(Vector3 centre, Vector3 size, float yaw, Color tint, int strip, int range = 2) =>

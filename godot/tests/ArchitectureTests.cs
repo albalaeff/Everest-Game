@@ -28,16 +28,17 @@ public class ArchitectureTests
     {
         foreach (District district in Enum.GetValues<District>())
         {
-            var forms = new HashSet<(int, int, Roof, Facade, int, int)>();
+            var forms = new HashSet<(Facade, int, int, Roof, int, float, float)>();
             for (int i = 0; i < 100; ++i)
             {
-                var a = CityArchitecture.Plan(district, i * 7 - 350, 110, 7.5f);
-                Assert.Equal(a, CityArchitecture.Plan(district, i * 7 - 350, 110, 7.5f));
+                float width = 5.2f + i % 12 * .7f;
+                var a = CityArchitecture.Plan(district, i * 7 - 350, 110, width);
+                Assert.Equal(a, CityArchitecture.Plan(district, i * 7 - 350, 110, width));
                 Assert.InRange(a.Storeys, 2, 7);
                 Assert.InRange(a.Bays, 2, 5);
                 Assert.InRange(a.Recess, 0, 1.8f);
                 if (a.Style == Facade.Lattice) Assert.Equal(Roof.Tile, a.Top);
-                forms.Add((a.Storeys, a.Bays, a.Top, a.Style, a.Rail, (int)(a.Recess * 10)));
+                forms.Add(a.Shape);
             }
             Assert.True(forms.Count >= 30, $"{district} has {forms.Count} forms");
         }

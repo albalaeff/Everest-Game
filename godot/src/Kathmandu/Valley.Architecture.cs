@@ -17,7 +17,7 @@ internal sealed partial class Valley
         int count = _built.Count;
         if (count < 100) return false;
         var sample = Enumerable.Range(0,100).Select(i => _built[i*count/100]).ToArray();
-        int forms = sample.Select(a => (a.Style,a.Storeys,a.Bays,a.Top,a.Rail,a.Recess)).Distinct().Count();
+        int forms = sample.Select(a => a.Shape).Distinct().Count();
         int districts = _built.Select(a => a.Area).Distinct().Count();
         GD.Print($"KTM ARCH built={count} districts={districts} forms={forms}/100 roofs={sample.Select(a => a.Top).Distinct().Count()}");
         foreach (var group in _built.GroupBy(a => a.Area))
@@ -45,6 +45,62 @@ internal sealed partial class Valley
         var kit = new HouseKit(_m,plan,p+front*(depth*.5f),w,depth,yaw);
         kit.Build(false,false);
         _m.Sill = 0;
+    }
+
+    // Short, street-aligned runs behind the old shop houses. Leave continuous
+    // service alleys. This pass cannot advance the plot or trade random streams.
+    private void RearRows()
+    {
+        int streetLots = _plots.Count;
+        void Row(Vector3 p, Vector3 front, District area)
+        {
+            if (Reserved(p) || Civic.Reserved(p) || SacredReserve(p) ||
+                p.DistanceTo(CityRelief.Court) < 33 || Roads.Any(r => r.Distance(p) < r.Width*.5f + 15) ||
+                _trees.Any(t => (t with { Y=0 }).DistanceSquaredTo(p) < 100)) return;
+            for (int j = 0; j < _plots.Count; ++j)
+                if (p.DistanceSquaredTo(_plots[j]) < (j < streetLots ? 15*15 : 10*10)) return;
+            const float depth = 6.4f;
+            float w = 6.4f + .3f * (Math.Abs((int)p.X + (int)p.Z) % 4);
+            var plan = CityArchitecture.Plan(area, (int)p.X, (int)p.Z, w);
+            float yaw = Mathf.Atan2(front.X, front.Z);
+            var side = front.Cross(Vector3.Up);
+            float high = Grade.Height(p), low = high;
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    float y = Grade.Height(p + (side*x*w + front*z*depth)*.5f);
+                    high = Math.Max(high,y);
+                    low = Math.Min(low,y);
+                }
+            if (high-low > 1.15f) return;
+            _plots.Add(p);
+            p.Y = _m.Sill = high;
+            _m.Box(p-Y(.75f),new(w,1.5f,depth),Red,yaw,Finish.Brick,0,true);
+            new HouseKit(_m,plan,p+front*(depth*.5f),w,depth,yaw).Build(false,false);
+            _m.Sill = 0;
+        }
+        // Keep the northeast approach to Krishna Mandir open.
+        for (int i = -2; i <= 2; ++i)
+        {
+            Row(Krishna + P(i*10.4f,26),Vector3.Forward,District.Patan);
+            Row(Krishna + P(-26,i*10.4f),Vector3.Right,District.Patan);
+            Row(Krishna + P(26,i*10.4f),Vector3.Left,District.Patan);
+        }
+        foreach (var road in Roads)
+        {
+            if (road.A.X > -380 || road.B.X > -380) continue;
+            foreach (int dir in new[] {-1,1})
+            {
+                var front = road.Dir.Cross(Vector3.Up) * dir;
+                for (float i = 12; i < road.Length-10; i += 10.4f)
+                {
+                    var p = road.A + road.Dir*i - front*(road.Width*.5f+22);
+                    var district = CityArchitecture.At(p.X,p.Z);
+                    if (district is District.Asan or District.Indra or District.Thamel or District.Basantapur)
+                        Row(p,front,district);
+                }
+            }
+        }
     }
 
     private void BoudhaRing()

@@ -19,7 +19,7 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
     private readonly float _height = 3.18f + (plan.Storeys - 1) * plan.Course;
     private readonly Color _cement = new("aaa399"), _iron = new("3e4343");
     internal float Height => _height;
-    internal bool Balcony => !_wood && !_glass && plan.Style != Facade.Arcade && plan.Rail != 0;
+    internal bool Balcony => plan.Balcony;
     internal Vector3 At(float x, float y, float z) => origin + _axes * new Vector3(x, y, z);
     private void Box(float x, float y, float z, float w, float h, float d, Color c, int lod = 2,
         Finish f = Finish.Paint, bool solid = false) => mesh.Box(At(x, y, z), new(w, h, d), c, yaw, f, lod, solid);
@@ -36,7 +36,7 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
         {
             var centre = At(0, (bottom + top) * .5f, -(depth + cut) * .5f);
             var extent = new Vector3(width, top - bottom, depth - cut);
-            mesh.Box(centre, extent, _wall, yaw, finish, 0, true);
+            mesh.Shell(centre, extent, _wall, yaw, finish, plan.Course, plan.Bays, street);
             mesh.Occlude(centre, extent, yaw);
         }
         if (setback == 0) Volume(start, _height, 0);

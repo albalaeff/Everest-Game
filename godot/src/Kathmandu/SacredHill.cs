@@ -68,6 +68,14 @@ internal sealed partial class Valley
             Vector3 Rail(float x, float y) => Hill + new Vector3(x, Rise(x) + y, side * 2.71f);
             for (int i = landing; i <= end; i += 2)
                 _m.Box(Rail(i, .46f), new(.15f, 1.06f, .15f), new("895941"), solid: true);
+            var a = Rail(landing, .49f);
+            var b = Rail(end, .49f);
+            body.AddChild(new CollisionShape3D
+            {
+                Position = (a + b) * .5f,
+                Rotation = Vector3.Back * Mathf.Atan2(b.Y - a.Y, b.X - a.X),
+                Shape = new BoxShape3D { Size = new(a.DistanceTo(b), 1.03f, .13f) }
+            });
             _m.Beam(Rail(landing, 1), Rail(end, 1), .092f, Wood, 1);
             _m.Beam(Rail(landing, .55f), Rail(end, .55f), .076f, Wood, 1);
         }

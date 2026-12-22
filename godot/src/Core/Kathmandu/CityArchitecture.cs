@@ -14,6 +14,12 @@ internal enum Roof { Tile, Tank, Solar, Garden, Extension, Sheet, Dish, Terrace 
 internal readonly record struct CityArchitecture(District Area, Facade Style, Roof Top, int Storeys,
     int Bays, int Rail, float Recess, float Course, string Wall, string Frame, int Detail)
 {
+    internal bool Balcony => Style is not (Facade.Lattice or Facade.Curtain or Facade.Arcade) && Rail != 0;
+
+    // Ignore variations the selected assembly never draws, including unused rail choices.
+    internal (Facade, int, int, Roof, int, float, float) Shape =>
+        (Style, Storeys, Bays, Top, Balcony ? Rail : 0, Recess, Course);
+
     internal static District At(float x, float z)
     {
         bool Near(float u, float v, float r) => (x - u) * (x - u) + (z - v) * (z - v) < r * r;

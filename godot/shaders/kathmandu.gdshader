@@ -10,6 +10,8 @@ uniform sampler2D joinery : source_color, repeat_enable, filter_linear_mipmap_an
 uniform float dusk = 0.0;
 uniform float outage = 0.0;
 uniform float rainfall = 0.0;
+uniform float facade_range = 165.0;
+varying flat vec3 shell;
 varying flat vec2 fitting;
 varying vec3 world;
 varying vec2 wall;
@@ -25,6 +27,16 @@ void vertex() {
     kind = round(COLOR.a * 15.0);
     vec2 origin = MODEL_MATRIX[3].xz;
     fitting = vec2(INSTANCE_CUSTOM.g, fract(dot(floor(origin / 55.), vec2(.37,.73))));
+    // Only the permanent occupied shells carry a negative profile.
+    shell = vec3(0.);
+    if (INSTANCE_CUSTOM.g < 0. && up < .55 && (kind == 1. || kind == 9.)) {
+        float code = -INSTANCE_CUSTOM.g;
+        float count = floor(mod(code, 10000.) / 1000.);
+        float front = NORMAL.z > .9 ? 1. : 0.;
+        if (n.x > .9) count = code > 10000. ? 2. : 3.;
+        shell = vec3(mod(code, 1000.) / 100., count, front);
+        UV.x = .5 + (n.x > .9 ? VERTEX.z : VERTEX.x);
+    }
     if (kind == 14.) {
         fitting.x = fract(dot(floor(vec3(origin, MODEL_MATRIX[3].y) * .75), vec3(.325,.731,.441)));
         UV = VERTEX.xy + .5;
@@ -34,7 +46,10 @@ void vertex() {
             float count = fitting.x == 0. ? max(1., round(length(MODEL_MATRIX[0].xyz) / .95)) :
                 (fitting.x == 2. ? max(1., round(length(MODEL_MATRIX[0].xyz) / .84)) : 1.);
             UV = vec2((VERTEX.x + .5) * count * .25, (fitting.x + .03 + (.5 - VERTEX.y) * .94) * .25);
-        } else kind = 0.;
+        } else {
+            kind = 0.;
+            COLOR.rgb = fitting.x == 3. ? vec3(.55) : vec3(.15,.061,.031);
+        }
     }
     if (kind == 13.) {
         if (n.z > .9) UV = lettering_uv(VERTEX, NORMAL, INSTANCE_CUSTOM.g);
@@ -136,7 +151,7 @@ void fragment() {
     } else if (kind == 8.0) {
         EMISSION = paint * (1.35 * power + .04);
     } else if (kind == 9.0) {
-        paint *= texture(plaster,uv/3.95).rgb*2.7;
+        paint *= mix(vec3(.86), texture(plaster,uv/3.95,.7).rgb*2.7, .52);
         relief = paint.g * .006;
         wear *= 0.64+0.36*smoothstep(.03,.25,fract(wall.y/3.1));
     } else if (kind == 10.0) {
@@ -149,7 +164,7 @@ void fragment() {
         // rain streaks under coping and fine fissures stay on the wall surface.
         float streak = texture(grain, uv * vec2(.073,.004)).r;
         float damp = 1. - smoothstep(.14,1.1 + .83*patina,wall.y);
-        float peel = smoothstep(.68,.76,.47*patina + .28*cloud + .25*grit + damp*.14);
+        float peel = smoothstep(.71,.81,.47*patina + .28*cloud + .25*grit + damp*.14);
         float hair = abs(sin(uv.x*2.7 + sin(uv.y*3.)*.28 + patina*.72 + grit*.10));
         float crack = (1.-smoothstep(.004,.027+fwidth(uv.x),hair)) * smoothstep(.63,.8,cloud)
             * (1.-smoothstep(8.,23.,length(VERTEX)));
@@ -157,6 +172,21 @@ void fragment() {
         paint = mix(paint,vec3(.074,.10,.043),damp * smoothstep(.39,.75,patina)*.77);
         wear *= (1.-.36*crack) * (1.-.21*smoothstep(.72,.93,streak) * cloud);
         rough = .87 - .19*rainfall;
+    }
+    // Window impostors on rear and flank walls. The front layer fades in on
+    // the same solid shell as detailed window instances leave the range.
+    if (shell.x > 0. && wall.y >= 3.18) {
+        vec2 cell = vec2(UV.x * shell.y, (wall.y-3.18) / shell.x);
+        vec2 pane = abs(fract(cell)-.5);
+        float mask = shell.z > .5 ? smoothstep(facade_range*.78,facade_range*1.04,length(VERTEX)) : 1.;
+        float aa = clamp(length(fwidth(cell))*.38,.004,.18);
+        float edge = max(pane.x,pane.y);
+        float sill = 1.-smoothstep(.306-aa,.306+aa,edge);
+        float cut = smoothstep(.024-aa,.024+aa,pane.x) * (1.-smoothstep(.26-aa,.26+aa,edge));
+        float room = hash(floor(cell) + floor(fitting.y * 59.));
+        vec3 recess = mix(vec3(.073,.057,.044), vec3(.034,.061,.084) * (.66+room),cut);
+        paint = mix(paint,recess,mask*sill);
+        EMISSION += vec3(.49,.26,.092) * power * mask * cut * step(.67,room);
     }
     vec3 dp1 = dFdx(VERTEX);
     vec3 dp2 = dFdy(VERTEX);

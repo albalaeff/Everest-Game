@@ -70,6 +70,7 @@ internal sealed partial class Valley
             _plots.Add(p);
             Infill(p, district);
         }
+        RearRows();
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
         _m.Level(0);
@@ -130,6 +131,9 @@ internal sealed partial class Valley
             {
                 var pole = road.A + i * d + across * (edge + 1.67f);
                 if (Reserved(pole) || Roads.Any(r => r != road && r.Distance(pole) < r.Width / 2 + 1)) { last = null; continue; }
+                // Slide the service run along the kerb, clear of the two villa gates.
+                if (pole.DistanceTo(P(-282,-316)) < 6 || pole.DistanceTo(P(-35,-338)) < 6)
+                    pole += d * 6.5f;
                 pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
                 _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), new("807c70"), solid: true);
