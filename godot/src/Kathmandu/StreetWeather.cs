@@ -8,9 +8,7 @@ namespace Everest.Kathmandu;
 /// <summary>Street-level effects only. The city clock owns every change of conditions.</summary>
 internal sealed class StreetWeather
 {
-    private readonly List<(OmniLight3D Lamp, float Energy)> _shops = [];
     private float _fall;
-    private bool _outage;
 
     private readonly record struct Roof(Vector3 Center, Basis Local, Vector3 Half);
     private readonly List<Roof> _roofs = [], _nearby = new(64);
@@ -32,10 +30,6 @@ internal sealed class StreetWeather
     {
         foreach (var child in root.GetChildren())
         {
-            if (child is OmniLight3D lamp)
-                foreach (var shop in Streets.Shops)
-                    if ((lamp.Position with { Y = 0 }).DistanceSquaredTo(shop.Inside) < 16)
-                        _shops.Add((lamp, lamp.LightEnergy));
             if (child is StaticBody3D { CollisionLayer: 1 } block)
                 foreach (var part in block.GetChildren())
                     if (part is CollisionShape3D { Shape: BoxShape3D box } wall
@@ -71,11 +65,7 @@ internal sealed class StreetWeather
 
     internal void Step(float dt, Vector3 viewer, CityDay day, bool sheltered = false)
     {
-        if (_outage != day.Outage)
-        {
-            _outage = day.Outage;
-            foreach (var (lamp, energy) in _shops) lamp.LightEnergy = energy * (_outage ? .34f : 1f);
-        }
+        // ShopRoom drives its own light and fan from the shared Valley.Day.
         int drops = (int)(day.Rain * Count);
         if (drops > 0 && !sheltered) FindRoofs(viewer with { Y = 0 });
         if (sheltered || drops == 0)

@@ -16,7 +16,7 @@ internal sealed partial class Valley
     private readonly Color[] _cloth = [new("ab3020"),new("b7661f"),new("27425d"),new("55a097"),new("742f50"),
         new("a08c66"),new("ece1c3"),new("9d2844"),new("344d47"),new("c38b18")];
 
-    private void Frontage(Vector3 p, float w, float depth, float h, float angle, bool old, Color banner, string title,
+    private bool Frontage(Vector3 p, float w, float depth, float h, float angle, bool old, Color banner, string title,
         Func<float, float, float, Vector3> at)
     {
         void Trim(float x, float y, float z, float width, float height, float d, Color c, Finish finish = Finish.Paint, int detail = 2)
@@ -26,12 +26,15 @@ internal sealed partial class Valley
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
+        string storeName = "";
+        bool store = open && old && OpenStore(p, w, depth, angle, at, out storeName);
+        if (store) title = storeName;
         Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
         bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
         if (!market)
         {
-            Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
-            Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
+            if (!store) Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
+            if (!store) Trim(0, 1.28f, .14f, .17f, 2.55f, .21f, Wood);
             Trim(0, 2.9f, .27f, w - .14f, .73f, .25f, banner, detail: 1);
             Trim(0, 2.55f, .38f, w - .15f, .045f, .06f, light);
             Trim(0, 3.23f, .38f, w - .15f, .045f, .06f, light);
@@ -49,39 +52,49 @@ internal sealed partial class Valley
                 _m.Beam(at(x, 2.54f, .05f), at(x, 2.54f - drop, 1.16f), w / n, shade, 2, .055f);
                 Trim(x, 2.46f - drop, 1.145f, w / n, .17f, .065f, shade);
             }
-            // Continue a raised display plinth down to the sloping footway.
-            float end = w / 2 - .14f;
-            float lowest = Math.Min(Grade.Height(at(-end, 0, .71f)), Grade.Height(at(end, 0, .71f)));
-            float skirt = Math.Max(0, p.Y - Math.Min(lowest, Grade.Height(at(0, 0, .71f))) + .1f);
-            Trim(0, .15f - skirt / 2, .38f, w - .28f, .21f + skirt, .66f, new("968577"), Finish.Stone);
-            Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
-            for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
-            Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
-            if (stock == 0 || stock == 1 && old)
+            // Sample the original display colours in the same order even in a real room.
+            if (store)
             {
-                for (int i = 0; i < 9; i++)
-                {
-                    float x = w * (.056f + .045f * i);
-                    float length = 1.28f + _detail.NextSingle() * .45f;
-                    Trim(x, 2.14f - length / 2, .345f + .05f * (i % 2), w * .047f, length, .117f,
-                        _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
-                }
+                int samples = stock <= 1 ? 9 : 15;
+                for (int i = 0; i < samples; i++) { _detail.NextSingle(); _detail.Next(_cloth.Length); }
+                for (int j = 0; j < 6; j++) _detail.Next(_cloth.Length);
             }
             else
             {
-                for (int i = 0; i < 3; i++)
+                // Continue a raised display plinth down to the sloping footway.
+                float end = w / 2 - .14f;
+                float lowest = Math.Min(Grade.Height(at(-end, 0, .71f)), Grade.Height(at(end, 0, .71f)));
+                float skirt = Math.Max(0, p.Y - Math.Min(lowest, Grade.Height(at(0, 0, .71f))) + .1f);
+                Trim(0, .15f - skirt / 2, .38f, w - .28f, .21f + skirt, .66f, new("968577"), Finish.Stone);
+                Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
+                for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
+                Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
+                if (stock == 0 || stock == 1 && old)
                 {
-                    Trim(.25f * w, .36f + i * .55f, .38f, w * .41f, .08f, .52f, Wood);
-                    for (int j = 0; j < 5; j++)
-                        Trim(w * (.09f + j * .08f), .58f + i * .55f, .36f, w * .072f, .25f + _detail.NextSingle() * .15f, .33f,
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float x = w * (.056f + .045f * i);
+                        float length = 1.28f + _detail.NextSingle() * .45f;
+                        Trim(x, 2.14f - length / 2, .345f + .05f * (i % 2), w * .047f, length, .117f,
                             _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                    }
                 }
-            }
-            if (old)
-            {
-                Trim(-w * .33f, .49f, .49f, 1.36f, .51f, .64f, Wood);
-                for (int j = 0; j < 6; j++)
-                    Trim(-w * .33f, .81f + j * .069f, .51f, 1.25f - .04f * j, .066f, .56f, _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                else
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Trim(.25f * w, .36f + i * .55f, .38f, w * .41f, .08f, .52f, Wood);
+                        for (int j = 0; j < 5; j++)
+                            Trim(w * (.09f + j * .08f), .58f + i * .55f, .36f, w * .072f, .25f + _detail.NextSingle() * .15f, .33f,
+                                _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                    }
+                }
+                if (old)
+                {
+                    Trim(-w * .33f, .49f, .49f, 1.36f, .51f, .64f, Wood);
+                    for (int j = 0; j < 6; j++)
+                        Trim(-w * .33f, .81f + j * .069f, .51f, 1.25f - .04f * j, .066f, .56f, _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                }
             }
         }
 
@@ -93,9 +106,10 @@ internal sealed partial class Valley
             Trim(x, y, 1.36f, .14f, 1.01f, 1.44f, White);
             Trim(x, y, 1.36f, .16f, .92f, 1.35f, accent);
             var word = _blades[_detail.Next(_blades.Length)];
+            if (store) word = title.Split(' ')[0];
             if (market) word = "दाल";
             foreach (int s in new[] { 1, -1 })
-                _m.Sign(at(x + s * .092f, y, 1.36f), angle + s * Mathf.Pi / 2, word, .3f, White, 45);
+                _m.Sign(at(x + s * .092f, y, 1.36f), angle + s * Mathf.Pi / 2, word, store ? Math.Min(.28f, 1.55f / word.Length) : .3f, White, 45);
             _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
             if (old && _detail.Next(2) == 0)
                 for (int j = 0; j < 3; j++)
@@ -119,6 +133,7 @@ internal sealed partial class Valley
                 }
             }
         }
+        return store;
     }
 
     private void Bazaar()

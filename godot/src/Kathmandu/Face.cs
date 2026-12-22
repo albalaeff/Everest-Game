@@ -59,6 +59,8 @@ internal sealed class Face
 
     public void Breathe(float time) => _pose.Call("breathe", time);
 
+    public void Attend(float time, Vector3 customer, float attention) => _pose.Call("attend", time, customer, attention);
+
     public void Release() => _pose.Call("release");
 
     private bool _eyesClosed;
