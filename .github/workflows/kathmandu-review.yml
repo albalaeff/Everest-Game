@@ -1,0 +1,167 @@
+name: Kathmandu candidate review
+
+# Run before a feature PR. Older public branches can be compared on the
+# current base with a review-only PR changing the pinned request file.
+on:
+  push:
+    branches: ["feature/**", "fix/**", "codex/**", "chore/**"]
+    paths:
+      - "godot/src/Kathmandu/**"
+      - "godot/src/Core/Kathmandu/**"
+      - "godot/scenes/kathmandu.tscn"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/kathmandu-review.yml"
+      - ".github/kathmandu/Review.cs"
+      - ".github/kathmandu/request.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kathmandu-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.repository.private == false && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(github.event_name == 'pull_request' && '["baseline","candidate"]' || '["branch"]') }}
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Apply only requested public Kathmandu patches to the disposable candidate
+        if: matrix.build == 'candidate'
+        working-directory: .
+        run: |
+          $request = '.github/kathmandu/request.txt'
+          $change = git diff --name-only HEAD^1 HEAD -- $request
+          if ($LASTEXITCODE) { throw 'Cannot compare request' }
+          if (!$change) { Write-Host 'No change to the request. Testing the probe only.'; exit 0 }
+          $lines = @(Get-Content $request)
+          if ($lines.Count -lt 1 -or $lines.Count -gt 6) { throw 'Expected one to six reviewed commits' }
+          foreach ($line in $lines) {
+            if ($line -cnotmatch '^([0-9a-f]{40}) (feature/[A-Za-z0-9._/-]+)$') { throw 'Invalid request' }
+            $sha = $Matches[1]
+            $ref = "refs/heads/$($Matches[2])"
+            git fetch --no-tags --depth=2 origin $ref
+            if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $sha) { throw "Branch changed: $ref" }
+            $parent = "$sha^1"
+            $files = @(git diff --name-only $parent $sha)
+            if ($LASTEXITCODE -or !$files.Count -or ($files -cnotmatch '^godot/src/Kathmandu/[\w./-]+\.cs(\.uid)?$')) {
+              throw "Expected an isolated Kathmandu source change at $sha"
+            }
+            $patch = Join-Path $env:RUNNER_TEMP "$sha.patch"
+            git diff --binary --output=$patch $parent $sha
+            if ($LASTEXITCODE) { throw "Cannot extract $sha" }
+            git apply --index --whitespace=nowarn $patch
+            if ($LASTEXITCODE) { throw "Cannot integrate $sha" }
+            Write-Host "REVIEW APPLIED $sha $ref $files"
+            "Applied $sha from $ref" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Connect the review to the debug controller in this VM only
+        run: |
+          $city = 'src/Kathmandu/City.cs'
+          $code = Get-Content -Raw $city
+          foreach ($token in 'CallDeferred(nameof(CheckCity))','Axis(Key.S, Key.W)') {
+            if ([regex]::Matches($code, [regex]::Escape($token)).Count -ne 1) { throw "Controller changed: $token" }
+          }
+          $code.Replace('CallDeferred(nameof(CheckCity))','CallDeferred(nameof(ReviewCity))').Replace('Axis(Key.S, Key.W)','(_reviewForward ? -1f : Axis(Key.S, Key.W))') | Set-Content $city
+          Copy-Item ../.github/kathmandu/Review.cs src/Kathmandu/City.Review.cs
+          "Review ${{ matrix.build }} on $(git rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Walk the routes and capture a moving hatchback in the actual city
+        timeout-minutes: 22
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
+          $log = Join-Path $env:RUNNER_TEMP review.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "REVIEW EXIT $code cursor $after desktop $desktop"
+          if ($code -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Review or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'REVIEW COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Incomplete route' }
+          if (($lines -match '^REVIEW WALK ').Count -ne 17) { throw 'Missing walks' }
+
+      - name: Collect only named in-game views, including evidence up to a failure
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
+          $names = 'parked approach passing depart durbarApproach durbarNorth thamelSouth thamelNorth shopDoor shopInside courtEntrance courtBays courtRelief courtReturn'
+          $missing = @()
+          foreach ($name in $names.Split(' ')) {
+            $file = "$env:RUNNER_TEMP\review\$name.png"
+            if (!(Test-Path $file)) { $missing += $name; continue }
+            $frame = [System.Drawing.Bitmap]::new($file)
+            try {
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
+                }
+              }
+              if ($colors.Count -lt 8) { throw "Blank view $name" }
+              Write-Host "$name $($frame.Width)x$($frame.Height) sampled colors $($colors.Count)"
+            } finally { $frame.Dispose() }
+            Copy-Item $file $out.FullName
+          }
+          if ($missing.Count) { throw "Missing $missing" }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kathmandu-${{ matrix.build }}
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 1
+          if-no-files-found: warn

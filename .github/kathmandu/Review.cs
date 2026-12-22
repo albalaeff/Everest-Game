@@ -1,0 +1,147 @@
+using Godot;
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using static Everest.Kathmandu.Streets;
+
+namespace Everest.Kathmandu;
+
+// Copied into the disposable Windows build only. A waypoint supplies the forward
+// axis to the stock on-foot controller. Physics, contacts and the camera stay live.
+public partial class City
+{
+    private bool _reviewForward;
+
+    private async void ReviewCity()
+    {
+        if (!_checking) return;
+
+        async Task Ticks(int n)
+        {
+            for (int i = 0; i < n; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        void StartAt(Vector3 point, float yaw)
+        {
+            _feet.Velocity = Vector3.Zero;
+            _feet.Position = point + Vector3.Up * .1f;
+            _yaw = yaw;
+            _pitch = -.045f;
+        }
+        async Task View(string name, float yaw, float pitch)
+        {
+            _yaw = yaw;
+            _pitch = pitch;
+            await Ticks(6);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
+                throw new IOException(name);
+            GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
+        }
+        async Task Walk(Vector3 target)
+        {
+            var origin = Player;
+            int ticks = 0;
+            float remaining;
+            do
+            {
+                var delta = target - Player;
+                delta.Y = 0;
+                remaining = delta.Length();
+                if (remaining < .18f) break;
+                _yaw = Mathf.Atan2(-delta.X, -delta.Z);
+                _reviewForward = true;
+                await Ticks(1);
+            } while (++ticks < 600);
+            _reviewForward = false;
+            await Ticks(10);
+            var distance = P(Player.X, Player.Z).DistanceTo(target);
+            GD.Print($"REVIEW WALK {origin} to {target} stopped={Player} gap={distance:F3} ticks={ticks}");
+            if (distance > .35f) throw new InvalidOperationException($"Walk blocked near {Player}");
+        }
+        try
+        {
+            await Ticks(10);
+            StartAt(P(677.55f, 150.5f), 1.06f);
+            await Ticks(10);
+            Interact();
+            if (Panel != Page.Passport) throw new InvalidOperationException("Passport");
+            Select();
+            await Ticks(8);
+            if (!Trip.Cleared) throw new InvalidOperationException("Clearance");
+            Toast = 0;
+
+            StartAt(P(619.4f, 145.4f), .338f);
+            await View("parked", .338f, -.14f);
+            var sample = GetChildren().OfType<StaticBody3D>().Single(b =>
+                b.CollisionLayer == 8 && b.Position.DistanceTo(P(617.5f, 140)) < .01f);
+            var shell = sample.GetChildren().OfType<MeshInstance3D>().First().Mesh;
+            var car = GetChildren().OfType<AnimatableBody3D>().First(b =>
+                b.CollisionLayer == 8 && b.GetChildren().OfType<MeshInstance3D>().First().Mesh == shell &&
+                Roads.Any(r => r.Width >= 12 && r.Distance(b.Position) < 2.2f &&
+                    b.Position.DistanceTo(r.A) > 30 && b.Position.DistanceTo(r.B) > 30 &&
+                    Mathf.Abs(r.Dir.Dot(b.Basis.Z)) > .999f));
+            var first = car.Position;
+            var right = car.Basis.X;
+            var forward = -car.Basis.Z;
+            var spot = first + forward * 5 - right * 5;
+            spot.Y = _valley.Grade.Height(spot);
+            float across = Mathf.Atan2(-right.X, -right.Z);
+            StartAt(spot, across);
+            // Traffic accelerates from rest. Trigger on signed distance from the
+            // observer, not elapsed time, and confirm the position at each draw.
+            float Along() => (car.Position - spot).Dot(forward);
+            foreach (var (name, trigger, low, high) in new[]
+            {
+                ("approach", -5f, -6f, -2.5f),
+                ("passing", -.75f, -1.5f, 1.5f),
+                ("depart", 2.7f, 2.5f, 5f)
+            })
+            {
+                for (int i = 0; i < 300 && Along() < trigger; ++i) await Ticks(1);
+                await View(name, across, -.16f);
+                float offset = Along();
+                GD.Print($"REVIEW CAR {name} position={car.Position} offset={offset:F3}");
+                if (!car.Visible || offset < low || offset > high)
+                    throw new InvalidOperationException($"Incomplete traffic pass at {name}");
+            }
+
+            StartAt(P(-595, 65), Mathf.Pi);
+            await View("durbarApproach", Mathf.Pi, .14f);
+            await Walk(P(-595, 68));
+            await View("durbarNorth", Mathf.Pi, .14f);
+
+            StartAt(P(-472.8f, -287.4f), .58f);
+            await View("thamelSouth", .58f, .24f);
+            await Walk(P(-474, -288));
+            await Walk(P(-474, -296));
+            await Walk(P(-472.8f, -296.6f));
+            await View("thamelNorth", 2.56f, .24f);
+            await Walk(P(-474, -292));
+            await View("shopDoor", Mathf.Pi / 2, .07f);
+            await Walk(Shops[0].Inside);
+            if (Shop != Shops[0]) throw new InvalidOperationException("Shop entrance");
+            await View("shopInside", Mathf.Pi / 2, 0);
+            await Walk(P(-473, -292));
+
+            Vector3[] path = [P(-489.257f,-52.914f), P(-493.598f,-56.565f), P(-496.171f,-58.704f),
+                P(-496.95f,-59.484f), P(-500.516f,-58.916f), P(-505.356f,-56.719f)];
+            StartAt(path[0], 1.07f);
+            await View("courtEntrance", 1.07f, 0);
+            for (int i = 1; i < path.Length; ++i) await Walk(path[i]);
+            await View("courtBays", -2.4294224f, .09f);
+            await View("courtRelief", -.4993467f, -.045f);
+            for (int i = path.Length - 2; i >= 0; --i) await Walk(path[i]);
+            await View("courtReturn", 1.07f, 0);
+            GD.Print("REVIEW COMPLETE");
+            GetTree().Quit();
+        }
+        catch (Exception e)
+        {
+            GD.PushError(e.ToString());
+            GetTree().Quit(1);
+        }
+    }
+}
