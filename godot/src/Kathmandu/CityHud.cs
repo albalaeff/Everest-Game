@@ -124,12 +124,15 @@ public partial class CityHud : Node2D
             var nearby = Places.MinBy(p => Flat(p.Point).DistanceSquaredTo(player));
             string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : Flat(nearby.Point).DistanceTo(player) < 112 ?
                 nearby.Name.Split("  /")[0].ToUpperInvariant() : "KATHMANDU VALLEY";
-            Rect(26, 24, 355, 85, _dark);
-            Rect(26, 24, 4, 85, _orange);
-            Text(district, 46, 50, 14, _ice, true);
+            // The rear-view mirror occupies the upper left in the right-hand seat.
+            float label = Game.DriverView ? _width - 381 : 26;
+            Rect(label, 24, 355, 85, _dark);
+            Rect(label, 24, 4, 85, _orange);
+            Text(district, label + 20, 50, 14, _ice, true);
             string task = !trip.Cleared ? "Passport control   /   Lane 03" : Game.InTerminal ? "Exit to the vehicle pickup" :
+                !trip.Stowed ? "Load your case at the rear" :
                 !Game.Collected ? "Collect your gold 4×4" : Places[Game.Target].Name;
-            Text(task, 46, 80, 20, _white, true);
+            Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal)
             {
                 Chart(false);
@@ -149,6 +152,8 @@ public partial class CityHud : Node2D
                 }
             }
             string help = Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
+                Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
+                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     I   Supplies     Esc   Locations" :
                 "W A S D   Walk     Mouse   Look     Shift   Run     I   Supplies     Esc   Locations";
             float w = _font.GetStringSize(help, fontSize: 14).X;
             Rect((_width - w) / 2 - 12, 674, w + 24, 32, _dark);

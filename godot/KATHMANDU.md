@@ -9,13 +9,14 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 ## First visit
 
 1. Walk to lane 03. Press **E** near the desk, then **Enter** or **E** to present your passport. The officer examines it, scans it and hands it back. Press **Esc** during the exchange to cancel. Once your clearance is saved, walk through the gap on the left and head outside. If saving fails, the lane stays closed and you can try again at the desk.
-2. Walk up to your gold expedition 4×4 and press **E**. Only this vehicle can be driven. Traffic keeps left. Press **C** to alternate between driver and chase views.
+2. Pull your case to the rear of the gold 4×4. Press **E** to open the trunk, **E** to load the case, then **E** to close the trunk. Wait for each prompt. **Backspace** brings the case back down if you change your mind. Press **E** again to drive. Only this vehicle can be driven. Traffic keeps left. Press **C** to alternate between driver and chase views.
 3. Press **M** and select a destination. Follow the orange line. The distance shown is straight-line distance. The orange square marks your parked car.
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
 5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
 
 | Action | Controls |
 | --- | --- |
+| Switch to a view of the suitcase while walking or loading | C |
 | Walk, look, run | W A S D, mouse, Shift |
 | Interact, enter or exit the 4×4 | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |
@@ -25,6 +26,10 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 | Select, confirm, back | Up / Down, Enter, Esc |
 | Toggle heavy monsoon rain and cloud | F7 |
 | Advance the city clock by three hours | F8 |
+
+## Looking down
+
+Move the mouse down while standing or walking to see your clothes, hands and shoes. In the gold 4×4, the driver sits on the right. Look down past the wheel to see your lap, or press **C** to switch to the chase camera. Both hands follow the wheel as you steer. The wheel in the cabin has a shorter visible turn so you can keep both hands on the rim at parking speeds.
 
 ## Seeing the valley
 
@@ -42,7 +47,7 @@ You start with NPR 24,000. Prices and shops are fictional.
 | Maitidevi | Summit Oxygen | Oxygen cylinder · 11,500 |
 | Ason | Ason Provisions | Two extra trail bars · 600 / Extra litre of water · 150 |
 
-The city saves passport clearance and receipts in `user://saves/kathmandu.txt`. A return visit starts outside arrivals with the car at pickup. The game keeps your climbing save separately. Current vehicle position and traffic reset between visits. To replay immigration from scratch, close the game and move just kathmandu.txt to a backup location.
+The city saves passport clearance, receipts and the secured suitcase in `user://saves/kathmandu.txt`. A return visit starts inside arrivals just beyond passport control. The case stays with you until you close the trunk. After that it travels in the car. The game keeps your climbing save separately. Current vehicle position and traffic reset between visits. To replay immigration from scratch, close the game and move just kathmandu.txt to a backup location.
 
 ## Scope of this build
 

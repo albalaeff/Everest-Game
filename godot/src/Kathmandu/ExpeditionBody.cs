@@ -18,10 +18,11 @@ internal sealed class ExpeditionBody
     private readonly Panels _skin = new(), _windows = new(), _front = new();
     private readonly Model _trim = new(), _outside = new();
 
-    internal static MeshInstance3D Build(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers) =>
-        new ExpeditionBody().Assemble(car, register, out wipers);
+    internal static MeshInstance3D Build(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers,
+        out Tailgate hatch) => new ExpeditionBody().Assemble(car, register, out wipers, out hatch);
 
-    private MeshInstance3D Assemble(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers)
+    private MeshInstance3D Assemble(Node3D car, Action<ShaderMaterial> register, out ExpeditionWipers wipers,
+        out Tailgate hatch)
     {
         Sides();
         Ends();
@@ -40,6 +41,7 @@ internal sealed class ExpeditionBody
         register(panes);
         glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         wipers = new ExpeditionWipers(car, _front.Finish(.16f, glass: true), register);
+        hatch = new Tailgate(car, finish, panes);
         return shell;
     }
 
@@ -166,8 +168,7 @@ internal sealed class ExpeditionBody
             prev = next;
         }
         Cap(Nose);
-        Cap(Tail);
-        _skin.Pair(Shoulder(2), Shoulder(Tail), new(0, Belt(Tail), Tail), new(0, Belt(2), 2), Paint);
+        TailFrame();
         _outside.Loft(Seal, (.322f, 1.53f, -2.234f, -1.96f), (.46f, 1.91f, -2.25f, -1.955f),
             (.572f, 1.88f, -2.239f, -1.96f));
         _outside.Box(0, .411f, -2.253f, .97f, .094f, .031f, Steel);
@@ -178,9 +179,33 @@ internal sealed class ExpeditionBody
             (.523f, 1.894f, 1.96f, 2.232f));
         _outside.Box(0, .433f, 2.254f, 1.36f, .062f, .032f, Steel);
         _outside.Box(0, .638f, 2.208f, .505f, .178f, .066f, new("a01b23"));
-        _outside.Box(0, .837f, 2.198f, 1.184f, .049f, .043f, Steel);
-        _outside.Box(0, .802f, 2.214f, .288f, .041f, .029f, Seal);
         foreach (int s in new[] { -1, 1 }) Lamps(s);
+    }
+
+    // Keep the number plate on the fixed valance and the high stop lamp on the
+    // header. Cut the opening all the way through the belt and the rear screen.
+    private void TailFrame()
+    {
+        const float jamb = .608f;
+        var top = Shoulder(Tail);
+        var fold = new Vector3(Width(Tail) + .008f, top.Y - .058f, Tail);
+        var bottom = new Vector3(Width(Tail), Sill, Tail);
+        var rail = bottom.Lerp(fold, (.744f - Sill) / (fold.Y - Sill));
+        _skin.Pair(bottom with { X = 0 }, bottom, rail, rail with { X = 0 }, Paint);
+        _skin.Pair(rail with { X = jamb }, rail, fold, fold with { X = jamb }, Paint);
+        _skin.Pair(fold with { X = jamb }, fold, top, top with { X = jamb }, Paint);
+        var post = Shoulder(2);
+        _skin.Pair(post, top, top with { X = jamb }, post with { X = jamb }, Paint);
+        var corner = High(1.929f);
+        var upper = new Vector3(jamb, Header, 2.062f);
+        _skin.Pair(post, corner, upper, top with { X = jamb }, Paint);
+        _skin.Pair(corner, High(2.054f), upper, upper with { Z = 1.929f }, Seal);
+        _trim.Box(0, 1.768f, 2.031f, 1.23f, .064f, .104f, Seal);
+        foreach (int side in new[] { -1, 1 })
+        {
+            _trim.Box(side * .602f, .949f, 2.137f, .024f, .415f, .087f, Seal);
+            _trim.Box(side * .602f, 1.443f, 2.105f, .024f, .599f, .055f, Seal, 0, -.13f);
+        }
     }
 
     private void Cap(float z)
@@ -223,12 +248,8 @@ internal sealed class ExpeditionBody
         Window(1.342f, 1.292f, 1.875f, 1.752f);
         Post(1.875f, 1.752f, 2f, 1.929f, Paint);
         Screen(-1.22f, -.614f, -.037f);
-        Screen(2f, 1.929f, .029f);
         _trim.Box(0, 1.113f, -1.165f, 1.782f, .038f, .128f, Seal);
-        _trim.Box(0, 1.117f, 2.025f, 1.805f, .088f, .068f, Seal);
-        _outside.Box(0, 1.774f, 1.969f, .487f, .051f, .059f, new("c92622"));
-        _outside.Box(.041f, 1.166f, 2.041f, .042f, .095f, .048f, Seal);
-        _outside.Box(.213f, 1.217f, 2.04f, .61f, .022f, .024f, Seal, .072f);
+        _outside.Box(0, 1.799f, 2.081f, .487f, .042f, .029f, new("c92622"));
     }
 
     private void Post(float bottom, float top, float end, float upper, Color color)
@@ -264,7 +285,7 @@ internal sealed class ExpeditionBody
         var inset = Vector3.Left * .052f;
         _skin.Pair(b + inset, c, c.Lerp(d, .055f), b.Lerp(a, .055f) + inset, Seal);
         _skin.Pair(a + inset, d, d.Lerp(c, .07f), a.Lerp(b, .07f) + inset, Seal);
-        (bottom < 0 ? _front : _windows).Pair(a.Lerp(b, .07f) + inset, b.Lerp(a, .055f) + inset,
+        _front.Pair(a.Lerp(b, .07f) + inset, b.Lerp(a, .055f) + inset,
             c.Lerp(d, .055f), d.Lerp(c, .07f), new("94b2bc"));
     }
 

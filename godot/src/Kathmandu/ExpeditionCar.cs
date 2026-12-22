@@ -16,6 +16,7 @@ public partial class ExpeditionCar : RigidBody3D
     internal RoadContacts? Contacts { private get; set; }
     private ExpeditionWipers _wipers = null!;
     private ExpeditionLights _lights = null!;
+    internal Tailgate Hatch { get; private set; } = null!;
     private bool _driving;
     private RoadGrade _grade = null!;
     public bool Driving
@@ -49,7 +50,8 @@ public partial class ExpeditionCar : RigidBody3D
         AngularDamp = .28f;
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.97f, .78f, 4.43f) }, Position = Vector3.Up * .015f });
         AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new(1.79f, .86f, 2.99f) }, Position = new(0, .84f, .57f) });
-        _shell = ExpeditionBody.Build(this, register, out _wipers);
+        _shell = ExpeditionBody.Build(this, register, out _wipers, out var hatch);
+        Hatch = hatch;
         _lights = new ExpeditionLights(this, _shell);
         BuildCabin();
         BuildCharm();
