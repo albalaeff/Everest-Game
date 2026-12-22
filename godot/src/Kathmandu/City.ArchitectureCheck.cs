@@ -144,6 +144,40 @@ public partial class City
         await Shot("dharahara", P(-332, 147), Towards(P(-332, 147), P(-370, 130)), .5f);
         await Shot("aerial", P(-432, 192), .05f, -.51f, 93);
 
+        // Keep a short continuous frame sequence in addition to the survey.
+        // Walk from the landing past the flags with the actual first-person camera.
+        _camera.MakeCurrent();
+        _yaw = Mathf.Pi/2;
+        _pitch = .29f;
+        _feet.Velocity = Vector3.Zero;
+        var hill = P(-703,-154);
+        _feet.Position = hill + P(14.2f,0) + Vector3.Up*(_valley.Grade.Height(hill)+8.56f);
+        _feet.ResetPhysicsInterpolation();
+        await Draw();
+        await Draw();
+        void Forward(bool down)
+        {
+            using var key = new InputEventKey { Keycode = Key.W, PhysicalKeycode = Key.W, Pressed = down };
+            Input.ParseInputEvent(key);
+            Input.FlushBufferedEvents();
+        }
+        Forward(true);
+        try
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                await Draw();
+                using var frame = GetViewport().GetTexture().GetImage();
+                if (frame.SavePng(Path.Combine(_probe,$"landing-{i:D2}.png")) != Error.Ok)
+                    throw new IOException("Failed to save landing sequence");
+                GD.Print($"KTM ARCH landing={i} position={_feet.Position} floor={_feet.IsOnFloor()}");
+            }
+        }
+        finally { Forward(false); }
+        if (!_feet.IsOnFloor() || _feet.Position.X > hill.X+11 || _feet.Position.X < hill.X+9)
+            throw new InvalidOperationException($"Landing traversal stopped at {_feet.Position}");
+        lens.MakeCurrent();
+
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");

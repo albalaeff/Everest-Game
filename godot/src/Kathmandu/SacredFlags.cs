@@ -49,7 +49,8 @@ internal sealed partial class Valley
         tool.Begin(Mesh.PrimitiveType.Triangles);
         for (int line = 0; line < lines; line++)
         {
-            float a = line * Mathf.Tau / lines;
+            // Route the spokes between cardinal eye panels instead of down their centre.
+            float a = (line + .5f) * Mathf.Tau / lines;
             if (hill)
             {
                 // Leave the axial stair and its pair of white towers clear.

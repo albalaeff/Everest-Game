@@ -77,6 +77,15 @@ internal sealed partial class Valley
         _m.Level(0);
         Civic.Build(_m, Grade, _plots, _root);
         BoudhaRing();
+        // Keep volunteer plants out of the brick court and off the ghat steps.
+        for (int a = -18; a <= 18; a += 9)
+            for (int b = -18; b <= 18; b += 9)
+                _plots.Add(Krishna + P(a,b));
+        foreach (int side in new[] {-1,1})
+        {
+            _plots.Add(Pashupati + P(7,side*7));
+            _plots.Add(EastBank + P(0,side*7));
+        }
         _m.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
         _flora = new ValleyFlora(root, Terrain, _streetRange);
@@ -137,14 +146,26 @@ internal sealed partial class Valley
                     pole += d * 6.5f;
                 pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
-                _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), new("807c70"), solid: true);
+                bool renewed = CityArchitecture.At(pole.X,pole.Z) == District.NewRoad;
+                _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), renewed ? Ink : new("807c70"), solid: true);
                 _m.Beam(pole + Y(6.7f), pole + Y(6.7f) + face * 1.35f, .07f, Ink);
                 _m.Box(pole + Y(6.68f) + face * 1.37f, new(.58f, .12f, .29f), White, yaw);
                 if (last is { } prev)
                     for (int cable = 0; cable < 4; cable++)
-                        StringLine(prev + Y(5.3f + cable * .36f), pole + Y(5.3f + cable * .36f), R(.32f, 1.14f), false);
+                    {
+                        float sag = R(.32f,1.14f);
+                        if (!renewed) StringLine(prev + Y(5.3f + cable*.36f),pole + Y(5.3f + cable*.36f),sag,false);
+                    }
+                if (renewed)
+                {
+                    Vector3 Bend(float a) => pole + Y(6.7f-.465f*(1-Mathf.Cos(a))) + face*(.465f+.465f*Mathf.Sin(a));
+                    for (int j = 0; j < 8; j++)
+                        _m.Beam(Bend(j*Mathf.Pi/8),Bend((j+1)*Mathf.Pi/8),.079f,Ink,1);
+                    _m.Drum(pole+Y(6.13f)+face*.465f,.24f,.21f,Ink);
+                    _m.Ball(pole+Y(5.93f)+face*.465f,new(.37f,.4f,.37f),White,1,Finish.Lamp);
+                }
                 if (dir > 0 && pole.X < -390 && _random.Next(3) != 0)
-                    StringLine(pole + Y(6.3f), pole + Y(6.1f) + face * (road.Width + 3.75f), 1.2f, true);
+                    StringLine(pole + Y(6.3f), pole + Y(6.1f) + face * (road.Width + 3.75f), 1.2f, true, renewed);
                 last = pole;
             }
             float cursor = 9;
@@ -205,7 +226,7 @@ internal sealed partial class Valley
         _built.Add(plan);
     }
 
-    private void StringLine(Vector3 a, Vector3 b, float sag, bool flags)
+    private void StringLine(Vector3 a, Vector3 b, float sag, bool flags, bool hidden = false)
     {
         int n = flags ? (int)(a.DistanceTo(b) / .58f) : 6;
         Vector3 last = a;
@@ -213,11 +234,11 @@ internal sealed partial class Valley
         {
             float t = (float)i / n;
             var p = a.Lerp(b, t) - Y(4 * sag * t * (1 - t));
-            _m.Beam(last, p, .027f, Ink);
+            if (!hidden) _m.Beam(last, p, .027f, Ink);
             if (flags)
             {
                 var basis = Basis.LookingAt(p - last, Vector3.Up).Rotated((p - last).Normalized(), R(-.36f, .42f));
-                _m.Add(_flag, (last + p) / 2 - basis.Y * .25f, new(.018f, .51f, .47f), _banners[i % 5], basis, Finish.Paint, 1);
+                if (!hidden) _m.Add(_flag, (last + p) / 2 - basis.Y * .25f, new(.018f, .51f, .47f), _banners[i % 5], basis, Finish.Paint, 1);
             }
             last = p;
         }

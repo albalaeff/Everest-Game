@@ -66,7 +66,8 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
             if (gallery || z < -.6f) Rail(y, gallery ? .96f : .08f);
             if (street && j > 1 && j == plan.Storeys-1 && plan.Detail%5 == 0 && !_wood && !_glass)
                 Band(-width*.31f,y+.39f,z+.235f,.82f,.42f,.44f,White,3);
-            if (street && j == 2 && gallery && plan.Detail%4 == 1) Washing(y);
+            if (street && gallery && (plan.Area == District.Residential ? j == 1 && plan.Detail%3 != 0 :
+                j == 2 && plan.Detail%4 == 1)) Washing(y);
         }
         if (street) StreetDetails(store);
         Cap(street);
@@ -192,8 +193,24 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
         }
     }
 
+    private void Planters(float y)
+    {
+        for (int i = -1; i <= 1; i++)
+        {
+            float x = -width*.24f+i*.52f;
+            mesh.Drum(At(x,y+.195f,.62f),.34f,.39f,Red,2);
+            mesh.Ball(At(x,y+.637f,.62f),new(.46f,.66f,.49f),new("527046"),2,Finish.Leaves);
+            mesh.Ball(At(x+.09f,y+.94f,.7f),new(.119f,.129f,.124f),new("e68d37"),3);
+        }
+    }
+
     private void StreetDetails(bool store)
     {
+        if (plan.Area == District.Residential && !store && plan.Detail%3 == 0)
+        {
+            // Place pots inside the first balcony instead of occupying a shop's entrance.
+            if (Balcony) Planters(3.21f);
+        }
         // Pipe is wall mounted and stops above the shop beam.
         float top = plan.Recess > 0 ? _height-plan.Course : _height;
         if (plan.Detail%3 != 0 && top > 3.26f)

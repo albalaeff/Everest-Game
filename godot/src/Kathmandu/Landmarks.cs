@@ -126,6 +126,25 @@ internal sealed partial class Valley
         }
         foreach (var s in new[] { -1, 1 })
             Part(s * 4.5f, 2, -4, .21f, 4, 8, new("ae795e"), true, Finish.Brick);
+        // The supply shops expose their side walls to arriving pedestrians.
+        // Paint a return of the actual shop sign and provide upper-storey light.
+        int side = type == 0 ? -1 : 1;
+        float turn = yaw + side*Mathf.Pi*.5f;
+        _m.Board(At(side*4.667f,3.012f,-4),turn,new(7.46f,1.08f,.106f),banner,slot);
+        for (int bay = -1; bay <= 1; ++bay)
+        {
+            float z = -4+bay*2.39f;
+            for (int j = 0; j < 2; ++j)
+            {
+                float y = 5.41f+j*3;
+                Part(side*4.679f,y,z,.097f,1.8f,1.81f,Wood);
+                Part(side*4.75f,y,z,.063f,1.62f,1.61f,Glass,false,Finish.Window);
+                Part(side*4.796f,y,z,.061f,1.62f,.073f,Wood);
+                Part(side*4.796f,y+.39f,z,.061f,.081f,1.61f,Wood);
+                Part(side*4.738f,y-.92f,z,.214f,.1f,2.04f,Wood);
+            }
+        }
+        _m.Drum(At(side*4.72f,5.095f,-7.76f),.115f,10.05f,new("66594a"),2);
         // Preserve the city seed formerly used by four tiers of eleven boxes on each side.
         for (int i = 0; i < 88; i++) _random.Next(_banners.Length);
         Room(shop.Door + Y(level), yaw, 9, type, Trades[type], type);
