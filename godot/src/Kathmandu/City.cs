@@ -87,7 +87,7 @@ public partial class City : Node3D
     {
         // The clerk stays behind the counter. Start in the lane on a first visit,
         // beyond the barrier (still indoors) with an existing stamp.
-        ReturnToArrivals();
+        _feet.Position = (Trip.Cleared ? P(671.5f, 150) : P(683, 151.22f)) + Vector3.Up * .035f;
         _feet.Velocity = Vector3.Zero;
         _feet.ResetPhysicsInterpolation();
         _yaw = Mathf.Pi / 2;
