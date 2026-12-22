@@ -38,9 +38,17 @@ The city saves passport clearance and receipts in `user://saves/kathmandu.txt`. 
 
 ## Scope of this build
 
-The road graph covers 63 links and about 12.1 km in game space. The seven destinations also include Boudha Stupa, Durbar Square, Ratna Park and Tribhuvan Airport. It is a compressed interpretation with invented connecting blocks. Street grades, interiors, traffic behaviour and building detail are simplified. Only the three listed shops sell goods.
+The road graph covers 63 links and about 12.1 km in game space. The seven destinations also include Boudha Stupa, Durbar Square, Ratna Park and Tribhuvan Airport. It is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
 The 649 people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+
+## Following the terrain
+
+Head west from pickup to descend from the airport terrace. Turn right at the gate and follow the road across the Bagmati. The next climb leads towards Gaushala. For a gentler rise in the old city, go west from Ratna towards Ason and turn north into Thamel. Expect level ground at the shops and paved squares.
+
+[CityRelief.cs](src/Kathmandu/CityRelief.cs) pairs 35 approximate real neighbourhoods with their game coordinates. Each reference height is the rounded lower quartile within a radius of four raster cells (49 samples) of the nearest grid point. This reduces the influence of roofs and tree crowns in the [Copernicus surface model](https://doi.org/10.5069/G9028PQB). The sample centres use latitude then longitude. The OpenTopography COP30 window spans 85.28–85.38 E and 27.665–27.745 N, with one arc-second spacing. For example, the filtered estimates are 1,329 m around arrivals, 1,300 m near the crossing, 1,296 m by Ratna and 1,313 m in Thamel. These estimates describe neighbourhoods and do not give surveyed road elevations.
+
+The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.sk/public/media/26617/5.pdf). The roads have different compression ratios, so the game interpolates between the samples on its own map. It uses 23% of vertical differences from the airport and eases onto level pads at the terminal, shops, courtyards, monuments and crossings. Surface triangles are shared with collision and cut along the kerbs. The road paint follows those triangles. The street model uses the same Copernicus credits and licence as the valley below.
 
 ## References and credits
 
@@ -59,5 +67,7 @@ The 649 people across the level reuse 64 adult character models with small chang
 ## Development checks
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
+
+The hosted Linux grade check uses a fresh save directory. From godot/ after import and build, run `XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium`. It checks the pavement mesh, clearance under the surface, kerbs, walking, parking and a drive in each direction on the airport grade.
 
 For the debug scene check, set EVEREST_KTM_CHECK to an **empty, existing absolute folder**, EVEREST_KTM_MENU to 1 and optionally EVEREST_KTM_FACES to 1, then start the project with `-- --quality=medium --windowed`. The probe uses its own city save under that folder. It takes pictures, checks clearance, entry, steering and braking, moves to the shops and landmarks, checks paths and saved receipts and returns to the mountain menu. The optional portrait sheet renders the full cast in a separate viewport. The frame sample is a short stationary check in Thamel and excludes scene loads. Unset the variables before normal play.

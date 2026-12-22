@@ -10,15 +10,17 @@ internal sealed class Face
 {
     private readonly Skeleton3D _rig;
     private readonly List<(int Bone, Vector3 Neutral, Vector3 Closed)> _lids = [];
-    private readonly float _phase, _period;
+    private readonly RefCounted _pose;
 
     public Face(Node3D actor, Vector3 address)
     {
         _rig = (Skeleton3D)actor.FindChildren("*", "Skeleton3D", true, false)[0];
         var random = new Random((int)(address.X * 1019 + address.Z * 1327));
         float Offset(float amount) => amount * (2 * random.NextSingle() - 1);
-        _period = 3.9f + Offset(1.35f);
-        _phase = 4 + Offset(4);
+        // Keep the original two timing draws out of the cast's shape and scale sequence.
+        _ = random.NextSingle();
+        _ = random.NextSingle();
+        _pose = GD.Load<GDScript>("res://src/Kathmandu/StreetPose.gd").New(_rig, address).As<RefCounted>();
         actor.Scale = new(1 + Offset(.04f), 1 + Offset(.036f), 1 + Offset(.04f));
         int head = _rig.FindBone("Bip01 Head");
         if (head < 0) return;
@@ -52,12 +54,25 @@ internal sealed class Face
             _lids.Add((upper, top, closed));
             _lids.Add((lower, bottom, closed));
         }
-        Update(0);
+        SetLids(0);
     }
 
-    public void Update(float time)
+    public void Breathe(float time) => _pose.Call("breathe", time);
+
+    public void Release() => _pose.Call("release");
+
+    private bool _eyesClosed;
+
+    public void Update(float time, bool nearby = true)
     {
-        float blink = 1 - Mathf.SmoothStep(0, .098f, Math.Abs((time + _phase) % _period - .1f));
+        if (!nearby && !_eyesClosed) return;
+        float blink = nearby ? _pose.Call("blink", time).AsSingle() : 0;
+        _eyesClosed = blink > 0;
+        SetLids(blink);
+    }
+
+    private void SetLids(float blink)
+    {
         foreach (var (bone, open, closed) in _lids)
             _rig.SetBonePosePosition(bone, open.Lerp(closed, blink));
     }

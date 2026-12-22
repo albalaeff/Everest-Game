@@ -104,7 +104,7 @@ public partial class ExpeditionCar : RigidBody3D
             var ray = _rays[i];
             ray.From = GlobalPosition + basis * mount;
             ray.To = ray.From - basis.Y * .88f;
-            var hit = space.IntersectRay(ray);
+            var hit = RoadGrade.Contact(space, ray);
             float angle = i < 2 ? Mathf.Atan2(2.78f * Mathf.Tan(_steer), 2.78f + mount.X * Mathf.Tan(_steer)) : 0;
             float travel = hit.Count == 0 ? .88f : ray.From.DistanceTo(hit["position"].AsVector3());
             _wheels[i].Position = mount + Vector3.Down * (travel - .38f);
@@ -122,7 +122,7 @@ public partial class ExpeditionCar : RigidBody3D
             float traction = park && Driving && i >= 2 ? ExpeditionHandling.RearGrip(grip, speed, _steer) : grip;
             var force = Tyre.Forces(load, velocity.Dot(forward), velocity.Dot(right), drive * .25f, brake, traction);
             var shear = forward * (float)force.Along + right * (float)force.Across;
-            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f && _grade.Height(ray.From) > 0)
+            if (park && velocity.LengthSquared() < .04f && normal.Y is > .9f and < 1f)
             {
                 // Slip-based braking alone needs downhill motion to develop force.
                 // At rest on the grade, balance the horizontal push of each spring

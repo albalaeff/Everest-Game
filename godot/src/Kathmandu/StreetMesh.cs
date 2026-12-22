@@ -4,7 +4,7 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric }
+internal enum Finish { Paint, Brick, Glass, Tar, Shutter, Stone, Tile, Leaves, Lamp, Stucco, Fabric, Street }
 
 /// <summary>Batch static detail by block and range. Each block uses one material, including
 /// the masonry, shutters, glazing and metal fittings. Collision is separate from trim.</summary>
@@ -18,9 +18,12 @@ internal sealed class StreetMesh
     private readonly Mesh _box = new BoxMesh();
     private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
     private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };
-    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color)>> _blocks = [];
+    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color, float)>> _blocks = [];
     private readonly Dictionary<(int, int), StaticBody3D> _walls = [];
     private readonly int _range;
+    internal float Offset { get; private set; }
+    internal void Level(float y) => Offset = y;
+    internal float Sill { get; set; }
     public int Pieces { get; private set; }
 
     internal StreetMesh(Node3D root, int range)
@@ -44,7 +47,8 @@ internal sealed class StreetMesh
         var key = ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72), mesh, range);
         if (!_blocks.TryGetValue(key, out var batch)) _blocks.Add(key, batch = []);
         color.A = (int)kind / 15f;
-        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color));
+        p.Y += Offset;
+        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color, Sill + Offset));
         Pieces++;
     }
 
@@ -66,7 +70,7 @@ internal sealed class StreetMesh
         }
         body.AddChild(new CollisionShape3D
         {
-            Position = p,
+            Position = p + Vector3.Up * Offset,
             Rotation = Vector3.Up * yaw,
             Shape = new BoxShape3D { Size = size }
         });
@@ -90,7 +94,7 @@ internal sealed class StreetMesh
         _root.AddChild(new Label3D
         {
             Text = text,
-            Position = position,
+            Position = position + Vector3.Up * Offset,
             Rotation = Vector3.Up * angle,
             FontSize = 56,
             Font = GD.Load<Font>(text[0] >= '\u0900' && text[0] <= '\u097f' ?
@@ -112,6 +116,7 @@ internal sealed class StreetMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
+                UseCustomData = true,
                 Mesh = mesh,
                 InstanceCount = pieces.Count
             };
@@ -119,6 +124,7 @@ internal sealed class StreetMesh
             {
                 batch.SetInstanceTransform(i, pieces[i].Item1);
                 batch.SetInstanceColor(i, pieces[i].Item2);
+                batch.SetInstanceCustomData(i, new Color(pieces[i].Item3, 0, 0));
             }
             _root.AddChild(new MultiMeshInstance3D
             {
