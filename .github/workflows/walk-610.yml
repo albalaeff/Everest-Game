@@ -104,7 +104,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Test independent walk and presentation cases at real time scale
+      - name: Test independent walk and presentation cases at normal ownership and controlled sampling
         timeout-minutes: 30
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -116,7 +116,8 @@ jobs:
           Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
           $env:EVEREST_KTM_610='1'
           $failed=$false
-          foreach ($case in @('forward','strafe','turn','pause','grade')) {
+          Add-Type -AssemblyName System.Drawing
+          foreach ($case in @('owner','ratio')) {
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected free cursor before case' }
             $name='ktm-610-'+[Guid]::NewGuid().ToString('N')
             $env:EVEREST_610_PROFILE_NAME=$name
@@ -125,9 +126,12 @@ jobs:
             [IO.File]::WriteAllText((Resolve-Path 'project.godot').Path,$original.Replace($anchor,$settings))
             $log=Join-Path $env:RUNNER_TEMP "walk610-$case.log"
             $err=Join-Path $env:RUNNER_TEMP "walk610-$case.err"
+            $caseDir=(New-Item -ItemType Directory "$env:RUNNER_TEMP\walk610-$case-views").FullName
+            $env:EVEREST_610_OUTPUT=$caseDir
             $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
+            if ($case -eq "ratio") { $options=$options.Replace("res://scenes/kathmandu.tscn","--fixed-fps 120 res://scenes/kathmandu.tscn") }
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
-            if (!$proc.WaitForExit(240000)) {
+            if (!$proc.WaitForExit($(if($case -eq "owner"){480000}else{420000}))) {
               # Only the exact previously started disposable process tree.
               $proc.Kill($true); $proc.WaitForExit()
               throw "Owned $case process exceeded its bound"
@@ -139,15 +143,30 @@ jobs:
             Get-Content $log | Where-Object { $_ -match '^KTM610(,| COMPLETE| FAILED)' } | Set-Content (Join-Path $out.FullName "$case.log")
             if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM610 COMPLETE $case") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
           }
+          if (!$failed) {
+            foreach($name in @("cockpit","chase","after-exit")){
+              $file=Join-Path "$env:RUNNER_TEMP\walk610-owner-views" "$name.png"
+              $frame=[System.Drawing.Bitmap]::new($file)
+              try{
+                if($frame.Width -ne 960 -or $frame.Height -ne 540){throw "Unexpected real camera viewport"}
+                $colors=[Collections.Generic.HashSet[int]]::new()
+                for($y=0;$y -lt 540;$y+=19){for($x=0;$x -lt 960;$x+=19){[void]$colors.Add($frame.GetPixel($x,$y).ToArgb())}}
+                if($colors.Count -lt 8){throw "Blank camera view"}
+              }finally{$frame.Dispose()}
+              Copy-Item $file $out.FullName
+            }
+          }
           if ($failed) { throw 'One or more distinct cases failed; inspect retained logs' }
-          "Real input and native draw telemetry captured on ${{ matrix.version }}; physics/camera parity and cadence require independent comparison." >> $env:GITHUB_STEP_SUMMARY
+          "Parked ownership and controlled-ratio telemetry captured on ${{ matrix.version }}; physics/camera parity requires independent comparison; fixed ratio is not wall-time performance." >> $env:GITHUB_STEP_SUMMARY
 
-      # Only authored in-game pose/clock telemetry, never saves, screenshots or host files.
+      # Only authored in-game pose/clock telemetry and explicit view frames, never saves or desktop files.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: walk610-${{ matrix.version }}
-          path: ${{ runner.temp }}/walk610-output/*.log
+          path: |
+            ${{ runner.temp }}/walk610-output/*.log
+            ${{ runner.temp }}/walk610-output/*.png
           retention-days: 1
           if-no-files-found: warn
 
