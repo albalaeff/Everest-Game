@@ -143,6 +143,10 @@ internal sealed partial class Valley
                 for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
                 Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
                 bool textile = slot is 3 or 9 or 10 or 14 or 18 or 24 || !busy && stock == 0;
+                // The raised display runs across this closed bay. Reserve its
+                // actual depth, including folded stock, without blocking a walk-in door.
+                float reach = old && textile ? .81f : .71f;
+                _m.Wall(at(0,.68f-skirt*.5f,reach*.5f),new(w-.28f,1.36f+skirt,reach),angle);
                 if (slot == 20)
                 {
                     // Produce crates and baskets, set back within the display plinth.
@@ -155,8 +159,8 @@ internal sealed partial class Valley
                         {
                             float x = w*(.09f+.08f*j);
                             _m.Drum(at(x,y+.045f,.385f),.39f,.18f,new("966037"),2);
-                            for (int n = -1; n <= 1; ++n)
-                                _m.Ball(at(x+n*.109f,y+.154f-.037f*Math.Abs(n),.42f),
+                            for (int fruit = -1; fruit <= 1; ++fruit)
+                                _m.Ball(at(x+fruit*.109f,y+.154f-.037f*Math.Abs(fruit),.42f),
                                     new(.163f,.157f,.166f),new Color(i==0 ? "819945" : i==1 ? "d39e29" : "c74028"),3);
                         }
                     }

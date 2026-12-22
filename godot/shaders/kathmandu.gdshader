@@ -158,6 +158,28 @@ void fragment() {
         wear *= 0.8+0.2*cos(uv.x*76.)+0.15*step(0.82,fract(uv.y*5.));
         paint += vec3(.32,.23,.09)*step(.76,fract(abs(uv.y*3.1)))*step(.59,fract(uv.x*19.));
     }
+    // The Patan forecourt follows the existing graded ground. No extra
+    // floor, depth offset or change to the walking surface at its seams.
+    if (kind == 12. && up > .6) {
+        vec2 local = world.xz - vec2(-55.,412.);
+        vec2 approach = vec2(22.,-42.);
+        float along = clamp(dot(local,approach)/dot(approach,approach),0.,1.);
+        float aisle = length(local-approach*along);
+        float square = max(abs(local.x),abs(local.y));
+        if (square < 22. || aisle < 3.2) {
+            bool border = (square > 19.8 && aisle > 3.2) || square < 10.;
+            vec2 tile = world.xz / (border ? vec2(.68,.46) : vec2(.345,.1725));
+            tile.x += mod(floor(tile.y),2.)*.5;
+            vec2 joint = abs(fract(tile)-.5);
+            float aa = clamp(length(fwidth(tile)),.014,.5);
+            float seam = smoothstep(.47-aa*.52,.48+aa*.52,max(joint.x,joint.y));
+            float close = 1.-smoothstep(.15,.5,aa);
+            vec3 clay = border ? vec3(.26,.205,.168) : vec3(.295,.125,.076);
+            paint = clay * (.95 + close*(.28*hash(floor(tile))-.12-.36*seam));
+            wear = .82 + .23*patina + .14*grit;
+            rough = .83;
+        }
+    }
     if (up < 0.55 && kind != 8.0) wear *= mix(0.37,1.,smoothstep(0.,0.82+0.56*patina,wall.y));
     if ((kind == 9. || kind == 1.) && up < .55) {
         // Projected weather masks follow the sill. Localised flaking, moss,
@@ -178,7 +200,9 @@ void fragment() {
     if (shell.x > 0. && wall.y >= 3.18) {
         vec2 cell = vec2(UV.x * shell.y, (wall.y-3.18) / shell.x);
         vec2 pane = abs(fract(cell)-.5);
-        float mask = shell.z > .5 ? smoothstep(facade_range*.78,facade_range*1.04,length(VERTEX)) : 1.;
+        // Close the transition one 72 m cell half-diagonal before the
+        // batch range. The foreground frames cover these inset panes.
+        float mask = shell.z > .5 ? smoothstep(facade_range-72.,facade_range-53.,length(VERTEX)) : 1.;
         float aa = clamp(length(fwidth(cell))*.38,.004,.18);
         float edge = max(pane.x,pane.y);
         float sill = 1.-smoothstep(.306-aa,.306+aa,edge);

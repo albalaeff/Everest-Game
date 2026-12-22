@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -9,11 +10,76 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // Query the actual built collision, independently of camera placement.
+    // Use the player's capsule and exclude moving people and traffic.
+    private void CheckPublicRoutes()
+    {
+        var space = GetWorld3D().DirectSpaceState;
+        var player = _feet.GetChild<CollisionShape3D>(0);
+        using var shape = new PhysicsShapeQueryParameters3D { Shape = player.Shape, CollisionMask = 1 };
+        var summit = P(-703,-154);
+        Vector3 Point(Vector3 p, string route, bool hill = false)
+        {
+            p.Y = _valley.Grade.Height(p);
+            if (hill)
+            {
+                using var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up*11, p - Vector3.Up, 3);
+                var contact = RoadGrade.Contact(space,ray);
+                if (contact.Count == 0 || contact["normal"].AsVector3().Y < Mathf.Cos(_feet.FloorMaxAngle))
+                    throw new InvalidOperationException($"Missing or steep support on {route} at {p}");
+                p = contact["position"].AsVector3();
+                if ((p with { Y=0 }).DistanceTo(summit) < 14 &&
+                    Math.Abs(p.Y - _valley.Grade.Height(summit) - 8.5f) > .02f)
+                    throw new InvalidOperationException($"Missing hill surface on {route} at {p}");
+            }
+            var centre = p + player.Position + Vector3.Up*.08f;
+            shape.Transform = new(Basis.Identity,centre);
+            shape.Motion = Vector3.Zero;
+            if (space.IntersectShape(shape,1).Count != 0)
+                throw new InvalidOperationException($"Blocked {route} at {p}");
+            return centre;
+        }
+        void Path(string route, int segments, Func<int,Vector3> position, bool hill)
+        {
+            var a = Point(position(0),route,hill);
+            for (int i = 1; i <= segments; i++)
+            {
+                var b = Point(position(i),route,hill);
+                shape.Transform = new(Basis.Identity,a);
+                shape.Motion = b-a;
+                if (space.CastMotion(shape)[0] < .999f)
+                    throw new InvalidOperationException($"Obstructed {route} between {a} and {b}");
+                a = b;
+            }
+        }
+        foreach (var (name,point) in Places)
+        {
+            var path = Guide(Car,point);
+            if (path.Length < 4 || path[1].DistanceTo(Roads.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
+                path[^2].DistanceTo(Roads.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
+                throw new InvalidOperationException($"Disconnected destination {name}");
+            for (int i = 2; i < path.Length-1; i++)
+                if (!Roads.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
+                    throw new InvalidOperationException($"Off-road graph link for {name}");
+            // The original supply shops and airport have their own interaction checks.
+            if (point == Airport || Shops.Any(s => s.Door == point)) continue;
+            int steps = Mathf.CeilToInt(path[^2].DistanceTo(point)*2);
+            if (steps == 0) Point(point,name);
+            else Path(name,steps,i => path[^2].Lerp(point,(float)i/steps),false);
+        }
+        Path("east stair", 104, i => summit + P(36-i*.25f,0), true);
+        Path("hill gallery", 144, i => summit + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/144)*9.15f,true);
+        Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*24,false);
+        GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
+    }
+
     // Triggered only from CheckCity's isolated debug path. Keep fixed game-metre
     // viewpoints independent of the building generator so the same route can
     // be used on either side of an architecture change.
     private async Task CheckArchitecture()
     {
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        CheckPublicRoutes();
         var day = _valley.Day;
         day.SkipHours(4); // 11:30, clear after the first morning shower.
         _hud.Visible = false;

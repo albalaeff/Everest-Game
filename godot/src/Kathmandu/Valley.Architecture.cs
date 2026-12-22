@@ -26,6 +26,8 @@ internal sealed partial class Valley
             sample.Select(a => a.Top).Distinct().Count() >= 5;
     }
 
+    private bool NearTree(Vector3 p) => _trees.Any(t => (t with { Y=0 }).DistanceSquaredTo(p) < 100);
+
     private void Infill(Vector3 p, District district)
     {
         // Keep the entire footprint inside a 7.3 m disc including its balcony.
@@ -56,7 +58,7 @@ internal sealed partial class Valley
         {
             if (Reserved(p) || Civic.Reserved(p) || SacredReserve(p) ||
                 p.DistanceTo(CityRelief.Court) < 33 || Roads.Any(r => r.Distance(p) < r.Width*.5f + 15) ||
-                _trees.Any(t => (t with { Y=0 }).DistanceSquaredTo(p) < 100)) return;
+                NearTree(p)) return;
             for (int j = 0; j < _plots.Count; ++j)
                 if (p.DistanceSquaredTo(_plots[j]) < (j < streetLots ? 15*15 : 10*10)) return;
             const float depth = 6.4f;
@@ -115,7 +117,7 @@ internal sealed partial class Valley
             var outwards = Vector3.Back.Rotated(Vector3.Up, a);
             if (Math.Abs(outwards.X) < .15f || Math.Abs(outwards.Z) < .12f) continue;
             var p = Stupa + outwards * (radius + 2.8f);
-            if (Roads.Any(r => r.Distance(p) < r.Width*.5f+6.9f) ||
+            if (NearTree(p) || Roads.Any(r => r.Distance(p) < r.Width*.5f+6.9f) ||
                 _plots.Any(q => q.DistanceTo(Stupa) >= 45 && q.DistanceSquaredTo(p) < 11*11)) continue;
             float w = 6.85f+.31f*(i%3);
             var plan = CityArchitecture.Plan(District.Boudha, (int)p.X, (int)p.Z, w);

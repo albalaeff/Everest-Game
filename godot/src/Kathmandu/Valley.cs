@@ -67,6 +67,7 @@ internal sealed partial class Valley
                 Tree(p + Y(Grade.Height(p)));
                 continue;
             }
+            if (NearTree(p)) continue;
             _plots.Add(p);
             Infill(p, district);
         }

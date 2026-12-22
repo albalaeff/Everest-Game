@@ -195,10 +195,10 @@ internal sealed partial class HouseKit(StreetMesh mesh, CityArchitecture plan, V
     private void StreetDetails(bool store)
     {
         // Pipe is wall mounted and stops above the shop beam.
-        if (plan.Detail%3 != 0)
+        float top = plan.Recess > 0 ? _height-plan.Course : _height;
+        if (plan.Detail%3 != 0 && top > 3.26f)
         {
             float x = -width*.5f+.105f;
-            float top = plan.Recess > 0 ? _height-plan.Course : _height;
             mesh.Drum(At(x,(top+3.26f)*.5f,.159f),.094f,top-3.26f,_iron,2);
             for (float y = 3.5f; y < top; y += 2.42f)
                 Box(x,y,.10f,.17f,.084f,.25f,_cement,3);

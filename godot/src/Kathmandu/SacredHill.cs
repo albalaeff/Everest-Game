@@ -19,7 +19,7 @@ internal sealed partial class Valley
         {
             var p = Hill + P(x, z);
             float r = Mathf.Sqrt(x * x + z * z);
-            float t = Mathf.SmoothStep(14, 27, r);
+            float t = Mathf.SmoothStep(15.3f, 27, r);
             float drift = Mathf.Sin(x * .74f + z * .29f) * .58f + Mathf.Cos(z * .6f - x * .25f) * .39f;
             float height = float.Lerp(crown, Grade.Height(p) - .18f, t) + drift * t * (1 - t);
             if (x >= 12)
@@ -38,7 +38,7 @@ internal sealed partial class Valley
         for (int z = -27; z < 27; z++)
             for (int x = -27; x < end; x++)
             {
-                bool stone = x >= landing - 2 && Math.Abs(z + .5f) <= 3 || P(x + .5f, z + .5f).LengthSquared() < 196;
+                bool stone = x >= landing - 2 && Math.Abs(z + .5f) <= 3 || P(x + .5f, z + .5f).LengthSquared() < 15.3f * 15.3f;
                 Color c = (stone ? new Color("a48570") : new Color("596641")).Darkened(.081f * rng.NextSingle());
                 c.A = (int)(stone ? Finish.Stone : Finish.Soil) / 15f;
                 tool.SetColor(c);
@@ -109,7 +109,8 @@ internal sealed partial class Valley
         WheelGallery(Hill, 8.23f, true);
         foreach (int side in new[] { -1, 1 })
         {
-            var tower = Hill + P(10.3f, side * 5.34f);
+            // Leave a continuous 9.15 m radius path inside both tower plinths.
+            var tower = Hill + P(11.25f, side * 5.34f);
             DurbarShrine.HillTower(_root, tower + Y(crown), material);
             _m.Wall(tower + Y(3), new(3.84f, 6, 3.84f));
         }
