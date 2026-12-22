@@ -25,6 +25,9 @@ public partial class City
                 using var image = GetViewport().GetTexture().GetImage();
                 render($"luggage-{shot++:D3}", image);
             }
+            if (!float.IsFinite(_traveller.GripError)) throw new InvalidOperationException("Invalid grip");
+            if (_traveller.GripError > .003f)
+                GD.Print($"KTM REACH t={_take:F3} miss={_traveller.GripError * 1000:F1}mm bag={Vehicle.ToLocal(_case.World.Origin)}");
             if (_traveller.GripError > maxError) { maxError = _traveller.GripError; worstTime = _take; }
             if (!ReferenceEquals(_case, original) || !_case.World.IsFinite() || !_feet.Position.IsFinite())
                 throw new InvalidOperationException("Lost case or non-finite motion");

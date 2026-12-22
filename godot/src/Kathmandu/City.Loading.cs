@@ -124,7 +124,7 @@ public partial class City
         Vehicle.Hatch.Set(hatch);
         _towYaw = heading;
 
-        _case.Pose(bag, extension, dt, lift == 0);
+        _case.Pose(bag, extension, dt, lift == 0 || t >= 5.97f);
         _caseBody.Transform = bag;
         _caseBody.CollisionLayer = lift > .98f ? 0u : 32u;
 

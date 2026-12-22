@@ -75,8 +75,7 @@ public partial class City
         {
             query.Shape = shape;
             query.Transform = new(pose.Basis, pose * offset);
-            using var hits = space.IntersectShape(query, 1);
-            return hits.Count == 0;
+            return space.IntersectShape(query, 1).Count == 0;
         }
         return Clear(_caseShell, Vector3.Up * .33f) && Clear(_caseHandle, new(0, .785f, -.078f));
     }

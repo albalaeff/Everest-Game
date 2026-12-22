@@ -165,6 +165,10 @@ internal sealed partial class Traveller
         for (int i = 0; i < _standing.Length; i++)
             _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), weight));
 
+        // On this Biped rig both thighs descend from Spine. Preserve the
+        // sampled feet before hinging the torso, then solve back to the floor.
+        var leftFoot = Pose(_sides[0].Foot);
+        var rightFoot = Pose(_sides[1].Foot);
         if (cue.Bend > 0)
         {
             int waist = _rig.GetBoneParent(_spine);
@@ -182,7 +186,7 @@ internal sealed partial class Traveller
                 Orient(limb.Arm, new Basis(Vector3.Right, -.25f * tuck) * Pose(limb.Arm).Basis);
                 Orient(limb.Elbow, new Basis(Vector3.Right, .92f * tuck) * Pose(limb.Elbow).Basis);
             }
-            var foot = Pose(limb.Foot);
+            var foot = limb.Side < 0 ? leftFoot : rightFoot;
             var target = foot.Origin - _model.Position;
             // Redirect the sampled stride for reverse travel and sidesteps. Keep
             // the feet on their own side of the midline during a lateral pass.

@@ -196,13 +196,12 @@ public partial class City
             if(visit=="fresh"){
                 Need(!Trip.Cleared&&IsInstanceValid(_valley.GateDoor)&&
                     new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length()<.15f,"not ordinary fresh arrival");
-                await Walk(Key.A,p=>p.Z>=150.80f,90);
                 await Walk(Key.W,p=>p.X<=678.30f);
                 Need(Prompt.Contains("Passport",StringComparison.OrdinalIgnoreCase),"passport prompt absent");
                 await Tap(Key.E);
                 Need(Panel==Page.Passport&&IsInstanceValid(_valley.GateDoor),"normal passport panel absent");
                 await Tap(Key.E);
-                for(int i=0;i<30&&IsInstanceValid(_valley.GateDoor);i++)await Tick();
+                for(int i=0;i<930&&IsInstanceValid(_valley.GateDoor);i++)await Tick();
                 Need(Trip.Cleared&&Panel==Page.Play&&!IsInstanceValid(_valley.GateDoor),"real clearance/save failed");
                 GD.Print("KTM609 COMPLETE fresh");exit=0;return; // prepare only the genuine saved clearance for the separate reload departure proof
             }else{

@@ -1,8 +1,6 @@
 name: Kathmandu first-person review
 
 on:
-  push:
-    branches: ["feature/608-airport-luggage"]
   pull_request:
     branches: [main]
     paths:
@@ -26,7 +24,7 @@ concurrency:
 
 jobs:
   traveller:
-    if: github.event.repository.private == false && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 45
     defaults:
