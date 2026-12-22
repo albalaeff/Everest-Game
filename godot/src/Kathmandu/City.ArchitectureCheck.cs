@@ -93,7 +93,6 @@ public partial class City
         if (!PrepareStairWalk()) throw new InvalidOperationException("Stair visit");
         CheckPublicRoutes();
         var day = _valley.Day;
-        day.SkipHours(4); // 11:30, clear after the first morning shower.
         _hud.Visible = false;
         var lens = new Camera3D { Near = _camera.Near, Far = _camera.Far, Fov = _camera.Fov };
         AddChild(lens);
@@ -136,8 +135,10 @@ public partial class City
             Shot(name, from + from.DirectionTo(to) * metres, Towards(from, to) + turn, .24f);
         Task ThamelView(string name) => StreetView(name, Thamel, North, 26, .12f);
 
+        await Shot("morning", Valley.Market(48,0), Towards(Valley.Market(48,0),Valley.Market(43,-5)), .14f);
+        day.SkipHours(4); // 11:30, clear after the first morning shower.
         await ClaySquare(Shot);
-        await Shot("square", Durbar + P(-2,32), -.15f, -.46f, 29);
+        await Shot("square", Durbar + P(-4,53), -.065f, -.64f, 37);
         await Shot("palace", Durbar + P(-7,-12), -1.32f, .22f);
         await Shot("taleju", Durbar + P(-5,-28), -1.55f, .24f);
         await Shot("gate", Durbar + P(4,-17), -Mathf.Pi/2, .22f);
@@ -212,6 +213,7 @@ public partial class City
         lens.MakeCurrent();
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
+        await Shot("closed-flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
         day.Advance(14 * 5); // 19:20, inside the day-zero outage.
         await ThamelView("thamel-outage");

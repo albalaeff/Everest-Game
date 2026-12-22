@@ -116,19 +116,20 @@ public partial class ExpeditionCar
         var spokes = trim["Hub"].Mesh;
         spokes.SurfaceSetMaterial(0, finish);
         _rim = Model.Part(_cabin, spokes, new(.395f, .373f, -.416f));
-        var hoop = new TorusMesh
+        TorusMesh Hoop(int rings, int segments) => new()
         {
             InnerRadius = GripRadius - GripThickness,
             OuterRadius = GripRadius + GripThickness,
-            Rings = 96,
-            RingSegments = 20,
+            Rings = rings,
+            RingSegments = segments,
             Material = wrap
         };
-        // The street view borrows the same mesh at rest. Only the original cabin rim moves.
+        // Preserve the cockpit rim, stitch positions and hand targets. The
+        // stationary rim seen through the windscreen needs fewer subdivisions.
         var parked = Model.Part(_shell, spokes, _rim.Position - _shell.Position);
         parked.Rotation = Vector3.Right * -.32f;
-        foreach (var hub in new[] { _rim, parked })
-            Model.Part(hub, hoop, Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
+        Model.Part(_rim, Hoop(96, 20), Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
+        Model.Part(parked, Hoop(48, 8), Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
     }
 
     // The two scales share a 261-degree sweep. The heading arrow is in the
@@ -268,7 +269,7 @@ public partial class ExpeditionCar
     // horizontal at each corner and limited by the height on the vertical arc.
     private sealed class Moulding
     {
-        private const int Corner = 10, Count = 4 * (Corner + 1);
+        private const int Corner = 8, Count = 4 * (Corner + 1);
         private readonly SurfaceTool _tool = new();
         internal Moulding() => _tool.Begin(Mesh.PrimitiveType.Triangles);
 

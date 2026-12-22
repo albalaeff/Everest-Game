@@ -103,10 +103,16 @@ internal sealed partial class StreetLife
             }
         }
 
-        public void Push(Vector3 bar, bool chatting, float dt)
+        public void Push(Vector3 bar, bool chatting, bool waiting, bool returning, float dt)
         {
+            // Drive the loaded cart forward, take the weight off at the
+            // stall, then check over the shoulder while backing out.
             _look = Mathf.MoveToward(_look, chatting ? 1 : 0, dt * 2.5f);
-            Look(.095f - .15f * _look, .83f * _look, .12f);
+            _work = Mathf.MoveToward(_work, waiting ? 0 : 1, dt * 2.7f);
+            _lift = Mathf.MoveToward(_lift, returning && !waiting ? 1 : 0, dt * 2);
+            float check = Mathf.SmoothStep(0,1,_lift);
+            Look(.14f - .05f * _work - .15f * _look, Mathf.Lerp(-.84f * check,.83f,_look),
+                .065f + _work * (.065f - .05f * check));
             var palm = new Basis(Vector3.Forward, Vector3.Down, Vector3.Left);
             Reach(_left, bar + Vector3.Left * .186f, palm, 1, 1);
             Reach(_right, bar + Vector3.Right * .186f, palm, 1, 1);
@@ -188,12 +194,27 @@ internal sealed partial class StreetLife
             Reach(_right, new(side, height, -.37f), new Basis(Vector3.Forward, Vector3.Up, Vector3.Right), beat, .11f);
         }
 
-        public void Compare(float time, float chat, float dt)
+        public void Compare(int id, float chat, float dt)
         {
-            _work = Mathf.MoveToward(_work, chat > .6f ? 1 : 0, dt * 2.1f);
-            float offer = Mathf.Sin(time * 3.4f);
-            Reach(_right, new(.17f + .078f * offer, 1.14f, -.37f),
-                new Basis(Vector3.Forward, Vector3.Up, Vector3.Right), _work, .21f);
+            if (chat > 0 && _greet <= 0) { _take++; _elapsed = 0; }
+            _greet = chat;
+            _elapsed += dt;
+            // Tilt the palm to ask, indicate the higher shelf or draw the
+            // hand back towards the chest. Let it settle before walking.
+            int take = (id + _take) % 3;
+            float t = _elapsed * (1 + .07f * (id % 4));
+            float beat = Mathf.SmoothStep(.07f,.65f,t) - Mathf.SmoothStep(1.38f,2.1f,t);
+            _work = Mathf.MoveToward(_work, chat > .5f ? beat : 0, dt * 2.4f);
+            float turn = Mathf.SmoothStep(.55f,1.22f,t);
+            var target = take switch
+            {
+                0 => new Vector3(.17f + .13f * turn,1.1f,-.37f),
+                1 => new Vector3(.25f,1.28f + .15f * turn,-.38f),
+                _ => new Vector3(.13f,1.22f,-.39f + .16f * turn)
+            };
+            var palm = new Basis(Vector3.Right,take == 0 ? -.38f * turn : .21f)
+                * new Basis(Vector3.Forward,Vector3.Up,Vector3.Right);
+            Reach(_right,target,palm,_work,take == 2 ? .54f : .16f);
         }
     }
 }

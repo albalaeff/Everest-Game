@@ -15,11 +15,11 @@ internal sealed partial class StreetLife
 
     private void Meet(Walker p)
     {
-        if (p == _sweeper || p == _flowerSeller || p == _clothSeller) return;
+        if (p == _sweeper || p == _flowerSeller || p == _clothSeller || p == _grainSeller) return;
         if (p.Person.Job == Trade.Visitor && p.Standing && p.Work.DistanceSquaredTo(Ason) < 50 * 50 &&
             p.Body.Position.DistanceSquaredTo(Ground(p.Work)) < .25f && !_day.Bandh)
         {
-            foreach (var seller in new[] { _clothSeller, _flowerSeller })
+            foreach (var seller in new[] { _clothSeller, _flowerSeller, _grainSeller })
             {
                 if (!seller.Body.Visible || seller.Chat > 0 || seller.Cooldown > 0 ||
                     seller.Body.Position.DistanceSquaredTo(p.Body.Position) > 2.5f || !Clear(p, seller.Body.Position)) continue;
@@ -44,7 +44,7 @@ internal sealed partial class StreetLife
         if (!Neighbours(p) || p.Person.Mood < 30) return;
         foreach (var other in _near)
         {
-            if (other == p || other == _sweeper || other == _flowerSeller || other == _clothSeller ||
+            if (other == p || other == _sweeper || other == _flowerSeller || other == _clothSeller || other == _grainSeller ||
                 other.Cooldown > 0 || other.Chat > 0 || other.Sheltering || !Neighbours(other)) continue;
             bool directions = p.Person.Job == Trade.Guide && other.Person.Job == Trade.Visitor;
             bool acquainted = p.Person.Job == Trade.Neighbour && other.Person.Job == Trade.Neighbour;

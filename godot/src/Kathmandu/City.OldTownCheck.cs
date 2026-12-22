@@ -134,13 +134,13 @@ public partial class City
 
     private async Task ClaySquare(Func<string,Vector3,float,float,float,Task> shot)
     {
-        var clay = new StandardMaterial3D { AlbedoColor = new("dfd6bf"), Roughness = 1 };
+        var clay = new StandardMaterial3D { AlbedoColor = new("a69177"), Roughness = 1 };
         var surfaces = FindChildren("*","MultiMeshInstance3D",true,false).OfType<MultiMeshInstance3D>()
             .Select(m => (Part:m, Saved:m.MaterialOverride)).ToArray();
         try
         {
             foreach (var s in surfaces) s.Part.MaterialOverride = clay;
-            await shot("massing",Durbar + P(-5,39),-.13f,-.5f,36);
+            await shot("massing",Durbar + P(-4,53),-.065f,-.64f,37);
         }
         finally { foreach (var s in surfaces) s.Part.MaterialOverride = s.Saved; }
     }

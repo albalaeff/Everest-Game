@@ -14,6 +14,7 @@ Stations in this table are metres from Asan towards Indra along the shop row. Po
 
 | Station | What to look for |
 | --- | --- |
+| Junction | The spice, grain and chilli counters face three different approaches. A visitor walks along the Ratna footway to the grain counter. |
 | 12.86 and 14.2 | A flower seller and a visitor. When present together the visitor approaches the flower baskets, compares the display and talks to the seller. |
 | 21.34 | Take the passage and turn towards the two neighbours. Face the resident nearer the lattice and press **E**. The conversation records the sheltered sill in the journal. |
 | 28.7 | A short shopping trip stops beside the carved bay and leaves the door clear for the parcel. |
@@ -22,7 +23,7 @@ Stations in this table are metres from Asan towards Indra along the shop row. Po
 
 StreetLife adds the actors after the traffic and airport groups. The handcart and its pusher test separate collision volumes. The wheels follow the two road heights, spin by signed travel and trigger a positional rattle at uneven intervals measured along the path. Actor and prop poses use the same physics tick. Sampled hand, head and torso rotations are restored before the next animation seek or a return to the cast pool. The spring scale moves one instance from the physical tray. Only successful trades change the stock count or the NPCs’ balances.
 
-The sales and deliveries use appointment slots. A visit outside trading hours or during a shutdown can be quieter. For a fresh shift, leave the area until the actors are outside their normal visibility range. Crowd admission applies the new time of day without deleting a person on screen.
+The porter leans into the load, rests at the counter and looks back on the return. Shoppers can turn a palm up, indicate a high shelf or draw a hand back. The sales and deliveries use appointment slots. A visit outside trading hours or during a shutdown can be quieter. For a fresh shift, leave the area until the actors are outside their normal visibility range. Crowd admission applies the new time of day without deleting a person on screen.
 
 ## Hosted checks
 

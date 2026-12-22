@@ -14,14 +14,14 @@ internal sealed partial class Valley
     private static readonly int[] NewRoadTrades = [16, 29, 15, 28, 7, 23, 31, 16, 22, 8, 17, 29];
     private static readonly int[] ThamelTrades = [24, 2, 5, 7, 3, 4, 22, 30, 11, 24, 1, 25, 10, 31];
 
-    private void MarketCounter(Func<float,float,float,Vector3> at, float yaw, float w, int seed)
+    private void MarketCounter(Func<float,float,float,Vector3> at, float yaw, float w, int seed, int frameRange = 2)
     {
         // End the frontage at the plinth edge. The hem of the canvas cover
         // stays above the walking volume and the sacks stay behind the rail.
         var canvas = _cloth[seed % _cloth.Length];
         var timber = new Color("70412d");
         void Box(float x,float y,float z,float width,float height,float depth,Color paint) =>
-            _m.Box(at(x,y,z),new(width,height,depth),paint,yaw,range:2);
+            _m.Box(at(x,y,z),new(width,height,depth),paint,yaw,range:frameRange);
         float span = Math.Min(w-.52f,5.9f);
         int n = (int)(span/.49f);
         Box(0,.37f,.37f,span,.62f,.69f,timber);

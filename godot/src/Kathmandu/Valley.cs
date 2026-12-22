@@ -72,6 +72,8 @@ internal sealed partial class Valley
             Infill(p, district);
         }
         RearRows();
+        SquareEdges();
+        CornerMarkets();
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
         CourtPassage();
@@ -149,6 +151,10 @@ internal sealed partial class Valley
                 // Slide the service run along the kerb, clear of the two villa gates.
                 if (pole.DistanceTo(P(-282,-316)) < 6 || pole.DistanceTo(P(-35,-338)) < 6)
                     pole += d * 6.5f;
+                // Keep the Chittadhar sweet shop's central aisle open. Carry
+                // the service line on the same footway beside the door jamb.
+                if (road.A == Chittadhar && road.B == Ason && dir < 0 && i == 66)
+                    pole -= d * 1.65f;
                 pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
                 bool renewed = CityArchitecture.At(pole.X,pole.Z) == District.NewRoad;
