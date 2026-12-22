@@ -139,7 +139,7 @@ internal sealed class RoadGrade
                     Cut(pieces, r.Road.A, r.Side, side * (r.Edge - margin));
         var (centre, type) = r.Stamp(r.Bay(mid.Y));
         if (type is < 0 or > 2 || Abs(centre.Y - mid.Y) > 8 || Abs(centre.X - mid.X) > 7) return;
-        var radius = type switch { 0 => new Vector2(.64f,.94f), 1 => new(.41f,.41f), _ => new(1,2.04f) };
+        var radius = type switch { 0 => r.HollowRadius(r.Bay(mid.Y)), 1 => new(.41f,.41f), _ => new(1,2.04f) };
         foreach (float t in new[] { -1, -.56f, 0, .56f, 1 })
         {
             Cut(pieces, r.Road.A, r.Side, centre.X + t * radius.X);
@@ -162,7 +162,9 @@ internal sealed class RoadGrade
             height = Max(height, ramp * Clamp01((2.5f - u) / .45f));
         }
         float variation = .006f * Sin(p.X * .47f + p.Z * .29f) * Cos(p.Z * .31f);
-        return (.06f + variation) * height * Max(0, clearance);
+        var pagoda = Thamel + P(-13,15);
+        float threshold = Max(Abs(p.X - pagoda.X), Abs(p.Z - pagoda.Z));
+        return (.06f + variation) * height * Max(0, clearance) * Mathf.SmoothStep(6, 10, threshold);
 
         static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     }
@@ -275,7 +277,7 @@ internal sealed class RoadGrade
                     var uv = r.Local(mid);
                     if (Abs(uv.X) > r.Edge + 2.5f + 6 || Min(uv.Y, r.Length - uv.Y) < -r.Edge * .72f - 6) continue;
                     nearby.Add(r);
-                    Slice(polygons, r, uv);
+                    if (!RoadSurface.LevelCell(mid)) Slice(polygons, r, uv);
                     foreach (int side in new[] { -1, 1 })
                         foreach (float d in new[] { 0, .32f, 2.05f, 2.5f })
                             Cut(polygons, r.Road.A, r.Side, side * (r.Edge + d));

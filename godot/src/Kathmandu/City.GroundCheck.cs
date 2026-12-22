@@ -23,6 +23,14 @@ public partial class City
             if (Math.Abs(y - _valley.Grade.Height(p)) > .002f) throw new InvalidOperationException($"Contact mismatch at {p}");
             return y;
         }
+        var pagoda = Thamel + P(-13,15);
+        var deck = Support(pagoda);
+        foreach (var corner in new[] { P(-3,-3), P(-3,3), P(3,-3), P(3,3) })
+            if (Math.Abs(Support(pagoda + corner) - deck) > .002f)
+                throw new InvalidOperationException("Uneven Thamel shrine pad");
+        if (RoadSurface.At(P(-55,412)).Kind != GroundKind.Stone ||
+            RoadSurface.At(P(-55,396)).Kind != GroundKind.Brick)
+            throw new InvalidOperationException("Missing Patan paving");
         var yard = StreetDetail.Centre;
         float drop = Support(yard + StreetDetail.Axis * 5.61f) - Support(yard);
         if (drop is < .119f or > .137f || RoadSurface.At(yard).Kind != GroundKind.Brick)

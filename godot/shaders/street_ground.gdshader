@@ -71,6 +71,27 @@ void fragment() {
         base = mix(vec3(.236,.165,.099)*.76 + chips*.29,grass,max(fringe,.54*green));
         relief = .35;
         rough = .94;
+        // Preserve the Patan threshold and its northeast approach when the
+        // graded Soil moves off kathmandu.gdshader. No coplanar second floor.
+        vec2 local = p - vec2(-55.,412.);
+        vec2 approach = vec2(22.,-42.);
+        float along = clamp(dot(local,approach)/dot(approach,approach),0.,1.);
+        float aisle = length(local-approach*along);
+        float square = max(abs(local.x),abs(local.y));
+        if (square < 22. || aisle < 3.2) {
+            bool border = (square > 19.8 && aisle > 3.2) || square < 10.;
+            vec2 tile = p / (border ? vec2(.68,.46) : vec2(.345,.1725));
+            tile.x += mod(floor(tile.y),2.)*.5;
+            vec2 seam = abs(fract(tile)-.5);
+            float pixel = clamp(length(fwidth(tile)),.014,.5);
+            float close = 1.-smoothstep(.15,.5,pixel);
+            joint = smoothstep(.47-pixel*.52,.48+pixel*.52,max(seam.x,seam.y))*close;
+            vec3 clay = border ? vec3(.26,.205,.168) : vec3(.295,.125,.076);
+            base = clay * (.95 + close*(.28*block_hash(floor(tile))-.12)-.36*joint);
+            rough = .83;
+            relief = .14;
+            basin = .18*joint;
+        }
     } else if (kind == 3. || kind == 4.) {
         // Gravel stands proud of the fines where the wheel paths have washed out.
         float stones = smoothstep(.31,.73, .42*height+.35*drift.g+.23*fleck.b +
@@ -173,8 +194,9 @@ void fragment() {
         float vis = near_weight*COLOR.b;
         if (station <= UV2.y-16. && kind!=1. && kind!=2.) {
             if (feature==0.) {
-                float d = length(delta/vec2(.64,.94))+.22*(fleck.g-.5)+.095*(grit-.5);
-                float border = band(d-.79,.18,aa)*vis;
+                vec2 radius = vec2(.39,.56)+vec2(.043,.061)*mod(id,7.);
+                float d = length(delta/radius)+.26*(fleck.g-.5)+.12*(grit-.5);
+                float border = band(d-.79,.16,aa)*vis*smoothstep(.15,.55,grit*.32+fleck.g*.68);
                 base = mix(base,chips*.56,border*.87);
                 base *= 1.-.54*vis*(1.-smoothstep(.45,.83,d));
                 relief += .55*border;

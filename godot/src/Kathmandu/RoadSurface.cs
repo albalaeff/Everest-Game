@@ -49,13 +49,17 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
     private static float PadDistance(Vector3 p)
     {
         float terminal = Max(Abs(p.X - 635) - 33, Abs(p.Z - 150) - 33);
+        // Same 24 m square as the level Thamel pad in CityRelief. The old
+        // diagonal street crosses the small shrine. Keep its threshold unbroken.
+        float pagoda = Max(Abs(p.X - (Thamel.X - 13)), Abs(p.Z - (Thamel.Z + 15))) - 12;
         float square = Max(Abs(p.X - Durbar.X) - 41, Abs(p.Z - Durbar.Z) - 38);
         float stupa = Max(Abs(p.X - Stupa.X) - 37, Abs(p.Z - Stupa.Z) - 37);
         float bank = Max(Abs(p.X - 477) - 13, Abs(p.Z - 80) - 230);
-        return Min(Min(terminal,square),Min(stupa,bank));
+        return Min(pagoda,Min(Min(terminal,square),Min(stupa,bank)));
     }
 
     internal static bool Protected(Vector3 p) => PadDistance(p) <= 0;
+    internal static bool LevelCell(Vector3 centre) => PadDistance(centre) <= -CityRelief.Step * .5f;
 
     // One deterministic strip per link, in the same order used to cut junctions.
     internal readonly record struct Strip(Street Road)
@@ -73,6 +77,11 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         // series of road-space stamps keeps the contact mesh and shader in register.
         internal float Pitch => 41 + Seed % 17;
         internal int Bay(float y) => (int)Floor(y / Pitch);
+        internal Vector2 HollowRadius(int bay)
+        {
+            int id = Seed + bay * 7;
+            return new(.39f + .043f * (id % 7), .56f + .061f * (id % 7));
+        }
         internal (Vector2 Centre, int Type) Stamp(int bay)
         {
             int id = Seed + bay * 7;
@@ -101,7 +110,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
             var d = uv - centre;
             float hollow = 0;
             if (type == 0)
-                hollow = (loose ? .041f : .032f) * (1 - Mathf.SmoothStep(.12f, 1, (d / new Vector2(.64f, .94f)).Length()));
+                hollow = (loose ? .041f : .032f) * (1 - Mathf.SmoothStep(.12f, 1, (d / HollowRadius(Bay(uv.Y))).Length()));
             if (Kind is GroundKind.Concrete or GroundKind.Brick or GroundKind.Dirt)
                 hollow += .022f * (1 - Mathf.SmoothStep(.04f, .15f, Abs(Edge - x - .15f)));
             if (type == 1) crown += .014f * (1 - Mathf.SmoothStep(.25f, .41f, d.Length()));
@@ -134,6 +143,20 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
             }
             if (Min(uv.Y, r.Length - uv.Y) > 9.5f)
                 fallback = margin > -.32f ? GroundKind.Kerb : GroundKind.Concrete;
+        }
+        if (fallback == GroundKind.Soil)
+        {
+            // Same footprint as the Patan Soil inlay in street_ground.gdshader.
+            var local = new Vector2(p.X + 55, p.Z - 412);
+            if (local.LengthSquared() < 52 * 52)
+            {
+                var approach = new Vector2(22, -42);
+                float t = Math.Clamp(local.Dot(approach) / approach.LengthSquared(), 0, 1);
+                float aisle = (local - approach * t).Length();
+                float square = Max(Abs(local.X), Abs(local.Y));
+                if (square < 22 || aisle < 3.2f)
+                    return new(square > 19.8f && aisle > 3.2f || square < 10 ? GroundKind.Stone : GroundKind.Brick);
+            }
         }
         return new(fallback, 0, fallback == GroundKind.Soil ? .72f : 0);
     }
