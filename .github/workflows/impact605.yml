@@ -147,7 +147,8 @@ jobs:
           if ($result -ne 0 -or [System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Test or cursor release failed' }
           if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game process remains' }
           if (!(Select-String -Quiet -Path $log -Pattern "^IMPACT605 COMPLETE $env:VERSION$") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { throw 'Fixture/engine error or missing completion' }
-          foreach ($name in @('first','second','cabin','exterior-return')) {
+          if (!(Select-String -Quiet -Path $log -Pattern '^IMPACT605 RECOVERY PASS$')) { throw 'Missing recovery verification' }
+          foreach ($name in @('first','second','cabin','exterior-return','chase-before','chase-recovered','chase-recontact')) {
             $frame=[System.Drawing.Bitmap]::new((Join-Path $env:EVEREST_IMPACT605_OUTPUT "$name.png"))
             try {
               if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw 'Unexpected frame size' }
@@ -158,7 +159,7 @@ jobs:
               if ($colors.Count -lt 8) { throw 'Blank image' }
             } finally { $frame.Dispose() }
           }
-          "Isolated actual game car and inputs; no StreetLife, city arrival or normal chase claim. Compare traces/views independently." >> $env:GITHUB_STEP_SUMMARY
+          "Isolated actual game car and inputs; stationary City chase pose only, no StreetLife or city arrival. Compare traces/views independently." >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         if: always()
         with:

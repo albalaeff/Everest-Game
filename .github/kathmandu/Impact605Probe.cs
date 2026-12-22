@@ -66,9 +66,10 @@ public partial class Impact605Probe : Node3D
         var tree=GetTree();var keys=new[]{Key.W,Key.S,Key.Space};
         string outDir=OS.GetEnvironment("EVEREST_IMPACT605_OUTPUT");
         async Task Tick()=>await ToSignal(tree,SceneTree.SignalName.PhysicsFrame);
+        float laneZ=153;
         void Guard(){
             Need(GetWindow().HasFocus()&&Engine.TimeScale==1&&Engine.PhysicsTicksPerSecond==60&&_car.Driving&&Input.MouseMode==Input.MouseModeEnum.Captured,"lost normal fixture input");
-            Need(_car.GlobalPosition.X>=646.5f&&_car.GlobalPosition.X<=656.0f&&Mathf.Abs(_car.GlobalPosition.Z-153)<.4f&&_car.GlobalBasis.Y.Y>.97f&&_car.GlobalBasis.Z.Dot(Vector3.Right)>.99f&&Mathf.Abs(_car.Speed)<3.7f&&Wheels(),"outside straight supported empty-fixture guard");
+            Need(_car.GlobalPosition.X>=646.5f&&_car.GlobalPosition.X<=656.0f&&Mathf.Abs(_car.GlobalPosition.Z-laneZ)<.4f&&_car.GlobalBasis.Y.Y>.97f&&_car.GlobalBasis.Z.Dot(Vector3.Right)>.99f&&Mathf.Abs(_car.Speed)<3.7f&&Wheels(),"outside straight supported empty-fixture guard");
         }
         void Log(string phase,int tick){
             var m=Marks();
@@ -129,11 +130,11 @@ public partial class Impact605Probe : Node3D
                 if(i%15==0)Log("sustain",i);
             }
             KeyEvent(Key.S,false);Need(Marks().signature==first,"duplicate or changed mark during press");
-            async Task Retreat(string phase){
+            async Task Retreat(string phase,float distance=3.2f){
             int clear=0;bool retreated=false;bool settled=false;
             for(int i=0;i<360;i++){
                 await Tick();Guard();if(i%6==0)Log(phase,i);
-                if(Gap()>=3.2f){retreated=true;break;}
+                if(Gap()>=distance){retreated=true;break;}
                 KeyEvent(Key.W,_car.Speed<2f);
             }
             KeyEvent(Key.W,false);KeyEvent(Key.Space,true);
@@ -151,10 +152,56 @@ public partial class Impact605Probe : Node3D
             Need(!candidate||_car.Qa605Events.Count==2,"two native marked signals missing");
             var secondMarks=Marks();var second=secondMarks.signature;Need(!candidate||firstMarks.entries.All(e=>secondMarks.entries.Contains(e,StringComparer.Ordinal)),"first persistent mark missing");
             foreach(var e in _car.Qa605Events)Need(e.layer==1&&e.speed>=2.5f&&e.speed<5.5f&&!e.heavy,"unexpected actual contact classification");
-            await Retreat("retreat-second");Need(Marks().signature==second,"second mark changed after retreat");ViewRear();await Shot("second");
+            await Retreat("retreat-second",4.7f);Need(Marks().signature==second,"second mark changed after retreat");ViewRear();await Shot("second");
             _car.ShowCabin(true);_camera.GlobalPosition=_car.ToGlobal(new(.48f,1.05f,.18f));_camera.LookAt(_car.ToGlobal(new(.48f,1.03f,-7f)));
             await Shot("cabin");Need(Marks().signature==second,"cabin changed overlays");
             _car.ShowCabin(false);ViewRear();await Shot("exterior-return");Need(Marks().signature==second,"exterior restore changed overlays");
+            // The airport lane is at z=150, three metres from the parked test lane.
+            // Use City._Process's settled zero-pitch, zero-orbit chase pose at a
+            // confirmed unobstructed stop. The real City and its actors stay out.
+            async Task Chase(string name){
+                await Tick();Guard();
+                var focus=_car.GlobalPosition+Vector3.Up*1.13f;
+                var back=Vector3.Back.Rotated(Vector3.Up,_car.Rotation.Y);
+                var offset=Vector3.Up*1.71f+back*(6.41f+Math.Min(1.45f,Math.Abs(_car.Speed)*.065f));
+                using var ray=PhysicsRayQueryParameters3D.Create(focus,focus+offset,1);
+                Need(GetWorld3D().DirectSpaceState.IntersectRay(ray).Count==0&&focus.X+offset.X<Face,"chase obstructed");
+                _camera.Far=5800;
+                _camera.GlobalPosition=focus+offset;_camera.LookAt(focus-back*2);
+                Log(name,0);
+                await Shot(name);
+            }
+            await Chase("chase-before");
+            await Tick();Guard();
+            var parked=_car.GlobalPosition;
+            Need(Gap()>4.6f&&Marks().signature==second&&!keys.Any(Input.IsPhysicalKeyPressed),"not clear for recovery");
+            _car.Recover();
+            laneZ=150;
+            Need(_car.GlobalPosition.DistanceTo(new Vector3(parked.X,.83f,laneZ))<.01f
+                &&_car.LinearVelocity.IsZeroApprox()&&_car.AngularVelocity.IsZeroApprox(),"wrong airport recovery pose or velocity");
+            Log("recover",0);
+            for(int i=1;i<=120;i++){
+                await Tick();Guard();
+                Need(Gap()>4.6f&&!NearWall(.018f)&&Marks().signature==second
+                    &&_car.Qa605Events.Count==(candidate?2:0),"recovery contact or overlay change");
+                if(i%20==0)Log("settling",i);
+            }
+            Need(Mathf.Abs(_car.GlobalPosition.Y-.67f)<.02f&&_car.LinearVelocity.Length()<.1f
+                &&_car.AngularVelocity.Length()<.1f,"vehicle did not settle on four tyres");
+            await Chase("chase-recovered");
+            await Hit("third");
+            var third=Marks();
+            Need(third.count==(candidate?3:0)&&_car.Qa605Events.Count==third.count
+                &&secondMarks.entries.All(e=>third.entries.Contains(e,StringComparer.Ordinal)),"wrong marks after recontact");
+            if(candidate){
+                var hit=_car.Qa605Events[2];
+                Need(hit.layer==1&&hit.speed>=2.5f&&hit.speed<5.5f&&!hit.heavy&&hit.point.IsFinite()
+                    &&hit.point.Z>2.2f,"wrong post-recovery impact");
+            }
+            await Retreat("retreat-third",4.7f);
+            await Chase("chase-recontact");
+            Need(Marks().signature==third.signature&&_car.Qa605Events.Count==third.count,"marks changed after recontact");
+            GD.Print("IMPACT605 RECOVERY PASS");
             GD.Print("IMPACT605 COMPLETE "+(candidate?"candidate":"stock"));exit=0;
         }catch(Exception e){GD.PushError("IMPACT605 FAILED "+e);}
         finally{
