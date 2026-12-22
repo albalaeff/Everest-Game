@@ -195,7 +195,7 @@ public partial class City
             Need(id!=0,"actual taxi binding absent");
             if(visit=="fresh"){
                 Need(!Trip.Cleared&&IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-683,_feet.Position.Z-150.65f).Length()<.15f,"not ordinary fresh arrival");
+                    new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length()<.15f,"not ordinary fresh arrival");
                 await Walk(Key.A,p=>p.Z>=150.80f,90);
                 await Walk(Key.W,p=>p.X<=678.30f);
                 Need(Prompt.Contains("Passport",StringComparison.OrdinalIgnoreCase),"passport prompt absent");
@@ -207,7 +207,7 @@ public partial class City
                 GD.Print("KTM609 COMPLETE fresh");exit=0;return; // prepare only the genuine saved clearance for the separate reload departure proof
             }else{
                 Need(Trip.Cleared&&!IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-661,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload");
+                    new Vector2(_feet.Position.X-671.5f,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload");
                 await Walk(Key.W,p=>p.X<=654.45f);
             }
             // The previous run proved actual pickup and stationary E/E. This distinct visual case

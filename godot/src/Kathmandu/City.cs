@@ -63,7 +63,7 @@ public partial class City : Node3D
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
-        _feet.Position = (Trip.Cleared ? P(661, 150) : P(683, 150.65f)) + Vector3.Up * .08f;
+        ReturnToArrivals();
         var fleet = new CityFleet(this, _valley.Grade);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
@@ -81,6 +81,17 @@ public partial class City : Node3D
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
+    }
+
+    private void ReturnToArrivals()
+    {
+        // The clerk stays behind the counter. Start in the lane on a first visit,
+        // beyond the barrier (still indoors) with an existing stamp.
+        ReturnToArrivals();
+        _feet.Velocity = Vector3.Zero;
+        _feet.ResetPhysicsInterpolation();
+        _yaw = Mathf.Pi / 2;
+        _pitch = -.035f;
     }
 
     public override void _Notification(int what)
@@ -147,7 +158,7 @@ public partial class City : Node3D
                 if (Selection == 2)
                 {
                     if (Driving) Vehicle.Recover();
-                    else _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(683, .1f, 150.65f);
+                    else ReturnToArrivals();
                     _nav = 0;
                 }
                 break;
@@ -311,7 +322,7 @@ public partial class City : Node3D
             _step += last.DistanceTo(_feet.Position) * 5.05f;
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
-                _feet.Position = Trip.Cleared ? new(660, .1f, 150) : new(682, .1f, 150.7f);
+                ReturnToArrivals();
         }
         _life.Step(dt, Player, Vehicle.Position, Driving && _driverView);
         _valley.TradeHours(_valley.Day, Player, dt);

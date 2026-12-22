@@ -25,6 +25,15 @@ public sealed class Arrival
     public bool Cleared { get; private set; }
     public int Cash { get; private set; } = Budget;
     public void Clear() => Cleared = true;
+    public bool Stowed { get; private set; }
+
+    public bool Stow()
+    {
+        if (!Cleared || Stowed) return false;
+        Stowed = true;
+        return true;
+    }
+
     public bool Has(int index) => (_items & (1 << index)) != 0;
 
     public bool Buy(int index)
@@ -42,16 +51,19 @@ public sealed class Arrival
         return i >= 0 && Has(i) ? Math.Max(Stock[i].Count, current) : current;
     }
 
-    public string Write() => Cleared ? $"KTM1:{_items}" : "";
+    // KTM1 saves predate the suitcase. Upgrade only once it is in the car.
+    public string Write() => !Cleared ? "" : Stowed ? $"KTM2:{_items}" : $"KTM1:{_items}";
     public static Arrival Read(string data)
     {
         var trip = new Arrival();
-        if (data.StartsWith("KTM1:", StringComparison.Ordinal) && int.TryParse(data.AsSpan(5), out var flags)
+        bool stowed = data.StartsWith("KTM2:", StringComparison.Ordinal);
+        if ((stowed || data.StartsWith("KTM1:", StringComparison.Ordinal)) && int.TryParse(data.AsSpan(5), out var flags)
             && flags >= 0 && flags < 1 << Stock.Length)
         {
             trip.Clear();
             for (int i = 0; i < Stock.Length; i++)
                 if ((flags & (1 << i)) != 0 && !trip.Buy(i)) return new Arrival();
+            if (stowed) trip.Stow();
         }
         return trip;
     }

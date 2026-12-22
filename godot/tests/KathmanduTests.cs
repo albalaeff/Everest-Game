@@ -34,6 +34,26 @@ public class KathmanduTests
     }
 
     [Fact]
+    public void OldClearanceKeepsReceiptsAndStillHasOneBagToLoad()
+    {
+        var fresh = new Arrival();
+        Assert.False(fresh.Stow());
+        Assert.Empty(fresh.Write());
+        var trip = Arrival.Read("KTM1:1");
+        Assert.True(trip.Cleared && trip.Has(0));
+        Assert.False(trip.Stowed);
+        Assert.True(trip.Stow());
+        Assert.False(trip.Stow());
+        var again = Arrival.Read(trip.Write());
+        Assert.True(again.Cleared && again.Stowed && again.Has(0));
+        Assert.Equal(trip.Cash, again.Cash);
+        Assert.True(again.Buy(3));
+        Assert.True(Arrival.Read(again.Write()).Stowed);
+        Assert.False(Arrival.Read("KTM2:32").Cleared);
+        Assert.False(Arrival.Read("KTM2:7").Stowed);
+    }
+
+    [Fact]
     public void AShortWalletCannotBuyAnythingElseOrBecomeNegative()
     {
         var trip = new Arrival();
