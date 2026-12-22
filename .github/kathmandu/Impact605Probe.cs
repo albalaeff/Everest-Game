@@ -36,7 +36,7 @@ public partial class Impact605Probe : Node3D
                 CollisionMask=1,Margin=margin,Exclude=new Godot.Collections.Array<Rid>{_car.GetRid()}};
             foreach(var hit in GetWorld3D().DirectSpaceState.IntersectShape(q,8)){
                 var obj=hit["collider"].AsGodotObject() as CollisionObject3D;
-                Need(obj==_wall&&obj.GetRid()==_wall.GetRid()&&obj.CollisionLayer==1,"unexpected solid in isolated empty fixture");
+                if(obj is null||obj!=_wall||obj.GetRid()!=_wall.GetRid()||obj.CollisionLayer!=1)throw new InvalidOperationException("unexpected solid in isolated empty fixture");
                 if(report)GD.Print($"IMPACT605 WALL exact RID={obj.GetRid()} shape={hit["shape"]} margin={margin:R}");
                 return true;
             }
