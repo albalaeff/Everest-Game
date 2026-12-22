@@ -105,7 +105,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Test independent walk and presentation cases at normal ownership and controlled sampling
-        timeout-minutes: 30
+        timeout-minutes: 34
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -129,18 +129,38 @@ jobs:
             $caseDir=(New-Item -ItemType Directory "$env:RUNNER_TEMP\walk610-$case-views").FullName
             $env:EVEREST_610_OUTPUT=$caseDir
             $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
-            if ($case -eq "ratio") { $options=$options.Replace("res://scenes/kathmandu.tscn","--fixed-fps 120 res://scenes/kathmandu.tscn") }
+            if ($case -eq "ratio") {
+              $options=$options.Replace("res://scenes/kathmandu.tscn","--fixed-fps 120 res://scenes/kathmandu.tscn")
+              if ($options -cnotmatch ' --fixed-fps 120 res://scenes/kathmandu\.tscn -- ') { throw 'Wrong ratio launch' }
+            } elseif ($options.Contains('--fixed-fps')) { throw 'Ownership must use normal timing' }
+            if ($options.Contains('--write-movie')) { throw 'Unexpected movie override' }
+            Write-Host "Launching $options"
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
-            if (!$proc.WaitForExit($(if($case -eq "owner"){480000}else{420000}))) {
+            # Software rendering can take over nine minutes for the 136-draw ratio case.
+            $expired = !$proc.WaitForExit($(if($case -eq "owner"){720000}else{1080000}))
+            if ($expired) {
               # Only the exact previously started disposable process tree.
               $proc.Kill($true); $proc.WaitForExit()
-              throw "Owned $case process exceeded its bound"
             }
             $status=$proc.ExitCode
+            $trace=@(Get-Content $log | Where-Object { $_ -match '^KTM610(,| COMPLETE| FAILED)' })
+            $trace | Set-Content (Join-Path $out.FullName "$case.log")
             Get-Content $log,$err
+            if ($expired) { throw "Owned $case process exceeded its bound, retained $($trace.Count) records" }
             Write-Host "WALK610 $case exit $status cursor $([System.Windows.Forms.Cursor]::Clip)"
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Unexpected cursor/process residue' }
-            Get-Content $log | Where-Object { $_ -match '^KTM610(,| COMPLETE| FAILED)' } | Set-Content (Join-Path $out.FullName "$case.log")
+            if ($case -eq 'ratio') {
+              $draws=@($trace -match '^KTM610,draw,ratio,')
+              $ticks=@($trace -match '^KTM610,tick,ratio,')
+              if ($draws.Count -lt 132 -or $draws.Count -gt 140 -or $ticks.Count -ne 56) { throw "Unexpected samples: $($draws.Count) draws and $($ticks.Count) inspected ticks" }
+              for ($tick=21; $tick -le 44; $tick++) {
+                $pair=@($draws | Where-Object { ($_ -split ',')[4] -eq "$tick" })
+                if ($pair.Count -ne 2) { throw "Expected two draws on moving tick $tick" }
+                $fractions=@($pair | ForEach-Object { [double](($_ -split ',')[6]) } | Sort-Object)
+                if ([Math]::Abs($fractions[0]) -gt 0.001 -or [Math]::Abs($fractions[1]-0.5) -gt 0.001) { throw "Unexpected phases $fractions on tick $tick" }
+              }
+              Write-Host 'Measured 24 moving ticks with both 0 and 0.5 render phases'
+            }
             if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM610 COMPLETE $case") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
           }
           if (!$failed) {

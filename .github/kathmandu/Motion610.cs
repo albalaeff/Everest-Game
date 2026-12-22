@@ -80,8 +80,11 @@ public partial class City
                 &&Panel==Page.Play&&!Trip.Cleared&&!Driving,"not the normal rendered uncleared City");
             Need(mode is "forward" or "strafe" or "turn" or "pause" or "grade" or "ratio","unknown case");
             var args=OS.GetCmdlineArgs();
-            if(mode=="ratio")Need(Array.Exists(args,arg=>arg=="--fixed-fps")&&Array.Exists(args,arg=>arg=="120")&&!Array.Exists(args,arg=>arg=="--write-movie"),"missing explicit controlled ratio");
-            else foreach(var arg in args)Need(arg!="--fixed-fps"&&!arg.StartsWith("--fixed-fps=")&&arg!="--write-movie","unsupported timing or movie override");
+            // Godot consumes --fixed-fps before exposing OS.GetCmdlineArgs().
+            // The runner validates the launch and both measured render phases per moving tick.
+            foreach(var arg in args)
+                Need(arg!="--write-movie" && (mode=="ratio" || !arg.StartsWith("--fixed-fps")),
+                    "unsupported timing or movie override");
             string expected=OS.GetEnvironment("EVEREST_610_PROFILE_NAME");
             string actual=Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProjectSettings.GlobalizePath("user://")));
             Need(System.Text.RegularExpressions.Regex.IsMatch(expected,"^ktm-610-[0-9a-f]{12,32}$")
