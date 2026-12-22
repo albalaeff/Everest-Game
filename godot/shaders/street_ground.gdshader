@@ -9,6 +9,10 @@ uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D pebbles : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D near_wear : repeat_disable, filter_linear;
+uniform sampler2D far_wear : repeat_disable, filter_linear;
+uniform vec2 near_origin;
+uniform vec2 far_origin;
 uniform float rain : hint_range(0, 1);
 uniform float dust_scale : hint_range(0, 1) = .84;
 uniform float joint_depth : hint_range(0, .02) = .009;
@@ -49,8 +53,10 @@ void fragment() {
     float traffic = (1.-smoothstep(.04,.39,wheel)) * inner;
     vec3 chips = texture(gravel, p/2.95 + macro.rg*.067).rgb;
     float height = texture(pebbles,p/2.95).g;
-    float fine = smoothstep(.1,.84, .6*fleck.g+.4*grit);
-    float basin = COLOR.g;
+    float scuff = smoothstep(.14,.83,.44*drift.b+.22*grit+.34*fleck.r);
+    float basin = COLOR.g * smoothstep(.22,.69,drift.b*.78+fleck.g*.22);
+    // Standing water breaks at the high points of the ruts.
+    basin = max(basin, max(0., COLOR.g-.24));
     float gloss = 0.;
     float rough = .85;
     float relief = .14;
@@ -85,11 +91,15 @@ void fragment() {
         rough = .74 + .15*loose - .11*traffic;
         if (dist < 65.) {
             // Warped, interrupted bitumen fissures taper out before the next repair.
-            vec2 q = p + (drift.gb-.5)*.49 + (fleck.rg-.5)*.049;
-            float split = abs(texture(grain,q/149.).r-.48);
-            float fissure = (1.-smoothstep(.002,.013+aa*.39,split)) *
-                smoothstep(.48,.75,drift.r+.13*grit) * near_weight;
-            base *= 1.-.68*fissure;
+            vec2 q = p + (drift.gb-.5)*.42 + (fleck.rg-.5)*.082 +
+                .023*(texture(grain,p/2.95).rg-.5);
+            float split = abs(texture(grain,q/108.).r-.48);
+            float fissure = (1.-smoothstep(.0008,.006+aa*.12,split)) *
+                smoothstep(.46,.79,.64*drift.r+.28*fleck.b+.12*grit) * near_weight;
+            base *= 1.-.56*fissure;
+            // Small aggregate loss and short, disconnected chips beside the paint.
+            base = mix(base,vec3(.075,.054,.044)+chips*.19,
+                loose*smoothstep(.57,.74,.56*fleck.g+.44*grit)*.76);
             float stain = (1.-smoothstep(.16,.27,drift.b+.05*fleck.b)) * (.16+.84*traffic);
             base *= 1.-.32*stain;
             gloss = stain*.38;
@@ -99,7 +109,7 @@ void fragment() {
         float line = band(lateral,.056,aa)*band(mod(UV.y+4.,8.)-4.,1.85,aa)*inner;
         float zebra = band(UV.y-10.,1.28,aa)*band(mod(UV.x+UV2.x-.575,.85)-.425,.22,aa)*
             smoothstep(.6,.7,margin)*step(90.,UV2.y);
-        float paint = smoothstep(.17,.56,.47*drift.g+.25*fleck.r+.28*grit) *
+        float paint = smoothstep(.19,.62,.47*drift.g+.25*fleck.r+.28*grit) *
             (1.-smoothstep(.05,.24,aa)) * (.62+.29*macro.b);
         if (UV2.x > 4.) {
             base = mix(base,vec3(.71,.385,.066),paint*edge);
@@ -112,31 +122,43 @@ void fragment() {
             (kind==7. ? vec2(.34,.88) : vec2(.94,1.27)));
         vec2 pos = UV + (fleck.rg-.5)*(clay ? .003 : .006);
         float row = floor(pos.y/size.y);
+        if (stone) size.x *= .75+.54*block_hash(vec2(row,code+11.));
         if (stone || clay) pos.x += size.x*(mod(row,2.)*.5+.11*block_hash(vec2(row,code)));
         vec2 grid = pos/size;
         vec2 edge = (.5-abs(fract(grid)-.5))*size;
         float bevel = min(edge.x,edge.y);
         vec2 id = floor(grid);
         float tint = block_hash(id);
-        float seam = clay ? .004 : .0075;
+        float seam = (clay ? .004 : .0075) + .008*smoothstep(.58,.82,fleck.b);
+        float sink = smoothstep(.72,.93,tint)*.009;
         float close = 1.-smoothstep(.025,.11,aa);
         // Offset recessed joints along the sightline. Limit at grazing angles.
         vec3 look = (INV_VIEW_MATRIX * vec4(VIEW,0.)).xyz;
-        vec2 shift = look.xz * joint_depth * (1.-smoothstep(.0,.017,bevel)) / max(.38,look.y);
+        vec2 dx = dFdx(p);
+        vec2 dy = dFdy(p);
+        float det = dx.x*dy.y - dx.y*dy.x;
+        vec2 local_look = vec2(0.);
+        if (abs(det) > 0.00000001) {
+            local_look = (dFdx(UV)*(dy.y*look.x-dy.x*look.z) + dFdy(UV)*(dx.x*look.z-dx.y*look.x)) / det;
+        }
+        vec2 shift = local_look * (joint_depth + sink) * (1.-smoothstep(.0,.017,bevel)) / max(.38,look.y);
         vec2 rim = (.5-abs(fract(grid+shift/size)-.5))*size;
         joint = (1.-smoothstep(seam-aa,seam+aa,min(rim.x,rim.y)))*close;
         vec3 stone_map = texture(slate,p/3.3).rgb;
         base = mix(vec3(.295,.263,.214),stone_map,.39);
         if (clay) base = vec3(.29,.094,.049)*.82 + texture(brick,p/2.12).rgb*.44;
         if (!clay && !stone) base = mix(base,vec3(.367,.334,.291),.44);
-        base *= 1.+(tint-.5)*(stone ? .42 : .26)*close;
+        base *= 1.+(tint-.5)*(stone ? .53 : .3)*close;
+        base *= 1.-(stone ? .16 : .08)*(1.-scuff);
+        base = mix(base,vec3(.225,.135,.071),.18*drift.r*scuff*close);
+        base *= 1.-sink*13.*close;
         float moss = smoothstep(.44,.8,drift.g+.24*rain)*joint;
         base = mix(base,vec3(.046,.032,.024),joint*.79);
         base = mix(base,vec3(.047,.081,.017),moss*.81);
         base += vec3(.037)*band(bevel-.011,.004,aa)*close*(1.-joint);
         relief = .19 + .18*joint;
         rough = (stone ? .66 : .81) + .12*(tint-.5)*close;
-        basin += .18*joint;
+        basin += .18*joint + sink*21.*close;
     }
     if (near_weight > 0. && UV2.x > 0. && COLOR.b > .001) {
         // Same stamp index, footprint and pitch as RoadSurface.Strip.Stamp.
@@ -167,8 +189,8 @@ void fragment() {
                 rough = mix(rough,.55,lid);
             } else if (feature==2. && kind==0.) {
                 float d = max(abs(delta.x),abs(delta.y)*.49)+.11*(fleck.g-.5);
-                float patch = (1.-smoothstep(.83,.88,d))*vis;
-                base = mix(base,texture(asphalt,p.yx/2.82).rgb*.62,patch*.92);
+                float repair = (1.-smoothstep(.83,.88,d))*vis;
+                base = mix(base,texture(asphalt,p.yx/2.82).rgb*.62,repair*.92);
                 base *= 1.-.51*band(d-.86,.022,aa)*vis;
             }
         }
@@ -176,11 +198,23 @@ void fragment() {
         float drain = band(margin-.127,.107,aa)*vis;
         float grate = band(mod(UV.y+code,23.)-9.,.48,aa);
         float bars = band(fract(UV.y*13.)-.5,.132,aa*11.)*grate;
-        base = mix(base,mix(vec3(.042,.032,.023),vec3(.146,.124,.106),bars),drain*(.49+.51*grate));
+        base = mix(base,mix(vec3(.035,.025,.02),vec3(.167,.14,.12),bars),drain*(.64+.36*grate));
         basin += drain*.29;
     }
+    // The rolling, world-aligned splat clipmaps contain sparse edge spills, oil and braking marks.
+    if (dist < 45. && UV2.x > 0.) {
+        vec2 small = (p-near_origin)/32.;
+        vec2 large = (p-far_origin)/128.;
+        float inner_weight = 1.-smoothstep(.31,.47,max(abs(small.x-.5),abs(small.y-.5)));
+        float outer_weight = 1.-smoothstep(.34,.48,max(abs(large.x-.5),abs(large.y-.5)));
+        vec3 marks = mix(texture(far_wear,large).rgb,texture(near_wear,small).rgb,inner_weight);
+        marks *= outer_weight*near_weight*(.69+.38*fleck.g);
+        float spill = smoothstep(.12,.59,marks.r+.13*(grit-.5));
+        base *= 1.-.33*spill-.35*marks.g-.29*marks.b;
+        rough = max(.27,rough-.39*spill-.29*marks.g);
+    }
     float water = smoothstep(.48,.97,rain)*smoothstep(.11,.41,basin+.15*(drift.b-.5)+.06*(fleck.g-.5));
-    float wet = rain*(.57+.34*drift.g);
+    float wet = rain*(.45+.31*drift.g+.21*scuff);
     base *= .69+.18*grit+.18*drift.g+.25*macro.r;
     base *= 1.-.28*wet;
     ALBEDO = mix(base,base*.42+vec3(.017,.024,.031),water);

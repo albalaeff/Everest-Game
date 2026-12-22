@@ -11,6 +11,8 @@ internal sealed class StreetWeather
     private float _fall;
     private readonly ShaderMaterial _pavement;
     private float _lastRain = -1;
+    private readonly StreetWear _wear = new();
+    private readonly Viewport _view;
 
     private readonly record struct Roof(Vector3 Center, Basis Local, Vector3 Half);
     private readonly List<Roof> _roofs = [], _nearby = new(64);
@@ -30,6 +32,7 @@ internal sealed class StreetWeather
 
     internal StreetWeather(Node3D root)
     {
+        _view = root.GetViewport();
         var ground = root.GetNode<StaticBody3D>("CityGround");
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
         foreach (var child in root.GetChildren())
@@ -70,6 +73,8 @@ internal sealed class StreetWeather
     internal void Step(float dt, Vector3 viewer, CityDay day, bool sheltered = false)
     {
         // ShopRoom drives its own light and fan from the shared Valley.Day.
+        viewer = _view.GetCamera3D()?.GlobalPosition ?? viewer;
+        _wear.Stream(viewer, _pavement);
         if (day.Rain != _lastRain)
         {
             _lastRain = day.Rain;

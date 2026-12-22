@@ -48,6 +48,18 @@ public partial class City
             var yard = StreetDetail.Centre;
             yard.Y = _valley.Grade.Height(yard);
             await Shot("courtyard", yard - StreetDetail.Axis * 5 + Vector3.Up * 1.72f, yard + StreetDetail.Across * 2);
+            var street = Array.Find(RoadSurface.Strips, r => r.Road.A == Gaushala && r.Road.B == Maitidevi);
+            async Task Detail(string name, int bay)
+            {
+                var (stamp, type) = street.Stamp(bay);
+                var target = street.Road.A + stamp.Y * street.Along + stamp.X * street.Side;
+                var eye = target - street.Along * 1.65f + street.Side * .58f;
+                GD.Print($"GROUND detail {name} station={stamp} type={type}");
+                await Shot(name, eye + Vector3.Up * (_valley.Grade.Height(eye) + 1.31f),
+                    target + Vector3.Up * _valley.Grade.Height(target));
+            }
+            await Detail("cover", 3);
+            await Detail("repair", 2);
             await Lane("descent", Gate, Bridge, 18, 3.8f, 9);
             await Lane("brick", P(-582,-122), Ason, 32, -2.6f, 3.9f);
             await Lane("slab", P(-107,-395), Naxal, 35, 2.4f, 4);
@@ -59,6 +71,7 @@ public partial class City
                     _valley.Day.Advance(7.1f);
                     _valley.Sky.Step(.2f);
                 }
+                await Detail("pothole-"+phase, 0);
                 await Lane("avenue-"+phase, Gaushala, Maitidevi, 24, 4.85f, 4.7f);
                 await Lane("stone-"+phase, Ason, Durbar, 65, -2.7f, 4);
                 await Lane("earth-"+phase, P(-61,371), P(181,366), 25, -2.65f, 4.8f);

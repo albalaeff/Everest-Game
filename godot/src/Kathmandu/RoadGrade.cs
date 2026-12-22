@@ -133,6 +133,10 @@ internal sealed class RoadGrade
         if (r.Kind is GroundKind.Gravel or GroundKind.Dirt)
             for (float y = 2 * Ceiling((mid.Y - 6) / 2); y <= mid.Y + 6; y += 2)
                 Cut(pieces, r.Road.A, r.Along, y);
+        if (r.Kind is GroundKind.Concrete or GroundKind.Brick or GroundKind.Dirt)
+            foreach (int side in new[] { -1, 1 })
+                foreach (float margin in new[] { .10f, .20f, .31f })
+                    Cut(pieces, r.Road.A, r.Side, side * (r.Edge - margin));
         var (centre, type) = r.Stamp(r.Bay(mid.Y));
         if (type is < 0 or > 2 || Abs(centre.Y - mid.Y) > 8 || Abs(centre.X - mid.X) > 7) return;
         var radius = type switch { 0 => new Vector2(.64f,.94f), 1 => new(.41f,.41f), _ => new(1,2.04f) };
@@ -163,7 +167,7 @@ internal sealed class RoadGrade
         static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     }
 
-    private static void Draw(List<Vector3> poly, List<Strip> nearby, List<Face> faces, SurfaceTool tool)
+    private static void Draw(List<Vector3> poly, List<Strip> nearby, List<Face> faces, SurfaceTool tool, bool stitched)
     {
         var centre = Vector3.Zero;
         foreach (var p in poly) centre += p;
@@ -192,6 +196,11 @@ internal sealed class RoadGrade
         if (court) kind = GroundKind.Brick;
         bool channel = kind == GroundKind.Soil && Abs(centre.X - 477) < 9.5f && Abs(centre.Z - 80) < 225;
         tool.SetUV2(lane && strip is { } road ? new(road.Edge, road.Length) : Vector2.Zero);
+        if (stitched)
+        {
+            poly.Add(poly[0]);
+            poly.Insert(0, centre);
+        }
         for (int k = 0; k < poly.Count; k++)
         {
             var p = poly[k];
@@ -249,8 +258,49 @@ internal sealed class RoadGrade
         material.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
         material.SetShaderParameter("pebbles", GD.Load<Texture2D>("res://textures/rubble_normal.jpg"));
         material.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
-        var nearby = new List<Strip>();
-        var polygons = new List<List<Vector3>>();
+        var seams = new RoadSeams();
+        var cells = new (List<List<Vector3>> Polygons, List<Strip> Nearby)[Nx * Nz];
+        for (int j = 0; j < Nz; j++)
+            for (int i = 0; i < Nx; i++)
+            {
+                var a = relief.Point(i, j);
+                var b = relief.Point(i + 1, j + 1);
+                var mid = ((a + b) * .5f) with { Y = 0 };
+                var polygons = new List<List<Vector3>>();
+                polygons.Add([a, relief.Point(i + 1, j), b]);
+                polygons.Add([a, b, relief.Point(i, j + 1)]);
+                var nearby = new List<Strip>();
+                foreach (var r in strips)
+                {
+                    var uv = r.Local(mid);
+                    if (Abs(uv.X) > r.Edge + 2.5f + 6 || Min(uv.Y, r.Length - uv.Y) < -r.Edge * .72f - 6) continue;
+                    nearby.Add(r);
+                    Slice(polygons, r, uv);
+                    foreach (int side in new[] { -1, 1 })
+                        foreach (float d in new[] { 0, .32f, 2.05f, 2.5f })
+                            Cut(polygons, r.Road.A, r.Side, side * (r.Edge + d));
+                }
+                if (mid.DistanceSquaredTo(StreetDetail.Centre) < 14 * 14)
+                {
+                    foreach (int side in new[] { -1, 1 })
+                        foreach (float d in new[] { 0, .22f, .53f, .75f, 1.35f })
+                        {
+                            Cut(polygons, StreetDetail.Centre, StreetDetail.Axis, side * (5.48f - d));
+                            Cut(polygons, StreetDetail.Centre, StreetDetail.Across, side * (3.78f - d));
+                        }
+                    foreach (float d in new[] { -1.24f, -.65f, .65f, 1.24f })
+                        Cut(polygons, StreetDetail.Centre, StreetDetail.Across, d);
+                }
+                if (Abs(mid.X - 477) <= 14 && Abs(mid.Z - 80) <= 229)
+                {
+                    Cut(polygons, Vector3.Zero, Vector3.Right, 467.5f);
+                    Cut(polygons, Vector3.Zero, Vector3.Right, 486.5f);
+                    Cut(polygons, Vector3.Zero, Vector3.Back, -145);
+                    Cut(polygons, Vector3.Zero, Vector3.Back, 305);
+                }
+                cells[j * Nx + i] = (polygons, nearby);
+                foreach (var poly in polygons) seams.Collect(poly);
+            }
         var ground = new StaticBody3D { Name = "CityGround", CollisionLayer = 2 };
         root.AddChild(ground);
         // Keep the physics bounds and draw calls local to a group of city blocks.
@@ -264,43 +314,9 @@ internal sealed class RoadGrade
                 for (int j = z; j < Min(z + tile, Nz); j++)
                     for (int i = x; i < Min(x + tile, Nx); i++)
                     {
-                        var a = relief.Point(i, j);
-                        var b = relief.Point(i + 1, j + 1);
-                        var mid = ((a + b) * .5f) with { Y = 0 };
-                        polygons.Clear();
-                        polygons.Add([a, relief.Point(i + 1, j), b]);
-                        polygons.Add([a, b, relief.Point(i, j + 1)]);
-                        nearby.Clear();
-                        foreach (var r in strips)
-                        {
-                            var uv = r.Local(mid);
-                            if (Abs(uv.X) > r.Edge + 2.5f + 6 || Min(uv.Y, r.Length - uv.Y) < -r.Edge * .72f - 6) continue;
-                            nearby.Add(r);
-                            Slice(polygons, r, uv);
-                            foreach (int side in new[] { -1, 1 })
-                                foreach (float d in new[] { 0, .32f, 2.05f, 2.5f })
-                                    Cut(polygons, r.Road.A, r.Side, side * (r.Edge + d));
-                        }
-                        if (mid.DistanceSquaredTo(StreetDetail.Centre) < 14 * 14)
-                        {
-                            foreach (int side in new[] { -1, 1 })
-                                foreach (float d in new[] { 0, .22f, .53f, .75f, 1.35f })
-                                {
-                                    Cut(polygons, StreetDetail.Centre, StreetDetail.Axis, side * (5.48f - d));
-                                    Cut(polygons, StreetDetail.Centre, StreetDetail.Across, side * (3.78f - d));
-                                }
-                            foreach (float d in new[] { -1.24f, -.65f, .65f, 1.24f })
-                                Cut(polygons, StreetDetail.Centre, StreetDetail.Across, d);
-                        }
-                        if (Abs(mid.X - 477) <= 14 && Abs(mid.Z - 80) <= 229)
-                        {
-                            Cut(polygons, Vector3.Zero, Vector3.Right, 467.5f);
-                            Cut(polygons, Vector3.Zero, Vector3.Right, 486.5f);
-                            Cut(polygons, Vector3.Zero, Vector3.Back, -145);
-                            Cut(polygons, Vector3.Zero, Vector3.Back, 305);
-                        }
+                        var (polygons, nearby) = cells[j * Nx + i];
                         var faces = _cells[j * Nx + i] = new List<Face>(polygons.Count * 2);
-                        foreach (var poly in polygons) Draw(poly, nearby, faces, tool);
+                        foreach (var poly in polygons) Draw(poly, nearby, faces, tool, seams.Stitch(poly));
                         foreach (var face in faces)
                         {
                             collision.Add(face.A);

@@ -46,11 +46,16 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         Abs(p.X + 55) < 10 && Abs(p.Z - 412) < 10 ||
         Abs(p.Z + 113) < 10 && (Abs(p.X - 453) < 10 || Abs(p.X - 497) < 10);
 
-    internal static bool Protected(Vector3 p) =>
-        Abs(p.X - 635) < 33 && Abs(p.Z - 150) < 33 ||
-        Abs(p.X - Durbar.X) < 41 && Abs(p.Z - Durbar.Z) < 38 ||
-        Abs(p.X - Stupa.X) < 37 && Abs(p.Z - Stupa.Z) < 37 ||
-        Abs(p.X - 477) < 13 && Abs(p.Z - 80) < 230;
+    private static float PadDistance(Vector3 p)
+    {
+        float terminal = Max(Abs(p.X - 635) - 33, Abs(p.Z - 150) - 33);
+        float square = Max(Abs(p.X - Durbar.X) - 41, Abs(p.Z - Durbar.Z) - 38);
+        float stupa = Max(Abs(p.X - Stupa.X) - 37, Abs(p.Z - Stupa.Z) - 37);
+        float bank = Max(Abs(p.X - 477) - 13, Abs(p.Z - 80) - 230);
+        return Min(Min(terminal,square),Min(stupa,bank));
+    }
+
+    internal static bool Protected(Vector3 p) => PadDistance(p) <= 0;
 
     // One deterministic strip per link, in the same order used to cut junctions.
     internal readonly record struct Strip(Street Road)
@@ -84,7 +89,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         {
             float end = Min(uv.Y, Length - uv.Y);
             if (end < 10 || Protected(p)) return default;
-            float mask = Mathf.SmoothStep(10, 17, end);
+            float mask = Mathf.SmoothStep(10, 17, end) * Mathf.SmoothStep(0, 4, PadDistance(p));
             float x = Abs(uv.X);
             float edge = Math.Clamp(1 - x / Edge, 0, 1);
             float wheel = Abs(Abs(x - Edge * .5f) - .82f);
@@ -97,8 +102,10 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
             float hollow = 0;
             if (type == 0)
                 hollow = (loose ? .041f : .032f) * (1 - Mathf.SmoothStep(.12f, 1, (d / new Vector2(.64f, .94f)).Length()));
+            if (Kind is GroundKind.Concrete or GroundKind.Brick or GroundKind.Dirt)
+                hollow += .022f * (1 - Mathf.SmoothStep(.04f, .15f, Abs(Edge - x - .15f)));
             if (type == 1) crown += .014f * (1 - Mathf.SmoothStep(.25f, .41f, d.Length()));
-            if (type == 2) crown += .012f * (1 - Mathf.SmoothStep(.6f, 1, Max(Abs(d.X), Abs(d.Y) * .49f)));
+            if (type == 2 && Kind == GroundKind.Asphalt) crown += .012f * (1 - Mathf.SmoothStep(.6f, 1, Max(Abs(d.X), Abs(d.Y) * .49f)));
             return (mask * (crown + ripple - hollow - rut), mask * (hollow + rut * .55f),
                 Road.A == Gate && Road.B == Bridge ? 0 : mask);
         }
