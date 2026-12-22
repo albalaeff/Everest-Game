@@ -328,7 +328,7 @@ The game state changes first. Keep text readable from the first frame and leave 
 ### References and reuse
 
 - [Microsoft’s Rocketbox library](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations) supplies compatible source material under [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/LICENSE.md). Use [the standing conversion](https://github.com/albalaeff/Everest-Game/blob/7f07c1671932b0c73912a8d4aca68f44e72c55ab/docs/kathmandu-animation-sources.md) for precise file identities. The measured blink reference covers full and partial blinks with different closing and recovery speeds.
-- For walks inspect the `f_` and `m_` versions of `walk_neutral_01`, `walk_neutral_02`, `walk_neutral_03`, `walk_start` and `walk_stop` under `all_animations_max_motextr_xy`. Measure travel before removing it. In `all_animations_max_motextr_static` inspect `f_trolley_idle`, `m_trolley_idle`, `m_documents_take`, `m_documents_in`, `m_documents_check`, `m_documents_out`, `f_gestic_talk_neutral_01` and `m_gestic_listen_neutral_01`. Files end in `.max.fbx`. These are candidates. A document clip cannot establish scanner or partner contact by itself.
+- Use the [measured clip selection](#measured-clip-selection) for walks, suitcase waits, document handling and conversational gestures.
 - [Field measurements of Himalayan porters](https://pmc.ncbi.nlm.nih.gov/articles/PMC1635507/) include trunk rotation measured at 100 Hz. Use a coordinated forward inclination with restrained wobble. [Level walking measurements](https://pubmed.ncbi.nlm.nih.gov/27852764/) cover different loads and speeds. Neither establishes one universal city pace. Use the local references beside the tables to review hand positions, activity and district context. Confirm specific observances with practitioners. Keep cremation and intimate rites outside routine background activity.
 - For each new donor record source revision, licence, credit, conversion, bone mapping, cadence, start and stop frames, prop constraints and contact markers. Keep library selection explicit so another clip cannot become the default walk. Preserve every required credit in the Windows build. Use original key poses when no licensed take fits.
 
@@ -337,3 +337,39 @@ The game state changes first. Keep text readable from the first frame and leave 
 Check normal speed and step through frames at source and presentation rates. Compare standing, slow and fast movement, a pause and resume, two different arrival angles, tight clearance, interruption before and after contact, and return after leaving the area. Inspect a crowd with distinct actor phases. Test supported ground, kerbs, stairs, rain, obstructed doors and daylight changes where present.
 
 Aim for zero visible slide. Flag planted-foot drift over 5 mm relative to its support, visible mesh penetration, shared handoffs over 10 mm apart, skipped ownership or double events for correction. Use these as review tolerances. Record measured results separately. Record the rig, commit, location, views, time range and any failed check. Verify pause, focus and UI with keyboard and mouse. Preserve the same meaning for both language settings where available. Review near and distant actors with the same simulation seed and report frame times separately from animation quality.
+
+### Measured clip selection
+
+Start with `m_walk_start` → `m_walk_neutral_03` → `m_walk_stop` on a compatible rig. Its hand and foot positions meet within 0.01 mm at the source joins. Check orientation and velocity before adopting it. The other walks need a contact-aware transition. Even the best sampled join for `f_walk_neutral_02` differs by 53 mm at one foot.
+
+These 18 original source files are **candidates for retargeting**. They are separate from the four breathing takes. Names refer to files ending in `.max.fbx` in the pinned [XY](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy) and [static](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static) folders. The prefixes describe donor files. Match performances by rig, movement and the task at hand.
+
+| XY take | Seconds | Travel (m) | Mean m/s | Best sample | Larger foot gap (mm) |
+|---|---:|---:|---:|---:|---:|
+| f_walk_neutral_01 | 1.200 | 1.4565 | 1.214 | 1 | 56.9 |
+| f_walk_neutral_02 | 1.233 | 1.6305 | 1.322 | 1 | 53.1 |
+| f_walk_neutral_03 | 1.367 | 1.2774 | 0.935 | 2 | 67.6 |
+| m_walk_neutral_01 | 1.200 | 1.2140 | 1.012 | 17 | 46.9 |
+| m_walk_neutral_02 | 1.067 | 1.4383 | 1.348 | 1 | 12.2 |
+| m_walk_neutral_03 | 1.067 | 1.4959 | 1.402 | 0 | <0.01 |
+| f_walk_start | 0.933 | 0.7683 | 0.823 | End | Reference |
+| f_walk_stop | 1.767 | 0.6736 | 0.381 | Start | Reference |
+| m_walk_start | 0.967 | 0.6070 | 0.628 | End | Reference |
+| m_walk_stop | 2.000 | 1.3913 | 0.696 | Start | Reference |
+
+**How to reproduce.** Verify the Git blob of each FBX against the pinned source. Import into an empty Blender 4.3.2 scene with its source rate of 30 Hz. Take the difference between the last and first armature action frames for duration in frame intervals. Measure the horizontal endpoint displacement of MotionExtractionHelper in metres. Subtract the helper’s horizontal position from each world-space foot bone origin. Compare each zero-based walk sample, excluding the duplicate endpoint, with the last start pose and the first stop pose of the same prefix. For each join choose the sample that minimises the larger of the two foot distances. Both joins select the same sample and agree to the precision shown. This measures a difference in source poses. Sliding during the planted interval must be tested separately in the game.
+
+| Static take | Seconds | Left / right hand excursion (m) | Application |
+|---|---:|---:|---|
+| f_trolley_idle | 24.733 | 0.0449 / 0.0841 | Smaller arm motion for a parked case. Verify real handle height and reach. |
+| m_trolley_idle | 32.267 | 0.1825 / 0.3077 | Inspect grip changes before pinning the wrist. |
+| m_documents_take | 5.000 | 0.3586 / 0.3359 | Sample a reach and return around the shared contact. |
+| m_documents_in | 3.667 | 0.1973 / 0.2158 | Check a change in stance before the desk. |
+| m_documents_check | 16.100 | 0.7122 / 0.4534 | Longer than the whole 13.5 s desk sequence. Select reading beats and keep the authored scan. |
+| m_documents_out | 4.000 | 0.1645 / 0.179 | Settle on the correct foot after the handback. |
+| f_gestic_talk_neutral_01 | 27.333 | 0.2862 / 0.3246 | Extract short speaking turns with clear elbow space. |
+| m_gestic_listen_neutral_01 | 32.533 | 0.095 / 0.1585 | Use quieter response beats during the partner’s speech. |
+
+Hand excursion is the greatest change from the first hand-minus-Spine2 position vector in world axes. It includes torso turning. It does not measure grip error. The extraction helper stays in place on all eight static files, yet the pelvis moves about 109 mm horizontally between the endpoints of both documents_in and documents_out. Check leg support before layering these onto a fixed desk pose.
+
+**Cast coverage.** The [standing revision](https://github.com/albalaeff/Everest-Game/tree/7f07c1671932b0c73912a8d4aca68f44e72c55ab/godot/src/Kathmandu) was exercised in Godot 4.8 headless with 64 loadable glTF skeletons. Of these, 61 have 68 bones and three have 69. The wider probe used the original binary data and omitted material and image references. For each actor, vary the test address and sample 65 seconds at 60 Hz. All four takes played on every rig. Both foot transforms stayed identical to their initial transforms across 249,600 samples. Maximum head displacement from the initial sample ranged from 5.86 to 6.93 mm. This isolates rig behaviour from scene placement, collision and rendering.
