@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Everest.Core.Kathmandu;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
 
@@ -27,15 +28,26 @@ internal sealed partial class Valley
         "Rupa Jewellers", "City Photo", "Valley Lodge", "Tara Footwear"
     ];
 
-    private int NearbyTrade(Vector3 p, int slot)
+    private int NearbyTrade(Vector3 p, int slot, District area)
     {
-        for (int i = 0; i < StreetNames.Length; i++)
+        int[]? local = area switch
         {
-            if (!Fronts.Exists(f => f.Sign.Equals(StreetNames[slot], StringComparison.OrdinalIgnoreCase)
-                && f.Wall.DistanceSquaredTo(p) < 38 * 38)) break;
-            slot = (slot + 7) % StreetNames.Length;
+            District.Asan => AsanTrades,
+            District.Indra => IndraTrades,
+            District.NewRoad => NewRoadTrades,
+            District.Thamel => ThamelTrades,
+            _ => null
+        };
+        int count = local?.Length ?? StreetNames.Length;
+        for (int i = 0; i < count; ++i)
+        {
+            int candidate = local == null ? (slot + i*7)%count : local[(slot+i)%count];
+            if (candidate == 14 && area != District.Asan) continue;
+            if (!Fronts.Exists(f => f.Sign.Equals(StreetNames[candidate],StringComparison.OrdinalIgnoreCase)
+                && f.Wall.DistanceSquaredTo(p) < 38*38)) return candidate;
         }
-        return slot;
+        // Prefer a plausible trade when the immediate catchment is already full.
+        return local == null ? (slot == 14 ? 9 : slot) : local[slot%count];
     }
 
     // The box is fixed to a steel angle, clear of the balcony rail and the shop awning.
@@ -63,17 +75,49 @@ internal sealed partial class Valley
         void Trim(float x, float y, float z, float width, float height, float d, Color c, Finish finish = Finish.Paint, int detail = 2)
             => _m.Box(at(x, y, z), new(width, height, d), c, angle, finish, detail);
         var dark = Ink.Darkened(.53f);
+        var area = CityArchitecture.At(p.X,p.Z);
         bool busy = slot >= 0;
         var light = banner == White ? Ink : White;
         var accent = _cloth[_detail.Next(_cloth.Length)];
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
+        bool market = old && AsonMarket.TryDraw(_m, w, angle, at);
+        if (market) open = false;
         bool store = open && old && OpenStore(p, w, depth, angle, at);
-        bool market = old && !open && AsonMarket.TryDraw(_m, w, angle, at);
         if (store) slot = Stores[^1].Call("sign_slot").AsInt32();
         else if (market) slot = 37;
-        else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot);
+        else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot, area);
+        bool grain = !market && !store && area == District.Asan && (!open || slot is 20 or 27 or 4);
+        if (grain && !open) slot = 27;
+        int display = ((int)Math.Abs(p.X)+(int)Math.Abs(p.Z))%100;
         string title = market ? "दाल र चामल" : busy ? StreetNames[slot] : "";
         Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
+        if (!busy && (area is District.Lazimpat or District.Baluwatar or District.Bhaktapur ||
+            area == District.Residential && !open))
+        {
+            float x = w*.23f;
+            Trim(x,1.31f,.08f,1.62f,2.62f,.17f,Wood,detail: 1);
+            Trim(x,1.25f,.19f,1.39f,2.46f,.09f,banner.Darkened(.38f),detail: 1);
+            for (int i = 0; i < 3; i++)
+                Trim(x, .46f+.74f*i,.255f,1.12f,.58f,.064f,banner.Darkened(.5f));
+            Trim(x-.51f,1.19f,.32f,.074f,.35f,.078f,Gold);
+            Trim(-x,1.52f,.08f,w*.34f,1.55f,.15f,Wood,detail: 1);
+            Trim(-x,1.52f,.175f,w*.32f,1.37f,.09f,Glass,Finish.Window,1);
+            for (int i = -3; i <= 3; i++) Trim(-x+i*w*.045f,1.52f,.235f,.032f,1.41f,.035f,Ink);
+            Fronts[^1] = (Fronts[^1].Wall, Fronts[^1].Normal, "", false);
+            return false;
+        }
+        if (area == District.Indra && !market) TradingEave(at,angle,w);
+        if (grain && !open)
+        {
+            float span = Math.Min(w-.44f,6);
+            float drop = 0;
+            for (int i = -2; i <= 2; i++)
+                drop = Math.Max(drop,p.Y-Grade.Height(at(i*span*.25f,0,.74f)));
+            // A stepped masonry shoe carries both uprights across the slope.
+            Trim(0,-drop*.5f,.38f,span,.26f+drop,.72f,new("968577"),Finish.Stone,1);
+            MarketCounter(at,angle,w,display);
+            _m.Wall(at(0,.63f-drop*.5f,.37f),new(span,1.35f+drop,.74f),angle);
+        }
         if (!market)
         {
             if (!store) Trim(0, 1.26f, .04f, w - .33f, 2.51f, .12f, open ? dark : banner.Lerp(White, .31f), open ? Finish.Paint : Finish.Shutter, 1);
@@ -84,7 +128,8 @@ internal sealed partial class Valley
                 // through the upper strokes of a fascia mounted flat on the wall.
                 float width = Math.Min(w - .18f, 8.5f);
                 float height = Math.Clamp(width / 8.5f, .64f, .8f);
-                float lip = balcony ? 1.04f : .63f;
+                float lip = area == District.Indra ? .66f : balcony ? 1.04f : .63f;
+                if (area == District.Indra) height = .55f;
                 _m.Board(at(0, 2.53f + height / 2, lip + .055f), angle,
                     new(width, height, .12f), old ? Wood : Ink, slot);
             }
@@ -124,7 +169,36 @@ internal sealed partial class Valley
                 Trim(-w * .26f, 1.31f, .16f, w * .38f, 1.91f, .08f, Glass, Finish.Glass);
                 for (int i = 0; i < 3; i++) Trim(-w * (.086f + .177f * i), 1.31f, .22f, .062f, 2.01f, .08f, Wood);
                 Trim(w * .24f, 2.21f, .33f, w * .38f, .04f, .05f, new("f4d293"), Finish.Lamp);
-                if (stock == 0 || stock == 1 && old)
+                bool textile = slot is 3 or 9 or 10 or 14 or 18 or 24 || !busy && stock == 0;
+                // The raised display runs across this closed bay. Reserve its
+                // actual depth, including folded stock, without blocking a walk-in door.
+                float reach = grain ? .75f : old && textile && area != District.NewRoad ? .81f : .71f;
+                _m.Wall(at(0,.68f-skirt*.5f,reach*.5f),new(w-.28f,1.36f+skirt,reach),angle);
+                if (area == District.Thamel && slot is 24 or 2 or 5 or 30 or 7)
+                    TrekDisplay(at,angle,w,slot);
+                else if (grain)
+                    MarketCounter(at,angle,w,display);
+                else if (busy && area == District.NewRoad)
+                    GlassCase(at,angle,w,slot);
+                else if (slot == 20)
+                {
+                    // Produce crates and baskets, set back within the display plinth.
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        float y = .4f + .47f*i;
+                        Trim(w*.25f,y-.09f,.38f,w*.41f,.09f,.52f,Wood);
+                        Trim(w*.25f,y,.61f,w*.41f,.16f,.046f,new("b58651"));
+                        for (int j = 0; j < 5; ++j)
+                        {
+                            float x = w*(.09f+.08f*j);
+                            _m.Drum(at(x,y+.045f,.385f),.39f,.18f,new("966037"),2);
+                            for (int fruit = -1; fruit <= 1; ++fruit)
+                                _m.Ball(at(x+fruit*.109f,y+.154f-.037f*Math.Abs(fruit),.42f),
+                                    new(.163f,.157f,.166f),new Color(i==0 ? "819945" : i==1 ? "d39e29" : "c74028"),3);
+                        }
+                    }
+                }
+                else if (textile)
                 {
                     for (int i = 0; i < 9; i++)
                     {
@@ -140,11 +214,26 @@ internal sealed partial class Valley
                     {
                         Trim(.25f * w, .36f + i * .55f, .38f, w * .41f, .08f, .52f, Wood);
                         for (int j = 0; j < 5; j++)
-                            Trim(w * (.09f + j * .08f), .58f + i * .55f, .36f, w * .072f, .25f + _detail.NextSingle() * .15f, .33f,
-                                _cloth[_detail.Next(_cloth.Length)], Finish.Fabric, 3);
+                        {
+                            float x = w*(.09f+.08f*j), y = .4f + i*.55f;
+                            float size = .25f + _detail.NextSingle()*.15f;
+                            var hue = _cloth[_detail.Next(_cloth.Length)];
+                            if (slot is 0 or 1 or 4 or 6 or 8 or 12 or 13 or 21 or 22 or 26)
+                            {
+                                _m.Drum(at(x,y+size*.5f,.39f),.26f,size,slot == 0 ? Red : hue,3);
+                                _m.Drum(at(x,y+size,.39f),.29f,.037f,slot == 0 ? Wood : White,3);
+                            }
+                            else
+                            {
+                                Trim(x,y+size*.5f,.36f,w*.066f,size,.33f,slot == 15 ? White : hue,detail:3);
+                                Trim(x,y+size*.62f,.533f,w*.057f,.045f,.018f,slot == 15 ? hue : White,detail:3);
+                            }
+                        }
                     }
                 }
-                if (old)
+                if (area == District.Indra)
+                    BeadStand(at,angle,w);
+                else if (old && textile && area != District.NewRoad)
                 {
                     Trim(-w * .33f, .49f, .49f, 1.36f, .51f, .64f, Wood);
                     for (int j = 0; j < 6; j++)
@@ -174,7 +263,6 @@ internal sealed partial class Valley
             }
             else if (old && p.Z < -210 && mount < 7)
                 Blade(at, angle, -w * .438f, 4.64f + .15f * (mount % 3), 38 + (mount + slot) % 10, 1.14f, .77f);
-            _m.Beam(at(-.46f * w, 3.17f, .45f), at(-.46f * w, h, .45f), .064f, Ink);
             if (old && _detail.Next(2) == 0)
                 for (int j = 0; j < 3; j++)
                 {
@@ -182,20 +270,6 @@ internal sealed partial class Valley
                     _m.Drum(pot, .34f, .45f, Red, 3);
                     _m.Ball(pot + Y(.31f), new(.48f, .51f, .48f), new("486233"), 3, Finish.Leaves);
                 }
-        }
-        foreach (int s in new[] { -1, 1 })
-        {
-            float x = s * (w / 2 + .033f);
-            for (float floor = 3.1f; floor < h - .5f; floor += 3.1f)
-            {
-                for (int j = 0; j < 2; j++)
-                {
-                    float z = -(.22f + .5f * j) * depth;
-                    Trim(x, floor + 1.6f, z, .09f, 1.64f, 1.53f, Glass, Finish.Glass);
-                    Trim(x + s * .04f, floor + 1.6f, z, .07f, 1.67f, .074f, Wood);
-                    Trim(x + s * .04f, floor + .8f, z, .23f, .12f, 1.74f, White);
-                }
-            }
         }
         return store;
     }

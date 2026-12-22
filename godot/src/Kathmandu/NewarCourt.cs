@@ -181,6 +181,13 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
             Block(x, 1.435f + i * .061f, .092f, .5f - i * .046f, .054f, .09f, Bronze);
         mesh.Drum(At(x, 2.01f, .095f), .056f, .17f, Bronze);
         mesh.Ball(At(x, 2.12f, .095f), new(.11f, .15f, .11f), Gold);
+        // Small marigold loops hung from the lintel, clear of the relief.
+        for (int i = -12; i <= 12; i++)
+        {
+            var drop = .18f * Mathf.Abs(Mathf.Sin(i * Mathf.Pi / 12));
+            mesh.Ball(At(x + i*.072f, 2.26f-drop, .138f), new(.082f,.094f,.082f),
+                new Color(i%4 == 0 ? "ca4818" : "ec951d"), 2);
+        }
         foreach (int s in new[] { -1, 1 })
         {
             Block(x + s * .89f, 1.35f, .074f, .136f, 2.05f, .15f, Wood);

@@ -46,7 +46,9 @@ The city saves passport clearance and receipts in `user://saves/kathmandu.txt`. 
 
 ## Scope of this build
 
-The road graph covers 63 links and about 12.1 km in game space. The seven destinations also include Boudha Stupa, Durbar Square, Ratna Park and Tribhuvan Airport. It is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
+The road graph covers 63 links and about 12.1 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. The [architecture field book](../docs/kathmandu-architecture.md) covers the references, district kit and test route.
+
+The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
 The people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
 

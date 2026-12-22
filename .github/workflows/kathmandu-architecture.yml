@@ -1,0 +1,116 @@
+name: Kathmandu architecture review
+
+# Review only the isolated branch. The Windows scene PR job still covers gameplay.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/598-kathmandu-architecture]
+    paths: ["godot/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kathmandu-architecture-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  architecture:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Climb and descend the east stair at normal simulation speed
+        timeout-minutes: 3
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP stair.log
+          & $env:GODOT --headless --path . --script res://tools/check-kathmandu-stairs.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Quiet -Path $log -Pattern '^KTM EAST STAIR COMPLETE')) { throw 'Incomplete east stair' }
+
+      - name: Capture the districts and verify clean exit
+        timeout-minutes: 20
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\architecture").FullName
+          $env:EVEREST_KTM_ARCHITECTURE = '1'
+          $log = Join-Path $env:RUNNER_TEMP architecture.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $lines = Get-Content $log
+          $lines -cmatch '^KTM ARCH ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
+          if ($result -ne 0 -or $lines -cnotcontains 'KTM ARCH COMPLETE') { throw "Incomplete review, exit $result" }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          if ($lines -match '^(SCRIPT )?ERROR:') { throw 'Engine or script error' }
+
+      - name: Check dimensions, image samples and view logs
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $folder = Join-Path $env:RUNNER_TEMP architecture
+          $names = 'thamel basantapur asan indra boudha boudha-outward swayambhu pashupati patan bhaktapur lazimpat baluwatar baneshwor new-road residential singha dharahara aerial thamel-night thamel-outage'
+          foreach ($name in $names.Split(' ')) {
+            if (!(Select-String -Quiet -Path "$folder\samples.txt" -SimpleMatch "view=$name ")) { throw "No sample for $name" }
+            $frame = [System.Drawing.Bitmap]::new("$folder\$name.png")
+            try {
+              if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw "Unexpected size for $name" }
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
+                }
+              }
+              if ($colors.Count -lt 8) { throw "Blank or incomplete frame $name" }
+            } finally { $frame.Dispose() }
+          }
+          "20 debug views at $(git rev-parse HEAD), fixed simulation at 10 fps. Wall times are diagnostic only." >> $env:GITHUB_STEP_SUMMARY
+
+      # Preserve partial captures on failure, excluding the debug save folder.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kathmandu-architecture
+          path: |
+            ${{ runner.temp }}/architecture/*.png
+            ${{ runner.temp }}/architecture/samples.txt
+          retention-days: 7
+          if-no-files-found: warn

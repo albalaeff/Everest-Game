@@ -33,6 +33,12 @@ internal sealed partial class Valley
     {
         if (Stores.Count >= 3 * LocalTrades.Length || depth != 8 || w < 5.4f ||
             (Math.Abs(p.X + 469) < 20 && p.Z is > -370 and < -244)) return false;
+        // At multi-way junctions the neighbouring row can cut across the back
+        // of a shop. Reserve the corner for a closed shell, not a walk-in aisle.
+        var flat = p with { Y = 0 };
+        int nearby = 0;
+        foreach (var road in Roads)
+            if (road.Distance(flat) < road.Width*.5f + 14 && ++nearby > 1) return false;
         float top = p.Y;
         foreach (float x in new[] { -.46f * w, 0, .46f * w })
             for (int j = 0; j <= 8; j++)

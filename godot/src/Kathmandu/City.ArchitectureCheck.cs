@@ -1,0 +1,193 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using static Everest.Kathmandu.Streets;
+using Info = Godot.RenderingServer.RenderingInfo;
+
+namespace Everest.Kathmandu;
+
+public partial class City
+{
+    // Query the actual built collision, independently of camera placement.
+    // Use the player's capsule and exclude moving people and traffic.
+    private void CheckPublicRoutes()
+    {
+        var space = GetWorld3D().DirectSpaceState;
+        var player = _feet.GetChild<CollisionShape3D>(0);
+        using var shape = new PhysicsShapeQueryParameters3D { Shape = player.Shape, CollisionMask = 1 };
+        var summit = P(-703,-154);
+        Vector3 Point(Vector3 p, string route, bool hill = false)
+        {
+            p.Y = _valley.Grade.Height(p);
+            if (hill)
+            {
+                using var ray = PhysicsRayQueryParameters3D.Create(p + Vector3.Up*11, p - Vector3.Up, 3);
+                var contact = RoadGrade.Contact(space,ray);
+                if (contact.Count == 0 || contact["normal"].AsVector3().Y < Mathf.Cos(_feet.FloorMaxAngle))
+                    throw new InvalidOperationException($"Missing or steep support on {route} at {p}");
+                p = contact["position"].AsVector3();
+                if ((p with { Y=0 }).DistanceTo(summit) < 14 &&
+                    Math.Abs(p.Y - _valley.Grade.Height(summit) - 8.5f) > .02f)
+                    throw new InvalidOperationException($"Missing hill surface on {route} at {p}");
+            }
+            var centre = p + player.Position + Vector3.Up*.08f;
+            shape.Transform = new(Basis.Identity,centre);
+            shape.Motion = Vector3.Zero;
+            if (space.IntersectShape(shape,1).Count != 0)
+                throw new InvalidOperationException($"Blocked {route} at {p}");
+            return centre;
+        }
+        void Path(string route, int segments, Func<int,Vector3> position, bool hill)
+        {
+            var a = Point(position(0),route,hill);
+            for (int i = 1; i <= segments; i++)
+            {
+                var b = Point(position(i),route,hill);
+                shape.Transform = new(Basis.Identity,a);
+                shape.Motion = b-a;
+                if (space.CastMotion(shape)[0] < .999f)
+                    throw new InvalidOperationException($"Obstructed {route} between {a} and {b}");
+                a = b;
+            }
+        }
+        foreach (var (name,point) in Places)
+        {
+            var path = Guide(Car,point);
+            if (path.Length < 4 || path[1].DistanceTo(Roads.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
+                path[^2].DistanceTo(Roads.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
+                throw new InvalidOperationException($"Disconnected destination {name}");
+            for (int i = 2; i < path.Length-1; i++)
+                if (!Roads.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
+                    throw new InvalidOperationException($"Off-road graph link for {name}");
+            // The original supply shops and airport have their own interaction checks.
+            if (point == Airport || Shops.Any(s => s.Door == point)) continue;
+            int steps = Mathf.CeilToInt(path[^2].DistanceTo(point)*2);
+            if (steps == 0) Point(point,name);
+            else Path(name,steps,i => path[^2].Lerp(point,(float)i/steps),false);
+        }
+        Path("east stair", 104, i => summit + P(36-i*.25f,0), true);
+        Path("hill gallery", 144, i => summit + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/144)*9.15f,true);
+        Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*24,false);
+        GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
+    }
+
+    // Triggered only from CheckCity's isolated debug path. Keep fixed game-metre
+    // viewpoints independent of the building generator so the same route can
+    // be used on either side of an architecture change.
+    private async Task CheckArchitecture()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        CheckPublicRoutes();
+        var day = _valley.Day;
+        day.SkipHours(4); // 11:30, clear after the first morning shower.
+        _hud.Visible = false;
+        var lens = new Camera3D { Near = _camera.Near, Far = _camera.Far, Fov = _camera.Fov };
+        AddChild(lens);
+        lens.MakeCurrent();
+        GD.Print($"KTM ARCH adapter={RenderingServer.GetVideoAdapterName()} scale={GetViewport().Scaling3DScale}");
+
+        async Task Draw() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+
+        async Task Shot(string name, Vector3 p, float yaw, float pitch, float height = 1.65f)
+        {
+            // Keep the player nearby for the normal shop, street and weather updates.
+            // A fixed lens avoids foot bob and preserves the exact night/outage match.
+            _feet.Velocity = Vector3.Zero;
+            var ground = p + Vector3.Up * _valley.Grade.Height(p);
+            _feet.Position = ground + Vector3.Up * .08f;
+            _feet.ResetPhysicsInterpolation();
+            lens.Position = ground + Vector3.Up * height;
+            lens.Rotation = new(pitch, yaw, 0);
+            lens.ResetPhysicsInterpolation();
+            await Draw();
+            await Draw();
+            // Report real elapsed draw intervals separately from the fixed simulation
+            // step. Exclude image readback, PNG encoding and the first cut frames.
+            ulong start = Time.GetTicksUsec();
+            await Draw();
+            ulong middle = Time.GetTicksUsec();
+            await Draw();
+            ulong end = Time.GetTicksUsec();
+            long calls = (long)RenderingServer.GetRenderingInfo(Info.TotalDrawCallsInFrame);
+            long primitives = (long)RenderingServer.GetRenderingInfo(Info.TotalPrimitivesInFrame);
+            using var image = GetViewport().GetTexture().GetImage();
+            var error = image.SavePng(Path.Combine(_probe, name + ".png"));
+            if (error != Error.Ok) throw new IOException($"Could not save {name}: {error}");
+            GD.Print($"KTM ARCH view={name} eye={lens.Position} minute={day.Minute} outage={day.Outage} " +
+                $"draws={calls} primitives={primitives} wall_ms={(middle - start) / 1000d:F2},{(end - middle) / 1000d:F2}");
+        }
+
+        static float Towards(Vector3 from, Vector3 to) => Mathf.Atan2(from.X - to.X, from.Z - to.Z);
+        Task StreetView(string name, Vector3 from, Vector3 to, float metres, float turn) =>
+            Shot(name, from + from.DirectionTo(to) * metres, Towards(from, to) + turn, .24f);
+        Task ThamelView(string name) => StreetView(name, Thamel, North, 26, .12f);
+
+        await ThamelView("thamel");
+        await Shot("basantapur", Durbar + P(0, 14), .14f, .22f);
+        await StreetView("asan", Ason, Ratna, 12, -.28f);
+        await StreetView("indra", Ason, Durbar, 43, .36f);
+        await Shot("boudha", Stupa + P(0, 40), 0, .35f);
+        await Shot("boudha-outward", Stupa + P(0, -30), .21f, .22f);
+        await Shot("swayambhu", P(-666, -154), Mathf.Pi / 2, .35f);
+        await Shot("pashupati", P(493, -113), Mathf.Pi / 2, .18f);
+        await Shot("patan", P(-40, 390), Towards(P(-40, 390), P(-55, 412)), .28f);
+        await StreetView("bhaktapur", Koteshwor, Baneshwor, 26, -.37f);
+        // The villas face their streets. Look back at them from the public side.
+        await Shot("lazimpat", P(-292, -316), Towards(P(-292, -316), P(-265, -315)), .19f);
+        await Shot("baluwatar", P(-35, -338), Towards(P(-35, -338), P(-49, -318)), .19f);
+        await StreetView("baneshwor", Baneshwor, Maitighar, 32, .36f);
+        await StreetView("new-road", NewRoad, Durbar, 53, -.33f);
+        await StreetView("residential", Maitidevi, Dillibazar, 25, .31f);
+        await Shot("singha", P(-90, 80), Towards(P(-90, 80), P(-45, 112)), .15f);
+        await Shot("dharahara", P(-332, 147), Towards(P(-332, 147), P(-370, 130)), .5f);
+        await Shot("aerial", P(-432, 192), .05f, -.51f, 93);
+
+        // Keep a short continuous frame sequence in addition to the survey.
+        // Walk from the landing past the flags with the actual first-person camera.
+        _camera.MakeCurrent();
+        _yaw = Mathf.Pi/2;
+        _pitch = .29f;
+        _feet.Velocity = Vector3.Zero;
+        var hill = P(-703,-154);
+        _feet.Position = hill + P(14.2f,0) + Vector3.Up*(_valley.Grade.Height(hill)+8.56f);
+        _feet.ResetPhysicsInterpolation();
+        await Draw();
+        await Draw();
+        void Forward(bool down)
+        {
+            using var key = new InputEventKey { Keycode = Key.W, PhysicalKeycode = Key.W, Pressed = down };
+            Input.ParseInputEvent(key);
+            Input.FlushBufferedEvents();
+        }
+        Forward(true);
+        try
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                await Draw();
+                using var frame = GetViewport().GetTexture().GetImage();
+                if (frame.SavePng(Path.Combine(_probe,$"landing-{i:D2}.png")) != Error.Ok)
+                    throw new IOException("Failed to save landing sequence");
+                GD.Print($"KTM ARCH landing={i} position={_feet.Position} floor={_feet.IsOnFloor()}");
+            }
+        }
+        finally { Forward(false); }
+        if (!_feet.IsOnFloor() || _feet.Position.X > hill.X+11 || _feet.Position.X < hill.X+9)
+            throw new InvalidOperationException($"Landing traversal stopped at {_feet.Position}");
+        lens.MakeCurrent();
+
+        day.Advance((float)((19.1 - day.LocalHour) * 300));
+        await ThamelView("thamel-night");
+        if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
+        day.Advance(14 * 5); // 19:20, inside the day-zero outage.
+        await ThamelView("thamel-outage");
+        if (!day.Outage) throw new InvalidOperationException("Expected the scheduled outage");
+        _camera.MakeCurrent();
+        lens.QueueFree();
+        _hud.Visible = true;
+        GD.Print("KTM ARCH COMPLETE");
+        GetTree().Quit();
+    }
+}

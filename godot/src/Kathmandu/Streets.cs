@@ -40,8 +40,15 @@ internal static class Streets
     internal static readonly (string Name, Vector3 Point)[] Places =
     [
         ("Thamel  /  Khumbu Alpine",Shops[0].Door), ("Maitidevi  /  Summit Oxygen",Shops[1].Door),
-        ("Ason  /  Provisions",Shops[2].Door), ("Durbar Square",Durbar), ("Boudha Stupa",Stupa),
-        ("Ratna Park",Park), ("Tribhuvan Airport",Airport)
+        ("Ason  /  Provisions",Shops[2].Door), ("Durbar Square",Durbar), ("Boudha Stupa",Stupa + P(0,29)),
+        ("Ratna Park",Park), ("Tribhuvan Airport",Airport),
+        // Drop the route at a public approach, clear of plinths and compound walls.
+        ("Indra Chowk",Ason.Lerp(Durbar,.35f)), ("New Road",NewRoad.Lerp(Durbar,.32f)),
+        ("Dharahara  /  Sundhara",P(-335,130)), ("Singha Durbar",P(-90,80)),
+        ("Lazimpat",P(-292,-316)), ("Baluwatar",P(-35,-338)),
+        ("Swayambhunath  /  East stair",P(-667,-154)), ("Pashupatinath  /  West",P(440,-106)),
+        ("Patan  /  Krishna Mandir",P(-42,390)), ("Baneshwor",Baneshwor),
+        ("Bhaktapur  /  Outskirts",Koteshwor.Lerp(Baneshwor,.12f))
     ];
     internal static readonly Vector3[][] Circuits =
     [
