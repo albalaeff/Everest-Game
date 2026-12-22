@@ -248,6 +248,7 @@ internal sealed partial class StreetLife
         if (!active)
         {
             if (p == _guest || p == _vendor) _guest = null;
+            p.Expression!.Release();
             p.Body.RemoveChild(p.Model!);
             pool.Push(p.Model!);
             p.Model = null;

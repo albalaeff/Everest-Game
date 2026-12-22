@@ -114,7 +114,8 @@ internal sealed partial class StreetLife
         {
             Think(p, dt);
             Act(p, dt, watch && p == _curbWalker);
-            if (p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14) p.Expression!.Update(_time);
+            if (p.Standing) p.Expression!.Breathe(_time);
+            p.Expression!.Update(_time, p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14);
         }
     }
 
@@ -195,7 +196,6 @@ internal sealed partial class StreetLife
         if (!p.Person.Travelling && !p.Sheltering && !p.Leaving)
         {
             Stand(p, dt, p.Facing);
-            p.Model!.Rotation = Vector3.Up * (Mathf.Pi + .048f * MathF.Sin(_time * .76f + p.Person.Id));
             return;
         }
         var end = p.Sheltering ? p.Awning : p.Target;
@@ -253,6 +253,8 @@ internal sealed partial class StreetLife
         }
         if (step <= .00001f) return;
         p.Wait = 0;
+        // Release the additive standing pose before the next stride owns those bones.
+        if (p.Standing) p.Expression!.Release();
         p.Standing = false;
         p.Stride += step;
         p.Motion!.Seek(p.Cycle * (p.Stride / (p.Style % 2 == 0 ? 1.60 : 1.50) % 1), true);
