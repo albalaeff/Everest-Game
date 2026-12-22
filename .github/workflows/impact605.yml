@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/impact605.yml"
       - ".github/kathmandu/Impact605Probe.cs"
+      - ".github/kathmandu/Contact605Test.gd"
       - ".github/kathmandu/Impact605Access.cs"
 
 permissions:
@@ -80,7 +81,7 @@ jobs:
           Write-Host "actual integration base=$actualBase"
           git -C .. fetch --depth=1 origin $actualBase
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $allowed = @('.github/kathmandu/Impact605Probe.cs','.github/kathmandu/Impact605Access.cs','.github/workflows/impact605.yml','godot/src/Kathmandu/ExpeditionBody.cs','godot/src/Kathmandu/ExpeditionCar.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs.uid','godot/src/Kathmandu/ContactScuffs.gd','godot/src/Kathmandu/ContactScuffs.gd.uid','godot/shaders/contact_scuffs.gdshader','godot/shaders/contact_scuffs.gdshader.uid')
+          $allowed = @('.github/kathmandu/Contact605Test.gd','.github/kathmandu/Impact605Probe.cs','.github/kathmandu/Impact605Access.cs','.github/workflows/impact605.yml','godot/src/Kathmandu/ExpeditionBody.cs','godot/src/Kathmandu/ExpeditionCar.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs','godot/src/Kathmandu/ExpeditionCar.Impacts.cs.uid','godot/src/Kathmandu/ContactScuffs.gd','godot/src/Kathmandu/ContactScuffs.gd.uid','godot/shaders/contact_scuffs.gdshader','godot/shaders/contact_scuffs.gdshader.uid')
           $changed = @(git -C .. diff --name-only $actualBase $merge)
           Write-Host ("Integration paths: " + ($changed -join ", "))
           if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
@@ -113,6 +114,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Check broad walls and narrow contacts at both ends
+        if: matrix.version == 'candidate'
+        timeout-minutes: 2
+        run: |
+          $lines = @(& $env:GODOT --headless --path . --fixed-fps 60 --script ../.github/kathmandu/Contact605Test.gd 2>&1)
+          $result = $LASTEXITCODE
+          $lines
+          if ($result -ne 0 -or @($lines -match '^CONTACT605 ').Count -ne 6 -or ($lines -match 'ERROR:')) { throw 'Contact selection regression failed' }
 
       - name: Run exact stock car in isolated empty fixture
         timeout-minutes: 18

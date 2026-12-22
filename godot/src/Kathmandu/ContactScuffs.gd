@@ -149,6 +149,7 @@ func _first_touch(body: RigidBody3D, state: PhysicsDirectBodyState3D, pose: Tran
 	if candidates.is_empty():
 		return
 	var local := pose.affine_inverse() * _centre(state, candidates, face)
+	local = _bumper_point(local, pose, face, state, candidates)
 	var heavy := peak >= HEAVY_MPS
 	if _paint(body, skin, bumper, local, heavy):
 		marked.emit(other.collision_layer, local, peak, heavy)
@@ -171,6 +172,32 @@ func _centre(state: PhysicsDirectBodyState3D, candidates: Array[int], face: Vect
 			point += state.get_contact_local_position(i)
 			count += 1
 	return point / count
+
+# A square hit can centre the scrape behind the plate or grille. Aim at
+# the exposed V4 bumper lip only if the same contact patch spans it.
+static func _bumper_point(point: Vector3, pose: Transform3D, face: Vector3,
+		state: PhysicsDirectBodyState3D, candidates: Array[int]) -> Vector3:
+	const LIP_Y := -.165
+	const HALF_WIDTH := .35
+	if absf(face.dot(pose.basis.z)) < .98 or absf(point.x) > HALF_WIDTH or absf(point.y) > .10:
+		return point
+	var to_body := pose.affine_inverse()
+	var shape := -1
+	var left := false
+	var right := false
+	for i in candidates:
+		if state.get_contact_local_shape(i) != 0 or state.get_contact_local_normal(i).dot(face) < .95:
+			continue
+		var other := state.get_contact_collider_shape(i)
+		if shape >= 0 and shape != other: return point
+		shape = other
+		var p := to_body * state.get_contact_local_position(i)
+		if p.y <= LIP_Y and absf(p.z - point.z) < .01:
+			left = left or p.x <= point.x - HALF_WIDTH
+			right = right or p.x >= point.x + HALF_WIDTH
+	if left and right:
+		point.y = LIP_Y
+	return point
 
 func _retain_nearby(body: RigidBody3D, state: PhysicsDirectBodyState3D, touching: Dictionary) -> void:
 	# A missing manifold alone does not prove separation. Only on a dropout, check
