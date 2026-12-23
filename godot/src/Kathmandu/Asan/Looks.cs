@@ -196,7 +196,7 @@ internal static class Looks
                 w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f);
                 w.Fall(waist + .02f, knee + (seed % 2 == 0 ? .02f : .13f), .012f, .05f, true);
                 w.Use(2, seed % 3 == 0 ? Weave.Plain : Weave.Buti);
-                w.Dupatta(waist + .1f);
+                w.Dupatta(waist - .2f);
                 break;
             case 's':
             case 'e':

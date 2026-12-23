@@ -11,7 +11,8 @@ internal enum Act
     Walk, Weigh, Sell, Call, Bag, Show, Thread, Fry, Steam, Pour, Bargain, Browse, Pick, Sip, Try, Pray, Offer, Rest, Unload, Read, Photo
 }
 
-internal readonly record struct Spot(Vector3 At, float Yaw, Act Act, bool Keeper);
+/// <summary>Somewhere to do something. A seller's also says what is sold there, which is what they call out.</summary>
+internal readonly record struct Spot(Vector3 At, float Yaw, Act Act, bool Keeper, char Trade = ' ');
 
 /// <summary>Shop rooms behind the pillars and the stalls in front of them.</summary>
 internal sealed partial class Tole
@@ -21,11 +22,14 @@ internal sealed partial class Tole
     private readonly List<Vector3> _smoke = [];
 
     // Spots face local +z turned by yaw. Keepers look out over their goods.
+    // v vegetables, m momo, F marigolds, t and w cloth; the rest sell without calling.
+    private char _trade = ' ';
+
     private void Somebody(float x, float z, float yaw, Act act, bool keeper, float y = 0)
     {
         var at = _c.Frame * new Vector3(x, y, z);
         var way = _c.Frame.Basis * new Vector3(Sin(yaw), 0, Cos(yaw));
-        Spots.Add(new(at, Atan2(way.X, way.Z), act, keeper));
+        Spots.Add(new(at, Atan2(way.X, way.Z), act, keeper, keeper ? _trade : ' '));
     }
 
     private void Solid(Transform3D frame, Vector3 centre, Vector3 size, bool wall = true)
@@ -95,6 +99,7 @@ internal sealed partial class Tole
     {
         const float back = -2.2f;
         _c.Shade = .62f;
+        _trade = trade;
         switch (trade)
         {
             case 's' or 'g' or 'r' or 'j' or 'd' or 'l' or 'y': // Spices, groceries, dal and rice, herbs, dried fish, tea, ghee
@@ -311,6 +316,7 @@ internal sealed partial class Tole
         var frame = new Transform3D(new Basis(Vector3.Up, yaw), ground);
         _c.Level = 1;
         _c.Place(frame);
+        _trade = kind switch { 'm' => 'F', 'o' => 'm', _ => kind };
         switch (kind)
         {
             case 'v': // Vegetables on a sheet, the seller on a low stool behind

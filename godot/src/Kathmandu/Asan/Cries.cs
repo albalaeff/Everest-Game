@@ -1,0 +1,126 @@
+using System;
+using System.Linq;
+using Godot;
+
+namespace Everest.Kathmandu.Asan;
+
+/// <summary>What can be heard of single people in Asan, over the market's murmur: sellers calling
+/// their goods, the shrine bells, bicycle bells, a pan of hot oil and pigeons taking off.</summary>
+internal sealed partial class Crowd
+{
+    // One call is a seller's own: the goods, and the voice of a man or a woman.
+    private static readonly (string Clip, char Trade, bool Woman)[] Calls =
+    [
+        ("cryPotato", 'v', false), ("cryGreens", 'v', true), ("cryMomo", 'm', false), ("cryFlowers", 'F', true),
+        ("cryCloth", 't', false), ("cryCloth", 'w', false)
+    ];
+
+    private readonly AudioStream[] _calls = [.. Calls.Select(c => CityRecordings.Load(c.Clip))];
+    private readonly AudioStreamPlayer3D[] _voices = [Source("AsanCall0", null, -10, 5, 36), Source("AsanCall1", null, -10, 5, 36)];
+    private readonly AudioStreamPlayer3D _shrine = Source("AsanBell", "templeBell", -9, 6, 46);
+    private readonly AudioStreamPlayer3D _ring = Source("AsanBicycle", "cycleBell", -14, 5, 32);
+    private readonly AudioStreamPlayer3D _take = Source("AsanWings", "wings", -10, 4, 24);
+    private readonly AudioStreamPlayer3D _pan = Source("AsanPan", "frying", -80, 1.8f, 13);
+    private readonly float[] _quiet = new float[Calls.Length];
+    private float _nextCall = 3, _nextBell, _nextTake = 4, _muffle, _oil;
+    private Soul? _caller;
+
+    private static AudioStreamPlayer3D Source(string name, string? clip, float level, float size, float reach) => new()
+    {
+        Name = name, Stream = clip is null ? null : CityRecordings.Load(clip), VolumeDb = level, MaxDb = level + 2, UnitSize = size, MaxDistance = reach
+    };
+
+    private AudioStreamPlayer3D[] Sources() => [.. _voices, _shrine, _ring, _take, _pan];
+
+    /// <summary>Decibels lost to the walls of a shop or the windows of the car.</summary>
+    internal void Hear(bool inside, bool cabin) => _muffle = inside ? -13 : cabin ? -8 : 0;
+
+    internal void Pause(bool pause)
+    {
+        foreach (var source in Sources()) source.StreamPaused = pause;
+    }
+
+    private void Sound(AudioStreamPlayer3D source, Vector3 at, float level, float pitch)
+    {
+        source.Position = at;
+        source.VolumeDb = level + _muffle;
+        source.PitchScale = pitch;
+        source.Play();
+    }
+
+    // A worshipper rings the shrine's bell once on coming up to it.
+    private void Worship(Soul s)
+    {
+        if (_nextBell > 0 || s.At.DistanceSquaredTo(_player) > 40 * 40) return;
+        _nextBell = 7 + _random.NextSingle() * 9;
+        Sound(_shrine, s.At + Vector3.Up * 2.2f, -9, .97f + _random.NextSingle() * .06f);
+    }
+
+    private void Ring(Ride r)
+    {
+        if (!_ring.Playing && r.At.DistanceSquaredTo(_player) < 26 * 26) Sound(_ring, r.At + Vector3.Up, -14, .96f + _random.NextSingle() * .1f);
+    }
+
+    private void Listen(float dt)
+    {
+        (_nextCall, _nextBell, _nextTake) = (_nextCall - dt, _nextBell - dt, _nextTake - dt);
+        for (int i = 0; i < _quiet.Length; i++) _quiet[i] -= dt;
+        if (_tole.Startled > 2 && _nextTake < 0)
+        {
+            _nextTake = 5;
+            Sound(_take, _tole.Fright + Vector3.Up * .5f, -10, .95f + _random.NextSingle() * .1f);
+        }
+        _tole.Startled = 0;
+        if (_nextCall < 0) Call();
+        Fry(dt);
+    }
+
+    // The next call comes from a seller near by who has it to give, and not the one just heard.
+    private void Call()
+    {
+        _nextCall = 1;
+        var voice = Array.Find(_voices, v => !v.Playing);
+        if (voice is null || _busy < .15f) return;
+        (Soul? Who, int Call, float Want) best = (null, 0, 1e9f);
+        foreach (var s in _souls)
+        {
+            if (!s.Keeper || s.Away || s == _caller || s.Spot is not { } spot || spot.Trade == ' ') continue;
+            float d = s.At.DistanceTo(_player);
+            if (d > 26) continue;
+            for (int i = 0; i < Calls.Length; i++)
+            {
+                if (Calls[i].Trade != spot.Trade || Calls[i].Woman != s.Look.Rig.Woman || _quiet[i] > 0) continue;
+                float want = d + _random.NextSingle() * 16;
+                if (want < best.Want) best = (s, i, want);
+            }
+        }
+        if (best.Who is not { } who) return;
+        _caller = who;
+        // The same words soon again would give the recording away.
+        for (int i = 0; i < _quiet.Length; i++) if (Calls[i].Clip == Calls[best.Call].Clip) _quiet[i] = 24 + _random.NextSingle() * 14;
+        _nextCall = (4 + _random.NextSingle() * 7) / Mathf.Clamp(_busy, .3f, 1);
+        bool sits = Acting.Seated(who.Own);
+        if (!sits) Play(who, Clip.Call);
+        voice.Stream = _calls[best.Call];
+        Sound(voice, who.At + Vector3.Up * (sits ? .95f : 1.5f) * who.Size, -10, .97f + who.Seed % 1 * .06f);
+    }
+
+    // One pan is enough: the nearest. It fades before it is moved to another.
+    private void Fry(float dt)
+    {
+        Vector3? near = null;
+        float least = 13 * 13;
+        foreach (var s in _souls)
+            if (s.Spot is { Act: Act.Fry, Keeper: true } && !s.Away && s.At.DistanceSquaredTo(_player) is var d && d < least) (near, least) = (s.At + Vector3.Up, d);
+        bool here = near is { } at && at.DistanceSquaredTo(_pan.Position) < .01f;
+        _oil = Mathf.MoveToward(_oil, here ? 1 : 0, dt * 2.5f);
+        if (_oil == 0)
+        {
+            if (_pan.Playing) _pan.Stop();
+            if (near is { } next) _pan.Position = next;
+            return;
+        }
+        _pan.VolumeDb = -8 + _muffle + Mathf.LinearToDb(_oil);
+        if (!_pan.Playing) _pan.Play();
+    }
+}

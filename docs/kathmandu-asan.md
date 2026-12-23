@@ -41,6 +41,18 @@ About 400 people at the busiest hour, on 383 marked spots.
 - **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too.
 - **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
 
+## The sounds
+
+Over the market's recorded murmur you hear single people (`Cries`):
+
+- **Sellers call their own goods in Nepali:** potatoes, greens, momo, marigold garlands and cloth. The call comes from a stall that sells them, in a man's or a woman's voice to match, and whoever stands puts a hand to the mouth. The same words don't come back within 24 seconds.
+- **A shrine bell** rings when somebody arrives to pray or to leave an offering. Bicycles and the rickshaw ring where motorbikes sound the horn.
+- **Hot oil** sizzles at the nearest frying pan, and pigeons clap up when feet come too close.
+
+All of it is quieter from inside a shop or the car, and the calls thin out with the crowd in the evening. The clips were generated with ElevenLabs for non-commercial use: [CREDITS.md](../godot/sounds/city/CREDITS.md).
+
+## How it is drawn
+
 The crowd is drawn as one multimesh per look and level of detail, with the poses in a texture, so it costs few draw calls. The step of the whole crowd took 0.3 to 0.5 ms a frame on a cloud processor. No frame time has been measured on a graphics card yet.
 
 ## Looking at it

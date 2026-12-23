@@ -72,6 +72,7 @@ internal sealed partial class Crowd
         _looks = Looks.Make(cast, root, (Texture2D)valley.Asan.Surface.GetShaderParameter("grain"));
         Populate();
         Wheels();
+        foreach (var source in Sources()) root.AddChild(source);
         _shown = new MultiMesh[_looks.Length][];
         _rows = new float[_looks.Length][][];
         _filled = new int[_looks.Length][];
@@ -270,6 +271,7 @@ internal sealed partial class Crowd
         foreach (var s in _souls) if (!s.Away && !s.There && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) _tole.Walkers.Add(s.At);
         Draw(eye);
         Bodies(player, driving);
+        Listen(dt);
         _playerLast = player;
         Cost = Cost * .98f + (Time.GetTicksUsec() - start) * .00002f;
     }
@@ -282,6 +284,7 @@ internal sealed partial class Crowd
     private void Sleep()
     {
         _awake = false;
+        foreach (var source in Sources()) source.Stop();
         foreach (var level in _shown) foreach (var mesh in level) mesh.VisibleInstanceCount = 0;
         _shade.VisibleInstanceCount = 0;
         foreach (var body in _bodies) body.CollisionLayer = 0;
@@ -425,6 +428,7 @@ internal sealed partial class Crowd
         if (s.Goal < _gates && left < .32f && !Threatened(s))
         {
             (s.There, s.Stay) = (true, 9 + _random.NextSingle() * 20);
+            if (_spots[s.Goal].Act is Act.Pray or Act.Offer) Worship(s);
             if (s.Laden) { s.Laden = false; s.Stay = 7; s.Props = 0; }
             return;
         }
@@ -540,7 +544,9 @@ internal sealed partial class Crowd
     {
         const float haste = 7.5f;
         float off = Mathf.AngleDifference(s.Yaw, to);
-        s.Swing += (off * haste * haste - 2 * haste * s.Swing) * dt;
+        // Turning right round, keep to the side already begun: straight behind, left and right are equally near.
+        if (Abs(off) > 2 && s.Swing * off < 0 && Abs(s.Swing) > .15f) off -= CopySign(Tau, off);
+        s.Swing += Mathf.Clamp(off * haste * haste - 2 * haste * s.Swing, -45, 45) * dt;
         s.Swing = Mathf.Clamp(s.Swing, -3.6f, 3.6f);
         s.Yaw = Mathf.Wrap(s.Yaw + s.Swing * dt, -PI, PI);
     }

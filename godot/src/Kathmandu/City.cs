@@ -149,6 +149,7 @@ public partial class City : Node3D
         Input.MouseMode = next == Page.Play ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         _hud.QueueRedraw();
         _sound.Pause(next != Page.Play);
+        _crowd.Pause(next != Page.Play);
     }
 
     internal void Select()
@@ -437,6 +438,7 @@ public partial class City : Node3D
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye) _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
         _inShop = _valley.VisitStores(_camera.Position, dt);
+        _crowd.Hear(InTerminal || _inShop, Driving && _driverView);
         _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,
             _valley.Day, _life);
         _hud.QueueRedraw();
