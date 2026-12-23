@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -38,6 +39,7 @@ internal sealed partial class Tole
         Dog(-8.8f, 3.1f, .4f);
         GD.Print($"Asan: {_c.Triangles} triangles, {Spots.Count} spots");
         _c.Commit(root, Surface);
+        GD.Print($"Asan's goods: {Wares.Lay(root, Surface, _pieces)} pieces laid out");
         Lamps(root);
         Air(root);
         Pigeons(root);
@@ -192,13 +194,20 @@ internal sealed partial class Tole
         // The lamp table under its own black hood, thick with soot and oil.
         LampTable(0, 4.2f);
         for (float x = -2.5f; x < 2.6f; x += .62f) Perches.Add(at + new Vector3(x, floor + 5.25f - .2f, 2.6f * (_c.Random.Next(2) * 2 - 1)));
-        Somebody(-.55f, 3.45f, PI, Act.Pray, false);
-        Somebody(.75f, 3.5f, PI, Act.Offer, false);
-        Somebody(-1.5f, 3.3f, PI, Act.Pray, false);
-        Somebody(3.5f, .8f, -PI / 2, Act.Pray, false);
-        Somebody(-3.45f, -.6f, PI / 2, Act.Pray, false);
-        Somebody(-2.1f, 3.02f, 0, Act.Rest, true, .24f);
-        Somebody(2.2f, 3.02f, .2f, Act.Rest, true, .24f);
+        Somebody(-.95f, 3.5f, PI, Clip.Pray, false);
+        foreach (int s in new[] { -1, 1 })
+            Worker(s * .33f, 4.85f, PI, Clip.Offer, false, () =>
+            {
+                // Marigolds are laid among the lamps.
+                Transform3D[] places = [.. Enumerable.Range(0, 2).Select(i => At(Station.Lamps.X + i * .11f, Station.Lamps.Y + .024f, Station.Lamps.Z - i * .03f, i * 2))];
+                return new([.. places.Select(p => Thing(Good.Marigold, p, Colors.White, true))], [.. places.Select(p => _c.Frame * p)]);
+            });
+        Somebody(-1.7f, 3.4f, PI, Clip.Pray, false);
+        Somebody(3.5f, .8f, -PI / 2, Clip.Pray, false);
+        Somebody(-3.45f, -.6f, PI / 2, Clip.Pray, false);
+        // On the upper step, feet on the flags.
+        Somebody(-2.1f, 2.62f, 0, Clip.Rest, true);
+        Somebody(2.2f, 2.62f, 0, Clip.Rest, true);
 
         void Block(float y, float half, float high)
         {
@@ -282,7 +291,7 @@ internal sealed partial class Tole
             _c.Sheet((u, v) => new((u - .5f) * 1.8f, 1.95f + .18f * (1 - Abs(v * 2 - 1)), (.5f - v) * .95f), 1, 2, new(1.8f, 1), Soot, Stuff.Sheet);
             _c.Level = 1;
             for (int i = 0; i < 40; i++)
-                Diyo(-.65f + i % 10 * .145f + _c.R(-.02f, .02f), .766f, -.22f + i / 10 * .145f, _c.Random.Next(4) > 0);
+                Diyo(-.65f + i % 10 * .145f + _c.R(-.02f, .02f), .766f, -.24f + i / 10 * .1f, _c.Random.Next(4) > 0);
             _smoke.Add(_c.Frame * new Vector3(x, 1, z));
             _c.Level = 0;
         });
@@ -347,8 +356,8 @@ internal sealed partial class Tole
         for (int i = 0; i < 7; i++) Diyo(-.3f + i * .1f, .33f, 1.05f, i % 3 > 0);
         Incense(.62f, .32f, 1.05f);
         Vessel(.95f, 1.75f, 1.1f, 5, .16f, gilt);
-        Somebody(-.25f, 1.82f, PI, Act.Pray, false);
-        Somebody(.55f, 1.86f, PI, Act.Offer, false);
+        Somebody(-.25f, 1.82f, PI, Clip.Pray, false);
+        Somebody(.55f, 1.86f, PI, Clip.Pray, false);
 
         // Narayan: a tiled cube under one metal roof, sellers sitting round its plinth.
         frame = new Transform3D(new Basis(Vector3.Up, -.5f), P2(Plan.Narayan.X, Plan.Narayan.Z));
@@ -370,7 +379,7 @@ internal sealed partial class Tole
             });
         Tier(2.2f, 1.25f, .1f, .95f, .16f, sheet: new("8f8a80"), gilt, 3);
         _c.Turn(new Vector3(0, 3.1f, 0), 12, new("e0b04c"), Stuff.Metal, (.2f, 0), (.24f, .06f), (.2f, .28f), (.08f, .42f), (.1f, .52f), (.03f, .6f), (.008f, .95f));
-        Somebody(0, 1.7f, PI, Act.Offer, false);
+        Somebody(0, 1.7f, PI, Clip.Pray, false);
 
         // The fish that fell from the sky: a carved stone in a barred kerb.
         frame = new Transform3D(new Basis(Vector3.Up, .4f), P2(Plan.Fish.X, Plan.Fish.Z));
@@ -452,7 +461,7 @@ internal sealed partial class Tole
                 _c.Blob(At(i % 3 * .1f - .1f, .14f + i / 2 * .24f, i % 2 * .3f - .15f, _c.R(-.2f, .2f), 0, PI / 2), new(.17f, .42f, .24f), 10, 7, .05f, _c.Pick(new Color("ab8b5b"), new Color("d9dad4")), Stuff.Jute, i % 2);
             Crate(.75f, 0, 0, _c.R(-.2f, .2f), "1f5fa8");
             Crate(.78f, .3f, .02f, _c.R(-.2f, .2f), "b3261e");
-            Heap(_c.Pick(Crop.Cauliflower, Crop.Greens, Crop.Tomato), .78f, .5f, .02f, .22f, .15f, .15f);
+            Heap(_c.Pick(Good.Cauliflower, Good.Greens, Good.Tomato), .78f, .5f, .02f, .22f, .15f, .15f);
             Solid(_c.Frame, new(.25f, .4f, 0), new(1.5f, .8f, .9f));
         }
         _c.Shade = 1;

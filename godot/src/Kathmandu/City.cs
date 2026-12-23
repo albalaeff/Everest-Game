@@ -74,7 +74,7 @@ public partial class City : Node3D
         AddChild(Vehicle);
         fleet.Equip(Vehicle, _valley.Grade);
         _life = new StreetLife(this, _valley, fleet);
-        _crowd = new Asan.Crowd(this, _valley, _life.Cast);
+        _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, _life.Cast);
         _traveller = new Traveller(this);
         BuildLuggage();
         AddChild(_camera);

@@ -5,9 +5,11 @@ render_mode cull_disabled;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 
+const int CLOTH = 3; // Wardrobe's Part.Cloth
 varying flat vec3 v_kind; // part, weave, seed
 varying flat vec3 v_dye;
 varying vec4 v_tint;
@@ -39,7 +41,21 @@ void vertex() {
 	if (CUSTOM1.w > .004) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
 	v_rest = VERTEX;
 	vec4 p = vec4(VERTEX, 1.);
+	// Now and then everybody blinks.
+	float lid = fract(UV2.y);
+	if (lid > .001 && lid < .5) {
+		float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
+		float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
+		float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
+		p.yz += vec2(-1., .22) * lid * .05 * shut;
+	}
 	VERTEX = (p * m).xyz;
+	if (int(UV2.x + .5) == CLOTH + 2 * 8) {
+		// A sari's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
+		float low = smoothstep(.5, .2, v_rest.y);
+		VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
+		VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
+	}
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
 	v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
@@ -62,8 +78,9 @@ void fragment() {
 	ROUGHNESS = .82;
 	SPECULAR = .3;
 	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
-	vec3 skin = seed > 1.5 ? vec3(1.) : mix(vec3(.86, .76, .68), vec3(.47, .35, .27), fract(seed * 5.17));
+	vec3 skin = seed > 1.5 ? vec3(1.) : mix(vec3(.9, .81, .72), vec3(.6, .47, .37), fract(seed * 5.17));
 	if (part == 0 || part == 5) {
+		SPECULAR = .2;
 		c = texture(body_map, UV).rgb;
 		float warm = smoothstep(1.25, 1.6, c.r / (c.b + .004)) * smoothstep(1.05, 1.2, c.r / (c.g + .004)) * smoothstep(.05, .14, c.r);
 		if (part == 5) {
@@ -80,10 +97,23 @@ void fragment() {
 		c = texture(head_map, UV).rgb;
 		float l = dot(c, vec3(.33));
 		float hairy = 1. - smoothstep(.02, .09, l);
-		c *= mix(skin, vec3(1.), hairy);
+		// The whites of the eyes and the teeth have little colour of their own, and keep it.
+		float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
+		float flesh = smoothstep(.16, .34, (most - least) / (most + .001));
+		c *= mix(vec3(1.), skin, flesh * (1. - hairy));
 		c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
-		ROUGHNESS = .62;
+		ROUGHNESS = .56;
+		SPECULAR = .32;
+		// Pores, lids and lips, by the slope of the skin's own map.
+		vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
+		vec2 ux = dFdx(UV), uy = dFdy(UV);
+		vec3 across = cross(dy, NORMAL), along = cross(NORMAL, dx);
+		vec3 tu = across * ux.x + along * uy.x, tv = across * ux.y + along * uy.y;
+		float scale = inversesqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-20)) * sign(dot(dx, across));
+		vec2 bump = texture(head_bumps, UV).rg * 2. - 1.;
+		NORMAL = normalize(NORMAL + (tu * bump.x - tv * bump.y) * scale);
 	} else if (part == 2) {
+		SPECULAR = .16;
 		vec4 t = texture(hair_map, UV);
 		if (t.a < .38) discard;
 		c = t.rgb;
@@ -93,6 +123,8 @@ void fragment() {
 	} else {
 		if (part == 3 && v_tint.a < .5) discard;
 		c = v_dye * v_tint.rgb;
+		// Cotton and wool don't mirror the sky at a glance, as a high value would have them do.
+		if (weave < 7) SPECULAR = .14;
 		vec2 u = UV;
 		float near = 1. - smoothstep(.004, .02, fwidth(u.x));
 		float cloth = texture(grain, u * 7.).g;
@@ -110,7 +142,7 @@ void fragment() {
 			float gold = max(band, motif * .75);
 			c = mix(c, vec3(.42, .24, .06) * (.7 + .6 * cloth), gold * .85);
 			ROUGHNESS = mix(.6, .4, gold);
-			SPECULAR = .45;
+			SPECULAR = mix(.14, .45, gold);
 		} else if (weave == 3) { // Dhaka's stepped triangles
 			vec2 q = u * vec2(52., 60.);
 			float step1 = floor(fract(q.y * .33) * 6.) / 6.;

@@ -1,14 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static System.MathF;
 
 namespace Everest.Kathmandu.Asan;
-
-internal enum Crop
-{
-    Tomato, Potato, Onion, Orange, Apple, Cauliflower, Cabbage, Radish, Carrot, Greens, Banana, Chilli, Garlic, Ginger,
-    Eggplant, Bean, Cucumber, Lemon, Pumpkin, Coriander
-}
 
 /// <summary>What Asan sells, piece by piece. Everything stands on the local ground, y up.</summary>
 internal sealed partial class Tole
@@ -26,151 +22,200 @@ internal sealed partial class Tole
         return d > 0 ? c.Lightened(d) : c.Darkened(-d);
     }
 
-    /// <summary>A mound of one crop: a lumpy core at a distance, every piece of its skin up close.</summary>
-    private void Heap(Crop crop, float x, float y, float z, float rx, float rz, float high)
+    private readonly List<(Good Good, int Variant, Transform3D At, Color Tint)> _pieces = [];
+
+    // Colours vary from fruit to fruit about the one its shape was painted in.
+    private Color Ripe(Good good)
     {
-        var (size, core) = crop switch
+        float d = _c.R(.8f, 1.06f), warm = _c.R(-.05f, .05f);
+        if (good == Good.Bowl) return _c.Pick(new Color("d6a044"), new Color("c98f3a"), new Color("b8693a"));
+        if (good is Good.Packet or Good.Incense or Good.Fold or Good.Bangle) return Dye();
+        if (good == Good.Marigold) return _c.Random.Next(5) == 0 ? new(1, .62f, .5f) : new(d, d, d);
+        if (good == Good.Apple && _c.Random.Next(6) == 0) return new(.92f, 1.3f, .7f);
+        return new(d + warm, d, d - warm);
+    }
+
+    private void Lay(Good good, Transform3D at, Color? tint = null) => _pieces.Add((good, _c.Random.Next(3), _c.Frame * at, tint ?? Ripe(good)));
+
+    /// <summary>How a piece comes to rest: round ones any way up, long ones on their sides, bunches leaves outward.</summary>
+    private Transform3D Rest(Good good, Vector3 p, float outward) => good switch
+    {
+        Good.Carrot or Good.Radish => At(p.X, p.Y, p.Z, outward + _c.R(-.2f, .2f), _c.R(-.08f, .08f), _c.R(0, 6)),
+        Good.Greens or Good.Coriander => At(p.X, p.Y, p.Z, outward + _c.R(-.45f, .45f), _c.R(-.25f, .05f), _c.R(-.3f, .3f)),
+        Good.Cucumber or Good.Eggplant => At(p.X, p.Y, p.Z, _c.R(-.35f, .35f) + (_c.Random.Next(2) == 0 ? 0 : PI), _c.R(-.12f, .12f), _c.R(0, 6)),
+        Good.Chilli or Good.Bean => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-.3f, .3f), _c.R(0, 6)),
+        Good.Banana => At(p.X, p.Y, p.Z, outward + _c.R(-.4f, .4f), _c.R(-.15f, .15f)),
+        Good.Cauliflower or Good.Cabbage or Good.Pumpkin => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-.3f, .3f), _c.R(-.3f, .3f)),
+        Good.Ginger or Good.Marigold => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-.4f, .4f), _c.R(-.4f, .4f)),
+        // Stalks mostly up or a little over, as fruit is set out by hand.
+        Good.Apple or Good.Tomato or Good.Orange => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-.9f, .9f), _c.R(-.9f, .9f)),
+        Good.Onion or Good.Garlic => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-1.3f, 1.3f), _c.R(-1.3f, 1.3f)),
+        _ => Tumbled(p)
+    };
+
+    /// <summary>A mound of one crop: every piece of its skin whole, over a plain core that stands in for it far off.
+    /// Pieces that would touch one of <paramref name="clear"/> are left out: those lie loose, for hands to take.</summary>
+    private void Heap(Good crop, float x, float y, float z, float rx, float rz, float high, params ReadOnlySpan<Vector3> clear)
+    {
+        string core = crop switch
         {
-            Crop.Tomato => (.036f, "c22a16"), Crop.Potato => (.036f, "a07a4c"), Crop.Onion => (.036f, "8d3550"),
-            Crop.Orange => (.038f, "e07a12"), Crop.Apple => (.04f, "b02a24"), Crop.Cauliflower => (.085f, "d9d2b4"),
-            Crop.Cabbage => (.1f, "8fae5c"), Crop.Radish => (.03f, "e8e2d2"), Crop.Carrot => (.024f, "d9601a"),
-            Crop.Greens => (.09f, "3f6a26"), Crop.Banana => (.05f, "d9b22c"), Crop.Chilli => (.02f, "b01c12"),
-            Crop.Garlic => (.024f, "e4dccb"), Crop.Ginger => (.034f, "b8935c"), Crop.Eggplant => (.036f, "3a1a3c"),
-            Crop.Bean => (.016f, "5c8a34"), Crop.Cucumber => (.03f, "4b7a34"), Crop.Lemon => (.026f, "d8c02a"),
-            Crop.Pumpkin => (.13f, "b8702a"), _ => (.07f, "4b8030")
+            Good.Tomato => "c22a16", Good.Potato => "a07a4c", Good.Onion => "8d3550", Good.Orange => "e07a12", Good.Apple => "b02a24", Good.Cauliflower => "b9b48c",
+            Good.Cabbage => "8fae5c", Good.Radish => "d8d8c2", Good.Carrot => "d9601a", Good.Greens => "3f6a26", Good.Banana => "d9b22c", Good.Chilli => "b01c12",
+            Good.Garlic => "e4dccb", Good.Ginger => "b8935c", Good.Eggplant => "3a1a3c", Good.Bean => "5c8a34", Good.Cucumber => "4b7a34", Good.Lemon => "d8c02a",
+            Good.Pumpkin => "b8702a", Good.Marigold => "e8860f", Good.Momo => "d8ccb0", _ => "4b8030"
         };
-        float r = Min(rx, rz);
-        _c.Shade = .5f;
-        _c.Blob(At(x, y, z), new(rx * .93f, high * .84f, rz * .93f), 10, 5, .05f, new Color(core).Darkened(.18f), Stuff.Fruit,
-            crop is Crop.Greens or Crop.Coriander ? 1 : 0);
+        float pitch = Wares.Pitch(crop), r = Wares.Radius(crop);
+        _c.Shade = .55f;
+        float under = high - r * 1.5f;
+        foreach (var c in clear) under = Min(under, c.Y - y + Station.Grip - r * 2 - pitch * .9f);
+        _c.Blob(At(x, y, z), new(rx - r * 1.3f, Max(.02f, under), rz - r * 1.3f), 18, 9, .04f, new Color(core).Darkened(.22f), Stuff.Fruit, crop is Good.Greens or Good.Coriander ? 1 : 0);
         _c.Shade = 1;
-        _c.Fine(() =>
+        Shell(rx, rz, high, clear);
+        // Where hands go in there is another layer to be seen.
+        if (clear.Length > 0 && high > pitch * 1.6f) Shell(rx - pitch * .75f, rz - pitch * .75f, high - pitch * .85f, clear);
+
+        void Shell(float wide, float deep, float up, ReadOnlySpan<Vector3> clear)
         {
-            // Fibonacci spacing over the dome, jittered: no two neighbours sit alike.
-            float slant = Sqrt(rx * rz + high * high * .9f);
-            int n = Math.Clamp((int)(slant * slant * 2.7f / (size * size * 3.6f)), 5, crop is Crop.Chilli or Crop.Bean ? 74 : 90);
+            foreach (var (p, around) in Wares.Mound(_c.Random, crop, wide, deep, up))
+            {
+                var at = p + new Vector3(x, y, z);
+                // Under a loose piece the rest lie lower, just touching it.
+                foreach (var c in clear)
+                {
+                    float d = V2(at.X - c.X, at.Z - c.Z), top = c.Y + Station.Grip - r;
+                    if (d < pitch) at.Y = Min(at.Y, top - Sqrt(pitch * pitch - d * d));
+                }
+                if (at.Y > y + r * .6f) Lay(crop, Rest(crop, at, around));
+            }
+        }
+
+        static float V2(float a, float b) => Sqrt(a * a + b * b);
+    }
+
+    /// <summary>Things that stack flat, on a cloth-covered box, their tops at one height.</summary>
+    private void Display(Good good, float x, float y, float z, float rx, float rz, params ReadOnlySpan<Vector3> clear)
+    {
+        float r = Wares.Radius(good), top = y + Station.Rise + Station.Grip - r * 2;
+        _c.Box(x, (y + top) / 2, z, rx * 2, top - y, rz * 2, good == Good.Bowl ? new("6d1f26") : good == Good.Fold ? Bone : new("30415e"), Stuff.Cloth);
+        var (w, d) = good switch { Good.Bowl => (.17f, .17f), Good.Fold => (.19f, .24f), Good.Incense => (.055f, .25f), Good.Bangle => (.078f, .078f), _ => (.115f, .17f) };
+        // Rows run through the places where loose ones lie.
+        Vector3 one = clear[0], two = clear[1];
+        float span = two.X - one.X, slant = (two.Z - one.Z) / span;
+        w = span / Max(1, Round(span / w));
+        for (int i = (int)Ceiling((x - rx + w * .4f - one.X) / w); one.X + i * w < x + rx - w * .4f; i++)
+            for (int k = (int)Ceiling((z - rz + d * .45f - one.Z) / d); one.Z + k * d < z + rz - d * .45f; k++)
+            {
+                var p = new Vector3(one.X + i * w, top + r, one.Z + k * d + i * w * slant);
+                if (k == 0 && (i == 0 || Abs(p.X - two.X) < w * .5f)) continue;
+                Lay(good, At(p.X, p.Y, p.Z, _c.R(-.05f, .05f)));
+                // A second layer further off, where nobody reaches.
+                if (k > 0 && good != Good.Bowl) Lay(good, At(p.X, p.Y + r * 2, p.Z, _c.R(-.07f, .07f)));
+            }
+    }
+
+    // A loose piece at a place where a palm will close on it.
+    private Transform3D Loose(Good good, Vector3 at)
+    {
+        var p = at + Vector3.Up * (Station.Grip - Wares.Radius(good));
+        return good switch
+        {
+            Good.Carrot or Good.Radish or Good.Cucumber or Good.Eggplant => At(p.X, p.Y, p.Z, PI / 2 + _c.R(-.25f, .25f)),
+            _ when Wares.Flat(good) => At(p.X, p.Y, p.Z, _c.R(-.05f, .05f)),
+            _ => At(p.X, p.Y, p.Z, _c.R(0, 6), _c.R(-.3f, .3f), _c.R(-.3f, .3f))
+        };
+    }
+
+    private Ware Thing(Good good, Transform3D at, Color? tint = null, bool gone = false) => new(good, _c.Frame * at, tint ?? Ripe(good), gone);
+
+    /// <summary>A customer's side of a stall: a heap, and on it two pieces that can be picked up.
+    /// Local axes are the customer's own.</summary>
+    private Kit Offered(Good good, bool low, float rx = .23f, float rz = .2f)
+    {
+        var heap = Station.BuyerHeap(low);
+        Vector3 a = Station.Buy(low, 0), b = Station.Buy(low, 1);
+        if (Wares.Flat(good)) Display(good, heap.X, heap.Y, heap.Z, rx, rz, a, b);
+        else
+        {
+            Tray(heap.X, heap.Y - .012f, heap.Z, Max(rx, rz) * 1.04f);
+            Heap(good, heap.X, heap.Y, heap.Z, rx, rz, .185f, a, b);
+        }
+        Transform3D[] places = [Loose(good, a), Loose(good, b)];
+        return new([Thing(good, places[0]), Thing(good, places[1])], [.. places.Select(p => _c.Frame * p)]);
+    }
+
+    /// <summary>A seller's side: the heap being built up, a basket of more, a counter scale and a paper bag.</summary>
+    private Kit Tended(Good good, bool low)
+    {
+        var heap = Station.SellerHeap(low);
+        Vector3 a = Station.Sell(low, 0), b = Station.Sell(low, 1), basket = Station.Basket(low), scale = Station.Scale(low);
+        if (Wares.Flat(good)) Display(good, heap.X, heap.Y, heap.Z, .2f, .19f, a, b);
+        else
+        {
+            Tray(heap.X, heap.Y - .012f, heap.Z, .215f);
+            Heap(good, heap.X, heap.Y, heap.Z, .2f, .2f, .185f, a, b);
+        }
+        Basket(basket.X, basket.Y, basket.Z, good == Good.Fold ? .185f : .15f, Station.BasketHigh);
+        float r = Wares.Radius(good), pitch = Wares.Pitch(good);
+        // Folded and packed things lie one on another, a little askew.
+        if (Wares.Flat(good)) for (int i = 0; i < 2; i++) Lay(good, At(basket.X, basket.Y + Station.BasketFill - r - i * r * 2, basket.Z, _c.R(-.35f, .35f)));
+        else for (float d = 0; d < .135f - r * .5f; d += pitch * .9f)
+        {
+            int n = d == 0 ? 1 : (int)(Tau * d / pitch);
             for (int i = 0; i < n; i++)
             {
-                float t = (i + .5f) / n, a = i * 2.39996f, d = Sqrt(t);
-                var p = new Vector3(x + Cos(a) * d * (rx - size * .4f), y + high * Sqrt(Max(0, 1 - d * d * .97f)) + size * .3f, z + Sin(a) * d * (rz - size * .4f));
-                p += new Vector3(_c.R(-1, 1), _c.R(-.4f, .6f), _c.R(-1, 1)) * size * .28f;
-                Piece(crop, p, size, a);
+                var p = basket + new Vector3(Sin(i * Tau / n) * d, Station.BasketFill - r * .5f + _c.R(-.006f, .006f), Cos(i * Tau / n) * d);
+                Lay(good, Rest(good, p, i));
             }
-        });
-        _ = r;
-    }
-
-    private void Piece(Crop crop, Vector3 p, float s, float a)
-    {
-        s *= _c.R(.84f, 1.16f);
-        var turn = Tumbled(p);
-        switch (crop)
-        {
-            case Crop.Tomato:
-                _c.Blob(turn, new(s, s * .82f, s), 8, 5, .05f, Near("c8301a", .16f), Stuff.Fruit, 3);
-                break;
-            case Crop.Orange:
-            case Crop.Lemon:
-            case Crop.Apple:
-                _c.Blob(turn, new(s, s * .92f, s), 8, 5, .03f, Near(crop == Crop.Orange ? "e8821a" : crop == Crop.Lemon ? "dcc634" : _c.Pick("b4281f", "c4472a", "a8b04a"), .12f),
-                    Stuff.Fruit, crop == Crop.Apple ? 3 : 0);
-                break;
-            case Crop.Potato:
-            case Crop.Ginger:
-                _c.Blob(turn, new(s * 1.25f, s * .82f, s), 7, 5, crop == Crop.Ginger ? .4f : .16f, Near(crop == Crop.Ginger ? "c2a06a" : "b08a58", .14f));
-                break;
-            case Crop.Onion:
-            case Crop.Garlic:
-                _c.Turn(turn, 8, Near(crop == Crop.Onion ? "9a3c58" : "ece4d6", .13f), Stuff.Fruit, crop == Crop.Onion ? 3 : 0,
-                    (.1f * s, -.8f * s), (.8f * s, -.45f * s), (s, .05f * s), (.6f * s, .6f * s), (.14f * s, .95f * s), (.06f * s, 1.4f * s));
-                break;
-            case Crop.Cauliflower:
-                _c.Blob(At(p.X, p.Y + s * .2f, p.Z, a), new(s, s * .68f, s), 10, 6, .16f, Near("e6dfc4", .06f), Stuff.Fruit, 2);
-                for (int k = 0; k < 6; k++) Leaf(p + Vector3.Down * s * .3f, a + k * 1.05f, s * 1.7f, s * .9f, .75f, Near("5d8a3a", .15f));
-                break;
-            case Crop.Cabbage:
-                _c.Blob(At(p.X, p.Y, p.Z, a), new(s, s * .86f, s), 9, 6, .06f, Near("a3bd6d", .1f), Stuff.Fruit, 1);
-                for (int k = 0; k < 4; k++) Leaf(p + Vector3.Down * s * .5f, a + k * 1.57f, s * 1.5f, s * 1.2f, 1.05f, Near("7fa04c", .12f));
-                break;
-            case Crop.Radish:
-            case Crop.Carrot:
-                {
-                    // Laid like spokes with the greens outwards.
-                    float length = crop == Crop.Radish ? _c.R(.24f, .34f) : _c.R(.15f, .21f);
-                    var lie = At(p.X, p.Y, p.Z, -a + _c.R(-.3f, .3f), _c.R(-.1f, .1f), PI / 2 + _c.R(-.12f, .12f));
-                    _c.Turn(lie, 7, Near(crop == Crop.Radish ? "ece7da" : "de6a20", .07f), Stuff.Fruit, 3,
-                        (.1f * s, length * .5f), (.55f * s, length * .3f), (s, -length * .2f), (.9f * s, -length * .46f), (.2f * s, -length * .5f));
-                    var end = lie * new Vector3(0, -length * .5f, 0);
-                    for (int k = 0; k < 3; k++) Leaf(end, PI / 2 - a + k * .5f - .5f, .16f, .035f, .25f, Near("4f7d30", .16f));
-                    break;
-                }
-            case Crop.Greens:
-            case Crop.Coriander:
-                for (int k = 0; k < 5; k++)
-                    Leaf(p, a + k * 1.26f + _c.R(-.3f, .3f), s * _c.R(1.5f, 2.3f), s * (crop == Crop.Greens ? .62f : .3f), _c.R(.35f, 1.1f),
-                        Near(crop == Crop.Greens ? "3f7028" : "5b9438", .2f));
-                break;
-            case Crop.Banana:
-                {
-                    float yaw = _c.R(0, 6);
-                    Span<Vector3> line = stackalloc Vector3[5];
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float side = (k - 2.5f) * .03f;
-                        var basis = new Basis(Vector3.Up, yaw);
-                        for (int j = 0; j < 5; j++)
-                        {
-                            float t = j / 4f;
-                            line[j] = p + basis * new Vector3(side * (1 + t), .055f * Sin(PI * t) + .01f, (t - .3f) * .17f);
-                        }
-                        _c.Tube(line, .0165f, 6, Near("dcb934", .1f), Stuff.Fruit, 3);
-                    }
-                    break;
-                }
-            case Crop.Eggplant:
-            case Crop.Cucumber:
-                {
-                    float l = crop == Crop.Eggplant ? .15f : .19f;
-                    var lie = At(p.X, p.Y, p.Z, _c.R(0, 6), 0, PI / 2 + _c.R(-.2f, .2f));
-                    _c.Turn(lie, 7, Near(crop == Crop.Eggplant ? "42204a" : "557f38", .1f), Stuff.Fruit, 3,
-                        (.1f * s, -l / 2), (.9f * s, -l * .38f), (s, -l * .1f), (.7f * s, l * .28f), (.25f * s, l * .46f), (.18f * s, l * .55f));
-                    break;
-                }
-            case Crop.Chilli:
-            case Crop.Bean:
-                {
-                    float l = crop == Crop.Chilli ? .07f : .15f, yaw = _c.R(0, 6);
-                    var way = new Vector3(Cos(yaw), _c.R(-.15f, .15f), Sin(yaw));
-                    Span<Vector3> line = [p - way * l / 2, p + Vector3.Up * .012f, p + way * l / 2];
-                    _c.Tube(line, crop == Crop.Chilli ? .0085f : .006f, 4, Near(crop == Crop.Chilli ? _c.Pick("b81e12", "c42a14", "4f7a26") : "5f9038", .14f), Stuff.Fruit, 3);
-                    break;
-                }
-            default:
-                _c.Blob(At(p.X, p.Y, p.Z, a), new(s, s * .72f, s), 14, 6, .03f, Near("bf7a34", .1f), Stuff.Fruit, 1);
-                break;
         }
+        Counterscale(scale);
+        Transform3D[] places = [Loose(good, a), Loose(good, b), Loose(good, Station.Weighed(low, 0)), Loose(good, Station.Weighed(low, 1)), new(Basis.Identity, Station.Paper(low))];
+        return new([Thing(good, places[0]), Thing(good, places[1]), Thing(Good.Paper, places[4], Colors.White)], [.. places.Select(p => _c.Frame * p)]);
     }
 
-    private void Leaf(Vector3 root, float yaw, float length, float width, float lift, Color tint)
+    /// <summary>A shopkeeper's beam scale: two brass pans on posts over an iron box, weights in the far one.</summary>
+    private void Counterscale(Vector3 at)
     {
-        var way = new Vector3(Sin(yaw), 0, Cos(yaw));
-        var side = way.Cross(Vector3.Up);
-        _c.Sheet((u, v) => root + way * (length * v * Cos(lift * (1 - .6f * v))) + Vector3.Up * (length * Sin(lift) * v * (1.1f - .6f * v))
-            + side * ((u - .5f) * width * Sin(PI * Min(1, .12f + v * .88f)) * 1.2f) + Vector3.Up * (Abs(u - .5f) * width * .5f),
-            2, 3, new(width, length), tint, Stuff.Fruit, 1);
+        float far = -.25f;
+        _c.Box(at.X + far / 2, at.Y + .035f, at.Z, .34f, .05f, .12f, new("2f4a3c"), Stuff.Paint);
+        _c.Box(at.X + far / 2, at.Y + .008f, at.Z, .37f, .016f, .15f, Iron, Stuff.Metal);
+        _c.Fine(() =>
+        {
+            _c.Beam(new(at.X, at.Y + .075f, at.Z), new(at.X + far, at.Y + .085f, at.Z), .012f, .022f, Iron, Stuff.Metal);
+            _c.Beam(new(at.X + far / 2, at.Y + .06f, at.Z), new(at.X + far / 2, at.Y + .12f, at.Z), .012f, .012f, Brass, Stuff.Metal);
+        });
+        for (int s = 0; s < 2; s++)
+        {
+            var p = at + new Vector3(s * far, s * .01f, 0);
+            _c.Beam(p + Vector3.Up * .06f, p + Vector3.Up * Station.Pan, .014f, .014f, Iron, Stuff.Metal);
+            _c.Turn(new Transform3D(Basis.Identity, p + Vector3.Up * Station.Pan), 26, Brass, Stuff.Metal, 1, (0, -.006f), (.07f, -.004f), (.105f, .012f), (.108f, .013f), (.104f, .016f), (.07f, .002f), (0, 0));
+        }
+        var w = at + new Vector3(far, Station.Pan + .01f, 0);
+        foreach (var (x, z, r, h) in new[] { (-.02f, .01f, .03f, .045f), (.045f, -.02f, .02f, .028f), (.035f, .04f, .015f, .02f) })
+            _c.Turn(new Transform3D(Basis.Identity, w + new Vector3(x, 0, z)), 6, Iron, Stuff.Metal, 0, (r * .94f, 0), (r, .003f), (r, h - .004f), (r * .85f, h), (0, h));
+    }
+
+    /// <summary>A trestle table, its top at <paramref name="top"/>.</summary>
+    private void Trestle(float x, float z, float w, float d, float top)
+    {
+        _c.Box(x, top - .02f, z, w, .035f, d, Fresh, Stuff.Timber, 3);
+        foreach (int s in new[] { -1, 1 })
+        {
+            foreach (int e in new[] { -1, 1 }) _c.Beam(new(x + s * (w / 2 - .05f), 0, z + e * (d / 2 - .03f)), new(x + s * (w / 2 - .06f), top - .03f, z + e * (d / 2 - .1f)), .04f, .035f, Old);
+            _c.Beam(new(x + s * (w / 2 - .055f), top * .4f, z - d / 2 + .06f), new(x + s * (w / 2 - .055f), top * .4f, z + d / 2 - .06f), .025f, .03f, Old);
+        }
     }
 
     /// <summary>A nanglo: the round, shallow bamboo tray most of Asan is sold from.</summary>
     private void Tray(float x, float y, float z, float r)
     {
-        _c.Turn(new Vector3(x, y, z), 16, Near("b08a52", .1f), Stuff.Jute, (0, .012f), (r * .94f, .012f), (r, .055f), (r * 1.03f, .055f), (r * .98f, 0));
+        _c.Turn(new Vector3(x, y, z), 32, Near("b08a52", .1f), Stuff.Jute, (r * .9f, 0), (r * .99f, .012f), (r * 1.035f, .05f), (r * 1.04f, .058f), (r * 1.015f, .062f), (r * .99f, .056f), (r * .94f, .016f), (0, .012f));
     }
 
     private void Basket(float x, float y, float z, float r, float h, Color? tint = null)
     {
-        _c.Turn(new Vector3(x, y, z), 14, tint ?? Near("9a7443", .1f), Stuff.Jute, (r * .72f, 0), (r * .86f, h * .35f), (r, h), (r * 1.05f, h), (r * 1.05f, h * .93f));
-        _c.Shade = .35f;
-        _c.Turn(new Vector3(x, y, z), 14, new("5a4226"), Stuff.Jute, (0, h * .75f), (r * .95f, h * .75f), (r * .98f, h));
+        _c.Turn(new Vector3(x, y, z), 28, tint ?? Near("9a7443", .1f), Stuff.Jute, (r * .72f, 0), (r * .86f, h * .35f), (r * .99f, h * .92f), (r * 1.05f, h * .93f), (r * 1.07f, h * .97f), (r * 1.04f, h * 1.01f), (r * .98f, h), (r * .95f, h * .92f));
+        _c.Shade = .4f;
+        _c.Turn(new Vector3(x, y, z), 28, new("5a4226"), Stuff.Jute, (r * .95f, h * .95f), (r * .84f, h * .35f), (0, h * .33f));
         _c.Shade = 1;
     }
 
@@ -187,9 +232,9 @@ internal sealed partial class Tole
         var skin = white ? Near("d9dad4", .05f) : Near("ab8b5b", .08f);
         float squash = _c.R(.92f, 1.08f);
         var at = new Transform3D(Basis.FromScale(new(squash, 1, 1 / squash)).Rotated(Vector3.Up, _c.R(0, 3)), new(x, y, z));
-        _c.Turn(at, 14, skin, Stuff.Jute, white ? 1 : 0, (r * .8f, 0), (r * 1.03f, h * .14f), (r * 1.06f, h * .5f), (r * .97f, h * .86f), (r * 1.06f, h * .9f),
+        _c.Turn(at, 24, skin, Stuff.Jute, white ? 1 : 0, (r * .8f, 0), (r * 1.03f, h * .14f), (r * 1.06f, h * .5f), (r * .97f, h * .86f), (r * 1.06f, h * .9f),
             (r * 1.1f, h * .97f), (r * 1.02f, h * 1.02f), (r * .9f, h * .98f));
-        _c.Turn(at, 14, new Color(tint), Stuff.Grain, form, (r * .95f, h * .95f), (r * .7f, h * .95f + r * .22f), (r * .32f, h * .95f + r * .4f), (0, h * .95f + r * .47f));
+        _c.Turn(at, 24, new Color(tint), Stuff.Grain, form, (r * .95f, h * .95f), (r * .7f, h * .95f + r * .22f), (r * .32f, h * .95f + r * .4f), (0, h * .95f + r * .47f));
         if (_c.Random.Next(2) == 0)
             _c.Fine(() =>
             {
@@ -201,8 +246,8 @@ internal sealed partial class Tole
     /// <summary>Powder heaped to a cone in a steel bowl or on paper.</summary>
     private void Cone(float x, float y, float z, float r, string tint, float steep = 1.05f)
     {
-        _c.Turn(new Vector3(x, y, z), 14, Steel, Stuff.Metal, (r * .7f, 0), (r * 1.02f, r * .34f), (r * 1.07f, r * .34f), (r * .98f, r * .3f));
-        _c.Turn(new Transform3D(Basis.Identity, new(x, y, z)), 16, new Color(tint), Stuff.Grain, 2, (r * .99f, r * .3f), (r * .66f, r * (.32f + steep * .34f)),
+        _c.Turn(new Vector3(x, y, z), 24, Steel, Stuff.Metal, (r * .7f, 0), (r * 1.02f, r * .34f), (r * 1.07f, r * .34f), (r * .98f, r * .3f));
+        _c.Turn(new Transform3D(Basis.Identity, new(x, y, z)), 24, new Color(tint), Stuff.Grain, 2, (r * .99f, r * .3f), (r * .66f, r * (.32f + steep * .34f)),
             (r * .3f, r * (.32f + steep * .72f)), (.004f, r * (.32f + steep)));
     }
 
@@ -249,26 +294,6 @@ internal sealed partial class Tole
         });
     }
 
-    /// <summary>A beam balance on its stand, one pan with weights and one with goods.</summary>
-    private void Balance(float x, float y, float z, float yaw = 0) => _c.Within(At(x, y, z, yaw), () => _c.Fine(() =>
-    {
-        _c.Box(0, .015f, 0, .2f, .03f, .14f, Iron, Stuff.Metal);
-        _c.Beam(new(0, .02f, 0), new(0, .42f, 0), .022f, .022f, Brass, Stuff.Metal);
-        _c.Beam(new(-.24f, .4f, 0), new(.24f, .42f, 0), .016f, .022f, Iron, Stuff.Metal);
-        foreach (int s in new[] { -1, 1 })
-        {
-            var hook = new Vector3(s * .235f, .41f + s * .01f, 0);
-            var pan = hook + Vector3.Down * .27f;
-            for (int i = 0; i < 3; i++)
-            {
-                float a = i * Tau / 3;
-                _c.Beam(hook, pan + new Vector3(Cos(a) * .1f, .01f, Sin(a) * .1f), .004f, .004f, Iron, Stuff.Metal);
-            }
-            _c.Turn(pan, 12, Brass, Stuff.Metal, (0, -.015f), (.08f, -.008f), (.115f, .014f), (.11f, .014f), (.07f, -.002f), (0, -.006f));
-            if (s < 0) for (int i = 0; i < 3; i++) _c.Turn(pan + new Vector3(i * .045f - .045f, 0, 0), 6, Iron, Stuff.Metal, (.024f, 0), (.024f, .04f - i * .009f), (0, .04f - i * .009f));
-        }
-    }));
-
     /// <summary>A brass gagri, karuwa, lota or lamp: one silhouette per kind.</summary>
     private void Vessel(float x, float y, float z, int kind, float s, Color? tint = null)
     {
@@ -277,27 +302,27 @@ internal sealed partial class Tole
         switch (kind % 6)
         {
             case 0:
-                _c.Turn(new Transform3D(Basis.Identity, at), 16, c, Stuff.Metal, 1, (.4f * s, 0), (.46f * s, .03f * s), (.86f * s, .35f * s), (s, .72f * s), (.88f * s, 1.05f * s),
+                _c.Turn(new Transform3D(Basis.Identity, at), 28, c, Stuff.Metal, 1, (.4f * s, 0), (.46f * s, .03f * s), (.86f * s, .35f * s), (s, .72f * s), (.88f * s, 1.05f * s),
                     (.45f * s, 1.32f * s), (.36f * s, 1.46f * s), (.42f * s, 1.62f * s), (.58f * s, 1.7f * s), (.56f * s, 1.72f * s), (.34f * s, 1.5f * s));
                 break;
             case 1:
-                _c.Turn(new Transform3D(Basis.Identity, at), 14, c, Stuff.Metal, 1, (.5f * s, 0), (.78f * s, .3f * s), (.8f * s, .6f * s), (.5f * s, .88f * s), (.46f * s, 1.02f * s),
+                _c.Turn(new Transform3D(Basis.Identity, at), 28, c, Stuff.Metal, 1, (.5f * s, 0), (.78f * s, .3f * s), (.8f * s, .6f * s), (.5f * s, .88f * s), (.46f * s, 1.02f * s),
                     (.66f * s, 1.12f * s), (.62f * s, 1.12f * s), (.4f * s, .98f * s));
                 break;
             case 2:
-                _c.Turn(new Transform3D(Basis.Identity, at), 18, c, Stuff.Metal, 0, (.6f * s, 0), (s * 1.1f, .24f * s), (1.24f * s, .56f * s), (1.32f * s, .58f * s), (1.2f * s, .54f * s),
+                _c.Turn(new Transform3D(Basis.Identity, at), 28, c, Stuff.Metal, 0, (.6f * s, 0), (s * 1.1f, .24f * s), (1.24f * s, .56f * s), (1.32f * s, .58f * s), (1.2f * s, .54f * s),
                     (1.02f * s, .2f * s), (0, .06f * s));
                 break;
             case 3: // Stacked plates
                 for (int i = 0; i < 6; i++)
-                    _c.Turn(at + Vector3.Up * (i * .075f * s), 16, c, Stuff.Metal, (.7f * s, 0), (1.16f * s, .1f * s), (1.2f * s, .1f * s), (.72f * s, .02f * s));
+                    _c.Turn(at + Vector3.Up * (i * .075f * s), 26, c, Stuff.Metal, (.7f * s, 0), (1.16f * s, .1f * s), (1.2f * s, .1f * s), (.72f * s, .02f * s));
                 break;
             case 4: // Panas, the standing oil lamp
-                _c.Turn(at, 12, c, Stuff.Metal, (.62f * s, 0), (.6f * s, .1f * s), (.16f * s, .26f * s), (.12f * s, .8f * s), (.2f * s, .88f * s), (.1f * s, .98f * s), (.12f * s, 1.5f * s),
+                _c.Turn(at, 26, c, Stuff.Metal, (.62f * s, 0), (.6f * s, .1f * s), (.16f * s, .26f * s), (.12f * s, .8f * s), (.2f * s, .88f * s), (.1f * s, .98f * s), (.12f * s, 1.5f * s),
                     (.5f * s, 1.68f * s), (.52f * s, 1.74f * s), (.12f * s, 1.66f * s), (.1f * s, 2 * s), (0, 2.2f * s));
                 break;
             default: // Bell
-                _c.Turn(at, 14, c, Stuff.Metal, (.7f * s, 0), (.62f * s, .1f * s), (.44f * s, .5f * s), (.36f * s, .86f * s), (.12f * s, 1.02f * s), (.1f * s, 1.2f * s), (0, 1.24f * s));
+                _c.Turn(at, 26, c, Stuff.Metal, (.7f * s, 0), (.62f * s, .1f * s), (.44f * s, .5f * s), (.36f * s, .86f * s), (.12f * s, 1.02f * s), (.1f * s, 1.2f * s), (0, 1.24f * s));
                 break;
         }
     }
@@ -340,15 +365,24 @@ internal sealed partial class Tole
         }, 9, 7, new(a.DistanceTo(b), a.DistanceTo(d)), dye, Stuff.Cloth, pattern, (_, _) => .92f);
     }
 
+    // The flower is painted orange: this tint turns it to another colour.
+    private Color Bloom(string hex)
+    {
+        var c = Near(hex, .1f);
+        return new(c.R / .93f, c.G / .56f, c.B / .1f);
+    }
+
     /// <summary>A garland: marigolds threaded on a string between two points.</summary>
     private void Garland(Vector3 a, Vector3 b, float sag, float size = .028f, string? tint = null)
     {
         int n = Math.Max(3, (int)((a.DistanceTo(b) + sag * 1.6f) / (size * 1.5f)));
+        // From across the square it is a string of colour.
+        _c.Wire(a, b, sag, size * .55f, new Color(tint ?? "ee8a12").Darkened(.15f), Math.Clamp(n / 2, 4, 14), 5);
         for (int i = 0; i <= n; i++)
         {
             float t = (float)i / n;
             var p = a.Lerp(b, t) + Vector3.Down * (4 * sag * t * (1 - t));
-            _c.Blob(Tumbled(p), new(size, size * .72f, size), 6, 4, .14f, Near(tint ?? (i % 9 < 6 ? "ee8a12" : "f2bd1e"), .1f));
+Lay(Good.Marigold, new(Basis.FromEuler(new(_c.R(0, 6), _c.R(0, 6), _c.R(0, 6))).Scaled(Vector3.One * (size / .034f)), p), Bloom(tint ?? (i % 9 < 6 ? "ee8a12" : "f2bd1e")));
         }
     }
 
@@ -358,44 +392,56 @@ internal sealed partial class Tole
         _c.Sheet((u, v) => new(x + (u - .5f) * w * (.5f + .5f * Sin(PI * (1 - v))) * 1.6f, y - drop * (1 - v), z + .012f * Sin(PI * u)), 3, 4, new(.03f, drop * 6), tint, Stuff.Grain, 1);
     }
 
-    private void Steamer(float x, float y, float z)
+    // Aluminium momo tiers on a low stove. Without its lid the top tier shows its dumplings.
+    private void Steamer(float x, float y, float z, bool open, params ReadOnlySpan<Vector3> clear)
     {
-        // Aluminium momo tiers over a kerosene stove.
         var tin = new Color("c3c6c6");
-        _c.Turn(new Vector3(x, y, z), 16, Iron, Stuff.Metal, (.2f, 0), (.2f, .16f), (.14f, .18f));
-        _c.Turn(new Vector3(x, y + .18f, z), 18, tin, Stuff.Metal, (.2f, 0), (.25f, .08f), (.25f, .2f), (.27f, .21f));
-        for (int i = 0; i < 3; i++)
-            _c.Turn(new Vector3(x, y + .39f + i * .13f, z), 18, tin, Stuff.Metal, (.255f, 0), (.255f, .11f), (.275f, .115f), (.275f, .13f));
-        _c.Turn(new Vector3(x + .03f, y + .78f, z), 18, tin, Stuff.Metal, (.27f, 0), (.24f, .07f), (.1f, .13f), (.03f, .135f), (.03f, .17f), (0, .18f));
-        _steam.Add((_c.Frame * new Vector3(x, y + .95f, z), 1f));
+        _c.Turn(new Vector3(x, y, z), 26, Iron, Stuff.Metal, (.2f, 0), (.2f, .05f), (.14f, .06f));
+        _c.Turn(new Vector3(x, y + .06f, z), 34, tin, Stuff.Metal, (.2f, 0), (.238f, .02f), (.24f, .11f), (.252f, .115f), (.252f, .122f));
+        _c.Turn(new Vector3(x, y + .18f, z), 34, tin, Stuff.Metal, (.238f, 0), (.238f, .085f), (.25f, .09f), (.25f, .1f));
+        _c.Turn(new Vector3(x, y + .28f, z), 34, tin, Stuff.Metal, (.238f, 0), (.238f, .085f), (.25f, .092f), (.25f, .1f), (.243f, .1f), (.232f, .085f), (.232f, .06f), (0, .06f));
+        foreach (int s in new[] { -1, 1 })
+            for (int k = 0; k < 2; k++)
+            {
+                Span<Vector3> ear = [new(x + s * .238f, y + .24f + k * .1f, z - .04f), new(x + s * .27f, y + .24f + k * .1f, z - .035f), new(x + s * .272f, y + .24f + k * .1f, z + .035f), new(x + s * .238f, y + .24f + k * .1f, z + .04f)];
+                _c.Tube(ear, .005f, 6, tin, Stuff.Metal);
+            }
+        for (float d = .05f; d < .21f; d += .062f)
+        {
+            int n = (int)(Tau * d / .062f);
+            for (int i = 0; i < n; i++)
+            {
+                var p = new Vector3(x + Sin(i * Tau / n) * d, y + .36f, z + Cos(i * Tau / n) * d);
+                bool free = true;
+                foreach (var c in clear) free &= (p - c with { Y = p.Y }).Length() > .055f;
+                if (free) Lay(Good.Momo, At(p.X, p.Y, p.Z, _c.R(0, 6)));
+            }
+        }
+        if (!open) Lay(Good.Lid, At(x, y + Station.Tier + Station.Lid, z), Colors.White);
+        _steam.Add((_c.Frame * new Vector3(x, y + .6f, z), 1f));
     }
 
-    private void Kettle(float x, float y, float z, float s = 1)
-    {
-        var tin = new Color("a9adad");
-        _c.Turn(new Vector3(x, y, z), 14, tin, Stuff.Metal, (.13f * s, 0), (.16f * s, .04f * s), (.15f * s, .15f * s), (.09f * s, .21f * s), (.085f * s, .225f * s), (.03f * s, .24f * s), (.02f * s, .27f * s), (0, .275f * s));
-        Span<Vector3> spout = [new(x + .13f * s, y + .07f * s, z), new(x + .2f * s, y + .13f * s, z), new(x + .235f * s, y + .22f * s, z)];
-        _c.Tube(spout, .017f * s, 6, tin, Stuff.Metal);
-        Span<Vector3> bail = stackalloc Vector3[7];
-        for (int i = 0; i < 7; i++) bail[i] = new(x + Cos(PI * i / 6) * .12f * s, y + (.17f + .17f * Sin(PI * i / 6)) * s, z);
-        _c.Tube(bail, .007f * s, 5, Iron, Stuff.Metal);
-    }
+    private void Kettle(float x, float y, float z, float yaw = 0) => Lay(Good.Kettle, At(x, y + Station.Bail, z, yaw), Colors.White);
 
+    // A clay-lined stove, its three lugs <see cref="Station.Hob"/> above its foot.
     private void Stove(float x, float y, float z)
     {
-        _c.Turn(new Vector3(x, y, z), 14, new("7a4a34"), Stuff.Brick, (.19f, 0), (.21f, .22f), (.15f, .24f), (.14f, .1f));
-        _c.Turn(new Vector3(x, y + .12f, z), 10, new("ff7a22"), Stuff.Glow, (.13f, 0), (0, .03f));
-        for (int i = 0; i < 4; i++) _c.Box(At(x + .15f * Cos(i * 1.57f), y + .25f, z + .15f * Sin(i * 1.57f), -i * 1.57f), new(.07f, .04f, .03f), Iron, Stuff.Metal);
+        _c.Turn(new Vector3(x, y, z), 28, new("7a4a34"), Stuff.Brick, (.155f, 0), (.165f, .02f), (.17f, .13f), (.16f, .15f), (.12f, .15f), (.11f, .06f));
+        _c.Turn(new Vector3(x, y + .07f, z), 16, new("ff7a22"), Stuff.Glow, (.11f, 0), (0, .025f));
+        for (int i = 0; i < 3; i++) _c.Box(At(x + .135f * Sin(i * Tau / 3), y + .155f, z + .135f * Cos(i * Tau / 3), i * Tau / 3), new(.03f, .03f, .05f), Iron, Stuff.Metal);
     }
 
-    private void Glasses(float x, float y, float z, int n)
+    // A steel tray of tea glasses, clear of the one that is being filled.
+    private void Glasses(float x, float y, float z, int n, params ReadOnlySpan<Vector3> clear)
     {
-        _c.Turn(new Vector3(x, y, z), 16, Steel, Stuff.Metal, (0, .004f), (.17f, .004f), (.18f, .022f), (.175f, 0));
+        _c.Turn(new Vector3(x, y, z), 32, Steel, Stuff.Metal, (.16f, 0), (.178f, .004f), (.186f, .02f), (.189f, .021f), (.18f, .006f), (0, .004f));
         for (int i = 0; i < n; i++)
         {
-            float a = i * 2.4f, d = .045f * Sqrt(i + .3f);
-            _c.Turn(new Vector3(x + Cos(a) * d, y + .006f, z + Sin(a) * d), 8, new("8a4a1e"), Stuff.Fruit, (.02f, 0), (.026f, .062f), (0, .062f));
-            _c.Turn(new Vector3(x + Cos(a) * d, y + .006f, z + Sin(a) * d), 8, new("cfd8da"), Stuff.Glass, (.021f, .062f), (.028f, .085f));
+            float a = i * 2.4f, d = .037f * Sqrt(i + .3f);
+            var p = new Vector3(x + Sin(a) * d, y + .05f, z + Cos(a) * d);
+            bool free = d < .15f;
+            foreach (var c in clear) free &= (p - c with { Y = p.Y }).Length() > .062f;
+            if (free) Lay(Good.Glass, new(Basis.Identity, p), Colors.White);
         }
     }
 
