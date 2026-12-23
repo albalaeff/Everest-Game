@@ -69,7 +69,7 @@ public partial class City : Node3D
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
         ReturnToArrivals();
-        var fleet = new CityFleet(this, _valley.Grade);
+        var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
         fleet.Equip(Vehicle, _valley.Grade);

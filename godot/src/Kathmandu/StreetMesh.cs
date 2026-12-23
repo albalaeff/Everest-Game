@@ -15,6 +15,10 @@ internal sealed class StreetMesh
     private readonly Node3D _root;
     private readonly ShaderMaterial _surface;
     internal ShaderMaterial Surface => _surface;
+    internal Texture2D Grain { get; }
+    internal Texture2D Signs { get; } = GD.Load<Texture2D>("res://textures/kt_signs.svg");
+    /// <summary>Nothing is placed while this is set.</summary>
+    internal bool Mute { get; set; }
     private readonly Mesh _box = new BoxMesh();
     private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
     private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };
@@ -36,8 +40,8 @@ internal sealed class StreetMesh
         noise.GenerateMipmaps();
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("facade_range", (float)range);
-        _surface.SetShaderParameter("grain", ImageTexture.CreateFromImage(noise));
-        _surface.SetShaderParameter("signs", GD.Load<Texture2D>("res://textures/kt_signs.svg"));
+        _surface.SetShaderParameter("grain", Grain = ImageTexture.CreateFromImage(noise));
+        _surface.SetShaderParameter("signs", Signs);
         _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
@@ -47,6 +51,7 @@ internal sealed class StreetMesh
 
     public void Add(Mesh mesh, Vector3 p, Vector3 size, Color color, Basis basis, Finish kind, int range, int print = 0)
     {
+        if (Mute) return;
         var key = ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72), mesh, range);
         if (!_blocks.TryGetValue(key, out var batch)) _blocks.Add(key, batch = []);
         color.A = (int)kind / 15f;
@@ -101,6 +106,7 @@ internal sealed class StreetMesh
 
     public void Wall(Vector3 p, Vector3 size, float yaw = 0, bool floor = false)
     {
+        if (Mute) return;
         var key = floor ? (-100, -100) : ((int)Math.Floor(p.X / 72), (int)Math.Floor(p.Z / 72));
         if (!_walls.TryGetValue(key, out var body))
         {
@@ -115,29 +121,8 @@ internal sealed class StreetMesh
         });
     }
 
-    private readonly ArrayMesh _gable = GableMesh();
-    private static ArrayMesh GableMesh()
-    {
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (float side in new[] { -.5f, .5f })
-        {
-            tool.SetNormal(Vector3.Right * Math.Sign(side));
-            tool.AddVertex(new(side,0,-.5f));
-            tool.AddVertex(new(side,1,0));
-            tool.AddVertex(new(side,0,.5f));
-        }
-        return tool.Commit();
-    }
-
-    internal void Gable(Vector3 centre, Vector3 size, float yaw, Color c, bool brick) =>
-        Add(_gable,centre,size,c,new Basis(Vector3.Up,yaw),brick ? Finish.Brick : Finish.Stucco,0);
     internal void Pitch(Vector3 p, Vector3 size, Basis basis, Color c, Finish finish) =>
         Add(_box,p,size,c,basis,finish,0);
-    internal void Pipe(Vector3 p, float length, float diameter, Basis basis, Color c) =>
-        Add(_drum,p,new(diameter,length,diameter),c,basis,Finish.Paint,1);
-    internal void Dish(Vector3 p, Basis basis) =>
-        Add(_sphere,p,new(1.01f,1.01f,.19f),White,basis,Finish.Paint,1);
 
     public void Ball(Vector3 p, Vector3 size, Color color, int range = 1, Finish kind = Finish.Paint) =>
         Add(_sphere, p, size, color, Basis.Identity, kind, range);

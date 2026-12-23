@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Core;
 using Everest.Core.Kathmandu;
+using Everest.Kathmandu.Houses;
 using Godot;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
@@ -35,6 +36,7 @@ internal sealed partial class Valley
         _root = root;
         _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
         _m = new(root, _streetRange);
+        _parts = new(root, _streetRange, _m.Grain, _m.Signs);
         Sky = new ValleySky(root, graphics, Day);
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         // The original DEM mesh drew one tint from the city RNG per sample.
@@ -56,31 +58,17 @@ internal sealed partial class Valley
         foreach (var shop in Shops) Outfitter(shop);
         Monuments();
         Bazaar();
-        for (int i = 0; i < 3200; i++)
-        {
-            var p = P(R(-840, 840), R(-660, 660));
-            if (Reserved(p) || Civic.Reserved(p) || SacredReserve(p) || Roads.Any(r => r.Distance(p) < 31)) continue;
-            if (_plots.Exists(q => p.DistanceSquaredTo(q) < 245)) continue;
-            var district = CityArchitecture.At(p.X,p.Z);
-            if (district == District.Bhaktapur && _random.Next(3) != 0) continue;
-            if (_random.Next(5) == 0 || district == District.Swayambhu && _random.Next(3) != 0)
-            {
-                Tree(p + Y(Grade.Height(p)));
-                continue;
-            }
-            if (NearTree(p)) continue;
-            _plots.Add(p);
-            Infill(p, district);
-        }
-        RearRows();
         SquareEdges();
+        BoudhaRing();
         Asan = new Kathmandu.Asan.Tole(root, Grade, _m);
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
         CourtPassage();
         _m.Level(0);
         Civic.Build(_m, Grade, _plots, _root);
-        BoudhaRing();
+        Quarters();
+        Gaps();
+        Leftovers();
         // Keep volunteer plants out of the brick court and off the ghat steps.
         for (int a = -18; a <= 18; a += 9)
             for (int b = -18; b <= 18; b += 9)
@@ -90,7 +78,11 @@ internal sealed partial class Valley
             _plots.Add(Pashupati + P(7,side*7));
             _plots.Add(EastBank + P(0,side*7));
         }
+        Grade.Pave(Lanes());
+        Raise();
+        Drops();
         _m.Flush();
+        _parts.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
         _flora = new ValleyFlora(root, Terrain, _streetRange);
         Birds = new ValleyBirds(root);
@@ -105,9 +97,12 @@ internal sealed partial class Valley
         Sky.Step(dt);
         UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);
-        _m.Surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));
-        _m.Surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
-        _m.Surface.SetShaderParameter("rainfall", Day.Rain);
+        foreach (var surface in new[] { _m.Surface, _parts.Surface })
+        {
+            surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));
+            surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
+            surface.SetShaderParameter("rainfall", Day.Rain);
+        }
         _flora.Step(camera, Sky.Cloud);
         Terrain.Weather(Sky.Cloud);
         Birds.Step(dt, camera, Day.Rain, Sky.Hour);
@@ -147,6 +142,7 @@ internal sealed partial class Valley
             var foot = mid + across * (edge + .92f);
             if (len > 55 && !(mid.X > 603 && Math.Abs(mid.Z - 150) < 30))
                 Walks.Add((foot - d * (len / 2 - 14), foot + d * (len / 2 - 14)));
+            _block++;
             Vector3? last = null;
             for (float i = 14; i < len - 10; i += 26)
             {
@@ -159,6 +155,8 @@ internal sealed partial class Valley
                 // the service line on the same footway beside the door jamb.
                 if (road.A == Chittadhar && road.B == Ason && dir < 0 && i == 66)
                     pole -= d * 1.65f;
+                // Posts and trees stand at the kerb, so the houses behind can lean out over the walk.
+                pole -= across * 1.3f;
                 pole.Y = Grade.Height(pole);
                 if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
                 bool renewed = CityArchitecture.At(pole.X,pole.Z) == District.NewRoad;
@@ -166,11 +164,11 @@ internal sealed partial class Valley
                 _m.Beam(pole + Y(6.7f), pole + Y(6.7f) + face * 1.35f, .07f, Ink);
                 _m.Box(pole + Y(6.68f) + face * 1.37f, new(.58f, .12f, .29f), White, yaw);
                 if (last is { } prev)
-                    for (int cable = 0; cable < 4; cable++)
-                    {
-                        float sag = R(.32f,1.14f);
-                        if (!renewed) StringLine(prev + Y(5.3f + cable*.36f),pole + Y(5.3f + cable*.36f),sag,false);
-                    }
+                {
+                    for (int cable = 0; cable < 4; cable++) _wiring[cable] = R(.32f,1.14f);
+                    if (!renewed) Wires(prev, pole);
+                }
+                if (!renewed) _posts.Add((pole, d, face));
                 if (renewed)
                 {
                     Vector3 Bend(float a) => pole + Y(6.7f-.465f*(1-Mathf.Cos(a))) + face*(.465f+.465f*Mathf.Sin(a));
@@ -202,13 +200,13 @@ internal sealed partial class Valley
                 var half = d * (width / 2);
                 p.Y = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
                 _m.Sill = p.Y;
-                House(p, width, depth, angle, old);
+                House(p, width, depth, angle, old, road.Width);
                 _m.Sill = 0;
             }
         }
     }
 
-    private void House(Vector3 p, float w, float depth, float angle, bool old)
+    private void House(Vector3 p, float w, float depth, float angle, bool old, float road)
     {
         // Keep the plot and stock streams aligned through the last named shop.
         // Consume legacy draws even where a landmark approach now cuts a lane.
@@ -231,17 +229,31 @@ internal sealed partial class Valley
         if (!old && !signed && (district == District.Bhaktapur && plan.Detail%2 == 0 ||
             plan.Detail%29 == 0)) return;
 
-        float garden = plan.Style == Facade.Villa ? 1.65f : district == District.Bhaktapur ? 1f : 0;
         var normal = Vector3.Back.Rotated(Vector3.Up, angle);
-        var front = p + normal * (depth*.5f - garden);
-        p -= normal * (garden*.5f);
-        depth -= garden;
-        _m.Box(p - Y(1), new(w,2,depth), new("948576"), angle, Finish.Stone, 0, true);
-        var kit = new HouseKit(_m, plan, front, w, depth, angle);
-        bool store = Frontage(p, w, depth, kit.Height, angle, old, kit.Balcony, banner, slot, kit.At);
-        kit.Build(store, true);
-        _built.Add(plan);
+        var front = p + normal * (depth*.5f);
+        if (old)
+        {
+            Footing(p, w, depth, angle);
+            var house = new HouseKit(_parts, _m, plan, front, w, depth, angle, true);
+            var dressing = Frontage(p, w, depth, angle, old, house.Lip, banner, slot, house.At);
+            if (dressing == Dressing.Bare)
+                house.Signs = ShopsUnder(house, district, road, Array.IndexOf(StreetNames, Fronts[^1].Sign), new(plan.Detail));
+            Lay(house, dressing == Dressing.Room, dressing == Dressing.Display);
+            _built.Add(plan);
+            return;
+        }
+        // The dressing's random stream still runs its course here, unseen: later streets depend on it.
+        _m.Mute = true;
+        Frontage(p, w, depth, angle, old, .63f, banner, slot, (x,y,z) => front + new Vector3(x,y,z).Rotated(Vector3.Up,angle));
+        _m.Mute = false;
+        int first = signed ? Array.IndexOf(StreetNames, Fronts[^1].Sign) : -1;
+        // The ring round the stupa takes this ground, and faces the other way.
+        if (Lots.Outside(new(p.X, p.Z, w / 2, depth / 2, angle, 0), Stupa.X, Stupa.Z) < 47) return;
+        Newer(p, w, depth, angle, plan, first, road);
     }
+
+    private void Footing(Vector3 p, float w, float depth, float angle) =>
+        _m.Box(p - Y(1), new(w,2,depth), new("948576"), angle, Finish.Stone, 0, true);
 
     private void StringLine(Vector3 a, Vector3 b, float sag, bool flags, bool hidden = false)
     {

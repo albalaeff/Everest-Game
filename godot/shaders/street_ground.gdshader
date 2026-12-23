@@ -11,6 +11,7 @@ uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D pebbles : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D near_wear : repeat_disable, filter_linear;
 uniform sampler2D far_wear : repeat_disable, filter_linear;
+uniform sampler2D lanes : repeat_disable, filter_linear;
 uniform vec2 near_origin;
 uniform vec2 far_origin;
 uniform float rain : hint_range(0, 1);
@@ -85,6 +86,36 @@ void fragment() {
         base = mix(vec3(.236,.165,.099)*.76 + chips*.29,grass,max(fringe,.54*green));
         relief = .35;
         rough = .94;
+        // Paving between the houses, worn through to the earth in places: Valley.Lanes.cs.
+        vec2 yard = texture(lanes,(p+vec2(768.,576.))/vec2(1536.,1152.)).rg;
+        float laid = smoothstep(.36,.46,yard.r+.30*(drift.g-.5)+.16*(fleck.g-.5)+.10*(grit-.5));
+        if (laid > .01) {
+            bool clay = yard.g > .75;
+            bool flag = yard.g > .25 && !clay;
+            vec2 size = clay ? vec2(.236,.118) : flag ? vec2(.52,.36) : vec2(1.9,1.45);
+            vec2 q = p + (fleck.rg-.5)*(clay ? .004 : .012);
+            float row = floor(q.y/size.y);
+            if (flag) size.x *= .72+.6*block_hash(vec2(row,5.));
+            q.x += size.x*(mod(row,2.)*.5+.13*block_hash(vec2(row,3.)));
+            vec2 e = (.5-abs(fract(q/size)-.5))*size;
+            float tint = block_hash(floor(q/size));
+            float close = 1.-smoothstep(clay ? .02 : .05,clay ? .09 : .2,aa);
+            float gap = clay ? .004 : .009;
+            float seam = (1.-smoothstep(gap-aa,gap+aa+.002,min(e.x,e.y)))*close;
+            vec3 slab = clay ? vec3(.29,.10,.054)*.8+texture(brick,p/2.12).rgb*.4 :
+                flag ? mix(vec3(.30,.265,.215),texture(slate,p/2.9).rgb,.42) :
+                mix(vec3(.335,.31,.275),texture(asphalt,p/4.3).rgb*1.7,.3);
+            slab *= 1.+(tint-.5)*(clay ? .3 : flag ? .42 : .2)*close;
+            // Patched, stained and swept with mud.
+            slab = mix(slab,slab*.62,smoothstep(.45,.75,macro.r*.35+drift.b*.5+fleck.b*.2)*.7);
+            slab = mix(slab,vec3(.21,.145,.09),smoothstep(.42,.8,drift.r*.6+fleck.g*.4)*.45);
+            slab *= 1.-.55*seam;
+            base = mix(base,slab,laid);
+            rough = mix(rough,.84,laid);
+            relief = mix(relief,.15,laid);
+            joint = seam*laid;
+            basin = .12*seam*laid;
+        }
         // Preserve the Patan threshold and its northeast approach when the
         // graded Soil moves off kathmandu.gdshader. No coplanar second floor.
         vec2 local = p - vec2(-55.,412.);
