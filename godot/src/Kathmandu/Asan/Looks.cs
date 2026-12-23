@@ -155,11 +155,11 @@ internal static class Looks
 
     private static ArrayMesh[] Levels(ImporterMesh mesh)
     {
-        var made = new ArrayMesh[3];
+        var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
-        // Clothes are thinned out with distance, faces only where they are a few pixels high.
-        int[][] budget = [[int.MaxValue, int.MaxValue], [2200, int.MaxValue], [600, 900]];
-        for (int level = 0; level < 3; level++)
+        // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
+        int[][] budget = [[int.MaxValue, int.MaxValue], [2200, int.MaxValue], [600, 900], [2200, 900]];
+        for (int level = 0; level < made.Length; level++)
         {
             int[] Thin(int surface)
             {

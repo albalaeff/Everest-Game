@@ -96,14 +96,14 @@ internal sealed partial class Crowd
                 _shown[i][level] = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true,
-                    Mesh = _looks[i].Meshes[level == Cast ? 1 : level], InstanceCount = most, VisibleInstanceCount = 0,
+                    Mesh = _looks[i].Meshes[level], InstanceCount = most, VisibleInstanceCount = 0,
                     CustomAabb = new(new(-90, -12, -90), new(180, 24, 180))
                 };
                 _rows[i][level] = new float[most * Stride];
                 root.AddChild(new MultiMeshInstance3D
                 {
                     Name = $"Asan{i}_{level}", Multimesh = _shown[i][level], MaterialOverride = _looks[i].Material, Position = Ason,
-                    CastShadow = level == 1 ? GeometryInstance3D.ShadowCastingSetting.On : level == Cast ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off,
+                    CastShadow = level == Cast ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off,
                     PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off
                 });
             }
@@ -664,7 +664,7 @@ internal sealed partial class Crowd
             (row[o + 12], row[o + 13], row[o + 14], row[o + 15]) = (s.Dye.R, s.Dye.G, s.Dye.B, s.Props);
             (row[o + 16], row[o + 17], row[o + 18]) = Rows(s);
             row[o + 19] = s.Seed;
-            if (level == 0) Array.Copy(row, o, _rows[look][Cast], _filled[look][Cast]++ * Stride, Stride);
+            if (level < 2) Array.Copy(row, o, _rows[look][Cast], _filled[look][Cast]++ * Stride, Stride);
             if (d > 45 || s.Ride is not null) continue;
             Pool(ref pools, at, s.Yaw, .62f * s.Size, s.Clip is Clip.ChooseLow or Clip.LookLow or Clip.WeighLow or Clip.TendLow or Clip.Watch ? .9f : .7f);
         }
