@@ -67,6 +67,8 @@ internal sealed class Wardrobe
         {
             _along[i] = Sleeve(i);
             _v[i] = _v[i] with { Arm = _along[i] >= .5f };
+            // The shader is told which skin is a hand: a pale one would pass for a sleeve and be dyed.
+            if (i < _body && _along[i] > 2.1f) _v[i] = _v[i] with { Weave = Weave.Buti };
         }
     }
 

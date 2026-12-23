@@ -123,6 +123,7 @@ internal sealed partial class Tole
                 _c.Level = 0;
                 _c.Box(0, Ground / 2 - .1f, -.08f, room, Ground - .35f, .05f, _c.Pick(new Color("4c6b73"), new Color("6b6f58"), new Color("7a4434")), Stuff.Shutter);
                 _c.Box(0, .1f, -.03f, room, .09f, .07f, Iron, Stuff.Metal);
+                Board(0, Ground + .33f, .36f, Min(room + .1f, 3.6f), .46f, new[] { 2, 18, 23, 24, 27 }[(int)Abs(front.Origin.X * 3 + slot * 2) % 5], .1f);
                 continue;
             }
             // Roller box, fascia board and a bulb.

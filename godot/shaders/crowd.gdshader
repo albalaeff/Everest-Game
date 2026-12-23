@@ -95,7 +95,8 @@ void fragment() {
 			// The same jacket comes in other colours on other people.
 			float k = fract(seed * 11.7), l = dot(c, vec3(.3, .59, .11));
 			vec3 dye = k < .3 ? c : l * mix(second(seed + .37) * 2.2 + .35, vec3(1.1, 1., .9), .45);
-			c = seed > 1.5 ? c : mix(dye, c * v_skin, warm);
+			vec3 bare = weave == 1 ? mix(l * vec3(1.35, .95, .75), c, warm) : c;
+			c = seed > 1.5 ? c : mix(dye, bare * v_skin, weave == 1 ? 1. : warm);
 		}
 	} else if (part == 1) {
 		c = texture(head_map, UV).rgb;

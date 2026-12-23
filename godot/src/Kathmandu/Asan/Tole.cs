@@ -76,8 +76,8 @@ internal sealed partial class Tole
         var northwest = P(.4793f, -.8776f) * 3.9f;
         Row(west * 42 + northwest, -west, 8, false, false, (6.4f, l, 3, "e-"), (5.8f, n, 3, "zb"), (7, m, 4, "ek"), (6, n, 3, "wt"), (5.4f, l, 3, "pt"));
         House(World(west * 11.1f + northwest), World(west * 7.5f + northwest), 2.2f, n, 4, trades: "-");
-        // The south side beside the court: a shop front across the end wall.
-        House(World(P(-16.3f, 6.2f)), World(P(-12.1f, -1.1f)), 1.6f, l, 4, trades: "yjg", sign: 2);
+        // The south side beside the court: a front laid over the courtyard's end wall, with no depth behind it for a shop.
+        House(World(P(-16.04f, 6.35f)), World(P(-11.84f, -.95f)), 1.9f, l, 4, trades: "---");
         // North side of the square, then the northeast lane to Kamalakshi.
         House(World(P(3.95f, -9.2f)), World(P(9.7f, -9)), 7, n, 4, left: true, trades: "sb");
         var east = P(.8463f, -.5328f);
