@@ -52,7 +52,7 @@ internal sealed class ValleySky
             },
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            FogEnabled = true, FogHeight = 12, FogSkyAffect = 0,
+            FogEnabled = true, FogSkyAffect = 0,
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
             TonemapWhite = 4
         };
@@ -144,10 +144,10 @@ internal sealed class ValleySky
         _air.AdjustmentEnabled = warm > .01f;
         _air.AdjustmentContrast = 1 + .1f * warm;
         _air.AdjustmentSaturation = 1 + .06f * warm;
+        // The mist quad lays the ground mist: the engine's own height fog turns the far trees black.
         // Cooking smoke and dust hang between the houses, thickest in the early light.
         float smoke = Lanes * (1 - cloud) * float.Lerp(.0008f, .0019f, mist);
         _air.FogDensity = float.Lerp(.00021f + .00013f * mist, .00118f, cloud) + smoke;
-        _air.FogHeightDensity = .00044f * mist;
         _air.FogLightColor = new Color("788bb0").Lerp(new Color("b0c9e2").Lerp(new("aab6c5"), cloud), day).Lerp(new("e3cba8"), .6f * warm);
         _air.FogLightEnergy = float.Lerp(.055f, .83f - .15f * cloud, day);
 
