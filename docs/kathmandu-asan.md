@@ -1,0 +1,59 @@
+# Asan Tole
+
+Asan is the square where six streets meet round the temple of Annapurna Ajima, and the market lane from it to Indra Chowk. It has its own houses, stalls, goods and crowd in [godot/src/Kathmandu/Asan](../godot/src/Kathmandu/Asan). Go there from the map (**M → Ason**) or on foot by the [old city walk](../godot/KATHMANDU.md). It is busiest between 06:00 and 10:00. **F8** moves the clock on by three hours.
+
+## What it is built from
+
+Checked on 23 December 2026. Photographs, maps and travel texts were used to look at, never copied into the game.
+
+| Source | What it gave |
+| --- | --- |
+| [OpenStreetMap](https://www.openstreetmap.org/#map=19/27.70748/85.31226), © OpenStreetMap contributors, ODbL 1.0 | The outline of the square and its blocks, the six streets, the places of the temples |
+| [Asan, Kathmandu](https://en.wikipedia.org/wiki/Asan,_Kathmandu) | The names of the six streets, the three temples, the fish stone, what is sold where |
+| Wikimedia Commons: [Asan](https://commons.wikimedia.org/wiki/Category:Asan,_Kathmandu), [Annapurna temple](https://commons.wikimedia.org/wiki/Category:Annapurna_Temple,_Kathmandu), [Ganesh temple](https://commons.wikimedia.org/wiki/Category:Ganesha_Temple,_Asan,_Kathmandu), [Narayan temple](https://commons.wikimedia.org/wiki/Category:Narayan_Temple,_Asan,_Kathmandu) | Roof tiers, gilding, railings, lamps, brickwork, paving, awnings, wires, how goods are laid out, what people wear |
+| [The Longest Way Home: Ason Chowk](https://www.thelongestwayhome.com) and [Lonely Planet: Annapurna Temple](https://www.lonelyplanet.com) | Visitors' descriptions of the square, the temple and its worshippers |
+| [ECS Nepal](http://ecs.com.np), on old Kathmandu life in Asan | The trades of the lanes and the hours of the market |
+
+The game's streets are compressed, so the square's own streets are turned to the directions in which the game's roads leave it. The shop names, prices, people and the insides of the shops are made up. The temple's inner room stays dark.
+
+## The square
+
+Metres from the centre, x east and z south ([Plan.cs](../godot/src/Kathmandu/Asan/Plan.cs)).
+
+| Place | x, z | What is there |
+| --- | --- | --- |
+| Annapurna Ajima | 1.6, 9 | Three tiered roofs, gilded doorway, bells, butter lamps; people circle it, pray and leave offerings |
+| Ganesh | −3.9, −5.1 | A small gilded shrine at the northwest corner |
+| Narayan | 8.3, −3.1 | A small two-tiered shrine |
+| Fish stone | −3.1, 1.1 | The railed stone of the legend in the paving |
+
+The six lanes leave to the north, east, northeast, southeast, northwest and southwest. The southwest one is the market lane to Indra Chowk, and the east one leads to Ratna Park. Each is lined with Asan's own houses as far as you see from the square: Newar brick with carved windows, lime-washed fronts and concrete infill. The wall of the *VEGETABLE MARKET*, the parcel's doorway and the passage on the market lane stay clear.
+
+Five files make the place. `Craft` merges every hand-modelled piece into one mesh per 14 m cell in three levels of detail. `Houses`, `Goods` and `Stalls` are the kits, and `Tole` sets everything out. The signs and price cards are one picture, painted by [paint-asan-signs.mjs](../godot/tools/paint-asan-signs.mjs).
+
+## The crowd
+
+About 400 people at the busiest hour, on 383 marked spots.
+
+- **Who.** 49 looks cut from 30 Rocketbox figures: saris, kurtas with dupattas, Dhaka topis, school uniforms, suits, porters with a doko or a sack on a brow strap, trekkers. The clothes are made from each body when the city loads (`Wardrobe`). Dyes differ from person to person, and two people with the same look are never put beside each other.
+- **What they do.** Nobody just stands. Sellers weigh, bag, call, thread beads, fry, steam and pour. Shoppers bargain, pick, try, sip, pray, offer, rest, read or unload. Each act is a clip staged for each figure so that the hands meet the counter, the cup or the scales (`Acting`).
+- **Where they go.** Everyone walks to a spot and does something there, then goes on to the next or leaves by a lane. A half-metre grid (`Ways`) knows the walls, stalls and narrow places.
+- **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too.
+- **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
+
+The crowd is drawn as one multimesh per look and level of detail, with the poses in a texture, so it costs few draw calls. The step of the whole crowd took 0.3 to 0.5 ms a frame on a cloud processor. No frame time has been measured on a graphics card yet.
+
+## Looking at it
+
+`City.BazaarCheck.cs` takes pictures and watches the crowd. Run it on a hosted machine, not on somebody's computer.
+
+```sh
+EVEREST_KTM_BAZAAR=/tmp/asan EVEREST_KTM_HOUR=8.7 EVEREST_KTM_WARM=100 \
+EVEREST_KTM_SHOTS="square:-6,1.7,-1:215,3:70 east:-2,1.65,2:268,1" \
+godot --path godot --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high --windowed
+```
+
+- A shot is `name:x,height,z:yaw,pitch[:field of view]` in the square's metres. Yaw 0 looks north, 90 west.
+- `EVEREST_KTM_PARADE` lines looks or clips up for a close look at clothes and hands.
+- `EVEREST_KTM_WATCH=60` counts what an eye would catch in a minute: headings that twitch, people held up, feet off the ground, bodies in bodies or in vehicles. It prints the counts and a map of the free ground. It runs with `--headless` too.
+- With the software renderer under `xvfb` the game does not exit by itself. Stop it once it prints `BAZAAR done`.

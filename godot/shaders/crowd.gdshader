@@ -1,0 +1,163 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Asan's crowd. Each figure is one instance: INSTANCE_CUSTOM = two rows of the bone texture, the
+// blend between them and a seed; the instance colour = its main dye, with a bit mask of props in alpha.
+uniform sampler2D bones : filter_nearest, repeat_disable;
+uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D head_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
+
+varying flat vec3 v_kind; // part, weave, seed
+varying flat vec3 v_dye;
+varying vec4 v_tint;
+varying vec3 v_rest;
+varying float v_sky;
+
+vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
+
+// The three rows of a bone's matrix, kept as columns.
+mat4 joint(int b, int row, int next, float t) {
+	mat4 a = mat4(texelFetch(bones, ivec2(b * 3, row), 0), texelFetch(bones, ivec2(b * 3 + 1, row), 0), texelFetch(bones, ivec2(b * 3 + 2, row), 0), vec4(0.));
+	if (t < .004) return a;
+	mat4 c = mat4(texelFetch(bones, ivec2(b * 3, next), 0), texelFetch(bones, ivec2(b * 3 + 1, next), 0), texelFetch(bones, ivec2(b * 3 + 2, next), 0), vec4(0.));
+	return a * (1. - t) + c * t;
+}
+
+vec3 second(float seed) {
+	// Reds and greens, marigold, indigo, cream, rani pink, teal, maroon.
+	const vec3 dyes[8] = { vec3(.45, .03, .04), vec3(.03, .2, .1), vec3(.72, .32, .03), vec3(.05, .07, .3), vec3(.72, .64, .5), vec3(.56, .04, .22), vec3(.03, .27, .28), vec3(.2, .02, .03) };
+	return dyes[int(fract(seed * 7.31) * 8.) & 7];
+}
+
+void vertex() {
+	int row = int(INSTANCE_CUSTOM.x + .5), next = int(INSTANCE_CUSTOM.y + .5);
+	ivec4 b = ivec4(CUSTOM0 * 255. + .5);
+	mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
+	if (CUSTOM1.y > .004) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
+	if (CUSTOM1.z > .004) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
+	if (CUSTOM1.w > .004) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
+	v_rest = VERTEX;
+	vec4 p = vec4(VERTEX, 1.);
+	VERTEX = (p * m).xyz;
+	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
+	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
+	v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
+	int kind = int(UV2.x + .5), more = int(UV2.y + .5);
+	int prop = more & 15, dye = more >> 4;
+	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) VERTEX = vec3(0.);
+	float seed = INSTANCE_CUSTOM.w;
+	v_kind = vec3(float(kind & 7), float(kind >> 3), seed);
+	v_dye = dye == 1 ? linear(COLOR.rgb) : dye == 2 ? second(seed) : vec3(1.);
+	v_tint = vec4(linear(CUSTOM2.rgb), CUSTOM2.a);
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float line(float x, float w) { float d = abs(fract(x) - .5); return 1. - smoothstep(w, w + fwidth(x) * 1.2 + .01, d); }
+
+void fragment() {
+	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
+	float seed = v_kind.z;
+	vec3 c;
+	ROUGHNESS = .82;
+	SPECULAR = .3;
+	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
+	vec3 skin = seed > 1.5 ? vec3(1.) : mix(vec3(.86, .76, .68), vec3(.47, .35, .27), fract(seed * 5.17));
+	if (part == 0 || part == 5) {
+		c = texture(body_map, UV).rgb;
+		float warm = smoothstep(1.25, 1.6, c.r / (c.b + .004)) * smoothstep(1.05, 1.2, c.r / (c.g + .004)) * smoothstep(.05, .14, c.r);
+		if (part == 5) {
+			float l = dot(c, vec3(.3, .59, .11));
+			vec3 dyed = v_dye * v_tint.rgb * (.35 + 1.5 * sqrt(l));
+			c = mix(c, dyed, smoothstep(.49, .51, v_tint.a));
+		} else {
+			// The same jacket comes in other colours on other people.
+			float k = fract(seed * 11.7), l = dot(c, vec3(.3, .59, .11));
+			vec3 dye = k < .3 ? c : l * mix(second(seed + .37) * 2.2 + .35, vec3(1.1, 1., .9), .45);
+			c = seed > 1.5 ? c : mix(dye, c * skin, warm);
+		}
+	} else if (part == 1) {
+		c = texture(head_map, UV).rgb;
+		float l = dot(c, vec3(.33));
+		float hairy = 1. - smoothstep(.02, .09, l);
+		c *= mix(skin, vec3(1.), hairy);
+		c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
+		ROUGHNESS = .62;
+	} else if (part == 2) {
+		vec4 t = texture(hair_map, UV);
+		if (t.a < .38) discard;
+		c = t.rgb;
+		if (seed < 1.5) c *= .55;
+		c = mix(c, vec3(.24, .235, .23) * (.4 + 4. * dot(c, vec3(.33))), 1. - v_tint.a);
+		ROUGHNESS = .6;
+	} else {
+		if (part == 3 && v_tint.a < .5) discard;
+		c = v_dye * v_tint.rgb;
+		vec2 u = UV;
+		float near = 1. - smoothstep(.004, .02, fwidth(u.x));
+		float cloth = texture(grain, u * 7.).g;
+		if (weave == 1) { // Small printed sprigs
+			vec2 g = u * 17. + vec2(0., floor(u.x * 17.) * .5);
+			vec2 q = fract(g) - .5;
+			float a = atan(q.y, q.x), r = length(q);
+			float sprig = 1. - smoothstep(.0, .06, r - .16 - .09 * cos(a * 5. + hash(floor(g)) * 6.));
+			c = mix(c, mix(second(seed + .13), vec3(.75, .66, .45), .5), sprig * .8);
+		} else if (weave == 2) { // A gold border and woven motifs
+			float hem = smoothstep(.052, .048, abs(u.y - .11));
+			vec2 q = abs(fract(u * vec2(11., 11.) + vec2(floor(u.y * 11.) * .5, 0.)) - .5);
+			float motif = 1. - smoothstep(.1, .13, q.x + q.y);
+			float band = hem * (.45 + .55 * line(u.x * 40. + abs(fract(u.y * 22.) - .5) * 2., .22));
+			float gold = max(band, motif * .75);
+			c = mix(c, vec3(.42, .24, .06) * (.7 + .6 * cloth), gold * .85);
+			ROUGHNESS = mix(.6, .4, gold);
+			SPECULAR = .45;
+		} else if (weave == 3) { // Dhaka's stepped triangles
+			vec2 q = u * vec2(52., 60.);
+			float step1 = floor(fract(q.y * .33) * 6.) / 6.;
+			float tri = step(abs(fract(q.x) - .5), .5 - step1 * .5);
+			vec3 k = hash(vec2(floor(q.y * .33), seed)) > .5 ? vec3(.5, .03, .04) : vec3(.04, .05, .08);
+			c = mix(c, mix(k, vec3(.75, .3, .04), step(.8, hash(floor(q) + seed))), tri * .8);
+		} else if (weave == 4) {
+			float a = line(u.x * 14., .2), b = line(u.y * 14., .2);
+			c = mix(c, second(seed), .3 * a + .3 * b);
+		} else if (weave == 5) {
+			c = mix(c, second(seed), step(.5, fract(u.x * 9.)) * .8);
+		} else if (weave == 6) {
+			c *= .82 + .3 * texture(grain, u * 3.).g;
+			float edge = line(u.y * 5., .06);
+			c = mix(c, second(seed), edge * .22);
+			ROUGHNESS = .95;
+		} else if (weave == 7) {
+			float s = step(.5, fract(u.x * 22. + floor(u.y * 16.) * .5));
+			c *= .5 + .5 * s * smoothstep(0., .3, abs(fract(u.y * 16.) - .5) * 2.);
+		} else if (weave == 8) { METALLIC = .8; ROUGHNESS = .32; }
+		else if (weave == 9) {
+			// Sacking: coarse threads over and under, scuffed where it was dragged.
+			vec2 q = u * vec2(110., 90.);
+			float over = step(.5, fract((floor(q.x) + floor(q.y)) * .5));
+			c *= mix(.86, .7 + .3 * mix(sin(fract(q.x) * 3.14), sin(fract(q.y) * 3.14), over), near) * (.8 + .35 * texture(grain, u * 1.7).g);
+		}
+		else if (weave == 10) { ROUGHNESS = .12; SPECULAR = .6; }
+		else if (weave == 12) { c *= .75 + .5 * hash(floor(u * 24.)); ROUGHNESS = .6; }
+		else if (weave == 13) { METALLIC = .7; ROUGHNESS = .4; }
+		else if (weave == 14) { ROUGHNESS = .15; }
+		if (weave < 7) {
+			c *= mix(1., .9 + .2 * cloth, near);
+			// Broad soft folds hang down the cloth and gather at waist and elbow.
+			vec2 f = vec2(v_rest.x * 1.25 + v_rest.z * .95, v_rest.y * .3) * .42;
+			float a = textureLod(grain, f, 2.7).g, b = textureLod(grain, f + vec2(.01, 0.), 2.7).g;
+			c *= .72 + .56 * a;
+			if (weave == 2) {
+				// A sari's pleats are tucked in at the navel and fan out to the hem.
+				float fan = v_rest.x * mix(150., 62., smoothstep(1., .1, v_rest.y));
+				float tuck = smoothstep(.95, .8, v_rest.y) * smoothstep(5.2, 3.4, abs(fan)) * smoothstep(0., .04, v_rest.z) * .5;
+				b += cos(fan * 3.1) * tuck * .11;
+				c *= 1. - tuck * (.3 + .3 * sin(fan * 3.1));
+			}
+			vec3 across = normalize(cross(NORMAL, vec3(0., 1., .001)));
+			NORMAL = normalize(NORMAL + across * clamp((b - a) * 8., -.45, .45));
+		}
+	}
+	ALBEDO = c * mix(v_sky, 1., .15);
+	AO = v_sky;
+}

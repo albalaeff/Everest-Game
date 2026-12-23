@@ -22,6 +22,8 @@ internal sealed class ValleySky
     private static readonly DateOnly Winter = new(2026, 1, 3);
     private readonly CityDay _day;
     private float _elapsed, _wind;
+    /// <summary>1 between the old town's brick fronts, which throw warm light back into their lanes.</summary>
+    internal float Lanes { get; set; }
 
     // Local showers thin the view. A full monsoon closes the entire horizon.
     internal float Cloud => Math.Max(_day.MonsoonCloud, _day.Rain * .52f);
@@ -135,10 +137,18 @@ internal sealed class ValleySky
 
         _air.AmbientLightColor = new Color("8ba9e4").Lerp(new Color("b8d3f8").Lerp(new("c7d4e4"), cloud), day);
         _air.AmbientLightEnergy = float.Lerp(.075f, .45f + cloud * .12f, day);
-        _air.TonemapExposure = float.Lerp(1.95f, 1.12f, day);
-        _air.FogDensity = float.Lerp(.00021f + .00013f * mist, .00118f, cloud);
+        float warm = Lanes * day * (1 - .6f * cloud);
+        _air.AmbientLightColor = _air.AmbientLightColor.Lerp(new Color("e2c6a4"), .62f * warm);
+        _air.AmbientLightEnergy *= 1 + .3f * warm;
+        _air.TonemapExposure = float.Lerp(1.95f, 1.12f, day) * (1 + .2f * warm);
+        _air.AdjustmentEnabled = warm > .01f;
+        _air.AdjustmentContrast = 1 + .1f * warm;
+        _air.AdjustmentSaturation = 1 + .06f * warm;
+        // Cooking smoke and dust hang between the houses, thickest in the early light.
+        float smoke = Lanes * (1 - cloud) * float.Lerp(.0008f, .0019f, mist);
+        _air.FogDensity = float.Lerp(.00021f + .00013f * mist, .00118f, cloud) + smoke;
         _air.FogHeightDensity = .00044f * mist;
-        _air.FogLightColor = new Color("788bb0").Lerp(new Color("b0c9e2").Lerp(new("aab6c5"), cloud), day);
+        _air.FogLightColor = new Color("788bb0").Lerp(new Color("b0c9e2").Lerp(new("aab6c5"), cloud), day).Lerp(new("e3cba8"), .6f * warm);
         _air.FogLightEnergy = float.Lerp(.055f, .83f - .15f * cloud, day);
 
         static Vector3 Linear(Color c, float energy)

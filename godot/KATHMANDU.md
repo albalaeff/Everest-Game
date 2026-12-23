@@ -20,7 +20,7 @@ After you stow the suitcase, stay on foot and choose **Esc → Locations → Old
 
 From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The flower and textile shops close at different times.
 
-The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) and [market](../docs/kathmandu-market-life.md) notes cover the references, public areas and fictional daily routines.
+The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines.
 
 | Action | Controls |
 | --- | --- |
@@ -34,6 +34,10 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 | Select, confirm, back | Up / Down, Enter, Esc |
 | Toggle heavy monsoon rain and cloud | F7 |
 | Advance the city clock by three hours | F8 |
+
+## Asan in the morning
+
+Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Walk up to the pigeons and they take off. After a shower the paving stays wet, and at dusk the lamps come on.
 
 ## Looking down
 

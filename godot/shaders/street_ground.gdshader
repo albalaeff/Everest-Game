@@ -35,6 +35,20 @@ float block_hash(vec2 v) {
 float band(float x, float width, float aa) {
     return 1. - smoothstep(width-aa, width+aa, abs(x));
 }
+// Metres outside Asan's flagged lanes, negative inside: Plan.Paving in src/Kathmandu/Asan/Plan.cs.
+float lane(vec2 p, vec2 a, vec2 b, float half_width) {
+    vec2 d = b - a;
+    return length(p - a - d*clamp(dot(p-a,d)/dot(d,d),0.,1.)) - half_width;
+}
+float asan(vec2 p) {
+    float d = lane(p,vec2(-4.,1.),vec2(5.,1.),13.);
+    d = min(d,lane(p,vec2(0.),vec2(.75,-46.),6.6));
+    d = min(d,lane(p,vec2(0.),vec2(24.,-.1),7.5));
+    d = min(d,lane(p,vec2(0.),vec2(27.,-17.),5.));
+    d = min(d,lane(p,vec2(0.),vec2(23.,30.6),5.));
+    d = min(d,lane(p,vec2(0.),vec2(-49.2,42.5),5.6));
+    return min(d,lane(p,vec2(0.),vec2(-40.,-21.8),5.6));
+}
 void fragment() {
     vec2 p = world.xz;
     float dist = length(VERTEX);
@@ -260,10 +274,68 @@ void fragment() {
         base *= 1.-.33*spill-.35*marks.g-.29*marks.b;
         rough = max(.27,rough-.39*spill-.29*marks.g);
     }
+    float standing = 0.;
+    vec2 market = p - vec2(-472.,-62.);
+    if (dot(market,market) < 6400.) {
+        float out_of = asan(market);
+        if (out_of < 0.) {
+            // Worn grey flags laid askew, rounded by feet, split and patched with cement.
+            vec2 q = mat2(vec2(.82,.572),vec2(-.572,.82))*p + (fleck.rg-.5)*.03;
+            float course = floor(q.y/.42);
+            float width = .52+.36*block_hash(vec2(course,3.));
+            q.x += width*block_hash(vec2(course,7.));
+            vec2 cell = vec2(floor(q.x/width),course);
+            vec2 size = vec2(width,.42);
+            vec2 e = (.5-abs(fract(q/size)-.5))*size;
+            float rim = min(e.x,e.y);
+            float id = block_hash(cell);
+            float close = 1.-smoothstep(.03,.16,aa);
+            float gap = .007+.012*smoothstep(.5,.8,fleck.b);
+            float seam = (1.-smoothstep(gap-aa*.7,gap+aa*.7+.004,rim))*close;
+            vec3 face = texture(slate,p/2.6+id*.37*close).rgb;
+            base = mix(vec3(.30,.262,.215),face*1.1,.45);
+            base *= .82+.36*id*close+.22*(drift.g-.5);
+            base = mix(base,vec3(.22,.12,.075),.7*step(.93,id)*close); // A brick patch here and there
+            base = mix(base,vec3(.235,.225,.205),step(id,.05)*close*.8); // and cement
+            base *= 1.-.68*seam;
+            base += .045*(1.-smoothstep(.0,.03,rim-gap))*(1.-seam)*close;
+            // Trodden peel, mud and old betel along the stalls; clean, polished stone where people walk.
+            float edge = smoothstep(-3.4,-.6,out_of);
+            float mud = smoothstep(.40,.78,drift.b*.5+macro.g*.2+fleck.g*.28+.2*edge);
+            base = mix(base,vec3(.085,.062,.042),mud*.62);
+            rough = .74-.14*(1.-mud);
+            relief = .13+.12*seam;
+            joint = seam;
+            metallic = 0.;
+            basin = .15*seam;
+            // Washing water in the hollows, wet long before any rain.
+            float hollow = smoothstep(.60,.70,texture(grain,p/62.).g*.62+drift.r*.3+.12*fleck.g);
+            float damp = smoothstep(.50,.66,texture(grain,p/62.).g*.62+drift.r*.3+.12*fleck.g);
+            base *= 1.-.34*damp;
+            rough = mix(rough,.42,damp);
+            standing = hollow*(.55+.45*seam)*smoothstep(.0,-.5,out_of);
+            // Marigold petals, straw and leaf scraps, thickest by the shrines and stalls.
+            vec2 g = p/.075;
+            vec2 at = floor(g);
+            float drop = block_hash(at);
+            vec2 c = fract(g)-.5-.3*(vec2(block_hash(at+7.),block_hash(at+13.))-.5);
+            float turn = drop*70.;
+            c = mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn)))*c;
+            float shrine = exp(-.045*min(min(dot(market-vec2(1.6,6.),market-vec2(1.6,6.)),
+                dot(market-vec2(-3.9,-4.),market-vec2(-3.9,-4.))),dot(market-vec2(8.3,-3.),market-vec2(8.3,-3.))));
+            float amount = .010+.05*shrine+.022*edge;
+            float petal = step(1.-amount,drop)*(1.-smoothstep(.24,.3,length(c*vec2(1.,2.1))))*(1.-smoothstep(.02,.06,aa));
+            float hue = block_hash(at+31.);
+            vec3 flower = hue < .55 ? vec3(.80,.27,.015) : hue < .72 ? vec3(.80,.50,.03) : hue < .88 ? vec3(.10,.15,.03) : vec3(.36,.26,.12);
+            base = mix(base,flower,petal*.92);
+            standing *= 1.-petal;
+        }
+    }
     float water = smoothstep(.48,.97,rain)*smoothstep(.11,.41,basin+.15*(drift.b-.5)+.06*(fleck.g-.5));
     float wet = rain*(.45+.31*drift.g+.21*scuff);
     base *= .69+.18*grit+.18*drift.g+.25*macro.r;
     base *= 1.-.28*wet;
+    water = max(water,standing);
     ALBEDO = mix(base,base*.42+vec3(.017,.024,.031),water);
     METALLIC = metallic;
     ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.085,water);
