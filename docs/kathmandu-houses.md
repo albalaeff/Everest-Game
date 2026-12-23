@@ -45,7 +45,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 [Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models about 65 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing, shelves of goods. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
 
-- **Reach.** `Always` for walls and roofs, `Street` for windows and balconies, `Near` for pipes, pots and goods, `Close` for what you see at arm's length. Beyond a third of the range the fine parts change to a plainer model. The far walls show painted windows where the real ones have stopped.
+- **Reach.** `Always` for walls and roofs (tanks, roof rails and other small pieces among them stop at twice the street's range), `Street` for windows and balconies, `Near` for pipes, pots and goods, `Close` for what you see at arm's length. Beyond a third of the range the fine parts change to a plainer model, which casts no shadow. The far walls show painted windows where the real ones have stopped.
 - **Walls you can bump into** stay with the older `StreetMesh`, one box for each change of outline.
 - **Wear** is worked out from the height above the plot's sill: damp at the foot, streaks under ledges, plaster fallen off brick.
 
@@ -73,4 +73,4 @@ Look at a change from the street, from the alley behind and from 50 m up, in at 
 
 ## What it is not
 
-The houses can't be entered, apart from the shops that were open before. Nothing here says how a real building in Kathmandu is made or used, and no frame time has been measured on a graphics card. A street view at high quality draws 1,000 to 2,200 batches and 3 to 8 million triangles, where Asan draws 2,000 to 2,500 and 7 to 9 million.
+The houses can't be entered, apart from the shops that were open before. Nothing here says how a real building in Kathmandu is made or used, and no frame time has been measured on a graphics card. A street view at high quality draws 1,000 to 2,500 batches and 3 to 7 million triangles, where Asan draws 2,000 to 2,500 and 7 to 9 million.

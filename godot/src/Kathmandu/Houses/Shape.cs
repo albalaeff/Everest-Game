@@ -121,6 +121,18 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         return this;
     }
 
+    /// <summary>A bar whose narrow sides are lost down the street: only its front and back are kept there.</summary>
+    internal Shape Bar(Span x, Span y, Span z, Faces sides)
+    {
+        var (close, far) = (Close, Far);
+        Far = false;
+        Box(x, y, z, sides);
+        (Close, Far) = (false, far);
+        if (far) Box(x, y, z, Faces.Front | Faces.Back);
+        (Close, Far) = (close, far);
+        return this;
+    }
+
     /// <summary>A bar between two points, square in section.</summary>
     internal void Rod(Point a, Point b, float w, float h = 0, bool ends = false)
     {
