@@ -14,9 +14,13 @@ internal sealed partial class Acting
     // Arms hang by the sides, the left one ready for a bag's straps.
     private (Vector3 P, Quaternion Turn) Hang(int side)
     {
-        var shoulder = _r.Stand[_r.Arms[side].Upper].Origin;
+        var (upper, lower, end) = _r.Arms[side];
+        Vector3 shoulder = _r.Stand[upper].Origin, elbow = _r.Stand[lower].Origin;
         int s = side == 0 ? 1 : -1;
-        return (V(shoulder.X + s * .075f, .76f * _size, shoulder.Z + .05f), Script.Grip(V(0, -1, .12f), In(side)).GetRotationQuaternion());
+        // As far down as this figure's own arm goes: any lower and the back would have to stoop for it.
+        float arm = (shoulder.DistanceTo(elbow) + elbow.DistanceTo(_r.Stand[end].Origin)) * .935f;
+        var grip = Script.Grip(V(0, -1, .12f), In(side));
+        return (shoulder + V(s * .065f, -arm, .04f) + grip * Within, grip.GetRotationQuaternion());
     }
 
     private void Hang(Script a, int side, float at) => a.Hands[side].Add(new(at, Hang(side).P, Hang(side).Turn, side == 0 ? .95f : .35f, 0));

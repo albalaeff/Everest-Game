@@ -12,6 +12,7 @@ uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enabl
 const int CLOTH = 3; // Wardrobe's Part.Cloth
 varying flat vec3 v_kind; // part, weave, seed
 varying flat vec3 v_dye;
+varying flat vec3 v_skin;
 varying vec4 v_tint;
 varying vec3 v_rest;
 varying float v_sky;
@@ -64,6 +65,11 @@ void vertex() {
 	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) VERTEX = vec3(0.);
 	float seed = INSTANCE_CUSTOM.w;
 	v_kind = vec3(float(kind & 7), float(kind >> 3), seed);
+	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
+	v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
+	// Those who were modelled dark need no more of it.
+	float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
+	v_skin = seed > 1.5 ? vec3(1.) : mix(vec3(1., .96, .92), v_skin, pale);
 	v_dye = dye == 1 ? linear(COLOR.rgb) : dye == 2 ? second(seed) : vec3(1.);
 	v_tint = vec4(linear(CUSTOM2.rgb), CUSTOM2.a);
 }
@@ -77,11 +83,6 @@ void fragment() {
 	vec3 c;
 	ROUGHNESS = .82;
 	SPECULAR = .3;
-	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
-	vec3 skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
-	// Those who were modelled dark need no more of it.
-	float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
-	skin = seed > 1.5 ? vec3(1.) : mix(vec3(1., .96, .92), skin, pale);
 	if (part == 0 || part == 5) {
 		SPECULAR = .2;
 		c = texture(body_map, UV).rgb;
@@ -94,7 +95,7 @@ void fragment() {
 			// The same jacket comes in other colours on other people.
 			float k = fract(seed * 11.7), l = dot(c, vec3(.3, .59, .11));
 			vec3 dye = k < .3 ? c : l * mix(second(seed + .37) * 2.2 + .35, vec3(1.1, 1., .9), .45);
-			c = seed > 1.5 ? c : mix(dye, c * skin, warm);
+			c = seed > 1.5 ? c : mix(dye, c * v_skin, warm);
 		}
 	} else if (part == 1) {
 		c = texture(head_map, UV).rgb;
@@ -103,7 +104,7 @@ void fragment() {
 		// The whites of the eyes and the teeth have little colour of their own, and keep it.
 		float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
 		float flesh = smoothstep(.16, .34, (most - least) / (most + .001));
-		c *= mix(vec3(1.), skin, flesh * (1. - hairy));
+		c *= mix(vec3(1.), v_skin, flesh * (1. - hairy));
 		c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
 		ROUGHNESS = .56;
 		SPECULAR = .32;

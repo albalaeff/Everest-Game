@@ -375,14 +375,27 @@ internal sealed partial class Tole
     /// <summary>A garland: marigolds threaded on a string between two points.</summary>
     private void Garland(Vector3 a, Vector3 b, float sag, float size = .028f, string? tint = null)
     {
-        int n = Math.Max(3, (int)((a.DistanceTo(b) + sag * 1.6f) / (size * 1.5f)));
-        // From across the square it is a string of colour.
-        _c.Wire(a, b, sag, size * .55f, new Color(tint ?? "ee8a12").Darkened(.15f), Math.Clamp(n / 2, 4, 14), 5);
-        for (int i = 0; i <= n; i++)
+        _c.Wire(a, b, sag, .0035f, new("cdbb93"), sag > 0 ? 14 : 1);
+        // The heads touch all the way along, however steeply the string hangs.
+        const int steps = 60;
+        Vector3 On(float t) => a.Lerp(b, t) + Vector3.Down * (4 * sag * t * (1 - t));
+        float length = 0;
+        for (int k = 0; k < steps; k++) length += On((float)k / steps).DistanceTo(On((k + 1f) / steps));
+        int n = Math.Max(3, (int)(length / (size * 1.2f)));
+        float gone = 0;
+        for (int i = 0, k = 0; i <= n; i++)
         {
-            float t = (float)i / n;
-            var p = a.Lerp(b, t) + Vector3.Down * (4 * sag * t * (1 - t));
-Lay(Good.Marigold, new(Basis.FromEuler(new(_c.R(0, 6), _c.R(0, 6), _c.R(0, 6))).Scaled(Vector3.One * (size / .034f)), p), Bloom(tint ?? (i % 9 < 6 ? "ee8a12" : "f2bd1e")));
+            float along = length * i / n;
+            var p = On((float)k / steps);
+            while (k < steps)
+            {
+                var q = On((k + 1f) / steps);
+                float step = p.DistanceTo(q);
+                if (gone + step >= along) { p = p.MoveToward(q, along - gone); break; }
+                (gone, p) = (gone + step, q);
+                k++;
+            }
+            Lay(Good.Marigold, new(Basis.FromEuler(new(_c.R(0, 6), _c.R(0, 6), _c.R(0, 6))).Scaled(Vector3.One * (size / .034f)), p), Bloom(tint ?? (i % 9 < 6 ? "ee8a12" : "f2bd1e")));
         }
     }
 

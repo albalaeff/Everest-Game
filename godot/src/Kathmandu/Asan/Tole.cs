@@ -65,19 +65,23 @@ internal sealed partial class Tole
     {
         const Style n = Style.Newar, l = Style.Lime, m = Style.Modern;
         // Fronts run left to right as seen from the street.
+        // Two shops can't fill one corner: the bay that would has its roller down.
         // Northwest: the corner, then up both sides.
-        House(World(P(-4.9f, -7.2f)), World(P(-3.6f, -9.3f)), 4, n, 3, trades: "u");
-        Row(P(-3.6f, -9.3f), P(.013f, -1), 8, false, false, (6.2f, n, 3, "sr"), (5.4f, m, 4, "gd"), (6.8f, l, 3, "bk"), (5.6f, n, 3, "sj"), (6.4f, m, 5, "xq"), (4.6f, n, 3, "r-"));
+        House(World(P(-4.66f, -7.05f)), World(P(-3.36f, -9.15f)), 4, n, 4, trades: "u");
+        // The two at the corner are no deeper than the wedge between the lanes, or they'd stand in the other's street.
+        House(World(P(-3.6f, -9.3f)), World(P(-3.52f, -15.5f)), 5, n, 3, trades: "-r");
+        Row(P(-3.52f, -15.56f), P(.013f, -1), 8, false, false, (5.4f, m, 4, "gd"), (6.8f, l, 3, "bk"), (5.6f, n, 3, "sj"), (6.4f, m, 5, "xq"), (4.6f, n, 3, "r-"));
         // The north side of the lane to Chittadhar runs back towards the square.
         var west = P(-.8776f, -.4793f);
         var northwest = P(.4793f, -.8776f) * 3.9f;
-        Row(west * 42 + northwest, -west, 8, false, true, (6.4f, l, 3, "e-"), (5.8f, n, 3, "zb"), (7, m, 4, "ek"), (6, n, 3, "wt"), (5.4f, l, 3, "pt"), (3.6f, n, 4, "s"));
+        Row(west * 42 + northwest, -west, 8, false, false, (6.4f, l, 3, "e-"), (5.8f, n, 3, "zb"), (7, m, 4, "ek"), (6, n, 3, "wt"), (5.4f, l, 3, "pt"));
+        House(World(west * 11.1f + northwest), World(west * 7.5f + northwest), 2.2f, n, 4, trades: "-");
         // The south side beside the court: a shop front across the end wall.
         House(World(P(-16.3f, 6.2f)), World(P(-12.1f, -1.1f)), 1.6f, l, 4, trades: "yjg", sign: 2);
         // North side of the square, then the northeast lane to Kamalakshi.
         House(World(P(3.95f, -9.2f)), World(P(9.7f, -9)), 7, n, 4, left: true, trades: "sb");
         var east = P(.8463f, -.5328f);
-        Row(east * 13.6f + P(-.5328f, -.8463f) * 2.9f, east, 7, true, true, (5.4f, m, 4, "xk"), (6, n, 3, "a-"), (5.6f, l, 3, "qx"));
+        Row(east * 13.6f + P(-.5328f, -.8463f) * 2.9f, east, 7, true, true, (5.4f, m, 4, "-k"), (6, n, 3, "a-"), (5.6f, l, 3, "qx"));
         // East side of the lane north.
         Row(P(4.6f, -44), P(-.013f, 1), 7, false, false, (5.6f, l, 3, "-r"), (6.2f, n, 3, "sd"), (5.8f, m, 4, "xg"), (6.4f, n, 3, "jr"), (4.2f, l, 3, "l"));
         // The wedge between the northeast lane and Bhotahity.
@@ -85,13 +89,14 @@ internal sealed partial class Tole
         Row(P(13.6f, -3.5f), P(1, 0), 3.2f, false, false, (6.4f, n, 3, "wt"), (6, m, 5, "aq"));
         Row(P(27.2f, -14.4f) + P(.5328f, .8463f) * .2f, P(-.8463f, .5328f), 3.4f, true, false, (6, l, 3, "-x"), (6.4f, n, 3, "ek"));
         // Southeast: Bhotahity's south side, the square's east front, Mahaboudha lane.
-        Row(P(28.6f, 4), P(-1, 0), 7, false, false, (5.6f, m, 4, "qa"), (5.2f, l, 3, "oh"), (5.2f, n, 4, "it"));
+        Row(P(28.6f, 4), P(-1, 0), 7, false, false, (5.6f, m, 4, "qa"), (5.2f, l, 3, "oh"), (5.2f, n, 4, "i-"));
         House(World(P(12.4f, 4.1f)), World(P(10.9f, 11.6f)), 7, l, 3, left: true, right: true, trades: "chp");
         var south = P(.6f, .8f);
         Row(south * 36 + P(-2.32f, 1.74f), -south, 7, true, false, (5.8f, m, 4, "ez"), (6.4f, n, 3, "kk"), (6, l, 3, "xe"));
-        Row(south * 15.4f + P(2.32f, -1.74f), south, 7, false, true, (6.2f, n, 3, "kb"), (6, m, 5, "ex"), (6.6f, l, 3, "z-"));
+        Row(south * 15.4f + P(2.32f, -1.74f), south, 7, false, true, (6.2f, n, 3, "-b"), (6, m, 5, "ex"), (6.6f, l, 3, "z-"));
         // Behind the temple.
         House(World(P(6.6f, 14.4f)), World(P(-1.3f, 14.4f)), 6, n, 4, left: true, right: true, trades: "mnc");
+        foreach (var plot in _plots) Build(plot);
         // The flower shop's end wall on the way to Indra Chowk carries a painted hoarding and cloth.
         var end = Front(World(P(-4.2f, 11)), World(P(-1.3f, 14.3f)));
         _c.Level = 0;

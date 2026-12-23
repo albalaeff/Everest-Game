@@ -281,12 +281,14 @@ internal sealed class Wardrobe
     private Vertex Legs(Vertex v)
     {
         float leg = Mathf.SmoothStep(_crotch + .1f, _crotch - .24f, v.At.Y), calf = Mathf.SmoothStep(_knee + .1f, _knee - .14f, v.At.Y) * .9f;
-        float left = Mathf.SmoothStep(-.1f, .1f, v.At.X), hips = 1 - leg;
+        // The lower the cloth, the more both legs share it: it spans the stride instead of tearing between the calves.
+        float share = Mathf.Lerp(.1f, .19f, calf);
+        float left = Mathf.SmoothStep(-share, share, v.At.X), hips = 1 - leg;
         float t = leg * (1 - calf), c = leg * calf;
         (v.B0, v.W0) = left >= .5f ? (_r.Legs[0].Upper, t * left) : (_r.Legs[1].Upper, t * (1 - left));
         (v.B1, v.W1) = left >= .5f ? (_r.Legs[1].Upper, t * (1 - left)) : (_r.Legs[0].Upper, t * left);
-        (v.B2, v.W2) = (left >= .5f ? _r.Legs[0].Lower : _r.Legs[1].Lower, c);
-        (v.B3, v.W3) = (_r.Pelvis, hips);
+        (v.B2, v.W2) = (_r.Legs[left >= .5f ? 0 : 1].Lower, c * (hips > 0 ? 1 : Max(left, 1 - left)));
+        (v.B3, v.W3) = hips > 0 ? (_r.Pelvis, hips) : (_r.Legs[left >= .5f ? 1 : 0].Lower, c * Min(left, 1 - left));
         return v;
     }
 
@@ -421,7 +423,7 @@ internal sealed class Wardrobe
     internal void Apron(float top, float hem) => Weave2((u, v) =>
     {
         float y = Mathf.Lerp(top, hem, v), wide = y > _waist ? .13f : .2f, x = (u * 2 - 1) * wide;
-        var p = new Vector3(x, y, Max(Face(x, y, 1), y < _crotch ? Face(x, _crotch, 1) : -9) + .014f - .05f * Pow(Abs(u * 2 - 1), 3) * (y < _waist ? 1 : .3f));
+        var p = new Vector3(x, y, Max(Face(x, y, 1, within: .06f), y < _crotch ? Face(x, _crotch, 1, within: .06f) : -9) + .02f - .05f * Pow(Abs(u * 2 - 1), 3) * (y < _waist ? 1 : .3f));
         var skin = y < _crotch + .08f ? Legs(new Vertex()) : Trunk(p);
         skin.At = p;
         return y < _crotch + .08f ? Legs(skin) : skin;
@@ -485,7 +487,7 @@ internal sealed class Wardrobe
         {
             // u runs from one side of the face round the back to the other, v from the crown down.
             float a = Mathf.Lerp(-2.15f, 2.15f, u) + PI;
-            float down = v * v * .1f + v * .9f, y = Mathf.Lerp(brow + .1f, shoulder.Y - .1f, down);
+            float down = v * v * .1f + v * .9f, y = Mathf.Lerp(brow + .1f, shoulder.Y - .13f + .18f * Sin(a) * Sin(a), down);
             float r;
             if (y > c.Y - .08f)
             {
@@ -506,6 +508,15 @@ internal sealed class Wardrobe
                 float clear = (Face(p.X, y, way) + .02f) * Mathf.SmoothStep(0, .35f, Abs(Cos(a)));
                 p.Z = way * Max(way * p.Z, Mathf.Lerp(way * p.Z, clear, chest));
             }
+            // It ends on top of the shoulders and hangs down before and behind them.
+            if (y < shoulder.Y + .05f)
+                for (int i = 0; i < _worn; i++)
+                {
+                    var under = _v[i];
+                    if (under.Part is Part.Head or Part.Hair || under.Prop != Prop.Always || under.At.Y > shoulder.Y + .07f) continue;
+                    float dx = under.At.X - p.X, dz = under.At.Z - p.Z;
+                    if (dx * dx + dz * dz < .0016f) p.Y = Max(p.Y, under.At.Y + .016f);
+                }
             return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - chest, B1 = _r.Spine2, W1 = chest };
         }, 22, 12, new(.9f, .6f), c + Vector3.Down * .05f);
         for (int i = _head; i < _hide.Length; i++) _hide[i] = true;

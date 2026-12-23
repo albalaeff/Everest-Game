@@ -114,6 +114,10 @@ internal sealed partial class Crowd
         return (s.At, s.Yaw);
     }
 
+    /// <summary>Where the nth woman on her way somewhere is now.</summary>
+    internal (Vector3 At, float Yaw)? Passer(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Look.Rig.Woman).Skip(nth)
+        .Select(s => ((Vector3, float)?)(s.At, s.Yaw)).FirstOrDefault();
+
     internal string Measure()
     {
         var text = new System.Text.StringBuilder();

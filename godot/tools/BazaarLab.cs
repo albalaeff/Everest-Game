@@ -148,6 +148,22 @@ public partial class BazaarLab : Node3D
                     await Picture(a[1]);
                     break;
                 }
+            case "walk": // Beside a woman walking: walk:nth:way,high,far:pictures
+                {
+                    var side = a[2].Split(',').Select(N).ToArray();
+                    int nth = int.Parse(a[1], CultureInfo.InvariantCulture);
+                    for (int i = 0; i < int.Parse(a[3], CultureInfo.InvariantCulture); i++)
+                    {
+                        Run(.13f);
+                        if (_crowd.Passer(nth) is not { } who) break;
+                        float way = who.Yaw + Mathf.DegToRad(side[0]);
+                        _view.Position = who.At + new Vector3(Mathf.Sin(way) * side[2], side[1] + .2f, Mathf.Cos(way) * side[2]);
+                        _view.LookAt(who.At + Vector3.Up * side[1]);
+                        _view.Fov = 40;
+                        await Picture($"walk{nth}_{i}");
+                    }
+                    break;
+                }
             case "act":
                 {
                     // Someone at this act, from a side given in degrees off their front.
