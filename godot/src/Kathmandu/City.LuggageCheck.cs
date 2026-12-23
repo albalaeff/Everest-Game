@@ -40,35 +40,38 @@ public partial class City
             Input.FlushBufferedEvents();
         }
 
-        // Walk at the normal eye angle before the follow camera or a downward
-        // glance moves the lens away from the shirt. Include the stop and a turn.
+        // Walk one stride at the default pitch and one watching the path.
+        // Stop, turn with the body still catching up, then look down at the shoes.
         async Task LookAhead(string name)
         {
             _outsideView = false;
             ReturnToArrivals();
             await frames(15);
             var start = Player;
+            float pitch = _pitch;
+            const int forward = 40, glance = 8;
             int blocked = 0;
             Press(Key.W, true);
             try
             {
-                for (int i = 0; i < 26; i++)
+                for (int i = 0; i < forward + glance; i++)
                 {
-                    if (i == 17) Press(Key.W, false);
-                    if (i == 19) _yaw += 1.5f;
-                    if (render == null) await frames(3);
-                    else
-                    {
-                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                        using var image = GetViewport().GetTexture().GetImage();
-                        render($"{name}-{i:D2}", image);
-                        if (_traveller.ObstructsView(_camera)) blocked++;
-                    }
+                    if (i == 16) _pitch = -.4f;
+                    if (i == 31) Press(Key.W, false);
+                    if (i == 33) { _pitch = pitch; _yaw += 1.5f; }
+                    if (i >= forward) _pitch = Mathf.Lerp(pitch, -1.47f, (i - forward + 1f) / glance);
+                    if (render == null) { await frames(3); continue; }
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    render($"{name}-{i:D2}", image);
+                    if (i < forward && _traveller.BodyInView(_camera)) blocked++;
                 }
             }
             finally { Press(Key.W, false); }
-            verify(start.X - Player.X > 1.55f && _feet.IsOnFloor(), $"{name} full stride");
-            verify(blocked == 0, $"{name} shirt in forward view on {blocked} frames");
+            verify(start.X - Player.X > 3.1f && _feet.IsOnFloor(), $"{name} two strides");
+            if (render == null) return;
+            verify(blocked == 0, $"{name} shirt in forward view on {blocked} of {forward} frames");
+            verify(_traveller.Visible && _traveller.BodyInView(_camera), $"{name} body visible looking down");
         }
 
         if (!Trip.Cleared)
@@ -216,7 +219,7 @@ internal sealed partial class Traveller
 {
     // Surface 0 is the clothed body. Test the animated vertices in the actual
     // camera frustum, excluding the hidden face and the shadow-only copy.
-    internal bool ObstructsView(Camera3D camera)
+    internal bool BodyInView(Camera3D camera)
     {
         using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
         using var arrays = pose.SurfaceGetArrays(0);
