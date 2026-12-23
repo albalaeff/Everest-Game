@@ -40,8 +40,41 @@ public partial class City
             Input.FlushBufferedEvents();
         }
 
+        // Walk at the normal eye angle before the follow camera or a downward
+        // glance moves the lens away from the shirt. Include the stop and a turn.
+        async Task LookAhead(string name)
+        {
+            _outsideView = false;
+            ReturnToArrivals();
+            await frames(15);
+            var start = Player;
+            int blocked = 0;
+            Press(Key.W, true);
+            try
+            {
+                for (int i = 0; i < 26; i++)
+                {
+                    if (i == 17) Press(Key.W, false);
+                    if (i == 19) _yaw += 1.5f;
+                    if (render == null) await frames(3);
+                    else
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        render($"{name}-{i:D2}", image);
+                        if (_traveller.ObstructsView(_camera)) blocked++;
+                    }
+                }
+            }
+            finally { Press(Key.W, false); }
+            verify(start.X - Player.X > 1.55f && _feet.IsOnFloor(), $"{name} full stride");
+            verify(blocked == 0, $"{name} shirt in forward view on {blocked} frames");
+        }
+
         if (!Trip.Cleared)
         {
+            await LookAhead("towing");
+            ReturnToArrivals();
             await frames(15);
             verify(InTerminal && Player.X > Streets.Desk.X && !Trip.Stowed, "fresh arrivals behind passport control");
             _outsideView = true;
@@ -174,6 +207,23 @@ public partial class City
         GD.Print($"KTM BAG grip={maxError * 1000:F2}mm time={worstTime:F3} maxStep={maxStep:F4} frames={shot}");
         verify(maxStep < .14f, "continuous suitcase travel");
         verify(maxError < .008f, "hands on luggage and hatch");
+        if (render != null || exerciseCancel) await LookAhead("unladen");
         GD.Print("KTM BAG COMPLETE");
+    }
+}
+
+internal sealed partial class Traveller
+{
+    // Surface 0 is the clothed body. Test the animated vertices in the actual
+    // camera frustum, excluding the hidden face and the shadow-only copy.
+    internal bool ObstructsView(Camera3D camera)
+    {
+        using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
+        using var arrays = pose.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var world = _skin.GlobalTransform;
+        foreach (var point in points)
+            if (camera.IsPositionInFrustum(world * point)) return true;
+        return false;
     }
 }
