@@ -40,7 +40,7 @@ internal sealed class CityFleet
     private int _rainStep;
     private readonly ApronReflection _reflection;
 
-    internal CityFleet(Node3D root, RoadGrade grade)
+    internal CityFleet(Node3D root, RoadGrade grade, IEnumerable<ParkedBike> bikes)
     {
         _reflection = new ApronReflection(root);
         var proxy = FleetFinish.Body(Colors.White, linear: true);
@@ -55,6 +55,7 @@ internal sealed class CityFleet
         _surfaces.Add(_rubber);
         _surfaces.Add(_glass);
         ParkedTransport.Build(root, grade, _surfaces.Add);
+        ParkedTransport.Along(root, bikes, _surfaces.Add);
     }
 
     internal void PrepareProxies()

@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Everest.Kathmandu.Streets;
 
 namespace Everest.Kathmandu;
+
+/// <summary>A motorbike or scooter left at a front wall.</summary>
+internal readonly record struct ParkedBike(Transform3D At, Color Paint, bool Scooter);
 
 /// <summary>Unoccupied vehicles on the two paved, level pads. These do not draw from
 /// the street-life random stream or join the four-wheel traffic controller.</summary>
@@ -52,6 +56,44 @@ internal static class ParkedTransport
             row.AddChild(body);
             Fit(body, parts, paint, glass);
             Contacts(body, bay.Model);
+        }
+    }
+
+    /// <summary>The bikes along the streets, drawn a small block at a time. Their houses hold the collision.</summary>
+    internal static void Along(Node3D root, IEnumerable<ParkedBike> bikes, Action<ShaderMaterial> register)
+    {
+        const float cell = 24;
+        var paint = FleetFinish.Body(Colors.White, linear: true);
+        paint.SetShaderParameter("proxy_instance", true);
+        register(paint);
+        foreach (var kind in bikes.GroupBy(b => b.Scooter))
+        {
+            var parts = CityFleet.Load(kind.Key ? "Scooter" : "Moto");
+            using var whole = new SurfaceTool();
+            foreach (var (name, part) in parts)
+                if (name is not ("Distance" or "Windows" or "Driver")) whole.AppendFrom(part.Mesh, 0, new(Basis.Identity, part.Origin));
+            var near = whole.Commit();
+            foreach (var block in kind.GroupBy(b => (Mathf.FloorToInt(b.At.Origin.X / cell), Mathf.FloorToInt(b.At.Origin.Z / cell))))
+            {
+                Draw(near, block, 0, 42, true);
+                Draw(parts["Distance"].Mesh, block, 42, 140, false);
+            }
+        }
+
+        void Draw(Mesh mesh, IEnumerable<ParkedBike> block, float from, float to, bool shadow)
+        {
+            var row = block.ToArray();
+            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = row.Length };
+            for (int i = 0; i < row.Length; i++)
+            {
+                many.SetInstanceTransform(i, row[i].At);
+                many.SetInstanceCustomData(i, row[i].Paint.SrgbToLinear());
+            }
+            root.AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = many, MaterialOverride = paint, VisibilityRangeBegin = from, VisibilityRangeEnd = to,
+                CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            });
         }
     }
 

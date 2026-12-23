@@ -254,11 +254,15 @@ internal sealed class RoadGrade
         }
     }
 
+    private readonly ShaderMaterial _surface = new() { Shader = GD.Load<Shader>("res://shaders/street_ground.gdshader") };
+    /// <summary>Which open ground between the houses is paved, and how. Red is the paving, green its kind.</summary>
+    internal void Pave(Texture2D lanes) => _surface.SetShaderParameter("lanes", lanes);
+
     internal void Build(Node3D root, StreetMesh streets)
     {
         var relief = new CityRelief();
         var strips = RoadSurface.Strips;
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/street_ground.gdshader") };
+        var material = _surface;
         foreach (string key in new[] { "grain", "asphalt", "brick" })
             material.SetShaderParameter(key, streets.Surface.GetShaderParameter(key));
         material.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));

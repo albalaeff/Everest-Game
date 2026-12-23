@@ -77,7 +77,7 @@ The city saves passport clearance, receipts and the secured suitcase in `user://
 
 ## Scope of this build
 
-The road graph covers 63 links and about 12.1 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. The [architecture field book](../docs/kathmandu-architecture.md) covers the references, district kit and test route.
+The road graph covers 63 links and about 12.1 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. Turn off the main road into any lane: the blocks behind the streets are built up too, with yards, back doors and garden walls. [Kathmandu's houses](../docs/kathmandu-houses.md) says what they were drawn from, and the [architecture field book](../docs/kathmandu-architecture.md) covers the landmarks and the test route.
 
 The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 

@@ -20,12 +20,12 @@ internal sealed partial class Civic
         internal readonly Vector3 Out = Front.Normalized();
         internal readonly Vector3 Along = Vector3.Up.Cross(Front).Normalized();
         internal Vector3 Point(float x, float y, float z) => Origin + Along * x + Vector3.Up * y + Out * z;
-        internal bool Covers(Vector3 p)
+        // The usual margin covers the half-diagonal of an adjacent shop and its eaves, for a test of its middle.
+        internal bool Covers(Vector3 p, float margin)
         {
-            // Cover the half-diagonal of an adjacent shop or background plot and its eaves.
             var delta = p - Origin;
             float depth = delta.Dot(Out);
-            return Math.Abs(delta.Dot(Along)) < Half + 11 && depth > -Rear - 11 && depth < End + 11;
+            return Math.Abs(delta.Dot(Along)) < Half + margin && depth > -Rear - margin && depth < End + margin;
         }
     }
 
@@ -38,10 +38,10 @@ internal sealed partial class Civic
         new(Baluwatar, P(112, -155), 10, 12, 12)
     ];
 
-    internal static bool Reserved(Vector3 p)
+    internal static bool Reserved(Vector3 p, float margin = 11)
     {
         foreach (var site in Sites)
-            if (site.Covers(p)) return true;
+            if (site.Covers(p, margin)) return true;
         // Keep the tower's east door visible from the bend south of New Road.
         return p.X > Dharahara.X && p.X < -340 && Math.Abs(p.Z - Dharahara.Z) < 14;
     }

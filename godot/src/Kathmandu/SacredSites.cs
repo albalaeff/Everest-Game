@@ -17,12 +17,12 @@ internal sealed partial class Valley
     ];
 
     // Keep an extra half-diagonal for adjoining plots, including their eaves.
-    private static bool SacredReserve(Vector3 p)
+    private static bool SacredReserve(Vector3 p, float margin = 11)
     {
         if (p.DistanceTo(Hill) < 38 || p.DistanceTo(Krishna) < 25 ||
             p.DistanceTo(Pashupati) < 23 || p.DistanceTo(EastBank) < 23) return true;
         foreach (var route in Approaches)
-            if (route.Distance(p) < 11 + route.Width * .5f) return true;
+            if (route.Distance(p) < margin + route.Width * .5f) return true;
         return false;
     }
 

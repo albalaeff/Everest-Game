@@ -31,3 +31,10 @@ keep the outlined paths so the lettering survives import without system fonts.
 [paint-asan-signs.mjs](../tools/paint-asan-signs.mjs) in Yatra One, Kalam, Khand, Baloo 2, Rozha One
 and Mukta (SIL Open Font License 1.1, from the [Fontsource](https://fontsource.org) packages). No
 font file is added to the game.
+
+## The city's shop boards
+
+[city_signs.jpg](../textures/city_signs.jpg) is a picture of made-up shop names for the newer streets,
+painted by [paint-city-signs.mjs](../tools/paint-city-signs.mjs) in Yatra One, Kalam, Khand, Baloo 2,
+Rozha One, Mukta and Teko (SIL Open Font License 1.1, from the [Fontsource](https://fontsource.org)
+packages). No font file is added to the game.
