@@ -223,7 +223,7 @@ internal static class Looks
                 w.Use(2, Weave.Plain);
                 w.Recolour(hip + .1f);
                 w.Use(1, print);
-                w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f);
+                w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f, under: !bare);
                 w.Fall(waist + .02f, knee + (seed % 2 == 0 ? .02f : .13f), .012f, .05f, true);
                 w.Use(2, seed % 3 == 0 ? Weave.Plain : Weave.Buti);
                 w.Dupatta(waist - .2f);
@@ -231,7 +231,7 @@ internal static class Looks
             case 's':
             case 'e':
                 w.Use(2, Weave.Plain);
-                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : cut == 'e' ? 1.2f : .6f, .005f);
+                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : cut == 'e' ? 1.2f : .6f, .005f, under: !bare);
                 w.Use(1, Weave.Zari);
                 w.Fall(waist + .05f, .055f, .014f, .07f, false, .007f);
                 w.Pallu(waist + .02f);
@@ -244,7 +244,7 @@ internal static class Looks
             case 'd':
                 w.Use(1, Weave.Plain);
                 w.Recolour(hip + .1f);
-                w.Cover(hip - .06f, neck, 1.9f, .007f);
+                w.Cover(hip - .06f, neck, 1.9f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
                 w.Use(0, Weave.Plain, new Color("37383c"));
                 w.Cover(waist - .12f, neck - .03f, .12f, .02f);
@@ -255,7 +255,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, seed % 2 == 0 ? Weave.Plain : Weave.Check);
-                w.Cover(hip - .04f, neck, !bare ? 2.06f : 1.1f, .006f);
+                w.Cover(hip - .04f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
                 w.Use(0, Weave.Wool, new[] { new Color("4a3b30"), new Color("3b4450"), new Color("5a2f2f") }[seed % 3]);
                 w.Cover(waist - .1f, neck - .04f, .1f, .019f);
                 w.Use(0, Weave.Dhaka, cream);
@@ -265,7 +265,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, Weave.Wool);
-                w.Cover(hip - .05f, neck, 2.06f, .013f, 5);
+                w.Cover(hip - .05f, neck, 2.06f, .013f, 5, !bare);
                 w.Use(0, Weave.Dhaka, cream);
                 w.Topi();
                 break;
@@ -274,7 +274,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, cut == 'p' ? Weave.Check : Weave.Plain);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .008f);
+                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
                 if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"));
                 else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"));
                 break;
@@ -282,7 +282,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, Weave.Check);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .006f);
+                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .006f, under: !bare);
                 w.Use(0, Weave.Plain, new[] { new Color("6d2a25"), new Color("2f4a63") }[seed % 2]);
                 w.Apron(neck - .16f, knee + .08f);
                 break;
@@ -290,7 +290,7 @@ internal static class Looks
             case 'g':
                 look.Size = cut == 'b' ? .76f : .8f;
                 w.Use(1, Weave.Plain);
-                w.Cover(hip - .02f, neck, bare ? 1.05f : 2.06f, .01f);
+                w.Cover(hip - .02f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
                 w.Use(0, Weave.Plain, new("26304a"));
                 if (cut == 'b') w.Recolour(hip + .06f);
                 else w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);

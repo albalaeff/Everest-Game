@@ -105,21 +105,7 @@ internal sealed class Rig
         player.Pause();
         player.Seek(length, true);
         rig.Stand = Pose();
-        // As modelled the faces pull a grimace, and their own bones ease it in every clip. The crowd has no face
-        // bones, so the eased face is worked into the head once.
-        int crown = skeleton.FindBone("Bip01 Head");
-        var modelled = new Dictionary<int, Transform3D>();
-        for (int i = 0; i < look.Skin.GetBindCount(); i++)
-        {
-            int bone = look.Skin.GetBindBone(i);
-            modelled[bone >= 0 ? bone : skeleton.FindBone(look.Skin.GetBindName(i))] = look.Skin.GetBindPose(i);
-        }
-        var skull = modelled[crown].AffineInverse() * skeleton.GetBoneGlobalPose(crown).AffineInverse();
-        var ease = new Dictionary<int, Transform3D>();
-        foreach (var (bone, unbind) in modelled)
-            for (int up = skeleton.GetBoneParent(bone); up >= 0; up = skeleton.GetBoneParent(up))
-                if (up == crown) { ease[bone] = skull * skeleton.GetBoneGlobalPose(bone) * unbind; break; }
-        Vector3 Eased(string name) => (skull * skeleton.GetBoneGlobalPose(skeleton.FindBone("Bip01 " + name))).Origin;
+        Vector3 Eased(string name) => (space * skeleton.GetBoneGlobalPose(skeleton.FindBone("Bip01 " + name))).Origin;
         rig.Brows = (Eased("LInnerEyebrow") + Eased("RInnerEyebrow")) / 2;
         var lids = new Dictionary<int, float>();
         foreach (string side in new[] { "L", "R" })
@@ -197,28 +183,15 @@ internal sealed class Rig
         model.QueueFree();
         return rig;
 
-        // Ease a skin's face, and go over from the file's bones to the ones kept.
+        // Go over from the file's bones to the ones kept, and note what the eyelids carry.
         void Settle(Skin skin, int[] bonesOf)
         {
             skin.Blink = new float[skin.Points.Length];
-            for (int v = 0; v < skin.Points.Length; v++)
+            for (int k = 0; k < skin.Bones.Length; k++)
             {
-                Vector3 at = Vector3.Zero, normal = Vector3.Zero;
-                float all = 0;
-                for (int k = v * 4; k < v * 4 + 4; k++)
-                {
-                    int bone = bonesOf[skin.Bones[k]];
-                    float w = skin.Weights[k];
-                    skin.Bones[k] = map[bone];
-                    if (w <= 0) continue;
-                    var by = ease.GetValueOrDefault(bone, Transform3D.Identity);
-                    at += by * skin.Points[v] * w;
-                    normal += by.Basis * skin.Normals[v] * w;
-                    all += w;
-                    skin.Blink[v] += w * lids.GetValueOrDefault(bone);
-                }
-                if (all <= 0) continue;
-                (skin.Points[v], skin.Normals[v]) = (at / all, normal.Normalized());
+                int bone = bonesOf[skin.Bones[k]];
+                skin.Blink[k / 4] += skin.Weights[k] * lids.GetValueOrDefault(bone);
+                skin.Bones[k] = map[bone];
             }
         }
     }

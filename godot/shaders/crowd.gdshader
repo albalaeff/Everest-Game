@@ -36,9 +36,9 @@ void vertex() {
 	int row = int(INSTANCE_CUSTOM.x + .5), next = int(INSTANCE_CUSTOM.y + .5);
 	ivec4 b = ivec4(CUSTOM0 * 255. + .5);
 	mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
-	if (CUSTOM1.y > .004) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
-	if (CUSTOM1.z > .004) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
-	if (CUSTOM1.w > .004) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
+	if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
+	if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
+	if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
 	v_rest = VERTEX;
 	vec4 p = vec4(VERTEX, 1.);
 	// Now and then everybody blinks.
@@ -78,7 +78,10 @@ void fragment() {
 	ROUGHNESS = .82;
 	SPECULAR = .3;
 	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
-	vec3 skin = seed > 1.5 ? vec3(1.) : mix(vec3(.9, .81, .72), vec3(.6, .47, .37), fract(seed * 5.17));
+	vec3 skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
+	// Those who were modelled dark need no more of it.
+	float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
+	skin = seed > 1.5 ? vec3(1.) : mix(vec3(1., .96, .92), skin, pale);
 	if (part == 0 || part == 5) {
 		SPECULAR = .2;
 		c = texture(body_map, UV).rgb;

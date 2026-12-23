@@ -129,15 +129,24 @@ internal sealed class Wardrobe
     }
 
     /// <summary>A garment over the trunk and arms: the body's own triangles, smoothed and let out.</summary>
-    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3)
+    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3, bool under = false)
     {
+        // The neckline is a ring round the neck, lying on both shoulders.
+        var neck = _r.Bind[_r.Neck].Origin;
+        var ring = neck + new Vector3(0, .035f, .02f);
+        float wide = .088f + neck.Y - high;
         // Metres inside the garment's edge. The shader trims the cloth where this passes zero.
         var inside = new float[_body];
         for (int i = 0; i < _body; i++)
         {
             float d = _v[i].At.Y - low;
-            d = Min(d, _along[i] >= 0 ? (sleeve - _along[i]) * .27f : high - _v[i].At.Y);
+            var off = (_v[i].At - ring) / new Vector3(1.1f, .85f, 1);
+            d = Min(d, off.Length() - wide);
+            if (_along[i] >= 0) d = Min(d, (sleeve - _along[i]) * .27f);
             inside[i] = d;
+            // What shows of the modelled jacket at the collar goes with the cloth.
+            if (!under || d > .04f || _v[i].At.Y < high - .16f || _along[i] > .7f || _v[i].Part != Part.Body) continue;
+            _v[i] = _v[i] with { Part = Part.Dyed, Dye = _dye, Tint = _tint with { A = 1 }, Weave = _weave };
         }
         // Weld seams so the shell stays shut where the texture is cut.
         var weld = new Dictionary<(int, int, int), int>();
@@ -688,10 +697,29 @@ internal sealed class Wardrobe
             (at[k], normal[k], uv[k]) = (v.At, v.Normal, v.Uv);
             // What is left over a whole number is how far an eyelid falls, in twentieths of a metre.
             kind[k] = new((int)v.Part + 8 * (int)v.Weave, (int)v.Prop + 16 * v.Dye + Math.Clamp(v.Blink * 20, 0, .45f));
-            (bones[k * 4], bones[k * 4 + 1], bones[k * 4 + 2], bones[k * 4 + 3]) = ((byte)v.B0, (byte)v.B1, (byte)v.B2, (byte)v.B3);
-            float sum = Max(1e-5f, v.W0 + v.W1 + v.W2 + v.W3);
-            (weights[k * 4], weights[k * 4 + 1], weights[k * 4 + 2], weights[k * 4 + 3]) = (B(v.W0 / sum), B(v.W1 / sum), B(v.W2 / sum), B(v.W3 / sum));
+            Join(v, bones.AsSpan(k * 4, 4), weights.AsSpan(k * 4, 4));
             (tint[k * 4], tint[k * 4 + 1], tint[k * 4 + 2], tint[k * 4 + 3]) = (B(v.Tint.R), B(v.Tint.G), B(v.Tint.B), B(v.Tint.A));
+        }
+        // Bytes that add up to one exactly: a hundredth missing would pull a cheek a centimetre towards the feet.
+        static void Join(in Vertex v, Span<byte> bones, Span<byte> weights)
+        {
+            Span<(int Bone, float Weight)> all = [(v.B0, v.W0), (v.B1, v.W1), (v.B2, v.W2), (v.B3, v.W3)];
+            float sum = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                sum += all[i].Weight;
+                for (int k = 0; k < i; k++)
+                    if (all[k].Bone == all[i].Bone) { all[k].Weight += all[i].Weight; all[i].Weight = 0; }
+            }
+            all.Sort((a, b) => b.Weight.CompareTo(a.Weight));
+            int left = 255;
+            for (int i = 1; i < 4; i++)
+            {
+                bones[i] = (byte)all[i].Bone;
+                weights[i] = B(all[i].Weight / Max(1e-5f, sum));
+                left -= weights[i];
+            }
+            (bones[0], weights[0]) = ((byte)all[0].Bone, (byte)left);
         }
         static byte B(float x) => (byte)Math.Clamp((int)(x * 255 + .5f), 0, 255);
         using var arrays = new Godot.Collections.Array();
@@ -706,8 +734,9 @@ internal sealed class Wardrobe
         arrays[(int)Godot.Mesh.ArrayType.Index] = index.ToArray();
         var mesh = new ImporterMesh();
         mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, arrays);
-        arrays[(int)Godot.Mesh.ArrayType.Index] = face.ToArray();
-        mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        using var head = arrays.Duplicate();
+        head[(int)Godot.Mesh.ArrayType.Index] = face.ToArray();
+        mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, head);
         mesh.GenerateLods(60, 25, []);
         return mesh;
     }
