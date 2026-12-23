@@ -40,11 +40,48 @@ public partial class City
             Input.FlushBufferedEvents();
         }
 
+        // Walk one stride at the default pitch and one watching the path.
+        // Stop, turn with the body still catching up, then look down at the shoes.
+        async Task LookAhead(string name)
+        {
+            _outsideView = false;
+            ReturnToArrivals();
+            await frames(15);
+            var start = Player;
+            float pitch = _pitch;
+            const int forward = 40, glance = 8;
+            int blocked = 0;
+            Press(Key.W, true);
+            try
+            {
+                for (int i = 0; i < forward + glance; i++)
+                {
+                    if (i == 16) _pitch = -.4f;
+                    if (i == 31) Press(Key.W, false);
+                    if (i == 33) { _pitch = pitch; _yaw += 1.5f; }
+                    if (i >= forward) _pitch = Mathf.Lerp(pitch, -1.47f, (i - forward + 1f) / glance);
+                    if (render == null) { await frames(3); continue; }
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    render($"{name}-{i:D2}", image);
+                    if (i < forward && _traveller.BodyInView(_camera)) blocked++;
+                }
+            }
+            finally { Press(Key.W, false); }
+            verify(start.X - Player.X > 3.1f && _feet.IsOnFloor(), $"{name} two strides");
+            if (render == null) return;
+            verify(blocked == 0, $"{name} shirt in forward view on {blocked} of {forward} frames");
+            verify(_traveller.Visible && _traveller.BodyInView(_camera), $"{name} body visible looking down");
+        }
+
         if (!Trip.Cleared)
         {
+            await LookAhead("towing");
+            ReturnToArrivals();
             await frames(15);
             verify(InTerminal && Player.X > Streets.Desk.X && !Trip.Stowed, "fresh arrivals behind passport control");
             _outsideView = true;
+            float initialTravel = _case.WheelTravel;
             Press(Key.W, true);
             try
             {
@@ -52,7 +89,7 @@ public partial class City
             }
             finally { Press(Key.W, false); }
             await frames(20);
-            verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel > 4, "walk case to desk");
+            verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel - initialTravel > 4, "walk case to desk");
             Interact();
             verify(Panel == Page.Passport, "luggage at lane 03");
             await frames(30);
@@ -174,6 +211,23 @@ public partial class City
         GD.Print($"KTM BAG grip={maxError * 1000:F2}mm time={worstTime:F3} maxStep={maxStep:F4} frames={shot}");
         verify(maxStep < .14f, "continuous suitcase travel");
         verify(maxError < .008f, "hands on luggage and hatch");
+        if (render != null || exerciseCancel) await LookAhead("unladen");
         GD.Print("KTM BAG COMPLETE");
+    }
+}
+
+internal sealed partial class Traveller
+{
+    // Surface 0 is the clothed body. Test the animated vertices in the actual
+    // camera frustum, excluding the hidden face and the shadow-only copy.
+    internal bool BodyInView(Camera3D camera)
+    {
+        using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
+        using var arrays = pose.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var world = _skin.GlobalTransform;
+        foreach (var point in points)
+            if (camera.IsPositionInFrustum(world * point)) return true;
+        return false;
     }
 }
