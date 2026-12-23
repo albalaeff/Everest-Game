@@ -121,29 +121,8 @@ internal sealed class StreetMesh
         });
     }
 
-    private readonly ArrayMesh _gable = GableMesh();
-    private static ArrayMesh GableMesh()
-    {
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (float side in new[] { -.5f, .5f })
-        {
-            tool.SetNormal(Vector3.Right * Math.Sign(side));
-            tool.AddVertex(new(side,0,-.5f));
-            tool.AddVertex(new(side,1,0));
-            tool.AddVertex(new(side,0,.5f));
-        }
-        return tool.Commit();
-    }
-
-    internal void Gable(Vector3 centre, Vector3 size, float yaw, Color c, bool brick) =>
-        Add(_gable,centre,size,c,new Basis(Vector3.Up,yaw),brick ? Finish.Brick : Finish.Stucco,0);
     internal void Pitch(Vector3 p, Vector3 size, Basis basis, Color c, Finish finish) =>
         Add(_box,p,size,c,basis,finish,0);
-    internal void Pipe(Vector3 p, float length, float diameter, Basis basis, Color c) =>
-        Add(_drum,p,new(diameter,length,diameter),c,basis,Finish.Paint,1);
-    internal void Dish(Vector3 p, Basis basis) =>
-        Add(_sphere,p,new(1.01f,1.01f,.19f),White,basis,Finish.Paint,1);
 
     public void Ball(Vector3 p, Vector3 size, Color color, int range = 1, Finish kind = Finish.Paint) =>
         Add(_sphere, p, size, color, Basis.Identity, kind, range);
