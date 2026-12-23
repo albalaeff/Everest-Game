@@ -32,6 +32,7 @@ internal sealed partial class Valley
     {
         // Keep the entire footprint inside a 7.3 m disc including its balcony.
         // The 15.65 m centre spacing leaves rear passages for exploration.
+        if (Kathmandu.Asan.Plan.Taken(p)) return;
         int x = Mathf.RoundToInt(p.X), z = Mathf.RoundToInt(p.Z);
         float w = 5.7f + Math.Abs(x % 6)*.65f;
         float depth = 6.35f + Math.Abs(z % 5)*.54f;
@@ -76,6 +77,7 @@ internal sealed partial class Valley
                 }
             if (high-low > 1.15f) return;
             _plots.Add(p);
+            if (Kathmandu.Asan.Plan.Taken(p)) return;
             p.Y = _m.Sill = high;
             _m.Box(p-Y(.75f),new(w,1.5f,depth),Red,yaw,Finish.Brick,0,true);
             new HouseKit(_m,plan,p+front*(depth*.5f),w,depth,yaw).Build(false,false);

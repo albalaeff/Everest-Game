@@ -179,6 +179,7 @@ internal sealed partial class StreetLife
         }
         // Add the pickup parties and authored market visits after seeded traffic.
         PickupParties();
+        LeaveAsan();
         MarketPeople();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }

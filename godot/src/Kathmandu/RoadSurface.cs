@@ -99,7 +99,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         {
             float end = Min(uv.Y, Length - uv.Y);
             if (end < 10 || Protected(p)) return default;
-            float mask = Mathf.SmoothStep(10, 17, end) * Mathf.SmoothStep(0, 4, PadDistance(p));
+            float mask = Mathf.SmoothStep(10, 17, end) * Mathf.SmoothStep(0, 4, PadDistance(p)) * (1 - Asan.Plan.Level(p));
             float x = Abs(uv.X);
             float edge = Math.Clamp(1 - x / Edge, 0, 1);
             float wheel = Abs(Abs(x - Edge * .5f) - .82f);
@@ -131,6 +131,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
             return new(p.DistanceSquaredTo(Stupa) < 21.5f * 21.5f ? GroundKind.Stone : GroundKind.Brick);
         if (Abs(p.X - 635) < 31.5f && Abs(p.Z - 150) < 31) return new(GroundKind.Asphalt);
         if (StreetDetail.Inset(StreetDetail.Yard(p)) >= 0) return new(GroundKind.Brick);
+        if (Asan.Plan.Paving(p) < 0) return new(GroundKind.Stone);
         GroundKind fallback = GroundKind.Soil;
         foreach (ref readonly var r in Strips.AsSpan())
         {

@@ -39,6 +39,7 @@ public partial class City : Node3D
     private Traveller _traveller = null!;
     private Valley _valley = null!;
     private StreetLife _life = null!;
+    private Asan.Crowd _crowd = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
     private bool _changing;
     private bool _driverView = true;
@@ -73,6 +74,7 @@ public partial class City : Node3D
         AddChild(Vehicle);
         fleet.Equip(Vehicle, _valley.Grade);
         _life = new StreetLife(this, _valley, fleet);
+        _crowd = new Asan.Crowd(this, _valley, _life.Cast);
         _traveller = new Traveller(this);
         BuildLuggage();
         AddChild(_camera);
@@ -83,11 +85,13 @@ public partial class City : Node3D
         _sound = new CitySound(this);
         Vehicle.Impact = _sound.Impact;
         _life.Horn = _sound.TrafficHorn;
+        _crowd.Horn = _sound.TrafficHorn;
         Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
     }
 
     private void ReturnToArrivals()
@@ -424,14 +428,15 @@ public partial class City : Node3D
             float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
             float bend = .22f * _cue.Bend;
             float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
-            var eye = new Vector3(.04f * glance, height, -lean - bend);
-            _camera.Position = _feet.Position + eye.Rotated(Vector3.Up, _yaw);
+            var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
+            _camera.Position = _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw);
             _camera.Rotation = new(_pitch - .06f * glance * _trail, _yaw, 0);
             if (Trip.Stowed) _towYaw = _yaw;
             if (_outsideView) FollowCamera(dt);
             else _traveller.External(false);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
+        if (GetViewport().GetCamera3D() is { } eye) _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,
             _valley.Day, _life);
