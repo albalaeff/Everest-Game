@@ -145,11 +145,11 @@ internal static partial class Fittings
     private static void Rails(Shape s, float width, params ReadOnlySpan<float> heights)
     {
         foreach (float y in heights)
-            s.Box(Whole, Span.At(y, y > .9f ? -width : -width / 2, y > .9f ? 0 : width / 2), Span.Of(-width * .6f, width * .6f), Faces.Open | Faces.Back | Faces.Bottom);
+            s.Bar(Whole, Span.At(y, y > .9f ? -width : -width / 2, y > .9f ? 0 : width / 2), Span.Of(-width * .6f, width * .6f), Faces.Open | Faces.Back | Faces.Bottom);
     }
 
     private static void Post(Shape s, float x, float r) =>
-        s.Box(Span.At(x, x < 0 ? 0 : -2 * r, x < 0 ? 2 * r : 0), Span.At(0, 0, 0) with { B = 1 }, Span.Of(-r, r), Faces.All & ~Faces.Bottom);
+        s.Bar(Span.At(x, x < 0 ? 0 : -2 * r, x < 0 ? 2 * r : 0), Span.At(0, 0, 0) with { B = 1 }, Span.Of(-r, r), Faces.All & ~Faces.Bottom);
 
     // Plain welded bars with a hoop in every other gap.
     private static Shape Bars()
@@ -159,7 +159,7 @@ internal static partial class Fittings
         Rails(s, .04f, .1f, .82f, 1);
         Post(s, -.5f, .02f);
         for (int i = 1; i < 8; i++)
-            s.Small(i % 2 == 0).Box(Span.At(i / 8f - .5f, -.007f, .007f), Span.Between(.1f, i % 2 == 0 ? .82f : 1), Span.Of(-.007f, .007f), Faces.Front | Faces.Back | Faces.Left | Faces.Right);
+            s.Small(i % 2 == 0).Bar(Span.At(i / 8f - .5f, -.007f, .007f), Span.Between(.1f, i % 2 == 0 ? .82f : 1), Span.Of(-.007f, .007f), Faces.Front | Faces.Back | Faces.Left | Faces.Right);
         return s;
     }
 

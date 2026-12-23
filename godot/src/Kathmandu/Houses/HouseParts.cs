@@ -10,8 +10,10 @@ internal sealed class HouseParts
 {
     /// <summary>How far a piece is drawn: always, down the street, across it, or at arm's length.</summary>
     internal const int Always = 0, Street = 1, Near = 2, Close = 3;
+    // What stands on a roof is lost against the city before the house is.
+    private const int Skyline = 4;
     private const int Accents = 64;
-    private static readonly float[] Blocks = [108, 72, 72, 40];
+    private static readonly float[] Blocks = [108, 72, 72, 40, 108];
 
     private readonly record struct Piece(Transform3D At, Color Paint, Color Data);
 
@@ -60,6 +62,9 @@ internal sealed class HouseParts
     internal void Add(Part part, Vector3 p, Vector3 size, Basis turn, Color first, Color second, int reach,
         float seed = 0, float shade = 1, Skin given = Skin.Plaster, int code = 0)
     {
+        // Rails, tanks and slabs less than a metre across: the shells, roofs and big blocks carry the skyline.
+        float middle = size.X + size.Y + size.Z - size[(int)size.MaxAxisIndex()] - size[(int)size.MinAxisIndex()];
+        if (reach == Always && (part == Part.Block ? middle < 1 : part is not (Part.Shell or Part.Gable or Part.Hip))) reach = Skyline;
         float block = Blocks[reach];
         var key = ((int)MathF.Floor(p.X / block), (int)MathF.Floor(p.Z / block), part, reach);
         if (!_cells.TryGetValue(key, out var cell)) _cells.Add(key, cell = []);
@@ -95,7 +100,7 @@ internal sealed class HouseParts
                 _shapes.Add(part, shape = model.Commit());
                 far.Add(part, model.Halved ? model.Commit(true) : null);
             }
-            float end = reach switch { Always => 0, Street => _range, Near => _range * .52f, _ => _range * .27f };
+            float end = reach switch { Always => 0, Skyline => _range * 2.2f, Street => _range, Near => _range * .52f, _ => _range * .27f };
             // Fine bars and slats give way to a plainer model. A block's middle can be fifty metres off while its edge is here.
             float fine = Math.Max(_range * .36f, 72);
             if (far[part] is { } plain && (reach == Always || end > fine))
@@ -141,7 +146,8 @@ internal sealed class HouseParts
             MaterialOverride = Surface,
             VisibilityRangeBegin = begin,
             VisibilityRangeEnd = end,
-            CastShadow = reach <= Street && Shadowed(part) ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            // Past the fine model a bar's shadow is thinner than a dot of the shadow map.
+            CastShadow = begin == 0 && reach is Always or Street or Skyline && Shadowed(part) ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         });
     }
 }
