@@ -81,6 +81,7 @@ public partial class City
             await frames(15);
             verify(InTerminal && Player.X > Streets.Desk.X && !Trip.Stowed, "fresh arrivals behind passport control");
             _outsideView = true;
+            float initialTravel = _case.WheelTravel;
             Press(Key.W, true);
             try
             {
@@ -88,7 +89,7 @@ public partial class City
             }
             finally { Press(Key.W, false); }
             await frames(20);
-            verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel > 4, "walk case to desk");
+            verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel - initialTravel > 4, "walk case to desk");
             Interact();
             verify(Panel == Page.Passport, "luggage at lane 03");
             await frames(30);

@@ -415,16 +415,17 @@ public partial class City : Node3D
         else
         {
             _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue);
-            // Let the eye follow the trailing wrist when looking down. Keep
-            // level walking, the lift and the seated camera independent.
+            // Keep the eye ahead of the moving collar, even on a shallow glance.
+            // Follow the trailing wrist with pitch, never by pulling the lens
+            // back into the shirt. The lift already moves the eye with the torso.
             float glance = Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
             _camera.Fov = 71 + 6 * glance;
-            float lean = .237f * Mathf.SmoothStep(.25f, 1.4f, -_pitch) - .065f * glance * _trail;
-            _camera.Position = _feet.Position + Vector3.Up * (1.63f + .021f * Mathf.Sin(_step))
-                + Vector3.Forward.Rotated(Vector3.Up, _yaw) * lean;
-            _camera.Position += Vector3.Down * (_cue.Squat + .22f * _cue.Bend)
-                + Vector3.Forward.Rotated(Vector3.Up, _yaw) * (.22f * _cue.Bend);
-            _camera.Position += Vector3.Right.Rotated(Vector3.Up, _towYaw) * (.145f * glance);
+            float lead = .16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend));
+            float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+            float bend = .22f * _cue.Bend;
+            float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
+            var eye = new Vector3(.04f * glance, height, -lean - bend);
+            _camera.Position = _feet.Position + eye.Rotated(Vector3.Up, _yaw);
             _camera.Rotation = new(_pitch - .06f * glance * _trail, _yaw, 0);
             if (Trip.Stowed) _towYaw = _yaw;
             if (_outsideView) FollowCamera(dt);
