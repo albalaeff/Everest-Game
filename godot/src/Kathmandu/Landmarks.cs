@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Everest.Core.Kathmandu;
+using Everest.Kathmandu.Houses;
 using Godot;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
@@ -107,7 +109,6 @@ internal sealed partial class Valley
         int type = Array.IndexOf(Shops, shop);
         Color banner = type == 0 ? new("9f3026") : type == 1 ? Blue : new("116355");
         Part(0, 2, -8, 9, 4, .27f, Red, true, Finish.Brick);
-        Part(0, 7, -4, 9.3f, 6.3f, 8.35f, Red, true, Finish.Brick);
         Part(0, 3.82f, -4, 9.3f, .14f, 8.37f, Wood);
         int slot = 32 + type;
         // Put the lettering on the leading edge. From the kerb, the canopy otherwise
@@ -119,36 +120,25 @@ internal sealed partial class Valley
         Blade(At, yaw, 4.23f, 4.15f, slot, type == 1 ? 1.42f : 1.13f, type == 0 ? 1.49f : 1.06f);
         for (int x = -8; x <= 8; x++)
             Part(x * .54f, 2.62f, .72f, .546f, .17f, 1.53f, x % 2 == 0 ? banner : White);
-        for (int i = -1; i <= 1; i++)
+        // The shops are taller than their neighbours', so the flats above start higher up.
+        _m.Level(0);
+        var home = CityArchitecture.Plan(CityArchitecture.At(shop.Door.X, shop.Door.Z), (int)shop.Door.X, (int)shop.Door.Z, 9.3f) with
         {
-            for (int j = 0; j < 2; j++)
-            {
-                Part(i * 2.85f, 5.35f + j * 3, .23f, 2.13f, 2, .19f, Wood);
-                Part(i * 2.85f, 5.35f + j * 3, .36f, 1.87f, 1.68f, .13f, Glass, false, Finish.Glass);
-                Part(i * 2.85f, 5.35f + j * 3, .45f, .08f, 1.71f, .05f, Wood);
-            }
-        }
+            Style = type == 2 ? Facade.Shutters : Facade.Brickwork, Layout = type == 0 ? Layout.HalfBay : Layout.Balconies, Crown = Crown.Terrace,
+            Opening = type == 0 ? Opening.Arch : type == 1 ? Opening.Casement : Opening.Shuttered, Flank = Flank.Painted, Storeys = 4 + type % 2, Bays = 4,
+            Recess = 1.9f, Jetty = 0, Step = 0, Top = type == 1 ? Roof.Solar : Roof.Garden, Wall = type == 2 ? "d8c6a6" : "a24c38", Frame = "5a4032", Trim = "ece7da"
+        };
+        _m.Sill = level;
+        Lay(new(_parts, _m, home, At(0, .82f, 0) + Y(level), 9.3f, 8.3f, yaw, true), true);
+        _m.Sill = 0;
+        _m.Level(level);
         foreach (var s in new[] { -1, 1 })
             Part(s * 4.5f, 2, -4, .21f, 4, 8, new("ae795e"), true, Finish.Brick);
         // The supply shops expose their side walls to arriving pedestrians.
-        // Paint a return of the actual shop sign and provide upper-storey light.
+        // Paint a return of the actual shop sign.
         int side = type == 0 ? -1 : 1;
         float turn = yaw + side*Mathf.Pi*.5f;
         _m.Board(At(side*4.667f,3.012f,-4),turn,new(7.46f,1.08f,.106f),banner,slot);
-        for (int bay = -1; bay <= 1; ++bay)
-        {
-            float z = -4+bay*2.39f;
-            for (int j = 0; j < 2; ++j)
-            {
-                float y = 5.41f+j*3;
-                Part(side*4.679f,y,z,.097f,1.8f,1.81f,Wood);
-                Part(side*4.75f,y,z,.063f,1.62f,1.61f,Glass,false,Finish.Window);
-                Part(side*4.796f,y,z,.061f,1.62f,.073f,Wood);
-                Part(side*4.796f,y+.39f,z,.061f,.081f,1.61f,Wood);
-                Part(side*4.738f,y-.92f,z,.214f,.1f,2.04f,Wood);
-            }
-        }
-        _m.Drum(At(side*4.72f,5.095f,-7.76f),.115f,10.05f,new("66594a"),2);
         // Preserve the city seed formerly used by four tiers of eleven boxes on each side.
         for (int i = 0; i < 88; i++) _random.Next(_banners.Length);
         Room(shop.Door + Y(level), yaw, 9, type, Trades[type], type);

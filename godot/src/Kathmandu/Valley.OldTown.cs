@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using Everest.Core.Kathmandu;
+using Everest.Kathmandu.Houses;
 using static Everest.Kathmandu.StreetMesh;
 using static Everest.Kathmandu.Streets;
 
@@ -18,13 +19,15 @@ internal sealed partial class Valley
     private void SquareEdges()
     {
         int earlier = _plots.Count;
-        void Row(Vector3 front, Vector3 face, params float[] widths)
+        void Row(Vector3 front, Vector3 face, params ReadOnlySpan<float> widths) => Side(Durbar, District.Basantapur, front, face, widths);
+        void Side(Vector3 square, District area, Vector3 front, Vector3 face, params ReadOnlySpan<float> widths)
         {
             Vector3 tangent = Vector3.Right.Rotated(Vector3.Up, Mathf.Atan2(face.X,face.Z));
             float yaw = Mathf.Atan2(face.X,face.Z);
+            _block++;
             foreach (float width in widths)
             {
-                var point = Durbar + front + tangent * (width / 2);
+                var point = square + front + tangent * (width / 2);
                 front += tangent * (width + .11f);
                 var centre = point - face * 4;
                 if (Roads.Exists(r => r.Distance(centre) < r.Width * .5f + 5.4f)) continue;
@@ -33,10 +36,11 @@ internal sealed partial class Valley
                     if (_plots[i].DistanceSquaredTo(centre) < 11*11) { occupied = true; break; }
                 if (occupied || NearTree(centre)) continue;
                 _plots.Add(centre);
-                var plan = CityArchitecture.Plan(District.Basantapur,(int)centre.X,(int)centre.Z,width);
+                var plan = CityArchitecture.Plan(area,(int)centre.X,(int)centre.Z,width);
                 _m.Sill = Grade.Height(point);
                 _m.Box(centre + Y(_m.Sill-1),new(width,2,8),new("968479"),yaw,Finish.Stone,0,true);
-                new HouseKit(_m,plan,point+Y(_m.Sill),width,8,yaw).Build(false,false);
+                var kit = Lay(new(_parts,_m,plan,point+Y(_m.Sill),width,8,yaw,true));
+                kit.Signs = ShopsUnder(kit, area, 0, -1, new(plan.Detail));
                 _built.Add(plan);
                 _m.Sill = 0;
             }
@@ -46,6 +50,11 @@ internal sealed partial class Valley
         Row(P(-2,35),Vector3.Forward,6.8f,7.5f,6.3f,7.1f,6.6f);
         Row(P(36,35),Vector3.Forward,6.4f,6.1f,6.6f);
         Row(P(-37,-35),Vector3.Back,6.3f,7.4f,6.6f,6.4f);
+        // Patan's square is closed on three sides. The north-east approach to Krishna Mandir stays open.
+        Side(Krishna, District.Patan, P(28,23.5f), Vector3.Forward, 6.7f, 7.4f, 5.9f, 7.1f, 6.4f, 7.6f, 6.2f, 7.2f);
+        Side(Krishna, District.Patan, P(-23.5f,31), Vector3.Right, 6.8f, 7.3f, 6.1f, 7.5f, 6.6f, 5.8f, 7.2f);
+        Side(Krishna, District.Patan, P(-23.5f,-25), Vector3.Back, 6.3f, 7.2f, 6.6f, 6.9f);
+        Side(Krishna, District.Patan, P(23.5f,-6), Vector3.Left, 7.1f, 6.3f, 7.4f, 6.6f);
     }
 
     private void MarketRow()
@@ -60,7 +69,7 @@ internal sealed partial class Valley
             _plots.Add(centre);
             float yaw = Mathf.Atan2(normal.X, normal.Z);
             _m.Sill = level;
-            if (trade < 0) House(centre + Y(level), width, 8, yaw, true);
+            if (trade < 0) House(centre + Y(level), width, 8, yaw, true, 7);
             else MarketShop(point + Y(level), width, yaw, trade);
             _m.Sill = 0;
         }
@@ -173,8 +182,8 @@ internal sealed partial class Valley
         bool tailor = slot == 18;
         if (tailor) plan = plan with { Style = Facade.Lattice, Top = Roof.Tile, Wall = "9d4937",
             Frame = "432219", Recess = 0, Storeys = 3, Course = 2.72f };
-        var kit = new HouseKit(_m, plan, point, width, 8, yaw);
-        kit.Build(true, true, tailor);
+        var kit = new HouseKit(_parts, _m, plan, point, width, 8, yaw, true);
+        Lay(kit, true);
         _built.Add(plan);
         Fronts.Add((point with { Y = 0 },normal,StreetNames[slot],true));
         Vector3 At(float x, float y, float z) => kit.At(x,y,z);
