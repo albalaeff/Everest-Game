@@ -62,7 +62,7 @@ internal static class ParkedTransport
     /// <summary>The bikes along the streets, drawn a small block at a time. Their houses hold the collision.</summary>
     internal static void Along(Node3D root, IEnumerable<ParkedBike> bikes, Action<ShaderMaterial> register)
     {
-        const float cell = 24;
+        const float cell = 12;
         var paint = FleetFinish.Body(Colors.White, linear: true);
         paint.SetShaderParameter("proxy_instance", true);
         register(paint);
@@ -72,12 +72,22 @@ internal static class ParkedTransport
             using var whole = new SurfaceTool();
             foreach (var (name, part) in parts)
                 if (name is not ("Distance" or "Windows" or "Driver")) whole.AppendFrom(part.Mesh, 0, new(Basis.Identity, part.Origin));
-            var near = whole.Commit();
+            var near = Levels(whole.Commit());
+            var far = Levels(parts["Distance"].Mesh);
             foreach (var block in kind.GroupBy(b => (Mathf.FloorToInt(b.At.Origin.X / cell), Mathf.FloorToInt(b.At.Origin.Z / cell))))
             {
-                Draw(near, block, 0, 42, true);
-                Draw(parts["Distance"].Mesh, block, 42, 140, false);
+                Draw(near, block, 0, 26, true);
+                Draw(far, block, 26, 120, false);
             }
+        }
+
+        // A bike is 34,000 triangles up close: let the engine thin it as it shrinks on screen.
+        static Mesh Levels(Mesh mesh)
+        {
+            var made = new ImporterMesh();
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++) made.AddSurface(Mesh.PrimitiveType.Triangles, mesh.SurfaceGetArrays(i));
+            made.GenerateLods(60, 0, new Godot.Collections.Array());
+            return made.GetMesh();
         }
 
         void Draw(Mesh mesh, IEnumerable<ParkedBike> block, float from, float to, bool shadow)
