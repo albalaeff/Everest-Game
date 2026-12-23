@@ -76,15 +76,14 @@ internal sealed partial class HouseKit
         var floor = new Color("8f897d");
         var post = _plan.Style is Facade.Curtain ? new Color("6f7274") : _plan.Style == Facade.Frame ? Cement : Chance(3) ? _trim : _wall;
         var postSkin = _plan.Style == Facade.Frame ? Skin.Concrete : _plan.Style == Facade.Curtain ? Skin.Ceramic : _skin;
-        Body(-half, half, -.1f, First, -Room, -_depth + Skinned, 0, false, false, new Color("a79a84"), Skin.Room);
+        // The finished flanks take the outer skin's thickness, right up to the front.
+        float left = half - (LeftCover > First ? 0 : Skinned), right = half - (RightCover > First ? 0 : Skinned);
+        Body(-left, right, -.1f, First, -Room, -_depth + Skinned, 0, false, false, new Color("a79a84"), Skin.Room);
         // Side walls, the header over the shops and the raised floor with its step.
         foreach (int e in new[] { -1, 1 })
         {
-            // The finished flank takes the outer skin's thickness, right up to the front.
-            bool hidden = (e < 0 ? LeftCover : RightCover) > First;
-            float outer = half - (hidden ? 0 : Skinned);
-            Block(_front, e < 0 ? -outer : half - .3f, e < 0 ? .3f - half : outer, -.6f, First, -Room, 0, post, postSkin, HouseParts.Always);
-            if (hidden) continue;
+            Block(_front, e < 0 ? -left : half - .3f, e < 0 ? .3f - half : right, -.6f, First, -Room, 0, post, postSkin, HouseParts.Always);
+            if ((e < 0 ? LeftCover : RightCover) > First) continue;
             var flank = e < 0 ? Left(-half, -_depth / 2) : Right(half, -_depth / 2);
             Wall(flank, -_depth / 2, _depth / 2, -.1f, First - .06f, _party, _partySkin,
                 (e < 0 ? LeftOpen : RightOpen) ? Columns(-_depth / 2 + .6f, _depth / 2 - .6f, 2, .3f, 1.1f, _ => new(1.05f, 1.2f, Part.Grille)) : []);
