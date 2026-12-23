@@ -210,6 +210,7 @@ internal sealed partial class Crowd
         {
             r.Honk = 6 + _random.NextSingle() * 9;
             if (r.Kind is "Moto" or "Scooter") Horn?.Invoke(r.At + Vector3.Up);
+            else if (r.Kind != "Cart") Ring(r);
         }
     }
 }

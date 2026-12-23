@@ -265,7 +265,7 @@ internal sealed class Wardrobe
             (_v[grid[k, 0]], _v[grid[k, Around]]) = (a, b);
         }
         // What the cloth covers need not be drawn, nor can it poke through.
-        for (int i = 0; i < _body; i++) _hide[i] |= _v[i].At.Y < top - .02f && _v[i].At.Y > hem + (slit ? .1f : .05f) && _along[i] < 0;
+        for (int i = 0; i < _body; i++) _hide[i] |= _v[i].At.Y < top - .02f && _v[i].At.Y > hem + (slit ? .06f : .05f) && _along[i] < 0;
     }
 
     private Vertex Legs(Vertex v)
@@ -400,7 +400,7 @@ internal sealed class Wardrobe
             }
             else
             {
-                float k = (a - .5f) / .5f, x = side * (sx + across * .15f), y = Mathf.Lerp(top - .04f, end, k);
+                float k = (a - .5f) / .5f, x = side * (sx + across * Mathf.Lerp(.09f, .13f, Min(1, k * 3))), y = Mathf.Lerp(top - .04f, end, k);
                 p = new(x, y, -Face(x, Max(y, _crotch), -1) - .018f - .02f * k);
             }
             return Trunk(p);
@@ -489,6 +489,13 @@ internal sealed class Wardrobe
             }
             var p = new Vector3(Sin(a) * r, y + .006f, c.Z + Cos(a) * r * (y > c.Y - .08f ? 1 : .8f));
             float chest = Mathf.SmoothStep(c.Y - .08f, c.Y - .22f, y);
+            // Over the shoulders it lies on whatever is worn beneath.
+            if (chest > 0)
+            {
+                int way = Cos(a) > 0 ? 1 : -1;
+                float clear = (Face(p.X, y, way) + .02f) * Mathf.SmoothStep(0, .35f, Abs(Cos(a)));
+                p.Z = way * Max(way * p.Z, Mathf.Lerp(way * p.Z, clear, chest));
+            }
             return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - chest, B1 = _r.Spine2, W1 = chest };
         }, 22, 12, new(.9f, .6f), c + Vector3.Down * .05f);
         for (int i = _head; i < _hide.Length; i++) _hide[i] = true;

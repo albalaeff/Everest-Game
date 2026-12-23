@@ -62,7 +62,8 @@ internal sealed partial class Tole
 
     internal void Step(float dt, CityDay day)
     {
-        float dusk = 1 - Mathf.SmoothStep(.06f, .55f, day.Daylight);
+        // The low winter sun leaves the lanes dark well before the day is out.
+        float dusk = 1 - Mathf.SmoothStep(.4f, .97f, day.Daylight);
         Surface.SetShaderParameter("dusk", dusk);
         Surface.SetShaderParameter("rain", day.Rain);
         _air?.SetShaderParameter("light", Mathf.Lerp(.05f, .85f, day.Daylight));
@@ -127,6 +128,9 @@ internal sealed partial class Tole
     private float[] _wings = [];
     /// <summary>Whoever may put the birds up, set by the crowd every frame.</summary>
     internal readonly List<Vector3> Walkers = [];
+    /// <summary>Pigeons put up by feet since this was last cleared, and where.</summary>
+    internal int Startled;
+    internal Vector3 Fright;
 
     private void Pigeons(Node3D root)
     {
@@ -244,6 +248,7 @@ internal sealed partial class Tole
                     if (scared || _whim.NextSingle() < (p.High ? .4f : .04f))
                     {
                         bool up = Perches.Count > 0 && (p.High ? _whim.NextSingle() < .5f : scared && _whim.NextSingle() < .6f);
+                        if (scared) (Startled, Fright) = (Startled + 1, p.At);
                         p.From = p.At;
                         p.To = up ? Perches[_whim.Next(Perches.Count)] : Peck();
                         p.High = up;

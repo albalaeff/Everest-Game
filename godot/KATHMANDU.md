@@ -56,6 +56,7 @@ The valley is compressed to match the street plan. The four main ridges blend th
 | Arrivals to the airport gate | Walk from the hall under the canopy to the taxi rank. The hall fades behind you. Pickup traffic gives way to through traffic as you head west. Retrace the route to hear the transition in reverse. |
 | Bagmati crossing | Turn towards each bank. The water follows the open channel under the bridge and fades as you move away. |
 | Ason to Indra Chowk | Follow the stalls to the fruit vendor, then step into the recessed courtyard. The surrounding walls soften the crowd and traffic. Use **F8** to compare the morning rush with late evening. |
+| Ason's square | Stand between the vegetable sellers and the temple in the morning. Sellers call their goods in Nepali, the shrine bell rings as people arrive to pray, and bicycles ring to get through. Walk up to a frying pan, or into the pigeons. |
 | A shop doorway in rain | Press **F7** and walk inside. Listen for a single bell as you enter, quieter rain and dry indoor steps. Walk back outside and cross a puddle. |
 
 Footsteps follow the ground under you. Running changes the rhythm and weight of the steps. Nearby pedestrians have their own positional footsteps. On a wet street, listen for a splash when a moving tyre crosses standing water. Switch between cockpit and chase views with **C** to hear how the cabin softens outdoor sounds.

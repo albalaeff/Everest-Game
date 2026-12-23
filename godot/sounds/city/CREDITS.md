@@ -1,6 +1,6 @@
 # Kathmandu recordings
 
-All sounds are edited recordings. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
+All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines), which were generated. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
 
 ## The expedition car
 
@@ -59,3 +59,18 @@ All sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) re
 | `concrete1`–`concrete6` | [Footsteps - Stone, Rock, Concrete, Cement](https://freesound.org/people/SecureSubset/sounds/813622/) | SecureSubset | 0.010–0.350, 1.020–1.370, 2.190–2.510, 3.440–3.770, 4.780–5.110, 6.090–6.480 |
 | `spray1`–`spray6` | [auto cars pass wet light traffic country road medium speed in rain big puddle splash1 close good detail.flac](https://freesound.org/people/kyles/sounds/452178/) | kyles | 34.420–34.840, 35.390–35.810, 74.180–74.600, 75.010–75.440, 105.270–105.700, 107.530–107.960 |
 | `wet1`–`wet6` | [Footsteps_Walk.wav](https://freesound.org/people/Nox_Sound/sounds/490951/) | Nox_Sound | 11.470–11.860, 12.710–13.130, 13.960–14.310, 15.320–15.680, 16.500–16.930, 26.100–26.490 |
+
+## Asan's sellers and shrines
+
+Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
+
+| Files | Made with | What is heard |
+|---|---|---|
+| cryPotato | Voice Kamal Subedi | "आलु! आलु ताजा! किलोको पचपन्न!" Fresh potatoes, fifty-five a kilo |
+| cryCloth | Voice Milan | "दुई सय!" Cloth at two hundred |
+| cryMomo | Voice Rabin | "तातो तातो म:म:!" Hot momo |
+| cryFlowers | Voice Sima | "माला! सयपत्रीको माला!" Marigold garlands |
+| cryGreens | Voice Rijma | "साग! रायोको साग!" Mustard greens |
+| templeBell, cycleBell, wings, frying | Sound effects v3 | A shrine's bell, a bicycle bell, pigeons taking off, hot oil |
+
+They are mono, high-pass filtered, trimmed, faded and levelled. The frying is a loop with a half-second crossfade.
