@@ -168,7 +168,7 @@ internal sealed class RoadGrade
         // only after leaving it, so they cannot cut through the paving.
         float apron = Max(Abs(p.X - Durbar.X) - 38, Abs(p.Z - Durbar.Z) - 35);
         return (.06f + variation) * height * Max(0, clearance) * Mathf.SmoothStep(6, 10, threshold)
-            * Mathf.SmoothStep(1, 4, apron);
+            * Mathf.SmoothStep(1, 4, apron) * (1 - Asan.Plan.Level(p));
 
         static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     }

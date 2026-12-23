@@ -48,33 +48,6 @@ internal sealed partial class Valley
         Row(P(-37,-35),Vector3.Back,6.3f,7.4f,6.6f,6.4f);
     }
 
-    // Stall backs run along the outside edge of each footway, with the
-    // whole counter clear of the six driving and walking approaches.
-    private void CornerMarkets()
-    {
-        void Counter(float x, float z, float yaw, float width, int seed, string fabric)
-        {
-            var p = Ason + P(x,z);
-            var frame = new Basis(Vector3.Up,yaw);
-            _m.Sill = Grade.Height(p + frame.Z * .37f);
-            Vector3 At(float u,float y,float v) => p + Y(_m.Sill) + frame * new Vector3(u,y,v);
-            MarketCounter(At,yaw,width+.52f,seed,frameRange:0);
-            _m.Wall(At(0,.52f,.37f),new(width,1.08f,.72f),yaw);
-            foreach (int side in new[] {-1,1})
-                _m.Wall(At(width*.48f*side,1.74f,.53f),new(.07f,1.31f,.085f),yaw);
-            var canopy = new Color(fabric);
-            _m.Pitch(At(0,2.52f,.44f),new(width+.12f,.067f,1.28f),
-                frame * new Basis(Vector3.Right,.14f),canopy,Finish.Fabric);
-            for (int i = -3; i <= 3; i++)
-                _m.Box(At(i*(width+.12f)/7,2.36f,1.06f),new((width+.12f)/7,.17f,.044f),
-                    i%2 == 0 ? canopy : new Color("e4c28e"),yaw,Finish.Fabric);
-            _m.Sill = 0;
-        }
-        Counter(6.34f,-8.59f,-Mathf.Pi/2,1.94f,3,"a23826");
-        Counter(10.47f,6.19f,Mathf.Pi,2.58f,7,"23716b");
-        Counter(-10.85f,.48f,Mathf.Pi/2,2.18f,9,"cb7618");
-    }
-
     private void MarketRow()
     {
         void Plot(Vector3 point, Vector3 normal, float width, int trade = -1)

@@ -24,3 +24,10 @@ Each SVG group names its business. The wide boards occupy four columns of 1024 Ã
 The projecting boards occupy sixteen columns of 256 Ã— 256 starting at y = 1280.
 Keep the same number on both faces of a business. Leave six pixels of bleed and
 keep the outlined paths so the lettering survives import without system fonts.
+
+## Asan's boards and price cards
+
+[asan_signs.jpg](../textures/asan_signs.jpg) is a picture of made-up shop names and prices, painted by
+[paint-asan-signs.mjs](../tools/paint-asan-signs.mjs) in Yatra One, Kalam, Khand, Baloo 2, Rozha One
+and Mukta (SIL Open Font License 1.1, from the [Fontsource](https://fontsource.org) packages). No
+font file is added to the game.

@@ -27,6 +27,7 @@ internal sealed partial class Valley
     private readonly ValleyFlora _flora;
     internal ValleyBirds Birds { get; }
     internal RoadGrade Grade { get; }
+    internal Kathmandu.Asan.Tole Asan { get; }
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
     public Valley(Node3D root, Graphics graphics)
@@ -73,7 +74,7 @@ internal sealed partial class Valley
         }
         RearRows();
         SquareEdges();
-        CornerMarkets();
+        Asan = new Kathmandu.Asan.Tole(root, Grade, _m);
         _m.Level(Grade.Height(CityRelief.Court));
         NewarCourt.Build(_m, _plots);
         CourtPassage();
@@ -98,6 +99,9 @@ internal sealed partial class Valley
 
     internal void Step(float dt, Vector3 camera)
     {
+        var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
+        Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
+        Asan.Step(dt, Day);
         Sky.Step(dt);
         UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);
@@ -222,7 +226,7 @@ internal sealed partial class Valley
         var flat = p with { Y = 0 };
         var district = CityArchitecture.At(p.X, p.Z);
         var plan = CityArchitecture.Plan(district, Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Z), w);
-        if (SacredReserve(flat) || Civic.Reserved(flat)) return;
+        if (SacredReserve(flat) || Civic.Reserved(flat) || Kathmandu.Asan.Plan.Taken(flat)) return;
         // Narrow breaks expose the surviving party walls. Never remove an old-town shop.
         if (!old && !signed && (district == District.Bhaktapur && plan.Detail%2 == 0 ||
             plan.Detail%29 == 0)) return;

@@ -1,0 +1,94 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using Everest.Core.Kathmandu;
+using Godot;
+
+namespace Everest.Kathmandu;
+
+public partial class City
+{
+    // Set EVEREST_KTM_BAZAAR to an output folder and EVEREST_KTM_SHOTS to "name:x,y,z:yaw,pitch[:fov]"
+    // entries, metres from Asan's centre (y above the ground, degrees). Debug builds only.
+    private async void ShootBazaar()
+    {
+        string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
+        float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+        string? hour = OS.GetEnvironment("EVEREST_KTM_HOUR");
+        if (!string.IsNullOrEmpty(hour))
+            _valley.Day.Advance((float)(((Number(hour) - _valley.Day.LocalHour + 24) % 24) * 300));
+        _hud.Visible = false;
+        var view = new Camera3D { Far = _camera.Far, Near = .05f };
+        AddChild(view);
+        view.MakeCurrent();
+        string? warm = OS.GetEnvironment("EVEREST_KTM_WARM");
+        int settle = string.IsNullOrEmpty(warm) ? 90 : int.Parse(warm, CultureInfo.InvariantCulture);
+        _feet.CollisionLayer = 0;
+        // "looks:first" or "Clip:first" in EVEREST_KTM_PARADE lines a dozen people up north of the square.
+        if (OS.GetEnvironment("EVEREST_KTM_PARADE") is { Length: > 0 } parade)
+        {
+            for (int i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            foreach (var set in parade.Split(' '))
+            {
+                var p = set.Split(':');
+                Asan.Clip? clip = Enum.TryParse<Asan.Clip>(p[0], out var c) ? c : null;
+                _crowd.Parade(Streets.Ason + Streets.P(1, -3.4f), 0, clip, int.Parse(p[1], CultureInfo.InvariantCulture));
+                view.Position = Streets.Ason + Streets.P(1, 1.8f) + Vector3.Up * (_valley.Grade.Height(Streets.Ason) + 1.5f);
+                view.Rotation = new(-.14f, 0, 0);
+                view.Fov = 52;
+                view.Far = 16;
+                _feet.Position = view.Position + Vector3.Up * 30;
+                for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var picture = GetViewport().GetTexture().GetImage();
+                picture.SaveJpg(System.IO.Path.Combine(folder, $"{p[0]}{p[1]}.jpg"), .93f);
+            }
+        }
+        view.Far = _camera.Far;
+        // EVEREST_KTM_WATCH: seconds of the crowd's life to run through and count its faults in.
+        if (float.TryParse(OS.GetEnvironment("EVEREST_KTM_WATCH"), NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds))
+        {
+            GetViewport().Disable3D = true;
+            view.Position = Streets.Ason + Vector3.Up * (_valley.Grade.Height(Streets.Ason) + 1.6f);
+            for (float t = 0; t < seconds; t += 1 / 60f)
+            {
+                _feet.Position = Streets.Ason + Streets.P(1, 1.5f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (t > 20) _crowd.Watch(1 / 60f);
+            }
+            GD.Print("BAZAAR watch: " + _crowd.Report());
+            GD.Print("BAZAAR map" + _crowd.Map(24) + "\nEND");
+            GetViewport().Disable3D = false;
+        }
+        foreach (var shot in OS.GetEnvironment("EVEREST_KTM_SHOTS").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var part = shot.Split(':');
+            var at = part[1].Split(',').Select(Number).ToArray();
+            var turn = part[2].Split(',').Select(Number).ToArray();
+            var p = Streets.Ason + Streets.P(at[0], at[2]);
+            p.Y = _valley.Grade.Height(p) + at[1];
+            view.Position = p;
+            view.Rotation = new(Mathf.DegToRad(turn[1]), Mathf.DegToRad(turn[0]), 0);
+            view.Fov = part.Length > 3 ? Number(part[3]) : 60;
+            // The player's own figure stands behind the camera.
+            var stand = p + view.Basis.Z with { Y = 0 } * .9f;
+            GetViewport().Disable3D = true;
+            for (int i = 0; i < settle; i++)
+            {
+                _feet.Position = Streets.P(stand.X, stand.Z) + Vector3.Up * _valley.Grade.Height(stand);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            }
+            GetViewport().Disable3D = false;
+            for (int i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            image.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+            GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
+        }
+        if (OS.GetEnvironment("EVEREST_KTM_SHOTS") == "")
+            for (int z = -56; z <= 56; z += 8)
+                GD.Print("GRID " + z + " " + string.Join(" ", Enumerable.Range(-8, 17).Select(x =>
+                    _valley.Grade.Height(Streets.Ason + Streets.P(x * 8, z)).ToString("F2", CultureInfo.InvariantCulture))));
+        GD.Print("BAZAAR done");
+        GetTree().Quit();
+    }
+}

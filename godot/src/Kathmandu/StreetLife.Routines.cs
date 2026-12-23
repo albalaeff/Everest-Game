@@ -109,10 +109,9 @@ internal sealed partial class StreetLife
             // Change density on admission only. A visible person must never vanish at noon.
             if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
                 active = (p.Person.Id * 37 % 100) < 100 * (p.A.X < -390 ? market : regular);
-            if (active && !p.Body.Visible && (p == _clothSeller || p == _flowerSeller || p == _sweeper))
+            if (active && !p.Body.Visible && p == _sweeper)
             {
-                int close = p == _flowerSeller ? 1088 : p == _clothSeller ? 1135 : 600;
-                active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < close;
+                active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < 600;
             }
             if (active != p.Body.Visible) Show(p, active);
             if (active) _near.Add(p);
@@ -234,7 +233,7 @@ internal sealed partial class StreetLife
             return;
         }
         var end = p.Sheltering ? p.Awning : p.Target;
-        var delta = p == _passing ? PassCart(p.Body.Position, end) : end - p.Body.Position;
+        var delta = end - p.Body.Position;
         delta.Y = 0;
         if (delta.LengthSquared() > .0225f)
         {
