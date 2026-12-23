@@ -123,7 +123,7 @@ jobs:
           cp run-benchmark.bat run-sweep.bat run-climb-through.bat build/windows/
           # Keep the city guide and asset notices readable beside the game.
           mkdir -p build/windows/Credits
-          cp KATHMANDU.md build/windows/
+          cp ../LICENSE.md KATHMANDU.md build/windows/
           cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
           cp fonts/*-OFL.txt build/windows/Credits/
 
@@ -199,7 +199,9 @@ jobs:
             printf '%s\n' \
               "Download **$ASSET**, extract it (right-click, Extract All) and run \`Everest.exe\`." \
               "The build isn't signed, so Windows may say it protected your PC: More info, Run anyway." \
-              "\`run-benchmark.bat\` measures the frame times. More in [godot/README.md]($readme)."
+              "\`run-benchmark.bat\` measures the frame times. More in [godot/README.md]($readme)." \
+              "" \
+              "Please share this release link. [Copyright and permissions]($url/blob/$GITHUB_SHA/LICENSE.md)."
           } > notes.md
 
           # The tag on the commit, and the release on it the first time.

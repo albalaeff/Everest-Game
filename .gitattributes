@@ -1,2 +1,7 @@
 # LF line endings in the repository and in every checkout, on every OS.
 * text=auto eol=lf
+
+# Keep generated ZIP and tar archives limited to the distribution notice.
+# This affects git archive only. Public Git checkouts still include all files.
+/* export-ignore
+/LICENSE.md -export-ignore
