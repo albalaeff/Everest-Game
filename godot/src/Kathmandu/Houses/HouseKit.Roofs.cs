@@ -29,7 +29,7 @@ internal sealed partial class HouseKit
     private void Gabled(in Storey s, float top)
     {
         bool old = _plan.Style == Facade.Lattice;
-        float deep = s.Front - s.Back, rise = deep * .21f, over = old ? 1.02f : .55f, w = s.Wide;
+        float deep = s.Front - s.Back, rise = deep * .21f, over = (old ? 1.02f : .55f) + .025f * (_plan.Detail % 5), w = s.Wide;
         var tile = Pick(new Color("8f5038"), new("9a5a3e"), new("7f4733"), new("a5603f"));
         var side = Front(s.Middle, s.Front);
         Put(Part.Gable, side, 0, top + rise / 2, -deep / 2, w - .02f, rise, deep, _wall, _wall, HouseParts.Always, 1, _skin);
@@ -41,7 +41,7 @@ internal sealed partial class HouseKit
             int strips = old ? 3 : 1;
             for (int i = 0; i < strips; i++)
             {
-                float x = ((i + .5f) / strips - .5f) * (w + .24f), sag = old ? .03f * Sin(_plan.Detail + i * 2.1f) : 0;
+                float x = ((i + .5f) / strips - .5f) * (w + .24f), sag = old ? .03f * Sin(_plan.Detail + i * 2.1f) : .02f * (_plan.Detail % 4);
                 _parts.Add(Part.Block, side.At(x, top + rise - fall / 2 + .1f + sag, -deep / 2 + e * run / 2), new((w + .24f) / strips + .01f, .15f, length), tilt, tile, tile,
                     HouseParts.Always, _seed, 1, Skin.Roof);
             }
@@ -70,28 +70,30 @@ internal sealed partial class HouseKit
         if (rana) reach = .1f;
         // The slab covers the bays and balconies below it.
         Block(side, -half - .06f, half + .06f, top - .03f, top + .13f, -deep - .08f, reach + .08f, bare ? Cement : _trim, bare ? Skin.Concrete : Skin.Plaster, HouseParts.Always);
-        Block(side, -half + .1f, half - .1f, top + .13f, top + .14f, -deep + .1f, -.1f, Pick(Slab, new("9a6a50"), new("8f8a80")), Skin.Floor, HouseParts.Always);
+        Block(side, -half + .1f, half - .1f, top + .1f, top + .15f, -deep + .1f, -.1f, Pick(Slab, new("9a6a50"), new("8f8a80")), Skin.Floor, HouseParts.Always);
         top += .13f;
         if (rana)
         {
             Put(Part.Cornice, side, 0, top - .2f, 0, w + .2f, 1, 1, _trim, _trim);
-            for (int i = 0; i < (int)w; i++) Put(Part.Dentils, side, -w / 2 + (i + .5f) * w / (int)w, top - .27f, 0, w / (int)w, 1, 1, _trim, _trim, HouseParts.Near);
+            for (int i = 0; i < (int)w; i++) Put(Part.Dentils, side, -w / 2 + (i + .5f) * w / (int)w, top - .29f, 0, w / (int)w, 1, 1, _trim, _trim, HouseParts.Near);
         }
         // Edge of the roof: balustrade, pierced blocks, plain wall or nothing yet.
         float wall = attic ? .35f : .92f;
         var kind = rana ? Part.Balusters : (_plan.Detail % 5) switch { 0 => Part.Jali, 1 => Part.Bars, 2 => Part.Balusters, _ => Part.Block };
         float line = reach > .4f ? reach : 0;
+        float sides = line;
         if (!bare || _plan.Top == Roof.Tank)
         {
             if (kind == Part.Block || attic)
             {
+                sides -= .13f;
                 Block(side, -half, half, top, top + wall, line - .13f, line, _wall, _skin == Skin.Facing ? Skin.Facing : Skin.Plaster, HouseParts.Always);
                 Block(side, -half - .04f, half + .04f, top + wall, top + wall + .08f, line - .17f, line + .05f, _trim, Skin.Plaster);
             }
             else Railing(side.Shift(0, top, 0), -half + .02f, half - .02f, line, kind, kind == Part.Bars ? Iron : _trim, false);
         }
         foreach (int e in new[] { -1, 1 })
-            Block(side, e < 0 ? -half : half - .12f, e < 0 ? -half + .12f : half, top, top + (attic ? .35f : .8f), -deep, line, _party, _partySkin, HouseParts.Always);
+            Block(side, e < 0 ? -half : half - .12f, e < 0 ? -half + .12f : half, top, top + (attic ? .35f : .8f), -deep, sides, _party, _partySkin, HouseParts.Always);
         Block(side, -half, half, top, top + (attic ? .35f : .8f), -deep, -deep + .12f, _party, _partySkin, HouseParts.Always);
         if (attic)
         {

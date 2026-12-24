@@ -98,6 +98,15 @@ jobs:
           grep -Fx 'KTM GRADE COMPLETE failures=0' "$RUNNER_TEMP/grades.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/grades.log"; then exit 1; fi
 
+      # Two faces in one plane flicker as the player walks (docs/kathmandu-houses.md).
+      - name: Look for walls that fight for the same pixels in Kathmandu
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_SEAMS=5 timeout 220s godot --headless --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/seams.log" | tail -n 40
+          grep -Eq '^KTM SEAMS COMPLETE .* failures=0$' "$RUNNER_TEMP/seams.log"
+
       - name: Check that invalid options stop before loading the Icefall
         if: github.event_name == 'pull_request'
         timeout-minutes: 2

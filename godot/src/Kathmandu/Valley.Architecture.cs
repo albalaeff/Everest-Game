@@ -49,7 +49,7 @@ internal sealed partial class Valley
                 Roads.Any(r => r.Distance(p) < r.Width * .5f + 2.1f + deep / 2)) continue;
             var plan = CityArchitecture.Plan(District.Boudha, (int)p.X, (int)p.Z, w);
             p.Y = _m.Sill = Grade.Height(p);
-            _m.Box(p-Y(.75f),new(w,1.5f,deep),new("968479"),a,Finish.Stone,0,true);
+            _m.Box(p-Y(.75f),new(w-.2f,1.5f,deep-.2f),new("968479"),a,Finish.Stone,0,true);
             var kit = Lay(new(_parts,_m,plan,p-outwards*(deep/2),w,deep,a+Mathf.Pi,true));
             kit.Signs = ShopsUnder(kit, District.Boudha, 0, -1, new(plan.Detail));
             _built.Add(plan);

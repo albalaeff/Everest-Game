@@ -15,7 +15,7 @@ internal sealed class HouseParts
     private const int Accents = 64;
     private static readonly float[] Blocks = [108, 72, 72, 40, 108];
 
-    private readonly record struct Piece(Transform3D At, Color Paint, Color Data);
+    private readonly record struct Piece(Transform3D At, Color Paint, Color Data, string? Maker = null);
 
     private readonly Node3D _root;
     private readonly float _range;
@@ -69,7 +69,7 @@ internal sealed class HouseParts
         var key = ((int)MathF.Floor(p.X / block), (int)MathF.Floor(p.Z / block), part, reach);
         if (!_cells.TryGetValue(key, out var cell)) _cells.Add(key, cell = []);
         first.A = Accent(second) / (float)Accents;
-        cell.Add(new(new(turn * Basis.FromScale(size), p), first, new(Sill, seed, shade, (int)given + 32 * code)));
+        cell.Add(new(new(turn * Basis.FromScale(size), p), first, new(Sill, seed, shade, (int)given + 32 * code), Seams.Maker()));
         Pieces++;
     }
 
@@ -88,6 +88,36 @@ internal sealed class HouseParts
     private static bool Shadowed(Part part) => part is Part.Block or Part.Shell or Part.Gable or Part.Hip or Part.Skirt or Part.Chajja or Part.Cornice
         or Part.Hood or Part.Bars or Part.Balusters or Part.Panels or Part.Pipes or Part.Jali or Part.RoundSlab or Part.RoundRail or Part.Column
         or Part.Tank or Part.Stand or Part.Canopy or Part.Heater or Part.BayWindow or Part.Vine or Part.Washing or Part.SteelGate or Part.Tree;
+
+    /// <summary>Every flat face of the houses, for the seam check. Plants, cloth and goods move or are too small to matter.</summary>
+    internal void Trace(Seams seams)
+    {
+        int piece = 0;
+        var names = new Dictionary<(Part, string), string>();
+        var models = new Dictionary<Part, List<(Vector3[] Corners, Vector3[] Metres)>>();
+        foreach (var ((_, _, part, _), pieces) in _cells)
+        {
+            if (part is Part.Tree or Part.Bush or Part.Vine or Part.Washing or Part.Garments or Part.Shelves or Part.Pots or Part.Cable or Part.Tulsi) continue;
+            foreach (var (at, paint, data, maker) in pieces)
+            {
+                piece++;
+                // A shade that darkens towards one end depends on where the piece ends.
+                int look = HashCode.Combine(paint, data, part, data.B > 1 ? at.Origin.Y : 0, data.B > 1 ? at.Basis.Y.Length() : 0);
+                if (!names.TryGetValue((part, maker!), out string? name)) names.Add((part, maker!), name = $"{part} {maker}");
+                if (part is Part.Block or Part.Shell) { seams.Box(name, piece, look, at); continue; }
+                if (!seams.Wants(at.Origin)) continue;
+                if (!models.TryGetValue(part, out var model)) models.Add(part, model = Fittings.Make(part).Outline());
+                var size = at.Basis.Scale;
+                foreach (var (corners, metres) in model)
+                {
+                    var real = new Vector3[corners.Length];
+                    for (int i = 0; i < real.Length; i++) real[i] = at * (corners[i] + metres[i] / size);
+                    var n = (real[1] - real[0]).Cross(real[2] - real[0]);
+                    if (n.LengthSquared() > 1e-9f) seams.Add(new(name, piece, look, real, n.Normalized()));
+                }
+            }
+        }
+    }
 
     internal void Flush()
     {
@@ -122,7 +152,7 @@ internal sealed class HouseParts
         var data = new float[pieces.Count * stride];
         for (int i = 0; i < pieces.Count; i++)
         {
-            var (at, paint, custom) = pieces[i];
+            var (at, paint, custom, _) = pieces[i];
             var to = data.AsSpan(i * stride, stride);
             for (int row = 0; row < 3; row++)
             {

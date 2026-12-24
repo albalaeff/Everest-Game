@@ -13,7 +13,13 @@ internal sealed partial class HouseKit
     /// <summary>The first floor's level, above every shop.</summary>
     internal const float First = 3.18f;
     // Windows stand in the thickness of this skin, in front of the solid body.
-    private const float Skinned = .2f;
+    private const float Skinned = .25f;
+    // No two faces that show may share a plane, or they flicker as you walk by (docs/kathmandu-houses.md). The front and back
+    // walls own a house's corners, its side walls stand between them, and whatever is fixed on a wall stops this short of its end.
+    // The depth buffer tells 4 cm apart at 170 metres, where the last of them are drawn, so no layer over another is thinner.
+    private const float Tuck = .05f;
+    // Where the ground floor's walls end and the first floor's begin, inside its slab.
+    private const float Deck = First - .06f;
 
     // One storey's outline: its left and right ends, and how far its front and back stand out from the plot's front line.
     private readonly record struct Storey(float Y, float High, float Left, float Right, float Front, float Back)
@@ -22,6 +28,9 @@ internal sealed partial class HouseKit
         internal float Middle => (Left + Right) / 2;
         internal float Top => Y + High;
     }
+
+    // The foot of a storey's walls.
+    private float Foot(int storey) => storey == 0 ? Deck : _storeys[storey].Y;
 
     // One side of the house: x runs to the right along it, y up, z outwards.
     private readonly record struct Side(Vector3 Origin, Basis Turn)
@@ -223,9 +232,9 @@ internal sealed partial class HouseKit
             bool openLeft = LeftCover < top - 1.2f, openRight = RightCover < top - 1.2f;
             float inset = Skinned;
             // Keep the solid body behind the skin of each wall that has windows of its own.
-            Body(s.Left + (openLeft ? inset : 0), s.Right - (openRight ? inset : 0), s.Y - .06f, top, s.Front - inset, s.Back + inset,
+            Body(s.Left + (openLeft ? inset : 0), s.Right - (openRight ? inset : 0), Foot(i), top, s.Front - inset, s.Back + inset,
                 _plan.Bays, true, true);
-            Solid(s.Left, s.Right, s.Y - .06f, top, s.Front, s.Back);
+            Solid(s.Left, s.Right, Foot(i), top, s.Front, s.Back);
             Flanks(i, last, openLeft, openRight);
             Rear(i, last);
             for (int j = i; j <= last; j++) Dress(j);
@@ -247,7 +256,7 @@ internal sealed partial class HouseKit
             var side = end < 0 ? Left(s.Left, (s.Front + s.Back) / 2) : Right(s.Right, (s.Front + s.Back) / 2);
             // A corner house shows a second front. A party wall gets a window or two where light can be stolen.
             bool corner = cover < First && (_plan.Flank != Flank.Raw || (end < 0 ? LeftOpen : RightOpen));
-            int n = corner ? Math.Max(2, (int)Round(deep / 3.2f)) : deep > 7 ? 2 : 1;
+            int n = corner ? Math.Max(deep > 4.6f ? 2 : 1, (int)Round(deep / 3.2f)) : deep > 7 ? 2 : 1;
             var columns = new (float, float, Hole[])[n];
             for (int k = 0; k < n; k++)
             {
@@ -263,13 +272,14 @@ internal sealed partial class HouseKit
                 }
                 columns[k] = (x, w, [.. holes]);
             }
-            Wall(side, -deep / 2, deep / 2, s.Y - .06f, top, _party, _partySkin, columns);
+            Wall(side, Skinned - deep / 2, deep / 2 - Skinned, Foot(first), top, _party, _partySkin, columns);
             if (_plan.Flank != Flank.Raw && _plan.Style != Facade.Frame) continue;
-            // The frame that carries it all: posts and slab edges, flush with the bricks between them.
-            foreach (float x in new[] { -deep / 2 + .15f, 0, deep / 2 - .15f })
-                Block(side, x - .15f, x + .15f, s.Y - .06f, top, -.02f, .012f, Cement, Skin.Concrete);
+            // The frame that carries it all: posts and slab edges, a finger proud of the bricks between them.
+            float edge = deep / 2 - Tuck;
+            foreach (float x in new[] { .15f - edge, 0, edge - .15f })
+                Block(side, x - .15f, x + .15f, Foot(first), top - .01f, -.02f, .04f, Cement, Skin.Concrete);
             for (int j = first; j <= last; j++)
-                Block(side, -deep / 2, deep / 2, _storeys[j].Y - .16f, _storeys[j].Y + .16f, -.02f, .02f, Cement, Skin.Concrete);
+                Block(side, -edge, edge, _storeys[j].Y - .16f, _storeys[j].Y + .16f, -.02f, .055f, Cement, Skin.Concrete);
         }
     }
 
@@ -293,15 +303,16 @@ internal sealed partial class HouseKit
                     k == door && _plan.Style != Facade.Curtain ? new(y + .02f, 2.15f, Part.BalconyDoor) : new(y + .95f, 1.25f, Sash(false));
             }
             float x = ((k + .5f) / n - .5f) * w;
-            columns[k] = (x, vent ? .6f : k == door && _plan.Style is not (Facade.Lattice or Facade.Curtain) ? 1.7f : _plan.Style == Facade.Lattice ? .9f : 1.3f, holes);
+            float wide = vent ? .6f : k == door && _plan.Style is not (Facade.Lattice or Facade.Curtain) ? 1.7f : _plan.Style == Facade.Lattice ? .9f : 1.3f;
+            columns[k] = (x, Min(wide, w / n - .3f), holes);
         }
         var paint = _plan.Flank == Flank.Raw ? Raw : _wall;
-        Wall(side, -w / 2, w / 2, s.Y - .06f, top, paint, _plan.Flank == Flank.Raw ? Skin.Brick : _skin, columns);
+        Wall(side, -w / 2, w / 2, Foot(first), top, paint, _plan.Flank == Flank.Raw ? Skin.Brick : _skin, columns);
         for (int j = first; j <= last; j++)
         {
             float y = _storeys[j].Y;
             if (_plan.Style != Facade.Lattice)
-                Block(side, -w / 2, w / 2, y - .14f, y + .06f, -.05f, .05f, Cement, Skin.Concrete);
+                Block(side, Tuck - w / 2, w / 2 - Tuck, y - .14f, y + .06f, -.05f, .05f, Cement, Skin.Concrete);
             if (_plan.Style is Facade.Lattice or Facade.Curtain) continue;
             float x = columns[door].Item1;
             Block(side, x - 1.15f, x + 1.15f, y - .13f, y - .01f, 0, .95f, Slab, Skin.Concrete);
@@ -313,8 +324,9 @@ internal sealed partial class HouseKit
         // The waste pipe runs down beside the bathrooms, or at the corner where the yard door is in its way.
         float pipe = columns[(door + 1) % n].Item1 + .62f, yard = (_plan.Detail % 2 - .5f) * w / 2;
         if (Abs(pipe - yard) < .95f || Abs(pipe + yard) < .75f) pipe = Math.Sign(pipe) * (w / 2 - .24f);
+        float foot = first == 0 ? First - 3 : Foot(first);
         if (Abs(pipe) < w / 2 - .2f)
-            Put(Part.Downpipe, side, pipe, (First - 3 + top) / 2, 0, 1, top - First + 3, 1, Pick(Slab, Iron, new Color("c9c6bd")), Iron, HouseParts.Near);
+            Put(Part.Downpipe, side, pipe, (foot + top) / 2, 0, 1, top - foot, 1, Pick(Slab, Iron, new Color("c9c6bd")), Iron, HouseParts.Near);
     }
 
     private Color Garment() => Pick(new Color("a3232c"), new("d79a24"), new("1f5f7a"), new("7a2358"), new("3f7a4a"), new("d8d0c0"), new("c98aa0"), new("5a6f8c"));

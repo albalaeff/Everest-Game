@@ -45,16 +45,16 @@ internal sealed partial class HouseKit
     {
         var s = _storeys[j];
         var side = Front(s.Middle, s.Front);
-        float w = s.Wide / 2, low = j == 0 ? -.15f : -.13f;
-        Block(side, -w, w, s.Y + low, s.Y + .02f, -.3f, reach + .06f, edge, skin);
+        float w = s.Wide / 2, low = j == 0 ? -.15f : Attic(j) ? -.08f : -.13f;
+        Block(side, Tuck - w, w - Tuck, s.Y + low, s.Y + .02f, -.3f, reach + .06f, edge, skin);
         if (!Attic(j)) return;
         var below = _storeys[j - 1];
         var whole = Front(below.Middle, below.Front);
         float back = s.Front - below.Front;
         float half = below.Wide / 2;
         // Paving, a parapet along the edge and whatever the household keeps out here.
-        Block(whole, -half, half, s.Y - .1f, s.Y + .03f, below.Back - below.Front, .08f, edge, skin, HouseParts.Always);
-        Block(whole, -half + .1f, half - .1f, s.Y + .03f, s.Y + .045f, below.Back - below.Front + .1f, 0, Clay, Skin.Floor);
+        Block(whole, Tuck - half, half - Tuck, s.Y - .1f, s.Y + .03f, below.Back - below.Front + .1f, .08f, edge, skin, HouseParts.Always);
+        Block(whole, -half + .1f, half - .1f, s.Y - .02f, s.Y + .06f, below.Back - below.Front + .15f, 0, Clay, Skin.Floor);
         var rail = RailPart(j);
         Railing(whole.Shift(0, s.Y + .02f, 0), -half + .04f, half - .04f, .02f, rail.Part, rail.Paint, false);
         Solid(below.Left, below.Right, s.Y, s.Y + 1, below.Front, below.Front - .1f);
@@ -116,8 +116,11 @@ internal sealed partial class HouseKit
         Hole Window(int _) => tall ? new(y0 + .62f, 1.78f, Part.Arch) : new(y0 + .88f, 1.42f, Sash(true));
         Hole Door(int _) => new(y0 + .03f, 2.2f, Part.BalconyDoor);
         var rail = RailPart(j);
-        void Fence(float a, float b, float z, bool returns = true) =>
-            Railing(side.Shift(0, y0 + .02f, 0), a + .04f, b - .04f, z, rail.Part, rail.Paint, returns);
+        // Where the storey itself leans out as far as a balcony would, nothing is left of it to fence.
+        void Fence(float a, float b, float z, bool returns = true)
+        {
+            if (z > .2f) Railing(side.Shift(0, y0 + .02f, 0), a + .07f, b - .07f, z, rail.Part, rail.Paint, returns);
+        }
         Floor(j, reach, edge, edgeSkin);
         float shade = layout is Layout.Balconies ? 1.72f : 1.86f;
         switch (layout)
@@ -130,7 +133,7 @@ internal sealed partial class HouseKit
                 Bay(j, a, b, reach, cut > 3.6f ? 2 : 1, share, most, Window);
                 var (c, d) = left ? (b, half) : (-half, a);
                 int doors = d - c > 4.4f ? 2 : 1;
-                Wall(side, c, d, y0, y1, _wall, _skin, Columns(c, d, doors, .7f, 2.3f, i => i == 0 ? Door(i) : Window(i)), 1.7f);
+                Wall(side, c, d, Foot(j), y1, _wall, _skin, Columns(c, d, doors, .7f, 2.3f, i => i == 0 ? Door(i) : Window(i)), 1.7f);
                 Fence(left ? c : d - (d - c), d, reach);
                 BalconyLife(side, c, d, y0, reach);
                 break;
@@ -140,7 +143,7 @@ internal sealed partial class HouseKit
                 float cut = w * .31f;
                 Bay(j, -half, -half + cut, reach, 1, share + .1f, most, Window);
                 Bay(j, half - cut, half, reach, 1, share + .1f, most, Window);
-                Wall(side, -half + cut, half - cut, y0, y1, _wall, _skin, Columns(-half + cut, half - cut, 1, .72f, 2.4f, Door), 1.6f);
+                Wall(side, -half + cut, half - cut, Foot(j), y1, _wall, _skin, Columns(-half + cut, half - cut, 1, .72f, 2.4f, Door), 1.6f);
                 Fence(-half + cut, half - cut, reach, false);
                 BalconyLife(side, -half + cut, half - cut, y0, reach);
                 break;
@@ -154,9 +157,9 @@ internal sealed partial class HouseKit
                 holes.Add((centre, Min(2.1f, swell * .66f), [Door(0)]));
                 if (centre + swell / 2 < half - 1.4f)
                     holes.AddRange(Columns(centre + swell / 2, half, half - centre - swell / 2 > 4.2f ? 2 : 1, share, most, Window));
-                Wall(side, -half, half, y0, y1, _wall, _skin, holes.ToArray(), shade);
-                Put(Part.RoundSlab, side, centre, y0 - .06f, 0, swell, .16f, reach + .1f, edge, edge);
-                Put(Part.RoundRail, side, centre, y0 + .02f, 0, swell, .95f, reach + .1f, rail.Paint, rail.Paint);
+                Wall(side, -half, half, Foot(j), y1, _wall, _skin, holes.ToArray(), shade);
+                Put(Part.RoundSlab, side, centre, y0 - .065f, 0, swell, .22f, reach + .1f, edge, edge);
+                Put(Part.RoundRail, side, centre, y0 + .04f, 0, swell, .95f, reach + .1f, rail.Paint, rail.Paint);
                 BalconyLife(side, centre - .8f, centre + .8f, y0, reach);
                 Sunshades(side, j, holes.ToArray(), edge, edgeSkin);
                 break;
@@ -169,7 +172,7 @@ internal sealed partial class HouseKit
                 int to = kind switch { 0 => n, 1 => (n + 1) / 2, 2 => n, _ => j % 2 == 0 ? (n + 1) / 2 : n };
                 var holes = Columns(-half, half, n, share, most, i => i == from + (to - from) / 2 ? Door(i) : Window(i));
                 float a = kind == 0 ? -half : (from == 0 ? -half : (holes[from].X + holes[from - 1].X) / 2), b = to == n ? half : (holes[to].X + holes[to - 1].X) / 2;
-                Wall(side, -half, half, y0, y1, _wall, _skin, holes, shade);
+                Wall(side, -half, half, Foot(j), y1, _wall, _skin, holes, shade);
                 Fence(a, b, reach);
                 BalconyLife(side, a, b, y0, reach);
                 if (kind != 0) Sunshades(side, j, [.. Array.FindAll(holes, h => h.X < a || h.X > b)], edge, edgeSkin);
@@ -181,7 +184,7 @@ internal sealed partial class HouseKit
             default:
             {
                 var holes = Columns(-half, half, n, share, most, Window);
-                Wall(side, -half, half, y0, y1, _wall, _skin, holes, 1.9f);
+                Wall(side, -half, half, Foot(j), y1, _wall, _skin, holes, 1.9f);
                 if (layout == Layout.Boxed)
                 {
                     // A concrete frame drawn round the whole group of windows.
@@ -190,7 +193,7 @@ internal sealed partial class HouseKit
                         Block(side, l, r, f, t, 0, .42f, edge, edgeSkin);
                 }
                 else Sunshades(side, j, holes, edge, edgeSkin);
-                Coolers(side, holes, y0);
+                Coolers(side, holes, y0, attic);
                 break;
             }
         }
@@ -200,11 +203,11 @@ internal sealed partial class HouseKit
             int posts = bare ? n + 1 : _plan.Detail % 2 == 0 ? 2 : 0;
             for (int i = 0; i < posts && layout is Layout.Flush or Layout.Balconies or Layout.Boxed; i++)
             {
-                float x = Math.Clamp(-half + w * i / (posts - 1), -half + .16f, half - .16f);
-                Block(side, x - .16f, x + .16f, y0, y1, -.02f, bare ? .015f : .07f, edge, edgeSkin);
+                float x = Math.Clamp(-half + w * i / (posts - 1), Tuck - half + .16f, half - .16f - Tuck);
+                Block(side, x - .16f, x + .16f, y0, y1, -.02f, bare ? .045f : .07f, edge, edgeSkin);
             }
             if (!bare && layout != Layout.TwinBays)
-                Block(side, -half, half, y0 + 2.46f, y0 + 2.6f, -.02f, .06f, edge, edgeSkin);
+                Block(side, Tuck - half, half - Tuck, y0 + 2.46f, y0 + 2.6f, -.02f, .085f, edge, edgeSkin);
         }
         else if (_plan.Detail % 4 == 1 && layout == Layout.Flush && n > 1)
         {
@@ -224,10 +227,10 @@ internal sealed partial class HouseKit
         if (j == 0)
         {
             float top = _storeys[last].Top;
-            Body(s.Middle + a, s.Middle + b, s.Y - .06f, top, s.Front + reach - Skinned, s.Front - Skinned - .1f, windows, false, false);
-            Solid(s.Middle + a, s.Middle + b, s.Y - .06f, top, s.Front + reach, s.Front - .1f);
+            Body(s.Middle + a, s.Middle + b, Deck, top, s.Front + reach - Skinned, s.Front - Skinned, windows, false, false);
+            Solid(s.Middle + a, s.Middle + b, Deck, top, s.Front + reach, s.Front - .1f);
         }
-        Wall(side, a, b, s.Y, s.Top, _wall, _skin, Columns(a, b, windows, Min(.8f, share + .08f), most, window), 1.88f);
+        Wall(side, a, b, Foot(j), s.Top, _wall, _skin, Columns(a, b, windows, Min(.8f, share + .08f), most, window), 1.88f);
         // The skin's ends show on a bay. Close them with its corner posts.
         Sunshades(side, j, Columns(a, b, windows, Min(.8f, share + .08f), most, window), _trim, Skin.Plaster);
     }
@@ -263,11 +266,11 @@ internal sealed partial class HouseKit
     }
 
     // Outdoor units under the windows of shops and offices.
-    private void Coolers(in Side side, ReadOnlySpan<(float X, float W, Hole[] Holes)> columns, float y)
+    private void Coolers(in Side side, ReadOnlySpan<(float X, float W, Hole[] Holes)> columns, float y, bool terrace = false)
     {
         if (!_street || _plan.Area is District.Bhaktapur or District.Swayambhu or District.Patan or District.Basantapur) return;
         foreach (var (x, w, holes) in columns)
-            if (Chance(_plan.Storeys > 4 ? 3 : 6) && holes[0].Sill - y > .7f)
+            if (Chance(_plan.Storeys > 4 ? 3 : 6) && holes[0].Sill - y > .7f && !terrace)
                 Put(Part.Aircon, side, x + R(-.2f, .2f) * w, y + .12f, .04f, 1, 1, 1, _wall, Iron, HouseParts.Near);
     }
 
@@ -301,9 +304,9 @@ internal sealed partial class HouseKit
         var side = Front(s.Middle, s.Front);
         float w = s.Wide, half = w / 2, y0 = s.Y;
         int n = Math.Max(2, _plan.Bays);
-        Floor(j, .12f, _wall, _skin);
+        Floor(j, .15f, _wall, _skin);
         var holes = Columns(-half, half, n, .86f, 2.9f, _ => new(y0 + .95f, 1.35f, Sash(true)));
-        Wall(side, -half, half, y0, s.Top, _wall, _skin, holes, 1.8f);
+        Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.8f);
         foreach (float y in new[] { y0 + .84f, y0 + 2.36f })
             Block(side, -half, half, y, y + .09f, 0, .46f, _trim, Skin.Plaster);
         int fins = _plan.Detail % 2 == 0 ? n : 2 * n;
@@ -323,19 +326,19 @@ internal sealed partial class HouseKit
         float w = s.Wide, half = w / 2, strip = Attic(j) ? .3f : w * (.08f + .05f * (_plan.Detail % 3));
         bool one = _plan.Detail % 2 == 0;
         float a = -half + strip, b = half - (one ? strip : .3f);
-        Floor(j, .1f, _trim, Skin.Plaster);
+        Floor(j, .17f, _trim, Skin.Plaster);
         var glass = new Color(_plan.Detail % 5 == 0 ? "3c5a50" : "2f5f82");
         int n = Math.Max(1, (int)Round((b - a) / 2.6f));
         for (int i = 0; i < n; i++)
             Put(Part.GlassWall, side, a + (i + .5f) * (b - a) / n, (s.Y + s.Top) / 2, .02f, (b - a) / n, s.High, 1, glass, _frame, seed: _random.NextSingle());
-        Block(side, a, b, s.Y, s.Top, -Skinned, 0, glass, Skin.Enamel);
+        Block(side, a, b, s.Y, s.Top, -Skinned, -.06f, glass, Skin.Enamel);
         var clad = _plan.Detail % 3 == 0 ? Skin.Ceramic : _plan.Detail % 3 == 1 ? Skin.Facing : Skin.Plaster;
         var paint = clad == Skin.Facing ? new Color("a24c38") : _wall;
         Block(side, -half, a, s.Y, s.Top, -Skinned, .16f, paint, clad);
         Block(side, b, half, s.Y, s.Top, -Skinned, .16f, paint, clad);
         if (j == _storeys.Count - 1)
         {
-            Block(side, -half, half, s.Top - .55f, s.Top + .5f, -.05f, .24f, paint, clad);
+            Block(side, -half, half, s.Top - .55f, s.Top + .5f, 0, .24f, paint, clad);
             if (_street) _mesh.Board(side.At(0, s.Top - .02f, .3f), _front.Turn.GetEuler().Y, new(Min(w * .7f, 6.4f), .8f, .1f), new("2a2c2e"), _random.Next(32));
         }
     }
@@ -349,13 +352,13 @@ internal sealed partial class HouseKit
         int n = Math.Max(2, _plan.Bays);
         bool arch = _plan.Opening == Opening.Arch || j == _storeys.Count - 1 && _plan.Detail % 2 == 0;
         var holes = Columns(-half, half, n, .5f, 1.15f, _ => arch ? new(s.Y + .6f, 2.05f, Part.Arch) : new(s.Y + .45f, 2.2f, Part.French));
-        Wall(side, -half, half, s.Y - .06f, s.Top, _wall, _skin, holes, 1.85f);
+        Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.85f);
         for (int i = 0; i <= n; i++)
-            Put(Part.Pilaster, side, Math.Clamp(-half + w * i / n, -half + .2f, half - .2f), s.Y + s.High / 2 + .06f, 0, .38f, s.High - .14f, 1, _trim, _trim);
+            Put(Part.Pilaster, side, Math.Clamp(-half + w * i / n, -half + .2f, half - .2f), s.Y + s.High / 2 + .03f, 0, .38f, s.High - .2f, 1, _trim, _trim);
         Put(Part.Belt, side, 0, s.Y, 0, w, 1, 1, _trim, _trim);
         if (j == 0)
         {
-            Block(side, -half, half, s.Y - .16f, s.Y - .02f, -.2f, .5f, _trim, Skin.Plaster);
+            Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y - .02f, -.2f, .5f, _trim, Skin.Plaster);
             Railing(side.Shift(0, s.Y - .02f, 0), -half + .05f, half - .05f, .42f, Part.Balusters, _trim, true, .52f);
         }
     }
@@ -372,12 +375,12 @@ internal sealed partial class HouseKit
         bool balcony = _plan.Layout == Layout.Balconies && j == 0;
         if (Attic(j)) Floor(j, .05f, _trim, Skin.Plaster);
         var holes = Columns(-half, half, n, part == Part.Leaves ? .62f : .46f, part == Part.Leaves ? 1.7f : 1.05f, i => new(s.Y + sill, high, part));
-        Wall(side, -half, half, s.Y - .06f, s.Top, _wall, _skin, holes, 1.86f);
-        if (j == 0) Block(side, -half, half, s.Y - .16f, s.Y - .02f, -.2f, .4f, new("5a3a2a"), Skin.Timber);
+        Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.86f);
+        if (j == 0) Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y - .02f, -.2f, .4f, new("5a3a2a"), Skin.Timber);
         else Put(Part.Belt, side, 0, s.Y, 0, w, 1, 1, _trim, _trim);
         if (_plan.Detail % 3 == 0)
             for (int i = 0; i <= n; i++)
-                Block(side, Math.Clamp(-half + w * i / n - .13f, -half, half - .26f), Math.Clamp(-half + w * i / n + .13f, -half + .26f, half), s.Y, s.Top, 0, .06f, _trim, Skin.Plaster);
+                Block(side, Math.Clamp(-half + w * i / n - .13f, Tuck - half, half - .26f), Math.Clamp(-half + w * i / n + .13f, -half + .26f, half - Tuck), s.Y, s.Top, 0, .09f, _trim, Skin.Plaster);
         if (!balcony) return;
         var timber = new Color("5a3a2a");
         Block(side, -half + .1f, half - .1f, s.Y - .04f, s.Y + .06f, 0, .85f, timber, Skin.Timber);
@@ -397,7 +400,7 @@ internal sealed partial class HouseKit
         var wood = _frame;
         if (j == last && w > 4.2f && _plan.Detail % 4 != 0)
         {
-            Block(side, -half, half, s.Y - .06f, s.Top, -Skinned, 0, _wall, _skin);
+            Block(side, -half, half, Foot(j), s.Top, -Skinned, 0, _wall, _skin);
             int bays = (int)Round(w / 1.3f);
             float wide = w - .3f;
             for (int i = 0; i < bays; i++)
@@ -407,20 +410,20 @@ internal sealed partial class HouseKit
         {
             float span = Min(3.4f, w * .5f);
             var holes = w > 6 ? new (float, float, Hole[])[] { (-half + (half - span / 2) * .46f, .72f, [new(s.Y + .72f, 1.02f, Part.Lattice)]), (half - (half - span / 2) * .46f, .72f, [new(s.Y + .72f, 1.02f, Part.Lattice)]) } : [];
-            Wall(side, -half, half, s.Y - .06f, s.Top, _wall, _skin, holes, 1.9f);
+            Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.9f);
             Put(Part.BayWindow, side, 0, s.Y + 1.25f, 0, span, 1.38f, 1, Clay, wood);
         }
         else
         {
             var holes = Columns(-half, half, Math.Max(2, (int)Round(w / 2)), .42f, j == 0 ? .68f : .9f,
                 i => j == 0 ? new(s.Y + .8f, .8f, Part.Lattice) : new(s.Y + .7f, 1.15f, Part.Lattice));
-            Wall(side, -half, half, s.Y - .06f, s.Top, _wall, _skin, holes, 1.9f);
+            Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.9f);
         }
         if (j == 0)
         {
-            Block(side, -half, half, s.Y - .16f, s.Y + .06f, -.2f, .16f, wood, Skin.Carved);
+            Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y + .06f, -.2f, .16f, wood, Skin.Carved);
             for (float x = -half + .15f; x < half; x += .46f) Block(side, x - .06f, x + .06f, s.Y - .28f, s.Y - .14f, -.1f, .34f, wood, Skin.Timber, HouseParts.Near);
         }
-        else Block(side, -half, half, s.Y - .06f, s.Y + .05f, -.02f, .07f, _wall.Darkened(.1f), Skin.Facing);
+        else Block(side, Tuck - half, half - Tuck, s.Y - .06f, s.Y + .05f, -.02f, .07f, _wall.Darkened(.1f), Skin.Facing);
     }
 }

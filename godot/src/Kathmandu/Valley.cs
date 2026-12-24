@@ -81,6 +81,7 @@ internal sealed partial class Valley
         Grade.Pave(Lanes());
         Raise();
         Drops();
+        if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_SEAMS") != "") CheckSeams();
         _m.Flush();
         _parts.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
@@ -253,7 +254,7 @@ internal sealed partial class Valley
     }
 
     private void Footing(Vector3 p, float w, float depth, float angle) =>
-        _m.Box(p - Y(1), new(w,2,depth), new("948576"), angle, Finish.Stone, 0, true);
+        _m.Box(p - Y(1), new(w - .2f,2,depth - .2f), new("948576"), angle, Finish.Stone, 0, true);
 
     private void StringLine(Vector3 a, Vector3 b, float sag, bool flags, bool hidden = false)
     {

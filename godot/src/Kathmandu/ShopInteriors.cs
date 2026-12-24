@@ -56,7 +56,7 @@ internal sealed partial class Valley
         for (int side = -1; side <= 1; side += 2)
             _m.Box(at(side * (w * .5f - .058f), 1.53f, -4), new(.116f, 3.06f, 8), Red, angle, Finish.Brick, 0, true);
         _m.Box(at(0, 1.53f, -7.94f), new(w, 3.06f, .12f), Red, angle, Finish.Brick, 0, true);
-        _m.Box(at(0, 2.98f, 0), new(w, .34f, .16f), Wood, angle);
+        _m.Box(at(0, 2.98f, 0), new(w - .06f, .34f, .16f), Wood, angle);
         return true;
     }
 

@@ -24,9 +24,9 @@ internal sealed partial class Valley
             _m.Box(at(x,y,z),new(width,height,depth),paint,yaw,range:frameRange);
         float span = Math.Min(w-.52f,5.9f);
         int n = (int)(span/.49f);
-        Box(0,.37f,.37f,span,.62f,.69f,timber);
-        Box(0,.66f,.38f,span+.08f,.1f,.68f,new("b27c4b"));
-        Box(0,.33f,.727f,span,.22f,.03f,canvas);
+        Box(0,.37f,.385f,span,.62f,.72f,timber);
+        Box(0,.66f,.395f,span+.08f,.1f,.77f,new("b27c4b"));
+        Box(0,.33f,.77f,span,.22f,.03f,canvas);
         for (int end = -1; end <= 1; end += 2)
             Box(end*span*.48f,1.22f,.53f,.07f,2.38f,.085f,timber);
         Box(0,2.39f,.53f,span,.09f,.12f,timber);

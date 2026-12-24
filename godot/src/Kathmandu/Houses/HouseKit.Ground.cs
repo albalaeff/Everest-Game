@@ -11,6 +11,9 @@ internal sealed partial class HouseKit
     internal int[] Signs { get; set; } = [];
     private const float Room = 1.8f, Head = 2.62f;
 
+    // The finished side walls take the outer skin's thickness. Where a neighbour stands there are none.
+    private float Thick(int side) => (side < 0 ? LeftCover : RightCover) > First ? 0 : Skinned;
+
     private void GroundBody(bool shopped)
     {
         float half = _width / 2;
@@ -20,13 +23,13 @@ internal sealed partial class HouseKit
         if (shopped)
         {
             // Piers and a header beam frame the trader's display.
-            Body(-half, half, -.1f, First, 0, -_depth, 0, false, false);
+            Body(-half, half, -.1f, Deck, 0, -_depth, 0, false, false);
             foreach (int e in new[] { -1, 1 })
                 Block(_front, e < 0 ? -half : half - .26f, e < 0 ? -half + .26f : half, -.6f, 3.04f, 0, .15f, _wall, _skin, shade: 1.7f);
             GroundBack(false);
             return;
         }
-        Body(-half, half, -.1f, First, -Skinned, -_depth + Skinned, 0, false, false);
+        Body(-half + Thick(-1), half - Thick(1), -.1f, Deck, -Skinned, -_depth + Skinned, 0, false, false);
         bool villa = _plan.Style == Facade.Villa, newar = _plan.Style == Facade.Lattice;
         if (_street || villa)
         {
@@ -35,15 +38,15 @@ internal sealed partial class HouseKit
             var holes = Columns(-half, half, n, .6f, 1.55f, i => i == door ? new(.12f, 2.35f, Part.HouseDoor) :
                 newar ? new(1, .95f, Part.Lattice) : new(.95f, 1.4f, villa ? Sash(true) : Part.Grille));
             holes[door].W = Min(1.2f, _width / n * .8f);
-            Wall(_front, -half, half, -.1f, First, _wall, _skin, holes, 1.6f);
-            Block(_front, holes[door].X - 1, holes[door].X + 1, -.8f, .1f, 0, .42f, stone, Skin.Stone);
+            Wall(_front, -half, half, -.1f, Deck, _wall, _skin, holes, 1.6f);
+            if (!villa) Block(_front, holes[door].X - 1, holes[door].X + 1, -.8f, .1f, 0, .42f, stone, Skin.Stone);
             if (villa) Porch(holes[door].X);
             else if (Chance(4)) Parked(holes[(door + 1) % n].X);
         }
         else
         {
             var holes = Columns(-half, half, 2, .4f, 1.1f, i => i == _plan.Detail % 2 ? new(.1f, 2.15f, Part.HouseDoor) : new(1, 1.2f, newar ? Part.Lattice : Part.Casement));
-            Wall(_front, -half, half, -.1f, First, _wall, _skin, holes, 1.8f);
+            Wall(_front, -half, half, -.1f, Deck, _wall, _skin, holes, 1.8f);
             Block(_front, holes[_plan.Detail % 2].X - .8f, holes[_plan.Detail % 2].X + .8f, -.8f, .08f, 0, .4f, stone, Skin.Stone);
         }
         GroundBack(true);
@@ -58,14 +61,13 @@ internal sealed partial class HouseKit
         int door = _plan.Detail % 2;
         // With a dressed front the body runs to the rear line. The skin stands on it there.
         var side = sides ? back : back.Shift(0, 0, Skinned);
-        Wall(side, -half, half, -.1f, First - .06f, paint, skin, Columns(-half, half, 2, .4f, 1.1f, i => i == door ? new(.1f, 2.1f, Part.HouseDoor) : new(1.1f, 1.1f, Part.Casement)));
+        Wall(side, -half, half, -.1f, Deck, paint, skin, Columns(-half, half, 2, .4f, 1.1f, i => i == door ? new(.1f, 2.1f, Part.HouseDoor) : new(1.1f, 1.1f, Part.Casement)));
         foreach (int e in new[] { -1, 1 })
         {
-            if ((e < 0 ? LeftCover : RightCover) > First) continue;
-            if (!sides) continue;
+            if (!sides || Thick(e) == 0) continue;
             var flank = e < 0 ? Left(-half, -deep / 2) : Right(half, -deep / 2);
             bool corner = _plan.Flank != Flank.Raw || (e < 0 ? LeftOpen : RightOpen);
-            Wall(flank, -deep / 2, deep / 2, -.1f, First - .06f, _party, _partySkin, corner ? Columns(-deep / 2, deep / 2, 2, .3f, 1.1f, _ => new(1.05f, 1.2f, Part.Casement)) : []);
+            Wall(flank, Skinned - deep / 2, deep / 2 - Skinned, -.1f, Deck, _party, _partySkin, corner ? Columns(-deep / 2, deep / 2, 2, .3f, 1.1f, _ => new(1.05f, 1.2f, Part.Casement)) : []);
         }
     }
 
@@ -76,20 +78,22 @@ internal sealed partial class HouseKit
         var floor = new Color("8f897d");
         var post = _plan.Style is Facade.Curtain ? new Color("6f7274") : _plan.Style == Facade.Frame ? Cement : Chance(3) ? _trim : _wall;
         var postSkin = _plan.Style == Facade.Frame ? Skin.Concrete : _plan.Style == Facade.Curtain ? Skin.Ceramic : _skin;
-        // The finished flanks take the outer skin's thickness, right up to the front.
-        float left = half - (LeftCover > First ? 0 : Skinned), right = half - (RightCover > First ? 0 : Skinned);
-        Body(-left, right, -.1f, First, -Room, -_depth + Skinned, 0, false, false, new Color("a79a84"), Skin.Room);
-        // Side walls, the header over the shops and the raised floor with its step.
+        float left = half - Thick(-1), right = half - Thick(1);
+        Body(-left, right, -.1f, Deck, -Room, -_depth + Skinned, 0, false, false, new Color("a79a84"), Skin.Room);
+        // Posts and side walls, the header over the shops and the raised floor with its step.
         foreach (int e in new[] { -1, 1 })
         {
-            Block(_front, e < 0 ? -left : half - .3f, e < 0 ? .3f - half : right, -.6f, First, -Room, 0, post, postSkin, HouseParts.Always);
-            if ((e < 0 ? LeftCover : RightCover) > First) continue;
+            bool open = Thick(e) > 0;
+            Block(_front, e < 0 ? -half : half - .3f, e < 0 ? .3f - half : half, -.6f, Head, open ? -Skinned : -Room, 0, post, postSkin, HouseParts.Always);
+            if (!open) continue;
+            Block(_front, e < 0 ? -left : half - .3f, e < 0 ? .3f - half : right, -.6f, Head, -Room, -Skinned, post, postSkin, HouseParts.Always);
             var flank = e < 0 ? Left(-half, -_depth / 2) : Right(half, -_depth / 2);
-            Wall(flank, -_depth / 2, _depth / 2, -.1f, First - .06f, _party, _partySkin,
+            Wall(flank, Skinned - _depth / 2, _depth / 2 - Skinned, -.1f, Deck, _party, _partySkin,
                 (e < 0 ? LeftOpen : RightOpen) ? Columns(-_depth / 2 + .6f, _depth / 2 - .6f, 2, .3f, 1.1f, _ => new(1.05f, 1.2f, Part.Grille)) : []);
         }
-        Block(_front, -half, half, Head, First, -Room, 0, post, postSkin, HouseParts.Always, .75f);
-        Block(_front, -half, half, -.9f, .14f, -Room, .05f, floor, Skin.Floor, shade: .85f);
+        Block(_front, -half, half, Head, Deck, -Skinned, 0, post, postSkin, HouseParts.Always, .75f);
+        Block(_front, -left, right, Head, Deck, -Room, -Skinned, post, postSkin, HouseParts.Always, .75f);
+        Block(_front, Tuck - half, half - Tuck, -.9f, .14f, -Room - Tuck, .05f, floor, Skin.Floor, shade: .85f);
         Block(_front, -half, half, -.9f, .02f, .05f, .34f, new("7f786c"), Skin.Stone);
         GroundBackOnly();
 
@@ -99,7 +103,7 @@ internal sealed partial class HouseKit
         if (stair)
         {
             float x = stairLeft ? a + .5f : b - .5f;
-            if (Chance(3)) Put(Part.HouseDoor, _front, x, .14f + 1.2f, -.06f, 1, 2.4f, 1, _wall, new("4d5a60"));
+            if (Chance(3)) Put(Part.HouseDoor, _front, x, .14f + 1.2f, -.1f, 1, 2.4f, 1, _wall, new("4d5a60"));
             else Put(Part.Stair, _front, x, .14f + (Head - .14f) / 2, -.12f, 1, Head - .14f, 1, _wall, _frame);
             Put(Part.Meters, _front, stairLeft ? -half + .5f : half - .5f, 2.66f, 0, .8f, .8f, .8f, Iron, Iron, HouseParts.Near);
             if (stairLeft) a += 1; else b -= 1;
@@ -124,7 +128,7 @@ internal sealed partial class HouseKit
     {
         float half = _width / 2;
         var paint = _plan.Flank == Flank.Raw ? Raw : _wall;
-        Wall(Back(0, -_depth), -half, half, -.1f, First - .06f, paint, _plan.Flank == Flank.Raw ? Skin.Brick : _skin,
+        Wall(Back(0, -_depth), -half, half, -.1f, Deck, paint, _plan.Flank == Flank.Raw ? Skin.Brick : _skin,
             Columns(-half, half, 2, .4f, 1.1f, i => i == _plan.Detail % 2 ? new(.1f, 2.1f, Part.HouseDoor) : new(1.1f, 1.1f, Part.Casement)));
     }
 
@@ -267,7 +271,7 @@ internal sealed partial class HouseKit
             Block(side, -deep / 2, deep / 2, -.8f, high - .15f, -.18f, 0, paint, skin, HouseParts.Always);
             Solid(e < 0 ? x : x - .18f, e < 0 ? x + .18f : x, -.5f, high, Garden, -_depth);
         }
-        if (Garden > 0) Block(line, left, right, -.9f, .01f, -deep + .02f, -.24f, new("8f8a72"), Skin.Floor);
+        if (Garden > 0) Block(line, left, right, -.9f, .03f, -deep + .02f, -.24f, new("8f8a72"), Skin.Floor);
         float back = Garden > 0 ? .7f : .4f - _depth;
         for (int i = 0; i < 5; i++)
             Put(Part.Bush, _front, R(left + .6f, right - .6f), .1f, R(back, Garden - .7f), R(.8f, 1.5f), R(1, 1.9f), R(.8f, 1.4f), Clay, Clay);

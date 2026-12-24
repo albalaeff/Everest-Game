@@ -218,6 +218,18 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         (Close, Far) = (true, true);
     }
 
+    /// <summary>The triangles of the near model as they are drawn, anticlockwise from the lit side.</summary>
+    internal List<(Vector3[] Corners, Vector3[] Metres)> Outline()
+    {
+        var faces = new List<(Vector3[], Vector3[])>();
+        for (int i = 0; i < _index.Count; i += 3)
+        {
+            int[] at = [_index[i], _index[i + 2], _index[i + 1]];
+            faces.Add(([.. at.Select(v => _anchors[v])], [.. at.Select(v => new Vector3(_offsets[3 * v], _offsets[3 * v + 1], _offsets[3 * v + 2]))]));
+        }
+        return faces;
+    }
+
     internal ArrayMesh Commit(bool afar = false)
     {
         // Keep only the vertices this model uses.
