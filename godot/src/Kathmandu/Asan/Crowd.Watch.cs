@@ -54,6 +54,14 @@ internal sealed partial class Crowd
             }
             (t.Seen, t.Yaw, t.Speed, t.Clip, t.High) = (walks, s.Yaw, s.Speed, s.Clip, high);
         }
+        foreach (var s in _souls)
+        {
+            if (s.Away || s.Ride is not null) continue;
+            float gap = s.At.Y - _grade.Height(s.At);
+            if (s.Keeper && gap is > .12f and < .19f) gap = 0; // The shops' own platform
+            Tally("hovering over 3 cm", Abs(gap) > .03f, dt);
+            _tally["highest"] = Max(_tally.GetValueOrDefault("highest"), Abs(gap));
+        }
         var afoot = _souls.Where(s => !s.Away && s.Ride is null).ToArray();
         for (int i = 0; i < afoot.Length; i++)
             for (int j = 0; j < i; j++)
@@ -77,6 +85,85 @@ internal sealed partial class Crowd
                 Tally(s.Keeper ? "run over, seller" : s.There ? "run over, at a stall" : s.Stuck > .5f ? "run over, stuck" : "run over, walking", true, dt);
             }
         }
+    }
+
+    internal bool Ready => _walking is { IsCompletedSuccessfully: true } && _riding is { IsCompletedSuccessfully: true };
+
+    /// <summary>For pictures: the nth person whose work this is begins it now.</summary>
+    internal (Vector3 At, float Yaw)? Stage(Clip clip, int nth)
+    {
+        var own = clip switch { Clip.Weigh or Clip.Pack => Clip.Tend, Clip.WeighLow => Clip.TendLow, _ => clip };
+        var s = _souls.Where(s => s.Keeper && s.Own == own).Skip(nth).FirstOrDefault();
+        if (s is null)
+        {
+            var does = clip switch { Clip.Look => Clip.Choose, Clip.LookLow => Clip.ChooseLow, Clip.Photo => Clip.Pray, _ => clip };
+            int k = Enumerable.Range(0, _spots.Count).Where(i => !_spots[i].Keeper && _spots[i].Does == does).Skip(nth).FirstOrDefault(-1);
+            if (k < 0) return null;
+            foreach (var o in _souls) if (!o.Keeper && o.Goal == k) (o.Goal, o.There, o.Set, o.Away, o.Gone) = (-1, false, false, true, 1e9f);
+            s = _souls.Where(o => !o.Keeper && o.Ride is null && !o.Set && o.Clip is Clip.Stand or Clip.Walk or Clip.WalkBag && !o.Keeper && o.Ride is null
+                && (clip == Clip.Photo ? (o.Look.Role & Role.Visitor) != 0 : (o.Look.Role & (Role.Visitor | Role.Pupil | Role.Porter)) == 0)).Skip(nth * 7).First();
+            if (s.Goal >= 0 && s.Goal < _gates) _taken[s.Goal] = false;
+            _taken[k] = true;
+            s.Bagged = clip is Clip.Choose or Clip.ChooseLow;
+            (s.Goal, s.There, s.Set, s.Away, s.At, s.Yaw, s.Swing, s.Stay, s.Laden) = (k, true, true, false, _spots[k].At, _spots[k].Yaw, 0, 0, false);
+        }
+        Release(s);
+        if (_spots[s.Goal].Kit is { } kit)
+            for (int i = 0; i < kit.Wares.Length; i++) (kit.Wares[i].Gone, kit.Wares[i].Held, kit.Wares[i].At) = (clip is Clip.Tend or Clip.TendLow && i < 2 || clip == Clip.Offer || clip == Clip.Steam && i > 0, false, kit.Wares[i].Home);
+        Play(s, clip, true);
+        return (s.At, s.Yaw);
+    }
+
+    /// <summary>Where the nth woman on her way somewhere is now.</summary>
+    internal (Vector3 At, float Yaw)? Passer(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Look.Rig.Woman).Skip(nth)
+        .Select(s => ((Vector3, float)?)(s.At, s.Yaw)).FirstOrDefault();
+
+    internal string Measure()
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var rig in _looks.Select(l => l.Rig).Distinct())
+        {
+            float Low(Transform3D[] pose)
+            {
+                float low = 9;
+                for (int i = 0; i < rig.Body.Points.Length; i++)
+                {
+                    float y = 0;
+                    for (int k = 0; k < 4; k++)
+                        if (rig.Body.Weights[i * 4 + k] is > 0 and var w) y += w * (pose[rig.Body.Bones[i * 4 + k]] * rig.Bind[rig.Body.Bones[i * 4 + k]].AffineInverse() * rig.Body.Points[i]).Y;
+                    low = Min(low, y);
+                }
+                return low;
+            }
+            text.Append(FormattableString.Invariant($"\n{rig.Id} bind {rig.Body.Points.Min(p => p.Y):F3} stand {Low(rig.Stand):F3} walk {rig.Walk.Min(Low):F3}..{rig.Walk.Max(Low):F3} crown {rig.Stand[rig.Crown].Origin.Y:F2} bones {rig.Count}"));
+        }
+        foreach (var g in _spots.GroupBy(s => (s.Does, s.Keeper))) text.Append(FormattableString.Invariant($"\n{g.Key} {g.Count()} floor {g.Min(s => s.At.Y - _grade.Height(s.At)):F3}..{g.Max(s => s.At.Y - _grade.Height(s.At)):F3}"));
+        // How far each hand stays from what its gestures touch, for every build of figure.
+        foreach (var moves in _looks.Select(l => l.Moves).Distinct())
+            foreach (var clip in Enum.GetValues<Clip>())
+                if (new Acting(_looks.First(l => l.Moves == moves).Rig).Miss(clip, moves) is { By: > .004f } miss) text.Append(FormattableString.Invariant($"\n{clip} misses by {miss.By * 100:F1} cm at {miss.When:F1} s"));
+        return text.ToString();
+    }
+
+    internal int Kinds => _looks.Length;
+
+    /// <summary>For pictures: one figure of a look by itself, standing at ease, and the file name of its rig's material.</summary>
+    internal (Node3D Body, string Rig, float Tall) Portrait(int look, int level, float seed)
+    {
+        var l = _looks[look];
+        var dye = Shade(l.Dyes[0]);
+        var (from, count) = l.Rows[Clip.Wait];
+        float row = from + count / 20;
+        if ((l.Role & Role.Visitor) != 0) seed += 2;
+        return (new MultiMeshInstance3D
+        {
+            Multimesh = new()
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = l.Meshes[level], InstanceCount = 1,
+                Buffer = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, dye.R, dye.G, dye.B, 0, row, row, 0, seed]
+            },
+            MaterialOverride = l.Material
+        }, l.Rig.Id, l.Rig.Stand[l.Rig.Crown].Origin.Y * (l.Size < 1 ? 1.02f : 1));
     }
 
     internal string Report()

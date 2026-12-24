@@ -13,7 +13,7 @@ internal enum Part { Body, Head, Hair, Cloth, Gear, Dyed }
 internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen }
 
 /// <summary>Things that show only while the wearer uses them.</summary>
-internal enum Prop { Always, Tea, Bag, Phone, Scales, Cloth, Beads, Kettle, Ladle, Offering, Doko, Sack }
+internal enum Prop { Always, Tea, Doko, Sack }
 
 /// <summary>Cuts clothes and carried things for one figure, in its modelling pose, from its own body:
 /// shells over the body's triangles, skirts lofted round the legs, gear built where a pose holds it.</summary>
@@ -31,6 +31,7 @@ internal sealed class Wardrobe
         internal int Dye;
         internal int B0, B1, B2, B3;
         internal float W0, W1, W2, W3;
+        internal float Blink;
         /// <summary>Lies on an arm below the middle of its sleeve.</summary>
         internal bool Arm;
     }
@@ -66,6 +67,8 @@ internal sealed class Wardrobe
         {
             _along[i] = Sleeve(i);
             _v[i] = _v[i] with { Arm = _along[i] >= .5f };
+            // The shader is told which skin is a hand: a pale one would pass for a sleeve and be dyed.
+            if (i < _body && _along[i] > 2.1f) _v[i] = _v[i] with { Weave = Weave.Buti };
         }
     }
 
@@ -75,7 +78,7 @@ internal sealed class Wardrobe
         for (int i = 0; i < skin.Points.Length; i++)
             _v.Add(new Vertex
             {
-                At = skin.Points[i], Normal = skin.Normals[i], Uv = skin.Uv[i], Part = part, Tint = Colors.White,
+                At = skin.Points[i], Normal = skin.Normals[i], Uv = skin.Uv[i], Part = part, Tint = Colors.White, Blink = skin.Blink[i],
                 B0 = skin.Bones[i * 4], B1 = skin.Bones[i * 4 + 1], B2 = skin.Bones[i * 4 + 2], B3 = skin.Bones[i * 4 + 3],
                 W0 = skin.Weights[i * 4], W1 = skin.Weights[i * 4 + 1], W2 = skin.Weights[i * 4 + 2], W3 = skin.Weights[i * 4 + 3]
             });
@@ -128,15 +131,24 @@ internal sealed class Wardrobe
     }
 
     /// <summary>A garment over the trunk and arms: the body's own triangles, smoothed and let out.</summary>
-    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3)
+    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3, bool under = false)
     {
+        // The neckline is a ring round the neck, lying on both shoulders.
+        var neck = _r.Bind[_r.Neck].Origin;
+        var ring = neck + new Vector3(0, .035f, .02f);
+        float wide = .088f + neck.Y - high;
         // Metres inside the garment's edge. The shader trims the cloth where this passes zero.
         var inside = new float[_body];
         for (int i = 0; i < _body; i++)
         {
             float d = _v[i].At.Y - low;
-            d = Min(d, _along[i] >= 0 ? (sleeve - _along[i]) * .27f : high - _v[i].At.Y);
+            var off = (_v[i].At - ring) / new Vector3(1.1f, .85f, 1);
+            d = Min(d, off.Length() - wide);
+            if (_along[i] >= 0) d = Min(d, (sleeve - _along[i]) * .27f);
             inside[i] = d;
+            // What shows of the modelled jacket at the collar goes with the cloth.
+            if (!under || d > .04f || _v[i].At.Y < high - .16f || _along[i] > .7f || _v[i].Part != Part.Body) continue;
+            _v[i] = _v[i] with { Part = Part.Dyed, Dye = _dye, Tint = _tint with { A = 1 }, Weave = _weave };
         }
         // Weld seams so the shell stays shut where the texture is cut.
         var weld = new Dictionary<(int, int, int), int>();
@@ -271,12 +283,14 @@ internal sealed class Wardrobe
     private Vertex Legs(Vertex v)
     {
         float leg = Mathf.SmoothStep(_crotch + .1f, _crotch - .24f, v.At.Y), calf = Mathf.SmoothStep(_knee + .1f, _knee - .14f, v.At.Y) * .9f;
-        float left = Mathf.SmoothStep(-.1f, .1f, v.At.X), hips = 1 - leg;
+        // The lower the cloth, the more both legs share it: it spans the stride instead of tearing between the calves.
+        float share = Mathf.Lerp(.1f, .19f, calf);
+        float left = Mathf.SmoothStep(-share, share, v.At.X), hips = 1 - leg;
         float t = leg * (1 - calf), c = leg * calf;
         (v.B0, v.W0) = left >= .5f ? (_r.Legs[0].Upper, t * left) : (_r.Legs[1].Upper, t * (1 - left));
         (v.B1, v.W1) = left >= .5f ? (_r.Legs[1].Upper, t * (1 - left)) : (_r.Legs[0].Upper, t * left);
-        (v.B2, v.W2) = (left >= .5f ? _r.Legs[0].Lower : _r.Legs[1].Lower, c);
-        (v.B3, v.W3) = (_r.Pelvis, hips);
+        (v.B2, v.W2) = (_r.Legs[left >= .5f ? 0 : 1].Lower, c * (hips > 0 ? 1 : Max(left, 1 - left)));
+        (v.B3, v.W3) = hips > 0 ? (_r.Pelvis, hips) : (_r.Legs[left >= .5f ? 1 : 0].Lower, c * Min(left, 1 - left));
         return v;
     }
 
@@ -311,7 +325,7 @@ internal sealed class Wardrobe
     }
 
     // The outermost dressed point ahead of (or behind) the trunk at x, y.
-    private float Face(float x, float y, int way, bool head = false)
+    private float Face(float x, float y, int way, bool head = false, float within = .045f)
     {
         float best = -9;
         for (int i = 0; i < _worn; i++)
@@ -319,7 +333,7 @@ internal sealed class Wardrobe
             var v = _v[i];
             if ((v.Part == Part.Head) != head || v.Part == Part.Hair || v.Prop != Prop.Always || v.Arm) continue;
             float dx = v.At.X - x, dy = v.At.Y - y;
-            if (dx * dx + dy * dy < .045f * .045f) best = Max(best, v.At.Z * way);
+            if (dx * dx + dy * dy < within * within) best = Max(best, v.At.Z * way);
         }
         return best < -8 ? .08f : best;
     }
@@ -411,7 +425,7 @@ internal sealed class Wardrobe
     internal void Apron(float top, float hem) => Weave2((u, v) =>
     {
         float y = Mathf.Lerp(top, hem, v), wide = y > _waist ? .13f : .2f, x = (u * 2 - 1) * wide;
-        var p = new Vector3(x, y, Max(Face(x, y, 1), y < _crotch ? Face(x, _crotch, 1) : -9) + .014f - .05f * Pow(Abs(u * 2 - 1), 3) * (y < _waist ? 1 : .3f));
+        var p = new Vector3(x, y, Max(Face(x, y, 1, within: .06f), y < _crotch ? Face(x, _crotch, 1, within: .06f) : -9) + .02f - .05f * Pow(Abs(u * 2 - 1), 3) * (y < _waist ? 1 : .3f));
         var skin = y < _crotch + .08f ? Legs(new Vertex()) : Trunk(p);
         skin.At = p;
         return y < _crotch + .08f ? Legs(skin) : skin;
@@ -475,7 +489,7 @@ internal sealed class Wardrobe
         {
             // u runs from one side of the face round the back to the other, v from the crown down.
             float a = Mathf.Lerp(-2.15f, 2.15f, u) + PI;
-            float down = v * v * .1f + v * .9f, y = Mathf.Lerp(brow + .1f, shoulder.Y - .1f, down);
+            float down = v * v * .1f + v * .9f, y = Mathf.Lerp(brow + .1f, shoulder.Y - .13f + .18f * Sin(a) * Sin(a), down);
             float r;
             if (y > c.Y - .08f)
             {
@@ -496,6 +510,15 @@ internal sealed class Wardrobe
                 float clear = (Face(p.X, y, way) + .02f) * Mathf.SmoothStep(0, .35f, Abs(Cos(a)));
                 p.Z = way * Max(way * p.Z, Mathf.Lerp(way * p.Z, clear, chest));
             }
+            // It ends on top of the shoulders and hangs down before and behind them.
+            if (y < shoulder.Y + .05f)
+                for (int i = 0; i < _worn; i++)
+                {
+                    var under = _v[i];
+                    if (under.Part is Part.Head or Part.Hair || under.Prop != Prop.Always || under.At.Y > shoulder.Y + .07f) continue;
+                    float dx = under.At.X - p.X, dz = under.At.Z - p.Z;
+                    if (dx * dx + dz * dz < .0016f) p.Y = Max(p.Y, under.At.Y + .016f);
+                }
             return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - chest, B1 = _r.Spine2, W1 = chest };
         }, 22, 12, new(.9f, .6f), c + Vector3.Down * .05f);
         for (int i = _head; i < _hide.Length; i++) _hide[i] = true;
@@ -504,7 +527,7 @@ internal sealed class Wardrobe
     internal void Tika()
     {
         _worn = _v.Count;
-        float y = Brow - .035f, z = Face(0, y, 1, true) + .0015f;
+        float y = _r.Brows.Y + .011f, z = Face(0, y, 1, true, .012f) + .0008f;
         Ball(new(0, y, z), new(.0055f, .0075f, .0025f), _ => _r.Crown, 6, 4);
     }
 
@@ -648,114 +671,12 @@ internal sealed class Wardrobe
 
     private static readonly Color Brass = new("c79a45"), Iron = new("3b3a38");
 
-    /// <summary>Everything the hands of this figure may hold, each drawn only when its act calls for it.</summary>
-    internal void Hands(Func<Clip, float, Transform3D[]> at, bool keeper, Color cloth)
+    /// <summary>The glass of tea that sitters nurse, in the right hand.</summary>
+    internal void Glass(Transform3D[] g)
     {
-        Vector3 Palm(Transform3D[] g, int side, float along = .085f, float off = .035f) => g[_r.Arms[side].End] * new Vector3(along, off, 0);
-        int left = _r.Arms[0].End, right = _r.Arms[1].End;
-        {
-            var g = at(Clip.Sip, .37f);
-            Use(0, Weave.Glass, new("a4642c"), Prop.Tea);
-            Held(g, () => Lathe(new(Basis.Identity, Palm(g, 1) + Vector3.Down * .045f), right, 10, (0, 0), (.022f, 0), (.03f, .085f), (.027f, .085f), (.025f, .066f), (0, .066f)));
-        }
-        if (keeper)
-        {
-            var g = at(Clip.Weigh, .6f);
-            Held(g, () =>
-            {
-                var grip = Palm(g, 1);
-                Use(0, Weave.Steel, Iron, Prop.Scales);
-                Rod(grip + new Vector3(-.24f, -.05f, .02f), grip + new Vector3(.24f, -.05f, .02f), .007f, right);
-                Rod(grip + Vector3.Up * .03f, grip + new Vector3(0, -.05f, .02f), .005f, right);
-                foreach (int s in new[] { -1, 1 })
-                {
-                    var hook = grip + new Vector3(s * .23f, -.05f, .02f);
-                    Use(0, Weave.Steel, Iron, Prop.Scales);
-                    for (int i = 0; i < 3; i++) Rod(hook, hook + new Vector3(Sin(i * Tau / 3) * .1f, -.27f, Cos(i * Tau / 3) * .1f), .0018f, right, 3);
-                    Use(0, Weave.Brass, Brass, Prop.Scales);
-                    Lathe(new(Basis.Identity, hook + Vector3.Down * .3f), right, 14, (0, 0), (.06f, .003f), (.115f, .032f), (.111f, .034f), (0, .008f));
-                    Use(0, Weave.Leaf, s < 0 ? new("c2341f") : new("33312e"), Prop.Scales);
-                    if (s < 0) for (int i = 0; i < 5; i++) Ball(hook + new Vector3(Sin(i * 1.3f) * .045f, -.265f + .01f * (i % 2), Cos(i * 1.3f) * .045f), new(.03f, .027f, .03f), _ => right, 7, 5);
-                    else Lathe(new(Basis.Identity, hook + Vector3.Down * .29f), right, 8, (0, 0), (.032f, 0), (.03f, .045f), (0, .045f));
-                }
-            });
-            g = at(Clip.Pour, .42f);
-            Held(g, () =>
-            {
-                var grip = Palm(g, 1);
-                Use(0, Weave.Steel, new("8f8d86"), Prop.Kettle);
-                Lathe(new(Basis.FromEuler(new(0, 0, -.35f)), grip + new Vector3(.02f, -.2f, .03f)), right, 14, (0, 0), (.075f, 0), (.095f, .05f), (.08f, .1f), (.045f, .13f), (.012f, .145f), (0, .15f));
-                Rod(grip + new Vector3(.08f, -.17f, .04f), grip + new Vector3(.18f, -.1f, .05f), .012f, right);
-                for (int s = -1; s <= 1; s += 2) Rod(grip + new Vector3(s * .05f, 0, .01f), grip + new Vector3(s * .08f, -.12f, .03f), .005f, right, 4);
-                Rod(grip + new Vector3(-.055f, 0, .01f), grip + new Vector3(.055f, 0, .01f), .009f, right);
-                Use(0, Weave.Glass, new("a4642c"), Prop.Kettle);
-                Lathe(new(Basis.Identity, Palm(g, 0) + Vector3.Down * .045f), left, 10, (0, 0), (.022f, 0), (.03f, .085f), (.027f, .085f), (.025f, .06f), (0, .06f));
-            });
-            g = at(Clip.Fry, .5f);
-            Held(g, () =>
-            {
-                var grip = Palm(g, 1);
-                Use(0, Weave.Steel, new("9b9890"), Prop.Ladle);
-                var tip = grip + new Vector3(.06f, -.16f, .24f);
-                Rod(grip - (tip - grip) * .25f, tip, .005f, right);
-                Lathe(new(Basis.FromEuler(new(.5f, 0, 0)), tip), right, 12, (0, 0), (.055f, .004f), (.055f, .008f), (0, .004f));
-            });
-            g = at(Clip.Show, .45f);
-            Use(0, Weave.Zari, cloth, Prop.Cloth);
-            Held(g, () =>
-            {
-                Vector3 a = Palm(g, 0), b = Palm(g, 1);
-                Weave2((u, v) => new Vertex
-                {
-                    At = a.Lerp(b, u) + new Vector3(0, -.05f * Sin(u * PI) - v * .62f, .02f + .02f * Sin(u * 17 + v * 2) * v),
-                    B0 = left, W0 = 1 - u, B1 = right, W1 = u
-                }, 14, 6, new(.8f, .62f), a.Lerp(b, .5f) + Vector3.Forward);
-            });
-            g = at(Clip.Thread, .25f);
-            Held(g, () =>
-            {
-                Vector3 a = Palm(g, 0), b = Palm(g, 1);
-                for (int i = 0; i < 13; i++)
-                {
-                    float t = i / 12f;
-                    Use(0, Weave.Glass, cloth, Prop.Beads);
-                    var p = a.Lerp(b, t) + Vector3.Down * .05f * Sin(t * PI);
-                    int from = _v.Count;
-                    Ball(p, new(.008f, .007f, .008f), _ => left, 6, 4);
-                    for (int k = from; k < _v.Count; k++) { var v = _v[k]; (v.W0, v.B1, v.W1) = (1 - t, right, t); _v[k] = v; }
-                }
-            });
-        }
-        else
-        {
-            var g = at(Clip.WalkBag, .1f);
-            Held(g, () =>
-            {
-                var grip = Palm(g, 1, .08f);
-                Use(1, Weave.Stripe, null, Prop.Bag);
-                Lathe(new(Basis.Identity.Scaled(new(.5f, 1, 1)), grip + Vector3.Down * .42f), right, 12, (0, 0), (.13f, 0), (.16f, .1f), (.15f, .24f), (.09f, .33f), (.02f, .42f));
-                Use(0, Weave.Leaf, new("4f7a2a"), Prop.Bag);
-                for (int i = 0; i < 4; i++) Ball(grip + new Vector3(.01f * i, -.1f + .015f * i, -.07f + i * .045f), new(.035f, .06f, .035f), _ => right, 7, 5);
-            });
-            g = at(Clip.Photo, .1f);
-            Held(g, () =>
-            {
-                var c = Palm(g, 0).Lerp(Palm(g, 1), .5f);
-                Use(0, Weave.Screen, new("16181c"), Prop.Phone);
-                Ball(c + Vector3.Up * .02f, new(.082f, .041f, .007f), _ => right, 8, 6);
-            });
-            g = at(Clip.Offer, .24f);
-            Held(g, () =>
-            {
-                var c = Palm(g, 0);
-                Use(0, Weave.Brass, Brass, Prop.Offering);
-                Lathe(new(Basis.Identity, c + new Vector3(-.03f, .005f, .02f)), left, 14, (0, 0), (.08f, .004f), (.1f, .022f), (.096f, .024f), (0, .008f));
-                Use(0, Weave.Leaf, new("e88a12"), Prop.Offering);
-                for (int i = 0; i < 6; i++) Ball(c + new Vector3(-.03f + Sin(i * 2.4f) * .045f, .03f, .02f + Cos(i * 2.4f) * .045f), new(.02f, .014f, .02f), _ => left, 7, 4);
-                Use(0, Weave.Leaf, new("b3161c"), Prop.Offering);
-                Ball(c + new Vector3(-.03f, .035f, .02f), new(.022f, .02f, .022f), _ => left, 7, 4);
-            });
-        }
+        int right = _r.Arms[1].End;
+        Use(0, Weave.Glass, new("a4642c"), Prop.Tea);
+        Held(g, () => Lathe(new(Basis.Identity, g[right] * new Vector3(.085f, .035f, 0) + Vector3.Down * .045f), right, 16, (0, 0), (.022f, 0), (.03f, .085f), (.027f, .085f), (.025f, .066f), (0, .066f)));
     }
 
     /// <summary>Three levels of detail of the finished figure as one surface each.</summary>
@@ -765,15 +686,16 @@ internal sealed class Wardrobe
         var map = new int[_v.Count];
         Array.Fill(map, -1);
         var order = new List<int>();
-        var index = new List<int>();
+        List<int> index = [], face = [];
         for (int t = 0; t < _i.Count; t += 3)
         {
             int a = _i[t], b = _i[t + 1], c = _i[t + 2];
             if (a == b || b == c || a < _hide.Length && b < _hide.Length && c < _hide.Length && _hide[a] && _hide[b] && _hide[c]) continue;
+            var into = _v[a].Part is Part.Head or Part.Hair ? face : index;
             foreach (int i in stackalloc[] { a, b, c })
             {
                 if (map[i] < 0) { map[i] = order.Count; order.Add(i); }
-                index.Add(map[i]);
+                into.Add(map[i]);
             }
         }
         int n = order.Count;
@@ -786,11 +708,31 @@ internal sealed class Wardrobe
         {
             var v = _v[order[k]];
             (at[k], normal[k], uv[k]) = (v.At, v.Normal, v.Uv);
-            kind[k] = new((int)v.Part + 8 * (int)v.Weave, (int)v.Prop + 16 * v.Dye);
-            (bones[k * 4], bones[k * 4 + 1], bones[k * 4 + 2], bones[k * 4 + 3]) = ((byte)v.B0, (byte)v.B1, (byte)v.B2, (byte)v.B3);
-            float sum = Max(1e-5f, v.W0 + v.W1 + v.W2 + v.W3);
-            (weights[k * 4], weights[k * 4 + 1], weights[k * 4 + 2], weights[k * 4 + 3]) = (B(v.W0 / sum), B(v.W1 / sum), B(v.W2 / sum), B(v.W3 / sum));
+            // What is left over a whole number is how far an eyelid falls, in twentieths of a metre.
+            kind[k] = new((int)v.Part + 8 * (int)v.Weave, (int)v.Prop + 16 * v.Dye + Math.Clamp(v.Blink * 20, 0, .45f));
+            Join(v, bones.AsSpan(k * 4, 4), weights.AsSpan(k * 4, 4));
             (tint[k * 4], tint[k * 4 + 1], tint[k * 4 + 2], tint[k * 4 + 3]) = (B(v.Tint.R), B(v.Tint.G), B(v.Tint.B), B(v.Tint.A));
+        }
+        // Bytes that add up to one exactly: a hundredth missing would pull a cheek a centimetre towards the feet.
+        static void Join(in Vertex v, Span<byte> bones, Span<byte> weights)
+        {
+            Span<(int Bone, float Weight)> all = [(v.B0, v.W0), (v.B1, v.W1), (v.B2, v.W2), (v.B3, v.W3)];
+            float sum = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                sum += all[i].Weight;
+                for (int k = 0; k < i; k++)
+                    if (all[k].Bone == all[i].Bone) { all[k].Weight += all[i].Weight; all[i].Weight = 0; }
+            }
+            all.Sort((a, b) => b.Weight.CompareTo(a.Weight));
+            int left = 255;
+            for (int i = 1; i < 4; i++)
+            {
+                bones[i] = (byte)all[i].Bone;
+                weights[i] = B(all[i].Weight / Max(1e-5f, sum));
+                left -= weights[i];
+            }
+            (bones[0], weights[0]) = ((byte)all[0].Bone, (byte)left);
         }
         static byte B(float x) => (byte)Math.Clamp((int)(x * 255 + .5f), 0, 255);
         using var arrays = new Godot.Collections.Array();
@@ -805,6 +747,9 @@ internal sealed class Wardrobe
         arrays[(int)Godot.Mesh.ArrayType.Index] = index.ToArray();
         var mesh = new ImporterMesh();
         mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        using var head = arrays.Duplicate();
+        head[(int)Godot.Mesh.ArrayType.Index] = face.ToArray();
+        mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, head);
         mesh.GenerateLods(60, 25, []);
         return mesh;
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -28,12 +29,12 @@ internal sealed partial class Crowd
 
     private void Wheels()
     {
-        foreach (var (kind, top) in new[] { ("Moto", 2.5f), ("Bicycle", 1.9f), ("Cart", .85f), ("Scooter", 2.3f), ("Bicycle", 1.7f), ("Cart", .75f), ("Moto", 2.2f), ("Rickshaw", 1.3f), ("Cart", .8f) })
+        foreach (var (kind, top) in new[] { ("Moto", 2.4f), ("Bicycle", 1.8f), ("Cart", .85f), ("Rickshaw", 1.3f), ("Cart", .75f) })
         {
             var ride = new Ride { Kind = kind, Top = top, Body = new Node3D { Name = "Asan" + kind + _rides.Count } };
             _root.AddChild(ride.Body);
             (ride.Long, ride.Wide) = kind switch { "Rickshaw" => (1.4f, .72f), "Cart" => (1.25f, .55f), "Bicycle" => (.9f, .32f), _ => (1, .4f) };
-            if (kind == "Cart") Barrow(ride, _rides.Count);
+            if (kind == "Cart") Barrow(ride, _rides.Count, _tole.Surface);
             else
             {
                 var model = GD.Load<PackedScene>($"res://vehicles/{kind}.glb").Instantiate<Node3D>();
@@ -62,7 +63,7 @@ internal sealed partial class Crowd
     }
 
     // A four-wheeled fruit cart: planks on bicycle wheels, with the morning's fruit.
-    private static void Barrow(Ride ride, int seed)
+    private static void Barrow(Ride ride, int seed, Material surface)
     {
         var deck = new Model();
         Color wood = new("7a5533"), paint = seed % 2 == 0 ? new("2f6f86") : new("8c3a2b"), iron = new("34322f");
@@ -92,22 +93,29 @@ internal sealed partial class Crowd
                 ride.Wheels.Add((Model.Part(ride.Body, spokes.Done(), new(x * .46f, .34f, z * .52f)), .34f));
             }
         var random = new Random(seed);
-        var kinds = new[] { (new Color("e07a1a"), .043f), (new Color("b8242a"), .041f), (new Color("e3bd3a"), .05f), (new Color("7ea63a"), .046f) };
-        var fruit = new MultiMesh
+        Good[] kinds = [Good.Orange, Good.Apple, Good.Lemon, Good.Banana];
+        for (int half = 0; half < 2; half++)
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, InstanceCount = 230,
-            Mesh = new SphereMesh { Radius = 1, Height = 1.9f, RadialSegments = 10, Rings = 5, Material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .5f } }
-        };
-        for (int i = 0; i < 230; i++)
-        {
-            int k = (seed + i % 2) % 4;
-            var (dye, r) = kinds[k];
-            float z = (i % 2 == 0 ? -.42f : .42f) + (random.NextSingle() - .5f) * .76f, x = (random.NextSingle() - .5f) * .86f;
-            float high = .85f + .2f * Max(0, 1 - Pow(Abs(x) / .47f, 2)) * Max(0, 1 - Pow(Abs(z - (i % 2 == 0 ? -.42f : .42f)) / .42f, 2));
-            fruit.SetInstanceTransform(i, new(Basis.FromEuler(new(random.NextSingle() * 6, random.NextSingle() * 6, 0)).Scaled(Vector3.One * r), new(x, high + random.NextSingle() * .02f, z)));
-            fruit.SetInstanceColor(i, dye.Lightened(random.NextSingle() * .14f).Darkened(random.NextSingle() * .12f));
+            var good = kinds[(seed + half) % 4];
+            var fruit = Wares.Mound(random, good, .43f, .4f, .2f).ToArray();
+            for (int level = 0; level < Wares.Levels; level++)
+            {
+                var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Wares.Mesh(good, level), InstanceCount = fruit.Length };
+                for (int i = 0; i < fruit.Length; i++)
+                {
+                    mesh.SetInstanceTransform(i, new(Basis.FromEuler(new(fruit[i].P.X * 9 % .8f, fruit[i].Around + i, fruit[i].P.Z * 9 % .8f)), fruit[i].P));
+                    mesh.SetInstanceColor(i, Colors.White.Darkened(i * .37f % .2f));
+                }
+                ride.Body.AddChild(new MultiMeshInstance3D
+                {
+                    Multimesh = mesh, MaterialOverride = surface, Position = new(0, .83f, half * .86f - .43f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    VisibilityRangeBegin = level == 0 ? 0 : Wares.Until[level - 1], VisibilityRangeEnd = level == Wares.Levels - 1 ? 60 : Wares.Until[level]
+                });
+            }
+            var under = new Model();
+            under.Box(0, .87f, half * .86f - .43f, .7f, .08f, .66f, new Color(good == Good.Orange ? "a85a12" : good == Good.Apple ? "7a1c16" : "9a8420"));
+            Model.Part(ride.Body, under.Done(), Vector3.Zero);
         }
-        ride.Body.AddChild(new MultiMeshInstance3D { Multimesh = fruit });
     }
 
     private void Roll(float dt, Vector3 car, float carSpeed, bool driving)
