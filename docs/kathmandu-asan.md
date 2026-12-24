@@ -29,9 +29,9 @@ Metres from the centre, x east and z south ([Plan.cs](../godot/src/Kathmandu/Asa
 
 The six lanes leave to the north, east, northeast, southeast, northwest and southwest. The southwest one is the market lane to Indra Chowk, and the east one leads to Ratna Park. Each is lined with Asan's own houses as far as you see from the square: Newar brick with carved windows, lime-washed fronts and concrete infill. The wall of the *VEGETABLE MARKET*, the parcel's doorway and the passage on the market lane stay clear.
 
-Six files make the place. `Craft` merges every hand-modelled piece into one mesh per 14 m cell in three levels of detail. `Houses`, `Goods`, `Wares` and `Stalls` are the kits, and `Tole` sets everything out. Two shops can't fill one street corner: the bay that would has its roller down, and a side wall stops where it would cross a neighbour's open shop (`Plot.Open`).
+Six files make the place, and `Pigeons` draws its birds. `Craft` merges every hand-modelled piece into one mesh per 14 m cell in three levels of detail. `Houses`, `Goods`, `Wares` and `Stalls` are the kits, and `Tole` sets everything out. Two shops can't fill one street corner: the bay that would has its roller down, and a side wall stops where it would cross a neighbour's open shop (`Plot.Open`).
 
-`Wares` models each good once in three shapes: an orange with its pores and the star of its stalk, a tomato with its calyx, a marigold of ruffled petals, a cauliflower in its leaves. Each has three levels of detail, and `Wares.Lay` draws every heap in the square as multimeshes, about 21,600 pieces. A heap is built in layers, so pieces lie in the hollows of those below, and the ones a hand will take are pieces of their own.  The signs and price cards are one picture, painted by [paint-asan-signs.mjs](../godot/tools/paint-asan-signs.mjs).
+`Wares` models each good once in three shapes: an orange with its pores and the star of its stalk, a tomato with its calyx, a marigold of ruffled petals, a cauliflower in its leaves. Each has three levels of detail, and `Wares.Lay` draws every heap in the square as multimeshes, about 21,600 pieces. A heap is built in layers, so pieces lie in the hollows of those below, and the ones a hand will take are pieces of their own. The signs and price cards are one picture, painted by [paint-asan-signs.mjs](../godot/tools/paint-asan-signs.mjs).
 
 ## The crowd
 
@@ -44,6 +44,18 @@ About 200 people at the busiest hour, on 298 marked spots.
 - **Where they go.** Everyone walks to a spot and does something there, then goes on to the next or leaves by a lane. A half-metre grid (`Ways`) knows the walls, stalls and narrow places.
 - **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too.
 - **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
+
+## The pigeons
+
+76 of them, in two flocks that feed where grain is thrown: by the fish stone and in front of the goddess's steps. The rules are in [Core/Kathmandu/Pigeons](../godot/src/Core/Kathmandu/Pigeons), which knows nothing of the engine, and [Pigeons.cs](../godot/src/Kathmandu/Asan/Pigeons.cs) draws them.
+
+- **The bird** (`Anatomy`, `PigeonMesh`, `PigeonPose`). Close by, every feather of the wing and tail is its own piece on its own bone: ten primaries, eleven secondaries, twelve tail feathers and their coverts. A shut wing is a shield of overlapping feathers. The shader paints blue bars, chequers, dark and red birds, some splashed with white, and the neck's green and purple change with the light. Three levels of detail swap at 7 and 22 m.
+- **On foot** (`Pigeon`). It steps from planted foot to planted foot, holds its head still in the world and then thrusts it forward. The bill goes to a real grain. In between it looks about, preens, courts and dozes.
+- **Off the ground.** Slow feet are walked away from and close ones send a bird over to a free spot. A run puts the flock up, nearest first. Now and then all of them go up for no reason, wheel over the roofs and come back. Wingbeat, body angle and tail follow the speed and the braking, after measurements of pigeons taking off and landing ([Berg and Biewener, 2010](https://doi.org/10.1242/jeb.038109)).
+- **The square they know** (`PigeonPlace`). When the city loads, a background task reads the drawn triangles: paving free to walk on, roof edges to sit on, and the open air between walls, awnings and wires. Move a stall and they go round it.
+- **Evening and rain** send most of them to the roofs.
+
+The step and the poses of all of them took about 0.5 ms a frame on a cloud processor. `PigeonTests` keeps them out of walls, their feet from sliding and the bill on the ground.
 
 ## The sounds
 
@@ -77,6 +89,7 @@ godot --path godot --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high 
 ```
 
 - A shot is `name:x,height,z:yaw,pitch[:field of view]` in the square's metres. Yaw 0 looks north, 90 west.
+- `name:@Climb:side,up,ahead:field of view[:seconds]` waits for a pigeon that has been climbing for so long and looks at it from there, in metres from the bird. Any word of `Doing` will do.
 - `EVEREST_KTM_PARADE` lines looks or clips up for a close look at clothes and hands.
 - `EVEREST_KTM_WATCH=60` counts what an eye would catch in a minute: headings that twitch, people held up, feet off the ground, bodies in bodies or in vehicles. It prints the counts and a map of the free ground. It runs with `--headless` too.
 - With the software renderer under `xvfb` the game does not exit by itself. Stop it once it prints `BAZAAR done`.

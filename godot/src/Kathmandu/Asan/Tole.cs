@@ -17,8 +17,6 @@ internal sealed partial class Tole
     internal ShaderMaterial Surface { get; }
     internal IReadOnlyList<(Vector3 At, float Size)> Steam => _steam;
     internal IReadOnlyList<Vector3> Smoke => _smoke;
-    /// <summary>Ledges where pigeons sit.</summary>
-    internal readonly List<Vector3> Perches = [];
 
     internal Tole(Node3D root, RoadGrade grade, StreetMesh street)
     {
@@ -38,11 +36,11 @@ internal sealed partial class Tole
         Dog(-11.5f, -3.5f, 2.2f);
         Dog(-8.8f, 3.1f, .4f);
         GD.Print($"Asan: {_c.Triangles} triangles, {Spots.Count} spots");
+        Pigeons(root);
         _c.Commit(root, Surface);
         GD.Print($"Asan's goods: {Wares.Lay(root, Surface, _pieces)} pieces laid out");
         Lamps(root);
         Air(root);
-        Pigeons(root);
     }
 
     private float Floor(Vector3 local) => _grade.Height(Ason + local);
@@ -198,7 +196,8 @@ internal sealed partial class Tole
         foreach (int s in new[] { -1, 1 }) Lion(s * .95f, floor + .02f, 2.72f);
         // The lamp table under its own black hood, thick with soot and oil.
         LampTable(0, 4.2f);
-        for (float x = -2.5f; x < 2.6f; x += .62f) Perches.Add(at + new Vector3(x, floor + 5.25f - .2f, 2.6f * (_c.Random.Next(2) * 2 - 1)));
+        // Nine draws that once placed pigeons: without them every stall after this would be laid out anew.
+        for (int i = 0; i < 9; i++) _c.Random.Next(2);
         Somebody(-.95f, 3.5f, PI, Clip.Pray, false);
         foreach (int s in new[] { -1, 1 })
             Worker(s * .33f, 4.85f, PI, Clip.Offer, false, () =>
