@@ -43,6 +43,26 @@ func fail(reason: String, point: Vector3):
         push_error("%s at %s" % [reason, point])
     failures += 1
 
+# Round the car, through the driver's door and shut behind: until the feet are done with the street, or back on it.
+func board(inside: bool):
+    key(KEY_E, true)
+    await physics_frame
+    key(KEY_E, false)
+    var hinge := car.get_node("DriverDoor") as Node3D
+    var moved := false
+    for i in 900:
+        await physics_frame
+        sound.sample_steps()
+        moved = moved or absf(hinge.rotation.y) > 0.4
+        if moved and hinge.rotation.y == 0 and (feet.collision_layer == 0) == inside:
+            break
+    if not moved:
+        fail("Driver's door did not open", car.position)
+    # The eyes settle after the door has shut.
+    for i in 45:
+        await physics_frame
+        sound.sample_steps()
+
 func floor_at(p: Vector3) -> float:
     p.y = 0
     var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 30, p + Vector3.DOWN * 30, 2))
@@ -448,10 +468,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
     if drift > 0.02 or absf(car.position.y - floor_at(car.position) - 0.67) > 0.015:
         fail("Parked car drift or ride height", car.position)
     sound.begin()
+    await board(true)
     var steps_before := sound.steps
-    key(KEY_E, true)
-    await physics_frame
-    key(KEY_E, false)
     if feet.collision_layer != 0:
         fail("Could not board on incline", feet.position)
         return
@@ -518,9 +536,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
         " speed=", speed, " brake distance=", (car.position - parked).dot(along) - run)
     if run < 9 or speed < 3 or change * direction < 0.03 or absf(change - rise) > 0.08 or car.linear_velocity.length() > 0.7:
         fail("Incomplete drive or brake on grade", car.position)
-    key(KEY_E, true)
-    await physics_frame
-    key(KEY_E, false)
+    await board(false)
     for i in 30:
         await physics_frame
     sound.finish("monsoon" if wet else ("chase" if a == BRIDGE else "cabin"))
@@ -668,9 +684,7 @@ func drive_repair():
     feet.reset_physics_interpolation()
     for i in 45:
         await physics_frame
-    key(KEY_E, true)
-    await physics_frame
-    key(KEY_E, false)
+    await board(true)
     if feet.collision_layer != 0:
         fail("Could not board on dirt lane", car.position)
         return
@@ -730,7 +744,7 @@ func check():
         if mesh and part.is_visible_in_tree():
             hero_triangles += mesh.get_faces().size() / 3
     print("KTM expedition parked triangles=", hero_triangles)
-    if hero_triangles < 80000 or hero_triangles > 185000:
+    if hero_triangles < 80000 or hero_triangles > 188000:
         fail("Expedition triangle budget", car.position)
     check_mesh()
     check_parked()

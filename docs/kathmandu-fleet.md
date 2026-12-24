@@ -20,7 +20,7 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
-| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 119,674 / 10,624 / 768, and 41,228 of cabin |
+| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 122,806 / 10,607 / 781, and 41,320 of cabin |
 | Rank | Maruti 800 and Alto taxis | 18% | 62,392 / 8,167 / 653 |
 | Kite | Hyundai i10 and Swift hatchbacks | 17% | 66,810 / 8,069 / 755 |
 | Crest | Hyundai Creta, the compact SUV | 19% | 101,103 / 8,090 / 791 |
@@ -50,7 +50,7 @@ godot --headless --import --path ../..
 1. **The body is one smooth solid.** [shell.py](../godot/tools/fleet/shell.py) reads a dozen drawn curves of a car (its side, plan, tumblehome, shoulder, roof and bonnet) and [solid.py](../godot/tools/fleet/solid.py) meets the surfaces in fillets, as a pressed panel does. Nothing on it is a box with bevels. Only the right half is computed.
 2. **Lines are cut into the skin**: glass, doors, bonnet, lamps, grille and wheel arches, each with its own lip, gap and depth, so that a shut line casts a shadow and catches light. A lamp's clear front has a closed housing behind it (`housing` in shell.py), deep enough to lie behind its reflectors.
 3. **[parts.py](../godot/tools/fleet/parts.py) and [kit.py](../godot/tools/fleet/kit.py)** add what is bolted on: reflectors and projectors in the lamps, wheels with a tread, discs and nuts, seats, dashboards, wipers, mirrors, handles, plates.
-4. **`finish` bakes** how open each point lies and writes every level: `Body` and `Glass`, `Distance` (a tenth), `Proxy` (a few hundred triangles), `Wheel` and `WheelFar`. Bikes have a `Fork`, `ForkGlass` and `Stand`, the 4×4 a `WindscreenGlass`, `Hatch` and `HatchGlass`. Empties mark the places: `Hub…`, `Seat…`, `Steer` and `SteerTop`.
+4. **`finish` bakes** how open each point lies and writes every level: `Body` and `Glass`, `Distance` (a tenth), `Proxy` (a few hundred triangles), `Wheel` and `WheelFar`. Bikes have a `Fork`, `ForkGlass` and `Stand`, the 4×4 a `WindscreenGlass`, `Hatch`, `HatchGlass`, `Door` and `DoorGlass`. Empties mark the places: `Hub…`, `Seat…`, `Steer` and `SteerTop`.
 5. **What a point is made of** goes in the second UV set (its x the material, its y a number of the material's own), its colour in sRGB with the openness in alpha, and its place in the printed sheet or metres along the part in the first UV set. See [glb.py](../godot/tools/fleet/glb.py).
 6. **[Prints.png](../godot/vehicles/Prints.png)** holds the plates, route boards, lettering and truck art. [paint-vehicles.mjs](../godot/tools/paint-vehicles.mjs) paints it with OFL fonts ([credits](../godot/fonts/CREDITS.md)). **[Street.png](../godot/vehicles/Street.png)** are the house fronts that paint and glass reflect ([street.py](../godot/tools/fleet/street.py)).
 
@@ -58,7 +58,7 @@ Metres, the nose towards −z, the road at y = 0, the driver on the right.
 
 ### Inside the expedition 4×4
 
-[Cabin.glb](../godot/vehicles/Cabin.glb) contains original Blender geometry in metres, with two single-surface parts. Interior uses the chassis origin and includes the doors, pillar handles, seats, console and fascia fittings. Hub uses the wheel pivot and includes the stitching around the inside of the rim. [Cabin.cs](../godot/src/Kathmandu/Cabin.cs) supplies the rubber seals, moulded dash, live mirrors, rim and instrumentation. Keep the 178 mm grip radius and 23 mm section radius when changing the spokes.
+[Cabin.glb](../godot/vehicles/Cabin.glb) contains original Blender geometry in metres, with three single-surface parts. Interior uses the chassis origin and includes the doors, pillar handles, seats, console and fascia fittings. Hub uses the wheel pivot and includes the stitching around the inside of the rim. DoorTrim is the lining of the driver's door, which [cabin_door.py](../godot/tools/fleet/cabin_door.py) took out of Interior so that it swings. [Cabin.cs](../godot/src/Kathmandu/Cabin.cs) supplies the rubber seals, moulded dash, live mirrors, rim and instrumentation. Keep the 178 mm grip radius and 23 mm section radius when changing the spokes.
 
 The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex colour and a finish index in the first UV channel's U coordinate. In order, 0 to 5 select plastic, leather, fabric, alloy, speaker mesh and illuminated markings. Preserve the integer values on export. The wheel stripe and fine grain use local positions so the surface follows steering and suspension motion.
 
@@ -97,6 +97,14 @@ Cars, buses and lorries keep to the left lane and brake for what is in it. Motor
 
 **Impact work** remains separate from the pre-existing wear on traffic. Gate a new contact on real separation, exclude kerbs and recovery, map the hit into panel-local space, then select a reversible dent, cracked pane or loosened bumper. Allow engine smoke only for credible sustained damage. Check an empty test fixture before applying any response in the populated city.
 
+### Getting in and out
+
+**E** near the car walks the player round to the driver's door, and then one clock plays the rest: 3.1 s in, 3.3 s out. [DoorAct.cs](../godot/src/Core/Kathmandu/DoorAct.cs) says when the latch lets go, how the door swings, which hand holds what, where each foot steps and where the eyes turn. [Boarding.cs](../godot/src/Kathmandu/Boarding.cs) puts that on the chassis, and [Traveller.Boarding.cs](../godot/src/Kathmandu/Traveller.Boarding.cs) bends the body to it. The camera in the first person is carried by the head, so what one sees moves as the body does. [City.Boarding.cs](../godot/src/Kathmandu/City.Boarding.cs) is the game's side: the walk, the sounds, the cameras and what stands in the way.
+
+- **The door** ([DriverDoor.cs](../godot/src/Kathmandu/DriverDoor.cs)) opens 51°, or as far as a wall lets it, down to 32°. A person or a car in its path is waited for, up to three seconds.
+- **Where it can't open**, the picture goes dark for a moment and the player is in, or out, by the far door. With both blocked they stay seated and are told. Pressing a walking key on the way round calls it off.
+- **Change a time** and the hands may no longer reach: run the lab's `trace` and keep `grip` under 30 mm.
+
 ## 6. Checks
 
 ```sh
@@ -106,6 +114,12 @@ dotnet test godot/tests                                                # Traffic
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/check-kathmandu-grade.gd -- --quality=medium
 ```
 
+```sh
+XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_CHECK="$(mktemp -d)" EVEREST_KTM_DOOR=1 godot --headless --path godot res://scenes/kathmandu.tscn
+```
+
+gets into the 4×4 and out of it from every side, in both views, with a wall on one side, on both and a little way off (a minute). `EVEREST_KTM_DOOR=own` or `outside` plays it once, to film with `--write-movie`.
+
 The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two on Windows. The grade walk follows every wheel in the traffic (rolling to a hundredth of a millimetre, on the road to 0.03 mm), drives and brakes the 4×4 on both slopes, dry and wet.
 
 **For a close look**, build with `-p:CheckBazaar=true` and open the fleet lab, a bare street with the real cars and people. It loads in seconds, where the whole city takes a minute and 11 GB on a processor:
@@ -114,7 +128,7 @@ The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two
 EVEREST_LAB=out EVEREST_LAB_DO="row:Rank,Kite,Bus:2.6 shot:taxi:-3,1.6,-5:-2.6,.9,0:40" godot --path godot res://tools/fleet-lab.tscn
 ```
 
-Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `seat:name:pitch,yaw` for the driver's view and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
+Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `door:radians` for the driver's, `seat:name:pitch,yaw` for the driver's view `board:in|out:name:times:from:at:fov` for getting in or out at those seconds (`:eye` for the traveller's own view, `:trace` for numbers) and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
 
 Look for: a face behind each windscreen, hands on the wheel, heads under the roof, feet on the pegs, wheels that neither slide nor float, lamps that light at dusk, no step where a car changes its level of detail.
 

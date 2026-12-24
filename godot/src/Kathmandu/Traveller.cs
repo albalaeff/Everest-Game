@@ -48,6 +48,7 @@ internal sealed partial class Traveller
         _rig = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _pelvis = _rig.FindBone("Bip01 Pelvis");
         _spine = _rig.FindBone("Bip01 Spine1");
+        _head = _rig.FindBone("Bip01 Head");
         _sides = [new(_rig, "Bip01 L ", -1), new(_rig, "Bip01 R ", 1)];
 
         // Keep the whole actor for the shadow pass. The model has separate body and
@@ -144,7 +145,7 @@ internal sealed partial class Traveller
         if (!_walking)
         {
             _walking = _root.Visible = true;
-            _model.Scale = Vector3.One;
+            _model.Basis = new Basis(Vector3.Up, Mathf.Pi);
             _model.Position = Vector3.Zero;
             _space = _bind;
             _heading = yaw;
@@ -217,9 +218,7 @@ internal sealed partial class Traveller
                 var up = _root.Basis.Transposed() * feet.GetFloorNormal();
                 // Support the lowest of the heel, ball and toe of this shoe.
                 // The clip has up to 19 mm of baked-in toe penetration on release.
-                var axis = foot.Basis;
-                float sole = Mathf.Max(-.102f * axis.X.Y + .072f * axis.Y.Y,
-                    Mathf.Max(-.103f * axis.X.Y - .12f * axis.Y.Y, -.097f * axis.X.Y - .206f * axis.Y.Y));
+                float sole = Sole(foot.Basis);
                 float lift = Mathf.Max(0, target.Y - sole - .008f);
                 target.Y = sole + pivotLift + Mathf.Lerp(lift, .115f * swing, _run * weight);
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
@@ -239,26 +238,26 @@ internal sealed partial class Traveller
         _run = _blend = 0;
         _root.Transform = car.Transform;
         for (int i = 0; i < _standing.Length; i++) _rig.SetBonePose(i, _standing[i]);
-        const float scale = .9f;
-        _model.Scale = Vector3.One * scale;
-        _space = new Transform3D(Basis.Identity.Scaled(Vector3.One * scale), Vector3.Zero) * _bind;
-        _model.Position = new Vector3(.395f, .239f, .088f) - Pose(_pelvis).Origin;
+        _model.Basis = new Basis(Vector3.Up, Mathf.Pi).Scaled(Vector3.One * AtWheel);
+        _space = new Transform3D(Basis.Identity.Scaled(Vector3.One * AtWheel), Vector3.Zero) * _bind;
+        _model.Position = Seat - Pose(_pelvis).Origin;
         _space.Origin += _model.Position;
         Orient(_spine, new Basis(Vector3.Right, -.23f) * Pose(_spine).Basis);
         GripError = 0;
         foreach (var limb in _sides)
         {
             int side = limb.Side;
-            var ankle = new Vector3(.395f + .137f * side, -.124f, -.427f);
-            Reach(limb.Hip, limb.Knee, limb.Foot, ankle, new Vector3(side * .18f, 1, -.4f));
-            Orient(limb.Foot, new Basis(Vector3.Right, .23f) * new Basis(Vector3.Down, Vector3.Forward, Vector3.Right));
+            var ankle = Pedal(side);
+            Reach(limb.Hip, limb.Knee, limb.Foot, ankle.Origin, new Vector3(side * .18f, 1, -.4f));
+            Orient(limb.Foot, ankle.Basis);
             Orient(limb.Collar, new Basis(Vector3.Up, side * .51f) * Pose(limb.Collar).Basis);
-            Grip(limb, car.WheelPose);
+            Grip(limb, car.WheelPose, 1);
         }
     }
 
-    private void Grip(Limb limb, Transform3D wheel)
+    private void Grip(Limb limb, Transform3D wheel, float weight)
     {
+        if (weight <= 0) return;
         int side = limb.Side;
         var radial = wheel.Basis * new Vector3(side * Mathf.Cos(.54f), Mathf.Sin(.54f), 0);
         var centre = wheel.Origin + radial * ExpeditionCar.GripRadius;
@@ -266,14 +265,22 @@ internal sealed partial class Traveller
         // Centre of the 46 mm leather section in the closed hand, measured from
         // the wrist. Solve for the wrist, then curl the two links of each digit.
         var socket = new Vector3(.066f, .042f, 0);
+        var (upper, lower, hand) = (Pose(limb.Arm).Basis, Pose(limb.Elbow).Basis, Pose(limb.Wrist).Basis);
         Reach(limb.Arm, limb.Elbow, limb.Wrist, centre - palm * socket, new Vector3(side * .57f, -1, .2f));
         Orient(limb.Wrist, palm);
+        if (weight < 1)
+        {
+            var (arm, elbow) = (Pose(limb.Arm).Basis, Pose(limb.Elbow).Basis);
+            Orient(limb.Arm, upper.Slerp(arm, weight));
+            Orient(limb.Elbow, lower.Slerp(elbow, weight));
+            Orient(limb.Wrist, hand.Slerp(palm, weight));
+        }
         for (int i = 0; i < limb.Fingers.Length; i++)
         {
             int finger = limb.Fingers[i];
-            float curl = i < 2 ? .59f : i % 2 == 0 ? .40f : 1.03f;
+            float curl = (i < 2 ? .59f : i % 2 == 0 ? .40f : 1.03f) * Mathf.SmoothStep(.4f, 1, weight);
             Orient(finger, new Basis(palm.Z, curl) * Pose(finger).Basis);
         }
-        GripError = Mathf.Max(GripError, (Pose(limb.Wrist) * socket).DistanceTo(centre));
+        if (weight >= .999f) GripError = Mathf.Max(GripError, (Pose(limb.Wrist) * socket).DistanceTo(centre));
     }
 }

@@ -11,7 +11,7 @@ internal sealed class VehicleSound
     private readonly AudioStreamPlayer[] _cabin = new AudioStreamPlayer[EngineBands.Count];
     private readonly AudioStreamPlayer[] _outside = new AudioStreamPlayer[EngineBands.Count];
     private readonly AudioStreamPlayer _road, _rough, _water, _window;
-    private readonly AudioStreamPlayer _horn, _brake, _doorIn, _doorOut, _starter, _stop;
+    private readonly AudioStreamPlayer _horn, _brake, _doorIn, _doorOut, _latchIn, _latchOut, _starter, _stop;
     private readonly AudioStreamPlayer[] _impacts;
     private int _nextImpact;
     private float _cooldown;
@@ -41,8 +41,10 @@ internal sealed class VehicleSound
         _window = Add("window");
         _starter = Add("starter", -10);
         _stop = Add("stop", -13);
-        _doorIn = Add("doorIn", -11);
-        _doorOut = Add("doorOut", -11);
+        _doorIn = Add("doorIn", -6);
+        _doorOut = Add("doorOut", -5);
+        _latchIn = Add("latchIn", -11);
+        _latchOut = Add("latchOut", -10);
         _horn = Add("horn", -10);
         _brake = Add("brake", -17);
         _impacts = [Add("impact0"), Add("impact1"), Add("impact2")];
@@ -55,8 +57,14 @@ internal sealed class VehicleSound
         foreach (var voice in _impacts) voice.StreamPaused = pause;
         _road.StreamPaused = _rough.StreamPaused = _water.StreamPaused = _window.StreamPaused = pause;
         _horn.StreamPaused = _brake.StreamPaused = _doorIn.StreamPaused =
-            _doorOut.StreamPaused = _starter.StreamPaused = _stop.StreamPaused = pause;
+            _doorOut.StreamPaused = _latchIn.StreamPaused = _latchOut.StreamPaused = _starter.StreamPaused = _stop.StreamPaused = pause;
     }
+
+    /// <summary>How far into their recordings the latch lets go and the door meets its frame.</summary>
+    internal const float LatchAt = .16f, SlamAt = .08f;
+    /// <summary>The driver's door: the click that lets it go and the slam that shuts it, heard from its two sides.</summary>
+    internal void Latch(bool inside) => (inside ? _latchIn : _latchOut).Play();
+    internal void Slam(bool inside) => (inside ? _doorIn : _doorOut).Play();
 
     internal void Horn()
     {
@@ -92,23 +100,21 @@ internal sealed class VehicleSound
 
     internal void Update(float dt, ExpeditionCar car, bool cabin, float rain)
     {
-        if (_driving != car.Driving)
+        if (_driving != car.Running)
         {
-            _driving = car.Driving;
+            _driving = car.Running;
             _brakeArmed = false;
             _elapsed = 0;
             if (_driving)
             {
                 _view = cabin ? 1 : 0;
                 _stop.Stop();
-                _doorIn.Play();
                 _starter.Play();
             }
             else
             {
                 _starter.Stop();
                 _stop.Play();
-                _doorOut.Play();
             }
         }
         _elapsed += dt;

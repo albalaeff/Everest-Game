@@ -24,6 +24,7 @@ public partial class ExpeditionCar
     {
         _outside.Visible = !show;
         _cabin.Visible = show;
+        Door.ShowMirror(show);
         if (show) UpdateDials();
         if (!show) _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
     }
@@ -70,10 +71,10 @@ public partial class ExpeditionCar
         }
         Mirror(new(0, 1.015f, -.604f), new(.271f, .084f));
         // Before the glass in the body's own pods, the corners inside their frames.
-        Mirror(new(1.072f, .567f, -.7095f), new(.262f, .164f));
+        Door.Reflect(new QuadMesh { Size = new(.262f, .164f), Material = reflection }, new(1.072f, .567f, -.7095f));
         Mirror(new(-1.072f, .567f, -.7095f), new(.262f, .164f));
         Color leather = new("22242a"), dash = new("303339"), black = new("0e1218");
-        var m = new Model();
+        Model m = new(), sill = new();
         var dials = new ExpeditionBody.Panels();
         var pad = new Moulding();
         var satin = new Moulding();
@@ -87,7 +88,15 @@ public partial class ExpeditionCar
             m.Box(s * .426f, .47f, -1.196f, .71f, .018f, .043f, black, -.035f);
             m.Box(s * .426f - .14f, .465f, -1.174f, .34f, .018f, .033f, dash, .13f);
             // Sill follows the belt line. The front seats and door cards are in Cabin.glb.
-            m.Box(s * .885f, .403f, .412f, .108f, .086f, 3.176f, leather, 0, -.02f);
+            void Belt(Model part, float from, float to) =>
+                part.Box(s * .885f, .403f + .02f * ((from + to) / 2 - .412f), (from + to) / 2, .108f, .086f, to - from, leather, 0, -.02f);
+            if (s < 0) Belt(m, -1.176f, 2);
+            else
+            {
+                Belt(m, -1.176f, -.95f);
+                Belt(sill, -.93f, .322f);
+                Belt(m, .34f, 2);
+            }
             m.Box(s * .395f, .809f, 1.519f, .262f, .174f, .129f, leather, 0, .088f);
         }
         m.Loft(leather, (.283f, 1.49f, 1.167f, 1.587f), (.412f, 1.475f, 1.267f, 1.592f),
@@ -103,6 +112,8 @@ public partial class ExpeditionCar
         var wrap = new ShaderMaterial { Shader = shader };
         wrap.SetShaderParameter("grip", true);
         Model.Part(this, trim["Interior"].Mesh, Vector3.Zero).MaterialOverride = finish;
+        Door.Line(trim["DoorTrim"].Mesh).MaterialOverride = finish;
+        Door.Line(sill.Done(.72f));
         Model.Part(this, m.Done(.72f), Vector3.Zero);
         Model.Part(this, dials.Finish(.39f), Vector3.Zero);
         Model.Part(this, pad.Finish(.81f), Vector3.Zero).MaterialOverride = fascia;

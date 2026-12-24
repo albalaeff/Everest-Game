@@ -45,7 +45,7 @@ func check_radio(mesh: Mesh) -> void:
 func _initialize() -> void:
     var cabin := parts("Cabin")
     var triangles := 0
-    for piece in ["Interior", "Hub"]:
+    for piece in ["Interior", "DoorTrim", "Hub"]:
         check(cabin.has(piece), "Missing cabin " + piece)
         if not cabin.has(piece):
             continue
@@ -79,7 +79,7 @@ func check_vehicle(name: String, car: Dictionary) -> void:
     for piece in ["Fork", "ForkGlass", "Stand"] if bike else ["Glass"]:
         check(car.has(piece), name + " missing " + piece)
     if name == "Hero":
-        for piece in ["WindscreenGlass", "Hatch", "HatchGlass"]:
+        for piece in ["WindscreenGlass", "Hatch", "HatchGlass", "Door", "DoorGlass"]:
             check(car.has(piece), name + " missing " + piece)
     var hubs := places(name, "Hub")
     check(hubs.size() == (2 if bike else 3 if name == "Tempo" else 6 if name == "Freight" else 4), name + " hubs")
