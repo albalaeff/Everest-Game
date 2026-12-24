@@ -26,6 +26,26 @@ internal static class FleetFinish
         body.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
     }
 
+    /// <summary>All of a car of tools/fleet but its glass. Paint, age and plate are the instance's own.</summary>
+    internal static ShaderMaterial Car(float dust = .35f, bool many = false)
+    {
+        var material = Street("car_body", dust);
+        material.SetShaderParameter("prints", GD.Load<Texture2D>("res://vehicles/Prints.png"));
+        material.SetShaderParameter("many", many);
+        return material;
+    }
+
+    /// <summary>Its panes and lamp covers.</summary>
+    internal static ShaderMaterial Panes(float dust = .35f) => Street("car_glass", dust);
+
+    private static ShaderMaterial Street(string shader, float dust)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
+        material.SetShaderParameter("street", GD.Load<Texture2D>("res://vehicles/Street.png"));
+        material.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
+        return material;
+    }
+
     internal static ShaderMaterial Glass(float dust = .35f, bool linear = false)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vehicle_glass.gdshader") };

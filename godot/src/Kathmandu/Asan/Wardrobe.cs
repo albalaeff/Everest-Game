@@ -13,7 +13,7 @@ internal enum Part { Body, Head, Hair, Cloth, Gear, Dyed }
 internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen }
 
 /// <summary>Things that show only while the wearer uses them.</summary>
-internal enum Prop { Always, Tea, Doko, Sack }
+internal enum Prop { Always, Tea, Doko, Sack, Helmet }
 
 /// <summary>Cuts clothes and carried things for one figure, in its modelling pose, from its own body:
 /// shells over the body's triangles, skirts lofted round the legs, gear built where a pose holds it.</summary>
@@ -515,6 +515,42 @@ internal sealed class Wardrobe
             return Rigid(new(Sin(a) * r + .012f * rise, y, c.Z + Cos(a) * r), _r.Crown);
         }, 24, 9, new(.6f, .2f), c);
         Bald(brow + .01f);
+    }
+
+    /// <summary>An open helmet with its peak and strap, for whoever rides in front on a motorbike.</summary>
+    internal void Helmet(int dye, Color shell)
+    {
+        float brow = Brow, top = brow + .085f;
+        var c = new Vector3(0, brow - .005f, _r.Bind[_r.Crown].Origin.Z + .015f);
+        float fore = HeadRadius(0, brow, c) + .032f, back = HeadRadius(PI, brow, c) + .036f, side = HeadRadius(PI / 2, brow, c) + .036f, high = top + .036f - c.Y;
+        float Out(float a) => 1 / Sqrt(Sin(a) * Sin(a) / (side * side) + Cos(a) * Cos(a) / (Cos(a) > 0 ? fore * fore : back * back));
+        // Over the brow in front, down past the ears and to the nape.
+        float Rim(float a) => c.Y + Mathf.Lerp(.022f, -.128f, Mathf.SmoothStep(.82f, 1.3f, Abs(a)));
+        Vector3 On(float a, float v, float swell)
+        {
+            float rim = Rim(a) - c.Y, r = Out(a) + swell, y;
+            float low = rim >= 0 ? Asin(rim / high) : 0, up = rim >= 0 ? v : Min(1, v / .66f);
+            float lift = Mathf.Lerp(PI / 2, low, up);
+            (r, y) = (r * Cos(lift), (high + swell) * Sin(lift));
+            if (rim < 0 && v > .66f) { float down = (v - .66f) / .34f; y = rim * down; r *= 1 - .07f * down * down; }
+            return new(Sin(a) * r, c.Y + y, c.Z + Cos(a) * r);
+        }
+        Use(dye, Weave.Glass, shell, Prop.Helmet);
+        Weave2((u, v) => Rigid(On((u - .5f) * Tau, v, 0), _r.Crown), 30, 11, new(1, 1), c);
+        Use(0, Weave.Glass, new("17181a"), Prop.Helmet);
+        // A rubber edge that turns in towards the head, and a peak.
+        Weave2((u, v) => Rigid(On((u - .5f) * Tau, 1, v < .4f ? .003f : -.026f) + Vector3.Down * (v < .1f ? -.008f : .004f), _r.Crown), 30, 3, new(1, 1), c);
+        Weave2((u, v) =>
+        {
+            float a = (u - .5f) * 2.1f, r = Out(a) - .004f + .062f * v * Cos(a * 1.35f);
+            return Rigid(new(Sin(a) * r, c.Y + .05f - .012f * v, c.Z + Cos(a) * r), _r.Crown);
+        }, 14, 2, new(1, 1), c + Vector3.Down * .3f);
+        // Straps from both sides to under the chin.
+        float chin = 9, ahead = 0;
+        for (int i = _body; i < _head; i++) if (_v[i].At.Y < chin && _v[i].At.Z > c.Z + .05f && Abs(_v[i].At.X) < .02f) (chin, ahead) = (_v[i].At.Y, _v[i].At.Z);
+        if (chin > 8) return;
+        chin = Max(chin, brow - .155f);
+        foreach (int s in new[] { -1, 1 }) Rod(On(s * 1.35f, 1, -.012f), new(s * .008f, chin - .006f, Min(ahead, c.Z + .07f)), .005f, _r.Crown, 5);
     }
 
     // Hair and scalp under a hat.

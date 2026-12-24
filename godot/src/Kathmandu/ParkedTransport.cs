@@ -31,19 +31,15 @@ internal static class ParkedTransport
         new("Scooter", "214646", P(-647, 51), 24, "SquareScooter")
     ];
 
-    internal static void Build(Node3D root, RoadGrade grade, Action<ShaderMaterial> register)
+    internal static void Build(Node3D root, RoadGrade grade, CityFleet fleet, Action<ShaderMaterial> register)
     {
         var row = new Node3D { Name = "ParkedTransport" };
         root.AddChild(row);
         var glass = FleetFinish.Glass(linear: true);
         register(glass);
-        var models = new Dictionary<string, Dictionary<string, CityFleet.Part>>();
-        foreach (var bay in Bays)
+        for (int i = 0; i < Bays.Length; i++)
         {
-            if (!models.TryGetValue(bay.Model, out var parts))
-                models.Add(bay.Model, parts = CityFleet.Load(bay.Model));
-            var paint = FleetFinish.Body(new Color(bay.Paint), linear: true);
-            register(paint);
+            var bay = Bays[i];
             var body = new StaticBody3D
             {
                 Name = bay.Name ?? bay.Model,
@@ -54,34 +50,36 @@ internal static class ParkedTransport
                 RotationDegrees = Vector3.Up * bay.Yaw
             };
             row.AddChild(body);
-            Fit(body, parts, paint, glass);
-            Contacts(body, bay.Model);
+            if (bay.Model is "Bicycle" or "Rickshaw")
+            {
+                var paint = FleetFinish.Body(new Color(bay.Paint), linear: true);
+                register(paint);
+                Fit(body, CityFleet.Load(bay.Model), paint, glass);
+                Solid(body, bay.Model);
+                continue;
+            }
+            Stand(body, fleet, fleet.Kind(bay.Model), new(bay.Paint), i);
+            body.AddChild(fleet.Kind(bay.Model).Solid());
         }
     }
 
     /// <summary>The bikes along the streets, drawn a small block at a time. Their houses hold the collision.</summary>
-    internal static void Along(Node3D root, IEnumerable<ParkedBike> bikes, Action<ShaderMaterial> register)
+    internal static void Along(Node3D root, IEnumerable<ParkedBike> bikes, CityFleet fleet, Material paint)
     {
         const float cell = 12;
-        var paint = FleetFinish.Body(Colors.White, linear: true);
-        paint.SetShaderParameter("proxy_instance", true);
-        register(paint);
-        foreach (var kind in bikes.GroupBy(b => b.Scooter))
+        foreach (var model in bikes.GroupBy(b => b.Scooter))
         {
-            var parts = CityFleet.Load(kind.Key ? "Scooter" : "Moto");
-            using var whole = new SurfaceTool();
-            foreach (var (name, part) in parts)
-                if (name is not ("Distance" or "Windows" or "Driver")) whole.AppendFrom(part.Mesh, 0, new(Basis.Identity, part.Origin));
-            var near = Levels(whole.Commit());
-            var far = Levels(parts["Distance"].Mesh);
-            foreach (var block in kind.GroupBy(b => (Mathf.FloorToInt(b.At.Origin.X / cell), Mathf.FloorToInt(b.At.Origin.Z / cell))))
+            var kind = fleet.Kind(model.Key ? "Scooter" : "Moto");
+            var near = Levels(Whole(kind));
+            var far = Levels(kind.Parts["Distance"].Mesh);
+            foreach (var block in model.GroupBy(b => (Mathf.FloorToInt(b.At.Origin.X / cell), Mathf.FloorToInt(b.At.Origin.Z / cell))))
             {
                 Draw(near, block, 0, 26, true);
                 Draw(far, block, 26, 120, false);
             }
         }
 
-        // A bike is 34,000 triangles up close: let the engine thin it as it shrinks on screen.
+        // A bike is 35,000 triangles up close: let the engine thin it as it shrinks on screen.
         static Mesh Levels(Mesh mesh)
         {
             var made = new ImporterMesh();
@@ -96,29 +94,82 @@ internal static class ParkedTransport
             var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = row.Length };
             for (int i = 0; i < row.Length; i++)
             {
-                many.SetInstanceTransform(i, row[i].At);
+                many.SetInstanceTransform(i, row[i].At * Leaning);
                 many.SetInstanceCustomData(i, row[i].Paint.SrgbToLinear());
             }
-            root.AddChild(new MultiMeshInstance3D
+            var node = new MultiMeshInstance3D
             {
                 Multimesh = many, MaterialOverride = paint, VisibilityRangeBegin = from, VisibilityRangeEnd = to,
                 CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
-            });
+            };
+            node.SetInstanceShaderParameter("wear", .3f + .5f * (row.Length * 7 % 10) / 10f);
+            node.SetInstanceShaderParameter("plate", (float)(row.Length % 6));
+            root.AddChild(node);
+        }
+    }
+
+    // A parked bike rests on its side stand, the bars turned to the left.
+    private static readonly Transform3D Leaning = new(new Basis(Vector3.Back, Mathf.DegToRad(5)), Vector3.Zero);
+    private const float Lock = .45f;
+
+    // Everything of a parked bike but the lamp's cover in one mesh.
+    private static ArrayMesh Whole(FleetKind kind)
+    {
+        using var whole = new SurfaceTool();
+        whole.Begin(Mesh.PrimitiveType.Triangles);
+        var turned = kind.Turned(Lock);
+        whole.AppendFrom(kind.Parts["Body"].Mesh, 0, Transform3D.Identity);
+        whole.AppendFrom(kind.Parts["Stand"].Mesh, 0, Transform3D.Identity);
+        whole.AppendFrom(kind.Parts["Fork"].Mesh, 0, turned);
+        whole.AppendFrom(kind.Parts["Wheel"].Mesh, 0, turned * new Transform3D(Basis.Identity, kind.Hubs[0]));
+        whole.AppendFrom(kind.Parts["Wheel"].Mesh, 0, new(Basis.Identity, kind.Hubs[1]));
+        return whole.Commit();
+    }
+
+    // Visibility range is measured from the AABB centre. Every component gets the same body-space box,
+    // so that a long bus never loses an axle before the rest switches.
+    private static void Stand(StaticBody3D body, CityFleet fleet, FleetKind kind, Color paint, int serial)
+    {
+        var middle = kind.Parts["Distance"].Mesh;
+        var bounds = middle.GetAabb().Expand(Vector3.Zero);
+        float change = kind.Long ? 66 : 38;
+        void Show(Mesh mesh, Transform3D at, string name, bool near)
+        {
+            var node = Model.Part(body, mesh, Vector3.Zero);
+            if (kind.Bike) at = Leaning * at;
+            node.Transform = at;
+            node.Name = name;
+            node.CustomAabb = at.AffineInverse() * bounds;
+            node.MaterialOverride = name.Contains("Glass") ? fleet.Glass : fleet.Paint;
+            CityFleet.Dress(node, paint, .25f + .5f * (serial * 3 % 7) / 7, kind.Plate(serial));
+            node.VisibilityRangeBegin = near ? 0 : change;
+            node.VisibilityRangeEnd = near ? change : 205;
+            if (!near || name.Contains("Glass")) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        foreach (var (name, part) in kind.Parts)
+        {
+            if (name is "Distance" or "Proxy" || name.StartsWith("Wheel")) continue;
+            Show(part.Mesh, name.StartsWith("Fork") ? kind.Turned(Lock) : Transform3D.Identity, name, true);
+        }
+        Show(middle, Transform3D.Identity, "Distance", false);
+        for (int i = 0; i < kind.Hubs.Length; i++)
+        {
+            var at = new Transform3D(FleetKind.Facing(kind.Hubs[i]), kind.Hubs[i]);
+            if (kind.Bike && i == 0) at = kind.Turned(Lock) * at;
+            Show(kind.Parts["Wheel"].Mesh, at, "Wheel" + i, true);
+            Show(kind.Parts["WheelFar"].Mesh, at, "WheelFar" + i, false);
         }
     }
 
     private static void Fit(StaticBody3D body, Dictionary<string, CityFleet.Part> parts,
         ShaderMaterial paint, ShaderMaterial glass)
     {
-        // Visibility range is measured from the AABB centre. Give every component the
-        // same body-space box so a long bus never loses an axle before the rest switches.
         var bounds = new Aabb();
         foreach (var part in parts.Values)
         {
             var box = part.Mesh.GetAabb();
             bounds = bounds.Merge(new Aabb(box.Position + part.Origin, box.Size));
         }
-        float change = bounds.Size.Z > 5 ? 66 : 38;
         foreach (var (name, part) in parts)
         {
             if (name == "Driver") continue;
@@ -126,16 +177,16 @@ internal static class ParkedTransport
             node.Name = name;
             node.CustomAabb = new Aabb(bounds.Position - part.Origin, bounds.Size);
             node.MaterialOverride = name == "Windows" ? glass : paint;
-            node.VisibilityRangeBegin = name == "Distance" ? change : 0;
-            node.VisibilityRangeEnd = name == "Distance" ? 205 : change;
+            node.VisibilityRangeBegin = name == "Distance" ? 38 : 0;
+            node.VisibilityRangeEnd = name == "Distance" ? 205 : 38;
             if (part.Origin != Vector3.Zero) node.SetInstanceShaderParameter("part_origin", part.Origin);
             if (name is "Distance" or "Windows") node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
     }
 
-    private static void Contacts(StaticBody3D body, string model)
+    private static void Solid(StaticBody3D body, string model)
     {
-        // Keep mirrors and fabric overhangs out of the solid footprint.
+        // Keep the hood and the bars out of the solid footprint.
         void Box(float width, float height, float length, float z = 0) =>
             body.AddChild(new CollisionShape3D
             {
@@ -143,18 +194,8 @@ internal static class ParkedTransport
                 Shape = new BoxShape3D { Size = new(width, height, length) }
             });
 
-        switch (model)
-        {
-            case "Bus": Box(2.42f, 2.94f, 8.67f); break;
-            case "Freight": Box(2.42f, 2.91f, 7.12f, -.087f); break;
-            case "Tempo": Box(1.54f, 1.94f, 3.35f, .16f); break;
-            case "Rickshaw":
-                Box(1.35f, 1.78f, 1.22f, .57f);
-                Box(.53f, 1.02f, 1.30f, -.69f);
-                break;
-            case "Moto": Box(.55f, 1.03f, 2.01f, .02f); break;
-            case "Scooter": Box(.54f, 1.04f, 1.79f, .04f); break;
-            case "Bicycle": Box(.35f, 1.02f, 1.75f); break;
-        }
+        if (model == "Bicycle") { Box(.35f, 1.02f, 1.75f); return; }
+        Box(1.35f, 1.78f, 1.22f, .57f);
+        Box(.53f, 1.02f, 1.30f, -.69f);
     }
 }

@@ -139,11 +139,11 @@ def trim(b):
     with b.near():
         parts.dash(b, 0.33, 1.030, -1.36, -1.17, colour="2a2c2d", bow=0.0, tall=0.22, hood=(0.0, 0.10), radio=False)
         parts.gauges(b, 0.0, 1.030, -1.180, tilt=60)
-        parts.steering(b, 0.0, 1.050, -1.00, tilt=50, r=0.17, spokes=2)
+        parts.steering(b, 0.0, 1.090, -1.070, tilt=50, r=0.17, spokes=2)
         parts.seat(b, 0.0, 0.840, -0.700, wide=0.52, colour="25272b", back=0.42, head=False, deep=0.40, lean=6, stuff="leather")
         parts.pane(b, -0.62, 0.62, 0.44, 1.20, -0.500, "8c958e", "plastic", back=True)
         parts.pane(b, -0.62, 0.62, 0.44, 1.20, -0.504, "8c958e", "plastic")
-    b.place("Helm", 0.0, 1.050, -1.00)
+    b.place("Helm", 0.0, 1.090, -1.070)
     b.place("SeatFR", 0.0, 0.840, -0.700)
     for i, z in enumerate((-0.18, 0.36, 0.90, 1.42)):
         b.place(f"SideL{i}", -0.50, 0.860, z)

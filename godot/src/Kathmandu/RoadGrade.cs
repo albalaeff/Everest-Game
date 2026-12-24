@@ -74,6 +74,22 @@ internal sealed class RoadGrade
         return new(Basis.LookingAt(forward, right.Cross(forward).Normalized()), centre);
     }
 
+    /// <summary>Stand something on its two axles, or on two wheels in line where the track is nothing.
+    /// The origin lies on the road between them.</summary>
+    internal Transform3D AxlePose(Vector3 front, Vector3 rear, float track)
+    {
+        var forward = (front - rear) with { Y = 0 };
+        float wheelbase = forward.Length();
+        forward /= wheelbase;
+        var right = forward.Cross(Vector3.Up);
+        float fl = Height(front - right * track), rl = Height(rear - right * track);
+        float fr = track > 0 ? Height(front + right * track) : fl, rr = track > 0 ? Height(rear + right * track) : rl;
+        var centre = ((front + rear) * .5f) with { Y = (fl + fr + rl + rr) * .25f };
+        forward.Y = (fl + fr - rl - rr) / (2 * wheelbase);
+        if (track > 0) right.Y = (fr + rr - fl - rl) / (4 * track);
+        return new(Basis.LookingAt(forward, right.Cross(forward).Normalized()), centre);
+    }
+
     // Bisect convex polygons in their original winding. Passing the same intersection to
     // both halves is important at the narrow kerb and at crossings of unrelated streets.
     private static void Cut(List<List<Vector3>> pieces, Vector3 origin, Vector3 axis, float offset)

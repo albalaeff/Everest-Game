@@ -1,92 +1,93 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Everest.Kathmandu;
 
-/// <summary>One set of imported meshes for the whole city. The first six slots match
-/// the original seeded choices, including the signed taxi and the blue rank hatch.</summary>
+/// <summary>Everything on wheels in the city that is not the player's: one set of imported meshes a kind,
+/// one material for all bodies and one for all panes. What differs from car to car, its paint, its age and
+/// its plate, is set on the instance.</summary>
 internal sealed class CityFleet
 {
     internal sealed record Part(Mesh Mesh, Vector3 Origin);
 
-    private sealed class Pattern
-    {
-        internal readonly Dictionary<string, Part> Parts;
-        internal readonly ShaderMaterial[] Paint;
-        internal readonly Color[] Tints;
-        internal readonly ProxyBatch Batch;
+    // How often each kind comes by in a hundred, from Kathmandu's streets: small taxis and hatchbacks,
+    // compact SUVs, more electric cars every year, microbuses, three-wheeled Safa tempos. Buses and
+    // lorries keep to the roads wide enough for them.
+    private static readonly (string Kind, int Share)[] Mix =
+    [
+        ("Rank", 18), ("Kite", 17), ("Crest", 19), ("Volt", 11), ("Ridge", 9), ("Local", 9), ("Tempo", 6), ("Bus", 7), ("Freight", 4)
+    ];
 
-        internal Pattern(string name, params string[] colours)
-        {
-            Parts = Load(name);
-            Paint = Array.ConvertAll(colours, hex => FleetFinish.Body(new Color(hex), linear: true));
-            Tints = Array.ConvertAll(colours, hex => new Color(hex).SrgbToLinear());
-            Batch = new ProxyBatch(name, Parts["Proxy"].Mesh);
-        }
-    }
-
-    private readonly Pattern _kite = new("Kite", "556776", "b1bdc5", "a74138", "52516a");
-    private readonly Pattern _ridge = new("Ridge", "a45239", "64715b", "747b82", "d7cba8");
-    private readonly Pattern _local = new("Local", "dddbcc", "508a8b", "d0d5da", "9ea5a8");
-    private readonly Pattern _rank = new("Rank", "ece4cf", "f0f0eb", "dddcd2", "cac8b9");
-    private readonly Dictionary<string, Part> _wheels = Load("Wheels");
-    private readonly ShaderMaterial _rubber = FleetFinish.Body(Colors.White, .23f, true);
-    private readonly ShaderMaterial _glass = FleetFinish.Glass(linear: true);
-
-    private readonly Pattern[] _patterns;
+    private readonly Dictionary<string, FleetKind> _kinds = [];
+    private readonly Dictionary<string, ProxyBatch> _batches = [];
+    private readonly ShaderMaterial _many = FleetFinish.Car(many: true);
+    internal ShaderMaterial Paint { get; } = FleetFinish.Car();
+    internal ShaderMaterial Glass { get; } = FleetFinish.Panes();
     private readonly List<ShaderMaterial> _surfaces = [];
-    private ExpeditionCar _driver = null!;
-    private int _rainStep;
+    private readonly Node3D _root;
     private readonly ApronReflection _reflection;
+    private ExpeditionCar? _driver;
+    private int _rainStep = -1, _dayStep = -1;
 
     internal CityFleet(Node3D root, RoadGrade grade, IEnumerable<ParkedBike> bikes)
     {
+        _root = root;
         _reflection = new ApronReflection(root);
-        var proxy = FleetFinish.Body(Colors.White, linear: true);
-        proxy.SetShaderParameter("proxy_instance", true);
-        _surfaces.Add(proxy);
-        _patterns = [_kite, _ridge, _local, _rank];
-        foreach (var pattern in _patterns)
+        _surfaces.AddRange([Paint, _many, Glass]);
+        ParkedTransport.Build(root, grade, this, _surfaces.Add);
+        ParkedTransport.Along(root, bikes, this, _many);
+    }
+
+    internal FleetKind Kind(string name) => _kinds.TryGetValue(name, out var kind) ? kind : _kinds[name] = new(name);
+
+    /// <summary>What comes by next, from a draw of 0 to 99.</summary>
+    internal FleetKind Next(int draw, bool wide)
+    {
+        foreach (var (kind, share) in Mix)
         {
-            _surfaces.AddRange(pattern.Paint);
-            pattern.Batch.Attach(root, proxy);
+            if (draw < share) return Kind(wide || kind is not ("Bus" or "Freight") ? kind : draw % 2 == 0 ? "Rank" : "Local");
+            draw -= share;
         }
-        _surfaces.Add(_rubber);
-        _surfaces.Add(_glass);
-        ParkedTransport.Build(root, grade, _surfaces.Add);
-        ParkedTransport.Along(root, bikes, _surfaces.Add);
+        return Kind("Rank");
     }
 
     internal void PrepareProxies()
     {
-        foreach (var pattern in _patterns) pattern.Batch.Prepare();
+        foreach (var batch in _batches.Values) batch.Prepare();
     }
 
     internal void FlushProxies()
     {
-        foreach (var pattern in _patterns) pattern.Batch.Flush();
+        foreach (var batch in _batches.Values) batch.Flush();
     }
 
     // Only the shared surfaces need updates. Keep the physics input continuous.
-    internal void Weather(float rain, float daylight)
+    internal void Weather(float rain, float daylight, bool dipped)
     {
         _reflection.Step(daylight, rain);
-        _driver.Rain = rain;
-        int step = Mathf.RoundToInt(rain * 64);
-        if (_rainStep == step) return;
-        _rainStep = step;
-        foreach (var surface in _surfaces) surface.SetShaderParameter("rain", step / 64f);
+        if (_driver != null) _driver.Rain = rain;
+        foreach (var batch in _batches.Values) batch.Dip(dipped);
+        int step = Mathf.RoundToInt(rain * 64), light = Mathf.RoundToInt(daylight * 64);
+        if (_rainStep != step)
+        {
+            _rainStep = step;
+            foreach (var surface in _surfaces) surface.SetShaderParameter("rain", step / 64f);
+        }
+        if (_dayStep == light) return;
+        _dayStep = light;
+        foreach (var surface in _surfaces) surface.SetShaderParameter("daylight", light / 64f);
     }
 
-    internal static Dictionary<string, Part> Load(string name)
+    /// <summary>The meshes of a vehicle by name, and its empties when somewhere to put them is given.</summary>
+    internal static Dictionary<string, Part> Load(string name, Dictionary<string, Vector3>? places = null)
     {
         var scene = GD.Load<PackedScene>($"res://vehicles/{name}.glb").Instantiate();
         var result = new Dictionary<string, Part>();
-        foreach (var node in scene.FindChildren("*", "MeshInstance3D", true, false))
+        foreach (var node in scene.FindChildren("*", "Node3D", true, false))
         {
-            var mesh = (MeshInstance3D)node;
-            result.Add(mesh.Name.ToString(), new(mesh.Mesh, mesh.Position));
+            if (node is MeshInstance3D mesh) result.Add(mesh.Name.ToString(), new(mesh.Mesh, mesh.Position));
+            else places?.TryAdd(node.Name.ToString(), ((Node3D)node).Position);
         }
         scene.Free();
         return result;
@@ -94,25 +95,27 @@ internal sealed class CityFleet
 
     internal void Equip(ExpeditionCar car, RoadGrade grade)
     {
-        var wheel = _wheels["Hero"].Mesh;
-        wheel.SurfaceSetMaterial(0, _rubber);
         _driver = car;
-        car.Build(wheel, grade, _surfaces.Add);
-        var digits = Model.Part(car, _rank.Parts["Summit"].Mesh, Vector3.Down * .67f);
-        digits.MaterialOverride = _rubber;
+        car.Build(Load("Wheels")["Hero"].Mesh, grade, _surfaces.Add);
     }
 
-    internal FleetCar Fit(Node3D car, int slot, int serial, bool occupied, bool parked = false)
+    internal FleetCar Fit(Node3D root, FleetKind kind, int serial, bool parked = false, int? paint = null)
     {
-        var model = slot switch { 0 or 3 => _local, 2 => _ridge, 4 => _rank, _ => _kite };
-        int variant = parked ? 0 : (serial / 3 + slot) % model.Paint.Length;
-        if (slot == 3 && parked) variant = 1;
-        if (slot == 5 && parked) variant = 3;
-        var paint = model.Paint[variant];
-        var wear = parked ? serial % 2 : serial % 5;
-        return new FleetCar(car, model.Parts, paint, _glass, _rubber, _wheels["Road"].Mesh,
-            _wheels["Far"].Mesh, model == _local, occupied, !parked && serial % 3 == 0,
-            wear, serial % 2 == 0 ? -1 : 1, parked ? null : model.Batch, model.Tints[variant]);
+        ProxyBatch? batch = null;
+        if (!parked && !_batches.TryGetValue(kind.Name, out batch))
+        {
+            _batches[kind.Name] = batch = new(kind.Name, kind.Parts["Proxy"].Mesh);
+            batch.Attach(_root, _many);
+        }
+        return new FleetCar(root, kind, serial, paint ?? serial * 7 / 3, parked, Paint, Glass, batch);
+    }
+
+    /// <summary>Set what is this one's own on a mesh of it.</summary>
+    internal static void Dress(GeometryInstance3D part, Color paint, float wear, int plate)
+    {
+        part.SetInstanceShaderParameter("paint", paint);
+        part.SetInstanceShaderParameter("wear", wear);
+        part.SetInstanceShaderParameter("plate", (float)plate);
     }
 }
 
@@ -130,6 +133,7 @@ internal sealed class ProxyBatch(string name, Mesh mesh)
     private MultiMeshInstance3D _node = null!;
     private Aabb _bounds;
     private int _capacity, _count, _shown;
+    private bool _dipped;
 
     internal void Attach(Node3D root, ShaderMaterial finish)
     {
@@ -154,6 +158,13 @@ internal sealed class ProxyBatch(string name, Mesh mesh)
         _instances.VisibleInstanceCount = 0;
     }
 
+    internal void Dip(bool lit)
+    {
+        if (_dipped == lit) return;
+        _dipped = lit;
+        _node.SetInstanceShaderParameter("dipped", lit ? 1f : 0f);
+    }
+
     internal void Submit(Transform3D pose, Color tint)
     {
         var box = pose * _shape;
@@ -175,94 +186,113 @@ internal sealed class ProxyBatch(string name, Mesh mesh)
     }
 }
 
-/// <summary>Keep the original direct wheel children for ForecourtTaxi. Only the shell
-/// leans. The wheels stay on their sampled road contacts through mesh changes.</summary>
+/// <summary>A car, bus or bike in the street. Its wheels are direct children of the body, for ForecourtTaxi:
+/// only the shell leans. They stay on their sampled road contacts through mesh changes.</summary>
 internal sealed class FleetCar
 {
+    internal readonly FleetKind Kind;
     internal readonly MeshInstance3D Shell;
-    internal readonly MeshInstance3D[] Wheels = new MeshInstance3D[4];
-    internal readonly bool IsVan;
+    internal readonly MeshInstance3D[] Wheels;
+    /// <summary>A bike's fork, bars and lamp, which turn together.</summary>
+    internal readonly MeshInstance3D? Fork;
+    internal readonly int Serial;
+    internal readonly bool Parked;
     private readonly MeshInstance3D _distance;
-    private readonly Mesh _roadWheel, _farWheel, _middle, _proxy;
+    private readonly MeshInstance3D? _glass;
+    private readonly GeometryInstance3D[] _lamps;
+    private readonly Mesh _wheel, _farWheel, _middle, _proxy;
     private readonly Node3D _body;
     private readonly ProxyBatch? _batch;
     private readonly Color _tint;
-    private int _lod = -1;
     private float _signal;
     private bool _braking, _dipped;
 
-    internal FleetCar(Node3D root, Dictionary<string, CityFleet.Part> parts, ShaderMaterial paint,
-        ShaderMaterial glass, ShaderMaterial rubber, Mesh roadWheel, Mesh farWheel,
-        bool van, bool driver, bool passenger, int wear, int side, ProxyBatch? batch, Color tint)
+    /// <summary>0 the whole model, with its people, 1 one simplified mesh, 2 a few hundred triangles.</summary>
+    internal int Level { get; private set; } = -1;
+    internal Node3D Body => _body;
+
+    internal FleetCar(Node3D root, FleetKind kind, int serial, int paint, bool parked,
+        ShaderMaterial body, ShaderMaterial glass, ProxyBatch? batch)
     {
         _body = root;
+        Kind = kind;
+        Serial = serial;
+        Parked = parked;
         _batch = batch;
         _batch?.Reserve();
-        _tint = tint;
-        IsVan = van;
-        _roadWheel = roadWheel;
-        _farWheel = farWheel;
-        _middle = parts["Distance"].Mesh;
-        _proxy = parts["Proxy"].Mesh;
-        MeshInstance3D Attach(Node3D parent, string name)
+        var coat = kind.Paints[paint % kind.Paints.Length];
+        _tint = coat.SrgbToLinear();
+        _wheel = kind.Parts["Wheel"].Mesh;
+        _farWheel = kind.Parts["WheelFar"].Mesh;
+        _middle = kind.Parts["Distance"].Mesh;
+        _proxy = kind.Parts["Proxy"].Mesh;
+        // Some are washed every morning, some never.
+        float wear = .12f + .7f * (serial * 37 % 10) / 10f;
+        int plate = kind.Plate(serial);
+        MeshInstance3D Attach(Node3D parent, Mesh mesh, Vector3 at, string name, bool shadow)
         {
-            var part = parts[name];
-            var node = Model.Part(parent, part.Mesh, part.Origin);
+            var node = Model.Part(parent, mesh, at);
             node.Name = name;
-            node.MaterialOverride = paint;
-            node.SetInstanceShaderParameter("wear", (float)wear);
-            node.SetInstanceShaderParameter("damage_side", (float)side);
-            if (part.Origin != Vector3.Zero) node.SetInstanceShaderParameter("part_origin", part.Origin);
+            node.MaterialOverride = name.EndsWith("Glass") ? glass : body;
+            if (!shadow) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            CityFleet.Dress(node, coat, wear, plate);
             return node;
         }
-        Shell = Attach(root, "Shell");
-        foreach (string key in new[] { "DoorLF", "DoorRF", "DoorLR", "DoorRR", "Hood", "Gate" })
-            Attach(Shell, key);
-        var panes = Attach(Shell, "Windows");
-        panes.MaterialOverride = glass;
-        panes.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        if (driver) Attach(Shell, "Driver");
-        if (passenger) Attach(Shell, "Passenger");
-        _distance = Attach(root, "Distance");
-        _distance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        for (int k = 0; k < Wheels.Length; k++)
+        MeshInstance3D? Named(Node3D parent, string name, bool shadow = true) =>
+            kind.Parts.TryGetValue(name, out var part) ? Attach(parent, part.Mesh, part.Origin, name, shadow) : null;
+        Shell = Named(root, "Body")!;
+        _glass = Named(Shell, "Glass", false);
+        Fork = Named(Shell, "Fork");
+        if (Fork != null) Named(Fork, "ForkGlass", false);
+        if (parked) Named(Shell, "Stand");
+        _distance = Attach(root, _middle, Vector3.Zero, "Distance", false);
+        Wheels = [.. kind.Hubs.Select((hub, i) =>
         {
-            var centre = new Vector3(k % 2 == 0 ? -.9f : .9f, .38f, k < 2 ? -1.39f : 1.39f);
-            Wheels[k] = Model.Part(root, roadWheel, centre);
-            Wheels[k].MaterialOverride = rubber;
-        }
+            var wheel = Attach(root, _wheel, hub, "Wheel" + i, true);
+            wheel.Basis = FleetKind.Facing(hub);
+            return wheel;
+        })];
+        _lamps = Fork != null ? [Shell, Fork, _distance] : [Shell, _distance];
         Detail(0);
     }
 
-    internal void Update(float metresSquared, bool braking, float signal, bool dipped)
+    /// <summary>Choose the level of detail and set the lamps. Travelled: metres since the start of the lane.</summary>
+    internal void Update(float metresSquared, bool braking, float signal, bool dipped, float travelled = 0)
     {
         // Hysteresis keeps a camera near the threshold from swapping every frame.
-        int near = _lod == 0 ? 43 : 37;
-        int far = _lod == 2 ? 110 : 122;
+        float near = Kind.Reach + (Level == 0 ? 3 : -3);
+        float far = Kind.Reach * 2 + 36 + (Level == 2 ? -6 : 6);
         int level = metresSquared < near * near ? 0 : metresSquared < far * far ? 1 : 2;
-        if (level != _lod) Detail(level);
+        if (level != Level) Detail(level);
         if (level == 2 && _batch != null)
         {
             _batch.Submit(_body.Transform, _tint);
             return;
         }
+        if (level == 0 && travelled != 0)
+        {
+            // The street slides over paint and panes as the car goes by.
+            Shell.SetInstanceShaderParameter("travelled", travelled);
+            _glass?.SetInstanceShaderParameter("travelled", travelled);
+        }
         if (_dipped != dipped)
         {
             _dipped = dipped;
-            Shell.SetInstanceShaderParameter("dipped", dipped ? 1f : 0f);
-            _distance.SetInstanceShaderParameter("dipped", dipped ? 1f : 0f);
+            foreach (var part in _lamps) part.SetInstanceShaderParameter("dipped", dipped ? 1f : 0f);
         }
         if (_braking == braking && _signal == signal) return;
         _braking = braking;
         _signal = signal;
-        Shell.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
-        Shell.SetInstanceShaderParameter("turn_signal", signal);
-        _distance.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
+        foreach (var part in _lamps)
+        {
+            part.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
+            part.SetInstanceShaderParameter("turn_signal", signal);
+        }
     }
 
     private void Detail(int level)
     {
-        _lod = level;
+        Level = level;
         Shell.Visible = level == 0;
         bool individualProxy = level == 2 && _batch == null;
         _distance.Visible = level == 1 || individualProxy;
@@ -270,7 +300,7 @@ internal sealed class FleetCar
         foreach (var wheel in Wheels)
         {
             wheel.Visible = level != 2;
-            wheel.Mesh = level == 0 ? _roadWheel : _farWheel;
+            wheel.Mesh = level == 0 ? _wheel : _farWheel;
             wheel.CastShadow = level == 0 ? GeometryInstance3D.ShadowCastingSetting.On
                                          : GeometryInstance3D.ShadowCastingSetting.Off;
         }

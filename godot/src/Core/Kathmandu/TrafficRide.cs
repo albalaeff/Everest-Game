@@ -6,7 +6,7 @@ namespace Everest.Core.Kathmandu;
 /// controller owns travel and speed. No spring impulses feed back into the car.</summary>
 internal sealed class TrafficRide
 {
-    internal sealed class Wheel(float x, bool front)
+    internal sealed class Wheel(float x, bool front, float radius = .38f, float wheelbase = 2.78f)
     {
         internal float Spin { get; private set; }
         internal float Steer { get; private set; }
@@ -20,12 +20,12 @@ internal sealed class TrafficRide
             // a tight corner is not another turn of the tread.
             float mid = (old + Steer) * .5f;
             float rolled = along * MathF.Cos(mid) - across * MathF.Sin(mid);
-            Spin = (Spin + rolled / .38f) % MathF.Tau;
+            Spin = (Spin + rolled / radius) % MathF.Tau;
         }
 
         private void Aim(float curvature, float dt)
         {
-            float lockAngle = MathF.Atan2(2.78f * curvature, 1 + x * curvature);
+            float lockAngle = MathF.Atan2(wheelbase * curvature, 1 + x * curvature);
             float desired = Math.Clamp(lockAngle, -.56f, .56f);
             float change = (desired - Steer) * (1 - MathF.Exp(-14 * dt));
             Steer += Math.Clamp(change, -2.5f * dt, 2.5f * dt);

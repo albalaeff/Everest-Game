@@ -14,14 +14,19 @@ internal sealed partial class StreetLife
         public readonly AnimatableBody3D Body = body;
         public readonly Curve3D Path = path;
         public readonly FleetCar Visual = visual;
-        public readonly TrafficMotion Motion = new(visual.Shell, visual.Wheels);
-        public float At = at, Cruise = speed, Speed, Queued;
+        public readonly FleetKind Kind = visual.Kind;
+        public readonly TrafficMotion Motion = new(visual);
+        public float At = at, Cruise = speed, Speed, Queued, Lean, Heading;
+        /// <summary>Where the rear axle stands. It is towed by the front one, and cuts the corners a little.</summary>
+        public Vector3 Tail;
         public Vector3 Here => Path.SampleBaked(At);
-        public Vector3 Ahead(float by) => Path.SampleBaked((At + by) % Path.GetBakedLength());
+        public Vector3 Ahead(float by) => Path.SampleBaked(Mathf.PosMod(At + by, Path.GetBakedLength()));
     }
 
     private readonly List<Motor> _motors = [];
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
+    /// <summary>Everything in the streets that can have people in it, the airport's waiting row last.</summary>
+    internal IEnumerable<FleetCar> Vehicles => _motors.Select(m => m.Visual).Concat(_rank.Select(r => r.Visual));
     private readonly TrafficAudio _trafficAudio;
     internal readonly RoadContacts Contacts;
     private readonly CityFleet _fleet;
@@ -93,7 +98,6 @@ internal sealed partial class StreetLife
                     NextStyle(mid), Occupation(a, b, i));
             }
         }
-        const int slots = 6;
         for (int j = 0; j < 9; j++)
         {
             if (j == 3 || j == 7) continue;
@@ -117,55 +121,41 @@ internal sealed partial class StreetLife
                 Basis = Basis.FromEuler(Vector3.Up * (Mathf.Pi + (j % 3 - 1) * .025f))
             };
             root.AddChild(taxi);
-            taxi.AddChild(new CollisionShape3D { Position = Vector3.Up * .81f, Shape = new BoxShape3D { Size = new(2, 1.43f, 4.52f) } });
-            var visual = fleet.Fit(taxi, j % 2 == 0 ? 4 : j % slots, j, taxi == _rankTaxi, parked: true);
-            _rank.Add((taxi, visual));
-            if (j % 2 == 0)
-            {
-                var taxiSign = new Model();
-                taxiSign.Box(0, 1.72f, 0, .53f, .18f, .22f, StreetMesh.Gold);
-                Model.Part(taxi, taxiSign.Done(), Vector3.Zero);
-                taxi.AddChild(new Label3D
-                {
-                    Text = "TAXI",
-                    Position = new(0, 1.72f, -.115f),
-                    Rotation = Vector3.Up * Mathf.Pi,
-                    Modulate = StreetMesh.Ink,
-                    OutlineSize = 0,
-                    FontSize = 44,
-                    PixelSize = .0035f
-                });
-            }
+            var kind = fleet.Kind(j == 1 ? "Volt" : j == 5 ? "Crest" : "Rank");
+            taxi.AddChild(kind.Solid());
+            _rank.Add((taxi, fleet.Fit(taxi, kind, j, parked: true)));
         }
         foreach (var circuit in Circuits)
             foreach (bool reverse in new[] { true, false })
             {
                 var points = (Vector3[])circuit.Clone();
                 if (reverse) Array.Reverse(points);
-                var path = new Curve3D();
-                // The tangent points are offset to the left of each direction of travel.
-                for (int j = 0; j <= points.Length; j++)
-                {
-                    int i = j % points.Length;
-                    var p = points[i];
-                    var before = points[(i + points.Length - 1) % points.Length].DirectionTo(p);
-                    var after = p.DirectionTo(points[(i + 1) % points.Length]);
-                    var first = p - before * 6 + Vector3.Up.Cross(before) * 2.02f;
-                    var last = p + after * 6 + Vector3.Up.Cross(after) * 2.02f;
-                    path.AddPoint(first, Vector3.Zero, before * 3.4f);
-                    if (j < points.Length) path.AddPoint(last, -after * 3.4f);
-                }
-                int n = (int)(path.GetBakedLength() / 144);
+                bool wide = Enumerable.Range(0, points.Length).All(i => Width(points[i], points[(i + 1) % points.Length]) >= 12);
+                var cars = Lane(points, 2.02f, 6);
+                var coaches = Lane(points, 2.02f, 8);
+                int n = (int)(cars.GetBakedLength() / 144);
                 for (int j = 0; j < n; j++)
                 {
-                    var car = new AnimatableBody3D { CollisionLayer = 8, CollisionMask = 0, SyncToPhysics = false };
-                    root.AddChild(car);
-                    car.AddChild(new CollisionShape3D { Position = Vector3.Up * .81f, Shape = new BoxShape3D { Size = new(2, 1.43f, 4.52f) } });
-                    var visual = fleet.Fit(car, _random.Next(slots), _motors.Count, occupied: true);
-                    var motor = new Motor(car, path, (j + _random.NextSingle() * .45f) * path.GetBakedLength() / n, 8 + _random.NextSingle() * 4, visual);
-                    _motors.Add(motor);
-                    Place(motor, 0);
+                    var kind = fleet.Next(_random.Next(100), wide);
+                    var path = kind.Long ? coaches : cars;
+                    float at = (j + _random.NextSingle() * .45f) * path.GetBakedLength() / n, cruise = 8 + _random.NextSingle() * 4;
+                    Join(kind, path, at, kind.Name switch { "Tempo" => cruise * .66f, "Freight" => cruise * .72f, "Bus" => cruise * .8f, _ => cruise });
                 }
+            }
+        // Four in five of the city's vehicles have two wheels. They keep to the left of the cars and
+        // slip past when those stop. They draw on a chance of their own, after everything seeded above.
+        var rider = new Random(2026);
+        foreach (var circuit in Circuits)
+            foreach (bool reverse in new[] { true, false })
+            {
+                var points = (Vector3[])circuit.Clone();
+                if (reverse) Array.Reverse(points);
+                float narrow = Enumerable.Range(0, points.Length).Min(i => Width(points[i], points[(i + 1) % points.Length]));
+                var path = Lane(points, Math.Min(3.6f, narrow / 2 - .8f), 6.5f);
+                int n = (int)(path.GetBakedLength() / 105);
+                for (int j = 0; j < n; j++)
+                    Join(fleet.Kind(rider.NextSingle() < .58f ? "Moto" : "Scooter"), path,
+                        (j + rider.NextSingle() * .8f) * path.GetBakedLength() / n, 8.5f + rider.NextSingle() * 4.5f);
             }
         fleet.PrepareProxies();
         // Add local keepers after all seeded movement choices. Their floor is the shop slab.
@@ -182,6 +172,44 @@ internal sealed partial class StreetLife
         LeaveAsan();
         MarketPeople();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
+    }
+
+    private static float Width(Vector3 a, Vector3 b) => Roads.Find(r => r.A == a && r.B == b || r.A == b && r.B == a).Width;
+
+    // A circuit driven on the left, its corners rounded off as arcs that begin a few metres before the junction.
+    private static Curve3D Lane(Vector3[] points, float offset, float reach)
+    {
+        var path = new Curve3D();
+        for (int j = 0; j <= points.Length; j++)
+        {
+            int i = j % points.Length;
+            var p = points[i];
+            var from = points[(i + points.Length - 1) % points.Length];
+            var to = points[(i + 1) % points.Length];
+            var before = from.DirectionTo(p);
+            var after = p.DirectionTo(to);
+            Vector3 left = Vector3.Up.Cross(before), then = Vector3.Up.Cross(after);
+            float off = offset, start = reach;
+            // Out towards the middle first where a narrow street turns left, or the rear wheels climb the kerb.
+            if (after.Dot(left) > .2f && Math.Min(Width(from, p), Width(p, to)) < 9) (off, start) = (offset * .5f + .1f, 5);
+            var first = p - before * start + left * off;
+            var last = p + after * start + then * off;
+            float turn = before.AngleTo(after), chord = first.DistanceTo(last);
+            float handle = turn < .05f ? chord / 3 : 4f / 3 * MathF.Tan(turn / 4) * chord / (2 * MathF.Sin(turn / 2));
+            path.AddPoint(first, Vector3.Zero, before * handle);
+            if (j < points.Length) path.AddPoint(last, -after * handle);
+        }
+        return path;
+    }
+
+    private void Join(FleetKind kind, Curve3D path, float at, float cruise)
+    {
+        var car = new AnimatableBody3D { CollisionLayer = 8, CollisionMask = 0, SyncToPhysics = false };
+        _root.AddChild(car);
+        car.AddChild(kind.Solid(kind.Bike ? 1.6f : 0));
+        var motor = new Motor(car, path, at, cruise, _fleet.Fit(car, kind, _motors.Count));
+        _motors.Add(motor);
+        Place(motor, 0);
     }
 
     // Keep recurring cast members apart even when two sidewalks meet at a junction.
@@ -312,9 +340,22 @@ internal sealed partial class StreetLife
     private void Place(Motor m, float dt)
     {
         m.At = (m.At + m.Speed * dt) % m.Path.GetBakedLength();
-        var here = m.Here;
-        m.Body.Transform = _grade.AxlePose(here, here.DirectionTo(m.Ahead(.75f)));
-        m.Motion.Step(m.Body.Transform, m.Speed, dt, m.Body.Visible, _grade);
+        float half = m.Kind.Wheelbase / 2;
+        var front = m.Ahead(half);
+        m.Tail = dt <= 0 ? m.Ahead(-half) : front + front.DirectionTo(m.Tail) * m.Kind.Wheelbase;
+        var pose = _grade.AxlePose(front, m.Tail, m.Kind.Track);
+        pose.Origin -= pose.Basis.Z * m.Kind.Middle;
+        float heading = MathF.Atan2(-pose.Basis.Z.X, -pose.Basis.Z.Z);
+        if (m.Kind.Bike && dt > 0)
+        {
+            // Lean until weight and bend are in balance.
+            float turn = Mathf.AngleDifference(m.Heading, heading) / dt;
+            m.Lean = Mathf.Lerp(m.Lean, Mathf.Clamp(MathF.Atan(m.Speed * turn / 9.81f), -.55f, .55f), 1 - MathF.Exp(-6 * dt));
+            pose.Basis *= new Basis(Vector3.Back, m.Lean);
+        }
+        m.Heading = heading;
+        m.Body.Transform = pose;
+        m.Motion.Step(pose, m.Speed, dt, m.Body.Visible, _grade);
     }
 
     private float _trafficAttenuationDb;
@@ -332,8 +373,8 @@ internal sealed partial class StreetLife
         Contacts.Step(dt, viewer, _day.Daylight);
         _weather.Step(dt, viewer, _day, cockpit);
         Pedestrians(dt, viewer, car);
-        _fleet.Weather(_day.Rain, _day.Daylight);
         bool dipped = _day.Daylight < .45f || _day.Rain > .32f;
+        _fleet.Weather(_day.Rain, _day.Daylight, dipped);
         foreach (var (taxi, visual) in _rank)
             visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, dipped && taxi == _rankTaxi);
         _trafficAudio.Begin();
@@ -346,15 +387,16 @@ internal sealed partial class StreetLife
             if (distance < 155 * 155)
             {
                 var f = here.DirectionTo(m.Ahead(3));
-                bool Blocked(Vector3 other, float radius)
+                float nose = m.Kind.Length / 2, side = m.Kind.Wide / 2;
+                bool Blocked(Vector3 other, float reach, float wide)
                 {
                     var offset = other - here;
                     float gap = offset.Dot(f);
-                    return gap > .02f && gap < radius + m.Speed * .75f && MathF.Abs(offset.Dot(f.Cross(Vector3.Up))) < 1.97f;
+                    return gap > .02f && gap < nose + reach + m.Speed * .75f && MathF.Abs(offset.Dot(f.Cross(Vector3.Up))) < side + wide;
                 }
-                if (Blocked(viewer, 3.8f) || Blocked(car, 5.25f)
-                    || _motors.Exists(o => o != m && Blocked(o.Body.Position, 5))
-                    || _people.Exists(p => p.Body.Visible && Blocked(p.Body.Position, 3.4f))) goal = 0;
+                if (Blocked(viewer, 1.6f, 1.05f) || Blocked(car, 3.05f, 1.15f)
+                    || _motors.Exists(o => o != m && Blocked(o.Body.Position, o.Kind.Length / 2 + .7f, o.Kind.Wide / 2 + .2f))
+                    || _people.Exists(p => p.Body.Visible && Blocked(p.Body.Position, 1.25f, 1.05f))) goal = 0;
                 else if (f.Dot(here.DirectionTo(m.Ahead(11))) < .97f) goal = Math.Min(4, goal);
                 QueueHorn(m, dt, goal, distance);
             }
@@ -366,13 +408,13 @@ internal sealed partial class StreetLife
                 var basis = m.Body.Basis;
                 foreach (var wheel in m.Visual.Wheels)
                 {
-                    var point = wheel.GlobalPosition - basis.Y * .38f;
+                    var point = wheel.GlobalPosition - basis.Y * m.Kind.Radius;
                     Contacts.Tyre(point, -basis.Z * m.Speed, basis.X * Math.Sign(wheel.Position.X),
                         RoadSurface.At(point), _day.Rain, dt);
                 }
             }
-            m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal, dipped);
-            _trafficAudio.Offer(m.Body, distance, m.Speed, m.Motion.Braking, m.Visual.IsVan);
+            m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal, dipped, m.At);
+            _trafficAudio.Offer(m.Body, m.Kind, distance, m.Speed, m.Motion.Braking);
         }
         _fleet.FlushProxies();
         _trafficAudio.End(dt, _trafficAttenuationDb);

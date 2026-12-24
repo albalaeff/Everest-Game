@@ -9,7 +9,7 @@ internal sealed class TrafficAudio
 {
     private const int Capacity = 4;
     private const float Range = 42;
-    private readonly record struct Pass(Node3D Car, float Cost, float Speed, bool Braking, bool Van);
+    private readonly record struct Pass(Node3D Car, FleetKind Kind, float Cost, float Speed, bool Braking);
     private readonly Pass[] _near = new Pass[Capacity];
     private readonly Voice[] _voices = new Voice[Capacity];
     private int _count;
@@ -25,7 +25,7 @@ internal sealed class TrafficAudio
 
     internal void Begin() => _count = 0;
 
-    internal void Offer(Node3D car, float distanceSquared, float speed, bool braking, bool isVan)
+    internal void Offer(Node3D car, FleetKind kind, float distanceSquared, float speed, bool braking)
     {
         if (distanceSquared >= Range * Range || speed < .4f) return;
         // A small preference for a playing pass avoids swapping two sources
@@ -38,7 +38,7 @@ internal sealed class TrafficAudio
             i--;
         }
         if (i == Capacity) return;
-        _near[i] = new(car, cost, speed, braking, isVan);
+        _near[i] = new(car, kind, cost, speed, braking);
         _count = Math.Min(Capacity, _count + 1);
     }
 
@@ -96,7 +96,8 @@ internal sealed class TrafficAudio
         {
             Selected = true;
             _brake.Position = _player.Position = pass.Car.Position + Vector3.Up * .5f;
-            float target = -23 + Math.Min(6, pass.Speed * .5f) - attenuationDb;
+            // An electric one is no more than tyres and a whine.
+            float target = (pass.Kind.Silent ? -33 : pass.Kind.Bike ? -25 : -23) + Math.Min(6, pass.Speed * .5f) - attenuationDb;
             _player.VolumeDb = Mathf.MoveToward(_player.VolumeDb, target, 210 * dt);
             // Only play a pad chirp on a firm stop. Keep the motor's phase underneath.
             if (pass.Braking && _speed >= 3.2f && pass.Speed < 3.2f && _speed - pass.Speed > 5 * dt)
@@ -106,10 +107,10 @@ internal sealed class TrafficAudio
             }
             if (Source == null)
             {
-                _player.Stream = pass.Van ? _van : _motor;
+                _player.Stream = pass.Kind.Heavy ? _van : _motor;
                 _player.Play(_offset);
             }
-            _player.PitchScale = (pass.Van ? .76f : 1.03f) + .042f * pass.Speed;
+            _player.PitchScale = (pass.Kind.Long ? .62f : pass.Kind.Heavy ? .76f : pass.Kind.Bike ? 1.34f : 1.03f) + .042f * pass.Speed;
             Source = pass.Car;
             _speed = pass.Speed;
         }

@@ -69,7 +69,7 @@ internal sealed partial class Crowd
     // Three levels of detail, and the shadows of the nearest, which the middle one throws for them.
     private const int Cast = 3, Buckets = 4;
 
-    internal Crowd(Node3D root, RoadGrade grade, CityDay day, Tole tole, IReadOnlyList<PackedScene> cast)
+    internal Crowd(Node3D root, RoadGrade grade, CityDay day, Tole tole, Look[] looks)
     {
         _root = root;
         _grade = grade;
@@ -77,7 +77,7 @@ internal sealed partial class Crowd
         _tole = tole;
         _spots = [.. tole.Spots];
         _taken = new bool[_spots.Count];
-        _looks = Looks.Make(cast, root, (Texture2D)tole.Surface.GetShaderParameter("grain"));
+        _looks = looks;
         Populate();
         Wheels();
         Handle();
@@ -229,6 +229,9 @@ internal sealed partial class Crowd
         Clip.TendLow or Clip.Watch => Clip.Watch, Clip.Rest => Clip.Rest, _ => Clip.Wait
     };
 
+    /// <summary>What shows of the things worn and carried, as the shader reads it.</summary>
+    internal static uint Bit(Prop p) => p == Prop.Always ? 0 : 1u << ((int)p - 1);
+
     private void Play(Soul s, Clip clip, bool cut = false)
     {
         if (s.Clip == clip && !cut) return;
@@ -237,8 +240,7 @@ internal sealed partial class Crowd
         s.Clip = clip;
         if (!gait) s.Frame = 0;
         s.Blend = cut || gait ? 1 : 0;
-        uint Bit(Prop p) => p == Prop.Always ? 0 : 1u << ((int)p - 1);
-        s.Props = Bit(clip == Clip.Rest ? Prop.Tea : Prop.Always) | (s.Laden ? Bit(s.Look.Load) : 0);
+                s.Props = Bit(clip == Clip.Rest ? Prop.Tea : Prop.Always) | (s.Laden ? Bit(s.Look.Load) : 0) | (clip is Clip.Ride or Clip.Scoot ? Bit(Prop.Helmet) : 0);
         Cues(s, -1, 0);
     }
 
