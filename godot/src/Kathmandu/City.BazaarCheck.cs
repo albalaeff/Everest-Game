@@ -163,10 +163,17 @@ public partial class City
             Vehicle.ResetPhysicsInterpolation();
         }
         else Vehicle.Driving = false;
-        for (int i = 0; i < settle || car is null && i < settle + 600; i++)
+        bool over = kind == "Crossing";
+        if (over)
+        {
+            // Beside the nth of the big junctions until somebody sets out, and halfway over with them.
+            view.Position = _life.Passing("Police", nth, Streets.Ratna)!.GlobalPosition + Vector3.Up * 14;
+            (_feet.Position, nth, settle) = (view.Position, 0, 130);
+        }
+        for (int i = 0; i < settle || car is null && i < settle + (over ? 4000 : 600); i++)
         {
             // The player keeps up on the roofs, out of the driver's way.
-            car ??= _life.Passing(kind, nth, view.Position);
+            if (car is null && (car = _life.Passing(kind, nth, view.Position)) is not null && over) i = 0;
             if (car is not null)
             {
                 view.Position = car.GlobalTransform.Orthonormalized() * new Vector3(from[0], from[1], -from[2]);

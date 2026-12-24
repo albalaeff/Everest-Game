@@ -122,4 +122,10 @@ public partial class City
         GD.Print($"KTM BODY worst grip error {maxError * 1000:F3} mm");
         GD.Print("KTM BODY COMPLETE");
     }
+
+    // Until whoever is getting in or out has done so, in the time it takes the slowest machine that checks.
+    private async Task AwayFromDoor(Func<int, Task> frames)
+    {
+        for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
+    }
 }

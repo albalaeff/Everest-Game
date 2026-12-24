@@ -119,9 +119,11 @@ internal sealed class TrafficWatch(StreetLife life, PhysicsDirectSpaceState3D sp
             foreach (var hit in space.IntersectShape(query, 6))
             {
                 var other = hit["collider"].As<CollisionObject3D>();
-                if (other.Name.ToString().Contains("Ground")) continue;
+                string node = other.Name;
+                if (node.Contains("Ground")) continue;
                 _hits++;
-                string name = other is AnimatableBody3D ? "another vehicle" : other is CharacterBody3D ? "somebody on foot" : other.Name.ToString().Contains("Officer") ? "the policeman" : "something standing there";
+                string name = other is AnimatableBody3D ? "another vehicle" : other is CharacterBody3D ? "somebody on foot"
+                    : node.Contains("Officer") ? "the policeman" : node.StartsWith("Cow", StringComparison.Ordinal) || node.StartsWith("Dog", StringComparison.Ordinal) ? "an animal" : "something standing there";
                 Tell("drove into " + name, v.Index, (int)(other.GetInstanceId() % 1000003), $"{other.Name} at {other.GlobalPosition.X:F1} {other.GlobalPosition.Z:F1}, layer {other.CollisionLayer}: " + where);
             }
         }

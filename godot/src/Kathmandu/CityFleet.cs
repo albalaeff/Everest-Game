@@ -11,14 +11,6 @@ internal sealed class CityFleet
 {
     internal sealed record Part(Mesh Mesh, Vector3 Origin);
 
-    // How often each kind comes by in a hundred, from Kathmandu's streets: small taxis and hatchbacks,
-    // compact SUVs, more electric cars every year, microbuses, three-wheeled Safa tempos. Buses and
-    // lorries keep to the roads wide enough for them.
-    private static readonly (string Kind, int Share)[] Mix =
-    [
-        ("Rank", 18), ("Kite", 17), ("Crest", 19), ("Volt", 11), ("Ridge", 9), ("Local", 9), ("Tempo", 6), ("Bus", 7), ("Freight", 4)
-    ];
-
     private readonly Dictionary<string, FleetKind> _kinds = [];
     private readonly Dictionary<string, ProxyBatch> _batches = [];
     private readonly ShaderMaterial _many = FleetFinish.Car(many: true);
@@ -42,17 +34,6 @@ internal sealed class CityFleet
     }
 
     internal FleetKind Kind(string name) => _kinds.TryGetValue(name, out var kind) ? kind : _kinds[name] = new(name);
-
-    /// <summary>What comes by next, from a draw of 0 to 99.</summary>
-    internal FleetKind Next(int draw, bool wide)
-    {
-        foreach (var (kind, share) in Mix)
-        {
-            if (draw < share) return Kind(wide || kind is not ("Bus" or "Freight") ? kind : draw % 2 == 0 ? "Rank" : "Local");
-            draw -= share;
-        }
-        return Kind("Rank");
-    }
 
     internal void PrepareProxies()
     {
