@@ -90,6 +90,29 @@ def build(name):
     return name, surfaces
 
 
+def far(surfaces):
+    """What a plain block needs to pass for the good from across the street: its mean colour, how much of it
+    is dyed, and its largest print."""
+    p, c, k, t = [], [], [], []
+    base = 0
+    for _glass, q, _n, _uv, colour, kind, tris in surfaces:
+        p.append(q), c.append(colour), k.append(kind), t.append(tris + base)
+        base += len(q)
+    p, c, k, t = map(np.vstack, (p, c, k, t))
+    area = np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1)
+    first = t[:, 0]
+    prints = np.round(k[first, 1]).astype(int)
+    sizes = {int(f): float(area[prints == f].sum()) for f in set(prints[prints > 0])}
+    best = max(sizes, key=sizes.get, default=0)
+    open_ = c[first, 3:]
+    mean = ((c[first, :3] * (0.45 + 0.55 * open_)) * area[:, None]).sum(0) / area.sum()
+    return dict(
+        colour=[round(float(x), 3) for x in mean],
+        dyed=round(float(area[(k[first, 0] + 0.1) % 1 > 0.3].sum() / area.sum()), 3),
+        family=best if sizes.get(best, 0) > 0.25 * area.sum() else 0,
+    )
+
+
 def write(path, goods):
     blob, views, access, meshes, nodes = bytearray(), [], [], [], []
 
@@ -123,7 +146,7 @@ def write(path, goods):
             idx = put(t.astype(np.uint32 if wide else np.uint16).reshape(-1, 1), "SCALAR", 5125 if wide else 5123, 34963)
             prims.append(dict(attributes=attr, indices=idx, material=int(glass)))
         meshes.append(dict(name=name, primitives=prims))
-        nodes.append(dict(name=name, mesh=len(meshes) - 1))
+        nodes.append(dict(name=name, mesh=len(meshes) - 1, extras=far(surfaces)))
     doc = dict(
         asset=dict(version="2.0", generator="everest shop goods"),
         scene=0,

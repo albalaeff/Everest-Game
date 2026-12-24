@@ -48,9 +48,9 @@ def bowl_plain():
     return g
 
 
-def prayer_wheel():
+def prayer_drum():
     """A hand-held prayer wheel: a repousse drum, a turned handle, a weight on its chain."""
-    g = Good("prayer_wheel")
+    g = Good("prayer_drum")
     g.lathe([(0.0001, 0), (0.012, 0), (0.0135, 0.005), (0.0095, 0.02), (0.0125, 0.045), (0.0125, 0.085), (0.0085, 0.11), (0.011, 0.118), (0.007, 0.124), (0.0001, 0.124)], "5d3219", "wood", seg=18, bend=80, value=2)
     g.at(0, 0.128, 0)
 
@@ -159,18 +159,18 @@ def notebook():
     g = Good("notebook")
     w, h, d = 0.13, 0.18, 0.02
     ragged = lambda p: p + np.stack([0.0012 * noise(p, 160, 1), 0.0012 * noise(p, 170, 2), 0.0005 * noise(p, 90, 3)], 1)
-    g.box(w - 0.004, h - 0.006, d - 0.003, "e9dfc4", "paper", r=0.0008, crisp=14, skew=ragged)
+    g.box(w - 0.004, h - 0.006, d - 0.003, "e9dfc4", "paper", r=0.0008, crisp=5, skew=ragged)
     for z in (-1, 1):
-        g.at(0, 0, z * (d / 2)).box(w, h, 0.0022, "ffffff", "paper", r=0.0008, crisp=8, skew=ragged, dye=True, prints=dict(front=("cloth", (0, 0, 1.2, 1.6)), back=("cloth", (0, 0, 1.2, 1.6))))
+        g.at(0, 0, z * (d / 2)).box(w, h, 0.0022, "ffffff", "paper", r=0.0008, crisp=5, skew=ragged, dye=True, prints=dict(front=("cloth", (0, 0, 1.2, 1.6)), back=("cloth", (0, 0, 1.2, 1.6))))
     g.at(-w / 2, 0, 0).box(0.003, h, d + 0.002, "4a2f1d", "leather", r=0.0012)
     g.at(0.004, h * 0.52, d / 2 + 0.002).box(w * 0.5, h * 0.2, 0.0008, "efe6cd", "paper", r=0.0002)
     g.at().tube([(w * 0.5 + 0.001, h * 0.46, -d / 2), (w * 0.5 + 0.0025, h * 0.46, 0), (w * 0.44, h * 0.46, d / 2 + 0.002), (0, h * 0.455, d / 2 + 0.0035), (-w * 0.49, h * 0.45, d / 2 + 0.002)], 0.0014, "8a2a1c", "cloth", sides=5)
     return g
 
 
-def mask_wood():
+def mask_wood(name="mask_wood", skin="a3231a", trim="d9a63c", brow="1a1512"):
     """A carved and painted Bhairab mask, for the wall. Hangs from y = 0."""
-    g = Good("mask_wood", hangs=True, reach=0.05)
+    g = Good(name, hangs=True, reach=0.05)
 
     def face(p):
         x, y, z = np.abs(p[..., 0]), p[..., 1] + 0.14, p[..., 2]
@@ -196,17 +196,19 @@ def mask_wood():
     def paint(p, _n, _uv):
         x, y = np.abs(p[:, 0]), p[:, 1] + 0.14
         z = p[:, 2]
-        c = np.tile(rgb("a3231a"), (len(p), 1))
-        gold = rgb("d9a63c")
+        c = np.tile(rgb(skin), (len(p), 1))
+        gold = rgb(trim)
         crown = (y > 0.079) | (x > 0.0735)
         c[crown] = gold
         eye = ((x - 0.031) / 0.0118) ** 2 + ((y - 0.022) / 0.009) ** 2 < 1
         c[eye] = rgb("f6f0dd")
         c[((x - 0.031) / 0.0045) ** 2 + ((y - 0.021) / 0.0045) ** 2 < 1] = rgb("121212")
         c[(x < 0.03) & (np.abs(y + 0.0385) < 0.0058) & (z > 0.03)] = rgb("f6f0dd")
-        c[(np.abs(y - 0.034 - 0.3 * (x - 0.018)) < 0.0062) & (x > 0.012) & (x < 0.063) & (z > 0.03)] = rgb("1a1512")
+        c[(np.abs(y - 0.034 - 0.3 * (x - 0.018)) < 0.0062) & (x > 0.012) & (x < 0.063) & (z > 0.03)] = rgb(brow)
         c[(x < 0.0068) & (np.abs(y - 0.052) < 0.013) & (z > 0.04)] = rgb("f6e6b0")
         c[(x < 0.04) & (np.abs(y + 0.046) < 0.0165) & (z < 0.041)] = rgb("6d0f0f")
+        # Bare wood behind.
+        c[z < 0.004] = rgb("8a6238")
         return c * (0.93 + 0.1 * noise(p, 60, 2)[:, None])
 
     g.sculpt(face, (-0.1, -0.275, -0.01), (0.1, -0.005, 0.09), 0.0021, paint, "enamel", faces=5000)
@@ -217,7 +219,7 @@ def flags():
     """A string of prayer flags folded for sale: five colours, block-printed."""
     g = Good("flags")
     for k, c in enumerate(["2459a8", "f0eee6", "c4281f", "2c8b4a", "e6b422"]):
-        g.at((k - 2) * 0.004, 0.0085 * k, 0.012 - 0.022 * k, ry=2.0 * (k % 3 - 1)).folded(0.18, 0.0085, 0.15, c, "cloth", layers=1, seed=k)
+        g.at((k - 2) * 0.004, 0.0085 * k, 0.012 - 0.022 * k, ry=2.0 * (k % 3 - 1)).folded(0.18, 0.0085, 0.15, c, "cloth", layers=1, seed=k, crisp=3)
         for j in range(5):
             g.at((k - 2) * 0.004 - 0.05 + 0.025 * j, 0.0085 * (k + 1) + 0.0003, 0.06 - 0.022 * k).box(0.016, 0.0003, 0.012, "26242a", "cloth", r=0.0001)
     g.at().tube(curve([(-0.095, 0.03, 0.04), (-0.12, 0.004, 0.06), (-0.06, 0.003, 0.1), (0.02, 0.003, 0.095)], 18), 0.0013, "f0eee6", "cloth", sides=4)
@@ -227,12 +229,13 @@ def flags():
 # Kitchen, tea and cafe ----------------------------------------------------------------------
 
 
-def tea_glass():
-    """Milk tea in a small ribbed tumbler."""
-    g = Good("tea_glass")
+def tea_glass(full=True):
+    """Milk tea in a small ribbed tumbler, or the tumbler washed and dried."""
+    g = Good("tea_glass" if full else "tumbler")
     ribs = lambda a, y: 1 + 0.018 * np.cos(a * 14) * smooth(0.012, 0.02, y) * smooth(0.06, 0.05, y)
-    g.lathe([(0.0001, 0.005), (0.022, 0.005), (0.0268, 0.064), (0.0001, 0.0641)], "b07843", "liquid", seg=28)
-    g.lathe([(0.0268, 0.0642), (0.0245, 0.0647), (0.0001, 0.0643)], "c99a64", "food", seg=24, value=0.9)
+    if full:
+        g.lathe([(0.0001, 0.005), (0.022, 0.005), (0.0268, 0.064), (0.0001, 0.0641)], "b07843", "liquid", seg=28)
+        g.lathe([(0.0268, 0.0642), (0.0245, 0.0647), (0.0001, 0.0643)], "c99a64", "food", seg=24, value=0.9)
     g.lathe([(0.0001, 0), (0.0235, 0), (0.0245, 0.002), (0.0292, 0.074), (0.0288, 0.0752), (0.028, 0.0745), (0.0274, 0.066)], "e4efec", "glaze", seg=42, wide=ribs, glass=True, value=0.06, bend=80)
     return g
 
@@ -329,6 +332,49 @@ def thali():
     return g.at()
 
 
+def pile(name, profile, t, n, pitch, seg=36, stuff="steel", colour=STEEL):
+    """A nested stack of the same turned vessel: each shows its rim and a finger of its side."""
+
+    def make():
+        g = Good(name, reach=0.03)
+        rng = np.random.default_rng(n)
+        p = np.asarray(profile, float)
+        for k in range(n):
+            g.at(rng.normal(0, 0.0009), k * pitch, rng.normal(0, 0.0009), rx=rng.normal(0, 0.35), rz=rng.normal(0, 0.35))
+            if k == n - 1:
+                g.lathe(wall(p, t), colour, stuff, seg=seg, bend=65)
+            else:
+                rim = wall(p[max(0, len(p) - 3) :] if k else p, t)
+                g.lathe(rim, colour, stuff, seg=seg, bend=65)
+        return g.at()
+
+    return make
+
+
+def nanglo():
+    """A round woven bamboo tray."""
+    g = Good("nanglo", reach=0.05)
+    r = 0.235
+
+    def weave(p, _n, _uv):
+        u, v = np.floor(p[:, 0] / 0.011), np.floor(p[:, 2] / 0.011)
+        over = (u + v) % 2 > 0
+        c = np.where(over[:, None], rgb("c9a566"), rgb("a9824a"))
+        return c * (0.85 + 0.2 * noise(p, 40, 2))[:, None]
+
+    k, a = np.meshgrid(np.linspace(-1, 1, 43), np.linspace(-1, 1, 43))
+    x, z = k * np.sqrt(1 - a**2 / 2) * r, a * np.sqrt(1 - k**2 / 2) * r
+    d = np.hypot(x, z) / r
+    y = 0.006 + 0.03 * smooth(0.72, 1, d) + 0.0012 * (((np.arange(43)[None] + np.arange(43)[:, None]) % 2) - 0.5)
+    g.grid(np.stack([x, y, z], 2), weave, "wood", both=True)
+    t = np.linspace(0, 2 * np.pi, 61)
+    for q, rr in ((0.036, 0.0058), (0.028, 0.005)):
+        g.tube(np.stack([np.sin(t) * r * 1.005, 0 * t + q, np.cos(t) * r * 1.005], 1), rr, "8a6231", "wood", sides=6, caps=False)
+    for b in np.arange(16) * np.pi / 8:
+        g.at(np.sin(b) * r * 1.008, 0.032, np.cos(b) * r * 1.008, ry=np.degrees(b)).box(0.008, 0.02, 0.015, "6d4a22", "wood", r=0.002, skew=lambda p: p - [0, 0.01, 0])
+    return g.at()
+
+
 def cutlery():
     """Spoons and forks standing in a steel tumbler."""
     g = Good("cutlery")
@@ -348,9 +394,9 @@ def cutlery():
     return g
 
 
-def cup():
-    """A cappuccino with a poured leaf, on its saucer."""
-    g = Good("cup")
+def cup(full=True):
+    """A cappuccino with a poured leaf, on its saucer. Dry, it waits on the shelf."""
+    g = Good("cup" if full else "cup_dry")
     g.lathe(wall([(0.0001, 0.001), (0.03, 0.0), (0.034, 0.002), (0.06, 0.009), (0.072, 0.0145)], 0.0028), "ffffff", "glaze", seg=40, bend=80, dye=True)
     g.at(0, 0.0055, 0).lathe(wall([(0.0001, 0.002), (0.021, 0), (0.0225, 0.003), (0.034, 0.016), (0.0415, 0.036), (0.0435, 0.055)], 0.0028), "ffffff", "glaze", seg=36, bend=80, dye=True)
 
@@ -365,8 +411,11 @@ def cup():
     k, a = np.meshgrid(np.linspace(-1, 1, 41), np.linspace(-1, 1, 41))
     # A round top cut into a fine grid, for the milk's drawing.
     s = np.sqrt(np.clip(1 - k**2 / 2, 0, 1)), np.sqrt(np.clip(1 - a**2 / 2, 0, 1))
-    g.grid(np.stack([k * s[1] * 0.0385, 0 * k + 0.0475, a * s[0] * 0.0385], 2), crema, "food", value=0.95)
+    if full:
+        g.grid(np.stack([k * s[1] * 0.0385, 0 * k + 0.0475, a * s[0] * 0.0385], 2), crema, "food", value=0.95)
     g.tube(curve([(0.04, 0.044, 0), (0.06, 0.045, 0), (0.064, 0.03, 0), (0.052, 0.018, 0), (0.035, 0.018, 0)], 16), 0.004, "ffffff", "glaze", sides=8, dye=True, flat=1.4)
+    if not full:
+        return g.at()
     g.at(0, 0.016, 0.052, rz=4).tube([(-0.05, 0, 0), (0.02, 0, 0), (0.035, 0, 0)], [0.0022, 0.0016, 0.002], STEEL, "chrome", sides=6, flat=0.5)
     g.at(0.047, 0.013, 0.052).ball(0.0135, 0.0032, 0.009, STEEL, "chrome", sides=10, rings=5)
     return g.at()
@@ -465,7 +514,7 @@ def coffee_bag():
         crush = 0.0022 * noise(p, 55, 4) + 0.001 * noise(p, 130, 6)
         return np.stack([x + crush * 0.4, p[:, 1], z + crush * np.sign(p[:, 2])], 1)
 
-    g.box(w, h, d, WHITE, "film", r=0.003, seg=1, crisp=12, skew=slab, prints=dict(front="coffee", back="coffee", left=("coffee", (0, 0, 0.12, 1)), right=("coffee", (0.88, 0, 1, 1))))
+    g.box(w, h, d, WHITE, "film", r=0.003, seg=1, crisp=9, skew=slab, prints=dict(front="coffee", back="coffee", left=("coffee", (0, 0, 0.12, 1)), right=("coffee", (0.88, 0, 1, 1))))
     g.at(0, h - 0.012, 0.005).box(w + 0.02, 0.006, 0.003, "e8c65a", "steel", r=0.0008)
     g.at(0, 0.155, 0.021, rx=65).lathe([(0.0001, 0.001), (0.0065, 0.001), (0.007, 0)], "e9e6dc", "plastic", seg=14, flip=True)
     return g.at()
@@ -623,11 +672,18 @@ def cake(rng):
 
 
 GOODS = {
-    "bowl_sing": bowl_sing, "bowl_plain": bowl_plain, "prayer_wheel": prayer_wheel, "butter_lamp": butter_lamp,
+    "bowl_sing": bowl_sing, "bowl_plain": bowl_plain, "prayer_drum": prayer_drum, "butter_lamp": butter_lamp,
     "buddha": buddha, "khukuri": khukuri, "incense": incense, "notebook": notebook, "mask_wood": mask_wood,
-    "flags": flags, "tea_glass": tea_glass, "kettle": kettle, "steamer": steamer, "momo_plate": momo_plate,
-    "thali": thali, "cutlery": cutlery, "cup": cup, "espresso": espresso, "grinder": grinder, "radio": radio,
+    "mask_blue": lambda: mask_wood("mask_blue", "1f3f7a", "d9a63c", "f0c848"),
+    "mask_white": lambda: mask_wood("mask_white", "e6dcc6", "b5281e", "1a1512"),
+    "mask_green": lambda: mask_wood("mask_green", "2f6a44", "d9a63c", "f0e0b0"),
+    "flags": flags, "tea_glass": tea_glass, "tumbler": lambda: tea_glass(False), "kettle": kettle, "steamer": steamer, "momo_plate": momo_plate,
+    "thali": thali, "cutlery": cutlery, "cup": cup, "cup_dry": lambda: cup(False), "espresso": espresso, "grinder": grinder, "radio": radio,
     "coffee_bag": coffee_bag, "cooker": cooker, "wok": wok, "sweet_box": sweet_box,
+    "nanglo": nanglo,
+    "plates": pile("plates", [(0.0001, 0.001), (0.13, 0.0), (0.142, 0.003), (0.149, 0.02), (0.153, 0.022)], 0.0014, 9, 0.0075, 44),
+    "bowls": pile("bowls", [(0.0001, 0), (0.03, 0), (0.044, 0.012), (0.052, 0.032), (0.056, 0.05)], 0.0013, 7, 0.0125, 30),
+    "tumblers": pile("tumblers", [(0.0001, 0), (0.027, 0), (0.029, 0.004), (0.035, 0.09)], 0.0012, 6, 0.017, 26),
     "tray_laddu": heap("tray_laddu", laddu, tiers(6, 5, 0.0425, 0.0405, 0.031, 3)),
     "tray_barfi": heap("tray_barfi", barfi, tiers(7, 5, 0.0385, 0.0385, 0.0175, 2)),
     "tray_jalebi": heap("tray_jalebi", jalebi, tiers(4, 3, 0.064, 0.062, 0.0095, 3)),

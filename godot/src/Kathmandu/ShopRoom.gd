@@ -44,6 +44,9 @@ var _proxy := Node3D.new()
 var _fan := Node3D.new()
 var _lamp := OmniLight3D.new()
 var _display: Array[Vector3] = []
+var _table_top := Vector3.ZERO
+# Which way the room faces, its power and its daylight, as last told to the goods.
+var _lit := Vector3.INF
 var _loaded := false
 var _inside := false
 var _shown := Node3D.new()
@@ -344,8 +347,35 @@ func _seating(k: Kit) -> void:
         k.box(seat,Vector3(.82,.084,.368),_colour,"wood")
         for leg in [-1,1]:
             k.box(seat+Vector3(.318*leg,-.21,0),Vector3(.082,.42,.29),DARK,"wood")
-    _stock.shelf(k,_trade,Vector3(x,.773,z),1)
+    # Two places laid, one of them just served. The base batch lives all day: draw only plain
+    # shapes with it and leave the goods to the dressing.
+    _table_top = Vector3(x,.773,z)
 
+func _lay_table(k: Kit) -> void:
+    if _table_top == Vector3.ZERO:
+        return
+    var p := _table_top
+    k.part()
+    for s in [-1,1]:
+        var q := p+Vector3(.03*s,0,.24*s)
+        match _trade:
+            "momo":
+                k.thing("momo_plate",q,Vector3(0,s*.7,0))
+                _stock.put(k,"cutlery",p+Vector3(.3,0,.16*s))
+                k.thing("tumblers",p+Vector3(-.26,0,.2*s),Vector3.ZERO,0,"ffffff",1.,.8)
+            "tea":
+                _stock.put(k,"tea_glass",q,30*s)
+                _stock.fill(k,"biscuits",p+Vector3(-.22,0,.1*s),Vector2(.2,.07),{"i":s+1,"deep":1})
+            _:
+                _stock.put(k,"cup",q,70*s,2+s)
+    match _trade:
+        "momo":
+            k.thing("jar_label",p+Vector3(-.05,0,0),Vector3(0,.4,0),4,"a5260f")
+            k.thing("bottle_oil",p+Vector3(.09,0,-.03),Vector3(0,-.3,0),7,"b0230f")
+        "tea":
+            _stock.put(k,"jar_big",p+Vector3(.16,0,-.04),0,6)
+        _:
+            _stock.put(k,"tray_cake",p+Vector3(-.02,.002,0),90)
 
 func _rows(side: int) -> int:
     if _trade in ["tea","momo","cafe","barber"]:
@@ -408,18 +438,23 @@ func _dress() -> void:
         if _work_side(side):
             continue
         k.bay(Vector3(side * (_half-.52),0,-3.37), -side*PI*.5)
-        for row in _rows(side):
-            for col in 6:
-                var slot: int = row*6+col+_layout*17+(7 if side>0 else 0)
-                if slot%11 == 3 or (col < 3 and row == 1 and side == 1):
+        for col in 6:
+            # Each third of the wall is drawn as finely as its own distance asks.
+            if col%2 == 0:
+                k.part()
+            for row in _rows(side):
+                var slot: int = row*7+col+_layout*17+(7 if side>0 else 0)
+                if slot%13 == 3 or (col < 3 and row == 1 and side == 1):
                     continue
                 var x := (col-2.5)*.577
                 _stock.shelf(k,_trade,Vector3(x,.216+row*.465,.017),slot)
                 if (col+row)%3 == 0:
-                    k.box(Vector3(x,.183+row*.465,.293),Vector3(.128,.053,.008),CREAM,"paper")
+                    _stock.price(k,Vector3(x+.17,.216+row*.465,.243),slot,8.-slot%17)
     k.bay()
     for i in _display.size():
+        k.part()
         _stock.feature(k,_trade,_display[i],i%3)
+    k.part()
     var w := minf(2.62,_half-.48)
     var cols := floori((w-.12)/.54)
     for row in 3:
@@ -427,45 +462,48 @@ func _dress() -> void:
             if row == 1 and i == 0:
                 continue
             _stock.shelf(k,_trade,Vector3(-.26-w*.5+(i-(cols-1)*.5)*.54,.551+row*.484,-7.43),row*7+i+9)
+    _lay_table(k)
+    k.part()
     _till(k)
     _wiring(k)
     k.flush()
     _loaded = true
+    _lit = Vector3.INF
 
 func _till(k: Kit) -> void:
     # Preserve the view of the existing seller. The register display faces the queue.
     var x := 1.77 if _anchor else -.45
     var p := Vector3(x,1.02,-5.75)
-    k.box(p+Vector3.UP*.042,Vector3(.44,.084,.37),"434340","metal")
-    k.box(p+Vector3.UP*.164,Vector3(.06,.172,.07),DARK,"metal")
-    k.box(p+Vector3.UP*.312,Vector3(.431,.226,.061),"25282d","rubber")
-    k.box(p+Vector3(0,.312,.034),Vector3(.395,.194,.013),"243c39")
-    _readout = k.label(p+Vector3(0,.312,.044),"NPR     0.00",.039,"a6e5ca")
+    # Keys and drawer to the seller, a small display on a post to the queue.
+    k.thing("till",p,Vector3(0,PI,0))
+    k.tube(p+Vector3(.12,.29,.09),Vector3(.022,.3,.022),DARK,"metal")
+    k.box(p+Vector3(.12,.45,.09),Vector3(.25,.085,.042),"25282d","rubber")
+    k.box(p+Vector3(.12,.45,.112),Vector3(.226,.062,.003),"17332c")
+    _readout = k.label(p+Vector3(.12,.45,.1145),"NPR     0.00",.026,"a6e5ca")
     if _anchor:
         _drawer.position = p
         var slide := Kit.new(_drawer,17.)
-        slide.box(Vector3(0,.044,-.19),Vector3(.41,.071,.32),STEEL,"metal")
-        slide.box(Vector3(0,.046,-.359),Vector3(.42,.083,.025),"283237","metal")
-        slide.box(Vector3(0,.052,-.38),Vector3(.123,.023,.024),BRASS,"brass")
+        slide.box(Vector3(0,.044,-.025),Vector3(.33,.06,.31),STEEL,"metal")
+        slide.box(Vector3(0,.044,-.189),Vector3(.342,.07,.014),"50545a","metal")
+        slide.box(Vector3(0,.046,-.2),Vector3(.1,.016,.016),STEEL,"metal")
         for j in 3:
-            slide.box(Vector3((j-1)*.119,.081,-.248),Vector3(.094,.012,.141),
+            slide.box(Vector3((j-1)*.1,.077,-.09),Vector3(.082,.012,.141),
                 ["bac89b","c7a6a4","a7c6ce"][j],"paper")
         slide.flush()
+    # The day's bills, a calculator's worth of sums, and something to write with.
     for j in 3:
-        k.box(Vector3(.69+j*.014,1.024+j*.004,-5.62),Vector3(.208,.004,.293),CREAM,"paper",Vector3(0,.08*j,0))
-    for j in 8:
-        k.box(Vector3(.697,1.036,-5.73+j*.026),Vector3(.152,.001,.002),"847568","paper")
-    k.rod(Vector3(.88,1.03,-5.76),Vector3(.929,1.03,-5.6),.013,"18456c")
+        k.box(Vector3(.69+j*.014,1.024+j*.002,-5.62),Vector3(.148,.002,.21),CREAM,"paper",Vector3(0,.08*j,0))
+    for j in 9:
+        k.box(Vector3(.70-.01*(j%3),1.0302,-5.70+j*.018),Vector3(.112-.02*(j%3),.0004,.0016),"6a6e7c","paper",Vector3(0,.16,0))
+    _stock.put(k,"pens",Vector3(.9,1.02,-5.79),30,1)
+    _stock.put(k,"notebook",Vector3(1.1,1.02,-5.92),0,2)
     if _anchor:
-        k.tube(Vector3(.21,1.066,-5.62),Vector3(.088,.092,.088),_colour,"ceramic")
-        k.tube(Vector3(.21,1.114,-5.62),Vector3(.076,.003,.076),"713a24")
-    if _anchor:
+        _stock.put(k,"tea_glass",Vector3(.33,1.02,-5.52),20)
+        k.tube(Vector3(.33,1.0215,-5.52),Vector3(.1,.003,.1),STEEL,"metal")
         _stock.shelf(k, _trade, Vector3(-1.81,1.02,-5.65),0)
         _stock.shelf(k, _trade, Vector3(-1.11,1.02,-5.62),1)
         if _trade == "kirana":
-            k.box(Vector3(-.38,1.068,-5.69),Vector3(.445,.096,.314),"5a7883","metal")
-            k.tube(Vector3(-.38,1.135,-5.69),Vector3(.29,.048,.29),STEEL,"metal")
-            k.label(Vector3(-.38,1.062,-5.521),"0.000 kg",.035,CREAM)
+            _stock.put(k,"scale",Vector3(-.40,1.02,-5.69),0,1)
     # A tear-off stock sheet, pin, ruled columns and a turned corner behind the seller.
     p = Vector3(1.71,1.60,-7.76)
     k.box(p,Vector3(.49,.69,.022),CREAM,"paper")
@@ -578,7 +616,21 @@ func _operate(dt: float) -> void:
         for mesh in _shell.get_children() + _fittings.get_children():
             if mesh is MultiMeshInstance3D:
                 mesh.set_instance_shader_parameter("supply",light)
+    var lit := Vector3(global_rotation.y,snappedf(light,.02),.12 if _night else .6 if _rain else 1.)
+    if _loaded and lit != _lit:
+        _lit = lit
+        _tell_goods(_fittings)
     _lamp.light_energy = (2.18 if _night else 1.96)*light
+
+# The goods' shine shows the room round them, so they need to know how it stands and how it is lit.
+func _tell_goods(node: Node) -> void:
+    for batch in node.get_children():
+        if batch.is_in_group("shop_goods"):
+            batch.set_instance_shader_parameter("room_yaw",_lit.x)
+            batch.set_instance_shader_parameter("supply",_lit.y)
+            batch.set_instance_shader_parameter("daylight",_lit.z)
+        elif batch.get_child_count():
+            _tell_goods(batch)
 
 func _make_tracks() -> void:
     add_child(_tracks)
@@ -607,7 +659,7 @@ func _make_steam() -> void:
     fog.albedo_texture = texture
     card.material = fog
     _steam.mesh = card
-    _steam.position = _display[0]+(Vector3(-.25,.408,0) if _trade=="momo" else Vector3(-.13,.345,.095))
+    _steam.position = _display[0]+(Vector3(-.45,.34,-.03) if _trade=="momo" else Vector3(-.30,.32,.06))
     _steam.emitting = false
     _steam.amount = 12
     _steam.lifetime = 1.72

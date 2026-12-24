@@ -500,10 +500,10 @@ def mat_roll():
 
     a = np.linspace(0, 2 * np.pi, 37)
     ring = lambda x, k: np.stack([0 * a + x, r + np.cos(a) * r * k, -np.sin(a) * r * k], 1)
-    g.grid(np.stack([ring(-l / 2 + l * t, 1 - 0.04 * np.exp(-(((abs(t - 0.5) - 0.28) / 0.03) ** 2))) for t in np.linspace(0, 1, 27)]), "ffffff", "rubber", wrap=True, dye=True)
+    g.grid(np.stack([ring(-l / 2 + l * t, 1 - 0.04 * np.exp(-(((abs(t - 0.5) - 0.28) / 0.03) ** 2))) for t in np.linspace(0, 1, 27)]), "ffffff", "rubber", wrap=True, dye=True, flip=True)
     for s in (-1, 1):
-        g.grid(np.stack([ring(s * l / 2, k) for k in np.linspace(1, 0.001, 24)]), spiral, "rubber", wrap=True, flip=s < 0, dye=True)
-        g.grid(np.stack([ring(s * 0.14 - 0.011, 0.985), ring(s * 0.14 + 0.011, 0.985)]), INK, "cloth", wrap=True)
+        g.grid(np.stack([ring(s * l / 2, k) for k in np.linspace(1, 0.001, 24)]), spiral, "rubber", wrap=True, flip=s > 0, dye=True)
+        g.grid(np.stack([ring(s * 0.14 - 0.011, 0.985), ring(s * 0.14 + 0.011, 0.985)]), INK, "cloth", wrap=True, flip=True)
         g.at(s * 0.14, r * 1.5, r * 0.84, rx=-32).box(0.028, 0.02, 0.007, INK, "plastic", r=0.002).at()
     return g
 
@@ -616,6 +616,17 @@ def hose():
     return g
 
 
+def gear_box():
+    """A maker's carton of spares, taped down the middle."""
+    g = Good("gear_box")
+    w, h, d = 0.16, 0.16, 0.2
+    dent = lambda p: p + 0.0012 * np.stack([noise(p, 26, 1), 0 * p[:, 0], noise(p, 24, 2)], 1)
+    g.box(w, h, d, WHITE, "paper", r=0.0014, crisp=3, skew=dent, prints=dict(front="gear", back="gear", left="gear", right="gear"))
+    g.at(0, h, 0).box(0.045, 0.0006, d + 0.0014, "c9b48a", "film", r=0.0002)
+    g.at(0, h - 0.045, d / 2 + 0.0008).box(0.045, 0.045, 0.0006, "c9b48a", "film", r=0.0002)
+    return g.at()
+
+
 def case_hard():
     """A ribbed equipment case with two latches."""
     g = Good("case_hard", reach=0.15)
@@ -640,5 +651,5 @@ GOODS = {
     "headlamp": headlamp, "flask": flask, "bottle_wide": bottle_wide, "gas": gas, "gloves": gloves,
     "beanie": beanie, "goggles": goggles, "poles": poles, "mat_roll": mat_roll,
     "sunglasses": sunglasses, "cylinder": cylinder, "regulator": regulator, "mask": mask,
-    "hose": hose, "case_hard": case_hard,
+    "hose": hose, "gear_box": gear_box, "case_hard": case_hard,
 }  # fmt: skip

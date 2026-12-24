@@ -202,7 +202,7 @@ class Good:
             self.grid(pts, colour, stuff, uv=m, wrap=True, **kw)
         return self
 
-    def folded(self, w, h, d, colour, stuff, layers=3, print_=None, repeat=0.2, seed=0, **kw):
+    def folded(self, w, h, d, colour, stuff, layers=3, print_=None, repeat=0.2, seed=0, crisp=6, **kw):
         """Cloth folded flat: each layer turned back at the front, none quite in line."""
         rng = np.random.default_rng(seed + 5)
         t = h / layers
@@ -217,7 +217,7 @@ class Good:
                 prints = dict(front=(print_, (0, 0, a, b)), back=(print_, (0, 0, a, b)), left=(print_, (0, 0, c, b)), right=(print_, (0, 0, c, b)), top=(print_, (0, 0, a, c)))
             at = base + spin @ np.array([rng.uniform(-1, 1) * w * 0.008, k * t, rng.uniform(-1, 1) * d * 0.01])
             self._at = at
-            self.box(ww, t * 1.03, dd, colour, stuff, r=t * 0.49, seg=2, crisp=6, skew=slack, prints=prints, **kw)
+            self.box(ww, t * 1.03, dd, colour, stuff, r=t * 0.49, seg=2, crisp=crisp, skew=slack, prints=prints, **kw)
         self._at = base
         return self
 

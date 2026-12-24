@@ -150,17 +150,17 @@ def spool(name, h, r, cone):
         g = Good(name)
         if cone:
             g.lathe([(0.0001, 0), (r, 0), (r, 0.003), (r * 0.93, 0.004)], "e9e3d2", "plastic", seg=22)
-            n = 26
+            n = 16
             y = np.linspace(0.004, h * 0.9, n)
             rr = r * (0.95 - 0.42 * y / h)
             g.lathe(np.c_[rr + 0.0004 * (np.arange(n) % 2), y], "ffffff", "cloth", seg=22, bend=90, dye=True, value=900)
             g.lathe([(rr[-1], y[-1]), (r * 0.34, h * 0.915), (r * 0.3, h), (r * 0.2, h), (0.0001, h * 0.95)], "e9e3d2", "plastic", seg=18, bend=60)
         else:
-            g.lathe([(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=20)
-            n = 18
+            g.lathe([(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=14)
+            n = 10
             y = np.linspace(0.005, h - 0.005, n)
-            g.lathe(np.c_[r * 0.86 + 0.0004 * (np.arange(n) % 2), y], "ffffff", "cloth", seg=20, bend=90, dye=True, value=900)
-            g.lathe([(r * 0.8, h - 0.005), (r, h - 0.0025), (r, h), (r * 0.3, h), (r * 0.28, h - 0.004), (0.0001, h - 0.004)], "e9e3d2", "plastic", seg=20)
+            g.lathe(np.c_[r * 0.86 + 0.0004 * (np.arange(n) % 2), y], "ffffff", "cloth", seg=14, bend=90, dye=True, value=900)
+            g.lathe([(r * 0.8, h - 0.005), (r, h - 0.0025), (r, h), (r * 0.3, h), (r * 0.28, h - 0.004), (0.0001, h - 0.004)], "e9e3d2", "plastic", seg=14)
         return g
 
     return make

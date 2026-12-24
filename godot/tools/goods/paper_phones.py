@@ -130,10 +130,10 @@ def on_case(g, w, h):
 
 
 def on_cable(g, w, h):
-    for k in range(6):
-        a = np.linspace(0, 2 * np.pi, 25)
+    for k in range(4):
+        a = np.linspace(0, 2 * np.pi, 21)
         r = 0.026 + 0.0008 * (k % 3)
-        g.at().tube(np.stack([np.sin(a) * r, -h * 0.55 + np.cos(a) * r * 1.25, 0 * a + 0.004 + 0.0032 * (k // 2) + 0.0008 * np.sin(a * 2 + k)], 1), 0.0016, WHITE, "rubber", sides=5, caps=False)
+        g.at().tube(np.stack([np.sin(a) * r, -h * 0.55 + np.cos(a) * r * 1.25, 0 * a + 0.004 + 0.0032 * (k // 2) + 0.0008 * np.sin(a * 2 + k)], 1), 0.002, WHITE, "rubber", sides=4, caps=False)
     g.at(0, -h * 0.55 - 0.012, 0.004).box(0.009, 0.024, 0.012, INK, "plastic", r=0.003)
     for s in (-1, 1):
         g.at(s * 0.024, -h * 0.93, 0.005).box(0.0095, 0.021, 0.006, WHITE, "plastic", r=0.002, seg=2)
@@ -141,17 +141,17 @@ def on_cable(g, w, h):
 
 
 def on_buds(g, w, h):
-    g.at(0, -h * 0.62, 0.012).box(0.052, 0.045, 0.022, WHITE, "glaze", r=0.0105, seg=4)
+    g.at(0, -h * 0.62, 0.012).box(0.052, 0.045, 0.022, WHITE, "glaze", r=0.0105, seg=3)
     g.at(0, -h * 0.62 + 0.03, 0.012).box(0.0455, 0.0008, 0.0224, "b9bcbf", "plastic", r=0.0004)
     for s in (-1, 1):
-        g.at(s * 0.016, -h * 0.28, 0.01).ball(0.0075, 0.0075, 0.007, WHITE, "glaze", sides=12, rings=8)
-        g.at().tube([(s * 0.016, -h * 0.28 + 0.006, 0.013), (s * 0.018, -h * 0.28 - 0.018, 0.013)], 0.0028, WHITE, "glaze", sides=8)
+        g.at(s * 0.016, -h * 0.28, 0.01).ball(0.0075, 0.0075, 0.007, WHITE, "glaze", sides=9, rings=6)
+        g.at().tube([(s * 0.016, -h * 0.28 + 0.006, 0.013), (s * 0.018, -h * 0.28 - 0.018, 0.013)], 0.0028, WHITE, "glaze", sides=6)
 
 
 def charger():
     """A power bank with a wall charger beside it."""
     g = Good("charger")
-    g.at(-0.03, 0, 0).box(0.068, 0.142, 0.021, "ffffff", "plastic", r=0.008, seg=3, dye=True, value=0.45)
+    g.at(-0.03, 0, 0).box(0.068, 0.142, 0.021, "ffffff", "plastic", r=0.008, seg=2, dye=True, value=0.45)
     for k in range(4):
         g.at(-0.05 + 0.007 * k, 0.018, 0.0105).box(0.003, 0.003, 0.0006, "58d68a" if k < 3 else "3a4a3f", "screen", r=0.0002)
     g.at(0.032, 0, 0.005).box(0.036, 0.046, 0.034, WHITE, "plastic", r=0.006, seg=3, value=0.35)

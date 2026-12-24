@@ -39,10 +39,10 @@ def biscuits():
     w, h, d = 0.165, 0.062, 0.046
     crush = lambda p: p + np.stack([0 * p[:, 0], 0.0011 * noise(p, 70, 3), 0.0013 * noise(p, 60, 4)], 1)
     side = ("biscuit", (0, 0.86, 1, 1.0))
-    g.box(w, h, d, WHITE, "film", r=0.007, seg=2, crisp=12, skew=crush, prints=dict(front="biscuit", back="biscuit", top="biscuit", bottom=side))
+    g.box(w, h, d, WHITE, "film", r=0.007, seg=1, crisp=8, skew=crush, prints=dict(front="biscuit", back="biscuit", top="biscuit", bottom=side))
     for s in (-1, 1):
         g.sheet(lambda u, v, s=s: (s * (w / 2 - 0.001 + v * 0.011), h / 2 + (u - 0.5) * h * 0.96 * (0.72 + 0.28 * v) * s, 0.0009 * np.sin(v * 30) + 0.004 * v * np.sin(u * 5)),
-                8, 6, "b9bcc0", "foil", both=True)
+                5, 3, "b9bcc0", "foil", both=True)
     return g
 
 
@@ -241,14 +241,14 @@ def eggs():
         cup = np.cos(x / pitch * 2 * np.pi + (np.pi if n % 2 == 0 else 0)) + np.cos(z / pitch * 2 * np.pi + (0 if m % 2 else np.pi))
         return x, 0.016 - cup * 0.0075, z
 
-    g.sheet(tray, 24, 20, "a3988a", "paper", both=True)
+    g.sheet(tray, 18, 15, "a3988a", "paper", both=True)
     rng = np.random.default_rng(4)
-    egg = [(0.0001, 0)] + [(0.0215 * np.sin(t) * (1 + 0.13 * np.cos(t)), 0.0277 * (1 - np.cos(t))) for t in np.linspace(0.32, np.pi - 0.32, 7)] + [(0.0001, 0.0555)]
+    egg = [(0.0001, 0)] + [(0.0215 * np.sin(t) * (1 + 0.13 * np.cos(t)), 0.0277 * (1 - np.cos(t))) for t in np.linspace(0.36, np.pi - 0.36, 6)] + [(0.0001, 0.0555)]
     for i in range(n):
         for j in range(m):
             tint = rgb("d9a77c") + (rgb("f1dcc0") - rgb("d9a77c")) * rng.uniform(0, 1)
             g.at((i - (n - 1) / 2) * pitch, 0.007, (j - (m - 1) / 2) * pitch, rx=rng.uniform(-7, 7), rz=rng.uniform(-7, 7))
-            g.lathe(egg, tint, "food", seg=11, bend=60, value=0.45)
+            g.lathe(egg, tint, "food", seg=9, bend=60, value=0.45)
     return g.at()
 
 
