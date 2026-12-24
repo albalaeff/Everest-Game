@@ -1,6 +1,6 @@
 extends Node3D
 ## What lies on the two wide counters of the market lane between Asan and Indra Chowk (Valley.OldTown.cs,
-## MarketShop): a handloom's cloth, or a flower seller's baskets. x runs along the front, y up from the
+## MarketShop): a handloom's cloth, or a greengrocer's trays. x runs along the front, y up from the
 ## shop's floor and z out to the street. Posts stand on the counter this far from its middle.
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
@@ -10,10 +10,9 @@ const NEAR := 13.
 const POST := 1.04
 const TOP := .835
 const RAIL := 2.36
-# Pieces of Asan's: Produce.cs.
-const MARIGOLD := 20
-const LEMON := 17
-const GINGER := 13
+# Pieces of Asan's (Produce.cs), in the order they lie: tomatoes, lemons, onions, cucumbers, aubergines,
+# potatoes, marigolds for the temple, chillies, garlic, oranges, beans, apples, ginger.
+const TRAYS := [0, 17, 2, 16, 14, 1, 20, 11, 12, 3, 15, 4, 13]
 
 var k: RefCounted
 
@@ -27,7 +26,7 @@ func build(trade: int, width: float) -> void:
         if trade == HANDLOOM:
             _cloth(bays[i][0], bays[i][1], i)
         else:
-            _flowers(bays[i][0], bays[i][1], i)
+            _greens(bays[i][0], bays[i][1], i)
     k.flush()
 
 
@@ -64,8 +63,8 @@ func _cloth(a: float, b: float, bay: int) -> void:
         k.thing(good, Vector3(a + (c + .5)*(b - a)/n, RAIL, .1), Vector3(0, sin(c*2.7 + bay)*.12, 0), _print(good, bay*5 + c), _hue(good, bay*5 + c))
 
 
-# Round trays of marigolds, with the lemons and ginger that go with them to a temple, under strings of garlands.
-func _flowers(a: float, b: float, bay: int) -> void:
+# Round trays of vegetables, no two neighbours alike, under strings of garlands.
+func _greens(a: float, b: float, bay: int) -> void:
     var n := floori((b - a)/.52)
     for c in n:
         var x := a + (c + .5)*(b - a)/n
@@ -74,8 +73,7 @@ func _flowers(a: float, b: float, bay: int) -> void:
             if row:
                 k.box(p - Vector3(0, .065, 0), Vector3((b - a)/n, .13, .5), "70412d", "wood")
             k.thing("nanglo", p, Vector3(0, c*1.3 + row, 0))
-            var other := row == 1 and (c + bay) % 3 == 1
-            k.heap((LEMON if c % 2 else GINGER) if other else MARIGOLD, p + Vector3.UP*.012, Vector2(.42, .42), .13 if other else .17, true)
+            k.heap(TRAYS[(bay*4 + c + row*6) % TRAYS.size()], p + Vector3.UP*.012, Vector2(.43, .43), .2, true)
     k.rod(Vector3(a, RAIL, .1), Vector3(b, RAIL, .1), .028, "7a5a38", "wood")
     n = floori((b - a)/.24)
     for c in n:

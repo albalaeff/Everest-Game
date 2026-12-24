@@ -18,7 +18,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 
 After you stow the suitcase, stay on foot and choose **Esc → Locations → Old city walk**. This leaves the car where you parked it. You can also travel to Durbar Square from the map. Use **E** to sketch a nearby feature, take or deliver the parcel and speak to the resident. Press **J** to open the journal, **↑ / ↓** to turn pages and **J** to return. Your drawings and parcel progress are kept in `old-town.txt` beside the expedition save.
 
-From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The flower and textile shops close at different times.
+From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The vegetable and textile shops close at different times.
 
 The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines.
 
