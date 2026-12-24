@@ -45,6 +45,10 @@ internal sealed class Crossroad(int index, Vector2 middle)
     internal readonly List<Pass> Passes = [];
     /// <summary>Those at the line whose move it could be, each with the pass it asks for.</summary>
     internal readonly List<Vehicle> Asking = [];
+    /// <summary>Where people cross the streets that meet here.</summary>
+    internal readonly List<Crossing> Crossings = [];
+    /// <summary>Those at a kerb here who want to cross.</summary>
+    internal readonly List<Stroller> Waiting = [];
     private readonly Dictionary<Way, Turn[]> _turns = [];
     internal Officer? Officer { get; private set; }
     /// <summary>The radius of the painted drum the policeman stands on.</summary>
@@ -90,15 +94,16 @@ internal sealed class Crossroad(int index, Vector2 middle)
         }
         if (police) Officer = new Officer(this);
         Floor = new Floor(Middle, reach + 13);
+        foreach (var arm in arms) if (Crossing.Over(this, arm) is { } over) Crossings.Add(over);
         foreach (var way in In) _turns[way] = [.. Out.Where(o => o != way.Back).Select(o => new Turn(way, o))];
     }
 
     /// <summary>How far outside the carriageway a point is, by the streets' own edges.</summary>
-    internal float Outside(Vector2 p)
+    internal float Outside(Vector2 p, Way? besides = null)
     {
         float least = 1e9f;
-        foreach (var way in Out) least = Math.Min(least, Beyond(way, p));
-        foreach (var way in In) if (way.Back == null) least = Math.Min(least, Beyond(way, p));
+        foreach (var way in Out) if (way != besides) least = Math.Min(least, Beyond(way, p));
+        foreach (var way in In) if (way.Back == null && way != besides) least = Math.Min(least, Beyond(way, p));
         return least;
     }
 
@@ -120,7 +125,7 @@ internal sealed class Crossroad(int index, Vector2 middle)
         {
             var front = s < 0 ? from.At(from.End + s, left) : s <= track.Length ? track.At(s) : to.At(to.Start + s - track.Length, outLeft);
             rear = front + Vector2.Normalize(rear - front) * m.Wheelbase;
-            Floor.Stamp(Footprint.Of(m, front, rear), .27f, step);
+            Floor.Stamp(Footprint.Of(m, front, rear), .33f, step);
         }
         return Floor.Take();
     }

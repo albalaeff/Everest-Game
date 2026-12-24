@@ -43,6 +43,15 @@ internal sealed class Way(int index, Link link, Vector2 from, Vector2 to)
     internal Vector2 At(float s, float left) => Origin + Along * s + Left * left;
     internal (float S, float Left) Local(Vector2 p) => (Vector2.Dot(p - Origin, Along), Vector2.Dot(p - Origin, Left));
 
+    /// <summary>Leave something standing in it, for those who come the other way as well.</summary>
+    internal void Block(Fixture thing)
+    {
+        Fixtures.Add(thing);
+        Back?.Fixtures.Add(thing with { From = Length - thing.To, To = Length - thing.From, Right = -thing.Left, Left = -thing.Right });
+    }
+
+    internal Footprint Box(Fixture f) => new(At((f.From + f.To) / 2, (f.Right + f.Left) / 2), Along, (f.To - f.From) / 2, (f.Left - f.Right) / 2);
+
     /// <summary>The offset a driver settles at: the file by the middle, or the one by the kerb.</summary>
     internal float File(Machine m, float side)
     {
@@ -138,7 +147,7 @@ internal sealed class Turn(Way from, Way to)
         var track = Line(m, left, outLeft, radius);
         float kerb = 0, over = 0;
         var rear = From.At(From.End - m.Wheelbase, left);
-        float track_ = m.Half - (m.Bike ? m.Half : .16f);
+        float track_ = m.Half - (m.Bike ? .1f : .16f);
         Span<Vector2> corners = stackalloc Vector2[8];
         for (float s = 0; s <= track.Length + m.Wheelbase + m.Tail; s += .7f)
         {
@@ -190,6 +199,14 @@ internal sealed class RoadMap
             a.In.Add(back);
         }
         foreach (var node in Crossroads) node.Lay(police.Exists(p => Vector2.DistanceSquared(p, node.Middle) < 1));
+        foreach (var way in Ways)
+        {
+            // Bus stops along the main roads, well clear of the corners.
+            if (way.Use != RoadUse.Main && !(way.Use == RoadUse.Street && way.Half >= 5)) continue;
+            float room = way.End - way.Start - 70;
+            int stops = (int)MathF.Ceiling(room / 210);
+            for (int i = 0; i < stops; i++) way.Stops.Add(way.Start + 32 + room * (i + .35f) / stops);
+        }
     }
 
     // Two streets that cross without a corner in the plan get their junction.

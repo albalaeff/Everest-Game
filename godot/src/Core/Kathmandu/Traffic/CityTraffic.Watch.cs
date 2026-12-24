@@ -26,6 +26,9 @@ internal sealed partial class CityTraffic
             // Nobody to give way to, and still no way on: another street, or a step back to swing round what's in front.
             if (v.Waited > 16 && v.Cause is Cause.Exit or Cause.Zones && !v.Crossing && v.Pass == null && v.Way.End - v.S < 12 && Every(v, 8, dt) && Divert(v)) continue;
             if (v.Waited > 7 && v.Cause is Cause.Thing or Cause.Passer or Cause.Queue or Cause.Squeeze && !v.Crossing && Every(v, 5, dt) && Stuck(v)) GiveWay(v);
+            if (v.Waited > 9 && v.Cause is Cause.Passer or Cause.Thing && Every(v, 4, dt))
+                foreach (var a in Strays)
+                    if (Vector2.DistanceSquared(a.At, v.Front + v.Heading * 3) < 25) a.Shoo();
             if (v.Waited > 100 && Hidden(v.Front))
             {
                 Retire(v);
@@ -37,7 +40,7 @@ internal sealed partial class CityTraffic
     private static bool Every(Vehicle v, float seconds, float dt) => (int)(v.Waited / seconds) != (int)((v.Waited - dt) / seconds);
 
     // Stopped by something that isn't going anywhere itself.
-    private static bool Stuck(Vehicle v) => v.Blocker is not { } o || o.Dwell > 0 || o.Cause is Cause.Thing or Cause.Queue && o.Blocker == null || Vector2.Dot(o.Heading, v.Heading) < 0;
+    private static bool Stuck(Vehicle v) => v.Blocker is not { } o ? v.Cause != Cause.Passer || v.Waited > 20 : o.Dwell > 0 || Vector2.Dot(o.Heading, v.Heading) < 0;
 
     private static List<Vehicle>? Ring(Vehicle v)
     {
@@ -51,7 +54,7 @@ internal sealed partial class CityTraffic
         return null;
     }
 
-    // Hand back a pass, or step back. Whoever stands right behind steps back first, and so on down the queue.
+    // Hand back a pass, or step back. Whoever stands right behind steps back too, and so on down the queue.
     private bool GiveWay(Vehicle v) => GiveWay(v, 0);
 
     private bool GiveWay(Vehicle v, int depth)
@@ -64,15 +67,10 @@ internal sealed partial class CityTraffic
         if (v.Backing > 0 || v.Crossing) return false;
         float back = v.Machine.Bike ? 1.3f : 2.2f;
         var box = v.Box with { Middle = v.Box.Middle - v.Box.Along * (back / 2 + .1f), Long = v.Box.Long + back / 2 + .1f };
-        Vehicle? behind = null;
-        foreach (var o in Near(box.Middle, box.Reach + 5))
-            if (o != v && box.Into(o.Box) > 0 && v.Box.Into(o.Box) < box.Into(o.Box) - .01f)
-            {
-                if (behind != null || o.Speed > 0 || Vector2.Dot(o.Heading, v.Heading) < .5f) return false;
-                behind = o;
-            }
-        if (behind != null) return behind.Backing > 0 || depth < 8 && GiveWay(behind, depth + 1);
-        v.Backing = back;
+        foreach (var o in Near(box.Middle, box.Reach + 5).ToArray())
+            if (o != v && box.Into(o.Box) > 0 && v.Box.Into(o.Box) < box.Into(o.Box) - .01f
+                && (depth > 7 || Vector2.Dot(o.Heading, v.Heading) < .5f || o.Speed > .5f || !(o.Backing > 0 || GiveWay(o, depth + 1)))) return false;
+        v.Reverse(back);
         Backed++;
         return true;
     }

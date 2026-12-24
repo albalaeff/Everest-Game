@@ -68,9 +68,9 @@ internal sealed class Officer
         foreach (var way in _junction.In)
             if (!_waved.Contains(way)) most = Math.Max(most, Due(way));
         // A dying stream is cut off soon, a full one gets its turn, and nobody is left for long.
-        if (most == 0 || !(_held > 3 && going == 0 || _held > 7 && most > going * 1.4f || _held > 15)) return;
+        if (most == 0 || !(_held > 3 && going == 0 || _held > 9 && most > going * 1.4f || _held > 19)) return;
         Watched = _waved.MaxBy(Queue)!;
-        _pause = 1.8f;
+        _pause = 1.6f;
         Since = 0;
     }
 

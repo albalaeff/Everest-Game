@@ -18,6 +18,9 @@ internal sealed partial class CityTraffic
     /// <summary>People, animals and the player's car, as they are this tick.</summary>
     internal readonly List<Passer> Passers = [];
     internal readonly List<Honk> Honks = [];
+    /// <summary>Those on foot who are crossing a street, or about to.</summary>
+    internal readonly List<Stroller> Strollers = [];
+    internal readonly List<Stray> Strays = [];
     internal float Clock { get; private set; }
     /// <summary>How fast everybody drives today, 1 when it is dry.</summary>
     internal float Weather { get; private set; } = 1;
@@ -33,19 +36,15 @@ internal sealed partial class CityTraffic
         Map = map;
         _day = day;
         _chance = new Random(seed);
-        foreach (var way in map.Ways)
-        {
-            way.Pull = busy(way.At(way.Length / 2, 0));
-            // Stops along the main roads, well clear of the corners.
-            if (way.Use != RoadUse.Main && !(way.Use == RoadUse.Street && way.Half >= 5)) continue;
-            float room = way.End - way.Start - 70;
-            int stops = (int)MathF.Ceiling(room / 210);
-            for (int i = 0; i < stops; i++) way.Stops.Add(way.Start + 32 + room * (i + .35f) / stops);
-        }
+        foreach (var way in map.Ways) way.Pull = busy(way.At(way.Length / 2, 0));
         _places = [.. map.Ways.Where(w => w.End - w.Start > 45)];
         _hubs = [.. hubs.SelectMany(h => _places.Where(w => w.Stops.Count > 0).OrderBy(w => Vector2.Distance(w.At(w.Length / 2, 0), h)).Take(2))];
         _cells = new List<Vehicle>[Across * Down];
-        for (int i = 0; i < _cells.Length; i++) _cells[i] = [];
+        _solid = new List<Footprint>[Across * Down];
+        for (int i = 0; i < _cells.Length; i++) (_cells[i], _solid[i]) = ([], []);
+        foreach (var way in map.Ways)
+            foreach (var f in way.Fixtures)
+                if (way.Back is not { } back || f.Left + f.Right > 0) _solid[Cell(way.Box(f).Middle)].Add(way.Box(f));
         // One of each kind in turn as often as its share comes round, so that any number of them is the same mix.
         var due = new float[Machine.All.Length];
         for (int i = 0; i < fleet; i++)
@@ -56,6 +55,11 @@ internal sealed partial class CityTraffic
             Vehicles.Add(new Vehicle(i, Machine.All[most], new Driver(Machine.All[most], _chance)));
         }
         Viewer = new(1e5f);
+    }
+
+    /// <summary>Put as many on the road as belong there at this hour.</summary>
+    internal void Fill()
+    {
         while (Vehicles.Count(v => v.Active) < Wanted && Join()) { }
     }
 
@@ -63,6 +67,7 @@ internal sealed partial class CityTraffic
     private const float Square = 12, West = -900, North = -700;
     private const int Across = 150, Down = 117;
     private readonly List<Vehicle>[] _cells;
+    private readonly List<Footprint>[] _solid;
     private readonly List<Vehicle> _near = [];
 
     private static int Cell(Vector2 p) => Math.Clamp((int)((p.X - West) / Square), 0, Across - 1) + Across * Math.Clamp((int)((p.Y - North) / Square), 0, Down - 1);
@@ -91,8 +96,12 @@ internal sealed partial class CityTraffic
         int a = Cell(box.Middle - new Vector2(reach + 4.8f)), b = Cell(box.Middle + new Vector2(reach + 4.8f));
         for (int y = a / Across; y <= b / Across; y++)
             for (int x = a % Across; x <= b % Across; x++)
+            {
                 foreach (var v in _cells[y * Across + x])
                     if (v != me && v.Active && Hits(me.Box, box, v.Box)) return (v, null);
+                foreach (var thing in _solid[y * Across + x])
+                    if (Hits(me.Box, box, thing)) return (null, null);
+            }
         foreach (var p in Passers)
             if (Hits(me.Box, box, p.Box)) return (null, p);
         return null;
@@ -122,6 +131,7 @@ internal sealed partial class CityTraffic
             bool stays = node.Officer != null && Vector2.Distance(viewer, node.Middle) < Unseen && node.Officer.Since > 0;
             node.Step(Tick, stays ? node.Officer!.OnDuty : duty);
         }
+        Afoot();
         foreach (var v in Vehicles)
         {
             if (!v.Active) continue;
@@ -140,6 +150,48 @@ internal sealed partial class CityTraffic
         if (_tick % 12 == 0) Populate();
     }
 
+    // Those who cross and the animals. Drivers see them as they see everybody else on the road.
+    private void Afoot()
+    {
+        foreach (var node in Map.Crossroads) node.Waiting.Clear();
+        for (int i = Strollers.Count - 1; i >= 0; i--)
+        {
+            var p = Strollers[i];
+            p.Step(this, Tick);
+            if (p.Done) Strollers.RemoveAt(i);
+            else if (p.Wants != null) p.Over.Node.Waiting.Add(p);
+            Passers.Add(new(PasserKind.Person, new(p.At, p.Heading, .24f, .3f), p.Going));
+        }
+        foreach (var a in Strays)
+        {
+            bool near = Vector2.DistanceSquared(a.At, Viewer) < 130 * 130;
+            if (near) a.Step(this, Tick);
+            else if (_tick % 6 == 0) a.Step(this, Tick * 6);
+            Passers.Add(new(a.Cow ? PasserKind.Cow : PasserKind.Dog, a.Box, a.Heading * a.Speed));
+        }
+    }
+
+    /// <summary>Put the street's animals where they live, on streets that are open to them.</summary>
+    internal void Settle(int cows, int dogs, Func<Way, float> weight)
+    {
+        for (int i = 0; i < cows + dogs; i++)
+        {
+            bool cow = i < cows;
+            // One way of each street, and room to get round a cow.
+            float Weight(Way w) => w.Back is { } back && back.Index < w.Index || w.End - w.Start < 60 || cow && w.Half < 5.9f ? 0
+                : weight(w) * (w.End - w.Start) / (1 + 6 * Strays.Count(a => a.Home == w));
+            float at = _chance.NextSingle() * _places.Sum(Weight);
+            foreach (var way in _places)
+            {
+                if ((at -= Weight(way)) >= 0) continue;
+                float s = way.Start + 18 + (way.End - way.Start - 46) * _chance.NextSingle();
+                if (way.Fixtures.Exists(f => s > f.From - 4 && s < f.To + 4)) break;
+                Strays.Add(new Stray(cow, way, s, new Random(_chance.Next())));
+                break;
+            }
+        }
+    }
+
     /// <summary>A driver at the line wants to go. Given a pass, or told what stands in the way of it.</summary>
     internal Cause Ask(Vehicle v, Turn turn, float line)
     {
@@ -147,7 +199,7 @@ internal sealed partial class CityTraffic
         var m = v.Machine;
         node.Asking.Remove(v);
         // Where it will be by then, however far over it would like to be.
-        float shift = (v.Way.End - v.S) * v.Sharp * .6f;
+        float shift = Math.Max(0, v.Way.End - v.S) * v.Sharp * .6f;
         float at = Math.Clamp(v.Left + Math.Clamp(v.Line - v.Left, -shift, shift), v.Way.Low(m) - .3f, v.Way.High(m));
         if (v.Request == null || v.Request.Turn != turn || MathF.Abs(v.Request.In - at) > .1f || v.Other)
         {
@@ -176,7 +228,7 @@ internal sealed partial class CityTraffic
         {
             if (Vector2.Distance(passer.Box.Middle, node.Middle) > node.Floor.Side * Floor.Cell / 2 + 6) continue;
             for (float t = 0; t < 1.7f; t += .4f)
-                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, .3f)) return Cause.Passer;
+                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, passer.Going == default ? .1f : .3f)) return Cause.Passer;
         }
         v.Other = false;
         var way = v.Way;
@@ -192,6 +244,8 @@ internal sealed partial class CityTraffic
                 v.Holder = other;
                 return Cause.Turn;
             }
+        foreach (var p in node.Waiting)
+            if (p.Claim > v.Claim && p.Wants!.Meets(pass.Zones)) return Cause.Passer;
         node.Asking.Remove(v);
         v.Pass = pass;
         v.Request = null;
@@ -353,7 +407,7 @@ internal sealed partial class CityTraffic
             if (!Hidden(way.At(s, 0)) || Crowd(way) > .4f) continue;
             float left = way.File(v.Machine, v.Driver.Side);
             v.Put(way, s, left, 0);
-            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || !Errand(v))
+            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || !Errand(v))
             {
                 v.Active = false;
                 continue;

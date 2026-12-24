@@ -39,6 +39,8 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     internal float Dwell;
     /// <summary>Seconds stood still for something, metres left to back, and seconds to let others go first.</summary>
     internal float Waited, Backing, Yield;
+    /// <summary>Seconds a driver who has backed for somebody leaves them the room.</summary>
+    internal float Stay;
     internal Cause Cause;
     internal Vehicle? Blocker;
     /// <summary>How often it was held back at the last moment, so as not to touch something.</summary>
@@ -51,7 +53,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     internal void Put(Way way, float s, float left, float speed)
     {
         (Way, S, Left, Line, Drift, Speed, Push) = (way, s, left, left, 0, speed, 0);
-        (Crossing, Pass, Dwell, Waited, Backing, Yield, Cause, Blocker, _ease) = (false, null, 0, 0, 0, 0, Cause.None, null, 0);
+        (Crossing, Pass, Dwell, Waited, Backing, Yield, Stay, Cause, Blocker, _ease) = (false, null, 0, 0, 0, 0, 0, Cause.None, null, 0);
         Front = way.At(s, left);
         Rear = way.At(s - Machine.Wheelbase, left);
         Box = Footprint.Of(Machine, Front, Rear);
@@ -137,6 +139,11 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         return true;
     }
 
+    private float _patience;
+
+    /// <summary>Step back this far, as soon as there is room.</summary>
+    internal void Reverse(float metres) => (Backing, _patience, Stay) = (metres, 4, 5);
+
     private void Reverse(CityTraffic city, float dt)
     {
         Speed = 0;
@@ -145,9 +152,15 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         var box = Box with { Middle = Box.Middle + back };
         var (_, left) = Way.Local(Front + back);
         bool astray = left < Way.Low(Machine) - .5f && left < Left || left > Way.High(Machine) + .1f && left > Left;
-        if (Crossing || astray || city.Touching(this, box) != null || S - Machine.Wheelbase - Machine.Tail < Way.Start)
+        if (Crossing || astray || S - Machine.Wheelbase - Machine.Tail < Way.Start)
         {
             Backing = 0;
+            return;
+        }
+        if (city.Touching(this, box) != null)
+        {
+            // Whoever is behind may be backing as well.
+            if ((_patience -= dt) < 0) Backing = 0;
             return;
         }
         Backing -= gone;
@@ -158,10 +171,12 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         Velocity = back / dt;
     }
 
+    internal static System.Collections.Generic.List<float> EASE = [];
     private void Enter()
     {
         Crossing = true;
         _ease = Left - Pass!.In;
+        EASE.Add(MathF.Abs(_ease));
         S -= Way.End;
         Drift = 0;
     }
