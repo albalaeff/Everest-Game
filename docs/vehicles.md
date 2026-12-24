@@ -1,6 +1,6 @@
 # Vehicle work in Everest
 
-See the [Kathmandu fleet](kathmandu-fleet.md) for the roster, Blender pivots, Godot materials, driver controls, triangle budgets and test scenes.
+See the [Kathmandu fleet](kathmandu-fleet.md) for the roster, how the models are made and what they are checked for, the lamps, the people aboard, triangle budgets and the fleet lab.
 
 For changes to the expedition 4×4, other vehicles, cabins, wheels or Kathmandu traffic, use the relevant tools below. Record the revision tested, the scenario and what you observed. Keep the game playable without development tools installed.
 
@@ -15,6 +15,6 @@ For changes to the expedition 4×4, other vehicles, cabins, wheels or Kathmandu 
 
 - Use `everest-kathmandu` and [Streets.cs](../godot/src/Kathmandu/Streets.cs) for game coordinates. Use OpenStreetMap for real-world reference. The compressed game layout has its own metre scale and junctions.
 - Use `sumo` with left-hand traffic for offline route, queue and junction experiments. Verify the resulting behaviour in [StreetLife.cs](../godot/src/Kathmandu/StreetLife.cs) and in the city.
-- Use Blender MCP for bodywork, wheel pivots, dimensions and cockpit geometry. Verify the imported model, driver view, steering and wheel travel in Godot.
+- Bodywork, wheels and seats are made by the Python in [tools/fleet](../godot/tools/fleet), which runs without a Blender window. Change the script, never the `.glb` it writes. Look at the result in the [fleet lab](kathmandu-fleet.md#6-checks), then in the city, and verify the driver's view, steering and wheel travel.
 
 If a connector is unavailable, use the equivalent local tools or the project checks and report what remains unverified. Keep local paths, private credentials, generated logs and external services out of the game.

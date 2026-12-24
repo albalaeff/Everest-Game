@@ -33,6 +33,8 @@ internal sealed class Moves
     internal readonly Dictionary<Clip, Cue[]> Cues = [];
     /// <summary>Where each hand holds things, two to a row.</summary>
     internal Transform3D[] Palms = [];
+    /// <summary>The skull in every row.</summary>
+    internal Transform3D[] Skulls = [];
     internal Image Bones = null!;
 }
 
@@ -154,6 +156,7 @@ internal static class Looks
             all.AddRange(staged[i].Frames);
         }
         moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
+        moves.Skulls = [.. all.Select(pose => pose[rig.Crown])];
         var data = new Half[all.Count * rig.Count * 12];
         acting.Write(all, data);
         moves.Bones = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray());

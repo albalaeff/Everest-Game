@@ -4,7 +4,7 @@
 
 Everything on wheels in the city, and who sits in it: twelve vehicles shaped after what drives in Nepal, with the bazaar's people at the wheel, aboard and on the bikes. The mark to reach is a street in GTA IV or V, and the 4×4 as close as the player ever looks at it. No game's geometry, textures, sounds or logos are used, and every badge, firm and number is made up.
 
-![The street traffic: taxi, hatchback, SUVs, jeep, microbus and tempo](vehicles/street.jpg)
+![In the streets: taxi, hatchback, SUV, electric car, jeep and scooter](vehicles/street.jpg)
 
 ## 1. What drives in Kathmandu
 
@@ -20,12 +20,12 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
-| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 111,496 / 10,616 / 755, and 41,228 of cabin |
+| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 111,672 / 10,641 / 770, and 41,228 of cabin |
 | Rank | Maruti 800 and Alto taxis | 18% | 62,304 / 8,179 / 648 |
 | Kite | Hyundai i10 and Swift hatchbacks | 17% | 65,942 / 8,073 / 744 |
 | Crest | Hyundai Creta, the compact SUV | 19% | 93,465 / 8,108 / 779 |
 | Volt | BYD Atto and Dolphin, electric | 11% | 89,264 / 8,095 / 803 |
-| Ridge | Mahindra Scorpio, the jeep | 9% | 104,948 / 8,152 / 819 |
+| Ridge | Mahindra Scorpio, the jeep | 9% | 104,420 / 8,145 / 820 |
 | Local | Toyota HiAce microbus | 9% | 120,024 / 8,152 / 827 |
 | Tempo | Safa tempo | 6% | 61,816 / 7,952 / 776 |
 | Bus | Tata and Ashok Leyland city bus | 7%, wide roads only | 120,192 / 12,010 / 824 |
@@ -35,9 +35,7 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 
 The shares are in [CityFleet](../godot/src/Kathmandu/CityFleet.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before keep their own [plain finish](../godot/shaders/vehicle_body.gdshader). At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
-![Bus, lorry, motorbike and scooter with their people](vehicles/workshop.jpg)
-
-![In Kathmandu: the airport, a taxi, a tempo and a lorry in the traffic](vehicles/kathmandu.jpg)
+![Safa tempo, microbus, city bus and lorry](vehicles/public.jpg)
 
 ## 3. How a vehicle is made
 
@@ -71,10 +69,12 @@ The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex 
 - [car_body](../godot/shaders/car_body.gdshader) draws all of a car but its glass in one call: paint with flakes, orange peel and a clear coat, chrome, rubber, cloth, lamps. Dust gathers at the sills and in the corners, more on an older car (`wear`). A car's paint, wear, plate and lamps are instance uniforms, so the whole fleet shares one material; cars far away are one MultiMesh a kind, which carries the paint.
 - [car_glass](../godot/shaders/car_glass.gdshader) and [car_windscreen](../godot/shaders/car_windscreen.gdshader) share [car_pane](../godot/shaders/car_pane.gdshaderinc): clear enough to see who drives, a mirror at a shallow angle, dust at the foot, rain in drops and runs. The 4×4's windscreen knows where its blades last passed.
 - **The street slides over paint and panes.** [car_street](../godot/shaders/car_street.gdshaderinc) reflects a painted row of house fronts to either side, as far along as the car has come, the road below and the game's sky above. It costs one texture read and needs no probe. At the airport a [probe taken once](../godot/src/Kathmandu/FleetFinish.cs) adds the terminal.
-- **L** switches the 4×4's dipped beams: two real spots of 24 m. The traffic's lamps only glow, below 45% daylight or above 32% rain, and its brake lamps and indicators follow what it does. **F7** toggles the monsoon, **F8** moves the clock three hours.
-- **[Occupants](../godot/src/Kathmandu/Occupants.cs)** seats the bazaar's own people ([Looks](../godot/src/Kathmandu/Asan/Looks.cs)), with their modelled faces, hair and clothes: a driver at every wheel, hands on it; passengers in most cars and all through the buses, tempos and microbuses; riders in helmets, one in three with somebody behind. They look about, and are drawn as instances in three levels of detail. The player's own body sits at the 4×4's wheel in the chase view.
+- **L** switches the 4×4's dipped beams: two real spots of 32 m. The traffic's lamps come on below 45% daylight or above 32% rain, and its brake lamps and indicators follow what it does. It has no real lights: [NightLights](../godot/src/Kathmandu/NightLights.cs) lays a pool of light on the road before each vehicle and a glare round each lamp that faces you, two draws for the whole street. Where a kind's lamps are is read from its mesh. **F7** toggles the monsoon, **F8** moves the clock three hours.
+- **[Occupants](../godot/src/Kathmandu/Occupants.cs)** seats the bazaar's own people ([Looks](../godot/src/Kathmandu/Asan/Looks.cs)), with their modelled faces, hair and clothes: a driver at every wheel, hands on it; passengers in most cars and all through the buses, tempos and microbuses; riders in helmets, one in three with somebody behind. Whoever is too tall for a car's roof takes another, and nobody sits down with a pack on. They look about, and are drawn as instances in three levels of detail. The player's own body sits at the 4×4's wheel in the chase view.
 
-![The 4×4 in the sun and the rain, from the driver's seat, and with its lamps on](vehicles/conditions.jpg)
+![A taxi driver, passengers on a bus, a couple on a motorbike, a rider beside a tempo and its driver](vehicles/people.jpg)
+
+![The 4×4 in the sun and the rain, from its seat by day and night, and from behind by day and night](vehicles/conditions.jpg)
 
 ## 5. Rigging, grip and motion
 
@@ -114,7 +114,7 @@ The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two
 EVEREST_LAB=out EVEREST_LAB_DO="row:Rank,Kite,Bus:2.6 shot:taxi:-3,1.6,-5:-2.6,.9,0:40" godot --path godot res://tools/fleet-lab.tscn
 ```
 
-Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `seat:name:pitch,yaw` for the driver's view and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, back from its middle; `=Hero` is the 4×4), as in [the bazaar's notes](kathmandu-asan.md).
+Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `seat:name:pitch,yaw` for the driver's view and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
 
 Look for: a face behind each windscreen, hands on the wheel, heads under the roof, feet on the pegs, wheels that neither slide nor float, lamps that light at dusk, no step where a car changes its level of detail.
 

@@ -24,6 +24,8 @@ internal sealed class Occupants
     private readonly int[][] _filled;
     private readonly Random _random = new(77);
     private readonly int[] _worn;
+    private readonly Dictionary<(Rig, Clip), float> _tops = [];
+    private readonly Dictionary<FleetKind, TriangleMesh> _roofs = [];
     private float _time;
 
     /// <summary>Everyone in the streets' vehicles, and how many were drawn last.</summary>
@@ -77,8 +79,8 @@ internal sealed class Occupants
         static bool Grown(Look l) => (l.Role & Role.Pupil) == 0 && l.Load == Prop.Always;
         static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k';
         static bool Man(Look l) => Driver(l) && !l.Rig.Woman;
-        // No room for a topi under the roof of the smallest cars.
-        bool Fits(Look l) => kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v');
+        // No room for a topi under the roof of the smallest cars, nor for a pack between a back and a seat.
+        bool Fits(Look l) => l.Cut != 't' && (kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v'));
         if (kind.Bike)
         {
             bool scooter = kind.Name == "Scooter";
@@ -117,7 +119,17 @@ internal sealed class Occupants
             yield return Take(l => Grown(l) && Fits(l), clip, Seat(kind.Name == "Local" ? at + Vector3.Down * .07f : at, clip, turn));
         }
 
-        Sitter Take(Func<Look, bool> fits, Clip clip, Transform3D at, uint props = 0) => Dress(Pick(fits, aboard), clip, at, props);
+        Sitter Take(Func<Look, bool> fits, Clip clip, Transform3D at, uint props = 0)
+        {
+            if (kind.Bike) return Dress(Pick(fits, aboard), clip, at, props);
+            // Whoever is too tall for the car takes the next one, or sinks a little into the cushion. A driver's hands
+            // are on the wheel and leave less to give, but in the low taxis every man has to.
+            float room = Room(kind, at, clip), give = clip is Clip.Drive or Clip.Haul && kind.Name != "Rank" ? .015f : .05f;
+            float Over(Look l) => Top(l, clip) * at.Basis.Scale.Y - room;
+            int look = Pick(l => fits(l) && Over(l) < give, aboard);
+            if (look < 0) look = Enumerable.Range(0, _looks.Length).Where(i => fits(_looks[i])).MinBy(i => Over(_looks[i]));
+            return Dress(look, clip, at.Translated(Vector3.Down * Math.Clamp(Over(_looks[look]), 0, .06f)), props);
+        }
 
         Sitter Dress(int look, Clip clip, Transform3D at, uint props)
         {
@@ -133,6 +145,25 @@ internal sealed class Occupants
         }
     }
 
+    // How high the hair of a seated figure reaches over its pose's origin.
+    private float Top(Look look, Clip clip)
+    {
+        if (_tops.TryGetValue((look.Rig, clip), out float top)) return top;
+        var (from, count) = look.Rows[clip];
+        var skull = look.Moves.Skulls[from + count / 2] * look.Rig.Bind[look.Rig.Crown].AffineInverse();
+        return _tops[(look.Rig, clip)] = look.Rig.Hair.Points.Concat(look.Rig.Head.Points).Max(p => (skull * p).Y);
+    }
+
+    // From the same origin up to the lining of the roof.
+    private float Room(FleetKind kind, Transform3D at, Clip clip)
+    {
+        if (!_roofs.TryGetValue(kind, out var roof)) _roofs[kind] = roof = kind.Parts["Distance"].Mesh.GenerateTriangleMesh();
+        var look = _looks[0];
+        var head = at * look.Moves.Skulls[look.Rows[clip].From].Origin;
+        var hit = roof.IntersectRay(head, Vector3.Up);
+        return hit.Count == 0 ? 9 : hit["position"].AsVector3().Y - .025f - at.Origin.Y;
+    }
+
     // On a seat facing ahead, or turned to the left by an angle. Riders' hips are behind the middle of their pose.
     private static Transform3D Seat(Vector3 at, Clip clip, float turn = 0) =>
         new(new Basis(Vector3.Up, Mathf.Pi + turn).Scaled(Vector3.One * Size(clip)), at - new Vector3(0, Acting.Cushion(clip) * Size(clip), clip is Clip.Ride or Clip.Scoot ? .2f : 0));
@@ -142,7 +173,7 @@ internal sealed class Occupants
 
     private int Pick(Func<Look, bool> fits, HashSet<int> aboard)
     {
-        int best = 0;
+        int best = -1;
         float least = 1e9f;
         for (int i = 0; i < _looks.Length; i++)
         {

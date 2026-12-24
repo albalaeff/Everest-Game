@@ -59,7 +59,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 ## Looking at it
 
-`City.BazaarCheck.cs` takes the pictures, on a hosted machine. Places are metres from Asan's centre, x east and z south.
+`City.BazaarCheck.cs` takes the pictures, on a hosted machine. Places are metres from Asan's centre, x east and z south. It can also ride along with a vehicle, take the 4×4 down a street or let it rain: see [the fleet's notes](kathmandu-fleet.md#6-checks).
 
 ```sh
 EVEREST_KTM_BAZAAR=/tmp/city EVEREST_KTM_HOUR=11 EVEREST_KTM_WARM=6 \
