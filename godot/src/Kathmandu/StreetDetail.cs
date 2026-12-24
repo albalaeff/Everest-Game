@@ -39,7 +39,7 @@ internal static class StreetDetail
             {
                 int side = rng.Next(2) == 0 ? 1 : -1;
                 var origin = r.Road.A + r.Along * y + r.Side * (side * (r.Edge - .36f));
-                if (RoadSurface.Protected(origin) || RoadSurface.Precinct(origin) || origin.DistanceTo(Stupa) < 60 ||
+                if (RoadSurface.Protected(origin) || RoadSurface.Precinct(origin) || origin.DistanceTo(Stupa) < 82 ||
                     origin.DistanceTo(Durbar) < 62 || origin.DistanceTo(P(477,-113)) < 60 ||
                     origin.DistanceTo(P(-55,412)) < 46 || origin.DistanceTo(P(-703,-154)) < 53 ||
                     Roads.Exists(s => s != r.Road && s.Distance(origin) < s.Width / 2 + 3)) continue;

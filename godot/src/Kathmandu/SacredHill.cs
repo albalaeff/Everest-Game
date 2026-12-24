@@ -104,9 +104,9 @@ internal sealed partial class Valley
         }
 
         _m.Level(crown);
-        DurbarShrine.Stupa(_root, Hill + Y(crown), material, true);
+        DurbarShrine.Stupa(_root, Hill + Y(crown), material);
         _m.Wall(Hill + Y(4), new(10, 8, 10));
-        WheelGallery(Hill, 8.23f, true);
+        WheelGallery(Hill, 8.23f);
         foreach (int side in new[] { -1, 1 })
         {
             // Leave a continuous 9.15 m radius path inside both tower plinths.
@@ -114,6 +114,6 @@ internal sealed partial class Valley
             DurbarShrine.HillTower(_root, tower + Y(crown), material);
             _m.Wall(tower + Y(3), new(3.84f, 6, 3.84f));
         }
-        PrayerFlags(Hill, 8, 11.35f, 2.78f, 14.24f, .93f, .46f);
+        PrayerFlags(8, 11.35f, 2.78f, 14.24f, .93f, .46f);
     }
 }

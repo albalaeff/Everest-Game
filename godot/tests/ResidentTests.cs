@@ -51,6 +51,26 @@ public class ResidentTests
         Assert.False(blocked.BetweenVisits);
     }
 
+    [Fact]
+    public void PilgrimsWalkRoundMostOfTheDayAndSleepAtNight()
+    {
+        for (int id = 0; id < 40; id++)
+        {
+            var day = new CityDay();
+            day.SkipHours(24 - day.Minute / 60);
+            var person = new Resident(id, Trade.Pilgrim);
+            int walking = 0;
+            for (int i = 0; i < 24 * 12; i++)
+            {
+                person.Plan(day);
+                if (person.Goal == Errand.Circuit) walking++;
+                if (day.Minute is < 240 or > 1320) Assert.Equal(Errand.Home, person.Goal);
+                day.Advance(25); // five minutes
+            }
+            Assert.InRange(walking / 12f, 9, 16);
+        }
+    }
+
     private static Resident OpenStall(CityDay day)
     {
         var seller = new Resident(8, Trade.Vendor);

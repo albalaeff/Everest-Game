@@ -21,7 +21,7 @@ internal static partial class Streets
     // The ring round the Boudha stupa runs the way the pilgrims walk, clockwise. The short cut from Ratna Park is one-way too.
     private static readonly (Vector3 A, Vector3 B)[] OneWays =
     [
-        (Boudha, P(543, -435)), (P(543, -435), P(662, -467)), (P(662, -467), P(690, -395)), (P(690, -395), Boudha),
+        .. BoudhaRing.Zip(BoudhaRing.Skip(1), (a, b) => (b, a)),
         (Ratna, P(-148, -147)), (P(-148, -147), Dillibazar)
     ];
 

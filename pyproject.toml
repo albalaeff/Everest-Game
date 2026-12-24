@@ -45,11 +45,12 @@ line-ending = "lf"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
-# The models of the shops' goods and the city's vehicles: a named lambda for each small formula
+# The models of the shops' goods, the city's vehicles and the stupa: a named lambda for each small formula
 # of a shape.
 [tool.ruff.lint.per-file-ignores]
 "godot/tools/goods/*.py" = ["E731", "E741"]
 "godot/tools/fleet/*.py" = ["E731", "E741"]
+"godot/tools/boudha/*.py" = ["E731", "E741"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["scripts", "tests"]

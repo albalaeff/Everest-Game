@@ -414,8 +414,8 @@ internal sealed partial class CityTraffic
             if (v.Active || !Working(v.Machine)) continue;
             var way = Somewhere(v.Machine);
             float s = way.Start + 12 + (way.End - way.Start - 40) * _chance.NextSingle();
-            if (!Hidden(way.At(s, 0)) || Crowd(way) > .4f) continue;
             float left = way.File(v.Machine, v.Driver.Side);
+            if (!Hidden(way.At(s, left)) || Crowd(way) > .4f) continue;
             v.Put(way, s, left, 0);
             if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || !Errand(v))
             {

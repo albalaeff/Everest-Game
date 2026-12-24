@@ -15,7 +15,7 @@ internal sealed partial class Valley
 
     // Ground that belongs to a landmark, for testing a house's corners rather than its middle.
     private static bool Kept(Vector3 p) => (p.X > 603 && Math.Abs(p.Z - 150) < 55) || (p.X is > 462 and < 491 && p.Z is > -148 and < 310) ||
-        p.DistanceTo(Stupa) < 38 || p.DistanceTo(Durbar) < 48 || (p.X - Durbar.X is > 0 and < 42 && p.Z - Durbar.Z is > -41 and < 0) ||
+        Boudha(p, BoudhaPlan.Backs + .5f, .4f) || p.DistanceTo(Durbar) < 48 || (p.X - Durbar.X is > 0 and < 42 && p.Z - Durbar.Z is > -41 and < 0) ||
         p.DistanceTo(Park) < 42 || Shops.Any(s => s.Inside.DistanceTo(p) < 9) || Civic.Reserved(p, 1.5f) || SacredReserve(p, 3) ||
         Kathmandu.Asan.Plan.Taken(p) || p.DistanceTo(CityRelief.Court) < 33;
 

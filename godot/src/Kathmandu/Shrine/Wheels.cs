@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using Everest.Core.Kathmandu;
+using Godot;
+using static System.MathF;
+
+namespace Everest.Kathmandu.Shrine;
+
+/// <summary>The wall round the stupa, with a row of prayer wheels in each of its sides, and where a hand lies on it.</summary>
+internal sealed partial class Precinct
+{
+    private readonly WheelRow[] _rows = new WheelRow[BoudhaPlan.Sides];
+    private const float HandHigh = (BoudhaPlan.Sill + BoudhaPlan.Lintel) / 2;
+    /// <summary>A wheel was set turning: where in the city, and how fast, for the sound.</summary>
+    internal event Action<Vector3, float>? Turned;
+
+    /// <summary>The wheels of one side, counted from the south towards the east.</summary>
+    internal WheelRow Row(int side) => _rows[side];
+
+    private static Transform3D Side(int side)
+    {
+        float a = side * Tau / BoudhaPlan.Sides;
+        return new(new Basis(Vector3.Up, a), Kit.Way(a) * BoudhaPlan.Wall);
+    }
+
+    private void Wall()
+    {
+        for (int i = 0; i < BoudhaPlan.Sides; i++)
+        {
+            Put(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i), 24, 85, 700);
+            float b = (i + .5f) * Tau / BoudhaPlan.Sides;
+            Put("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
+            _rows[i] = new(_kit, _root, Side(i), BoudhaPlan.Wheels(i), HandHigh, BoudhaPlan.Hung) { Turned = (at, speed) => Turned?.Invoke(at, speed) };
+        }
+    }
+
+    /// <summary>The triangles the wall is drawn with near a point, three corners each, in the city.</summary>
+    internal void Outline(List<Vector3> to, Vector3 near, float reach)
+    {
+        void Take(string part, Transform3D place)
+        {
+            if ((Centre + place.Origin).DistanceTo(near with { Y = Centre.Y }) > reach + BoudhaPlan.Half) return;
+            foreach (var corner in _kit.Part(part, 1).GetFaces()) to.Add(Centre + place * corner);
+        }
+        for (int i = 0; i < BoudhaPlan.Sides; i++)
+        {
+            Take(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i));
+            float b = (i + .5f) * Tau / BoudhaPlan.Sides;
+            Take("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f));
+        }
+    }
+
+    /// <summary>A palm on the wall: where it touches, which way the wall faces and the way round, which side of the wall
+    /// and how far along it the palm is, and the wheel under it, or -1.</summary>
+    internal readonly record struct Palm(Vector3 At, Vector3 Out, Vector3 Onward, int Side, float Along, int Wheel);
+
+    /// <summary>How far somebody stands from the wall's face, the side of it they stand at, which way it faces, and the way round.</summary>
+    internal (float Off, int Side, Vector3 Out, Vector3 Onward) Beside(Vector3 at)
+    {
+        var p = at - Centre;
+        int side = ((int)Round(Atan2(p.X, p.Z) / (Tau / BoudhaPlan.Sides)) + BoudhaPlan.Sides) % BoudhaPlan.Sides;
+        var way = Kit.Way(side * Tau / BoudhaPlan.Sides);
+        // Clockwise seen from above: the wall stays on the right hand.
+        return (p.X * way.X + p.Z * way.Z - BoudhaPlan.Wall, side, way, way.Cross(Vector3.Up));
+    }
+
+    /// <summary>Where a palm lies on the wall for somebody beside it, so many metres further round than they are. It follows
+    /// the wheels, comes out over the brick between the niches and over the piers, and goes round the corners.</summary>
+    internal Palm Feel(Vector3 at, float ahead)
+    {
+        const float half = BoudhaPlan.Half;
+        int side = Beside(at).Side;
+        float x = (Side(side).AffineInverse() * (at - Centre)).X - ahead;
+        if (x < -half) (side, x) = ((side + BoudhaPlan.Sides - 1) % BoudhaPlan.Sides, x + 2 * half);
+        else if (x > half) (side, x) = ((side + 1) % BoudhaPlan.Sides, x - 2 * half);
+        var (wheel, off) = _rows[side].Nearest(x);
+        float z = Mathf.Lerp(_rows[side].Skin(x), .21f, Mathf.SmoothStep(half - .46f, half - .3f, Abs(x)));
+        var place = Side(side);
+        return new(Centre + place * new Vector3(x, HandHigh, z), place.Basis.Z, -place.Basis.X, side, x, Abs(off) < .15f ? wheel : -1);
+    }
+
+    /// <summary>Which way a palm lies on it: flat, with the fingers up and leaning the way it goes.</summary>
+    internal static Basis Flat(in Palm palm, float lean)
+    {
+        var fingers = (Vector3.Up * Cos(lean) + palm.Onward * Sin(lean)).Normalized();
+        return new(fingers, -palm.Out, fingers.Cross(-palm.Out));
+    }
+
+    /// <summary>The player's hand has moved from one place on the wall to the next.</summary>
+    internal void Sweep(in Palm from, in Palm to, float speed)
+    {
+        if (from.Side == to.Side) _rows[to.Side].Sweep(from.Along, to.Along, speed);
+    }
+
+    /// <summary>A pilgrim's hand passes at so many metres a second.</summary>
+    internal void Brush(in Palm palm, float speed)
+    {
+        if (palm.Wheel >= 0) _rows[palm.Side].Brush(palm.Wheel, speed);
+    }
+}

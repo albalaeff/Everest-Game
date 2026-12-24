@@ -30,7 +30,7 @@ internal sealed class StreetWear
                 float offset = channel == 0 ? r.Edge - .21f : Pick(.36f,.61f)*r.Edge;
                 var point = r.Road.A + r.Along * s + r.Side * (side * offset);
                 if (RoadSurface.Protected(point) || RoadSurface.Precinct(point) ||
-                    point.DistanceTo(Streets.Durbar) < 60 || point.DistanceTo(Streets.Stupa) < 64) continue;
+                    point.DistanceTo(Streets.Durbar) < 60 || point.DistanceTo(Streets.Stupa) < 82) continue;
                 float angle = Pick(-.07f,.07f);
                 var axis = new Vector2(r.Along.X,r.Along.Z).Rotated(angle);
                 var centre = new Vector2(point.X,point.Z);
