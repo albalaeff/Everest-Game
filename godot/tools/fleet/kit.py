@@ -6,7 +6,7 @@ add the rest. ``finish`` bakes how open each point lies and writes the levels of
 
 import os
 import sys
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import numpy as np
 
@@ -79,8 +79,9 @@ class Build(Good):
         """The panels of a cut skin. ``looks`` says of each label what it is: colour, stuff,
         ``sink`` (how deep it lies, less than nothing stands proud), ``wall`` (colour of the edge),
         ``way`` (a fixed direction to sink in), ``glass`` (how dark), ``reveal`` (the depth of the
-        frame behind the glass). ``edge`` folds the panels' own outer edge inwards: (which
-        triangles, how deep, colour, stuff)."""
+        frame behind the glass), ``cover`` (the clear front of a lamp: its frame has a back, so
+        nobody looks through it into the empty body). ``edge`` folds the panels' own outer edge
+        inwards: (which triangles, how deep, colour, stuff)."""
         true = skin.n
         groups = []
 
@@ -95,11 +96,10 @@ class Build(Good):
                 continue
             t = skin.t[which]
             sink = look.get("sink", 0.0)
-            way = (
-                np.broadcast_to(np.asarray(look["way"], float), true.shape)
-                if "way" in look
-                else -true
-            )
+            if "way" in look:
+                way = np.broadcast_to(np.asarray(look["way"], float), true.shape)
+            else:
+                way = _straight_in(skin, t) if look.get("cover") else -true
             p = skin.v + way * sink
             uv = look["uv"](skin.v) if "uv" in look else skin.v[:, [2, 1]]
             if not look.get("open"):
@@ -107,6 +107,9 @@ class Build(Good):
             depths = [(0.0, sink, look.get("wall", "0c0c0d"), look.get("wall_stuff", "dark"))]
             if "reveal" in look:
                 depths.append((sink, look["reveal"], look.get("frame", "2b2c2e"), "plastic"))
+            if look.get("cover"):
+                back = dict(colour=look["frame"], stuff="gloss", value=330, near=True)
+                put(skin.v + way * look["reveal"], true, t, np.zeros((len(p), 2)), back, name + "|")
             rim = skin.rim(which)
             for a, b, colour, stuff in depths:
                 if abs(a - b) < 1e-6 or not len(rim):
@@ -128,17 +131,18 @@ class Build(Good):
                     if name.endswith(LIP):
                         n = skin.turned(p, n)
                     glass = "glass" in look
-                    self.add(
-                        p,
-                        n,
-                        uv,
-                        t,
-                        look.get("colour", "ffffff"),
-                        "lens" if look.get("cover") else look.get("stuff", "paint"),
-                        value=look["glass"] if glass else look.get("value", 0.0),
-                        glass=glass,
-                        clear=0.014 if look.get("sink", 0) <= 0 else 0.0025,
-                    )
+                    with self.near() if look.get("near") else nullcontext():
+                        self.add(
+                            p,
+                            n,
+                            uv,
+                            t,
+                            look.get("colour", "ffffff"),
+                            "lens" if look.get("cover") else look.get("stuff", "paint"),
+                            value=look["glass"] if glass else look.get("value", 0.0),
+                            glass=glass,
+                            clear=0.014 if look.get("sink", 0) <= 0 else 0.0025,
+                        )
                     if "mesh" in look:
                         self.parts[-1]["mesh"] = look["mesh"]
                     if "turned" in look and not name.endswith("|"):
@@ -315,6 +319,26 @@ class Build(Good):
             f" wheels {size[4:]} {os.path.getsize(path) / 1e6:.2f} MB"
         )
         return self
+
+
+def _straight_in(skin, t):
+    """One way into the car for each lamp among the triangles ``t``. A lamp that goes round the
+    corner would fold over itself if every point of it went in at right angles, and its part
+    along the wing is the shallower one."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    e = t[:, [0, 1, 1, 2]].reshape(-1, 2)
+    many = len(skin.v)
+    of = connected_components(
+        coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)), directed=False
+    )[1]
+    a, b, c = (skin.v[t[:, i]] for i in range(3))
+    lean = np.zeros((many, 3))
+    np.add.at(lean, of[t[:, 0]], np.cross(b - a, c - a))
+    way = -unit(lean + 1e-12)[of]
+    way = way * np.sign(-(way * skin.n).sum(1))[t[0, 0]]
+    return way * np.interp(-skin.n[:, 2:], (0.25, 0.80), (0.35, 1.0))
 
 
 def _wall(skin, rim, way, a, b, outside=False):

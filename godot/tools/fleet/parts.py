@@ -4,6 +4,9 @@ import numpy as np
 from kit import FLIP, Build, block, ellipsoid, noise
 from solid import join, less, meet, ramp, ray
 
+# A projector's glass: dark where one looks straight in, bright round the edge.
+LENS, RIM = np.array([0.15, 0.18, 0.21]), np.array([0.74, 0.80, 0.86])
+
 
 def tyre(b, r, rim, wide, tread=1.0, wall="17181a"):
     """A tyre round the x axis: shoulders, bead and two rings on its wall."""
@@ -152,26 +155,29 @@ def alloy_wheel(
         n = 2 * np.pi / spokes
         a = (a + n / 2) % n - n / 2
         u, v = q * np.cos(a), np.abs(q * np.sin(a))
-        half = width * (1.25 - 0.45 * u / rim)
-        off = split * (0.25 + 0.75 * u / rim)
-        arm = np.abs(v - off) - (half if split == 0 else half * 0.62)
+        if split:
+            # Two slim arms that part soon after the hub.
+            half = width * (0.47 - 0.10 * u / rim)
+            v = np.abs(np.hypot(v, 0.004) - split * (0.35 + 0.95 * u / rim))
+        else:
+            half = width * (1.25 - 0.45 * u / rim)
+        arm = v - half
         arm = np.where(u < 0, 1.0, arm)
         hub = q - rim * 0.27
         ring = (rim - 0.024) - q
-        plan = np.minimum(np.minimum(arm, hub), np.maximum(ring, q - rim + 0.004))
         plan = join(join(arm, hub, 0.012), np.maximum(ring, q - rim + 0.002), 0.012)
         top = face - 0.020 * (1 - q / rim) ** 2 * 2 - 0.004
         d = meet(plan, p[..., 1] - top, 0.004)
-        return np.maximum(d, top - 0.024 - p[..., 1])
+        return meet(d, top - 0.024 - p[..., 1], 0.004)
 
     w.shape(
         star,
         (-rim, face - 0.06, -rim),
         (rim, face + 0.012, rim),
-        0.0045,
+        0.0038,
         colour,
         "alloy",
-        error=0.0012,
+        error=0.0007,
     )
     w.lathe(
         [
@@ -475,7 +481,7 @@ def lamp(
     """A pressed reflector open towards -z with its bulb."""
     b.at(x, y, z, rx=-90 + tilt, ry=spin)
     n = 7
-    t = np.linspace(1, 0.16, n)
+    t = np.linspace(1, 0, n)
     line = [(k, -deep * (1 - k * k)) for k in t]
 
     def at(a, s):
@@ -746,30 +752,31 @@ def signal(b, car, x, y, w, h, colour, stuff, end=-1, away=0.0, deep=0.012, soli
     b.at()
 
 
-def eye(b, x, y, z, r, turn=0.0, colour="cfd4d8", lens=True):
-    """A projector lamp: a ring, a dark barrel and a lens like a marble."""
+def eye(b, x, y, z, r, turn=0.0, colour="cfd4d8", deep=0.0):
+    """A projector lamp: a bright ring round a dark lens like a marble. ``deep`` is the length of
+    its barrel, for one that stands free in its housing."""
     b.at(x, y, z, rx=-90, ry=turn)
+    if deep:
+        b.lathe([(r * 1.16, -deep), (r * 1.10, -0.35 * deep), (r, 0.0)], "3a3d40", "gloss", seg=24)
     b.lathe(
-        [(r, 0.0), (r * 1.04, 0.012), (r * 0.9, 0.016), (r * 0.84, 0.004)],
+        [(r, 0.0), (r * 1.04, 0.012), (r * 0.9, 0.016), (r * 0.84, 0.002)],
         colour,
         "chrome",
         seg=24,
         flip=False,
     )
-    b.disc(r * 0.88, 0.003, "0a0b0c", "gloss", seg=20)
-    if lens:
-        b.at(x, y, z - 0.002, rx=-90, ry=turn)
-        b.form(
-            lambda a, t: (
-                np.sin(a) * r * 0.74 * np.cos(t * 1.5708),
-                0.4 * r * np.sin(t * 1.5708),
-                np.cos(a) * r * 0.74 * np.cos(t * 1.5708),
-            ),
-            18,
-            5,
-            "eef4fa",
-            "head",
-        )
+    b.disc(r * 0.88, 0.002, "0a0b0c", "gloss", seg=20)
+    b.form(
+        lambda a, t: (
+            np.sin(a) * r * 0.80 * np.cos(t * np.pi / 2),
+            0.002 + 0.42 * r * np.sin(t * np.pi / 2),
+            np.cos(a) * r * 0.80 * np.cos(t * np.pi / 2),
+        ),
+        20,
+        6,
+        lambda p, n, uv: LENS + (RIM - LENS) * np.clip(1.6 - 2.2 * n[:, 1:2], 0, 1),
+        "head",
+    )
     b.at()
 
 

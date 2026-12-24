@@ -253,7 +253,6 @@ def build():
     h.label[h.of(*every)[...] & ~back(h.middle)] = h.id("rest")
     skins = looks(
         tint=0.44,
-        lamp=dict(colour="ffffff", glass=0.05, cover=True, sink=0.002, reveal=0.07, frame="4a4d50"),
         skid=dict(colour="a9adb0", stuff="alloy"),
         open=dict(open=True, sink=0.0, reveal=0.045, frame="191a1c"),
         screen=dict(
@@ -378,20 +377,8 @@ def lid(b):
 def front(b):
     with b.both():
         # Two lenses like marbles, the indicator under them.
-        parts.eye(b, 0.655, 0.835, -2.085, 0.062, turn=-14)
-        parts.eye(b, 0.800, 0.850, -2.030, 0.046, turn=-22)
-        parts.lamp(
-            b,
-            0.735,
-            0.835,
-            -1.985,
-            0.20,
-            0.12,
-            deep=0.05,
-            bulb=False,
-            colour="54585c",
-            stuff="gloss",
-        )
+        parts.eye(b, 0.640, 0.852, -2.105, 0.060, turn=-8, deep=0.07)
+        parts.eye(b, 0.782, 0.862, -2.060, 0.045, turn=-18, deep=0.07)
         parts.signal(b, CAR, 0.735, 0.742, 0.19, 0.020, "d98a35", "amber", away=-0.004)
         at, turn = parts.seat_on(CAR.solid, 0.735, 0.540)
         parts.eye(b, 0.735, 0.540, at[2] - 0.004, 0.044, turn=turn)

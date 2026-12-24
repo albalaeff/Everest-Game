@@ -3,7 +3,20 @@
 import numpy as np
 import parts
 from kit import Build
-from shell import CUTS, Outline, Shell, ahead, aside, band, behind, flow, looks, mirrored, tight
+from shell import (
+    CUTS,
+    Outline,
+    Shell,
+    ahead,
+    aside,
+    band,
+    behind,
+    flow,
+    housing,
+    looks,
+    mirrored,
+    tight,
+)
 
 CAR = Shell(
     axle=1.285,
@@ -171,6 +184,7 @@ def build():
         s,
         looks(
             tint=0.42,
+            lamp=housing(0.15, "9da2a5"),
             green=dict(colour="1c7a48", stuff="lacquer"),
             orange=dict(colour="e08421", stuff="lacquer"),
         ),
@@ -204,15 +218,15 @@ def trim(b):
     with b.both():
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
-        parts.lamp(b, 0.600, 0.765, -2.140, 0.115, 0.080, deep=0.08, spin=10)
+        parts.lamp(b, 0.575, 0.763, -2.180, 0.106, 0.080, deep=0.08, spin=10)
         parts.lamp(
             b,
-            0.745,
-            0.780,
-            -2.035,
-            0.045,
-            0.070,
-            deep=0.04,
+            0.734,
+            0.776,
+            -2.106,
+            0.042,
+            0.066,
+            deep=0.02,
             bulb=False,
             colour="e2a05a",
             stuff="amber",

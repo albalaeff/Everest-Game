@@ -2,7 +2,20 @@
 
 import parts
 from kit import Build
-from shell import CUTS, Outline, Shell, above, ahead, aside, behind, flow, looks, mirrored, tight
+from shell import (
+    CUTS,
+    Outline,
+    Shell,
+    above,
+    ahead,
+    aside,
+    behind,
+    flow,
+    housing,
+    looks,
+    mirrored,
+    tight,
+)
 
 CAR = Shell(
     axle=1.18,
@@ -171,7 +184,7 @@ def build():
     # The seam between bumper and wing.
     s.gap(lambda p: p[..., 1] - 0.655, lambda m: (m[:, 3] > 0.5) & (m[:, 2] < -1.30))
     s.gap(lambda p: p[..., 1] - 0.655, lambda m: (m[:, 3] > 0.5) & (m[:, 2] > 1.36))
-    b.body(s, looks())
+    b.body(s, looks(lamp=housing(0.19, "9da2a5")))
     b.liner(
         s,
         lambda m: (
@@ -210,9 +223,22 @@ def build():
 def trim(b):
     paint = dict(colour="ffffff", stuff="paint")
     with b.both():
-        parts.lamp(b, 0.545, 0.752, -1.555, 0.105, 0.075, deep=0.075, spin=14)
-        parts.signal(b, CAR, 0.636, 0.815, 0.05, 0.03, "d98a35", "amber", away=-0.03)
-        parts.eye(b, 0.585, 0.442, -1.658, 0.030)
+        parts.lamp(b, 0.545, 0.738, -1.585, 0.094, 0.064, deep=0.065, spin=14)
+        parts.lamp(
+            b,
+            0.655,
+            0.828,
+            -1.435,
+            0.034,
+            0.028,
+            deep=0.02,
+            bulb=False,
+            colour="e2a05a",
+            stuff="amber",
+            spin=30,
+        )
+        at, turn = parts.seat_on(CAR.solid, 0.585, 0.442)
+        parts.eye(b, 0.585, 0.442, at[2] - 0.004, 0.030, turn=turn)
         parts.mirror(b, 0.750, 1.005, -0.665, w=0.17, h=0.115, foot=(0.700, 0.965, -0.67), **paint)
         for z in (0.035, 0.86):
             parts.handle(b, CAR.solid, z, 0.865, long=0.13, **paint)

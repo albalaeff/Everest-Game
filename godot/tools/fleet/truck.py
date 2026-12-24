@@ -4,7 +4,7 @@ import numpy as np
 import parts
 from coach import R, lorry_wheel
 from kit import Build
-from shell import CUTS, aside, band, behind, flow, looks, mirrored
+from shell import CUTS, aside, band, behind, flow, housing, looks, mirrored
 from solid import Outline, Skin, drum, less, meet, plane
 
 FRONT, REAR = -2.62, 1.62
@@ -96,6 +96,7 @@ def build():
         s,
         looks(
             tint=0.35,
+            lamp=housing(0.12, "9da2a5"),
             yellow=lac("e8b02c"),
             blue=lac("1f4f8f"),
             mask=dict(colour="1a1c1e", stuff="gloss"),
@@ -139,7 +140,7 @@ def cab(b):
     black, bright = "1b1c1d", "c9cdd0"
     with b.both():
         z = parts.seat_on(solid, 0.755, 1.085, -6.0)[0][2]
-        parts.lamp(b, 0.755, 1.085, z + 0.10, 0.102, 0.102, deep=0.08)
+        parts.lamp(b, 0.755, 1.085, z + 0.030, 0.102, 0.102, deep=0.08)
         parts.signal(b, None, 0.930, 1.085, 0.075, 0.13, "d06a14", "amber", solid=solid, end=-1.5)
         b.tube(
             [
