@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -9,15 +11,16 @@ internal sealed partial class StreetLife
     internal static readonly Vector3 CourtResident =
         StreetDetail.Centre + StreetDetail.Axis * 2.8f - StreetDetail.Across * 1.65f;
     private Walker _resident = null!, _courier = null!, _sweeper = null!;
-    private Barrow _barrow = null!;
     private MeshInstance3D _broom = null!;
     private float _sweepTime;
-    private bool _delivered;
+    /// <summary>The bazaar's people, among whom Hari pulls his cart (Asan/Haulers.cs).</summary>
+    internal Asan.Crowd? Bazaar;
+    private bool _attended, _expected, _paid;
 
     private static float Heading(Vector3 direction) => Mathf.Atan2(-direction.X, -direction.Z);
 
     // Keep authored appointments independent of the number of plots generated on
-    // either side of the bend. The handcart has its own strip below the kerb.
+    // either side of the bend.
     private void MarketPeople()
     {
         Vector3 At(float station, float across) => Valley.Market(station, across);
@@ -30,9 +33,8 @@ internal sealed partial class StreetLife
         }
 
         Person(Stall, Stall, Heading(MarketSide), 19, Trade.Vendor);
-        Person(At(49.64f, 4.33f), At(55.76f, 4.33f), Heading(MarketWay), 22, Trade.Buyer);
+        Person(At(49.64f, 4.33f), Browsing, Heading(MarketWay), 22, Trade.Buyer);
         _courier = Person(At(62, 3.08f), At(57.19f, 3.08f), Heading(-MarketWay), 29, Trade.Supplier);
-        _barrow = new Barrow(_root, _grade, _courier.Body);
 
         _sweeper = Stop(At(45.2f, -4.42f), MarketWay, "the cloth stalls");
         _broom = MarketPose.Broom(_sweeper.Body);
@@ -71,17 +73,42 @@ internal sealed partial class StreetLife
         return true;
     }
 
+    // Hari walks and works with the bazaar's people, who know how to make way for his cart. When he is due,
+    // what Mira pays him and what he says to a passer-by are settled here. False while he is out of town.
+    private bool Courier(float dt, Vector3 viewer)
+    {
+        var p = _courier;
+        if (Bazaar is not { Open: true } bazaar) return false;
+        bool near = viewer.DistanceSquaredTo(Ground(Stall)) < (_attended ? 73 * 73 : 65 * 65);
+        if (near && p.Person.Plan(_day))
+        {
+            // His meals and his rest are not taken in the lane.
+            if (p.Person.Goal != Errand.Deliver) p.Person.Finish(_day, true);
+            else if (bazaar.Send(!_attended)) _expected = true;
+            else p.Person.Finish(_day, false);
+        }
+        _attended = near;
+        var (doing, at, yaw, served) = bazaar.Hari;
+        p.Chat = Math.Max(0, p.Chat - dt);
+        p.Cooldown = Math.Max(0, p.Cooldown - dt);
+        p.Body.Position = Ground(at);
+        p.Body.Rotation = Vector3.Up * (yaw + Mathf.Pi);
+        if (_expected && doing == Asan.Crowd.Turn.Handing) Exchange(p);
+        else if (_expected && doing is Asan.Crowd.Turn.Away or Asan.Crowd.Turn.Going) p.Person.Finish(_day, false);
+        _expected &= p.Person.Travelling;
+        if (_paid && served)
+        {
+            _paid = false;
+            _tray!.Show(_day.Stock);
+        }
+        return doing != Asan.Crowd.Turn.Away && viewer.DistanceSquaredTo(p.Body.Position) < 73 * 73;
+    }
+
     private void MarketAction(Walker p, Vector3 viewer, float dt)
     {
         // Sample after the clip and breathing, once per tick. The walker's
         // planted feet and the economy remain under their original owners.
-        if (p == _courier)
-        {
-            if (p.Person.Goal == Errand.Deliver && p.Person.Travelling) _delivered = false;
-            _barrow.Follow(p.Body, !_delivered, viewer);
-            p.Hands!.Push(_barrow.Handle(p.Body), p.Chat > 0, p.Standing, _delivered, dt);
-        }
-        else if (p == _sweeper)
+        if (p == _sweeper)
         {
             bool open = !_day.Bandh && _day.Minute is >= 330 and < 600;
             bool sweep = open && p.Chat <= 0 && viewer.DistanceSquaredTo(p.Body.Position) > 1.65f;

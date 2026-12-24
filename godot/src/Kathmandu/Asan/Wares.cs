@@ -11,7 +11,9 @@ internal enum Good
 {
     Tomato, Potato, Onion, Orange, Apple, Cauliflower, Cabbage, Radish, Carrot, Greens, Banana, Chilli, Garlic, Ginger,
     Eggplant, Bean, Cucumber, Lemon, Pumpkin, Coriander, Marigold,
-    Packet, Bowl, Fold, Incense, Bangle, Momo, Lid, Kettle, Glass, Ladle, Rag, Stream, Tote, Paper, Phone, Strand
+    Packet, Bowl, Fold, Incense, Bangle, Momo, Lid, Kettle, Glass, Ladle, Rag, Stream, Tote, Paper, Phone, Strand,
+    // A market crate, two empty ones in each other, and what a full one holds. All stand on their origin.
+    Crate, Empties, Tomatoes, Potatoes, Onions, Cauliflowers, Oranges, Apples
 }
 
 /// <summary>One thing that can be picked up. It lies at a place of its set, or in a hand, or is gone.</summary>
@@ -173,6 +175,74 @@ internal static class Wares
         for (int i = 0; i < points; i++)
             Leaf(c, V(0, y, 0), i * Tau / points + c.R(-.15f, .15f), r * c.R(.85f, 1.15f), r * .42f, r * curl, r * .5f, tint, Math.Max(1, level), .02f);
     }
+
+    // A lattice crate of bright plastic: ribs and bars one can see through, a rim to carry it by.
+    private static void Lattice(Craft c, float y, int level)
+    {
+        var (w, h, d) = (Station.Crate.X, Station.Crate.Y, Station.Crate.Z);
+        var tint = Colors.White;
+        c.Box(0, y + .008f, 0, w - .02f, .012f, d - .02f, tint, Stuff.Paint);
+        for (int face = 0; face < 4; face++)
+            c.Within(new Transform3D(new Basis(Vector3.Up, face * PI / 2), V(0, y, 0)), () =>
+            {
+                bool end = face % 2 == 1;
+                float wide = end ? d : w, off = (end ? w : d) / 2 - .008f;
+                if (level == 2)
+                {
+                    c.Box(0, h / 2, off, wide, h, .012f, tint, Stuff.Crate);
+                    c.Box(0, h - .011f, off + .006f, wide + .02f, .022f, .022f, tint, Stuff.Paint);
+                    return;
+                }
+                int ribs = end ? 5 : 7;
+                for (int i = 0; i < ribs; i++) c.Box((i / (ribs - 1f) - .5f) * (wide - .014f), h / 2, off, i == 0 || i == ribs - 1 ? .026f : .012f, h, .014f, tint, Stuff.Paint);
+                for (int i = 0; i < 6; i++)
+                {
+                    float up = .014f + i * .042f;
+                    // The slot for the hands is in the ends, under the rim.
+                    if (end && i == 5) foreach (int s in new[] { -1, 1 }) c.Box(s * (wide / 2 - .055f), up, off, .1f, .02f, .008f, tint, Stuff.Paint);
+                    else c.Box(0, up, off, wide - .01f, i == 0 ? .028f : .02f, .008f, tint, Stuff.Paint);
+                }
+                c.Box(0, h - .008f, off + .007f, wide + .024f, .016f, .024f, tint, Stuff.Paint);
+                c.Box(0, h - .027f, off + .005f, wide + .008f, .012f, .012f, tint, Stuff.Paint);
+            });
+    }
+
+    // Two layers of one crop, the upper a little proud of the rim, over a plain core that shows through the bars.
+    private static void Crateful(Craft c, Good piece, int level)
+    {
+        float pitch = Pitch(piece), r = Radius(piece), wide = Station.Crate.X - .03f, deep = Station.Crate.Z - .03f, top = Station.Crate.Y - r * .55f;
+        c.Shade = .5f;
+        c.Box(0, (top - pitch * .75f) / 2 + .01f, 0, wide - .02f, top - pitch * .75f, deep - .02f, Core(piece).Darkened(.3f), Stuff.Fruit);
+        c.Shade = 1;
+        for (int layer = level == 2 ? 1 : 0; layer < 2; layer++)
+        {
+            int rows = Math.Max(2, (int)((deep - r * .6f) / (pitch * .87f))), columns = Math.Max(2, (int)((wide - r * .6f) / pitch));
+            float across = (deep - r * 2) / (rows - 1), along = (wide - r * 2) / (columns - 1);
+            for (int i = 0; i < rows; i++)
+                for (int k = 0; k < columns - ((i + layer) & 1); k++)
+                {
+                    float x = (k + ((i + layer) & 1) * .5f) * along - wide / 2 + r, z = i * across - deep / 2 + r;
+                    // Heaped a little to the middle.
+                    float up = top - (1 - layer) * pitch * .72f + layer * .02f * (1 - 2.4f * (x * x / (wide * wide) + z * z / (deep * deep)));
+                    var turn = piece == Good.Cauliflower ? new Basis(Vector3.Up, c.R(0, 6)) * new Basis(Vector3.Right, c.R(-.25f, .25f))
+                        : Basis.FromEuler(new(c.R(-.9f, .9f), c.R(0, 6), c.R(-.9f, .9f)));
+                    c.Shade = layer == 0 ? .7f : c.R(.86f, 1);
+                    c.Within(new Transform3D(turn, V(x + c.R(-.1f, .1f) * pitch, up + c.R(-.06f, .06f) * pitch, z + c.R(-.1f, .1f) * pitch)), () => Model(c, piece, Math.Max(level, 1 - layer)));
+                }
+        }
+        c.Shade = 1;
+    }
+
+    private static Color Core(Good good) => C(good switch
+    {
+        Good.Tomato => "b3240f", Good.Potato => "94703f", Good.Onion => "8a3350", Good.Cauliflower => "8f9a62", Good.Orange => "d8730f", _ => "9c2720"
+    });
+
+    /// <summary>What the crop in a crateful is.</summary>
+    internal static Good Piece(Good crateful) => crateful switch
+    {
+        Good.Tomatoes => Good.Tomato, Good.Potatoes => Good.Potato, Good.Onions => Good.Onion, Good.Cauliflowers => Good.Cauliflower, Good.Oranges => Good.Orange, _ => Good.Apple
+    };
 
     private static void Model(Craft c, Good good, int level)
     {
@@ -569,6 +639,16 @@ internal static class Wares
                         return V(Sin(a) * w + .006f * Sin(i * 2.1f), y - .018f * Cos(PI * t), Cos(a) * w + .006f * Cos(i * 1.7f));
                     }, new(.2f, .05f), (a, t) => Mix("e8760c", "f7b52a", .4f + .4f * Sin(a * 9 + i)), Stuff.Fruit, 9);
                 }
+                break;
+            case Good.Crate:
+                Lattice(c, 0, level);
+                break;
+            case Good.Empties:
+                Lattice(c, 0, level);
+                Lattice(c, .055f, level);
+                break;
+            case Good.Tomatoes or Good.Potatoes or Good.Onions or Good.Cauliflowers or Good.Oranges or Good.Apples:
+                Crateful(c, Piece(good), level);
                 break;
             case Good.Stream: // A metre of tea, stretched to fit
                 c.Turn(new Transform3D(Basis.Identity, Vector3.Zero), Round(12), C("a0682f"), Stuff.Glass, 0, (.0032f, 0), (.0036f, .5f), (.0044f, 1));

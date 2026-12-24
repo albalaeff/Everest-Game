@@ -86,6 +86,21 @@ public partial class BazaarLab : Node3D
         image.SaveJpg(Path.Combine(_folder, name + ".jpg"), .92f);
     }
 
+    // Beside a handcart or its man, from a side given in degrees off its nose, looking at a point so far ahead of its axle or his feet.
+    private Vector3 _after;
+
+    private bool Beside(int nth, float[] side, float fov, bool man)
+    {
+        if (_crowd.Hauling(nth) is not { } h) return false;
+        var (at, yaw) = man ? (h.Man, h.ManYaw) : (h.Cart, h.CartYaw);
+        float way = yaw + Mathf.DegToRad(side[0]);
+        var look = at + Vector3.Up * side[1] + new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * (side.Length > 4 ? side[4] : .6f);
+        _view.Position = look + new Vector3(Mathf.Sin(way) * side[2], side[3], Mathf.Cos(way) * side[2]);
+        _view.LookAt(look);
+        _view.Fov = fov;
+        return true;
+    }
+
     // run:s | watch:s | shot:name:x,y,z:yaw,pitch:fov | act:Clip:nth:way,high,far[,up[,ahead]]:seconds:pictures[:fov]
     private async System.Threading.Tasks.Task Do(string[] a)
     {
@@ -162,6 +177,61 @@ public partial class BazaarLab : Node3D
                         _view.Fov = 40;
                         await Picture($"walk{nth}_{i}");
                     }
+                    break;
+                }
+            case "hari": GD.Print($"LAB Hari sent {_crowd.Send(a[1] == "near")}"); break;
+            case "bays":
+                foreach (var b in _crowd.Bays) GD.Print($"LAB bay {(b.Fruit ? "fruit" : "vegetables")} crates {b.Full:0.0} yaw {b.Yaw:0.00} cart {b.Bay:0.0} along {b.Axis:0.00}");
+                break;
+            case "round": // round:nth:seconds: what one of the cart men does, and when
+                {
+                    int nth = int.Parse(a[1], CultureInfo.InvariantCulture);
+                    string last = "", now = "";
+                    float held = 0;
+                    for (float t = 0; t <= N(a[2]); t += 1 / 60f)
+                    {
+                        if (_crowd.Hauling(nth) is { } h)
+                        {
+                            _view.Position = h.Cart + new Vector3(4.5f, 1.6f, 4.5f);
+                            now = h.Doing.Split(' ')[0];
+                            if (h.Doing.Contains(" Halt", StringComparison.Ordinal)) held += 1 / 60f;
+                            if (now != last) GD.Print($"LAB {t,6:0.0} s {h.Doing} cart {h.Cart - Streets.Ason:0.0} man {h.Man - Streets.Ason:0.0} halted {held:0.0}");
+                        }
+                        else if (last != "away") GD.Print($"LAB {t,6:0.0} s away");
+                        last = _crowd.Hauling(nth) is null ? "away" : now;
+                        Run(1 / 120f);
+                    }
+                    GD.Print($"LAB end {_crowd.Hauling(nth)} halted {held:0.0}");
+                    break;
+                }
+            // cart:name:nth:Step:way,high,far,up[,ahead]:seconds:pictures[:fov]: from when he begins that, however long it takes.
+            // porter goes along with the man, tripod stays where cart would begin and turns after him.
+            case "cart" or "porter" or "tripod":
+                {
+                    int nth = int.Parse(a[2], CultureInfo.InvariantCulture), n = int.Parse(a[6], CultureInfo.InvariantCulture);
+                    var side = a[4].Split(',').Select(N).ToArray();
+                    float fov = a.Length > 7 ? N(a[7]) : 45, waited = 0;
+                    for (; waited < 240 && _crowd.Hauling(nth)?.Doing.StartsWith(a[3] + " ", StringComparison.Ordinal) != true; waited += 1 / 60f)
+                    {
+                        if (_crowd.Hauling(nth) is { } h) _view.Position = h.Cart + new Vector3(3, 1.6f, 3);
+                        Run(1 / 120f);
+                    }
+                    var stand = Vector3.Zero;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (!Beside(nth, side, fov, a[0] == "porter")) break;
+                        if (a[0] == "tripod" && _crowd.Hauling(nth) is { } him)
+                        {
+                            var to = (him.Man * 2 + him.Cart) / 3 + Vector3.Up * side[1];
+                            if (i == 0) (stand, _after) = (_view.Position, to);
+                            _view.Position = stand;
+                            _view.LookAt(_after = _after.Lerp(to, 1 - Mathf.Exp(-2.5f * N(a[5]) / n)));
+                        }
+                        Run(1 / 120f);
+                        await Picture($"{a[1]}_{i:000}");
+                        Run(N(a[5]) / n - 1 / 60f);
+                    }
+                    GD.Print($"LAB {a[1]} waited {waited:0} s, then {_crowd.Hauling(nth)?.Doing}");
                     break;
                 }
             case "act":

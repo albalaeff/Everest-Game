@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -20,6 +21,11 @@ internal sealed partial class StreetLife
     private static readonly Vector3 MarketWay = Ason.DirectionTo(Durbar);
     private static readonly Vector3 MarketSide = MarketWay.Cross(Vector3.Up);
     internal static readonly Vector3 Stall = Ason + MarketWay * 56.64f + MarketSide * 4.42f;
+    /// <summary>Mira's tray: its foot, with the goods towards the lane.</summary>
+    internal static readonly Transform3D Tray = new(new Basis(Vector3.Up, Mathf.Atan2(-MarketSide.X, -MarketSide.Z)), Stall + MarketSide * .74f + MarketWay * .58f);
+    private static readonly Vector3 Vending = Stall + MarketWay * .16f + MarketSide * .074f, Browsing = Valley.Market(55.76f, 4.33f);
+    /// <summary>Where Mira and Jo stand and walk, for the carts to keep clear of.</summary>
+    internal static readonly Vector3[] Posts = [Vending, .. Enumerable.Range(0, 12).Select(i => Valley.Market(49.64f, 4.33f).Lerp(Browsing, i / 11f))];
 
     // MarketPeople binds the three trading roles on the short shop run explicitly.
     private Trade Occupation(Vector3 a, Vector3 b, int index)
@@ -45,9 +51,9 @@ internal sealed partial class StreetLife
                 break;
             case Trade.Vendor:
                 _vendor = p;
-                _tray = new FruitTray(_root, Ground(Stall + MarketSide * .74f + MarketWay * .58f), -MarketSide);
+                _tray = new FruitTray(_root, Ground(Tray.Origin), -MarketSide);
                 _tray.Show(_day.Stock);
-                p.Body.Position = p.Home = p.Work = Stall + MarketWay * .16f + MarketSide * .074f;
+                p.Body.Position = p.Home = p.Work = Vending;
                 p.Facing = MarketSide;
                 p.Place = "the market";
                 break;
@@ -115,6 +121,7 @@ internal sealed partial class StreetLife
             {
                 active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < 600;
             }
+            if (p == _courier) active = Courier(dt, viewer);
             if (active != p.Body.Visible) Show(p, active);
             if (active) _near.Add(p);
         }
@@ -123,6 +130,7 @@ internal sealed partial class StreetLife
             _rankTaxi.Call("advance", dt, viewer, viewer == car, _curbWalker.Body, _curbWalker.Back).AsBool();
         foreach (var p in _near)
         {
+            if (p == _courier) continue;
             p.Hands?.Restore();
             Think(p, dt);
             Act(p, dt, watch && p == _curbWalker);
@@ -191,9 +199,7 @@ internal sealed partial class StreetLife
 
     private static void FaceToward(Walker p, Vector3 direction, float dt)
     {
-        // The supplier backs the two-wheel cart out by its crossbar. Turn
-        // the head to acknowledge the seller without swivelling the cart.
-        if (p.Person.Job is Trade.Supplier or Trade.Vendor) return;
+        if (p.Person.Job == Trade.Vendor) return;
         if (direction.LengthSquared() < .001f) return;
         float yaw = Mathf.Atan2(-direction.X, -direction.Z);
         float current = p.Body.Rotation.Y;
@@ -264,8 +270,7 @@ internal sealed partial class StreetLife
         var heading = delta.Normalized();
         var body = p.Body;
         FaceToward(p, heading, dt);
-        bool backing = p == _courier && heading.Dot(p.Facing) < 0;
-        float pace = p == _courier ? (backing ? .68f : 1.1f) : p.Person.Job == Trade.Pilgrim ? 1.06f :
+        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f :
             p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
         if (!covered && _day.Rain > 0)
@@ -274,13 +279,12 @@ internal sealed partial class StreetLife
             pace *= 1 - _day.Rain * Math.Clamp(.84f - surface.Grip(_day.Rain), 0, .45f) * .45f;
         }
         // Keep the walk in phase with distance and the turn in phase with the feet.
-        float alignment = Math.Max(0, (backing ? body.Basis.Z : -body.Basis.Z).Dot(heading));
+        float alignment = Math.Max(0, -body.Basis.Z.Dot(heading));
         float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
         // Never carry speed backwards into a turn when the destination changes.
         p.Speed = alignment <= 0 ? 0 : Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
         var start = body.Position;
         bool blocked = body.TestMove(body.Transform, heading * .26f);
-        if (p == _courier) blocked |= _barrow.Blocked(heading);
         if (!blocked)
         {
             body.Velocity = heading * p.Speed;
@@ -295,7 +299,7 @@ internal sealed partial class StreetLife
             if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
             {
                 // Keep a completed trade intact when the player blocks the return path.
-                if (p.Leaving && p.Person.Job is Trade.Supplier or Trade.Buyer) p.Wait = 0;
+                if (p.Leaving && p.Person.Job == Trade.Buyer) p.Wait = 0;
                 else if (p.Leaving && p.Person.BetweenVisits) PauseAtStop(p, blocked: true);
                 else
                 {
@@ -306,7 +310,7 @@ internal sealed partial class StreetLife
             return;
         }
         if (step <= .00001f) return;
-        Stride(p, step, backing, covered);
+        Stride(p, step, backing: false, covered);
     }
 
     private void Stride(Walker p, float step, bool backing, bool covered)

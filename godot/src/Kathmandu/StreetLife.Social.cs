@@ -57,7 +57,7 @@ internal sealed partial class StreetLife
     private void Exchange(Walker p)
     {
         if (_vendor is not { } seller || !seller.Body.Visible || !seller.Person.ReadyToSell
-            || seller.Body.Position.DistanceSquaredTo(p.Body.Position) > 2.4f)
+            || seller.Body.Position.DistanceSquaredTo(p.Body.Position) > (p == _courier ? 12 : 2.4f))
         {
             if (_guest == p) _guest = null;
             p.Person.Finish(_day, false);
@@ -74,8 +74,9 @@ internal sealed partial class StreetLife
         int visits = p.Person.Visits;
         p.Person.Finish(_day, true, seller.Person);
         if (p.Person.Visits == visits) return;
-        _tray!.Show(_day.Stock);
-        if (p == _courier) _delivered = true;
+        // Hari's oranges are on the tray once he has carried them over.
+        if (p == _courier) _paid = true;
+        else _tray!.Show(_day.Stock);
         p.Depart = 1.2f;
         _trades++;
     }

@@ -123,7 +123,8 @@ public partial class City
         GD.Print("KTM BODY COMPLETE");
     }
 
-    // Until whoever is getting in or out has done so, in the time it takes the slowest machine that checks.
+    // Until whoever is getting in or out has done so, in the time it takes the slowest machine that checks. Here, not in
+    // City.Check.cs, which the street life probe (life645.yml) puts its own file in place of.
     private async Task AwayFromDoor(Func<int, Task> frames)
     {
         for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
