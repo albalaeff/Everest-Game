@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
+using System.Text.Json;
 
 namespace Everest.Core.Swayambhu.Monkeys;
 
@@ -20,6 +22,22 @@ public sealed record Tuning
     public bool Thefts { get; init; } = true;
     public bool Barter { get; init; } = true;
     public int Seed { get; init; } = 1400;
+
+    public const int Fewest = 10, Most = 60;
+
+    /// <summary>The same with each number inside what it may be.</summary>
+    public Tuning Sane() => this with
+    {
+        Count = Math.Clamp(Count, Fewest, Most), Aggression = Turns.Clamp(Aggression), Boldness = Turns.Clamp(Boldness), Greed = Turns.Clamp(Greed), Playfulness = Turns.Clamp(Playfulness)
+    };
+
+    public void Save(string file) => File.WriteAllText(file, JsonSerializer.Serialize(this));
+
+    public static Tuning Load(string file)
+    {
+        try { return File.Exists(file) ? (JsonSerializer.Deserialize<Tuning>(File.ReadAllText(file)) ?? new()).Sane() : new(); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return new(); }
+    }
 }
 
 /// <summary>What one monkey is like for life, 0 to 1 each.</summary>

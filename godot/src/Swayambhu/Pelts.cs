@@ -32,8 +32,11 @@ internal sealed class Pelts
     internal int Triangles { get; private set; }
     private readonly int[] _faces;
 
+    private readonly Node3D _all = new() { Name = "Troop" };
+
     internal Pelts(Node3D root, Troop troop, int layers = 16)
     {
+        root.AddChild(_all);
         _troop = troop;
         (_layers, _thin) = (layers, Math.Max(4, layers / 2));
         int n = Math.Max(1, troop.Monkeys.Count);
@@ -56,7 +59,7 @@ internal sealed class Pelts
             int most = coat is Coat.Fur ? n * _layers : coat is Coat.Thin ? n * _thin : n;
             _places[i] = new float[most * 16];
             _sets[i] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = meshes[i], InstanceCount = most, VisibleInstanceCount = 0, CustomAabb = around };
-            root.AddChild(new MultiMeshInstance3D
+            _all.AddChild(new MultiMeshInstance3D
             {
                 Name = "Monkeys" + coat, Multimesh = _sets[i], MaterialOverride = coat is Coat.Fur or Coat.Thin ? _fur : _skin,
                 CastShadow = coat is Coat.Shadow ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : coat is Coat.Mid ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
@@ -112,6 +115,9 @@ internal sealed class Pelts
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, (Mesh.ArrayFormat)(bytes << (int)Mesh.ArrayFormat.FormatCustom0Shift | bytes << (int)Mesh.ArrayFormat.FormatCustom1Shift));
         return mesh;
     }
+
+    /// <summary>Takes this troop out of the scene, for another.</summary>
+    internal void Clear() => _all.QueueFree();
 
     internal void Wet(float rain)
     {

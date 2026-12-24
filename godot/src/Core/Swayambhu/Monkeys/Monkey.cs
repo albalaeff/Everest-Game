@@ -185,7 +185,7 @@ public sealed partial class Monkey
         var v = _troop.Visitor;
         float d = v.Here ? Far(v.At) : 99;
         put(Aim.Flee, Fear > .55f ? 3 + Fear : 0);
-        put(Aim.Yield, Fear is > .22f and <= .62f && d < 7 ? 1.4f + Fear : 0);
+        put(Aim.Yield, Fear is > .22f and <= .62f && Far(Threat) < 9 ? 1.4f + Fear : 0);
         if (Rival is { } rival)
         {
             if (Far(rival.At) > 9 || rival.Carried) Rival = null;

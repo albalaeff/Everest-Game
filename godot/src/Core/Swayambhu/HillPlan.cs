@@ -80,6 +80,21 @@ public static class HillPlan
         Flights = [.. flights.Select(f => f with { Low = f.Low + Foot, High = f.High + Foot })];
     }
 
+    /// <summary>How many of the 365 steps lie below a place on the stair.</summary>
+    public static int Climbed(float along)
+    {
+        int n = 0;
+        foreach (var f in Flights) n += along < f.From ? 0 : along >= f.To ? f.Steps : (int)((along - f.From) / f.Tread) + 1;
+        return n;
+    }
+
+    /// <summary>How high the sun stands over the hill in degrees, on a winter's day like the city's.</summary>
+    public static float SunHigh(double hour)
+    {
+        double north = 27.7149 * Math.PI / 180, lean = -22.9 * Math.PI / 180, turn = (hour - 12.07) * Math.PI / 12;
+        return (float)(Math.Asin(Math.Sin(north) * Math.Sin(lean) + Math.Cos(north) * Math.Cos(lean) * Math.Cos(turn)) * 180 / Math.PI);
+    }
+
     /// <summary>The stair's level at a distance from its foot: flat on a landing, one step at a time on a flight.</summary>
     public static float Level(float along)
     {

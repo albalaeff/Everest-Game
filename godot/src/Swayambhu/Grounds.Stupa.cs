@@ -366,6 +366,7 @@ internal sealed partial class Grounds
         var row = new WheelRow(Kit, _root, place, [.. Enumerable.Range(0, wheels).Select(i => (i + .5f - wheels / 2f) * pitch)], (low + high) / 2, .12f, 1.12f);
         row.Turned = (at, speed) => Spun?.Invoke(at, speed);
         Wheels.Add(row);
+        Racks.Add((place, (low + high) / 2, half));
         for (float x = -half + .1f; x < half - .05f; x += .165f) Light(place * new Vector3(x + Roll(-.01f, .01f), .535f, .14f));
         Lines.Add(new(LineKind.Ledge, [place * new Vector3(-half, high + .44f, -.1f), place * new Vector3(half, high + .44f, -.1f)], .3f));
     }

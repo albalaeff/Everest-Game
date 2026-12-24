@@ -29,6 +29,8 @@ internal sealed partial class Grounds
     /// <summary>Rails, walls' tops and flag lines, for the monkeys.</summary>
     internal readonly List<Line> Lines = [];
     internal readonly List<WheelRow> Wheels = [];
+    /// <summary>Where each row of wheels hangs: x along it, z out of it, how high, and half its length.</summary>
+    internal readonly List<(Transform3D Place, float High, float Half)> Racks = [];
     /// <summary>Everything one can stand on or bump into.</summary>
     internal List<System.Numerics.Vector3> Hard => _f.Hard;
     /// <summary>Outlines of what stands on the platform: nothing else is put there, and the paving is darker beside them.</summary>
@@ -54,6 +56,7 @@ internal sealed partial class Grounds
         Temples();
         Houses();
         Votives();
+        Tables();
         Edge();
         Paved();
         Stair();
