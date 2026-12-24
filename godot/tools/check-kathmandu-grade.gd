@@ -870,7 +870,7 @@ func check_batches():
         var body := vehicle as AnimatableBody3D
         if body.visible and not body.get_node("Body").visible and not body.get_node("Distance").visible:
             expected += 1
-    for model in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter"]:
+    for model in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Roadster", "Trishaw"]:
         var node := current_scene.get_node_or_null("TrafficProxy" + model) as MultiMeshInstance3D
         if not node or not node.multimesh:
             fail("Missing traffic batch", feet.position)
