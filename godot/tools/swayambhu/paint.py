@@ -112,19 +112,34 @@ def paving():
     n = 2048
     edge, number, count = slabs(n, 7, 11)
     rng = np.random.default_rng(12)
-    level, tone, warm = rng.uniform(-1, 1, count)[number], rng.uniform(-1, 1, count)[number], rng.uniform(-1, 1, count)[number]
+    level, tone, warm = (
+        rng.uniform(-1, 1, count)[number],
+        rng.uniform(-1, 1, count)[number],
+        rng.uniform(-1, 1, count)[number],
+    )
     tilt = rng.uniform(-1, 1, (count, 2))[number]
     y, x = np.mgrid[:n, :n] / n
     stone = smooth(0, 0.004, edge)
     dish = noise(n, 1.9, 13, 1, 24)
     rough = noise(n, 0.75, 14, 30)
     pits = smooth(1.05, 1.7, noise(n, 0.5, 15, 60, 420))
-    h = 0.62 + 0.07 * level + 0.05 * np.sin(x * 25 * tilt[..., 0] + y * 21 * tilt[..., 1]) + 0.07 * dish + 0.03 * rough - 0.10 * pits
+    h = (
+        0.62
+        + 0.07 * level
+        + 0.05 * np.sin(x * 25 * tilt[..., 0] + y * 21 * tilt[..., 1])
+        + 0.07 * dish
+        + 0.03 * rough
+        - 0.10 * pits
+    )
     h = h - 0.12 * (1 - smooth(0, 0.02, edge)) ** 2
     dirt = 0.18 + 0.05 * noise(n, 1.0, 16, 20)
     height = mix(dirt[..., None], h[..., None], stone)[..., 0]
     c = grey(n, 17, (0.27, 0.26, 0.245), (0.47, 0.455, 0.43))
-    c = c * (1 + 0.16 * tone + 0.05 * rough - 0.25 * pits)[..., None] * (1 + 0.05 * warm[..., None] * np.array([1, 0.2, -1]))
+    c = (
+        c
+        * (1 + 0.16 * tone + 0.05 * rough - 0.25 * pits)[..., None]
+        * (1 + 0.05 * warm[..., None] * np.array([1, 0.2, -1]))
+    )
     stains = smooth(0.35, 1.3, noise(n, 1.7, 18, 2, 80))
     c = c * (1 - 0.28 * stains[..., None])
     wax = smooth(0.9, 1.5, noise(n, 1.2, 19, 6, 60))
@@ -143,7 +158,11 @@ def hewn():
     for k in range(5):
         turn = [(9, 34), (13, 31), (-8, 36), (17, 27), (4, 38)][k]
         lines = np.sin(2 * np.pi * (turn[0] * x + turn[1] * y) + 3.0 * noise(n, 1.8, 40 + k, 1, 20))
-        marks += np.maximum(lines, 0) ** 3 * smooth(0.2, 0.9, noise(n, 1.6, 50 + k, 2, 12)) * rng.uniform(0.6, 1)
+        marks += (
+            np.maximum(lines, 0) ** 3
+            * smooth(0.2, 0.9, noise(n, 1.6, 50 + k, 2, 12))
+            * rng.uniform(0.6, 1)
+        )
     rough, broad = noise(n, 0.8, 33, 16), noise(n, 1.9, 34, 1, 16)
     pits = smooth(1.1, 1.9, noise(n, 0.55, 35, 40, 260))
     h = 0.62 + 0.10 * broad - 0.085 * marks + 0.05 * rough - 0.16 * pits
@@ -162,7 +181,12 @@ def masonry():
     for r in range(rows):
         k = rng.integers(5, 8)
         for i in range(k):
-            points.append(((i + rng.uniform(-0.28, 0.28) + 0.5 * (r % 2)) / k % 1, (r + 0.5 + rng.uniform(-0.2, 0.2)) / rows))
+            points.append(
+                (
+                    (i + rng.uniform(-0.28, 0.28) + 0.5 * (r % 2)) / k % 1,
+                    (r + 0.5 + rng.uniform(-0.2, 0.2)) / rows,
+                )
+            )
     push = 0.012
     d1, d2, number = cells(n, points, (0.72, 1))
     d1 = warp(d1, noise(n, 1.6, 62, 2, 40) * n * push, noise(n, 1.6, 63, 2, 40) * n * push)
@@ -176,11 +200,20 @@ def masonry():
     tone, warm, out = (rng.uniform(-1, 1, len(points))[number] for _ in range(3))
     stone = smooth(0.008, 0.026, edge)
     rough = noise(n, 0.9, 64, 10)
-    h = 0.30 + (0.34 + 0.12 * out) * smooth(0.005, 0.07, edge) + 0.055 * rough + 0.05 * noise(n, 1.6, 65, 3, 40)
+    h = (
+        0.30
+        + (0.34 + 0.12 * out) * smooth(0.005, 0.07, edge)
+        + 0.055 * rough
+        + 0.05 * noise(n, 1.6, 65, 3, 40)
+    )
     mud = 0.22 + 0.05 * rough
     height = np.maximum(h * stone, mud)
     c = grey(n, 66, (0.31, 0.29, 0.26), (0.54, 0.51, 0.46), 0.08)
-    c = c * (1 + 0.24 * tone + 0.06 * rough)[..., None] * (1 + 0.09 * warm[..., None] * np.array([1, 0.15, -1]))
+    c = (
+        c
+        * (1 + 0.24 * tone + 0.06 * rough)[..., None]
+        * (1 + 0.09 * warm[..., None] * np.array([1, 0.15, -1]))
+    )
     c = mix(np.array((0.25, 0.20, 0.145)) * (1 + 0.12 * rough[..., None]), c, stone)
     moss = smooth(0.35, 1.0, noise(n, 1.4, 67, 2, 60)) * smooth(0.10, 0.02, edge)
     c = mix(c, (0.15, 0.185, 0.07), 0.75 * moss)
@@ -204,7 +237,16 @@ def litter():
     rough = noise(n, 1.0, 82, 4)
     c = grey(n, 83, (0.14, 0.105, 0.07), (0.27, 0.205, 0.14), 0.05) * (1 + 0.14 * rough[..., None])
     h = 0.30 + 0.07 * noise(n, 1.7, 84, 1, 40) + 0.05 * rough
-    dry = np.array([(0.37, 0.25, 0.135), (0.30, 0.185, 0.095), (0.45, 0.33, 0.19), (0.25, 0.155, 0.09), (0.38, 0.30, 0.13), (0.23, 0.24, 0.09)])
+    dry = np.array(
+        [
+            (0.37, 0.25, 0.135),
+            (0.30, 0.185, 0.095),
+            (0.45, 0.33, 0.19),
+            (0.25, 0.155, 0.09),
+            (0.38, 0.30, 0.13),
+            (0.23, 0.24, 0.09),
+        ]
+    )
     for i in range(1500):
         m = int(rng.uniform(28, 62))
         inside, u, v = leaf(rng.uniform(0, 7), rng.uniform(0.75, 0.98), rng.uniform(0.32, 0.5), m)
@@ -213,8 +255,15 @@ def litter():
         iy, ix = (np.arange(m) + oy) % n, (np.arange(m) + ox) % n
         at = np.ix_(iy, ix)
         curl = 0.10 * (v * 2) ** 2 + 0.04 * np.sin(u * 5 + i)
-        rib = np.exp(-((v / 0.025) ** 2)) + 0.4 * np.maximum(np.sin((u - np.abs(v) * 0.8) * 42), 0) ** 6
-        col = dry[rng.integers(len(dry))] * rng.uniform(0.62, 1.12) * (1 - 0.18 * rib[..., None] + 0.12 * v[..., None])
+        rib = (
+            np.exp(-((v / 0.025) ** 2))
+            + 0.4 * np.maximum(np.sin((u - np.abs(v) * 0.8) * 42), 0) ** 6
+        )
+        col = (
+            dry[rng.integers(len(dry))]
+            * rng.uniform(0.62, 1.12)
+            * (1 - 0.18 * rib[..., None] + 0.12 * v[..., None])
+        )
         lift = 0.22 + 0.42 * i / 1500
         edge = smooth(-0.14, 0.02, inside) * (1 - on)
         c[at] *= 1 - 0.4 * edge[..., None]
@@ -227,7 +276,10 @@ def litter():
         px = rng.uniform(0, n) + np.cos(a) * long * t - np.sin(a) * bend * t * (1 - t) * 4
         py = rng.uniform(0, n) + np.sin(a) * long * t + np.cos(a) * bend * t * (1 - t) * 4
         for w in range(-2, 3):
-            iy, ix = (py + np.cos(a) * w * 0.8).astype(int) % n, (px - np.sin(a) * w * 0.8).astype(int) % n
+            iy, ix = (
+                (py + np.cos(a) * w * 0.8).astype(int) % n,
+                (px - np.sin(a) * w * 0.8).astype(int) % n,
+            )
             c[iy, ix] = np.array((0.20, 0.145, 0.10)) * (1.15 - 0.13 * w)
             h[iy, ix] = 0.80 - 0.05 * w * w
     save("litter", c, np.clip(soft(h, 0.7), 0, 1), 2.0, 0.03)
@@ -240,12 +292,24 @@ def bark():
     y, x = np.mgrid[:n, :n] / n
     ridge = np.zeros((n, n))
     for k, (a, w) in enumerate(((13, 1.0), (21, 0.7), (34, 0.45))):
-        ridge += w * (1 - np.abs(np.sin(np.pi * (a * x + (1.4 - 0.3 * k) * noise(n, 1.8, 102 + k, 1, 9 + 6 * k)))) ** 0.7)
+        ridge += w * (
+            1
+            - np.abs(
+                np.sin(np.pi * (a * x + (1.4 - 0.3 * k) * noise(n, 1.8, 102 + k, 1, 9 + 6 * k)))
+            )
+            ** 0.7
+        )
     cracks = smooth(0.7, 1.4, noise(n, 1.0, 106, 6, 70) + 0.4 * np.sin(2 * np.pi * (9 * y + push)))
     fine = noise(n, 0.9, 107, 20)
     h = np.clip(0.75 - 0.42 * ridge + 0.05 * fine - 0.16 * cracks + 0.06 * push, 0, 1)
-    c = mix((0.13, 0.105, 0.085), (0.42, 0.375, 0.315), smooth(0.2, 0.85, h)) * (1 + 0.1 * fine[..., None])
-    c = mix(c, (0.44, 0.46, 0.38), 0.45 * smooth(0.6, 1.1, noise(n, 1.3, 108, 3, 60)) * smooth(0.5, 0.8, h))
+    c = mix((0.13, 0.105, 0.085), (0.42, 0.375, 0.315), smooth(0.2, 0.85, h)) * (
+        1 + 0.1 * fine[..., None]
+    )
+    c = mix(
+        c,
+        (0.44, 0.46, 0.38),
+        0.45 * smooth(0.6, 1.1, noise(n, 1.3, 108, 3, 60)) * smooth(0.5, 0.8, h),
+    )
     save("bark", c, h, 1.0, 0.03)
 
 
@@ -267,9 +331,15 @@ def leaves():
         shoots = [((0.5, 0.99), (0.5 + rng.uniform(-0.05, 0.05), 0.22))]
         for i in range(5 if k < 3 else 0):
             side, t = (-1) ** i, 0.72 - i * 0.12
-            shoots.append(((0.5, t), (0.5 + side * rng.uniform(0.24, 0.33), t - rng.uniform(0.14, 0.26))))
+            shoots.append(
+                ((0.5, t), (0.5 + side * rng.uniform(0.24, 0.33), t - rng.uniform(0.14, 0.26)))
+            )
         for (x0, y0), (x1, y1) in shoots:
-            t = np.clip(((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+            t = np.clip(
+                ((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2),
+                0,
+                1,
+            )
             d = np.hypot(xx - x0 - t * (x1 - x0), yy - y0 - t * (y1 - y0))
             on = smooth(0.0062, 0.0042, d + 0.002 * t)
             col = col * (1 - on[..., None]) + np.array((0.16, 0.12, 0.075)) * on[..., None]
@@ -280,9 +350,18 @@ def leaves():
             t = rng.uniform(0.15, 1.0) if k < 3 else 0.02 + 0.95 * (i // 2) / (kind["count"] / 2)
             way = np.arctan2(y1 - y0, x1 - x0)
             side = 1 if (i // max(1, len(shoots) if k < 3 else 1)) % 2 else -1
-            spots.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, way + side * rng.uniform(0.45, 1.25) * (1 if t < 0.95 else 0.25), t))
+            spots.append(
+                (
+                    x0 + (x1 - x0) * t,
+                    y0 + (y1 - y0) * t,
+                    way + side * rng.uniform(0.45, 1.25) * (1 if t < 0.95 else 0.25),
+                    t,
+                )
+            )
         for i, (px, py, way, t) in enumerate(spots):
-            size = rng.uniform(*kind["long"]) * (1.05 - 0.35 * t if k < 3 else 1.6 * (1.04 - t) ** 0.7)
+            size = rng.uniform(*kind["long"]) * (
+                1.05 - 0.35 * t if k < 3 else 1.6 * (1.04 - t) ** 0.7
+            )
             s = int(size * m * 1.1) + 4
             inside, u, v = leaf(way, size * m / s, size * kind["wide"] * m / s, s, kind["point"])
             cx, cy = px + np.cos(way) * size / 2, py + np.sin(way) * size / 2
@@ -294,23 +373,36 @@ def leaves():
             at = np.s_[y0c:y1c, x0c:x1c]
             inside, u, v = inside[cut], u[cut], v[cut]
             on = smooth(0, 0.02, inside)[..., None]
-            rib = np.exp(-((v / 0.018) ** 2)) + 0.55 * np.maximum(np.cos((u * 1.0 - np.abs(v) * 0.55) * 62), 0) ** 10
+            rib = (
+                np.exp(-((v / 0.018) ** 2))
+                + 0.55 * np.maximum(np.cos((u * 1.0 - np.abs(v) * 0.55) * 62), 0) ** 10
+            )
             tone = rng.uniform(0.72, 1.28) * (0.80 + 0.28 * i / len(spots))
-            leafy = np.array(kind["tint"]) * tone * (1 + 0.35 * rng.uniform(-1, 1) * np.array([1, 0.15, 0]))
+            leafy = (
+                np.array(kind["tint"])
+                * tone
+                * (1 + 0.35 * rng.uniform(-1, 1) * np.array([1, 0.15, 0]))
+            )
             shade = 1 + 0.55 * rib + 0.18 * np.sign(v) * (0.5 - np.abs(v))
             body = leafy * shade[..., None]
             if rng.random() < 0.08:
                 body = np.array((0.42, 0.33, 0.07)) * shade[..., None] * tone
             brown = smooth(0.03, 0.0, inside) * (rng.random() < 0.35)
             body = mix(body, (0.20, 0.13, 0.05), 0.7 * brown)
-            col[at] = col[at] * (1 - 0.35 * smooth(-0.06, 0, inside)[..., None] * (1 - on)) * (1 - on) + body * on
+            col[at] = (
+                col[at] * (1 - 0.35 * smooth(-0.06, 0, inside)[..., None] * (1 - on)) * (1 - on)
+                + body * on
+            )
             a[at] = np.maximum(a[at], on[..., 0])
             fold = np.stack([-np.sin(way) * np.sign(v), np.cos(way) * np.sign(v)], -1) * 0.35
             nor[at] = nor[at] * (1 - on) + fold * on
         # Colour runs on under the cut edge, so that no dark rim shows when the picture is made small.
         spread, weight = col * a[..., None], a.copy()
         for r in (2, 6, 18, 60):
-            fill = gaussian_filter(spread, (r, r, 0)) / np.maximum(gaussian_filter(weight, r), 1e-4)[..., None]
+            fill = (
+                gaussian_filter(spread, (r, r, 0))
+                / np.maximum(gaussian_filter(weight, r), 1e-4)[..., None]
+            )
             empty = (a < 0.02) & (gaussian_filter(weight, r) > 0.003)
             col[empty] = fill[empty]
             weight = np.where(empty, 1, weight)
@@ -325,12 +417,20 @@ def leaves():
 
 def brick():
     """The relief of the city's brick picture, from how light it is: mortar lies back."""
-    im = np.asarray(Image.open(Path(__file__).parent / "../../textures/kt_brick.jpg").convert("RGB")).astype(float) / 255
+    im = (
+        np.asarray(
+            Image.open(Path(__file__).parent / "../../textures/kt_brick.jpg").convert("RGB")
+        ).astype(float)
+        / 255
+    )
     red = im[..., 0] - im[..., 2]
     face = smooth(0.12, 0.34, soft(red, 1.2))
     height = np.clip(0.25 + 0.55 * soft(face, 1.0) + 0.10 * noise(len(im), 0.9, 141, 12), 0, 1)
     n = len(im)
-    gx, gy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 4, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 4
+    gx, gy = (
+        (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 4,
+        (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 4,
+    )
     assert n == 1024
     picture("brick_relief", np.stack([0.5 - gx * 0.5, 0.5 + gy * 0.5, height], -1), 92)
 
@@ -357,7 +457,11 @@ def tiles():
         number = np.where(on & (h >= height), (r % rows) * cols + col, number)
     tone, warm = rng.uniform(-1, 1, rows * cols)[number], rng.uniform(-1, 1, rows * cols)[number]
     rough = noise(n, 1.0, 162, 8)
-    c = np.array((0.42, 0.205, 0.13)) * (1 + 0.24 * tone + 0.09 * rough)[..., None] * (1 + 0.10 * warm[..., None] * np.array([1, -0.1, -0.6]))
+    c = (
+        np.array((0.42, 0.205, 0.13))
+        * (1 + 0.24 * tone + 0.09 * rough)[..., None]
+        * (1 + 0.10 * warm[..., None] * np.array([1, -0.1, -0.6]))
+    )
     c = mix(c, (0.10, 0.085, 0.07), 0.55 * smooth(0.4, 1.2, noise(n, 1.4, 163, 2, 50)))
     c = mix(c, (0.17, 0.19, 0.08), 0.5 * smooth(0.9, 1.4, noise(n, 1.3, 164, 3, 60)))
     c = mix((0.05, 0.035, 0.03), c, smooth(0.0, 0.35, height))
@@ -367,8 +471,13 @@ def tiles():
 def cloudy():
     """Four sheets of soft tiling noise, for all the slow changes of colour."""
     n = 256
-    v = [0.5 + 0.36 * noise(n, p, 171 + i, 1, h) for i, (p, h) in enumerate(((1.7, 60), (1.3, 100), (1.5, 30), (1.0, 120)))]
-    Image.fromarray((np.clip(np.stack(v, -1), 0, 1) * 255).astype(np.uint8)).save(OUT / "cloudy.png")
+    v = [
+        0.5 + 0.36 * noise(n, p, 171 + i, 1, h)
+        for i, (p, h) in enumerate(((1.7, 60), (1.3, 100), (1.5, 30), (1.0, 120)))
+    ]
+    Image.fromarray((np.clip(np.stack(v, -1), 0, 1) * 255).astype(np.uint8)).save(
+        OUT / "cloudy.png"
+    )
     print("cloudy")
 
 
@@ -379,7 +488,15 @@ def curve(points, n=40):
     out = []
     for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:]):
         t = np.linspace(0, 1, n, endpoint=False)[:, None]
-        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3))
+        out.append(
+            0.5
+            * (
+                2 * b
+                + (c - a) * t
+                + (2 * a - 5 * b + 4 * c - d) * t**2
+                + (3 * b - a - 3 * c + d) * t**3
+            )
+        )
     return np.concatenate([*out, p[-2:-1]])
 
 
@@ -396,7 +513,11 @@ def face():
     def at(p, side):
         # One is a third of the face's width; the middle of the eyes is nought.
         p = np.asarray(p, float)
-        return [tuple(v) for v in np.stack([w / 2 + side * p[:, 0] * w * 0.31, h * 0.50 - p[:, 1] * w * 0.31], 1) * k]
+        return [
+            tuple(v)
+            for v in np.stack([w / 2 + side * p[:, 0] * w * 0.31, h * 0.50 - p[:, 1] * w * 0.31], 1)
+            * k
+        ]
 
     def fill(points, colour, side=1):
         draw.polygon(at(points, side), fill=(*colour, 255))
@@ -406,16 +527,40 @@ def face():
         wide = np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(widths)), widths)
         d = np.gradient(p, axis=0)
         normal = np.stack([-d[:, 1], d[:, 0]], 1) / np.linalg.norm(d, axis=1)[:, None]
-        fill(np.concatenate([p + normal * wide[:, None], (p - normal * wide[:, None])[::-1]]), colour, side)
+        fill(
+            np.concatenate([p + normal * wide[:, None], (p - normal * wide[:, None])[::-1]]),
+            colour,
+            side,
+        )
 
     for side in (-1, 1):
         # The eye: long, its inner corner drawn down to a point, the upper lid heavy and nearly straight.
-        upper = curve([(0.22, -0.16), (0.36, -0.015), (0.60, 0.085), (0.92, 0.10), (1.20, 0.055), (1.44, 0.075)])
-        lower = curve([(0.22, -0.16), (0.42, -0.16), (0.66, -0.175), (0.92, -0.135), (1.18, -0.03), (1.44, 0.075)])
+        upper = curve(
+            [
+                (0.22, -0.16),
+                (0.36, -0.015),
+                (0.60, 0.085),
+                (0.92, 0.10),
+                (1.20, 0.055),
+                (1.44, 0.075),
+            ]
+        )
+        lower = curve(
+            [
+                (0.22, -0.16),
+                (0.42, -0.16),
+                (0.66, -0.175),
+                (0.92, -0.135),
+                (1.18, -0.03),
+                (1.44, 0.075),
+            ]
+        )
         shape = np.concatenate([upper, lower[::-1]])
         fill(shape, white, side)
         # The iris hangs from the lid: only its lower part shows, and it looks down.
-        ring = lambda r, x=0.80, y=0.02: [(x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 90)]  # noqa: E731
+        ring = lambda r, x=0.80, y=0.02: [
+            (x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 90)
+        ]  # noqa: E731
         lid = Image.new("L", im.size, 0)
         ImageDraw.Draw(lid).polygon(at(shape, side), fill=255)
         iris = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -423,17 +568,67 @@ def face():
         pen.polygon(at(ring(0.185), side), fill=(*navy, 255))
         pen.polygon(at(ring(0.165), side), fill=(*sky, 255))
         pen.polygon(at(ring(0.105), side), fill=(8, 10, 22, 255))
-        im.paste(iris, (0, 0), Image.fromarray(np.minimum(np.asarray(lid), np.asarray(iris)[..., 3])))
+        im.paste(
+            iris, (0, 0), Image.fromarray(np.minimum(np.asarray(lid), np.asarray(iris)[..., 3]))
+        )
         draw = ImageDraw.Draw(im)
-        stroke([(0.20, -0.17), (0.42, -0.165), (0.66, -0.182), (0.92, -0.142), (1.18, -0.036), (1.46, 0.078)], (0.012, 0.022, 0.02, 0.008), red, side)
-        stroke([(0.18, -0.19), (0.34, -0.02), (0.60, 0.095), (0.92, 0.112), (1.20, 0.066), (1.50, 0.090)], (0.010, 0.032, 0.040, 0.030, 0.010), navy, side)
-        stroke([(0.30, 0.06), (0.58, 0.185), (0.92, 0.205), (1.22, 0.155), (1.42, 0.165)], (0.005, 0.017, 0.017, 0.005), red, side)
+        stroke(
+            [
+                (0.20, -0.17),
+                (0.42, -0.165),
+                (0.66, -0.182),
+                (0.92, -0.142),
+                (1.18, -0.036),
+                (1.46, 0.078),
+            ],
+            (0.012, 0.022, 0.02, 0.008),
+            red,
+            side,
+        )
+        stroke(
+            [
+                (0.18, -0.19),
+                (0.34, -0.02),
+                (0.60, 0.095),
+                (0.92, 0.112),
+                (1.20, 0.066),
+                (1.50, 0.090),
+            ],
+            (0.010, 0.032, 0.040, 0.030, 0.010),
+            navy,
+            side,
+        )
+        stroke(
+            [(0.30, 0.06), (0.58, 0.185), (0.92, 0.205), (1.22, 0.155), (1.42, 0.165)],
+            (0.005, 0.017, 0.017, 0.005),
+            red,
+            side,
+        )
         # The brow: a full bow, thick over the eye, ending in a small upturn.
-        stroke([(0.16, 0.215), (0.40, 0.36), (0.78, 0.43), (1.14, 0.355), (1.44, 0.235), (1.56, 0.262)], (0.012, 0.045, 0.058, 0.046, 0.022, 0.006), navy, side)
-        stroke([(0.24, 0.200), (0.42, 0.302), (0.78, 0.357), (1.12, 0.292), (1.38, 0.192)], (0.004, 0.012, 0.014, 0.010, 0.003), red, side)
+        stroke(
+            [
+                (0.16, 0.215),
+                (0.40, 0.36),
+                (0.78, 0.43),
+                (1.14, 0.355),
+                (1.44, 0.235),
+                (1.56, 0.262),
+            ],
+            (0.012, 0.045, 0.058, 0.046, 0.022, 0.006),
+            navy,
+            side,
+        )
+        stroke(
+            [(0.24, 0.200), (0.42, 0.302), (0.78, 0.357), (1.12, 0.292), (1.38, 0.192)],
+            (0.004, 0.012, 0.014, 0.010, 0.003),
+            red,
+            side,
+        )
     # The mark between the brows, and the curl that is the figure one in Nepal's script: unity.
     for r, c in ((0.085, navy), (0.068, red), (0.044, white), (0.022, red)):
-        fill([(r * np.cos(a), 0.30 + r * 1.12 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 80)], c)
+        fill(
+            [(r * np.cos(a), 0.30 + r * 1.12 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 80)], c
+        )
     t = np.linspace(0, 1, 26)
     turn = np.pi * 0.35 + t * np.pi * 2.6
     size = 0.035 + 0.105 * t
@@ -456,15 +651,37 @@ def face():
     gold = gold * (0.55 + 0.45 * smooth(0, 5, seam))[..., None]
     chip = smooth(1.5, 1.75, fine + 0.6 * wear)
     a = art[..., 3] * (1 - 0.8 * chip)
-    c = mix(gold, art[..., :3] / np.maximum(art[..., 3:], 1e-3) * (0.93 + 0.06 * wear)[..., None], a)
-    height = 0.45 + 0.03 * wear + 0.02 * fine + 0.10 * smooth(0, 6, seam) + 0.06 * gaussian_filter(a, 1.5)
-    gx, gy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5
+    c = mix(
+        gold, art[..., :3] / np.maximum(art[..., 3:], 1e-3) * (0.93 + 0.06 * wear)[..., None], a
+    )
+    height = (
+        0.45
+        + 0.03 * wear
+        + 0.02 * fine
+        + 0.10 * smooth(0, 6, seam)
+        + 0.06 * gaussian_filter(a, 1.5)
+    )
+    gx, gy = (
+        (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5,
+        (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5,
+    )
     picture("face", c, 92)
     # Blue is where there is paint: it does not shine as the gold does.
     picture("face_relief", np.stack([0.5 - gx * 0.5, 0.5 + gy * 0.5, a], -1), 92)
 
 
-ALL = dict(paving=paving, hewn=hewn, masonry=masonry, litter=litter, bark=bark, leaves=leaves, brick=brick, tiles=tiles, cloudy=cloudy, face=face)
+ALL = dict(
+    paving=paving,
+    hewn=hewn,
+    masonry=masonry,
+    litter=litter,
+    bark=bark,
+    leaves=leaves,
+    brick=brick,
+    tiles=tiles,
+    cloudy=cloudy,
+    face=face,
+)
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
