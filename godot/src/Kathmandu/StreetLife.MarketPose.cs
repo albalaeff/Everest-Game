@@ -103,21 +103,6 @@ internal sealed partial class StreetLife
             }
         }
 
-        public void Push(Vector3 bar, bool chatting, bool waiting, bool returning, float dt)
-        {
-            // Drive the loaded cart forward, take the weight off at the
-            // stall, then check over the shoulder while backing out.
-            _look = Mathf.MoveToward(_look, chatting ? 1 : 0, dt * 2.5f);
-            _work = Mathf.MoveToward(_work, waiting ? 0 : 1, dt * 2.7f);
-            _lift = Mathf.MoveToward(_lift, returning && !waiting ? 1 : 0, dt * 2);
-            float check = Mathf.SmoothStep(0,1,_lift);
-            Look(.14f - .05f * _work - .15f * _look, Mathf.Lerp(-.84f * check,.83f,_look),
-                .065f + _work * (.065f - .05f * check));
-            var palm = new Basis(Vector3.Forward, Vector3.Down, Vector3.Left);
-            Reach(_left, bar + Vector3.Left * .186f, palm, 1, 1);
-            Reach(_right, bar + Vector3.Right * .186f, palm, 1, 1);
-        }
-
         public static MeshInstance3D Broom(CharacterBody3D body)
         {
             var brush = new Model();

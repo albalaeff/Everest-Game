@@ -422,8 +422,88 @@ internal sealed partial class Acting
                     var pan = Station.Pan2 + Up * Station.Oil;
                     return a.Do(0, Act.Grab, 1).Look(-1, pan).Look(4.4f, V(.8f, 1.4f, 3)).Look(6, pan);
                 }
+            case Clip.Halt:
+                {
+                    // Held up between the shafts: the weight comes off the arms, and he looks for a way through.
+                    var a = new Script(7);
+                    foreach (int s in new[] { 0, 1 }) a.Hands[s].Add(new(0, Shaft(s, Station.Drawn), Shafted(s).GetRotationQuaternion(), 1.05f, 0));
+                    return a.Look(-1, V(.1f, 1.3f, 4)).Look(1.2f, V(1.8f, 1.35f, 3)).Look(3.4f, V(-1.7f, 1.35f, 3)).Look(5.6f, V(.1f, 1.3f, 4));
+                }
+            case Clip.Park or Clip.TakeUp:
+                {
+                    // Knees bend, the shafts go down on their props, fingers open, and he straightens up.
+                    var a = new Script(2.3f);
+                    a.Down(0, 0).Down(.15f, 0).Down(1.05f, .2f).Down(1.3f, .2f).Down(2.1f, 0);
+                    foreach (int s in new[] { 0, 1 })
+                    {
+                        int k = s == 0 ? 1 : -1;
+                        var turn = Shafted(s).GetRotationQuaternion();
+                        a.Hands[s].Add(new(0, Shaft(s, Station.Drawn), turn, 1.05f, 0));
+                        a.Hands[s].Add(new(.15f, Shaft(s, Station.Drawn), turn, 1.05f, 0));
+                        a.Hands[s].Add(new(1.1f, Shaft(s, Station.Shaft), turn, 1.05f, 0));
+                        a.Do(1.12f, Act.Put, s).Keep(s, 1.35f, .2f).Keep(s, 1.6f, .15f, V(k * .055f, .02f, 0));
+                        Hang(a, s, 2.2f);
+                        Hang(a, s, 2.3f);
+                    }
+                    if (clip == Clip.TakeUp) a = a.Reversed();
+                    return clip == Clip.Park ? a.Look(-1, V(.1f, 1.3f, 4)).Look(.1f, V(.5f, .6f, .5f)).Look(1.5f, V(.1f, 1.4f, 3))
+                        : a.Look(-1, V(.1f, 1.4f, 3)).Look(.1f, V(.5f, .6f, .4f)).Look(1.3f, V(.1f, 1.3f, 4));
+                }
+            case Clip.Bear:
+                {
+                    var a = new Script(6);
+                    foreach (int s in new[] { 0, 1 }) a.Hand(s, 0, End(s, Carried), Along, In(s), .45f);
+                    return a.Look(-1, V(.1f, 1.3f, 3)).Look(1.4f, V(1.4f, 1.3f, 3)).Look(3.4f, V(-1.2f, 1.3f, 3)).Look(5.2f, V(.1f, 1.3f, 3));
+                }
+            case Clip.Lift or Clip.LiftTop: return Hoist(Station.Bed + (clip == Clip.LiftTop ? Station.Stacked : 0), 2.4f, clip == Clip.Lift ? .16f : 0, false);
+            case Clip.Stow or Clip.StowTop: return Hoist(Station.Bed + (clip == Clip.StowTop ? Station.Stacked : 0), 2.4f, clip == Clip.Stow ? .16f : 0, true);
+            case Clip.PickUp: return Hoist(0, 3, .82f, false);
+            case Clip.SetLow: return Hoist(0, 3, .82f, true);
+            case Clip.SetMid: return Hoist(Station.Stacked, 2.7f, .5f, true);
+            case Clip.SetTop: return Hoist(Station.Stacked * 2, 2.4f, .22f, true);
+            case Clip.Brow:
+                {
+                    // The back of a wrist across the brow, both hands to the small of the back, and a look at the work done.
+                    var a = new Script(5.2f);
+                    float brow = 1.57f * _size;
+                    Hang(a, 1, 0);
+                    Hang(a, 1, .25f);
+                    a.Hand(1, 1.05f, V(-.1f, brow, .15f), V(.95f, .22f, .05f), V(.1f, .1f, 1), .5f).Hand(1, 1.75f, V(.07f, brow + .005f, .15f), V(.95f, .22f, .02f), V(.1f, .1f, 1), .5f).Keep(1, 1.9f);
+                    Hang(a, 0, 0);
+                    Hang(a, 0, 2.1f);
+                    foreach (int s in new[] { 0, 1 })
+                    {
+                        int k = s == 0 ? 1 : -1;
+                        a.Hand(s, 2.95f, V(k * .205f, 1.02f * _size, -.02f), V(-k * .15f, -.25f, -1), V(-k, .1f, 0), .3f).Keep(s, 4.2f);
+                        Hang(a, s, 5);
+                        Hang(a, s, 5.2f);
+                    }
+                    var stack = V(0, .5f, .6f);
+                    return a.Look(-1, stack).Look(.3f, V(0, 1.35f, 2)).Look(2.2f, stack).Look(3.1f, V(.9f, 1.4f, 2.2f)).Look(4.5f, V(.1f, 1.4f, 3));
+                }
             default:
                 return null;
+        }
+
+        // A crate from where it stands to the chest, or the other way. Arms take it by its ends, and what the back
+        // doesn't bend the knees do.
+        Script Hoist(float high, float length, float squat, bool down)
+        {
+            var a = new Script(length);
+            Vector3 stood = V(0, high, Station.Before), up = stood + V(0, .06f, -.02f);
+            float slow = length - 2.4f;
+            if (squat > 0) a.Down(0, 0).Down(.95f + slow * .6f, squat).Down(1.25f + slow * .6f, squat).Down(length - .25f, 0);
+            foreach (int s in new[] { 0, 1 })
+            {
+                float t = .95f + slow * .6f;
+                Hang(a, s, 0);
+                Hang(a, s, .08f);
+                a.Hand(s, t - .22f, End(s, stood, .055f) + V(0, .05f, -.015f), Along, In(s), .15f).Hand(s, t, End(s, stood), Along, In(s), .45f).Keep(s, t + .15f).Do(t + .12f, Act.Grab, s)
+                    .Hand(s, t + .55f, End(s, up), Along, In(s), .45f).Hand(s, length - .08f, End(s, Carried), Along, In(s), .45f).Keep(s, length);
+            }
+            var there = stood + V(0, .2f, 0);
+            if (!down) return a.Look(-1, V(0, 1.2f, 1.5f)).Look(.02f, there).Look(length - .75f, V(.1f, 1.3f, 3));
+            return a.Reversed().Look(-1, V(.1f, 1.3f, 3)).Look(.05f, there).Look(length - .7f, V(.1f, 1.35f, 2));
         }
 
         // Over it, down on it, fingers round it.
@@ -436,7 +516,7 @@ internal sealed partial class Acting
 
     /// <summary>Stage a script: first how far the back must lean and turn for the hands to reach, evened out over
     /// time, then every joint.</summary>
-    private Staged Play(Script a)
+    private Staged Play(Script a, bool once)
     {
         int n = (int)Round(a.Length * Rate);
         var bends = new Bend[n];
@@ -447,7 +527,7 @@ internal sealed partial class Acting
             raw[f] = bends[f].Solve(f == 0 ? Vector3.Zero : raw[f - 1] * .9f, bends[f].Ease);
         }
         // Even the back's movement out over time, and wherever that leaves a hand short, bend more round that moment.
-        var back = Soften(raw, .2f);
+        var back = Soften(raw, .2f, once);
         for (int round = 0; round < 14; round++)
         {
             bool done = true;
@@ -458,7 +538,7 @@ internal sealed partial class Acting
                 done = false;
             }
             if (done) break;
-            back = Soften(raw, .2f);
+            back = Soften(raw, .2f, once);
         }
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -480,7 +560,8 @@ internal sealed partial class Acting
             }
             frames[f] = (Transform3D[])_g.Clone();
         }
-        frames[n] = frames[0];
+        // What the last frame moves on to.
+        frames[n] = frames[once ? n - 1 : 0];
         return new(frames, [.. a.Cues.Select(c => new Cue(Math.Clamp((int)Round(c.At * Rate), 0, n - 1), c.Act, c.Hand, c.Ware, c.Place)).OrderBy(c => c.Frame)]);
     }
 
@@ -495,7 +576,7 @@ internal sealed partial class Acting
         }).Max();
     }
 
-    private static Vector3[] Soften(Vector3[] x, float seconds)
+    private static Vector3[] Soften(Vector3[] x, float seconds, bool once)
     {
         int n = x.Length, r = (int)(seconds * Rate * 2.5f);
         var y = new Vector3[n];
@@ -505,7 +586,7 @@ internal sealed partial class Acting
             for (int k = -r; k <= r; k++)
             {
                 float w = Exp(-k * k / (2 * seconds * seconds * Rate * Rate));
-                (y[f], all) = (y[f] + w * x[((f + k) % n + n) % n], all + w);
+                (y[f], all) = (y[f] + w * x[once ? Math.Clamp(f + k, 0, n - 1) : ((f + k) % n + n) % n], all + w);
             }
             y[f] /= all;
         }

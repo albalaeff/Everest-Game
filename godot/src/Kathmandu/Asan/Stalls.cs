@@ -14,6 +14,8 @@ internal readonly record struct Spot(Vector3 At, float Yaw, Clip Does, bool Keep
 internal sealed partial class Tole
 {
     internal readonly List<Spot> Spots = [];
+    /// <summary>Stalls that are brought crates of vegetables or fruit: their middle, goods towards +z, and how wide they are.</summary>
+    internal readonly List<(Transform3D Frame, float Wide, bool Fruit)> Takers = [];
     private readonly List<(Vector3 At, float Size)> _steam = [];
     private readonly List<Vector3> _smoke = [];
 
@@ -423,6 +425,7 @@ internal sealed partial class Tole
         var frame = new Transform3D(new Basis(Vector3.Up, yaw), ground);
         _c.Level = 1;
         _c.Place(frame);
+        if (kind is 'v' or 'f') Takers.Add((frame, w, kind == 'f'));
         _trade = kind switch { 'm' => 'F', 'o' => 'm', _ => kind };
         switch (kind)
         {

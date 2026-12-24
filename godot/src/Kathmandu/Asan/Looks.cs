@@ -7,7 +7,7 @@ using Godot;
 namespace Everest.Kathmandu.Asan;
 
 [Flags]
-internal enum Role { Shopper = 1, Keeper = 2, Porter = 4, Pupil = 8, Visitor = 16, Elder = 32, Rider = 64, Cook = 128, Devotee = 256 }
+internal enum Role { Shopper = 1, Keeper = 2, Porter = 4, Pupil = 8, Visitor = 16, Elder = 32, Rider = 64, Cook = 128, Devotee = 256, Courier = 512 }
 
 /// <summary>One dressed figure of the crowd, shared by the few people who wear the same cut in other dyes.</summary>
 internal sealed class Look
@@ -68,6 +68,8 @@ internal static class Looks
         ("m009", 'c', Role.Shopper | Role.Rider, "ffffff"), ("m011", 'b', Role.Pupil, "8ab6d9 e2e6e8 7fa9cf"), ("m027", 'c', Role.Shopper | Role.Rider, "ffffff"),
         ("m106", 'w', Role.Keeper, "d8d2c2 a5b4bd c9b487"), ("m003", 'd', Role.Shopper, "aeb4b2 cbbd98 8c8f86"),
         ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"), ("m018", 't', Role.Visitor, "ffffff"),
+        // Hari, who brings Mira her oranges.
+        ("m112", 'c', Role.Courier, "ffffff"),
         // The motorbikes' and the taxis' own.
         ("m003", 'j', Role.Rider, "2b3a55 6b2a2a 3f4a3a"), ("m005", 'j', Role.Rider, "4a4f57 7a5a3a 274a48"), ("m009", 'j', Role.Rider, "a8452f 2f5d86 b9a06a"),
         ("m013", 'j', Role.Rider, "30343a 50603a 5a3226"), ("m017", 'j', Role.Rider, "8f8a7c 33506e 6a3a3a"), ("m024", 'j', Role.Rider, "23404a 8a6a3c 3a3c44"),

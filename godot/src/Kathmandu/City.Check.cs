@@ -349,12 +349,6 @@ public partial class City
         }
     }
 
-    // Until whoever is getting in or out has done so, in the time it takes the slowest machine that checks.
-    private async Task AwayFromDoor(Func<int, Task> frames)
-    {
-        for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
-    }
-
     private void CheckRiverLife()
     {
         var anchor = Streets.P(477, 74);

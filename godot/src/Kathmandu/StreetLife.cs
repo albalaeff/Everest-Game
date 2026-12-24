@@ -320,12 +320,16 @@ internal sealed partial class StreetLife
     {
         if (!_waiting.TryGetValue(p.Style, out var pool)) _waiting.Add(p.Style, pool = new());
         p.Body.Visible = active;
+        if (p == _courier)
+        {
+            if (!active && p == _guest) _guest = null;
+            return;
+        }
         p.Body.CollisionLayer = active ? 16u : 0;
         if (!active)
         {
             p.Hands?.Restore();
             p.Hands = null;
-            if (p == _courier) _barrow.Enable(false);
             if (p == _guest || p == _vendor) _guest = null;
             p.Expression!.Release();
             p.Body.RemoveChild(p.Model!);
@@ -349,8 +353,7 @@ internal sealed partial class StreetLife
         p.Standing = true;
         p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
-        if (p == _courier) _barrow.Enable(true);
-        if (p == _vendor || p == _courier || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
+        if (p == _vendor || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
             || p.ByWall || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
             p.Hands = new MarketPose(p.Body, p.Model);
     }
