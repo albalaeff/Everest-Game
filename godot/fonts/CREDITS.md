@@ -41,8 +41,10 @@ packages). No font file is added to the game.
 
 ## The labels on the shops' goods
 
-[shop_goods.jpg](../textures/shop_goods.jpg) is a picture of made-up brands, book titles and cloth
-patterns, painted by [paint-shop-goods.mjs](../tools/paint-shop-goods.mjs) in Yatra One, Khand,
+[shop_goods.jpg](../textures/shop_goods.jpg) and [shop_walls.jpg](../textures/shop_walls.jpg) are
+pictures of made-up brands, book titles, posters and cloth patterns, painted by
+[paint-shop-goods.mjs](../tools/paint-shop-goods.mjs) and
+[paint-shop-walls.mjs](../tools/paint-shop-walls.mjs) in Yatra One, Khand,
 Baloo 2, Rozha One, Mukta, Oswald, Playfair Display, Lobster, Bebas Neue, Abril Fatface, Archivo
 Black, Courier Prime and Poppins (SIL Open Font License 1.1, from the
 [Fontsource](https://fontsource.org) packages). No font file is added to the game.

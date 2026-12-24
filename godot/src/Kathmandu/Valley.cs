@@ -36,7 +36,7 @@ internal sealed partial class Valley
         _root = root;
         _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
         _m = new(root, _streetRange);
-        _parts = new(root, _streetRange, _m.Grain, _m.Signs);
+        _parts = new(root, _streetRange, _m.Grain);
         Sky = new ValleySky(root, graphics, Day);
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         // The original DEM mesh drew one tint from the city RNG per sample.
@@ -235,7 +235,7 @@ internal sealed partial class Valley
         if (old)
         {
             Footing(p, w, depth, angle);
-            var house = new HouseKit(_parts, _m, plan, front, w, depth, angle, true);
+            var house = new HouseKit(_parts, _m, plan, front, w, depth, angle, true) { Eaved = district == District.Indra };
             var dressing = Frontage(p, w, depth, angle, old, house.Lip, banner, slot, house.At);
             if (dressing == Dressing.Bare)
                 house.Signs = ShopsUnder(house, district, road, Array.IndexOf(StreetNames, Fronts[^1].Sign), new(plan.Detail));

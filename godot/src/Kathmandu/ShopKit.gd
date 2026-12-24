@@ -7,6 +7,8 @@ const LIBRARY := "res://goods/ShopGoods.glb"
 # Up close every good is its own mesh. Past this many metres one batch of printed blocks
 # stands in for a whole bay, seen through the window from across the street.
 const NEAR := 13.
+# Metres across from which a good is never drawn as a block.
+const BIG := .42
 # Metres at which each of a heap's three levels of detail ends.
 const HEAP_UNTIL := [2.4, 6.5, 105.]
 static var _shapes: Array[Mesh] = []
@@ -22,8 +24,10 @@ static var _greens: RefCounted
 var _parent: Node3D
 var _frame := Transform3D.IDENTITY
 var _limit: float
+var _near: float
 
-func _init(parent: Node3D, limit: float) -> void:
+func _init(parent: Node3D, limit: float, near := NEAR) -> void:
+    _near = near
     _parent = parent
     _limit = limit
     if not _shapes.is_empty():
@@ -45,11 +49,13 @@ static func _open_library() -> void:
     var solid := ShaderMaterial.new()
     solid.shader = load("res://shaders/shop_goods.gdshader")
     solid.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
+    solid.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
     var glass := ShaderMaterial.new()
     glass.shader = load("res://shaders/shop_glass.gdshader")
     _far = ShaderMaterial.new()
     _far.shader = load("res://shaders/shop_far.gdshader")
     _far.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
+    _far.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
     var scene: Node = load(LIBRARY).instantiate()
     for node in scene.find_children("*", "MeshInstance3D", true, false):
         var mesh: ArrayMesh = node.mesh
@@ -112,6 +118,26 @@ func heap(piece: int, p: Vector3, area: Vector2, high: float, in_round := false)
 # finely as its own distance asks for.
 func part() -> void:
     _bay += 1
+
+# Turn to another wall and go on in the same batches.
+func turn_to(p := Vector3.ZERO, yaw := 0.0) -> void:
+    _frame = Transform3D(Basis(Vector3.UP, yaw), p)
+
+# Set what follows round p and smaller; restore ends it.
+func shrink(p: Vector3, size: float) -> Transform3D:
+    var kept := _frame
+    _frame = _frame * Transform3D(Basis.from_scale(Vector3.ONE*size), p)
+    return kept
+
+func restore(frame: Transform3D) -> void:
+    _frame = frame
+
+# A sheet of glass, p the middle of its foot.
+func pane(p: Vector3, size: Vector3) -> void:
+    if _goods.is_empty():
+        _open_library()
+    var here: Dictionary = _things.get_or_add(_bay, {})
+    here.get_or_add("pane", []).append([_frame * Transform3D(Basis.from_scale(size), p), Color(0, 1, 0, 0)])
 
 func bay(p := Vector3.ZERO, yaw := 0.0) -> void:
     _bay += 1
@@ -182,6 +208,19 @@ func front_depths() -> PackedFloat32Array:
                 result[i] = maxf(result[i],box_.end.z)
     return result
 
+# What has been placed and not flushed yet: the good's name, or nothing for a fitting, its bounds and its colour.
+func placed() -> Array:
+    var all := []
+    var unit := AABB(Vector3(-.5,-.5,-.5),Vector3.ONE)
+    for batch in _items:
+        for record in batch:
+            all.append(["", record[0] * unit, record[1]])
+    for here in _things.values():
+        for good in here:
+            for record in here[good]:
+                all.append([good, record[0] * bounds(good), record[1]])
+    return all
+
 func flush() -> void:
     for index in _items.size():
         var pieces: Array = _items[index]
@@ -233,10 +272,16 @@ func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
 
 func _lay(here: Dictionary) -> void:
     var blocks: Array = []
+    # What is as big as a coat or a chair would show as a block: it keeps its own shape for as far
+    # as the bay is seen, and its mesh its own levels of detail.
     for good in here:
         var places: Array = here[good]
         var known: Dictionary = _goods[good]
-        _batch(known.mesh, null, places, 0., NEAR + .5)
+        var span: Vector3 = known.bounds.size
+        if good == "pane" or maxf(span.x, span.y) > BIG:
+            _batch(known.mesh, null, places, 0., _limit)
+            continue
+        _batch(known.mesh, null, places, 0., _near + .5)
         var far: Dictionary = known.far
         var mean := Color(far.colour[0], far.colour[1], far.colour[2])
         var own: AABB = known.bounds
@@ -247,8 +292,8 @@ func _lay(here: Dictionary) -> void:
             var dye := Color8(packed & 255, (packed >> 8) & 255, (packed >> 16) & 255)
             var colour := mean * Color.WHITE.lerp(dye, far.dyed)
             blocks.append([place[0]*block, Color(data.r, data.g, far.family, 0), colour])
-    if _limit > NEAR:
-        _batch(_shapes[0], _far, blocks, NEAR, _limit)
+    if _limit > _near and not blocks.is_empty():
+        _batch(_shapes[0], _far, blocks, _near, _limit)
 
 func _batch(mesh: Mesh, material: Material, places: Array, from: float, to: float) -> void:
     var multi := MultiMesh.new()

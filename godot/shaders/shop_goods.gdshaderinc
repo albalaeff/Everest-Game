@@ -3,7 +3,7 @@
 // with .5 added where the piece's own dye takes part. UV2.y: one more than the printed family, or
 // less than zero, a number of the stuff's own. INSTANCE_CUSTOM: which print, the light on its place
 // on the shelf, its dye as one number (r + 256 g + 65536 b, each 0 to 255), a seed.
-#include "res://shaders/shop_prints.gdshaderinc"
+#include "res://shaders/shop_sheets.gdshaderinc"
 
 const int PLASTIC = 0, PAPER = 1, FILM = 2, ENAMEL = 3, STEEL = 4, BRASS = 5, CLOTH = 6, NYLON = 7, LEATHER = 8, RUBBER = 9,
     GLAZE = 10, WOOD = 11, FOOD = 12, GRAIN = 13, LIQUID = 14, SCREEN = 15, KNIT = 16, JUTE = 17, MEAT = 18, CHROME = 19, FOIL = 20;

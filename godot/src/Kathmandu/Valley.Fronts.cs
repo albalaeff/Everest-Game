@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Everest.Kathmandu.Houses;
+using Godot;
+
+namespace Everest.Kathmandu;
+
+// The small shops under the houses. Each is set out in full, with its shelves and all it sells, while somebody is near
+// enough to make things out; from further off a picture on its back wall stands for it (HouseKit.Ground).
+internal sealed partial class Valley
+{
+    private const float SetOut = 46, Cleared = 54;
+    private const int Quarter = 48;
+    // Only the nearest shops' tubes throw light on what is round them.
+    private const int Lamps = 4;
+    private const float Lamplit = 17;
+    // What one frame may spend on setting shops out.
+    private const double Spare = 3;
+
+    private readonly GDScript _frontScript = GD.Load<GDScript>("res://src/Kathmandu/ShopFront.gd");
+    private readonly Dictionary<(int, int), List<ShopFront>> _fronts = [];
+    private readonly Dictionary<ShopFront, Node3D> _setOut = [];
+    private readonly List<ShopFront> _leaving = [];
+    private readonly OmniLight3D[] _lamps = new OmniLight3D[Lamps];
+    private (float Supply, float Daylight) _frontLight = (1, 1);
+    private Vector3 _frontEye = Vector3.One * float.MaxValue;
+
+    private void Trade(IEnumerable<ShopFront> fronts)
+    {
+        foreach (var front in fronts)
+        {
+            var key = (Mathf.FloorToInt(front.At.X / Quarter), Mathf.FloorToInt(front.At.Z / Quarter));
+            if (!_fronts.TryGetValue(key, out var here)) _fronts.Add(key, here = []);
+            here.Add(front);
+        }
+    }
+
+    // Nobody sees into a shop from behind its own front.
+    private static bool Faces(in ShopFront front, Vector3 eye) =>
+        (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw))) > -.3f;
+
+    private void VisitFronts(Vector3 eye)
+    {
+        _leaving.Clear();
+        foreach (var (front, shop) in _setOut)
+        {
+            shop.Visible = Faces(front, eye);
+            if (front.At.DistanceSquaredTo(eye) > Cleared * Cleared) _leaving.Add(front);
+        }
+        foreach (var front in _leaving)
+        {
+            _setOut[front].QueueFree();
+            _setOut.Remove(front);
+        }
+        HangLamps(eye);
+        // Whoever has just arrived here finds the street ready.
+        bool arrived = eye.DistanceSquaredTo(_frontEye) > 20 * 20;
+        _frontEye = eye;
+        for (var watch = Stopwatch.StartNew(); arrived || watch.Elapsed.TotalMilliseconds < Spare;)
+        {
+            if (Nearest(eye) is not { } next) return;
+            SetOutShop(next);
+        }
+    }
+
+    private void HangLamps(Vector3 eye)
+    {
+        Span<(float Far, ShopFront Front)> near = stackalloc (float, ShopFront)[Lamps];
+        near.Fill((Lamplit, default));
+        foreach (var (front, shop) in _setOut)
+        {
+            if (!shop.Visible) continue;
+            float far = front.At.DistanceTo(eye);
+            for (int i = 0; i < Lamps; i++)
+            {
+                if (far >= near[i].Far) continue;
+                near[i..^1].CopyTo(near[(i + 1)..]);
+                near[i] = (far, front);
+                break;
+            }
+        }
+        for (int i = 0; i < Lamps; i++)
+        {
+            if (_lamps[i] is null)
+            {
+                _lamps[i] = new OmniLight3D { OmniRange = 2.7f, OmniAttenuation = .8f, LightColor = new("fff0d6"), LightSpecular = .3f };
+                _root.AddChild(_lamps[i]);
+            }
+            var (far, front) = near[i];
+            _lamps[i].Visible = far < Lamplit && _frontLight.Supply > .5f;
+            if (!_lamps[i].Visible) continue;
+            _lamps[i].Position = front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(0, 1.95f, -.85f);
+            // They come up slowly as one walks nearer.
+            _lamps[i].LightEnergy = 1.1f * Math.Min(1, (Lamplit - far) / 5);
+        }
+    }
+
+    private ShopFront? Nearest(Vector3 eye)
+    {
+        ShopFront? best = null;
+        float least = SetOut * SetOut;
+        int x = Mathf.FloorToInt(eye.X / Quarter), z = Mathf.FloorToInt(eye.Z / Quarter);
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+            {
+                if (!_fronts.TryGetValue((x + i, z + j), out var here)) continue;
+                foreach (var front in here)
+                {
+                    float far = front.At.DistanceSquaredTo(eye);
+                    if (far < least && Faces(front, eye) && !_setOut.ContainsKey(front)) (best, least) = (front, far);
+                }
+            }
+        return best;
+    }
+
+    private void SetOutShop(in ShopFront front)
+    {
+        var shop = _frontScript.New().As<Node3D>();
+        shop.Position = front.At;
+        shop.Rotation = Vector3.Up * front.Yaw;
+        int stock = Math.Abs((int)(front.At.X * 7 + front.At.Z * 13));
+        shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock);
+        _root.AddChild(shop);
+        shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
+        _setOut.Add(front, shop);
+    }
+
+    private void LightFronts(bool night, bool wet, bool outage)
+    {
+        var light = (outage ? .12f : 1, night ? .12f : wet ? .6f : 1);
+        if (light == _frontLight) return;
+        _frontLight = light;
+        foreach (var (front, shop) in _setOut) shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
+    }
+}

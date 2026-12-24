@@ -28,7 +28,12 @@ const PRINTS := {
     "book_thick": [14, 6, 0, 11, 2, 9, 5, 12], "map_folded": [0, 1, 2, 3], "phone": [0, 1, 2, 3], "phone_box": [0, 1, 2, 3],
     "bolt_flat": [5, 1, 3, 0, 4, 5, 8, 2, 9, 6], "bolt_roll": [5, 3, 1, 5, 8, 4], "shawl_fold": [2, 9, 5, 0, 3, 7],
     "shawl_hang": [2, 9, 7, 5, 0, 6], "shirt": [3, 1, 5, 8], "notebook": [7, 4, 0, 9], "gas": [4, 0, 1], "gear_box": [0, 1, 4, 6, 3, 5],
-    "rice_bag": [0, 1, 2, 3], "sack_rice": [0, 1, 2, 3], "incense": [4], "bowl_sing": [0, 7, 9], "dummy": [3, 0, 5]
+    "rice_bag": [0, 1, 2, 3], "sack_rice": [0, 1, 2, 3], "incense": [4], "bowl_sing": [0, 7, 9], "dummy": [3, 0, 5],
+    "tee": [0, 1, 2, 3, 4, 5, 6, 7], "kurti": [4, 0, 2, 7, 1, 9, 6], "sari": [2, 7, 4, 0, 9, 6], "mannequin": [4, 7, 0, 2, 9],
+    "topi": [0, 9, 6], "shoe_box": [0, 1, 2, 3, 4], "socks": [1, 3, 6], "thangka": [0, 1, 2, 3, 4, 5], "clock": [3], "watch": [3],
+    "paint_tin": [0, 1, 2, 3], "paint_small": [2, 0, 1, 3], "tile_stand": [0, 4, 1, 2, 5, 6], "tile_box": [1, 3, 7, 4], "tile_panel": [0, 1, 4, 6, 2, 3],
+    "tv": [0, 1, 2, 3], "laptop": [4, 5], "computer": [4, 5], "oil_can": [1, 6, 2, 4], "battery": [4, 1, 6], "water_tank": [1, 0, 3], "wire_coil": [5, 2, 1],
+    "poster": [0], "board": [0]
 }
 # The colours each good comes in. Under a print with a filling of its own, one for each print.
 const HUES := {
@@ -58,6 +63,26 @@ const HUES := {
     "bowl_sing": ["8a2230", "2f3f6a", "a86a1c"], "pens": ["3a4a6a", "8a3a2a"], "radio": ["8a3426", "2f4f4a"], "iron": ["2f5f8a", "8a2a2a"],
     "sewing": ["8a3a34", "d9a83c"], "scale": ["3f7f6a", "9a3a2a", "3a6a9a"], "espresso": ["a52a1c", "26292e", "2f5f5a"],
     "grinder": ["26292e", "8a2a1c"], "chair": ["7a2620", "2c5558", "4a342c"], "basin": ["f0ece2"], "sack_rice": ["2f7a3a", "b5231c", "2f5f9a"],
+    "tee": ["f0eee8", "e3b01c", "8fb8d0", "d8d2c4", "e58f6a", "a8c49a"], "kurti": ["b5284a", "1f6a6a", "d9861c", "4a3a8a", "2f7a3a", "a02a7a"],
+    "sari": ["9a1f3a", "1f5f7a", "7a2a7a", "c8541c", "1f6a4a", "c8285a"], "mannequin": ["2f6a5a", "9a2a4a", "c87a1c", "3a4a8a"],
+    "sweater": ["2c4a6a", "8a2f2a", "4f6a4a", "8d8478", "5a3a5a", "c8a878"], "blazer": ["2a3448", "3a3a3e", "5a4a3a", "26282c"],
+    "garment_bag": ["3a3f48", "5a4a3a", "2a3448"], "jeans": ["3a5a86", "26344a", "7a9ab8", "2c2e33"], "trousers": ["8a7a5c", "3a3d42", "5a5a48", "a89a80"],
+    "jeans_fold": ["3a5a86", "26344a", "7a9ab8", "8a7a5c", "2c2e33"], "shoe_sport": ["2f6fb0", "c8202a", "26282c", "e8e8e4", "3f8a5a", "e07a1c"],
+    "shoe_leather": ["5a2c18", "1f1714", "8a5228"], "shoe_lady": ["b3202c", "1f1a1c", "d9a07a", "8a2a5a", "c8a24a"], "slipper": ["e8a81c", "2f6fb0", "c8202a", "3f8a5a", "26282c"],
+    "sandal": ["d8c09a", "8a5a34", "3a2a20"], "handbag": ["a5402c", "26282c", "c8a070", "8a1f3a", "3a5a5a", "d8c8b0"], "belts": ["3a2016", "1a1614", "8a5228"],
+    "trolley": ["2f7a7a", "8a1f2a", "26343f", "c87a2c", "5a4a7a"], "satchel": ["2c5a8a", "8a1f3a", "3f4a3a", "c8541c", "4a3a7a"], "topi": ["d8a63a", "8a2f3a", "3a5a7a"],
+    "socks": ["26282c", "8a8d92", "2c4a6a", "c8432c"], "fridge": ["8a1f2c", "c9cdd0", "2f4f7a", "5a1f4a", "e6e8ea"], "fan": ["e8f0f4", "2f6fb0", "26282c"],
+    "rice_cooker": ["c8202a", "f0f0ee", "d98aa0", "3f8a6a"], "blender": ["f0f0ee", "c8202a", "2f6fa0"], "clock": ["c8202a", "26282c", "c89a45", "f0f0ee", "2f6fb0"],
+    "watch": ["5a2c18", "1a1614", "2c4a6a", "8a1f2a"], "glasses": ["26282c", "6a3a1e", "8a1f2a", "3a5a8a", "c8a24a"], "bust": ["4a1220", "26282c", "ece6da", "1f3a5a"],
+    "bangles": ["b3202c", "2f8a4a", "d9861c", "8a2a7a", "2f6fb0"], "mirror": ["e8dcc4", "6a3f24", "26282c"], "bear": ["c89a6a", "f0e0d0", "d98aa0", "8a5a34"],
+    "toy_car": ["c8202a", "2f6fb0", "e8b81c", "3f8a5a"], "doll_box": ["f2c0d8", "8ac0e0", "f2e08a"], "sofa": ["7a4a3a", "3a5a5a", "8a7a68", "5a2a34"],
+    "chair_plastic": ["b3202c", "2f6fb0", "f0f0ee", "3f8a5a"], "chair_wood": ["2f5a4a", "7a2620", "3a2a20"], "chair_office": ["26343f", "26282c", "7a2620"],
+    "stool": ["b3202c", "2f6fb0", "26282c", "e0a31c"], "planter": ["2f6f9f", "b5583a", "f0ece2", "3f6a4a"], "lantern": ["f2c62e", "f0ece2", "d9542c", "8ab0a0"],
+    "cake": ["f7d3dc", "fbf4e6", "5a3018", "d8ecd0"], "juice": ["f0a02c", "c8283a", "8ac03a", "f0d04a"], "paint_tin": ["f1efe8", "c8202a", "2f6fb0"],
+    "pliers": ["c8202a", "2f6fb0", "e0a31c"], "drill": ["2f8a8a", "e0a31c", "2f5fa0"], "wire_coil": ["c8202a", "2f6fb0", "e0b81c", "26282c", "3f8a5a"],
+    "oil_can": ["c8202a", "e0a31c", "26282c", "2f6fb0"], "helmet_bike": ["c8202a", "26282c", "f0f0ee", "2f6fb0", "e0a31c"], "battery": ["c8202a", "2f6fb0", "3f8a5a"],
+    "inverter": ["2f3a44", "2f6fb0"], "gas_bottle": ["c8202a", "c8202a", "2f6fb0"], "bucket": ["2f6fb0", "c8202a", "3f8a5a", "e07a1c", "8a4a9a"],
+    "water_tank": ["1c1d1f", "1c1d1f", "2f6ea8", "e8e4d8"], "umbrella": ["1f3f7a", "26282c", "8a1f2a", "3f6a4a"],
 }
 
 # What waits under the display tables: low things, for the board is 22 cm under the lowest top.

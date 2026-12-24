@@ -20,11 +20,14 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+SHELVES = (
+    "mountain grocery craft_food textiles paper_phones barber_butcher wear household works".split()
+)
 
 
 def shelves():
     out = {}
-    for name in ("mountain", "grocery", "craft_food", "textiles", "paper_phones", "barber_butcher"):
+    for name in SHELVES:
         if os.path.exists(os.path.join(HERE, name + ".py")):
             out.update(importlib.import_module(name).GOODS)
     return out
@@ -76,7 +79,11 @@ def build(name):
     if good.parts:
         base = np.cumsum([0] + [len(q["p"]) for q in good.parts])
         all_p = np.vstack([q["p"] for q in good.parts])
-        solid = [q["t"] + b for q, b in zip(good.parts, base, strict=False) if not q["glass"]]
+        solid = [
+            q["t"] + b
+            for q, b in zip(good.parts, base, strict=False)
+            if not q["glass"] and not q.get("thin")
+        ]
         tris = np.vstack(solid) if solid else np.zeros((0, 3), int)
     surfaces = []
     for glass in (False, True):

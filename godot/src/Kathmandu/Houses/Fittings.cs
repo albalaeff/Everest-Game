@@ -21,9 +21,9 @@ internal enum Part
     Tank, Stand, Heater, Starters, Aircon, Washing, Pots, Vine, Bush, Canopy, Dish, Aerial, Downpipe, Meters, Tulsi,
     Cable, Coil, Transformer,
     // Behind the shutters.
-    Shelves, Garments, Counter, Sacks, Crates, Stair, Bulb, Globe, Spikes,
+    Display, Stair, Globe, Spikes,
     // What a trade hangs over its door or stands beside it.
-    Sign, Blade, Tyres, Cylinders, Pipework, Tree
+    Sign, Blade, Tree
 }
 
 /// <summary>The city's building parts, modelled once each and placed thousands of times.
@@ -92,20 +92,13 @@ internal static partial class Fittings
         Part.Cable => Cable(),
         Part.Coil => Coil(),
         Part.Transformer => Transformer(),
-        Part.Shelves => Shelves(),
-        Part.Garments => Garments(),
-        Part.Counter => Counter(),
-        Part.Sacks => Sacks(),
-        Part.Crates => Crates(),
+        // The picture hangs clear of the wall behind it and of the finished one that will hide it.
+        Part.Display => new Shape(3, 2.4f).Use(Skin.Window, Dye.White).Box(Span.Full(.02f), Span.Full(.02f), Span.Of(.03f, .04f), Faces.Front),
         Part.Stair => Stair(),
-        Part.Bulb => Bulb(),
         Part.Globe => Globe(),
         Part.Spikes => Spikes(),
         Part.Sign => Lettered(Skin.Board, Faces.Front),
         Part.Blade => Lettered(Skin.Blade, Faces.Front | Faces.Back),
-        Part.Tyres => Tyres(),
-        Part.Cylinders => Cylinders(),
-        Part.Pipework => Pipework(),
         Part.Tree => Tree(),
         _ => throw new ArgumentOutOfRangeException(nameof(part))
     };
@@ -448,16 +441,8 @@ internal static partial class Fittings
     private static Shape Shopfront()
     {
         var s = new Shape(3, 2.4f);
-        s.Use(Skin.Room, Dye.Cream, .5f).Box(Whole, Whole, Span.Of(-1.12f, -1.1f), Faces.Front);
-        s.Use(Skin.Goods, Dye.First, .75f).Box(Span.Full(.1f), Span.Between(-.5f, .28f, .12f), Span.Of(-1.1f, -.95f), Faces.Front);
-        s.Use(Skin.Floor, Dye.Cement, .55f).Box(Whole, Span.At(-.5f, 0, .02f), Span.Of(-1.1f, -.16f), Faces.Top);
-        s.Use(Skin.Room, Dye.Cream, .4f);
-        s.Box(Span.At(-.5f, 0, .01f), Whole, Span.Of(-1.1f, -.16f), Faces.Right);
-        s.Box(Span.At(.5f, -.01f, 0), Whole, Span.Of(-1.1f, -.16f), Faces.Left);
-        s.Box(Whole, Span.At(.5f, -.01f, 0), Span.Of(-1.1f, -.16f), Faces.Bottom);
-        s.Use(Skin.Lamp, Dye.White).Box(Span.Full(.4f), Span.At(.5f, -.1f, -.06f), Span.Of(-.7f, -.62f), Faces.Front | Faces.Bottom);
         s.Use(Skin.Enamel, Dye.Second);
-        var z = Span.Of(-.18f, -.11f);
+        var z = Span.Of(-.11f, -.04f);
         foreach (float x in new[] { -.5f, -.17f, .17f, .5f })
             s.Box(Span.At(x, x < -.4f ? 0 : -.03f, x > .4f ? 0 : .03f), Whole, z, Faces.Front | Faces.Left | Faces.Right);
         s.Box(Whole, Span.At(.3f, -.04f, .04f), z, Faces.Front | Faces.Top | Faces.Bottom);
@@ -465,10 +450,7 @@ internal static partial class Fittings
         foreach (var x in new[] { Span.Between(-.5f, -.17f, .03f), Span.Between(.17f, .5f, .03f) })
             s.Box(x, Span.At(-.5f, 0, .42f), z, Faces.Front | Faces.Top);
         s.Box(Span.Between(-.17f, .17f, .03f), Span.At(-.5f, .01f, .16f), z, Faces.Front | Faces.Top);
-        s.Box(Span.At(.12f, -.015f, .015f), Span.At(-.05f, -.2f, .2f), Span.Of(-.11f, -.06f));
-        // Bills and stickers on the panes.
-        s.Use(Skin.Hoarding, Dye.First).Box(Span.Between(.2f, .36f), Span.Between(-.18f, .12f), Span.Of(-.15f, -.14f), Faces.Front);
-        s.Use(Skin.Hoarding, Dye.Second).Box(Span.Between(-.46f, -.34f), Span.Between(-.05f, .2f), Span.Of(-.15f, -.14f), Faces.Front);
+        s.Box(Span.At(.12f, -.015f, .015f), Span.At(-.05f, -.2f, .2f), Span.Of(-.04f, .01f));
         return s;
     }
 }

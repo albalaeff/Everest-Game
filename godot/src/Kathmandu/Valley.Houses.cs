@@ -47,6 +47,7 @@ internal sealed partial class Valley
             kit.RightOpen = Open(1);
             _m.Sill = _parts.Sill = site.Sill;
             kit.Build(site.Store, site.Shopped);
+            Trade(kit.Fronts);
         }
         _m.Sill = _parts.Sill = 0;
         GD.Print($"Kathmandu: {_sites.Count} houses, {_parts.Pieces} parts");

@@ -327,99 +327,6 @@ internal static partial class Fittings
         return s;
     }
 
-    // The back of an open shop: four shelves packed to the front, tins and packets standing in ranks.
-    private static Shape Shelves()
-    {
-        var s = new Shape(2.4f, 2.1f);
-        var random = new Random(505);
-        Dye[] dyes = [Dye.Cream, Dye.Red, Dye.Blue, Dye.Brass, Dye.Green, Dye.White, Dye.Second, Dye.Steel];
-        var dye = Dye.Cream;
-        s.Use(Skin.Timber, Dye.Wood, .6f).Box(Whole, Whole, Span.Of(0, .02f), Faces.Front);
-        for (int j = 0; j < 5; j++)
-        {
-            float y = -.5f + j * .2f;
-            s.Use(Skin.Timber, Dye.Wood, .7f).Box(Whole, Span.At(y, 0, .03f), Span.Of(0, .34f), Faces.Front | Faces.Top | Faces.Bottom);
-            float x = -.49f;
-            while (x < .44f)
-            {
-                float w = .035f + .05f * random.NextSingle(), h = .07f + .11f * random.NextSingle(), z = .22f + .11f * random.NextSingle();
-                if (random.Next(3) == 0) dye = dyes[random.Next(dyes.Length)]; // the same packet a few times over
-                s.Use(Skin.Goods, dye, .55f + .4f * z / .34f).Box(Span.Between(x, x + w, .003f), new(y, .03f, y + h, .02f), Span.Of(.05f, z), Faces.Open);
-                x += w + .004f;
-            }
-        }
-        foreach (int e in new[] { -1, 0, 1 }) s.Use(Skin.Timber, Dye.Wood, .7f).Box(Span.At(e * .5f, -.02f, .02f), Whole, Span.Of(0, .36f), Faces.Front | Faces.Left | Faces.Right);
-        return s;
-    }
-
-    // Clothes hung in ranks from a rail, some turned to the street.
-    private static Shape Garments()
-    {
-        var s = new Shape(2.4f, 2);
-        var random = new Random(88);
-        Dye[] dyes = [Dye.First, Dye.Second, Dye.Pink, Dye.Blue, Dye.White, Dye.Iron, Dye.Red, Dye.Brass, Dye.Green];
-        foreach (var (top, z, count, drop) in new[] { (.5f, .05f, 9, .42f), (.04f, .16f, 13, .48f) })
-        {
-            s.Use(Skin.Enamel, Dye.Steel).Box(Whole, Span.At(top, -.03f, 0), Span.Of(z, z + .025f), Faces.Open | Faces.Bottom);
-            for (int i = 0; i < count; i++)
-            {
-                float x = -.5f + (i + .5f) / count, w = .42f / count, sway = .03f * (random.NextSingle() - .5f);
-                s.Use(Skin.Cloth, dyes[random.Next(dyes.Length)], .85f);
-                float low = top - drop * (.72f + .3f * random.NextSingle());
-                Point P(float dx, float y, float dz) => new(new(x + dx, y, 0), new(0, -.05f, z + dz));
-                s.Quad(P(-w, low, .1f + sway), P(0, low, .15f), P(0, top, .05f), P(-w * .9f, top - .03f, .04f), true);
-                s.Quad(P(0, low, .15f), P(w, low, .1f - sway), P(w * .9f, top - .03f, .04f), P(0, top, .05f), true);
-            }
-        }
-        return s;
-    }
-
-    // Glass-topped counter with goods inside.
-    private static Shape Counter()
-    {
-        var s = new Shape(1.8f, .95f, .5f);
-        s.Use(Skin.Enamel, Dye.Second).Box(Whole, new(-.5f, 0, -.1f, 0), Whole, Faces.Open);
-        s.Use(Skin.Goods, Dye.First, .8f).Box(Span.Full(.04f), Span.Between(-.1f, .3f, .02f), Span.At(.5f, -.3f, -.12f), Faces.Front | Faces.Top);
-        s.Use(Skin.Enamel, Dye.Steel);
-        s.Box(Whole, Span.At(.5f, -.035f, 0), Whole, Faces.Open | Faces.Bottom);
-        foreach (int e in new[] { -1, 1 }) s.Box(Span.At(e * .5f, e < 0 ? 0 : -.03f, e < 0 ? .03f : 0), new(-.1f, 0, .5f, 0), Span.At(.5f, -.03f, 0), Faces.Front | Faces.Left | Faces.Right);
-        return s;
-    }
-
-    // Open sacks of rice, lentils and chillies with a scoop in one.
-    private static Shape Sacks()
-    {
-        var s = new Shape();
-        (float X, float Z, float R, float H, Dye Heap)[] sacks = [(-.62f, 0, .24f, .5f, Dye.Cream), (-.1f, .05f, .26f, .44f, Dye.Red), (.42f, -.02f, .24f, .55f, Dye.Brass), (-.36f, .42f, .21f, .34f, Dye.Green), (.17f, .45f, .22f, .36f, Dye.White)];
-        foreach (var (x, z, r, h, heap) in sacks)
-        {
-            s.Use(Skin.Cloth, Dye.Cream, .85f).Turn(Vector3.Zero, new(x, 0, z), 9, false, (r * .8f, 0, 0), (r * 1.05f, 0, h * .3f), (r, 0, h * .8f), (r * 1.12f, 0, h), (r * 1.1f, 0, h + .05f), (r * .92f, 0, h));
-            s.Use(Skin.Given, heap).Turn(Vector3.Zero, new(x, 0, z), 9, false, (r * .93f, 0, h), (r * .5f, 0, h + .12f), (0, 0, h + .17f));
-        }
-        return s;
-    }
-
-    // Vegetable crates, two rows stepped up from the kerb.
-    private static Shape Crates()
-    {
-        var s = new Shape();
-        var random = new Random(64);
-        Dye[] fruit = [Dye.Red, Dye.Green, Dye.Brass, Dye.Pink, Dye.Green, Dye.Cream];
-        for (int j = 0; j < 2; j++)
-            for (int i = 0; i < 3; i++)
-            {
-                float x = -.62f + i * .62f, y = .1f + j * .32f, z = .35f - j * .44f;
-                s.Use(Skin.Timber, Dye.Clay, .9f).Box(Span.Of(x - .28f, x + .28f), Span.Of(y - .1f, y + .16f), Span.Of(z - .2f, z + .2f), Faces.Open);
-                s.Use(Skin.Enamel, fruit[i + 3 * j]);
-                for (int k = 0; k < 12; k++)
-                {
-                    float a = x - .21f + k % 4 * .14f, b = z - .12f + k / 4 * .12f, r = .072f + .012f * random.NextSingle();
-                    s.Turn(Vector3.Zero, new(a, y + .15f + .02f * random.NextSingle(), b), 5, false, (r, 0, 0), (r * .75f, 0, r * .62f), (0, 0, r * .95f));
-                }
-            }
-        return s;
-    }
-
     // The way up to the flats: a dark stair between two shops.
     private static Shape Stair()
     {
@@ -431,14 +338,6 @@ internal static partial class Fittings
         s.Use(Skin.Room, Dye.Dark, .25f).Box(Whole, Whole, Span.Of(-1.62f, -1.6f), Faces.Front);
         for (int i = 0; i < 7; i++)
             s.Use(Skin.Concrete, Dye.Cement, .8f - .08f * i).Box(Whole, Span.At(-.5f, i * .18f, (i + 1) * .18f), Span.Of(-1.6f, -.1f - i * .2f), Faces.Front | Faces.Top);
-        return s;
-    }
-
-    private static Shape Bulb()
-    {
-        var s = new Shape();
-        s.Use(Skin.Enamel, Dye.Dark).Rod(Point.Metres(0, 0, 0), Point.Metres(0, -.3f, 0), .012f);
-        s.Use(Skin.Lamp, Dye.White).Turn(Vector3.Zero, new(0, -.42f, 0), 7, false, (0, 0, 0), (.045f, 0, .035f), (.03f, 0, .09f), (.016f, 0, .13f));
         return s;
     }
 

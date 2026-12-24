@@ -39,4 +39,21 @@ public class TradingTests
         Assert.Equal(Trading.Painted, rows.Count);
         Assert.Contains($"BOARDS.slice(0, {Trading.Hanging})", source);
     }
+
+    [Fact]
+    public void EveryShopHasAPhotographOfItsOwn()
+    {
+        var trades = Enumerable.Range(0, 32).Concat(Enumerable.Range(Trading.City, Trading.Painted));
+        var places = trades.SelectMany(t => Enumerable.Range(0, Trading.Looks).Select(look => Trading.Photograph(t, look))).ToList();
+        Assert.Equal(Enumerable.Range(0, (32 + Trading.Painted) * Trading.Looks), places.Order());
+    }
+
+    [Fact]
+    public void EveryTradeIsSetOutInALayoutOfItsOwn()
+    {
+        string source = Repository.Text("godot/src/Kathmandu/ShopFront.gd");
+        string layouts = source[source.IndexOf("func _lay_out", StringComparison.Ordinal)..];
+        var laid = Regex.Matches(layouts, @"^        (\d+(?:, \d+)*):", RegexOptions.Multiline).SelectMany(m => m.Groups[1].Value.Split(", ").Select(int.Parse)).ToHashSet();
+        foreach (int trade in Enumerable.Range(0, 32).Concat(Enumerable.Range(Trading.City, Trading.Painted))) Assert.Contains(trade, laid);
+    }
 }

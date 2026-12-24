@@ -43,7 +43,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 ## The parts
 
-[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models about 65 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing, shelves of goods. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
+[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models about 65 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
 
 - **Reach.** `Always` for walls and roofs (tanks, roof rails and other small pieces among them stop at twice the street's range), `Street` for windows and balconies, `Near` for pipes, pots and goods, `Close` for what you see at arm's length. Beyond a third of the range the fine parts change to a plainer model, which casts no shadow. The far walls show painted windows where the real ones have stopped.
 - **Walls you can bump into** stay with the older `StreetMesh`, one box for each change of outline.
@@ -51,7 +51,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 ## Shops, signs and wires
 
-- **Trades** ([Trading.cs](../godot/src/Core/Kathmandu/Trading.cs)) say which boards belong in a district and what stands behind the glass: packets, cloth, produce, hardware, tyres, gas, water tanks. Thamel sells treks and shawls, New Road clothes and gold, Baneshwor has colleges and workshops.
+- **Trades** ([Trading.cs](../godot/src/Core/Kathmandu/Trading.cs)) say which boards belong in a district and which shops have a glass front. What each sells is set out by [ShopFront.gd](kathmandu-goods.md#the-small-shops-under-the-houses). Thamel sells treks and shawls, New Road clothes and gold, Baneshwor has colleges and workshops, Asan grain, spices and brass, Indra Chowk cloth, beads and gold.
 - **The boards** are 48 invented businesses painted by [paint-city-signs.mjs](../godot/tools/paint-city-signs.mjs) into `city_signs.jpg`, with the fonts named in the [credits](../godot/fonts/CREDITS.md). The old `kt_signs.svg` keeps the shops you can walk into.
 - **Wires** (`Valley.Wires.cs`) run in bundles from pole to pole, with coils, fuse boxes, transformers and a drop to each house.
 - **Lanes** (`Valley.Lanes.cs`) are painted into a mask of paved ground that the street shader reads: brick in the old towns, flags and cement elsewhere.

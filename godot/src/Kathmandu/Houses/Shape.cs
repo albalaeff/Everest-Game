@@ -11,7 +11,7 @@ namespace Everest.Kathmandu.Houses;
 internal enum Skin
 {
     Plaster, Brick, Facing, Concrete, Ceramic, Stone, Roof, Sheet, Timber, Lattice, Carved, Glass, Enamel, Cloth,
-    Leaf, Roller, Room, Lamp, Goods, Floor, Poster, Hoarding, Board, Blade, Given = 30, Shell = 31
+    Leaf, Roller, Room, Lamp, Window, Floor, Board, Blade, Given = 30, Shell = 31
 }
 
 /// <summary>Where part of a shape takes its colour: the piece's two tints, or a fixed one in the shader's table.</summary>
