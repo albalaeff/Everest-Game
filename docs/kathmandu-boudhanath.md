@@ -48,7 +48,7 @@ From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`
 
 | Part | Real | In the game |
 |---|---|---|
-| Wall round the precinct | An uneven polygon of about 16 sides, 103 × 99, 2 high, prayer wheels in niches: 147 niches of 4 or 5 | A regular 16-sided one, 95 across, 2.15 high, 140 niches, 630 wheels |
+| Wall round the precinct | An uneven polygon of about 16 sides, 103 × 99, 2 high, prayer wheels in niches: 147 niches of 4 or 5 | A regular 16-sided one, 95 across, 2.15 high, 141 niches, 643 wheels |
 | Three plinths | Each a square cross with two steps in every corner (twenty corners): 80.6, 62.2 and 49.2 across; 2.1, 1.8 and 1.8 high | The same |
 | Drum | Round, stepped, 38 across, 1.2 high; on it a ring of 108 niches, each with a small stone figure | The same, with a plain seated figure in each niche |
 | Dome | About 34 across and 10.6 high: flatter than a half ball, lime over brick, bumpy, with long runs, saffron arcs making the petals of a lotus | The same |
@@ -65,7 +65,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 - **Walk round it**, clockwise, with the stupa on the right. Going the other way for long, one is told so once. A full round is noticed too.
 - **Turn the prayer wheels**: next to the wall press **E**, and the right hand goes to the wheels. Standing, it passes along those in front once. Walking on (**W**), it stays on them, one wheel after another; the way is guided along the wall, round its corners and out round slower pilgrims. **E** again, a turn away or a run ends it.
 - **Climb the plinths** through the way in on the north side and up the stairs.
-- **Come at different hours**: people walk round from before dawn until after dark. The monasteries chant from 5:00 to 7:30 and from 15:30 to 18:30. Towards 18:00 the gilt catches the last sun; then the lamps are lit in the wall, on the terrace and on the racks by the lanes.
+- **Come at different hours**: people walk round from before dawn until after dark. The monasteries chant from 5:00 to 7:30 and from 15:30 to 18:30. Towards 17:00 the gilt and the top of the dome catch the last sun; then the lamps are lit in the wall, on the terrace and on the racks by the lanes.
 
 ## How it is built
 
@@ -79,7 +79,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Spire | 5,900 / 1,500 / 200 | 1 |
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
 | **The monument** | **83,100 / 19,100 / 3,000** | |
-| A side of the wheel wall; the one with the way in | 3,600 / 1,050 / 230; 3,400 / 1,100 / 500 | 15 + 1 |
+| A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
 | Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 4 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp; seated figure | 336 / 60; 2,600 / 170 | instanced |
@@ -94,7 +94,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | `gilt.jpg`, `gilt_relief.jpg` | 2048 | An atlas of all worked metal: plain sheets with seams and nails, the steps' lattice, lotus petals, the fringe, and both mantras for the wheels |
 | `lime_relief.jpg` | 2048 | Lime plaster, laid on year after year |
 | `dome_stains.jpg` | 2048 × 1024 | Runs, old saffron arcs and moss, unrolled round the dome |
-| `flag_print.jpg` | 1024 × 512 | Wind horse and text for the five flags |
+| `flag_print.jpg` | 1024 × 512 | Four wood-block prints for the five flags: the mantra, line under line. No wind horse or deity is attempted |
 
 The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུྃ, Om Mani Padme Hum, in Ranjana and in Tibetan letters. Its letters come from typefaces made for these scripts and are only ever scaled as a whole. The flags keep their order: blue, white, red, green, yellow.
 
@@ -162,7 +162,7 @@ For speed:
 
 For the time it would take, or for respect:
 
-- The wall is a regular polygon with 140 niches; the real one is uneven and has 147.
+- The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
 - The elephants on the terrace carry no riders, and the figures in the dome's niches are all alike: the real 108 differ, and guessing at them would be wrong.
 - The Ajima shrine by the way in, the hall with the great prayer wheel and the monasteries' insides are not modelled; one hears that wheel's bell.
 - The pilgrims come from the city's existing cast, mostly in everyday clothes: no monks' robes and no Tibetan aprons yet.
