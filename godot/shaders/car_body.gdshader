@@ -180,8 +180,15 @@ void fragment() {
         vec4 ink = texture(prints, st);
         rough = 0.2 + 0.2 * wear;
         shine = 0.55;
-        c = mix(extra < 0.0 ? coat : c, ink.rgb, ink.a);
         dirt = stuff == PLATE ? 0.5 : 1.0;
+        if (extra < 0.0) {
+            // Lettering on the panel itself, under the same clear coat.
+            c = mix(coat, ink.rgb, ink.a) * mix(0.72, 1.06, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+            rough = 0.07 + 0.16 * wear;
+            shine = 0.62;
+        } else {
+            c = mix(c, ink.rgb, ink.a);
+        }
         if (extra > 1.0) {
             // A lit box: the roof sign after dark.
             glow = c * 0.7 * dipped;

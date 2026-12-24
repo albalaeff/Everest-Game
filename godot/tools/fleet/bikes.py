@@ -149,15 +149,21 @@ def moto():
 
     b.shape(tank, (0, 0.74, -0.42), (0.17, 1.03, 0.13), 0.0062, "ffffff", "paint", **half)
 
+    # Swept back into the tank's side, with a point towards the wheel.
+    blade = np.array([(-0.130, 0.905), (-0.330, 0.915), (-0.470, 0.835), (-0.395, 0.715), (-0.335, 0.700), (-0.250, 0.800)])
+
     def shroud(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        line = -0.36 - 0.10 * (y - 0.78)
-        d = np.abs(x - 0.128 - 0.05 * np.clip(0.86 - y, 0, 0.2)) - 0.010
-        d = meet(d, np.abs(z - line) - (0.055 + 0.32 * np.clip(y - 0.70, 0, 0.2)), 0.012)
-        return meet(d, np.abs(y - 0.795) - 0.105, 0.014)
+        d = np.full(x.shape, -1.0)
+        for (z0, y0), (z1, y1) in zip(blade, np.roll(blade, -1, 0)):
+            n = np.array([y1 - y0, z0 - z1]) / np.hypot(y1 - y0, z0 - z1)
+            d = meet(d, (z - z0) * n[0] + (y - y0) * n[1], 0.012)
+        bulge = 0.118 + 0.040 * np.clip((-0.14 - z) / 0.28, 0, 1) - 0.9 * (y - 0.84) ** 2 - 0.012 * np.clip((y - 0.83) / 0.08, 0, 1)
+        rib = 0.004 * np.exp(-(((y - 0.845 - 0.35 * (z + 0.40)) / 0.010) ** 2))
+        return meet(np.abs(x - bulge) - 0.013 - rib, d, 0.010)
 
     with b.both():
-        b.shape(shroud, (0.10, 0.66, -0.50), (0.17, 0.92, -0.20), 0.006, "ffffff", "paint", error=0.001)
+        b.shape(shroud, (0.07, 0.67, -0.50), (0.19, 0.94, -0.10), 0.0055, "ffffff", "paint", error=0.001)
         parts_label(b, 0.147, 0.905, -0.17)
     # Filler cap.
     b.at(0, 0.997, -0.185, rx=2)
@@ -318,10 +324,8 @@ def cockpit(b):
 
     def cowl(p):
         d = hull(p, top, low, wide, (-0.622, -0.445), 2.5, 0.018)
-        inside = hull(p, lambda z: top(z) - 0.007, lambda z: low(z) + 0.007, lambda z: wide(z) - 0.007, (-0.61, -0.3), 2.7, 0.01)
-        d = np.maximum(d, -inside)
         eye = np.sqrt((p[..., 0] / 0.092) ** 2 + ((p[..., 1] - 0.805) / 0.066) ** 2) - 1
-        return less(d, np.maximum(eye * 0.066, p[..., 2] + 0.55), 0.004)
+        return less(d, np.maximum(eye * 0.066, p[..., 2] + 0.495), 0.004)
 
     b.shape(cowl, (0, 0.70, -0.67), (0.15, 1.07, -0.43), 0.0058, "ffffff", "paint", half=True, error=0.001)
     parts.lamp(b, 0, 0.805, -0.560, 0.093, 0.067, deep=0.05)

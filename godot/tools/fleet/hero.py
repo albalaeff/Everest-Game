@@ -20,7 +20,7 @@ class Wagon(Shell):
         hollow = swell(y, 0.70, 0.16) * swell(z, -0.02, 0.95)
         d = d + 0.013 * hollow * (x > 0.6)
         rise = 0.016 * np.clip((0.62 - x) / 0.10, 0, 1) ** 2 * (3 - 2 * np.clip((0.62 - x) / 0.10, 0, 1))
-        d = d - rise * (z < -1.0) * (y > 0.95) * np.clip((z + 2.16) / 0.25, 0, 1)
+        d = d - rise * (z < -1.0) * (y > 0.95) * np.clip((1.18 - y) / 0.06, 0, 1) * np.clip((z + 2.16) / 0.25, 0, 1)
         return d
 
 

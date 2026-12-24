@@ -19,6 +19,8 @@ public partial class FleetLab : Node3D
     private Look[] _looks = [];
     private Occupants? _people;
     private Node3D _street = null!;
+    private ExpeditionCar? _hero;
+    private Traveller? _driver;
 
     private static float N(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     private static Vector3 V(string s) => s.Split(',').Select(N).ToArray() is [var x, var y, var z] ? new(x, y, z) : default;
@@ -70,6 +72,42 @@ public partial class FleetLab : Node3D
 
     private async System.Threading.Tasks.Task Do(string[] a)
     {
+        switch (a[0])
+        {
+            case "hero": // The player's own wagon at x, with its driver
+                {
+                    var grade = new RoadGrade();
+                    _hero = new ExpeditionCar { Freeze = true };
+                    AddChild(_hero);
+                    _fleet.Equip(_hero, grade);
+                    _hero.SetPhysicsProcess(false);
+                    _hero.Transform = new(Basis.Identity, _street.Position + new Vector3(N(a[1]), .67f, 0));
+                    _driver = new Traveller(this);
+                    _driver.External(true);
+                    _driver.Drive(_hero);
+                    _fleet.Weather(0, 1, false);
+                    return;
+                }
+            case "gate": _hero!.Hatch.Set(N(a[1])); return;
+            case "seat": // The driver's own view: seat:name:pitch,yaw
+                {
+                    var turn = a[2].Split(',').Select(N).ToArray();
+                    _hero!.ShowCabin(true);
+                    _driver!.External(false);
+                    _driver.Drive(_hero);
+                    float lean = Mathf.SmoothStep(0, 1, -turn[0]);
+                    _view.GlobalTransform = _hero.GlobalTransform * new Transform3D(
+                        Basis.FromEuler(new(turn[0] - .255f + .085f * lean, turn[1], 0)), new(.395f, .816f, -.115f - .071f * lean));
+                    _view.Fov = 85;
+                    for (int i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var seen = GetViewport().GetTexture().GetImage();
+                    seen.SaveJpg(Path.Combine(_folder, a[1] + ".jpg"), .93f);
+                    _hero.ShowCabin(false);
+                    _driver.External(true);
+                    return;
+                }
+            case "weather": _fleet.Weather(N(a[1]), N(a[2]), false); return;
+        }
         if (a[0] == "row")
         {
             // Side by side along x, all facing -z, as parked in a wide road. "Bus*3" takes the third of its kind.

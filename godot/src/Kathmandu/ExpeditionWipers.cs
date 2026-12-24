@@ -17,16 +17,9 @@ internal sealed class ExpeditionWipers
     private float _phase = -1, _delay = -1;
     private bool _inside;
 
-    internal ExpeditionWipers(Node3D car, ArrayMesh glass, Action<ShaderMaterial> register)
+    internal ExpeditionWipers(Node3D car, MeshInstance3D front, ShaderMaterial pane)
     {
-        _front = Model.Part(car, glass, Vector3.Down * .67f);
-        _front.Name = "Windscreen";
-        _front.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        _pane = FleetFinish.Glass();
-        _pane.SetShaderParameter("windscreen", true);
-        _front.MaterialOverride = _pane;
-        register(_pane);
-
+        (_front, _pane) = (front, pane);
         var arm = new Model();
         var rubber = new Color("171b20");
         var steel = new Color("383e43");

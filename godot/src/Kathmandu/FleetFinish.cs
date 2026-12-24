@@ -38,6 +38,9 @@ internal static class FleetFinish
     /// <summary>Its panes and lamp covers.</summary>
     internal static ShaderMaterial Panes(float dust = .35f) => Street("car_glass", dust);
 
+    /// <summary>The expedition wagon's, with its own wipers.</summary>
+    internal static ShaderMaterial Windscreen(float dust = .35f) => Street("car_windscreen", dust);
+
     private static ShaderMaterial Street(string shader, float dust)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };

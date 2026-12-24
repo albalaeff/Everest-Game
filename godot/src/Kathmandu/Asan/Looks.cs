@@ -67,7 +67,7 @@ internal static class Looks
         ("m106", 'w', Role.Keeper, "d8d2c2 a5b4bd c9b487"), ("m003", 'd', Role.Shopper, "aeb4b2 cbbd98 8c8f86"),
         ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"), ("m018", 't', Role.Visitor, "ffffff"),
         // The motorbikes' and the taxis' own.
-        ("m003", 'j', Role.Rider, "2b3a55 6b2a2a 3f4a3a"), ("m005", 'j', Role.Rider, "4a4f57 7a5a3a 274a48"), ("m011", 'j', Role.Rider, "a8452f 2f5d86 b9a06a"),
+        ("m003", 'j', Role.Rider, "2b3a55 6b2a2a 3f4a3a"), ("m005", 'j', Role.Rider, "4a4f57 7a5a3a 274a48"), ("m009", 'j', Role.Rider, "a8452f 2f5d86 b9a06a"),
         ("m013", 'j', Role.Rider, "30343a 50603a 5a3226"), ("m017", 'j', Role.Rider, "8f8a7c 33506e 6a3a3a"), ("m024", 'j', Role.Rider, "23404a 8a6a3c 3a3c44"),
         ("m025", 'j', Role.Rider, "b23a2e 2d2f35 4b7291"), ("m106", 'j', Role.Rider, "5b6b4a 7d7468 2e3f63"),
         ("f008", 'j', Role.Rider, "8c2f4a 2f4a5c c9b79a"), ("f014", 'j', Role.Rider, "3b3f4a a85a4a 5f8a86"), ("f016", 'j', Role.Rider, "c8a24a 6a3a58 d9d2c4")

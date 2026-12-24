@@ -17,7 +17,7 @@ public partial class City
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             saveView(name, image);
-            if (_traveller.Visible != (!Driving || _driverView) || !_camera.Current)
+            if (!_traveller.Visible || !_camera.Current)
                 throw new InvalidOperationException($"Unexpected traveller or camera visibility in {name}");
             if (Driving && _driverView)
             {

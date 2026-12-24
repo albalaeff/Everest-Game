@@ -20,8 +20,8 @@ internal sealed class ExpeditionLights
 
     private static SpotLight3D Beam(int side) => new()
     {
-        // The inner bezel is 777 mm above the road, the chassis origin is at 670 mm.
-        Position = new(side * .614f, .107f, -2.274f),
+        // Between the two lenses of a lamp, 840 mm above the road and just ahead of its cover.
+        Position = new(side * .715f, .17f, -2.23f),
         RotationDegrees = new(-3.5f, -side * 2f, 0),
         Visible = false,
         LightColor = new("ffe6bf"),
@@ -52,8 +52,7 @@ internal sealed class ExpeditionLights
     {
         if (level == _level) return;
         _level = level;
-        // Only the wagon's skin and outside trim share this material.
-        ((ShaderMaterial)_shell.MaterialOverride).SetShaderParameter("headlights", level);
+        _shell.SetInstanceShaderParameter("dipped", level);
         foreach (var beam in _beams)
         {
             beam.LightEnergy = level * 3.8f;

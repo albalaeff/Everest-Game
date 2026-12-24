@@ -96,13 +96,14 @@ internal sealed class CityFleet
     internal void Equip(ExpeditionCar car, RoadGrade grade)
     {
         _driver = car;
-        car.Build(Load("Wheels")["Hero"].Mesh, grade, _surfaces.Add);
+        car.Build(this, grade, _surfaces.Add);
     }
 
-    internal FleetCar Fit(Node3D root, FleetKind kind, int serial, bool parked = false, int? paint = null)
+    /// <summary>Alone: one that keeps its simplest model to itself instead of sharing the far-off ones' draw.</summary>
+    internal FleetCar Fit(Node3D root, FleetKind kind, int serial, bool parked = false, int? paint = null, bool alone = false)
     {
         ProxyBatch? batch = null;
-        if (!parked && !_batches.TryGetValue(kind.Name, out batch))
+        if (!parked && !alone && !_batches.TryGetValue(kind.Name, out batch))
         {
             _batches[kind.Name] = batch = new(kind.Name, kind.Parts["Proxy"].Mesh);
             batch.Attach(_root, _many);

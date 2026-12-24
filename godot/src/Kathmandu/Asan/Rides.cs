@@ -16,6 +16,9 @@ internal sealed partial class Crowd
         internal Node3D Body = null!;
         internal readonly List<(Node3D Wheel, float Radius)> Wheels = [];
         internal Node3D? Crank;
+        /// <summary>A motorbike is one of the city's own.</summary>
+        internal FleetCar? Bike;
+        internal float Turned, Covered;
         internal Soul Rider = null!;
         internal Vector3 At, Way = Vector3.Forward, Aim, Seat;
         internal float Long, Wide, Speed, Top, Yaw, Wait, Gone, Lean, Honk;
@@ -27,7 +30,7 @@ internal sealed partial class Crowd
     private Vector3 _car, _carVelocity;
     private bool _carMoving;
 
-    private void Wheels()
+    private void Wheels(CityFleet fleet)
     {
         foreach (var (kind, top) in new[] { ("Moto", 2.4f), ("Bicycle", 1.8f), ("Cart", .85f), ("Rickshaw", 1.3f), ("Cart", .75f) })
         {
@@ -35,6 +38,7 @@ internal sealed partial class Crowd
             _root.AddChild(ride.Body);
             (ride.Long, ride.Wide) = kind switch { "Rickshaw" => (1.4f, .72f), "Cart" => (1.25f, .55f), "Bicycle" => (.9f, .32f), _ => (1, .4f) };
             if (kind == "Cart") Barrow(ride, _rides.Count, _tole.Surface);
+            else if (kind == "Moto") ride.Bike = fleet.Fit(ride.Body, fleet.Kind(kind), 11, alone: true);
             else
             {
                 var model = GD.Load<PackedScene>($"res://vehicles/{kind}.glb").Instantiate<Node3D>();
@@ -212,6 +216,20 @@ internal sealed partial class Crowd
         r.Rider.Speed = r.Speed;
         r.Rider.Yaw = r.Yaw;
         foreach (var (wheel, radius) in r.Wheels) wheel.RotateX(-r.Speed * dt / radius);
+        if (r.Bike is { } bike)
+        {
+            r.Covered += r.Speed * dt;
+            // The bars follow the bend, more of it at a walking pace.
+            r.Turned = Mathf.Lerp(r.Turned, Mathf.Clamp(Atan(bike.Kind.Wheelbase * turn / Max(r.Speed, .4f)), -.5f, .5f), 1 - Exp(-6 * dt));
+            var fork = bike.Kind.Turned(r.Turned);
+            bike.Fork!.Transform = fork;
+            for (int i = 0; i < 2; i++)
+            {
+                var spin = new Transform3D(new Basis(Vector3.Left, r.Covered / bike.Kind.Radius % Tau), bike.Kind.Hubs[i]);
+                bike.Wheels[i].Transform = i == 0 ? fork * spin : spin;
+            }
+            bike.Update(_eye.DistanceSquaredTo(r.At), top < r.Speed - .2f, 0, false, r.Covered);
+        }
         r.Crank?.RotateX(-r.Speed * dt * .42f * Tau);
         r.Honk -= dt;
         if (r.Honk < 0 && r.Speed < r.Top * .4f && gap < 1.6f)
