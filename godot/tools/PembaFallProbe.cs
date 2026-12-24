@@ -15,6 +15,7 @@ public partial class PembaFallProbe : Node, IFigureHook
     private Climb _climb = null!;
     private FigureFrame? _frame;
     private Phase _phase;
+    private bool _bothOnLine;
     private int _falling;
     private int _fullGrips;
     private double _airborne;
@@ -70,8 +71,24 @@ public partial class PembaFallProbe : Node, IFigureHook
         switch (_phase)
         {
             case Phase.Climb:
-                if (view.Ladder == Wall && at > 34.25 && view.First == Wall && view.Second == Wall
-                    && gear.Ropes.Anchors() is [not null, not null])
+                if (view.Ladder != Wall || view.First != Wall || view.Second != Wall)
+                {
+                    _bothOnLine = false;
+                    break;
+                }
+                // See both devices riding the line before the slip. At the slower pace the
+                // jumar is sliding in his hand at 34.25 m. Waiting for the next release puts
+                // him above the midpoint, where the fall can take him to the upper lip.
+                var anchors = gear.Ropes.Anchors();
+                _bothOnLine |= anchors is [not null, not null];
+                if (at >= 34.5)
+                {
+                    return "Missed the lower half of the block ladder for the remount check";
+                }
+                if (at > 34.25 && _bothOnLine && anchors[0] is not null
+                    && view.FirstAt is not null && view.SecondAt is not null
+                    && (anchors[1] is not null || (gear.Ropes.Places.Jumar == DeviceAt.Held
+                        && gear.Hands.Holds.Right is { } held && frame.Stance.Wrists.Right.At == held.At)))
                 {
                     GD.Print($"Slipping at {at:F3} m with both devices on {Wall}");
                     physics.Upset(id, _climb.Expedition.Step);
