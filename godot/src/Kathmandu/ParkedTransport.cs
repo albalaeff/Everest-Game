@@ -35,8 +35,6 @@ internal static class ParkedTransport
     {
         var row = new Node3D { Name = "ParkedTransport" };
         root.AddChild(row);
-        var glass = FleetFinish.Glass(linear: true);
-        register(glass);
         for (int i = 0; i < Bays.Length; i++)
         {
             var bay = Bays[i];
@@ -52,9 +50,9 @@ internal static class ParkedTransport
             row.AddChild(body);
             if (bay.Model is "Bicycle" or "Rickshaw")
             {
-                var paint = FleetFinish.Body(new Color(bay.Paint), linear: true);
+                var paint = FleetFinish.Cycle(new Color(bay.Paint));
                 register(paint);
-                Fit(body, CityFleet.Load(bay.Model), paint, glass);
+                Fit(body, CityFleet.Load(bay.Model), paint);
                 Solid(body, bay.Model);
                 continue;
             }
@@ -161,8 +159,7 @@ internal static class ParkedTransport
         }
     }
 
-    private static void Fit(StaticBody3D body, Dictionary<string, CityFleet.Part> parts,
-        ShaderMaterial paint, ShaderMaterial glass)
+    private static void Fit(StaticBody3D body, Dictionary<string, CityFleet.Part> parts, ShaderMaterial paint)
     {
         var bounds = new Aabb();
         foreach (var part in parts.Values)
@@ -172,15 +169,14 @@ internal static class ParkedTransport
         }
         foreach (var (name, part) in parts)
         {
-            if (name == "Driver") continue;
             var node = Model.Part(body, part.Mesh, part.Origin);
             node.Name = name;
             node.CustomAabb = new Aabb(bounds.Position - part.Origin, bounds.Size);
-            node.MaterialOverride = name == "Windows" ? glass : paint;
+            node.MaterialOverride = paint;
             node.VisibilityRangeBegin = name == "Distance" ? 38 : 0;
             node.VisibilityRangeEnd = name == "Distance" ? 205 : 38;
             if (part.Origin != Vector3.Zero) node.SetInstanceShaderParameter("part_origin", part.Origin);
-            if (name is "Distance" or "Windows") node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            if (name == "Distance") node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
     }
 

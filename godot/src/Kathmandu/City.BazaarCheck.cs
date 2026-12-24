@@ -11,7 +11,9 @@ public partial class City
 {
     // Set EVEREST_KTM_BAZAAR to an output folder and EVEREST_KTM_SHOTS to "name:x,y,z:yaw,pitch[:fov]"
     // entries, metres from Asan's centre (y above the ground, degrees). "name:@Climb:side,up,ahead:fov[:since]"
-    // waits for a pigeon that has been climbing for so many seconds and looks at it from there. Debug builds only.
+    // waits for a pigeon that has been climbing for so many seconds and looks at it from there.
+    // "name:=Bus:side,up,ahead:fov[:nth[:aim]]" goes along with the nth nearest bus, "=Hero" is the player's own car
+    // at the airport: the camera's place from its middle, the height it looks at. Debug builds only.
     private async void ShootBazaar()
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
@@ -73,6 +75,15 @@ public partial class City
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
                 continue;
             }
+            if (part[1][0] == '=')
+            {
+                await ShootVehicle(view, part[1][1..], [.. part[2].Split(',').Select(Number)], Number(part[3]),
+                    part.Length > 4 ? (int)Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 1, settle);
+                using var ride = GetViewport().GetTexture().GetImage();
+                ride.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+                GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} seated={_occupants.Seen}");
+                continue;
+            }
             var at = part[1].Split(',').Select(Number).ToArray();
             var turn = part[2].Split(',').Select(Number).ToArray();
             var p = Streets.Ason + Streets.P(at[0], at[2]);
@@ -119,5 +130,31 @@ public partial class City
         view.Position = bird.At + new Basis(Vector3.Up, bird.Yaw) * new Vector3(from[0], from[1], from[2]);
         view.LookAt(bird.At);
         for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    private async System.Threading.Tasks.Task ShootVehicle(Camera3D view, string kind, float[] from, float fov, int nth, float aim, int settle)
+    {
+        GetViewport().Disable3D = true;
+        Node3D? car = kind == "Hero" ? Vehicle : null;
+        for (int i = 0; i < settle || car is null && i < settle + 600; i++)
+        {
+            // The player keeps up on the roofs, out of the driver's way.
+            car ??= _life.Passing(kind, nth, view.Position);
+            if (car is not null)
+            {
+                view.Position = car.Transform * new Vector3(from[0], from[1], -from[2]);
+                _feet.Position = view.Position + view.Basis.Z * 6 + Vector3.Up * 14;
+            }
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        GetViewport().Disable3D = false;
+        if (car is null) return;
+        view.Fov = fov;
+        for (int i = 0; i < 2; i++)
+        {
+            view.Position = car.Transform * new Vector3(from[0], from[1], -from[2]);
+            view.LookAt(car.Position + Vector3.Up * aim);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
     }
 }

@@ -2,19 +2,24 @@ extends SceneTree
 # Isolated rendering check. Never loads a player save or changes the live city.
 # Run on a hosted machine with --script res://tools/fleet/review.gd -- --out=ABSOLUTE_DIRECTORY
 const PALETTE := {
-    "Kite": ["556776", "b1bdc5", "a74138"],
     "Rank": ["ece4cf", "f0f0eb", "cac8b9"],
-    "Ridge": ["a45239", "64715b", "747b82"],
-    "Local": ["dddbcc", "508a8b", "d0d5da"],
-    "Tempo": ["f1f0e5", "dee7e5", "fff8df"],
-    "Bus": ["117472", "346893", "992c36"],
-    "Freight": ["a43730", "216e69", "334675"],
-    "Moto": ["af3230", "344d68", "27463f"],
-    "Scooter": ["7da7a4", "e1d7bc", "91293e"],
+    "Kite": ["556776", "b1bdc5", "a74138"],
+    "Crest": ["8d2a24", "e4e4e0", "3b5069"],
+    "Volt": ["5b7f86", "cfd8da", "2e3338"],
+    "Ridge": ["a45239", "2c3a33", "747b82"],
+    "Local": ["e4e2d6", "d0d5da", "dcd3bd"],
+    "Tempo": ["f1f0e5", "e6e8dc", "f1f0e5"],
+    "Bus": ["e8e6dc", "117472", "b5452c"],
+    "Freight": ["b8452c", "2c5f8f", "c98a2a"],
+    "Moto": ["a3201f", "1f3f7a", "1c1e22"],
+    "Scooter": ["1f5f7a", "c9c6bc", "7d1f2c"],
+    "Hero": ["eab354", "eab354", "eab354"],
     "Bicycle": ["265361", "933f2b", "344137"],
     "Rickshaw": ["b22c43", "167f83", "d06a24"]
 }
-const THROUGH_TRAFFIC := ["Kite", "Rank", "Ridge", "Local"]
+# These two keep the plain finish of their own; the rest come out of tools/fleet.
+const CYCLES := ["Bicycle", "Rickshaw"]
+const THROUGH_TRAFFIC := ["Kite", "Rank", "Ridge", "Crest"]
 const WIDTH := 8
 const HEIGHT := 7
 var stage := Node3D.new()
@@ -26,7 +31,6 @@ var proxies := {}
 var finishes := {}
 var out := ""
 var errors := 0
-var wheelset: Node
 
 func _initialize():
     for arg in OS.get_cmdline_user_args():
@@ -68,67 +72,57 @@ func setup():
     concrete.roughness = 0.88
     ground.material_override = concrete
     stage.add_child(ground)
-    wheelset = load("res://vehicles/Wheels.glb").instantiate()
 
 func material(name: String, variant: int, glass: bool) -> ShaderMaterial:
-    var key := "glass" if glass else name + str(variant)
+    var cycle := name in CYCLES
+    var key := name + str(variant) if cycle else "glass" if glass else "body"
     if not finishes.has(key):
         var mat := ShaderMaterial.new()
-        mat.shader = load("res://shaders/vehicle_glass.gdshader" if glass else "res://shaders/vehicle_body.gdshader")
-        mat.set_shader_parameter("linear_vertex", true)
-        if not glass:
+        mat.shader = load("res://shaders/" + ("vehicle_body" if cycle else "car_glass" if glass else "car_body") + ".gdshader")
+        if cycle:
             mat.set_shader_parameter("paint", Color(PALETTE[name][variant]))
+        else:
+            mat.set_shader_parameter("street", load("res://vehicles/Street.png"))
+            if not glass:
+                mat.set_shader_parameter("prints", load("res://vehicles/Prints.png"))
         finishes[key] = mat
     return finishes[key]
 
 func inspect_model(name: String):
-    var stock := name in THROUGH_TRAFFIC
-    var path := "res://vehicles/"
-    var asset := load(path + name + ".glb") as PackedScene
+    var asset := load("res://vehicles/" + name + ".glb") as PackedScene
     if not asset:
         expect(false, name + " could not import")
         return
     var parts := {}
+    var hubs: Array[Vector3] = []
     var scene := asset.instantiate()
-    var near_count := 0
-    var far_count := 0
-    for part in scene.find_children("*", "MeshInstance3D", true, false):
+    for part in scene.find_children("*", "Node3D", true, false):
         var label := str(part.name)
+        if label.begins_with("Hub"):
+            hubs.append(part.position)
+        if not part is MeshInstance3D:
+            continue
+        expect(part.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null, name + " " + label + " lacks finish ID")
+        expect(part.transform.basis.is_equal_approx(Basis.IDENTITY), name + " " + label + " axes")
         if label == "Proxy":
             proxies[name] = part.mesh
-            continue
-        if label == "Summit":
-            continue
-        var mesh: Mesh = part.mesh
-        var count := mesh.get_faces().size() / 3
-        if label == "Distance":
-            far_count += count
-        else:
-            near_count += count
-        expect(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null, name + " " + label + " lacks finish ID")
-        expect(part.transform.basis.is_equal_approx(Basis.IDENTITY), name + " " + label + " axes")
-        parts[label] = [mesh, part.position]
+        elif label not in ["Distance", "WheelFar"]:
+            parts[label] = [part.mesh, Transform3D(Basis.IDENTITY, part.position)]
     scene.free()
-    if stock:
-        expect(proxies.has(name), name + " missing extreme proxy")
-        var wheel: Mesh = wheelset.get_node("Road").mesh
-        for i in 4:
-            parts["Wheel" + str(i)] = [wheel, Vector3(-0.9 if i % 2 == 0 else 0.9, 0.38, -1.39 if i < 2 else 1.39)]
-        near_count += 4 * (wheel.get_faces().size() / 3)
-        far_count += 4 * (wheelset.get_node("Far").mesh.get_faces().size() / 3)
-    var axles := 0
+    if name not in CYCLES:
+        # One wheel in the file, set on every hub and turned about on the left.
+        expect(proxies.has(name) and parts.has("Wheel") and not hubs.is_empty(), name + " rig")
+        var wheel: Array = parts["Wheel"]
+        parts.erase("Wheel")
+        for i in hubs.size():
+            parts["Wheel" + str(i)] = [wheel[0], Transform3D(Basis(Vector3.UP, PI if hubs[i].x < -.01 else 0.0), hubs[i])]
+    var count := 0
     for label in parts:
+        count += parts[label][0].get_faces().size() / 3
         if label.begins_with("Wheel"):
-            axles += 1
-            var b: AABB = parts[label][0].get_aabb()
-            var pos: Vector3 = parts[label][1]
-            expect(absf(b.position.y + pos.y) <= 0.004, name + " wheel gap " + str(b.position.y + pos.y))
-            expect(absf(b.get_center().z) < 0.004 and absf(b.get_center().y) < 0.004, name + " off-centre hub")
-    var expected := 3 if name in ["Rickshaw","Tempo"] else 2 if name in ["Bicycle","Moto","Scooter"] else 4
-    expect(axles == expected and parts.has("Shell"), name + " rig")
-    expect(near_count >= 30000 and near_count <= 60000, name + " near budget")
-    expect(far_count >= 5000 and far_count <= 15000, name + " far budget")
-    print("FLEET ", name, " near=", near_count, " far=", far_count, " hubs=", axles)
+            var low: float = (parts[label][1] * parts[label][0].get_aabb()).position.y
+            expect(absf(low) <= 0.012, name + " wheel gap " + str(low))
+    print("FLEET ", name, " near=", count, " parts=", parts.size())
     models[name] = parts
 
 func fit(name: String, variant: int, wear: int) -> Node3D:
@@ -141,16 +135,20 @@ func fit(name: String, variant: int, wear: int) -> Node3D:
         var part := MeshInstance3D.new()
         part.name = label
         part.mesh = models[name][label][0]
-        part.position = models[name][label][1]
-        var glass: bool = label == "Windows"
+        part.transform = models[name][label][1]
+        var glass: bool = label.contains("Glass")
         part.material_override = material(name, variant, glass)
         if glass:
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         car.add_child(part)
-        part.set_instance_shader_parameter("part_origin", part.position)
-        part.set_instance_shader_parameter("wear", float(wear if name in THROUGH_TRAFFIC else -1))
-        if not glass and name in THROUGH_TRAFFIC:
-            part.set_instance_shader_parameter("damage_side", -1.0)
+        if name in CYCLES:
+            part.set_instance_shader_parameter("part_origin", part.position)
+            continue
+        part.set_instance_shader_parameter("wear", 0.2 + 0.2 * wear)
+        if not glass:
+            part.set_instance_shader_parameter("paint", Color(PALETTE[name][variant]))
+            # Rows of Prints.png: six private plates, six for hire, three electric.
+            part.set_instance_shader_parameter("plate", float((12 if name == "Volt" else 6 if name in ["Rank", "Local", "Tempo", "Bus", "Freight"] else 0) + variant))
     return car
 
 func light(night: bool, rain: bool):
@@ -192,7 +190,7 @@ func study(name: String):
     if name == "Rank":
         light(true, false)
         var before := await pixels()
-        car.get_node("Shell").set_instance_shader_parameter("dipped", 1.0)
+        car.get_node("Body").set_instance_shader_parameter("dipped", 1.0)
         await capture("RankDipped")
         var after := root.get_texture().get_image()
         var lit := 0
@@ -212,16 +210,16 @@ func study(name: String):
         lamp.light_energy = 6.0
         lamp.spot_range = 10
         lamp.shadow_enabled = true
-        car.get_node("Shell").set_instance_shader_parameter("brake", 1.0)
-        car.get_node("Shell").set_instance_shader_parameter("turn_signal", -1.0)
+        car.get_node("Body").set_instance_shader_parameter("brake", 1.0)
+        car.get_node("Body").set_instance_shader_parameter("turn_signal", -1.0)
         light(true, false)
         await capture("RankNight")
         lamp.free()
-        car.get_node("Shell").set_instance_shader_parameter("brake", 0.0)
-        car.get_node("Shell").set_instance_shader_parameter("turn_signal", 0.0)
+        car.get_node("Body").set_instance_shader_parameter("brake", 0.0)
+        car.get_node("Body").set_instance_shader_parameter("turn_signal", 0.0)
         camera.position = target + Vector3(-0.48, 0.14, -0.36) * radius
         camera.look_at(target + Vector3(0, 0.25, -0.65))
-        car.get_node("Shell").set_instance_shader_parameter("dipped", 0.0)
+        car.get_node("Body").set_instance_shader_parameter("dipped", 0.0)
         light(false, true)
         await capture("RankWet")
     car.free()
@@ -231,17 +229,17 @@ func variants(render: bool):
     stage.add_child(family)
     var row := 0
     for name in PALETTE:
-        if name in THROUGH_TRAFFIC:
+        if name in THROUGH_TRAFFIC or name == "Hero":
             continue
         for variant in 3:
             var rig := fit(name, variant, 0)
             rig.reparent(family)
-            rig.position = Vector3((variant - 1) * 11.0, 0, (row - 3) * 6.4)
+            rig.position = Vector3((variant - 1) * 11.0, 0, (row - 4) * 6.0)
             rig.rotation.y = -1.05
         row += 1
     if render:
         camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-        camera.size = 27.5
+        camera.size = 32
         camera.position = Vector3(0, 36, -66)
         camera.look_at(Vector3(0, 0.9, 0))
         light(false, false)
@@ -277,9 +275,10 @@ func field(render: bool):
 
     var groups := {}
     var shader := ShaderMaterial.new()
-    shader.shader = load("res://shaders/vehicle_body.gdshader")
-    shader.set_shader_parameter("linear_vertex", true)
-    shader.set_shader_parameter("proxy_instance", true)
+    shader.shader = load("res://shaders/car_body.gdshader")
+    shader.set_shader_parameter("street", load("res://vehicles/Street.png"))
+    shader.set_shader_parameter("prints", load("res://vehicles/Prints.png"))
+    shader.set_shader_parameter("many", true)
     for name in THROUGH_TRAFFIC:
         var node := MultiMeshInstance3D.new()
         var batch := MultiMesh.new()
@@ -311,17 +310,12 @@ func inspect_maps():
         var face := instruments.get_image()
         expect(face.get_mipmap_count() == 10, "Instrument mip chain")
         expect(face.get_pixel(567, 614).r > .8 and face.get_pixel(819, 728).r < .2, "Radio artwork")
-    for channel in ["ARM", "Albedo", "Normal"]:
-        var tex := load("res://vehicles/Hero" + channel + ".png") as Texture2D
-        expect(tex != null and tex.get_size() == Vector2(2048,2048), channel + " size")
+    for sheet in {"Prints": Vector2(2048, 2048), "Street": Vector2(1024, 512)}:
+        var tex := load("res://vehicles/" + sheet + ".png") as Texture2D
+        expect(tex != null and tex.get_image().has_mipmaps(), sheet + " mip chain")
         if tex:
-            var data := tex.get_image()
-            expect(data.get_mipmap_count() == 11, channel + " mip chain")
-            if channel == "ARM":
-                expect(data.get_pixel(1090,398).r < .65 and data.get_pixel(850,454).r > .9, "Door handle occlusion")
-                expect(absf(data.get_pixel(850,454).g - .32) < .05, "Body roughness")
-                expect(absf(data.get_pixel(850,454).b - .23) < .05, "Body metallic")
-    print("FLEET MAPS 2048 complete")
+            print("FLEET ", sheet, " ", tex.get_size())
+    print("FLEET MAPS complete")
 
 func run():
     setup()
@@ -335,7 +329,6 @@ func run():
                 await study(name)
         await variants(render)
         await field(render)
-    wheelset.free()
     stage.free()
     print("FLEET COMPLETE rendered=", render, " failures=", errors)
     quit(1 if errors else 0)

@@ -71,8 +71,9 @@ internal sealed class Occupants
     {
         var kind = car.Kind;
         var aboard = new HashSet<int>();
-        if (car.Parked && kind.Name != "Rank") yield break;
         bool Chance(float p) => _random.NextSingle() < p;
+        // Some drivers wait at the airport's rank in their cars. The taxi that sets off from it always has one.
+        if (car.Parked && car.Serial != 8 && (kind.Name != "Rank" || !Chance(.7f))) yield break;
         static bool Grown(Look l) => (l.Role & Role.Pupil) == 0 && l.Load == Prop.Always;
         static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k';
         static bool Man(Look l) => Driver(l) && !l.Rig.Woman;
@@ -97,6 +98,7 @@ internal sealed class Occupants
         var steer = high ? Clip.Haul : Clip.Drive;
         yield return Take(kind.Name == "Tempo" ? l => Driver(l) && l.Rig.Woman : l => (kind.Name == "Rank" || high ? Man(l) : Driver(l)) && Fits(l), steer,
             new(Ahead.Scaled(Vector3.One * Size(steer)), kind.Places["Helm"] - Ahead * Acting.Helm(steer) * Size(steer)));
+        if (car.Parked) yield break;
         if (kind.Name == "Freight")
         {
             yield return Take(Man, Clip.Sit, Seat(kind.Places["SeatFL"], Clip.Sit));
