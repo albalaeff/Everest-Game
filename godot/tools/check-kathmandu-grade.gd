@@ -423,6 +423,19 @@ func check_beams(lit: bool):
 
 var last_brake := Vector2.ZERO
 
+# As a driver would, wait until nobody rides past or stands at the kerb where the 4x4 is about to be.
+func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
+    var side := along.cross(Vector3.UP)
+    for i in 5400:
+        if not traffic.keys().any(func(body):
+                var off: Vector3 = body.global_position - spot
+                return absf(off.dot(side)) < 1.5 and off.dot(along) > -back and off.dot(along) < ahead):
+            if i > 0:
+                print("KTM waited for the traffic ticks=", i)
+            return
+        await physics_frame
+    fail("Traffic never cleared the airport road", spot)
+
 func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
@@ -440,11 +453,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     if absf(rise) < 0.05:
         fail("No sustained incline on airport road", spot)
         return
-    # Not on top of a motorbike: these ride close to the kerb.
-    for i in 300:
-        if traffic.keys().all(func(body): return not body.has_node("Body/Fork") or body.global_position.distance_to(spot) > 9):
-            break
-        await physics_frame
+    await wait_for_gap(spot, along, 12, 12)
     spot.y = floor_at(spot) + 0.68
     var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
     var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
@@ -479,6 +488,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
         key(KEY_C, false)
     key(KEY_L, true)
     key(KEY_L, false)
+    # Nor may anybody stand in the way: this driver doesn't look.
+    await wait_for_gap(car.position, along, 12, 31)
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
@@ -756,6 +767,9 @@ func check():
         fail("Missing ground materials, depressions or raised covers", GATE)
     check_kerbs()
     check_storefronts()
+    # Half past ten: the morning's shower would catch a driver who has to wait for the traffic.
+    key(KEY_F8, true)
+    key(KEY_F8, false)
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     sound.start(current_scene)

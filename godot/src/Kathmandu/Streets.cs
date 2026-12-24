@@ -65,7 +65,16 @@ internal static class Streets
         [NewRoad,Ratna,Dillibazar,Maitighar,South],
         [Gaushala,Maitidevi,Baneshwor,Koteshwor,Gate,Bridge]
     ];
+    // The way round the houses that ring the stupa, east about.
+    internal static readonly Vector3[] BoudhaRing =
+    [
+        Boudha, Stupa + P(60, 74), Stupa + P(88, 30), Stupa + P(88, -36), Stupa + P(37, -88),
+        Stupa + P(-37, -88), Stupa + P(-88, -36), Stupa + P(-88, 30), Stupa + P(-60, 74), Boudha
+    ];
     internal static readonly List<Street> Roads = [];
+    // Where one goes on by foot, to the mouth of the lane that opens on the stupa's square: the guide knows it, traffic doesn't.
+    private static readonly Street _toStupa = new(Boudha, Stupa + P(0, BoudhaPlan.LaneEnd), 2 * BoudhaPlan.Lane);
+    internal static IEnumerable<Street> Ways => Roads.Append(_toStupa);
 
     static Streets()
     {
@@ -90,8 +99,7 @@ internal static class Streets
         Link(4, Ason, Ason + P(27, -17));
         Link(4, Ason, Ason + P(21, 28));
         // Round the houses that ring the stupa, with the four lanes to its square between them.
-        Link(7, Boudha, Stupa + P(60, 74), Stupa + P(88, 30), Stupa + P(88, -36), Stupa + P(37, -88),
-            Stupa + P(-37, -88), Stupa + P(-88, -36), Stupa + P(-88, 30), Stupa + P(-60, 74), Boudha);
+        Link(7, BoudhaRing);
         Link(8, Naxal, P(251, -349), Chabahil);
         Link(7, P(251, -349), Maitidevi);
         Link(7, P(-287, -356), P(-107, -395), Naxal);
@@ -110,8 +118,8 @@ internal static class Streets
     internal static Vector3[] Guide(Vector3 from, Vector3 to)
     {
         from.Y = to.Y = 0;
-        var begin = Roads.MinBy(r => r.Distance(from));
-        var end = Roads.MinBy(r => r.Distance(to));
+        var begin = Ways.MinBy(r => r.Distance(from));
+        var end = Ways.MinBy(r => r.Distance(to));
         var start = begin.Nearest(from);
         var target = end.Nearest(to);
         if (begin == end) return [from, start, target, to];
@@ -133,7 +141,7 @@ internal static class Streets
             if (cost > distances[a]) continue;
             if (a == start) { Visit(a, begin.A); Visit(a, begin.B); }
             if (a == end.A || a == end.B) Visit(a, target);
-            foreach (var road in Roads)
+            foreach (var road in Ways)
             {
                 if (a == road.A) Visit(a, road.B);
                 if (a == road.B) Visit(a, road.A);

@@ -56,11 +56,11 @@ public partial class City
         foreach (var (name,point) in Places)
         {
             var path = Guide(Car,point);
-            if (path.Length < 4 || path[1].DistanceTo(Roads.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
-                path[^2].DistanceTo(Roads.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
+            if (path.Length < 4 || path[1].DistanceTo(Ways.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
+                path[^2].DistanceTo(Ways.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
                 throw new InvalidOperationException($"Disconnected destination {name}");
             for (int i = 2; i < path.Length-1; i++)
-                if (!Roads.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
+                if (!Ways.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
                     throw new InvalidOperationException($"Off-road graph link for {name}");
             // The original supply shops and airport have their own interaction checks.
             if (point == Airport || Shops.Any(s => s.Door == point)) continue;
