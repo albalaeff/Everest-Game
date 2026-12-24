@@ -477,7 +477,8 @@ public sealed partial class Monkey
         if (Mother is not { } mother) yield break;
         if (!Carried)
         {
-            foreach (var _ in Go(mother.At, 1.2f + 2.2f * Fear, .34f, () => mother.At)) yield return true;
+            foreach (var _ in Go(Lap(), 1.2f + 2.2f * Fear, .2f, Lap)) yield return true;
+            if (mother.Way.Going is Going.Still && Fear < .4f) foreach (var _ in Turn(mother.At)) yield return true;
             if (Far(mother.At) > .7f || mother.Way.Going is not (Going.Still or Going.Walking)) yield break;
             _firm = true;
             Hold(true);
@@ -485,6 +486,17 @@ public sealed partial class Monkey
         _firm = false;
         for (float end = _troop.Time + Roll(8, 40); _troop.Time < end || mother.Way.Going is not Going.Still || mother.Fear > .3f;) yield return true;
         // Lets go only when a better thing to do has been found (Leave).
+
+        // In front of her while she is still: from there it climbs to her breast without going through her.
+        Vector3 Lap() => mother.Way.Going is Going.Still && Beside(mother, .30f, 0) is { } at ? at : mother.At;
+    }
+
+    // A place on her level by one who keeps still, so far ahead of her and to the side.
+    private Vector3? Beside(Monkey who, float ahead, float side)
+    {
+        var way = who.Body.Ahead.Flat(Vector3.UnitY) is var f && f.LengthSquared() > .01f ? Vector3.Normalize(f) : Vector3.UnitZ;
+        var at = who.At + way * ahead + Vector3.Cross(way, Vector3.UnitY) * side;
+        return _troop.Floor(at) is { } on && MathF.Abs(on.Y - who.At.Y) < .10f ? on : null;
     }
 
     private bool _rides;
@@ -508,7 +520,15 @@ public sealed partial class Monkey
     internal void Unhold()
     {
         if (Mother is not { } mother) return;
-        var side = Vector3.Cross(mother.Body.Ahead, Vector3.UnitY) * (Chance(.5f) ? .34f : -.34f);
+        float hand = Chance(.5f) ? 1 : -1;
+        bool sits = Body.Ahead.Y > .6f;
+        if (mother.Way.Going is Going.Still && Fear < .5f
+            && ((sits ? Beside(mother, .32f, .10f * hand) : Beside(mother, .06f, .30f * hand)) ?? Beside(mother, .06f, -.30f * hand)) is { } spot)
+        {
+            Way.Lower(spot);
+            return;
+        }
+        var side = Vector3.Cross(mother.Body.Ahead, Vector3.UnitY) * .34f * hand;
         Way.Drop(mother.At + side + mother.Body.Ahead * .1f);
     }
 

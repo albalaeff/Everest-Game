@@ -101,6 +101,12 @@ public partial class Temple
                 }
                 GD.Print($"TEMPLE film {a[1]} {Time.GetTicksMsec()} ms");
                 break;
+            // Who is within so many metres of the camera, and what they are at.
+            case "who":
+                foreach (var m in _troop!.Monkeys.OrderBy(m => Distance(m)).TakeWhile(m => Distance(m) < n[0]))
+                    GD.Print(FormattableString.Invariant($"TEMPLE who {_troop.Monkeys.IndexOf(m)} {m.Role} {m.Aim} {m.Body.Act} {m.Way.Going} at {m.At:F2} root {m.Body.Root.Y:F2} ahead {m.Body.Ahead:F1} up {m.Body.Up:F1} pelvis {m.Body.Rig.At[0].Y - m.Body.Root.Y:F2} back {System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitY, m.Body.Rig.Turn[0]).Y:F2} with {(m.Bond?.Other(m) is { } o ? _troop.Monkeys.IndexOf(o) : -1)} mother {(m.Mother is { } mum ? _troop.Monkeys.IndexOf(mum) : -1)}"));
+                float Distance(Core.Swayambhu.Monkeys.Monkey m) => _camera.GlobalPosition.DistanceTo(new(m.At.X, m.At.Y, m.At.Z));
+                break;
             case "hud": _hud.Visible = n[0] > 0; break;
             case "shot":
                 await Drawn();

@@ -141,7 +141,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
             case Going.Still: Still(dt); break;
             case Going.Walking: Walk(dt); break;
             case Going.Gathering: Gather(dt); break;
-            case Going.Flying: Fly(dt); break;
+            case Going.Flying: if (_lowered > 0) Sink(dt); else Fly(dt); break;
             case Going.Climbing: Climb(dt); break;
             case Going.Sliding: Slide(dt); break;
             case Going.Hanging: Hang(dt); break;
@@ -579,6 +579,41 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         // It rights itself on the way down and on its feet.
         (_turnFrom, _turnBack, _turnTime, _drag) = (body.Heading, 1, .5f, Vector3.Zero);
         Throw(Patch >= 0 ? on : beside);
+    }
+
+    // Of its size: how high its middle is over its own floor, on its mother and on its feet.
+    private const float Held = .13f, Standing = .31f;
+    private const float Lowering = .55f;
+    private float _lowered;
+    private Vector3 _middle;
+
+    /// <summary>Let down from one who keeps still: it turns upright about its own middle and puts its feet to the ground.</summary>
+    public void Lower(Vector3 spot)
+    {
+        Patch = ground.Find(spot, out _land, .6f, .5f);
+        if (Patch < 0) _land = spot;
+        // Upright by the shortest turn, so that one at the breast comes down facing her. From wholly upside down it rolls.
+        var lies = body.Heading;
+        _yaw = lies.Y * lies.Y + lies.W * lies.W > .02f ? 2 * Atan2(lies.Y, lies.W) : Yaw(body.Ahead.Flat(Vector3.UnitY));
+        (_route, _next, _speed, _drag, _slope, _up) = ([], 0, 0, Vector3.Zero, Vector3.UnitY, Vector3.UnitY);
+        (_turnFrom, _turnBack, _turnTime) = (lies, 1, Lowering * .8f);
+        _middle = At + body.Up * Held * body.Size;
+        (_lowered, Going) = (1, Going.Flying);
+        body.Feet.Release();
+    }
+
+    private void Sink(float dt)
+    {
+        _lowered = Max(0, _lowered - dt / Lowering);
+        float k = Ease(0, 1, 1 - _lowered);
+        Upright(dt, 0, 0);
+        float high = (Held + (Standing - Held) * k) * body.Size;
+        var middle = Vector3.Lerp(_middle, _land + Vector3.UnitY * Standing * body.Size, k);
+        body.Root = middle - body.Up * high;
+        (body.Velocity, body.Turning) = (Vector3.Zero, 0);
+        if (_lowered < .5f && body.Act is not Act.Stand) body.Do(Act.Stand, .12f);
+        if (_lowered > 0) return;
+        (body.Root, _high, Going) = (_land, _land.Y, Going.Still);
     }
 
     /// <summary>Held where a playmate has it.</summary>

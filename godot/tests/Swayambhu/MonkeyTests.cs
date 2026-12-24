@@ -143,6 +143,37 @@ public class MonkeyTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_little_one_is_let_down_without_a_leap_and_lands_on_its_feet()
+    {
+        var troop = new Yard().Settle(new Tuning { Count = 40 });
+        Vector3 Loins(Monkey m) => m.Body.Rig.At[(int)Joint.Pelvis];
+        var from = new Dictionary<Monkey, float>();
+        int down = 0, held = 0;
+        float rise = 0, spin = 0;
+        for (int i = 0; i < 240 * 30; i++)
+        {
+            var was = troop.Monkeys.Where(m => m.Role is Role.Infant).ToDictionary(m => m, m => (m.Carried, Loins(m).Y, m.Body.Heading));
+            troop.Step(1 / 30f);
+            foreach (var (m, (carried, high, heading)) in was)
+            {
+                if (m.Carried) { held++; from.Remove(m); continue; }
+                if (carried && m.Mother!.Way.Going is Going.Still && m.Fear < .4f) from[m] = high;
+                if (!from.TryGetValue(m, out float began)) continue;
+                rise = MathF.Max(rise, Loins(m).Y - MathF.Max(began, m.At.Y + .33f * m.Body.Size));
+                spin = MathF.Max(spin, 2 * MathF.Acos(Math.Min(1, MathF.Abs(Quaternion.Dot(heading, m.Body.Heading)))));
+                if (m.Way.Going is Going.Flying) continue;
+                Assert.True(m.Body.Up.Y > .8f, $"{m.Id} comes down on its back at {troop.Time:F1} s");
+                down++;
+                from.Remove(m);
+            }
+        }
+        output.WriteLine($"{down} let down, {held / 30} s held; rose {rise * 1000:F0} mm, turned {spin:F2} a step");
+        Assert.True(down > 5 && held > 300);
+        Assert.True(rise < .06f, $"it rose {rise:F2} m");
+        Assert.True(spin < .6f, $"it turned {spin:F2} in one step");
+    }
+
+    [Fact]
     public void At_night_they_sleep_high_up_and_in_the_morning_they_come_down()
     {
         var troop = new Yard().Settle(new Tuning { Count = 24 });
