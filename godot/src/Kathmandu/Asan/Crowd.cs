@@ -272,14 +272,18 @@ internal sealed partial class Crowd
             var corners = Corners(world, stands);
             _riding = Task.Run(() =>
             {
-                _stops.AddRange(corners.AsParallel().AsOrdered().Where(c => Draws(_ways, c, stands)));
-                return Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g), .. _stops.Select(s => s.Bay)], true, stands).Result;
+                _found = [.. corners.AsParallel().AsOrdered().Where(c => Draws(_ways, c, stands))];
+                return Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g), .. _found.Select(s => s.Bay)], true, stands).Result;
             });
             Scatter();
         }
         if (_walking!.IsCompletedSuccessfully && _riding!.IsCompletedSuccessfully)
         {
-            if (!Open) Stock();
+            if (!Open)
+            {
+                _stops.AddRange(_found);
+                Stock();
+            }
             Open = true;
             Hash();
             Roll(dt, car, carSpeed, driving);

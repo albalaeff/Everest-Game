@@ -83,5 +83,5 @@ internal sealed partial class Crowd
     }
 
     /// <summary>For the checks: every place a cart calls at, in metres from the middle of the square.</summary>
-    internal IEnumerable<(Vector3 Full, Vector3 Bay, Vector3 Axis, float Yaw, bool Fruit)> Bays => _stops.Select(s => (s.Full - Ason, s.Bay - Ason, s.Axis, s.Yaw, s.Fruit));
+    internal IEnumerable<(Vector3 Full, Vector3 Bay, Vector3 Axis, float Yaw, bool Fruit)> Bays => _found.Select(s => (s.Full - Ason, s.Bay - Ason, s.Axis, s.Yaw, s.Fruit));
 }
