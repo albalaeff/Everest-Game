@@ -38,7 +38,7 @@ internal sealed partial class Valley
                 _plots.Add(centre);
                 var plan = CityArchitecture.Plan(area,(int)centre.X,(int)centre.Z,width);
                 _m.Sill = Grade.Height(point);
-                _m.Box(centre + Y(_m.Sill-1),new(width,2,8),new("968479"),yaw,Finish.Stone,0,true);
+                _m.Box(centre + Y(_m.Sill-1),new(width-.2f,2,7.8f),new("968479"),yaw,Finish.Stone,0,true);
                 var kit = Lay(new(_parts,_m,plan,point+Y(_m.Sill),width,8,yaw,true));
                 kit.Signs = ShopsUnder(kit, area, 0, -1, new(plan.Detail));
                 _built.Add(plan);
@@ -120,7 +120,7 @@ internal sealed partial class Valley
         foreach (float x in new[] { 20.05f, 22.62f })
         {
             Part(x, 1.15f, 5.6f, .25f, 2.3f, .35f, Wood, solid:true);
-            Part(x, .18f, 5.6f, .33f, .36f, .43f, new("888077"), Finish.Stone);
+            Part(x, .17f, 5.6f, .33f, .38f, .43f, new("888077"), Finish.Stone);
             Part(x, 2.14f, 5.6f, .41f, .19f, .46f, Wood);
         }
         for (int i = 0; i < 7; i++)
@@ -197,7 +197,7 @@ internal sealed partial class Valley
             B(side*(width/2-.25f),1.49f,.04f,.25f,2.98f,.25f,Wood);
             B(side*1.04f,1.38f,-.22f,.19f,2.76f,.86f,Wood,solid:true);
         }
-        B(0,2.74f,-.5f,width,.52f,1.23f,Wood);
+        B(0,2.72f,-.5f,width-.04f,.52f,1.23f,Wood);
         _m.Board(At(0,2.78f,.21f),yaw,new(width-.42f,.52f,.18f),Wood,slot);
         var teal = new Color("14655e");
         B(0,1.24f,-1.11f,1.89f,2.48f,.1f,tailor ? teal : Wood);

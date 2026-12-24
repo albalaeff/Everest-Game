@@ -157,9 +157,10 @@ internal sealed partial class Valley
             for (int i = 0; i < n; i++)
             {
                 var shade = i % 2 == 0 ? accent : White;
-                var x = -w / 2 + w * (i + .5f) / n;
-                _m.Beam(at(x, 2.54f, .05f), at(x, 2.54f - drop, 1.16f), w / n, shade, 2, .055f);
-                Trim(x, 2.46f - drop, 1.145f, w / n, .17f, .065f, shade);
+                // Its ends hang clear of the house's own.
+                float strip = (w - .08f) / n, x = strip * (i + .5f - n / 2f);
+                _m.Beam(at(x, 2.54f, .05f), at(x, 2.54f - drop, 1.16f), strip, shade, 2, .055f);
+                Trim(x, 2.46f - drop, 1.145f, strip, .17f, .065f, shade);
             }
             // Sample the original display colours in the same order even in a real room.
             if (store)

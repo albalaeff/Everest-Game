@@ -47,7 +47,7 @@ internal sealed partial class Valley
         }
         _m.Box(new(661.4f, 5, 150), new(10, .55f, 85), White);
         _m.Box(new(666, 4.1f, 150), new(.55f, 2.4f, 4.1f), Blue);
-        _m.Box(new(666, 6.6f, 150), new(.6f, 2.6f, 25), Red, kind: Finish.Brick);
+        _m.Box(new(666, 6.62f, 150), new(.6f, 2.56f, 25), Red, kind: Finish.Brick);
         _m.Sign(new(665.6f, 6.65f, 150), -east, "TRIBHUVAN INTERNATIONAL AIRPORT", .87f, White, 112);
         foreach (int sign in new[] { -1, 1 })
         {

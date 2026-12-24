@@ -57,6 +57,23 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 - **Lanes** (`Valley.Lanes.cs`) are painted into a mask of paved ground that the street shader reads: brick in the old towns, flags and cement elsewhere.
 - **Motorbikes** at the walls are the traffic's own models (`ParkedTransport.Along`).
 
+## No two faces in one plane
+
+Two walls painted differently that lie in the same plane fight for the same pixels: stripes run over them and flicker as you walk. Layers that nearly touch do the same from farther away. Our renderer keeps depth in 24 bits, so with the camera's near plane at 4.5 cm it can't tell apart what is closer together than about 1 mm at 30 m, 13 mm at 100 m and 4 cm at 170 m, where the last of a front's parts are drawn. So the kit follows four rules:
+
+- **The front and back walls own a house's corners.** Side walls stand between them (`Skinned`).
+- **What is fixed on a wall stops short of its end** (`Tuck`, 5 cm): slabs, bands, posts, ledges.
+- **A storey's walls start where the ones below end** (`Foot`, `Deck`), inside the slab.
+- **A layer that lies on another stands 4 cm or more in front of it.** Two parts of the same paint may share a plane.
+
+[Seams.cs](../godot/src/Kathmandu/Houses/Seams.cs) looks for what breaks the first three. It compares every flat face of the houses, streets and landmarks near the roads, leaves out what another part hides, and names the lines of code that placed each pair. More than 1.5 m² of one kind over the whole city is a failure, and CI runs it on every pull request. It takes about a minute and draws nothing:
+
+```sh
+EVEREST_KTM_SEAMS=5 godot --headless --path godot res://scenes/kathmandu.tscn
+```
+
+`EVEREST_KTM_SEAMS` is how many metres either side of the roads to search, or `all`. `EVEREST_KTM_GAP` is how far apart two faces still count as one, 0.003 m unless you say otherwise. With 0.03 it also lists layers that are too thin for the distance, among many that are only seen from close by.
+
 ## Looking at it
 
 `City.BazaarCheck.cs` takes the pictures, on a hosted machine. Places are metres from Asan's centre, x east and z south. It can also ride along with a vehicle, take the 4×4 down a street or let it rain: see [the fleet's notes](kathmandu-fleet.md#6-checks).
@@ -66,6 +83,8 @@ EVEREST_KTM_BAZAAR=/tmp/city EVEREST_KTM_HOUR=11 EVEREST_KTM_WARM=6 \
 EVEREST_KTM_SHOTS="maitidevi:622,1.65,18:90,8:70 above:-28,75,182:0,-28:70" \
 godot --path godot --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high --windowed
 ```
+
+Add `EVEREST_KTM_DRIFT="4,0.01"` to hold the city still and walk the camera on, here four pictures 1 cm apart. Pixels that change by much between them, other than along edges, are flicker. The first picture or two at a new place can lack the sun on the hosted machine's software renderer.
 
 Look at a change from the street, from the alley behind and from 50 m up, in at least one district of each kind, beside a photograph of the real place and beside the market. What gives a generated city away is a row where the same ledge height, the same bay and the same roof come back, a blank side wall on open ground, and a gap that shows grass.
 

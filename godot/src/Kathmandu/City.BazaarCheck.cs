@@ -110,6 +110,7 @@ public partial class City
             for (int i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             image.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+            await Drift(view, System.IO.Path.Combine(folder, part[0]));
             GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
         }
         if (OS.GetEnvironment("EVEREST_KTM_SHOTS") == "")
@@ -183,5 +184,27 @@ public partial class City
             if (kind == "Seat") _camera.MakeCurrent();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
+    }
+
+    // EVEREST_KTM_DRIFT "frames,metres[,near]": then walk the camera on by so many metres a frame with the city held still.
+    // Surfaces that fight for the same depth show as pixels that change back and forth.
+    private async Task Drift(Camera3D view, string name)
+    {
+        var walk = OS.GetEnvironment("EVEREST_KTM_DRIFT").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (walk.Length < 2) return;
+        float Number(int i) => float.Parse(walk[i], CultureInfo.InvariantCulture);
+        float near = view.Near;
+        if (walk.Length > 2) view.Near = Number(2);
+        GetTree().Paused = true;
+        var ahead = (-view.Basis.Z with { Y = 0 }).Normalized();
+        for (int i = 0; i < (int)Number(0); i++)
+        {
+            view.Position += ahead * Number(1);
+            for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            image.SavePng($"{name}-{i}.png");
+        }
+        view.Near = near;
+        GetTree().Paused = false;
     }
 }
