@@ -29,9 +29,24 @@ FLEET = dict(
     Hero="hero",
     Moto="bikes:moto",
     Scooter="bikes:scooter",
+    Roadster="pedals:roadster",
+    Trishaw="pedals:trishaw",
+    Thela="kerb:thela",
+    Works="kerb:works",
+    Podium="kerb:podium",
 )
 # How many triangles the model keeps beyond the reach of its details.
-MIDDLE = dict(Bus=9000, Freight=9000, Hero=9000, Moto=3500, Scooter=3500)
+MIDDLE = dict(
+    Bus=9000,
+    Freight=9000,
+    Hero=9000,
+    Moto=3500,
+    Scooter=3500,
+    Roadster=3500,
+    Trishaw=3500,
+    Thela=3500,
+    Works=5000,
+)
 
 
 def one(job):

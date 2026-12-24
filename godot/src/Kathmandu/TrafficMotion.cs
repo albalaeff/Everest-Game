@@ -41,7 +41,7 @@ internal sealed class TrafficMotion(FleetCar car)
             _wheel.Step(-delta.Dot(tangent.Z), delta.Dot(tangent.X), travel, turn, dt);
             if (!visible) return;
             var roll = new Basis(Vector3.Left, _wheel.Spin) * _facing;
-            _mesh.Transform = kind.Bike && Front ? kind.Turned(_wheel.Steer) * new Transform3D(roll, centre)
+            _mesh.Transform = kind.Parts.ContainsKey("Fork") && Front ? kind.Turned(_wheel.Steer) * new Transform3D(roll, centre)
                 : new(new Basis(Vector3.Up, _wheel.Steer) * roll, centre);
         }
     }
@@ -64,7 +64,7 @@ internal sealed class TrafficMotion(FleetCar car)
         _ride.Step(speed, turn, dt);
         var tangent = previous.Basis.Slerp(pose.Basis, .5f);
         foreach (var hub in _hubs) hub.Step(previous, pose, tangent, speed * dt, turn, dt, visible, grade, car.Kind);
-        // A tempo has one wheel in front, the rest two.
+        // A tempo and a rickshaw have one wheel in front, the rest two.
         float steer = _hubs[1].Front ? (_hubs[0].Steer + _hubs[1].Steer) * .5f : _hubs[0].Steer;
         _ride.Indicate(steer, dt);
         if (!visible) return;

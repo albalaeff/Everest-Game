@@ -198,7 +198,7 @@ void fragment() {
         // Thin broken paint stays flush with the support even on the crown.
         float edge = band(margin-.29,.046,aa)*smoothstep(8.,10.,end);
         float line = band(lateral,.056,aa)*band(mod(UV.y+4.,8.)-4.,1.85,aa)*inner;
-        float zebra = band(UV.y-10.,1.28,aa)*band(mod(UV.x+UV2.x-.575,.85)-.425,.22,aa)*
+        float zebra = band(end-10.,1.28,aa)*band(mod(UV.x+UV2.x-.575,.85)-.425,.22,aa)*
             smoothstep(.6,.7,margin)*step(90.,UV2.y);
         float paint = smoothstep(.19,.62,.47*drift.g+.25*fleck.r+.28*grit) *
             (1.-smoothstep(.05,.24,aa)) * (.62+.29*macro.b);

@@ -91,10 +91,10 @@ jobs:
 
       - name: Walk, drive and park on Kathmandu grades
         if: github.event_name == 'pull_request'
-        timeout-minutes: 4
+        timeout-minutes: 5
         run: |
           set -eo pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 200s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
+          XDG_DATA_HOME="$(mktemp -d)" timeout 280s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
           grep -Fx 'KTM GRADE COMPLETE failures=0' "$RUNNER_TEMP/grades.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/grades.log"; then exit 1; fi
 
@@ -116,6 +116,15 @@ jobs:
           set -eo pipefail
           XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_SEAMS=5 timeout 220s godot --headless --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/seams.log" | tail -n 40
           grep -Eq '^KTM SEAMS COMPLETE .* failures=0$' "$RUNNER_TEMP/seams.log"
+
+      # Every vehicle against every other, the houses, people and animals (docs/kathmandu-traffic.md).
+      - name: Watch Kathmandu's traffic through the morning rush
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=9 EVEREST_KTM_TRAFFIC=45,15 timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/traffic.log" | grep '^KTM TRAFFIC'
+          grep -Fxq 'KTM TRAFFIC PASS' "$RUNNER_TEMP/traffic.log"
 
       - name: Check that invalid options stop before loading the Icefall
         if: github.event_name == 'pull_request'

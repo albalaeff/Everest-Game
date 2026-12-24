@@ -111,6 +111,8 @@ internal sealed partial class StreetLife
                 active = distance < (p.Body.Visible ? 36 * 36 : 31 * 31)
                     && p.Body.ToLocal(viewer).Z < 1.6f
                     && (p.Room == null || !p.Room.Call("closed").AsBool());
+                // Hawkers pack up when it gets dark. Nobody sees one go.
+                if (p.Hawks) active = distance < (p.Body.Visible ? 60 * 60 : 54 * 54) && (p.Body.Visible || !_day.Bandh && _day.Minute is > 380 and < 1190);
             }
             // Change density on admission only. A visible person must never vanish at noon.
             if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
@@ -218,6 +220,7 @@ internal sealed partial class StreetLife
 
     private void Act(Walker p, float dt, bool watch)
     {
+        if (p.Over is { } over && over.Step(this, p, dt)) return;
         if (watch || p.Chat > 0)
         {
             Stand(p, dt, watch ? Vector3.Zero : p.Look - p.Body.Position);
@@ -307,6 +310,11 @@ internal sealed partial class StreetLife
             return;
         }
         if (step <= .00001f) return;
+        Stride(p, step, backing: false, covered);
+    }
+
+    private void Stride(Walker p, float step, bool backing, bool covered)
+    {
         p.Wait = 0;
         // Release the additive standing pose before the next stride owns those bones.
         if (p.Standing) p.Expression!.Release();
@@ -315,9 +323,9 @@ internal sealed partial class StreetLife
         int previous = (int)(2 * p.Stride / cycleLength);
         p.Stride += step;
         double phase = p.Stride / cycleLength % 1;
-        p.Motion!.Seek(p.Cycle * phase, true);
+        p.Motion!.Seek(p.Cycle * (backing ? 1 - phase : phase), true);
         if ((int)(2 * p.Stride / cycleLength) != previous)
-            Contacts.Foot(body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
+            Contacts.Foot(p.Body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
     private void Arrive(Walker p, float dt)

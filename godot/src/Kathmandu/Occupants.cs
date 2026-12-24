@@ -79,8 +79,19 @@ internal sealed class Occupants
         static bool Grown(Look l) => (l.Role & Role.Pupil) == 0 && l.Load == Prop.Always;
         static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k';
         static bool Man(Look l) => Driver(l) && !l.Rig.Woman;
+        // The straps of a daypack don't sit on somebody bent forward, and the hood of a rickshaw has no room for one.
+        static bool Light(Look l) => Grown(l) && l.Cut != 't';
         // No room for a topi under the roof of the smallest cars, nor for a pack between a back and a seat.
         bool Fits(Look l) => l.Cut != 't' && (kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v'));
+        if (kind.Pedalled)
+        {
+            yield return Dress(Pick(l => kind.Bike ? Driver(l) : Man(l), aboard), Clip.Cycle, Seat(kind.Places["SeatR"], Clip.Cycle), 0);
+            // A fare or two under the hood, or on the way to the next.
+            if (kind.Bike || !Chance(.6f)) yield break;
+            yield return Take(Light, Clip.Sit, Seat(kind.Places["SeatBL"], Clip.Sit));
+            if (Chance(.55f)) yield return Take(Light, Clip.Sit, Seat(kind.Places["SeatBR"], Clip.Sit));
+            yield break;
+        }
         if (kind.Bike)
         {
             bool scooter = kind.Name == "Scooter";
@@ -88,7 +99,7 @@ internal sealed class Occupants
             yield return Take(l => (l.Role & Role.Rider) != 0 && (!l.Rig.Woman || scooter), clip, Seat(kind.Places["SeatR"], clip), Crowd.Bit(Prop.Helmet));
             if (!Chance(.36f)) yield break;
             // Whoever wears a sari sits sideways.
-            var look = Pick(Grown, aboard);
+            var look = Pick(Light, aboard);
             bool aside = _looks[look].Cut is 's' or 'e' || _looks[look].Cut == 'k' && _looks[look].Rig.Woman && Chance(.5f);
             var way = aside ? Clip.Aside : Clip.Astride;
             uint helmet = !aside && (_looks[look].Role & Role.Rider) != 0 && Chance(.6f) ? Crowd.Bit(Prop.Helmet) : 0;
@@ -166,7 +177,7 @@ internal sealed class Occupants
 
     // On a seat facing ahead, or turned to the left by an angle. Riders' hips are behind the middle of their pose.
     private static Transform3D Seat(Vector3 at, Clip clip, float turn = 0) =>
-        new(new Basis(Vector3.Up, Mathf.Pi + turn).Scaled(Vector3.One * Size(clip)), at - new Vector3(0, Acting.Cushion(clip) * Size(clip), clip is Clip.Ride or Clip.Scoot ? .2f : 0));
+        new(new Basis(Vector3.Up, Mathf.Pi + turn).Scaled(Vector3.One * Size(clip)), at - new Vector3(0, Acting.Cushion(clip) * Size(clip), clip is Clip.Ride or Clip.Scoot or Clip.Cycle ? .2f : 0));
 
     // The figures are a head taller than most people in the valley, and cars show it.
     private static float Size(Clip clip) => clip is Clip.Drive or Clip.Lounge ? .95f : clip is Clip.Haul or Clip.Sit ? .97f : 1;
@@ -193,7 +204,7 @@ internal sealed class Occupants
         Seen = 0;
         foreach (var (car, people) in _parties)
         {
-            bool bike = car.Kind.Bike;
+            bool bike = car.Kind.Open;
             // Behind the panes there is nobody to make out once the car itself is a simple one.
             if (!car.Body.Visible || car.Level > 0 && !bike) continue;
             var seen = view * (car.Body.Position + Vector3.Up);
@@ -213,9 +224,16 @@ internal sealed class Occupants
                 (row[o + 4], row[o + 5], row[o + 6], row[o + 7]) = (b.X.Y, b.Y.Y, b.Z.Y, at.Origin.Y);
                 (row[o + 8], row[o + 9], row[o + 10], row[o + 11]) = (b.X.Z, b.Y.Z, b.Z.Z, at.Origin.Z);
                 (row[o + 12], row[o + 13], row[o + 14], row[o + 15]) = (s.Dye.R, s.Dye.G, s.Dye.B, s.Props);
-                var (from, count) = _looks[s.Look].Rows[s.Clip];
-                float frame = (_time * (.9f + .2f * (s.Seed % 1)) + s.Phase) * Acting.Rate % count;
-                (row[o + 16], row[o + 17], row[o + 18], row[o + 19]) = (from + (int)frame, from + (int)frame + 1, frame % 1, s.Seed);
+                var rows = _looks[s.Look].Rows;
+                if (car.Legs != null && s.Clip is Clip.Ride or Clip.Scoot or Clip.Cycle)
+                    (row[o + 16], row[o + 17], row[o + 18]) = car.Legs!.Shown(rows);
+                else
+                {
+                    var (from, count) = rows[s.Clip];
+                    float frame = (_time * (.9f + .2f * (s.Seed % 1)) + s.Phase) * Acting.Rate % count;
+                    (row[o + 16], row[o + 17], row[o + 18]) = (from + (int)frame, from + (int)frame + 1, frame % 1);
+                }
+                row[o + 19] = s.Seed;
                 if (bike && d < 45) Array.Copy(row, o, _rows[s.Look][Cast], _filled[s.Look][Cast]++ * Stride, Stride);
                 Seen++;
             }
