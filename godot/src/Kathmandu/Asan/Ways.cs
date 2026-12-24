@@ -161,6 +161,9 @@ internal sealed class Ways
         return field;
     }
 
+    /// <summary>How far away a field's place is from a point, in metres of open lane.</summary>
+    internal float Far(ushort[] field, Vector3 p) => Name(p) is >= 0 and var k ? field[k] * Cell / 16 : 9999;
+
     /// <summary>A point a few cells further down a field, no further than one can walk straight to.</summary>
     internal Vector3 Down(ushort[] field, Vector3 p, int cells)
     {

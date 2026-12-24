@@ -19,6 +19,7 @@ internal sealed partial class Crowd
 
     private readonly Dictionary<Soul, Trace> _traces = [];
     private readonly Dictionary<string, float> _tally = [];
+    private readonly Dictionary<Haul, Vector3?> _borne = [];
 
     private readonly Dictionary<(int, int), float> _holds = [];
 
@@ -35,7 +36,7 @@ internal sealed partial class Crowd
         foreach (var s in _souls)
         {
             if (!_traces.TryGetValue(s, out var t)) _traces[s] = t = new Trace();
-            bool walks = !s.Away && !s.There && !s.Keeper && s.Ride is null;
+            bool walks = !s.Away && !s.There && !s.Keeper && s.Ride is null && s.Haul is null;
             float high = _ways.Floor(s.At, s.At.Y);
             if (walks && t.Seen)
             {
@@ -62,6 +63,7 @@ internal sealed partial class Crowd
             Tally("hovering over 3 cm", Abs(gap) > .03f, dt);
             _tally["highest"] = Max(_tally.GetValueOrDefault("highest"), Abs(gap));
         }
+        Bearing(dt);
         var afoot = _souls.Where(s => !s.Away && s.Ride is null).ToArray();
         for (int i = 0; i < afoot.Length; i++)
             for (int j = 0; j < i; j++)
@@ -80,10 +82,23 @@ internal sealed partial class Crowd
             Tally("jammed", r.Wait > 5, dt);
             foreach (var s in afoot)
             {
-                var d = (s.At - r.At) with { Y = 0 };
-                if (Abs(d.Dot(r.Way)) >= r.Long || Abs(d.Dot(new(-r.Way.Z, 0, r.Way.X))) >= r.Wide + .05f) continue;
+                var d = (s.At - r.Middle) with { Y = 0 };
+                if (s == r.Rider || Abs(d.Dot(r.Way)) >= r.Long || Abs(d.Dot(new(-r.Way.Z, 0, r.Way.X))) >= r.Wide + .05f) continue;
                 Tally(s.Keeper ? "run over, seller" : s.There ? "run over, at a stall" : s.Stuck > .5f ? "run over, stuck" : "run over, walking", true, dt);
             }
+        }
+    }
+
+    // A crate comes off the deck, over in his arms and down without a jump, from place to place.
+    private void Bearing(float dt)
+    {
+        foreach (var h in _hauls)
+        {
+            Vector3? now = h.Hands is null || h.Cart.Hidden ? null : InArms(h).Origin, last = _borne.GetValueOrDefault(h);
+            Tally("borne", now is not null, dt);
+            // What he had in his arms at the first look didn't jump there.
+            if (_borne.ContainsKey(h) && (now ?? last) is not null) Tally("crate flung", (now ?? h.Place.Origin).DistanceTo(last ?? h.Place.Origin) > .03f + 2 * dt);
+            _borne[h] = now;
         }
     }
 
@@ -100,7 +115,7 @@ internal sealed partial class Crowd
             int k = Enumerable.Range(0, _spots.Count).Where(i => !_spots[i].Keeper && _spots[i].Does == does).Skip(nth).FirstOrDefault(-1);
             if (k < 0) return null;
             foreach (var o in _souls) if (!o.Keeper && o.Goal == k) (o.Goal, o.There, o.Set, o.Away, o.Gone) = (-1, false, false, true, 1e9f);
-            s = _souls.Where(o => !o.Keeper && o.Ride is null && !o.Set && o.Clip is Clip.Stand or Clip.Walk or Clip.WalkBag && !o.Keeper && o.Ride is null
+            s = _souls.Where(o => !o.Keeper && o.Ride is null && o.Haul is null && !o.Set && o.Clip is Clip.Stand or Clip.Walk or Clip.WalkBag && !o.Keeper && o.Ride is null
                 && (clip == Clip.Photo ? (o.Look.Role & Role.Visitor) != 0 : (o.Look.Role & (Role.Visitor | Role.Pupil | Role.Porter)) == 0)).Skip(nth * 7).First();
             if (s.Goal >= 0 && s.Goal < _gates) _taken[s.Goal] = false;
             _taken[k] = true;
@@ -115,7 +130,7 @@ internal sealed partial class Crowd
     }
 
     /// <summary>Where the nth woman on her way somewhere is now.</summary>
-    internal (Vector3 At, float Yaw)? Passer(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Look.Rig.Woman).Skip(nth)
+    internal (Vector3 At, float Yaw)? Passer(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Haul is null && s.Look.Rig.Woman).Skip(nth)
         .Select(s => ((Vector3, float)?)(s.At, s.Yaw)).FirstOrDefault();
 
     internal string Measure()

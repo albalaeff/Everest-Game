@@ -21,6 +21,7 @@ internal sealed partial class Crowd
     private readonly AudioStreamPlayer3D _ring = Source("AsanBicycle", "cycleBell", -14, 5, 32);
     private readonly AudioStreamPlayer3D _take = Source("AsanWings", "wings", -10, 4, 24);
     private readonly AudioStreamPlayer3D _pan = Source("AsanPan", "frying", -80, 1.8f, 13);
+    private readonly AudioStreamPlayer3D _crate = Source("AsanCrate", "indoor2", -5, 2.6f, 20), _axle = Source("AsanAxle", null, -14, 2.2f, 16);
     private readonly float[] _quiet = new float[Calls.Length];
     private float _nextCall = 3, _nextBell, _nextTake = 4, _muffle, _oil;
     private Soul? _caller;
@@ -30,7 +31,7 @@ internal sealed partial class Crowd
         Name = name, Stream = clip is null ? null : CityRecordings.Load(clip), VolumeDb = level, MaxDb = level + 2, UnitSize = size, MaxDistance = reach
     };
 
-    private AudioStreamPlayer3D[] Sources() => [.. _voices, _shrine, _ring, _take, _pan];
+    private AudioStreamPlayer3D[] Sources() => [.. _voices, _shrine, _ring, _take, _pan, _crate, _axle];
 
     /// <summary>Decibels lost to the walls of a shop or the windows of the car.</summary>
     internal void Hear(bool inside, bool cabin) => _muffle = inside ? -13 : cabin ? -8 : 0;
@@ -59,6 +60,15 @@ internal sealed partial class Crowd
     private void Ring(Ride r)
     {
         if (!_ring.Playing && r.At.DistanceSquaredTo(_player) < 26 * 26) Sound(_ring, r.At + Vector3.Up, -14, .96f + _random.NextSingle() * .1f);
+    }
+
+    // A crate set down, the props on the flags, or planks jolting over a joint in them.
+    private void Knock(Haul h, float pitch, bool rolling = false)
+    {
+        if (h.Man.At.DistanceSquaredTo(_player) > 22 * 22) return;
+        _axle.Stream ??= Handcart.Rattle();
+        if (rolling) Sound(_axle, h.Cart.At + Vector3.Up * .5f, -17 - _random.NextSingle() * 5, pitch);
+        else Sound(_crate, h.Man.At + Vector3.Up * .4f, -5, pitch * (.66f + _random.NextSingle() * .08f));
     }
 
     private void Listen(float dt)

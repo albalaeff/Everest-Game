@@ -77,6 +77,7 @@ public partial class City : Node3D
         _life = new StreetLife(this, _valley, fleet);
         var looks = Asan.Looks.Make(_life.Cast, this, (Texture2D)_valley.Asan.Surface.GetShaderParameter("grain"));
         _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, looks, fleet);
+        _life.Bazaar = _crowd;
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this);
         BuildLuggage();
