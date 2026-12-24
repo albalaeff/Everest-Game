@@ -96,7 +96,8 @@ internal sealed partial class Crowd
         {
             Vector3? now = h.Hands is null || h.Cart.Hidden ? null : InArms(h).Origin, last = _borne.GetValueOrDefault(h);
             Tally("borne", now is not null, dt);
-            if ((now ?? last) is not null) Tally("crate flung", (now ?? h.Place.Origin).DistanceTo(last ?? h.Place.Origin) > .03f + 2 * dt);
+            // What he had in his arms at the first look didn't jump there.
+            if (_borne.ContainsKey(h) && (now ?? last) is not null) Tally("crate flung", (now ?? h.Place.Origin).DistanceTo(last ?? h.Place.Origin) > .03f + 2 * dt);
             _borne[h] = now;
         }
     }
