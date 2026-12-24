@@ -40,6 +40,7 @@ public partial class City : Node3D
     private Valley _valley = null!;
     private StreetLife _life = null!;
     private Asan.Crowd _crowd = null!;
+    private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
     private bool _changing;
     private bool _driverView = true;
@@ -74,7 +75,9 @@ public partial class City : Node3D
         AddChild(Vehicle);
         fleet.Equip(Vehicle, _valley.Grade);
         _life = new StreetLife(this, _valley, fleet);
-        _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, _life.Cast);
+        var looks = Asan.Looks.Make(_life.Cast, this, (Texture2D)_valley.Asan.Surface.GetShaderParameter("grain"));
+        _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, looks, fleet);
+        _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this);
         BuildLuggage();
         AddChild(_camera);
@@ -397,9 +400,11 @@ public partial class City : Node3D
         {
             _yaw = Mathf.LerpAngle(_yaw, Vehicle.Rotation.Y, 1 - MathF.Exp(-6 * dt));
             if (!Input.IsMouseButtonPressed(MouseButton.Right)) _orbit = Mathf.MoveToward(_orbit, 0, dt * 1.7f);
+            // At the wheel in either view, without a face before the driver's own eyes.
+            _traveller.External(!_driverView);
+            _traveller.Drive(Vehicle);
             if (_driverView)
             {
-                _traveller.Drive(Vehicle);
                 // Keep the lens ahead of the collar even at level pitch. A wider
                 // field includes the mirrors and both wrists from this eye point.
                 float lean = Mathf.SmoothStep(0, 1, -_pitch);
@@ -409,7 +414,6 @@ public partial class City : Node3D
             }
             else
             {
-                _traveller.Hide();
                 _camera.Fov = 71;
                 var focus = Vehicle.Position + Vector3.Up * 1.13f;
                 var offset = new Vector3(0, 1.71f - 6 * _pitch, 6.41f + Math.Min(1.45f, Math.Abs(Vehicle.Speed) * .065f)).Rotated(Vector3.Up, _yaw + _orbit);
@@ -437,7 +441,11 @@ public partial class City : Node3D
             else _traveller.External(false);
         }
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
-        if (GetViewport().GetCamera3D() is { } eye) _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
+        if (GetViewport().GetCamera3D() is { } eye)
+        {
+            _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
+            _occupants.Step(dt, eye);
+        }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, Driving && _driverView);
         _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,

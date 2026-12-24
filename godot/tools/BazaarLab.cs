@@ -32,7 +32,7 @@ public partial class BazaarLab : Node3D
             _tole = new Tole(this, _grade, streets);
             _cast = Godot.DirAccess.GetFilesAt("res://climbers/city").Select(f => f.Replace(".import", ""))
                 .Where(f => f.EndsWith(".gltf", StringComparison.Ordinal)).Distinct().Select(f => GD.Load<PackedScene>("res://climbers/city/" + f)).ToList();
-            _crowd = new Crowd(this, _grade, _day, _tole, _cast);
+            _crowd = new Crowd(this, _grade, _day, _tole, Looks.Make(_cast, this, (Texture2D)_tole.Surface.GetShaderParameter("grain")), new CityFleet(this, _grade, []));
             _day.Advance((float)((8.7f - _day.LocalHour + 24) % 24 * 300));
             AddChild(_view);
             _view.MakeCurrent();

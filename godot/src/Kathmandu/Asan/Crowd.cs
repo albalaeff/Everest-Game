@@ -62,14 +62,14 @@ internal sealed partial class Crowd
     private Task<ushort[][]>? _walking, _riding;
     private int _gates;
     private float _time;
-    private Vector3 _player, _playerLast;
+    private Vector3 _player, _playerLast, _eye;
     internal Action<Vector3>? Horn;
 
     private const int Stride = 20;
     // Three levels of detail, and the shadows of the nearest, which the middle one throws for them.
     private const int Cast = 3, Buckets = 4;
 
-    internal Crowd(Node3D root, RoadGrade grade, CityDay day, Tole tole, IReadOnlyList<PackedScene> cast)
+    internal Crowd(Node3D root, RoadGrade grade, CityDay day, Tole tole, Look[] looks, CityFleet fleet)
     {
         _root = root;
         _grade = grade;
@@ -77,9 +77,9 @@ internal sealed partial class Crowd
         _tole = tole;
         _spots = [.. tole.Spots];
         _taken = new bool[_spots.Count];
-        _looks = Looks.Make(cast, root, (Texture2D)tole.Surface.GetShaderParameter("grain"));
+        _looks = looks;
         Populate();
-        Wheels();
+        Wheels(fleet);
         Handle();
         foreach (var source in Sources()) root.AddChild(source);
         _shown = new MultiMesh[_looks.Length][];
@@ -229,6 +229,9 @@ internal sealed partial class Crowd
         Clip.TendLow or Clip.Watch => Clip.Watch, Clip.Rest => Clip.Rest, _ => Clip.Wait
     };
 
+    /// <summary>What shows of the things worn and carried, as the shader reads it.</summary>
+    internal static uint Bit(Prop p) => p == Prop.Always ? 0 : 1u << ((int)p - 1);
+
     private void Play(Soul s, Clip clip, bool cut = false)
     {
         if (s.Clip == clip && !cut) return;
@@ -237,8 +240,7 @@ internal sealed partial class Crowd
         s.Clip = clip;
         if (!gait) s.Frame = 0;
         s.Blend = cut || gait ? 1 : 0;
-        uint Bit(Prop p) => p == Prop.Always ? 0 : 1u << ((int)p - 1);
-        s.Props = Bit(clip == Clip.Rest ? Prop.Tea : Prop.Always) | (s.Laden ? Bit(s.Look.Load) : 0);
+                s.Props = Bit(clip == Clip.Rest ? Prop.Tea : Prop.Always) | (s.Laden ? Bit(s.Look.Load) : 0) | (clip is Clip.Ride or Clip.Scoot ? Bit(Prop.Helmet) : 0);
         Cues(s, -1, 0);
     }
 
@@ -253,6 +255,7 @@ internal sealed partial class Crowd
             return;
         }
         _awake = true;
+        _eye = from;
         dt = Min(dt, .1f);
         _time += dt;
         _player = player;

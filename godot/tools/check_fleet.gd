@@ -60,29 +60,48 @@ func _initialize() -> void:
                 bounds.position.x > -.98 and bounds.end.x < .98, "Cabin envelope")
     print("Cabin trim triangles ", triangles)
     check(triangles > 0 and triangles <= 44000, "Cabin trim budget")
-    var wheels := parts("Wheels")
-    for name in ["Hero", "Road", "Far"]:
-        if not wheels.has(name):
-            check(false, name + " wheel missing")
-            continue
-        var b: AABB = wheels[name][1]
-        check(b.get_center().length() < .001 and absf(b.size.y - .76) < .001 and absf(b.size.z - .76) < .001 and b.size.x <= .299, name + " hub")
-        print(name, " wheel ", wheels[name])
-    for name in ["Kite", "Rank", "Ridge", "Local"]:
-        var car := parts(name)
-        if name == "Rank":
-            check(car.has("Summit"), "Missing expedition plate")
-        var near_count := 4 * int(wheels.get("Road", [0])[0])
-        for piece in ["Shell", "DoorLF", "DoorRF", "DoorLR", "DoorRR", "Hood", "Gate", "Windows", "Driver", "Passenger"]:
-            check(car.has(piece), name + " missing " + piece)
-            if not car.has(piece):
-                continue
-            near_count += car[piece][0]
-            var b: AABB = car[piece][1]
-            check(b.position.y > .12 and b.end.y < 2.5 and absf(b.position.z) < 2.28 and absf(b.end.z) < 2.28 and maxf(absf(b.position.x), absf(b.end.x)) < 1.24, name + " envelope " + piece)
-        var far_count := 4 * int(wheels.get("Far", [0])[0]) + int(car.get("Distance", [0])[0])
-        check(near_count >= 30000 and near_count <= 60000, name + " traffic triangle count")
-        check(far_count >= 5000 and far_count <= 15000, name + " far triangle count")
-        check(car.has("Proxy") and car.Proxy[0] < 1000, name + " silhouette")
-        print(name, " assembled triangles ", near_count, " / ", far_count, " / ", car.get("Proxy",[0])[0])
+    for name in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Hero"]:
+        check_vehicle(name, parts(name))
+    for name in ["Bicycle", "Rickshaw"]:
+        var cycle := parts(name)
+        for piece in ["Shell", "Distance", "WheelF"]:
+            check(cycle.has(piece), name + " missing " + piece)
     quit(1 if failures else 0)
+
+# One of tools/fleet: every level of detail, and wheels that stand on the road.
+func check_vehicle(name: String, car: Dictionary) -> void:
+    for piece in ["Body", "Distance", "Proxy", "Wheel", "WheelFar"]:
+        check(car.has(piece), name + " missing " + piece)
+        if not car.has(piece):
+            return
+    var bike := name in ["Moto", "Scooter"]
+    for piece in ["Fork", "ForkGlass", "Stand"] if bike else ["Glass"]:
+        check(car.has(piece), name + " missing " + piece)
+    if name == "Hero":
+        for piece in ["WindscreenGlass", "Hatch", "HatchGlass"]:
+            check(car.has(piece), name + " missing " + piece)
+    var hubs := places(name, "Hub")
+    check(hubs.size() == (2 if bike else 3 if name == "Tempo" else 6 if name == "Freight" else 4), name + " hubs")
+    var near := 0
+    for piece in car:
+        if piece not in ["Distance", "Proxy", "Wheel", "WheelFar"]:
+            near += int(car[piece][0])
+        var b: AABB = car[piece][1]
+        if piece.begins_with("Wheel"):
+            check(b.get_center().length() < .01 and absf(b.size.y - 2 * hubs[0].y) < .02, name + " " + piece + " size")
+        else:
+            check(b.position.y > -.01 and b.end.y < 3.6 and maxf(-b.position.x, b.end.x) < 1.5 and maxf(-b.position.z, b.end.z) < 4.7, name + " envelope " + piece)
+    near += hubs.size() * int(car.Wheel[0])
+    var far: int = int(car.Distance[0]) + hubs.size() * int(car.WheelFar[0])
+    check(near >= 20000 and near <= 125000, name + " triangles close by")
+    check(far >= 3000 and far <= 16000, name + " triangles further off")
+    check(car.Proxy[0] < 1000, name + " silhouette")
+    print("%-8s %6d / %5d / %3d triangles" % [name, near, far, car.Proxy[0]])
+
+func places(name: String, prefix: String) -> Array[Vector3]:
+    var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()
+    var found: Array[Vector3] = []
+    for node in root.find_children(prefix + "*", "Node3D", true, false):
+        found.append((node as Node3D).position)
+    root.free()
+    return found

@@ -3,7 +3,8 @@ extends AnimatableBody3D
 ## physics tick, the cast and the only clock. No through circuit visits this spur.
 
 enum Phase { PARKED, ARRIVING, DWELL, LEAVING, DONE }
-const AXLE := 1.39
+const AXLE := 1.0875 # The small taxi of tools/fleet/taxi.py.
+const TYRE := 0.262
 const RADIUS := 4.8
 const HANDLE := 0.55228475 * RADIUS # Quarter-circle Bezier handle.
 const CRUISE := 2.25
@@ -23,6 +24,7 @@ var _look := 0.0
 var _last_viewer: Vector3
 var _wheels: Array[MeshInstance3D] = []
 var _roll := PackedFloat64Array()
+var _yaw := PackedFloat64Array()
 var _query := PhysicsShapeQueryParameters3D.new()
 
 
@@ -40,11 +42,12 @@ func _prepare() -> bool:
     if not (-basis.z).is_equal_approx(Vector3.BACK.rotated(Vector3.UP, 0.025)):
         return false
     for part in get_children():
-        if part is MeshInstance3D and is_equal_approx(absf(part.position.x), 0.9) and is_equal_approx(absf(part.position.z), AXLE):
+        if part is MeshInstance3D and part.name.begins_with("Wheel") and is_equal_approx(absf(part.position.z), AXLE):
             _wheels.append(part)
     if _wheels.size() != 4:
         return false
     _roll.resize(4)
+    _yaw.resize(4)
     var rear := position + basis.z * AXLE
     var forward := -basis.z
     var entry := rear + forward * ((_edge.z - RADIUS - rear.z) / forward.z)
@@ -61,9 +64,9 @@ func _prepare() -> bool:
     _path.add_point(rear + Vector3(RADIUS, 0, -RADIUS), Vector3.RIGHT, Vector3.LEFT * HANDLE)
     _path.add_point(rear, basis.z * HANDLE)
     var envelope := BoxShape3D.new()
-    # Includes the stock mirrors (1.217 m half-span), bumper and a buffer
+    # Includes the mirrors (0.88 m half-span), bumpers and a buffer
     # between successive poses. Ignore only the flat support and this body.
-    envelope.size = Vector3(3.0, 1.70, 5.12)
+    envelope.size = Vector3(2.35, 1.70, 3.90)
     _query.shape = envelope
     _query.exclude = [get_rid()]
     _query.collision_mask = 1 | 4 | 8 | 16 | 32
@@ -107,13 +110,13 @@ func _drive(dt: float, limit: float) -> void:
         var wheel := _wheels[i]
         var offset := wheel.position
         var distance := (previous * offset).distance_to(transform * offset)
-        _roll[i] += distance / 0.38
-        var yaw := 0.0
+        _roll[i] += distance / TYRE
         if offset.z < 0:
             var desired := atan2(2 * AXLE * steer, travel + offset.x * steer)
-            var current := atan2(-wheel.basis.x.z, wheel.basis.x.x)
-            yaw = move_toward(current, desired, dt * 2.5)
-        wheel.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.LEFT, _roll[i])
+            _yaw[i] = move_toward(_yaw[i], desired, dt * 2.5)
+        # The left-hand wheels are the right-hand ones turned about.
+        var facing := Basis(Vector3.UP, PI) if offset.x < 0 else Basis.IDENTITY
+        wheel.basis = Basis(Vector3.UP, _yaw[i]) * Basis(Vector3.LEFT, _roll[i]) * facing
     if _at >= limit:
         _speed = 0
         _phase = Phase.DWELL if _phase == Phase.ARRIVING else Phase.DONE

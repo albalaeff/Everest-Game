@@ -11,7 +11,10 @@ internal enum Clip
     // Customers with a bag take two of the goods, those without look one over. Low ones go down on their heels for it.
     Choose, ChooseLow, Look, LookLow, Feel, Sip, Offer, Photo,
     // Sellers build up their heaps, weigh or pack out of them, fold, polish and string flowers. Cooks cook.
-    Tend, TendLow, Weigh, WeighLow, Pack, Wait, Watch, Call, Sort, Polish, Thread, Steam, Pour, Fry
+    Tend, TendLow, Weigh, WeighLow, Pack, Wait, Watch, Call, Sort, Polish, Thread, Steam, Pour, Fry,
+    // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
+    // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
+    Drive, Haul, Sit, Lounge, Scoot, Astride, Aside
 }
 
 /// <summary>The bazaar's gestures, staged for one build of figure: where hips, hands, feet and eyes go
@@ -39,7 +42,7 @@ internal sealed partial class Acting
     {
         if (Plan(clip) is { } script) return Play(script);
         bool gait = Gait(clip);
-        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 2, _ => 1 };
+        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, >= Clip.Drive => 8, _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -177,6 +180,30 @@ internal sealed partial class Acting
         for (int s = 0; s < 2; s++) Leg(s, V((s == 0 ? 1 : -1) * apart, 0, reach), .25f, open);
     }
 
+    /// <summary>How high above the ground each way of travelling sits: soles below it, or on their pegs.</summary>
+    internal static float Cushion(Clip clip) => clip switch
+    {
+        Clip.Ride => .808f, Clip.Scoot => .797f, Clip.Astride or Clip.Aside => .9f, Clip.Drive => .27f, Clip.Haul => .47f, Clip.Lounge => .28f, _ => .43f
+    };
+
+    /// <summary>The middle of the steering wheel, from the point on the ground under the seat.</summary>
+    internal static Vector3 Helm(Clip clip) => V(0, Cushion(clip) + (clip == Clip.Haul ? .31f : .29f), .45f);
+
+    // Eyes on the road, with a look to the mirrors now and then.
+    private static float Glance(float t) => .3f * Hold(t, .12f, .17f, .24f, .3f) - .34f * Hold(t, .56f, .61f, .69f, .75f) + .05f * Wave(t, 2);
+
+    // A car's cushion gives, a bus's bench doesn't.
+    private const float Sunk = .035f;
+
+    // Hips on a cushion, feet each at their own place.
+    private void Perch(float seat, float tilt, float at, Func<int, Vector3> foot, float open, float heel = 0, float above = .09f)
+    {
+        float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
+        Shift(V(0, seat + above - hip, at));
+        Turn(_r.Pelvis, tilt, 0, 0);
+        for (int s = 0; s < 2; s++) Leg(s, foot(s == 0 ? 1 : -1), .08f, open, heel);
+    }
+
     private void Stand(float t, float sway = 1, float lean = 0)
     {
         // Weight passes from one hip to the other while both soles stay put. Leaning over, the hips go back.
@@ -279,12 +306,63 @@ internal sealed partial class Acting
                 }
             case Clip.Ride: // Knees round the tank, hands on the bars
                 {
-                    float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
-                    Shift(V(0, .86f - hip, -.22f));
-                    Turn(_r.Pelvis, .1f, 0, 0);
-                    for (int s = 0; s < 2; s++) Leg(s, V((s == 0 ? 1 : -1) * .2f, .24f, .1f), .1f, .3f);
-                    Torso(.16f + .01f * Wave(t, 2), 0, 0, -.1f, .18f * Wave(t, 1));
-                    for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .3f : -.3f), 1.02f, .38f), Fore, Down, .95f);
+                    float seat = Cushion(clip);
+                    Perch(seat, .1f, -.2f, i => V(i * .175f, seat - .498f, -.1f), .3f);
+                    Torso(.2f + .01f * Wave(t, 3), 0, 0, -.14f, Glance(t));
+                    for (int s = 0; s < 2; s++) Reach(s, V(s == 0 ? .285f : -.285f, seat + .218f, .325f), Script.Grip(V(0, -.25f, 1), Down), .95f);
+                    break;
+                }
+            case Clip.Scoot: // Feet side by side on the boards, back straight
+                {
+                    float seat = Cushion(clip);
+                    Perch(seat, .04f, -.2f, i => V(i * .085f, seat - .452f, .06f), .12f);
+                    Torso(.08f + .01f * Wave(t, 3), 0, 0, -.08f, Glance(t));
+                    for (int s = 0; s < 2; s++) Reach(s, V(s == 0 ? .265f : -.265f, seat + .205f, .312f), Script.Grip(V(0, -.3f, 1), Down), .95f);
+                    break;
+                }
+            case Clip.Astride: // Behind the rider, hands at the rider's sides
+                {
+                    float seat = Cushion(clip);
+                    Perch(seat, .02f, 0, i => V(i * .185f, seat - .5f, .1f), .35f);
+                    Torso(.1f + .01f * Wave(t, 3), .04f, 0, -.05f, Glance(t + .3f) * 1.5f);
+                    for (int s = 0; s < 2; s++) Hand(s, V(s == 0 ? .15f : -.15f, (seat + .2f) / _size, .2f), V(0, -.2f, 1), In(s), .5f);
+                    break;
+                }
+            case Clip.Aside: // Sideways behind the rider, knees together, one hand on the rider's shoulder
+                {
+                    float seat = Cushion(clip);
+                    Perch(seat, .02f, .02f, i => V(-.05f + i * .055f, seat - .48f + (i < 0 ? .03f : 0), .3f), .03f);
+                    Torso(.06f + .01f * Wave(t, 3), -.34f, 0, 0, -.45f + Glance(t) * 1.6f);
+                    Hand(1, V(-.33f, (seat + .42f) / _size, .06f), V(-1, 0, .1f), Down, .35f);
+                    Hand(0, V(.02f, (seat + .17f) / _size, .24f), V(-.9f, -.1f, .4f), Down, .25f);
+                    break;
+                }
+            case Clip.Drive or Clip.Haul:
+                {
+                    bool high = clip == Clip.Haul;
+                    float seat = Cushion(clip), tilt = high ? .61f : 1.12f, r = high ? .222f : .18f;
+                    if (high) Perch(seat, -.12f, .04f, i => V(i * .13f, 0, .42f), .2f, -.25f);
+                    else Perch(seat, -.36f, .04f, i => V(i * .12f, .02f, .58f), .16f, -.4f, Sunk);
+                    // The wheel is worked a little even on a straight road.
+                    float turn = .05f * Wave(t, 3) + .03f * Wave(t, 5, .2f);
+                    Torso(high ? .2f : .13f, 0, 0, high ? .02f : .16f, Glance(t));
+                    for (int s = 0; s < 2; s++)
+                    {
+                        // Hands at ten and two; one goes up as the other comes down.
+                        float a = .35f + (s == 0 ? turn : -turn);
+                        var rim = V((s == 0 ? 1 : -1) * Cos(a), Sin(a) * Sin(tilt), Sin(a) * Cos(tilt));
+                        Reach(s, Helm(clip) + rim * r, Script.Grip(V(0, -Cos(tilt), Sin(tilt)), -rim), 1.05f);
+                    }
+                    break;
+                }
+            case Clip.Sit or Clip.Lounge: // A passenger, looking out and about
+                {
+                    float seat = Cushion(clip);
+                    bool low = clip == Clip.Lounge;
+                    if (low) Perch(seat, -.36f, .02f, i => V(i * .12f, 0, .48f), .2f, 0, Sunk);
+                    else Perch(seat, -.14f, .02f, i => V(i * .12f, 0, .4f), .2f);
+                    Torso(.1f + breath, 0, .015f * Wave(t, 1), low ? .18f : .04f, .5f * Wave(t, 1, .1f) + .22f * Wave(t, 3, .4f));
+                    for (int s = 0; s < 2; s++) Hand(s, V(s == 0 ? .1f : -.1f, (seat + .15f) / _size, .3f), V(s == 0 ? -.35f : .35f, -.1f, 1), Down, .3f);
                     break;
                 }
             default: // Pedal: round and round, bars held low

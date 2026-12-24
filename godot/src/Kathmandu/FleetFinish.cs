@@ -2,34 +2,38 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-/// <summary>One opaque draw per body or wheel, with a separate pass for transparent panes.
-/// Share these materials between instances of a finish. Braking belongs to the individual mesh.</summary>
+/// <summary>The fleet's materials: one for all that is opaque, one for panes, shared by every vehicle.
+/// Paint, wear, plate and lamps belong to the instance.</summary>
 internal static class FleetFinish
 {
-    internal static ShaderMaterial Body(Color paint, float dust = .35f, bool linear = false)
+    /// <summary>The bicycle's and the rickshaw's, a material for each paint.</summary>
+    internal static ShaderMaterial Cycle(Color paint, float dust = .35f)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vehicle_body.gdshader") };
-        material.SetShaderParameter("linear_vertex", linear);
-        if (!linear)
-        {
-            material.SetShaderParameter("base_map", GD.Load<Texture2D>("res://vehicles/HeroAlbedo.png"));
-            material.SetShaderParameter("normal_map", GD.Load<Texture2D>("res://vehicles/HeroNormal.png"));
-            material.SetShaderParameter("arm_map", GD.Load<Texture2D>("res://vehicles/HeroARM.png"));
-        }
-        Tint(material, paint, dust);
+        material.SetShaderParameter("paint", paint);
+        material.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
         return material;
     }
 
-    internal static void Tint(ShaderMaterial body, Color paint, float dust)
+    /// <summary>All of a car of tools/fleet but its glass. Paint, age and plate are the instance's own.</summary>
+    internal static ShaderMaterial Car(float dust = .35f, bool many = false)
     {
-        body.SetShaderParameter("paint", paint);
-        body.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
+        var material = Street("car_body", dust);
+        material.SetShaderParameter("prints", GD.Load<Texture2D>("res://vehicles/Prints.png"));
+        material.SetShaderParameter("many", many);
+        return material;
     }
 
-    internal static ShaderMaterial Glass(float dust = .35f, bool linear = false)
+    /// <summary>Its panes and lamp covers.</summary>
+    internal static ShaderMaterial Panes(float dust = .35f) => Street("car_glass", dust);
+
+    /// <summary>The expedition wagon's, with its own wipers.</summary>
+    internal static ShaderMaterial Windscreen(float dust = .35f) => Street("car_windscreen", dust);
+
+    private static ShaderMaterial Street(string shader, float dust)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vehicle_glass.gdshader") };
-        material.SetShaderParameter("linear_vertex", linear);
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
+        material.SetShaderParameter("street", GD.Load<Texture2D>("res://vehicles/Street.png"));
         material.SetShaderParameter("dust", Mathf.Clamp(dust, 0f, 1f));
         return material;
     }

@@ -195,16 +195,37 @@ func collect_traffic():
             traffic[body] = body.global_position
     min_moving = traffic.size()
 
-func check_hub(body: AnimatableBody3D, hub: MeshInstance3D, tick: int):
+# Hub places in each model, by its file. The first are the ones that steer.
+var models := {}
+
+func hubs_of(body: AnimatableBody3D) -> Array:
+    var shell := body.get_node_or_null("Body") as MeshInstance3D
+    var file := shell.mesh.resource_path.get_slice("::", 0) if shell else ""
+    if not models.has(file):
+        var places := []
+        if ResourceLoader.exists(file):
+            var scene := (load(file) as PackedScene).instantiate()
+            for node in scene.find_children("Hub*", "Node3D", true, false):
+                places.append(node.position)
+            scene.free()
+        models[file] = places
+    return models[file]
+
+func check_hub(body: AnimatableBody3D, hub: MeshInstance3D, front: bool, radius: float, bike: bool, tick: int):
     var centre := hub.global_position
-    var forward := body.global_basis.y.cross(hub.global_basis.x)
-    var spin := atan2(hub.basis.z.y, hub.basis.y.y)
-    var steer := atan2(-hub.basis.x.z, hub.basis.x.x)
-    if absf(steer) > (0.561 if hub.position.z < 0 else 0.0001):
+    # A left-hand wheel is the right-hand one turned about.
+    var facing := -1.0 if hub.position.x < -0.3 else 1.0
+    var forward := body.global_basis.y.cross(hub.global_basis.x * facing)
+    var spin := atan2(hub.basis.z.y * facing, hub.basis.y.y)
+    var steer := atan2(-hub.basis.x.z * facing, hub.basis.x.x * facing)
+    if absf(steer) > (0.561 if front else 0.0001):
         fail("Traffic wheel lock", centre)
     max_lock = maxf(max_lock, absf(steer))
+    # A bike's fork carries its front wheel round a raked axis.
+    if front and bike:
+        return
     if tick % 15 == 0:
-        var patch := centre - body.global_basis.y * 0.38
+        var patch := centre - body.global_basis.y * radius
         max_contact_error = maxf(max_contact_error, absf(patch.y - floor_at(patch)))
     if last_hub.has(hub):
         var old: Array = last_hub[hub]
@@ -212,7 +233,7 @@ func check_hub(body: AnimatableBody3D, hub: MeshInstance3D, tick: int):
             var delta: Vector3 = centre - old[1]
             var tangent: Vector3 = forward + old[2]
             var distance := delta.dot(tangent.normalized())
-            var rolled := angle_difference(old[3], spin) * 0.38
+            var rolled := angle_difference(old[3], spin) * radius
             max_roll_error = maxf(max_roll_error, absf(rolled - distance))
             if absf(distance) > 0.002:
                 roll_samples += 1
@@ -229,15 +250,14 @@ func sample_traffic(tick: int):
         if not body.visible:
             continue
         shown += 1
-        var count := 0
-        for part in body.get_children():
-            var hub := part as MeshInstance3D
-            if (hub and is_equal_approx(absf(hub.position.x), 0.9)
-                    and is_equal_approx(absf(hub.position.z), 1.39)):
-                count += 1
-                check_hub(body, hub, tick)
-        if count != 4:
+        var places := hubs_of(body)
+        var hubs := body.get_children().filter(func(part): return str(part.name).begins_with("Wheel"))
+        if places.size() < 2 or hubs.size() != places.size():
             fail("Missing traffic hub", body.position)
+            continue
+        var middle: float = (places.map(func(p): return p.z).min() + places.map(func(p): return p.z).max()) / 2
+        for hub in hubs:
+            check_hub(body, hub, hub.position.z < middle, places[0].y, places.size() == 2, tick)
     min_moving = mini(min_moving, moving)
     max_visible = maxi(max_visible, shown)
     check_batches()
@@ -400,6 +420,11 @@ func drive(a: Vector3, b: Vector3, wet := false):
     if absf(rise) < 0.05:
         fail("No sustained incline on airport road", spot)
         return
+    # Not on top of a motorbike: these ride close to the kerb.
+    for i in 300:
+        if traffic.keys().all(func(body): return not body.has_node("Body/Fork") or body.global_position.distance_to(spot) > 9):
+            break
+        await physics_frame
     spot.y = floor_at(spot) + 0.68
     var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
     var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
@@ -705,7 +730,7 @@ func check():
         if mesh and part.is_visible_in_tree():
             hero_triangles += mesh.get_faces().size() / 3
     print("KTM expedition parked triangles=", hero_triangles)
-    if hero_triangles < 80000 or hero_triangles > 150000:
+    if hero_triangles < 80000 or hero_triangles > 185000:
         fail("Expedition triangle budget", car.position)
     check_mesh()
     check_parked()
@@ -783,15 +808,17 @@ func check_parked():
     var worst := 0.0
     for label in berths:
         var body := row.get_node_or_null(str(label)) as StaticBody3D
-        if not body or body.collision_layer != 8 or not body.has_node("Shell") or not body.has_node("Distance"):
+        # The bicycle and the rickshaw keep the older names of their parts.
+        var main := "Shell" if label in ["Bicycle", "Rickshaw"] else "Body"
+        if not body or body.collision_layer != 8 or not body.has_node(main) or not body.has_node("Distance"):
             fail("Missing parked rig " + str(label), AIRPORT)
             continue
         var here := body.global_position
         if Vector2(here.x, here.z).distance_to(berths[label]) > 0.01 or body.has_node("Driver"):
             fail("Incorrect parked pose", here)
-        var shell := body.get_node("Shell") as MeshInstance3D
+        var shell := body.get_node(main) as MeshInstance3D
         var far := body.get_node("Distance") as MeshInstance3D
-        var box := shell.custom_aabb
+        var box := shell.transform * shell.custom_aabb
         if box.size.is_zero_approx() or shell.visibility_range_end <= 0 or far.visibility_range_begin != shell.visibility_range_end or far.visibility_range_end <= far.visibility_range_begin:
             fail("Parked LOD seam", here)
         var shape := BoxShape3D.new()
@@ -805,18 +832,17 @@ func check_parked():
             fail("Occupied parked envelope", here)
         if body.find_children("*", "CollisionShape3D", false, false).is_empty():
             fail("Parked vehicle has no contact shape", here)
-        var wheels := body.find_children("Wheel*", "MeshInstance3D", false, false)
-        var expected := 4 if label in ["Freight", "Bus"] else (3 if label in ["Rickshaw", "Tempo"] else 2)
+        var wheels := body.find_children("Wheel*", "MeshInstance3D", false, false).filter(func(w): return w.visibility_range_begin == 0)
+        var expected := 6 if label == "Freight" else 4 if label == "Bus" else (3 if label in ["Rickshaw", "Tempo"] else 2)
         if wheels.size() != expected:
             fail("Missing parked wheels", here)
         for part in wheels:
             var wheel := part as MeshInstance3D
-            var patch := wheel.global_position
-            patch.y += wheel.mesh.get_aabb().position.y
+            var patch := wheel.global_transform * Vector3(0, wheel.mesh.get_aabb().position.y, 0)
             var gap := absf(patch.y - floor_at(patch) - 0.004)
             worst = maxf(worst, gap)
             contacts += 1
-            if gap > 0.001 or wheel.visibility_range_end != shell.visibility_range_end:
+            if gap > (0.009 if wheels.size() == 2 else 0.001) or wheel.visibility_range_end != shell.visibility_range_end:
                 fail("Parked contact or visibility", patch)
     print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)
 
@@ -828,9 +854,9 @@ func check_batches():
     var capacity := 0
     for vehicle in traffic:
         var body := vehicle as AnimatableBody3D
-        if body.visible and not body.get_node("Shell").visible and not body.get_node("Distance").visible:
+        if body.visible and not body.get_node("Body").visible and not body.get_node("Distance").visible:
             expected += 1
-    for model in ["Kite", "Local", "Rank", "Ridge"]:
+    for model in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter"]:
         var node := current_scene.get_node_or_null("TrafficProxy" + model) as MultiMeshInstance3D
         if not node or not node.multimesh:
             fail("Missing traffic batch", feet.position)

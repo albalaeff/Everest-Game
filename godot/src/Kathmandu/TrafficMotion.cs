@@ -4,25 +4,29 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-internal sealed class TrafficMotion(Node3D shell, MeshInstance3D[] wheels)
+internal sealed class TrafficMotion(FleetCar car)
 {
     private sealed class Hub
     {
         private readonly MeshInstance3D _mesh;
         private readonly TrafficRide.Wheel _wheel;
+        private readonly Basis _facing;
         private readonly Vector3 _mount;
         private Vector3 _last;
+        internal readonly bool Front;
         internal float Steer => _wheel.Steer;
 
-        internal Hub(MeshInstance3D mesh)
+        internal Hub(FleetKind kind, MeshInstance3D mesh)
         {
             _mesh = mesh;
             _mount = _last = mesh.Position;
-            _wheel = new(_mount.X, _mount.Z < 0);
+            _facing = FleetKind.Facing(_mount);
+            Front = _mount.Z < kind.Middle;
+            _wheel = new(_mount.X, Front, kind.Radius, kind.Wheelbase);
         }
 
         internal void Step(Transform3D previous, Transform3D pose, Basis tangent,
-            float travel, float turn, float dt, bool visible, RoadGrade grade)
+            float travel, float turn, float dt, bool visible, RoadGrade grade, FleetKind kind)
         {
             var centre = _mount;
             if (visible)
@@ -36,12 +40,13 @@ internal sealed class TrafficMotion(Node3D shell, MeshInstance3D[] wheels)
             _last = centre;
             _wheel.Step(-delta.Dot(tangent.Z), delta.Dot(tangent.X), travel, turn, dt);
             if (!visible) return;
-            var basis = new Basis(Vector3.Up, _wheel.Steer) * new Basis(Vector3.Left, _wheel.Spin);
-            _mesh.Transform = new(basis, centre);
+            var roll = new Basis(Vector3.Left, _wheel.Spin) * _facing;
+            _mesh.Transform = kind.Bike && Front ? kind.Turned(_wheel.Steer) * new Transform3D(roll, centre)
+                : new(new Basis(Vector3.Up, _wheel.Steer) * roll, centre);
         }
     }
 
-    private readonly Hub[] _hubs = Array.ConvertAll(wheels, mesh => new Hub(mesh));
+    private readonly Hub[] _hubs = Array.ConvertAll(car.Wheels, mesh => new Hub(car.Kind, mesh));
     private readonly TrafficRide _ride = new();
     private Transform3D _previous;
     internal bool Braking => _ride.Braking;
@@ -58,11 +63,15 @@ internal sealed class TrafficMotion(Node3D shell, MeshInstance3D[] wheels)
         float turn = before.SignedAngleTo(after, Vector3.Up);
         _ride.Step(speed, turn, dt);
         var tangent = previous.Basis.Slerp(pose.Basis, .5f);
-        foreach (var hub in _hubs) hub.Step(previous, pose, tangent, speed * dt, turn, dt, visible, grade);
-        _ride.Indicate((_hubs[0].Steer + _hubs[1].Steer) * .5f, dt);
+        foreach (var hub in _hubs) hub.Step(previous, pose, tangent, speed * dt, turn, dt, visible, grade, car.Kind);
+        // A tempo has one wheel in front, the rest two.
+        float steer = _hubs[1].Front ? (_hubs[0].Steer + _hubs[1].Steer) * .5f : _hubs[0].Steer;
+        _ride.Indicate(steer, dt);
         if (!visible) return;
-        var frame = Basis.FromEuler(new(_ride.Pitch, 0, _ride.Roll));
+        if (car.Fork != null) car.Fork.Transform = car.Kind.Turned(steer);
+        // A bike leans as a whole into the bend instead, about its tyres.
+        var frame = Basis.FromEuler(new(_ride.Pitch, 0, car.Kind.Bike ? 0 : _ride.Roll));
         var pivot = Vector3.Up * .52f;
-        shell.Transform = new(frame, pivot - frame * pivot);
+        car.Shell.Transform = new(frame, pivot - frame * pivot);
     }
 }

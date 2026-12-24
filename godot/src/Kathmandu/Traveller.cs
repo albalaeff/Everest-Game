@@ -232,12 +232,6 @@ internal sealed partial class Traveller
         }
     }
 
-    internal void Hide()
-    {
-        _walking = _root.Visible = false;
-        _run = _blend = 0;
-    }
-
     internal void Drive(ExpeditionCar car)
     {
         _walking = false;

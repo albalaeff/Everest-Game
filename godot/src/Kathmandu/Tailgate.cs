@@ -6,14 +6,14 @@ namespace Everest.Kathmandu;
 /// parked car can settle on its springs without moving the cargo relative to it.</summary>
 internal sealed class Tailgate
 {
-    // Floor and hand targets are in chassis space. Model vertices stay in the
-    // body's original road-relative frame for the gold paint and grime atlas.
+    // Floor and hand targets are in chassis space. The model's vertices stay in
+    // the body's road-relative frame, and its two bars are where the hands reach.
     internal const float Floor = .31f;
-    private static readonly Vector3 Datum = Vector3.Down * .67f;
+    private static Vector3 Datum => ExpeditionBody.Road;
     private static readonly Vector3 Pin = new(0, 1.746f, 2.073f);
     private static readonly Vector3 Outside = new(-.16f, .92f, 2.28f);
     private static readonly Vector3 Inside = new(-.16f, .823f, 2.099f);
-    private static readonly Color Gold = new("eab354"), Steel = new("afb6b6"),
+    private static readonly Color Steel = new("afb6b6"),
         Rubber = new("191e23"), Felt = new("373b3f"), Black = new("0e1218");
     private readonly Node3D _hinge = new() { Name = "Tailgate", Position = Datum + Pin };
     private readonly OmniLight3D _lamp = new()
@@ -32,19 +32,13 @@ internal sealed class Tailgate
     internal static Transform3D Grip(float fraction) => Pose(fraction).TranslatedLocal(Outside);
     internal static Transform3D Pull(float fraction) => Pose(fraction).TranslatedLocal(Inside);
 
-    internal Tailgate(Node3D car, ShaderMaterial paint, ShaderMaterial panes)
+    internal Tailgate(Node3D car, ExpeditionBody body)
     {
         car.AddChild(_hinge);
         car.AddChild(_lamp);
         Model.Part(car, Compartment(), Datum).Name = "CargoBay";
-        var lid = Model.Part(_hinge, Door(), -Pin);
-        lid.MaterialOverride = paint;
-        var glass = new ExpeditionBody.Panels();
-        glass.Pair(new(0, 1.16f, 2.144f), new(.53f, 1.16f, 2.144f),
-            new(.53f, 1.688f, 2.081f), new(0, 1.688f, 2.081f), new("94b2bc"));
-        var pane = Model.Part(_hinge, glass.Finish(.16f, glass: true), -Pin);
-        pane.MaterialOverride = panes;
-        pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        body.Hang(_hinge, "Hatch", -Pin);
+        body.Hang(_hinge, "HatchGlass", -Pin, body.Panes);
 
         var sleeve = Cylinder(.011f, .398f, Rubber, .21f);
         var rod = Cylinder(.005f, .395f, Steel, .85f);
@@ -112,42 +106,5 @@ internal sealed class Tailgate
             bay.Box(side * .401f, 1.746f, 2.073f, .139f, .038f, .038f, Rubber);
         }
         return bay.Done(.77f);
-    }
-
-    private static ArrayMesh Door()
-    {
-        var door = new Model();
-        door.Loft(Gold, (.752f, 1.148f, 2.139f, 2.172f), (.774f, 1.174f, 2.136f, 2.184f),
-            (1.092f, 1.174f, 2.136f, 2.184f), (1.145f, 1.174f, 2.115f, 2.159f));
-        door.Box(0, .946f, 2.134f, 1.116f, .339f, .023f, Felt);
-        door.Box(0, 1.146f, 2.133f, 1.165f, .059f, .064f, Rubber);
-        door.Box(0, 1.703f, 2.083f, 1.171f, .051f, .032f, Rubber);
-        foreach (int side in new[] { -1, 1 })
-        {
-            door.Box(side * .556f, 1.426f, 2.112f, .061f, .546f, .044f, Rubber, 0, -.119f);
-            door.Box(side * .568f, 1.50f, 2.081f, .053f, .038f, .037f, Black);
-            door.Box(side * .401f, 1.723f, 2.084f, .077f, .051f, .039f, Steel);
-        }
-        // Parked rear wiper, ferrule and blade move with the rear glass.
-        door.Box(.041f, 1.162f, 2.175f, .046f, .095f, .041f, Rubber);
-        door.Box(.213f, 1.217f, 2.164f, .61f, .022f, .024f, Rubber, .072f);
-        door.Box(.276f, 1.226f, 2.147f, .476f, .011f, .023f, Black, .072f);
-        door.Box(0, .837f, 2.198f, 1.15f, .049f, .043f, Steel);
-        door.Box(0, .802f, 2.214f, .288f, .041f, .029f, Rubber);
-        door.Box(0, .766f, 2.146f, .086f, .032f, .044f, Black);
-        door.Box(Outside.X, Outside.Y, 2.187f, .362f, .112f, .016f, Rubber);
-        Bar(Outside, 2.184f);
-        Bar(Inside, 2.131f);
-        return door.Done(.43f);
-
-        void Bar(Vector3 point, float mount)
-        {
-            foreach (int side in new[] { -1, 1 })
-                door.Box(point.X + side * .107f, point.Y, (point.Z + mount) * .5f,
-                    .038f, .047f, Mathf.Abs(point.Z - mount) + .022f, Rubber);
-            for (int i = 0; i < 4; i++)
-                door.Box(point.X, point.Y, point.Z, .213f, .034f, .014f, Black, 0, i * Mathf.Pi / 4);
-            door.Box(point.X, point.Y + .017f, point.Z, .186f, .003f, .012f, Steel);
-        }
     }
 }

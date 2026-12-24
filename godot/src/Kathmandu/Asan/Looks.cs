@@ -14,6 +14,8 @@ internal sealed class Look
 {
     internal Rig Rig = null!;
     internal Role Role;
+    /// <summary>Which of the wardrobe's cuts this is, by its letter in the table below.</summary>
+    internal char Cut;
     internal float Size = 1;
     internal Prop Load;
     internal Color[] Dyes = [];
@@ -31,6 +33,8 @@ internal sealed class Moves
     internal readonly Dictionary<Clip, Cue[]> Cues = [];
     /// <summary>Where each hand holds things, two to a row.</summary>
     internal Transform3D[] Palms = [];
+    /// <summary>The skull in every row.</summary>
+    internal Transform3D[] Skulls = [];
     internal Image Bones = null!;
 }
 
@@ -38,32 +42,37 @@ internal static class Looks
 {
     // rig, cut, role, dyes. Cuts: k kurta suruwal, s sari, e elder's sari and shawl, d daura and topi,
     // w waistcoat and topi, v a wool jersey and topi, p porter with a doko, q porter with a sack,
-    // c as he dressed this morning, a apron, b schoolboy, g schoolgirl, t visitor.
+    // c as he dressed this morning, j a jacket or jersey for the road, a apron, b schoolboy, g schoolgirl, t visitor.
     private static readonly (string Rig, char Cut, Role Role, string Dyes)[] Table =
     [
         ("f003", 'k', Role.Shopper | Role.Devotee, "b8324a d98a2b 2f7d6b"), ("f003", 's', Role.Shopper | Role.Devotee, "a3122a 1d6a55 c2571a"),
         ("f008", 's', Role.Shopper | Role.Devotee, "7a1f5c c8202f 20508c"), ("f008", 'k', Role.Keeper, "2d6f8f a43a5e 5f7f3a"),
-        ("f011", 'k', Role.Shopper, "e0b23c 7b2d6e 3c8a94"), ("f011", 's', Role.Keeper, "b5452c 246b45 8c1d3f"),
+        ("f011", 'k', Role.Shopper | Role.Rider, "e0b23c 7b2d6e 3c8a94"), ("f011", 's', Role.Keeper, "b5452c 246b45 8c1d3f"),
         ("f012", 's', Role.Shopper | Role.Devotee, "c41e3a 0f6e7a d07a1e"), ("f012", 'g', Role.Pupil, "7fb0d6 dfe6ea 93bfe0"),
         ("f013", 'k', Role.Shopper, "d6d0c0 5a7fa8 b84c6c"), ("f013", 'e', Role.Elder | Role.Devotee, "7c2438 5d4a36 34506a"),
         ("f014", 'k', Role.Keeper | Role.Shopper, "8c3f8e c65a28 2e7a4c"), ("f014", 's', Role.Shopper | Role.Devotee, "da5a86 8a1530 2a6f7a"),
         ("f016", 'e', Role.Keeper | Role.Elder, "8a2a2a 5f6b3b 6a3a5c"), ("f016", 'k', Role.Shopper, "2f5fa0 c2404a d9a441"),
         ("f007", 's', Role.Keeper | Role.Devotee, "d1662a 7d1b3d 1f7a63"), ("f020", 's', Role.Shopper | Role.Devotee, "c9762a 356e9c 9c2f3c"),
-        ("f002", 'k', Role.Shopper, "4c8f6a b02d55 e0a03a"), ("f005", 'e', Role.Elder | Role.Shopper | Role.Devotee, "6d1f2f 3f5a74 7a5a2c"),
-        ("f007", 'c', Role.Shopper, "ffffff"), ("f009", 'g', Role.Pupil, "8ab6d9 e4e8ea a5c9e6"), ("f020", 'k', Role.Shopper, "7f2f4a 2c7a88 cf6a3a"),
+        ("f002", 'k', Role.Shopper | Role.Rider, "4c8f6a b02d55 e0a03a"), ("f005", 'e', Role.Elder | Role.Shopper | Role.Devotee, "6d1f2f 3f5a74 7a5a2c"),
+        ("f007", 'c', Role.Shopper | Role.Rider, "ffffff"), ("f009", 'g', Role.Pupil, "8ab6d9 e4e8ea a5c9e6"), ("f020", 'k', Role.Shopper | Role.Rider, "7f2f4a 2c7a88 cf6a3a"),
         ("f005", 's', Role.Keeper, "94213a 2c6a4e b8651f"),
         ("m008", 'd', Role.Elder | Role.Shopper | Role.Devotee, "c9c0ab 9fa7ab b9a57e"), ("m008", 'c', Role.Shopper | Role.Rider, "ffffff"),
         ("m013", 'w', Role.Keeper, "dfe0dc a9bccb d2c39a"), ("m013", 'p', Role.Porter, "7a6a4e 5a6b78 84553e"),
         ("m016", 'c', Role.Shopper | Role.Rider, "ffffff"), ("m016", 'v', Role.Keeper, "8a7a62 5b4a44 4c5a5e"),
         ("m017", 'w', Role.Shopper | Role.Elder, "e4e1d6 b7c4cc c8b68c"), ("m017", 'q', Role.Porter, "8a7d66 4f6474 9a5a40"),
-        ("m020", 'c', Role.Shopper, "ffffff"), ("m020", 'a', Role.Cook | Role.Keeper, "e8e6df c0392b 3b6ea5"),
+        ("m020", 'c', Role.Shopper | Role.Rider, "ffffff"), ("m020", 'a', Role.Cook | Role.Keeper, "e8e6df c0392b 3b6ea5"),
         ("m022", 'd', Role.Keeper | Role.Devotee, "b8a27c d6d2c6 8f9a92"), ("m022", 'c', Role.Shopper | Role.Rider, "ffffff"),
         ("m024", 'a', Role.Cook | Role.Keeper, "d9d4c4 7a2f2f 4a6b52"), ("m024", 'p', Role.Porter, "69705c 7d5f48 4a5866"),
         ("m025", 'b', Role.Pupil, "7fb0d6 e6eaec 8fbfe2"), ("m025", 'w', Role.Keeper | Role.Shopper, "cfd6da e6dcc0 9fb3a6"),
         ("m005", 'v', Role.Elder | Role.Shopper | Role.Devotee, "5f5348 6e6a5e 40505c"), ("m003", 'q', Role.Porter, "586a72 87694c 6a6f5a"),
         ("m009", 'c', Role.Shopper | Role.Rider, "ffffff"), ("m011", 'b', Role.Pupil, "8ab6d9 e2e6e8 7fa9cf"), ("m027", 'c', Role.Shopper | Role.Rider, "ffffff"),
         ("m106", 'w', Role.Keeper, "d8d2c2 a5b4bd c9b487"), ("m003", 'd', Role.Shopper, "aeb4b2 cbbd98 8c8f86"),
-        ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"), ("m018", 't', Role.Visitor, "ffffff")
+        ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"), ("m018", 't', Role.Visitor, "ffffff"),
+        // The motorbikes' and the taxis' own.
+        ("m003", 'j', Role.Rider, "2b3a55 6b2a2a 3f4a3a"), ("m005", 'j', Role.Rider, "4a4f57 7a5a3a 274a48"), ("m009", 'j', Role.Rider, "a8452f 2f5d86 b9a06a"),
+        ("m013", 'j', Role.Rider, "30343a 50603a 5a3226"), ("m017", 'j', Role.Rider, "8f8a7c 33506e 6a3a3a"), ("m024", 'j', Role.Rider, "23404a 8a6a3c 3a3c44"),
+        ("m025", 'j', Role.Rider, "b23a2e 2d2f35 4b7291"), ("m106", 'j', Role.Rider, "5b6b4a 7d7468 2e3f63"),
+        ("f008", 'j', Role.Rider, "8c2f4a 2f4a5c c9b79a"), ("f014", 'j', Role.Rider, "3b3f4a a85a4a 5f8a86"), ("f016", 'j', Role.Rider, "c8a24a 6a3a58 d9d2c4")
     ];
 
     internal static Look[] Make(IReadOnlyList<PackedScene> cast, Node host, Texture2D grain)
@@ -104,7 +113,7 @@ internal static class Looks
             int at = Array.IndexOf(list, rigs[id]);
             looks[i] = new Look
             {
-                Rig = rigs[id], Role = role, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
+                Rig = rigs[id], Role = role, Cut = cut, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
                 Load = cut == 'p' ? Prop.Doko : cut == 'q' ? Prop.Sack : Prop.Always
             };
             meshes[i] = Tailor(looks[i], cut, i);
@@ -147,6 +156,7 @@ internal static class Looks
             all.AddRange(staged[i].Frames);
         }
         moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
+        moves.Skulls = [.. all.Select(pose => pose[rig.Crown])];
         var data = new Half[all.Count * rig.Count * 12];
         acting.Write(all, data);
         moves.Bones = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
@@ -269,6 +279,16 @@ internal static class Looks
                 w.Use(0, Weave.Dhaka, cream);
                 w.Topi();
                 break;
+            case 'j':
+                w.Use(0, Weave.Plain, seed % 2 == 0 ? new("2a3142") : trouser);
+                w.Recolour(hip + .06f);
+                w.Use(1, (seed % 3) switch { 0 => Weave.Wool, 1 => Weave.Plain, _ => Weave.Check });
+                w.Cover(hip - .05f, neck, 2.06f, .011f, 5, !bare);
+                // Every other one has a sleeveless down jacket over it, as half the city does in winter.
+                if (seed % 2 == 0) break;
+                w.Use(0, Weave.Plain, new[] { new Color("1d2026"), new Color("4a1f22"), new Color("24394f") }[seed % 3]);
+                w.Cover(hip + .02f, neck - .01f, .16f, .027f, 6);
+                break;
             case 'p':
             case 'q':
                 w.Use(0, Weave.Plain, trouser);
@@ -308,6 +328,7 @@ internal static class Looks
             w.Use(0, Weave.Plain, new("a3101c"));
             w.Tika();
         }
+        if ((look.Role & Role.Rider) != 0) w.Helmet(seed % 3 == 0 ? 2 : 0, seed % 3 == 0 ? Colors.White : new[] { new Color("151618"), new("d9dad8"), new("6f1a1c"), new("23364f") }[seed % 4]);
         if ((look.Role & Role.Elder) != 0) w.Blush(cut == 'e' ? .55f : .8f);
         if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
         return w.Mesh();

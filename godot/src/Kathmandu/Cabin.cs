@@ -9,7 +9,9 @@ public partial class ExpeditionCar
     internal Transform3D WheelPose => _rim.Transform;
     internal const float GripRadius = .178f;
     private const float GripThickness = .023f;
-    private MeshInstance3D _shell = null!, _rim = null!, _needle = null!, _tach = null!;
+    // The steering wheel as the street sees it.
+    private readonly Node3D _outside = new();
+    private MeshInstance3D _rim = null!, _wheel = null!, _needle = null!, _tach = null!;
     private MeshInstance3D _heading = null!;
     private readonly SubViewport _rear = new()
     {
@@ -20,7 +22,7 @@ public partial class ExpeditionCar
 
     internal void ShowCabin(bool show)
     {
-        _shell.Visible = !show;
+        _outside.Visible = !show;
         _cabin.Visible = show;
         if (show) UpdateDials();
         if (!show) _rear.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
@@ -38,7 +40,6 @@ public partial class ExpeditionCar
 
     private void UpdateDials()
     {
-        TurnWheel();
         _heading.Rotation = Vector3.Back * Mathf.Atan2(GlobalBasis.Z.X, GlobalBasis.Z.Z);
         _needle.Rotation = Vector3.Back * Sweep(Mathf.Abs(Speed) * 3.6f, 180);
         _tach.Rotation = Vector3.Back * Sweep(Rpm, 6000);
@@ -47,11 +48,12 @@ public partial class ExpeditionCar
     // Keep both hands on their spokes, even at parking lock. This changes only
     // the visible handwheel. The tyre angle and steering forces are independent.
     private void TurnWheel() =>
-        _rim.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, .65f * Mathf.Atan(_steer * 3.8f));
+        _rim.Basis = _wheel.Basis = new Basis(Vector3.Right, -.32f) * new Basis(Vector3.Back, .65f * Mathf.Atan(_steer * 3.8f));
 
     private void BuildCabin()
     {
         AddChild(_cabin);
+        AddChild(_outside);
         AddChild(_rear);
         _rear.AddChild(_rearLens);
         var reflection = new StandardMaterial3D
@@ -67,8 +69,9 @@ public partial class ExpeditionCar
             surface.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         Mirror(new(0, 1.015f, -.604f), new(.271f, .084f));
-        Mirror(new(1.072f, .567f, -.70f), new(.276f, .175f));
-        Mirror(new(-1.072f, .567f, -.70f), new(.276f, .175f));
+        // Before the glass in the body's own pods, the corners inside their frames.
+        Mirror(new(1.072f, .567f, -.7095f), new(.262f, .164f));
+        Mirror(new(-1.072f, .567f, -.7095f), new(.262f, .164f));
         Color leather = new("22242a"), dash = new("303339"), black = new("0e1218");
         var m = new Model();
         var dials = new ExpeditionBody.Panels();
@@ -81,15 +84,6 @@ public partial class ExpeditionCar
         m.Box(0, 1.087f, -.634f, .024f, .077f, .032f, dash);
         foreach (int s in new[] { -1, 1 })
         {
-            // The mirror's live plane and its backing stay at their original coordinates.
-            pad.Sweep(black, s * 1072,
-                (-842, 568, 83, 54, 46), (-833, 568, 108, 72, 52),
-                (-809, 568, 129, 90, 50), (-781, 568, 140, 99, 39),
-                (-752, 567, 145, 103, 27), (-728, 567, 145, 102, 20),
-                (-716, 567, 145, 100, 16), (-710, 567, 144, 97, 13),
-                (-708, 567, 142, 94, 10));
-            m.Box(s * 1.072f, .567f, -.711f, .276f, .175f, .012f, Glass);
-            m.Box(s * .953f, .469f, -.78f, .087f, .122f, .097f, leather, -s * .58f);
             m.Box(s * .426f, .47f, -1.196f, .71f, .018f, .043f, black, -.035f);
             m.Box(s * .426f - .14f, .465f, -1.174f, .34f, .018f, .033f, dash, .13f);
             // Sill follows the belt line. The front seats and door cards are in Cabin.glb.
@@ -126,10 +120,10 @@ public partial class ExpeditionCar
         };
         // Preserve the cockpit rim, stitch positions and hand targets. The
         // stationary rim seen through the windscreen needs fewer subdivisions.
-        var parked = Model.Part(_shell, spokes, _rim.Position - _shell.Position);
-        parked.Rotation = Vector3.Right * -.32f;
+        _wheel = Model.Part(_outside, spokes, _rim.Position);
         Model.Part(_rim, Hoop(96, 20), Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
-        Model.Part(parked, Hoop(48, 8), Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
+        Model.Part(_wheel, Hoop(48, 8), Vector3.Zero).Rotation = Vector3.Right * Mathf.Pi / 2;
+        TurnWheel();
     }
 
     // The two scales share a 261-degree sweep. The heading arrow is in the

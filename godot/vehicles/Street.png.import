@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jnsq1v6qj7vt"
-path="res://.godot/imported/HeroAlbedo.png-b49af4af0d1ca21341e1f948854e67e9.ctex"
+uid="uid://bwnd3ky86sept"
+path="res://.godot/imported/Street.png-80c60d0ad651d5152530472fa1ea4880.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://vehicles/HeroAlbedo.png"
-dest_files=["res://.godot/imported/HeroAlbedo.png-b49af4af0d1ca21341e1f948854e67e9.ctex"]
+source_file="res://vehicles/Street.png"
+dest_files=["res://.godot/imported/Street.png-80c60d0ad651d5152530472fa1ea4880.ctex"]
 
 [params]
 
 compress/mode=0
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

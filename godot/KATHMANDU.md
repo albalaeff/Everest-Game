@@ -91,7 +91,7 @@ The old-city shopfronts use the same local materials and light as the rest of th
 
 ### Vehicles around arrivals
 
-Look south from pickup for the local bus, electric tempo and row of bikes. A painted freight truck stands farther back on the apron. Look for a cycle rickshaw on the southwest side of Durbar Square. These vehicles are parked. The compact, sedan, utility car and microbus use the street circuits.
+Look south from pickup for the local bus, electric tempo and row of bikes. A painted freight truck stands farther back on the apron. Look for a cycle rickshaw on the southwest side of Durbar Square. These vehicles are parked. Others like them are in the streets, among taxis, hatchbacks, SUVs, jeeps, microbuses and motorbikes, with people aboard: [the fleet](../docs/kathmandu-fleet.md) has them all.
 
 Press **L** in the gold 4×4 to toggle the dipped headlights. They turn off when you get out. Rain changes grip on paved roads, so leave a longer braking distance. Watch for stop lamps and turn signals on through traffic.
 

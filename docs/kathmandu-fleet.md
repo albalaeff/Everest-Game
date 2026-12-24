@@ -1,59 +1,60 @@
 # Kathmandu vehicle art and driving guide
 
-[Player controls](../godot/KATHMANDU.md) · [Vehicle development checks](vehicles.md) · [Animation inventory](kathmandu-animation.md#vehicles) · [Open work](https://github.com/albalaeff/Everest-Game/issues/654)
+[Player controls](../godot/KATHMANDU.md) · [Vehicle development checks](vehicles.md) · [Animation inventory](kathmandu-animation.md#vehicles)
 
-## 1. Audit and target
+Everything on wheels in the city, and who sits in it: twelve vehicles shaped after what drives in Nepal, with the bazaar's people at the wheel, aboard and on the bikes. The mark to reach is a street in GTA IV or V, and the 4×4 as close as the player ever looks at it. No game's geometry, textures, sounds or logos are used, and every badge, firm and number is made up.
 
-The [traffic builder before the upgrade](https://github.com/albalaeff/Everest-Game/blob/79e86cfdd1893b456c199ae01360127a6493b7d1/godot/src/Kathmandu/Models.cs) combined eight-corner rings, sharp blocks and flat triangle normals. A car had about 3,320 triangles including its four 504-triangle wheels. The entire window band was opaque. Grilles, mirrors, handles, side steps and bright rectangles existed, but all surfaces on the body shared a roughness value. A passing vehicle showed the same glint on a tyre surround and a headlamp. Every wheel turned by the same angle from the route distance, including at the lap boundary. Traffic followed grades without visible braking pitch or cornering lean.
+![In the streets: taxi, hatchback, SUV, electric car, jeep and scooter](vehicles/street.jpg)
 
-The expedition wagon already had separate arches, cockpit instruments, rear camera, glass, four suspension contacts and tyre forces. Keep those features. Treat GTA V as the visual reference for the vehicle a player can inspect and GTA IV as the reference for a passing car. Judge both under the same Kathmandu sky, shadow settings, exposure and road dust as nearby buildings. These are comparison targets. No commercial game geometry, textures, sounds or logos are included.
+## 1. What drives in Kathmandu
 
-Set the following limits before cutting panels. Count wheels, visible occupants and trim at each level. Aim for 80,000–150,000 triangles on the hero, 30,000–60,000 on each traffic model and 5,000–15,000 on its distant representation. Replace it with a silhouette below 1,000 triangles at extreme range. Measure the actual exports before increasing detail.
+The fleet follows what is sold and what is seen there. Looked at in December 2026, for shape and share only:
 
-![Blender view of the four traffic bodies](vehicles/street.jpg)
-
-*Blender material study. The airport sign attaches in the game. Clockwise from upper left are Rank, Kite, Local and Ridge.*
+- **Cars.** [The ten most sold passenger cars](https://www.en.meroauto.com/these-are-nepals-top-10-passenger-car-models/) are compact SUVs and, more every year, electric ones; [one SUV has over half of the petrol SUV market](https://www.en.meroauto.com/hyundai-creta-leads-nepals-petrol-suv-market-with-59-share/). The white taxis are small hatchbacks of the 1990s and 2000s.
+- **Public transport.** [Clean Energy Nepal's sheet for the valley](https://cen.org.np/uploads/doc/public-transportation-in-kv-maya-factsheet-4-60b9e4406ee31.pdf): 2,036 microbuses on 90 routes, 2,036 minibuses on 107, 913 three-wheeled tempos on 21, 336 large buses. Some 600 of the tempos are the electric Safa tempos, white and green.
+- **Two wheels.** [Over five million motorcycles](https://ekantipur.com/business/2026/05/27/en/more-than-5-million-motorcycles-registered-in-nepal-16-58.html), four of every five registered vehicles.
+- **Lorries** with a painted headboard, panels of lozenges and lotuses, eyes and tassels, "Horn please" on the bumper.
+- **Plates** in Devanagari: white on red for private vehicles, white on black for hire, white on green for electric ones.
 
 ## 2. Fleet
 
-![Airport bus, tempo and bike row, Durbar rickshaw and taxi rank](vehicles/kathmandu.jpg)
+| Vehicle | After | In the streets | Triangles near / far / silhouette |
+| --- | --- | --- | ---: |
+| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 111,672 / 10,641 / 770, and 41,228 of cabin |
+| Rank | Maruti 800 and Alto taxis | 18% | 62,304 / 8,179 / 648 |
+| Kite | Hyundai i10 and Swift hatchbacks | 17% | 65,942 / 8,073 / 744 |
+| Crest | Hyundai Creta, the compact SUV | 19% | 93,465 / 8,108 / 779 |
+| Volt | BYD Atto and Dolphin, electric | 11% | 89,264 / 8,095 / 803 |
+| Ridge | Mahindra Scorpio, the jeep | 9% | 104,420 / 8,145 / 820 |
+| Local | Toyota HiAce microbus | 9% | 120,024 / 8,152 / 827 |
+| Tempo | Safa tempo | 6% | 61,816 / 7,952 / 776 |
+| Bus | Tata and Ashok Leyland city bus | 7%, wide roads only | 120,192 / 12,010 / 824 |
+| Freight | Tata lorry | 4%, wide roads only | 96,395 / 12,200 / 746 |
+| Moto | Pulsar and Shine commuters | A lane of their own, one every 105 m | 34,884 / 4,333 / 495 |
+| Scooter | Dio and NTorq | Two in five of the bikes | 26,096 / 4,342 / 525 |
 
-*Hosted Windows captures in Kathmandu, Medium preset. The [parked vehicle inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51054616781) recorded the first three views. The [traffic test](https://github.com/albalaeff/Everest-Game/actions/runs/51054694773) recorded the rank and a moving hatchback.*
+The shares are in [CityFleet](../godot/src/Kathmandu/CityFleet.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before keep their own [plain finish](../godot/shaders/vehicle_body.gdshader). At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
-The 4×4 is drivable. The next four models travel on the existing circuits. At the airport, look south from pickup for the bus, tempo, truck and five smaller two-wheelers. The cycle rickshaw waits southwest of Durbar Square. These nine parked vehicles have their own collision shapes, hub locations and distance meshes. They stay parked until riders, route clearance and turning geometry are in place. The [Godot inspection scene](../godot/tools/fleet/review.gd) presents the eleven traffic and parked types together. Near counts for cars include both occupants. The taxi roof sign is a separate rank fitting.
+![Safa tempo, microbus, city bus and lorry](vehicles/public.jpg)
 
-| Vehicle | Role | Variants | Triangles near / far | Special features |
-| --- | --- | --- | ---: | --- |
-| Expedition 4×4 | Player, pickup to shops | Gold in play. Sand and dark pine proposed | 41,228 in the new trim | Stitched seats and wheel, illuminated instruments, compass, rear serial ८८४८, working dipped beams, twin wipers and a swinging marigold |
-| Kite five-door | Compact, Alto / Maruti influence | Steel blue, silver, red, violet-grey | 44,512 / 8,620 | Short tail, high stop lamps, small spoiler |
-| Rank sedan | Airport taxis and through cars, Hyundai influence | Ivory, white, pearl, stone | 43,664 / 8,496 | Sloping rear screen, boot, black serial plate, separate taxi sign at pickup |
-| Ridge utility | Valley transfers, Sumo / Mahindra influence | Clay, olive, slate, sand | 43,180 / 8,696 | Upright rear side glass, roof rails, protective sills |
-| Local microbus | Short-route traffic | Cream, teal, silver, grey | 44,216 / 8,940 | Painted bands, extra seat row, lattice roof carrier |
-| Safa tempo | Electric feeder | Warm white, pale green, ivory | 38,652 / 7,676 | Three hubs, green stripes, rear passenger entry, no tailpipe |
-| Local bus | Arterial passengers | Teal, blue, maroon | 43,502 / 6,058 | Separate boarding door, window guards and roof rack |
-| Freight truck | Delivery, Tata influence | Brick, dark teal, indigo | 48,782 / 6,022 | Painted lozenges, canopy ribs, separate tailgate |
-| Commuter motorcycle | Short urban trips, Bajaj / Hero influence | Red, blue, pine | 34,468 / 6,024 | Exposed cylinder, tank, forks and springs |
-| Step-through scooter | Neighbourhood trips, Honda influence | Mint, cream, berry | 33,172 / 5,644 | Leg shield, floorboard and smaller wheels |
-| Bicycle | Errands | Petrol blue, red, dark green | 30,832 / 5,236 | Wire basket, spoked rims and carrier |
-| Cycle rickshaw | Slow old-town passenger trips | Crimson, turquoise, saffron | 38,828 / 7,560 | Separate crank, upholstered bench, scalloped canopy |
+## 3. How a vehicle is made
 
-![New vehicle silhouettes in the inspection scene](vehicles/workshop.jpg)
+Python shapes the bodies ([tools/fleet](../godot/tools/fleet), its [build.py](../godot/tools/fleet/build.py) says how to set it up; no Blender window needed):
 
-*Blender assembly study of the seven parked vehicle types. Smaller vehicles are enlarged for inspection. Use the imported metre dimensions when checking clearance.*
+```sh
+cd godot/tools/fleet
+.venv/bin/python build.py ../../vehicles Rank Kite
+godot --headless --import --path ../..
+```
 
-Four traffic families share five wear states. Clean paint preserves the base colour. Dust gathers at the sills. A shallow inward dent with a short score, a longer scratch or a feathered primer repair occurs on one side. Colour and wear vary without consuming a second random number. A parked taxi retains its recognisable pale body. The additional rigs have three inspection colours each. Their wear masks still need to follow the actual frame tubes, canopy or bodywork.
+1. **The body is one smooth solid.** [shell.py](../godot/tools/fleet/shell.py) reads a dozen drawn curves of a car (its side, plan, tumblehome, shoulder, roof and bonnet) and [solid.py](../godot/tools/fleet/solid.py) meets the surfaces in fillets, as a pressed panel does. Nothing on it is a box with bevels. Only the right half is computed.
+2. **Lines are cut into the skin**: glass, doors, bonnet, lamps, grille and wheel arches, each with its own lip, gap and depth, so that a shut line casts a shadow and catches light.
+3. **[parts.py](../godot/tools/fleet/parts.py) and [kit.py](../godot/tools/fleet/kit.py)** add what is bolted on: lamps with reflectors behind a lens, wheels with a tread, discs and nuts, seats, dashboards, wipers, mirrors, handles, plates.
+4. **`finish` bakes** how open each point lies and writes every level: `Body` and `Glass`, `Distance` (a tenth), `Proxy` (a few hundred triangles), `Wheel` and `WheelFar`. Bikes have a `Fork`, `ForkGlass` and `Stand`, the 4×4 a `WindscreenGlass`, `Hatch` and `HatchGlass`. Empties mark the places: `Hub…`, `Seat…`, `Steer` and `SteerTop`.
+5. **What a point is made of** goes in the second UV set (its x the material, its y a number of the material's own), its colour in sRGB with the openness in alpha, and its place in the printed sheet or metres along the part in the first UV set. See [glb.py](../godot/tools/fleet/glb.py).
+6. **[Prints.png](../godot/vehicles/Prints.png)** holds the plates, route boards, lettering and truck art. [paint-vehicles.mjs](../godot/tools/paint-vehicles.mjs) paints it with OFL fonts ([credits](../godot/fonts/CREDITS.md)). **[Street.png](../godot/vehicles/Street.png)** are the house fronts that paint and glass reflect ([street.py](../godot/tools/fleet/street.py)).
 
-The [Nepal Police historical plate illustrations](https://www.nepalpolice.gov.np/media/filer_public/1e/de/1ede7f10-c82d-4e31-be60-8f3401b13c65/police-mirror-1984-2041-final.pdf#page=23) inform the black taxi and red private backgrounds. The Devanagari numerals are fictional short serials. The [Clean Energy Nepal transport sheet](https://www.cen.org.np/uploads/doc/public-transportation-in-kv-maya-factsheet-4-60b9e4406ee31.pdf#page=5) and [Kathmandu transport presentation](https://www.unescap.org/sites/default/files/4_Urban%20mobility%20in%20Kathmandu%20and%20impacts%20of%20COVID-19.pdf#page=12) inform the white electric three-wheeler. All meshes and stroke decorations were authored for Everest. The existing game supplies the hero body, cabin and controls.
-
-## 3. Production pipeline
-
-1. **Collect references.** Compare front, side, rear and cabin photographs of several local examples. Record proportions and materials. Draw an original grille, glass opening, lamp signature and registration. Check that the plate class and door side agree with the role. Clear the licence of every external asset before import.
-2. **Fit the running gear.** In Blender use metres, apply scale, put the root on the road and align each wheel centre to its contact radius. Export with the nose along Godot −Z, up along +Y and axles along X. Check wheelbase, track, full steering sweep, roof and overhang against the intended road and collision box.
-3. **Build the shell.** Shape the side sections through the arch, shoulder, cowl and roof. Keep a break at each panel edge, smooth the curved skin and bevel highlights at the expected viewing distance. Inset the liners before placing seats. Inspect the bonnet and windshield from a seated eye. Give the door, hood and tail pieces hinge origins. The current traffic meshes separate the lower panels. Glazing and pillars still need to travel with a complete door before opening or detaching it.
-4. **Finish interior and trim.** Seat a right-hand driver behind the steering wheel. Check roof clearance, headrest height, mirrors, wipers, interior mirror and hanging trim. Keep parked vehicles empty except where the active taxi needs a driver. Check the glass from both sides. Use a real seated and animated rider before releasing the two-wheelers onto a route.
-5. **UV and bake.** The gold 4×4 uses independent left and right sides, bonnet, tail, roof and ends in a 2,048² atlas. The [UV function](../godot/shaders/hero_uv.gdshaderinc) projects rest coordinates at 432 px/m on the sides and 320 px/m on the other panels. Match these planes before moving trim. Keep gutters of at least 16 px and check the mip chain. Bake [base colour multipliers](../godot/vehicles/HeroAlbedo.png) in sRGB. Store [surface slopes](../godot/vehicles/HeroNormal.png) and [AO, roughness and metallic](../godot/vehicles/HeroARM.png) in linear space. The contact masks follow the arch lips, handles, side steps, lamp and rack footprints. The green normal channel points toward decreasing V. Use a separate cabin atlas if new seats need close textures. Reserve 4,096² for a demonstrable improvement at the normal camera distance.
-6. **Build distance levels.** Collapse interiors, handles and small lenses first. Keep the wheel centres and the fender silhouette. Combine glass into an opaque reflecting window band. Bake wheels into the last proxy only. Export the selected meshes as glTF binary with linear vertex colours, identity bases and explicit pivot translations. Preserve the hand-built distance meshes on import.
-7. **Assemble in Godot.** Import each GLB as a PackedScene. [CityFleet](../godot/src/Kathmandu/CityFleet.cs) reads its meshes once, shares them across cars and keeps four direct hub children for the rank controller. Keep the physics body and suspension outside the leaning shell. Check the [fleet budgets](../godot/tools/check_fleet.gd) before reviewing the city.
+Metres, the nose towards −z, the road at y = 0, the driver on the right.
 
 ### Inside the expedition 4×4
 
@@ -63,29 +64,17 @@ The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex 
 
 [Instruments.svg](../godot/vehicles/Instruments.svg) is an original 1024² atlas of paths with no font dependencies. The top half holds the rev counter and speedometer. Each spans 4.56 radians from zero to 6,000 rpm or 180 km/h. The lower half holds the radio and compass. The direction arrow follows the chassis heading relative to map north. The tuning scale and climate controls are decorative. When moving the display, update the recess, artwork transform and sightline check in [check_fleet.gd](../godot/tools/check_fleet.gd) together.
 
-### Rebuild the 4×4 atlases
+## 4. Surfaces, lamps and people
 
-[The bake script](../godot/tools/fleet/bake_hero.gd) uses the wagon dimensions and a fixed noise seed. If the geometry changes, update the panel coordinates and UV function together. The script writes into a separate directory and will refuse to replace a map.
+- [car_body](../godot/shaders/car_body.gdshader) draws all of a car but its glass in one call: paint with flakes, orange peel and a clear coat, chrome, rubber, cloth, lamps. Dust gathers at the sills and in the corners, more on an older car (`wear`). A car's paint, wear, plate and lamps are instance uniforms, so the whole fleet shares one material; cars far away are one MultiMesh a kind, which carries the paint.
+- [car_glass](../godot/shaders/car_glass.gdshader) and [car_windscreen](../godot/shaders/car_windscreen.gdshader) share [car_pane](../godot/shaders/car_pane.gdshaderinc): clear enough to see who drives, a mirror at a shallow angle, dust at the foot, rain in drops and runs. The 4×4's windscreen knows where its blades last passed.
+- **The street slides over paint and panes.** [car_street](../godot/shaders/car_street.gdshaderinc) reflects a painted row of house fronts to either side, as far along as the car has come, the road below and the game's sky above. It costs one texture read and needs no probe. At the airport a [probe taken once](../godot/src/Kathmandu/FleetFinish.cs) adds the terminal.
+- **L** switches the 4×4's dipped beams: two real spots of 32 m. The traffic's lamps come on below 45% daylight or above 32% rain, and its brake lamps and indicators follow what it does. It has no real lights: [NightLights](../godot/src/Kathmandu/NightLights.cs) lays a pool of light on the road before each vehicle and a glare round each lamp that faces you, two draws for the whole street. Where a kind's lamps are is read from its mesh. **F7** toggles the monsoon, **F8** moves the clock three hours.
+- **[Occupants](../godot/src/Kathmandu/Occupants.cs)** seats the bazaar's own people ([Looks](../godot/src/Kathmandu/Asan/Looks.cs)), with their modelled faces, hair and clothes: a driver at every wheel, hands on it; passengers in most cars and all through the buses, tempos and microbuses; riders in helmets, one in three with somebody behind. Whoever is too tall for a car's roof takes another, and nobody sits down with a pack on. They look about, and are drawn as instances in three levels of detail. The player's own body sits at the 4×4's wheel in the chase view.
 
-```sh
-out="$(mktemp -d)"
-godot --headless --path godot --script res://tools/fleet/bake_hero.gd -- "$out"
-for map in HeroAlbedo HeroNormal HeroARM; do
-    cmp "godot/vehicles/$map.png" "$out/$map.png"
-done
-```
+![A taxi driver, passengers on a bus, a couple on a motorbike, a rider beside a tempo and its driver](vehicles/people.jpg)
 
-## 4. Godot 4.8 surfaces and lights
-
-- [Body shader](../godot/shaders/vehicle_body.gdshader) uses linear glTF colours or converts the expedition mesh's sRGB values once. The gold swatch selects paint. Dry starting values are roughness 0.32, metallic 0.23, clearcoat 0.68 and coat roughness 0.17. Silver trim uses metallic 0.91 and roughness 0.19. Rubber and moulded plastic stay near roughness 0.68. Subtle flake and slope noise fade before they shimmer. For oxidised steel, start at metallic 0.05 and roughness 0.84 inside an exposed-metal mask.
-- [Glass shader](../godot/shaders/vehicle_glass.gdshader) keeps the panes in a transparent pass without shadow casting. Tint deepens at grazing angles. The city clock drives droplets, trails and clearcoat response on the fleet. Full rain suppresses 75% of the loose dust layer. Dried mud around the wagon arches persists. The left and right wipers clear drops on their own sectors. The shader inverts the crank angle to find the last blade pass. Clear cockpit glass disappears in dry weather. Rain is simulated at the glass surface, without a screen overlay.
-- [FleetFinish](../godot/src/Kathmandu/FleetFinish.cs) shares the material while instance parameters carry the rest pivot, damage side, wear, stop light and turn signal. On a replacement door set part_origin to the rest translation. A changed paint colour cannot switch on a brake light.
-- On the [Mobile renderer](https://docs.godotengine.org/en/stable/tutorials/3d/environment_and_post_processing.html), an [update-once reflection probe](https://docs.godotengine.org/en/stable/classes/class_reflectionprobe.html) covers the airport pickup, measuring 62 × 18 × 54 m. It captures the static terminal and pavement. Separate render layers keep cars and actors out of the capture. The probe intensity falls with the city light and rain. Away from the airport the sky supplies specular reflections. No real-time street capture runs per car.
-- **L** toggles the expedition beams while driving. Two warm 19° spots point 3.5° down and 2° out with a 24 m range. Their energy ramps to 3.8 over about 0.14 s. They switch off on exit. Through traffic uses emissive brake and turn lenses. Its running lamps come on below 45% daylight or above 32% rain. No per-car real lights are allocated for distant traffic.
-
-![Gold wagon in dry weather and rain, wipers at work, and dipped headlamps](vehicles/conditions.jpg)
-
-*The [Windows lighting inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51057116099) used the same camera for both exterior views. The cockpit and chase views used the normal driving cameras. These captures predate integration with the new valley sky. In the current build, press **F7** to toggle the monsoon. **F8** advances the city by three hours.*
+![The 4×4 in the sun and the rain, from its seat by day and night, and from behind by day and night](vehicles/conditions.jpg)
 
 ## 5. Rigging, grip and motion
 
@@ -94,7 +83,7 @@ done
 | Driver chassis | 1,830 kg, rest centre 0.67 m, wheelbase 2.78 m, track 1.814 m | Leave steering forces and camera mounts fixed when editing art |
 | Suspension | Four 0.88 m rays, 0.79 m spring reference, 37,400 N/m and 4,520 N·s/m, 18 kN cap per corner | Brake on the bridge approach, settle, release and recover |
 | Tyres | 0.38 m rolling radius, paved grip 0.94 dry, 0.76 wet, off-road 0.57 | Keep braking and lateral demand on one grip circle |
-| Traffic | Track 1.80 m, front steering limit 0.56 rad, rate 2.5 rad/s | Hold wheel angle on stops, integrate each hub's signed travel projected onto its rolling axis |
+| Traffic | Each kind's own axles and wheel size, front steering limit 0.56 rad, rate 2.5 rad/s. The rear axle is towed and cuts the corner a little | Hold wheel angle on stops, integrate each hub's signed travel projected onto its rolling axis |
 | Visual suspension | Pitch ±0.0096 rad, roll ±0.012 rad, response 9/s | Keep the wheels grounded as the shell leans |
 | Local sound | Four pooled mono voices inside 42 m, 22,050 Hz | Lower microbus pitch. A hard stop crossing 3.2 m/s replaces its motor with a 0.4 s brake tail |
 
@@ -104,38 +93,30 @@ The city clock drives the transition from dry asphalt through damp to fully wet.
 
 The [wiper linkage](../godot/src/Core/Kathmandu/WiperDrive.cs) sweeps 1.325 radians from a 0.108 radian rest angle. The full out-and-back stroke takes 0.89 s in heavy rain. Intermittent mode waits at the bottom, and leaving the car lets the linkage park. The [mirror charm](../godot/src/Kathmandu/ExpeditionCharm.cs) samples acceleration at the mounting point. Its 9 cm equivalent pendulum stays within 17° of vertical relative to the cabin. It never pushes the chassis.
 
-Through traffic keeps the existing left-side paths, brakes for a blocked gap and can sound a positional horn when delayed. For future passing, stay left and reserve a projected corridor for the full body and mirrors, including the rear sweep. A held gap must remain open through the merge. Yield to pedestrians and the active airport taxi. Avoid repeated horns during a single queue. A bus must clear the inside kerb and the outer tail before entering service. A three-wheeler needs its own three-point support. A motorcycle needs balance, rider hand and foot contacts, banking, countersteer and a stopped foot plant.
+Cars, buses and lorries keep to the left lane and brake for what is in it. Motorbikes ride nearer the kerb and lean into a bend until weight and turn balance. [BikeLine](../godot/src/Core/Kathmandu/BikeLine.cs) takes them round what stands there, a car parked at the side or the player coming the wrong way: they wait until nothing is beside them, move out, no further than the middle of the road, and come back behind it. One stopped too close walks back a little first.
 
 **Impact work** remains separate from the pre-existing wear on traffic. Gate a new contact on real separation, exclude kerbs and recovery, map the hit into panel-local space, then select a reversible dent, cracked pane or loosened bumper. Allow engine smoke only for credible sustained damage. Check an empty test fixture before applying any response in the populated city.
 
-## 6. Acceptance checklist
-
-Run from the repository root on a hosted machine with the supported editor after import and build.
+## 6. Checks
 
 ```sh
-godot --headless --path godot --script res://tools/check_fleet.gd
-godot --headless --path godot --script res://tools/fleet/review.gd
-dotnet test godot/tests
+godot --headless --path godot --script res://tools/check_fleet.gd      # every model's parts, wheels, sizes and budgets
+godot --path godot --script res://tools/fleet/review.gd -- --out=DIR   # each kind, a taxi by night and in rain, 56 cars at once
+dotnet test godot/tests                                                # TrafficRideTests, BikeLineTests
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/check-kathmandu-grade.gd -- --quality=medium
 ```
 
-- [ ] At noon, inspect the parked rank at 0.5 m, 2 m and 8 m. Compare against plaster, stone and road tones. Reject floating glass, mirrored serials, tyre intersections, visible holes and flickering decals.
-- [ ] At night, toggle L, switch cockpit and chase view, brake, reverse, park and exit. Check the lane edge and ground footprint, lens bloom, glare, indicator side and light shutdown.
-- [ ] Compare the dry and wet sedan. Check droplets and window reflections in motion. Compare the live 4×4 at the same pickup position. Check a full wipe and the return to rest. Compare wet braking on level ground with the same entry speed.
-- [ ] Drive both grades and inspect the most acute turns at normal speed and frame by frame. Check for roll that snaps back, rotation discontinuities, apparent sliding, penetration and floating. Confirm the rank taxi can dwell and leave.
-- [ ] Pass through both LOD thresholds in both directions. The high-detail rig transitions at 43 m outward and 37 m inward. The distant version changes to a 452–460 triangle three-dimensional proxy at 122 m outward and 110 m inward. Through cars hide at 205 m. Inspect wheel phase and roofline continuity.
-- [ ] Check 120 live ticks with at least 50 moving cars. Record the visible count, tread error and road gap. The separate 56-car rendering test uses a high-detail parked grid at 1280×720. Record adapter, draw calls, median and p95. Repeat on a real mid-range GPU at the same resolution and preset, with at least 1,800 measured frames per condition. A 60 Hz target permits 16.67 ms per frame. Software rendering validates imagery only.
-- [ ] Compare the full-detail and proxy grids. Through traffic uses one MultiMesh per model at extreme range. Each group reserves one slot per car of that type, sets an active count and updates its bounds. Verify that empty groups draw nothing and that display-range crossings keep the paint colour. The two grids use very different geometry and materials, so their difference includes both LOD and batching.
+The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two on Windows. The grade walk follows every wheel in the traffic (rolling to a hundredth of a millimetre, on the road to 0.03 mm), drives and brakes the 4×4 on both slopes, dry and wet.
 
-### Measurements before the cabin and atlas pass
+**For a close look**, build with `-p:CheckBazaar=true` and open the fleet lab, a bare street with the real cars and people. It loads in seconds, where the whole city takes a minute and 11 GB on a processor:
 
-[Hosted Godot test of 1530c48](https://github.com/albalaeff/Everest-Game/actions/runs/51054694970) counted 98,514 visible triangles on the parked player vehicle. All 24 wheel contacts on nine parked vehicles cleared the collision and paving checks. The live grade walk found 120 traffic vehicles, at least 118 moving each sampled tick, with up to 25 in display range. Across 11,460 rolling samples the maximum wheel arc error was 0.016 mm rounded up and the maximum road contact error was 0.034 mm rounded up. Both drives passed the headlight, boarding, braking and exit checks. The measured stopping distances were 5.64 m from 9.36 m/s downhill and 4.70 m from 8.84 m/s uphill. Entry speeds differed, so these are two separate regression observations.
+```sh
+EVEREST_LAB=out EVEREST_LAB_DO="row:Rank,Kite,Bus:2.6 shot:taxi:-3,1.6,-5:-2.6,.9,0:40" godot --path godot res://tools/fleet-lab.tscn
+```
 
-### Isolated renderer check
+Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `seat:name:pitch,yaw` for the driver's view and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
 
-[Windows vehicle inspection](https://github.com/albalaeff/Everest-Game/actions/runs/51056771432) rendered all eleven model types and the three paint selections for the parked types. In the fixed headlamp comparison, 74 sampled pixels brightened by more than 0.18 in the red channel. The shader tests checked the 2,048² maps and 11 mip levels.
-
-The high-detail grid used 785 draw calls including the ground. The same 56 placements with four instanced proxy meshes used five. This is a deliberately dense comparison of two representations. The Microsoft Basic Render Driver took a median 2,571 ms and p95 2,631 ms per frame over 30 measured high-detail frames at 1280 × 720 after six warm-up frames. Use a hardware run to set shipping limits.
+Look for: a face behind each windscreen, hands on the wheel, heads under the roof, feet on the pegs, wheels that neither slide nor float, lamps that light at dusk, no step where a car changes its level of detail.
 
 ### Measured wet braking
 
