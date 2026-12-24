@@ -95,12 +95,5 @@ internal sealed partial class Traveller
         }
     }
 
-    /// <summary>Where the wrists, the ankles and the hips are on the chassis, for the lab.</summary>
-    internal string Report()
-    {
-        string Of(Limb l) => $"{Pose(l.Arm).Origin:F2} {Pose(l.Wrist).Origin:F2} foot {Pose(l.Foot).Origin:F2} thigh {Pose(l.Hip).Origin.DistanceTo(Pose(l.Foot).Origin):F2}";
-        return $"hips={Pose(_pelvis).Origin:F2} L {Of(_sides[0])} R {Of(_sides[1])}";
-    }
-
     private static Basis Level(Basis basis) => new(Vector3.Up, basis.GetEuler().Y);
 }

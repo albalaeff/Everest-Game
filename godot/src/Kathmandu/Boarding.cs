@@ -76,6 +76,10 @@ internal sealed class Boarding
         return new(new Basis(new Quaternion(Vector3.Up, up)) * new Basis(Vector3.Up, yaw + turn), place with { Y = height });
     }
 
+    // Beside a wall one stands farther from the door, and leans in to push it.
+    private float Bend(float t) => Act.Entering ? 0
+        : .16f * Mathf.Clamp((DriverDoor.Wide - _room) * 10, 0, 1) * DoorAct.Ease(1.96f, 2.40f, t) * (1 - DoorAct.Ease(2.64f, 3.1f, t));
+
     private Transform3D Chassis(Transform3D street) => _car.GlobalTransform.AffineInverse() * street;
 
     // Level on the street, and square with the car once seated.
@@ -116,7 +120,7 @@ internal sealed class Boarding
             ? (door.Outer(car, Act.Outer.At(t)), door.Pull(car, Act.Pull.At(t)))
             : t < 1.5f ? (door.Release(car, Act.Lever.At(t)), door.Pull(car, Act.Pull.At(t)))
             : (default, door.Push(car, Act.Push.At(t)));
-        _body.Board(_car, new(Chassis(stand), sit, Act.Roll.At(t), Act.Pitch.At(t), left, right, leftIn, rightIn,
+        _body.Board(_car, new(Chassis(stand), sit, Act.Roll.At(t), Act.Pitch.At(t) + Bend(t), left, right, leftIn, rightIn,
             hand, next, Act.Left.At(t), Act.Right.At(t)));
     }
 
