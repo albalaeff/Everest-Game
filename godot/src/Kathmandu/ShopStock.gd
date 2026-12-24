@@ -60,6 +60,19 @@ const HUES := {
     "grinder": ["26292e", "8a2a1c"], "chair": ["7a2620", "2c5558", "4a342c"], "basin": ["f0ece2"], "sack_rice": ["2f7a3a", "b5231c", "2f5f9a"],
 }
 
+# What waits under the display tables: low things, for the board is 22 cm under the lowest top.
+const UNDER := {
+    "trek": ["gear_box", "sack_down"], "oxygen": ["case_hard", "gear_box"], "kirana": ["noodles", "tin"],
+    "craft": ["bowl_sing", "shawl_fold"], "momo": ["plates", "tumblers"], "tea": ["biscuits", "bowls"],
+    "textile": ["fleece_fold", "shawl_fold"], "pharmacy": ["carton", "first_aid"], "mobile": ["phone_box", "charger"],
+    "barber": ["towel_fold", "aftershave"], "tailor": ["fleece_fold", "cone"], "butcher": ["poly_bag", "tray_steel"],
+    "produce": ["eggs", "poly_bag"], "mithai": ["sweet_box", "biscuits"], "books": ["notebook", "book"],
+    "cafe": ["coffee_bag", "cup_dry"],
+}
+
+
+var against_wall := true
+
 
 func _r(i: float) -> float:
     return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
@@ -97,8 +110,9 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
                 var n := first * 31.0 + c * 7.0 + d * 3.0 + h
                 if h == high - 1 and d == 0 and _r(n) < lack and cols * rows * high > 1:
                     continue
-                # Nobody sees the heart of a stack: behind the front only its top and its ends.
-                if d > 0 and h < high - 1 and c > 0 and c < cols - 1:
+                # Nobody sees the heart of a stack: behind the front only its top and its ends, and its
+                # back where one can walk round it.
+                if d > 0 and (against_wall or d < rows - 1) and h < high - 1 and c > 0 and c < cols - 1:
                     continue
                 var place := p + Vector3((c - (cols - 1) * 0.5) * pitch, h * own.size.y, area.y * 0.5 - own.size.z * 0.5 - d * step.z)
                 place += Vector3(_r(n + 0.3) - 0.5, 0.0, _r(n + 0.7) - 0.5) * gap * 0.7
@@ -153,6 +167,33 @@ func crate(k, p: Vector3, w: float, h: float, d: float) -> void:
         k.box(p + Vector3(s * (w / 2 - 0.002), h / 2, 0), Vector3(0.004, h, d), CARTON, "paper")
         k.box(p + Vector3(0, h / 2, s * (d / 2 - 0.002)), Vector3(w, h, 0.004), CARTON, "paper")
         k.box(p + Vector3(s * (w / 2 + 0.012), h - 0.03, 0), Vector3(0.003, 0.07, d - 0.01), "a87f50", "paper", Vector3(0, 0, s * 0.42))
+
+
+# A carton as it came from the depot, taped shut.
+func carton(k, p: Vector3, size: Vector3, yaw: float) -> void:
+    var turn := Vector3(0, yaw, 0)
+    k.box(p + Vector3.UP * (size.y / 2), size, CARTON, "paper", turn)
+    k.box(p + Vector3.UP * (size.y / 2), Vector3(0.05, size.y + 0.002, size.z + 0.002), "c9a877", "paper", turn)
+    k.box(p + Vector3.UP * (size.y + 0.0006), Vector3(size.x - 0.01, 0.0012, 0.003), "6b4d2e", "paper", turn)
+
+
+# The spare stock on the board under a display table: cartons and more of what the shop sells.
+func under(k, trade: String, p: Vector3, i: int) -> void:
+    var goods: Array = UNDER[trade]
+    for j in 3:
+        var at := p + Vector3((j - 1) * 0.42, 0, 0)
+        var what := (i + j) % 3
+        if what == 2:
+            var size := Vector3(0.34 + 0.05 * _r(i + 3.0), 0.17 + 0.03 * _r(i + 5.0), 0.36)
+            carton(k, at, size, (_r(i * 3.0 + j) - 0.5) * 0.2)
+            continue
+        var good: String = goods[what % goods.size()]
+        var boxed: bool = j == 1 and k.bounds(good).size.x < 0.2
+        if boxed:
+            crate(k, at, 0.37, 0.11, 0.42)
+        var high: int = maxi(1, floori(0.2 / k.bounds(good).size.y))
+        fill(k, good, at + Vector3.UP * (0.008 if boxed else 0.0), Vector2(0.35, 0.4) if boxed else Vector2(0.4, 0.46),
+            {"i": i * 2 + j, "high": high, "each": 2, "light": 0.62, "loose": 0.01, "lack": 0.3})
 
 
 # A slatted market crate.

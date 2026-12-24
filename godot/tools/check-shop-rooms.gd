@@ -3,7 +3,8 @@ extends SceneTree
 const ROOM = preload("res://src/Kathmandu/ShopRoom.gd")
 # What a card has to draw with every good at its finest, which it never is: engine-made levels of
 # detail and each batch's own distance bring a view of a room down to 30,000 to 180,000.
-# Batches count draws; the goods share two materials.
+# Batches count draws; the goods share two materials. Only what is drawn close up counts: the
+# coarser fruit and the plain blocks that stand in farther off (visibility_range_begin) replace it.
 const MOST_TRIANGLES := 2700000
 const MOST_BATCHES := 150
 var failures := 0
@@ -36,13 +37,18 @@ func run() -> void:
             room.visit(Vector3(0, 1.63, -2.0), 0.1)
             var tris := 0
             var instances := 0
-            for batch in room.get_node("Fittings").find_children("*", "MultiMeshInstance3D", true, false):
+            var batches := 0
+            for batch in room.find_children("*", "MultiMeshInstance3D", true, false):
+                if batch.visibility_range_begin > 0.:
+                    continue
+                batches += 1
+                if not room.get_node("Fittings").is_ancestor_of(batch):
+                    continue
                 var multi: MultiMesh = batch.multimesh
                 tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
                 instances += multi.instance_count
-            var batches: int = room.find_children("*","MultiMeshInstance3D",true,false).size()
             print(trade," #",layout,": ",instances," pieces, ",tris," triangles, ",batches," batches")
-            check(instances > 400 and tris < MOST_TRIANGLES, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
+            check(instances > 300 and tris < MOST_TRIANGLES, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
             check(batches < MOST_BATCHES, "%s #%d: %d batches" % [trade,layout,batches])
             peak = maxi(peak, tris)
             check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")

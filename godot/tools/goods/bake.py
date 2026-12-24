@@ -1,6 +1,7 @@
 """Builds godot/goods/ShopGoods.glb, the goods on the shelves of Kathmandu's shops.
 
-    uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python bpy numpy scipy scikit-image
+    uv venv --python 3.13 .venv
+    uv pip install --python .venv/bin/python bpy numpy scipy scikit-image
     .venv/bin/python bake.py ../../goods/ShopGoods.glb [name ...]
 
 With names, only those goods are built again and the rest come from the last run (GOODS_CACHE).
@@ -49,7 +50,11 @@ def openness(p, n, tris, all_p, hangs, reach, rays=44):
     side = np.cross(n, np.where(np.abs(n[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]]))
     side /= np.linalg.norm(side, axis=1, keepdims=True)
     up = np.cross(n, side)
-    ways = disc[None, :, :1] * side[:, None] + disc[None, :, 1:2] * up[:, None] + disc[None, :, 2:] * n[:, None]
+    ways = (
+        disc[None, :, :1] * side[:, None]
+        + disc[None, :, 1:2] * up[:, None]
+        + disc[None, :, 2:] * n[:, None]
+    )
     start = p + n * 0.0006
     out = np.empty(len(p))
     cast = tree.ray_cast
@@ -84,15 +89,19 @@ def build(name):
         # Points shared by neighbours of one surface need one answer.
         key = np.round(np.hstack([p * 2e4, n * 50])).astype(np.int64)
         _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
-        open_ = np.ones(len(p)) if glass else openness(p[first], n[first], tris, all_p, good.hangs, good.reach)[back.ravel()]
+        open_ = (
+            np.ones(len(p))
+            if glass
+            else openness(p[first], n[first], tris, all_p, good.hangs, good.reach)[back.ravel()]
+        )
         surfaces.append((glass, p, n, uv, np.hstack([c, open_[:, None]]), k, t))
     # glTF is anticlockwise seen from outside, as the shapes here are.
     return name, surfaces
 
 
 def far(surfaces):
-    """What a plain block needs to pass for the good from across the street: its mean colour, how much of it
-    is dyed, and its largest print."""
+    """What a plain block needs to pass for the good from across the street: its mean colour,
+    how much of it is dyed, and its largest print."""
     p, c, k, t = [], [], [], []
     base = 0
     for _glass, q, _n, _uv, colour, kind, tris in surfaces:
@@ -143,7 +152,12 @@ def write(path, goods):
                 COLOR_0=put(np.round(c * 255).astype(np.uint8), "VEC4", 5121, 34962, norm=True),
             )
             wide = len(p) > 65535
-            idx = put(t.astype(np.uint32 if wide else np.uint16).reshape(-1, 1), "SCALAR", 5125 if wide else 5123, 34963)
+            idx = put(
+                t.astype(np.uint32 if wide else np.uint16).reshape(-1, 1),
+                "SCALAR",
+                5125 if wide else 5123,
+                34963,
+            )
             prims.append(dict(attributes=attr, indices=idx, material=int(glass)))
         meshes.append(dict(name=name, primitives=prims))
         nodes.append(dict(name=name, mesh=len(meshes) - 1, extras=far(surfaces)))

@@ -75,7 +75,13 @@ def curve(points, n):
         a, b, c, d = q[k : k + 4]
         t = np.linspace(0, 1, 24, endpoint=False)[:, None]
         out.append(
-            0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3)
+            0.5
+            * (
+                2 * b
+                + (c - a) * t
+                + (2 * a - 5 * b + 4 * c - d) * t**2
+                + (3 * b - a - 3 * c + d) * t**3
+            )
         )
     line = np.vstack([*out, p[-1:]])
     run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
@@ -141,7 +147,9 @@ class Good:
 
     # Surfaces -------------------------------------------------------------------------------
 
-    def grid(self, p, colour, stuff, uv=None, wrap=False, flip=False, both=False, crease=None, **kw):
+    def grid(
+        self, p, colour, stuff, uv=None, wrap=False, flip=False, both=False, crease=None, **kw
+    ):
         """A surface given as rows of points, lit on the side that columns x rows point to."""
         p = np.asarray(p, float)
         rows, cols = p.shape[:2]
@@ -176,11 +184,13 @@ class Good:
         return self
 
     def lathe(self, profile, colour, stuff, seg=28, uv=None, wide=None, bend=34, **kw):
-        """A turned form: (radius, height) from the bottom up on the outside. Sharp corners stay sharp.
+        """A turned form: (radius, height) from the bottom up on the outside, sharp corners kept.
         ``wide`` changes the ring: a function of (angle, height) that scales the radius."""
         p = np.asarray(profile, float)
         d = np.diff(p, axis=0)
-        turnings = np.degrees(np.abs(np.arctan2(d[1:, 1] * d[:-1, 0] - d[1:, 0] * d[:-1, 1], (d[1:] * d[:-1]).sum(1))))
+        turnings = np.degrees(
+            np.abs(np.arctan2(d[1:, 1] * d[:-1, 0] - d[1:, 0] * d[:-1, 1], (d[1:] * d[:-1]).sum(1)))
+        )
         cuts = [0, *(np.where(turnings > bend)[0] + 1), len(p) - 1]
         a = np.linspace(0, 2 * np.pi, seg + 1)
         run = np.r_[0, np.cumsum(np.linalg.norm(d, axis=1))]
@@ -188,11 +198,24 @@ class Good:
             q, r = p[s : e + 1], run[s : e + 1]
             if len(q) < 2 or run[e] - run[s] < 1e-7:
                 continue
-            ring = q[:, None, 0] * (wide(a[None], q[:, None, 1]) if wide else 1) * np.ones_like(a)[None]
-            pts = np.stack([np.sin(a)[None] * ring, np.broadcast_to(q[:, None, 1], ring.shape), np.cos(a)[None] * ring], 2)
+            ring = (
+                q[:, None, 0]
+                * (wide(a[None], q[:, None, 1]) if wide else 1)
+                * np.ones_like(a)[None]
+            )
+            pts = np.stack(
+                [
+                    np.sin(a)[None] * ring,
+                    np.broadcast_to(q[:, None, 1], ring.shape),
+                    np.cos(a)[None] * ring,
+                ],
+                2,
+            )
             if uv == "wrap":
                 span = (p[e, 1] - p[s, 1]) or 1
-                m = np.stack(np.meshgrid((a / (2 * np.pi) + 0.5) % 1.0001, 1 - (q[:, 1] - p[s, 1]) / span), 2)
+                m = np.stack(
+                    np.meshgrid((a / (2 * np.pi) + 0.5) % 1.0001, 1 - (q[:, 1] - p[s, 1]) / span), 2
+                )
                 # The print's middle faces the shopper, its seam the wall.
                 half = np.linspace(0, 1, seg + 1)
                 m[..., 0] = half[None]
@@ -202,40 +225,92 @@ class Good:
             self.grid(pts, colour, stuff, uv=m, wrap=True, **kw)
         return self
 
-    def folded(self, w, h, d, colour, stuff, layers=3, print_=None, repeat=0.2, seed=0, crisp=6, **kw):
+    def folded(
+        self, w, h, d, colour, stuff, layers=3, print_=None, repeat=0.2, seed=0, crisp=6, **kw
+    ):
         """Cloth folded flat: each layer turned back at the front, none quite in line."""
         rng = np.random.default_rng(seed + 5)
         t = h / layers
         base, spin = self._at.copy(), self._turn.copy()
         for k in range(layers):
             ww, dd = w * rng.uniform(0.965, 1), d * rng.uniform(0.96, 1)
-            slack = lambda p, k=k: p + np.stack(
-                [0.002 * noise(p, 30, k), (0.0035 * noise(p * [1, 0.2, 1], 17, 3) + 0.0012 * noise(p, 60, 9)) * smooth(0, t, p[:, 1] if k == 0 else p[:, 1] + t), 0.003 * noise(p, 22, k + 5)], 1)
+            slack = lambda p, k=k: (
+                p
+                + np.stack(
+                    [
+                        0.002 * noise(p, 30, k),
+                        (0.0035 * noise(p * [1, 0.2, 1], 17, 3) + 0.0012 * noise(p, 60, 9))
+                        * smooth(0, t, p[:, 1] if k == 0 else p[:, 1] + t),
+                        0.003 * noise(p, 22, k + 5),
+                    ],
+                    1,
+                )
+            )
             prints = None
             if print_:
                 a, b, c = ww / repeat, t / repeat, dd / repeat
-                prints = dict(front=(print_, (0, 0, a, b)), back=(print_, (0, 0, a, b)), left=(print_, (0, 0, c, b)), right=(print_, (0, 0, c, b)), top=(print_, (0, 0, a, c)))
-            at = base + spin @ np.array([rng.uniform(-1, 1) * w * 0.008, k * t, rng.uniform(-1, 1) * d * 0.01])
+                prints = dict(
+                    front=(print_, (0, 0, a, b)),
+                    back=(print_, (0, 0, a, b)),
+                    left=(print_, (0, 0, c, b)),
+                    right=(print_, (0, 0, c, b)),
+                    top=(print_, (0, 0, a, c)),
+                )
+            at = base + spin @ np.array(
+                [rng.uniform(-1, 1) * w * 0.008, k * t, rng.uniform(-1, 1) * d * 0.01]
+            )
             self._at = at
-            self.box(ww, t * 1.03, dd, colour, stuff, r=t * 0.49, seg=2, crisp=crisp, skew=slack, prints=prints, **kw)
+            self.box(
+                ww,
+                t * 1.03,
+                dd,
+                colour,
+                stuff,
+                r=t * 0.49,
+                seg=2,
+                crisp=crisp,
+                skew=slack,
+                prints=prints,
+                **kw,
+            )
         self._at = base
         return self
 
     def disc(self, r, y, colour, stuff, seg=24, down=False, inner=0.0, print_=None, **kw):
         a = np.linspace(0, 2 * np.pi, seg + 1)
         rings = np.array([r, inner])
-        p = np.stack([np.sin(a)[None] * rings[:, None], np.full((2, seg + 1), y), np.cos(a)[None] * rings[:, None]], 2)
-        uv = np.stack([p[..., 0] / (2 * r) + 0.5, p[..., 2] / (2 * r) + 0.5], 2) if print_ else p[..., [0, 2]]
+        p = np.stack(
+            [
+                np.sin(a)[None] * rings[:, None],
+                np.full((2, seg + 1), y),
+                np.cos(a)[None] * rings[:, None],
+            ],
+            2,
+        )
+        uv = (
+            np.stack([p[..., 0] / (2 * r) + 0.5, p[..., 2] / (2 * r) + 0.5], 2)
+            if print_
+            else p[..., [0, 2]]
+        )
         return self.grid(p, colour, stuff, uv=uv, wrap=True, flip=down, print_=print_, **kw)
 
     def box(self, w, h, d, colour, stuff, r=0.002, seg=1, prints=None, skew=None, crisp=1, **kw):
-        """A box resting on y = 0 with rounded edges. ``prints`` maps faces (front, back, left, right,
-        top, bottom) to a family, or to (family, (u0, v0, u1, v1)). ``skew`` moves its points."""
+        """A box resting on y = 0 with rounded edges. ``prints`` maps faces (front, back, left,
+        right, top, bottom) to a family, or to (family, (u0, v0, u1, v1)). ``skew`` moves its
+        points."""
         half = np.array([w, h, d]) / 2
         r = min(r, half.min() * 0.98)
         inner = half - r
-        faces = dict(front=(0, 1, 2, 1), back=(0, 1, 2, -1), right=(2, 1, 0, 1), left=(2, 1, 0, -1), top=(0, 2, 1, 1), bottom=(0, 2, 1, -1))
+        faces = dict(
+            front=(0, 1, 2, 1),
+            back=(0, 1, 2, -1),
+            right=(2, 1, 0, 1),
+            left=(2, 1, 0, -1),
+            top=(0, 2, 1, 1),
+            bottom=(0, 2, 1, -1),
+        )
         for name, (iu, iv, iw, s) in faces.items():
+
             def line(k):
                 edge = np.sin(np.linspace(-np.pi / 4, 0, seg + 1)) * r * 1.41421
                 mid = np.linspace(-inner[k], inner[k], crisp + 1)[1:-1]
@@ -246,7 +321,11 @@ class Good:
             q = np.zeros((*u.shape, 3))
             # Towards the shopper: u to the right seen from outside, v up.
             mirror = {"front": 1, "back": -1, "right": -1, "left": 1, "top": 1, "bottom": 1}[name]
-            q[..., iu], q[..., iv], q[..., iw] = u * mirror, v * (-1 if name == "top" else 1), s * half[iw]
+            q[..., iu], q[..., iv], q[..., iw] = (
+                u * mirror,
+                v * (-1 if name == "top" else 1),
+                s * half[iw],
+            )
             core = np.clip(q, -inner, inner)
             n = unit(q - core + 1e-15 * np.sign(q))
             q = core + n * r
@@ -268,7 +347,9 @@ class Good:
             if skew:
                 step = 1e-4
                 b0 = skew(p)
-                side = unit(np.cross(m, np.where(np.abs(m[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]])))
+                side = unit(
+                    np.cross(m, np.where(np.abs(m[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]]))
+                )
                 up = np.cross(m, side)
                 m = unit(np.cross(skew(p + side * step) - b0, skew(p + up * step) - b0))
                 p = b0
@@ -278,7 +359,10 @@ class Good:
     def tube(self, line, r, colour, stuff, sides=10, caps=True, n=None, flat=1.0, **kw):
         """A round bar along a line. ``r`` may vary along it. ``flat`` squashes its section."""
         p = curve(line, n) if n else np.asarray(line, float)
-        r = np.broadcast_to(np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, np.size(r)), np.atleast_1d(r)), len(p))
+        r = np.broadcast_to(
+            np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, np.size(r)), np.atleast_1d(r)),
+            len(p),
+        )
         t = unit(np.gradient(p, axis=0))
         up = np.array([0, 0, 1.0]) if abs(t[0][2]) < 0.9 else np.array([0, 1.0, 0])
         x = unit(np.cross(up, t[0]))
@@ -297,7 +381,9 @@ class Good:
             for e, s in ((0, -1), (-1, 1)):
                 if r[e] < 1e-5:
                     continue
-                fan = np.stack([pts[e], np.broadcast_to(p[e] + t[e] * s * r[e] * 0.25, pts[e].shape)])
+                fan = np.stack(
+                    [pts[e], np.broadcast_to(p[e] + t[e] * s * r[e] * 0.25, pts[e].shape)]
+                )
                 self.grid(fan, colour, stuff, wrap=True, flip=s < 0, **kw)
         return self
 
@@ -324,7 +410,7 @@ class Good:
         return self.grid(p, colour, stuff, uv=m, **kw)
 
     def sculpt(self, sdf, low, high, step, colour, stuff, faces=4000, blur=0.0, project=None, **kw):
-        """The skin of a solid given by its distance function, thinned to about ``faces`` triangles."""
+        """The skin of a solid given by its distance function, thinned to about ``faces``."""
         import bpy
 
         low, high = np.array(low, float), np.array(high, float)
@@ -357,7 +443,9 @@ class Good:
 
         grad = np.stack(np.gradient(d, step), 3)
         where = ((p - low) / step).T
-        n = np.stack([map_coordinates(grad[..., k], where, order=1, mode="nearest") for k in range(3)], 1)
+        n = np.stack(
+            [map_coordinates(grad[..., k], where, order=1, mode="nearest") for k in range(3)], 1
+        )
         n = unit(n)
         face = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
         turned = (face * n[t].mean(axis=1)).sum(1) < 0
@@ -366,11 +454,15 @@ class Good:
             uv = project(p, n)
         else:
             k = np.abs(n).argmax(1)
-            uv = np.where((k == 0)[:, None], p[:, [2, 1]], np.where((k == 1)[:, None], p[:, [0, 2]], p[:, [0, 1]]))
+            uv = np.where(
+                (k == 0)[:, None],
+                p[:, [2, 1]],
+                np.where((k == 1)[:, None], p[:, [0, 2]], p[:, [0, 1]]),
+            )
         return self.add(p, n, uv, t, colour, stuff, **kw)
 
     def plate(self, outline, thick, colour, stuff, bevel=0.0, **kw):
-        """A flat piece cut to an outline in x and y (anticlockwise), ``thick`` along z, its edges ground."""
+        """A flat piece cut to an outline in x and y (anticlockwise), ``thick`` along z."""
         import bpy  # noqa: F401 - brings mathutils along
         from mathutils import Vector
         from mathutils.geometry import tessellate_polygon
@@ -388,8 +480,21 @@ class Good:
         t[back] = t[back][:, ::-1]
         flat = np.c_[inner, np.full(len(o), thick / 2)]
         self.add(flat, np.tile([0, 0, 1.0], (len(o), 1)), inner, t, colour, stuff, **kw)
-        self.add(flat * [1, 1, -1], np.tile([0, 0, -1.0], (len(o), 1)), inner, t[:, ::-1], colour, stuff, **kw)
-        rims = [(inner, thick / 2), (o, thick / 2 - bevel), (o, bevel - thick / 2), (inner, -thick / 2)]
+        self.add(
+            flat * [1, 1, -1],
+            np.tile([0, 0, -1.0], (len(o), 1)),
+            inner,
+            t[:, ::-1],
+            colour,
+            stuff,
+            **kw,
+        )
+        rims = [
+            (inner, thick / 2),
+            (o, thick / 2 - bevel),
+            (o, bevel - thick / 2),
+            (inner, -thick / 2),
+        ]
         for (p, z), (q, w) in zip(rims[:-1], rims[1:], strict=True):
             if abs(z - w) < 1e-9 and bevel == 0:
                 continue
@@ -398,10 +503,25 @@ class Good:
                 c = np.array([[*q[i], w], [*q[j], w], [*p[j], z], [*p[i], z]])
                 n = np.cross(c[1] - c[0], c[3] - c[0])
                 if np.linalg.norm(n) > 1e-14:
-                    self.add(c, np.tile(n, (4, 1)), c[:, :2], [[0, 1, 2], [0, 2, 3]], colour, stuff, **kw)
+                    self.add(
+                        c, np.tile(n, (4, 1)), c[:, :2], [[0, 1, 2], [0, 2, 3]], colour, stuff, **kw
+                    )
         return self
 
-    def decal(self, sdf, middle, w, h, print_, stuff="paper", away=0.0008, back=False, n=10, colour="ffffff", **kw):
+    def decal(
+        self,
+        sdf,
+        middle,
+        w,
+        h,
+        print_,
+        stuff="paper",
+        away=0.0008,
+        back=False,
+        n=10,
+        colour="ffffff",
+        **kw,
+    ):
         """A printed patch laid on a sculpted solid's front, following its skin."""
         s = -1 if back else 1
 
@@ -410,7 +530,9 @@ class Good:
             p = np.stack([x, y, np.full_like(x, middle[2])], 2)
             return x, y, skin(sdf, p, [0, 0, -s])[..., 2] + away * s
 
-        return self.sheet(at, n, n, colour, stuff, uv=lambda u, v: np.stack([u, 1 - v], 2), print_=print_, **kw)
+        return self.sheet(
+            at, n, n, colour, stuff, uv=lambda u, v: np.stack([u, 1 - v], 2), print_=print_, **kw
+        )
 
     def copy(self, other, x=0.0, y=0.0, z=0.0, rx=0, ry=0, rz=0, s=1.0):
         """Set another good down inside this one."""
@@ -454,7 +576,12 @@ def drum(p, a, b, r, edge=0.0):
     l = np.linalg.norm(b - a)
     w = (b - a) / l
     h = (p - a) @ w
-    q = np.stack([np.linalg.norm(p - a - h[..., None] * w, axis=-1) - r, np.abs(h - l / 2) - l / 2], -1) + edge
+    q = (
+        np.stack(
+            [np.linalg.norm(p - a - h[..., None] * w, axis=-1) - r, np.abs(h - l / 2) - l / 2], -1
+        )
+        + edge
+    )
     return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - edge
 
 

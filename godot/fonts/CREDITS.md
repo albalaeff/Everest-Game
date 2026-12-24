@@ -38,3 +38,11 @@ font file is added to the game.
 painted by [paint-city-signs.mjs](../tools/paint-city-signs.mjs) in Yatra One, Kalam, Khand, Baloo 2,
 Rozha One, Mukta and Teko (SIL Open Font License 1.1, from the [Fontsource](https://fontsource.org)
 packages). No font file is added to the game.
+
+## The labels on the shops' goods
+
+[shop_goods.jpg](../textures/shop_goods.jpg) is a picture of made-up brands, book titles and cloth
+patterns, painted by [paint-shop-goods.mjs](../tools/paint-shop-goods.mjs) in Yatra One, Khand,
+Baloo 2, Rozha One, Mukta, Oswald, Playfair Display, Lobster, Bebas Neue, Abril Fatface, Archivo
+Black, Courier Prime and Poppins (SIL Open Font License 1.1, from the
+[Fontsource](https://fontsource.org) packages). No font file is added to the game.

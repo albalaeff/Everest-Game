@@ -70,7 +70,9 @@ const bars = (x, y, w, h) =>
   list(34, (i) => box(x + (i * w) / 34, y, (rnd(0.25, 0.95) * w) / 34, h, "#111")) +
   say(x + w / 2, y + h + 11, "8 901030 " + Math.floor(rnd(100000, 999999)), 11, "#111", "courier");
 const small = (x, y, w, rows, fill, size = 7) =>
-  list(rows, (i) => box(x, y + i * size * 1.6, w * rnd(0.7, 1), size * 0.55, fill, 1, 'opacity=".75"'));
+  list(rows, (i) =>
+    box(x, y + i * size * 1.6, w * rnd(0.7, 1), size * 0.55, fill, 1, 'opacity=".75"'),
+  );
 const star = (x, y, r, n, fill, inner = 0.8) =>
   shape(
     "M" +
@@ -94,7 +96,11 @@ const hills = (w, y, h, sky, snow, rock, more = 1) => {
     shape(path, snow) +
     list(n + 1, (i) => {
       const [x, t] = tops[i];
-      return shape(`M${x} ${t}l${rnd(8, 22)} ${h * 0.5}l${-rnd(2, 12)} ${h * 0.2}l${rnd(20, 40)} ${h * 0.5}L${x + w / n} ${y + h}L${x} ${y + h}Z`, rock, 'opacity=".55"');
+      return shape(
+        `M${x} ${t}l${rnd(8, 22)} ${h * 0.5}l${-rnd(2, 12)} ${h * 0.2}l${rnd(20, 40)} ${h * 0.5}L${x + w / n} ${y + h}L${x} ${y + h}Z`,
+        rock,
+        'opacity=".55"',
+      );
     })
   );
 };
@@ -103,18 +109,39 @@ const bowl = (x, y, r, dish, broth) => {
   return (
     g +
     oval(x, y + r * 0.62, r * 0.95, r * 0.14, "#0004") +
-    shape(`M${x - r} ${y}Q${x - r * 0.75} ${y + r * 0.72} ${x - r * 0.3} ${y + r * 0.66}L${x + r * 0.3} ${y + r * 0.66}Q${x + r * 0.75} ${y + r * 0.72} ${x + r} ${y}Z`, dish) +
+    shape(
+      `M${x - r} ${y}Q${x - r * 0.75} ${y + r * 0.72} ${x - r * 0.3} ${y + r * 0.66}L${x + r * 0.3} ${y + r * 0.66}Q${x + r * 0.75} ${y + r * 0.72} ${x + r} ${y}Z`,
+      dish,
+    ) +
     oval(x, y, r, r * 0.34, "#fff") +
     oval(x, y, r * 0.93, r * 0.29, fill) +
     list(26, () => {
       const a = rnd(-0.75, 0.75) * r;
       const b = rnd(-0.17, 0.17) * r;
-      return line(`M${x + a} ${y + b}q${rnd(-30, 30)} ${rnd(-24, 8)} ${rnd(20, 60)} ${rnd(-10, 10)}t${rnd(-40, 30)} ${rnd(-8, 12)}`, ["#ffe39a", "#ffd266", "#f7bb45"][Math.floor(rnd(0, 3))], r * 0.05);
+      return line(
+        `M${x + a} ${y + b}q${rnd(-30, 30)} ${rnd(-24, 8)} ${rnd(20, 60)} ${rnd(-10, 10)}t${rnd(-40, 30)} ${rnd(-8, 12)}`,
+        ["#ffe39a", "#ffd266", "#f7bb45"][Math.floor(rnd(0, 3))],
+        r * 0.05,
+      );
     }) +
     oval(x + r * 0.34, y - r * 0.04, r * 0.2, r * 0.12, "#fff8e6") +
     oval(x + r * 0.34, y - r * 0.05, r * 0.1, r * 0.06, "#f39a1c") +
-    list(9, () => round(x + rnd(-0.6, 0.6) * r, y + rnd(-0.16, 0.14) * r, r * 0.035, ["#2f8a2e", "#c5231a", "#4fae3a"][Math.floor(rnd(0, 3))])) +
-    list(3, (i) => line(`M${x - r * 0.35 + i * r * 0.32} ${y - r * 0.42}q${r * 0.12} ${-r * 0.2} 0 ${-r * 0.36}t0 ${-r * 0.3}`, "#fff", r * 0.035, 'opacity=".5"'))
+    list(9, () =>
+      round(
+        x + rnd(-0.6, 0.6) * r,
+        y + rnd(-0.16, 0.14) * r,
+        r * 0.035,
+        ["#2f8a2e", "#c5231a", "#4fae3a"][Math.floor(rnd(0, 3))],
+      ),
+    ) +
+    list(3, (i) =>
+      line(
+        `M${x - r * 0.35 + i * r * 0.32} ${y - r * 0.42}q${r * 0.12} ${-r * 0.2} 0 ${-r * 0.36}t0 ${-r * 0.3}`,
+        "#fff",
+        r * 0.035,
+        'opacity=".5"',
+      ),
+    )
   );
 };
 
@@ -158,7 +185,13 @@ function noodles(i, w, h) {
   return (
     g +
     box(0, 0, w, h, fill) +
-    list(14, (k) => shape(`M${w / 2} 330L${w / 2 + 520 * Math.cos((k * Math.PI) / 7)} ${330 + 520 * Math.sin((k * Math.PI) / 7)}L${w / 2 + 520 * Math.cos((k * Math.PI) / 7 + 0.2)} ${330 + 520 * Math.sin((k * Math.PI) / 7 + 0.2)}Z`, c, 'opacity=".16"')) +
+    list(14, (k) =>
+      shape(
+        `M${w / 2} 330L${w / 2 + 520 * Math.cos((k * Math.PI) / 7)} ${330 + 520 * Math.sin((k * Math.PI) / 7)}L${w / 2 + 520 * Math.cos((k * Math.PI) / 7 + 0.2)} ${330 + 520 * Math.sin((k * Math.PI) / 7 + 0.2)}Z`,
+        c,
+        'opacity=".16"',
+      ),
+    ) +
     box(0, 0, w, 26, b) +
     box(0, h - 26, w, 26, b) +
     oval(w / 2, 118, 180, 74, c) +
@@ -206,9 +239,18 @@ function biscuit(i, w, h) {
         list(9, (q) => round(x + 22 * Math.cos(q * 0.7), y + 22 * Math.sin(q * 0.7), 2.6, "#0005"))
       );
     }) +
-    say(26, 106, name, 74, light ? b : "#fff", "lobster", { at: "start", most: 272, rim: light ? "#fff" : "#0006", thick: 8 }) +
+    say(26, 106, name, 74, light ? b : "#fff", "lobster", {
+      at: "start",
+      most: 272,
+      rim: light ? "#fff" : "#0006",
+      thick: 8,
+    }) +
     say(30, 150, sub, 32, light ? "#333" : "#ffe9b0", "mukta", { at: "start" }) +
-    say(30, 204, "BISCUITS · 100 g e", 18, "#fff", "poppins", { at: "start", rim: "#0007", thick: 3 }) +
+    say(30, 204, "BISCUITS · 100 g e", 18, "#fff", "poppins", {
+      at: "start",
+      rim: "#0007",
+      thick: 3,
+    }) +
     box(0, 0, w, h, fill)
   );
 }
@@ -235,14 +277,28 @@ function carton(i, w, h) {
     round(w / 2, 316, 104, fill) +
     round(w / 2, 316, 104, "none", `stroke="${b}" stroke-width="6"`) +
     oval(w / 2, 358, 86, 30, "#e8e8e4") +
-    shape(`M${w / 2 - 80} 354Q${w / 2 - 30} 270 ${w / 2} 262Q${w / 2 + 34} 272 ${w / 2 + 80} 354Q${w / 2} 378 ${w / 2 - 80} 354Z`, bits) +
+    shape(
+      `M${w / 2 - 80} 354Q${w / 2 - 30} 270 ${w / 2} 262Q${w / 2 + 34} 272 ${w / 2 + 80} 354Q${w / 2} 378 ${w / 2 - 80} 354Z`,
+      bits,
+    ) +
     list(90, () => {
       const y = rnd(0, 1);
-      return round(w / 2 + rnd(-1, 1) * (12 + 62 * y), 276 + y * 82, rnd(1, 3.6), rnd() > 0.5 ? "#fff" : "#000", 'opacity=".22"');
+      return round(
+        w / 2 + rnd(-1, 1) * (12 + 62 * y),
+        276 + y * 82,
+        rnd(1, 3.6),
+        rnd() > 0.5 ? "#fff" : "#000",
+        'opacity=".22"',
+      );
     }) +
     (i === 4 || i === 7
       ? list(6, (k) => shape(`M${w / 2 - 90 + k * 36} 412q16 -30 34 -10q-12 22 -34 10`, "#4e9a3a"))
-      : list(6, (k) => shape(`M${w / 2 - 92 + k * 34} 402q26 -16 40 12q-26 6 -40 -12`, ["#c4161c", "#7a4a1e", "#4e8a2a"][k % 3]))) +
+      : list(6, (k) =>
+          shape(
+            `M${w / 2 - 92 + k * 34} 402q26 -16 40 12q-26 6 -40 -12`,
+            ["#c4161c", "#7a4a1e", "#4e8a2a"][k % 3],
+          ),
+        )) +
     say(w / 2, 458, "काठमाडौं मसला उद्योग", 23, ink, "mukta") +
     say(w / 2, 484, "Net Weight 100 g · MRP Rs " + (95 + i * 20), 17, ink, "poppins")
   );
@@ -286,9 +342,27 @@ function bottle(i, w, h) {
   const font = /[a-z]/i.test(name[0]) ? (i % 2 ? "archivo" : "lobster") : "baloo";
   return (
     box(0, 0, w, h, a) +
-    shape(`M0 ${h}Q${w * 0.3} ${h * 0.5} ${w * 0.55} ${h * 0.82}T${w} ${h * 0.62}V${h}Z`, b, 'opacity=".55"') +
-    (i === 1 || i === 6 ? hills(w, 92, 70, null, b === "#bfe6ff" ? "#e9f7ff" : "#c9b78a", a === "#1277c9" ? "#5aaee0" : "#8d8466") : "") +
-    say(w / 2, 112, name, 76, ink, font, { most: 280, rim: a === "#f4ead0" || a === "#f7d3e2" ? "#fff" : "#0004", thick: 8, turn: i === 0 ? -5 : 0 }) +
+    shape(
+      `M0 ${h}Q${w * 0.3} ${h * 0.5} ${w * 0.55} ${h * 0.82}T${w} ${h * 0.62}V${h}Z`,
+      b,
+      'opacity=".55"',
+    ) +
+    (i === 1 || i === 6
+      ? hills(
+          w,
+          92,
+          70,
+          null,
+          b === "#bfe6ff" ? "#e9f7ff" : "#c9b78a",
+          a === "#1277c9" ? "#5aaee0" : "#8d8466",
+        )
+      : "") +
+    say(w / 2, 112, name, 76, ink, font, {
+      most: 280,
+      rim: a === "#f4ead0" || a === "#f7d3e2" ? "#fff" : "#0004",
+      thick: 8,
+      turn: i === 0 ? -5 : 0,
+    }) +
     say(w / 2, 152, sub, 26, ink, "mukta", { most: 260 }) +
     small(16, 30, 84, 12, ink) +
     bars(414, 44, 78, 80)
@@ -318,13 +392,18 @@ function medicine(i, w, h) {
   return (
     box(0, 0, w, h, "#fbfbf9") +
     (flip === 0
-      ? shape(`M0 0H${w}V62Q${w / 2} 100 0 70Z`, a) + shape(`M0 70Q${w / 2} 100 ${w} 62V74Q${w / 2} 112 0 82Z`, b)
+      ? shape(`M0 0H${w}V62Q${w / 2} 100 0 70Z`, a) +
+        shape(`M0 70Q${w / 2} 100 ${w} 62V74Q${w / 2} 112 0 82Z`, b)
       : flip === 1
         ? box(0, 0, 58, h, a) + box(58, 0, 10, h, b)
         : box(0, h - 56, w, 56, a) + shape(`M${w} 0V${h - 56}H${w - 96}Z`, b)) +
-    say(flip === 1 ? 160 : 128, flip === 0 ? 142 : 88, name, 38, a, "poppins", { most: flip === 1 ? 164 : 220 }) +
+    say(flip === 1 ? 160 : 128, flip === 0 ? 142 : 88, name, 38, a, "poppins", {
+      most: flip === 1 ? 164 : 220,
+    }) +
     say(flip === 1 ? 160 : 128, flip === 0 ? 164 : 114, sub, 15, "#444", "mukta") +
-    (flip === 0 ? say(24, 40, "Rx", 28, "#fff", "playfair") : small(flip === 1 ? 84 : 16, 136, 90, flip === 1 ? 4 : 0, "#666", 6)) +
+    (flip === 0
+      ? say(24, 40, "Rx", 28, "#fff", "playfair")
+      : small(flip === 1 ? 84 : 16, 136, 90, flip === 1 ? 4 : 0, "#666", 6)) +
     say(210, h - 12, "Mfg. Lic. 18/" + (40 + i), 9, flip === 2 ? "#fff" : "#555", "poppins")
   );
 }
@@ -347,7 +426,24 @@ const TITLES = [
   ["Rivers of Nepal", "ATLAS", "#1b4332", "#d8f3dc", "#95d5b2"],
   ["Last Bus to Pokhara", "J. Moreno", "#ff7b00", "#fff", "#7f1d1d"],
 ];
-const FACES = ["playfair", "yatra", "oswald", "abril", "playfair", "abril", "mukta", "lobster", "playfair", "abril", "rozha", "bebas", "archivo", "oswald", "playfair", "bebas"];
+const FACES = [
+  "playfair",
+  "yatra",
+  "oswald",
+  "abril",
+  "playfair",
+  "abril",
+  "mukta",
+  "lobster",
+  "playfair",
+  "abril",
+  "rozha",
+  "bebas",
+  "archivo",
+  "oswald",
+  "playfair",
+  "bebas",
+];
 
 /** Break a title over lines of about n letters. */
 function wrap(words, n) {
@@ -364,18 +460,46 @@ function cover(i, w, h) {
   const rows = wrap(title, 11);
   const art = [
     () => hills(w, 250, 120, null, "#fff", b, 1.1) + round(190, 120, 26, b),
-    () => list(6, (k) => shape(`M0 ${230 + k * 26}Q64 ${190 + k * 26} 128 ${230 + k * 26}T256 ${230 + k * 26}V384H0Z`, k % 2 ? b : a, 'opacity=".8"')),
-    () => hills(w, 260, 110, null, "#fdfcf7", b) + line("M20 372Q90 330 120 344T236 300", "#e63946", 5, 'stroke-dasharray="10 8"'),
-    () => list(5, (k) => shape(`M${30 + k * 16} ${370 - k * 38}H${226 - k * 16}L${206 - k * 16} ${340 - k * 38}H${50 + k * 16}Z`, b)) + round(128, 190, 10, b),
-    () => list(7, (k) => shape(`M${10 + k * 38} 340l24 -44l24 44Z`, ["#f4a300", "#e63946", "#457b9d"][k % 3])) + hills(w, 230, 70, null, "#b7b7a4", "#6b705c"),
-    () => shape("M60 300q40 -90 110 -60q40 -10 50 10q-20 0 -34 14q-10 60 -80 64l-36 34q-4 -30 -10 -62Z", b) + round(176, 254, 5, "#222") + line("M20 340Q120 320 240 344", "#3a5a40", 7),
+    () =>
+      list(6, (k) =>
+        shape(
+          `M0 ${230 + k * 26}Q64 ${190 + k * 26} 128 ${230 + k * 26}T256 ${230 + k * 26}V384H0Z`,
+          k % 2 ? b : a,
+          'opacity=".8"',
+        ),
+      ),
+    () =>
+      hills(w, 260, 110, null, "#fdfcf7", b) +
+      line("M20 372Q90 330 120 344T236 300", "#e63946", 5, 'stroke-dasharray="10 8"'),
+    () =>
+      list(5, (k) =>
+        shape(
+          `M${30 + k * 16} ${370 - k * 38}H${226 - k * 16}L${206 - k * 16} ${340 - k * 38}H${50 + k * 16}Z`,
+          b,
+        ),
+      ) + round(128, 190, 10, b),
+    () =>
+      list(7, (k) =>
+        shape(`M${10 + k * 38} 340l24 -44l24 44Z`, ["#f4a300", "#e63946", "#457b9d"][k % 3]),
+      ) + hills(w, 230, 70, null, "#b7b7a4", "#6b705c"),
+    () =>
+      shape(
+        "M60 300q40 -90 110 -60q40 -10 50 10q-20 0 -34 14q-10 60 -80 64l-36 34q-4 -30 -10 -62Z",
+        b,
+      ) +
+      round(176, 254, 5, "#222") +
+      line("M20 340Q120 320 240 344", "#3a5a40", 7),
   ][i % 6]();
   const y = i % 2 ? 66 : 74;
   return (
     box(0, 0, w, h, a) +
     art +
     rows.map((r, k) => say(w / 2, y + k * 44, r, 42, ink, FACES[i], { most: 220 })).join("") +
-    say(w / 2, i % 4 === 1 ? 362 : y + rows.length * 44 - 8, by, 18, ink, "mukta", { most: 200, rim: i % 4 === 1 ? a : undefined, thick: 6 }) +
+    say(w / 2, i % 4 === 1 ? 362 : y + rows.length * 44 - 8, by, 18, ink, "mukta", {
+      most: 200,
+      rim: i % 4 === 1 ? a : undefined,
+      thick: 6,
+    }) +
     box(0, 0, 7, h, "#0003")
   );
 }
@@ -383,10 +507,28 @@ function cover(i, w, h) {
 function spine(i, w, h) {
   const [title, by, a, ink, b] = TITLES[i % 16];
   const [c, d] = i < 16 ? [a, ink] : [b, i % 2 ? "#fff" : "#1b1b1b"];
-  const words = i < 16 ? title : ["ATLAS OF PEAKS", "Everest 1953", "कथा", "Cooking", "SHERPA", "भूगोल", "Verses", "Grammar", "NEPAL", "उपन्यास", "Maps", "Trails"][i - 16];
+  const words =
+    i < 16
+      ? title
+      : [
+          "ATLAS OF PEAKS",
+          "Everest 1953",
+          "कथा",
+          "Cooking",
+          "SHERPA",
+          "भूगोल",
+          "Verses",
+          "Grammar",
+          "NEPAL",
+          "उपन्यास",
+          "Maps",
+          "Trails",
+        ][i - 16];
   return (
     box(0, 0, w, h, c) +
-    (i % 3 ? box(0, 40, w, 6, d, 0, 'opacity=".7"') + box(0, h - 70, w, 6, d, 0, 'opacity=".7"') : box(0, 0, w, 84, b)) +
+    (i % 3
+      ? box(0, 40, w, 6, d, 0, 'opacity=".7"') + box(0, h - 70, w, 6, d, 0, 'opacity=".7"')
+      : box(0, 0, w, 84, b)) +
     `<g transform="translate(${w / 2} ${h / 2 - 8}) rotate(90)">${say(0, 13, words, 38, d, FACES[(i * 5) % 16], { most: 300 })}</g>` +
     `<g transform="translate(${w / 2} ${h - 36})">${round(0, 0, 15, d, 'opacity=".85"')}${shape("M-10 7L-2 -8L3 0L6 -4L11 7Z", c)}</g>` +
     `<g transform="translate(${w / 2} 24) rotate(0)">${say(0, 0, by.split(" ").at(-1).slice(0, 8), 13, i % 3 ? d : "#fff", "mukta", { most: 56 })}</g>`
@@ -406,7 +548,13 @@ function map(i, w, h) {
     say(w / 2, 58, np, 48, "#fff", "yatra", { most: 220 }) +
     say(w / 2, 98, en, 28, "#ffe9a0", "bebas", { most: 226, gap: 1 }) +
     box(0, 372, w, 140, "#f4ecd2") +
-    list(7, (k) => line(`M0 ${386 + k * 17}Q${60 + k * 8} ${366 + k * 14} 128 ${392 + k * 15}T256 ${380 + k * 17}`, "#b08a4a", 1.6)) +
+    list(7, (k) =>
+      line(
+        `M0 ${386 + k * 17}Q${60 + k * 8} ${366 + k * 14} 128 ${392 + k * 15}T256 ${380 + k * 17}`,
+        "#b08a4a",
+        1.6,
+      ),
+    ) +
     line("M12 500Q70 440 120 452T246 392", "#c1121f", 4, 'stroke-dasharray="8 6"') +
     list(5, (k) => round(30 + k * 48, 484 - k * 20 + (k % 2) * 8, 5, "#c1121f")) +
     line("M0 420Q90 470 256 440", "#3d8bc4", 4) +
@@ -416,30 +564,74 @@ function map(i, w, h) {
 }
 
 function screen(i, w, h) {
-  const [g, fill] = blend("down", ...[["#0b2545", "#8da9c4", "#f4a261"], ["#240046", "#9d4edd", "#ff9e00"], ["#003049", "#2a9d8f", "#e9f5db"], ["#111", "#333", "#777"]][i]);
+  const [g, fill] = blend(
+    "down",
+    ...[
+      ["#0b2545", "#8da9c4", "#f4a261"],
+      ["#240046", "#9d4edd", "#ff9e00"],
+      ["#003049", "#2a9d8f", "#e9f5db"],
+      ["#111", "#333", "#777"],
+    ][i],
+  );
   return (
     g +
-    (i < 3 ? box(0, 0, w, h, fill) + hills(w, 230, 90, null, "#ffffffcc", "#4a5d73") : box(0, 0, w, h, "#f6f7f9") + box(0, 0, w, 58, "#1277c9")) +
+    (i < 3
+      ? box(0, 0, w, h, fill) + hills(w, 230, 90, null, "#ffffffcc", "#4a5d73")
+      : box(0, 0, w, h, "#f6f7f9") + box(0, 0, w, 58, "#1277c9")) +
     say(20, 24, "9:41", 17, "#fff", "poppins", { at: "start" }) +
     box(208, 12, 26, 12, "#fff", 3) +
     (i < 3
       ? say(w / 2, 100, "9:41", 66, "#fff", "poppins") +
         say(w / 2, 128, "बुधबार, पुस ८", 20, "#fff", "mukta") +
-        list(12, (k) => box(24 + (k % 4) * 54, 232 + Math.floor(k / 4) * 50, 38, 38, ["#25d366", "#1877f2", "#ff3b30", "#ffcc00", "#fff", "#5856d6", "#ff9500", "#34c759"][(k * 3 + i) % 8], 10))
-      : list(6, (k) => round(34, 92 + k * 50, 17, ["#e63946", "#2a9d8f", "#f4a261"][k % 3]) + box(62, 78 + k * 50, 110, 10, "#333", 4) + box(62, 96 + k * 50, 160, 8, "#aaa", 4)))
+        list(12, (k) =>
+          box(
+            24 + (k % 4) * 54,
+            232 + Math.floor(k / 4) * 50,
+            38,
+            38,
+            ["#25d366", "#1877f2", "#ff3b30", "#ffcc00", "#fff", "#5856d6", "#ff9500", "#34c759"][
+              (k * 3 + i) % 8
+            ],
+            10,
+          ),
+        )
+      : list(
+          6,
+          (k) =>
+            round(34, 92 + k * 50, 17, ["#e63946", "#2a9d8f", "#f4a261"][k % 3]) +
+            box(62, 78 + k * 50, 110, 10, "#333", 4) +
+            box(62, 96 + k * 50, 160, 8, "#aaa", 4),
+        ))
   );
 }
 
 function handset(i, w, h) {
-  const [name, a, b] = [["PEAK 9", "#fafafa", "#1d3557"], ["Lumo X", "#141414", "#e0b15a"], ["YETI Note", "#e4572e", "#fff"], ["Sona 5G", "#dfe9f3", "#5a189a"]][i];
+  const [name, a, b] = [
+    ["PEAK 9", "#fafafa", "#1d3557"],
+    ["Lumo X", "#141414", "#e0b15a"],
+    ["YETI Note", "#e4572e", "#fff"],
+    ["Sona 5G", "#dfe9f3", "#5a189a"],
+  ][i];
   return (
     box(0, 0, w, h, a) +
     box(70, 76, 116, 214, "#111", 16) +
     box(76, 82, 104, 202, b, 12) +
     hills(w, 0, 0, null, "none", "none") +
-    shape("M76 250l30 -50l20 24l26 -44l28 60v32a12 12 0 0 1 -12 12h-80a12 12 0 0 1 -12 -12Z", "#fff", 'opacity=".55"') +
+    shape(
+      "M76 250l30 -50l20 24l26 -44l28 60v32a12 12 0 0 1 -12 12h-80a12 12 0 0 1 -12 -12Z",
+      "#fff",
+      'opacity=".55"',
+    ) +
     say(w / 2, 48, name, 40, b, "poppins", { most: 200 }) +
-    say(w / 2, 330, "Dual SIM · 128 GB", 20, i === 1 ? "#ccc" : i === 2 ? "#fff" : "#333", "poppins", { most: 200 }) +
+    say(
+      w / 2,
+      330,
+      "Dual SIM · 128 GB",
+      20,
+      i === 1 ? "#ccc" : i === 2 ? "#fff" : "#333",
+      "poppins",
+      { most: 200 },
+    ) +
     bars(150, 346, 80, 16)
   );
 }
@@ -454,42 +646,160 @@ function cloth(i, w, h) {
   const art = [
     // Dhaka: stepped diamonds in bands
     () =>
-      step(4).flatMap((r) => step(4).map((c) => {
-        const x = c * 96 + 48;
-        const y = r * 96 + 48;
-        return step(5).map((k) => box(x - 40 + k * 8, y - 8 - (4 - k) * 0 - k * 8, 80 - k * 16, 16 + k * 16, k % 2 ? dark : (r + c) % 2 ? pale() : gold())).join("");
-      })).join("") + step(4).map((r) => box(0, r * 96 - 3, w, 6, pale())).join(""),
+      step(4)
+        .flatMap((r) =>
+          step(4).map((c) => {
+            const x = c * 96 + 48;
+            const y = r * 96 + 48;
+            return step(5)
+              .map((k) =>
+                box(
+                  x - 40 + k * 8,
+                  y - 8 - (4 - k) * 0 - k * 8,
+                  80 - k * 16,
+                  16 + k * 16,
+                  k % 2 ? dark : (r + c) % 2 ? pale() : gold(),
+                ),
+              )
+              .join("");
+          }),
+        )
+        .join("") +
+      step(4)
+        .map((r) => box(0, r * 96 - 3, w, 6, pale()))
+        .join(""),
     // Fine stripes
-    () => step(12).map((k) => box(k * 32, 0, k % 3 ? 5 : 14, h, k % 3 ? pale(0.9) : dark)).join(""),
+    () =>
+      step(12)
+        .map((k) => box(k * 32, 0, k % 3 ? 5 : 14, h, k % 3 ? pale(0.9) : dark))
+        .join(""),
     // Sari border: running mangoes
     () =>
       box(0, 0, w, h, base) +
-      box(0, 236, w, 148, dark) + box(0, 236, w, 9, gold()) + box(0, 366, w, 10, gold()) +
-      step(4).map((k) => shape(`M${k * 96 + 26} 350q-14 -74 40 -92q-8 22 12 40q12 44 -52 52Z`, gold()) + round(k * 96 + 50, 326, 9, dark)).join("") +
-      step(16).map((k) => round(((k * 7) % 16) * 24 + 12, (k % 5) * 46 + 22, 5, gold())).join(""),
+      box(0, 236, w, 148, dark) +
+      box(0, 236, w, 9, gold()) +
+      box(0, 366, w, 10, gold()) +
+      step(4)
+        .map(
+          (k) =>
+            shape(`M${k * 96 + 26} 350q-14 -74 40 -92q-8 22 12 40q12 44 -52 52Z`, gold()) +
+            round(k * 96 + 50, 326, 9, dark),
+        )
+        .join("") +
+      step(16)
+        .map((k) => round(((k * 7) % 16) * 24 + 12, (k % 5) * 46 + 22, 5, gold()))
+        .join(""),
     // Checks
-    () => step(4).map((k) => box(k * 96, 0, 44, h, dark, 0, 'opacity=".55"') + box(0, k * 96, w, 44, dark, 0, 'opacity=".55"') + box(k * 96 + 68, 0, 4, h, pale(0.8)) + box(0, k * 96 + 68, w, 4, pale(0.8))).join(""),
+    () =>
+      step(4)
+        .map(
+          (k) =>
+            box(k * 96, 0, 44, h, dark, 0, 'opacity=".55"') +
+            box(0, k * 96, w, 44, dark, 0, 'opacity=".55"') +
+            box(k * 96 + 68, 0, 4, h, pale(0.8)) +
+            box(0, k * 96 + 68, w, 4, pale(0.8)),
+        )
+        .join(""),
     // Block-printed flowers
     () =>
-      step(5).flatMap((r) => step(4).map((c) => {
-        const x = c * 96 + (r % 2 ? 48 : 0) + 24;
-        const y = r * 76.8 + 38;
-        return step(6).map((k) => oval(x + 13 * Math.cos(k * 1.047), y + 13 * Math.sin(k * 1.047), 10, 6, pale(0.95), `transform="rotate(${k * 60} ${x + 13 * Math.cos(k * 1.047)} ${y + 13 * Math.sin(k * 1.047)})"`)).join("") + round(x, y, 6, gold()) + line(`M${x} ${y + 18}q14 10 6 26`, dark, 4);
-      })).join(""),
+      step(5)
+        .flatMap((r) =>
+          step(4).map((c) => {
+            const x = c * 96 + (r % 2 ? 48 : 0) + 24;
+            const y = r * 76.8 + 38;
+            return (
+              step(6)
+                .map((k) =>
+                  oval(
+                    x + 13 * Math.cos(k * 1.047),
+                    y + 13 * Math.sin(k * 1.047),
+                    10,
+                    6,
+                    pale(0.95),
+                    `transform="rotate(${k * 60} ${x + 13 * Math.cos(k * 1.047)} ${y + 13 * Math.sin(k * 1.047)})"`,
+                  ),
+                )
+                .join("") +
+              round(x, y, 6, gold()) +
+              line(`M${x} ${y + 18}q14 10 6 26`, dark, 4)
+            );
+          }),
+        )
+        .join(""),
     // Pashmina: a soft two-tone twill
-    () => step(96).map((k) => line(`M${k * 8 - 384} ${h}L${k * 8} 0`, dark, 2.4, 'opacity=".5"')).join(""),
+    () =>
+      step(96)
+        .map((k) => line(`M${k * 8 - 384} ${h}L${k * 8} 0`, dark, 2.4, 'opacity=".5"'))
+        .join(""),
     // Ikat zigzags
-    () => step(6).map((r) => line("M-16 " + (r * 64 + 40) + step(13).map((k) => `L${k * 32 + 16} ${r * 64 + (k % 2 ? 40 : 8)}`).join(""), [pale(), dark, gold(0.9)][r % 3], 13)).join(""),
+    () =>
+      step(6)
+        .map((r) =>
+          line(
+            "M-16 " +
+              (r * 64 + 40) +
+              step(13)
+                .map((k) => `L${k * 32 + 16} ${r * 64 + (k % 2 ? 40 : 8)}`)
+                .join(""),
+            [pale(), dark, gold(0.9)][r % 3],
+            13,
+          ),
+        )
+        .join(""),
     // Brocade medallions
-    () => step(2).flatMap((r) => step(2).map((c) => {
-      const x = c * 192 + 96;
-      const y = r * 192 + 96;
-      return round(x, y, 70, "none", `stroke="${gold()}" stroke-width="6"`) + step(8).map((k) => shape(`M${x} ${y}q18 -26 0 -56q-18 30 0 56`, gold(), `transform="rotate(${k * 45} ${x} ${y})"`)).join("") + round(x, y, 9, dark);
-    })).join("") + step(4).map((k) => star((k % 2) * 192, (k >> 1) * 192, 24, 8, gold(), 0.5)).join(""),
+    () =>
+      step(2)
+        .flatMap((r) =>
+          step(2).map((c) => {
+            const x = c * 192 + 96;
+            const y = r * 192 + 96;
+            return (
+              round(x, y, 70, "none", `stroke="${gold()}" stroke-width="6"`) +
+              step(8)
+                .map((k) =>
+                  shape(
+                    `M${x} ${y}q18 -26 0 -56q-18 30 0 56`,
+                    gold(),
+                    `transform="rotate(${k * 45} ${x} ${y})"`,
+                  ),
+                )
+                .join("") +
+              round(x, y, 9, dark)
+            );
+          }),
+        )
+        .join("") +
+      step(4)
+        .map((k) => star((k % 2) * 192, (k >> 1) * 192, 24, 8, gold(), 0.5))
+        .join(""),
     // Tartan wool
-    () => step(2).map((k) => box(k * 192 + 20, 0, 60, h, dark, 0, 'opacity=".6"') + box(0, k * 192 + 20, w, 60, dark, 0, 'opacity=".6"') + box(k * 192 + 120, 0, 10, h, gold(0.7)) + box(0, k * 192 + 120, w, 10, gold(0.7)) + box(k * 192 + 150, 0, 6, h, pale(0.8)) + box(0, k * 192 + 150, w, 6, pale(0.8))).join(""),
+    () =>
+      step(2)
+        .map(
+          (k) =>
+            box(k * 192 + 20, 0, 60, h, dark, 0, 'opacity=".6"') +
+            box(0, k * 192 + 20, w, 60, dark, 0, 'opacity=".6"') +
+            box(k * 192 + 120, 0, 10, h, gold(0.7)) +
+            box(0, k * 192 + 120, w, 10, gold(0.7)) +
+            box(k * 192 + 150, 0, 6, h, pale(0.8)) +
+            box(0, k * 192 + 150, w, 6, pale(0.8)),
+        )
+        .join(""),
     // Woven blanket bands
-    () => step(3).map((r) => box(0, r * 128, w, 22, dark) + box(0, r * 128 + 30, w, 7, pale()) + step(12).map((c) => shape(`M${c * 32} ${r * 128 + 84}l16 -28l16 28l-16 28Z`, c % 2 ? gold() : pale())).join("") + box(0, r * 128 + 118, w, 5, gold())).join(""),
+    () =>
+      step(3)
+        .map(
+          (r) =>
+            box(0, r * 128, w, 22, dark) +
+            box(0, r * 128 + 30, w, 7, pale()) +
+            step(12)
+              .map((c) =>
+                shape(`M${c * 32} ${r * 128 + 84}l16 -28l16 28l-16 28Z`, c % 2 ? gold() : pale()),
+              )
+              .join("") +
+            box(0, r * 128 + 118, w, 5, gold()),
+        )
+        .join(""),
   ][i]();
   return box(0, 0, w, h, base) + art;
 }
@@ -520,28 +830,59 @@ function sachet(i, w, h) {
 
 function dial(i, w, h) {
   const c = w / 2;
-  const mark = (n, from, to, r, long, wide, ink) => list(n + 1, (k) => {
-    const a = from + ((to - from) * k) / n;
-    const q = k % 5 ? long * 0.55 : long;
-    return line(`M${c + r * Math.sin(a)} ${c - r * Math.cos(a)}L${c + (r - q) * Math.sin(a)} ${c - (r - q) * Math.cos(a)}`, ink, k % 5 ? wide * 0.5 : wide);
-  });
-  const say_at = (words, a, r, size, ink) => say(c + r * Math.sin(a), c - r * Math.cos(a) + size * 0.35, words, size, ink, "oswald");
+  const mark = (n, from, to, r, long, wide, ink) =>
+    list(n + 1, (k) => {
+      const a = from + ((to - from) * k) / n;
+      const q = k % 5 ? long * 0.55 : long;
+      return line(
+        `M${c + r * Math.sin(a)} ${c - r * Math.cos(a)}L${c + (r - q) * Math.sin(a)} ${c - (r - q) * Math.cos(a)}`,
+        ink,
+        k % 5 ? wide * 0.5 : wide,
+      );
+    });
+  const say_at = (words, a, r, size, ink) =>
+    say(c + r * Math.sin(a), c - r * Math.cos(a) + size * 0.35, words, size, ink, "oswald");
   if (i === 3)
-    return box(0, 0, w, h, "#fff") + mark(60, 0, 6.283, 180, 22, 6, "#111") + list(12, (k) => say_at(String(k || 12), k * 0.5236, 134, 38, "#111")) + line(`M${c} ${c}L${c - 60} ${c - 52}`, "#111", 11) + line(`M${c} ${c}L${c + 18} ${c - 122}`, "#111", 7) + round(c, c, 9, "#b3130f");
-  const [face, ink, unit, top, name] = [["#fbfbf6", "#111", "kg", 10, "ACHARYA SCALE WORKS"], ["#f6f7f7", "#14213d", "bar", 300, "OXYGEN · USE NO OIL"], ["#10151c", "#f4f4f4", "L/min", 4, "FLOW"]][i];
+    return (
+      box(0, 0, w, h, "#fff") +
+      mark(60, 0, 6.283, 180, 22, 6, "#111") +
+      list(12, (k) => say_at(String(k || 12), k * 0.5236, 134, 38, "#111")) +
+      line(`M${c} ${c}L${c - 60} ${c - 52}`, "#111", 11) +
+      line(`M${c} ${c}L${c + 18} ${c - 122}`, "#111", 7) +
+      round(c, c, 9, "#b3130f")
+    );
+  const [face, ink, unit, top, name] = [
+    ["#fbfbf6", "#111", "kg", 10, "ACHARYA SCALE WORKS"],
+    ["#f6f7f7", "#14213d", "bar", 300, "OXYGEN · USE NO OIL"],
+    ["#10151c", "#f4f4f4", "L/min", 4, "FLOW"],
+  ][i];
   const n = i === 2 ? 8 : 10;
   return (
     box(0, 0, w, h, face) +
-    (i === 1 ? line(`M${c + 150 * Math.sin(-2.3)} ${c - 150 * Math.cos(-2.3)}A150 150 0 0 1 ${c + 150 * Math.sin(-1.6)} ${c - 150 * Math.cos(-1.6)}`, "#d00000", 20) : "") +
+    (i === 1
+      ? line(
+          `M${c + 150 * Math.sin(-2.3)} ${c - 150 * Math.cos(-2.3)}A150 150 0 0 1 ${c + 150 * Math.sin(-1.6)} ${c - 150 * Math.cos(-1.6)}`,
+          "#d00000",
+          20,
+        )
+      : "") +
     mark(n * 5, -2.35, 2.35, 178, 34, 7, ink) +
-    list(n + 1, (k) => (n > 8 && k % 2 && i === 1 ? "" : say_at(String((top * k) / n), -2.35 + (4.7 * k) / n, 116, 32, ink))) +
+    list(n + 1, (k) =>
+      n > 8 && k % 2 && i === 1
+        ? ""
+        : say_at(String((top * k) / n), -2.35 + (4.7 * k) / n, 116, 32, ink),
+    ) +
     say(c, c + 78, unit, 36, ink, "oswald") +
     say(c, c + 136, name, 19, ink, "poppins", { most: 170 })
   );
 }
 
 function gear(i, w, h) {
-  const peak = (x, y, s, ink) => shape(`M${x - 60 * s} ${y + 34 * s}L${x - 12 * s} ${y - 40 * s}L${x + 8 * s} ${y - 12 * s}L${x + 22 * s} ${y - 28 * s}L${x + 60 * s} ${y + 34 * s}Z`, ink);
+  const peak = (x, y, s, ink) =>
+    shape(
+      `M${x - 60 * s} ${y + 34 * s}L${x - 12 * s} ${y - 40 * s}L${x + 8 * s} ${y - 12 * s}L${x + 22 * s} ${y - 28 * s}L${x + 60 * s} ${y + 34 * s}Z`,
+      ink,
+    );
   const [a, ink, name, sub] = [
     ["#111418", "#fff", "KHUMBU", "ALPINE"],
     ["#c1121f", "#fff", "SAGAR", "EXPEDITION 800"],
@@ -563,12 +904,23 @@ function gear(i, w, h) {
 }
 
 function sack(i, w, h) {
-  const [np, en, ink, b] = [["बासमती चामल", "BASMATI RICE", "#b3130f", "#1d6a35"], ["मुसुरो दाल", "RED LENTIL", "#1546b8", "#e07a00"], ["गहुँको पिठो", "WHEAT FLOUR", "#0c5a44", "#b3130f"], ["चिनी", "SUGAR", "#b3130f", "#1546b8"]][i];
+  const [np, en, ink, b] = [
+    ["बासमती चामल", "BASMATI RICE", "#b3130f", "#1d6a35"],
+    ["मुसुरो दाल", "RED LENTIL", "#1546b8", "#e07a00"],
+    ["गहुँको पिठो", "WHEAT FLOUR", "#0c5a44", "#b3130f"],
+    ["चिनी", "SUGAR", "#b3130f", "#1546b8"],
+  ][i];
   return (
     box(0, 0, w, h, "#ebe6d8") +
     round(w / 2, 176, 120, "none", `stroke="${ink}" stroke-width="9"`) +
     round(w / 2, 176, 104, "none", `stroke="${b}" stroke-width="4"`) +
-    list(9, (k) => line(`M${w / 2 - 6} 262Q${w / 2 - 70 + k * 15} 200 ${w / 2 - 76 + k * 18} ${120 + Math.abs(k - 4) * 9}`, b, 5)) +
+    list(9, (k) =>
+      line(
+        `M${w / 2 - 6} 262Q${w / 2 - 70 + k * 15} 200 ${w / 2 - 76 + k * 18} ${120 + Math.abs(k - 4) * 9}`,
+        b,
+        5,
+      ),
+    ) +
     say(w / 2, 206, np, 58, ink, "rozha", { most: 320, rim: "#ebe6d8", thick: 12 }) +
     say(w / 2, 334, en, 46, ink, "bebas", { most: 300, gap: 3 }) +
     say(w / 2, 366, "NET 30 KG · NEPAL", 24, b, "oswald")
@@ -597,7 +949,18 @@ function soap(i, w, h) {
 }
 
 function price(i, w, h) {
-  return box(0, 0, w, h, ["#fff8d8", "#ffe14a", "#fff", "#ffd9b8"][i % 4]) + say(w / 2, 66, ["Rs 120", "रु ४५", "Rs 850", "रु २२०", "Rs 60", "रु १५", "Rs 1450", "रु ३६०"][i], 46, i % 2 ? "#c4161c" : "#16325c", i % 2 ? "baloo" : "oswald", { most: 112, turn: rnd(-4, 4) });
+  return (
+    box(0, 0, w, h, ["#fff8d8", "#ffe14a", "#fff", "#ffd9b8"][i % 4]) +
+    say(
+      w / 2,
+      66,
+      ["Rs 120", "रु ४५", "Rs 850", "रु २२०", "Rs 60", "रु १५", "Rs 1450", "रु ३६०"][i],
+      46,
+      i % 2 ? "#c4161c" : "#16325c",
+      i % 2 ? "baloo" : "oswald",
+      { most: 112, turn: rnd(-4, 4) },
+    )
+  );
 }
 
 function coffee(i, w, h) {
@@ -617,11 +980,34 @@ function coffee(i, w, h) {
     box(52, 118, w - 104, 300, b, 10) +
     box(62, 128, w - 124, 280, a, 6) +
     (i < 2
-      ? list(3, (k) => oval(132 + k * 60, 190 + (k % 2) * 14, 25, 33, b, `transform="rotate(${-20 + k * 20} ${132 + k * 60} 190)"`) + line(`M${124 + k * 60} 166q14 24 4 48`, a, 5))
+      ? list(
+          3,
+          (k) =>
+            oval(
+              132 + k * 60,
+              190 + (k % 2) * 14,
+              25,
+              33,
+              b,
+              `transform="rotate(${-20 + k * 20} ${132 + k * 60} 190)"`,
+            ) + line(`M${124 + k * 60} 166q14 24 4 48`, a, 5),
+        )
       : i === 5
-        ? list(8, (k) => shape(`M192 190q22 -34 0 -62q-22 28 0 62`, b, `transform="rotate(${k * 45} 192 190)"`))
-        : list(5, (k) => shape(`M192 236q-30 -50 0 -98q30 48 0 98`, b, `transform="rotate(${-56 + k * 28} 192 236)"`))) +
-    rows.map((r, k) => say(w / 2, 290 + k * 46, r, 44, b, i % 2 ? "abril" : "playfair", { most: 230 })).join("") +
+        ? list(8, (k) =>
+            shape(`M192 190q22 -34 0 -62q-22 28 0 62`, b, `transform="rotate(${k * 45} 192 190)"`),
+          )
+        : list(5, (k) =>
+            shape(
+              `M192 236q-30 -50 0 -98q30 48 0 98`,
+              b,
+              `transform="rotate(${-56 + k * 28} 192 236)"`,
+            ),
+          )) +
+    rows
+      .map((r, k) =>
+        say(w / 2, 290 + k * 46, r, 44, b, i % 2 ? "abril" : "playfair", { most: 230 }),
+      )
+      .join("") +
     say(w / 2, 396, sub, 17, b, "poppins", { most: 220 }) +
     say(w / 2, 470, "काठमाडौं · नेपाल", 28, b, "mukta") +
     box(0, 0, w, h, fill)
@@ -629,13 +1015,27 @@ function coffee(i, w, h) {
 }
 
 function tin(i, w, h) {
-  const [np, en, a, b] = [["घिउ", "PURE GHEE 1 L", "#f7d23a", "#b3130f"], ["तेल", "SUNFLOWER OIL 5 L", "#fff4c8", "#e07a00"], ["दूध पाउडर", "MILK POWDER 400 g", "#1b63b5", "#fff"], ["बेबी", "TALCUM POWDER", "#f8dbe6", "#c2185b"]][i];
+  const [np, en, a, b] = [
+    ["घिउ", "PURE GHEE 1 L", "#f7d23a", "#b3130f"],
+    ["तेल", "SUNFLOWER OIL 5 L", "#fff4c8", "#e07a00"],
+    ["दूध पाउडर", "MILK POWDER 400 g", "#1b63b5", "#fff"],
+    ["बेबी", "TALCUM POWDER", "#f8dbe6", "#c2185b"],
+  ][i];
   return (
     box(0, 0, w, h, a) +
     box(0, 0, w, 30, b) +
     box(0, h - 30, w, 30, b) +
     round(w / 2, 336, 92, "#fff") +
-    list(12, (k) => oval(w / 2 + 62 * Math.cos(k * 0.5236), 336 + 62 * Math.sin(k * 0.5236), 26, 11, i % 2 ? "#ffcf33" : "#e9b21c", `transform="rotate(${k * 30} ${w / 2 + 62 * Math.cos(k * 0.5236)} ${336 + 62 * Math.sin(k * 0.5236)})"`)) +
+    list(12, (k) =>
+      oval(
+        w / 2 + 62 * Math.cos(k * 0.5236),
+        336 + 62 * Math.sin(k * 0.5236),
+        26,
+        11,
+        i % 2 ? "#ffcf33" : "#e9b21c",
+        `transform="rotate(${k * 30} ${w / 2 + 62 * Math.cos(k * 0.5236)} ${336 + 62 * Math.sin(k * 0.5236)})"`,
+      ),
+    ) +
     round(w / 2, 336, 34, b) +
     say(w / 2, 138, np, 92, b, "rozha", { most: 220 }) +
     say(w / 2, 194, en, 30, b, "bebas", { most: 220, gap: 1 }) +
@@ -649,7 +1049,8 @@ const art = names.map((name) => {
   return list(many, (i) => {
     const x = at[0] + (i % across) * cell[0];
     const y = at[1] + Math.floor(i / across) * cell[1];
-    if (x + cell[0] > SIZE || y + cell[1] > SIZE) throw new Error(`${name} ${i} falls off the picture`);
+    if (x + cell[0] > SIZE || y + cell[1] > SIZE)
+      throw new Error(`${name} ${i} falls off the picture`);
     return `<svg x="${x}" y="${y}" width="${cell[0]}" height="${cell[1]}">${draw(i, ...cell)}</svg>`;
   });
 });
@@ -671,7 +1072,8 @@ await page.evaluate(async () => {
   for (const t of document.querySelectorAll("text[data-most]")) {
     const wide = t.getComputedTextLength();
     const most = Number(t.dataset.most);
-    if (wide > most) t.setAttribute("font-size", String((Number(t.getAttribute("font-size")) * most) / wide));
+    if (wide > most)
+      t.setAttribute("font-size", String((Number(t.getAttribute("font-size")) * most) / wide));
   }
 });
 await page.screenshot({ path: process.argv[2] ?? "shop_goods.jpg", type: "jpeg", quality: 91 });
@@ -682,7 +1084,9 @@ const rows = names.map((n) => {
   const { at, cell } = FAMILIES[n];
   return `    vec4(${[...at, ...cell].map(f).join(", ")}) // ${n}`;
 });
-const counts = names.map((n) => `ivec2(${FAMILIES[n].across ?? FAMILIES[n].many}, ${FAMILIES[n].many})`);
+const counts = names.map(
+  (n) => `ivec2(${FAMILIES[n].across ?? FAMILIES[n].many}, ${FAMILIES[n].many})`,
+);
 writeFileSync(
   process.argv[3] ?? "shop_prints.gdshaderinc",
   `// Written by tools/paint-shop-goods.mjs: where each family of prints lies in textures/shop_goods.jpg.

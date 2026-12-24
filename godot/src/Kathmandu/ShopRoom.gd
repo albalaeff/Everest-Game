@@ -392,7 +392,6 @@ func _table(k: Kit, p: Vector3) -> void:
         for z in [-.27,.27]:
             k.box(body+Vector3(x,0,z),Vector3(.072,p.y-.055,.07),DARK,"wood")
     k.box(Vector3(p.x,.17,p.z),Vector3(1.45,.056,.61),DARK,"wood")
-    k.box(Vector3(p.x,.31,p.z),Vector3(1.21,.224,.52),_colour,"fabric")
 
 func _backbar(k: Kit) -> void:
     var w := minf(2.62,_half-.48)
@@ -451,9 +450,12 @@ func _dress() -> void:
                 if (col+row)%3 == 0:
                     _stock.price(k,Vector3(x+.17,.216+row*.465,.243),slot,8.-slot%17)
     k.bay()
+    _stock.against_wall = false
     for i in _display.size():
         k.part()
         _stock.feature(k,_trade,_display[i],i%3)
+        _stock.under(k,_trade,Vector3(_display[i].x,.198,_display[i].z),i)
+    _stock.against_wall = true
     k.part()
     var w := minf(2.62,_half-.48)
     var cols := floori((w-.12)/.54)
