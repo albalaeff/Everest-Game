@@ -127,7 +127,7 @@ def cab(b):
     b.at()
     parts.bundle(b, 0.0, 2.39, -2.95, 1.5, 0.26, 0.85, "5a6b4a", seed=8)
     for s in (-1, 1):
-        parts.decal(b, solid, (s * 1.1185, 1.105, -2.72), 0.36, 0.36, "truckdoor", s * 90)
+        parts.decal(b, solid, (s * 1.1185, 1.265, -2.62), 0.34, 0.34, "truckdoor", s * 90)
     parts.wiper(b, lambda p: solid(p), (0.55, 1.570), (0.05, 1.70), away=0.016)
     parts.wiper(b, lambda p: solid(p), (-0.35, 1.570), (-0.85, 1.78), away=0.016)
     with b.near():

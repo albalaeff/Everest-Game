@@ -13,6 +13,8 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import street  # noqa: E402
+
 FLEET = dict(
     Rank="taxi",
     Kite="kite",
@@ -23,19 +25,27 @@ FLEET = dict(
     Tempo="tempo",
     Bus="coach",
     Freight="truck",
+    Hero="hero",
+    Moto="bikes:moto",
+    Scooter="bikes:scooter",
 )
+# How many triangles the model keeps beyond the reach of its details.
+MIDDLE = dict(Bus=9000, Freight=9000, Hero=9000, Moto=3500, Scooter=3500)
 
 
 def one(job):
     name, folder = job
-    middle = 9000 if name in ("Bus", "Freight") else 6500
-    importlib.import_module(FLEET[name]).build().save(os.path.join(folder, name + ".glb"), middle=middle)
+    module, _, make = FLEET[name].partition(":")
+    car = getattr(importlib.import_module(module), make or "build")()
+    car.save(os.path.join(folder, name + ".glb"), middle=MIDDLE.get(name, 6500), far=600 if make else 900)
 
 
 def main():
     folder, names = sys.argv[1], sys.argv[2:] or list(FLEET)
     with ProcessPoolExecutor(min(len(names), os.cpu_count() or 1)) as pool:
         list(pool.map(one, [(n, folder) for n in names]))
+    if not sys.argv[2:]:
+        street.main(os.path.join(folder, "Street.png"))
 
 
 if __name__ == "__main__":

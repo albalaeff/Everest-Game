@@ -405,6 +405,7 @@ def decal(b, solid, at, w, h, name, turn=0, value=-1.0, tilt=0.0, fine=0.09, awa
     side = np.where(p[..., :1] < 0, FLIP, 1.0) if not flip else np.broadcast_to(FLIP, p.shape)
     way = -out * side
     q = np.stack([ray(solid, r + 0.3 * -w_, w_, far=0.6, steps=120) for r, w_ in zip((p * side).reshape(-1, 3), way.reshape(-1, 3), strict=True)])
+    assert np.isfinite(q).all(), f"{name} hangs over the panel's edge"
     q = q.reshape(p.shape) * side + out * away
     uv = np.stack([u0 + (u1 - u0) * s, v0 + (v1 - v0) * t], 2)
     b.at()

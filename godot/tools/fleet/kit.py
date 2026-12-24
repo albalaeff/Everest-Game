@@ -401,32 +401,69 @@ def lower(m, glass, faces, sloppy=False):
         c[:, 3] = 1
         base = len(m["p"])
         g = {**glass, "k": k, "c": c}
-        m = {
-            q: np.vstack([m[q], g[q] + (base if q == "t" else 0)])
-            for q in ("p", "n", "uv", "k", "c", "t")
-        }
-    p, t = m["p"], m["t"]
+        m = {q: np.vstack([m[q], g[q] + (base if q == "t" else 0)]) for q in m}
+    # Lettering is cheap and would not survive: it goes along as it is.
+    print_ = np.isin(m["k"][m["t"][:, 0], 0], (STUFF["print"], STUFF["plate"]))
+    prints, t = m["t"][print_], m["t"][~print_]
+    p = m["p"]
+    # Panels of different stuff share their edges here, so that the edges can be thinned too.
+    _, first, back = np.unique(np.round(p * 2000).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    t = back.ravel()[t]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
+    n = np.zeros((len(first), 3))
+    np.add.at(n, back.ravel(), m["n"])
+    n, q = unit(n), p[first]
     size = float((p.max(0) - p.min(0)).max())
     out = np.zeros(t.size, np.uint32)
-    fp, ft = np.ascontiguousarray(p, np.float32), t.astype(np.uint32).ravel()
+    fp, ft = np.ascontiguousarray(q, np.float32), t.astype(np.uint32).ravel()
     if sloppy:
-        count = meshoptimizer.simplify_sloppy(
-            out, ft, fp, target_index_count=faces * 3, target_error=1.0
-        )
+        count = meshoptimizer.simplify_sloppy(out, ft, fp, target_index_count=faces * 3, target_error=1.0)
     else:
         count = meshoptimizer.simplify_with_attributes(
             out,
             ft,
             fp,
-            np.ascontiguousarray(np.c_[m["n"], m["k"][:, :1]], np.float32),
-            np.array([0.02, 0.02, 0.02, 0.01], np.float32),
+            np.ascontiguousarray(np.c_[n, m["k"][first][:, :1] / 10, m["c"][first][:, :3]], np.float32),
+            np.array([0.02] * 3 + [0.05] * 4, np.float32),
             target_index_count=faces * 3,
-            target_error=float(0.03 / size * 3),
+            target_error=0.06 / size,
             options=1 << 3,
         )
     t = out[:count].reshape(-1, 3).astype(np.int64)
-    used, back = np.unique(t, return_inverse=True)
-    return {**{q: m[q][used] for q in ("p", "n", "uv", "k", "c")}, "t": back.reshape(-1, 3)}
+    # Each triangle takes its stuff and colour from what lay under its middle.
+    from scipy.spatial import cKDTree
+
+    old = m["t"][~print_]
+    corner = p[old]
+    area = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
+    rng = np.random.default_rng(5)
+    many = 200_000
+    who = rng.choice(len(old), many, p=area / area.sum())
+    w = rng.dirichlet((1, 1, 1), many)
+    spot = (corner[who] * w[:, :, None]).sum(1)
+    way = unit(np.cross(corner[who, 1] - corner[who, 0], corner[who, 2] - corner[who, 0]))
+    tree = cKDTree(np.hstack([spot, way * 0.15]))
+    middle = q[t].mean(1)
+    face = unit(np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]))
+    near = tree.query(np.hstack([middle, face * 0.15]), k=7)[1]
+    kind = m["k"][old[who[near], 0]]
+    # The most common of the nearest few.
+    vote = (kind[:, :, None, 0] == kind[:, None, :, 0]).sum(2).argmax(1)
+    src = old[who[near[np.arange(len(t)), vote]], 0]
+    corners = t.ravel()
+    src = np.repeat(src, 3)
+    c = m["c"][src].copy()
+    c[:, 3] = m["c"][first][corners][:, 3]
+    v = dict(p=q[corners], n=n[corners], uv=np.zeros((len(corners), 2)), k=m["k"][src], c=c)
+    # Join the corners that came out alike.
+    key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
+    _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    out = {**{k: x[one] for k, x in v.items()}, "t": back.reshape(-1, 3)}
+    if len(prints) and not sloppy:
+        used, back = np.unique(prints, return_inverse=True)
+        own = {**{k: m[k][used] for k in v}, "t": back.reshape(-1, 3) + len(out["p"])}
+        out = {k: np.vstack([out[k], own[k]]) for k in out}
+    return out
 
 
 def with_wheels(level, wheels, hubs):
