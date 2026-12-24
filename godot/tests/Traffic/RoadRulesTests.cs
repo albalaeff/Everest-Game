@@ -144,6 +144,170 @@ public class RoadRulesTests
         Assert.True(car.Speed > 3, "stands there for ever");
     }
 
+    [Theory]
+    [InlineData("Bus")]
+    [InlineData("Local")]
+    [InlineData("Tempo")]
+    public void GoesOnWhenSomebodyHasParkedAtItsStop(string machine)
+    {
+        for (float off = -8; off <= 8; off += 2)
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            float stop = way.End - 75;
+            way.Stops.Clear();
+            way.Stops.Add(stop);
+            var bus = Put(city, machine, stop - 45, 6, way, To(map, 0, -160));
+            var parked = new Footprint(way.At(stop + off, 4.5f), way.Along, 2.32f, 1.02f);
+            float longest = 0;
+            for (int t = 0; t < 60 * 90 && bus.Way == way; t++)
+            {
+                city.Passers.Clear();
+                city.Passers.Add(new(PasserKind.Car, parked, default));
+                city.Step(bus.Front);
+                longest = Math.Max(longest, bus.Waited);
+                Assert.True(bus.Box.Into(parked) < 0);
+            }
+            Assert.True(bus.Way != way, $"{machine} never got past a car {off} m from its stop: {way.End - bus.S:F0} m to go, {bus.Cause}, left {bus.Left:F1}");
+            Assert.True(longest < 25, $"{machine} waited {longest:F0} s behind a car {off} m from its stop");
+        }
+    }
+
+    [Theory]
+    [InlineData("Bus")]
+    [InlineData("Freight")]
+    [InlineData("Local")]
+    [InlineData("Kite")]
+    [InlineData("Moto")]
+    public void WorksItsWayOutFromBehindAParkedCar(string machine)
+    {
+        for (float gap = .6f; gap < 6; gap += .9f)
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            way.Stops.Clear();
+            var parked = new Footprint(way.At(way.Start + 60, 4.5f), way.Along, 2.32f, 1.02f);
+            var v = Put(city, machine, way.Start + 40, 0, way, To(map, 0, -160));
+            v.Put(way, way.Start + 60 - 2.32f - gap - v.Machine.Nose, way.High(v.Machine), 0);
+            int t = 0;
+            for (; t < 60 * 45 && v.S < way.Start + 75; t++)
+            {
+                city.Passers.Clear();
+                city.Passers.Add(new(PasserKind.Car, parked, default));
+                city.Step(v.Front);
+                Assert.True(v.Box.Into(parked) < 0);
+            }
+            Assert.True(t < 60 * 45, $"{machine} never got out from {gap:F1} m behind: {v.Cause}, left {v.Left:F1}");
+        }
+    }
+
+    // The player gets out at the lights, so to speak.
+    [Theory]
+    [InlineData("Bus", 12)]
+    [InlineData("Local", 8)]
+    [InlineData("Kite", 8)]
+    [InlineData("Moto", 8)]
+    public void GoesRoundACarLeftInTheLaneByAJunction(string machine, float width)
+    {
+        foreach (float before in new[] { 3f, 6, 9, 13, 18, 25 })
+        {
+            var map = Cross(width);
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            way.Stops.Clear();
+            var parked = new Footprint(way.At(way.End - before, width / 4), way.Along, 2.32f, 1.02f);
+            Vehicle v = Put(city, machine, way.End - 60, 6, way, To(map, 0, -160)), other = Put(city, "Rank", 60, 6, map.Ways.Single(w => w.From.Middle.Y < -100), To(map, 0, 160));
+            int t = 0;
+            for (; t < 60 * 60 && (v.Way == way || v.Crossing || v.S < v.Way.Start + 10); t++)
+            {
+                city.Passers.Clear();
+                city.Passers.Add(new(PasserKind.Car, parked, default));
+                city.Step(v.Front);
+                Assert.True(v.Box.Into(parked) < 0 && v.Box.Into(other.Box) < 0);
+            }
+            Assert.True(t < 60 * 60, $"{machine} never got past the car {before:F0} m before the junction: {v.Cause}, {way.End - v.S:F1} m to go, left {v.Left:F1}, backed {city.Backed}");
+            Assert.True(city.Backed < 3, $"{machine} went back and forth {city.Backed} times behind the car {before:F0} m before the junction");
+        }
+    }
+
+    // Cars wait on both sides of it, for it to go away.
+    [Fact]
+    public void ACowBetweenTheQueuesFindsAWayOut()
+    {
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            var cow = new Stray(true, way, way.Start + 60, new Random(seed));
+            city.Strays.Add(cow);
+            var at = cow.At;
+            float left = way.Local(at).Left;
+            foreach (float side in new[] { left - 2.6f, left + 2.6f })
+                for (int i = -1; i <= 1; i++)
+                {
+                    if (MathF.Abs(side) > 5) continue;
+                    var v = Put(city, "Ridge", way.Start + 60 + 6 * i, 0, way, To(map, 0, -160));
+                    v.Put(way, way.Start + 60 + 6 * i, side, 0);
+                    v.Dwell = 1e6f;
+                }
+            cow.Shoo();
+            for (int t = 0; t < 60 * 60 && Vector2.Distance(at, cow.At) < 4; t++) city.Step(at);
+            Assert.True(Vector2.Distance(at, cow.At) >= 4, $"cow {seed} still stands {left:F1} m from the middle");
+        }
+    }
+
+    // Nothing to be done about it: they wait, and don't shuffle about.
+    [Fact]
+    public void StandsStillWhereThereIsNoWayPast()
+    {
+        var map = Cross(8);
+        var city = Empty(map);
+        var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+        way.Stops.Clear();
+        var wall = new Footprint(way.At(way.End - 50, 0), way.Left, 3.9f, .5f);
+        var v = Put(city, "Kite", way.End - 90, 6, way, To(map, 0, -160));
+        for (int t = 0; t < 60 * 60; t++)
+        {
+            city.Passers.Clear();
+            city.Passers.Add(new(PasserKind.Car, wall, default));
+            city.Step(v.Front);
+        }
+        Assert.True(v.S < way.End - 50 && v.Speed == 0);
+        Assert.Equal(0, city.Backed);
+    }
+
+    [Theory]
+    [InlineData("Bus")]
+    [InlineData("Rank")]
+    [InlineData("Moto")]
+    public void LeavesRoomForADoorAboutToOpen(string machine)
+    {
+        var map = Cross();
+        var city = Empty(map);
+        var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+        way.Stops.Clear();
+        float at = way.Start + 70;
+        var parked = new Footprint(way.At(at, 4.5f), way.Along, 2.32f, 1.02f);
+        var door = new Footprint(way.At(at, 4.5f - 1.02f - .625f), way.Along, 1.6f, .625f);
+        Vehicle beside = Put(city, machine, at, 3, way, To(map, 0, -160)), next = Put(city, machine, at - 45, 7, way, To(map, 0, -160));
+        beside.Put(way, at, 3 - beside.Machine.Half, 3);
+        int t = 0;
+        for (; t < 60 * 30 && next.S < at + 15; t++)
+        {
+            city.Passers.Clear();
+            city.Passers.Add(new(PasserKind.Car, parked, default));
+            city.Passers.Add(new(PasserKind.Door, door, default));
+            city.Step(next.Front);
+            Assert.True(next.Box.Into(door) < 0, "through the open door");
+            // Whoever was there first doesn't stop in the way of it.
+            if (t == 60 * 5) Assert.True(beside.Box.Into(door) < 0, $"{machine} still stands beside the door: {beside.Cause}");
+        }
+        Assert.True(t < 60 * 30, $"{machine} never got past: {next.Cause}");
+    }
+
     [Fact]
     public void BrakesAndSetsOffSmoothlyBehindABus()
     {

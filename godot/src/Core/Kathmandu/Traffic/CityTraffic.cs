@@ -103,7 +103,7 @@ internal sealed partial class CityTraffic
                     if (Hits(me.Box, box, thing)) return (null, null);
             }
         foreach (var p in Passers)
-            if (Hits(me.Box, box, p.Box)) return (null, p);
+            if (p.Kind != PasserKind.Door && Hits(me.Box, box, p.Box)) return (null, p);
         return null;
     }
 
@@ -200,7 +200,7 @@ internal sealed partial class CityTraffic
         node.Asking.Remove(v);
         // Where it will be by then, however far over it would like to be.
         float shift = Math.Max(0, v.Way.End - v.S) * v.Sharp * .6f;
-        float at = Math.Clamp(v.Left + Math.Clamp(v.Line - v.Left, -shift, shift), v.Way.Low(m) - .3f, v.Way.High(m));
+        float at = Math.Clamp(v.Left + Math.Clamp(v.Line - v.Left, -shift, shift), v.Boxed ? -m.Half - .5f : v.Way.Low(m) - .3f, v.Way.High(m));
         if (v.Request == null || v.Request.Turn != turn || MathF.Abs(v.Request.In - at) > .1f || v.Other)
         {
             var swings = turn.Fit(m, at);
@@ -286,6 +286,10 @@ internal sealed partial class CityTraffic
             float clear = o.S - o.Machine.Wheelbase - o.Machine.Tail - to.Start + o.Speed * 2.2f;
             if (clear < free) (free, by) = (clear, o);
         }
+        // Nor against somebody who has come round what stands at the line there.
+        if (to.Back != null)
+            foreach (var o in to.Back.Riders)
+                if (!o.Crossing && o.Left < o.Machine.Half - .1f && o.Machine.Half - o.Left > pass.Out - half && to.Length - o.S - o.Nose - to.Start is var clear && clear < free) (free, by) = (clear, o);
         foreach (var other in node.Passes)
             if (other.Holder is { } o && o != v && other.Turn.To == to && o.Way != to && MathF.Abs(other.Out - pass.Out) < half + o.Machine.Half)
                 free -= o.Machine.Length + 1.3f;

@@ -439,18 +439,18 @@ func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
                 print("KTM waited for the traffic ticks=", i)
             return
         await physics_frame
-    fail("Traffic never cleared the airport road", spot)
+    fail("Traffic never left a gap", spot)
 
 func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
-    # Keep clear of the AI lanes at ±2.02 m. Pick a sustained slope on this
-    # shoulder, leaving room before both junctions to stop and step out.
+    # On the left, as everybody else. Pick a sustained slope along this kerb,
+    # leaving room before both junctions to stop and step out.
     var spot := a
     var rise := 0.0
     var direction := -1.0 if a == GATE else 1.0
     for station in range(23, 81):
-        var p := a + along * station + side * 4.5
+        var p := a + along * station - side * 4.5
         var change := floor_at(p + along * 9) - floor_at(p)
         if change * direction > rise * direction:
             rise = change
@@ -458,7 +458,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     if absf(rise) < 0.05:
         fail("No sustained incline on airport road", spot)
         return
-    await wait_for_gap(spot, along, 12, 12)
+    await wait_for_gap(spot, along, 20, 12)
     spot.y = floor_at(spot) + 0.68
     var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
     var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
@@ -683,14 +683,16 @@ func shop_leg(room: Node3D, code: Key, target: float) -> bool:
     return reached
 
 # The first unsealed repair is 24 m down this quiet link, 2.83 m right.
-# Put the front right tyre on the hollow and read its actual suspension ray.
+# Come back along it, as the traffic on that side does, with the front left
+# tyre on the hollow, and read its actual suspension ray.
 func drive_repair():
     var a := Vector3(-61,0,371)
     var d := a.direction_to(Vector3(181,0,366))
     var side := d.cross(Vector3.UP)
-    var spot := a + d * 16.0 + side * (2.83 - .907)
+    var spot := a + d * 32.0 + side * (2.83 - .907)
+    await wait_for_gap(spot, -d, 20, 12)
     spot.y = floor_at(spot) + .68
-    car.global_transform = Transform3D(Basis.looking_at(d), spot)
+    car.global_transform = Transform3D(Basis.looking_at(-d), spot)
     car.linear_velocity = Vector3.ZERO
     car.angular_velocity = Vector3.ZERO
     car.reset_physics_interpolation()
@@ -704,6 +706,7 @@ func drive_repair():
     if feet.collision_layer != 0:
         fail("Could not board on dirt lane", car.position)
         return
+    await wait_for_gap(car.position, -d, 45, 31)
     key(KEY_W, true)
     var low := 1.0
     var high := 0.0
@@ -712,13 +715,13 @@ func drive_repair():
     var spray := 0
     for i in 195:
         await physics_frame
-        var mount := car.to_global(Vector3(.907,0,-1.39))
+        var mount := car.to_global(Vector3(-.907,0,-1.39))
         var along := (mount - a).dot(d)
-        if along > 27:
+        if along < 21:
             break
         wheels()
         spray = maxi(spray,pool.multimesh.visible_instance_count)
-        if along < 22.5:
+        if along > 25.5:
             continue
         var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(mount, mount - car.global_basis.y*.88, 2))
         if hit.is_empty():

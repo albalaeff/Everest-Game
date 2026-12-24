@@ -25,6 +25,7 @@ There are no painted lanes to follow. A driver picks an offset between the kerb 
 - **A trip** runs from one street to another by the quickest route that the vehicle fits through, with a fresh one when a junction is jammed. Buses, microbuses and tempos pull in at stops on the way.
 - **Speed** follows the intelligent-driver model: smooth up, smooth down, a gap in seconds behind the one in front.
 - **Where in the road** is chosen every moment from the lines that lead on furthest: past a parked car, round a cow, between two cars at a jam. Over the middle only to get round something that stands there or crawls, and only when nothing comes the other way.
+- **Round what stays there,** right up to a junction. Whoever stopped too near it backs up just as far as it takes to steer out, and asks for more room if that wasn't enough. A bus whose stop is taken lets people out there or drives on. Where no line leads past, they wait and don't shuffle. The 4×4's driver's door gets room of its own while the player is at it.
 - **Nothing is touched.** The exact outline of the bodywork is swept along the next moments, and once more after each move.
 
 ## A junction
@@ -37,7 +38,7 @@ There are no painted lanes to follow. A driver picks an offset between the kerb 
 ## Others on the road
 
 - **People** cross where the zebras are, and wait at the kerb first. The longer they stand there, the stronger their claim. Drivers stop for whoever has stepped out, and for the player anywhere.
-- **Dogs and cows** ([Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs), [Herd](../godot/src/Kathmandu/Herd.cs)) lie, stand and wander along the edge of the streets. Their feet stay where they are put ([Beast](../godot/src/Core/Kathmandu/Animals/Beast.cs)). [tools/animals](../godot/tools/animals) sculpts them: `python build.py ../../animals`, in the environment of tools/fleet.
+- **Dogs and cows** ([Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs), [Herd](../godot/src/Kathmandu/Herd.cs)) lie, stand and wander along the edge of the streets. One hemmed in by two queues tries another way out. Their feet stay where they are put ([Beast](../godot/src/Core/Kathmandu/Animals/Beast.cs)). [tools/animals](../godot/tools/animals) sculpts them: `python build.py ../../animals`, in the environment of tools/fleet.
 - **At the kerb** ([Kerbside](../godot/src/Kathmandu/Kerbside.cs)): parked cars, fruit barrows, two roadworks.
 
 ## When and where

@@ -6,7 +6,8 @@ namespace Everest.Core.Kathmandu.Traffic;
 /// Stations and offsets as the way it is listed under counts them.</summary>
 internal sealed record Fixture(string Kind, float From, float To, float Right, float Left);
 
-internal enum PasserKind { Person, Dog, Cow, Player, Car }
+/// <summary>A door is the room that somebody getting in or out of a car needs beside it.</summary>
+internal enum PasserKind { Person, Dog, Cow, Player, Car, Door }
 
 /// <summary>Somebody on the road who is not part of the traffic, as a driver sees them.</summary>
 internal readonly record struct Passer(PasserKind Kind, Footprint Box, Vector2 Going);

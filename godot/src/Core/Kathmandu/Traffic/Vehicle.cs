@@ -54,6 +54,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     {
         (Way, S, Left, Line, Drift, Speed, Push) = (way, s, left, left, 0, speed, 0);
         (Crossing, Pass, Dwell, Waited, Backing, Yield, Stay, Cause, Blocker, _ease) = (false, null, 0, 0, 0, 0, 0, Cause.None, null, 0);
+        (Shy, _backed) = (0, -100);
         Front = way.At(s, left);
         Rear = way.At(s - Machine.Wheelbase, left);
         Box = Footprint.Of(Machine, Front, Rear);
@@ -95,12 +96,18 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     private float Slew(float left, float drift, float speed, float dt)
     {
         float most = Math.Min(Machine.Bike ? 1.7f : 1.15f, speed * Sharp);
-        float wish = Math.Clamp((Line - left) * 1.7f, -most, most);
+        // At a crawl the wheel is turned sooner and further.
+        float wish = Math.Clamp((Line - left) * (1.7f + 1.8f * Math.Clamp((4 - speed) / 2.5f, 0, 1)), -most, most);
         return Math.Clamp(drift + Math.Clamp(wish - drift, -3.4f * dt, 3.4f * dt), -most, most);
     }
 
     /// <summary>How far it can move over for each metre forward.</summary>
-    internal float Sharp => Machine.Bike ? Speed < 2.5f ? .62f : .4f : Machine.Rank == Rank.Heavy ? Speed < 3 ? .34f : .2f : Speed < 3 ? .5f : .27f;
+    internal float Sharp => Turning(Speed);
+    private float Turning(float speed)
+    {
+        float fast = Math.Clamp((speed - 2.5f) / 2, 0, 1);
+        return Machine.Bike ? .62f - .22f * fast : Machine.Rank == Rank.Heavy ? .34f - .14f * fast : .5f - .23f * fast;
+    }
 
     // Stopped short of a touch, and of whom.
     private bool _squeezed;
@@ -146,7 +153,15 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     private float _patience;
 
     /// <summary>Step back this far, as soon as there is room.</summary>
-    internal void Reverse(float metres) => (Backing, _patience, Stay) = (metres, 4, 5);
+    internal void Reverse(float metres)
+    {
+        // It had the room and got caught all the same, or it has been back here before: wider this time.
+        if (Cause == Cause.Thing && (Short < .2f || MathF.Abs(S - _backed) < 3)) Shy = Math.Min(1.4f, Shy + .35f);
+        (Backing, _patience, Stay, _backed) = (metres, 4, 5, S);
+    }
+
+    // Where it last had to step back.
+    private float _backed = -100;
 
     private void Reverse(CityTraffic city, float dt)
     {
@@ -194,7 +209,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         Left = pass.Out + _ease;
         Line = pass.Out;
         Crossing = false;
-        _served = -100;
+        _served = _backed = -100;
         // The pass stays with the junction until the tail is out of it.
         Pass = null;
         _leaving = pass;

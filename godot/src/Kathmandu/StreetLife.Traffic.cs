@@ -145,11 +145,10 @@ internal sealed partial class StreetLife
         var basis = Hero?.Basis ?? Basis.Identity;
         var ahead = Flat.Normalize(new(-basis.Z.X, -basis.Z.Z));
         // Its model's middle is a little behind the origin of its body.
-        const float half = 1.02f, door = 2.25f;
-        float right = DoorInUse ? door : half;
-        var side = new Flat(-ahead.Y, ahead.X) * ((right - half) / 2);
-        _traffic.Passers.Add(new(PasserKind.Car, new(hero + side, ahead, 2.32f, (right + half) / 2), Moved(hero, _carWas)));
-        if (viewer.DistanceSquaredTo(car) > 4)
+        const float half = 1.02f, room = 1.25f;
+        _traffic.Passers.Add(new(PasserKind.Car, new(hero, ahead, 2.32f, half), Moved(hero, _carWas)));
+        if (DoorInUse) _traffic.Passers.Add(new(PasserKind.Door, new(hero + new Flat(-ahead.Y, ahead.X) * (half + room / 2), ahead, 1.6f, room / 2), default));
+        if (viewer.DistanceSquaredTo(car) > .25f)
         {
             var going = Moved(me, _viewerWas);
             _traffic.Passers.Add(new(PasserKind.Player, new(me, going.LengthSquared() > .04f ? Flat.Normalize(going) : Flat.UnitX, .3f, .3f), going));

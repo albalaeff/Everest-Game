@@ -78,8 +78,9 @@ internal sealed partial class Vehicle
         foreach (var other in city.Near(middle, reach / 2 + 7))
             if (other != this) Add(other.Box, other.Velocity, other, other.Dwell > 0 || other.Backing > 0, false);
         foreach (var passer in city.Passers)
-            if (Vector2.DistanceSquared(passer.Box.Middle, middle) < (reach / 2 + 7) * (reach / 2 + 7))
-                Add(passer.Box, passer.Going, null, passer.Going.LengthSquared() < .04f, passer.Kind != PasserKind.Car);
+            // Whoever is beside the door already drives on, and the next one leaves it room.
+            if (Vector2.DistanceSquared(passer.Box.Middle, middle) < (reach / 2 + 7) * (reach / 2 + 7) && (passer.Kind != PasserKind.Door || Box.Into(passer.Box) < 0))
+                Add(passer.Box, passer.Going, null, passer.Going.LengthSquared() < .04f, passer.Kind is not (PasserKind.Car or PasserKind.Door));
         void Fixed(Way way, float before, float lane)
         {
             foreach (var f in way.Fixtures)
@@ -140,21 +141,30 @@ internal sealed partial class Vehicle
         float low = Way.Low(m), high = Way.High(m), step = m.Bike ? .24f : .3f;
         // Over the middle line only round something that stands there, or on two wheels past something slow.
         float over = low;
-        if (Way.Back != null && Way.Use != RoadUse.Lane && Way.End - S > 24)
+        bool begun = Left < low - .3f;
+        // This near a junction only for what isn't going to move, after a moment to be sure of it.
+        bool sure = _round || begun || Waited > 2.5f;
+        if (Way.Back != null && Way.Use != RoadUse.Lane && (Way.End - S > 24 || sure))
         {
             Sight? slow = null;
-            // What stands in its own half, whether or not it has begun to go round it.
+            // What stands in its own half, whether or not it has begun to go round it, or leaves too little beside it.
             float own = Math.Max(Line, low);
-            bool begun = Left < low - .3f;
             foreach (var k in Sights)
-                if ((k.Mid > 0 || begun && k.To > -m.Wheelbase - m.Tail - 1) && k.From < 26 && k.Right < own + m.Half && k.Left > own - m.Half
+            {
+                float tight = !m.Bike ? .33f + .02f * Speed : k.Still && k.Vehicle == null ? .19f + .02f * Speed : 0;
+                if ((k.Mid > 0 || begun && k.To > -m.Wheelbase - m.Tail - 1) && k.From < 26 && k.Right < own + m.Half + tight && k.Left > own - m.Half - tight
                     && (k.Still || begun && k.Vehicle?.Way == Way && k.Ahead < wish * .6f || m.Bike && k.Vehicle is { } o && o.Way == Way && k.Ahead > .5f && k.Ahead < wish * .6f)) slow = k;
-            if (slow is { } first && first.To < Way.End - S - 14 && Oncoming(first.To + m.Length + 5, wish)) over = -m.Half - .5f;
+            }
+            bool room = slow is { } last && Way.End - S > 24 && last.To < Way.End - S - 14;
+            _round = !room && sure && slow is { Still: true, Vehicle: null or { Dwell: > 0 } };
+            if ((room || _round) && Oncoming(slow!.Value.To + m.Length + 5, wish)) over = -m.Half - .5f;
         }
         else if (Way.Use == RoadUse.Lane) over = -.4f;
         float best = Line, most = -1e9f;
         int n = (int)MathF.Ceiling((high - over) / step);
         float bold = Waited > 3 ? .35f : 1;
+        // At a crawl the wheels turn further, and from here it can still slow down to one.
+        float agile = Speed < 5 ? Turning(0) : Sharp;
         for (int i = -1; i <= n; i++)
         {
             float y = i < 0 ? Math.Clamp(Line, over, high) : Math.Min(high, over + i * step);
@@ -162,8 +172,9 @@ internal sealed partial class Vehicle
             foreach (var k in Sights)
             {
                 if (k.From - m.Nose > stop && Pass == null) continue;
-                float room = (m.Bike ? .1f : k.Box.Long > 0 && k.Vehicle == null ? .32f : .16f) + .02f * Speed;
+                float room = (m.Bike ? k.Still && k.Vehicle == null ? .18f : .1f : k.Box.Long > 0 && k.Vehicle == null ? .32f : .16f) + .02f * Speed;
                 if (k.Ahead < -1) room += .15f;
+                if (k.Still) room += Shy;
                 float right = k.Right - room, left = k.Left + room;
                 if (k.Vehicle is { } o && !o.Crossing && !Crossing && k.Mid > -2)
                 {
@@ -188,13 +199,15 @@ internal sealed partial class Vehicle
                     if (!there)
                     {
                         // Far enough off to have moved over by then?
-                        float shift = Math.Clamp(y - Left, -gap * Sharp, gap * Sharp);
+                        // One that has begun to go round keeps at it.
+                        float reach = Math.Max(0, gap - Lag) * agile + (i < 0 ? .25f : 0), shift = Math.Clamp(y - Left, -reach, reach);
                         if (Left + shift - m.Half >= left || Left + shift + m.Half <= right) continue;
-                        // Too close to steer round.
-                        gain = Math.Min(gain, Math.Max(0, gap - .3f) / soon - .1f);
+                        // Too close to steer round. Behind something that isn't going anywhere, that takes a step back first.
+                        gain = Math.Min(gain, k.Still && Waited > (k.Soft ? 6 : 1.5f) ? 3.2f : Math.Max(0, gap - .3f) / soon - .1f);
                         continue;
                     }
-                    gain = Math.Min(gain, Math.Max(-1, (gap - Driver.Gap + Math.Max(k.Ahead, -8) * soon) / soon));
+                    // Straight on is no use behind what stays there.
+                    gain = Math.Min(gain, sure && k.Still && k.Vehicle is null or { Dwell: > 0 } ? -3 : Math.Max(-1, (gap - Driver.Gap + Math.Max(k.Ahead, -8) * soon) / soon));
                     // It would have to stand on the brake there.
                     float closing = Speed - k.Ahead;
                     if (closing > 0 && closing * closing > 6 * Math.Max(.1f, gap - .3f)) gain -= 12;
@@ -218,12 +231,29 @@ internal sealed partial class Vehicle
         _settled = m.Bike ? .35f : .9f;
     }
 
+    // The back wheels cut the corner: how much sooner the front ones have to be over for them.
+    private float Lag => Machine.Bike ? .2f : .35f * Machine.Wheelbase;
+
+    /// <summary>How much further back it would have to stand to steer out past what is in front.</summary>
+    internal float Short;
+    /// <summary>How much more room than usual it leaves, after getting stuck beside something.</summary>
+    internal float Shy;
+
     // How far behind something that won't move to stop, for the room to steer out past it.
     private float Berth(in Sight k)
     {
-        float shift = Math.Min(Here + Machine.Half + .2f - k.Right, k.Left + .2f - Here + Machine.Half);
-        return Math.Clamp(shift / (Machine.Bike ? .62f : Machine.Rank == Rank.Heavy ? .34f : .5f) + .5f, 1, 7);
+        float right = Here + Machine.Half + .2f - k.Right, left = k.Left + .2f - Here + Machine.Half;
+        float shift = Here + left > Way.High(Machine) ? right : Math.Min(right, left);
+        return Math.Clamp((shift + Shy) / Turning(0) + .5f + Lag, 1, Machine.Rank == Rank.Heavy ? 16 : 9);
     }
+
+    // Going round something that stands right before the junction.
+    private bool _round;
+
+    /// <summary>Over the middle, with something beside it that keeps it from going back to its own half.</summary>
+    internal bool Boxed { get; private set; }
+    /// <summary>No line leads past what it stands behind.</summary>
+    internal bool Walled { get; private set; }
 
     // Whether the other side is clear for as long as it takes to get past.
     private bool Oncoming(float until, float wish)
@@ -256,7 +286,9 @@ internal sealed partial class Vehicle
         Look(city);
         var m = Machine;
         float wish = Wish(city), push = 99;
-        (Cause, Blocker) = (Cause.None, null);
+        (Cause, Blocker, Short, Walled) = (Cause.None, null, 0, false);
+        Boxed = !Crossing && Way.Back != null && Left < Way.Low(m) - .3f
+            && Sights.Exists(k => k.Still && k.Left > 0 && k.Right < Way.Low(m) + m.Half + .2f && k.From < Way.End - S && k.To > -m.Wheelbase - m.Tail - .5f);
         void Mind(float a, Cause cause, Vehicle? by = null)
         {
             if (a >= push) return;
@@ -292,7 +324,8 @@ internal sealed partial class Vehicle
             float gap = k.From - Nose;
             if (Pass == null && !Crossing && gap > line + 3) continue;
             float here = Here, there = There, sharp = Sharp;
-            float y0 = here + Math.Clamp(there - here, -Math.Max(0, gap) * sharp, Math.Max(0, gap) * sharp);
+            float over = Math.Max(0, k.Still ? gap - Lag : gap) * sharp;
+            float y0 = here + Math.Clamp(there - here, -over, over);
             float further = (Math.Max(0, gap) + k.To - k.From + m.Length) * sharp;
             float y1 = here + Math.Clamp(there - here, -further, further);
             float right = k.Right, left = k.Left;
@@ -318,6 +351,8 @@ internal sealed partial class Vehicle
                 float a = Driver.Follow(Speed, wish, gap, Math.Max(k.Ahead, -9), m.Pull, keep);
                 // Nobody sets off for half a step.
                 if (Speed < .05f && k.Ahead < .4f && gap < keep + .4f + .7f * Driver.Patience) a = Math.Min(a, 0);
+                if (k.Still && !k.Soft) Short = Math.Max(Short, keep + .3f - gap);
+                if (k.Still && k.Vehicle == null && a < push) Walled = there - m.Half < k.Left && there + m.Half > k.Right;
                 Mind(a, cause, k.Vehicle);
                 if (k.Soft && gap < Speed * 2.4f + 2 && Speed > 2.5f) Sound(city, HornReason.Warning, .6f);
             }
@@ -337,11 +372,14 @@ internal sealed partial class Vehicle
         if (Stay > 0 && !Crossing && Pass == null && Sights.Exists(k => k.Vehicle is { } o && o.Way == Way && k.Mid > 0 && k.From < Nose + 7)) Mind(Speed > 0 ? -2 : 0, Cause.Queue, Blocker);
         if (kerb is { } to && to < 60)
         {
+            // Somebody else stands there. Then it's here, in the road, or on to the next errand.
+            bool taken = to < 18 && Speed < .1f && Waited > 3 && Blocker is null or { Dwell: > 0 } && Cause is Cause.Thing or Cause.Squeeze or Cause.Queue;
             // Pull up beside the kerb, or give it up when there's no getting there.
-            if (to < 1 && Speed < 1.6f || to < .3f)
+            if (taken || to < 1 && Speed < 1.6f || to < .3f)
             {
-                _served = S;
-                if (MathF.Abs(Left - Way.High(m)) < 1.2f || Next == null)
+                _served = Math.Max(S, S + to);
+                if (taken && Next == null) city.Depart(this);
+                else if (taken || MathF.Abs(Left - Way.High(m)) < 1.2f || Next == null)
                 {
                     city.Arrive(this);
                     Push = -3;
@@ -365,6 +403,8 @@ internal sealed partial class Vehicle
         if (Speed < .1f && push <= .01f) Speed = Push = 0;
         if (Speed < .25f && Cause != Cause.None) Waited += dt;
         else if (Speed > 1.2f) Waited = 0;
+        // Too much room asked for is as bad as too little.
+        if (Speed > 4 || Walled && Waited > 2) Shy = 0;
         if (Cause is Cause.Queue or Cause.Exit or Cause.Zones && Waited > 5 + 9 * Driver.Patience && Waited - dt <= 5 + 9 * Driver.Patience)
             Sound(city, HornReason.Impatience, .5f);
     }
@@ -421,7 +461,7 @@ internal sealed partial class Vehicle
                 // A bus lets a side street know that it is coming.
                 if (Machine.Rank == Rank.Heavy && line is > 8 and < 26 && Speed > 4) Sound(city, HornReason.Presence, .5f);
             }
-            if (line > Speed * 2.6f + 3.5f || Yield > 0) return wish;
+            if (line > (Boxed ? 1.2f : Speed * 2.6f + 3.5f) || Yield > 0) return wish;
             // First in its file? Then it's between this driver and the rest of the junction.
             foreach (var k in Sights)
                 if (k.Vehicle is { Pass: null, Crossing: false } o && o.Way == Way && k.Mid > 0 && k.From > Nose - .3f

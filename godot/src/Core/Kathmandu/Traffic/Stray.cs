@@ -13,7 +13,8 @@ internal sealed class Stray
     /// <summary>The piece of street it keeps to, by one of its ways.</summary>
     internal readonly Way Home;
     private readonly Random _chance;
-    private float _s, _left, _toS, _toLeft, _yaw, _rest, _rise;
+    private float _s, _left, _toS, _toLeft, _yaw, _rest, _rise, _held;
+    private int _tries;
 
     internal Gait Gait { get; private set; }
     /// <summary>m/s it moves at just now.</summary>
@@ -79,6 +80,15 @@ internal sealed class Stray
             return;
         }
         if ((_rise -= dt) > 0) return;
+        // They wait for it to go and it waits for them: along the street first one way, then the other, then for a kerb.
+        _held = Speed < .02f ? _held + dt : 0;
+        if (_held > 4)
+        {
+            _held = 0;
+            _toS = Math.Clamp(_s + (_tries % 2 == 0 ? 14 : -14), Home.Start + 16, Home.End - 26);
+            _toLeft = (_tries % 6) switch { < 2 => _left, < 4 => Kerb, _ => -Kerb };
+            _tries++;
+        }
         float ds = _toS - _s, dl = _toLeft - _left;
         if (ds * ds + dl * dl < .09f)
         {
