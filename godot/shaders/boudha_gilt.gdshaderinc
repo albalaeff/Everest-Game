@@ -1,8 +1,8 @@
 // Fire-gilt copper (tools/boudha/paint.py). COLOR is a tint and how open to the sky the piece is, UV a place in the
 // gilt atlas. UV2.x is 1 on the drum of a prayer wheel, which turns.
 #include "boudha_turn.gdshaderinc"
-uniform sampler2D gilt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D gilt : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
 varying vec3 local;

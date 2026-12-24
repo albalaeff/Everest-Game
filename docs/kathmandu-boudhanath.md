@@ -154,6 +154,7 @@ For speed:
 
 - Three levels of detail for all large parts, two for small ones; the monument's shadow is cast by its middle level.
 - Beyond the near levels the mantra and the lattice are in the picture and the relief only, not in the shape.
+- Plaster, gilt and flags read their textures through the plain filter. Only the eyes keep the sharpest one, which is dear on every pixel. Seen along the wall their relief is a little softer; the letters read as well as before. It took the stupa's own drawing on a processor from 2.0 to 0.9 seconds a frame.
 - One face of the harmika is painted once and used four times. Side, pier, wheel and lamp are one mesh each, repeated.
 - Wheels, flags, lamps and figures are drawn as instances; flags move in the shader and don't touch anything.
 - Colliders are boxes and cylinders. The plinths' stairs are ramps to walk on.

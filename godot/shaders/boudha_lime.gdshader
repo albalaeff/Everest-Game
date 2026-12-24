@@ -3,8 +3,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 // The stupa's lime, paving, stone and paint (tools/boudha/shape.py). COLOR is the tint and how open to the sky the
 // piece is, UV metres along and up, UV2 the kind of surface and a number of its own.
-uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D stains : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float dusk = 0.0;
 uniform float rain = 0.0;

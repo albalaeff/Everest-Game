@@ -4,7 +4,7 @@ render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap, specular_d
 // Prayer flags and the lines they hang on. A flag swings from its top edge with the gusts that come across the square;
 // UV.y is how far down it a point is. COLOR is the dye, its alpha the flag's age. INSTANCE_CUSTOM: the line's phase,
 // the print, 1 for the long flags on the poles, the place along the line. A rope has 100 + phase in UV2.x, its place in UV2.y.
-uniform sampler2D print : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D print : filter_linear_mipmap, repeat_disable;
 uniform float seconds = 0.0;
 uniform float rain = 0.0;
 varying vec4 dye;
