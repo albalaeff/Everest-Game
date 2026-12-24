@@ -1,118 +1,83 @@
 using System;
-using System.Collections.Generic;
 using Everest.Core.Kathmandu;
 using Godot;
 using static System.MathF;
 
 namespace Everest.Kathmandu.Shrine;
 
-/// <summary>The wall of prayer wheels. The shader turns them: a wheel is written to only when a hand sets it going.</summary>
+/// <summary>The wall round the stupa, with a row of prayer wheels in each of its sides, and where a hand lies on it.</summary>
 internal sealed partial class Precinct
 {
-    private sealed class Row
-    {
-        internal required Transform3D Place;
-        internal required float[] X;
-        internal required MultiMesh[] Seen;
-        internal required Wheel[] Wheels;
-        internal bool Going;
-    }
-
-    private struct Wheel
-    {
-        internal float Angle, Speed, Since, Letters;
-    }
-
-    private readonly Row?[] _rows = new Row?[BoudhaPlan.Sides];
-    internal const float RunDown = 5.5f, Fastest = 7.5f, HandHigh = (BoudhaPlan.Sill + BoudhaPlan.Lintel) / 2;
-    /// <summary>A wheel was set turning: where, and how fast, for the sound.</summary>
+    private readonly WheelRow[] _rows = new WheelRow[BoudhaPlan.Sides];
+    private const float HandHigh = (BoudhaPlan.Sill + BoudhaPlan.Lintel) / 2;
+    /// <summary>A wheel was set turning: where in the city, and how fast, for the sound.</summary>
     internal event Action<Vector3, float>? Turned;
+
+    /// <summary>The wheels of one side, counted from the south towards the east.</summary>
+    internal WheelRow Row(int side) => _rows[side];
+
+    private static Transform3D Side(int side)
+    {
+        float a = side * Tau / BoudhaPlan.Sides;
+        return new(new Basis(Vector3.Up, a), Kit.Way(a) * BoudhaPlan.Wall);
+    }
 
     private void Wall()
     {
         for (int i = 0; i < BoudhaPlan.Sides; i++)
         {
-            float a = i * Tau / BoudhaPlan.Sides;
-            var place = new Transform3D(new Basis(Vector3.Up, a), Way(a) * BoudhaPlan.Wall);
-            Put(i == BoudhaPlan.North ? "SideGate" : "Side", place, 24, 85, 700);
-            float b = a + PI / BoudhaPlan.Sides;
-            Put("Pier", new(new Basis(Vector3.Up, b), Way(b) * 47.84f), 26, 90, 700);
-
-            var x = BoudhaPlan.Wheels(i);
-            var spots = new List<Transform3D>();
-            var wheels = new Wheel[x.Length];
-            for (int j = 0; j < x.Length; j++)
-            {
-                spots.Add(new(Basis.Identity, new(x[j], HandHigh, -BoudhaPlan.Hung)));
-                wheels[j] = new() { Angle = Roll(0, Tau), Letters = j % 2 };
-            }
-            var side = new Node3D { Name = "Wheels" + i, Transform = place };
-            _root.AddChild(side);
-            var seen = Many(side, "Wheel", spots, j => new(wheels[j].Angle, 0, 0, wheels[j].Letters), 15, 42, 130);
-            foreach (var child in side.GetChildren())
-                if (child is MultiMeshInstance3D { VisibilityRangeBegin: > 0 } far) far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            _rows[i] = new() { Place = place, X = x, Seen = seen, Wheels = wheels };
+            Put(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i), 24, 85, 700);
+            float b = (i + .5f) * Tau / BoudhaPlan.Sides;
+            Put("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
+            _rows[i] = new(_kit, _root, Side(i), BoudhaPlan.Wheels(i), HandHigh, BoudhaPlan.Hung) { Turned = (at, speed) => Turned?.Invoke(at, speed) };
         }
     }
 
-    private float Now(in Wheel w) => w.Angle + w.Speed * RunDown * (1 - Exp(-Max(0, _seconds - w.Since) / RunDown));
-    private float Speed(in Wheel w) => w.Speed * Exp(-Max(0, _seconds - w.Since) / RunDown);
+    /// <summary>A palm on the wall: where it touches, which way the wall faces and the way round, which side of the wall
+    /// and how far along it the palm is, and the wheel under it, or -1.</summary>
+    internal readonly record struct Palm(Vector3 At, Vector3 Out, Vector3 Onward, int Side, float Along, int Wheel);
 
-    /// <summary>The wheel nearest a point in the city, and how far in front of the wall's face the point is.</summary>
-    internal (int Side, int Wheel, float Off, float Along)? Nearest(Vector3 at)
+    /// <summary>How far somebody stands from the wall's face, the side of it they stand at, which way it faces, and the way round.</summary>
+    internal (float Off, int Side, Vector3 Out, Vector3 Onward) Beside(Vector3 at)
     {
         var p = at - Centre;
-        int side = (int)Round(Atan2(p.X, p.Z) / (Tau / BoudhaPlan.Sides));
-        side = (side + BoudhaPlan.Sides) % BoudhaPlan.Sides;
-        if (_rows[side] is not { } row) return null;
-        var here = row.Place.AffineInverse() * p;
-        int best = 0;
-        for (int i = 1; i < row.X.Length; i++)
-            if (Abs(row.X[i] - here.X) < Abs(row.X[best] - here.X)) best = i;
-        return (side, best, here.Z, here.X - row.X[best]);
+        int side = ((int)Round(Atan2(p.X, p.Z) / (Tau / BoudhaPlan.Sides)) + BoudhaPlan.Sides) % BoudhaPlan.Sides;
+        var way = Kit.Way(side * Tau / BoudhaPlan.Sides);
+        // Clockwise seen from above: the wall stays on the right hand.
+        return (p.X * way.X + p.Z * way.Z - BoudhaPlan.Wall, side, way, way.Cross(Vector3.Up));
     }
 
-    /// <summary>The front of a wheel, where a hand would lie on it.</summary>
-    internal Vector3 Front(int side, int wheel)
+    /// <summary>Where a palm lies on the wall for somebody beside it, so many metres further round than they are. It follows
+    /// the wheels, comes out over the brick between the niches and over the piers, and goes round the corners.</summary>
+    internal Palm Feel(Vector3 at, float ahead)
     {
-        var row = _rows[side]!;
-        return Centre + row.Place * new Vector3(row.X[wheel], HandHigh, -BoudhaPlan.Hung + BoudhaPlan.WheelRadius);
+        const float half = BoudhaPlan.Half;
+        int side = Beside(at).Side;
+        float x = (Side(side).AffineInverse() * (at - Centre)).X - ahead;
+        if (x < -half) (side, x) = ((side + BoudhaPlan.Sides - 1) % BoudhaPlan.Sides, x + 2 * half);
+        else if (x > half) (side, x) = ((side + 1) % BoudhaPlan.Sides, x - 2 * half);
+        var (wheel, off) = _rows[side].Nearest(x);
+        float z = Mathf.Lerp(_rows[side].Skin(x), .21f, Mathf.SmoothStep(half - .46f, half - .3f, Abs(x)));
+        var place = Side(side);
+        return new(Centre + place * new Vector3(x, HandHigh, z), place.Basis.Z, -place.Basis.X, side, x, Abs(off) < .15f ? wheel : -1);
     }
 
-    /// <summary>A hand passes a wheel at so many metres a second. It only ever turns clockwise seen from above.</summary>
-    internal void Push(int side, int wheel, float hand)
+    /// <summary>Which way a palm lies on it: flat, with the fingers up and leaning the way it goes.</summary>
+    internal static Basis Flat(in Palm palm, float lean)
     {
-        var row = _rows[side]!;
-        ref var w = ref row.Wheels[wheel];
-        float going = -Speed(w), pushed = Min(Fastest, Max(going, hand / BoudhaPlan.WheelRadius * .85f) + .25f);
-        w = new() { Angle = Now(w) % Tau, Speed = -pushed, Since = _seconds, Letters = w.Letters };
-        foreach (var many in row.Seen) many.SetInstanceCustomData(wheel, new(w.Angle, w.Speed, w.Since, w.Letters));
-        row.Going = true;
-        if (pushed > going + 1) Turned?.Invoke(Front(side, wheel), pushed);
+        var fingers = (Vector3.Up * Cos(lean) + palm.Onward * Sin(lean)).Normalized();
+        return new(fingers, -palm.Out, fingers.Cross(-palm.Out));
     }
 
-    /// <summary>A pilgrim's hand: whichever wheel is within reach of a point by the wall is set going.</summary>
-    internal void Brush(Vector3 at, float speed)
+    /// <summary>The player's hand has moved from one place on the wall to the next.</summary>
+    internal void Sweep(in Palm from, in Palm to, float speed)
     {
-        if (Nearest(at) is not { } w || w.Off > 1.6f || Abs(w.Along) > .2f) return;
-        if (-Speed(_rows[w.Side]!.Wheels[w.Wheel]) < speed / BoudhaPlan.WheelRadius * .5f) Push(w.Side, w.Wheel, speed);
+        if (from.Side == to.Side) _rows[to.Side].Sweep(from.Along, to.Along, speed);
     }
 
-    // A single-precision clock loses the small steps after some hours: once a wheel stands still, its past is forgotten.
-    private void Settle()
+    /// <summary>A pilgrim's hand passes at so many metres a second.</summary>
+    internal void Brush(in Palm palm, float speed)
     {
-        foreach (var row in _rows)
-        {
-            if (row is not { Going: true }) continue;
-            row.Going = false;
-            for (int i = 0; i < row.Wheels.Length; i++)
-            {
-                ref var w = ref row.Wheels[i];
-                if (w.Speed == 0) continue;
-                if (_seconds - w.Since < RunDown * 7) { row.Going = true; continue; }
-                w = new() { Angle = Now(w) % Tau, Letters = w.Letters };
-                foreach (var many in row.Seen) many.SetInstanceCustomData(i, new(w.Angle, 0, 0, w.Letters));
-            }
-        }
+        if (palm.Wheel >= 0) _rows[palm.Side].Brush(palm.Wheel, speed);
     }
 }

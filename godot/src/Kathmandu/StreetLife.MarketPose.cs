@@ -178,6 +178,26 @@ internal sealed partial class StreetLife
             Reach(_left, item + Vector3.Up * .031f, palm, _work, .57f);
         }
 
+        /// <summary>The right hand along the prayer wheels while they walk by. True while it touches them.</summary>
+        public bool Turn(CharacterBody3D body, in Shrine.Precinct.Palm palm, bool on, float dt)
+        {
+            _work = Mathf.MoveToward(_work, on ? 1 : 0, dt * 1.9f);
+            if (_work <= 0) { _hold = null; return false; }
+            var space = body.GlobalTransform.AffineInverse();
+            var lie = space.Basis * Shrine.Precinct.Flat(palm, .7f);
+            // The arm smooths what the wall does under it.
+            var want = space * (palm.At - palm.Out * .018f);
+            _hold = _hold is { } was ? was.Lerp(want, 1 - Mathf.Exp(-18 * dt)) : want;
+            _lie = _hold == want ? lie.GetRotationQuaternion() : _lie.Slerp(lie.GetRotationQuaternion(), 1 - Mathf.Exp(-10 * dt));
+            float weight = Mathf.SmoothStep(0, 1, _work);
+            Look(.05f * weight, -.16f * weight, .02f * weight);
+            Reach(_right, _hold.Value, new(_lie), weight, .2f);
+            return _work > .7f;
+        }
+
+        private Vector3? _hold;
+        private Quaternion _lie;
+
         public void Explain(float chat, float clock, float dt)
         {
             if (chat > 0 && _greet <= 0) { _take++; _elapsed = 0; }

@@ -62,7 +62,7 @@ public partial class BoudhaLab : Node3D
             case "step": for (float t = 0; t < N(a[1]); t += .05f) Step(.05f); break;
             case "push":
                 var w = a[1].Split(',').Select(N).ToArray();
-                for (int i = 0; i < (int)w[1]; i++) _place.Push((int)w[0], i, w[2]);
+                for (int i = 0; i < (int)w[1]; i++) _place.Row((int)w[0]).Push(i, w[2]);
                 break;
             case "shot":
                 _view.Position = V(a[2]);

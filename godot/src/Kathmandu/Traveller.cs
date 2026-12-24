@@ -153,7 +153,7 @@ internal sealed partial class Traveller
         // The gaze can lead a turn without rotating the body when looking down.
         float turn = Mathf.AngleDifference(_heading, yaw);
         _heading += turn - Mathf.Clamp(turn * Mathf.Exp(-dt * (6 + 8 * _blend)), -.5f, .5f);
-        if (cue.Right.Weight > 0 || cue.Left.Weight > 0 || cue.Squat > 0) _heading = yaw;
+        if (!cue.Free && (cue.Right.Weight > 0 || cue.Left.Weight > 0 || cue.Squat > 0)) _heading = yaw;
         _root.Transform = new(new Basis(Vector3.Up, _heading), feet.Position);
         GripError = 0;
         _model.Position = new Vector3(0, -cue.Squat, cue.Squat * .22f);
@@ -176,7 +176,7 @@ internal sealed partial class Traveller
             Orient(waist, new Basis(Vector3.Right, -.68f * cue.Bend) * Pose(waist).Basis);
             Orient(_spine, new Basis(Vector3.Right, -.32f * cue.Bend) * Pose(_spine).Basis);
         }
-        Pivot(dt, cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
+        Pivot(dt, !cue.Free && cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
         var travel = _root.Basis.Transposed() * _direction;
         foreach (var limb in _sides)
         {

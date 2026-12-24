@@ -6,28 +6,17 @@ using static System.MathF;
 
 namespace Everest.Kathmandu.Shrine;
 
-/// <summary>The Boudhanath Stupa and what stands in its square: the modelled parts in their places, each at three
-/// levels of detail, and what one can walk into. Sizes in BoudhaPlan, models from tools/boudha, notes and references
-/// in docs/kathmandu-boudhanath.md.</summary>
+/// <summary>The Boudhanath Stupa and what stands in its square: the parts of the Kit in their places, and what one can
+/// walk into. Sizes in BoudhaPlan, notes and references in docs/kathmandu-boudhanath.md.</summary>
 internal sealed partial class Precinct
 {
-    private const string Folder = "res://boudha/";
     private readonly Node3D _root;
     private readonly StaticBody3D _solid = new() { Name = "BoudhaSolid" };
-    private readonly Dictionary<string, Mesh[]> _parts = [];
-    private readonly ShaderMaterial _lime = Finish("boudha_lime"), _gilt = Finish("boudha_gilt"), _open = Finish("boudha_gilt_open"),
-        _face = Finish("boudha_face"), _cloth = Finish("boudha_cloth");
-    private readonly ShaderMaterial[] _all;
-    private readonly Random _dice = new(108);
-    private float _seconds;
+    private readonly Kit _kit;
+    private readonly Fires _fires;
 
     /// <summary>Its middle on the ground, in the city.</summary>
     internal Vector3 Centre { get; }
-
-    private static ShaderMaterial Finish(string name) => new() { Shader = GD.Load<Shader>($"res://shaders/{name}.gdshader") };
-    private static Texture2D Picture(string name) => GD.Load<Texture2D>($"{Folder}{name}.jpg");
-    private static Vector3 Way(float bearing) => new(Sin(bearing), 0, Cos(bearing));
-    private float Roll(float a, float b) => a + (b - a) * _dice.NextSingle();
 
     internal Precinct(Node3D city, Vector3 centre, Texture2D grain)
     {
@@ -35,20 +24,8 @@ internal sealed partial class Precinct
         _root = new Node3D { Name = "Boudhanath", Position = centre };
         city.AddChild(_root);
         _root.AddChild(_solid);
-        _lime.SetShaderParameter("relief", Picture("lime_relief"));
-        _lime.SetShaderParameter("stains", Picture("dome_stains"));
-        foreach (var m in new[] { _gilt, _open })
-        {
-            m.SetShaderParameter("gilt", Picture("gilt"));
-            m.SetShaderParameter("relief", Picture("gilt_relief"));
-        }
-        _face.SetShaderParameter("picture", Picture("eyes"));
-        _face.SetShaderParameter("relief", Picture("eyes_relief"));
-        _flag.SetShaderParameter("print", Picture("flag_print"));
-        _smoke.SetShaderParameter("grain", grain);
-        foreach (var m in new[] { _lime, _gilt, _open }) m.SetShaderParameter("grain", grain);
-        _all = [_lime, _gilt, _open, _face, _cloth, _flag, _flame];
-        Load();
+        _kit = new(grain);
+        _fires = new(_kit, _root);
         Monument();
         Court();
         Wall();
@@ -57,40 +34,7 @@ internal sealed partial class Precinct
         Lights();
     }
 
-    private void Load()
-    {
-        var scene = GD.Load<PackedScene>(Folder + "Stupa.glb").Instantiate();
-        var finish = new Dictionary<string, Material> { ["lime"] = _lime, ["gilt"] = _gilt, ["gilt_open"] = _open, ["face"] = _face, ["cloth"] = _cloth };
-        foreach (var child in scene.GetChildren())
-        {
-            if (child is not MeshInstance3D { Mesh: { } mesh }) continue;
-            for (int i = 0; i < mesh.GetSurfaceCount(); i++) mesh.SurfaceSetMaterial(i, finish[mesh.SurfaceGetMaterial(i).ResourceName]);
-            string name = child.Name;
-            int cut = name.LastIndexOf('_'), level = name[^1] - '0';
-            var levels = _parts.TryGetValue(name[..cut], out var got) ? got : [];
-            if (levels.Length <= level) Array.Resize(ref levels, level + 1);
-            levels[level] = mesh;
-            _parts[name[..cut]] = levels;
-        }
-        scene.Free();
-    }
-
-    // How far the levels of a part reach, from its middle. Past the last it is gone; nought is for ever.
-    private void Put(string part, Transform3D at, params ReadOnlySpan<float> reach) => Put(_root, part, at, reach);
-
-    private void Put(Node3D under, string part, Transform3D at, params ReadOnlySpan<float> reach)
-    {
-        var levels = _parts[part];
-        for (int i = 0; i < levels.Length; i++)
-            under.AddChild(Ranged(new MeshInstance3D { Name = part + under.GetChildCount(), Mesh = levels[i], Transform = at }, reach, i));
-    }
-
-    private static T Ranged<T>(T node, ReadOnlySpan<float> reach, int level) where T : GeometryInstance3D
-    {
-        node.VisibilityRangeBegin = level == 0 ? 0 : reach[level - 1];
-        node.VisibilityRangeEnd = reach[level];
-        return node;
-    }
+    private void Put(string part, Transform3D at, params ReadOnlySpan<float> reach) => _kit.Put(_root, part, at, reach);
 
     private static Transform3D At(float x, float y, float z, float turn = 0) => new(new Basis(Vector3.Up, turn), new(x, y, z));
 
@@ -102,7 +46,7 @@ internal sealed partial class Precinct
         {
             Put(part, Transform3D.Identity, 82, 210, 0);
             _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _parts[part][1], VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
+            _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
         }
         // A small figure in each niche of the dome, in eight groups that come and go by themselves.
         var spots = new List<Transform3D>[8];
@@ -110,29 +54,10 @@ internal sealed partial class Precinct
         for (int i = 0; i < 108; i++)
         {
             float a = (i + .5f) * Tau / 108;
-            var p = Way(a) * 18.0f;
-            spots[i * 8 / 108].Add(new(new Basis(Vector3.Up, a).Scaled(Vector3.One * Roll(1.22f, 1.32f)), p with { Y = 7.08f }));
+            var p = Kit.Way(a) * 18.0f;
+            spots[i * 8 / 108].Add(new(new Basis(Vector3.Up, a).Scaled(Vector3.One * _kit.Roll(1.22f, 1.32f)), p with { Y = 7.08f }));
         }
-        foreach (var group in spots) Many("Buddha", group, 24, 95);
-    }
-
-    private void Many(string part, List<Transform3D> at, params ReadOnlySpan<float> reach) => Many(_root, part, at, null, reach);
-
-    private MultiMesh[] Many(Node3D under, string part, List<Transform3D> at, Func<int, Color>? custom, params ReadOnlySpan<float> reach)
-    {
-        var levels = _parts[part];
-        var made = new MultiMesh[levels.Length];
-        for (int i = 0; i < levels.Length; i++)
-        {
-            var many = made[i] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = custom != null, Mesh = levels[i], InstanceCount = at.Count };
-            for (int j = 0; j < at.Count; j++)
-            {
-                many.SetInstanceTransform(j, at[j]);
-                if (custom != null) many.SetInstanceCustomData(j, custom(j));
-            }
-            under.AddChild(Ranged(new MultiMeshInstance3D { Name = part + under.GetChildCount(), Multimesh = many }, reach, i));
-        }
-        return made;
+        foreach (var group in spots) _kit.Many(_root, "Buddha", group, null, 24, 95);
     }
 
     /// <summary>What stands on the first terrace, along the wall and in the ring of houses.</summary>
@@ -159,12 +84,12 @@ internal sealed partial class Precinct
             Solid(new(s * 3.3f, terrace + .7f, -34.6f), new(1.1f, 1.4f, 2.4f), 0);
         }
         // Hearths for juniper on both sides of the way in, inside the wall.
-        foreach (int s in new[] { 1, -1 }) Hearth(Way(PI + s * .17f) * 44.9f);
+        foreach (int s in new[] { 1, -1 }) Hearth(Kit.Way(PI + s * .17f) * 44.9f);
         // Two monasteries stand among the houses, one across from the way in.
         foreach (float slot in BoudhaPlan.Gompas)
         {
             float a = slot * Tau / BoudhaPlan.Houses;
-            Put("Gompa", new(new Basis(Vector3.Up, a + PI), Way(a) * BoudhaPlan.Fronts), 62, 150, 900);
+            Put("Gompa", new(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts), 62, 150, 900);
         }
     }
 
@@ -216,7 +141,7 @@ internal sealed partial class Precinct
                     Solid(turn * new Vector3(s * (BoudhaPlan.Gate + w / 2), 1.3f, r), new(w, 2.6f, BoudhaPlan.Thick + .16f), a);
                 }
             float b = a + PI / BoudhaPlan.Sides;
-            Solid(Way(b) * 47.84f + Vector3.Up * 1.3f, new(.9f, 2.6f, 1.75f), b);
+            Solid(Kit.Way(b) * 47.84f + Vector3.Up * 1.3f, new(.9f, 2.6f, 1.75f), b);
         }
         foreach (float slot in BoudhaPlan.Gompas)
         {
@@ -230,19 +155,10 @@ internal sealed partial class Precinct
 
     internal void Step(float dt, Vector3 viewer, CityDay day)
     {
-        _seconds += dt;
         float away = new Vector2(viewer.X - Centre.X, viewer.Z - Centre.Z).Length();
         if (away > 900) return;
-        float dusk = 1 - Mathf.SmoothStep(.06f, .55f, day.Daylight);
-        foreach (var m in _all)
-        {
-            m.SetShaderParameter("seconds", _seconds);
-            m.SetShaderParameter("rain", day.Rain);
-        }
-        _lime.SetShaderParameter("dusk", dusk);
-        _flame.SetShaderParameter("dusk", dusk);
-        _smoke.SetShaderParameter("light", Mathf.Lerp(.05f, .85f, day.Daylight));
-        Glow(dusk, away);
-        if (away < 130) Settle();
+        _kit.Step(dt, day.Rain, day.Daylight);
+        Glow(Kit.Dusk(day.Daylight), away);
+        if (away < 130) foreach (var row in _rows) row.Settle();
     }
 }

@@ -174,14 +174,14 @@ internal sealed partial class StreetLife
         p.NextStop = p.Home;
         if (p.Person.Job == Trade.Pilgrim)
         {
-            p.Corners = p.Person.Goal == Errand.Circuit ? Arcs : 0;
+            p.Corners = p.Person.Goal == Errand.Circuit ? p.Arcs : 0;
             if (p.Corners > 0) NextArc(p);
             else p.Target = p.Body.Position;
         }
     }
 
     // The real path is seldom empty: small companies walk round besides the twelve on the middle of it, each on a
-    // circle of their own so that nobody walks into another's back.
+    // way of their own so that nobody walks into another's back. The first of each company walks by the wall.
     private void Pilgrims()
     {
         float bearing = .2f;
@@ -189,24 +189,44 @@ internal sealed partial class StreetLife
         {
             for (int i = 0; i < company; i++)
             {
-                float a = bearing + i * .009f;
+                // One who follows the wall turns where it does, at its corners.
+                const float turn = Mathf.Tau / WallArcs;
+                float a = i == 0 ? (Mathf.Round(bearing / turn - .5f) + .5f) * turn : bearing + i * .009f;
                 var at = Stupa + Vector3.Back.Rotated(Vector3.Up, a) * BoudhaPlan.Kora;
-                var p = Person(at, at, 0, NextStyle(at), Trade.Pilgrim);
-                p.Orbit = BoudhaPlan.KoraIn + .3f + new[] { 0, 2.35f, 3.2f }[i];
-                p.Body.Position = Ground(Stupa + Vector3.Back.Rotated(Vector3.Up, a) * p.Orbit);
+                var p = Person(at, at, 0, Plain(at), Trade.Pilgrim);
+                p.ByWall = i == 0;
+                p.Orbit = i == 0 ? BoudhaPlan.Wall + ByWheels : BoudhaPlan.KoraIn + new[] { 0, 2.45f, 3.35f }[i];
+                p.Body.Position = Ground(OnRound(p));
             }
             bearing += Mathf.Tau / 10 + .06f * (company - 2);
         }
     }
 
-    // Three metres or so at a time.
-    private const int Arcs = 104;
+    // Nobody goes round in a cook's apron or a pilot's cap.
+    private int Plain(Vector3 at)
+    {
+        int style = NextStyle(at);
+        for (int i = 0; i < _publicCount && !_cast[style].ResourcePath.Contains("_Adult_"); i++) style = NextStyle(at);
+        return style;
+    }
+
+    // Three metres or so at a time, and by the wall seven a side, the last at its corner.
+    private const int PathArcs = 104, WallArcs = 7 * BoudhaPlan.Sides;
+    private const float ByWheels = .56f;
+    private readonly Shrine.Precinct _stupa;
+
+    private static Vector3 OnRound(Walker p)
+    {
+        const float side = Mathf.Tau / BoudhaPlan.Sides;
+        float far = p.ByWall ? p.Orbit / Mathf.Cos(p.Bearing - Mathf.Round(p.Bearing / side) * side) : p.Orbit;
+        return Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * far;
+    }
 
     private static void NextArc(Walker p)
     {
         // South -> west on the XZ plan. Keep the stupa on the walker's right.
-        p.Bearing -= Mathf.Tau / Arcs;
-        p.Target = Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * p.Orbit;
+        p.Bearing -= Mathf.Tau / p.Arcs;
+        p.Target = OnRound(p);
     }
 
     private static void FaceToward(Walker p, Vector3 direction, float dt)

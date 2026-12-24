@@ -35,7 +35,8 @@ internal sealed partial class StreetLife
     /// <summary>Whether drivers have their lamps on.</summary>
     internal static bool Dipped(CityDay day) => day.Daylight < .45f || day.Rain > .32f;
     /// <summary>For pictures: the nth nearest of a kind on the move.</summary>
-    internal Node3D? Passing(string kind, int nth, Vector3 near) => _motors.Where(m => m.Kind.Name == kind && m.Speed > 3)
+    internal Node3D? Passing(string kind, int nth, Vector3 near) => kind == "Pilgrim" ? _people.Where(p => p.ByWall && p.Body.Visible && p.Speed > .5f)
+        .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body : _motors.Where(m => m.Kind.Name == kind && m.Speed > 3)
         .OrderBy(m => m.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body;
     private readonly TrafficAudio _trafficAudio;
     internal readonly RoadContacts Contacts;
@@ -64,6 +65,7 @@ internal sealed partial class StreetLife
         _day = valley.Day;
         _weather = new StreetWeather(root);
         _fronts = valley.Fronts;
+        _stupa = valley.Boudhanath;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
         var names = new[] { "Security_Male_01" }.Concat(
             Enumerable.Range(1, 21).SelectMany(i => new[] { $"Male_Adult_{i:00}", $"Female_Adult_{i:00}" }))
@@ -266,8 +268,10 @@ internal sealed partial class StreetLife
         public string Place = "the corner";
         public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
         public int Corners;
-        /// <summary>How far from the stupa a pilgrim walks round it.</summary>
+        /// <summary>How far from the stupa a pilgrim walks round it. Whoever walks by the wall keeps a hand on its wheels.</summary>
         public float Orbit = BoudhaPlan.Kora;
+        public bool ByWall;
+        public int Arcs => ByWall ? WallArcs : PathArcs;
     }
 
     private Walker Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)
@@ -340,7 +344,7 @@ internal sealed partial class StreetLife
         p.Expression = new Face(p.Model, p.A);
         if (p == _courier) _barrow.Enable(true);
         if (p == _vendor || p == _courier || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
-            || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
+            || p.ByWall || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
             p.Hands = new MarketPose(p.Body, p.Model);
     }
 

@@ -15,6 +15,8 @@ public partial class City
     // "name:=Bus:side,up,ahead:fov[:nth[:aim]]" goes along with the nth nearest bus, "=Hero" is the player's own car
     // at the airport: the camera's place from its middle, the height it looks at. "=Drive" puts it on the nth street
     // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
+    // "name:=Kora:side,up,ahead:fov[:bearing[:seconds]]" walks the player round the stupa for a while with a hand on the
+    // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
     // Debug builds only.
     private async void ShootBazaar()
     {
@@ -82,6 +84,14 @@ public partial class City
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
                 continue;
             }
+            if (part[1] == "=Kora")
+            {
+                await ShootKora(view, [.. part[2].Split(',').Select(Number)], Number(part[3]), part.Length > 4 ? Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 3, settle);
+                using var walk = GetViewport().GetTexture().GetImage();
+                walk.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+                GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} off={_valley.Boudhanath.Beside(Player).Off:F2} hand={_onWheels:F2} grip={_traveller.GripError * 1000:F0} mm speed={_feet.Velocity.Length():F2} wheel={_palm.Side}/{_palm.Wheel} said={Notice}");
+                continue;
+            }
             if (part[1][0] == '=')
             {
                 await ShootVehicle(view, part[1][1..], [.. part[2].Split(',').Select(Number)], Number(part[3]),
@@ -138,6 +148,48 @@ public partial class City
         view.Position = bird.At + new Basis(Vector3.Up, bird.Yaw) * new Vector3(from[0], from[1], from[2]);
         view.LookAt(bird.At);
         for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    private async Task ShootKora(Camera3D view, float[] from, float fov, float bearing, float seconds, int settle)
+    {
+        GetViewport().Disable3D = true;
+        if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
+        Trip.Clear();
+        Trip.Stow();
+        Vehicle.Driving = false;
+        void Press(Key key, bool down)
+        {
+            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
+            Input.ParseInputEvent(e);
+            Input.FlushBufferedEvents();
+        }
+        float a = Mathf.DegToRad(bearing);
+        var spot = Streets.Stupa + Vector3.Back.Rotated(Vector3.Up, a) * (BoudhaPlan.Wall + .8f);
+        _feet.Position = spot + Vector3.Up * (_valley.Grade.Height(spot) + .05f);
+        _yaw = a + Mathf.Pi / 2 - .5f;
+        _pitch = -.16f;
+        _turning = false;
+        for (int i = 0; i < settle; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        TouchWheels();
+        if (seconds > 0) Press(Key.W, true);
+        for (int i = 0; i < Mathf.Abs(seconds) * 60; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        GetViewport().Disable3D = false;
+        view.Fov = fov;
+        bool own = from.All(x => x == 0);
+        _outsideView = !own;
+        for (int i = 0; i < 2; i++)
+        {
+            var frame = new Transform3D(new Basis(Vector3.Up, _yaw), Player);
+            view.Position = frame * new Vector3(from[0], from[1], -from[2]);
+            if (own) _camera.MakeCurrent();
+            else
+            {
+                view.MakeCurrent();
+                view.LookAt(Player + Vector3.Up * 1.1f);
+            }
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        Press(Key.W, false);
     }
 
     private async System.Threading.Tasks.Task ShootVehicle(Camera3D view, string kind, float[] from, float fov, int nth, float aim, int settle)

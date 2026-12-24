@@ -26,7 +26,8 @@ internal static class BoudhaPlan
     /// <summary>A side of the wall has this many niches; each holds four or five wheels between its sill and lintel.</summary>
     internal const int Bays = 9;
     internal const float Sill = .86f, Lintel = 1.55f, Niche = .78f, Hung = .2f, WheelRadius = .135f;
-    internal static readonly float Side = 2 * Wall * MathF.Tan(MathF.PI / Sides), Bay = Side / Bays;
+    /// <summary>Half the length of a side, from its middle to the corner: Wall × tan(π / Sides).</summary>
+    internal const float Half = 9.468229f, Side = 2 * Half, Bay = Side / Bays;
     /// <summary>The side the way in goes through. Sides count from the south towards the east.</summary>
     internal const int North = Sides / 2;
 

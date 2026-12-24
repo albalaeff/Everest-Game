@@ -86,9 +86,11 @@ void fragment() {
         vec3 n = texture(grain, local.xz * .0113).rgb;
         base = mix(base, vec3(.30, .27, .23), joint * .55);
         base = mix(base, vec3(.36, .31, .26), smoothstep(.45, .75, n.g) * .45);
-        float along_ = texture(grain, vec2(UV.x * .022, UV.y * .002)).g * .6 + texture(grain, vec2(UV.x * .083, UV.y * .0075)).r * .4;
-        float reach = 1.2 + 4.6 * smoothstep(.42, .72, along_);
-        float splash = (1. - smoothstep(reach * .25, reach, UV.y)) * (.55 + .6 * n.r);
+        // It runs further out here than there, and its edge is as ragged as the tiles are uneven.
+        float along_ = texture(grain, vec2(UV.x * .0032, .3)).g * .6 + texture(grain, vec2(UV.x * .011, .7)).r * .4;
+        float reach = .7 + 3.6 * smoothstep(.36, .74, along_);
+        float ragged = (texture(grain, local.xz * .0083).r - .5) * 1.5 + (texture(grain, local.xz * .031).g - .5) * .8 + (texture(grain, local.xz * .13).b - .5) * .3;
+        float splash = (1. - smoothstep(reach * .2, reach, UV.y + ragged)) * (.62 + .5 * n.r);
         splash = max(splash, smoothstep(.62, .95, texture(grain, local.xz * .047).r * .7 + texture(grain, local.xz * .31).g * .3) * .45);
         base = mix(base, vec3(.72, .71, .66), clamp(splash, 0., 1.) * .86 * (1. - .5 * joint));
         slope = (texture(relief, local.xz * .31).rg - .5) * .8;

@@ -267,7 +267,7 @@ public partial class City : Node3D
         else if (Shop != null) Open(Page.Checkout);
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
-        else if (OldTownAction(true) != "") return;
+        else if (OldTownAction(true) != "" || TouchWheels()) return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
 
@@ -339,6 +339,7 @@ public partial class City : Node3D
             _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
+            move = AlongTheWall(move, ref speed);
             var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
             velocity.Y = -2;
             _feet.Velocity = velocity;
@@ -352,6 +353,7 @@ public partial class City : Node3D
                 ReturnToArrivals();
         }
         if (Trip.Stowed) RideAlong();
+        Kora(dt);
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
@@ -369,6 +371,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
         if (!Driving && !AtDoor && Prompt == "") Prompt = OldTownAction(false);
+        if (Prompt == "") Prompt = WheelPrompt;
         if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)

@@ -506,9 +506,20 @@ def side_gate(d):
 def pier(d):
     """The corner where two sides of the wall meet, its middle on the corner's line."""
     m = Part()
-    path = [(-0.27, 0.84), (0.27, 0.84), (0.27, -0.84), (-0.27, -0.84)]
-    body = [(0.09, -0.05), (0.09, 0.24), (0.0, 0.30), (0.0, 2.02), (0.10, 2.09), (0.10, 2.22), (0.0, 2.27), (-0.27, 2.40)]
-    m.course("lime", path, (soft(body, 0.02), body, body[::7])[d] if d < 2 else [(0.03, 0), (0.05, 2.2), (-0.27, 2.40)], WHITE, (WALL, 0), long=9)
+    half = 0.24
+
+    def path(back):
+        return [(-half, 0.84), (half, 0.84), (half, back), (-half, back)]
+
+    # Below the lintel it is only as deep as leaves the niches beside it free; above, it covers the wall's whole top.
+    foot = [(0.09, -0.05), (0.09, 0.24), (0.0, 0.30), (0.0, 1.66)]
+    head = [(0.0, 1.66), (0.0, 2.02), (0.10, 2.09), (0.10, 2.22), (0.0, 2.27), (-half, 2.40)]
+    if d == 0:
+        foot, head = soft(foot, 0.02), soft(head, 0.02)
+    elif d == 2:
+        foot, head = [(0.03, 0), (0.03, 1.66)], [(0.03, 1.66), (0.05, 2.2), (-half, 2.40)]
+    m.course("lime", path(0.5), foot, WHITE, (WALL, 0), long=9)
+    m.course("lime", path(-0.84), head, WHITE, (WALL, 0), long=9)
     m.put(chorten((1, 2, 2)[d]), (0, 2.34, 0), size=0.34)
     return m
 
