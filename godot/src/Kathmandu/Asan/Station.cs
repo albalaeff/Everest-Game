@@ -55,4 +55,16 @@ internal static class Station
     internal static readonly Vector3 Rail = new(0, 1.1f, .54f);
     internal static readonly Vector3 Lamps = new(-.1f, .772f, .5f);
     internal static readonly Vector3 Blooms = new(-.3f, Low, .68f);
+
+    /// <summary>A market crate, and how high above its base two palms take it by its ends.</summary>
+    internal static readonly Vector3 Crate = new(.54f, .29f, .36f);
+    internal const float Grasp = .185f, Stacked = .28f;
+    /// <summary>How far in front of the feet its middle is when it stands on a deck or on the ground, and when it is carried.</summary>
+    internal const float Before = .505f;
+    internal static readonly Vector3 Carried = new(0, .87f, .37f);
+    /// <summary>The handcart's deck; its shafts where the hands take them, with the props down and on the move; and
+    /// where he stands between them, ahead of the axle.</summary>
+    internal const float Bed = .7f, Shaft = .69f, Drawn = .79f, Apart = .31f, Tow = 1.67f;
+    /// <summary>How far behind his feet the hands hold on.</summary>
+    internal const float Trail = .06f;
 }

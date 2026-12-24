@@ -64,6 +64,18 @@ internal sealed class Script(float length, bool sits = false)
     internal Script Down(float at, float how) { Level.Add((at, how)); return this; }
     internal Script Do(float at, Act act, int hand, int ware = 0, int place = 0) { Cues.Add((at, act, hand, ware, place)); return this; }
 
+    /// <summary>The same backwards: what was taken is put, and the hands end where they began. The eyes are left to be told.</summary>
+    internal Script Reversed()
+    {
+        var back = new Script(Length, Sits);
+        for (int s = 0; s < 2; s++)
+            for (int i = Hands[s].Count - 1; i >= 0; i--)
+                back.Hands[s].Add(Hands[s][i] with { At = Length - Hands[s][i].At, Arc = i + 1 < Hands[s].Count ? Hands[s][i + 1].Arc : 0 });
+        for (int i = Level.Count - 1; i >= 0; i--) back.Level.Add((Length - Level[i].At, Level[i].Down));
+        foreach (var c in Cues) back.Cues.Add(c with { At = Length - c.At, Act = c.Act == Act.Grab ? Act.Put : Act.Grab });
+        return back;
+    }
+
     internal static Basis Grip(Vector3 fingers, Vector3 palm)
     {
         var x = fingers.Normalized();

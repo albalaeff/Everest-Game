@@ -34,7 +34,8 @@ internal sealed partial class Crowd
     private void Handle()
     {
         _kits = [.. _spots.Where(s => s.Kit is not null).Select(s => s.Kit!)];
-        foreach (var good in _kits.SelectMany(k => k.Wares).Select(w => w.Good).Append(Good.Tote).Append(Good.Phone).Append(Good.Stream).Distinct())
+        Good[] always = [Good.Tote, Good.Phone, Good.Stream, Good.Crate, Good.Empties, .. Vegetables, .. Fruit];
+        foreach (var good in _kits.SelectMany(k => k.Wares).Select(w => w.Good).Concat(always).Distinct())
             for (int level = 0; level < Wares.Levels; level++)
             {
                 var batch = new Batch
@@ -84,6 +85,7 @@ internal sealed partial class Crowd
 
     private void Follow(Soul s, Cue cue)
     {
+        if (s.Haul is { } haul) { Handle(haul, cue); return; }
         var grasp = s.Hands[cue.Hand];
         var kit = s.Goal >= 0 && s.Goal < _spots.Count ? _spots[s.Goal].Kit : null;
         var (from, _) = s.Look.Rows[s.Clip];
@@ -197,7 +199,11 @@ internal sealed partial class Crowd
         }
         // Customers' heaps are made up again while nobody is looking.
         bool restock = (_restock -= dt) < 0;
-        if (restock) _restock = 1;
+        if (restock)
+        {
+            _restock = 1;
+            Unpack(from, ahead);
+        }
         foreach (var spot in _spots)
         {
             if (spot.Kit is not { } kit) continue;
@@ -222,6 +228,7 @@ internal sealed partial class Crowd
             }
             if (s.Bagged) Show(Good.Tote, Bag(s, dt), s.Bag, far);
         }
+        Freight(from, ahead, scale);
         foreach (var batch in _batches.Values)
         {
             if (batch.Count > 0) batch.Mesh.Buffer = batch.Rows;

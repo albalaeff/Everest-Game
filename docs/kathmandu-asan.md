@@ -42,8 +42,24 @@ About 200 people at the busiest hour, on 298 marked spots.
 - **How a hand finds its mark.** `Station` holds the contact points of every kind of counter, in metres from the feet. The stall sets its goods out by them and the gesture reaches for the same ones. A gesture is a `Script`: keys for the hands and eyes, and cues at which a piece is taken, dropped or put down (`Crowd.Hands`), so goods move only while a hand holds them. For each frame `Acting` finds the least bow, from the hips and the back, that lets both hands arrive.
 - **Faces.** They are the figures' own heads, with their normal maps, whole up to 24 m away. The weights that tie a point to its bones are stored as bytes and must add up to exactly 255: when rounding lost one or two, mouths and brows slid up to a centimetre towards the feet. The eyelids blink in the shader.
 - **Where they go.** Everyone walks to a spot and does something there, then goes on to the next or leaves by a lane. A half-metre grid (`Ways`) knows the walls, stalls and narrow places.
-- **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too.
+- **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too. A cart that stands unloading is passed on its free side, by wheels as well.
 - **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
+
+## The cart men
+
+Three men pull flat two-wheeled carts, the *thelagada* of Kathmandu's narrow lanes and wholesale markets ([346 were left in 1998–99](https://list.jca.apc.org/public/sustran-discuss/1999-June/001090.html)). One brings vegetables, one fruit, and the third is Hari with [Mira's oranges](kathmandu-market-life.md). Each trip has a purpose, and [CartRound](../godot/src/Core/Kathmandu/CartRound.cs) keeps its order:
+
+1. He pulls the load in from a lane, leaning into the shafts, and draws up along a stall that has run out.
+2. He lowers the shafts until the cart rests on its props, and steps out from between them.
+3. He walks round to the stall's side, lifts a crate off the deck, carries it over and stacks it there, up to three.
+4. He wipes his brow with his hands on his hips, as [porters do after every load](https://myrepublica.nagariknetwork.com/news/a-working-life-the-tebahal-porter).
+5. He takes the stall's empty crates back to the cart, backs in between the shafts, takes them up and pulls on to the next stall, or out of the market once he has called at three.
+
+- **The cart follows the man** (`Haulers`). He walks at the end of the shafts and the axle comes after him wherever its wheels point, so it cuts corners like a real one. The nose is as high as his palms hold it. Wheels turn by the ground they cover, each by its own share of a bend.
+- **Every crate is one crate.** It goes from its place on the deck into his arms, to the stack by the stall, and is empty when the seller has unpacked it, which happens while nobody looks. Fruit goes to fruit stalls and vegetables to greengrocers.
+- **Where they call** (`Stops`). When the city loads, every stall is tried for room for two stacks at one end and, a few steps off, for a stretch of lane where the whole cart can stand with people getting past. 24 stalls and Mira's have both.
+- **Who comes first.** The stall nearest the player that needs something, unless he'd have to turn round for it.
+- The carts are modelled in `Handcart`, the crates in `Wares`.
 
 ## The pigeons
 
@@ -78,6 +94,7 @@ The crowd is drawn as one multimesh per look and level of detail, with the poses
 - `act:Choose:0:40,1.1,2.4:9:6` stages the first customer who chooses, seen from 40° off their front at 1.1 m height and 2.4 m away, in 6 pictures over 9 seconds. Any `Clip` will do.
 - `faces:0:0` lines up six looks from the first, at level of detail 0, over the figures they were cut from.
 - `walk:3:90,.9,3:4` follows the fourth woman on her way in 4 pictures, and `shot:name:x,y,z:yaw,pitch:fov` looks from anywhere.
+- `cart:park:0:Park:60,.7,3.8,.6,1.2:2.2:4` waits until the first cart man parks, then takes 4 pictures over 2.2 seconds from 60° off the cart's nose, looking .7 m up from 3.8 m away and .6 m above that, at a point 1.2 m ahead of the axle. Any `CartStep` will do, and `porter` in place of `cart` looks at the man. `round:0:120` prints what he does in two minutes, `hari:near` sends Hari to Mira's place and `bays` lists where the carts call.
 - `measure` prints every gesture whose hand misses its mark by more than 4 mm. `watch:60` counts what an eye would catch in a minute. Both run with `--headless` too.
 
 `City.BazaarCheck.cs` takes pictures and watches the crowd. Run it on a hosted machine, not on somebody's computer.

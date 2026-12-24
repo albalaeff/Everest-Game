@@ -7,11 +7,15 @@ namespace Everest.Kathmandu.Asan;
 
 internal enum Clip
 {
-    Walk, WalkBag, WalkLoad, Push, Ride, Pedal, Stand, Shuffle, Pray, Rest,
+    Walk, WalkBag, WalkLoad, Ride, Pedal, Stand, Shuffle, Pray, Rest,
     // Customers with a bag take two of the goods, those without look one over. Low ones go down on their heels for it.
     Choose, ChooseLow, Look, LookLow, Feel, Sip, Offer, Photo,
     // Sellers build up their heaps, weigh or pack out of them, fold, polish and string flowers. Cooks cook.
     Tend, TendLow, Weigh, WeighLow, Pack, Wait, Watch, Call, Sort, Polish, Thread, Steam, Pour, Fry,
+    // Cart men: between the shafts, on the move and held up; the shafts down on their props, and up again; crates off
+    // the deck and onto it, from its lower and its upper layer; one in both arms, standing, turning on the spot and
+    // walking; down on the ground, on another, and on two; empties up off the ground; and a breath after it all.
+    Pull, Halt, Park, TakeUp, Lift, LiftTop, Stow, StowTop, Bear, BearTurn, Carry, SetLow, SetMid, SetTop, PickUp, Brow,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside
@@ -24,7 +28,7 @@ internal sealed partial class Acting
     internal const int Rate = 15;
 
     /// <summary>Clips that go with the ground covered, not with time.</summary>
-    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Push;
+    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry;
 
     private readonly Rig _r;
     private readonly Transform3D[] _g;
@@ -239,6 +243,20 @@ internal sealed partial class Acting
         }
     }
 
+    // Where a fist closes on its shaft, at the height the shaft is then, and how it lies on it.
+    private static Vector3 Shaft(int side, float high) => V((side == 0 ? 1 : -1) * Station.Apart, high, -Station.Trail);
+    private static Basis Shafted(int side) => Script.Grip(V(0, -1, -.12f), In(side));
+
+    // A palm on each end of a crate, its fingers under the rim, for a base at some point.
+    private static Vector3 End(int side, Vector3 at, float off = 0) => at + V((side == 0 ? 1 : -1) * (Station.Crate.X / 2 + .014f + off), Station.Grasp, 0);
+    private static readonly Vector3 Along = V(0, -.32f, 1);
+    private Vector3 Carried => Station.Carried with { Y = Station.Carried.Y * _size };
+
+    private void Embrace(Vector3 by)
+    {
+        for (int s = 0; s < 2; s++) Reach(s, End(s, Carried + by), Script.Grip(Along, In(s)), .45f);
+    }
+
     private void Pose(Clip clip, float t)
     {
         float breath = Wave(t, 2) * .012f;
@@ -255,11 +273,21 @@ internal sealed partial class Acting
                 Torso(.52f + .02f * Wave(t, 2), .05f * Wave(t, 1), 0, -.3f);
                 for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .19f : -.19f), 1.42f, .33f), V(s == 0 ? -.2f : .2f, .9f, -.3f), In(s), .8f);
                 break;
-            case Clip.Push:
-                Torso(.24f, .03f * Wave(t, 1), 0, -.12f);
-                for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .24f : -.24f), .98f, .5f), Fore, Down, .95f);
+            case Clip.Pull: // The weight of the load hangs back from both arms, and the whole body leans away from it
+                {
+                    float heave = .5f + .5f * Wave(t, 2, .1f);
+                    Turn(_r.Pelvis, .1f, 0, 0);
+                    foreach (var leg in _r.Legs) Turn(leg.Upper, -.1f, 0, 0);
+                    Torso(.27f + .035f * heave, .045f * Wave(t, 1), .02f * Wave(t, 1, .25f), -.2f);
+                    for (int s = 0; s < 2; s++) Reach(s, Shaft(s, Station.Drawn), Shafted(s), 1.05f);
+                    break;
+                }
+            case Clip.Carry: // Leaning back a little against a crate's weight
+                Torso(-.07f + .012f * Wave(t, 2), .02f * Wave(t, 1), .012f * Wave(t, 1, .25f), .08f);
+                Stroll();
+                Embrace(V(0, .007f * Wave(t, 2), 0));
                 break;
-            case Clip.Shuffle: // Turning on the spot, one foot and then the other
+            case Clip.Shuffle or Clip.BearTurn: // Turning on the spot, one foot and then the other
                 {
                     Shift(V(.02f * Wave(t, 1), -.008f, 0));
                     for (int s = 0; s < 2; s++)
@@ -268,7 +296,8 @@ internal sealed partial class Acting
                         float lift = Max(0, Wave(t, 1, s * .5f));
                         Leg(s, V(foot.X, .035f * lift, foot.Z + (s == 0 ? .03f : -.04f)), .12f, .1f, .18f * lift);
                     }
-                    Torso(.03f);
+                    Torso(clip == Clip.BearTurn ? -.05f : .03f);
+                    if (clip == Clip.BearTurn) { Embrace(Vector3.Zero); break; }
                     for (int s = 0; s < 2; s++) { var (p, g) = Hang(s); Reach(s, p, new Basis(g), s == 0 ? .9f : .35f); }
                     break;
                 }

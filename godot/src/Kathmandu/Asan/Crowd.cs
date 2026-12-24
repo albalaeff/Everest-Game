@@ -39,6 +39,8 @@ internal sealed partial class Crowd
         internal int Stops, Tick, Index = -1;
         internal Vector3 Aim;
         internal Ride? Ride;
+        /// <summary>His round with a handcart.</summary>
+        internal Haul? Haul;
     }
 
     private readonly Look[] _looks;
@@ -265,14 +267,23 @@ internal sealed partial class Crowd
             _ways = new(_grade, world);
             _gates = _spots.Count;
             _walking = Ways.Fields(_ways, [.. _spots.Select(s => s.At), .. Ways.Gates.Select(g => Ason + g)], false);
-            _riding = Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g)], true, [.. _spots.Select(s => s.At)]);
+            // Where the handcarts call is looked for in the open lanes, then the ways there.
+            var stands = _spots.Select(s => s.At).Concat(StreetLife.Posts).ToArray();
+            var corners = Corners(world, stands);
+            _riding = Task.Run(() =>
+            {
+                _stops.AddRange(corners.AsParallel().AsOrdered().Where(c => Draws(_ways, c, stands)));
+                return Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g), .. _stops.Select(s => s.Bay)], true, stands).Result;
+            });
             Scatter();
         }
         if (_walking!.IsCompletedSuccessfully && _riding!.IsCompletedSuccessfully)
         {
+            if (!Open) Stock();
+            Open = true;
             Hash();
             Roll(dt, car, carSpeed, driving);
-            foreach (var s in _souls) if (s.Ride is null && !s.Keeper) Walk(s, dt);
+            foreach (var s in _souls) if (s.Ride is null && s.Haul is null && !s.Keeper) Walk(s, dt);
         }
         foreach (var s in _souls) Animate(s, dt);
         _tole.Walkers.Clear();
@@ -291,6 +302,8 @@ internal sealed partial class Crowd
     internal float Cost { get; private set; }
 
     private bool _awake;
+    /// <summary>The ways are known and people walk them.</summary>
+    internal bool Open { get; private set; }
 
     private void Sleep()
     {
@@ -308,7 +321,7 @@ internal sealed partial class Crowd
     {
         foreach (var s in _souls)
         {
-            if (s.There || s.Keeper || s.Ride is not null) continue;
+            if (s.There || s.Keeper || s.Ride is not null || s.Haul is not null) continue;
             for (int i = 0; i < 80; i++)
             {
                 var gate = Ways.Gates[_random.Next(6)];
@@ -319,7 +332,7 @@ internal sealed partial class Crowd
                 break;
             }
         }
-        foreach (var r in _rides)
+        foreach (var r in _rides.Where(r => r.Haul is null))
             for (int i = 0; i < 200; i++)
             {
                 var p = Ason + Ways.Gates[_random.Next(6)] * _random.NextSingle() + P(_random.NextSingle() * 4 - 2, _random.NextSingle() * 4 - 2);
@@ -341,7 +354,7 @@ internal sealed partial class Crowd
         (_afoot, _walkers) = (0, 0);
         foreach (var s in _souls)
         {
-            if (s.Ride is not null) continue;
+            if (s.Ride is not null || s.Haul is not null) continue;
             if (!s.Keeper) { _walkers++; if (!s.Away) _afoot++; continue; }
             // Sellers shut up shop, or open it, while nobody is looking.
             bool home = _busy < .1f;
@@ -351,7 +364,7 @@ internal sealed partial class Crowd
         _near.Clear();
         foreach (var s in _souls)
         {
-            if (s.Away || s.Ride is not null) continue;
+            if (s.Away || s.Ride is not null || s.Haul is { Between: true }) continue;
             var key = Key(s.At);
             if (!_near.TryGetValue(key, out var list)) _near[key] = list = _spare.Count > 0 ? _spare.Pop() : [];
             list.Add(s);
@@ -487,6 +500,40 @@ internal sealed partial class Crowd
         var right = P(-want.Z, want.X);
         // Two who are caught face to face in a tight place turn a shoulder and squeeze by.
         bool squeeze = s.Stuck > .7f;
+        Jostle(s, want, right, squeeze, ref push, ref pace);
+        Meet(s, _player, (_player - _playerLast) / Max(dt, .001f), .32f, .32f, want, right, ref push, ref pace);
+        foreach (var v in _rides)
+            if (v.Hidden) continue;
+            else if (v.Haul is { Parked: true }) Skirt(s, v, want, ref push);
+            else Meet(s, v.Middle, v.Way * Max(v.Speed, v.Wait > .8f ? .5f : 0), v.Long, v.Wide, want, right, ref push, ref pace);
+        if (_carMoving) Meet(s, _car, _carVelocity, 2.6f, 1.05f, want, right, ref push, ref pace);
+        var velocity = (want * pace + push).LimitLength(s.Pace * 1.25f);
+        s.Way = s.Way.Lerp(velocity, 1 - Exp(-5 * dt));
+        var step = s.Way * dt;
+        var next = s.At + step;
+        bool loose = left < 2 || !_ways!.Free(s.At);
+        if (!loose && !_ways!.Free(next))
+        {
+            if (_ways.Free(s.At + step with { X = 0 })) next = s.At + step with { X = 0 };
+            else if (_ways.Free(s.At + step with { Z = 0 })) next = s.At + step with { Z = 0 };
+            else next = s.At;
+        }
+        next = Aside(s, next, dt);
+        float moved = (next - s.At).Length();
+        s.Stuck = moved < s.Pace * dt * .25f ? s.Stuck + dt : Max(0, s.Stuck - dt * 2);
+        if (s.Stuck > 5) { s.Tick = 7; Choose(s); }
+        // Down a kerb or up a step without a jolt.
+        s.At = next with { Y = Mathf.Lerp(s.At.Y, Ground(next), 1 - Exp(-13 * dt)) };
+        s.Speed = Mathf.Lerp(s.Speed, moved / Max(dt, .001f), 1 - Exp(-4.5f * dt));
+        if (s.Way.LengthSquared() > .02f) Face(s, Atan2(s.Way.X, s.Way.Z), dt);
+        var gait = s.Laden ? Clip.WalkLoad : s.Bagged ? Clip.WalkBag : Clip.Walk;
+        if (s.Speed > .16f) Play(s, gait);
+        else if (s.Speed < .07f && s.Stuck > .5f) Play(s, s.Laden ? gait : Clip.Stand);
+    }
+
+    // Round the others afoot: past them on the left, and never shoulder to shoulder.
+    private void Jostle(Soul s, Vector3 want, Vector3 right, bool squeeze, ref Vector3 push, ref float pace)
+    {
         float elbow = squeeze ? .47f : .58f;
         var (kx, kz) = Key(s.At);
         for (int x = kx - 1; x <= kx + 1; x++)
@@ -512,44 +559,53 @@ internal sealed partial class Crowd
                     if (r < elbow) push -= d / r * (elbow - r) * 3.4f;
                 }
             }
-        Meet(s, _player, (_player - _playerLast) / Max(dt, .001f), .32f, .32f, want, right, ref push, ref pace);
-        foreach (var v in _rides)
-            if (!v.Hidden) Meet(s, v.At, v.Way * Max(v.Speed, v.Wait > .8f ? .5f : 0), v.Long, v.Wide, want, right, ref push, ref pace);
-        if (_carMoving) Meet(s, _car, _carVelocity, 2.6f, 1.05f, want, right, ref push, ref pace);
-        var velocity = (want * pace + push).LimitLength(s.Pace * 1.25f);
-        s.Way = s.Way.Lerp(velocity, 1 - Exp(-5 * dt));
-        var step = s.Way * dt;
-        var next = s.At + step;
-        bool loose = left < 2 || !_ways!.Free(s.At);
-        if (!loose && !_ways!.Free(next))
-        {
-            if (_ways.Free(s.At + step with { X = 0 })) next = s.At + step with { X = 0 };
-            else if (_ways.Free(s.At + step with { Z = 0 })) next = s.At + step with { Z = 0 };
-            else next = s.At;
-        }
+    }
+
+    private Vector3 Aside(Soul s, Vector3 next, float dt, Ride? but = null)
+    {
         // Never through a mudguard: whoever is brushed is shouldered off to the side.
         foreach (var v in _rides)
         {
-            if (v.Hidden) continue;
-            var d = (next - v.At) with { Y = 0 };
+            if (v.Hidden || v == but) continue;
+            var d = (next - v.Middle) with { Y = 0 };
             var across = P(-v.Way.Z, v.Way.X);
-            float off = d.Dot(across), need = v.Wide + .2f;
+            float off = d.Dot(across), need = v.Wide + .2f, over = v.Long + .2f - Abs(d.Dot(v.Way));
+            // Nobody walks in at the end of one that stands: along it to the side.
+            if (v.Haul is { Parked: true } && over is > 0 and < .3f && over < need - Abs(off))
+            {
+                var by = next + v.Way * (d.Dot(v.Way) < 0 ? -over : over) + across * Side(v, off) * dt * .5f;
+                if (_ways!.Free(by) || !_ways.Free(next)) next = by;
+                continue;
+            }
             if (Abs(d.Dot(v.Way)) > v.Long + .12f || Abs(off) > need) continue;
             var aside = next + across * (off < 0 ? -1 : 1) * Min(need - Abs(off), dt * 1.1f);
             // Against a wall there is only on or back.
             if (!_ways!.Free(aside) && _ways.Free(next)) aside = next + v.Way * (d.Dot(v.Way) < 0 ? -1 : 1) * dt * 1.1f;
             if (_ways.Free(aside) || !_ways.Free(next)) next = aside;
         }
-        float moved = (next - s.At).Length();
-        s.Stuck = moved < s.Pace * dt * .25f ? s.Stuck + dt : Max(0, s.Stuck - dt * 2);
-        if (s.Stuck > 5) { s.Tick = 7; Choose(s); }
-        // Down a kerb or up a step without a jolt.
-        s.At = next with { Y = Mathf.Lerp(s.At.Y, Ground(next), 1 - Exp(-13 * dt)) };
-        s.Speed = Mathf.Lerp(s.Speed, moved / Max(dt, .001f), 1 - Exp(-4.5f * dt));
-        if (s.Way.LengthSquared() > .02f) Face(s, Atan2(s.Way.X, s.Way.Z), dt);
-        var gait = s.Laden ? Clip.WalkLoad : s.Bagged ? Clip.WalkBag : Clip.Walk;
-        if (s.Speed > .16f) Play(s, gait);
-        else if (s.Speed < .07f && s.Stuck > .5f) Play(s, s.Laden ? gait : Clip.Stand);
+        return next;
+    }
+
+    // A parked cart is passed on the side where nobody is unloading, unless one is well over to the other already.
+    private static float Side(Ride v, float off) => (v.Haul!.Round.Side == 0 ? 1 : -1) is var clear && off * clear > -.3f ? clear : -clear;
+
+    // Round a cart that stands: seen from a way off, past its side or behind its end.
+    private static void Skirt(Soul s, Ride v, Vector3 want, ref Vector3 push)
+    {
+        var d = (s.At - v.Middle) with { Y = 0 };
+        if (d.LengthSquared() > 30) return;
+        var across = P(-v.Way.Z, v.Way.X);
+        float x = d.Dot(across), z = d.Dot(v.Way), over = want.Dot(across), along = want.Dot(v.Way), need = v.Wide + .34f;
+        float before = Abs(z) - v.Long, beside = Abs(x) - v.Wide;
+        if (before <= 0) { if (Abs(x) < need) push += across * (x < 0 ? -1 : 1) * (need - Abs(x)) * 3; }
+        else if (z * along < 0 && before < 2.6f && Abs(along) > .3f && Abs(x + over / Abs(along) * before) < need)
+        {
+            float side = Side(v, x);
+            push += across * side * Mathf.Clamp((need - x * side) * 1.6f / (before + .5f), 0, 1.3f);
+            return;
+        }
+        // Straight at the side of it: to the end that lies nearer where they are going.
+        if (beside > 0 && beside < 1.2f && x * over < 0 && Abs(z) < v.Long + .2f && Abs(over) > .5f) push += v.Way * (z + along * 2 < 0 ? -1 : 1) * (1.3f - beside);
     }
 
     // Step aside for what is coming: off its line, to whichever side is nearer and open.
@@ -595,7 +651,7 @@ internal sealed partial class Crowd
         foreach (var r in _rides)
         {
             if (r.Hidden || r.Speed < .12f && r.Wait < 1.5f) continue;
-            var d = (s.At - r.At) with { Y = 0 };
+            var d = (s.At - r.Middle) with { Y = 0 };
             float along = d.Dot(r.Way);
             if (along > -r.Long * .5f && along < r.Long + .9f + r.Speed * 1.2f && Abs(d.Dot(P(-r.Way.Z, r.Way.X))) < r.Wide + .22f) return true;
         }
@@ -609,7 +665,7 @@ internal sealed partial class Crowd
         if (Acting.Gait(s.Clip))
         {
             float travel = s.Speed * dt / (s.Look.Rig.Stride * s.Size);
-            s.Frame = (s.Frame + travel * count) % count;
+            s.Frame = Mathf.PosMod(s.Frame + travel * count, count);
             return;
         }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
@@ -622,6 +678,12 @@ internal sealed partial class Crowd
             return;
         }
         Cues(s, before, count);
+        // A cart man's gestures are done once, and he goes on to the next thing.
+        if (s.Haul is { } haul && s.Look.Moves.Cues[s.Clip].Length + (s.Clip == Clip.Brow ? 1 : 0) > 0)
+        {
+            (haul.Done, s.Frame) = (true, count - .01f);
+            return;
+        }
         s.Frame -= count;
         var next = s.Clip;
         if (s.Keeper) next = After(s);
@@ -672,7 +734,7 @@ internal sealed partial class Crowd
             if (d > 45 || s.Ride is not null) continue;
             Pool(ref pools, at, s.Yaw, .62f * s.Size, s.Clip is Clip.ChooseLow or Clip.LookLow or Clip.WeighLow or Clip.TendLow or Clip.Watch ? .9f : .7f);
         }
-        foreach (var r in _rides) if (!r.Hidden) Pool(ref pools, r.At - Ason, Atan2(r.Way.X, r.Way.Z), r.Wide * 2.2f, r.Long * 2.3f);
+        foreach (var r in _rides) if (!r.Hidden) Pool(ref pools, r.At - Ason, Atan2(r.Way.X, r.Way.Z), r.Wide * 2.2f, r.Haul is null ? r.Long * 2.3f : 2.2f);
         for (int i = 0; i < _looks.Length; i++)
             for (int level = 0; level < Buckets; level++)
             {
@@ -718,7 +780,7 @@ internal sealed partial class Crowd
             int k = first + i;
             if (clip is null && k >= _looks.Length) break;
             var look = clip is null ? _looks[k] : _looks[k % _looks.Length];
-            var s = _souls.FirstOrDefault(o => o.Look == look && o.Ride is null);
+            var s = _souls.FirstOrDefault(o => o.Look == look && o.Ride is null && o.Haul is null);
             if (s is null) continue;
             s.Away = false;
             s.Keeper = true;
