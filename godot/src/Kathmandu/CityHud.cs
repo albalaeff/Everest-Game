@@ -118,6 +118,7 @@ public partial class CityHud : Node2D
         _scale = Math.Min(size.Y / 720, size.X / 1100);
         _width = size.X / _scale;
         DrawSetTransform(Vector2.Zero, 0, Vector2.One * _scale);
+        if (Game.Fade > 0) Rect(0, 0, _width, size.Y / _scale, new(0, 0, 0, Math.Min(1, Game.Fade)));
         var trip = Game.Trip;
         if (Game.Panel == Page.Journal)
         {
@@ -158,7 +159,8 @@ public partial class CityHud : Node2D
                     Rect(_width - 142, 640, Math.Min(104, Game.Vehicle.Rpm * .018f), 4, _orange);
                 }
             }
-            string help = Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
+            string help = Game.AtDoor ? (Game.WalksUp ? "W A S D   Stay on foot     C   Camera     Esc   Pause" : "C   Camera     Esc   Pause") :
+                Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
                 !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     I   Supplies     Esc   Locations" :
                 "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     I   Supplies     J   Journal     Esc   Locations";
@@ -176,7 +178,7 @@ public partial class CityHud : Node2D
                 Rect((_width - span) / 2 - 18, 586, span + 36, 44, _dark);
                 Text(Game.Prompt, (_width - span) / 2, 614, 17, _orange);
             }
-            else if (!Game.Driving) DrawCircle(new(_width / 2, 360), 2.1f, _white);
+            else if (!Game.Driving && !Game.AtDoor) DrawCircle(new(_width / 2, 360), 2.1f, _white);
         }
         else
         {

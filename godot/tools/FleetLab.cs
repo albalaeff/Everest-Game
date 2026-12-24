@@ -89,6 +89,48 @@ public partial class FleetLab : Node3D
                     return;
                 }
             case "gate": _hero!.Hatch.Set(N(a[1])); return;
+            case "board": // Getting in or out, frame by frame: board:in:name:0,.2,.4:from:at:fov, or :eye: for the traveller's own view
+                {
+                    var act = a[1] == "in" ? Everest.Core.Kathmandu.DoorAct.In : Everest.Core.Kathmandu.DoorAct.Out;
+                    (float, Vector3) Street(Vector3 p) => (_street.Position.Y, Vector3.Up);
+                    var outside = Boarding.Spot(_hero!, act.Entering ? Boarding.Beside : Boarding.Away(DriverDoor.Wide), act.Entering ? Boarding.Facing : Boarding.Leaving, Street);
+                    var within = Boarding.Spot(_hero!, Boarding.Within, Boarding.Inwards, Street);
+                    var eye = act.Entering ? outside * new Vector3(0, 1.63f, -.16f) : _hero!.GlobalTransform * Traveller.Seated(0, 0).Origin;
+                    var play = new Boarding(_hero!, _driver!, act, outside, within, DriverDoor.Wide, eye, act.Entering ? Boarding.Facing : 0, act.Entering ? -.1f : 0);
+                    if (a[4] == "trace") // How far each hand is from what it holds, and how far the head and the shoes go
+                    {
+                        var was = Vector3.Zero;
+                        for (; ; play.Step(1 / 20f))
+                        {
+                            var head = _hero!.ToLocal(play.Eye.Origin);
+                            GD.Print($"LAB {play.Time:F2} grip={_driver!.GripError * 1000,5:F0} door={_hero.Door.Angle:F2}  eye={head:F2} going {head.DistanceTo(was) * 20:F2} m/s look={play.Eye.Basis.GetEuler() - _hero.GlobalRotation:F2}");
+                            was = head;
+                            if (play.Done) return;
+                        }
+                    }
+                    bool own = a[4] == "eye";
+                    _hero!.ShowCabin(own);
+                    _driver!.External(!own);
+                    foreach (var time in a[3].Split(',').Select(N))
+                    {
+                        play.Step(time - play.Time);
+                        if (own) (_view.GlobalTransform, _view.Fov) = (play.Eye, play.Fov);
+                        else
+                        {
+                            _view.Position = V(a[4]) + _street.Position;
+                            _view.LookAt(V(a[5]) + _street.Position);
+                            _view.Fov = N(a[6]);
+                        }
+                        for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var seen = GetViewport().GetTexture().GetImage();
+                        seen.SaveJpg(Path.Combine(_folder, $"{a[2]}-{(int)MathF.Round(time * 1000):0000}.jpg"), .9f);
+                        GD.Print($"LAB {a[2]} {time:F2} grip={_driver.GripError * 1000:F1} door={_hero.Door.Angle:F2} head={_hero.ToLocal(_driver.Head)} eye={_hero.ToLocal(play.Eye.Origin)}");
+                    }
+                    _hero.ShowCabin(false);
+                    _driver.External(true);
+                    return;
+                }
+            case "door": _hero!.Door.Set(N(a[1])); return;
             case "seat": // The driver's own view: seat:name:pitch,yaw
                 {
                     var turn = a[2].Split(',').Select(N).ToArray();

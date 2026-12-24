@@ -59,7 +59,7 @@ public partial class City
     private bool _walkingTour;
     internal bool OnWalk => !Driving && Player.X < -460 && Player.Z is > -120 and < 120 &&
         (_walkingTour || Delivery == 1);
-    internal bool CanVisitSquare => Trip.Stowed && !Driving && !Loading;
+    internal bool CanVisitSquare => Trip.Stowed && !Driving && !Loading && !AtDoor;
     private string Notebook => Path.Combine(SaveFolder,"old-town.txt");
 
     private void ReadNotes()

@@ -63,6 +63,12 @@ public partial class City
                 GetTree().Quit();
                 return;
             }
+            if (OS.GetEnvironment("EVEREST_KTM_DOOR") != "")
+            {
+                await CheckDoor(Frames, Stand, Verify);
+                GetTree().Quit();
+                return;
+            }
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");
@@ -96,6 +102,7 @@ public partial class City
             await Capture("pickup");
             await CheckLuggage(Frames, Verify);
             Interact();
+            await AwayFromDoor(Frames);
             Verify(Driving, "enter vehicle");
             await Frames(45);
             Vehicle.CheckKey = Key.W;
@@ -120,7 +127,8 @@ public partial class City
             await Frames(35);
             GD.Print($"KTM braking {Vehicle.Speed} at {Vehicle.Position}");
             Interact();
-            Verify(!Driving, "brake and exit");
+            await AwayFromDoor(Frames);
+            Verify(!Driving && _outsideView, "brake and exit");
             Handle(cameraKey);
             Verify(!_driverView, "walking cannot toggle vehicle camera");
             foreach (var shop in Streets.Shops)
@@ -339,6 +347,12 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // Until whoever is getting in or out has done so, in the time it takes the slowest machine that checks.
+    private async Task AwayFromDoor(Func<int, Task> frames)
+    {
+        for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
     }
 
     private void CheckRiverLife()

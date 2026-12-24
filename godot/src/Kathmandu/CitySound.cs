@@ -36,6 +36,8 @@ internal sealed class CitySound
     }
 
     internal void Horn() => _vehicle.Horn();
+    internal void Latch(bool inside) => _vehicle.Latch(inside);
+    internal void Slam(bool inside) => _vehicle.Slam(inside);
     internal void Impact(float change) => _vehicle.Impact(change);
 
     internal void Bag(bool opening)
