@@ -58,3 +58,72 @@ From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`
 | Height | 36 (Wikipedia); 38 to 43 measured off the photos | 37.4 |
 
 The plan is a mandala: the plinths are the earth, the dome water, the spire fire, the parasol air and the finial space; the thirteen steps are the stages to awakening. The eyes look to the four quarters from under heavy lids. Between the brows is the urna, the mark of wisdom, and where a nose would be the Nepali numeral one (१), for the unity of all things.
+
+## What to do there
+
+- **Get there**: press **M** and choose Boudha, or drive to the lane on the south side, where the pigeons are fed.
+- **Walk round it**, clockwise, with the stupa on the right. Going the other way for long, one is told so once. A full round is noticed too.
+- **Turn the prayer wheels**: next to the wall press **E**, and the right hand goes to the wheels. Standing, it passes along those in front once. Walking on (**W**), it stays on them, one wheel after another; the way is guided along the wall, round its corners and out round slower pilgrims. **E** again, a turn away or a run ends it.
+- **Climb the plinths** through the way in on the north side and up the stairs.
+- **Come at different hours**: people walk round from before dawn until after dark. The monasteries chant from 5:00 to 7:30 and from 15:30 to 18:30. Towards 18:00 the gilt catches the last sun; then the lamps are lit in the wall, on the terrace and on the racks by the lanes.
+
+## How it is built
+
+**The parts.** [godot/tools/boudha](../godot/tools/boudha) makes 17 separate meshes in Python and writes them into `godot/boudha/Stupa.glb`, each in two or three levels of detail with the shade of its surroundings baked into its points:
+
+| Part | Triangles near / middle / far | In the scene |
+|---|---|---|
+| Plinths | 38,900 / 8,900 / 1,400 | 1 |
+| Dome | 21,000 / 4,600 / 800 | 1 |
+| Harmika with the eyes | 11,000 / 1,800 / 100 | 1 |
+| Spire | 5,900 / 1,500 / 200 | 1 |
+| Parasol and finial | 6,300 / 2,300 / 500 | 1 |
+| **The monument** | **83,100 / 19,100 / 3,000** | |
+| A side of the wheel wall; the one with the way in | 3,600 / 1,050 / 230; 3,400 / 1,100 / 500 | 15 + 1 |
+| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 4 |
+| Prayer wheel | 700 / 84 / 12 | 643, instanced |
+| Butter lamp; seated figure | 336 / 60; 2,600 / 170 | instanced |
+
+`BoudhaPlan.cs` holds the plan, `Shrine/Precinct.cs` puts the parts in their places, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
+
+**The surfaces** are painted by `paint.py` and `eyes.py`, all as PBR materials:
+
+| Texture | Size | What |
+|---|---|---|
+| `eyes.jpg`, `eyes_relief.jpg` | 4096 × 2048, 2048 × 1024 | One face of the harmika, the same on all four sides: lids, irises, brows, urna and numeral from curves measured on picture 2 |
+| `gilt.jpg`, `gilt_relief.jpg` | 2048 | An atlas of all worked metal: plain sheets with seams and nails, the steps' lattice, lotus petals, the fringe, and both mantras for the wheels |
+| `lime_relief.jpg` | 2048 | Lime plaster, laid on year after year |
+| `dome_stains.jpg` | 2048 × 1024 | Runs, old saffron arcs and moss, unrolled round the dome |
+| `flag_print.jpg` | 1024 × 512 | Wind horse and text for the five flags |
+
+The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུྃ, Om Mani Padme Hum, in Ranjana and in Tibetan letters. Its letters come from typefaces made for these scripts and are only ever scaled as a whole. The flags keep their order: blue, white, red, green, yellow.
+
+**What moves.** Each wheel has a speed of its own, sent to the graphics card only when it changes, and turns clockwise seen from above. The hand gives it its own speed, and friction uses most of it up in ten seconds. About 3,600 flags on 28 lines move in one shader: the line sways, and each cloth flaps from the edge it is sewn by. Flames flicker in a shader, and four of them throw light at night. Pigeons, people and their hands are the city's own systems.
+
+**What one can walk into** is boxes and cylinders, not the meshes: the wall's sixteen sides, three plinths with ramps for the stairs, the dome, and the things in the square.
+
+**Sound** (`StupaSound.cs`): each wheel knocks and creaks where it is pushed, turning wheels rumble on, flags flap overhead with the gusts, the pigeons coo and clatter up, two of the men near you murmur the mantra, a monastery chants at its hours and strikes the bell of its great wheel. Bird, wheel and flag sounds and the voices were generated with ElevenLabs on the free plan, for **non-commercial use only** ([credits](../godot/sounds/city/CREDITS.md)). Both spoken takes were transcribed again to make sure of the words.
+
+## Setting it up and looking at it
+
+Nothing has to be set up to play: the stupa is part of the Kathmandu level. To change it:
+
+```sh
+cd godot/tools/boudha
+python paint.py ../../boudha              # needs numpy, Pillow
+python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts
+cd ../.. && godot --headless --import     # also rewrites sounds/city/*.import: restore those
+dotnet build -p:CheckBazaar=true          # the lab and the picture tool are only in this build
+```
+
+The lab shows the stupa alone, under the city's sky, in seconds:
+
+```sh
+EVEREST_LAB=out EVEREST_LAB_DO="hour:17.6 shot:west:-70,1.7,0:0,18,0:60" godot res://tools/boudha-lab.tscn
+```
+
+In the city, with `EVEREST_KTM_BAZAAR=out`, `EVEREST_KTM_HOUR` and `EVEREST_KTM_SHOTS` (positions are metres from Asan, so the stupa's centre is 1091, -338):
+
+- `south:1091,1.65,-280:0,12:75` is a picture from a place, with a bearing, a pitch and a field of view.
+- `own:=Kora:0,0,0:75:20:6` walks the player along the wheels for 6 s from a bearing of 20° and looks through their eyes; other numbers than 0,0,0 put the camera to the side, up and ahead. It prints how the hand lies and what is heard.
+- `pil:=Pilgrim:2.4,1.6,1.2:50` follows a pilgrim with a hand on the wheels.

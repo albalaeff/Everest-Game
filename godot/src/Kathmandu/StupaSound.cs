@@ -89,7 +89,7 @@ internal sealed class StupaSound
         _flags.VolumeDb = Mathf.Lerp(-15, -7, gust) - 9 * day.Rain + _muffle;
         // A wheel goes on turning for a while after the hand has left it.
         _spin = Mathf.MoveToward(_spin, 0, dt * (.05f + .12f * _spin));
-        _roll.VolumeDb = -9 + Mathf.LinearToDb(_spin) + _muffle;
+        _roll.VolumeDb = -5 + Mathf.LinearToDb(_spin) + _muffle;
         Pray(dt, day);
         Birds(dt, day);
     }
@@ -98,12 +98,14 @@ internal sealed class StupaSound
     private void Turn(Vector3 at, float speed)
     {
         if (!_near || at.DistanceSquaredTo(_ear) > 24 * 24) return;
-        float force = Mathf.Clamp(speed / 12, .25f, 1);
+        float force = Mathf.Clamp(speed / Shrine.WheelRow.Fastest, .2f, 1);
+        // The rumble is of the nearest wheels that turn.
+        if (_spin < .15f || at.DistanceTo(_ear) < _roll.Position.DistanceTo(_ear) + 1)
+            _roll.Position = _roll.Position.DistanceSquaredTo(at) > 9 ? at : _roll.Position.Lerp(at, .35f);
         _spin = Min(1, _spin + .22f * force);
-        _roll.Position = _roll.Position.DistanceSquaredTo(at) > 9 ? at : _roll.Position.Lerp(at, .35f);
         if (Array.Find(_hands, h => !h.Playing) is not { } hand) return;
         hand.Stream = _turns[_random.Next(_turns.Length)];
-        Sound(hand, at, Mathf.Lerp(-17, -8, force), .9f + .22f * _random.NextSingle());
+        Sound(hand, at, Mathf.Lerp(-10, -1, force), .9f + .22f * _random.NextSingle());
     }
 
     private void Pray(float dt, CityDay day)

@@ -171,9 +171,15 @@ public partial class City
         _pitch = -.16f;
         _turning = false;
         for (int i = 0; i < settle; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // One hears with the ears of the walker.
+        _camera.MakeCurrent();
         TouchWheels();
         if (seconds > 0) Press(Key.W, true);
-        for (int i = 0; i < Mathf.Abs(seconds) * 60; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < Mathf.Abs(seconds) * 60; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (i % 120 == 119) GD.Print($"BAZAAR kora {(i + 1) / 60} s: off={_valley.Boudhanath.Beside(Player).Off:F2} hand={_onWheels:F2} pass={_pass} on={_turning} bend={_bend:F2} gaze={Gaze.Dot(_valley.Boudhanath.Beside(Player).Onward):F2} side={_valley.Boudhanath.Beside(Player).Side} speed={_feet.Velocity.Length():F2} hears {_bells.Playing()}");
+        }
         GetViewport().Disable3D = false;
         view.Fov = fov;
         bool own = from.All(x => x == 0);

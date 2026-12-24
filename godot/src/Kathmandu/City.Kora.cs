@@ -11,7 +11,9 @@ public partial class City
 {
     // Where the walker keeps to: near enough to reach the wheels, clear of the piers at the corners.
     private const float Beside = .56f, Within = 1.35f, KoraPace = 1.55f, Stroke = .85f;
-    private bool _turning;
+    // How far out one steps to pass somebody slower, and how far the hand still reaches.
+    private const float Passing = 1.24f, Arm = .92f;
+    private bool _turning, _pass;
     private float _onWheels, _stroke, _idle, _lap, _wrong;
     private Shrine.Precinct.Palm _palm;
     private Vector3 _lies;
@@ -44,11 +46,13 @@ public partial class City
     {
         if (!_turning || !AtWheels(out var out_, out var onward, out float off) || wish == Vector3.Zero) return wish;
         if (speed > 3 || wish.Dot(onward) < .35f) { _turning = false; return wish; }
-        speed = KoraPace;
+        // A pilgrim in front goes at a slower pace: out round them, and back to the wheels.
+        _pass = _life.InTheWay(Player, onward, _pass ? -1 : 0, 1.6f, _pass ? 1.1f : .6f);
+        speed = _pass ? KoraPace + .3f : KoraPace;
         int side = _valley.Boudhanath.Beside(Player).Side;
         if (_wall >= 0 && side != _wall) _bend = Mathf.Clamp(_bend - Mathf.Tau / BoudhaPlan.Sides, -.4f, 0);
         _wall = side;
-        return (onward + out_ * Mathf.Clamp((Beside - off) * 2, -.45f, .45f)).Normalized();
+        return (onward + out_ * Mathf.Clamp(((_pass ? Passing : Beside) - off) * 2, -.45f, .45f)).Normalized();
     }
 
     // The gaze comes round with the wall at each corner.
@@ -60,11 +64,11 @@ public partial class City
         if (_bend != 0)
         {
             float turn = Mathf.MoveToward(_bend, 0, dt * .55f);
-            _yaw += turn - _bend;
+            _yaw += _bend - turn;
             _bend = turn;
             if (!_turning) _bend = 0;
         }
-        bool near = AtWheels(out var out_, out var onward, out _);
+        bool near = AtWheels(out var out_, out var onward, out float off);
         if (!near || Gaze.Dot(-out_) < -.45f || Gaze.Dot(onward) < -.7f) _turning = false;
         if (!_turning && _onWheels <= 0) return;
         float going = near ? new Vector3(_feet.Velocity.X, 0, _feet.Velocity.Z).Dot(onward) : 0;
@@ -80,7 +84,7 @@ public partial class City
             if (_idle > 1.6f) _turning = false;
         }
         float reach = Mathf.Lerp(from, to, walking ? .72f : Mathf.SmoothStep(.1f, .95f, _stroke));
-        bool lies = _turning && (walking || _stroke < 1);
+        bool lies = _turning && (walking || _stroke < 1) && off < Arm;
         _onWheels = Mathf.MoveToward(_onWheels, lies ? 1 : 0, dt * (lies ? 4.5f : 2.6f));
         if (!near) { Lay(dt, along); return; }
 

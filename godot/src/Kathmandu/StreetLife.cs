@@ -42,6 +42,17 @@ internal sealed partial class StreetLife
     internal IEnumerable<Node3D> Praying(Vector3 near, float within) => _people.Where(p => p.ByWall && p.Body.Visible && p.Chat <= 0
         && !_cast[p.Style].ResourcePath.Contains("Female") && p.Body.Position.DistanceSquaredTo(near) < within * within)
         .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Select(p => p.Body);
+    /// <summary>Whether somebody is between so far behind and so far ahead of one who walks that way, and no further to the side.</summary>
+    internal bool InTheWay(Vector3 at, Vector3 way, float from, float to, float aside)
+    {
+        foreach (var p in _near)
+        {
+            var off = (p.Body.Position - at) with { Y = 0 };
+            float along = off.Dot(way);
+            if (p.Body.Visible && along > from && along < to && (off - way * along).Length() < aside) return true;
+        }
+        return false;
+    }
     private readonly TrafficAudio _trafficAudio;
     internal readonly RoadContacts Contacts;
     private readonly CityFleet _fleet;
