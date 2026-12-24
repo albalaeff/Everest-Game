@@ -1,0 +1,27 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+
+// Cloth hung round the harmika, the parasol and the wheels' niches. COLOR is the dye and how open to the sky it hangs,
+// UV2.x how far down from its hem, and so how loose.
+uniform float seconds = 0.0;
+uniform float rain = 0.0;
+varying vec2 weave;
+
+void vertex() {
+    vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+    float t = seconds * 2.1 + at.x * 1.7 + at.z * 1.9;
+    float gust = .55 + .45 * sin(seconds * .37 + at.x * .05);
+    VERTEX += NORMAL * UV2.x * UV2.x * .035 * gust * (sin(t) + .5 * sin(t * 2.6 + 1.3)) * (1. - .7 * rain);
+    weave = UV;
+}
+
+void fragment() {
+    vec3 dye = pow(COLOR.rgb, vec3(2.2));
+    float open = COLOR.a;
+    float near = 1. - smoothstep(.002, .006, fwidth(weave.x));
+    dye *= 1. + .10 * near * sin(weave.x * 2600.) * sin(weave.y * 2600.);
+    ALBEDO = dye * mix(.55, 1., open) * mix(1., .7, rain);
+    BACKLIGHT = dye * .35;
+    ROUGHNESS = .95;
+    AO = mix(.35, 1., open);
+}

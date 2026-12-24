@@ -335,7 +335,136 @@ def brick():
     picture("brick_relief", np.stack([0.5 - gx * 0.5, 0.5 + gy * 0.5, height], -1), 92)
 
 
-ALL = dict(paving=paving, hewn=hewn, masonry=masonry, litter=litter, bark=bark, leaves=leaves, brick=brick)
+def tiles():
+    """A metre and a fifth of a roof of small clay tiles, laid like scales in ten rows."""
+    n = 1024
+    rng = np.random.default_rng(161)
+    rows, cols = 10, 12
+    y, x = np.mgrid[:n, :n] / n
+    height, number = np.zeros((n, n)), np.zeros((n, n), int)
+    for r in range(rows - 1, -2, -1):
+        # A row hangs over the one below it: its lower edge is thick, and its ends are cut to a blunt point.
+        top, long = r / rows, 1.75 / rows
+        u = (x * cols + 0.5 * (r % 2)) % cols
+        col = np.floor(u).astype(int)
+        jog = rng.uniform(-0.05, 0.05, cols)[col] / rows
+        v = ((y - top - jog) % 1) / long
+        side = np.abs(u - col - 0.5) * 2
+        on = (v < 1 - 0.13 * side**3) & (side < 0.95)
+        h = 0.35 + 0.5 * v - 0.12 * side**2 + rng.uniform(-0.05, 0.05, cols)[col]
+        # Rows come from the top down, so each covers what is under it.
+        height = np.where(on & (h > height), h, height)
+        number = np.where(on & (h >= height), (r % rows) * cols + col, number)
+    tone, warm = rng.uniform(-1, 1, rows * cols)[number], rng.uniform(-1, 1, rows * cols)[number]
+    rough = noise(n, 1.0, 162, 8)
+    c = np.array((0.42, 0.205, 0.13)) * (1 + 0.24 * tone + 0.09 * rough)[..., None] * (1 + 0.10 * warm[..., None] * np.array([1, -0.1, -0.6]))
+    c = mix(c, (0.10, 0.085, 0.07), 0.55 * smooth(0.4, 1.2, noise(n, 1.4, 163, 2, 50)))
+    c = mix(c, (0.17, 0.19, 0.08), 0.5 * smooth(0.9, 1.4, noise(n, 1.3, 164, 3, 60)))
+    c = mix((0.05, 0.035, 0.03), c, smooth(0.0, 0.35, height))
+    save("tiles", c, np.clip(soft(height, 0.6), 0, 1), 1.2, 0.03)
+
+
+def cloudy():
+    """Four sheets of soft tiling noise, for all the slow changes of colour."""
+    n = 256
+    v = [0.5 + 0.36 * noise(n, p, 171 + i, 1, h) for i, (p, h) in enumerate(((1.7, 60), (1.3, 100), (1.5, 30), (1.0, 120)))]
+    Image.fromarray((np.clip(np.stack(v, -1), 0, 1) * 255).astype(np.uint8)).save(OUT / "cloudy.png")
+    print("cloudy")
+
+
+def curve(points, n=40):
+    """A smooth line through points (Catmull-Rom)."""
+    p = np.asarray(points, float)
+    p = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
+    out = []
+    for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:]):
+        t = np.linspace(0, 1, n, endpoint=False)[:, None]
+        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3))
+    return np.concatenate([*out, p[-2:-1]])
+
+
+def face():
+    """One of the four faces of the cube: a pair of eyes looking down over the valley, the mark between the brows and the
+    curl below them, painted on gilded copper. After photographs of the eastern face; nothing is changed or added."""
+    from PIL import ImageDraw
+
+    w, h, k = 2048, 1536, 2
+    navy, red, white, sky = (22, 30, 66), (168, 30, 26), (240, 234, 220), (38, 82, 160)
+    im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+
+    def at(p, side):
+        # One is a third of the face's width; the middle of the eyes is nought.
+        p = np.asarray(p, float)
+        return [tuple(v) for v in np.stack([w / 2 + side * p[:, 0] * w * 0.31, h * 0.50 - p[:, 1] * w * 0.31], 1) * k]
+
+    def fill(points, colour, side=1):
+        draw.polygon(at(points, side), fill=(*colour, 255))
+
+    def stroke(points, widths, colour, side=1):
+        p = curve(points)
+        wide = np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(widths)), widths)
+        d = np.gradient(p, axis=0)
+        normal = np.stack([-d[:, 1], d[:, 0]], 1) / np.linalg.norm(d, axis=1)[:, None]
+        fill(np.concatenate([p + normal * wide[:, None], (p - normal * wide[:, None])[::-1]]), colour, side)
+
+    for side in (-1, 1):
+        # The eye: long, its inner corner drawn down to a point, the upper lid heavy and nearly straight.
+        upper = curve([(0.22, -0.16), (0.36, -0.015), (0.60, 0.085), (0.92, 0.10), (1.20, 0.055), (1.44, 0.075)])
+        lower = curve([(0.22, -0.16), (0.42, -0.16), (0.66, -0.175), (0.92, -0.135), (1.18, -0.03), (1.44, 0.075)])
+        shape = np.concatenate([upper, lower[::-1]])
+        fill(shape, white, side)
+        # The iris hangs from the lid: only its lower part shows, and it looks down.
+        ring = lambda r, x=0.80, y=0.02: [(x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 90)]  # noqa: E731
+        lid = Image.new("L", im.size, 0)
+        ImageDraw.Draw(lid).polygon(at(shape, side), fill=255)
+        iris = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        pen = ImageDraw.Draw(iris)
+        pen.polygon(at(ring(0.185), side), fill=(*navy, 255))
+        pen.polygon(at(ring(0.165), side), fill=(*sky, 255))
+        pen.polygon(at(ring(0.105), side), fill=(8, 10, 22, 255))
+        im.paste(iris, (0, 0), Image.fromarray(np.minimum(np.asarray(lid), np.asarray(iris)[..., 3])))
+        draw = ImageDraw.Draw(im)
+        stroke([(0.20, -0.17), (0.42, -0.165), (0.66, -0.182), (0.92, -0.142), (1.18, -0.036), (1.46, 0.078)], (0.012, 0.022, 0.02, 0.008), red, side)
+        stroke([(0.18, -0.19), (0.34, -0.02), (0.60, 0.095), (0.92, 0.112), (1.20, 0.066), (1.50, 0.090)], (0.010, 0.032, 0.040, 0.030, 0.010), navy, side)
+        stroke([(0.30, 0.06), (0.58, 0.185), (0.92, 0.205), (1.22, 0.155), (1.42, 0.165)], (0.005, 0.017, 0.017, 0.005), red, side)
+        # The brow: a full bow, thick over the eye, ending in a small upturn.
+        stroke([(0.16, 0.215), (0.40, 0.36), (0.78, 0.43), (1.14, 0.355), (1.44, 0.235), (1.56, 0.262)], (0.012, 0.045, 0.058, 0.046, 0.022, 0.006), navy, side)
+        stroke([(0.24, 0.200), (0.42, 0.302), (0.78, 0.357), (1.12, 0.292), (1.38, 0.192)], (0.004, 0.012, 0.014, 0.010, 0.003), red, side)
+    # The mark between the brows, and the curl that is the figure one in Nepal's script: unity.
+    for r, c in ((0.085, navy), (0.068, red), (0.044, white), (0.022, red)):
+        fill([(r * np.cos(a), 0.30 + r * 1.12 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 80)], c)
+    t = np.linspace(0, 1, 26)
+    turn = np.pi * 0.35 + t * np.pi * 2.6
+    size = 0.035 + 0.105 * t
+    spiral = [(-s * np.cos(a), -0.24 + s * np.sin(a)) for s, a in zip(size, turn)]
+    tail = [(0.150, -0.33), (0.085, -0.45), (-0.015, -0.56), (-0.060, -0.67), (-0.035, -0.75)]
+    line = [*spiral, *tail]
+    stroke(line, (0.030, 0.040, 0.044, 0.044, 0.030, 0.012), navy)
+    stroke(line, (0.018, 0.027, 0.031, 0.031, 0.018, 0.004), red)
+    art = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float) / 255
+    # Copper sheets, nailed and seamed, their gold worn; the paint has cracked a little on them.
+    n = 2048
+    wear, fine = noise(n, 1.5, 181, 1, 60)[:h, :w], noise(n, 0.9, 182, 20)[:h, :w]
+    y, x = np.mgrid[:h, :w].astype(float)
+    sx, sy = w / 5, h / 3
+    seam = np.minimum(np.minimum(x % sx, sx - x % sx), np.minimum(y % sy, sy - y % sy))
+    number = (x // sx + 7 * (y // sy)).astype(int)
+    tone = np.random.default_rng(183).uniform(-1, 1, 40)[number]
+    gold = np.array((0.93, 0.66, 0.24)) * (1 + 0.07 * tone + 0.10 * wear + 0.03 * fine)[..., None]
+    gold = mix(gold, (0.46, 0.27, 0.10), 0.5 * smooth(0.7, 1.5, noise(n, 1.6, 184, 2, 90)[:h, :w]))
+    gold = gold * (0.55 + 0.45 * smooth(0, 5, seam))[..., None]
+    chip = smooth(1.5, 1.75, fine + 0.6 * wear)
+    a = art[..., 3] * (1 - 0.8 * chip)
+    c = mix(gold, art[..., :3] / np.maximum(art[..., 3:], 1e-3) * (0.93 + 0.06 * wear)[..., None], a)
+    height = 0.45 + 0.03 * wear + 0.02 * fine + 0.10 * smooth(0, 6, seam) + 0.06 * gaussian_filter(a, 1.5)
+    gx, gy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5
+    picture("face", c, 92)
+    # Blue is where there is paint: it does not shine as the gold does.
+    picture("face_relief", np.stack([0.5 - gx * 0.5, 0.5 + gy * 0.5, a], -1), 92)
+
+
+ALL = dict(paving=paving, hewn=hewn, masonry=masonry, litter=litter, bark=bark, leaves=leaves, brick=brick, tiles=tiles, cloudy=cloudy, face=face)
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

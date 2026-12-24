@@ -25,6 +25,17 @@ internal sealed class ValleySky
     /// <summary>1 between the old town's brick fronts, which throw warm light back into their lanes.</summary>
     internal float Lanes { get; set; }
 
+    /// <summary>For a hill in a valley of its true size, whose floor lies so high. The mist pools down there, and the great
+    /// peaks stand far behind the valley's rim, where the city's own small one brings them near.</summary>
+    internal void Overlook(float floor)
+    {
+        const float away = 2.4f, tall = 1.15f;
+        _peaks.Transform = new(Basis.FromScale(new(away, tall, away)), Vector3.Up * floor);
+        _snow.SetShaderParameter("steepness", away / tall);
+        _mist.SetShaderParameter("ground", floor);
+        _mist.SetShaderParameter("farthest", 9000f);
+    }
+
     // Local showers thin the view. A full monsoon closes the entire horizon.
     internal float Cloud => Math.Max(_day.MonsoonCloud, _day.Rain * .52f);
     internal float Hour => (float)_day.LocalHour;
