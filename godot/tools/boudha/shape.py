@@ -200,7 +200,10 @@ class Part:
                 b = max(flat, key=lambda q: abs(q[0] - mid))
                 self.strip(mat, [a, b], [(mid + s * w, y[1], z)] * 2, (0, 0, 1), c, k)
         if foot > y[0]:
-            self.quad(mat, (x[0], y[0], z), (x[1], y[0], z), (x[1], foot, z), (x[0], foot, z), c, k)
+            low, high = (
+                [(q, v, z) for q in (x[0], mid - half, mid + half, x[1])] for v in (y[0], foot)
+            )
+            self.strip(mat, low, high, (0, 0, 1), c, k)
         inner = ring - (0, 0, deep)
         d = c if dark is None else dark
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
@@ -215,7 +218,7 @@ class Part:
             k,
             flip=True,
         )
-        self.quad(mat, inner[0], inner[-1], ring[-1], ring[0], d, k)
+        self.quad(mat, ring[0], ring[-1], inner[-1], inner[0], d, k)
         if back:
             self.strip(
                 mat,

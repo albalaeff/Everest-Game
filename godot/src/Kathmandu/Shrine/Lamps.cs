@@ -50,12 +50,26 @@ internal sealed partial class Precinct
             _fires.Rack(place);
             Solid(place.Origin + Vector3.Up * .5f, new(2.35f, 1, .66f), bearing);
         }
-        // After dark a lamp burns in every hole of the wheel wall, and round the edge of the first terrace.
+        // A lamp stands in every small niche of the wheel wall, and more round the edge of the first terrace. They burn after
+        // dark. How far off a row is still drawn goes by its middle, so the rows are short.
+        var row = new List<Transform3D>();
+        void Stand(Vector3 at, float size)
+        {
+            row.Add(new(Basis.Identity, at));
+            _fires.Flame(at + Vector3.Up * .093f, size, night: true);
+        }
+        void Set()
+        {
+            _kit.Many(_root, "Lamp", row, null, 12, 34);
+            row.Clear();
+        }
         for (int i = 0; i < BoudhaPlan.Sides; i++)
+        {
             for (int j = 1; j < BoudhaPlan.Bays; j++)
                 if (i != BoudhaPlan.North || j is 1 or 2 or 7 or 8)
-                    _fires.Flame(Side(i) * new Vector3((j - BoudhaPlan.Bays / 2f) * BoudhaPlan.Bay, 1.075f, .03f), 1.5f, night: true);
-        var edge = new List<Transform3D>();
+                    Stand(Side(i) * new Vector3((j - BoudhaPlan.Bays / 2f) * BoudhaPlan.Bay, 1, -.06f), 1.5f);
+            Set();
+        }
         var q = BoudhaPlan.Plinths[0];
         for (int i = 0; i < 4; i++)
         {
@@ -63,12 +77,11 @@ internal sealed partial class Precinct
             for (float x = -q.Half + .6f; x < q.Half; x += .9f)
             {
                 if (Abs(x) < 2.2f) continue;
-                var p = turn * new Vector3(x, q.Top + .085f, q.Out);
-                edge.Add(new(Basis.Identity, p));
-                _fires.Flame(p + Vector3.Up * .093f, 1.15f, night: true);
+                Stand(turn * new Vector3(x, q.Top + .085f, q.Out), 1.15f);
+                if (row.Count == 10) Set();
             }
+            Set();
         }
-        _kit.Many(_root, "Lamp", edge, null, 9, 40);
         _fires.Light();
 
         // Floodlights on the first terrace's corners look up at the dome, the eyes and the spire.

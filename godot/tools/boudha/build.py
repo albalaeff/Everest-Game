@@ -855,7 +855,7 @@ def bays(d, places):
 
         def run(profile, c=white, k=(WALL, 0), x0=l, x1=r, mat="lime"):
             p = np.array([[(x0, y, z), (x1, y, z)] for z, y in profile])
-            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[:, 0], axis=0), axis=1))]
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[:, 0], axis=0), axis=1))] + p[0, 0, 1]
             m.grid(
                 mat,
                 p,
@@ -928,18 +928,14 @@ def bays(d, places):
             if d < 2:
                 q = [(a, SILL, 0), (a, SILL, -0.45), (a, LINTEL, -0.45), (a, LINTEL, 0)]
                 m.quad("lime", *(q if s < 0 else [q[1], q[0], q[3], q[2]]), dark, (PAINT, 0.8))
-        # The pier between this niche and the next, half on each side; a small lamp's hole in the
-        # left one.
-        for x0, x1 in ((l, x - NICHE), (x + NICHE, r)):
-            m.quad(
-                "lime",
-                (x0, SILL, 0),
-                (x1, SILL, 0),
-                (x1, LINTEL, 0),
-                (x0, LINTEL, 0),
-                white,
-                (WALL, 0),
-            )
+        # The pier between this niche and the next, half on each side.
+        for x0, x1, on in ((l, x - NICHE, x - BAY), (x + NICHE, r, x + BAY)):
+            # With a lamp's niche in it its face comes below.
+            if d or not np.isclose(places, on).any():
+                # A cut beside the wheels' frame keeps the shade in that corner.
+                cuts = (x0, x1 - 0.07, x1) if x0 == l else (x0, x0 + 0.07, x1)
+                low, high = ([(q, v, 0) for q in cuts] for v in (SILL, LINTEL))
+                m.strip("lime", low, high, (0, 0, 1), white, (WALL, 0))
             m.quad(
                 "lime",
                 (x0, SILL, 0.05),
@@ -1005,28 +1001,25 @@ def bays(d, places):
         if d < 2:
             m.lathe("lime", small, (9, 5)[d], white, (WALL, 0), at=(l, 0, -0.625))
     if d == 0:
-        # Pointed holes for lamps, black with their smoke, on the piers between two niches.
+        # A small pointed niche for a lamp, brown with its smoke, in each pier between two others.
+        half = BAY / 2 - NICHE
         for x in places:
-            for y0, half, high in ((1.02, 0.075, 0.24),):
-                at = x - BAY / 2
-                if x == min(places):
-                    continue
-                shape = [
-                    (-half, y0),
-                    (-half, y0 + high * 0.55),
-                    (-half * 0.6, y0 + high * 0.82),
-                    (0, y0 + high),
-                ]
-                ring = np.array([*shape, *[(-a, b) for a, b in shape[-2::-1]]])
-                rim = np.c_[
-                    ring[:, 0] * 1.45 + at,
-                    (ring[:, 1] - y0) * 1.2 + y0 - 0.02,
-                    np.full(len(ring), 0.002),
-                ]
-                hole = np.c_[ring[:, 0] + at, ring[:, 1], np.full(len(ring), 0.022)]
-                m.strip("lime", rim, hole, (0, 0, 1), WHITE, (WALL, 0))
-                half_ = len(hole) // 2 + 1
-                m.strip("lime", hole[:half_], hole[::-1][:half_], (0, 0, 1), SOOT, (PAINT, 0.95))
+            at = x - BAY / 2
+            if np.isclose(places, x - BAY).any():
+                m.arch(
+                    "lime",
+                    (at - half, at + half),
+                    (SILL, LINTEL),
+                    0,
+                    0.078,
+                    1.0,
+                    1.13,
+                    1.265,
+                    0.16,
+                    c=white,
+                    k=(WALL, 0),
+                    dark=(0.42, 0.34, 0.26),
+                )
     return m
 
 
