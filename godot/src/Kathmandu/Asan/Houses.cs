@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static System.MathF;
 
@@ -23,32 +25,62 @@ internal sealed partial class Tole
         return new(new Basis(x, Vector3.Up, x.Cross(Vector3.Up)), a + Vector3.Up * Floor((a + b) / 2 - Streets.Ason));
     }
 
-    private void House(Vector3 a, Vector3 b, float depth, Style style, int storeys, bool left = false, bool right = false,
-        string? trades = null, Color? wall = null, int sign = -1)
+    private const float Deep = 2.3f; // A shop's room, from the street to its back wall.
+
+    private readonly record struct Plot(Vector3 A, Vector3 B, float Depth, Style Style, int Storeys, bool Left, bool Right, string? Trades, int Sign)
     {
+        internal int Bays => Trades?.Length ?? 0;
+
+        /// <summary>Whether a point of the plan stands in one of the open shops.</summary>
+        internal bool Open(Vector3 p)
+        {
+            if (Bays == 0) return false;
+            var x = (B - A).Normalized();
+            var z = x.Cross(Vector3.Up);
+            float u = (p - A).Dot(x), v = (p - A).Dot(z), w = A.DistanceTo(B);
+            return u > .08f && u < w - .08f && v < 0 && v > -Deep && Trades![Math.Min((int)(u / w * Bays), Bays - 1)] != '-';
+        }
+    }
+
+    private readonly List<Plot> _plots = [];
+
+    private void House(Vector3 a, Vector3 b, float depth, Style style, int storeys, bool left = false, bool right = false,
+        string? trades = null, int sign = -1) => _plots.Add(new(a, b, depth, style, storeys, left, right, trades, sign));
+
+    private void Build(Plot plot)
+    {
+        var (a, b, depth, style, storeys, left, right, trades, sign) = plot;
         var front = Front(a, b);
         float w = a.DistanceTo(b);
         float storey = style == Style.Newar ? 2.42f : style == Style.Lime ? 2.75f : 2.85f;
         float top = Ground + storeys * storey;
-        var skin = wall ?? style switch
+        var skin = style switch
         {
             Style.Newar => _c.Pick(new Color("a8553c"), new Color("964a35"), new Color("b0644a"), new Color("8a4632")),
             Style.Lime => _c.Pick(new Color("d8cbb0"), new Color("c9b48c"), new Color("cfc6b4"), new Color("b9a58c")),
             _ => _c.Pick(new Color("c6b8a0"), new Color("b9a9a0"), new Color("a8b4a8"), new Color("cfa98a"), new Color("9f9c94"))
         };
         var stuff = style == Style.Newar ? Stuff.Brick : Stuff.Plaster;
-        const float room = 2.3f;
         _c.Level = 0;
         _c.Place(front);
         // Above the shops the walls are whole. The shops' back wall stands a room's depth in.
         Walls(w, depth, Ground, top, skin, stuff);
-        _c.Quad(new(0, 0, -room), new(w, 0, -room), new(w, Ground, -room), new(0, Ground, -room), new("6d5a48"), Stuff.Plaster);
-        _c.Quad(new(w, 0, 0), new(w, 0, -depth), new(w, Ground, -depth), new(w, Ground, 0), skin, stuff);
-        _c.Quad(new(0, 0, -depth), new(0, 0, 0), new(0, Ground, 0), new(0, Ground, -depth), skin, stuff);
-        _c.Shade = .5f;
-        _c.Quad(new(0, Ground, -room), new(w, Ground, -room), new(w, Ground, 0), new(0, Ground, 0), Sal, Stuff.Timber, 3);
-        _c.Quad(new(0, .16f, 0), new(w, .16f, 0), new(w, .16f, -room), new(0, .16f, -room), new("6b6156"), Stuff.Stone);
-        _c.Shade = 1;
+        if (plot.Bays == 0) _c.Quad(new(0, 0, 0), new(w, 0, 0), new(w, Ground, 0), new(0, Ground, 0), skin, stuff);
+        float bay = w / Math.Max(1, plot.Bays);
+        for (int i = 0; i < plot.Bays; i++)
+        {
+            if (trades![i] == '-') continue;
+            float l = i * bay, r = l + bay;
+            _c.Quad(new(l, 0, -Deep), new(r, 0, -Deep), new(r, Ground, -Deep), new(l, Ground, -Deep), new("6d5a48"), Stuff.Plaster);
+            if (i > 0 && trades[i - 1] == '-') _c.Quad(new(l, 0, -Deep), new(l, 0, 0), new(l, Ground, 0), new(l, Ground, -Deep), new("6d5a48"), Stuff.Plaster);
+            if (i < plot.Bays - 1 && trades[i + 1] == '-') _c.Quad(new(r, 0, 0), new(r, 0, -Deep), new(r, Ground, -Deep), new(r, Ground, 0), new("6d5a48"), Stuff.Plaster);
+            _c.Shade = .5f;
+            _c.Quad(new(l, Ground, -Deep), new(r, Ground, -Deep), new(r, Ground, 0), new(l, Ground, 0), Sal, Stuff.Timber, 3);
+            _c.Quad(new(l, .16f, 0), new(r, .16f, 0), new(r, .16f, -Deep), new(l, .16f, -Deep), new("6b6156"), Stuff.Stone);
+            _c.Shade = 1;
+        }
+        Flank(0);
+        Flank(w);
         _c.Quad(new(0, 0, 0), new(w, 0, 0), new(w, .16f, 0), new(0, .16f, 0), new("7d7468"), Stuff.Stone, 1);
         Solid(front, new(w / 2, top / 2, -(depth + .1f) / 2 - .05f), new(w, top, depth - .1f));
         Facade(front, w, style, storeys, storey, skin, stuff, 0);
@@ -57,6 +89,25 @@ internal sealed partial class Tole
         _c.Place(front);
         Roof(w, depth, top, style, left, right);
         Shops(front, w, trades, sign, style);
+
+        // At a street corner the houses share their ground: a side wall stops where it would cross a neighbour's open shop.
+        void Flank(float x)
+        {
+            const int steps = 40;
+            float end = Max(depth, plot.Bays > 0 ? Deep : 0);
+            var other = _plots.Where(p => p != plot).ToArray();
+            for (int k = 0, from = -1; k <= steps; k++)
+            {
+                var at = a + front.Basis.X * x - front.Basis.Z * (end * (k + .5f) / steps);
+                bool clear = k < steps && !other.Any(p => p.Open(at));
+                if (clear && from < 0) from = k;
+                if (clear || from < 0) continue;
+                float near = -end * from / steps, far = -end * k / steps;
+                if (x > 0) _c.Quad(new(x, 0, near), new(x, 0, far), new(x, Ground, far), new(x, Ground, near), skin, stuff);
+                else _c.Quad(new(x, 0, far), new(x, 0, near), new(x, Ground, near), new(x, Ground, far), skin, stuff);
+                from = -1;
+            }
+        }
     }
 
     private void Walls(float w, float depth, float low, float top, Color skin, Stuff stuff)

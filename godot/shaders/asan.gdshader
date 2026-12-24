@@ -220,7 +220,41 @@ void fragment() {
         }
         if (form == 2.) base = mix(base, vec3(.46, .45, .33), .55 * smoothstep(.45, .7, mid.b)); // Cauliflower
         rough = form == 3. ? .26 : .55;
-        shine = .5;
+        shine = form == 5. ? .32 : .2; // Little, or every rim would mirror the sky
+        // Skins, seen from near. Beyond a few metres the painted colour carries them.
+        float fine = 1. - smoothstep(.0008, .004, aa);
+        if (form == 4.) { // Citrus: oil pits in a waxy rind
+            vec2 q = uv * 620.;
+            q.x += .5 * mod(floor(q.y), 2.);
+            float pit = 1. - smoothstep(.12, .42, length(fract(q) - .5 + .25 * (hash(floor(q)) - .5)));
+            base *= 1. - .16 * pit * fine;
+            relief = -.00035 * pit * fine;
+            rough = .38;
+        } else if (form == 5.) { // Apples and bananas: a polished skin, flecked
+            float fleck = step(.965, hash(floor(uv * 480.)));
+            base = mix(base, base * .4 + vec3(.24, .2, .1), fleck * fine * .6);
+            rough = .27;
+        } else if (form == 6.) { // Onion: papery, veined from root to neck
+            float vein = abs(fract(uv.x * 118. + .7 * mid.g) - .5);
+            base *= mix(1., .68 + .5 * smoothstep(.03, .22, vein), fine);
+            base += vec3(.05, .025, .02) * smoothstep(.55, .75, mid.b);
+            rough = .34;
+        } else if (form == 7.) { // Earthy skins: potato, ginger
+            float soil = texture(grain, uv * 6.3).g;
+            base *= mix(.95, .6 + .65 * soil, fine);
+            base = mix(base, vec3(.07, .045, .024), .5 * smoothstep(.5, .72, mid.r));
+            relief = .0009 * soil * fine;
+            rough = .88;
+        } else if (form == 8.) { // Roots and gourds: fine rings across
+            float ring = texture(grain, uv * vec2(1.4, 24.)).r;
+            base *= mix(1., .8 + .3 * ring, fine);
+            rough = .46;
+        } else if (form == 9.) { // Leaves and petals: a midrib and veins off it, light through them
+            float side_vein = abs(fract((uv.y + abs(fract(uv.x * 20.) - .5) * .03) * 95.) - .5);
+            base *= mix(1., .84 + .3 * smoothstep(.02, .2, side_vein), fine);
+            rough = .5;
+            glow = base * .09 * open * (1. - dusk);
+        }
     } else if (kind == 11.) { // Glass
         vec3 ray = reflect(-VIEW, NORMAL);
         float up = (INV_VIEW_MATRIX * vec4(ray, 0.)).y;

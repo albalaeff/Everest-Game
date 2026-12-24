@@ -15,12 +15,16 @@ internal sealed class Rig
         internal Vector2[] Uv = [];
         internal int[] Bones = [], Index = [];
         internal float[] Weights = [];
+        /// <summary>How far each point comes down when the eyes shut, in metres.</summary>
+        internal float[] Blink = [];
     }
 
     internal string Id = "";
     internal bool Woman;
     internal Skin Body = new(), Head = new(), Hair = new();
-    internal Texture2D BodyMap = null!, HeadMap = null!, HairMap = null!;
+    internal Texture2D BodyMap = null!, HeadMap = null!, HeadBumps = null!, HairMap = null!;
+    /// <summary>The middle of the brows, on the skull as modelled.</summary>
+    internal Vector3 Brows;
     internal int Count;
     internal int[] Parent = [];
     internal int[][] Below = [];
@@ -38,6 +42,14 @@ internal sealed class Rig
     internal readonly record struct Limb(int Upper, int Lower, int End);
 
     internal int Bone(string name) => _names.GetValueOrDefault("Bip01 " + name, 0);
+
+    /// <summary>Whether another figure has the same bones, stance and walk, so that both can share their gestures.</summary>
+    internal bool Shares(Rig other)
+    {
+        static bool Same(Transform3D[] a, Transform3D[] b) => a.Length == b.Length && a.Zip(b).All(p => p.First.Origin.DistanceSquaredTo(p.Second.Origin) < 1e-6f
+            && (p.First.Basis.X - p.Second.Basis.X).LengthSquared() + (p.First.Basis.Y - p.Second.Basis.Y).LengthSquared() < 1e-4f);
+        return Woman == other.Woman && Same(Stand, other.Stand) && Same(Bind, other.Bind) && Walk.Length == other.Walk.Length && Walk.Zip(other.Walk).All(w => Same(w.First, w.Second));
+    }
 
     internal static Rig? Read(PackedScene scene, Node host, HashSet<string> wanted)
     {
@@ -93,6 +105,11 @@ internal sealed class Rig
         player.Pause();
         player.Seek(length, true);
         rig.Stand = Pose();
+        Vector3 Eased(string name) => (space * skeleton.GetBoneGlobalPose(skeleton.FindBone("Bip01 " + name))).Origin;
+        rig.Brows = (Eased("LInnerEyebrow") + Eased("RInnerEyebrow")) / 2;
+        var lids = new Dictionary<int, float>();
+        foreach (string side in new[] { "L", "R" })
+            lids[skeleton.FindBone($"Bip01 {side}EyeBlinkTop")] = .72f * (Eased(side + "EyeBlinkTop").Y - Eased(side + "EyeBlinkBottom").Y);
         int frames = Math.Max(8, (int)Math.Round((length - 1.0 / 30) * 30));
         rig.Walk = new Transform3D[frames][];
         for (int f = 0; f < frames; f++)
@@ -136,11 +153,11 @@ internal sealed class Rig
                 }
                 rig.Bind = bind;
             }
-            var joints = new int[skin.GetBindCount()];
-            for (int i = 0; i < joints.Length; i++)
+            var bonesOf = new int[skin.GetBindCount()];
+            for (int i = 0; i < bonesOf.Length; i++)
             {
                 int bone = skin.GetBindBone(i);
-                joints[i] = map[bone >= 0 ? bone : skeleton.FindBone(skin.GetBindName(i))];
+                bonesOf[i] = bone >= 0 ? bone : skeleton.FindBone(skin.GetBindName(i));
             }
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             {
@@ -153,16 +170,29 @@ internal sealed class Rig
                     Points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(),
                     Normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(),
                     Uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array(),
-                    Bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array().Select(j => joints[j]).ToArray(),
+                    Bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array(),
                     Weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array(),
                     Index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array()
                 };
+                Settle(read, bonesOf);
                 if (part.EndsWith("_body")) { rig.Body = read; rig.BodyMap = material.AlbedoTexture; }
-                else if (part.EndsWith("_head")) { rig.Head = read; rig.HeadMap = material.AlbedoTexture; }
+                else if (part.EndsWith("_head")) { rig.Head = read; (rig.HeadMap, rig.HeadBumps) = (material.AlbedoTexture, material.NormalTexture); }
                 else if (part.EndsWith("_opacity")) { rig.Hair = read; rig.HairMap = material.AlbedoTexture; }
             }
         }
         model.QueueFree();
         return rig;
+
+        // Go over from the file's bones to the ones kept, and note what the eyelids carry.
+        void Settle(Skin skin, int[] bonesOf)
+        {
+            skin.Blink = new float[skin.Points.Length];
+            for (int k = 0; k < skin.Bones.Length; k++)
+            {
+                int bone = bonesOf[skin.Bones[k]];
+                skin.Blink[k / 4] += skin.Weights[k] * lids.GetValueOrDefault(bone);
+                skin.Bones[k] = map[bone];
+            }
+        }
     }
 }

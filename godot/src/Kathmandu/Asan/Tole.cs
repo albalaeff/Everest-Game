@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -37,6 +38,7 @@ internal sealed partial class Tole
         GD.Print($"Asan: {_c.Triangles} triangles, {Spots.Count} spots");
         Pigeons(root);
         _c.Commit(root, Surface);
+        GD.Print($"Asan's goods: {Wares.Lay(root, Surface, _pieces)} pieces laid out");
         Lamps(root);
         Air(root);
     }
@@ -61,19 +63,23 @@ internal sealed partial class Tole
     {
         const Style n = Style.Newar, l = Style.Lime, m = Style.Modern;
         // Fronts run left to right as seen from the street.
+        // Two shops can't fill one corner: the bay that would has its roller down.
         // Northwest: the corner, then up both sides.
-        House(World(P(-4.9f, -7.2f)), World(P(-3.6f, -9.3f)), 4, n, 3, trades: "u");
-        Row(P(-3.6f, -9.3f), P(.013f, -1), 8, false, false, (6.2f, n, 3, "sr"), (5.4f, m, 4, "gd"), (6.8f, l, 3, "bk"), (5.6f, n, 3, "sj"), (6.4f, m, 5, "xq"), (4.6f, n, 3, "r-"));
+        House(World(P(-4.66f, -7.05f)), World(P(-3.36f, -9.15f)), 4, n, 4, trades: "u");
+        // The two at the corner are no deeper than the wedge between the lanes, or they'd stand in the other's street.
+        House(World(P(-3.6f, -9.3f)), World(P(-3.52f, -15.5f)), 5, n, 3, trades: "-r");
+        Row(P(-3.52f, -15.56f), P(.013f, -1), 8, false, false, (5.4f, m, 4, "gd"), (6.8f, l, 3, "bk"), (5.6f, n, 3, "sj"), (6.4f, m, 5, "xq"), (4.6f, n, 3, "r-"));
         // The north side of the lane to Chittadhar runs back towards the square.
         var west = P(-.8776f, -.4793f);
         var northwest = P(.4793f, -.8776f) * 3.9f;
-        Row(west * 42 + northwest, -west, 8, false, true, (6.4f, l, 3, "e-"), (5.8f, n, 3, "zb"), (7, m, 4, "ek"), (6, n, 3, "wt"), (5.4f, l, 3, "pt"), (3.6f, n, 4, "s"));
-        // The south side beside the court: a shop front across the end wall.
-        House(World(P(-16.3f, 6.2f)), World(P(-12.1f, -1.1f)), 1.6f, l, 4, trades: "yjg", sign: 2);
+        Row(west * 42 + northwest, -west, 8, false, false, (6.4f, l, 3, "e-"), (5.8f, n, 3, "zb"), (7, m, 4, "ek"), (6, n, 3, "wt"), (5.4f, l, 3, "pt"));
+        House(World(west * 11.1f + northwest), World(west * 7.5f + northwest), 2.2f, n, 4, trades: "-");
+        // The south side beside the court: a front laid over the courtyard's end wall, with no depth behind it for a shop.
+        House(World(P(-16.04f, 6.35f)), World(P(-11.84f, -.95f)), 1.9f, l, 4, trades: "---");
         // North side of the square, then the northeast lane to Kamalakshi.
         House(World(P(3.95f, -9.2f)), World(P(9.7f, -9)), 7, n, 4, left: true, trades: "sb");
         var east = P(.8463f, -.5328f);
-        Row(east * 13.6f + P(-.5328f, -.8463f) * 2.9f, east, 7, true, true, (5.4f, m, 4, "xk"), (6, n, 3, "a-"), (5.6f, l, 3, "qx"));
+        Row(east * 13.6f + P(-.5328f, -.8463f) * 2.9f, east, 7, true, true, (5.4f, m, 4, "-k"), (6, n, 3, "a-"), (5.6f, l, 3, "qx"));
         // East side of the lane north.
         Row(P(4.6f, -44), P(-.013f, 1), 7, false, false, (5.6f, l, 3, "-r"), (6.2f, n, 3, "sd"), (5.8f, m, 4, "xg"), (6.4f, n, 3, "jr"), (4.2f, l, 3, "l"));
         // The wedge between the northeast lane and Bhotahity.
@@ -81,13 +87,14 @@ internal sealed partial class Tole
         Row(P(13.6f, -3.5f), P(1, 0), 3.2f, false, false, (6.4f, n, 3, "wt"), (6, m, 5, "aq"));
         Row(P(27.2f, -14.4f) + P(.5328f, .8463f) * .2f, P(-.8463f, .5328f), 3.4f, true, false, (6, l, 3, "-x"), (6.4f, n, 3, "ek"));
         // Southeast: Bhotahity's south side, the square's east front, Mahaboudha lane.
-        Row(P(28.6f, 4), P(-1, 0), 7, false, false, (5.6f, m, 4, "qa"), (5.2f, l, 3, "oh"), (5.2f, n, 4, "it"));
+        Row(P(28.6f, 4), P(-1, 0), 7, false, false, (5.6f, m, 4, "qa"), (5.2f, l, 3, "oh"), (5.2f, n, 4, "i-"));
         House(World(P(12.4f, 4.1f)), World(P(10.9f, 11.6f)), 7, l, 3, left: true, right: true, trades: "chp");
         var south = P(.6f, .8f);
         Row(south * 36 + P(-2.32f, 1.74f), -south, 7, true, false, (5.8f, m, 4, "ez"), (6.4f, n, 3, "kk"), (6, l, 3, "xe"));
-        Row(south * 15.4f + P(2.32f, -1.74f), south, 7, false, true, (6.2f, n, 3, "kb"), (6, m, 5, "ex"), (6.6f, l, 3, "z-"));
+        Row(south * 15.4f + P(2.32f, -1.74f), south, 7, false, true, (6.2f, n, 3, "-b"), (6, m, 5, "ex"), (6.6f, l, 3, "z-"));
         // Behind the temple.
         House(World(P(6.6f, 14.4f)), World(P(-1.3f, 14.4f)), 6, n, 4, left: true, right: true, trades: "mnc");
+        foreach (var plot in _plots) Build(plot);
         // The flower shop's end wall on the way to Indra Chowk carries a painted hoarding and cloth.
         var end = Front(World(P(-4.2f, 11)), World(P(-1.3f, 14.3f)));
         _c.Level = 0;
@@ -191,13 +198,20 @@ internal sealed partial class Tole
         LampTable(0, 4.2f);
         // Nine draws that once placed pigeons: without them every stall after this would be laid out anew.
         for (int i = 0; i < 9; i++) _c.Random.Next(2);
-        Somebody(-.55f, 3.45f, PI, Act.Pray, false);
-        Somebody(.75f, 3.5f, PI, Act.Offer, false);
-        Somebody(-1.5f, 3.3f, PI, Act.Pray, false);
-        Somebody(3.5f, .8f, -PI / 2, Act.Pray, false);
-        Somebody(-3.45f, -.6f, PI / 2, Act.Pray, false);
-        Somebody(-2.1f, 3.02f, 0, Act.Rest, true, .24f);
-        Somebody(2.2f, 3.02f, .2f, Act.Rest, true, .24f);
+        Somebody(-.95f, 3.5f, PI, Clip.Pray, false);
+        foreach (int s in new[] { -1, 1 })
+            Worker(s * .33f, 4.85f, PI, Clip.Offer, false, () =>
+            {
+                // Marigolds are laid among the lamps.
+                Transform3D[] places = [.. Enumerable.Range(0, 2).Select(i => At(Station.Lamps.X + i * .11f, Station.Lamps.Y + .024f, Station.Lamps.Z - i * .03f, i * 2))];
+                return new([.. places.Select(p => Thing(Good.Marigold, p, Colors.White, true))], [.. places.Select(p => _c.Frame * p)]);
+            });
+        Somebody(-1.7f, 3.4f, PI, Clip.Pray, false);
+        Somebody(3.5f, .8f, -PI / 2, Clip.Pray, false);
+        Somebody(-3.45f, -.6f, PI / 2, Clip.Pray, false);
+        // On the upper step, feet on the flags.
+        Somebody(-2.1f, 2.62f, 0, Clip.Rest, true);
+        Somebody(2.2f, 2.62f, 0, Clip.Rest, true);
 
         void Block(float y, float half, float high)
         {
@@ -281,7 +295,7 @@ internal sealed partial class Tole
             _c.Sheet((u, v) => new((u - .5f) * 1.8f, 1.95f + .18f * (1 - Abs(v * 2 - 1)), (.5f - v) * .95f), 1, 2, new(1.8f, 1), Soot, Stuff.Sheet);
             _c.Level = 1;
             for (int i = 0; i < 40; i++)
-                Diyo(-.65f + i % 10 * .145f + _c.R(-.02f, .02f), .766f, -.22f + i / 10 * .145f, _c.Random.Next(4) > 0);
+                Diyo(-.65f + i % 10 * .145f + _c.R(-.02f, .02f), .766f, -.24f + i / 10 * .1f, _c.Random.Next(4) > 0);
             _smoke.Add(_c.Frame * new Vector3(x, 1, z));
             _c.Level = 0;
         });
@@ -346,8 +360,8 @@ internal sealed partial class Tole
         for (int i = 0; i < 7; i++) Diyo(-.3f + i * .1f, .33f, 1.05f, i % 3 > 0);
         Incense(.62f, .32f, 1.05f);
         Vessel(.95f, 1.75f, 1.1f, 5, .16f, gilt);
-        Somebody(-.25f, 1.82f, PI, Act.Pray, false);
-        Somebody(.55f, 1.86f, PI, Act.Offer, false);
+        Somebody(-.25f, 1.82f, PI, Clip.Pray, false);
+        Somebody(.55f, 1.86f, PI, Clip.Pray, false);
 
         // Narayan: a tiled cube under one metal roof, sellers sitting round its plinth.
         frame = new Transform3D(new Basis(Vector3.Up, -.5f), P2(Plan.Narayan.X, Plan.Narayan.Z));
@@ -369,7 +383,7 @@ internal sealed partial class Tole
             });
         Tier(2.2f, 1.25f, .1f, .95f, .16f, sheet: new("8f8a80"), gilt, 3);
         _c.Turn(new Vector3(0, 3.1f, 0), 12, new("e0b04c"), Stuff.Metal, (.2f, 0), (.24f, .06f), (.2f, .28f), (.08f, .42f), (.1f, .52f), (.03f, .6f), (.008f, .95f));
-        Somebody(0, 1.7f, PI, Act.Offer, false);
+        Somebody(0, 1.7f, PI, Clip.Pray, false);
 
         // The fish that fell from the sky: a carved stone in a barred kerb.
         frame = new Transform3D(new Basis(Vector3.Up, .4f), P2(Plan.Fish.X, Plan.Fish.Z));
@@ -451,7 +465,7 @@ internal sealed partial class Tole
                 _c.Blob(At(i % 3 * .1f - .1f, .14f + i / 2 * .24f, i % 2 * .3f - .15f, _c.R(-.2f, .2f), 0, PI / 2), new(.17f, .42f, .24f), 10, 7, .05f, _c.Pick(new Color("ab8b5b"), new Color("d9dad4")), Stuff.Jute, i % 2);
             Crate(.75f, 0, 0, _c.R(-.2f, .2f), "1f5fa8");
             Crate(.78f, .3f, .02f, _c.R(-.2f, .2f), "b3261e");
-            Heap(_c.Pick(Crop.Cauliflower, Crop.Greens, Crop.Tomato), .78f, .5f, .02f, .22f, .15f, .15f);
+            Heap(_c.Pick(Good.Cauliflower, Good.Greens, Good.Tomato), .78f, .5f, .02f, .22f, .15f, .15f);
             Solid(_c.Frame, new(.25f, .4f, 0), new(1.5f, .8f, .9f));
         }
         _c.Shade = 1;

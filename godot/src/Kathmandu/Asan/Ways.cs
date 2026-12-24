@@ -161,7 +161,7 @@ internal sealed class Ways
         return field;
     }
 
-    /// <summary>A point a few cells further down a field.</summary>
+    /// <summary>A point a few cells further down a field, no further than one can walk straight to.</summary>
     internal Vector3 Down(ushort[] field, Vector3 p, int cells)
     {
         int k = Name(p);
@@ -174,15 +174,24 @@ internal sealed class Ways
                     if (Name(p + P(Sin(a) * r, Cos(a) * r)) is >= 0 and var c && r < best) (best, k) = (r, c);
             if (k < 0) return Ason;
         }
+        bool clear = !_shut[k];
         for (int s = 0; s < cells; s++)
         {
             int best = k;
             foreach (var (x, z, _) in Steps)
                 if (Next(k, x, z) is >= 0 and var j && field[j] < field[best]) best = j;
-            if (best == k) break;
+            if (best == k || s > 0 && clear && !Straight(p, Centre(_cells[best]))) break;
             k = best;
         }
         return Centre(_cells[k]);
+    }
+
+    private bool Straight(Vector3 a, Vector3 b)
+    {
+        a.Y = b.Y;
+        int n = (int)(a.DistanceTo(b) / .2f);
+        for (int i = 1; i < n; i++) if (!Free(a.Lerp(b, (float)i / n))) return false;
+        return true;
     }
 
     internal static Task<ushort[][]> Fields(Ways ways, IReadOnlyList<Vector3> places, bool wheels, IReadOnlyList<Vector3>? stands = null) => Task.Run(() =>

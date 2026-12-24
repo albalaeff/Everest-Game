@@ -99,8 +99,9 @@ internal sealed partial class Crowd
         // The same words soon again would give the recording away.
         for (int i = 0; i < _quiet.Length; i++) if (Calls[i].Clip == Calls[best.Call].Clip) _quiet[i] = 24 + _random.NextSingle() * 14;
         _nextCall = (4 + _random.NextSingle() * 7) / Mathf.Clamp(_busy, .3f, 1);
-        bool sits = Acting.Seated(who.Own);
-        if (!sits) Play(who, Clip.Call);
+        bool sits = who.Own is Clip.TendLow or Clip.Watch or Clip.Thread or Clip.Polish;
+        // Hands with work in them stay at it: then only the voice carries.
+        if (who.Clip == Clip.Wait) Play(who, Clip.Call);
         voice.Stream = _calls[best.Call];
         Sound(voice, who.At + Vector3.Up * (sits ? .95f : 1.5f) * who.Size, -10, .97f + who.Seed % 1 * .06f);
     }
@@ -111,7 +112,7 @@ internal sealed partial class Crowd
         Vector3? near = null;
         float least = 13 * 13;
         foreach (var s in _souls)
-            if (s.Spot is { Act: Act.Fry, Keeper: true } && !s.Away && s.At.DistanceSquaredTo(_player) is var d && d < least) (near, least) = (s.At + Vector3.Up, d);
+            if (s.Spot is { Does: Clip.Fry, Keeper: true } && !s.Away && s.At.DistanceSquaredTo(_player) is var d && d < least) (near, least) = (s.At + Vector3.Up, d);
         bool here = near is { } at && at.DistanceSquaredTo(_pan.Position) < .01f;
         _oil = Mathf.MoveToward(_oil, here ? 1 : 0, dt * 2.5f);
         if (_oil == 0)

@@ -19,8 +19,19 @@ internal sealed class Look
     internal Color[] Dyes = [];
     internal ArrayMesh[] Meshes = [];
     internal ShaderMaterial Material = null!;
-    /// <summary>First row and frame count of each clip in the rig's bone texture.</summary>
-    internal Dictionary<Clip, (int From, int Count)> Rows = null!;
+    internal Moves Moves = null!;
+    /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
+    internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
+}
+
+/// <summary>Every gesture as staged for one build of figure. Figures of one build share it.</summary>
+internal sealed class Moves
+{
+    internal readonly Dictionary<Clip, (int From, int Count)> Rows = [];
+    internal readonly Dictionary<Clip, Cue[]> Cues = [];
+    /// <summary>Where each hand holds things, two to a row.</summary>
+    internal Transform3D[] Palms = [];
+    internal Image Bones = null!;
 }
 
 internal static class Looks
@@ -69,26 +80,20 @@ internal static class Looks
         }
         ulong read = Time.GetTicksMsec();
         var list = rigs.Values.ToArray();
-        var clips = Enum.GetValues<Clip>();
-        var rows = new Dictionary<Clip, (int, int)>[list.Length];
-        var images = new Image[list.Length];
-        Parallel.For(0, list.Length, i =>
+        // Many figures were modelled over the same few skeletons. Each of those rehearses once.
+        var builds = new List<Rig>();
+        var build = new int[list.Length];
+        for (int i = 0; i < list.Length; i++)
         {
-            var rig = list[i];
-            var acting = new Acting(rig);
-            var all = new List<Transform3D[]>();
-            rows[i] = [];
-            foreach (var clip in clips)
-            {
-                var staged = acting.Stage(clip);
-                rows[i][clip] = (all.Count, staged.Length - 1);
-                all.AddRange(staged);
-            }
-            var data = new Half[all.Count * rig.Count * 12];
-            acting.Write(all, data);
-            var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray();
-            images[i] = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, bytes);
-        });
+            build[i] = builds.FindIndex(b => b.Shares(list[i]));
+            if (build[i] >= 0) continue;
+            build[i] = builds.Count;
+            builds.Add(list[i]);
+        }
+        var clips = Enum.GetValues<Clip>();
+        var staging = new Staged[builds.Count * clips.Length];
+        Parallel.For(0, staging.Length, i => staging[i] = new Acting(builds[i / clips.Length]).Stage(clips[i % clips.Length]));
+        var moves = builds.Select((_, i) => Rehearse(builds[i], clips, staging.AsSpan(i * clips.Length, clips.Length))).ToArray();
         ulong staged = Time.GetTicksMsec();
         var table = Table.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
         var looks = new Look[table.Length];
@@ -99,22 +104,24 @@ internal static class Looks
             int at = Array.IndexOf(list, rigs[id]);
             looks[i] = new Look
             {
-                Rig = rigs[id], Role = role, Rows = rows[at], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
+                Rig = rigs[id], Role = role, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
                 Load = cut == 'p' ? Prop.Doko : cut == 'q' ? Prop.Sack : Prop.Always
             };
             meshes[i] = Tailor(looks[i], cut, i);
         });
         ulong sewn = Time.GetTicksMsec();
         var shader = GD.Load<Shader>("res://shaders/crowd.gdshader");
+        var bones = moves.Select(m => ImageTexture.CreateFromImage(m.Bones)).ToArray();
+        foreach (var m in moves) m.Bones.Dispose();
         var materials = list.Select((rig, i) =>
         {
             var m = new ShaderMaterial { Shader = shader };
-            m.SetShaderParameter("bones", ImageTexture.CreateFromImage(images[i]));
+            m.SetShaderParameter("bones", bones[build[i]]);
             m.SetShaderParameter("body_map", rig.BodyMap);
             m.SetShaderParameter("head_map", rig.HeadMap);
+            m.SetShaderParameter("head_bumps", rig.HeadBumps);
             if (rig.HairMap is not null) m.SetShaderParameter("hair_map", rig.HairMap);
             m.SetShaderParameter("grain", grain);
-            images[i].Dispose();
             return m;
         }).ToArray();
         long triangles = 0;
@@ -124,21 +131,44 @@ internal static class Looks
             looks[i].Meshes = Levels(meshes[i]);
             triangles += looks[i].Meshes[0].SurfaceGetArrayIndexLen(0) / 3;
         }
-        GD.Print($"Asan's people: {looks.Length} looks from {list.Length} figures, {triangles / Math.Max(1, looks.Length)} triangles each, read {read - start} ms, staged {staged - read} ms, sewn {sewn - staged} ms, ready {Time.GetTicksMsec() - sewn} ms");
+        GD.Print($"Asan's people: {looks.Length} looks from {list.Length} figures of {builds.Count} builds, {triangles / Math.Max(1, looks.Length)} triangles each, read {read - start} ms, staged {staged - read} ms, sewn {sewn - staged} ms, ready {Time.GetTicksMsec() - sewn} ms");
         return looks;
+    }
+
+    private static Moves Rehearse(Rig rig, Clip[] clips, ReadOnlySpan<Staged> staged)
+    {
+        var acting = new Acting(rig);
+        var moves = new Moves();
+        var all = new List<Transform3D[]>();
+        for (int i = 0; i < clips.Length; i++)
+        {
+            moves.Rows[clips[i]] = (all.Count, staged[i].Frames.Length - 1);
+            moves.Cues[clips[i]] = staged[i].Cues;
+            all.AddRange(staged[i].Frames);
+        }
+        moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
+        var data = new Half[all.Count * rig.Count * 12];
+        acting.Write(all, data);
+        moves.Bones = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
+        return moves;
     }
 
     private static ArrayMesh[] Levels(ImporterMesh mesh)
     {
-        var made = new ArrayMesh[3];
+        var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
-        int lods = mesh.GetSurfaceLodCount(0);
-        int[] budget = [int.MaxValue, 2800, 800];
-        for (int level = 0; level < 3; level++)
+        // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
+        int[][] budget = [[int.MaxValue, int.MaxValue], [2200, int.MaxValue], [600, 900], [2200, 900]];
+        for (int level = 0; level < made.Length; level++)
         {
-            int[] index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-            for (int l = 0; l < lods && index.Length / 3 > budget[level]; l++) index = mesh.GetSurfaceLodIndices(0, l);
-            made[level] = Pack(arrays, index);
+            int[] Thin(int surface)
+            {
+                using var own = mesh.GetSurfaceArrays(surface);
+                int[] index = own[(int)Mesh.ArrayType.Index].AsInt32Array();
+                for (int l = 0; l < mesh.GetSurfaceLodCount(surface) && index.Length / 3 > budget[level][surface]; l++) index = mesh.GetSurfaceLodIndices(surface, l);
+                return index;
+            }
+            made[level] = Pack(arrays, [.. Thin(0), .. Thin(1)]);
         }
         mesh.Dispose();
         return made;
@@ -193,7 +223,7 @@ internal static class Looks
                 w.Use(2, Weave.Plain);
                 w.Recolour(hip + .1f);
                 w.Use(1, print);
-                w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f);
+                w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f, under: !bare);
                 w.Fall(waist + .02f, knee + (seed % 2 == 0 ? .02f : .13f), .012f, .05f, true);
                 w.Use(2, seed % 3 == 0 ? Weave.Plain : Weave.Buti);
                 w.Dupatta(waist - .2f);
@@ -201,7 +231,7 @@ internal static class Looks
             case 's':
             case 'e':
                 w.Use(2, Weave.Plain);
-                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : cut == 'e' ? 1.2f : .6f, .005f);
+                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : cut == 'e' ? 1.2f : .6f, .005f, under: !bare);
                 w.Use(1, Weave.Zari);
                 w.Fall(waist + .05f, .055f, .014f, .07f, false, .007f);
                 w.Pallu(waist + .02f);
@@ -214,7 +244,7 @@ internal static class Looks
             case 'd':
                 w.Use(1, Weave.Plain);
                 w.Recolour(hip + .1f);
-                w.Cover(hip - .06f, neck, 1.9f, .007f);
+                w.Cover(hip - .06f, neck, 1.9f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
                 w.Use(0, Weave.Plain, new Color("37383c"));
                 w.Cover(waist - .12f, neck - .03f, .12f, .02f);
@@ -225,7 +255,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, seed % 2 == 0 ? Weave.Plain : Weave.Check);
-                w.Cover(hip - .04f, neck, !bare ? 2.06f : 1.1f, .006f);
+                w.Cover(hip - .04f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
                 w.Use(0, Weave.Wool, new[] { new Color("4a3b30"), new Color("3b4450"), new Color("5a2f2f") }[seed % 3]);
                 w.Cover(waist - .1f, neck - .04f, .1f, .019f);
                 w.Use(0, Weave.Dhaka, cream);
@@ -235,7 +265,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, Weave.Wool);
-                w.Cover(hip - .05f, neck, 2.06f, .013f, 5);
+                w.Cover(hip - .05f, neck, 2.06f, .013f, 5, !bare);
                 w.Use(0, Weave.Dhaka, cream);
                 w.Topi();
                 break;
@@ -244,7 +274,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, cut == 'p' ? Weave.Check : Weave.Plain);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .008f);
+                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
                 if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"));
                 else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"));
                 break;
@@ -252,7 +282,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, trouser);
                 w.Recolour(hip + .06f);
                 w.Use(1, Weave.Check);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .006f);
+                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .006f, under: !bare);
                 w.Use(0, Weave.Plain, new[] { new Color("6d2a25"), new Color("2f4a63") }[seed % 2]);
                 w.Apron(neck - .16f, knee + .08f);
                 break;
@@ -260,7 +290,7 @@ internal static class Looks
             case 'g':
                 look.Size = cut == 'b' ? .76f : .8f;
                 w.Use(1, Weave.Plain);
-                w.Cover(hip - .02f, neck, bare ? 1.05f : 2.06f, .01f);
+                w.Cover(hip - .02f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
                 w.Use(0, Weave.Plain, new("26304a"));
                 if (cut == 'b') w.Recolour(hip + .06f);
                 else w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
@@ -279,14 +309,7 @@ internal static class Looks
             w.Tika();
         }
         if ((look.Role & Role.Elder) != 0) w.Blush(cut == 'e' ? .55f : .8f);
-        var acting = new Acting(rig);
-        var staged = new Dictionary<Clip, Transform3D[][]>();
-        Transform3D[] At(Clip clip, float t)
-        {
-            if (!staged.TryGetValue(clip, out var frames)) staged[clip] = frames = acting.Stage(clip);
-            return frames[(int)(t * (frames.Length - 1))];
-        }
-        w.Hands(At, (look.Role & (Role.Keeper | Role.Cook)) != 0, look.Dyes[^1] is var c && c == Colors.White ? new("b02d55") : c);
+        if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
         return w.Mesh();
     }
 }

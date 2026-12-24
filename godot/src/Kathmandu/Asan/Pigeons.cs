@@ -60,7 +60,7 @@ internal sealed partial class Tole
     // They learn the square from the triangles it is drawn with, so this comes before those are handed over.
     private void Pigeons(Node3D root)
     {
-        _settling = Settle(_c.Drawn());
+        _settling = Settle(_c.Drawn(), [.. _pieces.Select(p => N(p.At.Origin - Streets.Ason))]);
         var plumage = Image.CreateFromData(Plumage.Size, Plumage.Size, false, Image.Format.Rgba8, Plumage.Paint());
         plumage.GenerateMipmaps();
         _sheet = Image.CreateFromData(Texels, Birds, false, Image.Format.Rgbaf, _pixels);
@@ -88,7 +88,7 @@ internal sealed partial class Tole
         }
     }
 
-    private Task<PigeonFlock> Settle(List<(List<Vector3> Points, List<int> Index, List<Vector2> Kind)> drawn) => Task.Run(() =>
+    private Task<PigeonFlock> Settle(List<(List<Vector3> Points, List<int> Index, List<Vector2> Kind)> drawn, System.Numerics.Vector3[] goods) => Task.Run(() =>
     {
         var place = new PigeonPlace((x, z) => Floor(new(x, 0, z)));
         foreach (var (points, index, kind) in drawn)
@@ -101,6 +101,7 @@ internal sealed partial class Tole
                 place.Add(N(points[a] - Streets.Ason), N(points[index[i + 1]] - Streets.Ason), N(points[index[i + 2]] - Streets.Ason), hard);
             }
         }
+        foreach (var at in goods) place.Add(at);
         // Grain is thrown for them by the fish stone and in front of the goddess's steps.
         place.Finish([new(-1.2f, 0, -1.6f), new(3.4f, 0, .6f)], (x, z) => Plan.Paving(Streets.Ason + new Vector3(x, 0, z)) < 0, new Random(5));
         return new PigeonFlock(place, Birds, 77);

@@ -7,25 +7,21 @@ namespace Everest.Kathmandu.Asan;
 
 internal enum Clip
 {
-    Walk, WalkBag, WalkLoad, Push, Stand, Weigh, Sell, Call, Bag, Show, Thread, Fry, Steam, Pour, Bargain, Browse, Pick, Sip, Try, Pray,
-    Offer, Rest, Photo, Ride, Pedal, Point
+    Walk, WalkBag, WalkLoad, Push, Ride, Pedal, Stand, Shuffle, Pray, Rest,
+    // Customers with a bag take two of the goods, those without look one over. Low ones go down on their heels for it.
+    Choose, ChooseLow, Look, LookLow, Feel, Sip, Offer, Photo,
+    // Sellers build up their heaps, weigh or pack out of them, fold, polish and string flowers. Cooks cook.
+    Tend, TendLow, Weigh, WeighLow, Pack, Wait, Watch, Call, Sort, Polish, Thread, Steam, Pour, Fry
 }
 
-/// <summary>The bazaar's gestures, staged for one figure: where hips, hands, feet and eyes go through
-/// a loop. Joints follow from two-link reaches, so hands meet the scales and soles stay down.</summary>
-internal sealed class Acting
+/// <summary>The bazaar's gestures, staged for one build of figure: where hips, hands, feet and eyes go
+/// through a loop. Joints follow from two-link reaches, so hands meet the goods and soles stay down.</summary>
+internal sealed partial class Acting
 {
-    internal const int Rate = 12;
+    internal const int Rate = 15;
 
-    internal static float Seconds(Clip clip) => clip switch
-    {
-        Clip.Stand => 5, Clip.Weigh => 6, Clip.Sell => 6.5f, Clip.Call => 5, Clip.Bag => 5, Clip.Show => 5.5f, Clip.Thread => 4.5f, Clip.Fry => 4,
-        Clip.Steam => 6, Clip.Pour => 5, Clip.Bargain => 6, Clip.Browse => 6, Clip.Pick => 6, Clip.Sip => 6, Clip.Try => 5, Clip.Pray => 7,
-        Clip.Offer => 7, Clip.Rest => 7, Clip.Photo => 5, Clip.Ride => 2, Clip.Pedal => 1, Clip.Point => 4, _ => 1.2f
-    };
-
-    /// <summary>Below the counter height a clip sits: the seat it was staged for.</summary>
-    internal static bool Seated(Clip clip) => clip is Clip.Weigh or Clip.Sell or Clip.Thread or Clip.Rest or Clip.Ride or Clip.Pedal;
+    /// <summary>Clips that go with the ground covered, not with time.</summary>
+    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Push;
 
     private readonly Rig _r;
     private readonly Transform3D[] _g;
@@ -39,10 +35,12 @@ internal sealed class Acting
     }
 
     /// <summary>All frames of a clip and one more, a copy of the first, to blend the loop shut.</summary>
-    internal Transform3D[][] Stage(Clip clip)
+    internal Staged Stage(Clip clip)
     {
-        bool gait = clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Push;
-        int n = gait ? _r.Walk.Length : (int)Round(Seconds(clip) * Rate);
+        if (Plan(clip) is { } script) return Play(script);
+        bool gait = Gait(clip);
+        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 2, _ => 1 };
+        int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
         {
@@ -51,8 +49,13 @@ internal sealed class Acting
             frames[f] = (Transform3D[])_g.Clone();
         }
         frames[n] = frames[0];
-        return frames;
+        return new(frames, []);
     }
+
+    /// <summary>Where a palm-sized fruit sits in a hand, turned with the hand.</summary>
+    internal Transform3D Palm(Transform3D[] pose, int side) => pose[_r.Arms[side].End] * new Transform3D(Basis.Identity, Within);
+
+    private static readonly Vector3 Within = new(.066f, .035f, 0);
 
     private static float Wave(float t, float turns, float phase = 0) => Sin(Tau * (t * turns + phase));
     // 0 before a, 1 between b and c, 0 after d, eased.
@@ -123,14 +126,16 @@ internal sealed class Acting
     private void Hand(int side, Vector3 at, Vector3 fingers, Vector3 palm, float curl = .3f, float weight = 1, float drop = 1)
     {
         if (weight <= .001f) return;
+        Reach(side, at * _size, Script.Grip(fingers, palm), curl, weight, drop);
+    }
+
+    private void Reach(int side, Vector3 at, Basis grip, float curl, float weight = 1, float drop = 1)
+    {
         var (upper, lower, end) = _r.Arms[side];
         int s = side == 0 ? 1 : -1;
-        var x = fingers.Normalized();
-        var y = palm.Slide(x).Normalized();
-        var grip = new Basis(x, y, x.Cross(y));
         // Blend from wherever the arm hangs now, then solve once.
         var now = _g[end];
-        var target = (at * _size - grip * new Vector3(.066f, .035f, 0)).Lerp(now.Origin, 1 - weight);
+        var target = (at - grip * Within).Lerp(now.Origin, 1 - weight);
         grip = new Basis(now.Basis.GetRotationQuaternion().Slerp(grip.GetRotationQuaternion(), weight));
         var start = _g[upper].Origin;
         float a = start.DistanceTo(_g[lower].Origin), b = _g[lower].Origin.DistanceTo(now.Origin);
@@ -172,16 +177,38 @@ internal sealed class Acting
         for (int s = 0; s < 2; s++) Leg(s, V((s == 0 ? 1 : -1) * apart, 0, reach), .25f, open);
     }
 
-    private void Stand(float t, float sway = 1)
+    private void Stand(float t, float sway = 1, float lean = 0)
     {
-        // Weight passes from one hip to the other while both soles stay put.
+        // Weight passes from one hip to the other while both soles stay put. Leaning over, the hips go back.
         float over = Wave(t, 1) * .022f * sway;
-        Shift(V(over, -.006f - .004f * Abs(over) * 30, 0));
+        Shift(V(over, -.006f - .004f * Abs(over) * 30 - .03f * lean, -Back * lean));
         Turn(_r.Pelvis, 0, over * .8f, -over * 1.2f);
+        Turn(_r.Pelvis, Hinge * lean, 0, 0);
         for (int s = 0; s < 2; s++)
         {
             var foot = _r.Stand[_r.Legs[s].End].Origin;
             Leg(s, V(foot.X, 0, foot.Z + (s == 0 ? .03f : -.04f)), .12f, .1f);
+        }
+    }
+
+    // The recorded walk is a brisk one. In the bazaar heels come up less behind, or a sari's hem would fly.
+    private void Stroll()
+    {
+        foreach (var (upper, lower, end) in _r.Legs)
+        {
+            float low = _r.Stand[end].Origin.Y, up = _g[end].Origin.Y - low;
+            if (up <= .02f) continue;
+            var (hip, knee, foot) = (_g[upper].Origin, _g[lower].Origin, _g[end]);
+            var to = foot.Origin with { Y = low + .02f + (up - .02f) * .55f };
+            float a = hip.DistanceTo(knee), b = knee.DistanceTo(foot.Origin), d = Min(hip.DistanceTo(to), a + b - .002f);
+            var way = hip.DirectionTo(to);
+            var pole = (knee - hip).Slide(way).Normalized();
+            float along = (a * a + d * d - b * b) / (2 * d);
+            var bend = hip + way * along + pole * Sqrt(Max(0, a * a - along * along));
+            Turn(upper, new Quaternion(hip.DirectionTo(knee), hip.DirectionTo(bend)));
+            Turn(lower, new Quaternion(_g[lower].Origin.DirectionTo(_g[end].Origin), _g[lower].Origin.DirectionTo(hip + way * d)));
+            // The foot keeps pointing as it did, a little flatter.
+            Set(end, new(new Basis(foot.Basis.GetRotationQuaternion().Slerp(_r.Stand[end].Basis.GetRotationQuaternion(), .3f * Mathf.SmoothStep(.02f, .12f, up))), _g[end].Origin));
         }
     }
 
@@ -191,9 +218,11 @@ internal sealed class Acting
         switch (clip)
         {
             case Clip.Walk:
+                Stroll();
                 break;
-            case Clip.WalkBag:
-                Hand(1, V(-.25f, .7f + .012f * Wave(t, 2), .05f + .03f * Wave(t, 1)), Down, In(1), .95f);
+            case Clip.WalkBag: // The bag hangs plumb from the left hand
+                Reach(0, _g[_r.Arms[0].Upper].Origin * V(1, 0, 1) + V(.075f, .75f * _size + .008f * Wave(t, 2), .02f + .05f * Wave(t, 1, .25f)), Script.Grip(V(0, -1, .1f), In(0)), .95f);
+                Stroll();
                 break;
             case Clip.WalkLoad: // Bent under a doko, hands to the strap at the brow
                 Torso(.52f + .02f * Wave(t, 2), .05f * Wave(t, 1), 0, -.3f);
@@ -203,153 +232,17 @@ internal sealed class Acting
                 Torso(.24f, .03f * Wave(t, 1), 0, -.12f);
                 for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .24f : -.24f), .98f, .5f), Fore, Down, .95f);
                 break;
-            case Clip.Stand:
-                Stand(t);
-                Torso(.03f + breath, .1f * Wave(t, 1, .2f), 0, .05f + .04f * Wave(t, 2, .3f), .35f * Wave(t, 1, .1f));
-                Hand(0, V(.12f, .98f, .2f), V(-.9f, .1f, .3f), Down, .4f);
-                Hand(1, V(-.1f, .96f, .23f), V(.9f, .1f, .2f), Down, .4f);
-                break;
-            case Clip.Point:
+            case Clip.Shuffle: // Turning on the spot, one foot and then the other
                 {
-                    Stand(t);
-                    float up = Hold(t, .1f, .25f, .7f, .85f);
-                    Torso(.04f, -.25f * up, 0, 0, -.5f * up + .2f * Wave(t, 1));
-                    Hand(1, V(-.3f - .18f * up, 1.05f + .38f * up, .25f + .25f * up), V(-.6f * up - .05f, .2f * up - .3f, 1), V(.4f, -1, 0), .15f + .3f * (1 - up));
-                    break;
-                }
-            case Clip.Weigh: // The beam rises from the right hand while the left feeds the pan
-                {
-                    Sit(.17f, .38f, .17f, .62f);
-                    float lift = Hold(t, .3f, .42f, .74f, .86f), add = Hold(t, .04f, .14f, .2f, .3f) + .7f * Hold(t, .46f, .52f, .56f, .62f);
-                    Torso(.34f - .16f * lift + breath, -.12f * lift + .1f * add, 0, .22f - .16f * lift, .16f * add - .22f * lift);
-                    Hand(1, V(-.13f, .56f + .3f * lift, .42f), V(.5f, .1f, .8f), Down, 1);
-                    Hand(0, V(.2f - .06f * add, .38f + .14f * add + .12f * lift, .5f + .1f * (1 - add)), V(-.3f, -.35f, 1), V(-.2f, add > .5f ? 1 : -1, .1f), .55f);
-                    break;
-                }
-            case Clip.Sell: // Sprinkle water, turn the best side out, hold one up to a passer-by
-                {
-                    Sit(.17f, .38f, .17f, .62f);
-                    float show = Hold(t, .55f, .64f, .8f, .9f), tidy = 1 - show;
-                    Torso(.36f - .24f * show + breath, .16f * Wave(t, 2) * tidy, 0, .3f - .42f * show, .3f * Wave(t, 1) * tidy + .25f * show);
-                    Hand(1, V(-.2f + .16f * Wave(t, 3) * tidy, .3f + .05f * Wave(t, 6) + .55f * show, .56f - .1f * show), V(.1f, -.4f + 1.1f * show, 1), V(0, show > .5f ? 1 : -1, .3f), .5f);
-                    Hand(0, V(.22f + .1f * Wave(t, 2, .3f) * tidy, .31f + .04f * Wave(t, 4), .55f), V(-.2f, -.4f, 1), Down, .45f);
-                    break;
-                }
-            case Clip.Call: // A hand to the mouth, then sweeping people in
-                {
-                    Stand(t, .8f);
-                    float shout = Hold(t, .05f, .15f, .38f, .48f), beckon = Hold(t, .5f, .58f, .9f, .98f);
-                    Torso(.02f + .05f * beckon, .2f * Wave(t, 1), 0, -.12f * shout, .45f * Wave(t, 1, .1f));
-                    Hand(1, V(-.3f, .95f, .12f).Lerp(V(-.07f, 1.5f, .19f), shout), V(.1f, .2f + .8f * shout, .8f), V(.8f, 0, 0), .35f);
-                    float stir = Wave(t, 5) * beckon;
-                    Hand(0, V(.3f, .95f, .12f).Lerp(V(.34f - .1f * stir, 1.2f + .08f * stir, .45f), beckon), V(-.2f - .5f * stir, .4f, 1), V(-.5f, -.8f, 0), .2f + .3f * Max(0, stir));
-                    break;
-                }
-            case Clip.Bag: // Scoop, tip into the bag, twist it shut, hand it over
-                {
-                    Stand(t, .6f);
-                    float scoop = Hold(t, .02f, .12f, .18f, .28f) + Hold(t, .34f, .42f, .46f, .54f), give = Hold(t, .74f, .84f, .92f, .99f);
-                    Torso(.24f * scoop + .08f + .06f * give, -.12f * scoop, 0, .32f - .3f * give, -.1f * scoop);
-                    Hand(1, V(-.12f - .08f * scoop, 1.12f - .24f * scoop, .33f + .16f * scoop + .05f * give), V(.3f, -.2f - .4f * scoop, 1), V(.7f, scoop > .5f ? .8f : -.3f, 0), .7f);
-                    Hand(0, V(.08f, 1.02f + .04f * give, .34f + .22f * give), V(-.6f, -.1f, .8f), V(-.3f, .9f, 0), .75f);
-                    break;
-                }
-            case Clip.Show: // A length of cloth shaken out between both hands
-                {
-                    Stand(t, .7f);
-                    float open = Hold(t, .06f, .2f, .62f, .76f), high = Hold(t, .2f, .3f, .55f, .66f);
-                    Torso(.06f - .05f * high, .12f * Wave(t, 1), 0, .12f - .16f * high, .3f * Wave(t, 1, .2f));
+                    Shift(V(.02f * Wave(t, 1), -.008f, 0));
                     for (int s = 0; s < 2; s++)
                     {
-                        int k = s == 0 ? 1 : -1;
-                        Hand(s, V(k * (.13f + .3f * open), 1.08f + .22f * high + .025f * Wave(t, 5) * open, .4f), V(-k * .3f, .1f, 1), V(-k * .2f, -1, 0), .9f);
+                        var foot = _r.Stand[_r.Legs[s].End].Origin;
+                        float lift = Max(0, Wave(t, 1, s * .5f));
+                        Leg(s, V(foot.X, .035f * lift, foot.Z + (s == 0 ? .03f : -.04f)), .12f, .1f, .18f * lift);
                     }
-                    break;
-                }
-            case Clip.Thread: // Needle in the right hand, drawing a long thread out and back
-                {
-                    Sit(.3f, .42f, .13f, .3f);
-                    float pull = .5f - .5f * Cos(Tau * t * 2);
-                    Torso(.24f + breath, .05f * pull, 0, .42f, .1f - .16f * pull);
-                    Hand(0, V(.09f, .74f, .3f), V(-.8f, .1f, .6f), V(0, .5f, -.8f), .8f);
-                    Hand(1, V(-.06f - .27f * pull, .75f + .1f * pull, .31f + .03f * pull), V(.7f, .2f, .6f), V(0, -.4f, -.9f), .85f);
-                    break;
-                }
-            case Clip.Fry: // Turning rounds in the pan, one wrist flick at a time
-                {
-                    Stand(t, .5f);
-                    float flick = Pow(Max(0, Wave(t, 4)), 3);
-                    Torso(.14f, .08f * Wave(t, 1), 0, .34f, .14f * Wave(t, 1));
-                    Hand(1, V(-.2f + .06f * Cos(Tau * t * 4), 1.12f + .07f * flick, .42f + .05f * Sin(Tau * t * 4)), V(.1f, -.45f + .5f * flick, 1), V(.5f, -.6f, 0), .95f);
-                    Hand(0, V(.24f, .98f, .3f), V(-.1f, -.2f, 1), Down, .7f);
-                    break;
-                }
-            case Clip.Steam: // Lift the lid off a cloud, set dumplings, put it back
-                {
-                    Stand(t, .6f);
-                    float lid = Hold(t, .08f, .2f, .68f, .8f), set = Hold(t, .24f, .3f, .6f, .66f) * (.5f + .5f * Wave(t, 6));
-                    Torso(.1f + .1f * set, .14f * lid, 0, .26f - .1f * lid, .1f);
-                    Hand(0, V(.12f + .24f * lid, 1.42f + .06f * lid - .3f * Hold(t, .22f, .3f, .6f, .68f), .4f), V(-.4f, -.2f, 1), Down, .9f);
-                    Hand(1, V(-.2f + .08f * set, 1.1f + .16f * set, .34f + .12f * set), V(.2f, -.3f, 1), Down, .7f);
-                    break;
-                }
-            case Clip.Pour: // Tea drawn long from the kettle into a glass
-                {
-                    Stand(t, .6f);
-                    float high = Hold(t, .12f, .34f, .52f, .66f);
-                    Torso(.08f, -.1f * high, 0, .3f, -.16f * high);
-                    Hand(1, V(-.17f, 1.16f + .3f * high, .34f), V(.75f, -.1f, .5f), V(0, -.2f, -1), .95f);
-                    Hand(0, V(.07f, 1.06f - .12f * high, .38f), V(-.8f, .1f, .5f), V(0, .2f, -1), .8f);
-                    break;
-                }
-            case Clip.Bargain: // Name a price, shake the head, count it on the fingers, hands open
-                {
-                    Stand(t, 1.2f);
-                    float count = Hold(t, .1f, .18f, .4f, .5f), shrug = Hold(t, .58f, .66f, .8f, .9f);
-                    Torso(.08f + .03f * Wave(t, 3), .14f * Wave(t, 2), 0, .1f * Wave(t, 5) * count, .34f * Wave(t, 5) * shrug, .13f * Wave(t, 4));
-                    Hand(1, V(-.16f - .15f * shrug, 1.05f + .2f * count + .1f * shrug + .02f * Wave(t, 8), .33f + .05f * count), V(.1f - .5f * shrug, .5f, .8f), V(.5f, shrug > .4f ? .9f : -.2f, -.3f), .35f + .3f * count);
-                    Hand(0, V(.14f + .17f * shrug, 1.02f + .12f * count + .1f * shrug, .3f + .06f * count), V(-.1f + .4f * shrug, .3f, .9f), V(-.3f, .9f, -.2f), .3f);
-                    break;
-                }
-            case Clip.Browse: // Lean in, lift something, turn it over and put it back
-                {
-                    Stand(t);
-                    float reach = Hold(t, .06f, .16f, .22f, .32f) + Hold(t, .74f, .84f, .88f, .97f), look = Hold(t, .3f, .38f, .64f, .74f);
-                    Torso(.13f + .28f * reach, -.12f * reach, 0, .32f + .1f * look, .16f * Wave(t, 1) * (1 - reach));
-                    Hand(1, V(-.16f + .07f * look, .98f - .14f * reach + .14f * look, .32f + .24f * reach), V(.3f, -.4f + .5f * look, 1), V(.4f, look > .5f ? .8f : -1, -.2f * look), .6f);
-                    Hand(0, V(.15f - .06f * look, .98f + .1f * look, .24f + .07f * look), V(-.7f, .1f, .7f), V(-.2f, .6f, -.5f), .45f);
-                    break;
-                }
-            case Clip.Pick: // Down on the heels among the baskets, choosing
-                {
-                    float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
-                    float s1 = Wave(t, 2);
-                    Shift(V(.02f * s1, .3f - hip, -.12f));
-                    Turn(_r.Pelvis, .12f, 0, 0);
-                    Leg(0, V(.13f, 0, .12f), .3f, .55f, .28f);
-                    Leg(1, V(-.13f, 0, .02f), .3f, .5f, .5f);
-                    float keep = Hold(t, .4f, .5f, .62f, .74f);
-                    Torso(.34f - .1f * keep, .12f * s1, 0, .26f, .2f * s1);
-                    Hand(1, V(-.16f + .14f * Wave(t, 3), .2f + .06f * Wave(t, 6) + .22f * keep, .52f - .12f * keep), V(.2f, -.6f, 1), Down, .55f);
-                    Hand(0, V(.2f, .36f + .03f * s1, .36f), V(-.4f, -.2f, .9f), V(-.5f, .5f, 0), .55f);
-                    break;
-                }
-            case Clip.Sip: // A glass held by its rim, blown on, sipped
-                {
-                    Stand(t);
-                    float sip = Hold(t, .2f, .32f, .42f, .54f) + .9f * Hold(t, .7f, .78f, .84f, .93f);
-                    Torso(.03f, .08f * Wave(t, 1), 0, .06f + .12f * sip, .4f * Wave(t, 1, .55f) * (1 - sip));
-                    Hand(1, V(-.13f, 1.12f, .3f).Lerp(V(-.035f, 1.49f, .2f), sip), V(.8f, .2f, .3f), V(.3f, 0, -1), .75f);
-                    Hand(0, V(.16f, 1, .16f), V(-.9f, .3f, .3f), V(0, -.2f, -1), .4f);
-                    break;
-                }
-            case Clip.Try: // Bangles over the knuckles, a wrist turned to the light
-                {
-                    Stand(t);
-                    float push = Hold(t, .1f, .2f, .3f, .42f), admire = Hold(t, .46f, .56f, .84f, .95f);
-                    Torso(.1f, .08f * admire, 0, .3f - .06f * admire, .22f * admire);
-                    Hand(0, V(.12f + .06f * admire, 1.08f + .14f * admire, .34f + .08f * admire), V(-.5f, .3f + .4f * admire, .8f), V(-.2f, -.7f + .9f * Wave(t, 2) * admire, -.5f), .12f);
-                    Hand(1, V(-.02f - .14f * (1 - push), 1.07f - .1f * admire, .3f), V(.8f, .1f, .5f), V(.2f, .4f, -.8f), .6f);
+                    Torso(.03f);
+                    for (int s = 0; s < 2; s++) { var (p, g) = Hang(s); Reach(s, p, new Basis(g), s == 0 ? .9f : .35f); }
                     break;
                 }
             case Clip.Pray: // Palms together, to the brow, a deep bow
@@ -375,41 +268,13 @@ internal sealed class Acting
                     }
                     break;
                 }
-            case Clip.Offer: // Set down a lamp, touch the stone and the brow, ring the bell
-                {
-                    float down = Hold(t, .06f, .18f, .3f, .4f), brow = Hold(t, .42f, .48f, .54f, .62f), bell = Hold(t, .66f, .74f, .88f, .96f);
-                    Stand(t, .3f);
-                    Shift(V(0, -.05f * down, -.1f * down));
-                    for (int s = 0; s < 2; s++)
-                    {
-                        var foot = _r.Stand[_r.Legs[s].End].Origin;
-                        Leg(s, V(foot.X, 0, foot.Z + (s == 0 ? .1f : -.08f)), .1f, .12f);
-                    }
-                    Torso(.06f + .62f * down, 0, 0, .12f + .16f * down - .4f * bell);
-                    Hand(1, (V(-.12f, 1.05f, .28f).Lerp(V(-.08f, .84f, .66f), down)).Lerp(V(-.02f, 1.6f, .17f), brow).Lerp(V(-.08f, 1.88f + .03f * Wave(t, 14), .34f), bell),
-                        V(.2f, .2f - .6f * down + .9f * (brow + bell), .8f), V(.4f, down > .5f ? -1 : 0, -.4f), .3f);
-                    Hand(0, V(.1f, 1.05f - .12f * down, .27f + .28f * down), V(-.6f, .4f, .7f), V(-.6f, .4f, -.3f), .2f);
-                    break;
-                }
             case Clip.Rest: // On a bench or a temple step, a glass of tea, watching the square
                 {
-                    Sit(.42f, .36f, .15f, .22f);
+                    Sit(.44f, .36f, .15f, .22f);
                     float sip = Hold(t, .3f, .4f, .5f, .6f);
                     Torso(.2f + breath - .04f * sip, .1f * Wave(t, 1), 0, -.02f + .1f * sip, .55f * Wave(t, 1, .1f) * (1 - sip));
                     Hand(1, V(-.13f, .78f, .36f).Lerp(V(-.035f, 1.02f, .3f), sip), V(.8f, .1f, .5f), V(.2f, 0, -1), .75f);
                     Hand(0, V(.16f, .62f, .4f), V(-.1f, -.2f, 1), Down, .3f);
-                    break;
-                }
-            case Clip.Photo:
-                {
-                    Stand(t, .5f);
-                    Torso(.02f, .3f * Wave(t, 1), 0, .02f, .05f * Wave(t, 1));
-                    for (int s = 0; s < 2; s++)
-                    {
-                        int k = s == 0 ? 1 : -1;
-                        var at = V(k * .075f, 1.5f + .015f * Wave(t, 2), .36f).Rotated(Up, .3f * Wave(t, 1));
-                        Hand(s, at, V(-k * .4f, .8f, .3f), V(-k * .8f, 0, -.5f), .5f, 1, .8f);
-                    }
                     break;
                 }
             case Clip.Ride: // Knees round the tank, hands on the bars

@@ -217,6 +217,73 @@ internal sealed class Craft
         Shade = keep;
     }
 
+    /// <summary>A closed form from a point for each angle and height: the seam and both poles shade smoothly.
+    /// <paramref name="at"/> takes the angle and 0 to 1 from the bottom up, and so does <paramref name="paint"/>.</summary>
+    internal void Form(int sides, int rings, Func<float, float, Vector3> at, Vector2 metres, Func<float, float, Color> paint, Stuff stuff = Stuff.Fruit, float aux = 0)
+    {
+        var points = new Vector3[(rings + 1) * sides];
+        var normals = new Vector3[points.Length];
+        int Slot(int r, int i) => r * sides + i % sides;
+        for (int r = 0; r <= rings; r++)
+            for (int i = 0; i < sides; i++) points[Slot(r, i)] = at(Tau * i / sides, (float)r / rings);
+        for (int r = 0; r < rings; r++)
+            for (int i = 0; i < sides; i++)
+            {
+                int a = Slot(r, i), b = Slot(r, i + 1), c = Slot(r + 1, i + 1), d = Slot(r + 1, i);
+                var n = (points[c] - points[a]).Cross(points[d] - points[b]);
+                normals[a] += n; normals[b] += n; normals[c] += n; normals[d] += n;
+            }
+        foreach (int r in stackalloc[] { 0, rings })
+        {
+            // Rings drawn together to a point share one normal.
+            if (points[Slot(r, 0)].DistanceSquaredTo(points[Slot(r, sides / 2)]) > 1e-9f) continue;
+            var sum = Vector3.Zero;
+            for (int i = 0; i < sides; i++) sum += normals[Slot(r, i)];
+            for (int i = 0; i < sides; i++) normals[Slot(r, i)] = sum;
+        }
+        for (int r = 0; r <= rings; r++)
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = Tau * i / sides, t = (float)r / rings;
+                int k = Vertex(points[Slot(r, i)], normals[Slot(r, i)], new((float)i / sides * metres.X, t * metres.Y), paint(i == sides ? 0 : a, t), stuff, aux);
+                if (r == 0 || i == 0) continue;
+                Face(k - sides - 2, k - sides - 1, k);
+                Face(k - sides - 2, k, k - 1);
+            }
+    }
+
+    /// <summary>A tapering limb along a line: roots, pods, bananas, stalks.</summary>
+    internal void Horn(ReadOnlySpan<Vector3> line, ReadOnlySpan<float> radii, int sides, Func<float, float, Color> paint, Stuff stuff = Stuff.Fruit, float aux = 0)
+    {
+        int n = line.Length;
+        var centre = line.ToArray();
+        var size = radii.ToArray();
+        var x = new Vector3[n];
+        var y = new Vector3[n];
+        float length = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var way = (centre[Math.Min(i + 1, n - 1)] - centre[Math.Max(0, i - 1)]).Normalized();
+            var side = i == 0 ? (Abs(way.Y) > .9f ? Vector3.Back : Vector3.Up) : y[i - 1];
+            x[i] = side.Cross(way).Normalized();
+            y[i] = way.Cross(x[i]);
+            if (i > 0) length += centre[i].DistanceTo(centre[i - 1]);
+        }
+        Form(sides, n - 1, (a, t) =>
+        {
+            int i = (int)Round(t * (n - 1));
+            return centre[i] + (x[i] * Sin(a) - y[i] * Cos(a)) * -size[i];
+        }, new(Tau * size[n / 2], length), paint, stuff, aux);
+    }
+
+    /// <summary>One piece by itself, as a mesh to be drawn many times.</summary>
+    internal static ArrayMesh Piece(int seed, Action<Craft> build)
+    {
+        var craft = new Craft(seed);
+        build(craft);
+        return Bake(craft._part, Vector3.Zero);
+    }
+
     internal void Tube(ReadOnlySpan<Vector3> line, float radius, int sides, Color tint, Stuff stuff, float aux = 0)
     {
         float run = 0;
@@ -253,6 +320,23 @@ internal sealed class Craft
     /// <summary>Every triangle so far. The lists stay as they are after Commit, so another thread may read them.</summary>
     internal List<(List<Vector3> Points, List<int> Index, List<Vector2> Kind)> Drawn() => [.. _parts.Values.Select(p => (p.Points, p.Index, p.Kind))];
 
+    private static ArrayMesh Bake(Part part, Vector3 centre)
+    {
+        var points = part.Points.ToArray();
+        for (int i = 0; i < points.Length; i++) points[i] -= centre;
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.Normal] = part.Normals.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = part.Uv.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = part.Kind.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = part.Paint.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = part.Index.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
     internal void Commit(Node3D root, ShaderMaterial material)
     {
         foreach (var ((x, z, level), part) in _parts)
@@ -262,22 +346,10 @@ internal sealed class Craft
             var centre = Vector3.Zero;
             foreach (var p in part.Points) centre += p;
             centre /= part.Points.Count;
-            var points = part.Points.ToArray();
-            for (int i = 0; i < points.Length; i++) points[i] -= centre;
-            using var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = points;
-            arrays[(int)Mesh.ArrayType.Normal] = part.Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = part.Uv.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = part.Kind.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = part.Paint.ToArray();
-            arrays[(int)Mesh.ArrayType.Index] = part.Index.ToArray();
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             root.AddChild(new MeshInstance3D
             {
                 Name = $"Asan{level}_{x}_{z}",
-                Mesh = mesh,
+                Mesh = Bake(part, centre),
                 Position = centre,
                 MaterialOverride = material,
                 VisibilityRangeEnd = Reach[level],

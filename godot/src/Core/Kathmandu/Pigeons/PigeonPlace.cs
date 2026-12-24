@@ -90,6 +90,15 @@ public sealed class PigeonPlace
             }
     }
 
+    /// <summary>Takes in a small thing by its middle, such as one orange of a heap.</summary>
+    public void Add(Vector3 at)
+    {
+        float ground = _floor(at.X, at.Z);
+        if (at.Y < ground + .01f) return;
+        if (Box(at) is >= 0 and var box && at.Y > ground + .12f) _clear[box] = 0;
+        if (Tile(at.X, at.Z) is >= 0 and var tile && at.Y < ground + 1.1f) _low[tile] = true;
+    }
+
     /// <summary>Works out rooms, perches and ways once every triangle is in. Slow: meant for another thread.</summary>
     public void Finish(IEnumerable<Vector3> sites, Func<float, float, bool> paved, Random random)
     {

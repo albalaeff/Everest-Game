@@ -8,6 +8,7 @@ internal sealed class FruitTray
     private readonly MultiMesh _fruit;
     private readonly StaticBody3D _stand;
     private readonly MeshInstance3D _pointer;
+    private const float Size = 1.25f;
     private static readonly Vector3 First = new(.056f, .811f, .098f);
 
     internal FruitTray(Node3D root, Vector3 at, Vector3 outward)
@@ -60,17 +61,20 @@ internal sealed class FruitTray
         _fruit = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
-            Mesh = new SphereMesh { Radius = .047f, Height = .09f, RadialSegments = 12, Rings = 6,
-                Material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = .77f } },
+            Mesh = Asan.Wares.Mesh(Asan.Good.Orange, 0),
             InstanceCount = 12
         };
         for (int i = 0; i < 12; i++)
         {
             int slot = (i * 5 + 10) % 12;
-            _fruit.SetInstanceTransform(i, new(Basis.Identity, new((slot % 4 - 1.5f) * .112f, .811f, (slot / 4 - 1) * .098f)));
-            _fruit.SetInstanceColor(i, new Color("e57d20").Lerp(new Color("fac242"), (i % 5) * .17f));
+            _fruit.SetInstanceTransform(i, new(Basis.FromEuler(new(i * 1.7f % 1.6f - .8f, i * 2.3f, i * 1.1f % 1.4f - .7f)).Scaled(Vector3.One * Size), new((slot % 4 - 1.5f) * .112f, .811f, (slot / 4 - 1) * .098f)));
+            _fruit.SetInstanceColor(i, Colors.White.Lerp(new Color(1, 1.12f, .9f), (i % 5) * .22f));
         }
-        stand.AddChild(new MultiMeshInstance3D { Multimesh = _fruit, VisibilityRangeEnd = 38 });
+        stand.AddChild(new MultiMeshInstance3D
+        {
+            Multimesh = _fruit, VisibilityRangeEnd = 38,
+            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .55f }
+        });
     }
 
     internal void Show(int stock) => _fruit.VisibleInstanceCount = stock;
@@ -81,7 +85,7 @@ internal sealed class FruitTray
         var p = First.Lerp(new(.57f, .933f, .102f), portion);
         p.Y += .18f * Mathf.Sin(Mathf.Pi * portion);
         p.Z += .056f * Mathf.Sin(Mathf.Pi * portion);
-        _fruit.SetInstanceTransform(0, new(Basis.Identity, p));
+        _fruit.SetInstanceTransform(0, new(Basis.Identity.Scaled(Vector3.One * Size), p));
         _pointer.Rotation = Vector3.Back * (1 - 1.65f * Mathf.SmoothStep(.95f, 1, portion));
         return _stand.ToGlobal(p);
     }

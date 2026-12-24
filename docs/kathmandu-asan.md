@@ -29,14 +29,18 @@ Metres from the centre, x east and z south ([Plan.cs](../godot/src/Kathmandu/Asa
 
 The six lanes leave to the north, east, northeast, southeast, northwest and southwest. The southwest one is the market lane to Indra Chowk, and the east one leads to Ratna Park. Each is lined with Asan's own houses as far as you see from the square: Newar brick with carved windows, lime-washed fronts and concrete infill. The wall of the *VEGETABLE MARKET*, the parcel's doorway and the passage on the market lane stay clear.
 
-Five files make the place, and `Pigeons` draws its birds. `Craft` merges every hand-modelled piece into one mesh per 14 m cell in three levels of detail. `Houses`, `Goods` and `Stalls` are the kits, and `Tole` sets everything out. The signs and price cards are one picture, painted by [paint-asan-signs.mjs](../godot/tools/paint-asan-signs.mjs).
+Six files make the place, and `Pigeons` draws its birds. `Craft` merges every hand-modelled piece into one mesh per 14 m cell in three levels of detail. `Houses`, `Goods`, `Wares` and `Stalls` are the kits, and `Tole` sets everything out. Two shops can't fill one street corner: the bay that would has its roller down, and a side wall stops where it would cross a neighbour's open shop (`Plot.Open`).
+
+`Wares` models each good once in three shapes: an orange with its pores and the star of its stalk, a tomato with its calyx, a marigold of ruffled petals, a cauliflower in its leaves. Each has three levels of detail, and `Wares.Lay` draws every heap in the square as multimeshes, about 21,600 pieces. A heap is built in layers, so pieces lie in the hollows of those below, and the ones a hand will take are pieces of their own. The signs and price cards are one picture, painted by [paint-asan-signs.mjs](../godot/tools/paint-asan-signs.mjs).
 
 ## The crowd
 
-About 400 people at the busiest hour, on 383 marked spots.
+About 200 people at the busiest hour, on 298 marked spots.
 
 - **Who.** 49 looks cut from 30 Rocketbox figures: saris, kurtas with dupattas, Dhaka topis, school uniforms, suits, porters with a doko or a sack on a brow strap, trekkers. The clothes are made from each body when the city loads (`Wardrobe`). Dyes differ from person to person, and two people with the same look are never put beside each other.
-- **What they do.** Nobody just stands. Sellers weigh, bag, call, thread beads, fry, steam and pour. Shoppers bargain, pick, try, sip, pray, offer, rest, read or unload. Each act is a clip staged for each figure so that the hands meet the counter, the cup or the scales (`Acting`).
+- **What they do.** Nobody just stands. Sellers build up their heaps, weigh or pack what was asked for, fold shawls, polish bowls, string marigolds, fry, steam and pour. Shoppers take a piece from the heap, look it over and put it in their bag, feel a cloth, sip tea, pray and leave a flower.
+- **How a hand finds its mark.** `Station` holds the contact points of every kind of counter, in metres from the feet. The stall sets its goods out by them and the gesture reaches for the same ones. A gesture is a `Script`: keys for the hands and eyes, and cues at which a piece is taken, dropped or put down (`Crowd.Hands`), so goods move only while a hand holds them. For each frame `Acting` finds the least bow, from the hips and the back, that lets both hands arrive.
+- **Faces.** They are the figures' own heads, with their normal maps, whole up to 24 m away. The weights that tie a point to its bones are stored as bytes and must add up to exactly 255: when rounding lost one or two, mouths and brows slid up to a centimetre towards the feet. The eyelids blink in the shader.
 - **Where they go.** Everyone walks to a spot and does something there, then goes on to the next or leaves by a lane. A half-metre grid (`Ways`) knows the walls, stalls and narrow places.
 - **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too.
 - **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
@@ -68,6 +72,13 @@ All of it is quieter from inside a shop or the car, and the calls thin out with 
 The crowd is drawn as one multimesh per look and level of detail, with the poses in a texture, so it costs few draw calls. The step of the whole crowd took 0.3 to 0.5 ms a frame on a cloud processor. No frame time has been measured on a graphics card yet.
 
 ## Looking at it
+
+`tools/bazaar-lab.tscn` is Asan without the rest of the city, for a close look at people, hands and goods in about a minute. Build with `-p:CheckBazaar=true`, give an output folder in `EVEREST_LAB` and the steps in `EVEREST_LAB_DO`:
+
+- `act:Choose:0:40,1.1,2.4:9:6` stages the first customer who chooses, seen from 40° off their front at 1.1 m height and 2.4 m away, in 6 pictures over 9 seconds. Any `Clip` will do.
+- `faces:0:0` lines up six looks from the first, at level of detail 0, over the figures they were cut from.
+- `walk:3:90,.9,3:4` follows the fourth woman on her way in 4 pictures, and `shot:name:x,y,z:yaw,pitch:fov` looks from anywhere.
+- `measure` prints every gesture whose hand misses its mark by more than 4 mm. `watch:60` counts what an eye would catch in a minute. Both run with `--headless` too.
 
 `City.BazaarCheck.cs` takes pictures and watches the crowd. Run it on a hosted machine, not on somebody's computer.
 
