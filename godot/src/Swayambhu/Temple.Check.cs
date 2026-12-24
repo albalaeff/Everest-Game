@@ -85,7 +85,7 @@ public partial class Temple
             case "row": Selection = (int)n[0]; _hud.QueueRedraw(); break;
             case "snap": { var found = Judge(); await Drawn(); using var image = GetViewport().GetTexture().GetImage(); Develop(image, found); GD.Print($"TEMPLE snap {string.Join(' ', found)}: {Notice}"); break; }
             case "tell": Tell(); break;
-            // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
+            // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim or way of going, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
             case "spy": Spy(a[1], n); break;
             case "crowd": Crowd(n[0]); break;
             // film:name:ahead,side,run,seconds[,offer] writes thirty pictures a second.
@@ -117,6 +117,7 @@ public partial class Temple
         _spy = null;
         if (n.Length < 4) return;
         int nth = n.Length > 4 ? (int)n[4] : 0;
+        float turned = 0;
         Func<(Vector3, float)> whom;
         float high;
         if (Enum.TryParse<Everest.Kathmandu.Asan.Clip>(what, out var clip))
@@ -128,21 +129,39 @@ public partial class Temple
         }
         else
         {
-            var aim = Enum.Parse<Core.Swayambhu.Monkeys.Aim>(what);
-            Core.Swayambhu.Monkeys.Monkey? Who() => _troop!.Monkeys.Where(m => m.Aim == aim).ElementAtOrDefault(nth);
-            for (int i = 0; i < 180 && Who() is null; i++) Pass(.5f);
+            // An aim, or else a way of going: Sliding, Hanging, Flying.
+            bool aims = Enum.TryParse<Core.Swayambhu.Monkeys.Aim>(what, out var aim);
+            var going = aims ? default : Enum.Parse<Core.Swayambhu.Monkeys.Going>(what);
+            // One that can be seen: the picture is taken from the first side with nothing between.
+            Core.Swayambhu.Monkeys.Monkey? Who() => _troop!.Monkeys.Where(m => (aims ? m.Aim == aim : m.Way.Going == going) && Clear(m)).ElementAtOrDefault(nth);
+            bool Clear(Core.Swayambhu.Monkeys.Monkey m)
+            {
+                Vector3 at = new(m.At.X, m.At.Y + .28f, m.At.Z), ahead = new(m.Body.Ahead.X, 0, m.Body.Ahead.Z);
+                float yaw = Mathf.Atan2(ahead.X, ahead.Z);
+                for (int i = 0; i < 8; i++)
+                {
+                    turned = i * Mathf.Pi / 4;
+                    var eye = at + new Vector3(-n[0], n[1] - .28f, n[2]).Rotated(Vector3.Up, yaw + turned);
+                    if (Seen(eye, at) && Seen(eye, at + ahead * .8f) && Seen(eye, at - ahead * .8f)) return true;
+                }
+                return false;
+            }
+            bool Seen(Vector3 from, Vector3 to) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, 1)).Count == 0
+                && GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(to, from, 1)).Count == 0;
+            for (int i = 0; i < 900 && Who() is null; i++) Pass(.1f);
             var monkey = Who() ?? throw new InvalidOperationException("no monkey does " + what);
             (whom, high) = (() => (new(monkey.At.X, monkey.At.Y, monkey.At.Z), Mathf.Atan2(monkey.Body.Ahead.X, monkey.Body.Ahead.Z)), .28f);
         }
         // From the side it was on when it began, following softly: a camera that turned with them would make one giddy.
         var (seen, facing) = whom();
+        facing += turned;
         _spy = () =>
         {
             var at = whom().Item1;
-            seen = seen.Lerp(at, .12f);
+            seen = seen.Lerp(at, .2f);
             var eye = seen + new Vector3(-n[0], n[1], n[2]).Rotated(Vector3.Up, facing);
             _camera.Fov = n[3];
-            return new Transform3D(Basis.Identity, eye).LookingAt(seen.Lerp(at, .4f) + Vector3.Up * high);
+            return new Transform3D(Basis.Identity, eye).LookingAt(seen.Lerp(at, .7f) + Vector3.Up * high);
         };
         _camera.GlobalTransform = _spy();
         GD.Print($"TEMPLE spies {what} at {whom().Item1}");
