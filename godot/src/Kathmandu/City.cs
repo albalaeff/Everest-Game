@@ -39,6 +39,7 @@ public partial class City : Node3D
     private Traveller _traveller = null!;
     private Valley _valley = null!;
     private StreetLife _life = null!;
+    private TrafficOverlay? _overlay;
     private Asan.Crowd _crowd = null!;
     private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
@@ -90,13 +91,14 @@ public partial class City : Node3D
         _sound = new CitySound(this);
         _bells = new StupaSound(this, _valley, _life);
         Vehicle.Impact = _sound.Impact;
-        _life.Horn = _sound.TrafficHorn;
+        _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
         Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
     }
 
@@ -318,6 +320,7 @@ public partial class City : Node3D
         if (Loading && key == Key.Backspace) CancelLoading();
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
+        if (key == Key.F9) (_overlay ??= new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
         if (key == Key.E) Interact();
         if (key == Key.C && Driving && !AtDoor)
         {
@@ -358,6 +361,7 @@ public partial class City : Node3D
         }
         if (Trip.Stowed) RideAlong();
         Kora(dt);
+        _life.DoorInUse = AtDoor;
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
@@ -445,6 +449,7 @@ public partial class City : Node3D
         {
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _occupants.Step(dt, eye);
+            _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);

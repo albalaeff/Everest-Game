@@ -34,6 +34,7 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 | Select, confirm, back | Up / Down, Enter, Esc |
 | Toggle heavy monsoon rain and cloud | F7 |
 | Advance the city clock by three hours | F8 |
+| Show what the traffic is doing: lanes, routes, junctions, drivers | F9 |
 
 ## Asan in the morning
 

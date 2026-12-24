@@ -148,6 +148,10 @@ public partial class FleetLab : Node3D
                     _driver.External(true);
                     return;
                 }
+            case "stand": // The bikes of the row have stood for so many seconds: feet come down
+                for (int i = 0; i < N(a[1]) * 60; i++)
+                    foreach (var car in _cars) car.Legs?.Step(1 / 60f, 0, true);
+                return;
             case "weather": _fleet.Weather(N(a[1]), N(a[2]), false); return;
         }
         if (a[0] == "row")

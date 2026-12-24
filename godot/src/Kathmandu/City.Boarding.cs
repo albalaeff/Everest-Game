@@ -99,7 +99,7 @@ public partial class City
                 return;
             }
             // Whoever is passing gets a moment to pass.
-            if ((_patience += dt) < 1.2f) return;
+            if (Waits(dt)) return;
             _stepsOut = false;
             Vehicle.Held = false;
             if (FindFooting(Vehicle.Position, Vehicle.Basis.X) is { } point) (_landing, _slips) = (point, true);
@@ -137,10 +137,26 @@ public partial class City
                 Begin(DoorAct.In, here, within, room, OwnEye().Origin, _yaw - heading, _pitch);
                 return;
             }
-            _patience += dt;
+            // Someone in the way, or a crate: in by whichever door there is.
+            if (!Waits(dt)) (_walksUp, _slips) = (false, true);
+            return;
         }
-        // Someone in the way, or a crate: in by whichever door there is.
-        if (_patience > 1.2f || _doorTime > 7) (_walksUp, _slips) = (false, true);
+        if (_doorTime > 7) (_walksUp, _slips) = (false, true);
+    }
+
+    /// <summary>For how long to stand by the shut door: a wall stays where it is, but people and traffic go by.</summary>
+    private bool Waits(float dt)
+    {
+        const float civil = 1.2f, patient = 5;
+        float before = _patience;
+        _patience += dt;
+        if (_patience < civil) return true;
+        if (_patience >= patient || !Free(Walls) || Free(Walls | Traffic | People)) return false;
+        if (before < civil) Say("Waiting until the way is clear");
+        return true;
+
+        bool Free(uint mask) => DoorRoom(mask) is var room && room >= DriverDoor.Narrow
+            && Spot(Boarding.Away(room), Boarding.Leaving, mask) != null && Spot(Boarding.Within, Boarding.Inwards, mask) != null;
     }
 
     private void Begin(DoorAct act, Transform3D outside, Transform3D within, float room, Vector3 eye, float yaw, float pitch)

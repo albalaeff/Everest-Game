@@ -8,7 +8,7 @@ namespace Everest.Kathmandu;
 /// Only the player's own car has real beams.</summary>
 internal sealed class NightLights
 {
-    private const int Stride = 16, Vehicles = 170;
+    private const int Stride = 16, Vehicles = 440;
     private const float Reach = 15, Side = 3.4f;
 
     private readonly Sheet _pools = new("LampPools", "lamp_pool", Vehicles, new PlaneMesh { Size = new(Side * 2, Reach), CenterOffset = new(0, 0, -Reach / 2) });

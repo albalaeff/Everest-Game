@@ -11,6 +11,11 @@
     <Compile Include="../src/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Kathmandu's real streets, for its traffic. They are plain numbers in Godot's vectors, which work without the engine. -->
+    <Compile Include="../src/Kathmandu/Streets.cs;../src/Kathmandu/Streets.Traffic.cs;../src/Kathmandu/Streets.Roadside.cs" Link="Kathmandu/%(Filename)%(Extension)" />
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The rules the engine-free parts read, as the game does: the knowledge base, the weather (#399). -->
     <ProjectReference Include="../core/Everest.Core.csproj" />
   </ItemGroup>

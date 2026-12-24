@@ -34,6 +34,8 @@ public partial class City
         var view = new Camera3D { Far = _camera.Far, Near = .05f };
         AddChild(view);
         view.MakeCurrent();
+        // EVEREST_KTM_OVERLAY=1 draws the traffic's own view over the pictures.
+        if (OS.GetEnvironment("EVEREST_KTM_OVERLAY") == "1") (_overlay = new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
         string? warm = OS.GetEnvironment("EVEREST_KTM_WARM");
         int settle = string.IsNullOrEmpty(warm) ? 90 : int.Parse(warm, CultureInfo.InvariantCulture);
         _feet.CollisionLayer = 0;
@@ -220,13 +222,20 @@ public partial class City
             Vehicle.ResetPhysicsInterpolation();
         }
         else Vehicle.Driving = false;
-        for (int i = 0; i < settle || car is null && i < settle + 600; i++)
+        bool over = kind == "Crossing";
+        if (over)
+        {
+            // Beside the nth of the big junctions until somebody sets out, and halfway over with them.
+            view.Position = _life.Passing("Police", nth, Streets.Ratna)!.GlobalPosition + Vector3.Up * 14;
+            (_feet.Position, nth, settle) = (view.Position, 0, 130);
+        }
+        for (int i = 0; i < settle || car is null && i < settle + (over ? 4000 : 600); i++)
         {
             // The player keeps up on the roofs, out of the driver's way.
-            car ??= _life.Passing(kind, nth, view.Position);
+            if (car is null && (car = _life.Passing(kind, nth, view.Position)) is not null && over) i = 0;
             if (car is not null)
             {
-                view.Position = car.Transform * new Vector3(from[0], from[1], -from[2]);
+                view.Position = car.GlobalTransform.Orthonormalized() * new Vector3(from[0], from[1], -from[2]);
                 _feet.Position = view.Position + view.Basis.Z * 6 + Vector3.Up * 14;
             }
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
@@ -238,8 +247,8 @@ public partial class City
         view.Fov = fov;
         for (int i = 0; i < 2; i++)
         {
-            view.Position = car.Transform * new Vector3(from[0], from[1], -from[2]);
-            view.LookAt(car.Position + Vector3.Up * aim);
+            view.Position = car.GlobalTransform.Orthonormalized() * new Vector3(from[0], from[1], -from[2]);
+            view.LookAt(car.GlobalPosition + Vector3.Up * aim);
             if (kind == "Seat") _camera.MakeCurrent();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }

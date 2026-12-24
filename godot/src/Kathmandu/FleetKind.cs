@@ -22,7 +22,10 @@ internal sealed class FleetKind
         ["Bus"] = (2.44f, 3.05f, 'b', 60, "e8e6dc 117472 2d6aa0 b5452c"),
         ["Freight"] = (2.44f, 2.75f, 'b', 60, "b8452c 2c5f8f c98a2a 2f6b4a"),
         ["Moto"] = (.72f, 1.10f, 'r', 30, "1c1e22 a3201f 1f3f7a 3a3d42 7d1f1d 2b2d31"),
-        ["Scooter"] = (.68f, 1.10f, 'r', 30, "c9c6bc 1f5f7a 7d1f2c 2f3338 b9bcc0 c98f2a")
+        ["Scooter"] = (.68f, 1.10f, 'r', 30, "c9c6bc 1f5f7a 7d1f2c 2f3338 b9bcc0 c98f2a"),
+        ["Roadster"] = (.58f, 1.10f, 'r', 26, "17181a"),
+        ["Trishaw"] = (1.10f, 1.82f, 'b', 32, "2b7d5a 1d4f86 e3b43a 9c2430 e9e2d0"),
+        ["Thela"] = (1.02f, .95f, 'r', 30, "2f6f86 8c3a2b 3b6b46 c8892a")
     };
 
     internal readonly string Name;
@@ -37,6 +40,10 @@ internal sealed class FleetKind
     private readonly char _plate;
 
     internal bool Bike => Hubs.Length == 2;
+    /// <summary>Goes by its rider's legs.</summary>
+    internal bool Pedalled => Places.ContainsKey("Pedals");
+    /// <summary>Whoever is aboard sits out in the open.</summary>
+    internal bool Open => Bike || Pedalled;
     internal bool Long => Length > 6;
     /// <summary>Drives on electricity, with no engine to hear.</summary>
     internal bool Silent => Name is "Volt" or "Tempo";
@@ -93,6 +100,14 @@ internal sealed class FleetKind
         var foot = Places["Steer"];
         var turn = new Basis(foot.DirectionTo(Places["SteerTop"]), steer);
         return new(turn, foot - turn * foot);
+    }
+
+    /// <summary>Cranks and pedals after a part of a turn forwards. At none of it the left one is down.</summary>
+    internal Transform3D Cranked(float turn)
+    {
+        var axle = Places["Pedals"];
+        var spin = new Basis(Vector3.Left, turn * Mathf.Tau);
+        return new(spin, axle - spin * axle);
     }
 
     /// <summary>A solid the size of the body, a hand's breadth off the road.</summary>

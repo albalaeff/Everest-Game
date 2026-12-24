@@ -21,7 +21,7 @@ internal readonly record struct Street(Vector3 A, Vector3 B, float Width)
 
 /// <summary>Compressed street plan, metres, north is -Z. Junctions are shared by navigation,
 /// street construction and the traffic circuits. Smaller alleys have no motor traffic.</summary>
-internal static class Streets
+internal static partial class Streets
 {
     internal static Vector3 P(float x, float z) => new(x, 0, z);
     internal static readonly Vector3 Car = P(648, 153), Desk = P(676, 150),
@@ -55,15 +55,6 @@ internal static class Streets
         ("Swayambhunath  /  East stair",P(-667,-154)), ("Pashupatinath  /  West",P(440,-106)),
         ("Patan  /  Krishna Mandir",P(-42,390)), ("Baneshwor",Baneshwor),
         ("Bhaktapur  /  Outskirts",Koteshwor.Lerp(Baneshwor,.12f))
-    ];
-    internal static readonly Vector3[][] Circuits =
-    [
-        [Gate,Bridge,Gaushala,Maitidevi,Dillibazar,Ratna,NewRoad,South,Maitighar,Baneshwor,Koteshwor],
-        [Gaushala,Chabahil,Naxal,Kanti,Ratna,Dillibazar,Maitidevi],
-        [Kanti,Thamel,North,P(-287,-356)], // Asan itself is too crowded for through traffic
-        [Naxal,Chabahil,Boudha,P(674,-225),P(610,-99),Gaushala,Maitidevi,Dillibazar],
-        [NewRoad,Ratna,Dillibazar,Maitighar,South],
-        [Gaushala,Maitidevi,Baneshwor,Koteshwor,Gate,Bridge]
     ];
     // The way round the houses that ring the stupa, east about.
     internal static readonly Vector3[] BoudhaRing =
