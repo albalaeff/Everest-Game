@@ -70,6 +70,7 @@ public partial class City : Node3D
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
         ReturnToArrivals();
+        if (AtTemple) FromTemple();
         var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
@@ -268,6 +269,7 @@ public partial class City : Node3D
         else if (Shop != null) Open(Page.Checkout);
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
+        else if (HillAction(false) != "") HillAction(true);
         else if (OldTownAction(true) != "") return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
@@ -369,7 +371,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && AtTrunk) Prompt = "E   Open trunk";
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
-        if (!Driving && !AtDoor && Prompt == "") Prompt = OldTownAction(false);
+        if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
         if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)

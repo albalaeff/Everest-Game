@@ -242,7 +242,7 @@ public partial class TempleHud : Node2D
 
     private void Troop(float high)
     {
-        Sheet("The troop", "A half of everything is how they are at the temple. A changed troop gathers anew.", high, Traits.Length);
+        Sheet("The troop", "50 % is their nature here. A changed troop gathers anew.", high, Traits.Length);
         var t = Game.Tuning;
         string Tenth(float v) => $"{MathF.Round(v * 100)} %";
         string YesNo(bool v) => v ? "Yes" : "No";

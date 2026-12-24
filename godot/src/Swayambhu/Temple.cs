@@ -29,7 +29,7 @@ public partial class Temple : Node3D
     private const float Tread = .38f;
 
     // The body drawn stands on _feet. What is tested against walls is _at, which goes up a step at once where the body takes a moment.
-    private readonly CharacterBody3D _feet = new() { Name = "Visitor", CollisionLayer = 32, CollisionMask = 1 };
+    private readonly CharacterBody3D _feet = new() { Name = "Visitor", CollisionLayer = 32, CollisionMask = 1 | 16 };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 34000, Fov = 71 };
     private readonly PhysicsTestMotionParameters3D _try = new() { Margin = .015f };
     private readonly PhysicsTestMotionResult3D _met = new();
@@ -41,6 +41,7 @@ public partial class Temple : Node3D
     private Everest.Kathmandu.Traveller _body = null!;
     private Trifles _trifles = null!;
     private TempleSound _sound = null!;
+    private Pilgrims _people = null!;
     private Task<(Ground, Solids)>? _dig;
     private Task<Troop>? _settle;
     private Ground? _ground;
@@ -66,9 +67,11 @@ public partial class Temple : Node3D
         RenderingServer.DirectionalShadowAtlasSetSize(g.ShadowSize, true);
         _sky = new ValleySky(this, g, _day);
         _sky.Overlook(-100);
-        _place = new Grounds(this, StreetMesh.Noise());
+        var grain = StreetMesh.Noise();
+        _place = new Grounds(this, grain);
         _valley = new Panorama(this);
         _dig = Warren.Dig(_place);
+        _people = new Pilgrims(this, _place, grain);
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Shape = Column(.27f, Tread + .02f, 1.76f) });
         _body = new Everest.Kathmandu.Traveller(this) { Underfoot = p => Under(p, Tread, .5f) ?? _at.Y };
@@ -198,7 +201,7 @@ public partial class Temple : Node3D
         _day.Advance(dt);
         // A slow picture is no reason to walk through a wall.
         for (float left = dt; left > 1e-5f; left -= 1 / 40f) Walk(wish, Math.Min(left, 1 / 40f));
-        _camera.GlobalTransform = Eye();
+        _camera.GlobalTransform = _spy?.Invoke() ?? Eye();
         Handle(wish, dt);
         Settle();
         if (_troop is { } troop)
@@ -208,6 +211,7 @@ public partial class Temple : Node3D
             for (float left = dt; left > 1e-5f; left -= 1 / 30f) troop.Step(Math.Min(left, 1 / 30f));
             Mislaid(dt);
         }
+        _people.Step(dt, _feet.Position, _troop, (float)_day.LocalHour);
         _body.Walk(_feet, _yaw, dt, _cue);
         _place.Step(dt, _day.Rain, _day.Daylight, 0);
         _valley.Step(1 - _day.Daylight);
@@ -220,9 +224,10 @@ public partial class Temple : Node3D
     // Everything that is only drawn.
     private void Draw()
     {
-        _camera.Fov = Mathf.Lerp(71, _zoom, Mathf.SmoothStep(0, 1, _aiming));
+        if (_spy is null) _camera.Fov = Mathf.Lerp(71, _zoom, Mathf.SmoothStep(0, 1, _aiming));
         _pelts?.Wet(_day.Rain);
         _pelts?.Show(_camera.GlobalPosition, _camera.GetFrustum(), 71 / _camera.Fov);
+        _people.Show(_camera);
         _trifles.Show(_troop?.Things ?? _early, Hand);
     }
 

@@ -13,7 +13,7 @@ internal enum Part { Body, Head, Hair, Cloth, Gear, Dyed }
 internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen }
 
 /// <summary>Things that show only while the wearer uses them.</summary>
-internal enum Prop { Always, Tea, Doko, Sack, Helmet }
+internal enum Prop { Always, Tea, Doko, Sack, Helmet, Beads }
 
 /// <summary>Cuts clothes and carried things for one figure, in its modelling pose, from its own body:
 /// shells over the body's triangles, skirts lofted round the legs, gear built where a pose holds it.</summary>
@@ -777,6 +777,23 @@ internal sealed class Wardrobe
         int right = _r.Arms[1].End;
         Use(0, Weave.Glass, new("a4642c"), Prop.Tea);
         Held(g, () => Lathe(new(Basis.Identity, g[right] * new Vector3(.085f, .035f, 0) + Vector3.Down * .045f), right, 16, (0, 0), (.022f, 0), (.03f, .085f), (.027f, .085f), (.025f, .066f), (0, .066f)));
+    }
+
+    /// <summary>A string of 108 beads told with the right hand: a loop over the forefinger, with a tassel.</summary>
+    internal void Beads(Transform3D[] g)
+    {
+        int right = _r.Arms[1].End;
+        var over = g[right] * new Vector3(.10f, .03f, 0);
+        Held(g, () =>
+        {
+            // Hung from a finger it makes a narrow loop. The beads are half as many and twice as large as real ones.
+            Use(0, Weave.Glass, new("5a2c1a"), Prop.Beads);
+            const int n = 46;
+            Vector3 At(float t) => over + new Vector3(.034f * Sin(t * Tau) * (1 - .35f * Cos(t * Tau)), -.115f * (1 - Cos(t * Tau)), .012f * Sin(t * Tau));
+            for (int i = 0; i < n; i++) Ball(At((float)i / n), Vector3.One * (i % 27 == 0 && i > 0 ? .0075f : .0056f), _ => right, 5, 3);
+            Use(0, Weave.Wool, new("a3202a"), Prop.Beads);
+            Rod(At(.5f) + Vector3.Down * .005f, At(.5f) + Vector3.Down * .045f, .004f, right, 5);
+        });
     }
 
     /// <summary>Three levels of detail of the finished figure as one surface each.</summary>

@@ -249,6 +249,12 @@ public partial class Temple
             }
             return "E   Buy food for the monkeys";
         }
+        // The road runs past the foot of the hill.
+        if (_at.X > 288 && _at.Y < HillPlan.Foot + 2 && -Mathf.Sin(_yaw) > .3f)
+        {
+            if (act) Leave();
+            return Afoot ? "E   Back to the streets of Kathmandu" : "E   Leave Swayambhu";
+        }
         return AtWheels(out _, out _, out _) && _wheel == 0 ? "Hold E and walk: turn the prayer wheels" : "";
     }
 

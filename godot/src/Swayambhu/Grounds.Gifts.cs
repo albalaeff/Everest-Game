@@ -11,6 +11,9 @@ internal sealed partial class Grounds
     /// <summary>What lies on each table, and the middle of its top.</summary>
     internal readonly List<(Gift Gift, Vector3 Top)> Gifts = [];
 
+    /// <summary>Where those who keep the tables sit, and which way they look.</summary>
+    internal readonly List<(Vector3 At, float Yaw)> Stools = [];
+
     private void Tables()
     {
         Table(Gift.Flowers, 280.6f, HillPlan.Foot, 42.7f, 0, new("9c3b2b"));
@@ -43,7 +46,7 @@ internal sealed partial class Grounds
                 for (int k = 0; k < 12 && free; k++) free = !Geometry2D.IsPointInPolygon(p + Vector2.FromAngle(k * Tau / 12) * 1.1f, other);
             }
             if (!free) continue;
-            Take(p.X, p.Y, 1.0f, .6f, yaw);
+            Take(p.X, p.Y, 2.2f, 1.0f, yaw);
             Table(gift, p.X, 0, p.Y, yaw, cloth);
             return;
         }
@@ -72,6 +75,14 @@ internal sealed partial class Grounds
                 }
             }, solid: false, tint: cloth);
         });
+        // Whoever keeps the table sits beside it on a stool.
+        _f.In(place * new Transform3D(Basis.Identity, new(.86f, 0, -.04f)), () =>
+        {
+            _f.Box(Stuff.Wood, new(0, .418f, 0), new(.36f, .036f, .30f));
+            foreach (int a in new[] { -1, 1 })
+                foreach (int b in new[] { -1, 1 }) _f.Box(Stuff.Wood, new(a * .14f, .20f, b * .11f), new(.035f, .40f, .035f), "yY");
+        });
+        Stools.Add((place * new Vector3(.86f, 0, -.04f), yaw - .22f));
         Gifts.Add((gift, place * new Vector3(0, high + .008f, 0)));
     }
 }

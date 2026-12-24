@@ -149,16 +149,22 @@ public partial class Temple
         }
     }
 
+    /// <summary>Whether the visitor came on foot from the city and goes back there.</summary>
+    private static bool Afoot => Kathmandu.City.AtTemple;
+
+    // Back to the street if the visitor came from it, else to the menu.
     private void Leave()
     {
         _leaving = true;
-        Screens.FromCity = true;
+        bool menu = !Afoot;
+        if (menu) (Screens.FromCity, Screens.BackTo) = (true, "swayambhu");
         var tree = GetTree();
         tree.Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        if (tree.ChangeSceneToFile("res://scenes/main.tscn") == Error.Ok) return;
-        (_leaving, Screens.FromCity) = (false, false);
+        if (tree.ChangeSceneToFile(menu ? "res://scenes/main.tscn" : "res://scenes/kathmandu.tscn") == Error.Ok) return;
+        _leaving = false;
+        if (menu) (Screens.FromCity, Screens.BackTo) = (false, "climb");
         Open(Page.Play);
-        Say("Could not go back to the menu.");
+        Say("The way back is closed just now.");
     }
 }

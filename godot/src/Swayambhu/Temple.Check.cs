@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -69,6 +70,7 @@ public partial class Temple
                     Tick(new() { Ahead = 1, Run = n.Length > 2 }, 1 / 30f);
                 }
                 Tell();
+                if (HillPlan.Beside(new(_at.X, _at.Z)).Along < n[0] - .5f) throw new InvalidOperationException("the climb ended at " + _at);
                 break;
             case "wait": Pass(n[0]); break;
             case "offer": Pass(n[0], new() { Offer = true }); break;
@@ -82,12 +84,91 @@ public partial class Temple
             case "row": Selection = (int)n[0]; _hud.QueueRedraw(); break;
             case "snap": { var found = Judge(); await Drawn(); using var image = GetViewport().GetTexture().GetImage(); Develop(image, found); GD.Print($"TEMPLE snap {string.Join(' ', found)}: {Notice}"); break; }
             case "tell": Tell(); break;
+            // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
+            case "spy": Spy(a[1], n); break;
+            case "crowd": Crowd(n[0]); break;
             case "shot":
                 await Drawn();
                 using (var image = GetViewport().GetTexture().GetImage()) image.SaveJpg(Path.Combine(folder, a[1] + ".jpg"), .92f);
                 GD.Print($"TEMPLE {a[1]} {Time.GetTicksMsec()} ms draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
                 break;
         }
+    }
+
+    private Func<Transform3D>? _spy;
+
+    private void Spy(string what, float[] n)
+    {
+        _spy = null;
+        if (n.Length < 4) return;
+        int nth = n.Length > 4 ? (int)n[4] : 0;
+        Func<(Vector3, float)> whom;
+        float high;
+        if (Enum.TryParse<Everest.Kathmandu.Asan.Clip>(what, out var clip))
+        {
+            Pilgrims.Soul? Who() => _people.Souls.Where(s => !s.Away && s.Clip == clip && s.Blend >= 1).ElementAtOrDefault(nth);
+            for (int i = 0; i < 180 && Who() is null; i++) Pass(.5f);
+            var soul = Who() ?? throw new InvalidOperationException("nobody does " + what);
+            (whom, high) = (() => (soul.At, soul.Yaw), clip == Everest.Kathmandu.Asan.Clip.Rest ? .75f : .95f);
+        }
+        else
+        {
+            var aim = Enum.Parse<Core.Swayambhu.Monkeys.Aim>(what);
+            Core.Swayambhu.Monkeys.Monkey? Who() => _troop!.Monkeys.Where(m => m.Aim == aim).ElementAtOrDefault(nth);
+            for (int i = 0; i < 180 && Who() is null; i++) Pass(.5f);
+            var monkey = Who() ?? throw new InvalidOperationException("no monkey does " + what);
+            (whom, high) = (() => (new(monkey.At.X, monkey.At.Y, monkey.At.Z), Mathf.Atan2(monkey.Body.Ahead.X, monkey.Body.Ahead.Z)), .28f);
+        }
+        _spy = () =>
+        {
+            var (at, yaw) = whom();
+            var eye = at + new Vector3(-n[0], n[1], n[2]).Rotated(Vector3.Up, yaw);
+            _camera.Fov = n[3];
+            return new Transform3D(Basis.Identity, eye).LookingAt(at + Vector3.Up * high);
+        };
+        _camera.GlobalTransform = _spy();
+        GD.Print($"TEMPLE spies {what} at {whom().Item1}");
+    }
+
+    // Lets the pilgrims live for a while and says how smoothly they went.
+    private void Crowd(float seconds)
+    {
+        var souls = _people.Souls;
+        var was = souls.ToDictionary(s => s, s => (s.At, s.Yaw, s.Away));
+        float jump = 0, turn = 0, close = 9, still = 0;
+        string who = "", pair = "", spin = "", stop = "";
+        var seen = new Dictionary<string, int>();
+        double cost = 0;
+        int tight = 0;
+        _people.Hurried = true;
+        for (float t = 0; t < seconds; t += 1 / 60f)
+        {
+            ulong before = Time.GetTicksUsec();
+            _people.Step(1 / 60f, _feet.Position, _troop, (float)_day.LocalHour);
+            cost += Time.GetTicksUsec() - before;
+            foreach (var s in souls)
+            {
+                if (s.Away) { was[s] = (s.At, s.Yaw, true); continue; }
+                var (at, yaw, away) = was[s];
+                if (!away && at.DistanceTo(s.At) is var d && d > jump) (jump, who) = (d, $"{s.Clip} after {s.Was} at {s.At} along {s.Along:F1} at {t:F1} s");
+                if (!away && Mathf.Abs(Mathf.AngleDifference(yaw, s.Yaw)) is var r && r > turn) (turn, spin) = (r, $"{s.Clip} at {s.At}");
+                was[s] = (s.At, s.Yaw, false);
+                if (s.Stuck > still) (still, stop) = (s.Stuck, $"{s.Clip} at {s.At} at {t:F1} s");
+                seen[s.Clip.ToString()] = seen.GetValueOrDefault(s.Clip.ToString()) + 1;
+                foreach (var o in souls)
+                {
+                    if (o == s || o.Away) continue;
+                    float near = o.At.DistanceTo(s.At);
+                    if (near < .3f) tight++;
+                    if (near < close) (close, pair) = (near, $"{s.Clip} and {o.Clip} at {s.At} at {t:F1} s");
+                }
+            }
+        }
+        _people.Hurried = false;
+        foreach (var s in souls.Where(s => !s.Away && s.Stuck > 5)) GD.Print($"TEMPLE held up {s.Stuck:F0} s: {s.Clip} at {s.At} going {s.Going} on the stair {s.OnStair} along {s.Along:F2} off {s.Off:F2} yaw {Mathf.RadToDeg(s.Yaw):F0}");
+        GD.Print($"TEMPLE crowd: {souls.Count(s => !s.Away)} of {souls.Count} about, {cost / (seconds * 60) / 1000:F3} ms a step; longest step {jump * 1000:F0} mm by {who}; fastest turn {Mathf.RadToDeg(turn) * 60:F0} degrees a second by {spin}; nearest two {close:F2} m, {pair}, {tight / 120f:F1} s closer than 0.3 m; longest halt {still:F1} s by {stop}");
+        if (jump > .035f || Mathf.RadToDeg(turn) * 60 > 200 || tight > 120 || still > 20) throw new InvalidOperationException("the pilgrims jump, spin, walk through each other or stand in each other's way");
+        GD.Print("TEMPLE crowd: " + string.Join(", ", seen.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value / (seconds * 60):F1}")));
     }
 
     private void Tell() => GD.Print(FormattableString.Invariant($"TEMPLE at {_at} feet {_feet.Position.Y:F2} along {HillPlan.Beside(new(_at.X, _at.Z)).Along:F1} yaw {Mathf.RadToDeg(_yaw):F0} '{Prompt}' toast '{Notice}'"));

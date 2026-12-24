@@ -193,9 +193,17 @@ public sealed partial class Screens : CanvasLayer
 
     internal static bool FromCity { get; set; }
 
+    /// <summary>The menu's line to stand on when coming back from the city or from the temple.</summary>
+    internal static string BackTo { get; set; } = "climb";
+
     private static bool _openedCity;
 
-    public async void Kathmandu()
+    public void Kathmandu() => Visit("res://scenes/kathmandu.tscn", "KATHMANDU    /    NEPAL");
+
+    /// <summary>To the Monkey Temple (#701).</summary>
+    public void Swayambhu() => Visit("res://scenes/swayambhu.tscn", "SWAYAMBHU    /    KATHMANDU VALLEY");
+
+    private async void Visit(string scene, string name)
     {
         if (_busy) return;
         _busy = true;
@@ -203,7 +211,7 @@ public sealed partial class Screens : CanvasLayer
         await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
         var loading = new Label
         {
-            Text = "KATHMANDU    /    NEPAL",
+            Text = name,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -213,7 +221,7 @@ public sealed partial class Screens : CanvasLayer
         Callable.From(() =>
         {
             var tree = GetTree();
-            if (tree.ChangeSceneToFile("res://scenes/kathmandu.tscn") == Error.Ok)
+            if (tree.ChangeSceneToFile(scene) == Error.Ok)
                 tree.Paused = false;
             else
             {
@@ -445,14 +453,15 @@ public sealed partial class Screens : CanvasLayer
         bool returned = FromCity;
         if (FromCity)
         {
-            _stack[^1].Choose("climb");
-            FromCity = false;
+            _stack[^1].Choose(BackTo);
+            (FromCity, BackTo) = (false, "climb");
         }
         await ToSignal(_curtain.Open(seconds), Tween.SignalName.Finished);
         _busy = false;
-        if (!_openedCity && !returned && Options.Parse(OS.GetCmdlineUserArgs()).Kathmandu)
+        if (!_openedCity && !returned && Options.Parse(OS.GetCmdlineUserArgs()) is var asked && (asked.Kathmandu || asked.Swayambhu))
         {
-            Kathmandu();
+            if (asked.Swayambhu) Swayambhu();
+            else Kathmandu();
             return;
         }
         if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_MENU") == "1"

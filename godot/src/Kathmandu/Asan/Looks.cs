@@ -77,11 +77,14 @@ internal static class Looks
         ("f008", 'j', Role.Rider, "8c2f4a 2f4a5c c9b79a"), ("f014", 'j', Role.Rider, "3b3f4a a85a4a 5f8a86"), ("f016", 'j', Role.Rider, "c8a24a 6a3a58 d9d2c4")
     ];
 
-    internal static Look[] Make(IReadOnlyList<PackedScene> cast, Node host, Texture2D grain)
+    /// <summary>Everybody whose figure is among the cast, with the gestures of the bazaar. The temple on the hill asks for some
+    /// of the cuts only, each named by its rig and letter, and for gestures of its own.</summary>
+    internal static Look[] Make(IReadOnlyList<PackedScene> cast, Node host, Texture2D grain, IReadOnlySet<string>? cuts = null, Clip[]? clips = null)
     {
         ulong start = Time.GetTicksMsec();
+        var chosen = Table.Where(t => cuts?.Contains(t.Rig + t.Cut) != false).ToArray();
         // Find each rig's file by the texture names it was made with.
-        var wanted = Table.Select(t => t.Rig).ToHashSet();
+        var wanted = chosen.Select(t => t.Rig).ToHashSet();
         var rigs = new Dictionary<string, Rig>();
         foreach (var scene in cast)
         {
@@ -101,12 +104,12 @@ internal static class Looks
             build[i] = builds.Count;
             builds.Add(list[i]);
         }
-        var clips = Enum.GetValues<Clip>();
+        clips ??= [.. Enum.GetValues<Clip>().Where(c => !Acting.OnTheHill(c))];
         var staging = new Staged[builds.Count * clips.Length];
         Parallel.For(0, staging.Length, i => staging[i] = new Acting(builds[i / clips.Length]).Stage(clips[i % clips.Length]));
         var moves = builds.Select((_, i) => Rehearse(builds[i], clips, staging.AsSpan(i * clips.Length, clips.Length))).ToArray();
         ulong staged = Time.GetTicksMsec();
-        var table = Table.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
+        var table = chosen.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
         var looks = new Look[table.Length];
         var meshes = new ImporterMesh[table.Length];
         Parallel.For(0, table.Length, i =>
@@ -118,7 +121,7 @@ internal static class Looks
                 Rig = rigs[id], Role = role, Cut = cut, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
                 Load = cut == 'p' ? Prop.Doko : cut == 'q' ? Prop.Sack : Prop.Always
             };
-            meshes[i] = Tailor(looks[i], cut, i);
+            meshes[i] = Tailor(looks[i], cut, i, clips.Contains(Clip.WalkBeads));
         });
         ulong sewn = Time.GetTicksMsec();
         var shader = GD.Load<Shader>("res://shaders/crowd.gdshader");
@@ -218,7 +221,7 @@ internal static class Looks
         return mesh;
     }
 
-    private static ImporterMesh Tailor(Look look, char cut, int seed)
+    private static ImporterMesh Tailor(Look look, char cut, int seed, bool beads)
     {
         var rig = look.Rig;
         var w = new Wardrobe(rig);
@@ -333,6 +336,7 @@ internal static class Looks
         if ((look.Role & Role.Rider) != 0) w.Helmet(seed % 3 == 0 ? 2 : 0, seed % 3 == 0 ? Colors.White : new[] { new Color("151618"), new("d9dad8"), new("6f1a1c"), new("23364f") }[seed % 4]);
         if ((look.Role & Role.Elder) != 0) w.Blush(cut == 'e' ? .55f : .8f);
         if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
+        if (beads) w.Beads(new Acting(rig).Stage(Clip.WalkBeads).Frames[0]);
         return w.Mesh();
     }
 }
