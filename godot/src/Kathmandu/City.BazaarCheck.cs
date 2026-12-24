@@ -10,7 +10,8 @@ namespace Everest.Kathmandu;
 public partial class City
 {
     // Set EVEREST_KTM_BAZAAR to an output folder and EVEREST_KTM_SHOTS to "name:x,y,z:yaw,pitch[:fov]"
-    // entries, metres from Asan's centre (y above the ground, degrees). Debug builds only.
+    // entries, metres from Asan's centre (y above the ground, degrees). "name:@Climb:side,up,ahead:fov[:since]"
+    // waits for a pigeon that has been climbing for so many seconds and looks at it from there. Debug builds only.
     private async void ShootBazaar()
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
@@ -55,6 +56,7 @@ public partial class City
                 _feet.Position = Streets.Ason + Streets.P(1, 1.5f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (t > 20) _crowd.Watch(1 / 60f);
+                if ((int)(t / 10) != (int)((t - 1 / 60f) / 10)) GD.Print($"BAZAAR pigeons {t:F0} s: " + _valley.Asan.Birding());
             }
             GD.Print("BAZAAR watch: " + _crowd.Report());
             GD.Print("BAZAAR map" + _crowd.Map(24) + "\nEND");
@@ -63,6 +65,14 @@ public partial class City
         foreach (var shot in OS.GetEnvironment("EVEREST_KTM_SHOTS").Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var part = shot.Split(':');
+            if (part[1][0] == '@')
+            {
+                await ShootPigeon(view, part[1][1..], [.. part[2].Split(',').Select(Number)], Number(part[3]), part.Length > 4 ? Number(part[4]) : .3f);
+                using var bird = GetViewport().GetTexture().GetImage();
+                bird.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+                GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
+                continue;
+            }
             var at = part[1].Split(',').Select(Number).ToArray();
             var turn = part[2].Split(',').Select(Number).ToArray();
             var p = Streets.Ason + Streets.P(at[0], at[2]);
@@ -90,5 +100,24 @@ public partial class City
                     _valley.Grade.Height(Streets.Ason + Streets.P(x * 8, z)).ToString("F2", CultureInfo.InvariantCulture))));
         GD.Print("BAZAAR done");
         GetTree().Quit();
+    }
+
+    private async System.Threading.Tasks.Task ShootPigeon(Camera3D view, string doing, float[] from, float fov, float since)
+    {
+        GetViewport().Disable3D = true;
+        view.Position = Streets.Ason + Vector3.Up * (_valley.Grade.Height(Streets.Ason) + 1.6f);
+        (Vector3 At, float Yaw)? found = null;
+        for (int i = 0; i < 60 * 90 && (i < 60 * 6 || found is null); i++)
+        {
+            _feet.Position = Streets.Ason + Streets.P(1, 4.4f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            found = _valley.Asan.Find(doing, since);
+        }
+        GetViewport().Disable3D = false;
+        if (found is not { } bird) return;
+        view.Fov = fov;
+        view.Position = bird.At + new Basis(Vector3.Up, bird.Yaw) * new Vector3(from[0], from[1], from[2]);
+        view.LookAt(bird.At);
+        for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
     }
 }

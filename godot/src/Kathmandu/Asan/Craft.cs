@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using static System.MathF;
 
@@ -248,6 +249,9 @@ internal sealed class Craft
         }
         Tube(line, radius, sides, tint, Stuff.Paint);
     }
+
+    /// <summary>Every triangle so far. The lists stay as they are after Commit, so another thread may read them.</summary>
+    internal List<(List<Vector3> Points, List<int> Index, List<Vector2> Kind)> Drawn() => [.. _parts.Values.Select(p => (p.Points, p.Index, p.Kind))];
 
     internal void Commit(Node3D root, ShaderMaterial material)
     {

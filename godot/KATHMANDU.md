@@ -37,7 +37,7 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 
 ## Asan in the morning
 
-Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Walk up to the pigeons and they take off. After a shower the paving stays wet, and at dusk the lamps come on.
+Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Walk up to the pigeons and they step aside, then flutter off. Run at them and the whole flock goes up over the roofs. After a shower the paving stays wet, and at dusk the lamps come on.
 
 ## Looking down
 
