@@ -23,9 +23,38 @@ internal static class BoudhaPlan
     /// <summary>The way in through the wall, on the north side: half its width.</summary>
     internal const float Gate = 1.7f;
 
+    /// <summary>A side of the wall has this many niches; each holds four or five wheels between its sill and lintel.</summary>
+    internal const int Bays = 9;
+    internal const float Sill = .86f, Lintel = 1.55f, Niche = .78f, Hung = .2f, WheelRadius = .135f;
+    internal static readonly float Side = 2 * Wall * MathF.Tan(MathF.PI / Sides), Bay = Side / Bays;
+    /// <summary>The side the way in goes through. Sides count from the south towards the east.</summary>
+    internal const int North = Sides / 2;
+
+    /// <summary>Where the wheels of a side hang along it, from its middle. The north side has three niches at each end.</summary>
+    internal static float[] Wheels(int side)
+    {
+        var x = new System.Collections.Generic.List<float>();
+        for (int i = 0; i < Bays; i++)
+        {
+            if (side == North && i is > 2 and < 6) continue;
+            int n = 5 - i % 2;
+            for (int j = 0; j < n; j++) x.Add((i - (Bays - 1) / 2f) * Bay + ((j + .5f) / n - .5f) * (2 * Niche - .04f));
+        }
+        return [.. x];
+    }
+
     /// <summary>The three plinths: how far a side stands out, half its width, the corner between, and the top.</summary>
     internal readonly record struct Plinth(float Out, float Half, float Corner, float Top);
     internal static readonly Plinth[] Plinths = [new(40.3f, 20.5f, 32.9f, 2.1f), new(31.1f, 15.5f, 25.8f, 3.95f), new(24.6f, 11.3f, 20.7f, 5.8f)];
+
+    /// <summary>The stairs in the middle of each side of the plinths: between the cheeks, and a tread's depth.</summary>
+    internal static readonly (float Wide, float Tread)[] Stairs = [(3, .31f), (2.6f, .3f), (2.2f, .3f)];
+    /// <summary>Two monasteries take the place of two houses each: the middle of each, counted in houses from the south.</summary>
+    internal static readonly float[] Gompas = [24.5f, 5.5f];
+
+    /// <summary>The racks of butter lamps: their bearings from the south towards the east, and how far out they stand.</summary>
+    internal static readonly float[] Racks = [.13f, -.13f, MathF.PI + .13f, MathF.PI - .13f];
+    internal const float RackOut = 56.6f;
 
     /// <summary>The foot of the dome, the harmika's square and where it stands, the first of the thirteen steps, the parasol, the very top.</summary>
     internal const float DomeFoot = 8.3f, DomeRadius = 17.2f, DomeHigh = 10.6f, Harmika = 8, HarmikaFoot = 18.4f, Spire = 23.1f, Parasol = 32.6f, Finial = 37.4f;

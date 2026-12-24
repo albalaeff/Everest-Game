@@ -15,6 +15,8 @@ internal sealed partial class Valley
     private static bool Boudha(Vector3 p, float radius, float margin) =>
         p.DistanceSquaredTo(Stupa) < radius * radius || BoudhaPlan.OnLane(p.X - Stupa.X, p.Z - Stupa.Z, margin);
 
+    internal Shrine.Precinct Boudhanath { get; private set; } = null!;
+
     // How many numbers each street that moved took from the city's stream where it lay before. The first link of
     // the loop stands for the whole of it.
     private static int? Redrawn(Street road)
@@ -33,7 +35,8 @@ internal sealed partial class Valley
         int ring = ++_block;
         for (int i = 0; i < BoudhaPlan.Houses; ++i)
         {
-            if (i % (BoudhaPlan.Houses / 4) == 0) continue;
+            // Four lanes, and two monasteries as wide as two houses each.
+            if (i % (BoudhaPlan.Houses / 4) == 0 || BoudhaPlan.Gompas.Any(g => Mathf.Abs(g - i) < 1)) continue;
             float a = i * turn;
             var outwards = Vector3.Back.Rotated(Vector3.Up, a);
             var p = Stupa + outwards * (BoudhaPlan.Fronts + BoudhaPlan.Deep / 2);

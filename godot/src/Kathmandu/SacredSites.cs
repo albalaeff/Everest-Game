@@ -1,3 +1,4 @@
+using Everest.Core.Kathmandu;
 using Godot;
 using System;
 using static Everest.Kathmandu.StreetMesh;
@@ -35,9 +36,8 @@ internal sealed partial class Valley
                 road.Distance(Krishna) < gap + 12 || road.Distance(Pashupati) < gap + 11 ||
                 road.Distance(EastBank) < gap + 11) return false;
         }
-        // Check the walk against the corners of the gallery's outer cap and
-        // the attachment posts, including a metre of clearance.
-        return Math.Max(FlagRadius + .06f, GalleryRadius / Mathf.Cos(Mathf.Pi / 16) + .36f) + 1 < 24;
+        // The path round Boudhanath is clear of the corners of its wheel wall and of the houses' fronts, by a metre at least.
+        return BoudhaPlan.Wall / Mathf.Cos(Mathf.Pi / BoudhaPlan.Sides) + 1.4f < BoudhaPlan.KoraIn + .5f && BoudhaPlan.KoraOut + 1 < BoudhaPlan.Fronts;
     }
 
     private void SacredSites(ShaderMaterial material)
@@ -45,7 +45,7 @@ internal sealed partial class Valley
         // Keep the 16 x 60 random draws of the original strings. Monuments
         // otherwise never advance the generator shared by the rest of the city.
         for (int i = 0; i < 16 * 60; i++) _random.NextSingle();
-        BoudhaPrecinct(material);
+        Boudhanath = new Shrine.Precinct(_root, Stupa + Y(_m.Offset), _m.Grain);
         _m.Level(0);
 
         // These centres are also planting exclusions for the small streamed
@@ -73,27 +73,13 @@ internal sealed partial class Valley
         _m.Level(0);
     }
 
-    private const float GalleryRadius = 20.48f;
-    // Each flag post seats in the coping at the middle of a flat panel.
-    private const float FlagRadius = GalleryRadius + .20f;
-
-    private void BoudhaPrecinct(ShaderMaterial material)
-    {
-        DurbarShrine.Stupa(_root, Stupa + Y(_m.Offset), material, false);
-        _m.Drum(Stupa + Y(.65f), 41.64f, 1.3f, new("c5ada0"), 0);
-        _m.Wall(Stupa + Y(4), new(28, 8, 28));
-        WheelGallery(Stupa, GalleryRadius, false);
-        PrayerFlags(Stupa, 16, FlagRadius, 2.79f, 27.03f, 1.68f, 1.35f);
-    }
-
-    // One segment per side of the outer drum. The horizontal caps close at
+    // One segment per side of the hill's drum. The horizontal caps close at
     // the corners. The dark recess exposes brass rollers at pedestrian scale.
-    private void WheelGallery(Vector3 p, float radius, bool hill)
+    private void WheelGallery(Vector3 p, float radius)
     {
-        int count = hill ? 24 : 16;
-        int bays = hill ? 2 : 5;
+        const int count = 24, bays = 2, rollers = 2;
         float width = 2 * radius * Mathf.Tan(Mathf.Pi / count);
-        Color coping = hill ? Wood : White, metal = new("ae7d40");
+        var metal = new Color("ae7d40");
         for (int i = 0; i < count; i++)
         {
             float a = (i + .5f) * Mathf.Tau / count;
@@ -101,13 +87,12 @@ internal sealed partial class Valley
             _m.Wall(At(0, 1.16f, -.96f), new(width, 2.4f, 2.51f), a);
             _m.Box(At(0, .87f, -.19f), new(width, 1.8f, .34f), new("412c26"), a, range: 0);
             _m.Box(At(0, .31f, -.07f), new(width, .64f, .52f), White, a, Finish.Stucco, 0);
-            _m.Box(At(0, 1.66f, -.05f), new(width, .36f, .54f), coping, a, range: 0);
-            _m.Box(At(0, 1.88f, -.05f), new(width + .05f, .1f, .72f), hill ? Red : new("bcaaa0"), a, range: 0);
+            _m.Box(At(0, 1.66f, -.05f), new(width, .36f, .54f), Wood, a, range: 0);
+            _m.Box(At(0, 1.88f, -.05f), new(width + .05f, .1f, .72f), Red, a, range: 0);
             for (int j = 0; j < bays; j++)
             {
                 float span = width / bays, x = (j + .5f) * span - width / 2;
-                _m.Box(At(x - span / 2, 1.08f, .07f), new(.19f, .93f, .25f), coping, a, range: 1);
-                int rollers = hill ? 2 : 4;
+                _m.Box(At(x - span / 2, 1.08f, .07f), new(.19f, .93f, .25f), Wood, a, range: 1);
                 for (int k = 0; k < rollers; k++)
                 {
                     float centre = x + ((k + .5f) / rollers - .5f) * (span - .25f);
