@@ -29,6 +29,8 @@ internal sealed partial class Grounds
     /// <summary>Rails, walls' tops and flag lines, for the monkeys.</summary>
     internal readonly List<Line> Lines = [];
     internal readonly List<WheelRow> Wheels = [];
+    /// <summary>Everything one can stand on or bump into.</summary>
+    internal List<System.Numerics.Vector3> Hard => _f.Hard;
     /// <summary>Outlines of what stands on the platform: nothing else is put there, and the paving is darker beside them.</summary>
     private readonly List<Vector2[]> _taken = [];
 

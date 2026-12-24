@@ -42,6 +42,8 @@ internal sealed class Forge(Node3D root, Func<Stuff, Material> finish)
     /// <summary>The next shapes' colour, times the material's own. Alpha is how open to the sky they are.</summary>
     internal Color Tint { get; set; } = Colors.White;
     internal int Triangles { get; private set; }
+    /// <summary>All that is solid, three corners a triangle, once it is finished.</summary>
+    internal readonly List<System.Numerics.Vector3> Hard = [];
 
     /// <summary>Does something in a place of its own, and comes back.</summary>
     internal void In(Transform3D place, Action build)
@@ -97,6 +99,7 @@ internal sealed class Forge(Node3D root, Func<Stuff, Material> finish)
         pile.Tints.AddRange([ta * Tint, tb * Tint, tc * Tint]);
         pile.Index.AddRange([n, n + 1, n + 2]);
         Triangles++;
+        if (!(a + b + c).IsFinite()) throw new Exception("NaN");
         if (Solid) Hull(a, b, c, true);
     }
 
@@ -364,6 +367,7 @@ internal sealed class Forge(Node3D root, Func<Stuff, Material> finish)
             var body = new StaticBody3D { Name = $"Solid{x}_{z}", CollisionLayer = 1, CollisionMask = 0 };
             body.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true } });
             root.AddChild(body);
+            foreach (var v in faces) Hard.Add(new(v.X, v.Y, v.Z));
         }
         _piles.Clear();
         _solid.Clear();

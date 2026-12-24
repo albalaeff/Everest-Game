@@ -37,7 +37,7 @@ internal sealed partial class Grounds
         for (int i = 1; i <= 26; i++)
         {
             float t = i / 26f * PI / 2;
-            line.Add(new(Max(.5f, 11.26f * Pow(Cos(t), .86f)), 2.1f + (HillPlan.DomeTop - 2.1f) * Pow(Sin(t), 1.12f)));
+            line.Add(new(Max(.5f, 11.26f * Pow(Max(0, Cos(t)), .86f)), 2.1f + (HillPlan.DomeTop - 2.1f) * Pow(Sin(t), 1.12f)));
         }
         _f.Turn(Stuff.Dome, c, line.ToArray(), 112, open: (_, y) => Mathf.SmoothStep(.6f, 3.4f, y) * .5f + .5f);
         _f.In(Forge.At(c.X, 0, c.Z), Cube);
