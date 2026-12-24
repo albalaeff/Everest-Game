@@ -120,4 +120,17 @@ internal sealed partial class Valley
             _built.Add(house);
         }
     }
+
+    // EVEREST_KTM_SEAMS: how many metres either side of every road to search for faces that fight for the same pixels, or "all".
+    // EVEREST_KTM_GAP: how far apart two faces still count as one, in metres. The game stops after the search.
+    private void CheckSeams()
+    {
+        static float? Number(string name) => float.TryParse(OS.GetEnvironment(name), System.Globalization.CultureInfo.InvariantCulture, out float n) ? n : null;
+        float? reach = Number("EVEREST_KTM_SEAMS");
+        var near = Roads.SelectMany(r => Enumerable.Range(0, (int)(r.Length / 6) + 1).Select(i => r.A.Lerp(r.B, i * 6 / r.Length)));
+        var seams = new Seams(reach is null ? null : near, reach ?? 0, Grade.Height);
+        _parts.Trace(seams);
+        _m.Trace(seams);
+        _root.GetTree().Quit(Math.Min(seams.Report(Number("EVEREST_KTM_GAP") ?? .003f), 100));
+    }
 }

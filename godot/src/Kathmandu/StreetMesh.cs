@@ -22,7 +22,7 @@ internal sealed class StreetMesh
     private readonly Mesh _box = new BoxMesh();
     private readonly Mesh _drum = new CylinderMesh { RadialSegments = 16, Rings = 1, Height = 1 };
     private readonly Mesh _sphere = new SphereMesh { RadialSegments = 16, Rings = 8 };
-    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color, float Sill, int Print)>> _blocks = [];
+    private readonly Dictionary<(int, int, Mesh, int), List<(Transform3D, Color, float Sill, int Print, string? Maker)>> _blocks = [];
     private readonly Dictionary<(int, int), StaticBody3D> _walls = [];
     private readonly int _range;
     internal float Offset { get; private set; }
@@ -62,7 +62,7 @@ internal sealed class StreetMesh
         if (!_blocks.TryGetValue(key, out var batch)) _blocks.Add(key, batch = []);
         color.A = (int)kind / 15f;
         p.Y += Offset;
-        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color, Sill + Offset, print));
+        batch.Add((new Transform3D(basis * Basis.FromScale(size), p), color, Sill + Offset, print, Houses.Seams.Maker()));
         Pieces++;
     }
 
@@ -164,6 +164,21 @@ internal sealed class StreetMesh
             VisibilityRangeEnd = distance,
             DoubleSided = false
         });
+    }
+
+    /// <summary>Every box of the streets and landmarks, for the seam check.</summary>
+    internal void Trace(Houses.Seams seams)
+    {
+        int piece = 0;
+        foreach (var ((_, _, mesh, _), pieces) in _blocks)
+        {
+            if (mesh != _box) continue;
+            foreach (var (at, color, sill, print, maker) in pieces)
+            {
+                piece--;
+                seams.Box("Street " + maker, piece, HashCode.Combine(color, sill, print), at);
+            }
+        }
     }
 
     public void Flush()

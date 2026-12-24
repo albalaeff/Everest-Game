@@ -128,7 +128,7 @@ internal static partial class Fittings
     }
 
     private static void Sill(Shape s, float reach = .07f, Dye dye = Dye.Cement) =>
-        s.Use(Skin.Concrete, dye).Box(Span.Full(-.07f), Span.At(-.5f, -.07f, .005f), Span.Of(-.15f, reach), Faces.All & ~Faces.Back);
+        s.Use(Skin.Concrete, dye).Box(Span.Full(-.07f), Span.At(-.5f, -.07f, .012f), Span.Of(-.15f, reach), Faces.All & ~Faces.Back);
 
     // Three aluminium sashes in two tracks, one screened with mosquito net.
     private static Shape Slider()
@@ -275,7 +275,7 @@ internal static partial class Fittings
         s.Box(Span.At(-.5f, -.14f, 0), Span.Full(), Span.Of(0, .05f), Faces.Front | Faces.Left | Faces.Right);
         s.Box(Span.At(.5f, 0, .14f), Span.Full(), Span.Of(0, .05f), Faces.Front | Faces.Left | Faces.Right);
         s.Moulding(Span.Full(-.2f), .5f, (0, 0), (.05f, 0), (.05f, .14f), (.1f, .17f), (.17f, .22f), (.19f, .28f), (0, .31f));
-        s.Box(Span.Full(-.17f), Span.At(-.5f, -.1f, 0), Span.Of(-.16f, .11f), Faces.All & ~Faces.Back);
+        s.Box(Span.Full(-.17f), Span.At(-.5f, -.1f, .012f), Span.Of(-.16f, .11f), Faces.All & ~Faces.Back);
         return s;
     }
 
