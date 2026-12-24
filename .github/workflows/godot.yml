@@ -91,10 +91,10 @@ jobs:
 
       - name: Walk, drive and park on Kathmandu grades
         if: github.event_name == 'pull_request'
-        timeout-minutes: 4
+        timeout-minutes: 5
         run: |
           set -eo pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 200s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
+          XDG_DATA_HOME="$(mktemp -d)" timeout 280s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
           grep -Fx 'KTM GRADE COMPLETE failures=0' "$RUNNER_TEMP/grades.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/grades.log"; then exit 1; fi
 

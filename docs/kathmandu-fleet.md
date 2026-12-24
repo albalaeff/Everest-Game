@@ -104,6 +104,7 @@ How they choose a way, take turns and get round what stands there is in [How the
 **E** near the car walks the player round to the driver's door, and then one clock plays the rest: 3.1 s in, 3.3 s out. [DoorAct.cs](../godot/src/Core/Kathmandu/DoorAct.cs) says when the latch lets go, how the door swings, which hand holds what, where each foot steps and where the eyes turn. [Boarding.cs](../godot/src/Kathmandu/Boarding.cs) puts that on the chassis, and [Traveller.Boarding.cs](../godot/src/Kathmandu/Traveller.Boarding.cs) bends the body to it. The camera in the first person is carried by the head, so what one sees moves as the body does. [City.Boarding.cs](../godot/src/Kathmandu/City.Boarding.cs) is the game's side: the walk, the sounds, the cameras and what stands in the way.
 
 - **The door** ([DriverDoor.cs](../godot/src/Kathmandu/DriverDoor.cs)) opens 51°, or as far as a wall lets it, down to 32°. A person or a car in its path is waited for, up to three seconds.
+- **Traffic beside the door** is told that it is in use and leaves room for the door and for whoever stands there. Until there is a gap the player waits, five seconds at most.
 - **Where it can't open**, the picture goes dark for a moment and the player is in, or out, by the far door. With both blocked they stay seated and are told. Pressing a walking key on the way round calls it off.
 - **Change a time** and the hands may no longer reach: run the lab's `trace` and keep `grip` under 30 mm.
 

@@ -46,6 +46,8 @@ internal sealed partial class StreetLife
 
     /// <summary>The player's own car, for the others to keep clear of.</summary>
     internal Node3D? Hero { get; set; }
+    /// <summary>Someone is at the driver's door of the 4×4, or about to open it: the traffic leaves room for both.</summary>
+    internal bool DoorInUse { get; set; }
     /// <summary>The rules behind what is seen, for the overlay and the checks.</summary>
     internal CityTraffic City => _traffic;
     internal IEnumerable<(Vehicle Self, AnimatableBody3D Body)> Rolling => _motors.Select(m => (m.Self, m.Body));
@@ -143,7 +145,10 @@ internal sealed partial class StreetLife
         var basis = Hero?.Basis ?? Basis.Identity;
         var ahead = Flat.Normalize(new(-basis.Z.X, -basis.Z.Z));
         // Its model's middle is a little behind the origin of its body.
-        _traffic.Passers.Add(new(PasserKind.Car, new(hero, ahead, 2.32f, 1.02f), Moved(hero, _carWas)));
+        const float half = 1.02f, door = 2.25f;
+        float right = DoorInUse ? door : half;
+        var side = new Flat(-ahead.Y, ahead.X) * ((right - half) / 2);
+        _traffic.Passers.Add(new(PasserKind.Car, new(hero + side, ahead, 2.32f, (right + half) / 2), Moved(hero, _carWas)));
         if (viewer.DistanceSquaredTo(car) > 4)
         {
             var going = Moved(me, _viewerWas);

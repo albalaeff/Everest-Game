@@ -355,6 +355,7 @@ public partial class City : Node3D
                 ReturnToArrivals();
         }
         if (Trip.Stowed) RideAlong();
+        _life.DoorInUse = AtDoor;
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)

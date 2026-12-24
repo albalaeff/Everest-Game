@@ -199,6 +199,8 @@ func key(code: Key, pressed: bool):
 # Count the entire simulation separately from the visible rigs. This is a
 # headless motion check, not a simultaneous rendering or graphics benchmark.
 var traffic := {}
+# With the ones that are parked for the hour, out of sight below the city.
+var fleet: Array[AnimatableBody3D] = []
 var last_hub := {}
 var min_moving := 0
 var max_visible := 0
@@ -211,7 +213,10 @@ func collect_traffic():
     for node in current_scene.get_children():
         var body := node as AnimatableBody3D
         # The scripted airport taxi has its own path and wheel controller.
-        if body and body.collision_layer == 8 and not body.get_script():
+        if not body or body.get_script() or not body.has_node("Distance"):
+            continue
+        fleet.append(body)
+        if body.collision_layer == 8:
             traffic[body] = body.global_position
     min_moving = traffic.size()
 
@@ -283,7 +288,7 @@ func sample_traffic(tick: int):
     check_batches()
 
 func report_traffic():
-    print("KTM traffic total=", traffic.size(), " min moving=", min_moving,
+    print("KTM traffic total=", traffic.size(), " of ", fleet.size(), " min moving=", min_moving,
         " max visible=", max_visible, " rolling samples=", roll_samples, " max lock=", max_lock,
         " roll error m=", max_roll_error, " contact error m=", max_contact_error)
     if min_moving < 50 or roll_samples < 100 or max_roll_error > 0.002 or max_contact_error > 0.005:
@@ -423,6 +428,19 @@ func check_beams(lit: bool):
 
 var last_brake := Vector2.ZERO
 
+# As a driver would, wait until nobody rides past or stands at the kerb where the 4x4 is about to be.
+func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
+    var side := along.cross(Vector3.UP)
+    for i in 2400:
+        if not fleet.any(func(body):
+                var off: Vector3 = body.global_position - spot
+                return absf(off.dot(side)) < 2.8 and off.dot(along) > -back and off.dot(along) < ahead):
+            if i > 0:
+                print("KTM waited for the traffic ticks=", i)
+            return
+        await physics_frame
+    fail("Traffic never cleared the airport road", spot)
+
 func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
@@ -440,11 +458,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
     if absf(rise) < 0.05:
         fail("No sustained incline on airport road", spot)
         return
-    # Not on top of a motorbike: these ride close to the kerb.
-    for i in 300:
-        if traffic.keys().all(func(body): return not body.has_node("Body/Fork") or body.global_position.distance_to(spot) > 9):
-            break
-        await physics_frame
+    await wait_for_gap(spot, along, 12, 12)
     spot.y = floor_at(spot) + 0.68
     var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
     var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
@@ -479,6 +493,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
         key(KEY_C, false)
     key(KEY_L, true)
     key(KEY_L, false)
+    await wait_for_gap(car.position, along, 0, 26)
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
@@ -866,8 +881,7 @@ func check_batches():
     var expected := 0
     var drawn := 0
     var capacity := 0
-    for vehicle in traffic:
-        var body := vehicle as AnimatableBody3D
+    for body in fleet:
         if body.visible and not body.get_node("Body").visible and not body.get_node("Distance").visible:
             expected += 1
     for model in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Roadster", "Trishaw"]:
@@ -882,5 +896,5 @@ func check_batches():
             fail("Invalid traffic batch", feet.position)
         drawn += n
         capacity += batch.instance_count
-    if drawn != expected or capacity != traffic.size():
+    if drawn != expected or capacity != fleet.size():
         fail("Missing or duplicate traffic proxy", feet.position)
