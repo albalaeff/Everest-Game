@@ -3,8 +3,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 // The stupa's lime, paving, stone and paint (tools/boudha/shape.py). COLOR is the tint and how open to the sky the
 // piece is, UV metres along and up, UV2 the kind of surface and a number of its own.
-uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
+uniform sampler2D stains : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float dusk = 0.0;
 uniform float rain = 0.0;
@@ -73,6 +73,8 @@ void fragment() {
             float wet = smoothstep(.50, .78, run * .7 + fine * .3) * .40;
             base = mix(base, base * vec3(.56, .55, .47), wet * (1. - .5 * abs(up.y)));
             base = mix(base, base * vec3(.62, .57, .46), smoothstep(.62, .25, open) * .5);
+            // What keeps the sky off a wall here is a frame or a ledge a hand deep: its shade is slight.
+            open = mix(open, 1., .5);
         }
         rough = .93;
         bounce = .62;

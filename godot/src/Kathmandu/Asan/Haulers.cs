@@ -60,6 +60,8 @@ internal sealed partial class Crowd
 
     private readonly List<Haul> _hauls = [];
     private readonly List<Stop> _stops = [];
+    // Those the search on another thread has found, until it is done and the rest can have them.
+    private Stop[] _found = [];
     private static readonly Good[] Vegetables = [Good.Tomatoes, Good.Cauliflowers, Good.Potatoes, Good.Onions], Fruit = [Good.Oranges, Good.Apples];
     private static readonly Color[] Plastics = [new("2a62b0"), new("b5372b"), new("2f7d4b"), new("d6a22b"), new("4b7fb8")];
     private static readonly Vector2 Low = new(-Handcart.Half - .03f, Handcart.Tail - .02f), High = new(Handcart.Half + .03f, Handcart.Tip + .04f);

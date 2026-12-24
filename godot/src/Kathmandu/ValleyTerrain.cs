@@ -29,7 +29,11 @@ internal sealed partial class ValleyTerrain
         foreach (var p in trees) Reserve(p, 2.4f);
         foreach (var shop in Shops) Reserve(shop.Inside, 13);
         Reserve(Durbar, 54);
-        Reserve(Stupa, 48);
+        // A circle reaches no further than its neighbouring cells, so the square takes a ring of them.
+        Reserve(Stupa, 60);
+        for (int i = 0; i < 12; i++) Reserve(Stupa + Vector3.Back.Rotated(Vector3.Up, i * Tau / 12) * 52, 24);
+        // And the four lanes to it are paved out to the streets.
+        for (int i = 0; i < 4; i++) Reserve(Stupa + Vector3.Back.Rotated(Vector3.Up, i * Tau / 4) * 81, 9);
         Reserve(Park, 47);
         Reserve(P(-499, -56), 30);
         // Keep streamed meadow patches off Swayambhu's stairs, the corners of

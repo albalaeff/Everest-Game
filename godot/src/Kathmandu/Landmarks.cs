@@ -15,9 +15,7 @@ internal sealed partial class Valley
     // Keep the decorative finish just above the shared walking surface on each level pad.
     private void Paving(Vector3 centre, float width, float depth, Color color, Finish finish, float yaw = 0)
     {
-        // Boudha's brick apron now lives directly on the graded walking surface.
-        if (centre != Stupa)
-            _m.Box(centre - Y(.036f), new(width, .08f, depth), color, yaw, finish);
+        _m.Box(centre - Y(.036f), new(width, .08f, depth), color, yaw, finish);
     }
 
     private void AirportHall()
@@ -166,7 +164,6 @@ internal sealed partial class Valley
         Pagoda(pagoda, .41f, 1, material);
 
         _m.Level(Grade.Height(Stupa));
-        Paving(Stupa, 69, 68, new("b08d74"), Finish.Stone);
         SacredSites(material);
         // Bagmati channel, with the road decks kept above the water.
         _m.Level(Grade.Height(P(477, 80)));

@@ -17,7 +17,7 @@
     <Compile Include="tools/SnowProbe.cs" Condition="'$(CheckSnow)' == 'true'" />
     <Compile Include="tools/RadioCheck.cs" Condition="'$(CheckRadio)' == 'true'" />
     <Compile Include="tools/OwnCameraProbe.cs" Condition="'$(CheckOwnCamera)' == 'true'" />
-    <Compile Include="tools/BazaarLab.cs;tools/FleetLab.cs;tools/SwayambhuLab.cs" Condition="'$(CheckBazaar)' == 'true'" />
+    <Compile Include="tools/BazaarLab.cs;tools/BoudhaLab.cs;tools/FleetLab.cs;tools/SwayambhuLab.cs" Condition="'$(CheckBazaar)' == 'true'" />
     <Compile Include="tools/PembaFallProbe.cs" Condition="'$(CheckPembaFall)' == 'true'" />
     <!-- The game's rules are a library of their own (core/, #399), with their tests (core-tests/). -->
     <Compile Remove="core/**" />

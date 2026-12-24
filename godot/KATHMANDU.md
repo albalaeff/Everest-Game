@@ -20,7 +20,7 @@ After you stow the suitcase, stay on foot and choose **Esc → Locations → Old
 
 From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The vegetable and textile shops close at different times.
 
-The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines.
+The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines. The [Boudhanath Stupa](../docs/kathmandu-boudhanath.md) has notes of its own: walk round it clockwise and press **E** by the wall to turn the prayer wheels.
 
 | Action | Controls |
 | --- | --- |
@@ -82,7 +82,7 @@ The city saves passport clearance, receipts and the secured suitcase in `user://
 
 ## Scope of this build
 
-The road graph covers 63 links and about 12.1 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. Turn off the main road into any lane: the blocks behind the streets are built up too, with yards, back doors and garden walls. [Kathmandu's houses](../docs/kathmandu-houses.md) says what they were drawn from, and the [architecture field book](../docs/kathmandu-architecture.md) covers the landmarks and the test route.
+The road graph covers 72 links and about 12.3 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. Turn off the main road into any lane: the blocks behind the streets are built up too, with yards, back doors and garden walls. [Kathmandu's houses](../docs/kathmandu-houses.md) says what they were drawn from, and the [architecture field book](../docs/kathmandu-architecture.md) covers the landmarks and the test route.
 
 The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 

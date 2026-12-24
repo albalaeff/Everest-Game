@@ -72,7 +72,7 @@ internal sealed partial class Tole
             lamp.Visible = dusk > .02f;
             lamp.LightEnergy = dusk * 13;
         }
-        Fly(dt, day);
+        Loft.Step(dt, day);
     }
 
     /// <summary>A street dog asleep in the first patch of sun, curled nose to tail.</summary>

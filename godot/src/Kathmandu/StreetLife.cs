@@ -11,6 +11,21 @@ namespace Everest.Kathmandu;
 internal sealed partial class StreetLife
 {
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
+    /// <summary>The men who walk along the prayer wheels, the nearest first.</summary>
+    internal IEnumerable<Node3D> Praying(Vector3 near, float within) => _people.Where(p => p.ByWall && p.Body.Visible && p.Chat <= 0
+        && !_cast[p.Style].ResourcePath.Contains("Female") && p.Body.Position.DistanceSquaredTo(near) < within * within)
+        .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Select(p => p.Body);
+    /// <summary>Whether somebody is between so far behind and so far ahead of one who walks that way, and no further to the side.</summary>
+    internal bool InTheWay(Vector3 at, Vector3 way, float from, float to, float aside)
+    {
+        foreach (var p in _near)
+        {
+            var off = (p.Body.Position - at) with { Y = 0 };
+            float along = off.Dot(way);
+            if (p.Body.Visible && along > from && along < to && (off - way * along).Length() < aside) return true;
+        }
+        return false;
+    }
     private readonly TrafficAudio _trafficAudio;
     private readonly TrafficHorns _horns;
     private Kerbside _kerbs = null!;
@@ -42,6 +57,8 @@ internal sealed partial class StreetLife
         _day = valley.Day;
         _weather = new StreetWeather(root);
         _fronts = valley.Fronts;
+        _stupa = valley.Boudhanath;
+        _birds = valley.BoudhaBirds;
         _fruit = valley.Asan.Surface;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
         var names = new[] { "Security_Male_01" }.Concat(
@@ -133,6 +150,7 @@ internal sealed partial class StreetLife
         foreach (var (at, yaw) in _kerbs.Hawkers) Hawk(at, yaw);
         LeaveAsan();
         MarketPeople();
+        Pilgrims();
         Outings(valley.Walks);
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
@@ -178,6 +196,12 @@ internal sealed partial class StreetLife
         public string Place = "the corner";
         public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
         public int Corners;
+        /// <summary>How far from the stupa a pilgrim walks round it. Whoever walks by the wall keeps a hand on its wheels.</summary>
+        public float Orbit = BoudhaPlan.Kora;
+        public bool ByWall;
+        /// <summary>For how many more arcs of the way they walk further out, round somebody who stands in it.</summary>
+        public int Skirt;
+        public int Arcs => ByWall ? WallArcs : PathArcs;
         /// <summary>Over the road and back.</summary>
         public Outing? Over;
         /// <summary>Sells from a barrow in the road.</summary>
@@ -258,7 +282,7 @@ internal sealed partial class StreetLife
         p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
         if (p == _vendor || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
-            || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
+            || p.ByWall || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
             p.Hands = new MarketPose(p.Body, p.Model);
     }
 

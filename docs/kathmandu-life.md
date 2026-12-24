@@ -1,6 +1,6 @@
 # Kathmandu on foot
 
-**Try the south edge of Boudha, then the Asan road to Durbar.** At Boudha a person should come past you heading west and continue around the dome. In Asan look for the three painted shutters on the right as you walk from Ason towards Durbar. A buyer and a supplier approach a vendor from different sides. Stand clear, wait for the exchange, then face the vendor and press **E** to see the current price.
+**Try the south edge of Boudha, then the Asan road to Durbar.** At Boudha people should come past you heading west and continue around the stupa, some with a hand on the prayer wheels. In Asan look for the three painted shutters on the right as you walk from Ason towards Durbar. A buyer and a supplier approach a vendor from different sides. Stand clear, wait for the exchange, then face the vendor and press **E** to see the current price.
 
 ## 1 · What felt empty
 
@@ -9,7 +9,7 @@ This audit uses [the preview before this change](https://github.com/albalaeff/Ev
 | What the player could notice | Cause in the preview | Change in this branch |
 | --- | --- | --- |
 | A pedestrian immediately retraces a few metres. | The target flips at either end of a short segment or after 0.7 seconds of blockage. | Give the person a timed errand and a stopping place. Obstructions delay the task. Arrival has a separate duration and outcome. |
-| Walkers reverse partway round Boudha. | Twelve disconnected chords each have their own turnarounds. | Use the existing twelve walkers on a clockwise circuit at 24 m radius. |
+| Walkers reverse partway round Boudha. | Twelve disconnected chords each have their own turnarounds. | Use the existing twelve walkers on one clockwise circuit, 52 m from the centre since the stupa has its real size, with ten small companies besides them. |
 | The shutters look busy but nobody needs anything. | Market stock is part of the scenery. | A shopper comes for an orange and a porter brings fresh stock. A delivery increases supply, a sale reduces it and prices respond. |
 | A busy street sounds and looks the same all day. | Static lighting, distance-only crowd activation and mostly player-centred sound. | Local showers, fog and light variation, a timed shop power dip, traffic queues, restrained positional horns and time-dependent admission to the visible crowd. |
 

@@ -272,24 +272,28 @@ internal sealed partial class Crowd
             var corners = Corners(world, stands);
             _riding = Task.Run(() =>
             {
-                _stops.AddRange(corners.AsParallel().AsOrdered().Where(c => Draws(_ways, c, stands)));
-                return Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g), .. _stops.Select(s => s.Bay)], true, stands).Result;
+                _found = [.. corners.AsParallel().AsOrdered().Where(c => Draws(_ways, c, stands))];
+                return Ways.Fields(_ways, [.. Ways.Gates.Select(g => Ason + g), .. _found.Select(s => s.Bay)], true, stands).Result;
             });
             Scatter();
         }
         if (_walking!.IsCompletedSuccessfully && _riding!.IsCompletedSuccessfully)
         {
-            if (!Open) Stock();
+            if (!Open)
+            {
+                _stops.AddRange(_found);
+                Stock();
+            }
             Open = true;
             Hash();
             Roll(dt, car, carSpeed, driving);
             foreach (var s in _souls) if (s.Ride is null && s.Haul is null && !s.Keeper) Walk(s, dt);
         }
         foreach (var s in _souls) Animate(s, dt);
-        _tole.Walkers.Clear();
-        _tole.Walkers.Add(player);
-        _tole.Standing.Clear();
-        foreach (var s in _souls) if (!s.Away && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) (s.There ? _tole.Standing : _tole.Walkers).Add(s.At);
+        _tole.Loft.Walkers.Clear();
+        _tole.Loft.Walkers.Add(player);
+        _tole.Loft.Standing.Clear();
+        foreach (var s in _souls) if (!s.Away && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) (s.There ? _tole.Loft.Standing : _tole.Loft.Walkers).Add(s.At);
         Draw(eye);
         Things(eye, dt);
         Bodies(player, driving);

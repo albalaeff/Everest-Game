@@ -48,6 +48,7 @@ public partial class City : Node3D
     private readonly string _probe = OS.GetEnvironment("EVEREST_KTM_CHECK");
     private bool _checking;
     private CitySound _sound = null!;
+    private StupaSound _bells = null!;
     private bool _inShop;
     private string? _checkFolder;
     private string SaveFolder => _checkFolder ?? Main.Saves;
@@ -89,6 +90,7 @@ public partial class City : Node3D
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
+        _bells = new StupaSound(this, _valley, _life);
         Vehicle.Impact = _sound.Impact;
         _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
@@ -159,6 +161,7 @@ public partial class City : Node3D
         _hud.QueueRedraw();
         _sound.Pause(next != Page.Play);
         _crowd.Pause(next != Page.Play);
+        _bells.Pause(next != Page.Play);
     }
 
     internal void Select()
@@ -273,7 +276,7 @@ public partial class City : Node3D
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (HillAction(false) != "") HillAction(true);
-        else if (OldTownAction(true) != "") return;
+        else if (OldTownAction(true) != "" || TouchWheels()) return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
 
@@ -346,6 +349,7 @@ public partial class City : Node3D
             _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
+            move = AlongTheWall(move, ref speed);
             var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
             velocity.Y = -2;
             _feet.Velocity = velocity;
@@ -359,6 +363,7 @@ public partial class City : Node3D
                 ReturnToArrivals();
         }
         if (Trip.Stowed) RideAlong();
+        Kora(dt);
         _life.DoorInUse = AtDoor;
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
@@ -377,6 +382,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
         if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
+        if (Prompt == "") Prompt = WheelPrompt;
         if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
@@ -450,6 +456,8 @@ public partial class City : Node3D
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);
+        _bells.Hear(InTerminal || _inShop, ShutIn);
+        _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
         _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);
         _hud.QueueRedraw();

@@ -15,6 +15,8 @@ public partial class City
     // "name:=Bus:side,up,ahead:fov[:nth[:aim]]" goes along with the nth nearest bus, "=Hero" is the player's own car
     // at the airport: the camera's place from its middle, the height it looks at. "=Drive" puts it on the nth street
     // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
+    // "name:=Kora:side,up,ahead:fov[:bearing[:seconds]]" walks the player round the stupa for a while with a hand on the
+    // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
     // Debug builds only.
     private async void ShootBazaar()
     {
@@ -67,7 +69,7 @@ public partial class City
                 _feet.Position = Streets.Ason + Streets.P(1, 1.5f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (t > 20) _crowd.Watch(1 / 60f);
-                if ((int)(t / 10) != (int)((t - 1 / 60f) / 10)) GD.Print($"BAZAAR pigeons {t:F0} s: " + _valley.Asan.Birding());
+                if ((int)(t / 10) != (int)((t - 1 / 60f) / 10)) GD.Print($"BAZAAR pigeons {t:F0} s: " + _valley.Asan.Loft.Birding());
             }
             GD.Print("BAZAAR watch: " + _crowd.Report());
             GD.Print("BAZAAR map" + _crowd.Map(24) + "\nEND");
@@ -82,6 +84,14 @@ public partial class City
                 using var bird = GetViewport().GetTexture().GetImage();
                 bird.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
+                continue;
+            }
+            if (part[1] == "=Kora")
+            {
+                await ShootKora(view, [.. part[2].Split(',').Select(Number)], Number(part[3]), part.Length > 4 ? Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 3, settle);
+                using var walk = GetViewport().GetTexture().GetImage();
+                walk.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+                GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} off={_valley.Boudhanath.Beside(Player).Off:F2} hand={_onWheels:F2} grip={_traveller.GripError * 1000:F0} mm speed={_feet.Velocity.Length():F2} wheel={_palm.Side}/{_palm.Wheel} said={Notice}");
                 continue;
             }
             if (part[1][0] == '=')
@@ -114,6 +124,7 @@ public partial class City
             image.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
             await Drift(view, System.IO.Path.Combine(folder, part[0]));
             GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
+            if (_valley.BoudhaBirds.Loft is { } loft && p.DistanceTo(Streets.Stupa) < 100) GD.Print($"BAZAAR stupa's pigeons: {loft.Birding()}\nBAZAAR stupa's sound: {_bells.Playing()}");
         }
         if (OS.GetEnvironment("EVEREST_KTM_SHOTS") == "")
             for (int z = -56; z <= 56; z += 8)
@@ -132,7 +143,7 @@ public partial class City
         {
             _feet.Position = Streets.Ason + Streets.P(1, 4.4f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            found = _valley.Asan.Find(doing, since);
+            found = _valley.Asan.Loft.Find(doing, since);
         }
         GetViewport().Disable3D = false;
         if (found is not { } bird) return;
@@ -140,6 +151,54 @@ public partial class City
         view.Position = bird.At + new Basis(Vector3.Up, bird.Yaw) * new Vector3(from[0], from[1], from[2]);
         view.LookAt(bird.At);
         for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    private async Task ShootKora(Camera3D view, float[] from, float fov, float bearing, float seconds, int settle)
+    {
+        GetViewport().Disable3D = true;
+        if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
+        Trip.Clear();
+        Trip.Stow();
+        Vehicle.Driving = false;
+        void Press(Key key, bool down)
+        {
+            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
+            Input.ParseInputEvent(e);
+            Input.FlushBufferedEvents();
+        }
+        float a = Mathf.DegToRad(bearing);
+        var spot = Streets.Stupa + Vector3.Back.Rotated(Vector3.Up, a) * (BoudhaPlan.Wall + .8f);
+        _feet.Position = spot + Vector3.Up * (_valley.Grade.Height(spot) + .05f);
+        _yaw = a + Mathf.Pi / 2 - .5f;
+        _pitch = -.16f;
+        _turning = false;
+        for (int i = 0; i < settle; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // One hears with the ears of the walker.
+        _camera.MakeCurrent();
+        TouchWheels();
+        if (seconds > 0) Press(Key.W, true);
+        for (int i = 0; i < Mathf.Abs(seconds) * 60; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (i % 120 == 119) GD.Print($"BAZAAR kora {(i + 1) / 60} s: off={_valley.Boudhanath.Beside(Player).Off:F2} hand={_onWheels:F2} pass={_pass} on={_turning} bend={_bend:F2} gaze={Gaze.Dot(_valley.Boudhanath.Beside(Player).Onward):F2} side={_valley.Boudhanath.Beside(Player).Side} speed={_feet.Velocity.Length():F2} hears {_bells.Playing()}");
+        }
+        GetViewport().Disable3D = false;
+        view.Fov = fov;
+        bool own = from.All(x => x == 0);
+        _outsideView = !own;
+        for (int i = 0; i < 2; i++)
+        {
+            var frame = new Transform3D(new Basis(Vector3.Up, _yaw), Player);
+            view.Position = frame * new Vector3(from[0], from[1], -from[2]);
+            if (own) _camera.MakeCurrent();
+            else
+            {
+                view.MakeCurrent();
+                view.LookAt(Player + Vector3.Up * 1.1f);
+            }
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        Press(Key.W, false);
     }
 
     private async System.Threading.Tasks.Task ShootVehicle(Camera3D view, string kind, float[] from, float fov, int nth, float aim, int settle)

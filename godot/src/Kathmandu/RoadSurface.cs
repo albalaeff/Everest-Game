@@ -54,7 +54,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         // diagonal street crosses the small shrine. Keep its threshold unbroken.
         float pagoda = Max(Abs(p.X - (Thamel.X - 13)), Abs(p.Z - (Thamel.Z + 15))) - 12;
         float square = Max(Abs(p.X - Durbar.X) - 41, Abs(p.Z - Durbar.Z) - 38);
-        float stupa = Max(Abs(p.X - Stupa.X) - 37, Abs(p.Z - Stupa.Z) - 37);
+        float stupa = Max(Abs(p.X - Stupa.X) - 69, Abs(p.Z - Stupa.Z) - 66);
         float bank = Max(Abs(p.X - 477) - 13, Abs(p.Z - 80) - 230);
         return Min(pagoda,Min(Min(terminal,square),Min(stupa,bank)));
     }
@@ -127,8 +127,9 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
     {
         p.Y = 0;
         if (Precinct(p) || Abs(p.X - Durbar.X) < 38 && Abs(p.Z - Durbar.Z) < 35) return new(GroundKind.Stone);
-        if (Abs(p.X - Stupa.X) < 34.5f && Abs(p.Z - Stupa.Z) < 34)
-            return new(p.DistanceSquaredTo(Stupa) < 21.5f * 21.5f ? GroundKind.Stone : GroundKind.Brick);
+        var (east, south) = (p.X - Stupa.X, p.Z - Stupa.Z);
+        if (east * east + south * south < BoudhaPlan.Paved * BoudhaPlan.Paved)
+            return new(BoudhaPlan.OnStone(east, south) ? GroundKind.Stone : GroundKind.Brick);
         if (Abs(p.X - 635) < 31.5f && Abs(p.Z - 150) < 31) return new(GroundKind.Asphalt);
         if (StreetDetail.Inset(StreetDetail.Yard(p)) >= 0) return new(GroundKind.Brick);
         if (Asan.Plan.Paving(p) < 0) return new(GroundKind.Stone);
@@ -149,6 +150,7 @@ internal readonly record struct RoadSurface(GroundKind Kind, float Depression = 
         }
         if (fallback == GroundKind.Soil)
         {
+            if (BoudhaPlan.OnLane(east, south)) return new(GroundKind.Brick);
             // Same footprint as the Patan Soil inlay in street_ground.gdshader.
             var local = new Vector2(p.X + 55, p.Z - 412);
             if (local.LengthSquared() < 52 * 52)
