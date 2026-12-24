@@ -67,7 +67,7 @@ internal sealed partial class StreetLife
             "Barrow" or "Roadworks" => _kerbs.Bodies.Where(b => b.Name.ToString().StartsWith(kind, StringComparison.Ordinal)),
             "Crossing" => _people.Where(p => p.Over is { Crossing: true } && p.Speed > .5f).Select(p => (Node3D)p.Body),
             _ when kind.StartsWith("Cow", StringComparison.Ordinal) || kind.StartsWith("Dog", StringComparison.Ordinal) => _herd.Seen(kind),
-            _ => _motors.Where(m => m.Kind.Name == kind.TrimEnd('!') && m.Out && (still ? m.Self.Speed < .1f && m.Self.Dwell <= 0 && m.Self.Cause != Cause.None : m.Self.Speed > 3)).Select(m => (Node3D)m.Body)
+            _ => _motors.Where(m => m.Kind.Name == kind.TrimEnd('!') && m.Out && (still ? m.Self.Speed < .1f && m.Self.Dwell <= 0 && m.Self.Cause != Cause.None : m.Self.Speed > (m.Kind.Pedalled ? 1 : 3))).Select(m => (Node3D)m.Body)
         };
         return found.OrderBy(b => b.GlobalPosition.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault();
     }

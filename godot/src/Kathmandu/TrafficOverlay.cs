@@ -218,8 +218,18 @@ internal sealed partial class TrafficOverlay : Control
             DrawMultilineString(font, at, text, HorizontalAlignment.Left, -1, size, -1, colour);
         }
         if (GetViewport().GetCamera3D() is not { } camera) return;
-        foreach (var (at, text, colour) in _notes.Where(n => !camera.IsPositionBehind(n.At)).OrderBy(n => n.At.DistanceSquaredTo(_eye)).Take(Labels))
-            Write(camera.UnprojectPosition(at), text, colour, 12);
+        // The nearest first, each only where it can be read.
+        var taken = new List<Rect2> { new(10, 6, 850, 200) };
+        foreach (var (at, text, colour) in _notes.Where(n => !camera.IsPositionBehind(n.At)).OrderBy(n => n.At.DistanceSquaredTo(_eye)))
+        {
+            var place = camera.UnprojectPosition(at);
+            var room = new Rect2(place - new Vector2(0, 14), font.GetMultilineStringSize(text, HorizontalAlignment.Left, -1, 12));
+            if (!GetRect().Intersects(room) || taken.Exists(r => r.Intersects(room))) continue;
+            taken.Add(room);
+            Write(place, text, colour, 12);
+            if (taken.Count > Labels) break;
+        }
+        DrawRect(taken[0], Colors.Black with { A = .45f });
         var out_ = _city.Vehicles.Where(v => v.Active).ToList();
         int Of(Func<Vehicle, bool> which) => out_.Count(which);
         var c = CultureInfo.InvariantCulture;
