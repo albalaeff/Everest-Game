@@ -94,7 +94,7 @@ public partial class City : Node3D
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
-        else if (OS.GetEnvironment("EVEREST_KTM_SURVEY") != "") CallDeferred(nameof(SurveyStreets));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
     }
 

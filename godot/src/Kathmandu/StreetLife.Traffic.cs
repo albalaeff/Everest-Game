@@ -16,8 +16,10 @@ internal sealed partial class StreetLife
     /// <summary>Drawn as far as the streets run. Nothing joins or leaves the traffic nearer than this.</summary>
     private const float Sight = CityTraffic.Unseen - 5;
 
-    private sealed class Motor(Vehicle self, AnimatableBody3D body, FleetCar visual)
+    private sealed class Motor(Vehicle self, AnimatableBody3D body, CollisionShape3D solid, FleetCar visual)
     {
+        private readonly Transform3D _upright = solid.Transform;
+        private float _leant;
         internal readonly Vehicle Self = self;
         internal readonly AnimatableBody3D Body = body;
         internal readonly FleetCar Visual = visual;
@@ -25,6 +27,14 @@ internal sealed partial class StreetLife
         internal readonly TrafficMotion Motion = new(visual);
         internal bool Out;
         internal float Lean, Heading, Travelled;
+
+        /// <summary>What can be bumped into stays upright over the wheels when the bike leans.</summary>
+        internal void Upright()
+        {
+            if (MathF.Abs(Lean - _leant) < .02f) return;
+            _leant = Lean;
+            solid.Transform = new Transform3D(new Basis(Vector3.Back, -Lean), Vector3.Zero) * _upright;
+        }
     }
 
     private readonly List<Motor> _motors = [];
@@ -37,6 +47,8 @@ internal sealed partial class StreetLife
     internal Node3D? Hero { get; set; }
     /// <summary>The rules behind what is seen, for the overlay and the checks.</summary>
     internal CityTraffic City => _traffic;
+    internal IEnumerable<(Vehicle Self, AnimatableBody3D Body)> Rolling => _motors.Select(m => (m.Self, m.Body));
+    internal int Afoot => _near.Count;
     /// <summary>Everything in the streets that can have people in it, the airport's waiting row last.</summary>
     internal IEnumerable<FleetCar> Vehicles => _motors.Select(m => m.Visual).Concat(_rank.Select(r => r.Visual));
     /// <summary>Whether drivers have their lamps on.</summary>
@@ -68,8 +80,9 @@ internal sealed partial class StreetLife
         var kind = _fleet.Kind(v.Machine.Name);
         var car = new AnimatableBody3D { CollisionMask = 0, CollisionLayer = 0, SyncToPhysics = false, Visible = false };
         _root.AddChild(car);
-        car.AddChild(kind.Solid(kind.Bike ? 1.6f : 0));
-        var motor = new Motor(v, car, _fleet.Fit(car, kind, v.Index));
+        var solid = kind.Solid(kind.Bike ? 1.6f : 0);
+        car.AddChild(solid);
+        var motor = new Motor(v, car, solid, _fleet.Fit(car, kind, v.Index));
         _motors.Add(motor);
         Show(motor, v.Active);
         if (v.Active) Place(motor, 0);
@@ -98,6 +111,7 @@ internal sealed partial class StreetLife
             float lean = v.Speed < .2f ? m.Kind.Pedalled ? .1f : .045f : Mathf.Clamp(MathF.Atan(speed * turn / 9.81f), -.55f, .55f);
             m.Lean = Mathf.Lerp(m.Lean, lean, 1 - MathF.Exp(-6 * dt));
             pose.Basis *= new Basis(Vector3.Back, m.Lean);
+            m.Upright();
         }
         m.Heading = heading;
         m.Travelled += speed * dt;
@@ -141,10 +155,12 @@ internal sealed partial class StreetLife
             foreach (var honk in _traffic.Honks) _horns.Sound(honk, Lift(honk.From.Front) + Vector3.Up * (_grade.Height(Lift(honk.From.Front)) + 1), viewer);
             foreach (var m in _motors)
             {
-                if (m.Out != m.Self.Active) Show(m, m.Self.Active);
+                bool fresh = m.Out != m.Self.Active;
+                if (fresh) Show(m, m.Self.Active);
                 if (!m.Out) continue;
                 m.Body.Visible = Flat.DistanceSquared(m.Self.Front, _traffic.Viewer) < Sight * Sight;
-                Place(m, CityTraffic.Tick);
+                // From where it set off, not from where it last parked.
+                Place(m, fresh ? 0 : CityTraffic.Tick);
             }
         }
         foreach (var police in _police) police.Update(dt, _time, viewer);

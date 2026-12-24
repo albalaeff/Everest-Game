@@ -85,14 +85,18 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         }
         else
         {
-            // No faster across than the wheels can be turned for.
-            float most = Math.Min(Machine.Bike ? 1.7f : 1.15f, Speed * Sharp);
-            float wish = Math.Clamp((Line - Left) * 1.7f, -most, most);
-            Drift += Math.Clamp(wish - Drift, -3.4f * dt, 3.4f * dt);
-            Drift = Math.Clamp(Drift, -most, most);
+            Drift = Slew(Left, Drift, Speed, dt);
             if (!Try(city, gone, Drift * dt) && !Try(city, gone, 0)) Hold();
             else if (S >= Way.End && Pass != null) Enter();
         }
+    }
+
+    // How fast it moves over to its line, no faster than the wheels can be turned for.
+    private float Slew(float left, float drift, float speed, float dt)
+    {
+        float most = Math.Min(Machine.Bike ? 1.7f : 1.15f, speed * Sharp);
+        float wish = Math.Clamp((Line - left) * 1.7f, -most, most);
+        return Math.Clamp(drift + Math.Clamp(wish - drift, -3.4f * dt, 3.4f * dt), -most, most);
     }
 
     /// <summary>How far it can move over for each metre forward.</summary>
@@ -171,12 +175,10 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         Velocity = back / dt;
     }
 
-    internal static System.Collections.Generic.List<float> EASE = [];
     private void Enter()
     {
         Crossing = true;
         _ease = Left - Pass!.In;
-        EASE.Add(MathF.Abs(_ease));
         S -= Way.End;
         Drift = 0;
     }

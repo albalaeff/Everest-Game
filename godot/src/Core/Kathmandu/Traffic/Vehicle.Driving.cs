@@ -377,9 +377,15 @@ internal sealed partial class Vehicle
             if (Sights[i] is var k && k.Box.Long > 0 && k.From < front && k.To > back && k.Right < most && k.Left > least) close[n++] = i;
         if (n == 0) return null;
         var rear = Rear;
-        for (float d = .2f; d <= reach; d += .35f)
+        // Moving over just as it is going to, the wheels turning at the pace they do.
+        var (left, drift, before) = (Left, Drift, 0f);
+        for (float d = .2f; d <= reach; d += .3f)
         {
-            var axle = Axle(S + d, Crossing ? _ease * MathF.Exp(-d / 2.2f) : Left + Math.Clamp(Line - Left, -d * Sharp * .7f, d * Sharp * .7f));
+            float dt = (d - before) / Math.Max(1, Speed);
+            before = d;
+            drift = Slew(left, drift, Math.Max(1, Speed), dt);
+            left += drift * dt;
+            var axle = Axle(S + d, Crossing ? _ease * MathF.Exp(-d / 2.2f) : left);
             rear = axle + Vector2.Normalize(rear - axle) * Machine.Wheelbase;
             var box = Footprint.Of(Machine, axle, rear);
             float time = d / Math.Max(1, Speed);

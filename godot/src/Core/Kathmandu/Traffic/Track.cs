@@ -76,9 +76,9 @@ internal sealed class Track
         {
             float reach = Math.Min(Math.Min(first, second), radius * MathF.Tan(turn / 2));
             float handle = reach * Math.Min(.92f, 4f / 3 * MathF.Tan(turn / 4) / MathF.Tan(turn / 2));
-            if (first - reach > .3f) points.Add(from);
+            if (first - reach > .001f) points.Add(from);
             Bend(from + along * (first - reach), along, to - off * (second - reach), off, handle);
-            if (second - reach > .3f) points.Add(to);
+            if (second - reach > .001f) points.Add(to);
         }
         else Bend(from, along, to, off, chord * .38f);
         if (keep > 0) Clear(points, middle, keep);

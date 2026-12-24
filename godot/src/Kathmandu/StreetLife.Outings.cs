@@ -18,7 +18,7 @@ internal sealed partial class StreetLife
 
         private Leg _leg = Leg.Home;
         private Stroller? _walk;
-        private float _rest = 4 + 50 * chance.NextSingle();
+        private float _rest = 2 + 34 * chance.NextSingle();
 
         /// <summary>On the road itself, where the traffic already knows of them.</summary>
         internal bool Crossing => _walk != null;
@@ -61,7 +61,7 @@ internal sealed partial class StreetLife
                     if (Reach(life, p, Far, dt)) Set(life, p, Leg.Return, !left);
                     return true;
                 default:
-                    if (Over(life, p, dt)) (_leg, _rest) = (Leg.Home, 25 + 70 * chance.NextSingle());
+                    if (Over(life, p, dt)) (_leg, _rest) = (Leg.Home, 14 + 40 * chance.NextSingle());
                     return true;
             }
         }
