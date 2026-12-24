@@ -198,6 +198,7 @@ public partial class Temple : Node3D
     // Everything that changes with time.
     private void Tick(Wish wish, float dt)
     {
+        if (_leaving) return;
         _day.Advance(dt);
         // A slow picture is no reason to walk through a wall.
         for (float left = dt; left > 1e-5f; left -= 1 / 40f) Walk(wish, Math.Min(left, 1 / 40f));
@@ -208,6 +209,7 @@ public partial class Temple : Node3D
         {
             See(troop.Visitor, wish);
             troop.Heat = Mathf.SmoothStep(10, 12.5f, (float)_day.LocalHour) * Mathf.SmoothStep(16, 14, (float)_day.LocalHour);
+            troop.Night = 1 - Mathf.SmoothStep(5.4f, 6.3f, (float)_day.LocalHour) * Mathf.SmoothStep(18.9f, 17.9f, (float)_day.LocalHour);
             for (float left = dt; left > 1e-5f; left -= 1 / 30f) troop.Step(Math.Min(left, 1 / 30f));
             Mislaid(dt);
         }

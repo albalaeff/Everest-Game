@@ -71,7 +71,7 @@ public sealed partial class Monkey
     }
 
     /// <summary>A seat with a view that nobody has and nobody mightier is close to.</summary>
-    private Seat? Pick(Vector3 round, float reach, float high, Vector3? away = null)
+    private Seat? Pick(Vector3 round, float reach, float high, Vector3? away = null, float lazy = 4.5f)
     {
         _troop.Seats.Around(round, reach, _seats);
         Seat? best = null;
@@ -79,7 +79,7 @@ public sealed partial class Monkey
         for (int i = 0; i < 26 && _seats.Count > 0; i++)
         {
             var seat = _seats[_dice.Next(_seats.Count)];
-            float worth = _dice.NextSingle() * .8f + Math.Min(seat.High, high) / Math.Max(high, .1f) - Vector3.Distance(seat.At, At) / (away is null ? 4.5f : reach * 2.5f) - (away is null ? MathF.Abs(seat.At.Y - At.Y) * .14f : 0);
+            float worth = _dice.NextSingle() * .8f + Math.Min(seat.High, high) / Math.Max(high, .1f) - Vector3.Distance(seat.At, At) / (away is null ? lazy : reach * 2.5f) - (away is null ? MathF.Abs(seat.At.Y - At.Y) * .14f : 0);
             if (away is { } from) worth += Clamp((Vector3.Distance(seat.At, from) - Far(from)) / 5, -2, 1.5f);
             if (_troop.Taken(seat.At, this)) worth -= 4;
             if (worth > most) (most, best) = (worth, seat);
@@ -119,6 +119,12 @@ public sealed partial class Monkey
         }
         // The best places go to the mightiest; the rest make do.
         var station = _troop.Station;
+        if (_troop.Night > .5f)
+        {
+            foreach (var _ in Sleep()) yield return true;
+            yield break;
+        }
+        _bed = null;
         var round = Far(station.At) < station.Reach * 1.4f ? At : station.At;
         if ((Tired > .3f || Chance(.4f)) && Pick(round, 9, Mix(.8f, 3.5f, Rank)) is { } seat && Far(seat.At) > .4f)
         {
@@ -135,6 +141,27 @@ public sealed partial class Monkey
             foreach (var _ in Wait(Roll(8, 24))) yield return true;
             Body.Do(Act.Sit, .25f);
             foreach (var _ in Wait(Roll(1, 4))) yield return true;
+        }
+    }
+
+    // For the night they go up: a roof, a ledge, a bough. There they doze till it is light, stirring now and then.
+    private IEnumerable<bool> Sleep()
+    {
+        for (int tries = 0; tries < 4 && (_bed is not { } bed || Far(bed) > 1); tries++)
+        {
+            if (Pick(At, 16, 6, null, 14) is not { } seat) break;
+            foreach (var _ in Go(seat.At, Roll(.6f, 1.1f))) yield return true;
+            if (_failed) continue;
+            _bed = seat.At;
+            foreach (var _ in Turn(seat.At + new Vector3(-MathF.Sin(seat.Yaw), 0, -MathF.Cos(seat.Yaw)))) yield return true;
+        }
+        Body.Do(Act.Sit, .3f);
+        foreach (var _ in Wait(Roll(1, 6))) yield return true;
+        while (_troop.Night > .5f)
+        {
+            Body.Do(Act.Doze, .4f);
+            foreach (var _ in Wait(Roll(25, 80))) yield return true;
+            if (Chance(.6f)) foreach (var _ in Fidget()) yield return true;
         }
     }
 

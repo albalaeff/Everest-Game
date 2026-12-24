@@ -71,3 +71,31 @@ EVEREST_TEMPLE=out EVEREST_TEMPLE_DO="troop:44 hour:16.5 at:31,0,1.2,90 wait:20 
 ## Respect
 
 Swayambhu is a living place of worship for Buddhists and Hindus. The level shows what every visitor sees from outside: no sanctum is entered, no deity's likeness is invented, no rite is staged for the player. Everybody goes round the stupa clockwise. Offerings are given, never taken from a shrine by the player. Nobody can hit a monkey.
+
+## Next steps
+
+In the order in which they would add most:
+
+1. **The statues of the stair**: the pairs of lions, elephants, horses, peacocks and garudas on the upper flights, the lions by the vajra, the three painted Buddhas at the foot. Modelled from photographs and shown to somebody who knows the iconography before they go in; until then their places stay empty rather than wrong.
+2. **Monkeys and pilgrims**: today the monkeys rob, beg from and learn to trust the visitor only. Pilgrims with snack bags, grain thrown for the pigeons and taken by the monkeys, a keeper who shoos them off the table.
+3. **The hill in the city**: the small hill seen from the streets is an older, shortened one. Give it this one's outline and stupa.
+4. **The west side**: the pond monkeys swim in, the western steps, the hill of Manjushri with its flags.
+5. **Rain**: the troop huddles under eaves, wet steps, umbrellas. The sky and the wet fur are already there.
+6. **People's devotions** beyond walking, wheels, beads and joined hands: full prostrations on the boards, lamps lit, evening songs. They need the advice of someone who lives them.
+7. **Memory**: each monkey's trust in the visitor kept from one visit to the next; infants that grow.
+8. **A frame-time benchmark** of the plaza on real graphics cards, as the climb has (`docs/production.md`).
+
+## Asset wish list
+
+What code cannot make as well as the real thing. Nothing here stops the level from being played.
+
+| Wanted | For | Stands in now |
+|---|---|---|
+| Field recordings of rhesus calls (CC0 or CC BY), recorded ambience of the plaza | the troop's voice; any commercial release | generated sounds, non-commercial |
+| Scans or close photo sets, with permission, of the chaityas, Hariti's struts and toranas, the vajra's mandala drum, the stair's animals | relief and wear seen from a hand's breadth | built from plans and distant photographs |
+| Slow-motion video of macaques climbing, leaping, wrestling, sliding | the finer shades of movement | gaits from published measurements |
+| Close photographs of macaque fur, faces and hands | skin and coat at arm's length | painted by script |
+| Trees of the Kathmandu hills (chilaune, katus, utis) with leaves for close view | the wood along the stair | one broadleaf in three sizes |
+| Clothes: haku patasi, daura suruwal, monks' and nuns' robes, prayer beads | the pilgrims | the city's figures dressed for the hill |
+| Painted walls and thangkas by a Newar or Tibetan painter | the monastery and the rest houses | plain walls |
+| A recorded, licensed chant | the shrines at dawn and dusk | the city's generated one |

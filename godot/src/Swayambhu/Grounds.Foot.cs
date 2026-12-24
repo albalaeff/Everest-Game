@@ -162,7 +162,7 @@ internal sealed partial class Grounds
         }
         Line(new(262, y + 4.5f, 36.8f), new(279, y + 4.5f, 63.2f), 1.2f);
         Line(new(262, y + 4.5f, 65.2f), new(278, y + 4.5f, 35.4f), 1.3f);
-        foreach (var (x, z, c) in new[] { (28.6f, .4f, 1), (28.6f, 7.8f, 2), (-24.6f, -11.8f, 0), (-14.8f, -21.4f, 4) }) { Pole(new(x, 0, z), 7.4f); _flags.Mast(new(x, 7.3f, z), c, Roll(0, Tau)); }
+        foreach (var (x, z, c) in new[] { (29.6f, -5.4f, 1), (28.6f, 7.8f, 2), (-24.6f, -11.8f, 0), (-14.8f, -21.4f, 4) }) { Pole(new(x, 0, z), 7.4f); _flags.Mast(new(x, 7.3f, z), c, Roll(0, Tau)); }
     }
 
     // Electric lamps on iron posts light the stair and the plaza after dusk.

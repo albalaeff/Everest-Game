@@ -246,6 +246,15 @@ public sealed class Body
         Rig.Tail(_tail, Root, Up, _floor);
     }
 
+    /// <summary>Measures the body from another place, as from the feet and no longer from the hands. The body itself stays
+    /// where it is, if an act begins right after this.</summary>
+    public void Rebase(Vector3 by)
+    {
+        Root += by;
+        var off = Heading.Back(by) / Size;
+        (_last[0], _last[1], _last[2]) = (_last[0] - off.X, _last[1] - off.Y, _last[2] - off.Z);
+    }
+
     /// <summary>The body is carried by another, or was put somewhere: nothing drags behind.</summary>
     public void Shift(Vector3 by)
     {

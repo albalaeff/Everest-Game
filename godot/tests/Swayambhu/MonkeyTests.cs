@@ -107,21 +107,24 @@ public class MonkeyTests(ITestOutputHelper output)
     public void Two_minutes_in_the_yard_go_smoothly_and_with_much_to_see()
     {
         var troop = new Yard().Settle(new Tuning { Count = 24 });
-        var was = troop.Monkeys.ToDictionary(m => m, m => m.At);
+        troop.Step(Dt);
+        Vector3 Loins(Monkey m) => m.Body.Rig.At[(int)Joint.Pelvis];
+        var was = troop.Monkeys.ToDictionary(m => m, m => (At: Loins(m), m.Body.Heading));
         var seen = new HashSet<Aim>();
         int leaps = 0, off = 0, stood = 0;
-        float worst = 0;
-        string who = "";
+        float worst = 0, spin = 0;
+        string who = "", whirls = "";
         troop.Leapt = (_, up, _) => leaps += up ? 1 : 0;
         for (int i = 0; i < 120 * 60; i++)
         {
             troop.Step(Dt);
             foreach (var m in troop.Monkeys)
             {
-                float d = Vector3.Distance(was[m], m.At);
+                float d = Vector3.Distance(was[m].At, Loins(m)), turn = 2 * MathF.Acos(Math.Min(1, MathF.Abs(Quaternion.Dot(was[m].Heading, m.Body.Heading))));
                 Assert.True(float.IsFinite(d), $"{m.Role} {m.Id} is nowhere at {troop.Time:F1} s");
                 if (d > worst) (worst, who) = (d, $"{m.Role} {m.Id} {m.Aim} {m.Way.Going} {m.Body.Act} at {troop.Time:F1} s");
-                was[m] = m.At;
+                if (turn > spin) (spin, whirls) = (turn, $"{m.Role} {m.Id} {m.Aim} {m.Way.Going} {m.Body.Act} at {troop.Time:F1} s");
+                was[m] = (Loins(m), m.Body.Heading);
                 seen.Add(m.Aim);
                 if (i < 600 || m.Way.Going is not (Going.Still or Going.Walking)) continue;
                 stood++;
@@ -131,11 +134,29 @@ public class MonkeyTests(ITestOutputHelper output)
             }
         }
         output.WriteLine($"{leaps} leaps, the longest step {worst:F2} m by {who}; {off} of {stood} off the ground; {string.Join(' ', seen)}");
-        // Seven metres a second is as fast as any of them goes.
-        Assert.True(worst < .32f, $"{worst:F2} m in one step: {who}");
+        // Ten metres a second is a fall from the highest line, and nobody turns round in five pictures.
+        Assert.True(worst < .17f, $"{worst:F2} m in one step: {who}");
+        Assert.True(spin < .6f, $"{spin:F2} turned in one step: {whirls}");
         Assert.True(off < stood * .005f, $"{off} of {stood} times nothing was underfoot");
         Assert.True(leaps > 3);
         foreach (var aim in new[] { Aim.Watch, Aim.Rest, Aim.Forage, Aim.Groom, Aim.Play, Aim.Cling }) Assert.Contains(aim, seen);
+    }
+
+    [Fact]
+    public void At_night_they_sleep_high_up_and_in_the_morning_they_come_down()
+    {
+        var troop = new Yard().Settle(new Tuning { Count = 24 });
+        for (int i = 0; i < 20 * 60; i++) troop.Step(Dt);
+        double High() => troop.Monkeys.Average(m => m.At.Y);
+        double day = High();
+        troop.Night = 1;
+        for (int i = 0; i < 120 * 60; i++) troop.Step(Dt);
+        int asleep = troop.Monkeys.Count(m => m.Body.Act is Act.Doze or Act.Sit or Act.Scratch or Act.Pick or Act.Yawn or Act.Cling or Act.Ride or Act.Nurse);
+        Assert.True(asleep >= troop.Monkeys.Count * .85, $"{asleep} of {troop.Monkeys.Count} asleep: {string.Join(' ', troop.Monkeys.Select(m => m.Body.Act))}");
+        Assert.True(High() > day + .6, $"{day:F2} m by day, {High():F2} m at night");
+        troop.Night = 0;
+        for (int i = 0; i < 90 * 60; i++) troop.Step(Dt);
+        Assert.Contains(troop.Monkeys, m => m.Aim is not (Aim.Rest or Aim.Watch or Aim.Cling));
     }
 
     [Fact]

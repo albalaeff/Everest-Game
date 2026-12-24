@@ -45,7 +45,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
     private float _speed, _wait, _s, _yaw, _handAt;
     private Leap _leap;
     private Vector3 _land, _drag;
-    private Quaternion _turnFrom;
+    private Quaternion _turnFrom, _turnBy;
     private Thread? _thread;
     private bool _stopping, _off;
     private float _tight;
@@ -225,7 +225,12 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
                 // Never over an edge; along a wall there is a little give, for links begin there.
                 bool drop = !solids.Find(to, Vector3.UnitY, .35f, .24f, out _, out _);
                 float give = drop ? 0 : .09f;
-                if (off > give) (to.X, to.Z) = (to.X + (on.X - to.X) * (1 - give / off), to.Z + (on.Z - to.Z) * (1 - give / off));
+                // Whoever comes to stand beyond the edge is not put back at once, but steps back.
+                if (off > give)
+                {
+                    float back = Min(1 - give / off, (velocity.Length() + 2) * dt / off);
+                    (to.X, to.Z) = (to.X + (on.X - to.X) * back, to.Z + (on.Z - to.Z) * back);
+                }
                 _tight = 1.2f;
             }
             to.Y = body.Root.Y;
@@ -250,7 +255,9 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
             else _high = to.Y;
         }
         float before = to.Y;
-        to.Y += (_high - to.Y) * Toward(dt, velocity.LengthSquared() > .01f ? .075f : .12f);
+        // Down a high step it lets itself down, no faster than it could.
+        float most = 3.4f * dt;
+        to.Y += Clamp((_high - to.Y) * Toward(dt, velocity.LengthSquared() > .01f ? .075f : .12f), -most, most);
         _rise = Clamp((to.Y - before) / dt, -3, 3);
         body.Root = to;
         Upright(dt, turn, velocity.Length());
@@ -266,16 +273,26 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         var want = Unit(Vector3.Lerp(Vector3.UnitY, _slope, body.Act is Act.Sit or Act.Doze or Act.Eat ? .25f : .85f) - side * Clamp(turn * speed * .045f, -.28f, .28f), Vector3.UnitY);
         _up = Unit(_up + (want - _up) * Toward(dt, .10f), Vector3.UnitY);
         var heading = Look(flat.Flat(_up), _up);
-        body.Heading = _turnBack > 0 ? Quaternion.Slerp(heading, _turnFrom, Ease(0, 1, _turnBack -= dt / .22f)) : heading;
+        // What it was turned by when this began fades. Kept against the new heading, it doesn't change its mind on the way.
+        if (_turnBack >= 1) _turnBy = Quaternion.Conjugate(heading) * _turnFrom;
+        body.Heading = _turnBack > 0 ? heading * Quaternion.Slerp(Quaternion.Identity, _turnBy, Ease(0, 1, _turnBack -= dt / _turnTime)) : heading;
+        if (_turnBack <= 0) _turnTime = .22f;
         if (_drag.LengthSquared() > 1e-8f)
         {
-            var kept = _drag * Exp(-dt / .07f);
+            var kept = Fade(_drag, .07f, dt);
             body.Root -= _drag - kept;
             _drag = kept;
         }
     }
 
-    private float _turnBack;
+    private float _turnBack, _turnTime = .22f;
+
+    // What it is off its way by dies out in so many seconds, but no faster than a body can move.
+    private static Vector3 Fade(Vector3 off, float time, float dt)
+    {
+        float far = off.Length();
+        return far < 1e-5f ? Vector3.Zero : off * Max(Exp(-dt / time), 1 - 3 * dt / far);
+    }
 
     // ------------------------------------------------------------------ leaping
 
@@ -393,7 +410,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         var front = OnWall(_s + .12f * body.Size);
         var up = Unit(here.Up + front.Up * .5f + behind.Up * .5f, here.Up);
         var along = Unit(front.At - behind.At, here.Along);
-        var kept = _drag * Exp(-dt / .09f);
+        var kept = Fade(_drag, .09f, dt);
         _drag = kept;
         body.Root = here.At + kept;
         var heading = Look(along.Flat(up), up);
@@ -465,7 +482,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         if (_s < .5f) _speed = Max(_speed, .5f);
         _s += _speed * dt;
         at = thread.At(_s, out along);
-        _drag *= Exp(-dt / .08f);
+        _drag = Fade(_drag, .08f, dt);
         body.Root = at + _drag;
         body.Amount = _speed;
         var up = Unit(Vector3.UnitY.Flat(along), Vector3.UnitY);
@@ -498,7 +515,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
             }
         _thread = null;
         body.Feet.Held[0] = body.Feet.Held[1] = null;
-        body.Root = from;
+        body.Rebase(from - At);
         _drag = Vector3.Zero;
         _off = true;
         _yaw = Yaw(way);
@@ -515,7 +532,7 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         float wantS = thread.Length * .5f, step = Clamp(wantS - _s, -.32f, .32f) * Ease(1.2f, 1.6f, _wait) * Max(0, Sin(_wait * 1.9f));
         _s += step * dt;
         at = thread.At(_s, out _);
-        _drag *= Exp(-dt / .10f);
+        _drag = Fade(_drag, .10f, dt);
         body.Root = at + _drag;
         body.Amount = .45f + .55f * Drift(_wait * .5f, _lean);
         var facing = Vector3.Cross(level, Vector3.UnitY);
@@ -546,10 +563,11 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
     /// <summary>Put on another's body, or let down from it.</summary>
     public void Carry(Vector3 at, Quaternion heading, float dt, bool begin)
     {
-        if (begin) (_drag, _turnFrom, _turnBack, Going) = (At - at, body.Heading, 1, Going.Carried);
+        // What it is turned by against its bearer fades: kept so, it never changes its mind which way round to go.
+        if (begin) (_drag, _turnFrom, _turnBack, Going) = (At - at, Quaternion.Conjugate(heading) * body.Heading, 1, Going.Carried);
         _turnBack = Max(0, _turnBack - dt / .45f);
         body.Root = at + _drag * Ease(0, 1, _turnBack);
-        body.Heading = _turnBack > 0 ? Quaternion.Slerp(heading, _turnFrom, Ease(0, 1, _turnBack)) : heading;
+        body.Heading = _turnBack > 0 ? heading * Quaternion.Slerp(Quaternion.Identity, _turnFrom, Ease(0, 1, _turnBack)) : heading;
         (body.Velocity, body.Turning, _speed) = (Vector3.Zero, 0, 0);
     }
 
@@ -558,7 +576,8 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         Patch = ground.Find(beside, out var on, 1.2f, .8f);
         _yaw = Yaw(body.Ahead.Flat(Vector3.UnitY));
         (_route, _next, _off) = ([], 0, true);
-        (_turnFrom, _turnBack, _drag) = (body.Heading, 1, Vector3.Zero);
+        // It rights itself on the way down and on its feet.
+        (_turnFrom, _turnBack, _turnTime, _drag) = (body.Heading, 1, .5f, Vector3.Zero);
         Throw(Patch >= 0 ? on : beside);
     }
 

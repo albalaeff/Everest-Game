@@ -33,7 +33,8 @@ public partial class Temple
             GetTree().Quit(1);
             return;
         }
-        GetTree().Quit();
+        // Whoever has left by the road is on the way to another scene.
+        if (!_leaving) GetTree().Quit();
     }
 
     private static float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);
@@ -87,6 +88,20 @@ public partial class Temple
             // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
             case "spy": Spy(a[1], n); break;
             case "crowd": Crowd(n[0]); break;
+            // film:name:ahead,side,run,seconds[,offer] writes thirty pictures a second.
+            case "film":
+                Directory.CreateDirectory(Path.Combine(folder, a[1]));
+                for (int i = 0; i < n[3] * 30; i++)
+                {
+                    Tick(new() { Ahead = n[0], Side = n[1], Run = n[2] > 0, Offer = n.Length > 4 }, 1 / 30f);
+                    Draw();
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var frame = GetViewport().GetTexture().GetImage();
+                    frame.SaveJpg(Path.Combine(folder, a[1], $"{i:D4}.jpg"), .93f);
+                }
+                GD.Print($"TEMPLE film {a[1]} {Time.GetTicksMsec()} ms");
+                break;
+            case "hud": _hud.Visible = n[0] > 0; break;
             case "shot":
                 await Drawn();
                 using (var image = GetViewport().GetTexture().GetImage()) image.SaveJpg(Path.Combine(folder, a[1] + ".jpg"), .92f);
@@ -119,12 +134,15 @@ public partial class Temple
             var monkey = Who() ?? throw new InvalidOperationException("no monkey does " + what);
             (whom, high) = (() => (new(monkey.At.X, monkey.At.Y, monkey.At.Z), Mathf.Atan2(monkey.Body.Ahead.X, monkey.Body.Ahead.Z)), .28f);
         }
+        // From the side it was on when it began, following softly: a camera that turned with them would make one giddy.
+        var (seen, facing) = whom();
         _spy = () =>
         {
-            var (at, yaw) = whom();
-            var eye = at + new Vector3(-n[0], n[1], n[2]).Rotated(Vector3.Up, yaw);
+            var at = whom().Item1;
+            seen = seen.Lerp(at, .12f);
+            var eye = seen + new Vector3(-n[0], n[1], n[2]).Rotated(Vector3.Up, facing);
             _camera.Fov = n[3];
-            return new Transform3D(Basis.Identity, eye).LookingAt(at + Vector3.Up * high);
+            return new Transform3D(Basis.Identity, eye).LookingAt(seen.Lerp(at, .4f) + Vector3.Up * high);
         };
         _camera.GlobalTransform = _spy();
         GD.Print($"TEMPLE spies {what} at {whom().Item1}");

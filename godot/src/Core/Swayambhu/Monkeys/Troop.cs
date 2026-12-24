@@ -36,6 +36,8 @@ public sealed class Troop
     public Haunt Station { get; private set; }
     /// <summary>0 cool, 1 the heat of the day, when they rest more.</summary>
     public float Heat;
+    /// <summary>0 by day, 1 when it is dark: then they sleep, high up, where nothing reaches them.</summary>
+    public float Night;
     public int Asking { get; private set; }
     public float NextTheft = 20;
 

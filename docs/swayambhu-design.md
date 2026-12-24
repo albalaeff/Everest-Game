@@ -29,7 +29,7 @@ Five seconds are one minute of the day, as in the city: the valley fills with mi
 
 | Act | When | What you see |
 |---|---|---|
-| Rest, sun, look out | content | sits on a rail, the vajra or the dome; dozes; scratches |
+| Rest, sun, look out | content | sits on a rail, the vajra or the dome; dozes; scratches; sleeps high up at night |
 | Groom, be groomed | company | parts the fur, picks, eats; partners swap |
 | Forage, take an offering | hunger | picks from the paving; snatches from a shrine and eats up high |
 | Play-fight, chase, slide, hang from flags | playful, young | wrestling, tag round a chaitya, a run at the handrail |
@@ -37,7 +37,7 @@ Five seconds are one minute of the day, as in the city: the valley fills with mi
 | Beg, steal, barter | greedy, bold | sits before you, palm out; circles behind you; keeps the loot in sight |
 | Flee, scream, mob | fear | up the nearest wall; the alarm passes on |
 
-**Your part.** Speed, distance, gaze, food in hand and noise feed *fear* and *curiosity*. A steady stare at an adult male brings a threat; look away and it ends. Running at one monkey scatters those round it; stamping (a loud noise) scatters more, and the bold come back first.
+**Your part.** Speed, distance, gaze, food in hand and noise feed *fear* and *curiosity*. A steady stare at an adult male brings a threat; look away and it ends. Running at one monkey scatters those round it; a clap (a loud noise) scatters more, and the bold come back first.
 
 **The troop** moves as one: a loose pull towards the family and the leader's next place, a push away from anyone of higher rank inside their space (2.5 m round the alpha, none between mother and child). Panic spreads by sight and by scream, weaker with each step, and dies out in seconds.
 
@@ -47,13 +47,11 @@ Five seconds are one minute of the day, as in the city: the valley fills with mi
 
 **Cost.** One texture holds every monkey's bones and the graphics card does the bending, so the troop is a few draws. Four levels of detail, fur shells only near you. Far animals think and pose less often; unseen ones are not posed. Target: 50 monkeys at 60 frames a second, under 2 ms of processor time.
 
-**Tunables** (`Settings → Monkeys` and `TroopSettings`): number 0–50, aggression, boldness, greed, playfulness, thefts on or off, one seed.
+**Tunables** (Pause → The troop, and the record `Tuning`): number 10–60, aggression, boldness, greed, playfulness, thefts and trading on or off, one seed.
 
 ## Structure
 
-- `src/Core/Swayambhu/`: rules without the engine, unit-tested. `Hill` (plan, heights, steps), `Troop/` (needs, choice, acts, links), `Body/` (skeleton, gaits, poses, mesh).
-- `src/Swayambhu/`: the Godot side. `Temple` (level root), `Build/` (stair, stupa, shrines, trees), `Monkeys` (drawing, navigation), `Visitor` (player), `Hands` (interaction), `Notebook`, `Ambience`.
-- `tests/Swayambhu/`: rules. `tools/swayambhu-lab.tscn`: close pictures and films of any act.
+Rules without the engine in `src/Core/Swayambhu`, tested in `tests/Swayambhu`; what draws and sounds in `src/Swayambhu`; `tools/swayambhu-lab.tscn` for close pictures. The files as built, and how to play, tune and check the level: [swayambhu.md](swayambhu.md).
 
 ## Order of work, each part tested before the next
 

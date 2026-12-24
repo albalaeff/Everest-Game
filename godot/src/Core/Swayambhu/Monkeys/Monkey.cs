@@ -54,6 +54,8 @@ public sealed partial class Monkey
     private float _think, _lookFor, _stole = -99, _slid, _chased = -99, _gaveUp;
     private Func<Vector3>? _looksAt;
     private bool _firm;
+    // Where it sleeps tonight.
+    private Vector3? _bed;
     private float _worth, _begun;
     private readonly List<Seat> _seats = [];
 
@@ -114,7 +116,8 @@ public sealed partial class Monkey
         Curiosity = Clamp(Curiosity + dt / 95);
         Company = Clamp(Company + dt / Mix(330, 90, Nature.Sociable));
         bool rests = Way.Going is Going.Still or Going.Carried;
-        Tired = Clamp(Tired + dt * (rests ? -1 / 75f : Way.Speed > 2 ? 1 / 45f : 1 / 170f));
+        if (_troop.Night > .5f && Tired < .9f) Tired += dt / 30;
+        else Tired = Clamp(Tired + dt * (rests ? -1 / 75f : Way.Speed > 2 ? 1 / 45f : 1 / 170f));
         Fear = Math.Max(0, Fear - dt * (.055f + .10f * Nature.Bold) * (Fear > .5f ? 1.6f : 1));
         if (Heard >= 0 && (Heard -= dt) < 0) Scare(HeardFear, Threat);
         if (_troop.Visitor is { Here: true } v) Mind(v, dt);
@@ -174,7 +177,7 @@ public sealed partial class Monkey
     {
         float far = Mother is null ? 0 : Far(Mother.At);
         bool rest = Mother is not null && Mother.Way.Going is Going.Still && Mother.Fear < .3f && Mother.Aim is not Aim.Flee;
-        put(Aim.Cling, Mother is null ? 0 : (Carried ? .45f : .25f) + Fear * 4 + (rest ? 0 : 1.5f) + Ease(1.5f, 4, far));
+        put(Aim.Cling, Mother is null ? 0 : (Carried ? .45f : .25f) + _troop.Night + Fear * 4 + (rest ? 0 : 1.5f) + Ease(1.5f, 4, far));
         if (Mother is null || !rest) { put(Aim.Watch, .3f); return; }
         put(Aim.Play, Nature.Playful * (.25f + .7f * Company) * (_troop.Time > _slid ? 1 : .3f));
         put(Aim.Watch, .32f);
@@ -192,11 +195,12 @@ public sealed partial class Monkey
             else put(Aim.Chase, 1.7f);
         }
         put(Aim.Watch, .30f);
-        put(Aim.Rest, .28f + .75f * Tired * (.7f + .6f * _troop.Heat));
+        put(Aim.Rest, .28f + .75f * Tired * (.7f + .6f * _troop.Heat) + 1.6f * _troop.Night);
         if (Holds is not null) { put(Aim.Rest, 1.6f); return; }
         put(Aim.Forage, 1.05f * Hunger * Hunger + .08f);
         if (_troop.Food(this) is not null) put(Aim.Fetch, 1.1f + .9f * Nature.Greedy + .5f * Hunger);
-        float mood = 1 - Clamp(Fear * 2);
+        // In the dark nobody is in the mood for company, and only a banana held out wakes the bold.
+        float mood = (1 - Clamp(Fear * 2)) * (1 - .75f * _troop.Night);
         put(Aim.Groom, Company * (.35f + .7f * Nature.Sociable) * mood * (Role is Role.Loner ? .1f : 1));
         if (Role is Role.Juvenile || Role is Role.Male or Role.Female && Nature.Playful > .45f)
         {
@@ -209,7 +213,7 @@ public sealed partial class Monkey
         }
         float strayed = Far(_troop.Station.At) - _troop.Station.Reach * (Role is Role.Loner ? 2.2f : 1);
         put(Aim.Follow, Ease(0, 24, strayed) * (Role is Role.Loner ? .5f : 1.15f));
-        if (Role is Role.Alpha or Role.Male) put(Aim.Displace, .16f + .30f * Nature.Fierce * (_troop.Time - _chased > 45 ? 1 : 0));
+        if (Role is Role.Alpha or Role.Male) put(Aim.Displace, (.16f + .30f * Nature.Fierce * (_troop.Time - _chased > 45 ? 1 : 0)) * (1 - _troop.Night));
         if (!v.Here || d > 22) return;
         float calm = mood * (.3f + .7f * Nature.Bold + .4f * Trust);
         bool fed = v.Hand is { Edible: true };
