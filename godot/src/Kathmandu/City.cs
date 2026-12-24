@@ -47,6 +47,7 @@ public partial class City : Node3D
     private readonly string _probe = OS.GetEnvironment("EVEREST_KTM_CHECK");
     private bool _checking;
     private CitySound _sound = null!;
+    private StupaSound _bells = null!;
     private bool _inShop;
     private string? _checkFolder;
     private string SaveFolder => _checkFolder ?? Main.Saves;
@@ -86,6 +87,7 @@ public partial class City : Node3D
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
+        _bells = new StupaSound(this, _valley, _life);
         Vehicle.Impact = _sound.Impact;
         _life.Horn = _sound.TrafficHorn;
         _crowd.Horn = _sound.TrafficHorn;
@@ -154,6 +156,7 @@ public partial class City : Node3D
         _hud.QueueRedraw();
         _sound.Pause(next != Page.Play);
         _crowd.Pause(next != Page.Play);
+        _bells.Pause(next != Page.Play);
     }
 
     internal void Select()
@@ -444,6 +447,8 @@ public partial class City : Node3D
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);
+        _bells.Hear(InTerminal || _inShop, ShutIn);
+        _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
         _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);
         _hud.QueueRedraw();

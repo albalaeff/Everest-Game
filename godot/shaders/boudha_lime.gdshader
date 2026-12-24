@@ -73,6 +73,8 @@ void fragment() {
             float wet = smoothstep(.50, .78, run * .7 + fine * .3) * .40;
             base = mix(base, base * vec3(.56, .55, .47), wet * (1. - .5 * abs(up.y)));
             base = mix(base, base * vec3(.62, .57, .46), smoothstep(.62, .25, open) * .5);
+            // What keeps the sky off a wall here is a frame or a ledge a hand deep: its shade is slight.
+            open = mix(open, 1., .5);
         }
         rough = .93;
         bounce = .62;

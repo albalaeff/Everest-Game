@@ -109,6 +109,7 @@ internal sealed partial class Valley
         UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);
         Boudhanath.Step(dt, camera, Day);
+        BoudhaBirds.Step(dt, camera, Day);
         foreach (var surface in new[] { _m.Surface, _parts.Surface })
         {
             surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));

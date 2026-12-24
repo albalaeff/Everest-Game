@@ -67,7 +67,7 @@ public partial class City
                 _feet.Position = Streets.Ason + Streets.P(1, 1.5f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (t > 20) _crowd.Watch(1 / 60f);
-                if ((int)(t / 10) != (int)((t - 1 / 60f) / 10)) GD.Print($"BAZAAR pigeons {t:F0} s: " + _valley.Asan.Birding());
+                if ((int)(t / 10) != (int)((t - 1 / 60f) / 10)) GD.Print($"BAZAAR pigeons {t:F0} s: " + _valley.Asan.Loft.Birding());
             }
             GD.Print("BAZAAR watch: " + _crowd.Report());
             GD.Print("BAZAAR map" + _crowd.Map(24) + "\nEND");
@@ -122,6 +122,7 @@ public partial class City
             image.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
             await Drift(view, System.IO.Path.Combine(folder, part[0]));
             GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
+            if (_valley.BoudhaBirds.Loft is { } loft && p.DistanceTo(Streets.Stupa) < 100) GD.Print($"BAZAAR stupa's pigeons: {loft.Birding()}\nBAZAAR stupa's sound: {_bells.Playing()}");
         }
         if (OS.GetEnvironment("EVEREST_KTM_SHOTS") == "")
             for (int z = -56; z <= 56; z += 8)
@@ -140,7 +141,7 @@ public partial class City
         {
             _feet.Position = Streets.Ason + Streets.P(1, 4.4f) + Vector3.Up * _valley.Grade.Height(Streets.Ason);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            found = _valley.Asan.Find(doing, since);
+            found = _valley.Asan.Loft.Find(doing, since);
         }
         GetViewport().Disable3D = false;
         if (found is not { } bird) return;

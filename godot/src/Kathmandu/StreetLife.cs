@@ -38,6 +38,10 @@ internal sealed partial class StreetLife
     internal Node3D? Passing(string kind, int nth, Vector3 near) => kind == "Pilgrim" ? _people.Where(p => p.ByWall && p.Body.Visible && p.Speed > .5f)
         .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body : _motors.Where(m => m.Kind.Name == kind && m.Speed > 3)
         .OrderBy(m => m.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body;
+    /// <summary>The men who walk along the prayer wheels, the nearest first.</summary>
+    internal IEnumerable<Node3D> Praying(Vector3 near, float within) => _people.Where(p => p.ByWall && p.Body.Visible && p.Chat <= 0
+        && !_cast[p.Style].ResourcePath.Contains("Female") && p.Body.Position.DistanceSquaredTo(near) < within * within)
+        .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Select(p => p.Body);
     private readonly TrafficAudio _trafficAudio;
     internal readonly RoadContacts Contacts;
     private readonly CityFleet _fleet;
@@ -66,6 +70,7 @@ internal sealed partial class StreetLife
         _weather = new StreetWeather(root);
         _fronts = valley.Fronts;
         _stupa = valley.Boudhanath;
+        _birds = valley.BoudhaBirds;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
         var names = new[] { "Security_Male_01" }.Concat(
             Enumerable.Range(1, 21).SelectMany(i => new[] { $"Male_Adult_{i:00}", $"Female_Adult_{i:00}" }))
@@ -271,6 +276,8 @@ internal sealed partial class StreetLife
         /// <summary>How far from the stupa a pilgrim walks round it. Whoever walks by the wall keeps a hand on its wheels.</summary>
         public float Orbit = BoudhaPlan.Kora;
         public bool ByWall;
+        /// <summary>For how many more arcs of the way they walk further out, round somebody who stands in it.</summary>
+        public int Skirt;
         public int Arcs => ByWall ? WallArcs : PathArcs;
     }
 

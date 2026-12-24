@@ -275,10 +275,10 @@ internal sealed partial class Crowd
             foreach (var s in _souls) if (s.Ride is null && !s.Keeper) Walk(s, dt);
         }
         foreach (var s in _souls) Animate(s, dt);
-        _tole.Walkers.Clear();
-        _tole.Walkers.Add(player);
-        _tole.Standing.Clear();
-        foreach (var s in _souls) if (!s.Away && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) (s.There ? _tole.Standing : _tole.Walkers).Add(s.At);
+        _tole.Loft.Walkers.Clear();
+        _tole.Loft.Walkers.Add(player);
+        _tole.Loft.Standing.Clear();
+        foreach (var s in _souls) if (!s.Away && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) (s.There ? _tole.Loft.Standing : _tole.Loft.Walkers).Add(s.At);
         Draw(eye);
         Things(eye, dt);
         Bodies(player, driving);

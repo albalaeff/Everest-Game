@@ -28,7 +28,7 @@ public sealed class PigeonPlace
     private readonly float[] _top = new float[N * N];
     private readonly (Vector3 At, Vector3 Up, bool Hard)[] _roof = new (Vector3, Vector3, bool)[N * N];
     private readonly byte[] _clear = new byte[W * W * H];
-    private readonly float _base;
+    private readonly float _base, _perch;
     private float[] _sky = [];
     private readonly List<float[]> _ways = [];
 
@@ -37,9 +37,11 @@ public sealed class PigeonPlace
     /// <summary>How high a flock wheels: over the roofs round the square.</summary>
     public float Wheel { get; private set; }
 
-    public PigeonPlace(Func<float, float, float> floor)
+    /// <summary>The height of the ground, and how high above it a bird sits down: out of people's reach.</summary>
+    public PigeonPlace(Func<float, float, float> floor, float perch = 2.1f)
     {
         _floor = floor;
+        _perch = perch;
         _base = floor(0, 0) - 1.5f;
         Array.Fill(_top, -99);
         Array.Fill(_clear, (byte)9);
@@ -97,6 +99,26 @@ public sealed class PigeonPlace
         if (at.Y < ground + .01f) return;
         if (Box(at) is >= 0 and var box && at.Y > ground + .12f) _clear[box] = 0;
         if (Tile(at.X, at.Z) is >= 0 and var tile && at.Y < ground + 1.1f) _low[tile] = true;
+    }
+
+    /// <summary>Houses and walls can come as heights instead: how many half-metre squares there are each way, and the
+    /// middle of one.</summary>
+    public const int Squares = W;
+    public static float Square(int i) => (i + .5f) * Cell - Reach;
+
+    /// <summary>Takes in how high whatever stands on one square reaches: in the way of a bird, and nothing to sit on.</summary>
+    public void Raise(int i, int j, float top)
+    {
+        float x = Square(i), z = Square(j), ground = _floor(x, z);
+        if (top < ground + .1f) return;
+        for (int k = 0; k < H && _base + k * Cell < top; k++) _clear[(k * W + j) * W + i] = 0;
+        for (float dx = -.2f; dx < .21f; dx += .1f)
+            for (float dz = -.2f; dz < .21f; dz += .1f)
+            {
+                int tile = Tile(x + dx, z + dz);
+                _low[tile] = true;
+                if (top > _top[tile]) (_top[tile], _roof[tile]) = (top, (new(x + dx, top, z + dz), Vector3.UnitY, false));
+            }
     }
 
     /// <summary>Works out rooms, perches and ways once every triangle is in. Slow: meant for another thread.</summary>
@@ -262,7 +284,7 @@ public sealed class PigeonPlace
             {
                 var (at, up, hard) = _roof[j * N + i];
                 float floor = _floor(at.X, at.Z);
-                if (!hard || at.Y < floor + 2.1f || at.Y > Wheel - 1 || at.X * at.X + at.Z * at.Z > 17 * 17) continue;
+                if (!hard || at.Y < floor + _perch || at.Y > Wheel - 1 || at.X * at.X + at.Z * at.Z > 17 * 17) continue;
                 // An edge: the way out over the drop.
                 var drop = Vector3.Zero;
                 bool flush = true;

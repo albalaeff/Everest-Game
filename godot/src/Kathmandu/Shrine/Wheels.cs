@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Everest.Core.Kathmandu;
 using Godot;
 using static System.MathF;
@@ -30,6 +31,22 @@ internal sealed partial class Precinct
             float b = (i + .5f) * Tau / BoudhaPlan.Sides;
             Put("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
             _rows[i] = new(_kit, _root, Side(i), BoudhaPlan.Wheels(i), HandHigh, BoudhaPlan.Hung) { Turned = (at, speed) => Turned?.Invoke(at, speed) };
+        }
+    }
+
+    /// <summary>The triangles the wall is drawn with near a point, three corners each, in the city.</summary>
+    internal void Outline(List<Vector3> to, Vector3 near, float reach)
+    {
+        void Take(string part, Transform3D place)
+        {
+            if ((Centre + place.Origin).DistanceTo(near with { Y = Centre.Y }) > reach + BoudhaPlan.Half) return;
+            foreach (var corner in _kit.Part(part, 1).GetFaces()) to.Add(Centre + place * corner);
+        }
+        for (int i = 0; i < BoudhaPlan.Sides; i++)
+        {
+            Take(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i));
+            float b = (i + .5f) * Tau / BoudhaPlan.Sides;
+            Take("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f));
         }
     }
 

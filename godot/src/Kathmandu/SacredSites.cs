@@ -46,6 +46,7 @@ internal sealed partial class Valley
         // otherwise never advance the generator shared by the rest of the city.
         for (int i = 0; i < 16 * 60; i++) _random.NextSingle();
         Boudhanath = new Shrine.Precinct(_root, Stupa + Y(_m.Offset), _m.Grain);
+        BoudhaBirds = new(_root, Grade, Boudhanath);
         _m.Level(0);
 
         // These centres are also planting exclusions for the small streamed

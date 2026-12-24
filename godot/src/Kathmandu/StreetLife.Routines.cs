@@ -135,6 +135,12 @@ internal sealed partial class StreetLife
             }
             p.Expression!.Update(_time, p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14);
         }
+        if (_birds.Loft is not { } loft) return;
+        loft.Walkers.Clear();
+        loft.Walkers.Add(viewer);
+        loft.Standing.Clear();
+        foreach (var p in _near)
+            if (StupaPigeons.Near(p.Body.Position)) (p.Standing ? loft.Standing : loft.Walkers).Add(p.Body.Position);
     }
 
     private void Think(Walker p, float dt)
@@ -174,9 +180,11 @@ internal sealed partial class StreetLife
         p.NextStop = p.Home;
         if (p.Person.Job == Trade.Pilgrim)
         {
-            p.Corners = p.Person.Goal == Errand.Circuit ? p.Arcs : 0;
+            // Round and round until it is time to rest, then over to the houses, out of the others' way.
+            p.Corners = p.Person.Goal == Errand.Circuit ? 1 << 20 : 0;
             if (p.Corners > 0) NextArc(p);
-            else p.Target = p.Body.Position;
+            else p.Target = Stupa + ((p.Body.Position - Stupa) with { Y = 0 }).Normalized() * (BoudhaPlan.KoraOut + .7f);
+            p.Facing = Stupa - p.Body.Position;
         }
     }
 
@@ -214,18 +222,23 @@ internal sealed partial class StreetLife
     private const int PathArcs = 104, WallArcs = 7 * BoudhaPlan.Sides;
     private const float ByWheels = .56f;
     private readonly Shrine.Precinct _stupa;
+    private readonly StupaPigeons _birds;
 
     private static Vector3 OnRound(Walker p)
     {
         const float side = Mathf.Tau / BoudhaPlan.Sides;
         float far = p.ByWall ? p.Orbit / Mathf.Cos(p.Bearing - Mathf.Round(p.Bearing / side) * side) : p.Orbit;
+        if (p.Skirt > 0) far += .95f;
         return Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * far;
     }
 
     private static void NextArc(Walker p)
     {
         // South -> west on the XZ plan. Keep the stupa on the walker's right.
-        p.Bearing -= Mathf.Tau / p.Arcs;
+        p.Skirt = Math.Max(0, p.Skirt - 1);
+        float turn = Mathf.Tau / p.Arcs;
+        // By the wall the arcs end at its corners, also after a step aside.
+        p.Bearing = p.ByWall ? (Mathf.Ceil(p.Bearing / turn - .52f) - .5f) * turn : p.Bearing - turn;
         p.Target = OnRound(p);
     }
 
@@ -331,6 +344,13 @@ internal sealed partial class StreetLife
         {
             Stand(p, dt, heading);
             p.Wait += dt;
+            // Somebody stands in the way round: a step aside, and past them.
+            if (p.Wait > .7f && p.Corners > 1 && p.Person.Job == Trade.Pilgrim)
+            {
+                (p.Wait, p.Skirt) = (0, 3);
+                p.Bearing = Mathf.Atan2(body.Position.X - Stupa.X, body.Position.Z - Stupa.Z) - .35f / p.Orbit;
+                p.Target = OnRound(p);
+            }
             if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
             {
                 // Keep a completed trade intact when the player blocks the return path.

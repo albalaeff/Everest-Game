@@ -65,12 +65,12 @@ internal sealed partial class Crowd
     {
         (_nextCall, _nextBell, _nextTake) = (_nextCall - dt, _nextBell - dt, _nextTake - dt);
         for (int i = 0; i < _quiet.Length; i++) _quiet[i] -= dt;
-        if (_tole.Startled > 2 && _nextTake < 0)
+        if (_tole.Loft.Startled > 2 && _nextTake < 0)
         {
             _nextTake = 5;
-            Sound(_take, _tole.Fright + Vector3.Up * .5f, -10, .95f + _random.NextSingle() * .1f);
+            Sound(_take, _tole.Loft.Fright + Vector3.Up * .5f, -10, .95f + _random.NextSingle() * .1f);
         }
-        _tole.Startled = 0;
+        _tole.Loft.Startled = 0;
         if (_nextCall < 0) Call();
         Fry(dt);
     }

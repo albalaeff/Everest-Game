@@ -16,6 +16,7 @@ internal sealed partial class Valley
         p.DistanceSquaredTo(Stupa) < radius * radius || BoudhaPlan.OnLane(p.X - Stupa.X, p.Z - Stupa.Z, margin);
 
     internal Shrine.Precinct Boudhanath { get; private set; } = null!;
+    internal StupaPigeons BoudhaBirds { get; private set; } = null!;
 
     // How many numbers each street that moved took from the city's stream where it lay before. The first link of
     // the loop stands for the whole of it.

@@ -92,7 +92,7 @@ internal sealed partial class StreetLife
         {
             // Off the wheels while they stand and talk, and past the way in.
             var palm = _stupa.Feel(p.Body.Position, .3f);
-            bool on = p.Speed > .3f && (palm.Wheel >= 0 || _stupa.Feel(p.Body.Position, .75f).Wheel >= 0 || _stupa.Feel(p.Body.Position, 0).Wheel >= 0);
+            bool on = p.Speed > .3f && _stupa.Beside(p.Body.Position).Off < .8f && (palm.Wheel >= 0 || _stupa.Feel(p.Body.Position, .75f).Wheel >= 0 || _stupa.Feel(p.Body.Position, 0).Wheel >= 0);
             if (p.Hands!.Turn(p.Body, palm, on, dt)) _stupa.Brush(palm, p.Speed);
         }
         else if (p == _resident)
