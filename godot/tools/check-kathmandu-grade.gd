@@ -431,7 +431,7 @@ var last_brake := Vector2.ZERO
 # As a driver would, wait until nobody rides past or stands at the kerb where the 4x4 is about to be.
 func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
     var side := along.cross(Vector3.UP)
-    for i in 2400:
+    for i in 5400:
         if not fleet.any(func(body):
                 var off: Vector3 = body.global_position - spot
                 return absf(off.dot(side)) < 2.8 and off.dot(along) > -back and off.dot(along) < ahead):
@@ -493,7 +493,8 @@ func drive(a: Vector3, b: Vector3, wet := false):
         key(KEY_C, false)
     key(KEY_L, true)
     key(KEY_L, false)
-    await wait_for_gap(car.position, along, 0, 26)
+    # Nor may anybody overtake and pull up in front: this driver doesn't look.
+    await wait_for_gap(car.position, along, 45, 31)
     key(KEY_W, true)
     var run := 0.0
     var speed := 0.0
@@ -771,6 +772,9 @@ func check():
         fail("Missing ground materials, depressions or raised covers", GATE)
     check_kerbs()
     check_storefronts()
+    # Half past ten: the morning's shower would catch a driver who has to wait for the traffic.
+    key(KEY_F8, true)
+    key(KEY_F8, false)
     var first := Engine.get_physics_frames()
     var start := Time.get_ticks_msec()
     sound.start(current_scene)

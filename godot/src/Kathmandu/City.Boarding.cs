@@ -144,15 +144,15 @@ public partial class City
         if (_doorTime > 7) (_walksUp, _slips) = (false, true);
     }
 
-    /// <summary>For how long to stand by the shut door: a wall stays where it is, but the traffic goes by.</summary>
+    /// <summary>For how long to stand by the shut door: a wall stays where it is, but people and traffic go by.</summary>
     private bool Waits(float dt)
     {
         const float civil = 1.2f, patient = 5;
         float before = _patience;
         _patience += dt;
         if (_patience < civil) return true;
-        if (_patience >= patient || !Free(Walls) || Free(Walls | Traffic)) return false;
-        if (before < civil) Say("Waiting for a gap in the traffic");
+        if (_patience >= patient || !Free(Walls) || Free(Walls | Traffic | People)) return false;
+        if (before < civil) Say("Waiting until the way is clear");
         return true;
 
         bool Free(uint mask) => DoorRoom(mask) is var room && room >= DriverDoor.Narrow
