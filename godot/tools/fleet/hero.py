@@ -103,6 +103,20 @@ CAR = Wagon(
     deep=0.30,
 )
 HATCH = Outline("front", mirrored([(0.618, 1.772), (0.668, 1.150), (0.668, 0.745)]), 0.05)
+# The front door, seen from the side. The driver's opens: src/Kathmandu/DriverDoor.cs hangs it.
+DOOR = Outline(
+    "side",
+    [
+        (-0.905, 0.385),
+        (-0.945, 0.75),
+        (-0.950, 1.118),
+        (-0.560, 1.755),
+        (0.330, 1.795),
+        (0.330, 0.385),
+    ],
+    0.05,
+)
+THICK = 0.045
 TRACK = 0.872
 
 
@@ -189,22 +203,6 @@ def cut():
         Outline(
             "side",
             [
-                (-0.905, 0.385),
-                (-0.945, 0.75),
-                (-0.950, 1.118),
-                (-0.560, 1.755),
-                (0.330, 1.800),
-                (0.330, 0.385),
-            ],
-            0.05,
-        ),
-        lambda m: aside(m) & (m[:, 1] < 1.775),
-        over=skin,
-    )
-    s.gap(
-        Outline(
-            "side",
-            [
                 (0.330, 0.385),
                 (0.330, 1.800),
                 (1.240, 1.790),
@@ -237,11 +235,16 @@ def cut():
 
 def build():
     b = Build("Hero")
+    b.sided = ("Door",)
     s = cut()
-    h = copy.deepcopy(s)
+    h, d = copy.deepcopy(s), copy.deepcopy(s)
     every = tuple(dict.fromkeys(n.removesuffix(LIP) for n in s.names))
     back = lambda m: (m[:, 5] > 0.30) & (m[:, 2] > 1.80)
     s.mark("open", HATCH, back, over=every, at=0.0025)
+    flank = lambda m: (m[:, 0] > 0.6) & (m[:, 3] > -0.3) & (np.abs(m[:, 2]) < 1.1)
+    s.mark("doorway", DOOR, flank, over=every, at=0.0025)
+    d.mark("rest", lambda p: -DOOR(p), flank, over=every, at=0.0025)
+    d.label[d.of(*every)[...] & ~flank(d.middle)] = d.id("rest")
     h.mark("lid", HATCH, back, over=("paint",), at=-0.0025)
     h.mark(
         "rest",
@@ -255,6 +258,16 @@ def build():
         tint=0.44,
         skid=dict(colour="a9adb0", stuff="alloy"),
         open=dict(open=True, sink=0.0, reveal=0.045, frame="191a1c"),
+        doorway=dict(
+            open=True,
+            bare=True,
+            sink=0.010,
+            wall="141516",
+            wall_stuff="rubber",
+            reveal=0.060,
+            frame="ffffff",
+            frame_stuff="paint",
+        ),
         screen=dict(
             colour="8fa6a0", glass=0.16, sink=0.002, reveal=0.03, wall="121313", mesh="Windscreen"
         ),
@@ -274,13 +287,13 @@ def build():
             (1.70, "3b3c3f", "plastic"),
             (9, "4a4a4b", "cloth"),
         ],
-        skip=(*CUTS, "open"),
+        skip=(*CUTS, "open", "doorway"),
     )
     b.mesh = "Hatch"
     panel = {
         n: {**v, "mesh": "Hatch"}
         for n, v in skins.items()
-        if n not in ("open", "screen", "paint", "well", "under")
+        if n not in ("open", "doorway", "screen", "paint", "well", "under")
     }
     panel["lid"] = {**skins["paint"], "mesh": "Hatch"}
     b.body(
@@ -307,7 +320,24 @@ def build():
         skip=(*CUTS, "paint", "rest", "well", "under", "trim", "gloss", "skid", "chrome", "open"),
     )
     lid(b)
+    b.mesh = "Door"
+    leaf = [n for n in d.names if n.removesuffix(LIP) not in ("rest", "well", "under")]
+    b.body(
+        d,
+        {n: v for n, v in skins.items() if n not in ("open", "doorway", "screen", "well", "under")},
+        edge=(d.of(*leaf), THICK, "ffffff", "paint"),
+    )
+    b.bare = True
+    b.liner(
+        d,
+        lambda m: np.ones(len(m), bool),
+        THICK,
+        [(1.14, "26282c", "plastic"), (9, "1d1e20", "plastic")],
+        skip=(*CUTS, "rest", "well", "under", "chrome", "skid"),
+    )
+    b.bare = False
     b.mesh = None
+    doorway(b)
     front(b)
     sides(b)
     roof(b)
@@ -318,6 +348,60 @@ def build():
         )
     )
     return b
+
+
+def doorway(b):
+    """What shows once the front door is open: the sill, the latch and its striker, the hinges."""
+    b.bare = True
+    with b.both(), b.near():
+        b.at(0.815, 0.372, -0.29)
+        b.box(0.205, 0.088, 1.215, "17181a", "plastic", r=0.012)
+        b.at(0.820, 0.4165, -0.29)
+        b.box(0.150, 0.004, 1.06, "8d9194", "alloy", r=0.0015)
+        # The striker on the pillar: a plate and the loop the latch closes round.
+        b.at(0.930, 0.935, 0.3375)
+        b.box(0.030, 0.070, 0.005, "8d9194", "steel", r=0.0015)
+        b.at()
+        b.tube(
+            [
+                [0.930, 0.915, 0.337],
+                [0.930, 0.917, 0.320],
+                [0.930, 0.935, 0.316],
+                [0.930, 0.953, 0.320],
+                [0.930, 0.955, 0.337],
+            ],
+            0.004,
+            "aeb2b4",
+            "steel",
+            sides=6,
+        )
+        b.mesh = "Door"
+        b.at(0.930, 0.935, 0.3255)
+        b.box(0.034, 0.085, 0.004, "303234", "steel", r=0.0015)
+        for y in (0.560, 0.985):
+            b.at(0.930, y, -0.925)
+            b.box(0.040, 0.060, 0.050, "ffffff", "paint", r=0.008)
+        # The loop on the lining a hand pulls it shut by, where DriverDoor.cs reaches for it.
+        b.at()
+        b.tube(
+            [
+                [0.842, 0.955, -0.165],
+                [0.803, 0.955, -0.157],
+                [0.783, 0.955, -0.130],
+                [0.782, 0.955, -0.070],
+                [0.783, 0.955, -0.010],
+                [0.803, 0.955, 0.017],
+                [0.842, 0.955, 0.025],
+            ],
+            0.0115,
+            "1d1e20",
+            "leather",
+            sides=10,
+            n=22,
+        )
+        b.mesh = None
+    b.at()
+    b.bare = False
 
 
 def lid(b):
@@ -442,8 +526,9 @@ def front(b):
 def sides(b):
     black = "191a1b"
     with b.both():
-        for z in (0.165, 1.080):
-            parts.handle(b, CAR.solid, z, 0.985, long=0.17, colour="c9cdd0", stuff="chrome")
+        parts.handle(b, CAR.solid, 1.080, 0.985, long=0.17, colour="c9cdd0", stuff="chrome")
+        b.mesh = "Door"
+        parts.handle(b, CAR.solid, 0.165, 0.985, long=0.17, colour="c9cdd0", stuff="chrome")
         # Mirrors, their glass let into the back. Cabin.cs hangs a live one before it.
         c = np.array([1.072, 1.237, -0.770])
 
@@ -487,6 +572,7 @@ def sides(b):
         )
         b.at(1.072 + 0.118, 1.215, -0.825, ry=-20)
         b.box(0.030, 0.012, 0.050, "d98a35", "amber", r=0.004)
+        b.mesh = None
         # A step along the sill on its brackets.
         b.at(0.985, 0.318, -0.02)
         b.box(0.170, 0.034, 1.74, black, "plastic", r=0.014, crisp=3)
@@ -498,13 +584,17 @@ def sides(b):
         b.at()
         parts.flaps(b, CAR, TRACK, 0.27, 0.19)
         # A bright line under the windows.
-        z = np.linspace(-0.96, 1.96, 40)
-        q = parts.ray(
-            CAR.solid, np.c_[np.full(40, 2.0), 1.119 + 0.006 * (z + 0.96) / 2.9, z], (-1, 0, 0)
-        )
-        b.tube(q + [0.001, 0, 0], 0.0065, "c9cdd0", "chrome", sides=5)
+        for mesh, z0, z1, n in (("Door", -0.944, 0.3255, 18), (None, 0.3345, 1.96, 22)):
+            b.mesh = mesh
+            z = np.linspace(z0, z1, n)
+            q = parts.ray(
+                CAR.solid, np.c_[np.full(n, 2.0), 1.119 + 0.006 * (z + 0.96) / 2.9, z], (-1, 0, 0)
+            )
+            b.tube(q + [0.001, 0, 0], 0.0065, "c9cdd0", "chrome", sides=5)
     for s in (-1, 1):
+        b.mesh = "Door" if s > 0 else None
         parts.decal(b, CAR.solid, (s * 0.98, 0.790, -0.31), 0.50, 0.25, "door", s * 90)
+    b.mesh = None
     parts.pipe(b, [[0.42, 0.33, 1.2], [0.60, 0.34, 1.9], [0.62, 0.335, 2.17]], 0.030)
     # The snorkel up the left pillar.
     p = lambda y, z, out: parts.ray(CAR.solid, np.array([[2.0, y, z]]), (-1, 0, 0))[0][0] + out

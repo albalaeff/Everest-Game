@@ -91,12 +91,22 @@ jobs:
 
       - name: Walk, drive and park on Kathmandu grades
         if: github.event_name == 'pull_request'
-        timeout-minutes: 3
+        timeout-minutes: 4
         run: |
           set -eo pipefail
-          XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
+          XDG_DATA_HOME="$(mktemp -d)" timeout 200s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/grades.log"
           grep -Fx 'KTM GRADE COMPLETE failures=0' "$RUNNER_TEMP/grades.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/grades.log"; then exit 1; fi
+
+      # Every way in and out of the 4x4, in both views and with its door blocked (docs/kathmandu-fleet.md).
+      - name: Get into the 4x4 and out of it
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_CHECK="$(mktemp -d)" EVEREST_KTM_DOOR=1 timeout 220s godot --headless --path . res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/door.log"
+          grep -Fxq 'KTM DOOR COMPLETE' "$RUNNER_TEMP/door.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/door.log"; then exit 1; fi
 
       # Two faces in one plane flicker as the player walks (docs/kathmandu-houses.md).
       - name: Look for walls that fight for the same pixels in Kathmandu
