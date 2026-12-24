@@ -10,7 +10,7 @@ uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D signs : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D windows : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D boards : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform vec3 accents[64];
 uniform float dusk = 0.;
@@ -33,7 +33,6 @@ varying flat float kind;
 varying flat vec3 tint;
 varying flat vec3 other;
 varying flat float seed;
-varying flat float role_first;
 varying flat vec3 shell; // windows on this face, storeys' start, where the painted ones take over
 
 float hash(vec2 p) {
@@ -62,7 +61,6 @@ void vertex() {
     cell = vec2(0.);
     float role = floor(UV2.x / 32.);
     kind = UV2.x - role * 32.;
-    role_first = float(role < .5);
     seed = INSTANCE_CUSTOM.g;
     shell = vec3(0.);
     float painted = facade_range * (INSTANCE_CUSTOM.b < .95 ? .52 : 1.) - 72.;
@@ -257,28 +255,12 @@ void fragment() {
     } else if (kind == 17.) { // Lamp
         glow = tint * (.32 + 3.2 * power);
         rough = .5;
-    } else if (kind == 18.) { // Packets, tins, bolts of cloth
-        vec2 face = abs(pane - .5);
-        if (role_first > .5) { // Stock drawn on a board behind a window: shelves of packets, some gaps
-            vec2 q = vec2(uv.x + seed * 9., -uv.y) / vec2(.15, .36);
-            float row = floor(q.y);
-            q.x += hash(vec2(row, seed * 31.)) * 5.;
-            float id = hash(vec2(floor(q.x), row)), tall = .42 + .46 * hash(vec2(row, floor(q.x) + 7.));
-            vec2 f = fract(q);
-            float pack = step(.08, f.x) * step(f.x, .93) * step(.1, f.y) * step(f.y, tall) * step(.13, id);
-            vec3 hue = id < .3 ? vec3(.62, .57, .46) : id < .45 ? vec3(.42, .07, .055) : id < .6 ? vec3(.06, .13, .27) : id < .75 ? vec3(.60, .36, .07) : id < .88 ? vec3(.10, .23, .12) : vec3(.33, .14, .20);
-            float label = step(abs(f.x - .5), .27) * step(abs(f.y - tall * .55), .11);
-            base = mix(vec3(.055, .045, .035), mix(hue, vec3(.62, .58, .48), label * .75), pack);
-            base = mix(base, vec3(.16, .10, .06), step(f.y, .075));
-            base = mix(vec3(.13, .10, .08), base, 1. - smoothstep(.10, .32, aa));
-        } else {
-            base = mix(base, base.gbr, .35 * step(.6, age)) * .8;
-            base = mix(base, vec3(.60, .56, .46), step(abs(pane.y - .45), .16) * step(face.x, .33) * .8);
-            base *= 1. - .5 * step(abs(fract(pane.y * 11.) - .5), .2) * step(abs(pane.y - .45), .1) * step(face.x, .22) * (1. - smoothstep(.004, .012, aa));
-        }
-        base *= .75 + .3 * mid.g;
-        glow = base * power * .35;
-        rough = .45;
+    } else if (kind == 18.) { // An open shop from across the street: a photograph of it as it is set out
+        float n = floor(seed + .5);
+        vec2 at = vec2(mod(n, 24.), floor(n / 24.)) * vec2(128., 104.) + 2. + pane * vec2(124., 100.);
+        base = texture(windows, at / vec2(3072., 2080.)).rgb;
+        glow = base * power * .55;
+        rough = .8;
     } else if (kind == 19.) { // Cement floors and terrace paving
         vec2 q = uv / .46;
         vec2 d = abs(fract(q) - .5);
@@ -286,23 +268,11 @@ void fragment() {
         base *= (.72 + .34 * wide.g + .2 * mid.r) * (1. - .3 * joint);
         base = mix(base, base * .5, smoothstep(.5, .8, wide.r * .5 + mid.g * .5) * .55);
         rough = .93;
-    } else if (kind == 20. || kind == 21.) { // Handbills, and painted hoardings from the sign sheet
-        float id = hash(vec2(seed * 61., 2.) + tint.rg);
-        if (kind == 21.) {
-            vec2 at = vec2(mod(floor(id * 32.), 4.), floor(id * 8.)) * vec2(1024., 128.) + 10. + pane * vec2(1004., 108.);
-            base = texture(signs, at / vec2(4096., 2048.)).rgb;
-            glow = base * power * .4;
-        } else {
-            float line = step(.45, fract(pane.y * 13.)) * step(hash(vec2(floor(pane.y * 13.), floor(pane.x * 9.) + id)), .75);
-            base = mix(base, base * .25, line * (1. - smoothstep(.006, .03, aa)));
-        }
-        base *= .7 + .4 * wide.g;
-        rough = .6;
-    } else if (kind == 22. || kind == 23.) { // Shop boards and hanging signs, lit from behind after dark
-        float columns = kind == 22. ? 4. : 16., n = floor(seed + .5);
-        vec2 size = kind == 22. ? vec2(1024., 128.) : vec2(256.);
+    } else if (kind == 20. || kind == 21.) { // Shop boards and hanging signs, lit from behind after dark
+        float columns = kind == 20. ? 4. : 16., n = floor(seed + .5);
+        vec2 size = kind == 20. ? vec2(1024., 128.) : vec2(256.);
         vec2 at = vec2(mod(n, columns), floor(n / columns)) * size + 6. + pane * (size - 12.);
-        if (kind == 23.) at.y += 1536.;
+        if (kind == 21.) at.y += 1536.;
         base = texture(boards, at / vec2(4096., 2048.)).rgb * (.74 + .3 * wide.g);
         glow = base * power * step(.3, hash(floor(world.xz * .2))) * .9;
         rough = .55;

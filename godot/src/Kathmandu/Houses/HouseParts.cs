@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu.Houses;
@@ -28,15 +29,19 @@ internal sealed class HouseParts
     /// <summary>The foot of the building being placed. Damp, splashes and floor lines are measured from it.</summary>
     internal float Sill { get; set; }
 
-    internal HouseParts(Node3D root, float range, Texture2D grain, Texture2D signs)
+    private readonly Dictionary<int, int> _looks = [];
+    /// <summary>The look of the next shop of a trade. Houses are built street by street, so neighbours never share one.</summary>
+    internal int Look(int trade) => _looks[trade] = (_looks.GetValueOrDefault(trade, trade) + 1) % Trading.Looks;
+
+    internal HouseParts(Node3D root, float range, Texture2D grain)
     {
         _root = root;
         _range = range;
         Surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/house.gdshader") };
         Surface.SetShaderParameter("facade_range", range);
         Surface.SetShaderParameter("grain", grain);
-        Surface.SetShaderParameter("signs", signs);
         Surface.SetShaderParameter("boards", GD.Load<Texture2D>("res://textures/city_signs.jpg"));
+        Surface.SetShaderParameter("windows", GD.Load<Texture2D>("res://textures/shop_windows.jpg"));
         foreach (string name in new[] { "brick", "plaster", "shutter" })
             Surface.SetShaderParameter(name, GD.Load<Texture2D>($"res://textures/kt_{name}.jpg"));
         Surface.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
@@ -97,7 +102,7 @@ internal sealed class HouseParts
         var models = new Dictionary<Part, List<(Vector3[] Corners, Vector3[] Metres)>>();
         foreach (var ((_, _, part, _), pieces) in _cells)
         {
-            if (part is Part.Tree or Part.Bush or Part.Vine or Part.Washing or Part.Garments or Part.Shelves or Part.Pots or Part.Cable or Part.Tulsi) continue;
+            if (part is Part.Tree or Part.Bush or Part.Vine or Part.Washing or Part.Pots or Part.Cable or Part.Tulsi) continue;
             foreach (var (at, paint, data, maker) in pieces)
             {
                 piece++;

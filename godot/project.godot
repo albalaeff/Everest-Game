@@ -28,6 +28,7 @@ project/assembly_name="Everest"
 [rendering]
 
 renderer/rendering_method="mobile"
+limits/global_shader_variables/buffer_size=262144
 renderer/rendering_method.mobile="mobile"
 rendering_device/driver.windows="vulkan"
 anti_aliasing/quality/use_debanding=true

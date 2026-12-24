@@ -216,40 +216,12 @@ internal sealed partial class Valley
         // Keep goods under the cover, clear of the sellers on the pavement.
         B(0,.39f,-.12f,width-.54f,.78f,1.13f,Wood,solid:true);
         B(0,.79f,-.11f,width-.39f,.08f,1.19f,new("bd845c"));
-        if (slot == 9)
-        {
-            for (int i = -5; i <= 5; i++)
-            {
-                float x = i*.633f, drop = 1.17f + .115f*((i+6)%4);
-                B(x,2.36f-drop/2,.055f,.585f,drop,.065f,_cloth[(i+5)%_cloth.Length],Finish.Fabric);
-                B(x,2.45f-drop,.106f,.59f,.063f,.041f,Gold);
-                for (int j = 0; j < 6; ++j) B(x-.22f+j*.09f,2.32f-drop,.06f,.022f,.089f,.022f,White);
-            }
-        }
-        else
-        {
-            for (int i = -3; i <= 3; i++)
-            {
-                float x = i*.89f;
-                _m.Drum(At(x,.98f,.02f),.61f,.31f,new("986132"),2);
-                for (int j = 0; j < 4; ++j)
-                    _m.Drum(At(x,.87f+j*.088f,.02f),.635f,.029f,new("d29e60"),2);
-                var flower = new Color(i%3 == 0 ? "f4b51f" : i%2 == 0 ? "dc4720" : "f2d9a1");
-                for (int j = 0; j < 15; ++j)
-                {
-                    float a = j * 2.4f, r = .066f * MathF.Sqrt(j);
-                    _m.Ball(At(x+r*MathF.Cos(a),1.22f-r*.36f,.02f+r*MathF.Sin(a)),new(.15f,.155f,.15f),flower,3);
-                }
-            }
-            // Hanging two-pan balance at the far end of the counter.
-            B(2.82f,2.21f,.31f,.033f,.5f,.033f,Ink);
-            B(2.82f,1.96f,.31f,.82f,.056f,.056f,Gold);
-            foreach (float x in new[]{2.46f,3.18f})
-            {
-                _m.Drum(At(x,1.47f,.31f),.34f,.06f,Gold,2);
-                foreach (float dx in new[]{-.15f,.15f}) _m.Beam(At(x+dx,1.47f,.31f),At(x,1.96f,.31f),.017f,Ink);
-            }
-        }
+        var stall = GD.Load<GDScript>("res://src/Kathmandu/MarketStall.gd").New().As<Node3D>();
+        stall.Position = At(0,0,0);
+        stall.Rotation = Vector3.Up*yaw;
+        stall.Call("build",slot,width);
+        _root.AddChild(stall);
+        _stalls.Add((stall,yaw));
         // The shutter slides in front of the public counter line. A visible roll
         // remains under the fascia even when the canvas is drawn back.
         var pivot = new Node3D { Position = At(0,2.48f,.54f), Rotation = Vector3.Up*yaw };

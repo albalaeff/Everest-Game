@@ -16,12 +16,13 @@ STUFF = {
         " liquid screen knit jute meat chrome foil".split()
     )
 }
-# The printed families of the picture, in the order paint-shop-goods.mjs lays them out.
+# The printed families, in the order paint-shop-goods.mjs, then paint-shop-walls.mjs, lay them out.
 PRINT = {
     n: i
     for i, n in enumerate(
         "noodles biscuit carton jar bottle medicine cover spine map screen handset cloth sachet"
-        " dial gear sack soap price coffee tin".split()
+        " dial gear sack soap price coffee tin"
+        " poster board thangka tv tee tile paint shoebox".split()
     )
 }
 

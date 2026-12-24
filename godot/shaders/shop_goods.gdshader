@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "res://shaders/shop_goods.gdshaderinc"
 
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D walls : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
 varying vec3 local;
 varying flat vec4 own;
@@ -37,7 +38,7 @@ void fragment() {
     bool printed = kind.y > .5;
     if (printed) {
         int family = int(kind.y - .5);
-        vec4 ink = print_at(prints, family, int(own.x + .5), UV);
+        vec4 ink = print_at(prints, walls, family, int(own.x + .5), UV);
         // A cloth print is its dye's lightness, then where pale and gold threads show.
         if (family == PRINT_CLOTH) {
             vec3 ground = (dyed ? dye : c) * ink.r * 2.;

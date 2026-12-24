@@ -144,34 +144,18 @@ internal sealed partial class HouseKit
             Put(Part.Roller, _front, x, mid, 0, w, high, 1, paint, Iron);
             return;
         }
-        var stock = Trading.Stock(slot);
-        // Goods too big or too dirty for the shelves stand out on the step.
-        Part? outside = stock switch { Stock.Tyres => Part.Tyres, Stock.Gas => Part.Cylinders, Stock.Hardware => Part.Pipework, _ => null };
-        if (outside is { } wares) Put(wares, _front, x - w * .28f, low, .12f, 1, 1, 1, Iron, Iron, HouseParts.Near, seed: 0);
-        else if (stock == Stock.Tanks)
-            for (int i = 0; i < 2; i++) Put(Part.Tank, _front, x - w * .3f + i * .62f, low + .4f, -.3f, .6f, .8f, .6f, i == 0 ? new Color("1c1d1f") : new("2f6ea8"), Iron, HouseParts.Near);
-        if (stock == Stock.Glazed || stock == Stock.Packets && Chance(5))
+        // The room is empty but for a picture on its back wall: Valley.Fronts sets the shop out when somebody is near.
+        bool glazed = Trading.Glazed(slot);
+        int look = _parts.Look(slot);
+        Put(Part.Display, _front, x, mid, -Room, w, high, 1, _wall, _wall, seed: Trading.Photograph(slot, look));
+        Fronts.Add(new(_front.At(x, low, 0), _front.Turn.GetEuler().Y, w, slot, look, glazed));
+        if (glazed)
         {
-            Put(Part.Shopfront, _front, x, mid, 0, w, high, 1, Pick(new Color("a3232c"), new("d79a24"), new("1f5f7a")), Pick(new Color("8f979b"), new("5a4032"), new("d7dadb")), seed: _random.NextSingle());
+            Put(Part.Shopfront, _front, x, mid, 0, w, high, 1, _wall, Pick(new Color("8f979b"), new("5a4032"), new("d7dadb"), new("2f3336")));
             return;
         }
         // The shutter's roll stays under the beam of an open shop.
         Block(_front, x - w / 2, x + w / 2, Head - .3f, Head, -.32f, -.06f, paint, Skin.Enamel, shade: .8f);
-        var back = _front.Shift(0, 0, -Room);
-        float seed = _random.NextSingle();
-        bool cloth = stock == Stock.Cloth;
-        Put(cloth ? Part.Garments : Part.Shelves, back, x, low + 1.12f, .02f, w - .1f, 2.15f, 1, Garment(), Garment(), seed: seed);
-        foreach (int e in new[] { -1, 1 })
-            _parts.Add(cloth ? Part.Garments : Part.Shelves, _front.At(x + e * (w / 2 - .02f), low + 1.12f, -Room * .55f), new(Room * .75f, 2.1f, .8f),
-                _front.Turn * new Basis(Vector3.Up, -e * PI / 2), Garment(), Garment(), HouseParts.Near, seed + .3f, .8f);
-        Put(Part.Bulb, _front, x, Head, -.8f, 1, 1, 1, _wall, _wall, HouseParts.Near);
-        if (stock == Stock.Produce && w > 1.9f)
-        {
-            Put(slot is 20 or 118 ? Part.Crates : Part.Sacks, _front, x - w * .2f, low, -.42f, Min(1, w / 2.6f), 1, 1, Clay, Clay, HouseParts.Near);
-            Put(Part.Counter, _front, x + w * .28f, low + .47f, -.55f, w * .34f, .94f, .5f, Clay, new("5a3a2a"), HouseParts.Near, seed: seed);
-        }
-        else Put(Part.Counter, _front, x + w * .12f, low + .47f, -.5f, w * .62f, .94f, .5f, Clay, Pick(new Color("5a3a2a"), new("d7dadb"), new("7a3b32")), HouseParts.Near, seed: seed);
-        if (cloth) Put(Part.Garments, _front, x - w * .3f, 1.55f, -.22f, w * .34f, 1.6f, 1, Garment(), Garment(), HouseParts.Near, seed: seed);
         if (Chance(3))
             Put(Part.Awning, _front, x, 2.3f, .02f, w, .32f, Min(1.1f, Lip + .25f), Pick(new Color("2f6b4a"), new("a3392c"), new("2b5a86"), new("c98a2b")), new("e8e0cc"));
     }
@@ -186,9 +170,9 @@ internal sealed partial class HouseKit
 
     private void Signboard(float x, float w, int trade, int i)
     {
-        float wide = Min(w + .1f, 5.6f), high = Math.Clamp(wide / 7.2f, .5f, .74f);
+        float wide = Min(w + .1f, 5.6f), high = Eaved ? .5f : Math.Clamp(wide / 7.2f, .5f, .74f);
         Board(x, 2.56f + high / 2, Lip + .1f, wide, high, trade);
-        if ((i + _plan.Detail) % 3 != 0 || trade >= Trading.City + Trading.Hanging) return;
+        if (Eaved || (i + _plan.Detail) % 3 != 0 || trade >= Trading.City + Trading.Hanging) return;
         // A lettered box standing out over the walk, high enough for a lorry's mirror. Its arms start at the slab's edge.
         float at = x + w * .4f, bottom = 3.7f + .5f * (_plan.Detail % 3), size = .9f + .2f * (trade % 3);
         Board(at, bottom + size / 2, Lip + .15f + size / 2, size, size, trade, true);

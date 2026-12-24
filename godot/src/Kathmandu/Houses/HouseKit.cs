@@ -6,6 +6,9 @@ using static System.MathF;
 
 namespace Everest.Kathmandu.Houses;
 
+/// <summary>An open shop under a house: the middle of its step, which way it looks, and what it sells in which look.</summary>
+internal readonly record struct ShopFront(Vector3 At, float Yaw, float Width, int Trade, int Look, bool Glazed);
+
 /// <summary>Puts one house together from a plan. The origin is at pavement level on the plot's front line and +Z is out over
 /// the lane, so the walk-in shops below keep their rooms whatever stands on them.</summary>
 internal sealed partial class HouseKit
@@ -62,6 +65,8 @@ internal sealed partial class HouseKit
     /// <summary>Whether that wall looks onto open ground wide enough to be worth windows.</summary>
     internal bool LeftOpen { get; set; }
     internal bool RightOpen { get; set; }
+    /// <summary>A tiled eave runs over the shops and their boards stay below it.</summary>
+    internal bool Eaved { get; init; }
     /// <summary>The front garden behind a compound wall, for a villa that has one.</summary>
     internal float Garden { get; init; }
     /// <summary>The ends of the plot that wall encloses, measured from the middle of the house.</summary>
@@ -91,6 +96,8 @@ internal sealed partial class HouseKit
         var s = _storeys[Math.Min(1, _storeys.Count - 1)];
         return _front.At(s.Left + s.Wide * share, s.Y + .24f, s.Front + .03f);
     }
+    /// <summary>The open shops on its ground floor.</summary>
+    internal List<ShopFront> Fronts { get; } = [];
     /// <summary>What its people have left standing at the front wall.</summary>
     internal List<ParkedBike> Bikes { get; } = [];
     internal float Width => _width;

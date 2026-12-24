@@ -25,18 +25,3 @@ const ivec2 PRINT_COUNT[20] = ivec2[](
     ivec2(8, 8), ivec2(8, 8), ivec2(8, 8), ivec2(8, 8), ivec2(8, 8), ivec2(16, 16), ivec2(16, 16), ivec2(28, 28), ivec2(4, 4), ivec2(4, 4), ivec2(4, 4), ivec2(10, 10), ivec2(8, 8), ivec2(4, 4), ivec2(8, 8), ivec2(4, 4), ivec2(8, 8), ivec2(2, 8), ivec2(6, 6), ivec2(4, 4)
 );
 const int PRINT_CLOTH = 11;
-
-vec4 print_at(sampler2D prints, int family, int number, vec2 uv) {
-    vec4 cell = PRINT_CELL[family];
-    ivec2 many = PRINT_COUNT[family];
-    number = number % many.y;
-    // Cloth repeats. Everything else ends at its edge.
-    vec2 at = family == PRINT_CLOTH ? .012 + .976 * fract(uv) : clamp(uv, .004, .996);
-    vec2 corner = cell.xy + cell.zw * vec2(float(number % many.x), float(number / many.x));
-    vec2 dx = dFdx(uv) * cell.zw, dy = dFdy(uv) * cell.zw;
-    // Stop before a coarse level mixes the neighbours in.
-    float most = min(cell.z, cell.w) * .12;
-    dx *= min(1., most / max(length(dx), 1e-7));
-    dy *= min(1., most / max(length(dy), 1e-7));
-    return textureGrad(prints, corner + at * cell.zw, dx, dy);
-}

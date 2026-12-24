@@ -18,7 +18,7 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 
 After you stow the suitcase, stay on foot and choose **Esc → Locations → Old city walk**. This leaves the car where you parked it. You can also travel to Durbar Square from the map. Use **E** to sketch a nearby feature, take or deliver the parcel and speak to the resident. Press **J** to open the journal, **↑ / ↓** to turn pages and **J** to return. Your drawings and parcel progress are kept in `old-town.txt` beside the expedition save.
 
-From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The flower and textile shops close at different times.
+From the square, walk north past the palace and look for the parcel desk on the left. Turn right beyond the palace. The street bends through Indra Chowk and the market opens into Asan. Read the directions in the journal and look up at the shop windows. **F8** advances the city clock by three hours. The vegetable and textile shops close at different times.
 
 The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines.
 
@@ -123,7 +123,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
 
-The standalone tests `godot --headless --path . --script tools/check-shop-rooms.gd` and `godot --headless --path . --script tools/check-shop-street.gd` exercise all 48 trade and layout combinations and a synthetic street of 24 shops respectively. The second check reports visibility and stock counts. It does not measure rendered frame rate. See [the production guide](../docs/kathmandu-shops.md) for the art and playtest targets and [the goods' notes](../docs/kathmandu-goods.md) for how what the shops sell is modelled, printed and set out.
+The standalone tests `godot --headless --path . --script tools/check-shop-rooms.gd` and `godot --headless --path . --script tools/check-shop-street.gd` exercise all 48 trade and layout combinations and a synthetic street of 24 shops respectively. `tools/check-shop-fronts.gd`, run the same way, sets out the small shops under the houses, 80 trades in six looks each. The street check reports visibility and stock counts. It does not measure rendered frame rate. See [the production guide](../docs/kathmandu-shops.md) for the art and playtest targets and [the goods' notes](../docs/kathmandu-goods.md) for how what the shops sell is modelled, printed and set out.
 
 The hosted Linux grade check uses a fresh save directory. From godot/ after import and build, run `XDG_DATA_HOME="$(mktemp -d)" timeout 150s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium`. It checks the pavement mesh, clearance under the surface, kerbs, walking, parking and a drive in each direction on the airport grade.
 
