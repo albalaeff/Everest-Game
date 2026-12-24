@@ -118,7 +118,8 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
                 place += Vector3(_r(n + 0.3) - 0.5, 0.0, _r(n + 0.7) - 0.5) * gap * 0.7
                 place -= Vector3(middle.x, own.position.y, middle.z)
                 var yaw := (_r(n + 0.9) - 0.5) * float(o.get("loose_turn", 0.07))
-                var light := (1.0 - 0.2 * d) * float(o.get("light", 1.0))
+                # The board above shades the back of a shelf; a table stands in the open.
+                var light := maxf(0.35, 1.0 - (0.2 if against_wall else 0.03) * d) * float(o.get("light", 1.0))
                 k.thing(good, place, (Basis(Vector3.UP, yaw) * basis).get_euler(), label, hue, light, size)
 
 
