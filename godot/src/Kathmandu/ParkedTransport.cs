@@ -126,7 +126,7 @@ internal static class ParkedTransport
 
     // Visibility range is measured from the AABB centre. Every component gets the same body-space box,
     // so that a long bus never loses an axle before the rest switches.
-    private static void Stand(StaticBody3D body, CityFleet fleet, FleetKind kind, Color paint, int serial)
+    internal static void Stand(StaticBody3D body, CityFleet fleet, FleetKind kind, Color paint, int serial)
     {
         var middle = kind.Parts["Distance"].Mesh;
         var bounds = middle.GetAabb().Expand(Vector3.Zero);

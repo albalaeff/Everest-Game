@@ -1,8 +1,8 @@
 # Kathmandu vehicle art and driving guide
 
-[Player controls](../godot/KATHMANDU.md) · [Vehicle development checks](vehicles.md) · [Animation inventory](kathmandu-animation.md#vehicles)
+[Player controls](../godot/KATHMANDU.md) · [How the traffic drives](kathmandu-traffic.md) · [Vehicle development checks](vehicles.md) · [Animation inventory](kathmandu-animation.md#vehicles)
 
-Everything on wheels in the city, and who sits in it: twelve vehicles shaped after what drives in Nepal, with the bazaar's people at the wheel, aboard and on the bikes. The mark to reach is a street in GTA IV or V, and the 4×4 as close as the player ever looks at it. No game's geometry, textures, sounds or logos are used, and every badge, firm and number is made up.
+Everything on wheels in the city, and who sits in it: fourteen vehicles shaped after what drives in Nepal, with the bazaar's people at the wheel, aboard and on the bikes. The mark to reach is a street in GTA IV or V, and the 4×4 as close as the player ever looks at it. No game's geometry, textures, sounds or logos are used, and every badge, firm and number is made up.
 
 ![In the streets: taxi, hatchback, SUV, electric car, jeep and scooter](vehicles/street.jpg)
 
@@ -21,19 +21,21 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
 | Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 122,806 / 10,607 / 781, and 41,320 of cabin |
-| Rank | Maruti 800 and Alto taxis | 18% | 62,392 / 8,167 / 653 |
-| Kite | Hyundai i10 and Swift hatchbacks | 17% | 66,810 / 8,069 / 755 |
-| Crest | Hyundai Creta, the compact SUV | 19% | 101,103 / 8,090 / 791 |
-| Volt | BYD Atto and Dolphin, electric | 11% | 93,852 / 8,106 / 795 |
-| Ridge | Mahindra Scorpio, the jeep | 9% | 107,390 / 8,158 / 800 |
-| Local | Toyota HiAce microbus | 9% | 120,066 / 8,147 / 633 |
-| Tempo | Safa tempo | 6% | 62,750 / 7,955 / 841 |
-| Bus | Tata and Ashok Leyland city bus | 7%, wide roads only | 119,144 / 12,007 / 820 |
-| Freight | Tata lorry | 4%, wide roads only | 96,353 / 12,197 / 739 |
-| Moto | Pulsar and Shine commuters | A lane of their own, one every 105 m | 34,834 / 4,333 / 493 |
-| Scooter | Dio and NTorq | Two in five of the bikes | 26,046 / 4,342 / 523 |
+| Rank | Maruti 800 and Alto taxis | 8.4% | 62,392 / 8,167 / 653 |
+| Kite | Hyundai i10 and Swift hatchbacks | 6.2% | 66,810 / 8,069 / 755 |
+| Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 791 |
+| Volt | BYD Atto and Dolphin, electric | 2.6% | 93,852 / 8,106 / 795 |
+| Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 800 |
+| Local | Toyota HiAce microbus | 4.4% | 120,066 / 8,147 / 633 |
+| Tempo | Safa tempo | 1.8% | 62,750 / 7,955 / 841 |
+| Bus | Tata and Ashok Leyland city bus | 2.6%, wide roads only | 119,144 / 12,007 / 820 |
+| Freight | Tata lorry | 2.1%, wide roads only, not in the rush | 96,353 / 12,197 / 739 |
+| Moto | Pulsar and Shine commuters | 34% | 34,834 / 4,333 / 493 |
+| Scooter | Dio and NTorq | 24.5% | 26,046 / 4,342 / 523 |
+| Roadster | The black Indian roadster | 4% | 13,964 / 4,334 / 580 |
+| Trishaw | Thamel's cycle rickshaw | 1.4%, by day | 29,332 / 4,728 / 537 |
 
-The shares are in [CityFleet](../godot/src/Kathmandu/CityFleet.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before keep their own [plain finish](../godot/shaders/vehicle_body.gdshader). At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
+The shares are in [Machine](../godot/src/Core/Kathmandu/Traffic/Machine.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before stand parked and roll through the bazaar in their own [plain finish](../godot/shaders/vehicle_body.gdshader). [kerb.py](../godot/tools/fleet/kerb.py) makes what stands at the roadside: the fruit barrow `Thela`, the roadworks `Works` and the policeman's drum `Podium`. At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
 ![Safa tempo, microbus, city bus and lorry](vehicles/public.jpg)
 
@@ -93,7 +95,7 @@ The city clock drives the transition from dry asphalt through damp to fully wet.
 
 The [wiper linkage](../godot/src/Core/Kathmandu/WiperDrive.cs) sweeps 1.325 radians from a 0.108 radian rest angle. The full out-and-back stroke takes 0.89 s in heavy rain. Intermittent mode waits at the bottom, and leaving the car lets the linkage park. The [mirror charm](../godot/src/Kathmandu/ExpeditionCharm.cs) samples acceleration at the mounting point. Its 9 cm equivalent pendulum stays within 17° of vertical relative to the cabin. It never pushes the chassis.
 
-Cars, buses and lorries keep to the left lane and brake for what is in it. Motorbikes ride nearer the kerb and lean into a bend until weight and turn balance. [BikeLine](../godot/src/Core/Kathmandu/BikeLine.cs) takes them round what stands there, a car parked at the side or the player coming the wrong way: they wait until nothing is beside them, move out, no further than the middle of the road, and come back behind it. One stopped too close walks back a little first.
+How they choose a way, take turns and get round what stands there is in [How the traffic drives](kathmandu-traffic.md). Bikes lean into a bend until weight and turn balance; at a stop the rider puts a foot down ([Legs](../godot/src/Kathmandu/Legs.cs)), and on a bicycle and a rickshaw the pedals turn with the road.
 
 **Impact work** remains separate from the pre-existing wear on traffic. Gate a new contact on real separation, exclude kerbs and recovery, map the hit into panel-local space, then select a reversible dent, cracked pane or loosened bumper. Allow engine smoke only for credible sustained damage. Check an empty test fixture before applying any response in the populated city.
 
@@ -102,6 +104,7 @@ Cars, buses and lorries keep to the left lane and brake for what is in it. Motor
 **E** near the car walks the player round to the driver's door, and then one clock plays the rest: 3.1 s in, 3.3 s out. [DoorAct.cs](../godot/src/Core/Kathmandu/DoorAct.cs) says when the latch lets go, how the door swings, which hand holds what, where each foot steps and where the eyes turn. [Boarding.cs](../godot/src/Kathmandu/Boarding.cs) puts that on the chassis, and [Traveller.Boarding.cs](../godot/src/Kathmandu/Traveller.Boarding.cs) bends the body to it. The camera in the first person is carried by the head, so what one sees moves as the body does. [City.Boarding.cs](../godot/src/Kathmandu/City.Boarding.cs) is the game's side: the walk, the sounds, the cameras and what stands in the way.
 
 - **The door** ([DriverDoor.cs](../godot/src/Kathmandu/DriverDoor.cs)) opens 51°, or as far as a wall lets it, down to 32°. A person or a car in its path is waited for, up to three seconds.
+- **Traffic beside the door** is told that it is in use and leaves room for the door and for whoever stands there. The player waits until the way is clear of vehicles and people, five seconds at most.
 - **Where it can't open**, the picture goes dark for a moment and the player is in, or out, by the far door. With both blocked they stay seated and are told. Pressing a walking key on the way round calls it off.
 - **Change a time** and the hands may no longer reach: run the lab's `trace` and keep `grip` under 30 mm.
 
@@ -110,7 +113,7 @@ Cars, buses and lorries keep to the left lane and brake for what is in it. Motor
 ```sh
 godot --headless --path godot --script res://tools/check_fleet.gd      # every model's parts, wheels, sizes and budgets, and that nobody can look through a lamp
 godot --path godot --script res://tools/fleet/review.gd -- --out=DIR   # each kind, a taxi by night and in rain, 56 cars at once
-dotnet test godot/tests                                                # TrafficRideTests, BikeLineTests
+dotnet test godot/tests                                                # TrafficRideTests, Traffic/
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/check-kathmandu-grade.gd -- --quality=medium
 ```
 
@@ -128,7 +131,7 @@ The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two
 EVEREST_LAB=out EVEREST_LAB_DO="row:Rank,Kite,Bus:2.6 shot:taxi:-3,1.6,-5:-2.6,.9,0:40" godot --path godot res://tools/fleet-lab.tscn
 ```
 
-Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `door:radians` for the driver's, `seat:name:pitch,yaw` for the driver's view `board:in|out:name:times:from:at:fov` for getting in or out at those seconds (`:eye` for the traveller's own view, `:trace` for numbers) and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
+Its steps are `row:Kinds:gap`, `shot:name:from:at:fov`, `hero:x`, `gate:0..1` for the tailgate, `door:radians` for the driver's, `seat:name:pitch,yaw` for the driver's view, `board:in|out:name:times:from:at:fov` for getting in or out at those seconds (`:eye` for the traveller's own view, `:trace` for numbers) `stand:seconds` for riders who have stopped and `weather:rain:daylight`. In the city, `EVEREST_KTM_SHOTS="taxi:=Rank:2.7,1.5,-4.2:42"` waits for the nearest taxi under way and pictures it from there (side, up, ahead of its middle). `=Hero` is the 4×4 at the airport, `=Drive` the same car on a street with the player at the wheel, `=Seat` what they see. `EVEREST_KTM_HOUR=19.2` makes it night and `EVEREST_KTM_RAIN=1` rain. The rest is as in [the bazaar's notes](kathmandu-asan.md).
 
 Look for: a face behind each windscreen, hands on the wheel, heads under the roof, feet on the pegs, wheels that neither slide nor float, lamps that light at dusk, no step where a car changes its level of detail.
 

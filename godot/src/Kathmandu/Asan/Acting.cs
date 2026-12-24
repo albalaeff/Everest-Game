@@ -21,7 +21,10 @@ internal enum Clip
     WalkWheels, WalkBeads, Climb, ClimbSteep, Descend, DescendSteep,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
-    Drive, Haul, Sit, Lounge, Scoot, Astride, Aside
+    Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,
+    // On a roadster's or a rickshaw's pedals, a turn of them to the clip. Then each kind of rider coming to a stop,
+    // a foot put down in the first Acting.Landing frames, and looking about until there is room to go on.
+    Cycle, RideDown, ScootDown, CycleDown
 }
 
 /// <summary>The bazaar's gestures, staged for one build of figure: where hips, hands, feet and eyes go
@@ -29,6 +32,10 @@ internal enum Clip
 internal sealed partial class Acting
 {
     internal const int Rate = 15;
+    /// <summary>The frames in which a rider's foot comes down to the road.</summary>
+    internal const int Landing = 7;
+    /// <summary>All the frames of a rider's stop.</summary>
+    internal const int Halt = 8 * Rate;
 
     /// <summary>Clips that go with the ground covered, not with time.</summary>
     internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry or Clip.WalkWheels or Clip.WalkBeads;
@@ -57,7 +64,7 @@ internal sealed partial class Acting
         if (Plan(clip) is { } script) return Play(script, Once(clip));
         if (Flight(clip) is var (tread, rise)) return Steps(clip is Clip.Climb or Clip.ClimbSteep, tread, rise);
         bool gait = Gait(clip);
-        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, >= Clip.Drive => 8, _ => 1 };
+        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, >= Clip.Drive => 8, _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -198,7 +205,7 @@ internal sealed partial class Acting
     /// <summary>How high above the ground each way of travelling sits: soles below it, or on their pegs.</summary>
     internal static float Cushion(Clip clip) => clip switch
     {
-        Clip.Ride => .808f, Clip.Scoot => .797f, Clip.Astride or Clip.Aside => .9f, Clip.Drive => .27f, Clip.Haul => .47f, Clip.Lounge => .28f, _ => .43f
+        Clip.Ride or Clip.RideDown => .808f, Clip.Scoot or Clip.ScootDown => .797f, Clip.Cycle or Clip.CycleDown => .9f, Clip.Astride or Clip.Aside => .9f, Clip.Drive => .27f, Clip.Haul => .47f, Clip.Lounge => .28f, _ => .43f
     };
 
     /// <summary>The middle of the steering wheel, from the point on the ground under the seat.</summary>
@@ -217,6 +224,38 @@ internal sealed partial class Acting
         Shift(V(0, seat + above - hip, at));
         Turn(_r.Pelvis, tilt, 0, 0);
         for (int s = 0; s < 2; s++) Leg(s, foot(s == 0 ? 1 : -1), .08f, open, heel);
+    }
+
+    // From the pegs or the boards to one foot on the ground. At no part of it the pose is the riding one.
+    private void Stop(bool scooter, float down, float look, float breath)
+    {
+        float seat = Cushion(scooter ? Clip.Scoot : Clip.Ride), lift = Sin(PI * down) * .05f;
+        var peg = scooter ? V(.085f, seat - .452f, .06f) : V(.175f, seat - .498f, -.1f);
+        Shift(V(.035f * down, 0, .02f * down));
+        Perch(seat, scooter ? .04f : .1f, -.2f, i => i < 0 ? peg with { X = -peg.X } : peg.Lerp(V(.35f, .016f, .02f), down) + V(0, lift, 0), scooter ? .12f : .3f);
+        Torso((scooter ? .08f : .2f) - .05f * down + breath, 0, 0, scooter ? -.08f : -.14f + .06f * down, look);
+        for (int s = 0; s < 2; s++)
+            Reach(s, scooter ? V(s == 0 ? .265f : -.265f, seat + .205f, .312f) : V(s == 0 ? .285f : -.285f, seat + .218f, .325f), Script.Grip(V(0, scooter ? -.3f : -.25f, 1), Down), .95f);
+    }
+
+    // The pedals turn .165 m round an axle .29 m up, a little ahead of the hips. To put a foot down the rider
+    // slides off the saddle over the bar.
+    private void Cycle(float t, float down, float look)
+    {
+        float seat = Cushion(Clip.Cycle), roll = Wave(t, 1) * (1 - down);
+        Shift(V(.012f * roll + .03f * down, 0, 0));
+        Vector3 Pedal(int i)
+        {
+            float a = Tau * (t + (i > 0 ? .5f : 0));
+            return V(i * .115f, .302f + .165f * Cos(a), -.055f + .165f * Sin(a));
+        }
+        Perch(seat - .085f * down, .12f, -.2f + .15f * down, i => i < 0 ? Pedal(i) : Pedal(i).Lerp(V(.34f, .034f, .06f), down) + V(0, .04f * Sin(PI * down), 0), .06f + .12f * down);
+        Torso(.13f, 0, .02f * roll, -.1f, look);
+        for (int s = 0; s < 2; s++)
+        {
+            int side = s == 0 ? 1 : -1;
+            Reach(s, V(side * .272f, 1.006f, .181f), Script.Grip(V(-side * .75f, -.25f, .62f), Down), .95f);
+        }
     }
 
     private void Stand(float t, float sway = 1, float lean = 0)
@@ -413,6 +452,18 @@ internal sealed partial class Acting
                     else Perch(seat, -.14f, .02f, i => V(i * .12f, 0, .4f), .2f);
                     Torso(.1f + breath, 0, .015f * Wave(t, 1), low ? .18f : .04f, .5f * Wave(t, 1, .1f) + .22f * Wave(t, 3, .4f));
                     for (int s = 0; s < 2; s++) Hand(s, V(s == 0 ? .1f : -.1f, (seat + .15f) / _size, .3f), V(s == 0 ? -.35f : .35f, -.1f, 1), Down, .3f);
+                    break;
+                }
+            case Clip.Cycle: // Upright, bars swept back beside the hips
+                Cycle(t, 0, 0);
+                break;
+            case Clip.RideDown or Clip.ScootDown or Clip.CycleDown: // The left foot on the road, the bike leant on it
+                {
+                    float f = t * Halt, down = Mathf.SmoothStep(0, Landing, f), u = Max(0, (f - Landing) / (Halt - Landing));
+                    // Up the road, across to the other side, up the road again.
+                    float look = .5f * Hold(u, .1f, .16f, .3f, .36f) - .42f * Hold(u, .52f, .58f, .74f, .8f) + .05f * Wave(u, 3);
+                    if (clip == Clip.CycleDown) Cycle(0, down, look);
+                    else Stop(clip == Clip.ScootDown, down, look, .01f * Wave(u, 2));
                     break;
                 }
             default: // Pedal: round and round, bars held low

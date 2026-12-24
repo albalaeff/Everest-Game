@@ -1,9 +1,11 @@
-"""Paints Swayambhu's surfaces: paving, hewn stone, masonry, forest floor, bark, leaves and the four faces.
+"""Paints Swayambhu's surfaces: paving, hewn stone, masonry, forest floor, bark, leaves and the
+four faces.
 
-    python paint.py ../../swayambhu [names]     # needs numpy, scipy and pillow
+python paint.py ../../swayambhu [names] # needs numpy, scipy and pillow
 
-Every surface is a colour picture and a relief: its slope in red and green, its height in blue. All of them tile, and all
-come from numbers, so nothing here has an owner but this project. The same script gives the same pictures.
+Every surface is a colour picture and a relief: its slope in red and green, its height in blue. All
+of them tile, and all come from numbers, so nothing here has an owner but this project. The same
+script gives the same pictures.
 """
 
 import sys
@@ -65,7 +67,9 @@ def picture(name, v, quality=88):
 
 
 def cells(n, points, metric=(1, 1)):
-    """The nearest and the next of a tiling set of points: distances and the nearest one's number."""
+    """The nearest and the next of a tiling set of points: distances and the nearest one's
+    number.
+    """
     p = np.asarray(points) * metric
     every = np.concatenate([p + np.array([i, j]) * metric for i in (-1, 0, 1) for j in (-1, 0, 1)])
     y, x = np.mgrid[:n, :n] / n
@@ -75,7 +79,9 @@ def cells(n, points, metric=(1, 1)):
 
 
 def slabs(n, rows, seed, across=(3, 5), joint=0.0016, wobble=0.0016):
-    """Rows of cut stones. Gives how far each place is from its stone's edge (in widths), and the stone's number."""
+    """Rows of cut stones. Gives how far each place is from its stone's edge (in widths), and the
+    stone's number.
+    """
     rng = np.random.default_rng(seed)
     y, x = np.mgrid[:n, :n] / n
     x = x + noise(n, 1.6, seed + 1, 2, 60) * wobble
@@ -108,7 +114,9 @@ def grey(n, seed, low, high, warmth=0.05):
 
 
 def paving():
-    """Four metres of the platform's stone flags, polished by bare feet, with dirt and moss in the joints."""
+    """Four metres of the platform's stone flags, polished by bare feet, with dirt and moss in
+    the joints.
+    """
     n = 2048
     edge, number, count = slabs(n, 7, 11)
     rng = np.random.default_rng(12)
@@ -231,7 +239,9 @@ def leaf(angle, long, wide, n, point=1.6, notch=0.0):
 
 
 def litter():
-    """Two metres of the wood's floor: earth, dry leaves lying over each other, twigs and a little grass."""
+    """Two metres of the wood's floor: earth, dry leaves lying over each other, twigs and a
+    little grass.
+    """
     n = 1024
     rng = np.random.default_rng(81)
     rough = noise(n, 1.0, 82, 4)
@@ -269,7 +279,7 @@ def litter():
         c[at] *= 1 - 0.4 * edge[..., None]
         c[at] = c[at] * (1 - on[..., None]) + col * on[..., None]
         h[at] = h[at] * (1 - on) + (lift + curl * 0.6) * on
-    for i in range(70):
+    for _ in range(70):
         a, long = rng.uniform(0, 7), rng.uniform(40, 170)
         t = np.linspace(0, 1, int(long * 2))
         bend = rng.uniform(-14, 14)
@@ -314,7 +324,9 @@ def bark():
 
 
 def leaves():
-    """Four sprigs, one a quarter of the picture: broad sal leaves, fig, narrow schima and a fern."""
+    """Four sprigs, one a quarter of the picture: broad sal leaves, fig, narrow schima and a
+    fern.
+    """
     n, m = 2048, 1024
     colour, alpha, slope = np.zeros((n, n, 3)), np.zeros((n, n)), np.full((n, n, 2), 0.5)
     rng = np.random.default_rng(121)
@@ -396,7 +408,8 @@ def leaves():
             a[at] = np.maximum(a[at], on[..., 0])
             fold = np.stack([-np.sin(way) * np.sign(v), np.cos(way) * np.sign(v)], -1) * 0.35
             nor[at] = nor[at] * (1 - on) + fold * on
-        # Colour runs on under the cut edge, so that no dark rim shows when the picture is made small.
+        # Colour runs on under the cut edge, so that no dark rim shows when the picture is made
+        # small.
         spread, weight = col * a[..., None], a.copy()
         for r in (2, 6, 18, 60):
             fill = (
@@ -443,7 +456,8 @@ def tiles():
     y, x = np.mgrid[:n, :n] / n
     height, number = np.zeros((n, n)), np.zeros((n, n), int)
     for r in range(rows - 1, -2, -1):
-        # A row hangs over the one below it: its lower edge is thick, and its ends are cut to a blunt point.
+        # A row hangs over the one below it: its lower edge is thick, and its ends are cut to a
+        # blunt point.
         top, long = r / rows, 1.75 / rows
         u = (x * cols + 0.5 * (r % 2)) % cols
         col = np.floor(u).astype(int)
@@ -486,7 +500,7 @@ def curve(points, n=40):
     p = np.asarray(points, float)
     p = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
     out = []
-    for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:]):
+    for a, b, c, d in zip(p[:-3], p[1:-2], p[2:-1], p[3:], strict=True):
         t = np.linspace(0, 1, n, endpoint=False)[:, None]
         out.append(
             0.5
@@ -501,8 +515,10 @@ def curve(points, n=40):
 
 
 def face():
-    """One of the four faces of the cube: a pair of eyes looking down over the valley, the mark between the brows and the
-    curl below them, painted on gilded copper. After photographs of the eastern face; nothing is changed or added."""
+    """One of the four faces of the cube: a pair of eyes looking down over the valley, the mark
+    between the brows and the curl below them, painted on gilded copper. After photographs of the
+    eastern face; nothing is changed or added.
+    """
     from PIL import ImageDraw
 
     w, h, k = 2048, 1536, 2
@@ -534,7 +550,8 @@ def face():
         )
 
     for side in (-1, 1):
-        # The eye: long, its inner corner drawn down to a point, the upper lid heavy and nearly straight.
+        # The eye: long, its inner corner drawn down to a point, the upper lid heavy and nearly
+        # straight.
         upper = curve(
             [
                 (0.22, -0.16),
@@ -557,10 +574,11 @@ def face():
         )
         shape = np.concatenate([upper, lower[::-1]])
         fill(shape, white, side)
+
         # The iris hangs from the lid: only its lower part shows, and it looks down.
-        ring = lambda r, x=0.80, y=0.02: [
-            (x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 90)
-        ]  # noqa: E731
+        def ring(r, x=0.8, y=0.02):
+            return [(x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 90)]
+
         lid = Image.new("L", im.size, 0)
         ImageDraw.Draw(lid).polygon(at(shape, side), fill=255)
         iris = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -632,7 +650,7 @@ def face():
     t = np.linspace(0, 1, 26)
     turn = np.pi * 0.35 + t * np.pi * 2.6
     size = 0.035 + 0.105 * t
-    spiral = [(-s * np.cos(a), -0.24 + s * np.sin(a)) for s, a in zip(size, turn)]
+    spiral = [(-s * np.cos(a), -0.24 + s * np.sin(a)) for s, a in zip(size, turn, strict=True)]
     tail = [(0.150, -0.33), (0.085, -0.45), (-0.015, -0.56), (-0.060, -0.67), (-0.035, -0.75)]
     line = [*spiral, *tail]
     stroke(line, (0.030, 0.040, 0.044, 0.044, 0.030, 0.012), navy)

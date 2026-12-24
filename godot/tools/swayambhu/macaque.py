@@ -1,10 +1,13 @@
-"""Sculpts Swayambhu's rhesus macaque and binds it to its bones: `python macaque.py ../../swayambhu/macaque.bin`.
+"""Sculpts Swayambhu's rhesus macaque and binds it to its bones.
 
-The body is a sum of rounded shapes, one or more to a bone, melted into each other (a signed distance field). It is
-meshed finely, coloured, shaded and weighted, and then thinned to four levels, the face and the hands last. Lengths come
-from adult male Macaca mulatta: trunk 48 cm, humerus 13, radius 13.5, femur 15, tibia 14.5, tail 22 (sources in
-docs/swayambhu-research.md). Metres, y up, the animal looks along -z; left is -x. Needs numpy, numba, scikit-image,
-scipy, trimesh, embreex and meshoptimizer.
+`python macaque.py ../../swayambhu/macaque.bin` writes it.
+
+The body is a sum of rounded shapes, one or more to a bone, melted into each other (a signed
+distance field). It is meshed finely, coloured, shaded and weighted, and then thinned to four
+levels, the face and the hands last. Lengths come from adult male Macaca mulatta: trunk 48 cm,
+humerus 13, radius 13.5, femur 15, tibia 14.5, tail 22 (sources in docs/swayambhu-research.md).
+Metres, y up, the animal looks along -z; left is -x. Needs numpy, numba, scikit-image, scipy,
+trimesh, embreex and meshoptimizer.
 """
 
 import ctypes
@@ -23,7 +26,7 @@ from skimage.measure import marching_cubes
 CELL = 0.0016
 rng = np.random.default_rng(1400)
 
-# ---------------------------------------------------------------- the bones: name, parent, where they turn
+# ------------ the bones: name, parent, where they turn
 BONES = []
 
 
@@ -66,7 +69,9 @@ HEAD = np.array(
 
 
 def on_head(p):
-    """From the head's own drawing to its place on the body; the muzzle in front of the eyes is shortened."""
+    """From the head's own drawing to its place on the body; the muzzle in front of the eyes is
+    shortened.
+    """
     p = np.array(p, float)
     p[..., 2] = np.where(p[..., 2] < -0.306, -0.306 + (p[..., 2] + 0.306) * 0.80, p[..., 2])
     return p + HEAD
@@ -158,7 +163,8 @@ def P(s, x, y, z):
 
 
 def sculpt():
-    # The trunk: a narrow keeled chest, a drawn-in waist, a level back with a slight rise over the shoulder blades.
+    # The trunk: a narrow keeled chest, a drawn-in waist, a level back with a slight rise over the
+    # shoulder blades.
     egg("trunk", (0, 0.322, -0.060), (0.058, 0.072, 0.110), pitch=0.05, melt=0.02)
     egg("trunk", (0, 0.330, -0.130), (0.050, 0.058, 0.058), melt=0.03)
     egg("trunk", (0, 0.318, 0.035), (0.049, 0.052, 0.090), melt=0.035)
@@ -322,9 +328,7 @@ def sculpt():
             pitch=-0.32,
             melt=0.0045,
         )
-        for i, (x, long_) in enumerate(
-            ((-0.0125, 0.82), (-0.0043, 1.0), (0.0040, 1.04), (0.0118, 0.84))
-        ):
+        for x, long_ in ((-0.0125, 0.82), (-0.0043, 1.0), (0.0040, 1.04), (0.0118, 0.84)):
             fan = x * 0.35
             a = np.array([0.066 + x, 0.0165, -0.1900])
             b = a + np.array([fan * 0.5, -0.0050, -0.0235 * long_])
@@ -388,9 +392,7 @@ def sculpt():
             melt=0.005,
         )
         egg("foot" + n, P(s, 0.0595, 0.0160, 0.0940), (0.0160, 0.0074, 0.0240), melt=0.0045)
-        for i, (x, long_) in enumerate(
-            ((-0.0120, 0.86), (-0.0040, 1.0), (0.0042, 1.0), (0.0118, 0.80))
-        ):
+        for x, long_ in ((-0.0120, 0.86), (-0.0040, 1.0), (0.0042, 1.0), (0.0118, 0.80)):
             a = np.array([0.0605 + x, 0.0150, 0.0790])
             b = a + np.array([x * 0.10, -0.0030, -0.0240 * long_])
             c = b + np.array([x * 0.08, -0.0035, -0.0170 * long_])
@@ -499,7 +501,6 @@ def fill(kind, melt, a, b, r, t, sign, lo, cell, shape_, low, high):
         x0, y0, z0 = lo[0] + bi * B * cell, lo[1] + bj * B * cell, lo[2] + bk * B * cell
         use = np.empty(len(kind), np.int64)
         n = 0
-        near = False
         for i in range(len(kind)):
             m = melt[i] + 0.004
             if (
@@ -682,8 +683,13 @@ def coat(v, n, w):
     """Colour, length of fur (of 30 mm) and how it is combed, for each vertex."""
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     hy, hz = off_head(v)[:, 1:].T
-    on = lambda *names: sum(w[:, INDEX[k]] for k in names)
-    lr = lambda k: on(k + "L", k + "R")
+
+    def on(*names):
+        return sum(w[:, INDEX[k]] for k in names)
+
+    def lr(k):
+        return on(k + "L", k + "R")
+
     head = on("head", "jaw", "brow")
     back = smooth(-0.3, 0.7, n[:, 1])
     hind = smooth(-0.02, 0.12, z)
@@ -810,10 +816,11 @@ def shade(v, n, faces):
     return seen / k
 
 
-# ---------------------------------------------------------------- small separate pieces: eyes, lids, teeth, nails
+# ------------ small separate pieces: eyes, lids, teeth, nails
 def ball(at, r, rows, cols, part, hinge=False):
-    """A grid over part of a sphere: part gives the range of angles down from +y and round from -z; or, hinged like a lid,
-    round the x axis from +y to -z, and along that axis."""
+    """A grid over part of a sphere: part gives the range of angles down from +y and round from
+    -z; or, hinged like a lid, round the x axis from +y to -z, and along that axis.
+    """
     (t0, t1), (a0, a1) = part
     t, a = np.meshgrid(np.linspace(t0, t1, rows), np.linspace(a0, a1, cols), indexing="ij")
     n = np.stack(
@@ -831,7 +838,9 @@ def ball(at, r, rows, cols, part, hinge=False):
 
 
 def pieces(level):
-    """Vertices with their one bone, colour, kind (1 eye, 2 tooth or nail, 4 lid) and place on the eye."""
+    """Vertices with their one bone, colour, kind (1 eye, 2 tooth or nail, 4 lid) and place on
+    the eye.
+    """
     out = []
     fine = [14, 9, 5, 0][level]
     if not fine:
@@ -841,7 +850,8 @@ def pieces(level):
         v, nn, f = ball(at, EYE_R, fine, fine + 2, ((0.35, np.pi - 0.35), (-1.35, 1.35)))
         on = (v - at) / EYE_R
         out.append((v, nn, f, "eye" + n, srgb("b8742c"), 1, on[:, [0, 1]]))
-        # Lids are caps a little larger than the eye. At rest they lie open; the shader's bones close them.
+        # Lids are caps a little larger than the eye. At rest they lie open; the shader's bones
+        # close them.
         for name, part, tone in (
             ("upper lids", (-0.75, 1.10), "a87666"),
             ("lower lids", (2.00, 3.40), "ab7a6b"),
@@ -924,7 +934,9 @@ def pieces(level):
 
 
 def thin(index, v, extra, count):
-    """meshoptimizer's simplification by shape and colour. Its Python wrapper leaves out the argument types."""
+    """meshoptimizer's simplification by shape and colour. Its Python wrapper leaves out the
+    argument types.
+    """
     call = mo.simplifier.lib.meshopt_simplifyWithAttributes
     u, r, z = ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_float), ctypes.c_size_t
     call.argtypes, call.restype = (
@@ -934,7 +946,10 @@ def thin(index, v, extra, count):
     out = np.empty_like(index)
     v, extra = np.ascontiguousarray(v, np.float32), np.ascontiguousarray(extra, np.float32)
     share = np.array([0.012, 0.012, 0.012, 0.02, 0.02], np.float32)
-    p = lambda a, t: a.ctypes.data_as(t)
+
+    def p(a, t):
+        return a.ctypes.data_as(t)
+
     return out, call(
         p(out, u),
         p(index, u),

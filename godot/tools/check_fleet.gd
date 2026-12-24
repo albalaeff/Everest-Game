@@ -63,6 +63,14 @@ func _initialize() -> void:
     for name in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Hero"]:
         check_vehicle(name, parts(name))
         check_lamps(name)
+    for name in ["Roadster", "Trishaw"]:
+        check_vehicle(name, parts(name))
+    # What stands at the kerb: a barrow, roadworks, and the drum the policeman stands on.
+    for name in ["Thela", "Works", "Podium"]:
+        var pieces := parts(name)
+        for piece in pieces:
+            var b: AABB = pieces[piece][1]
+            check(b.end.y < 3 and (b.position.y > -.2 or piece.begins_with("Wheel")), name + " envelope " + piece)
     for name in ["Bicycle", "Rickshaw"]:
         var cycle := parts(name)
         for piece in ["Shell", "Distance", "WheelF"]:
@@ -75,14 +83,15 @@ func check_vehicle(name: String, car: Dictionary) -> void:
         check(car.has(piece), name + " missing " + piece)
         if not car.has(piece):
             return
-    var bike := name in ["Moto", "Scooter"]
-    for piece in ["Fork", "ForkGlass", "Stand"] if bike else ["Glass"]:
+    var bike := name in ["Moto", "Scooter", "Roadster"]
+    var pedals := name in ["Roadster", "Trishaw"]
+    for piece in ["Fork", "Crank"] if pedals else ["Fork", "ForkGlass", "Stand"] if bike else ["Glass"]:
         check(car.has(piece), name + " missing " + piece)
     if name == "Hero":
         for piece in ["WindscreenGlass", "Hatch", "HatchGlass", "Door", "DoorGlass"]:
             check(car.has(piece), name + " missing " + piece)
     var hubs := places(name, "Hub")
-    check(hubs.size() == (2 if bike else 3 if name == "Tempo" else 6 if name == "Freight" else 4), name + " hubs")
+    check(hubs.size() == (2 if bike else 3 if name in ["Tempo", "Trishaw"] else 6 if name == "Freight" else 4), name + " hubs")
     var near := 0
     for piece in car:
         if piece not in ["Distance", "Proxy", "Wheel", "WheelFar"]:
@@ -94,7 +103,7 @@ func check_vehicle(name: String, car: Dictionary) -> void:
             check(b.position.y > -.01 and b.end.y < 3.6 and maxf(-b.position.x, b.end.x) < 1.5 and maxf(-b.position.z, b.end.z) < 4.7, name + " envelope " + piece)
     near += hubs.size() * int(car.Wheel[0])
     var far: int = int(car.Distance[0]) + hubs.size() * int(car.WheelFar[0])
-    check(near >= 20000 and near <= 125000, name + " triangles close by")
+    check(near >= (9000 if pedals else 20000) and near <= 125000, name + " triangles close by")
     check(far >= 3000 and far <= 16000, name + " triangles further off")
     check(car.Proxy[0] < 1000, name + " silhouette")
     print("%-8s %6d / %5d / %3d triangles" % [name, near, far, car.Proxy[0]])
