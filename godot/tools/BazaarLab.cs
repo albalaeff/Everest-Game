@@ -108,7 +108,7 @@ public partial class BazaarLab : Node3D
                 }
             case "faces":
                 {
-                    // faces:first:level: six looks' faces in a row, and under them the figures they are made from as other streets show them.
+                    // faces:first:level[:zoom[:turn]]: six looks' faces in a row, and under them the figures they are made from as other streets show them.
                     var stage = new Node3D { Position = Place(0, 60, 0) };
                     AddChild(stage);
                     int first = int.Parse(a[1], CultureInfo.InvariantCulture), level = int.Parse(a[2], CultureInfo.InvariantCulture);
@@ -116,7 +116,7 @@ public partial class BazaarLab : Node3D
                     {
                         var (body, rig, tall) = _crowd.Portrait(first + i, level, .13f + i * .15f);
                         body.Position = new((i - 2.5f) * .5f, -tall, 0);
-                        body.Rotation = new(0, i % 2 * .5f - .1f, 0);
+                        body.Rotation = new(0, i % 2 * .5f - .1f + (a.Length > 4 ? Mathf.DegToRad(N(a[4])) : 0), 0);
                         stage.AddChild(body);
                         foreach (var scene in _cast)
                         {
