@@ -31,4 +31,4 @@ Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of 
 
 ## What it costs
 
-A view inside a shop at 1280 × 720 draws 20,000 to 180,000 triangles in 20 to 45 batches, the vegetable market up to 700,000. It was 14,000 to 47,000 before. Goods cast no shadows of their own. Nothing has been timed on a graphics card. The library is 17 MB in the repository.
+A view inside a shop at 1280 × 720 draws 20,000 to 180,000 triangles in 20 to 65 batches, the vegetable market up to 710,000. It was 14,000 to 47,000 before. Goods cast no shadows of their own. Nothing has been timed on a graphics card. The library is 17 MB in the repository.
