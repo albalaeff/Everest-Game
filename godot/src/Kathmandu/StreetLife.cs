@@ -182,6 +182,7 @@ internal sealed partial class StreetLife
         PickupParties();
         LeaveAsan();
         MarketPeople();
+        Pilgrims();
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -265,6 +266,8 @@ internal sealed partial class StreetLife
         public string Place = "the corner";
         public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
         public int Corners;
+        /// <summary>How far from the stupa a pilgrim walks round it.</summary>
+        public float Orbit = BoudhaPlan.Kora;
     }
 
     private Walker Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)

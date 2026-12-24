@@ -15,7 +15,7 @@ internal sealed partial class Valley
     private readonly StreetMesh _m;
     private readonly int _streetRange;
     private readonly Node3D _root;
-    private readonly Random _random = new(8848);
+    private Random _random = new(8848);
     private readonly List<Vector3> _plots = [];
     private readonly Color[] _banners = [new("265798"), White, new("b83230"), new("228260"), Gold];
     private float R(float min, float max) => float.Lerp(min, max, _random.NextSingle());
@@ -52,7 +52,17 @@ internal sealed partial class Valley
             for (int i = -760; i < 760; i += 10)
                 Boundary(P(i + 5, s * 571), new(10, 0, 1));
         }
-        foreach (var road in Roads) Block(road);
+        foreach (var road in Roads)
+            if (Redrawn(road) is { } draws)
+            {
+                // The rest of the city keeps the houses it had before these streets made room for the stupa.
+                var city = _random;
+                _random = new((int)(road.A.X * 31 + road.B.Z));
+                Block(road);
+                _random = city;
+                for (int i = 0; i < draws; i++) city.NextSingle();
+            }
+            else Block(road);
         GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
         AirportHall();
         foreach (var shop in Shops) Outfitter(shop);
@@ -119,7 +129,7 @@ internal sealed partial class Valley
     }
 
     private static bool Reserved(Vector3 p) => (p.X > 603 && Math.Abs(p.Z - 150) < 55)
-        || p.DistanceTo(Stupa) < 45 || p.DistanceTo(Durbar) < 48
+        || Boudha(p, 72, 5) || p.DistanceTo(Durbar) < 48
         || (p.X - Durbar.X is > 0 and < 42 && p.Z - Durbar.Z is > -41 and < 0) || p.DistanceTo(Park) < 42
         || Shops.Any(s => s.Inside.DistanceTo(p) < 12)
         || (p.X > 462 && p.X < 491 && p.Z > -148 && p.Z < 310);
@@ -249,7 +259,7 @@ internal sealed partial class Valley
         _m.Mute = false;
         int first = signed ? Array.IndexOf(StreetNames, Fronts[^1].Sign) : -1;
         // The ring round the stupa takes this ground, and faces the other way.
-        if (Lots.Outside(new(p.X, p.Z, w / 2, depth / 2, angle, 0), Stupa.X, Stupa.Z) < 47) return;
+        if (Lots.Outside(new(p.X, p.Z, w / 2, depth / 2, angle, 0), Stupa.X, Stupa.Z) < BoudhaPlan.Backs + .5f) return;
         Newer(p, w, depth, angle, plan, first, road);
     }
 

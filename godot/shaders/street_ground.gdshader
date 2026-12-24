@@ -124,9 +124,11 @@ void fragment() {
         float aisle = length(local-approach*along);
         float square = max(abs(local.x),abs(local.y));
         vec2 stupa = p - vec2(619.,-400.);
-        bool ring = abs(stupa.x)<34.5 && abs(stupa.y)<34.;
+        // The square round the stupa and its four lanes: BoudhaPlan.cs has the same sizes.
+        float around = length(stupa);
+        bool ring = around < 67. || (min(abs(stupa.x),abs(stupa.y)) < 4. && around > 55. && max(abs(stupa.x),abs(stupa.y)) < 88.);
         if (square < 22. || aisle < 3.2 || ring) {
-            bool border = ring ? length(stupa)<21.5 : (square > 19.8 && aisle > 3.2) || square < 10.;
+            bool border = ring ? around < 50.8 : (square > 19.8 && aisle > 3.2) || square < 10.;
             vec2 q = (ring ? stupa : local) + (fleck.rg-.5)*.004;
             float course = ring ? .135 : .1725;
             // Soldier courses bound the diagonal brick fields. Two consecutive

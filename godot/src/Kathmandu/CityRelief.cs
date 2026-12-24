@@ -79,7 +79,7 @@ internal sealed class CityRelief
         // masonry. Give each pad a grid cell of margin, then ease onto the natural slope.
         var pads = new (Vector3 At, float X, float Z)[]
         {
-            (Park, 39, 46), (Stupa, 43, 42), (Durbar, 46, 43), (Court, 24, 23),
+            (Park, 39, 46), (Stupa, 75, 72), (Durbar, 46, 43), (Court, 24, 23),
             (Thamel + P(-13, 15), 12, 12),
             (Shops[0].Inside, 16, 16), (Shops[1].Inside, 16, 16), (Shops[2].Inside, 16, 16)
         };

@@ -219,7 +219,7 @@ public partial class City
             Open(Page.Map);
             await Capture("map");
             Open(Page.Play);
-            Stand(Streets.Stupa + Streets.P(0, 40), 0);
+            Stand(Streets.Stupa + Streets.P(0, 55), 0);
             _pitch = .36f;
             await Capture("boudha");
             Stand(Streets.Durbar + Streets.P(0, 14), .32f);

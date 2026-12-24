@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -25,7 +26,7 @@ internal static class Streets
     internal static Vector3 P(float x, float z) => new(x, 0, z);
     internal static readonly Vector3 Car = P(648, 153), Desk = P(676, 150),
         Airport = P(640, 150), Gate = P(551, 150), Bridge = P(520, 42), Gaushala = P(418, 12),
-        Chabahil = P(450, -253), Boudha = P(618, -353), Stupa = P(619, -400),
+        Chabahil = P(450, -253), Boudha = P(618, -308), Stupa = P(619, -400),
         Maitidevi = P(175, -44), Dillibazar = P(0, -44), Ratna = P(-315, -63),
         Kanti = P(-294, -224), Thamel = P(-469, -246), North = P(-469, -370),
         Ason = P(-472, -62), Durbar = P(-611, 58), NewRoad = P(-330, 73),
@@ -45,7 +46,7 @@ internal static class Streets
     internal static readonly (string Name, Vector3 Point)[] Places =
     [
         ("Thamel  /  Khumbu Alpine",Shops[0].Door), ("Maitidevi  /  Summit Oxygen",Shops[1].Door),
-        ("Ason  /  Provisions",Shops[2].Door), ("Durbar Square",Durbar), ("Boudha Stupa",Stupa + P(0,29)),
+        ("Ason  /  Provisions",Shops[2].Door), ("Durbar Square",Durbar), ("Boudha Stupa",Stupa + P(0, BoudhaPlan.Kora)),
         ("Ratna Park",Park), ("Tribhuvan Airport",Airport),
         // Drop the route at a public approach, clear of plinths and compound walls.
         ("Indra Chowk",Indra), ("New Road",NewRoad.Lerp(Durbar,.32f)),
@@ -88,7 +89,9 @@ internal static class Streets
         // Two short approaches complete the six-way Asan junction.
         Link(4, Ason, Ason + P(27, -17));
         Link(4, Ason, Ason + P(21, 28));
-        Link(7, Boudha, P(690, -395), P(662, -467), P(543, -435), Boudha);
+        // Round the houses that ring the stupa, with the four lanes to its square between them.
+        Link(7, Boudha, Stupa + P(60, 74), Stupa + P(88, 30), Stupa + P(88, -36), Stupa + P(37, -88),
+            Stupa + P(-37, -88), Stupa + P(-88, -36), Stupa + P(-88, 30), Stupa + P(-60, 74), Boudha);
         Link(8, Naxal, P(251, -349), Chabahil);
         Link(7, P(251, -349), Maitidevi);
         Link(7, P(-287, -356), P(-107, -395), Naxal);

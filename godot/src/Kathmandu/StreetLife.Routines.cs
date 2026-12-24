@@ -24,7 +24,7 @@ internal sealed partial class StreetLife
     // MarketPeople binds the three trading roles on the short shop run explicitly.
     private Trade Occupation(Vector3 a, Vector3 b, int index)
     {
-        if (Math.Abs(a.DistanceTo(Stupa) - 24) < .02f && Math.Abs(b.DistanceTo(Stupa) - 24) < .02f)
+        if (Math.Abs(a.DistanceTo(Stupa) - BoudhaPlan.Kora) < .02f && Math.Abs(b.DistanceTo(Stupa) - BoudhaPlan.Kora) < .02f)
             return Trade.Pilgrim;
         if (a.DistanceSquaredTo(Airport) < 40 * 40) return Trade.Passenger;
         if (a.DistanceSquaredTo(Durbar) < 42 * 42 || a.DistanceSquaredTo(Thamel) < 70 * 70)
@@ -39,7 +39,7 @@ internal sealed partial class StreetLife
             case Trade.Pilgrim:
                 var radial = p.A - Stupa;
                 p.Bearing = Mathf.Atan2(radial.X, radial.Z);
-                p.Body.Position = Stupa + radial.Normalized() * 24;
+                p.Body.Position = Stupa + radial.Normalized() * p.Orbit;
                 p.Body.Rotation = Vector3.Up * (p.Bearing + Mathf.Pi / 2);
                 p.Place = "the stupa";
                 break;
@@ -174,17 +174,39 @@ internal sealed partial class StreetLife
         p.NextStop = p.Home;
         if (p.Person.Job == Trade.Pilgrim)
         {
-            p.Corners = p.Person.Goal == Errand.Circuit ? 48 : 0;
+            p.Corners = p.Person.Goal == Errand.Circuit ? Arcs : 0;
             if (p.Corners > 0) NextArc(p);
             else p.Target = p.Body.Position;
         }
     }
 
+    // The real path is seldom empty: small companies walk round besides the twelve on the middle of it, each on a
+    // circle of their own so that nobody walks into another's back.
+    private void Pilgrims()
+    {
+        float bearing = .2f;
+        foreach (int company in (ReadOnlySpan<int>)[2, 3, 1, 2, 3, 2, 1, 3, 2, 2])
+        {
+            for (int i = 0; i < company; i++)
+            {
+                float a = bearing + i * .009f;
+                var at = Stupa + Vector3.Back.Rotated(Vector3.Up, a) * BoudhaPlan.Kora;
+                var p = Person(at, at, 0, NextStyle(at), Trade.Pilgrim);
+                p.Orbit = BoudhaPlan.KoraIn + .3f + new[] { 0, 2.35f, 3.2f }[i];
+                p.Body.Position = Ground(Stupa + Vector3.Back.Rotated(Vector3.Up, a) * p.Orbit);
+            }
+            bearing += Mathf.Tau / 10 + .06f * (company - 2);
+        }
+    }
+
+    // Three metres or so at a time.
+    private const int Arcs = 104;
+
     private static void NextArc(Walker p)
     {
         // South -> west on the XZ plan. Keep the stupa on the walker's right.
-        p.Bearing -= Mathf.Tau / 48;
-        p.Target = Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * 24;
+        p.Bearing -= Mathf.Tau / Arcs;
+        p.Target = Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * p.Orbit;
     }
 
     private static void FaceToward(Walker p, Vector3 direction, float dt)
