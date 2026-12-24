@@ -20,7 +20,7 @@ internal readonly record struct Street(Vector3 A, Vector3 B, float Width)
 
 /// <summary>Compressed street plan, metres, north is -Z. Junctions are shared by navigation,
 /// street construction and the traffic circuits. Smaller alleys have no motor traffic.</summary>
-internal static class Streets
+internal static partial class Streets
 {
     internal static Vector3 P(float x, float z) => new(x, 0, z);
     internal static readonly Vector3 Car = P(648, 153), Desk = P(676, 150),
