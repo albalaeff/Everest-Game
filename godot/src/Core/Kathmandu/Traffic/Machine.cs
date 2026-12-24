@@ -31,8 +31,8 @@ internal sealed record Machine(string Name, Rank Rank, float Length, float Width
     [
         new("Moto", Rank.Bike, 1.983f, .74f, 1.352f, .276f, 1.12f, 2.5f, 340),
         new("Scooter", Rank.Bike, 1.839f, .72f, 1.254f, .247f, 1.02f, 2.1f, 245),
-        new("Bicycle", Rank.Bicycle, 1.785f, .66f, 1.074f, .346f, .46f, .7f, 40),
-        new("Rickshaw", Rank.Bicycle, 2.777f, 1.59f, 1.712f, .364f, .32f, .5f, 14),
+        new("Roadster", Rank.Bicycle, 1.832f, .62f, 1.12f, .345f, .46f, .7f, 40),
+        new("Trishaw", Rank.Bicycle, 2.471f, 1.12f, 1.64f, .345f, .32f, .5f, 14),
         new("Kite", Rank.Car, 3.402f, 1.83f, 2.36f, .609f, 1, 1.8f, 62),
         new("Crest", Rank.Car, 4.299f, 2.18f, 2.61f, .857f, 1.03f, 1.9f, 42),
         new("Ridge", Rank.Car, 4.566f, 2.23f, 2.68f, .844f, 1.04f, 1.9f, 38),

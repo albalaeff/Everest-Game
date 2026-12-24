@@ -201,6 +201,9 @@ internal sealed class FleetCar
     internal readonly MeshInstance3D[] Wheels;
     /// <summary>A bike's fork, bars and lamp, which turn together.</summary>
     internal readonly MeshInstance3D? Fork;
+    private readonly MeshInstance3D? _crank;
+    /// <summary>What the rider's legs are doing, in the open where they show.</summary>
+    internal readonly Legs? Legs;
     internal readonly int Serial;
     internal readonly bool Parked;
     private readonly MeshInstance3D _distance;
@@ -250,6 +253,8 @@ internal sealed class FleetCar
         _glass = Named(Shell, "Glass", false);
         Fork = Named(Shell, "Fork");
         if (Fork != null) Named(Fork, "ForkGlass", false);
+        _crank = Named(Shell, "Crank");
+        if (kind.Open) Legs = new Legs(kind);
         if (parked) Named(Shell, "Stand");
         _distance = Attach(root, _middle, Vector3.Zero, "Distance", false);
         Wheels = [.. kind.Hubs.Select((hub, i) =>
@@ -294,6 +299,13 @@ internal sealed class FleetCar
             part.SetInstanceShaderParameter("brake", braking ? 1f : 0f);
             part.SetInstanceShaderParameter("turn_signal", signal);
         }
+    }
+
+    /// <summary>The rider pedals, waits with a foot on the road, or lifts it to set off.</summary>
+    internal void Work(float dt, float speed, bool standing)
+    {
+        Legs?.Step(dt, speed, standing);
+        if (_crank != null && Level == 0) _crank.Transform = Kind.Cranked(Legs!.Turn);
     }
 
     private void Detail(int level)

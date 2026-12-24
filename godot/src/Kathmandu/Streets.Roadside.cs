@@ -38,7 +38,7 @@ internal static partial class Streets
                 // A bus still gets past all of it on its own side. In a narrower street only past a barrow.
                 string kind = wide && works < 4 && draw < .1f ? "Works" : !wide || draw < .1f + .22f * pull ? "Cart"
                     : chance.Next(10) switch { 0 or 1 or 2 => "Kite", 3 or 4 => "Crest", 5 => "Volt", 6 or 7 => "Rank", _ => "Ridge" };
-                var (length, width) = kind switch { "Works" => (8.4f, 2.5f), "Cart" => (2.5f, 1.15f), _ => (Machine.Of(kind).Length, Machine.Of(kind).Width) };
+                var (length, width) = kind switch { "Works" => (8.4f, 2.5f), "Cart" => (3.3f, 1.15f), _ => (Machine.Of(kind).Length, Machine.Of(kind).Width) };
                 float left = way.Half - (kind == "Cart" ? .12f : kind == "Works" ? 0 : .2f);
                 // Buses pull in at their stops, and doors and side streets are left free.
                 if (way.Stops.All(at => s > at + 9 || s + length < at - 22))

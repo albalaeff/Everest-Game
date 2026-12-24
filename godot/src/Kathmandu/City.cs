@@ -87,7 +87,7 @@ public partial class City : Node3D
         _hud.Game = this;
         _sound = new CitySound(this);
         Vehicle.Impact = _sound.Impact;
-        _life.Horn = _sound.TrafficHorn;
+        _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
         Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;

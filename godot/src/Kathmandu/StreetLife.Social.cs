@@ -7,8 +7,6 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
-    private float _nextHorn;
-    internal Action<Vector3>? Horn;
 
     private static bool Neighbours(Walker p) =>
         p.Person.Job is Trade.Neighbour or Trade.Guide or Trade.Visitor or Trade.Runner && p.A.X < 600;
@@ -30,10 +28,10 @@ internal sealed partial class StreetLife
             }
             return;
         }
-        if (!Neighbours(p) || p.Person.Mood < 30) return;
+        if (!Neighbours(p) || p.Person.Mood < 30 || p.Over is { Away: true }) return;
         foreach (var other in _near)
         {
-            if (other == p || other == _sweeper || other.Cooldown > 0 || other.Chat > 0 || other.Sheltering || !Neighbours(other)) continue;
+            if (other == p || other == _sweeper || other.Cooldown > 0 || other.Chat > 0 || other.Sheltering || other.Over is { Away: true } || !Neighbours(other)) continue;
             bool directions = p.Person.Job == Trade.Guide && other.Person.Job == Trade.Visitor;
             bool acquainted = p.Person.Job == Trade.Neighbour && other.Person.Job == Trade.Neighbour;
             if (!directions && !(acquainted && p.Person.Social >= 30)) continue;
@@ -96,7 +94,7 @@ internal sealed partial class StreetLife
         float range = 2.4f * 2.4f;
         foreach (var p in _near)
         {
-            if (p.Chat > 0 || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
+            if (p.Chat > 0 || p.Over is { Crossing: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
             var gap = p.Body.Position - viewer;
             if (gap.LengthSquared() >= range || gap.Normalized().Dot(forward) < .84f) continue;
             closest = p;
@@ -148,25 +146,5 @@ internal sealed partial class StreetLife
             Trade.Runner => $"I’m checking the pickup point by {p.Place}.",
             _ => $"I’m meeting a friend by {p.Place}."
         };
-    }
-
-    private float TrafficFactor(Vector3 here)
-    {
-        float speed = 1 - .22f * _day.Rain;
-        if (_day.Bandh) return speed * .65f;
-        if (!_day.Rush) return speed;
-        if (here.DistanceSquaredTo(Ason) < 90 * 90 || here.DistanceSquaredTo(Ratna) < 110 * 110)
-            return speed * .68f;
-        return speed;
-    }
-
-    private void QueueHorn(Motor m, float dt, float goal, float distance)
-    {
-        float previous = m.Queued;
-        m.Queued = goal == 0 && m.Speed < .3f ? previous + dt : 0;
-        if (previous >= 2.8f || m.Queued < 2.8f || _time < _nextHorn || distance > 36 * 36) return;
-        if (_day.Minute is < 420 or > 1190 || m.Here.DistanceTo(Stupa) < 90 || m.Here.DistanceTo(Durbar) < 80) return;
-        Horn?.Invoke(m.Body.Position);
-        _nextHorn = _time + 14;
     }
 }
