@@ -7,6 +7,8 @@ const LIBRARY := "res://goods/ShopGoods.glb"
 # Up close every good is its own mesh. Past this many metres one batch of printed blocks
 # stands in for a whole bay, seen through the window from across the street.
 const NEAR := 13.
+# Metres at which each of a heap's three levels of detail ends.
+const HEAP_UNTIL := [2.4, 6.5, 105.]
 static var _shapes: Array[Mesh] = []
 static var _shader: ShaderMaterial
 static var _goods := {}
@@ -14,7 +16,9 @@ static var _far: ShaderMaterial
 var _items: Array = [[], [], []]
 # Bay number -> name of the good -> its places there.
 var _things := {}
+var _heaps := {}
 var _bay := 0
+static var _greens: RefCounted
 var _parent: Node3D
 var _frame := Transform3D.IDENTITY
 var _limit: float
@@ -72,9 +76,37 @@ func thing(good: String, p: Vector3, turn := Vector3.ZERO, print_ := 0, dye := "
     var seed_ := fposmod(places.size()*.618 + p.x*3.7 + p.y*1.9, 1.)
     places.append([pose, Color(print_, light, c.r8 + 256.*c.g8 + 65536.*c.b8, seed_)])
 
-# Fruit and vegetables heaped in a crate, or in a round tray.
-func produce(p: Vector3, area: Vector2, high: float, i: int, _round: bool) -> void:
-    pass
+# A heap of fruit or vegetables in a crate, or in a round tray. The pieces are Asan's: which, by its
+# place in Produce.cs's list. Only the ones that show are laid: the top and the sides.
+func heap(piece: int, p: Vector3, area: Vector2, high: float, in_round := false) -> void:
+    if not _greens:
+        _greens = load("res://src/Kathmandu/Produce.cs").new()
+    var own: AABB = _greens.Piece(piece, 0, 0).get_aabb()
+    var long := own.size.z > own.size.x * 1.35
+    var step := Vector3(own.size.x*(.8 if long else .93), own.size.y*(.62 if long else .72), own.size.z*(.8 if long else .93))
+    var layers := maxi(1, floori((high - own.size.y)/step.y) + 1)
+    var here: Dictionary = _heaps.get_or_add(_bay, {})
+    var n := 0
+    for layer in layers:
+        # Each layer sits in the hollows of the last and stops a little short of it.
+        var room := area - Vector2.ONE * (layer * step.x * (.62 if in_round else .34))
+        var cols := maxi(1, floori((room.x - own.size.x)/step.x) + 1)
+        var rows := maxi(1, floori((room.y - own.size.z)/step.z) + 1)
+        for c in cols:
+            for r in rows:
+                n += 1
+                if layer < layers - 1 and c > 1 and c < cols - 2 and r > 1 and r < rows - 2:
+                    continue
+                var a := fposmod(sin(n*12.99 + piece*4.7)*43758.5, 1.)
+                var b := fposmod(a*57.31, 1.)
+                var at := Vector3((c - (cols-1)*.5)*step.x, own.size.y*.5 + layer*step.y, (r - (rows-1)*.5)*step.z)
+                if in_round and Vector2(at.x, at.z).length() > minf(area.x, area.y)*.5 - own.size.x*.3 - layer*step.x*.4:
+                    continue
+                at += Vector3(a - .5, b*.3, fposmod(b*31.7, 1.) - .5) * step * .2
+                var turn := Vector3((a-.5)*.3, (b-.5)*.35 + (PI if long and b > .8 else 0.), (a-.5)*.5) if long else Vector3((a-.5)*1.1, b*TAU, (b-.5)*1.1)
+                var tint := Color.WHITE * (.88 + .14*b)
+                tint.a = 1
+                here.get_or_add(Vector2i(piece, n % 3), []).append([_frame * Transform3D(Basis.from_euler(turn), p + at), tint])
 
 # Goods placed from here on make a batch of their own, so that each part of a room is drawn as
 # finely as its own distance asks for.
@@ -176,6 +208,28 @@ func flush() -> void:
     for here in _things.values():
         _lay(here)
     _things.clear()
+    for here in _heaps.values():
+        for key in here:
+            for level in HEAP_UNTIL.size():
+                _heap(_greens.Piece(key.x, level, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
+    _heaps.clear()
+
+func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.use_colors = true
+    multi.mesh = mesh
+    multi.instance_count = places.size()
+    for i in places.size():
+        multi.set_instance_transform(i, places[i][0])
+        multi.set_instance_color(i, places[i][1])
+    var batch := MultiMeshInstance3D.new()
+    batch.multimesh = multi
+    batch.material_override = _greens.Skin()
+    batch.visibility_range_begin = from
+    batch.visibility_range_end = minf(to, _limit)
+    batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _parent.add_child(batch)
 
 func _lay(here: Dictionary) -> void:
     var blocks: Array = []

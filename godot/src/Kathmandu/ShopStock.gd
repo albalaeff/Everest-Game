@@ -11,6 +11,10 @@ const STEEL := "b6c1bd"
 const WALNUT := "754633"
 const CARTON := "b98f5f"
 const MASKS := ["mask_wood", "mask_blue", "mask_white", "mask_green"]
+# What the vegetable market has in, by place in Produce.cs's list: tomatoes, cauliflowers, carrots, oranges, ...
+const GREENS := [0, 5, 8, 3, 9, 1, 14, 6, 2, 10, 16, 4, 7, 12, 15, 17, 13, 19, 11]
+# Those that sit well in a round tray.
+const ROUND := [3, 0, 17, 4, 2, 11]
 # A book turned cover to the shopper, leaning back a little.
 const COVER := Vector3(0, -PI / 2, 0.17)
 
@@ -369,15 +373,15 @@ func shelf(k, trade: String, p: Vector3, slot: int) -> void:
                     fill(k, "bowls", a, half, {"high": 2, "deep": 2, "gap": 0.01})
                     fill(k, "poly_bag", b, half, {"i": v, "deep": 3, "hues": ["efe3c6", "d9752e", "e6b34a"]})
         "produce":
-            match i % 4:
-                0, 2:
-                    slats(k, p, 0.5, 0.14, 0.35)
-                    k.produce(p + Vector3.UP * 0.012, Vector2(0.47, 0.32), 0.15, i, false)
-                1:
-                    fill(k, "poly_bag", p, all, {"i": v, "each": 2, "deep": 3})
-                3:
+            match i % 9:
+                4:
+                    fill(k, "poly_bag", p, all, {"i": v, "each": 2, "deep": 2})
+                8:
                     fill(k, "eggs", a + Vector3(0.01, 0, 0), Vector2(0.29, 0.26), {"high": 3, "deep": 1, "lack": 0.0})
-                    fill(k, "jar_label", b + Vector3(0.02, 0, 0), Vector2(0.21, 0.34), {"i": v, "high": 2})
+                    fill(k, "poly_bag", b + Vector3(0.03, 0, 0), Vector2(0.21, 0.34), {"i": v, "deep": 2})
+                _:
+                    slats(k, p, 0.5, 0.14, 0.35)
+                    k.heap(GREENS[(i * 4 + v / 9) % 19], p + Vector3.UP * 0.012, Vector2(0.475, 0.325), 0.2)
         "mithai":
             match i % 6:
                 0, 3:
@@ -719,10 +723,10 @@ func feature(k, trade: String, p: Vector3, variant: int) -> void:
                 var q := p + Vector3(-0.485 + j * 0.485, 0, 0)
                 if (i + j) % 3 == 2:
                     put(k, "nanglo", q, j * 30)
-                    k.produce(q + Vector3.UP * 0.008, Vector2(0.4, 0.4), 0.17, i * 3 + j + 5, true)
+                    k.heap(ROUND[(i + j) % 6], q + Vector3.UP * 0.008, Vector2(0.43, 0.43), 0.16, true)
                 else:
                     slats(k, q, 0.46, 0.13, 0.54)
-                    k.produce(q + Vector3.UP * 0.012, Vector2(0.43, 0.51), 0.16, i * 3 + j, false)
+                    k.heap(GREENS[(i * 5 + j * 3) % 19], q + Vector3.UP * 0.012, Vector2(0.435, 0.515), 0.18)
         "mithai":
             for j in 8:
                 _sweets(k, p + Vector3(-0.51 + (j % 4) * 0.34, 0.002, 0.14 - 0.28 * (j / 4)), j * (1 if i else 5) + i)
