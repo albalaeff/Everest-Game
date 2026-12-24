@@ -1,0 +1,34 @@
+# What Kathmandu's shops sell
+
+The goods on the shelves, tables and counters of the 16 kinds of shop you can walk into: 133 modelled things, from noodle packets and singing bowls to ice axes, oxygen regulators and barber's chairs. They replace the boxes, ovals and drums the first shops were dressed with. The rooms themselves are in [kathmandu-shops.md](kathmandu-shops.md), the bazaar's goods in [kathmandu-asan.md](kathmandu-asan.md).
+
+## How a good is made
+
+- **Shape**: a Python function for each good in [godot/tools/goods](../godot/tools/goods) (`mountain`, `grocery`, `craft_food`, `textiles`, `paper_phones`, `barber_butcher`). [form.py](../godot/tools/goods/form.py) has the tools they share: turned and swept forms, rounded and crushed boxes, folded cloth, and solids blended together and meshed.
+- **Stuff**: each point says what it is made of (one of 21: film, tin, brass, nylon, leather, jute, dough, meat, …). [shop_goods.gdshader](../godot/shaders/shop_goods.gdshader) draws the weave, grain, crinkle or beaten facets of each in metres, so a good stays sharp at arm's length. Glass has a [shader](../godot/shaders/shop_glass.gdshader) of its own.
+- **Print**: labels, book covers, cloth patterns, dials and screens are one picture, `textures/shop_goods.jpg`, painted by [paint-shop-goods.mjs](../godot/tools/paint-shop-goods.mjs). Every brand and title is invented: keep it so. The painter also writes `shop_prints.gdshaderinc`, which says where each print lies.
+- **Shade**: `bake.py` casts rays from every point to see how open it lies and keeps the answer in the colour's alpha.
+
+A piece on a shelf then has a print, a dye, the light its place gets and a seed of its own, so one jar mesh is eight products.
+
+```sh
+cd godot/tools/goods
+python bake.py ../../goods/ShopGoods.glb [names]   # needs numpy, scikit-image and bpy (Blender as a module)
+cd ../.. && godot --headless --import
+```
+
+With names, only those are made again; the rest come from the cache in `/tmp/shop-goods` (`GOODS_CACHE`), so the first run on a machine takes no names. The import also rewrites `sounds/city/*.import`: restore those.
+
+Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of its [suffixes](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_3d_scenes/node_type_customization.html) into something else, and the good is gone; and a surface wound the wrong way looks whole from one side, so look at a new good from both.
+
+## How a shop is filled
+
+[ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. Goods that nobody can see, in the heart of a stack, are left out. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.
+
+[ShopKit.gd](../godot/src/Kathmandu/ShopKit.gd) draws them: `thing` places one, and each part of a room makes one batch for each good, so the engine picks the detail by that part's distance. Beyond 13 m a batch of plain printed blocks stands in, seen through the window from across the street.
+
+`tools/check-shop-rooms.gd` counts the pieces, triangles and batches of all 48 rooms and checks that the aisles stay clear.
+
+## What it costs
+
+A view inside a shop at 1280 × 720 draws 20,000 to 180,000 triangles in 20 to 65 batches, the vegetable market up to 710,000. It was 14,000 to 47,000 before. Goods cast no shadows of their own. Nothing has been timed on a graphics card. The library is 17 MB in the repository.

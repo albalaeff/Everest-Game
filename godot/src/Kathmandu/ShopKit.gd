@@ -3,9 +3,22 @@ extends RefCounted
 const FINISH := {"paint":0,"wood":1,"metal":2,"fabric":3,"paper":4,"brass":5,
     "rubber":6,"ceramic":7,"light":8,"tile":9,"plaster":10}
 const SURFACE := preload("res://shaders/shop_fittings.gdshader")
+const LIBRARY := "res://goods/ShopGoods.glb"
+# Up close every good is its own mesh. Past this many metres one batch of printed blocks
+# stands in for a whole bay, seen through the window from across the street.
+const NEAR := 13.
+# Metres at which each of a heap's three levels of detail ends.
+const HEAP_UNTIL := [2.4, 6.5, 105.]
 static var _shapes: Array[Mesh] = []
 static var _shader: ShaderMaterial
-var _items: Array = [[], [], [], []]
+static var _goods := {}
+static var _far: ShaderMaterial
+var _items: Array = [[], [], []]
+# Bay number -> name of the good -> its places there.
+var _things := {}
+var _heaps := {}
+var _bay := 0
+static var _greens: RefCounted
 var _parent: Node3D
 var _frame := Transform3D.IDENTITY
 var _limit: float
@@ -16,34 +29,92 @@ func _init(parent: Node3D, limit: float) -> void:
     if not _shapes.is_empty():
         return
     var oval_mesh := SphereMesh.new()
-    oval_mesh.radial_segments = 10
-    oval_mesh.rings = 4
+    oval_mesh.radial_segments = 24
+    oval_mesh.rings = 11
     var drum := CylinderMesh.new()
-    drum.radial_segments = 12
+    drum.radial_segments = 28
     drum.rings = 0
     drum.height = 1
-    var fruit := SphereMesh.new()
-    fruit.radial_segments = 8
-    fruit.rings = 2
-    # The primitive has a zero-area triangle per segment at each pole.
-    # Preserve its smooth normals and UVs, omitting only those redundant faces.
-    var arrays := fruit.get_mesh_arrays()
-    var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-    var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-    var trimmed := PackedInt32Array()
-    for i in range(0,ids.size(),3):
-        var a := verts[ids[i]]
-        if (verts[ids[i+1]]-a).cross(verts[ids[i+2]]-a).length_squared() > 1e-10:
-            trimmed.append_array(ids.slice(i,i+3))
-    arrays[Mesh.ARRAY_INDEX] = trimmed
-    var small := ArrayMesh.new()
-    small.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-    _shapes.assign([BoxMesh.new(), oval_mesh, drum, small])
+    _shapes.assign([BoxMesh.new(), oval_mesh, drum])
     _shader = ShaderMaterial.new()
     _shader.shader = SURFACE
     _shader.set_shader_parameter("signs", load("res://textures/kt_signs.svg"))
 
+# The library of modelled goods, tools/goods. Its two materials are shared by every shop.
+static func _open_library() -> void:
+    var solid := ShaderMaterial.new()
+    solid.shader = load("res://shaders/shop_goods.gdshader")
+    solid.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
+    var glass := ShaderMaterial.new()
+    glass.shader = load("res://shaders/shop_glass.gdshader")
+    _far = ShaderMaterial.new()
+    _far.shader = load("res://shaders/shop_far.gdshader")
+    _far.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
+    var scene: Node = load(LIBRARY).instantiate()
+    for node in scene.find_children("*", "MeshInstance3D", true, false):
+        var mesh: ArrayMesh = node.mesh
+        for i in mesh.get_surface_count():
+            var clear: bool = mesh.surface_get_material(i).resource_name == "Glass"
+            mesh.surface_set_material(i, glass if clear else solid)
+        _goods[String(node.name)] = {"mesh": mesh, "bounds": mesh.get_aabb(), "far": node.get_meta("extras")}
+    scene.free()
+
+static func bounds(good: String) -> AABB:
+    if _goods.is_empty():
+        _open_library()
+    return _goods[good].bounds
+
+# One modelled good, standing on p or hanging from it. Print picks its label or pattern, dye its
+# own colour, light how much of the room's light reaches its place on the shelf.
+func thing(good: String, p: Vector3, turn := Vector3.ZERO, print_ := 0, dye := "ffffff", light := 1., size := 1.) -> void:
+    if _goods.is_empty():
+        _open_library()
+    var pose := _frame * Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE*size), p)
+    var c := Color(dye)
+    var here: Dictionary = _things.get_or_add(_bay, {})
+    var places: Array = here.get_or_add(good, [])
+    var seed_ := fposmod(places.size()*.618 + p.x*3.7 + p.y*1.9, 1.)
+    places.append([pose, Color(print_, light, c.r8 + 256.*c.g8 + 65536.*c.b8, seed_)])
+
+# A heap of fruit or vegetables in a crate, or in a round tray. The pieces are Asan's: which, by its
+# place in Produce.cs's list. Only the ones that show are laid: the top and the sides.
+func heap(piece: int, p: Vector3, area: Vector2, high: float, in_round := false) -> void:
+    if not _greens:
+        _greens = load("res://src/Kathmandu/Produce.cs").new()
+    var own: AABB = _greens.Piece(piece, 0, 0).get_aabb()
+    var long := own.size.z > own.size.x * 1.35
+    var step := Vector3(own.size.x*(.8 if long else .93), own.size.y*(.62 if long else .72), own.size.z*(.8 if long else .93))
+    var layers := maxi(1, floori((high - own.size.y)/step.y) + 1)
+    var here: Dictionary = _heaps.get_or_add(_bay, {})
+    var n := 0
+    for layer in layers:
+        # Each layer sits in the hollows of the last and stops a little short of it.
+        var room := area - Vector2.ONE * (layer * step.x * (.62 if in_round else .34))
+        var cols := maxi(1, floori((room.x - own.size.x)/step.x) + 1)
+        var rows := maxi(1, floori((room.y - own.size.z)/step.z) + 1)
+        for c in cols:
+            for r in rows:
+                n += 1
+                if layer < layers - 1 and c > 1 and c < cols - 2 and r > 1 and r < rows - 2:
+                    continue
+                var a := fposmod(sin(n*12.99 + piece*4.7)*43758.5, 1.)
+                var b := fposmod(a*57.31, 1.)
+                var at := Vector3((c - (cols-1)*.5)*step.x, own.size.y*.5 + layer*step.y, (r - (rows-1)*.5)*step.z)
+                if in_round and Vector2(at.x, at.z).length() > minf(area.x, area.y)*.5 - own.size.x*.3 - layer*step.x*.4:
+                    continue
+                at += Vector3(a - .5, b*.3, fposmod(b*31.7, 1.) - .5) * step * .2
+                var turn := Vector3((a-.5)*.3, (b-.5)*.35 + (PI if long and b > .8 else 0.), (a-.5)*.5) if long else Vector3((a-.5)*1.1, b*TAU, (b-.5)*1.1)
+                var tint := Color.WHITE * (.88 + .14*b)
+                tint.a = 1
+                here.get_or_add(Vector2i(piece, n % 3), []).append([_frame * Transform3D(Basis.from_euler(turn), p + at), tint])
+
+# Goods placed from here on make a batch of their own, so that each part of a room is drawn as
+# finely as its own distance asks for.
+func part() -> void:
+    _bay += 1
+
 func bay(p := Vector3.ZERO, yaw := 0.0) -> void:
+    _bay += 1
     _frame = Transform3D(Basis(Vector3.UP, yaw), p)
 
 func _piece(index: int, p: Vector3, size: Vector3, colour: String, finish: String, basis: Basis) -> void:
@@ -64,9 +135,6 @@ func oval(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation
 
 func tube(p: Vector3, size: Vector3, colour: String, finish := "paint", rotation := Vector3.ZERO) -> void:
     _piece(2, p, size, colour, finish, Basis.from_euler(rotation))
-
-func fruit(p: Vector3, size: Vector3, colour: String) -> void:
-    _piece(3, p, size, colour, "paint", Basis.IDENTITY)
 
 func rod(a: Vector3, b: Vector3, diameter: float, colour: String, finish := "paint") -> void:
     var direction := b - a
@@ -98,15 +166,20 @@ func front_depths() -> PackedFloat32Array:
     result.fill(-.30)
     var local := _frame.affine_inverse()
     var unit := AABB(Vector3(-.5,-.5,-.5),Vector3.ONE)
+    var boxes: Array[AABB] = []
     for batch in _items:
         for record in batch:
-            var bounds: AABB = (local * record[0]) * unit
-            if bounds.position.y > 1.80:
-                continue
-            for i in 7:
-                var left := i*.5-1.75
-                if bounds.end.x > left and bounds.position.x < left+.5:
-                    result[i] = maxf(result[i],bounds.end.z)
+            boxes.append((local * record[0]) * unit)
+    for good in _things.get(_bay, {}):
+        for record in _things[_bay][good]:
+            boxes.append((local * record[0]) * bounds(good))
+    for box_ in boxes:
+        if box_.position.y > 1.80:
+            continue
+        for i in 7:
+            var left := i*.5-1.75
+            if box_.end.x > left and box_.position.x < left+.5:
+                result[i] = maxf(result[i],box_.end.z)
     return result
 
 func flush() -> void:
@@ -132,3 +205,68 @@ func flush() -> void:
             batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         _parent.add_child(batch)
         pieces.clear()
+    for here in _things.values():
+        _lay(here)
+    _things.clear()
+    for here in _heaps.values():
+        for key in here:
+            for level in HEAP_UNTIL.size():
+                _heap(_greens.Piece(key.x, level, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
+    _heaps.clear()
+
+func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.use_colors = true
+    multi.mesh = mesh
+    multi.instance_count = places.size()
+    for i in places.size():
+        multi.set_instance_transform(i, places[i][0])
+        multi.set_instance_color(i, places[i][1])
+    var batch := MultiMeshInstance3D.new()
+    batch.multimesh = multi
+    batch.material_override = _greens.Skin()
+    batch.visibility_range_begin = from
+    batch.visibility_range_end = minf(to, _limit)
+    batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _parent.add_child(batch)
+
+func _lay(here: Dictionary) -> void:
+    var blocks: Array = []
+    for good in here:
+        var places: Array = here[good]
+        var known: Dictionary = _goods[good]
+        _batch(known.mesh, null, places, 0., NEAR + .5)
+        var far: Dictionary = known.far
+        var mean := Color(far.colour[0], far.colour[1], far.colour[2])
+        var own: AABB = known.bounds
+        var block := Transform3D(Basis.from_scale(own.size*.95), own.get_center())
+        for place in places:
+            var data: Color = place[1]
+            var packed := int(data.b)
+            var dye := Color8(packed & 255, (packed >> 8) & 255, (packed >> 16) & 255)
+            var colour := mean * Color.WHITE.lerp(dye, far.dyed)
+            blocks.append([place[0]*block, Color(data.r, data.g, far.family, 0), colour])
+    if _limit > NEAR:
+        _batch(_shapes[0], _far, blocks, NEAR, _limit)
+
+func _batch(mesh: Mesh, material: Material, places: Array, from: float, to: float) -> void:
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.use_custom_data = true
+    multi.use_colors = material != null
+    multi.mesh = mesh
+    multi.instance_count = places.size()
+    for i in places.size():
+        multi.set_instance_transform(i, places[i][0])
+        multi.set_instance_custom_data(i, places[i][1])
+        if material:
+            multi.set_instance_color(i, places[i][2])
+    var batch := MultiMeshInstance3D.new()
+    batch.multimesh = multi
+    batch.material_override = material
+    batch.visibility_range_begin = from
+    batch.visibility_range_end = minf(to, _limit)
+    batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    batch.add_to_group("shop_goods")
+    _parent.add_child(batch)

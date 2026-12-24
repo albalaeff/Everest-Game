@@ -34,19 +34,25 @@ internal sealed class StreetMesh
     {
         _root = root;
         _range = range;
-        var pixels = new byte[128 * 128 * 3];
-        new Random(809).NextBytes(pixels);
-        var noise = Image.CreateFromData(128, 128, false, Image.Format.Rgb8, pixels);
-        noise.GenerateMipmaps();
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("facade_range", (float)range);
-        _surface.SetShaderParameter("grain", Grain = ImageTexture.CreateFromImage(noise));
+        _surface.SetShaderParameter("grain", Grain = Noise());
         _surface.SetShaderParameter("signs", Signs);
         _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
         _surface.SetShaderParameter("shutter", GD.Load<Texture2D>("res://textures/kt_shutter.jpg"));
         _surface.SetShaderParameter("plaster", GD.Load<Texture2D>("res://textures/kt_plaster.jpg"));
+    }
+
+    /// <summary>The grain every surface of the city is mottled with.</summary>
+    internal static ImageTexture Noise()
+    {
+        var pixels = new byte[128 * 128 * 3];
+        new Random(809).NextBytes(pixels);
+        var noise = Image.CreateFromData(128, 128, false, Image.Format.Rgb8, pixels);
+        noise.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(noise);
     }
 
     public void Add(Mesh mesh, Vector3 p, Vector3 size, Color color, Basis basis, Finish kind, int range, int print = 0)

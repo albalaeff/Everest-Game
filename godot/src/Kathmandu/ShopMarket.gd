@@ -30,25 +30,21 @@ func _cloth(k, trade: String, layout: int) -> void:
             k.box(Vector3(stripe,.299,.28),Vector3(.026,.005,1.02),"913d33","fabric")
         cloth_y = .297
         for direction in [-1,1]:
-            k.tube(Vector3(1.48*direction,.412,.234),Vector3(.23,.77,.23),CLOTH[layout],"fabric",Vector3(PI/2,0,0))
+            for j in 5:
+                stock.put(k,"bolt_roll",Vector3(1.47*direction+(j%2)*.12-.06,cloth_y+(j/2)*.105,.3+(.02 if j==4 else 0.)),90,layout+j)
     k.rod(Vector3(-1.68,2.38,-.025),Vector3(1.68,2.38,-.025),.044,"c69857","brass")
     for x in [-1.62,1.62]:
         k.rod(Vector3(x,2.38,-.247),Vector3(x,2.38,-.025),.04,DARK,"wood")
-    var count := 3 if crafts else 6
-    var spacing := 3.06/count
-    for i in count:
-        var x := (i-(count-1)*.5)*spacing
-        var h := 1.12+.135*((i+layout)%4)
-        var shade: String = CLOTH[(layout+2*i)%7]
-        k.box(Vector3(x,2.39-h*.5,-.025),Vector3(spacing-.04,h,.045),shade,"fabric")
-        for dy in [.055,.172,h-.10]:
-            k.box(Vector3(x,2.39-h+dy,0),Vector3(spacing-.041,.036,.008),"e0b15f","fabric")
-        for j in 9:
-            k.rod(Vector3(x+(j-4)*spacing*.1,2.39-h,.004),Vector3(x+(j-4)*spacing*.1,2.31-h,.004),.012,shade,"fabric")
-        if crafts:
-            for j in 3:
-                var size := .48-.121*j
-                k.box(Vector3(x,2.45-h*.5,.008+.01*j),Vector3(size,size,.009),["c29c58","315856","9e3231"][j],"fabric",Vector3(0,0,PI/4))
+    if crafts:
+        # Festival masks between woven runners.
+        stock.rail(k,"shawl_hang",Vector3(0,2.37,-.02),2.95,4,0,layout)
+        for i in 3:
+            for row in 2:
+                var x := (i-1)*.984
+                k.rod(Vector3(x,2.36-row*.37,-.03),Vector3(x,2.2-row*.37,-.01),.003,DARK,"fabric")
+                stock.put(k,Stock.MASKS[(i*2+row+layout)%4],Vector3(x,2.2-row*.37,-.03),0,0,1.35)
+    else:
+        stock.rail(k,"shawl_hang",Vector3(0,2.37,.0),2.95,11,28,layout)
     if crafts:
         for i in 5:
             var h := .16+.097*((i+layout)%3)
@@ -59,7 +55,9 @@ func _cloth(k, trade: String, layout: int) -> void:
     else:
         for i in 3:
             stock.shelf(k,trade,Vector3(sign_x*(1.-.6*i),cloth_y,.36),layout+i)
-        k.box(Vector3(-sign_x,cloth_y+.009,.27),Vector3(.59,.018,.95),CLOTH[layout+2],"fabric")
+        # Shawls opened for a customer, one over another.
+        for j in 4:
+            stock.put(k,"shawl_fold",Vector3(-sign_x*(.9-.13*j),cloth_y+.002+j*.006,.42-.05*(j%2)),24*j-30,layout+j,1.15)
 
 func _steps(k, trade: String, layout: int) -> void:
     var books := trade == "books"
@@ -82,11 +80,8 @@ func _steps(k, trade: String, layout: int) -> void:
             if (j+layout)%5 == 0 and row == 1:
                 continue
             stock.shelf(k,trade,p,layout+row*2+j)
-            if books and (j+row+layout)%2:
-                k.box(p+Vector3(0,.116,.163),Vector3(.184,.232,.043),CLOTH[j],"paper")
-                k.box(p+Vector3(0,.177,.186),Vector3(.153,.041,.004),"e2dbc8","paper")
             if j%2 == row%2:
-                k.box(p+Vector3(0,-.05,.222),Vector3(.126,.061,.012),"f5dca8","paper")
+                stock.price(k,p+Vector3(.19,0,.192),j+row*3,-6)
     if not books:
         for j in 13:
             var x := (j-6)*.261
@@ -112,11 +107,27 @@ func _case(k, trade: String, layout: int) -> void:
         var up := .59+row*.295
         k.box(Vector3(center,up-.016,.232),Vector3(2.942,.032,.913),trim,"metal")
         for i in 5:
-            stock.shelf(k,trade,Vector3(center+(i-2)*.567,up,.406),i+row+layout)
+            var p := Vector3(center+(i-2)*.567,up,.36)
+            if sweet:
+                k.thing("tray_"+["laddu","jalebi","barfi","rasgulla","peda","samosa","barfi"][(i*2+row*3+layout)%7],p,Vector3.ZERO,0,"ffffff",1.,1.5)
+            else:
+                var what: String = ["cuts","chicken","cuts","sausages","cuts"][(i+row*2+layout)%5]
+                if what == "sausages":
+                    # Coils laid flat on a tray.
+                    stock.put(k,"tray_steel",p)
+                    for n in 3:
+                        k.thing("sausages",p+Vector3(-.12+n*.12,.035,-.2),Vector3(-PI/2,0,0),0,"ffffff",1.,.8)
+                elif what == "chicken":
+                    stock.put(k,"tray_steel",p,0,0,1.05)
+                    for n in 2:
+                        stock.put(k,"chicken",p+Vector3(-.1+n*.2,.007,0),6-12*n,n,.88)
+                else:
+                    stock.put(k,"cuts",p,0,i)
+            stock.price(k,p+Vector3(.16,0,.285),i+row*2,0)
     k.box(Vector3(center,height,.23),Vector3(2.962,.063,.952),STEEL,"metal")
     for corner in [-1,1]:
         for edge in [-.18,.672]:
             k.box(Vector3(center+corner*1.448,(height+.59)*.5,edge),Vector3(.04,height-.59,.039),trim,"metal")
     k.box(Vector3(center,height-.052,.492),Vector3(2.74,.026,.067),"ffebbe" if sweet else "cfe4ed","light")
-    k.box(Vector3(center,1.956,-.192),Vector3(2.66,.47,.057),trim,"metal")
+    k.box(Vector3(center,1.956,-.192),Vector3(2.66,.47,.057),trim)
     k.label(Vector3(center,1.96,-.153),"LADDU     •     BARFI     •     PEDA" if sweet else "ORDER      /      WEIGH      /      WRAP",.099,"fff4d2")
