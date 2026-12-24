@@ -1,4 +1,5 @@
-"""Shapes the stupa's parts are put together from: a soup of triangles by material, welded and shaded at the end.
+"""Shapes the stupa's parts are put together from: a soup of triangles by material, welded and
+shaded at the end.
 
 x runs east, y up and z south, in metres. Seen from outside, a face runs right and up.
 """
@@ -9,12 +10,14 @@ import struct
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-# What a point of the "lime" material is made of (UV2's first number). boudha_lime.gdshader has the same.
+# What a point of the "lime" material is made of (UV2's first number). boudha_lime.gdshader has the
+# same.
 WALL, DOME, PAVING, STONE, BRICK, PAINT, LIT = range(7)
 WHITE = (0.93, 0.925, 0.89)
 SOOT = (0.075, 0.06, 0.05)
 
-# Bands of the gilt atlas: the top and the foot of each, down from the picture's top. paint.py has the same.
+# Bands of the gilt atlas: the top and the foot of each, down from the picture's top. paint.py has
+# the same.
 BANDS = {
     k: (a / 2048, b / 2048)
     for k, a, b in (
@@ -48,7 +51,8 @@ def hex_(c):
 
 
 class Part:
-    """Triangles by material. ``crease`` is the angle, in degrees, over which two faces still shade as one."""
+    """Triangles by material. ``crease`` is the angle, in degrees, over which two faces still shade
+    as one."""
 
     def __init__(self, crease=38):
         self.soup, self.crease = {}, crease
@@ -59,9 +63,14 @@ class Part:
         p = np.asarray(p, float).reshape(-1, 3, 3)
         if not len(p):
             return
-        full = lambda v, w: np.broadcast_to(np.asarray(v, float), (len(p), 3, w)).copy()  # noqa: E731
+        full = lambda v, w: np.broadcast_to(np.asarray(v, float), (len(p), 3, w)).copy()
         self.soup.setdefault(mat, []).append(
-            (p @ self.turn.T + self.shift, full(uv, 2), full(hex_(c) if isinstance(c, (str, tuple)) else c, 3), full(k, 2))
+            (
+                p @ self.turn.T + self.shift,
+                full(uv, 2),
+                full(hex_(c) if isinstance(c, (str, tuple)) else c, 3),
+                full(k, 2),
+            )
         )
 
     def grid(self, mat, p, uv, c=WHITE, k=(0, 0), flip=False):
@@ -70,11 +79,15 @@ class Part:
         h, w = p.shape[:2]
 
         def corners(a):
-            q = np.stack([a[:-1, :-1], a[:-1, 1:], a[1:, 1:], a[1:, :-1]], 2).reshape(-1, 4, a.shape[-1])
+            q = np.stack([a[:-1, :-1], a[:-1, 1:], a[1:, 1:], a[1:, :-1]], 2).reshape(
+                -1, 4, a.shape[-1]
+            )
             order = [[0, 2, 1], [0, 3, 2]] if flip else [[0, 1, 2], [0, 2, 3]]
             return q[:, order].reshape(-1, 3, a.shape[-1])
 
-        c = np.broadcast_to(np.asarray(hex_(c) if isinstance(c, (str, tuple)) else c, float), (h, w, 3))
+        c = np.broadcast_to(
+            np.asarray(hex_(c) if isinstance(c, (str, tuple)) else c, float), (h, w, 3)
+        )
         k = np.broadcast_to(np.asarray(k, float), (h, w, 2))
         self.tris(mat, corners(p), corners(uv), corners(c), corners(k))
 
@@ -86,7 +99,8 @@ class Part:
         self.grid(mat, [[a, b], [d, c_]], uv, c, k)
 
     def box(self, mat, at, size, c=WHITE, k=(0, 0), skip="", band=None, turn=0.0):
-        """A box round ``at``. ``skip`` names faces left out: any of +x -x +y -y +z -z, run together."""
+        """A box round ``at``. ``skip`` names faces left out: any of +x -x +y -y +z -z, run
+        together."""
         at, s = np.asarray(at, float), np.asarray(size, float) / 2
         cos, sin = np.cos(turn), np.sin(turn)
         for name, n, r in (
@@ -102,13 +116,19 @@ class Part:
             n, r = np.array(n, float), np.array(r, float)
             u = np.cross(n, r)
             hw, hh = abs(r @ s), abs(u @ s)
-            q = [n * s - r * hw - u * hh, n * s + r * hw - u * hh, n * s + r * hw + u * hh, n * s - r * hw + u * hh]
+            q = [
+                n * s - r * hw - u * hh,
+                n * s + r * hw - u * hh,
+                n * s + r * hw + u * hh,
+                n * s - r * hw + u * hh,
+            ]
             q = [at + (v[0] * cos + v[2] * sin, v[1], -v[0] * sin + v[2] * cos) for v in q]
             uv = None if band is None else gilt_uv(band, [[0, 2 * hw]] * 2, [[0, 0], [1, 1]])
             self.quad(mat, *q, c=c, k=k, uv=uv)
 
     def strip(self, mat, low, high, want, c=WHITE, k=(0, 0)):
-        """Quads between two lines of as many points, turned to look along ``want``. Lies in one plane."""
+        """Quads between two lines of as many points, turned to look along ``want``. Lies in one
+        plane."""
         low, high, want = np.asarray(low, float), np.asarray(high, float), np.asarray(want, float)
         right = np.cross((0, 1, 0), want) if abs(want[1]) < 0.9 else np.array([1.0, 0, 0])
         right = right / np.linalg.norm(right)
@@ -121,12 +141,36 @@ class Part:
         t[away] = t[away][:, [0, 2, 1]]
         self.tris(mat, t, np.stack([t @ right, t @ up], 2), c, k)
 
-    def arch(self, mat, x, y, z, half, foot, spring, top, deep, n=4, c=WHITE, k=(0, 0), dark=None, back=True, seg=1):
-        """A wall in the plane z, from x[0] to x[1] and y[0] to y[1], with a pointed opening of half the width given."""
+    def arch(
+        self,
+        mat,
+        x,
+        y,
+        z,
+        half,
+        foot,
+        spring,
+        top,
+        deep,
+        n=4,
+        c=WHITE,
+        k=(0, 0),
+        dark=None,
+        back=True,
+        seg=1,
+    ):
+        """A wall in the plane z, from x[0] to x[1] and y[0] to y[1], with a pointed opening of half
+        the width given."""
         mid = (x[0] + x[1]) / 2
         t = np.linspace(0, 1, n + 1)
         # Two arcs that meet in a point.
-        side = np.stack([half * np.cos(t * np.pi / 2) ** 0.8, spring + (top - spring) * np.sin(t * np.pi / 2) ** 1.15], 1)
+        side = np.stack(
+            [
+                half * np.cos(t * np.pi / 2) ** 0.8,
+                spring + (top - spring) * np.sin(t * np.pi / 2) ** 1.15,
+            ],
+            1,
+        )
         left = [(-half, foot), *[(-q[0], q[1]) for q in side]]
         whole = np.array([*left, *[(-q[0], q[1]) for q in left[-2::-1]]])
         ring = np.c_[whole[:, 0] + mid, whole[:, 1], np.full(len(whole), z)]
@@ -139,7 +183,10 @@ class Part:
                 f = min(1, abs(np.arctan2(a, max(b - spring, 1e-6))) / (np.pi / 2))
                 corner = np.arctan2(w, y[1] - spring) / (np.pi / 2)
                 if f > corner:
-                    outer[i, :2] = mid + np.sign(a) * w, spring + (y[1] - spring) * (1 - f) / (1 - corner)
+                    outer[i, :2] = (
+                        mid + np.sign(a) * w,
+                        spring + (y[1] - spring) * (1 - f) / (1 - corner),
+                    )
                 else:
                     outer[i, :2] = mid + np.sign(a) * w * f / corner, y[1]
         self.strip(mat, ring, outer, (0, 0, 1), c, k)
@@ -158,10 +205,26 @@ class Part:
         d = c if dark is None else dark
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
         rows = np.linspace(0, 1, seg + 1)[:, None, None]
-        self.grid(mat, ring[None] * (1 - rows) + inner[None] * rows, np.stack([np.repeat(run[None], seg + 1, 0), np.repeat(rows[:, 0] * deep, len(run), 1)], 2), d, k, flip=True)
+        self.grid(
+            mat,
+            ring[None] * (1 - rows) + inner[None] * rows,
+            np.stack(
+                [np.repeat(run[None], seg + 1, 0), np.repeat(rows[:, 0] * deep, len(run), 1)], 2
+            ),
+            d,
+            k,
+            flip=True,
+        )
         self.quad(mat, inner[0], inner[-1], ring[-1], ring[0], d, k)
         if back:
-            self.strip(mat, inner[: len(inner) // 2 + 1], inner[::-1][: len(inner) // 2 + 1], (0, 0, 1), d, k)
+            self.strip(
+                mat,
+                inner[: len(inner) // 2 + 1],
+                inner[::-1][: len(inner) // 2 + 1],
+                (0, 0, 1),
+                d,
+                k,
+            )
 
     def tube(self, mat, points, r, sides=6, c=WHITE, k=(0, 0), band="plain"):
         q = np.asarray(points, float)
@@ -173,14 +236,21 @@ class Part:
         side /= np.linalg.norm(side, axis=1, keepdims=True)
         up = np.cross(side, d)
         a = np.linspace(0, 2 * np.pi, sides + 1)
-        p = q[:, None] + r[:, None, None] * (np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * up[:, None])
+        p = q[:, None] + r[:, None, None] * (
+            np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * up[:, None]
+        )
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
         u, v = np.repeat(run[:, None], sides + 1, 1), np.repeat((a / (2 * np.pi))[None], len(q), 0)
-        uv = gilt_uv(band, u, 0.2 + 0.6 * np.abs(v * 2 - 1)) if mat.startswith("gilt") else np.stack([u, v * r.max() * 6.28], 2)
+        uv = (
+            gilt_uv(band, u, 0.2 + 0.6 * np.abs(v * 2 - 1))
+            if mat.startswith("gilt")
+            else np.stack([u, v * r.max() * 6.28], 2)
+        )
         self.grid(mat, p, uv, c, k)
 
     def solid(self, mat, field, low, high, cell, tris, paint, k=(0, 0), uv=0.0):
-        """A shape given as a distance field, cut into triangles and thinned out to about as many as asked for."""
+        """A shape given as a distance field, cut into triangles and thinned out to about as many as
+        asked for."""
         import bmesh  # noqa: F401
         import bpy
         from skimage.measure import marching_cubes
@@ -198,18 +268,36 @@ class Part:
         mod.ratio = min(1, tris / len(f))
         got = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         got.calc_loop_triangles()
-        p = np.array([q.co[:] for q in got.vertices])[np.array([q.vertices[:] for q in got.loop_triangles])]
+        p = np.array([q.co[:] for q in got.vertices])[
+            np.array([q.vertices[:] for q in got.loop_triangles])
+        ]
         bpy.data.objects.remove(ob)
         n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
         mid = p.mean(1)
         e = cell * 0.7
-        inside = field(mid + n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9) * e) < field(mid)
+        inside = field(
+            mid + n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9) * e
+        ) < field(mid)
         p[inside] = p[inside][:, [0, 2, 1]]
         c = paint(p.reshape(-1, 3)).reshape(-1, 3, 3)
         self.tris(mat, p, p[..., :2] if not uv else np.full((*p.shape[:2], 2), uv), c, k)
 
-    def lathe(self, mat, profile, sides, c=WHITE, k=(0, 0), at=(0, 0, 0), band=None, turns=1, squash=(1, 1), start=0.0, sweep=1.0):
-        """A profile of (radius, height), from its foot up, turned about the upright. A point can carry a colour."""
+    def lathe(
+        self,
+        mat,
+        profile,
+        sides,
+        c=WHITE,
+        k=(0, 0),
+        at=(0, 0, 0),
+        band=None,
+        turns=1,
+        squash=(1, 1),
+        start=0.0,
+        sweep=1.0,
+    ):
+        """A profile of (radius, height), from its foot up, turned about the upright. A point can
+        carry a colour."""
         prof = np.array([q[:2] for q in profile], float)
         tint = None
         if len(profile[0]) > 2:
@@ -217,7 +305,12 @@ class Part:
         a = start + np.linspace(0, 2 * np.pi * sweep, sides + 1)
         run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(prof, axis=0).T))])
         p = np.stack(
-            [prof[:, :1] * np.sin(a) * squash[0], np.repeat(prof[:, 1:], sides + 1, 1), prof[:, :1] * np.cos(a) * squash[1]], 2
+            [
+                prof[:, :1] * np.sin(a) * squash[0],
+                np.repeat(prof[:, 1:], sides + 1, 1),
+                prof[:, :1] * np.cos(a) * squash[1],
+            ],
+            2,
         ) + np.asarray(at, float)
         wide = prof[:, 0].max()
         if band:
@@ -226,13 +319,32 @@ class Part:
             v = foot + (top - foot) * run / run[-1]
             uv = np.stack([u, np.repeat(v[:, None], sides + 1, 1)], 2)
         else:
-            uv = np.stack([np.repeat((a * wide)[None], len(prof), 0), np.repeat(run[:, None], sides + 1, 1)], 2)
+            uv = np.stack(
+                [np.repeat((a * wide)[None], len(prof), 0), np.repeat(run[:, None], sides + 1, 1)],
+                2,
+            )
         c = WHITE if c is None else c
-        self.grid(mat, p, uv, np.broadcast_to(tint, (*p.shape[:2], 3)) if tint is not None else c, k)
+        self.grid(
+            mat, p, uv, np.broadcast_to(tint, (*p.shape[:2], 3)) if tint is not None else c, k
+        )
 
-    def course(self, mat, path, profile, c=WHITE, k=(0, 0), closed=True, long=1.2, band=None, tall=None, rough=0.0, span=None):
-        """A moulding round an axis-parallel outline. The path runs with its outside on the right hand looking up:
-        counterclockwise seen from above. The profile is (outwards, height) from its foot up."""
+    def course(
+        self,
+        mat,
+        path,
+        profile,
+        c=WHITE,
+        k=(0, 0),
+        closed=True,
+        long=1.2,
+        band=None,
+        tall=None,
+        rough=0.0,
+        span=None,
+    ):
+        """A moulding round an axis-parallel outline. The path runs with its outside on the right
+        hand looking up: counterclockwise seen from above. The profile is (outwards, height) from
+        its foot up."""
         path = np.asarray(path, float)
         n = len(path)
         edges = [(path[i], path[(i + 1) % n]) for i in range(n if closed else n - 1)]
@@ -246,7 +358,9 @@ class Part:
 
             def mitre(q, other, me=out[i]):
                 both = me + other if abs(me @ other) < 0.99 else me
-                return np.stack([np.array([q[0] + both[0] * o, y, q[1] + both[1] * o]) for o, y in prof])
+                return np.stack(
+                    [np.array([q[0] + both[0] * o, y, q[1] + both[1] * o]) for o, y in prof]
+                )
 
             lo, hi = mitre(a, before), mitre(b, after)
             length = np.linalg.norm(b - a)
@@ -260,12 +374,27 @@ class Part:
                 u = s + t * length
                 if span:
                     # A whole number of motifs on each side, so they meet at the corners.
-                    u = t * max(1, round(length / span * _MOTIFS[band])) / _MOTIFS[band] * SPAN[band]
+                    u = (
+                        t
+                        * max(1, round(length / span * _MOTIFS[band]))
+                        / _MOTIFS[band]
+                        * SPAN[band]
+                    )
                 uv = np.stack(
-                    [np.repeat(u[None] / SPAN[band], len(prof), 0), np.repeat((foot + (top - foot) * run / run[-1])[:, None], nu + 1, 1)], 2
+                    [
+                        np.repeat(u[None] / SPAN[band], len(prof), 0),
+                        np.repeat((foot + (top - foot) * run / run[-1])[:, None], nu + 1, 1),
+                    ],
+                    2,
                 )
             else:
-                uv = np.stack([np.repeat((s + t * length)[None], len(prof), 0), np.repeat(run[:, None], nu + 1, 1)], 2)
+                uv = np.stack(
+                    [
+                        np.repeat((s + t * length)[None], len(prof), 0),
+                        np.repeat(run[:, None], nu + 1, 1),
+                    ],
+                    2,
+                )
             tone = c
             if len(profile[0]) > 2:
                 tone = np.repeat(np.array([hex_(q[2]) for q in profile])[:, None], nu + 1, 1)
@@ -277,7 +406,13 @@ class Part:
         r = spin(turn) * size
         for mat, bits in other.soup.items():
             for p, uv, c, k in bits:
-                self.tris(mat, p @ r.T + np.asarray(at, float), uv, c if tint is None else c * np.asarray(tint), k)
+                self.tris(
+                    mat,
+                    p @ r.T + np.asarray(at, float),
+                    uv,
+                    c if tint is None else c * np.asarray(tint),
+                    k,
+                )
 
     def count(self):
         return sum(len(p) for bits in self.soup.values() for p, *_ in bits)
@@ -294,13 +429,30 @@ class Part:
             unit = face / area[:, None]
             flat = p.reshape(-1, 3)
             _, weld = np.unique(np.round(flat / 2e-4).astype(np.int64), axis=0, return_inverse=True)
-            normal = _shade(weld.ravel(), np.repeat(unit, 3, 0), np.repeat(face, 3, 0), np.cos(np.radians(self.crease)))
+            normal = _shade(
+                weld.ravel(),
+                np.repeat(unit, 3, 0),
+                np.repeat(face, 3, 0),
+                np.cos(np.radians(self.crease)),
+            )
             row = np.concatenate(
-                [np.round(flat / 2e-4), np.round(normal * 200), np.round(uv.reshape(-1, 2) * 4096), np.round(c.reshape(-1, 3) * 255), np.round(k.reshape(-1, 2) * 100)], 1
+                [
+                    np.round(flat / 2e-4),
+                    np.round(normal * 200),
+                    np.round(uv.reshape(-1, 2) * 4096),
+                    np.round(c.reshape(-1, 3) * 255),
+                    np.round(k.reshape(-1, 2) * 100),
+                ],
+                1,
             )
             _, first, index = np.unique(row, axis=0, return_index=True, return_inverse=True)
             done[mat] = dict(
-                p=flat[first], n=normal[first], uv=uv.reshape(-1, 2)[first], c=c.reshape(-1, 3)[first], k=k.reshape(-1, 2)[first], t=index.reshape(-1, 3)
+                p=flat[first],
+                n=normal[first],
+                uv=uv.reshape(-1, 2)[first],
+                c=c.reshape(-1, 3)[first],
+                k=k.reshape(-1, 2)[first],
+                t=index.reshape(-1, 3),
             )
         return done
 
@@ -333,7 +485,9 @@ def spin(a):
 def gilt_uv(band, u, v):
     """u in metres along, v from 0 at the foot of the band to 1 at its top."""
     top, foot = BANDS[band]
-    return np.stack([np.asarray(u, float) / SPAN[band], foot + (top - foot) * np.asarray(v, float)], 2)
+    return np.stack(
+        [np.asarray(u, float) / SPAN[band], foot + (top - foot) * np.asarray(v, float)], 2
+    )
 
 
 def soft(profile, r=0.03):
@@ -349,16 +503,25 @@ def soft(profile, r=0.03):
 
 
 class Glb:
-    """Binary glTF: one node a part, one surface a material. COLOR_0 is an sRGB colour with how open the point lies in
-    its alpha, TEXCOORD_1 what it is made of and a number of its own."""
+    """Binary glTF: one node a part, one surface a material. COLOR_0 is an sRGB colour with how open
+    the point lies in its alpha, TEXCOORD_1 what it is made of and a number of its own."""
 
     def __init__(self):
-        self.blob, self.views, self.access, self.meshes, self.nodes, self.mats = bytearray(), [], [], [], [], []
+        self.blob, self.views, self.access, self.meshes, self.nodes, self.mats = (
+            bytearray(),
+            [],
+            [],
+            [],
+            [],
+            [],
+        )
 
     def _put(self, data, kind, comp, target, norm=False, bounds=False):
         while len(self.blob) % 4:
             self.blob.append(0)
-        self.views.append(dict(buffer=0, byteOffset=len(self.blob), byteLength=data.nbytes, target=target))
+        self.views.append(
+            dict(buffer=0, byteOffset=len(self.blob), byteLength=data.nbytes, target=target)
+        )
         a = dict(bufferView=len(self.views) - 1, componentType=comp, count=len(data), type=kind)
         if norm:
             a["normalized"] = True
@@ -423,7 +586,11 @@ def openness(p, n, index, occluders, reach, rays):
     side = np.cross(n, np.where(np.abs(n[:, :1]) < 0.9, [[1.0, 0, 0]], [[0, 1.0, 0]]))
     side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
     up = np.cross(n, side)
-    ways = disc[None, :, :1] * side[:, None] + disc[None, :, 1:2] * up[:, None] + disc[None, :, 2:] * n[:, None]
+    ways = (
+        disc[None, :, :1] * side[:, None]
+        + disc[None, :, 1:2] * up[:, None]
+        + disc[None, :, 2:] * n[:, None]
+    )
     # A corner looks out from a little way in on its own faces, not from inside the wall it touches.
     middle, times = np.zeros_like(p), np.zeros(len(p))
     np.add.at(middle, index.ravel(), np.repeat(p[index].mean(1), 3, 0))

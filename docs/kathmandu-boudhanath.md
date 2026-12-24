@@ -174,9 +174,9 @@ At high quality, 1280 × 720, the same hour, against the city with the old stupa
 
 | View | Before: draws, triangles | After |
 |---|---|---|
-| From the south | 1,878, 5.91 million | SOUTH |
-| From the south-east | 2,102, 5.42 million | SE |
-| From above the houses | 1,848, 5.16 million | HIGH |
-| At the wheel wall | 1,482, 5.57 million | WALL |
+| From the south | 1,878, 5.91 million | 2,265, 6.20 million |
+| From the south-east | 2,102, 5.42 million | 2,643, 6.00 million |
+| From above the houses | 1,848, 5.16 million | 2,217, 5.52 million |
+| At the wheel wall | 1,482, 5.57 million | 2,100, 6.82 million |
 
 The pigeons take about 0.2 to 0.5 ms a frame on a cloud processor. Frame time on a real graphics card was not measured.
