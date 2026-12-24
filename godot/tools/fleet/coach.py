@@ -3,7 +3,7 @@
 import numpy as np
 import parts
 from kit import Build
-from shell import CUTS, aside, band, behind, flow, looks, mirrored
+from shell import CUTS, aside, band, behind, flow, housing, looks, mirrored
 from solid import Outline, Skin, drum, less, meet
 
 R, WELL = 0.480, 0.560
@@ -95,6 +95,7 @@ def build():
         s,
         looks(
             tint=0.40,
+            lamp=housing(0.10, "9da2a5"),
             cream=dict(colour="e9e4d2", stuff="lacquer"),
             red=dict(colour="b22a24", stuff="lacquer"),
             swoosh=dict(colour="e9e4d2", stuff="lacquer"),
@@ -191,7 +192,7 @@ def trim(b):
     with b.both():
         for x in (0.655, 0.885):
             z = parts.seat_on(solid, x, 0.855, -6.0)[0][2]
-            parts.lamp(b, x, 0.855, z + 0.085, 0.084, 0.084, deep=0.06)
+            parts.lamp(b, x, 0.855, z + 0.030, 0.084, 0.084, deep=0.06)
         parts.signal(b, None, 0.880, 0.630, 0.15, 0.055, "d06a14", "amber", solid=solid, end=-1.5)
         for y, c, k in (
             (0.75, "a3121a", "tail"),

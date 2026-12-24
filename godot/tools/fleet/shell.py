@@ -198,6 +198,12 @@ def mirrored(points):
 
 
 # What the labels of a cut body are made of, unless a car says otherwise.
+def housing(deep=0.11, frame="4a4d50"):
+    """A lamp's clear front over a closed housing ``deep`` metres deep, enough to lie behind its
+    reflectors."""
+    return dict(colour="ffffff", glass=0.05, cover=True, sink=0.002, reveal=deep, frame=frame)
+
+
 def looks(tint=0.42, trim="17181a", **more):
     out = dict(
         paint=dict(colour="ffffff", stuff="paint"),
@@ -207,7 +213,7 @@ def looks(tint=0.42, trim="17181a", **more):
         screen=dict(colour="8fa6a0", glass=0.24, sink=0.002, reveal=0.03, wall="121313"),
         rear=dict(colour="8fa6a0", glass=tint + 0.04, sink=0.002, reveal=0.03, wall="121313"),
         bezel=dict(colour=trim, stuff="plastic", sink=-0.002, wall=trim, wall_stuff="plastic"),
-        lamp=dict(colour="ffffff", glass=0.05, cover=True, sink=0.002, reveal=0.07, frame="9da2a5"),
+        lamp=housing(),
         grille=dict(colour="0c0c0d", stuff="dark", sink=0.035),
         trim=dict(colour=trim, stuff="plastic"),
         gloss=dict(colour="0b0c0d", stuff="gloss"),
@@ -237,6 +243,7 @@ __all__ = [
     "cladding",
     "facing",
     "flow",
+    "housing",
     "looks",
     "mirrored",
     "tight",

@@ -283,7 +283,7 @@ def trim(b):
     with b.both():
         for x, y in ((0.590, 0.768), (0.690, 0.795)):
             at, turn = parts.seat_on(CAR.solid, x, y)
-            parts.eye(b, x, y, at[2] + 0.030, 0.030, turn=turn * 0.5)
+            parts.eye(b, x, y, at[2] + 0.042, 0.030, turn=turn * 0.5, deep=0.06)
         line = [(0.495, 0.808), (0.62, 0.838), (0.78, 0.870), (0.88, 0.888)]
         z = [parts.seat_on(CAR.solid, x, y)[0][2] + 0.012 for x, y in line]
         b.tube(

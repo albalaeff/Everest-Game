@@ -3,7 +3,7 @@
 import numpy as np
 import parts
 from kit import Build, block
-from shell import CUTS, aside, band, behind, flow, looks, mirrored
+from shell import CUTS, aside, band, behind, flow, housing, looks, mirrored
 from solid import Outline, Skin, drum, join, less, meet, plane
 
 R, WELL = 0.262, 0.305
@@ -100,6 +100,7 @@ def build():
         s,
         looks(
             tint=0.30,
+            lamp=housing(0.11, "9da2a5"),
             green=dict(colour="1f8a4c", stuff="lacquer"),
             black=dict(colour="1a2622", stuff="lacquer"),
             ring=dict(
@@ -136,7 +137,7 @@ def build():
 def trim(b):
     black, bright = "191a1b", "c9cdd0"
     with b.both():
-        parts.lamp(b, 0.235, 0.760, -1.395, 0.062, 0.062, deep=0.05, spin=18)
+        parts.lamp(b, 0.235, 0.760, -1.412, 0.062, 0.062, deep=0.05, spin=18)
         parts.signal(b, None, 0.360, 0.690, 0.055, 0.035, "d0701a", "amber", solid=solid)
         parts.mirror(b, 0.700, 1.225, -1.140, w=0.12, h=0.16, foot=(0.545, 1.13, -1.10))
         parts.handle(b, solid, -0.670, 0.965, long=0.10, colour=black)

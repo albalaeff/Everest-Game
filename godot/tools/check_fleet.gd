@@ -62,6 +62,7 @@ func _initialize() -> void:
     check(triangles > 0 and triangles <= 44000, "Cabin trim budget")
     for name in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Hero"]:
         check_vehicle(name, parts(name))
+        check_lamps(name)
     for name in ["Bicycle", "Rickshaw"]:
         var cycle := parts(name)
         for piece in ["Shell", "Distance", "WheelF"]:
@@ -97,6 +98,53 @@ func check_vehicle(name: String, car: Dictionary) -> void:
     check(far >= 3000 and far <= 16000, name + " triangles further off")
     check(car.Proxy[0] < 1000, name + " silhouette")
     print("%-8s %6d / %5d / %3d triangles" % [name, near, far, car.Proxy[0]])
+
+# A clear lens has a lamp behind it: nobody looks through it into the empty body or at the road.
+func check_lamps(name: String) -> void:
+    var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()
+    for part: MeshInstance3D in root.find_children("*Glass", "MeshInstance3D", true, false):
+        var behind := "Body" if part.name == &"Glass" else str(part.name).trim_suffix("Glass")
+        var body := root.find_child(behind, true, false) as MeshInstance3D
+        if body == null:
+            continue # The windscreen, a pane on its own.
+        var solid := body.mesh.generate_triangle_mesh()
+        var data := part.mesh.surface_get_arrays(0)
+        var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+        var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+        var made: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+        var index: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+        var seen := 0.0
+        var lost := 0.0
+        var worst := 0.0
+        var where := Vector3.ZERO
+        for i in range(0, index.size(), 3):
+            if roundi(made[index[i]].x) != 1:
+                continue
+            var a := points[index[i]]
+            var b := points[index[i + 1]]
+            var c := points[index[i + 2]]
+            var area := (b - a).cross(c - a).length()
+            var way := -(normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]).normalized()
+            var aside := way.cross(Vector3.UP).normalized()
+            var over := aside.cross(way)
+            var from := (a + b + c) / 3
+            var out := 0
+            for turn: float in [-.9, -.45, 0., .45, .9]:
+                for tilt: float in [-.7, 0., .4]:
+                    var look := (way + aside * turn + over * tilt).normalized()
+                    var hit := solid.intersect_ray(from, look)
+                    # The back of a panel isn't drawn.
+                    if hit.is_empty() or from.distance_to(hit.position) > .3 or look.dot(hit.normal) > 0:
+                        out += 1
+            seen += area * 15
+            lost += area * out
+            if area * out > worst:
+                worst = area * out
+                where = from
+        if seen > 0:
+            print("%-8s %-10s %.1f %% of the looks into its lamps go through them" % [name, part.name, 100 * lost / seen])
+            check(lost < .03 * seen, "%s: you can see through a lamp near %s" % [name, where])
+    root.free()
 
 func places(name: String, prefix: String) -> Array[Vector3]:
     var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()

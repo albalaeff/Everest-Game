@@ -197,6 +197,13 @@ void fragment() {
     } else if (stuff == GLOSS) {
         rough = 0.14;
         shine = 0.55;
+        // Fine steps across the back of a lamp's housing.
+        if (extra > 0.0) {
+            float rib = sin(local.y * extra);
+            tilt.y = 0.34 * rib * close;
+            c *= 1.0 + 0.55 * rib * close;
+            dirt = 0.0;
+        }
     } else if (stuff == GRILLE) {
         // Fine net behind the bars.
         vec2 q = abs(fract(vec2(local.x + local.y, local.x - local.y) * extra) - 0.5);

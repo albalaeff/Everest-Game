@@ -13,6 +13,7 @@ from shell import (
     behind,
     cladding,
     flow,
+    housing,
     looks,
     mirrored,
     tight,
@@ -157,6 +158,7 @@ def build():
         s,
         looks(
             tint=0.45,
+            lamp=housing(0.13, "9da2a5"),
             chrome=dict(
                 colour="c9cdd0", stuff="chrome", sink=-0.004, wall="c9cdd0", wall_stuff="chrome"
             ),
@@ -218,12 +220,12 @@ def trim(b):
             "plastic",
             **fine,
         )
-        parts.lamp(b, 0.625, 0.902, -1.985, 0.098, 0.088, deep=0.07)
+        parts.lamp(b, 0.625, 0.902, -2.005, 0.098, 0.088, deep=0.07)
         parts.lamp(
             b,
             0.780,
             0.900,
-            -1.960,
+            -1.975,
             0.045,
             0.080,
             deep=0.04,
