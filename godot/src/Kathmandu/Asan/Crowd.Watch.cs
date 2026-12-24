@@ -19,6 +19,7 @@ internal sealed partial class Crowd
 
     private readonly Dictionary<Soul, Trace> _traces = [];
     private readonly Dictionary<string, float> _tally = [];
+    private readonly Dictionary<Haul, Vector3?> _borne = [];
 
     private readonly Dictionary<(int, int), float> _holds = [];
 
@@ -62,6 +63,7 @@ internal sealed partial class Crowd
             Tally("hovering over 3 cm", Abs(gap) > .03f, dt);
             _tally["highest"] = Max(_tally.GetValueOrDefault("highest"), Abs(gap));
         }
+        Bearing(dt);
         var afoot = _souls.Where(s => !s.Away && s.Ride is null).ToArray();
         for (int i = 0; i < afoot.Length; i++)
             for (int j = 0; j < i; j++)
@@ -84,6 +86,18 @@ internal sealed partial class Crowd
                 if (s == r.Rider || Abs(d.Dot(r.Way)) >= r.Long || Abs(d.Dot(new(-r.Way.Z, 0, r.Way.X))) >= r.Wide + .05f) continue;
                 Tally(s.Keeper ? "run over, seller" : s.There ? "run over, at a stall" : s.Stuck > .5f ? "run over, stuck" : "run over, walking", true, dt);
             }
+        }
+    }
+
+    // A crate comes off the deck, over in his arms and down without a jump, from place to place.
+    private void Bearing(float dt)
+    {
+        foreach (var h in _hauls)
+        {
+            Vector3? now = h.Hands is null || h.Cart.Hidden ? null : InArms(h).Origin, last = _borne.GetValueOrDefault(h);
+            Tally("borne", now is not null, dt);
+            if ((now ?? last) is not null) Tally("crate flung", (now ?? h.Place.Origin).DistanceTo(last ?? h.Place.Origin) > .03f + 2 * dt);
+            _borne[h] = now;
         }
     }
 

@@ -516,7 +516,7 @@ internal sealed partial class Acting
 
     /// <summary>Stage a script: first how far the back must lean and turn for the hands to reach, evened out over
     /// time, then every joint.</summary>
-    private Staged Play(Script a)
+    private Staged Play(Script a, bool once)
     {
         int n = (int)Round(a.Length * Rate);
         var bends = new Bend[n];
@@ -527,7 +527,7 @@ internal sealed partial class Acting
             raw[f] = bends[f].Solve(f == 0 ? Vector3.Zero : raw[f - 1] * .9f, bends[f].Ease);
         }
         // Even the back's movement out over time, and wherever that leaves a hand short, bend more round that moment.
-        var back = Soften(raw, .2f);
+        var back = Soften(raw, .2f, once);
         for (int round = 0; round < 14; round++)
         {
             bool done = true;
@@ -538,7 +538,7 @@ internal sealed partial class Acting
                 done = false;
             }
             if (done) break;
-            back = Soften(raw, .2f);
+            back = Soften(raw, .2f, once);
         }
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -560,7 +560,8 @@ internal sealed partial class Acting
             }
             frames[f] = (Transform3D[])_g.Clone();
         }
-        frames[n] = frames[0];
+        // What the last frame moves on to.
+        frames[n] = frames[once ? n - 1 : 0];
         return new(frames, [.. a.Cues.Select(c => new Cue(Math.Clamp((int)Round(c.At * Rate), 0, n - 1), c.Act, c.Hand, c.Ware, c.Place)).OrderBy(c => c.Frame)]);
     }
 
@@ -575,7 +576,7 @@ internal sealed partial class Acting
         }).Max();
     }
 
-    private static Vector3[] Soften(Vector3[] x, float seconds)
+    private static Vector3[] Soften(Vector3[] x, float seconds, bool once)
     {
         int n = x.Length, r = (int)(seconds * Rate * 2.5f);
         var y = new Vector3[n];
@@ -585,7 +586,7 @@ internal sealed partial class Acting
             for (int k = -r; k <= r; k++)
             {
                 float w = Exp(-k * k / (2 * seconds * seconds * Rate * Rate));
-                (y[f], all) = (y[f] + w * x[((f + k) % n + n) % n], all + w);
+                (y[f], all) = (y[f] + w * x[once ? Math.Clamp(f + k, 0, n - 1) : ((f + k) % n + n) % n], all + w);
             }
             y[f] /= all;
         }

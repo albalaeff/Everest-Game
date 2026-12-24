@@ -669,6 +669,8 @@ internal sealed partial class Crowd
             return;
         }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
+        // On the way over from another clip whole frames are shown, which jerks whatever moves by then: he settles first.
+        if (s.Blend < 1 && Acting.Once(s.Clip)) return;
         int before = (int)s.Frame;
         // Steps on the spot keep time with the turn.
         s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : .93f + .14f * (s.Seed % 1));
@@ -679,7 +681,7 @@ internal sealed partial class Crowd
         }
         Cues(s, before, count);
         // A cart man's gestures are done once, and he goes on to the next thing.
-        if (s.Haul is { } haul && s.Look.Moves.Cues[s.Clip].Length + (s.Clip == Clip.Brow ? 1 : 0) > 0)
+        if (s.Haul is { } haul && Acting.Once(s.Clip))
         {
             (haul.Done, s.Frame) = (true, count - .01f);
             return;

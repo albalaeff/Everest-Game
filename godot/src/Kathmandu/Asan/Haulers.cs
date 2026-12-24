@@ -39,9 +39,11 @@ internal sealed partial class Crowd
         internal AnimatableBody3D Body = null!;
         internal Stop? Stop;
         internal bool Fruit;
-        /// <summary>Hari comes when he is sent for, and to Mira's stall alone.</summary>
+        /// <summary>Hari comes when he is sent for, and to Mira's stall alone unless somebody follows him.</summary>
         internal bool Hari, Sent;
-        /// <summary>In his arms, and where it stood or will stand.</summary>
+        /// <summary>Somebody was near when he came to the end of a lane, so he couldn't vanish there.</summary>
+        internal bool Watched;
+        /// <summary>In his arms, and where it stood until he took it, or will stand once he lets go.</summary>
         internal Parcel? Hands;
         internal Transform3D Place;
         internal bool Grips = true, Done, Begun;
@@ -123,6 +125,7 @@ internal sealed partial class Crowd
     private void Lade(Haul h)
     {
         h.Round.Begin(1 + _random.Next(5));
+        h.Watched = false;
         // A few kinds, each in its own colour of crate.
         Parcel a = h.Hari ? new(Good.Oranges, Plastics[0]) : Crated(h.Fruit), b = h.Hari ? new(Good.Oranges, Plastics[3]) : Crated(h.Fruit);
         for (int i = 0; i < CartLoad.Berths; i++)
@@ -184,8 +187,14 @@ internal sealed partial class Crowd
             case CartStep.ToEmpties: Go(h.Stop!.Spare - Ahead(h.Stop.Yaw) * Station.Before, h.Stop.Yaw); break;
             case CartStep.ToShafts: Go(On(r, 0, High.Y + .42f), r.Yaw); break;
             case CartStep.Lift: Act(round.Berth.Layer == 0 ? Clip.Lift : Clip.LiftTop); break;
-            case CartStep.Stow: Act(round.Berth.Layer == 0 ? Clip.Stow : Clip.StowTop); break;
-            case CartStep.SetDown: Act(h.Stop!.Stack.Count switch { 0 => Clip.SetLow, 1 => Clip.SetMid, _ => Clip.SetTop }); break;
+            case CartStep.Stow:
+                h.Place = Berthed(r, round.Berth);
+                Act(round.Berth.Layer == 0 ? Clip.Stow : Clip.StowTop);
+                break;
+            case CartStep.SetDown:
+                h.Place = Stacked(h.Stop!, h.Stop!.Stack.Count);
+                Act(h.Stop.Stack.Count switch { 0 => Clip.SetLow, 1 => Clip.SetMid, _ => Clip.SetTop });
+                break;
             case CartStep.PickUp: Act(Clip.PickUp); break;
             case CartStep.Rest: Act(Clip.Brow); break;
             case CartStep.TakeUp: Act(Clip.TakeUp); break;
@@ -318,30 +327,35 @@ internal sealed partial class Crowd
         h.Cart.Goal = stop is null ? gate : Ways.Gates.Length + _stops.IndexOf(stop);
     }
 
-    /// <summary>A stall that has run out of what he brings, and not one he'd have to turn right round for. One close
-    /// to the player goes first: a delivery nobody sees is a wasted one.</summary>
-    private Stop? Wanted(Haul h, Vector3? from)
+    /// <summary>A stall that has run out of what he brings, or once he is sold out, one with empties to go back. Not one
+    /// he'd have to turn right round for, unless he is <paramref name="turning"/> anyway. One close to the player goes
+    /// first: a delivery nobody sees is a wasted one.</summary>
+    private Stop? Wanted(Haul h, Vector3? from, bool turning = false)
     {
-        if (h.Hari)
+        if (h.Hari && h.Sent)
         {
-            if (!h.Sent || _stops.Find(s => s.Miras) is not { Booked: false } hers) return null;
+            if (_stops.Find(s => s.Miras) is not { Booked: false } hers) return null;
             h.Sent = false;
             return hers;
         }
-        if (h.Round.Load.Count(Crate.Full) < 2 || h.Round.Stops > 2) return null;
+        // Three or four stalls make a round, and Hari has only Mira's. With somebody at his heels he can't be gone, and works on.
+        if (!h.Watched && (h.Hari || h.Round.Stops > 3)) return null;
+        var load = h.Round.Load;
+        bool sold = load.Count(Crate.Full) == 0;
+        if (sold && load.Room(0) is null && load.Room(1) is null) return null;
         Stop? best = null;
         float least = 1e9f;
         for (int i = 0; i < _stops.Count; i++)
         {
             var stop = _stops[i];
-            if (stop.Booked || stop.Miras || stop.Stack.Count > 0 || stop.Fruit != h.Fruit || stop == h.Stop) continue;
+            if (stop.Booked || stop.Miras || stop == h.Stop || (sold ? stop.Empties is null : stop.Stack.Count > 0 || stop.Fruit != h.Fruit)) continue;
             float want = stop.Bay.DistanceTo(_player) + _random.NextSingle() * 10;
             var field = _riding!.Result[Ways.Gates.Length + i];
             if (from is { } at && _ways!.Far(field, at) is < 9 or > 150) continue;
             if (from is { } start && !h.Cart.Hidden)
             {
-                if (Flat(_ways!.Down(field, start, 6) - start).Normalized().Dot(h.Cart.Way) < .45f) continue;
-                want += _ways.Far(field, start) * .3f;
+                if (!turning && Flat(_ways!.Down(field, start, 6) - start).Normalized().Dot(h.Cart.Way) < .45f) continue;
+                want += _ways!.Far(field, start) * .3f;
             }
             if (want < least) (least, best) = (want, stop);
         }
@@ -380,10 +394,10 @@ internal sealed partial class Crowd
     }
 
     // On to the next stall, or out by whichever lane lies ahead.
-    private void Onward(Haul h, bool far)
+    private void Onward(Haul h, bool turning)
     {
         var (r, man) = (h.Cart, h.Man);
-        if (!far && Wanted(h, man.At) is { } stop) { Bound(h, stop); return; }
+        if (Wanted(h, man.At, turning) is { } stop) { Bound(h, stop); return; }
         int best = 0;
         float most = -9;
         for (int g = 0; g < Ways.Gates.Length; g++)
@@ -406,8 +420,12 @@ internal sealed partial class Crowd
                 (r.Hidden, r.Gone, r.Body.Visible, s.Away, h.Body.CollisionLayer) = (true, 4 + _random.NextSingle() * 10, false, true, 0);
                 return;
             }
+            // Followed to the end of the lane, he remembers another stall.
+            h.Watched = true;
             Onward(h, true);
         }
+        // On his way out he still calls where he is wanted.
+        else if (h.Stop is null && r.Tick % 60 == 30 && Wanted(h, s.At) is { } call) Bound(h, call);
         float top = r.Top;
         if (h.Stop is { } stop)
         {

@@ -53,12 +53,14 @@ Three men pull flat two-wheeled carts, the *thelagada* of Kathmandu's narrow lan
 2. He lowers the shafts until the cart rests on its props, and steps out from between them.
 3. He walks round to the stall's side, lifts a crate off the deck, carries it over and stacks it there, up to three.
 4. He wipes his brow with his hands on his hips, as [porters do after every load](https://myrepublica.nagariknetwork.com/news/a-working-life-the-tebahal-porter).
-5. He takes the stall's empty crates back to the cart, backs in between the shafts, takes them up and pulls on to the next stall, or out of the market once he has called at three.
+5. He takes the stall's empty crates back to the cart, backs in between the shafts, takes them up and pulls on to the next stall, or out of the market once he has called at four. He goes on looking for a stall that needs him all the way out.
 
 - **The cart follows the man** (`Haulers`). He walks at the end of the shafts and the axle comes after him wherever its wheels point, so it cuts corners like a real one. The nose is as high as his palms hold it. Wheels turn by the ground they cover, each by its own share of a bend.
 - **Every crate is one crate.** It goes from its place on the deck into his arms, to the stack by the stall, and is empty when the seller has unpacked it, which happens while nobody looks. Fruit goes to fruit stalls and vegetables to greengrocers.
 - **Where they call** (`Stops`). When the city loads, every stall is tried for room for two stacks at one end and, a few steps off, for a stretch of lane where the whole cart can stand with people getting past. 24 stalls and Mira's have both.
 - **Who comes first.** The stall nearest the player that needs something, unless he'd have to turn round for it.
+- **Never idle under your eyes.** He can't vanish at the end of a lane while the player is near. He turns back then and serves on, Hari too, and once he is sold out he goes from stall to stall for the empties until the deck is full.
+- **Gestures that happen once** (`Acting.Once`) end where the next one begins, with the crate in his arms or his hands empty, while everybody else's come round to their first pose. He settles into the first pose before he moves.
 - The carts are modelled in `Handcart`, the crates in `Wares`.
 
 ## The pigeons
@@ -94,8 +96,8 @@ The crowd is drawn as one multimesh per look and level of detail, with the poses
 - `act:Choose:0:40,1.1,2.4:9:6` stages the first customer who chooses, seen from 40° off their front at 1.1 m height and 2.4 m away, in 6 pictures over 9 seconds. Any `Clip` will do.
 - `faces:0:0` lines up six looks from the first, at level of detail 0, over the figures they were cut from.
 - `walk:3:90,.9,3:4` follows the fourth woman on her way in 4 pictures, and `shot:name:x,y,z:yaw,pitch:fov` looks from anywhere.
-- `cart:park:0:Park:60,.7,3.8,.6,1.2:2.2:4` waits until the first cart man parks, then takes 4 pictures over 2.2 seconds from 60° off the cart's nose, looking .7 m up from 3.8 m away and .6 m above that, at a point 1.2 m ahead of the axle. Any `CartStep` will do, and `porter` in place of `cart` looks at the man. `round:0:120` prints what he does in two minutes, `hari:near` sends Hari to Mira's place and `bays` lists where the carts call.
-- `measure` prints every gesture whose hand misses its mark by more than 4 mm. `watch:60` counts what an eye would catch in a minute. Both run with `--headless` too.
+- `cart:park:0:Park:60,.7,3.8,.6,1.2:2.2:4` waits until the first cart man parks, then takes 4 pictures over 2.2 seconds from 60° off the cart's nose, looking .7 m up from 3.8 m away and .6 m above that, at a point 1.2 m ahead of the axle. Any `CartStep` will do, `porter` in place of `cart` goes along with the man, and `tripod` stands still and turns after him, for films. `round:0:120` prints what he does in two minutes, `hari:near` sends Hari to Mira's place and `bays` lists where the carts call.
+- `measure` prints every gesture whose hand misses its mark by more than 4 mm. `watch:60` counts what an eye would catch in a minute, a crate that jumps out of somebody's arms (`crate flung`) included. Both run with `--headless` too.
 
 `City.BazaarCheck.cs` takes pictures and watches the crowd. Run it on a hosted machine, not on somebody's computer.
 

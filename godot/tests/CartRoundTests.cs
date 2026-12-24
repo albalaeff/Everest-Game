@@ -40,8 +40,39 @@ public class CartRoundTests
         var round = new CartRound();
         round.Begin(2);
         Assert.Equal(2, Stop(round, 1, 1, false).Count(s => s == CartStep.SetDown));
-        Assert.Empty(Stop(round, 1, CartRound.Stack, true));
+        Assert.Empty(Stop(round, 1, CartRound.Stack, false));
         Assert.Equal(CartStep.Pull, round.Step);
+    }
+
+    [Fact]
+    public void AStallThatWantsNothingStillGivesItsEmpties()
+    {
+        var round = new CartRound();
+        round.Begin(5);
+        // Every berth on both sides is taken but one: he goes round to it.
+        Stop(round, 1, CartRound.Stack - 1, false);
+        Assert.Equal(
+        [
+            CartStep.Park, CartStep.StepOut, CartStep.ToEmpties, CartStep.PickUp, CartStep.CarryBack, CartStep.Stow,
+            CartStep.ToShafts, CartStep.BackIn, CartStep.TakeUp, CartStep.Pull
+        ], Stop(round, 1, CartRound.Stack, true));
+        Assert.Equal(1, round.Load.Count(Crate.Empty));
+    }
+
+    // Sold out, he goes from stall to stall for the empties until the deck is full of them, and no further.
+    [Fact]
+    public void SoldOutHeGathersEmptiesUntilTheDeckIsFull()
+    {
+        var round = new CartRound();
+        round.Begin(0);
+        while (round.Load.Count(Crate.Full) > 0) Assert.NotEmpty(Stop(round, 0, 0, false));
+        Assert.Empty(Stop(round, 0, 0, false));
+        for (int n = 1; n <= CartLoad.Berths; n++)
+        {
+            Assert.NotEmpty(Stop(round, n % 2, 0, true));
+            Assert.Equal(n, round.Load.Count(Crate.Empty));
+        }
+        Assert.Empty(Stop(round, 0, 0, true));
     }
 
     [Fact]

@@ -87,6 +87,8 @@ public partial class BazaarLab : Node3D
     }
 
     // Beside a handcart or its man, from a side given in degrees off its nose, looking at a point so far ahead of its axle or his feet.
+    private Vector3 _after;
+
     private bool Beside(int nth, float[] side, float fov, bool man)
     {
         if (_crowd.Hauling(nth) is not { } h) return false;
@@ -202,7 +204,9 @@ public partial class BazaarLab : Node3D
                     GD.Print($"LAB end {_crowd.Hauling(nth)} halted {held:0.0}");
                     break;
                 }
-            case "cart" or "porter": // cart:name:nth:Step:way,high,far,up[,ahead]:seconds:pictures[:fov]: from when he begins that, however long it takes; porter looks at the man
+            // cart:name:nth:Step:way,high,far,up[,ahead]:seconds:pictures[:fov]: from when he begins that, however long it takes.
+            // porter goes along with the man, tripod stays where cart would begin and turns after him.
+            case "cart" or "porter" or "tripod":
                 {
                     int nth = int.Parse(a[2], CultureInfo.InvariantCulture), n = int.Parse(a[6], CultureInfo.InvariantCulture);
                     var side = a[4].Split(',').Select(N).ToArray();
@@ -212,9 +216,17 @@ public partial class BazaarLab : Node3D
                         if (_crowd.Hauling(nth) is { } h) _view.Position = h.Cart + new Vector3(3, 1.6f, 3);
                         Run(1 / 120f);
                     }
+                    var stand = Vector3.Zero;
                     for (int i = 0; i < n; i++)
                     {
                         if (!Beside(nth, side, fov, a[0] == "porter")) break;
+                        if (a[0] == "tripod" && _crowd.Hauling(nth) is { } him)
+                        {
+                            var to = (him.Man * 2 + him.Cart) / 3 + Vector3.Up * side[1];
+                            if (i == 0) (stand, _after) = (_view.Position, to);
+                            _view.Position = stand;
+                            _view.LookAt(_after = _after.Lerp(to, 1 - Mathf.Exp(-2.5f * N(a[5]) / n)));
+                        }
                         Run(1 / 120f);
                         await Picture($"{a[1]}_{i:000}");
                         Run(N(a[5]) / n - 1 / 60f);

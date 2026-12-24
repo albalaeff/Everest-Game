@@ -108,7 +108,7 @@ internal sealed class CartLoad
 }
 
 /// <summary>One cart man's round of the market: he comes in laden, takes crates off at the stalls that want them,
-/// carries their empties back to the cart, and goes out light. Says only what comes next. When each step is
+/// carries their empties back to the cart, and goes out light. Sold out, he goes round for the empties alone. Says only what comes next. When each step is
 /// done, how long it takes and where it happens is the crowd's business.</summary>
 internal sealed class CartRound
 {
@@ -133,14 +133,18 @@ internal sealed class CartRound
     }
 
     /// <summary>At a stall on the cart's <paramref name="side"/> that has <paramref name="standing"/> full crates already.
-    /// False if he has nothing for it.</summary>
+    /// With nothing it wants he still takes its empties. False if there is nothing to do.</summary>
     internal bool Arrive(int side, int standing, bool empties)
     {
         if (Step != CartStep.Pull) throw new InvalidOperationException($"arrived while at {Step}");
         // What's left on the far side is worth a few steps round.
-        if (Load.Ready(side) == 0) side = 1 - side;
-        Due = Math.Min(Stack - standing, Load.Ready(side));
-        if (Due <= 0) return false;
+        if (Load.Ready(side) == 0 && Load.Ready(1 - side) > 0) side = 1 - side;
+        Due = Math.Clamp(Stack - standing, 0, Load.Ready(side));
+        if (Due == 0)
+        {
+            if (Load.Room(side) is null) side = 1 - side;
+            if (!empties || Load.Room(side) is null) return false;
+        }
         (Step, Side, Returns) = (CartStep.Park, side, empties);
         Stops++;
         return true;
@@ -152,7 +156,10 @@ internal sealed class CartRound
         switch (Step)
         {
             case CartStep.Park: Step = CartStep.StepOut; break;
-            case CartStep.StepOut: Fetch(); break;
+            case CartStep.StepOut:
+                if (Due > 0) Fetch();
+                else Step = CartStep.ToEmpties;
+                break;
             case CartStep.ToLoad: Step = CartStep.Lift; break;
             case CartStep.Lift:
                 Load.Take(Berth);

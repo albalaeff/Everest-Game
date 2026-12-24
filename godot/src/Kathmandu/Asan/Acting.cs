@@ -30,6 +30,10 @@ internal sealed partial class Acting
     /// <summary>Clips that go with the ground covered, not with time.</summary>
     internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry;
 
+    /// <summary>The cart men's gestures, which don't come round to where they began: a crate is in his arms after one of them.</summary>
+    internal static bool Once(Clip clip) => clip is Clip.Park or Clip.TakeUp or Clip.Lift or Clip.LiftTop or Clip.Stow or Clip.StowTop
+        or Clip.PickUp or Clip.SetLow or Clip.SetMid or Clip.SetTop or Clip.Brow;
+
     private readonly Rig _r;
     private readonly Transform3D[] _g;
     private readonly float _size;
@@ -44,7 +48,7 @@ internal sealed partial class Acting
     /// <summary>All frames of a clip and one more, a copy of the first, to blend the loop shut.</summary>
     internal Staged Stage(Clip clip)
     {
-        if (Plan(clip) is { } script) return Play(script);
+        if (Plan(clip) is { } script) return Play(script, Once(clip));
         bool gait = Gait(clip);
         float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, >= Clip.Drive => 8, _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
