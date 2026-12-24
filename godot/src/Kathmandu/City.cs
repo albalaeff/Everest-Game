@@ -99,6 +99,7 @@ public partial class City : Node3D
 
     private void ReturnToArrivals()
     {
+        if (Vehicle != null && AtDoor) ForgetDoor();
         // The clerk stays behind the counter. Start in the lane on a first visit,
         // beyond the barrier (still indoors) with an existing stamp.
         _feet.Position = (Trip.Cleared ? P(671.5f, 150) : P(683, 151.22f)) + Vector3.Up * .035f;
@@ -179,7 +180,11 @@ public partial class City : Node3D
                 if (Selection == 3 && CanVisitSquare) VisitSquare();
                 if (Selection == 2)
                 {
-                    if (Driving) Vehicle.Recover();
+                    if (Driving)
+                    {
+                        ForgetDoor();
+                        Vehicle.Recover();
+                    }
                     else ReturnToArrivals();
                     _nav = 0;
                 }
@@ -249,45 +254,19 @@ public partial class City : Node3D
 
     internal void Interact()
     {
+        if (AtDoor) return;
         if (Loading) { UseTrunk(); return; }
         if (Driving)
         {
             if (Vehicle.LinearVelocity.Length() > 1.1f) { Say("Stop before stepping out"); return; }
-            if (FindFooting(Vehicle.Position, Vehicle.Basis.X) is { } point)
-            {
-                _feet.Position = point;
-                _feet.CollisionMask = 1 | 2 | 4 | 8 | 16;
-                _feet.CollisionLayer = 32;
-                Vehicle.Driving = false;
-                Vehicle.ShowCabin(false);
-                _yaw = Vehicle.Rotation.Y;
-                _pitch = -.065f;
-                _orbit = 0;
-                _nav = 0;
-                return;
-            }
-            Say("Both doors are blocked");
+            GetOut();
         }
         else if (!Trip.Cleared && Player.DistanceTo(Desk) < 3.15f) Open(Page.Passport);
         else if (Trip.Cleared && !Trip.Stowed && (AtTrunk || Player.DistanceTo(Vehicle.Position) < 3.45f))
             UseTrunk();
         else if (Shop != null) Open(Page.Checkout);
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
-        else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f)
-        {
-            Collected = true;
-            _outsideView = false;
-            _traveller.External(false);
-            Toast = 0;
-            _feet.CollisionMask = 0;
-            _feet.CollisionLayer = 0;
-            Vehicle.Driving = true;
-            Vehicle.ShowCabin(_driverView);
-            _yaw = Vehicle.Rotation.Y;
-            _orbit = 0;
-            _pitch = 0;
-            _nav = 0;
-        }
+        else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (OldTownAction(true) != "") return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
@@ -295,7 +274,7 @@ public partial class City : Node3D
     internal void Handle(InputEvent input)
     {
         if (_changing) return;
-        if (!Loading && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
+        if (!Loading && !AtDoor && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             if (Driving) _orbit = Mathf.Clamp(_orbit - motion.Relative.X * .003f, _driverView ? -1.42f : -Mathf.Pi, _driverView ? 1.42f : Mathf.Pi);
             else _yaw -= motion.Relative.X * .0026f;
@@ -310,7 +289,7 @@ public partial class City : Node3D
             Open(Panel == Page.Map ? Page.Play : Page.Map);
             return;
         }
-        if (key == Key.J && !Driving && !Loading && Panel is Page.Play or Page.Journal)
+        if (key == Key.J && !Driving && !Loading && !AtDoor && Panel is Page.Play or Page.Journal)
         {
             Open(Panel == Page.Journal ? Page.Play : Page.Journal);
             return;
@@ -325,18 +304,24 @@ public partial class City : Node3D
             _hud.QueueRedraw();
             return;
         }
-        if (key == Key.C && !Driving) _outsideView = !_outsideView;
+        if (key == Key.C) _shotLeft = 0;
+        if (key == Key.C && _boarding != null) _driverView = !_driverView;
+        else if (key == Key.C && !Driving)
+        {
+            _outsideView = !_outsideView;
+            if (_walksUp) _driverView = !_outsideView;
+        }
         if (Loading && key == Key.Backspace) CancelLoading();
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
         if (key == Key.E) Interact();
-        if (key == Key.C && Driving)
+        if (key == Key.C && Driving && !AtDoor)
         {
             _orbit = _pitch = 0;
             _driverView = !_driverView;
             Vehicle.ShowCabin(_driverView);
         }
-        if (key == Key.R && Driving) Vehicle.Recover();
+        if (key == Key.R && Driving && !AtDoor) Vehicle.Recover();
         if (key == Key.H && Driving) _sound.Horn();
         if (key == Key.L && Driving && !k.CtrlPressed && !k.AltPressed && !k.MetaPressed)
             Vehicle.ToggleLights();
@@ -347,6 +332,7 @@ public partial class City : Node3D
         var start = _feet.Position;
         float dt = (float)delta;
         if (Loading) AtPickup(dt);
+        else if (AtDoor) NearDoor(dt);
         else if (!Driving)
         {
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
@@ -377,12 +363,13 @@ public partial class City : Node3D
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
         if (!Driving && Shop == null && _valley.DisplayTray(Player) is { } display)
             Prompt = display.Call("sample_prompt").AsString();
-        if (Loading) Prompt = LoadingPrompt;
+        if (AtDoor) Prompt = "";
+        else if (Loading) Prompt = LoadingPrompt;
         else if (Trip.Cleared && !Trip.Stowed && AtTrunk) Prompt = "E   Open trunk";
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
-        if (!Driving && Prompt == "") Prompt = OldTownAction(false);
-        if (!Driving && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
+        if (!Driving && !AtDoor && Prompt == "") Prompt = OldTownAction(false);
+        if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -391,12 +378,32 @@ public partial class City : Node3D
         }
     }
 
+    private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
+
+    /// <summary>The walker's own eyes.</summary>
+    private Transform3D OwnEye()
+    {
+        // Keep the eye ahead of the moving collar, even on a shallow glance.
+        // Follow the trailing wrist with pitch, never by pulling the lens
+        // back into the shirt. The lift already moves the eye with the torso.
+        float glance = Glance;
+        float lead = .16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend));
+        float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+        float bend = .22f * _cue.Bend;
+        float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
+        var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
+        return new(Basis.FromEuler(new(_pitch - .06f * glance * _trail, _yaw, 0)),
+            _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw));
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         Toast -= dt;
         if (!_outsideView || Driving) _cameraSwing = 0;
-        if (Driving)
+        Slip(dt);
+        if (_boarding != null) PlayDoor(dt);
+        else if (Driving)
         {
             _yaw = Mathf.LerpAngle(_yaw, Vehicle.Rotation.Y, 1 - MathF.Exp(-6 * dt));
             if (!Input.IsMouseButtonPressed(MouseButton.Right)) _orbit = Mathf.MoveToward(_orbit, 0, dt * 1.7f);
@@ -405,12 +412,8 @@ public partial class City : Node3D
             _traveller.Drive(Vehicle);
             if (_driverView)
             {
-                // Keep the lens ahead of the collar even at level pitch. A wider
-                // field includes the mirrors and both wrists from this eye point.
-                float lean = Mathf.SmoothStep(0, 1, -_pitch);
                 _camera.Fov = 85;
-                _camera.GlobalTransform = Vehicle.GlobalTransform * new Transform3D(
-                    Basis.FromEuler(new(_pitch - .255f + .085f * lean, _orbit, 0)), new(.395f, .816f, -.115f - .071f * lean));
+                _camera.GlobalTransform = Vehicle.GlobalTransform * Traveller.Seated(_pitch, _orbit);
             }
             else
             {
@@ -424,22 +427,12 @@ public partial class City : Node3D
         else
         {
             _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue);
-            // Keep the eye ahead of the moving collar, even on a shallow glance.
-            // Follow the trailing wrist with pitch, never by pulling the lens
-            // back into the shirt. The lift already moves the eye with the torso.
-            float glance = Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
-            _camera.Fov = 71 + 6 * glance;
-            float lead = .16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend));
-            float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
-            float bend = .22f * _cue.Bend;
-            float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
-            var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
-            _camera.Position = _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw);
-            _camera.Rotation = new(_pitch - .06f * glance * _trail, _yaw, 0);
+            (_camera.GlobalTransform, _camera.Fov) = (OwnEye(), 71 + 6 * Glance);
             if (Trip.Stowed) _towYaw = _yaw;
             if (_outsideView) FollowCamera(dt);
             else _traveller.External(false);
         }
+        EaseShot(dt);
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
         {
@@ -447,8 +440,8 @@ public partial class City : Node3D
             _occupants.Step(dt, eye);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
-        _crowd.Hear(InTerminal || _inShop, Driving && _driverView);
-        _sound.Update(dt, Vehicle, Driving && _driverView, InTerminal || _inShop, Player,
+        _crowd.Hear(InTerminal || _inShop, ShutIn);
+        _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);
         _hud.QueueRedraw();
     }

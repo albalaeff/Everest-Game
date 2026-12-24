@@ -35,6 +35,8 @@ class Build(Good):
         super().__init__(name, reach=reach)
         self.places, self.wheels, self._both, self._far = {}, {}, False, True
         self.mesh = None  # Name of a mesh of its own, for a part that opens.
+        self.sided = ()  # Those of them that open on the right only: on the left they stay shut.
+        self.bare = False  # Seen only when that part is open: the light is baked with it away.
 
     @contextmanager
     def both(self):
@@ -68,6 +70,7 @@ class Build(Good):
                 both=self._both,
                 far=self._far,
                 mesh=self.mesh,
+                bare=self.bare,
                 clear=np.full(len(p), clear),
             )
         )
@@ -80,8 +83,9 @@ class Build(Good):
         ``sink`` (how deep it lies, less than nothing stands proud), ``wall`` (colour of the edge),
         ``way`` (a fixed direction to sink in), ``glass`` (how dark), ``reveal`` (the depth of the
         frame behind the glass), ``cover`` (the clear front of a lamp: its frame has a back, so
-        nobody looks through it into the empty body). ``edge`` folds the panels' own outer edge
-        inwards: (which triangles, how deep, colour, stuff)."""
+        nobody looks through it into the empty body), ``bare`` (its frame shows only once what fills
+        it swings away). ``edge`` folds the panels' own outer edge inwards: (which triangles, how
+        deep, colour, stuff)."""
         true = skin.n
         groups = []
 
@@ -106,7 +110,8 @@ class Build(Good):
                 put(p, true, t, uv, look, name)
             depths = [(0.0, sink, look.get("wall", "0c0c0d"), look.get("wall_stuff", "dark"))]
             if "reveal" in look:
-                depths.append((sink, look["reveal"], look.get("frame", "2b2c2e"), "plastic"))
+                kind = look.get("frame_stuff", "plastic")
+                depths.append((sink, look["reveal"], look.get("frame", "2b2c2e"), kind))
             if look.get("cover"):
                 back = dict(colour=look["frame"], stuff="gloss", value=330, near=True)
                 put(skin.v + way * look["reveal"], true, t, np.zeros((len(p), 2)), back, name + "|")
@@ -115,11 +120,13 @@ class Build(Good):
                 if abs(a - b) < 1e-6 or not len(rim):
                     continue
                 q, nn, f = _wall(skin, rim, way, a, b)
-                put(q, nn, f, np.zeros((len(q), 2)), dict(colour=colour, stuff=stuff), name + "|")
+                wall = dict(colour=colour, stuff=stuff, bare=look.get("bare", False))
+                put(q, nn, f, np.zeros((len(q), 2)), wall, name + "|")
         if edge:
             which, deep, colour, stuff = edge
             q, nn, f = _wall(skin, skin.rim(which), -true, 0.0, deep, outside=True)
-            put(q, nn, f, np.zeros((len(q), 2)), dict(colour=colour, stuff=stuff), "edge|")
+            fold = dict(colour=colour, stuff=stuff, bare=self.mesh in self.sided)
+            put(q, nn, f, np.zeros((len(q), 2)), fold, "edge|")
         # Nobody looks closely under a car.
         rough = [g for g in groups if g[5] in ("under", "well")]
         fine = [g for g in groups if g[5] not in ("under", "well")]
@@ -143,6 +150,7 @@ class Build(Good):
                             glass=glass,
                             clear=0.014 if look.get("sink", 0) <= 0 else 0.0025,
                         )
+                    self.parts[-1]["bare"] = look.get("bare", False) and name.endswith("|")
                     if "mesh" in look:
                         self.parts[-1]["mesh"] = look["mesh"]
                     if "turned" in look and not name.endswith("|"):
@@ -218,21 +226,23 @@ class Build(Good):
     # Writing out -------------------------------------------------------------------------------
 
     def whole(self, glass, far=False, mesh=...):
-        """All opaque or all glass surfaces as one mesh, the left side with them."""
+        """All opaque or all glass surfaces as one mesh, the left side with them. ``mesh`` picks
+        one part that opens, or None for what stays."""
         got = [q for q in self.parts if q["glass"] == glass and (q["far"] or not far)]
-        got = [q for q in got if mesh is ... or q["mesh"] == mesh]
-        if not got:
-            return None
         out = []
         for q in got:
-            out.append(q)
-            if q["both"]:
+            if mesh is ... or q["mesh"] == mesh:
+                out.append(q)
+            left = None if q["mesh"] in self.sided else q["mesh"]
+            if q["both"] and (mesh is ... or left == mesh):
                 uv = q["uv"]
                 if q.get("turned") is not None:
                     uv = q["turned"]
                 out.append(
                     {**q, "p": q["p"] * FLIP, "n": q["n"] * FLIP, "t": q["t"][:, ::-1], "uv": uv}
                 )
+        if not out:
+            return None
         base = np.cumsum([0] + [len(q["p"]) for q in out])
         m = {k: np.vstack([q[k] for q in out]) for k in ("p", "n", "uv", "k", "c")}
         m["t"] = np.vstack([q["t"] + b for q, b in zip(out, base, strict=False)])
@@ -254,6 +264,17 @@ class Build(Good):
         _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
         open_ = openness(all_p[first], all_n[first], t, p, self.reach, rays, clear[first])
         open_ = open_[back.ravel()]
+        bare = np.concatenate([np.full(len(q["p"]), q["bare"]) for q in mine])
+        of = np.concatenate([np.full(len(q["p"]), str(q["mesh"])) for q in mine])
+        for name in self.sided:
+            own, rest = self.whole(False, mesh=name), self.whole(False, mesh=None)
+            for some, m in ((bare & (of == name), own), (bare & (of != name), rest)):
+                if some.any():
+                    around = m["t"], m["p"]
+                    light = openness(
+                        all_p[some], all_n[some], *around, self.reach, rays, clear[some]
+                    )
+                    open_[some] = light
         for q, a, b in zip(mine, start, start[1:], strict=False):
             light = open_[a:b]
             if q["clear"][0] > 0.01:

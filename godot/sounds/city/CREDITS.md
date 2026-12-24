@@ -1,6 +1,6 @@
 # Kathmandu recordings
 
-All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines), which were generated. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
+All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines) and the car door's [latch](#the-car-doors-latch), which were generated. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
 
 ## The expedition car
 
@@ -62,7 +62,7 @@ All sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) re
 
 ## Asan's sellers and shrines
 
-Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
+Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine, and the [latch](#the-car-doors-latch), again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
 
 | Files | Made with | What is heard |
 |---|---|---|
@@ -74,3 +74,7 @@ Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its f
 | templeBell, cycleBell, wings, frying | Sound effects v3 | A shrine's bell, a bicycle bell, pigeons taking off, hot oil |
 
 They are mono, high-pass filtered, trimmed, faded and levelled. The frying is a loop with a half-second crossfade.
+
+## The car door's latch
+
+latchOut and latchIn, the click as the 4×4's door is opened from the street and from the seat, are one take of ElevenLabs' Sound effects v3, generated on 24 December 2026 on the same free plan and terms: **non-commercial only**, to be made again or replaced before the game is ever sold. It is mono, high-pass filtered, trimmed to 0.46 s, faded and levelled. The inside one has softened treble. The slams that follow are the recorded doorIn and doorOut above.

@@ -74,6 +74,7 @@ public partial class City
         Trip.Stow();
         stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
         Interact();
+        await AwayFromDoor(frames);
         verify(Driving && _driverView, "board the right-hand drive 4x4");
         Vehicle.CheckKey = Key.W;
         await frames(33);
@@ -112,6 +113,7 @@ public partial class City
         Vehicle.CheckKey = Key.None;
         await frames(12);
         Interact();
+        await AwayFromDoor(frames);
         verify(!Driving, "step out");
         await frames(12);
         Handle(down);

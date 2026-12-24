@@ -30,6 +30,7 @@ internal sealed class ExpeditionBody
     internal Vector3[] Tails { get; }
     internal ExpeditionWipers Wipers { get; }
     internal Tailgate Hatch { get; }
+    internal DriverDoor Door { get; }
 
     internal ExpeditionBody(Node3D car, CityFleet fleet, Action<ShaderMaterial> register)
     {
@@ -44,6 +45,7 @@ internal sealed class ExpeditionBody
         windscreen.Name = "Windscreen";
         Wipers = new ExpeditionWipers(car, windscreen, screen);
         Hatch = new Tailgate(car, this);
+        Door = new DriverDoor(car, this);
     }
 
     /// <summary>One part of the model, in the car's finish or as a pane.</summary>

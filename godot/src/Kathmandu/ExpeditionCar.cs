@@ -18,6 +18,7 @@ public partial class ExpeditionCar : RigidBody3D
     private ExpeditionWipers _wipers = null!;
     private ExpeditionLights _lights = null!;
     internal Tailgate Hatch { get; private set; } = null!;
+    internal DriverDoor Door => _body.Door;
     private bool _driving;
     private RoadGrade _grade = null!;
     public bool Driving
@@ -25,10 +26,14 @@ public partial class ExpeditionCar : RigidBody3D
         get => _driving;
         set
         {
-            _driving = value;
+            _driving = Running = value;
             if (!value) _lights?.Off();
         }
     }
+    /// <summary>The engine runs: from the turn of the key, a moment before the driver drives.</summary>
+    internal bool Running { get; set; }
+    /// <summary>Stopped with the handbrake by a driver who is about to get out.</summary>
+    internal bool Held { get; set; }
     internal Key CheckKey { get; set; }
     public float Speed => -LinearVelocity.Dot(GlobalBasis.Z);
     public float Rpm { get; private set; }
@@ -102,7 +107,7 @@ public partial class ExpeditionCar : RigidBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        bool Down(Key k) => Driving && (CheckKey == k || Input.IsPhysicalKeyPressed(k));
+        bool Down(Key k) => Driving && !Held && (CheckKey == k || Input.IsPhysicalKeyPressed(k));
         int pedal = (Down(Key.W) ? 1 : 0) - (Down(Key.S) ? 1 : 0);
         int turn = (Down(Key.A) ? 1 : 0) - (Down(Key.D) ? 1 : 0);
         float speed = Speed, v = MathF.Abs(speed);
@@ -116,7 +121,7 @@ public partial class ExpeditionCar : RigidBody3D
         _previousVelocity = LinearVelocity;
         _steer = ExpeditionHandling.Steer(_steer, turn, v, dt);
         bool braking = pedal * speed < -.4f;
-        bool park = !Driving || Down(Key.Space);
+        bool park = !Driving || Held || Down(Key.Space);
         _wipers.Step(dt, Driving, _cabin.Visible, Rain);
         _lights.Step(dt, Driving && (braking || park));
         _body.Pass(speed * dt);
