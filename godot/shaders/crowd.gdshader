@@ -56,6 +56,9 @@ void vertex() {
 		float low = smoothstep(.5, .2, v_rest.y);
 		VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
 		VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
+		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round.
+		float lap = smoothstep(.75, .3, (vec4(0., 1., 0., 0.) * m).y) * smoothstep(.95, .8, v_rest.y);
+		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
 	}
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
