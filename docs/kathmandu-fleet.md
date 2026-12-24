@@ -20,18 +20,18 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
-| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 111,672 / 10,641 / 770, and 41,228 of cabin |
-| Rank | Maruti 800 and Alto taxis | 18% | 62,304 / 8,179 / 648 |
-| Kite | Hyundai i10 and Swift hatchbacks | 17% | 65,942 / 8,073 / 744 |
-| Crest | Hyundai Creta, the compact SUV | 19% | 93,465 / 8,108 / 779 |
-| Volt | BYD Atto and Dolphin, electric | 11% | 89,264 / 8,095 / 803 |
-| Ridge | Mahindra Scorpio, the jeep | 9% | 104,420 / 8,145 / 820 |
-| Local | Toyota HiAce microbus | 9% | 120,024 / 8,152 / 827 |
-| Tempo | Safa tempo | 6% | 61,816 / 7,952 / 776 |
-| Bus | Tata and Ashok Leyland city bus | 7%, wide roads only | 120,192 / 12,010 / 824 |
-| Freight | Tata lorry | 4%, wide roads only | 96,395 / 12,200 / 746 |
-| Moto | Pulsar and Shine commuters | A lane of their own, one every 105 m | 34,884 / 4,333 / 495 |
-| Scooter | Dio and NTorq | Two in five of the bikes | 26,096 / 4,342 / 525 |
+| Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 119,674 / 10,624 / 768, and 41,228 of cabin |
+| Rank | Maruti 800 and Alto taxis | 18% | 62,392 / 8,167 / 653 |
+| Kite | Hyundai i10 and Swift hatchbacks | 17% | 66,810 / 8,069 / 755 |
+| Crest | Hyundai Creta, the compact SUV | 19% | 101,103 / 8,090 / 791 |
+| Volt | BYD Atto and Dolphin, electric | 11% | 93,852 / 8,106 / 795 |
+| Ridge | Mahindra Scorpio, the jeep | 9% | 107,390 / 8,158 / 800 |
+| Local | Toyota HiAce microbus | 9% | 120,066 / 8,147 / 633 |
+| Tempo | Safa tempo | 6% | 62,750 / 7,955 / 841 |
+| Bus | Tata and Ashok Leyland city bus | 7%, wide roads only | 119,144 / 12,007 / 820 |
+| Freight | Tata lorry | 4%, wide roads only | 96,353 / 12,197 / 739 |
+| Moto | Pulsar and Shine commuters | A lane of their own, one every 105 m | 34,834 / 4,333 / 493 |
+| Scooter | Dio and NTorq | Two in five of the bikes | 26,046 / 4,342 / 523 |
 
 The shares are in [CityFleet](../godot/src/Kathmandu/CityFleet.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before keep their own [plain finish](../godot/shaders/vehicle_body.gdshader). At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
@@ -48,8 +48,8 @@ godot --headless --import --path ../..
 ```
 
 1. **The body is one smooth solid.** [shell.py](../godot/tools/fleet/shell.py) reads a dozen drawn curves of a car (its side, plan, tumblehome, shoulder, roof and bonnet) and [solid.py](../godot/tools/fleet/solid.py) meets the surfaces in fillets, as a pressed panel does. Nothing on it is a box with bevels. Only the right half is computed.
-2. **Lines are cut into the skin**: glass, doors, bonnet, lamps, grille and wheel arches, each with its own lip, gap and depth, so that a shut line casts a shadow and catches light.
-3. **[parts.py](../godot/tools/fleet/parts.py) and [kit.py](../godot/tools/fleet/kit.py)** add what is bolted on: lamps with reflectors behind a lens, wheels with a tread, discs and nuts, seats, dashboards, wipers, mirrors, handles, plates.
+2. **Lines are cut into the skin**: glass, doors, bonnet, lamps, grille and wheel arches, each with its own lip, gap and depth, so that a shut line casts a shadow and catches light. A lamp's clear front has a closed housing behind it (`housing` in shell.py), deep enough to lie behind its reflectors.
+3. **[parts.py](../godot/tools/fleet/parts.py) and [kit.py](../godot/tools/fleet/kit.py)** add what is bolted on: reflectors and projectors in the lamps, wheels with a tread, discs and nuts, seats, dashboards, wipers, mirrors, handles, plates.
 4. **`finish` bakes** how open each point lies and writes every level: `Body` and `Glass`, `Distance` (a tenth), `Proxy` (a few hundred triangles), `Wheel` and `WheelFar`. Bikes have a `Fork`, `ForkGlass` and `Stand`, the 4×4 a `WindscreenGlass`, `Hatch` and `HatchGlass`. Empties mark the places: `Hub…`, `Seat…`, `Steer` and `SteerTop`.
 5. **What a point is made of** goes in the second UV set (its x the material, its y a number of the material's own), its colour in sRGB with the openness in alpha, and its place in the printed sheet or metres along the part in the first UV set. See [glb.py](../godot/tools/fleet/glb.py).
 6. **[Prints.png](../godot/vehicles/Prints.png)** holds the plates, route boards, lettering and truck art. [paint-vehicles.mjs](../godot/tools/paint-vehicles.mjs) paints it with OFL fonts ([credits](../godot/fonts/CREDITS.md)). **[Street.png](../godot/vehicles/Street.png)** are the house fronts that paint and glass reflect ([street.py](../godot/tools/fleet/street.py)).
@@ -100,7 +100,7 @@ Cars, buses and lorries keep to the left lane and brake for what is in it. Motor
 ## 6. Checks
 
 ```sh
-godot --headless --path godot --script res://tools/check_fleet.gd      # every model's parts, wheels, sizes and budgets
+godot --headless --path godot --script res://tools/check_fleet.gd      # every model's parts, wheels, sizes and budgets, and that nobody can look through a lamp
 godot --path godot --script res://tools/fleet/review.gd -- --out=DIR   # each kind, a taxi by night and in rain, 56 cars at once
 dotnet test godot/tests                                                # TrafficRideTests, BikeLineTests
 XDG_DATA_HOME="$(mktemp -d)" godot --headless --path godot --script res://tools/check-kathmandu-grade.gd -- --quality=medium

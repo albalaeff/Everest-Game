@@ -13,6 +13,7 @@ from shell import (
     band,
     behind,
     flow,
+    housing,
     looks,
     mirrored,
     tight,
@@ -138,6 +139,7 @@ def build():
     b.body(
         s,
         looks(
+            lamp=housing(0.13, "9da2a5"),
             red=dict(colour="b3262b", **band_),
             grey=dict(colour="5d636b", **band_),
             strip=dict(

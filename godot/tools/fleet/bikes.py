@@ -221,9 +221,9 @@ def lens(b, x, y, z, rx, ry, bulge, tilt=0.0):
     b.at(x, y, z, rx=-90 + tilt)
     b.form(
         lambda a, t: (
-            np.sin(a) * rx * np.cos(t * 1.5708),
-            bulge * np.sin(t * 1.5708),
-            np.cos(a) * ry * np.cos(t * 1.5708),
+            np.sin(a) * rx * np.cos(t * np.pi / 2),
+            bulge * np.sin(t * np.pi / 2),
+            np.cos(a) * ry * np.cos(t * np.pi / 2),
         ),
         28,
         6,
@@ -944,8 +944,8 @@ def scooter():
         return less(d, np.maximum(eye * 0.04, p[..., 2] + 0.495), 0.004)
 
     b.shape(cowl, (0, 0.89, -0.57), (0.21, 1.08, -0.27), 0.0062, "ffffff", "paint", **half)
-    parts.lamp(b, 0, 0.975, -0.500, 0.098, 0.040, deep=0.018)
-    lens(b, 0, 0.975, -0.522, 0.097, 0.040, 0.020)
+    parts.lamp(b, 0, 0.975, -0.520, 0.098, 0.040, deep=0.022)
+    lens(b, 0, 0.975, -0.522, 0.097, 0.040, 0.018)
     b.at(0, 1.052, -0.365, rx=24)
     b.box(0.150, 0.012, 0.075, "0d0f11", "gloss", r=0.004)
     for x in (-0.035, 0.035):

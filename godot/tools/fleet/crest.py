@@ -253,10 +253,10 @@ def build():
 def trim(b):
     paint = dict(colour="ffffff", stuff="paint")
     with b.both():
-        for x in (0.660, 0.765):
+        for x in (0.640, 0.742):
             at, turn = parts.seat_on(CAR.solid, x, 0.688)
-            parts.eye(b, x, 0.688, at[2] + 0.022, 0.038, turn=turn * 0.6)
-        line = [(0.535, 0.862), (0.62, 0.874), (0.72, 0.886), (0.80, 0.896), (0.865, 0.900)]
+            parts.eye(b, x, 0.688, at[2] + 0.050, 0.038, turn=turn * 0.6, deep=0.06)
+        line = [(0.535, 0.862), (0.62, 0.874), (0.72, 0.886), (0.80, 0.896), (0.835, 0.899)]
         z = [parts.seat_on(CAR.solid, x, y)[0][2] + 0.012 for x, y in line]
         b.tube(
             [[x, y, w] for (x, y), w in zip(line, z, strict=True)],
