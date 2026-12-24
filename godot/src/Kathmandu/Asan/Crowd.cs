@@ -26,8 +26,16 @@ internal sealed partial class Crowd
         internal Spot? Spot;
         /// <summary>The spot walked to or stood at, or a gate past the last spot.</summary>
         internal int Goal = -1;
-        internal bool Keeper, There, Away, Bagged, Laden;
-        internal float Stay, Stuck, Gone;
+        internal bool Keeper, There, Away, Laden;
+        /// <summary>Carries a shopping bag, and buys. The others look, drink tea and pray.</summary>
+        internal bool Bagged;
+        internal Color Bag;
+        internal float BagYaw, BagSwing;
+        internal readonly Grasp[] Hands = [new(), new()];
+        internal bool Pours;
+        /// <summary>Turned to what they came for, and at it.</summary>
+        internal bool Set;
+        internal float Stay, Stuck, Gone, Close;
         internal int Stops, Tick, Index = -1;
         internal Vector3 Aim;
         internal Ride? Ride;
@@ -61,17 +69,18 @@ internal sealed partial class Crowd
     // Three levels of detail, and the shadows of the nearest, which the middle one throws for them.
     private const int Cast = 3, Buckets = 4;
 
-    internal Crowd(Node3D root, Valley valley, IReadOnlyList<PackedScene> cast)
+    internal Crowd(Node3D root, RoadGrade grade, CityDay day, Tole tole, IReadOnlyList<PackedScene> cast)
     {
         _root = root;
-        _grade = valley.Grade;
-        _day = valley.Day;
-        _tole = valley.Asan;
-        _spots = [.. valley.Asan.Spots];
+        _grade = grade;
+        _day = day;
+        _tole = tole;
+        _spots = [.. tole.Spots];
         _taken = new bool[_spots.Count];
-        _looks = Looks.Make(cast, root, (Texture2D)valley.Asan.Surface.GetShaderParameter("grain"));
+        _looks = Looks.Make(cast, root, (Texture2D)tole.Surface.GetShaderParameter("grain"));
         Populate();
         Wheels();
+        Handle();
         foreach (var source in Sources()) root.AddChild(source);
         _shown = new MultiMesh[_looks.Length][];
         _rows = new float[_looks.Length][][];
@@ -87,14 +96,14 @@ internal sealed partial class Crowd
                 _shown[i][level] = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true,
-                    Mesh = _looks[i].Meshes[level == Cast ? 1 : level], InstanceCount = most, VisibleInstanceCount = 0,
+                    Mesh = _looks[i].Meshes[level], InstanceCount = most, VisibleInstanceCount = 0,
                     CustomAabb = new(new(-90, -12, -90), new(180, 24, 180))
                 };
                 _rows[i][level] = new float[most * Stride];
                 root.AddChild(new MultiMeshInstance3D
                 {
                     Name = $"Asan{i}_{level}", Multimesh = _shown[i][level], MaterialOverride = _looks[i].Material, Position = Ason,
-                    CastShadow = level == 1 ? GeometryInstance3D.ShadowCastingSetting.On : level == Cast ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off,
+                    CastShadow = level == Cast ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off,
                     PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off
                 });
             }
@@ -132,11 +141,13 @@ internal sealed partial class Crowd
         int worn = _souls.Count(s => s.Look == look);
         var soul = new Soul
         {
-            Look = look, At = at, Yaw = yaw, Aim = at, Size = look.Size * (.96f + .07f * _random.NextSingle()), Seed = (visitor ? 2 : 0) + _random.NextSingle() * .98f,
+            Look = look, At = at, Yaw = yaw, Aim = at, Size = look.Size, Seed = (visitor ? 2 : 0) + _random.NextSingle() * .98f,
             Dye = Shade(look.Dyes[worn % look.Dyes.Length]), Pace = ((look.Role & Role.Elder) != 0 ? .72f : (look.Role & Role.Porter) != 0 ? .95f : 1.05f) * (.88f + .3f * _random.NextSingle()),
             Laden = look.Load != Prop.Always, Tick = _random.Next(8)
         };
-        soul.Frame = _random.Next(40);
+        soul.Frame = _random.Next(20);
+        soul.Bagged = (look.Role & Role.Shopper) != 0 && (look.Role & (Role.Elder | Role.Keeper | Role.Visitor)) == 0 && _random.NextSingle() < .7f;
+        soul.Bag = new Color(new[] { "c9a86a", "8c2f3a", "2f5a7a", "d8cdb4", "3f6b4a", "b5652f", "5a3a5e" }[_random.Next(7)]);
         _souls.Add(soul);
         return soul;
     }
@@ -162,31 +173,24 @@ internal sealed partial class Crowd
         return best;
     }
 
-    private static Clip Of(Act act) => act switch
-    {
-        Act.Weigh => Clip.Weigh, Act.Sell => Clip.Sell, Act.Call => Clip.Call, Act.Bag => Clip.Bag, Act.Show => Clip.Show, Act.Thread => Clip.Thread,
-        Act.Fry => Clip.Fry, Act.Steam => Clip.Steam, Act.Pour => Clip.Pour, Act.Bargain => Clip.Bargain, Act.Browse => Clip.Browse, Act.Pick => Clip.Pick,
-        Act.Sip => Clip.Sip, Act.Try => Clip.Try, Act.Pray => Clip.Pray, Act.Offer => Clip.Offer, Act.Rest => Clip.Rest, Act.Photo => Clip.Photo,
-        Act.Unload => Clip.Bag, _ => Clip.Stand
-    };
-
     private void Populate()
     {
         for (int i = 0; i < _spots.Count; i++)
         {
             var spot = _spots[i];
             if (!spot.Keeper) continue;
-            var act = Of(spot.Act);
-            var look = spot.Act switch
+            var look = spot.Does switch
             {
-                Act.Rest => Pick(r => (r & (Role.Elder | Role.Shopper)) != 0),
-                Act.Fry or Act.Steam or Act.Pour => Pick(r => (r & Role.Cook) != 0),
+                Clip.Rest => Pick(r => (r & (Role.Elder | Role.Shopper)) != 0),
+                Clip.Fry or Clip.Steam or Clip.Pour => Pick(r => (r & Role.Cook) != 0),
                 _ => Pick(r => (r & Role.Keeper) != 0)
             };
             var soul = Add(look, spot.At, spot.Yaw);
-            (soul.Keeper, soul.There, soul.Own, soul.Goal, soul.Spot) = (true, true, act, i, spot);
-            Play(soul, act, true);
-            soul.Frame = _random.NextSingle() * look.Rows[act].Count;
+            (soul.Keeper, soul.There, soul.Own, soul.Goal, soul.Spot, soul.Bagged) = (true, true, spot.Does, i, spot, false);
+            // Some have just sold out of the top of the heap.
+            if (spot.Does is Clip.Tend or Clip.TendLow && _random.Next(2) == 0) spot.Kit!.Wares[0].Gone = spot.Kit.Wares[1].Gone = true;
+            Play(soul, spot.Does is Clip.Fry or Clip.Polish or Clip.Thread ? spot.Does : Pause(spot.Does), true);
+            soul.Frame = _random.NextSingle() * (look.Rows[soul.Clip].Count - 1);
             _taken[i] = true;
         }
         var open = Enumerable.Range(0, _spots.Count).Where(i => !_spots[i].Keeper).OrderBy(_ => _random.Next()).ToList();
@@ -195,7 +199,7 @@ internal sealed partial class Crowd
             for (int i = 0; i < count; i++)
             {
                 var look = Pick(fits);
-                if (placed && open.Count > 60)
+                if (placed && open.Count > 30)
                 {
                     int s = open.FindLastIndex(k => !_souls.Any(o => o.Look == look && o.At.DistanceSquaredTo(_spots[k].At) < 100));
                     if (s < 0) s = open.Count - 1;
@@ -203,37 +207,39 @@ internal sealed partial class Crowd
                     s = open[at];
                     open.RemoveAt(at);
                     var soul = Add(look, _spots[s].At, _spots[s].Yaw);
-                    (soul.Goal, soul.There, soul.Stay) = (s, true, 4 + _random.NextSingle() * 22);
+                    (soul.Goal, soul.There, soul.Stay) = (s, true, _random.NextSingle() * 9);
+                    if (_spots[s].Does is Clip.Pray or Clip.Offer) soul.Bagged = false;
                     _taken[s] = true;
-                    Play(soul, Of(_spots[s].Act), true);
-                    soul.Frame = _random.NextSingle() * look.Rows[soul.Clip].Count;
+                    Play(soul, Clip.Stand, true);
+                    soul.Frame = _random.NextSingle() * (look.Rows[soul.Clip].Count - 1);
                 }
                 else Add(look, Vector3.Zero, _random.NextSingle() * Tau);
             }
         }
-        Send(104, r => (r & Role.Shopper) != 0, true);
-        Send(18, r => (r & Role.Porter) != 0, false);
-        Send(14, r => (r & Role.Pupil) != 0, false);
-        Send(6, r => (r & Role.Visitor) != 0, false);
-        Send(116, r => (r & (Role.Shopper | Role.Devotee | Role.Elder)) != 0, false);
+        Send(46, r => (r & Role.Shopper) != 0, true);
+        Send(7, r => (r & Role.Porter) != 0, false);
+        Send(6, r => (r & Role.Pupil) != 0, false);
+        Send(3, r => (r & Role.Visitor) != 0, false);
+        Send(32, r => (r & (Role.Shopper | Role.Devotee | Role.Elder)) != 0, false);
     }
 
-    private static bool Counts(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Push;
+    // What a seller does between rounds of their work. Hands start and end each round where these leave them.
+    private static Clip Pause(Clip own) => own switch
+    {
+        Clip.TendLow or Clip.Watch => Clip.Watch, Clip.Rest => Clip.Rest, _ => Clip.Wait
+    };
 
     private void Play(Soul s, Clip clip, bool cut = false)
     {
         if (s.Clip == clip && !cut) return;
         s.From = s.Look.Rows[s.Clip].From + (int)s.Frame % s.Look.Rows[s.Clip].Count;
-        bool gait = Counts(s.Clip) && Counts(clip);
+        bool gait = Acting.Gait(s.Clip) && Acting.Gait(clip);
         s.Clip = clip;
         if (!gait) s.Frame = 0;
         s.Blend = cut || gait ? 1 : 0;
         uint Bit(Prop p) => p == Prop.Always ? 0 : 1u << ((int)p - 1);
-        s.Props = Bit(clip switch
-        {
-            Clip.Sip or Clip.Rest => Prop.Tea, Clip.Weigh => Prop.Scales, Clip.Pour => Prop.Kettle, Clip.Fry => Prop.Ladle, Clip.Show => Prop.Cloth,
-            Clip.Thread => Prop.Beads, Clip.Photo => Prop.Phone, Clip.Offer => Prop.Offering, Clip.WalkBag => Prop.Bag, _ => Prop.Always
-        }) | (s.Laden ? Bit(s.Look.Load) : 0);
+        s.Props = Bit(clip == Clip.Rest ? Prop.Tea : Prop.Always) | (s.Laden ? Bit(s.Look.Load) : 0);
+        Cues(s, -1, 0);
     }
 
     /// <summary>Move everyone on by a frame and hand the visible ones to the renderer.</summary>
@@ -270,6 +276,7 @@ internal sealed partial class Crowd
         _tole.Walkers.Add(player);
         foreach (var s in _souls) if (!s.Away && !s.There && s.At.DistanceSquaredTo(Ason with { Y = s.At.Y }) < 64) _tole.Walkers.Add(s.At);
         Draw(eye);
+        Things(eye, dt);
         Bodies(player, driving);
         Listen(dt);
         _playerLast = player;
@@ -287,6 +294,7 @@ internal sealed partial class Crowd
         foreach (var source in Sources()) source.Stop();
         foreach (var level in _shown) foreach (var mesh in level) mesh.VisibleInstanceCount = 0;
         _shade.VisibleInstanceCount = 0;
+        foreach (var batch in _batches.Values) batch.Mesh.VisibleInstanceCount = 0;
         foreach (var body in _bodies) body.CollisionLayer = 0;
         foreach (var ride in _rides) ride.Body.Visible = false;
     }
@@ -303,7 +311,7 @@ internal sealed partial class Crowd
                 float t = _random.NextSingle();
                 var p = Ason + gate * t + P(_random.NextSingle() * 9 - 4.5f, _random.NextSingle() * 9 - 4.5f);
                 if (!_ways!.Free(p, .3f)) continue;
-                s.At = s.Aim = p;
+                s.At = s.Aim = p with { Y = Ground(p) };
                 break;
             }
         }
@@ -346,19 +354,31 @@ internal sealed partial class Crowd
         }
     }
 
-    private bool Suits(Soul s, Spot spot) => spot.Act switch
+    // The paving itself, where there is some under the point.
+    private float Ground(Vector3 p) => _ways!.Name(p) >= 0 ? _grade.Height(p) : _ways.Floor(p, p.Y);
+
+    private static bool Suits(Soul s, Spot spot) => spot.Does switch
     {
-        Act.Pray or Act.Offer => (s.Look.Role & (Role.Devotee | Role.Elder)) != 0,
-        Act.Try => s.Look.Rig.Woman,
-        Act.Pick => (s.Look.Role & (Role.Elder | Role.Visitor)) == 0,
-        Act.Sip => (s.Look.Role & Role.Pupil) == 0,
+        Clip.Pray or Clip.Offer => !s.Bagged && (s.Look.Role & (Role.Devotee | Role.Elder | Role.Visitor)) != 0,
+        Clip.ChooseLow => (s.Look.Role & (Role.Elder | Role.Visitor)) == 0,
         _ => true
+    } && (spot.Does is Clip.Offer || spot.Kit is null || spot.Kit.Wares.All(w => !w.Gone && !w.Held));
+
+    // What this person does there: nobody without a bag takes anything away.
+    private static Clip Errand(Soul s, Spot spot) => spot.Does switch
+    {
+        Clip.Choose when !s.Bagged => Clip.Look,
+        Clip.ChooseLow when !s.Bagged => Clip.LookLow,
+        Clip.Pray or Clip.Offer when (s.Look.Role & Role.Visitor) != 0 => Clip.Photo,
+        Clip.Offer when spot.Kit!.Wares.Any(w => !w.Gone) => Clip.Pray,
+        Clip.Choose or Clip.ChooseLow or Clip.Sip when spot.Kit!.Wares.Any(w => w.Gone || w.Held) => Clip.Stand,
+        _ => spot.Does
     };
 
     private void Choose(Soul s)
     {
         if (s.Goal >= 0 && s.Goal < _gates && !s.Keeper) _taken[s.Goal] = false;
-        bool through = (s.Look.Role & Role.Pupil) != 0 || s.Laden && s.Stops > 0 || s.Stops > 3 + _random.Next(3);
+        bool through = (s.Look.Role & Role.Pupil) != 0 || s.Laden || s.Stops > 3 + _random.Next(3);
         through |= _afoot > _walkers * _busy + 4;
         s.Goal = -1;
         if (!through)
@@ -369,7 +389,7 @@ internal sealed partial class Crowd
                 int k = _random.Next(_spots.Count);
                 if (_taken[k] || !Suits(s, _spots[k])) continue;
                 float d = _spots[k].At.DistanceTo(s.At);
-                float want = Abs(d - 16) + _random.NextSingle() * 10 + (_spots[k].Act is Act.Pray or Act.Offer && (s.Look.Role & Role.Devotee) != 0 ? -12 : 0);
+                float want = Abs(d - 16) + _random.NextSingle() * 10 + (_spots[k].Does is Clip.Pray or Clip.Offer && (s.Look.Role & Role.Devotee) != 0 ? -12 : 0);
                 // Not beside somebody in the same cut of clothes.
                 foreach (var o in _souls) if (o.Look == s.Look && o != s && !o.Away && o.At.DistanceSquaredTo(_spots[k].At) < 81) want += 9;
                 if (d > 2 && want < best) (best, s.Goal) = (want, k);
@@ -399,37 +419,50 @@ internal sealed partial class Crowd
             var gate = Ason + Ways.Gates[_random.Next(6)];
             if (gate.DistanceSquaredTo(_player) < 24 * 24 || !_ways!.Free(gate, .3f)) { s.Gone = 1; return; }
             _afoot++;
-            (s.Away, s.At, s.Aim, s.Stops, s.Bagged, s.Goal) = (false, gate, gate, 0, false, -1);
+            (s.Away, s.At, s.Aim, s.Stops, s.Goal) = (false, gate with { Y = Ground(gate) }, gate, 0, -1);
             s.Laden = s.Look.Load != Prop.Always;
         }
         if (s.There)
         {
             var spot = _spots[s.Goal];
+            bool idle = s.Clip is Clip.Stand or Clip.Shuffle;
             s.Speed = 0;
-            if (Threatened(s))
+            if (idle && Threatened(s))
             {
                 // Let it by, then back to the same errand.
-                (s.There, s.Way, s.Head, s.Aim) = (false, Vector3.Zero, Vector3.Zero, spot.At);
+                (s.There, s.Set, s.Way, s.Head, s.Aim) = (false, false, Vector3.Zero, Vector3.Zero, spot.At);
                 return;
             }
-            Face(s, spot.Yaw, dt);
-            s.At = s.At.MoveToward(spot.At, dt * .35f);
-            if (Abs(Mathf.AngleDifference(s.Yaw, spot.Yaw)) < .3f) Play(s, s.Laden ? Clip.WalkLoad : (s.Look.Role & Role.Visitor) != 0 && s.Stops % 2 == 0 ? Clip.Photo : Of(spot.Act));
-            if ((s.Stay -= dt) > 0 || s.Frame < s.Look.Rows[s.Clip].Count - 3 && !Counts(s.Clip)) return;
-            s.There = false;
+            if (!s.Set)
+            {
+                // Square up to it with small steps, and only then begin.
+                Face(s, spot.Yaw, dt);
+                s.At = s.At.MoveToward(spot.At, dt * .3f);
+                float off = Abs(Mathf.AngleDifference(s.Yaw, spot.Yaw));
+                bool still = off < .02f && Abs(s.Swing) < .05f && s.At.DistanceSquaredTo(spot.At) < 1e-6f;
+                Play(s, off > .12f || s.At.DistanceSquaredTo(spot.At) > .0009f ? Clip.Shuffle : Clip.Stand);
+                if (!still || (s.Stay -= dt) > 0) return;
+                (s.At, s.Yaw, s.Swing, s.Set) = (spot.At, spot.Yaw, 0, true);
+                s.Stay = spot.Does is Clip.Pray or Clip.Sip or Clip.Feel ? 9 + _random.NextSingle() * 14 : 0;
+                Play(s, Errand(s, spot));
+                return;
+            }
+            // Leaving waits for the hands to be empty and back at the sides.
+            s.Stay -= dt;
+            if (s.Clip != Clip.Stand || s.Stay > 0) return;
+            (s.There, s.Set) = (false, false);
             s.Stops++;
-            s.Bagged |= spot.Act is Act.Bargain or Act.Browse or Act.Pick && s.Look.Load == Prop.Always && _random.NextSingle() < .7f;
             Choose(s);
             return;
         }
         if (s.Goal < 0) Choose(s);
         var goal = s.Goal < _gates ? _spots[s.Goal].At : Ason + Ways.Gates[s.Goal - _gates];
         float left = (goal - s.At).Slide(Vector3.Up).Length();
-        if (s.Goal < _gates && left < .32f && !Threatened(s))
+        s.Close = s.Goal < _gates && left < .4f ? s.Close + dt : 0;
+        if (s.Goal < _gates && (left < .07f || s.Close > 1.6f) && !Threatened(s))
         {
-            (s.There, s.Stay) = (true, 9 + _random.NextSingle() * 20);
-            if (_spots[s.Goal].Act is Act.Pray or Act.Offer) Worship(s);
-            if (s.Laden) { s.Laden = false; s.Stay = 7; s.Props = 0; }
+            (s.There, s.Set, s.Close, s.Stay) = (true, false, 0, .3f + _random.NextSingle() * 1.4f);
+            if (_spots[s.Goal].Does is Clip.Pray or Clip.Offer) Worship(s);
             return;
         }
         if (s.Goal >= _gates && left < 2.6f)
@@ -506,7 +539,8 @@ internal sealed partial class Crowd
         float moved = (next - s.At).Length();
         s.Stuck = moved < s.Pace * dt * .25f ? s.Stuck + dt : Max(0, s.Stuck - dt * 2);
         if (s.Stuck > 5) { s.Tick = 7; Choose(s); }
-        s.At = next;
+        // Down a kerb or up a step without a jolt.
+        s.At = next with { Y = Mathf.Lerp(s.At.Y, Ground(next), 1 - Exp(-13 * dt)) };
         s.Speed = Mathf.Lerp(s.Speed, moved / Max(dt, .001f), 1 - Exp(-4.5f * dt));
         if (s.Way.LengthSquared() > .02f) Face(s, Atan2(s.Way.X, s.Way.Z), dt);
         var gait = s.Laden ? Clip.WalkLoad : s.Bagged ? Clip.WalkBag : Clip.Walk;
@@ -568,23 +602,40 @@ internal sealed partial class Crowd
     {
         var (_, count) = s.Look.Rows[s.Clip];
         s.Blend = Min(1, s.Blend + dt * 2.6f);
-        if (Counts(s.Clip))
+        if (Acting.Gait(s.Clip))
         {
             float travel = s.Speed * dt / (s.Look.Rig.Stride * s.Size);
             s.Frame = (s.Frame + travel * count) % count;
             return;
         }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
-        s.Frame += dt * Acting.Rate * (.92f + .16f * (s.Seed % 1));
-        if (s.Frame < count) return;
-        s.Frame %= count;
-        if (!s.Keeper || s.Own == Clip.Rest) return;
-        // Between rounds of their work sellers call out, talk prices and look about.
-        bool sits = Acting.Seated(s.Own);
-        s.Stops++;
-        var next = _random.NextSingle() < .62f ? s.Own : sits ? _random.Next(2) == 0 ? Clip.Sell : Clip.Weigh : _random.Next(4) switch { 0 => Clip.Call, 1 => Clip.Point, 2 => Clip.Bargain, _ => Clip.Stand };
-        if (s.Own is Clip.Thread && sits) next = Clip.Thread;
-        Play(s, next);
+        int before = (int)s.Frame;
+        // Steps on the spot keep time with the turn.
+        s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : .93f + .14f * (s.Seed % 1));
+        if (s.Frame < count)
+        {
+            Cues(s, before, (int)s.Frame);
+            return;
+        }
+        Cues(s, before, count);
+        s.Frame -= count;
+        var next = s.Clip;
+        if (s.Keeper) next = After(s);
+        else if (s.There && s.Set && s.Clip != Clip.Stand && (s.Stay <= 0 || s.Clip is Clip.Choose or Clip.ChooseLow or Clip.Look or Clip.LookLow or Clip.Offer or Clip.Photo))
+            (next, s.Stay) = (Clip.Stand, 1 + _random.NextSingle() * 2.5f);
+        if (next != s.Clip) Play(s, next);
+        else Cues(s, -1, (int)s.Frame);
+    }
+
+    // The next round of a seller's work. What was weighed out of the heap is made up from the basket.
+    private Clip After(Soul s)
+    {
+        if (s.Own is Clip.Fry or Clip.Polish or Clip.Thread or Clip.Rest or Clip.Wait or Clip.Watch) return s.Own;
+        bool rested = s.Clip == Pause(s.Own) || s.Clip == Clip.Call;
+        if (!rested && _random.NextSingle() < .4f) return Pause(s.Own);
+        if (s.Own is not (Clip.Tend or Clip.TendLow)) return s.Own;
+        var first = s.Spot!.Value.Kit!.Wares[0];
+        return first.Gone ? s.Own : s.Own == Clip.TendLow ? Clip.WeighLow : Wares.Flat(first.Good) ? Clip.Pack : Clip.Weigh;
     }
 
     private void Draw(Camera3D eye)
@@ -596,9 +647,7 @@ internal sealed partial class Crowd
         foreach (var s in _souls)
         {
             if (s.Away) continue;
-            float floor = s.Keeper ? s.At.Y : _ways?.Floor(s.At, s.At.Y) ?? s.At.Y;
-            if (s.There && !s.Keeper) floor = s.At.Y;
-            var at = s.At with { Y = floor };
+            var at = s.At;
             var seen = view * (at + Vector3.Up * .9f);
             float d = seen.Length();
             if (d > 11 && (seen.Z > 1 || Abs(seen.X) > -seen.Z * tan * 1.25f + 2)) continue;
@@ -613,14 +662,11 @@ internal sealed partial class Crowd
             (row[o + 4], row[o + 5], row[o + 6], row[o + 7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y);
             (row[o + 8], row[o + 9], row[o + 10], row[o + 11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z);
             (row[o + 12], row[o + 13], row[o + 14], row[o + 15]) = (s.Dye.R, s.Dye.G, s.Dye.B, s.Props);
-            var (from, count) = s.Look.Rows[s.Clip];
-            int f = Math.Min((int)s.Frame, count - 1);
-            if (s.Blend < 1) (row[o + 16], row[o + 17], row[o + 18]) = (s.From, from + f, Mathf.SmoothStep(0, 1, s.Blend));
-            else (row[o + 16], row[o + 17], row[o + 18]) = (from + f, from + f + 1, s.Frame - f);
+            (row[o + 16], row[o + 17], row[o + 18]) = Rows(s);
             row[o + 19] = s.Seed;
-            if (level == 0) Array.Copy(row, o, _rows[look][Cast], _filled[look][Cast]++ * Stride, Stride);
+            if (level < 2) Array.Copy(row, o, _rows[look][Cast], _filled[look][Cast]++ * Stride, Stride);
             if (d > 45 || s.Ride is not null) continue;
-            Pool(ref pools, at, s.Yaw, .62f * s.Size, s.Clip is Clip.Pick or Clip.Sell or Clip.Weigh ? .9f : .7f);
+            Pool(ref pools, at, s.Yaw, .62f * s.Size, s.Clip is Clip.ChooseLow or Clip.LookLow or Clip.WeighLow or Clip.TendLow or Clip.Watch ? .9f : .7f);
         }
         foreach (var r in _rides) if (!r.Hidden) Pool(ref pools, r.At - Ason, Atan2(r.Way.X, r.Way.Z), r.Wide * 2.2f, r.Long * 2.3f);
         for (int i = 0; i < _looks.Length; i++)
@@ -652,7 +698,7 @@ internal sealed partial class Crowd
             {
                 if (n == _bodies.Length) break;
                 if (s.Away || s.Keeper || s.Ride is not null || s.At.DistanceSquaredTo(player with { Y = s.At.Y }) > 2.6f * 2.6f) continue;
-                _bodies[n].Position = s.At with { Y = _ways!.Floor(s.At, s.At.Y) };
+                _bodies[n].Position = s.At;
                 _bodies[n++].CollisionLayer = 16;
             }
         for (; n < _bodies.Length; n++) _bodies[n].CollisionLayer = 0;
@@ -672,6 +718,7 @@ internal sealed partial class Crowd
             if (s is null) continue;
             s.Away = false;
             s.Keeper = true;
+            s.Goal = -1;
             s.At = at + new Vector3((i % 6 - 2.5f) * 1.05f, 0, i / 6 * 1.7f).Rotated(Vector3.Up, yaw);
             s.At.Y = _grade.Height(s.At);
             s.Yaw = yaw;
