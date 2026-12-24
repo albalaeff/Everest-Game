@@ -42,6 +42,9 @@ internal sealed class Kerbside
         return new(p.X, 0, p.Y);
     }
 
+    /// <summary>For pictures: everything that stands there, "Parked", "Barrow" and "Roadworks" with a number.</summary>
+    internal IEnumerable<Node3D> Bodies => _root.GetChildren().OfType<Node3D>();
+
     private StaticBody3D Body(string name, Transform3D at)
     {
         var body = new StaticBody3D { Name = name, CollisionLayer = 8, CollisionMask = 0, Transform = at };

@@ -143,9 +143,12 @@ internal sealed partial class Vehicle
         if (Way.Back != null && Way.Use != RoadUse.Lane && Way.End - S > 24)
         {
             Sight? slow = null;
+            // What stands in its own half, whether or not it has begun to go round it.
+            float own = Math.Max(Line, low);
+            bool begun = Left < low - .3f;
             foreach (var k in Sights)
-                if (k.Mid > 0 && k.From < 26 && k.Right < Line + m.Half && k.Left > Line - m.Half
-                    && (k.Still || m.Bike && k.Vehicle is { } o && o.Way == Way && k.Ahead > .5f && k.Ahead < wish * .6f)) slow = k;
+                if ((k.Mid > 0 || begun && k.To > -m.Wheelbase - m.Tail - 1) && k.From < 26 && k.Right < own + m.Half && k.Left > own - m.Half
+                    && (k.Still || begun && k.Vehicle?.Way == Way && k.Ahead < wish * .6f || m.Bike && k.Vehicle is { } o && o.Way == Way && k.Ahead > .5f && k.Ahead < wish * .6f)) slow = k;
             if (slow is { } first && first.To < Way.End - S - 14 && Oncoming(first.To + m.Length + 5, wish)) over = -m.Half - .5f;
         }
         else if (Way.Use == RoadUse.Lane) over = -.4f;
@@ -210,7 +213,7 @@ internal sealed partial class Vehicle
         _settled -= dt;
         // Stay with a choice for a moment, unless it has gone wrong.
         if (MathF.Abs(best - Line) < .02f || _settled > 0 && most > -20 && Speed > 1) return;
-        if (MathF.Abs(best - Line) > .8f && Speed > 4.5f) Sound(city, HornReason.Passing, .22f);
+        if (MathF.Abs(best - Line) > .8f && Speed > 4.5f) Sound(city, HornReason.Passing, .4f);
         Line = best;
         _settled = m.Bike ? .35f : .9f;
     }
@@ -316,7 +319,7 @@ internal sealed partial class Vehicle
                 // Nobody sets off for half a step.
                 if (Speed < .05f && k.Ahead < .4f && gap < keep + .4f + .7f * Driver.Patience) a = Math.Min(a, 0);
                 Mind(a, cause, k.Vehicle);
-                if (k.Soft && gap < Speed * 2.4f + 2 && Speed > 2.5f) Sound(city, HornReason.Warning, .3f);
+                if (k.Soft && gap < Speed * 2.4f + 2 && Speed > 2.5f) Sound(city, HornReason.Warning, .6f);
             }
             else if (clear < .55f && gap < Speed * 2 + 3)
             {
@@ -363,7 +366,7 @@ internal sealed partial class Vehicle
         if (Speed < .25f && Cause != Cause.None) Waited += dt;
         else if (Speed > 1.2f) Waited = 0;
         if (Cause is Cause.Queue or Cause.Exit or Cause.Zones && Waited > 5 + 9 * Driver.Patience && Waited - dt <= 5 + 9 * Driver.Patience)
-            Sound(city, HornReason.Impatience, .45f);
+            Sound(city, HornReason.Impatience, .5f);
     }
 
     // Whether the bodywork would touch something close by on the way it is steering, how far on, and what.
@@ -415,6 +418,8 @@ internal sealed partial class Vehicle
             {
                 float look = Way.Use == RoadUse.Main && !turn.Right ? 6.5f : 4;
                 wish = Math.Min(wish, MathF.Sqrt(look * look + 3 * Math.Max(0, line)));
+                // A bus lets a side street know that it is coming.
+                if (Machine.Rank == Rank.Heavy && line is > 8 and < 26 && Speed > 4) Sound(city, HornReason.Presence, .5f);
             }
             if (line > Speed * 2.6f + 3.5f || Yield > 0) return wish;
             // First in its file? Then it's between this driver and the rest of the junction.
@@ -437,6 +442,8 @@ internal sealed partial class Vehicle
     /// <summary>What it asks for at the junction, kept while it stands still.</summary>
     internal Pass? Request;
     internal float Requested, Claim;
+    /// <summary>The street it last looked round the junction from.</summary>
+    internal Way? Looked;
     /// <summary>Which of the turn's lines it tries, and whether to try another.</summary>
     internal int Variant;
     internal bool Other, Held;

@@ -38,6 +38,8 @@ internal sealed class TrafficPolice
         internal Vector3 Arm = Vector3.Down, Fore = Vector3.Down, Palm = Vector3.Back;
     }
 
+    internal Node3D Figure => _figure;
+
     internal TrafficPolice(Node3D root, Crossroad node, PackedScene scene, CityFleet fleet, RoadGrade grade)
     {
         (_node, _officer) = (node, node.Officer!);

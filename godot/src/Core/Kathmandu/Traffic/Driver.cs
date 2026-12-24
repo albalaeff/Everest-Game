@@ -34,7 +34,8 @@ internal sealed class Driver
     {
         const float ease = 2.4f;
         float free = wish <= .01f ? 0 : speed / wish;
-        float ahead = pull * (1 - free * free * (free > 1 ? free : free * free));
+        // Slowing down for a bend or a tight gap is done in comfort.
+        float ahead = Math.Max(-3.2f, pull * (1 - free * free * (free > 1 ? free : free * free)));
         if (gap > 200) return ahead;
         float closing = speed - lead;
         float want = (keep ?? Gap) + Math.Max(0, speed * Headway + speed * closing / (2 * MathF.Sqrt(pull * ease)));

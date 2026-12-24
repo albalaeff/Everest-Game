@@ -115,6 +115,7 @@ internal sealed partial class StreetLife
             _rank.Add((taxi, fleet.Fit(taxi, kind, j, parked: true)));
         }
         _traffic = Traffic();
+        _herd = new Herd(root, _traffic, _grade);
         foreach (var v in _traffic.Vehicles) Join(v);
         Post(_cast[0]);
         fleet.PrepareProxies();

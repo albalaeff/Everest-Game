@@ -12,6 +12,6 @@ internal enum PasserKind { Person, Dog, Cow, Player, Car }
 internal readonly record struct Passer(PasserKind Kind, Footprint Box, Vector2 Going);
 
 /// <summary>Why a horn sounds.</summary>
-internal enum HornReason { Passing, Bend, Warning, Impatience }
+internal enum HornReason { Passing, Bend, Warning, Impatience, Presence }
 
 internal readonly record struct Honk(Vehicle From, HornReason Reason);

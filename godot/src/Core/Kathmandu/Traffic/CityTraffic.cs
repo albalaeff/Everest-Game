@@ -237,6 +237,12 @@ internal sealed partial class CityTraffic
             + v.Waited * (.25f + .35f * v.Driver.Nerve) + .5f * v.Driver.Nerve - Math.Max(0, line) / Math.Max(2, v.Speed) * .5f;
         node.Asking.Add(v);
         if (node.Taken(pass, v, out v.Holder)) return Cause.Zones;
+        // A look round first: somebody else may have come up at the same moment.
+        if (v.Looked != way)
+        {
+            v.Looked = way;
+            return Cause.Turn;
+        }
         // Whoever has the better claim to the same squares goes first: the bigger, the bolder, the one who has waited longer.
         foreach (var other in node.Asking)
             if (other != v && !other.Held && other.Request is { } theirs && Clock - other.Requested < .8f && other.Claim > v.Claim && other.Way != way && theirs.Zones.Meets(pass.Zones))
@@ -369,7 +375,7 @@ internal sealed partial class CityTraffic
         // Buses stop in the evening, lorries keep out of the rush.
         if (m.Service) return hour is > 5.3f and < 21.2f && !_day.Bandh;
         if (m.Name == "Freight") return !_day.Rush && !_day.Bandh;
-        return m.Name != "Rickshaw" || hour is > 6 and < 21;
+        return m.Name != "Trishaw" || hour is > 6 and < 21;
     }
 
     private void Populate()

@@ -39,6 +39,7 @@ public partial class City : Node3D
     private Traveller _traveller = null!;
     private Valley _valley = null!;
     private StreetLife _life = null!;
+    private TrafficOverlay? _overlay;
     private Asan.Crowd _crowd = null!;
     private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
@@ -315,6 +316,7 @@ public partial class City : Node3D
         if (Loading && key == Key.Backspace) CancelLoading();
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
+        if (key == Key.F9) (_overlay ??= new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
         if (key == Key.E) Interact();
         if (key == Key.C && Driving && !AtDoor)
         {
@@ -439,6 +441,7 @@ public partial class City : Node3D
         {
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _occupants.Step(dt, eye);
+            _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);

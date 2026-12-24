@@ -40,6 +40,7 @@ internal sealed partial class StreetLife
     private readonly List<Motor> _motors = [];
     private readonly CityTraffic _traffic;
     private readonly List<TrafficPolice> _police = [];
+    private readonly Herd _herd;
     private float _owed;
     private Flat _viewerWas, _carWas;
 
@@ -49,13 +50,27 @@ internal sealed partial class StreetLife
     internal CityTraffic City => _traffic;
     internal IEnumerable<(Vehicle Self, AnimatableBody3D Body)> Rolling => _motors.Select(m => (m.Self, m.Body));
     internal int Afoot => _near.Count;
+    /// <summary>Milliseconds one step of the traffic takes, lately.</summary>
+    internal float Cost { get; private set; }
     /// <summary>Everything in the streets that can have people in it, the airport's waiting row last.</summary>
     internal IEnumerable<FleetCar> Vehicles => _motors.Select(m => m.Visual).Concat(_rank.Select(r => r.Visual));
     /// <summary>Whether drivers have their lamps on.</summary>
     internal static bool Dipped(CityDay day) => day.Daylight < .45f || day.Rain > .32f;
-    /// <summary>For pictures: the nth nearest of a kind on the move.</summary>
-    internal Node3D? Passing(string kind, int nth, Vector3 near) => _motors.Where(m => m.Kind.Name == kind && m.Self.Speed > 3)
-        .OrderBy(m => m.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body;
+    /// <summary>For pictures: the nth nearest of a kind on the move, or held up with a "!" after it. Also "Cow", "Dog",
+    /// "Police", "Barrow" and "Roadworks", and "Crossing" for somebody on their way over.</summary>
+    internal Node3D? Passing(string kind, int nth, Vector3 near)
+    {
+        bool still = kind.EndsWith('!');
+        var found = kind switch
+        {
+            "Police" => _police.Select(p => p.Figure),
+            "Barrow" or "Roadworks" => _kerbs.Bodies.Where(b => b.Name.ToString().StartsWith(kind, StringComparison.Ordinal)),
+            "Crossing" => _people.Where(p => p.Over is { Crossing: true } && p.Speed > .5f).Select(p => (Node3D)p.Body),
+            _ when kind.StartsWith("Cow", StringComparison.Ordinal) || kind.StartsWith("Dog", StringComparison.Ordinal) => _herd.Seen(kind),
+            _ => _motors.Where(m => m.Kind.Name == kind.TrimEnd('!') && m.Out && (still ? m.Self.Speed < .1f && m.Self.Dwell <= 0 && m.Self.Cause != Cause.None : m.Self.Speed > 3)).Select(m => (Node3D)m.Body)
+        };
+        return found.OrderBy(b => b.GlobalPosition.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault();
+    }
 
     private static Vector3 Lift(Flat p) => new(p.X, 0, p.Y);
 
@@ -151,7 +166,9 @@ internal sealed partial class StreetLife
         {
             _owed -= CityTraffic.Tick;
             Bystanders(CityTraffic.Tick, viewer, car);
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
             _traffic.Step(Streets.Plan(viewer));
+            Cost += .05f * ((float)System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds - Cost);
             foreach (var honk in _traffic.Honks) _horns.Sound(honk, Lift(honk.From.Front) + Vector3.Up * (_grade.Height(Lift(honk.From.Front)) + 1), viewer);
             foreach (var m in _motors)
             {
@@ -164,6 +181,7 @@ internal sealed partial class StreetLife
             }
         }
         foreach (var police in _police) police.Update(dt, _time, viewer);
+        _herd.Step(dt, viewer);
         _trafficAudio.Begin();
         foreach (var m in _motors)
         {

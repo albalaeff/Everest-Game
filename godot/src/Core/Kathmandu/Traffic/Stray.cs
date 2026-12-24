@@ -13,7 +13,7 @@ internal sealed class Stray
     /// <summary>The piece of street it keeps to, by one of its ways.</summary>
     internal readonly Way Home;
     private readonly Random _chance;
-    private float _s, _left, _toS, _toLeft, _yaw, _rest;
+    private float _s, _left, _toS, _toLeft, _yaw, _rest, _rise;
 
     internal Gait Gait { get; private set; }
     /// <summary>m/s it moves at just now.</summary>
@@ -52,6 +52,8 @@ internal sealed class Stray
 
     private void Wander()
     {
+        // It gets to its feet first.
+        if (Gait == Gait.Lie) _rise = Cow ? 3.2f : 1.1f;
         Gait = Gait.Walk;
         float far = Cow ? 10 + 25 * _chance.NextSingle() : 12 + 45 * _chance.NextSingle(), way = _chance.NextSingle() < .5f ? -1 : 1;
         float low = Home.Start + 16, high = Home.End - 26;
@@ -76,6 +78,7 @@ internal sealed class Stray
             if ((_rest -= dt) <= 0) Wander();
             return;
         }
+        if ((_rise -= dt) > 0) return;
         float ds = _toS - _s, dl = _toLeft - _left;
         if (ds * ds + dl * dl < .09f)
         {
