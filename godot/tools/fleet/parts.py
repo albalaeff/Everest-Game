@@ -1,7 +1,7 @@
 """What cars share: wheels, seats, dashboards, mirrors, handles, wipers and plates."""
 
 import numpy as np
-from kit import Build, block, ellipsoid
+from kit import FLIP, Build, block, ellipsoid, noise
 from solid import join, less, meet, ramp, ray
 
 
@@ -254,7 +254,6 @@ def mirror(b, x, y, z, w=0.16, h=0.10, d=0.075, foot=(0.0, 0.0, 0.0), colour="1a
         return block(np.stack([q[..., 0] / s, q[..., 1] / s, q[..., 2]], -1), (0, 0, 0), (w / 2, h / 2, d / 2), min(h, d) * 0.42)
 
     b.shape(shell, (-w / 2, -h / 2, -d / 2), (w / 2, h / 2, d / 2), 0.007, colour, stuff, error=0.0012)
-    b.box(w * 0.86, h * 0.80, 0.004, "9aa4aa", "chrome", r=0.0018) if False else None
     b.at(c[0], c[1] - h * 0.40, c[2] + d / 2 + 0.0015)
     b.box(w * 0.86, h * 0.80, 0.004, "b9c2c8", "chrome", r=0.0015)
     b.at()
@@ -362,17 +361,54 @@ def lying(b, x0, x1, z0, z1, y, colour, stuff):
 # Where things lie in the prints: left, top, right, bottom. paint-vehicles.mjs keeps the same list.
 PRINTS = dict(
     taxi=(0.36, 0.0, 0.50, 0.0625),
+    tempo=(0.51, 0.0, 0.68, 0.0625),
+    route=(0.69, 0.0, 1.0, 0.038),
+    route2=(0.69, 0.040, 1.0, 0.078),
+    route3=(0.69, 0.080, 1.0, 0.118),
+    busfront=(0.36, 0.125, 0.68, 0.177),
+    busname=(0.36, 0.180, 0.68, 0.220),
+    busside=(0.36, 0.223, 0.68, 0.269),
+    busroute=(0.36, 0.272, 1.0, 0.316),
+    truckhead=(0.36, 0.32, 0.80, 0.40),
+    trucktail=(0.36, 0.41, 0.70, 0.55),
+    truckdoor=(0.71, 0.41, 0.84, 0.55),
+    truckbay=(0.36, 0.56, 1.0, 0.70),
+    truckname=(0.36, 0.71, 0.80, 0.745),
+    horn=(0.36, 0.75, 0.80, 0.785),
+    door=(0.82, 0.71, 1.0, 0.80),
 )
 
 
-def label(b, at, w, h, name, turn=0, colour="ffffff", value=0.0, tilt=0.0, mirror=False):
+def label(b, at, w, h, name, turn=0, colour="ffffff", value=0.0, tilt=0.0, fine=0.25):
     """A flat print, its middle at ``at``, facing back unless turned (degrees about y)."""
     b.at(*at, ry=turn, rx=tilt)
     u0, v0, u1, v1 = PRINTS[name] if isinstance(name, str) else name
-    q = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * [w / 2, h / 2]
-    uv = np.array([[u0, v1], [u1, v1], [u1, v0], [u0, v0]])
-    b.add(np.c_[q, np.zeros(4)], np.tile([0, 0, 1.0], (4, 1)), uv, [[0, 1, 2], [0, 2, 3]], colour, "print", value=value)
+    s, t = np.linspace(0, 1, 2 + int(w / fine)), np.linspace(0, 1, 2 + int(h / fine))
+    s, t = np.meshgrid(s, t)
+    p = np.stack([(s - 0.5) * w, (0.5 - t) * h, np.zeros_like(s)], 2)
+    uv = np.stack([u0 + (u1 - u0) * s, v0 + (v1 - v0) * t], 2)
+    b.grid(p, colour, "print", uv=uv, flip=True, value=value, clear=0.02)
     b.at()
+
+
+def decal(b, solid, at, w, h, name, turn=0, value=-1.0, tilt=0.0, fine=0.09, away=0.0025, colour="ffffff"):
+    """A print that follows the panel it is stuck to."""
+    u0, v0, u1, v1 = PRINTS[name] if isinstance(name, str) else name
+    s, t = np.meshgrid(np.linspace(0, 1, 2 + int(w / fine)), np.linspace(0, 1, 2 + int(h / fine)))
+    a, e = np.radians(turn), np.radians(tilt)
+    out = np.array([np.sin(a) * np.cos(e), -np.sin(e), np.cos(a) * np.cos(e)])
+    right = np.array([np.cos(a), 0, -np.sin(a)])
+    up = np.cross(out, right)
+    p = np.asarray(at, float) + ((s - 0.5) * w)[..., None] * right + ((0.5 - t) * h)[..., None] * up
+    # The solid is the right half only.
+    flip = p[..., 0].mean() < -1e-6
+    side = np.where(p[..., :1] < 0, FLIP, 1.0) if not flip else np.broadcast_to(FLIP, p.shape)
+    way = -out * side
+    q = np.stack([ray(solid, r + 0.3 * -w_, w_, far=0.6, steps=120) for r, w_ in zip((p * side).reshape(-1, 3), way.reshape(-1, 3), strict=True)])
+    q = q.reshape(p.shape) * side + out * away
+    uv = np.stack([u0 + (u1 - u0) * s, v0 + (v1 - v0) * t], 2)
+    b.at()
+    b.grid(q, colour, "print", uv=uv, flip=True, value=value, clear=0.02)
 
 
 def bars(b, car, ys, x, r, colour="202123", stuff="plastic", away=0.006, flat=1.0, lo=None):
@@ -479,3 +515,29 @@ def eye(b, x, y, z, r, turn=0.0, colour="cfd4d8", lens=True):
         b.at(x, y, z - 0.002, rx=-90, ry=turn)
         b.form(lambda a, t: (np.sin(a) * r * 0.74 * np.cos(t * 1.5708), 0.4 * r * np.sin(t * 1.5708), np.cos(a) * r * 0.74 * np.cos(t * 1.5708)), 18, 5, "eef4fa", "head")
     b.at()
+
+
+def bundle(b, x, y, z, w, h, d, colour, seed=0, rope="8a7a55", stuff="canvas"):
+    """Luggage under cloth, tied down with two turns of rope."""
+    b.at(x, y, z)
+
+    def at(p):
+        u = p[..., 0] / (w / 2)
+        v = p[..., 2] / (d / 2)
+        d0 = block(p, (0, h / 2, 0), (w / 2, h / 2, d / 2), min(w, h, d) * 0.40)
+        sag = 0.018 * noise(p, 7, seed) + 0.006 * noise(p * [1, 0.3, 1], 26, seed + 2)
+        tie = 0.022 * (np.exp(-(((v - 0.38) / 0.06) ** 2)) + np.exp(-(((v + 0.42) / 0.06) ** 2))) + 0.012 * np.exp(-((u / 0.05) ** 2))
+        return d0 + sag + tie
+
+    b.shape(at, (-w / 2 - 0.02, -0.02, -d / 2 - 0.02), (w / 2 + 0.02, h + 0.04, d / 2 + 0.02), 0.016, colour, stuff, error=0.003)
+    b.at()
+    for v in (0.38, -0.42):
+        a = np.linspace(0, np.pi * 2, 22)
+        line = []
+        for t in a:
+            q = np.array([x + np.cos(t) * w, y + h / 2 + np.sin(t) * h * 1.2, z + v * d / 2])
+            line.append(ray(lambda p: at(p - [x, y, z]), q[None], np.array([-np.cos(t) * w, -np.sin(t) * h * 1.2, 0]), far=1.5, steps=200)[0])
+        line = np.array(line)
+        line = line[~np.isnan(line).any(1)]
+        if len(line) > 6:
+            b.tube(line, 0.006, rope, "canvas", sides=5, caps=False)

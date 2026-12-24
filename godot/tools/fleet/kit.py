@@ -16,7 +16,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "goods")]
 import form  # noqa: E402
 from form import Good, block, curve, cut, drum, ellipsoid, limb, noise, rgb, union  # noqa: E402, F401
 from glb import Glb  # noqa: E402
-from solid import Skin, quartered, slope, unit  # noqa: E402, F401
+from solid import LIP, Skin, quartered, slope, unit  # noqa: E402, F401
 
 # What a surface is made of, in the order car_body.gdshader reads it.
 STUFF = {
@@ -35,7 +35,7 @@ class Build(Good):
     def __init__(self, name, reach=0.45):
         super().__init__(name, reach=reach)
         self.places, self.wheels, self._both, self._far = {}, {}, False, True
-        self.twin = None
+        self.mesh = None  # Name of a mesh of its own, for a part that opens.
 
     @contextmanager
     def both(self):
@@ -68,6 +68,7 @@ class Build(Good):
                 glass=glass,
                 both=self._both,
                 far=self._far,
+                mesh=self.mesh,
                 clear=np.full(len(p), clear),
             )
         )
@@ -75,13 +76,13 @@ class Build(Good):
 
     # Bodywork ------------------------------------------------------------------------------------
 
-    def body(self, skin, looks, error=0.0007):
+    def body(self, skin, looks, error=0.0010, longest=0.14, edge=None):
         """The panels of a cut skin. ``looks`` says of each label what it is: colour, stuff,
         ``sink`` (how deep it lies, less than nothing stands proud), ``wall`` (colour of the edge),
         ``way`` (a fixed direction to sink in), ``glass`` (how dark), ``reveal`` (the depth of the
-        frame behind the glass)."""
+        frame behind the glass). ``edge`` folds the panels' own outer edge inwards: (which
+        triangles, how deep, colour, stuff)."""
         true = skin.n
-        lit = skin.normals()
         groups = []
 
         def put(p, n, t, uv, look, key):
@@ -89,17 +90,17 @@ class Build(Good):
             groups.append((p[used], n[used], uv[used], back.reshape(-1, 3), look, key))
 
         for name in skin.names:
-            which = skin.of(name)
-            look = looks.get(name)
+            which = skin.label == skin.names.index(name)
+            look = looks.get(name.removesuffix(LIP))
             if look is None or not which.any():
                 continue
             t = skin.t[which]
             sink = look.get("sink", 0.0)
             way = np.broadcast_to(np.asarray(look["way"], float), true.shape) if "way" in look else -true
             p = skin.v + way * sink
-            n = lit if sink == 0 else true
             uv = look["uv"](skin.v) if "uv" in look else skin.v[:, [2, 1]]
-            put(p, n, t, uv, look, name)
+            if not look.get("open"):
+                put(p, true, t, uv, look, name)
             depths = [(0.0, sink, look.get("wall", "0c0c0d"), look.get("wall_stuff", "dark"))]
             if "reveal" in look:
                 depths.append((sink, look["reveal"], look.get("frame", "2b2c2e"), "plastic"))
@@ -107,48 +108,53 @@ class Build(Good):
             for a, b, colour, stuff in depths:
                 if abs(a - b) < 1e-6 or not len(rim):
                     continue
-                e = skin.v[rim[:, 1]] - skin.v[rim[:, 0]]
-                inward = np.zeros_like(true)
-                m = unit(np.cross(true[rim].mean(1), e)) * (1 if b > a else -1)
-                np.add.at(inward, rim[:, 0], m)
-                np.add.at(inward, rim[:, 1], m)
-                inward = unit(inward)
-                k = len(skin.v)
-                q = np.vstack([skin.v + way * a, skin.v + way * b])
-                i, j = rim[:, 0], rim[:, 1]
-                f = np.vstack([np.stack([i, j, j + k], 1), np.stack([i, j + k, i + k], 1)])
-                face = np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]])
-                nn = np.vstack([inward, inward])
-                turned = (face * nn[f].mean(1)).sum(1) < 0
-                f[turned] = f[turned][:, ::-1]
-                put(q, nn, f, np.zeros((2 * k, 2)), dict(colour=colour, stuff=stuff), name + "|")
+                q, nn, f = _wall(skin, rim, way, a, b)
+                put(q, nn, f, np.zeros((len(q), 2)), dict(colour=colour, stuff=stuff), name + "|")
+        if edge:
+            which, deep, colour, stuff = edge
+            q, nn, f = _wall(skin, skin.rim(which), -true, 0.0, deep, outside=True)
+            put(q, nn, f, np.zeros((len(q), 2)), dict(colour=colour, stuff=stuff), "edge|")
+        # Nobody looks closely under a car.
+        rough = [g for g in groups if g[5] in ("under", "well")]
+        fine = [g for g in groups if g[5] not in ("under", "well")]
         with self.both():
-            for p, n, uv, t, look, _ in self._thinned(groups, error, 0.10):
-                glass = "glass" in look
-                self.add(
-                    p,
-                    n,
-                    uv,
-                    t,
-                    look["colour"],
-                    "lens" if look.get("cover") else look.get("stuff", "paint"),
-                    value=look["glass"] if glass else look.get("value", 0.0),
-                    glass=glass,
-                    clear=0.014 if look.get("sink", 0) <= 0 else 0.0025,
-                )
+            for some, off, lean, most in ((fine, error, 0.06, longest), (rough, 0.006, 0.5, None)):
+                if not some:
+                    continue
+                for p, n, uv, t, look, name in self._thinned(some, off, most, lean):
+                    if name.endswith(LIP):
+                        n = skin.turned(p, n)
+                    glass = "glass" in look
+                    self.add(
+                        p,
+                        n,
+                        uv,
+                        t,
+                        look.get("colour", "ffffff"),
+                        "lens" if look.get("cover") else look.get("stuff", "paint"),
+                        value=look["glass"] if glass else look.get("value", 0.0),
+                        glass=glass,
+                        clear=0.014 if look.get("sink", 0) <= 0 else 0.0025,
+                    )
+                    if "mesh" in look:
+                        self.parts[-1]["mesh"] = look["mesh"]
+                    if "turned" in look and not name.endswith("|"):
+                        # Lettering runs the other way on the left side.
+                        self.parts[-1]["turned"] = look["turned"](p)
         self.skin = skin
         return self
 
-    def _thinned(self, groups, error, longest=None):
+    def _thinned(self, groups, error, longest=None, lean=0.06):
         p = np.vstack([g[0] for g in groups])
         n = np.vstack([g[1] for g in groups])
         uv = np.vstack([g[2] for g in groups])
         base = np.cumsum([0] + [len(g[0]) for g in groups])
         t = np.vstack([g[3] + b for g, b in zip(groups, base, strict=False)])
         who = np.repeat(np.arange(len(groups)), [len(g[0]) for g in groups])
-        p, n, uv, who, t = thin(p, n, uv, who, t, error)
+        p, n, uv, who, t = thin(p, n, uv, who, t, error, lean)
         if longest:
-            p, n, uv, who, t = finer(p, n, uv, who, t, longest)
+            panel = np.array(["glass" not in g[4] and not g[5].endswith("|") for g in groups])
+            p, n, uv, who, t = finer(p, n, uv, who, t, longest, panel)
         for i, g in enumerate(groups):
             mine = t[who[t[:, 0]] == i]
             if len(mine):
@@ -159,7 +165,7 @@ class Build(Good):
         """The inside of the panels: door cards below, headlining above. ``looks`` is a list of
         (highest y, colour, stuff)."""
         true = skin.n
-        names = [n for n in skin.names if n not in skip]
+        names = [n for n in skin.names if n.removesuffix(LIP) not in skip]
         which = skin.of(*names) & where(skin.middle)
         t = skin.t[which][:, ::-1]
         p, n = skin.v - true * depth, -true
@@ -202,9 +208,10 @@ class Build(Good):
 
     # Writing out -------------------------------------------------------------------------------
 
-    def whole(self, glass, far=False):
+    def whole(self, glass, far=False, mesh=...):
         """All opaque or all glass surfaces as one mesh, the left side with them."""
         got = [q for q in self.parts if q["glass"] == glass and (q["far"] or not far)]
+        got = [q for q in got if mesh is ... or q["mesh"] == mesh]
         if not got:
             return None
         out = []
@@ -259,10 +266,15 @@ class Build(Good):
             others = [drum_mesh(h, r * 0.96, 0.15) for h in hubs]
         self.shade(rays, others)
         out = Glb()
-        body, glass = self.whole(False), self.whole(True)
+        body, glass = self.whole(False, mesh=None), self.whole(True, mesh=None)
         out.mesh("Body", body)
         if glass:
             out.mesh("Glass", glass)
+        for name in dict.fromkeys(q["mesh"] for q in self.parts if q["mesh"]):
+            for kind in (False, True):
+                own = self.whole(kind, mesh=name)
+                if own:
+                    out.mesh(name + ("Glass" if kind else ""), own)
         level = lower(self.whole(False, True), self.whole(True, True), middle)
         out.mesh("Distance", level)
         size = [len(body["t"]), len(glass["t"]) if glass else 0, len(level["t"])]
@@ -294,6 +306,27 @@ class Build(Good):
             f" wheels {size[4:]} {os.path.getsize(path) / 1e6:.2f} MB"
         )
         return self
+
+
+def _wall(skin, rim, way, a, b, outside=False):
+    """A strip along the edges ``rim``, from depth a to depth b, seen from inside the edge or
+    from outside it."""
+    true = skin.n
+    e = skin.v[rim[:, 1]] - skin.v[rim[:, 0]]
+    inward = np.zeros_like(true)
+    m = unit(np.cross(true[rim].mean(1), e)) * (1 if (b > a) != outside else -1)
+    np.add.at(inward, rim[:, 0], m)
+    np.add.at(inward, rim[:, 1], m)
+    inward = unit(inward)
+    k = len(skin.v)
+    q = np.vstack([skin.v + way * a, skin.v + way * b])
+    i, j = rim[:, 0], rim[:, 1]
+    f = np.vstack([np.stack([i, j, j + k], 1), np.stack([i, j + k, i + k], 1)])
+    face = np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]])
+    nn = np.vstack([inward, inward])
+    turned = (face * nn[f].mean(1)).sum(1) < 0
+    f[turned] = f[turned][:, ::-1]
+    return q, nn, f
 
 
 def _simplifier():
@@ -337,12 +370,13 @@ def thin(p, n, uv, who, t, error, lean=0.06, faces=0, options=None):
     return p[used], n[used], uv[used], who[used], back.reshape(-1, 3)
 
 
-def finer(p, n, uv, who, t, longest):
+def finer(p, n, uv, who, t, longest, panel):
     """Halve the long edges, so that the light baked at the corners has corners to lie in. Whether
     an edge is cut hangs on its ends alone: neighbours stay joined."""
     for _ in range(5):
         e = np.sort(t[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
         far = np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1) > longest
+        far &= panel[who[e[:, 0]]]
         if not far.any():
             break
         k = len(p)

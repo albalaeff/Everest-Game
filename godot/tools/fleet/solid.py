@@ -156,6 +156,11 @@ class Outline:
                 )
         self.line = np.array(line)
 
+    @classmethod
+    def ring(cls, view, x, y, r, n=28):
+        a = np.arange(n) * 2 * np.pi / n
+        return cls(view, np.stack([x + np.cos(a) * r, y + np.sin(a) * r], 1).tolist())
+
     def __call__(self, p):
         a, b = self.axes
         flat = p.reshape(-1, 3)
@@ -267,6 +272,9 @@ def quartered(t, mid):
     return np.vstack(out), np.concatenate(back)
 
 
+LIP = "/lip"
+
+
 class Skin:
     """The right half of a solid's surface as triangles, each with a label."""
 
@@ -302,7 +310,9 @@ class Skin:
         return self.names.index(name)
 
     def of(self, *names):
-        return np.isin(self.label, [self.id(n) for n in names])
+        """Triangles of these labels, the lips of their gaps with them."""
+        names = [n for name in names for n in (name, name + LIP) if n in self.names]
+        return np.isin(self.label, [self.names.index(n) for n in names])
 
     @property
     def middle(self):
@@ -369,13 +379,18 @@ class Skin:
         ok = np.where(self.of(*over) & where(self.middle))[0]
         s = np.abs(field(self.v[self.t[ok]].mean(1)))
         self.label[ok[s < wide / 2]] = self.id(name)
+        # The lips are kept apart: only their light turns over the edge, not the whole panel's.
+        for i in ok[(s >= wide / 2) & (s < wide / 2 + round)]:
+            label = self.names[self.label[i]]
+            if not label.endswith(LIP):
+                self.label[i] = self.id(label + LIP)
         self.gaps.append((field, where, wide / 2, round))
 
-    def normals(self):
+    def turned(self, p, true):
         """The surface's own direction, turned over at the lips of the gaps."""
-        p, n = self.v, self.n.copy()
+        n = true.copy()
         for field, where, half, round_ in self.gaps:
-            near = np.where(where(np.hstack([p, self.n])))[0]
+            near = np.where(where(np.hstack([p, true])))[0]
             if not len(near):
                 continue
             f = field(p[near])
