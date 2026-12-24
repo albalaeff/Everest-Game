@@ -358,67 +358,111 @@ internal sealed class Wardrobe
         Shade(first, away);
     }
 
+    /// <summary>A band of cloth laid over the shoulder: the line of its middle is drawn on the trunk as if that were
+    /// unrolled (across; up the front, over the shoulder and down the back), and it lies on what is worn beneath.</summary>
+    private void Drape(float sx, Func<float, float, (float X, float S)> line, Func<float, float> width, int nu, int nv, Vector2 size)
+    {
+        const float Under = .07f;
+        float shoulder = _r.Bind[_r.Arms[0].Upper].Origin.Y, ridge = shoulder;
+        var worn = new List<Vector3>();
+        foreach (var v in _v)
+        {
+            if (v.Part is Part.Head or Part.Hair || v.Prop != Prop.Always || v.Arm || v.At.Y > shoulder + .1f) continue;
+            worn.Add(v.At);
+            if (Abs(Abs(v.At.X) - sx) < .02f) ridge = Max(ridge, v.At.Y);
+        }
+        float py = ridge - Under, over = PI * (Under + .02f);
+        float Out(float x, float y, int way)
+        {
+            float best = -9;
+            foreach (var at in worn)
+            {
+                float dx = at.X - x, dy = at.Y - y;
+                if (dx * dx + dy * dy < .0016f) best = Max(best, at.Z * way);
+            }
+            return best < -8 ? .08f : best;
+        }
+        float pz = (Out(sx, py, 1) - Out(sx, py, -1)) / 2;
+        float Round(float x, float a)
+        {
+            float best = Under;
+            foreach (var at in worn)
+            {
+                float dy = at.Y - py, dz = at.Z - pz;
+                if (dy > -.03f && Abs(at.X - x) < .025f && Abs(Mathf.AngleDifference(Atan2(dy, dz), a)) < .3f) best = Max(best, Sqrt(dy * dy + dz * dz));
+            }
+            return best;
+        }
+        var grid = new Vector3[nu + 1, nv + 1];
+        for (int i = 0; i <= nu; i++)
+        {
+            float u = (float)i / nu;
+            var (x0, s0) = line(Max(0, u - .01f), over);
+            var (x1, s1) = line(Min(1, u + .01f), over);
+            var (x, s) = line(u, over);
+            var along = new Vector2(x1 - x0, s1 - s0).Normalized();
+            for (int j = 0; j <= nv; j++)
+            {
+                float v = (float)j / nv, across = (v - .5f) * width(u), lift = .013f + .005f * Sin(v * 19 + u * 3);
+                float px = x - along.Y * across, ps = s + along.X * across;
+                if (ps < 0) grid[i, j] = new(px, py + ps, Out(px, py + ps, 1) + lift);
+                else if (ps < over)
+                {
+                    float a = ps / over * PI, r = Round(px, a) + lift;
+                    grid[i, j] = new(px, py + Sin(a) * r, pz + Cos(a) * r);
+                }
+                else
+                {
+                    float y = py + over - ps;
+                    grid[i, j] = new(px, y, -Out(px, Max(y, _crotch), -1) - lift - .04f * Min(1, (ps - over) / .8f));
+                }
+            }
+        }
+        // Cloth bridges the small hollows and steps of what lies under it.
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var old = (Vector3[,])grid.Clone();
+            for (int i = 1; i < nu; i++)
+                for (int j = 0; j <= nv; j++)
+                    grid[i, j] = old[i, j] * .5f + (old[i - 1, j] + old[i + 1, j]) * .25f;
+        }
+        Weave2((u, v) => Trunk(grid[Mathf.RoundToInt(u * nu), Mathf.RoundToInt(v * nv)]), nu, nv, size, new(0, 1.2f, 0));
+    }
+
     /// <summary>The loose end of a sari: from the right hip across the chest, over the left shoulder, down the back.</summary>
     internal void Pallu(float end)
     {
         var shoulder = _r.Bind[_r.Arms[0].Upper].Origin;
-        float top = shoulder.Y + .035f, sx = shoulder.X * .62f;
-        var keep = new Dictionary<(int, int), float>();
-        Weave2((u, v) =>
+        float sx = shoulder.X * .62f, low = _waist - .02f - shoulder.Y + .04f, back = shoulder.Y - .04f - end;
+        Drape(sx, (u, over) =>
         {
-            float across = (v - .5f) * Mathf.Lerp(.2f, .17f, u);
-            Vector3 p;
             if (u < .44f)
             {
                 float t = u / .44f;
-                float x = Mathf.Lerp(-.13f, sx, t) + across * .55f, y = Mathf.Lerp(_waist - .02f, top - .05f, t) - across * (1 - t * .8f);
-                p = new(x, y, Face(x, y, 1) + .014f);
+                return (Mathf.Lerp(-.13f, sx, Sin(t * PI / 2) * .5f + t * .5f), Mathf.Lerp(low, 0, t));
             }
-            else if (u < .56f)
-            {
-                float t = (u - .44f) / .12f * PI;
-                float x = sx + across * .75f;
-                float front = Face(x, top - .05f, 1) + .014f, back = -Face(x, top - .05f, -1) - .014f;
-                p = new(x, top - .05f + .065f * Sin(t), Mathf.Lerp(front, back, .5f - .5f * Cos(t)));
-            }
-            else
-            {
-                float t = (u - .56f) / .44f;
-                float x = sx + across - .04f * t, y = Mathf.Lerp(top - .05f, end, t);
-                p = new(x, y, -Face(x, Max(y, _crotch), -1) - .016f - .02f * t);
-            }
-            p.Z += .005f * Sin(v * 19) * (p.Z > 0 ? 1 : -1);
-            return Trunk(p);
-        }, 30, 6, new(1.9f, .5f), new(0, 1.2f, 0));
+            if (u < .58f) return (sx, (u - .44f) / .14f * over);
+            float d = (u - .58f) / .42f;
+            return (sx - .04f * d, over + back * d);
+        }, u => -(u < .44f ? Mathf.Lerp(.2f, .11f, u / .44f) : Mathf.Lerp(.11f, .17f, Mathf.SmoothStep(.58f, .8f, u))), 44, 8, new(1.9f, .5f));
     }
 
     /// <summary>A scarf laid over the chest with both ends down the back, the way a dupatta is worn.</summary>
     internal void Dupatta(float end)
     {
         var shoulder = _r.Bind[_r.Arms[0].Upper].Origin;
-        float top = shoulder.Y + .03f, sx = shoulder.X * .58f;
-        Weave2((u, v) =>
+        float sx = shoulder.X * .62f, back = shoulder.Y - .04f - end;
+        Drape(sx, (u, over) =>
         {
-            float t = u * 2 - 1, side = Sign(t), a = Abs(t), across = v - .5f;
-            Vector3 p;
-            if (a < .36f)
-            {
-                float k = a / .36f;
-                float x = side * sx * Sin(k * PI / 2), y = Mathf.Lerp(top - .2f, top - .03f, 1 - Cos(k * PI / 2)) - across * .11f * (1 - .5f * k);
-                p = new(x, y, Face(x, y, 1) + .016f);
-            }
-            else if (a < .5f)
-            {
-                float k = (a - .36f) / .14f * PI, x = side * (sx + across * .09f);
-                p = new(x, top - .04f + .06f * Sin(k), Mathf.Lerp(Face(x, top - .04f, 1) + .016f, -Face(x, top - .04f, -1) - .016f, .5f - .5f * Cos(k)));
-            }
-            else
-            {
-                float k = (a - .5f) / .5f, x = side * (sx + across * Mathf.Lerp(.09f, .13f, Min(1, k * 3))), y = Mathf.Lerp(top - .04f, end, k);
-                p = new(x, y, -Face(x, Max(y, _crotch), -1) - .018f - .02f * k);
-            }
-            return Trunk(p);
-        }, 44, 4, new(2.2f, .3f), new(0, 1.25f, 0));
+            float t = u * 2 - 1, side = Sign(t), a = Abs(t);
+            if (a < .4f) return (sx * Sin(t / .4f * PI / 2), -.17f * Cos(t / .4f * PI / 2));
+            if (a < .6f) return (side * sx, (a - .4f) / .2f * over);
+            return (side * sx, over + back * (a - .6f) / .4f);
+        }, u =>
+        {
+            float a = Abs(u * 2 - 1);
+            return a < .4f ? Mathf.Lerp(.13f, .08f, a / .4f) : Mathf.Lerp(.08f, .13f, Mathf.SmoothStep(.6f, .8f, a));
+        }, 72, 6, new(2.2f, .3f));
     }
 
     /// <summary>An apron tied over the front.</summary>
@@ -482,45 +526,65 @@ internal sealed class Wardrobe
     /// <summary>A shawl or sari end drawn over the head and shoulders.</summary>
     internal void Veil()
     {
-        var c = _r.Bind[_r.Crown].Origin + new Vector3(0, .06f, .0f);
-        float brow = Brow;
+        const int Nu = 28, Nv = 22;
+        var c = _r.Bind[_r.Crown].Origin + new Vector3(0, .06f, 0);
         var shoulder = _r.Bind[_r.Arms[0].Upper].Origin;
+        float brow = Brow, chin = c.Y - .08f;
+        var worn = new List<Vector3>();
+        foreach (var v in _v)
+            if (v.Part is not (Part.Head or Part.Hair) && v.Prop == Prop.Always && v.At.Y < shoulder.Y + .1f && v.At.Y > shoulder.Y - .25f) worn.Add(v.At - c);
+        var grid = new Vector3[Nu + 1, Nv + 1];
+        for (int i = 0; i <= Nu; i++)
+        {
+            // From one side of the face round the back to the other.
+            float a = Mathf.Lerp(-2.15f, 2.15f, (float)i / Nu) + PI, wide = Abs(Sin(a)), fore = Mathf.SmoothStep(.97f, .6f, wide), end = shoulder.Y + .04f - .2f * fore;
+            for (int j = 0; j <= Nv; j++)
+            {
+                float v = (float)j / Nv, y, r;
+                if (v < .36f)
+                {
+                    float turn = v / .36f * PI / 2;
+                    y = brow - .02f + .118f * Cos(turn);
+                    r = (HeadRadius(a, Min(y, brow), c) + .022f) * Sin(turn);
+                }
+                else
+                {
+                    y = Mathf.Lerp(brow - .02f, end, (v - .36f) / .64f);
+                    // Below the chin it leaves the head for the neck and shoulders, and ends on top of these.
+                    float t = Mathf.SmoothStep(chin, shoulder.Y + .03f, y), body = .08f;
+                    foreach (var at in worn)
+                        if (Abs(at.Y + c.Y - y) < .035f && Abs(Mathf.AngleDifference(Atan2(at.X, at.Z), a)) < .25f) body = Max(body, Sqrt(at.X * at.X + at.Z * at.Z));
+                    r = Mathf.Lerp(HeadRadius(a, Max(y, chin), c) + .022f, Min(body, .11f / Max(.3f, wide)) + .018f, t);
+                    r += .004f * Sin(a * 9) * t;
+                }
+                var p = new Vector3(Sin(a) * r, y - c.Y, Cos(a) * r);
+                if (v > .5f && fore < .5f)
+                {
+                    float top = p.Y;
+                    foreach (var at in worn)
+                        if ((at.X - p.X) * (at.X - p.X) + (at.Z - p.Z) * (at.Z - p.Z) < .0006f) top = Max(top, at.Y + .014f);
+                    p.Y = top;
+                }
+                grid[i, j] = p + c;
+            }
+        }
+        // The cloth is one piece: it bridges what lies under it, most of all round its loose hem.
+        for (int pass = 0; pass < 8; pass++)
+        {
+            var old = (Vector3[,])grid.Clone();
+            for (int i = 1; i < Nu; i++)
+                for (int j = 1; j <= Nv; j++)
+                {
+                    if (pass < 2 && j < Nv) grid[i, j] = old[i, j] * .5f + (old[i - 1, j] + old[i + 1, j] + old[i, j - 1] + old[i, j + 1]) * .125f;
+                    else if (j > Nv * .6f) grid[i, j] = old[i, j] * .5f + (old[i - 1, j] + old[i + 1, j]) * .25f;
+                }
+        }
         Weave2((u, v) =>
         {
-            // u runs from one side of the face round the back to the other, v from the crown down.
-            float a = Mathf.Lerp(-2.15f, 2.15f, u) + PI;
-            float down = v * v * .1f + v * .9f, y = Mathf.Lerp(brow + .1f, shoulder.Y - .13f + .18f * Sin(a) * Sin(a), down);
-            float r;
-            if (y > c.Y - .08f)
-            {
-                float t = Mathf.Clamp((y - brow + .02f) / .12f, 0, 1);
-                r = (HeadRadius(a, Min(y, brow), c) + .024f) * Sqrt(Max(0, 1 - t * t)) + .001f;
-            }
-            else
-            {
-                float t = Mathf.SmoothStep(c.Y - .08f, shoulder.Y - .1f, y);
-                r = Mathf.Lerp(.115f, .19f + .05f * Abs(Sin(a)), t) + .045f * Max(0, -Cos(a));
-            }
-            var p = new Vector3(Sin(a) * r, y + .006f, c.Z + Cos(a) * r * (y > c.Y - .08f ? 1 : .8f));
-            float chest = Mathf.SmoothStep(c.Y - .08f, c.Y - .22f, y);
-            // Over the shoulders it lies on whatever is worn beneath.
-            if (chest > 0)
-            {
-                int way = Cos(a) > 0 ? 1 : -1;
-                float clear = (Face(p.X, y, way) + .02f) * Mathf.SmoothStep(0, .35f, Abs(Cos(a)));
-                p.Z = way * Max(way * p.Z, Mathf.Lerp(way * p.Z, clear, chest));
-            }
-            // It ends on top of the shoulders and hangs down before and behind them.
-            if (y < shoulder.Y + .05f)
-                for (int i = 0; i < _worn; i++)
-                {
-                    var under = _v[i];
-                    if (under.Part is Part.Head or Part.Hair || under.Prop != Prop.Always || under.At.Y > shoulder.Y + .07f) continue;
-                    float dx = under.At.X - p.X, dz = under.At.Z - p.Z;
-                    if (dx * dx + dz * dz < .0016f) p.Y = Max(p.Y, under.At.Y + .016f);
-                }
+            var p = grid[Mathf.RoundToInt(u * Nu), Mathf.RoundToInt(v * Nv)];
+            float chest = Mathf.SmoothStep(chin, c.Y - .2f, p.Y);
             return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - chest, B1 = _r.Spine2, W1 = chest };
-        }, 22, 12, new(.9f, .6f), c + Vector3.Down * .05f);
+        }, Nu, Nv, new(.9f, .6f), c + Vector3.Down * .05f);
         for (int i = _head; i < _hide.Length; i++) _hide[i] = true;
     }
 
