@@ -280,7 +280,10 @@ def harmika(d):
             p = np.stack(rows) @ spin(i * np.pi / 2).T
             shade = np.asarray(c) * (0.80 + 0.20 * np.clip(fold, -1, 1)[None, :, None] * (d < 2))
             loose = np.array([(22.72 - b) / 0.4, (22.72 - a) / 0.4])
-            k = np.stack([np.repeat(np.clip(loose, 0, 1)[:, None], len(s), 1), np.zeros((2, len(s)))], 2)
+            # The wind moves it straight out, and where two sides meet both ways at once.
+            out = np.stack([np.where(np.abs(s) == 1, s, 0), s * 0, s * 0 + 1], 1) @ spin(i * np.pi / 2).T
+            way = np.arctan2(out[:, 0], out[:, 2]) / (2 * np.pi) % 1
+            k = np.stack([np.repeat(np.clip(loose, 0, 1)[:, None], len(s), 1), np.stack([way, way])], 2)
             m.grid("cloth", p, np.stack([p[..., 0] + p[..., 2], p[..., 1]], 2), shade, k)
     return m
 
@@ -348,7 +351,7 @@ def parasol(d):
             loose = np.clip(-yy, 0, 1)
             rr = r - 0.20 - 0.10 * loose + (0.008 + 0.028 * loose) * fold * (d < 2)
             rows.append(np.stack([rr * np.sin(a), np.full_like(a, top + yy), rr * np.cos(a)], 1))
-            ks.append(np.stack([np.full_like(a, loose), np.zeros_like(a)], 1))
+            ks.append(np.stack([np.full_like(a, loose), a / (2 * np.pi)], 1))
         p = np.stack(rows)
         m.grid("cloth", p, np.stack([np.repeat(a[None] * r, 2, 0), p[..., 1]], 2), np.asarray(c) * (0.82 + 0.18 * fold[None, :, None] * (d < 2)), np.stack(ks))
     # The lotus bud, the vase and the finial.

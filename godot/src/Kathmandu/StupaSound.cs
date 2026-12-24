@@ -40,7 +40,7 @@ internal sealed class StupaSound
             root.AddChild(source);
             return source;
         }
-        _hands = [.. Enumerable.Range(0, 4).Select(i => Source($"Wheel{i}", null, 2.4f, 26))];
+        _hands = [.. Enumerable.Range(0, 4).Select(i => Source($"Wheel{i}", null, 1.2f, 26))];
         _roll = Source("Wheels", "wheelsRoll", 2.4f, 26);
         _flags = Source("Flags", "prayerFlags", 14, Reach);
         _puja = Source("Puja", "puja", 7, 85);
@@ -86,10 +86,10 @@ internal sealed class StupaSound
         // The flags overhead, between the wall and the houses: gusts come and go, and rain weighs them down.
         float gust = .5f + .28f * Sin(_time * .31f) + .22f * Sin(_time * .83f + 1.7f);
         _flags.Position = Stupa + (away > .1f ? from / away : Vector3.Back) * Mathf.Clamp(away, 12, BoudhaPlan.Wall) + Vector3.Up * FlagsHigh;
-        _flags.VolumeDb = Mathf.Lerp(-15, -7, gust) - 9 * day.Rain + _muffle;
+        _flags.VolumeDb = Mathf.Lerp(-27, -18, gust) - 9 * day.Rain + _muffle;
         // A wheel goes on turning for a while after the hand has left it.
         _spin = Mathf.MoveToward(_spin, 0, dt * (.05f + .12f * _spin));
-        _roll.VolumeDb = -5 + Mathf.LinearToDb(_spin) + _muffle;
+        _roll.VolumeDb = -26 + Mathf.LinearToDb(_spin) + _muffle;
         Pray(dt, day);
         Birds(dt, day);
     }
@@ -105,7 +105,7 @@ internal sealed class StupaSound
         _spin = Min(1, _spin + .22f * force);
         if (Array.Find(_hands, h => !h.Playing) is not { } hand) return;
         hand.Stream = _turns[_random.Next(_turns.Length)];
-        Sound(hand, at, Mathf.Lerp(-10, -1, force), .9f + .22f * _random.NextSingle());
+        Sound(hand, at, Mathf.Lerp(-29, -19, force), .9f + .22f * _random.NextSingle());
     }
 
     private void Pray(float dt, CityDay day)
@@ -140,7 +140,7 @@ internal sealed class StupaSound
             ref var murmur = ref _murmurs[i];
             murmur.Level = Mathf.MoveToward(murmur.Level, _lips[i] is null ? 0 : 1, dt * 1.4f);
             if (_lips[i] is { } man && GodotObject.IsInstanceValid(man)) murmur.Voice.Position = man.Position + Vector3.Up * 1.55f;
-            murmur.Voice.VolumeDb = -13 + Mathf.LinearToDb(murmur.Level) + _muffle;
+            murmur.Voice.VolumeDb = -12 + Mathf.LinearToDb(murmur.Level) + _muffle;
         }
     }
 

@@ -127,3 +127,56 @@ In the city, with `EVEREST_KTM_BAZAAR=out`, `EVEREST_KTM_HOUR` and `EVEREST_KTM_
 - `south:1091,1.65,-280:0,12:75` is a picture from a place, with a bearing, a pitch and a field of view.
 - `own:=Kora:0,0,0:75:20:6` walks the player along the wheels for 6 s from a bearing of 20° and looks through their eyes; other numbers than 0,0,0 put the camera to the side, up and ahead. It prints how the hand lies and what is heard.
 - `pil:=Pilgrim:2.4,1.6,1.2:50` follows a pilgrim with a hand on the wheels.
+
+## Compared with the references
+
+The numbers in brackets are the pictures above.
+
+| Point | The real one | In the game |
+|---|---|---|
+| Outline from the plaza (1, 21) | Low broad dome, gilt block, stepped spire, parasol | The same order and proportions: dome 34 across to 10.6 high, everything above the dome as high again as the dome stands from the ground |
+| Plan from the air (10, 18) | Three crosses with stepped corners, a round drum, a 16-sided wall, a ring of houses | The same, one metre to a metre; the wall is made regular |
+| Eyes (2, 3) | Blue irises half under a heavy lid that dips in the middle, red line under the lid, thick black outline, arched blue and black brows, the urna between them, the numeral १ in place of a nose | Traced as curves over picture 2 and painted from those, the same on all four sides. Not stylised, not animated |
+| Dome (5, 11, 15) | Lime white, uneven, grey runs from the top, saffron arcs in the shape of petals | The same; the arcs are old and faded, as they are for most of the year |
+| Spire (12, 1) | Thirteen square steps of gilt copper | Thirteen, with the lattice pressed into their faces |
+| Parasol (8) | Gilt, a deep fringe, struts, a lotus bud above | The same |
+| Cloth of the harmika (12) | Bands of yellow, blue, green and red under the cornice | The same, moving a little in the wind |
+| Ring at the dome's foot (5) | 108 niches with stone figures | 108, all with the same plain seated figure |
+| Wheel wall (4, 7, 9, 16) | Red wooden frames, yellow curtain with a red hem, four or five brass wheels, a small arched hole for a lamp between niches | The same |
+| Mantra (9, 14) | In relief, Ranjana on some wheels and Tibetan on others | The same two scripts |
+| Flags (6, 11, 20) | Lines from the spire to the wall in blue, white, red, green, yellow | 28 lines, that order throughout |
+| Evening (13, 22) | Gilt lit from below, lamps in the wall's holes and on racks | The same |
+| Square (17, 21) | Grey slabs by the wall, brick beyond, houses of three to five floors, monasteries, pigeons | The same; the two monasteries are typical ones, not portraits of Tamang Gompa and its neighbours |
+
+## What is simplified
+
+For speed:
+
+- Three levels of detail for all large parts, two for small ones; the monument's shadow is cast by its middle level.
+- Beyond the near levels the mantra and the lattice are in the picture and the relief only, not in the shape.
+- One face of the harmika is painted once and used four times. Side, pier, wheel and lamp are one mesh each, repeated.
+- Wheels, flags, lamps and figures are drawn as instances; flags move in the shader and don't touch anything.
+- Colliders are boxes and cylinders. The plinths' stairs are ramps to walk on.
+- Four of the flames give light, and only after dark.
+- Pilgrims, wheels and pigeons rest while nobody is near.
+
+For the time it would take, or for respect:
+
+- The wall is a regular polygon with 140 niches; the real one is uneven and has 147.
+- The elephants on the terrace carry no riders, and the figures in the dome's niches are all alike: the real 108 differ, and guessing at them would be wrong.
+- The Ajima shrine by the way in, the hall with the great prayer wheel and the monasteries' insides are not modelled; one hears that wheel's bell.
+- The pilgrims come from the city's existing cast, mostly in everyday clothes: no monks' robes and no Tibetan aprons yet.
+- No ceremony is staged.
+
+## What it costs
+
+At high quality, 1280 × 720, the same hour, against the city with the old stupa. The new square is wider, so the first two pictures stand further back than the old ones.
+
+| View | Before: draws, triangles | After |
+|---|---|---|
+| From the south | 1,878, 5.91 million | SOUTH |
+| From the south-east | 2,102, 5.42 million | SE |
+| From above the houses | 1,848, 5.16 million | HIGH |
+| At the wheel wall | 1,482, 5.57 million | WALL |
+
+The pigeons take about 0.2 to 0.5 ms a frame on a cloud processor. Frame time on a real graphics card was not measured.
