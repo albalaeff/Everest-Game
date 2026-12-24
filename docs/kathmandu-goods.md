@@ -43,6 +43,8 @@ xvfb-run -a -s "-screen 0 256x208x24" godot --path . --audio-driver Dummy --reso
 godot --headless --import
 ```
 
+The two wide counters of the market lane, cloth and flowers, are [MarketStall.gd](../godot/src/Kathmandu/MarketStall.gd)'s.
+
 `tools/check-shop-fronts.gd` sets out every trade and look at three widths. It checks that each holds enough goods, inside its walls and behind its glass, and that no two looks are the same.
 
 ## What it costs
