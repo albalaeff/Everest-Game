@@ -13,7 +13,9 @@ public partial class City
     // entries, metres from Asan's centre (y above the ground, degrees). "name:@Climb:side,up,ahead:fov[:since]"
     // waits for a pigeon that has been climbing for so many seconds and looks at it from there.
     // "name:=Bus:side,up,ahead:fov[:nth[:aim]]" goes along with the nth nearest bus, "=Hero" is the player's own car
-    // at the airport: the camera's place from its middle, the height it looks at. Debug builds only.
+    // at the airport: the camera's place from its middle, the height it looks at. "=Drive" puts it on the nth street
+    // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
+    // Debug builds only.
     private async void ShootBazaar()
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
@@ -21,6 +23,11 @@ public partial class City
         string? hour = OS.GetEnvironment("EVEREST_KTM_HOUR");
         if (!string.IsNullOrEmpty(hour))
             _valley.Day.Advance((float)(((Number(hour) - _valley.Day.LocalHour + 24) % 24) * 300));
+        if (OS.GetEnvironment("EVEREST_KTM_RAIN") == "1")
+        {
+            _valley.Day.Monsoon = true;
+            for (int i = 0; i < 900; i++) _valley.Day.Advance(1 / 60f);
+        }
         _hud.Visible = false;
         var view = new Camera3D { Far = _camera.Far, Near = .05f };
         AddChild(view);
@@ -136,6 +143,23 @@ public partial class City
     {
         GetViewport().Disable3D = true;
         Node3D? car = kind == "Hero" ? Vehicle : null;
+        view.MakeCurrent();
+        if (kind is "Drive" or "Seat")
+        {
+            car = Vehicle;
+            (_feet.CollisionMask, _feet.CollisionLayer) = (0, 0);
+            _driverView = kind == "Seat";
+            if (!Vehicle.Driving && StreetLife.Dipped(_valley.Day)) Vehicle.ToggleLights();
+            Vehicle.Driving = true;
+            Vehicle.ShowCabin(_driverView);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            var road = Streets.Roads[nth];
+            // In the left lane, a third of the way along.
+            var spot = road.A.Lerp(road.B, .34f) + Vector3.Up.Cross(road.Dir) * (road.Width * .22f);
+            Vehicle.GlobalTransform = _valley.Grade.AxlePose(spot, road.Dir).Translated(Vector3.Up * .7f);
+            Vehicle.ResetPhysicsInterpolation();
+        }
+        else Vehicle.Driving = false;
         for (int i = 0; i < settle || car is null && i < settle + 600; i++)
         {
             // The player keeps up on the roofs, out of the driver's way.
@@ -149,11 +173,14 @@ public partial class City
         }
         GetViewport().Disable3D = false;
         if (car is null) return;
+        // The bag that follows the player would stand in the road.
+        if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
         view.Fov = fov;
         for (int i = 0; i < 2; i++)
         {
             view.Position = car.Transform * new Vector3(from[0], from[1], -from[2]);
             view.LookAt(car.Position + Vector3.Up * aim);
+            if (kind == "Seat") _camera.MakeCurrent();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
     }

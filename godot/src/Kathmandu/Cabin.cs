@@ -69,8 +69,9 @@ public partial class ExpeditionCar
             surface.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         Mirror(new(0, 1.015f, -.604f), new(.271f, .084f));
-        Mirror(new(1.072f, .567f, -.70f), new(.276f, .175f));
-        Mirror(new(-1.072f, .567f, -.70f), new(.276f, .175f));
+        // Before the glass in the body's own pods, the corners inside their frames.
+        Mirror(new(1.072f, .567f, -.7095f), new(.262f, .164f));
+        Mirror(new(-1.072f, .567f, -.7095f), new(.262f, .164f));
         Color leather = new("22242a"), dash = new("303339"), black = new("0e1218");
         var m = new Model();
         var dials = new ExpeditionBody.Panels();
@@ -83,8 +84,6 @@ public partial class ExpeditionCar
         m.Box(0, 1.087f, -.634f, .024f, .077f, .032f, dash);
         foreach (int s in new[] { -1, 1 })
         {
-            // The glass in the body's own pods. In the cabin a live one hangs before it.
-            m.Box(s * 1.072f, .567f, -.711f, .276f, .175f, .012f, Glass);
             m.Box(s * .426f, .47f, -1.196f, .71f, .018f, .043f, black, -.035f);
             m.Box(s * .426f - .14f, .465f, -1.174f, .34f, .018f, .033f, dash, .13f);
             // Sill follows the belt line. The front seats and door cards are in Cabin.glb.

@@ -27,6 +27,7 @@ internal sealed class CityFleet
     private readonly List<ShaderMaterial> _surfaces = [];
     private readonly Node3D _root;
     private readonly ApronReflection _reflection;
+    internal NightLights Lights { get; }
     private ExpeditionCar? _driver;
     private int _rainStep = -1, _dayStep = -1;
 
@@ -34,6 +35,7 @@ internal sealed class CityFleet
     {
         _root = root;
         _reflection = new ApronReflection(root);
+        Lights = new NightLights(root);
         _surfaces.AddRange([Paint, _many, Glass]);
         ParkedTransport.Build(root, grade, this, _surfaces.Add);
         ParkedTransport.Along(root, bikes, this, _many);
@@ -60,6 +62,8 @@ internal sealed class CityFleet
     internal void FlushProxies()
     {
         foreach (var batch in _batches.Values) batch.Flush();
+        _driver?.Shine(Lights);
+        Lights.Flush();
     }
 
     // Only the shared surfaces need updates. Keep the physics input continuous.
@@ -67,6 +71,7 @@ internal sealed class CityFleet
     {
         _reflection.Step(daylight, rain);
         if (_driver != null) _driver.Rain = rain;
+        Lights.Set(daylight, dipped);
         foreach (var batch in _batches.Values) batch.Dip(dipped);
         int step = Mathf.RoundToInt(rain * 64), light = Mathf.RoundToInt(daylight * 64);
         if (_rainStep != step)

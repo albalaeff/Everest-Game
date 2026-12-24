@@ -49,15 +49,29 @@ def steel_wheel(r, rim, wide, colour="a9acab", cap="chrome", holes=8, dish=0.02,
     w.at(rz=-90)
     # The barrel, from the inner lip across to the outer one.
     w.lathe(
-        [(rim + 0.004, h * 0.72), (rim + 0.006, h * 0.78), (rim, h * 0.82), (rim - 0.012, h * 0.74),
-         (rim - 0.022, h * 0.35), (rim - 0.03, h * 0.1)],
-        colour, "alloy", seg=40, flip=True, bend=60,
+        [
+            (rim + 0.004, h * 0.72),
+            (rim + 0.006, h * 0.78),
+            (rim, h * 0.82),
+            (rim - 0.012, h * 0.74),
+            (rim - 0.022, h * 0.35),
+            (rim - 0.03, h * 0.1),
+        ],
+        colour,
+        "alloy",
+        seg=40,
+        flip=True,
+        bend=60,
     )
     face = h * 0.35 + dish
 
     def disc(p):
         q = np.hypot(p[..., 0], p[..., 2])
-        y = face - 0.02 * ramp(rim * 0.45, rim * 0.75, q) + 0.012 * np.exp(-(((q - rim * 0.86) / 0.02) ** 2))
+        y = (
+            face
+            - 0.02 * ramp(rim * 0.45, rim * 0.75, q)
+            + 0.012 * np.exp(-(((q - rim * 0.86) / 0.02) ** 2))
+        )
         d = np.abs(p[..., 1] - y) - 0.003
         d = np.maximum(d, q - rim + 0.018)
         a = np.arctan2(p[..., 2], p[..., 0])
@@ -65,29 +79,70 @@ def steel_wheel(r, rim, wide, colour="a9acab", cap="chrome", holes=8, dish=0.02,
         hole = np.hypot(q * np.sin(a), (q * np.cos(a) - rim * 0.71) * 1.3) - rim * 0.09
         return less(d, hole, 0.003)
 
-    w.shape(disc, (-rim, face - 0.035, -rim), (rim, face + 0.02, rim), 0.0045, colour, "alloy", error=0.0012)
+    w.shape(
+        disc,
+        (-rim, face - 0.035, -rim),
+        (rim, face + 0.02, rim),
+        0.0045,
+        colour,
+        "alloy",
+        error=0.0012,
+    )
     hub = rim * 0.40
     w.lathe(
-        [(hub, face - 0.006), (hub * 0.98, face + 0.006), (hub * 0.9, face + 0.013), (hub * 0.82, face + 0.012),
-         (hub * 0.55, face + 0.026), (hub * 0.3, face + 0.031), (0, face + 0.032)],
-        "c9ccce" if cap == "chrome" else cap, "chrome" if cap == "chrome" else "plastic", seg=28, bend=50, flip=False,
+        [
+            (hub, face - 0.006),
+            (hub * 0.98, face + 0.006),
+            (hub * 0.9, face + 0.013),
+            (hub * 0.82, face + 0.012),
+            (hub * 0.55, face + 0.026),
+            (hub * 0.3, face + 0.031),
+            (0, face + 0.032),
+        ],
+        "c9ccce" if cap == "chrome" else cap,
+        "chrome" if cap == "chrome" else "plastic",
+        seg=28,
+        bend=50,
+        flip=False,
     )
     w.disc(rim, -h * 0.3, "141414", "dark", seg=28)
     w.at()
     return w
 
 
-def alloy_wheel(r, rim, wide, spokes=5, colour="b6babd", split=0.0, twist=0.0, dark="1b1c1f", tread=1.0,
-                width=0.028, cap="33363a"):
+def alloy_wheel(
+    r,
+    rim,
+    wide,
+    spokes=5,
+    colour="b6babd",
+    split=0.0,
+    twist=0.0,
+    dark="1b1c1f",
+    tread=1.0,
+    width=0.028,
+    cap="33363a",
+):
     """A cast wheel. ``split`` parts each spoke in two, ``twist`` sweeps them."""
     w = Wheel("Wheel", r)
     tyre(w, r, rim, wide, tread)
     h = wide / 2
     w.at(rz=-90)
     w.lathe(
-        [(rim + 0.004, h * 0.72), (rim + 0.007, h * 0.80), (rim + 0.001, h * 0.85), (rim - 0.010, h * 0.80),
-         (rim - 0.016, h * 0.45), (rim - 0.028, 0.0), (rim - 0.03, -h * 0.5)],
-        colour, "alloy", seg=44, flip=True, bend=60,
+        [
+            (rim + 0.004, h * 0.72),
+            (rim + 0.007, h * 0.80),
+            (rim + 0.001, h * 0.85),
+            (rim - 0.010, h * 0.80),
+            (rim - 0.016, h * 0.45),
+            (rim - 0.028, 0.0),
+            (rim - 0.03, -h * 0.5),
+        ],
+        colour,
+        "alloy",
+        seg=44,
+        flip=True,
+        bend=60,
     )
     face = h * 0.62
 
@@ -109,9 +164,26 @@ def alloy_wheel(r, rim, wide, spokes=5, colour="b6babd", split=0.0, twist=0.0, d
         d = meet(plan, p[..., 1] - top, 0.004)
         return np.maximum(d, top - 0.024 - p[..., 1])
 
-    w.shape(star, (-rim, face - 0.06, -rim), (rim, face + 0.012, rim), 0.0045, colour, "alloy", error=0.0012)
-    w.lathe([(rim * 0.15, face - 0.045), (rim * 0.15, face - 0.036), (rim * 0.10, face - 0.031), (0, face - 0.030)],
-            cap, "gloss", seg=20)
+    w.shape(
+        star,
+        (-rim, face - 0.06, -rim),
+        (rim, face + 0.012, rim),
+        0.0045,
+        colour,
+        "alloy",
+        error=0.0012,
+    )
+    w.lathe(
+        [
+            (rim * 0.15, face - 0.045),
+            (rim * 0.15, face - 0.036),
+            (rim * 0.10, face - 0.031),
+            (0, face - 0.030),
+        ],
+        cap,
+        "gloss",
+        seg=20,
+    )
     for i in range(5):
         a = 2 * np.pi * i / 5 + 0.3
         w.at(np.sin(a) * 0.0, 0, 0, rz=-90)
@@ -123,7 +195,20 @@ def alloy_wheel(r, rim, wide, spokes=5, colour="b6babd", split=0.0, twist=0.0, d
     return w
 
 
-def seat(b, x, y, z, wide=0.50, colour="4a4d52", back=0.62, head=True, deep=0.48, lean=14, second=None, stuff="cloth"):
+def seat(
+    b,
+    x,
+    y,
+    z,
+    wide=0.50,
+    colour="4a4d52",
+    back=0.62,
+    head=True,
+    deep=0.48,
+    lean=14,
+    second=None,
+    stuff="cloth",
+):
     """A front seat: cushion, back with bolsters and a head rest. (x, y, z) is where one sits."""
     b.at(x, y, z)
     w = wide / 2
@@ -147,18 +232,37 @@ def seat(b, x, y, z, wide=0.50, colour="4a4d52", back=0.62, head=True, deep=0.48
         d = d + 0.026 * np.exp(-((side / 0.55) ** 4)) * (v < 0.04)
         return d
 
-    b.shape(cushion, (-w, -0.17, -0.13 - deep / 2 - 0.02), (w, 0.05, 0.15), 0.014, colour, stuff, error=0.004)
+    b.shape(
+        cushion,
+        (-w, -0.17, -0.13 - deep / 2 - 0.02),
+        (w, 0.05, 0.15),
+        0.014,
+        colour,
+        stuff,
+        error=0.004,
+    )
     b.shape(rest, (-w, -0.08, -0.02), (w, back, 0.34), 0.014, second or colour, stuff, error=0.004)
     if head:
         a = np.array([0, back * np.cos(t), back * -np.sin(t) * -1 + 0.09 + 0.045])
         c = a + np.array([0, 0.115 * np.cos(t), 0.115 * np.sin(t)])
 
         def pad(p):
-            return ellipsoid(p, c, (0.135, 0.085, 0.052)) * 0.6 + 0.4 * block(p, c, (0.125, 0.072, 0.042), 0.035)
+            return ellipsoid(p, c, (0.135, 0.085, 0.052)) * 0.6 + 0.4 * block(
+                p, c, (0.125, 0.072, 0.042), 0.035
+            )
 
-        b.shape(pad, c - [0.15, 0.1, 0.07], c + [0.15, 0.1, 0.07], 0.012, colour, stuff, error=0.004)
+        b.shape(
+            pad, c - [0.15, 0.1, 0.07], c + [0.15, 0.1, 0.07], 0.012, colour, stuff, error=0.004
+        )
         for s in (-0.05, 0.05):
-            b.tube([a + [s, -0.03, 0], c + [s, -0.03, 0]], 0.006, "8b8e90", "steel", sides=6, caps=False)
+            b.tube(
+                [a + [s, -0.03, 0], c + [s, -0.03, 0]],
+                0.006,
+                "8b8e90",
+                "steel",
+                sides=6,
+                caps=False,
+            )
     b.at()
 
 
@@ -179,9 +283,19 @@ def bench(b, x0, x1, y, z, back=0.58, colour="4a4d52", lean=16, stuff="cloth", d
         yy, zz = p[..., 1], p[..., 2] - 0.09
         u = yy * np.cos(t) + zz * np.sin(t)
         v = -yy * np.sin(t) + zz * np.cos(t)
-        return block(np.stack([p[..., 0], u, v], -1), (0, back / 2 - 0.03, 0.045), (w, back / 2, 0.05), 0.045) + seams(p[..., 0])
+        return block(
+            np.stack([p[..., 0], u, v], -1), (0, back / 2 - 0.03, 0.045), (w, back / 2, 0.05), 0.045
+        ) + seams(p[..., 0])
 
-    b.shape(cushion, (-w, -0.16, -0.13 - deep / 2 - 0.02), (w, 0.04, 0.13), 0.018, colour, stuff, error=0.005)
+    b.shape(
+        cushion,
+        (-w, -0.16, -0.13 - deep / 2 - 0.02),
+        (w, 0.04, 0.13),
+        0.018,
+        colour,
+        stuff,
+        error=0.005,
+    )
     b.shape(rest, (-w, -0.08, -0.02), (w, back, 0.36), 0.018, colour, stuff, error=0.005)
     b.at()
 
@@ -192,12 +306,31 @@ def steering(b, x, y, z, tilt=62, r=0.185, colour="1a1b1d", spokes=3):
     a = np.linspace(0, 2 * np.pi, 37)
     ring = np.stack([np.cos(a) * r, np.zeros_like(a), np.sin(a) * r], 1)
     b.tube(ring, 0.0145, colour, "leather", sides=8, caps=False)
-    b.lathe([(0.062, -0.035), (0.062, -0.012), (0.05, 0.0), (0, 0.004)], colour, "plastic", seg=18, bend=60)
-    way = [0, np.pi] if spokes == 2 else [0.1, np.pi - 0.1, np.pi / 2] if spokes == 3 else [0.35, -0.35, np.pi - 0.35, np.pi + 0.35]
+    b.lathe(
+        [(0.062, -0.035), (0.062, -0.012), (0.05, 0.0), (0, 0.004)],
+        colour,
+        "plastic",
+        seg=18,
+        bend=60,
+    )
+    way = (
+        [0, np.pi]
+        if spokes == 2
+        else [0.1, np.pi - 0.1, np.pi / 2]
+        if spokes == 3
+        else [0.35, -0.35, np.pi - 0.35, np.pi + 0.35]
+    )
     for w in way:
         c, s = np.cos(w), np.sin(w)
-        b.tube([[c * 0.04, -0.016, s * 0.04], [c * r * 0.6, -0.012, s * r * 0.6], [c * r, 0, s * r]], [0.019, 0.015, 0.012],
-               colour, "plastic", sides=6, flat=0.5, caps=False)
+        b.tube(
+            [[c * 0.04, -0.016, s * 0.04], [c * r * 0.6, -0.012, s * r * 0.6], [c * r, 0, s * r]],
+            [0.019, 0.015, 0.012],
+            colour,
+            "plastic",
+            sides=6,
+            flat=0.5,
+            caps=False,
+        )
     b.tube([[0, -0.03, 0], [0, -0.30, 0]], 0.036, colour, "plastic", sides=10)
     b.at()
 
@@ -212,14 +345,28 @@ def gauges(b, x, y, z, tilt=62, colours=("e8e6da", "e8e6da")):
         for i in range(9):
             a = np.radians(-130 + i * 32)
             d = np.array([np.sin(a), 0, -np.cos(a)])
-            b.tube([d * r * 0.72 + [0, 0.0015, 0], d * r * 0.9 + [0, 0.0015, 0]], 0.0011, "f0efe4", "dial", sides=3, caps=False)
+            b.tube(
+                [d * r * 0.72 + [0, 0.0015, 0], d * r * 0.9 + [0, 0.0015, 0]],
+                0.0011,
+                "f0efe4",
+                "dial",
+                sides=3,
+                caps=False,
+            )
         d = np.array([np.sin(-1.4), 0, -np.cos(-1.4)])
-        b.tube([[0, 0.002, 0], d * r * 0.8 + [0, 0.002, 0]], 0.0013, "e2502c", "dial", sides=3, caps=False)
+        b.tube(
+            [[0, 0.002, 0], d * r * 0.8 + [0, 0.002, 0]],
+            0.0013,
+            "e2502c",
+            "dial",
+            sides=3,
+            caps=False,
+        )
     b.at()
 
 
 def wiper(b, solid, hinge, tip, colour="151617", away=0.012):
-    """A parked wiper laid on the glass from its spindle to the tip, both (x, y) seen from in front."""
+    """A parked wiper laid on the glass, spindle to tip, both (x, y) seen from in front."""
     h, t = np.array(hinge, float), np.array(tip, float)
     s = np.linspace(0, 1, 9)[:, None]
     xy = h + (t - h) * s
@@ -235,13 +382,27 @@ def wiper(b, solid, hinge, tip, colour="151617", away=0.012):
     good = ~np.isnan(e).any(1)
     e = e[good]
     b.tube(e + np.array([0, 0.25, -1]) * (away * 0.72), 0.0042, "0f0f10", "rubber", sides=5)
-    b.tube([mid, e[len(e) // 2] + np.array([0, 0.25, -1]) * away], 0.005, colour, "plastic", sides=5)
+    b.tube(
+        [mid, e[len(e) // 2] + np.array([0, 0.25, -1]) * away], 0.005, colour, "plastic", sides=5
+    )
     b.at(*p[0])
     b.ball(0.013, 0.013, 0.013, colour, "plastic", sides=8, rings=5)
     b.at()
 
 
-def mirror(b, x, y, z, w=0.16, h=0.10, d=0.075, foot=(0.0, 0.0, 0.0), colour="1a1b1c", stuff="plastic", tuck=0.10):
+def mirror(
+    b,
+    x,
+    y,
+    z,
+    w=0.16,
+    h=0.10,
+    d=0.075,
+    foot=(0.0, 0.0, 0.0),
+    colour="1a1b1c",
+    stuff="plastic",
+    tuck=0.10,
+):
     """A door mirror for the right side, its glass towards the back. ``foot`` is where its arm
     meets the door."""
     c = np.array([x + w / 2 + tuck * 0, y, z])
@@ -251,15 +412,29 @@ def mirror(b, x, y, z, w=0.16, h=0.10, d=0.075, foot=(0.0, 0.0, 0.0), colour="1a
         k = ramp(-1, 1, p[..., 2] / d)
         q = np.stack([p[..., 0], p[..., 1], p[..., 2]], -1)
         s = 0.72 + 0.28 * np.sqrt(np.clip(k, 0, 1))
-        return block(np.stack([q[..., 0] / s, q[..., 1] / s, q[..., 2]], -1), (0, 0, 0), (w / 2, h / 2, d / 2), min(h, d) * 0.42)
+        return block(
+            np.stack([q[..., 0] / s, q[..., 1] / s, q[..., 2]], -1),
+            (0, 0, 0),
+            (w / 2, h / 2, d / 2),
+            min(h, d) * 0.42,
+        )
 
-    b.shape(shell, (-w / 2, -h / 2, -d / 2), (w / 2, h / 2, d / 2), 0.007, colour, stuff, error=0.0012)
+    b.shape(
+        shell, (-w / 2, -h / 2, -d / 2), (w / 2, h / 2, d / 2), 0.007, colour, stuff, error=0.0012
+    )
     b.at(c[0], c[1] - h * 0.40, c[2] + d / 2 + 0.0015)
     b.box(w * 0.86, h * 0.80, 0.004, "b9c2c8", "chrome", r=0.0015)
     b.at()
     a = np.asarray(foot, float)
     e = c + [-w * 0.42, -h * 0.25, 0]
-    b.tube([a, (a + e) / 2 + [0, -0.004, 0], e], [0.024, 0.017, 0.018], colour, "plastic", sides=8, flat=0.7)
+    b.tube(
+        [a, (a + e) / 2 + [0, -0.004, 0], e],
+        [0.024, 0.017, 0.018],
+        colour,
+        "plastic",
+        sides=8,
+        flat=0.7,
+    )
 
 
 def handle(b, solid, z, y, long=0.13, colour="1a1b1c", stuff="plastic", tall=0.022, away=0.028):
@@ -272,11 +447,31 @@ def handle(b, solid, z, y, long=0.13, colour="1a1b1c", stuff="plastic", tall=0.0
     b.tube(p, tall / 2, colour, stuff, sides=8, flat=1.0)
     c = ray(solid, np.array([[2.0, y, z]]), (-1, 0, 0))[0]
     b.at(c[0] - 0.004, c[1], c[2], rz=-90)
-    b.form(lambda a, t: (np.cos(a) * tall * 0.85 * (1 - t * 0), 0.006 * t, np.sin(a) * long * 0.36), 16, 2, "101112", "dark")
+    b.form(
+        lambda a, t: (np.cos(a) * tall * 0.85 * (1 - t * 0), 0.006 * t, np.sin(a) * long * 0.36),
+        16,
+        2,
+        "101112",
+        "dark",
+    )
     b.at()
 
 
-def lamp(b, x, y, z, rx, ry, deep=0.05, bulb=True, stuff="bowl", colour="d5d9dc", tilt=0.0, spin=0.0, ribs=0.0):
+def lamp(
+    b,
+    x,
+    y,
+    z,
+    rx,
+    ry,
+    deep=0.05,
+    bulb=True,
+    stuff="bowl",
+    colour="d5d9dc",
+    tilt=0.0,
+    spin=0.0,
+    ribs=0.0,
+):
     """A pressed reflector open towards -z with its bulb."""
     b.at(x, y, z, rx=-90 + tilt, ry=spin)
     n = 7
@@ -306,11 +501,25 @@ def plate(b, x, y, z, w=0.44, h=0.11, rear=True, tilt=0.0, frame="1b1c1d"):
     q = np.array([[-1, 0], [1, 0], [1, 1], [-1, 1]]) * [w / 2 - 0.004, h - 0.008] + [0, 0.004]
     p = np.c_[q, np.full(4, 0.0042)]
     uv = np.array([[left, 1 / 16], [right, 1 / 16], [right, 0], [left, 0]])
-    b.add(p, np.tile([0, 0, 1.0], (4, 1)), uv, [[0, 1, 2], [0, 2, 3]], "ffffff", "plate", value=1 / 16)
+    b.add(
+        p, np.tile([0, 0, 1.0], (4, 1)), uv, [[0, 1, 2], [0, 2, 3]], "ffffff", "plate", value=1 / 16
+    )
     b.at()
 
 
-def dash(b, x, y, z0, z1, colour="2a2b2d", bow=0.06, tall=0.30, hood=(0.37, 0.12), stuff="plastic", radio=True):
+def dash(
+    b,
+    x,
+    y,
+    z0,
+    z1,
+    colour="2a2b2d",
+    bow=0.06,
+    tall=0.30,
+    hood=(0.37, 0.12),
+    stuff="plastic",
+    radio=True,
+):
     """A dashboard from under the screen (z0) to its lip (z1), ``hood`` over the driver's dials."""
 
     def at(p):
@@ -329,7 +538,9 @@ def dash(b, x, y, z0, z1, colour="2a2b2d", bow=0.06, tall=0.30, hood=(0.37, 0.12
         shelf = block(p, (-0.36, y - 0.14, z1 + 0.02), (0.17, 0.045, 0.09), 0.02)
         return less(d, shelf, 0.008)
 
-    b.shape(at, (-x, y - tall - 0.02, z0), (x, y + 0.08, z1 + 0.02), 0.013, colour, stuff, error=0.003)
+    b.shape(
+        at, (-x, y - tall - 0.02, z0), (x, y + 0.08, z1 + 0.02), 0.013, colour, stuff, error=0.003
+    )
     if radio:
         b.at(0, y - 0.20, z1 + 0.002)
         b.box(0.18, 0.05, 0.012, "111214", "gloss", r=0.003)
@@ -391,7 +602,9 @@ def label(b, at, w, h, name, turn=0, colour="ffffff", value=0.0, tilt=0.0, fine=
     b.at()
 
 
-def decal(b, solid, at, w, h, name, turn=0, value=-1.0, tilt=0.0, fine=0.09, away=0.0025, colour="ffffff"):
+def decal(
+    b, solid, at, w, h, name, turn=0, value=-1.0, tilt=0.0, fine=0.09, away=0.0025, colour="ffffff"
+):
     """A print that follows the panel it is stuck to."""
     u0, v0, u1, v1 = PRINTS[name] if isinstance(name, str) else name
     s, t = np.meshgrid(np.linspace(0, 1, 2 + int(w / fine)), np.linspace(0, 1, 2 + int(h / fine)))
@@ -404,7 +617,12 @@ def decal(b, solid, at, w, h, name, turn=0, value=-1.0, tilt=0.0, fine=0.09, awa
     flip = p[..., 0].mean() < -1e-6
     side = np.where(p[..., :1] < 0, FLIP, 1.0) if not flip else np.broadcast_to(FLIP, p.shape)
     way = -out * side
-    q = np.stack([ray(solid, r + 0.3 * -w_, w_, far=0.6, steps=120) for r, w_ in zip((p * side).reshape(-1, 3), way.reshape(-1, 3), strict=True)])
+    q = np.stack(
+        [
+            ray(solid, r + 0.3 * -w_, w_, far=0.6, steps=120)
+            for r, w_ in zip((p * side).reshape(-1, 3), way.reshape(-1, 3), strict=True)
+        ]
+    )
     assert np.isfinite(q).all(), f"{name} hangs over the panel's edge"
     q = q.reshape(p.shape) * side + out * away
     uv = np.stack([u0 + (u1 - u0) * s, v0 + (v1 - v0) * t], 2)
@@ -428,12 +646,15 @@ def rack(b, car, zs, x, high, bar, rows=6, r=0.010):
         foot = car.lift(z, x) - 0.006
         b.tube([[-x, foot, z], [-x, h, z], [x, h, z], [x, foot, z]], r * 1.1, bar, "steel", sides=8)
     for u in np.linspace(-x, x, rows):
-        line = [[u, car.lift(z) + high + r, z + (-0.03 if i == 0 else 0.04 if i == len(zs) - 1 else 0)] for i, z in enumerate(zs)]
+        line = [
+            [u, car.lift(z) + high + r, z + (-0.03 if i == 0 else 0.04 if i == len(zs) - 1 else 0)]
+            for i, z in enumerate(zs)
+        ]
         b.tube(line, r * 0.9, bar, "steel", sides=7)
 
 
 def seat_on(solid, x, y, z=-4.0):
-    """Where something fixed to the nose (z < 0) or the tail lies, and the turn that sets it flush."""
+    """Where something fixed to the nose (z < 0) or the tail lies, and its turn to sit flush."""
     way = np.array([0, 0, -np.sign(z)])
     p = ray(solid, np.array([[x, y, z], [x + 0.03, y, z], [x - 0.03, y, z]]), way)
     turn = np.degrees(np.arctan2(p[1, 2] - p[2, 2], p[1, 0] - p[2, 0]))
@@ -470,14 +691,32 @@ def looking_glass(b, x, y, z, w=0.21):
     b.at()
 
 
-def cabin(b, car, eye, panel, cloth, black="232426", rear=None, helm=(0.18, 3, 62), glass=None, shelf=None, floor=0.27, width=0.48, second=None, head=True, stuff="cloth"):
+def cabin(
+    b,
+    car,
+    eye,
+    panel,
+    cloth,
+    black="232426",
+    rear=None,
+    helm=(0.18, 3, 62),
+    glass=None,
+    shelf=None,
+    floor=0.27,
+    width=0.48,
+    second=None,
+    head=True,
+    stuff="cloth",
+):
     """Front seats, dashboard and wheel. ``eye`` is the driver's seat (x, y, z), ``panel`` the
     dashboard (half width, top, front, lip), ``rear`` benches as (half width, y, z, back)."""
     x, y, z = eye
     w, top, z0, z1 = panel
     with b.near():
         dash(b, w, top, z0, z1, colour=black, hood=(x, 0.115))
-        pane(b, -w - 0.03, w + 0.03, floor - 0.02, top - 0.03, z0 + 0.03, "141414", "dark", back=True)
+        pane(
+            b, -w - 0.03, w + 0.03, floor - 0.02, top - 0.03, z0 + 0.03, "141414", "dark", back=True
+        )
         r, spokes, tilt = helm
         at = (x, y + 0.29, z1 + 0.13)
         steering(b, *at, tilt=tilt, r=r, spokes=spokes)
@@ -510,11 +749,27 @@ def signal(b, car, x, y, w, h, colour, stuff, end=-1, away=0.0, deep=0.012, soli
 def eye(b, x, y, z, r, turn=0.0, colour="cfd4d8", lens=True):
     """A projector lamp: a ring, a dark barrel and a lens like a marble."""
     b.at(x, y, z, rx=-90, ry=turn)
-    b.lathe([(r, 0.0), (r * 1.04, 0.012), (r * 0.9, 0.016), (r * 0.84, 0.004)], colour, "chrome", seg=24, flip=False)
+    b.lathe(
+        [(r, 0.0), (r * 1.04, 0.012), (r * 0.9, 0.016), (r * 0.84, 0.004)],
+        colour,
+        "chrome",
+        seg=24,
+        flip=False,
+    )
     b.disc(r * 0.88, 0.003, "0a0b0c", "gloss", seg=20)
     if lens:
         b.at(x, y, z - 0.002, rx=-90, ry=turn)
-        b.form(lambda a, t: (np.sin(a) * r * 0.74 * np.cos(t * 1.5708), 0.4 * r * np.sin(t * 1.5708), np.cos(a) * r * 0.74 * np.cos(t * 1.5708)), 18, 5, "eef4fa", "head")
+        b.form(
+            lambda a, t: (
+                np.sin(a) * r * 0.74 * np.cos(t * 1.5708),
+                0.4 * r * np.sin(t * 1.5708),
+                np.cos(a) * r * 0.74 * np.cos(t * 1.5708),
+            ),
+            18,
+            5,
+            "eef4fa",
+            "head",
+        )
     b.at()
 
 
@@ -527,17 +782,35 @@ def bundle(b, x, y, z, w, h, d, colour, seed=0, rope="8a7a55", stuff="canvas"):
         v = p[..., 2] / (d / 2)
         d0 = block(p, (0, h / 2, 0), (w / 2, h / 2, d / 2), min(w, h, d) * 0.40)
         sag = 0.018 * noise(p, 7, seed) + 0.006 * noise(p * [1, 0.3, 1], 26, seed + 2)
-        tie = 0.022 * (np.exp(-(((v - 0.38) / 0.06) ** 2)) + np.exp(-(((v + 0.42) / 0.06) ** 2))) + 0.012 * np.exp(-((u / 0.05) ** 2))
+        tie = 0.022 * (
+            np.exp(-(((v - 0.38) / 0.06) ** 2)) + np.exp(-(((v + 0.42) / 0.06) ** 2))
+        ) + 0.012 * np.exp(-((u / 0.05) ** 2))
         return d0 + sag + tie
 
-    b.shape(at, (-w / 2 - 0.02, -0.02, -d / 2 - 0.02), (w / 2 + 0.02, h + 0.04, d / 2 + 0.02), 0.016, colour, stuff, error=0.003)
+    b.shape(
+        at,
+        (-w / 2 - 0.02, -0.02, -d / 2 - 0.02),
+        (w / 2 + 0.02, h + 0.04, d / 2 + 0.02),
+        0.016,
+        colour,
+        stuff,
+        error=0.003,
+    )
     b.at()
     for v in (0.38, -0.42):
         a = np.linspace(0, np.pi * 2, 22)
         line = []
         for t in a:
             q = np.array([x + np.cos(t) * w, y + h / 2 + np.sin(t) * h * 1.2, z + v * d / 2])
-            line.append(ray(lambda p: at(p - [x, y, z]), q[None], np.array([-np.cos(t) * w, -np.sin(t) * h * 1.2, 0]), far=1.5, steps=200)[0])
+            line.append(
+                ray(
+                    lambda p: at(p - [x, y, z]),
+                    q[None],
+                    np.array([-np.cos(t) * w, -np.sin(t) * h * 1.2, 0]),
+                    far=1.5,
+                    steps=200,
+                )[0]
+            )
         line = np.array(line)
         line = line[~np.isnan(line).any(1)]
         if len(line) > 6:

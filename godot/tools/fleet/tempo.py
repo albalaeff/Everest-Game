@@ -27,7 +27,11 @@ def solid(p):
     # The box its passengers sit in, higher and wider.
     side = 0.725 - 0.030 * np.clip((y - 1.0) / 0.9, 0, 1) ** 2
     box = meet(x - side, y - 1.905 + 0.045 * (x / 0.7) ** 2, 0.085)
-    box = meet(box, meet(-0.545 - z + 0.02 * (x / 0.7) ** 2, z - 1.790 + 0.025 * (x / 0.7) ** 2, 0.05), 0.075)
+    box = meet(
+        box,
+        meet(-0.545 - z + 0.02 * (x / 0.7) ** 2, z - 1.790 + 0.025 * (x / 0.7) ** 2, 0.05),
+        0.075,
+    )
     box = meet(box, 0.385 - y, 0.03)
     d = join(cab, box, 0.02)
     r = np.hypot(y - R, z - REAR)
@@ -39,8 +43,16 @@ def solid(p):
 def build():
     b = Build("Tempo")
     s = Skin(solid, (0, 0.30, -1.56), (0.80, 1.98, 1.86), 0.011)
-    s.mark("well", lambda p: drum(p, R, REAR, WELL + 0.0035), lambda m: np.hypot(m[:, 1] - R, m[:, 2] - REAR) < WELL + 0.03)
-    s.mark("well", lambda p: drum(p, R, FRONT, 0.3235), lambda m: (np.hypot(m[:, 1] - R, m[:, 2] - FRONT) < 0.35) & (m[:, 0] < 0.172))
+    s.mark(
+        "well",
+        lambda p: drum(p, R, REAR, WELL + 0.0035),
+        lambda m: np.hypot(m[:, 1] - R, m[:, 2] - REAR) < WELL + 0.03,
+    )
+    s.mark(
+        "well",
+        lambda p: drum(p, R, FRONT, 0.3235),
+        lambda m: (np.hypot(m[:, 1] - R, m[:, 2] - FRONT) < 0.35) & (m[:, 0] < 0.172),
+    )
     s.mark("under", lambda p: p[..., 1] - 0.44, lambda m: m[:, 4] < -0.72)
     up = lambda m: (m[:, 3] > 0.3) & (m[:, 1] > 0.95)
     for o in (
@@ -67,7 +79,22 @@ def build():
     s.mark("black", band(0.918, 0.934), lower)
     s.mark("black", band(0.566, 0.582), lower)
     skin = ("paint", "seal", "green", "black")
-    s.gap(Outline("side", [(-1.180, 0.500), (-1.180, 0.98), (-0.920, 1.640), (-0.590, 1.650), (-0.590, 0.450), (-0.880, 0.450)], 0.05), lambda m: aside(m) & (m[:, 2] < -0.56), over=skin)
+    s.gap(
+        Outline(
+            "side",
+            [
+                (-1.180, 0.500),
+                (-1.180, 0.98),
+                (-0.920, 1.640),
+                (-0.590, 1.650),
+                (-0.590, 0.450),
+                (-0.880, 0.450),
+            ],
+            0.05,
+        ),
+        lambda m: aside(m) & (m[:, 2] < -0.56),
+        over=skin,
+    )
     s.gap(lambda p: p[..., 1] - 1.030, lambda m: aside(m) & (m[:, 2] > -0.5), over=skin)
     b.body(
         s,
@@ -75,17 +102,34 @@ def build():
             tint=0.30,
             green=dict(colour="1f8a4c", stuff="lacquer"),
             black=dict(colour="1a2622", stuff="lacquer"),
-            ring=dict(colour="c9cdd0", stuff="chrome", sink=-0.006, wall="c9cdd0", wall_stuff="chrome"),
-            frame=dict(colour="8d9294", stuff="steel", sink=-0.004, wall="8d9294", wall_stuff="steel"),
+            ring=dict(
+                colour="c9cdd0", stuff="chrome", sink=-0.006, wall="c9cdd0", wall_stuff="chrome"
+            ),
+            frame=dict(
+                colour="8d9294", stuff="steel", sink=-0.004, wall="8d9294", wall_stuff="steel"
+            ),
             hole=dict(open=True, sink=0.0, reveal=0.035, frame="8d9294"),
         ),
     )
-    b.liner(s, lambda m: (m[:, 1] > 0.42) | (m[:, 4] < -0.5), 0.034, [(0.46, "4a4742", "plastic"), (1.02, "9aa39c", "plastic"), (1.70, "c9cdc4", "plastic"), (9, "d6d8cf", "plastic")], skip=(*CUTS, "hole"))
+    b.liner(
+        s,
+        lambda m: (m[:, 1] > 0.42) | (m[:, 4] < -0.5),
+        0.034,
+        [
+            (0.46, "4a4742", "plastic"),
+            (1.02, "9aa39c", "plastic"),
+            (1.70, "c9cdc4", "plastic"),
+            (9, "d6d8cf", "plastic"),
+        ],
+        skip=(*CUTS, "hole"),
+    )
     trim(b)
     b.place("HubF", 0, R, FRONT)
     b.place("HubRL", -0.600, R, REAR)
     b.place("HubRR", 0.600, R, REAR)
-    b.wheels = dict(Wheel=parts.steel_wheel(R, 0.150, 0.145, colour="c9cac6", cap="2a2b2c", holes=6))
+    b.wheels = dict(
+        Wheel=parts.steel_wheel(R, 0.150, 0.145, colour="c9cac6", cap="2a2b2c", holes=6)
+    )
     return b
 
 
@@ -101,14 +145,36 @@ def trim(b):
             b.at(0.600, y, 1.772)
             b.box(0.13, 0.060, 0.022, c, k, r=0.008)
         b.at()
-        b.tube([[0.475, 0.95, 1.79], [0.475, 0.95, 1.835], [0.475, 1.45, 1.835], [0.475, 1.45, 1.79]], 0.012, bright, "chrome", sides=8)
+        b.tube(
+            [[0.475, 0.95, 1.79], [0.475, 0.95, 1.835], [0.475, 1.45, 1.835], [0.475, 1.45, 1.79]],
+            0.012,
+            bright,
+            "chrome",
+            sides=8,
+        )
         b.at(0.600, 0.150, REAR + WELL + 0.02, rx=4)
         b.box(0.18, 0.20, 0.006, "141414", "rubber", r=0.002)
         b.at()
         with b.near():
             # Two benches face each other.
-            b.shape(lambda p: block(p, (0.520, 0.800, 0.62), (0.165, 0.060, 1.09), 0.03), (0.34, 0.72, -0.49), (0.70, 0.88, 1.73), 0.016, "2f4c7c", "leather", error=0.004)
-            b.shape(lambda p: block(p, (0.655, 1.000, 0.62), (0.022, 0.085, 1.09), 0.02), (0.62, 0.90, -0.49), (0.69, 1.10, 1.73), 0.014, "2f4c7c", "leather", error=0.004)
+            b.shape(
+                lambda p: block(p, (0.520, 0.800, 0.62), (0.165, 0.060, 1.09), 0.03),
+                (0.34, 0.72, -0.49),
+                (0.70, 0.88, 1.73),
+                0.016,
+                "2f4c7c",
+                "leather",
+                error=0.004,
+            )
+            b.shape(
+                lambda p: block(p, (0.655, 1.000, 0.62), (0.022, 0.085, 1.09), 0.02),
+                (0.62, 0.90, -0.49),
+                (0.69, 1.10, 1.73),
+                0.014,
+                "2f4c7c",
+                "leather",
+                error=0.004,
+            )
             b.at(0.520, 0.44, 0.62)
             b.box(0.30, 0.29, 2.10, "6b7069", "plastic", r=0.01)
             b.at()
@@ -116,14 +182,39 @@ def trim(b):
     # Mudguard over the single front wheel.
     a = np.linspace(-0.42, np.pi * 0.86, 15)
     for w in np.linspace(-0.055, 0.055, 2):
-        b.tube(np.stack([np.full(15, w * 1.6), R + np.sin(a) * 0.292, FRONT - np.cos(a) * 0.292], 1), 0.010, black, "gloss", sides=6)
+        b.tube(
+            np.stack([np.full(15, w * 1.6), R + np.sin(a) * 0.292, FRONT - np.cos(a) * 0.292], 1),
+            0.010,
+            black,
+            "gloss",
+            sides=6,
+        )
     u = np.linspace(-1, 1, 7)
-    grid = np.array([[[0.088 * q, R + np.sin(t) * (0.300 - 0.014 * q * q), FRONT - np.cos(t) * (0.300 - 0.014 * q * q)] for q in u] for t in a])
+    grid = np.array(
+        [
+            [
+                [
+                    0.088 * q,
+                    R + np.sin(t) * (0.300 - 0.014 * q * q),
+                    FRONT - np.cos(t) * (0.300 - 0.014 * q * q),
+                ]
+                for q in u
+            ]
+            for t in a
+        ]
+    )
     b.grid(grid, black, "gloss", both=True)
     # The fork, a bumper bar and the step at the back.
     for x in (-0.095, 0.095):
         b.tube([[x, R, FRONT], [x, 0.50, FRONT + 0.06]], 0.016, "2a2b2c", "steel", sides=8)
-    b.tube([[-0.36, 0.475, -1.33], [-0.27, 0.470, -1.52], [0.27, 0.470, -1.52], [0.36, 0.475, -1.33]], 0.020, bright, "chrome", sides=10, n=18)
+    b.tube(
+        [[-0.36, 0.475, -1.33], [-0.27, 0.470, -1.52], [0.27, 0.470, -1.52], [0.36, 0.475, -1.33]],
+        0.020,
+        bright,
+        "chrome",
+        sides=10,
+        n=18,
+    )
     b.at(0, 0.300, 1.845)
     b.box(0.86, 0.030, 0.17, "4b4d4e", "steel", r=0.006)
     b.at()
@@ -137,10 +228,33 @@ def trim(b):
     parts.decal(b, solid, (0, 1.688, -1.030), 0.56, 0.069, "route3", 180, tilt=-28, fine=0.05)
     parts.wiper(b, solid, (0.10, 1.045), (-0.30, 1.30))
     with b.near():
-        parts.dash(b, 0.33, 1.030, -1.36, -1.17, colour="2a2c2d", bow=0.0, tall=0.22, hood=(0.0, 0.10), radio=False)
+        parts.dash(
+            b,
+            0.33,
+            1.030,
+            -1.36,
+            -1.17,
+            colour="2a2c2d",
+            bow=0.0,
+            tall=0.22,
+            hood=(0.0, 0.10),
+            radio=False,
+        )
         parts.gauges(b, 0.0, 1.030, -1.180, tilt=60)
         parts.steering(b, 0.0, 1.090, -1.070, tilt=50, r=0.17, spokes=2)
-        parts.seat(b, 0.0, 0.840, -0.700, wide=0.52, colour="25272b", back=0.42, head=False, deep=0.40, lean=6, stuff="leather")
+        parts.seat(
+            b,
+            0.0,
+            0.840,
+            -0.700,
+            wide=0.52,
+            colour="25272b",
+            back=0.42,
+            head=False,
+            deep=0.40,
+            lean=6,
+            stuff="leather",
+        )
         parts.pane(b, -0.62, 0.62, 0.44, 1.20, -0.500, "8c958e", "plastic", back=True)
         parts.pane(b, -0.62, 0.62, 0.44, 1.20, -0.504, "8c958e", "plastic")
     b.place("Helm", 0.0, 1.090, -1.070)

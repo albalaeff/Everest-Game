@@ -97,6 +97,7 @@ public partial class ExpeditionCar : RigidBody3D
     }
 
     internal void ToggleLights() => _lights.Toggle();
+    internal void Shine(NightLights lights) => lights.Glares(_body.Heads, _body.Tails, Transform, _lights.Level, _lights.Stopping);
 
     public override void _PhysicsProcess(double delta)
     {

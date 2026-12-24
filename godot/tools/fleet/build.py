@@ -1,8 +1,9 @@
 """Builds the city's vehicles into godot/vehicles.
 
-    uv venv --python 3.13 .venv
-    uv pip install --python .venv/bin/python bpy numpy scipy scikit-image numba meshoptimizer==0.2.30a0 pillow
-    .venv/bin/python build.py ../../vehicles [Rank Kite ...]
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python \\
+    bpy numpy scipy scikit-image numba meshoptimizer==0.2.30a0 pillow
+.venv/bin/python build.py ../../vehicles [Rank Kite ...]
 """
 
 import importlib
@@ -37,7 +38,9 @@ def one(job):
     name, folder = job
     module, _, make = FLEET[name].partition(":")
     car = getattr(importlib.import_module(module), make or "build")()
-    car.save(os.path.join(folder, name + ".glb"), middle=MIDDLE.get(name, 6500), far=600 if make else 900)
+    car.save(
+        os.path.join(folder, name + ".glb"), middle=MIDDLE.get(name, 6500), far=600 if make else 900
+    )
 
 
 def main():

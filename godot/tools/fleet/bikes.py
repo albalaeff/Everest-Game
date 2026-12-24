@@ -15,7 +15,9 @@ def hull(p, top, bottom, half, ends, n=2.6, r=0.03):
     a, b, w = top(z), bottom(z), np.maximum(half(z), 0.004)
     h = np.maximum((a - b) / 2, 0.004)
     s = ((x / w) ** n + (np.abs(y - (a + b) / 2) / h) ** n) ** (1 / n)
-    return meet((s - 1) * np.minimum(w, h), np.abs(z - (ends[0] + ends[1]) / 2) - (ends[1] - ends[0]) / 2, r)
+    return meet(
+        (s - 1) * np.minimum(w, h), np.abs(z - (ends[0] + ends[1]) / 2) - (ends[1] - ends[0]) / 2, r
+    )
 
 
 def wheel(r, rim, wide, spokes=6, colour="26282a", disc=0.13):
@@ -24,12 +26,35 @@ def wheel(r, rim, wide, spokes=6, colour="26282a", disc=0.13):
     h = wide / 2
     s = r - rim
     a = np.linspace(0.12, np.pi / 2, 9)
-    line = [(rim - 0.004, h * 0.62)] + [(rim + s * np.sin(t) ** 0.9, h * np.cos(t) ** 0.55) for t in a]
+    line = [(rim - 0.004, h * 0.62)] + [
+        (rim + s * np.sin(t) ** 0.9, h * np.cos(t) ** 0.55) for t in a
+    ]
     w.at(rz=-90)
-    w.lathe([*[(x, -y) for x, y in line], *reversed(line[:-1])], "17181a", "tyre", seg=44, bend=75, value=1.3)
     w.lathe(
-        [(rim + 0.005, -h * 0.60), (rim + 0.004, -h * 0.72), (rim - 0.008, -h * 0.66), (rim - 0.020, -h * 0.30), (rim - 0.024, 0), (rim - 0.020, h * 0.30), (rim - 0.008, h * 0.66), (rim + 0.004, h * 0.72), (rim + 0.005, h * 0.60)],
-        colour, "alloy", seg=44, flip=True, bend=60,
+        [*[(x, -y) for x, y in line], *reversed(line[:-1])],
+        "17181a",
+        "tyre",
+        seg=44,
+        bend=75,
+        value=1.3,
+    )
+    w.lathe(
+        [
+            (rim + 0.005, -h * 0.60),
+            (rim + 0.004, -h * 0.72),
+            (rim - 0.008, -h * 0.66),
+            (rim - 0.020, -h * 0.30),
+            (rim - 0.024, 0),
+            (rim - 0.020, h * 0.30),
+            (rim - 0.008, h * 0.66),
+            (rim + 0.004, h * 0.72),
+            (rim + 0.005, h * 0.60),
+        ],
+        colour,
+        "alloy",
+        seg=44,
+        flip=True,
+        bend=60,
     )
 
     def star(p):
@@ -43,14 +68,45 @@ def wheel(r, rim, wide, spokes=6, colour="26282a", disc=0.13):
         return meet(d, np.abs(p[..., 1]) - 0.012 - 0.010 * (1 - q / rim), 0.004)
 
     w.shape(star, (-rim, -0.035, -rim), (rim, 0.035, rim), 0.0055, colour, "alloy", error=0.0012)
-    w.lathe([(0.0, -h - 0.004), (0.030, -h - 0.004), (0.034, -h * 0.8), (0.034, h * 0.8), (0.030, h + 0.004), (0, h + 0.004)], colour, "alloy", seg=20)
+    w.lathe(
+        [
+            (0.0, -h - 0.004),
+            (0.030, -h - 0.004),
+            (0.034, -h * 0.8),
+            (0.034, h * 0.8),
+            (0.030, h + 0.004),
+            (0, h + 0.004),
+        ],
+        colour,
+        "alloy",
+        seg=20,
+    )
     if disc:
         y = -h * 0.80
-        w.lathe([(disc * 0.62, y - 0.002), (disc, y - 0.002), (disc, y + 0.002), (disc * 0.62, y + 0.002), (disc * 0.62, y - 0.002)], "b9bdc0", "steel", seg=36, bend=30)
+        w.lathe(
+            [
+                (disc * 0.62, y - 0.002),
+                (disc, y - 0.002),
+                (disc, y + 0.002),
+                (disc * 0.62, y + 0.002),
+                (disc * 0.62, y - 0.002),
+            ],
+            "b9bdc0",
+            "steel",
+            seg=36,
+            bend=30,
+        )
         for i in range(5):
             t = i * 2 * np.pi / 5
             c = np.array([np.cos(t), 0, np.sin(t)])
-            w.tube([c * 0.028 + [0, y, 0], c * disc * 0.64 + [0, y, 0]], 0.0065, "303234", "steel", sides=6, flat=0.5)
+            w.tube(
+                [c * 0.028 + [0, y, 0], c * disc * 0.64 + [0, y, 0]],
+                0.0065,
+                "303234",
+                "steel",
+                sides=6,
+                flat=0.5,
+            )
     w.at()
     return w
 
@@ -61,7 +117,11 @@ def guard(b, y, z, r, start, end, half, colour, stuff="paint", skirt=0.03, thick
     def at(s, t):
         a = np.radians(start + (end - start) * t)
         u = (s - 0.5) * 2
-        taper = 1 - point * np.clip((t - 0.7) / 0.3, 0, 1) ** 2 - point * np.clip((0.2 - t) / 0.2, 0, 1) ** 2
+        taper = (
+            1
+            - point * np.clip((t - 0.7) / 0.3, 0, 1) ** 2
+            - point * np.clip((0.2 - t) / 0.2, 0, 1) ** 2
+        )
         x = half * taper * np.sin(u * 1.35) / np.sin(1.35)
         d = r + 0.004 - skirt * (1 - np.cos(u * 1.35)) / (1 - np.cos(1.35))
         return x, y + np.sin(a) * d, z + np.cos(a) * d
@@ -75,7 +135,12 @@ def guard(b, y, z, r, start, end, half, colour, stuff="paint", skirt=0.03, thick
     inner[..., 0] *= 0.96
     b.grid(p, colour, stuff)
     b.grid(inner, "0f0f10", "plastic", flip=True)
-    for edge in (np.stack([p[:, 0], inner[:, 0]]), np.stack([inner[:, -1], p[:, -1]]), np.stack([inner[0], p[0]]), np.stack([p[-1], inner[-1]])):
+    for edge in (
+        np.stack([p[:, 0], inner[:, 0]]),
+        np.stack([inner[:, -1], p[:, -1]]),
+        np.stack([inner[0], p[0]]),
+        np.stack([p[-1], inner[-1]]),
+    ):
         b.grid(edge, colour, stuff)
 
 
@@ -88,20 +153,59 @@ def spring(b, a, c, r=0.027, turns=8, wire=0.0055, colour="b32a22"):
     up = np.cross(d, side)
     t = np.linspace(0.10, 0.90, turns * 9)
     w = t * turns * 2 * np.pi / 0.8
-    b.tube(a + (c - a) * t[:, None] + (np.cos(w)[:, None] * side + np.sin(w)[:, None] * up) * r, wire, colour, "lacquer", sides=5, caps=False)
+    b.tube(
+        a + (c - a) * t[:, None] + (np.cos(w)[:, None] * side + np.sin(w)[:, None] * up) * r,
+        wire,
+        colour,
+        "lacquer",
+        sides=5,
+        caps=False,
+    )
     for e in (a, c):
         b.at(*e, rz=90)
-        b.lathe([(0, -0.016), (0.017, -0.016), (0.017, 0.016), (0, 0.016)], "2a2b2c", "rubber", seg=12)
+        b.lathe(
+            [(0, -0.016), (0.017, -0.016), (0.017, 0.016), (0, 0.016)], "2a2b2c", "rubber", seg=12
+        )
     b.at()
 
 
 def looking(b, x, y, z, foot, round_=False):
     """A mirror on its stalk, the right-hand one."""
-    b.tube([foot, [foot[0] + (x - foot[0]) * 0.35, foot[1] + (y - foot[1]) * 0.55, z - 0.02], [x, y - 0.02, z - 0.012]], 0.0055, BLACK, "plastic", sides=7, n=8)
+    b.tube(
+        [
+            foot,
+            [foot[0] + (x - foot[0]) * 0.35, foot[1] + (y - foot[1]) * 0.55, z - 0.02],
+            [x, y - 0.02, z - 0.012],
+        ],
+        0.0055,
+        BLACK,
+        "plastic",
+        sides=7,
+        n=8,
+    )
     b.at(x, y, z, rz=-8)
-    b.shape(lambda p: meet(ellipsoid(p, (0, 0, 0.012), (0.066, 0.043 + 0.018 * round_, 0.034)), p[..., 2] - 0.012, 0.004), (-0.07, -0.065, -0.03), (0.07, 0.065, 0.02), 0.006, BLACK, "plastic", error=0.0012)
+    b.shape(
+        lambda p: meet(
+            ellipsoid(p, (0, 0, 0.012), (0.066, 0.043 + 0.018 * round_, 0.034)),
+            p[..., 2] - 0.012,
+            0.004,
+        ),
+        (-0.07, -0.065, -0.03),
+        (0.07, 0.065, 0.02),
+        0.006,
+        BLACK,
+        "plastic",
+        error=0.0012,
+    )
     b.at(x, y, z + 0.013, rz=-8)
-    b.form(lambda a, t: (np.cos(a) * t * 0.058, np.sin(a) * t * (0.036 + 0.017 * round_), 0.0 * t), 24, 2, "c6ced4", "chrome", flip=True)
+    b.form(
+        lambda a, t: (np.cos(a) * t * 0.058, np.sin(a) * t * (0.036 + 0.017 * round_), 0.0 * t),
+        24,
+        2,
+        "c6ced4",
+        "chrome",
+        flip=True,
+    )
     b.at()
 
 
@@ -115,7 +219,19 @@ def blinker(b, x, y, z, foot):
 def lens(b, x, y, z, rx, ry, bulge, tilt=0.0):
     """The clear front of a lamp."""
     b.at(x, y, z, rx=-90 + tilt)
-    b.form(lambda a, t: (np.sin(a) * rx * np.cos(t * 1.5708), bulge * np.sin(t * 1.5708), np.cos(a) * ry * np.cos(t * 1.5708)), 28, 6, "eef2f4", "lens", value=0.04, glass=True)
+    b.form(
+        lambda a, t: (
+            np.sin(a) * rx * np.cos(t * 1.5708),
+            bulge * np.sin(t * 1.5708),
+            np.cos(a) * ry * np.cos(t * 1.5708),
+        ),
+        28,
+        6,
+        "eef2f4",
+        "lens",
+        value=0.04,
+        glass=True,
+    )
     b.at()
 
 
@@ -135,9 +251,13 @@ def moto():
     R, F, B = 0.315, -0.676, 0.676
     half = dict(half=True, error=0.0011)
     # Tank, with room for the knees, and the shrouds that run from it down to the engine.
-    top = flow((-0.42, 0.880), (-0.33, 0.955), (-0.20, 1.000), (-0.08, 0.975), (0.06, 0.880), (0.12, 0.850))
+    top = flow(
+        (-0.42, 0.880), (-0.33, 0.955), (-0.20, 1.000), (-0.08, 0.975), (0.06, 0.880), (0.12, 0.850)
+    )
     low = flow((-0.42, 0.82), (-0.30, 0.795), (0.0, 0.775), (0.12, 0.775))
-    wide = flow((-0.40, 0.070), (-0.30, 0.125), (-0.18, 0.142), (-0.04, 0.120), (0.08, 0.075), (0.12, 0.066))
+    wide = flow(
+        (-0.40, 0.070), (-0.30, 0.125), (-0.18, 0.142), (-0.04, 0.120), (0.08, 0.075), (0.12, 0.066)
+    )
 
     def tank(p):
         d = hull(p, top, low, wide, (-0.385, 0.105), 2.5, 0.045)
@@ -150,24 +270,42 @@ def moto():
     b.shape(tank, (0, 0.74, -0.42), (0.17, 1.03, 0.13), 0.0062, "ffffff", "paint", **half)
 
     # Swept back into the tank's side, with a point towards the wheel.
-    blade = np.array([(-0.130, 0.905), (-0.330, 0.915), (-0.470, 0.835), (-0.395, 0.715), (-0.335, 0.700), (-0.250, 0.800)])
+    blade = np.array(
+        [
+            (-0.130, 0.905),
+            (-0.330, 0.915),
+            (-0.470, 0.835),
+            (-0.395, 0.715),
+            (-0.335, 0.700),
+            (-0.250, 0.800),
+        ]
+    )
 
     def shroud(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
         d = np.full(x.shape, -1.0)
-        for (z0, y0), (z1, y1) in zip(blade, np.roll(blade, -1, 0)):
+        for (z0, y0), (z1, y1) in zip(blade, np.roll(blade, -1, 0), strict=True):
             n = np.array([y1 - y0, z0 - z1]) / np.hypot(y1 - y0, z0 - z1)
             d = meet(d, (z - z0) * n[0] + (y - y0) * n[1], 0.012)
-        bulge = 0.118 + 0.040 * np.clip((-0.14 - z) / 0.28, 0, 1) - 0.9 * (y - 0.84) ** 2 - 0.012 * np.clip((y - 0.83) / 0.08, 0, 1)
+        bulge = (
+            0.118
+            + 0.040 * np.clip((-0.14 - z) / 0.28, 0, 1)
+            - 0.9 * (y - 0.84) ** 2
+            - 0.012 * np.clip((y - 0.83) / 0.08, 0, 1)
+        )
         rib = 0.004 * np.exp(-(((y - 0.845 - 0.35 * (z + 0.40)) / 0.010) ** 2))
         return meet(np.abs(x - bulge) - 0.013 - rib, d, 0.010)
 
     with b.both():
-        b.shape(shroud, (0.07, 0.67, -0.50), (0.19, 0.94, -0.10), 0.0055, "ffffff", "paint", error=0.001)
+        b.shape(
+            shroud, (0.07, 0.67, -0.50), (0.19, 0.94, -0.10), 0.0055, "ffffff", "paint", error=0.001
+        )
         parts_label(b, 0.147, 0.905, -0.17)
     # Filler cap.
     b.at(0, 0.997, -0.185, rx=2)
-    b.lathe([(0.044, -0.002), (0.044, 0.004), (0.036, 0.007), (0, 0.007)], "b9bdc0", "steel", seg=26)
+    b.lathe(
+        [(0.044, -0.002), (0.044, 0.004), (0.036, 0.007), (0, 0.007)], "b9bdc0", "steel", seg=26
+    )
     b.at()
     # Side covers and tail in one sweep, the seat over them.
     top = flow((0.02, 0.785), (0.20, 0.785), (0.42, 0.815), (0.62, 0.880), (0.88, 0.925))
@@ -181,40 +319,163 @@ def moto():
         return d - 0.006 * np.exp(-(((y - fold) / 0.014) ** 2)) * (x > 0.04)
 
     b.shape(cover, (0, 0.56, 0.0), (0.14, 0.95, 0.90), 0.0068, "ffffff", "paint", **half)
-    top = flow((-0.02, 0.850), (0.10, 0.815), (0.26, 0.808), (0.38, 0.830), (0.45, 0.885), (0.56, 0.912), (0.78, 0.938))
+    top = flow(
+        (-0.02, 0.850),
+        (0.10, 0.815),
+        (0.26, 0.808),
+        (0.38, 0.830),
+        (0.45, 0.885),
+        (0.56, 0.912),
+        (0.78, 0.938),
+    )
     low = flow((-0.02, 0.790), (0.26, 0.775), (0.42, 0.800), (0.60, 0.865), (0.78, 0.905))
-    wide = flow((-0.02, 0.055), (0.08, 0.095), (0.24, 0.138), (0.40, 0.132), (0.60, 0.112), (0.78, 0.078))
-    b.shape(lambda p: hull(p, top, low, wide, (0.0, 0.765), 3.0, 0.022), (0, 0.75, -0.03), (0.16, 0.96, 0.80), 0.0068, "141415", "leather", **half)
+    wide = flow(
+        (-0.02, 0.055), (0.08, 0.095), (0.24, 0.138), (0.40, 0.132), (0.60, 0.112), (0.78, 0.078)
+    )
+    b.shape(
+        lambda p: hull(p, top, low, wide, (0.0, 0.765), 3.0, 0.022),
+        (0, 0.75, -0.03),
+        (0.16, 0.96, 0.80),
+        0.0068,
+        "141415",
+        "leather",
+        **half,
+    )
     # Tail lamp, plate and the guard they hang from.
     b.at(0, 0.885, 0.868, rx=-20)
     b.box(0.082, 0.032, 0.020, "a3121a", "tail", r=0.008)
     b.at()
     guard(b, R, B, R + 0.045, 12, 100, 0.062, "161718", "plastic", skirt=0.022)
-    b.tube([[0, 0.80, 0.80], [0, 0.72, 0.915], [0, 0.590, 0.968]], [0.045, 0.04], BLACK, "plastic", sides=8, flat=0.30)
+    b.tube(
+        [[0, 0.80, 0.80], [0, 0.72, 0.915], [0, 0.590, 0.968]],
+        [0.045, 0.04],
+        BLACK,
+        "plastic",
+        sides=8,
+        flat=0.30,
+    )
     parts.plate(b, 0, 0.560, 1.010, rear=True, w=0.20, h=0.15, tilt=-14)
     with b.both():
         blinker(b, 0.120, 0.745, 0.915, [0.02, 0.750, 0.90])
         # Grab rails.
-        b.tube([[0.092, 0.815, 0.46], [0.135, 0.862, 0.56], [0.130, 0.905, 0.74], [0.075, 0.945, 0.875], [0.040, 0.945, 0.885]], [0.011, 0.012, 0.009], ALLOY, "alloy", sides=8, n=14, flat=1.2)
+        b.tube(
+            [
+                [0.092, 0.815, 0.46],
+                [0.135, 0.862, 0.56],
+                [0.130, 0.905, 0.74],
+                [0.075, 0.945, 0.875],
+                [0.040, 0.945, 0.885],
+            ],
+            [0.011, 0.012, 0.009],
+            ALLOY,
+            "alloy",
+            sides=8,
+            n=14,
+            flat=1.2,
+        )
         spring(b, [0.112, 0.715, 0.50], [0.112, 0.375, 0.640])
         # Swinging arm.
-        b.tube([[0.080, 0.365, 0.10], [0.086, 0.345, 0.40], [0.086, 0.318, 0.72]], 0.021, "2b2d2f", "steel", sides=8, flat=1.3)
+        b.tube(
+            [[0.080, 0.365, 0.10], [0.086, 0.345, 0.40], [0.086, 0.318, 0.72]],
+            0.021,
+            "2b2d2f",
+            "steel",
+            sides=8,
+            flat=1.3,
+        )
         # Pegs for two, on their brackets.
         b.tube([[0.105, 0.300, 0.030], [0.205, 0.298, 0.030]], 0.0125, "1b1b1b", "rubber", sides=8)
-        b.tube([[0.100, 0.455, 0.40], [0.115, 0.410, 0.395], [0.225, 0.408, 0.395]], [0.012, 0.012, 0.013], "1b1b1b", "rubber", sides=8)
-        b.tube([[0.09, 0.30, 0.03], [0.09, 0.44, 0.22], [0.10, 0.455, 0.40], [0.07, 0.76, 0.50]], 0.0105, "222426", "steel", sides=7)
+        b.tube(
+            [[0.100, 0.455, 0.40], [0.115, 0.410, 0.395], [0.225, 0.408, 0.395]],
+            [0.012, 0.012, 0.013],
+            "1b1b1b",
+            "rubber",
+            sides=8,
+        )
+        b.tube(
+            [[0.09, 0.30, 0.03], [0.09, 0.44, 0.22], [0.10, 0.455, 0.40], [0.07, 0.76, 0.50]],
+            0.0105,
+            "222426",
+            "steel",
+            sides=7,
+        )
         # The leg guard, bent from one bar.
-        b.tube([[0.03, 0.700, -0.330], [0.200, 0.690, -0.352], [0.262, 0.640, -0.352], [0.262, 0.440, -0.330], [0.215, 0.380, -0.312], [0.05, 0.330, -0.262]], 0.0115, "b7bbbe", "chrome", sides=9, n=24)
-        b.tube([[0.05, 0.62, -0.10], [0.055, 0.76, 0.30], [0.055, 0.80, 0.60]], 0.012, "202223", "steel", sides=7)
-    b.tube([[0, 0.80, -0.385], [0, 0.55, -0.310], [0, 0.29, -0.225]], 0.019, "1b1d1e", "steel", sides=9)
+        b.tube(
+            [
+                [0.03, 0.700, -0.330],
+                [0.200, 0.690, -0.352],
+                [0.262, 0.640, -0.352],
+                [0.262, 0.440, -0.330],
+                [0.215, 0.380, -0.312],
+                [0.05, 0.330, -0.262],
+            ],
+            0.0115,
+            "b7bbbe",
+            "chrome",
+            sides=9,
+            n=24,
+        )
+        b.tube(
+            [[0.05, 0.62, -0.10], [0.055, 0.76, 0.30], [0.055, 0.80, 0.60]],
+            0.012,
+            "202223",
+            "steel",
+            sides=7,
+        )
+    b.tube(
+        [[0, 0.80, -0.385], [0, 0.55, -0.310], [0, 0.29, -0.225]], 0.019, "1b1d1e", "steel", sides=9
+    )
     engine(b)
-    exhaust(b, [[0.045, 0.630, -0.200], [0.060, 0.570, -0.315], [0.065, 0.380, -0.330], [0.075, 0.235, -0.230], [0.110, 0.205, 0.00], [0.140, 0.240, 0.24]], [[0.140, 0.240, 0.24], [0.165, 0.315, 0.42], [0.180, 0.405, 0.78]], 0.045)
+    exhaust(
+        b,
+        [
+            [0.045, 0.630, -0.200],
+            [0.060, 0.570, -0.315],
+            [0.065, 0.380, -0.330],
+            [0.075, 0.235, -0.230],
+            [0.110, 0.205, 0.00],
+            [0.140, 0.240, 0.24],
+        ],
+        [[0.140, 0.240, 0.24], [0.165, 0.315, 0.42], [0.180, 0.405, 0.78]],
+        0.045,
+    )
     # Chain case on the left, sari guard behind it.
-    b.shape(lambda p: meet(np.abs(p[..., 0] + 0.108) - 0.014, _belt(p, (0.36, 0.02, 0.055), (0.315, 0.676, 0.072)), 0.006), (-0.13, 0.22, -0.06), (-0.085, 0.45, 0.77), 0.009, "1a1b1c", "plastic", error=0.0015)
+    b.shape(
+        lambda p: meet(
+            np.abs(p[..., 0] + 0.108) - 0.014,
+            _belt(p, (0.36, 0.02, 0.055), (0.315, 0.676, 0.072)),
+            0.006,
+        ),
+        (-0.13, 0.22, -0.06),
+        (-0.085, 0.45, 0.77),
+        0.009,
+        "1a1b1c",
+        "plastic",
+        error=0.0015,
+    )
     for i in range(7):
         s = i / 6
-        b.tube([[-0.150, 0.690 - 0.02 * s, 0.42 + 0.26 * s], [-0.150, 0.420, 0.46 + 0.28 * s]], 0.0042, "b7bbbe", "chrome", sides=5)
-    b.tube([[-0.110, 0.72, 0.40], [-0.150, 0.690, 0.42], [-0.150, 0.670, 0.68], [-0.150, 0.420, 0.74], [-0.150, 0.420, 0.46], [-0.150, 0.690, 0.42]], 0.0062, "b7bbbe", "chrome", sides=6)
+        b.tube(
+            [[-0.150, 0.690 - 0.02 * s, 0.42 + 0.26 * s], [-0.150, 0.420, 0.46 + 0.28 * s]],
+            0.0042,
+            "b7bbbe",
+            "chrome",
+            sides=5,
+        )
+    b.tube(
+        [
+            [-0.110, 0.72, 0.40],
+            [-0.150, 0.690, 0.42],
+            [-0.150, 0.670, 0.68],
+            [-0.150, 0.420, 0.74],
+            [-0.150, 0.420, 0.46],
+            [-0.150, 0.690, 0.42],
+        ],
+        0.0062,
+        "b7bbbe",
+        "chrome",
+        sides=6,
+    )
     # Side stand, down only when parked.
     b.mesh = "Stand"
     b.tube([[-0.075, 0.270, 0.06], [-0.200, 0.012, -0.02]], 0.0095, "202223", "steel", sides=7)
@@ -234,7 +495,14 @@ def moto():
 
 def parts_label(b, x, y, z):
     """A little chrome badge on the tank."""
-    b.tube([[x, y, z - 0.05], [x + 0.002, y - 0.004, z], [x - 0.004, y - 0.012, z + 0.05]], [0.003, 0.0065, 0.002], "d2d5d7", "chrome", sides=6, flat=0.5)
+    b.tube(
+        [[x, y, z - 0.05], [x + 0.002, y - 0.004, z], [x - 0.004, y - 0.012, z + 0.05]],
+        [0.003, 0.0065, 0.002],
+        "d2d5d7",
+        "chrome",
+        sides=6,
+        flat=0.5,
+    )
 
 
 def _belt(p, a, c):
@@ -255,7 +523,9 @@ def engine(b):
         ring = np.abs(np.hypot(y - 0.350, z + 0.055) - 0.058) - 0.004
         return less(d, np.maximum(ring, 0.131 - x), 0.003)
 
-    b.shape(crank, (-0.15, 0.24, -0.17), (0.15, 0.51, 0.18), 0.0085, "77797b", "alloy", error=0.0014)
+    b.shape(
+        crank, (-0.15, 0.24, -0.17), (0.15, 0.51, 0.18), 0.0085, "77797b", "alloy", error=0.0014
+    )
     with b.both():
         for a in np.linspace(0, 2 * np.pi, 7)[:-1]:
             b.at(0.134, 0.350 + 0.071 * np.sin(a), -0.055 + 0.071 * np.cos(a), rz=-90)
@@ -277,8 +547,21 @@ def engine(b):
     b.box(0.130, 0.140, 0.150, "151617", "plastic", r=0.03, seg=2)
     b.at()
     # Kick starter and gear lever.
-    b.tube([[0.118, 0.36, 0.09], [0.155, 0.40, 0.11], [0.165, 0.52, 0.13], [0.215, 0.535, 0.13]], [0.010, 0.010, 0.009], "a6abae", "steel", sides=7, n=10)
-    b.tube([[-0.13, 0.30, -0.02], [-0.150, 0.300, -0.13], [-0.200, 0.302, -0.135]], 0.0075, "a6abae", "steel", sides=6)
+    b.tube(
+        [[0.118, 0.36, 0.09], [0.155, 0.40, 0.11], [0.165, 0.52, 0.13], [0.215, 0.535, 0.13]],
+        [0.010, 0.010, 0.009],
+        "a6abae",
+        "steel",
+        sides=7,
+        n=10,
+    )
+    b.tube(
+        [[-0.13, 0.30, -0.02], [-0.150, 0.300, -0.13], [-0.200, 0.302, -0.135]],
+        0.0075,
+        "a6abae",
+        "steel",
+        sides=6,
+    )
 
 
 def exhaust(b, pipe, can, r):
@@ -291,7 +574,14 @@ def exhaust(b, pipe, can, r):
     # Heat shield.
     e = line[-1] - d * 0.30
     side = np.array([0.72, 0.45, 0.0])
-    b.tube([e + side * r, line[-1] - d * 0.09 + side * r], 0.024, "b9bdc0", "chrome", sides=10, flat=0.45)
+    b.tube(
+        [e + side * r, line[-1] - d * 0.09 + side * r],
+        0.024,
+        "b9bdc0",
+        "chrome",
+        sides=10,
+        flat=0.45,
+    )
 
 
 def fork(b, r, z, half, high, colour):
@@ -300,8 +590,20 @@ def fork(b, r, z, half, high, colour):
     slope = np.tan(np.radians(26))
     at = lambda y, back=0.0: z + 0.045 + (y - r) * slope + back
     with b.both():
-        b.tube([[half, r - 0.015, z], [half, r + 0.02, z], [half, r + 0.26, at(r + 0.26) - 0.045]], [0.024, 0.026, 0.027], "2d2f31", "alloy", sides=12)
-        b.tube([[half, r + 0.24, at(r + 0.24) - 0.045], [half, high + 0.02, at(high + 0.02) - 0.045]], 0.0175, "c5c9cc", "chrome", sides=12)
+        b.tube(
+            [[half, r - 0.015, z], [half, r + 0.02, z], [half, r + 0.26, at(r + 0.26) - 0.045]],
+            [0.024, 0.026, 0.027],
+            "2d2f31",
+            "alloy",
+            sides=12,
+        )
+        b.tube(
+            [[half, r + 0.24, at(r + 0.24) - 0.045], [half, high + 0.02, at(high + 0.02) - 0.045]],
+            0.0175,
+            "c5c9cc",
+            "chrome",
+            sides=12,
+        )
         b.tube([[half - 0.03, r, z], [half + 0.030, r, z]], 0.013, "9b9fa2", "steel", sides=10)
     for y in (high - 0.02, high - 0.17):
         b.at(0, y - 0.018, at(y) - 0.030, rx=26)
@@ -327,12 +629,28 @@ def cockpit(b):
         eye = np.sqrt((p[..., 0] / 0.092) ** 2 + ((p[..., 1] - 0.805) / 0.066) ** 2) - 1
         return less(d, np.maximum(eye * 0.066, p[..., 2] + 0.495), 0.004)
 
-    b.shape(cowl, (0, 0.70, -0.67), (0.15, 1.07, -0.43), 0.0058, "ffffff", "paint", half=True, error=0.001)
+    b.shape(
+        cowl,
+        (0, 0.70, -0.67),
+        (0.15, 1.07, -0.43),
+        0.0058,
+        "ffffff",
+        "paint",
+        half=True,
+        error=0.001,
+    )
     parts.lamp(b, 0, 0.805, -0.560, 0.093, 0.067, deep=0.05)
     lens(b, 0, 0.805, -0.604, 0.090, 0.064, 0.026, tilt=4)
     # Smoked screen.
     s, t = np.meshgrid(np.linspace(-1, 1, 13), np.linspace(0, 1, 7))
-    p = np.stack([s * (0.092 - 0.030 * t**2), 0.925 + 0.150 * t - 0.02 * s**2, -0.565 + 0.095 * t + 0.050 * s**2], 2)
+    p = np.stack(
+        [
+            s * (0.092 - 0.030 * t**2),
+            0.925 + 0.150 * t - 0.02 * s**2,
+            -0.565 + 0.095 * t + 0.050 * s**2,
+        ],
+        2,
+    )
     b.grid(p, "0c0d0f", "gloss", flip=True)
     b.grid(p + [0, -0.002, 0.004], "0c0d0f", "gloss")
     b.at(0, 0.985, -0.462, rx=52)
@@ -341,19 +659,53 @@ def cockpit(b):
         b.at(x, 0.9985, -0.4455, rx=52)
         b.lathe([(r, 0), (r - 0.003, 0.003)], "8f9294", "chrome", seg=18)
         b.disc(r - 0.002, 0.001, "101317", "gloss", seg=18)
-        b.tube([[0, 0.002, 0], [r * 0.5, 0.002, -r * 0.55]], 0.0012, "e2502c", "dial", sides=3, caps=False)
+        b.tube(
+            [[0, 0.002, 0], [r * 0.5, 0.002, -r * 0.55]],
+            0.0012,
+            "e2502c",
+            "dial",
+            sides=3,
+            caps=False,
+        )
     b.at()
-    bar = [[-0.225, 1.030, -0.352], [-0.120, 1.000, -0.400], [-0.055, 0.965, -0.412], [0.055, 0.965, -0.412], [0.120, 1.000, -0.400], [0.225, 1.030, -0.352]]
+    bar = [
+        [-0.225, 1.030, -0.352],
+        [-0.120, 1.000, -0.400],
+        [-0.055, 0.965, -0.412],
+        [0.055, 0.965, -0.412],
+        [0.120, 1.000, -0.400],
+        [0.225, 1.030, -0.352],
+    ]
     b.tube(bar, 0.0112, "b7bbbe", "chrome", sides=9, n=30)
     with b.both():
         grip(b, [[0.225, 1.030, -0.352], [0.345, 1.022, -0.300]])
         b.at(0.212, 1.030, -0.360, ry=24)
         b.box(0.045, 0.038, 0.042, BLACK, "plastic", r=0.010, seg=2)
         b.at()
-        b.tube([[0.205, 1.022, -0.385], [0.260, 1.016, -0.390], [0.345, 1.004, -0.345]], [0.007, 0.006, 0.005], "b9bdc0", "steel", sides=6, n=8, flat=0.7)
+        b.tube(
+            [[0.205, 1.022, -0.385], [0.260, 1.016, -0.390], [0.345, 1.004, -0.345]],
+            [0.007, 0.006, 0.005],
+            "b9bdc0",
+            "steel",
+            sides=6,
+            n=8,
+            flat=0.7,
+        )
         looking(b, 0.290, 1.215, -0.395, [0.190, 1.045, -0.375])
         blinker(b, 0.190, 0.800, -0.505, [0.10, 0.800, -0.500])
-        b.tube([[0.205, 1.015, -0.375], [0.150, 0.980, -0.480], [0.06, 0.900, -0.450], [0.045, 0.74, -0.42]], 0.0045, "111111", "rubber", sides=5, n=14)
+        b.tube(
+            [
+                [0.205, 1.015, -0.375],
+                [0.150, 0.980, -0.480],
+                [0.06, 0.900, -0.450],
+                [0.045, 0.74, -0.42],
+            ],
+            0.0045,
+            "111111",
+            "rubber",
+            sides=5,
+            n=14,
+        )
     b.at()
 
 
@@ -369,13 +721,32 @@ def scooter():
         x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
         # The shield in front of the knees leans back towards its top.
         mid = -0.345 - 0.125 * (y - 0.35) - 0.10 * (x / 0.2) ** 2 * -0.6
-        wide = 0.150 + 0.065 * np.clip((y - 0.28) / 0.30, 0, 1) - 0.10 * np.clip((y - 0.70) / 0.24, 0, 1) ** 1.6
-        shield = meet(meet(np.abs(z - mid) - 0.020, x - wide, 0.018), np.abs(y - 0.61) - 0.315, 0.03)
+        wide = (
+            0.150
+            + 0.065 * np.clip((y - 0.28) / 0.30, 0, 1)
+            - 0.10 * np.clip((y - 0.70) / 0.24, 0, 1) ** 1.6
+        )
+        shield = meet(
+            meet(np.abs(z - mid) - 0.020, x - wide, 0.018), np.abs(y - 0.61) - 0.315, 0.03
+        )
         # The nose, from the lamps' shoulders down over the wheel.
         # Lower half set back a little under the crease that runs round from lamp to lamp.
         x = x + 0.007 * np.clip((0.70 - y) / 0.012, 0, 1)
-        nose = np.sqrt((x / (0.128 - 0.05 * np.clip((0.55 - y) / 0.25, 0, 1))) ** 2.4 + ((z + 0.36) / (0.165 + 0.06 * np.clip((y - 0.5) / 0.2, 0, 1))) ** 2) - 1
-        nose = meet(nose * 0.11, np.maximum(0.440 + 0.55 * np.maximum(-0.42 - z, 0) - y, y - 0.90 + 0.9 * np.maximum(-0.40 - z, 0)), 0.025)
+        nose = (
+            np.sqrt(
+                (x / (0.128 - 0.05 * np.clip((0.55 - y) / 0.25, 0, 1))) ** 2.4
+                + ((z + 0.36) / (0.165 + 0.06 * np.clip((y - 0.5) / 0.2, 0, 1))) ** 2
+            )
+            - 1
+        )
+        nose = meet(
+            nose * 0.11,
+            np.maximum(
+                0.440 + 0.55 * np.maximum(-0.42 - z, 0) - y,
+                y - 0.90 + 0.9 * np.maximum(-0.40 - z, 0),
+            ),
+            0.025,
+        )
         nose = np.maximum(nose, z + 0.34)
         d = join(shield, nose, 0.030)
         return less(d, drum(p, R, F, R + 0.045), 0.01)
@@ -386,9 +757,23 @@ def scooter():
         b.at(0, 0.600 - 0.030 * i, -0.561 + 0.016 * i, rx=-20)
         b.box(0.105 - 0.012 * i, 0.011, 0.012, "121313", "plastic", r=0.004)
     b.at()
-    b.tube([[-0.030, 0.800, -0.505], [0, 0.795, -0.516], [0.030, 0.800, -0.505]], [0.002, 0.006, 0.002], "d2d5d7", "chrome", sides=6)
+    b.tube(
+        [[-0.030, 0.800, -0.505], [0, 0.795, -0.516], [0.030, 0.800, -0.505]],
+        [0.002, 0.006, 0.002],
+        "d2d5d7",
+        "chrome",
+        sides=6,
+    )
     # Inner lining with its glove box and hook, then the floor.
-    inner = lambda p: meet(meet(np.abs(p[..., 2] + 0.318 + 0.125 * (p[..., 1] - 0.35)) - 0.022, np.abs(p[..., 0]) - 0.140 + 0.15 * np.clip(p[..., 1] - 0.72, 0, 1), 0.02), np.abs(p[..., 1] - 0.60) - 0.27, 0.03)
+    inner = lambda p: meet(
+        meet(
+            np.abs(p[..., 2] + 0.318 + 0.125 * (p[..., 1] - 0.35)) - 0.022,
+            np.abs(p[..., 0]) - 0.140 + 0.15 * np.clip(p[..., 1] - 0.72, 0, 1),
+            0.02,
+        ),
+        np.abs(p[..., 1] - 0.60) - 0.27,
+        0.03,
+    )
     b.shape(inner, (0, 0.30, -0.45), (0.16, 0.90, -0.26), 0.009, "1b1c1d", "plastic", **half)
     b.at(0, 0.700, -0.335)
     b.box(0.035, 0.030, 0.040, "b9bdc0", "steel", r=0.008)
@@ -396,7 +781,9 @@ def scooter():
 
     def floor(p):
         x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
-        return meet(meet(np.abs(y - 0.300) - 0.040, x - 0.158, 0.02), np.abs(z + 0.10) - 0.255, 0.03)
+        return meet(
+            meet(np.abs(y - 0.300) - 0.040, x - 0.158, 0.02), np.abs(z + 0.10) - 0.255, 0.03
+        )
 
     b.shape(floor, (0, 0.24, -0.37), (0.17, 0.35, 0.17), 0.009, "ffffff", "paint", **half)
     b.at(0, 0.338, -0.105)
@@ -410,7 +797,7 @@ def scooter():
     wide = flow((0.08, 0.112), (0.18, 0.148), (0.40, 0.172), (0.62, 0.150), (0.88, 0.062))
 
     def rear(p):
-        x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+        y, z = p[..., 1], p[..., 2]
         d = hull(p, top, low, wide, (0.085, 0.870), 2.9, 0.030)
         fold = 0.560 + 0.27 * (z - 0.1)
         d = d - 0.007 * np.exp(-(((y - fold) / 0.016) ** 2)) * np.clip((z - 0.16) / 0.10, 0, 1)
@@ -420,33 +807,119 @@ def scooter():
     top = flow((0.06, 0.775), (0.16, 0.795), (0.34, 0.798), (0.46, 0.825), (0.78, 0.865))
     low = flow((0.06, 0.715), (0.40, 0.735), (0.78, 0.805))
     wide = flow((0.06, 0.080), (0.16, 0.135), (0.34, 0.158), (0.55, 0.142), (0.78, 0.092))
-    b.shape(lambda p: hull(p, top, low, wide, (0.075, 0.775), 3.0, 0.024), (0, 0.70, 0.04), (0.18, 0.89, 0.80), 0.0072, "151516", "leather", **half)
+    b.shape(
+        lambda p: hull(p, top, low, wide, (0.075, 0.775), 3.0, 0.024),
+        (0, 0.70, 0.04),
+        (0.18, 0.89, 0.80),
+        0.0072,
+        "151516",
+        "leather",
+        **half,
+    )
     # Lamps across the tail.
-    tail = lambda p: meet(np.maximum(rear(p) - 0.004, -(rear(p) + 0.012)), np.maximum(0.800 - p[..., 2], np.abs(p[..., 1] - 0.785 + 0.05 * np.abs(p[..., 0])) - 0.026), 0.003)
-    b.shape(tail, (0, 0.74, 0.78), (0.10, 0.83, 0.90), 0.005, lambda p, n, uv: np.where(p[:, :1] > 0.047, [[0.80, 0.42, 0.09]], [[0.64, 0.07, 0.10]]), "tail", **half)
-    b.tube([[0, 0.70, 0.86], [0, 0.60, 0.905], [0, 0.52, 0.928]], [0.05, 0.05], BLACK, "plastic", sides=8, flat=0.28)
+    tail = lambda p: meet(
+        np.maximum(rear(p) - 0.004, -(rear(p) + 0.012)),
+        np.maximum(0.800 - p[..., 2], np.abs(p[..., 1] - 0.785 + 0.05 * np.abs(p[..., 0])) - 0.026),
+        0.003,
+    )
+    b.shape(
+        tail,
+        (0, 0.74, 0.78),
+        (0.10, 0.83, 0.90),
+        0.005,
+        lambda p, n, uv: np.where(p[:, :1] > 0.047, [[0.80, 0.42, 0.09]], [[0.64, 0.07, 0.10]]),
+        "tail",
+        **half,
+    )
+    b.tube(
+        [[0, 0.70, 0.86], [0, 0.60, 0.905], [0, 0.52, 0.928]],
+        [0.05, 0.05],
+        BLACK,
+        "plastic",
+        sides=8,
+        flat=0.28,
+    )
     parts.plate(b, 0, 0.500, 0.962, rear=True, w=0.20, h=0.15, tilt=-12)
     with b.both():
-        b.tube([[0.105, 0.770, 0.52], [0.170, 0.820, 0.62], [0.150, 0.860, 0.80], [0.070, 0.885, 0.905], [0, 0.888, 0.915]], [0.011, 0.012, 0.010], ALLOY, "alloy", sides=8, n=16)
+        b.tube(
+            [
+                [0.105, 0.770, 0.52],
+                [0.170, 0.820, 0.62],
+                [0.150, 0.860, 0.80],
+                [0.070, 0.885, 0.905],
+                [0, 0.888, 0.915],
+            ],
+            [0.011, 0.012, 0.010],
+            ALLOY,
+            "alloy",
+            sides=8,
+            n=16,
+        )
         blinker(b, 0.128, 0.690, -0.505, [0.10, 0.690, -0.480])
         b.tube([[0.11, 0.326, 0.42], [0.225, 0.326, 0.42]], 0.0125, "1b1b1b", "rubber", sides=7)
-        b.tube([[0.06, 0.34, -0.36], [0.215, 0.36, -0.39], [0.240, 0.42, -0.40], [0.236, 0.56, -0.415], [0.17, 0.60, -0.42]], 0.0095, "b7bbbe", "chrome", sides=8, n=18)
+        b.tube(
+            [
+                [0.06, 0.34, -0.36],
+                [0.215, 0.36, -0.39],
+                [0.240, 0.42, -0.40],
+                [0.236, 0.56, -0.415],
+                [0.17, 0.60, -0.42],
+            ],
+            0.0095,
+            "b7bbbe",
+            "chrome",
+            sides=8,
+            n=18,
+        )
     # Engine and drive on the left of the wheel, muffler on the right.
-    b.shape(lambda p: meet(np.abs(p[..., 0] + 0.105) - 0.040, _belt(p, (0.285, 0.18, 0.095), (0.240, 0.627, 0.085)), 0.02), (-0.16, 0.12, 0.05), (-0.05, 0.42, 0.74), 0.0095, "55585a", "alloy", error=0.0014)
+    b.shape(
+        lambda p: meet(
+            np.abs(p[..., 0] + 0.105) - 0.040,
+            _belt(p, (0.285, 0.18, 0.095), (0.240, 0.627, 0.085)),
+            0.02,
+        ),
+        (-0.16, 0.12, 0.05),
+        (-0.05, 0.42, 0.74),
+        0.0095,
+        "55585a",
+        "alloy",
+        error=0.0014,
+    )
     b.at(0, 0.26, 0.28)
     b.box(0.150, 0.170, 0.220, "2a2c2e", "steel", r=0.03, seg=2)
     b.at()
-    exhaust(b, [[0.05, 0.20, 0.20], [0.100, 0.175, 0.30], [0.130, 0.215, 0.42]], [[0.130, 0.215, 0.42], [0.145, 0.260, 0.52], [0.155, 0.345, 0.82]], 0.050)
+    exhaust(
+        b,
+        [[0.05, 0.20, 0.20], [0.100, 0.175, 0.30], [0.130, 0.215, 0.42]],
+        [[0.130, 0.215, 0.42], [0.145, 0.260, 0.52], [0.155, 0.345, 0.82]],
+        0.050,
+    )
     spring(b, [-0.100, 0.560, 0.60], [-0.100, 0.330, 0.690], r=0.028, turns=6)
     guard(b, R, B, R + 0.034, 10, 120, 0.058, "151617", "plastic", skirt=0.02)
     b.mesh = "Stand"
     for x in (-0.13, 0.13):
-        b.tube([[x * 0.6, 0.21, 0.30], [x, 0.012, 0.36], [x * 1.15, 0.008, 0.42]], 0.009, "202223", "steel", sides=7)
+        b.tube(
+            [[x * 0.6, 0.21, 0.30], [x, 0.012, 0.36], [x * 1.15, 0.008, 0.42]],
+            0.009,
+            "202223",
+            "steel",
+            sides=7,
+        )
     b.mesh = "Fork"
     slope = np.tan(np.radians(17))
     at = lambda y: F + 0.040 + (y - R) * slope
     with b.both():
-        b.tube([[0.058, R + 0.33, at(R + 0.33)], [0.066, R + 0.15, at(R + 0.15) - 0.02], [0.066, R, F]], [0.018, 0.021, 0.020], "2b2d2f", "steel", sides=9)
+        b.tube(
+            [
+                [0.058, R + 0.33, at(R + 0.33)],
+                [0.066, R + 0.15, at(R + 0.15) - 0.02],
+                [0.066, R, F],
+            ],
+            [0.018, 0.021, 0.020],
+            "2b2d2f",
+            "steel",
+            sides=9,
+        )
     b.tube([[0, 0.50, at(0.50)], [0, 0.99, at(0.99)]], 0.022, "202223", "steel", sides=9)
     guard(b, R, F, R + 0.026, 32, 158, 0.062, "ffffff", skirt=0.036, point=0.45)
     top = flow((-0.56, 0.985), (-0.50, 1.045), (-0.40, 1.062), (-0.28, 1.040))
@@ -456,7 +929,16 @@ def scooter():
     def cowl(p):
         x = np.abs(p[..., 0])
         d = hull(p, top, low, wide, (-0.545, -0.290), 2.7, 0.025)
-        arm = np.linalg.norm(np.stack([p[..., 1] - 1.002, (p[..., 2] + 0.350 - 0.30 * np.maximum(x - 0.13, 0)) * 0.8], -1), axis=-1) - 0.028
+        arm = (
+            np.linalg.norm(
+                np.stack(
+                    [p[..., 1] - 1.002, (p[..., 2] + 0.350 - 0.30 * np.maximum(x - 0.13, 0)) * 0.8],
+                    -1,
+                ),
+                axis=-1,
+            )
+            - 0.028
+        )
         d = join(d, np.maximum(arm, x - 0.205), 0.02)
         eye = np.sqrt((p[..., 0] / 0.098) ** 2 + ((p[..., 1] - 0.975) / 0.040) ** 2) - 1
         return less(d, np.maximum(eye * 0.04, p[..., 2] + 0.495), 0.004)
@@ -469,11 +951,21 @@ def scooter():
     for x in (-0.035, 0.035):
         b.at(x, 1.066, -0.365, rx=24)
         b.lathe([(0.028, 0), (0.026, 0.002), (0, 0.002)], "1a1e22", "gloss", seg=16)
-        b.tube([[0, 0.003, 0], [0.012, 0.003, -0.015]], 0.0012, "e2502c", "dial", sides=3, caps=False)
+        b.tube(
+            [[0, 0.003, 0], [0.012, 0.003, -0.015]], 0.0012, "e2502c", "dial", sides=3, caps=False
+        )
     b.at()
     with b.both():
         grip(b, [[0.205, 1.005, -0.328], [0.325, 1.000, -0.290]])
-        b.tube([[0.190, 1.000, -0.360], [0.245, 0.994, -0.365], [0.325, 0.985, -0.328]], [0.007, 0.006, 0.005], "b9bdc0", "steel", sides=6, n=8, flat=0.7)
+        b.tube(
+            [[0.190, 1.000, -0.360], [0.245, 0.994, -0.365], [0.325, 0.985, -0.328]],
+            [0.007, 0.006, 0.005],
+            "b9bdc0",
+            "steel",
+            sides=6,
+            n=8,
+            flat=0.7,
+        )
         looking(b, 0.275, 1.205, -0.375, [0.165, 1.030, -0.365], round_=True)
     b.mesh = None
     b.place("Steer", 0, R, at(R))
@@ -484,7 +976,6 @@ def scooter():
     b.place("SeatP", 0, 0.840, 0.560)
     b.wheels = dict(Wheel=wheel(R, 0.155, 0.098, spokes=5, colour="3a3c3e", disc=0.085))
     return b
-
 
 
 if __name__ == "__main__":

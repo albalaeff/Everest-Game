@@ -32,6 +32,8 @@ internal sealed partial class StreetLife
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
     /// <summary>Everything in the streets that can have people in it, the airport's waiting row last.</summary>
     internal IEnumerable<FleetCar> Vehicles => _motors.Select(m => m.Visual).Concat(_rank.Select(r => r.Visual));
+    /// <summary>Whether drivers have their lamps on.</summary>
+    internal static bool Dipped(CityDay day) => day.Daylight < .45f || day.Rain > .32f;
     /// <summary>For pictures: the nth nearest of a kind on the move.</summary>
     internal Node3D? Passing(string kind, int nth, Vector3 near) => _motors.Where(m => m.Kind.Name == kind && m.Speed > 3)
         .OrderBy(m => m.Body.Position.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault()?.Body;
@@ -442,10 +444,14 @@ internal sealed partial class StreetLife
         Contacts.Step(dt, viewer, _day.Daylight);
         _weather.Step(dt, viewer, _day, cockpit);
         Pedestrians(dt, viewer, car);
-        bool dipped = _day.Daylight < .45f || _day.Rain > .32f;
+        bool dipped = Dipped(_day);
         _fleet.Weather(_day.Rain, _day.Daylight, dipped);
         foreach (var (taxi, visual) in _rank)
-            visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, dipped && taxi == _rankTaxi);
+        {
+            bool lit = dipped && taxi == _rankTaxi;
+            visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, lit);
+            if (lit) _fleet.Lights.Add(visual.Kind, taxi.Transform, _grade, false);
+        }
         _trafficAudio.Begin();
         if (dt > 0) _carGoing = (car - _carWas) / dt;
         _carWas = car;
@@ -490,6 +496,7 @@ internal sealed partial class StreetLife
                         RoadSurface.At(point), _day.Rain, dt);
                 }
             }
+            if (dipped) _fleet.Lights.Add(m.Kind, m.Body.Transform, _grade, m.Motion.Braking);
             m.Visual.Update(distance, m.Motion.Braking, m.Motion.TurnSignal, dipped, m.At);
             _trafficAudio.Offer(m.Body, m.Kind, distance, m.Speed, m.Motion.Braking);
         }

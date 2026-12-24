@@ -46,7 +46,9 @@ def main(path):
         for i in range(n):
             g = GOODS[rng.integers(len(GOODS))]
             y = rng.uniform(0.3, 1.4)
-            rect(x + 0.3 + i * 0.55, y, x + 0.75 + i * 0.55, y + rng.uniform(0.4, 1.0), rgb(g, 0.65))
+            rect(
+                x + 0.3 + i * 0.55, y, x + 0.75 + i * 0.55, y + rng.uniform(0.4, 1.0), rgb(g, 0.65)
+            )
         rect(x + 0.1, 2.75, x + wide - 0.1, 3.4, rgb(GOODS[rng.integers(len(GOODS))]))
         for f in range(1, floors):
             y = 3.6 + (f - 1) * 2.7

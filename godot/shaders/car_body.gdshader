@@ -157,6 +157,7 @@ void fragment() {
         dirt = 0.0;
         // Pressed ribs in the reflector.
         if (extra > 0.0) tilt.x = 0.24 * sin(local.x * extra) * close;
+        glow = vec3(0.95, 0.77, 0.52) * dipped;
     } else if (stuff == HEAD) {
         rough = 0.08;
         dirt = 0.0;

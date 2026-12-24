@@ -3,7 +3,20 @@
 import numpy as np
 import parts
 from kit import Build
-from shell import CUTS, Outline, Shell, above, ahead, aside, band, behind, flow, looks, mirrored, tight
+from shell import (
+    CUTS,
+    Outline,
+    Shell,
+    above,
+    ahead,
+    aside,
+    band,
+    behind,
+    flow,
+    looks,
+    mirrored,
+    tight,
+)
 from solid import meet
 
 A, R = 1.0875, 0.262
@@ -13,9 +26,31 @@ CAR = Shell(
     well=0.305,
     wide=1.434,
     span=(-1.64, 1.64),
-    plan=flow((-1.62, 0.612), (-1.45, 0.660), (-1.09, 0.700), (-0.4, 0.716), (0.4, 0.717), (1.0, 0.704), (1.4, 0.668), (1.6, 0.628)),
-    profile=flow((0.2, 0.045), (0.34, 0.012), (0.52, 0.0), (0.70, 0.004), (0.86, 0.018), (1.0, 0.045)),
-    deck=tight((-1.62, 0.725), (-1.50, 0.762), (-1.30, 0.812), (-1.05, 0.866), (-0.80, 0.918), (-0.5, 0.945), (0.3, 0.915), (1.3, 0.885), (1.5, 0.875), (1.7, 0.86)),
+    plan=flow(
+        (-1.62, 0.612),
+        (-1.45, 0.660),
+        (-1.09, 0.700),
+        (-0.4, 0.716),
+        (0.4, 0.717),
+        (1.0, 0.704),
+        (1.4, 0.668),
+        (1.6, 0.628),
+    ),
+    profile=flow(
+        (0.2, 0.045), (0.34, 0.012), (0.52, 0.0), (0.70, 0.004), (0.86, 0.018), (1.0, 0.045)
+    ),
+    deck=tight(
+        (-1.62, 0.725),
+        (-1.50, 0.762),
+        (-1.30, 0.812),
+        (-1.05, 0.866),
+        (-0.80, 0.918),
+        (-0.5, 0.945),
+        (0.3, 0.915),
+        (1.3, 0.885),
+        (1.5, 0.875),
+        (1.7, 0.86),
+    ),
     nose=flow((0.2, -1.47), (0.38, -1.525), (0.55, -1.535), (0.68, -1.525), (0.8, -1.505)),
     tail=flow((0.2, 1.44), (0.4, 1.515), (0.6, 1.54), (0.75, 1.532), (0.86, 1.50), (1.0, 1.44)),
     floor=tight((-1.6, 0.30), (-1.2, 0.235), (-0.8, 0.215), (0.8, 0.215), (1.2, 0.24), (1.6, 0.33)),
@@ -54,25 +89,76 @@ def build():
     s.mark("red", band(0.545, 0.590), flank)
     s.mark("grey", band(0.603, 0.622), flank)
     skin = ("paint", "seal", "strip", "red", "grey")
-    s.gap(Outline("side", [(-0.725, 0.272), (-0.725, 0.885), (-0.700, 0.925), (-0.285, 1.327), (0.176, 1.336), (0.176, 0.272)], 0.03), aside, over=skin)
-    s.gap(Outline("side", [(0.176, 0.272), (0.176, 1.336), (0.835, 1.322), (0.985, 1.02), (0.985, 0.74), (0.735, 0.44), (0.700, 0.272)], 0.035), lambda m: aside(m) & (m[:, 2] > 0.19), over=skin)
-    s.gap(Outline("top", [(-0.618, -1.60), (0.618, -1.60), (0.640, -0.80), (-0.640, -0.80)], 0.03), lambda m: above(m) & (m[:, 2] < -0.815) & (m[:, 2] > -1.50))
+    s.gap(
+        Outline(
+            "side",
+            [
+                (-0.725, 0.272),
+                (-0.725, 0.885),
+                (-0.700, 0.925),
+                (-0.285, 1.327),
+                (0.176, 1.336),
+                (0.176, 0.272),
+            ],
+            0.03,
+        ),
+        aside,
+        over=skin,
+    )
+    s.gap(
+        Outline(
+            "side",
+            [
+                (0.176, 0.272),
+                (0.176, 1.336),
+                (0.835, 1.322),
+                (0.985, 1.02),
+                (0.985, 0.74),
+                (0.735, 0.44),
+                (0.700, 0.272),
+            ],
+            0.035,
+        ),
+        lambda m: aside(m) & (m[:, 2] > 0.19),
+        over=skin,
+    )
+    s.gap(
+        Outline("top", [(-0.618, -1.60), (0.618, -1.60), (0.640, -0.80), (-0.640, -0.80)], 0.03),
+        lambda m: above(m) & (m[:, 2] < -0.815) & (m[:, 2] > -1.50),
+    )
     s.gap(lambda p: p[..., 1] - 0.742, lambda m: ahead(m) & (m[:, 2] < -1.3) & (m[:, 0] < 0.63))
-    s.gap(Outline("front", mirrored([(0.520, 1.328), (0.590, 0.90), (0.485, 0.86), (0.485, 0.545)]), 0.03), lambda m: behind(m) & (m[:, 2] > 0.9), over=skin)
+    s.gap(
+        Outline(
+            "front", mirrored([(0.520, 1.328), (0.590, 0.90), (0.485, 0.86), (0.485, 0.545)]), 0.03
+        ),
+        lambda m: behind(m) & (m[:, 2] > 0.9),
+        over=skin,
+    )
     band_ = dict(stuff="lacquer")
     b.body(
         s,
         looks(
             red=dict(colour="b3262b", **band_),
             grey=dict(colour="5d636b", **band_),
-            strip=dict(colour="161718", stuff="plastic", sink=-0.007, wall="161718", wall_stuff="plastic"),
+            strip=dict(
+                colour="161718", stuff="plastic", sink=-0.007, wall="161718", wall_stuff="plastic"
+            ),
         ),
     )
     b.liner(
         s,
-        lambda m: (m[:, 2] > -0.86) & ((m[:, 2] < 1.38) | (m[:, 1] > 0.92)) & ((m[:, 1] > 0.24) | (m[:, 4] < -0.5)),
+        lambda m: (
+            (m[:, 2] > -0.86)
+            & ((m[:, 2] < 1.38) | (m[:, 1] > 0.92))
+            & ((m[:, 1] > 0.24) | (m[:, 4] < -0.5))
+        ),
         0.038,
-        [(0.262, "2b2a29", "cloth"), (0.88, "4b4a48", "plastic"), (1.325, "8d8b84", "plastic"), (9, "b7b4aa", "cloth")],
+        [
+            (0.262, "2b2a29", "cloth"),
+            (0.88, "4b4a48", "plastic"),
+            (1.325, "8d8b84", "plastic"),
+            (9, "b7b4aa", "cloth"),
+        ],
         skip=CUTS,
     )
     trim(b)
@@ -89,13 +175,40 @@ def trim(b):
     black, bright = "18191a", "c9cdd0"
     fine = dict(error=0.0015, half=True)
     with b.both():
-        b.shape(CAR.bumper(-1.8, -1.40, 0.385, 0.565), (0, 0.36, -1.70), (0.76, 0.60, -1.36), 0.009, black, "plastic", **fine)
-        b.shape(CAR.bumper(1.40, 1.8, 0.400, 0.575, True), (0, 0.38, 1.36), (0.76, 0.60, 1.70), 0.009, black, "plastic", **fine)
+        b.shape(
+            CAR.bumper(-1.8, -1.40, 0.385, 0.565),
+            (0, 0.36, -1.70),
+            (0.76, 0.60, -1.36),
+            0.009,
+            black,
+            "plastic",
+            **fine,
+        )
+        b.shape(
+            CAR.bumper(1.40, 1.8, 0.400, 0.575, True),
+            (0, 0.38, 1.36),
+            (0.76, 0.60, 1.70),
+            0.009,
+            black,
+            "plastic",
+            **fine,
+        )
         # Chrome strips let into the bumpers.
         for way, z0, z1, y in ((-1, -1.8, -1.45, 0.520), (1, 1.45, 1.8, 0.530)):
             low = CAR.bumper(z0, z1, y - 0.2, y + 0.2, way > 0)
-            strip = lambda p, y=y, low=low: meet(low(p) - 0.004, np.abs(p[..., 1] - y) - 0.011, 0.004)
-            b.shape(strip, (0, y - 0.03, min(z0, z1) + 0.09), (0.77, y + 0.03, max(z0, z1) - 0.09), 0.007, bright, "chrome", error=0.001, half=True)
+            strip = lambda p, y=y, low=low: meet(
+                low(p) - 0.004, np.abs(p[..., 1] - y) - 0.011, 0.004
+            )
+            b.shape(
+                strip,
+                (0, y - 0.03, min(z0, z1) + 0.09),
+                (0.77, y + 0.03, max(z0, z1) - 0.09),
+                0.007,
+                bright,
+                "chrome",
+                error=0.001,
+                half=True,
+            )
         parts.lamp(b, 0.508, 0.655, -1.445, 0.135, 0.075, deep=0.07)
         at, turn = parts.seat_on(CAR.bumper(-1.8, -1.40, 0.385, 0.565), 0.53, 0.428)
         b.at(at[0], at[1] - 0.025, at[2], ry=turn)
@@ -113,7 +226,13 @@ def trim(b):
     parts.wiper(b, CAR.solid, (-0.20, 0.930), (-0.545, 1.10))
     parts.rack(b, CAR, (-0.02, 0.36, 0.76), 0.50, 0.055, "b9bcbd")
     sign(b, 0, CAR.lift(-0.055) + 0.075, -0.055)
-    b.tube([[-0.60, 0.93, -0.80], [-0.615, 1.25, -0.72], [-0.62, 1.60, -0.62]], [0.004, 0.0012], "2a2b2c", "steel", sides=5)
+    b.tube(
+        [[-0.60, 0.93, -0.80], [-0.615, 1.25, -0.72], [-0.62, 1.60, -0.62]],
+        [0.004, 0.0012],
+        "2a2b2c",
+        "steel",
+        sides=5,
+    )
     parts.pipe(b, [[-0.36, 0.25, 0.9], [-0.40, 0.255, 1.4], [-0.41, 0.25, 1.60]], 0.020)
     inside(b)
 
@@ -123,7 +242,16 @@ def sign(b, x, y, z):
     b.at(x, y, z)
     b.box(0.46, 0.135, 0.12, "e9b418", "gloss", r=0.018, seg=3)
     for s in (-1, 1):
-        parts.label(b, (x, y + 0.0675, z + s * 0.0612), 0.40, 0.125, "taxi", 0 if s > 0 else 180, "e9b418", value=2.0)
+        parts.label(
+            b,
+            (x, y + 0.0675, z + s * 0.0612),
+            0.40,
+            0.125,
+            "taxi",
+            0 if s > 0 else 180,
+            "e9b418",
+            value=2.0,
+        )
 
 
 def inside(b):

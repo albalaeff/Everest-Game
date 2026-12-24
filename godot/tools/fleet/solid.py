@@ -237,7 +237,7 @@ def ray(solid, start, way, far=6.0, steps=600):
 
 
 def quartered(t, mid):
-    """Triangles cut at the points ``mid`` on their edges (-1 for none), and which each came from."""
+    """Triangles cut at the points ``mid`` on their edges (-1: none), and which each came from."""
     count = (mid >= 0).sum(1)
     out, back = [t[count == 0]], [np.where(count == 0)[0]]
 
@@ -332,7 +332,7 @@ class Skin:
         self.v, self.n, self.t = self.v[used], self.n[used], back.reshape(-1, 3)
 
     def split(self, s, chosen):
-        """Cut the chosen triangles along s = 0, s given at the points. Neighbours are cut to fit."""
+        """Cut the chosen triangles along s = 0, s given at the points; neighbours are cut too."""
         s = np.where(np.abs(s) < 1e-7, 0, s)
         t = self.t
         a = t[chosen][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)

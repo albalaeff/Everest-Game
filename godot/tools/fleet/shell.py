@@ -31,7 +31,16 @@ class Shell:
     span = (-2.2, 2.2)
     crown = 0.04  # The roof's fall towards its edges.
     belly = 0.02  # The bonnet's.
-    round_ = dict(shoulder=0.034, nose=0.04, tail=0.045, floor=0.04, roof=0.055, back=0.045, pillar=0.038, belt=0.016)
+    round_ = dict(
+        shoulder=0.034,
+        nose=0.04,
+        tail=0.045,
+        floor=0.04,
+        roof=0.055,
+        back=0.045,
+        pillar=0.038,
+        belt=0.016,
+    )
     bow = (0.062, 0.045)  # The nose in plan: by the square and the sixth power.
     stern = (0.045, 0.05)
     flare = (0.011, 0.045)
@@ -63,7 +72,9 @@ class Shell:
     def backlight(self, p):
         a, b, sag, bow = self.back
         q = np.stack([p[..., 0], p[..., 1], -p[..., 2]], -1)
-        return plane(q, (-a[0], a[1]), (-b[0], b[1]), sag, lambda x: bow * (x / (self.half * 0.84)) ** 2)
+        return plane(
+            q, (-a[0], a[1]), (-b[0], b[1]), sag, lambda x: bow * (x / (self.half * 0.84)) ** 2
+        )
 
     def upper(self, p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
@@ -84,7 +95,9 @@ class Shell:
         d = self.extra(p, d)
         for c in (-self.axle, self.axle):
             r = np.hypot(y - self.radius, z - c)
-            d = d - self.flare[0] * swell(r, self.well + 0.008, self.flare[1]) * (x > self.half * 0.55)
+            d = d - self.flare[0] * swell(r, self.well + 0.008, self.flare[1]) * (
+                x > self.half * 0.55
+            )
             d = less(d, self.arch(p, c), 0.006)
         return d
 
@@ -110,7 +123,16 @@ class Shell:
     def skin(self, step=0.0095, top=None, under=0.262):
         """The meshed body with its wheel wells and underside marked."""
         a, b = self.span
-        s = Skin(self.solid, (0, 0.12, a - 0.08), (self.half + 0.05, top or float(np.max(self.roof(np.linspace(a, b, 40)))) + 0.05, b + 0.08), step)
+        s = Skin(
+            self.solid,
+            (0, 0.12, a - 0.08),
+            (
+                self.half + 0.05,
+                top or float(np.max(self.roof(np.linspace(a, b, 40)))) + 0.05,
+                b + 0.08,
+            ),
+            step,
+        )
         for c in (-self.axle, self.axle):
             near = lambda m, c=c: np.hypot(m[:, 1] - self.radius, m[:, 2] - c) < self.well + 0.03
             s.mark("well", lambda p, c=c: drum(p, self.radius, c, self.well + 0.0035), near)
@@ -132,7 +154,9 @@ class Shell:
             if o is None:
                 continue
             o = Outline("front", o[0], o[1])
-            here = lambda m, way=way: (m[:, 5] * way > 0.12) & (m[:, 2] * way > 0.1) & (m[:, 1] > up)
+            here = lambda m, way=way: (
+                (m[:, 5] * way > 0.12) & (m[:, 2] * way > 0.1) & (m[:, 1] > up)
+            )
             s.mark("seal", o, here, at=0.015)
             s.mark(name, o, here, over=("seal",))
 
@@ -148,11 +172,24 @@ class Shell:
 def cladding(s, car, sill, reach=0.05, colour="trim", ends=True):
     """Black plastic round the arches and along the sill."""
     for c in (-car.axle, car.axle):
-        s.mark(colour, lambda p, c=c: drum(p, car.radius, c, car.well + reach), lambda m, c=c: (m[:, 3] > 0.3) & (np.hypot(m[:, 1] - car.radius, m[:, 2] - c) < car.well + reach + 0.03))
+        s.mark(
+            colour,
+            lambda p, c=c: drum(p, car.radius, c, car.well + reach),
+            lambda m, c=c: (
+                (m[:, 3] > 0.3)
+                & (np.hypot(m[:, 1] - car.radius, m[:, 2] - c) < car.well + reach + 0.03)
+            ),
+        )
     if ends:
-        s.mark(colour, lambda p: p[..., 1] - sill, lambda m: (m[:, 1] < sill + 0.05) & (m[:, 4] > -0.9))
+        s.mark(
+            colour, lambda p: p[..., 1] - sill, lambda m: (m[:, 1] < sill + 0.05) & (m[:, 4] > -0.9)
+        )
     else:
-        s.mark(colour, lambda p: p[..., 1] - sill, lambda m: (m[:, 1] < sill + 0.05) & (np.abs(m[:, 2]) < car.axle) & (m[:, 4] > -0.9))
+        s.mark(
+            colour,
+            lambda p: p[..., 1] - sill,
+            lambda m: (m[:, 1] < sill + 0.05) & (np.abs(m[:, 2]) < car.axle) & (m[:, 4] > -0.9),
+        )
 
 
 def mirrored(points):
@@ -174,7 +211,9 @@ def looks(tint=0.42, trim="17181a", **more):
         grille=dict(colour="0c0c0d", stuff="dark", sink=0.035),
         trim=dict(colour=trim, stuff="plastic"),
         gloss=dict(colour="0b0c0d", stuff="gloss"),
-        chrome=dict(colour="c9cdd0", stuff="chrome", sink=-0.002, wall="c9cdd0", wall_stuff="chrome"),
+        chrome=dict(
+            colour="c9cdd0", stuff="chrome", sink=-0.002, wall="c9cdd0", wall_stuff="chrome"
+        ),
         tail=dict(colour="a3121a", stuff="tail", sink=0.001),
         amber=dict(colour="d06a14", stuff="amber", sink=0.001),
         clear=dict(colour="d9dad6", stuff="clear", sink=0.001),
@@ -186,4 +225,19 @@ def looks(tint=0.42, trim="17181a", **more):
 
 
 CUTS = ("lamp", "grille", "bezel", "tail", "amber", "clear", "glass", "screen", "rear")
-__all__ = ["CUTS", "Outline", "Shell", "above", "ahead", "aside", "band", "behind", "cladding", "facing", "flow", "looks", "mirrored", "tight"]
+__all__ = [
+    "CUTS",
+    "Outline",
+    "Shell",
+    "above",
+    "ahead",
+    "aside",
+    "band",
+    "behind",
+    "cladding",
+    "facing",
+    "flow",
+    "looks",
+    "mirrored",
+    "tight",
+]

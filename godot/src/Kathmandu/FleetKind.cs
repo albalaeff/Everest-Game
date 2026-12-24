@@ -32,6 +32,8 @@ internal sealed class FleetKind
     internal readonly Vector3[] Hubs;
     internal readonly float Radius, Wheelbase, Middle, Track, Length, Centre, Wide, Tall, Reach;
     internal readonly Color[] Paints;
+    /// <summary>The middles of its headlamps and its tail lamps.</summary>
+    internal readonly Vector3[] Heads, Tails;
     private readonly char _plate;
 
     internal bool Bike => Hubs.Length == 2;
@@ -52,7 +54,31 @@ internal sealed class FleetKind
         var box = Parts["Distance"].Mesh.GetAabb();
         (Length, Centre) = (box.Size.Z, box.GetCenter().Z);
         (Wide, Tall, _plate, Reach, var paints) = Makes[name];
+        (Heads, Tails) = (Lamps(Parts, 8), Lamps(Parts, 9));
         Paints = [.. paints.Split(' ').Select(hex => new Color(hex))];
+    }
+
+    /// <summary>Where a model's lamps are, from what its surfaces are made of (kit.py's STUFF: 8 a bulb, 9 a tail lens).</summary>
+    internal static Vector3[] Lamps(Dictionary<string, CityFleet.Part> parts, int stuff)
+    {
+        var found = new Dictionary<int, (Vector3 Sum, int Count)>();
+        foreach (string name in new[] { "Body", "Fork" })
+        {
+            if (!parts.TryGetValue(name, out var part)) continue;
+            var arrays = part.Mesh.SurfaceGetArrays(0);
+            var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var made = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (Mathf.RoundToInt(made[i].X) != stuff) continue;
+                int side = MathF.Abs(points[i].X) < .13f ? 0 : MathF.Sign(points[i].X);
+                var (sum, count) = found.GetValueOrDefault(side);
+                found[side] = (sum + points[i] + part.Origin, count + 1);
+            }
+        }
+        // A strip right across the tail counts as its two ends.
+        if (found.Count == 3) found.Remove(0);
+        return [.. found.OrderBy(f => f.Key).Select(f => f.Value.Sum / f.Value.Count)];
     }
 
     /// <summary>The row of this one's number plate in vehicles/Prints.png.</summary>

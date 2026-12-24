@@ -13,7 +13,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "goods")]
 
-import form  # noqa: E402
 from form import Good, block, curve, cut, drum, ellipsoid, limb, noise, rgb, union  # noqa: E402, F401
 from glb import Glb  # noqa: E402
 from solid import LIP, Skin, quartered, slope, unit  # noqa: E402, F401
@@ -96,7 +95,11 @@ class Build(Good):
                 continue
             t = skin.t[which]
             sink = look.get("sink", 0.0)
-            way = np.broadcast_to(np.asarray(look["way"], float), true.shape) if "way" in look else -true
+            way = (
+                np.broadcast_to(np.asarray(look["way"], float), true.shape)
+                if "way" in look
+                else -true
+            )
             p = skin.v + way * sink
             uv = look["uv"](skin.v) if "uv" in look else skin.v[:, [2, 1]]
             if not look.get("open"):
@@ -191,7 +194,9 @@ class Build(Good):
             p, t = s.v, s.t
         else:
             low, high = np.array(low, float) - step, np.array(high, float) + step
-            s = Skin(lambda q: solid(q + low * [1, 0, 0]), low * [0, 1, 1], high - low * [1, 0, 0], step)
+            s = Skin(
+                lambda q: solid(q + low * [1, 0, 0]), low * [0, 1, 1], high - low * [1, 0, 0], step
+            )
             p, t = s.v + low * [1, 0, 0], s.t
         n = slope(solid, p)
         p, n, _, _, t = thin(p, n, np.zeros((len(p), 2)), np.zeros(len(p), int), t, error)
@@ -298,7 +303,11 @@ class Build(Good):
         if os.environ.get("PARTS"):
             sizes = {}
             for q in self.parts:
-                key = (next(k for k, v in STUFF.items() if v == q["k"][0, 0]), q["both"], q["glass"])
+                key = (
+                    next(k for k, v in STUFF.items() if v == q["k"][0, 0]),
+                    q["both"],
+                    q["glass"],
+                )
                 sizes[key] = sizes.get(key, 0) + len(q["t"]) * (2 if q["both"] else 1)
             print(sorted(sizes.items(), key=lambda i: -i[1])[:14])
         print(
@@ -381,12 +390,12 @@ def finer(p, n, uv, who, t, longest, panel):
             break
         k = len(p)
         key = e[:, 0] * k + e[:, 1]
-        cut = np.unique(key[far])
-        i, j = cut // k, cut % k
+        torn = np.unique(key[far])
+        i, j = torn // k, torn % k
         p, uv = np.vstack([p, (p[i] + p[j]) / 2]), np.vstack([uv, (uv[i] + uv[j]) / 2])
         n, who = np.vstack([n, unit(n[i] + n[j])]), np.r_[who, who[i]]
-        at = np.minimum(np.searchsorted(cut, key), len(cut) - 1)
-        t, _ = quartered(t, np.where(cut[at] == key, at + k, -1).reshape(-1, 3))
+        at = np.minimum(np.searchsorted(torn, key), len(torn) - 1)
+        t, _ = quartered(t, np.where(torn[at] == key, at + k, -1).reshape(-1, 3))
     return p, n, uv, who, t
 
 
@@ -407,7 +416,9 @@ def lower(m, glass, faces, sloppy=False):
     prints, t = m["t"][print_], m["t"][~print_]
     p = m["p"]
     # Panels of different stuff share their edges here, so that the edges can be thinned too.
-    _, first, back = np.unique(np.round(p * 2000).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    _, first, back = np.unique(
+        np.round(p * 2000).astype(np.int64), axis=0, return_index=True, return_inverse=True
+    )
     t = back.ravel()[t]
     t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
     n = np.zeros((len(first), 3))
@@ -417,13 +428,17 @@ def lower(m, glass, faces, sloppy=False):
     out = np.zeros(t.size, np.uint32)
     fp, ft = np.ascontiguousarray(q, np.float32), t.astype(np.uint32).ravel()
     if sloppy:
-        count = meshoptimizer.simplify_sloppy(out, ft, fp, target_index_count=faces * 3, target_error=1.0)
+        count = meshoptimizer.simplify_sloppy(
+            out, ft, fp, target_index_count=faces * 3, target_error=1.0
+        )
     else:
         count = meshoptimizer.simplify_with_attributes(
             out,
             ft,
             fp,
-            np.ascontiguousarray(np.c_[n, m["k"][first][:, :1] / 10, m["c"][first][:, :3]], np.float32),
+            np.ascontiguousarray(
+                np.c_[n, m["k"][first][:, :1] / 10, m["c"][first][:, :3]], np.float32
+            ),
             np.array([0.02] * 3 + [0.05] * 4, np.float32),
             target_index_count=faces * 3,
             target_error=0.06 / size,
@@ -435,7 +450,9 @@ def lower(m, glass, faces, sloppy=False):
 
     old = m["t"][~print_]
     corner = p[old]
-    area = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
+    area = np.linalg.norm(
+        np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1
+    )
     rng = np.random.default_rng(5)
     many = 200_000
     who = rng.choice(len(old), many, p=area / area.sum())

@@ -25,17 +25,24 @@ internal sealed class ExpeditionBody
     internal MeshInstance3D Shell { get; }
     internal Mesh Wheel => _parts["Wheel"].Mesh;
     internal ShaderMaterial Panes => _fleet.Glass;
+    /// <summary>Where its lamps are on the chassis.</summary>
+    internal Vector3[] Heads { get; }
+    internal Vector3[] Tails { get; }
     internal ExpeditionWipers Wipers { get; }
     internal Tailgate Hatch { get; }
 
     internal ExpeditionBody(Node3D car, CityFleet fleet, Action<ShaderMaterial> register)
     {
         _fleet = fleet;
+        Heads = Array.ConvertAll(FleetKind.Lamps(_parts, 8), lamp => lamp + Road);
+        Tails = Array.ConvertAll(FleetKind.Lamps(_parts, 9), lamp => lamp + Road);
         Shell = Hang(car, "Body", Road);
         Hang(car, "Glass", Road, fleet.Glass);
         var screen = FleetFinish.Windscreen();
         register(screen);
-        Wipers = new ExpeditionWipers(car, Hang(car, "WindscreenGlass", Road, screen), screen);
+        var windscreen = Hang(car, "WindscreenGlass", Road, screen);
+        windscreen.Name = "Windscreen";
+        Wipers = new ExpeditionWipers(car, windscreen, screen);
         Hatch = new Tailgate(car, this);
     }
 
