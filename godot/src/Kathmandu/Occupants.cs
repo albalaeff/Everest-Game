@@ -79,6 +79,8 @@ internal sealed class Occupants
         static bool Grown(Look l) => (l.Role & Role.Pupil) == 0 && l.Load == Prop.Always;
         static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k';
         static bool Man(Look l) => Driver(l) && !l.Rig.Woman;
+        // The straps of a daypack don't sit on somebody bent forward, and the hood of a rickshaw has no room for one.
+        static bool Light(Look l) => Grown(l) && l.Cut != 't';
         // No room for a topi under the roof of the smallest cars, nor for a pack between a back and a seat.
         bool Fits(Look l) => l.Cut != 't' && (kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v'));
         if (kind.Pedalled)
@@ -86,8 +88,8 @@ internal sealed class Occupants
             yield return Dress(Pick(l => kind.Bike ? Driver(l) : Man(l), aboard), Clip.Cycle, Seat(kind.Places["SeatR"], Clip.Cycle), 0);
             // A fare or two under the hood, or on the way to the next.
             if (kind.Bike || !Chance(.6f)) yield break;
-            yield return Take(Grown, Clip.Sit, Seat(kind.Places["SeatBL"], Clip.Sit));
-            if (Chance(.55f)) yield return Take(Grown, Clip.Sit, Seat(kind.Places["SeatBR"], Clip.Sit));
+            yield return Take(Light, Clip.Sit, Seat(kind.Places["SeatBL"], Clip.Sit));
+            if (Chance(.55f)) yield return Take(Light, Clip.Sit, Seat(kind.Places["SeatBR"], Clip.Sit));
             yield break;
         }
         if (kind.Bike)
@@ -97,7 +99,7 @@ internal sealed class Occupants
             yield return Take(l => (l.Role & Role.Rider) != 0 && (!l.Rig.Woman || scooter), clip, Seat(kind.Places["SeatR"], clip), Crowd.Bit(Prop.Helmet));
             if (!Chance(.36f)) yield break;
             // Whoever wears a sari sits sideways.
-            var look = Pick(Grown, aboard);
+            var look = Pick(Light, aboard);
             bool aside = _looks[look].Cut is 's' or 'e' || _looks[look].Cut == 'k' && _looks[look].Rig.Woman && Chance(.5f);
             var way = aside ? Clip.Aside : Clip.Astride;
             uint helmet = !aside && (_looks[look].Role & Role.Rider) != 0 && Chance(.6f) ? Crowd.Bit(Prop.Helmet) : 0;
