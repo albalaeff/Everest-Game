@@ -437,6 +437,14 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
     private Thread? _boarding;
     private float _boardAt;
 
+    /// <summary>Where on a line it hangs, or in how many seconds it will.</summary>
+    public (Vector3 At, float In)? Grip => (Going, _thread, _boarding) switch
+    {
+        (Going.Hanging, { } held, _) => (held.At(_s, out _), 0),
+        (Going.Flying, _, { Rail: false } next) => (next.At(_boardAt, out _), Max(0, _leap.Time - _wait)),
+        _ => null
+    };
+
     /// <summary>Leaps onto a rail near its upper end and rides it down, or up to a line and hangs there.</summary>
     public void Board(Thread thread, float at)
     {

@@ -40,6 +40,8 @@ Two halves, as in the rest of the game: rules without the engine in `src/Core/Sw
 
 **The stair.** People's clips for the stair are made for its two kinds of steps and are advanced by the way covered, not by time, so that each sole stands still on its own tread.
 
+**The flags make way.** Where a monkey hangs from a line (`Traveller.Grip`), Core `Partings` opens a gap: the flags beside it gather in folds and the line lies still in its hands (`shaders/boudha_flag.gdshader`, `guests`).
+
 **One geometry.** What `Forge` makes is what is drawn, what the visitor bumps into, what the navmesh is baked from and what a monkey's hand finds. Something new on the platform needs nothing more to be climbed and walked round.
 
 ## Looking at it without a screen

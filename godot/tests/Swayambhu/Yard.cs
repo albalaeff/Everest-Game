@@ -63,5 +63,5 @@ internal sealed class Yard
             Hard.AddRange([P(q[0]), P(q[1]), P(q[2]), P(q[0]), P(q[2]), P(q[3])]);
     }
 
-    internal Troop Settle(Tuning tuning) => new(Kind, Ground, Solids, tuning, [new Haunt("the yard", default, 9)], [Rail]);
+    internal Troop Settle(Tuning tuning, Thread? line = null) => new(Kind, Ground, Solids, tuning, [new Haunt("the yard", default, 9)], line is null ? [Rail] : [Rail, line]);
 }

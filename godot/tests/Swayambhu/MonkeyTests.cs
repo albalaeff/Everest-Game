@@ -174,6 +174,29 @@ public class MonkeyTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_flags_are_apart_while_a_monkey_hangs_from_their_line_and_together_again_after()
+    {
+        var troop = new Yard().Settle(new Tuning { Count = 24 }, new([new(-9, 1.5f, -6), new(-6, 1.35f, -6), new(-3, 1.5f, -6)], false));
+        var partings = new Partings();
+        int hung = 0, idle = 0;
+        for (int i = 0; i < 400 * 30; i++)
+        {
+            troop.Step(1 / 30f);
+            partings.Step(troop.Monkeys, 1 / 30f);
+            idle = troop.Monkeys.Any(m => m.Way.Grip is not null) ? 0 : idle + 1;
+            if (idle > 30) foreach (var p in partings.Places) Assert.Equal(0, p.Open);
+            foreach (var m in troop.Monkeys.Where(m => m.Way.Going is Going.Hanging))
+            {
+                hung++;
+                var hands = m.Way.Grip!.Value.At;
+                Assert.Contains(partings.Places.ToArray(), p => p.Open > .8f && Vector3.Distance(p.At, hands) < .01f && p.Half > .1f);
+            }
+        }
+        output.WriteLine($"{hung / 30f:F0} s hung");
+        Assert.True(hung > 90);
+    }
+
+    [Fact]
     public void At_night_they_sleep_high_up_and_in_the_morning_they_come_down()
     {
         var troop = new Yard().Settle(new Tuning { Count = 24 });

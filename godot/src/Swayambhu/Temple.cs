@@ -48,6 +48,9 @@ public partial class Temple : Node3D
     private Solids? _solids;
     private Troop? _troop;
     private Pelts? _pelts;
+    private Partings _partings = new();
+    private readonly Vector4[] _guests = new Vector4[Partings.Most];
+    private readonly float[] _girths = new float[Partings.Most];
     private Vector3 _at, _good, _velocity;
     private float _yaw = Mathf.Pi / 2, _pitch = .04f, _stride, _fall, _squat, _lean, _slope;
 
@@ -212,6 +215,7 @@ public partial class Temple : Node3D
             troop.Heat = Mathf.SmoothStep(10, 12.5f, (float)_day.LocalHour) * Mathf.SmoothStep(16, 14, (float)_day.LocalHour);
             troop.Night = 1 - Mathf.SmoothStep(5.4f, 6.3f, (float)_day.LocalHour) * Mathf.SmoothStep(18.9f, 17.9f, (float)_day.LocalHour);
             for (float left = dt; left > 1e-5f; left -= 1 / 30f) troop.Step(Math.Min(left, 1 / 30f));
+            Part(troop, dt);
             Mislaid(dt);
         }
         _people.Step(dt, _feet.Position, _troop, (float)_day.LocalHour);
@@ -222,6 +226,19 @@ public partial class Temple : Node3D
         _sound.Step(dt, _camera.GlobalPosition, _day, _troop);
         Glow(dt);
         _hud.QueueRedraw();
+    }
+
+    // The flags make way for whoever hangs from their line.
+    private void Part(Troop troop, float dt)
+    {
+        _partings.Step(troop.Monkeys, dt);
+        for (int i = 0; i < Partings.Most; i++)
+        {
+            var (at, open, half) = _partings.Places[i];
+            (_guests[i], _girths[i]) = (new(at.X, at.Y, at.Z, open), half);
+        }
+        _place.Kit.Flag.SetShaderParameter("guests", _guests);
+        _place.Kit.Flag.SetShaderParameter("girths", _girths);
     }
 
     // Everything that is only drawn.
@@ -253,6 +270,7 @@ public partial class Temple : Node3D
         _troop = settled.Result;
         _pelts?.Clear();
         _pelts = new Pelts(this, _troop);
+        _partings = new();
         Meet(_troop, things);
     }
 
