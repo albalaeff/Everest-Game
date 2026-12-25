@@ -58,6 +58,7 @@ public partial class Temple : Node3D
 
     public override void _Ready()
     {
+        Screens.Sweep();
         var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
         var view = GetViewport();
         view.Scaling3DScale = (float)g.Scale;

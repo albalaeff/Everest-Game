@@ -196,6 +196,18 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>The menu's line to stand on when coming back from the city or from the temple.</summary>
     internal static string BackTo { get; set; } = "climb";
 
+    /// <summary>First thing in a new place: lets go of the last one for good. Otherwise its pictures and figures are still
+    /// being let go on another thread while this place asks for the same ones, and the engine loses count of who holds them.</summary>
+    internal static void Sweep()
+    {
+        // What a thing held can itself only go once the thing is gone.
+        for (int i = 0; i < 4; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
     private static bool _openedCity;
 
     public void Kathmandu() => Visit("res://scenes/kathmandu.tscn", "KATHMANDU    /    NEPAL");

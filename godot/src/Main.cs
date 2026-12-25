@@ -59,6 +59,7 @@ public partial class Main : Node3D
             return;
         }
         Startup?.Mark("main.ready.begin");
+        Interface.Screens.Sweep();
         Startup?.Mark(options.Benchmark ? "mode.benchmark" : options.ClimbThrough ? "mode.climb_through" : "mode.menu");
         var routeJson = FileAccess.GetFileAsString("res://level/route.json");
         var route = Route.Parse(routeJson);

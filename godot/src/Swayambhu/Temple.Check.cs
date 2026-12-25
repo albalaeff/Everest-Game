@@ -89,6 +89,7 @@ public partial class Temple
             case "spy": Spy(a[1], n); break;
             // From one place to another, so many degrees wide: cam:x,y,z,x,y,z,fov. spy:off ends it.
             case "cam":
+                _body.Away = true;
                 _spy = () => { _camera.Fov = n[6]; return new Transform3D(Basis.Identity, new(n[0], n[1], n[2])).LookingAt(new(n[3], n[4], n[5])); };
                 break;
             case "crowd": Crowd(n[0]); break;
@@ -124,7 +125,7 @@ public partial class Temple
 
     private void Spy(string what, float[] n)
     {
-        _spy = null;
+        (_spy, _body.Away) = (null, n.Length >= 4);
         if (n.Length < 4) return;
         int nth = n.Length > 4 ? (int)n[4] : 0;
         float turned = 0;

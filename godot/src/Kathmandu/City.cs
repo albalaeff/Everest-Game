@@ -55,6 +55,7 @@ public partial class City : Node3D
 
     public override void _Ready()
     {
+        Screens.Sweep();
         _checking = OS.IsDebugBuild() && !string.IsNullOrEmpty(_probe);
         if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
         var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;

@@ -23,6 +23,8 @@ internal sealed partial class Traveller
     private bool _walking;
 
     internal bool Visible => _root.Visible;
+    /// <summary>Out of the picture. Seen from anywhere but its own eyes it has no head.</summary>
+    internal bool Away { get; set { field = value; if (_walking) _root.Visible = !value; } }
     internal float GripError { get; private set; }
 
     private sealed class Limb(Skeleton3D rig, string prefix, int side)
@@ -149,7 +151,7 @@ internal sealed partial class Traveller
     {
         if (!_walking)
         {
-            _walking = _root.Visible = true;
+            (_walking, _root.Visible) = (true, !Away);
             _model.Basis = new Basis(Vector3.Up, Mathf.Pi);
             _model.Position = Vector3.Zero;
             _space = _bind;
