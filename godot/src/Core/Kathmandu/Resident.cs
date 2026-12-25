@@ -58,6 +58,11 @@ internal sealed class Resident
             new(580 + offset, Errand.Meet), new(740 + offset, Errand.Eat),
             new(825 + offset, work), new(970 + offset, Errand.Rest),
             new(1040 + offset, work), new(1150 + offset, Errand.Close), new(1240 + offset, Errand.Home)];
+        // People walk round the stupa from before dawn until after dark, most of all early and late.
+        if (job == Trade.Pilgrim)
+            Day = [new(0, Errand.Home), new(290 + offset, Errand.Circuit), new(545 + 2 * offset, Errand.Rest), new(575 + 2 * offset, Errand.Circuit),
+                new(745 + 2 * offset, Errand.Eat), new(785 + 2 * offset, Errand.Circuit), new(930 + 2 * offset, Errand.Rest), new(955 + 2 * offset, Errand.Circuit),
+                new(1235 + offset, Errand.Home)];
     }
 
     private void Elapse(int now)
@@ -72,7 +77,7 @@ internal sealed class Resident
 
     private Errand Choose(Errand task, CityDay day)
     {
-        if (task is Errand.Home or Errand.Close) return task;
+        if (task is Errand.Home or Errand.Close or Errand.Circuit) return task;
         if (day.Bandh && Job is Trade.Buyer or Trade.Supplier or Trade.Vendor) return Errand.Rest;
         if (Hunger >= 80 || task == Errand.Eat) return Errand.Eat;
         if (Fatigue >= 85 || Mood < 25) return Errand.Rest;

@@ -28,33 +28,4 @@ internal sealed partial class Valley
     }
 
     private bool NearTree(Vector3 p) => _trees.Any(t => (t with { Y=0 }).DistanceSquaredTo(p) < 100);
-
-    private void BoudhaRing()
-    {
-        // Tangent frontages outside the clockwise walking route and both
-        // diagonal corners of the 54 x 52 m plaza walks. Keep the four entries.
-        const int n = 30;
-        const float radius = 38.6f, deep = 7.4f;
-        // Eight metres a house: the ring is unbroken but for its lanes.
-        const float w = 7.98f;
-        int ring = ++_block;
-        for (int i = 0; i < n; ++i)
-        {
-            float a = i * Mathf.Tau / n;
-            var outwards = Vector3.Back.Rotated(Vector3.Up, a);
-            if (Math.Abs(outwards.X) < .15f || Math.Abs(outwards.Z) < .12f) continue;
-            var p = Stupa + outwards * (radius + deep / 2);
-            var lot = new Lot(p.X, p.Z, w / 2 - .3f, deep / 2, a + Mathf.Pi, ring);
-            if (_trees.Any(t => Lots.Outside(lot, t.X, t.Z) < 1.2f) || !_lots.Free(lot, .3f) ||
-                Roads.Any(r => r.Distance(p) < r.Width * .5f + 2.1f + deep / 2)) continue;
-            var plan = CityArchitecture.Plan(District.Boudha, (int)p.X, (int)p.Z, w);
-            p.Y = _m.Sill = Grade.Height(p);
-            _m.Box(p-Y(.75f),new(w-.2f,1.5f,deep-.2f),new("968479"),a,Finish.Stone,0,true);
-            var kit = Lay(new(_parts,_m,plan,p-outwards*(deep/2),w,deep,a+Mathf.Pi,true));
-            kit.Signs = ShopsUnder(kit, District.Boudha, 0, -1, new(plan.Detail));
-            _built.Add(plan);
-            _plots.Add(p with {Y=0});
-        }
-        _m.Sill = 0;
-    }
 }

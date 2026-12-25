@@ -210,13 +210,13 @@ internal sealed partial class Valley
         {
             Walks.Add((P(-469 + s * 2.85f, -250), P(-469 + s * 2.85f, -366)));
             Walks.Add((Durbar + P(-30, 4 * s), Durbar + P(31, 4 * s)));
-            Walks.Add((Stupa + P(-27, 26 * s), Stupa + P(27, 26 * s)));
+            Walks.Add((Stupa + P(-12, 54 * s), Stupa + P(12, 54 * s)));
         }
         for (int i = 0; i < 12; i++)
         {
             var a = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 12);
             var b = Vector3.Back.Rotated(Vector3.Up, (i + 1) * Mathf.Tau / 12);
-            Walks.Add((Stupa + a * 24, Stupa + b * 24));
+            Walks.Add((Stupa + a * BoudhaPlan.Kora, Stupa + b * BoudhaPlan.Kora));
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using Info = Godot.RenderingServer.RenderingInfo;
@@ -55,11 +56,11 @@ public partial class City
         foreach (var (name,point) in Places)
         {
             var path = Guide(Car,point);
-            if (path.Length < 4 || path[1].DistanceTo(Roads.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
-                path[^2].DistanceTo(Roads.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
+            if (path.Length < 4 || path[1].DistanceTo(Ways.MinBy(r => r.Distance(Car)).Nearest(Car)) > .01f ||
+                path[^2].DistanceTo(Ways.MinBy(r => r.Distance(point)).Nearest(point)) > .01f)
                 throw new InvalidOperationException($"Disconnected destination {name}");
             for (int i = 2; i < path.Length-1; i++)
-                if (!Roads.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
+                if (!Ways.Any(r => r.Distance(path[i-1]) < .01f && r.Distance(path[i]) < .01f))
                     throw new InvalidOperationException($"Off-road graph link for {name}");
             // The original supply shops and airport have their own interaction checks.
             if (point == Airport || Shops.Any(s => s.Door == point)) continue;
@@ -69,7 +70,7 @@ public partial class City
         }
         Path("east stair", 104, i => summit + P(36-i*.25f,0), true);
         Path("hill gallery", 144, i => summit + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/144)*9.15f,true);
-        Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*24,false);
+        Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*BoudhaPlan.Kora,false);
         GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
     }
 
@@ -159,8 +160,8 @@ public partial class City
         await Shot("basantapur", Durbar + P(0, 14), .14f, .22f);
         await StreetView("asan", Ason, Ratna, 12, -.28f);
         await StreetView("indra", Ason, Durbar, 43, .36f);
-        await Shot("boudha", Stupa + P(0, 40), 0, .35f);
-        await Shot("boudha-outward", Stupa + P(0, -30), .21f, .22f);
+        await Shot("boudha", Stupa + P(0, 55), 0, .35f);
+        await Shot("boudha-outward", Stupa + P(0, -50), .21f, .22f);
         await Shot("swayambhu", P(-666, -154), Mathf.Pi / 2, .35f);
         await Shot("pashupati", P(493, -113), Mathf.Pi / 2, .18f);
         await Shot("patan", P(-40, 390), Towards(P(-40, 390), P(-55, 412)), .28f);

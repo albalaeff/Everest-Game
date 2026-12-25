@@ -1,0 +1,183 @@
+# The Boudhanath Stupa
+
+The stupa stands in the game at its real size, one game metre to a real one. This page has the references it was read from, the structure and proportions taken off them, how it is built, how to look at it, and what was simplified. Asked for in [#700](https://github.com/albalaeff/Everest-Game/issues/700).
+
+It is a place of worship. The eyes, the numeral between them and the mantra are copied from the real ones, never restyled; nothing is sold, fought over or staged on it; the way round it is clockwise, with the stupa on the walker's right.
+
+## References
+
+Looked at, never copied: no photo pixel is in the game. All the pictures are on Wikimedia Commons under the file name given.
+
+| # | Picture | Author, licence | What it shows |
+|---|---|---|---|
+| 1 | Boudhanath Stupa-IMG 7048 | Bijay Chaurasia, CC BY-SA 4.0 | The whole monument from a roof, front on: the proportions above the dome were measured here |
+| 2 | Boudha Stupa IMG 7804 2018 36 | Harry Paudyal, CC BY-SA 4.0 | The eyes head on: their outline was measured here |
+| 3 | Bodnath renove | Jacquesderosier, CC BY-SA 4.0 | The harmika without its cloth: the mark between the brows, the gilt sheets |
+| 4 | The intricate walls around Boudhanath (17807854686) | Jorge Láscar, CC BY 2.0 | The wall, its coping and small finials, bells |
+| 5 | Katmandú, panorámicas (1999) 07 | LBM1948, CC BY-SA 4.0 | The ring of niches round the dome's foot, lime runs |
+| 6 | Boudha Stupa 4 | Rajeshdulal, CC BY-SA 4.0 | East side, the small stupas in the court, the wall |
+| 7 | Prayer wheels Boudnath, 1974 | John Hill, CC BY-SA 3.0 | Five wheels in a niche |
+| 8 | Bodnath-Stupa-08-2007-gje | Gerd Eichmann, CC BY-SA 4.0 | The parasol close up |
+| 9 | འཁོར་@बौद्धनाथ | Jean-Marie Hullot, CC BY 3.0 | A niche with its curtain, the wheels' relief |
+| 10 | Bouddhanath, 2009 | Etter Studio, CC BY 2.0 | From the air |
+| 11 | BoudhanathStupa | Indiver Badal, public domain | The dome and the flags from below |
+| 12 | Bauddhanaath0569 | Sundar1, CC BY-SA 3.0 | The spire from a corner, the cloth round the harmika |
+| 13 | Boudhanath Stupa with prayer wheels in foreground | Trieyes, CC BY-SA 4.0 | Evening: the wall's niches lit |
+| 14 | Prayer Wheels in Monastery - Boudhanath (13967729045) | Adam Jones, CC BY-SA 2.0 | The mantra in Ranjana letters, in relief |
+| 15 | Bodhaunath Stupa 100 | Shahriar Amin Fahim247, CC BY-SA 4.0 | West side with the wall |
+| 16 | Bodhaunath Stupa 101 | Shahriar Amin Fahim247, CC BY-SA 4.0 | The wall's niches in a row |
+| 17 | Bodhaunath Stupa 102 | Shahriar Amin Fahim247, CC BY-SA 4.0 | The stupa at the end of a lane |
+| 18 | Bodhaunath Stupa 104 | Shahriar Amin Fahim247, CC BY-SA 4.0 | Drone view: the plinths' exact plan |
+| 19 | Boudhanath Stupa view from Kapan Height-IMG 9815 | Bijay Chaurasia, CC BY-SA 4.0 | From far away: the outline against the city |
+| 20 | Buddha Stupa - Nepal 2013 01 | Thomas Fuhrmann, CC BY-SA 4.0 | From a corner above: the terraces and stairs |
+| 21 | Boudha 2018-03-06 aa | Christopher J. Fynn, CC BY-SA 4.0 | Level view in low sun |
+| 22 | Categories "Boudhanath by night", "Butter lamps in Nepal", "Sunsets in Kathmandu" | several, CC BY and CC BY-SA | Evening light, lamps |
+
+Plans and texts:
+
+- [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright): the ways [56688295](https://www.openstreetmap.org/way/56688295), 235084185 and 421288398 (the three plinths), 421288394 and 421288397 (drum and dome), 421288399 and 244677433 (harmika and spire), [56688296](https://www.openstreetmap.org/way/56688296) (the wall). Every size in plan comes from these.
+- Google Maps' satellite view, looked at only, for the paving and the ring of houses.
+- [Studio Matrx, Boudhanath Stupa architecture](https://www.studiomatrx.org/guides/boudhanath-stupa-architecture): the parts in order and what they stand for.
+- Tom Young, [Boudhanath Stupa: Reflections on Living Architecture](https://www.academia.edu/8543144): plinths of 7, 6 and 6 feet, a drum of 4 feet with 108 niches above it, a dome 120 feet across, thirteen steps in gilt copper, saffron water thrown in arcs.
+- [Wikipedia, Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa): 36 m high; rebuilt above the dome after the 2015 earthquake and reopened on 22 November 2016.
+- The sources already in [kathmandu-sacred.md](kathmandu-sacred.md).
+
+## Structure and proportions
+
+From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`, which everything near the stupa reads.
+
+| Part | Real | In the game |
+|---|---|---|
+| Wall round the precinct | An uneven polygon of about 16 sides, 103 × 99, 2 high, prayer wheels in niches: 147 niches of 4 or 5 | A regular 16-sided one, 95 across, 2.15 high, 141 niches, 643 wheels |
+| Three plinths | Each a square cross with two steps in every corner (twenty corners): 80.6, 62.2 and 49.2 across; 2.1, 1.8 and 1.8 high | The same |
+| Drum | Round, stepped, 38 across, 1.2 high; on it a ring of 108 niches, each with a small stone figure | The same, with a plain seated figure in each niche |
+| Dome | About 34 across and 10.6 high: flatter than a half ball, lime over brick, bumpy, with long runs, saffron arcs making the petals of a lotus | The same |
+| Harmika | A gilt square of 8 m; the eyes on all four sides; a cornice, and a cloth with bands of yellow, blue, green and red | The same |
+| Spire | Thirteen square gilt steps, 7.8 wide at the foot and 3.0 at the top, 7.6 high | The same |
+| Crown | A small square pavilion with lotus beads, the parasol (4.8 across, with a deep fringe), four struts, a lotus bud and the finial | The same |
+| Height | 36 (Wikipedia); 38 to 43 measured off the photos | 37.4 |
+
+The plan is a mandala: the plinths are the earth, the dome water, the spire fire, the parasol air and the finial space; the thirteen steps are the stages to awakening. The eyes look to the four quarters from under heavy lids. Between the brows is the urna, the mark of wisdom, and where a nose would be the Nepali numeral one (१), for the unity of all things.
+
+## What to do there
+
+- **Get there**: press **M** and choose Boudha, or drive to the lane on the south side, where the pigeons are fed.
+- **Walk round it**, clockwise, with the stupa on the right. Going the other way for long, one is told so once. A full round is noticed too.
+- **Turn the prayer wheels**: next to the wall press **E**, and the right hand goes to the wheels. Standing, it passes along those in front once. Walking on (**W**), it stays on them, one wheel after another; the way is guided along the wall, round its corners and out round slower pilgrims. **E** again, a turn away or a run ends it.
+- **Climb the plinths** through the way in on the north side and up the stairs.
+- **Come at different hours**: people walk round from before dawn until after dark. The monasteries chant from 5:00 to 7:30 and from 15:30 to 18:30. Towards 17:00 the gilt and the top of the dome catch the last sun; then the lamps are lit in the wall, on the terrace and on the racks by the lanes.
+
+## How it is built
+
+**The parts.** [godot/tools/boudha](../godot/tools/boudha) makes 17 separate meshes in Python and writes them into `godot/boudha/Stupa.glb`, each in two or three levels of detail with the shade of its surroundings baked into its points:
+
+| Part | Triangles near / middle / far | In the scene |
+|---|---|---|
+| Plinths | 38,900 / 8,900 / 1,400 | 1 |
+| Dome | 21,000 / 4,600 / 800 | 1 |
+| Harmika with the eyes | 11,000 / 1,800 / 100 | 1 |
+| Spire | 5,900 / 1,500 / 200 | 1 |
+| Parasol and finial | 6,300 / 2,300 / 500 | 1 |
+| **The monument** | **83,100 / 19,100 / 3,000** | |
+| A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
+| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 4 |
+| Prayer wheel | 700 / 84 / 12 | 643, instanced |
+| Butter lamp; seated figure | 336 / 60; 2,600 / 170 | instanced |
+
+`BoudhaPlan.cs` holds the plan, `Shrine/Precinct.cs` puts the parts in their places, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
+
+**The surfaces** are painted by `paint.py` and `eyes.py`, all as PBR materials:
+
+| Texture | Size | What |
+|---|---|---|
+| `eyes.jpg`, `eyes_relief.jpg` | 4096 × 2048, 2048 × 1024 | One face of the harmika, the same on all four sides: lids, irises, brows, urna and numeral from curves measured on picture 2 |
+| `gilt.jpg`, `gilt_relief.jpg` | 2048 | An atlas of all worked metal: plain sheets with seams and nails, the steps' lattice, lotus petals, the fringe, and both mantras for the wheels |
+| `lime_relief.jpg` | 2048 | Lime plaster, laid on year after year |
+| `dome_stains.jpg` | 2048 × 1024 | Runs, old saffron arcs and moss, unrolled round the dome |
+| `flag_print.jpg` | 1024 × 512 | Four wood-block prints for the five flags: the mantra, line under line. No wind horse or deity is attempted |
+
+The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུྃ, Om Mani Padme Hum, in Ranjana and in Tibetan letters. Its letters come from typefaces made for these scripts and are only ever scaled as a whole. The flags keep their order: blue, white, red, green, yellow.
+
+**What moves.** Each wheel has a speed of its own, sent to the graphics card only when it changes, and turns clockwise seen from above. The hand gives it its own speed, and friction uses most of it up in ten seconds. About 3,600 flags on 28 lines move in one shader: the line sways, and each cloth flaps from the edge it is sewn by. Flames flicker in a shader, and four of them throw light at night. Pigeons, people and their hands are the city's own systems.
+
+**What one can walk into** is boxes and cylinders, not the meshes: the wall's sixteen sides, three plinths with ramps for the stairs, the dome, and the things in the square.
+
+**Sound** (`StupaSound.cs`): each wheel knocks and creaks where it is pushed, turning wheels rumble on, flags flap overhead with the gusts, the pigeons coo and clatter up, two of the men near you murmur the mantra, a monastery chants at its hours and strikes the bell of its great wheel. Bird, wheel and flag sounds and the voices were generated with ElevenLabs on the free plan, for **non-commercial use only** ([credits](../godot/sounds/city/CREDITS.md)). Both spoken takes were transcribed again to make sure of the words.
+
+## Setting it up and looking at it
+
+Nothing has to be set up to play: the stupa is part of the Kathmandu level. To change it:
+
+```sh
+cd godot/tools/boudha
+python paint.py ../../boudha              # needs numpy, Pillow
+python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts
+cd ../.. && godot --headless --import     # also rewrites sounds/city/*.import: restore those
+dotnet build -p:CheckBazaar=true          # the lab and the picture tool are only in this build
+```
+
+The lab shows the stupa alone, under the city's sky, in seconds:
+
+```sh
+EVEREST_LAB=out EVEREST_LAB_DO="hour:17.6 shot:west:-70,1.7,0:0,18,0:60" godot res://tools/boudha-lab.tscn
+```
+
+In the city, with `EVEREST_KTM_BAZAAR=out`, `EVEREST_KTM_HOUR` and `EVEREST_KTM_SHOTS` (positions are metres from Asan, so the stupa's centre is 1091, -338):
+
+- `south:1091,1.65,-280:0,12:75` is a picture from a place, with a bearing, a pitch and a field of view.
+- `own:=Kora:0,0,0:75:20:6` walks the player along the wheels for 6 s from a bearing of 20° and looks through their eyes; other numbers than 0,0,0 put the camera to the side, up and ahead. It prints how the hand lies and what is heard.
+- `pil:=Pilgrim:2.4,1.6,1.2:50` follows a pilgrim with a hand on the wheels.
+
+## Compared with the references
+
+The numbers in brackets are the pictures above.
+
+| Point | The real one | In the game |
+|---|---|---|
+| Outline from the plaza (1, 21) | Low broad dome, gilt block, stepped spire, parasol | The same order and proportions: dome 34 across to 10.6 high, everything above the dome as high again as the dome stands from the ground |
+| Plan from the air (10, 18) | Three crosses with stepped corners, a round drum, a 16-sided wall, a ring of houses | The same, one metre to a metre; the wall is made regular |
+| Eyes (2, 3) | Blue irises half under a heavy lid that dips in the middle, red line under the lid, thick black outline, arched blue and black brows, the urna between them, the numeral १ in place of a nose | Traced as curves over picture 2 and painted from those, the same on all four sides. Not stylised, not animated |
+| Dome (5, 11, 15) | Lime white, uneven, grey runs from the top, saffron arcs in the shape of petals | The same; the arcs are old and faded, as they are for most of the year |
+| Spire (12, 1) | Thirteen square steps of gilt copper | Thirteen, with the lattice pressed into their faces |
+| Parasol (8) | Gilt, a deep fringe, struts, a lotus bud above | The same |
+| Cloth of the harmika (12) | Bands of yellow, blue, green and red under the cornice | The same, moving a little in the wind |
+| Ring at the dome's foot (5) | 108 niches with stone figures | 108, all with the same plain seated figure |
+| Wheel wall (4, 7, 9, 16) | Red wooden frames, yellow curtain with a red hem, four or five brass wheels, a small arched hole for a lamp between niches | The same |
+| Mantra (9, 14) | In relief, Ranjana on some wheels and Tibetan on others | The same two scripts |
+| Flags (6, 11, 20) | Lines from the spire to the wall in blue, white, red, green, yellow | 28 lines, that order throughout |
+| Evening (13, 22) | Gilt lit from below, lamps in the wall's holes and on racks | The same |
+| Square (17, 21) | Grey slabs by the wall, brick beyond, houses of three to five floors, monasteries, pigeons | The same; the two monasteries are typical ones, not portraits of Tamang Gompa and its neighbours |
+
+## What is simplified
+
+For speed:
+
+- Three levels of detail for all large parts, two for small ones; the monument's shadow is cast by its middle level.
+- Beyond the near levels the mantra and the lattice are in the picture and the relief only, not in the shape.
+- Plaster, gilt and flags read their textures through the plain filter. Only the eyes keep the sharpest one, which is dear on every pixel. Seen along the wall their relief is a little softer; the letters read as well as before. It took the stupa's own drawing on a processor from 2.0 to 0.9 seconds a frame.
+- One face of the harmika is painted once and used four times. Side, pier, wheel and lamp are one mesh each, repeated.
+- Wheels, flags, lamps and figures are drawn as instances; flags move in the shader and don't touch anything.
+- Colliders are boxes and cylinders. The plinths' stairs are ramps to walk on.
+- Four of the flames give light, and only after dark.
+- Pilgrims, wheels and pigeons rest while nobody is near.
+
+For the time it would take, or for respect:
+
+- The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
+- The elephants on the terrace carry no riders, and the figures in the dome's niches are all alike: the real 108 differ, and guessing at them would be wrong.
+- The Ajima shrine by the way in, the hall with the great prayer wheel and the monasteries' insides are not modelled; one hears that wheel's bell.
+- The pilgrims come from the city's existing cast, mostly in everyday clothes: no monks' robes and no Tibetan aprons yet.
+- No ceremony is staged.
+
+## What it costs
+
+At high quality, 1280 × 720, the same hour, against the city with the old stupa. The new square is wider, so the first two pictures stand further back than the old ones.
+
+| View | Before: draws, triangles | After |
+|---|---|---|
+| From the south | 1,878, 5.91 million | 2,265, 6.20 million |
+| From the south-east | 2,102, 5.42 million | 2,643, 6.00 million |
+| From above the houses | 1,848, 5.16 million | 2,217, 5.52 million |
+| At the wheel wall | 1,482, 5.57 million | 2,100, 6.82 million |
+
+The pigeons take about 0.2 to 0.5 ms a frame on a cloud processor. Frame time on a real graphics card was not measured.

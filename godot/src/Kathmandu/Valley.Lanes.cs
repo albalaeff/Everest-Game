@@ -41,7 +41,7 @@ internal sealed partial class Valley
                 }
         }
         // Squares are paved up to the doors of the houses round them.
-        foreach (var (middle, radius, kind) in new[] { (Stupa, 47f, .5f), (Krishna, 37f, 1f), (Durbar, 52f, 1f) })
+        foreach (var (middle, radius, kind) in new[] { (Stupa, BoudhaPlan.Paved + 1, .5f), (Krishna, 37f, 1f), (Durbar, 52f, 1f) })
             for (float x = -radius; x <= radius; x += LaneTexel)
                 for (float z = -radius; z <= radius; z += LaneTexel)
                 {

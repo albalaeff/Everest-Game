@@ -1,6 +1,7 @@
 using Godot;
 using Everest.Core.Kathmandu;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -103,7 +104,7 @@ public partial class City
             Require(moved == 8 && (seen & 17) == 17, "The opening view is still static");
             Trip.Clear();
             _valley.GateDoor.QueueFree();
-            Stand(Stupa + P(-2, 28.5f), Stupa + P(-2, 24));
+            Stand(Stupa + P(-2, BoudhaPlan.Kora + 4.5f), Stupa + P(-2, BoudhaPlan.Kora));
             await Draw();
             var start = (long)Engine.GetPhysicsFrames();
             var first = _life.LifeSample();
@@ -121,21 +122,24 @@ public partial class City
                 previous = s.Angle;
                 GD.Print($"LIFE boudha {i} ticks={ticks} walkers={s.Pilgrims} radius={s.Radius:F3} clockwise_m={travel:F3}");
                 var point = Stupa + P(Mathf.Sin(s.Angle), Mathf.Cos(s.Angle)) * s.Radius;
-                Require(s.Pilgrims == 12 && Mathf.Abs(s.Radius - 24) < .35f, "Kora count or radius");
+                Require(s.Pilgrims >= 4 && Mathf.Abs(s.Radius - BoudhaPlan.Kora) < .35f, "Kora count or radius");
                 point.Y = _valley.Grade.Height(point);
                 Require(_camera.IsPositionInFrustum(point + Vector3.Up), "First walker out of view");
                 Require(arc >= -.01f && arc < .3f, "Reversed or jumped around stupa");
             }
             Require(travel > 3.2f, "No sustained clockwise movement");
             var final = _life.CircuitPositions();
-            Require(initial.Length == 12 && final.Length == 12, "Missing walker");
-            for (int i = 0; i < 12; i++)
+            // Those on the far side of the stupa rest until somebody comes near.
+            var both = initial.Keys.Intersect(final.Keys).ToArray();
+            Require(both.Length >= 4, "Missing walker");
+            foreach (int id in both)
             {
-                float arc = initial[i].SignedAngleTo(final[i], Vector3.Up) * -24;
-                Require(arc is > 3.2f and < 4.6f && Math.Abs(final[i].Length() - 24) < .35f,
-                    $"Walker {i} did not continue clockwise past the first arc, metres={arc}");
+                // One may step out round somebody who stands in the way.
+                float arc = initial[id].SignedAngleTo(final[id], Vector3.Up) * -BoudhaPlan.Kora, out_ = final[id].Length() - BoudhaPlan.Kora;
+                Require(arc is > 3.2f and < 4.6f && out_ is > -.35f and < 1.3f,
+                    $"Walker {id} did not continue clockwise past the first arc, metres={arc}, out={out_}");
             }
-            GD.Print("LIFE all 12 passed the first arc");
+            GD.Print($"LIFE all {both.Length} near walkers passed the first arc");
 
             var along = Ason.DirectionTo(Durbar);
             var side = along.Cross(Vector3.Up);
@@ -246,8 +250,11 @@ internal sealed partial class StreetLife
             .Select(p => (p.Person.Id, p.Stride, p.Stops, p.Person.Visits,
                 p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f)).ToArray();
 
-    internal Vector3[] CircuitPositions() => _near.Where(p => p.Person.Job == Trade.Pilgrim)
-        .Select(p => p.Body.Position - Ground(Stupa)).ToArray();
+    // The twelve on the middle of the path; companies walk on both sides of them.
+    private static bool MidPath(Walker p) => p.Person.Job == Trade.Pilgrim && !p.ByWall && Math.Abs(p.Orbit - BoudhaPlan.Kora) < .01f;
+
+    internal Dictionary<int, Vector3> CircuitPositions() => _near.Where(MidPath)
+        .ToDictionary(p => p.Person.Id, p => (p.Body.Position - Stupa) with { Y = 0 });
 
     internal int Participants(Camera3D camera) => _near.Count(p =>
         p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier &&
@@ -267,7 +274,7 @@ internal sealed partial class StreetLife
         foreach (var p in _near)
         {
             visits += p.Person.Visits;
-            if (p.Person.Job == Trade.Pilgrim && count++ == 0) offset = p.Body.Position - Ground(Stupa);
+            if (MidPath(p) && count++ == 0) offset = (p.Body.Position - Stupa) with { Y = 0 };
         }
         return (count, visits, _trades, Mathf.Atan2(offset.X, offset.Z), offset.Length());
     }

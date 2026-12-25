@@ -37,6 +37,28 @@ public class PigeonTests
 
     private static readonly Lazy<PigeonPlace> Shared = new(Square);
 
+    [Fact]
+    public void Houses_known_by_their_height_are_in_the_way_and_nobody_sits_on_them()
+    {
+        var place = new PigeonPlace((_, _) => 0, 1.8f);
+        for (int j = 0; j < PigeonPlace.Squares; j++)
+            for (int i = 0; i < PigeonPlace.Squares; i++)
+                if (PigeonPlace.Square(i) > 8) place.Raise(i, j, 9);
+        // A wall just out of reach across the square.
+        foreach (var (a, b, c) in new[] { (new Vector3(-9, 2, -8), new Vector3(-9, 2, 8), new Vector3(-8, 2, 8)), (new(-9, 2, -8), new(-8, 2, 8), new(-8, 2, -8)) })
+            place.Add(a, b, c, true);
+        place.Finish([new(0, 0, 0)], (x, _) => x < 8, new Random(3));
+        Assert.True(place.Wheel > 9);
+        Assert.NotEmpty(place.Perches);
+        Assert.All(place.Perches, p => Assert.InRange(p.At.X, -9.1f, -7.9f));
+        var flock = new PigeonFlock(place, 24, 4);
+        for (int i = 0; i < 60 * 60; i++)
+        {
+            flock.Step(Frame);
+            foreach (var bird in flock.Birds) Assert.False(bird.At.X > 8.6f && bird.At.Y < 8.4f, $"a bird in a house at {bird.At}");
+        }
+    }
+
     private static PigeonFlock Flock(int count = 40)
     {
         var flock = new PigeonFlock(Shared.Value, count, 4);

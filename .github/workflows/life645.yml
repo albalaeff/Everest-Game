@@ -26,7 +26,7 @@ jobs:
   life:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -99,7 +99,8 @@ jobs:
           ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Observe arrivals, Boudha, Ason and Thamel in the Windows scene
-        timeout-minutes: 22
+        # On different machines in December 2026 the same 333 frames took from 12 to 22 minutes.
+        timeout-minutes: 32
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen

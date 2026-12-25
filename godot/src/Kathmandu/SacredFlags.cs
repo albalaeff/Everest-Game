@@ -37,33 +37,27 @@ internal sealed partial class Valley
     private void StepSacredFlags(float dt, Vector3 camera)
     {
         _flagSeconds += dt;
-        if (camera.DistanceSquaredTo(Stupa) > 40000 && camera.DistanceSquaredTo(Hill) > 40000) return;
+        if (camera.DistanceSquaredTo(Hill) > 40000) return;
         _prayerCloth.SetShaderParameter("seconds", _flagSeconds);
         _prayerCloth.SetShaderParameter("cloud", Sky.Cloud);
     }
 
-    private void PrayerFlags(Vector3 centre, int lines, float radius, float post, float crown, float rim, float sag)
+    private void PrayerFlags(int lines, float radius, float post, float crown, float rim, float sag)
     {
-        bool hill = centre == Hill;
+        var centre = Hill;
         using var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         for (int line = 0; line < lines; line++)
         {
-            // Route the spokes between cardinal eye panels instead of down their centre.
-            float a = (line + .5f) * Mathf.Tau / lines;
-            if (hill)
-            {
-                // Leave the axial stair and its pair of white towers clear.
-                float angle = (line % 4) switch { 0 => 12, 1 => 56, 2 => 102, _ => 149 };
-                a = Mathf.DegToRad(90 + (line < 4 ? -angle : angle));
-            }
+            // Leave the axial stair and its pair of white towers clear.
+            float angle = (line % 4) switch { 0 => 12, 1 => 56, 2 => 102, _ => 149 };
+            float a = Mathf.DegToRad(90 + (line < 4 ? -angle : angle));
             var direction = Vector3.Back.Rotated(Vector3.Up, a);
             var anchor = centre + direction * radius;
             var start = centre + direction * rim + Y(crown);
             var end = anchor + Y(post);
-            float bottom = hill ? 0 : 1.83f;
-            _m.Drum(anchor + Y((post + bottom) * .5f), .091f, post - bottom, Wood);
-            if (hill) _m.Wall(anchor + Y(post / 2), new(.13f, post, .13f));
+            _m.Drum(anchor + Y(post * .5f), .091f, post, Wood);
+            _m.Wall(anchor + Y(post / 2), new(.13f, post, .13f));
             Vector3 String(float t) => start.Lerp(end, t) - Y(sag * 4 * t * (1 - t));
             int count = (int)(start.DistanceTo(end) / .64f);
             var normal = direction.Cross(Vector3.Up);
@@ -94,7 +88,7 @@ internal sealed partial class Valley
         tool.Index();
         _root.AddChild(new MeshInstance3D
         {
-            Name = hill ? "SwayambhuFlags" : "BoudhaFlags", Position = Y(_m.Offset),
+            Name = "SwayambhuFlags", Position = Y(_m.Offset),
             Mesh = tool.Commit(), MaterialOverride = _prayerCloth, VisibilityRangeEnd = _streetRange,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = .24f
         });
