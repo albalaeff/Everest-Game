@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Kathmandu;
 using Everest.Core.Kathmandu.Traffic;
+using Everest.Kathmandu.Police;
 using Godot;
 using Flat = System.Numerics.Vector2;
 
@@ -75,6 +76,9 @@ internal sealed partial class StreetLife
         return found.OrderBy(b => b.GlobalPosition.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault();
     }
 
+    /// <summary>Where the street is that this policeman has just shown his palm to, or waved on.</summary>
+    internal float? Signal(Node3D officer, Gesture sign) => _police.Find(p => p.Figure == officer)?.Showing(sign);
+
     private static Vector3 Lift(Flat p) => new(p.X, 0, p.Y);
 
     private CityTraffic Traffic()
@@ -87,10 +91,10 @@ internal sealed partial class StreetLife
         return city;
     }
 
-    private void Post(PackedScene guard)
+    private void Post()
     {
         foreach (var node in _traffic.Map.Crossroads)
-            if (node.Officer != null) _police.Add(new(_root, node, guard, _fleet, _grade));
+            if (node.Officer != null) _police.Add(new(_root, node, _fleet, _grade));
     }
 
     private void Join(Vehicle v)
@@ -185,7 +189,7 @@ internal sealed partial class StreetLife
                 Place(m, fresh ? 0 : CityTraffic.Tick);
             }
         }
-        foreach (var police in _police) police.Update(dt, _time, viewer);
+        foreach (var police in _police) police.Update(dt, _time, viewer, Dipped(_day));
         _herd.Step(dt, viewer);
         _trafficAudio.Begin();
         foreach (var m in _motors)
@@ -213,6 +217,7 @@ internal sealed partial class StreetLife
         _fleet.FlushProxies();
         _trafficAudio.End(dt, _trafficAttenuationDb);
         _horns.Listen(_trafficAttenuationDb);
+        PoliceWhistle.Muffled = _trafficAttenuationDb;
         _horns.Step(dt);
     }
 

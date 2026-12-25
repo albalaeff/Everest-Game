@@ -23,6 +23,8 @@ internal sealed class PoliceBody
 {
     /// <summary>0 is his left, 1 his right.</summary>
     internal const int Left = 0, Right = 1;
+    /// <summary>How many faces there are.</summary>
+    internal const int Men = 3;
 
     private static PackedScene? _scene;
     private static ShaderMaterial? _uniform, _kit, _gloves;
@@ -98,13 +100,16 @@ internal sealed class PoliceBody
 
     internal bool Waistcoat { set => _vest.Visible = value; }
 
+    private static int _wet = -1;
+    private static bool _dark;
+
     internal static void Weather(float rain, bool dipped)
     {
-        foreach (var material in new[] { _uniform, _kit, _gloves })
-        {
-            material?.SetShaderParameter("wet", rain);
-            if (material != _uniform) material?.SetShaderParameter("lamps", dipped ? 1f : 0);
-        }
+        int wet = Mathf.RoundToInt(rain * 64);
+        if (_uniform == null || wet == _wet && dipped == _dark) return;
+        (_wet, _dark) = (wet, dipped);
+        foreach (var material in new[] { _uniform, _kit!, _gloves! }) material.SetShaderParameter("wet", wet / 64f);
+        foreach (var material in new[] { _kit!, _gloves! }) material.SetShaderParameter("lamps", dipped ? 1f : 0);
     }
 
     private static Material Stuff(string name)

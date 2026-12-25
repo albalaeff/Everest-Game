@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Everest.Core.Kathmandu;
 using Everest.Core.Kathmandu.Traffic;
+using Everest.Kathmandu.Police;
 using static Everest.Kathmandu.Streets;
 
 namespace Everest.Kathmandu;
@@ -134,7 +135,7 @@ internal sealed partial class StreetLife
         _traffic = Traffic();
         _herd = new Herd(root, _traffic, _grade);
         foreach (var v in _traffic.Vehicles) Join(v);
-        Post(_cast[0]);
+        Post();
         fleet.PrepareProxies();
         // Add local keepers after all seeded movement choices. Their floor is the shop slab.
         for (int i = 0; i < valley.Stores.Count - Shops.Length; i++)
@@ -312,6 +313,7 @@ internal sealed partial class StreetLife
         Pedestrians(dt, viewer, car);
         bool dipped = Dipped(_day);
         _fleet.Weather(_day.Rain, _day.Daylight, dipped);
+        PoliceBody.Weather(_day.Rain, dipped);
         foreach (var (taxi, visual) in _rank)
         {
             bool lit = dipped && taxi == _rankTaxi;

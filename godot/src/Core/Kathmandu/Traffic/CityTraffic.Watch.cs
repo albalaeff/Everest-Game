@@ -17,6 +17,11 @@ internal sealed partial class CityTraffic
         foreach (var v in Vehicles)
         {
             if (!v.Active || v.Waited < 2 || v.Backing > 0) continue;
+            // Somebody stands where a long tail swings out: a rider walks his machine aside. At the line a car goes
+            // back a little for one that is crossing.
+            if (v.Cause == Cause.Squeeze && v.Blocker is { Speed: < .2f } beside && Every(v, 2, dt))
+                if (beside.Machine.Bike) beside.Shuffle(v);
+                else if (v.Crossing) GiveWay(beside);
             // Too near what is standing there to get out past it, or caught beside it on the way.
             // Where there's no way past, going back doesn't make one.
             bool walled = v.Walled && v.Cause == Cause.Thing;
@@ -33,7 +38,11 @@ internal sealed partial class CityTraffic
             if (v.Waited > 7 && v.Cause is Cause.Thing or Cause.Passer or Cause.Queue or Cause.Squeeze && !v.Crossing && Every(v, 5, dt) && !walled && Stuck(v)) GiveWay(v);
             if (v.Waited > 9 && v.Cause is Cause.Passer or Cause.Thing && Every(v, 4, dt))
                 foreach (var a in Strays)
-                    if (Vector2.DistanceSquared(a.At, v.Front + v.Heading * 2) < 49) a.Shoo();
+                {
+                    // A bus needs room to swing out, and hoots from further off.
+                    var to = a.At - v.Front;
+                    if (Vector2.Dot(to, v.Heading) is > -4 and < 18 && MathF.Abs(to.X * v.Heading.Y - to.Y * v.Heading.X) < v.Machine.Half + 2.5f) a.Shoo();
+                }
             if (v.Waited > 100 && Hidden(v.Front))
             {
                 Retire(v);
@@ -50,7 +59,7 @@ internal sealed partial class CityTraffic
     private static List<Vehicle>? Ring(Vehicle v)
     {
         var seen = new List<Vehicle>();
-        for (var o = v; o != null && o.Waited > 3; o = o.Blocker)
+        for (var o = v; o != null && o.Waited > 3; o = o.Blocker ?? o.Hem)
         {
             int at = seen.IndexOf(o);
             if (at >= 0) return seen.GetRange(at, seen.Count - at);

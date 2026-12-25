@@ -57,16 +57,12 @@ void fragment() {
 		dull = .52;
 		shine = .4;
 	} else {
-		// Two silver bands round the waistcoat and one over each shoulder.
-		float round_ = max(step(abs(UV.y - 1.125), .025), step(abs(UV.y - 1.275), .025));
-		float over = step(abs(abs(UV.x) - .112 * (1. - .9 * step(.235, abs(UV.x)))), .02) * step(1.3, UV.y);
-		float back = step(abs(.47 - abs(UV.x) - .112), .02) * step(1.3, UV.y);
-		float band = clamp(round_ + max(over, back), 0., 1.);
-		vec2 net = UV * 620. * 3.14159;
+		// The silver bands of the waistcoat, and its yellow net.
+		float band = step(.3, colour.b);
+		vec2 net = UV * 420. * 3.14159;
 		float near = smoothstep(2.6, .6, length(fwidth(net)));
-		colour *= 1. - .25 * near * step(.55, sin(net.x) * sin(net.y));
-		colour = mix(colour, vec3(.62, .64, .66), band);
-		dull = mix(.78, .3, band);
+		colour *= 1. - .3 * (1. - band) * near * smoothstep(.45, .7, sin(net.x) * sin(net.y));
+		dull = mix(.78, .34, band);
 		EMISSION = mix(colour * .05, vec3(.75, .8, .85), band) * lamps * .55;
 	}
 	ALBEDO = colour * mix(1., .7, wet * float(stuff == CLOTH));

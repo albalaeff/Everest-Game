@@ -5,42 +5,127 @@ using System.Numerics;
 
 namespace Everest.Core.Kathmandu.Traffic;
 
-/// <summary>The policeman in the middle of a big junction. He holds one street with a raised palm and waves another
-/// on, by who has waited longest and in what numbers, never by a clock.</summary>
+/// <summary>What one of the policeman's arms says to the drivers of a street: stop, with the palm up to them, or come on.</summary>
+internal enum Gesture { None, Stop, Come }
+
+/// <summary>One of the policeman's arms, and the street it speaks to.</summary>
+internal sealed class Arm(int side)
+{
+    /// <summary>1 for his left, -1 for his right.</summary>
+    internal readonly int Side = side;
+    internal Gesture Sign { get; private set; }
+    internal Way? To { get; private set; }
+    /// <summary>Seconds since it went up. Less than nothing while he is still turning to that street.</summary>
+    internal float Age { get; private set; }
+    /// <summary>When it comes down again.</summary>
+    internal float Until { get; private set; }
+    /// <summary>The drivers can see what it means.</summary>
+    internal bool Plain => Sign != Gesture.None && Age >= Officer.Rise;
+
+    internal void Give(Gesture sign, Way to, float after, float hold) => (Sign, To, Age, Until) = (sign, to, -after, Officer.Rise + hold);
+
+    internal void Drop(float after = 0) => Until = Math.Min(Until, Math.Max(Age, 0) + after);
+
+    /// <summary>Whether this is the moment its sign becomes plain.</summary>
+    internal bool Step(float dt)
+    {
+        if (Sign == Gesture.None) return false;
+        bool was = Plain;
+        Age += dt;
+        bool now = Plain && !was;
+        if (Age >= Until) Sign = Gesture.None;
+        return now;
+    }
+}
+
+/// <summary>The policeman in the middle of a big junction. He turns to a stream and stops it with his palm, waits
+/// until the middle is empty, and beckons the next one on: by who has waited longest and in what numbers, never by
+/// a clock. A street is open from the moment he has beckoned it, and shut from the moment his palm is up to it.</summary>
 internal sealed class Officer
 {
+    /// <summary>From the start of a sign until it is plain, and one beckoning of the forearm.</summary>
+    internal const float Rise = .55f, Beat = .95f;
+    // How far to the front and to the back of his shoulder an arm still points well.
+    private const float Across = .30f, Behind = 1.95f;
+
     private readonly Crossroad _junction;
-    private readonly List<Way> _waved = [];
-    private readonly float[] _wait;
-    private float _held, _pause;
+    private readonly List<Way> _waved = [], _calls = [], _shut = [];
+    private readonly float[] _wait, _warned;
+    private readonly Random _mood;
+    private bool _stopping, _clearing;
+    private float _held, _clear, _idle, _next = 3, _from, _goal, _turned = 1, _turning = 1;
 
     /// <summary>From early morning until the evening traffic thins out. Nights, drivers sort it out themselves.</summary>
-    internal bool OnDuty { get; private set; } = true;
-    /// <summary>Everyone held for a moment while the junction empties.</summary>
-    internal bool Holding => _pause > 0;
+    internal bool OnDuty { get; private set; }
+    /// <summary>Nobody is waved on: the junction empties, or he is turning to the next.</summary>
+    internal bool Holding => _waved.Count == 0;
+    /// <summary>The streets that may go.</summary>
     internal IReadOnlyList<Way> Waved => _waved;
-    /// <summary>The street whose drivers he looks at: the one he is stopping, then the one he calls on.</summary>
-    internal Way Watched { get; private set; }
-    /// <summary>Seconds since he last changed.</summary>
+    internal Arm Left { get; } = new(1);
+    internal Arm Right { get; } = new(-1);
+    /// <summary>Where his chest points: the angle from south towards east.</summary>
+    internal float Heading { get; private set; }
+    /// <summary>Seconds he has been here.</summary>
     internal float Since { get; private set; }
+    /// <summary>How often he has blown his whistle, and whether the last was the long one that stops a street.</summary>
+    internal int Blasts { get; private set; }
+    internal bool Long { get; private set; }
+    /// <summary>The player's own car on its way here, if it is.</summary>
+    internal (Way Way, float Line, float Speed)? Guest { get; set; }
+
+    // How long somebody on foot has stood at a street he keeps waving on.
+    private float _afoot;
+
+    internal void Kept(float waited) => _afoot = Math.Max(_afoot, waited);
+
+    /// <summary>Where he is turning to.</summary>
+    internal float Goal => _goal;
+
+    // How many have set off since he last waved a street on.
+    private int _off;
+
+    /// <summary>Somebody drives into the junction from there.</summary>
+    internal void Entered(Way way)
+    {
+        if (_waved.Contains(way)) _off++;
+    }
+
+    private bool Turning => _turned < _turning;
+    private IEnumerable<Arm> Arms => [Left, Right];
 
     internal Officer(Crossroad junction)
     {
         _junction = junction;
-        _wait = new float[junction.In.Count];
-        Watched = junction.In[0];
-        _waved.Add(Watched);
+        (_wait, _warned) = (new float[junction.In.Count], new float[junction.In.Count]);
+        _mood = new Random(junction.Index * 131 + 7);
     }
 
-    internal bool Lets(Turn turn) => !OnDuty || !Holding && _waved.Contains(turn.From);
+    /// <summary>Whether a turn may be made now. The left one slips by unless his palm is up to that very street.</summary>
+    internal bool Lets(Turn turn) => !OnDuty || _waved.Contains(turn.From) || turn.Left && !Palm(turn.From);
 
-    private static float Queue(Way way)
+    /// <summary>His palm is up to that street.</summary>
+    internal bool Palm(Way way) => Arms.Any(a => a.Sign == Gesture.Stop && a.Plain && a.To == way);
+
+    /// <summary>The direction he sees the drivers of a street in, as they wait at their line.</summary>
+    internal float Bearing(Way way) => Angle(way.At(way.End - 2, way.Back == null ? 0 : way.Half * .45f));
+    private float Angle(Vector2 to) => MathF.Atan2(to.X - _junction.Middle.X, to.Y - _junction.Middle.Y);
+    /// <summary>How far to the left of a heading that is.</summary>
+    internal float Off(Way way, float heading) => MathF.IEEERemainder(Bearing(way) - heading, MathF.Tau);
+
+    private static float Room(Vehicle v) => v.Halt - v.S - v.Nose;
+
+    private static float Weight(Vehicle v) => v.Machine.Slight ? .5f : v.Machine.Rank == Rank.Heavy ? 2 : 1;
+
+    private float Queue(Way way)
     {
-        float sum = 0;
+        float sum = Guest is { } guest && guest.Way == way ? 1.5f : 0;
         foreach (var v in way.Riders)
-            if (!v.Crossing && v.Pass == null && v.S > way.End - 55 && v.Dwell <= 0) sum += v.Machine.Slight ? .5f : v.Machine.Rank == Rank.Heavy ? 2 : 1;
+            if (!v.Crossing && v.Pass == null && v.S > way.End - 55 && v.Dwell <= 0) sum += Weight(v);
         return sum;
     }
+
+    // Whoever would run into the junction before the next few seconds are over.
+    private bool Coming(Way way) => Guest?.Way == way || way.Riders.Exists(v => !v.Crossing && v.Dwell <= 0 && Room(v) is > -1.5f and < 34);
 
     // How much a street deserves its turn: by its queue, and by how long that has stood.
     private float Due(Way way)
@@ -49,47 +134,245 @@ internal sealed class Officer
         return queue == 0 ? 0 : (queue + 1) * (1 + wait * wait);
     }
 
+    private void Begin()
+    {
+        Since = _held = _idle = 0;
+        (_stopping, _clearing) = (false, false);
+        _waved.Clear();
+        _calls.Clear();
+        _shut.Clear();
+        Array.Clear(_wait);
+        Array.Clear(_warned);
+        foreach (var arm in Arms) arm.Drop();
+        var first = _junction.In.MaxBy(Queue)!;
+        _waved.Add(first);
+        Heading = _goal = Bearing(first);
+        _turned = _turning = 1;
+    }
+
     internal void Step(float dt, bool duty)
     {
+        if (duty && !OnDuty) Begin();
         OnDuty = duty;
         if (!duty) return;
         Since += dt;
         for (int i = 0; i < _wait.Length; i++)
-            _wait[i] = _waved.Contains(_junction.In[i]) || Queue(_junction.In[i]) == 0 ? 0 : _wait[i] + dt;
-        if (_pause > 0)
         {
-            _pause -= dt;
-            if (_pause <= 0) Call();
+            _wait[i] = _waved.Contains(_junction.In[i]) || Queue(_junction.In[i]) == 0 ? 0 : _wait[i] + dt;
+            _warned[i] -= dt;
+        }
+        if (Turning)
+        {
+            _turned += dt;
+            float t = Math.Clamp(_turned / _turning, 0, 1);
+            Heading = _from + (_goal - _from) * t * t * t * (10 + t * (6 * t - 15));
+        }
+        foreach (var arm in Arms)
+            if (arm.Step(dt))
+            {
+                if (arm.Sign == Gesture.Stop) Shut(arm.To!);
+                else if (!_waved.Contains(arm.To!)) _waved.Add(arm.To!);
+            }
+        if (_stopping) Stop();
+        else if (_clearing) Clear(dt);
+        else Run(dt);
+        _afoot = 0;
+    }
+
+    // ---- Stopping a stream. ----
+
+    private void Stop()
+    {
+        if (_waved.Count == 0)
+        {
+            (_stopping, _clearing, _clear) = (false, true, 0);
             return;
         }
-        _held += dt;
-        if (_held < 11 && (int)_held != (int)(_held - dt)) Add(_junction.In.Where(w => !_waved.Contains(w)).OrderByDescending(Due));
+        if (Turning || Arms.Any(a => a.Sign == Gesture.Stop && !a.Plain)) return;
+        // Two at a time: he has two hands.
+        var two = _waved.OrderByDescending(w => w.Riders.Sum(Weight)).Take(2).ToList();
+        float after = Face(two);
+        foreach (var (arm, way) in Share(two)) arm.Give(Gesture.Stop, way, after, 60);
+        Blow(true);
+    }
+
+    // The palm is up. Those who still can, brake; those who can't, go through.
+    private void Shut(Way way)
+    {
+        if (!_waved.Remove(way)) return;
+        _shut.Add(way);
+        foreach (var v in way.Riders)
+            // On the zebra rather than through. Whoever still stands, stays.
+            if (v.Pass != null && !v.Crossing && way.End - v.S - v.Nose > .3f * Math.Min(1, v.Speed) + v.Speed * .3f + v.Speed * v.Speed / 7) v.Waive(0);
+    }
+
+    // The middle empties while his palms stay up.
+    private void Clear(float dt)
+    {
+        _clear += dt;
+        bool busy = _junction.Passes.Exists(p => p.Holder is { } v && _shut.Contains(p.Turn.From) && (!v.Crossing || v.S < p.Track.Length * .2f));
+        if (_clear < .3f || busy && _clear < 5.5f) return;
+        _clearing = false;
+        _held = _idle = _off = 0;
+        foreach (var arm in Arms) arm.Drop(2.6f);
+        var rest = _junction.In.Where(w => !_shut.Contains(w)).OrderByDescending(Due).Concat(_shut.OrderByDescending(Queue)).ToList();
+        _shut.Clear();
+        Call(rest[0]);
+        Join(rest);
+    }
+
+    // ---- Waving streams on. ----
+
+    // A street nobody comes down is open without a wave.
+    private void Call(Way way)
+    {
+        if (Coming(way)) _calls.Add(way);
+        else _waved.Add(way);
+    }
+
+    // Any other street whose drivers at the line would keep out of the way of those who go.
+    private void Join(IEnumerable<Way> ways)
+    {
+        var asking = _junction.Asking;
+        bool Goes(Way way) => _waved.Contains(way) || _calls.Contains(way) || Arms.Any(a => a.Sign == Gesture.Come && a.To == way);
+        foreach (var way in ways.ToList())
+            if (!Goes(way) && asking.Exists(v => v.Way == way)
+                && asking.TrueForAll(v => v.Way != way || !_junction.Passes.Exists(p => p.Zones.Meets(v.Request!.Zones)) && !asking.Exists(o => Goes(o.Way) && v.Request!.Zones.Meets(o.Request!.Zones)))) Call(way);
+    }
+
+    private void Run(float dt)
+    {
+        if (_waved.Count > 0) _held += dt;
+        bool coming = Arms.Any(a => a.Sign == Gesture.Come);
+        bool second = (int)Since != (int)(Since - dt);
+        if (_held < 14 && second && _calls.Count == 0) Join(_junction.In.Where(w => !_waved.Contains(w)).OrderByDescending(Due));
+        if (Turning) return;
+        if (_calls.Count > 0)
+        {
+            Beckon(coming);
+            return;
+        }
+        if (Arms.Any(a => a.Sign == Gesture.Come && !a.Plain)) return;
         float most = 0, going = _waved.Sum(Queue);
         foreach (var way in _junction.In)
             if (!_waved.Contains(way)) most = Math.Max(most, Due(way));
+        // For people at the kerb he stops a street as well.
+        if (_afoot > 24) most = Math.Max(most, _afoot / 8);
         // A dying stream is cut off soon, a full one gets its turn, and nobody is left for long.
-        if (most == 0 || !(_held > 3 && going == 0 || _held > 9 && most > going * 1.4f || _held > 19)) return;
-        Watched = _waved.MaxBy(Queue)!;
-        _pause = 1.6f;
-        Since = 0;
+        if (most > 0 && (_held > 3 && going == 0 || _held > 12 && most > going * 1.6f && (_off > 5 || _held > 20) || _held > 28))
+        {
+            _stopping = true;
+            foreach (var way in _waved.ToList()) if (!Coming(way)) Shut(way);
+            Stop();
+            return;
+        }
+        Keep(dt, second);
     }
 
-    // The street that has waited longest, and any other whose drivers at the line would keep out of its way.
-    private void Call()
+    private void Beckon(bool busy)
     {
-        var rest = _junction.In.Where(w => !_waved.Contains(w)).OrderByDescending(Due).Concat(_waved.OrderByDescending(Queue)).ToList();
-        _waved.Clear();
-        _waved.Add(rest[0]);
-        Watched = rest[0];
-        Add(rest);
-        _held = Since = 0;
+        if (busy)
+        {
+            // The other arm, if he need not turn away from the first.
+            if (Reach(_calls[0], Heading, a => a.Sign != Gesture.Come) is not { } other) return;
+            other.Give(Gesture.Come, _calls[0], 0, Beat * 3);
+            _calls.RemoveAt(0);
+            return;
+        }
+        var two = _calls.Take(2).ToList();
+        _calls.RemoveRange(0, two.Count);
+        float after = Face(two);
+        foreach (var (arm, way) in Share(two))
+        {
+            arm.Give(Gesture.Come, way, after, Beat * 3);
+            after += .6f;
+        }
+        Blow(false);
     }
 
-    private void Add(IEnumerable<Way> ways)
+    // ---- While they roll. ----
+
+    // Now and then he hurries his stream along, and shows his palm to whoever comes on too fast on another.
+    private void Keep(float dt, bool second)
     {
-        var asking = _junction.Asking;
-        foreach (var way in ways.ToList())
-            if (!_waved.Contains(way) && asking.Exists(v => v.Way == way)
-                && asking.TrueForAll(v => v.Way != way || !_junction.Passes.Exists(p => p.Zones.Meets(v.Request!.Zones)) && !asking.Exists(o => _waved.Contains(o.Way) && v.Request!.Zones.Meets(o.Request!.Zones)))) _waved.Add(way);
+        if (Arms.Any(a => a.Sign != Gesture.None))
+        {
+            _idle = 0;
+            return;
+        }
+        _idle += dt;
+        if (!second) return;
+        foreach (var way in _junction.In)
+        {
+            int i = _junction.In.IndexOf(way);
+            if (_waved.Contains(way) || _warned[i] > 0) continue;
+            static bool Fast(float line, float speed) => line is > 1 and < 34 && speed > 3.4f && line < speed * 3.6f;
+            if (!(Guest is { } g && g.Way == way && Fast(g.Line, g.Speed)) && !way.Riders.Exists(v => !v.Crossing && v.Pass == null && Fast(Room(v), v.Speed))) continue;
+            _warned[i] = 9;
+            float after = Face([way]);
+            if (Reach(way, _goal, _ => true) is not { } arm) return;
+            arm.Give(Gesture.Stop, way, after, 1.9f);
+            if (Guest?.Way == way) Blow(true);
+            return;
+        }
+        if (_idle < _next || _waved.Count == 0) return;
+        var busiest = _waved.MaxBy(Queue)!;
+        if (Queue(busiest) < 1.5f) return;
+        _next = 2.5f + 5 * _mood.NextSingle();
+        float turn = Face([busiest]);
+        if (Reach(busiest, _goal, _ => true) is { } hand) hand.Give(Gesture.Come, busiest, turn, Beat * (2 + _mood.Next(2)));
+    }
+
+    private void Blow(bool stop) => (Blasts, Long) = (Blasts + 1, stop);
+
+    // ---- Which way he stands, and which arm he uses. ----
+
+    // An arm that points at a street from there.
+    private Arm? Reach(Way way, float heading, Func<Arm, bool> free)
+    {
+        float off = Off(way, heading);
+        // Straight ahead, the right one.
+        var first = off > .12f ? Left : Right;
+        foreach (var arm in new[] { first, first == Left ? Right : Left })
+            if (free(arm) && arm.Side * off is > -Across and < Behind) return arm;
+        return null;
+    }
+
+    private List<(Arm, Way)> Share(List<Way> ways)
+    {
+        if (ways.Count == 1) return [(Reach(ways[0], _goal, _ => true)!, ways[0])];
+        bool first = Off(ways[0], _goal) > Off(ways[1], _goal);
+        return [(first ? Left : Right, ways[0]), (first ? Right : Left, ways[1])];
+    }
+
+    /// <summary>Turn so that he has an arm for each of one or two streets. Returns how long that takes him.</summary>
+    private float Face(List<Way> ways)
+    {
+        float goal = Heading;
+        if (ways.Count == 1)
+        {
+            float off = Off(ways[0], Heading);
+            // A street at his side is well where it is. For one behind him he turns until it is half in front.
+            if (MathF.Abs(off) > 1.75f) goal = Heading + off - MathF.CopySign(.7f, off);
+        }
+        else
+        {
+            float a = Bearing(ways[0]), between = MathF.IEEERemainder(Bearing(ways[1]) - a, MathF.Tau), middle = a + between / 2;
+            float ahead = MathF.IEEERemainder(middle - Heading, MathF.Tau);
+            // Two that face each other can be served from either side.
+            float back = MathF.IEEERemainder(middle + MathF.PI - Heading, MathF.Tau);
+            float turn = MathF.PI - MathF.Abs(between) / 2 < Behind - .15f && MathF.Abs(back) < MathF.Abs(ahead) ? back : ahead;
+            if (MathF.Abs(turn) > .3f) goal = Heading + turn;
+        }
+        if (goal == Heading)
+        {
+            (_from, _goal, _turned, _turning) = (Heading, Heading, 1, 1);
+            return 0;
+        }
+        (_from, _goal, _turned, _turning) = (Heading, goal, 0, .35f + MathF.Abs(goal - Heading) / 2.7f);
+        // A palm that would point backward comes down. The arms are up again when he has finished turning.
+        foreach (var arm in Arms)
+            if (arm.Sign != Gesture.None && arm.Side * Off(arm.To!, goal) is < -Across - .2f or > Behind + .1f) arm.Drop();
+        return Math.Max(0, _turning - .5f);
     }
 }

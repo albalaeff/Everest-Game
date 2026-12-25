@@ -17,6 +17,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "fleet")]
@@ -384,7 +385,7 @@ def gloves(fig, path):
     # It goes on up the sleeve, so that there is a wrist to see when the hand bends back.
     inner = np.array(rings[-1])
     middle = inner.mean(0)
-    reach = [middle + (inner - middle) * k + (0, 0, z) for z, k in ((0, 1.0), (-0.012, 0.97), (-0.030, 0.96), (-0.052, 0.96))]
+    reach = [middle + (inner - middle) * k + (0, 0, z) for z, k in ((0, 1.0), (-0.004, 0.90), (-0.014, 0.84), (-0.050, 0.84))]
     stitched.append(sheet(np.array(reach)[::-1], WHITE, CLOTH, on("hand"), closed=True))
     one = join(stitched)
     one.c[:, :3], one.c[:, 3] = WHITE, CLOTH
@@ -641,6 +642,52 @@ def shoulders(cloth):
     return made
 
 
+def cuffs(fig, body, cloth):
+    """The buttoned ends of the sleeves. The figure's own were cut off with its bare hands, and are taken back."""
+    made, keep = [], np.ones(len(body.t), bool)
+    for _, s in SIDES:
+        a, b = (fig.bones[f"Bip01 {s} {n}"][0] for n in ("Forearm", "Hand"))
+        way = unit(b - a)
+        first = unit(np.cross(way, (0.0, 1.0, 0.0)))
+        second = np.cross(way, first)
+        angle = np.arange(44) * 2 * np.pi / 44
+        out = np.cos(angle)[:, None] * first + np.sin(angle)[:, None] * second
+        off = np.linalg.norm((body.p - b) - way * ((body.p - b) @ way)[:, None], axis=1)
+        along = (body.p - b) @ way
+        end = (along > -0.046) & (off < 0.075) & (along < 0.08)
+        keep &= ~end[body.t].any(1)
+
+        def round_(back, more=0.0, b=b, way=way, out=out):
+            """How far out the sleeve is, this far behind the wrist, without its small folds."""
+            middle = b - way * back
+            far = []
+            for d in out:
+                hit = cloth.ray(middle + d * 0.09, -d)
+                far.append(np.linalg.norm(hit[0] - middle) if hit else np.nan)
+            far = np.where(np.isnan(far), np.nanmean(far), far)
+            wave = np.fft.rfft(far)
+            wave[4:] = 0
+            return np.fft.irfft(wave, len(far)) + more
+
+        top, low = round_(0.080), round_(0.056)
+        rings = []
+        for back, k, more in ((0.0815, 1, -0.0015), (0.0805, 1, 0.0016), (0.079, 1, 0.0026), (0.066, 0.5, 0.0024), (0.052, 0, 0.0022), (0.038, -0.4, 0.0020), (0.0325, -0.55, 0.0024), (0.0312, -0.55, 0.0016), (0.0308, -0.55, 0.0002), (0.0322, -0.55, -0.0008), (0.048, -0.4, -0.0012)):
+            rings.append(b - way * back + out * np.maximum(low + (top - low) * k + more, 0.0315)[:, None])
+        made.append(sheet(np.array(rings), SHIRT, CLOTH, cloth.weigh, closed=True))
+        # A seam at each edge, the opening with its button on the little finger's side.
+        for back, k in ((0.0755, 0.85), (0.0360, -0.47)):
+            line = b - way * back + out * (low + (top - low) * k + 0.0026)[:, None]
+            made.append(tube(np.concatenate([line, line[:1]]), 0.0004, tuple(0.72 * c for c in SHIRT), CLOTH, cloth.weigh, 4, False))
+        palm = fig.bones[f"Bip01 {s} Hand"][1][:, 1]
+        back_ = unit(-palm - way * (-palm @ way))
+        nth = int(np.argmax(out @ unit(np.cross(way, back_) * (1 if s == "L" else -1) * 0.75 + back_ * -0.2)))
+        d, over = out[nth], np.cross(way, out[nth])
+        spot = b - way * 0.052 + d * (low[nth] + 0.0021)
+        o = np.linspace(0, 2 * np.pi, 14, endpoint=False)
+        made.append(slab(np.stack([np.cos(o), np.sin(o)], 1) * 0.0052, 0.0022, (0.72, 0.74, 0.74), PLASTIC, cloth.weigh, lambda q, h, spot=spot, over=over, d=d: spot + over * np.atleast_2d(q)[:, :1] + way * np.atleast_2d(q)[:, 1:2] + d * h, 0.0008))
+    return body.only(keep), made
+
+
 def shields(fig, cloth):
     made = []
     for side, s in SIDES:
@@ -892,46 +939,174 @@ def whistle(fig, cloth, mouth):
     return made
 
 
-def vest(body, cloth):
+def cut(part, f):
+    """The same surface with its triangles cut where a value given at each of its points is nothing. Returns that,
+    and which triangles lie where the value is more."""
+    f = np.where(abs(f) < 1e-7, 1e-7, f)
+    up = f[part.t] > 0
+    count = up.sum(1)
+    whole = (count == 0) | (count == 3)
+    t, more = part.t[~whole], up[~whole]
+    odd = more.sum(1) == 1
+    alone = np.where(odd, more.argmax(1), (~more).argmax(1))
+    a, b, c = (t[np.arange(len(t)), (alone + k) % 3] for k in range(3))
+    edges = np.sort(np.concatenate([np.stack([a, b], 1), np.stack([a, c], 1)]), 1)
+    edges, back = np.unique(edges, axis=0, return_inverse=True)
+    back = back.reshape(-1) + len(part)
+    ab, ac = back[: len(t)], back[len(t) :]
+    i, j = edges.T
+    k = (f[i] / (f[i] - f[j]))[:, None]
+    mixed = lambda x: np.concatenate([x, x[i] + (x[j] - x[i]) * k])  # noqa: E731
+    faces = np.concatenate([part.t[whole], np.stack([a, ab, ac], 1), np.stack([ab, b, c], 1), np.stack([ab, c, ac], 1)])
+    side = np.concatenate([count[whole] == 3, odd, ~odd, ~odd])
+    return Part(mixed(part.p), unit(mixed(part.n)), mixed(part.uv), faces, mixed(part.w), part.names, mixed(part.c)), side
+
+
+def welded(part):
+    """The same surface without the seams of its picture."""
+    _, first, same = np.unique(np.round(part.p * 20000).astype(int), axis=0, return_index=True, return_inverse=True)
+    t = same.reshape(-1)[part.t]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    return Part(part.p[first], part.n[first], part.uv[first], t, part.w[first], part.names, part.c[first])
+
+
+def eased(t, x, times, fixed=None):
+    """Values at the points of a surface, each drawn towards its neighbours'."""
+    pairs = np.concatenate([t[:, (a, b)] for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2))])
+    many = np.maximum(np.bincount(pairs[:, 0], minlength=len(x)), 1)
+    for _ in range(times):
+        total = np.stack([np.bincount(pairs[:, 0], x[pairs[:, 1], k], len(x)) for k in range(x.shape[1])], 1)
+        y = 0.5 * x + 0.5 * total / many[:, None]
+        x = y if fixed is None else np.where(fixed[:, None], x, y)
+    return x
+
+
+def rim(t):
+    """The edges that only one triangle has, as that triangle goes round."""
+    edges = np.concatenate([t[:, (0, 1)], t[:, (1, 2)], t[:, (2, 0)]])
+    _, same, many = np.unique(np.sort(edges, 1), axis=0, return_inverse=True, return_counts=True)
+    return edges[many[same.reshape(-1)] == 1]
+
+
+def kdtree(points):
+    tree = KDTree(len(points))
+    for i, p in enumerate(points):
+        tree.insert(p, i)
+    tree.balance()
+    return tree
+
+
+LIME, SILVER, HEM = (0.60, 0.88, 0.04), (0.62, 0.64, 0.66), (0.30, 0.50, 0.03)
+
+
+def letters(text, high, middle, on_):
+    """Printed on the back: letters laid on a surface, seen from behind."""
+    font = bpy.data.curves.new(text, "FONT")
+    font.body, font.align_x, font.resolution_u = text, "CENTER", 3
+    font.offset, font.space_character = 0.022, 1.08
+    thing = bpy.data.objects.new(text, font)
+    bpy.context.scene.collection.objects.link(thing)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    mesh.calc_loop_triangles()
+    p = np.array([v.co[:] for v in mesh.vertices])
+    p = p / 0.70 * high * (0.73, 1, 1)
+    flat = Part(p, np.tile((0.0, 0.0, 1.0), (len(p), 1)), p[:, :2].copy(), np.array([tri.vertices[:] for tri in mesh.loop_triangles]), np.zeros((len(p), 1)), ["-"])
+    flat = welded(flat)
+    for x in np.arange(-0.2, 0.2, 0.008):
+        flat, _ = cut(flat, flat.p[:, 0] - x)
+    tree, place, normal = on_.tree(), [], []
+    for x, z, _ in flat.p:
+        at, n, _, _ = tree.ray_cast((-x, 0.5, middle + z - high / 2), (0, -1, 0))
+        place.append(np.array(at) + np.array(n) * 0.0011)
+        normal.append(np.array(n))
+    p, n = np.array(place), np.array(normal)
+    t = flat.t
+    face = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    t = np.where((face[:, 1] > 0)[:, None], t, t[:, ::-1])
+    return Part(p, n, flat.uv, t, None, on_.names, np.tile((*NAVY, CLOTH), (len(p), 1)))
+
+
+def vest(body, cloth, under):
     """What he pulls over in the dark: a yellow net waistcoat with silver bands."""
     trunk = 1 - body.weight(*[n for n in body.names if any(k in n for k in ("Arm", "Hand", "Elbow", "Fore", "Cuff", "Thigh", "Calf"))])
     z = body.p[:, 2]
-    x = abs(body.p[:, 0])
-    inside = (trunk > 0.42) & (z > 1.035) & (z < 1.50) & ~((z > 1.462) & (x < 0.070)) & ((x < 0.172) | (z > 1.40))
-    keep = inside[body.t].all(1)
-    # Not the collar, nor the lining.
-    made = body.only(keep)
-    # A looser fit: smoothed and let out.
-    _, same = np.unique(np.round(made.p * 20000).astype(int), axis=0, return_inverse=True)
-    same = same.reshape(-1)
-    count = same.max() + 1
-    p = np.zeros((count, 3))
-    p[same] = made.p
-    t = same[made.t]
-    rim = {}
-    for tri in t:
-        for a, b in ((0, 1), (1, 2), (2, 0)):
-            e = (min(tri[a], tri[b]), max(tri[a], tri[b]))
-            rim[e] = rim.get(e, 0) + 1
-    border = np.unique([v for e, k in rim.items() if k == 1 for v in e])
-    n = np.zeros((count, 3))
-    n[same] = made.n
-    for _ in range(5):
-        total, k = np.zeros((count, 3)), np.zeros(count)
-        for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
-            np.add.at(total, t[:, a], p[t[:, b]])
-            np.add.at(k, t[:, a], 1)
-        q = 0.5 * p + 0.5 * total / np.maximum(k, 1)[:, None]
-        q[border] = p[border]
-        p = q
-    out = np.maximum(0, np.einsum("ij,ij->i", made.p - p[same], made.n))
-    made.p = p[same] + made.n * (0.0095 + out)[:, None]
-    # The tie and the pockets are under it.
-    made.p[:, 1] -= 0.006 * smooth(0.03, -0.05, made.p[:, 1]) * smooth(1.05, 1.12, made.p[:, 2])
+    made = welded(body.only(((trunk > 0.05) & (z > 0.985) & (z < 1.56) & (abs(body.p[:, 0]) < 0.30))[body.t].all(1)))
+    # Fine enough to hang evenly.
+    for axis, first, last in ((0, -0.24, 0.24), (2, 1.00, 1.52)):
+        for at in np.arange(first, last, 0.014):
+            made, _ = cut(made, made.p[:, axis] - at)
+    made = welded(made)
+    border = np.isin(np.arange(len(made)), rim(made.t))
+    p = eased(made.t, made.p, 26, border)
+    n = normals(p, made.t)
+    # A looser fit, over whatever is on the shirt.
+    out = 0.008 + np.maximum(0, np.einsum("ij,ij->i", made.p - p, n))
+    things = join(under).tree()
+    for k in range(len(p)):
+        hit = things.ray_cast(Vector(p[k] + n[k] * 0.05), Vector(-n[k]), 0.07)
+        if hit[0] is not None:
+            out[k] = max(out[k], 0.05 - hit[3] + 0.0055)
+    high = out[:, None]
+    for _ in range(4):
+        high = np.maximum(eased(made.t, high, 3), out[:, None])
+    p = p + n * eased(made.t, high, 2)
+    # It hangs from the chest and the shoulder blades.
+    made.p, made.n = p, normals(p, made.t)
+    x, y, z = abs(p[:, 0]), p[:, 1], p[:, 2]
+    arm = np.interp(z, (1.235, 1.262, 1.285, 1.31, 1.34, 1.37, 1.41, 1.45), (0.30, 0.225, 0.192, 0.172, 0.161, 0.158, 0.163, 0.170)) - x
+    front, back = 1.375 + x * 1.42, 1.472 + x * x * 4.2
+    neck = front + (back - front) * smooth(-0.03, 0.045, y) - z
+    made, side = cut(made, np.minimum(arm, neck))
+    made = made.only(side)
+    made, side = cut(made, made.p[:, 2] - 1.036)
+    made = made.only(side)
+    # Only the largest piece: the collar has loose ones.
+    group = np.arange(len(made))
+    for _ in range(400):
+        low = group[made.t].min(1)
+        new = group.copy()
+        for k in range(3):
+            np.minimum.at(new, made.t[:, k], low)
+        if (new == group).all():
+            break
+        group = new
+    made = made.only(group[made.t[:, 0]] == np.bincount(group[made.t[:, 0]]).argmax())
     made.n = normals(made.p, made.t)
+    # Bound at its edges, which turn in to the shirt.
+    edge = rim(made.t)
     made.uv = np.stack([np.arctan2(made.p[:, 0], -made.p[:, 1]) * 0.15, made.p[:, 2]], 1)
-    made.c = np.concatenate([np.broadcast_to((0.62, 0.90, 0.05), (len(made), 3)), np.full((len(made), 1), CLOTH)], 1)
-    return made
+    e = np.unique(edge)
+    new = np.full(len(made), -1)
+    new[e] = np.arange(len(e))
+    a, b = new[edge].T
+    k = len(e)
+    n = made.n[e]
+    bind = Part(np.concatenate([made.p[e], made.p[e] - made.n[e] * 0.009]), np.concatenate([n, n]), np.concatenate([made.uv[e]] * 2), np.concatenate([np.stack([b, a, a + k], 1), np.stack([b, a + k, b + k], 1)]), np.concatenate([made.w[e]] * 2), made.names, np.tile((*HEM, FILM), (2 * k, 1)))
+    tree = kdtree(made.p[e])
+    far = np.array([tree.find(q)[2] for q in made.p])
+    pieces = [bind]
+    made.c = np.tile((*LIME, FILM), (len(made), 1))
+
+    def painted(part, f, colour):
+        part, side = cut(part, f(part))
+        piece = part.only(side)
+        piece.c[:, :3] = colour
+        pieces.append(piece)
+        return part.only(~side)
+
+    made = painted(made, lambda q, f=0.007 - far: f, HEM)
+    for level in (1.105, 1.215):
+        made = painted(made, lambda q, level=level: 0.025 - abs(q.p[:, 2] - level), SILVER)
+    made = painted(made, lambda q: np.minimum(0.0235 - abs(abs(q.p[:, 0]) - 0.1235), q.p[:, 2] - 1.24), SILVER)
+    pieces.append(made)
+    whole = join(pieces)
+    for text, middle in (("TRAFFIC", 1.386), ("POLICE", 1.306)):
+        print_ = letters(text, 0.047, middle, whole)
+        near = kdtree(whole.p)
+        print_.w = np.array([whole.w[near.find(q)[1]] for q in print_.p])
+        pieces.append(print_)
+    return join(pieces)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1038,12 +1213,11 @@ def build(root, folder):
     body = clothes(fig)
     cloth = Cloth(body)
     kit = [*tie(cloth), *pockets(cloth), *shoulders(cloth), *shields(fig, cloth), *belt(cloth)]
-    waistcoat = vest(body, cloth)
-    waistcoat.c[:, 3] = FILM
+    body, ends = cuffs(fig, body, cloth)
+    kit += ends
     knit, joints = gloves(fig, os.path.join(root, "climbers", "hands", "hand.glb"))
     out = Rigged(skeleton(fig, joints))
     out.skin("Body", dict(uniform=body, kit=join(kit), gloves=knit))
-    out.skin("Vest", dict(kit=waistcoat))
     for i, name in enumerate(FACES):
         face = Figure(os.path.join(cast, name + ".gltf"))
         head = face.part("_head")
@@ -1059,7 +1233,10 @@ def build(root, folder):
             pieces[ending[1:] + str(i)] = part.only(~covered[part.t].all(1) if ending == "_head" else ~covered[part.t].any(1))
             assert q is not None
         lips = (face.bones["Bip01 MUpperLip"][0] + face.bones["Bip01 MBottomLip"][0]) / 2
-        pieces["kit"] = join([hat, *whistle(fig, cloth, lips)])
+        cord = whistle(fig, cloth, lips)
+        if i == 0:
+            out.skin("Vest", dict(kit=vest(body, cloth, kit + cord)))
+        pieces["kit"] = join([hat, *cord])
         out.skin(f"Head{i}", pieces)
     out.save(os.path.join(folder, "officer.glb"))
     paint.uniform(body, cast, folder, SHIRT, NAVY)

@@ -48,6 +48,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     internal float Seen, HornAfter;
 
     internal Vector2 Heading => Box.Along;
+    private Vector2 Side => new(Heading.Y, -Heading.X);
     internal float Nose => Machine.Nose;
 
     internal void Put(Way way, float s, float left, float speed)
@@ -75,6 +76,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         {
             Speed = Drift = 0;
             Velocity = default;
+            if (_aside != 0) Shuffle(city, dt);
             return;
         }
         float gone = Speed * dt;
@@ -87,9 +89,19 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         else
         {
             Drift = Slew(Left, Drift, Speed, dt);
-            if (!Try(city, gone, Drift * dt) && !Try(city, gone, 0)) Hold();
+            if (!Try(city, gone, Drift * dt) && !Try(city, gone, 0) && !Swerve(city, gone, dt)) Hold();
             else if (S >= Way.End && Pass != null) Enter();
         }
+    }
+
+    // Too late to stop for somebody who moved over: round the corner of him, if there is the room.
+    private bool Swerve(CityTraffic city, float gone, float dt)
+    {
+        if (Speed < 1 || _touched is not { } him) return false;
+        float away = MathF.CopySign(Math.Min(Machine.Bike ? 2 : 1.2f, Speed * .6f), Vector2.Dot(Way.Left, Front - him.Box.Middle)), left = Left + away * dt;
+        if (left > Way.Half - Machine.Half || left < (Way.Back == null ? Machine.Half - Way.Half : -.6f) || !Try(city, gone, away * dt)) return false;
+        Drift = away;
+        return true;
     }
 
     // How fast it moves over to its line, no faster than the wheels can be turned for.
@@ -160,6 +172,35 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         (Backing, _patience, Stay, _backed) = (metres, 4, 5, S);
     }
 
+    private float _aside;
+
+    /// <summary>On two wheels, standing: walk the machine a foot to the side, away from somebody who needs the room.</summary>
+    internal void Shuffle(Vehicle from)
+    {
+        if (Speed > 0 || Dwell > 0) return;
+        _aside = MathF.CopySign(.3f, Vector2.Dot(Side, Box.Middle - from.Box.Middle));
+    }
+
+    private void Shuffle(CityTraffic city, float dt)
+    {
+        float gone = Math.Clamp(_aside, -.3f * dt, .3f * dt);
+        var over = Side * gone;
+        var box = Box with { Middle = Box.Middle + over };
+        float left = Way.Local(Front + over).Left;
+        bool far = Crossing ? MathF.Abs(_ease) > 1 : left > Way.Half - Machine.Half || left < (Way.Back == null ? Machine.Half - Way.Half : -.9f) && gone * Vector2.Dot(Side, Way.Left) < 0;
+        if (far || city.Touching(this, box) != null)
+        {
+            _aside = 0;
+            return;
+        }
+        _aside = MathF.Abs(_aside - gone) < 1e-4f ? 0 : _aside - gone;
+        Front += over;
+        Rear += over;
+        Box = box;
+        if (Crossing) _ease += gone;
+        else (S, Left) = Way.Local(Front);
+    }
+
     // Where it last had to step back.
     private float _backed = -100;
 
@@ -170,7 +211,8 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
         var back = -Box.Along * gone;
         var box = Box with { Middle = Box.Middle + back };
         var (_, left) = Way.Local(Front + back);
-        bool astray = left < Way.Low(Machine) - .5f && left < Left || left > Way.High(Machine) + .1f && left > Left;
+        // Slewed across the middle line, with the nose already turned back: after a while it goes back the way it came.
+        bool astray = left < Way.Low(Machine) - (Way.Back != null && Waited > 10 ? 1.7f : .5f) && left < Left || left > Way.High(Machine) + .1f && left > Left;
         if (Crossing || astray || S - Machine.Wheelbase - Machine.Tail < Way.Start)
         {
             Backing = 0;
@@ -193,6 +235,7 @@ internal sealed partial class Vehicle(int index, Machine machine, Driver driver)
     private void Enter()
     {
         Crossing = true;
+        Way.To.Officer?.Entered(Way);
         _ease = Left - Pass!.In;
         S -= Way.End;
         Drift = 0;

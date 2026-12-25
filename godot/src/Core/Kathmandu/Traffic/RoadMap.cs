@@ -232,6 +232,37 @@ internal sealed class RoadMap
 
     internal bool Allowed(Way way, Machine m) => !(way.Use == RoadUse.Lane && !m.Slight) && way.Half * 2 >= m.Needs;
 
+    private readonly Dictionary<Machine, HashSet<Way>> _round = [];
+
+    /// <summary>The ways one of this kind can get to from anywhere and away from again. Into some streets a bus gets
+    /// round the corner, but not out at the other end.</summary>
+    internal HashSet<Way> Round(Machine m)
+    {
+        if (_round.TryGetValue(m, out var round)) return round;
+        round = [];
+        var on = Ways.ToDictionary(w => w, w => Allowed(w, m) ? w.To.Turns(w).Where(t => t.Open(m)).Select(t => t.To).ToList() : []);
+        var from = on.SelectMany(w => w.Value.Select(to => (To: to, From: w.Key))).ToLookup(e => e.To, e => e.From);
+        HashSet<Way> Spread(Way start, Func<Way, IEnumerable<Way>> next)
+        {
+            var seen = new HashSet<Way> { start };
+            var todo = new Queue<Way>([start]);
+            while (todo.TryDequeue(out var way))
+                foreach (var one in next(way))
+                    if (seen.Add(one)) todo.Enqueue(one);
+            return seen;
+        }
+        var left = Ways.Where(w => Allowed(w, m)).ToHashSet();
+        while (left.Count > round.Count)
+        {
+            var start = left.First();
+            var both = Spread(start, w => on[w]);
+            both.IntersectWith(Spread(start, w => from[w]));
+            left.ExceptWith(both);
+            if (both.Count > round.Count) round = both;
+        }
+        return _round[m] = round;
+    }
+
     /// <summary>The ways to take from the end of one to another, quickest first by the clock and by what is standing
     /// in them. Empty: there is no way there.</summary>
     internal List<Way> Route(Machine m, Way from, Way to, Func<Way, float> slow)

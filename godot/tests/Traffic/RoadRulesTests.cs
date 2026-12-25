@@ -54,25 +54,24 @@ public class RoadRulesTests
             Assert.Equal(["Moto", "Roadster", "Scooter", "Trishaw"], Machine.All.Where(m => City.Allowed(lane, m)).Select(m => m.Name).Order());
     }
 
+    // Some corners are too tight for the big ones. They keep out of the streets they couldn't leave again.
     [Theory]
-    [InlineData("Moto")]
-    [InlineData("Rank")]
-    [InlineData("Bus")]
-    public void EveryStreetLeadsToEveryOther(string machine)
+    [InlineData("Moto", 1)]
+    [InlineData("Rank", 1)]
+    [InlineData("Volt", .9)]
+    [InlineData("Local", .9)]
+    [InlineData("Freight", .95)]
+    [InlineData("Bus", .85)]
+    public void WhereverTheyGoTheyGetAwayAgain(string machine, double share)
     {
         var m = Machine.Of(machine);
-        var ways = City.Ways.Where(w => City.Allowed(w, m)).ToList();
-        int asked = 0;
-        var none = new List<string>();
+        var ways = City.Round(m).OrderBy(w => w.Index).ToList();
+        Assert.True(ways.Count >= City.Ways.Count(w => City.Allowed(w, m)) * share, $"{machine}: only {ways.Count} streets");
         foreach (var from in ways)
-            foreach (var to in ways.Where((_, i) => i % 5 == from.Index % 5))
-            {
-                if (from == to) continue;
-                asked++;
-                if (City.Route(m, from, to, _ => 1).Count <= 1) none.Add($"{from.Index} to {to.Index}");
-            }
-        // Some corners are too tight for a bus, and it is never sent round them.
-        Assert.True(none.Count <= (machine == "Bus" ? asked * .25 : 0), $"{machine}: no way for {none.Count} of {asked}: {string.Join(", ", none.Take(8))}");
+            foreach (var to in ways.Where((_, i) => i % 5 == from.Index % 5 && ways[i] != from))
+                Assert.True(City.Route(m, from, to, _ => 1).Count > 1, $"{machine}: no way from {from.Index} to {to.Index}");
+        // And there are places for them to go.
+        if (m.Service) Assert.Contains(ways, w => w.Stops.Count > 0);
     }
 
     [Fact]
@@ -257,6 +256,69 @@ public class RoadRulesTests
             for (int t = 0; t < 60 * 60 && Vector2.Distance(at, cow.At) < 4; t++) city.Step(at);
             Assert.True(Vector2.Distance(at, cow.At) >= 4, $"cow {seed} still stands {left:F1} m from the middle");
         }
+    }
+
+    // Cars nose to tail along the street, with a cow in the gap and one more beside it.
+    [Fact]
+    public void ACowBetweenTwoBumpersFindsAWayOut()
+    {
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            var cow = new Stray(true, way, way.Start + 60, new Random(seed));
+            city.Strays.Add(cow);
+            var at = cow.At;
+            var box = cow.Box;
+            float left = way.Local(at).Left, along = MathF.Abs(Vector2.Dot(box.Along, way.Along)) * box.Long + MathF.Abs(Vector2.Dot(box.Along, way.Left)) * box.Wide;
+            void Park(float s, float side)
+            {
+                if (MathF.Abs(side) > 5) return;
+                var v = Put(city, "Ridge", s, 0, way, To(map, 0, -160));
+                v.Put(way, s, side, 0);
+                v.Dwell = 1e6f;
+            }
+            var m = Machine.Of("Ridge");
+            Park(way.Start + 60 - along - .15f - m.Nose, left);
+            Park(way.Start + 60 + along + .15f + m.Wheelbase + m.Tail, left);
+            Park(way.Start + 60, left + (left > 0 ? -3.5f : 3.5f));
+            cow.Shoo();
+            bool Between() => MathF.Abs(way.Local(cow.At).Left - left) < m.Half + .3f && Vector2.Distance(at, cow.At) < 4;
+            for (int t = 0; t < 60 * 90 && Between(); t++)
+            {
+                city.Step(at);
+                foreach (var v in city.Vehicles) Assert.True(cow.Box.Into(v.Box) < .3f, "through a car");
+            }
+            Assert.False(Between(), $"cow {seed} still stands {left:F1} m from the middle");
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ARiderWalksHisMachineAsideForALongTail(int side)
+    {
+        var map = Cross();
+        var city = Empty(map);
+        var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+        Vehicle bus = Put(city, "Bus", 60, 0, way, To(map, 0, -160)), moto = Put(city, "Moto", 58, 0, way, To(map, 0, -160)), wall = Put(city, "Moto", 58, 0, way, To(map, 0, -160));
+        bus.Put(way, 60, 2.5f, 0);
+        float at = 2.5f + side * (bus.Machine.Half + moto.Machine.Half + .1f);
+        moto.Put(way, 58, at, 0);
+        wall.Put(way, 58, -4, 0);
+        bus.Dwell = wall.Dwell = 1e6f;
+        // Nobody gets past there.
+        var shut = new Footprint(way.At(60 + bus.Nose + 1, 0), way.Left, 5.9f, .5f);
+        for (int t = 0; t < 60 * 3; t++)
+        {
+            city.Passers.Clear();
+            city.Passers.Add(new(PasserKind.Car, shut, default));
+            if (t == 30) moto.Shuffle(bus);
+            city.Step(way.At(58, 0));
+        }
+        Assert.InRange(side * (moto.Left - at), .2f, .35f);
+        Assert.True(moto.Box.Into(bus.Box) < -.25f);
     }
 
     // Nothing to be done about it: they wait, and don't shuffle about.

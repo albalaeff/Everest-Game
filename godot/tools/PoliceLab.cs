@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Everest.Core.Kathmandu.Traffic;
 using Everest.Kathmandu.Police;
 using Godot;
 
@@ -13,6 +14,10 @@ public partial class PoliceLab : Node3D
     private readonly Camera3D _view = new() { Near = .04f, Far = 260 };
     private readonly string _folder = OS.GetEnvironment("EVEREST_LAB");
     private PoliceBody _body = null!;
+    private CityTraffic _city = null!;
+    private Officer _officer = null!;
+    private PoliceActing _acts = null!;
+    private float _clock, _owed;
     private DirectionalLight3D _sun = null!;
     private Godot.Environment _sky = null!;
 
@@ -45,9 +50,22 @@ public partial class PoliceLab : Node3D
         GetTree().Quit();
     }
 
+    // An arm by name, or with how far round him it goes and how far over: Halt=0 Halt=1.5 Point=.4 Come=1.5,.6
     private static ArmPose Named(string name, int side) => name.Split('=') is [var pose, var how]
-        ? pose == "Come" ? Poses.Come(side, N(how)) : Poses.Point(side, V(how))
+        ? how.Split(',').Select(N).ToArray() is var k && pose == "Come" ? Poses.Come(side, k[0], k[1], k[1], k[1]) : pose == "Halt" ? Poses.Halt(side, k[0]) : Poses.Point(side, k[0])
         : (ArmPose)typeof(Poses).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [side])!;
+
+    private void Play(float seconds)
+    {
+        for (_owed += seconds; _owed > CityTraffic.Tick / 2; _owed -= CityTraffic.Tick)
+        {
+            _clock += CityTraffic.Tick;
+            _city.Passers.Clear();
+            _city.Step(new(4000, 0));
+            _acts.Step(CityTraffic.Tick);
+        }
+        _body.Model.Rotation = Vector3.Up * _acts.Heading;
+    }
 
     private async System.Threading.Tasks.Task Do(string[] a)
     {
@@ -73,6 +91,50 @@ public partial class PoliceLab : Node3D
                 _body.Begin(Vector3.Zero, 0, 0);
                 _body.Show();
                 return;
+            case "junction": // Four streets and their traffic, unseen, for him to direct: junction:seconds:cars a street
+                {
+                    var map = new RoadMap([new(new(0, -160), default, 12, RoadUse.Main), new(default, new(0, 160), 12, RoadUse.Main), new(new(-160, 0), default, 12, RoadUse.Main), new(default, new(160, 0), 12, RoadUse.Main)], [default]);
+                    var day = new Everest.Core.Kathmandu.CityDay();
+                    day.Advance((float)((9 - day.LocalHour + 24) % 24 * 300));
+                    _city = new CityTraffic(map, day, 0, _ => 0, []);
+                    var node = map.Crossroads.Single(c => c.Officer != null);
+                    _officer = node.Officer!;
+                    int cars = (int)N(a[2]);
+                    foreach (var way in node.In)
+                        for (int i = 0; i < cars; i++)
+                        {
+                            var m = Machine.Of(i % 3 == 1 ? "Kite" : "Moto");
+                            var v = new Everest.Core.Kathmandu.Traffic.Vehicle(_city.Vehicles.Count, m, new Driver(m, new Random(_city.Vehicles.Count + 5)));
+                            _city.Vehicles.Add(v);
+                            var on = node.Turns(way).MinBy(t => MathF.Abs(t.Angle))!.To;
+                            (v.Route, v.Leg, v.Goal) = ([way, on], 0, on.End - 20);
+                            v.Put(way, way.End - 8 - i * 9, way.File(m, .5f), 4);
+                            way.Riders.Add(v);
+                        }
+                    _acts = new PoliceActing(_body, node);
+                    Play(N(a[1]));
+                    return;
+                }
+            case "play": Play(N(a[1])); return;
+            case "film": // film:name:seconds:pictures a second:x,y,z:tx,ty,tz:fov, :own: before the view turns it with him
+                {
+                    bool own = a[4] == "own";
+                    int k = own ? 5 : 4, n = (int)(N(a[2]) * N(a[3]));
+                    for (int i = 0; i < n; i++)
+                    {
+                        var turn = own ? new Basis(Vector3.Up, _officer.Heading) : Basis.Identity;
+                        _view.Position = turn * V(a[k]);
+                        _view.LookAt(turn * V(a[k + 1]));
+                        _view.Fov = N(a[k + 2]);
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        if (i == 0) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var seen = GetViewport().GetTexture().GetImage();
+                        seen.SaveJpg(Path.Combine(_folder, $"{a[1]}{i:0000}.jpg"), .9f);
+                        if (i % 5 == 0) GD.Print($"LAB {a[1]} {i} t={_clock:F2} L {_officer.Left.Sign} {_officer.Left.Age:F2} R {_officer.Right.Sign} {_officer.Right.Age:F2} head {_officer.Heading:F2}");
+                        Play(1 / N(a[3]));
+                    }
+                    return;
+                }
             case "vest": _body.Waistcoat = a[1] == "1"; return;
             case "night":
                 (_sun.LightEnergy, _sky.AmbientLightEnergy, _sky.BackgroundEnergyMultiplier) = (.05f, .12f, .06f);

@@ -19,6 +19,8 @@ public abstract class CityTrafficTests(TrafficRun run)
     [InlineData("jumps")]
     [InlineData("one square for two")]
     [InlineData("against the police")]
+    [InlineData("past his palm")]
+    [InlineData("an arm out of joint")]
     [InlineData("not a number")]
     public void NeverHappens(string fault) => Assert.True(run.Count(fault) == 0, run.Tell(fault));
 

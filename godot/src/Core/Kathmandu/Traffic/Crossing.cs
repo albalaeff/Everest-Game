@@ -90,9 +90,13 @@ internal sealed class Stroller
             bool close = city.Near(At, 4).Exists(v => v.Box.Into(box) > 0);
             float back = Math.Clamp(Vector2.Distance(At, _from) + (close ? .9f : -.9f) * dt, 0, 1);
             At = _from - Heading * back;
-            // Not across a street the policeman is waving on.
+            // Not across a street the policeman is waving on, unless nobody comes down it.
             Wants = null;
-            if (node.Officer is { OnDuty: true } officer && Over.In is { } way && officer.Waved.Contains(way)) return;
+            if (node.Officer is { OnDuty: true } officer && Over.In is { } way && officer.Waved.Contains(way) && way.Riders.Exists(v => !v.Crossing && v.S > way.End - 32))
+            {
+                officer.Kept(Waited);
+                return;
+            }
             Wants = _band ??= Over.Band(_from, _to);
             foreach (var pass in node.Passes)
                 if (pass.Zones.Meets(Wants)) return;
