@@ -372,6 +372,20 @@ public static class Stances
         p.Looks = .8f;
     }
 
+    /// <summary>Let down from its mother: hands leave her last, feet feel for the ground.</summary>
+    public static void Down(Pose p, float k, Manner m)
+    {
+        p.Stand();
+        float land = Ease(.35f, 1, k);
+        p.Pelvis = new(0, .330f, .130f);
+        p.Spine = new(-.22f * (1 - land), 0, .05f * m.Side * (1 - land));
+        p.Neck = new(.05f, 0, 0);
+        p.Pair(true, Contact.Free, Vector3.Lerp(new(.080f, .240f, -.270f), new(.064f, .010f, -.185f), land), new(Mix(.7f, .05f, land), .1f, 0), Mix(.6f, .1f, land), .3f);
+        p.Pair(false, Contact.Free, Vector3.Lerp(new(.085f, .110f, .060f), new(.062f, .008f, .100f), Ease(.1f, .8f, k)), new(Mix(-.45f, 0, land), 0, 0), .1f, .3f);
+        p.TailPose = (.25f, 0, .05f, 0);
+        p.Looks = .5f;
+    }
+
     /// <summary>Hangs by its hands under a line and swings, feet kicking or drawn up. Beat moves one hand past the other.</summary>
     public static void Hang(Pose p, float t, Manner m, float play)
     {

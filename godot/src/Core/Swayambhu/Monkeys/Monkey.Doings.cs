@@ -523,7 +523,7 @@ public sealed partial class Monkey
         float hand = Chance(.5f) ? 1 : -1;
         bool sits = Body.Ahead.Y > .6f;
         if (mother.Way.Going is Going.Still && Fear < .5f
-            && ((sits ? Beside(mother, .32f, .10f * hand) : Beside(mother, .06f, .30f * hand)) ?? Beside(mother, .06f, -.30f * hand)) is { } spot)
+            && ((sits ? Beside(mother, .28f, .10f * hand) : Beside(mother, .06f, .30f * hand)) ?? Beside(mother, .06f, -.30f * hand)) is { } spot)
         {
             Way.Lower(spot);
             return;

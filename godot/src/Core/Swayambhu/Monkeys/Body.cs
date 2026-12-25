@@ -6,7 +6,7 @@ using static Everest.Core.Swayambhu.Monkeys.Turns;
 namespace Everest.Core.Swayambhu.Monkeys;
 
 /// <summary>Everything a monkey's body can be doing.</summary>
-public enum Act { Stand, Go, Climb, Sit, Doze, Eat, Forage, Scratch, Pick, Groom, Enjoy, Sprawl, Rise, Beg, Plead, Snatch, Threaten, Cower, Yawn, Crouch, Fly, Hang, Slide, Over, Under, Nurse, Cling, Ride, Wonder }
+public enum Act { Stand, Go, Climb, Sit, Doze, Eat, Forage, Scratch, Pick, Groom, Enjoy, Sprawl, Rise, Beg, Plead, Snatch, Threaten, Cower, Yawn, Crouch, Fly, Hang, Slide, Over, Under, Nurse, Cling, Ride, Down, Wonder }
 
 /// <summary>One monkey's body: goes from posture to posture without a jump, keeps its hands and feet where they stand, lets
 /// its tail trail behind and its eyes lead its head.</summary>
@@ -112,6 +112,7 @@ public sealed class Body
             case Act.Yawn: Stances.Yawn(p, t, m); break;
             case Act.Crouch: Stances.Crouch(p, t, m, Amount); break;
             case Act.Fly: Stances.Fly(p, Amount, m, Work.Y); break;
+            case Act.Down: Stances.Down(p, Amount, m); break;
             case Act.Hang: Stances.Hang(p, t, m, Amount); break;
             case Act.Slide: Stances.Slide(p, t, m, Amount); break;
             case Act.Over: Stances.Wrestle(p, Amount, m, 1); break;
@@ -241,7 +242,7 @@ public sealed class Body
         {
             _floorAt = .4f;
             _turned = Root.X + Root.Z;
-            _floor = Act is Act.Hang or Act.Fly or Act.Cling or Act.Ride or Act.Slide ? -9 : ground.Find(Root - Ahead * .32f * Size, Up, .12f, .5f, out var at, out _) ? Min(.1f, Vector3.Dot(at - Root, Up)) : -9;
+            _floor = Act is Act.Hang or Act.Fly or Act.Down or Act.Cling or Act.Ride or Act.Slide ? -9 : ground.Find(Root - Ahead * .32f * Size, Up, .12f, .5f, out var at, out _) ? Min(.1f, Vector3.Dot(at - Root, Up)) : -9;
         }
         Rig.Tail(_tail, Root, Up, _floor);
     }

@@ -611,8 +611,10 @@ public sealed class Traveller(Body body, Ground ground, Solids solids, Random di
         var middle = Vector3.Lerp(_middle, _land + Vector3.UnitY * Standing * body.Size, k);
         body.Root = middle - body.Up * high;
         (body.Velocity, body.Turning) = (Vector3.Zero, 0);
-        if (_lowered < .5f && body.Act is not Act.Stand) body.Do(Act.Stand, .12f);
+        body.Amount = 1 - _lowered;
+        if (_lowered < .85f && body.Act is not Act.Down) body.Do(Act.Down, .13f);
         if (_lowered > 0) return;
+        body.Do(Act.Stand, .09f);
         (body.Root, _high, Going) = (_land, _land.Y, Going.Still);
     }
 

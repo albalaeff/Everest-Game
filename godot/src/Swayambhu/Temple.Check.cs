@@ -87,6 +87,10 @@ public partial class Temple
             case "tell": Tell(); break;
             // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim or way of going, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
             case "spy": Spy(a[1], n); break;
+            // From one place to another, so many degrees wide: cam:x,y,z,x,y,z,fov. spy:off ends it.
+            case "cam":
+                _spy = () => { _camera.Fov = n[6]; return new Transform3D(Basis.Identity, new(n[0], n[1], n[2])).LookingAt(new(n[3], n[4], n[5])); };
+                break;
             case "crowd": Crowd(n[0]); break;
             // film:name:ahead,side,run,seconds[,offer] writes thirty pictures a second.
             case "film":
