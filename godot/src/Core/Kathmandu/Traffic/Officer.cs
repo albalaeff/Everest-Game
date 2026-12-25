@@ -56,10 +56,12 @@ internal sealed class Officer
     private readonly List<Way> _waved = [], _calls = [], _shut = [];
     // The hand he will raise to each of the streets he has turned to.
     private readonly List<(Arm Arm, Way Way)> _palms = [];
+    // The one he means to call next, chosen as he stops the others.
+    private Way? _then;
     private readonly float[] _wait, _warned;
     private readonly Random _mood;
     private bool _stopping, _clearing;
-    private float _held, _clear, _idle, _sought, _next = 3, _from, _goal, _turned = 1, _turning = 1;
+    private float _held, _clear, _idle, _sought, _eyed, _next = 3, _from, _goal, _turned = 1, _turning = 1;
 
     /// <summary>From early morning until the evening traffic thins out. Nights, drivers sort it out themselves.</summary>
     internal bool OnDuty { get; private set; }
@@ -113,6 +115,12 @@ internal sealed class Officer
     /// nearly there still goes.</summary>
     internal bool Ending(Way way) => _stopping && _palms.Exists(p => p.Way == way && (_sought > Looks || p.Arm.Sign == Gesture.Stop && p.Arm.To == way));
 
+    /// <summary>It is that street's turn, now or next: who slips by and who walks over the zebra keeps out of its way.</summary>
+    internal bool Favours(Way way) => _waved.Contains(way) || _then == way || _calls.Contains(way) || Arms.Any(a => a.Sign == Gesture.Come && a.To == way);
+
+    /// <summary>His arm is on its way up to call that street.</summary>
+    internal bool Calling(Way way) => Arms.Any(a => a.Sign == Gesture.Come && !a.Plain && a.To == way);
+
     /// <summary>His palm is up to that street.</summary>
     internal bool Palm(Way way) => Arms.Any(a => a.Sign == Gesture.Stop && a.Plain && a.To == way);
 
@@ -152,6 +160,7 @@ internal sealed class Officer
         _calls.Clear();
         _shut.Clear();
         _palms.Clear();
+        _then = null;
         Array.Clear(_wait);
         Array.Clear(_warned);
         foreach (var arm in Arms) arm.Drop();
@@ -250,9 +259,11 @@ internal sealed class Officer
         if (_clear < .3f || busy && _clear < 5.5f) return;
         _clearing = false;
         _held = _idle = _off = 0;
+        _stuck = 0;
         foreach (var arm in Arms) arm.Drop(2.6f);
-        var rest = _junction.In.Where(w => !_shut.Contains(w)).OrderByDescending(Due).Concat(_shut.OrderByDescending(Queue)).ToList();
+        var rest = _junction.In.Where(w => !_shut.Contains(w)).OrderByDescending(w => w == _then && Due(w) > 0).ThenByDescending(Due).Concat(_shut.OrderByDescending(Queue)).ToList();
         _shut.Clear();
+        (_then, _eyed) = (null, 0);
         Call(rest[0]);
         Join(rest);
     }
@@ -271,9 +282,11 @@ internal sealed class Officer
     {
         var asking = _junction.Asking;
         bool Goes(Way way) => _waved.Contains(way) || _calls.Contains(way) || Arms.Any(a => a.Sign == Gesture.Come && a.To == way);
+        // Those who can't go yet count as well: they will as soon as there is room for them.
+        bool Meets(Pass pass) => _junction.In.Any(w => Goes(w) && w.Riders.Exists(o => o.Pass == null && !o.Crossing && o.Request is { } theirs && pass.Zones.Meets(theirs.Zones)));
         foreach (var way in ways.ToList())
             if (!Goes(way) && asking.Exists(v => v.Way == way)
-                && asking.TrueForAll(v => v.Way != way || !_junction.Passes.Exists(p => p.Zones.Meets(v.Request!.Zones)) && !asking.Exists(o => Goes(o.Way) && v.Request!.Zones.Meets(o.Request!.Zones)))) Call(way);
+                && asking.TrueForAll(v => v.Way != way || !_junction.Passes.Exists(p => p.Zones.Meets(v.Request!.Zones)) && !Meets(v.Request!))) Call(way);
     }
 
     private void Run(float dt)
@@ -285,7 +298,14 @@ internal sealed class Officer
         if (Turning) return;
         if (_calls.Count > 0)
         {
-            Beckon(coming);
+            _eyed += dt;
+            // Whoever he meant has turned off on the way.
+            foreach (var way in _calls.FindAll(w => !Coming(w)))
+            {
+                _calls.Remove(way);
+                _waved.Add(way);
+            }
+            if (_calls.Count > 0) Beckon(coming);
             return;
         }
         if (Arms.Any(a => a.Sign == Gesture.Come && !a.Plain)) return;
@@ -295,9 +315,14 @@ internal sealed class Officer
         // For people at the kerb he stops a street as well.
         if (_afoot > 24) most = Math.Max(most, _afoot / 8);
         // A dying stream is cut off soon, a full one gets its turn, and nobody is left for long.
-        if (most > 0 && (_held > 3 && going == 0 || _held > 12 && most > going * 1.6f && (_off > 5 || _held > 20) || _held > 28))
+        // Whoever has stood at the line since the round before gets off first.
+        // When none of his can move because the street beyond is full, it is somebody else's turn.
+        _stuck = _waved.Count > 0 && _waved.TrueForAll(Stuck) ? _stuck + dt : 0;
+        bool patient = _stuck < 3 && _waved.Exists(w => w.Riders.Exists(v => !v.Crossing && v.Waited > 60 && Room(v) < 4));
+        if (most > 0 && (!patient && (_held > 3 && (going == 0 || _stuck > 3) || _held > 12 && most > going * 1.6f && (_off > 5 || _held > 20)) || _held > 28))
         {
             _stopping = true;
+            _then = _junction.In.Where(w => !_waved.Contains(w) && Due(w) > 0).MaxBy(Due);
             foreach (var way in _waved.ToList()) if (!Coming(way)) Shut(way);
             Stop(0);
             return;
@@ -305,18 +330,68 @@ internal sealed class Officer
         Keep(dt, second);
     }
 
+    private float _stuck;
+
+    // Those at the line stay there although he waves them on: there is no room for them beyond.
+    private static bool Stuck(Way way)
+    {
+        bool full = false;
+        foreach (var v in way.Riders)
+        {
+            if (v.Pass != null) return false;
+            if (v.Crossing || Room(v) > 4 || v.Cause == Cause.Queue) continue;
+            if (v.Cause != Cause.Exit) return false;
+            full = true;
+        }
+        return full;
+    }
+
+    // Whoever stands at that street's line has the middle to himself, or nobody stands there yet.
+    private bool Ready(Way way)
+    {
+        var front = _junction.Asking.FindAll(v => v.Way == way && Room(v) < 4);
+        return front.Count == 0 || front.Exists(v => v.Able);
+    }
+
     private void Beckon(bool busy)
     {
         if (busy)
         {
             // The other arm, if he need not turn away from the first.
-            if (Reach(_calls[0], Heading, a => a.Sign != Gesture.Come) is not { } other) return;
+            if (!Ready(_calls[0]) || Reach(_calls[0], Heading, a => a.Sign != Gesture.Come) is not { } other) return;
             other.Give(Gesture.Come, _calls[0], 0, Beat * 3);
             _calls.RemoveAt(0);
             return;
         }
-        var two = _calls.Take(2).ToList();
-        _calls.RemoveRange(0, two.Count);
+        var two = _calls.Where(Ready).Take(2).ToList();
+        bool full = _junction.Asking.FindAll(v => v.Way == _calls[0] && Room(v) < 4) is { Count: > 0 } front && front.TrueForAll(v => v.Full);
+        if (two.Count == 0 && (_eyed > 2.5f && _wait[_junction.In.IndexOf(_calls[0])] < 60 || full && _eyed > Patient))
+        {
+            // Somebody walks there, or the street beyond is full: another one first, unless these have stood for long.
+            if (_waved.Count > 0 && full)
+            {
+                _calls.RemoveAt(0);
+                _eyed = 0;
+                return;
+            }
+            if (_waved.Count == 0 && _junction.In.Where(w => !_calls.Contains(w) && Queue(w) > 0 && Ready(w)).MaxBy(Due) is { } free)
+            {
+                _calls.Clear();
+                two.Add(free);
+            }
+        }
+        if (two.Count == 0)
+        {
+            // He turns to them, and waits until they can go. Into a street that is full he sends nobody.
+            if (_eyed < Patient || full)
+            {
+                Face([_calls[0]]);
+                return;
+            }
+            two.Add(_calls[0]);
+        }
+        _calls.RemoveAll(two.Contains);
+        _eyed = 0;
         float after = Face(two);
         foreach (var (arm, way) in Share(two))
         {
@@ -353,7 +428,7 @@ internal sealed class Officer
         }
         if (_idle < _next || _waved.Count == 0) return;
         var busiest = _waved.MaxBy(Queue)!;
-        if (Queue(busiest) < 1.5f) return;
+        if (Queue(busiest) < 1.5f || Stuck(busiest)) return;
         _next = 2.5f + 5 * _mood.NextSingle();
         float turn = Face([busiest]);
         if (Reach(busiest, _goal, _ => true) is { } hand) hand.Give(Gesture.Come, busiest, turn, Beat * (2 + _mood.Next(2)));

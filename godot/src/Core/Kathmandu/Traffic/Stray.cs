@@ -97,7 +97,9 @@ internal sealed class Stray
         float ds = _toS - _s, dl = _toLeft - _left;
         if (ds * ds + dl * dl < .09f)
         {
-            Settle();
+            // A cow beside a parked car would close the street.
+            if (Cow && Home.Fixtures.Exists(f => _s > f.From - 4 && _s < f.To + 4)) Wander();
+            else Settle();
             return;
         }
         // Straight across once it dares, along the kerb otherwise.
@@ -123,13 +125,28 @@ internal sealed class Stray
                 Turn();
                 return;
             }
+        // Nor into what is parked or piled up there: it turns round, or goes past further out.
+        if (Into(Box) is var deep && deep > -.08f && deep > Into(box) + 1e-5f)
+        {
+            (_yaw, _s, _left, Speed, _turns) = (was, s, left, 0, false);
+            Turn();
+            if (_shut++ < 90) return;
+            _shut = 0;
+            Wander();
+        }
+        else if (Speed > .3f) _shut = 0;
+    }
+
+    // For how long something has been in its way that will not go.
+    private int _shut;
+
+    // How deep it would be in what stands there.
+    private float Into(Footprint box)
+    {
+        float worst = -9;
         foreach (var f in Home.Fixtures)
-            if (_s > f.From - .6f && _s < f.To + .6f && _left > f.Right - .3f && _left < f.Left + .3f)
-            {
-                (_s, _left, Speed) = (s, left, 0);
-                (_toS, _toLeft) = (_s, _left);
-                return;
-            }
+            if (_s > f.From - 3 && _s < f.To + 3) worst = Math.Max(worst, box.Into(Home.Box(f)));
+        return worst;
     }
 
     private Vector2 _was;
@@ -141,7 +158,7 @@ internal sealed class Stray
         var near = city.Near(At, 5).Where(v => v.Speed < .3f).ToList();
         float Worst(Footprint box)
         {
-            float worst = -.5f;
+            float worst = Math.Max(-.5f, Into(box));
             foreach (var v in near) worst = Math.Max(worst, box.Into(v.Box));
             return worst;
         }
@@ -157,8 +174,8 @@ internal sealed class Stray
             foreach (var way in ways.ToList())
             {
                 var by = way * far;
-                float left = _left + Vector2.Dot(by, Home.Left), s = _s + Vector2.Dot(by, Home.Along), worst = Worst(here with { Middle = here.Middle + by });
-                if (worst > now + .01f || MathF.Abs(left) > Home.Half - .2f || Home.Fixtures.Exists(f => s > f.From - .8f && s < f.To + .8f && left > f.Right - .5f && left < f.Left + .5f)) ways.Remove(way);
+                float left = _left + Vector2.Dot(by, Home.Left), worst = Worst(here with { Middle = here.Middle + by });
+                if (worst > now + .01f || MathF.Abs(left) > Home.Half - .2f) ways.Remove(way);
                 else if (worst < least) (least, go) = (worst, way);
             }
             if (go == Vector2.Zero) continue;

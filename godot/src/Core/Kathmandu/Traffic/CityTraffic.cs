@@ -237,26 +237,31 @@ internal sealed partial class CityTraffic
         v.Holder = null;
         if (v.Held)
         {
+            // He looks whether they could go before he calls them.
+            var stop = Blocked(node, pass, v);
+            v.Able = line < 4 && stop == Cause.None && !node.Taken(pass, v, out _);
+            v.Full = stop == Cause.Exit;
+            v.Holder = null;
             node.Asking.Add(v);
             return Cause.Officer;
         }
-        // No room to come out there, or somebody's bumper in the way: next time, try beside it.
-        v.Other = true;
-        if (!Room(node, pass, v, out v.Holder)) return Cause.Exit;
-        if (InTheWay(node, pass, v, out v.Holder)) return Cause.Zones;
-        foreach (var passer in Passers)
-        {
-            if (Vector2.Distance(passer.Box.Middle, node.Middle) > node.Floor.Side * Floor.Cell / 2 + 6) continue;
-            for (float t = 0; t < 1.7f; t += .4f)
-                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, passer.Going == default ? .1f : .3f)) return Cause.Passer;
-        }
-        v.Other = false;
+        if (Blocked(node, pass, v) is not Cause.None and var cause) return cause;
         var way = v.Way;
         v.Claim = m.Rank switch { Rank.Bicycle => .1f, Rank.Bike => .9f, Rank.Car => 1.3f, Rank.Van => 1.9f, _ => 2.8f }
             + (way.Use == RoadUse.Main && !turn.Right && !turn.Left ? 1.4f : 0) + (turn.Right ? -.4f : turn.Left ? .3f : 0)
             + v.Waited * (.25f + .35f * v.Driver.Nerve) + .5f * v.Driver.Nerve - Math.Max(0, line) / Math.Max(2, v.Speed) * .5f;
-        // Slipping by to the left without a wave, it keeps out of the way of those who have one.
-        if (node.Officer is { OnDuty: true } police && !police.Waved.Contains(way)) v.Claim = Math.Min(v.Claim, .1f);
+        // Slipping by to the left without a wave, it keeps out of the way of those who have one, or get one next.
+        if (node.Officer is { OnDuty: true } police && !police.Waved.Contains(way))
+        {
+            v.Claim = Math.Min(v.Claim, .1f);
+            foreach (var other in node.Asking)
+                if (other.Way != way && other.Held && police.Favours(other.Way) && other.Request is { } theirs && theirs.Zones.Meets(pass.Zones))
+                {
+                    v.Holder = other;
+                    node.Asking.Add(v);
+                    return Cause.Turn;
+                }
+        }
         node.Asking.Add(v);
         if (node.Taken(pass, v, out v.Holder)) return Cause.Zones;
         // A look round first: somebody else may have come up at the same moment.
@@ -280,6 +285,22 @@ internal sealed partial class CityTraffic
         v.Pass = pass;
         v.Request = null;
         node.Passes.Add(pass);
+        return Cause.None;
+    }
+
+    // No room to come out there, or somebody's bumper in the way: next time, try beside it.
+    private Cause Blocked(Crossroad node, Pass pass, Vehicle v)
+    {
+        v.Other = true;
+        if (!Room(node, pass, v, out v.Holder)) return Cause.Exit;
+        if (InTheWay(node, pass, v, out v.Holder)) return Cause.Zones;
+        foreach (var passer in Passers)
+        {
+            if (Vector2.Distance(passer.Box.Middle, node.Middle) > node.Floor.Side * Floor.Cell / 2 + 6) continue;
+            for (float t = 0; t < 1.7f; t += .4f)
+                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, passer.Going == default ? .1f : .3f)) return Cause.Passer;
+        }
+        v.Other = false;
         return Cause.None;
     }
 
@@ -443,7 +464,7 @@ internal sealed partial class CityTraffic
             float left = way.File(v.Machine, v.Driver.Side);
             if (!Hidden(way.At(s, left)) || Crowd(way) > .4f) continue;
             v.Put(way, s, left, 0);
-            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || !Errand(v))
+            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || Met(v) || !Errand(v))
             {
                 v.Active = false;
                 continue;
@@ -456,6 +477,10 @@ internal sealed partial class CityTraffic
         }
         return false;
     }
+
+    // Whether somebody comes the other way over the middle there.
+    private bool Met(Vehicle v) => v.Way.Back is { } back
+        && back.Riders.Exists(o => !o.Crossing && Math.Min(o.Left, o.Line) - o.Machine.Half < .3f && MathF.Abs(back.Length - o.S - v.S) < 34 + o.Machine.Length);
 
     private float _quiet;
     /// <summary>A horn sounds only near the player, one at a time, less by night and never beside the stupa.</summary>

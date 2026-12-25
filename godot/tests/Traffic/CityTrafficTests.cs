@@ -13,6 +13,7 @@ public abstract class CityTrafficTests(TrafficRun run)
     [InlineData("into somebody")]
     [InlineData("into an animal")]
     [InlineData("into something")]
+    [InlineData("an animal in something")]
     [InlineData("off the road")]
     [InlineData("a car in a lane")]
     [InlineData("in sight")]

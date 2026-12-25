@@ -136,6 +136,44 @@ public class OfficerTests
         Assert.All(city.Vehicles.Where(v => v.Way == west || v.Way == east), v => Assert.True(v.Leg > 0 || v.Crossing));
     }
 
+    // South is full for half a minute, so whoever comes from the north could only stand there and look at him.
+    [Fact]
+    public void WhoeverHeCallsSetsOffSoon()
+    {
+        var (map, city, officer) = Morning();
+        var (north, south, west, east) = (From(map, 0, -160), To(map, 0, 160), From(map, -160, 0), To(map, 160, 0));
+        for (int i = 0; i < 6; i++) Put(city, "Kite", north.End - 4 - i * 6, 0, north, south);
+        for (int i = 0; i < 6; i++) Put(city, "Kite", west.End - 4 - i * 6, 0, west, east);
+        foreach (float left in new[] { 1.7f, 4.6f })
+            for (int i = 0; i < 5; i++)
+            {
+                var v = Put(city, "Kite", south.Start + 4 + i * 4.5f, 0, south);
+                v.Put(south, south.Start + 4 + i * 4.5f, left, 0);
+                v.Dwell = 30;
+            }
+        var called = new Dictionary<Way, float>();
+        var before = new List<Way>();
+        var crossing = new HashSet<Vehicle>();
+        int calls = 0, came = 0;
+        float first = 99;
+        Run(city, 75, t =>
+        {
+            foreach (var arm in new[] { officer.Left, officer.Right })
+                if (arm.Sign == Gesture.Come && arm.Plain && !before.Contains(arm.To!) && called.TryAdd(arm.To!, t)) calls++;
+            before = [.. officer.Waved];
+            foreach (var v in city.Vehicles)
+                if (!v.Crossing) crossing.Remove(v);
+                else if (crossing.Add(v))
+                {
+                    first = Math.Min(first, t);
+                    if (called.Remove(v.Way)) came++;
+                }
+            foreach (var (way, at) in called) Assert.True(t - at < 4, $"nobody came from {way.Index} in 4 s after he called at {at:F1} s");
+        });
+        Assert.True(calls > 1 && came > 1 && first < 11, $"{calls} calls, {came} came, the first after {first:F1} s");
+        Assert.All(city.Vehicles.Where(v => v.Route[0] == north || v.Route[0] == west), v => Assert.True(v.Leg > 0 || v.Crossing, $"{v.Index} still waits"));
+    }
+
     [Fact]
     public void ADriverWhoCanStillBrakeGivesUpHisTurn()
     {

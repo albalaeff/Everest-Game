@@ -126,6 +126,8 @@ public abstract class TrafficRun
             var box = way.Box(thing);
             foreach (var v in City.Near(box.Middle, 8))
                 if (v.Box.Into(box) > .03f) fault("into something", $"{v.Machine.Name}{v.Index} into the {thing.Kind} at {box.Middle.X:F0} {box.Middle.Y:F0}, {time:F1} s");
+            foreach (var a in City.Strays)
+                if (a.Box.Into(box) > .05f) fault("an animal in something", $"{(a.Cow ? "a cow" : "a dog")} in the {thing.Kind} at {box.Middle.X:F0} {box.Middle.Y:F0}, {time:F1} s");
         }
         foreach (var node in map.Crossroads)
         {

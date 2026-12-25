@@ -202,6 +202,87 @@ public class RoadRulesTests
         }
     }
 
+    // Somebody overtakes on every wide street, out over the middle line.
+    [Fact]
+    public void NobodyTurnsUpInTheWayOfAnOvertaker()
+    {
+        int joined = 0;
+        for (int seed = 0; seed < 4; seed++)
+        {
+            var map = Streets.TrafficMap();
+            var city = new CityTraffic(map, new CityDay(), 260, _ => 1, [], seed);
+            var out_ = new List<Vehicle>();
+            foreach (var way in map.Ways.Where(w => w.Back != null && w.Index < w.Back.Index && w.Half > 4.9f && w.End - w.Start > 90))
+            {
+                var v = new Vehicle(1000 + out_.Count, Machine.Of("Local"), city.Vehicles[0].Driver);
+                v.Put(way, (way.Start + way.End) / 2, -2.2f, 7);
+                way.Riders.Add(v);
+                out_.Add(v);
+            }
+            city.Fill();
+            foreach (var v in city.Vehicles.Where(v => v.Active))
+            {
+                joined++;
+                foreach (var o in out_) Assert.True(v.Box.Into(o.Box) < -2, $"{v.Machine.Name} turned up {-v.Box.Into(o.Box):F1} m from an overtaker, city {seed}");
+            }
+        }
+        Assert.True(joined > 400, $"{joined} joined");
+    }
+
+    // With somebody right behind it, a bus can't step back to swing out. So nothing may stand that near to its stop.
+    [Fact]
+    public void ABusLeavesEveryStopInTheCityWithoutGoingBack()
+    {
+        var map = Streets.TrafficMap();
+        Streets.Roadside(map);
+        int tried = 0;
+        foreach (var way in map.Ways.Where(w => w.Stops.Count > 0 && w.Half > 4))
+            foreach (float stop in way.Stops)
+            {
+                var m = Machine.Of("Bus");
+                if (!way.Fixtures.Exists(f => f.Left > 2 && f.From > stop && f.From < stop + 40)) continue;
+                var city = Empty(map);
+                foreach (var w in map.Ways) w.Riders.Clear();
+                var bus = Put(city, "Bus", stop, 0, way, way.To.Turns(way).First(t => t.Open(m)).To);
+                bus.Put(way, stop, way.High(m), 0);
+                for (int t = 0; t < 60 * 30 && bus.S < stop + 40; t++) city.Step(bus.Front);
+                Assert.True(bus.S >= stop + 40 && city.Backed == 0, $"street {way.Index}, stop {stop:F0}: {bus.S - stop:F1} m on, {bus.Cause}, went back {city.Backed} times");
+                tried++;
+            }
+        Assert.InRange(tried, 1, 200);
+    }
+
+    // Turning out swings the tail the other way, and stepping back takes it there too.
+    [Theory]
+    [InlineData("Ridge")]
+    [InlineData("Bus")]
+    [InlineData("Crest")]
+    public void WithItsTailAgainstSomethingItPullsStraightOnFirst(string machine)
+    {
+        foreach (float gap in new[] { .02f, .05f, .1f })
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            way.Stops.Clear();
+            float s = way.Start + 40;
+            var m = Machine.Of(machine);
+            float left = 2.1f, turned = -.07f, tail = left - turned * (m.Wheelbase + m.Tail) + m.Half;
+            way.Block(new("Works", s - 6, s + 3, tail + gap, tail + gap + 2));
+            var v = Put(city, machine, s, 0, way, To(map, 0, -160));
+            (v.Left, v.Line, v.Front) = (left, 1.4f, way.At(s, left));
+            v.Rear = v.Front - m.Wheelbase * Vector2.Normalize(way.Along + way.Left * turned);
+            v.Box = Footprint.Of(m, v.Front, v.Rear);
+            var works = way.Box(way.Fixtures[^1]);
+            for (int t = 0; t < 60 * 12 && v.S < s + 12; t++)
+            {
+                city.Step(v.Front);
+                Assert.True(v.Box.Into(works) < 0, $"{machine} into the works");
+            }
+            Assert.True(v.S >= s + 12 && city.Backed == 0, $"{machine} {gap * 100:F0} cm off: {v.S - s:F1} m on, {v.Cause}, went back {city.Backed} times");
+        }
+    }
+
     // The player gets out at the lights, so to speak.
     [Theory]
     [InlineData("Bus", 12)]
@@ -255,6 +336,39 @@ public class RoadRulesTests
             cow.Shoo();
             for (int t = 0; t < 60 * 60 && Vector2.Distance(at, cow.At) < 4; t++) city.Step(at);
             Assert.True(Vector2.Distance(at, cow.At) >= 4, $"cow {seed} still stands {left:F1} m from the middle");
+        }
+    }
+
+    // Cows wander for twenty minutes along a street with cars parked on both sides of it.
+    [Fact]
+    public void ACowNeitherWalksIntoAParkedCarNorRestsBesideIt()
+    {
+        for (int seed = 0; seed < 8; seed++)
+        {
+            var map = Cross();
+            var city = Empty(map);
+            var way = map.Ways.Single(w => w.From.Middle.Y > 100);
+            for (float s = way.Start + 24; s < way.End - 30; s += 30)
+            {
+                way.Fixtures.Add(new("Kite", s, s + 3.4f, way.Half - 2, way.Half - .2f));
+                way.Fixtures.Add(new("Kite", s + 14, s + 17.4f, .2f - way.Half, 2 - way.Half));
+            }
+            var cow = new Stray(true, way, way.Start + 36, new Random(seed));
+            city.Strays.Add(cow);
+            var been = cow.At;
+            float far = 0;
+            for (int t = 0; t < 60 * 60 * 20; t++)
+            {
+                city.Step(cow.At);
+                far = Math.Max(far, Vector2.Distance(been, cow.At));
+                foreach (var f in way.Fixtures)
+                {
+                    Assert.True(cow.Box.Into(way.Box(f)) < .02f, $"cow {seed} in a parked car after {t / 60} s");
+                    var (s, left) = way.Local(cow.At);
+                    if (cow.Gait != Gait.Walk && t > 0) Assert.False(s > f.From - 1 && s < f.To + 1 && left * f.Left > 0, $"cow {seed} rests beside a parked car after {t / 60} s");
+                }
+            }
+            Assert.True(far > 12, $"cow {seed} went {far:F0} m");
         }
     }
 

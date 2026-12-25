@@ -374,7 +374,16 @@ internal sealed partial class Vehicle
                 wish = Math.Min(wish, MathF.Sqrt(past * past + 4 * Math.Max(0, gap)));
             }
         }
-        if (Ahead() is { } near)
+        _straight = false;
+        var close = Ahead();
+        if (close is { By.Mid: <= 0 } && !Crossing && Speed < 1.5f && (Vector2.Dot(Heading, Way.Left) > 0 ? Left < Way.High(m) : Left > Way.Low(m) - .3f))
+        {
+            _straight = true;
+            if (Ahead() is not { } still) close = null;
+            else if (still.Gap > close.Value.Gap + .2f) close = still;
+            else _straight = false;
+        }
+        if (close is { } near)
         {
             float a = -Speed * Speed / (2 * Math.Max(.05f, near.Gap - .12f));
             if (near.Gap > .4f && Speed < .8f) a = Math.Max(a, Math.Min(.4f, near.Gap - .3f));
@@ -415,6 +424,8 @@ internal sealed partial class Vehicle
         if (Speed < .1f && push <= .01f) Speed = Push = 0;
         if (Speed < .25f && Cause != Cause.None) Waited += dt;
         else if (Speed > 1.2f) Waited = 0;
+        if (Waited > 20 && Cause == Cause.Thing) _lock = true;
+        else if (Speed > 3) _lock = false;
         if (Walled && Cause == Cause.Thing && Waited > 2)
             foreach (var k in Sights)
                 if (k.Vehicle is { Speed: < .2f, Dwell: <= 0 } o && k.Beside(m) && (Hem == null || MathF.Abs(o.Left - Left) < MathF.Abs(Hem.Left - Left))) Hem = o;
@@ -502,6 +513,10 @@ internal sealed partial class Vehicle
     /// <summary>Which of the turn's lines it tries, and whether to try another.</summary>
     internal int Variant;
     internal bool Other, Held;
+    /// <summary>It stands at the line for the policeman, and could go if he called.</summary>
+    internal bool Able;
+    /// <summary>It stands there, and the street it wants to is full.</summary>
+    internal bool Full;
 
     private void Sound(CityTraffic city, HornReason reason, float likely)
     {
