@@ -40,20 +40,26 @@ internal sealed class Arm(int side)
 
 /// <summary>The policeman in the middle of a big junction. He turns to a stream and stops it with his palm, waits
 /// until the middle is empty, and beckons the next one on: by who has waited longest and in what numbers, never by
-/// a clock. A street is open from the moment he has beckoned it, and shut from the moment his palm is up to it.</summary>
+/// a clock. He picks his moment: the palm goes up behind whoever is too close to brake, to the first who can. A
+/// street is open from the moment he has beckoned it, and shut from the moment his palm is up to it.</summary>
 internal sealed class Officer
 {
     /// <summary>From the start of a sign until it is plain, and one beckoning of the forearm.</summary>
     internal const float Rise = .55f, Beat = .95f;
     // How far to the front and to the back of his shoulder an arm still points well.
     private const float Across = .30f, Behind = 1.95f;
+    // How long he looks for a gap in a stream before whoever is still far off slows down for him, and before he
+    // stops it all the same.
+    private const float Looks = 2.5f, Patient = 7;
 
     private readonly Crossroad _junction;
     private readonly List<Way> _waved = [], _calls = [], _shut = [];
+    // The hand he will raise to each of the streets he has turned to.
+    private readonly List<(Arm Arm, Way Way)> _palms = [];
     private readonly float[] _wait, _warned;
     private readonly Random _mood;
     private bool _stopping, _clearing;
-    private float _held, _clear, _idle, _next = 3, _from, _goal, _turned = 1, _turning = 1;
+    private float _held, _clear, _idle, _sought, _next = 3, _from, _goal, _turned = 1, _turning = 1;
 
     /// <summary>From early morning until the evening traffic thins out. Nights, drivers sort it out themselves.</summary>
     internal bool OnDuty { get; private set; }
@@ -100,8 +106,12 @@ internal sealed class Officer
         _mood = new Random(junction.Index * 131 + 7);
     }
 
-    /// <summary>Whether a turn may be made now. The left one slips by unless his palm is up to that very street.</summary>
-    internal bool Lets(Turn turn) => !OnDuty || _waved.Contains(turn.From) || turn.Left && !Palm(turn.From);
+    /// <summary>Whether a turn may be made now. The left one slips by unless his palm goes up to that very street.</summary>
+    internal bool Lets(Turn turn) => !OnDuty || !Ending(turn.From) && (_waved.Contains(turn.From) || turn.Left && !Arms.Any(a => a.Sign == Gesture.Stop && a.To == turn.From));
+
+    /// <summary>His hand is on its way up to that street, or he has faced it for a while to stop it: only who is
+    /// nearly there still goes.</summary>
+    internal bool Ending(Way way) => _stopping && _palms.Exists(p => p.Way == way && (_sought > Looks || p.Arm.Sign == Gesture.Stop && p.Arm.To == way));
 
     /// <summary>His palm is up to that street.</summary>
     internal bool Palm(Way way) => Arms.Any(a => a.Sign == Gesture.Stop && a.Plain && a.To == way);
@@ -141,6 +151,7 @@ internal sealed class Officer
         _waved.Clear();
         _calls.Clear();
         _shut.Clear();
+        _palms.Clear();
         Array.Clear(_wait);
         Array.Clear(_warned);
         foreach (var arm in Arms) arm.Drop();
@@ -173,7 +184,7 @@ internal sealed class Officer
                 if (arm.Sign == Gesture.Stop) Shut(arm.To!);
                 else if (!_waved.Contains(arm.To!)) _waved.Add(arm.To!);
             }
-        if (_stopping) Stop();
+        if (_stopping) Stop(dt);
         else if (_clearing) Clear(dt);
         else Run(dt);
         _afoot = 0;
@@ -181,20 +192,45 @@ internal sealed class Officer
 
     // ---- Stopping a stream. ----
 
-    private void Stop()
+    private void Stop(float dt)
     {
         if (_waved.Count == 0)
         {
+            _palms.Clear();
             (_stopping, _clearing, _clear) = (false, true, 0);
             return;
         }
-        if (Turning || Arms.Any(a => a.Sign == Gesture.Stop && !a.Plain)) return;
-        // Two at a time: he has two hands.
-        var two = _waved.OrderByDescending(w => w.Riders.Sum(Weight)).Take(2).ToList();
-        float after = Face(two);
-        foreach (var (arm, way) in Share(two)) arm.Give(Gesture.Stop, way, after, 60);
-        Blow(true);
+        _palms.RemoveAll(p => !_waved.Contains(p.Way));
+        if (_palms.Count == 0)
+        {
+            // Two at a time: he has two hands.
+            var two = _waved.OrderByDescending(w => w.Riders.Sum(Weight)).Take(2).ToList();
+            Face(two);
+            _palms.AddRange(Share(two));
+            _sought = 0;
+        }
+        _sought += dt;
+        float after = Turning ? Math.Max(0, _turning - _turned - .5f) : 0;
+        bool blown = false;
+        foreach (var (arm, way) in _palms)
+        {
+            if (arm.Sign == Gesture.Stop && arm.To == way || _sought < Patient && Late(way, after + Rise)) continue;
+            arm.Give(Gesture.Stop, way, after, 60);
+            if (!blown) Blow(true);
+            blown = true;
+        }
     }
+
+    // What a driver needs to stop in: a moment to see it, and his brakes.
+    private static float Need(float speed) => .3f * Math.Min(1, speed) + speed * .3f + speed * speed / 7;
+
+    // Somebody will be on his way in by then and too close to stop.
+    private static bool Late(Way way, float after) => way.Riders.Exists(v =>
+    {
+        if (v.Pass == null || v.Crossing) return false;
+        float speed = v.Speed < 6 ? v.Speed + 1.4f * v.Machine.Pull * after : v.Speed, room = way.End - v.S - v.Nose - (v.Speed + speed) / 2 * after;
+        return room < Need(speed) + .5f;
+    });
 
     // The palm is up. Those who still can, brake; those who can't, go through.
     private void Shut(Way way)
@@ -203,7 +239,7 @@ internal sealed class Officer
         _shut.Add(way);
         foreach (var v in way.Riders)
             // On the zebra rather than through. Whoever still stands, stays.
-            if (v.Pass != null && !v.Crossing && way.End - v.S - v.Nose > .3f * Math.Min(1, v.Speed) + v.Speed * .3f + v.Speed * v.Speed / 7) v.Waive(0);
+            if (v.Pass != null && !v.Crossing && way.End - v.S - v.Nose > Need(v.Speed)) v.Waive(0);
     }
 
     // The middle empties while his palms stay up.
@@ -263,7 +299,7 @@ internal sealed class Officer
         {
             _stopping = true;
             foreach (var way in _waved.ToList()) if (!Coming(way)) Shut(way);
-            Stop();
+            Stop(0);
             return;
         }
         Keep(dt, second);
@@ -305,7 +341,7 @@ internal sealed class Officer
         foreach (var way in _junction.In)
         {
             int i = _junction.In.IndexOf(way);
-            if (_waved.Contains(way) || _warned[i] > 0) continue;
+            if (_waved.Contains(way) || _warned[i] > 0 || Late(way, Rise)) continue;
             static bool Fast(float line, float speed) => line is > 1 and < 34 && speed > 3.4f && line < speed * 3.6f;
             if (!(Guest is { } g && g.Way == way && Fast(g.Line, g.Speed)) && !way.Riders.Exists(v => !v.Crossing && v.Pass == null && Fast(Room(v), v.Speed))) continue;
             _warned[i] = 9;

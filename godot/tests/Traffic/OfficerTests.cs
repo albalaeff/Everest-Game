@@ -90,57 +90,70 @@ public class OfficerTests
     public void NobodyDrivesPastHisPalm()
     {
         var (map, city, officer) = Morning();
-        Fill(map, city, 8);
-        // Since when a street is shut, and who could have stopped at the line then.
-        var since = new Dictionary<Way, float>();
-        var could = new HashSet<Vehicle>();
+        Fill(map, city, 15);
         var crossing = new HashSet<Vehicle>();
-        int late = 0;
-        Run(city, 120, t =>
+        int stops = 0, through = 0;
+        var up = new HashSet<Way>();
+        Run(city, 240, t =>
         {
             foreach (var way in map.Crossroads.Single(c => c.Officer != null).In)
-                if (officer.Waved.Contains(way))
-                {
-                    since.Remove(way);
-                    could.RemoveWhere(v => v.Way == way);
-                }
-                else if (since.TryAdd(way, t))
-                    foreach (var v in way.Riders)
-                        if (!v.Crossing && way.End - v.S - v.Nose > .4f + v.Speed * .4f + v.Speed * v.Speed / 6) could.Add(v);
+                if (!officer.Palm(way)) up.Remove(way);
+                else if (up.Add(way)) stops++;
             foreach (var v in city.Vehicles)
             {
                 if (!v.Crossing) { crossing.Remove(v); continue; }
-                if (!crossing.Add(v) || !since.TryGetValue(v.Way, out float shut) || t < 1) continue;
-                // Only somebody too close and too fast to brake.
-                late++;
-                Assert.True(!could.Contains(v) && t - shut < 2.2f, $"{v.Machine.Name}{v.Index} {t - shut:F1} s after the palm at {v.Speed:F1} m/s");
+                if (!crossing.Add(v)) continue;
+                through++;
+                // He waits until whoever is too close to brake is through, and stops the next.
+                Assert.False(officer.Palm(v.Way), $"{v.Machine.Name}{v.Index} at {v.Speed:F1} m/s, {t:F1} s");
             }
         });
-        Assert.InRange(late, 0, 8);
+        Assert.True(stops > 5 && through >= 60, $"{stops} stops, {through} went through");
+    }
+
+    // As close behind each other as they come, as fast as they come: a palm put up at any moment would meet somebody
+    // who can't stop.
+    [Theory]
+    [InlineData("Bus", 15)]
+    [InlineData("Kite", 11)]
+    [InlineData("Moto", 7)]
+    public void HeFindsAGapInADenseStream(string machine, float apart)
+    {
+        var (map, city, officer) = Morning();
+        var (north, south, west, east) = (From(map, 0, -160), To(map, 0, 160), From(map, -160, 0), To(map, 160, 0));
+        for (int i = 0; north.End - 6 - i * apart > north.Start + 14; i++) Put(city, machine, north.End - 6 - i * apart, 8, north, south);
+        for (int i = 0; i < 4; i++) Put(city, "Kite", west.End - 4 - i * 6, 0, west, east);
+        var crossing = new HashSet<Vehicle>();
+        bool palm = false;
+        Run(city, 60, t =>
+        {
+            palm |= officer.Palm(north);
+            foreach (var v in city.Vehicles)
+                if (!v.Crossing) crossing.Remove(v);
+                else if (crossing.Add(v)) Assert.False(officer.Palm(v.Way), $"{v.Machine.Name}{v.Index} at {v.Speed:F1} m/s, {t:F1} s");
+        });
+        Assert.True(palm);
+        Assert.All(city.Vehicles.Where(v => v.Way == west || v.Way == east), v => Assert.True(v.Leg > 0 || v.Crossing));
     }
 
     [Fact]
     public void ADriverWhoCanStillBrakeGivesUpHisTurn()
     {
         var (map, city, officer) = Morning();
-        var (north, south, west, east) = (From(map, 0, -160), To(map, 0, 160), From(map, -160, 0), To(map, 160, 0));
-        // A long loose column from the north, and somebody waiting in the west.
-        for (int i = 0; i < 9; i++) Put(city, "Kite", north.End - 6 - i * 16, 8, north, south);
-        Put(city, "Kite", west.End - 5, 0, west, east);
-        bool shown = false, gave = false;
+        Fill(map, city, 15);
+        int gave = 0;
         var had = new HashSet<Vehicle>();
-        Run(city, 60, t =>
+        Run(city, 200, t =>
         {
-            shown |= officer.Palm(north);
-            foreach (var v in north.Riders)
-                if (v.Pass != null) had.Add(v);
-                else if (had.Contains(v) && !v.Crossing && officer.Palm(north)) gave = true;
+            foreach (var v in city.Vehicles)
+                if (v.Pass != null && !v.Crossing) had.Add(v);
+                else if (had.Remove(v) && v.Pass == null && officer.Palm(v.Way)) gave++;
         });
-        Assert.True(shown && gave);
+        Assert.True(gave > 0);
     }
 
     [Fact]
-    public void ALeftTurnSlipsByUnlessThePalmIsUpToIt()
+    public void ALeftTurnSlipsByUnlessThePalmGoesUpToIt()
     {
         var (map, city, officer) = Morning();
         var (north, south, west, east) = (From(map, 0, -160), To(map, 0, 160), From(map, -160, 0), To(map, 160, 0));
@@ -156,7 +169,7 @@ public class OfficerTests
         bool palm = false;
         Run(city, 40, _ =>
         {
-            Assert.True(officer.Lets(left) || officer.Palm(west));
+            Assert.True(officer.Lets(left) || officer.Palm(west) || new[] { officer.Left, officer.Right }.Any(a => a.Sign == Gesture.Stop && a.To == west) || officer.Ending(west));
             palm |= officer.Palm(west);
         });
         Assert.All(city.Vehicles.Where(v => v.Machine.Bike), v => Assert.True(v.Leg > 0));

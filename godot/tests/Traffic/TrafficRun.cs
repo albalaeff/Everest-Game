@@ -73,7 +73,8 @@ public abstract class TrafficRun
                     if (!crossing && v.Crossing)
                     {
                         Entered++;
-                        if (pass?.Turn is { Left: false } way && v.Way.To.Officer is { OnDuty: true, Since: > 4 } him && !him.Waved.Contains(way.From) && t / 60f - shut.GetValueOrDefault(way.From) > 2.4f) Fault("past his palm", who);
+                        if (pass?.Turn is { } way && v.Way.To.Officer is { OnDuty: true, Since: > 4 } him && (him.Palm(way.From)
+                            || !way.Left && !him.Waved.Contains(way.From) && t / 60f - shut.GetValueOrDefault(way.From) > 2.4f)) Fault("past his palm", who);
                     }
                     if (v.Pass is { } mine && mine != pass) (turn[v.Index], slowest[v.Index]) = (mine.Turn, 99);
                     if (v.Pass != null) slowest[v.Index] = Math.Min(slowest[v.Index], v.Speed);

@@ -41,12 +41,12 @@ There are no painted lanes to follow. A driver picks an offset between the kerb 
 [Officer](../godot/src/Core/Kathmandu/Traffic/Officer.cs) decides, and his arms are the law: a street opens the moment his beckoning is plain, and shuts the moment his palm is up to it.
 
 1. **He picks** the street that has waited longest and in the greatest numbers, never by a clock. A dying stream is cut off soon, a full one after 12 to 28 s, and somebody on foot at the kerb gets a gap after 24 s.
-2. **He stops** a stream: he turns until an arm reaches it, raises the flat of his hand and blows one long blast. Whoever can still brake does and gives up the turn, the rest go through. He has two hands, so two streets at a time.
+2. **He stops** a stream: he turns until an arm reaches it, lets whoever is too close to brake go by, and raises the flat of his hand to the next, with one long blast. That driver brakes and gives up the turn. If no gap comes within 2.5 s, whoever is still far off slows down for him, so nobody drives past a palm that is up (once in some 1,500 stops). He has two hands, so two streets at a time, each at its own moment.
 3. **He waits** with his palms up until the middle is empty.
 4. **He calls** the next street with his forearm, three beats and two short blasts, and any other whose drivers would keep out of its way.
 5. **In between** he hurries his stream along, and shows his palm to whoever comes on too fast elsewhere, the player's 4×4 included.
 
-A left turn slips by when it is clear, behind those who were waved on, unless his palm is up to that very street.
+A left turn slips by when it is clear, behind those who were waved on, unless his palm goes up to that very street.
 
 - **How he moves** ([PoliceActing](../godot/src/Kathmandu/Police/PoliceActing.cs), [Poses](../godot/src/Kathmandu/Police/Poses.cs)): he looks first, then his chest turns, his hips follow and his feet step after them. Nothing is keyed. A pose says where an arm points and where its palm looks, and [PoliceBody](../godot/src/Kathmandu/Police/PoliceBody.cs) finds the joints within what a shoulder, an elbow and a wrist can do. With nothing to say, he folds his arms, puts a hand on his belt or holds them behind his back.
 - **The figure** ([officer.py](../godot/tools/people/officer.py)): sky-blue shirt, navy tie and trousers, white belt, cap, whistle on its cord, white cotton gloves, as photographs of the valley's traffic police show it, and a yellow waistcoat with silver bands after dark and in the rain. Three faces of the city's cast. The gloves are the climbers' scanned hand, opened flat and knitted over ([hand.py](../godot/tools/people/hand.py)). The badges and the name plates are made up.
@@ -79,4 +79,4 @@ EVEREST_KTM_HOUR=9 EVEREST_KTM_TRAFFIC=240,60 godot --headless --fixed-fps 60 --
 
 The second watches the game itself for 240 s, 60 at each of the busiest corners: every outline against every other, against houses, people and animals, who comes and goes in sight, who is stuck. It prints `KTM TRAFFIC PASS`, or each fault with its place.
 
-`EVEREST_KTM_SHOTS="chowk:=Police:9,6,12:62"` pictures the nearest policeman (also `Moto!` for one held up, `Cow`, `DogWalk`, `Crossing`, `Barrow`, `Roadworks`), and `EVEREST_KTM_OVERLAY=1` draws the F9 view over it. `"stop:=Palm:1.1,1.6,3.5:44"` waits until the nearest policeman stops a street, and `=Wave` until he calls one on: the camera stands to his left, up, and towards that street. With `EVEREST_KTM_FILM=170,5` and `--fixed-fps 60`, 170 more pictures follow, five ticks apart.
+`EVEREST_KTM_SHOTS="chowk:=Police:9,6,12:62"` pictures the nearest policeman (also `Moto!` for one held up, `Cow`, `DogWalk`, `Crossing`, `Barrow`, `Roadworks`), and `EVEREST_KTM_OVERLAY=1` draws the F9 view over it. `"stop:=Palm:1.1,1.6,3.5:44"` waits until the nearest policeman stops a street, and `=Wave` until he calls one on: the camera stands to his left, up, and towards that street. With `EVEREST_KTM_FILM=170,5` and `--fixed-fps 60`, 170 more pictures follow, five ticks apart. Add `--write-movie sound.avi` and the city's sound of those seconds is in that file.
