@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Everest.Core.Swayambhu;
+using Everest.Interface;
 using Godot;
 
 namespace Everest.Swayambhu;
@@ -34,7 +35,7 @@ public partial class Temple
             return;
         }
         // Whoever has left by the road is on the way to another scene.
-        if (!_leaving) GetTree().Quit();
+        if (!_leaving) Screens.Leave(GetTree());
     }
 
     private static float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);

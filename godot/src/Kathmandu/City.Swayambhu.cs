@@ -1,5 +1,6 @@
 using System.IO;
 using System.Threading.Tasks;
+using Everest.Interface;
 using Godot;
 using static Everest.Kathmandu.Streets;
 
@@ -58,7 +59,7 @@ public partial class City
             GD.Print($"KTM HILL back at {Player} '{Prompt}'");
             await Picture("back");
             GD.Print(there ? "KTM HILL COMPLETE" : "KTM HILL FAILED");
-            GetTree().Quit(there ? 0 : 1);
+            Screens.Leave(GetTree(), there ? 0 : 1);
             return;
         }
         _climbed = true;

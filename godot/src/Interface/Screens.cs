@@ -208,6 +208,15 @@ public sealed partial class Screens : CanvasLayer
         }
     }
 
+    /// <summary>Ends the game with everything put away first: the place goes, then what it held. When the engine ends while
+    /// another thread is still letting things go, it reports them as lost, and now and then falls over.</summary>
+    internal static void Leave(SceneTree tree, int code = 0) => Callable.From(() =>
+    {
+        tree.UnloadCurrentScene();
+        Sweep();
+        tree.Quit(code);
+    }).CallDeferred();
+
     private static bool _openedCity;
 
     public void Kathmandu() => Visit("res://scenes/kathmandu.tscn", "KATHMANDU    /    NEPAL");
@@ -361,7 +370,7 @@ public sealed partial class Screens : CanvasLayer
         }
         _busy = true;
         await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
-        GetTree().Quit();
+        Leave(GetTree());
     }
 
     /// <summary>Speaks <paramref name="language"/> from now on, and in the games to come.</summary>
