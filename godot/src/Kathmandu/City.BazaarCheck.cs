@@ -18,6 +18,8 @@ public partial class City
     // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
     // "name:=Kora:side,up,ahead:fov[:bearing[:seconds]]" walks the player round the stupa for a while with a hand on the
     // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
+    // "name:=Palm:side,up,ahead:fov[:nth[:aim]]" waits until the nth policeman from Ratna Park stops a street, "=Wave"
+    // until he calls one on, and looks at him from his left, up and towards that street.
     // Debug builds only.
     private async void ShootBazaar()
     {
@@ -277,6 +279,8 @@ public partial class City
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             if (i > settle) street = _life.Signal(man, sign);
         }
+        // A film has the whole of it, a picture the arm when it is up.
+        for (int i = OS.GetEnvironment("EVEREST_KTM_FILM") == "" ? 0 : 95; i < 95; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         view.Fov = fov;
         view.Position = man.GlobalPosition + new Vector3(from[0], from[1], from[2]).Rotated(Vector3.Up, street ?? 0);
         view.LookAt(man.GlobalPosition + Vector3.Up * aim);

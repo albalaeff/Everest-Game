@@ -1,7 +1,8 @@
-"""A white cotton glove on a real hand: the climbers' scanned hand opened flat, knitted over and rigged.
+"""A white cotton glove on a real hand: the climbers' scanned hand opened flat, knitted over and
+rigged.
 
-The scan's fingers are half shut and torn at the webs. They are opened first, so that a raised palm, which is
-what everybody looks at, is the pose the skin was made for.
+The scan's fingers are half shut and torn at the webs. They are opened first, so that a raised
+palm, which is what everybody looks at, is the pose the skin was made for.
 """
 
 import math
@@ -11,7 +12,8 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
-# How far each joint of the scan is bent, in degrees, and how far the finger leans off the middle one.
+# How far each joint of the scan is bent, in degrees, and how far the finger leans off the middle
+# one.
 OPEN = {
     "thumb": ((-4, 4, -4), 9),
     "index": ((-5, -28, -18), 4.5),
@@ -36,7 +38,9 @@ def _apply(obj, kind, **options):
 
 
 def load(path):
-    """The scan as (points, triangles, weights by joint, joint heads), opened. Fingers along +z, palm to -y, thumb at +x."""
+    """The scan as (points, triangles, weights by joint, joint heads), opened. Fingers along +z,
+    palm to -y, thumb at +x.
+    """
     bpy.ops.import_scene.gltf(filepath=path)
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     skin = next(o for o in bpy.data.objects if o.type == "MESH" and len(o.data.vertices) > 1000)
@@ -53,7 +57,12 @@ def load(path):
             if k == 0:
                 turn = Quaternion(Vector((0, 1, 0)), math.radians(lean)) @ turn
             at = Vector(here)
-            so_far = so_far @ Matrix.Translation(at) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-at)
+            so_far = (
+                so_far
+                @ Matrix.Translation(at)
+                @ turn.to_matrix().to_4x4()
+                @ Matrix.Translation(-at)
+            )
             moved[f"{finger}{k + 1}"] = so_far.copy()
         moved[f"{finger}4"] = so_far.copy()
     mesh = skin.data
@@ -72,7 +81,9 @@ def load(path):
     for name, head in heads.items():
         # A joint is carried by the one before it.
         finger, k = name[:-1], name[-1]
-        before = moved[finger + str(int(k) - 1)] if k.isdigit() and int(k) > 1 else Matrix.Identity(4)
+        before = (
+            moved[finger + str(int(k) - 1)] if k.isdigit() and int(k) > 1 else Matrix.Identity(4)
+        )
         joints[name] = np.array(before @ Vector(head))
     mesh.vertices.foreach_set("co", q.astype(np.float32).ravel())
     mesh.update()
@@ -84,7 +95,9 @@ def load(path):
 
 
 def _hinge(finger, along):
-    """What a finger bends round, so that a positive turn shuts it: across the finger, in the plane of the palm."""
+    """What a finger bends round, so that a positive turn shuts it: across the finger, in the plane
+    of the palm.
+    """
     if finger == "thumb":
         # The thumb shuts across the palm, towards the little finger.
         side = Vector((-0.45, -0.89, 0)).normalized()
@@ -93,7 +106,9 @@ def _hinge(finger, along):
 
 
 def glove(path, faces=4600, thick=0.0011):
-    """Knit a glove over it: one closed skin, a little thicker than the hand, with the weights of the scan."""
+    """Knit a glove over it: one closed skin, a little thicker than the hand, with the weights of
+    the scan.
+    """
     skin, joints, names = load(path)
     bare = skin.copy()
     bare.data = skin.data.copy()
@@ -113,6 +128,10 @@ def glove(path, faces=4600, thick=0.0011):
     outer = parts[0]
     for o in parts[1:]:
         bpy.data.objects.remove(o)
-    _apply(outer, "DECIMATE", ratio=min(1, faces / sum(len(f.vertices) - 2 for f in outer.data.polygons)))
+    _apply(
+        outer,
+        "DECIMATE",
+        ratio=min(1, faces / sum(len(f.vertices) - 2 for f in outer.data.polygons)),
+    )
     _only(outer)
     return outer, bare, joints, names

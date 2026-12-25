@@ -222,6 +222,8 @@ internal sealed partial class CityTraffic
         if (v.Request == null || v.Request.Turn != turn || MathF.Abs(v.Request.In - at) > .1f || v.Other)
         {
             var swings = turn.Fit(m, at);
+            // From here it would cut the corner over the pavement. Then it takes another street.
+            if (swings[0].Cost > .6f && Divert(v, at)) return Cause.Turn;
             v.Variant = v.Other ? v.Variant + 1 : 0;
             v.Other = false;
             var (to, radius, _) = swings[v.Variant % swings.Length];

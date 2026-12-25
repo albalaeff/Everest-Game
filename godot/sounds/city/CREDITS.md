@@ -1,6 +1,6 @@
 # Kathmandu recordings
 
-All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines) and the car door's [latch](#the-car-doors-latch), which were generated. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
+All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines) and the car door's [latch](#the-car-doors-latch), which were generated, and the [policeman's whistle](#the-policemans-whistle), which is synthesised. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
 
 ## The expedition car
 
@@ -78,3 +78,7 @@ They are mono, high-pass filtered, trimmed, faded and levelled. The frying is a 
 ## The car door's latch
 
 latchOut and latchIn, the click as the 4×4's door is opened from the street and from the seat, are one take of ElevenLabs' Sound effects v3, generated on 24 December 2026 on the same free plan and terms: **non-commercial only**, to be made again or replaced before the game is ever sold. It is mono, high-pass filtered, trimmed to 0.46 s, faded and levelled. The inside one has softened treble. The slams that follow are the recorded doorIn and doorOut above.
+
+## The policeman's whistle
+
+whistleStop1–2, one long blast, and whistleGo1–2, two short ones, are synthesised by [tools/people/whistle.py](../../tools/people/whistle.py): a tone near 2.9 kHz that the pea breaks up some forty times a second, and the breath through it. Made for this game, no recording in it.

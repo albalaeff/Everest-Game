@@ -76,7 +76,7 @@ internal sealed partial class StreetLife
         return found.OrderBy(b => b.GlobalPosition.DistanceSquaredTo(near)).Skip(nth).FirstOrDefault();
     }
 
-    /// <summary>Where the street is that this policeman has just shown his palm to, or waved on.</summary>
+    /// <summary>Where the street is that this policeman is about to stop, or to call on.</summary>
     internal float? Signal(Node3D officer, Gesture sign) => _police.Find(p => p.Figure == officer)?.Showing(sign);
 
     private static Vector3 Lift(Flat p) => new(p.X, 0, p.Y);

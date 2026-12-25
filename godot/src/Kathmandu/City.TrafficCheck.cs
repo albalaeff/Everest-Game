@@ -113,7 +113,8 @@ internal sealed class TrafficWatch(StreetLife life, PhysicsDirectSpaceState3D sp
             var shape = body.GetChild<CollisionShape3D>(0);
             using var query = new PhysicsShapeQueryParameters3D
             {
-                Shape = new BoxShape3D { Size = ((BoxShape3D)shape.Shape).Size - new Vector3(.02f, .7f, .02f) }, CollisionMask = 1 | 4 | 8 | 16 | 32,
+                // A bike leans, and its box with it, further out at the top than the rider is.
+                Shape = new BoxShape3D { Size = ((BoxShape3D)shape.Shape).Size - new Vector3(v.Machine.Bike ? .14f : .02f, .7f, .02f) }, CollisionMask = 1 | 4 | 8 | 16 | 32,
                 Transform = pose * shape.Transform.Translated(Vector3.Up * .3f), Exclude = [body.GetRid()]
             };
             foreach (var hit in space.IntersectShape(query, 6))
@@ -121,6 +122,8 @@ internal sealed class TrafficWatch(StreetLife life, PhysicsDirectSpaceState3D sp
                 var other = hit["collider"].As<CollisionObject3D>();
                 string node = other.Name;
                 if (node.Contains("Ground")) continue;
+                // Somebody who turned up where it already stood: the check jumps from place to place, a player doesn't.
+                if (other is CharacterBody3D && v.Waited > (_ticks - _moved) / 60f) continue;
                 _hits++;
                 string name = other is AnimatableBody3D ? "another vehicle" : other is CharacterBody3D ? "somebody on foot"
                     : node.Contains("Officer") ? "the policeman" : node.StartsWith("Cow", StringComparison.Ordinal) || node.StartsWith("Dog", StringComparison.Ordinal) ? "an animal" : "something standing there";

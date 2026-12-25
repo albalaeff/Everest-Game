@@ -89,10 +89,11 @@ internal sealed partial class CityTraffic
         return true;
     }
 
-    private bool Divert(Vehicle v)
+    // By another street, one it can turn into from where it stands.
+    private bool Divert(Vehicle v, float? from = null)
     {
         var next = v.Next;
-        var others = v.Way.To.Turns(v.Way).Where(t => t.To != next && t.Open(v.Machine) && Crowd(t.To) < .5f).ToList();
+        var others = v.Way.To.Turns(v.Way).Where(t => t.To != next && t.Open(v.Machine) && Crowd(t.To) < .5f && (from is not { } at || t.Fit(v.Machine, at)[0].Cost < .3f)).ToList();
         if (others.Count == 0) return false;
         var turn = others[_chance.Next(others.Count)];
         var goal = v.Route[^1];

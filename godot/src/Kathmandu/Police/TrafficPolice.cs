@@ -19,11 +19,11 @@ internal sealed class TrafficPolice
 
     internal Node3D Figure => _figure;
 
-    /// <summary>Where the street is that he has just shown his palm to, or waved on.</summary>
+    /// <summary>Where the street is that he is about to show his palm to, or to call on.</summary>
     internal float? Showing(Gesture sign)
     {
         foreach (var arm in new[] { _officer.Left, _officer.Right })
-            if (arm.Sign == sign && arm.Age is > .9f and < 1.2f && arm.To is { } way) return _officer.Bearing(way);
+            if (arm.Sign == sign && arm.Age < .1f && arm.To is { } way) return _officer.Bearing(way);
         return null;
     }
 
