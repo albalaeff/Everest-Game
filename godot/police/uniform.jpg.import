@@ -2,20 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gs8xx6453ciy"
-path="res://.godot/imported/traffic_police_body.jpg-3b14b911031143ce18d3130f44703428.ctex"
+uid="uid://bd41037us5jew"
+path.s3tc="res://.godot/imported/uniform.jpg-608af619d685c36110fb762b53913bf3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://climbers/city/traffic_police_body.jpg"
-dest_files=["res://.godot/imported/traffic_police_body.jpg-3b14b911031143ce18d3130f44703428.ctex"]
+source_file="res://police/uniform.jpg"
+dest_files=["res://.godot/imported/uniform.jpg-608af619d685c36110fb762b53913bf3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -24,7 +25,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -11,6 +11,8 @@ internal sealed partial class Vehicle
     private struct Sight
     {
         internal float From, To, Right, Left, Mid, Ahead, Across;
+        /// <summary>How far its nearer half reaches to the sides: less than all of it when it stands aslant.</summary>
+        internal float Righter, Lefter;
         internal Vehicle? Vehicle;
         /// <summary>It won't move on by itself, so go round it.</summary>
         internal bool Still, Soft;
@@ -52,7 +54,7 @@ internal sealed partial class Vehicle
         var (mid, _, way) = Locate(box.Middle);
         Span<Vector2> points = stackalloc Vector2[8];
         box.Outline(points);
-        var sight = new Sight { From = 1e9f, To = -1e9f, Right = 1e9f, Left = -1e9f, Mid = mid, Vehicle = vehicle, Still = still, Soft = soft, Box = box, Going = going };
+        var sight = new Sight { From = 1e9f, To = -1e9f, Right = 1e9f, Left = -1e9f, Righter = 1e9f, Lefter = -1e9f, Mid = mid, Vehicle = vehicle, Still = still, Soft = soft, Box = box, Going = going };
         float reach = box.Reach + 1.5f;
         foreach (var p in points)
         {
@@ -63,6 +65,9 @@ internal sealed partial class Vehicle
             sight.To = Math.Max(sight.To, along);
             sight.Right = Math.Min(sight.Right, left);
             sight.Left = Math.Max(sight.Left, left);
+            if (along > mid + box.Wide) continue;
+            sight.Righter = Math.Min(sight.Righter, left);
+            sight.Lefter = Math.Max(sight.Lefter, left);
         }
         if (sight.To < sight.From) return;
         sight.Ahead = Vector2.Dot(going, way);
@@ -80,12 +85,13 @@ internal sealed partial class Vehicle
         foreach (var passer in city.Passers)
             // Whoever is beside the door already drives on, and the next one leaves it room.
             if (Vector2.DistanceSquared(passer.Box.Middle, middle) < (reach / 2 + 7) * (reach / 2 + 7) && (passer.Kind != PasserKind.Door || Box.Into(passer.Box) < 0))
-                Add(passer.Box, passer.Going, null, passer.Going.LengthSquared() < .04f, passer.Kind is not (PasserKind.Car or PasserKind.Door));
+                // An animal that rests there is driven round like anything else that stays where it is.
+                Add(passer.Box, passer.Going, null, passer.Going.LengthSquared() < .04f, passer.Kind is not (PasserKind.Car or PasserKind.Door) && !passer.Rests);
         void Fixed(Way way, float before, float lane)
         {
             foreach (var f in way.Fixtures)
                 if (f.To + before > -8 && f.From + before < reach)
-                    Sights.Add(new() { From = f.From + before, To = f.To + before, Mid = (f.From + f.To) / 2 + before, Right = f.Right + lane, Left = f.Left + lane, Still = true, Box = way.Box(f) });
+                    Sights.Add(new() { From = f.From + before, To = f.To + before, Mid = (f.From + f.To) / 2 + before, Right = f.Right + lane, Left = f.Left + lane, Righter = f.Right + lane, Lefter = f.Left + lane, Still = true, Box = way.Box(f) });
         }
         if (!Crossing) Fixed(Way, -S, 0);
         if (Pass != null)
@@ -153,13 +159,15 @@ internal sealed partial class Vehicle
             {
                 float tight = !m.Bike ? .33f + .02f * Speed : k.Still && k.Vehicle == null ? .19f + .02f * Speed : 0;
                 if ((k.Mid > 0 || begun && k.To > -m.Wheelbase - m.Tail - 1) && k.From < 26 && k.Right < own + m.Half + tight && k.Left > own - m.Half - tight
-                    && (k.Still || begun && k.Vehicle?.Way == Way && k.Ahead < wish * .6f || m.Bike && k.Vehicle is { } o && o.Way == Way && k.Ahead > .5f && k.Ahead < wish * .6f)) slow = k;
+                    && (k.Still || begun && k.Vehicle?.Way == Way && k.Ahead < wish * .6f || m.Bike && k.Vehicle is { } o && o.Way == Way && (k.Ahead > .5f || o.Waited > 3 && o.Cause is Cause.Thing or Cause.Passer) && k.Ahead < wish * .6f)) slow = k;
             }
             bool room = slow is { } last && Way.End - S > 24 && last.To < Way.End - S - 14;
             _round = !room && sure && slow is { Still: true, Vehicle: null or { Dwell: > 0 } };
             if ((room || _round) && Oncoming(slow!.Value.To + m.Length + 5, wish)) over = -m.Half - .5f;
         }
         else if (Way.Use == RoadUse.Lane) over = -.4f;
+        // Out there already, with something beside it: straight on until it is past.
+        if (Boxed) over = Math.Min(over, Left);
         float best = Line, most = -1e9f;
         int n = (int)MathF.Ceiling((high - over) / step);
         float bold = Waited > 3 ? .35f : 1;
@@ -189,8 +197,9 @@ internal sealed partial class Vehicle
                 {
                     // Not through what is alongside.
                     bool now = Left - m.Half < left && Left + m.Half > right;
-                    if (now ? MathF.Abs(y - (k.Left + k.Right) / 2) < MathF.Abs(Left - (k.Left + k.Right) / 2) - .01f
-                        : there || (y - Left) * ((k.Left + k.Right) / 2 - Left) > 0 && MathF.Abs(y - Left) > MathF.Abs((k.Left + k.Right) / 2 - Left)) gain = -50;
+                    float middle = (k.Left + k.Right) / 2;
+                    if (now ? (y - middle) * (Left - middle) < 0 || MathF.Abs(y - middle) < MathF.Abs(Left - middle) - .01f
+                        : there || (y - Left) * (middle - Left) > 0 && MathF.Abs(y - Left) > MathF.Abs(middle - Left)) gain = -50;
                     continue;
                 }
                 if (k.Mid > 0)
@@ -254,6 +263,8 @@ internal sealed partial class Vehicle
     internal bool Boxed { get; private set; }
     /// <summary>No line leads past what it stands behind.</summary>
     internal bool Walled { get; private set; }
+    /// <summary>Then: who stands beside it, on the side it would have to swing out to.</summary>
+    internal Vehicle? Hem { get; private set; }
 
     // Whether the other side is clear for as long as it takes to get past.
     private bool Oncoming(float until, float wish)
@@ -286,7 +297,7 @@ internal sealed partial class Vehicle
         Look(city);
         var m = Machine;
         float wish = Wish(city), push = 99;
-        (Cause, Blocker, Short, Walled) = (Cause.None, null, 0, false);
+        (Cause, Blocker, Short, Walled, Hem) = (Cause.None, null, 0, false, null);
         Boxed = !Crossing && Way.Back != null && Left < Way.Low(m) - .3f
             && Sights.Exists(k => k.Still && k.Left > 0 && k.Right < Way.Low(m) + m.Half + .2f && k.From < Way.End - S && k.To > -m.Wheelbase - m.Tail - .5f);
         void Mind(float a, Cause cause, Vehicle? by = null)
@@ -314,7 +325,8 @@ internal sealed partial class Vehicle
         else wish = Math.Min(wish, Pass!.Track.Pace(S));
         if (Pass != null && !Crossing) wish = Math.Min(wish, MathF.Sqrt(MathF.Pow(Pass.Track.Pace(0), 2) + 3.8f * Math.Max(0, Way.End - S)));
 
-        if (Pass != null && Pass.Clear() is { By: { } first } way)
+        // Unless that one has let this one by, and stands behind it.
+        if (Pass != null && Pass.Clear() is { By: { } first } way && !(Waited > 2 && first.Blocker == this))
             Mind(Driver.Follow(Speed, wish, Math.Max(.05f, way.S - (Crossing ? S : S - Way.End)), Math.Max(0, Vector2.Dot(first.Velocity, Heading)), m.Pull, .3f), Cause.Queue, first);
 
         // What is in front, where it will be by the time its lane is reached.
@@ -328,14 +340,14 @@ internal sealed partial class Vehicle
             float y0 = here + Math.Clamp(there - here, -over, over);
             float further = (Math.Max(0, gap) + k.To - k.From + m.Length) * sharp;
             float y1 = here + Math.Clamp(there - here, -further, further);
-            float right = k.Right, left = k.Left;
+            float right = 0, left = 0;
             if (k.Soft && !k.Still)
             {
                 float time = Math.Min(1.7f, Math.Max(0, gap) / Math.Max(1.5f, Speed)) + .3f;
-                right += Math.Min(0, k.Across * time) - .22f;
-                left += Math.Max(0, k.Across * time) + .22f;
+                right = Math.Min(0, k.Across * time) - .22f;
+                left = Math.Max(0, k.Across * time) + .22f;
             }
-            float clear = Math.Max(right - Math.Max(y0, y1) - m.Half, Math.Min(y0, y1) - m.Half - left);
+            float clear = Math.Max(Math.Min(k.Righter - y0, k.Right - y1) + right, Math.Min(y0 - k.Lefter, y1 - k.Left) - left) - m.Half;
             float touch = k.Ahead < -1 ? .14f : .05f + .008f * Speed;
             if (clear < touch)
             {
@@ -362,7 +374,16 @@ internal sealed partial class Vehicle
                 wish = Math.Min(wish, MathF.Sqrt(past * past + 4 * Math.Max(0, gap)));
             }
         }
-        if (Ahead() is { } near)
+        _straight = false;
+        var close = Ahead();
+        if (close is { By.Mid: <= 0 } && !Crossing && Speed < 1.5f && (Vector2.Dot(Heading, Way.Left) > 0 ? Left < Way.High(m) : Left > Way.Low(m) - .3f))
+        {
+            _straight = true;
+            if (Ahead() is not { } still) close = null;
+            else if (still.Gap > close.Value.Gap + .2f) close = still;
+            else _straight = false;
+        }
+        if (close is { } near)
         {
             float a = -Speed * Speed / (2 * Math.Max(.05f, near.Gap - .12f));
             if (near.Gap > .4f && Speed < .8f) a = Math.Max(a, Math.Min(.4f, near.Gap - .3f));
@@ -403,6 +424,11 @@ internal sealed partial class Vehicle
         if (Speed < .1f && push <= .01f) Speed = Push = 0;
         if (Speed < .25f && Cause != Cause.None) Waited += dt;
         else if (Speed > 1.2f) Waited = 0;
+        if (Waited > 20 && Cause == Cause.Thing) _lock = true;
+        else if (Speed > 3) _lock = false;
+        if (Walled && Cause == Cause.Thing && Waited > 2)
+            foreach (var k in Sights)
+                if (k.Vehicle is { Speed: < .2f, Dwell: <= 0 } o && k.Beside(m) && (Hem == null || MathF.Abs(o.Left - Left) < MathF.Abs(Hem.Left - Left))) Hem = o;
         // Too much room asked for is as bad as too little.
         if (Speed > 4 || Walled && Waited > 2) Shy = 0;
         if (Cause is Cause.Queue or Cause.Exit or Cause.Zones && Waited > 5 + 9 * Driver.Patience && Waited - dt <= 5 + 9 * Driver.Patience)
@@ -487,6 +513,10 @@ internal sealed partial class Vehicle
     /// <summary>Which of the turn's lines it tries, and whether to try another.</summary>
     internal int Variant;
     internal bool Other, Held;
+    /// <summary>It stands at the line for the policeman, and could go if he called.</summary>
+    internal bool Able;
+    /// <summary>It stands there, and the street it wants to is full.</summary>
+    internal bool Full;
 
     private void Sound(CityTraffic city, HornReason reason, float likely)
     {

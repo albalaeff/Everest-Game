@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Traffic;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -17,6 +18,8 @@ public partial class City
     // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
     // "name:=Kora:side,up,ahead:fov[:bearing[:seconds]]" walks the player round the stupa for a while with a hand on the
     // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
+    // "name:=Palm:side,up,ahead:fov[:nth[:aim]]" waits until the nth policeman from Ratna Park stops a street, "=Wave"
+    // until he calls one on, and looks at him from his left, up and towards that street.
     // Debug builds only.
     private async void ShootBazaar()
     {
@@ -100,6 +103,7 @@ public partial class City
                     part.Length > 4 ? (int)Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 1, settle);
                 using var ride = GetViewport().GetTexture().GetImage();
                 ride.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
+                await Film(view, System.IO.Path.Combine(folder, part[0]));
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} seated={_occupants.Seen}");
                 continue;
             }
@@ -203,6 +207,11 @@ public partial class City
 
     private async System.Threading.Tasks.Task ShootVehicle(Camera3D view, string kind, float[] from, float fov, int nth, float aim, int settle)
     {
+        if (kind is "Palm" or "Wave")
+        {
+            await ShootPolice(view, kind == "Palm" ? Gesture.Stop : Gesture.Come, from, fov, nth, aim, settle);
+            return;
+        }
         GetViewport().Disable3D = true;
         Node3D? car = kind == "Hero" ? Vehicle : null;
         view.MakeCurrent();
@@ -251,6 +260,52 @@ public partial class City
             view.LookAt(car.GlobalPosition + Vector3.Up * aim);
             if (kind == "Seat") _camera.MakeCurrent();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+    }
+
+    // The nth policeman from Ratna Park as he stops a street or waves it on. The camera's place is to his left, up and
+    // towards that street.
+    private async Task ShootPolice(Camera3D view, Gesture sign, float[] from, float fov, int nth, float aim, int settle)
+    {
+        GetViewport().Disable3D = true;
+        Vehicle.Driving = false;
+        view.MakeCurrent();
+        if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
+        var man = _life.Passing("Police", nth, Streets.Ratna)!;
+        float? street = null;
+        for (int i = 0; i < settle + 7200 && street is null; i++)
+        {
+            _feet.Position = man.GlobalPosition + Vector3.Up * 16;
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (i > settle) street = _life.Signal(man, sign);
+        }
+        // A film has the whole of it, a picture the arm when it is up.
+        for (int i = OS.GetEnvironment("EVEREST_KTM_FILM") == "" ? 0 : 95; i < 95; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        view.Fov = fov;
+        view.Position = man.GlobalPosition + new Vector3(from[0], from[1], from[2]).Rotated(Vector3.Up, street ?? 0);
+        view.LookAt(man.GlobalPosition + Vector3.Up * aim);
+        GetViewport().Disable3D = false;
+        for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
+    // EVEREST_KTM_FILM "frames,ticks": more pictures from the same place, so many ticks apart. Run it with --fixed-fps 60.
+    private async Task Film(Camera3D view, string name)
+    {
+        var film = OS.GetEnvironment("EVEREST_KTM_FILM").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (film.Length < 2) return;
+        int frames = int.Parse(film[0], CultureInfo.InvariantCulture), ticks = int.Parse(film[1], CultureInfo.InvariantCulture);
+        for (int i = 0; i < frames; i++)
+        {
+            GetViewport().Disable3D = true;
+            for (int k = 1; k < ticks; k++)
+            {
+                _feet.Position = view.Position + Vector3.Up * 14;
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            }
+            GetViewport().Disable3D = false;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            image.SaveJpg($"{name}-{i:000}.jpg", .93f);
         }
     }
 

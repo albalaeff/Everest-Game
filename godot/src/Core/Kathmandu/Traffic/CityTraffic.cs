@@ -129,6 +129,7 @@ internal sealed partial class CityTraffic
         {
             // He comes and goes where nobody sees him do it.
             bool stays = node.Officer != null && Vector2.Distance(viewer, node.Middle) < Unseen && node.Officer.Since > 0;
+            if (node.Officer != null) node.Officer.Guest = Guest(node);
             node.Step(Tick, stays ? node.Officer!.OnDuty : duty);
         }
         Afoot();
@@ -150,6 +151,23 @@ internal sealed partial class CityTraffic
         if (_tick % 12 == 0) Populate();
     }
 
+    // The player's car on its way to a junction, as the policeman there sees it.
+    private (Way, float, float)? Guest(Crossroad node)
+    {
+        foreach (var p in Passers)
+        {
+            if (p.Kind != PasserKind.Car || Vector2.DistanceSquared(p.Box.Middle, node.Middle) > 60 * 60) continue;
+            foreach (var way in node.In)
+            {
+                var (s, left) = way.Local(p.Box.Middle);
+                float line = way.End - s - p.Box.Long;
+                if (line is > -1 and < 40 && Vector2.Dot(p.Box.Along, way.Along) > .75f && left < way.Half && left > (way.Back == null ? -way.Half : -.5f))
+                    return (way, line, Math.Max(0, Vector2.Dot(p.Going, way.Along)));
+            }
+        }
+        return null;
+    }
+
     // Those who cross and the animals. Drivers see them as they see everybody else on the road.
     private void Afoot()
     {
@@ -167,7 +185,7 @@ internal sealed partial class CityTraffic
             bool near = Vector2.DistanceSquared(a.At, Viewer) < 130 * 130;
             if (near) a.Step(this, Tick);
             else if (_tick % 6 == 0) a.Step(this, Tick * 6);
-            Passers.Add(new(a.Cow ? PasserKind.Cow : PasserKind.Dog, a.Box, a.Heading * a.Speed));
+            Passers.Add(new(a.Cow ? PasserKind.Cow : PasserKind.Dog, a.Box, a.Heading * a.Speed, a.Gait != Gait.Walk));
         }
     }
 
@@ -204,6 +222,8 @@ internal sealed partial class CityTraffic
         if (v.Request == null || v.Request.Turn != turn || MathF.Abs(v.Request.In - at) > .1f || v.Other)
         {
             var swings = turn.Fit(m, at);
+            // From here it would cut the corner over the pavement. Then it takes another street.
+            if (swings[0].Cost > .6f && Divert(v, at)) return Cause.Turn;
             v.Variant = v.Other ? v.Variant + 1 : 0;
             v.Other = false;
             var (to, radius, _) = swings[v.Variant % swings.Length];
@@ -211,30 +231,37 @@ internal sealed partial class CityTraffic
             v.Request = new Pass(node.Sweep(m, v.Way, at, track, turn.To, to)) { Holder = v, Turn = turn, Track = track, In = at, Out = to };
         }
         var pass = v.Request;
-        // The policeman's palm. A left turn slips past it when the road is clear.
-        v.Held = node.Officer is { } officer && !officer.Lets(turn) && !turn.Left;
+        // The policeman decides. A left turn slips by when the road is clear and his palm is not up to it.
+        v.Held = node.Officer is { } officer && !officer.Lets(turn);
         v.Requested = Clock;
         v.Holder = null;
         if (v.Held)
         {
+            // He looks whether they could go before he calls them.
+            var stop = Blocked(node, pass, v);
+            v.Able = line < 4 && stop == Cause.None && !node.Taken(pass, v, out _);
+            v.Full = stop == Cause.Exit;
+            v.Holder = null;
             node.Asking.Add(v);
             return Cause.Officer;
         }
-        // No room to come out there, or somebody's bumper in the way: next time, try beside it.
-        v.Other = true;
-        if (!Room(node, pass, v, out v.Holder)) return Cause.Exit;
-        if (InTheWay(node, pass, v, out v.Holder)) return Cause.Zones;
-        foreach (var passer in Passers)
-        {
-            if (Vector2.Distance(passer.Box.Middle, node.Middle) > node.Floor.Side * Floor.Cell / 2 + 6) continue;
-            for (float t = 0; t < 1.7f; t += .4f)
-                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, passer.Going == default ? .1f : .3f)) return Cause.Passer;
-        }
-        v.Other = false;
+        if (Blocked(node, pass, v) is not Cause.None and var cause) return cause;
         var way = v.Way;
         v.Claim = m.Rank switch { Rank.Bicycle => .1f, Rank.Bike => .9f, Rank.Car => 1.3f, Rank.Van => 1.9f, _ => 2.8f }
             + (way.Use == RoadUse.Main && !turn.Right && !turn.Left ? 1.4f : 0) + (turn.Right ? -.4f : turn.Left ? .3f : 0)
             + v.Waited * (.25f + .35f * v.Driver.Nerve) + .5f * v.Driver.Nerve - Math.Max(0, line) / Math.Max(2, v.Speed) * .5f;
+        // Slipping by to the left without a wave, it keeps out of the way of those who have one, or get one next.
+        if (node.Officer is { OnDuty: true } police && !police.Waved.Contains(way))
+        {
+            v.Claim = Math.Min(v.Claim, .1f);
+            foreach (var other in node.Asking)
+                if (other.Way != way && other.Held && police.Favours(other.Way) && other.Request is { } theirs && theirs.Zones.Meets(pass.Zones))
+                {
+                    v.Holder = other;
+                    node.Asking.Add(v);
+                    return Cause.Turn;
+                }
+        }
         node.Asking.Add(v);
         if (node.Taken(pass, v, out v.Holder)) return Cause.Zones;
         // A look round first: somebody else may have come up at the same moment.
@@ -243,9 +270,11 @@ internal sealed partial class CityTraffic
             v.Looked = way;
             return Cause.Turn;
         }
-        // Whoever has the better claim to the same squares goes first: the bigger, the bolder, the one who has waited longer.
+        // Whoever has the better claim to the same squares goes first: the bigger, the bolder, the one who has waited
+        // longer. In one street that is whoever comes first, but nobody is passed for minutes.
         foreach (var other in node.Asking)
-            if (other != v && !other.Held && other.Request is { } theirs && Clock - other.Requested < .8f && other.Claim > v.Claim && other.Way != way && theirs.Zones.Meets(pass.Zones))
+            if (other != v && !other.Held && other.Request is { } theirs && Clock - other.Requested < .8f
+                && (other.Way == way ? other.Waited > Math.Max(40, v.Waited + 20) : other.Claim > v.Claim) && theirs.Zones.Meets(pass.Zones))
             {
                 v.Holder = other;
                 return Cause.Turn;
@@ -256,6 +285,22 @@ internal sealed partial class CityTraffic
         v.Pass = pass;
         v.Request = null;
         node.Passes.Add(pass);
+        return Cause.None;
+    }
+
+    // No room to come out there, or somebody's bumper in the way: next time, try beside it.
+    private Cause Blocked(Crossroad node, Pass pass, Vehicle v)
+    {
+        v.Other = true;
+        if (!Room(node, pass, v, out v.Holder)) return Cause.Exit;
+        if (InTheWay(node, pass, v, out v.Holder)) return Cause.Zones;
+        foreach (var passer in Passers)
+        {
+            if (Vector2.Distance(passer.Box.Middle, node.Middle) > node.Floor.Side * Floor.Cell / 2 + 6) continue;
+            for (float t = 0; t < 1.7f; t += .4f)
+                if (node.Floor.Under(pass.Zones, passer.Box with { Middle = passer.Box.Middle + passer.Going * t }, passer.Going == default ? .1f : .3f)) return Cause.Passer;
+        }
+        v.Other = false;
         return Cause.None;
     }
 
@@ -313,8 +358,10 @@ internal sealed partial class CityTraffic
 
     private Way Somewhere(Machine m)
     {
-        if (m.Service && _hubs.Length > 0 && _chance.NextSingle() < .75f) return _hubs[_chance.Next(_hubs.Length)];
-        float Weight(Way w) => !Map.Allowed(w, m) || m.Service && w.Stops.Count == 0 ? 0 : (w.End - w.Start) * w.Pull * (w.Use == RoadUse.Main ? 1.5f : 1);
+        // Never where it couldn't get out again.
+        var round = Map.Round(m);
+        if (m.Service && _hubs.Length > 0 && _chance.NextSingle() < .75f && _hubs[_chance.Next(_hubs.Length)] is var hub && round.Contains(hub)) return hub;
+        float Weight(Way w) => !round.Contains(w) || m.Service && w.Stops.Count == 0 ? 0 : (w.End - w.Start) * w.Pull * (w.Use == RoadUse.Main ? 1.5f : 1);
         float at = _chance.NextSingle() * _places.Sum(Weight);
         foreach (var way in _places)
             if ((at -= Weight(way)) < 0) return way;
@@ -417,7 +464,7 @@ internal sealed partial class CityTraffic
             float left = way.File(v.Machine, v.Driver.Side);
             if (!Hidden(way.At(s, left)) || Crowd(way) > .4f) continue;
             v.Put(way, s, left, 0);
-            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || !Errand(v))
+            if (way.Riders.Exists(o => MathF.Abs(o.S - s) < 11 + o.Machine.Length && !o.Crossing) || way.Fixtures.Exists(f => s > f.From - 12 && s < f.To + 14) || Strays.Exists(a => Vector2.DistanceSquared(a.At, v.Front) < 100) || Met(v) || !Errand(v))
             {
                 v.Active = false;
                 continue;
@@ -430,6 +477,10 @@ internal sealed partial class CityTraffic
         }
         return false;
     }
+
+    // Whether somebody comes the other way over the middle there.
+    private bool Met(Vehicle v) => v.Way.Back is { } back
+        && back.Riders.Exists(o => !o.Crossing && Math.Min(o.Left, o.Line) - o.Machine.Half < .3f && MathF.Abs(back.Length - o.S - v.S) < 34 + o.Machine.Length);
 
     private float _quiet;
     /// <summary>A horn sounds only near the player, one at a time, less by night and never beside the stupa.</summary>

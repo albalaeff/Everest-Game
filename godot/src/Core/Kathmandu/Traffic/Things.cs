@@ -10,7 +10,7 @@ internal sealed record Fixture(string Kind, float From, float To, float Right, f
 internal enum PasserKind { Person, Dog, Cow, Player, Car, Door }
 
 /// <summary>Somebody on the road who is not part of the traffic, as a driver sees them.</summary>
-internal readonly record struct Passer(PasserKind Kind, Footprint Box, Vector2 Going);
+internal readonly record struct Passer(PasserKind Kind, Footprint Box, Vector2 Going, bool Rests = false);
 
 /// <summary>Why a horn sounds.</summary>
 internal enum HornReason { Passing, Bend, Warning, Impatience, Presence }

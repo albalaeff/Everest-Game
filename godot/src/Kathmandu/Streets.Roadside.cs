@@ -40,8 +40,8 @@ internal static partial class Streets
                     : chance.Next(10) switch { 0 or 1 or 2 => "Kite", 3 or 4 => "Crest", 5 => "Volt", 6 or 7 => "Rank", _ => "Ridge" };
                 var (length, width) = kind switch { "Works" => (8.4f, 2.5f), "Cart" => (3.3f, 1.15f), _ => (Machine.Of(kind).Length, Machine.Of(kind).Width) };
                 float left = way.Half - (kind == "Cart" ? .12f : kind == "Works" ? 0 : .2f);
-                // Buses pull in at their stops, and doors and side streets are left free.
-                if (way.Stops.All(at => s > at + 9 || s + length < at - 22))
+                // Buses pull in at their stops and swing out again, and doors and side streets are left free.
+                if (way.Stops.All(at => s > at + 12.5f || s + length < at - 22))
                 {
                     var thing = new Fixture(kind, s, s + length, left - width, left);
                     way.Block(thing);

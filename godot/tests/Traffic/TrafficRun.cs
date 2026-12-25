@@ -48,6 +48,8 @@ public abstract class TrafficRun
         var slowest = new float[City.Vehicles.Count];
         var turn = new Turn?[City.Vehicles.Count];
         var touching = new HashSet<(int, int)>();
+        // When each street was last open.
+        var shut = new Dictionary<Way, float>();
         for (int t = 0; t < ticks; t++)
         {
             Day.Advance(CityTraffic.Tick);
@@ -67,8 +69,13 @@ public abstract class TrafficRun
                 if (active && v.Active)
                 {
                     if (Vector2.Distance(front, v.Front) > Math.Max(speed, v.Speed) * CityTraffic.Tick * 1.35f + .02f) Fault("jumps", who);
-                    if (pass == null && v.Pass is { } got && v.Way.To.Officer is { OnDuty: true } o && !got.Turn.Left && !o.Lets(got.Turn)) Fault("against the police", who);
-                    if (!crossing && v.Crossing) Entered++;
+                    if (pass == null && v.Pass is { } got && v.Way.To.Officer is { OnDuty: true } o && !o.Lets(got.Turn)) Fault("against the police", who);
+                    if (!crossing && v.Crossing)
+                    {
+                        Entered++;
+                        if (pass?.Turn is { } way && v.Way.To.Officer is { OnDuty: true, Since: > 4 } him && (him.Palm(way.From)
+                            || !way.Left && !him.Waved.Contains(way.From) && t / 60f - shut.GetValueOrDefault(way.From) > 2.4f)) Fault("past his palm", who);
+                    }
                     if (v.Pass is { } mine && mine != pass) (turn[v.Index], slowest[v.Index]) = (mine.Turn, 99);
                     if (v.Pass != null) slowest[v.Index] = Math.Min(slowest[v.Index], v.Speed);
                     if (crossing && !v.Crossing && turn[v.Index] is { Left: true })
@@ -78,6 +85,13 @@ public abstract class TrafficRun
                     }
                 }
                 was[v.Index] = (v.Active, v.Front, v.Pass, v.Crossing, v.Speed);
+            }
+            foreach (var node in map.Crossroads)
+            {
+                if (node.Officer is not { OnDuty: true } him) continue;
+                foreach (var way in node.In) if (him.Waved.Contains(way)) shut[way] = t / 60f;
+                foreach (var arm in new[] { him.Left, him.Right })
+                    if (arm.Plain && arm.Side * him.Off(arm.To!, him.Heading) is not (> -.75f and < 2.35f)) Fault("an arm out of joint", $"junction {node.Index}, {t / 60f:F1} s, {arm.Side * him.Off(arm.To!, him.Heading):F2}");
             }
             Near += City.Vehicles.Count(v => v.Active && Vector2.Distance(v.Front, Viewer) < 70) / (float)ticks;
             if (t % 20 == 0) Look(map, things, touching, Fault, t / 60f);
@@ -112,6 +126,8 @@ public abstract class TrafficRun
             var box = way.Box(thing);
             foreach (var v in City.Near(box.Middle, 8))
                 if (v.Box.Into(box) > .03f) fault("into something", $"{v.Machine.Name}{v.Index} into the {thing.Kind} at {box.Middle.X:F0} {box.Middle.Y:F0}, {time:F1} s");
+            foreach (var a in City.Strays)
+                if (a.Box.Into(box) > .05f) fault("an animal in something", $"{(a.Cow ? "a cow" : "a dog")} in the {thing.Kind} at {box.Middle.X:F0} {box.Middle.Y:F0}, {time:F1} s");
         }
         foreach (var node in map.Crossroads)
         {

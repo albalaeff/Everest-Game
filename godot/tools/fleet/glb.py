@@ -14,6 +14,7 @@ import numpy as np
 class Glb:
     def __init__(self):
         self.blob, self.views, self.access, self.meshes, self.nodes = bytearray(), [], [], [], []
+        self.extra = {}
 
     def _put(self, data, kind, comp, target, norm=False, bounds=False):
         while len(self.blob) % 4:
@@ -66,6 +67,7 @@ class Glb:
             bufferViews=self.views,
             buffers=[dict(byteLength=len(self.blob) + -len(self.blob) % 4)],
         )
+        doc.update(self.extra)
         head = json.dumps(doc, separators=(",", ":")).encode()
         head += b" " * (-len(head) % 4)
         blob = self.blob + b"\0" * (-len(self.blob) % 4)
