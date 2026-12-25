@@ -122,8 +122,6 @@ internal sealed class TrafficWatch(StreetLife life, PhysicsDirectSpaceState3D sp
                 var other = hit["collider"].As<CollisionObject3D>();
                 string node = other.Name;
                 if (node.Contains("Ground")) continue;
-                // Somebody who turned up where it already stood: the check jumps from place to place, a player doesn't.
-                if (other is CharacterBody3D && v.Waited > (_ticks - _moved) / 60f) continue;
                 var met = life.Rolling.FirstOrDefault(r => r.Body == other).Self;
                 // The other's bike leans as well: with a hand's breadth between their wheels they haven't touched.
                 if (met is { Machine.Bike: true } && v.Box.Into(met.Box) < -.04f) continue;

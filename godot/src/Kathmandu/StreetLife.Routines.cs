@@ -4,6 +4,7 @@ using System.Linq;
 using Everest.Core.Kathmandu;
 using Godot;
 using static Everest.Kathmandu.Streets;
+using Flat = System.Numerics.Vector2;
 
 namespace Everest.Kathmandu;
 
@@ -121,6 +122,8 @@ internal sealed partial class StreetLife
             {
                 active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < 600;
             }
+            // Nobody turns up where a vehicle is just now.
+            if (active && !p.Body.Visible && Taken(Streets.Plan(p.Body.Position))) active = false;
             if (p == _courier) active = Courier(dt, viewer);
             if (active != p.Body.Visible) Show(p, active);
             if (active) _near.Add(p);
@@ -151,6 +154,13 @@ internal sealed partial class StreetLife
         loft.Standing.Clear();
         foreach (var p in _near)
             if (StupaPigeons.Near(p.Body.Position)) (p.Standing ? loft.Standing : loft.Walkers).Add(p.Body.Position);
+    }
+
+    private bool Taken(Flat at)
+    {
+        foreach (var v in _traffic.Near(at, 8))
+            if (v.Active && v.Box.Holds(at, .5f)) return true;
+        return false;
     }
 
     private void Think(Walker p, float dt)
