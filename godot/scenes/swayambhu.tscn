@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/Swayambhu/Temple.cs" id="1_temple"]
+
+[node name="Swayambhu" type="Node3D"]
+script = ExtResource("1_temple")

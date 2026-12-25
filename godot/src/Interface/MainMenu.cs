@@ -31,6 +31,8 @@ public sealed partial class MainMenu : Screen
         bool ru = Words.Language.Code == "ru";
         Item(lines, "kathmandu", ru ? "Катманду" : "Kathmandu",
             ru ? "Прибытие и снаряжение" : "Arrival and expedition supplies", Host.Kathmandu);
+        Item(lines, "swayambhu", ru ? "Сваямбху" : "Swayambhu",
+            ru ? "Храм обезьян над городом" : "The Monkey Temple above the city", Host.Swayambhu);
         var with = Words.Menu.Say("alone-with", ("name", Words.Sherpa.Say("name")));
         if (Started)
         {

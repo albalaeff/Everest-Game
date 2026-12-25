@@ -30,6 +30,8 @@ public sealed record Options
     public bool Benchmark { get; private init; }
     /// <summary>Open the city on the first visit to the location menu.</summary>
     public bool Kathmandu { get; private init; }
+    /// <summary>Straight to the Monkey Temple.</summary>
+    public bool Swayambhu { get; private init; }
     public double? Hour { get; private init; }
     public double? Along { get; private init; }
     /// <summary>The share of the window's size the 3D is drawn at (<see cref="Core.Graphics.Scale"/>).</summary>
@@ -83,6 +85,7 @@ public sealed record Options
             {
                 "benchmark" => options with { Benchmark = true },
                 "kathmandu" when value.Length == 0 => options with { Kathmandu = true },
+                "swayambhu" when value.Length == 0 => options with { Swayambhu = true },
                 "hour" => options with { Hour = StartHour(value) },
                 "along" => options with { Along = Number(value) },
                 "out" => options with { Out = value },

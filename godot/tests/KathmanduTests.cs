@@ -11,6 +11,8 @@ public class KathmanduTests
     {
         Assert.False(Everest.Core.Options.Parse([]).Kathmandu);
         Assert.True(Everest.Core.Options.Parse(["--kathmandu", "--quality=medium"]).Kathmandu);
+        Assert.False(Everest.Core.Options.Parse(["--kathmandu"]).Swayambhu);
+        Assert.True(Everest.Core.Options.Parse(["--swayambhu"]).Swayambhu);
         Assert.Throws<ArgumentException>(() => Everest.Core.Options.Parse(["--kathmandu=other"]));
     }
 

@@ -16,6 +16,9 @@ internal enum Clip
     // the deck and onto it, from its lower and its upper layer; one in both arms, standing, turning on the spot and
     // walking; down on the ground, on another, and on two; empties up off the ground; and a breath after it all.
     Pull, Halt, Park, TakeUp, Lift, LiftTop, Stow, StowTop, Bear, BearTurn, Carry, SetLow, SetMid, SetTop, PickUp, Brow,
+    // At Swayambhu: along the prayer wheels with the right hand on them, with a string of beads, and up and down the hill's
+    // stair, on its easy flights and on its steep ones. The city doesn't stage these.
+    WalkWheels, WalkBeads, Climb, ClimbSteep, Descend, DescendSteep,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,
@@ -35,7 +38,10 @@ internal sealed partial class Acting
     internal const int Halt = 8 * Rate;
 
     /// <summary>Clips that go with the ground covered, not with time.</summary>
-    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry;
+    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry or Clip.WalkWheels or Clip.WalkBeads;
+
+    /// <summary>Clips only the temple on the hill needs.</summary>
+    internal static bool OnTheHill(Clip clip) => clip is >= Clip.WalkWheels and <= Clip.DescendSteep;
 
     /// <summary>The cart men's gestures, which don't come round to where they began: a crate is in his arms after one of them.</summary>
     internal static bool Once(Clip clip) => clip is Clip.Park or Clip.TakeUp or Clip.Lift or Clip.LiftTop or Clip.Stow or Clip.StowTop
@@ -56,6 +62,7 @@ internal sealed partial class Acting
     internal Staged Stage(Clip clip)
     {
         if (Plan(clip) is { } script) return Play(script, Once(clip));
+        if (Flight(clip) is var (tread, rise)) return Steps(clip is Clip.Climb or Clip.ClimbSteep, tread, rise);
         bool gait = Gait(clip);
         float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, >= Clip.Drive => 8, _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
@@ -315,6 +322,16 @@ internal sealed partial class Acting
             case Clip.WalkLoad: // Bent under a doko, hands to the strap at the brow
                 Torso(.52f + .02f * Wave(t, 2), .05f * Wave(t, 1), 0, -.3f);
                 for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .19f : -.19f), 1.42f, .33f), V(s == 0 ? -.2f : .2f, .9f, -.3f), In(s), .8f);
+                break;
+            case Clip.WalkWheels: // Close along the wall, the right palm passing from wheel to wheel
+                Torso(.03f, -.16f, -.02f, .1f, -.34f);
+                Reach(1, V(-.47f, 1.13f + .012f * Wave(t, 4), .20f + .045f * Wave(t, 2)), Script.Grip(V(-.25f, .35f, 1), V(-1, .1f, .1f)), .16f, 1, .8f);
+                Stroll();
+                break;
+            case Clip.WalkBeads: // Beads told one by one before the heart
+                Torso(.05f, 0, 0, .16f);
+                Hand(1, V(-.10f, 1.12f, .27f + .004f * Wave(t, 2)), V(.55f, .55f, .5f), V(.5f, .3f, -.8f), .8f, 1, .9f);
+                Stroll();
                 break;
             case Clip.Pull: // The weight of the load hangs back from both arms, and the whole body leans away from it
                 {

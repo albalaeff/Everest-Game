@@ -117,6 +117,30 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_SEAMS=5 timeout 220s godot --headless --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/seams.log" | tail -n 40
           grep -Eq '^KTM SEAMS COMPLETE .* failures=0$' "$RUNNER_TEMP/seams.log"
 
+      # All 365 steps, the troop, a gift, a thrown one, a clap, and the pilgrims at three hours (docs/swayambhu.md).
+      - name: Climb to the Monkey Temple and live with its monkeys
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          EVEREST_TEMPLE_DO: at:285,-61.9,47,90 hour:7.4 troop:44 crowd:240 climb:260,1.4,1 wait:60 at:20,0,2,60 offer:20 throw:3 clap:5 tell hour:12 crowd:120 hour:21 crowd:120 wait:20
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_TEMPLE="$(mktemp -d)" timeout 280s godot --headless --path . res://scenes/swayambhu.tscn 2>&1 | tee "$RUNNER_TEMP/temple.log"
+          grep -Fxq 'TEMPLE PASS' "$RUNNER_TEMP/temple.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/temple.log"; then exit 1; fi
+
+      # From the street to the temple and back by its gate.
+      - name: Walk from the city to the Monkey Temple and back
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        env:
+          EVEREST_TEMPLE_DO: at:290,-61.9,50,-90 tell use
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HILL="$(mktemp -d)" EVEREST_TEMPLE="$(mktemp -d)" timeout 220s godot --headless --path . res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/hill.log"
+          grep -Fxq 'KTM HILL COMPLETE' "$RUNNER_TEMP/hill.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/hill.log"; then exit 1; fi
+
       # Every vehicle against every other, the houses, people and animals (docs/kathmandu-traffic.md).
       - name: Watch Kathmandu's traffic through the morning rush
         if: github.event_name == 'pull_request'

@@ -2,7 +2,7 @@
 
 Everest is a Windows desktop simulator-trainer for climbing Everest by the South route, made with Godot 4.8 .NET. It teaches the decisions that save lives in real mountains: turnaround time, altitude illness, oxygen arithmetic and staying clipped in. The game replaces no course, instructor or doctor.
 
-Download [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), extract it and run `Everest.exe`. Choose **Kathmandu** for the airport arrivals preview or **Everest** for the climb. The [Kathmandu preview guide](godot/KATHMANDU.md) walks you through your first visit. See [godot/README.md](godot/README.md) for running, building and testing it. The standalone 2D and three.js browser clients, including mobile play and Pages publishing, are retired (#402, #337).
+Download [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), extract it and run `Everest.exe`. Choose **Kathmandu** for the airport arrivals preview, **Swayambhu** for [the Monkey Temple](docs/swayambhu.md) or **Everest** for the climb. The [Kathmandu preview guide](godot/KATHMANDU.md) walks you through your first visit. See [godot/README.md](godot/README.md) for running, building and testing it. The standalone 2D and three.js browser clients, including mobile play and Pages publishing, are retired (#402, #337).
 
 **[Copyright and permissions](LICENSE.md)** · © 2026 Aleksandr Balaev and other Everest contributors. All rights reserved. Please share the official release link. Reposting, selling or rebranding the game requires permission unless otherwise allowed by law or a separate license. Third-party licenses still apply.
 

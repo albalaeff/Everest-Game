@@ -55,6 +55,7 @@ public partial class City : Node3D
 
     public override void _Ready()
     {
+        Screens.Sweep();
         _checking = OS.IsDebugBuild() && !string.IsNullOrEmpty(_probe);
         if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
         var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
@@ -72,6 +73,7 @@ public partial class City : Node3D
         AddChild(_feet);
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
         ReturnToArrivals();
+        if (AtTemple) FromTemple();
         var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);
         Vehicle = new ExpeditionCar { Name = "Expedition4x4" };
         AddChild(Vehicle);
@@ -100,6 +102,7 @@ public partial class City : Node3D
         if (_checking) CallDeferred(nameof(CheckCity));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HILL") != "") CallDeferred(nameof(CheckHill));
     }
 
     private void ReturnToArrivals()
@@ -273,6 +276,7 @@ public partial class City : Node3D
         else if (Shop != null) Open(Page.Checkout);
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
+        else if (HillAction(false) != "") HillAction(true);
         else if (OldTownAction(true) != "" || TouchWheels()) return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
@@ -378,7 +382,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && AtTrunk) Prompt = "E   Open trunk";
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
-        if (!Driving && !AtDoor && Prompt == "") Prompt = OldTownAction(false);
+        if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
         if (Prompt == "") Prompt = WheelPrompt;
         if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;

@@ -9,6 +9,7 @@ uniform vec3 sun_light;
 uniform vec3 sky_light;
 uniform vec3 haze;
 uniform float cloud;
+uniform float steepness = 1.0; // the peaks' own height over distance, times this, is the city's
 varying vec3 world;
 
 void vertex() {
@@ -29,7 +30,7 @@ void fragment() {
     vec4 patch = texture(ridges, uv * vec2(.00033, .00048));
     vec4 groove = texture(ridges, uv * vec2(.0018, .00031) + patch.aa * .14);
     vec4 band = texture(ridges, uv * vec2(.00028, .0014) + patch.rg * .055);
-    float altitude = world.y / reach;
+    float altitude = world.y / reach * steepness;
     float frost = smoothstep(.16, .245, altitude + (patch.g - .5) * .047);
     float shelf = n.y + .22 * (groove.r - .5) + .21 * (band.g - .5);
     float holds = mix(.76, .37, smoothstep(.16, .35, altitude));

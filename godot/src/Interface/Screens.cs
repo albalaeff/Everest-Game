@@ -193,9 +193,38 @@ public sealed partial class Screens : CanvasLayer
 
     internal static bool FromCity { get; set; }
 
+    /// <summary>The menu's line to stand on when coming back from the city or from the temple.</summary>
+    internal static string BackTo { get; set; } = "climb";
+
+    /// <summary>First thing in a new place: lets go of the last one for good. Otherwise its pictures and figures are still
+    /// being let go on another thread while this place asks for the same ones, and the engine loses count of who holds them.</summary>
+    internal static void Sweep()
+    {
+        // What a thing held can itself only go once the thing is gone.
+        for (int i = 0; i < 4; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
+    /// <summary>Ends the game with everything put away first: the place goes, then what it held. When the engine ends while
+    /// another thread is still letting things go, it reports them as lost, and now and then falls over.</summary>
+    internal static void Leave(SceneTree tree, int code = 0) => Callable.From(() =>
+    {
+        tree.UnloadCurrentScene();
+        Sweep();
+        tree.Quit(code);
+    }).CallDeferred();
+
     private static bool _openedCity;
 
-    public async void Kathmandu()
+    public void Kathmandu() => Visit("res://scenes/kathmandu.tscn", "KATHMANDU    /    NEPAL");
+
+    /// <summary>To the Monkey Temple (#701).</summary>
+    public void Swayambhu() => Visit("res://scenes/swayambhu.tscn", "SWAYAMBHU    /    KATHMANDU VALLEY");
+
+    private async void Visit(string scene, string name)
     {
         if (_busy) return;
         _busy = true;
@@ -203,7 +232,7 @@ public sealed partial class Screens : CanvasLayer
         await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
         var loading = new Label
         {
-            Text = "KATHMANDU    /    NEPAL",
+            Text = name,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -213,7 +242,7 @@ public sealed partial class Screens : CanvasLayer
         Callable.From(() =>
         {
             var tree = GetTree();
-            if (tree.ChangeSceneToFile("res://scenes/kathmandu.tscn") == Error.Ok)
+            if (tree.ChangeSceneToFile(scene) == Error.Ok)
                 tree.Paused = false;
             else
             {
@@ -341,7 +370,7 @@ public sealed partial class Screens : CanvasLayer
         }
         _busy = true;
         await ToSignal(_curtain.Close(0.35), Tween.SignalName.Finished);
-        GetTree().Quit();
+        Leave(GetTree());
     }
 
     /// <summary>Speaks <paramref name="language"/> from now on, and in the games to come.</summary>
@@ -445,14 +474,15 @@ public sealed partial class Screens : CanvasLayer
         bool returned = FromCity;
         if (FromCity)
         {
-            _stack[^1].Choose("climb");
-            FromCity = false;
+            _stack[^1].Choose(BackTo);
+            (FromCity, BackTo) = (false, "climb");
         }
         await ToSignal(_curtain.Open(seconds), Tween.SignalName.Finished);
         _busy = false;
-        if (!_openedCity && !returned && Options.Parse(OS.GetCmdlineUserArgs()).Kathmandu)
+        if (!_openedCity && !returned && Options.Parse(OS.GetCmdlineUserArgs()) is var asked && (asked.Kathmandu || asked.Swayambhu))
         {
-            Kathmandu();
+            if (asked.Swayambhu) Swayambhu();
+            else Kathmandu();
             return;
         }
         if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_MENU") == "1"
