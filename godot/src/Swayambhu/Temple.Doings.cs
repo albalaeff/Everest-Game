@@ -142,8 +142,8 @@ public partial class Temple
         }
         Wheels(wish, dt);
         Prompt = _aiming > .3f ? "" : Offer(false);
-        // Food is taken in hand with the first step towards giving it.
-        if (wish.Offer && Hand is null && _fling >= 1 && _aiming == 0) TakeFood();
+        // Food is taken in hand with the first step towards giving it. An empty hand goes back to the bag for the next piece.
+        if (wish.Offer && Hand is null && _fling >= 1 && _aiming == 0 && _out <= 0 && _held <= 0) TakeFood();
     }
 
     private void TakeFood()
