@@ -7,6 +7,9 @@ render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap, specular_d
 uniform sampler2D print : filter_linear_mipmap, repeat_disable;
 uniform float seconds = 0.0;
 uniform float rain = 0.0;
+// Whoever hangs from a line by the hands: where, and how far the flags have slid apart there (0 to 1); half its width.
+uniform vec4 guests[4];
+uniform float girths[4];
 varying vec4 dye;
 varying float cell;
 varying float cloth;
@@ -14,6 +17,31 @@ varying float cloth;
 float gust(vec3 p) {
     float t = seconds * .9 - dot(p.xz, vec2(.082, .038));
     return .5 + .28 * sin(t) + .16 * sin(t * 2.7 + 1.1) + .10 * sin(t * .31);
+}
+
+// The line lies still in the hands that hold it.
+float held(vec3 p) {
+    float still = 0.;
+    for (int i = 0; i < 4; i++) {
+        vec3 d = p - guests[i].xyz;
+        still = max(still, smoothstep(0., 1., guests[i].w) * exp(-dot(d, d) * .2));
+    }
+    return 1. - still;
+}
+
+// A flag beside such a guest gathers in folds along the line, away from the body: how far along it this point goes, and how deep its fold is.
+vec2 gathered(vec3 middle, vec3 x, float u) {
+    for (int i = 0; i < 4; i++) {
+        float open = smoothstep(0., 1., guests[i].w), gap = girths[i];
+        vec3 d = middle - guests[i].xyz;
+        float c = dot(d, x);
+        if (open <= 0. || abs(c) > gap + .18 || length(d - x * c) > .3) continue;
+        float way = c < 0. ? -1. : 1., near = max(abs(c) - .18, gap), far = max(abs(c) + .18, near + .05);
+        float to = way * mix(near, far, .5 + way * (u - .5)) - c, from = (u - .5) * .36;
+        float part = mix(.36, far - near, open) * .25;
+        return vec2((to - from) * open, .5 * sqrt(max(.0081 - part * part, 0.)) * cos(u * 12.5664));
+    }
+    return vec2(0.);
 }
 
 void vertex() {
@@ -28,7 +56,14 @@ void vertex() {
     float blow = gust(VERTEX) * (1. - .45 * rain);
     // The line itself sways as a whole; its ends are tied.
     if (!pole) {
-        float sway = 4. * place * (1. - place) * (.16 * sin(seconds * .83 + phase) + .22 * (blow - .5));
+        vec3 on = VERTEX;
+        if (!rope) {
+            vec3 x = normalize(MODEL_MATRIX[0].xyz);
+            vec2 aside = gathered(MODEL_MATRIX[3].xyz, x, UV.x);
+            VERTEX += x * aside.x + normalize(MODEL_MATRIX[2].xyz) * aside.y * smoothstep(0., .15, UV.y);
+            on = VERTEX + MODEL_MATRIX[1].xyz * UV.y * .44;
+        }
+        float sway = held(on) * 4. * place * (1. - place) * (.16 * sin(seconds * .83 + phase) + .22 * (blow - .5));
         VERTEX += wind * sway + vec3(0., .06 * abs(sway), 0.);
     }
     if (!rope) {

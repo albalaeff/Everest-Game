@@ -39,6 +39,8 @@ internal sealed class Kit
 
         var scene = GD.Load<PackedScene>(Folder + "Stupa.glb").Instantiate();
         var finish = new Dictionary<string, Material> { ["lime"] = Lime, ["gilt"] = Gilt, ["gilt_open"] = Openwork, ["face"] = Face, ["cloth"] = Cloth };
+        // The parts stay in memory while a place that uses them is shown: whoever comes next, from the city to the temple, finds these finishes on them.
+        foreach (var (key, material) in finish) material.ResourceName = key;
         foreach (var child in scene.GetChildren())
         {
             if (child is not MeshInstance3D { Mesh: { } mesh }) continue;

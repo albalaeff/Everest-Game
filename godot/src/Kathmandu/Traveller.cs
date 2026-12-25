@@ -23,6 +23,8 @@ internal sealed partial class Traveller
     private bool _walking;
 
     internal bool Visible => _root.Visible;
+    /// <summary>Out of the picture. Seen from anywhere but its own eyes it has no head.</summary>
+    internal bool Away { get; set { field = value; if (_walking) _root.Visible = !value; } }
     internal float GripError { get; private set; }
 
     private sealed class Limb(Skeleton3D rig, string prefix, int side)
@@ -36,7 +38,12 @@ internal sealed partial class Traveller
         {
             rig.FindBone(prefix + "Finger" + i), rig.FindBone(prefix + "Finger" + i + "1")
         }).ToArray();
+        /// <summary>How much higher than the walker's own floor the stair is under this foot.</summary>
+        internal float Step;
     }
+
+    /// <summary>How high the ground is at a place, where it goes in steps: then each foot stands on its own one.</summary>
+    internal Func<Vector3, float>? Underfoot;
 
     internal Traveller(Node3D city)
     {
@@ -118,7 +125,7 @@ internal sealed partial class Traveller
             _direction = _blend < .15f ? stride : _direction.Lerp(stride, 1 - Mathf.Exp(-24 * dt));
             // The toe and swinging hand reach beyond the capsule. Shorten the
             // stride before the player stops against a wall or a counter.
-            if (_blend > 0) _blend = Mathf.Min(_blend, Clearance(feet, travel.Normalized()));
+            if (_blend > 0 && Underfoot is null) _blend = Mathf.Min(_blend, Clearance(feet, travel.Normalized()));
         }
         return advance;
     }
@@ -144,7 +151,7 @@ internal sealed partial class Traveller
     {
         if (!_walking)
         {
-            _walking = _root.Visible = true;
+            (_walking, _root.Visible) = (true, !Away);
             _model.Basis = new Basis(Vector3.Up, Mathf.Pi);
             _model.Position = Vector3.Zero;
             _space = _bind;
@@ -213,7 +220,16 @@ internal sealed partial class Traveller
                 if (_swingSide == limb.Side)
                     pivotLift = _pivotBlend * .046f * Mathf.Pow(Mathf.Sin(Mathf.Pi * _pivotTime), 2);
             }
-            if (feet.IsOnFloor())
+            if (Underfoot is not null)
+            {
+                float sole = Sole(foot.Basis), high = Mathf.Max(0, target.Y - sole - .008f), air = Mathf.SmoothStep(.01f, .07f, Mathf.Max(high, .115f * swing * _run * weight));
+                var spot = _root.Transform * target;
+                // A foot in the air is already over the next step.
+                float under = Mathf.Max(Underfoot(spot), air > .3f ? Underfoot(spot + _direction * .14f) : float.MinValue) - feet.Position.Y;
+                limb.Step = Mathf.Lerp(limb.Step, Mathf.Clamp(under, -.42f, .42f), 1 - Mathf.Exp(-dt * Mathf.Lerp(16, 26, air)));
+                target.Y = sole + pivotLift + limb.Step + Mathf.Lerp(high, .115f * swing, _run * weight);
+            }
+            else if (feet.IsOnFloor())
             {
                 var up = _root.Basis.Transposed() * feet.GetFloorNormal();
                 // Support the lowest of the heel, ball and toe of this shoe.
