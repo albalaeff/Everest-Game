@@ -65,6 +65,8 @@ public partial class City
             }
             if (OS.GetEnvironment("EVEREST_KTM_DOOR") != "")
             {
+                // In the same run, since the city is up: what flies over it.
+                CheckBirds();
                 await CheckDoor(Frames, Stand, Verify);
                 GetTree().Quit();
                 return;
@@ -344,7 +346,7 @@ public partial class City
             _hud.Visible = true;
             // Exercise the same articulated birds at their normal simulation rate.
             // A minute and a half covers all three feeding approaches and kite turns.
-            CheckRiverLife();
+            CheckBirds();
             GD.Print("KTM CHECK COMPLETE");
             if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
             {
@@ -360,34 +362,6 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
-    }
-
-    private void CheckRiverLife()
-    {
-        var anchor = Streets.P(477, 74);
-        var wildlife = GetNode<Node3D>("ValleyBirds");
-        var duck = wildlife.GetNode<Node3D>("Shelduck4");
-        var mate = wildlife.GetNode<Node3D>("Shelduck5");
-        var kite = wildlife.GetNode<MultiMeshInstance3D>("BlackKiteBody").Multimesh;
-        var pigeons = wildlife.GetNode<MultiMeshInstance3D>("RockPigeonWings").Multimesh;
-        var previous = Vector3.Zero;
-        float stroke = 0, minSeparation = 20;
-        for (int i = 0; i < 5400; i++)
-        {
-            _valley.Birds.Step(1f / 60, anchor, 0, 8);
-            var position = duck.Position;
-            minSeparation = Math.Min(minSeparation, position.DistanceTo(mate.Position));
-            if (!duck.Visible || !mate.Visible || _valley.Terrain.Sample(position.X, position.Z).Bank > -1 ||
-                Math.Abs(position.Y - ValleyTerrain.Waterline) > .001f || i > 0 && position.DistanceTo(previous) > .04f)
-                throw new InvalidOperationException($"Shelduck lost river contact at {i}");
-            if (kite.VisibleInstanceCount == 0 || pigeons.VisibleInstanceCount == 0 ||
-                !kite.GetInstanceTransform(0).IsFinite() || !pigeons.GetInstanceTransform(0).IsFinite())
-                throw new InvalidOperationException($"Invalid flight pose at {i}");
-            stroke = Math.Max(stroke, Math.Abs(pigeons.GetInstanceTransform(0).Basis.X.Y));
-            previous = position;
-        }
-        if (minSeparation < .6f || stroke < .1f) throw new InvalidOperationException("Wildlife movement");
-        GD.Print($"KTM PASS river wildlife 5400 samples, separation {minSeparation:F2}, wing stroke {stroke:F2}");
     }
 
     // Also called by the isolated real-time physics check.

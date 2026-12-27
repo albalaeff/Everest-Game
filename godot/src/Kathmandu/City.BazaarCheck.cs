@@ -91,6 +91,11 @@ public partial class City
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
                 continue;
             }
+            if (part[1][0] == '%')
+            {
+                await ShootBird(view, part, System.IO.Path.Combine(folder, part[0]));
+                continue;
+            }
             if (part[1] == "=Kora")
             {
                 await ShootKora(view, [.. part[2].Split(',').Select(Number)], Number(part[3]), part.Length > 4 ? Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 3, settle);

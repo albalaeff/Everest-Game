@@ -11,6 +11,10 @@ internal sealed partial class ValleyTerrain
     private readonly ShaderMaterial _water = new() { Shader = GD.Load<Shader>("res://shaders/valley_river.gdshader") };
 
     private float _lastCloud;
+
+    /// <summary>The river's surface, for the birds that ripple it.</summary>
+    internal ShaderMaterial Water => _water;
+
     internal void Weather(float cloud)
     {
         if (_lastCloud == cloud) return;

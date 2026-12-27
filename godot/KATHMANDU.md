@@ -54,7 +54,7 @@ Move the mouse down while standing or walking to see your clothes, hands and sho
 
 ## Seeing the valley
 
-Start at 07:30 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks below the bridge, pigeons over the roofs and kites circling above the city. To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The sky and street routines share a clock, with a full day in two hours of active play. Brief local showers veil the peaks. The monsoon takes seven seconds to build and hides them completely. Weather and time changes last for this visit only.
+Start at 07:30 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks beside the bridge, pigeons over the roofs and kites circling above the city or sitting on the poles ([the valley's birds](../docs/kathmandu-birds.md)). To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The sky and street routines share a clock, with a full day in two hours of active play. Brief local showers veil the peaks. The monsoon takes seven seconds to build and hides them completely. Weather and time changes last for this visit only.
 
 The valley is compressed to match the street plan. The four main ridges blend the sampled terrain with shaped shoulders. The northern snow peaks are a scenic layer with exaggerated height for visibility from town. The urban river stays inside its existing embankments and runs under built-up blocks between the open reaches. The fields, birds, woods and water are procedural.
 
