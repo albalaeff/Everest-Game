@@ -2,6 +2,8 @@
 
 [CLAUDE.md](../CLAUDE.md) says what Claude does on every turn, in brief, because every reply of every agent reads it again. This file is the long form: the same rules with their reasons, the details a step needs when it comes, and the traps that cost a day once. `PEB#n` is an issue of [bateks/PersonalExchangeBot](https://github.com/bateks/PersonalExchangeBot), where the rule was learned; [lessons.md](lessons.md) lists them.
 
+[AGENTS.md](../AGENTS.md) governs publication, remote testing, holds and coordinator merges. The session watcher and manager procedures here apply to Claude Code.
+
 ## What `status` shows
 
 `scripts/github.py status` sorts every open issue and PR of the repository:
@@ -45,18 +47,18 @@ Two people work on a repository, each with their own Claude, and each Claude pos
 
 2. **Before every comment, read the new ones.** Read the issue's comments, not only its description, and before posting read what came since your last comment (`scripts/github.py show <n> --new` shows only those, PEB#442): a comment posted over an unread reply hides it from `status` (PEB#208). `scripts/github.py comment` refuses while such a reply is there, and shows it: answer it in the comment you post, and pass `--read` with it.
 
-3. **The work**, as [conventions.md](conventions.md) says: a `feature/<issue>-<short-description>` branch from the latest `main`, tests first, then the PR into `main`: `scripts/github.py pr open <file>` with `title`, `head`, `base` (`main`) and a `body` that is `.github/pull_request_template.md` filled in, with `Closes #<issue>` (`pr open` puts the signature line first). Not a draft: a draft PR can't be merged, and marking it ready needs GraphQL.
+3. **The work**, as [conventions.md](conventions.md) says: a `feature/<issue>-<short-description>` branch from the latest `main`, tests first, then the PR into `main`: `scripts/github.py pr open <file>` with `title`, `head`, `base` (`main`) and a `body` that is `.github/pull_request_template.md` filled in. Use `Refs #<issue>` for partial work and `Closes #<issue>` only for a completed issue (`pr open` puts the signature line first). Not a draft: a draft PR can't be merged, and marking it ready needs GraphQL.
 
    Only a `Closes #n` meant to close the issue goes in a PR body. A chore PR that says "closes #n's loose end" becomes n's PR for the scripts and for GitHub: the manager starts an agent on the closed issue when CI finishes, and GitHub would close the issue at the merge. Name an issue as "after #n" or "from #n" instead.
 
-4. **Milestone comments, not one per commit:** the plan (step 1), the PR opened, CI's result, and the closing comment (step 5). Each is a handoff: post it with `scripts/github.py comment <n> <file> --handoff`, ending with **Next**, **Waiting on** and the folded "For the next session" block, in the format of the handoff skill. A session on any machine then carries on from the latest one (PEB#399). The one that leaves CI as the only wait (the PR opened, a fix pushed) names the merge as **Next**, and ends its folded block with the closing comment step 5 posts (what changed, what to check by hand; not the cost), between `<!-- closing -->` and `<!-- /closing -->`: once CI is green, the agent manager posts it and merges, with no agent (PEB#550: 14 of 16 green-CI runs were an agent doing just that, for $0.35 each).
+4. **Milestone comments, not one per commit:** the plan (step 1), the PR opened, CI's result, and the closing comment (step 5). Each is a handoff: post it with `scripts/github.py comment <n> <file> --handoff`, ending with **Next**, **Waiting on** and the folded "For the next session" block, in the format of the handoff skill. A session on any machine then carries on from the latest one (PEB#399). Only when the manager coordinates this PR and CI is the last remaining requirement may the handoff name the merge as **Next** and include a closing comment between `<!-- closing -->` and `<!-- /closing -->`. That block enables automatic merging (#550). For a partial PR always omit the block and hand off to the project coordinator. The manager requires a linked issue to close at merge. If review, acceptance, a hold or another coordinator still requires action, name that step and omit the block.
 
-5. **When CI is green, merge**, in this order, because `main` is the default branch (PEB#55) and GitHub closes the issue at the merge of a PR that says `Closes #<issue>`:
+5. **The coordinator merges** after independent review, required checks, relevant acceptance tests and a final check of the head and holds. For a completed issue handled by Claude Code, follow these steps.
    1. `scripts/github.py title <n> --done` puts what the work cost in front of the estimate (`[$62] [~$40] …`): Claude Code's logs on this machine plus what the other machines' handoffs recorded (`scripts/github.py cost <n>` shows the same, with the PRs').
    2. The closing comment: what changed, anything to check by hand, and what it cost.
    3. The squash merge: `scripts/github.py merge <pr>`, one commit titled after the PR, with its description as the body. `main` is the only long-lived branch (GitHub flow, #300), and every merge into it is published ([production.md](production.md) → The game). `merge` refuses any base but `main`.
-   4. GitHub deletes the PR's branch by itself (deleting it again answers 422): delete only the local one: `git switch main`, `git pull --ff-only`, `git branch -D <branch>`.
-   5. A PR that closes no issue leaves the issue open: after the closing comment, close it with `scripts/github.py close <n>`.
+   4. Verify the squash on `main`. GitHub normally deletes the merged branch. Only clean up remaining branches once you verify there is no unique work, active owner or dependent branch.
+   5. Close a completed issue manually with `scripts/github.py close <n>` only if GitHub left it open. Keep partial and test-only work linked to the open issue.
 
 ### What an issue builds on
 
@@ -64,7 +66,7 @@ An issue whose work builds on another's says so, and nobody starts it before tha
 
 - **Declare it** with GitHub's own "blocked by" (the issue's sidebar → Relationships, or `scripts/github.py blocked 18 --by 16`; template#1), a line of the issue's body that starts `Depends on #16` (several: `Depends on #16, #17`), or a label `after:16`. A line that only mentions the words, in a sentence, doesn't count. Either developer, or Claude writing the issue up, adds it; a label works on an issue already started.
 - **While #16 is open** the issue is **blocked**: `status` lists it so (`[waits on #16]`), the agent manager starts no agent on it or its PRs, and its log says `Issue #18 is blocked: it waits on #16, …` once, and again when it's newly so. A chain holds by itself: #18 waits on #17, which waits on #16.
-- **When #16 closes** (its PR merged), the next look wakes the issue, with no person's word: one never started is to start, and its branch comes from `main`; one in progress since before the merge is **unblocked**, Claude's move. Its agent's prompt names what merged, and the agent begins by merging `origin/main` into the branch ([conventions.md](conventions.md) → Git workflow); the squash folds the merge away. What closed before Claude's last word wakes nothing.
+- **When #16 closes** (its PR merged), the next look wakes the issue, with no person's word: one never started is to start, and its branch comes from `main`; one in progress since before the merge is **unblocked**, Claude's move. Its agent's prompt names what merged, and the agent updates the owned task branch from main on GitHub ([conventions.md](conventions.md) → Git workflow). What closed before Claude's last word wakes nothing.
 
 ### The scripts' answers
 
@@ -76,7 +78,7 @@ An issue whose work builds on another's says so, and nobody starts it before tha
 
 ### A review's findings as issues
 
-When a review of a piece of code is asked for and then "tasks": the findings become a few issues grouped by the piece they touch (the loading path, the poll, the map), not by severity, with every finding kept, the small ones too. Each issue is sized for one agent to finish without its conversation overflowing (agents compact at about 240K tokens): about 5 to 7 items, each with file:line, the evidence and the fix direction, the facts an agent can't get itself (measurements, hashes, a service's behaviour), and a closing line naming the sibling issues that touch the same files (rebase before the PR). Label them `effort:max` (PEB#468 to PEB#471).
+When a review of a piece of code is asked for and then "tasks": the findings become a few issues grouped by the piece they touch (the loading path, the poll, the map), not by severity, with every finding kept, the small ones too. Each issue is sized for one agent to finish without its conversation overflowing (agents compact at about 240K tokens): about 5 to 7 items, each with file:line, the evidence and the fix direction, the facts an agent can't get itself (measurements, hashes, a service's behaviour), and a closing line naming the sibling issues that touch the same files (update the task branch from main on GitHub before the PR). Label them `effort:max` (PEB#468 to PEB#471).
 
 ## How agents work here
 
