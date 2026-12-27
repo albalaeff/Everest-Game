@@ -68,6 +68,7 @@ void vertex() {
     float role = floor(UV2.x / 32.);
     kind = UV2.x - role * 32.;
     seed = INSTANCE_CUSTOM.g;
+    if (kind == 27.) uv = UV * size.xy * vec2(1.3, 1.); // Woven into the cloth, it goes in and out with the pleats.
     shell = vec3(0.);
     float painted = facade_range * (INSTANCE_CUSTOM.b < .95 ? .52 : 1.) - 72.;
     if (kind > 30.5) {
@@ -86,7 +87,6 @@ void vertex() {
     tint = role < .5 ? first : role < 1.5 ? other : pow(TABLE[int(role + .5) - 2], vec3(2.2));
     float s = INSTANCE_CUSTOM.b, t = clamp(VERTEX.y + .5, 0., 1.);
     shade = UV2.y * (s <= 1. ? s : s <= 2. ? mix(1., s - 1., t) : mix(s - 2., 1., t));
-    if (kind == 25.) uv = UV * size.xy * vec2(1.3, 1.); // Woven into the cloth, it goes in and out with the pleats.
     if (kind == 13.) { // Washing and stock stir a little.
         float w = TIME * 1.4 + world.x * .9 + world.z * 1.3;
         VERTEX += NORMAL / size * .02 * (sin(w) + .5 * sin(w * 2.3)) * UV.y;
@@ -346,7 +346,7 @@ void fragment() {
         base = texture(notices, at).rgb * (.8 + .22 * wide.g);
         glow = base * power * step(.4, hash(floor(world.xz * .2))) * .8;
         rough = .55;
-    } else if (kind == 25.) { // Brocade: a flower in a ring, row under row, woven in the second colour, and a border at the foot
+    } else if (kind == 27.) { // Brocade: a flower in a ring, row under row, woven in the second colour, and a border at the foot
         const float pitch = .105;
         vec2 q = uv / pitch;
         q.x += .5 * mod(floor(q.y), 2.);

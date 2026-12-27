@@ -300,6 +300,9 @@ internal static partial class Fittings
         return s;
     }
 
+    // Cloth with flowers woven in the second colour: 27 in house.gdshader. The garden trees have 25 and 26.
+    private const Skin Brocade = (Skin)27;
+
     // A metre of brocade hung in pleats along the top of a wall or a shop front. y is its drop.
     private static Shape Valance()
     {
@@ -307,13 +310,13 @@ internal static partial class Fittings
         // Gathered under the band, falling open towards the foot, no pleat quite like the next.
         Point Hung(float x, float y) =>
             new(new(x - .5f, y - 1, 0), new(0, 0, .046f + (.026f - .018f * y) * Sin(x * Tau * 4 + .5f * Sin(x * Tau)) + .006f * (1 - y) * Sin(x * Tau * 9 + 1)));
-        s.Use(Skin.Brocade, Dye.First);
+        s.Use(Brocade, Dye.First);
         (s.Close, s.Far) = (true, false);
         s.Drape(32, 2, Hung);
         (s.Close, s.Far) = (false, true);
         s.Drape(12, 1, Hung);
         (s.Close, s.Far) = (true, true);
-        s.Use(Skin.Brocade, Dye.Second).Box(Whole, Span.At(0, -.05f, 0), Span.Of(.02f, .075f), Faces.All & ~Faces.Back);
+        s.Use(Brocade, Dye.Second).Box(Whole, Span.At(0, -.05f, 0), Span.Of(.02f, .075f), Faces.All & ~Faces.Back);
         return s;
     }
 
