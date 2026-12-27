@@ -62,17 +62,22 @@ EVEREST_KTM_HERD=/tmp/herd EVEREST_KTM_HERD_DO="hour:10 near:Dog:0:2.5:30 until:
 | Step | What it does |
 |---|---|
 | `hour:10` | Goes on to that hour |
-| `near:Cow:2:2.5:30` | Stands 2.5 m from the third nearest cow to Gaushala, 30° round from its nose. Also `puppy`, `calf`, `DogLie`, `CowStand`, `DogSit`, `Dog/follows`. Keep 2 m from a cow |
+| `near:Cow:2:2.5:30` | Stands 2.5 m from the third nearest cow to Gaushala, 30° round from its nose. Also `puppy`, `calf`, `shy`, `DogLie`, `CowStand`, `DogSit`, `Dog/follows`. Keep 2 m from a cow |
 | `see:Dog13` | Has to do with that one from here on, by the name `who` prints |
-| `wait:3`, `until:drinks:60` | Seconds; until it is about that, 60 s at most |
-| `walk:20:3`, `walk:20:3:run`, `face`, `use` | Turns 20° left and walks 3 s; turns to it; presses E |
+| `wait:3`, `until:drinks:60` | Seconds; until it is about that, and fails after 60 s |
+| `walk:20:3`, `walk:20:3:run`, `face` | Turns 20° left and walks 3 s; turns to it |
+| `to:1.2:10` | Walks up to it until 1.2 m from it, and fails after 10 s; not with `:or_not` after it |
+| `use` | Presses E. Fails if that does anything else than the screen says |
+| `study:3:120` | Leads it to the third study of the field journal, within 120 s, and stands so that both are in reach |
 | `go:20`, `stop` | Turns and walks on until told to stop, while the film runs |
+| `says:Pet`, `says:`, `page:Journal` | Fails unless the screen offers that, or nothing, or shows that page, and closes it |
+| `is:petted`, `not:petted`, `off:2.5`, `hand:on:15`, `hand:off` | Fails unless it is so: what it is about, how far off it is, whether the hand lies on it to within 15 mm |
 | `who:3` | Prints the three nearest, what they do and what they think of you, and how far the hand is off |
 | `shot:name:own`, `shot:name:out` | A picture by the player's eyes, or from behind them |
 | `shot:name:2,.8,-1:0,.4,0:40` | From 2 m to its side, .8 up, 1 behind; to a point on it; 40° wide |
 | `film:name:4:30:own` | 4 s at 30 pictures a second, from the same places. With `:stay` after the 40 the camera stands still and turns after the animal |
 
-The same steps give the same life, so find a moment with `--headless`, in seconds, then picture it.
+The same steps give the same life, so find a moment with `--headless`, in seconds, then picture it. A run ends with `HERD PASS`, or with `HERD failed` and what was wrong.
 
 ## Checks
 
@@ -80,7 +85,7 @@ The same steps give the same life, so find a moment with `--headless`, in second
 dotnet test godot/tests --filter FullyQualifiedName~Animals
 ```
 
-They hold every animal to this: feet do not slide, nothing goes through the road, whoever lies down lies on it whatever its build, nothing jerks, the hand stays on the coat, a shy dog cannot be caught, a calf gets its milk, nobody walks through anybody. The [traffic's own checks](kathmandu-traffic.md#checks) watch them among the vehicles.
+They hold every animal to this: feet do not slide, nothing goes through the road, whoever lies down lies on it whatever its build, nothing jerks, the hand stays on the coat, a shy dog cannot be caught, a calf gets its milk, nobody walks through anybody. In the engine, CI goes up to a shy dog, a friendly one and a cow, and to a dog that stands where E does something else ([godot.yml](../.github/workflows/godot.yml)). The [traffic's own checks](kathmandu-traffic.md#checks) watch them among the vehicles.
 
 ## Traps
 

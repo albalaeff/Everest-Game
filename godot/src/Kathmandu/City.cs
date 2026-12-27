@@ -278,7 +278,13 @@ public partial class City : Node3D
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (HillAction(false) != "") HillAction(true);
-        else if (Pet() || OldTownAction(true) != "" || TouchWheels()) return;
+        // In the order the prompts come in, so that E does what is written.
+        else if (OldTownAction(false) != "")
+        {
+            LeaveBe();
+            OldTownAction(true);
+        }
+        else if (Pet() || TouchWheels()) return;
         else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
     }
 
@@ -388,8 +394,10 @@ public partial class City : Node3D
             Prompt = "Walk to the rear of the 4×4";
         if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
         if (Prompt == "") Prompt = PetPrompt;
-        if (Prompt == "") Prompt = WheelPrompt;
-        if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
+        // With a hand on an animal or on the wheels, E takes it away.
+        bool held = _pets != null || _turning;
+        if (Prompt == "" && !held) Prompt = WheelPrompt;
+        if (!Driving && !AtDoor && Prompt == "" && !held && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {

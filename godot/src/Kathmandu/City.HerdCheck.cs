@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Everest.Core.Kathmandu.Animals;
+using Everest.Interface;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -38,15 +39,25 @@ public partial class City
                 await Meet(step.Split(':'), view, folder);
                 GD.Print($"HERD {step} at {Time.GetTicksMsec() / 1000f:F1} s");
             }
-            GD.Print("HERD done");
-            GetTree().Quit();
+            GD.Print("HERD PASS");
+            Screens.Leave(GetTree());
         }
         catch (Exception e)
         {
             GD.PrintErr("HERD failed " + e);
-            GetTree().Quit(1);
+            Screens.Leave(GetTree(), 1);
         }
     }
+
+    // What a step says must be so. The whole run fails if it is not.
+    private void Must(bool so, string what)
+    {
+        if (!so) throw new InvalidOperationException($"{what}: {_seen.Solid.Name} {_seen.Mind.Doing}, {_seen.Solid.Position.DistanceTo(Player):F1} m off, prompt '{Prompt}', hand {_onFur:F2}, off by {_traveller.GripError * 1000:F0} mm");
+    }
+
+    private float Reach => ((Player - new Vector3(_seen.Body.Nap(.3f).At.X, 0, _seen.Body.Nap(.3f).At.Z)) with { Y = 0 }).Length();
+
+    private void Face(Vector3 at) => _yaw = MathF.Atan2(Player.X - at.X, Player.Z - at.Z);
 
     private static float Num(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     private static void Press(Key key, bool down)
@@ -93,7 +104,8 @@ public partial class City
             case "near": // near:Dog:0:2.5:30  stands so far from the nth of them, so many degrees round from its nose
                 {
                     string kind = a[1].Replace('/', ':');
-                    var there = _life.Animals.Seen(kind).OrderBy(b => b.GlobalPosition.DistanceSquaredTo(Streets.Gaushala)).ElementAt(int.Parse(a[2], CultureInfo.InvariantCulture));
+                    var kin = kind == "shy" ? _life.Animals.All.Where(o => o.Mind is DogMind { Bold: < .24f }).Select(o => o.Solid) : _life.Animals.Seen(kind);
+                    var there = kin.OrderBy(b => b.GlobalPosition.DistanceSquaredTo(Streets.Gaushala)).ElementAt(int.Parse(a[2], CultureInfo.InvariantCulture));
                     _seen = _life.Animals.All.First(o => o.Solid == there);
                     var off = (-there.GlobalBasis.Z).Rotated(Vector3.Up, Mathf.DegToRad(Num(a[4]))) * Num(a[3]);
                     var at = there.GlobalPosition + off;
@@ -107,7 +119,50 @@ public partial class City
             case "wait": await Live(Num(a[1])); return;
             case "until": // until:follows:40  it is about that
                 for (int i = 0; i < Num(a[2]) * 60 && _seen.Mind.Doing != a[1].Replace('_', ' '); i++) await Live(1 / 60f);
+                Must(_seen.Mind.Doing == a[1].Replace('_', ' '), $"not once {a[1]} in {a[2]} s");
                 return;
+            case "is": Must(_seen.Mind.Doing == a[1].Replace('_', ' '), $"it is not {a[1]}"); return; // is:petted
+            case "not": Must(_seen.Mind.Doing != a[1].Replace('_', ' '), $"it is {a[1]}"); return;
+            case "says": // says:Pet_the_dog  the screen offers that; says:  offers nothing
+                Must(a[1] == "" ? Prompt == "" : Prompt.Contains(a[1].Replace('_', ' '), StringComparison.Ordinal), $"it does not say '{a[1]}'");
+                return;
+            case "hand": // hand:on:12  lies on the coat, to within so many mm; hand:off
+                Must(a[1] == "on" ? _pets == _seen && _onFur > .95f && _traveller.GripError * 1000 < Num(a[2]) : _pets == null && _onFur <= 0, $"the hand is not {a[1]}");
+                return;
+            case "off": Must(Reach > Num(a[1]), $"nearer than {a[1]} m"); return; // off:2.5  so far from it, or further
+            case "to": // to:1.2:12  walks up to it until so near, in so many seconds
+                Press(Key.W, true);
+                for (int i = 0; i < Num(a[2]) * 60 && Reach > Num(a[1]); i++)
+                {
+                    Face(_seen.Solid.GlobalPosition);
+                    await Live(1 / 60f);
+                }
+                Press(Key.W, false);
+                Must(Reach <= Num(a[1]) || a.Length > 3, $"no nearer than {Reach:F1} m in {a[2]} s"); // to:1.2:12:or_not
+                await Live(.3f);
+                return;
+            case "study": // study:3:60  it is led to the third study, and one stands so that both are within reach
+                {
+                    var note = Notes[int.Parse(a[1], CultureInfo.InvariantCulture)].Point;
+                    var spot = _seen.Self.Within(new(note.X, note.Z));
+                    for (int i = 0; i < Num(a[2]) * 60 && System.Numerics.Vector2.Distance(_seen.Self.At, spot) > .5f; i++)
+                    {
+                        _seen.Self.Go(spot, 4, .4f);
+                        await Live(1 / 60f);
+                    }
+                    for (int i = 0; i < 20 && _life.Animals.Within(Player, _yaw) != _seen; i++)
+                    {
+                        var nap = _seen.Body.Nap(.3f).At;
+                        var it = new Vector3(nap.X, 0, nap.Z);
+                        var at = it + (it - note with { Y = 0 }).Normalized() * .9f;
+                        _feet.Position = at with { Y = _valley.Grade.Height(at) + .05f };
+                        _traveller.ResetStance();
+                        Face(note);
+                        await Live(.5f);
+                    }
+                    Must(_life.Animals.Within(Player, _yaw) == _seen, "it is not within reach");
+                    return;
+                }
             case "walk": // walk:20:3  on foot, that many degrees to the left of ahead, for so many seconds; walk:20:3:run
                 {
                     _yaw += Mathf.DegToRad(Num(a[1]));
@@ -120,13 +175,22 @@ public partial class City
                 }
             case "go": _yaw += Mathf.DegToRad(Num(a[1])); Press(Key.W, true); return; // go:20  the same, and on until "stop"
             case "stop": Press(Key.W, false); return;
-            case "face": // turns to the animal
+            case "face": Face(_seen.Solid.GlobalPosition); return; // turns to the animal
+            case "use": // E, as pressed on the keyboard. It must do what the screen says, and nothing to an animal the screen says nothing of
                 {
-                    var to = _seen.Solid.GlobalPosition - Player;
-                    _yaw = MathF.Atan2(-to.X, -to.Z);
+                    string offered = Prompt;
+                    Press(Key.E, true);
+                    await Live(.05f);
+                    Press(Key.E, false);
+                    await Live(.05f);
+                    _seen = _pets ?? _seen;
+                    Must(_pets != null == (offered.StartsWith("E   Pet", StringComparison.Ordinal) || offered.StartsWith("E   Touch", StringComparison.Ordinal)), $"E did something else than '{offered}'");
                     return;
                 }
-            case "use": Interact(); await Live(.1f); return;
+            case "page": // page:Journal  that page is open, and is closed again
+                Must(Panel.ToString() == a[1], $"the page is {Panel}");
+                Open(Page.Play);
+                return;
             case "who":
                 foreach (var o in _life.Animals.All.OrderBy(o => o.Solid.Position.DistanceTo(Player)).Take(int.Parse(a[1], CultureInfo.InvariantCulture)))
                     GD.Print($"HERD {o.Solid.Name} {o.Solid.Position.DistanceTo(Player):F1} m off: {o.Mind.Doing}, {o.Body.Doing}, {o.Body.Stance}, trust {o.Mind.Trust:F2}, {(o == _seen ? "this one" : "")}");
@@ -165,7 +229,7 @@ public partial class City
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
         using var seen = GetViewport().GetTexture().GetImage();
-        seen.SaveJpg(Path.Combine(folder, name), .92f);
+        if (seen.SaveJpg(Path.Combine(folder, name), .92f) != Error.Ok) throw new IOException(name);
         GetViewport().Disable3D = true;
     }
 }
