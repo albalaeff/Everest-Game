@@ -182,8 +182,7 @@ public partial class City
                 var head = At(1.02f, 1.5f, -6.66f);
                 var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(_camera.GlobalPosition, head, 1 | 16));
                 Verify(_camera.IsPositionInFrustum(head) && hit.Count != 0
-                    && hit["collider"].AsGodotObject() is CharacterBody3D keeper && keeper.IsVisibleInTree()
-                    && keeper.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Any(m => m.IsVisibleInTree()),
+                    && hit["collider"].AsGodotObject() is CharacterBody3D keeper && keeper.IsVisibleInTree() && _life.Drawn(keeper),
                     "keeper in view " + shop.Name);
                 Interact();
                 Verify(Panel == Page.Checkout && Shop == shop, "browse " + shop.Name);

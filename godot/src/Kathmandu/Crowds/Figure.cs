@@ -21,6 +21,8 @@ internal class Figure
     // The walk this one is taking over from, step for step, or -1.
     private int _with = -1;
     internal int Index = -1;
+    /// <summary>The troupe's last picture with them in it.</summary>
+    internal int Shown = -1;
     /// <summary>What the player's coming through makes of them, while the player is about.</summary>
     internal Passer? Passer;
     internal Live? Live;

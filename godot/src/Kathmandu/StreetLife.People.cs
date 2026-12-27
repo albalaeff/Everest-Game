@@ -90,6 +90,9 @@ internal sealed partial class StreetLife : IThrong
                     p.Pass, p.Body.Visible, p.Standing, p.Chat > 0, p.Stuck, p.Wall == Vector3.Zero ? 9 : (p.Body.Position - p.A).Dot(p.Wall));
     }
 
+    /// <summary>Whether the person whose body this is can be seen: by a model of their own, or as one of the troupe.</summary>
+    internal bool Drawn(Node3D body) => _people.Find(p => p.Body == body) is { } p && (p.Shape is { } s ? _troupe!.Drew(s) : p.Model?.IsVisibleInTree() == true);
+
     // What stands in somebody's way.
     private string At(Walker p)
     {

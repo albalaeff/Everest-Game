@@ -49,6 +49,7 @@ internal sealed class Troupe
     private Vector3[] _legs = [];
     private float _tan, _scale, _dt;
     private bool _drawn;
+    private int _frame;
 
     internal IReadOnlyList<Look> Looks => _looks;
     /// <summary>For looking at the stage's own poses.</summary>
@@ -115,7 +116,11 @@ internal sealed class Troupe
         _shade.Filled = 0;
         _near.Clear();
         _drawn = true;
+        _frame++;
     }
+
+    /// <summary>Whether somebody was in the last picture.</summary>
+    internal bool Drew(Figure f) => _drawn && f.Shown == _frame;
 
     private int Index(Figure f) => f.Index >= 0 ? f.Index : f.Index = Array.IndexOf(_looks, f.Look);
 
@@ -145,6 +150,7 @@ internal sealed class Troupe
         var basis = seat?.Basis ?? new Basis(Vector3.Up, f.Yaw + (f.Passer?.Swivel ?? 0)).Scaled(Vector3.One * f.Size);
         var (a, b, t) = live is { Drawn: true } ? (-1 - live.Row, -1 - live.Row, 0f) : f.Rows();
         Put(_shown[look][level], basis, at, f, a, b, t);
+        f.Shown = _frame;
         if (level < 2) Put(_shown[look][Cast], basis, at, f, a, b, t);
         if (d < 45 && seat is null) Pool(at, f.Yaw, .62f * f.Size, pool);
     }
