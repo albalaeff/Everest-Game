@@ -27,7 +27,7 @@ internal sealed partial class RudiModel : IFurred
     private Func<Vector3, float> _floor = null!;
     private bool _ground;
     private float _rain, _rear, _jump, _sit, _lie, _asleep, _watch, _tilt, _pitch, _bow, _bark, _shift;
-    private float _run, _turn, _round, _tread, _impact, _elevation, _flightPitch, _clock;
+    private float _run, _turn, _round, _tread, _impact, _elevation, _flightPitch, _clock, _pant;
     private readonly Point[] _bowStart = new Point[2];
     private Vector3 _left, _right;
 
@@ -194,6 +194,12 @@ internal sealed partial class RudiModel : IFurred
         (_left, _right, _bow, _bark, _tilt, _watch) = (pawL, pawR, bow, bark, tilt, look);
         _pitch += (pitch - _pitch) * Ease.Near(13, dt);
         _run += (Ease.Step(2, 4, speed) - _run) * Ease.Near(6, dt);
+        // Keep breathing through the turn and for a moment after stopping.
+        // Fade out as soon as he gives a bark or reaches up to the player.
+        float exertion = Max(_run, .76f * bow);
+        bool quiet = !ground || bark > 0 || rear > 0;
+        float rate = quiet ? 12 : exertion > _pant ? 9 : .43f;
+        _pant += ((quiet ? 0 : exertion) - _pant) * Ease.Near(rate, dt);
         _turn = Math.Clamp(turn, -9, 9);
         _round = Mathf.MoveToward(_round, Ease.Step(.8f, 3, Abs(turn)) * (1 - Ease.Step(.1f, .65f, speed)), dt * 12);
         _tread = (_tread + dt * (2.3f + .16f * Abs(_turn)) * _round) % 1;
@@ -232,8 +238,9 @@ internal sealed partial class RudiModel : IFurred
         dog.NoseAt = null;
         p.Head += .70f * _pitch + .16f * _bark;
         p.Lids = .116f * (1 - _run);
-        p.Jaw += .59f * _bark + .27f * _run;
-        p.Tongue = .59f * _run;
+        float pant = _pant * (1 - _bark) * (1 - _bow);
+        p.Jaw += .59f * _bark + (.25f + .046f * Sin(13 * _clock)) * pant;
+        p.Tongue = .59f * pant;
         p.Breast -= .021f * _bark;
         // A burst of wagging with the bow or greeting, quieter while
         // travelling. The plume follows the outside of a fast curve.

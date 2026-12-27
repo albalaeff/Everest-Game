@@ -33,7 +33,8 @@ public partial class City
         async Task Watch(string name, bool cut = false)
         {
             float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0;
-            float clearance = float.PositiveInfinity;
+            float clearance = float.PositiveInfinity, headingError = 0;
+            var previous = _rudiAt;
             var eye = _camera.GlobalTransform;
             bool acted = false, hopped = false, ranOut = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
@@ -47,8 +48,16 @@ public partial class City
                 // After landing, his paws take steps while he clears the
                 // door. A seated pose translated across the road fails here.
                 if (hopped && _rudiAboard && _rudiSpeed > 1 && _rudiJump == 0)
+                {
                     for (int foot = 0; foot < 4; foot++)
                         ranOut |= _rudi.Foot(foot).Y - SurfaceY(_rudi.Foot(foot)) > .049f;
+                    var step = (_rudiAt - previous) with { Y = 0 };
+                    // Measure consecutive road samples, excluding the airborne
+                    // approach and draws with no intervening physics step.
+                    if (step.Length() > .007f && Mathf.Abs(previous.Y - _rudiAt.Y) < .01f)
+                        headingError = Mathf.Max(headingError, step.AngleTo(-_rudi.Root.GlobalBasis.Z));
+                }
+                previous = _rudiAt;
                 if (_boarding is { } play)
                 {
                     acted = true;
@@ -74,7 +83,11 @@ public partial class City
                 GD.Print($"KTM RUDI {name} running board clearance {clearance * 1000:F1} mm");
                 verify(float.IsFinite(clearance) && clearance > .006f, name + " Rudi clears the running board");
             }
-            if (name == "out-own") verify(ranOut, "Rudi steps away after landing");
+            if (name == "out-own")
+            {
+                GD.Print($"KTM RUDI landing heading error {Mathf.RadToDeg(headingError):F1} degrees");
+                verify(ranOut && headingError < .26f, "Rudi steps forward after landing");
+            }
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");
             verify(acted != cut, name + (cut ? " by the other door" : " through the driver's door"));
             verify(grip < .03f, name + " with its hands on the door");

@@ -37,15 +37,15 @@ internal sealed partial class RudiModel
         // shoulders carry the turn. Let the four neck links place the skull
         // above the wrists without pulling the muzzle back against the chest.
         var lying = Stances.Dog.Rest(Stance.Lie, _body.Dice);
-        lying.Turn = .36f;
-        lying.Bend = .30f;
+        lying.Turn = .395f;
+        lying.Bend = .55f;
         lying.Arch = .22f;
-        lying.Aside = -.145f;
+        lying.Aside = -.174f;
         lying.Aft = .098f;
-        lying.ForeR.At = new(.195f, 0, -.178f);
-        lying.ForeL.At = new(.082f, 0, -.228f);
-        lying.ForeR.Splay = .51f;
-        lying.ForeL.Splay = -.51f;
+        lying.ForeR.At = new(.229f, 0, -.190f);
+        lying.ForeL.At = new(.120f, 0, -.226f);
+        lying.ForeR.Splay = .78f;
+        lying.ForeL.Splay = -.78f;
         lying.HindR.At = new(-.026f, 0, .241f);
         lying.HindL.At = new(-.202f, 0, .200f);
         lying.HindR.Splay += .18f;
@@ -83,8 +83,8 @@ internal sealed partial class RudiModel
         rest.Neck = Ease.Lerp(sitting.Neck, -1.45f, chin) + .035f * sigh;
         rest.Crest = .32f * chin;
         rest.Head = Ease.Lerp(sitting.Head, -.14f, chin) + .025f * sigh;
-        rest.NeckTurn = p.NeckTurn * watch + .075f * chin;
-        rest.HeadTurn = p.HeadTurn * watch - .23f * chin + .040f * shift;
+        rest.NeckTurn = p.NeckTurn * watch + .11f * chin;
+        rest.HeadTurn = p.HeadTurn * watch + .12f * chin + .040f * shift;
         rest.HeadRoll = p.HeadRoll * watch - .055f * chin + .079f * shift;
         rest.Lids = Ease.Lerp(p.Lids, 1, _asleep);
         rest.Tail = .13f;

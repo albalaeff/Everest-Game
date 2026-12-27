@@ -122,14 +122,24 @@ public partial class City
         var threshold = Vehicle.ToLocal(RudiFloor(Vehicle.ToGlobal(RudiSill)));
         _rudiSit = Mathf.SmoothStep(over, end, t);
         _rudiJump = _rudiSpeed = 0;
+        // Stay on the swept, clear strip between the step and the driver.
+        // Point along the run while the feet are down. Most of the turn
+        // towards the road happens in the air, before the forepaws land.
+        var from = entering ? _rudiStart : RudiLeave;
+        var direction = (threshold - from) * side;
+        float roadYaw = Mathf.Atan2(-direction.X, -direction.Z);
+        float spring = entering ? Mathf.SmoothStep(run - .07f, run + .16f, t)
+                                : Mathf.SmoothStep(run - .04f, run + .26f, t);
+        float facing = Mathf.LerpAngle(roadYaw, side * Mathf.Pi / 2, spring);
         if (t < run)
         {
             float s = Mathf.SmoothStep(0, run, t);
-            var from = entering ? _rudiStart : RudiLeave;
             var road = RudiFloor(Vehicle.ToGlobal(from.Lerp(threshold, s)));
             _rudiSpeed = _rudiAt.DistanceTo(road) / dt;
             _rudiAt = road;
-            _rudiYaw = Vehicle.Rotation.Y + Mathf.Lerp(entering ? .85f : -Mathf.Pi, side * Mathf.Pi / 2, s);
+            _rudiYaw = Vehicle.Rotation.Y + (entering
+                ? Mathf.LerpAngle(.85f, facing, Mathf.SmoothStep(0, .13f, t))
+                : facing);
             _rudiSlope = Basis.Identity;
         }
         else
@@ -146,7 +156,7 @@ public partial class City
             // clear the step. Fold quickly on takeoff and reach late on exit.
             _rudiJump = Mathf.SmoothStep(0, first ? .20f : .28f, u) * (1 - Mathf.SmoothStep(.64f, 1, u));
             // Turn during the bound, before the paws touch the cushion.
-            float yaw = Mathf.Lerp(side * Mathf.Pi / 2, -.18f, Mathf.SmoothStep(push, over, t));
+            float yaw = Mathf.LerpAngle(facing, -.18f, Mathf.SmoothStep(push, over, t));
             RudiInCabin(local, yaw, first ? u : 1);
         }
         if (_rudiCrossing >= end) _rudiAboard = entering;
