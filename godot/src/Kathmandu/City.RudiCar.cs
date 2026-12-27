@@ -1,3 +1,4 @@
+using Everest.Core.Kathmandu.Animals;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -15,11 +16,13 @@ public partial class City
     private bool _rudiAboard, _rudiCut;
     private float _rudiDoorWait, _rudiCrossing;
     private Vector3 _rudiStart;
+    private CompanionLeap _leap;
 
     // Physics owns the dog. The driver's performance waits on the street
     // until both hops have finished, even if these two clocks run at different rates.
     private bool RideRudi(float dt)
     {
+        _leap = default;
         if (Driving)
         {
             _rudiAboard = true;
@@ -97,7 +100,7 @@ public partial class City
     {
         _rudiSpeed = _rudiJump = 0;
         _rudiSit = 1;
-        RudiInCabin(RudiSeat, -.18f, 1);
+        RudiInCabin(RudiSeat, RidingYaw, 1);
     }
 
     // Retain the car's actual roll and pitch, including on the bridge, and
@@ -111,54 +114,77 @@ public partial class City
         _rudiSlope = Basis.Identity.Slerp(cushion, seat);
     }
 
-    // The short run past the door edge, the spring to the driver's cushion,
-    // then a lower bound over the centre console. Retrace the two jumps on exit.
+    private const float RidingYaw = -.18f;
+
     private void RudiHop(bool entering, float dt)
     {
-        const float run = .52f, flight = .55f, brace = .12f, across = .36f, turn = .43f;
-        const float landed = run + flight, push = landed + brace, over = push + across, end = over + turn;
-        float t = Mathf.Clamp(entering ? _rudiCrossing : end - _rudiCrossing, 0, end);
-        float side = entering ? 1 : -1;
+        _leap = CompanionLeap.At(entering, _rudiCrossing);
         var threshold = Vehicle.ToLocal(RudiFloor(Vehicle.ToGlobal(RudiSill)));
-        _rudiSit = Mathf.SmoothStep(over, end, t);
-        _rudiJump = _rudiSpeed = 0;
-        // Stay on the swept, clear strip between the step and the driver.
-        // Point along the run while the feet are down. Most of the turn
-        // towards the road happens in the air, before the forepaws land.
-        var from = entering ? _rudiStart : RudiLeave;
-        var direction = (threshold - from) * side;
-        float roadYaw = Mathf.Atan2(-direction.X, -direction.Z);
-        float spring = entering ? Mathf.SmoothStep(run - .07f, run + .16f, t)
-                                : Mathf.SmoothStep(run - .04f, run + .26f, t);
-        float facing = Mathf.LerpAngle(roadYaw, side * Mathf.Pi / 2, spring);
-        if (t < run)
+        var driver = RudiSeat with { X = -RudiSeat.X };
+        float u = _leap.Progress;
+        _rudiSit = _leap.Seated;
+        _rudiJump = _leap.Air;
+        _rudiSpeed = 0;
+        float facing;
+        Vector3 at;
+        switch (_leap.Kind)
         {
-            float s = Mathf.SmoothStep(0, run, t);
-            var road = RudiFloor(Vehicle.ToGlobal(from.Lerp(threshold, s)));
-            _rudiSpeed = _rudiAt.DistanceTo(road) / dt;
-            _rudiAt = road;
-            _rudiYaw = Vehicle.Rotation.Y + (entering
-                ? Mathf.LerpAngle(.85f, facing, Mathf.SmoothStep(0, .13f, t))
-                : facing);
-            _rudiSlope = Basis.Identity;
+            case Bound.Up:
+                // Finish turning towards the open door on the last stride.
+                // The haunches drop before the forefeet leave the pavement.
+                float run = Mathf.SmoothStep(0, CompanionLeap.Approach, _rudiCrossing);
+                facing = Mathf.LerpAngle(.85f, Mathf.Pi / 2, Mathf.SmoothStep(.23f, .61f, _rudiCrossing));
+                if (_leap.Time < 0)
+                {
+                    RudiOnRoad(_rudiStart.Lerp(threshold, run), facing, dt);
+                    return;
+                }
+                at = threshold.Lerp(driver, u);
+                RudiInCabin(at + Vector3.Up * _leap.Arch, facing, u);
+                break;
+            case Bound.Across:
+                // Come down across the cushion, then take two small steps
+                // to face the windscreen as the back legs fold underneath.
+                facing = Mathf.LerpAngle(Mathf.Pi / 2, RidingYaw + CompanionLeap.Sweep,
+                    Mathf.SmoothStep(.37f, 1, u)) - CompanionLeap.Sweep * _leap.Turn;
+                at = driver.Lerp(RudiSeat, u);
+                RudiInCabin(at + Vector3.Up * _leap.Arch, facing, 1);
+                break;
+            case Bound.Back:
+                // Get up, turn to the open side and clear the gear lever.
+                facing = Mathf.LerpAngle(RidingYaw - CompanionLeap.Sweep * _leap.Turn, -Mathf.Pi / 2,
+                    Mathf.SmoothStep(0, .58f, u));
+                at = RudiSeat.Lerp(driver, u);
+                RudiInCabin(at + Vector3.Up * _leap.Arch, facing, 1);
+                break;
+            default:
+                // Look down from the driver's cushion, drop chest first,
+                // then step away along the clear strip beside the car.
+                var direction = RudiLeave - threshold;
+                float road = Mathf.Atan2(-direction.X, -direction.Z);
+                facing = Mathf.LerpAngle(-Mathf.Pi / 2, road, Mathf.SmoothStep(.36f, .97f, u));
+                if (_leap.SinceTouch < CompanionLeap.Absorb)
+                {
+                    at = driver.Lerp(threshold, u);
+                    RudiInCabin(at + Vector3.Up * _leap.Arch, facing, 1 - u);
+                }
+                else
+                {
+                    float away = Mathf.SmoothStep(CompanionLeap.Absorb, CompanionLeap.Absorb + CompanionLeap.Run,
+                        _leap.SinceTouch);
+                    RudiOnRoad(threshold.Lerp(RudiLeave, away), road, dt);
+                }
+                break;
         }
-        else
-        {
-            var driver = RudiSeat with { X = -RudiSeat.X };
-            bool first = t < landed;
-            float duration = first ? flight : across;
-            float u = Mathf.Clamp((t - (first ? run : push)) / duration, 0, 1);
-            var local = first ? threshold.Lerp(driver, u) : driver.Lerp(RudiSeat, u);
-            // Ballistic height between unequal supports. The paws tuck after
-            // takeoff and extend again just before contact, not between jumps.
-            local.Y += 4.905f * duration * duration * u * (1 - u);
-            // At the lower end of the flight the rear paws still have to
-            // clear the step. Fold quickly on takeoff and reach late on exit.
-            _rudiJump = Mathf.SmoothStep(0, first ? .20f : .28f, u) * (1 - Mathf.SmoothStep(.64f, 1, u));
-            // Turn during the bound, before the paws touch the cushion.
-            float yaw = Mathf.LerpAngle(facing, -.18f, Mathf.SmoothStep(push, over, t));
-            RudiInCabin(local, yaw, first ? u : 1);
-        }
-        if (_rudiCrossing >= end) _rudiAboard = entering;
+        if (_leap.Done) _rudiAboard = entering;
+    }
+
+    private void RudiOnRoad(Vector3 local, float facing, float dt)
+    {
+        var road = RudiFloor(Vehicle.ToGlobal(local));
+        _rudiSpeed = _rudiAt.DistanceTo(road) / dt;
+        _rudiAt = road;
+        _rudiYaw = Vehicle.Rotation.Y + facing;
+        _rudiSlope = Basis.Identity;
     }
 }

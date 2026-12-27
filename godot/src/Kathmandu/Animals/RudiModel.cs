@@ -27,7 +27,8 @@ internal sealed partial class RudiModel : IFurred
     private Func<Vector3, float> _floor = null!;
     private bool _ground;
     private float _rain, _rear, _jump, _sit, _lie, _asleep, _watch, _tilt, _pitch, _bow, _bark, _shift;
-    private float _run, _turn, _round, _tread, _impact, _elevation, _flightPitch, _clock, _pant;
+    private float _run, _turn, _round, _tread, _clock, _pant;
+    private CompanionLeap _leap;
     private readonly Point[] _bowStart = new Point[2];
     private Vector3 _left, _right;
 
@@ -176,7 +177,7 @@ internal sealed partial class RudiModel : IFurred
         _voice.Play();
     }
 
-    internal void Pose(float dt, float clock, float speed, float turn, float jump, float sit, float rear,
+    internal void Pose(float dt, float clock, float speed, float turn, CompanionLeap leap, float sit, float rear,
         Vector3 pawL, Vector3 pawR, float bow, float bark, float tilt, float look, float pitch,
         float lie, float asleep, float fidget, Func<Vector3, float> floor, bool ground, float rain = 0)
     {
@@ -185,11 +186,8 @@ internal sealed partial class RudiModel : IFurred
         if (bow > 0 && _bow == 0)
             for (int i = 0; i < 2; i++) _bowStart[i] = Sole(i).At;
         _clock = clock;
-        float vertical = (Root.Position.Y - _elevation) / Max(.001f, dt);
-        _elevation = Root.Position.Y;
-        _flightPitch += (Math.Clamp(vertical * .14f, -.30f, .33f) * jump - _flightPitch) * Ease.Near(19, dt);
-        if (_jump > 0 && jump <= 0) _impact = .19f;
-        _impact = Max(0, _impact - dt);
+        _leap = leap;
+        float jump = leap.Air;
         (_rear, _jump, _sit, _lie, _asleep, _shift) = (rear, jump, sit, lie, asleep, fidget);
         (_left, _right, _bow, _bark, _tilt, _watch) = (pawL, pawR, bow, bark, tilt, look);
         _pitch += (pitch - _pitch) * Ease.Near(13, dt);
@@ -221,7 +219,15 @@ internal sealed partial class RudiModel : IFurred
         _body.Lively = .66f * (1 - asleep);
         _body.Step(dt, spot, heading, ground ? speed : 0, _grade);
         Ears(dt, clock);
-        if (sit > 0) FoldTail();
+        // Let the plume curl across the cushion before the hips turn
+        // towards the seat back. Release it again after turning to leave.
+        float wrap = leap.Kind switch
+        {
+            Bound.Across => Ease.Step(.49f, 1, leap.Progress),
+            Bound.Back => 1 - Ease.Step(0, .57f, leap.Progress),
+            _ => sit
+        };
+        if (wrap > 0) FoldTail(wrap);
         _voice.Position = Origin + V(_body.Rig[Joint.Jaw].At) * Scale;
         Contact(ground, sit, jump, floor);
     }
@@ -250,15 +256,11 @@ internal sealed partial class RudiModel : IFurred
         p.TailSide += .11f * _turn;
         p.Neck -= .055f * _bark * _bark;
         p.Aft += .016f * _bark;
-        if (_impact > 0)
+        if (!_ground || _leap.Kind == Bound.Up && _leap.Time > -CompanionLeap.Gather)
         {
-            float load = Sin(PI * _impact / .19f);
-            p.Breast += .044f * load;
-            p.Rump += .024f * load;
-            p.Neck -= .086f * load;
-            p.Head += .056f * load;
+            if (_leap.Active) BoundPose(ref p);
+            if (_sit > 0) Settle(ref p);
         }
-        if (!_ground) Passenger(ref p);
         else if (_rear > 0) Rise(ref p);
         else if (_bow > 0)
         {
@@ -345,34 +347,9 @@ internal sealed partial class RudiModel : IFurred
         }
     }
 
-    private void Passenger(ref Posture p)
-    {
-        // Reach for the next support on landing. Both changes of support
-        // are airborne, including the shorter bound across the console.
-        for (int i = 0; i < 4; i++)
-        {
-            bool front = i < 2;
-            var pad = front ? _body.Breed.ForeHome : _body.Breed.HindHome;
-            if (i % 2 != 0) pad.X = -pad.X;
-            pad += new Point(0, front ? .16f : .17f, front ? -.040f : -.068f) * _jump;
-            p.Paws[i] = new() { Held = 1, At = pad, Lean = -.27f - .64f * _jump, Toes = -.53f * _jump };
-        }
-        // Lead the bound with the chest and fold the hocks under the
-        // belly. As the paws reach down the spine tips towards the landing.
-        p.Breast -= .080f * _flightPitch;
-        p.Rump += .112f * _flightPitch;
-        p.Arch += .102f * _jump;
-        p.Head += .06f * _jump + .28f * _flightPitch;
-        p.Neck += .56f * _flightPitch;
-        p.Tail -= .42f * _flightPitch;
-        if (_sit <= 0) return;
-
-        Settle(ref p);
-    }
-
     // Turn the plume round the haunch before it reaches the seat belt.
     // Start each segment at the end of the previous one, keeping its length.
-    private void FoldTail()
+    private void FoldTail(float weight)
     {
         var rig = _body.Rig;
         var skin = _body.Breed.Shape;
@@ -385,7 +362,7 @@ internal sealed partial class RudiModel : IFurred
             float dip = Asin(Math.Clamp((at.Y - .060f) / span.Length(), -.4f, .42f));
             var wrap = Turns.Of(dip - Atan2(-span.Y, span.Z), -1.18f - .35f * i, 0);
             var aim = Turns.Between(bone.Turn(span), wrap.On(span));
-            var q = Rotation.Slerp(Rotation.Identity, aim, _sit);
+            var q = Rotation.Slerp(Rotation.Identity, aim, weight);
             rig[joint] = new(q.On(bone.X), q.On(bone.Y), q.On(bone.Z), at);
         }
     }

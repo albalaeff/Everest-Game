@@ -123,11 +123,11 @@ public partial class City
         float pitch = _rudiAboard ? -.13f * _ride.Lie :
             rest && _rudiSpin == 0 ? .214f + .30f * Mathf.Abs(tilt) : 0;
         _rudi.Root.Transform = new(_rudiSlope * new Basis(Vector3.Up, _rudiYaw), _rudiAt);
-        _rudi.Pose(dt, _rudiClock, _rudiSpeed, _rudiSit > 0 || _rudiJump > 0 ? 0 : turn, _rudiJump, _rudiSit, _rudiRear,
+        _rudi.Pose(dt, _rudiClock, _rudiSpeed, _rudiSit > 0 || _rudiJump > 0 ? 0 : turn, _leap, _rudiSit, _rudiRear,
             _rudiPawL, _rudiPawR, _rudiBow, bark, _rudiTilt, _rudiLook, pitch,
             _ride.Lie, _ride.Asleep, _rudiAboard ? _ride.Shift : 0, SurfaceY,
             // On exit he is already running on the road while the driver
             // is still waiting for him to clear the sill.
-            _rudiSit == 0 && _rudiJump == 0 && _rudiAt.Y - SurfaceY(_rudiAt) < .06f, _valley.Day.Rain);
+            _leap.Active ? _leap.OnRoad : _rudiSit == 0 && _rudiAt.Y - SurfaceY(_rudiAt) < .06f, _valley.Day.Rain);
     }
 }
