@@ -16,8 +16,8 @@ internal static class BoudhaPlan
     /// <summary>The ring of houses: their fronts, their backs, and how many there would be without the lanes.</summary>
     internal const float Fronts = 57.6f, Deep = 7.8f, Backs = Fronts + Deep;
     internal const int Houses = 44;
-    /// <summary>Grey stone along the wall, brick from there to the houses.</summary>
-    internal const float Stone = 50.8f, Paved = 67;
+    /// <summary>Grey flags along the wall, so many metres of them, and brick from there to the houses.</summary>
+    internal const float Flags = 4.4f, Paved = 67;
     /// <summary>Half the width of the four lanes that lead in, and how far out they reach.</summary>
     internal const float Lane = 4, LaneEnd = 88;
     /// <summary>The way in through the wall, on the north side: half its width.</summary>
@@ -75,7 +75,7 @@ internal static class BoudhaPlan
 
     /// <summary>Whether a point is on the square or a lane, and which paving it has there.</summary>
     internal static bool OnSquare(float x, float z) => x * x + z * z < Paved * Paved || OnLane(x, z);
-    internal static bool OnStone(float x, float z) => x * x + z * z < Stone * Stone;
+    internal static bool OnStone(float x, float z) => FromWall(x, z) < Flags;
 
     /// <summary>Whether a point is over a plinth: a cross with one step in each corner.</summary>
     internal static bool OnPlinth(in Plinth p, float x, float z)
