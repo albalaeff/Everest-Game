@@ -167,6 +167,14 @@ def dog():
         w[:, index[bone]] += w[:, index[of]] * how
         w[:, index[of]] *= 1 - how
 
+    # Between the forelegs the skin lies on the breastbone and stays with it when the legs go back.
+    keel = smooth(0.056, 0.024, out) * smooth(0.285, 0.315, z) * smooth(0.49, 0.42, z)
+    for n in ("UpperArm", "LowerArm", "Scapula"):
+        for side in "RL":
+            give("Chest", n + side, keel)
+    pit = h.even(smooth(0.0, 0.08, x) * smooth(0.27, 0.30, z) * smooth(0.50, 0.42, z), 3)[:, None]
+    w[:] = w * (1 - pit) + h.even(w, 9) * pit
+
     head = w[:, index["Head"]] + w[:, index["Neck4"]] > 0.5
     mouth = size < 20
     # The parting of the lips runs from the back of the mouth through its corner.

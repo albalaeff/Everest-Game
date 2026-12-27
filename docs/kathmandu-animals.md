@@ -34,6 +34,10 @@ The pigeons are in [the bazaar's notes](kathmandu-asan.md), the monkeys in [Sway
 
 The nearest wear up to 16 layers of fur, thinning out until 16 m. Each animal has its own size, legs, girth, ears, tail and horns (`Looks`). A puppy or calf is no small grown one: its head is big, its muzzle short, its legs and paws thick (`Young`).
 
+In each elbow, wrist, knee and hock sits a bone that turns half as far as the joint ([hide.py](../godot/tools/animals/hide.py) adds it): without one the skin over a leg folded right up falls into the joint. The skin between a dog's forelegs belongs to its breastbone.
+
+A dog's shin is longer than its thigh. So whoever sits or lies must have its hocks behind its hips, or the knees go into the belly: `Rig.Limb` sees to that for every build. Look at a pup and at long legs too after changing a pose.
+
 Build them in the environment of tools/fleet, with the dog's source beside it:
 
 ```sh

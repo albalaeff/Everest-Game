@@ -61,18 +61,18 @@ internal sealed class DogStances : Stances
 
     private static readonly Pose Sit = new()
     {
-        Rump = .355f, Breast = .155f, Aft = -.07f, Breath = 1, Tail = .75f, Curl = .02f, TailSide = .25f, Neck = .04f,
-        ForeR = Stood(-.004f, 0), ForeL = Stood(-.004f, 0),
-        HindR = new() { Aside = .022f, Aft = -.29f, Lean = -1.42f, Firm = 1, Out = .55f, Splay = .30f },
-        HindL = new() { Aside = .018f, Aft = -.27f, Lean = -1.42f, Firm = 1, Out = .50f, Splay = .26f }
+        Rump = .372f, Breast = .160f, Aft = -.045f, Breath = 1, Tail = .75f, Curl = .02f, TailSide = .25f, Neck = .04f,
+        ForeR = Stood(-.004f, -.045f), ForeL = Stood(-.004f, -.035f),
+        HindR = new() { Aside = .022f, Aft = -.290f, Lean = -1.62f, Firm = 1, Out = .15f, Splay = .30f },
+        HindL = new() { Aside = .018f, Aft = -.280f, Lean = -1.62f, Firm = 1, Out = .10f, Splay = .26f }
     };
 
     // On its chest, forelegs out in front, like a sphinx, a little over on one hip.
     private static readonly Pose Lie = new()
     {
-        Rump = .368f, Breast = .283f, Roll = .10f, Twist = -.08f, Breath = 1, Tail = -.25f, Curl = 0, TailSide = -.8f, Neck = -.06f, Sag = 1,
+        Rump = .368f, Breast = .283f, Roll = .10f, Twist = -.08f, Breath = 1, Tail = 1.3f, Curl = .05f, TailSide = -.35f, Neck = -.06f, Sag = 1,
         ForeR = Laid(.058f, 0, -.372f, -1.28f, 0, .05f), ForeL = Laid(-.064f, 0, -.352f, -1.28f, 0, .08f),
-        HindR = Laid(.135f, 0, .175f, -1.42f, 0, .9f, .15f), HindL = Laid(-.150f, 0, .205f, -1.42f, 0, 1.1f, .25f)
+        HindR = Laid(.078f, 0, .235f, -1.60f, 0, .45f, .15f), HindL = Laid(-.092f, 0, .240f, -1.60f, 0, .60f, .25f)
     };
 
     // Flat out on its right side.
@@ -88,7 +88,7 @@ internal sealed class DogStances : Stances
     private static readonly Pose Curl = new()
     {
         Rump = .408f, Breast = .345f, Roll = 1.18f, Twist = -.10f, Arch = 1.65f, Bend = -.20f, Aft = -.06f, Aside = .10f, Breath = 1.1f, Lids = 1, Sag = 1,
-        Neck = -.95f, Crest = -.45f, Head = -1.55f, NeckTurn = .05f, HeadTurn = .05f, Tail = -1.15f, Curl = -.17f, TailSide = .3f, EarsBack = .35f,
+        Neck = -.95f, Crest = -.45f, Head = -1.55f, NeckTurn = .05f, HeadTurn = .05f, Tail = 1.5f, Curl = -.28f, TailSide = -.3f, EarsBack = .35f,
         ForeR = Laid(-.20f, .020f, -.02f, .9f, -1.1f), ForeL = Laid(-.22f, .070f, .00f, .9f, -1.1f),
         HindR = Laid(-.20f, .025f, .10f, -1.1f, .2f), HindL = Laid(-.22f, .075f, .07f, -1.1f, .2f)
     };
@@ -119,8 +119,8 @@ internal sealed class DogStances : Stances
             {
                 // Haunches first, then the forelegs walk out in front of it.
                 var haunches = Pose.Mix(a, b, .45f) with { Rump = .25f, Breast = .08f, Aft = .03f, Neck = -.35f, Head = -.12f, ForeR = Stood(0, -.03f), ForeL = Stood(0, -.02f) };
-                haunches.HindR = Sit.HindR;
-                haunches.HindL = Sit.HindL;
+                haunches.HindR = Sit.HindR with { Aft = -.23f };
+                haunches.HindL = Sit.HindL with { Aft = -.22f };
                 var down = b with { Rump = .350f, Breast = .185f, Neck = -.25f, Aft = .02f };
                 down.ForeR = b.ForeR with { At = b.ForeR.At + new Vector3(0, .030f, .02f), Lean = -.75f, Toes = -.35f };
                 return new((0, a), (.50f * slow, haunches), (.92f * slow, down), (1.35f * slow, b));
@@ -138,11 +138,13 @@ internal sealed class DogStances : Stances
                 var half = Pose.Mix(a, b, .5f) with { Rump = .358f, Breast = .215f, Neck = -.22f };
                 half.ForeR = b.ForeR with { At = b.ForeR.At + new Vector3(0, .032f, .05f), Lean = -.7f, Toes = -.35f };
                 half.ForeL = Stood(0, -.05f);
+                // The hocks stay behind the hips, or the knees would have nowhere to go.
+                (half.HindR, half.HindL) = (b.HindR, b.HindL);
                 return new((0, a), (.38f * slow, half), (.85f * slow, b));
             }
             case (Stance.Lie, Stance.Sit):
             {
-                var half = Pose.Mix(a, b, .5f) with { Rump = .360f, Breast = .190f, Neck = -.12f, ForeR = Stood(0, -.04f), ForeL = Stood(0, -.01f) };
+                var half = Pose.Mix(a, b, .5f) with { Rump = .360f, Breast = .190f, Neck = -.12f, ForeR = Stood(0, -.04f), ForeL = Stood(0, -.01f), HindR = a.HindR, HindL = a.HindL };
                 return new((0, a), (.36f * slow, half), (.74f * slow, b));
             }
             case (Stance.Lie, Stance.Flat):

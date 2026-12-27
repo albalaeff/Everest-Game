@@ -195,15 +195,47 @@ def thinner(h, extra, faces, error, without=()):
     return out[:count].reshape(-1, 3).astype(np.int64)
 
 
+# Between the two bones on either side of a joint, one that turns half as far.
+HALVES = dict(
+    Elbow=("UpperArm", "LowerArm"),
+    Wrist=("LowerArm", "Hand"),
+    Knee=("Thigh", "Shin"),
+    Hock=("Shin", "Foot"),
+)
+
+
+def halves(bones, w):
+    """The bones with those in the joints, and what each carries. Skin that two bones share in equal
+    parts falls into the joint when it folds right up; there the one between them carries it."""
+    all_, w = [], w.copy()
+    at, index = {b[0]: b[2] for b in bones}, {b[0]: i for i, b in enumerate(bones)}
+    more = []
+    for bone in bones:
+        all_.append((bone, index[bone[0]]))
+        if bone[0][:-1] != "Toe":
+            continue
+        side = bone[0][-1]
+        for n, (a, b) in HALVES.items():
+            a, b = a + side, b + side
+            both = np.minimum(w[:, index[a]], w[:, index[b]])
+            w[:, index[a]] -= both
+            w[:, index[b]] -= both
+            all_.append(((n + side, a, at[b]), len(bones) + len(more)))
+            more.append(both * 2)
+    w = np.c_[w, np.stack(more, 1)]
+    return [b for b, _ in all_], w[:, [i for _, i in all_]]
+
+
 def write(path, name, bones, h, comb, hair, bare, levels, rays=40, reach=0.12):
     """Every level of the model in one file; core/…/Animals/Hide.cs reads it.
 
     ``bones`` are (name, parent, place); ``hair`` is in metres, ``bare`` how much skin shows."""
     n = h.n
+    bones, w = halves(bones, h.w)
     names = [b[0] for b in bones]
     open_ = openness(h.p[h.first], n[h.first], h.weld[h.t], h.p[h.first], reach, rays)[h.weld]
-    best = np.argsort(-h.w, axis=1, kind="stable")[:, :4]
-    each = np.take_along_axis(h.w, best, 1)
+    best = np.argsort(-w, axis=1, kind="stable")[:, :4]
+    each = np.take_along_axis(w, best, 1)
     each[each < 0.012] = 0
     each = np.round(each / each.sum(1, keepdims=True) * 255)
     each[:, 0] += 255 - each.sum(1)  # to the whole exactly
