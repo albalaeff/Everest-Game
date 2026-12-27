@@ -11,8 +11,9 @@ const FORMS := [SILKY_OAK, CAMPHOR, JACARANDA, SILKY_OAK, CAMPHOR,
 const HEIGHTS := [7.6, 5.3, 6.6, 8.3, 6.0, 5.6, 7.7, 5.9, 6.7, 5.1]
 const SPREADS := [1.38, 1.71, 2.45, 1.47, 2.02, 1.83, 1.36, 1.95, 2.38, 1.83]
 const GOLDEN_ANGLE := 2.39996323
-const BARK := [Color("625341"), Color("756757"), Color("63594a")]
-const LEAF := [Color("5b7936"), Color("7f9d4b"), Color("648359")]
+const BARK := [Color("746550"), Color("766d64"), Color("695843")]
+const LEAF := [Color("4c763a"), Color("789c48"), Color("4e7352")]
+const TREE_SHADER := preload("res://shaders/approach_tree.gdshader")
 var rng := RandomNumberGenerator.new()
 var wood := SurfaceTool.new()
 var inner: Array[Transform3D] = []
@@ -51,13 +52,14 @@ func build(slot: int, street_range: int) -> Node3D:
     tree.name = "ApproachTree%d" % slot
     var trunk := MeshInstance3D.new()
     trunk.name = "Bark"
-    wood.set_material(_surface())
+    wood.set_material(_surface(false))
     trunk.mesh = wood.commit()
+    trunk.extra_cull_margin = 0.09
     trunk.visibility_range_end = street_range
     tree.add_child(trunk)
     var spray := _foliage()
     tree.add_child(_batch("Crown", spray, inner, street_range))
-    tree.add_child(_batch("Tips", spray, tips, 130))
+    tree.add_child(_batch("Tips", spray, tips, mini(130, street_range)))
     return tree
 
 
@@ -97,7 +99,11 @@ func _bough(base: Vector3, t: float, level: int) -> void:
             dir.z = wall * (0.51 + absf(dir.z) * 0.44)
         var lift := 0.47 if form == SILKY_OAK else rng.randf_range(0.05, 0.49)
         var tip := start + dir * rng.randf_range(0.31, 0.52) + Vector3.UP * lift
-        _limb(start, tip, 0.021, 0.009, 5)
+        # The collar thickens at the fork. Outer shoots turn back up to the light.
+        var joint := start.lerp(tip, 0.42) + side * 0.045
+        joint.y -= 0.054 if form == CAMPHOR else 0.032
+        _limb(start, joint, 0.026, 0.015, 5)
+        _limb(joint, tip, 0.015, 0.007, 5)
         _spray(inner, tip, dir + Vector3.UP * 0.9, 1.13)
         _twigs(tip, a)
 
@@ -202,6 +208,8 @@ func _foliage() -> ArrayMesh:
     var broad := form == CAMPHOR
     var pairs := 4 if broad else 6
     var shafts := 7 if broad else 6
+    # Negative U marks a woody rachis, left uncut even in a divided leaf.
+    leaf.set_uv(Vector2(-1, 0))
     leaf.set_color(Color("6e6737"))
     leaf.set_normal(Vector3.FORWARD)
     leaf.add_vertex(Vector3.LEFT * 0.011)
@@ -214,6 +222,7 @@ func _foliage() -> ArrayMesh:
         var stem := axis * rng.randf_range(0.35, 0.52)
         var start := Vector3.UP * 0.03 * j
         var normal := (axis + Vector3.UP * 0.88).normalized()
+        leaf.set_uv(Vector2(-1, 0))
         leaf.set_color(Color("6e6737"))
         leaf.set_normal(normal)
         leaf.add_vertex(start - across * 0.007)
@@ -226,52 +235,61 @@ func _foliage() -> ArrayMesh:
                 var aim := across * signum + axis * (t + 0.30)
                 aim.y += rng.randf_range(-0.4, 0.4)
                 var color: Color = LEAF[form]
-                var shade := color.lerp(Color("99ae52"), 0.33 * t + rng.randf_range(-0.15, 0.23))
+                var shade := color.lerp(Color("a9bb57"), 0.34 * t + rng.randf_range(-0.12, 0.22))
+                if broad and t > 0.8 and j % 3 == 0:
+                    shade = shade.lerp(Color("ac7144"), 0.58)
                 _blade(leaf, point, aim.normalized(), axis, normal, shade)
-    leaf.set_material(_surface())
+    leaf.set_material(_surface(true))
     return leaf.commit()
 
 
-# Alternate ovate leaves on camphor, paired tapered leaf groups on the finer sprays.
+# Camphor has a folded, pointed blade. In a compound leaf the same coordinates
+# run the length of a whole pinna. The shader cuts the small divisions at eye range.
 func _blade(leaf: SurfaceTool, base: Vector3, aim: Vector3, stem: Vector3, n: Vector3, shade: Color) -> void:
     var broad := form == CAMPHOR
     var edge := stem.cross(aim).cross(aim).normalized()
-    var mid := base + aim * (0.079 if broad else 0.096)
-    var rim := edge * (0.046 if broad else (0.031 if form == JACARANDA else 0.035))
-    var tip := base + 2.28 * (mid - base) - Vector3.UP * rng.randf_range(0.01, 0.064)
-    var shoulder := mid + rim
-    leaf.set_normal((n + aim * 0.26).normalized())
-    leaf.set_color(shade.darkened(0.15))
-    leaf.add_vertex(base)
-    leaf.set_color(shade)
-    if broad:
-        shoulder += aim * 0.025
-        var root := mid + rim * 0.78 - aim * 0.045
-        leaf.add_vertex(root)
-        leaf.add_vertex(shoulder)
-        leaf.add_vertex(base)
-    leaf.add_vertex(shoulder)
-    leaf.add_vertex(tip)
-    leaf.add_vertex(tip)
-    leaf.add_vertex(mid - rim)
-    leaf.set_color(shade.darkened(0.15))
-    leaf.add_vertex(base)
+    var length := 0.145 if broad else (0.201 if form == JACARANDA else 0.172)
+    var rim := edge * (0.041 if broad else (0.031 if form == JACARANDA else 0.035))
+    var mid := base + aim * length * 0.43
+    var tip := base + aim * length - Vector3.UP * rng.randf_range(0.01, 0.052)
+    var normal := (n + aim * 0.26).normalized()
+    for signum: float in [-1.0, 1.0]:
+        var flank := mid + rim * signum - normal * 0.009
+        var u := 0.5 + signum * 0.5
+        leaf.set_normal((normal + edge * signum * 0.29).normalized())
+        _point(leaf, base, 0.5, 0, shade.darkened(0.19))
+        if broad:
+            _point(leaf, flank - rim * signum * 0.21 - aim * 0.037, u * 0.79 + 0.105, 0.18, shade)
+            _point(leaf, flank + aim * 0.016, u, 0.54, shade)
+            _point(leaf, base, 0.5, 0, shade.darkened(0.19))
+            _point(leaf, flank + aim * 0.016, u, 0.54, shade)
+        else:
+            _point(leaf, flank, u, 0.43, shade)
+        _point(leaf, tip, 0.5, 1, shade.lightened(0.055))
+
+
+func _point(leaf: SurfaceTool, p: Vector3, u: float, v: float, colour: Color) -> void:
+    leaf.set_uv(Vector2(u, v))
+    leaf.set_color(colour)
+    leaf.add_vertex(p)
 
 
 func _batch(label: String, mesh: ArrayMesh, poses: Array[Transform3D], distance: int) -> MultiMeshInstance3D:
     var group := MultiMesh.new()
     group.transform_format = MultiMesh.TRANSFORM_3D
     group.use_colors = true
+    group.use_custom_data = true
     group.mesh = mesh
     group.instance_count = poses.size()
     var bounds := poses[0] * mesh.get_aabb()
     for i in poses.size():
         bounds = bounds.merge(poses[i] * mesh.get_aabb())
         group.set_instance_transform(i, poses[i])
+        group.set_instance_custom_data(i, Color(poses[i].origin.y, 0, 0, 0))
         var t := clampf(poses[i].origin.y / height, 0.0, 1.0)
         var shade := lerpf(0.73, 1.0, t) * rng.randf_range(0.91, 1.0)
         group.set_instance_color(i, Color(shade, shade, shade, 1.0))
-    group.custom_aabb = bounds
+    group.custom_aabb = bounds.grow(0.09)
     var node := MultiMeshInstance3D.new()
     node.name = label
     node.multimesh = group
@@ -279,10 +297,10 @@ func _batch(label: String, mesh: ArrayMesh, poses: Array[Transform3D], distance:
     return node
 
 
-func _surface() -> StandardMaterial3D:
-    var mat := StandardMaterial3D.new()
-    mat.vertex_color_use_as_albedo = true
-    mat.vertex_color_is_srgb = true
-    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-    mat.roughness = 1.0
+func _surface(spray: bool) -> ShaderMaterial:
+    var mat := ShaderMaterial.new()
+    mat.shader = TREE_SHADER
+    mat.set_shader_parameter("species", form)
+    mat.set_shader_parameter("tree_height", height)
+    mat.set_shader_parameter("spray", spray)
     return mat

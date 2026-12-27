@@ -13,6 +13,7 @@ internal sealed partial class Precinct
     private readonly Node3D _root;
     private readonly StaticBody3D _solid = new() { Name = "BoudhaSolid" };
     private readonly Kit _kit;
+    private readonly Figures _figures;
     private readonly Fires _fires;
 
     /// <summary>Its middle on the ground, in the city.</summary>
@@ -25,12 +26,15 @@ internal sealed partial class Precinct
         city.AddChild(_root);
         _root.AddChild(_solid);
         _kit = new(grain);
+        _kit.Take("Court");
+        _figures = new(grain);
         _fires = new(_kit, _root);
         Monument();
         Court();
         Wall();
         Solids();
         Flags();
+        Square();
         Lights();
     }
 
@@ -48,16 +52,18 @@ internal sealed partial class Precinct
             _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
         }
-        // A small figure in each niche of the dome, in eight groups that come and go by themselves.
-        var spots = new List<Transform3D>[8];
-        for (int i = 0; i < 8; i++) spots[i] = [];
-        for (int i = 0; i < 108; i++)
+        // The gilt sill beds into the sloping cornice above the north niches.
+        Put("Dharma", At(0, BoudhaPlan.DomeFoot + .10f, -17.86f, PI), 19, 65, 190);
+        // Amitabha in each niche of the dome: painted over many times, or bare again.
+        var round = new Figure[108];
+        var dice = new Random(9);
+        float Between(float a, float b) => a + (b - a) * dice.NextSingle();
+        for (int i = 0; i < round.Length; i++)
         {
-            float a = (i + .5f) * Tau / 108;
-            var p = Kit.Way(a) * 18.0f;
-            spots[i * 8 / 108].Add(new(new Basis(Vector3.Up, a).Scaled(Vector3.One * _kit.Roll(1.22f, 1.32f)), p with { Y = 7.08f }));
+            float a = (i + .5f) * Tau / round.Length;
+            round[i] = new(Kit.Way(a) * 18.0f + Vector3.Up * 7.08f, a, _kit.Roll(.54f, .58f), dice.Next(10) < 7 ? Coat.Painted : Coat.Clay, Between(.15f, .50f), Between(.25f, .60f));
         }
-        foreach (var group in spots) _kit.Many(_root, "Buddha", group, null, 24, 95);
+        _figures.Row(_root, Figures.Amitabha, round);
     }
 
     /// <summary>What stands on the first terrace, along the wall and in the ring of houses.</summary>
@@ -80,16 +86,23 @@ internal sealed partial class Precinct
         // The pair that kneels at the foot of the north stairs' second flight.
         foreach (int s in new[] { 1, -1 })
         {
-            Put("Elephant", At(s * 3.3f, terrace, -34.6f, PI), 34, 120);
-            Solid(new(s * 3.3f, terrace + .7f, -34.6f), new(1.1f, 1.4f, 2.4f), 0);
+            // Facing south up the steps, east is on the visitor's left. Each seat is
+            // modelled in the same frame as the elephant, including the curve of its cloth.
+            var mount = At(s * 3.3f, terrace, -34.6f, PI);
+            Put("Elephant", mount, 34, 120);
+            Put(s > 0 ? "Warrior" : "Bearer", mount, 34, 120);
+            Solid(mount * new Vector3(0, .7f, 0), new(1.1f, 1.4f, 2.4f), 0);
+            Solid(mount * new Vector3(0, 2.025f, -.26f), new(1.1f, 1.25f, 1.1f), 0);
         }
         // Hearths for juniper on both sides of the way in, inside the wall.
-        foreach (int s in new[] { 1, -1 }) Hearth(Kit.Way(PI + s * .17f) * 44.9f);
+        foreach (int s in new[] { 1, -1 }) Hearth(Kit.Way(PI + s * .26f) * 44.6f);
         // Two monasteries stand among the houses, one across from the way in.
         foreach (float slot in BoudhaPlan.Gompas)
         {
             float a = slot * Tau / BoudhaPlan.Houses;
-            Put("Gompa", new(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts), 62, 150, 900);
+            var monastery = new Transform3D(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts);
+            Put("Gompa", monastery, 62, 150, 900);
+            Put("Dharma", monastery * At(0, 11.478f, -.12f), 19, 65, 190);
         }
     }
 
@@ -158,7 +171,10 @@ internal sealed partial class Precinct
         float away = new Vector2(viewer.X - Centre.X, viewer.Z - Centre.Z).Length();
         if (away > 900) return;
         _kit.Step(dt, day.Rain, day.Daylight);
+        _figures.Wet(day.Rain);
         Glow(Kit.Dusk(day.Daylight), away);
-        if (away < 130) foreach (var row in _rows) row.Settle();
+        if (away > 130) return;
+        foreach (var row in _rows) row.Settle();
+        Roll(dt, day);
     }
 }

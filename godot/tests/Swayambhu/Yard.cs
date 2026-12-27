@@ -13,7 +13,7 @@ using Thread = Everest.Core.Swayambhu.Monkeys.Thread;
 internal sealed class Yard
 {
     internal const float Half = 12, Block = 1.0f, Roof = 2.6f;
-    internal static readonly Macaque Kind = new(File.ReadAllBytes(Path.Combine(Repo(), "swayambhu", "macaque.bin")));
+    internal static readonly Macaque Kind = new(File.ReadAllBytes(Path.Combine(Repo(), "swayambhu", "macaque.hide")));
     internal readonly List<Vector3> Hard = [];
     internal readonly Ground Ground = new();
     internal readonly Solids Solids;

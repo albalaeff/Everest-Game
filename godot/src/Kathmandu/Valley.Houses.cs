@@ -28,6 +28,11 @@ internal sealed partial class Valley
 
     private void Raise()
     {
+        foreach (var (at, under, sill) in _footings)
+        {
+            _m.Sill = sill;
+            _m.Box(at - Y(1), new(2 * under.HalfWidth - .2f, 2, 2 * under.HalfDepth - .2f), new("948576"), under.Yaw, Finish.Stone, 0, true);
+        }
         const float cell = 16;
         var near = _sites.ToLookup(s => (Mathf.FloorToInt(s.Kit.Centre.X / cell), Mathf.FloorToInt(s.Kit.Centre.Z / cell)));
         foreach (var site in _sites)

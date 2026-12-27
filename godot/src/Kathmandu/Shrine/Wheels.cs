@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Everest.Core.Kathmandu;
+using Everest.Interface;
 using Godot;
 using static System.MathF;
 
@@ -29,8 +30,46 @@ internal sealed partial class Precinct
         {
             Put(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i), 24, 85, 700);
             float b = (i + .5f) * Tau / BoudhaPlan.Sides;
-            Put("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
+            Put(Array.IndexOf(BoudhaSquare.Corners, i) < 0 ? "Pier" : "Nook", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
             _rows[i] = new(_kit, _root, Side(i), BoudhaPlan.Wheels(i), HandHigh, BoudhaPlan.Hung) { Turned = (at, speed) => Turned?.Invoke(at, speed) };
+        }
+
+        // Facing in from the square, Nepali is on the left and English on the right.
+        const float post = (BoudhaPlan.Gate + BoudhaPlan.Half - 3 * BoudhaPlan.Bay) / 2;
+        Plaque(-post, "ne", "NotoSansDevanagari", "बौद्धनाथ\nमहाचैत्य",
+            "यो नेपालको\nसबैभन्दा ठूलो स्तूप हो।", "श्रद्धालुहरू माने घुमाउँदै\nस्तूपलाई दाहिने पारेर\nपरिक्रमा गर्छन्।");
+        Plaque(post, "en", "Inter", "Boudhanath\nStupa",
+            "This is Nepal’s\nlargest stupa.", "Pilgrims circle it\nclockwise, turning\nthe prayer wheels.");
+    }
+
+    private void Plaque(float x, string language, string family, string title, string fact, string walk)
+    {
+        // side_gate in tools/boudha/build.py leaves a 74 × 100 cm painted face at z = .195.
+        // Give the letters 2 mm clearance. Only these copies of the fonts need mipmaps.
+        var board = Side(BoudhaPlan.North) * At(x, 1.42f, .197f);
+        var font = (FontFile)GD.Load<FontFile>($"res://fonts/{family}.ttf").Duplicate();
+        font.GenerateMipmaps = true;
+        var body = GameTheme.Face(font, 540, 0);
+        var ivory = new Color("fff1ce");
+        Paint(title, GameTheme.Face(font, 720, 0), new("ffd16e"), .30f, .25f);
+        Paint(fact, body, ivory, .015f, .18f);
+        Paint(walk, body, ivory, -.27f, .27f);
+
+        // Fit whole shaped lines, keeping the vowel marks and conjuncts with their letters.
+        void Paint(string text, Font face, Color ink, float height, float span)
+        {
+            const int size = 64;
+            var bounds = face.GetMultilineStringSize(text, fontSize: size);
+            _root.AddChild(new Label3D
+            {
+                Transform = board * At(0, height, 0),
+                Language = language, Text = text, Font = face, FontSize = size,
+                PixelSize = Min(.64f / bounds.X, span / bounds.Y),
+                Modulate = ink, OutlineSize = 0, Shaded = true, DoubleSided = false,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeEnd = 18
+            });
         }
     }
 
