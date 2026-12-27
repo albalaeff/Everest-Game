@@ -124,8 +124,8 @@ internal sealed class Herd
     private static Looks Build(bool cow, bool young, bool milks, Random chance)
     {
         float Some(float least, float most) => least + (most - least) * chance.NextSingle();
-        if (cow) return young ? new(Some(.53f, .60f), 1.2f, .84f, 1.2f, .3f, 0, 0, 0, .3f) : new(Some(.92f, 1.05f), Some(.96f, 1.03f), Some(.90f, 1.08f), Some(.97f, 1.03f), Some(0, .3f), 0, Some(.55f, 1.35f), Some(0, .45f), milks ? 1.12f : Some(.55f, .95f));
-        if (young) return new(Some(.47f, .53f), .88f, 1.10f, 1.26f, Some(.5f, .9f), Some(.1f, .4f), 1, 0);
+        if (cow) return young ? new(Some(.53f, .60f), 1.18f, .94f, 1.24f, .3f, 0, 0, 0, .3f, 1) : new(Some(.92f, 1.05f), Some(.96f, 1.03f), Some(.90f, 1.08f), Some(.97f, 1.03f), Some(0, .3f), 0, Some(.55f, 1.35f), Some(0, .45f), milks ? 1.12f : Some(.55f, .95f));
+        if (young) return new(Some(.42f, .50f), .80f, 1.16f, 1.42f, Some(.6f, 1), Some(.1f, .4f), 1, 0, 1, 1);
         // Most have ears that tip over a little and a tail that curls up.
         return new(Some(.88f, 1.10f), Some(.93f, 1.08f), Some(.88f, 1.08f), Some(.96f, 1.05f), chance.NextSingle() < .4f ? 0 : Some(.3f, 1), chance.NextSingle() < .25f ? .15f : Some(.45f, 1));
     }

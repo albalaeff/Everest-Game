@@ -14,7 +14,7 @@ COATS = dict(
     cream=dict(coat="c4b08e", back="ab926c", pale="dfd4bf", dark="4f3e30", saddle=0.5),
     brown=dict(coat="553d2b", back="35251a", pale="8b6a4a", dark="19120e", saddle=0.6, socks=0.7, chest=1, blaze=0.7),
     sable=dict(coat="86735a", back="332c27", pale="c6b699", dark="181412", saddle=0.95, mask=0.9, grizzle=1),
-    brindle=dict(coat="7c5a3c", back="4a3524", pale="ab8d68", dark="19130f", stripes=1, mask=0.8, chest=0.8),
+    brindle=dict(coat="6b4d34", back="4a3524", pale="ab8d68", dark="19130f", stripes=1, mask=0.8, chest=0.8),
     magpie=dict(coat="221e1b", back="171412", pale="3a332d", dark="110f0e", white=0.58, socks=1, chest=1, blaze=1),
 )
 
@@ -65,9 +65,9 @@ def paint(folder, h, bones, comb, grow, bare, open_, size=1024):
             c1 = mix(c1, pale, smooth(0.9, 2.0, -thick) * 0.35 * (1 - under))
         if g("stripes"):
             bend = c.noise(9, seed, 3) * 0.09
-            wave = np.sin((x * 1.1 + 0.5 * z * smooth(0.3, 0.55, z) + bend) * 230 * (1 - 0.3 * head))
-            wave += 0.55 * ragged + 1.6 * c.noise(19, seed + 5, 2)
-            c1 = mix(c1, dark, smooth(-0.3, 1.5, wave) * 0.72 * (1 - under * 0.7) * (1 - 0.5 * legs))
+            wave = np.sin((x * 1.1 + 0.5 * z * smooth(0.3, 0.55, z) + bend) * 270 * (1 - 0.3 * head))
+            wave = 0.8 * wave + 0.8 * ragged + 2.4 * c.noise(15, seed + 5, 2)
+            c1 = mix(c1, dark, smooth(-0.5, 2.1, wave) * 0.62 * (1 - under * 0.7) * (1 - 0.5 * legs))
         if g("mask"):
             face = head * smooth(0.352, 0.40, x + 0.006 * ragged)
             face = np.maximum(face, head * np.exp(-(((x - 0.362) / 0.014) ** 2 + ((z - 0.704) / 0.012) ** 2)) * 0.7)

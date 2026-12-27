@@ -110,6 +110,7 @@ internal sealed partial class Body
         Up = ground(at) / Looks.Size;
         (Stance, _way, _act, _set, _hipsUp, _chestUp) = (stance, null, null, true, 0, 0);
         _shown = _poses.Rest(stance, _down);
+        _loose.Rests = Lying(_shown);
         (_off, _pace) = (default, default);
         for (int i = 0; i < 4; i++)
         {

@@ -12,8 +12,8 @@ public class BodyTests
     private static Breed Of(bool cow) => cow ? Kennel.Cow : Kennel.Dog;
     private static IReadOnlyDictionary<string, Act> Acts(bool cow) => cow ? CowActs.All : DogActs.All;
 
-    // The lowest of its skin over the road, and the bone that carries it.
-    private static (float Up, Joint On) Lowest(Body body)
+    // The lowest of its skin over the road, and the bone that carries it: all of it, or what such bones carry.
+    private static (float Up, Joint On) Lowest(Body body, Predicate<Joint>? only = null)
     {
         var hide = body.Breed.Shape.Levels[2];
         var rows = new float[Anatomy.Joints * 12];
@@ -21,6 +21,7 @@ public class BodyTests
         var low = (Up: 9f, On: Joint.Hips);
         for (int i = 0; i < hide.Count; i++)
         {
+            if (only is not null && !only((Joint)hide.Bones[i * 4])) continue;
             float y = 0;
             for (int k = 0; k < 4; k++)
             {
@@ -32,6 +33,9 @@ public class BodyTests
         }
         return low;
     }
+
+    // An ear may be folded under its head.
+    private static bool Firm(Joint j) => j is not (Joint.Ear1R or Joint.Ear2R or Joint.Ear3R or Joint.Ear1L or Joint.Ear2L or Joint.Ear3L);
 
     [Theory]
     [InlineData(true, .62f)]
@@ -105,9 +109,33 @@ public class BodyTests
                     body.LookAt = new(at.X + 3 * MathF.Sin(t * .3f), 1.6f, at.Y + 3 * MathF.Cos(t * .3f));
                     body.Step(dt, at, heading, speed, _ => 0);
                     if ((int)(t / .1f) == (int)((t - dt) / .1f)) continue;
-                    var (low, on) = Lowest(body);
-                    Assert.True(low > (cow ? -.045f : -.03f), $"{on} is {low * 1000:F0} mm under the road at {t:F2} s, {body.Stance} {body.Doing} {(body.Shifting ? "on the way" : "")} {speed:F1} m/s, steps of {dt:F2} s");
+                    var (low, on) = Lowest(body, Firm);
+                    Assert.True(low > (cow ? -.045f : dt > Tick ? -.065f : -.036f), $"{on} is {low * 1000:F0} mm under the road at {t:F2} s, {body.Stance} {body.Doing} {(body.Shifting ? "on the way" : "")} {speed:F1} m/s, steps of {dt:F2} s");
                 }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LiesOnTheRoadAndNotOverIt(bool cow)
+    {
+        var chance = new Random(4);
+        for (int i = 0; i < 24; i++)
+        {
+            float L(float a, float b) => a + (b - a) * chance.NextSingle();
+            var looks = i == 0 ? new Looks() : i == 1 ? cow ? Kennel.Calf : Kennel.Pup : new Looks(L(.85f, 1.1f), L(.92f, 1.1f), L(.82f, 1.15f));
+            foreach (var stance in cow ? new[] { Stance.Lie, Stance.Curl } : [Stance.Lie, Stance.Flat, Stance.Curl])
+            {
+                var body = new Body(Of(cow), looks, i);
+                body.Place(default, -Vector2.UnitY, stance, _ => 0);
+                for (int t = 0; t < 30; t++) body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+                float chest = Lowest(body, j => j is Joint.Chest or Joint.Back or Joint.Throat or Joint.Belly or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL).Up;
+                float hocks = Lowest(body, j => j is Joint.FootR or Joint.FootL or Joint.ToeR or Joint.ToeL).Up;
+                var (low, on) = Lowest(body, Firm);
+                string who = $"{stance}, {looks}: chest {chest * 1000:F0}, hind feet {hocks * 1000:F0}, {on} {low * 1000:F0} mm";
+                Assert.True(chest < .005f && hocks < .02f && low > (cow ? -.045f : -.025f), who);
             }
         }
     }

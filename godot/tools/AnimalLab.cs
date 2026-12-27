@@ -146,11 +146,12 @@ public partial class AnimalLab : Node3D
                     _coats = new Coats(this, a[1], kind, _all, 16);
                     return;
                 }
-            case "dog" or "cow": // dog:coat[:x[:size,legs,girth,skull,flop,sickle,horns,spread]]  one more, at so many metres to the side
+            case "dog" or "cow": // dog:coat[:x[:size,legs,girth,skull,flop,sickle,horns,spread,udder,young]]  one more, at so many metres to the side
                 {
                     if (!Breeds.TryGetValue(a[0], out var breed)) Breeds[a[0]] = breed = new Breed(Kind(a[0]), a[0] == "cow");
-                    var k = a.Length > 3 ? a[3].Split(',').Select(N).ToArray() : [1, 1, 1, 1, 0, 0, 1, 0];
-                    _one = new Living(new Body(breed, new Looks(k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]), _all.Count + 3), new(N(a[1]), .37f + .21f * _all.Count, 0, .3f)) { At = new(a.Length > 2 ? N(a[2]) : 0, 0) };
+                    var k = a.Length > 3 ? a[3].Split(',').Select(N).ToArray() : [];
+                    float K(int i, float otherwise) => i < k.Length ? k[i] : otherwise;
+                    _one = new Living(new Body(breed, new Looks(K(0, 1), K(1, 1), K(2, 1), K(3, 1), K(4, 0), K(5, 0), K(6, 1), K(7, 0), K(8, 1), K(9, 0)), _all.Count + 3), new(N(a[1]), .37f + .21f * _all.Count, 0, .3f)) { At = new(a.Length > 2 ? N(a[2]) : 0, 0) };
                     _all.Add(_one);
                     _coats = new Coats(this, a[0], breed.Shape, _all, 16);
                     Play(1 / 60f);

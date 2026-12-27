@@ -123,8 +123,11 @@ internal sealed partial class Body
         }
     }
 
+    private static float Lying(in Pose p) => Ease.Step(.6f, 1, p.Sag);
+
     private void Swing(ref Pose p, float dt)
     {
+        _loose.Rests += Math.Clamp(Lying(p) - _loose.Rests, -3 * dt, 1.6f * dt);
         // The tail follows its root, each joint a little later than the last.
         float carried = Looks.Sickle * Math.Clamp(1 - 1.4f * Fear, 0, 1) * (Stance is Stance.Stand ? 1 : Stance is Stance.Sit ? .3f : 0);
         _loose.Limp += ((Stance is Stance.Lie or Stance.Flat or Stance.Curl ? 1 - .6f * Math.Clamp(p.Wag + Glad, 0, 1) : 0) - _loose.Limp) * Ease.Near(2.5f, dt);

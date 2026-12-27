@@ -74,9 +74,16 @@ internal sealed class Breed
                 new(9.5f, 3.0f, .22f, .24f, [1.52f, .64f, .12f, 0], .18f, .15f, .0f, .17f, .50f, .02f, .02f)
             ];
         }
-        var hide = shape.Levels[3];
-        Sides = [.. Enumerable.Range(0, hide.Count).Select(i => ((Joint)hide.Bones[i * 4], new Vector3(hide.Points[i * 3], hide.Points[i * 3 + 1], hide.Points[i * 3 + 2])))
-            .Where(s => s.Item1 is <= Joint.Throat or Joint.ThighR or Joint.ThighL or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL)];
+        // The furthest out all round, slice by slice from its breast to its haunches. Of its legs only what is near the trunk:
+        // they find room for the rest themselves.
+        var hide = shape.Levels[1];
+        var trunk = Enumerable.Range(0, hide.Count).Select(i => (On: (Joint)hide.Bones[i * 4], At: new Vector3(hide.Points[i * 3], hide.Points[i * 3 + 1], hide.Points[i * 3 + 2])))
+            .Where(s => s.On is <= Joint.Throat or Joint.ThighR or Joint.ThighL or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL)
+            .Where(s => s.On <= Joint.Throat || s.At.Y > shape[s.On].Y - (cow ? .16f : .07f)).ToList();
+        var (front, back) = (trunk.Min(s => s.At.Z), trunk.Max(s => s.At.Z));
+        Sides = [.. trunk.GroupBy(s => Math.Min(9, (int)(10 * (s.At.Z - front) / (back - front))))
+            .SelectMany(slice => Enumerable.Range(-8, 17).Select(k => new Vector2(MathF.Sin(k * .22f), -MathF.Cos(k * .22f))).Select(way => slice.MaxBy(s => Vector2.Dot(new(s.At.X, s.At.Y), way))))
+            .Distinct()];
         Nap = [.. Enumerable.Range(0, 7).Select(i => Middle(i / 6f))];
     }
 
@@ -121,4 +128,5 @@ internal sealed class Breed
 /// <param name="Size">Against the model. Legs, Girth, Skull: the length of its legs, how stout it is, its head, for its size.</param>
 /// <param name="Flop">How far the tips of its ears hang over. Sickle: how far its tail is carried curled over its back.</param>
 /// <param name="Horns">How long a cow's horns are; a calf has none. Spread: how far they are turned out and down.</param>
-internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0, float Horns = 1, float Spread = 0, float Udder = 1);
+/// <param name="Young">How much of a puppy or a calf it is, beside its size: short in the muzzle and the neck, thick in the legs and paws.</param>
+internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0, float Horns = 1, float Spread = 0, float Udder = 1, float Young = 0);

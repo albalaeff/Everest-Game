@@ -18,9 +18,9 @@ internal sealed class CowStances : Stances
     // Forelegs folded under its chest, the hind ones out to the left.
     private static readonly Pose Lie = new()
     {
-        Rump = .486f, Breast = .478f, Roll = .26f, Twist = -.14f, Aside = .03f, Breath = 1.1f, Neck = -.06f, Head = -.02f, TailSide = -.9f, Sag = 1, Lids = .12f,
+        Rump = .486f, Breast = .478f, Roll = .46f, Twist = -.34f, Aside = .03f, Breath = 1.1f, Neck = -.06f, Head = -.02f, TailSide = -.9f, Sag = 1, Lids = .12f,
         ForeR = Laid(.190f, .110f, -.275f, 1.52f, -2.30f, .15f), ForeL = Laid(-.170f, .110f, -.255f, 1.52f, -2.30f, .15f),
-        HindR = Laid(.225f, .058f, .075f, -1.50f, 1.15f, .35f, -.15f), HindL = Laid(-.380f, .058f, .130f, -1.50f, 1.15f, .9f, .25f)
+        HindR = Laid(.060f, .050f, .055f, -1.50f, 1.15f, .20f, -.25f), HindL = Laid(-.380f, .050f, .130f, -1.50f, 1.15f, .9f, .25f)
     };
 
     private static readonly Pose Asleep = Lie with

@@ -10,7 +10,7 @@ internal sealed class Kennel
 {
     internal const float Tick = CityTraffic.Tick;
     internal static readonly Breed Dog = new(new Anatomy(Repository.Bytes("godot/animals/dog.hide")), false), Cow = new(new Anatomy(Repository.Bytes("godot/animals/cow.hide")), true);
-    internal static readonly Looks Pup = new(.5f, .88f, 1.10f, 1.26f, .7f, .3f), Calf = new(.56f, 1.2f, .84f, 1.2f, .3f, 0, 0);
+    internal static readonly Looks Pup = new(.46f, .80f, 1.16f, 1.42f, .7f, .3f, 1, 0, 1, 1), Calf = new(.56f, 1.18f, .94f, 1.24f, .3f, 0, 0, 0, .3f, 1);
 
     internal readonly CityTraffic City;
     internal readonly Way Street;

@@ -22,6 +22,8 @@ internal sealed class Loose
     internal float GazeSide, GazeUp;
     /// <summary>How far the tail is let go of and falls as it will.</summary>
     internal float Limp;
+    /// <summary>How far it has let itself down on to the road.</summary>
+    internal float Rests;
 }
 
 /// <summary>Puts every bone of an animal where a pose and its four feet want it. All in the animal's own space, at the model's size.</summary>
@@ -31,6 +33,7 @@ internal sealed class Rig
     private readonly Anatomy _shape;
     private readonly Looks _looks;
     private readonly float[] _long = new float[Anatomy.Joints];
+    private readonly Vector3[] _span = new Vector3[Anatomy.Joints];
     private readonly Vector3[] _thick = new Vector3[Anatomy.Joints];
     /// <summary>How much lower the trunk is than the model's, on shorter legs.</summary>
     internal readonly float Low;
@@ -49,9 +52,14 @@ internal sealed class Rig
             string name = ((Joint)i).ToString().TrimEnd('R', 'L');
             bool leg = name is "UpperArm" or "LowerArm" or "Hand" or "Finger" or "Thigh" or "Shin" or "Foot" or "Toe", trunk = i <= (int)Joint.Throat || name == "Scapula";
             bool head = name is "Head" or "Jaw" or "Tongue1" or "Tongue2" or "Eye" or "LidUp" or "LidLow" or "Lip" or "Ear1" or "Ear2" or "Ear3" or "Horn";
-            float by = leg ? looks.Legs : head ? looks.Skull : 1, stout = trunk ? looks.Girth : leg ? .5f + .5f * looks.Girth : 1;
+            bool neck = name.StartsWith("Neck", StringComparison.Ordinal), paw = name is "Finger" or "Toe";
+            float by = leg ? looks.Legs : head ? looks.Skull : neck ? 1 - .16f * looks.Young : 1;
+            float stout = trunk ? looks.Girth : leg ? .5f + .5f * looks.Girth + (paw ? .26f : .12f) * looks.Young : neck ? 1 + .22f * looks.Young : 1;
+            // A dog's muzzle points ahead, a cow's ahead and down.
+            var face = head ? Vector3.One + looks.Young * (breed.Cow ? new Vector3(.05f, -.09f, -.07f) : new Vector3(.08f, .05f, -.22f)) : Vector3.One;
             _long[i] = by;
-            _thick[i] = new(by * stout, by * (trunk ? .7f + .3f * stout : 1), by * (leg ? stout : 1));
+            _span[i] = by * face;
+            _thick[i] = new Vector3(by * stout, by * (trunk ? .7f + .3f * stout : 1), by * (leg || neck ? stout : 1)) * face;
         }
         _thick[(int)Joint.HornR] = _thick[(int)Joint.HornL] = new Vector3(.45f + .55f * looks.Horns, looks.Horns, .45f + .55f * looks.Horns) * (looks.Horns > 0 ? looks.Skull : 0);
         Low = (1 - looks.Legs) * (_shape[Joint.ThighR].Y + _shape[Joint.UpperArmR].Y) / 2;
@@ -59,7 +67,7 @@ internal sealed class Rig
 
     private Vector3 Bind(Joint j) => _shape.Bind[(int)j];
     internal ref Frame this[Joint j] => ref Bones[(int)j];
-    private Vector3 Off(Joint child, Joint parent) => (Bind(child) - Bind(parent)) * _long[(int)parent];
+    private Vector3 Off(Joint child, Joint parent) => (Bind(child) - Bind(parent)) * _span[(int)parent];
     /// <summary>Where something in the model has come to that a bone carries.</summary>
     internal Vector3 Skin(Joint bone, Vector3 model) => this[bone].Point((model - Bind(bone)) * _thick[(int)bone]);
 
@@ -72,23 +80,37 @@ internal sealed class Rig
     /// <param name="nose">Something its nose is at, and how much so.</param>
     internal void Solve(ref Pose p, ReadOnlySpan<Tread> treads, float hips, float chest, Vector3 nose, float at, Loose loose, float breath)
     {
+        // On its feet nothing but them comes near the ground. Lying down, turning over or getting up it lies on it, not in it:
+        // a little of its weight presses it flat. Once it rests, nor over it, whatever its build.
+        bool low = p.Rump + p.Breast > (_breed.Cow ? .5f : .25f);
+        float rests = loose.Rests, flat = _breed.Cow ? .036f : .012f, rump = p.Rump, breast = p.Breast;
+        if (!low) (_rumpDown, _breastDown) = (0, 0);
         for (int again = 0; ; again++)
         {
+            float hind = _rumpDown > 0 ? _rumpDown * rests : _rumpDown, fore = _breastDown > 0 ? _breastDown * rests : _breastDown;
+            (p.Rump, p.Breast) = (rump + hind, breast + fore);
             Trunk(ref p, hips, chest);
             Neck(ref p);
             if (at > .001f) Reach(nose, at);
             Rest(ref p, loose, breath, hips);
             for (int leg = 0; leg < 4; leg++) Limb(leg, treads[leg], ref p, leg < 2 ? chest : hips);
-            // On its feet nothing but them comes near the ground. Lying down, turning over or getting up it lies on it, not in it:
-            // a little of its weight presses it flat.
-            if (again == 2 || p.Rump + p.Breast < (_breed.Cow ? .5f : .25f)) return;
-            float into = 0;
-            foreach (var (bone, skin) in _breed.Sides) into = Math.Max(into, (skin.Z > 0 ? hips : chest) - (_breed.Cow ? .034f : .014f) - Skin(bone, skin).Y);
-            if (into < .001f) return;
-            p.Rump -= into;
-            p.Breast -= into;
+            if (!low) return;
+            float under = 9, before = 9;
+            foreach (var (bone, skin) in _breed.Sides)
+            {
+                float y = Skin(bone, skin).Y + flat;
+                if (skin.Z > 0) under = Math.Min(under, y - hips);
+                else before = Math.Min(before, y - chest);
+            }
+            // The trunk tips as one end goes down, and more comes with it.
+            (_rumpDown, _breastDown) = (hind + .62f * under, fore + .62f * before);
+            float off = MathF.Abs((_rumpDown > 0 ? _rumpDown * rests : _rumpDown) - hind) + MathF.Abs((_breastDown > 0 ? _breastDown * rests : _breastDown) - fore);
+            if (again == 5 || off < .004f) return;
         }
     }
+
+    // How much lower it lies than the pose has it, behind and in front.
+    private float _rumpDown, _breastDown;
 
     private void Trunk(ref Pose p, float hips, float chest)
     {
