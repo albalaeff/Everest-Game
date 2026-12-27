@@ -99,22 +99,31 @@ public partial class City
 
         var was = _palm;
         _palm = _valley.Boudhanath.Feel(Player, _reach);
-        if (_onWheels == 1 && lies)
+        if (_onWheels == 1 && lies && _traveller.GripError < .008f)
             _valley.Boudhanath.Sweep(was, _palm, (was.Along - _palm.Along) / dt);
 
         // Brush across the crowns instead of following the gaps between drums.
         // Lift clear of each projecting red frame before the thumb passes it.
         float bay = Mathf.Abs(Mathf.Wrap(_palm.Along, -BoudhaPlan.Bay / 2, BoudhaPlan.Bay / 2));
         float depth = Mathf.Lerp(BoudhaPlan.WheelRadius - BoudhaPlan.Hung, .046f,
-            Mathf.SmoothStep(BoudhaPlan.Niche - .20f, BoudhaPlan.Niche - .08f, bay));
+            Mathf.SmoothStep(BoudhaPlan.Niche - .17f, BoudhaPlan.Niche - .07f, bay));
         float surface = (_palm.At - _valley.Boudhanath.Centre).Dot(_palm.Out) - BoudhaPlan.Wall;
         var pad = _palm.At + _palm.Out * Mathf.Max(0, depth - surface) + Vector3.Up * .065f;
         // The elbow trails the stroke. Point the fingers further into the niche
         // on a long reach, letting the heel of the hand come away from the wall.
         float lean = Mathf.Lerp(.22f, .62f, Mathf.SmoothStep(from, to, _reach)) + .4f * along;
         var flat = Shrine.Precinct.Flat(_palm, lean);
-        float pitch = Mathf.Lerp(.43f, .93f, Mathf.SmoothStep(.36f, .70f, off));
+        float pitch = Mathf.Lerp(.64f, .93f, Mathf.SmoothStep(.39f, .72f, off));
         var palm = new Basis(flat.Z, pitch) * flat;
+        // Ease round the projecting pier. The closest wall changes abruptly
+        // here, first at the fingertips and then again under the walker.
+        if (_cue.Right.Brush && Mathf.Abs(_palm.Along) > BoudhaPlan.Half - .65f)
+        {
+            float turn = Mathf.SmoothStep(BoudhaPlan.Half - .65f, BoudhaPlan.Half - .44f, Mathf.Abs(_palm.Along));
+            float follow = 1 - turn * MathF.Exp(-18 * dt);
+            pad = _cue.Right.Centre.Lerp(pad, follow);
+            palm = _cue.Right.Palm.Slerp(palm, follow);
+        }
         _cue = new(default, new(pad, palm, weight, Brush: true), 0, 0, Free: true);
     }
 

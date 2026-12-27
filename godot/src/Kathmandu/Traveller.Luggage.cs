@@ -123,9 +123,22 @@ internal sealed partial class Traveller
         {
             var arm = Pose(limb.Arm).Basis;
             var elbow = Pose(limb.Elbow).Basis;
+            var reached = Pose(limb.Wrist).Origin;
             Orient(limb.Collar, shoulder.Basis.Slerp(Pose(limb.Collar).Basis, weight));
-            Orient(limb.Arm, upper.Basis.Slerp(arm, weight));
-            Orient(limb.Elbow, forearm.Basis.Slerp(elbow, weight));
+            arm = upper.Basis.Slerp(arm, weight);
+            elbow = forearm.Basis.Slerp(elbow, weight);
+            if (grip.Brush)
+            {
+                // Turning the two bones independently sweeps the fingertips
+                // through the drum on the way down. Guide the wrist itself,
+                // lifting off the surface first, and keep the blended roll.
+                var path = hand.Origin.Lerp(reached, weight) - palm.Y * (.16f * weight * (1 - weight));
+                Reach(limb.Arm, limb.Elbow, limb.Wrist, path, arm.X);
+                arm = new Basis(new Quaternion(arm.X, Pose(limb.Arm).Basis.X)) * arm;
+                elbow = new Basis(new Quaternion(elbow.X, Pose(limb.Elbow).Basis.X)) * elbow;
+            }
+            Orient(limb.Arm, arm);
+            Orient(limb.Elbow, elbow);
             if (!grip.Brush) Orient(limb.Wrist, hand.Basis.Slerp(palm, weight));
         }
         for (int i = 0; i < limb.Fingers.Length; i++)

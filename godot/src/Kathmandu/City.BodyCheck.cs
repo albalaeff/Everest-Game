@@ -137,7 +137,7 @@ public partial class City
             var (roll, angle) = _traveller.WristAngles();
             twist = Math.Max(twist, roll);
             bend = Math.Max(bend, angle);
-            touched |= _onWheels == 1 && _palm.Wheel >= 0 && _traveller.GripError < .005f;
+            touched |= _onWheels == 1 && Math.Abs(_palm.Along) < .035f && _traveller.GripError < .005f;
         }
         GD.Print($"KTM KORA peak twist={twist:F1} bend={bend:F1} degrees");
         verify(touched && _onWheels == 0, "brush and release the wheel");
