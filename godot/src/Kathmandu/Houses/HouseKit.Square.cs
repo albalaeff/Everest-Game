@@ -231,7 +231,7 @@ internal sealed partial class HouseKit
         if (h.Shops[0].Trade == Storefront.Hall) { Hall(); return; }
         float half = _width / 2;
         var floor = new Color("8f897d");
-        var step = new Color("7f786c");
+        var step = new Color("8b8478");
         Solid(-half, half, -.1f, First, 0, -_depth);
         bool Traded(int e) => _beside[e] == Adjoining.Lane && h.Side.Length > 0;
         float Cut(int e) => Traded(e) ? Room : Behind(e);
@@ -246,7 +246,7 @@ internal sealed partial class HouseKit
         Block(_front, -half, half, Head, Deck, -Skinned, 0, _wall, _skin, HouseParts.Always, .8f);
         Block(_front, -half + Behind(0), half - Behind(1), Head, Deck, -Room, -Skinned, _wall, _skin, HouseParts.Always, .75f);
         Block(_front, Tuck - half, half - Tuck, -.9f, .14f, -Room - Tuck, .05f, floor, Skin.Floor, shade: .85f);
-        Block(_front, -half, half, -.9f, .02f, .05f, .34f, step, Skin.Stone);
+        Block(_front, -half, half, -.9f, .02f, .05f, .34f, step, Skin.Floor);
         GroundBackOnly();
         Row(h, _front, -half + .3f, half - .3f, h.Shops, true);
         foreach (int e in new[] { 0, 1 })
@@ -267,7 +267,7 @@ internal sealed partial class HouseKit
                 Piece(Corner, _depth - Skinned, Head, Deck, -Skinned, 0, _wall, _skin, .8f);
                 Piece(Room, _depth - Skinned, Head, Deck, -Room, -Skinned, _wall, _skin, .75f);
                 Piece(Corner, end, -.9f, .14f, -Room - Tuck, .05f, floor, Skin.Floor, .85f);
-                Piece(Corner, end, -.9f, .02f, .05f, .34f, step, Skin.Stone);
+                Piece(Corner, end, -.9f, .02f, .05f, .34f, step, Skin.Floor);
                 Row(h, flank, Min(Along(e, Corner), Along(e, end)), Max(Along(e, Corner), Along(e, end)), h.Side, false);
                 continue;
             }

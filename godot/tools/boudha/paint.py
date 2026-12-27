@@ -393,6 +393,91 @@ def cracks(n, count, seed):
     return gaussian_filter(out, 0.5, mode="wrap") * 1.6
 
 
+def wall_cracks():
+    """How the plaster of a house front cracks, 4 m of it. First how far a point lies to one side or
+    the other of the nearest crack, 2 cm each way: that stays a sharp line between two pixels. Then
+    how wide the crack gapes there, and nothing where there is none."""
+    n, metres = 1024, 4.0
+    rng = np.random.default_rng(71)
+    pixel = metres / n
+    side, near, gape = (np.full((n, n), v, np.float32) for v in (0.02, 1.0, 0.0))
+    lines = []
+
+    def draw(a, b, wa, wb):
+        """One straight go, from a to b, so wide at its ends."""
+        (x0, y0), (x1, y1) = a, b
+        r = 0.022
+        us = np.arange(int((min(x0, x1) - r) / pixel), int((max(x0, x1) + r) / pixel) + 2)
+        vs = np.arange(int((min(y0, y1) - r) / pixel), int((max(y0, y1) + r) / pixel) + 2)
+        px, py = np.meshgrid(us * pixel - x0, vs * pixel - y0)
+        ax, ay = x1 - x0, y1 - y0
+        long = np.hypot(ax, ay)
+        t = np.clip((px * ax + py * ay) / long**2, 0, 1)
+        d = np.hypot(px - t * ax, py - t * ay)
+        at = np.ix_(vs % n, us % n)
+        nearer = d < near[at]
+        near[at] = np.where(nearer, d, near[at])
+        side[at] = np.where(nearer, np.copysign(d, px * ay - py * ax), side[at])
+        gape[at] = np.where(nearer, wa + (wb - wa) * t, gape[at])
+        lines.append((a, b))
+
+    def meets(a, b):
+        """Whether the way from a to b runs into a crack that is there already."""
+        (x0, y0), (x1, y1) = a, b
+        for (u0, v0), (u1, v1) in lines[:-2]:
+            across = (x1 - x0) * (v1 - v0) - (y1 - y0) * (u1 - u0)
+            if abs(across) < 1e-9:
+                continue
+            t = ((u0 - x0) * (v1 - v0) - (v0 - y0) * (u1 - u0)) / across
+            k = ((u0 - x0) * (y1 - y0) - (v0 - y0) * (x1 - x0)) / across
+            if 0.02 < t <= 1 and 0 <= k <= 1:
+                return x0 + t * (x1 - x0), y0 + t * (y1 - y0)
+        return None
+
+    def run(at, way, long, wide, forks):
+        gone, heading, left = 0.0, way, 0.0
+        while gone < long:
+            # Mostly it keeps its way; now and then it turns sharply round a stone or a brick.
+            if left <= 0:
+                heading = way + rng.normal(0, 0.95 if rng.random() < 0.2 else 0.38)
+                left = rng.gamma(2.2, 0.018) + 0.008
+            go = min(rng.uniform(0.008, 0.016), long - gone + 0.002)
+            crumbled = heading + rng.normal(0, 0.24)
+            to = at[0] + np.cos(crumbled) * go, at[1] + np.sin(crumbled) * go
+            stop = meets(at, to)
+            # It opens soon and thins out to nothing.
+            before, after = (
+                wide * min(1, 0.2 + 9 * g / long) * (1 - (g / long) ** 2)
+                for g in (gone, min(gone + go, long))
+            )
+            draw(at, stop or to, before, after)
+            if stop:
+                return
+            at, gone, left = to, gone + go, left - go
+            if forks and rng.random() < 0.016:
+                turn = rng.choice((-1, 1)) * rng.uniform(0.7, 1.4)
+                run(at, way + turn, long * rng.uniform(0.12, 0.4), after * 0.7, forks - 1)
+
+    # From a corner of a window or a door, down or aslant.
+    for x, y, way, long in (
+        (0.5, 0.4, 1.9, 1.7),
+        (2.2, 0.1, 1.3, 1.2),
+        (3.3, 1.5, 2.2, 1.5),
+        (1.7, 2.3, 0.7, 1.6),
+        (3.6, 3.4, 1.7, 0.9),
+        (0.9, 2.9, 2.6, 0.8),
+    ):
+        run((x, y), way, long, rng.uniform(0.75, 1), 2)
+    # Where the coat was laid on too rich it has crazed into plates a hand wide.
+    for x, y in ((2.9, 0.55), (1.15, 1.75), (2.5, 3.2)):
+        for _ in range(11):
+            r, turn, way = 0.34 * np.sqrt(rng.random()), *rng.uniform(0, 2 * np.pi, 2)
+            start = x + r * np.cos(turn), y + r * np.sin(turn)
+            run(start, way, rng.uniform(0.12, 0.42), rng.uniform(0.25, 0.5), 1)
+    fades = step(0.0085, 0.0055, near)
+    return np.stack([0.5 + side / 0.04, gape * fades], 2)
+
+
 def lime():
     """Whitewash, layer upon layer, thrown and brushed on over brick: 3 m of it, in slopes and
     tone."""
@@ -501,7 +586,8 @@ def prints():
 
 def save(picture, path, quality=93):
     a = (np.clip(picture, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(a).save(path, quality=quality, subsampling=0)
+    how = {} if path.endswith(".png") else dict(quality=quality, subsampling=0)
+    Image.fromarray(a).save(path, **how)
     print(os.path.basename(path), a.shape, os.path.getsize(path) // 1024, "KB")
 
 
@@ -515,6 +601,7 @@ def main(out):
     save(lime(), os.path.join(out, "lime_relief.jpg"), 92)
     save(dome(), os.path.join(out, "dome_stains.jpg"), 90)
     save(prints(), os.path.join(out, "flag_print.jpg"), 90)
+    save(wall_cracks(), os.path.join(out, "wall_cracks.png"))
 
 
 if __name__ == "__main__":

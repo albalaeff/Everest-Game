@@ -5,6 +5,7 @@
 uniform sampler2D skin : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
+uniform float powder = 0.0;
 #ifdef NEAR
 uniform sampler2D shape : repeat_disable, filter_linear_mipmap;
 uniform sampler2D worn : repeat_disable, filter_linear_mipmap;
@@ -13,11 +14,28 @@ uniform sampler2D paint : source_color, repeat_disable, filter_linear_mipmap;
 varying vec3 place;
 varying vec3 facing;
 varying flat vec4 one;
+// How this one is turned: past vertex() MODEL_MATRIX is only the group's.
+varying flat mat3 turned;
+varying flat float tall;
 
 void vertex() {
-    place = VERTEX * length(MODEL_MATRIX[0].xyz);
+    tall = length(MODEL_MATRIX[0].xyz);
+    place = VERTEX * tall;
     facing = NORMAL;
     one = INSTANCE_CUSTOM;
+    turned = mat3(MODEL_MATRIX) / tall;
+}
+
+// What shines back from a figure under a roof of its own, in a niche or before a shop: the bright square in front of it
+// with a strip of hazy sky, what it sits on, and all round them the shade of the place. The last number is how little of
+// the open sky is left.
+vec4 sheltered(vec3 to, vec3 front, float rough) {
+    float soft = mix(.16, .62, rough);
+    float before = smoothstep(-soft, soft, dot(to, front) - .20);
+    float under = smoothstep(.10 * soft, -.9 * soft - .25, to.y);
+    float sky = before * smoothstep(-.4 * soft, .8 * soft, to.y - .12) * smoothstep(.72 + .4 * soft, .60 - .6 * soft, to.y);
+    vec3 seen = mix(vec3(.30, .225, .17), mix(vec3(1.36, 1.27, 1.15), vec3(.62, .52, .44), under), before);
+    return vec4(square_light * seen, (1. - .38 * sky) * smoothstep(0., .02, square_light.g));
 }
 
 vec3 thrice(sampler2D t, vec3 p, vec3 w) {
@@ -54,8 +72,8 @@ void fragment() {
     float edge = smoothstep(.53, .74, raised), groove = smoothstep(.47, .30, raised);
     float hollow = clamp((1. - open) * 1.1 + groove * .75 - .08, 0., 1.);
     float use = one.z;
-    vec3 up = (MODEL_MATRIX * vec4(n, 0.)).xyz;
-    float level = clamp(normalize(up).y, 0., 1.);
+    vec3 up = turned * n;
+    float level = clamp(up.y, 0., 1.);
 
     vec3 base;
     float metal, rough, keep = .35;
@@ -103,6 +121,15 @@ void fragment() {
         painted = 0.;
         keep = 0.;
     }
+    if (one.x < 1.5) {
+        // Gold powder in glue on the face, matt, put on again every few years: on gilt figures, and on every other bronze.
+        vec3 head = place / tall;
+        float face = smoothstep(-.006, .010, head.y - .714 - max(.085 - head.z, 0.) * .45) * smoothstep(-.012, .022, head.z) * smoothstep(.128, .110, abs(head.x));
+        face *= smoothstep(.74, .60, edge * .34 + (speck - .5) * .5 + (cloud - .5) * .9 + use * .34) * powder * (one.x > .5 ? 1. : .85 * step(.5, fract(one.y * 7.3)));
+        base = mix(base, mix(vec3(.80, .435, .125), vec3(.38, .17, .05), smoothstep(.25, .9, hollow)) * mix(.86, 1.08, cloud), face);
+        metal = mix(metal, .42, face);
+        rough = mix(rough, .56, face);
+    }
     // The painted hair, eyes and lips of a metal figure, rubbed through to the metal here and there.
     float on = painted * smoothstep(.62, .50, edge * .30 + (speck - .5) * .55 + (cloud - .5) * .7 + use * .40);
     base = mix(base, tint * mix(.8, 1.1, cloud), on);
@@ -119,15 +146,17 @@ void fragment() {
     rough = mix(rough, .95, red);
 
     vec3 wall = normalize(n + rough_ * mix(.42, .16, red) * (1. - dust * .5));
-    vec3 out_ = normalize(mat3(MODEL_MATRIX) * wall);
-    NORMAL = normalize((VIEW_MATRIX * vec4(out_, 0.)).xyz);
+    vec3 out_ = turned * wall;
+    NORMAL = (VIEW_MATRIX * vec4(out_, 0.)).xyz;
     ALBEDO = base * mix(1., .8, rain * (1. - metal));
     METALLIC = metal;
     ROUGHNESS = clamp(rough - .12 * rain, .16, 1.);
     SPECULAR = .5;
     // A dot of the sun's shadow map is as wide as a finger here: the shade of what is that close is in the pictures already.
-    LIGHT_VERTEX = VERTEX + normalize((VIEW_MATRIX * vec4((MODEL_MATRIX * vec4(n, 0.)).xyz, 0.)).xyz) * .03;
+    LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(up, 0.)).xyz * .03;
     AO = mix(keep, 1., open) * mix(1., .72, groove);
     AO_LIGHT_AFFECT = .30;
-    EMISSION = thrown_back(ALBEDO, metal, out_, normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz - CAMERA_POSITION_WORLD)) * AO;
+    vec3 to = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz - CAMERA_POSITION_WORLD);
+    RADIANCE = sheltered(reflect(to, out_), turned[2], ROUGHNESS);
+    EMISSION = thrown_back(ALBEDO, 0., out_, to) * (1. - metal) * AO;
 }

@@ -10,6 +10,12 @@ internal sealed partial class Precinct
 {
     private readonly List<(SpotLight3D Lamp, float Full)> _floods = [];
 
+    /// <summary>The lines of flags, from under the parasol outwards.</summary>
+    internal IReadOnlyList<FlagLines.String> Lines { get; private set; } = [];
+
+    /// <summary>How hard the wind blows at a place in the city just now, nought to one, as the flags show it.</summary>
+    internal float Gust(Vector3 at) => Breeze.Gust(at.X, at.Z, _kit.Seconds, _rain);
+
     // Lines run from under the parasol to the corners of the wall, and to the chortens and poles on the first terrace.
     private void Flags()
     {
@@ -32,6 +38,7 @@ internal sealed partial class Precinct
             flags.Mast(turn * new Vector3(30.2f, terrace + 8.3f, 30.2f), q, q * .7f);
         }
         flags.Tie();
+        Lines = flags.Lines;
     }
 
     private void Hearth(Vector3 at)

@@ -569,6 +569,31 @@ class Glb:
         self.meshes.append(dict(name=name, primitives=prims))
         self.nodes.append(dict(name=name, mesh=len(self.meshes) - 1))
 
+    def take(self, other, name):
+        """A part as another file has it, byte for byte."""
+        doc, blob = other
+        prims = []
+        for old in next(m for m in doc["meshes"] if m["name"] == name)["primitives"]:
+            mat = doc["materials"][old["material"]]["name"]
+            if mat not in self.mats:
+                self.mats.append(mat)
+
+            def copy(i):
+                a = doc["accessors"][i]
+                view = doc["bufferViews"][a["bufferView"]]
+                self.blob.extend(b"\0" * (-len(self.blob) % 4))
+                self.views.append({**view, "byteOffset": len(self.blob)})
+                self.blob.extend(blob[view["byteOffset"] :][: view["byteLength"]])
+                self.access.append({**a, "bufferView": len(self.views) - 1})
+                return len(self.access) - 1
+
+            attr = {k: copy(i) for k, i in old["attributes"].items()}
+            prims.append(
+                dict(attributes=attr, indices=copy(old["indices"]), material=self.mats.index(mat))
+            )
+        self.meshes.append(dict(name=name, primitives=prims))
+        self.nodes.append(dict(name=name, mesh=len(self.meshes) - 1))
+
     def save(self, path):
         doc = dict(
             asset=dict(version="2.0", generator="everest boudha"),
@@ -588,6 +613,14 @@ class Glb:
             out.write(struct.pack("<III", 0x46546C67, 2, 28 + len(head) + len(blob)))
             out.write(struct.pack("<II", len(head), 0x4E4F534A) + head)
             out.write(struct.pack("<II", len(blob), 0x004E4942) + blob)
+
+
+def glb(path):
+    """What a file holds: its description and its bytes."""
+    with open(path, "rb") as f:
+        data = f.read()
+    n = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20 : 20 + n]), data[28 + n :]
 
 
 def openness(p, n, index, occluders, reach, rays):

@@ -62,7 +62,7 @@ All sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) re
 
 ## Asan's sellers and shrines
 
-Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine, and the [latch](#the-car-doors-latch), again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
+Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine, the [latch](#the-car-doors-latch) and those at the [stupa](#the-boudhanath-stupa) again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
 
 | Files | Made with | What is heard |
 |---|---|---|
@@ -78,6 +78,25 @@ They are mono, high-pass filtered, trimmed, faded and levelled. The frying is a 
 ## The car door's latch
 
 latchOut and latchIn, the click as the 4×4's door is opened from the street and from the seat, are one take of ElevenLabs' Sound effects v3, generated on 24 December 2026 on the same free plan and terms: **non-commercial only**, to be made again or replaced before the game is ever sold. It is mono, high-pass filtered, trimmed to 0.46 s, faded and levelled. The inside one has softened treble. The slams that follow are the recorded doorIn and doorOut above.
+
+## The Boudhanath Stupa
+
+Generated with ElevenLabs on the same free plan and terms: **non-commercial only**, to be made again or replaced before the game is ever sold.
+
+| Files | Made with | What is heard |
+|---|---|---|
+| wheel1–4, wheelsRoll | Sound effects v3, 24 December 2026 | A palm that sets a prayer wheel going, and the wheel rolling on its axle, a loop |
+| prayerFlags | Sound effects v3, 24 December 2026 | Flags on a line in the wind, a loop |
+| coo1–4 | Sound effects v3, 24 December 2026 | Pigeons |
+| mantra1–2, puja | Speech, Eleven v4, 24 December 2026 | The mantra under a pilgrim's breath, and chanted in the monastery. All loops, transcribed again to make sure of the words |
+| squareTalk | Sound effects v3, 27 December 2026 | People talking some way off, a loop. A transcription of it finds no words in any language |
+
+Two more loops are laid together from recordings by [tools/boudha/sounds.py](../../tools/boudha/sounds.py), which also makes the loop of squareTalk: the same script gives the same bytes.
+
+| File | Recording | Recordist |
+|---|---|---|
+| squareSteps | Twenty walkers from `stone1`–`6`, `brick1`–`6` and `concrete1`–`6` [above](#footsteps-and-tyre-spray), all CC0 | kyles, Nox_Sound, SecureSubset |
+| clothWind | [Tent Fabric Blow in Heavy Wind](https://freesound.org/people/bmacphail/sounds/569539/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from the climb's `camp.mp3`, without the thump of its nylon | bmacphail |
 
 ## The policeman's whistle
 
