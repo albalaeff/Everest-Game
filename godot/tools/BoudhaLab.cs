@@ -13,7 +13,7 @@ using Godot;
 // Only in a CheckBazaar build: the stupa alone on bare paving under the city's own sky, for a close look.
 // It loads in seconds where the whole city takes minutes on a processor. See docs/kathmandu-boudhanath.md.
 //   EVEREST_LAB=folder EVEREST_LAB_DO="hour:16.6 shot:name:x,y,z:tx,ty,tz:fov push:side,wheel,speed step:seconds
-//     cast:figure:x,y,z:turn,high:coat:wear,dust ring[:first,last] trade:x,z,metres" godot res://tools/boudha-lab.tscn
+//     cast:figure:x,y,z:turn,high:coat:wear,dust ring[:first,last] trade:x,z,metres cost:name:x,y,z:tx,ty,tz:fov" godot res://tools/boudha-lab.tscn
 public partial class BoudhaLab : Node3D
 {
     private readonly Camera3D _view = new() { Near = .045f, Far = 4000 };
@@ -104,6 +104,15 @@ public partial class BoudhaLab : Node3D
         }
     }
 
+    private async System.Threading.Tasks.Task Look(string[] a)
+    {
+        _view.Position = V(a[2]);
+        _view.LookAt(V(a[3]));
+        _view.Fov = N(a[4]);
+        Step(.05f);
+        for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
     private async System.Threading.Tasks.Task Do(string[] a)
     {
         switch (a[0])
@@ -132,13 +141,15 @@ public partial class BoudhaLab : Node3D
                 for (int i = 0; i < (int)w[1]; i++) _place.Row((int)w[0]).Push(i, w[2]);
                 break;
             case "shot":
-                _view.Position = V(a[2]);
-                _view.LookAt(V(a[3]));
-                _view.Fov = N(a[4]);
-                Step(.05f);
-                for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                await Look(a);
                 using (var image = GetViewport().GetTexture().GetImage()) image.SaveJpg(Path.Combine(_folder, a[1] + ".jpg"), .92f);
-                GD.Print($"LAB {a[1]} {Time.GetTicksMsec()} ms draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
+                var (calls, faces) = ViewCost.Drawn();
+                GD.Print($"LAB {a[1]} {Time.GetTicksMsec()} ms draws={calls} tris={faces}");
+                break;
+            // What each kind of thing adds to such a view.
+            case "cost":
+                await Look(a);
+                await ViewCost.Report(this, a[1], true);
                 break;
         }
     }
