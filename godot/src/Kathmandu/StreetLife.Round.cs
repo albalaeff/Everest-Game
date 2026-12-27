@@ -123,6 +123,25 @@ internal sealed partial class StreetLife
         p.Body.Position = Ground(p.Body.Position + Beside(p, step));
     }
 
+    // Two who have come to stand in each other, out of sight or out of a crowd, step apart before anything else.
+    private void Part(Walker p, float dt)
+    {
+        const float wide = .483f;
+        foreach (var o in _near)
+        {
+            var off = (p.Body.Position - o.Body.Position) with { Y = 0 };
+            float apart = off.Length();
+            if (o == p || o == _courier || apart > wide || Abs(p.Body.Position.Y - o.Body.Position.Y) > 1.5f) continue;
+            var way = apart > .02f ? off / apart : LeftOf(-p.Body.Basis.Z);
+            uint mask = p.Body.CollisionMask;
+            p.Body.CollisionMask = mask & ~16u;
+            if (p.Body.TestMove(p.Body.Transform, way * .1f)) way = LeftOf(way) * (Space(p, LeftOf(way), .4f, Vector3.Zero) > .3f ? 1 : -1);
+            if (!p.Body.TestMove(p.Body.Transform, way * .1f)) p.Body.Position = Ground(p.Body.Position + way * Min(.3f * dt, wide + .002f - apart));
+            p.Body.CollisionMask = mask;
+            return;
+        }
+    }
+
     // Beside the player nobody walks into anybody.
     private Vector3 Beside(Walker p, Vector3 step)
     {

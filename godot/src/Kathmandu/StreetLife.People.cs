@@ -109,7 +109,12 @@ internal sealed partial class StreetLife : IThrong
         p.Body.Position = Ground(from);
         (p.Facing, p.Work, p.Cooldown) = (Vector3.Forward.Rotated(Vector3.Up, yaw), to, 1e6f);
         Clothe(p);
-        if (from != to) p.Person.Plan(_day);
+        if (from != to)
+        {
+            p.Person.Plan(_day);
+            Start(p);
+            p.Target = p.Home = to;
+        }
         return p.Pass!;
     }
 
@@ -133,7 +138,9 @@ internal sealed partial class StreetLife : IThrong
         // Where the visitors go.
         bool abroad = p.A.DistanceSquaredTo(Durbar) < 90 * 90 || p.A.DistanceSquaredTo(Thamel) < 110 * 110;
         if (look.Load != Prop.Always || look.Cut is 'b' or 'g') return 0;
-        return p.Person.Job switch
+        // A dark suit is for the office and for a flight.
+        float seldom = p.Person.Job != Trade.Passenger && look.Cut == 'c' ? look.Rig.Id is "m008" or "m016" or "m020" ? .3f : .7f : 1;
+        return seldom * p.Person.Job switch
         {
             Trade.Pilgrim => Is(Role.Devotee | Role.Elder) ? 1 : look.Cut is 'j' or 'v' ? .5f : 0,
             Trade.Keeper => Is(Role.Keeper) ? 1 : 0,
@@ -247,6 +254,7 @@ internal sealed partial class StreetLife : IThrong
     // Who is out at this hour. It is settled when they come into sight: nobody vanishes at noon.
     private bool About(Walker p)
     {
+        if (_own > 0 && p.Person.Id >= _own) return true;
         if (p.Hawks) return !_day.Bandh && _day.Minute is > 380 and < 1190;
         if (p.A == p.B || p.Person.Job is not (Trade.Neighbour or Trade.Visitor or Trade.Runner)) return true;
         return p.Person.Id * 37 % 100 < 100 * _day.Activity(p.A.X < -390);

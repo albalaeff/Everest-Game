@@ -61,9 +61,10 @@ internal sealed partial class Crowd : IThrong
     }
 
     // Whoever comes the other way costs them a little to one side and a little of their pace.
-    private static void Mind(Soul s, ref Vector3 push, ref float pace)
+    private static void Mind(Soul s, Vector3 want, ref Vector3 push, ref float pace)
     {
         if (s.Passer is not { About: true } p) return;
+        p.Errand = Passage.Plan(want * pace);
         push += new Vector3(p.Drift.X, 0, p.Drift.Y);
         pace *= p.Pace;
     }

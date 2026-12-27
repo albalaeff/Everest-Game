@@ -20,7 +20,7 @@ internal sealed class Passage : IGround
 {
     private const uint Walls = 1 | 4 | 8;
     // What the capsule keeps clear beyond the body, and how far off people are looked for.
-    private const float Spare = .026f, Within = 5.8f;
+    private const float Spare = .026f, Within = Press.Outlook + .3f;
 
     internal readonly Press Press = new();
     internal readonly List<IThrong> Throngs = [];

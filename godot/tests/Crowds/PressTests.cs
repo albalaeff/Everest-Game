@@ -200,7 +200,7 @@ public class PressTests
     [InlineData(-.35f)]
     public void OncomingWalkersShareTheRoom(float aside)
     {
-        var man = new Passer { At = new(aside, -6), Yaw = 0, Build = Man, Busy = Busy.Walking, Going = South * 1.2f };
+        var man = new Passer { At = new(aside, -6), Yaw = 0, Build = Man, Busy = Busy.Walking, Errand = South * 1.2f };
         var walk = new Walk(new(0, 3), North, man);
         float side = 0, turns = 0;
         while (walk.At.Y > -4.5f && walk.Time < 6)
@@ -215,6 +215,36 @@ public class PressTests
         Assert.DoesNotContain(Passing.Push, walk.Was);
         Assert.InRange(walk.Aside(man), 0, .75f);
         Assert.InRange(walk.Slowest, 1.2f, 2.56f);
+    }
+
+    [Theory]
+    [InlineData(.75f, -1.9f)]
+    [InlineData(.75f, -2.5f)]
+    [InlineData(.7f, -3.2f)]
+    public void AnOncomingWalkerPassesWhereNobodyStands(float aside, float ahead)
+    {
+        // Somebody stands on the side to which the walker would keep.
+        var man = new Passer { At = new(0, -6), Yaw = 0, Build = Man, Busy = Busy.Walking, Errand = South * 1.3f };
+        var idler = new Passer { At = new(aside, ahead), Yaw = Body.Heading(West), Build = Woman };
+        var walk = new Walk(new(0, 3), North, man, idler);
+        while (walk.At.Y > -4.5f && walk.Time < 6) walk.Go(North, 2.55f, 1 / 60f);
+        Assert.InRange(man.At.X, -.7f, -.4f);
+        Assert.InRange(walk.Slowest, 2.4f, 2.56f);
+        Assert.True(walk.Worst > 0 && walk.Crush > 0);
+    }
+
+    [Fact]
+    public void WhoeverComesToAnAlleyLetsThePlayerOutFirst()
+    {
+        // It ends at -6. Both at their own pace would meet just inside.
+        var woman = new Passer { At = new(0, -8.3f), Yaw = 0, Build = Woman, Busy = Busy.Walking, Errand = South * 1.2f };
+        var walk = new Walk(new(0, 0), North, woman);
+        walk.Walls.AddRange([(new(-.5f, 9), new(-.5f, -6)), (new(.5f, 9), new(.5f, -6))]);
+        while (walk.At.Y > woman.At.Y && walk.Time < 7) walk.Go(North, 2.55f, 1 / 60f);
+        Assert.InRange(woman.At.Y, -8, -6.1f);
+        Assert.DoesNotContain(Passing.Squeeze, walk.Was);
+        Assert.InRange(walk.Slowest, 2.4f, 2.56f);
+        Assert.True(walk.Worst > 0);
     }
 
     [Fact]
@@ -270,7 +300,7 @@ public class PressTests
     [Fact]
     public void WhoeverWalksGoesOnFromWhereTheyWerePushedTo()
     {
-        var man = new Passer { At = default, Yaw = Body.Heading(East), Build = Man, Busy = Busy.Walking, Going = East * .3f };
+        var man = new Passer { At = default, Yaw = Body.Heading(East), Build = Man, Busy = Busy.Walking, Errand = East * .3f };
         var walk = new Walk(new(.05f, 1.4f), North, man);
         walk.Go(North, 2.55f, 1.6f);
         Assert.True(man.At.Y < -.05f, "stands like a post");
@@ -309,7 +339,9 @@ public class PressTests
                     if (q.Busy == Busy.Walking)
                     {
                         q.Absorb();
-                        q.At += Press.Past(q, (q.Going * q.Pace + q.Drift) * dt, People);
+                        q.Going = Press.Past(q, (q.Errand * q.Pace + q.Drift) * dt, People) / dt;
+                        if (Far(q.At + q.Going * dt) is var close && close < .2f && close < Far(q.At)) q.Going = default;
+                        q.At += q.Going * dt;
                         _aside[q] = MathF.Max(_aside[q], MathF.Abs(q.At.X - _lane[q]));
                     }
                 Vector2 wish = way * speed, change = wish - _velocity;

@@ -30,7 +30,8 @@ internal readonly record struct Gap(float Ahead, float Right, float Left, Passer
 internal sealed partial class Press
 {
     /// <summary>Anything narrower is no normal passage for the player, who is 54 cm wide: people start to turn their
-    /// shoulders below about 1.3 of their width between walls and rather earlier between people (Warren and Whang, 1987).</summary>
+    /// shoulders below about 1.3 of their width between walls (Warren and Whang, 1987) and rather earlier between people
+    /// (Hackney and others, 2015).</summary>
     internal const float Passage = .6f;
     /// <summary>What a body turned right round needs, and what the people on both sides try to make of a gap: enough to get
     /// through turned, not enough to walk through.</summary>
@@ -150,7 +151,7 @@ internal sealed partial class Press
         float look = Math.Clamp(.5f + .42f * fast, .9f, 1.75f), first = 99;
         foreach (var q in near)
         {
-            var (ahead, aside, deep, wide) = Place(q, at, way, left);
+            var (ahead, aside, deep, wide) = Then(q);
             if (ahead + deep < -.04f || ahead - deep > look || MathF.Abs(aside) - wide > .33f) continue;
             first = MathF.Min(first, ahead - deep);
         }
@@ -167,10 +168,18 @@ internal sealed partial class Press
         _abreast.Clear();
         foreach (var q in near)
         {
-            var (ahead, aside, deep, wide) = Place(q, at, way, left);
+            var (ahead, aside, deep, wide) = Then(q);
             if (ahead + deep > first && ahead - deep < last && MathF.Abs(aside) - wide < 1.2f) _abreast.Add((aside - wide, aside + wide, q));
         }
         _abreast.Sort((a, b) => a.Low.CompareTo(b.Low));
+        // Somebody who comes the other way and is already making room will be further over by the time the player is there.
+        (float Ahead, float Aside, float Deep, float Wide) Then(Passer q)
+        {
+            var place = Place(q, at, way, left);
+            if (q.Busy == Busy.Walking)
+                place.Aside += Vector2.Dot(q.Going, left) * Math.Clamp(place.Ahead / MathF.Max(.5f, fast - Vector2.Dot(q.Going, way)), 0, .6f);
+            return place;
+        }
         float Could(float a, Passer? right, float b, Passer? other)
         {
             if (right != null) a = Vector2.Dot(right.At - at, left) + right.Home.Reach(left) - Give(right, -left, .4f, near, ground).All;

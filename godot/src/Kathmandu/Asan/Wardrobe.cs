@@ -621,7 +621,8 @@ internal sealed class Wardrobe
             float chest = Mathf.SmoothStep(chin, c.Y - .2f, p.Y);
             return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - chest, B1 = _r.Spine2, W1 = chest };
         }, Nu, Nv, new(.9f, .6f), c + Vector3.Down * .05f);
-        for (int i = _head; i < _hide.Length; i++) _hide[i] = true;
+        // Hair goes under it, a bun or a tail that is part of the head as well.
+        for (int i = _body; i < _hide.Length; i++) _hide[i] |= i >= _head || _v[i].At.Z < c.Z - .05f && _v[i].At.Y < brow - .03f;
     }
 
     internal void Tika()
@@ -833,7 +834,10 @@ internal sealed class Wardrobe
         }
     }
 
-    internal ImporterMesh Mesh()
+    /// <summary>What has been made, for the engine to simplify. It stands there with its knees and elbows bent: made straight, a
+    /// skirt or a sleeve would lose the very rows it folds at. <paramref name="at"/> and <paramref name="normal"/> are how it
+    /// was cut, which is what is drawn.</summary>
+    internal ImporterMesh Mesh(out Vector3[] at, out Vector3[] normal)
     {
         // Leave out what is hidden and what nothing uses.
         var map = new int[_v.Count];
@@ -852,8 +856,7 @@ internal sealed class Wardrobe
             }
         }
         int n = order.Count;
-        var at = new Vector3[n];
-        var normal = new Vector3[n];
+        (at, normal) = (new Vector3[n], new Vector3[n]);
         var uv = new Vector2[n];
         var kind = new Vector2[n];
         byte[] bones = new byte[n * 4], weights = new byte[n * 4], tint = new byte[n * 4];
@@ -888,10 +891,23 @@ internal sealed class Wardrobe
             (bones[0], weights[0]) = ((byte)all[0].Bone, (byte)left);
         }
         static byte B(float x) => (byte)Math.Clamp((int)(x * 255 + .5f), 0, 255);
+        var bent = Bent();
+        var (turned, faced) = (new Vector3[n], new Vector3[n]);
+        for (int k = 0; k < n; k++)
+        {
+            var v = _v[order[k]];
+            float all = Max(1e-5f, v.W0 + v.W1 + v.W2 + v.W3);
+            foreach (var (bone, weight) in stackalloc[] { (v.B0, v.W0), (v.B1, v.W1), (v.B2, v.W2), (v.B3, v.W3) })
+            {
+                turned[k] += bent[bone] * v.At * (weight / all);
+                faced[k] += bent[bone].Basis * v.Normal * weight;
+            }
+            faced[k] = faced[k].Normalized();
+        }
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = at;
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = normal;
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = turned;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = faced;
         arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Godot.Mesh.ArrayType.TexUV2] = kind;
         arrays[(int)Godot.Mesh.ArrayType.Custom0] = bones;
@@ -905,5 +921,21 @@ internal sealed class Wardrobe
         mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, head);
         mesh.GenerateLods(60, 25, []);
         return mesh;
+    }
+
+    // Every bone's way from the modelling pose to one with the knees and the elbows bent.
+    private Transform3D[] Bent()
+    {
+        var bent = new Transform3D[_r.Count];
+        for (int b = 0; b < bent.Length; b++)
+        {
+            float by = 0;
+            foreach (var leg in _r.Legs) by += b == leg.Upper ? -.5f : b == leg.Lower ? .95f : 0;
+            foreach (var arm in _r.Arms) by += b == arm.Lower ? -1.1f : 0;
+            var (turn, joint) = (new Basis(Vector3.Right, by), _r.Bind[b].Origin);
+            var own = new Transform3D(turn, joint - turn * joint);
+            bent[b] = _r.Parent[b] < 0 ? own : bent[_r.Parent[b]] * own;
+        }
+        return bent;
     }
 }

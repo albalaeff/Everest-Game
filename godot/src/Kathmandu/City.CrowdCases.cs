@@ -13,7 +13,8 @@ namespace Everest.Kathmandu;
 
 // What the player does among people in ordinary play, done with the keys of the keyboard and judged: past a few on their
 // way, into a gap from both sides, out of it again, at a run into the thick of them, up to somebody who has a wall behind them,
-// and across Asan when it is busiest. With EVEREST_KTM_BAZAAR set to a folder they are filmed as well.
+// and across Asan when it is busiest. With EVEREST_KTM_BAZAAR set to a folder they are filmed as well, with EVEREST_KTM_VIEW
+// "own" or "out" by the player's own eyes or the camera behind.
 public partial class City
 {
     /// <summary>One tick of a case, seen from its own middle: x to the right of the way, z towards the player's start.</summary>
@@ -57,11 +58,18 @@ public partial class City
         throw new InvalidOperationException("no open place in the park");
     }
 
+    // How far each of them was out of their place at most, on their feet and in the hips.
+    private readonly Dictionary<Passer, float> _gave = [];
+
+    private float Gave(Passer q) => _gave.GetValueOrDefault(q);
+
     /// <summary>The player from a place, the keys "W2.5,.5,S1" pressed one after another for so many seconds, or "W=.1" until
     /// they are so far before the middle, and what came of it.</summary>
     private async Task<List<Moment>> Play(string name, Vector3 start, float yaw, string script, string view = "2.6,1.5,0")
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
+        _gave.Clear();
+        if (OS.GetEnvironment("EVEREST_KTM_VIEW") is { Length: > 0 } other) view = other;
         var seen = new List<Moment>();
         for (int i = 0; i < 50; i++)
         {
@@ -84,7 +92,10 @@ public partial class City
                 float gap = 9;
                 Passer? nearest = null;
                 foreach (var q in _passage.People)
+                {
+                    _gave[q] = Mathf.Max(Gave(q), (q.Off + q.Lean * .5f).Length());
                     if (_passage.You.From(q.Body).Gap is var g && g < gap) (gap, nearest) = (g, q);
+                }
                 seen.Add(new(tick / 60f, frame * (_feet.Position - _stage), frame * ((_feet.Position - last) with { Y = 0 }) * 60, press.Passing, press.Turn, press.Lead, gap, nearest));
                 last = _feet.Position;
                 if (folder != "") await Film(folder, name, tick, view);
@@ -169,8 +180,8 @@ public partial class City
             Must("sparse", pace > 2.4f, $"slowed down to {pace:0.00} m/s");
             Must("sparse", on.All(m => m.Passing is Way.Free or Way.Brush), $"came to {on.Max(m => m.Passing)}");
             Must("sparse", walkers.Concat(standing).All(q => q.Reactions <= 1), "somebody reacted more than once");
-            Must("sparse", standing.All(q => q.Off.Length() < .35f), "somebody who stood aside stepped away");
-            Must("sparse", least < .35f, "nobody was met");
+            Must("sparse", standing.All(q => Gave(q) < .35f), "somebody who stood aside stepped away");
+            Must("sparse", walkers.All(q => seen.Any(m => m.Nearest == q && m.Gap < .8f)), "not all three were met");
             Always("sparse", seen);
             Say("sparse", $"{pace:0.00} m/s, {least * 1000:0} mm from the nearest, reactions {walkers.Concat(standing).Sum(q => q.Reactions)}");
             Clear();
@@ -189,9 +200,9 @@ public partial class City
             Must(name, inside.All(m => m.Lead == 0 || m.Lead == lead), $"led with the {(lead > 0 ? "left" : "right")} shoulder instead");
             Must(name, seen[^1].At.Z < -2, $"got as far as {seen[^1].At.Z:0.00} m");
             Must(name, Mathf.Abs(seen[^1].Turn) < .1f && seen[^1].Speed.Length() > 2.4f, "didn't go back to walking");
-            Must(name, two.All(q => q.Off.Length() < .4f), "somebody was sent off");
+            Must(name, two.All(q => Gave(q) < .4f), "somebody was sent off");
             Always(name, seen);
-            Say(name, $"squeezed for {inside.Count / 60f:0.00} s at {Fast(inside):0.00} m/s with the shoulders turned {Mathf.RadToDeg(inside.Select(m => Mathf.Abs(m.Turn)).DefaultIfEmpty(0).Max()):0}°, {seen.Min(m => m.Gap) * 1000:0} mm between them, they gave {two.Max(q => q.Off.Length()) * 1000:0} mm");
+            Say(name, $"squeezed for {inside.Count / 60f:0.00} s at {Fast(inside):0.00} m/s with the shoulders turned {Mathf.RadToDeg(inside.Select(m => Mathf.Abs(m.Turn)).DefaultIfEmpty(0).Max()):0}°, {seen.Min(m => m.Gap) * 1000:0} mm between them, they gave {two.Max(Gave) * 1000:0} mm");
             Clear();
         }
 
@@ -226,11 +237,11 @@ public partial class City
             var after = seen.Where(m => m.Time > met.Time + .2f && m.Time < met.Time + 1).ToList();
             Must("dense", seen.Where(m => m.Time < met.Time - .5f).Max(m => m.Speed.Length()) > 5, "didn't run");
             Must("dense", Fast(after) < 1.6f, $"ran on at {Fast(after):0.00} m/s among them");
-            Must("dense", many.All(q => q.Off.Length() < .75f), $"somebody was pushed {many.Max(q => q.Off.Length()):0.00} m");
+            Must("dense", many.All(q => Gave(q) < .75f), $"somebody was pushed {many.Max(Gave):0.00} m");
             Must("dense", many.All(q => q.Reactions <= 4), $"somebody reacted {many.Max(q => q.Reactions)} times");
             Must("dense", seen.Any(m => m.Passing == Way.Push), "nobody was pushed");
             Always("dense", seen, .035f);
-            Say("dense", $"from {seen.Max(m => m.Speed.Length()):0.0} to {Fast(after):0.0} m/s on contact, {many.Count(q => q.Reactions > 0)} of {many.Count} reacted, the furthest pushed {many.Max(q => q.Off.Length()) * 1000:0} mm, got {-seen[^1].At.Z:0.0} m in");
+            Say("dense", $"from {seen.Max(m => m.Speed.Length()):0.0} to {Fast(after):0.0} m/s on contact, {many.Count(q => q.Reactions > 0)} of {many.Count} reacted, the furthest pushed {many.Max(Gave) * 1000:0} mm, got {-seen[^1].At.Z:0.0} m in");
             Clear();
         }
 
@@ -251,7 +262,7 @@ public partial class City
             Must("wall", Mathf.Abs(here.X) < .32f - .13f && here.Y > -.2f + .13f, $"stood {here.X:0.00}, {here.Y:0.00} m from the middle, in the wall");
             Must("wall", seen[^1].At.Z > held[^1].At.Z + 2.5f, $"backed away {seen[^1].At.Z - held[^1].At.Z:0.0} m only");
             Always("wall", seen);
-            Say("wall", $"stopped {held[^1].At.Z:0.00} m before them, who gave {backed.Off.Length() * 1000:0} mm and stand {(here.Y + .2f) * 1000:0} mm from the wall at their back, and backed away {seen[^1].At.Z - held[^1].At.Z:0.0} m");
+            Say("wall", $"stopped {held[^1].At.Z:0.00} m before them, who gave {Gave(backed) * 1000:0} mm and stand {(here.Y + .2f) * 1000:0} mm from the wall at their back, and backed away {seen[^1].At.Z - held[^1].At.Z:0.0} m");
             Clear();
         }
 

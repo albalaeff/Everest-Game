@@ -120,7 +120,7 @@ internal static class Looks
         ulong staged = Time.GetTicksMsec();
         var table = chosen.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
         var looks = new Look[table.Length];
-        var meshes = new ImporterMesh[table.Length];
+        var meshes = new (ImporterMesh Mesh, Vector3[] At, Vector3[] Normal)[table.Length];
         Parallel.For(0, table.Length, i =>
         {
             var (id, cut, role, dyes) = table[i];
@@ -186,8 +186,9 @@ internal static class Looks
         return moves;
     }
 
-    private static ArrayMesh[] Levels(ImporterMesh mesh)
+    private static ArrayMesh[] Levels((ImporterMesh Mesh, Vector3[] At, Vector3[] Normal) cut)
     {
+        var mesh = cut.Mesh;
         var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
         // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
@@ -201,16 +202,15 @@ internal static class Looks
                 for (int l = 0; l < mesh.GetSurfaceLodCount(surface) && index.Length / 3 > budget[level][surface]; l++) index = mesh.GetSurfaceLodIndices(surface, l);
                 return index;
             }
-            made[level] = Pack(arrays, [.. Thin(0), .. Thin(1)]);
+            made[level] = Pack(arrays, cut.At, cut.Normal, [.. Thin(0), .. Thin(1)]);
         }
         mesh.Dispose();
         return made;
     }
 
-    private static ArrayMesh Pack(Godot.Collections.Array from, int[] index)
+    private static ArrayMesh Pack(Godot.Collections.Array from, Vector3[] at, Vector3[] normal, int[] index)
     {
         // Keep only the vertices this level uses.
-        var at = from[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var map = new int[at.Length];
         Array.Fill(map, -1);
         var order = new List<int>();
@@ -228,7 +228,7 @@ internal static class Looks
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = Take(at);
-        arrays[(int)Mesh.ArrayType.Normal] = Take(from[(int)Mesh.ArrayType.Normal].AsVector3Array());
+        arrays[(int)Mesh.ArrayType.Normal] = Take(normal);
         arrays[(int)Mesh.ArrayType.TexUV] = Take(from[(int)Mesh.ArrayType.TexUV].AsVector2Array());
         arrays[(int)Mesh.ArrayType.TexUV2] = Take(from[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
         foreach (var custom in new[] { Mesh.ArrayType.Custom0, Mesh.ArrayType.Custom1, Mesh.ArrayType.Custom2 })
@@ -239,7 +239,7 @@ internal static class Looks
         return mesh;
     }
 
-    private static ImporterMesh Tailor(Look look, char cut, int seed, bool beads)
+    private static (ImporterMesh, Vector3[], Vector3[]) Tailor(Look look, char cut, int seed, bool beads)
     {
         var rig = look.Rig;
         var w = new Wardrobe(rig);
@@ -356,6 +356,7 @@ internal static class Looks
         if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
         if (beads) w.Beads(new Acting(rig).Stage(Clip.WalkBeads).Frames[0]);
         look.Bulk = w.Girth();
-        return w.Mesh();
+        var mesh = w.Mesh(out var at, out var normal);
+        return (mesh, at, normal);
     }
 }

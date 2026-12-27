@@ -392,6 +392,7 @@ internal sealed partial class StreetLife
         var aside = left * p.Aside;
         if (p.Pass is { About: true } q)
         {
+            q.Errand = Crowds.Passage.Plan(heading * approach);
             approach *= q.Pace;
             aside += new Vector3(q.Drift.X, 0, q.Drift.Y);
         }
@@ -416,6 +417,7 @@ internal sealed partial class StreetLife
             }
             else body.Position = Ground(body.Position + velocity * dt);
         }
+        else if (p.Stuck > .15f) Part(p, dt);
         float step = start.DistanceTo(body.Position);
         p.Going = (body.Position - start) with { Y = 0 } / dt;
         p.Stuck = alignment > .5f && step < dt * .12f ? p.Stuck + dt : Math.Max(0, p.Stuck - 2 * dt);

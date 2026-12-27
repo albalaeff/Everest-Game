@@ -26,8 +26,10 @@ internal enum Reaction { None, Sway, Aside, Recover, Turn }
 internal sealed class Passer
 {
     // ---- told by their crowd
-    /// <summary>Where their own errand has them, how the hips face there and how fast they go.</summary>
+    /// <summary>Where their own errand has them, how the hips face there and how fast they go just now.</summary>
     internal Vector2 At, Going;
+    /// <summary>For walkers: which way and how fast they would go with no player about.</summary>
+    internal Vector2 Errand { get; set; }
     internal float Yaw;
     internal Busy Busy = Busy.Idle;
     internal Build Build = new(.1f, .145f);
@@ -68,7 +70,7 @@ internal sealed class Passer
     // ---- its own
     internal Vector2 Aim, AimLean, LeanSpeed;
     internal float AimTwist, AimSwivel, AimTuck, Haste = 6.5f, TwistSpeed, SwivelSpeed, TuckSpeed;
-    internal float Seen, Side, Kept, Linger;
+    internal float Seen, Side, Kept, Linger, Think, Share = 1, Lacks;
     internal bool Touched;
 
     internal Vector2 Here => At + Off;
@@ -106,7 +108,7 @@ internal sealed class Passer
     {
         (Off, OffSpeed, Lean, LeanSpeed, Drift, Aim, AimLean) = (default, default, default, default, default, default, default);
         (Twist, Swivel, Notice, Tuck, Jolt, Rest, AimTwist, AimSwivel, AimTuck, Seen, Side, Kept, Linger) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        (TwistSpeed, SwivelSpeed, TuckSpeed) = (0, 0, 0);
+        (TwistSpeed, SwivelSpeed, TuckSpeed, Think, Share, Lacks) = (0, 0, 0, 0, 1, 0);
         (Pace, Backed, Last, Touched) = (1, false, Reaction.None, false);
     }
 

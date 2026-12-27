@@ -38,19 +38,20 @@ internal sealed partial class Press
         return new Grant(twist, sway, step, got + step);
     }
 
-    /// <summary>How far somebody could step one way before a wall or the next person.</summary>
-    private static float Room(Passer q, in Body body, Vector2 way, float far, IReadOnlyList<Passer> near, IGround ground)
+    /// <summary>How far somebody could step one way before a wall or the next person, now or in some seconds.</summary>
+    private static float Room(Passer q, in Body body, Vector2 way, float far, IReadOnlyList<Passer> near, IGround ground, float later = 0)
     {
         float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(body.Yaw), way));
         float room = MathF.Min(far, ground.Clear(body.At, way, far + wide + .04f, q.Build.Deep) - wide - .017f);
         foreach (var r in near)
         {
             if (room <= 0) return 0;
-            if (r == q || (r.Here - body.At).LengthSquared() > 1.7f) continue;
-            float now = body.From(r.Body).Gap;
+            var other = r.Body with { At = r.Body.At + r.Going * later };
+            if (r == q || (other.At - body.At).LengthSquared() > 1.7f) continue;
+            float now = body.From(other).Gap;
             for (float s = room; s > 0; s -= .06f)
             {
-                float then = (body with { At = body.At + way * s }).From(r.Body).Gap;
+                float then = (body with { At = body.At + way * s }).From(other).Gap;
                 if (then > .05f || then >= now) break;
                 room = s - .06f;
             }
@@ -67,53 +68,12 @@ internal sealed partial class Press
         if (q.Kept < 0) (q.Aim, q.AimTwist, q.AimSwivel, q.AimLean, q.AimTuck, q.Haste, q.Backed) = (default, 0, 0, default, 0, 3.6f, false);
         float far = (you.At - q.Here).Length();
         // Whoever walks looks further ahead than whoever stands about.
-        bool aware = far < (q.Busy == Busy.Walking ? 5.4f : Eyesight) && q.Sees(you.At) || far < Hearing || q.Jolt > 0;
+        bool aware = far < (q.Busy == Busy.Walking ? Outlook : Eyesight) && q.Sees(you.At) || far < Hearing || q.Jolt > 0;
         q.Seen = aware ? MathF.Min(1, q.Seen + dt * q.Temper / .22f) : MathF.Max(0, q.Seen - dt / 1.4f);
         float heed = q.Seen >= 1 || q.Notice > 0 && q.Seen > 0 ? Math.Clamp((Eyesight - far) / 1.6f, 0, 1) : 0;
         q.Notice += (heed - q.Notice) * (1 - MathF.Exp(-dt * (heed > q.Notice ? 7 : 2.2f)));
         if (q.Busy == Busy.Walking) Steer(q, dt, you, velocity, near, ground);
         else (q.Drift, q.Pace, q.Side) = (default, 1, 0);
-    }
-
-    // Two who are about to meet each give a little, early, to one side, and stay with that side.
-    private static void Steer(Passer q, float dt, in Body you, Vector2 velocity, IReadOnlyList<Passer> near, IGround ground)
-    {
-        Vector2 r = q.Here - you.At, v = q.Going - velocity, drift = default;
-        float fast = q.Going.Length(), closing = v.LengthSquared(), pace = 1;
-        float t = closing > .02f ? -Vector2.Dot(r, v) / closing : -1;
-        bool meets = q.Seen >= 1 && fast > .1f && t is > 0 and < 1.9f && r.LengthSquared() < 25;
-        if (meets)
-        {
-            var way = q.Going / fast;
-            var left = Body.LeftOf(way);
-            float aside = Vector2.Dot(r + v * t, left);
-            // Shoulders all but touching will do: nobody clears a street for one more passer-by.
-            float wanted = new Body(default, you.Yaw, you.Build).Reach(left) + q.Home.Reach(left) + .03f;
-            if (q.Side != 0 || MathF.Abs(aside) < wanted)
-            {
-                // People keep left here, as the traffic does.
-                if (q.Side == 0) q.Side = MathF.Abs(aside) > .07f ? MathF.Sign(aside) : 1;
-                float miss = wanted - aside * q.Side;
-                if (miss > 0)
-                {
-                    float room = Room(q, q.Body, left * q.Side, .3f, near, ground);
-                    if (room > .06f) drift = left * (q.Side * MathF.Min(miss / MathF.Max(t, .4f), .42f) * Math.Clamp(room / .2f, 0, 1));
-                    // Nowhere to go: rather wait than dance from side to side.
-                    if (miss - room > .05f) pace = Math.Clamp((t - .35f) / 1.1f, 0, 1);
-                    else pace = 1 - .3f * Math.Clamp(miss / .4f, 0, 1);
-                }
-                // The near shoulder goes back as the two pass.
-                if (t < .75f && MathF.Abs(aside) < wanted + .1f)
-                {
-                    q.AimTwist = -q.Side * MathF.Min(q.Reachable, .5f) * Math.Clamp((wanted + .1f - MathF.Abs(aside)) / .2f, 0, 1) * (Vector2.Dot(v, way) > 0 ? 1 : 0);
-                    q.Kept = MathF.Max(q.Kept, .12f);
-                }
-            }
-            q.Linger = .5f;
-        }
-        else if ((q.Linger -= dt) < 0) q.Side = 0;
-        q.Drift += (drift - q.Drift) * (1 - MathF.Exp(-dt * 6));
-        q.Pace += (pace - q.Pace) * (1 - MathF.Exp(-dt * 4.5f));
     }
 
     // The two beside the gap make it wide enough to get through sideways. Whoever has no room leaves it to the other.
@@ -156,7 +116,7 @@ internal sealed partial class Press
         (_onLeft, _onRight) = (0, 0);
         foreach (var q in near)
         {
-            var theirs = q.Going * q.Pace;
+            var theirs = q.Going;
             if ((q.Here - at).LengthSquared() > 1.9f || (theirs - velocity).LengthSquared() < .04f) continue;
             for (float t = 0; t < .4f; t += .12f)
             {

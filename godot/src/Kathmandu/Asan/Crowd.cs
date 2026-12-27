@@ -435,7 +435,7 @@ internal sealed partial class Crowd
         // Two who are caught face to face in a tight place turn a shoulder and squeeze by.
         bool squeeze = s.Stuck > .7f;
         Jostle(s, want, right, squeeze, ref push, ref pace);
-        Mind(s, ref push, ref pace);
+        Mind(s, want, ref push, ref pace);
         foreach (var v in _rides)
             if (v.Hidden) continue;
             else if (v.Haul is { Parked: true }) Skirt(s, v, want, ref push);

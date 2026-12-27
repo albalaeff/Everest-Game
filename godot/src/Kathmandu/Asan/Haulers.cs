@@ -591,7 +591,7 @@ internal sealed partial class Crowd
         if (left > .6f || !last)
         {
             Jostle(s, want, right, s.Stuck > .7f, ref push, ref pace);
-            Mind(s, ref push, ref pace);
+            Mind(s, want, ref push, ref pace);
             foreach (var v in _rides) if (!v.Hidden && v != h.Cart) Meet(s, v.Middle, v.Way * v.Speed, v.Long, v.Wide, want, right, ref push, ref pace);
         }
         var velocity = (want * pace + push * .7f).LimitLength(1.15f);
