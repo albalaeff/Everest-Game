@@ -97,7 +97,7 @@ What code cannot make as well as the real thing. Nothing here stops the level fr
 | Scans or close photo sets, with permission, of the chaityas, Hariti's struts and toranas, the vajra's mandala drum, the stair's animals | relief and wear seen from a hand's breadth | built from plans and distant photographs |
 | Slow-motion video of macaques climbing, leaping, wrestling, sliding | the finer shades of movement | gaits from published measurements |
 | Close photographs of macaque fur, faces and hands | skin and coat at arm's length | painted by script |
-| Trees of the Kathmandu hills (chilaune, katus, utis) with leaves for close view | the wood along the stair | one broadleaf in three sizes |
+| Trees of the Kathmandu hills with leaves for close view | the wood along the stair | [Chilaune, katus, pipal and chir](nepal-trees.md), sharing the original climb routes |
 | Clothes: haku patasi, daura suruwal, monks' and nuns' robes, prayer beads | the pilgrims | the city's figures dressed for the hill |
 | Painted walls and thangkas by a Newar or Tibetan painter | the monastery and the rest houses | plain walls |
 | A recorded, licensed chant | the shrines at dawn and dusk | the city's generated one |

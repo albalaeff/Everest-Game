@@ -135,7 +135,7 @@ internal sealed partial class ValleyFlora
         {
             var previous = ring;
             ring = new Vector3[sides + 1];
-            var direction = points[Max(0,j-1)].DirectionTo(points[Min(points.Length-1,j+1)]);
+            var direction = points[Math.Max(0,j-1)].DirectionTo(points[Math.Min(points.Length-1,j+1)]);
             right = (right - direction * direction.Dot(right)).Normalized();
             for (int i = 0; i <= sides; i++) ring[i] = right.Rotated(direction, Mathf.Tau * i / sides);
             if (j == 0) continue;

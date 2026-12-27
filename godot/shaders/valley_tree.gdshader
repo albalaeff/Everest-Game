@@ -9,7 +9,8 @@ varying vec3 crown_normal;
 
 void vertex() {
     kind = round(UV2.x);
-    crown_normal = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * NORMAL;
+    mat3 to_local = inverse(mat3(MODEL_MATRIX));
+    crown_normal = mat3(VIEW_MATRIX) * transpose(to_local) * NORMAL;
     vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
     float phase = TIME * 1.2 - dot(p.xz, vec2(.078, .036));
     float gust = sin(phase) + .27 * sin(phase * 2.6);
@@ -21,7 +22,7 @@ void vertex() {
     displacement.y = .007 * flex * sin(6. * TIME + p.z * 4.);
     // Invert rotation and nonuniform instance scale so every tree sees the
     // same wind in world metres. The bole is fixed below the first forks.
-    VERTEX += transpose(MODEL_NORMAL_MATRIX) * displacement * exposed * (1. + monsoon);
+    VERTEX += to_local * displacement * exposed * (1. + monsoon);
 }
 
 void fragment() {

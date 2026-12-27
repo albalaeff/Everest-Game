@@ -18,7 +18,7 @@ void vertex() {
 	// All instances, including rotated ones, follow the same world-space gust.
 	vec3 offset = vec3(.86, 0., .42) * (.055 * gust + .009 * flutter);
 	offset.y = .006 * flutter;
-	VERTEX += transpose(mat3(MODEL_MATRIX)) * offset * bend;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset * bend;
 }
 
 void fragment() {

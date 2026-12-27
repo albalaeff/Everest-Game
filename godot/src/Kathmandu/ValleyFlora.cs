@@ -270,6 +270,7 @@ internal sealed partial class ValleyFlora
         var node = new MultiMeshInstance3D
         {
             Multimesh = batch, MaterialOverride = surface,
+            ExtraCullMargin = group[0].Model >= 0 && !profiles ? .30f : 0,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         };
         parent.AddChild(node);
