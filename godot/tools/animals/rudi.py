@@ -45,7 +45,7 @@ def face(p):
     # Bring the brow forward. Round it over the temples and across the
     # forehead, keeping the slight hollow where the blaze meets the stop.
     centre = smooth(0.059, 0, out)
-    high = y + 0.021 * dome + 0.022 * crown * centre
+    high = y + 0.019 * dome + 0.018 * crown * centre
     high -= 0.018 * smooth(0.669, 0.620, y)
     ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.048 * smooth(0.362, 0.464, f)
     ahead += (0.009 + 0.006 * centre) * dome * smooth(0.265, 0.350, f)
@@ -55,24 +55,31 @@ def face(p):
     a, b, c = out - 0.0255, y - 0.704, f - 0.3585
     near = smooth(0.042, 0.012, np.sqrt(a * a + b * b + c * c))
     angle = 0.272
-    projected = 0.0445 + 1.70 * (np.cos(angle) * a - np.sin(angle) * c)
+    projected = 0.0445 + 1.65 * (np.cos(angle) * a - np.sin(angle) * c)
     wide += near * smooth(0, 0.013, out) * (np.sign(x) * projected - wide)
-    high += near * (0.698 + 1.54 * b - 0.073 * a - high)
-    ahead += near * (0.362 + 1.42 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
+    high += near * (0.698 + 1.72 * b - 0.042 * a - high)
+    ahead += near * (0.362 + 1.61 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
     # Round the whisker pads into the short bridge. The lips fall furthest
     # just outside the chin, curving back up at the corners of the mouth.
     jowl = smooth(0.375, 0.430, f) * smooth(0.674, 0.644, y) * smooth(0.617, 0.637, y)
     lobe = np.exp(-(((out - 0.016) / 0.012) ** 2))
     ahead += 0.011 * jowl * lobe
-    high -= jowl * (0.003 + 0.014 * lobe)
+    high -= jowl * (0.003 + 0.010 * lobe)
+    # The soft lower lip shows between the two pads when the jaw is closed.
+    chin = smooth(0.650, 0.627, y) * smooth(0.364, 0.419, f) * smooth(0.022, 0.004, out)
+    high -= 0.010 * chin
+    ahead += 0.006 * chin
     wide += 0.073 * x * jowl
     high -= 0.006 * smooth(0.646, 0.620, y) * smooth(0.361, 0.405, f)
     # A low, rounded triangle with a fuller bottom edge. Broaden the
     # septum below the nostrils without pulling out the wings at the side.
     leather = smooth(0.426, 0.454, f) * smooth(0.636, 0.657, y)
     lower = smooth(0.669, 0.662, y)
-    wide += x * leather * (0.012 + 0.45 * lower * smooth(0.020, 0.008, out))
-    top = 0.662 + 1.48 * (y - 0.668) + 0.002 * smooth(0.002, 0.011, out)
+    # Narrow the outer rim towards the base and sweep its corners back up.
+    base = smooth(0.665, 0.657, y)
+    wide += x * leather * (0.027 + (0.43 * lower - 0.66 * base) * smooth(0.020, 0.008, out))
+    top = 0.662 + 1.50 * (y - 0.668) + 0.002 * smooth(0.002, 0.011, out)
+    top += lower * (0.0057 * smooth(0.002, 0.011, out) - 0.0025)
     high += (top - high) * leather
     ahead += 0.008 * leather
     # Match the shaded nares in beast.gdshader, including their sloping
@@ -98,7 +105,7 @@ def hanging_ear(h, names, side, sign):
     width = (0.037 + 0.006 * t) * profile
     length = (0.061 + 0.017 * t) * profile
     x = 0.049 + 0.065 * (1 - (1 - t) ** 2.4) + (width + wave * profile) * np.sin(a)
-    y = 0.769 - 0.209 * t + 0.012 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
+    y = 0.780 - 0.220 * t + 0.014 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
     z = -0.312 + 0.024 * t + (length + wave * profile) * np.cos(a) + 0.006 * np.sin(t * 9)
     # UV seam along the trailing edge. The front is one continuous island.
     uv = np.c_[0.009 + (0.5 if sign < 0 else 0) + 0.482 * a / (2 * np.pi), 0.785 + 0.209 * t]
@@ -183,7 +190,8 @@ def save(folder):
     # the nose soft all the way to the lip, with longer ends on the sides.
     muzzle = smooth(0.388, 0.420, -z) * smooth(0.672, 0.649, y) * smooth(0.627, 0.640, y)
     muzzle *= h.kind == 0
-    hair += (0.003 + 0.005 * smooth(0, 0.021, abs(x))) * muzzle + paws * 0.026
+    hair += (0.005 + 0.006 * smooth(0, 0.021, abs(x))) * muzzle + paws * 0.026
+    hair += 0.008 * smooth(0.639, 0.619, y) * smooth(0.375, 0.420, -z)
     comb += np.c_[2.1 * np.tanh(100 * x) * muzzle, -2.6 * muzzle, -0.54 * muzzle]
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
     comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.39 * tail]

@@ -78,7 +78,7 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     brow = np.hypot(brow, (out - 24) / 16)
     russet = mix(russet, dye("e39549"), step(1.88, 0.27, brow + 0.25 * strand) * 0.72)
     russet = mix(russet, dye("72351b"), step(1.35, 0.73, orbit + 0.18 * fringe))
-    russet = mix(russet, dye("23191a"), step(0.99, 0.59, orbit + 0.13 * fine))
+    russet = mix(russet, dye("261915"), step(0.95, 0.64, orbit + 0.13 * fine))
     # Honey tips, dark roots and long, loose waves on the falling ears.
     curl = np.sin(0.31 * (x - 295) + 1.8 * np.sin(z * 0.20 + side * 0.19) + 2 * bloom)
     wave = 0.46 * lock + 0.27 * strand + 0.14 * fine + 0.60 * fleck + 0.26 * curl
@@ -93,7 +93,7 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     milk = mix(milk, dye("908783"), silver * 0.67)
     cleft = step(3.7, 0.4, out + 0.7 * fringe) * muzzle_hair
     milk = mix(milk, dye("503d39"), cleft * 0.59)
-    milk = mix(milk, dye("db9f8d"), 0.48 * step(643, 617, z) * chin.clip(0, 1) * step(17, 3, out))
+    milk = mix(milk, dye("db9f8d"), 0.60 * step(643, 622, z) * chin.clip(0, 1) * step(17, 3, out))
     colour = mix(milk, russet, patch)
     long_hair = step(0.009, 0.048, length)
     tone = 0.072 * fine + 0.085 * strand + (0.055 + 0.075 * long_hair) * lock

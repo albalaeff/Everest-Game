@@ -26,7 +26,7 @@ internal static class RudiCoat
             var at = At(skin.Points, i);
             if (Mathf.Abs(at.X) > .030f && at.Y is > .627f and < .658f && at.Z < -.395f)
                 cheeks[at.X < 0 ? 0 : 1].Add(i);
-            if (at.Z < -.398f && at.Y is > .609f and < .645f && Mathf.Abs(at.X) > .005f &&
+            if (at.Z < -.398f && at.Y is > .609f and < .638f && Mathf.Abs(at.X) > .002f &&
                 skin.Bare[i] < 80 && (Joint)skin.Bones[4*i] == Joint.Head)
                 muzzle.Add(i);
             if (skin.Hair[i] < 67 || skin.Bare[i] > 70) continue;
@@ -63,9 +63,9 @@ internal static class RudiCoat
             {
                 // Fine guard hairs soften the line where the white pads
                 // overlap the pink chin. Leave the centre parting clear.
-                length = Pick(.005f, .011f);
-                width = Pick(.00048f, .0012f);
-                comb = new Vector3(p.X * 15, -1, -.22f).Normalized();
+                length = Pick(.008f, .014f);
+                width = Pick(.0006f, .0016f);
+                comb = new Vector3(p.X * 11, -1, -.22f).Normalized();
                 across = n.Cross(comb).Normalized();
                 bend = .0005f;
             }

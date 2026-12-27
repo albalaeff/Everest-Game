@@ -20,6 +20,8 @@ public partial class City
     // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
     // "name:=Palm:side,up,ahead:fov[:nth[:aim]]" waits until the nth policeman from Ratna Park stops a street, "=Wave"
     // until he calls one on, and looks at him from his left, up and towards that street.
+    // "name:=Hear:..." records the sound along a walk (City.SoundCheck.cs), "=Walk" sees that one gets
+    // through on foot (City.WalkCheck.cs).
     // Debug builds only.
     private async void ShootBazaar()
     {
@@ -89,12 +91,27 @@ public partial class City
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()}");
                 continue;
             }
+            if (part[1][0] == '%')
+            {
+                await ShootBird(view, part, System.IO.Path.Combine(folder, part[0]));
+                continue;
+            }
             if (part[1] == "=Kora")
             {
                 await ShootKora(view, [.. part[2].Split(',').Select(Number)], Number(part[3]), part.Length > 4 ? Number(part[4]) : 0, part.Length > 5 ? Number(part[5]) : 3, settle);
                 using var walk = GetViewport().GetTexture().GetImage();
                 walk.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
                 GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} off={_valley.Boudhanath.Beside(Player).Off:F2} hand={_onWheels:F2} grip={_traveller.GripError * 1000:F0} mm speed={_feet.Velocity.Length():F2} wheel={_palm.Side}/{_palm.Wheel} said={Notice}");
+                continue;
+            }
+            if (part[1] == "=Hear")
+            {
+                await Hear(view, System.IO.Path.Combine(folder, part[0]), [.. part[2].Split(',').Select(Number)], [.. part[3].Split(',').Select(Number)], Number(part[4]), part.Length > 5, settle);
+                continue;
+            }
+            if (part[1] == "=Walk")
+            {
+                await Walk(folder, part[0], part[2], part.Length > 3 ? Number(part[3]) : 0, settle);
                 continue;
             }
             if (part[1][0] == '=')

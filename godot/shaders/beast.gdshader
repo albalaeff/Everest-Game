@@ -60,26 +60,25 @@ void fragment() {
 			c = mix(c, vec3(.012, .007, .006), smoothstep(.72, .82, r));
 			c = mix(c, vec3(.30, .22, .19), smoothstep(.86, .95, r));
 		} else if (cavalier) {
-			// The lower iris catches light through the cornea even though
-			// the surface there faces down. Fade fine fibres before they alias.
-			float detail = 1. - smoothstep(.035, .11, fine * 50.);
-			float fibre = mix(.5, ray, detail);
-			float lower = 1. - smoothstep(-.58, .30, e.y);
-			float iris = smoothstep(.39, .48, r + .026 * (fibre - .5)) * (1. - smoothstep(.68, .88, r));
-			vec3 brown = mix(vec3(.045, .018, .010), vec3(.112, .051, .026), lower);
-			c = mix(vec3(.002, .0016, .002), brown * (.79 + .42 * fibre), iris);
-			c = mix(c, vec3(.043, .032, .030), smoothstep(.88, 1., r));
-			// A broad reflection of the sky above the horizon and a narrow
-			// bright break in it. Let the brow shade the top of the globe.
+			// Rudi's eyes show a rim of warm brown around the dark pupil.
+			// Keep both tied to the eye UVs through glances and blinks.
+			float fibre = mix(ray, .5, smoothstep(.001, .003, fine));
+			float lower = 1. - smoothstep(-.52, .25, e.y);
+			float iris = smoothstep(.32, .42, r + .026 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
+			vec3 brown = mix(vec3(.042, .017, .008), vec3(.137, .061, .023), lower);
+			c = mix(vec3(.002, .0018, .003), brown * (.79 + .42 * fibre), iris);
+			c = mix(c, vec3(.032, .017, .015), smoothstep(.89, 1., r));
+			// A sharp, broken catchlight under the brow. Keep the sky dim
+			// so it doesn't wash out the pupil in the shadow of the terminal.
 			vec3 glint = reflect(-VIEW, NORMAL);
-			float elevation = (INV_VIEW_MATRIX * vec4(glint, 0.)).y;
-			float sky = smoothstep(.04, .56, elevation);
-			float exposed = (1. - smoothstep(.34, .85, e.y)) * (1. - smoothstep(.80, 1., r));
-			vec2 offset = vec2(glint.x + .31, glint.y + .20 * glint.x - .39);
-			float spot = length(offset / vec2(.18, .095));
-			float window = (.43 * exp(-1.3 * spot * spot) + .044 * exp(-.17 * spot * spot)) * smoothstep(.12, .65, glint.z);
-			EMISSION = vec3(.014, .005, .002) * lower * iris + exposed *
-				(vec3(.009, .016, .026) * sky + vec3(.78, .91, 1.) * window);
+			float sky = smoothstep(.09, .60, (INV_VIEW_MATRIX * vec4(glint, 0.)).y);
+			float exposed = 1. - smoothstep(.72, .98, r);
+			vec2 offset = glint.xy - vec2(-.33, .42);
+			float spot = length(vec2(offset.x, offset.y + .18 * offset.x) / vec2(.223, .118));
+			float edge = length((offset - vec2(.214, -.11)) / vec2(.066, .089));
+			float window = (.88 * (1. - smoothstep(.36, 1.1, spot)) + .29 * (1. - smoothstep(.24, 1.1, edge))) * smoothstep(.22, .76, glint.z);
+			EMISSION = vec3(.032, .012, .004) * lower * iris + exposed *
+				(vec3(.003, .005, .009) * sky + vec3(.75, .90, 1.) * window);
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));
@@ -91,11 +90,11 @@ void fragment() {
 		// The lids' shadow on the ball.
 		c *= mix(.30, 1., smoothstep(1., .52, UV.y));
 		open = 1.;
-		rough = cavalier ? .15 : .05;
-		shine = cavalier ? .30 : .55;
+		rough = cavalier ? .085 : .05;
+		shine = cavalier ? .105 : .55;
 	} else if (kind == 2) {
 		c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
-		float cell = pebbles(v_bind * (cow ? 210. : (cavalier ? 455. : 640.)));
+		float cell = pebbles(v_bind * (cow ? 210. : (cavalier ? 545. : 640.)));
 		float far = cavalier ? smoothstep(.0008, .0023, fine) : smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
 		c *= mix(.72 + .42 * cell, 1., far);
 		NORMAL = raised(NORMAL, VERTEX, cell * (cow ? .00028 : .00016) * (1. - far));
@@ -114,7 +113,7 @@ void fragment() {
 			float mottling = .79 + .42 * soft_noise(v_bind * 210.);
 			c = mix(vec3(.044, .038, .039) * mottling * (.68 + .64 * grain), vec3(.0015, .001, .002), recess);
 			shine = (.28 + .26 * grain) * (1. - recess);
-			rough = .48 - .17 * grain + .27 * recess;
+			rough = .45 - .13 * grain + .27 * recess;
 		}
 	} else if (kind == 3) {
 		// Gums, tongue and palate, wet.
@@ -152,7 +151,9 @@ void fragment() {
 			vec3 orbit = vec3(abs(v_bind.x) - .0445, v_bind.y - .698, v_bind.z + .362);
 			float rim = bare * (1. - smoothstep(.021, .032, length(orbit))) * smoothstep(0., .006, -orbit.y);
 			rough = mix(rough, .16, rim);
-			shine = mix(shine, .54, rim);
+			shine = mix(shine, .42, rim);
+			float tear = pow(max(0., dot(NORMAL, VIEW)), 6.) * smoothstep(-.016, -.008, orbit.y);
+			EMISSION = vec3(.063, .068, .075) * rim * tear;
 		}
 		BACKLIGHT = c * vec3(.30, .09, .06) * bare;
 		up = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);

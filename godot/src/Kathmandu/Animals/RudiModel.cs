@@ -237,7 +237,7 @@ internal sealed partial class RudiModel : IFurred
         p.Neck += .21f * _pitch + .07f * _bark - .12f * (1 - _run);
         dog.NoseAt = null;
         p.Head += .70f * _pitch + .16f * _bark;
-        p.Lids = .116f * (1 - _run);
+        p.Lids = .028f * (1 - _run);
         float pant = _pant * (1 - _bark) * (1 - _bow);
         p.Jaw += .59f * _bark + (.25f + .046f * Sin(13 * _clock)) * pant;
         p.Tongue = .59f * pant;
