@@ -247,7 +247,7 @@ public partial class City
                     render($"follow-{i:D2}", image);
                 }
                 var size = GetViewport().GetVisibleRect().Size;
-                var centre = _camera.UnprojectPosition(Player + Vector3.Up * .97f) / size;
+                var centre = _camera.UnprojectPosition(_traveller.BodyCentre) / size;
                 miss = Mathf.Max(miss, centre.DistanceTo(Vector2.One * .5f));
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
                 if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
@@ -256,7 +256,7 @@ public partial class City
             }
             GD.Print($"KTM FOLLOW centre error {miss:F4} walk lift {walk:F3} run lift {run:F3}");
             verify(miss < .015f, "traveller centered through walk, run, backstep and turn");
-            verify(walk > .025f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
+            verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
             Handle(camera);
             verify(!_outsideView, "return to first person");
@@ -266,6 +266,9 @@ public partial class City
 
 internal sealed partial class Traveller
 {
+    // Physics can be a tick ahead of both the visible model and its camera.
+    internal Vector3 BodyCentre => _root.GlobalPosition + Vector3.Up * .97f;
+
     // Clearance of the higher shoe above the level arrivals floor, after IK.
     internal float ShoeLift()
     {

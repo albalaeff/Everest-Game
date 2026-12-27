@@ -19,7 +19,7 @@ internal sealed partial class Traveller
     private readonly Limb[] _sides;
     private Transform3D _space;
     private Vector3 _direction;
-    private float _phase, _blend, _heading, _run;
+    private float _phase, _blend, _heading, _run, _outsideStride, _bank;
     private bool _walking;
 
     internal bool Visible => _root.Visible;
@@ -109,7 +109,7 @@ internal sealed partial class Traveller
         Orient(lower, Frame((dir * d - elbow).Normalized()));
     }
 
-    internal float Step(CharacterBody3D feet, Vector3 travel, float yaw, float dt)
+    internal float Step(CharacterBody3D feet, Vector3 travel, float yaw, float dt, bool outside = false)
     {
         float speed = travel.Length() / dt;
         _run = Mathf.MoveToward(_run, Mathf.SmoothStep(2.6f, 5.55f, speed), dt * 6);
@@ -117,7 +117,12 @@ internal sealed partial class Traveller
         // Reverse the whole performance on a backstep, including opposite arm
         // swing and toe roll. Sound and head movement still count distance.
         bool reverse = travel.Dot(Vector3.Back.Rotated(Vector3.Up, yaw)) > .2f * travel.Length();
-        _phase = Mathf.PosMod(_phase + (reverse ? -advance : advance), Mathf.Tau);
+        // Change pace without restarting either foot or changing the clock used by the eye.
+        // A full-speed run covers 3.1 m per pair of steps, including flight.
+        _outsideStride = Mathf.MoveToward(_outsideStride, outside && Underfoot is null ? 1 : 0, dt * 6);
+        float pace = Mathf.Lerp(1.55f, 2.45f, _run) / Mathf.Lerp(1.68f, 3.1f, _run);
+        float step = advance * Mathf.Lerp(1, pace, _outsideStride);
+        _phase = Mathf.PosMod(_phase + (reverse ? -step : step), Mathf.Tau);
         _blend = Mathf.MoveToward(_blend, Mathf.SmoothStep(.03f, 1.65f, speed), dt * 7);
         if (speed > .03f)
         {
@@ -173,10 +178,33 @@ internal sealed partial class Traveller
         for (int i = 0; i < _standing.Length; i++)
             _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), weight));
 
+        float outside = Underfoot is null ? _outsideStride : 0;
+        float free = (_external ? outside : 0) * weight * (1 - Mathf.Clamp(Mathf.Max(cue.Left.Weight, cue.Right.Weight)
+            + cue.Squat + cue.Bend, 0, 1));
+        _bank = Mathf.Lerp(_bank, Mathf.Clamp(turn, -.4f, .4f), 1 - Mathf.Exp(-12 * dt));
+        if (free > 0)
+        {
+            // The walk rises over the support leg. A runner compresses there
+            // and rises between contacts. Keep shoe targets in floor space.
+            var drop = Vector3.Down * (free * _run * (.031f + .047f * Mathf.Cos(2 * _phase)));
+            _model.Position += drop;
+            _space.Origin += drop;
+        }
         // On this Biped rig both thighs descend from Spine. Preserve the
         // sampled feet before hinging the torso, then solve back to the floor.
         var leftFoot = Pose(_sides[0].Foot);
         var rightFoot = Pose(_sides[1].Foot);
+        if (free > 0)
+        {
+            // Lead with the chest, keep the gaze level and bank into turns.
+            var local = _root.Basis.Transposed() * _direction;
+            float lean = local.Z * free * Mathf.Lerp(.035f, .20f, _run);
+            float bank = free * _bank * Mathf.Lerp(.10f, .32f, _run);
+            var tip = new Basis(Vector3.Back, bank) * new Basis(Vector3.Right, lean);
+            var head = Pose(_head).Basis;
+            Orient(_spine, tip * Pose(_spine).Basis);
+            Orient(_head, head);
+        }
         if (cue.Bend > 0)
         {
             int waist = _rig.GetBoneParent(_spine);
@@ -192,8 +220,12 @@ internal sealed partial class Traveller
             float tuck = _run * weight;
             if (tuck > 0)
             {
-                Orient(limb.Arm, new Basis(Vector3.Right, -.25f * tuck) * Pose(limb.Arm).Basis);
-                Orient(limb.Elbow, new Basis(Vector3.Right, .92f * tuck) * Pose(limb.Elbow).Basis);
+                // The elbow trails each change of direction at the shoulder.
+                float drive = free * _run * limb.Side;
+                float upper = -.25f * tuck + drive * .23f * Mathf.Sin(_phase);
+                float elbow = .92f * tuck + drive * .12f * Mathf.Sin(_phase - .42f);
+                Orient(limb.Arm, new Basis(Vector3.Right, upper) * Pose(limb.Arm).Basis);
+                Orient(limb.Elbow, new Basis(Vector3.Right, elbow) * Pose(limb.Elbow).Basis);
             }
             var foot = limb.Side < 0 ? leftFoot : rightFoot;
             var target = foot.Origin - _model.Position;
@@ -204,7 +236,10 @@ internal sealed partial class Traveller
             // uses a shorter support interval and a higher, longer return swing.
             float cycle = Mathf.Wrap(_phase / Mathf.Tau + (limb.Side > 0 ? .5f : 0), 0f, 1f) - .5f;
             float swing = Mathf.SmoothStep(.135f, .32f, Mathf.Abs(cycle));
-            float running = -Mathf.Clamp(cycle * 2.45f, -.34f, .34f)
+            // Match the planted shoe to ground speed. Leave more room for
+            // the push behind the hip than for the landing in front.
+            float running = -Mathf.Clamp(cycle * Mathf.Lerp(2.45f, 3.1f, outside),
+                -.34f - .02f * outside, .34f + .06f * outside)
                 * (1 - Mathf.SmoothStep(.25f, .5f, Mathf.Abs(cycle)));
             stride = Mathf.Lerp(stride, running, _run);
             target.X += travel.X * stride * .65f * weight;
@@ -236,7 +271,14 @@ internal sealed partial class Traveller
                 // The clip has up to 19 mm of baked-in toe penetration on release.
                 float sole = Sole(foot.Basis);
                 float lift = Mathf.Max(0, target.Y - sole - .008f);
-                target.Y = sole + pivotLift + Mathf.Lerp(lift, .115f * swing, _run * weight);
+                // Lift the passing toe on the walk. On the run the heel folds
+                // early behind the knee, then drops as the lower leg extends.
+                float passing = Mathf.SmoothStep(.27f, .5f, Mathf.Abs(cycle));
+                lift = Mathf.Max(lift, outside * weight * .038f * passing);
+                float air = cycle < 0 ? cycle + 1 : cycle;
+                float recovery = Mathf.SmoothStep(.15f, .37f, air) * (1 - Mathf.SmoothStep(.37f, .85f, air));
+                float clearance = Mathf.Lerp(.115f * swing, .195f * recovery, outside);
+                target.Y = sole + pivotLift + Mathf.Lerp(lift, clearance, _run * weight);
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
                 foot.Basis = new Basis(new Quaternion(Vector3.Up, up)) * foot.Basis;
             }

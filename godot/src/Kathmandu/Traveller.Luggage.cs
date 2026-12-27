@@ -43,6 +43,7 @@ internal sealed partial class Traveller
 
     internal void ResetStance()
     {
+        _outsideStride = _bank = 0;
         _planted = _walking = false;
         _pivotBlend = _phase = _run = _blend = 0;
     }
