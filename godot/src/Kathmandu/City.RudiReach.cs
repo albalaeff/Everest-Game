@@ -57,8 +57,7 @@ public partial class City
             CollisionMask = Walls | 4 | Traffic | People
         };
         reach.Transform = new(axes, Player + axes * new Vector3(0, 1.01f, -.32f));
-        using var hits = GetWorld3D().DirectSpaceState.IntersectShape(reach, 1);
-        return hits.Count == 0;
+        return GetWorld3D().DirectSpaceState.IntersectShape(reach, 1).Count == 0;
     }
 
     // First let the suitcase stand on its wheels, then offer both hands. Rudi

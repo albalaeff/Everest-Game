@@ -43,7 +43,7 @@ internal sealed class Boarding
 
     // Both shoes are still planted outside before the first step towards the sill and
     // again after the last step away. The door can finish swinging as the hand lets go.
-    private float WaitAt => Act.Entering ? Act.LeftSteps[0].Lifts : Act.RightSteps[^1].Lands;
+    private float WaitAt => Act.Entering ? Act.LeftSteps[0].Lifts : Act.LeftSteps[^1].Lands;
     internal bool OpenForRudi => Time >= WaitAt && _car.Door.Angle >= .985f * _room;
 
     /// <summary>Where the eyes are and which way they look: on the chassis, with a level horizon outside.</summary>
@@ -92,7 +92,7 @@ internal sealed class Boarding
     private Basis Frame(float sit) => new Basis(Vector3.Up, _car.GlobalRotation.Y).Slerp(_car.GlobalBasis.Orthonormalized(), sit);
     private Basis Turned(float t) => Frame(Act.Sit.At(t)) * new Basis(Vector3.Up, _yaw.At(t));
 
-    internal void Step(float dt, bool waitForRudi)
+    internal void Step(float dt, bool waitForRudi = false)
     {
         if (Act.Entering && waitForRudi) _swing = Mathf.Min(1.14f, _swing + dt);
         Time = Mathf.Min(waitForRudi ? WaitAt : Act.Length, Time + dt);

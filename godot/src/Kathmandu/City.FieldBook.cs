@@ -105,6 +105,8 @@ public partial class City
             break;
         }
         if (spot == null) { Say("The square is busy. Try again in a moment."); return; }
+        ResetRudiGreeting();
+        _rudiTracks.Clear();
         _feet.Position = spot.Value;
         _feet.Velocity = Vector3.Zero;
         _feet.ResetPhysicsInterpolation();

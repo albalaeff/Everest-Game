@@ -74,7 +74,11 @@ public partial class City
             // Same short fade as the traveller's far-door transfer. Avoid a
             // jump through a closed panel or an endless wait on blocked ground.
             Fade = _rudiCrossing / .22f;
-            if (Fade < 1.4f) return true;
+            if (Fade < 1.4f)
+            {
+                if (!entering) RudiPassenger();
+                return true;
+            }
             if (entering) RudiPassenger();
             else SpawnRudi();
             _rudiAboard = entering;

@@ -11,7 +11,7 @@ internal sealed partial class RudiModel
     private readonly Node3D _body, _neck, _head, _jaw;
     private readonly Node3D[] _eyes, _ears, _tail = new Node3D[5];
     private readonly Limb[] _legs = new Limb[4];
-    private float _phase, _move, _run, _step, _nod, _wag;
+    private float _phase, _move, _run, _step, _nod, _wag, _breath;
     private readonly AudioStreamPlayer3D _voice = new() { Name = "Voice", UnitSize = 1.6f, VolumeDb = -14, MaxDistance = 24 };
     private readonly AudioStream[] _barks = new AudioStream[5];
 
@@ -176,7 +176,8 @@ internal sealed partial class RudiModel
         _phase = (_phase + dt * _step * _move) % 1;
         _wag += dt * (6 + _move * 5 + rear * 7 + bow * 8);
         float gait = Mathf.Sin(Mathf.Tau * _phase) * _move, bounce = gait * gait;
-        float breath = Mathf.Sin(clock * Mathf.Lerp(3.1f, 1.7f, asleep));
+        _breath = (_breath + dt * Mathf.Lerp(3.1f, 1.7f, asleep)) % Mathf.Tau;
+        float breath = Mathf.Sin(_breath);
         float bob = .003f * breath + .012f * bounce + bark * .012f;
         var hip = new Vector3(.015f * fidget, .249f + bob - sit * .157f, .136f - sit * .04f);
         var shoulder = new Vector3(0, .25f + bob - .13f * bow - .141f * lie, -.135f + .031f * sit);

@@ -60,7 +60,7 @@ public partial class City
             }
             GD.Print($"KTM DOOR {name} to frame {Engine.GetFramesDrawn()}: grip {grip * 1000:F0} mm at {late:F2} s, eyes {fastest:F1} m/s {spin:F1} rad/s at {whirl:F2} s, door {open:F2}");
             GD.Print($"KTM DOG {name} hop={hopped} cut={_rudiCut} delay={_rudiDoorWait:F2} at={Vehicle.ToLocal(_rudiAt)}");
-            if (name == "in-near") verify(hopped, "Rudi springs through the open door");
+            if (name is "in-near" or "out-own") verify(hopped, name + " Rudi springs through the open door");
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");
             verify(acted != cut, name + (cut ? " by the other door" : " through the driver's door"));
             verify(grip < .03f, name + " with its hands on the door");

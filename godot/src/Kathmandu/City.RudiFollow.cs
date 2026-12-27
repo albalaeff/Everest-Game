@@ -38,8 +38,7 @@ public partial class City
         }
         probe.Transform = new(Basis.Identity, end);
         probe.Motion = Vector3.Zero;
-        using var hits = space.IntersectShape(probe, 1);
-        return hits.Count == 0;
+        return space.IntersectShape(probe, 1).Count == 0;
     }
 
     // New arrival or a deliberate change of location, e.g. the walking tour.
