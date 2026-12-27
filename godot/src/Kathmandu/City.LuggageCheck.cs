@@ -270,9 +270,33 @@ public partial class City
             verify(crown > .49f && ground < .96f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
+            if (exerciseCancel) await CheckFollowWall(frames, verify);
             Handle(camera);
             verify(!_outsideView, "return to first person");
         }
+    }
+
+    // Back the camera against the solid section of the passport wall (near
+    // face at x=674.5). Keep the same heading while moving away from it.
+    private async Task CheckFollowWall(Func<int, Task> frames, Action<bool, string> verify)
+    {
+        ReturnToArrivals();
+        async Task Settle(float x)
+        {
+            _feet.Position = new(x, .035f, 148);
+            _feet.Velocity = Vector3.Zero;
+            _feet.ResetPhysicsInterpolation();
+            await frames(18);
+        }
+        await Settle(673);
+        verify(_camera.Position.X > 674 && _camera.Position.X + _lens.Radius < 674.5f,
+            "short follow arm clears the passport wall");
+        await Settle(674);
+        verify(_outsideView && _followDistance == 0 && _camera.Position.DistanceTo(OwnEye().Origin) < .01f,
+            "use own eyes when the lens cannot fit");
+        await Settle(670);
+        verify(_outsideView && _followDistance > 3 && _camera.Position.Y > 2.2f,
+            "recover the high follow shot on leaving the wall");
     }
 }
 
