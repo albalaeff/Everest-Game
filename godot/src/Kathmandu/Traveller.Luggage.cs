@@ -142,6 +142,19 @@ internal sealed partial class Traveller
             Orient(limb.Elbow, elbow);
             if (!grip.Brush) Orient(limb.Wrist, hand.Basis.Slerp(palm, weight));
         }
+        if (grip.Brush)
+        {
+            // Reach sets the bend plane, but its upper-arm roll no longer
+            // matches the forearm turned to the wheel. Carry that turn up
+            // through the elbow, keeping both solved bone axes and the pad.
+            var axis = Pose(limb.Arm).Basis.X;
+            var lower = Pose(limb.Elbow).Basis;
+            var rest = _rig.GetBoneRest(limb.Elbow).Basis.Orthonormalized();
+            var relaxed = upper.Basis.Transposed() * forearm.Basis;
+            var neutral = lower * relaxed.Slerp(rest, weight).Transposed();
+            Orient(limb.Arm, new Basis(new Quaternion(neutral.X, axis)) * neutral);
+            Orient(limb.Elbow, lower);
+        }
         for (int i = 0; i < limb.Fingers.Length; i++)
         {
             int finger = limb.Fingers[i];
