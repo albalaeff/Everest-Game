@@ -18,7 +18,7 @@ internal static class Den
         new("the south terrace", new(6, 0, 20), 10), new("the head of the stair", new(48, -5, 5), 12), new("the east side", new(30, 0, -24), 12)
     ];
 
-    internal static Macaque Kind => _kind ??= new Macaque(FileAccess.GetFileAsBytes("res://swayambhu/macaque.bin"));
+    internal static Macaque Kind => _kind ??= new Macaque(FileAccess.GetFileAsBytes("res://swayambhu/macaque.hide"));
 
     internal static Troop Settle(Ground ground, Solids solids, Grounds place, Tuning tuning)
     {

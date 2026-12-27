@@ -1,81 +1,100 @@
 shader_type spatial;
 render_mode diffuse_burley;
 #include "macaque.gdshaderinc"
-// A macaque's skin, face, eyes and teeth, and, from far off, its coat as well.
+// A macaque's skin: face, hands, feet and ears, eyes, teeth and nails, and, from far off, its coat as well.
+const float RELIEF = .0012; // metres from the lowest to the highest of the relief, as macaque_coats.py paints it
+uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
 varying vec3 v_bind;
 varying flat vec4 v_own;
+varying flat vec4 v_more;
 varying flat vec2 v_what; // kind, furred
 varying vec3 v_comb;
+varying float v_light;
 
 void vertex() {
 	int row = int(INSTANCE_CUSTOM.x + .5);
 	mat4 m = pose_of(ivec4(CUSTOM0 * 255. + .5), CUSTOM1, row);
 	v_bind = VERTEX;
-	v_own = texelFetch(bones, ivec2(126, row), 0);
+	v_own = texelFetch(bones, ivec2(own_at, row), 0);
+	v_more = texelFetch(bones, ivec2(own_at + 1, row), 0);
 	v_what = vec2(UV2.x, INSTANCE_CUSTOM.z);
-	VERTEX = (vec4(VERTEX, 1.) * m).xyz;
+	VERTEX = (vec4(aged(VERTEX, v_own.w), 1.) * m).xyz;
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz + 1e-9);
 	v_comb = (vec4(TANGENT.xyz, 0.) * m).xyz;
+	v_light = light_of(VERTEX, NORMAL, length((vec4(0., 1., 0., 0.) * m).xyz), row, stands);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
 
+// Turns the light as the surface rises and falls: by how many metres to the right and downwards on the picture.
+vec3 raised(vec3 n, vec3 at, vec2 rise) {
+	vec3 across = dFdx(at), down = dFdy(at);
+	vec3 a = cross(down, n), b = cross(n, across);
+	float whole = dot(across, a);
+	return normalize(abs(whole) * n - sign(whole) * (rise.x * a + rise.y * b));
+}
+
 void fragment() {
 	int kind = int(v_what.x + .5);
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
-	float rough = .78, shine = .3, open = UV.x;
+	float rough = .7, shine = .3, open = COLOR.g, bare = COLOR.b, fine = length(fwidth(v_bind)), old = 1. - v_own.w;
+	vec3 c = vec3(.5);
 	if (kind == 1) {
-		// A brown iris, a dark ring round it, hardly any white.
-		float r = length(UV * 2. - 1.), turn = atan(UV.y - .5, UV.x - .5);
-		float ray = .5 + .5 * sin(turn * 37. + 3. * sin(turn * 11.));
-		vec3 iris = mix(vec3(.29, .115, .024), vec3(.13, .046, .011), smoothstep(.30, .74, r) * .8 + .2 * ray);
-		iris = mix(iris, vec3(.16, .13, .12), .6 * (1. - smoothstep(0., .3, v_own.w)));
-		c = mix(vec3(.003), iris, smoothstep(.29, .345, r));
-		c = mix(c, vec3(.020, .010, .007), smoothstep(.68, .80, r));
-		c = mix(c, vec3(.16, .10, .08), smoothstep(.93, 1., r) * .5);
-		// The lids' shadow on the ball.
-		c *= mix(.35, 1., smoothstep(.98, .55, UV.y));
+		// A hazel iris, a dark ring round it, hardly any white; a child's is greyer.
+		vec2 e = UV * 2. - 1.;
+		float r = length(e), turn = atan(e.y, e.x);
+		float ray = .5 + .5 * sin(turn * 47. + 3. * sin(turn * 11.)), fleck = soft_noise(vec3(e * 26., v_own.y * 9.));
+		vec3 iris = mix(vec3(.255, .112, .026), vec3(.150, .078, .024), fract(v_own.y * 5.7));
+		iris = mix(iris * 1.25, iris * .36, smoothstep(.34, .70, r)) * (.72 + .34 * ray + .30 * fleck);
+		iris = mix(iris, vec3(.10, .085, .07), .55 * smoothstep(.5, 1., v_own.w));
+		c = mix(vec3(.0022), iris, smoothstep(.27, .315, r));
+		c = mix(c, vec3(.011, .006, .005), smoothstep(.62, .72, r));
+		c = mix(c, vec3(.115, .070, .055), smoothstep(.86, .97, r));
+		// The lids' shadow on the ball, and the wet line where it meets the lower one.
+		c *= mix(.28, 1., smoothstep(.98, .56, UV.y));
 		open = 1.;
-		rough = .08;
-		shine = .32;
-	} else if (kind == 2) {
-		c *= .62;
-		rough = .32;
-		shine = .5;
+		rough = .045;
+		shine = .55;
 	} else if (kind == 3) {
-		c *= .55;
-		rough = .35;
-		open *= .5;
+		// Lips' insides, gums, tongue and palate, wet.
+		float blotch = soft_noise(v_bind * 150. + v_own.y * 9.), bud = soft_noise(v_bind * 2100.);
+		c = mix(vec3(.40, .125, .110), vec3(.25, .075, .075), blotch) * (.84 + .3 * bud);
+		rough = .30;
+		shine = .5;
+		open = max(open * .8, .16);
+	} else if (kind == 4) {
+		// Yellower towards the gum.
+		c = mix(vec3(.60, .51, .37), vec3(.36, .25, .12), smoothstep(.35, .8, soft_noise(v_bind * 340.)) * .6 * old);
+		rough = .24;
+		shine = .5;
+	} else if (kind == 5) {
+		// Nails: dark, drawn out along the finger, with a duller root.
+		c = mix(vec3(.034, .026, .022), vec3(.115, .082, .066), .55 * v_own.w) * (.75 + .5 * soft_noise(v_bind * vec3(1500., 500., 160.)));
+		rough = .36;
+		shine = .45;
 	} else {
-		float skin = kind == 4 ? 1. : UV.y, fur = COLOR.a;
-		vec3 coat = coat_of(c, v_bind, v_own);
-		if (v_what.y > .5) coat *= mix(.52 + .2 * soft_noise(v_bind * 900.), .78, smoothstep(.0015, .005, fwidth(v_bind.x) + fwidth(v_bind.y) + fwidth(v_bind.z)));
-		else {
-			// Too far for hairs: only their grain along the comb.
-			float fine = 1. - smoothstep(.0008, .006, fwidth(v_bind.x) + fwidth(v_bind.y) + fwidth(v_bind.z));
-			coat *= mix(1., .74 + .52 * soft_noise(v_bind * vec3(620., 300., 300.)), fine) * .86;
-		}
-		// Skin: creased, freckled, flushed in the grown and pale in the small, with a down of short hairs.
-		vec3 q = v_bind;
-		float crease = soft_noise(q * vec3(360., 1500., 620.)), pore = soft_noise(q * 2300.), blotch = soft_noise(q * 90. + v_own.x), fold = soft_noise(q * vec3(150., 620., 260.) + 9.);
-		vec3 tan_ = mix(c, vec3(.375, .235, .180), .55), pale = vec3(.46, .325, .265);
-		vec3 bare = mix(pale, tan_, smoothstep(.02, .35, v_own.z));
-		bare = mix(bare, tan_ * vec3(1.04, .74, .70), smoothstep(.4, 1., v_own.z) * smoothstep(.15, .85, blotch + .25));
-		bare *= .74 + .20 * crease + .16 * fold + .10 * pore;
-		bare = mix(bare, vec3(dot(bare, vec3(.3, .6, .1))) * vec3(.95, .82, .72), .35 * smoothstep(.55, .85, soft_noise(q * 260. + 3.)));
-		float hands = 1. - smoothstep(.10, .20, v_bind.y);
-		bare = mix(bare, c * (.7 + .5 * crease), hands);
-		c = mix(coat, bare, skin);
-		rough = mix(.92, .60 + .20 * pore, skin);
-		shine = mix(.12, .30, skin);
-		BACKLIGHT = c * vec3(.22, .07, .045) * skin;
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * vec3(500., 260., 260.)) - .5) * .5 * (1. - skin));
-		float close = 1. - smoothstep(.0004, .0016, length(fwidth(v_bind)));
-		NORMAL = raised(NORMAL, VERTEX, skin * close * (crease * .00035 + fold * .0008 + pore * .00012));
+		vec3 tex = texture(coats, vec3(UV, v_own.x)).rgb, coat = monkey_coat(tex, v_bind, v_own);
+		float high = texture(relief, UV).r, close = 1. - smoothstep(.0006, .0030, fine);
+		vec2 rise = (vec2(texture(relief, UV + dFdx(UV)).r, texture(relief, UV + dFdy(UV)).r) - high) * RELIEF * close;
+		// Under fur the skin lies in its shade; without, the painted hairs are all there is.
+		if (v_what.y > .5) coat *= mix(.58 + .2 * soft_noise(v_bind * 900.), .88, smoothstep(.0015, .005, fine));
+		vec3 skin = tex;
+		// Blood shows about the eyes and the brow, in some far more than in others.
+		float flush = smoothstep(.030, .010, length((vec2(abs(v_bind.x), v_bind.y) - vec2(.0168, LEVEL)) / vec2(1.3, 1.))) * smoothstep(-.235, -.262, v_bind.z);
+		skin *= mix(vec3(1.), vec3(1.10, .72, .68), clamp(v_more.y - .45, 0., 1.) * flush * 1.2);
+		float pore = soft_noise(v_bind * 2600.), oil = soft_noise(v_bind * 85. + v_own.y * 17.);
+		skin *= .93 + .14 * pore * close;
+		c = mix(coat, skin, bare);
+		rough = mix(.74, .50 + .14 * oil + .10 * pore, bare);
+		shine = mix(.14, .36, bare);
+		// Light goes through thin skin: the ears glow against the sun.
+		float ear = bare * smoothstep(.040, .046, abs(v_bind.x)) * smoothstep(.436, .446, v_bind.y);
+		BACKLIGHT = tex * mix(vec3(.26, .075, .045), vec3(.85, .24, .13), ear) * bare;
+		vec3 lie = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);
+		NORMAL = raised(normalize(NORMAL + lie), VERTEX, rise * mix(.9, 1. - .55 * v_own.w, bare));
 	}
-	c *= mix(1., .58, wet * (kind == 0 ? 1. - .6 * UV.y : 0.));
+	c *= mix(1., .55, wet * (kind == 0 ? 1. - .6 * bare : 0.));
 	ALBEDO = c * mix(.45, 1., open);
-	AO = open;
+	AO = open * v_light;
 	AO_LIGHT_AFFECT = .35;
 	ROUGHNESS = mix(rough, rough * .55, wet);
 	SPECULAR = shine;

@@ -48,6 +48,9 @@ public sealed class Rig(Macaque kind, float size, float head = 1)
         Follow(Joint.Spine1, Joint.Pelvis, Euler(s.X * .30f, s.Y * .28f, s.Z * .3f));
         Follow(Joint.Spine2, Joint.Spine1, Euler(s.X * .36f - breath, s.Y * .36f, s.Z * .35f));
         Follow(Joint.Chest, Joint.Spine2, Euler(s.X * .34f + breath, s.Y * .36f, s.Z * .35f));
+        // The belly fills with each breath, and hangs a little as it goes.
+        Follow(Joint.Belly, Joint.Spine2, Level);
+        At[(int)Joint.Belly] += Turn[(int)Joint.Spine2].Of(new Vector3(0, -.0042f, .0008f) * pose.Breath * Size) + _down * .003f * Size;
         Vector3 n = pose.Neck, h = pose.Head;
         Follow(Joint.Neck, Joint.Chest, Euler(n.X, n.Y, n.Z));
         Follow(Joint.Head, Joint.Neck, Euler(h.X, h.Y, h.Z));
@@ -122,12 +125,36 @@ public sealed class Rig(Macaque kind, float size, float head = 1)
             At[(int)j] = At[(int)Joint.Head] + Turn[(int)Joint.Head].Of((kind[j] - kind[Joint.Head]) * Size * HeadSize);
             Turn[(int)j] = Turn[(int)Joint.Head] * own;
         }
-        On(Joint.Jaw, Euler(.075f - pose.Jaw * .62f, 0, 0));
+        // A point of the head that slides over the skull: so far out to its side, up and ahead.
+        void Slide(Joint j, Joint on, float side, float up, float ahead)
+        {
+            At[(int)j] += Turn[(int)on].Of(new Vector3(side, up, -ahead) * Size * HeadSize);
+        }
+        On(Joint.Jaw, Euler(-pose.Jaw * .66f, 0, 0));
+        float gape = Ease(.25f, 1, pose.Jaw), grin = pose.Grin, pout = pose.Pout;
+        On(Joint.UpperLip, Euler(.10f * grin, 0, 0));
+        Slide(Joint.UpperLip, Joint.Head, 0, .0058f * grin + .0015f * gape + .0012f * pout, .0052f * pout - .0010f * grin);
+        // The lower lip hangs on the jaw.
+        At[(int)Joint.LowerLip] = At[(int)Joint.Jaw] + Turn[(int)Joint.Jaw].Of((kind[Joint.LowerLip] - kind[Joint.Jaw]) * Size * HeadSize);
+        Turn[(int)Joint.LowerLip] = Turn[(int)Joint.Jaw] * Euler(-.16f * grin, 0, 0);
+        Slide(Joint.LowerLip, Joint.Jaw, 0, -.0046f * grin, .0050f * pout);
+        foreach (var corner in new[] { Joint.CornerL, Joint.CornerR })
+        {
+            float s = corner == Joint.CornerL ? -1 : 1;
+            On(corner, Euler(-pose.Jaw * .33f, 0, 0));
+            Slide(corner, Joint.Head, s * (.0022f * grin - .0020f * pout), .0016f * grin - .0030f * pose.Jaw, .0055f * pout - .0075f * grin - .0015f * pose.Jaw);
+        }
         // Shut, the upper lid comes four fifths of the way.
-        On(Joint.UpperLids, Euler(.16f - pose.Lids * 1.14f, 0, 0));
-        On(Joint.LowerLids, Euler(-.10f + pose.Lids * .30f, 0, 0));
-        On(Joint.Brow, Euler(0, 0, 0));
-        At[(int)Joint.Brow] += Turn[(int)Joint.Head].Of(new Vector3(0, .0045f, .0015f) * pose.Brow * Size * HeadSize);
+        On(Joint.UpperLids, Euler(.08f - pose.Lids * 1.06f, 0, 0));
+        On(Joint.LowerLids, Euler(-.03f + pose.Lids * .24f, 0, 0));
+        On(Joint.Brow, Level);
+        Slide(Joint.Brow, Joint.Head, 0, .0050f * pose.Brow, .0010f * pose.Brow);
+        foreach (var ear in new[] { Joint.EarL, Joint.EarR })
+        {
+            float s = ear == Joint.EarL ? -1 : 1;
+            On(ear, Euler(.12f * pose.Ears, -s * .62f * pose.Ears, 0));
+            Slide(ear, Joint.Head, 0, .0022f * pose.Brow, -.0030f * pose.Ears);
+        }
         foreach (var eye in new[] { Joint.EyeL, Joint.EyeR })
         {
             On(eye, Level);
@@ -253,7 +280,7 @@ public sealed class Rig(Macaque kind, float size, float head = 1)
     {
         for (int i = 0; i < N; i++)
         {
-            float k = Size * (i is >= (int)Joint.Head and <= (int)Joint.EyeR ? HeadSize : 1);
+            float k = Size * (i is >= (int)Joint.Head and <= (int)Joint.EarR ? HeadSize : 1);
             var q = Turn[i];
             Vector3 x = q.Of(Vector3.UnitX) * k, y = q.Of(Vector3.UnitY) * k, z = q.Of(Vector3.UnitZ) * k, b = kind.Bind[i];
             var t = At[i] - x * b.X - y * b.Y - z * b.Z;
@@ -265,7 +292,7 @@ public sealed class Rig(Macaque kind, float size, float head = 1)
     }
 
     /// <summary>A point of the modelled animal, carried by a bone.</summary>
-    public Vector3 Carry(Joint j, Vector3 modelled) => At[(int)j] + Turn[(int)j].Of((modelled - kind[j]) * Size * (j is >= Joint.Head and <= Joint.EyeR ? HeadSize : 1));
-    public Vector3 Mouth => Carry(Joint.Head, new(0, .4215f, -.322f));
+    public Vector3 Carry(Joint j, Vector3 modelled) => At[(int)j] + Turn[(int)j].Of((modelled - kind[j]) * Size * (j is >= Joint.Head and <= Joint.EarR ? HeadSize : 1));
+    public Vector3 Mouth => Carry(Joint.Head, new(0, .4155f, -.322f));
     public Vector3 PalmOf(Paw p) => Carry(p == Paw.HandL ? Joint.HandL : Joint.HandR, p == Paw.HandL ? Palm with { X = -Palm.X } : Palm);
 }
