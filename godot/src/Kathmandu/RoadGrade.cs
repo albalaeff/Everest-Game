@@ -2,6 +2,8 @@ using Godot;
 using Strip = Everest.Kathmandu.RoadSurface.Strip;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Everest.Core.Kathmandu;
 using static Everest.Kathmandu.CityRelief;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -271,6 +273,17 @@ internal sealed class RoadGrade
     }
 
     private readonly ShaderMaterial _surface = new() { Shader = GD.Load<Shader>("res://shaders/street_ground.gdshader") };
+    /// <summary>Gives the ground its textures, and tells it where people make offerings on the square round the stupa.</summary>
+    internal static void Dress(ShaderMaterial material, StreetMesh streets)
+    {
+        foreach (string key in new[] { "grain", "asphalt", "brick" })
+            material.SetShaderParameter(key, streets.Surface.GetShaderParameter(key));
+        material.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
+        material.SetShaderParameter("pebbles", GD.Load<Texture2D>("res://textures/rubble_normal.jpg"));
+        material.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
+        material.SetShaderParameter("square_lamps", BoudhaSquare.Places.Where(p => p.Kind == PlaceKind.Lamps).Select(p => new Vector2(p.LookX, p.LookZ)).ToArray());
+        material.SetShaderParameter("square_figures", BoudhaSquare.Corners.Sum(c => 1 << c));
+    }
     /// <summary>Which open ground between the houses is paved, and how. Red is the paving, green its kind.</summary>
     internal void Pave(Texture2D lanes) => _surface.SetShaderParameter("lanes", lanes);
 
@@ -279,11 +292,7 @@ internal sealed class RoadGrade
         var relief = new CityRelief();
         var strips = RoadSurface.Strips;
         var material = _surface;
-        foreach (string key in new[] { "grain", "asphalt", "brick" })
-            material.SetShaderParameter(key, streets.Surface.GetShaderParameter(key));
-        material.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
-        material.SetShaderParameter("pebbles", GD.Load<Texture2D>("res://textures/rubble_normal.jpg"));
-        material.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
+        Dress(material, streets);
         var seams = new RoadSeams();
         var cells = new (List<List<Vector3>> Polygons, List<Strip> Nearby)[Nx * Nz];
         for (int j = 0; j < Nz; j++)

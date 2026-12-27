@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+#include "square_light.gdshaderinc"
 
 // Cloth hung round the harmika, the parasol and the wheels' niches. COLOR is the dye and how open to the sky it hangs,
 // UV2.x how far down from its hem, and so how loose, UV2.y the way out from what it hangs on, in turns from +z to +x: not
@@ -26,4 +27,5 @@ void fragment() {
     BACKLIGHT = dye * .35;
     ROUGHNESS = .95;
     AO = mix(.35, 1., open);
+    EMISSION = thrown_back(ALBEDO, 0., (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz, vec3(0., -1., 0.));
 }

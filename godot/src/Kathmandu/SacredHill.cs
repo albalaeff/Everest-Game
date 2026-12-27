@@ -88,19 +88,8 @@ internal sealed partial class Valley
             float r = 17 + 7 * rng.NextSingle();
             var point = Point(r * Mathf.Cos(a), r * Mathf.Sin(a));
             float height = 3.8f + rng.NextSingle() * 4.2f;
-            _m.Drum(point + Y(height * .45f), .39f, height + 1, Wood);
+            _m.Plant(point, height + 2.1f, 2.83f);
             _m.Wall(point + Y(height * .42f), new(.39f, height + 1, .39f));
-            for (int j = 0; j < 3; j++)
-            {
-                var branch = point + Y(height - j * .43f) + Vector3.Back.Rotated(Vector3.Up, j * 2.1f + a) * 1.09f;
-                _m.Beam(point + Y(height * .62f), branch, .18f, Wood, 1);
-                _m.Ball(branch, new(3.9f, 4.31f, 3.54f), j == 0 ? new("506d39") : new("394e29"), 0, Finish.Leaves);
-                _root.AddChild(new MeshInstance3D
-                {
-                    Position = branch, Mesh = _canopy, Scale = new(3.45f, 3.89f, 3.18f),
-                    Rotation = Vector3.Up * (a + j * 2.39f), VisibilityRangeEnd = 106
-                });
-            }
         }
 
         _m.Level(crown);

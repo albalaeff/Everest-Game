@@ -133,7 +133,7 @@ internal sealed partial class StreetLife
             _rank.Add((taxi, fleet.Fit(taxi, kind, j, parked: true)));
         }
         _traffic = Traffic();
-        _herd = new Herd(root, _traffic, _grade);
+        _herd = new Herd(root, _traffic, _grade, _day);
         foreach (var v in _traffic.Vehicles) Join(v);
         Post();
         fleet.PrepareProxies();
@@ -302,6 +302,7 @@ internal sealed partial class StreetLife
     {
         Contacts.Listener(inside, cabin);
         _trafficAttenuationDb = inside ? 13 : cabin ? 9 : 0;
+        _herd.Listen(_trafficAttenuationDb);
     }
 
     public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false)
