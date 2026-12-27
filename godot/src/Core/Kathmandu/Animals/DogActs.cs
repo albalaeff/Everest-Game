@@ -40,7 +40,7 @@ internal static class DogActs
     {
         ref var p = ref h.P;
         float bow = Hump(.1f, .9f, 1.7f, 2.3f, t), long_ = Hump(2.2f, 2.8f, 3.5f, 4.2f, t);
-        p.Breast += .215f * bow;
+        p.Breast += .195f * bow;
         p.Rump -= .012f * bow;
         p.Aft += .075f * bow - .085f * long_;
         p.Arch -= .35f * bow + .15f * long_;
@@ -118,6 +118,23 @@ internal static class DogActs
         p.EarsBack += .10f;
         p.Lids = Math.Max(p.Lids, .18f);
         if (b.Every(t, 1.9f + b.Dice[1])) b.Cues.Add(("sniff", .35f));
+    });
+
+    /// <summary>The nose goes to something: a hand, a wheel, another dog.</summary>
+    /// <param name="what">Where that is by now, in the world.</param>
+    internal static Act Smell(Func<Vector3> what, float seconds) => new("smell", seconds, null, (b, t, h) =>
+    {
+        ref var p = ref h.P;
+        float k = Hump(0, .4f, seconds - .5f, seconds, t);
+        var at = what();
+        var way = b.World(new(0, at.Y / b.Looks.Size - b.Up, 0)) - at;
+        way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.Zero;
+        // Almost touching, here and there, in little quick breaths.
+        b.NoseAt = k > .02f ? at + way * (.030f + .010f * Sin(t * 4.3f)) + new Vector3(.018f * Sin(t * .9f), .022f * Sin(t * .67f), .018f * Sin(t * .53f)) : null;
+        p.EarsBack += .15f * k;
+        p.Lids = Math.Max(p.Lids, .15f * k);
+        p.Head += .02f * Sin(t * 4.3f) * k;
+        if (k > .5f && b.Every(t, .95f)) b.Cues.Add(("sniff", .4f));
     });
 
     // The neck down, the shoulders with it.

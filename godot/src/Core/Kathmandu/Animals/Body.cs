@@ -86,6 +86,17 @@ internal sealed partial class Body
     internal Vector3 Skin(Joint bone, Vector3 model) => World(Rig.Skin(bone, model));
     internal Vector3 Nose => Skin(Joint.Head, Breed.Nose);
 
+    /// <summary>Where a hand lies that goes over it from its brow (0) back (1), and which way is out of its skin there and which way onward.</summary>
+    internal (Vector3 At, Vector3 Out, Vector3 On) Nap(float t)
+    {
+        float at = Math.Clamp(t, 0, 1) * (Breed.Nap.Length - 1);
+        int i = Math.Min((int)at, Breed.Nap.Length - 2);
+        var (a, b) = (Breed.Nap[i], Breed.Nap[i + 1]);
+        var (p, q) = (Skin(a.On, a.At), Skin(b.On, b.At));
+        Vector3 Out(Joint on, Vector3 way) => World(Rig[on].Point(way)) - World(Rig[on].At);
+        return (Vector3.Lerp(p, q, at - i), Vector3.Normalize(Vector3.Lerp(Out(a.On, a.Out), Out(b.On, b.Out), at - i)), Vector3.Normalize(q - p + new Vector3(0, 0, 1e-6f)));
+    }
+
     private Vector3 Home(int leg, in Paw paw)
     {
         var h = leg < 2 ? Breed.ForeHome : Breed.HindHome;

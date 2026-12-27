@@ -16,7 +16,7 @@ internal static class CowActs
     private static void Grind(ref Pose p, float round, float side, float k)
     {
         float u = round % 1;
-        p.Jaw += .115f * Hump(0, .32f, .42f, .74f, u) * k;
+        p.Jaw += .080f * Hump(0, .32f, .42f, .74f, u) * k;
         p.Grind += side * (.085f * Hump(.02f, .34f, .40f, .66f, u) - .045f * Hump(.60f, .78f, .82f, 1, u)) * k;
         p.Head -= .012f * Hump(0, .32f, .42f, .74f, u) * k;
     }
@@ -101,6 +101,47 @@ internal static class CowActs
         if (k > .05f) b.NoseAt = b.World(skin + new Vector3(s * .085f, .040f * stroke, -.03f));
         if (t > 6.2f) b.NoseAt = null;
         if (work > .7f && b.Every(t, 1 / rate)) b.Cues.Add(("lick", .5f));
+    });
+
+    /// <summary>The muzzle goes to something: a hand held out, a calf's back.</summary>
+    /// <param name="what">Where that is by now, in the world. lick: whether the tongue comes out to it.</param>
+    internal static Act Smell(Func<Vector3> what, float seconds, bool lick = false) => new(lick ? "groom" : "smell", seconds, null, (b, t, h) =>
+    {
+        ref var p = ref h.P;
+        float k = Hump(0, .8f, seconds - .9f, seconds, t), stroke = Sin(t * .9f);
+        var at = what();
+        var way = b.World(new(0, at.Y / b.Looks.Size - b.Up, 0)) - at;
+        way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.Zero;
+        b.NoseAt = k > .02f ? at + way * (lick ? .10f : .05f) + new Vector3(0, (lick ? .06f : .015f) * stroke, 0) : null;
+        p.EarsBack += (lick ? .2f : -.15f) * k;
+        if (lick)
+        {
+            p.Jaw += .16f * k;
+            p.Tongue += (.65f + .35f * stroke) * k;
+            p.Lick += (.30f + .30f * stroke) * k;
+            p.Lids = Math.Max(p.Lids, .35f * k);
+            if (k > .7f && b.Every(t, 1 / .9f)) b.Cues.Add(("lick", .5f));
+        }
+        else if (k > .5f && b.Every(t, 1.3f)) b.Cues.Add(("snuff", .5f));
+    });
+
+    /// <summary>A calf at the udder: it drinks, and butts for more, its tail going.</summary>
+    internal static Act Suckle(Func<Vector3> teat, float seconds) => new("suckle", seconds, Stance.Stand, (b, t, h) =>
+    {
+        ref var p = ref h.P;
+        float k = Hump(0, .8f, seconds - .9f, seconds, t), butt = Hump(3.0f, 3.15f, 3.25f, 3.6f, t % (4.2f + b.Dice[0]));
+        var at = teat();
+        b.NoseAt = k > .02f ? at + new Vector3(0, -.03f + .05f * butt + .008f * Sin(t * 1.3f), 0) : null;
+        p.Head += .55f * k;
+        p.Neck -= .15f * k;
+        p.Jaw += (.07f + .035f * Sin(t * 1.3f)) * k;
+        p.Tongue += .25f * k;
+        p.Lids = Math.Max(p.Lids, .35f * k);
+        p.EarsOut += .2f * k;
+        p.Aft -= .05f * butt;
+        p.Tail += .5f * k;
+        p.TailSide += .9f * Sin(t * 1.9f) * k;
+        if (b.Every(t, 1 / 1.3f)) b.Cues.Add(("lick", .3f));
     });
 
     /// <summary>The tongue goes up into one nostril, then the other.</summary>

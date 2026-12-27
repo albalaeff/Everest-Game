@@ -20,6 +20,8 @@ internal sealed partial class Body
     /// <summary>The stance it is in, or on its way to.</summary>
     internal Stance Stance { get; private set; }
     internal string? Doing => _act?.Name;
+    /// <summary>Whether what it does keeps it on the spot.</summary>
+    internal bool Fixed => _act is { From: not null };
     /// <summary>Whether it is between two stances.</summary>
     internal bool Shifting => _way is not null;
     /// <summary>Three numbers from 0 to 1, new for every act: no two are the same.</summary>

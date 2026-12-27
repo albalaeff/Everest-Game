@@ -72,11 +72,22 @@ internal sealed class Rig
     /// <param name="nose">Something its nose is at, and how much so.</param>
     internal void Solve(ref Pose p, ReadOnlySpan<Tread> treads, float hips, float chest, Vector3 nose, float at, Loose loose, float breath)
     {
-        Trunk(ref p, hips, chest);
-        Neck(ref p);
-        if (at > .001f) Reach(nose, at);
-        Rest(ref p, loose, breath, hips);
-        for (int leg = 0; leg < 4; leg++) Limb(leg, treads[leg], ref p);
+        for (int again = 0; ; again++)
+        {
+            Trunk(ref p, hips, chest);
+            Neck(ref p);
+            if (at > .001f) Reach(nose, at);
+            Rest(ref p, loose, breath, hips);
+            for (int leg = 0; leg < 4; leg++) Limb(leg, treads[leg], ref p, leg < 2 ? chest : hips);
+            // On its feet nothing but them comes near the ground. Lying down, turning over or getting up it lies on it, not in it:
+            // a little of its weight presses it flat.
+            if (again == 2 || p.Rump + p.Breast < (_breed.Cow ? .5f : .25f)) return;
+            float into = 0;
+            foreach (var (bone, skin) in _breed.Sides) into = Math.Max(into, (skin.Z > 0 ? hips : chest) - (_breed.Cow ? .034f : .014f) - Skin(bone, skin).Y);
+            if (into < .001f) return;
+            p.Rump -= into;
+            p.Breast -= into;
+        }
     }
 
     private void Trunk(ref Pose p, float hips, float chest)
@@ -151,12 +162,13 @@ internal sealed class Rig
         _thick[(int)Joint.Back] = _thick[(int)Joint.Chest];
 
         Hang(Joint.Jaw, Joint.Head, Yaw(p.Grind) * Pitch(-p.Jaw));
-        // Out over the teeth and down, or up to the nose.
-        float t = p.Tongue, k = _looks.Skull * (_breed.Cow ? 2.6f : 1);
+        // Out between the lips and down over the teeth, or up to the nose. A cow's comes out by a hand's breadth, along its long face.
+        float t = p.Tongue;
+        var out_ = _breed.Cow ? new Vector3(0, -.079f, -.073f) : new Vector3(0, .004f, -.026f);
         Hang(Joint.Tongue1, Joint.Jaw, Pitch(.10f * t + .55f * p.Lick));
-        this[Joint.Tongue1] = this[Joint.Tongue1] with { At = this[Joint.Tongue1].Point(new Vector3(0, .004f, -.026f) * t * k) };
+        this[Joint.Tongue1] = this[Joint.Tongue1] with { At = this[Joint.Tongue1].Point(out_ * t * _looks.Skull) };
         Hang(Joint.Tongue2, Joint.Tongue1, Pitch(-.75f * t * (1 - p.Lick) + 1.5f * p.Lick));
-        _thick[(int)Joint.Tongue2] = new Vector3(1 + .15f * t, 1, 1 + .9f * t) * _looks.Skull;
+        _thick[(int)Joint.Tongue2] = new Vector3(1 + .15f * t, 1, 1 + (_breed.Cow ? .3f : .9f) * t) * _looks.Skull;
         for (int side = 0; side < 2; side++)
         {
             float s = side == 0 ? 1 : -1;
@@ -204,7 +216,7 @@ internal sealed class Rig
 
     // One leg between its joint on the trunk and the ground: the foot is where it is wanted, the cannon leans as such
     // legs do, and the two long bones above it do the rest.
-    private void Limb(int leg, Tread t, ref Pose p)
+    private void Limb(int leg, Tread t, ref Pose p, float ground)
     {
         bool fore = leg < 2;
         int side = leg % 2;
@@ -290,12 +302,23 @@ internal sealed class Rig
         float far = Math.Clamp(reach.Length(), least, most), along = (upper * upper - lower * lower + far * far) / (2 * far);
         var dir = Vector3.Normalize(reach);
         var off = Vector3.Normalize(bend - dir * Vector3.Dot(bend, dir));
-        var knee = r + dir * along + off * MathF.Sqrt(Math.Max(0, upper * upper - along * along));
+        float wide = MathF.Sqrt(Math.Max(0, upper * upper - along * along));
 
         root = plane.On(r);
-        knee = plane.On(knee);
         ankle = plane.On(ankle);
         joint = plane.On(m);
+        (dir, off) = (plane.On(dir), plane.On(off));
+        // Turned aside where the ground is in its way.
+        var round = Vector3.Cross(dir, off);
+        var elbow = root + dir * along;
+        float rises = MathF.Sqrt(off.Y * off.Y + round.Y * round.Y) * wide, clear = ground + (_breed.Cow ? .055f : .024f) * _looks.Girth - elbow.Y;
+        if (off.Y * wide < clear && rises > 1e-4f)
+        {
+            float top_ = MathF.Atan2(round.Y, off.Y), open = MathF.Acos(Math.Clamp(clear / rises, -1, 1));
+            var (sin, cos) = MathF.SinCos(top_ - MathF.CopySign(open, top_));
+            off = off * cos + round * sin;
+        }
+        var knee = elbow + off * wide;
         // The leg's hinges stay square to the plane it bends in.
         var square = Vector3.Cross(knee - root, ankle - knee);
         var across_ = trunk.X;

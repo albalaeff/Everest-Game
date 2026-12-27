@@ -9,11 +9,15 @@ internal enum Gait { Lie, Stand, Walk }
 
 /// <summary>A dog or a cow that lives in the street. Cows stand or lie where they please and everybody drives round
 /// them. Dogs sleep by the kerb, trot along it, and cross when nothing is coming.</summary>
-internal sealed class Stray
+internal sealed partial class Stray
 {
     internal readonly bool Cow;
     /// <summary>The piece of street it keeps to, by one of its ways.</summary>
     internal readonly Way Home;
+    /// <summary>Whom it keeps to: a calf to its mother, a dog to the one it runs with.</summary>
+    internal readonly Stray? Kin;
+    /// <summary>How big it is, a grown one being 1.</summary>
+    internal readonly float Size;
     private readonly Random _chance;
     private float _s, _left, _toS, _toLeft, _yaw, _rest, _rise, _held;
     private int _tries;
@@ -24,7 +28,7 @@ internal sealed class Stray
     internal Vector2 At => Home.At(_s, _left);
     /// <summary>The way its head points.</summary>
     internal Vector2 Heading { get; private set; }
-    internal Footprint Box => new(At, Heading, Cow ? 1.12f : .46f, Cow ? .36f : .14f);
+    internal Footprint Box => new(At, Heading, (Cow ? 1.12f : .46f) * Size, (Cow ? .36f : .14f) * Size);
     private float Pace => Cow ? .62f : 1.75f;
 
     internal Stray(bool cow, Way home, float s, Random chance)
@@ -36,7 +40,18 @@ internal sealed class Stray
         Turn();
         Settle();
         _rest *= chance.NextSingle();
+        Size = 1;
     }
+
+    /// <summary>One that belongs to another and lives beside it.</summary>
+    internal Stray(Stray kin, float size, Random chance) : this(kin.Cow, kin.Home, kin._s + Aside(kin, chance), chance)
+    {
+        (Kin, Size) = (kin, size);
+        _left = _toLeft = MathF.CopySign(Kerb, kin._left);
+    }
+
+    // Beside the other, not in it.
+    private static float Aside(Stray kin, Random chance) => (chance.NextSingle() < .5f ? -1 : 1) * ((kin.Cow ? 2.6f : 1.3f) + 1.2f * chance.NextSingle());
 
     // By the kerb, or on the middle line, where the wheels go past on both sides.
     private static float Spot(Way home, Random chance) => chance.NextSingle() < .35f ? .6f * chance.NextSingle() : home.Half * (.74f + .16f * chance.NextSingle());
@@ -64,11 +79,17 @@ internal sealed class Stray
         _toS = Math.Clamp(_s + way * far, low, high);
         _toLeft = Cow ? (_left > 0 ? 1 : -1) * Spot(Home, _chance)
             : (_chance.NextSingle() < .3f ? -MathF.Sign(_left) : MathF.Sign(_left)) * Kerb;
+        // To where the other is, or is on its way to.
+        if (Kin == null) return;
+        _toS = Math.Clamp((Kin.Gait == Gait.Walk ? Kin._toS : Kin._s) + Aside(Kin, _chance), low, high);
+        _toLeft = MathF.CopySign(Kerb, Kin._toLeft);
     }
 
     /// <summary>Somebody has been leaning on the horn at it. Off to the kerb.</summary>
     internal void Shoo()
     {
+        Hooted++;
+        if (Led) Release();
         if (Gait == Gait.Walk && MathF.Abs(_toLeft) >= Kerb - .1f) return;
         Wander();
         _toLeft = (_left >= 0 ? 1 : -1) * Kerb;
@@ -76,12 +97,18 @@ internal sealed class Stray
 
     internal void Step(CityTraffic city, float dt)
     {
-        if (Gait != Gait.Walk)
+        if (Led)
         {
-            if ((_rest -= dt) <= 0) Wander();
+            Follow(city, dt);
             return;
         }
-        if ((_rise -= dt) > 0) return;
+        if (Gait != Gait.Walk)
+        {
+            if ((_rest -= dt) <= 0 || Kin != null && Vector2.DistanceSquared(Kin.At, At) > (Cow ? 49 : 144)) Wander();
+            return;
+        }
+        // On its feet first: how long that takes is up to its body, if anyone sees it.
+        if (Rooted ?? (_rise -= dt) > 0) return;
         // They wait for it to go and it waits for them: along the street first one way, then the other, then for a kerb.
         // Half a step and back again is no way out either.
         if (Vector2.DistanceSquared(At, _was) > .36f) (_was, _held) = (At, 0);

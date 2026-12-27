@@ -17,6 +17,7 @@ internal sealed partial class Body
 
     private Spring _side, _up, _nosed, _eyeSide, _eyeUp;
     private Vector3 _nose;
+    private bool _lifts;
     private float _breath, _breathing, _blink, _headSide, _headUp, _wagging;
     private readonly Spring[] _ears = new Spring[6], _tailUp = new Spring[7], _tailSide = new Spring[7];
     private readonly float[] _flick = new float[2], _aimEar = new float[2];
@@ -71,9 +72,12 @@ internal sealed partial class Body
         if (NoseAt is { } to)
         {
             var own = Own(to);
-            _nose = _nosed.Now < .02f ? own : Vector3.Lerp(_nose, own, Ease.Near(Breed.Cow ? 9 : 16, dt));
+            if (_nosed.Now < .05f) (_nose, _lifts) = (own, false);
+            // From one thing to another that is far from it the head comes up first.
+            else if (Vector3.Distance(own, _nose) > (Breed.Cow ? .35f : .22f)) _lifts = true;
+            if (!_lifts) _nose = Vector3.Lerp(_nose, own, Ease.Near(Breed.Cow ? 9 : 16, dt));
         }
-        _nosed.Step(NoseAt is null ? 0 : 1, Breed.Cow ? 4.5f : 8.5f, 1, dt);
+        _nosed.Step(NoseAt is null || _lifts ? 0 : 1, Breed.Cow ? 4.5f : 8.5f, 1, dt);
     }
 
     private void Face(ref Pose p, float dt)

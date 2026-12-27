@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 namespace Everest.Core.Kathmandu.Animals;
@@ -23,6 +24,8 @@ internal sealed class Breed
     internal readonly Vector3 ForePad, HindPad, ForeHome, HindHome;
     /// <summary>The tip of the nose, and of the lower lip.</summary>
     internal readonly Vector3 Nose, Chin;
+    /// <summary>A cow's right teat.</summary>
+    internal readonly Vector3 Udder = new(.06f, .50f, .40f);
     /// <summary>What the lids of the right eye turn about, and how far each turns to shut it.</summary>
     internal readonly Vector3 Hinge;
     internal readonly float LidUp, LidLow;
@@ -30,6 +33,10 @@ internal sealed class Breed
     internal readonly float Quick, Turns;
     /// <summary>How long a foot takes to be moved while it stands, and how far out of place it may be left.</summary>
     internal readonly float Shift, Careless;
+    /// <summary>Where a hand goes over it: down a dog's head and neck to its withers, down a cow's brow.</summary>
+    internal readonly (Joint On, Vector3 At, Vector3 Out)[] Nap;
+    /// <summary>What it lies on: places on the skin of its trunk and thighs, and the bones that carry them.</summary>
+    internal readonly (Joint On, Vector3 At)[] Sides;
 
     internal Breed(Anatomy shape, bool cow)
     {
@@ -67,6 +74,31 @@ internal sealed class Breed
                 new(9.5f, 3.0f, .22f, .24f, [1.52f, .64f, .12f, 0], .18f, .15f, .0f, .17f, .50f, .02f, .02f)
             ];
         }
+        var hide = shape.Levels[3];
+        Sides = [.. Enumerable.Range(0, hide.Count).Select(i => ((Joint)hide.Bones[i * 4], new Vector3(hide.Points[i * 3], hide.Points[i * 3 + 1], hide.Points[i * 3 + 2])))
+            .Where(s => s.Item1 is <= Joint.Throat or Joint.ThighR or Joint.ThighL or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL)];
+        Nap = [.. Enumerable.Range(0, 7).Select(i => Middle(i / 6f))];
+    }
+
+    // A place on its skin, along the line a hand follows.
+    private (Joint, Vector3, Vector3) Middle(float t)
+    {
+        var hide = Shape.Levels[0];
+        var (head, chest) = (Shape[Joint.Head], Shape[Joint.Chest]);
+        float best = float.MinValue;
+        int found = 0;
+        for (int i = 0; i < hide.Count; i++)
+        {
+            var p = new Vector3(hide.Points[i * 3], hide.Points[i * 3 + 1], hide.Points[i * 3 + 2]);
+            if (hide.Kinds[i] != 0 || MathF.Abs(p.X) > .03f) continue;
+            // The furthest up over a dog's back, the furthest forward down a cow's face.
+            float off = Cow ? p.Y - (head.Y + .02f - .26f * t) : p.Z - (head.Z - .05f + (chest.Z - .02f - head.Z) * t);
+            float worth = (Cow ? -p.Z : p.Y) - 6 * MathF.Abs(off) - 2 * MathF.Abs(p.X);
+            if (worth > best) (best, found) = (worth, i);
+        }
+        int most = found * 4;
+        for (int k = 1; k < 4; k++) if (hide.Weights[found * 4 + k] > hide.Weights[most]) most = found * 4 + k;
+        return ((Joint)hide.Bones[most], new(0, hide.Points[found * 3 + 1], hide.Points[found * 3 + 2]), Vector3.Normalize(new(0, hide.Normals[found * 3 + 1], hide.Normals[found * 3 + 2])));
     }
 
     /// <summary>How it goes at a speed: between the two it knows best.</summary>

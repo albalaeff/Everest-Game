@@ -44,7 +44,7 @@ def trunk(c):
     c.add(Ball((0.090, 1.035, 0.735), (0.032, 0.040, 0.038), blend=0.08))
     c.add(Loft([(0, 1.105, 0.60), (0, 1.108, 0.70), (0, 1.085, 0.775)], [(0.03, 0.045), (0.034, 0.036), (0.030, 0.028)], up, 0.07))
     # Hollows: the flank before the hook, and between hook and pin.
-    c.add(Ball((0.300, 0.985, 0.280), (0.070, 0.085, 0.090), blend=0.09, less=True))
+    c.add(Ball((0.316, 0.985, 0.280), (0.070, 0.085, 0.090), blend=0.075, less=True))
     c.add(Ball((0.190, 1.085, 0.590), (0.070, 0.050, 0.090), blend=0.09, less=True))
     # Behind the shoulder.
     c.add(Ball((0.262, 0.860, -0.210), (0.060, 0.150, 0.045), blend=0.08, less=True))
