@@ -26,19 +26,16 @@ internal sealed class Figures
     private readonly Dictionary<string, Mesh[]> _models = [];
     private readonly List<ShaderMaterial> _finishes = [];
     private readonly Texture2D _grain, _skin = GD.Load<Texture2D>(Folder + "skin.jpg");
-    private readonly ShaderMaterial _far;
 
-    internal Figures(Texture2D grain)
-    {
-        _grain = grain;
-        _far = New("boudha_figure_far");
-    }
+    internal Figures(Texture2D grain) => _grain = grain;
 
-    private ShaderMaterial New(string shader)
+    private ShaderMaterial New(string shader, string name)
     {
         var made = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         made.SetShaderParameter("grain", _grain);
         made.SetShaderParameter("skin", _skin);
+        // The three that were cast to be metal have their faces done in gold powder. The others were made to be painted all over.
+        made.SetShaderParameter("powder", name is Shakya or Gilt or Amitabha ? 1 : 0);
         _finishes.Add(made);
         return made;
     }
@@ -46,7 +43,7 @@ internal sealed class Figures
     private Mesh[] Model(string name)
     {
         if (_models.TryGetValue(name, out var known)) return known;
-        var near = New("boudha_figure");
+        ShaderMaterial near = New("boudha_figure", name), far = New("boudha_figure_far", name);
         foreach (var (slot, picture) in new[] { ("shape", "normal"), ("worn", "wear"), ("paint", "paint") })
             near.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{name}_{picture}.jpg"));
         var scene = GD.Load<PackedScene>($"{Folder}{name}.glb").Instantiate();
@@ -55,7 +52,7 @@ internal sealed class Figures
         {
             if (child is not MeshInstance3D { Mesh: { } mesh }) continue;
             int level = child.Name.ToString()[^1] - '0';
-            mesh.SurfaceSetMaterial(0, level == 0 ? near : _far);
+            mesh.SurfaceSetMaterial(0, level == 0 ? near : far);
             levels[level] = mesh;
         }
         scene.Free();
