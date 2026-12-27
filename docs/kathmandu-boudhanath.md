@@ -58,6 +58,8 @@ Plans and texts:
 - [Wikipedia, Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa): 36 m high; rebuilt above the dome after the 2015 earthquake and reopened on 22 November 2016.
 - The sources already in [kathmandu-sacred.md](kathmandu-sacred.md).
 
+The two maroon plaques at the north entrance carry the same account in Nepali on the left and English on the right as you approach from the square. [UNESCO](https://whc.unesco.org/en/list/121/) identifies Boudhanath as Nepal’s largest stupa. The [Nepal Tourism Board](https://trade.ntb.gov.np/tourist-destination/pilgrimage-sites-2/) describes pilgrims walking clockwise and turning the prayer wheels. [Filming in Nepal, p. 188](https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf#page=188) uses माने for the wheels here. These are original inscriptions for the game, checked against the sources on 27 December 2026.
+
 ## Structure and proportions
 
 From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`, which everything near the stupa reads.
