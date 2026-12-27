@@ -1,0 +1,88 @@
+# Kathmandu's dogs and cows
+
+[Player controls](../godot/KATHMANDU.md) · [How the traffic drives](kathmandu-traffic.md) · [Animation inventory](kathmandu-animation.md#animals)
+
+The street dogs, puppies, cows and calves of the city: how they are made, what they do and how to look at them. The mark to reach is an animal in Red Dead Redemption 2, in looks and in behaviour. Nothing of that game is used.
+
+The pigeons are in [the bazaar's notes](kathmandu-asan.md), the monkeys in [Swayambhu's](swayambhu.md).
+
+## For the player
+
+- **Dogs** differ. Most come to meet you, sniff your hand and may follow for a while. A shy one keeps its distance until you stand still. A few guard their street: they bark and see you off. Run at one and it flees with its tail tucked.
+- **E** pets a dog that lets you, or touches a cow. You crouch or bend down, and your own hand strokes its head and neck. It likes that, and remembers. **E** again, or a step away, ends it.
+- **Cows** know that everybody goes round them. They chew, doze, lick their calf and nose about for peelings. A calf drinks from its mother and runs about beside her.
+- By night the dogs sleep curled up, and one bark is answered down the whole street.
+
+## How they are made
+
+| Part | Where | What |
+|---|---|---|
+| Shape, bones, coats | [tools/animals](../godot/tools/animals) → `godot/animals/*.hide`, `*_coats.jpg` | Python. The same script gives the same bytes: never edit the files by hand |
+| Drawing | [Coats](../godot/src/Kathmandu/Animals/Coats.cs), `shaders/beast*.gd*` | Every dog in seven draw calls, and every cow: skin at four distances, two of fur, one of shadows |
+| Body | [Body](../godot/src/Core/Kathmandu/Animals/Body.cs), [Rig](../godot/src/Core/Kathmandu/Animals/Rig.cs), `DogActs`, `CowActs`, `Stances` | Nothing is keyed. Feet stay where they are put, the legs reach for them, the trunk hangs on them, tail, ears and belly swing after |
+| Will | [DogMind](../godot/src/Core/Kathmandu/Animals/DogMind.cs), [CowMind](../godot/src/Core/Kathmandu/Animals/CowMind.cs) | Plans made of beats. What matters more breaks off what matters less |
+| Way | [Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs) | Where it wanders, round vehicles, people, stalls and one another |
+| Voice | [HerdVoices](../godot/src/Kathmandu/HerdVoices.cs), [sounds/animals](../godot/sounds/animals/CREDITS.md) | A sound for what the body does at that moment: a paw, a lick, a bark |
+| Hand | [City.Petting](../godot/src/Kathmandu/City.Petting.cs) | Squat, reach and stroke, along the lie of the hair |
+
+**The dog** starts from the skin of the [dm_control](https://github.com/google-deepmind/dm_control) dog (Apache 2.0, [notice](../godot/animals/LICENSE.md)), which was modelled on a real skeleton. [dog.py](../godot/tools/animals/dog.py) closes its mouth, gives it eyes, lids, teeth, claws and new bones. **The cow** is sculpted from nothing by [cow.py](../godot/tools/animals/cow.py), after the hill cattle of Nepal: hump, dewlap, hip bones that show.
+
+| | Triangles, nearest to furthest | Coats |
+|---|---:|---|
+| Dog | 36,492 / 11,000 / 3,600 / 999 | sand, black and tan, pied, cream, brown, sable, brindle, magpie |
+| Cow | 35,428 / 10,999 / 3,600 / 999 | six |
+
+The nearest wear up to 16 layers of fur, thinning out until 16 m. Each animal has its own size, legs, girth, ears, tail and horns (`Looks`). A puppy or calf is no small grown one: its head is big, its muzzle short, its legs and paws thick (`Young`).
+
+Build them in the environment of tools/fleet, with the dog's source beside it:
+
+```sh
+uv pip install --no-deps dm_control==1.0.54
+.venv/bin/python build.py ../../animals     # in godot/tools/animals, about two minutes
+```
+
+`godot --headless --import` then takes in the coats. It also rewrites `sounds/**/*.import`: restore those.
+
+## Look first
+
+**The lab** has an empty street, starts in a second and takes a picture in three. Build with `-p:CheckBazaar=true`. [AnimalLab](../godot/tools/AnimalLab.cs) tells its steps.
+
+```sh
+EVEREST_LAB=/tmp/lab EVEREST_LAB_DO="dog:1 stance:Lie act:lickpaw play:2 shot:paw:1.4,.5,-1:0,.2,-.2:36" godot res://tools/animal-lab.tscn
+```
+
+`low` prints the lowest points of its skin: whoever lies must touch the road and not sink into it.
+
+**In the city**, with the same build:
+
+```sh
+EVEREST_KTM_HERD=/tmp/herd EVEREST_KTM_HERD_DO="hour:10 near:Dog:0:2.5:30 until:meets:20 use wait:2 who:2 shot:pet:own" godot --fixed-fps 60 res://scenes/kathmandu.tscn
+```
+
+| Step | What it does |
+|---|---|
+| `hour:10` | Goes on to that hour |
+| `near:Cow:2:2.5:30` | Stands 2.5 m from the third nearest cow to Gaushala, 30° round from its nose. Also `puppy`, `calf`, `DogLie`, `CowStand`, `DogSit`, `Dog/follows`. Keep 2 m from a cow |
+| `wait:3`, `until:drinks:60` | Seconds; until it is about that, 60 s at most |
+| `walk:20:3`, `walk:20:3:run`, `face`, `use` | Turns 20° left and walks 3 s; turns to it; presses E |
+| `who:3` | Prints the three nearest, what they do and what they think of you, and how far the hand is off |
+| `shot:name:own`, `shot:name:out` | A picture by the player's eyes, or from behind them |
+| `shot:name:2,.8,-1:0,.4,0:40` | From 2 m to its side, .8 up, 1 behind; to a point on it; 40° wide |
+| `film:name:4:30:own` | 4 s at 30 pictures a second, from the same places |
+
+The same steps give the same life, so find a moment with `--headless`, in seconds, then picture it.
+
+## Checks
+
+```sh
+dotnet test godot/tests --filter FullyQualifiedName~Animals
+```
+
+They hold every animal to this: feet do not slide, nothing goes through the road, whoever lies down lies on it whatever its build, nothing jerks, the hand stays on the coat, a shy dog cannot be caught, a calf gets its milk, nobody walks through anybody. The [traffic's own checks](kathmandu-traffic.md#checks) watch them among the vehicles.
+
+## Traps
+
+- A film shows what single pictures hide: watch a whole act.
+- `--quality=high` at 1600×900 takes some 7 GB and 18 s a picture without a graphics card.
+- An animal further off than its sound carries is moved less often. Whatever it does must also hold in steps of 0.2 s.
+- A limb that finds room two ways may flip between them. Never let the trunk's height hang on a limb.
