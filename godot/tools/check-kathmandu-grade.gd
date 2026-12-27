@@ -441,6 +441,75 @@ func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
         await physics_frame
     fail("Traffic never left a gap", spot)
 
+func stage_car(spot: Vector3, along: Vector3, side: Vector3):
+    spot.y = floor_at(spot) + 0.68
+    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
+    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
+    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
+    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
+    car.linear_velocity = Vector3.ZERO
+    car.angular_velocity = Vector3.ZERO
+    car.reset_physics_interpolation()
+    feet.position = spot + side * 1.65
+    feet.position.y = floor_at(feet.position) + 0.08
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+
+# Drive across the actual bridge deck, through both transitions and back out on foot.
+func cross_bridge(a: Vector3, b: Vector3):
+    var along := a.direction_to(b)
+    var side := along.cross(Vector3.UP)
+    var deck := a.lerp(b, (477.0 - a.x) / (b.x - a.x))
+    var spot := deck - along * 22 - side * 4.5
+    await wait_for_gap(spot, along, 20, 12)
+    if failures:
+        return
+    stage_car(spot, along, side)
+    for i in 120:
+        await physics_frame
+    await board(true)
+    if feet.collision_layer != 0:
+        fail("Could not board on the Bagmati bridge approach", feet.position)
+        return
+    await wait_for_gap(car.position, along, 45, 50)
+    if failures:
+        return
+    var ticks := 0
+    var throttle := false
+    var deviation := 0.0
+    var ride_error := 0.0
+    while ticks < 570 and (car.position - spot).dot(along) < 44:
+        var accelerate := car.linear_velocity.length() < 8
+        if throttle != accelerate:
+            key(KEY_W, accelerate)
+            throttle = accelerate
+        await physics_frame
+        ticks += 1
+        wheels()
+        deviation = maxf(deviation, absf((car.position - spot).dot(side)))
+        ride_error = maxf(ride_error, absf(car.position.y - floor_at(car.position) - 0.67))
+    key(KEY_W, false)
+    var distance := (car.position - spot).dot(along)
+    key(KEY_S, true)
+    for i in 150:
+        await physics_frame
+        wheels()
+        if car.linear_velocity.length() < 0.6:
+            break
+    key(KEY_S, false)
+    var departure := (car.position - deck).dot(along)
+    print("KTM Bagmati bridge from=", spot, " to=", car.position, " ticks=", ticks,
+        " travel=", distance, " departure=", departure, " lateral=", deviation, " ride error=", ride_error)
+    if (not car.position.is_finite() or not car.linear_velocity.is_finite()
+            or distance < 44 or departure < 16 or deviation > 1 or ride_error > 0.08
+            or car.linear_velocity.length() > 0.7):
+        fail("Incomplete Bagmati bridge drive or brake", car.position)
+    await board(false)
+    if (feet.collision_layer != 32 or not feet.is_on_floor()
+            or absf(feet.position.y - floor_at(feet.position)) > 0.03
+            or feet.position.distance_to(car.position) > 3):
+        fail("Bagmati bridge exit lost street contact", feet.position)
+
 func drive(a: Vector3, b: Vector3, wet := false):
     var along := a.direction_to(b)
     var side := along.cross(Vector3.UP)
@@ -459,18 +528,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
         fail("No sustained incline on airport road", spot)
         return
     await wait_for_gap(spot, along, 20, 12)
-    spot.y = floor_at(spot) + 0.68
-    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
-    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
-    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
-    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
-    car.linear_velocity = Vector3.ZERO
-    car.angular_velocity = Vector3.ZERO
-    car.reset_physics_interpolation()
-    feet.position = spot + side * 1.65
-    feet.position.y = floor_at(feet.position) + 0.08
-    feet.velocity = Vector3.ZERO
-    feet.reset_physics_interpolation()
+    stage_car(spot, along, side)
     for i in 120:
         await physics_frame
     var parked := car.position
@@ -786,6 +844,10 @@ func check():
     await drive(GATE, BRIDGE)
     var dry := last_brake
     await drive(BRIDGE, GATE)
+    if not failures:
+        await cross_bridge(BRIDGE, GAUSHALA)
+    if not failures:
+        await cross_bridge(GAUSHALA, BRIDGE)
     # First item from each store, in room order. The save records a cumulative bit mask.
     for i in 3:
         await shop_walk(i, ["KTM2:1", "KTM2:5", "KTM2:13"][i])
