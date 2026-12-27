@@ -26,7 +26,7 @@ public partial class City
             Input.ParseInputEvent(key);
             Input.FlushBufferedEvents();
         }
-        var path = Way(way);
+        var path = KnownWay(way);
         List<string> faults = way == "round" ? [.. RoundObstacles()] : [];
         var waits = new List<string>();
         var along = new float[path.Length];
@@ -105,7 +105,7 @@ public partial class City
 
     // Once round the stupa with it on the right, past the tables before the shops in the south-west, round the great wheel in
     // its room, or out by one of the four alleys and back.
-    private static Vector3[] Way(string name)
+    private static Vector3[] KnownWay(string name)
     {
         static Vector3 At(float house, float far, float aside = 0)
         {
