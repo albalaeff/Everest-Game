@@ -54,6 +54,14 @@ internal sealed class Alleyway
     private void Solid(float x0, float x1, float y0, float y1, float z0, float z1) =>
         _mesh.Wall(At((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new(x1 - x0, y1 - y0, z1 - z0), _turn.GetEuler().Y);
 
+    // Plants in their pots by the wall to the left or the right, clear of the doors that are five metres in.
+    private void Plants(int side, float z, float size, Color second)
+    {
+        float x = side < 0 ? Left(z) + .34f : Right(z) - .34f, deep = .24f * size, wide = .6f * size;
+        Put(Part.Pots, x, 0, z, Vector3.One * size, Clay, second, HouseParts.Near, -side * MathF.PI / 2);
+        Solid(x - deep, x + deep, 0, .9f * size, z - wide, z + wide);
+    }
+
     // A lamp on the wall to the left or the right.
     private void Lamp(int side, float y, float z)
     {
@@ -89,8 +97,8 @@ internal sealed class Alleyway
         foreach (float x in new[] { -.3f, .3f }) Block(x - .012f, x + .012f, bar - .1f, bar, -.095f, -.065f, Iron, Skin.Enamel, HouseParts.Near);
         Put(Part.Notice, 0, bar - .24f, -.04f, new(1.56f, .26f, 1), Iron, Iron, seed: Hotel);
         Lamp(-1, 2.75f, -2.2f);
-        Put(Part.Pots, Left(-3) + .34f, 0, -3, Vector3.One * .8f, Clay, new("2f5f86"), HouseParts.Near, MathF.PI / 2);
-        Put(Part.Pots, Left(-4.1f) + .36f, 0, -4.1f, Vector3.One * .72f, Clay, new("b9b4a6"), HouseParts.Near, MathF.PI / 2 + .3f);
+        Plants(-1, -3, .8f, new("2f5f86"));
+        Plants(-1, -4.1f, .72f, new("b9b4a6"));
     }
 
     // A room was built across at first-floor height, on beams black with age.
@@ -119,7 +127,7 @@ internal sealed class Alleyway
         Tiles(x0, x1, top - .1f, (front + back) / 2, .72f, (front - back) / 2 + .42f, (front - back) / 2 + .3f, new("8a4a38"));
         Solid(x0, x1, foot, top, back, front);
         Lamp(1, 2.35f, -1.6f);
-        Put(Part.Pots, Right(-4.6f) - .36f, 0, -4.6f, Vector3.One * .8f, Clay, new("8a3f34"), HouseParts.Near, -MathF.PI / 2);
+        Plants(1, -3.8f, .8f, new("8a3f34"));
     }
 
     // A gateway of old brick, a tiled roof on it and the painting school's board over the arch.
@@ -144,9 +152,10 @@ internal sealed class Alleyway
         Tiles(x0, x1, top + .06f, front - thick / 2, .36f, thick / 2 + .42f, thick / 2 + .42f, new("7d4636"));
         Put(Part.Notice, 0, crown + .36f, front + .045f, new(1.62f, .27f, 1), Dark, Dark, seed: School);
         Lamp(-1, 2.6f, -2.6f);
-        Put(Part.Tulsi, Left(-5.2f) + .5f, 0, -5.2f, Vector3.One, Clay, Clay, HouseParts.Near);
-        Solid(Left(-5.2f) + .18f, Left(-5.2f) + .82f, 0, 1, -5.52f, -4.88f);
-        Put(Part.Pots, Right(-3.4f) - .34f, 0, -3.4f, Vector3.One * .8f, Clay, new("d2c9b5"), HouseParts.Near, -MathF.PI / 2);
+        const float basil = -6.7f;
+        Put(Part.Tulsi, Left(basil) + .5f, 0, basil, Vector3.One, Clay, Clay, HouseParts.Near);
+        Solid(Left(basil) + .18f, Left(basil) + .82f, 0, 1, basil - .32f, basil + .32f);
+        Plants(1, -3.4f, .8f, new("d2c9b5"));
     }
 
     // Bougainvillea has grown across from one wall to the other, on a beam put there for it.
@@ -168,7 +177,7 @@ internal sealed class Alleyway
             Solid(x - .11f, x + .11f, 0, .5f, -.02f, .2f);
         }
         Lamp(1, 2.5f, -3.1f);
-        Put(Part.Pots, Left(-2.6f) + .34f, 0, -2.6f, Vector3.One * .85f, Clay, new("376b8c"), HouseParts.Near, MathF.PI / 2);
-        Put(Part.Pots, Right(-4.9f) - .34f, 0, -4.9f, Vector3.One * .8f, Clay, new("c9c2b2"), HouseParts.Near, -MathF.PI / 2);
+        Plants(-1, -2.6f, .85f, new("376b8c"));
+        Plants(1, -3.9f, .8f, new("c9c2b2"));
     }
 }
