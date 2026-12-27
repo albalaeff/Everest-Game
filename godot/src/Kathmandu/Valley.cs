@@ -37,7 +37,7 @@ internal sealed partial class Valley
         _streetRange = graphics.ShadowSplits >= 4 ? 235 : graphics.ShadowSplits == 2 ? 165 : 116;
         _m = new(root, _streetRange);
         _parts = new(root, _streetRange, _m.Grain);
-        Sky = new ValleySky(root, graphics, Day);
+        Sky = new ValleySky(root, graphics, Day) { Square = true };
         var data = FileAccess.GetFileAsBytes("res://terrain/kathmandu.bin");
         // The original DEM mesh drew one tint from the city RNG per sample.
         // Preserve its exact stream so existing plots, houses and trees stay put.
