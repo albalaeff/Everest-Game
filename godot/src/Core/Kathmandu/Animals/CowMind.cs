@@ -145,15 +145,21 @@ internal sealed class CowMind : Mind
         yield return All(Reach(() => spot - way * .5f, () => .9f, .25f, 8));
         yield return All(Turn(() => Self.At + way, 3));
         Self.Close = mother.Self;
-        yield return All(Reach(() => spot, () => .5f, .10f, 4));
-        yield return All(Turn(() => Self.At + way, 2));
-        if (Vector2.Distance(Self.At, spot) > .3f || mother.Self.Gait != Gait.Stand) yield break;
-        float seconds = Some(12, 25);
-        Body.Begin(CowActs.Suckle(Teat, seconds));
-        for (float t = 0; t < seconds && mother.Self.Gait == Gait.Stand && !mother.Body.Shifting; t += .2f) yield return .2f;
-        Body.Stop();
-        yield return All(Reach(() => spot - way * .8f, () => .6f, .3f, 4));
-        Self.Close = null;
+        try
+        {
+            yield return All(Reach(() => spot, () => .5f, .10f, 4));
+            yield return All(Turn(() => Self.At + way, 2));
+            if (Vector2.Distance(Self.At, spot) < .3f && mother.Self.Gait == Gait.Stand)
+            {
+                float seconds = Some(12, 25);
+                Body.Begin(CowActs.Suckle(Teat, seconds));
+                for (float t = 0; t < seconds && mother.Self.Gait == Gait.Stand && !mother.Body.Shifting; t += .2f) yield return .2f;
+                Body.Stop();
+            }
+            var clear = Off(mother.Self.At, 2.2f);
+            yield return All(Reach(() => clear, () => .8f, .4f, 6));
+        }
+        finally { Self.Close = null; }
     }
 
     // A short gallop for no reason, tail in the air.

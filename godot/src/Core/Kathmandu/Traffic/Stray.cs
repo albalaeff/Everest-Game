@@ -129,9 +129,14 @@ internal sealed partial class Stray
             else Settle();
             return;
         }
-        // Straight across once it dares, along the kerb otherwise.
-        float want = MathF.Atan2(Math.Clamp(dl, -1.6f, 1.6f), MathF.Abs(ds) < 1.6f ? ds : MathF.Sign(ds) * (MathF.Abs(dl) > 1 ? 1.1f : 2.5f));
+        // Straight across once it dares, along the kerb otherwise. Round whoever is in the way.
+        bool round = Round(city, ds, ref dl);
+        float want = MathF.Atan2(Math.Clamp(dl, -1.6f, 1.6f), MathF.Abs(ds) < 1.6f && !round ? ds : MathF.Sign(ds) * (MathF.Abs(dl) > 1 ? 1.1f : round ? .7f : 2.5f));
         float off = MathF.IEEERemainder(want - _yaw, MathF.Tau), most = (Cow ? .5f : 2.2f) * dt;
+        // By the kerb it turns about by way of the road, not of the houses, and makes up its mind only once.
+        if (MathF.Abs(off) < 2) _about = 0;
+        else if (_about == 0) _about = MathF.Abs(_left) > Kerb - 1 && MathF.Sin(_yaw + off / 2) * _left > 0 ? -MathF.Sign(off) : MathF.Sign(off);
+        if (_about * off < 0) off += _about * MathF.Tau;
         float yaw = _yaw + Math.Clamp(off, -most, most);
         _turns = MathF.Abs(off) > .2f;
         float goal = MathF.Abs(off) > 1.2f ? Pace * .2f : Pace;
@@ -148,12 +153,13 @@ internal sealed partial class Stray
         foreach (var v in city.Near(At, 4))
             if (Box.Into(v.Box) is > -.12f and var into && into > box.Into(v.Box) + 1e-5f)
             {
-                (_yaw, _s, _left, Speed, _turns) = (was, s, left, 0, false);
+                // The other way round, then.
+                (_yaw, _s, _left, Speed, _turns, _about) = (was, s, left, 0, false, -_about);
                 Turn();
                 return;
             }
-        // Nor into what is parked or piled up there: it turns round, or goes past further out.
-        if (Into(Box) is var deep && deep > -.08f && deep > Into(box) + 1e-5f)
+        // Nor into what is parked or piled up there, or another animal: it turns round, or goes past further out.
+        if (Into(Box) is var deep && deep > -.08f && deep > Into(box) + 1e-5f || Among(city, box))
         {
             (_yaw, _s, _left, Speed, _turns) = (was, s, left, 0, false);
             Turn();
@@ -167,6 +173,34 @@ internal sealed partial class Stray
     // For how long something has been in its way that will not go.
     private int _shut;
 
+    // Whether it is further in another animal than it was.
+    private bool Among(CityTraffic city, Footprint was)
+    {
+        var box = Box;
+        foreach (var a in city.Strays)
+            if (a != this && Vector2.DistanceSquared(a.At, At) < 9 && box.Into(a.Box) - (a.Close == this ? .3f : 0) is > -.02f and var deep && deep > was.Into(a.Box) - (a.Close == this ? .3f : 0) + 1e-5f) return true;
+        return false;
+    }
+
+    // Past the nearest of the others on the side it is on already, or on the road's when there is no room by the kerb.
+    private bool Round(CityTraffic city, float ds, ref float dl)
+    {
+        float nearest = Cow ? 4.5f : 2.6f, way = MathF.Abs(ds) < .3f ? Vector2.Dot(Heading, Home.Along) : ds;
+        bool found = false;
+        foreach (var a in city.Strays)
+        {
+            if (a == this || a.Home != Home) continue;
+            float on = (a._s - _s) * MathF.Sign(way), by = a._left - _left, c = MathF.Abs(MathF.Cos(a._yaw)), across = MathF.Abs(MathF.Sin(a._yaw));
+            var box = a.Box;
+            float room = across * box.Long + c * box.Wide + Box.Wide + .12f;
+            if (on < -.2f || on - (c * box.Long + across * box.Wide) > nearest || MathF.Abs(by) > room || on > MathF.Abs(ds) + .6f) continue;
+            float side = by > .01f ? -1 : by < -.01f ? 1 : MathF.Sign(way);
+            if (MathF.Abs(a._left + side * room) > Kerb + .1f) side = -MathF.Sign(a._left);
+            (nearest, dl, found) = (on, a._left + side * (room + .1f) - _left, true);
+        }
+        return found;
+    }
+
     // How deep it would be in what stands there.
     private float Into(Footprint box)
     {
@@ -178,6 +212,8 @@ internal sealed partial class Stray
 
     private Vector2 _was;
     private bool _turns;
+    // Which way round it is turning about.
+    private int _about;
 
     // Wedged between them, it edges out sideways or backwards to where there is more room.
     private void Edge(CityTraffic city, float dt)

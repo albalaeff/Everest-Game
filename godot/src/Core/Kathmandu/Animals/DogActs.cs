@@ -329,6 +329,7 @@ internal static class DogActs
     internal static readonly Act Cower = new("cower", 1.1f, null, (b, t, h) =>
     {
         ref var p = ref h.P;
+        if (b.At(t, .06f) && b.Dice[0] < .6f) b.Cues.Add(("yip", .8f));
         float k = Hump(0, .10f, .6f, 1.1f, t);
         p.Rump += .075f * k;
         p.Breast += .050f * k;

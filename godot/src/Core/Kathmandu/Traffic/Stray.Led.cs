@@ -104,9 +104,12 @@ internal sealed partial class Stray
             _yaw += Math.Clamp(off, -most, most);
             if (!float.IsNaN(_aim) && Safe(city, far))
                 goal = Math.Min(_pace * Math.Clamp(1.25f - MathF.Abs(off) / 1.3f, .12f, 1), .22f + MathF.Sqrt(2 * (Cow ? .7f : 2.6f) * Math.Max(0, far - _close * .8f)));
+            // No quicker than it can stop or turn before the houses.
+            float outward = Vector2.Dot(Heading, Home.Left) * MathF.Sign(_left);
+            if (outward > .05f) goal = Math.Min(goal, .3f + MathF.Sqrt(2 * (Cow ? 1.2f : 4) * Math.Max(0, Verge - MathF.Abs(_left)) / outward));
             _stuck = goal < .05f || Speed < .05f && MathF.Abs(off) < .3f ? _stuck + dt : Math.Max(0, _stuck - 2 * dt);
         }
-        Speed += Math.Clamp(goal - Speed, -(Cow ? 1.8f : 6) * dt, (Cow ? .9f : 3.6f) * dt);
+        Speed += Math.Clamp(goal - Speed, -(Cow ? 2.6f : 6) * dt, (Cow ? .9f : _pace > 4.5f ? 9 : 3.6f) * dt);
         if (Speed < .02f && goal == 0) Speed = 0;
         Turn();
         Gait = Speed > 0 ? Gait.Walk : Gait.Stand;

@@ -121,4 +121,4 @@ internal sealed class Breed
 /// <param name="Size">Against the model. Legs, Girth, Skull: the length of its legs, how stout it is, its head, for its size.</param>
 /// <param name="Flop">How far the tips of its ears hang over. Sickle: how far its tail is carried curled over its back.</param>
 /// <param name="Horns">How long a cow's horns are; a calf has none. Spread: how far they are turned out and down.</param>
-internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0, float Horns = 1, float Spread = 0);
+internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0, float Horns = 1, float Spread = 0, float Udder = 1);

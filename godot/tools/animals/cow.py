@@ -264,6 +264,7 @@ SPINE = dict(
     Back=("Loin2", (0, 1.045, 0.040)),
     Chest=("Back", (0, 1.030, -0.140)),
     Belly=("Loin2", (0, 0.800, 0.100)),
+    Udder=("Loin1", (0, 0.660, 0.450)),
     Throat=("Chest", (0, 0.930, -0.600)),
     Neck1=("Chest", (0, 0.920, -0.460)),
     Neck2=("Neck1", (0, 0.985, -0.575)),
@@ -439,6 +440,8 @@ def weigh(h, index):
     # The belly hangs from the back and breathes; the udder swings with it.
     soft = smooth(0.82, 0.62, y) * smooth(-0.27, -0.10, z) * smooth(0.52, 0.34, z) * 0.8
     take("Belly", soft * smooth(0.21, 0.16, ax - 0.35 * smooth(0.25, 0.1, z)))
+    bag = smooth(0.68, 0.58, y) * smooth(0.30, 0.36, z) * smooth(0.62, 0.56, z) * smooth(0.13, 0.10, ax)
+    take("Udder", bag)
     # The dewlap swings after the neck.
     far, _ = to_line(p, DEWLAP)
     take("Throat", smooth(0.105, 0.030, far) * smooth(0.080, 0.035, ax) * smooth(-0.40, -0.50, z) * 0.62)
@@ -572,7 +575,7 @@ def tongue():
 LONG = dict(Hips=0.012, Loin1=0.012, Loin2=0.012, Back=0.012, Chest=0.013, Belly=0.014, Throat=0.013, Neck1=0.014)
 LONG.update(Neck2=0.014, Neck3=0.014, Neck4=0.013, Head=0.009, Jaw=0.009, Lip=0.004, Ear1=0.010, Ear2=0.010, Ear3=0.010)
 LONG.update(LidUp=0.004, LidLow=0.004, Scapula=0.012, UpperArm=0.011, LowerArm=0.009, Hand=0.007, Finger=0.008)
-LONG.update(Thigh=0.012, Shin=0.010, Foot=0.007, Toe=0.008, Horn=0, Tongue1=0, Tongue2=0)
+LONG.update(Udder=0.008, Thigh=0.012, Shin=0.010, Foot=0.007, Toe=0.008, Horn=0, Tongue1=0, Tongue2=0)
 
 # Which way the hair lies on each bone: the right side's, mirrored on the left.
 LIES = dict(Hips=(0.1, -0.5, 1), Loin1=(0.1, -0.6, 1), Loin2=(0.1, -0.6, 1), Back=(0.1, -0.7, 1), Chest=(0.1, -0.7, 1))
@@ -580,7 +583,7 @@ LIES.update(Belly=(0.1, -0.3, 1), Throat=(0.1, -1, 0.5), Neck1=(0.1, -1, 0.8), N
 LIES.update(Neck4=(0.1, -1, 0.7), Head=(0.12, -1, -0.5), Jaw=(0.2, -0.5, 1), Lip=(0.4, -1, -0.2), LidUp=(0.6, 0.5, 0.4))
 LIES.update(LidLow=(0.3, -1, 0.1), Ear1=(1, 0.02, 0.1), Ear2=(1, -0.1, 0.1), Ear3=(1, -0.3, 0.1), Scapula=(0, -0.9, 0.6))
 LIES.update(UpperArm=(0, -1, 0.6), LowerArm=(0, -1, 0.3), Hand=(0, -1, 0.05), Finger=(0, -1, -0.2), Thigh=(0, -1, 0.7))
-LIES.update(Shin=(0, -1, 0.8), Foot=(0, -1, 0.05), Toe=(0, -1, -0.2), Horn=(1, 0.5, 0))
+LIES.update(Udder=(0.1, -0.3, 1), Shin=(0, -1, 0.8), Foot=(0, -1, 0.05), Toe=(0, -1, -0.2), Horn=(1, 0.5, 0))
 
 
 def finish(h, bones, index):

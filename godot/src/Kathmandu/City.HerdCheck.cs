@@ -19,6 +19,7 @@ public partial class City
         string folder = OS.GetEnvironment("EVEREST_KTM_HERD");
         try
         {
+            GetViewport().Disable3D = true;
             _hud.Visible = false;
             Trip.Clear();
             Trip.Stow();
@@ -27,11 +28,13 @@ public partial class City
             if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
             var view = new Camera3D { Far = _camera.Far, Near = .03f };
             AddChild(view);
-            GetViewport().Disable3D = true;
             SetPhysicsProcess(true);
             await Live(.5f);
             foreach (string step in OS.GetEnvironment("EVEREST_KTM_HERD_DO").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
                 await Meet(step.Split(':'), view, folder);
+                GD.Print($"HERD {step} at {Time.GetTicksMsec() / 1000f:F1} s");
+            }
             GD.Print("HERD done");
             GetTree().Quit();
         }
@@ -117,7 +120,7 @@ public partial class City
                 return;
             case "shot": // shot:name:own  or  shot:name:side,up,ahead:side,up,ahead:fov
                 await Take(view, folder, a[1] + ".jpg", a);
-                GD.Print($"HERD {a[1]}: {_seen.Mind.Doing}, {_seen.Body.Doing}, {_seen.Body.Stance}; {_life.Animals.Drawn}; {Time.GetTicksMsec()} ms");
+                GD.Print($"HERD {a[1]}: {_seen.Mind.Doing}, {_seen.Body.Doing}, {_seen.Body.Stance}; {_life.Animals.Drawn}");
                 return;
             case "film": // film:name:seconds:pictures a second:as a shot
                 {
@@ -128,7 +131,7 @@ public partial class City
                         GetViewport().Disable3D = true;
                         await Live(each / 60f);
                     }
-                    GD.Print($"HERD {a[1]}: {n} pictures, {Time.GetTicksMsec()} ms");
+                    GD.Print($"HERD {a[1]}: {n} pictures");
                     return;
                 }
             default: throw new ArgumentException(a[0]);

@@ -153,13 +153,16 @@ internal sealed class Rig
     private void Rest(ref Pose p, Loose loose, float breath, float floor)
     {
         Hang(Joint.Belly, Joint.Loin2, Quaternion.Identity);
+        Hang(Joint.Udder, _breed.Cow ? Joint.Loin1 : Joint.Belly, Quaternion.Identity);
         Hang(Joint.Throat, Joint.Chest, Quaternion.Identity);
         this[Joint.Belly] = this[Joint.Belly] with { At = this[Joint.Belly].At + loose.Belly };
+        this[Joint.Udder] = this[Joint.Udder] with { At = this[Joint.Udder].At + loose.Belly * 1.3f };
         this[Joint.Throat] = this[Joint.Throat] with { At = this[Joint.Throat].At + loose.Throat };
         float full = breath * p.Breath;
         _thick[(int)Joint.Belly] = new Vector3(1 + full * 1.5f, 1 + full, 1) * new Vector3(_looks.Girth, .7f + .3f * _looks.Girth, 1);
         _thick[(int)Joint.Chest] = new Vector3(1 + full * .9f, 1 + full * .5f, 1) * new Vector3(_looks.Girth, .7f + .3f * _looks.Girth, 1);
         _thick[(int)Joint.Back] = _thick[(int)Joint.Chest];
+        _thick[(int)Joint.Udder] = new(_looks.Udder);
 
         Hang(Joint.Jaw, Joint.Head, Yaw(p.Grind) * Pitch(-p.Jaw));
         // Out between the lips and down over the teeth, or up to the nose. A cow's comes out by a hand's breadth, along its long face.

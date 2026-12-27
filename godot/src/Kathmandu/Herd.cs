@@ -27,6 +27,8 @@ internal sealed class Herd
         private Stance? _stood;
         private float _owed;
 
+        /// <summary>Whether its body has just moved on, and what it is heard by is new.</summary>
+        internal bool Stirred { get; private set; }
         internal Body Body => Mind.Body;
         internal Stray Self => Mind.Self;
         public Vector3 Middle => V(Body.World(new(0, Self.Cow ? .8f : .4f, 0)));
@@ -48,8 +50,9 @@ internal sealed class Herd
             Solid.Visible = far < Sight;
             // Further off it moves in fewer, longer steps, and has nothing on its mind.
             _owed += dt;
+            Stirred = false;
             if (_owed < (far < 40 ? 0 : far < Alive ? 1 / 31f : far < Sight ? .2f : 2)) return;
-            (dt, _owed) = (_owed, 0);
+            (dt, _owed, Stirred) = (_owed, 0, true);
             if (far < Alive) Mind.Step(dt);
             else
             {
@@ -103,7 +106,7 @@ internal sealed class Herd
             {
                 int n = mine.Count;
                 var chance = new Random(n * 31 + (cow ? 1009 : 2003));
-                var body = new Body(breed, Build(cow, stray.Size < .8f, chance), chance.Next());
+                var body = new Body(breed, Build(cow, stray.Size < .8f, traffic.Strays.Exists(o => o.Kin == stray), chance), chance.Next());
                 Mind mind = cow ? new CowMind(stray, body, _around, chance.Next()) : new DogMind(stray, body, _around, chance.Next());
                 // Neighbours never wear the same coat. A calf takes after its mother, and so do most pups.
                 float coat = stray.Kin is { } kin && stray.Size < .8f && chance.NextSingle() < .7f ? _all.Concat(mine).First(a => a.Self == kin).Coat.X : cow ? n * 5 % 6 : (n * 3 + 2) % 8;
@@ -118,10 +121,10 @@ internal sealed class Herd
         _voices = new HerdVoices(root);
     }
 
-    private static Looks Build(bool cow, bool young, Random chance)
+    private static Looks Build(bool cow, bool young, bool milks, Random chance)
     {
         float Some(float least, float most) => least + (most - least) * chance.NextSingle();
-        if (cow) return young ? new(Some(.53f, .60f), 1.2f, .84f, 1.2f, .3f, 0, 0, 0) : new(Some(.92f, 1.05f), Some(.96f, 1.03f), Some(.90f, 1.08f), Some(.97f, 1.03f), Some(0, .3f), 0, Some(.55f, 1.35f), Some(0, .45f));
+        if (cow) return young ? new(Some(.53f, .60f), 1.2f, .84f, 1.2f, .3f, 0, 0, 0, .3f) : new(Some(.92f, 1.05f), Some(.96f, 1.03f), Some(.90f, 1.08f), Some(.97f, 1.03f), Some(0, .3f), 0, Some(.55f, 1.35f), Some(0, .45f), milks ? 1.12f : Some(.55f, .95f));
         if (young) return new(Some(.47f, .53f), .88f, 1.10f, 1.26f, Some(.5f, .9f), Some(.1f, .4f), 1, 0);
         // Most have ears that tip over a little and a tail that curls up.
         return new(Some(.88f, 1.10f), Some(.93f, 1.08f), Some(.88f, 1.08f), Some(.96f, 1.05f), chance.NextSingle() < .4f ? 0 : Some(.3f, 1), chance.NextSingle() < .25f ? .15f : Some(.45f, 1));
@@ -150,7 +153,7 @@ internal sealed class Herd
         (_around.Hour, _around.Rain) = (_day.Minute / 60f % 24, _day.Rain);
         _around.Listen();
         foreach (var a in _all) a.Step(dt, viewer, _around);
-        _voices.Step(dt, _all, viewer);
+        _voices.Step(_all, viewer + Vector3.Up * (1.6f - Low));
     }
 
     /// <summary>What a car's doors keep out of their voices, in decibels.</summary>

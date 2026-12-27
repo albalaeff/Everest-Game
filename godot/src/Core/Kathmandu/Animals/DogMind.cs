@@ -44,7 +44,7 @@ internal sealed class DogMind : Mind
         _barked -= dt;
         _bikes -= dt;
         // Somebody comes running at it.
-        if (Nearing > 3.6f && Away < 3.4f && Trust < .55f && !Pup) Do(Rank.Flight, "flees", Flee());
+        if (Nearing > 3.4f && Away < (Shy ? 6 : 4) && Trust < .55f && !Pup) Do(Rank.Flight, "flees", Flee());
         foreach (var (at, loud, who) in Around.Noises)
         {
             float far = Vector2.Distance(at, Self.At);

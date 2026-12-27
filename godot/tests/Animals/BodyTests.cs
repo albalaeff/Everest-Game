@@ -45,7 +45,7 @@ public class BodyTests
         var body = new Body(Of(cow), new Looks(), 3);
         var (at, yaw, speed) = (Vector2.Zero, 0f, 0f);
         var was = new (Vector2 At, bool Down)[4];
-        int steps = 0;
+        int steps = 0, late = 0;
         for (int t = 0; t < 60 * 20; t++)
         {
             // Off, along, round a bend, and to a stop.
@@ -60,12 +60,16 @@ public class BodyTests
                 var (print, down) = body.Print(leg);
                 if (down && was[leg].Down) Assert.True(Vector2.Distance(print, was[leg].At) < 1e-3f, $"foot {leg} slides at {t / 60f:F2} s");
                 // How far short of it the leg comes.
-                if (down) Assert.True(body.Rig.Missed[leg] < (cow ? .04f : pace > 3 ? .06f : .03f), $"foot {leg} is drawn {body.Rig.Missed[leg]:F3} m off at {t / 60f:F2} s");
+                float missed = down ? body.Rig.Missed[leg] : 0;
+                if (missed > .03f) late++;
+                Assert.True(missed < (cow ? .04f : pace > 3 ? .08f : .03f), $"foot {leg} is drawn {missed:F3} m off at {t / 60f:F2} s");
                 if (down && !was[leg].Down) steps++;
                 was[leg] = (print, down);
             }
         }
         Assert.InRange(steps, 30, 500);
+        // The longest strides of a gallop, for a moment each.
+        Assert.InRange(late, 0, 60);
     }
 
     [Theory]

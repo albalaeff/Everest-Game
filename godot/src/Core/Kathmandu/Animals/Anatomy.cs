@@ -5,10 +5,10 @@ using System.Text;
 
 namespace Everest.Core.Kathmandu.Animals;
 
-/// <summary>The bones of a dog or a cow, in the order tools/animals writes them. The right side's come before the left's. A dog's horns carry nothing.</summary>
+/// <summary>The bones of a dog or a cow, in the order tools/animals writes them. The right side's come before the left's. A dog's horns and udder carry nothing.</summary>
 internal enum Joint
 {
-    Hips, Loin1, Loin2, Back, Chest, Belly, Throat, Neck1, Neck2, Neck3, Neck4, Head, Jaw, Tongue1, Tongue2,
+    Hips, Loin1, Loin2, Back, Chest, Belly, Udder, Throat, Neck1, Neck2, Neck3, Neck4, Head, Jaw, Tongue1, Tongue2,
     Tail1, Tail2, Tail3, Tail4, Tail5, Tail6, Tail7,
     EyeR, LidUpR, LidLowR, LipR, Ear1R, Ear2R, Ear3R, HornR, ScapulaR, UpperArmR, LowerArmR, HandR, FingerR, ThighR, ShinR, FootR, ToeR,
     EyeL, LidUpL, LidLowL, LipL, Ear1L, Ear2L, Ear3L, HornL, ScapulaL, UpperArmL, LowerArmL, HandL, FingerL, ThighL, ShinL, FootL, ToeL, Count
