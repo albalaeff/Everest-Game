@@ -168,6 +168,7 @@ internal sealed class TreeFoliage(TreeSpecies kind)
         int x = (int)p.X, y = (int)p.Y;
         if (x < 2 || x >= Side - 2 || y < 0 || y >= Side - 2) return;
         int k = (y * Side + x) * 4;
+        c = c.Clamp();
         _rgba[k] = (byte)c.R8;
         _rgba[k + 1] = (byte)c.G8;
         _rgba[k + 2] = (byte)c.B8;
