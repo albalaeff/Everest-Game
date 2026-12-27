@@ -429,9 +429,9 @@ func check_beams(lit: bool):
 var last_brake := Vector2.ZERO
 
 # As a driver would, wait until nobody rides past or stands at the kerb where the 4x4 is about to be.
-func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
+func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float, max_ticks := 5400):
     var side := along.cross(Vector3.UP)
-    for i in 5400:
+    for i in max_ticks:
         if not fleet.any(func(body):
                 var off: Vector3 = body.global_position - spot
                 return absf(off.dot(side)) < 2.8 and off.dot(along) > -back and off.dot(along) < ahead):
@@ -459,18 +459,7 @@ func drive(a: Vector3, b: Vector3, wet := false):
         fail("No sustained incline on airport road", spot)
         return
     await wait_for_gap(spot, along, 20, 12)
-    spot.y = floor_at(spot) + 0.68
-    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
-    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
-    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
-    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
-    car.linear_velocity = Vector3.ZERO
-    car.angular_velocity = Vector3.ZERO
-    car.reset_physics_interpolation()
-    feet.position = spot + side * 1.65
-    feet.position.y = floor_at(feet.position) + 0.08
-    feet.velocity = Vector3.ZERO
-    feet.reset_physics_interpolation()
+    stage_airport_car(spot, along, side)
     for i in 120:
         await physics_frame
     var parked := car.position
@@ -737,10 +726,9 @@ func drive_repair():
     if closest > .37 or high-low < .012 or high-low > .16 or spray == 0:
         fail("Unconfirmed wet depression response",car.position)
 
-func check():
+func load_airport_grade_city() -> bool:
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
-        quit(1)
-        return
+        return false
     await scene_changed
     await physics_frame
     await physics_frame
@@ -749,11 +737,15 @@ func check():
     feet = current_scene.get_node_or_null("OnFoot") as CharacterBody3D
     if not car or not feet:
         push_error("Missing car or walking body")
-        quit(1)
-        return
+        return false
     charm = car.get_node_or_null("Marigold") as MeshInstance3D
     if not charm or not charm.mesh:
         push_error("Missing mirror charm")
+        return false
+    return true
+
+func check():
+    if not await load_airport_grade_city():
         quit(1)
         return
     check_charm()
@@ -825,6 +817,8 @@ func check():
     sound.stop()
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     failures += preload("res://tools/check-mountain-audio.gd").check_bank()
+    if not failures:
+        await verify_airport_mix()
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
 
@@ -905,3 +899,145 @@ func check_batches():
         capacity += batch.instance_count
     if drawn != expected or capacity != fleet.size():
         fail("Missing or duplicate traffic proxy", feet.position)
+
+# #604: a fresh city keeps these cases independent of the preceding grade route.
+func verify_airport_mix():
+    if not await load_airport_grade_city():
+        fail("Could not reload airport for crossfade", AIRPORT)
+        return
+    fleet.clear()
+    traffic.clear()
+    collect_traffic()
+    sound = preload("res://tools/check-city-audio.gd").new()
+    var pickup := current_scene.get_node_or_null("PickupAmbience") as AudioStreamPlayer3D
+    var street := current_scene.get_node_or_null("StreetAmbience") as AudioStreamPlayer3D
+    if not pickup or not street:
+        fail("Missing airport or roadside emitter", AIRPORT)
+        return
+    await airport_mix_leg("out", Vector3(634, 0, 153.3), Vector3.LEFT, pickup, street)
+    if not failures:
+        await airport_mix_leg("back", Vector3(562, 0, 146.7), Vector3.RIGHT, pickup, street)
+
+func stage_airport_car(spot: Vector3, along: Vector3, side: Vector3):
+    spot.y = floor_at(spot) + 0.68
+    var tilt := (floor_at(spot + along) - floor_at(spot - along)) / 2
+    var roll := (floor_at(spot + side) - floor_at(spot - side)) / 2
+    var normal := (Vector3.UP - along * tilt - side * roll).normalized()
+    car.global_transform = Transform3D(Basis.looking_at(along.slide(normal), normal), spot)
+    car.linear_velocity = Vector3.ZERO
+    car.angular_velocity = Vector3.ZERO
+    car.reset_physics_interpolation()
+    feet.position = spot + side * 1.65
+    feet.position.y = floor_at(feet.position) + 0.08
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+
+func airport_mix_leg(label: String, spot: Vector3, along: Vector3, pickup: AudioStreamPlayer3D, street: AudioStreamPlayer3D):
+    var side := along.cross(Vector3.UP)
+    await wait_for_gap(spot, along, 12, 12, 600)
+    if failures:
+        return
+    stage_airport_car(spot, along, side)
+    for i in 120:
+        await physics_frame
+    await board(true)
+    if failures or feet.collision_layer != 0:
+        fail("Could not board on Airport–Gate road", feet.position)
+        return
+    var origin := car.position
+    var initial := Vector2(pickup.volume_linear, street.volume_linear)
+    var last := initial
+    var tap := AudioEffectRecord.new()
+    var slot := AudioServer.get_bus_effect_count(0)
+    AudioServer.add_bus_effect(0, tap)
+    var ticks := 0
+    var drive_key := KEY_NONE
+    var moving := 0
+    var max_gap := 0.0
+    var max_jump := 0.0
+    var crossover := -1.0
+    var elapsed := Time.get_ticks_msec()
+    while ticks < 1500 and (car.position - origin).dot(along) < 62:
+        var speed := car.linear_velocity.length()
+        var blocked := fleet.any(func(body):
+            var off: Vector3 = body.global_position - car.position
+            return (body.collision_layer == 8 and absf(off.dot(side)) < 2.8 and absf(off.y) < 4
+                and off.dot(along) > 0 and off.dot(along) < 9 + speed))
+        var wanted := KEY_SPACE if blocked else (KEY_W if speed < 8 else KEY_NONE)
+        if wanted != drive_key:
+            if drive_key != KEY_NONE:
+                key(drive_key, false)
+            drive_key = wanted
+            if drive_key != KEY_NONE:
+                key(drive_key, true)
+        await physics_frame
+        ticks += 1
+        wheels()
+        for body in car.get_colliding_bodies():
+            if body is CollisionObject3D and body.collision_layer == 8:
+                fail("Traffic contact on Airport–Gate road", car.position)
+                break
+        if failures:
+            break
+        # The mix uses the last available process update. Begin recording once moving.
+        var gain := Vector2(pickup.volume_linear, street.volume_linear)
+        var travelled := (car.position - origin).dot(along)
+        max_gap = maxf(max_gap, absf((car.position - origin).dot(side)))
+        max_jump = maxf(max_jump, maxf(absf(gain.x - last.x), absf(gain.y - last.y)))
+        if crossover < 0 and (gain.x > gain.y) != (initial.x > initial.y):
+            crossover = travelled
+        if speed > 3:
+            if moving == 0:
+                tap.set_recording_active(true)
+            moving += 1
+        last = gain
+        if ticks % 120 == 0:
+            print("KTM AIRPORT MIX SAMPLE ", label, " x=", car.position.x, " speed=", speed, " source_gains=", gain)
+    if drive_key != KEY_NONE:
+        key(drive_key, false)
+    tap.set_recording_active(false)
+    var wav := tap.get_recording()
+    AudioServer.remove_bus_effect(0, slot)
+    var travel := (car.position - origin).dot(along)
+    print("KTM AIRPORT MIX ROUTE ", label, " start=", origin, " end=", car.position, " metres=", travel,
+        " ticks=", ticks, " wall_ms=", Time.get_ticks_msec() - elapsed, " moving_ticks=", moving,
+        " lane_delta=", max_gap, " start_gains=", initial, " end_gains=", last, " max_gain_step=", max_jump,
+        " crossover_m=", crossover)
+    if (travel < 62 or moving < 120 or max_gap > 1 or max_jump > .015 or crossover <= 0 or crossover >= travel
+            or (label == "out" and (initial.x <= initial.y or last.x >= last.y))
+            or (label == "back" and (initial.x >= initial.y or last.x <= last.y))):
+        fail("Airport pickup and road mix did not cross over on the verified route", car.position)
+    verify_airport_pcm(label, wav)
+    key(KEY_S, true)
+    for i in 150:
+        await physics_frame
+        if car.linear_velocity.length() < .6:
+            break
+    key(KEY_S, false)
+    if car.linear_velocity.length() > .7:
+        fail("Could not stop on Airport–Gate road", car.position)
+    await board(false)
+    if feet.collision_layer != 32 or not feet.is_on_floor():
+        fail("Airport drive did not end on foot", feet.position)
+
+# Report levels from the live mix without retaining audio from this probe.
+func verify_airport_pcm(label: String, wav: AudioStreamWAV):
+    if not wav or wav.format != AudioStreamWAV.FORMAT_16_BITS or not wav.stereo or wav.get_length() < 3:
+        fail("Missing stereo driving PCM", car.position)
+        return
+    var pcm := wav.data
+    if pcm.is_empty() or pcm.size() % 4 != 0:
+        fail("Incomplete stereo driving PCM", car.position)
+        return
+    var peak := 0
+    var powers := Vector2.ZERO
+    for i in range(0, pcm.size(), 4):
+        var left := pcm.decode_s16(i)
+        var right := pcm.decode_s16(i + 2)
+        peak = maxi(peak, maxi(absi(left), absi(right)))
+        powers += Vector2(float(left) * left, float(right) * right)
+    var gain := Vector2(sqrt(powers.x * 4 / pcm.size()), sqrt(powers.y * 4 / pcm.size())) / 32768
+    print("KTM AIRPORT MIX PCM ", label, " seconds=", wav.get_length(), " peak=", peak / 32768.0,
+        " left_db=", linear_to_db(gain.x), " right_db=", linear_to_db(gain.y))
+    if peak >= 32767 or minf(gain.x, gain.y) < .0005:
+        fail("Clipping or a silent driving channel", car.position)
