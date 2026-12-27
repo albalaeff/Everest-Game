@@ -98,9 +98,9 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
 | Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
 | Kneeling elephant | 45,713 / 2,148 | 2 |
-| Sword and shield bearer | 19,924 / 1,855 | 1 |
+| Sword and shield bearer | 20,174 / 1,924 | 1 |
 | Woman with the offering vessel | 21,348 / 1,607 | 1 |
-| Dharma wheel with two deer | 34,510 / 5,190 / 756 | 3 |
+| Dharma wheel with two deer | 35,590 / 5,190 / 756 | 3 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 336 / 60 | instanced |
 | Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |

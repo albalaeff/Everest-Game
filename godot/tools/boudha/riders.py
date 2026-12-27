@@ -134,25 +134,21 @@ class Rider:
 
     def _coat(self):
         # Gather the skirt in below the sash, then fan it out over the thighs.
-        self.turn(
-            [
-                (0, 4),
-                (24, 6),
-                (27, 12),
-                (24, 18),
-                (18, 26),
-                (15, 31),
-                (16.5, 39),
-                (19.5, 48),
-                (19, 53),
-                (16, 56),
-                (7, 59),
-                (0, 58),
-            ],
-            RED,
-            (0, 0, -2),
-            depth=0.72,
-        )
+        profile = [
+            (0, 4),
+            (24, 6),
+            (27, 12),
+            (24, 18),
+            (18, 26),
+            (15, 31),
+            (16.5, 39),
+            (19.5, 48),
+            (19, 53),
+            (16, 56),
+            (7, 59),
+            (0, 58),
+        ]
+        self.turn(profile, RED, (0, 0, -2), depth=0.72)
         self.turn(
             [(16.2, 27), (17.3, 28), (16.5, 33), (15.4, 34)],
             WINE if self.armed else JADE,
@@ -200,12 +196,18 @@ class Rider:
             # Two strands of glass and gilt beads; the central pendant rests on the bodice.
             for drop, tint in [(18, JADE), (12, GOLD)]:
                 t = np.linspace(-1, 1, 21)
-                necklace = np.stack([12 * t, 57 - drop * (1 - t * t), 11.5 - 5 * t * t], 1)
+                # Follow the same elliptical cross-sections as the coat. The first
+                # and last beads sink into the shoulder seams.
+                x, y = 11 * t, 57 - drop * (1 - t * t)
+                radius, height = np.array(profile[:-1]).T
+                r = np.interp(y, height, radius)
+                z = 0.72 * np.sqrt(r * r - x * x) - 2 + 0.56 * (1 - t * t)
+                necklace = np.stack([x, y, z], 1)
                 self.cord(necklace, 0.77, tint)
                 for pt in necklace:
                     self.oval(pt, (1.05, 1.05, 1.05), tint, 8)
-            self.oval((0, 38, 12), (2.6, 3.7, 1), GOLD, 12)
-            self.oval((0, 38, 12.8), (1.45, 2, 0.6), RED)
+            self.oval((0, 38, 10.45), (2.6, 3.7, 1), GOLD, 12)
+            self.oval((0, 38, 11.25), (1.45, 2, 0.6), RED)
 
     def _sleeve(self, shoulder, elbow, wrist):
         a, b, c = np.array([shoulder, elbow, wrist], float)
@@ -328,7 +330,23 @@ class Rider:
             )
             self.turn([(12, 79), (13.5, 79.6), (13.6, 80.7), (12.7, 81)], GOLD, (0, 0, -0.6), 1.1)
             self.turn([(3, 98), (3.1, 100), (2.5, 103), (0, 106)], WHITE)
+            # An ivory plume goes through the gold fitting at the side of the cap.
+            self.cord(
+                [
+                    (-10, 83, 4),
+                    (-12, 87, 4),
+                    (-14, 92, 2),
+                    (-15, 96, -2),
+                    (-15, 98, -6),
+                    (-14, 98, -10),
+                ],
+                [0.8, 1.6, 2.4, 2.2, 1.3, 0],
+                WHITE,
+                10,
+            )
+            self.oval((-10.7, 84.3, 4), (2.2, 2.8, 2.2), GOLD)
             if self.near:
+                self.oval((-11.2, 84.6, 5.7), (1.1, 1.5, 0.9), JADE)
                 for y, r in [(83, 12.5), (85, 10.4), (95, 8.5), (98, 6)]:
                     self.turn(
                         [(r - 0.85, y - 0.78), (r, y), (r - 0.67, y + 0.84)],
@@ -420,7 +438,7 @@ class Rider:
         self._sleeve((17, 49, -2), (26, 30, 5), (26, 43, 16))
         self.oval((26, 46, 18), (4.7, 5.8, 4.7), self.skin, 12)
         # The handle, concave inner face, rounded lip and four brass bosses.
-        self.cord([(26, 39, 24), (26, 41, 19), (26, 51, 19), (26, 53, 24)], 1.4, GOLD)
+        self.cord([(26, 39, 26), (26, 41, 19), (26, 51, 19), (26, 53, 26)], 1.4, GOLD)
         self.p.turn = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
         self.p.shift = np.array([26, 46, 20])
         self.turn(

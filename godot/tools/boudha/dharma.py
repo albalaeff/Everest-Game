@@ -163,6 +163,16 @@ def wheel(m, d):
                     6,
                     GOLD,
                 )
+    if d == 0:
+        # Three curling lobes meet on the domed hub. Follow the metal as it
+        # recedes so the ends of the curls remain attached to the boss.
+        t = np.linspace(0, 1, 16)
+        r = 0.084 * t
+        z = np.interp(r, [0, 0.069, 0.094], [0.121, 0.114, 0.097])
+        for i in range(3):
+            angle = TAU * i / 3 + 2.25 * t
+            path = np.stack([r * np.cos(angle), r * np.sin(angle), z], -1)
+            face.tube("gilt", path, 0.003 + 0.006 * np.sin(t * np.pi), 6, GOLD)
     for turn in (0, np.pi):
         m.put(face, (0, HUB, 0), turn)
 
