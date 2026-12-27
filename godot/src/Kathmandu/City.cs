@@ -475,6 +475,7 @@ public partial class City : Node3D
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _occupants.Step(dt, eye);
             _life.Animals.Show(eye);
+            _rudi.Show(eye);
             _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);

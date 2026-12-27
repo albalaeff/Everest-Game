@@ -37,6 +37,8 @@ internal sealed class Coats
     private readonly Image _sheet;
     private readonly ImageTexture _skeletons;
     private readonly ShaderMaterial _skin, _fur;
+    private readonly ShaderMaterial? _tufts;
+    private readonly MeshInstance3D? _fringe;
     private readonly int _layers, _thin;
     private readonly float _close, _every, _some, _plain, _gone;
 
@@ -44,7 +46,7 @@ internal sealed class Coats
     internal int Triangles { get; private set; }
 
     /// <param name="root">What the drawn animals hang on.</param>
-    /// <param name="name">"dog" or "cow": its coats are res://animals/name_coats.jpg.</param>
+    /// <param name="name">"dog", "rudi" or "cow": its coats are res://animals/name_coats.jpg.</param>
     /// <param name="layers">How many layers of fur the closest wear.</param>
     internal Coats(Node3D root, string name, Anatomy kind, IReadOnlyList<IFurred> all, int layers)
     {
@@ -59,8 +61,20 @@ internal sealed class Coats
         _skeletons = ImageTexture.CreateFromImage(_sheet);
         _skin = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/beast.gdshader") };
         _fur = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/beast_fur.gdshader") };
-        foreach (var m in new[] { _skin, _fur })
+        if (name == "rudi")
         {
+            _tufts = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rudi.gdshader") };
+            _fringe = new MeshInstance3D
+            {
+                Name = "Feathering", Mesh = Make(RudiCoat.Feathering(kind.Levels[0]), false),
+                MaterialOverride = _tufts, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new(-2000, -200, -2000), new(4000, 600, 4000)), Visible = false
+            };
+            root.AddChild(_fringe);
+        }
+        foreach (var m in new[] { _skin, _fur, _tufts })
+        {
+            if (m == null) continue;
             m.SetShaderParameter("bones", _skeletons);
             m.SetShaderParameter("coats", GD.Load<CompressedTexture2DArray>($"res://animals/{name}_coats.jpg"));
             m.SetShaderParameter("own_at", Bones);
@@ -132,6 +146,7 @@ internal sealed class Coats
     {
         _skin.SetShaderParameter("wet", rain);
         _fur.SetShaderParameter("wet", rain);
+        _tufts?.SetShaderParameter("wet", rain);
     }
 
     /// <summary>Hands the frame's bodies over. Lens is how much larger things look than to the eye.</summary>
@@ -166,6 +181,7 @@ internal sealed class Coats
             int layers = far < _every ? _layers : _thin;
             for (int k = 1; k <= layers; k++) Put(far < _every ? Coat.Fur : Coat.Thin, i, k / (float)layers, 1);
         }
+        if (_fringe != null) _fringe.Visible = _shown[(int)Coat.Close] > 0;
         Buffer.BlockCopy(_rows, 0, _pixels, 0, _pixels.Length);
         _sheet.SetData(Texels, _sheet.GetHeight(), false, Image.Format.Rgbaf, _pixels);
         _skeletons.Update(_sheet);

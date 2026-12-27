@@ -1,46 +1,60 @@
 shader_type spatial;
-render_mode diffuse_burley, cull_back;
-
-// The root and four successively finer layers of hair use the same skin.
-// Work in the moving part's own coordinates so the grain follows the pose.
-varying vec3 fibres;
-varying vec3 pigment;
-varying flat float layer;
+render_mode diffuse_burley, cull_disabled, alpha_to_coverage;
+#include "beast.gdshaderinc"
+// As on the macaques, tufts of the spaniel's coat that stand off the rest: strips along the lie of the hair, cut into hairs that thin out to a
+// point. COLOR.r is how far along a strip a place is, COLOR.b how far across; UV is where its root is on the coat.
+varying vec3 v_bind;
+varying vec3 v_nap;
+varying vec3 v_across;
+varying float v_light;
+varying flat vec4 v_own;
+varying flat float v_which;
 
 void vertex() {
-    layer = INSTANCE_CUSTOM.x;
-    float length_m = INSTANCE_CUSTOM.y;
-    vec3 flow = mix(vec3(0., -1., .18), vec3(0., -.65, 1.), INSTANCE_CUSTOM.z);
-    vec3 nap = flow - NORMAL * dot(flow, NORMAL);
-    vec3 p = mix(VERTEX, VERTEX.xzy, INSTANCE_CUSTOM.z);
-    p.x += .0016 * sin(181. * p.y + 86. * p.z);
-    p.z += .0013 * sin(227. * p.y + 59. * p.x);
-    fibres = p * vec3(850., 172., 850.);
-    VERTEX += (NORMAL * .45 + nap * (.4 + .7 * layer)) * (length_m * layer);
-    float up = (MODEL_NORMAL_MATRIX * NORMAL).y;
-    pigment = pow(COLOR.rgb, vec3(2.2)) * mix(.51, 1., smoothstep(-1., .55, up));
-    NORMAL = normalize(NORMAL + (.28 * layer) * nap);
-}
-
-float grain(vec3 p) {
-    p = fract(p * .1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
+	int row = 0;
+	mat4 m = pose_of(ivec4(CUSTOM0 * 255. + .5), CUSTOM1, row);
+	v_bind = VERTEX;
+	v_own = texelFetch(bones, ivec2(own_at, row), 0);
+	v_which = fract(dot(UV, vec2(127.1, 311.7)) * 43.7);
+	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz + 1e-9);
+	v_nap = normalize((vec4(TANGENT.xyz, 0.) * m).xyz + 1e-9);
+	v_across = cross(NORMAL, v_nap);
+	vec3 at = (vec4(VERTEX, 1.) * m).xyz;
+	float size = length((vec4(0., 1., 0., 0.) * m).xyz);
+	// Tips hang; wet, all of it does.
+	at.y -= COLOR.r * COLOR.r * size * mix(.0035, .009, wet);
+	VERTEX = at;
+	v_light = light_of(at, NORMAL, size, row, stands);
+	TANGENT = vec3(1., 0., 0.);
+	BINORMAL = vec3(0., 1., 0.);
 }
 
 void fragment() {
-    // Thin, then retire the individual hairs as they become subpixel.
-    float footprint = min(length(dFdx(fibres)), length(dFdy(fibres)));
-    float detail = 1. - smoothstep(.65, 3.2, footprint);
-    float lock_tone = grain(floor(fibres * .42));
-    float tip = grain(floor(fibres));
-    if (layer > .0 && tip > detail * (1. - layer) * (.72 + .28 * lock_tone)) {
-        discard;
-    }
-    float shade = mix(.94, .79 + .42 * layer + .23 * (lock_tone - .5) + .31 * (.5 - tip), detail);
-    ALBEDO = pigment * shade;
-    ROUGHNESS = .84;
-    SPECULAR = .16;
-    RIM = .045;
-    RIM_TINT = .9;
+	float along = COLOR.r, across = COLOR.b * 7. + v_which * 31.;
+	// Hairs side by side, each a little bent, of its own length.
+	across += sin(along * 4. + v_which * 40.) * .35;
+	float i = floor(across), number = hash13(vec3(i, v_which * 91., 3.)), tall = .55 + .45 * hash13(vec3(i, v_which * 57., 9.));
+	float left = 1. - along / tall, off = abs(fract(across) - .5) * 2.;
+	float hair = left <= 0. ? 0. : smoothstep(1., .55, off / (.95 * pow(left, .5) + .02));
+	float blur = smoothstep(.35, 1.1, fwidth(COLOR.b) * 7.);
+	// From far off, only the outline of a pointed tuft.
+	float tuft = smoothstep(1., .7, abs(COLOR.b * 2. - 1.) + along * .95);
+	ALPHA = mix(hair, tuft * .8, blur) * smoothstep(0., .06, along);
+	ALPHA_SCISSOR_THRESHOLD = .40;
+	ALPHA_ANTIALIASING_EDGE = .25;
+	ALPHA_TEXTURE_COORDINATE = v_bind.xz * 800.;
+	vec3 c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
+	float grey = grey_of(c);
+	c = mix(vec3(grey) * vec3(.80, .75, .71), c * vec3(1.12, 1.05, .94), smoothstep(.1, .8, along));
+	c *= (.80 + .40 * mix(number, .5, blur)) * mix(.80, 1.22, smoothstep(0., .9, along)) * mix(1., .52, wet);
+	ALBEDO = c * mix(.5, 1., COLOR.g);
+	AO = v_light * mix(COLOR.g, 1., .5 * along) * mix(.72, 1., along);
+	AO_LIGHT_AFFECT = .3;
+	ROUGHNESS = mix(.60, .36, wet);
+	SPECULAR = .20;
+	BACKLIGHT = c * .40 * along;
+	RIM = .12;
+	RIM_TINT = .8;
+	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
+	NORMAL = normalize(n + (VIEW_MATRIX * vec4(v_across, 0.)).xyz * (fract(across) - .5) * .8 * (1. - blur));
 }

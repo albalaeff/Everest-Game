@@ -1,0 +1,105 @@
+"""Paint Rudi's Blenheim markings on his skinned spaniel mesh.
+
+Work in the original dog's millimetres for the markings, so reshaping the skull
+or extending an ear does not move a spot to a different part of the skin.
+The light, waves and direction of individual hairs follow the finished shape.
+"""
+
+import os
+
+import numpy as np
+from coat import Canvas, mix, rgb, smooth
+from hide import KINDS
+from PIL import Image
+
+
+def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
+    index = {b[0]: i for i, b in enumerate(bones)}
+    ears = sum(h.w[:, index[f"Ear{i}{s}"]] for i in range(1, 4) for s in "RL")
+    tail = sum(h.w[:, index[f"Tail{i}"]] for i in range(1, 8))
+    c = Canvas(
+        size, h, comb, open_, np.c_[original, grow, bare, ears, tail, h.kind == KINDS["nose"]]
+    )
+    side, z, back, length, bare, ear, plume, nose = np.moveaxis(c.extra, -1, 0)
+    x, z, side = -1000 * back, 1000 * z, 1000 * side
+    out = np.abs(side)
+    # Keep the 2K intermediate layers in the same precision as the canvas.
+    step = lambda a, b, v: smooth(a, b, v).astype(np.float32)
+    dye = lambda code: rgb(code).astype(np.float32)
+    fine = c.streaks(13, 741)
+    strand = c.streaks(29, 742, 2)
+    lock = c.streaks(44, 743, 5)
+    fleck = c.noise(41, 117)
+    bloom = c.noise(8, 53)
+    fringe = 0.26 * fine + 0.36 * strand + 0.38 * lock
+    # Ragged edges taper along the hair. Most of the variation is continuous
+    # across UV islands, only the last few hairs stray across the line.
+    drift = 18 * bloom + 6 * fleck + 4 * fringe
+    flank = x + 0.16 * side + drift
+    # A cape over the shoulder, a break, then the broad middle patch. A narrow
+    # white notch runs partway down the side from the top of that patch.
+    cape = np.minimum(flank - 93 + 0.22 * (z - 511), 212 - flank - 0.22 * (z - 505))
+    cape = np.minimum(cape, z - 433 + 0.11 * side + drift)
+    saddle = np.minimum(flank + 215 - 0.11 * (z - 463), 53 - flank + 0.13 * (z - 487))
+    notch = np.abs(flank + 82 + 0.39 * (z - 530)) - 0.14 * (z - 462 + 0.39 * side)
+    saddle = np.minimum(saddle, notch)
+    saddle = np.minimum(saddle, z - 352 + 24 * np.sin(0.035 * x) + drift)
+    rump = np.minimum(-265 - flank + 0.19 * (469 - z), z - 263 + drift)
+    patch = step(-5, 5, np.maximum(np.maximum(cape, saddle), rump))
+    # The tail has chestnut roots and a white flag. Hind stockings are higher
+    # on the inside. The underside of the breast and both forelegs stay white.
+    patch *= step(17, 49, out + 0.68 * (z - 422))
+    patch = np.where(plume > 0.4, step(-460, -432, x + drift), patch)
+
+    # White down the forehead, narrow between the eyes and wide again over
+    # the stop. The blaze leans slightly towards his right at the crown.
+    centre = 1.8 * np.sin((z - 707) * 0.096) + 0.9 * fleck
+    width = 5.6 + 12 * step(706, 742, z) + 9 * step(390, 433, x)
+    blaze = width - np.abs(side - centre) + 0.85 * fringe
+    muzzle = x - 386 - 0.7 * (z - 672) - 0.7 * out + 2.1 * fringe + 3.2 * fleck
+    chin = np.minimum(635 - z, x - 382 + 2 * fringe)
+    white = step(-1.6, 1.6, np.maximum(np.maximum(blaze, muzzle), chin))
+    face = step(244, 266, x + 3 * fringe) * step(588, 626, z - 0.45 * out)
+    patch = patch * (1 - face) + face * (1 - white)
+    # One small rusty tick on the right whisker pad.
+    dot = np.hypot((x - 431) / 5.4, (z - 656) / 3.1)
+    tick = step(1.25, 0.52, dot + 0.18 * fringe) * step(10, 21, side)
+    ear = step(0.04, 0.70, ear)
+    patch = np.maximum(np.maximum(patch, tick * 0.92), ear)
+
+    # Chestnut changes from deeper russet on the back and cheek to amber
+    # above each eye. The narrow dark rim fades into the surrounding hair.
+    russet = mix(dye("934419"), dye("be692f"), 0.49 + 0.46 * bloom + 0.22 * fleck)
+    russet = mix(russet, dye("743516"), 0.38 * step(465, 552, z) * (1 - face) * (1 - ear))
+    orbit = np.sqrt(((x - 368) / 15) ** 2 + ((out - 30) / 17) ** 2 + ((z - 705) / 13) ** 2)
+    brow = np.hypot((x - 364) / 16, (z - 723) / 8)
+    russet = mix(russet, dye("d48b48"), step(1.6, 0.2, brow + 0.12 * strand) * 0.73)
+    russet = mix(russet, dye("542613"), step(2.0, 0.86, orbit + 0.11 * fringe))
+    russet = mix(russet, dye("1b1110"), step(1.07, 0.66, orbit + 0.06 * fine))
+    # Honey tips, dark roots and long, loose waves on the falling ears.
+    curl = np.sin(0.31 * (x - 295) + 1.8 * np.sin(z * 0.20 + side * 0.19) + 2 * bloom)
+    wave = 0.46 * lock + 0.27 * strand + 0.14 * fine + 0.60 * fleck + 0.26 * curl
+    ends = step(711, 794, z + 8 * wave)
+    copper = mix(dye("73331a"), dye("c6753b"), 0.33 + 0.39 * ends + 0.31 * wave)
+    copper = mix(copper, dye("ebae71"), step(0.52, 1.64, wave) * (0.24 + 0.48 * ends))
+    russet = mix(russet, copper, ear)
+    milk = mix(dye("fbf8f0"), dye("d8c5a9"), 0.13 + 0.18 * bloom + 0.31 * step(81, 2, z))
+    # A soft grey shadow just below the nose, warm hair around the mouth.
+    cleft = step(442, 458, x) * step(8, 1, out + fringe) * step(666, 649, z)
+    milk = mix(milk, dye("463330"), cleft * 0.88)
+    colour = mix(milk, russet, patch)
+    long_hair = step(0.009, 0.048, length)
+    tone = 0.12 * fine + 0.09 * strand + (0.04 + 0.10 * long_hair) * lock
+    colour *= (1 + np.clip(tone, -0.54, 0.80) * (0.58 + 0.42 * patch))[..., None]
+
+    # Lid and lip edges, warm pads and the damp charcoal nose. Eye glints
+    # and the texture of the nose itself come from the shared animal shader.
+    skin = mix(dye("221813"), dye("875146"), ear * 0.65 + 0.20 * fleck)
+    skin = mix(skin, dye("68413b"), step(15, 6, z) * (0.71 + 0.42 * fleck))
+    skin = mix(skin, dye("100e10"), step(1.3, 0.75, orbit))
+    colour = mix(colour, skin, bare)
+    colour = mix(colour, dye("19171a") * (1 + 0.30 * fleck)[..., None], nose)
+    colour *= (0.63 + 0.37 * np.clip(c.open, 0, 1))[..., None]
+    Image.fromarray(c.picture(colour)).save(
+        os.path.join(folder, "rudi_coats.jpg"), quality=96, subsampling=0
+    )
