@@ -98,29 +98,32 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         if (both) Quad(b, a, d, c, false, -n);
     }
 
-    // A double-sided blade with a rounded shoulder, a shallow fold and the
-    // centre vein at u + v = 1 on both sides. The petiole stays at (0,1).
+    // A rounded shoulder, shallow fold and a recurved tip. The underside shares
+    // the upper side's veins and wind weights. Use one wide kite across the block.
     internal void Blade(Vector3 at, Vector3 tip, Vector3 across, bool narrow)
     {
         var normal = (tip * _usual).Cross(across * _usual).Normalized();
-        var sag = Vector3.Down * (tip * _usual).Length() * .12f / _usual;
-        var fold = normal * .009f / _usual;
+        var sag = Vector3.Down * (tip * _usual).Length() * (narrow ? .19f : .14f) / _usual;
+        var fold = normal * (across * _usual).Length() * .24f / _usual;
+        var sideNormal = (across * _usual).Normalized();
         for (int face = -1; face <= 1; face += 2)
         {
             int V(float t, float side)
             {
                 var pt = at + tip * t + across * side + sag * t * t - fold * Abs(side);
-                float skew = side * Min(t, 1 - t);
-                var n = (normal + (across * _usual).Normalized() * (.32f * side)).Normalized() * face;
-                return Vertex(new Point(pt, Vector3.Zero), n, new(t + skew, 1 - t + skew));
+                var n = (normal + sideNormal * (.38f * side)).Normalized() * face;
+                return Vertex(new Point(pt, Vector3.Zero), n, new(.5f + .5f * side, t));
             }
             int root = V(0, 0), end = V(1, 0);
             for (int j = -1; j <= 1; j += 2)
             {
-                int a = V(narrow ? .27f : .23f, j * (narrow ? .76f : .92f));
-                int b = V(narrow ? .62f : .67f, j * (narrow ? .89f : .98f));
-                if (j == face) { Face(root, end, a); Face(a, end, b); }
-                else { Face(root, a, end); Face(a, b, end); }
+                int mid = V(.49f, j);
+                if (j == face) Face(root, end, mid); else Face(root, mid, end);
+                if (!Close) continue;
+                int a = V(.17f, j * (narrow ? .54f : .72f));
+                int b = V(.78f, j * (narrow ? .52f : .81f));
+                if (j == face) { Face(root, mid, a); Face(mid, end, b); }
+                else { Face(root, a, mid); Face(mid, b, end); }
             }
         }
     }

@@ -310,16 +310,19 @@ internal sealed partial class ValleyFlora
     private static MultiMeshInstance3D Batch(Node3D parent, Mesh model, List<Plant> group, Material surface, bool shadows)
     {
         bool profiles = !shadows && group[0].Model >= 0;
+        bool crown = group[0].Model >= 0;
+        var detail = new Color(model.GetSurfaceCount() == 2 ? 1 : 0,0,0);
         var batch = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = model,
-            UseColors = true, UseCustomData = profiles, InstanceCount = group.Count
+            UseColors = true, UseCustomData = crown, InstanceCount = group.Count
         };
         for (int i = 0; i < group.Count; i++)
         {
             batch.SetInstanceTransform(i, group[i].Pose);
             batch.SetInstanceColor(i, group[i].Tint);
             if (profiles) batch.SetInstanceCustomData(i, new Color(group[i].Model, 0, 0));
+            else if (crown) batch.SetInstanceCustomData(i,detail);
         }
         var node = new MultiMeshInstance3D
         {

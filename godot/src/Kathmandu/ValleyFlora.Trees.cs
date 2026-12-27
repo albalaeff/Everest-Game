@@ -13,8 +13,6 @@ internal sealed partial class ValleyFlora
     {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        using var sprays = new SurfaceTool();
-        sprays.Begin(Mesh.PrimitiveType.Triangles);
         var rng = new Random(1807 + model * 991);
         float R(float a, float b) => float.Lerp(a, b, rng.NextSingle());
         bool pine = species == TreeSpecies.Chir, bloom = species == TreeSpecies.Rhododendron;
@@ -147,7 +145,7 @@ internal sealed partial class ValleyFlora
                     var normal = (outwards * .65f + aim * .53f + Up * R(1.12f,2.26f)).Normalized();
                     float value = light * R(.87f,1.13f);
                     profiles.Spray(model, bud, end, span, green * value);
-                    leaves.Shoot(bud,direction,width,length,green * value,normal);
+                    float threshold = leaves.Shoot(bud,direction,width,length,green * value,normal);
                     bool flip = rng.Next(2) == 0;
                     void V(int wing, float v)
                     {
@@ -155,7 +153,7 @@ internal sealed partial class ValleyFlora
                         var n = (normal + width * (.29f * wing)).Normalized();
                         float c = Min(1, value * (.82f + .24f * v));
                         float u = .5f + (flip ? -.5f : .5f) * wing;
-                        Vertex(sprays, bud + ray * v + offset, n, new Color(c,c,c), 1, v, u, v);
+                        Vertex(mesh, bud + ray * v + offset, n, new Color(c,c,c), 1 + threshold, v, u, v);
                     }
                     for (int w = -1; w < 1; w++)
                     {
@@ -175,11 +173,10 @@ internal sealed partial class ValleyFlora
             }
         }
         mesh.Index();
+        var medium = mesh.Commit();
         close = mesh.Commit();
         leaves.AddTo(close);
-        sprays.Index();
-        sprays.AppendFrom(close,0,Transform3D.Identity);
-        return sprays.Commit();
+        return medium;
     }
 
     // Share a ring at each bend. Transport its frame to prevent twists and

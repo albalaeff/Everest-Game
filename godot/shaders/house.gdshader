@@ -88,12 +88,11 @@ void vertex() {
     if (kind == 25. || kind == 26.) { // Garden trees in the lee of the houses
         float phase = TIME * 1.2 - dot(world.xz, vec2(.078, .036));
         float bend = (sin(phase) + .27 * sin(phase * 2.6)) * t * t * (.035 + .037 * rainfall);
-        if (kind == 26.) {
-            float flex = .5 * (UV.x + 1. - UV.y);
-            bend += .012 * flex * (sin(phase - .32) + .4 * sin(4.2 * phase + world.y * 2.));
-        } else {
-            kind = 8.; // Reuse the wood grain.
-        }
+        if (kind == 26.)
+            bend += .011 * UV.y * (sin(phase - .32) + .4 * sin(4.2 * phase + world.y * 2.));
+        // The same small crook runs through the leader and all its attachments.
+        float yaw = seed * 37. + t * 8.;
+        VERTEX.xz += vec2(sin(yaw), cos(yaw * .77)) * (.072 * t * t) / size.xz;
         vec2 wind = vec2(.78, .36) * bend;
         VERTEX.xz += vec2(dot(right.xz, wind), dot(ahead.xz, wind)) / size.xz;
     }
@@ -256,13 +255,22 @@ void fragment() {
         base *= .55 + .75 * hash(floor(world.xz * 9.) + floor(world.y * 7.)) + .2 * (1. - pane.y);
         glow = base * .10 * open * (1. - dusk);
         rough = .7;
-    } else if (kind == 26.) { // Midrib along the long diagonal
-        float rib = abs(pane.x + pane.y - 1.);
+    } else if (kind == 25.) { // Fissures and papery flakes over grey-brown bark
+        vec2 p = vec2(world.x + .73 * world.z, world.y);
+        float scale = texture(grain, p * vec2(.79, .23)).r;
+        float ridge = texture(grain, vec2(p.x * 4. + .22 * scale, p.y * .37)).g;
+        float shed = smoothstep(.49, .62, scale * .7 + .3 * grit);
+        base = mix(vec3(.075, .052, .036), vec3(.226, .166, .106), shed);
+        base *= .56 + .82 * ridge + .30 * grit;
+        relief = .006 * ridge + .0025 * shed;
+        rough = .91;
+    } else if (kind == 26.) { // Midrib and curving pairs of veins
+        float rib = abs(pane.x * 2. - 1.);
         float detail = 1. - smoothstep(.01, .08, aa);
-        float along = .5 * (pane.x + 1. - pane.y);
-        float lateral = 1. - smoothstep(.01, .13, abs(fract(6. * along - 1.25 * rib) - .5));
-        base *= (.91 + .22 * grit) + detail * (.3 * (1. - smoothstep(.01, .055, rib)) + .1 * lateral - .14 * rib);
-        glow = base * .12 * open * (1. - dusk);
+        float lateral = 1. - smoothstep(.01, .13, abs(fract(7. * pane.y - rib * (.96 + .61 * rib)) - .5));
+        base *= vec3(.91, 1.06, 1.) * (.87 + .19 * grit + .13 * pane.y);
+        base *= 1. + detail * (.45 * (1. - smoothstep(.01, .062, rib)) + .16 * lateral - .17 * rib);
+        glow = base * .16 * open * (1. - dusk);
         rough = mix(.69, .43, rainfall);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
         base = (tint * 1.9 + .06) * texture(shutter, uv / 2.1).rgb * 1.15;

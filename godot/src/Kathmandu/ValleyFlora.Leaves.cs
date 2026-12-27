@@ -18,6 +18,8 @@ internal sealed partial class ValleyFlora
         private readonly List<Color> _colours = [];
         private readonly List<int> _indices = [];
         private readonly Vector3 _scale = new(1,1 / aspect,1);
+        private int _shoot;
+        private float _threshold;
         private float R(float a, float b) => float.Lerp(a,b,_rng.NextSingle());
 
         private void Quad(Vector3 start, Vector3 end, Vector3 half, Vector3 tip, Vector3 normal,
@@ -36,7 +38,7 @@ internal sealed partial class ValleyFlora
             {
                 _normals.Add(normal);
                 _colours.Add(colour);
-                _bend.Add(new(surface, j < 2 ? baseBend : tipBend));
+                _bend.Add(new(surface + _threshold, j < 2 ? baseBend : tipBend));
             }
             _indices.Add(i); _indices.Add(i+2); _indices.Add(i+1);
             _indices.Add(i+1); _indices.Add(i+2); _indices.Add(i+3);
@@ -48,9 +50,12 @@ internal sealed partial class ValleyFlora
             Quad(a,b,w,w * .47f,Up,new Color("59452d"),3,from,to);
         }
 
-        internal void Shoot(Vector3 basePoint, Vector3 axis, Vector3 width, float length,
+        internal float Shoot(Vector3 basePoint, Vector3 axis, Vector3 width, float length,
             Color pigment, Vector3 normal)
         {
+            // One exactly representable fraction for the spray and every part
+            // it replaces. Stagger adjacent shoots without consuming the RNG.
+            _threshold = ((++_shoot * 157 + model * 43) & 255) / 1024f;
             // Twelve lateral twigs spiral to either side of a flexible shoot.
             // A separate seed keeps the parent boughs identical at both distances.
             bool pine = kind == TreeSpecies.Chir;
@@ -88,6 +93,7 @@ internal sealed partial class ValleyFlora
                     Quad(start,start + along * size * _scale,half,half,n,tone,2,flex,flex+.12f);
                 }
             }
+            return _threshold;
         }
 
         internal void AddTo(ArrayMesh mesh)

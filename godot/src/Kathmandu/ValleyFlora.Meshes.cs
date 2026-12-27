@@ -11,7 +11,7 @@ internal sealed partial class ValleyFlora
     // UV2.x selects bark, sprays, grass, grain, petals or stone. UV2.y is
     // flexibility in local space, with the stem base and woody joints pinned.
     private static void Vertex(SurfaceTool mesh, Vector3 p, Vector3 normal, Color tint,
-        int surface = 0, float bend = 0, float u = 0, float v = 0)
+        float surface = 0, float bend = 0, float u = 0, float v = 0)
     {
         mesh.SetNormal(normal);
         mesh.SetColor(tint);

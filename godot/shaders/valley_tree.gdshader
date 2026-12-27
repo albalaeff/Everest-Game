@@ -27,6 +27,15 @@ void vertex() {
     // Invert rotation and nonuniform instance scale so every tree sees the
     // same wind in world metres. The bole is fixed below the first forks.
     VERTEX += to_local * displacement * exposed * (1. + monsoon);
+    // The detailed mesh also carries the medium sprays. Hand each shoot
+    // over separately using the same eye in the colour and shadow passes.
+    // By 22 m both batches draw identical geometry, before streaming at 24 m.
+    if (INSTANCE_CUSTOM.r > .5 && kind >= 1. && kind <= 3.) {
+        vec3 centre = MODEL_MATRIX[3].xyz + MODEL_MATRIX[1].xyz * .56;
+        float range_m = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, centre);
+        bool detailed = range_m < 16. + 24. * fract(UV2.x);
+        if (detailed == (kind == 1.)) VERTEX = vec3(0.);
+    }
 }
 
 void fragment() {
