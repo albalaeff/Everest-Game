@@ -45,7 +45,7 @@ internal sealed partial class Precinct
             var place = new Transform3D(new Basis(Vector3.Up, bearing), Kit.Way(bearing) * BoudhaSquare.PierOut);
             Seat(AtCorners[i], place * new Vector3(0, BoudhaSquare.NicheSill, -.17f), bearing, .345f);
             if (i % 3 != 1) Cup(place * new Vector3(.12f, BoudhaSquare.NicheSill, .01f), .9f);
-            if (i % 3 == 1) Lay("Incense", place * new Transform3D(Basis.FromScale(Vector3.One * .7f), new(-.12f, BoudhaSquare.NicheSill, .02f)));
+            if (i % 3 == 1) Lay("Incense", place * new Transform3D(Basis.FromScale(Vector3.One * .7f), new(-.115f, BoudhaSquare.NicheSill, -.005f)));
             SetCups();
         }
         // The niches, the shrine and the bells stand against the north face of the first terrace.
@@ -56,10 +56,11 @@ internal sealed partial class Precinct
             Put("Niche", place, 14, 45, 260);
             Block(place, new(0, 1.05f, .25f), new(1.1f, 2.1f, .5f));
             Seat(ByTheTerrace[i], place * new Vector3(0, BoudhaSquare.NicheSill, .31f), PI, .50f);
-            // Somebody has been to most of them this morning, and to some not.
-            if (i % 5 != 3) Cup(place * new Vector3(.36f, BoudhaSquare.NicheSill, .53f), 1);
-            if (i % 5 is 1 or 4) Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, i), new(-.24f, BoudhaSquare.NicheSill, .47f)));
-            if (i % 5 is 0 or 2) Lay("Incense", place * new Transform3D(new Basis(Vector3.Up, i * 2), new(-.32f, BoudhaSquare.NicheSill, .52f)));
+            // Somebody has been to most of them this morning, and to some not. The ledge is narrow: what lies on it keeps clear of
+            // the painted frame, 33 cm from the middle, and of the lotus.
+            if (i % 5 != 3) Cup(place * new Vector3(.40f, BoudhaSquare.NicheSill, .55f), 1);
+            if (i % 5 is 1 or 4) Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, i).Scaled(Vector3.One * .58f), new(-.215f, BoudhaSquare.NicheSill, .522f)));
+            if (i % 5 is 0 or 2) Lay("Incense", place * new Transform3D(new Basis(Vector3.Up, i * 2), new(-.235f, BoudhaSquare.NicheSill, .54f)));
             if (i % 4 == 1) Lay("Garland", place * new Transform3D(Basis.Identity, new(0, 1.83f, .51f)));
             if (i % 3 == 1) Lay("Strewn", place * new Transform3D(new Basis(Vector3.Up, i), new(.05f, 0, .95f)));
         }
@@ -177,13 +178,13 @@ internal sealed partial class Precinct
         const float sill = .58f, step = .185f;
         Lay("Garland", place * new Transform3D(Basis.FromScale(new(1.15f, 1.5f, 1.2f)), new(0, 1.50f, 1.72f)));
         Lay("Garland", place * new Transform3D(Basis.FromScale(new(1.35f, 1, 1)), new(0, 1.80f, 1.99f)));
-        Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, .4f), new(-.20f, sill, 1.86f)));
+        Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, .4f).Scaled(Vector3.One * .8f), new(-.13f, sill, 1.86f)));
         Lay("Waters", place * new Transform3D(Basis.Identity, new(.02f, step, 2.10f)));
-        Lay("Incense", place * new Transform3D(Basis.Identity, new(-.62f, step, 2.04f)));
-        Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, 2), new(.60f, step, 2.03f)));
+        Lay("Incense", place * new Transform3D(Basis.Identity, new(-.62f, step, 2.105f)));
+        Lay("Plate", place * new Transform3D(new Basis(Vector3.Up, 2).Scaled(Vector3.One * .55f), new(.60f, step, 2.11f)));
         Lay("Strewn", place * new Transform3D(Basis.Identity, new(.1f, 0, 2.72f)));
         Lay("Strewn", place * new Transform3D(new Basis(Vector3.Up, 2.2f), new(-.5f, 0, 2.55f)));
-        foreach (float x in new[] { -.42f, -.33f, .22f, .30f, .39f }) Cup(place * new Vector3(x, sill, 1.95f), 1);
+        foreach (float x in new[] { -.37f, -.27f, .17f, .27f, .37f }) Cup(place * new Vector3(x, sill, 1.95f), 1);
         SetCups();
         _fires.Glow(place * new Vector3(0, 1.2f, 1.6f), 3.5f, .6f);
     }
