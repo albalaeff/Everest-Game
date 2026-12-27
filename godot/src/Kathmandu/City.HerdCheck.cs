@@ -29,7 +29,8 @@ public partial class City
             var view = new Camera3D { Far = _camera.Far, Near = .03f };
             AddChild(view);
             SetPhysicsProcess(true);
-            await Live(.5f);
+            // Until every animal, however far, has been put where it is.
+            await Live(2.1f);
             foreach (string step in OS.GetEnvironment("EVEREST_KTM_HERD_DO").Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 await Meet(step.Split(':'), view, folder);

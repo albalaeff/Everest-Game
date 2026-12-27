@@ -9,7 +9,7 @@ public partial class City
     // Seconds from one stroke to the next, and which part of them the hand lies on the fur.
     private const float Strokes = 1.75f, Lies = .64f;
     private Herd.Animal? _pets;
-    private float _onFur, _strokes, _petFor, _low;
+    private float _onFur, _strokes, _petFor, _low, _span, _near;
     private Vector3 _hand, _out, _along;
 
     private bool HandsFree => Trip.Stowed && !Driving && !Loading && !AtDoor && !_turning && _onWheels <= 0;
@@ -21,7 +21,7 @@ public partial class City
     {
         if (_pets != null) { LeaveBe(); return true; }
         if (!HandsFree || _life.Animals.Within(Player, _yaw) is not { } near || !near.Mind.Pet()) return false;
-        (_pets, _petFor, _strokes) = (near, 0, 0);
+        (_pets, _petFor, _strokes, _span, _near) = (near, 0, 0, .74f, .62f);
         return true;
     }
 
@@ -55,9 +55,11 @@ public partial class City
             bool ready = it.Mind.Steady && it.Body.Doing == "petted" && far < 1.0f && _petFor > .25f;
             _onFur = Mathf.MoveToward(_onFur, ready ? 1 : 0, dt * 2.2f);
             _strokes = ready ? (_strokes + dt / Strokes) % 1 : 0;
+            // As far as the arm goes, and a step nearer if that is not far.
+            if (_onFur > .9f && _traveller.GripError > .008f) (_span, _near) = (Math.Max(.3f, _span - .5f * dt), Math.Max(.46f, _near - .12f * dt));
             // Along the lie of the hair, then up and back.
             float back = _strokes < Lies ? 0 : (_strokes - Lies) / (1 - Lies);
-            float u = _strokes < Lies ? Mathf.Lerp(.08f, .80f, Mathf.SmoothStep(0, 1, _strokes / Lies)) : Mathf.Lerp(.80f, .08f, Mathf.SmoothStep(0, 1, back));
+            float u = _strokes < Lies ? Mathf.Lerp(.08f, _span, Mathf.SmoothStep(0, 1, _strokes / Lies)) : Mathf.Lerp(_span, .08f, Mathf.SmoothStep(0, 1, back));
             (at, out_, on) = it.Body.Nap(u);
             var hand = new Vector3(at.X, at.Y, at.Z) - Player;
             (_out, _along) = (new(out_.X, out_.Y, out_.Z), new(on.X, on.Y, on.Z));
@@ -86,7 +88,7 @@ public partial class City
         var at = it.Body.Nap(.35f).At;
         var to = new Vector3(at.X, 0, at.Z) - (Player with { Y = 0 });
         float far = to.Length();
-        speed = Math.Min(1.1f, 4 * Math.Max(far - .70f, .46f - far));
-        return far > .74f ? to / far : far < .44f && far > .05f ? -to / far : Vector3.Zero;
+        speed = Math.Min(1.1f, 4 * Math.Max(far - _near, _near - .18f - far));
+        return far > _near + .04f ? to / far : far < _near - .2f && far > .05f ? -to / far : Vector3.Zero;
     }
 }

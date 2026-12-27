@@ -188,5 +188,5 @@ internal sealed class Herd
     }
 
     /// <summary>Those of a kind, "Cow" or "Dog", or of them the ones that "CowLie", "DogStand", "DogWalk", or that are at something: "Dog:follows".</summary>
-    internal IEnumerable<Node3D> Seen(string kind) => _all.Where(a => (a.Self.Cow ? "Cow" : "Dog") is var k && (kind == k || kind == k + a.Self.Gait || kind == k + a.Body.Stance || kind == $"{k}:{a.Mind.Doing}")).Select(a => a.Solid);
+    internal IEnumerable<Node3D> Seen(string kind) => _all.Where(a => (a.Self.Cow ? "Cow" : "Dog") is var k && (kind == k || kind == a.Mind.Name || kind == k + a.Self.Gait || kind == k + a.Body.Stance || kind == $"{k}:{a.Mind.Doing}")).Select(a => a.Solid);
 }

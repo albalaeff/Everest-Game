@@ -213,7 +213,9 @@ internal sealed partial class CityTraffic
         foreach (var a in Strays.ToList())
         {
             if (a.Cow ? a.Home.Half < 5.9f || kin.Next(3) > 0 : kin.Next(5) > 2) continue;
-            Strays.Add(new Stray(a, a.Cow ? .58f : 1, new Random(kin.Next())));
+            var other = new Stray(a, a.Cow ? .58f : 1, new Random(kin.Next()));
+            float s = other.Home.Local(other.At).S;
+            if (!other.Home.Fixtures.Exists(f => s > f.From - 2 && s < f.To + 2)) Strays.Add(other);
         }
         if (Strays.Find(a => !a.Cow && !Strays.Exists(o => o.Kin == a)) is { } mother)
             for (int i = 0; i < 3; i++) Strays.Add(new Stray(mother, .52f, new Random(kin.Next())));

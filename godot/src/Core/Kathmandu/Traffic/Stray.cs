@@ -134,7 +134,7 @@ internal sealed partial class Stray
         float want = MathF.Atan2(Math.Clamp(dl, -1.6f, 1.6f), MathF.Abs(ds) < 1.6f && !round ? ds : MathF.Sign(ds) * (MathF.Abs(dl) > 1 ? 1.1f : round ? .7f : 2.5f));
         float off = MathF.IEEERemainder(want - _yaw, MathF.Tau), most = (Cow ? .5f : 2.2f) * dt;
         // By the kerb it turns about by way of the road, not of the houses, and makes up its mind only once.
-        if (MathF.Abs(off) < 2) _about = 0;
+        if (MathF.Abs(off) < 2 || city.Near(At, 4).Any()) _about = 0;
         else if (_about == 0) _about = MathF.Abs(_left) > Kerb - 1 && MathF.Sin(_yaw + off / 2) * _left > 0 ? -MathF.Sign(off) : MathF.Sign(off);
         if (_about * off < 0) off += _about * MathF.Tau;
         float yaw = _yaw + Math.Clamp(off, -most, most);
@@ -153,8 +153,7 @@ internal sealed partial class Stray
         foreach (var v in city.Near(At, 4))
             if (Box.Into(v.Box) is > -.12f and var into && into > box.Into(v.Box) + 1e-5f)
             {
-                // The other way round, then.
-                (_yaw, _s, _left, Speed, _turns, _about) = (was, s, left, 0, false, -_about);
+                (_yaw, _s, _left, Speed, _turns) = (was, s, left, 0, false);
                 Turn();
                 return;
             }
