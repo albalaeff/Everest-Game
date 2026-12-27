@@ -64,3 +64,7 @@ sky_turn={
 "type": "mat3",
 "value": Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
 }
+square_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

@@ -99,9 +99,9 @@ def petals(h, w, n):
     return gaussian_filter(out, 0.8, mode="wrap")
 
 
-def sheets(h, w, cols, rows, seed, slip=0.0):
-    """Gilt copper sheets nailed side by side. Gives the height, and the colour each came out of the
-    fire with."""
+def sheets(h, w, cols, rows, seed, slip=0.0, askew=0.012):
+    """Gilt copper sheets nailed side by side, none quite in line with the next. Gives the height,
+    and the colour each came out of the fire with."""
     rng = np.random.default_rng(seed)
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     height = (cloud(h, w, 90, seed) - 0.5) * 26 + (cloud(h, w, 34, seed + 1) - 0.5) * 7
@@ -114,7 +114,7 @@ def sheets(h, w, cols, rows, seed, slip=0.0):
     shade = rng.normal(0, 1, (rows, cols, 2))
     tone[..., 0] = shade[row, col, 0]
     tone[..., 1] = shade[row, col, 1]
-    tilt = rng.normal(0, 0.012, (rows, cols, 2))
+    tilt = rng.normal(0, askew, (rows, cols, 2))
     height += tilt[row, col, 0] * (fx - cw / 2) + tilt[row, col, 1] * (fy - ch / 2)
     seam = np.minimum(np.minimum(fx, cw - fx), np.minimum(fy, ch - fy))
     height -= 3.2 * np.exp(-((seam / 1.6) ** 2))
@@ -127,6 +127,18 @@ def sheets(h, w, cols, rows, seed, slip=0.0):
         tone[..., 2] = np.maximum(tone[..., 2], np.exp(-((d / 4.2) ** 2)) * 0.45)
     tone[..., 2] = np.maximum(tone[..., 2], np.exp(-((seam / 3.5) ** 2)) * 0.8)
     return height, tone
+
+
+def drips(h, w, count, seed):
+    """Brown water that ran down from the edge above, each run as long as it lasted."""
+    rng = np.random.default_rng(seed)
+    out, x, y = np.zeros((h, w), np.float32), np.arange(w), np.arange(h)[:, None] / h
+    for _ in range(count):
+        at, wide, long = rng.uniform(0, w), rng.uniform(1.6, 7), rng.uniform(0.12, 0.95)
+        off = (x - at - 5 * np.sin(y * 5 + at) + w / 2) % w - w / 2
+        run = np.exp(-((off / (wide * (1.1 - 0.5 * y / long))) ** 2)) * np.clip(1 - y / long, 0, 1)
+        out = np.maximum(out, run * rng.uniform(0.35, 1))
+    return out
 
 
 def gild(tone, dirt, h, w, seed):
@@ -238,14 +250,11 @@ def gilt():
     def band(name):
         return slice(*GILT[name])
 
-    h, t = sheets(512, n, 8, 2, 11, 0.37)
+    h, t = sheets(512, n, 8, 2, 11, 0.37, 0.035)
     height[band("sheet")], tone[band("sheet")] = h, t
     dirt[band("sheet")] = t[..., 2] * 0.7
-    # Rain has drawn soot down from every ledge.
-    runs = step(0.54, 0.78, cloud(512, n, 26, 5, (14, 1))) * (
-        1 - np.linspace(0, 1, 512)[:, None] * 0.7
-    )
-    dirt[band("sheet")] += runs * 0.42
+    for row in range(2):
+        dirt[row * 256 : row * 256 + 256] += drips(256, n, 46, 5 + row) * 0.62
 
     x, y = cells(128, n, 32)
     lotus = 16 * np.maximum(
@@ -359,6 +368,31 @@ def harmika():
     return picture, face
 
 
+def cracks(n, count, seed):
+    """Hair cracks as they run through old lime: down and aslant, in short straight goes, some with
+    a branch, each thinning out to nothing."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((n, n), np.float32)
+
+    def run(x, y, main, long, deep):
+        way = main
+        for i in range(long):
+            if rng.random() < 0.09:
+                way = main + rng.normal(0, 0.62)
+            x, y = x + np.cos(way) * 0.7, y + np.sin(way) * 0.7
+            fade = deep * np.sin(np.pi * (i + 1) / (long + 1)) ** 0.5
+            for a, b, w in ((0, 0, 1.0), (1, 0, x % 1), (0, 1, y % 1)):
+                at = (int(y) + b) % n, (int(x) + a) % n
+                out[at] = max(out[at], fade * w)
+            if long > 300 and rng.random() < 0.0022:
+                run(x, y, main + rng.choice((-1, 1)) * rng.uniform(0.5, 1.1), long // 3, deep * 0.7)
+
+    for _ in range(count):
+        way, long = rng.normal(np.pi / 2, 0.4), int(rng.uniform(260, 900))
+        run(*rng.uniform(0, n, 2), way, long, rng.uniform(0.5, 1))
+    return gaussian_filter(out, 0.5, mode="wrap") * 1.6
+
+
 def lime():
     """Whitewash, layer upon layer, thrown and brushed on over brick: 3 m of it, in slopes and
     tone."""
@@ -375,10 +409,8 @@ def lime():
     # Drips that dried on the way down.
     drip = step(0.66, 0.80, cloud(n, n, 13, 8, (16, 1)) * 0.75 + cloud(n, n, 150, 9) * 0.25)
     height += gaussian_filter(drip, 1.5, mode="wrap") * 2.6
-    # Hair cracks where noise crosses its middle.
-    wander = np.abs(cloud(n, n, 150, 10) + 0.12 * cloud(n, n, 20, 11) - 0.56)
-    crack = np.exp(-((wander / 0.0016) ** 2)) * step(0.52, 0.66, cloud(n, n, 300, 12))
-    height -= crack * 3.5
+    crack = cracks(n, 9, 10)
+    height -= crack * 1.1
     face = relief(height, 0.9)
     tone = (
         0.62
@@ -392,41 +424,53 @@ def lime():
 
 
 def dome():
-    """What years leave on the dome, unrolled: round it across, from its foot up to the harmika. Red
-    is saffron water, thrown in arcs that make the petals of a lotus; green the soot and moss the
-    rain draws down; blue fresh lime."""
+    """What a year leaves on the dome, unrolled: round it across, from its foot up to the harmika.
+    Red is saffron water, thrown in wide arcs that make the petals of a lotus, twelve round the foot
+    and a fainter row above and between them; green is what the rain draws down; blue is fresh lime.
+    """
     h, w = 1024, 2048
     v = 1 - (np.arange(h)[:, None] + 0.5) / h
     u = (np.arange(w)[None] + 0.5) / w
-    wob = (cloud(h, w, 120, 31) - 0.5) * 0.30 + (cloud(h, w, 26, 32) - 0.5) * 0.10
+    wob = (cloud(h, w, 150, 31) - 0.5) * 0.9 + (cloud(h, w, 34, 32) - 0.5) * 0.35
     saffron = np.zeros((h, w), np.float32)
-    for n, tall, shift, wide, power in ((16, 0.36, 0.0, 0.038, 1.0), (16, 0.56, 0.5, 0.030, 0.75)):
-        x = ((u * n + shift + wob * 0.10) % 1) * 2 - 1
-        arch = tall * np.sqrt(np.clip(1 - np.abs(x) ** 2.4, 0, 1)) * (1 + 0.10 * wob)
-        # The steep ends of an arc are as thin as its crown.
-        slope = np.gradient(arch, axis=1) * w * 1.0 / 5.0
-        d = np.abs(v - arch) / np.sqrt(1 + slope**2)
-        band = np.exp(-((d / wide) ** 2))
-        inside = step(0.02, -0.16, v - arch) * 0.10
-        saffron = np.maximum(saffron, (band + inside) * power)
-    splash = step(0.30, 0.72, cloud(h, w, 46, 33) * 0.5 + cloud(h, w, 10, 34) * 0.5 + 0.10)
-    saffron *= 0.42 + 0.58 * splash
+    # How high an arc's crown is, how far it is shifted, how wide and how strong its stroke is.
+    for n, tall, shift, wide, power in ((12, 0.50, 0.0, 0.55, 1.0), (12, 0.85, 0.5, 0.60, 0.42)):
+        q = u * n + shift + 0.05 * wob
+        x = (q % 1) * 2 - 1
+        each = np.floor(q) % n
+        crown = tall + 0.022 * np.sin(each * 2.4 + 1) + 0.03 * wob
+        above = v > crown * np.clip(1 - np.abs(x) ** 3.6, 0, 1) ** 0.40
+        # Metres from the line, on a dome 108 round its foot and 23.5 over its back.
+        ring = np.concatenate([above[:, -200:], above, above[:, :200]], 1)
+        size = (23.5 / h, 108 / w)
+        d = distance_transform_edt(ring, size) - distance_transform_edt(~ring, size)
+        d = d[:, 200:-200]
+        # Buckets are emptied from above: it lies thick on the line and runs thin below it.
+        stroke = np.exp(-((d / np.where(d > 0, wide * 0.9, wide * 1.4)) ** 2))
+        ends = step(0.0, 0.10, v) * 0.35 + 0.65
+        saffron = np.maximum(saffron, stroke * power * ends * (0.80 + 0.20 * np.sin(each * 4.1)))
+    splash = step(0.22, 0.74, cloud(h, w, 60, 33) * 0.55 + cloud(h, w, 9, 34) * 0.45 + 0.08)
+    saffron *= 0.45 + 0.55 * splash
     # It ran down before it dried.
     down = saffron.copy()
-    for k in (3, 7, 16, 34, 60):
+    for k in (4, 9, 18, 34, 58, 90):
         down = np.maximum(
             down,
             np.roll(saffron, k, 0)
-            * np.exp(-k / 34)
-            * step(0.55, 0.70, cloud(h, w, 9, 35, (30, 1))),
+            * np.exp(-k / 48)
+            * step(0.52, 0.72, cloud(h, w, 8, 35, (34, 1))),
         )
+    # A breath of it over the whole upper half.
+    down = np.maximum(down, 0.16 * step(0.42, 0.62, v + 0.12 * wob) * cloud(h, w, 90, 40))
     grime = step(
-        0.42,
-        0.86,
-        cloud(h, w, 24, 36, (22, 1)) * 0.62 + cloud(h, w, 170, 37) * 0.38 + 0.13 * (1 - v),
+        0.50,
+        0.92,
+        cloud(h, w, 14, 36, (30, 1)) * 0.55 + cloud(h, w, 200, 37) * 0.45 + 0.10 * (1 - v),
     )
-    grime = np.maximum(grime * 0.8, step(0.10, 0.0, v) * 0.55)
-    fresh = step(0.55, 0.80, cloud(h, w, 15, 38, (26, 1)) * 0.7 + cloud(h, w, 200, 39) * 0.3)
+    grime = np.maximum(grime * 0.5, step(0.075, 0.0, v + 0.02 * wob) * 0.55)
+    # Under the harmika the rain drips from the cornice.
+    grime = np.maximum(grime, step(0.90, 1.0, v) * 0.45 * cloud(h, w, 20, 41, (6, 1)))
+    fresh = step(0.50, 0.74, cloud(h, w, 60, 38, (1.6, 1)) * 0.6 + cloud(h, w, 240, 39) * 0.4)
     return np.stack([np.clip(down, 0, 1), np.clip(grime, 0, 1), fresh], 2)
 
 
