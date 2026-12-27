@@ -6,6 +6,7 @@ using System.Linq;
 using Everest.Core.Kathmandu;
 using Everest.Kathmandu;
 using Everest.Kathmandu.Asan;
+using Everest.Kathmandu.Crowds;
 using Godot;
 
 // Only in a CheckBazaar build: Asan by itself, without the rest of the city, for a close look at its people
@@ -14,11 +15,14 @@ public partial class BazaarLab : Node3D
 {
     private Tole _tole = null!;
     private Crowd _crowd = null!;
+    private Troupe _troupe = null!;
     private List<PackedScene> _cast = [];
     private RoadGrade _grade = null!;
     private readonly CityDay _day = new();
     private readonly Camera3D _view = new() { Near = .04f, Far = 260 };
     private readonly string _folder = OS.GetEnvironment("EVEREST_LAB");
+
+    private static readonly Everest.Core.Kathmandu.Crowds.Body _nobody = new(new(1e5f, 0), 0, Everest.Core.Kathmandu.Crowds.Build.Traveller);
 
     private static float N(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
@@ -32,7 +36,8 @@ public partial class BazaarLab : Node3D
             _tole = new Tole(this, _grade, streets);
             _cast = Godot.DirAccess.GetFilesAt("res://climbers/city").Select(f => f.Replace(".import", ""))
                 .Where(f => f.EndsWith(".gltf", StringComparison.Ordinal)).Distinct().Select(f => GD.Load<PackedScene>("res://climbers/city/" + f)).ToList();
-            _crowd = new Crowd(this, _grade, _day, _tole, Looks.Make(_cast, this, (Texture2D)_tole.Surface.GetShaderParameter("grain")), new CityFleet(this, _grade, []));
+            _troupe = new Troupe(this, Looks.Make(_cast, this, (Texture2D)_tole.Surface.GetShaderParameter("grain")));
+            _crowd = new Crowd(this, _grade, _day, _tole, _troupe, new CityFleet(this, _grade, []));
             _day.Advance((float)((8.7f - _day.LocalHour + 24) % 24 * 300));
             AddChild(_view);
             _view.MakeCurrent();
@@ -74,7 +79,10 @@ public partial class BazaarLab : Node3D
         {
             _day.Advance(1 / 60f);
             _tole.Step(1 / 60f, _day);
-            _crowd.Step(1 / 60f, _view, _view.Position with { Y = _view.Position.Y - 1.6f }, Vector3.Zero, 0, false);
+            var feet = _view.Position with { Y = _view.Position.Y - 1.6f };
+            _troupe.Begin(1 / 60f, _view, feet, _nobody);
+            _crowd.Step(1 / 60f, _view, feet, Vector3.Zero, 0, false);
+            _troupe.End();
             if (watch) _crowd.Watch(1 / 60f);
         }
     }
@@ -109,6 +117,7 @@ public partial class BazaarLab : Node3D
             case "run": Run(N(a[1])); break;
             case "watch": Run(N(a[1]), true); GD.Print("LAB watch " + _crowd.Report()); break;
             case "measure": GD.Print("LAB measure " + _crowd.Measure()); break;
+            case "map": GD.Print("LAB map " + _crowd.Map(int.Parse(a[1], CultureInfo.InvariantCulture))); break;
             case "shot":
                 {
                     var at = a[2].Split(',').Select(N).ToArray();
@@ -170,7 +179,7 @@ public partial class BazaarLab : Node3D
                     for (int i = 0; i < int.Parse(a[3], CultureInfo.InvariantCulture); i++)
                     {
                         Run(.13f);
-                        if (_crowd.Passer(nth) is not { } who) break;
+                        if (_crowd.Woman(nth) is not { } who) break;
                         float way = who.Yaw + Mathf.DegToRad(side[0]);
                         _view.Position = who.At + new Vector3(Mathf.Sin(way) * side[2], side[1] + .2f, Mathf.Cos(way) * side[2]);
                         _view.LookAt(who.At + Vector3.Up * side[1]);

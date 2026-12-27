@@ -24,7 +24,8 @@ jobs:
   scene:
     if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-2025
-    timeout-minutes: 63
+    # GitHub's machines differ almost twofold in speed: the same run takes 33 minutes on one and 57 on another.
+    timeout-minutes: 85
     defaults:
       run:
         shell: pwsh
@@ -111,7 +112,7 @@ jobs:
       - name: Run the city and verify shutdown and cursor release
         # Allow the additional full-size terrain and weather views on software D3D12.
         # Exercise both passport exchanges and the full loading interaction.
-        timeout-minutes: 53
+        timeout-minutes: 75
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName

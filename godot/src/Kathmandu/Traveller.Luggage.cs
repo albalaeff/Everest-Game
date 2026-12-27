@@ -45,7 +45,8 @@ internal sealed partial class Traveller
     {
         _outsideStride = _bank = 0;
         _planted = _walking = false;
-        _pivotBlend = _phase = _run = _blend = 0;
+        _pivotBlend = _phase = _run = _blend = _hips = _crouch = 0;
+        _shoes.Reset();
     }
 
     private void Pivot(float dt, bool active)

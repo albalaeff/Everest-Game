@@ -55,23 +55,10 @@ internal sealed partial class Crowd
             }
     }
 
-    private static Transform3D Frame(Soul s) => new(new Basis(Vector3.Up, s.Yaw).Scaled(Vector3.One * s.Size), s.At);
+    private static Transform3D Frame(Soul s) => new(new Basis(Vector3.Up, s.Yaw + (s.Passer?.Swivel ?? 0)).Scaled(Vector3.One * s.Size), s.Here);
 
-    // The palm in the pose a figure is drawn in, half way between two rows of its gestures.
-    private static Transform3D Palm(Soul s, int side)
-    {
-        var palms = s.Look.Moves.Palms;
-        var (a, b, t) = Rows(s);
-        Transform3D from = palms[a * 2 + side], to = palms[b * 2 + side];
-        return new(new Basis(from.Basis.GetRotationQuaternion().Slerp(to.Basis.GetRotationQuaternion(), t)), from.Origin.Lerp(to.Origin, t));
-    }
-
-    private static (int A, int B, float T) Rows(Soul s)
-    {
-        var (from, count) = s.Look.Rows[s.Clip];
-        int f = Math.Min((int)s.Frame, count - 1);
-        return s.Blend < 1 ? (s.From, from + f, Mathf.SmoothStep(0, 1, s.Blend)) : (from + f, from + f + 1, s.Frame - f);
-    }
+    // Where the errand has them: what hands touch is reached for from there, also by one who has just made room.
+    private static Transform3D Post(Soul s) => new(new Basis(Vector3.Up, s.Yaw).Scaled(Vector3.One * s.Size), s.At);
 
     private static Transform3D Rest(Transform3D t) => t.Orthonormalized();
 
@@ -90,7 +77,7 @@ internal sealed partial class Crowd
         var kit = s.Goal >= 0 && s.Goal < _spots.Count ? _spots[s.Goal].Kit : null;
         var (from, _) = s.Look.Rows[s.Clip];
         var palms = s.Look.Moves.Palms;
-        Transform3D InHand(int frame, Transform3D place) => Rest(palms[(from + frame) * 2 + cue.Hand].AffineInverse() * (Rest(Frame(s)).AffineInverse() * place));
+        Transform3D InHand(int frame, Transform3D place) => Rest(palms[(from + frame) * 2 + cue.Hand].AffineInverse() * (Rest(Post(s)).AffineInverse() * place));
         // How it must lie in the hand to end up exactly at its next place.
         (int, Transform3D)? Next(int ware)
         {
@@ -113,7 +100,7 @@ internal sealed partial class Crowd
             case Act.Take when s.Clip == Clip.Photo:
                 {
                     // Turned to its owner once both hands are up.
-                    var up = Rest(Frame(s)) * new Transform3D(new Basis(Vector3.Up, PI), Phone(s));
+                    var up = Rest(Post(s)) * new Transform3D(new Basis(Vector3.Up, PI), Phone(s));
                     grasp.Ware = new(Good.Phone, up, Colors.White) { Held = true };
                     grasp.From = grasp.To = InHand(75, up);
                     grasp.Since = grasp.Until = cue.Frame;
@@ -154,7 +141,7 @@ internal sealed partial class Crowd
         var g = s.Hands[side];
         float t = g.Until > g.Since ? Mathf.SmoothStep(0, 1, Mathf.Clamp((s.Frame - g.Since) / (g.Until - g.Since), 0, 1)) : 0;
         var lie = new Transform3D(new Basis(g.From.Basis.GetRotationQuaternion().Slerp(g.To.Basis.GetRotationQuaternion(), t)), g.From.Origin.Lerp(g.To.Origin, t));
-        return Frame(s) * (Palm(s, side) * lie);
+        return Frame(s) * (s.Palm(side) * lie);
     }
 
     // Whatever is in hand when somebody has to break off goes back where it was.
@@ -247,7 +234,7 @@ internal sealed partial class Crowd
     // The bag hangs from the left hand, its broad side along the fist, and swings a little at a walk.
     private static Transform3D Bag(Soul s, float dt)
     {
-        var palm = Frame(s) * Palm(s, 0);
+        var palm = Frame(s) * s.Palm(0);
         var along = palm.Basis.Z with { Y = 0 };
         float turn = s.BagYaw;
         if (along.LengthSquared() > .05f)
