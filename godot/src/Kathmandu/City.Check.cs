@@ -69,6 +69,111 @@ public partial class City
                 GetTree().Quit();
                 return;
             }
+            if (OS.GetEnvironment("EVEREST_KTM_SHUTTER") == "1")
+            {
+                // ShopRoom3 is the placed textile/0 showroom used by the Linux sample walk.
+                // Stage only on the approach. Crossing always uses the normal player input.
+                var room = GetNode<Node3D>("ShopRoom3");
+                Verify(room.Call("store_name").AsString().Length != 0
+                    && room.Get("_trade").AsString() == "textile" && room.Get("_layout").AsInt32() == 0,
+                    "shop shutter fixture is the placed textile showroom");
+                Verify(Engine.PhysicsTicksPerSecond == 60 && Engine.TimeScale == 1.0, "shop clock probe at 60 Hz and 1x");
+                var shutter = (StaticBody3D)room.Get("_shutter").AsGodotObject();
+                var panelContact = (CollisionShape3D)shutter.Get("_contact").AsGodotObject();
+                var panelBox = (BoxShape3D)panelContact.Shape;
+                var capsule = (CapsuleShape3D)((CollisionShape3D)_feet.GetChild(0)).Shape;
+                var shopDay = _valley.Day;
+                bool Closed() => room.Call("closed").AsBool();
+                float Along() => room.ToLocal(_feet.GlobalPosition).Z;
+                void AdvanceTo(int minute) => shopDay.Advance(Math.Max(0, minute - shopDay.TotalMinutes) * 5f);
+                static void Press(Key code, bool down)
+                {
+                    using var key = new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down };
+                    Input.ParseInputEvent(key);
+                    Input.FlushBufferedEvents();
+                }
+                async Task Walk(Key code, Func<bool> arrived, int limit, string label, bool expectArrival = true)
+                {
+                    Press(code, true);
+                    try
+                    {
+                        for (int i = 0; i < limit && !arrived(); i++)
+                        {
+                            await Frames(1);
+                            VerifyContact();
+                        }
+                    }
+                    finally { Press(code, false); }
+                    await Frames(10);
+                    Verify(arrived() == expectArrival, label);
+                }
+                void VerifyContact()
+                {
+                    if (!_feet.IsOnFloor() || Math.Abs(room.ToLocal(_feet.GlobalPosition).X - .10f) > .16f)
+                        throw new InvalidOperationException($"Showroom route lost floor or alignment at {room.ToLocal(_feet.GlobalPosition)}");
+                }
+
+                await Frames(12);
+                Open(Page.Play);
+                Trip.Clear();
+                Trip.Stow();
+                var outside = room.ToGlobal(new Vector3(.10f, 0, .39f)) with { Y = 0 };
+                Stand(outside, room.GlobalRotation.Y);
+                GD.Print($"KTM showroom {room.Call("store_name").AsString()} door={room.GlobalPosition} yaw={room.GlobalRotation.Y:F6}");
+                await Frames(12);
+                AdvanceTo(shopDay.Day * 1440 + 1198);
+                await Frames(4);
+                Verify(shopDay.Minute is >= 1198 and < 1200 && !Closed() && Along() > .25f,
+                    "showroom open before closing");
+                await Walk(Key.W, () => Along() < -1.1f, 75, "normal entry before closing");
+                for (int i = 0; shopDay.Minute < 1200 && i < 650; i++) await Frames(1);
+                Verify(shopDay.Minute >= 1200, "shop clock crossed closing");
+                for (int i = 0; i < 210; i++)
+                {
+                    await Frames(1);
+                    if (Closed() || shutter.CollisionLayer != 0 || shutter.Visible)
+                        throw new InvalidOperationException("Shutter moved into the opening with a visitor inside");
+                }
+                Verify(!Closed(), "occupied showroom did not close or intrude");
+                await Walk(Key.S, () => Along() > 1.48f, 90, "normal exit after closing");
+                await Frames(210);
+                Verify(Closed(), "empty showroom closed");
+                var rail = room.ToLocal(panelContact.GlobalPosition);
+                Verify(shutter.CollisionLayer == 1 && Math.Abs(rail.Z - .221f) < .005f
+                    && Math.Abs(panelBox.Size.Z - .057f) < .005f && panelBox.Size.Y > 2.45f
+                    && Math.Abs(capsule.Radius - .296f) < .002f, "closed panel and capsule match the fixture");
+                var touchZ = rail.Z + panelBox.Size.Z * .5f + capsule.Radius;
+                float startZ = Along(), minClearance = float.PositiveInfinity;
+                bool hitPanel = false;
+                Press(Key.W, true);
+                try
+                {
+                    for (int i = 0; i < 55; i++)
+                    {
+                        await Frames(1);
+                        VerifyContact();
+                        minClearance = Math.Min(minClearance, Along() - touchZ);
+                        for (int j = 0; j < _feet.GetSlideCollisionCount(); j++)
+                            hitPanel |= _feet.GetSlideCollision(j).GetCollider() == shutter;
+                    }
+                    Verify(startZ - Along() > .60f && hitPanel && minClearance is >= -.005f and < .025f
+                        && Math.Abs(Along() - touchZ) < .025f,
+                        $"W reached and stopped at closed shutter, minimum clearance {minClearance:F4} m");
+                }
+                finally { Press(Key.W, false); }
+
+                AdvanceTo((shopDay.Day + 1) * 1440 + 418);
+                await Frames(4);
+                Verify(shopDay.Minute is >= 418 and < 420 && Closed(), "closed before opening");
+                for (int i = 0; shopDay.Minute < 420 && i < 650; i++) await Frames(1);
+                Verify(shopDay.Minute >= 420, "shop clock crossed opening");
+                await Frames(110);
+                Verify(!Closed(), "showroom reopened from its schedule");
+                await Walk(Key.W, () => Along() < -1.1f, 90, "normal entry after opening");
+                await Walk(Key.S, () => Along() > .35f, 65, "normal exit after opening");
+                GetTree().Quit();
+                return;
+            }
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");
