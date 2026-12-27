@@ -38,8 +38,8 @@ internal sealed partial class HouseKit
             Block(_front, -HallHalf, HallHalf, ceiling - .2f, ceiling, z - .1f, z + .1f, red, Skin.Timber, shade: .75f);
             Block(_front, -HallHalf, HallHalf, ceiling - .25f, ceiling - .2f, z - .06f, z + .06f, ochre, Skin.Timber, HouseParts.Near, .75f);
         }
-        Block(_front, -HallHalf - .04f, HallHalf + .04f, -.9f, .03f, -HallDeep - .04f, .05f, new("8d8376"), Skin.Stone, shade: .85f);
-        Block(_front, -half, half, -.9f, .02f, .05f, .34f, new("7f786c"), Skin.Stone);
+        Block(_front, -HallHalf - .04f, HallHalf + .04f, -.9f, .03f, -HallDeep - .04f, .05f, new("8f8678"), Skin.Floor, shade: .85f);
+        Block(_front, -half, half, -.9f, .02f, .05f, .34f, new("8b8478"), Skin.Floor);
         // Over the way in: a carved beam, ends of rafters in the five colours, a ledge, and cloth under it all.
         float reach = HallHalf + .36f;
         Block(_front, -reach, reach, lintel, lintel + .19f, -.02f, .24f, red, Skin.Carved);

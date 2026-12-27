@@ -4,7 +4,7 @@
 
 The street dogs, puppies, cows and calves of the city: how they are made, what they do and how to look at them. The mark to reach is an animal in Red Dead Redemption 2, in looks and in behaviour. Nothing of that game is used.
 
-The pigeons are in [the bazaar's notes](kathmandu-asan.md), the monkeys in [Swayambhu's](swayambhu.md).
+The pigeons are in [the bazaar's notes](kathmandu-asan.md), the shelducks and kites in [the valley's birds](kathmandu-birds.md), the monkeys in [Swayambhu's](swayambhu.md).
 
 ## For the player
 

@@ -73,6 +73,20 @@ public class CoachCardTests
     }
 
     [Theory]
+    [InlineData("en", false, "Click to look around.")]
+    [InlineData("en", true, "Click to look around.")]
+    [InlineData("ru", false, "Щёлкни, чтобы осмотреться.")]
+    [InlineData("ru", true, "Щёлкни, чтобы осмотреться.")]
+    public void Beginner_walk_explains_how_to_look(string code, bool assisted, string cue)
+    {
+        var (said, hud) = In(code == "ru" ? Language.Russian : Language.English);
+        var world = new FakeWorld { Assisted = assisted };
+        var card = CoachCard.Of(Showing(world), world, said, hud)!;
+        Assert.Equal(CoachTip.Walk, card.Tip);
+        Assert.Contains(cue, card.Words);
+    }
+
+    [Theory]
     [InlineData("en", "Danger of falling ice.")]
     [InlineData("ru", "Опасность падения льда.")]
     public void Warns_without_asking_for_a_turn_only_while_the_body_climbs_the_ice(string code, string alert)

@@ -35,6 +35,7 @@ from shape import (
     Glb,
     Part,
     gilt_uv,
+    glb,
     openness,
     soft,
     spin,
@@ -211,6 +212,50 @@ def plinths(d):
     return m
 
 
+def lotus(m, d, foot):
+    """A closed lotus in whitewashed stone on a turned neck: eight petals hang and eight close over
+    them, their edges softened by many coats of lime."""
+    neck = [(0.205, 0.0), (0.217, 0.012), (0.214, 0.036), (0.178, 0.054)]
+    # A radius, a height and how deep the creases between the petals go there.
+    hang = [
+        (0.190, 0.062, 0.03),
+        (0.243, 0.070, 0.11),
+        (0.283, 0.090, 0.16),
+        (0.294, 0.116, 0.17),
+        (0.272, 0.146, 0.13),
+        (0.224, 0.170, 0.06),
+        (0.180, 0.182, 0.00),
+    ]
+    rise = [
+        (0.180, 0.192, 0.00),
+        (0.211, 0.214, 0.07),
+        (0.232, 0.252, 0.12),
+        (0.236, 0.300, 0.14),
+        (0.220, 0.352, 0.15),
+        (0.186, 0.404, 0.15),
+        (0.139, 0.452, 0.13),
+        (0.090, 0.494, 0.10),
+        (0.047, 0.530, 0.05),
+        (0.021, 0.556, 0.00),
+        (0.000, 0.566, 0.00),
+    ]
+    if d:
+        path = [*neck[::3], *(q[:2] for q in (hang[1], hang[3], hang[6], *rise[1::2]))]
+        m.lathe("lime", [(r, foot + y) for r, y in path], 8, WHITE, (WALL, 0))
+        return
+    a = np.linspace(0, 2 * np.pi, 49)
+    rows = []
+    for ring, turn in (([(*q, 0.0) for q in neck], 0.0), (hang, 0.0), (rise, np.pi / 8)):
+        full = np.abs(np.cos(4 * (a + turn))) ** 0.55
+        for r, y, deep in ring:
+            r = r * (1 - deep * (1 - full))
+            rows.append(np.stack([r * np.sin(a), np.full_like(a, foot + y), r * np.cos(a)], 1))
+    p = np.array(rows)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p[:, 0], axis=0), axis=1))])
+    uv = np.stack(np.broadcast_arrays((a * 0.25)[None], run[:, None]), 2)
+    m.grid("lime", p, uv, WHITE, (WALL, 0))
+
+
 def flight(d, wide, tread, low, top, level):
     m = Part()
     n = int(round((top - low) / 0.175))
@@ -278,22 +323,7 @@ def flight(d, wide, tread, low, top, level):
             post.course(
                 "lime", square(c), soft(body, 0.02) if d == 0 else body, WHITE, (WALL, 0), long=9
             )
-            post.lathe(
-                "lime",
-                [
-                    (0.20, 0.99),
-                    (0.29, 1.06),
-                    (0.27, 1.13),
-                    (0.17, 1.2),
-                    (0.20, 1.3),
-                    (0.11, 1.42),
-                    (0.03, 1.52),
-                    (0.0, 1.53),
-                ],
-                (14, 7)[d],
-                WHITE,
-                (WALL, 0),
-            )
+            lotus(post, d, 0.99)
             m.put(post, (s * (h + 0.21), low, deep + 0.35))
     return m
 
@@ -930,6 +960,9 @@ def bays(d, places):
             if d or not np.isclose(places, on).any():
                 # A cut beside the wheels' frame keeps the shade in that corner.
                 cuts = (x0, x1 - 0.07, x1) if x0 == l else (x0, x0 + 0.07, x1)
+                if np.isclose(abs(on), SIDE / 2 + BAY / 2):
+                    # The last of a side ends in the corner's pier, whose niche goes deeper.
+                    cuts = np.clip((x0, x1), 0.215 - SIDE / 2, SIDE / 2 - 0.215)
                 low, high = ([(q, v, 0) for q in cuts] for v in (SILL, LINTEL))
                 m.strip("lime", low, high, (0, 0, 1), white, (WALL, 1))
             m.quad(
@@ -1092,14 +1125,14 @@ def pier(d, niche=False):
             1.36,
             1.55,
             0.27,
-            (7, 3)[d],
+            (16, 3)[d],
             WHITE,
             (WALL, 0),
             MAROON,
             bend=(0.9, 1.05),
             behind=(0.12, 0.17, 0.33),
         )
-        m.tube("lime", edge + (0, 0, 0.004), 0.013, (6, 3)[d], OCHRE, (PAINT, 0.6))
+        m.tube("lime", edge + (0, 0, 0.004), 0.013, (8, 3)[d], OCHRE, (PAINT, 0.6))
         m.box(
             "lime",
             (0, sill - 0.022, 0.87),
@@ -1826,19 +1859,21 @@ def cylinder(x, y, z=-0.2, r=0.13, h=0.21):
 
 
 def main(path, only=()):
-    jobs = [
-        (n, lv)
-        for n, (_, levels, _) in files()[os.path.basename(path)].items()
-        for lv in range(levels)
-        if not only or n in only
-    ]
-    glb = Glb()
+    """Makes a file's parts. Asked for some only, it leaves the others as the file has them."""
+    parts = files()[os.path.basename(path)]
+    levels = [(n, lv) for n, (_, many, _) in parts.items() for lv in range(many)]
+    old, out = glb(path) if only else None, Glb()
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        for name, made, tris, took in pool.map(make, jobs):
-            glb.mesh(name, made)
-            bits = ", ".join(f"{k} {len(m['t'])}" for k, m in made.items())
-            print(f"{name:12} {tris:7} triangles  {bits}  {took:.1f} s")
-    glb.save(path)
+        made = pool.map(make, [one for one in levels if not only or one[0] in only])
+        for n, lv in levels:
+            if only and n not in only:
+                out.take(old, f"{n}_{lv}")
+                continue
+            name, bits, tris, took = next(made)
+            out.mesh(name, bits)
+            what = ", ".join(f"{k} {len(m['t'])}" for k, m in bits.items())
+            print(f"{name:12} {tris:7} triangles  {what}  {took:.1f} s")
+    out.save(path)
     print(os.path.getsize(path) // 1024, "KB")
 
 

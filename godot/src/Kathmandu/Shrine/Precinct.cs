@@ -15,6 +15,7 @@ internal sealed partial class Precinct
     private readonly Kit _kit;
     private readonly Figures _figures;
     private readonly Fires _fires;
+    private float _rain;
 
     /// <summary>Its middle on the ground, in the city.</summary>
     internal Vector3 Centre { get; }
@@ -170,6 +171,7 @@ internal sealed partial class Precinct
     {
         float away = new Vector2(viewer.X - Centre.X, viewer.Z - Centre.Z).Length();
         if (away > 900) return;
+        _rain = day.Rain;
         _kit.Step(dt, day.Rain, day.Daylight);
         _figures.Wet(day.Rain);
         Glow(Kit.Dusk(day.Daylight), away);

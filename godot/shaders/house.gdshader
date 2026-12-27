@@ -14,6 +14,7 @@ uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D windows : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D boards : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D notices : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D cracks : repeat_enable, filter_linear_mipmap;
 uniform vec3 accents[64];
 uniform float dusk = 0.;
 uniform float outage = 0.;
@@ -67,6 +68,7 @@ void vertex() {
     float role = floor(UV2.x / 32.);
     kind = UV2.x - role * 32.;
     seed = INSTANCE_CUSTOM.g;
+    if (kind == 27.) uv = UV * size.xy * vec2(1.3, 1.); // Woven into the cloth, it goes in and out with the pleats.
     shell = vec3(0.);
     float painted = facade_range * (INSTANCE_CUSTOM.b < .95 ? .52 : 1.) - 72.;
     if (kind > 30.5) {
@@ -346,11 +348,6 @@ void fragment() {
         bool raw = pick > .90 && high < 3.4;
         base = mix(base, raw ? vec3(.33, .31, .275) * (.78 + .34 * mid.g) : base * mix(vec3(.86, .85, .83), vec3(1.16, 1.14, 1.12), step(.76, pick)), mend * .85);
         relief += .0025 * mend;
-        // Hair cracks that wander.
-        float vein = .66 * texture(grain, uv * .0105 + seed).b + .25 * texture(grain, uv * .034).g + .09 * texture(grain, uv * .12).r;
-        float crack = (1. - smoothstep(.0005, .0016 + 1.6 * fwidth(vein), abs(vein - .5))) * smoothstep(.5, .62, wide.g) * (1. - smoothstep(.006, .02, aa));
-        base *= 1. - .34 * crack;
-        relief -= .003 * crack;
         // Every ledge and sill drips: long thin streaks under it, the longest from its ends.
         vec2 drip = texture(grain, vec2(uv.x * .37 + seed * 3.1, .009 * uv.y)).rg;
         float runs = smoothstep(.56, .82, drip.r) * exp(-mix(2.6, .55, drip.g) * below.x) + .34 * smoothstep(.64, .94, texture(grain, uv * vec2(.12, .010)).r * .60 + wide.r * .42);
@@ -359,6 +356,11 @@ void fragment() {
         float rubbed = smoothstep(1.9, 1., high) * smoothstep(.2, .8, high) * smoothstep(.3, .75, mid.r * .6 + wide.g * .5);
         base = mix(base, base * vec3(.80, .74, .66), rubbed * .5);
         if (kind == 22.) {
+            // Hair cracks: on which side of one this lies, and how wide it gapes. They end where the wall was mended.
+            vec2 crack = texture(cracks, uv / 4. + seed * vec2(3.7, 5.3)).ra * vec2(1., (1. - mend) * smoothstep(.40, .54, wide.g));
+            float gape = .0022 * crack.y;
+            float split = clamp(.5 + (gape - abs(crack.x - .5) * .04) / max(aa, .0005), 0., 1.) * min(1., 4. * gape / aa);
+            base *= 1. - .66 * split - .14 * crack.y;
             float gone = smoothstep(.55, .66, mid.g * .34 + wide.b * .52 + .24 * smoothstep(1., .1, high)) * smoothstep(1.7, .5, high) * step(.35, age);
             base = mix(base, mix(base * 1.25, vec3(.40, .37, .32), .7) * (.86 + .24 * body), gone * .7);
             relief -= .002 * gone;
@@ -372,6 +374,22 @@ void fragment() {
         base = texture(notices, at).rgb * (.8 + .22 * wide.g);
         glow = base * power * step(.4, hash(floor(world.xz * .2))) * .8;
         rough = .55;
+    } else if (kind == 27.) { // Brocade: a flower in a ring, row under row, woven in the second colour, and a border at the foot
+        const float pitch = .105;
+        vec2 q = uv / pitch;
+        q.x += .5 * mod(floor(q.y), 2.);
+        vec2 c = fract(q) - .5;
+        float r = length(c), soft = clamp(aa / pitch, .02, .5);
+        float petals = (1. - smoothstep(-soft, soft, r - .15 - .07 * cos(atan(c.y, c.x) * 8.))) * smoothstep(-soft, soft, r - .035);
+        float ring = 1. - smoothstep(-soft, soft, abs(r - .37) - .02);
+        float thread = clamp(petals + ring, 0., 1.) * (1. - smoothstep(.02, .06, aa));
+        float hem = smoothstep(.86, .87, pane.y);
+        base *= .80 + .26 * mid.g;
+        base = mix(base, other * (.85 + .3 * grit), clamp(mix(thread * .72, 1. - smoothstep(.0, .012, abs(pane.y - .955) - .01), hem) + .9 * hem * step(pane.y, .885), 0., 1.));
+        relief = .0006 * thread;
+        glow = base * .06 * open * (1. - dusk);
+        rough = .72;
+        dirt = .5;
     }
     if (masonry) {
         // Damp climbs from the pavement, green where the sun never dries it.

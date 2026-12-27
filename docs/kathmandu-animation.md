@@ -183,6 +183,8 @@ The street dogs, cows and calves are built: see [Kathmandu's dogs and cows](kath
 
 ### Pigeons, kites and shelducks
 
+The shelducks and kites are built: [how they are made and live](kathmandu-birds.md).
+
 [Valley wildlife work](https://github.com/albalaeff/Everest-Game/pull/647) provides a design context for airborne flocks, soaring kites and swimming pairs. Close ground contacts need separate leg, foot and neck controls. Preserve individual flight phase outside the camera view.
 
 | Subject | Animation name | Type | Performance and contact | Three takes |
