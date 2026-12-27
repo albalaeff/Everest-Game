@@ -275,8 +275,8 @@ internal sealed partial class HouseKit
                 if (Chance(3)) continue;
                 float offset = R(1.1f, Max(1.1f, (right - left) / 2 - .85f));
                 float x = i == 0 ? left + offset : right - offset;
-                float wide = R(1.1f, 1.6f), height = R(4.6f, 6.4f), deep = R(.76f, .89f);
-                Put(Part.FalseAshoka, _front, x, height * .5f - .1f, Garden - .95f, wide, height, deep, Leaves(), Iron);
+                float wide = R(1.1f, 1.6f), height = R(4.6f, 6.4f), crownDepth = R(.76f, .89f);
+                Put(Part.FalseAshoka, _front, x, height * .5f - .1f, Garden - .95f, wide, height, crownDepth, Leaves(), Iron);
                 Solid(x - .085f, x + .085f, -.2f, 2.5f, Garden - .865f, Garden - 1.035f);
             }
     }

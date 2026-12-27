@@ -96,7 +96,7 @@ internal sealed partial class Valley
         _m.Flush();
         _parts.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
-        _flora = new ValleyFlora(root, Terrain, _streetRange);
+        _flora = new ValleyFlora(root, Terrain, _streetRange, _avenue);
         Birds = new ValleyBirds(root);
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
@@ -172,7 +172,7 @@ internal sealed partial class Valley
                 // Posts and trees stand at the kerb, so the houses behind can lean out over the walk.
                 pole -= across * 1.3f;
                 pole.Y = Grade.Height(pole);
-                if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole); continue; }
+                if (dir < 0 && road.Width > 9 && _random.Next(3) == 0) { Tree(pole, d); continue; }
                 bool renewed = CityArchitecture.At(pole.X,pole.Z) == District.NewRoad;
                 _m.Box(pole + Y(3.55f), new(.18f, 7.1f, .18f), renewed ? Ink : new("807c70"), solid: true);
                 _m.Beam(pole + Y(6.7f), pole + Y(6.7f) + face * 1.35f, .07f, Ink);
@@ -290,46 +290,9 @@ internal sealed partial class Valley
     }
     private readonly BoxMesh _flag = new();
 
-    private readonly ArrayMesh _canopy = Branches();
+    private readonly List<ValleyFlora.Planting> _avenue = [];
 
-    private static ArrayMesh Branches()
-    {
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        var rng = new Random(846);
-        float Range(float limit) => limit * (rng.NextSingle() * 2 - 1);
-        Vector3 Scatter() => new(Range(1), Range(1), Range(1));
-        for (int i = 0; i < 38; i++)
-        {
-            var center = Scatter().Normalized() * .74f;
-            for (int j = 0; j < 58; j++)
-            {
-                var leaf = center + Scatter() * .32f;
-                var dir = (Scatter() + center * .8f).Normalized();
-                var across = dir.Cross(Vector3.Up).Normalized() * (.049f + Range(.02f));
-                var tip = dir * (.15f + Range(.06f));
-                var normal = (leaf + Vector3.Up * .63f + Scatter() * .27f).Normalized();
-                tool.SetColor(new Color("3b5427").Lerp(new Color("92a84b"), .42f + .18f * leaf.Y + Range(.2f)));
-                tool.SetNormal(normal);
-                tool.AddVertex(leaf + tip);
-                tool.AddVertex(leaf - across);
-                tool.AddVertex(leaf - tip);
-                tool.AddVertex(leaf + tip);
-                tool.AddVertex(leaf - tip);
-                tool.AddVertex(leaf + across);
-            }
-        }
-        tool.SetMaterial(new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 1,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled
-        });
-        return tool.Commit();
-    }
-
-    private void Tree(Vector3 p)
+    private void Tree(Vector3 p, Vector3 along = default)
     {
         _trees.Add(p);
         float h = R(4, 8);
@@ -343,27 +306,10 @@ internal sealed partial class Valley
             tree.Position = p + Y(_m.Offset);
             _root.AddChild(tree);
         }
-        else _m.Drum(p + Y(h * .32f), .34f, h * .65f, Wood);
+        else _avenue.Add(new(p + Y(_m.Offset), along, h));
         _m.Wall(p + Y(1.5f), new(.34f, 3, .34f));
-        for (int i = 0; i < 7; i++)
-        {
-            var a = p + Y(h * .44f);
-            var b = p + new Vector3(R(-1.7f, 1.7f), h * R(.7f, 1), R(-1.7f, 1.7f));
-            var size = new Vector3(R(2, 3.5f), R(2, 3.7f), R(2, 3.5f));
-            var hue = new Color("384722").Lightened(R(0, .085f));
-            if (approach) continue;
-            _m.Beam(a, b, .12f, Wood);
-            _m.Ball(b, size * .58f, hue, 1, Finish.Leaves);
-            _root.AddChild(new MeshInstance3D
-            {
-                Mesh = _canopy,
-                Position = b + Y(_m.Offset),
-                Scale = size * .59f,
-                Rotation = Vector3.Up * (i * 2.39f),
-                VisibilityRangeEnd = 130
-            });
-            for (int j = 0; j < 4; j++)
-                _m.Beam(a.Lerp(b, .58f), b + Vector3.Back.Rotated(Vector3.Up, j * 1.57f + i) * .91f, .048f, Wood);
-        }
+        // Seven former crown clusters took seven draws each. Keep every subsequent
+        // shop, wire, plot and street obstacle in the same place.
+        for (int i = 0; i < 49; i++) _random.NextSingle();
     }
 }
