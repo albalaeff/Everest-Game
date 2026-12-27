@@ -149,10 +149,12 @@ internal sealed partial class Traveller
             // through the elbow, keeping both solved bone axes and the pad.
             var axis = Pose(limb.Arm).Basis.X;
             var lower = Pose(limb.Elbow).Basis;
-            var rest = _rig.GetBoneRest(limb.Elbow).Basis.Orthonormalized();
-            var relaxed = upper.Basis.Transposed() * forearm.Basis;
-            var neutral = lower * relaxed.Slerp(rest, weight).Transposed();
-            Orient(limb.Arm, new Basis(new Quaternion(neutral.X, axis)) * neutral);
+            // The reference elbow is already bent. Remove the bend before
+            // blending roll so a deep sideways reach adds no extra twist.
+            static Basis Unbend(Basis fore, Vector3 along) =>
+                new Basis(new Quaternion(fore.X, along)) * fore;
+            var sampled = Unbend(forearm.Basis, upper.Basis.X).Transposed() * upper.Basis;
+            Orient(limb.Arm, Unbend(lower, axis) * sampled.Slerp(Basis.Identity, weight));
             Orient(limb.Elbow, lower);
         }
         for (int i = 0; i < limb.Fingers.Length; i++)
