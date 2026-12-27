@@ -26,7 +26,9 @@ jobs:
   traveller:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 45
+    # The extra 66 follow-camera frames brought the software-rendered
+    # Windows review to 45 minutes including upload on the slower runners.
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -79,8 +81,8 @@ jobs:
           if ($LASTEXITCODE -or !(Select-String -Quiet -Path bag.log -Pattern '^KTM BAG COMPLETE') -or
               (Select-String -Quiet -Path bag.log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Luggage check failed' }
 
-      - name: Inspect the case, traveller and moving hatch on the desktop renderer
-        timeout-minutes: 20
+      - name: Inspect the case, moving hatch and third-person gait on the desktop renderer
+        timeout-minutes: 28
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\bag").FullName
           $env:EVEREST_KTM_BAG = 'frames'
@@ -119,13 +121,15 @@ jobs:
               raise ValueError('Missing luggage sequence')
           frames[0].save(bag / 'arrival.gif', save_all=True, append_images=frames[1:], duration=50, loop=0)
           root = Path(environ['RUNNER_TEMP']) / 'traveller'
-          def frame(name):
-              with Image.open(root / f'{name}.png') as source:
+          def frame(name, folder=root):
+              with Image.open(folder / f'{name}.png') as source:
                   image = source.convert('RGB')
               if image.size != (640, 360) or image.resize((32, 18)).getcolors(16):
                   raise ValueError(f'Unexpected dimensions or empty frame: {name}')
               return image
 
+          follow = [frame(f'follow-{i:02}', bag) for i in range(66)]
+          follow[0].save(bag / 'follow.gif', save_all=True, append_images=follow[1:], duration=50, loop=0)
           for name in ('standing', 'cockpit', 'lap', 'driver-left', 'driver-right', 'chase', 'return', 'exit'):
               frame(name)
           for clip, count in [('walk', 24), ('sidestep', 15), ('reverse', 15), ('run', 22), ('steer', 35)]:
