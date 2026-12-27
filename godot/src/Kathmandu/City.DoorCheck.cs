@@ -25,12 +25,16 @@ public partial class City
         {
             float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0;
             var eye = _camera.GlobalTransform;
+            float previousDelta = 0;
             bool acted = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
             for (int i = 0; i < 3000 && (AtDoor || Fade > 0 || _shotLeft > 0); i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                since += (float)GetProcessDeltaTime();
+                // ProcessFrame is emitted before node processing. The camera pose
+                // still reflects the preceding process step and its delta.
+                since += previousDelta;
+                previousDelta = (float)GetProcessDeltaTime();
                 if (_boarding is { } play)
                 {
                     acted = true;
