@@ -429,9 +429,9 @@ func check_beams(lit: bool):
 var last_brake := Vector2.ZERO
 
 # As a driver would, wait until nobody rides past or stands at the kerb where the 4x4 is about to be.
-func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float):
+func wait_for_gap(spot: Vector3, along: Vector3, back: float, ahead: float, max_ticks := 5400):
     var side := along.cross(Vector3.UP)
-    for i in 5400:
+    for i in max_ticks:
         if not fleet.any(func(body):
                 var off: Vector3 = body.global_position - spot
                 return absf(off.dot(side)) < 2.8 and off.dot(along) > -back and off.dot(along) < ahead):
@@ -461,7 +461,7 @@ func cross_bridge(a: Vector3, b: Vector3):
     var side := along.cross(Vector3.UP)
     var deck := a.lerp(b, (477.0 - a.x) / (b.x - a.x))
     var spot := deck - along * 22 - side * 4.5
-    await wait_for_gap(spot, along, 20, 12)
+    await wait_for_gap(spot, along, 20, 12, 1200)
     if failures:
         return
     stage_car(spot, along, side)
@@ -471,7 +471,7 @@ func cross_bridge(a: Vector3, b: Vector3):
     if feet.collision_layer != 0:
         fail("Could not board on the Bagmati bridge approach", feet.position)
         return
-    await wait_for_gap(car.position, along, 45, 50)
+    await wait_for_gap(car.position, along, 45, 50, 1200)
     if failures:
         return
     var ticks := 0
