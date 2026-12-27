@@ -185,27 +185,26 @@ internal sealed partial class Press
         float along = fast > .05f ? Vector2.Dot(velocity, way) / fast : 1;
         bool held = front != null && along < .3f;
         _stopped = held ? _stopped + dt : MathF.Max(0, _stopped - dt * 4);
-        bool run = fresh && most > 3.1f;
+        bool run = fresh && fast > Run && most > .9f;
         if (run) _haste = .6f;
         bool vain = false;
         if (front != null && (run || held && _stopped > .28f)) vain = !Shove(front, -from, at, way, run, near, ground);
 
-        float turned = yaw + Turn;
-        bool shoulder = MathF.Abs(Turn) > .45f;
+        // Whichever arm is nearer goes between, or the one whose shoulder leads. An arm that is up stays up.
+        int arm = MathF.Abs(Turn) > .45f ? MathF.Sign(Turn) : Arm;
         if (front != null)
         {
-            // Whichever arm is nearer goes between, and the shoulder that leads anyway if one does.
-            float side = Vector2.Dot(place - at, Body.Left(turned));
-            if (shoulder) Arm = Turn > 0 ? 1 : -1;
-            else if (MathF.Abs(side) > .03f && Brace < .3f) Arm = side > 0 ? -1 : 1;
+            float side = Vector2.Dot(place - at, Body.Left(yaw + Turn));
+            if (MathF.Abs(Turn) <= .45f && MathF.Abs(side) > .03f) arm = side > 0 ? -1 : 1;
             Against = place;
         }
-        else if (shoulder) Arm = Turn > 0 ? 1 : -1;
+        if (Brace < .04f) Arm = arm;
         bool pressed = held && _stopped > .15f;
         float brace = _shoved > 0 ? 1 : pressed ? .55f : 0;
-        Brace += (brace - Brace) * (1 - MathF.Exp(-dt * (brace > Brace ? 13 : 5)));
+        _brace.Go(brace, brace > Brace ? 17 : 9, dt);
         var lean = fast > .05f ? way * (_shoved > 0 ? .1f : pressed ? .04f : squeeze ? .02f : 0) : default;
-        Lean += (lean - Lean) * (1 - MathF.Exp(-dt * 9));
+        _leanX.Go(lean.X, 13, dt);
+        _leanY.Go(lean.Y, 13, dt);
 
         var next = _shoved > 0 && front != null ? Passing.Push
             : pressed && (vain || _stopped > .6f) ? Passing.Blocked
@@ -287,18 +286,23 @@ internal sealed partial class Press
             now = q.Body;
         }
         float before = Tight(q, player, near);
-        Turned(ref q.Twist, q.AimTwist, 7);
-        Turned(ref q.Swivel, q.AimSwivel, 5);
+        Turned(ref q.Twist, ref q.TwistSpeed, q.AimTwist, 11);
+        Turned(ref q.Swivel, ref q.SwivelSpeed, q.AimSwivel, 8);
         var lean = q.Lean;
-        q.Lean += (q.AimLean - q.Lean) * (1 - MathF.Exp(-dt * MathF.Min(h * 1.3f, 11)));
-        if (!Free()) q.Lean = lean;
-        q.Tuck += (q.AimTuck - q.Tuck) * (1 - MathF.Exp(-dt * 7));
+        float w = MathF.Min(h * 1.9f, 15);
+        q.LeanSpeed += ((q.AimLean - q.Lean) * w * w - 2 * w * q.LeanSpeed) * dt;
+        q.Lean += q.LeanSpeed * dt;
+        if (!Free()) (q.Lean, q.LeanSpeed) = (lean, default);
+        q.TuckSpeed += ((q.AimTuck - q.Tuck) * 121 - 22 * q.TuckSpeed) * dt;
+        q.Tuck = Math.Clamp(q.Tuck + q.TuckSpeed * dt, 0, 1);
 
-        void Turned(ref float turn, float to, float haste)
+        // Nobody starts or stops turning all at once.
+        void Turned(ref float turn, ref float turning, float to, float haste)
         {
             float was = turn;
-            turn += (to - turn) * (1 - MathF.Exp(-dt * haste));
-            if (MathF.Abs(turn - was) > 1e-5f && !Free()) turn = was;
+            turning += ((to - turn) * haste * haste - 2 * haste * turning) * dt;
+            turn += turning * dt;
+            if (MathF.Abs(turn - was) > 1e-5f && !Free()) (turn, turning) = (was, 0);
         }
 
         bool Free()
@@ -327,8 +331,8 @@ internal sealed partial class Press
         step = Apart(q.Body, step, You, Skin * 2);
         foreach (var r in near)
             if (r != q && (r.Here - q.Here).LengthSquared() < 1.6f) step = Apart(q.Body, step, r.Body, .02f);
-        // Out of one and into the other: they wait.
-        return Apart(q.Body, step, You, Skin * 2) == step ? step : default;
+        // Out of one and into the other: they wait. Along a rounded shoulder there is always a millimetre left over.
+        return (Apart(q.Body, step, You, Skin * 2) - step).Length() < .0005f + .12f * step.Length() ? step : default;
     }
 
     // What is left of a step that would lead into somebody: only what goes along them.

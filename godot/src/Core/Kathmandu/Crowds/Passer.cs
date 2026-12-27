@@ -36,6 +36,8 @@ internal sealed class Passer
     internal bool Open = true;
     /// <summary>How soon they notice and how readily they move, about 1.</summary>
     internal float Temper = 1;
+    /// <summary>Their feet, once they are near enough for that to matter.</summary>
+    internal Footing? Feet { get; set; }
 
     // ---- made of it by the press
     /// <summary>How far they have moved out of the way, and how fast they do.</summary>
@@ -62,10 +64,9 @@ internal sealed class Passer
     internal bool Backed;
 
     // ---- its own
-    internal Vector2 Aim;
-    internal float AimTwist, AimSwivel, AimTuck, Haste = 6.5f;
-    internal Vector2 AimLean;
-    internal float Seen, Side, Kept, Linger, Dance;
+    internal Vector2 Aim, AimLean, LeanSpeed;
+    internal float AimTwist, AimSwivel, AimTuck, Haste = 6.5f, TwistSpeed, SwivelSpeed, TuckSpeed;
+    internal float Seen, Side, Kept, Linger;
     internal bool Touched;
 
     internal Vector2 Here => At + Off;
@@ -89,8 +90,9 @@ internal sealed class Passer
 
     internal void Reset()
     {
-        (Off, OffSpeed, Lean, Drift, Aim, AimLean) = (default, default, default, default, default, default);
-        (Twist, Swivel, Notice, Tuck, Jolt, Rest, AimTwist, AimSwivel, AimTuck, Seen, Side, Kept, Linger, Dance) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        (Off, OffSpeed, Lean, LeanSpeed, Drift, Aim, AimLean) = (default, default, default, default, default, default, default);
+        (Twist, Swivel, Notice, Tuck, Jolt, Rest, AimTwist, AimSwivel, AimTuck, Seen, Side, Kept, Linger) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        (TwistSpeed, SwivelSpeed, TuckSpeed) = (0, 0, 0);
         (Pace, Backed, Last, Touched) = (1, false, Reaction.None, false);
     }
 

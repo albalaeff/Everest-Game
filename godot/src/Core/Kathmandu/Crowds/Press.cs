@@ -36,6 +36,8 @@ internal sealed partial class Press
     /// through turned, not enough to walk through.</summary>
     internal const float Thin = .325f, Wanted = .46f;
     private const float Most = 1.38f, Skin = .008f;
+    // From this speed on the player runs.
+    private const float Run = 3.1f;
 
     internal Build Build = Build.Traveller;
     internal Passing Passing { get; private set; }
@@ -44,27 +46,31 @@ internal sealed partial class Press
     /// <summary>1 with the right shoulder first, -1 with the left, 0 square.</summary>
     internal int Lead => Turn > .25f ? 1 : Turn < -.25f ? -1 : 0;
     /// <summary>How far the elbows are drawn in, and how much of the arm on one side is raised between the player and somebody.</summary>
-    internal float Tuck { get; private set; }
-    internal float Brace { get; private set; }
+    internal float Tuck => _tuck.At;
+    internal float Brace => _brace.At;
     /// <summary>-1 the left arm, 1 the right one, and where it meets them.</summary>
     internal int Arm { get; private set; } = 1;
     internal Vector2 Against { get; private set; }
     /// <summary>How far the shoulders are ahead of the hips, in metres on the plan.</summary>
-    internal Vector2 Lean { get; private set; }
+    internal Vector2 Lean => new(_leanX.At, _leanY.At);
     /// <summary>How long a step is compared with an open road.</summary>
     internal float Stride { get; private set; } = 1;
+    /// <summary>How far ahead of the player's middle the next person stands in the way of a foot, or 9.</summary>
+    internal float Front { get; private set; } = 9;
     internal Gap? Doorway { get; private set; }
     /// <summary>The player's body as the last tick left it.</summary>
     internal Body You { get; private set; } = new(new(1e5f, 0), 0, Build.Traveller);
     /// <summary>Which shoulder the walk is just bringing forward, -1 the left: an even gap is entered with that one.</summary>
     internal int Swing { get; set; } = 1;
 
-    private float _turning, _stopped, _aim, _held, _haste;
+    private float _turning, _stopped, _aim, _held, _haste, _closing, _led;
     private Passing _next;
+    private Spring _tuck, _brace, _leanX, _leanY;
 
     internal void Reset()
     {
-        (Passing, Turn, Tuck, Brace, Lean, Stride, Doorway) = (Passing.Free, 0, 0, 0, default, 1, null);
+        (Passing, Turn, Stride, Front, Doorway) = (Passing.Free, 0, 1, 9, null);
+        (_tuck, _brace, _leanX, _leanY) = (default, default, default, default);
         (_turning, _stopped, _aim, _held, _haste) = (0, 0, 0, 0, 0);
     }
 
@@ -76,6 +82,10 @@ internal sealed partial class Press
         var you = new Body(at, yaw + Turn, Build);
         foreach (var q in near) Attend(q, dt, you, velocity, near, ground);
         Doorway = fast > .05f ? Find(at, way, fast, near, ground) : null;
+        (Front, var leader) = fast > .05f ? Ahead(at, way, near) : (9, null);
+        // How fast the one ahead walks on, and how fast the space between the two shrinks.
+        _led = leader == null ? 0 : Vector2.Dot(leader.Going, way);
+        _closing = MathF.Max(0, Vector2.Dot(velocity, way) - _led);
 
         // How far round the shoulders have to be by the time they are there.
         float turned = 0;
@@ -91,7 +101,7 @@ internal sealed partial class Press
                 Ask(gap, at, way, near, ground, dt);
             }
         }
-        Shoulders(dt, turned, squeeze, at, yaw, near, ground);
+        Shoulders(dt, turned, squeeze, fast < .05f, at, yaw, near, ground);
 
         float pace = Pace(dt, way, fast, yaw);
         if (velocity.Length() is var now && now > pace * MathF.Max(fast, .01f) && fast > .05f)
@@ -167,6 +177,26 @@ internal sealed partial class Press
         return (Vector2.Dot(off, way), Vector2.Dot(off, left), body.Reach(way), body.Reach(left));
     }
 
+    private static (float Far, Passer? Who) Ahead(Vector2 at, Vector2 way, IReadOnlyList<Passer> near)
+    {
+        const float leg = .1f;
+        float first = 9;
+        Passer? who = null;
+        foreach (var q in near)
+        {
+            var body = q.Body;
+            if (Vector2.Dot(body.At - at, way) < 0) continue;
+            for (float s = 0, gap; s < 1.4f && s + leg < first; s += gap)
+            {
+                gap = new Body(at + way * s, 0, new(0, leg)).From(body).Gap;
+                if (gap >= .01f) continue;
+                (first, who) = (s + leg, q);
+                break;
+            }
+        }
+        return (first, who);
+    }
+
     private float Need(in Gap gap)
     {
         if (gap.Width < Passage) return Math.Clamp(Build.Turn(gap.Width / 2 - .012f), .5f, Most);
@@ -189,7 +219,7 @@ internal sealed partial class Press
         return Math.Clamp(off + sign * need, -Most, Most);
     }
 
-    private void Shoulders(float dt, float turned, bool squeeze, Vector2 at, float yaw, IReadOnlyList<Passer> near, IGround ground)
+    private void Shoulders(float dt, float turned, bool squeeze, bool still, Vector2 at, float yaw, IReadOnlyList<Passer> near, IGround ground)
     {
         _aim = turned;
         float haste = MathF.Abs(turned) > MathF.Abs(Turn) ? 11 : 8;
@@ -202,8 +232,8 @@ internal sealed partial class Press
         {
             if ((q.Here - at).LengthSquared() > 1.2f) continue;
             float gap = then.From(q.Body).Gap;
-            // Going in, the hips give way a little. Coming out they wait.
-            if (gap >= (MathF.Abs(to) > MathF.Abs(Turn) ? -.006f : Skin) || gap >= now.From(q.Body).Gap) continue;
+            // Going in, the hips give way a little. Coming out they wait, and whoever stops between two keeps off both.
+            if (gap >= (MathF.Abs(to) > MathF.Abs(Turn) ? -.006f : still ? .05f : Skin) || gap >= now.From(q.Body).Gap) continue;
             (to, _turning) = (Turn, 0);
             break;
         }
@@ -212,7 +242,7 @@ internal sealed partial class Press
                 if (ground.Clear(at, Body.Left(yaw + to) * s, Build.Half, Build.Deep) < Build.Half * .98f) (to, _turning) = (Turn, 0);
         Turn = to;
         float draw = MathF.Max(squeeze ? .55f : 0, Math.Clamp(MathF.Abs(Turn) / .9f, 0, 1));
-        Tuck += (draw - Tuck) * (1 - MathF.Exp(-dt * 9));
+        _tuck.Go(draw, 14, dt);
     }
 
     // Slower the further the shoulders are turned, and slower still while they are not round yet.
@@ -231,9 +261,14 @@ internal sealed partial class Press
                 pace = MathF.Min(pace, MathF.Max(.7f, MathF.Max(0, far) / (left / 5.2f)) / fast);
             }
             if (_haste > 0) pace = MathF.Min(pace, 1.15f / fast);
+            // Nobody walks into somebody's back at full stride either. Whoever runs has less time to think of it.
+            float near = MathF.Max(0, Front - Build.Deep - .02f);
+            pace = MathF.Min(pace, MathF.Max(0, _led + (fast > Run ? 1.7f + 5.5f * near : .55f + 3.4f * near)) / fast);
         }
         _haste = MathF.Max(0, _haste - dt);
-        Stride += (1 - .42f * MathF.Min(1, MathF.Abs(Turn) / 1.1f) - Stride) * (1 - MathF.Exp(-dt * 10));
+        // A foot put down ahead stays short of whoever stands there by then.
+        float step = MathF.Min(1 - .42f * MathF.Min(1, MathF.Abs(Turn) / 1.1f), Math.Clamp((Front - .12f - .15f * _closing) / .39f, .3f, 1));
+        Stride += (step - Stride) * (1 - MathF.Exp(-dt * (step < Stride ? 15 : 8)));
         return pace;
     }
 
@@ -249,9 +284,11 @@ internal sealed partial class Press
             {
                 if ((q.Here - to).LengthSquared() > 1.2f) continue;
                 var (gap, away, _) = new Body(to, yaw + Turn, Build).From(q.Body);
-                if (gap >= Skin) continue;
+                // A forearm between the two takes room of its own.
+                float skin = Skin + .06f * Brace;
+                if (gap >= skin) continue;
                 // Shoulders that came round into somebody ease the whole body back out.
-                float was = new Body(at, yaw + Turn, Build).From(q.Body).Gap, by = MathF.Min(Skin, was + .6f * dt) - gap;
+                float was = new Body(at, yaw + Turn, Build).From(q.Body).Gap, by = MathF.Max(MathF.Min(Skin, was + .6f * dt), MathF.Min(skin, was)) - gap;
                 if (by <= 0) continue;
                 worst = MathF.Max(worst, by);
                 to += away * by;

@@ -35,6 +35,11 @@ internal sealed class Moves
     internal Transform3D[] Palms = [];
     /// <summary>The skull in every row.</summary>
     internal Transform3D[] Skulls = [];
+    /// <summary>How every bone is turned in every row, and where the hips are, for figures near enough to be posed by hand.</summary>
+    internal Quaternion[] Turns = [];
+    internal Vector3[] Roots = [];
+    /// <summary>For the walks: whether each shoe carries weight, two to a row.</summary>
+    internal bool[] Stands = [];
     internal Image Bones = null!;
 }
 
@@ -162,6 +167,9 @@ internal static class Looks
         }
         moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
         moves.Skulls = [.. all.Select(pose => pose[rig.Crown])];
+        moves.Turns = [.. all.SelectMany(pose => pose.Select(b => b.Basis.GetRotationQuaternion()))];
+        moves.Roots = [.. all.Select(pose => pose[0].Origin)];
+        moves.Stands = acting.Stands(all, moves);
         var data = new Half[all.Count * rig.Count * 12];
         acting.Write(all, data);
         moves.Bones = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray());

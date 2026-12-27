@@ -14,7 +14,7 @@ internal sealed class Footing
 
     internal sealed class Foot
     {
-        /// <summary>From where the animation has it to where it really is, on the ground's plan, and how much further round to the left it points.</summary>
+        // From where it ought to be to where it is, and how much further round to the left it points.
         internal Vector2 Shift;
         internal float Turn;
         /// <summary>How high a step of its own is, 0 on the ground and 1 at the top.</summary>
@@ -24,16 +24,27 @@ internal sealed class Footing
         internal float Air = -1;
         internal Vector2 Held, Spot;
         internal float Toe, Way;
+        /// <summary>How far aside it goes for a shoe of somebody else's.</summary>
+        internal Vector2 Round;
         internal Vector2 At => Spot + Shift;
+        /// <summary>From where the animation has it to where it really is, on the ground's plan.</summary>
+        internal Vector2 Moved => Shift + Round;
+        /// <summary>The shoe seen from above.</summary>
+        internal Body Sole => new(At - Body.Ahead(Way + Turn) * .05f, Way + Turn + MathF.PI / 2, new(.08f, .046f));
         internal float Slid;
         internal Vector2 From;
         internal float FromToe;
+        // How far off it was as a stride lifted it, how fast the animation was already leaving it behind, and since when.
+        internal Vector2 Off, OffSpeed, Last;
+        internal float OffToe, Since;
     }
 
     /// <summary>A body moves so far, or turns so far, over a shoe before that has to follow.</summary>
     internal const float Lag = .085f, Twist = .38f;
     // No leg reaches further than this back to a shoe that a stride should have lifted by now.
     private const float Longest = .32f;
+    // How long a stride takes to bring a shoe back to where the animation has it.
+    private const float Catch = .19f;
 
     internal readonly Foot[] Feet = [new(), new()];
     /// <summary>Which leg carries the weight: 1 all on the left, -1 all on the right.</summary>
@@ -43,8 +54,9 @@ internal sealed class Footing
 
     internal void Reset() => _begun = false;
 
-    /// <summary>One tick. <paramref name="gait"/> says how much of the animation is a walk, which lifts and lands the shoes itself.</summary>
-    internal void Step(float dt, Vector2 hips, float yaw, Vector2 velocity, float gait, in Shoe left, in Shoe right)
+    /// <summary>One tick. <paramref name="gait"/> says how much of the animation is a walk, which lifts and lands the shoes itself,
+    /// and <paramref name="others"/> where other people's shoes are, for nobody to be trodden on.</summary>
+    internal void Step(float dt, Vector2 hips, float yaw, Vector2 velocity, float gait, in Shoe left, in Shoe right, ReadOnlySpan<Body> others = default)
     {
         bool walking = gait > .5f;
         _rest = MathF.Max(0, _rest - dt);
@@ -56,15 +68,32 @@ internal sealed class Footing
             var shoe = i == 0 ? left : right;
             foot.Spot = hips + Body.Left(yaw) * shoe.Spot.X + Body.Ahead(yaw) * shoe.Spot.Y;
             foot.Way = yaw + shoe.Toe;
+            Avoid(foot, foot.Spot + (walking ? default : velocity * .15f), others, dt);
             if (!_begun) (foot.Shift, foot.Turn, foot.Lift, foot.Air, foot.Down, foot.Held, foot.Toe) = (default, 0, 0, -1, true, foot.Spot, foot.Way);
-            if (walking) Stride(foot, shoe.Down, dt);
-            else if (!foot.Down && foot.Air < 0) Lift(foot);
+            else if (walking) Stride(foot, shoe.Down, dt);
+            else if (!foot.Down && foot.Air < 0) Break(foot, velocity);
+            foot.Last = foot.Spot;
         }
         _begun = true;
         if (!walking) Shuffle(dt, yaw, velocity);
         else _settle = 0;
         float carried = !Feet[0].Down && Feet[1].Down ? -1 : Feet[0].Down && !Feet[1].Down ? 1 : 0;
         Weight += (carried - Weight) * (1 - MathF.Exp(-dt * 14));
+    }
+
+    // Beside a foot that is there already, not on it. The next step takes it back.
+    private void Avoid(Foot foot, Vector2 to, ReadOnlySpan<Body> others, float dt)
+    {
+        var sole = new Body(to - Body.Ahead(foot.Way) * .05f, foot.Way + MathF.PI / 2, new(.08f, .046f));
+        Vector2 round = default;
+        foreach (var other in others)
+        {
+            var (gap, away, _) = (sole with { At = sole.At + round }).From(other);
+            if (gap < .012f) round += away * (.012f - gap);
+        }
+        if (round.Length() is var far && far > .14f) round *= .14f / far;
+        foot.Round = _begun ? foot.Round + (round - foot.Round) * (1 - MathF.Exp(-dt * 13)) : default;
+        foot.Spot += foot.Round;
     }
 
     // The walk itself says when a shoe stands. What it was off by goes while it is in the air.
@@ -78,15 +107,27 @@ internal sealed class Footing
             Hold(foot);
             return;
         }
-        foot.Down = false;
-        float keep = MathF.Exp(-dt * 15);
-        foot.Shift *= keep;
-        foot.Turn *= keep;
+        // From standing still on the ground, not at once with the speed of the swing it has missed the beginning of.
+        if (foot.Down) (foot.Down, foot.Off, foot.OffSpeed, foot.OffToe, foot.Since) = (false, foot.Shift, (foot.Last - foot.Spot) / dt, foot.Turn, 0);
+        foot.Since += dt;
+        float t = MathF.Min(1, foot.Since / Catch), rest = 1 - t * t * (3 - 2 * t);
+        foot.Shift = foot.Off * rest + foot.OffSpeed * (Catch * t * (1 - t) * (1 - t));
+        foot.Turn = foot.OffToe * rest;
     }
 
     private static void Land(Foot foot, Vector2 at, float toe) => (foot.Down, foot.Held, foot.Toe, foot.Air, foot.Lift) = (true, at, toe, -1, 0);
 
     private static void Lift(Foot foot) => (foot.Down, foot.Air, foot.From, foot.FromToe) = (false, 0, foot.At, foot.Way + foot.Turn);
+
+    // A stride that is broken off ends as a step of its own, which is some way through already.
+    private static void Break(Foot foot, Vector2 velocity)
+    {
+        const float air = .3f, done = air * air * (3 - 2 * air);
+        Lift(foot);
+        foot.Air = air;
+        foot.From = (foot.At - (foot.Spot + velocity * .2f) * done) / (1 - done);
+        foot.FromToe = foot.Way + foot.Turn / (1 - done);
+    }
 
     private static void Hold(Foot foot)
     {
@@ -117,8 +158,14 @@ internal sealed class Footing
             Land(foot, foot.At, foot.Way + foot.Turn);
             _rest = .04f;
         }
-        if (Feet[0].Air >= 0 || Feet[1].Air >= 0 || _rest > 0) return;
         float Off(Foot f) => MathF.Max(f.Shift.Length() / Lag, MathF.Abs(f.Turn) / Twist);
+        // Whoever is shoved does not wait for the first shoe to land.
+        if (Feet[0].Air >= 0 != Feet[1].Air >= 0)
+        {
+            var (up, down) = Feet[0].Air >= 0 ? (Feet[0], Feet[1]) : (Feet[1], Feet[0]);
+            if (speed > 1.1f && up.Air > .55f && Off(down) > 2.6f) Lift(down);
+        }
+        if (Feet[0].Air >= 0 || Feet[1].Air >= 0 || _rest > 0) return;
         float a = Off(Feet[0]), b = Off(Feet[1]);
         // Once everything is still, a shoe left askew is set right too.
         _settle = speed < .05f ? _settle + dt : 0;

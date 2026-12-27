@@ -14,6 +14,7 @@ internal sealed partial class Traveller
     private readonly Skeleton3D _rig;
     private readonly Transform3D _bind;
     private readonly Transform3D[] _standing;
+    private readonly bool[] _arms;
     private readonly double _end;
     private readonly int _pelvis, _spine;
     private readonly Limb[] _sides;
@@ -38,6 +39,8 @@ internal sealed partial class Traveller
         {
             rig.FindBone(prefix + "Finger" + i), rig.FindBone(prefix + "Finger" + i + "1")
         }).ToArray();
+        /// <summary>How far whoever is near pushes the elbow and the hand aside.</summary>
+        internal Crowds.Aside Elbowed, Handed;
         /// <summary>How much higher than the walker's own floor the stair is under this foot.</summary>
         internal float Step;
     }
@@ -55,6 +58,8 @@ internal sealed partial class Traveller
         _rig = (Skeleton3D)_model.FindChildren("*", "Skeleton3D", true, false)[0];
         _pelvis = _rig.FindBone("Bip01 Pelvis");
         _spine = _rig.FindBone("Bip01 Spine1");
+        _chest = _rig.FindBone("Bip01 Spine2");
+        _neck = _rig.FindBone("Bip01 Neck");
         _head = _rig.FindBone("Bip01 Head");
         _sides = [new(_rig, "Bip01 L ", -1), new(_rig, "Bip01 R ", 1)];
 
@@ -79,8 +84,11 @@ internal sealed partial class Traveller
         _end = _motion.GetAnimation("Animation").Length;
         _motion.Seek(_end, true);
         _standing = Enumerable.Range(0, _rig.GetBoneCount()).Select(_rig.GetBonePose).ToArray();
+        _arms = Enumerable.Range(0, _rig.GetBoneCount()).Select(i => _sides.Any(l => Under(i, l.Arm))).ToArray();
         _bind = _space = _root.GlobalTransform.AffineInverse() * _rig.GlobalTransform;
     }
+
+    private bool Under(int bone, int top) => bone == top || bone >= 0 && Under(_rig.GetBoneParent(bone), top);
 
     private Transform3D Pose(int id) => (_space * _rig.GetBoneGlobalPose(id)).Orthonormalized();
 
@@ -113,7 +121,7 @@ internal sealed partial class Traveller
     {
         float speed = travel.Length() / dt;
         _run = Mathf.MoveToward(_run, Mathf.SmoothStep(2.6f, 5.55f, speed), dt * 6);
-        float advance = travel.Length() * Mathf.Tau / Mathf.Lerp(1.55f, 2.45f, _run);
+        float advance = travel.Length() * Mathf.Tau / (Mathf.Lerp(1.55f, 2.45f, _run) * Short);
         // Reverse the whole performance on a backstep, including opposite arm
         // swing and toe roll. Sound and head movement still count distance.
         bool reverse = travel.Dot(Vector3.Back.Rotated(Vector3.Up, yaw)) > .2f * travel.Length();
@@ -126,6 +134,8 @@ internal sealed partial class Traveller
             // The toe and swinging hand reach beyond the capsule. Shorten the
             // stride before the player stops against a wall or a counter.
             if (_blend > 0 && Underfoot is null) _blend = Mathf.Min(_blend, Clearance(feet, travel.Normalized()));
+            // Chest to chest with somebody there is no stride to be had, only small steps.
+            if (Among is { } press) _blend = Mathf.Min(_blend, Mathf.SmoothStep(.16f, .32f, press.Front));
         }
         return advance;
     }
@@ -160,18 +170,26 @@ internal sealed partial class Traveller
         // The gaze can lead a turn without rotating the body when looking down.
         float turn = Mathf.AngleDifference(_heading, yaw);
         _heading += turn - Mathf.Clamp(turn * Mathf.Exp(-dt * (6 + 8 * _blend)), -.5f, .5f);
-        if (!cue.Free && (cue.Right.Weight > 0 || cue.Left.Weight > 0 || cue.Squat > 0)) _heading = yaw;
-        _root.Transform = new(new Basis(Vector3.Up, _heading), feet.Position);
+        bool laden = !cue.Free && (cue.Right.Weight > 0 || cue.Left.Weight > 0 || cue.Squat > 0);
+        if (laden) _heading = yaw;
+        // The hips go half way round with the shoulders, and hardly at all for a mere brush.
+        float round = Among?.Turn ?? 0;
+        _hips += (round * Mathf.Lerp(.15f, .52f, Mathf.SmoothStep(.25f, .95f, Mathf.Abs(round))) - _hips) * (1 - Mathf.Exp(-dt * 13));
+        _root.Transform = new(new Basis(Vector3.Up, _heading + _hips), feet.Position);
         GripError = 0;
-        _model.Position = new Vector3(0, -cue.Squat, cue.Squat * .22f);
+        float low = Among is { } among ? .016f * Mathf.Abs(among.Turn) + .03f * among.Brace : 0;
+        _crouch += (low - _crouch) * (1 - Mathf.Exp(-dt * 9));
+        _model.Position = new Vector3(0, -cue.Squat - _crouch, cue.Squat * .22f);
         _space = _bind;
         _space.Origin += _model.Position;
+        // The clip turns the collarbones and leaves them where they are, which is not where a turn of the shoulders had them.
+        foreach (var limb in _sides) _rig.SetBonePose(limb.Collar, _standing[limb.Collar]);
         // Frames 1..33 loop. Frame 34 is the separate stop used at lane 03.
         const double frame = 1d / 30;
         _motion.Seek(frame + (_end - 2 * frame) * (_phase / Mathf.Tau), true);
-        float weight = Mathf.SmoothStep(0, 1, _blend);
+        float weight = Mathf.SmoothStep(0, 1, _blend), swinging = weight * Mathf.SmoothStep(.35f, .9f, Short);
         for (int i = 0; i < _standing.Length; i++)
-            _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), weight));
+            _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), _arms[i] ? swinging : weight));
 
         // On this Biped rig both thighs descend from Spine. Preserve the
         // sampled feet before hinging the torso, then solve back to the floor.
@@ -184,9 +202,15 @@ internal sealed partial class Traveller
             Orient(_spine, new Basis(Vector3.Right, -.32f * cue.Bend) * Pose(_spine).Basis);
         }
         Pivot(dt, !cue.Free && cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
+        Sidle(dt);
         var travel = _root.Basis.Transposed() * _direction;
-        foreach (var limb in _sides)
+        Span<Transform3D> ankles = stackalloc Transform3D[2];
+        // Whoever holds on to a case keeps to its own way of turning, and stairs have theirs of standing.
+        bool loose = !laden && Underfoot is null && feet.IsOnFloor();
+        if (!loose) _shoes.Reset();
+        for (int i = 0; i < 2; i++)
         {
+            var limb = _sides[i];
             // Tuck the elbows in a run. Blend back to the original relaxed
             // arm swing before standing or squeezing past an obstacle.
             float tuck = _run * weight;
@@ -206,9 +230,11 @@ internal sealed partial class Traveller
             float swing = Mathf.SmoothStep(.135f, .32f, Mathf.Abs(cycle));
             float running = -Mathf.Clamp(cycle * 2.45f, -.34f, .34f)
                 * (1 - Mathf.SmoothStep(.25f, .5f, Mathf.Abs(cycle)));
-            stride = Mathf.Lerp(stride, running, _run);
-            target.X += travel.X * stride * .65f * weight;
-            target.X = limb.Side * Mathf.Max(.065f, limb.Side * target.X);
+            stride = Mathf.Lerp(stride, running, _run) * Short;
+            // On a slant one leg goes past before the other. Only straight to the side would they meet.
+            float beside = Mathf.SmoothStep(.78f, .96f, Mathf.Abs(travel.X));
+            target.X += travel.X * stride * Mathf.Lerp(1, .65f, beside) * weight;
+            target.X = limb.Side * Mathf.Max(Mathf.Lerp(-.2f, .065f, beside), limb.Side * target.X);
             target.Z = Mathf.Lerp(target.Z, travel.Z * stride, weight);
             float pivotLift = 0;
             if (_planted)
@@ -240,10 +266,25 @@ internal sealed partial class Traveller
                 target.Y -= (target.X * up.X + target.Z * up.Z) / Mathf.Max(.7f, up.Y);
                 foot.Basis = new Basis(new Quaternion(Vector3.Up, up)) * foot.Basis;
             }
-            var pole = Vector3.Forward + Vector3.Right * limb.Side * (.12f + cue.Squat * 1.05f);
-            Reach(limb.Hip, limb.Knee, limb.Foot, target, pole);
+            ankles[i] = new(foot.Basis, target);
+        }
+        if (loose)
+        {
+            Shoes(dt, feet, ankles, weight);
+            for (int i = 0; i < 2; i++) ankles[i] = Stood(i, ankles[i]);
+        }
+        Settle(dt, ankles);
+        for (int i = 0; i < 2; i++)
+        {
+            var limb = _sides[i];
+            var foot = ankles[i];
+            // Knees go where the walk goes rather than where the hips point.
+            var pole = new Basis(Vector3.Up, -_hips * .75f) * (Vector3.Forward + Vector3.Right * limb.Side * (.12f + cue.Squat * 1.05f));
+            Reach(limb.Hip, limb.Knee, limb.Foot, foot.Origin, pole);
             Orient(limb.Foot, foot.Basis);
+            if (cue.Free || !laden) Arms(limb);
             Hold(limb, limb.Side < 0 ? cue.Left : cue.Right);
+            if (!laden) Yield(limb, dt);
         }
     }
 
