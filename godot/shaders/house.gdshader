@@ -85,6 +85,18 @@ void vertex() {
     tint = role < .5 ? first : role < 1.5 ? other : pow(TABLE[int(role + .5) - 2], vec3(2.2));
     float s = INSTANCE_CUSTOM.b, t = clamp(VERTEX.y + .5, 0., 1.);
     shade = UV2.y * (s <= 1. ? s : s <= 2. ? mix(1., s - 1., t) : mix(s - 2., 1., t));
+    if (kind == 25. || kind == 26.) { // Garden trees in the lee of the houses
+        float phase = TIME * 1.2 - dot(world.xz, vec2(.078, .036));
+        float bend = (sin(phase) + .27 * sin(phase * 2.6)) * t * t * (.035 + .037 * rainfall);
+        if (kind == 26.) {
+            float flex = .5 * (UV.x + 1. - UV.y);
+            bend += .012 * flex * (sin(phase - .32) + .4 * sin(4.2 * phase + world.y * 2.));
+        } else {
+            kind = 8.; // Reuse the wood grain.
+        }
+        vec2 wind = vec2(.78, .36) * bend;
+        VERTEX.xz += vec2(dot(right.xz, wind), dot(ahead.xz, wind)) / size.xz;
+    }
     if (kind == 13.) { // Washing and stock stir a little.
         float w = TIME * 1.4 + world.x * .9 + world.z * 1.3;
         VERTEX += NORMAL / size * .02 * (sin(w) + .5 * sin(w * 2.3)) * UV.y;
@@ -244,6 +256,12 @@ void fragment() {
         base *= .55 + .75 * hash(floor(world.xz * 9.) + floor(world.y * 7.)) + .2 * (1. - pane.y);
         glow = base * .10 * open * (1. - dusk);
         rough = .7;
+    } else if (kind == 26.) { // Midrib along the long diagonal
+        float rib = abs(pane.x + pane.y - 1.);
+        float detail = 1. - smoothstep(.01, .08, aa);
+        base *= (.91 + .22 * grit) + detail * (.3 * (1. - smoothstep(.01, .055, rib)) - .14 * rib);
+        glow = base * .12 * open * (1. - dusk);
+        rough = mix(.69, .43, rainfall);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
         base = (tint * 1.9 + .06) * texture(shutter, uv / 2.1).rgb * 1.15;
         float slat = cos(uv.y * 6.2832 / .085);
