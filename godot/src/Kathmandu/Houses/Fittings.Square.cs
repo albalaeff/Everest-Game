@@ -300,22 +300,23 @@ internal static partial class Fittings
         return s;
     }
 
-    // A metre of cloth hung in pleats along the top of a wall or a shop front. y is its drop.
+    // Cloth with flowers woven in the second colour: 27 in house.gdshader. The garden trees have 25 and 26.
+    private const Skin Brocade = (Skin)27;
+
+    // A metre of brocade hung in pleats along the top of a wall or a shop front. y is its drop.
     private static Shape Valance()
     {
         var s = new Shape(1, .35f);
-        const int n = 14;
-        Point P(int i, float y, float swell)
-        {
-            float t = (float)i / n;
-            return new(new(t - .5f, y - 1, 0), new(0, 0, .05f + swell * Sin(t * Tau * 3.5f)));
-        }
-        for (int i = 0; i < n; i++)
-        {
-            s.Use(Skin.Cloth, Dye.First, .82f + .18f * Cos((i + .5f) / n * Tau * 3.5f));
-            s.Quad(P(i, 0, .03f), P(i + 1, 0, .03f), P(i + 1, 1, .008f), P(i, 1, .008f), true);
-        }
-        s.Use(Skin.Cloth, Dye.Second).Box(Whole, Span.At(0, -.05f, 0), Span.Of(.02f, .075f), Faces.All & ~Faces.Back);
+        // Gathered under the band, falling open towards the foot, no pleat quite like the next.
+        Point Hung(float x, float y) =>
+            new(new(x - .5f, y - 1, 0), new(0, 0, .046f + (.026f - .018f * y) * Sin(x * Tau * 4 + .5f * Sin(x * Tau)) + .006f * (1 - y) * Sin(x * Tau * 9 + 1)));
+        s.Use(Brocade, Dye.First);
+        (s.Close, s.Far) = (true, false);
+        s.Drape(32, 2, Hung);
+        (s.Close, s.Far) = (false, true);
+        s.Drape(12, 1, Hung);
+        (s.Close, s.Far) = (true, true);
+        s.Use(Brocade, Dye.Second).Box(Whole, Span.At(0, -.05f, 0), Span.Of(.02f, .075f), Faces.All & ~Faces.Back);
         return s;
     }
 

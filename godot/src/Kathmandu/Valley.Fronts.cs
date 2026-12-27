@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Everest.Kathmandu.Houses;
 using Godot;
 
@@ -37,6 +38,9 @@ internal sealed partial class Valley
             here.Add(front);
         }
     }
+
+    /// <summary>The shops within so many metres of a place.</summary>
+    internal IEnumerable<ShopFront> FrontsNear(Vector3 at, float reach) => _fronts.Values.SelectMany(here => here).Where(f => f.At.DistanceSquaredTo(at) < reach * reach);
 
     // Nobody sees into a shop from behind its own front.
     private static bool Faces(in ShopFront front, Vector3 eye) =>

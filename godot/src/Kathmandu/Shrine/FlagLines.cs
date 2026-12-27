@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using static System.MathF;
 
@@ -36,11 +37,15 @@ internal sealed class FlagLines(Kit kit, Node3D under)
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = count
     };
 
-    // One string of flags: where its ends are tied, how far it hangs through, and what sets it apart from the next.
-    private readonly record struct String(Vector3 A, Vector3 B, float Sag, float Phase, float Age, int First)
+    /// <summary>One string of flags: where its ends are tied, how far it hangs through, and what sets it apart from the next.</summary>
+    internal readonly record struct String(Vector3 A, Vector3 B, float Sag, float Phase, float Age, int First)
     {
+        /// <summary>Where it hangs, from nought at its one end to one at the other.</summary>
         internal Vector3 On(float t) => A.Lerp(B, t) + Vector3.Down * Sag * 4 * t * (1 - t);
     }
+
+    /// <summary>The first string of every line.</summary>
+    internal List<String> Lines { get; } = [];
 
     /// <summary>A line from one point to another, hanging so far through in the middle. Several strings may be tied together
     /// at its ends, none as long as the next. It is made in ten-metre lengths, so that each comes nearer by itself. Up where a
@@ -54,6 +59,7 @@ internal sealed class FlagLines(Kit kit, Node3D under)
         for (int s = 0; s < strings; s++)
             hung[s] = s == 0 ? new(a, b, sag, kit.Roll(0, Tau), kit.Roll(.1f, .75f), kit.Roll(5))
                 : new(a + Vector3.Down * .05f * s, b + aside * Roll(-.34f, .34f) + Vector3.Down * Roll(0, .24f), sag + Roll(-.45f, .75f), Roll(0, Tau), Roll(.1f, .75f), dice.Next(5));
+        Lines.Add(hung[0]);
         int count = (int)(a.DistanceTo(b) / Pitch), piece = 24;
         for (int from = 2; from < count - 1; from += piece)
         {

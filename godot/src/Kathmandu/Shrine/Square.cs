@@ -138,10 +138,12 @@ internal sealed partial class Precinct
     /// <summary>Where the great wheel stands in the city, and how fast it turns, in turns a second.</summary>
     internal (Vector3 At, float Speed) Great => (_great.GlobalPosition, _spin / Tau);
 
-    // From before dawn until late somebody is always at its rail. It is heavy: it gathers speed slowly, and runs on.
+    // From before dawn until late somebody comes to its rail again and again, and now and then nobody is there. It is heavy: it
+    // gathers speed slowly, and runs on.
     private void Roll(float dt, CityDay day)
     {
-        if ((_push -= dt) < 0) (_push, _drive) = (_kit.Roll(2.5f, 7), day.Minute is > 270 and < 1290 ? _kit.Roll(.4f, .85f) : 0);
+        if ((_push -= dt) < 0)
+            (_push, _drive) = day.Minute is > 270 and < 1290 && (_drive == 0 || _kit.Roll(0, 1) < .75f) ? (_kit.Roll(3, 9), _kit.Roll(.4f, .85f)) : (_kit.Roll(8, 20), 0);
         _spin = Mathf.Lerp(_spin, _drive, 1 - Exp(-dt / 3));
         float before = _angle;
         _angle += _spin * dt;
