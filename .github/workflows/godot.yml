@@ -141,6 +141,17 @@ jobs:
           grep -Fxq 'KTM HILL COMPLETE' "$RUNNER_TEMP/hill.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/hill.log"; then exit 1; fi
 
+      # On foot, among the people there: nothing and nobody may hold a visitor up for long (docs/kathmandu-boudhanath.md).
+      - name: Walk round the Boudhanath Stupa, past its shops and through its alleys
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        env:
+          EVEREST_KTM_SHOTS: round:=Walk:round tables:=Walk:tables wheel:=Walk:wheel wired:=Walk:alley0 roofed:=Walk:alley1 gated:=Walk:alley2 grown:=Walk:alley3
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_BAZAAR="$(mktemp -d)" EVEREST_KTM_HOUR=9 timeout 220s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/walk.log" | grep '^WALK'
+          test "$(grep -Ec '^WALK [a-z]+ PASS$' "$RUNNER_TEMP/walk.log")" = 7
+
       # Every vehicle against every other, the houses, people and animals (docs/kathmandu-traffic.md).
       - name: Watch Kathmandu's traffic through the morning rush
         if: github.event_name == 'pull_request'
