@@ -77,7 +77,7 @@ internal sealed partial class Traveller
         if (_pivotTime == 1) _swingSide = 0;
     }
 
-    private void Hold(Limb limb, Contact grip, Vector3? bend = null)
+    private void Hold(Limb limb, Contact grip)
     {
         if (grip.Weight <= 0) return;
         var local = _root.GlobalTransform.AffineInverse();
@@ -100,7 +100,7 @@ internal sealed partial class Traveller
             float follow = Mathf.SmoothStep(-.045f, .095f, need);
             Orient(limb.Collar, new Basis(Quaternion.Identity.Slerp(toward, follow)) * shoulder.Basis);
         }
-        var pole = bend ?? new Vector3(limb.Side * .8f, -.6f, .84f);
+        var pole = new Vector3(limb.Side * .8f, -.6f, .84f);
         Reach(limb.Arm, limb.Elbow, limb.Wrist, wrist, pole);
         Orient(limb.Wrist, palm);
         if (weight < 1)

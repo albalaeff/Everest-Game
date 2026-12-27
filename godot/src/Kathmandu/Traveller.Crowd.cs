@@ -20,6 +20,8 @@ internal sealed partial class Traveller
     private readonly List<Body> _toes = [];
     private readonly int _chest, _neck;
     private float _hips, _crouch, _sink;
+    // Where the elbow of the arm that is being laid has to point, when it isn't left to the grip.
+    private Vector3? _elbowTo;
     // Which shoulder leads, on the way from one to the other: 1 the right one.
     private Spring _leading;
     private N2 _plan;
@@ -83,7 +85,9 @@ internal sealed partial class Traveller
             if (weight < .01f) return;
             var world = _root.GlobalTransform;
             var palm = chest * Asan.Script.Grip(fingers, faces);
-            Hold(limb, new Contact(world * (wrist + palm * Socket), world.Basis * palm, Mathf.Min(.985f, weight), curl), chest * elbow);
+            _elbowTo = chest * elbow;
+            Hold(limb, new Contact(world * (wrist + palm * Socket), world.Basis * palm, Mathf.Min(.985f, weight), curl));
+            _elbowTo = null;
         }
         float bob = .008f * Mathf.Sin(2 * _phase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
         // Where the walk goes, seen from the chest.

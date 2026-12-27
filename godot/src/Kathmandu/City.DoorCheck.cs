@@ -23,17 +23,19 @@ public partial class City
         // Plays until nobody is at the door, and returns the worst of what it saw.
         async Task Watch(string name, bool cut = false)
         {
-            float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0, lasted = 0;
-            ulong looked = Engine.GetPhysicsFrames(), drawn = looked;
+            float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0;
             var eye = _camera.GlobalTransform;
+            float previousDelta = 0;
             bool acted = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
+            ulong looked = Engine.GetPhysicsFrames(), drawn = looked;
             for (int i = 0; i < 3000 && (AtDoor || Fade > 0 || _shotLeft > 0); i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                // The eyes are still where the frame before this one put them, and a slow machine catches up with several ticks in one.
-                since += lasted;
-                float passed = Mathf.Max(since, (drawn - looked) / (float)Engine.PhysicsTicksPerSecond);
+                // ProcessFrame is emitted before node processing. The camera pose
+                // still reflects the preceding process step and its delta.
+                since += previousDelta;
+                previousDelta = (float)GetProcessDeltaTime();
                 if (_boarding is { } play)
                 {
                     acted = true;
@@ -43,13 +45,17 @@ public partial class City
                 // Frames come unevenly: over a thirtieth of a second, a cut still shows as a leap.
                 if (since >= 1 / 30f)
                 {
+                    // A slow machine catches up with several ticks in one frame, and the eyes have moved for all of them.
+                    float passed = Mathf.Max(since, (drawn - looked) / (float)Engine.PhysicsTicksPerSecond);
                     float turn = _camera.GlobalBasis.GetRotationQuaternion().AngleTo(eye.Basis.GetRotationQuaternion()) / passed;
                     // The camera that follows a walker darts ahead of walls. Not a matter of the door.
                     if (_driverView || _boarding != null) fastest = Mathf.Max(fastest, _camera.GlobalPosition.DistanceTo(eye.Origin) / passed);
                     if (turn > spin) (spin, whirl) = (turn, _boarding?.Time ?? -1);
-                    (eye, since, looked) = (_camera.GlobalTransform, 0, drawn);
+                    eye = _camera.GlobalTransform;
+                    since = 0;
+                    looked = drawn;
                 }
-                (lasted, drawn) = ((float)GetProcessDeltaTime(), Engine.GetPhysicsFrames());
+                drawn = Engine.GetPhysicsFrames();
             }
             GD.Print($"KTM DOOR {name} to frame {Engine.GetFramesDrawn()}: grip {grip * 1000:F0} mm at {late:F2} s, eyes {fastest:F1} m/s {spin:F1} rad/s at {whirl:F2} s, door {open:F2}");
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");

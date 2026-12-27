@@ -108,7 +108,7 @@ internal sealed partial class Traveller
         var ray = goal - start;
         float d = Mathf.Clamp(ray.Length(), Mathf.Abs(a - b) + .001f, a + b - .0001f);
         var dir = ray.Normalized();
-        var bend = pole.Slide(dir).Normalized();
+        var bend = (_elbowTo ?? pole).Slide(dir).Normalized();
         var normal = dir.Cross(bend);
         float along = (a * a + d * d - b * b) / (2 * d);
         var elbow = dir * along + bend * Mathf.Sqrt(Mathf.Max(0, a * a - along * along));
