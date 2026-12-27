@@ -125,9 +125,9 @@ internal sealed partial class Valley
     private void Grow(Vector3 p, float high, Random random)
     {
         Color[] greens = [new("4d6b2c"), new("3c5a2a"), new("5f7a34"), new("6b7f3a"), new("39522b")];
-        float wide = high * float.Lerp(.6f, .85f, random.NextSingle());
+        float wide = Math.Min(5.6f, high * float.Lerp(.6f, .85f, random.NextSingle()));
         _trees.Add(p);
-        _parts.Add(Part.Tree, p + Y(high * .5f - .1f), new(wide, high, wide), new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau),
+        _parts.Add(Part.Guava, p + Y(high * .5f - .1f), new(wide, high, wide), new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau),
             greens[random.Next(greens.Length)], Iron, HouseParts.Street, random.NextSingle());
         _m.Wall(p + Y(1.5f), new(.34f, 3, .34f));
     }

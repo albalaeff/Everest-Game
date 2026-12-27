@@ -161,6 +161,23 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=9 EVEREST_KTM_TRAFFIC=45,15 timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/traffic.log" | grep '^KTM TRAFFIC'
           grep -Fxq 'KTM TRAFFIC PASS' "$RUNNER_TEMP/traffic.log"
 
+      # A shy dog, a friendly one, a cow, and one that stands where E does something else (docs/kathmandu-animals.md).
+      - name: Go up to Kathmandu's dogs and cows and pet them
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        env:
+          EVEREST_KTM_HERD_DO: >-
+            hour:10
+            near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off
+            near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off off:2.5
+            near:Cow:2:2.5:40 wait:1 to:1.2:9 says:Touch use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off
+            see:Dog16 study:3:120 says:Carved use page:Journal hand:off not:petted
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HERD="$(mktemp -d)" timeout 220s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/herd.log" | grep '^HERD'
+          grep -Fxq 'HERD PASS' "$RUNNER_TEMP/herd.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/herd.log"; then exit 1; fi
+
       - name: Check that invalid options stop before loading the Icefall
         if: github.event_name == 'pull_request'
         timeout-minutes: 2
@@ -188,6 +205,7 @@ jobs:
           mkdir -p build/windows/Credits
           cp ../LICENSE.md KATHMANDU.md build/windows/
           cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
+          cp animals/LICENSE.md build/windows/Credits/animals-LICENSE.md
           cp fonts/*-OFL.txt build/windows/Credits/
 
       # So that a folder of the build says which commit it is.

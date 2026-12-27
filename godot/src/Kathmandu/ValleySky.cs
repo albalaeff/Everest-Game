@@ -25,6 +25,9 @@ internal sealed class ValleySky
     /// <summary>1 between the old town's brick fronts, which throw warm light back into their lanes.</summary>
     internal float Lanes { get; set; }
 
+    /// <summary>Whether the Boudhanath Stupa stands under this sky: its dome, the paving and the walls round it light each other.</summary>
+    internal bool Square { get; init; }
+
     /// <summary>For a hill in a valley of its true size, whose floor lies so high. The mist pools down there, and the great
     /// peaks stand far behind the valley's rim, where the city's own small one brings them near.</summary>
     internal void Overlook(float floor)
@@ -170,6 +173,9 @@ internal sealed class ValleySky
         var light = Linear(_sun.LightColor, direct);
         var ambient = Linear(_air.AmbientLightColor, _air.AmbientLightEnergy);
         var haze = Linear(_air.FogLightColor, _air.FogLightEnergy);
+        // Low sun strikes the walls, high sun the paving, which is darker and redder but lies in front of everything.
+        float flat = Mathf.Sqrt(1 - toward.Y * toward.Y);
+        RenderingServer.GlobalShaderParameterSet("square_light", Square ? light * (1 - cloud) * (new Vector3(.27f, .215f, .175f) * Math.Max(toward.Y, 0) + new Vector3(.090f, .085f, .078f) * flat) : Vector3.Zero);
         var blue = new Vector3(.003f, .006f, .018f).Lerp(new(.045f, .205f, .54f), day);
         var rim = new Vector3(.012f, .02f, .045f).Lerp(
             new Vector3(.84f, .76f, .69f).Lerp(new(.56f, .76f, 1.04f), high), day);

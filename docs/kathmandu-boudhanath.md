@@ -1,8 +1,8 @@
 # The Boudhanath Stupa
 
-The stupa stands in the game at its real size, one game metre to a real one. This page has the references it was read from, the structure and proportions taken off them, how it is built, how to look at it, and what was simplified. Asked for in [#700](https://github.com/albalaeff/Everest-Game/issues/700).
+The stupa stands in the game at its real size, one game metre to a real one. This page has the references it was read from, the structure and proportions taken off them, how it is built, how to look at it, and what was simplified. Asked for in [#700](https://github.com/albalaeff/Everest-Game/issues/700), refined with its figures and its square in [#712](https://github.com/albalaeff/Everest-Game/issues/712).
 
-It is a place of worship. The eyes, the numeral between them and the mantra are copied from the real ones, never restyled; nothing is sold, fought over or staged on it; the way round it is clockwise, with the stupa on the walker's right.
+It is a place of worship. The eyes, the numeral between them and the mantra are copied from the real ones, never restyled: whoever works on the tower leaves `eyes.jpg`, `eyes_relief.jpg`, `boudha_face.gdshader` and the face's own points as they are (`BoudhaEyesTests` fails otherwise), and compares all four sides before and after; nothing is sold, fought over or staged on it (the shops are in the ring of houses); the way round it is clockwise, with the stupa on the walker's right.
 
 ## References
 
@@ -33,6 +33,22 @@ Looked at, never copied: no photo pixel is in the game. All the pictures are on 
 | 21 | Boudha 2018-03-06 aa | Christopher J. Fynn, CC BY-SA 4.0 | Level view in low sun |
 | 22 | Categories "Boudhanath by night", "Butter lamps in Nepal", "Sunsets in Kathmandu" | several, CC BY and CC BY-SA | Evening light, lamps |
 
+For the figures and the things in the square ([#712](https://github.com/albalaeff/Everest-Game/issues/712)):
+
+| Picture | Author, licence | What it shows |
+|---|---|---|
+| Boudhanath surroundings 01 to 34 | Christopher J. Fynn, CC BY-SA 4.0 | Every house of the ring, seen from the terraces |
+| Bouddha surroundings 2018-04-02 (b) | Christopher J. Fynn, CC BY-SA 4.0 | Shop fronts at eye level: goods on draped steps, clothes hung by the doors |
+| Bodnath-Terrassen, several | Gerd Eichmann, CC BY-SA 4.0 | The terraces, their flower corners and elephants |
+| Bodnath-Umgang 18, 20, 22, 24, 28 and 38 | Gerd Eichmann, CC BY-SA 4.0 | The paving: narrow orange bricks in a herringbone, grey flags with dusty joints by the wall, the pigeons' ground |
+| Boudhanath stupa bells and Buddha statues in niches, 20 Apr 2008 | Wikimedia Commons | Round-arched niches with maroon and blue insides, three bells in red stone frames, a small gabled shrine smeared with vermilion |
+| Monument 20180922 160521; Patan Durbar Square (122), (123) | Roman Raghu Shrestha; Nabin K. Sapkota, CC BY-SA 4.0 | `shakya`: Shakyamuni calling the earth to witness, dark bronze, Patan Museum |
+| Image of buddha in patan musueum, nepal | Manoguru, CC BY-SA 3.0 | `gilt`: the same act, gilding worn to the copper |
+| Amitabha Buddha 1 at National Museum of Nepal (2); Buddha Seated in Meditation, DSC03212 | Wikimedia Commons; Daderot, CC0 | `amitabha`: meditation, both hands in the lap, before a halo |
+| Amoghassiddhi, Patan Museum | MiraclePotato, CC BY-SA 4.0 | `fearless`: the right hand raised, palm out. The crown and jewels are left off, for this one wears a monk's robe |
+| Boudhanath Nepal (3927014084) | Wikimedia Commons | `painted`: the Buddha with a bowl in the wall by the prayer wheels here: gold skin, red robe, chipped paint |
+| Vairochana in the Dharmachakra Mudra, clay terracotta, Padmasambhava's Tank in Boudha Stupa | Wonderlane, CC BY 2.0 | `teaching`: both hands before the chest, terracotta |
+
 Plans and texts:
 
 - [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright): the ways [56688295](https://www.openstreetmap.org/way/56688295), 235084185 and 421288398 (the three plinths), 421288394 and 421288397 (drum and dome), 421288399 and 244677433 (harmika and spire), [56688296](https://www.openstreetmap.org/way/56688296) (the wall). Every size in plan comes from these.
@@ -42,6 +58,8 @@ Plans and texts:
 - [Wikipedia, Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa): 36 m high; rebuilt above the dome after the 2015 earthquake and reopened on 22 November 2016.
 - The sources already in [kathmandu-sacred.md](kathmandu-sacred.md).
 
+The two maroon plaques at the north entrance carry the same account in Nepali on the left and English on the right as you approach from the square. [UNESCO](https://whc.unesco.org/en/list/121/) identifies Boudhanath as Nepal’s largest stupa. The [Nepal Tourism Board](https://trade.ntb.gov.np/tourist-destination/pilgrimage-sites-2/) describes pilgrims walking clockwise and turning the prayer wheels. [Filming in Nepal, p. 188](https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf#page=188) uses माने for the wheels here. These are original inscriptions for the game, checked against the sources on 27 December 2026.
+
 ## Structure and proportions
 
 From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`, which everything near the stupa reads.
@@ -50,9 +68,9 @@ From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`
 |---|---|---|
 | Wall round the precinct | An uneven polygon of about 16 sides, 103 × 99, 2 high, prayer wheels in niches: 147 niches of 4 or 5 | A regular 16-sided one, 95 across, 2.15 high, 141 niches, 643 wheels |
 | Three plinths | Each a square cross with two steps in every corner (twenty corners): 80.6, 62.2 and 49.2 across; 2.1, 1.8 and 1.8 high | The same |
-| Drum | Round, stepped, 38 across, 1.2 high; on it a ring of 108 niches, each with a small stone figure | The same, with a plain seated figure in each niche |
+| Drum | Round, stepped, 38 across, 1.2 high; on it a ring of 108 niches, each with a small stone figure of Amitabha | The same, each figure painted and worn in its own way |
 | Dome | About 34 across and 10.6 high: flatter than a half ball, lime over brick, bumpy, with long runs, saffron arcs making the petals of a lotus | The same |
-| Harmika | A gilt square of 8 m; the eyes on all four sides; a cornice, and a cloth with bands of yellow, blue, green and red | The same |
+| Harmika | A gilt square of 8 m; the eyes on all four sides; a cornice, and a pleated cloth, crimson with narrow bands along its top | The same |
 | Spire | Thirteen square gilt steps, 7.8 wide at the foot and 3.0 at the top, 7.6 high | The same |
 | Crown | A small square pavilion with lotus beads, the parasol (4.8 across, with a deep fringe), four struts, a lotus bud and the finial | The same |
 | Height | 36 (Wikipedia); 38 to 43 measured off the photos | 37.4 |
@@ -69,22 +87,56 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 ## How it is built
 
-**The parts.** [godot/tools/boudha](../godot/tools/boudha) makes 17 separate meshes in Python and writes them into `godot/boudha/Stupa.glb`, each in two or three levels of detail with the shade of its surroundings baked into its points:
+**The parts.** [godot/tools/boudha](../godot/tools/boudha) makes 16 separate meshes in Python and writes them into `godot/boudha/Stupa.glb`, and 17 more of what stands round it into `Court.glb`, each in two or three levels of detail with the shade of its surroundings baked into its points:
 
 | Part | Triangles near / middle / far | In the scene |
 |---|---|---|
 | Plinths | 38,900 / 8,900 / 1,400 | 1 |
 | Dome | 21,000 / 4,600 / 800 | 1 |
-| Harmika with the eyes | 11,000 / 1,800 / 100 | 1 |
+| Harmika with the eyes | 6,600 / 1,900 / 100 | 1 |
 | Spire | 5,900 / 1,500 / 200 | 1 |
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
-| **The monument** | **83,100 / 19,100 / 3,000** | |
+| **The monument** | **79,200 / 19,200 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
-| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 3 |
+| Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
+| Kneeling elephant | 45,713 / 2,148 | 2 |
+| Sword and shield bearer | 20,174 / 1,924 | 1 |
+| Woman with the offering vessel | 21,348 / 1,607 | 1 |
+| Dharma wheel with two deer | 35,590 / 5,190 / 756 | 3 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
-| Butter lamp; seated figure | 336 / 60; 2,600 / 170 | instanced |
+| Butter lamp | 336 / 60 | instanced |
+| Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |
+| Tables under a cloth, of three kinds | 1,040 to 1,100 near | 13 |
+| The great wheel and its bell | 3,900 / 1,500 / 460 | 1 |
+| Garland, plate, water bowls, incense, strewn petals | 180 to 1,060 / 50 to 230 | by the shrines |
+| A figure of the Buddha | 38,000 / 9,000 / 2,200 / 420 | six models, 168 in all |
 
-`BoudhaPlan.cs` holds the plan, `Shrine/Precinct.cs` puts the parts in their places, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
+`BoudhaPlan.cs` holds the plan and `BoudhaSquare.cs` the places where people stop: shrines, lamps, benches, tables. `BoudhaHouses.cs` holds the houses. `Shrine/Precinct.cs` and its parts `Wheels`, `Lamps` and `Square` put things there, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
+
+**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m.
+
+```sh
+python cast.py ../../boudha/figures shakya    # minutes a figure: it sculpts, cuts and bakes
+python build.py ../../boudha/Court.glb        # niches, shrines, bells, tables, the lamp hut
+```
+
+**The houses.** 34 houses close the ring, each after a real one in the photographs: its width, its colours, its windows and roof line, what is sold below. `BoudhaHouses.All` lists them from the south towards the east, and `HouseKit.Square.cs` builds them from ten kinds of windows, five kinds of lines between the floors and five kinds of roof edge. Some stand back a little, some keep a garden, umbrellas or washing on the roof. Eight more with shops stand along the lanes in place of blank side walls (`Waysides`): on the main one they sell to visitors, on the others vegetables, medicine and momo to those who live there, and the western one is quiet.
+
+**The ways out.** Besides the four lanes there are four narrow alleys between the houses (`Alleyway.cs`): one is hung with cables and a hotel's sign, one goes under a room built across it, one through a brick gateway, one under bougainvillea.
+
+**The house of the great wheel** belongs to the northern monastery. Its ground floor is one painted room, open to the square: walk in and round the wheel, which is taller than a man, turns by itself and rings a bell once a turn. Three figures with lamps before them sit on a shelf behind it.
+
+**The shops** are the city's own ([what they sell](kathmandu-goods.md)). Round the stupa they also spread outside: thangkas, shawls, masks, beads, paper lamps and menus by the doors, and thirteen tables in the square with what the shop behind them sells, statues, singing bowls, beads or masks. They keep to the busy stretches; between them are benches, or nothing. [The boards](kathmandu-boudha-boards.md) carry invented names, in words looked up one by one.
+
+**The paving** is a branch of its own in `street_ground.gdshader`. Grey flags, 4.4 m of them, follow each of the wall's sixteen sides. Beyond them narrow bricks lie on edge in a herringbone between straight rows. Where people walk it is dark and smooth, elsewhere dusty, with moss in the joints, pieces laid again and patches of cement. Petals lie before the figures on the wall's corners and by the lamps, grain where the pigeons are fed.
+
+**Light.** The city's ambient light is one flat blue. In the square, sunlit paving and white walls throw warm light back into each other's shade: `ValleySky` works it out from the sun as `square_light`, and the stupa's materials add it, most of all to what looks down or sideways. The eyes' own material doesn't take it.
+
+The two kneeling elephants beside the north stairs share one painted mesh per distance. [Bernard Gagnon's photograph of a Boudhanath elephant](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_01.jpg) guided the folded ears, outlined eyes, tusk cuffs and painted nails. The low pose, curled trunk and floral saddlecloth are interpretations. [elephant.py](../godot/tools/boudha/elephant.py) fits the decoration to the plaster before export. Beyond 34 m the simpler shape keeps the trunk, ears, tusks and red cloth but drops the small relief.
+
+Looking up the [north stairs](https://www.mountainsoftravelphotos.com/Nepal%20-%20Kathmandu/Boudhanath/slides/Kathmandu%20Boudhanath%2013%20Boudhanath%20Stupa%20Entrance%20Steps,%20Elephants,%20Kiln.html), the [warrior](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_02.jpg) rides the elephant on the left. The [woman on the right](https://raingod.com/photos/asia/nepal/bodhnath/photos/bodhnath-006-1920.jpg) cradles a golden vessel. [Their seats](../godot/tools/boudha/riders.py) fit over the raised ornaments on the cloth. Riders and elephants share an origin and face the gate. The upper collision boxes stay within the original footprints.
+
+The [gilded wheel and deer](../godot/tools/boudha/dharma.py) have relief on both faces. The monastery parapets follow the [view at Guru Lhakhang](https://ozoutback.com.au/Nepal/boudhanath/slides/20-20230916016.html). The group on the stupa itself, above the north niches, is an adaptation for the game. All three groups share the same meshes. These cast wheels stay still, separate from the rows of prayer wheels. All the new geometry is original. Photographs served as references only.
 
 **The surfaces** are painted by `paint.py` and `eyes.py`, all as PBR materials:
 
@@ -98,7 +150,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུྃ, Om Mani Padme Hum, in Ranjana and in Tibetan letters. Its letters come from typefaces made for these scripts and are only ever scaled as a whole. The flags keep their order: blue, white, red, green, yellow.
 
-**What moves.** Each wheel has a speed of its own, sent to the graphics card only when it changes, and turns clockwise seen from above. The hand gives it its own speed, and friction uses most of it up in ten seconds. About 3,600 flags on 28 lines move in one shader: the line sways, and each cloth flaps from the edge it is sewn by. Flames flicker in a shader, and four of them throw light at night. Pigeons, people and their hands are the city's own systems.
+**What moves.** Each wheel has a speed of its own, sent to the graphics card only when it changes, and turns clockwise seen from above. The hand gives it its own speed, and friction uses most of it up in ten seconds. Some 6,700 flags on 28 lines of one to three strings move in one shader: the line sways, gusts run across the square, and each cloth is thinner or heavier than the next and answers in its own time. Here and there one is wound round its line. Past the tower only the first string of a line casts a shade, so the eyes stay clear. Flames flicker in a shader, and four of them throw light at night. Pigeons, people and their hands are the city's own systems.
 
 **What one can walk into** is boxes and cylinders, not the meshes: the wall's sixteen sides, three plinths with ramps for the stairs, the dome, and the things in the square.
 
@@ -140,13 +192,13 @@ The numbers in brackets are the pictures above.
 | Dome (5, 11, 15) | Lime white, uneven, grey runs from the top, saffron arcs in the shape of petals | The same; the arcs are old and faded, as they are for most of the year |
 | Spire (12, 1) | Thirteen square steps of gilt copper | Thirteen, with the lattice pressed into their faces |
 | Parasol (8) | Gilt, a deep fringe, struts, a lotus bud above | The same |
-| Cloth of the harmika (12) | Bands of yellow, blue, green and red under the cornice | The same, moving a little in the wind |
-| Ring at the dome's foot (5) | 108 niches with stone figures | 108, all with the same plain seated figure |
+| Cloth of the harmika (12) | A pleated crimson cloth under the cornice, narrow bands along its top | The same, moving a little in the wind |
+| Ring at the dome's foot (5) | 108 niches with stone figures of Amitabha | 108 of him, painted over many times or bare clay, each worn differently |
 | Wheel wall (4, 7, 9, 16) | Red wooden frames, yellow curtain with a red hem, four or five brass wheels, a small arched hole for a lamp between niches | The same |
 | Mantra (9, 14) | In relief, Ranjana on some wheels and Tibetan on others | The same two scripts |
 | Flags (6, 11, 20) | Lines from the spire to the wall in blue, white, red, green, yellow | 28 lines, that order throughout |
 | Evening (13, 22) | Gilt lit from below, lamps in the wall's holes and on racks | The same |
-| Square (17, 21) | Grey slabs by the wall, brick beyond, houses of three to five floors, monasteries, pigeons | The same; the two monasteries are typical ones, not portraits of Tamang Gompa and its neighbours |
+| Square (17, 21) | Grey slabs by the wall, narrow brick beyond, houses of two to four floors with shops and roof cafés, monasteries, pigeons | The same: 34 houses in the order of the real ones, each with its own colours, windows and roof. The two monasteries are typical ones, not portraits of Tamang Gompa and its neighbours |
 
 ## What is simplified
 
@@ -164,8 +216,10 @@ For speed:
 For the time it would take, or for respect:
 
 - The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
-- The elephants on the terrace carry no riders, and the figures in the dome's niches are all alike: the real 108 differ, and guessing at them would be wrong.
-- The Ajima shrine by the way in, the hall with the great prayer wheel and the monasteries' insides are not modelled; one hears that wheel's bell.
+- The elephants on the terrace carry no riders, and one figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
+- The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
+- The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
+- The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.
 - The pilgrims come from the city's existing cast, mostly in everyday clothes: no monks' robes and no Tibetan aprons yet.
 - No ceremony is staged.
 

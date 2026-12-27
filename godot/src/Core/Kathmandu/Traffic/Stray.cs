@@ -9,11 +9,15 @@ internal enum Gait { Lie, Stand, Walk }
 
 /// <summary>A dog or a cow that lives in the street. Cows stand or lie where they please and everybody drives round
 /// them. Dogs sleep by the kerb, trot along it, and cross when nothing is coming.</summary>
-internal sealed class Stray
+internal sealed partial class Stray
 {
     internal readonly bool Cow;
     /// <summary>The piece of street it keeps to, by one of its ways.</summary>
     internal readonly Way Home;
+    /// <summary>Whom it keeps to: a calf to its mother, a dog to the one it runs with.</summary>
+    internal readonly Stray? Kin;
+    /// <summary>How big it is, a grown one being 1.</summary>
+    internal readonly float Size;
     private readonly Random _chance;
     private float _s, _left, _toS, _toLeft, _yaw, _rest, _rise, _held;
     private int _tries;
@@ -24,7 +28,7 @@ internal sealed class Stray
     internal Vector2 At => Home.At(_s, _left);
     /// <summary>The way its head points.</summary>
     internal Vector2 Heading { get; private set; }
-    internal Footprint Box => new(At, Heading, Cow ? 1.12f : .46f, Cow ? .36f : .14f);
+    internal Footprint Box => new(At, Heading, (Cow ? 1.12f : .46f) * Size, (Cow ? .36f : .14f) * Size);
     private float Pace => Cow ? .62f : 1.75f;
 
     internal Stray(bool cow, Way home, float s, Random chance)
@@ -36,7 +40,18 @@ internal sealed class Stray
         Turn();
         Settle();
         _rest *= chance.NextSingle();
+        Size = 1;
     }
+
+    /// <summary>One that belongs to another and lives beside it.</summary>
+    internal Stray(Stray kin, float size, Random chance) : this(kin.Cow, kin.Home, kin._s + Aside(kin, chance), chance)
+    {
+        (Kin, Size) = (kin, size);
+        _left = _toLeft = MathF.CopySign(Kerb, kin._left);
+    }
+
+    // Beside the other, not in it.
+    private static float Aside(Stray kin, Random chance) => (chance.NextSingle() < .5f ? -1 : 1) * ((kin.Cow ? 2.6f : 1.3f) + 1.2f * chance.NextSingle());
 
     // By the kerb, or on the middle line, where the wheels go past on both sides.
     private static float Spot(Way home, Random chance) => chance.NextSingle() < .35f ? .6f * chance.NextSingle() : home.Half * (.74f + .16f * chance.NextSingle());
@@ -64,11 +79,17 @@ internal sealed class Stray
         _toS = Math.Clamp(_s + way * far, low, high);
         _toLeft = Cow ? (_left > 0 ? 1 : -1) * Spot(Home, _chance)
             : (_chance.NextSingle() < .3f ? -MathF.Sign(_left) : MathF.Sign(_left)) * Kerb;
+        // To where the other is, or is on its way to.
+        if (Kin == null) return;
+        _toS = Math.Clamp((Kin.Gait == Gait.Walk ? Kin._toS : Kin._s) + Aside(Kin, _chance), low, high);
+        _toLeft = MathF.CopySign(Kerb, Kin._toLeft);
     }
 
     /// <summary>Somebody has been leaning on the horn at it. Off to the kerb.</summary>
     internal void Shoo()
     {
+        Hooted++;
+        if (Led) Release();
         if (Gait == Gait.Walk && MathF.Abs(_toLeft) >= Kerb - .1f) return;
         Wander();
         _toLeft = (_left >= 0 ? 1 : -1) * Kerb;
@@ -76,12 +97,18 @@ internal sealed class Stray
 
     internal void Step(CityTraffic city, float dt)
     {
-        if (Gait != Gait.Walk)
+        if (Led)
         {
-            if ((_rest -= dt) <= 0) Wander();
+            Follow(city, dt);
             return;
         }
-        if ((_rise -= dt) > 0) return;
+        if (Gait != Gait.Walk)
+        {
+            if ((_rest -= dt) <= 0 || Kin != null && Vector2.DistanceSquared(Kin.At, At) > (Cow ? 49 : 144)) Wander();
+            return;
+        }
+        // On its feet first: how long that takes is up to its body, if anyone sees it.
+        if (Rooted ?? (_rise -= dt) > 0) return;
         // They wait for it to go and it waits for them: along the street first one way, then the other, then for a kerb.
         // Half a step and back again is no way out either.
         if (Vector2.DistanceSquared(At, _was) > .36f) (_was, _held) = (At, 0);
@@ -102,9 +129,14 @@ internal sealed class Stray
             else Settle();
             return;
         }
-        // Straight across once it dares, along the kerb otherwise.
-        float want = MathF.Atan2(Math.Clamp(dl, -1.6f, 1.6f), MathF.Abs(ds) < 1.6f ? ds : MathF.Sign(ds) * (MathF.Abs(dl) > 1 ? 1.1f : 2.5f));
+        // Straight across once it dares, along the kerb otherwise. Round whoever is in the way.
+        bool round = Round(city, ds, ref dl);
+        float want = MathF.Atan2(Math.Clamp(dl, -1.6f, 1.6f), MathF.Abs(ds) < 1.6f && !round ? ds : MathF.Sign(ds) * (MathF.Abs(dl) > 1 ? 1.1f : round ? .7f : 2.5f));
         float off = MathF.IEEERemainder(want - _yaw, MathF.Tau), most = (Cow ? .5f : 2.2f) * dt;
+        // By the kerb it turns about by way of the road, not of the houses, and makes up its mind only once.
+        if (MathF.Abs(off) < 2 || city.Near(At, 4).Any()) _about = 0;
+        else if (_about == 0) _about = MathF.Abs(_left) > Kerb - 1 && MathF.Sin(_yaw + off / 2) * _left > 0 ? -MathF.Sign(off) : MathF.Sign(off);
+        if (_about * off < 0) off += _about * MathF.Tau;
         float yaw = _yaw + Math.Clamp(off, -most, most);
         _turns = MathF.Abs(off) > .2f;
         float goal = MathF.Abs(off) > 1.2f ? Pace * .2f : Pace;
@@ -125,8 +157,8 @@ internal sealed class Stray
                 Turn();
                 return;
             }
-        // Nor into what is parked or piled up there: it turns round, or goes past further out.
-        if (Into(Box) is var deep && deep > -.08f && deep > Into(box) + 1e-5f)
+        // Nor into what is parked or piled up there, or another animal: it turns round, or goes past further out.
+        if (Into(Box) is var deep && deep > -.08f && deep > Into(box) + 1e-5f || Among(city, box))
         {
             (_yaw, _s, _left, Speed, _turns) = (was, s, left, 0, false);
             Turn();
@@ -140,6 +172,34 @@ internal sealed class Stray
     // For how long something has been in its way that will not go.
     private int _shut;
 
+    // Whether it is further in another animal than it was.
+    private bool Among(CityTraffic city, Footprint was)
+    {
+        var box = Box;
+        foreach (var a in city.Strays)
+            if (a != this && Vector2.DistanceSquared(a.At, At) < 9 && box.Into(a.Box) - (a.Close == this ? .3f : 0) is > -.02f and var deep && deep > was.Into(a.Box) - (a.Close == this ? .3f : 0) + 1e-5f) return true;
+        return false;
+    }
+
+    // Past the nearest of the others on the side it is on already, or on the road's when there is no room by the kerb.
+    private bool Round(CityTraffic city, float ds, ref float dl)
+    {
+        float nearest = Cow ? 4.5f : 2.6f, way = MathF.Abs(ds) < .3f ? Vector2.Dot(Heading, Home.Along) : ds;
+        bool found = false;
+        foreach (var a in city.Strays)
+        {
+            if (a == this || a.Home != Home) continue;
+            float on = (a._s - _s) * MathF.Sign(way), by = a._left - _left, c = MathF.Abs(MathF.Cos(a._yaw)), across = MathF.Abs(MathF.Sin(a._yaw));
+            var box = a.Box;
+            float room = across * box.Long + c * box.Wide + Box.Wide + .12f;
+            if (on < -.2f || on - (c * box.Long + across * box.Wide) > nearest || MathF.Abs(by) > room || on > MathF.Abs(ds) + .6f) continue;
+            float side = by > .01f ? -1 : by < -.01f ? 1 : MathF.Sign(way);
+            if (MathF.Abs(a._left + side * room) > Kerb + .1f) side = -MathF.Sign(a._left);
+            (nearest, dl, found) = (on, a._left + side * (room + .1f) - _left, true);
+        }
+        return found;
+    }
+
     // How deep it would be in what stands there.
     private float Into(Footprint box)
     {
@@ -151,6 +211,8 @@ internal sealed class Stray
 
     private Vector2 _was;
     private bool _turns;
+    // Which way round it is turning about.
+    private int _about;
 
     // Wedged between them, it edges out sideways or backwards to where there is more room.
     private void Edge(CityTraffic city, float dt)
