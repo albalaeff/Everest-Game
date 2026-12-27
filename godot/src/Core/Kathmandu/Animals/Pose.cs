@@ -32,8 +32,8 @@ internal struct Pose
     /// <summary>The neck's lower and upper half and the head against the horizon, as far as they are from standing at ease.</summary>
     internal float Neck, Crest, Head;
     internal float NeckTurn, HeadTurn, NeckRoll, HeadRoll;
-    /// <summary>Jaw in radians; the tongue out, and up to the nose; the lips drawn up; eyes shut (1) or wide (-.3).</summary>
-    internal float Jaw, Tongue, Lick, Lips, Lids;
+    /// <summary>The jaw down, in radians, and to the right, as it grinds; the tongue out, and up to the nose; the lips drawn up; eyes shut (1) or wide (-.3).</summary>
+    internal float Jaw, Grind, Tongue, Lick, Lips, Lids;
     /// <summary>Ears laid back (1), pricked (-.3), turned out sideways.</summary>
     internal float EarsBack, EarsOut;
     /// <summary>The tail raised, rolled in, to the right, and how wide it wags.</summary>
@@ -44,7 +44,7 @@ internal struct Pose
     internal float Sag;
     internal Paw ForeR, ForeL, HindR, HindL;
 
-    internal const int Width = 30 + 4 * 11;
+    internal const int Width = 31 + 4 * 11;
 
     [System.Diagnostics.CodeAnalysis.UnscopedRef]
     internal Span<float> All => MemoryMarshal.CreateSpan(ref Rump, Width);

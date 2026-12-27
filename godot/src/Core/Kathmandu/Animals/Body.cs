@@ -60,7 +60,7 @@ internal sealed partial class Body
         Time = 50 * _chance.NextSingle();
         _blink = 2 * _chance.NextSingle();
         _poses = breed.Cow ? Stances.Cow : Stances.Dog;
-        for (int i = 0; i < 3; i++) _dice[i] = _chance.NextSingle();
+        for (int i = 0; i < 3; i++) (_dice[i], _down[i]) = (_chance.NextSingle(), _chance.NextSingle());
     }
 
     // The plan of the city in the model's metres, from the point on the ground below it: x to its right, nose to -z.
@@ -98,7 +98,7 @@ internal sealed partial class Body
         (Spot, Heading) = (at / Looks.Size, heading);
         Up = ground(at) / Looks.Size;
         (Stance, _way, _act, _set, _hipsUp, _chestUp) = (stance, null, null, true, 0, 0);
-        _shown = _poses.Rest(stance, _dice);
+        _shown = _poses.Rest(stance, _down);
         (_off, _pace) = (default, default);
         for (int i = 0; i < 4; i++)
         {

@@ -48,11 +48,12 @@ internal sealed class Rig
         {
             string name = ((Joint)i).ToString().TrimEnd('R', 'L');
             bool leg = name is "UpperArm" or "LowerArm" or "Hand" or "Finger" or "Thigh" or "Shin" or "Foot" or "Toe", trunk = i <= (int)Joint.Throat || name == "Scapula";
-            bool head = name is "Head" or "Jaw" or "Tongue1" or "Tongue2" or "Eye" or "LidUp" or "LidLow" or "Lip" or "Ear1" or "Ear2" or "Ear3";
+            bool head = name is "Head" or "Jaw" or "Tongue1" or "Tongue2" or "Eye" or "LidUp" or "LidLow" or "Lip" or "Ear1" or "Ear2" or "Ear3" or "Horn";
             float by = leg ? looks.Legs : head ? looks.Skull : 1, stout = trunk ? looks.Girth : leg ? .5f + .5f * looks.Girth : 1;
             _long[i] = by;
             _thick[i] = new(by * stout, by * (trunk ? .7f + .3f * stout : 1), by * (leg ? stout : 1));
         }
+        _thick[(int)Joint.HornR] = _thick[(int)Joint.HornL] = new Vector3(.45f + .55f * looks.Horns, looks.Horns, .45f + .55f * looks.Horns) * (looks.Horns > 0 ? looks.Skull : 0);
         Low = (1 - looks.Legs) * (_shape[Joint.ThighR].Y + _shape[Joint.UpperArmR].Y) / 2;
     }
 
@@ -149,7 +150,7 @@ internal sealed class Rig
         _thick[(int)Joint.Chest] = new Vector3(1 + full * .9f, 1 + full * .5f, 1) * new Vector3(_looks.Girth, .7f + .3f * _looks.Girth, 1);
         _thick[(int)Joint.Back] = _thick[(int)Joint.Chest];
 
-        Hang(Joint.Jaw, Joint.Head, Pitch(-p.Jaw));
+        Hang(Joint.Jaw, Joint.Head, Yaw(p.Grind) * Pitch(-p.Jaw));
         // Out over the teeth and down, or up to the nose.
         float t = p.Tongue, k = _looks.Skull * (_breed.Cow ? 2.6f : 1);
         Hang(Joint.Tongue1, Joint.Jaw, Pitch(.10f * t + .55f * p.Lick));
@@ -158,15 +159,16 @@ internal sealed class Rig
         _thick[(int)Joint.Tongue2] = new Vector3(1 + .15f * t, 1, 1 + .9f * t) * _looks.Skull;
         for (int side = 0; side < 2; side++)
         {
-            float s = side == 0 ? 1 : -1, e = _breed.EyesOut;
+            float s = side == 0 ? 1 : -1;
             Joint On(Joint right) => Anatomy.On(right, side);
-            var hinge = new Vector3(MathF.Cos(e), 0, s * MathF.Sin(e));
+            var hinge = _breed.Hinge * new Vector3(1, s, s);
             Hang(On(Joint.EyeR), Joint.Head, Of(loose.GazeUp, loose.GazeSide, 0));
             float shut = p.Lids + (1 - Math.Clamp(p.Lids, 0, 1)) * Math.Clamp(-loose.GazeUp * .6f, -.12f, .3f);
             Hang(On(Joint.LidUpR), Joint.Head, Quaternion.CreateFromAxisAngle(hinge, -_breed.LidUp * shut));
             Hang(On(Joint.LidLowR), Joint.Head, Quaternion.CreateFromAxisAngle(hinge, _breed.LidLow * Math.Max(0, p.Lids)));
             Hang(On(Joint.LipR), Joint.Head, Quaternion.Identity);
             this[On(Joint.LipR)] = this[On(Joint.LipR)] with { At = this[On(Joint.LipR)].Point(new Vector3(s * .002f, .009f, .004f) * p.Lips) };
+            Hang(On(Joint.HornR), Joint.Head, Of(0, s * _looks.Spread * -.3f, -s * _looks.Spread));
             if (_breed.Cow)
             {
                 // It stands out sideways and swings about its root: back is about the upright, down is a roll.

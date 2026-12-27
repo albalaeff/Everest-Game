@@ -23,8 +23,9 @@ internal sealed class Breed
     internal readonly Vector3 ForePad, HindPad, ForeHome, HindHome;
     /// <summary>The tip of the nose, and of the lower lip.</summary>
     internal readonly Vector3 Nose, Chin;
-    /// <summary>How far from straight ahead its eyes look, and how far a lid turns to shut them.</summary>
-    internal readonly float EyesOut, LidUp, LidLow;
+    /// <summary>What the lids of the right eye turn about, and how far each turns to shut it.</summary>
+    internal readonly Vector3 Hinge;
+    internal readonly float LidUp, LidLow;
     /// <summary>How quick its head is, in radians a second of its own swing, and how far it turns.</summary>
     internal readonly float Quick, Turns;
     /// <summary>How long a foot takes to be moved while it stands, and how far out of place it may be left.</summary>
@@ -38,8 +39,8 @@ internal sealed class Breed
             var (f, h, n) = (shape[Joint.FingerR], shape[Joint.ToeR], shape[Joint.Head]);
             (ForePad, HindPad) = (new(f.X, 0, f.Z - .035f), new(h.X, 0, h.Z - .035f));
             (ForeHome, HindHome) = (ForePad, HindPad + new Vector3(0, 0, -.02f));
-            (Nose, Chin) = (n + new Vector3(0, -.36f, -.22f), n + new Vector3(0, -.40f, -.16f));
-            (EyesOut, LidUp, LidLow, Quick, Turns, Shift, Careless) = (1.05f, .8f, .4f, 4.2f, 1.7f, .62f, .10f);
+            (Nose, Chin) = (n + new Vector3(0, -.335f, -.325f), n + new Vector3(0, -.368f, -.250f));
+            (Hinge, LidUp, LidLow, Quick, Turns, Shift, Careless) = (new(.252f, .643f, .724f), .86f, .38f, 4.2f, 1.7f, .62f, .10f);
             // One foot after another, and an unhurried trot when it must.
             Goings =
             [
@@ -55,7 +56,7 @@ internal sealed class Breed
             (ForePad, HindPad) = (new(f.X, 0, f.Z - .024f), new(h.X, 0, h.Z - .024f));
             (ForeHome, HindHome) = (ForePad + new Vector3(-.006f, 0, .012f), HindPad + new Vector3(-.014f, 0, -.105f));
             (Nose, Chin) = (new(0, .666f, -.468f), new(0, .625f, -.438f));
-            (EyesOut, LidUp, LidLow, Quick, Turns, Shift, Careless) = (.40f, .92f, .36f, 9, 2.2f, .20f, .035f);
+            (Hinge, LidUp, LidLow, Quick, Turns, Shift, Careless) = (new(.921f, 0, .389f), .92f, .36f, 9, 2.2f, .20f, .035f);
             Goings =
             [
                 new(.45f, .52f, .68f, .66f, [.75f, .25f, .5f, 0], .038f, .030f, .005f, 0, 0, .05f, .02f),
@@ -87,4 +88,5 @@ internal sealed class Breed
 /// <summary>What sets one animal apart from the next: its size, build, ears and tail.</summary>
 /// <param name="Size">Against the model. Legs, Girth, Skull: the length of its legs, how stout it is, its head, for its size.</param>
 /// <param name="Flop">How far the tips of its ears hang over. Sickle: how far its tail is carried curled over its back.</param>
-internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0);
+/// <param name="Horns">How long a cow's horns are; a calf has none. Spread: how far they are turned out and down.</param>
+internal sealed record Looks(float Size = 1, float Legs = 1, float Girth = 1, float Skull = 1, float Flop = 0, float Sickle = 0, float Horns = 1, float Spread = 0);

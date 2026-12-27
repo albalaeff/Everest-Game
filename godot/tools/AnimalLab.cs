@@ -146,11 +146,11 @@ public partial class AnimalLab : Node3D
                     _coats = new Coats(this, a[1], kind, _all, 16);
                     return;
                 }
-            case "dog" or "cow": // dog:coat[:x[:size,legs,girth,skull,flop,sickle]]  one more, at so many metres to the side
+            case "dog" or "cow": // dog:coat[:x[:size,legs,girth,skull,flop,sickle,horns,spread]]  one more, at so many metres to the side
                 {
                     if (!Breeds.TryGetValue(a[0], out var breed)) Breeds[a[0]] = breed = new Breed(Kind(a[0]), a[0] == "cow");
-                    var k = a.Length > 3 ? a[3].Split(',').Select(N).ToArray() : [1, 1, 1, 1, 0, 0];
-                    _one = new Living(new Body(breed, new Looks(k[0], k[1], k[2], k[3], k[4], k[5]), _all.Count + 3), new(N(a[1]), .37f + .21f * _all.Count, 0, .3f)) { At = new(a.Length > 2 ? N(a[2]) : 0, 0) };
+                    var k = a.Length > 3 ? a[3].Split(',').Select(N).ToArray() : [1, 1, 1, 1, 0, 0, 1, 0];
+                    _one = new Living(new Body(breed, new Looks(k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]), _all.Count + 3), new(N(a[1]), .37f + .21f * _all.Count, 0, .3f)) { At = new(a.Length > 2 ? N(a[2]) : 0, 0) };
                     _all.Add(_one);
                     _coats = new Coats(this, a[0], breed.Shape, _all, 16);
                     Play(1 / 60f);
@@ -164,7 +164,7 @@ public partial class AnimalLab : Node3D
                     else while (!_one.Body.Settle(to)) Play(1 / 60f);
                     return;
                 }
-            case "act": if (a[1] == "none") _one.Body.Stop(); else _one.Body.Begin(DogActs.All[a[1]]); return;
+            case "act": if (a[1] == "none") _one.Body.Stop(); else _one.Body.Begin((_one.Body.Breed.Cow ? CowActs.All : DogActs.All)[a[1]]); return;
             case "go": (_one.Speed, _one.Turn) = (N(a[1]), a.Length > 2 ? N(a[2]) : 0); return;
             case "look": _one.Body.LookAt = a[1] == "none" ? null : V(a[1]) is var v ? new(v.X, v.Y, v.Z) : null; return;
             case "mood": (_one.Body.Lively, _one.Body.Glad, _one.Body.Fear) = (N(a[1]), N(a[2]), N(a[3])); return;

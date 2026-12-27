@@ -41,7 +41,7 @@ internal abstract partial class Stances
     /// <summary>The same thing done to the other side.</summary>
     protected static Pose Mirror(Pose p)
     {
-        (p.Aside, p.Roll, p.Twist, p.Bend, p.Turn) = (-p.Aside, -p.Roll, -p.Twist, -p.Bend, -p.Turn);
+        (p.Aside, p.Roll, p.Twist, p.Bend, p.Turn, p.Grind) = (-p.Aside, -p.Roll, -p.Twist, -p.Bend, -p.Turn, -p.Grind);
         (p.NeckTurn, p.HeadTurn, p.NeckRoll, p.HeadRoll, p.TailSide) = (-p.NeckTurn, -p.HeadTurn, -p.NeckRoll, -p.HeadRoll, -p.TailSide);
         (p.ForeR, p.ForeL, p.HindR, p.HindL) = (p.ForeL, p.ForeR, p.HindL, p.HindR);
         foreach (ref var paw in p.Paws) paw.At.X = -paw.At.X;
@@ -169,13 +169,4 @@ internal sealed class DogStances : Stances
             }
         }
     }
-}
-
-internal sealed class CowStances : Stances
-{
-    protected override IReadOnlyDictionary<Stance, Stance[]> Steps { get; } = new Dictionary<Stance, Stance[]> { [Stance.Stand] = [Stance.Lie], [Stance.Lie] = [Stance.Stand] };
-
-    internal override Pose Rest(Stance stance, ReadOnlySpan<float> dice) => default;
-
-    protected override Motion Between(Stance from, Stance to, ReadOnlySpan<float> dice) => new((0, Rest(from, dice)), (1, Rest(to, dice)));
 }

@@ -73,7 +73,7 @@ void fragment() {
 		c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 		float cell = pebbles(v_bind * (cow ? 210. : 640.)), far = smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
 		c *= mix(.72 + .42 * cell, 1., far);
-		NORMAL = raised(NORMAL, VERTEX, cell * (cow ? .00055 : .00016) * (1. - far));
+		NORMAL = raised(NORMAL, VERTEX, cell * (cow ? .00028 : .00016) * (1. - far));
 		rough = mix(.30, .42, far);
 		shine = .55;
 	} else if (kind == 3) {

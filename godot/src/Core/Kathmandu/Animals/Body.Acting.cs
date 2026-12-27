@@ -33,7 +33,9 @@ internal sealed partial class Body
         if (to == Stance) return true;
         if (_way is not null) return false;
         Stop();
-        var way = _poses.Way(Stance, to, _dice, out var through);
+        if (Stance == Stance.Stand)
+            for (int i = 0; i < 3; i++) _down[i] = _chance.NextSingle();
+        var way = _poses.Way(Stance, to, _down, out var through);
         (_way, _wayFor, Stance, _changed) = (way, 0, through, true);
         return through == to;
     }
@@ -63,10 +65,10 @@ internal sealed partial class Body
         _beat = dt;
         if (_way is not null && (_wayFor += dt) >= _way.Length) (_way, _changed) = (null, true);
         if (_act is { Length: > 0 } a && _actFor + dt >= a.Length) Stop();
-        var p = _way is null ? _poses.Rest(Stance, _still) : _way[_wayFor];
+        var p = _way is null ? _poses.Rest(Stance, _down) : _way[_wayFor];
         _made.P = p;
-        // Rolled up, its nose lies on its hind paws.
-        if (Stance == Stance.Curl) NoseAt = World(new(-.200f, .055f, .150f));
+        // Rolled up, its nose lies on its hind paws; a cow's lies against its flank.
+        if (Stance == Stance.Curl) NoseAt = World(Breed.Cow ? new((_down[0] < .5f ? -1 : 1) * .420f, .175f, -.110f) : new(-.200f, .055f, .150f));
         else if (_act is null) NoseAt = null;
         Idle(_made);
         if (_act is not null)
@@ -104,8 +106,9 @@ internal sealed partial class Body
         return p;
     }
 
-    private readonly float[] _still = [.5f, .5f, .5f];
-    private float _slow;
+    // How it lies this time; the way down was thrown with the same dice.
+    private readonly float[] _down = [.5f, .5f, .5f];
+    private float _slow, _swish, _swished = 1;
 
     // Nobody stands like a statue: the weight goes from foot to foot, the head is never quite still.
     private void Idle(PoseHolder h)
@@ -121,5 +124,10 @@ internal sealed partial class Body
         p.Head += .030f * N(.53f, 5) * still;
         p.HeadRoll += .025f * N(.29f, 7) * still;
         p.TailSide += .05f * N(.41f, 3);
+        if (!Breed.Cow || Stance == Stance.Curl) return;
+        // The tail is hardly ever quiet: there are always flies.
+        if ((_swish -= _beat) < 0) (_swish, _swished) = (1.2f + 6 * _chance.NextSingle(), _chance.NextSingle() < .5f ? -1 : 1);
+        float since = 1.2f - _swish;
+        if (since > 0) CowActs.Swish(ref p, since, _swished, Stance == Stance.Lie ? .35f : .65f);
     }
 }
