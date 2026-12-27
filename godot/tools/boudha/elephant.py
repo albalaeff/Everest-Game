@@ -38,6 +38,7 @@ class Elephant:
             if self.close:
                 self._eye(side)
                 self._toes(side)
+                self._anklet(side)
         if self.close:
             self._tail()
         return self.m
@@ -59,15 +60,12 @@ class Elephant:
         x -= 0.012
         back += 0.012
         front -= 0.012
-        self.m.quad(
-            "lime",
-            (-x, 0.094, front),
-            (x, 0.094, front),
-            (x, 0.094, back),
-            (-x, 0.094, back),
-            "e0c9b0",
-            (STONE, 0.3),
-        )
+        # Sample the cap under the knees and trunk as well as at the four corners so
+        # the shared occlusion bake picks up contact shadows in diffuse light.
+        n = 24 if self.close else 2
+        u, v = np.meshgrid(np.linspace(-x, x, n + 1), np.linspace(front, back, 2 * n + 1))
+        top = np.stack([u, 0.094 + 0 * u, v], -1)
+        self.m.grid("lime", top, np.stack([u, v], -1), "e0c9b0", (STONE, 0.3))
 
     @staticmethod
     def _field(p):
@@ -107,8 +105,8 @@ class Elephant:
         # Low brow and a shallow recess for the painted lids, swept back towards the ears.
         brow = limb(s, (0.162, 1.059, 0.746), (0.24, 1.065, 0.667), 0.043, 0.04)
         face = near(head, brow, s=0.045)
-        socket = egg(s, (0.212, 0.994, 0.75), (0.068, 0.052, 0.048))
-        face = -near(-face, socket, s=0.023)
+        socket = egg(s, (0.212, 0.994, 0.763), (0.074, 0.054, 0.048))
+        face = -near(-face, socket, s=0.034)
         skin = near(near(flank, leg, hip, s=0.08), face, s=0.085)
         return np.maximum(skin, 0.088 - p[..., 1])
 
@@ -167,7 +165,7 @@ class Elephant:
             centre,
         )
 
-    def _rosette(self, centre, normal, r, petals=8):
+    def _rosette(self, centre, normal, r, petals=8, backing=None):
         """A gilt rim and pointed petals around a cabochon, laid in the local tangent plane."""
         along = np.cross((0, 1, 0), normal)
         along /= np.linalg.norm(along)
@@ -175,6 +173,8 @@ class Elephant:
         a = np.linspace(0, 2 * np.pi, petals * 6 + 1)[:, None]
         spoke = np.cos(a) * along + np.sin(a) * up
         ring = lambda size, depth: centre + r * (size * spoke + depth * normal)
+        if backing is not None:
+            self._sheet(np.array([ring(1, -0.42), ring(0.82, -backing)]), spoke[:-1], RUST)
         point = np.cos(a * petals)
         rim = ring(0.965, 0.075)
         petal = ring(0.65 + 0.175 * point, 0.14)
@@ -214,8 +214,8 @@ class Elephant:
             (-0.007, 0.534, 0.97, 0.086),
             (-0.021, 0.395, 0.987, 0.074),
             (-0.034, 0.258, 1.006, 0.067),
-            (-0.027, 0.175, 1.065, 0.059),
-            (0.056, 0.161, 1.106, 0.052),
+            (-0.027, 0.167, 1.065, 0.059),
+            (0.056, 0.151, 1.106, 0.052),
             (0.127, 0.208, 1.115, 0.048),
             (0.147, 0.288, 1.108, 0.051),
         ]
@@ -385,7 +385,7 @@ class Elephant:
             self._sheet(np.array(rim[i : i + 2]), normal, col)
 
         def iris(r, h):
-            return relief(-0.006 + r * np.cos(a), 0.001 + r * np.sin(a), h)
+            return relief(0.005 + r * np.cos(a), -0.001 + r * np.sin(a), h)
 
         for r, h, inner, colour in [
             (0.019, 0.017, 0.014, INK),
@@ -408,6 +408,31 @@ class Elephant:
                 "c2987c",
                 5,
             )
+
+    def _anklet(self, s):
+        # Wrap a painted cuff around the taper behind the forefoot, down to the plinth.
+        a = np.linspace(-2.55, 2.55, 33)
+        way = np.stack([np.sin(a), np.cos(a), 0 * a], -1)
+
+        def arc(z, h):
+            start = np.array([0.295 * s, 0.214, z])
+            return self._surface(start, way, 0.21) + h * way
+
+        rows = [
+            arc(z, h)
+            for z, h in [
+                (0.604, -0.005),
+                (0.608, 0.009),
+                (0.618, 0.012),
+                (0.653, 0.012),
+                (0.663, 0.009),
+                (0.667, -0.005),
+            ]
+        ]
+        for i, col in enumerate([RUST, GOLD, RED, GOLD, RUST]):
+            self._sheet(np.array(rows[i : i + 2]), way[:-1], col)
+        for p in arc(0.636, 0.015)[4:-3:3]:
+            self._bead(p, 0.009, LIGHT)
 
     def _toes(self, s):
         for front in (True, False):
@@ -470,10 +495,11 @@ class Elephant:
                 if j < b:
                     self._bead(strand[-1], 0.012, GOLD)
             self._line(strand, 0.005, RUST)
-        anchor = band(-0.032, 0.019)[len(theta) // 2]
-        self._rosette(anchor, np.array([0, 0.22, 0.976]), 0.081)
-        self._bead(anchor + (0, -0.09, 0.026), 0.013, GOLD)
-        self._bead(anchor + (0, -0.111, 0.03), 0.014, RED)
+        # Rake the crest over the bridge of the trunk. The tapered back meets the brow.
+        anchor = np.array([0, 1.119, 0.888])
+        self._rosette(anchor, np.array([0, 0.564, 0.826]), 0.079, backing=1.45)
+        self._bead(anchor + (0, -0.073, 0.050), 0.013, GOLD)
+        self._bead(anchor + (0, -0.093, 0.057), 0.014, RED)
 
     def _cloth(self):
         # A thick curved saddlecloth. Its hem dips in the middle on both flanks.
