@@ -41,9 +41,16 @@ internal static class BoudhaSquare
     /// <summary>The room with the great wheel, next to the monastery: the wheel's axle, and its radius.</summary>
     internal const float WheelRoom = 25.85f, WheelRoomOut = 59.3f, GreatWheel = .8f;
 
-    /// <summary>Tables of figures in front of the statue makers' shops, and of other goods along the busy stretches.</summary>
-    internal static readonly float[] Statues = [.95f, 26.75f, 42.55f], Goods = [1.95f, 2.6f, 8.9f, 11.9f, 23.2f, 27.15f, 30.8f, 39.7f, 40.55f, 41.1f];
-    internal const float TableOut = 56.95f;
+    /// <summary>Tables of figures in front of the statue makers' shops.</summary>
+    internal static readonly float[] Statues = [.95f, 26.75f, 42.55f];
+    /// <summary>Tables of other goods along the busy stretches, with what the shop behind sells (BoudhaHouses, SquareTable.gd).</summary>
+    internal static readonly (float At, string Sold)[] Goods =
+    [
+        (1.95f, "bowls"), (2.6f, "shawls"), (8.9f, "crafts"), (11.9f, "bowls"), (23.2f, "lamps"), (27.15f, "paper"), (30.8f, "masks"), (39.77f, "beads"),
+        (40.55f, "masks"), (41.1f, "beads")
+    ];
+    /// <summary>How far out the tables' middles stand, how long they are and how high.</summary>
+    internal const float TableOut = 56.95f, TableLong = 2, TableHigh = .84f;
 
     /// <summary>Benches stand where it is quiet, their backs to the houses.</summary>
     internal static readonly float[] Benches = [4, 15.95f, 16.32f, 28.15f, 28.5f, 35.3f, 35.75f];
@@ -74,7 +81,7 @@ internal static class BoudhaSquare
         yield return Facing(PlaceKind.Lamps, LampHut, LampHutOut - 1.85f, LampHutOut, .95f, 3);
         yield return Facing(PlaceKind.Wheels, WheelRoom, WheelRoomOut - GreatWheel - .5f, WheelRoomOut, 1.2f, 2);
         foreach (float at in Statues) yield return Facing(PlaceKind.Figurines, at, TableOut - 1.05f, TableOut, 1, 2);
-        foreach (float at in Goods) yield return Facing(PlaceKind.ShopFront, at, TableOut - 1.05f, TableOut, .9f, 2);
+        foreach (var (at, _) in Goods) yield return Facing(PlaceKind.ShopFront, at, TableOut - 1.05f, TableOut, .9f, 2);
         foreach (float at in Benches) yield return Facing(PlaceKind.Bench, at, BenchOut, 0, 20, 2);
         foreach (int corner in Corners) yield return Facing(PlaceKind.Figurines, (corner + .5f) * Houses / Sides, PierOut + .7f, PierOut - .1f, NicheSill + .25f, 1);
         float face = -Plinths[0].Out;

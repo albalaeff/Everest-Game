@@ -60,7 +60,7 @@ public class BoudhaSquareTests
     public void The_square_has_busy_stretches_and_quiet_ones()
     {
         // Where the tables and lamps are, by house of the ring. A quiet stretch is one of four houses or more without any.
-        var busy = Statues.Concat(Goods).Concat(Racks).Append(LampHut).Append(WheelRoom).Order().ToArray();
+        var busy = Statues.Concat(Goods.Select(g => g.At)).Concat(Racks).Append(LampHut).Append(WheelRoom).Order().ToArray();
         var gaps = busy.Select((at, i) => (i + 1 < busy.Length ? busy[i + 1] : busy[0] + Houses) - at).ToArray();
         Assert.InRange(gaps.Count(g => g > 4), 2, 5);
         Assert.InRange(gaps.Count(g => g < 1.5f), 6, busy.Length);

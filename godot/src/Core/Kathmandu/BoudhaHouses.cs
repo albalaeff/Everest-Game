@@ -105,7 +105,7 @@ internal static class BoudhaHouses
         new(.5f, 1.5f, "a8382b", "ece7da", Crest.Mansard, new(Light.Leaves, "1111", .95f, 1.75f, .5f), new(Light.Leaves, "1111", .95f, 1.7f, .5f))
         {
             Brick = true, Storey = 2.85f, Dress = Finery.Arches, Aloft = Aloft.Tank | Aloft.Flags, Tiles = "9a4a3c",
-            Shops = [new(3, 25, Canopy.Blue), new(139, 1), new(139, 3, Canopy.Grey)], Side = [new(25, 0), new(8, Storefront.Own, Canopy.Red)]
+            Shops = [new(3, Storefront.Own, Canopy.Blue), new(139, 1), new(139, 3, Canopy.Grey)], Side = [new(25, 0), new(8, Storefront.Own, Canopy.Red)]
         },
         new(1.5f, 3.1f, "ad4736", "5f3425", Crest.Mansard, new(Light.Framed, "1111111", .95f, 1.5f, .72f), new(Light.Framed, "1111111", .95f, 1.5f, .72f))
         {
@@ -173,12 +173,12 @@ internal static class BoudhaHouses
         // Stands back for the hut where lamps are lit.
         new(19.3f, 20.2f, "e2cf8c", "dedcd4", Crest.Parapet, new(Light.Slider, "12", 1.5f, 1.35f, .82f), new(Light.Slider, "12", 1.5f, 1.35f, .82f))
         {
-            Back = 1.7f, Trim = "cfc6b0", Dress = Finery.Balconies, Aloft = Aloft.Tank | Aloft.Washing, Shops = [new(133), Door, Shut]
+            Back = 1.7f, Trim = "cfc6b0", Dress = Finery.Balconies, Aloft = Aloft.Tank | Aloft.Washing, Shops = [new(133), Shut, Door]
         },
         new(20.2f, 21.5f, "9c4535", "5a3326", Crest.Tiles, new(Light.Leaves, "121", 1.1f, 1.45f, .72f), new(Light.Leaves, "121", 1.1f, 1.45f, .72f), new(Light.Leaves, "121", 1.1f, 1.4f, .72f))
         {
             Brick = true, Trim = "d6cbb6", Storey = 2.6f, Dress = Finery.Balconies, Aloft = Aloft.Panels | Aloft.Plants, Tiles = "864536",
-            Shops = [new(3, 25), Stair, new(13, 10, Canopy.Green), new(131, 9)], Side = [new(139, 19, Canopy.Red), new(23)]
+            Shops = [new(3), new(13, 10, Canopy.Green), Stair, new(131, 9)], Side = [new(139, 19, Canopy.Red), new(23)]
         },
         // Past the northern lane.
         new(22.5f, 23.5f, "e7e4dc", "241f1d", Crest.Tiles, new(Light.Gallery, "33", .86f, 1.7f, .45f), new(Light.Gallery, "33", .86f, 1.7f, .45f))
@@ -230,7 +230,7 @@ internal static class BoudhaHouses
         },
         new(36, 36.9f, "d9cda4", "dedcd4", Crest.Parapet, new(Light.Slider, "11", 2, 1.3f, .88f), new(Light.Slider, "11", 2, 1.3f, .88f), new(Light.Slider, "11", 2, 1.3f, .88f))
         {
-            Course = Course.Belt, Trim = "9a4c3a", Storey = 2.55f, Dress = Finery.Pilasters, Aloft = Aloft.Washing | Aloft.Dish, Shops = [new(9, 25), Stair, new(3)]
+            Course = Course.Belt, Trim = "9a4c3a", Storey = 2.55f, Dress = Finery.Pilasters, Aloft = Aloft.Washing | Aloft.Dish, Shops = [new(9), Stair, new(3)]
         },
         new(36.9f, 38, "a05640", "29211e", Crest.Tiles, new(Light.Gallery, "313", .82f, 1.75f, .42f), new(Light.Gallery, "313", .82f, 1.75f, .42f))
         {
@@ -262,7 +262,7 @@ internal static class BoudhaHouses
         new(42.5f, 43.5f, "84302a", "3b241d", Crest.Tiles, new(Light.Twin, "111", 1.5f, 1.5f, .6f), new(Light.Twin, "111", 1.5f, 1.5f, .55f))
         {
             Brick = true, Course = Course.Carved, Trim = "46291f", Storey = 2.8f, Dress = Finery.Struts, Aloft = Aloft.Shed | Aloft.Flags, Tiles = "834636",
-            Shops = [new(145, 4), Stair, new(139, 1, Canopy.Red)], Side = [new(10, 2), new(7, 7, Canopy.Green)]
+            Shops = [Stair, new(145, 4), new(139, 1, Canopy.Red)], Side = [new(10, 2), new(7, 7, Canopy.Green)]
         }
     ];
 
@@ -310,7 +310,7 @@ internal static class BoudhaHouses
         }),
         new(2, -1, 4.15f, 3.4f, new(71.5f, 80.9f, "a34f3a", "2a2624", Crest.Parapet, new(Light.Gallery, "33", .86f, 1.6f, .5f), new(Light.Leaves, "1111", .95f, 1.4f, .72f))
         {
-            Brick = true, Blind = true, Course = Course.Carved, Trim = "3b2b24", Aloft = Aloft.Tank | Aloft.Flags, Shops = [new(139, 12), Shut, Stair, new(3, 25, Canopy.Sheet)]
+            Brick = true, Blind = true, Course = Course.Carved, Trim = "3b2b24", Aloft = Aloft.Tank | Aloft.Flags, Shops = [new(139, 12), Shut, Stair, new(3, Storefront.Own, Canopy.Sheet)]
         }),
         new(3, 1, 4.15f, 5.85f, new(71.5f, 82.4f, "ddd8ca", "3f6f5c", Crest.Balusters, new(Light.Fan, "111", 2, 1.95f, .4f), new(Light.Fan, "111", 2, 1.95f, .4f))
         {
