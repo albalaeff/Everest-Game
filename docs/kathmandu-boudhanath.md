@@ -96,7 +96,8 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
 | **The monument** | **79,200 / 19,200 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
-| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 3 |
+| Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
+| Kneeling elephant | 45,713 / 2,148 | 2 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 336 / 60 | instanced |
 | Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |
@@ -125,6 +126,8 @@ python build.py ../../boudha/Court.glb        # niches, shrines, bells, tables, 
 **The paving** is a branch of its own in `street_ground.gdshader`. Grey flags, 4.4 m of them, follow each of the wall's sixteen sides. Beyond them narrow bricks lie on edge in a herringbone between straight rows. Where people walk it is dark and smooth, elsewhere dusty, with moss in the joints, pieces laid again and patches of cement. Petals lie before the figures on the wall's corners and by the lamps, grain where the pigeons are fed.
 
 **Light.** The city's ambient light is one flat blue. In the square, sunlit paving and white walls throw warm light back into each other's shade: `ValleySky` works it out from the sun as `square_light`, and the stupa's materials add it, most of all to what looks down or sideways. The eyes' own material doesn't take it.
+
+The two kneeling elephants beside the north stairs share one painted mesh per distance. [Bernard Gagnon's photograph of a Boudhanath elephant](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_01.jpg) guided the folded ears, outlined eyes, tusk cuffs and painted nails. The low pose, curled trunk and floral saddlecloth are interpretations. [elephant.py](../godot/tools/boudha/elephant.py) fits the decoration to the plaster before export. Beyond 34 m the simpler shape keeps the trunk, ears, tusks and red cloth but drops the small relief.
 
 **The surfaces** are painted by `paint.py` and `eyes.py`, all as PBR materials:
 
