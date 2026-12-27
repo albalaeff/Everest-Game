@@ -873,6 +873,20 @@ def great_wheel(d):
                 GOLD,
                 (0, 0.2),
             )
+        # The peg that rings the striker's bell once a turn.
+        m.tube("lime", [(0, 2.34, PEG), (0, 2.57, PEG)], 0.012, 6, IRON, (PAINT, 0.4))
+    return m
+
+
+# How far from its axle the great wheel meets its bell.
+PEG = 0.6
+
+
+def striker(d):
+    """The bell that the great wheel rings, hung from the beam over it by a strap."""
+    m = Part(50)
+    m.box("lime", (PEG, 2.765, 0), (0.035, 0.09, 0.008), IRON, (PAINT, 0.5))
+    bell(m, d, (PEG, 2.74, 0), 0.085)
     return m
 
 
@@ -1101,6 +1115,7 @@ COURT = dict(
     Table=(table, 3, 0.4),
     Hut=(hut, 3, 0.9),
     GreatWheel=(great_wheel, 3, 0.4),
+    Striker=(striker, 2, 0.1),
     Garland=(garland, 2, 0.05),
     Plate=(plate, 2, 0.06),
     Waters=(waters, 2, 0.05),

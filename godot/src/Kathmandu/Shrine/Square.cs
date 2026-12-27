@@ -87,6 +87,51 @@ internal sealed partial class Precinct
             Block(hut, new(s * 1.5f, 1.2f, .72f), new(.1f, 2.4f, .1f));
         }
         for (int i = 0; i < BoudhaSquare.Statues.Length; i++) Table(Ring(BoudhaSquare.Statues[i], BoudhaSquare.TableOut), i);
+        Hall();
+    }
+
+    // What stands in the room of the great wheel (HouseKit.Hall): the wheel with its bell, and on the shelf behind it three
+    // figures with their lamps.
+    private void Hall()
+    {
+        _great.Transform = Ring(BoudhaSquare.WheelRoom, BoudhaSquare.WheelRoomOut);
+        _root.AddChild(_great);
+        _kit.Put(_great, "GreatWheel", Transform3D.Identity, 14, 45, 160);
+        Put("Striker", _great.Transform, 8, 40);
+        Pillar(_great.Position, BoudhaSquare.GreatWheel + .1f, 2.6f);
+        const float high = Houses.HouseKit.Shelf, back = BoudhaPlan.Fronts + Houses.HouseKit.HallDeep;
+        var shelf = Ring(BoudhaSquare.WheelRoom, back) * new Transform3D(Basis.Identity, new(0, high, 0));
+        float turn = shelf.Basis.GetEuler().Y;
+        Seat(new(Figures.Gilt, Coat.Gilt, .30f, .10f), shelf * new Vector3(0, 0, .17f), turn, .62f);
+        Seat(new(Figures.Teaching, Coat.Bronze, .40f, .15f), shelf * new Vector3(-.62f, 0, .16f), turn, .40f);
+        Seat(new(Figures.Giving, Coat.Painted, .35f, .20f), shelf * new Vector3(.62f, 0, .16f), turn, .42f);
+        Lay("Waters", shelf * new Transform3D(Basis.Identity, new(-.72f, 0, .35f)));
+        Lay("Plate", shelf * new Transform3D(new Basis(Vector3.Up, 1), new(1.02f, 0, .22f)));
+        Lay("Incense", shelf * new Transform3D(Basis.Identity, new(-1.08f, 0, .18f)));
+        foreach (float x in new[] { .30f, .42f, .54f, .66f, .78f }) Cup(shelf * new Vector3(x, 0, .36f), 1);
+        SetCups();
+        _fires.Glow(shelf * new Vector3(0, .5f, .55f), 3.4f, .55f);
+    }
+
+    private readonly Node3D _great = new() { Name = "GreatWheel" };
+    private float _angle, _spin, _drive, _push;
+
+    /// <summary>The great wheel has rung its bell, there in the city.</summary>
+    internal event Action<Vector3>? Struck;
+    /// <summary>Where the great wheel stands in the city, and how fast it turns, in turns a second.</summary>
+    internal (Vector3 At, float Speed) Great => (_great.GlobalPosition, _spin / Tau);
+
+    // From before dawn until late somebody is always at its rail. It is heavy: it gathers speed slowly, and runs on.
+    private void Roll(float dt, CityDay day)
+    {
+        if ((_push -= dt) < 0) (_push, _drive) = (_kit.Roll(2.5f, 7), day.Minute is > 270 and < 1290 ? _kit.Roll(.4f, .85f) : 0);
+        _spin = Mathf.Lerp(_spin, _drive, 1 - Exp(-dt / 3));
+        float before = _angle;
+        _angle += _spin * dt;
+        if (Floor(before / Tau) != Floor(_angle / Tau)) Struck?.Invoke(_great.GlobalPosition + Vector3.Up * 2.6f);
+        if (_angle > 64 * Tau) _angle -= 64 * Tau;
+        // Clockwise seen from above, as the path goes. The peg meets the bell at a full turn.
+        _great.Basis = new(Vector3.Up, BoudhaSquare.WheelRoom * BoudhaSquare.House + PI + PI / 2 - _angle);
     }
 
     private void Lay(string part, Transform3D at) => Put(part, at, part == "Strewn" ? 5 : 4, 26);

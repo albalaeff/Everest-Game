@@ -164,6 +164,8 @@ internal sealed partial class Precinct
         _kit.Step(dt, day.Rain, day.Daylight);
         _figures.Wet(day.Rain);
         Glow(Kit.Dusk(day.Daylight), away);
-        if (away < 130) foreach (var row in _rows) row.Settle();
+        if (away > 130) return;
+        foreach (var row in _rows) row.Settle();
+        Roll(dt, day);
     }
 }

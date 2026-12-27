@@ -79,6 +79,7 @@ internal sealed partial class Valley
         Quarters();
         Gaps();
         Leftovers();
+        BoudhaLanes();
         // Keep volunteer plants out of the brick court and off the ghat steps.
         for (int a = -18; a <= 18; a += 9)
             for (int b = -18; b <= 18; b += 9)

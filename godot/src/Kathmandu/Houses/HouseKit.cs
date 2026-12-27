@@ -42,7 +42,8 @@ internal sealed partial class HouseKit
         internal Side Shift(float x, float y, float z) => this with { Origin = At(x, y, z) };
     }
 
-    private readonly record struct Hole(float Sill, float High, Part Part);
+    // An opening, and how many of the part stand side by side in it.
+    private readonly record struct Hole(float Sill, float High, Part Part, int Times = 1);
 
     private readonly HouseParts _parts;
     private readonly StreetMesh _mesh;
@@ -215,7 +216,8 @@ internal sealed partial class HouseKit
             {
                 Block(s, x - w / 2, x + w / 2, foot, hole.Sill, -Skinned, 0, paint, skin);
                 foot = hole.Sill + hole.High;
-                Put(hole.Part, s, x, hole.Sill + hole.High / 2, 0, w, hole.High, 1, paint, _frame, HouseParts.Street, 1, skin, _random.NextSingle());
+                for (int i = 0; i < hole.Times; i++)
+                    Put(hole.Part, s, x + ((i + .5f) / hole.Times - .5f) * w, hole.Sill + hole.High / 2, 0, w / hole.Times, hole.High, 1, paint, _frame, HouseParts.Street, 1, skin, _random.NextSingle());
             }
             Block(s, x - w / 2, x + w / 2, foot, y1, -Skinned, 0, paint, skin, shade: shade);
             edge = x + w / 2;
@@ -227,6 +229,7 @@ internal sealed partial class HouseKit
     /// <param name="shopped">The ground floor's front is already dressed by a trader's display.</param>
     internal void Build(bool store, bool shopped = false)
     {
+        if (_square is not null) { Square(_square); return; }
         if (!store) GroundBody(shopped);
         for (int i = 0; i < _storeys.Count; i++)
         {
