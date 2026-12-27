@@ -167,6 +167,7 @@ public partial class City
         await Out("out-narrow");
         await In("in-narrow", Player);
         wall.QueueFree();
+        await CheckRudiNap(frames, verify);
         GD.Print("KTM DOOR COMPLETE");
     }
 }

@@ -29,6 +29,12 @@ internal sealed class StreetMesh
     internal void Level(float y) => Offset = y;
     internal float Sill { get; set; }
     public int Pieces { get; private set; }
+    internal readonly List<ValleyFlora.Planting> Plantings = [];
+
+    internal void Plant(Vector3 foot, float height, float radius = 0, Vector3 along = default)
+    {
+        if (!Mute) Plantings.Add(new(foot + Vector3.Up * Offset, along, height, radius));
+    }
 
     internal StreetMesh(Node3D root, int range)
     {

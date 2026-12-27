@@ -23,9 +23,9 @@ internal enum Part
     // Behind the shutters.
     Display, Stair, Globe, Spikes,
     // What a trade hangs over its door or stands beside it.
-    Sign, Blade, Tree,
+    Sign, Blade, Guava,
     // The houses round the Boudhanath Stupa.
-    Pair, Framed, Fan, Twin, Arched, Bay, Pane, Pent, PentCorner, Cheek, Dormer, Umbrella, Valance, Swag, Lunette, Post, Lean, Pennants, Notice, Vault, Lantern
+    Pair, Framed, Fan, Twin, Arched, Bay, Pane, Pent, PentCorner, Cheek, Dormer, Umbrella, Valance, Swag, Lunette, Post, Lean, Pennants, Notice, Vault, Lantern, FalseAshoka
 }
 
 /// <summary>The city's building parts, modelled once each and placed thousands of times.
@@ -101,7 +101,8 @@ internal static partial class Fittings
         Part.Spikes => Spikes(),
         Part.Sign => Lettered(Skin.Board, Faces.Front),
         Part.Blade => Lettered(Skin.Blade, Faces.Front | Faces.Back),
-        Part.Tree => Tree(),
+        Part.Guava => GardenTree(false),
+        Part.FalseAshoka => GardenTree(true),
         Part.Pair => Pair(),
         Part.Framed => Framed(),
         Part.Fan => Fan(),

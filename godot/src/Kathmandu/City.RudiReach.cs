@@ -95,6 +95,7 @@ public partial class City
                 return false;
             }
         }
+        bool AtMark() => ((mark - _rudiAt) with { Y = 0 }).LengthSquared() < .014f * .014f;
         if (_rudiLift == 0)
         {
             if (!_callingRudi) FollowRudi(dt);
@@ -103,13 +104,14 @@ public partial class City
                 var approach = mark - axes.Z * .21f;
                 if (((approach - _rudiAt) with { Y = 0 }).LengthSquared() < .025f * .025f)
                     _rudiInFront = true;
-                FollowRudi(dt, _rudiInFront ? mark : approach);
+                if (_rudiInFront && AtMark()) _rudiSpeed = 0;
+                else FollowRudi(dt, _rudiInFront ? mark : approach);
             }
         }
         float facing = yaw + Mathf.Pi;
-        bool close = ((mark - _rudiAt) with { Y = 0 }).LengthSquared() < .014f * .014f;
-        if (close && _callingRudi)
-            _rudiYaw = Mathf.RotateToward(_rudiYaw, facing, dt * 7);
+        bool close = _rudiInFront && AtMark();
+        if (close && _callingRudi && _rudiBow == 0)
+            FaceRudi(facing, dt);
         bool planted = close && Mathf.Abs(Mathf.AngleDifference(_rudiYaw, facing)) < .02f && _rudiSpeed < .05f;
         if (_rudiLift > 0 || (_callingRudi && planted && _rudiInvite == 1))
         {

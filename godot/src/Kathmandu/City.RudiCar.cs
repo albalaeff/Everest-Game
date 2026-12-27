@@ -51,9 +51,12 @@ public partial class City
             var wait = RudiFloor(Vehicle.ToGlobal(RudiWaitOutside));
             if (entering)
             {
-                FollowRudi(dt, wait);
-                if (_rudiAt.DistanceTo(wait) < .04f)
-                    _rudiYaw = Mathf.RotateToward(_rudiYaw, Vehicle.Rotation.Y + .85f, 9 * dt);
+                if (_rudiAt.DistanceTo(wait) >= .04f) FollowRudi(dt, wait);
+                else if (_rudiBow == 0)
+                {
+                    _rudiSpeed = 0;
+                    FaceRudi(Vehicle.Rotation.Y + .85f, dt);
+                }
             }
             else RudiPassenger();
             if (!play.OpenForRudi) return true;

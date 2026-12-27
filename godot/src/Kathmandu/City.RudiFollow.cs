@@ -9,7 +9,7 @@ public partial class City
 {
     private readonly List<Vector3> _rudiTracks = [];
     private Vector3 _rudiWalker, _rudiTurn;
-    private float _rudiReplan;
+    private float _rudiReplan, _rudiTurnRate;
     private PhysicsShapeQueryParameters3D? _rudiRoom;
 
     private static Point RudiPlan(Vector3 p) => new(p.X, p.Z);
@@ -46,7 +46,7 @@ public partial class City
     {
         _rudiTracks.Clear();
         _rudiTracks.Add(_rudiWalker = Player);
-        _rudiSpeed = _rudiReplan = 0;
+        _rudiSpeed = _rudiReplan = _rudiTurnRate = _rudiBow = _rudiSpin = 0;
         for (int i = 0; i < 48; i++)
         {
             var offset = Vector3.Left.Rotated(Vector3.Up, _yaw - .62f + i * Mathf.Tau / 12);
@@ -107,6 +107,19 @@ public partial class City
         return heel;
     }
 
+    // Step around to a new heading, slowing the last step. Once he is on
+    // the move he can steer faster than he can turn around from a stand.
+    private void FaceRudi(float heading, float dt)
+    {
+        float gap = Mathf.AngleDifference(_rudiYaw, heading);
+        float limit = 5.6f + Mathf.Min(_rudiSpeed, 2);
+        float pace = Mathf.Min(limit, Mathf.Sqrt(68 * Mathf.Abs(gap)));
+        float previous = _rudiTurnRate * Mathf.Sign(gap);
+        float step = Mathf.Min(pace, Mathf.Max(0, previous) + 40 * dt);
+        _rudiTurnRate = step * Mathf.Sign(gap);
+        _rudiYaw = Mathf.RotateToward(_rudiYaw, heading, step * dt);
+    }
+
     private void FollowRudi(float dt, Vector3? exactGoal = null)
     {
         if (_rudiTracks.Count == 0 || (Player.DistanceSquaredTo(_rudiWalker) > 9 && Player.DistanceSquaredTo(_rudiAt) > 9))
@@ -119,8 +132,16 @@ public partial class City
             if (_rudiTracks.Count >= 64) _rudiTracks.RemoveAt(0);
             _rudiTracks.Add(Player);
         }
+        // A call or a change of direction may interrupt the play bow.
+        // Finish drawing the forepaws back before moving their support.
+        if (_rudiBow > 0) { _rudiSpeed = _rudiTurnRate = 0; return; }
         var goal = exactGoal ?? RudiHeel();
-        if (goal == _rudiAt) { _rudiSpeed = _rudiReplan = 0; return; }
+        if (goal == _rudiAt)
+        {
+            _rudiSpeed = _rudiReplan = 0;
+            if (!exactGoal.HasValue) _rudiTurnRate = 0;
+            return;
+        }
         float room = exactGoal.HasValue ? .355f : .55f;
         _rudiReplan -= dt;
         if (RudiClear(_rudiAt, goal, room)) _rudiReplan = 0;
@@ -141,11 +162,11 @@ public partial class City
         float distance = gap.Length();
         if (distance < .005f || dt <= 0) { _rudiSpeed = 0; return; }
         float heading = Mathf.Atan2(-gap.X, -gap.Z);
-        _rudiYaw = Mathf.RotateToward(_rudiYaw, heading, 9 * dt);
+        FaceRudi(heading, dt);
         float turn = Mathf.Abs(Mathf.AngleDifference(_rudiYaw, heading));
         float pace = exactGoal.HasValue ? Mathf.Sqrt(24 * distance) : 4.2f * distance;
         float speed = Mathf.MoveToward(_rudiSpeed, Mathf.Min(7.6f, pace), 12 * dt);
-        speed = Mathf.Min(speed, 7.6f * (1 - Mathf.SmoothStep(.15f, 1.12f, turn)));
+        speed = Mathf.Min(speed, Mathf.Min(7.6f, pace) * (1 - Mathf.SmoothStep(.22f, 1.10f, turn)));
         var next = RudiFloor(_rudiAt + gap.LimitLength(speed * dt));
         _rudiSpeed = ((_rudiAt - next) with { Y = 0 }).Length() / dt;
         _rudiAt = next;
