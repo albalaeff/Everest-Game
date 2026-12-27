@@ -12,7 +12,7 @@ internal static class RudiCoat
 {
     internal static Hide Feathering(Hide skin)
     {
-        const int steps = 10, locks = 2780, whiskers = 20, fringe = 220;
+        const int steps = 10, locks = 2670, whiskers = 16, fringe = 114;
         int count = locks * (steps + 1) * 2;
         var tufts = new Hide(new float[count * 3], new float[count * 3], new float[count * 3],
             new float[count * 2], new byte[count], new byte[count], new byte[count], new byte[count],
@@ -24,9 +24,9 @@ internal static class RudiCoat
         {
             if (skin.Kinds[i] != 0) continue;
             var at = At(skin.Points, i);
-            if (Mathf.Abs(at.X) > .030f && at.Y is > .635f and < .665f && at.Z < -.395f)
+            if (Mathf.Abs(at.X) > .030f && at.Y is > .627f and < .658f && at.Z < -.395f)
                 cheeks[at.X < 0 ? 0 : 1].Add(i);
-            if (at.Z < -.398f && at.Y is > .624f and < .652f && Mathf.Abs(at.X) > .010f &&
+            if (at.Z < -.398f && at.Y is > .609f and < .645f && Mathf.Abs(at.X) > .005f &&
                 skin.Bare[i] < 80 && (Joint)skin.Bones[4*i] == Joint.Head)
                 muzzle.Add(i);
             if (skin.Hair[i] < 67 || skin.Bare[i] > 70) continue;
@@ -63,15 +63,15 @@ internal static class RudiCoat
             {
                 // Fine guard hairs soften the line where the white pads
                 // overlap the pink chin. Leave the centre parting clear.
-                length = Pick(.012f, .024f);
-                width = Pick(.0010f, .0024f);
-                comb = new Vector3(p.X * 4, -1, -.12f).Normalized();
+                length = Pick(.005f, .011f);
+                width = Pick(.00048f, .0012f);
+                comb = new Vector3(p.X * 15, -1, -.22f).Normalized();
                 across = n.Cross(comb).Normalized();
                 bend = .0005f;
             }
             if (whisker)
             {
-                length = Pick(.035f, .077f);
+                length = Pick(.029f, .066f);
                 width = Pick(.00024f, .00040f);
                 comb = new Vector3(Mathf.Sign(p.X), Pick(-.42f, .24f), Pick(-.48f, .28f)).Normalized();
                 across = Vector3.Up;

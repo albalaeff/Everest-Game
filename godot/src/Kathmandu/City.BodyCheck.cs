@@ -76,14 +76,24 @@ public partial class City
         stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
         Interact();
         int hop = 0;
-        for (int i = 0; i < 1800 && AtDoor; i++)
+        // Keep every frame of the jump. Skip drawing the whole city during
+        // the unrecorded wait for the door on the software renderer.
+        var viewport = GetViewport();
+        try
         {
-            if (_rudiCrossing > 0 && !_rudiAboard) await Shot($"rudi-hop-{hop++:D2}");
-            else await frames(1);
+            for (int i = 0; i < 1800 && AtDoor; i++)
+            {
+                bool crossing = _rudiCrossing > 0 && !_rudiAboard;
+                viewport.Disable3D = !crossing;
+                if (crossing) await Shot($"rudi-hop-{hop++:D2}");
+                else await frames(1);
+            }
+            verify(hop > 0 && Driving && _driverView, "Rudi and driver board the right-hand drive 4x4");
+            Vehicle.CheckKey = Key.W;
+            viewport.Disable3D = true;
+            await frames(33);
         }
-        verify(Driving && _driverView, "board the right-hand drive 4x4");
-        Vehicle.CheckKey = Key.W;
-        await frames(33);
+        finally { viewport.Disable3D = false; }
         await Shot("cockpit");
         verify(Vehicle.Speed > 1, "moving in driver view");
         Handle(down);
@@ -114,14 +124,19 @@ public partial class City
         Handle(cameraKey);
         await Shot("return");
         verify(_driverView, "return to driver view");
-        Vehicle.CheckKey = Key.S;
-        for (int i = 0; i < 90 && Vehicle.Speed > .6f; i++) await frames(1);
-        Vehicle.CheckKey = Key.None;
-        await frames(12);
-        Interact();
-        await AwayFromDoor(frames);
-        verify(!Driving, "step out");
-        await frames(12);
+        viewport.Disable3D = true;
+        try
+        {
+            Vehicle.CheckKey = Key.S;
+            for (int i = 0; i < 90 && Vehicle.Speed > .6f; i++) await frames(1);
+            Vehicle.CheckKey = Key.None;
+            await frames(12);
+            Interact();
+            await AwayFromDoor(frames);
+            verify(!Driving && !_rudiAboard, "step out with Rudi");
+            await frames(12);
+        }
+        finally { viewport.Disable3D = false; }
         Handle(down);
         await Shot("exit");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot again");

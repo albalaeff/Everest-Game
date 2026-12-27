@@ -120,7 +120,8 @@ public partial class City
         else if (_rudiSpin > 0) look = Mathf.Clamp(turn * .078f, -.34f, .34f);
         _rudiLook = Mathf.Lerp(_rudiLook, look, 1 - Mathf.Exp(-7 * dt));
         _rudiTilt = Mathf.Lerp(_rudiTilt, tilt, 1 - Mathf.Exp(-5 * dt));
-        float pitch = _rudiAboard ? -.13f * _ride.Lie : rest && _rudiSpin == 0 ? .35f : 0;
+        float pitch = _rudiAboard ? -.13f * _ride.Lie :
+            rest && _rudiSpin == 0 ? .214f + .30f * Mathf.Abs(tilt) : 0;
         _rudi.Root.Transform = new(_rudiSlope * new Basis(Vector3.Up, _rudiYaw), _rudiAt);
         _rudi.Pose(dt, _rudiClock, _rudiSpeed, _rudiSit > 0 || _rudiJump > 0 ? 0 : turn, _rudiJump, _rudiSit, _rudiRear,
             _rudiPawL, _rudiPawR, _rudiBow, bark, _rudiTilt, _rudiLook, pitch,
