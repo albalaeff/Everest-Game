@@ -2,7 +2,7 @@
 
 The stupa stands in the game at its real size, one game metre to a real one. This page has the references it was read from, the structure and proportions taken off them, how it is built, how to look at it, and what was simplified. Asked for in [#700](https://github.com/albalaeff/Everest-Game/issues/700), refined with its figures and its square in [#712](https://github.com/albalaeff/Everest-Game/issues/712).
 
-It is a place of worship. The eyes, the numeral between them and the mantra are copied from the real ones, never restyled: whoever works on the tower leaves `eyes.jpg`, `eyes_relief.jpg`, `boudha_face.gdshader` and the face's own points as they are, and compares all four sides before and after; nothing is sold, fought over or staged on it; the way round it is clockwise, with the stupa on the walker's right.
+It is a place of worship. The eyes, the numeral between them and the mantra are copied from the real ones, never restyled: whoever works on the tower leaves `eyes.jpg`, `eyes_relief.jpg`, `boudha_face.gdshader` and the face's own points as they are (`BoudhaEyesTests` fails otherwise), and compares all four sides before and after; nothing is sold, fought over or staged on it; the way round it is clockwise, with the stupa on the walker's right.
 
 ## References
 
