@@ -192,6 +192,28 @@ public class CoachTests
         Assert.Null(named.Tip(world, 0.1));
     }
 
+    private sealed class UnavailableStorage(Exception error) : ICoachStorage
+    {
+        public string? Load() => throw error;
+
+        public void Store(string kept) => throw error;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Keeps_teaching_and_learning_when_progress_storage_is_unavailable(bool accessDenied)
+    {
+        Exception error = accessDenied ? new UnauthorizedAccessException() : new IOException();
+        var coach = new Coach(new UnavailableStorage(error));
+        var world = new FakeWorld();
+
+        Assert.Equal(CoachTip.Walk, After(coach, world));
+        world.View = Made.Walking(4);
+        Assert.Null(After(coach, world, Coach.LeastSeconds));
+        Assert.True(coach.Learnt(CoachTip.Walk));
+    }
+
     [Fact]
     public void Holds_a_tip_a_few_seconds_at_least_so_it_can_be_read()
     {
