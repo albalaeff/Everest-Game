@@ -20,7 +20,7 @@ internal sealed partial class Traveller
 
     // Hand X runs out of the wrist. The fingers close toward local Y around
     // the bar on local Z. Keep the socket in prop space, independent of gaze.
-    internal readonly record struct Contact(Vector3 Centre, Basis Palm, float Weight, float Curl = 1)
+    internal readonly record struct Contact(Vector3 Centre, Basis Palm, float Weight, float Curl = 1, bool Brush = false)
     {
         internal static Contact Handle(Transform3D bag, Vector3 point, float weight) =>
             new(bag * point, bag.Basis * new Basis(Vector3.Down, Vector3.Forward, Vector3.Right), weight);
@@ -81,7 +81,9 @@ internal sealed partial class Traveller
         if (grip.Weight <= 0) return;
         var local = _root.GlobalTransform.AffineInverse();
         var palm = local.Basis * grip.Palm;
-        var socket = new Vector3(.066f, .039f, 0);
+        // A brush seats the open middle fingertip, measured in the hand's
+        // rest space. A grip seats the bar inside the closed fingers.
+        var socket = grip.Brush ? new Vector3(.176f, .035f, 0) : new Vector3(.066f, .039f, 0);
         var centre = local * grip.Centre;
         var wrist = centre - palm * socket;
         var shoulder = Pose(limb.Collar);
@@ -99,9 +101,24 @@ internal sealed partial class Traveller
             float follow = Mathf.SmoothStep(-.045f, .095f, need);
             Orient(limb.Collar, new Basis(Quaternion.Identity.Slerp(toward, follow)) * shoulder.Basis);
         }
-        var pole = new Vector3(limb.Side * .8f, -.6f, .84f);
+        var pole = grip.Brush ? new Vector3(.36f, -1, .32f) : new Vector3(limb.Side * .8f, -.6f, .84f);
         Reach(limb.Arm, limb.Elbow, limb.Wrist, wrist, pole);
-        Orient(limb.Wrist, palm);
+        if (grip.Brush)
+        {
+            // The hand is already turned a quarter turn relative to the forearm
+            // in the bind pose. Carry that roll on the forearm, retaining its
+            // solved axis, so the wrist only has to bend towards the drum.
+            var rest = _rig.GetBoneRest(limb.Wrist).Basis.Orthonormalized();
+            var neutral = palm * rest.Transposed();
+            var swing = new Quaternion(neutral.X, Pose(limb.Elbow).Basis.X);
+            Orient(limb.Elbow, new Basis(swing) * neutral);
+            // Interpolate in the forearm's frame even during an interrupted
+            // reach. Two independent world-space turns can wring the wrist.
+            var localHand = Pose(limb.Elbow).Basis.Transposed() * palm;
+            var relaxed = forearm.Basis.Transposed() * hand.Basis;
+            _rig.SetBonePoseRotation(limb.Wrist, relaxed.Slerp(localHand, weight).GetRotationQuaternion());
+        }
+        else Orient(limb.Wrist, palm);
         if (weight < 1)
         {
             var arm = Pose(limb.Arm).Basis;
@@ -109,11 +126,19 @@ internal sealed partial class Traveller
             Orient(limb.Collar, shoulder.Basis.Slerp(Pose(limb.Collar).Basis, weight));
             Orient(limb.Arm, upper.Basis.Slerp(arm, weight));
             Orient(limb.Elbow, forearm.Basis.Slerp(elbow, weight));
-            Orient(limb.Wrist, hand.Basis.Slerp(palm, weight));
+            if (!grip.Brush) Orient(limb.Wrist, hand.Basis.Slerp(palm, weight));
         }
         for (int i = 0; i < limb.Fingers.Length; i++)
         {
             int finger = limb.Fingers[i];
+            if (grip.Brush)
+            {
+                // Uncurl before contact and keep the loose spread of the scan.
+                float open = Mathf.SmoothStep(.02f * i, .86f, weight);
+                _rig.SetBonePoseRotation(finger, _rig.GetBonePoseRotation(finger).Slerp(
+                    _rig.GetBoneRest(finger).Basis.GetRotationQuaternion(), open));
+                continue;
+            }
             float curl = i < 2 ? .54f : i % 2 == 0 ? .51f : 1.12f;
             float close = grip.Curl * Mathf.SmoothStep(.35f + .024f * i, 1, weight);
             Orient(finger, new Basis(palm.Z, close * curl) * Pose(finger).Basis);
