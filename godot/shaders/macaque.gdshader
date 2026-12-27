@@ -58,8 +58,8 @@ void fragment() {
 		// Lips' insides, gums, tongue and palate, wet.
 		float blotch = soft_noise(v_bind * 150. + v_own.y * 9.), bud = soft_noise(v_bind * 2100.);
 		c = mix(vec3(.40, .125, .110), vec3(.25, .075, .075), blotch) * (.84 + .3 * bud);
-		rough = .30;
-		shine = .5;
+		rough = .46 + .12 * bud;
+		shine = .22;
 		open = max(open * .8, .16);
 	} else if (kind == 4) {
 		// Yellower towards the gum.

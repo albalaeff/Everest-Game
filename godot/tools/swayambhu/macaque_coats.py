@@ -19,28 +19,82 @@ from PIL import Image
 # round the eyes and how weathered; how pale the tips of the hair are.
 COATS = dict(
     prime=dict(
-        mantle="7f6f55", crown="7b6840", rump="a06b3a", belly="b3a38c", arms="786c5b", paws="4b4038",
-        face="c49785", red="a8655a", flush=0.45, worn=0.35, tips=0.35,
+        mantle="7f6f55",
+        crown="7b6840",
+        rump="a06b3a",
+        belly="b3a38c",
+        arms="786c5b",
+        paws="4b4038",
+        face="c49785",
+        red="a8655a",
+        flush=0.45,
+        worn=0.35,
+        tips=0.35,
     ),
     olive=dict(
-        mantle="85785f", crown="7c6d4b", rump="987047", belly="bcb09c", arms="857b6b", paws="574b42",
-        face="cda593", red="bd7567", flush=0.35, worn=0.25, tips=0.30,
+        mantle="85785f",
+        crown="7c6d4b",
+        rump="987047",
+        belly="bcb09c",
+        arms="857b6b",
+        paws="574b42",
+        face="cda593",
+        red="bd7567",
+        flush=0.35,
+        worn=0.25,
+        tips=0.30,
     ),
     brown=dict(
-        mantle="6d5c47", crown="66553b", rump="895b36", belly="a2917a", arms="6b5d4c", paws="40362f",
-        face="b58d7b", red="a2645a", flush=0.25, worn=0.30, tips=0.25,
+        mantle="6d5c47",
+        crown="66553b",
+        rump="895b36",
+        belly="a2917a",
+        arms="6b5d4c",
+        paws="40362f",
+        face="b58d7b",
+        red="a2645a",
+        flush=0.25,
+        worn=0.30,
+        tips=0.25,
     ),
     old=dict(
-        mantle="8b7e6c", crown="85775f", rump="8f6e4a", belly="b9ad9b", arms="847a6d", paws="463c36",
-        face="94604f", red="7c4a3e", flush=0.40, worn=0.80, tips=0.65,
+        mantle="8b7e6c",
+        crown="85775f",
+        rump="8f6e4a",
+        belly="b9ad9b",
+        arms="847a6d",
+        paws="463c36",
+        face="94604f",
+        red="7c4a3e",
+        flush=0.40,
+        worn=0.80,
+        tips=0.65,
     ),
     yearling=dict(
-        mantle="857355", crown="7c6a48", rump="9d774c", belly="c0b196", arms="83745a", paws="6a5a4c",
-        face="d2ae9c", red="cf8878", flush=0.20, worn=0.10, tips=0.35,
+        mantle="857355",
+        crown="7c6a48",
+        rump="9d774c",
+        belly="c0b196",
+        arms="83745a",
+        paws="6a5a4c",
+        face="d2ae9c",
+        red="cf8878",
+        flush=0.20,
+        worn=0.10,
+        tips=0.35,
     ),
     infant=dict(
-        mantle="5a4531", crown="2d221a", rump="6b4d31", belly="a08c78", arms="54432f", paws="8d6d60",
-        face="d0a898", red="cd8c7e", flush=0.15, worn=0.30, tips=0.10,
+        mantle="5a4531",
+        crown="2d221a",
+        rump="6b4d31",
+        belly="a08c78",
+        arms="54432f",
+        paws="8d6d60",
+        face="d0a898",
+        red="cd8c7e",
+        flush=0.15,
+        worn=0.30,
+        tips=0.10,
     ),
 )
 ACROSS = 3
@@ -103,7 +157,9 @@ class Places:
         r = np.stack([self.x, self.y, self.z], -1)
         far = np.linalg.norm((r - [0.0185, 0.302, 0.203]) / [1.0, 1.35, 1.0], axis=-1)
         self.seat = smooth(0.0152, 0.0132, far + 0.4 * ragged)
-        self.teat = smooth(0.2585, 0.2545, self.y) * (np.hypot(self.x - 0.0245, self.z + 0.115) < 0.0075)
+        self.teat = smooth(0.2585, 0.2545, self.y) * (
+            np.hypot(self.x - 0.0245, self.z + 0.115) < 0.0075
+        )
         self.r = r
 
     def creases(self):
@@ -123,14 +179,38 @@ class Places:
         face = self.face * (ahead > -0.034)
         # Bags under the eyes, lids, the outer corners, the root of the nose.
         below = smooth(0.35, -0.10, turn) * smooth(-3.3, -2.7, turn)
-        fold(far, 0.0033, face * below * smooth(0.0105, 0.0125, far) * smooth(0.0250, 0.0140, far) * 0.85)
+        fold(
+            far,
+            0.0033,
+            face * below * smooth(0.0105, 0.0125, far) * smooth(0.0250, 0.0140, far) * 0.85,
+        )
         above = smooth(0.2, 0.7, turn) * smooth(2.9, 2.3, turn)
-        fold(far, 0.0017, face * above * smooth(0.0100, 0.0110, far) * smooth(0.0160, 0.0130, far) * 0.8)
-        fold(turn * 0.0125, 0.0030, face * (np.abs(turn) < 0.85) * smooth(0.0105, 0.0130, far) * smooth(0.026, 0.017, far) * 0.8)
-        fold(up + 0.35 * x, 0.0034, face * smooth(0.0100, 0.0060, x) * smooth(-0.012, -0.002, up) * 0.7)
+        fold(
+            far,
+            0.0017,
+            face * above * smooth(0.0100, 0.0110, far) * smooth(0.0160, 0.0130, far) * 0.8,
+        )
+        fold(
+            turn * 0.0125,
+            0.0030,
+            face
+            * (np.abs(turn) < 0.85)
+            * smooth(0.0105, 0.0130, far)
+            * smooth(0.026, 0.017, far)
+            * 0.8,
+        )
+        fold(
+            up + 0.35 * x,
+            0.0034,
+            face * smooth(0.0100, 0.0060, x) * smooth(-0.012, -0.002, up) * 0.7,
+        )
         # Down the cheeks, slanting from the nose to the jaw, and the furrow round the wings.
         cheek = smooth(0.0105, 0.0150, x) * smooth(-0.013, -0.020, up)
-        fold(0.80 * up + 0.62 * x - 0.35 * ahead, 0.0036, face * cheek * smooth(-0.047, -0.038, up) * 0.75)
+        fold(
+            0.80 * up + 0.62 * x - 0.35 * ahead,
+            0.0036,
+            face * cheek * smooth(-0.047, -0.038, up) * 0.75,
+        )
         fold(x - 0.35 * up, 0.0027, face * cheek * 0.35)
         wing = np.exp(-(((np.hypot(x - 0.0050, (up + 0.0345) * 1.05) - 0.0072) / 0.0010) ** 2))
         deep = np.maximum(deep, face * wing * smooth(0.004, 0.008, x) * 0.7)
@@ -138,7 +218,9 @@ class Places:
         arc = np.arctan2(x / 0.0170, (ahead + 0.010) / 0.0350)
         lip = np.exp(-(((up + 0.0520) / 0.0050) ** 2)) * (ahead > -0.012)
         fold(arc * 0.0235, 0.0021, face * lip * 0.7)
-        deep = np.maximum(deep, face * np.exp(-((x / 0.0006) ** 2)) * smooth(-0.041, -0.044, up) * 0.6)
+        deep = np.maximum(
+            deep, face * np.exp(-((x / 0.0006) ** 2)) * smooth(-0.041, -0.044, up) * 0.6
+        )
 
         # Hands and feet: over each joint, and the lines of the palm and the sole.
         for rows, make in ((FINGERS, finger), (TOES, toe)):
@@ -146,14 +228,22 @@ class Places:
                 a, b, d, e = make(off, long_)
                 near, along = macaque.to_line(self.r.reshape(-1, 3), [a, b, d, e])
                 near, along = near.reshape(x.shape), along.reshape(x.shape)
-                on_ = (near < 0.0085) * (np.abs(self.x - np.interp(self.z, [e[2], a[2]], [e[0], a[0]])) < 0.0062)
+                on_ = (near < 0.0085) * (
+                    np.abs(self.x - np.interp(self.z, [e[2], a[2]], [e[0], a[0]])) < 0.0062
+                )
                 at1, at2 = np.linalg.norm(b - a), np.linalg.norm(b - a) + np.linalg.norm(d - b)
-                joint = np.exp(-(((along - at1) / 0.0036) ** 2)) + np.exp(-(((along - at2) / 0.0026) ** 2))
+                joint = np.exp(-(((along - at1) / 0.0036) ** 2)) + np.exp(
+                    -(((along - at2) / 0.0026) ** 2)
+                )
                 joint = joint + np.exp(-((along / 0.0034) ** 2)) * 0.7
                 fold(along, 0.0014, on_ * joint * 0.9)
         palm = self.palm * smooth(0.2, -0.3, self.c.n[..., 1])
         hand = palm * (self.z < 0)
-        for start, bend, slope in ((-0.1705, 0.35, 0.10), (-0.1630, 0.55, -0.25), (-0.1770, 0.20, 0.3)):
+        for start, bend, slope in (
+            (-0.1705, 0.35, 0.10),
+            (-0.1630, 0.55, -0.25),
+            (-0.1770, 0.20, 0.3),
+        ):
             path = start + slope * (self.x - 0.066) + bend * 10 * (self.x - 0.062) ** 2
             deep = np.maximum(deep, hand * np.exp(-(((self.z - path) / 0.0007) ** 2)) * 0.8)
         fold(self.z + 0.3 * self.x, 0.0062, palm * (self.z > 0) * 0.5)
@@ -164,7 +254,9 @@ class Places:
 def paint(folder, bones, h, comb, grow, bare, open_, size=2048):
     c = Canvas(size, h, comb, open_, np.c_[grow, bare, h.own])
     s = Places(c)
-    skin = c.seen & ((s.face > 0.02) | (s.ear > 0.02) | (s.palm > 0.02) | (s.paws > 0.2) | (s.seat > 0.02))
+    skin = c.seen & (
+        (s.face > 0.02) | (s.ear > 0.02) | (s.palm > 0.02) | (s.paws > 0.2) | (s.seat > 0.02)
+    )
     net, deep = grain(c, skin, 0.00115), s.creases()
     pore = c.noise(900, 31, 2)
     bump = 0.62 + 0.10 * net + 0.05 * pore - 0.55 * deep
@@ -186,7 +278,9 @@ def coat(c, s, net, deep, k):
     ragged = 0.10 * s.thick + 0.14 * s.lick + 0.25 * s.wild + 0.25 * s.broad
     # Grey-olive over the shoulders, gold over the loins and the thighs, pale beneath and inside.
     out = np.broadcast_to(tone["mantle"], c.at.shape).copy()
-    gold = smooth(-0.03, 0.10, z + 0.05 * ragged + 0.06 * (y - 0.36)) * (1 - 0.35 * smooth(0.18, 0.08, y))
+    gold = smooth(-0.03, 0.10, z + 0.05 * ragged + 0.06 * (y - 0.36)) * (
+        1 - 0.35 * smooth(0.18, 0.08, y)
+    )
     out = mix(out, tone["rump"], gold * 0.92)
     fore = smooth(0.300, 0.255, y + 0.03 * ragged) * smooth(-0.045, -0.075, z)
     out = mix(out, tone["arms"], fore)
@@ -199,8 +293,10 @@ def coat(c, s, net, deep, k):
     inside = inside * (1 - s.head) * smooth(0.05, 0.09, y) * smooth(0.33, 0.28, y)
     out = mix(out, tone["belly"], np.maximum.reduce([under, throat * 0.8, inside * 0.8]))
     out = mix(out, tone["paws"], smooth(0.35, 0.95, s.paws + 0.25 * ragged) * 0.85)
-    out = mix(out, tone["mantle"] * 0.72, smooth(0.05, 0.5, s.tail) * smooth(-0.3, 0.6, n[..., 2]) * 0.7)
-    # The head: an olive cap, a dark line of brows, pale cheeks and beard, a dark streak before the ear.
+    out = mix(
+        out, tone["mantle"] * 0.72, smooth(0.05, 0.5, s.tail) * smooth(-0.3, 0.6, n[..., 2]) * 0.7
+    )
+    # An olive cap, a dark line of brows, pale cheeks and beard, a dark streak before the ear.
     cap = s.head * smooth(0.002, 0.020, s.up + 0.02 * ragged)
     out = mix(out, tone["crown"], cap)
     side = s.head * smooth(0.012, -0.012, s.up + 0.015 * ragged)
@@ -218,7 +314,9 @@ def coat(c, s, net, deep, k):
     out = out * np.clip(shade, 0.45, 1.7)[..., None]
 
     # Skin. Blood shows round the eyes and over the cheeks; the muzzle is browner, with short hairs.
-    flesh = np.broadcast_to(tone["face"], out.shape) * (1 + 0.10 * s.wild + 0.10 * s.broad)[..., None]
+    flesh = (
+        np.broadcast_to(tone["face"], out.shape) * (1 + 0.10 * s.wild + 0.10 * s.broad)[..., None]
+    )
     far = np.hypot((x - EYE[0]) / 1.25, s.up)
     flush = smooth(0.030, 0.012, far) * 0.9 + 0.55 * smooth(-0.040, -0.010, s.up) + 0.25 * s.broad
     flesh = mix(flesh, tone["red"], np.clip(flush, 0, 1) * k["flush"])
@@ -230,7 +328,11 @@ def coat(c, s, net, deep, k):
     flesh = mix(flesh, rgb("2f1d18"), smooth(0.0112, 0.0092, far) * s.lid * 0.85)
     nose = np.hypot(x / 0.8, s.up + 0.0365)
     flesh = mix(flesh, tone["face"] * 0.62, smooth(0.0085, 0.0040, nose) * 0.55)
-    parting = np.interp(s.ahead, [-0.0085, -0.003, 0.006, 0.020, 0.034], [-0.0512, -0.0512, -0.0516, -0.0522, -0.0525])
+    parting = np.interp(
+        s.ahead,
+        [-0.0085, -0.003, 0.006, 0.020, 0.034],
+        [-0.0512, -0.0512, -0.0516, -0.0522, -0.0525],
+    )
     lip = np.exp(-(((s.up - parting) / 0.0016) ** 2)) * (s.ahead > -0.012)
     flesh = mix(flesh, rgb("4a2a24"), lip * 0.75)
     ears = mix(tone["face"] * 0.92, tone["red"], np.array(0.25 * k["flush"]))
@@ -239,7 +341,11 @@ def coat(c, s, net, deep, k):
     flesh = mix(flesh, pads * (1 + 0.15 * s.wild)[..., None], smooth(0.2, 0.7, s.paws))
     flesh = mix(flesh, mix(tone["face"], tone["red"], np.array(0.55)) * 0.75, s.seat)
     flesh = mix(flesh, mix(tone["face"], tone["red"], np.array(0.35)), s.teat)
-    flesh = flesh * (1 - 0.42 * deep * (0.6 + 0.6 * k["worn"]))[..., None] * (0.86 + 0.16 * net)[..., None]
+    flesh = (
+        flesh
+        * (1 - 0.42 * deep * (0.6 + 0.6 * k["worn"]))[..., None]
+        * (0.86 + 0.16 * net)[..., None]
+    )
     # Sparse short hairs on it: white about the lips, dark on the brow and the cheeks.
     few = smooth(1.25, 1.9, s.fine)
     flesh = mix(flesh, rgb("c9bda9"), few * smooth(-0.036, -0.048, s.up) * s.head * 0.6)

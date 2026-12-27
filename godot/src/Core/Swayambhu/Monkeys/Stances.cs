@@ -72,12 +72,14 @@ public static class Stances
         p.Pelvis = new(.014f * Sin(a) * go, .135f + .012f * Cos(2 * a) * go, .110f);
         p.PelvisTurn = new(.16f, .10f * Sin(a) * go, 0);
         p.Spine = new(-.02f, -.16f * Sin(a) * go, 0);
-        p.Neck = new(.35f, 0, 0);
-        p.Head = new(.10f, 0, 0);
+        // It looks where its hands go.
+        p.Neck = new(.10f, 0, 0);
+        p.Head = new(.02f, 0, 0);
         p.Pair(true, Contact.Ground, new(.088f, 0, -.300f), new(0, -.15f, 0), .45f, .5f);
         p.Pair(false, Contact.Ground, new(.100f, 0, .125f), new(0, -.35f, 0), .5f, .75f);
         p.TailPose = (.10f, .2f * Sin(a), .1f, .1f);
         Live(p, t, m);
+        p.Looks = .35f;
     }
 
     /// <summary>Sitting on its seat pads. Five ways of it, from upright to asleep on its knees.</summary>

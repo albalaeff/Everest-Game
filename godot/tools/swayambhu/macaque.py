@@ -1,7 +1,7 @@
 """Sculpts Swayambhu's rhesus macaque and binds it to its bones.
 
 `python macaque.py ../../swayambhu` writes the body (macaque.hide), the coats and the relief of
-its skin (macaque_coats.jpg, macaque_relief.jpg), in the environment of tools/fleet/build.py. The
+its skin (macaque_coats.jpg, macaque_relief.png), in the environment of tools/fleet/build.py. The
 same script gives the same bytes. It takes some three minutes.
 
 The shapes and the painting are those of tools/animals. Lengths come from adult male Macaca
@@ -73,7 +73,12 @@ def trunk(c):
     c.add(
         Loft(
             [(0, 0.350, -0.105), (0, 0.388, -0.160), (0, 0.424, -0.198), (0, 0.458, -0.222)],
-            [(0.064, 0.056, 0.070), (0.055, 0.050, 0.064), (0.047, 0.044, 0.048), (0.03, 0.037, 0.03)],
+            [
+                (0.064, 0.056, 0.070),
+                (0.055, 0.050, 0.064),
+                (0.047, 0.044, 0.048),
+                (0.03, 0.037, 0.03),
+            ],
             (0, 0.75, 0.66),
             0.035,
         )
@@ -81,7 +86,12 @@ def trunk(c):
     # The muscle that carries the head, from the withers to the crest of the skull.
     c.add(
         Loft(
-            [(0, 0.388, -0.060), (0.004, 0.414, -0.115), (0.006, 0.440, -0.165), (0.006, 0.462, -0.205)],
+            [
+                (0, 0.388, -0.060),
+                (0.004, 0.414, -0.115),
+                (0.006, 0.440, -0.165),
+                (0.006, 0.462, -0.205),
+            ],
             [(0.018, 0.026), (0.022, 0.034), (0.022, 0.033), (0.016, 0.026)],
             (0, 0.9, 0.44),
             0.030,
@@ -110,16 +120,38 @@ def arm(c):
     c.add(Ball((0.0655, 0.312, -0.136), (0.025, 0.036, 0.031), blend=0.026))
     c.add(
         Loft(
-            [(0.060, 0.322, -0.130), (0.067, 0.275, -0.127), (0.072, 0.225, -0.115), (0.073, 0.178, -0.104)],
-            [(0.032, 0.026, 0.036), (0.027, 0.0235, 0.035), (0.0225, 0.0200, 0.0290), (0.0165, 0.0175, 0.0190)],
+            [
+                (0.060, 0.322, -0.130),
+                (0.067, 0.275, -0.127),
+                (0.072, 0.225, -0.115),
+                (0.073, 0.178, -0.104),
+            ],
+            [
+                (0.032, 0.026, 0.036),
+                (0.027, 0.0235, 0.035),
+                (0.0225, 0.0200, 0.0290),
+                (0.0165, 0.0175, 0.0190),
+            ],
             blend=0.022,
         )
     )
     c.add(Ball((0.073, 0.171, -0.0865), (0.0095, 0.0130, 0.0085), blend=0.014))
     c.add(
         Loft(
-            [(0.073, 0.178, -0.104), (0.0748, 0.146, -0.108), (0.0735, 0.110, -0.118), (0.0692, 0.070, -0.130), (0.0665, 0.043, -0.139)],
-            [(0.0175, 0.0185, 0.0165), (0.0185, 0.0205, 0.0180), (0.0150, 0.0170, 0.0150), (0.0105, 0.0128, 0.0110), (0.0092, 0.0122, 0.0095)],
+            [
+                (0.073, 0.178, -0.104),
+                (0.0748, 0.146, -0.108),
+                (0.0735, 0.110, -0.118),
+                (0.0692, 0.070, -0.130),
+                (0.0665, 0.043, -0.139),
+            ],
+            [
+                (0.0175, 0.0185, 0.0165),
+                (0.0185, 0.0205, 0.0180),
+                (0.0150, 0.0170, 0.0150),
+                (0.0105, 0.0128, 0.0110),
+                (0.0092, 0.0122, 0.0095),
+            ],
             blend=0.010,
         )
     )
@@ -128,8 +160,18 @@ def arm(c):
     # The back of the hand rises to the wrist: a macaque walks on its fingers and their roots.
     c.add(
         Loft(
-            [(0.0665, 0.044, -0.139), (0.0662, 0.034, -0.158), (0.0660, 0.0235, -0.179), (0.0660, 0.0185, -0.191)],
-            [(0.0088, 0.0118, 0.0095), (0.0072, 0.0135, 0.0085), (0.0060, 0.0162, 0.0085), (0.0048, 0.0166, 0.0080)],
+            [
+                (0.0665, 0.044, -0.139),
+                (0.0662, 0.034, -0.158),
+                (0.0660, 0.0235, -0.179),
+                (0.0660, 0.0185, -0.191),
+            ],
+            [
+                (0.0088, 0.0118, 0.0095),
+                (0.0072, 0.0135, 0.0085),
+                (0.0060, 0.0162, 0.0085),
+                (0.0048, 0.0166, 0.0080),
+            ],
             UP,
             0.006,
         )
@@ -142,7 +184,11 @@ def arm(c):
         # A tendon runs back over the hand from each knuckle.
         c.add(
             Loft(
-                [a + [0, 0.0030, 0.002], [0.066 + 0.55 * x, 0.0345, -0.166], [0.066 + 0.35 * x, 0.0420, -0.150]],
+                [
+                    a + [0, 0.0030, 0.002],
+                    [0.066 + 0.55 * x, 0.0345, -0.166],
+                    [0.066 + 0.35 * x, 0.0420, -0.150],
+                ],
                 [0.0024, 0.0019, 0.0012],
                 blend=0.004,
             )
@@ -150,7 +196,12 @@ def arm(c):
         c.add(digit(a, b, d, e, 1.0 - 0.10 * (i == 3)))
     c.add(
         Loft(
-            [(0.0560, 0.0290, -0.1545), (0.0475, 0.0200, -0.1665), (0.0425, 0.0125, -0.1775), (0.0405, 0.0090, -0.1855)],
+            [
+                (0.0560, 0.0290, -0.1545),
+                (0.0475, 0.0200, -0.1665),
+                (0.0425, 0.0125, -0.1775),
+                (0.0405, 0.0090, -0.1855),
+            ],
             [(0.0050, 0.0052), (0.0042, 0.0045), (0.0038, 0.0043), (0.0026, 0.0034)],
             UP,
             0.004,
@@ -182,7 +233,12 @@ def digit(a, b, d, e, thick):
     """A finger or a toe: thicker at its joints, a pad under its tip."""
     line = [a, a * 0.5 + b * 0.5, b, b * 0.5 + d * 0.5, d, d * 0.45 + e * 0.55, e]
     r = [(0.0046, 0.0047, 0.0052), (0.0037, 0.0040, 0.0046), (0.0042, 0.0044, 0.0040)]
-    r += [(0.0034, 0.0038, 0.0042), (0.0036, 0.0040, 0.0036), (0.0030, 0.0038, 0.0042), (0.0018, 0.0030, 0.0030)]
+    r += [
+        (0.0034, 0.0038, 0.0042),
+        (0.0036, 0.0040, 0.0036),
+        (0.0030, 0.0038, 0.0042),
+        (0.0018, 0.0030, 0.0030),
+    ]
     return Loft(line, [tuple(v * thick for v in q) for q in r], UP, 0.0022, steps=26)
 
 
@@ -190,8 +246,18 @@ def leg(c):
     c.add(Ball((0.034, 0.326, 0.162), (0.032, 0.046, 0.046), blend=0.030))
     c.add(
         Loft(
-            [(0.044, 0.318, 0.148), (0.055, 0.264, 0.134), (0.0635, 0.216, 0.113), (0.066, 0.184, 0.099)],
-            [(0.050, 0.029, 0.052), (0.045, 0.0285, 0.052), (0.031, 0.0245, 0.038), (0.0185, 0.0195, 0.0230)],
+            [
+                (0.044, 0.318, 0.148),
+                (0.055, 0.264, 0.134),
+                (0.0635, 0.216, 0.113),
+                (0.066, 0.184, 0.099),
+            ],
+            [
+                (0.050, 0.029, 0.052),
+                (0.045, 0.0285, 0.052),
+                (0.031, 0.0245, 0.038),
+                (0.0185, 0.0195, 0.0230),
+            ],
             blend=0.026,
         )
     )
@@ -206,8 +272,20 @@ def leg(c):
     c.add(Ball((0.0665, 0.1900, 0.0835), (0.0110, 0.0125, 0.0080), blend=0.014))
     c.add(
         Loft(
-            [(0.066, 0.190, 0.098), (0.0665, 0.156, 0.112), (0.0635, 0.116, 0.131), (0.0585, 0.076, 0.150), (0.0555, 0.047, 0.163)],
-            [(0.0165, 0.0190, 0.0210), (0.0160, 0.0175, 0.0265), (0.0130, 0.0145, 0.0215), (0.0105, 0.0115, 0.0130), (0.0105, 0.0118, 0.0110)],
+            [
+                (0.066, 0.190, 0.098),
+                (0.0665, 0.156, 0.112),
+                (0.0635, 0.116, 0.131),
+                (0.0585, 0.076, 0.150),
+                (0.0555, 0.047, 0.163),
+            ],
+            [
+                (0.0165, 0.0190, 0.0210),
+                (0.0160, 0.0175, 0.0265),
+                (0.0130, 0.0145, 0.0215),
+                (0.0105, 0.0115, 0.0130),
+                (0.0105, 0.0118, 0.0110),
+            ],
             blend=0.012,
         )
     )
@@ -222,8 +300,20 @@ def leg(c):
         c.add(Ball((x, 0.0480, 0.1620), 0.0048, blend=0.008))
     c.add(
         Loft(
-            [(0.0550, 0.0390, 0.1600), (0.0560, 0.0290, 0.1370), (0.0585, 0.0215, 0.1100), (0.0600, 0.0185, 0.0860), (0.0604, 0.0170, 0.0750)],
-            [(0.0110, 0.0125, 0.0320), (0.0098, 0.0125, 0.0220), (0.0080, 0.0145, 0.0150), (0.0062, 0.0160, 0.0120), (0.0048, 0.0162, 0.0100)],
+            [
+                (0.0550, 0.0390, 0.1600),
+                (0.0560, 0.0290, 0.1370),
+                (0.0585, 0.0215, 0.1100),
+                (0.0600, 0.0185, 0.0860),
+                (0.0604, 0.0170, 0.0750),
+            ],
+            [
+                (0.0110, 0.0125, 0.0320),
+                (0.0098, 0.0125, 0.0220),
+                (0.0080, 0.0145, 0.0150),
+                (0.0062, 0.0160, 0.0120),
+                (0.0048, 0.0162, 0.0100),
+            ],
             UP,
             0.008,
         )
@@ -233,7 +323,11 @@ def leg(c):
         c.add(Ball(a + [0, -0.0040, 0.003], (0.0046, 0.0050, 0.0076), blend=0.006))
         c.add(
             Loft(
-                [a + [0, 0.0030, 0.002], [0.0600 + 0.7 * x, 0.0285, 0.106], [0.058 + 0.4 * x, 0.0370, 0.130]],
+                [
+                    a + [0, 0.0030, 0.002],
+                    [0.0600 + 0.7 * x, 0.0285, 0.106],
+                    [0.058 + 0.4 * x, 0.0370, 0.130],
+                ],
                 [0.0023, 0.0019, 0.0012],
                 blend=0.004,
             )
@@ -242,7 +336,12 @@ def leg(c):
     # The great toe stands off like a thumb: a foot grips as well as a hand.
     c.add(
         Loft(
-            [(0.0490, 0.0235, 0.1240), (0.0400, 0.0170, 0.1060), (0.0355, 0.0140, 0.0930), (0.0338, 0.0115, 0.0810)],
+            [
+                (0.0490, 0.0235, 0.1240),
+                (0.0400, 0.0170, 0.1060),
+                (0.0355, 0.0140, 0.0930),
+                (0.0338, 0.0115, 0.0810),
+            ],
             [(0.0082, 0.0085), (0.0062, 0.0066), (0.0054, 0.0060), (0.0036, 0.0046)],
             UP,
             0.007,
@@ -258,7 +357,16 @@ def tail(c):
     c.add(
         Loft(
             [(0, 0.348, 0.160), *TAIL],
-            [(0.018, 0.020), (0.0145, 0.0150), (0.0112, 0.0112), 0.0096, 0.0084, 0.0072, 0.0058, 0.0040],
+            [
+                (0.018, 0.020),
+                (0.0145, 0.0150),
+                (0.0112, 0.0112),
+                0.0096,
+                0.0084,
+                0.0072,
+                0.0058,
+                0.0040,
+            ],
             UP,
             0.022,
             steps=40,
@@ -284,7 +392,13 @@ def skull(c):
     # The brow is a bar right across, over the sockets and round their outer ends.
     c.add(
         Loft(
-            [on(-0.004, 0.0128, 0.0050), on(0.010, 0.0142, 0.0062), on(0.021, 0.0128, 0.0030), on(0.0285, 0.0060, -0.0050), on(0.0295, -0.0040, -0.0100)],
+            [
+                on(-0.004, 0.0128, 0.0050),
+                on(0.010, 0.0142, 0.0062),
+                on(0.021, 0.0128, 0.0030),
+                on(0.0285, 0.0060, -0.0050),
+                on(0.0295, -0.0040, -0.0100),
+            ],
             [0.0052, 0.0056, 0.0056, 0.0052, 0.0050],
             blend=0.009,
         )
@@ -292,7 +406,12 @@ def skull(c):
     # The cheekbone and its arch back to the ear; the chewing muscle under it and on the temple.
     c.add(
         Loft(
-            [on(0.0195, -0.0150, 0.0030), on(0.0275, -0.0140, -0.0060), on(0.0350, -0.0120, -0.0230), on(0.0375, -0.0090, -0.0440)],
+            [
+                on(0.0195, -0.0150, 0.0030),
+                on(0.0275, -0.0140, -0.0060),
+                on(0.0350, -0.0120, -0.0230),
+                on(0.0375, -0.0090, -0.0440),
+            ],
             [0.0070, 0.0076, 0.0068, 0.0058],
             blend=0.012,
         )
@@ -302,7 +421,13 @@ def skull(c):
     # The muzzle: long, square and flat on top, sloping down from between the eyes.
     c.add(
         Loft(
-            [on(0, -0.0270, -0.0140), on(0, -0.0290, 0.0000), on(0, -0.0330, 0.0110), on(0, -0.0385, 0.0190), on(0, -0.0430, 0.0250)],
+            [
+                on(0, -0.0270, -0.0140),
+                on(0, -0.0290, 0.0000),
+                on(0, -0.0330, 0.0110),
+                on(0, -0.0385, 0.0190),
+                on(0, -0.0430, 0.0250),
+            ],
             [
                 (0.0260, 0.0250, 0.0230, 0.0220, 0.0180),
                 (0.0270, 0.0205, 0.0180, 0.0215, 0.0215),
@@ -317,8 +442,20 @@ def skull(c):
     # The nose: a narrow bridge, a flat tip, low wings.
     c.add(
         Loft(
-            [on(0, 0.0060, 0.0050), on(0, -0.0060, 0.0085), on(0, -0.0190, 0.0150), on(0, -0.0300, 0.0225), on(0, -0.0350, 0.0245)],
-            [(0.0040, 0.0060), (0.0036, 0.0056), (0.0036, 0.0060), (0.0040, 0.0066), (0.0040, 0.0060)],
+            [
+                on(0, 0.0060, 0.0050),
+                on(0, -0.0060, 0.0085),
+                on(0, -0.0190, 0.0150),
+                on(0, -0.0300, 0.0225),
+                on(0, -0.0350, 0.0245),
+            ],
+            [
+                (0.0040, 0.0060),
+                (0.0036, 0.0056),
+                (0.0036, 0.0060),
+                (0.0040, 0.0066),
+                (0.0040, 0.0060),
+            ],
             blend=0.008,
         )
     )
@@ -326,7 +463,13 @@ def skull(c):
     # The upper lip is full, and overhangs a little.
     c.add(
         Loft(
-            [on(-0.003, -0.0478, 0.0258), on(0.0066, -0.0478, 0.0238), on(0.0120, -0.0477, 0.0175), on(0.0152, -0.0471, 0.0080), on(0.0164, -0.0466, -0.0020)],
+            [
+                on(-0.003, -0.0478, 0.0258),
+                on(0.0066, -0.0478, 0.0238),
+                on(0.0120, -0.0477, 0.0175),
+                on(0.0152, -0.0471, 0.0080),
+                on(0.0164, -0.0466, -0.0020),
+            ],
             [0.0046, 0.0046, 0.0044, 0.0040, 0.0036],
             blend=0.008,
         )
@@ -351,14 +494,30 @@ def opened(p):
 def hinged(p, a):
     p = np.asarray(p, float)
     c, s, q = np.cos(a), np.sin(a), p - HINGE
-    return HINGE + np.stack([q[..., 0], q[..., 1] * c - q[..., 2] * s, q[..., 1] * s + q[..., 2] * c], -1)
+    return HINGE + np.stack(
+        [q[..., 0], q[..., 1] * c - q[..., 2] * s, q[..., 1] * s + q[..., 2] * c], -1
+    )
 
 
 def jaw(c):
     c.add(
         Loft(
-            opened([on(0.0270, -0.0300, -0.0360), on(0.0230, -0.0510, -0.0280), on(0.0145, -0.0590, -0.0080), on(0.0075, -0.0625, 0.0080), on(-0.002, -0.0635, 0.0145)]),
-            [(0.0120, 0.0080), (0.0110, 0.0080), (0.0096, 0.0068), (0.0086, 0.0066), (0.0080, 0.0066)],
+            opened(
+                [
+                    on(0.0270, -0.0300, -0.0360),
+                    on(0.0230, -0.0510, -0.0280),
+                    on(0.0145, -0.0590, -0.0080),
+                    on(0.0075, -0.0625, 0.0080),
+                    on(-0.002, -0.0635, 0.0145),
+                ]
+            ),
+            [
+                (0.0120, 0.0080),
+                (0.0110, 0.0080),
+                (0.0096, 0.0068),
+                (0.0086, 0.0066),
+                (0.0080, 0.0066),
+            ],
             blend=0.012,
         )
     )
@@ -373,7 +532,11 @@ def jaw(c):
     # The cheek that joins the two behind the corner of the mouth.
     c.add(
         Loft(
-            [on(0.0190, -0.0400, -0.0150), on(0.0188, -0.0500, -0.0165), opened(on(0.0178, -0.0560, -0.0160))],
+            [
+                on(0.0190, -0.0400, -0.0150),
+                on(0.0188, -0.0500, -0.0165),
+                opened(on(0.0178, -0.0560, -0.0160)),
+            ],
             [(0.0062, 0.0100), (0.0056, 0.0100), (0.0060, 0.0100)],
             (1, 0, 0),
             0.007,
@@ -382,7 +545,15 @@ def jaw(c):
     # Lower lip, and the chin that falls back under it.
     c.add(
         Loft(
-            opened([on(-0.003, -0.0572, 0.0222), on(0.0062, -0.0570, 0.0203), on(0.0115, -0.0562, 0.0145), on(0.0147, -0.0550, 0.0055), on(0.0160, -0.0540, -0.0040)]),
+            opened(
+                [
+                    on(-0.003, -0.0572, 0.0222),
+                    on(0.0062, -0.0570, 0.0203),
+                    on(0.0115, -0.0562, 0.0145),
+                    on(0.0147, -0.0550, 0.0055),
+                    on(0.0160, -0.0540, -0.0040),
+                ]
+            ),
             [0.0040, 0.0040, 0.0038, 0.0035, 0.0032],
             blend=0.007,
         )
@@ -398,7 +569,11 @@ def features(c):
     c.add(Ball(EYE + [0, 0.0002, -0.0090], (0.0083, 0.0053, 0.0100), slit, blend=0.0012, less=True))
     c.add(
         Loft(
-            [EYE + [-0.0070, -0.0010, -0.0092], EYE + [-0.0090, -0.0020, -0.0086], EYE + [-0.0106, -0.0030, -0.0086]],
+            [
+                EYE + [-0.0070, -0.0010, -0.0092],
+                EYE + [-0.0090, -0.0020, -0.0086],
+                EYE + [-0.0106, -0.0030, -0.0086],
+            ],
             [0.0019, 0.0011, 0.0006],
             blend=0.0012,
             less=True,
@@ -409,7 +584,12 @@ def features(c):
     # Nostrils: two commas close together, opening forward and down and curling outward.
     c.add(
         Loft(
-            [on(0.0021, -0.0392, 0.0270), on(0.0024, -0.0368, 0.0275), on(0.0035, -0.0345, 0.0268), on(0.0052, -0.0338, 0.0250)],
+            [
+                on(0.0021, -0.0392, 0.0270),
+                on(0.0024, -0.0368, 0.0275),
+                on(0.0035, -0.0345, 0.0268),
+                on(0.0052, -0.0338, 0.0250),
+            ],
             [(0.0036, 0.0006), (0.0042, 0.0010), (0.0034, 0.0010), (0.0016, 0.0005)],
             blend=0.0014,
             less=True,
@@ -449,18 +629,90 @@ def ear(c):
     back = np.cross(look, up)
     back = back if back[2] > 0 else -back
     up = unit(np.cross(back, look)) * np.sign(np.cross(back, look)[1])
-    leaf = lambda b, u, l: root + back * b + up * u + look * l  # noqa: E731
-    line = [leaf(b, u, 0.004) for b, u in ((0.004, -0.021), (0.007, -0.012), (0.012, 0.001), (0.014, 0.012), (0.014, 0.021), (0.0155, 0.0265))]
+    leaf = lambda b, u, o: root + back * b + up * u + look * o  # noqa: E731
+    line = [
+        leaf(b, u, 0.004)
+        for b, u in (
+            (0.004, -0.021),
+            (0.007, -0.012),
+            (0.012, 0.001),
+            (0.014, 0.012),
+            (0.014, 0.021),
+            (0.0155, 0.0265),
+        )
+    ]
     wide = [0.0065, 0.0125, 0.0165, 0.0155, 0.0105, 0.0035]
     c.add(Loft(line, [(0.0030, w) for w in wide], look, 0.006, out=back, steps=24))
-    c.add(Loft([leaf(0.004, -0.010, -0.006), leaf(0.004, 0.006, -0.006)], [(0.010, 0.008), (0.010, 0.008)], look, 0.012, out=back))
+    c.add(
+        Loft(
+            [leaf(0.004, -0.010, -0.006), leaf(0.004, 0.006, -0.006)],
+            [(0.010, 0.008), (0.010, 0.008)],
+            look,
+            0.012,
+            out=back,
+        )
+    )
     # The rim curls forward all the way round; the hollow and the ear's hole inside it.
-    rim = [leaf(-0.0015, 0.0060, 0.0045), leaf(0.0005, 0.0175, 0.0062), leaf(0.0070, 0.0245, 0.0072), leaf(0.0150, 0.0275, 0.0072), leaf(0.0245, 0.0200, 0.0072), leaf(0.0285, 0.0060, 0.0070), leaf(0.0245, -0.0080, 0.0062), leaf(0.0150, -0.0190, 0.0055), leaf(0.0055, -0.0240, 0.0050)]
-    c.add(Loft(rim, [0.0021, 0.0022, 0.0023, 0.0022, 0.0022, 0.0021, 0.0021, 0.0024, 0.0030], look, 0.0030, steps=40, out=back))
-    c.add(Loft([leaf(0.0110, 0.0160, 0.0085), leaf(0.0140, 0.0050, 0.0090), leaf(0.0130, -0.0080, 0.0085)], [(0.0035, 0.0075), (0.0040, 0.0100), (0.0035, 0.0075)], look, 0.004, less=True, out=back))
-    c.add(Loft([leaf(0.0165, 0.0135, 0.0045), leaf(0.0185, 0.0030, 0.0050), leaf(0.0165, -0.0090, 0.0050)], [0.0021, 0.0024, 0.0022], look, 0.004, out=back))
-    c.add(Ball(leaf(0.0070, -0.0050, 0.0040), (0.0042, 0.0055, 0.0060), [back, up, look], blend=0.004, less=True))
-    c.add(Ball(leaf(0.0000, -0.0060, 0.0055), (0.0028, 0.0048, 0.0036), [back, up, look], blend=0.004))
+    rim = [
+        leaf(-0.0015, 0.0060, 0.0045),
+        leaf(0.0005, 0.0175, 0.0062),
+        leaf(0.0070, 0.0245, 0.0072),
+        leaf(0.0150, 0.0275, 0.0072),
+        leaf(0.0245, 0.0200, 0.0072),
+        leaf(0.0285, 0.0060, 0.0070),
+        leaf(0.0245, -0.0080, 0.0062),
+        leaf(0.0150, -0.0190, 0.0055),
+        leaf(0.0055, -0.0240, 0.0050),
+    ]
+    c.add(
+        Loft(
+            rim,
+            [0.0021, 0.0022, 0.0023, 0.0022, 0.0022, 0.0021, 0.0021, 0.0024, 0.0030],
+            look,
+            0.0030,
+            steps=40,
+            out=back,
+        )
+    )
+    c.add(
+        Loft(
+            [
+                leaf(0.0110, 0.0160, 0.0085),
+                leaf(0.0140, 0.0050, 0.0090),
+                leaf(0.0130, -0.0080, 0.0085),
+            ],
+            [(0.0035, 0.0075), (0.0040, 0.0100), (0.0035, 0.0075)],
+            look,
+            0.004,
+            less=True,
+            out=back,
+        )
+    )
+    c.add(
+        Loft(
+            [
+                leaf(0.0165, 0.0135, 0.0045),
+                leaf(0.0185, 0.0030, 0.0050),
+                leaf(0.0165, -0.0090, 0.0050),
+            ],
+            [0.0021, 0.0024, 0.0022],
+            look,
+            0.004,
+            out=back,
+        )
+    )
+    c.add(
+        Ball(
+            leaf(0.0070, -0.0050, 0.0040),
+            (0.0042, 0.0055, 0.0060),
+            [back, up, look],
+            blend=0.004,
+            less=True,
+        )
+    )
+    c.add(
+        Ball(leaf(0.0000, -0.0060, 0.0055), (0.0028, 0.0048, 0.0036), [back, up, look], blend=0.004)
+    )
 
 
 def sculpt(cell=0.0008):
@@ -469,7 +721,12 @@ def sculpt(cell=0.0008):
     for part in (trunk, arm, leg, tail):
         part(c)
     away = lambda y, z: smooth(0.075, 0.105, y)  # noqa: E731
-    c.soften(0.0045, lambda y, z: away(y, z) * smooth(0.20, 0.26, y) * smooth(-0.30, -0.20, z - 0.6 * (y - 0.43)))
+    c.soften(
+        0.0045,
+        lambda y, z: (
+            away(y, z) * smooth(0.20, 0.26, y) * smooth(-0.30, -0.20, z - 0.6 * (y - 0.43))
+        ),
+    )
     c.soften(0.0018, away)
     skull(c)
     c.soften(0.0012, lambda y, z: smooth(0.40, 0.42, y) * smooth(-0.19, -0.21, z))
@@ -567,9 +824,9 @@ def nearer(p):
         )[:, None]
     for middle, on_ in ((KNUCKLE, z < -0.02), (BALL, z > -0.02)):
         low = smooth(0.070, 0.035, y) * on_
-        q += (p - np.c_[middle[0] * side, np.full(len(p), middle[1]), np.full(len(p), middle[2])]) * (
-            1.3 * low
-        )[:, None]
+        q += (
+            p - np.c_[middle[0] * side, np.full(len(p), middle[1]), np.full(len(p), middle[2])]
+        ) * (1.3 * low)[:, None]
     return q
 
 
@@ -639,7 +896,11 @@ class Binding:
         x, y, z = self.p.T
         h = self.h
         self.w[:, self.index["Pelvis"]] = 1
-        for n, up, at in (("Spine1", "Pelvis", 0.079), ("Spine2", "Spine1", 0.0), ("Chest", "Spine2", -0.076)):
+        for n, up, at in (
+            ("Spine1", "Pelvis", 0.079),
+            ("Spine2", "Spine1", 0.0),
+            ("Chest", "Spine2", -0.076),
+        ):
             self.give(n, up, smooth(at + 0.045, at - 0.045, z))
         along = ((y - 0.372) * 0.69 - (z + 0.150) * 0.72) / 0.095
         self.give("Neck", "Chest", smooth(-0.15, 0.55, along) * smooth(-0.115, -0.150, z))
@@ -648,7 +909,9 @@ class Binding:
         self.take("Belly", 0.75 * soft * smooth(0.066, 0.050, x))
 
         # The arm: all of what is surely arm, none of what is surely chest, evenly between.
-        d, _ = to_line(self.p, [(0.024, 0.396, -0.058), (0.044, 0.362, -0.098), (0.057, 0.318, -0.128)])
+        d, _ = to_line(
+            self.p, [(0.024, 0.396, -0.058), (0.044, 0.362, -0.098), (0.057, 0.318, -0.128)]
+        )
         self.take("Collar", 0.85 * smooth(0.062, 0.024, d) * smooth(0.006, 0.036, x) * (z > -0.19))
         upper = (y < 0.255) & (z < -0.055) & (x > 0.046) | (y < 0.275) & (x > 0.078) & (z < -0.08)
         chest = (x < 0.030) | (z > -0.045) & (y > 0.245) | (y > 0.352) | (z < -0.178) & (y > 0.25)
@@ -715,7 +978,9 @@ class Binding:
         # Lips: each draws off its teeth by itself, and the corners pull back.
         rim = np.abs(off) - 0.0
         lip = smooth(0.0125, 0.0035, rim) * smooth(-0.006, 0.004, ahead) * fore * ~h.inside
-        lip = h.even(np.maximum(lip, h.inside * smooth(0.85, 1.0, ring) * smooth(0.008, 0.004, rim)), 2)
+        lip = h.even(
+            np.maximum(lip, h.inside * smooth(0.85, 1.0, ring) * smooth(0.008, 0.004, rim)), 2
+        )
         self.give("UpperLip", "Head", lip * (off > 0) * 0.95)
         self.give("LowerLip", "Jaw", lip * (off < 0) * 0.95)
         away = np.linalg.norm(p - hinged(CORNER, -0.5 * GAPE), axis=1)
@@ -757,9 +1022,13 @@ def pressed(h, p):
                 for a in at
             ]
         )
-        move = 0.0006 * sign + np.interp(turn, at, np.convolve(np.pad(edge, 1, "edge"), [0.25, 0.5, 0.25], "valid"))
+        move = 0.0006 * sign + np.interp(
+            turn, at, np.convolve(np.pad(edge, 1, "edge"), [0.25, 0.5, 0.25], "valid")
+        )
         near = smooth(0.012, 0.002, sign * (up - want) - sign * move)
-        near *= h.head * (h.off * sign > 0) * smooth(-0.022, -0.014, ahead) * smooth(0.4, 0.8, h.ring)
+        near *= (
+            h.head * (h.off * sign > 0) * smooth(-0.022, -0.014, ahead) * smooth(0.4, 0.8, h.ring)
+        )
         p = p - np.array([0, 1.0, 0]) * (move * near)[:, None]
         up = p[:, 1] - LEVEL
     return p
@@ -813,7 +1082,7 @@ DARK = (0.9945, 0.9945)  # a corner of every coat that stays black
 
 def finish(h, b):
     """The mouth shut, hair, bare skin, and what is stuck on: eyes, teeth, tongue, nails."""
-    index, w = b.index, b.w
+    index = b.index
     corner = 0.5 * b.of("Corner")
     h.p = pressed(h, shut(h.p, b.of("Jaw") + b.of("LowerLip") + corner))
     h._weld()
@@ -845,7 +1114,9 @@ def finish(h, b):
     behind = smooth(0.2, 0.8, n[:, 2])
     grow += 0.007 * behind * (b.of("Thigh") + b.of("Fore")) * (1 - inner)
     # On the head: short in front, long on the cheeks, where it is swept back and down.
-    cheek = head * smooth(0.020, 0.032, x) * smooth(-0.004, -0.020, up) * smooth(-0.010, -0.030, ahead)
+    cheek = (
+        head * smooth(0.020, 0.032, x) * smooth(-0.004, -0.020, up) * smooth(-0.010, -0.030, ahead)
+    )
     crown = head * smooth(0.010, 0.020, up) * smooth(0.040, 0.030, x)
     chin = head * smooth(-0.054, -0.060, up)
     front = smooth(-0.045, 0.0, ahead)
@@ -870,21 +1141,29 @@ def finish(h, b):
     beard = smooth(-0.0585, -0.0640, up) * head
     face = np.clip(face * (1 - beard), 0, 1)
     face = np.maximum(face, h.lid)
-    paws = np.clip(sum(b.of(k) for k in ("Hand", "Fingers", "Tips", "Thumb", "Foot", "Toes", "Hallux")), 0, 1)
+    paws = np.clip(
+        sum(b.of(k) for k in ("Hand", "Fingers", "Tips", "Thumb", "Foot", "Toes", "Hallux")), 0, 1
+    )
     digits = np.clip(sum(b.of(k) for k in ("Fingers", "Tips", "Thumb", "Toes", "Hallux")), 0, 1)
     palm = paws * smooth(-0.05, -0.55, n[:, 1]) * smooth(0.046, 0.036, r[:, 1])
     tips = b.of("Tips") + b.of("Toes") * smooth(0.066, 0.056, r[:, 2])
-    seat = smooth(0.0150, 0.0120, np.linalg.norm((r - [0.0185, 0.302, 0.203]) / [1.0, 1.35, 1.0], axis=1))
+    seat = smooth(
+        0.0150, 0.0120, np.linalg.norm((r - [0.0185, 0.302, 0.203]) / [1.0, 1.35, 1.0], axis=1)
+    )
     teat = smooth(0.2575, 0.2530, r[:, 1]) * (np.hypot(x - 0.0245, r[:, 2] + 0.1150) < 0.008)
     ear = h.ear * smooth(0.10, 0.60, h.ear)
     hollow = ear * smooth(-0.1, 0.5, n @ [0, 0, -1] + 0.6 * n[:, 0] * flip[:, 0])
-    bare = np.maximum.reduce([face, 0.55 * ear + 0.45 * hollow, palm, seat, teat, 0.45 * digits, tips])
+    bare = np.maximum.reduce(
+        [face, 0.55 * ear + 0.45 * hollow, palm, seat, teat, 0.45 * digits, tips]
+    )
     kind = h.kind
     kind[h.inside] = KINDS["mouth"]
     grow *= (1 - np.clip(np.maximum.reduce([face, hollow, palm, seat, teat, tips]), 0, 1)) ** 2
     grow = h.even(grow, 2)
     grow[(kind != 0) | (bare > 0.97)] = 0
-    h.own = np.c_[face, ear, np.maximum(palm, 0.8 * digits), seat, paws, tail * along, head, teat, h.lid]
+    h.own = np.c_[
+        face, ear, np.maximum(palm, 0.8 * digits), seat, paws, tail * along, head, teat, h.lid
+    ]
     # In the mouth it says how much of a point is tongue.
     bare[kind == KINDS["mouth"]] = 0
 
@@ -931,7 +1210,9 @@ def nails():
             _, _, d, e = make(x, long_)
             way = unit(e - d)
             up_ = unit(np.array([0, 1.0, 0]) - way * way[1])
-            out.append((d * 0.42 + e * 0.58 + up_ * 0.0033, way, up_, (0.0029, 0.0019, 0.0050), bone))
+            out.append(
+                (d * 0.42 + e * 0.58 + up_ * 0.0033, way, up_, (0.0029, 0.0019, 0.0050), bone)
+            )
     for line, bone in ((FINGER_LINE, "Thumb"), (HALLUX_LINE, "Hallux")):
         a, e = np.array(line[1]), np.array(line[2])
         way = unit(e - a)
@@ -946,11 +1227,18 @@ def nail(at, way, up_, size, rows=7, sides=9):
     p, t = [], []
     for i in range(rows):
         s = -1 + 2 * i / (rows - 1)
-        wide = np.sqrt(max(0.0, 1 - max(0.0, abs(s) - 0.45) ** 2 / 0.31)) if abs(s) < 0.999 else 0.25
+        wide = (
+            np.sqrt(max(0.0, 1 - max(0.0, abs(s) - 0.45) ** 2 / 0.31)) if abs(s) < 0.999 else 0.25
+        )
         for j in range(sides):
             a = np.pi * (j / (sides - 1) - 0.5)
             drop = size[1] * (np.cos(a) * (1 - 0.25 * s * s) - 0.35 * max(0.0, s))
-            p.append(at + way * s * size[2] + across * np.sin(a) * size[0] * wide + up_ * (drop - size[1]))
+            p.append(
+                at
+                + way * s * size[2]
+                + across * np.sin(a) * size[0] * wide
+                + up_ * (drop - size[1])
+            )
     for i in range(rows - 1):
         for j in range(sides - 1):
             a = i * sides + j
@@ -968,7 +1256,15 @@ def tongue(rows=9, sides=12):
         for k in range(sides):
             g = 2 * np.pi * k / sides
             groove = 0.25 * np.exp(-((np.cos(g) / 0.3) ** 2)) * (np.sin(g) > 0)
-            p.append(on(wide * np.cos(g), -0.0565 + 0.0014 * np.sin(np.pi * v) + 0.0028 * (1 - 0.5 * v * v) * np.sin(g) * (1 - groove), -0.022 + 0.038 * v))
+            p.append(
+                on(
+                    wide * np.cos(g),
+                    -0.0565
+                    + 0.0014 * np.sin(np.pi * v)
+                    + 0.0028 * (1 - 0.5 * v * v) * np.sin(g) * (1 - groove),
+                    -0.022 + 0.038 * v,
+                )
+            )
     for i in range(rows - 1):
         for k in range(sides):
             a, b = i * sides + k, i * sides + (k + 1) % sides
@@ -1097,7 +1393,9 @@ def save(folder, bones, h, comb, grow, bare):
     levels = [h.t, thinner(h, extra, 11000, 0.008)]
     levels.append(thinner(h, extra, 3600, 0.024, ("tooth", "mouth", "horn")))
     levels.append(thinner(h, extra, 1000, 0.10, ("tooth", "mouth", "eye", "horn")))
-    sheet = dict(p=h.p, n=n, comb=comb, uv=h.uv, hair=grow, open=open_, bare=bare, kind=h.kind, w=h.w)
+    sheet = dict(
+        p=h.p, n=n, comb=comb, uv=h.uv, hair=grow, open=open_, bare=bare, kind=h.kind, w=h.w
+    )
     sheets = [sheet | dict(t=t) for t in levels] + [locks(h, comb, grow, open_)]
     write(os.path.join(folder, "macaque.hide"), bones, sheets)
     return open_
