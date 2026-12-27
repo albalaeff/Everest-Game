@@ -273,6 +273,54 @@ internal sealed partial class Acting
         Set(lower, new(Frame((way * d - bend).Normalized()), _g[lower].Origin));
     }
 
+    /// <summary>An arm lies on what its owner wears and not in it: gestures are made for a build of figure, not for a down jacket.
+    /// As far as it is drawn in (<paramref name="close"/>) it goes no further out for that than <paramref name="limit"/>.</summary>
+    internal void Lay(int side, Bulk bulk, float weight, float limit, float close)
+    {
+        var (upper, lower, end) = _r.Arms[side];
+        int hips = _r.Pelvis, chest = _r.Spine2;
+        Transform3D low = _r.Bind[hips] * _g[hips].AffineInverse(), high = _r.Bind[chest] * _g[chest].AffineInverse();
+        float from = _r.Bind[hips].Origin.Y, over = _r.Bind[chest].Origin.Y - from;
+        Transform3D hand = _g[end];
+        Vector3 start = _g[upper].Origin, elbow = _g[lower].Origin, wrist = hand.Origin, palm = hand.Basis * V(.09f, .01f, 0);
+        Vector3 bend = elbow, reach = wrist;
+        for (int pass = 0; pass < 4; pass++)
+        {
+            for (int i = 0; i <= 4; i++)
+            {
+                float t = i / 4f;
+                var by = Out(bend.Lerp(reach, t), bulk.Sleeve[i] * .85f) / (t * t + (1 - t) * (1 - t));
+                bend += by * (1 - t);
+                reach += by * t;
+            }
+            reach += Out(reach + palm, .022f);
+            // The elbow stays an upper arm's length away.
+            bend = start + (bend - start).Normalized() * start.DistanceTo(elbow);
+        }
+        reach = wrist.Lerp(reach, weight);
+        bend = elbow.Lerp(bend, weight) - start;
+        // Pressed against somebody, it is rather the cloth that gives.
+        if (close > .01f)
+        {
+            var outward = Square() * V(side == 0 ? 1 : -1, 0, 0);
+            reach -= outward * (Max(0, reach.Dot(outward) - Max(limit, wrist.Dot(outward))) * close);
+            float most = Max(limit, elbow.Dot(outward));
+            bend = Crowds.Elbow.Within(start, reach, start.DistanceTo(elbow), elbow.DistanceTo(wrist), bend, outward, Mathf.Lerp(Max(most, (start + bend).Dot(outward)), most, close));
+        }
+        if (reach.DistanceSquaredTo(wrist) + (start + bend).DistanceSquaredTo(elbow) < 1e-6f) return;
+        Crook(side, reach, bend);
+        Set(end, new(hand.Basis, _g[end].Origin));
+
+        // The clothes are known in the pose they were cut in. The back takes them along between the hips and the chest.
+        Vector3 Out(Vector3 at, float thick)
+        {
+            Vector3 a = low * at, b = high * at;
+            float t = Mathf.SmoothStep(0, 1, ((a.Y + b.Y) / 2 - from) / over);
+            var way = bulk.Out(a.Lerp(b, t), thick);
+            return way == default ? way : (low.Basis.Transposed() * way).Lerp(high.Basis.Transposed() * way, t);
+        }
+    }
+
     /// <summary>No elbow and no hand goes into somebody who comes past: they push it aside. A hand that is
     /// <paramref name="held"/> stays at what it holds. The other body is in the figure's own space.</summary>
     internal void Yield(int side, in Body other, bool held, ref Crowds.Aside elbowed, ref Crowds.Aside handed, float dt)
@@ -342,6 +390,23 @@ internal sealed partial class Acting
         var bend = hip + way * along + pole * Sqrt(Max(0, a * a - along * along));
         Turn(upper, Arc(hip.DirectionTo(knee), hip.DirectionTo(bend)));
         Turn(lower, Arc(_g[lower].Origin.DirectionTo(_g[end].Origin), _g[lower].Origin.DirectionTo(hip + way * d)));
+        Set(end, new(foot.Basis, _g[end].Origin));
+    }
+
+    /// <summary>A knee gives where somebody else's legs come past it: as far as the leg is bent it swings out of their way. The
+    /// legs are in the figure's own space.</summary>
+    internal void Knee(int side, ReadOnlySpan<Vector3> legs, ref Crowds.Aside kneed, float dt)
+    {
+        var (upper, lower, end) = _r.Legs[side];
+        Vector3 hip = _g[upper].Origin, knee = _g[lower].Origin;
+        var foot = _g[end];
+        var by = kneed.Go(Crowds.Elbow.Out(hip, knee, foot.Origin, legs), dt);
+        if (by == default) return;
+        Vector3 way = hip.DirectionTo(foot.Origin), out_ = (knee - hip).Slide(way), to = (knee + by - hip).Slide(way);
+        if (out_.LengthSquared() < 1e-5f || to.LengthSquared() < 1e-5f) return;
+        var bend = hip + (knee - hip).Project(way) + to.Normalized() * out_.Length();
+        Turn(upper, Arc(hip.DirectionTo(knee), hip.DirectionTo(bend)));
+        Turn(lower, Arc(_g[lower].Origin.DirectionTo(_g[end].Origin), _g[lower].Origin.DirectionTo(foot.Origin)));
         Set(end, new(foot.Basis, _g[end].Origin));
     }
 

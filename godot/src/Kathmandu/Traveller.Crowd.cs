@@ -28,6 +28,8 @@ internal sealed partial class Traveller
 
     /// <summary>The player's shoes, for others to step round.</summary>
     internal Footing Shod => _shoes;
+    /// <summary>The player's legs in the world, hip, knee and ankle of the left one and then of the right one.</summary>
+    internal readonly Vector3[] Legs = new Vector3[6];
 
     /// <summary>Where the joints are in the world, for looking closely: hips, chest, neck and head, then for the left side and the
     /// right one shoulder, elbow, wrist, hip, knee, ankle and the ball of the foot.</summary>
@@ -96,11 +98,12 @@ internal sealed partial class Traveller
             new Vector3(0, -.25f, -1).Lerp(new(0, 0, 1), sideways), new Vector3(side * .07f, -.26f, -.04f), press.Brace * .94f, .4f + .3f * sideways);
     }
 
-    // The arm on the side where somebody comes past stays within the width of the body.
+    // The arm on the side where somebody comes past stays within the width of the body. Sideways, the one that leads goes ahead.
     private void Narrow(Limb limb)
     {
         if (Among is not { } press) return;
-        float weight = Mathf.SmoothStep(0, .4f, press.Tuck(limb.Side)), limit = press.Build.Half + press.Build.Deep - .045f;
+        float leads = Mathf.SmoothStep(.35f, .95f, Mathf.Abs(press.Turn)) * (.5f + .5f * limb.Side * _leading.At);
+        float weight = Mathf.SmoothStep(0, .4f, press.Tuck(limb.Side)) * (1 - leads), limit = press.Build.Half + press.Build.Deep - .045f;
         if (weight < .01f) return;
         var outward = new Basis(Vector3.Up, press.Turn - _hips) * new Vector3(limb.Side, 0, 0);
         Transform3D hand = Pose(limb.Wrist);
@@ -110,6 +113,18 @@ internal sealed partial class Traveller
         limit = Mathf.Lerp(Mathf.Max(limit, elbow.Dot(outward)), limit, weight);
         Reach(limb.Arm, limb.Elbow, limb.Wrist, wrist, Crowds.Elbow.Within(start, wrist, upper, lower, elbow - start, outward, limit));
         Orient(limb.Wrist, hand.Basis);
+    }
+
+    // Going sideways a knee bends along the way and not out of it, where somebody stands.
+    private Vector3 Close(Limb limb, Vector3 foot, Vector3 pole)
+    {
+        float much = Mathf.SmoothStep(.2f, .7f, Mathf.Abs(Among?.Turn ?? 0));
+        if (much <= 0) return pole;
+        Vector3 hip = Pose(limb.Hip).Origin, knee = Pose(limb.Knee).Origin;
+        var way = new Basis(Vector3.Up, -_hips);
+        var beside = way * new Vector3(limb.Side, 0, 0);
+        float most = Mathf.Max(hip.Dot(beside), foot.Dot(beside)) + Mathf.Lerp(.12f, .005f, much);
+        return Crowds.Elbow.Within(hip, foot, hip.DistanceTo(knee), knee.DistanceTo(Pose(limb.Foot).Origin), pole, beside, most, way * Vector3.Forward);
     }
 
     // From the wrist to the middle of the palm.

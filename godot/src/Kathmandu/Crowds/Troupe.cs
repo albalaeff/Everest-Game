@@ -46,6 +46,7 @@ internal sealed class Troupe
     private Vector3 _eye, _player, _origin;
     private Body _you;
     private Footing? _shod;
+    private Vector3[] _legs = [];
     private float _tan, _scale, _dt;
     private bool _drawn;
 
@@ -100,9 +101,11 @@ internal sealed class Troupe
         return new() { AlbedoTexture = spot, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, RenderPriority = 1 };
     }
 
-    internal void Begin(float dt, Camera3D eye, Vector3 player, Body you, Footing? shod = null)
+    /// <summary>A new frame. Of the player's own body the people need to know where the shoes and the <paramref name="legs"/>
+    /// are, from hip to ankle, as long as they walk about.</summary>
+    internal void Begin(float dt, Camera3D eye, Vector3 player, Body you, Footing? shod = null, Vector3[]? legs = null)
     {
-        (_dt, _eye, _player, _you, _shod) = (dt, eye.GlobalPosition, player, you, shod);
+        (_dt, _eye, _player, _you, _shod, _legs) = (dt, eye.GlobalPosition, player, you, shod, legs ?? []);
         _view = eye.GlobalTransform.AffineInverse();
         _tan = Tan(Mathf.DegToRad(eye.Fov) / 2) * 1.9f;
         _scale = 60 / eye.Fov;
@@ -133,7 +136,7 @@ internal sealed class Troupe
         // Even one behind the eye goes on standing on their own feet.
         if (live is not null && _acting.TryGetValue(f.Look.Moves, out var acting))
         {
-            live.Pose(f, acting, _dt, _player, _you, _shod, ground, _pixels.AsSpan(live.Row * _width * 4, f.Look.Rig.Count * 12));
+            live.Pose(f, acting, _dt, _player, _you, _shod, _legs, ground, _pixels.AsSpan(live.Row * _width * 4, f.Look.Rig.Count * 12));
             Posed?.Invoke(f, acting);
         }
         if (d > 11 && (seen.Z > 1 || Abs(seen.X) > -seen.Z * _tan * 1.25f + 2)) return;

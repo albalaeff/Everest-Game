@@ -281,7 +281,7 @@ internal sealed partial class Traveller
             var foot = ankles[i];
             // Knees go where the walk goes rather than where the hips point.
             var pole = new Basis(Vector3.Up, -_hips * .75f) * (Vector3.Forward + Vector3.Right * limb.Side * (.12f + cue.Squat * 1.05f));
-            Reach(limb.Hip, limb.Knee, limb.Foot, foot.Origin, pole);
+            Reach(limb.Hip, limb.Knee, limb.Foot, foot.Origin, Close(limb, foot.Origin, pole));
             Orient(limb.Foot, foot.Basis);
             if (cue.Free || !laden) Arms(limb);
             var hold = limb.Side < 0 ? cue.Left : cue.Right;
@@ -290,6 +290,8 @@ internal sealed partial class Traveller
             if (hold.Weight < .01f) Narrow(limb);
             Yield(limb, dt);
         }
+        for (int i = 0; i < 2; i++)
+            (Legs[i * 3], Legs[i * 3 + 1], Legs[i * 3 + 2]) = (_root.Transform * Pose(_sides[i].Hip).Origin, _root.Transform * Pose(_sides[i].Knee).Origin, _root.Transform * Pose(_sides[i].Foot).Origin);
     }
 
     internal void Drive(ExpeditionCar car)

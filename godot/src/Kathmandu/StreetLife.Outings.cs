@@ -26,15 +26,35 @@ internal sealed partial class StreetLife
         internal bool Away => _leg != Leg.Home;
 
         private static Vector3 Lifted(Flat p) => new(p.X, 0, p.Y);
-        private Vector3 Near => Lifted(left ? over.Left : over.Right);
-        private Vector3 Far => Lifted(left ? over.Right : over.Left);
+        // Which of the zebra's stripes they take: not the one somebody else waits at.
+        private float _stripe;
+        private Vector3 Stripe => LeftOf(Lifted(Flat.Normalize(over.Right - over.Left))) * _stripe;
+        private Vector3 Near => Lifted(left ? over.Left : over.Right) + Stripe;
+        private Vector3 Far => Lifted(left ? over.Right : over.Left) + Stripe;
+
+        private void Choose(StreetLife life, Walker p)
+        {
+            int first = p.Person.Id % 5;
+            for (int i = 0; i < 5; i++)
+            {
+                _stripe = ((first + i * 2) % 5 - 2) * .4f;
+                if (Free(Near) && Free(Far)) return;
+            }
+
+            bool Free(Vector3 at)
+            {
+                foreach (var o in life._near)
+                    if (o != p && (o.Standing || o.Over is { Crossing: true }) && ((o.Here - at) with { Y = 0 }).LengthSquared() < .4f) return false;
+                return true;
+            }
+        }
 
         /// <summary>True while the errand has them.</summary>
         internal bool Step(StreetLife life, Walker p, float dt)
         {
             if (p.Chat > 0 && _walk == null && Away)
             {
-                Stand(p, dt, p.Look - p.Body.Position);
+                life.Stand(p, dt, p.Look - p.Body.Position);
                 return true;
             }
             switch (_leg)
@@ -43,6 +63,7 @@ internal sealed partial class StreetLife
                     // Out they go between one thing and the next, not in a downpour.
                     if ((_rest -= dt) > 0 || !p.Standing || p.Sheltering || p.Chat > 0 || life._day.Rain > .35f) return false;
                     _leg = Leg.Out;
+                    Choose(life, p);
                     return true;
                 case Leg.Out:
                     if (Reach(life, p, Near, dt)) Set(life, p, Leg.Across, left);
@@ -53,8 +74,10 @@ internal sealed partial class StreetLife
                 case Leg.There:
                     if (Reach(life, p, there, dt))
                     {
-                        Stand(p, dt, look);
-                        if ((_rest -= dt) < 0) _leg = Leg.Back;
+                        life.Stand(p, dt, look);
+                        if ((_rest -= dt) >= 0) return true;
+                        _leg = Leg.Back;
+                        Choose(life, p);
                     }
                     return true;
                 case Leg.Back:
@@ -84,18 +107,21 @@ internal sealed partial class StreetLife
         private bool Over(StreetLife life, Walker p, float dt)
         {
             if (_walk is not { } walk) return true;
-            var to = life.Ground(Lifted(walk.At));
-            // The last step up to the kerb closes over a few frames.
-            var at = p.Body.Position.Lerp(to, walk.Walking || walk.Done ? 1 : 1 - MathF.Exp(-5 * dt));
-            float step = (at - p.Body.Position).Length();
-            p.Body.Position = life.Ground(at);
-            FaceToward(p, Lifted(walk.Heading), dt);
-            if (step > .2f * dt)
+            var off = (Lifted(walk.At) + Stripe - p.Body.Position) with { Y = 0 };
+            var ahead = Lifted(walk.Heading);
+            bool backing = off.Dot(ahead) < 0;
+            // A step up to the kerb or back from it, and then over the road as fast as they said, or a little faster to catch up.
+            float far = off.Length(), most = walk.Walking || walk.Done ? 1.5f + far : .8f;
+            p.Speed = Mathf.MoveToward(p.Speed, Math.Min(most, far / Math.Max(dt, .001f)), dt * 4);
+            float step = Math.Min(far, p.Speed * dt);
+            if (far > .02f && step > .1f * dt)
             {
-                p.Speed = step / Math.Max(dt, .001f);
-                life.Stride(p, step, backing: !walk.Walking, covered: false);
+                p.Body.Position = life.Ground(p.Body.Position + off / far * step);
+                p.Going = off / far * p.Speed;
+                FaceToward(p, ahead, dt);
+                life.Stride(p, step, backing, covered: false);
             }
-            else Stand(p, dt, Lifted(walk.Heading));
+            else life.Stand(p, dt, ahead);
             if (!walk.Done) return false;
             _walk = null;
             return true;

@@ -88,6 +88,8 @@ public partial class City : Node3D
         _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, _troupe, fleet) { Among = _passage };
         _passage.Throngs.Add(_crowd);
         _life.Bazaar = _crowd;
+        _life.Dress(_troupe, _passage, _feet);
+        _life.Say = Say;
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
         BuildLuggage();
@@ -107,6 +109,7 @@ public partial class City : Node3D
         _camera.Rotation = new(_pitch, _yaw, 0);
         if (_checking) CallDeferred(nameof(CheckCity));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_CROWD") != "") CallDeferred(nameof(WatchCrowd));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_STROLL") != "") CallDeferred(nameof(Stroll));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HILL") != "") CallDeferred(nameof(CheckHill));
@@ -285,7 +288,7 @@ public partial class City : Node3D
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (HillAction(false) != "") HillAction(true);
         else if (OldTownAction(true) != "" || TouchWheels()) return;
-        else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
+        else _life.Hello(Player, _yaw);
     }
 
     internal void Handle(InputEvent input)
@@ -367,7 +370,7 @@ public partial class City : Node3D
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 ReturnToArrivals();
         }
-        if (Loading || AtDoor || Driving) _passage.Rest(dt);
+        if (Loading || AtDoor || Driving) _passage.Rest(dt, Driving ? null : _yaw);
         if (Trip.Stowed) RideAlong();
         Kora(dt);
         _life.DoorInUse = AtDoor;
@@ -458,8 +461,9 @@ public partial class City : Node3D
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
         {
-            _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod);
+            _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod, Driving ? null : _traveller.Legs);
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
+            _life.Draw();
             _troupe.End();
             _occupants.Step(dt, eye);
             _overlay?.Step(eye.GlobalPosition, _life.Cost);

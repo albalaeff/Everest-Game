@@ -47,8 +47,7 @@ public partial class City
             foreach (string keys in part[4].Split(','))
             {
                 int n = keys.TakeWhile(c => !char.IsDigit(c) && c != '.').Count();
-                var down = keys[..n].Select(c => c switch { 'W' => Key.W, 'A' => Key.A, 'S' => Key.S, 'D' => Key.D, 'E' => Key.E, '^' => Key.Shift, '<' => Key.Left, '>' => Key.Right, _ => Key.None }).Where(k => k != Key.None).ToArray();
-                foreach (var key in down) Press(key, true);
+                Hold(keys[..n], true);
                 for (int i = 0; i < Number(keys[n..]) * 60; i++, tick++)
                 {
                     bool shoot = tick % ticks == 0 && folder.Length > 0;
@@ -68,18 +67,24 @@ public partial class City
                     using var image = GetViewport().GetTexture().GetImage();
                     image.SaveJpg(System.IO.Path.Combine(folder, $"{part[0]}-{picture++:000}.jpg"), .92f);
                 }
-                foreach (var key in down) Press(key, false);
+                Hold(keys[..n], false);
             }
             GD.Print($"STROLL {part[0]} {picture} pictures, at {Player - Streets.Ason}");
         }
         GD.Print("STROLL done");
         GetTree().Quit();
+    }
 
-        static void Press(Key key, bool down)
+    // The keys "W", "^WD" and so on, held down or let go of as at the keyboard.
+    private static void Hold(string keys, bool down)
+    {
+        foreach (char c in keys)
         {
+            var key = c switch { 'W' => Key.W, 'A' => Key.A, 'S' => Key.S, 'D' => Key.D, 'E' => Key.E, '^' => Key.Shift, '<' => Key.Left, '>' => Key.Right, _ => Key.None };
+            if (key == Key.None) continue;
             using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
             Input.ParseInputEvent(e);
-            Input.FlushBufferedEvents();
         }
+        Input.FlushBufferedEvents();
     }
 }

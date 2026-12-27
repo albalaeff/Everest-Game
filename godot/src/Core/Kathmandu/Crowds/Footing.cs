@@ -24,8 +24,9 @@ internal sealed class Footing
         internal float Air = -1;
         internal Vector2 Held, Spot;
         internal float Toe, Way;
-        /// <summary>How far aside it goes for a shoe of somebody else's.</summary>
+        /// <summary>How far aside it goes for a shoe of somebody else's, and how much that one wants the very place where it stands.</summary>
         internal Vector2 Round;
+        internal float Wanted;
         internal Vector2 At => Spot + Shift;
         /// <summary>From where the animation has it to where it really is, on the ground's plan.</summary>
         internal Vector2 Moved => Shift + Round;
@@ -68,7 +69,7 @@ internal sealed class Footing
             var shoe = i == 0 ? left : right;
             foot.Spot = hips + Body.Left(yaw) * shoe.Spot.X + Body.Ahead(yaw) * shoe.Spot.Y;
             foot.Way = yaw + shoe.Toe;
-            Avoid(foot, foot.Spot + (walking ? default : velocity * .15f), others, dt);
+            Avoid(foot, foot.Spot + (walking ? default : velocity * .15f), hips, others, dt);
             if (!_begun) (foot.Shift, foot.Turn, foot.Lift, foot.Air, foot.Down, foot.Held, foot.Toe) = (default, 0, 0, -1, true, foot.Spot, foot.Way);
             else if (walking) Stride(foot, shoe.Down, dt);
             else if (!foot.Down && foot.Air < 0) Break(foot, velocity);
@@ -81,17 +82,31 @@ internal sealed class Footing
         Weight += (carried - Weight) * (1 - MathF.Exp(-dt * 14));
     }
 
-    // Beside a foot that is there already, not on it. The next step takes it back.
-    private void Avoid(Foot foot, Vector2 to, ReadOnlySpan<Body> others, float dt)
+    // Beside a foot that is there already, not on it, and on this side of it: legs would cross beyond it. The next step takes
+    // it back.
+    private void Avoid(Foot foot, Vector2 to, Vector2 hips, ReadOnlySpan<Body> others, float dt)
     {
         var sole = new Body(to - Body.Ahead(foot.Way) * .05f, foot.Way + MathF.PI / 2, new(.08f, .046f));
         Vector2 round = default;
+        foot.Wanted = 0;
         foreach (var other in others)
         {
-            var (gap, away, _) = (sole with { At = sole.At + round }).From(other);
-            if (gap < .012f) round += away * (.012f - gap);
+            foot.Wanted = MathF.Max(foot.Wanted, Math.Clamp(1 - foot.Sole.From(other).Gap / .1f, 0, 1));
+            var here = sole with { At = sole.At + round };
+            var (gap, away, _) = here.From(other);
+            if (gap >= .012f) continue;
+            float need = .012f - gap;
+            var home = hips - other.At;
+            if (home.Length() is > .06f and var far && Vector2.Dot(away, home /= far) < .5f)
+            {
+                // Back the way it came from the hips, as far as it takes to be clear of it.
+                away = home;
+                need = 0;
+                for (int i = 0; i < 4; i++) need += MathF.Max(0, .012f - (here with { At = here.At + away * need }).From(other).Gap);
+            }
+            round += away * need;
         }
-        if (round.Length() is var far && far > .14f) round *= .14f / far;
+        if (round.Length() is var most && most > .17f) round *= .17f / most;
         foot.Round = _begun ? foot.Round + (round - foot.Round) * (1 - MathF.Exp(-dt * 13)) : default;
         foot.Spot += foot.Round;
     }
@@ -158,12 +173,13 @@ internal sealed class Footing
             Land(foot, foot.At, foot.Way + foot.Turn);
             _rest = .04f;
         }
-        float Off(Foot f) => MathF.Max(f.Shift.Length() / Lag, MathF.Abs(f.Turn) / Twist);
+        // A shoe that has to go anyway goes sooner where somebody else is about to step.
+        float Off(Foot f) => MathF.Max(f.Shift.Length() / Lag, MathF.Abs(f.Turn) / Twist) is var off && off > .5f ? off + 2 * f.Wanted : off;
         // Whoever is shoved does not wait for the first shoe to land.
         if (Feet[0].Air >= 0 != Feet[1].Air >= 0)
         {
             var (up, down) = Feet[0].Air >= 0 ? (Feet[0], Feet[1]) : (Feet[1], Feet[0]);
-            if (speed > 1.1f && up.Air > .55f && Off(down) > 2.6f) Lift(down);
+            if (speed > 1.1f - .6f * down.Wanted && up.Air > .55f - .3f * down.Wanted && Off(down) > 2.6f) Lift(down);
         }
         if (Feet[0].Air >= 0 || Feet[1].Air >= 0 || _rest > 0) return;
         float a = Off(Feet[0]), b = Off(Feet[1]);

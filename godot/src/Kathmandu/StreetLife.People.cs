@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
+using Everest.Kathmandu.Asan;
+using Everest.Kathmandu.Crowds;
+using Godot;
+using static Everest.Kathmandu.Streets;
+using static System.MathF;
+using Busy = Everest.Core.Kathmandu.Crowds.Busy;
+
+namespace Everest.Kathmandu;
+
+// The people of the streets as they are seen, and as the player meets them. StreetLife moves them on, the troupe it shares
+// with the bazaar draws them, and the player comes past them by the bazaar's rules.
+internal sealed partial class StreetLife : IThrong
+{
+    /// <summary>What somebody stands there for.</summary>
+    internal enum Purpose { None, Wait, Window, Talk, Listen, Answer, Pray, Sell }
+
+    // Where they come into sight and go out of it again, walking on plainly beyond where the engine's walls count.
+    private const float Seen = 114, Gone = 122;
+    private Troupe? _troupe;
+    private Passage? _among;
+    private CharacterBody3D? _player;
+    private readonly List<Walker> _afar = [];
+    private readonly Random _whim = new(307);
+    private Func<Vector3, float> _under = null!;
+    private Vector3 _seen;
+    private int _tick;
+
+    private bool Woman(Walker p) => p.Shape is { } s ? s.Look.Rig.Woman : _cast[p.Style].ResourcePath.Contains("Female");
+
+    /// <summary>Everybody is one of the wardrobe's figures but those whose hands have work of their own (the stall, the broom,
+    /// the courtyard) and the hall's staff in their uniforms.</summary>
+    internal void Dress(Troupe troupe, Passage among, CharacterBody3D player)
+    {
+        (_troupe, _among, _player, _under) = (troupe, among, player, _grade.Height);
+        foreach (var p in _people)
+        {
+            bool staff = p.Person.Job == Trade.Clerk || p.Person.Job == Trade.Runner && p.FloorTrim > 0;
+            if (staff || p == _vendor || p == _sweeper || p == _resident || p == _courier || p.Person.Job == Trade.Buyer) continue;
+            Clothe(p);
+        }
+        among.Throngs.Add(this);
+        GD.Print($"Street life: {_people.Count(p => p.Shape is not null)} of them from the wardrobe");
+    }
+
+    private readonly Dictionary<Asan.Rig, List<(Vector3 At, Look Look)>> _worn = [];
+
+    private void Clothe(Walker p)
+    {
+        p.Wall = Houses(p);
+        var middle = (p.A + p.B) / 2;
+        // Of all who would do, whose double is furthest off, and whose brother.
+        Look best = null!;
+        float most = -1;
+        foreach (var look in _troupe!.Looks)
+        {
+            float suits = Suits(p, look);
+            if (suits <= 0) continue;
+            float far = 150;
+            if (_worn.TryGetValue(look.Rig, out var others))
+                foreach (var (at, worn) in others) far = Min(far, at.DistanceTo(middle) * (worn == look ? 1 : 1.5f));
+            float worth = far * suits + 40 * _whim.NextSingle();
+            if (worth > most) (most, best) = (worth, look);
+        }
+        if (!_worn.TryGetValue(best.Rig, out var list)) _worn[best.Rig] = list = [];
+        list.Add((middle, best));
+        p.Beads = p.Person.Job == Trade.Pilgrim && !p.ByWall && (best.Role & (Role.Elder | Role.Devotee)) != 0 && _whim.NextSingle() < .5f;
+        p.Shape = new Figure
+        {
+            Look = best, Seed = _whim.NextSingle() * 97, Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
+            Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
+        };
+        p.Whim = 3 * _whim.NextSingle();
+    }
+
+    // ---- for a check to look at them (City.CrowdCheck.cs)
+
+    /// <summary>Somebody in sight, near or far.</summary>
+    internal readonly record struct Folk(object Who, string What, Vector3 At, float Yaw, float Speed, Figure Shape, Passer Pass, bool Near, bool Standing, bool Talks, float Stuck, float Kerb);
+
+    internal IEnumerable<Folk> Sights()
+    {
+        foreach (var p in _near.Concat(_afar))
+            if (p.Shape is { } s)
+                yield return new(p, $"{p.Person.Job} {p.Person.Id} at {p.Body.Position.X:F1} {p.Body.Position.Z:F1}, {s.Clip}, {p.Purpose}, {p.Speed:F2} m/s{(p.Stuck > 1 ? At(p) : "")}", p.Here, s.Yaw + p.Pass!.Swivel, p.Speed, s,
+                    p.Pass, p.Body.Visible, p.Standing, p.Chat > 0, p.Stuck, p.Wall == Vector3.Zero ? 9 : (p.Body.Position - p.A).Dot(p.Wall));
+    }
+
+    // What stands in somebody's way.
+    private string At(Walker p)
+    {
+        var way = ((p.Sheltering ? p.Awning : p.Target) - p.Body.Position) with { Y = 0 };
+        if (!p.Body.Visible || !p.Body.TestMove(p.Body.Transform, Lane(p, way, way.Normalized()) * .3f, _met)) return $", nothing at {way.Length():F1} m from the goal";
+        var by = (Node3D)_met.GetCollider();
+        return $", against {by.Name} at {by.GlobalPosition.X:F2} {by.GlobalPosition.Z:F2}, touching at {_met.GetPosition().X:F2} {_met.GetPosition().Y:F2} {_met.GetPosition().Z:F2}, {way.Length():F1} m from the goal, {(p.Body.Position - p.A).Dot(p.Wall):F2} towards the wall";
+    }
+
+    private int _own;
+
+    /// <summary>One more, who stands at a place looking one way, or walks from it to another.</summary>
+    internal Passer Extra(Vector3 from, Vector3 to, float yaw)
+    {
+        if (_own == 0) _own = _people.Count;
+        var p = Person(from, to, yaw, 1, Trade.Neighbour);
+        p.Body.Position = Ground(from);
+        (p.Facing, p.Work, p.Cooldown) = (Vector3.Forward.Rotated(Vector3.Up, yaw), to, 1e6f);
+        Clothe(p);
+        if (from != to) p.Person.Plan(_day);
+        return p.Pass!;
+    }
+
+    /// <summary>All of those gone again.</summary>
+    internal void Dismiss()
+    {
+        if (_own == 0) return;
+        foreach (var p in _people.Skip(_own))
+        {
+            if (p.Shown) { Show(p, false); p.Afar = false; }
+            p.Body.QueueFree();
+        }
+        _people.RemoveRange(_own, _people.Count - _own);
+        _own = 0;
+    }
+
+    // How well a cut goes with what somebody is about, 0 not at all.
+    private static float Suits(Walker p, Look look)
+    {
+        bool Is(Role role) => (look.Role & role) != 0;
+        // Where the visitors go.
+        bool abroad = p.A.DistanceSquaredTo(Durbar) < 90 * 90 || p.A.DistanceSquaredTo(Thamel) < 110 * 110;
+        if (look.Load != Prop.Always || look.Cut is 'b' or 'g') return 0;
+        return p.Person.Job switch
+        {
+            Trade.Pilgrim => Is(Role.Devotee | Role.Elder) ? 1 : look.Cut is 'j' or 'v' ? .5f : 0,
+            Trade.Keeper => Is(Role.Keeper) ? 1 : 0,
+            Trade.Guide => look.Cut is 'j' or 'v' ? 1 : look.Cut == 'c' ? .6f : 0,
+            Trade.Runner => look.Cut is 'j' or 'c' ? 1 : Is(Role.Shopper) && !look.Rig.Woman ? .7f : 0,
+            Trade.Passenger => look.Cut is 'c' or 'j' or 't' or 'k' ? 1 : Is(Role.Shopper) ? .6f : 0,
+            Trade.Visitor when abroad => look.Cut == 't' ? 1.3f : look.Cut is 'c' or 'j' ? .6f : Is(Role.Shopper) ? .5f : 0,
+            _ => Is(Role.Shopper | Role.Elder) ? 1 : look.Cut is 'j' or 'v' ? .8f : 0
+        };
+    }
+
+    // Which way the houses are from the middle of a pavement.
+    private static Vector3 Houses(Walker p)
+    {
+        if (p.A == p.B || p.FloorTrim > 0) return Vector3.Zero;
+        var middle = (p.A + p.B) / 2;
+        var way = p.A.DirectionTo(p.B);
+        foreach (var road in Roads)
+        {
+            var off = middle - road.Nearest(middle);
+            if (Abs(off.Length() - road.Width / 2 - .92f) < .06f && Abs(road.Dir.Dot(way)) > .999f) return off.Normalized();
+        }
+        return Vector3.Zero;
+    }
+
+    // Out of sight: whatever they were at is over.
+    private void Rest(Walker p)
+    {
+        p.Over?.Leave(p.Body);
+        if (p == _guest) _guest = null;
+        (p.With, p.Chat, p.Nook, p.Past, p.Dodge, p.Aside, p.Slow) = (null, 0, null, null, 0, 0, 1);
+        p.Pass!.Reset();
+    }
+
+    private void Rouse(Walker p)
+    {
+        var s = p.Shape!;
+        (p.Standing, p.Think, p.Speed, p.Chat, p.Toward, p.Swing, p.Going) = (true, 0, 0, 0, p.Body.Rotation.Y, 0, Vector3.Zero);
+        s.Begin(Clip.Stand, true);
+        (s.Speed, s.Frame) = (0, _whim.NextSingle() * (s.Look.Rows[Clip.Stand].Count - 1));
+        Follow(p);
+    }
+
+    /// <summary>Who is near the player, and what they are at.</summary>
+    public void Near(Vector3 at, float within, List<Passer> into)
+    {
+        foreach (var p in _near)
+        {
+            // Hari walks with the bazaar's people.
+            if (p == _courier) continue;
+            var off = p.Body.Position - at;
+            bool near = off.X * off.X + off.Z * off.Z < within * within && Abs(off.Y) < 2;
+            // Whoever is still on the way back to what they did is seen to it.
+            if (near || p.Pass is { Settled: false }) into.Add(Tell(p));
+        }
+    }
+
+    private Passer Tell(Walker p)
+    {
+        bool woman = Woman(p);
+        var q = p.Pass ??= new Passer { Open = !woman, Temper = .8f + .4f * _whim.NextSingle() };
+        float size = p.Shape?.Size ?? 1;
+        (q.At, q.Yaw, q.Busy) = (Passage.Plan(p.Body.Position), p.Body.Rotation.Y + PI, Doing(p));
+        q.Build = woman ? new(.095f * size, .135f * size) : new(.105f * size, .145f * size);
+        q.Going = q.Busy is Busy.Walking or Busy.Wheel ? Passage.Plan(p.Going) : default;
+        return q;
+    }
+
+    private Busy Doing(Walker p)
+    {
+        if (p.Shape is null && p.Person.Job != Trade.Buyer) return Busy.Fixed;
+        if (p.Person.Job == Trade.Keeper) return Busy.Browsing;
+        if (p.Shape?.Clip == Clip.WalkWheels) return Busy.Wheel;
+        if (!p.Standing || p.Over is { Crossing: true }) return Busy.Walking;
+        return p.Purpose is Purpose.Window or Purpose.Pray ? Busy.Browsing : Busy.Idle;
+    }
+
+    // Somebody on their way goes on from where they have been pushed to.
+    private void Carried(Walker p)
+    {
+        if (p.Pass is not { } q || q.Off == default) return;
+        var by = q.Absorb();
+        p.Body.Position = Ground(p.Body.Position + new Vector3(by.X, 0, by.Y));
+    }
+
+    /// <summary>Everybody in sight, for the troupe to draw.</summary>
+    internal void Draw()
+    {
+        foreach (var p in _near) if (p.Shape is { } s) _troupe!.Show(s, ground: p.FloorTrim > 0 ? null : _under);
+        foreach (var p in _afar) _troupe!.Show(p.Shape!);
+    }
+
+    // From where the engine's walls no longer count to where nobody could make them out they only go on their way.
+    private void Distant(Walker p, float distance, float dt)
+    {
+        if (p.Shape is null || Indoors(p)) return;
+        bool afar = distance < (p.Afar ? Gone * Gone : Seen * Seen) && !p.Absent && (p.Afar || About(p));
+        if (afar && !p.Afar) Rouse(p);
+        else if (!afar && p.Afar) Rest(p);
+        p.Afar = afar;
+        if (!afar) return;
+        _afar.Add(p);
+        Think(p, dt);
+        Act(p, dt, false);
+        Turn(p, dt);
+        Manner(p, dt);
+    }
+
+    private static bool Indoors(Walker p) => p.FloorTrim > 0 || p.Room != null;
+
+    // Who is out at this hour. It is settled when they come into sight: nobody vanishes at noon.
+    private bool About(Walker p)
+    {
+        if (p.Hawks) return !_day.Bandh && _day.Minute is > 380 and < 1190;
+        if (p.A == p.B || p.Person.Job is not (Trade.Neighbour or Trade.Visitor or Trade.Runner)) return true;
+        return p.Person.Id * 37 % 100 < 100 * _day.Activity(p.A.X < -390);
+    }
+
+    // Whoever has a model of their own makes room with it, over the spot where their body stands.
+    private static void Shift(Walker p)
+    {
+        if (p.Pass is not { } q || p.Model is not { } model) return;
+        model.Position = p.Body.Basis.Inverse() * new Vector3(q.Off.X, 0, q.Off.Y) + Vector3.Up * (p.FloorTrim - .005f);
+        model.Rotation = Vector3.Up * (PI + q.Swivel);
+    }
+
+    // What the player's coming near changes: a shopkeeper looks up at a customer, whoever could be asked something at
+    // whoever stops before them.
+    private void Attend(Walker p, Vector3 viewer, float dt)
+    {
+        if (p.ByWall) Wheels(p, dt);
+        p.Heeds = p == _host;
+        if (p.Person.Job != Trade.Keeper) return;
+        var customer = p.Body.ToLocal(viewer);
+        p.Heeds = customer.Z is < -.55f and > -4.7f && Abs(customer.X) < 3.2f;
+    }
+
+    // The right hand of somebody who walks along the wall lies on its prayer wheels, and they turn once it does. It is off
+    // them while they stand and talk, and past the way in.
+    private void Wheels(Walker p, float dt)
+    {
+        var (s, at) = (p.Shape!, p.Here);
+        var palm = _stupa.Feel(at, .3f);
+        p.OnWheels = p.Speed > .3f && _stupa.Beside(at).Off < .8f && (palm.Wheel >= 0 || _stupa.Feel(at, .75f).Wheel >= 0 || _stupa.Feel(at, 0).Wheel >= 0);
+        s.Hand = Mathf.MoveToward(s.Hand, p.OnWheels ? 1 : 0, dt * 2.4f);
+        s.Held = new(Shrine.Precinct.Flat(palm, .7f), palm.At);
+        if (p.OnWheels && s.Hand > .88f) _stupa.Brush(palm, p.Speed);
+    }
+
+    // ---- what they do with themselves
+
+    private void Follow(Walker p)
+    {
+        var s = p.Shape!;
+        (s.At, s.Yaw) = (p.Body.Position + Vector3.Up * p.FloorTrim, p.Body.Rotation.Y + PI);
+    }
+
+    // Where a walk is one, the feet have their own say (Stride). Whoever stands does what goes with it, each gesture to its end.
+    private void Manner(Walker p, float dt)
+    {
+        var s = p.Shape!;
+        Follow(p);
+        s.Speed += ((p.Standing ? 0 : p.Speed) - s.Speed) * (1 - Exp(-dt * 10));
+        s.Blend = Min(1, s.Blend + dt * 2.6f);
+        Watch(p, dt);
+        s.Props = s.Clip == Clip.WalkBeads ? Asan.Crowd.Bit(Prop.Beads) : 0;
+        if (Acting.Gait(s.Clip))
+        {
+            if (!p.Standing || s.Speed > .12f) return;
+            s.Begin(Clip.Stand);
+            s.Frame = _whim.NextSingle() * 60;
+            (p.Purpose, p.Whim) = (Purpose.None, .5f + 1.2f * _whim.NextSingle());
+            return;
+        }
+        if (!p.Standing && p.Speed > .12f) return;
+        int count = s.Look.Rows[s.Clip].Count;
+        s.Frame += dt * Acting.Rate * (.93f + .14f * (s.Seed % 1));
+        bool over = s.Frame >= count;
+        if (over) s.Frame -= count;
+        // Far off nobody sees which shoe goes first. Near by they step round by themselves.
+        bool turning = Abs(p.Swing) > .6f && s.Live is null;
+        if (turning != (s.Clip == Clip.Shuffle)) { s.Begin(turning ? Clip.Shuffle : Clip.Stand); return; }
+        if (turning) return;
+        p.Whim -= dt;
+        if (Purposeful(p) is var now && now != p.Purpose)
+        {
+            // Nobody takes a turn of the talk, or falls silent, in the same instant as the other.
+            p.Whim = p.Purpose == Purpose.None ? Min(p.Whim, 1.2f) : .1f + .4f * _whim.NextSingle();
+            p.Purpose = now;
+        }
+        if (over && s.Clip != Clip.Stand) p.Whim = 0;
+        if (p.Whim > 0) return;
+        if (over && p.Telling && p.With is { } other && p.Chat > 2.5f && _whim.NextSingle() < .6f)
+            (p.Telling, other.Telling, p.Purpose) = (false, true, Purpose.Listen);
+        s.Begin(Next(p));
+        p.Whim = s.Clip == Clip.Stand ? 2 + 5 * _whim.NextSingle() : float.PositiveInfinity;
+    }
+
+    private static Purpose Purposeful(Walker p) => p.Chat > 0 ? p.With is null ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
+        : p.Person.Job switch
+        {
+            Trade.Keeper => Purpose.Sell, Trade.Pilgrim => Purpose.Pray,
+            _ => AtWindow(p) ? Purpose.Window : Purpose.Wait
+        };
+
+    private static bool AtWindow(Walker p) => p.Wall != Vector3.Zero && p.Facing.Dot(p.Wall) > .9f && ((p.Body.Position - p.Work) with { Y = 0 }).LengthSquared() < 1;
+
+    private Clip Next(Walker p)
+    {
+        float r = _whim.NextSingle();
+        bool woman = p.Shape!.Look.Rig.Woman;
+        return Purposeful(p) switch
+        {
+            Purpose.Talk => r < .5f ? Clip.Tell : Clip.Explain,
+            Purpose.Listen => r < .55f ? Clip.Listen : r < (woman ? .65f : .85f) ? Clip.Fold : Clip.Stand,
+            Purpose.Answer => p.Person.Job == Trade.Guide && p.Shape.Clip != Clip.Point ? Clip.Point : r < .6f ? Clip.Tell : Clip.Explain,
+            Purpose.Window => r < .6f ? Clip.Browse : r < .75f ? Clip.Adjust : r < .85f ? Clip.Fold : Clip.Stand,
+            Purpose.Pray => r < .55f ? Clip.Pray : r < .75f ? Clip.Listen : Clip.Stand,
+            Purpose.Sell => r < .35f ? Clip.Listen : r < (woman ? .45f : .65f) ? Clip.Fold : r < .8f ? Clip.Wait : Clip.Stand,
+            _ => r < .3f ? Clip.Fold : r < .5f ? Clip.Listen : r < .68f ? Clip.Adjust : Clip.Stand
+        };
+    }
+
+    // Where the eyes are: on whom they talk with, on whoever comes along, on the shop they pass.
+    private void Watch(Walker p, float dt)
+    {
+        var s = p.Shape!;
+        if (p.Heeds && p.Chat <= 0) { (s.Minds, p.Glance) = (_seen + Vector3.Up * 1.6f, 1); return; }
+        if (s.Live is null && p.Chat <= 0) { s.Minds = null; return; }
+        if (p.Chat > 0)
+        {
+            // Now and then away from the other's face, as people do while they think of the next word.
+            p.Glance -= dt;
+            if (p.Glance < -1.1f) p.Glance = 2 + 3.5f * _whim.NextSingle();
+            s.Minds = p.Glance < 0 && p.With is not null ? null : (p.With is { } other ? other.Here : p.Look) + Vector3.Up * 1.52f;
+            return;
+        }
+        if ((p.Glance -= dt) > 0) return;
+        if (s.Minds is not null || p.Purpose is Purpose.Window or Purpose.Pray)
+        {
+            (s.Minds, p.Glance) = (null, 2.5f + 6 * _whim.NextSingle());
+            return;
+        }
+        p.Glance = .9f + 1.1f * _whim.NextSingle();
+        var ahead = -p.Body.Basis.Z;
+        Vector3? at = null;
+        float near = 7 * 7;
+        if (_whim.NextSingle() < .5f)
+            foreach (var o in _near)
+            {
+                var off = o.Here - p.Here;
+                if (o == p || off.LengthSquared() > near || off.Dot(ahead) < off.Length() * .25f) continue;
+                (near, at) = (off.LengthSquared(), o.Here + Vector3.Up * 1.5f);
+            }
+        else
+            foreach (var (wall, normal, sign, _) in _fronts)
+            {
+                var off = (wall - p.Here) with { Y = 0 };
+                if (sign.Length == 0 || off.LengthSquared() > near || off.Dot(ahead) < off.Length() * .3f) continue;
+                (near, at) = (off.LengthSquared(), (wall + normal * .1f) with { Y = p.Body.Position.Y + 1.35f });
+            }
+        s.Minds = at;
+    }
+}

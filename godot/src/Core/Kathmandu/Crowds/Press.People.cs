@@ -31,10 +31,10 @@ internal sealed partial class Press
         float sway = Math.Clamp(need - got, 0, q.Sway);
         // The feet stay, so only half of what the shoulders move is out of the way of the hips.
         got += sway * .75f;
+        // Half a step, or only flat against the wall behind.
         float step = MathF.Min(need - got, q.Stride);
         if (step > .015f) step = MathF.Min(step, Room(q, home, outward, step, near, ground));
-        else step = 0;
-        if (step < .03f) step = 0;
+        if (step < .012f) step = 0;
         return new Grant(twist, sway, step, got + step);
     }
 
@@ -42,7 +42,7 @@ internal sealed partial class Press
     private static float Room(Passer q, in Body body, Vector2 way, float far, IReadOnlyList<Passer> near, IGround ground)
     {
         float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(body.Yaw), way));
-        float room = MathF.Min(far, ground.Clear(body.At, way, far + wide + .04f, q.Build.Deep) - wide - .04f);
+        float room = MathF.Min(far, ground.Clear(body.At, way, far + wide + .04f, q.Build.Deep) - wide - .017f);
         foreach (var r in near)
         {
             if (room <= 0) return 0;
@@ -179,7 +179,11 @@ internal sealed partial class Press
         // Where the step ends, but as fast as it was meant.
         var you = Me(at + velocity * dt);
         Passer? front = null;
-        float most = .12f;
+        // Walls have their say after this, so what counts is how far the last step got.
+        float along = fast > .05f ? MathF.Min(Vector2.Dot(velocity, way), Vector2.Dot(at - _was, way) / dt) / fast : 1;
+        _slow = along < .3f ? _slow + dt : 0;
+        // Somebody the player only goes along is no hindrance, unless there is no going on.
+        float most = _slow > .1f ? .01f : .12f;
         Vector2 from = default, place = default;
         bool fresh = false;
         _brushed = MathF.Max(0, _brushed - dt);
@@ -205,7 +209,6 @@ internal sealed partial class Press
             q.Touched = true;
         }
 
-        float along = fast > .05f ? Vector2.Dot(velocity, way) / fast : 1;
         bool held = front != null && along < .3f;
         _stopped = held ? _stopped + dt : MathF.Max(0, _stopped - dt * 4);
         bool run = fresh && fast > Run && most > .9f;
@@ -298,15 +301,25 @@ internal sealed partial class Press
         if (step.LengthSquared() > 1e-9f)
         {
             float far = step.Length();
-            var dir = step / far;
-            float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(now.Yaw), dir));
-            float room = ground.Clear(now.At, dir, far + wide + .02f, q.Build.Deep) - wide - .015f;
-            if (room < far) (step, q.OffSpeed) = (dir * MathF.Max(0, room), q.OffSpeed * .5f);
+            step = Walled(step);
+            if (step.Length() < far * .999f) q.OffSpeed *= .5f;
+            var clear = step;
             step = Apart(now, step, you, Skin * 2);
             foreach (var r in near)
                 if (r != q && (r.Here - q.Here).LengthSquared() < 1.2f) step = Apart(now, step, r.Body, .02f);
+            // Turned aside by one of them it may lead into the wall after all.
+            if (step != clear) step = Walled(step);
             q.Off += step;
             now = q.Body;
+        }
+
+        Vector2 Walled(Vector2 step)
+        {
+            float far = step.Length();
+            if (far < 1e-6f) return default;
+            var dir = step / far;
+            float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(now.Yaw), dir));
+            return dir * Math.Clamp(ground.Clear(now.At, dir, far + wide + .02f, q.Build.Deep) - wide - .015f, 0, far);
         }
         float before = Tight(q, player, near);
         Turned(ref q.Twist, ref q.TwistSpeed, q.AimTwist, 11);

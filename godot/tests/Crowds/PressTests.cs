@@ -140,6 +140,29 @@ public class PressTests
         Assert.Equal(0, walk.Press.Turn, .05f);
     }
 
+    [Fact]
+    public void APassageWithSomebodyInItIsEitherPassedOrSaidToBeBlocked()
+    {
+        var random = new Random(3);
+        var wrong = new List<string>();
+        for (int i = 0; i < 60; i++)
+        {
+            float half = .295f + random.NextSingle() * .065f, lean = (random.NextSingle() - .5f) * .7f;
+            var build = i % 2 == 0 ? Man : Woman;
+            var man = new Passer { At = new(-half + build.Deep + .02f + random.NextSingle() * .05f, 0), Yaw = Body.Heading(i % 3 == 0 ? West : East) + lean, Build = build, Open = i % 2 == 0 };
+            var walk = new Walk(new((random.NextSingle() - .5f) * .1f, 2.4f), North, man) { Walls = { (new(-half, -3), new(-half, 3)), (new(half, -3), new(half, 3)) } };
+            walk.Go(North, 2.55f, 8);
+            string which = $"{i}: {half * 2000:0} mm wide, they at {man.At.X:0.000} turned by {lean:0.00}, at {walk.At} {walk.Press.Passing} turned {walk.Press.Turn:0.00} gave {man.Off}";
+            if (walk.At.Y > -.5f && walk.Press.Passing != Passing.Blocked) wrong.Add("stood there " + which);
+            if (walk.Worst < -.006f) wrong.Add($"{-walk.Worst * 1000:0} mm in each other " + which);
+            if (walk.Wall < -.004f) wrong.Add($"{-walk.Wall * 1000:0} mm in the wall " + which);
+            bool through = walk.At.Y < -.5f;
+            walk.Go(South, 2.55f, 1.2f);
+            if (!through && walk.At.Y < 1) wrong.Add("could not back away " + which);
+        }
+        Assert.True(wrong.Count == 0, "\n" + string.Join("\n", wrong));
+    }
+
     [Theory]
     [InlineData(2.55f, .3f)]
     [InlineData(5.55f, .5f)]
@@ -271,7 +294,7 @@ public class PressTests
         private readonly Dictionary<Passer, float> _lane = people.ToDictionary(q => q, q => q.At.X), _aside = people.ToDictionary(q => q, _ => 0f);
         private readonly float _yaw = Body.Heading(gaze);
         private Vector2 _velocity;
-        private float _steady;
+        private float _steady, _wide = .2f;
 
         internal float Speed => _velocity.Length();
         internal int Voices(Passer who, Reaction what) => _reactions.Count(r => r.Who == who && r.What == what);
@@ -293,8 +316,13 @@ public class PressTests
                 _velocity = change.Length() <= dt * 22 ? wish : _velocity + Vector2.Normalize(change) * dt * 22;
                 _velocity = Press.Step(dt, At, _yaw, wish, _velocity, People, this);
                 var step = _velocity * dt;
-                for (int k = 0; k < 3; k++) step += Out(At + step, Press.Build.Across(Press.Turn) + .02f);
+                // As the engine's capsule: as narrow as the shoulders are turned, and wide again only where there is room for it.
+                float want = Press.Build.Across(Press.Turn) + .02f;
+                if (want <= _wide || Far(At) >= want) _wide = MathF.Min(want, _wide + .01f);
+                for (int k = 0; k < 3; k++) step += Out(At + step, _wide);
+                step = Press.Kept(At, At + step, People) - At;
                 At += step;
+                Press.Stands(At);
                 _velocity = step / dt;
                 Moved += step.Length();
                 _steady = way == default ? 0 : _steady + dt;

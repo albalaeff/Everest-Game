@@ -22,6 +22,8 @@ internal sealed class Look
     internal ArrayMesh[] Meshes = [];
     internal ShaderMaterial Material = null!;
     internal Moves Moves = null!;
+    /// <summary>How thick the clothes are.</summary>
+    internal Bulk Bulk = null!;
     /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
     internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
 }
@@ -353,6 +355,7 @@ internal static class Looks
         if ((look.Role & Role.Elder) != 0) w.Blush(cut == 'e' ? .55f : .8f);
         if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
         if (beads) w.Beads(new Acting(rig).Stage(Clip.WalkBeads).Frames[0]);
+        look.Bulk = w.Girth();
         return w.Mesh();
     }
 }

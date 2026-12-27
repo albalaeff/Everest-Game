@@ -141,7 +141,7 @@ public partial class CrowdLab : Node3D, IThrong
             m.Blend = Mathf.Min(1, m.Blend + dt / .35f);
         }
         _traveller.Walk(_feet, _yaw, dt);
-        _troupe.Begin(dt, _view, _feet.Position, _passage.You, _traveller.Shod);
+        _troupe.Begin(dt, _view, _feet.Position, _passage.You, _traveller.Shod, _traveller.Legs);
         if (!_hidden) foreach (var m in _people) _troupe.Show(m);
         _troupe.End();
         _ticks++;
@@ -223,6 +223,9 @@ public partial class CrowdLab : Node3D, IThrong
             _moved[key] = (now, _moved.TryGetValue(key, out var was) ? was.Was : []);
         }
     }
+
+    // Without a graphics card nearly all the time goes to drawing, so only the pictures that are kept are drawn.
+    private void Draw(bool on) => RenderingServer.ViewportSetActive(GetViewport().GetViewportRid(), on);
 
     private void Look(string how)
     {
@@ -331,6 +334,7 @@ public partial class CrowdLab : Node3D, IThrong
                             // Two numbers: from which tick on, and every how many.
                             if (every == 0 || tick < from || (tick - from) % every != 0) continue;
                             var views = a[4].Split('|');
+                            Draw(true);
                             for (int v = 0; v < views.Length; v++)
                             {
                                 Look(views[v]);
@@ -338,6 +342,7 @@ public partial class CrowdLab : Node3D, IThrong
                                 using var image = GetViewport().GetTexture().GetImage();
                                 image.SaveJpg(Path.Combine(_folder, $"{a[1]}-{v}-{shot:000}.jpg"), .9f);
                             }
+                            Draw(false);
                             shot++;
                         }
                     }

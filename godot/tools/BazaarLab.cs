@@ -117,6 +117,7 @@ public partial class BazaarLab : Node3D
             case "run": Run(N(a[1])); break;
             case "watch": Run(N(a[1]), true); GD.Print("LAB watch " + _crowd.Report()); break;
             case "measure": GD.Print("LAB measure " + _crowd.Measure()); break;
+            case "map": GD.Print("LAB map " + _crowd.Map(int.Parse(a[1], CultureInfo.InvariantCulture))); break;
             case "shot":
                 {
                     var at = a[2].Split(',').Select(N).ToArray();

@@ -66,8 +66,9 @@ internal sealed partial class Press
     /// <summary>Which shoulder the walk is just bringing forward, -1 the left: an even gap is entered with that one.</summary>
     internal int Swing { get; set; } = 1;
 
-    private float _turning, _stopped, _aim, _held, _haste, _closing, _led;
+    private float _turning, _stopped, _slow, _aim, _held, _haste, _closing, _led;
     private float _yaw;
+    private Vector2 _was;
     private Passing _next;
     private Spring _left, _right, _brace, _leanX, _leanY;
     private float _onLeft, _onRight;
@@ -76,7 +77,7 @@ internal sealed partial class Press
     {
         (Passing, Turn, Stride, Front, Doorway) = (Passing.Free, 0, 1, 9, null);
         (_left, _right, _brace, _leanX, _leanY) = (default, default, default, default, default);
-        (_turning, _stopped, _aim, _held, _haste) = (0, 0, 0, 0, 0);
+        (_turning, _stopped, _slow, _aim, _held, _haste) = (0, 0, 0, 0, 0, 0);
     }
 
     /// <summary>One tick. Takes the velocity the player's own legs would give and returns what the people allow of it.</summary>
@@ -85,7 +86,9 @@ internal sealed partial class Press
         float fast = wish.Length();
         var way = fast > .05f ? wish / fast : default;
         _yaw = yaw;
-        var you = Me(at);
+        // The people first, against where the walls really let the last step end.
+        var you = You = Me(at);
+        foreach (var q in near) Move(q, dt, you, near, ground);
         foreach (var q in near) Attend(q, dt, you, velocity, near, ground);
         Doorway = fast > .05f ? Find(at, way, fast, near, ground) : null;
         (Front, var leader) = fast > .05f ? Ahead(at, way, near) : (9, null);
@@ -117,8 +120,25 @@ internal sealed partial class Press
         velocity = Bump(dt, at, yaw, velocity, near);
         Touch(dt, at, yaw, way, fast, free, velocity, near, ground, squeeze);
         You = Me(at + velocity * dt);
-        foreach (var q in near) Move(q, dt, You, near, ground);
+        _was = at;
         return velocity;
+    }
+
+    /// <summary>Where the step has really ended.</summary>
+    internal void Stands(Vector2 at) => You = Me(at);
+
+    /// <summary>Where a step ends that the walls have turned aside. Between a wall and somebody there is no sliding along either
+    /// of them: it goes no deeper into anybody than they were, and rather stays where it began.</summary>
+    internal Vector2 Kept(Vector2 from, Vector2 to, IReadOnlyList<Passer> near)
+    {
+        if ((to - from).LengthSquared() < 1e-9f) return to;
+        foreach (var q in near)
+        {
+            if ((q.Here - to).LengthSquared() > 1.2f) continue;
+            float least = MathF.Min(Skin * .5f, Me(from).From(q.Body).Gap) - 1e-6f;
+            for (int i = 0; i < 3 && Me(to).From(q.Body).Gap < least; i++) to = i < 2 ? (from + to) / 2 : from;
+        }
+        return to;
     }
 
     private Body Me(Vector2 at) => new(at, _yaw + Turn, Build) { Face = Body.Ahead(_yaw) * Eyes };

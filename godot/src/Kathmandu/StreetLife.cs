@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
 using Everest.Core.Kathmandu.Traffic;
+using Everest.Kathmandu.Crowds;
 using Everest.Kathmandu.Police;
 using static Everest.Kathmandu.Streets;
+using Passer = Everest.Core.Kathmandu.Crowds.Passer;
 
 namespace Everest.Kathmandu;
 
@@ -14,7 +17,7 @@ internal sealed partial class StreetLife
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
     /// <summary>The men who walk along the prayer wheels, the nearest first.</summary>
     internal IEnumerable<Node3D> Praying(Vector3 near, float within) => _people.Where(p => p.ByWall && p.Body.Visible && p.Chat <= 0
-        && !_cast[p.Style].ResourcePath.Contains("Female") && p.Body.Position.DistanceSquaredTo(near) < within * within)
+        && !Woman(p) && p.Body.Position.DistanceSquaredTo(near) < within * within)
         .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Select(p => p.Body);
     /// <summary>Whether somebody is between so far behind and so far ahead of one who walks that way, and no further to the side.</summary>
     internal bool InTheWay(Vector3 at, Vector3 way, float from, float to, float aside)
@@ -207,6 +210,39 @@ internal sealed partial class StreetLife
         public Outing? Over;
         /// <summary>Sells from a barrow in the road.</summary>
         public bool Hawks;
+        /// <summary>How they are seen: one of the wardrobe's figures, unless they have a model of their own.</summary>
+        public Figure? Shape;
+        /// <summary>What the player's coming through makes of them.</summary>
+        public Passer? Pass;
+        /// <summary>Seen from afar, where they go on without the engine's walls; and left out for the hour while the player is about.</summary>
+        public bool Afar, Absent;
+        /// <summary>Which way the houses are from the middle of their pavement, if they walk on one.</summary>
+        public Vector3 Wall;
+        /// <summary>Whom they talk with, and whose turn it is.</summary>
+        public Walker? With;
+        public bool Telling;
+        /// <summary>Where they stand aside to: by the wall, up to a window.</summary>
+        public Vector3? Nook;
+        /// <summary>Whom they are just walking round and on which side, 1 their own left; how fast they go sideways for it, and
+        /// how much of their pace they keep.</summary>
+        public Walker? Past;
+        public int Side;
+        public float Dodge, Aside, Slow = 1;
+        /// <summary>Along which line of the pavement they go for so many seconds, past a step, a post or a parked bike.</summary>
+        public float Line, Held;
+        /// <summary>Which way they turn and how fast, how they went last, and for how long they have wanted to go on and could not.</summary>
+        public float Toward, Swing, Stuck;
+        public Vector3 Going;
+        /// <summary>A hand on the prayer wheels just now, or a string of beads in it.</summary>
+        public bool OnWheels, Beads;
+        /// <summary>What they stand there for, and how long until something else comes to them.</summary>
+        public Purpose Purpose;
+        public float Whim, Glance;
+        /// <summary>Looks at the player, who stands before them.</summary>
+        public bool Heeds;
+        public Vector3 Here => Pass is { } q ? Body.Position + new Vector3(q.Off.X, 0, q.Off.Y) : Body.Position;
+        /// <summary>Drawn at all, near or far.</summary>
+        public bool Shown => Body.Visible || Afar;
     }
 
     private Walker Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)
@@ -254,6 +290,21 @@ internal sealed partial class StreetLife
             return;
         }
         p.Body.CollisionLayer = active ? 16u : 0;
+        // The player comes past them by other rules than the engine's (Crowds/Passage.cs).
+        if (_player is { } player)
+        {
+            if (active) { p.Body.AddCollisionExceptionWith(player); player.AddCollisionExceptionWith(p.Body); }
+            else { p.Body.RemoveCollisionExceptionWith(player); player.RemoveCollisionExceptionWith(p.Body); }
+        }
+        if (p.Shape is not null)
+        {
+            // Whoever is only further off by now goes on with what they are at (Distant).
+            if (active && !p.Afar) Rouse(p);
+            p.Afar = !active && !Indoors(p);
+            if (!active && !p.Afar) Rest(p);
+            return;
+        }
+        p.Pass?.Reset();
         if (!active)
         {
             p.Hands?.Restore();
@@ -310,6 +361,7 @@ internal sealed partial class StreetLife
         _day.Advance(dt);
         Contacts.Step(dt, viewer, _day.Daylight);
         _weather.Step(dt, viewer, _day, cockpit);
+        Answer(dt);
         Pedestrians(dt, viewer, car);
         bool dipped = Dipped(_day);
         _fleet.Weather(_day.Rain, _day.Daylight, dipped);

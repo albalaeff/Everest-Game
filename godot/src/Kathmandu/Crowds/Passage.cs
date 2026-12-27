@@ -68,16 +68,24 @@ internal sealed class Passage : IGround
         var last = _feet.Position;
         _feet.Velocity = new(allowed.X, -2, allowed.Y);
         _feet.MoveAndSlide();
+        // What the walls have turned aside must not end in somebody.
+        if (Press.Kept(Plan(last), Plan(_feet.Position), _near) is var kept && kept != Plan(_feet.Position))
+        {
+            _feet.Position = new(kept.X, _feet.Position.Y, kept.Y);
+            _feet.Velocity = new((kept.X - last.X) / dt, _feet.Velocity.Y, (kept.Y - last.Z) / dt);
+        }
         Settle();
+        Press.Stands(Plan(_feet.Position));
         return (_feet.Position - last) with { Y = 0 };
     }
 
-    /// <summary>The player is not on foot among people. They go back to what they were at.</summary>
-    internal void Rest(float dt)
+    /// <summary>The player doesn't walk. People go back to what they were at, or round somebody who stands
+    /// <paramref name="there"/>, busy with a car.</summary>
+    internal void Rest(float dt, float? there = null)
     {
         Look();
-        Press.Reset();
-        if (_near.Count > 0) Press.Step(dt, new(1e5f, 0), 0, default, default, _near, this);
+        if (there is null) Press.Reset();
+        if (_near.Count > 0) Press.Step(dt, there is null ? new(1e5f, 0) : Plan(_feet.Position), (there ?? 0) + PI, default, default, _near, this);
         _capsule.Radius = _wide;
     }
 

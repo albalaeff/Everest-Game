@@ -797,6 +797,42 @@ internal sealed class Wardrobe
     }
 
     /// <summary>Three levels of detail of the finished figure as one surface each.</summary>
+    /// <summary>How thick it all is round the trunk and on the forearms.</summary>
+    internal Bulk Girth()
+    {
+        // Limbs move by themselves: the arms don't count, and the legs only as far as a skirt or the tail of a shirt hides them.
+        var limbs = new HashSet<int>();
+        foreach (var arm in _r.Arms) foreach (int bone in _r.Below[arm.Upper]) limbs.Add(bone);
+        float low = _crotch - .22f, high = _r.Bind[_r.Neck].Origin.Y - .07f;
+        var trunk = new List<Vector3>();
+        for (int t = 0; t < _i.Count; t += 3)
+        {
+            int a = _i[t], b = _i[t + 1], c = _i[t + 2];
+            if (a == b || b == c || a < _hide.Length && _hide[a] && _hide[b] && _hide[c]) continue;
+            if (Worn(a) && Worn(b) && Worn(c)) trunk.AddRange([_v[a].At, _v[b].At, _v[c].At]);
+        }
+        var sleeves = new List<(float, float)>();
+        foreach (var arm in _r.Arms)
+        {
+            Vector3 elbow = _r.Bind[arm.Lower].Origin, wrist = _r.Bind[arm.End].Origin, way = elbow.DirectionTo(wrist);
+            for (int i = 0; i < _v.Count; i++)
+            {
+                var p = _v[i].At - elbow;
+                float along = p.Dot(way) / elbow.DistanceTo(wrist);
+                if (_v[i].Prop == Prop.Always && along is > -.1f and < 1.05f && Weight(i, arm.Lower) > .5f) sleeves.Add((along, p.Slide(way).Length()));
+            }
+        }
+        return new(trunk, sleeves, low, high);
+
+        bool Worn(int i)
+        {
+            var v = _v[i];
+            if (v.Part is Part.Head or Part.Hair || v.Prop != Prop.Always || v.At.Y < low - .1f || v.At.Y > high + .1f) return false;
+            float arm = (limbs.Contains(v.B0) ? v.W0 : 0) + (limbs.Contains(v.B1) ? v.W1 : 0) + (limbs.Contains(v.B2) ? v.W2 : 0) + (limbs.Contains(v.B3) ? v.W3 : 0);
+            return arm < .25f;
+        }
+    }
+
     internal ImporterMesh Mesh()
     {
         // Leave out what is hidden and what nothing uses.

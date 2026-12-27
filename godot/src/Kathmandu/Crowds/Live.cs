@@ -22,10 +22,10 @@ internal sealed class Live
     internal readonly Footing Feet = new();
 
     private N2 _was, _velocity, _push;
-    private float _pace, _go, _sink, _heed, _glance, _swayTo, _swayFor;
+    private float _pace, _go, _sink, _heed, _glance, _swayTo, _swayFor, _since;
     private Spring _look, _up, _guard, _side, _sway, _kick;
     private readonly float[] _ground = new float[2];
-    private readonly Aside[] _elbows = new Aside[2], _hands = new Aside[2];
+    private readonly Aside[] _elbows = new Aside[2], _hands = new Aside[2], _knees = new Aside[2];
     private int _reactions;
     private bool _minded, _right;
 
@@ -35,10 +35,10 @@ internal sealed class Live
         Feet.Reset();
         (_velocity, _pace, _sink, _heed, _glance, _minded) = (default, f.Speed, 0, 0, 0, false);
         (_look, _up, _guard, _side, _sway, _kick, _push) = (default, default, default, default, default, default, default);
-        (_was, _go) = (Plan(f.Here), Acting.Gait(f.Clip) ? 1 : 0);
+        (_was, _since, _go) = (Plan(f.Here), 0, Acting.Gait(f.Clip) ? 1 : 0);
         (_swayTo, _swayFor) = (0, 1 + f.Seed % 1 * 5);
         _ground[0] = _ground[1] = 0;
-        (_elbows[0], _elbows[1], _hands[0], _hands[1]) = (default, default, default, default);
+        (_elbows[0], _elbows[1], _hands[0], _hands[1], _knees[0], _knees[1]) = (default, default, default, default, default, default);
         _reactions = f.Passer?.Reactions ?? 0;
     }
 
@@ -49,7 +49,7 @@ internal sealed class Live
         or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels;
 
     /// <summary>This frame's pose, written as the shader reads it.</summary>
-    internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, Func<Vector3, float>? ground, Span<float> into)
+    internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, ReadOnlySpan<Vector3> legs, Func<Vector3, float>? ground, Span<float> into)
     {
         var moves = f.Look.Moves;
         In = Math.Clamp(In + dt * (Leaving ? -3.5f : 3), 0, 1);
@@ -60,16 +60,21 @@ internal sealed class Live
         dt = Max(dt, 1e-4f);
         // Somebody who was put elsewhere starts afresh there.
         if ((here - _was).LengthSquared() > .36f) { Feet.Reset(); _was = here; }
-        _velocity = N2.Lerp(_velocity, (here - _was) / dt, 1 - Exp(-dt * 18));
+        // The people of the streets move with the engine's ticks. A frame may come between two of them.
+        _since += dt;
+        if (here != _was || _since > .034f)
+        {
+            _velocity = N2.Lerp(_velocity, (here - _was) / _since, 1 - Exp(-_since * 18));
+            (_was, _since) = (here, 0);
+        }
         float pace = _velocity.Length();
-        _was = here;
 
         bool gait = Acting.Gait(f.Clip);
         var (from, count) = moves.Rows[f.Clip == Clip.Shuffle ? Clip.Stand : f.Clip];
         int i = f.Clip == Clip.Shuffle ? 0 : Math.Min((int)f.Frame, count - 1);
         acting.Recall(moves, from + i, from + i + 1, f.Clip == Clip.Shuffle ? 0 : f.Frame - i);
         if (gait && f.Reach < 1) acting.Toward(moves, moves.Still[f.Clip], 1 - f.Reach);
-        if (f.Blend < 1) acting.Toward(moves, f.From, 1 - Mathf.SmoothStep(0, 1, f.Blend));
+        if (f.Blend < 1) acting.Toward(moves, f.Before(i), 1 - Mathf.SmoothStep(0, 1, f.Blend));
         acting.Raise();
         _go = Mathf.MoveToward(_go, gait ? 1 : 0, dt * 4.5f);
         Span<Transform3D> palms = [acting.Palm(0), acting.Palm(1)];
@@ -100,8 +105,18 @@ internal sealed class Live
         var back = new Vector3(N2.Dot(off, Body.Left(yaw)), 0, N2.Dot(off, Body.Ahead(yaw))) / f.Size;
         if (bound && (poise.Twist != 0 || poise.Lean != default || poise.Hips != default || off != default))
             for (int s = 0; s < 2; s++) acting.Rest(s, palms[s] with { Origin = palms[s].Origin - back });
-        if (pass is not null)
-            for (int s = 0; s < 2; s++) acting.Narrow(s, (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y), bound);
+        if (f.Hand > 0)
+        {
+            var own = new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * f.Size), f.Here).AffineInverse() * f.Held;
+            var palm = acting.Palm(1);
+            acting.Rest(1, new Transform3D(palm.Basis.Orthonormalized(), palm.Origin).InterpolateWith(own.Orthonormalized(), Mathf.SmoothStep(0, 1, f.Hand) * ease));
+        }
+        for (int s = 0; s < 2; s++)
+        {
+            float limit = pass is null ? 0 : (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, tight = Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y);
+            if (pass is not null) acting.Narrow(s, limit, tight, bound);
+            if (!bound && f.Clip is not (Clip.WalkBeads or Clip.Pull or Clip.Carry) && (s == 0 || f.Hand <= 0)) acting.Lay(s, f.Look.Bulk, ease, limit, tight);
+        }
         var to = you.At - here;
         if (to.LengthSquared() < 1.2f)
         {
@@ -130,6 +145,13 @@ internal sealed class Live
         }
         _sink = Max(0, _sink - dt * .22f);
         _sink = Max(_sink, acting.Plant(shift, turn, up, _sink));
+        if (legs.Length > 0 && to.LengthSquared() < 1.2f)
+        {
+            var own = new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * f.Size), f.Here).AffineInverse();
+            Span<Vector3> theirs = stackalloc Vector3[legs.Length];
+            for (int k = 0; k < legs.Length; k++) theirs[k] = own * legs[k];
+            for (int s = 0; s < 2; s++) acting.Knee(s, theirs, ref _knees[s], dt);
+        }
         (Palms[0], Palms[1], Drawn) = (acting.Palm(0), acting.Palm(1), true);
         acting.Write(into);
     }
@@ -140,7 +162,7 @@ internal sealed class Live
         float gain = (pace - _pace) / dt;
         _pace += (pace - _pace) * (1 - Exp(-dt * 7));
         poise.Lean.X += Math.Clamp((pace - _pace) * .16f, -.07f, .07f) * (Abs(gain) < 60 ? 1 : 0);
-        bool idle = !gait && f.Clip is Clip.Stand or Clip.Wait or Clip.Sip or Clip.Photo;
+        bool idle = !gait && (f.Clip is Clip.Stand or Clip.Wait or Clip.Sip or Clip.Photo || Acting.Idle(f.Clip));
         if ((_swayFor -= dt) < 0)
         {
             _swayFor = 3.5f + 5 * Mathf.PosMod(f.Seed * 13.7f + _swayFor * 91.3f, 1);
