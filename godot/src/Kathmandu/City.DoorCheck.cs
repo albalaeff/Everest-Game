@@ -13,6 +13,14 @@ public partial class City
     private async Task CheckDoor(Func<int, Task> frames, Action<Vector3, float> stand, Action<bool, string> verify)
     {
         string film = OS.GetEnvironment("EVEREST_KTM_DOOR");
+        // The airport companion must exist before the player has a stamp or a car.
+        if (film == "1")
+        {
+            await frames(30);
+            var companion = GetNodeOrNull<Node3D>("Rudi");
+            verify(companion != null && companion.IsVisibleInTree() &&
+                companion.Position.DistanceTo(Player) is > .42f and < 2, "Rudi at arrivals");
+        }
         Trip.Clear();
         Trip.Stow();
         GetViewport().Disable3D = true;
@@ -64,6 +72,8 @@ public partial class City
             await Watch(name, cut);
             verify(Driving && _feet.CollisionLayer == 0 && _driverView == !outside, name + " ends at the wheel, in the same view");
             await frames(25);
+            verify(Vehicle.ToLocal(GetNode<Node3D>("Rudi").Position) is { X: < 0 and > -.85f, Y: > .2f and < 1.2f },
+                name + " Rudi on the passenger cushion");
             verify(Vehicle.LinearVelocity.Length() < .05f, name + " leaves the car standing");
         }
         async Task Out(string name, bool cut = false)
@@ -72,6 +82,9 @@ public partial class City
             Interact();
             await Watch(name, cut);
             await frames(12);
+            var dog = GetNode<Node3D>("Rudi").Position;
+            verify(Mathf.Abs(Vehicle.ToLocal(dog).X) > 1 && dog.DistanceTo(Player) < 4 &&
+                Mathf.Abs(dog.Y - SurfaceY(dog)) < .12f, name + " Rudi back on the road");
             verify(!Driving && _feet.IsOnFloor() && _feet.CollisionLayer == 32 && _outsideView == !own, name + " ends on foot, in the same view");
             verify(Player.DistanceTo(Vehicle.Position) < 3, name + " beside the car");
         }
