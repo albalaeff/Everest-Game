@@ -471,24 +471,40 @@ func cross_bridge(a: Vector3, b: Vector3):
     if feet.collision_layer != 0:
         fail("Could not board on the Bagmati bridge approach", feet.position)
         return
-    await wait_for_gap(car.position, along, 45, 50, 1200)
-    if failures:
-        return
     var ticks := 0
-    var throttle := false
+    var control := KEY_NONE
     var deviation := 0.0
     var ride_error := 0.0
-    while ticks < 570 and (car.position - spot).dot(along) < 44:
-        var accelerate := car.linear_velocity.length() < 8
-        if throttle != accelerate:
-            key(KEY_W, accelerate)
-            throttle = accelerate
+    while ticks < 900 and (car.position - spot).dot(along) < 44:
+        # Keep a rolling gap in live traffic. Requiring the entire span to be
+        # empty would reject this busy road before the car can start moving.
+        var speed := car.linear_velocity.length()
+        var blocked := fleet.any(func(body):
+            var off: Vector3 = body.global_position - car.position
+            return (body.collision_layer == 8 and absf(off.dot(side)) < 2.8 and absf(off.y) < 4
+                and off.dot(along) > 0 and off.dot(along) < 9 + speed))
+        var wanted := KEY_SPACE if blocked else (KEY_W if speed < 8 else KEY_NONE)
+        if control != wanted:
+            if control != KEY_NONE:
+                key(control, false)
+            control = wanted
+            if control != KEY_NONE:
+                key(control, true)
         await physics_frame
         ticks += 1
+        for body in car.get_colliding_bodies():
+            if body is CollisionObject3D and body.collision_layer == 8:
+                fail("Traffic contact on the Bagmati bridge", car.position)
+                break
+        if failures:
+            break
         wheels()
         deviation = maxf(deviation, absf((car.position - spot).dot(side)))
         ride_error = maxf(ride_error, absf(car.position.y - floor_at(car.position) - 0.67))
-    key(KEY_W, false)
+    if control != KEY_NONE:
+        key(control, false)
+    if failures:
+        return
     var distance := (car.position - spot).dot(along)
     key(KEY_S, true)
     for i in 150:
@@ -795,10 +811,9 @@ func drive_repair():
     if closest > .37 or high-low < .012 or high-low > .16 or spray == 0:
         fail("Unconfirmed wet depression response",car.position)
 
-func check():
+func open_grade_city() -> bool:
     if change_scene_to_file("res://scenes/kathmandu.tscn") != OK:
-        quit(1)
-        return
+        return false
     await scene_changed
     await physics_frame
     await physics_frame
@@ -807,11 +822,16 @@ func check():
     feet = current_scene.get_node_or_null("OnFoot") as CharacterBody3D
     if not car or not feet:
         push_error("Missing car or walking body")
-        quit(1)
-        return
+        return false
     charm = car.get_node_or_null("Marigold") as MeshInstance3D
     if not charm or not charm.mesh:
         push_error("Missing mirror charm")
+        return false
+    return true
+
+func check():
+    var opened := await open_grade_city()
+    if not opened:
         quit(1)
         return
     check_charm()
@@ -844,10 +864,6 @@ func check():
     await drive(GATE, BRIDGE)
     var dry := last_brake
     await drive(BRIDGE, GATE)
-    if not failures:
-        await cross_bridge(BRIDGE, GAUSHALA)
-    if not failures:
-        await cross_bridge(GAUSHALA, BRIDGE)
     # First item from each store, in room order. The save records a cumulative bit mask.
     for i in 3:
         await shop_walk(i, ["KTM2:1", "KTM2:5", "KTM2:13"][i])
@@ -887,6 +903,19 @@ func check():
     sound.stop()
     print("KTM motion ticks=", Engine.get_physics_frames() - first, " elapsed_ms=", Time.get_ticks_msec() - start)
     failures += preload("res://tools/check-mountain-audio.gd").check_bank()
+    if not failures:
+        # Start a new city after the original grade route. Its timing, shop visits
+        # and audio probes must not depend on the bridge staging or traffic.
+        if not await open_grade_city():
+            quit(1)
+            return
+        fleet.clear()
+        traffic.clear()
+        collect_traffic()
+        sound = preload("res://tools/check-city-audio.gd").new()
+        await cross_bridge(BRIDGE, GAUSHALA)
+        if not failures:
+            await cross_bridge(GAUSHALA, BRIDGE)
     print("KTM GRADE COMPLETE failures=", failures)
     quit(1 if failures else 0)
 
