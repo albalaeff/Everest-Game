@@ -93,7 +93,7 @@ internal sealed class HouseParts
 
     private static bool Shadowed(Part part) => part is Part.Block or Part.Shell or Part.Gable or Part.Hip or Part.Skirt or Part.Chajja or Part.Cornice
         or Part.Hood or Part.Bars or Part.Balusters or Part.Panels or Part.Pipes or Part.Jali or Part.RoundSlab or Part.RoundRail or Part.Column
-        or Part.Tank or Part.Stand or Part.Canopy or Part.Heater or Part.BayWindow or Part.Vine or Part.Washing or Part.SteelGate or Part.Tree
+        or Part.Tank or Part.Stand or Part.Canopy or Part.Heater or Part.BayWindow or Part.Vine or Part.Washing or Part.SteelGate or Part.Guava or Part.FalseAshoka
         or Part.Pent or Part.PentCorner or Part.Cheek or Part.Dormer or Part.Umbrella or Part.Lean or Part.Awning or Part.Post or Part.Bay
         or Part.Vault;
 
@@ -105,7 +105,7 @@ internal sealed class HouseParts
         var models = new Dictionary<Part, List<(Vector3[] Corners, Vector3[] Metres)>>();
         foreach (var ((_, _, part, _), pieces) in _cells)
         {
-            if (part is Part.Tree or Part.Bush or Part.Vine or Part.Washing or Part.Pots or Part.Cable or Part.Tulsi) continue;
+            if (part is Part.Guava or Part.FalseAshoka or Part.Bush or Part.Vine or Part.Washing or Part.Pots or Part.Cable or Part.Tulsi) continue;
             foreach (var (at, paint, data, maker) in pieces)
             {
                 piece++;

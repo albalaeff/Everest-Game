@@ -209,7 +209,12 @@ internal sealed partial class HouseKit
         for (float x = -_width / 2 + 1.6f; x < _width / 2 - 1; x += R(2.4f, 4.5f))
         {
             float high = R(4, 7.5f), wide = Chance(4) ? 1.8f : high * R(.6f, .85f);
-            Put(Part.Tree, _front, x, high * .5f - .1f, -_depth + .4f, wide, high, wide, Leaves(), Iron);
+            // Keep the branches within the three-metre walled plot.
+            var kind = wide < 2 ? Part.FalseAshoka : Part.Guava;
+            wide = Min(wide, Min(_depth, _width - 2 * Abs(x)) - .6f);
+            Put(kind, _front, x, high * .5f - .1f, -_depth * .5f, wide, high, wide, Leaves(), Iron);
+            float radius = kind == Part.Guava ? .13f : .085f;
+            Solid(x - radius, x + radius, -.2f, 2.5f, -_depth * .5f + radius, -_depth * .5f - radius);
         }
     }
 
@@ -263,10 +268,17 @@ internal sealed partial class HouseKit
         float back = Garden > 0 ? .7f : .4f - _depth;
         for (int i = 0; i < 5; i++)
             Put(Part.Bush, _front, R(left + .6f, right - .6f), .1f, R(back, Garden - .7f), R(.8f, 1.5f), R(1, 1.9f), R(.8f, 1.4f), Clay, Clay);
-        // Ashoka trees stand straight up between a villa and its wall.
+        // False ashoka screens the villa. Match the foot to each tree's own height.
         if (Garden > 0)
             for (int i = 0; i < 2; i++)
-                if (!Chance(3)) Put(Part.Tree, _front, R(left + .8f, right - .8f), 2.5f, Garden - .95f, R(1.1f, 1.6f), R(4.6f, 6.4f), R(1.1f, 1.6f), Leaves(), Iron);
+            {
+                if (Chance(3)) continue;
+                float offset = R(1.1f, Max(1.1f, (right - left) / 2 - .85f));
+                float x = i == 0 ? left + offset : right - offset;
+                float wide = R(1.1f, 1.6f), height = R(4.6f, 6.4f), crownDepth = R(.76f, .89f);
+                Put(Part.FalseAshoka, _front, x, height * .5f - .1f, Garden - .95f, wide, height, crownDepth, Leaves(), Iron);
+                Solid(x - .085f, x + .085f, -.2f, 2.5f, Garden - .865f, Garden - 1.035f);
+            }
     }
 
     // What the years hang on a street front.

@@ -48,17 +48,29 @@ func finish(label: String):
         push_error("No game mix captured for " + label)
         return
     var pcm := wav.data
-    var peak := 0
-    var power := 0.0
-    for i in range(0, pcm.size(), 2):
-        var value := pcm.decode_s16(i)
-        peak = maxi(peak, absi(value))
-        power += float(value) * value
-    var rms := sqrt(power * 2 / pcm.size()) / 32768
-    print("KTM audio ", label, " seconds=", wav.get_length(), " peak=", peak / 32768.0,
+    if wav.format != AudioStreamWAV.FORMAT_16_BITS or not wav.stereo or pcm.is_empty() or pcm.size() % 4 != 0:
+        push_error("Expected complete stereo 16-bit game audio in " + label)
+        return
+    var left_peak := 0
+    var right_peak := 0
+    var left_power := 0.0
+    var right_power := 0.0
+    for i in range(0, pcm.size(), 4):
+        var left := pcm.decode_s16(i)
+        var right := pcm.decode_s16(i + 2)
+        left_peak = maxi(left_peak, absi(left))
+        right_peak = maxi(right_peak, absi(right))
+        left_power += float(left) * left
+        right_power += float(right) * right
+    var rms := sqrt((left_power + right_power) * 2 / pcm.size()) / 32768
+    var left_rms := sqrt(left_power * 4 / pcm.size()) / 32768
+    var right_rms := sqrt(right_power * 4 / pcm.size()) / 32768
+    print("KTM audio ", label, " seconds=", wav.get_length(), " peak=", maxi(left_peak, right_peak) / 32768.0,
         " rms_db=", linear_to_db(rms), " steps=", steps, " unique=", takes.size())
-    if peak >= 32767 or rms < .0005:
-        push_error("Clipping or silent game audio in " + label)
+    print("KTM stereo ", label, " left_peak=", left_peak / 32768.0, " right_peak=", right_peak / 32768.0,
+        " left_rms_db=", linear_to_db(left_rms), " right_rms_db=", linear_to_db(right_rms))
+    if maxi(left_peak, right_peak) >= 32767 or minf(left_rms, right_rms) < .0005:
+        push_error("Clipping or a silent game audio channel in " + label)
     if label == "walk" and (steps < 6 or steps > 12 or takes.size() < 4):
         push_error("Footsteps did not follow the eight-metre walk")
     if OS.get_environment("GITHUB_EVENT_NAME") == "pull_request":

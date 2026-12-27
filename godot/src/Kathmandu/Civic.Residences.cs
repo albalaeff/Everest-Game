@@ -168,13 +168,7 @@ internal sealed partial class Civic
     {
         var p = At(x, 0, z);
         p.Y = _grade.Height(p) - _m.Offset;
-        _m.Drum(p + Vector3.Up * (.31f * h), .25f, h * .68f, Wood);
-        for (int i = 0; i < 5; i++)
-        {
-            var offset = Vector3.Right.Rotated(Vector3.Up, i * 2.4f) * .43f;
-            var centre = p + offset + Vector3.Up * h * (.68f + .048f * i);
-            _m.Ball(centre, new(1.81f, 1.47f, 1.79f), i % 2 == 0 ?
-                new("52673f") : new("405533"), 1, Finish.Leaves);
-        }
+        _m.Plant(p, h + .34f, 1.24f);
+        _m.Wall(p + Vector3.Up, new(.19f, 2.1f, .19f));
     }
 }

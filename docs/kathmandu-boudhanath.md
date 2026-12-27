@@ -58,6 +58,8 @@ Plans and texts:
 - [Wikipedia, Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa): 36 m high; rebuilt above the dome after the 2015 earthquake and reopened on 22 November 2016.
 - The sources already in [kathmandu-sacred.md](kathmandu-sacred.md).
 
+The two maroon plaques at the north entrance carry the same account in Nepali on the left and English on the right as you approach from the square. [UNESCO](https://whc.unesco.org/en/list/121/) identifies Boudhanath as Nepal’s largest stupa. The [Nepal Tourism Board](https://trade.ntb.gov.np/tourist-destination/pilgrimage-sites-2/) describes pilgrims walking clockwise and turning the prayer wheels. [Filming in Nepal, p. 188](https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf#page=188) uses माने for the wheels here. These are original inscriptions for the game, checked against the sources on 27 December 2026.
+
 ## Structure and proportions
 
 From the ground up, in metres. The numbers are in `Core/Kathmandu/BoudhaPlan.cs`, which everything near the stupa reads.
@@ -96,7 +98,11 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
 | **The monument** | **79,200 / 19,200 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
-| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 3 |
+| Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
+| Kneeling elephant | 45,713 / 2,148 | 2 |
+| Sword and shield bearer | 20,174 / 1,924 | 1 |
+| Woman with the offering vessel | 21,348 / 1,607 | 1 |
+| Dharma wheel with two deer | 35,590 / 5,190 / 756 | 3 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 336 / 60 | instanced |
 | Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |
@@ -125,6 +131,12 @@ python build.py ../../boudha/Court.glb        # niches, shrines, bells, tables, 
 **The paving** is a branch of its own in `street_ground.gdshader`. Grey flags, 4.4 m of them, follow each of the wall's sixteen sides. Beyond them narrow bricks lie on edge in a herringbone between straight rows. Where people walk it is dark and smooth, elsewhere dusty, with moss in the joints, pieces laid again and patches of cement. Petals lie before the figures on the wall's corners and by the lamps, grain where the pigeons are fed.
 
 **Light.** The city's ambient light is one flat blue. In the square, sunlit paving and white walls throw warm light back into each other's shade: `ValleySky` works it out from the sun as `square_light`, and the stupa's materials add it, most of all to what looks down or sideways. The eyes' own material doesn't take it.
+
+The two kneeling elephants beside the north stairs share one painted mesh per distance. [Bernard Gagnon's photograph of a Boudhanath elephant](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_01.jpg) guided the folded ears, outlined eyes, tusk cuffs and painted nails. The low pose, curled trunk and floral saddlecloth are interpretations. [elephant.py](../godot/tools/boudha/elephant.py) fits the decoration to the plaster before export. Beyond 34 m the simpler shape keeps the trunk, ears, tusks and red cloth but drops the small relief.
+
+Looking up the [north stairs](https://www.mountainsoftravelphotos.com/Nepal%20-%20Kathmandu/Boudhanath/slides/Kathmandu%20Boudhanath%2013%20Boudhanath%20Stupa%20Entrance%20Steps,%20Elephants,%20Kiln.html), the [warrior](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_02.jpg) rides the elephant on the left. The [woman on the right](https://raingod.com/photos/asia/nepal/bodhnath/photos/bodhnath-006-1920.jpg) cradles a golden vessel. [Their seats](../godot/tools/boudha/riders.py) fit over the raised ornaments on the cloth. Riders and elephants share an origin and face the gate. The upper collision boxes stay within the original footprints.
+
+The [gilded wheel and deer](../godot/tools/boudha/dharma.py) have relief on both faces. The monastery parapets follow the [view at Guru Lhakhang](https://ozoutback.com.au/Nepal/boudhanath/slides/20-20230916016.html). The group on the stupa itself, above the north niches, is an adaptation for the game. All three groups share the same meshes. These cast wheels stay still, separate from the rows of prayer wheels. All the new geometry is original. Photographs served as references only.
 
 **The surfaces** are painted by `paint.py` and `eyes.py`, all as PBR materials:
 

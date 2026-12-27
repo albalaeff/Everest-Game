@@ -221,6 +221,19 @@ public partial class City
             Stand(Streets.Stupa + Streets.P(0, 55), 0);
             _pitch = .36f;
             await Capture("boudha");
+            var gate = FindChild("Boudhanath", true, false).GetChildren().OfType<Label3D>().ToArray();
+            foreach (var (language, side) in new[] { ("ne", 1), ("en", -1) })
+            {
+                var words = gate.Where(label => label.Language == language).ToArray();
+                Verify(words.Length == 3 && words.All(label =>
+                {
+                    var box = label.Transform * label.GetAabb();
+                    var centre = box.GetCenter();
+                    return label.Basis.Z.Z < -.99f && Math.Abs(centre.Z + BoudhaPlan.Wall + .195f) < .005f &&
+                        Math.Abs(centre.X - side * 2.428f) + box.Size.X / 2 < .37f && box.Size.X > 0 &&
+                        box.Position.Y > .92f && box.End.Y < 1.92f;
+                }), $"Boudhanath {language} lettering fits the outward face of its gatepost");
+            }
             Stand(Streets.Durbar + Streets.P(0, 14), .32f);
             _pitch = .24f;
             await Capture("durbar");
