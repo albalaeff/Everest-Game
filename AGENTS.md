@@ -9,6 +9,10 @@ These rules apply across Everest, including Kathmandu. Follow the [project conve
 3. Workers follow checks to completion, resolve failures and conflicts, and give the coordinator the PR, tested revision, independent review, acceptance evidence and remaining holds. Only the coordinator merges. Respect explicit holds and repository protections.
 4. Verify the merged revision on GitHub and report the pull request and commit. If blocked, identify the exact blocker and the last published revision. A local checkout or an unmerged branch does not count as delivery.
 
+### Synchronize a task worktree
+
+After committing on GitHub, fetch the task branch and verify its exact revision. In your own isolated worktree, compare your edits against that commit, including file contents, deletions and modes. Reconcile only files that you changed in this run and verified match the published change. Fast-forward the clean worktree to the verified revision. If the branch moved, a file differs or other changes are present, preserve the worktree and identify the discrepancy in the handoff. Never reset or clean the whole tree to pass a check.
+
 ## Autonomous development across the game
 
 - Treat player feedback as guidance for priorities. Continue between comments. Routine implementation, testing, inspection, fixes and eligible merges do not require the player to reply, approve a plan or play the game.

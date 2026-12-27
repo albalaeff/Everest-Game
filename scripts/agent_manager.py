@@ -182,6 +182,12 @@ class Job:
         '"Sessions", and work on {what} only.'
     )
 
+    SYNC: ClassVar[str] = (
+        "After committing on GitHub, fetch and verify the published files. Reconcile only "
+        "your own matching edits per AGENTS.md and fast-forward the clean worktree to the "
+        "verified revision. Preserve any differing or unrelated changes."
+    )
+
     @classmethod
     def of(cls, data: Mapping[str, Any], today: date) -> Job | None:
         """The job for a line of `watch --json`; None for a note."""
@@ -307,7 +313,8 @@ class IssueJob(Job):
             "Claude's last. Follow AGENTS.md. Commit directly on GitHub and run tests only on "
             "remote VMs or hosted CI. Resolve missing checks and obtain independent review. "
             "Respect explicit holds and leave integration to the coordinator. "
-            "When the next move is "
+            "For a partial PR, omit the closing block and hand off to the project coordinator. "
+            f"{self.SYNC} When the next move is "
             f"someone else's (an answer, a review, CI), end with a handoff comment on {what} "
             "(`--handoff --closing`) and stop: their move starts the next agent."
         )
@@ -392,7 +399,7 @@ class PricesJob(Job):
             "review and check for holds. Only when the manager is the coordinator and CI is the "
             "sole remaining check, include the closing comment in the handoff "
             '("Working from GitHub issues", step 4). Otherwise hand off the next step. '
-            "Use `--handoff --closing` and stop."
+            f"{self.SYNC} Use `--handoff --closing` and stop."
         )
 
 

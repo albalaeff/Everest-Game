@@ -209,6 +209,8 @@ def test_the_prompt_says_what_to_do_and_where_the_rules_are() -> None:
     assert "AGENTS.md" in prompt
     assert "directly on GitHub" in prompt and "remote VMs or hosted CI" in prompt
     assert "coordinator" in prompt and "explicit holds" in prompt
+    assert "partial PR" in prompt and "omit the closing block" in prompt
+    assert "verify the published files" in prompt and "fast-forward" in prompt
     # #387's trial: the agent couldn't read its issue; `show` gives it as text.
     assert "Read it with `uv run python scripts/github.py show 7`" in prompt
     # Its own issue's handoff, not every open issue's.
@@ -402,6 +404,7 @@ def test_new_prices_move_from_the_checkout_into_the_agent_s_worktree(tmp_path: P
     assert "small chore PR" in prompt
     assert "directly on GitHub" in prompt and "push the branch" not in prompt
     assert "independent review" in prompt
+    assert "verify the published files" in prompt and "fast-forward" in prompt
     # #550: a handoff with its closing comment, so the manager merges it with no agent.
     assert "the closing comment" in prompt
 

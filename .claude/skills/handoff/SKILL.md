@@ -11,13 +11,9 @@ In order:
 
 1. **See where things stand:** `uv run python scripts/github.py handoffs`. It shows your open issues with their latest handoffs, PRs, CI and branches, and what's only on this machine.
 
-2. **Leave nothing that matters only here.** For each line under "Only on this machine":
-   - finished work: commit it on its task branch and push;
-   - unfinished work: commit it as `wip: <what's half done>` on its task branch and push. If the issue has no branch yet, create it (docs/conventions.md → Git workflow). Never commit to `main`. With a PR open, CI runs on the WIP; nothing merges before the work is done and green anyway;
-   - a stash: apply it on its branch and commit it as WIP, or drop it if it's stale;
-   - a branch never pushed: push it, or delete it if it's dead.
+2. **Reconcile the work with GitHub.** Follow AGENTS.md. For each item under "Only on this machine", verify its owner and compare it with the current task branch. Publish permitted changes directly on that branch on GitHub. Mark unfinished changes as `wip:` and state what remains. Never publish private or held work, commit locally, force-push or change `main` directly.
 
-   Whatever has to stay (a secret, a database only this machine has), the handoff names, and says why.
+   Verify the published revision and synchronize the task worktree as described in AGENTS.md. Preserve stashes, unverified changes and other owners' branches. Record unresolved work without exposing private details. Omit the automatic merge block for partial or held work. The `--closing` flag records a session ending and is separate from that block.
 
 3. **A handoff on each issue whose state isn't on GitHub yet:** the one in progress, and any where this session learned what the next one needs (a code map, a decision from the chat). Write it in the issue's language, as below, into a file with the Write tool, which makes its folder too (an agent's go in `.agent-runs/`): never a heredoc, nor `mkdir` chained to the command, which an agent is refused (template#3). Post it with `uv run python scripts/github.py comment <n> <file> --handoff`, adding `--closing` when this session is about to close. The script signs it and adds a mark people don't see: this machine, the time, what the issue's work has cost here (so `title --done` counts every machine), and whether the session was closing. A milestone comment (plan, PR opened, CI result, merged) is the handoff when it ends with these parts, so it needs no second one.
 
