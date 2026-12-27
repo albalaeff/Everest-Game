@@ -6,7 +6,6 @@ to that surface before cutting either level of detail, so the two share a silhou
 
 import numpy as np
 from scipy.interpolate import CubicSpline
-
 from shape import PAINT, STONE, Part, hex_
 
 PLASTER = "e9e4d8"
@@ -148,8 +147,9 @@ class Elephant:
         return start + direction * high
 
     def _sheet(self, p, outward, colour, finish=ENAMEL):
-        across = np.diff(p, axis=1)[:-1]
-        rise = np.diff(p, axis=0)[:, :-1]
+        # Both triangles count, even when the first edge collapses at the centre of a disc.
+        across = np.diff(p[:-1] + p[1:], axis=1)
+        rise = np.diff(p[:, :-1] + p[:, 1:], axis=0)
         reverse = np.sum(np.cross(across, rise) * outward) < 0
         uv = np.stack((p[..., 0] - 0.72 * p[..., 2], p[..., 1] + 0.24 * p[..., 2]), -1)
         self.m.grid("lime", p, uv, colour, finish, flip=reverse)
@@ -157,7 +157,7 @@ class Elephant:
     def _line(self, p, radius, colour, sides=6):
         self.m.tube("lime", p, radius, sides, colour, ENAMEL)
 
-    def _bead(self, centre, r, c, squash=(1, 1)):
+    def _bead(self, centre, r, c):
         self.m.lathe(
             "lime",
             [(0, -r), (0.88 * r, -0.53 * r), (r, 0), (0.88 * r, 0.53 * r), (0, r)],
@@ -165,7 +165,6 @@ class Elephant:
             c,
             ENAMEL,
             centre,
-            squash=squash,
         )
 
     def _rosette(self, centre, normal, r, petals=8):
@@ -181,7 +180,7 @@ class Elephant:
         petal = ring(0.65 + 0.175 * point, 0.14)
         bud = ring(0.29, 0.225)
         for inner, outer, colour in [
-            (rim, ring(1, -0.16), RUST),
+            (rim, ring(1, -0.42), RUST),
             (ring(0.865, 0.09), rim, GOLD),
             (petal, ring(0.865, 0.09), BLUE),
             (bud, petal, LIGHT),
@@ -416,18 +415,21 @@ class Elephant:
             centre = np.array([(0.30 if front else 0.29) * s, 0.164, 0.82 if front else -0.80])
             for angle in np.linspace(-0.92, 0.92, 4):
                 n = np.array([np.sin(angle), 0, facing * np.cos(angle)])
-                tang = np.array([n[2], 0, -n[0]])
-                t = np.linspace(0, 2 * np.pi, 15)
+                self._nail(centre, n)
 
-                def nail(r, h):
-                    u = r * 0.033 * np.cos(t) * (1 - 0.16 * np.sin(t))
-                    v = r * 0.042 * np.sin(t)
-                    p = centre + u[:, None] * tang + v[:, None] * (0, 1, 0)
-                    return self._surface(p, n, 0.23) + h * n
+    def _nail(self, centre, n):
+        tang = np.array([n[2], 0, -n[0]])
+        t = np.linspace(0, 2 * np.pi, 15)
 
-                rings = [nail(1.13, -0.001), nail(1, 0.005), nail(0.85, 0.008), nail(0, 0.014)]
-                for i, c in enumerate(["a46b56", RUST, "ca5137"]):
-                    self._sheet(np.array(rings[i : i + 2]), n, c)
+        def nail(r, h):
+            u = r * 0.033 * np.cos(t) * (1 - 0.16 * np.sin(t))
+            v = r * 0.042 * np.sin(t)
+            p = centre + u[:, None] * tang + v[:, None] * (0, 1, 0)
+            return self._surface(p, n, 0.23) + h * n
+
+        rings = [nail(1.13, -0.001), nail(1, 0.005), nail(0.85, 0.008), nail(0, 0.014)]
+        for i, c in enumerate(["a46b56", RUST, "ca5137"]):
+            self._sheet(np.array(rings[i : i + 2]), n, c)
 
     def _headdress(self):
         # The band runs all the way round the twin domes, dipping over the brow.
@@ -461,9 +463,13 @@ class Elephant:
             self._bead(crest[i], 0.014, TEAL if i % 4 else LIGHT)
         edge = band(-0.017, 0.013)
         for a, b in [(22, 27), (27, 32), (32, 37), (37, 42)]:
-            for j in range(a, b):
+            strand = []
+            for j in range(a, b + 1):
                 x = (j - a) / (b - a)
-                self._bead(edge[j] + (0, -0.01 - 0.023 * np.sin(np.pi * x), 0.007), 0.012, GOLD)
+                strand.append(edge[j] + (0, -0.01 - 0.023 * np.sin(np.pi * x), 0.007))
+                if j < b:
+                    self._bead(strand[-1], 0.012, GOLD)
+            self._line(strand, 0.005, RUST)
         anchor = band(-0.032, 0.019)[len(theta) // 2]
         self._rosette(anchor, np.array([0, 0.22, 0.976]), 0.081)
         self._bead(anchor + (0, -0.09, 0.026), 0.013, GOLD)
@@ -480,7 +486,8 @@ class Elephant:
             seat = self._surface(start, way)
             # Fill the gap below the widest part. A heavy folded hem drops vertically.
             width = self._surface(start, np.stack([np.sign(v), 0 * u, 0 * u], -1))
-            seat[..., 0] = np.where(abs(a) > np.pi / 2, width[..., 0], seat[..., 0])
+            width_x = np.maximum(abs(width[..., 0]), abs(seat[..., 0]))
+            seat[..., 0] = np.where(abs(a) > np.pi / 2, np.sign(v) * width_x, seat[..., 0])
             return seat + np.asarray(lift)[..., None] * way
 
         margins = [-1, -0.955, -0.91, -0.808, -0.766]

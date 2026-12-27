@@ -95,7 +95,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | **The monument** | **79,200 / 19,200 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
 | Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
-| Kneeling elephant | 41,571 / 2,134 | 2 |
+| Kneeling elephant | 41,811 / 2,134 | 2 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 336 / 60 | instanced |
 | Niche, corner pier with a niche, shrine of Ajima, three bells, bench, draped table, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 3, 1 |
