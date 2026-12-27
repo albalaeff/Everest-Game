@@ -20,8 +20,10 @@ internal sealed class Figures
     internal const string Shakya = "shakya", Gilt = "gilt", Amitabha = "amitabha", Fearless = "fearless", Giving = "painted", Teaching = "teaching";
 
     private const string Folder = "res://boudha/figures/";
-    // Each level of detail is drawn out to so many times the figure's height.
-    private static readonly float[] Reach = [4.5f, 11, 32, 150];
+    // Each level of detail is drawn out to so many times the figure's height. Who stands at a table sees the small ones in
+    // front in the second level, which wears pictures as the first does.
+    private static readonly float[] Reach = [4.5f, 16, 40, 150];
+    private const int Pictured = 2;
 
     private readonly Dictionary<string, Mesh[]> _models = [];
     private readonly List<ShaderMaterial> _finishes = [];
@@ -43,16 +45,22 @@ internal sealed class Figures
     private Mesh[] Model(string name)
     {
         if (_models.TryGetValue(name, out var known)) return known;
-        ShaderMaterial near = New("boudha_figure", name), far = New("boudha_figure_far", name);
-        foreach (var (slot, picture) in new[] { ("shape", "normal"), ("worn", "wear"), ("paint", "paint") })
-            near.SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{name}_{picture}.jpg"));
+        var wear = new ShaderMaterial[Reach.Length];
+        Array.Fill(wear, New("boudha_figure_far", name));
+        for (int i = 0; i < Pictured; i++)
+        {
+            wear[i] = New("boudha_figure", name);
+            string own = i == 0 ? name : $"{name}_{i}";
+            foreach (var (slot, picture) in new[] { ("shape", "normal"), ("worn", "wear"), ("paint", "paint") })
+                wear[i].SetShaderParameter(slot, GD.Load<Texture2D>($"{Folder}{own}_{picture}.jpg"));
+        }
         var scene = GD.Load<PackedScene>($"{Folder}{name}.glb").Instantiate();
         var levels = new Mesh[Reach.Length];
         foreach (var child in scene.GetChildren())
         {
             if (child is not MeshInstance3D { Mesh: { } mesh }) continue;
             int level = child.Name.ToString()[^1] - '0';
-            mesh.SurfaceSetMaterial(0, level == 0 ? near : far);
+            mesh.SurfaceSetMaterial(0, wear[level]);
             levels[level] = mesh;
         }
         scene.Free();

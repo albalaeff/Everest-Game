@@ -204,8 +204,11 @@ internal sealed partial class Precinct
                 float size = high * (1 + .16f * Sin(n * 2.4f)), x = (i - (count - 1) / 2f) * (step == 2 ? .60f : 1.8f / count) + .02f * Sin(n * 5.1f);
                 var coat = ((n * 7 + step) % 5) switch { 0 or 3 => Coat.Gilt, 1 => maker == 1 ? Coat.Painted : Coat.Bronze, _ => maker == 2 ? Coat.Gilt : Coat.Bronze };
                 if (who == Figures.Teaching && step == 0) coat = Coat.Bronze;
+                // What is made to be painted is not gilded. It is sold in its own colours, or as a bronze.
+                if (coat == Coat.Gilt && who is Figures.Fearless or Figures.Giving or Figures.Teaching) coat = Coat.Painted;
                 var at = place * new Vector3(x, y, z + .02f * Sin(n * 3.3f));
-                (groups.TryGetValue(who + step, out var group) ? group : groups[who + step] = []).Add(new(at, place.Basis.GetEuler().Y + .22f * Sin(n * 4.7f), size, coat, .10f + .22f * Abs(Sin(n * 1.3f)), .06f));
+                float wear = (coat == Coat.Painted ? .4f : 1) * (.10f + .22f * Abs(Sin(n * 1.3f)));
+                (groups.TryGetValue(who + step, out var group) ? group : groups[who + step] = []).Add(new(at, place.Basis.GetEuler().Y + .22f * Sin(n * 4.7f), size, coat, wear, .06f));
             }
         foreach (var (key, group) in groups) _figures.Put(_root, key[..^1], group.ToArray());
     }

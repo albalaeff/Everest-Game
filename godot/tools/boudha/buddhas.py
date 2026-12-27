@@ -1518,8 +1518,9 @@ def strewn(b, p, apart=5.0, wide=0.66):
 
 
 def colours(b, name, p):
-    """The painter's colour at each point, as the eye sees it, and whether there is paint on a metal
-    figure."""
+    """The painter's colour at each point, as the eye sees it, and how much paint is there when the
+    figure is cast in metal: all of it on hair, eyes and lips. What else a figure made to be painted
+    wears counts half, and the shader leaves it off the metal."""
     zone, names = b.zones_at(p)
     if name in PAINT:
         look = {**FACE, **PAINT[name]}
@@ -1539,7 +1540,7 @@ def colours(b, name, p):
     tint = table[zone].copy()
     painted = np.isin(zone, [i for i, n in enumerate(names) if n in FACE]).astype(np.float32)
     if full:
-        painted[:] = 1
+        painted = 0.5 + 0.5 * painted
         robe = np.array([n in ("robe", "") for n in names])[zone] & (p[:, 1] > 1)
         on, r = strewn(b, p)
         tint[robe & on & (r > 0.16)] = look["flower"]
