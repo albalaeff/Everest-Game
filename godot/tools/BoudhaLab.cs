@@ -80,7 +80,7 @@ public partial class BoudhaLab : Node3D
             var shop = script.New().As<Node3D>();
             shop.Position = front.At;
             shop.Rotation = Vector3.Up * front.Yaw;
-            shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, Math.Abs((int)(front.At.X * 7 + front.At.Z * 13)));
+            shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, Math.Abs((int)(front.At.X * 7 + front.At.Z * 13)), front.Outside, front.Awning);
             AddChild(shop);
             shop.Call("tell", front.Yaw, 1f, 1f);
         }

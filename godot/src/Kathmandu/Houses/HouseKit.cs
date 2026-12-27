@@ -7,7 +7,8 @@ using static System.MathF;
 namespace Everest.Kathmandu.Houses;
 
 /// <summary>An open shop under a house: the middle of its step, which way it looks, and what it sells in which look.</summary>
-internal readonly record struct ShopFront(Vector3 At, float Yaw, float Width, int Trade, int Look, bool Glazed);
+/// <param name="Outside">How far the posts of its door stand out from the wall, if it hangs goods there, and below zero if not.</param>
+internal readonly record struct ShopFront(Vector3 At, float Yaw, float Width, int Trade, int Look, bool Glazed, float Outside = -1, bool Awning = false);
 
 /// <summary>Puts one house together from a plan. The origin is at pavement level on the plot's front line and +Z is out over
 /// the lane, so the walk-in shops below keep their rooms whatever stands on them.</summary>

@@ -87,7 +87,27 @@ internal sealed partial class Precinct
             Block(hut, new(s * 1.5f, 1.2f, .72f), new(.1f, 2.4f, .1f));
         }
         for (int i = 0; i < BoudhaSquare.Statues.Length; i++) Table(Ring(BoudhaSquare.Statues[i], BoudhaSquare.TableOut), i);
+        for (int i = 0; i < BoudhaSquare.Goods.Length; i++) Goods(Ring(BoudhaSquare.Goods[i], BoudhaSquare.TableOut), Sold[i], i);
         Hall();
+    }
+
+    // What lies on the tables of BoudhaSquare.Goods, in their order: what the shop behind each sells (BoudhaHouses).
+    private static readonly string[] Sold = ["bowls", "shawls", "crafts", "bowls", "lamps", "paper", "masks", "beads", "masks", "beads"];
+
+    /// <summary>The tables of goods, and which way they face. Whoever knows how light the day is tells them.</summary>
+    internal List<(Node3D Stall, float Yaw)> Stalls { get; } = [];
+
+    private void Goods(Transform3D place, string kind, int first)
+    {
+        var script = GD.Load<GDScript>("res://src/Kathmandu/SquareTable.gd");
+        string table = script.GetScriptConstantMap()["ON"].AsGodotDictionary()[kind].AsString();
+        Put(table, place, 9, 30, 160);
+        Block(place, new(0, .42f, -.02f), new(2, .84f, .92f));
+        var laid = script.New().As<Node3D>();
+        laid.Transform = place;
+        laid.Call("build", kind, first);
+        _root.AddChild(laid);
+        Stalls.Add((laid, place.Basis.GetEuler().Y));
     }
 
     // What stands in the room of the great wheel (HouseKit.Hall): the wheel with its bell, and on the shelf behind it three

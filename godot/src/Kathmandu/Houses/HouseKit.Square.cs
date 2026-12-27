@@ -322,6 +322,7 @@ internal sealed partial class HouseKit
                 return;
         }
         Fit(side, x, w, shop.Trade, Shutter());
+        Fronts[^1] = Fronts[^1] with { Outside = h.Course == Course.Carved ? .22f : 0, Awning = shop.Canopy != Canopy.None };
         if (shop.Canopy == Canopy.Sheet)
             Put(Part.Lean, side, x, 2.42f, .02f, w + .16f, .3f, 1.15f, SheetPaint(), Iron);
         else if (shop.Canopy != Canopy.None)

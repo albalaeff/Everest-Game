@@ -594,12 +594,11 @@ def bench(d):
     return m
 
 
-def table(d):
-    """Three steps draped in crimson for a shop's figures."""
+def draped(d, tops, cloth, braid):
+    """A table under a cloth that falls to the ground. Tops are its steps from the front to the
+    back: how high each is, where it begins and where it ends."""
     m = Part()
-    half = 1.0
-    steps = ((0.62, 0.42, 0.10), (0.80, 0.10, -0.20), (0.98, -0.20, -0.46))
-    front = 0.42
+    half, front, back, last = 1.0, tops[0][1], tops[-1][2], len(tops) - 1
     pleats = (24, 10, 1)[d]
     t = np.linspace(0, 1, pleats * (6, 2, 1)[d] + 1)
     fold = (
@@ -618,11 +617,12 @@ def table(d):
         turn = np.arctan2(way[0], way[1]) / (2 * np.pi) % 1
         for y in (0.03, 0.075, 0.08, top):
             loose = (top - y) / top
-            off = (0.005 + 0.014 * loose) * f * (d < 2) + 0.035 * loose
+            off = 0.019 * loose**0.6 * f * (d < 2) + 0.035 * loose
             q = a[None] * (1 - s[:, None]) + b[None] * s[:, None] + way[None] * off[:, None]
-            rows.append(np.stack([q[:, 0], np.full(n, y) + 0.008 * np.sin(s * 23), q[:, 1]], 1))
+            hem = y + 0.008 * np.sin(s * 23) * (y < top)
+            rows.append(np.stack([q[:, 0], np.broadcast_to(hem, n), q[:, 1]], 1))
             ks.append(np.stack([np.full(n, loose * 0.55), np.full(n, turn)], 1))
-        for i, c in ((0, BRAID), (2, CRIMSON)):
+        for i, c in ((0, braid), (2, cloth)):
             p = np.stack(rows[i : i + 2])
             m.grid(
                 "cloth",
@@ -632,43 +632,58 @@ def table(d):
                 np.stack(ks[i : i + 2]),
             )
 
-    hang((-half, front), (half, front), steps[0][0], (0, 1))
-    hang((half, front), (half, -0.46), steps[0][0], (1, 0))
-    hang((-half, -0.46), (-half, front), steps[0][0], (-1, 0))
-    for i, (y, z0, z1) in enumerate(steps):
-        low = steps[i - 1][0] if i else y
+    hang((-half, front), (half, front), tops[0][0], (0, 1))
+    hang((half, front), (half, back), tops[0][0], (1, 0))
+    hang((-half, back), (-half, front), tops[0][0], (-1, 0))
+    for i, (y, z0, z1) in enumerate(tops):
+        low = tops[i - 1][0] if i else y
         for q in (
             [(-half, y, z0), (half, y, z0), (half, y, z1), (-half, y, z1)],
             [(-half, low, z0), (half, low, z0), (half, y, z0), (-half, y, z0)],
         ):
             if i or q[2][1] == q[0][1]:
-                m.quad("cloth", *q, c=CRIMSON if i else tuple(np.array(CRIMSON) * 0.95))
+                m.quad("cloth", *q, c=cloth if i else tuple(np.array(cloth) * 0.95))
         if i and d < 2:
             m.box(
                 "cloth",
                 (0, y - 0.012, z0 + 0.002),
                 (2 * half, 0.022, 0.004),
-                BRAID,
+                braid,
                 (0, 0),
                 "-z+x-x-y",
             )
             for s in (1, -1):
                 q = [
-                    (s * half, steps[0][0], z0),
-                    (s * half, steps[0][0], z1 if i == 2 else -0.46),
-                    (s * half, y, z1 if i == 2 else -0.46),
+                    (s * half, tops[0][0], z0),
+                    (s * half, tops[0][0], z1 if i == last else back),
+                    (s * half, y, z1 if i == last else back),
                     (s * half, y, z0),
                 ]
-                m.quad("cloth", *(q if s > 0 else [q[1], q[0], q[3], q[2]]), c=CRIMSON)
+                m.quad("cloth", *(q if s > 0 else [q[1], q[0], q[3], q[2]]), c=cloth)
     m.quad(
         "cloth",
-        (half, 0.05, -0.46),
-        (-half, 0.05, -0.46),
-        (-half, 0.98, -0.46),
-        (half, 0.98, -0.46),
-        c=tuple(np.array(CRIMSON) * 0.7),
+        (half, 0.05, back),
+        (-half, 0.05, back),
+        (-half, tops[-1][0], back),
+        (half, tops[-1][0], back),
+        c=tuple(np.array(cloth) * 0.7),
     )
     return m
+
+
+def table(d):
+    """Three steps draped in crimson for a shop's figures."""
+    return draped(d, ((0.62, 0.42, 0.10), (0.80, 0.10, -0.20), (0.98, -0.20, -0.46)), CRIMSON, BRAID)
+
+
+def stall(d):
+    """Two steps in indigo for whatever else is sold in the square."""
+    return draped(d, ((0.70, 0.42, -0.04), (0.88, -0.04, -0.46)), (0.13, 0.19, 0.27), BRAID)
+
+
+def trestle(d):
+    """A flat table under a green cloth."""
+    return draped(d, ((0.76, 0.40, -0.40),), (0.17, 0.26, 0.17), (0.66, 0.33, 0.16))
 
 
 BRAID = (0.88, 0.68, 0.26)
@@ -1113,6 +1128,8 @@ COURT = dict(
     Bells=(bells, 3, 0.5),
     Bench=(bench, 2, 0.4),
     Table=(table, 3, 0.4),
+    Stall=(stall, 3, 0.4),
+    Trestle=(trestle, 3, 0.4),
     Hut=(hut, 3, 0.9),
     GreatWheel=(great_wheel, 3, 0.4),
     Striker=(striker, 2, 0.1),
