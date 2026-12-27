@@ -26,9 +26,14 @@ internal static partial class Fittings
         float R(float a, float b) => float.Lerp(a, b, random.NextSingle());
         var up = Vector3.Up;
         float girth = mast ? .078f : .124f;
+        // Short spans follow the same curved centreline as the upper forks
+        // when the garden shader bends the leader and its attached limbs.
+        (float, float, float) Upper(float t) =>
+            (float.Lerp(girth * .42f, .009f, t), float.Lerp(.12f, mast ? .441f : .289f, t), 0);
         s.Use(Skin.Bark, Dye.Wood).Turn(Vector3.Zero, Vector3.Zero, 11, false,
             (girth * 1.48f, -.54f, 0), (girth, -.43f, 0), (girth * .82f, -.18f, 0),
-            (girth * .42f, .12f, 0), (.009f, mast ? .441f : .289f, 0));
+            (girth * .72f, -.105f, 0), (girth * .62f, -.03f, 0), (girth * .52f, .045f, 0),
+            Upper(0), Upper(.2f), Upper(.4f), Upper(.6f), Upper(.8f), Upper(1));
 
         // Short tapered sections, buried into their parent at either end of a fork.
         void Limb(Vector3 a, Vector3 b, float thick, float thin)
