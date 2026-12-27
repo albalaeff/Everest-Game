@@ -114,7 +114,7 @@ public partial class City
         if (_rudiLift > 0 || (_callingRudi && planted && _rudiInvite == 1))
         {
             _rudiSpeed = 0;
-            float seconds = _callingRudi ? .30f + .035f * _rudiTake : .37f;
+            float seconds = _callingRudi ? .41f + .03f * _rudiTake : .42f;
             _rudiLift = Mathf.MoveToward(_rudiLift, _callingRudi ? 1 : 0, dt / seconds);
         }
         _rudiRear = Mathf.SmoothStep(0, 1, _rudiLift);

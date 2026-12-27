@@ -10,9 +10,26 @@ internal sealed class Passenger
     private float _time, _settle = 19, _up = 113, _rest;
     internal float Lie => Ease(_rest);
     internal float Asleep => Ease((_rest - .66f) * 3);
-    internal float Shift => (1 - Lie) * MathF.Sin(_time * .88f) + Lie * .54f;
-    internal float Watch => (1 - Lie) * (.74f * MathF.Sin(_time * .72f) + .28f * MathF.Sin(_time * 1.43f))
-        + Lie * .18f;
+    // Start each wake-up looking straight ahead. The next look starts
+    // after the paws are under him, including when the nap ends early.
+    private float Alert => _time < _up ? _time : 0;
+
+    internal float Watch
+    {
+        get
+        {
+            // Follow something past the side window, check the driver,
+            // then look out along the road. Pause between changes of gaze.
+            float t = Alert % 17.8f;
+            float window = Turns.Hump(.3f, 1.2f, 3.7f, 4.6f, t);
+            float driver = Turns.Hump(5.3f, 6.1f, 8.2f, 9.4f, t);
+            float road = Turns.Hump(11, 12.4f, 14.6f, 16.8f, t);
+            return (1 - Lie) * ((.60f + .09f * t) * window - .85f * driver
+                + .39f * road + .054f * MathF.Sin(1.45f * Alert));
+        }
+    }
+
+    internal float Shift => -.58f * Watch + (1 - Lie) * .34f * MathF.Sin(.88f * Alert);
 
     internal void Step(float dt, bool riding)
     {
