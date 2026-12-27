@@ -69,6 +69,27 @@ internal static class BoudhaSquare
     /// <summary>Everywhere people stop, and what for. The wheels of the wall aren't here: they are all along it.</summary>
     internal static readonly Place[] Places = [.. Stops()];
 
+    /// <summary>Where people talk with each other: the middle of each busy stretch along the houses, and how many stop there.</summary>
+    internal static readonly (float X, float Z, int People)[] Gatherings = [.. Busy()];
+
+    // Places with no more than so many houses between them are one stretch.
+    private static IEnumerable<(float X, float Z, int People)> Busy(float apart = 1.6f)
+    {
+        var stops = Array.FindAll(Places, p => p.Kind != PlaceKind.Bench && p.X * p.X + p.Z * p.Z > KoraOut * KoraOut);
+        float Slot(Place p) => (MathF.Atan2(p.X, p.Z) / House + Houses) % Houses;
+        Array.Sort(stops, (a, b) => Slot(a).CompareTo(Slot(b)));
+        for (int i = 0, from = 0; i < stops.Length; i++)
+        {
+            if (i + 1 < stops.Length && Slot(stops[i + 1]) - Slot(stops[i]) < apart) continue;
+            var one = stops[from..(i + 1)];
+            int people = 0;
+            float x = 0, z = 0;
+            foreach (var p in one) (people, x, z) = (people + p.Room, x + p.X * p.Room, z + p.Z * p.Room);
+            yield return (x / people, z / people, people);
+            from = i + 1;
+        }
+    }
+
     private static Place Facing(PlaceKind kind, float slot, float stand, float look, float high, int room)
     {
         var (sin, cos) = MathF.SinCos(slot * House);
