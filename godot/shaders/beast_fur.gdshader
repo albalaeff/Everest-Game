@@ -70,7 +70,7 @@ void fragment() {
 	vec3 c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 	// Duller at the root, and every hair its own.
 	c = mix(mix(vec3(grey_of(c)), c, .5) * .84, c * 1.05, smoothstep(.05, .7, v_high));
-	c *= (.88 + .24 * number) * mix(mix(.62, .84, blur), mix(1.12, .97, blur), smoothstep(0., .85, v_high));
+	c *= (.88 + .24 * number) * mix(mix(mix(.62, .82, smoothstep(.25, .6, grey_of(c))), .84, blur), mix(1.12, .97, blur), smoothstep(0., .85, v_high));
 	c *= mix(1., .5, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
 	AO = COLOR.g * mix(mix(.6, .9, blur), 1., v_high);

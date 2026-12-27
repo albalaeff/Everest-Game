@@ -264,6 +264,8 @@ def dog():
     bare = np.maximum(bare, smooth(0.0035, 0.001, h.apart(kind == KINDS["nose"], 0.02)))
     grow = grow * (1 - bare) ** 2
     grow[kind != 0] = 0
+    # In the mouth it says how much of a point is tongue.
+    bare[mouth] = lick[mouth]
 
     base = len(h.p)
     # What is stuck on comes last: eyes, teeth, claws.

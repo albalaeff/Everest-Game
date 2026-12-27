@@ -78,7 +78,7 @@ def paint(folder, h, bones, comb, grow, bare, open_, size=1024):
         milk = rgb("dcd2c0")
         w = np.zeros_like(x)
         if g("white"):
-            blot = c.noise(5.2, seed + 3, 2) + 0.10 * wild + 0.035 * ragged + 0.55 * (z < 0.36) - 0.25 * spine - 0.35 * head
+            blot = c.noise(5.2, seed + 3, 2) + 0.10 * wild + 0.035 * ragged + 0.55 * (z < 0.36) - 0.25 * spine - 1.0 * head
             w = smooth(-0.03, 0.03, blot - (0.5 - g("white")) * 1.4)
         if g("socks"):
             w = np.maximum(w, smooth(-0.012, 0.012, 0.10 * g("socks") + 0.035 * broad + 0.008 * ragged - z))
@@ -91,8 +91,9 @@ def paint(folder, h, bones, comb, grow, bare, open_, size=1024):
             w = np.maximum(w, smooth(0.42, 0.435, x + 0.003 * ragged) * head * (g("blaze") >= 1))
         c1 = mix(c1, milk, w)
         # Every hair is a little lighter or darker than its neighbour, and gaps between locks are dark.
+        # (White ones show it less.)
         shade = 1 + 0.10 * fine + 0.08 * thick + 0.07 * lock * smooth(0.004, 0.018, long_)
-        c1 = c1 * np.clip(shade, 0.45, 1.7)[..., None]
+        c1 = c1 * (1 + (np.clip(shade, 0.45, 1.7) - 1) * (1 - 0.5 * w))[..., None]
         # The street on its feet, its belly and its elbows.
         dust = smooth(0.16, 0.0, z) * (0.35 + 0.4 * wild)
         c1 = mix(c1, rgb("6f6151"), np.clip(dust, 0, 0.4))

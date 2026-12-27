@@ -31,6 +31,65 @@ public partial class AnimalLab : Node3D
         }
     }
 
+    // One that lives, as far as it is told to here.
+    private sealed class Living(Body body, Vector4 own) : IFurred
+    {
+        internal readonly Body Body = body;
+        internal Vector2 At, Way = new(0, -1);
+        internal float Speed, Turn;
+        public Vector3 Middle => V(Body.World(new(0, .4f, 0)));
+        public float Reach => Body.Breed.Cow ? 2.2f : 1;
+        public Vector4 Own => own;
+        public void Write(Span<float> rows) => Body.Rig.Write(rows, Body.Root, Body.Looks.Size);
+
+        internal void Step(float dt)
+        {
+            Way = Way.Rotated(Turn * dt).Normalized();
+            At += Way * Speed * dt;
+            Body.Step(dt, new(At.X, At.Y), new(Way.X, Way.Y), Speed, _ => 0);
+        }
+    }
+
+    private static Vector3 V(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+    private static readonly Dictionary<string, Breed> Breeds = [];
+    private Living _one = null!;
+    private float _clock;
+
+    // Lives on by so many seconds, and says what goes through the ground.
+    private void Play(float seconds)
+    {
+        for (int i = 0, n = (int)MathF.Round(seconds * 60); i < n; i++)
+        {
+            _clock += 1 / 60f;
+            foreach (var a in _all.OfType<Living>())
+            {
+                a.Step(1 / 60f);
+                foreach (var (what, loud) in a.Body.Cues) if (what is not ("paw" or "hoof")) GD.Print($"LAB   {_clock:F2} {what} {loud:F1}");
+            }
+        }
+    }
+
+    // The lowest points of its skin, by the bone that carries them.
+    private void Lowest()
+    {
+        var (body, hide) = (_one.Body, _one.Body.Breed.Shape.Levels[1]);
+        var low = new Dictionary<Joint, float>();
+        var rows = new float[Anatomy.Joints * 12];
+        _one.Write(rows);
+        for (int i = 0; i < hide.Count; i++)
+        {
+            float y = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                int b = hide.Bones[i * 4 + k] * 12;
+                y += hide.Weights[i * 4 + k] / 255f * (rows[b + 4] * hide.Points[i * 3] + rows[b + 5] * hide.Points[i * 3 + 1] + rows[b + 6] * hide.Points[i * 3 + 2] + rows[b + 7]);
+            }
+            var bone = (Joint)hide.Bones[i * 4];
+            low[bone] = Math.Min(low.GetValueOrDefault(bone, 9), y);
+        }
+        GD.Print("LAB lowest " + string.Join(" ", low.OrderBy(l => l.Value).Take(14).Select(l => $"{l.Key} {l.Value * 1000:F0}")) + $" mm; missed {string.Join(" ", body.Rig.Missed.Select(m => (m * 1000).ToString("F0")))}");
+    }
+
     private readonly Camera3D _view = new() { Near = .03f, Far = 260 };
     private readonly string _folder = OS.GetEnvironment("EVEREST_LAB");
     private readonly List<IFurred> _all = [];
@@ -67,6 +126,15 @@ public partial class AnimalLab : Node3D
 
     private static Anatomy Kind(string name) => new(Godot.FileAccess.GetFileAsBytes($"res://animals/{name}.hide"));
 
+    // From a place and to a place beside the animal.
+    private void Aim(string from, string to, string fov)
+    {
+        var by = _one is null ? Vector3.Zero : new Vector3(_one.At.X, 0, _one.At.Y);
+        _view.Position = by + V(from);
+        _view.LookAt(by + V(to));
+        _view.Fov = N(fov);
+    }
+
     private async System.Threading.Tasks.Task Do(string[] a)
     {
         switch (a[0])
@@ -78,17 +146,53 @@ public partial class AnimalLab : Node3D
                     _coats = new Coats(this, a[1], kind, _all, 16);
                     return;
                 }
+            case "dog" or "cow": // dog:coat[:x[:size,legs,girth,skull,flop,sickle]]  one more, at so many metres to the side
+                {
+                    if (!Breeds.TryGetValue(a[0], out var breed)) Breeds[a[0]] = breed = new Breed(Kind(a[0]), a[0] == "cow");
+                    var k = a.Length > 3 ? a[3].Split(',').Select(N).ToArray() : [1, 1, 1, 1, 0, 0];
+                    _one = new Living(new Body(breed, new Looks(k[0], k[1], k[2], k[3], k[4], k[5]), _all.Count + 3), new(N(a[1]), .37f + .21f * _all.Count, 0, .3f)) { At = new(a.Length > 2 ? N(a[2]) : 0, 0) };
+                    _all.Add(_one);
+                    _coats = new Coats(this, a[0], breed.Shape, _all, 16);
+                    Play(1 / 60f);
+                    return;
+                }
+            case "one": _one = (Living)_all[int.Parse(a[1], CultureInfo.InvariantCulture)]; return;
+            case "stance": // stance:Sit  goes there; stance:Sit:0 is there
+                {
+                    var to = Enum.Parse<Stance>(a[1]);
+                    if (a.Length > 2) _one.Body.Place(new(_one.At.X, _one.At.Y), new(_one.Way.X, _one.Way.Y), to, _ => 0);
+                    else while (!_one.Body.Settle(to)) Play(1 / 60f);
+                    return;
+                }
+            case "act": if (a[1] == "none") _one.Body.Stop(); else _one.Body.Begin(DogActs.All[a[1]]); return;
+            case "go": (_one.Speed, _one.Turn) = (N(a[1]), a.Length > 2 ? N(a[2]) : 0); return;
+            case "look": _one.Body.LookAt = a[1] == "none" ? null : V(a[1]) is var v ? new(v.X, v.Y, v.Z) : null; return;
+            case "mood": (_one.Body.Lively, _one.Body.Glad, _one.Body.Fear) = (N(a[1]), N(a[2]), N(a[3])); return;
+            case "play": Play(N(a[1])); return;
+            case "low": Lowest(); return;
             case "sun": _sun.Rotation = new(-Mathf.DegToRad(N(a[1])), Mathf.DegToRad(N(a[2])), 0); return;
             case "shot":
                 {
-                    _view.Position = V(a[2]);
-                    _view.LookAt(V(a[3]));
-                    _view.Fov = N(a[4]);
+                    Aim(a[2], a[3], a[4]);
                     _coats!.Show(_view.Position, _view.GetFrustum(), 1);
                     for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var seen = GetViewport().GetTexture().GetImage();
                     seen.SaveJpg(Path.Combine(_folder, a[1] + ".jpg"), .92f);
                     GD.Print($"LAB {a[1]} {Time.GetTicksMsec()} ms, {_coats.Triangles} triangles");
+                    return;
+                }
+            case "film": // film:name:seconds:pictures a second:x,y,z:tx,ty,tz:fov  from beside it, as it goes
+                {
+                    int n = (int)MathF.Round(N(a[2]) * N(a[3]));
+                    for (int i = 0; i < n; i++)
+                    {
+                        Aim(a[4], a[5], a[6]);
+                        _coats!.Show(_view.Position, _view.GetFrustum(), 1);
+                        for (int k = 0; k < (i == 0 ? 2 : 1); k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var seen = GetViewport().GetTexture().GetImage();
+                        seen.SaveJpg(Path.Combine(_folder, $"{a[1]}{i:0000}.jpg"), .9f);
+                        Play(1 / N(a[3]));
+                    }
                     return;
                 }
             default: throw new ArgumentException(a[0]);

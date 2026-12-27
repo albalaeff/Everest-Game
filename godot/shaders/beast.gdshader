@@ -80,10 +80,11 @@ void fragment() {
 		// Gums, tongue and palate, wet.
 		float blotch = soft_noise(v_bind * 120. + v_own.y * 9.), bud = soft_noise(v_bind * 1900.);
 		c = mix(vec3(.42, .115, .10), vec3(.30, .075, .075), blotch) * (.82 + .3 * bud);
+		c = mix(c, vec3(.52, .17, .155) * (.85 + .25 * bud), bare);
 		if (cow) c = mix(c, vec3(.16, .12, .13), .35 + .4 * blotch);
 		rough = .30;
 		shine = .5;
-		open *= .75;
+		open = mix(max(open, .35), 1., bare);
 	} else if (kind == 4) {
 		c = mix(vec3(.62, .54, .40), vec3(.40, .29, .15), smoothstep(.3, .8, soft_noise(v_bind * 300.)) * .7);
 		rough = .28;
