@@ -61,8 +61,8 @@ void fragment() {
 			c = mix(c, vec3(.30, .22, .19), smoothstep(.86, .95, r));
 		} else if (cavalier) {
 			// Almost no sclera shows around a Cavalier's dark brown iris.
-			vec3 brown = mix(vec3(.043, .018, .008), vec3(.113, .046, .014), ray * .55);
-			c = mix(vec3(.003, .003, .005), brown, smoothstep(.53, .61, r));
+			vec3 brown = mix(vec3(.057, .023, .009), vec3(.142, .068, .024), ray * .58);
+			c = mix(vec3(.003, .003, .005), brown, smoothstep(.49, .59, r));
 			c = mix(c, vec3(.009, .005, .004), smoothstep(.69, .89, r));
 			c = mix(c, vec3(.098, .079, .065), smoothstep(.96, 1., r) * .26);
 			// The smooth cornea picks up the sky and a small highlight.
@@ -70,10 +70,10 @@ void fragment() {
 			vec3 glint = reflect(-VIEW, NORMAL);
 			float sky = smoothstep(.06, .85, glint.y);
 			vec2 offset = glint.xy - vec2(-.28, .39);
-			float spot = length(offset / vec2(.196, .102));
+			float spot = length(offset / vec2(.222, .134));
 			float glimmer = length((offset - vec2(.215, -.08)) / vec2(.059, .077));
 			float reflected = (.78 * (1. - smoothstep(.4, 1.1, spot)) + .33 * (1. - smoothstep(.3, 1.1, glimmer))) * smoothstep(.40, .83, glint.z);
-			EMISSION = vec3(.68, .84, 1.) * (.013 * sky + reflected);
+			EMISSION = vec3(.68, .84, 1.) * (.012 * sky + reflected + .035 * exp(-.44 * spot * spot) * max(glint.z, 0.));
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));

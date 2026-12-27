@@ -57,7 +57,7 @@ void fragment() {
 	float blur = smoothstep(.9, 2.6, lod);
 	// Average the fine undercoat sooner on the spaniel. The longer
 	// feathering and whiskers have their own silhouette mesh.
-	if (cavalier) blur = max(blur, smoothstep(.00045, .0019, pixel) * .91);
+	if (cavalier) blur = max(blur, smoothstep(.00065, .0025, pixel) * .84);
 	float number, other;
 	float a = hairs(p, n, CELL * exp2(low), v_high, number);
 	if (part > .01) {
@@ -66,7 +66,7 @@ void fragment() {
 	}
 	if (cavalier) {
 		a = mix(a, .93, .38 * (1. - v_high));
-		number = mix(number, .5, .60);
+		number = mix(number, .5, .52);
 	}
 	number = mix(number, .5, blur);
 	a = mix(a, clamp(1. - 1.1 * v_high, 0., 1.), blur);
@@ -83,7 +83,7 @@ void fragment() {
 	c = mix(mix(vec3(grey_of(c)), c, .5) * .84, c * 1.05, smoothstep(.05, .7, v_high));
 	c *= (.88 + .24 * number) * mix(mix(mix(.62, .82, smoothstep(.25, .6, grey_of(c))), .84, blur), mix(1.12, .97, blur), smoothstep(0., .85, v_high));
 	if (cavalier) {
-		c = mix(c, dyed * (.89 + .15 * v_high), .78);
+		c = mix(c, dyed * (.88 + .16 * v_high), .72);
 	}
 	c *= mix(1., .5, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);

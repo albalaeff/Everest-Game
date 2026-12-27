@@ -198,7 +198,8 @@ internal sealed class RudiModel : IFurred
         p.HeadRoll -= _tilt;
         p.Neck += .21f * _pitch + .07f * _bark - .12f * (1 - _run);
         dog.NoseAt = null;
-        p.Head += _pitch + .16f * _bark;
+        p.Head += .70f * _pitch + .16f * _bark;
+        p.Lids = .065f * (1 - _run);
         p.Jaw += .59f * _bark + .27f * _run;
         p.Tongue = .59f * _run;
         p.Breast -= .021f * _bark;
@@ -248,7 +249,7 @@ internal sealed class RudiModel : IFurred
         float t = _rear;
         p = Posture.Mix(p, new()
         {
-            Rump = -.026f, Breast = -.271f, Aft = -.061f, Head = .71f, Tail = -.05f,
+            Rump = -.026f, Breast = -.271f, Aft = -.061f, Head = .71f, Tail = .94f, TailSide = .25f,
             Breath = 1, Jaw = .064f, Wag = .51f, HeadRoll = p.HeadRoll * .3f
         }, t);
         // The pads face the cloth, with toes turned up. Aim from the actual
@@ -299,11 +300,11 @@ internal sealed class RudiModel : IFurred
         sitting.Neck = -.055f;
         sleeping.Neck = -1.12f;
         sleeping.Crest = -.12f;
-        sleeping.NeckTurn = .51f;
-        sleeping.HeadTurn = .08f;
-        sleeping.Turn = -.21f;
+        sleeping.NeckTurn = .96f;
+        sleeping.HeadTurn = .25f;
+        sleeping.Turn = -.15f;
         sleeping.Bend = .55f;
-        sleeping.Aside = -.115f;
+        sleeping.Aside = -.107f;
         sleeping.Aft = .044f;
         for (int i = 0; i < 4; i++)
         {
@@ -314,8 +315,8 @@ internal sealed class RudiModel : IFurred
             {
                 paw.At = new(.066f * side, 0, -.158f);
                 paw.Lean = -.30f;
-                sleeping.Paws[i].At = new(.061f * side + .085f, 0, -.156f);
-                sleeping.Paws[i].Splay = side * .48f;
+                sleeping.Paws[i].At = new(.036f * side + .155f, 0, -.133f + .056f * side);
+                sleeping.Paws[i].Splay = side * .91f;
             }
             else
             {
@@ -338,7 +339,7 @@ internal sealed class RudiModel : IFurred
         // Target in body space, over the folded wrists. Body eases the reach
         // in and out independently of the descent and release of the chest.
         if (_lie > .48f)
-            _body.NoseAt = _body.World(new(.175f, .122f, -.198f));
+            _body.NoseAt = _body.World(new(.246f, .116f, -.183f));
     }
 
     // Turn the plume round the haunch before it reaches the seat belt.

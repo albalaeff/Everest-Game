@@ -53,8 +53,8 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
 
     # White down the forehead, narrow between the eyes and wide again over
     # the stop. The blaze leans slightly towards his right at the crown.
-    centre = 1.8 * np.sin((z - 707) * 0.096) + 0.9 * fleck
-    width = 5.2 + 9.9 * step(706, 742, z) + 9 * step(390, 433, x)
+    centre = 1.6 * np.sin((z - 707) * 0.096) + 0.9 * fleck
+    width = 5.9 + 9.2 * step(706, 735, z) + 9 * step(390, 433, x)
     blaze = width - np.abs(side - centre) + 0.85 * fringe
     muzzle = x - 384 - 0.51 * (z - 672) - 0.49 * out + 2.1 * fringe + 3.2 * fleck
     chin = np.minimum(635 - z, x - 382 + 2 * fringe)
@@ -63,7 +63,7 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     patch = patch * (1 - face) + face * (1 - white)
     # One small rusty tick on the right whisker pad.
     dot = np.hypot((x - 431) / 5.0, (z - 656) / 3.5)
-    tick = step(1.25, 0.52, dot + 0.18 * fringe) * step(10, 21, -side)
+    tick = step(1.25, 0.52, dot + 0.18 * fringe) * step(10, 21, side)
     ear = step(0.04, 0.70, ear)
     patch = np.maximum(np.maximum(patch, tick * 0.92), ear)
 
@@ -74,13 +74,13 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     orbit = np.sqrt(((x - 368) / 15) ** 2 + ((out - 30) / 17) ** 2 + ((z - 705) / 13) ** 2)
     brow = np.hypot((x - 364) / 16, (z - 723) / 8)
     russet = mix(russet, dye("db8c45"), step(1.8, 0.2, brow + 0.12 * strand) * 0.78)
-    russet = mix(russet, dye("542613"), step(1.52, 0.80, orbit + 0.11 * fringe))
-    russet = mix(russet, dye("1b1110"), step(0.91, 0.65, orbit + 0.06 * fine))
+    russet = mix(russet, dye("6c351a"), step(1.39, 0.78, orbit + 0.11 * fringe))
+    russet = mix(russet, dye("1b1110"), step(0.88, 0.62, orbit + 0.06 * fine))
     # Honey tips, dark roots and long, loose waves on the falling ears.
     curl = np.sin(0.31 * (x - 295) + 1.8 * np.sin(z * 0.20 + side * 0.19) + 2 * bloom)
     wave = 0.46 * lock + 0.27 * strand + 0.14 * fine + 0.60 * fleck + 0.26 * curl
     ends = step(711, 794, z + 8 * wave)
-    copper = mix(dye("853816"), dye("dd965e"), 0.22 + 0.59 * ends + 0.29 * wave)
+    copper = mix(dye("853816"), dye("d89056"), 0.18 + 0.56 * ends + 0.25 * wave)
     copper = mix(copper, dye("f1bd89"), step(0.37, 1.5, wave) * (0.24 + 0.48 * ends))
     russet = mix(russet, copper, ear)
     milk = mix(dye("fbf8f0"), dye("d8c5a9"), 0.13 + 0.18 * bloom + 0.31 * step(81, 2, z))

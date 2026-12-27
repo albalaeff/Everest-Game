@@ -50,8 +50,10 @@ def face(p):
     high -= 0.012 * smooth(0.66, 0.624, y)
     # The nose leather is broad, with a clear vertical groove between the flews.
     leather = smooth(0.432, 0.454, f) * smooth(0.638, 0.657, y)
-    wide += (0.16 + 0.12 * smooth(0.678, 0.661, y)) * x * leather
-    high += ((y - 0.669) * 0.96 - 0.003 * smooth(0.010, 0.0, out)) * leather
+    # Round the lower corners into the central cleft, with broad alae.
+    lower = smooth(0.666, 0.657, y)
+    wide += (0.15 + 0.20 * smooth(0.671, 0.664, y) - 0.96 * lower) * x * leather
+    high += ((y - 0.669) * 0.81 + 0.0045 * lower * smooth(0.001, 0.009, out)) * leather
     ahead += 0.010 * leather
     # Paired nares curl out into a narrow side slit. Recess their centres
     # and the philtrum in the mesh so the profile also catches the light.
@@ -61,11 +63,12 @@ def face(p):
         + 0.002 * smooth(0.003, 0, abs(wide)) * smooth(0.683, 0.663, high)
     )
     # Give each whisker pad its own low, rounded edge beside the chin.
-    jowl = smooth(0.377, 0.431, f) * smooth(0.672, 0.641, y) * smooth(0.611, 0.634, y)
-    lobe = np.exp(-(((out - 0.016) / 0.012) ** 2))
-    ahead += 0.009 * jowl * lobe
-    high -= 0.022 * jowl * lobe
-    wide += 0.22 * x * jowl
+    jowl = smooth(0.377, 0.431, f) * smooth(0.669, 0.647, y) * smooth(0.628, 0.645, y)
+    lobe = np.exp(-(((out - 0.015) / 0.015) ** 2))
+    ahead += 0.008 * jowl * lobe
+    high -= 0.007 * jowl * lobe
+    high -= 0.006 * smooth(0.380, 0.426, f) * smooth(0.659, 0.632, y) * smooth(0.006, 0.020, out)
+    wide += 0.17 * x * jowl
     # The globes and their sockets move together. Increase the round opening
     # and narrow the temporal angle from the street dog's sideward gaze.
     eye = np.array([0.0255, 0.704, 0.3585])
@@ -155,21 +158,21 @@ def save(folder):
     # Long, dense hair follows the contour of the thigh and forearm.
     pads = w("Finger", "Toe")
     curves = w("UpperArm", "Thigh") * smooth(0.52, 0.30, y)
-    h.p += h.n * ((0.012 * pads + 0.018 * curves + 0.008 * tail) * smooth(0.003, 0.035, y))[:, None]
+    h.p += h.n * ((0.014 * pads + 0.018 * curves + 0.016 * tail) * smooth(0.003, 0.035, y))[:, None]
     lower = w("Shin", "Foot", "LowerArm", "Hand")
     h.p += h.n * (0.017 * lower * smooth(0.02, 0.085, y))[:, None]
     h._weld()
     normal = h.n
     bib = smooth(0.06, 0.24, -z) * smooth(0.28, 0.37, y) * smooth(0.656, 0.56, y)
     trouser = np.maximum(lower, w("Thigh", "UpperArm")) * smooth(-0.2, 0.8, normal[:, 2])
-    drape = np.maximum(0.022 * girth, np.maximum(0.052 * bib, 0.038 * trouser))
+    drape = np.maximum(0.022 * girth, np.maximum(0.045 * bib, 0.033 * trouser))
     mane = np.maximum(drape, 0.075 * tail)
     paws = pads
     hair = 0.018 + 0.013 * girth + 0.012 * lower + mane
     hair = hair * (1 - skull) + skull * (0.006 + 0.010 * smooth(0.4, 0.31, -z))
     hair += paws * 0.026
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
-    comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.67 * tail]
+    comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.39 * tail]
     # Leave the corners of the eyes and nose on their own procedural UVs.
     h.uv[h.kind != KINDS["eye"], 1] *= 0.77
     for side, sign in (("R", 1), ("L", -1)):

@@ -47,8 +47,9 @@ internal static class RudiCoat
             var joint = (Joint)skin.Bones[i * 4];
             bool ear = joint is >= Joint.Ear1R and <= Joint.Ear3R or >= Joint.Ear1L and <= Joint.Ear3L;
             float length = skin.Hair[i] * (.1f / 255) * Pick(.93f, 1.26f);
-            float width = ear ? Pick(.005f, .0095f) : Pick(.0034f, .0062f);
-            float bend = length * (ear ? .10f : .034f);
+            float width = ear ? Pick(.0035f, .007f) : Pick(.0026f, .0054f);
+            bool bib = p.Z < -.115f && p.Y > .32f && !ear;
+            float bend = length * (ear ? .094f : bib ? .072f : .04f);
             // Neighbouring locks follow the same wave down the ear, then
             // separate toward their tips. Keep the short body hairs sleek.
             float phase = ear ? p.Y * 121 + p.Z * 83 + Pick(-.4f, .4f) : Pick(0, Mathf.Tau);
@@ -56,7 +57,7 @@ internal static class RudiCoat
             if (whisker)
             {
                 length = Pick(.035f, .077f);
-                width = Pick(.00030f, .00058f);
+                width = Pick(.00024f, .00040f);
                 comb = new Vector3(Mathf.Sign(p.X), Pick(-.42f, .24f), Pick(-.48f, .28f)).Normalized();
                 across = Vector3.Up;
             }
@@ -65,7 +66,7 @@ internal static class RudiCoat
             {
                 float u = row / (float)steps, wave = phase + frequency * u;
                 var path = comb * (.92f * u) + n * (.34f * u + .105f * Mathf.Sin(Mathf.Pi * u))
-                    + (Vector3.Down * (ear ? .27f : .16f) + across * splay) * (u * u);
+                    + (Vector3.Down * (ear ? .24f : .14f) + across * splay) * (u * u);
                 var curl = n * Mathf.Cos(wave) + across * Mathf.Sin(wave);
                 var point = whisker
                     ? p + length * u * (comb + Vector3.Down * (.40f * u))
@@ -75,7 +76,7 @@ internal static class RudiCoat
                 var light = (n + curl * (.33f * u)).Normalized();
                 for (int edge = 0; edge < 2; edge++, j++)
                 {
-                    Put(tufts.Points, j, point + across * ((edge * 2 - 1) * width * (1 - .58f * u)));
+                    Put(tufts.Points, j, point + across * ((edge * 2 - 1) * width * (1 - .74f * u)));
                     Put(tufts.Normals, j, light);
                     Put(tufts.Comb, j, comb);
                     Array.Copy(skin.Uv, i * 2, tufts.Uv, j * 2, 2);

@@ -32,16 +32,18 @@ void vertex() {
 }
 
 void fragment() {
-	float along = COLOR.r, across = COLOR.b * 7. + v_which * 31.;
+	float along = COLOR.r, across = COLOR.b * 5. + v_which * 31.;
 	// Hairs side by side, each a little bent, of its own length.
 	across += sin(along * 4. + v_which * 40.) * .35;
 	float i = floor(across), number = hash13(vec3(i, v_which * 91., 3.)), tall = .55 + .45 * hash13(vec3(i, v_which * 57., 9.));
 	float left = 1. - along / tall, off = abs(fract(across) - .5) * 2.;
 	float hair = left <= 0. ? 0. : smoothstep(1., .55, off / (.95 * pow(left, .5) + .02));
-	float blur = smoothstep(.35, 1.1, fwidth(COLOR.b) * 7.);
+	float blur = smoothstep(.35, 1.1, fwidth(COLOR.b) * 5.);
 	// From far off, only the outline of a pointed tuft.
 	float tuft = 1. - smoothstep(.58, 1., abs(COLOR.b * 2. - 1.) + along * .62);
-	float body = mix(hair, tuft, (.36 + .64 * blur)) * smoothstep(0., .06, along);
+	float strand = mix(number, .5, blur);
+	float body = mix(hair, tuft, .19 + .72 * blur) * smoothstep(0., .06, along);
+	body *= mix(.70 + .30 * strand, 1., blur);
 	ALPHA = v_whisker > .5 ? 1. - smoothstep(.71, 1., along) : body;
 	ALPHA_SCISSOR_THRESHOLD = .36;
 	ALPHA_ANTIALIASING_EDGE = .25;
@@ -49,15 +51,15 @@ void fragment() {
 	vec3 c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 	float grey = grey_of(c);
 	c = mix(c, vec3(grey) * vec3(1.22, 1., .79), .14 * along);
-	c *= (.90 + .20 * mix(number, .5, blur)) * mix(.87, 1.12, smoothstep(0., .9, along)) * mix(1., .52, wet);
+	c *= (.86 + .28 * strand) * mix(.87, 1.12, smoothstep(0., .9, along)) * mix(1., .52, wet);
 	if (v_whisker > .5) c = vec3(.96, .89, .78);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
 	AO = v_light * mix(COLOR.g, 1., .5 * along) * mix(.72, 1., along);
 	AO_LIGHT_AFFECT = .3;
 	ROUGHNESS = mix(.60, .36, wet);
-	SPECULAR = .20;
-	BACKLIGHT = c * .40 * along;
-	RIM = .12;
+	SPECULAR = .13;
+	BACKLIGHT = c * .18 * along;
+	RIM = .047;
 	RIM_TINT = .8;
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(n + (VIEW_MATRIX * vec4(v_across, 0.)).xyz * (fract(across) - .5) * .36 * (1. - blur));
