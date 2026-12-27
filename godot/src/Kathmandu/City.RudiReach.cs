@@ -1,3 +1,4 @@
+using Everest.Core.Kathmandu.Animals;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -57,7 +58,8 @@ public partial class City
             CollisionMask = Walls | 4 | Traffic | People
         };
         reach.Transform = new(axes, Player + axes * new Vector3(0, 1.01f, -.32f));
-        return GetWorld3D().DirectSpaceState.IntersectShape(reach, 1).Count == 0;
+        return CompanionPath.FreeHands(RudiPlan(reach.Transform.Origin), _passage.People) &&
+            GetWorld3D().DirectSpaceState.IntersectShape(reach, 1).Count == 0;
     }
 
     // First let the suitcase stand on its wheels, then offer both hands. Rudi

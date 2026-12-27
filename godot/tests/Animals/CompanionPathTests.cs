@@ -1,5 +1,6 @@
 using System.Numerics;
 using Everest.Core.Kathmandu.Animals;
+using Everest.Core.Kathmandu.Crowds;
 using Xunit;
 
 namespace Everest.Tests.Animals;
@@ -28,6 +29,30 @@ public class CompanionPathTests
         Assert.True(CompanionPath.Passes(new(.2f, 0), Vector2.UnitX, Vector2.Zero, .55f));
         Assert.False(CompanionPath.Passes(new(.2f, 0), -Vector2.UnitX, Vector2.Zero, .55f));
         Assert.False(CompanionPath.Passes(Vector2.Zero, Vector2.Zero, Vector2.Zero, .55f));
+    }
+
+    [Fact]
+    public void DetoursAroundTheWalkersCurrentStepAndCanMoveOutOfTheirWay()
+    {
+        var walker = new Passer { At = new(0, 1) };
+        Passer[] people = [walker];
+        bool Clear(Vector2 a, Vector2 b) => CompanionPath.PastFeet(a, b, people);
+        Assert.True(Clear(-Vector2.UnitX, Vector2.UnitX));
+        walker.Off = new(0, -.55f);
+        Travel(-Vector2.UnitX, Vector2.UnitX, Clear);
+        Assert.False(Clear(Vector2.Zero, Vector2.Zero));
+        Assert.False(Clear(Vector2.Zero, Vector2.UnitY));
+        Assert.True(Clear(Vector2.Zero, -Vector2.UnitY));
+    }
+
+    [Fact]
+    public void ABackpackCanBlockTheGreetingAboveTheDogsHead()
+    {
+        var walker = new Passer { At = new(0, .74f), Build = new(.10f, .145f, .22f) };
+        Assert.True(CompanionPath.PastFeet(Vector2.Zero, Vector2.Zero, [walker]));
+        Assert.False(CompanionPath.FreeHands(Vector2.Zero, [walker]));
+        walker.Twist = System.MathF.PI;
+        Assert.True(CompanionPath.FreeHands(Vector2.Zero, [walker]));
     }
 
     [Theory]

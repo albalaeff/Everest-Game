@@ -19,7 +19,10 @@ public partial class City
     // includes a walking margin, so test the legs separately but keep the rolling case.
     private bool RudiClear(Vector3 from, Vector3 to, float room = .355f)
     {
-        if (!CompanionPath.Passes(RudiPlan(from), RudiPlan(to), RudiPlan(Player), room)) return false;
+        var a = RudiPlan(from);
+        var b = RudiPlan(to);
+        if (!CompanionPath.Passes(a, b, RudiPlan(Player), room) ||
+            !CompanionPath.PastFeet(a, b, _passage.People)) return false;
         var space = GetWorld3D().DirectSpaceState;
         var probe = _rudiRoom ??= new PhysicsShapeQueryParameters3D
         {

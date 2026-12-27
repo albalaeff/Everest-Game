@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Everest.Core.Kathmandu.Crowds;
 
 namespace Everest.Core.Kathmandu.Animals;
 
@@ -18,6 +19,26 @@ internal static class CompanionPath
         if (along >= 0) return true;
         var near = offset + travel * MathF.Min(1, -along / travel.LengthSquared());
         return near.LengthSquared() >= room * room;
+    }
+
+    // Bazaar walkers have no physics capsules. Here includes the sideways
+    // step a person took to let the traveller through, even while standing.
+    internal static bool PastFeet(Vector2 from, Vector2 to, IReadOnlyList<Passer> people)
+    {
+        const float room = .28f + .27f; // dog radius plus room for a step
+        for (int i = 0; i < people.Count; i++)
+            if (!Passes(from, to, people[i].Here, room)) return false;
+        return true;
+    }
+
+    internal static bool FreeHands(Vector2 centre, IReadOnlyList<Passer> people)
+    {
+        // Cover the corners of the 60 cm reach box. Include leaning torsos
+        // and packs which can swing into the gesture above the dog's head.
+        var hands = new Crowds.Body(centre, 0, new(0, .425f));
+        for (int i = 0; i < people.Count; i++)
+            if (hands.From(people[i].Body).Gap < 0) return false;
+        return true;
     }
 
     private sealed record Step(Vector2 At, float Cost, Step? Previous);
