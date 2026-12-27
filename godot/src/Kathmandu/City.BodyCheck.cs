@@ -31,6 +31,7 @@ public partial class City
         using var down = new InputEventMouseMotion { Relative = new(0, 900) };
         await frames(12);
         Open(Page.Play);
+        await CheckRudi(frames, verify, saveView);
         Handle(down);
         await Shot("standing");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot looking down");
@@ -74,7 +75,12 @@ public partial class City
         Trip.Stow();
         stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
         Interact();
-        await AwayFromDoor(frames);
+        int hop = 0;
+        for (int i = 0; i < 1800 && AtDoor; i++)
+        {
+            if (_rudiCrossing > 0 && !_rudiAboard) await Shot($"rudi-hop-{hop++:D2}");
+            else await frames(1);
+        }
         verify(Driving && _driverView, "board the right-hand drive 4x4");
         Vehicle.CheckKey = Key.W;
         await frames(33);

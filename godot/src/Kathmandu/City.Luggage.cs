@@ -162,6 +162,13 @@ public partial class City
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
+        // Look past the free shoulder so the suitcase can't hide the paws.
+        if (GreetingRudi)
+        {
+            float invite = Mathf.SmoothStep(0, 1, _rudiInvite);
+            focus = focus.Lerp(Player + axes * new Vector3(-.17f, .76f, -.20f), invite);
+            offset = offset.Lerp(axes * new Vector3(-1.52f, .28f, -.21f), invite);
+        }
         var position = ChasePosition(focus, offset, 1 | 2 | 4 | 8);
         if (position.DistanceSquaredTo(focus) < .73f)
         {

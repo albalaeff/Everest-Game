@@ -32,13 +32,19 @@ internal sealed class Boarding
     private readonly float _room;
     private readonly Transform3D[] _leftStands, _rightStands;
     private Vector3 _eyeFrom, _eyeTo;
+    private float _swing;
 
     internal DoorAct Act { get; }
     internal float Time { get; private set; }
     internal bool Done => Time >= Act.Length;
     /// <summary>How far the door has room to swing, and how far it will stand open in so many seconds.</summary>
     internal float Room => _room;
-    internal float DoorIn(float seconds) => Act.Open(Time + seconds, _room);
+    internal float DoorIn(float seconds) => Act.Open(Mathf.Max(Time, _swing) + seconds, _room);
+
+    // Both shoes are still planted outside before the first step towards the sill and
+    // again after the last step away. The door can finish swinging as the hand lets go.
+    private float WaitAt => Act.Entering ? Act.LeftSteps[0].Lifts : Act.RightSteps[^1].Lands;
+    internal bool OpenForRudi => Time >= WaitAt && _car.Door.Angle >= .985f * _room;
 
     /// <summary>Where the eyes are and which way they look: on the chassis, with a level horizon outside.</summary>
     internal Transform3D Eye { get; private set; }
@@ -86,9 +92,10 @@ internal sealed class Boarding
     private Basis Frame(float sit) => new Basis(Vector3.Up, _car.GlobalRotation.Y).Slerp(_car.GlobalBasis.Orthonormalized(), sit);
     private Basis Turned(float t) => Frame(Act.Sit.At(t)) * new Basis(Vector3.Up, _yaw.At(t));
 
-    internal void Step(float dt)
+    internal void Step(float dt, bool waitForRudi)
     {
-        Time = Mathf.Min(Act.Length, Time + dt);
+        if (Act.Entering && waitForRudi) _swing = Mathf.Min(1.14f, _swing + dt);
+        Time = Mathf.Min(waitForRudi ? WaitAt : Act.Length, Time + dt);
         Place(Time);
         Look();
     }
@@ -108,7 +115,8 @@ internal sealed class Boarding
     {
         var car = _car.GlobalTransform;
         float walk = Act.Walk.At(t), sit = Act.Sit.At(t);
-        _car.Door.Set(Act.Open(t, _room));
+        float swing = Mathf.Max(t, _swing);
+        _car.Door.Set(Act.Open(swing, _room));
         var turn = _outside.Basis.GetRotationQuaternion().Slerp(_within.Basis.GetRotationQuaternion(), Act.Turn.At(t));
         var stand = new Transform3D(new Basis(turn), _outside.Origin.Lerp(_within.Origin, walk));
         Feet = stand.Origin;
@@ -117,7 +125,7 @@ internal sealed class Boarding
         var door = _car.Door;
         // One hand passes from one hold to the next: both are weighed, the later over the earlier.
         var (hand, next) = Act.Entering
-            ? (door.Outer(car, Act.Outer.At(t)), door.Pull(car, Act.Pull.At(t)))
+            ? (door.Outer(car, Act.Outer.At(swing)), door.Pull(car, Act.Pull.At(t)))
             : t < 1.5f ? (door.Release(car, Act.Lever.At(t)), door.Pull(car, Act.Pull.At(t)))
             : (default, door.Push(car, Act.Push.At(t)));
         _body.Board(_car, new(Chassis(stand), sit, Act.Roll.At(t), Act.Pitch.At(t) + Bend(t), left, right, leftIn, rightIn,
