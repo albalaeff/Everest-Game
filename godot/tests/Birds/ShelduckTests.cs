@@ -66,6 +66,32 @@ public class ShelduckTests(ITestOutputHelper output)
         Assert.True(near > .5f && far < 15);
     }
 
+    // The longest that one takes to get 8 cm on: tools/check-kathmandu-grade.gd gives it 30 s.
+    [Fact]
+    public void Even_at_rest_none_lies_dead_in_the_water()
+    {
+        float longest = 0;
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var raft = new Raft(Bagmati, Banks, seed);
+            var gone = raft.Birds.ToDictionary(b => b, b => (b.At, Far: 0f, Since: 0f));
+            for (float t = 0; t < 400; t += Dt)
+            {
+                raft.Step(Dt);
+                foreach (var b in raft.Birds)
+                {
+                    var (at, far, since) = gone[b];
+                    far += Vector2.Distance(new(at.X, at.Z), new(b.At.X, b.At.Z));
+                    if (far >= .08f) (longest, far, since) = (Math.Max(longest, t - since), 0, t);
+                    gone[b] = (b.At, far, since);
+                }
+            }
+            foreach (var (_, _, since) in gone.Values) longest = Math.Max(longest, 400 - since);
+        }
+        output.WriteLine($"{longest:F1} s at most");
+        Assert.True(longest < 20, $"{longest:F1} s in one place");
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(0, -1)]
