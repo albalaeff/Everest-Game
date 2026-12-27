@@ -54,7 +54,7 @@ internal sealed class Troupe
     /// <summary>For looking at the stage's own poses.</summary>
     internal bool Staged { get; set; }
     /// <summary>For looking closely: told of everybody who has just been posed by hand.</summary>
-    internal Action<Figure, Acting>? Posed;
+    internal Action<Figure, Acting>? Posed { get; set; }
 
     internal Troupe(Node3D root, Look[] looks)
     {
