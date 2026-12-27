@@ -68,10 +68,10 @@ public class BoudhaPlanTests
     public void The_way_round_is_clear_of_lamps_houses_and_monasteries()
     {
         float corner = Wall / MathF.Cos(MathF.PI / Sides);
-        Assert.True(corner + .5f < KoraIn && KoraIn < Kora && Kora < KoraOut && KoraOut < RackOut - .5f && RackOut < Fronts);
-        foreach (float bearing in Racks)
+        Assert.True(corner + .5f < KoraIn && KoraIn < Kora && Kora < KoraOut && KoraOut < BoudhaSquare.RackOut - .5f && BoudhaSquare.RackOut < Fronts);
+        foreach (float slot in BoudhaSquare.Racks)
         {
-            var (x, z) = At(bearing, RackOut);
+            var (x, z) = At(slot * BoudhaSquare.House, BoudhaSquare.RackOut);
             Assert.True(MathF.Min(MathF.Abs(x), MathF.Abs(z)) > Lane + 1.2f, "A rack of lamps stands in a lane");
         }
         foreach (float slot in Gompas)

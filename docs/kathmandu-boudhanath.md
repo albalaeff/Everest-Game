@@ -80,7 +80,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
 | **The monument** | **83,100 / 19,100 / 3,000** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
-| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 4 |
+| Pier at a corner, small stupa, monastery, juniper hearth, elephant, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 2, 4, 3 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp; seated figure | 336 / 60; 2,600 / 170 | instanced |
 
