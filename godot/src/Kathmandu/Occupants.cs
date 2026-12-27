@@ -77,12 +77,14 @@ internal sealed class Occupants
         // Some drivers wait at the airport's rank in their cars. The taxi that sets off from it always has one.
         if (car.Parked && car.Serial != 8 && (kind.Name != "Rank" || !Chance(.7f))) yield break;
         static bool Grown(Look l) => (l.Role & Role.Pupil) == 0 && l.Load == Prop.Always;
-        static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k';
+        static bool Driver(Look l) => Grown(l) && (l.Role & Role.Visitor) == 0 && l.Cut is 'c' or 'j' or 'w' or 'v' or 'k' or 'u' or 'o';
         static bool Man(Look l) => Driver(l) && !l.Rig.Woman;
         // The straps of a daypack don't sit on somebody bent forward, and the hood of a rickshaw has no room for one.
-        static bool Light(Look l) => Grown(l) && l.Cut != 't';
-        // No room for a topi under the roof of the smallest cars, nor for a pack between a back and a seat.
-        bool Fits(Look l) => l.Cut != 't' && (kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v'));
+        static bool Light(Look l) => Grown(l) && l.Cut is not ('t' or 'x');
+        // Nobody straddles a seat in a monk's robe.
+        static bool Pillion(Look l) => Light(l) && l.Cut != 'm';
+        // No room for a hat under the roof of the smallest cars, nor for a pack between a back and a seat.
+        bool Fits(Look l) => l.Cut is not ('t' or 'x') && (kind.Name is not ("Rank" or "Kite") || l.Cut is not ('d' or 'w' or 'v' or 'o' or 'f'));
         if (kind.Pedalled)
         {
             yield return Dress(Pick(l => kind.Bike ? Driver(l) : Man(l), aboard), Clip.Cycle, Seat(kind.Places["SeatR"], Clip.Cycle), 0);
@@ -99,8 +101,8 @@ internal sealed class Occupants
             yield return Take(l => (l.Role & Role.Rider) != 0 && (!l.Rig.Woman || scooter), clip, Seat(kind.Places["SeatR"], clip), Crowd.Bit(Prop.Helmet));
             if (!Chance(.36f)) yield break;
             // Whoever wears a sari sits sideways.
-            var look = Pick(Light, aboard);
-            bool aside = _looks[look].Cut is 's' or 'e' || _looks[look].Cut == 'k' && _looks[look].Rig.Woman && Chance(.5f);
+            var look = Pick(Pillion, aboard);
+            bool aside = _looks[look].Cut is 's' or 'e' or 'h' || _looks[look].Cut == 'k' && _looks[look].Rig.Woman && Chance(.5f);
             var way = aside ? Clip.Aside : Clip.Astride;
             uint helmet = !aside && (_looks[look].Role & Role.Rider) != 0 && Chance(.6f) ? Crowd.Bit(Prop.Helmet) : 0;
             yield return Dress(look, way, Seat(kind.Places["SeatP"], way, aside ? Mathf.Pi / 2 : 0), helmet);

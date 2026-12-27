@@ -244,7 +244,7 @@ internal sealed partial class Crowd
     {
         _awake = false;
         foreach (var source in Sources()) source.Stop();
-        foreach (var batch in _batches.Values) batch.Mesh.VisibleInstanceCount = 0;
+        _held.Send();
         foreach (var ride in _rides) ride.Body.Visible = false;
     }
 

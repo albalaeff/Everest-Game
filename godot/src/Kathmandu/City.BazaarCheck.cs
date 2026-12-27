@@ -17,7 +17,8 @@ public partial class City
     // at the airport: the camera's place from its middle, the height it looks at. "=Drive" puts it on the nth street
     // with the player at the wheel, its lamps on when others have theirs, "=Seat" looks from the driver's eyes.
     // "name:=Kora:side,up,ahead:fov[:bearing[:seconds]]" walks the player round the stupa for a while with a hand on the
-    // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Pilgrim" is one who does the same.
+    // wheels, and looks at them from there, or through their own eyes from 0,0,0. "=Spin", "=Light" or any other clip looks
+    // at the nth nearest to the south gate of those round the stupa who are at it: side is their left.
     // "name:=Palm:side,up,ahead:fov[:nth[:aim]]" waits until the nth policeman from Ratna Park stops a street, "=Wave"
     // until he calls one on, and looks at him from his left, up and towards that street.
     // "name:=Hear:..." records the sound along a walk (City.SoundCheck.cs), "=Walk" sees that one gets
@@ -231,6 +232,11 @@ public partial class City
             await ShootPolice(view, kind == "Palm" ? Gesture.Stop : Gesture.Come, from, fov, nth, aim, settle);
             return;
         }
+        if (Enum.TryParse<Asan.Clip>(kind, out var clip))
+        {
+            await ShootVisitor(view, clip, from, fov, nth, aim, settle);
+            return;
+        }
         GetViewport().Disable3D = true;
         Node3D? car = kind == "Hero" ? Vehicle : null;
         view.MakeCurrent();
@@ -282,6 +288,30 @@ public partial class City
         }
     }
 
+    // One of those round the stupa, from a place in their own frame. The player is up on the dome, in nobody's way.
+    private async Task ShootVisitor(Camera3D view, Asan.Clip clip, float[] from, float fov, int nth, float aim, int settle)
+    {
+        GetViewport().Disable3D = true;
+        Vehicle.Driving = false;
+        if (GetNodeOrNull<Node3D>("Suitcase") is { } bag) bag.Visible = false;
+        var gate = Streets.Stupa + Streets.P(0, BoudhaPlan.Kora);
+        view.Position = gate + Vector3.Up * 2;
+        view.MakeCurrent();
+        Crowds.Figure? who = null;
+        for (int i = 0; i < settle + 3600 && who is null; i++)
+        {
+            _feet.Position = Streets.Stupa + Vector3.Up * 60;
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (i >= settle) who = _visitors.Doing(clip, nth, gate);
+        }
+        GetViewport().Disable3D = false;
+        if (who is null) return;
+        view.Fov = fov;
+        view.Position = who.Here + new Basis(Vector3.Up, who.Yaw) * new Vector3(from[0], from[1], from[2]);
+        view.LookAt(who.Here + Vector3.Up * aim);
+        for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+    }
+
     // The nth policeman from Ratna Park as he stops a street or waves it on. The camera's place is to his left, up and
     // towards that street.
     private async Task ShootPolice(Camera3D view, Gesture sign, float[] from, float fov, int nth, float aim, int settle)
@@ -318,7 +348,7 @@ public partial class City
             GetViewport().Disable3D = true;
             for (int k = 1; k < ticks; k++)
             {
-                _feet.Position = view.Position + Vector3.Up * 14;
+                _feet.Position = view.Position + Vector3.Up * (view.Position.DistanceTo(Streets.Stupa) < 70 ? 60 : 14);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             }
             GetViewport().Disable3D = false;
