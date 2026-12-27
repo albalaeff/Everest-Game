@@ -122,6 +122,10 @@ internal sealed class Troupe
     /// <summary>Whether somebody was in the last picture.</summary>
     internal bool Drew(Figure f) => _drawn && f.Shown == _frame;
 
+    /// <summary>The seed somebody goes by. The shader takes a tone of skin from it for all but the visitors, who are over two and
+    /// keep their own.</summary>
+    internal static float Tone(Look look, float any) => ((look.Role & Role.Visitor) != 0 ? 2 : 0) + any * .98f;
+
     private int Index(Figure f) => f.Index >= 0 ? f.Index : f.Index = Array.IndexOf(_looks, f.Look);
 
     /// <summary>One figure of this frame. <paramref name="seat"/> is where somebody sits who is carried along, and

@@ -71,7 +71,7 @@ internal sealed partial class StreetLife : IThrong
         p.Beads = p.Person.Job == Trade.Pilgrim && !p.ByWall && (best.Role & (Role.Elder | Role.Devotee)) != 0 && _whim.NextSingle() < .5f;
         p.Shape = new Figure
         {
-            Look = best, Seed = _whim.NextSingle() * 97, Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
+            Look = best, Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
             Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
         };
         p.Whim = 3 * _whim.NextSingle();
