@@ -37,6 +37,9 @@ internal readonly record struct CompanionLeap(Bound Kind, float Time)
     internal float Load => Turns.Hump(-Gather, -.074f, -.064f, .012f, Time);
     internal float Push => Turns.Hump(-.073f, .018f, .033f, .154f, Time);
     internal float Reach => Turns.Hump(Duration - .175f, Duration - .046f, Duration, Duration + .105f, Time);
+    // Finish reaching underneath the shoulder before the pad bears weight.
+    // The chest continues forward over the planted wrist during the catch.
+    internal float PawReach => Turns.Hump(Duration - .185f, Duration - .105f, Duration - .085f, Duration, Time);
     internal float Catch => Turns.Hump(-.018f, .054f, .066f, .15f, SinceTouch);
     internal float Settle => Turns.Hump(.027f, .090f, .105f, .15f, SinceTouch);
 

@@ -89,6 +89,20 @@ internal sealed partial class RudiModel
         rest.Lids = Ease.Lerp(p.Lids, 1, _asleep);
         rest.Tail = .13f;
         rest.TailSide = 1.66f;
-        p = Posture.Mix(p, rest, _sit);
+        var blend = Posture.Mix(p, rest, _sit);
+        // Stepping under the hips shortens the stance by about 17 cm.
+        // Tuck one foot at a time on the way down, untuck in reverse order.
+        if (_sit is > 0 and < 1)
+        {
+            for (int leg = 2; leg < 4; leg++)
+            {
+                float start = leg == 2 ? .02f : .36f;
+                float step = Ease.Step(start, start + .62f, _sit);
+                ref var pad = ref blend.Paws[leg];
+                pad.At = Point.Lerp(p.Paws[leg].At, rest.Paws[leg].At, step);
+                pad.At.Y += .045f * Sin(PI * step);
+            }
+        }
+        p = blend;
     }
 }

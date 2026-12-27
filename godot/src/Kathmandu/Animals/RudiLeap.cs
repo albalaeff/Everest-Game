@@ -63,10 +63,10 @@ internal sealed partial class RudiModel
             // the hind feet sweep forward while the leading wrist opens.
             float fold = Ease.Step(.034f, .195f, t);
             pad.Y += lift * (front ? up ? .214f : .152f : .192f);
-            pad.Z += front ? .068f * lift - .069f * reach - .039f * push
+            pad.Z += front ? Ease.Lerp(.068f * lift, -.069f, step.PawReach) - .039f * push
                 : lift * Ease.Lerp(.118f, -.104f, fold);
             pad.X += side * .015f * lift;
-            float toes = front ? -.90f * lift + .14f * reach : -.81f * lift;
+            float toes = front ? -.90f * lift + .14f * step.PawReach : -.81f * lift;
             if (pivot > 0)
             {
                 // Two diagonal pairs take little steps around the seat.

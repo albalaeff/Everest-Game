@@ -44,7 +44,14 @@ public class CompanionLeapTests
             Assert.True(crest.Arch > .15f && crest.Air == 1);
             Assert.True(touch.Lift(0) < .04f && touch.Lift(1) < .04f);
             Assert.True(touch.Lift(2) > .5f && touch.Lift(3) > .5f);
+            var extend = touch with { Time = touch.Time - .09f };
+            Assert.True(extend.PawReach > .95f && extend.Lift(0) > .5f);
             Assert.True(touch.Reach > .95f);
+            for (int tick = 0; tick <= 9; tick++)
+            {
+                var contact = touch with { Time = touch.Time + tick / 60f };
+                Assert.Equal(0f, contact.PawReach);
+            }
             Assert.Equal(0f, weight.Lift(3));
             Assert.True(weight.Settle > weight.Catch);
         }
