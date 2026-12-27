@@ -7,6 +7,7 @@ varying vec3 v_bind;
 varying flat vec4 v_own;
 varying flat vec2 v_what; // kind, furred
 varying vec3 v_comb;
+varying float v_light;
 
 void vertex() {
 	int row = int(INSTANCE_CUSTOM.x + .5);
@@ -17,6 +18,7 @@ void vertex() {
 	VERTEX = (vec4(VERTEX, 1.) * m).xyz;
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz + 1e-9);
 	v_comb = (vec4(TANGENT.xyz, 0.) * m).xyz;
+	v_light = light_of(VERTEX, NORMAL, length((vec4(0., 1., 0., 0.) * m).xyz), row, stands);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
@@ -113,7 +115,7 @@ void fragment() {
 	}
 	c *= mix(1., .52, wet * (kind == 0 ? 1. - .6 * bare : 0.));
 	ALBEDO = c * mix(.5, 1., open);
-	AO = open;
+	AO = open * v_light;
 	AO_LIGHT_AFFECT = .35;
 	ROUGHNESS = mix(rough, rough * .55, wet);
 	SPECULAR = shine;

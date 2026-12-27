@@ -18,7 +18,7 @@ The pigeons are in [the bazaar's notes](kathmandu-asan.md), the monkeys in [Sway
 | Part | Where | What |
 |---|---|---|
 | Shape, bones, coats | [tools/animals](../godot/tools/animals) → `godot/animals/*.hide`, `*_coats.jpg` | Python. The same script gives the same bytes: never edit the files by hand |
-| Drawing | [Coats](../godot/src/Kathmandu/Animals/Coats.cs), `shaders/beast*.gd*` | Every dog in seven draw calls, and every cow: skin at four distances, two of fur, one of shadows |
+| Drawing | [Coats](../godot/src/Kathmandu/Animals/Coats.cs), `shaders/beast*.gd*` | Every dog in seven draw calls, and every cow: skin at four distances, two of fur, one of shadows. [Contact](../godot/src/Kathmandu/Animals/Contact.cs) lays the soft dark on the road under the nearest eight |
 | Body | [Body](../godot/src/Core/Kathmandu/Animals/Body.cs), [Rig](../godot/src/Core/Kathmandu/Animals/Rig.cs), `DogActs`, `CowActs`, `Stances` | Nothing is keyed. Feet stay where they are put, the legs reach for them, the trunk hangs on them, tail, ears and belly swing after |
 | Will | [DogMind](../godot/src/Core/Kathmandu/Animals/DogMind.cs), [CowMind](../godot/src/Core/Kathmandu/Animals/CowMind.cs) | Plans made of beats. What matters more breaks off what matters less |
 | Way | [Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs) | Where it wanders, round vehicles, people, stalls and one another |
@@ -51,7 +51,7 @@ uv pip install --no-deps dm_control==1.0.54
 EVEREST_LAB=/tmp/lab EVEREST_LAB_DO="dog:1 stance:Lie act:lickpaw play:2 shot:paw:1.4,.5,-1:0,.2,-.2:36" godot res://tools/animal-lab.tscn
 ```
 
-`low` prints the lowest points of its skin: whoever lies must touch the road and not sink into it.
+`shade` puts out the sun. `low` prints the lowest points of its skin: whoever lies must touch the road and not sink into it.
 
 **In the city**, with the same build:
 
@@ -63,12 +63,14 @@ EVEREST_KTM_HERD=/tmp/herd EVEREST_KTM_HERD_DO="hour:10 near:Dog:0:2.5:30 until:
 |---|---|
 | `hour:10` | Goes on to that hour |
 | `near:Cow:2:2.5:30` | Stands 2.5 m from the third nearest cow to Gaushala, 30° round from its nose. Also `puppy`, `calf`, `DogLie`, `CowStand`, `DogSit`, `Dog/follows`. Keep 2 m from a cow |
+| `see:Dog13` | Has to do with that one from here on, by the name `who` prints |
 | `wait:3`, `until:drinks:60` | Seconds; until it is about that, 60 s at most |
 | `walk:20:3`, `walk:20:3:run`, `face`, `use` | Turns 20° left and walks 3 s; turns to it; presses E |
+| `go:20`, `stop` | Turns and walks on until told to stop, while the film runs |
 | `who:3` | Prints the three nearest, what they do and what they think of you, and how far the hand is off |
 | `shot:name:own`, `shot:name:out` | A picture by the player's eyes, or from behind them |
 | `shot:name:2,.8,-1:0,.4,0:40` | From 2 m to its side, .8 up, 1 behind; to a point on it; 40° wide |
-| `film:name:4:30:own` | 4 s at 30 pictures a second, from the same places |
+| `film:name:4:30:own` | 4 s at 30 pictures a second, from the same places. With `:stay` after the 40 the camera stands still and turns after the animal |
 
 The same steps give the same life, so find a moment with `--headless`, in seconds, then picture it.
 
@@ -85,4 +87,7 @@ They hold every animal to this: feet do not slide, nothing goes through the road
 - A film shows what single pictures hide: watch a whole act.
 - `--quality=high` at 1600×900 takes some 7 GB and 18 s a picture without a graphics card.
 - An animal further off than its sound carries is moved less often. Whatever it does must also hold in steps of 0.2 s.
+- The city's ambient light has one colour all round, so in the shade a body has no form of its own: `light_of` in `beast.gdshaderinc` darkens what faces the road. Look at every change with the lab's `shade` too, white coats first.
+- Whatever swings (a cow's belly) must not also carry her: the settling on the road and the swing would feed each other.
+- Try every pose on a calf and a pup as well. Their long or thick legs go into the road where a grown one's don't.
 - A limb that finds room two ways may flip between them. Never let the trunk's height hang on a limb.

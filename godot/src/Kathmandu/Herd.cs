@@ -26,6 +26,8 @@ internal sealed class Herd
         private readonly CollisionShape3D _shape;
         private Stance? _stood;
         private float _owed;
+        private double _lived;
+        private long _beat = -2;
 
         /// <summary>Whether its body has just moved on, and what it is heard by is new.</summary>
         internal bool Stirred { get; private set; }
@@ -34,6 +36,7 @@ internal sealed class Herd
         public Vector3 Middle => V(Body.World(new(0, Self.Cow ? .8f : .4f, 0)));
         public float Reach => (Self.Cow ? 2.2f : 1) * Body.Looks.Size;
         public Vector4 Own => Coat;
+        public float Ground => Body.Root.At.Y;
         public void Write(Span<float> rows) => Body.Rig.Write(rows, Body.Root, Body.Looks.Size);
 
         internal Animal(Mind mind, Vector4 coat, string name)
@@ -48,11 +51,13 @@ internal sealed class Herd
             var at = Self.At;
             float far = new Vector2(at.X - viewer.X, at.Y - viewer.Z).Length();
             Solid.Visible = far < Sight;
-            // Further off it moves in fewer, longer steps, and has nothing on its mind.
-            _owed += dt;
+            // Further off it moves in fewer, longer steps, each at a moment of its own, and has nothing on its mind.
+            (_owed, _lived) = (_owed + dt, _lived + dt);
             Stirred = false;
-            if (_owed < (far < 40 ? 0 : far < Alive ? 1 / 31f : far < Sight ? .2f : 2)) return;
-            (dt, _owed, Stirred) = (_owed, 0, true);
+            float every = far < 40 ? 0 : far < Alive ? 1 / 31f : far < Sight ? .2f : 2;
+            long beat = every > 0 ? (long)(_lived / every + Coat.Y) : -1;
+            if (every > 0 && beat == _beat) return;
+            (dt, _owed, _beat, Stirred) = (_owed, 0, beat, true);
             if (far < Alive) Mind.Step(dt);
             else
             {
@@ -76,6 +81,7 @@ internal sealed class Herd
     private readonly List<Animal> _all = [];
     private readonly Neighbourhood _around;
     private readonly Coats[] _coats;
+    private readonly Contact _contact;
     private readonly HerdVoices _voices;
     private readonly CityDay _day;
     private readonly Node3D _root;
@@ -118,6 +124,7 @@ internal sealed class Herd
             _all.AddRange(mine);
             return new Coats(root, kind, breed.Shape, mine, cow ? 14 : 16);
         })];
+        _contact = new Contact(root, _around.Ground);
         _voices = new HerdVoices(root);
     }
 
@@ -169,6 +176,7 @@ internal sealed class Herd
             coats.Wet(_day.Rain);
             coats.Show(eye.GlobalPosition, view, Math.Max(1, lens));
         }
+        _contact.Show(eye.GlobalPosition, _all.Select(a => a.Body));
     }
 
     /// <summary>The one a hand would reach from here, if it lets itself be touched.</summary>

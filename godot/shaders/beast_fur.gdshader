@@ -7,6 +7,7 @@ const float LONG = .1; // COLOR.r of 1, in metres
 const float CELL = .00095;
 varying vec3 v_bind;
 varying vec3 v_nap;
+varying float v_light;
 varying flat vec4 v_own;
 varying flat float v_high;
 
@@ -27,6 +28,7 @@ void vertex() {
 	VERTEX = at;
 	NORMAL = normalize(out_ + nap * .35 * h);
 	v_nap = nap;
+	v_light = light_of(at, out_, size, row, stands);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
@@ -73,7 +75,7 @@ void fragment() {
 	c *= (.88 + .24 * number) * mix(mix(mix(.62, .82, smoothstep(.25, .6, grey_of(c))), .84, blur), mix(1.12, .97, blur), smoothstep(0., .85, v_high));
 	c *= mix(1., .5, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
-	AO = COLOR.g * mix(mix(.6, .9, blur), 1., v_high);
+	AO = v_light * COLOR.g * mix(mix(.6, .9, blur), 1., v_high);
 	AO_LIGHT_AFFECT = .3;
 	ROUGHNESS = mix(.62, .36, wet);
 	SPECULAR = .22;

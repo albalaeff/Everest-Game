@@ -1,10 +1,12 @@
 // What the skin and the fur of the dogs and cows share (src/Kathmandu/Animals/Coats.cs). INSTANCE_CUSTOM: the animal's row in
-// the bone texture, how high in the fur this layer is, whether it is furred at all. The last texel of a row is the animal's
-// own: which coat, a number of its own, paler or darker, how dusty. COLOR: hair (tenths of a metre), openness, bareness.
+// the bone texture, how high in the fur this layer is, whether it is furred at all. After an animal's bones
+// come what is its own (which coat, a number of its own, paler or darker, how dusty) and how high the ground under it is.
+// COLOR: hair (tenths of a metre), openness, bareness.
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2DArray coats : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform int own_at = 159;
 uniform float wet = 0.;
+uniform float stands = .5; // how high its back is
 
 mat4 pose_of(ivec4 id, vec4 share, int row) {
 	mat4 m = mat4(0.);
@@ -14,6 +16,14 @@ mat4 pose_of(ivec4 id, vec4 share, int row) {
 		m += share[i] * mat4(texelFetch(bones, ivec2(x, row), 0), texelFetch(bones, ivec2(x + 1, row), 0), texelFetch(bones, ivec2(x + 2, row), 0), vec4(0., 0., 0., 1.));
 	}
 	return m;
+}
+
+// How much of the sky's light comes to a place on its skin: from above all of it, from below what the road gives back, and the
+// less the nearer to the road it is. The city's sky is one colour all round and would leave it flat.
+float light_of(vec3 at, vec3 out_, float size, int row, float tall) {
+	float high = clamp((at.y - texelFetch(bones, ivec2(own_at + 1, row), 0).x) / (tall * size), 0., 1.);
+	float down = .5 - .5 * out_.y;
+	return max(.1, 1. - down * mix(1.1, .66, high));
 }
 
 float hash13(vec3 p) {

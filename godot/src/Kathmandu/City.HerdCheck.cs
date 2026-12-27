@@ -11,6 +11,8 @@ namespace Everest.Kathmandu;
 public partial class City
 {
     private Herd.Animal _seen = null!;
+    // Where a camera that stands is, and what it looks at.
+    private (Vector3, Vector3)? _stand;
 
     /// <summary>Meets the dogs and cows by a list of steps, EVEREST_KTM_HERD_DO, and leaves pictures of it in the folder
     /// EVEREST_KTM_HERD. The steps are told in docs/kathmandu-animals.md.</summary>
@@ -63,16 +65,24 @@ public partial class City
     // From beside the animal, side, up and ahead of it, to a point on it; or by the player's own eyes.
     private void Aim(Camera3D view, string from, string to, string fov)
     {
+        _outsideView = from != "own";
         if (from is "own" or "out")
         {
-            _outsideView = from == "out";
             _camera.MakeCurrent();
             return;
         }
         view.MakeCurrent();
         var frame = _seen.Solid.GlobalTransform.Orthonormalized();
         view.Fov = Num(fov);
-        view.LookAtFromPosition(frame * (Vec(from) * new Vector3(1, 1, -1)), frame * (Vec(to) * new Vector3(1, 1, -1)));
+        var at = frame * (Vec(to) * new Vector3(1, 1, -1));
+        if (_stand is var (where, was))
+        {
+            // Unhurried, as one who films turns after what runs about.
+            var way = (at - where).Normalized();
+            _stand = (where, where + ((was - where).Normalized().Lerp(way, .08f)).Normalized());
+            view.LookAtFromPosition(where, _stand.Value.Item2);
+        }
+        else view.LookAtFromPosition(frame * (Vec(from) * new Vector3(1, 1, -1)), at);
     }
 
     private async Task Meet(string[] a, Camera3D view, string folder)
@@ -93,6 +103,7 @@ public partial class City
                     await Live(.1f);
                     return;
                 }
+            case "see": _seen = _life.Animals.All.First(o => o.Solid.Name == a[1]); return; // see:Dog13  has to do with that one from here on
             case "wait": await Live(Num(a[1])); return;
             case "until": // until:follows:40  it is about that
                 for (int i = 0; i < Num(a[2]) * 60 && _seen.Mind.Doing != a[1].Replace('_', ' '); i++) await Live(1 / 60f);
@@ -107,6 +118,8 @@ public partial class City
                     Press(Key.Shift, false);
                     return;
                 }
+            case "go": _yaw += Mathf.DegToRad(Num(a[1])); Press(Key.W, true); return; // go:20  the same, and on until "stop"
+            case "stop": Press(Key.W, false); return;
             case "face": // turns to the animal
                 {
                     var to = _seen.Solid.GlobalPosition - Player;
@@ -123,29 +136,34 @@ public partial class City
                 await Take(view, folder, a[1] + ".jpg", a);
                 GD.Print($"HERD {a[1]}: {_seen.Mind.Doing}, {_seen.Body.Doing}, {_seen.Body.Stance}; {_life.Animals.Drawn}");
                 return;
-            case "film": // film:name:seconds:pictures a second:as a shot
+            case "film": // film:name:seconds:pictures a second:as a shot, and then :stay for a camera that stands and turns after it
                 {
                     int each = (int)(60 / Num(a[3])), n = (int)(Num(a[2]) * 60 / each);
+                    bool stays = a[^1] == "stay";
+                    ulong began = Engine.GetPhysicsFrames();
                     for (int i = 0; i < n; i++)
                     {
-                        await Take(view, folder, $"{a[1]}{i:0000}.jpg", [.. a[..2], .. a[4..]]);
-                        GetViewport().Disable3D = true;
-                        await Live(each / 60f);
+                        // One frame drawn out of each so many, so that the film keeps the city's own time.
+                        for (int k = 0; k < each; k++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                        if (stays && i > 0) _stand ??= (view.Position, view.Position - view.Basis.Z);
+                        await Take(view, folder, $"{a[1]}{i:0000}.jpg", [.. a[..2], .. a[4..]], 1);
                     }
-                    GD.Print($"HERD {a[1]}: {n} pictures");
+                    _stand = null;
+                    GD.Print($"HERD {a[1]}: {n} pictures of {(Engine.GetPhysicsFrames() - began) / 60f:F2} s");
                     return;
                 }
             default: throw new ArgumentException(a[0]);
         }
     }
 
-    private async Task Take(Camera3D view, string folder, string name, string[] a)
+    private async Task Take(Camera3D view, string folder, string name, string[] a, int drawn = 2)
     {
-        Aim(view, a[2], a.Length > 3 ? a[3] : "", a.Length > 4 ? a[4] : "");
         GetViewport().Disable3D = false;
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        Aim(view, a[2], a.Length > 3 ? a[3] : "", a.Length > 4 ? a[4] : "");
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        for (int i = 0; i < drawn; i++)
+        {
+            Aim(view, a[2], a.Length > 3 ? a[3] : "", a.Length > 4 ? a[4] : "");
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
         using var seen = GetViewport().GetTexture().GetImage();
         seen.SaveJpg(Path.Combine(folder, name), .92f);
         GetViewport().Disable3D = true;

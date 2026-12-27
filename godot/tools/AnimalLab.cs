@@ -18,6 +18,7 @@ public partial class AnimalLab : Node3D
         public Vector3 Middle => at + Vector3.Up * .4f;
         public float Reach => 2;
         public Vector4 Own => new(coat, .37f, 0, .3f);
+        public float Ground => at.Y;
         public void Write(Span<float> rows)
         {
             for (int i = 0; i < Anatomy.Joints; i++)
@@ -40,6 +41,7 @@ public partial class AnimalLab : Node3D
         public Vector3 Middle => V(Body.World(new(0, .4f, 0)));
         public float Reach => Body.Breed.Cow ? 2.2f : 1;
         public Vector4 Own => own;
+        public float Ground => 0;
         public void Write(Span<float> rows) => Body.Rig.Write(rows, Body.Root, Body.Looks.Size);
 
         internal void Step(float dt)
@@ -94,6 +96,7 @@ public partial class AnimalLab : Node3D
     private readonly string _folder = OS.GetEnvironment("EVEREST_LAB");
     private readonly List<IFurred> _all = [];
     private Coats? _coats;
+    private Contact _contact = null!;
     private DirectionalLight3D _sun = null!;
 
     private static float N(string s) => float.Parse(s, CultureInfo.InvariantCulture);
@@ -105,6 +108,7 @@ public partial class AnimalLab : Node3D
         {
             AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(60, .2f, 60) }, Position = Vector3.Up * -.1f, MaterialOverride = new StandardMaterial3D { AlbedoColor = new("6a665f"), Roughness = .9f } });
             AddChild(_view);
+            _contact = new Contact(this, _ => 0);
             _view.MakeCurrent();
             AddChild(new WorldEnvironment
             {
@@ -172,10 +176,18 @@ public partial class AnimalLab : Node3D
             case "play": Play(N(a[1])); return;
             case "low": Lowest(); return;
             case "sun": _sun.Rotation = new(-Mathf.DegToRad(N(a[1])), Mathf.DegToRad(N(a[2])), 0); return;
+            case "shade": // as in the city out of the sun, where the light has one colour all round
+                {
+                    _sun.Visible = false;
+                    var air = GetViewport().World3D.Environment;
+                    (air.AmbientLightSource, air.AmbientLightColor, air.AmbientLightEnergy) = (Godot.Environment.AmbientSource.Color, new("b8d3f8"), .45f);
+                    return;
+                }
             case "shot":
                 {
                     Aim(a[2], a[3], a[4]);
                     _coats!.Show(_view.Position, _view.GetFrustum(), 1);
+                    _contact.Show(_view.Position, _all.OfType<Living>().Select(l => l.Body));
                     for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var seen = GetViewport().GetTexture().GetImage();
                     seen.SaveJpg(Path.Combine(_folder, a[1] + ".jpg"), .92f);
@@ -189,6 +201,7 @@ public partial class AnimalLab : Node3D
                     {
                         Aim(a[4], a[5], a[6]);
                         _coats!.Show(_view.Position, _view.GetFrustum(), 1);
+                        _contact.Show(_view.Position, _all.OfType<Living>().Select(l => l.Body));
                         for (int k = 0; k < (i == 0 ? 2 : 1); k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                         using var seen = GetViewport().GetTexture().GetImage();
                         seen.SaveJpg(Path.Combine(_folder, $"{a[1]}{i:0000}.jpg"), .9f);

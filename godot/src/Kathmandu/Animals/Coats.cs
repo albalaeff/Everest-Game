@@ -14,6 +14,8 @@ internal interface IFurred
     float Reach { get; }
     /// <summary>Which coat it wears, a number of its own from 0 to 1, how much darker or paler than the rest, and how dusty.</summary>
     Vector4 Own { get; }
+    /// <summary>How high the ground under it is, in the world.</summary>
+    float Ground { get; }
     /// <summary>Its bones, each from the place it has in the model to the world: twelve numbers, row by row.</summary>
     void Write(Span<float> rows);
 }
@@ -22,7 +24,7 @@ internal interface IFurred
 /// them, and all the layers of their fur, are a handful of draws; each is given the skin its distance asks for.</summary>
 internal sealed class Coats
 {
-    private const int Bones = Anatomy.Joints * 3, Texels = Bones + 1, Row = Texels * 4;
+    private const int Bones = Anatomy.Joints * 3, Texels = Bones + 2, Row = Texels * 4;
     /// <summary>What is drawn: the skin at four distances, the fur's layers at two, and the shadow of those close by.</summary>
     private enum Coat { Close, Near, Mid, Far, Fur, Thin, Shadow }
 
@@ -62,6 +64,7 @@ internal sealed class Coats
             m.SetShaderParameter("bones", _skeletons);
             m.SetShaderParameter("coats", GD.Load<CompressedTexture2DArray>($"res://animals/{name}_coats.jpg"));
             m.SetShaderParameter("own_at", Bones);
+            m.SetShaderParameter("stands", cow ? 1.1f : .5f);
         }
         _skin.SetShaderParameter("cow", cow);
         ArrayMesh[] meshes = [Make(kind.Levels[0], false), Make(kind.Levels[1], false), Make(kind.Levels[2], false), Make(kind.Levels[3], false), Make(kind.Levels[1], true), Make(kind.Levels[2], true), null!];
@@ -154,6 +157,7 @@ internal sealed class Coats
             a.Write(row[..(Bones * 4)]);
             var own = a.Own;
             (row[Bones * 4], row[Bones * 4 + 1], row[Bones * 4 + 2], row[Bones * 4 + 3]) = (own.X, own.Y, own.Z, own.W);
+            row[Bones * 4 + 4] = a.Ground;
             if (far < _some) Put(Coat.Shadow, i, 0, 0);
             if (!seen) { if (far >= _some && far < 60) Put(Coat.Mid, i, 0, 0); continue; }
             Drawn++;
