@@ -43,19 +43,23 @@ internal sealed class FlagLines(Kit kit, Node3D under)
     }
 
     /// <summary>A line from one point to another, hanging so far through in the middle. Several strings may be tied together
-    /// at its ends, none as long as the next. It is made in ten-metre lengths, so that each comes nearer by itself.</summary>
+    /// at its ends, none as long as the next. It is made in ten-metre lengths, so that each comes nearer by itself. Up where a
+    /// line passes the tower only its first string casts a shade: the eyes stay as clear as under a single one.</summary>
     internal void Line(Vector3 a, Vector3 b, float sag, int strings = 1)
     {
         var aside = (b - a).Cross(Vector3.Up).Normalized();
+        var dice = new Random((int)(b.X * 40) * 131 + (int)(b.Z * 40));
+        float Roll(float from, float to) => from + (to - from) * dice.NextSingle();
         Span<String> hung = stackalloc String[strings];
         for (int s = 0; s < strings; s++)
             hung[s] = s == 0 ? new(a, b, sag, kit.Roll(0, Tau), kit.Roll(.1f, .75f), kit.Roll(5))
-                : new(a + Vector3.Down * .05f * s, b + aside * kit.Roll(-.34f, .34f) + Vector3.Down * kit.Roll(0, .24f), sag + kit.Roll(-.45f, .75f), kit.Roll(0, Tau), kit.Roll(.1f, .75f), kit.Roll(5));
+                : new(a + Vector3.Down * .05f * s, b + aside * Roll(-.34f, .34f) + Vector3.Down * Roll(0, .24f), sag + Roll(-.45f, .75f), Roll(0, Tau), Roll(.1f, .75f), dice.Next(5));
         int count = (int)(a.DistanceTo(b) / Pitch), piece = 24;
         for (int from = 2; from < count - 1; from += piece)
         {
             int n = Math.Min(piece, count - 1 - from);
             var middle = hung[0].On((from + n / 2f) / count);
+            bool high = strings > 1 && from + n / 2 < count / 2;
             float[] reach = [26, 85, 420];
             for (int level = 0; level < 3; level++)
             {
@@ -74,10 +78,10 @@ internal sealed class FlagLines(Kit kit, Node3D under)
                         many.SetInstanceCustomData(at, new(string_.Phase, (seed % 4 + .5f) / 4, Own * Hash(seed + 11), t));
                     }
                 var node = Kit.Ranged(new MultiMeshInstance3D { Name = "Flags" + under.GetChildCount(), Multimesh = many, Position = middle, ExtraCullMargin = .8f, MaterialOverride = kit.Flag }, reach, level);
-                if (level > 0) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                if (level > 0 || high) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 under.AddChild(node);
             }
-            under.AddChild(Shade(hung, (float)from / count, (float)(from + n) / count, middle, reach[0]));
+            under.AddChild(Shade(high ? hung[..1] : hung, (float)from / count, (float)(from + n) / count, middle, high ? 0 : reach[0]));
         }
         if (_ropes == null) (_ropes = new()).Begin(Mesh.PrimitiveType.Triangles);
         const int parts = 48;

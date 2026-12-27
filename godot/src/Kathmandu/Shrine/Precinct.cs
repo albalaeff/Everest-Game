@@ -54,10 +54,12 @@ internal sealed partial class Precinct
         }
         // Amitabha in each niche of the dome: painted over many times, or bare again.
         var round = new Figure[108];
+        var dice = new Random(9);
+        float Between(float a, float b) => a + (b - a) * dice.NextSingle();
         for (int i = 0; i < round.Length; i++)
         {
             float a = (i + .5f) * Tau / round.Length;
-            round[i] = new(Kit.Way(a) * 18.0f + Vector3.Up * 7.08f, a, _kit.Roll(.54f, .58f), _kit.Roll(10) < 7 ? Coat.Painted : Coat.Clay, _kit.Roll(.15f, .50f), _kit.Roll(.25f, .60f));
+            round[i] = new(Kit.Way(a) * 18.0f + Vector3.Up * 7.08f, a, _kit.Roll(.54f, .58f), dice.Next(10) < 7 ? Coat.Painted : Coat.Clay, Between(.15f, .50f), Between(.25f, .60f));
         }
         _figures.Row(_root, Figures.Amitabha, round);
     }
