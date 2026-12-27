@@ -91,12 +91,12 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 | Part | Triangles near / middle / far | In the scene |
 |---|---|---|
-| Plinths | 38,900 / 8,900 / 1,400 | 1 |
+| Plinths, with 16 lotus buds on the stairs' posts | 67,500 / 9,800 / 1,400 | 1 |
 | Dome | 21,000 / 4,600 / 800 | 1 |
 | Harmika with the eyes | 6,600 / 1,900 / 100 | 1 |
 | Spire | 5,900 / 1,500 / 200 | 1 |
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
-| **The monument** | **79,200 / 19,200 / 3,100** | |
+| **The monument** | **107,700 / 20,000 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
 | Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
 | Kneeling elephant | 45,713 / 2,148 | 2 |
@@ -113,7 +113,11 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 `BoudhaPlan.cs` holds the plan and `BoudhaSquare.cs` the places where people stop: shrines, lamps, benches, tables. `BoudhaHouses.cs` holds the houses. `Shrine/Precinct.cs` and its parts `Wheels`, `Lamps` and `Square` put things there, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
 
-**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m.
+**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m. The gilt figures, and half of the bronzes, have their faces done in matt [cold gold](https://rubinmuseum.org/projecthimalayanart/glossary/gilding), gold dust in glue, brushed on again every few years.
+
+A niche or a table under an awning sees little of the sky, so a metal figure must not mirror all of it. `sheltered()` gives it what is there: the bright square in front, a strip of haze over the roofs, what it sits on, and shade all round. Without that, gilding looks like yellow clay.
+
+Figures and butter lamps are drawn as copies, and in `fragment()` Godot's `MODEL_MATRIX` is the whole group's, not the copy's. Anything that lights a copy by the way it is turned has to carry that over from `vertex()`, here as `turned` (`BoudhaFiguresTests`).
 
 ```sh
 python cast.py ../../boudha/figures shakya    # minutes a figure: it sculpts, cuts and bakes
@@ -184,7 +188,7 @@ Nothing has to be set up to play: the stupa is part of the Kathmandu level. To c
 ```sh
 cd godot/tools/boudha
 python paint.py ../../boudha              # needs numpy, Pillow
-python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts
+python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts again and keep the others byte for byte
 python sounds.py ../../sounds             # steps and cloth, from the game's own recordings; needs numpy and ffmpeg
 cd ../.. && godot --headless --import     # also rewrites sounds/city/*.import: restore those
 dotnet build -p:CheckBazaar=true          # the lab and the picture tool are only in this build
@@ -245,7 +249,7 @@ For speed:
 For the time it would take, or for respect:
 
 - The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
-- The elephants on the terrace carry no riders, and one figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
+- One figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
 - The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
 - The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
 - The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.

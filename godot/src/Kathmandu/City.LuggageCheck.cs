@@ -267,7 +267,8 @@ public partial class City
                 $"ground {ground:F3} lens {height:F2} walk lift {walk:F3} run lift {run:F3}");
             verify(miss < .015f, "traveller horizontally centered through walk, run, backstep and turn");
             verify(highest > .66f && lowest < .75f && height > 2.2f, "high follow view with traveller low in frame");
-            verify(crown > .49f && ground < .96f, "clear central sightline and room below shoes");
+            // Leave space for the trailing shoe above the controls at the bottom.
+            verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
             if (exerciseCancel) await CheckFollowWall(frames, verify);

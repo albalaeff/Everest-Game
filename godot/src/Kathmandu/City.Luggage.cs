@@ -144,7 +144,8 @@ public partial class City
     {
         _caseBody.CollisionLayer = 0;
         _case.Secure(Vehicle, Stored);
-        _cue = default;
+        // Kora eases round a pier and releases from the previous brush pose.
+        if (!_cue.Right.Brush) _cue = default;
     }
 
     private void FollowCamera(float dt)
@@ -187,7 +188,8 @@ public partial class City
         _followDistance = _followDistance <= 0 || room < _followDistance
             ? room : Mathf.Lerp(_followDistance, room, 1 - Mathf.Exp(-9 * dt));
         _traveller.External(true);
-        _camera.Fov = Mathf.Lerp(68, 71, blend);
+        // Keep the normal walking and loading lens throughout the swing.
+        _camera.Fov = 71;
         _camera.Position = focus + offset.Normalized() * _followDistance;
         // Look just over the crown even when a wall shortens the arm.
         // Fade the extra headroom out for the existing loading shot.

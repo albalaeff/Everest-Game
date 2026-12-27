@@ -192,6 +192,19 @@ public partial class City
             // Sample the new stops last so the timed traffic pass and all walks keep their original ticks.
             if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
             {
+                async Task DoorTransition(bool entering)
+                {
+                    Interact();
+                    if (!AtDoor || Driving == entering)
+                        throw new InvalidOperationException(entering ? "Rain boarding did not start" : "Night exit did not start");
+                    GD.Print($"REVIEW DOOR started entering={entering} driving={Driving} atDoor={AtDoor}");
+                    for (int tick = 0; tick < 900 && AtDoor; tick++) await Ticks(1);
+                    if (AtDoor || Driving != entering || Vehicle.Door.Angle != 0 ||
+                        (entering ? _feet.CollisionLayer != 0 || !_driverView : _feet.CollisionLayer != 32))
+                        throw new InvalidOperationException(entering ? "Rain boarding did not finish" : "Night exit did not finish");
+                    GD.Print($"REVIEW DOOR finished entering={entering} driving={Driving} layer={_feet.CollisionLayer}");
+                }
+
                 await Parked("airportTransit", P(633.15f, 155.25f), 2.94f, -.149f, "Bus", "Tempo");
                 await Parked("airportCycles", P(651.15f, 159.45f), -3.071f, -.345f,
                     "Moto", "Scooter", "Bicycle", "Moto2", "Scooter2", "Freight");
@@ -211,10 +224,9 @@ public partial class City
                 if (glass.GetShaderParameter("rain").AsSingle() < .99f)
                     throw new InvalidOperationException("Dry paint test advanced but glass stayed dry");
 
-                StartAt(Car + P(0, 2.45f), 0);
-                await Ticks(8);
-                Interact();
-                if (!Driving) throw new InvalidOperationException("Cannot enter in rain");
+                StartAt(Vehicle.ToGlobal(new(1.7f, 0, 1.3f)), Vehicle.Rotation.Y);
+                await Ticks(20);
+                await DoorTransition(entering: true);
                 await Ticks(12);
                 await View("rainCockpit", Vehicle.Rotation.Y, 0);
                 var arm = Vehicle.GetNode<Node3D>("RightWiper").GetChild<MeshInstance3D>(0);
@@ -235,9 +247,10 @@ public partial class City
                 if (Math.Abs(arm.Rotation.Z + .108f) > .002f ||
                     Vehicle.GetChildren().OfType<SpotLight3D>().Count(beam => beam.Visible) != 2)
                     throw new InvalidOperationException("Dry wiper park or headlamp pair");
-                Interact();
+                await DoorTransition(entering: false);
                 await Ticks(8);
-                if (Driving || Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
+                if (!_feet.IsOnFloor()) throw new InvalidOperationException("Night exit did not ground the player");
+                if (Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
                     throw new InvalidOperationException("Headlamps on after exit");
             }
             GD.Print("REVIEW COMPLETE");
