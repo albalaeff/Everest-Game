@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 
-uniform sampler2D crowns : source_color, repeat_disable, filter_linear_mipmap;
+uniform sampler2D crowns : repeat_disable, filter_linear_mipmap;
 varying flat vec2 cell;
 
 void vertex() {
@@ -18,6 +18,6 @@ void fragment() {
     vec2 inner = clamp(UV, vec2(margin), vec2(1. - margin));
     vec4 tree = textureLod(crowns, (cell + inner) / atlas, level);
     if (tree.a < .28) discard;
-    ALBEDO = tree.rgb / tree.a * pow(COLOR.rgb, vec3(2.2));
+    ALBEDO = pow(COLOR.rgb * tree.rgb / tree.a, vec3(2.2));
     ROUGHNESS = 1.;
 }

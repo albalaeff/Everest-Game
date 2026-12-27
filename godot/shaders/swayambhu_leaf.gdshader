@@ -3,7 +3,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx, alpha_to_coverage;
 
-uniform sampler2D sprigs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D sprigs : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float rain = 0.;
 uniform bool atlas = true;
 
@@ -30,7 +30,7 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = .3;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sprigs, 0));
 	// paint.py extends colour under the atlas edges. Only the separate sprigs have black margins.
-	vec3 c = s.rgb / (atlas ? 1. : max(s.a, .32)) * pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(COLOR.rgb * s.rgb / (atlas ? 1. : max(s.a, .05)), vec3(2.2));
 	ALBEDO = c * mix(.42, 1., COLOR.a) * mix(1., .7, rain);
 	BACKLIGHT = c * vec3(.75, .9, .3) * .55 * COLOR.a;
 	ROUGHNESS = mix(.62, .3, rain);

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
-uniform sampler2D sprig : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sprig : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bark : source_color, repeat_enable, filter_linear_mipmap;
 uniform float monsoon = 0.;
 varying flat float kind;
@@ -33,7 +33,8 @@ void fragment() {
         vec4 leaf = texture(sprig, UV, -.56);
         float level = textureQueryLod(sprig, UV).x;
         if (leaf.a < mix(.36,.155,smoothstep(1.5,6.,level))) discard;
-        tint *= leaf.rgb / leaf.a;
+        // Transparent texels are black. Undo mip coverage before decoding sRGB.
+        tint *= pow(leaf.rgb / leaf.a, vec3(2.2));
         NORMAL = normalize(crown_normal);
         BACKLIGHT = tint * vec3(.58, .74, .27);
         ROUGHNESS = mix(.68,.34,monsoon);
