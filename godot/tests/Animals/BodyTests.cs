@@ -176,6 +176,46 @@ public class BodyTests
         }
     }
 
+    // Pups and the short-legged too: a folded leg is soon too short for a pose made for another's.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SitsAndLiesWithItsKneesBesideItAndItsTailBehind(bool cow)
+    {
+        Looks[] looks = [new(), cow ? Kennel.Calf : Kennel.Pup, new(Legs: .92f, Girth: 1.15f), new(Legs: 1.1f, Girth: .85f)];
+        Stance[] ways = cow ? [Stance.Lie, Stance.Stand, Stance.Lie] : [Stance.Sit, Stance.Lie, Stance.Sit, Stance.Stand, Stance.Lie, Stance.Curl, Stance.Lie, Stance.Stand];
+        foreach (var look in looks)
+        {
+            var body = new Body(Of(cow), look, 5);
+            var rig = body.Rig;
+            body.Place(default, -Vector2.UnitY, Stance.Stand, _ => 0);
+            var from = Stance.Stand;
+            foreach (var to in ways)
+            {
+                body.Settle(to);
+                for (int t = 0; t < 60 * 5; t++)
+                {
+                    body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+                    string when = $"from {from} to {to} at {t / 60f:F2} s, {look}";
+                    // Rolled up it lies on them.
+                    for (int side = 0; side < 2 && Stance.Curl != from && Stance.Curl != to; side++)
+                    {
+                        Vector3 hip = rig[Anatomy.On(Joint.ThighR, side)].At, knee = rig[Anatomy.On(Joint.ShinR, side)].At;
+                        Assert.True((knee.X - hip.X) * (side == 0 ? 1 : -1) > -.025f, $"knee {side} is in its belly {when}");
+                        Assert.True(to == Stance.Stand || knee.Z < hip.Z + .01f, $"knee {side} is behind it {when}");
+                    }
+                }
+                if (!cow && to is Stance.Lie or Stance.Curl) Assert.True(rig[Joint.Tail4].At.Z > rig[Joint.Tail1].At.Z, $"its tail is under it, {to}, {look}");
+                if (to == Stance.Sit)
+                {
+                    float rump = Lowest(body, j => j is Joint.Hips or Joint.ThighR or Joint.ThighL).Up, paws = Lowest(body, j => j is Joint.FingerR).Up;
+                    Assert.True(rump is > -.015f and < .035f && paws < .01f, $"it sits {rump * 1000:F0} mm over the road, its forepaws {paws * 1000:F0}, {look}");
+                }
+                from = to;
+            }
+        }
+    }
+
     [Fact]
     public void AHandLiesOnItsHead()
     {

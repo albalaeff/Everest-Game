@@ -10,8 +10,8 @@ internal enum Joint
 {
     Hips, Loin1, Loin2, Back, Chest, Belly, Udder, Throat, Neck1, Neck2, Neck3, Neck4, Head, Jaw, Tongue1, Tongue2,
     Tail1, Tail2, Tail3, Tail4, Tail5, Tail6, Tail7,
-    EyeR, LidUpR, LidLowR, LipR, Ear1R, Ear2R, Ear3R, HornR, ScapulaR, UpperArmR, LowerArmR, HandR, FingerR, ThighR, ShinR, FootR, ToeR,
-    EyeL, LidUpL, LidLowL, LipL, Ear1L, Ear2L, Ear3L, HornL, ScapulaL, UpperArmL, LowerArmL, HandL, FingerL, ThighL, ShinL, FootL, ToeL, Count
+    EyeR, LidUpR, LidLowR, LipR, Ear1R, Ear2R, Ear3R, HornR, ScapulaR, UpperArmR, LowerArmR, HandR, FingerR, ThighR, ShinR, FootR, ToeR, ElbowR, WristR, KneeR, HockR,
+    EyeL, LidUpL, LidLowL, LipL, Ear1L, Ear2L, Ear3L, HornL, ScapulaL, UpperArmL, LowerArmL, HandL, FingerL, ThighL, ShinL, FootL, ToeL, ElbowL, WristL, KneeL, HockL, Count
 }
 
 /// <summary>One level of an animal's skin. The arrays run by vertex, Faces by corner. Hair is in units of .1 m / 255.</summary>

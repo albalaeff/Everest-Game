@@ -50,7 +50,7 @@ internal sealed class Rig
         for (int i = 0; i < Anatomy.Joints; i++)
         {
             string name = ((Joint)i).ToString().TrimEnd('R', 'L');
-            bool leg = name is "UpperArm" or "LowerArm" or "Hand" or "Finger" or "Thigh" or "Shin" or "Foot" or "Toe", trunk = i <= (int)Joint.Throat || name == "Scapula";
+            bool leg = name is "UpperArm" or "LowerArm" or "Hand" or "Finger" or "Thigh" or "Shin" or "Foot" or "Toe" or "Elbow" or "Wrist" or "Knee" or "Hock", trunk = i <= (int)Joint.Throat || name == "Scapula";
             bool head = name is "Head" or "Jaw" or "Tongue1" or "Tongue2" or "Eye" or "LidUp" or "LidLow" or "Lip" or "Ear1" or "Ear2" or "Ear3" or "Horn";
             bool neck = name.StartsWith("Neck", StringComparison.Ordinal), paw = name is "Finger" or "Toe";
             float by = leg ? looks.Legs : head ? looks.Skull : neck ? 1 - .16f * looks.Young : 1;
@@ -104,6 +104,8 @@ internal sealed class Rig
                 if (behind) under = Math.Min(under, y - hips);
                 else before = Math.Min(before, y - chest);
             }
+            // However a dog's thigh is turned, so much of it is round the hip.
+            if (!_breed.Cow) under = Math.Min(under, Math.Min(this[Joint.ThighR].At.Y, this[Joint.ThighL].At.Y) - .045f * _looks.Girth + flat - hips);
             // The trunk tips as one end goes down, and more comes with it.
             (_rumpDown, _breastDown) = (hind + .4f * under, fore + .4f * before);
             float off = MathF.Abs((_rumpDown > 0 ? _rumpDown * rests : _rumpDown) - hind) + MathF.Abs((_breastDown > 0 ? _breastDown * rests : _breastDown) - fore);
@@ -117,8 +119,10 @@ internal sealed class Rig
     private void Trunk(ref Pose p, float hips, float chest)
     {
         Vector3 h0 = Bind(Joint.Hips), c0 = Bind(Joint.Chest), span = c0 - h0;
-        var at = h0 + new Vector3(p.Aside, hips - p.Rump - Low, p.Aft);
-        float want = c0.Y - p.Breast - Low + chest - at.Y, reach = new Vector2(span.Y, span.Z).Length();
+        // Sat down its rump is on the road, however long its legs.
+        float sat = _breed.Cow ? 0 : Math.Clamp(p.Rump / .35f, 0, 1);
+        var at = h0 + new Vector3(p.Aside, hips - p.Rump - Low * (1 - sat), p.Aft);
+        float want = c0.Y - p.Breast - Low * (1 - .6f * sat) + chest - at.Y, reach = new Vector2(span.Y, span.Z).Length();
         float pitch = MathF.Asin(Math.Clamp(want / reach, -.97f, .97f)) - MathF.Atan2(span.Y, -span.Z);
         for (int i = 0; ; i++)
         {
@@ -299,8 +303,21 @@ internal sealed class Rig
         float across = line.X / Math.Max(line.Length(), .05f) * .8f * (1 - t.Firm);
         var ankle = m + Vector3.Normalize(new(across, MathF.Cos(angle), -MathF.Sin(angle))) * cannon;
 
-        // Within reach, by leaning the cannon further.
         float most = (upper + lower) * .994f, least = MathF.Abs(upper - lower) * 1.05f + .01f;
+        float folded = 0;
+        if (!fore && !_breed.Cow && MathF.Abs(p.Roll) < .8f)
+        {
+            // Its foot flat behind it, sitting or lying, a dog has its hocks behind its hips, whatever its build: the shin is longer than the thigh,
+            // and folded up beside a hock further forward or out the knee would go back or into the belly.
+            folded = t.Firm * Ease.Step(upper, upper * .6f, r.Y - ankle.Y) * Ease.Step(.5f, .9f, -MathF.Sin(angle)) * Ease.Step(.8f, .4f, MathF.Abs(p.Roll));
+            var behind = ankle - r;
+            behind.Z = Math.Max(behind.Z, least * .8f);
+            behind.X = s * Math.Min(s * behind.X, behind.Z * .35f);
+            var by = (r + behind - ankle) * folded;
+            m += by;
+            ankle += by;
+        }
+        // Within reach, by leaning the cannon further.
         for (int i = 0; i < 6; i++)
         {
             float d = Vector3.Distance(ankle, r), want = Math.Clamp(d, least, most);
@@ -326,8 +343,8 @@ internal sealed class Rig
             m += to - ankle;
             ankle = to;
         }
-        // Elbows point back, stifles forward, and either out as far as it is asked.
-        var bend = fore ? new Vector3(s * (.10f + t.Out), -.12f, 1) : new Vector3(s * (.16f + t.Out), .15f, -1);
+        // Elbows point back, stifles forward, folded up beside it also up, and either out as far as it is asked.
+        var bend = fore ? new Vector3(s * (.10f + t.Out), -.12f, 1) : new Vector3(s * (.16f + t.Out), .15f + .35f * folded, -1);
         var reach = ankle - r;
         float far = Math.Clamp(reach.Length(), least, most), along = (upper * upper - lower * lower + far * far) / (2 * far);
         var dir = Vector3.Normalize(reach);
@@ -362,6 +379,15 @@ internal sealed class Rig
         this[mid] = Set(mid, low, knee, ankle, across_);
         this[low] = Set(low, toe, ankle, joint, Vector3.Lerp(across_, foot.On(Vector3.UnitX), .5f));
         this[toe] = new(foot, joint);
+        this[On(fore ? Joint.ElbowR : Joint.KneeR)] = Half(this[top], this[mid]);
+        this[On(fore ? Joint.WristR : Joint.HockR)] = Half(this[mid], this[low]);
+    }
+
+    // In the joint between two bones, turned from the one half as far as the other.
+    private static Frame Half(Frame upper, Frame lower)
+    {
+        static Quaternion Turned(Frame f) => Quaternion.CreateFromRotationMatrix(new(f.X.X, f.X.Y, f.X.Z, 0, f.Y.X, f.Y.Y, f.Y.Z, 0, f.Z.X, f.Z.Y, f.Z.Z, 0, 0, 0, 0, 1));
+        return new(Quaternion.Slerp(Turned(upper), Turned(lower), .5f), lower.At);
     }
 
     // How far a way that points up leans to the front.
