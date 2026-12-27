@@ -484,13 +484,24 @@ def bell(m, d, at, r):
             (PAINT, 0.5),
             (x + 0.025, y + 0.02 * r, z),
         )
+        # A red cord to ring it by, with a knot and a tassel.
+        red, end, k = (0.52, 0.12, 0.09), y - 1.15 * r, min(1, r / 0.17)
         m.tube(
             "lime",
-            [(x + 0.03, y - 0.2 * r, z), (x + 0.05, y - 1.1 * r, z + 0.01)],
-            0.006,
-            4,
-            (0.52, 0.14, 0.10),
+            [(x + 0.03, y - 0.2 * r, z), (x + 0.032, y - 0.7 * r, z), (x + 0.03, end, z)],
+            0.0055 * k,
+            6,
+            red,
             (PAINT, 0.9),
+        )
+        tassel = [(0, -84), (15, -82), (19, -78), (15, -40), (8, -14), (13, -5), (13, 5), (6, 13)]
+        m.lathe(
+            "lime",
+            [(a * k / 1000, b * k / 1000) for a, b in tassel],
+            10,
+            red,
+            (PAINT, 0.95),
+            (x + 0.03, end, z),
         )
 
 
@@ -583,15 +594,12 @@ def bench(d):
             (WALL, 0),
             long=9,
         )
-    slab = [
-        (-0.012, seat - 0.075),
-        (0.0, seat - 0.06),
-        (0.0, seat - 0.018),
-        (-0.018, seat),
-        (-0.2, seat + 0.002),
-    ]
-    path = [(-0.83, 0.215), (0.83, 0.215), (0.83, -0.215), (-0.83, -0.215)]
+    slab = [(-0.012, seat - 0.075), (0.0, seat - 0.06), (0.0, seat - 0.018), (-0.018, seat)]
+    x, z = 0.83, 0.215
+    path = [(-x, z), (x, z), (x, -z), (-x, -z)]
     m.course("lime", path, slab, GREY, (STONE, 1), long=(0.35, 9)[min(d, 1)])
+    x, z = x - 0.018, z - 0.018
+    m.quad("lime", (-x, seat, z), (x, seat, z), (x, seat, -z), (-x, seat, -z), GREY, (STONE, 1))
     m.box("lime", (0, seat - 0.075, 0), (1.62, 0.002, 0.40), GREY, (STONE, 1), "+y+x-x+z-z")
     return m
 
@@ -749,6 +757,16 @@ def hut(d):
             tuple(np.array(blue) * tone),
             (PAINT, 0.6),
             "+y-y" + ("+x-x" if d else ""),
+        )
+    if d == 0:
+        # What is behind the cracks between them.
+        m.box(
+            "lime",
+            (0, 1.22, back - 0.013),
+            (2 * half - 0.06, 2.36, 0.002),
+            (0.03, 0.04, 0.06),
+            (PAINT, 0.95),
+            "+x-x+y-y-z",
         )
     for s in (1, -1):
         m.box(

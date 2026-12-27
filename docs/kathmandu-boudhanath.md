@@ -105,7 +105,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Dharma wheel with two deer | 35,590 / 5,190 / 756 | 3 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 368 / 60 | instanced |
-| Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |
+| Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 140 to 6,100 near | 10, 8, 1, 1, 7, 1 |
 | Tables under a cloth, of three kinds | 1,040 to 1,100 near | 13 |
 | The great wheel and its bell | 3,900 / 1,500 / 460 | 1 |
 | Garland, plate, water bowls, incense, strewn petals | 180 to 1,060 / 50 to 230 | by the shrines |
