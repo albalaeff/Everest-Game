@@ -9,6 +9,8 @@ on:
       - "godot/src/Kathmandu/**"
       - "godot/src/Core/Kathmandu/**"
       - "godot/scenes/kathmandu.tscn"
+      - ".github/kathmandu/Review.cs"
+      - ".github/workflows/kathmandu-review.yml"
   pull_request:
     branches: [main]
     paths:
@@ -32,7 +34,8 @@ jobs:
       matrix:
         build: ${{ fromJSON(github.event_name == 'pull_request' && '["baseline","candidate"]' || '["branch"]') }}
     runs-on: windows-2025
-    timeout-minutes: 35
+    # Branch runs also render nine parked and weather views and both door transitions.
+    timeout-minutes: ${{ matrix.build == 'branch' && 45 || 35 }}
     defaults:
       run:
         shell: pwsh
@@ -118,7 +121,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Walk the routes and capture a moving hatchback in the actual city
-        timeout-minutes: 22
+        timeout-minutes: ${{ matrix.build == 'branch' && 30 || 22 }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen

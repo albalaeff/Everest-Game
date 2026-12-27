@@ -97,7 +97,7 @@ internal sealed partial class Valley
         _parts.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
         _flora = new ValleyFlora(root, Terrain, _streetRange, _m.Plantings);
-        Birds = new ValleyBirds(root);
+        Birds = new ValleyBirds(root, Grade, Terrain.Water, _posts.Select(p => (p.At + Y(7.1f), p.Along, p.Face)));
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
 

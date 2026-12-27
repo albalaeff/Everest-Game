@@ -91,12 +91,12 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 | Part | Triangles near / middle / far | In the scene |
 |---|---|---|
-| Plinths | 38,900 / 8,900 / 1,400 | 1 |
+| Plinths, with 16 lotus buds on the stairs' posts | 67,500 / 9,800 / 1,400 | 1 |
 | Dome | 21,000 / 4,600 / 800 | 1 |
 | Harmika with the eyes | 6,600 / 1,900 / 100 | 1 |
 | Spire | 5,900 / 1,500 / 200 | 1 |
 | Parasol and finial | 6,300 / 2,300 / 500 | 1 |
-| **The monument** | **79,200 / 19,200 / 3,100** | |
+| **The monument** | **107,700 / 20,000 / 3,100** | |
 | A side of the wheel wall; the one with the way in | 3,900 / 1,100 / 270; 3,600 / 1,150 / 570 | 15 + 1 |
 | Pier at a corner, small stupa, monastery, juniper hearth, flag mast, lamp rack | 340 to 15,500 near | 16, 8, 2, 2, 4, 3 |
 | Kneeling elephant | 45,713 / 2,148 | 2 |
@@ -113,7 +113,11 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 `BoudhaPlan.cs` holds the plan and `BoudhaSquare.cs` the places where people stop: shrines, lamps, benches, tables. `BoudhaHouses.cs` holds the houses. `Shrine/Precinct.cs` and its parts `Wheels`, `Lamps` and `Square` put things there, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
 
-**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m.
+**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m. The gilt figures, and half of the bronzes, have their faces done in matt [cold gold](https://rubinmuseum.org/projecthimalayanart/glossary/gilding), gold dust in glue, brushed on again every few years.
+
+A niche or a table under an awning sees little of the sky, so a metal figure must not mirror all of it. `sheltered()` gives it what is there: the bright square in front, a strip of haze over the roofs, what it sits on, and shade all round. Without that, gilding looks like yellow clay.
+
+Figures and butter lamps are drawn as copies, and in `fragment()` Godot's `MODEL_MATRIX` is the whole group's, not the copy's. Anything that lights a copy by the way it is turned has to carry that over from `vertex()`, here as `turned` (`BoudhaFiguresTests`).
 
 ```sh
 python cast.py ../../boudha/figures shakya    # minutes a figure: it sculpts, cuts and bakes
@@ -147,6 +151,7 @@ The [gilded wheel and deer](../godot/tools/boudha/dharma.py) have relief on both
 | `lime_relief.jpg` | 2048 | Lime plaster, laid on year after year |
 | `dome_stains.jpg` | 2048 × 1024 | Runs, old saffron arcs and moss, unrolled round the dome |
 | `flag_print.jpg` | 1024 × 512 | Four wood-block prints for the five flags: the mantra, line under line. No wind horse or deity is attempted |
+| `wall_cracks.png` | 1024 | Hair cracks in the plaster of the houses, 4 m of them, kept as the distance to the nearest one, so that they stay sharp lines at arm's length |
 
 The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུྃ, Om Mani Padme Hum, in Ranjana and in Tibetan letters. Its letters come from typefaces made for these scripts and are only ever scaled as a whole. The flags keep their order: blue, white, red, green, yellow.
 
@@ -154,7 +159,27 @@ The mantra on the wheels is ཨོཾ་མ་ཎི་པདྨེ་ཧཱུ�
 
 **What one can walk into** is boxes and cylinders, not the meshes: the wall's sixteen sides, three plinths with ramps for the stairs, the dome, and the things in the square.
 
-**Sound** (`StupaSound.cs`): each wheel knocks and creaks where it is pushed, turning wheels rumble on, flags flap overhead with the gusts, the pigeons coo and clatter up, two of the men near you murmur the mantra, a monastery chants at its hours and strikes the bell of its great wheel. Bird, wheel and flag sounds and the voices were generated with ElevenLabs on the free plan, for **non-commercial use only** ([credits](../godot/sounds/city/CREDITS.md)). Both spoken takes were transcribed again to make sure of the words.
+**Sound** (`StupaSound.cs` and its parts `Wheels` and `Square`). Everything is heard from where it is, and there is less of it along the quiet stretches:
+
+- *The wheels.* The knock and creak of a palm come from the wheel it pushes, and so does what follows: the wheel rolls on its axle, over a worn spot once a turn, slower and quieter until it stands. Each wheel has a pitch of its own. Ten players serve all 643: the ten that are loudest at the ear have one (`Voices`, `Choir`), and a player is faded out before it goes to another wheel. At 22 m a wheel can't be heard any more. The great wheel rolls deeper, and its bell rings when its peg meets the striker, so it rests when the wheel does.
+- *Cloth.* The two lines of flags nearest to the ear and the two nearest awnings or hung goods rustle with the gusts that move the flags on the screen: `Breeze` has the wind of `boudha_flag.gdshader`, at the place and the moment.
+- *Steps and talk.* Steps on the stone come from those who walk some 20 m ahead and behind, and muffled talk from the busy stretches, as much as people stop there (`BoudhaSquare.Gatherings`). Both follow the hours, and lose their edge with distance. Single people nearby have steps of their own.
+- *Prayer.* Two of the men near you murmur the mantra, and a monastery chants at its hours. The pigeons coo, and clatter up when they are startled.
+
+How loud that comes out, A-weighted at the player's ears, recorded in the game at a quarter to nine in the morning (`=Hear` below). Full scale is 0 dB, and the player's own step is at −41:
+
+| Where | All of it | What one hears most |
+|---|---|---|
+| The market in Asan, for comparison | −36 | |
+| At the wheels, with pilgrims turning them | −41 | the wheels, −42 |
+| Among people talking outside the shops | −44 | talk and steps −49, awnings −50 |
+| By the great wheel in its room | −44 | the wheel, −47 |
+| On the path round the stupa | −45 | talk −51, steps −52, flags −54 |
+| On a bench along a quiet stretch | −51 | steps −53, flags and cloth −58 |
+
+One wheel alone at night is at −43 beside it. For somebody who walks away it falls by half with every doubling of the distance, is lost under the flags at 5 m, and silent from 15 m on.
+
+[The credits](../godot/sounds/city/CREDITS.md) say what is recorded and what is generated. The clips from ElevenLabs' free plan are for **non-commercial use only**.
 
 ## Setting it up and looking at it
 
@@ -163,7 +188,8 @@ Nothing has to be set up to play: the stupa is part of the Kathmandu level. To c
 ```sh
 cd godot/tools/boudha
 python paint.py ../../boudha              # needs numpy, Pillow
-python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts
+python build.py ../../boudha/Stupa.glb    # needs numpy and bpy (Blender as a module); names after the path make only those parts again and keep the others byte for byte
+python sounds.py ../../sounds             # steps and cloth, from the game's own recordings; needs numpy and ffmpeg
 cd ../.. && godot --headless --import     # also rewrites sounds/city/*.import: restore those
 dotnet build -p:CheckBazaar=true          # the lab and the picture tool are only in this build
 ```
@@ -179,6 +205,13 @@ In the city, with `EVEREST_KTM_BAZAAR=out`, `EVEREST_KTM_HOUR` and `EVEREST_KTM_
 - `south:1091,1.65,-280:0,12:75` is a picture from a place, with a bearing, a pitch and a field of view.
 - `own:=Kora:0,0,0:75:20:6` walks the player along the wheels for 6 s from a bearing of 20° and looks through their eyes; other numbers than 0,0,0 put the camera to the side, up and ahead. It prints how the hand lies and what is heard.
 - `pil:=Pilgrim:2.4,1.6,1.2:50` follows a pilgrim with a hand on the wheels.
+- `walk:=Hear:1091,1.65,-286:1060,1.65,-300:20` walks the ears from one place to another in 20 s and writes what they hear as `walk.wav`, and each layer of it as `walk-Flags.wav` and so on. Nothing is drawn meanwhile. `:push` at the end sets the nearest wheel going first. It needs `--write-movie x.avi --fixed-fps 60`, so that the sound keeps step with the city.
+
+- `once:=Walk:round` walks the player once round the stupa as one does with W and the mouse, and round whoever is in the way. `tables` in place of `round` goes past the shops' tables, `wheel` round the great wheel in its room, `alley0` to `alley3` out by an alley and back, and `1121,-279;1115,-289` from place to place. It says where one was held up and by what, with `round` also what solid things stand by the wheels, on the pilgrims' path or in the lanes, and ends with PASS or FAIL. All seven run `--headless --fixed-fps 60` in a minute and a half, and in CI. A number at the end takes a picture each so many metres, for which it needs a screen.
+
+`EVEREST_KTM_COST=1` counts what each picture draws once the camera has stood still for a moment, and `=kinds` also what each kind of thing adds. Counts taken right after the camera has jumped are up to twice too high: what lies hidden behind the houses is still drawn for some frames.
+
+The lab has more steps than `hour` and `shot`: `ring` builds the houses round it, `trade:x,z,metres` sets out the shops near a place, `cast:figure:x,y,z:turn,high:coat:wear,dust` puts a figure somewhere, `push:side,count,speed` turns wheels, `cost:` counts a view by kinds.
 
 ## Compared with the references
 
@@ -216,7 +249,7 @@ For speed:
 For the time it would take, or for respect:
 
 - The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
-- The elephants on the terrace carry no riders, and one figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
+- One figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
 - The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
 - The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
 - The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.
@@ -225,13 +258,21 @@ For the time it would take, or for respect:
 
 ## What it costs
 
-At high quality, 1280 × 720, the same hour, against the city with the old stupa. The new square is wider, so the first two pictures stand further back than the old ones.
+Draw calls and triangles at high quality in the morning, counted with `EVEREST_KTM_COST` once the camera had come to rest. "Before" is the square of 24 December, with the same stupa and plain houses.
 
-| View | Before: draws, triangles | After |
+| View | The square before | The square now |
 |---|---|---|
-| From the south | 1,878, 5.91 million | 2,265, 6.20 million |
-| From the south-east | 2,102, 5.42 million | 2,643, 6.00 million |
-| From above the houses | 1,848, 5.16 million | 2,217, 5.52 million |
-| At the wheel wall | 1,482, 5.57 million | 2,100, 6.82 million |
+| From the south lane, 72 m away | 1,344, 6.29 million | 1,852, 6.31 million |
+| At the end of the south lane | 2,044, 6.54 million | 2,274, 6.11 million |
+| From the east lane | 2,450, 6.12 million | 2,910, 6.11 million |
+| On the path round it, in the south | 1,686, 7.78 million | 1,979, 7.82 million |
+| in the south-east | 2,161, 6.71 million | 2,315, 6.57 million |
+| in the east | 1,640, 5.08 million | 1,782, 4.93 million |
+| in the north | 967, 4.18 million | 1,058, 3.96 million |
+| in the west | 1,290, 4.83 million | 1,539, 4.50 million |
+| in the south-west | 1,532, 6.60 million | 1,765, 6.23 million |
+| The houses in the south | 1,253, 7.27 million | 1,456, 7.58 million |
+| The houses in the south-west | 1,031, 5.88 million | 1,529, 5.75 million |
+| Up at the dome from the south-east | 2,207, 6.11 million | 2,480, 5.84 million |
 
-The pigeons take about 0.2 to 0.5 ms a frame on a cloud processor. Frame time on a real graphics card was not measured.
+The new square draws about as many triangles as the old one, and 7 to 48 % more draw calls: most of them are the goods by the shops, the shrines and the figures. The pigeons take about 0.2 to 0.5 ms a frame on a cloud processor. Frame time on a real graphics card was not measured.

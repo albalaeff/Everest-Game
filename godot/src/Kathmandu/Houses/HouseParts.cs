@@ -45,6 +45,7 @@ internal sealed class HouseParts
         Surface.SetShaderParameter("windows", GD.Load<Texture2D>("res://textures/shop_windows.jpg"));
         foreach (string name in new[] { "brick", "plaster", "shutter" })
             Surface.SetShaderParameter(name, GD.Load<Texture2D>($"res://textures/kt_{name}.jpg"));
+        Surface.SetShaderParameter("cracks", GD.Load<Texture2D>("res://boudha/wall_cracks.png"));
         Surface.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
     }
 
