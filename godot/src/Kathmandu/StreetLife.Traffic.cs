@@ -51,6 +51,8 @@ internal sealed partial class StreetLife
     internal bool DoorInUse { get; set; }
     /// <summary>The rules behind what is seen, for the overlay and the checks.</summary>
     internal CityTraffic City => _traffic;
+    /// <summary>The dogs and cows.</summary>
+    internal Herd Animals => _herd;
     internal IEnumerable<(Vehicle Self, AnimatableBody3D Body)> Rolling => _motors.Select(m => (m.Self, m.Body));
     internal int Afoot => _near.Count;
     /// <summary>Milliseconds one step of the traffic takes, lately.</summary>
@@ -190,7 +192,7 @@ internal sealed partial class StreetLife
             }
         }
         foreach (var police in _police) police.Update(dt, _time, viewer, Dipped(_day));
-        _herd.Step(dt, viewer);
+        _herd.Step(dt, viewer, viewer.DistanceSquaredTo(car) > .25f);
         _trafficAudio.Begin();
         foreach (var m in _motors)
         {

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley;
+#include "square_light.gdshaderinc"
 
 // Kathmandu's houses (src/Kathmandu/Houses). A part is modelled once in fractions of its size plus
 // metres that never stretch (CUSTOM0). COLOR is the first tint and, in alpha, the index of the second.
@@ -12,11 +13,13 @@ uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D windows : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D boards : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D notices : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec3 accents[64];
 uniform float dusk = 0.;
 uniform float outage = 0.;
 uniform float rainfall = 0.;
 uniform float facade_range = 165.;
+uniform vec2 square_middle = vec2(619., -400.);
 
 const vec3 TABLE[14] = vec3[](
     vec3(.90, .87, .80), vec3(.17, .17, .18), vec3(.57, .54, .49), vec3(.33, .20, .13), vec3(.68, .70, .71),
@@ -34,6 +37,7 @@ varying flat vec3 tint;
 varying flat vec3 other;
 varying flat float seed;
 varying flat vec3 shell; // windows on this face, storeys' start, where the painted ones take over
+varying vec2 below;   // metres under the top of this piece of wall, and in from its nearer end
 
 float hash(vec2 p) {
     vec3 h = fract(p.xyx * vec3(.1031, .1030, .0973));
@@ -49,6 +53,7 @@ float lattice(vec2 p, float pitch) {
 
 void vertex() {
     vec3 size = max(vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)), vec3(.0001));
+    below = (.5 - VERTEX.yx) * size.yx;
     VERTEX += CUSTOM0.xyz / size;
     vec3 n = normalize(NORMAL);
     NORMAL = normalize(n / size);
@@ -80,6 +85,17 @@ void vertex() {
     tint = role < .5 ? first : role < 1.5 ? other : pow(TABLE[int(role + .5) - 2], vec3(2.2));
     float s = INSTANCE_CUSTOM.b, t = clamp(VERTEX.y + .5, 0., 1.);
     shade = UV2.y * (s <= 1. ? s : s <= 2. ? mix(1., s - 1., t) : mix(s - 2., 1., t));
+    if (kind == 25. || kind == 26.) { // Garden trees in the lee of the houses
+        float phase = TIME * 1.2 - dot(world.xz, vec2(.078, .036));
+        float bend = (sin(phase) + .27 * sin(phase * 2.6)) * t * t * (.035 + .037 * rainfall);
+        if (kind == 26.)
+            bend += .011 * UV.y * (sin(phase - .32) + .4 * sin(4.2 * phase + world.y * 2.));
+        // The same small crook runs through the leader and all its attachments.
+        float yaw = seed * 37. + t * 8.;
+        VERTEX.xz += vec2(sin(yaw), cos(yaw * .77)) * (.072 * t * t) / size.xz;
+        vec2 wind = vec2(.78, .36) * bend;
+        VERTEX.xz += vec2(dot(right.xz, wind), dot(ahead.xz, wind)) / size.xz;
+    }
     if (kind == 13.) { // Washing and stock stir a little.
         float w = TIME * 1.4 + world.x * .9 + world.z * 1.3;
         VERTEX += NORMAL / size * .02 * (sin(w) + .5 * sin(w * 2.3)) * UV.y;
@@ -239,6 +255,23 @@ void fragment() {
         base *= .55 + .75 * hash(floor(world.xz * 9.) + floor(world.y * 7.)) + .2 * (1. - pane.y);
         glow = base * .10 * open * (1. - dusk);
         rough = .7;
+    } else if (kind == 25.) { // Fissures and papery flakes over grey-brown bark
+        vec2 p = vec2(world.x + .73 * world.z, world.y);
+        float scale = texture(grain, p * vec2(.79, .23)).r;
+        float ridge = texture(grain, vec2(p.x * 4. + .22 * scale, p.y * .37)).g;
+        float shed = smoothstep(.49, .62, scale * .7 + .3 * grit);
+        base = mix(vec3(.075, .052, .036), vec3(.226, .166, .106), shed);
+        base *= .56 + .82 * ridge + .30 * grit;
+        relief = .006 * ridge + .0025 * shed;
+        rough = .91;
+    } else if (kind == 26.) { // Midrib and curving pairs of veins
+        float rib = abs(pane.x * 2. - 1.);
+        float detail = 1. - smoothstep(.01, .08, aa);
+        float lateral = 1. - smoothstep(.01, .13, abs(fract(7. * pane.y - rib * (.96 + .61 * rib)) - .5));
+        base *= vec3(.91, 1.06, 1.) * (.87 + .19 * grit + .13 * pane.y);
+        base *= 1. + detail * (.45 * (1. - smoothstep(.01, .062, rib)) + .16 * lateral - .17 * rib);
+        glow = base * .16 * open * (1. - dusk);
+        rough = mix(.69, .43, rainfall);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
         base = (tint * 1.9 + .06) * texture(shutter, uv / 2.1).rgb * 1.15;
         float slat = cos(uv.y * 6.2832 / .085);
@@ -275,6 +308,69 @@ void fragment() {
         if (kind == 21.) at.y += 1536.;
         base = texture(boards, at / vec2(4096., 2048.)).rgb * (.74 + .3 * wide.g);
         glow = base * power * step(.3, hash(floor(world.xz * .2))) * .9;
+        rough = .55;
+    } else if (kind == 22. || kind == 24.) { // The houses round the stupa: painted for the festivals or of bare brick, mended, bleached, rubbed by those who pass
+        float body = 0.;
+        if (kind == 22.) {
+            float lime = texture(plaster, uv / 2.7).g, roll = texture(grain, uv * vec2(.9, .16) + seed).r;
+            base *= .90 + .26 * (lime - .4) + .05 * (roll - .5) + .05 * grit;
+            relief = .0035 * lime;
+            body = lime;
+        } else {
+            // Laid by hand: every brick has its own shade, a few were burnt nearly black.
+            vec2 one = vec2(.232, .067), q = uv / one;
+            q.x += .5 * mod(floor(q.y), 2.) + .09 * hash(vec2(floor(q.y), 3.));
+            vec2 id = floor(q), d = (.5 - abs(fract(q) - .5)) * one;
+            float near = 1. - smoothstep(.016, .055, aa);
+            float joint = (1. - smoothstep(.0025, .0065 + .6 * aa, min(d.x, d.y) + .004 * (grit - .5))) * near;
+            base *= mix(1., .80 + .40 * hash(id), near) * (.84 + .30 * mid.g);
+            base = mix(base, base * vec3(1.14, 1.10, 1.04), step(.8, hash(id + 5.)) * near);
+            base = mix(base, base * vec3(.46, .47, .58), smoothstep(.93, .96, hash(id + 9.)) * near);
+            base *= .90 + .20 * texture(grain, uv * vec2(1.1, 2.6)).g;
+            base = mix(base, mix(base * .42, vec3(.40, .36, .30), step(.6, age) * .8), joint * .85);
+            // Salts bloom white where the wall has been wet.
+            float salt = smoothstep(.60, .80, wide.g * .62 + mid.b * .42) * (.6 + .8 * grit);
+            base = mix(base, vec3(.46, .41, .36), clamp(salt, 0., 1.) * .30);
+            relief = .003 * hash(id + 2.) * near - .006 * joint;
+            body = 1. - joint;
+        }
+        // Thirty years of sun, and dust from every foot that went round.
+        float grey = dot(base, vec3(.30, .56, .14));
+        base = mix(base, grey * vec3(1.10, 1., .88) + vec3(.012, .010, .008), .17 + .11 * age);
+        // Mended places: cut square, filled, and painted from another tin or laid with other bricks; low down some are left in grey cement.
+        vec2 q = uv / vec2(1.9, 1.5) + seed * vec2(17., 31.), id = floor(q), f = fract(q) - .5;
+        float pick = hash(id + 7.);
+        vec2 half_size = vec2(.12 + .2 * hash(id + 1.), .1 + .16 * hash(id + 2.)), off = f - (vec2(hash(id + 3.), hash(id + 4.)) - .5) * .3;
+        vec2 edge = abs(off) - half_size + .05 * (mid.xy - .5);
+        float mend = (1. - smoothstep(-.012, .012 + aa, max(edge.x, edge.y))) * step(kind == 22. ? .60 : .74, pick);
+        bool raw = pick > .90 && high < 3.4;
+        base = mix(base, raw ? vec3(.33, .31, .275) * (.78 + .34 * mid.g) : base * mix(vec3(.86, .85, .83), vec3(1.16, 1.14, 1.12), step(.76, pick)), mend * .85);
+        relief += .0025 * mend;
+        // Hair cracks that wander.
+        float vein = .66 * texture(grain, uv * .0105 + seed).b + .25 * texture(grain, uv * .034).g + .09 * texture(grain, uv * .12).r;
+        float crack = (1. - smoothstep(.0005, .0016 + 1.6 * fwidth(vein), abs(vein - .5))) * smoothstep(.5, .62, wide.g) * (1. - smoothstep(.006, .02, aa));
+        base *= 1. - .34 * crack;
+        relief -= .003 * crack;
+        // Every ledge and sill drips: long thin streaks under it, the longest from its ends.
+        vec2 drip = texture(grain, vec2(uv.x * .37 + seed * 3.1, .009 * uv.y)).rg;
+        float runs = smoothstep(.56, .82, drip.r) * exp(-mix(2.6, .55, drip.g) * below.x) + .34 * smoothstep(.64, .94, texture(grain, uv * vec2(.12, .010)).r * .60 + wide.r * .42);
+        base = mix(base, base * vec3(.58, .54, .48), clamp(runs, 0., 1.) * (.42 + .38 * age));
+        // Shoulders and baskets have darkened the wall as high as people reach. Along its foot older coats show where the paint has gone.
+        float rubbed = smoothstep(1.9, 1., high) * smoothstep(.2, .8, high) * smoothstep(.3, .75, mid.r * .6 + wide.g * .5);
+        base = mix(base, base * vec3(.80, .74, .66), rubbed * .5);
+        if (kind == 22.) {
+            float gone = smoothstep(.55, .66, mid.g * .34 + wide.b * .52 + .24 * smoothstep(1., .1, high)) * smoothstep(1.7, .5, high) * step(.35, age);
+            base = mix(base, mix(base * 1.25, vec3(.40, .37, .32), .7) * (.86 + .24 * body), gone * .7);
+            relief -= .002 * gone;
+        }
+        float splashed = smoothstep(.55, .05, high) * (.5 + .5 * mid.b);
+        base = mix(base, vec3(.27, .235, .19) * (.8 + .3 * grit), splashed * .55);
+        dirt = .5;
+        rough = .9;
+    } else if (kind == 23.) { // The square's own boards
+        vec2 at = (vec2(mod(floor(seed + .5), 3.), floor(floor(seed + .5) / 3.)) + pane * vec2(.992, .97) + vec2(.004, .015)) / vec2(3., 12.);
+        base = texture(notices, at).rgb * (.8 + .22 * wide.g);
+        glow = base * power * step(.4, hash(floor(world.xz * .2))) * .8;
         rough = .55;
     }
     if (masonry) {
@@ -315,5 +411,8 @@ void fragment() {
     ROUGHNESS = rough;
     METALLIC = metal;
     SPECULAR = shine * mix(.3, 1., open);
+    // Only the houses round the stupa stand in the light its paving throws back.
+    float round_stupa = 1. - smoothstep(66., 78., distance(world.xz, square_middle));
+    if (round_stupa > 0.) glow += thrown_back(ALBEDO, metal, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz), normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.)).xyz)) * round_stupa;
     EMISSION = glow;
 }

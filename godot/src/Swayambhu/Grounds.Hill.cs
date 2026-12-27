@@ -87,11 +87,17 @@ internal sealed partial class Grounds
         Wood();
     }
 
-    // How a kind of tree grows: its height, how far its crown spreads, how thick the trunk is, how many boughs, which sprig it wears.
-    private readonly record struct Growth(float High, float Spread, float Thick, int Boughs, int Sprig, string Leaf, float Bare);
+    // Preserve the order and dimensions of the climbing trees. Their trunks and primary
+    // boughs are also the troop's map. The smaller chilaune grows along the stair.
+    private readonly record struct Growth(float High, float Spread, float Thick, int Boughs, float Bare,
+        Stuff Sprig, string Leaf, string Bark, float Lift, int Tile = 0);
     private static readonly Growth[] Kinds =
     [
-        new(12.5f, 4.3f, .30f, 8, 0, "a9b592", .34f), new(9.8f, 5.6f, .46f, 9, 1, "b1b893", .22f), new(14.5f, 3.5f, .25f, 9, 2, "9dab8a", .40f), new(10.8f, 3.9f, .26f, 7, 2, "b0b48e", .28f), new(4.2f, 1.9f, .09f, 6, 0, "adb78f", .18f)
+        new(12.5f, 4.3f, .30f, 8, .34f, Stuff.Leaf, "b0bf9b", "d6c3b9", .58f, 2), // Chilaune (Schima wallichii)
+        new(9.8f, 5.6f, .46f, 9, .22f, Stuff.Pipal, "c4ccad", "eff5ff", -.26f), // Pipal (Ficus religiosa)
+        new(14.5f, 3.5f, .25f, 9, .40f, Stuff.Chir, "b1c6ae", "d3a48b", .06f), // Chir pine (Pinus roxburghii)
+        new(10.8f, 3.9f, .26f, 7, .28f, Stuff.Leaf, "b6beaa", "d7d3c9", .24f), // Katus (Castanopsis indica)
+        new(4.2f, 1.9f, .09f, 6, .18f, Stuff.Leaf, "c9cb9b", "dbcec3", .72f, 2)
     ];
 
     private void Wood()
@@ -139,7 +145,7 @@ internal sealed partial class Grounds
         for (int kind = 0; kind < Kinds.Length; kind++)
         {
             int k = kind;
-            _f.Many(_f.Once(() => Bole(k, 9, true)), places[k], near);
+            _f.Many(_f.Once(() => Bole(k, 12, true)), places[k], near);
             _f.Many(_f.Once(() => Canopy(k, 1)), places[k], near);
             _f.Many(_f.Once(() => { Bole(k, 5, false); Canopy(k, 2.1f); }), places[k], middle, from: near);
             _f.Many(_f.Once(() => Canopy(k, 3.9f)), places[k], 0, false, middle);
@@ -193,23 +199,47 @@ internal sealed partial class Grounds
         return (trunk, boughs);
     }
 
+    // Alternating side shoots. Both the wood and the leaves use these same joints,
+    // including when the narrow twigs drop out at middle distance.
+    private static (Vector3 Joint, Vector3 Tip) Shoot(Growth g, Vector3[] b, int i, int side)
+    {
+        var outwards = (b[i + 1] - b[i]).Normalized();
+        var across = outwards.Cross(Vector3.Up).Normalized() * side;
+        float variation = Sin(b[i].X * 3 + b[i].Z + side * 1.7f);
+        float length = g.Spread * (.29f - .028f * i) * (1 + .19f * variation);
+        var joint = b[i] + (outwards * .32f + across * .56f + Vector3.Up * (.10f + .21f * variation)) * length;
+        var tip = joint + (outwards * .42f + across * .47f + Vector3.Up * (.15f + .55f * g.Lift)) * length;
+        return (joint, tip);
+    }
+
     private void Bole(int kind, int sides, bool twigs)
     {
         var g = Kinds[kind];
         var (trunk, boughs) = Grow(kind);
-        _f.Tint = new Color(.92f, .90f, .86f);
-        for (int i = 0; i + 1 < trunk.Length; i++)
+        var old = _f.Tint;
+        _f.Tint = new Color(g.Bark);
+        // Continue the fluted root collar beneath the downhill edge. This is a
+        // skirt on the instanced mesh only, never an extra solid beside the stair.
+        for (int i = -1; i + 1 < trunk.Length; i++)
         {
-            float t0 = i / (trunk.Length - 1f), t1 = (i + 1) / (trunk.Length - 1f);
+            float t0 = Max(0, i) / (trunk.Length - 1f), t1 = (i + 1) / (trunk.Length - 1f);
             for (int k = 0; k < sides; k++)
             {
-                // Buttresses at the foot make the trunk uneven.
-                Vector3 Way(int s) { float a = Tau * s / sides; return new(Sin(a), 0, Cos(a)); }
-                Vector3 C(int at, float t, int s) => trunk[at] + Way(s) * Thick(kind, t) * (1 + .16f * Sin(3 * Tau * s / sides + 1) * Exp(-t * 9));
-                float round = Tau * Kinds[kind].Thick;
-                Vector2 U(int s, float y) => new(s * round / sides, -y);
-                _f.Tri(Stuff.Bark, C(i, t0, k), C(i, t0, k + 1), C(i + 1, t1, k + 1), Way(k), Way(k + 1), Way(k + 1), U(k, trunk[i].Y), U(k + 1, trunk[i].Y), U(k + 1, trunk[i + 1].Y), Colors.White, Colors.White, Colors.White);
-                _f.Tri(Stuff.Bark, C(i, t0, k), C(i + 1, t1, k + 1), C(i + 1, t1, k), Way(k), Way(k + 1), Way(k), U(k, trunk[i].Y), U(k + 1, trunk[i + 1].Y), U(k, trunk[i + 1].Y), Colors.White, Colors.White, Colors.White);
+                (Vector3 P, Vector3 N, Vector2 U, Color C) Ring(int at, float t, int s)
+                {
+                    float angle = Tau * s / sides, fold = Sin(5 * angle + kind) * .12f + Sin(3 * angle + 1) * .09f;
+                    var centre = at < 0 ? trunk[0] - Vector3.Up * 1.3f : trunk[at];
+                    var normal = new Vector3(Sin(angle), 0, Cos(angle));
+                    var p = centre + normal * Thick(kind, t) * (1 + fold * Exp(-t * 11));
+                    float light = 1 - (.23f - fold * .6f) * Exp(-t * 12);
+                    return (p, normal, new(angle * g.Thick, -p.Y), new(light, light, light, light));
+                }
+                var a = Ring(i, t0, k);
+                var b = Ring(i, t0, k + 1);
+                var c = Ring(i + 1, t1, k + 1);
+                var d = Ring(i + 1, t1, k);
+                _f.Tri(Stuff.Bark, a.P, b.P, c.P, a.N, b.N, c.N, a.U, b.U, c.U, a.C, b.C, c.C);
+                _f.Tri(Stuff.Bark, a.P, c.P, d.P, a.N, c.N, d.N, a.U, c.U, d.U, a.C, c.C, d.C);
             }
         }
         foreach (var b in boughs)
@@ -217,63 +247,95 @@ internal sealed partial class Grounds
             _f.Tube(Stuff.Bark, twigs ? b : [b[0], b[3], b[6]], g.Thick * .34f, twigs ? 6 : 4, .012f);
             if (!twigs) continue;
             for (int i = 2; i < 6; i++)
-                foreach (int s in new[] { -1, 1 })
+                for (int s = -1; s <= 1; s += 2)
                 {
-                    var d = (b[i + 1] - b[i]).Normalized();
-                    var side = d.Cross(Vector3.Up).Normalized() * s;
-                    float l = g.Spread * .24f * (1 - i * .08f);
-                    _f.Tube(Stuff.Bark, [b[i], b[i] + (d * .6f + side * .8f + Vector3.Up * .22f) * l * .5f, b[i] + (d * .7f + side + Vector3.Up * .5f) * l], g.Thick * .11f, 4, .006f);
+                    var (joint, tip) = Shoot(g, b, i, s);
+                    _f.Tube(Stuff.Bark, [b[i], joint, tip], g.Thick * (.15f - .017f * i), 4, .004f);
                 }
         }
+        _f.Tint = old;
     }
 
-    // Leaf cards in clumps along the outer part of the boughs. Fewer and larger for the far trees, over the same crown.
+    // Use the same forks at all three distances. Only the near sprays need the
+    // individual attachment points, curved tips and fine shadows between shoots.
     private void Canopy(int kind, float card)
     {
         var g = Kinds[kind];
-        var (_, boughs) = Grow(kind);
+        var (trunk, boughs) = Grow(kind);
         var dice = new Random(kind * 31 + 8);
         float R(float a, float b) => a + (b - a) * dice.NextSingle();
-        var clumps = new List<(Vector3 At, float Size)>();
-        foreach (var b in boughs)
-            foreach (var (t, size) in new[] { (2.6f, .26f), (3.7f, .33f), (4.9f, .34f), (6f, .30f) })
-                foreach (int s in new[] { -1, 0, 1 })
-                {
-                    int i = Math.Min(5, (int)t);
-                    var d = (b[i + 1] - b[i]).Normalized();
-                    clumps.Add((b[i].Lerp(b[i + 1], t - i) + d.Cross(Vector3.Up).Normalized() * s * g.Spread * .24f + Vector3.Up * (s == 0 ? .25f : .1f) * g.Spread * .4f, g.Spread * size * .72f));
-                }
-        var middle = Vector3.Zero;
-        foreach (var (at, _) in clumps) middle += at / clumps.Count;
-        float far = clumps.Max(c => c.At.DistanceTo(middle));
-        float wide = card * (kind == 4 ? .48f : .72f);
-        int each = card < 1.5f ? 11 : card < 3 ? 3 : 1;
-        if (card > 3) clumps = [.. clumps.Where((_, i) => i % 3 == 1)];
         var tint = new Color(g.Leaf);
-        foreach (var (at, size) in clumps)
-            for (int i = 0; i < each; i++)
+        var middle = trunk[6];
+        bool near = card < 1.5f, distant = card > 3;
+        float width = (kind == 4 ? .47f : .76f) * card;
+        // Broad groups at a distance straddle the same point as the smaller shoots.
+        void Fan(Vector3 joint, Vector3 tip, bool lateral)
+        {
+            var axis = (tip - joint).Normalized();
+            var side = axis.Cross(Vector3.Up).Normalized();
+            if (side.LengthSquared() < .1f) side = Vector3.Right;
+            var rise = side.Cross(axis);
+            float angle = R(0, Tau);
+            int count = distant ? 1 : !near ? 3 : lateral ? 10 : 6;
+            for (int j = 0; j < count; j++)
             {
-                var way = new Vector3(R(-1, 1), R(-.7f, 1), R(-1, 1)).Normalized();
-                var p = at + way * size * R(.35f, 1);
-                var out_ = ((p - middle).Normalized() * 1.2f + way * .55f + Vector3.Up * .45f).Normalized();
-                // A card lies across the way out, its stem inward, tilted at random.
-                var y = (way + Vector3.Up * R(-.2f, .7f) + new Vector3(R(-.5f, .5f), 0, R(-.5f, .5f))).Normalized();
-                var x = y.Cross(out_ + new Vector3(R(-.6f, .6f), R(-.6f, .6f), R(-.6f, .6f))).Normalized();
-                float w = wide * R(.75f, 1.15f), deep = Mathf.SmoothStep(.25f, 1, p.DistanceTo(middle) / far) * Mathf.Lerp(.55f, 1, Mathf.SmoothStep(-.5f, .5f, (p.Y - middle.Y) / far));
-                float tone = R(.82f, 1.14f);
-                Color c = new(tint.R * tone * R(.95f, 1.08f), tint.G * tone, tint.B * tone * R(.85f, 1), Mathf.Lerp(.35f, 1, deep));
-                Card(p, x, y, w, g.Sprig, out_, c, dice.Next(2) == 0);
+                float a = angle + j * 2.4f;
+                var away = side * Cos(a) + rise * Sin(a);
+                float span = j == 0 ? .1f : R(.67f, 1.42f);
+                var aim = (axis * .69f + away * span + Vector3.Up * g.Lift).Normalized();
+                // Pine tips rise from flatter shelves, fig leaves hang below a spreading limb.
+                if (g.Sprig == Stuff.Chir)
+                    aim = new Vector3(aim.X, .38f * aim.Y + .16f, aim.Z).Normalized();
+                var across = aim.Cross(away + side * R(-.65f, .65f) + rise * R(-.65f, .65f)).Normalized();
+                var stem = joint.Lerp(tip, j < 3 ? 1 : R(.06f, .94f));
+                float length = width * R(.80f, 1.15f);
+                if (!near) stem -= aim * length * .36f;
+                var radial = stem + aim * length * .55f - middle;
+                var normal = (radial.Normalized() + aim * .32f + Vector3.Up * .46f).Normalized();
+                float open = Mathf.SmoothStep(.12f, 1, radial.Length() / g.Spread)
+                    * Mathf.Lerp(.50f, 1, Mathf.SmoothStep(-.3f, .5f, radial.Y / g.Spread));
+                float tone = R(.85f, 1.12f);
+                Color c = new(tint.R * tone * R(.94f, 1.10f), tint.G * tone, tint.B * tone * R(.88f, 1), .4f + .6f * open);
+                Card(g, stem, across * length * .5f, aim * length, normal, c, dice.Next(2) == 0, near && j == 0);
             }
+        }
+        foreach (var b in boughs)
+            for (int i = 2; i < 6; i++)
+            {
+                Fan(b[i], b[i + 1], false);
+                if (distant) continue;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var (joint, tip) = Shoot(g, b, i, s);
+                    Fan(joint, tip, true);
+                }
+            }
+        Fan(trunk[^2], trunk[^1], true);
     }
 
-    private void Card(Vector3 stem, Vector3 x, Vector3 y, float size, int sprig, Vector3 out_, Color tint, bool flip)
+    private void Card(Growth g, Vector3 stem, Vector3 across, Vector3 reach, Vector3 normal, Color tint, bool flip, bool curve)
     {
-        float u = sprig % 2 * .5f, v = sprig / 2 * .5f, s = size / 2;
-        Vector3 a = stem - x * s - y * s * .4f, b = stem + x * s - y * s * .4f, c = b + y * size, d = a + y * size;
-        float l = flip ? u + .497f : u + .003f, r = flip ? u + .003f : u + .497f;
-        Vector2 ua = new(l, v + .497f), ub = new(r, v + .497f), uc = new(r, v + .003f), ud = new(l, v + .003f);
-        _f.Tri(Stuff.Leaf, a, b, c, out_, out_, out_, ua, ub, uc, tint, tint, tint);
-        _f.Tri(Stuff.Leaf, a, c, d, out_, out_, out_, ua, uc, ud, tint, tint, tint);
+        // Atlas sprigs are painted from the bottom up, generated sprigs from V=0.
+        Vector2 U(float x, float y) => g.Sprig == Stuff.Leaf
+            ? new(g.Tile % 2 * .5f + .003f + .494f * x, g.Tile / 2 * .5f + .497f - .494f * y)
+            : new(x, y);
+        if (flip) across = -across;
+        void Strip(Vector3 a, Vector3 b, float low, float high)
+        {
+            var left = (normal - across * .42f).Normalized();
+            var right = (normal + across * .42f).Normalized();
+            _f.Tri(g.Sprig, a - across, a + across, b + across, left, right, right,
+                U(0, low), U(1, low), U(1, high), tint, tint, tint);
+            _f.Tri(g.Sprig, a - across, b + across, b - across, left, right, left,
+                U(0, low), U(1, high), U(0, high), tint, tint, tint);
+        }
+        if (!curve) Strip(stem, stem + reach, 0, 1);
+        else
+        {
+            var shoulder = stem + reach * .55f + Vector3.Up * reach.Length() * .105f;
+            Strip(stem, shoulder, 0, .55f);
+            Strip(shoulder, stem + reach, .55f, 1);
+        }
     }
 
     // Nine fronds from one root, each a card bent once.

@@ -21,8 +21,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 SHELVES = (
-    "mountain grocery craft_food textiles paper_phones barber_butcher wear household works".split()
-)
+    "mountain grocery craft_food textiles paper_phones barber_butcher wear household works square"
+).split()
 
 
 def shelves():

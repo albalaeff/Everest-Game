@@ -138,6 +138,8 @@ Video times are publisher chapter markers. Durations outside lane 03 are authore
 
 ## Animals
 
+The street dogs, cows and calves are built: see [Kathmandu's dogs and cows](kathmandu-animals.md).
+
 ### Street dogs
 
 | Subject | Animation name | Type | Performance and contact | Three takes |

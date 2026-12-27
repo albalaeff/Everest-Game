@@ -15,7 +15,7 @@ Looked at on 23 December 2026: Google Maps' street panoramas and visitors' photo
 | Dillibazar, Chabahil, Lazimpat, Kalikasthan, Koteshwor | A round glazed corner between brick wings, ribbon windows, sheet roofs on the top floor, a row of one-storey shops with taller brick behind, columns between shopfronts | `Round`, `Canopy`, `ShopRow`, terraces |
 | Baluwatar | Pink and cream walls, steel gates, ivy and spikes, white gabled villas with arched windows, hipped roofs, lawns | `Villa`, `Compound`, `SteelGate`, `Hip` |
 | Chittadhar Marg | A pink lime-washed house with tall timber casements, struts under the eaves, bundles of cable and coils of spare wire on the poles | `Shutters`, `Strut`, `Coil` |
-| Boudha | A closed ring of three to five storeys with cafés and shops below. Salmon tiles, white-framed windows, painted brick, pale bands | the ring's lots, `Glazed` plaster |
+| Boudha | A closed ring of three to five storeys with cafés and shops below. Red and orange brick, painted plaster, dark timber windows, tiled eaves, roof cafés | a plan of its own for every house of the ring and of its four lanes ([BoudhaHouses.cs](../godot/src/Core/Kathmandu/BoudhaHouses.cs), [the square](kathmandu-boudhanath.md)) |
 
 From above, in Thamel, Maitidevi, Baneshwor, Baluwatar and round the stupa: footprints of about 8–10 by 10–14 m, rows back to back with a lane before each, hardly any open ground in the old and the middle city, roofs on several levels with a stair room and black or blue tanks, about one roof in ten of blue or green sheet, terraces paved in terracotta. Baluwatar has more garden than anywhere else in the middle of the city.
 
@@ -25,7 +25,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 1. **The plan** (`CityArchitecture.Plan`) draws the kind of front, its layout, the top storey, the openings, the flank, the paint and the roof from the plot's place on the map. The same plot always gets the same house.
 2. **The lots** ([Lots.cs](../godot/src/Core/Kathmandu/Lots.cs)) keep the ground each house takes, turned to its street, so that nothing is built over a house, a road, a tree or a landmark.
-3. **`Valley` lays the houses**, in this order: the rows along the streets, the ring of Boudha, the squares, then `Quarters` (rows back to back behind the streets, an alley of 2.4 to 4 m before each), `Gaps` (narrow houses and walled plots in what the street rows leave open) and `Leftovers` (odd corners and yard trees).
+3. **`Valley` lays the houses**, in this order: the rows along the streets, the ring of Boudha, the squares, then `Quarters` (rows back to back behind the streets, an alley of 2.4 to 4 m before each), `Gaps` (narrow houses and walled plots in what the street rows leave open), `Leftovers` (odd corners and yard trees) and last the eight houses along the lanes to the stupa, which take the place of what stood there.
 4. **`Raise` builds them** once all are laid. Each house then knows how high its neighbours cover its side walls, and whether a side looks onto open ground and gets windows.
 5. **`HouseKit` builds one house** from the plan: the ground floor, each storey's front, the flanks, the back with its kitchens and pipes, and the roof.
 
@@ -43,7 +43,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 ## The parts
 
-[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models about 65 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
+[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models 85 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
 
 - **Reach.** `Always` for walls and roofs (tanks, roof rails and other small pieces among them stop at twice the street's range), `Street` for windows and balconies, `Near` for pipes, pots and goods, `Close` for what you see at arm's length. Beyond a third of the range the fine parts change to a plainer model, which casts no shadow. The far walls show painted windows where the real ones have stopped.
 - **Walls you can bump into** stay with the older `StreetMesh`, one box for each change of outline.
@@ -52,7 +52,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 ## Shops, signs and wires
 
 - **Trades** ([Trading.cs](../godot/src/Core/Kathmandu/Trading.cs)) say which boards belong in a district and which shops have a glass front. What each sells is set out by [ShopFront.gd](kathmandu-goods.md#the-small-shops-under-the-houses). Thamel sells treks and shawls, New Road clothes and gold, Baneshwor has colleges and workshops, Asan grain, spices and brass, Indra Chowk cloth, beads and gold.
-- **The boards** are 48 invented businesses painted by [paint-city-signs.mjs](../godot/tools/paint-city-signs.mjs) into `city_signs.jpg`, with the fonts named in the [credits](../godot/fonts/CREDITS.md). The old `kt_signs.svg` keeps the shops you can walk into.
+- **The boards** are 48 invented businesses painted by [paint-city-signs.mjs](../godot/tools/paint-city-signs.mjs) into `city_signs.jpg`, with the fonts named in the [credits](../godot/fonts/CREDITS.md). The old `kt_signs.svg` keeps the shops you can walk into, and the square round the Boudhanath Stupa has [36 more](kathmandu-boudha-boards.md).
 - **Wires** (`Valley.Wires.cs`) run in bundles from pole to pole, with coils, fuse boxes, transformers and a drop to each house.
 - **Lanes** (`Valley.Lanes.cs`) are painted into a mask of paved ground that the street shader reads: brick in the old towns, flags and cement elsewhere.
 - **Motorbikes** at the walls are the traffic's own models (`ParkedTransport.Along`).

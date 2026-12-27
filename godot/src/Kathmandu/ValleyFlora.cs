@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -8,8 +9,9 @@ namespace Everest.Kathmandu;
 /// branches and colliders. Ground plants follow a much smaller independent grid.</summary>
 internal sealed partial class ValleyFlora
 {
-    private enum Form { Oak, Rhododendron, Broadleaf, Outcrop, Grass, Reed, Rice, Flower }
-    private readonly record struct Plant(Form Form, Transform3D Pose, Color Tint);
+    private enum Form { Outcrop = 3, Grass, Reed, Rice, Flower }
+    internal readonly record struct Planting(Vector3 Foot, Vector3 Along, float Size, float Radius);
+    private readonly record struct Plant(Transform3D Pose, Color Tint, int Model = -1, bool Street = false);
     private sealed class Stand
     {
         internal readonly List<Plant> Trees = [];
@@ -25,33 +27,49 @@ internal sealed partial class ValleyFlora
     private readonly Dictionary<Form, Mesh> _models = [];
     private readonly Vector3[] _rockHull;
     private readonly ShaderMaterial _leaves = new() { Shader = GD.Load<Shader>("res://shaders/valley_flora.gdshader") };
-    private readonly StandardMaterial3D _far = new()
-    {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-        CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 1
-    };
+    private readonly ShaderMaterial _far = new() { Shader = GD.Load<Shader>("res://shaders/valley_crowns.gdshader") };
+    private readonly Dictionary<int, ArrayMesh> _trees = [];
+    private readonly Dictionary<int, ArrayMesh> _close = [];
+    private readonly Dictionary<Vector2I, List<Canopy>> _canopies = [];
+    private Vector3? _lastEye;
+    private readonly Dictionary<TreeSpecies, ShaderMaterial> _materials = [];
     private readonly int _patchRadius;
     private Vector2I? _lastPatch;
     private float _monsoon;
 
-    internal ValleyFlora(Node3D root, ValleyTerrain terrain, int streetRange)
+    internal ValleyFlora(Node3D root, ValleyTerrain terrain, int streetRange, List<Planting> avenue)
     {
         _terrain = terrain;
         _patchRadius = streetRange > 120 ? 2 : 1;
         root.AddChild(_root);
-        _far.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-        _far.AlphaScissorThreshold = .22f;
-        _far.AlbedoTexture = Crown();
-        _leaves.SetShaderParameter("sprig", Sprig());
+        var profiles = new Profiles();
+        var bark = GD.Load<Texture2D>("res://swayambhu/bark.jpg");
+        var shader = GD.Load<Shader>("res://shaders/valley_tree.gdshader");
+        foreach (var species in Enum.GetValues<TreeSpecies>())
+        {
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("sprig", TreeFoliage.Spray(species));
+            material.SetShaderParameter("blade", TreeFoliage.Blade(species));
+            material.SetShaderParameter("bark", bark);
+            _materials.Add(species, material);
+            for (int shape = 0; shape < 2; shape++)
+            {
+                int model = (int)species * 2 + shape;
+                _trees[model] = Grow(species, model, profiles, out var close);
+                _close[model] = close;
+            }
+        }
+        _far.SetShaderParameter("crowns", profiles.Texture());
         foreach (var form in Enum.GetValues<Form>()) _models[form] = Model(form);
         _rockHull = [.. new HashSet<Vector3>(_models[Form.Outcrop].GetFaces())];
         var crown = Silhouette();
+        foreach (var planting in avenue) Avenue(planting);
         var rng = new Random(67194);
         int trees = 0;
         for (int z = -29; z < 29; z++)
             for (int x = -29; x < 29; x++)
             {
-                var stand = new Stand();
+                var stand = _stands.GetValueOrDefault(new(x,z)) ?? new Stand();
                 for (int j = 0; j < StandSize; j += 12)
                     for (int i = 0; i < StandSize; i += 12)
                         PlantSite(stand, rng, x * StandSize + i + 1 + rng.NextSingle() * 10,
@@ -66,6 +84,27 @@ internal sealed partial class ValleyFlora
         GD.Print($"Kathmandu vegetation: {trees} trees in {_stands.Count} stands");
     }
 
+    private void Avenue(Planting planting)
+    {
+        var (foot, along, h, radius) = planting;
+        var key = new Vector2I(Mathf.FloorToInt(foot.X / StandSize), Mathf.FloorToInt(foot.Z / StandSize));
+        if (!_stands.TryGetValue(key, out var stand)) _stands[key] = stand = new Stand();
+        bool park = along == Vector3.Zero;
+        var rng = new Random(unchecked((int)(foot.X * 14231) ^ (int)(foot.Z * 65407)));
+        float pick = rng.NextSingle();
+        var species = radius is > 0 and < 2 ? TreeSpecies.Pipal :
+            park && pick < .24f ? TreeSpecies.Chir :
+            pick < .69f ? TreeSpecies.Pipal : TreeSpecies.Schima;
+        float turn = park ? rng.NextSingle() * Mathf.Tau :
+            Mathf.Atan2(-along.Z, along.X) + rng.Next(2) * Mathf.Pi;
+        // Prune across the footway. The facade is only 1.73 m behind the stem.
+        float width = radius > 0 ? radius : park ? 2.85f + .1f * h : 2.6f;
+        float height = radius > 0 ? h : (park ? .93f : .64f) * h + (species == TreeSpecies.Chir ? 6 : 4);
+        var pose = Pose(foot, turn, new(width, height, park ? width : 1.26f));
+        float tone = .89f + rng.NextSingle() * .11f;
+        stand.Trees.Add(new(pose, new(tone, tone, tone), (int)species * 2 + rng.Next(2), true));
+    }
+
     private void PlantSite(Stand stand, Random rng, float x, float z)
     {
         if (Math.Abs(x) > 3450 || Math.Abs(z) > 3450) return;
@@ -78,7 +117,7 @@ internal sealed partial class ValleyFlora
             float rockWidth = 1 + rng.NextSingle() * 3.8f;
             if (!_terrain.Clear(x, z, rockWidth * 1.4f)) return;
             var size = new Vector3(rockWidth, rockWidth * (.32f + rng.NextSingle() * .52f), rockWidth * .73f);
-            stand.Stones.Add(new(Form.Outcrop, Pose(basePoint, turn, size), Colors.White));
+            stand.Stones.Add(new(Pose(basePoint, turn, size), Colors.White));
             return;
         }
 
@@ -87,16 +126,24 @@ internal sealed partial class ValleyFlora
         float density = Math.Max(grove, .108f + site.Forest * .88f);
         if (rng.NextSingle() >= density) return;
         float pick = rng.NextSingle();
-        Form form = pick < site.Forest * .25f ? Form.Rhododendron :
-            pick < .24f + site.Forest * .53f ? Form.Oak : Form.Broadleaf;
+        // Negative Z is north. A drop in elevation to the south favours chir.
+        float south = site.Height > 19 && site.Height < 240 ?
+            (_terrain.Sample(x, z - 8).Height - _terrain.Sample(x, z + 8).Height) / 16 : 0;
+        var species = TreeHabitat.Valley(site.Height, site.Bank, south, pick);
         float scale = .76f + rng.NextSingle() * .49f;
-        float width = scale * (form switch { Form.Rhododendron => 2.85f, Form.Oak => 5.2f, _ => 3.55f });
-        float height = scale * (form switch { Form.Rhododendron => 6.4f, Form.Oak => 11.6f, _ => 10.1f });
+        var (radius, metres) = species switch
+        {
+            TreeSpecies.Pipal => (4.8f, 10.1f), TreeSpecies.Oak => (5.2f, 11.6f),
+            TreeSpecies.Chir => (3.65f, 15.8f), TreeSpecies.Alder => (3.45f, 12.4f),
+            TreeSpecies.Rhododendron => (2.85f, 6.4f), _ => (3.75f, 10.8f)
+        };
+        float width = scale * radius, height = scale * metres;
         height *= .87f + rng.NextSingle() * .26f;
         if (!_terrain.Clear(x, z, width * 1.2f + .5f)) return;
         float tone = .96f - site.Forest * .14f + rng.NextSingle() * .13f;
         var tint = new Color(tone, tone, tone * (.87f + rng.NextSingle() * .25f));
-        stand.Trees.Add(new(form, Pose(basePoint, turn, new(width, height, width)), tint));
+        int model = (int)species * 2 + ((int)(turn * 11) & 1);
+        stand.Trees.Add(new(Pose(basePoint, turn, new(width, height, width)), tint, model));
     }
 
     private static Transform3D Pose(Vector3 p, float turn, Vector3 size) =>
@@ -108,13 +155,20 @@ internal sealed partial class ValleyFlora
         {
             _monsoon = monsoon;
             _leaves.SetShaderParameter("monsoon", monsoon);
+            foreach (var material in _materials.Values) material.SetShaderParameter("monsoon", monsoon);
         }
         var patch = new Vector2I(Mathf.FloorToInt(player.X / PatchSize), Mathf.FloorToInt(player.Z / PatchSize));
-        if (patch == _lastPatch) return;
-        _lastPatch = patch;
-        var stand = new Vector2I(Mathf.FloorToInt(player.X / StandSize), Mathf.FloorToInt(player.Z / StandSize));
-        Stream(_woods, stand, 1, true);
-        Stream(_meadows, patch, _patchRadius, false);
+        if (patch != _lastPatch)
+        {
+            _lastPatch = patch;
+            var stand = new Vector2I(Mathf.FloorToInt(player.X / StandSize), Mathf.FloorToInt(player.Z / StandSize));
+            Stream(_woods, stand, 1, true);
+            Stream(_meadows, patch, _patchRadius, false);
+        }
+        else if (_lastEye is { } eye && eye.DistanceSquaredTo(player) < 4) return;
+        _lastEye = player;
+        foreach (var groups in _canopies.Values)
+            foreach (var group in groups) group.Focus(player);
     }
 
     private void Stream(Dictionary<Vector2I, Node3D> loaded, Vector2I centre, int radius, bool woods)
@@ -123,7 +177,11 @@ internal sealed partial class ValleyFlora
         foreach (var (key, node) in loaded)
         {
             if (Math.Abs(key.X - centre.X) <= radius && Math.Abs(key.Y - centre.Y) <= radius) continue;
-            if (woods && _stands[key].Skyline is { } skyline) skyline.Visible = true;
+            if (woods)
+            {
+                _canopies.Remove(key);
+                if (_stands[key].Skyline is { } skyline) skyline.Visible = true;
+            }
             node.Visible = false;
             node.QueueFree();
             old.Add(key);
@@ -135,20 +193,57 @@ internal sealed partial class ValleyFlora
                 var key = centre + new Vector2I(x, z);
                 if (loaded.ContainsKey(key) || (woods && !_stands.ContainsKey(key))) continue;
                 var tile = new Node3D();
-                if (woods) Woodlot(tile, _stands[key]);
+                if (woods) Woodlot(tile, key, _stands[key]);
                 else Meadow(tile, key);
                 loaded[key] = tile;
                 _root.AddChild(tile);
             }
     }
 
-    private void Woodlot(Node3D tile, Stand stand)
+    // Keep the same roots, joints, tint and contacts. Only the final shoots
+    // switch detail. Hysteresis prevents flicker when walking along a boundary.
+    private sealed class Canopy(Node3D tile, List<Plant> trees, Mesh medium, Mesh detailed, Material material)
+    {
+        private readonly MultiMesh _main = Batch(tile,medium,trees,material,true).Multimesh;
+        private readonly bool[] _near = new bool[trees.Count];
+        private MultiMesh? _fine;
+
+        internal void Focus(Vector3 eye)
+        {
+            bool changed = false;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var pose = trees[i].Pose;
+                float range = _near[i] ? 29 : 24;
+                bool show = (pose.Origin + pose.Basis.Y * .56f).DistanceSquaredTo(eye) < range * range;
+                if (show == _near[i]) continue;
+                _near[i] = show;
+                changed = true;
+            }
+            if (!changed) return;
+            _fine ??= Batch(tile,detailed,trees,material,true).Multimesh;
+            int far = 0, near = 0;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var target = _near[i] ? _fine : _main;
+                int slot = _near[i] ? near++ : far++;
+                target.SetInstanceTransform(slot,trees[i].Pose);
+                target.SetInstanceColor(slot,trees[i].Tint);
+                target.ResetInstancePhysicsInterpolation(slot);
+            }
+            _main.VisibleInstanceCount = far;
+            _fine.VisibleInstanceCount = near;
+        }
+    }
+
+    private void Woodlot(Node3D tile, Vector2I key, Stand stand)
     {
         if (stand.Skyline != null) stand.Skyline.Visible = false;
         var body = new StaticBody3D { CollisionLayer = 1 };
         tile.AddChild(body);
         foreach (var tree in stand.Trees)
         {
+            if (tree.Street) continue; // Permanent kerb colliders belong to StreetMesh.
             var size = tree.Pose.Basis.Scale;
             float height = .38f * size.Y;
             body.AddChild(new CollisionShape3D
@@ -166,10 +261,12 @@ internal sealed partial class ValleyFlora
                 Shape = new ConvexPolygonShape3D { Points = Array.ConvertAll(_rockHull, p => p * size) }
             });
         }
-        foreach (Form form in new[] { Form.Oak, Form.Broadleaf, Form.Rhododendron })
+        var groups = _canopies[key] = [];
+        foreach (var (model, mesh) in _trees)
         {
-            var group = stand.Trees.FindAll(p => p.Form == form);
-            if (group.Count > 0) Batch(tile, _models[form], group, _leaves, true);
+            var group = stand.Trees.FindAll(p => p.Model == model);
+            if (group.Count > 0)
+                groups.Add(new Canopy(tile,group,mesh,_close[model],_materials[(TreeSpecies)(model / 2)]));
         }
         if (stand.Stones.Count > 0) Batch(tile, _models[Form.Outcrop], stand.Stones, _leaves, true);
     }
@@ -205,26 +302,32 @@ internal sealed partial class ValleyFlora
                 var tint = new Color(brightness, brightness, brightness);
                 var pose = Pose(new(x, site.Height - .035f, z), rng.NextSingle() * Mathf.Tau, Vector3.One * scale);
                 if (!plants.TryGetValue(form, out var group)) plants[form] = group = [];
-                group.Add(new(form, pose, tint));
+                group.Add(new(pose, tint));
             }
         foreach (var (form, group) in plants) Batch(tile, _models[form], group, _leaves, form == Form.Reed);
     }
 
     private static MultiMeshInstance3D Batch(Node3D parent, Mesh model, List<Plant> group, Material surface, bool shadows)
     {
+        bool profiles = !shadows && group[0].Model >= 0;
+        bool crown = group[0].Model >= 0;
+        var detail = new Color(model.GetSurfaceCount() == 2 ? 1 : 0,0,0);
         var batch = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = model,
-            UseColors = true, InstanceCount = group.Count
+            UseColors = true, UseCustomData = crown, InstanceCount = group.Count
         };
         for (int i = 0; i < group.Count; i++)
         {
             batch.SetInstanceTransform(i, group[i].Pose);
             batch.SetInstanceColor(i, group[i].Tint);
+            if (profiles) batch.SetInstanceCustomData(i, new Color(group[i].Model, 0, 0));
+            else if (crown) batch.SetInstanceCustomData(i,detail);
         }
         var node = new MultiMeshInstance3D
         {
             Multimesh = batch, MaterialOverride = surface,
+            ExtraCullMargin = group[0].Model >= 0 && !profiles ? .30f : 0,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         };
         parent.AddChild(node);
