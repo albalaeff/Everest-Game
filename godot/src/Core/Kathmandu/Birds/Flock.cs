@@ -55,7 +55,7 @@ public sealed class Rover : IFeathered
     {
         (_flock, Seed) = (flock, place * 1.31f + chance.NextSingle());
         // Behind one another and to either side, more than a wing's width apart.
-        _slot = new((place % 3 - 1) * 1.7f + chance.NextSingle() * .6f, (place * 5 % 4 - 1.5f) * .55f, -(place / 3) * 2.1f - chance.NextSingle() * .8f);
+        _slot = new((place % 3 - 1) * 2 + chance.NextSingle() * .4f, (place * 5 % 4 - 1.5f) * .7f, -(place / 3) * 2.6f - chance.NextSingle() * .8f);
         Size = .94f + .12f * chance.NextSingle();
         (_yaw, _beat) = (flock.Yaw, chance.NextSingle());
         At = Aim();
@@ -79,7 +79,7 @@ public sealed class Rover : IFeathered
     private Vector3 Aim()
     {
         float yaw = _flock.Yaw, t = _clock;
-        var slot = _slot + new Vector3(.5f * Sin(t * .7f + Seed * 5), .35f * Sin(t * .9f + Seed * 3), .7f * Sin(t * .4f + Seed * 7));
+        var slot = _slot + new Vector3(.4f * Sin(t * .7f + Seed * 5), .3f * Sin(t * .9f + Seed * 3), .5f * Sin(t * .4f + Seed * 7));
         return _flock.At + new Vector3(Cos(yaw), 0, -Sin(yaw)) * slot.X + Vector3.UnitY * slot.Y + new Vector3(Sin(yaw), 0, Cos(yaw)) * slot.Z;
     }
 

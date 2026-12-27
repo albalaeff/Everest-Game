@@ -60,7 +60,8 @@ void fragment() {
 	} else if (kind <= 5 || (kind >= 7 && kind <= 10) || kind == 16) {
 		Vane v = vane(UV, number, fine, kind == 4 || kind == 5 ? .3 : 1.);
 		c = rust;
-		rough = .64;
+		rough = .74;
+		shine = .20;
 		if (kind == 2) {
 			c = ink * 1.25;
 			rough = .46;
@@ -74,11 +75,11 @@ void fragment() {
 		} else if (kind == 4) {
 			// Coverts: white at the bend, and most of it under the feathers of flank and shoulder.
 			float bare = smoothstep(.20, .10, v_zone.y + .16 * (patchy - .5)) * smoothstep(.62, .3, v_zone.x);
-			c = mix(mix(rust, straw, .25 * patchy), white, bare);
-			c = mix(c, straw, .55 * smoothstep(.80, .97, v.along) * (1. - bare));
+			c = mix(mix(rust, straw, .18 * patchy), white, bare);
+			c = mix(c, straw, .32 * smoothstep(.72, .97, v.along) * (1. - bare));
 		} else if (kind == 5) {
-			c = mix(rust, deep, .55 * patchy);
-			c = mix(c, straw, .60 * smoothstep(.80, .97, v.along));
+			c = mix(rust, deep, .38 * patchy);
+			c = mix(c, straw, .34 * smoothstep(.72, .97, v.along));
 		} else if (kind == 7) {
 			c = mix(ink, vec3(.030, .026, .022), .5 * v.along);
 			rough = .45;
@@ -93,7 +94,8 @@ void fragment() {
 			rough = mix(.34, .62, inner);
 		} else if (kind == 9) {
 			c = ink * 1.1;
-			rough = .46;
+			rough = .62;
+			shine = .16;
 		} else if (kind == 10) c = up > .5 ? ink * 1.2 : mix(deep, rust, patchy);
 		else {
 			c = mix(white, vec3(.72, .54, .36), .22 * patchy);

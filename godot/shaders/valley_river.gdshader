@@ -49,7 +49,7 @@ float meets(vec3 from, vec3 ray, vec3 at, vec2 way, vec3 size) {
     o = vec3(o.x * way.y - o.z * way.x, o.y, o.x * way.x + o.z * way.y) / size;
     vec3 d = vec3(ray.x * way.y - ray.z * way.x, ray.y, ray.x * way.x + ray.z * way.y) / size;
     float near = -dot(o, d) / dot(d, d);
-    return near > 0. ? smoothstep(1.12, .82, length(o + d * near)) : 0.;
+    return near > 0. ? smoothstep(1.40, .62, length(o + d * near)) : 0.;
 }
 
 // The birds the surface mirrors.
@@ -63,10 +63,10 @@ vec4 mirror(vec2 p, vec3 ray) {
         vec3 at = bodies[i].xyz, head = heads[i].xyz, root = at + vec3(way.x, .28, way.y) * .10;
         float trunk = meets(from, ray, at + vec3(0., .012, 0.), way, vec3(.080, .068, .175) * size);
         float tail = meets(from, ray, at + vec3(-way.x * .20, .030, -way.y * .20), way, vec3(.040, .018, .080) * size);
-        float neck = max(meets(from, ray, mix(root, head, .35), way, vec3(.034, .045, .036) * size), meets(from, ray, mix(root, head, .75), way, vec3(.028, .040, .028) * size));
-        float face = head.y > 0. ? meets(from, ray, head, way, vec3(.029, .030, .044) * size) : 0.;
-        vec3 c = mix(vec3(.02), vec3(.36, .115, .030), trunk);
-        c = mix(c, vec3(.52, .31, .14), max(neck * .8, face));
+        float neck = max(meets(from, ray, mix(root, head, .25), way, vec3(.032, .042, .034) * size), max(meets(from, ray, mix(root, head, .55), way, vec3(.026, .036, .026) * size), meets(from, ray, mix(root, head, .82), way, vec3(.022, .032, .024) * size)));
+        float face = head.y > 0. ? meets(from, ray, head, way, vec3(.024, .025, .040) * size) : 0.;
+        vec3 c = mix(vec3(.02), vec3(.25, .078, .020), trunk);
+        c = mix(c, vec3(.33, .19, .085), max(neck * .8, face));
         float all = max(max(trunk, tail), max(neck, face));
         seen = mix(seen, vec4(c, 1.), all);
     }
@@ -107,6 +107,7 @@ void fragment() {
     ROUGHNESS = .19 + .11 * shallow + .024*ripples.x;
     // Where a bird is mirrored the sky isn't.
     float sheen = .05 + .95 * pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 5.);
-    ALBEDO = mix(ALBEDO, silt * .75 + birds.rgb * min(1., sheen * 2.2), birds.a);
+    birds.a *= .85;
+    ALBEDO = mix(ALBEDO, silt * .8 + birds.rgb * min(1., sheen * 1.7), birds.a);
     SPECULAR = .54 * (1. - birds.a * .9);
 }

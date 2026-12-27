@@ -6,7 +6,7 @@ namespace Everest.Kathmandu.Birds;
 /// <summary>The drops that feet, breasts and wings throw up from the river.</summary>
 internal sealed class Spray
 {
-    private const int Most = 220;
+    private const int Most = 320;
     private readonly (Vector3 At, Vector3 Going, float Size)[] _drops = new (Vector3, Vector3, float)[Most];
     private readonly MultiMesh _mesh;
     private readonly MultiMeshInstance3D _node;
@@ -33,10 +33,10 @@ internal sealed class Spray
     /// <summary>Up from a place on the water, the more the harder it was struck, and on with whoever struck it.</summary>
     internal void Throw(Vector3 at, float loud, Vector3 along)
     {
-        for (int i = 0, n = 4 + (int)(20 * loud); i < n; i++)
+        for (int i = 0, n = 6 + (int)(30 * loud); i < n; i++)
         {
             float a = _chance.NextSingle() * Mathf.Tau, out1 = (.15f + .75f * _chance.NextSingle()) * loud, up = (.5f + 1.5f * _chance.NextSingle()) * MathF.Sqrt(loud);
-            _drops[_next] = (at + new Vector3(MathF.Sin(a), .1f, MathF.Cos(a)) * .035f, new Vector3(MathF.Sin(a) * out1, up, MathF.Cos(a) * out1) + along * (.35f * _chance.NextSingle()), .003f + .008f * MathF.Pow(_chance.NextSingle(), 3) * (.5f + loud));
+            _drops[_next] = (at + new Vector3(MathF.Sin(a), .1f, MathF.Cos(a)) * .035f, new Vector3(MathF.Sin(a) * out1, up, MathF.Cos(a) * out1) + along * (.35f * _chance.NextSingle()), (.004f + .012f * MathF.Pow(_chance.NextSingle(), 3)) * (.6f + .6f * loud));
             _next = (_next + 1) % Most;
         }
         _alive = Most;
