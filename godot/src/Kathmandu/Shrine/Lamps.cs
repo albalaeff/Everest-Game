@@ -43,10 +43,11 @@ internal sealed partial class Precinct
 
     private void Lights()
     {
-        // Racks of lamps stand with their backs to the houses, on both sides of the north and the south lane.
-        foreach (float bearing in BoudhaPlan.Racks)
+        // Racks of lamps stand with their backs to the houses.
+        foreach (float slot in BoudhaSquare.Racks)
         {
-            var place = new Transform3D(new Basis(Vector3.Up, bearing + PI), Kit.Way(bearing) * BoudhaPlan.RackOut);
+            float bearing = slot * BoudhaSquare.House;
+            var place = new Transform3D(new Basis(Vector3.Up, bearing + PI), Kit.Way(bearing) * BoudhaSquare.RackOut);
             _fires.Rack(place);
             Solid(place.Origin + Vector3.Up * .5f, new(2.35f, 1, .66f), bearing);
         }
