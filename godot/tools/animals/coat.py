@@ -1,4 +1,4 @@
-"""Paints an animal's coat into its texture, hair by hair, from what is known of each place on it."""
+"""Paints an animal's coat into its texture, hair by hair, from what is known of each place."""
 
 import numpy as np
 from hide import KINDS, noise, smooth, unit

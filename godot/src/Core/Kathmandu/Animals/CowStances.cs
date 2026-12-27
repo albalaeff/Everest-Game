@@ -18,7 +18,7 @@ internal sealed class CowStances : Stances
     // Forelegs folded under its chest, the hind ones out to the left.
     private static readonly Pose Lie = new()
     {
-        Rump = .486f, Breast = .478f, Roll = .46f, Twist = -.34f, Aside = .03f, Breath = 1.1f, Neck = -.06f, Head = -.02f, TailSide = -.9f, Sag = 1, Lids = .12f,
+        Rump = .486f, Breast = .478f, Roll = .56f, Twist = -.42f, Aside = .03f, Breath = 1.1f, Neck = -.06f, Head = -.02f, TailSide = -.9f, Sag = 1, Lids = .12f,
         ForeR = Laid(.190f, .110f, -.275f, 1.52f, -2.30f, .15f), ForeL = Laid(-.170f, .110f, -.255f, 1.52f, -2.30f, .15f),
         HindR = Laid(.060f, .050f, .055f, -1.50f, 1.15f, .20f, -.25f), HindL = Laid(-.380f, .050f, .130f, -1.50f, 1.15f, .9f, .25f)
     };
@@ -66,8 +66,12 @@ internal sealed class CowStances : Stances
             }
             case (Stance.Lie, Stance.Stand):
             {
-                // It throws its head forward, and its hind end comes up on the swing; for a moment it kneels.
-                var lunge = Lie with { Aft = -.115f, Rump = .330f, Breast = .435f, Neck = -.42f, Head = .15f, Roll = .10f, Lids = 0, TailSide = -.3f };
+                // It rolls off its hip and draws its feet in, throws its head forward, and its hind end comes up on the swing;
+                // for a moment it kneels.
+                var gather = Lie with { Roll = .26f, Twist = -.16f, Rump = .415f, Neck = -.10f, Head = -.05f, Lids = 0, Sag = .92f };
+                gather.HindL.At += new Vector3(.07f, .065f, -.02f);
+                gather.HindR.At += new Vector3(.03f, .065f, 0);
+                var lunge = Lie with { Aft = -.115f, Rump = .330f, Breast = .435f, Neck = -.42f, Head = .15f, Roll = .10f, Lids = 0, TailSide = -.3f, Sag = .74f };
                 lunge.HindL = Stood(.07f, -.14f);
                 lunge.HindR = Stood(.06f, -.12f);
                 var up = Kneeling(.060f) with { Aft = -.120f, Neck = -.50f, Head = -.05f, HindR = Stood(.05f, -.05f), HindL = Stood(.05f, -.07f) };
@@ -75,7 +79,7 @@ internal sealed class CowStances : Stances
                 var one = Kneeling(0) with { Breast = .185f, Aft = -.055f, Neck = -.10f, Head = -.02f, ForeL = Stood(.01f, -.06f) };
                 one.ForeR.At += new Vector3(0, .060f, .02f);
                 one.ForeR.Lean = 1.05f;
-                return new((0, a), (.55f * slow, Sided(lunge)), (1.15f * slow, Sided(up)), (1.65f * slow, Sided(knee)), (2.3f * slow, Sided(one)), (2.95f * slow, b));
+                return new((0, a), (.45f * slow, Sided(gather)), (.95f * slow, Sided(lunge)), (1.5f * slow, Sided(up)), (2.0f * slow, Sided(knee)), (2.65f * slow, Sided(one)), (3.3f * slow, b));
             }
             default:
             {

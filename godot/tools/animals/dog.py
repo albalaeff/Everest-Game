@@ -1,6 +1,6 @@
 """The street dog. Its shape is the Pharaoh hound of DeepMind's dm_control (Apache 2.0), modelled on
-a real skeleton and near enough to the lean, prick-eared dogs of Kathmandu; here its mouth is closed, it is
-given eyes, teeth and claws, lids, ears and a tail that move, and a coat that can be combed.
+a real skeleton and near enough to the lean, prick-eared dogs of Kathmandu. Here its mouth is shut.
+It is given eyes, teeth and claws, lids, ears and a tail that move, and a coat to be combed.
 
 The skin comes out of the package itself: uv pip install --no-deps dm_control==1.0.54
 """
@@ -22,7 +22,7 @@ def ours(v):
 
 
 def source():
-    """The skin as it is shipped: points, texture places, corners, and each bone's share of a point."""
+    """The skin as it is shipped: points, texture places, corners, each bone's share of a point."""
     with open(os.path.join(SOURCE, "dog_skin.skn"), "rb") as f:
         d = f.read()
     nv, nt, nf, nb = struct.unpack("<4i", d[:16])
@@ -136,7 +136,9 @@ def dog():
         w[:, index[n]] += trunk * steps[i] * (1 - (steps[i + 1] if i < 4 else 0))
     w[:, index["Hips"]] += share["pelvis"]
     # The belly hangs from it and breathes.
-    soft = trunk * smooth(0.455, 0.385, z) * smooth(0.060, -0.03, x) * smooth(-0.27, -0.20, x) * 0.75
+    soft = (
+        trunk * smooth(0.455, 0.385, z) * smooth(0.060, -0.03, x) * smooth(-0.27, -0.20, x) * 0.75
+    )
     for n in names:
         w[:, index[n]] *= 1 - soft / np.maximum(trunk + share["pelvis"], 1e-6) * (n != "Hips")
     w[:, index["Belly"]] += soft * (1 - 0)
@@ -144,7 +146,9 @@ def dog():
         w[:, index[n]] += sum(share[f"C_{c}"] for c in of)
     w[:, index["Head"]] += share["skull"] + share["jaw"]
     # The loose skin under the throat swings after it.
-    loose = smooth(0.12, 0.2, x) * smooth(0.02, -0.02, z - np.interp(x, [0.18, 0.26, 0.32], [0.50, 0.58, 0.64]))
+    loose = smooth(0.12, 0.2, x) * smooth(
+        0.02, -0.02, z - np.interp(x, [0.18, 0.26, 0.32], [0.50, 0.58, 0.64])
+    )
     loose *= smooth(0.045, 0.015, out) * smooth(0.36, 0.42, z) * smooth(0.33, 0.27, x) * 0.35
     w *= 1 - loose[:, None]
     w[:, index["Throat"]] += loose
@@ -198,7 +202,9 @@ def dog():
     # Lids: what lies round the opening of each eye follows them.
     for side, s in (("R", -1), ("L", 1)):
         eye = np.array([0.3585, 0.0255 * s, 0.704])
-        orb = [i for i in np.unique(part) if (part == i).sum() == 375 and (y[part == i] * s).min() > 0]
+        orb = [
+            i for i in np.unique(part) if (part == i).sum() == 375 and (y[part == i] * s).min() > 0
+        ]
         inside = part == orb[0]
         shared = np.isin(h.weld, h.weld[inside]) & np.isin(h.weld, h.weld[~inside])
         far = h.apart(shared, 0.02)
@@ -208,7 +214,11 @@ def dog():
         give("LidUp" + side, "Head", near * up)
         give("LidLow" + side, "Head", near / np.maximum(1 - near * up, 1e-3) * (1 - up))
         # And the lip that draws up over the teeth.
-        lip = smooth(0.026, 0.004, np.hypot(x - 0.415, (z - 0.642) * 1.2)) * (y * s > 0) * (z > parting)
+        lip = (
+            smooth(0.026, 0.004, np.hypot(x - 0.415, (z - 0.642) * 1.2))
+            * (y * s > 0)
+            * (z > parting)
+        )
         give("Lip" + side, "Head", lip * smooth(0.0, 0.010, out) * 0.9)
     h.w = w
 
@@ -246,7 +256,7 @@ def dog():
     bare = np.zeros(len(at))
     # Inside of the ears, the pads, the belly's thin hair, the rims of the lids.
     inner = np.zeros(len(at), bool)
-    for i, k in ears.items():
+    for k in ears.values():
         if 280 < k.sum() < 520 and x[k].max() < 0.3075 and k.sum() == 515:
             inner |= k
     facing = h.n[:, 2] < -0.25
@@ -280,8 +290,11 @@ def dog():
         c = cone(ours(a), ours(b), r, ours([-0.10 * np.linalg.norm(b - a), 0, 0]), 6, 4, 0.75)
         h.join(*c, "tooth", index[bone])
     for a, b, r, bone in claws():
-        h.join(*cone(ours(a), ours(b), r, ours([0.0, 0, 0.5 * np.linalg.norm(b - a)]), 6, 5, 0.7),
-               "horn", index[bone])
+        h.join(
+            *cone(ours(a), ours(b), r, ours([0.0, 0, 0.5 * np.linalg.norm(b - a)]), 6, 5, 0.7),
+            "horn",
+            index[bone],
+        )
     more = len(h.p) - base
     grow, bare = np.r_[grow, np.zeros(more)], np.r_[bare, np.ones(more)]
     comb = np.vstack([comb, np.tile([0, 0, 1.0], (more, 1))])
@@ -296,7 +309,9 @@ def teeth():
     lower += [((0.0696, 0.0020, -0.0334), 0.0050, (0.5, 0, 1), 0.0017)]
     lower += [((0.0688, 0.0056, -0.0330), 0.0050, (0.5, 0.1, 1), 0.0017)]
     lower += [((0.0668, 0.0093, -0.0316), 0.0055, (0.4, 0.2, 1), 0.0019)]
-    lower += [((x, 0.0165, z), 0.0052, (0, 0, 1), 0.0024) for x, z in ((0.040, -0.0235), (0.027, -0.0185))]
+    lower += [
+        ((x, 0.0165, z), 0.0052, (0, 0, 1), 0.0024) for x, z in ((0.040, -0.0235), (0.027, -0.0185))
+    ]
     lower += [((0.010, 0.0190, -0.0110), 0.0075, (0, 0, 1), 0.0040)]
     for at, tall, way, r in lower:
         for s in (1, -1):
@@ -324,16 +339,41 @@ def claws():
     for s, side in ((1, "L"), (-1, "R")):
         for some, bone in ((front, "Finger"), (hind, "Toe")):
             for (x0, y0), (x1, y1) in some:
-                out.append((np.array([x0, y0 * s, 0.0125]), np.array([x1, y1 * s, 0.0032]), 0.0036, bone + side))
-        out.append((np.array([0.1600, 0.0345 * s, 0.0535]), np.array([0.1705, 0.0335 * s, 0.0455]), 0.0030, "Hand" + side))
+                out.append(
+                    (
+                        np.array([x0, y0 * s, 0.0125]),
+                        np.array([x1, y1 * s, 0.0032]),
+                        0.0036,
+                        bone + side,
+                    )
+                )
+        out.append(
+            (
+                np.array([0.1600, 0.0345 * s, 0.0535]),
+                np.array([0.1705, 0.0335 * s, 0.0455]),
+                0.0030,
+                "Hand" + side,
+            )
+        )
     return out
 
 
 # How long the hair is on each bone, in metres.
-LONG = dict(Hips=0.015, Loin1=0.015, Loin2=0.014, Back=0.015, Chest=0.017, Belly=0.010, Throat=0.022, Neck1=0.023)
+LONG = dict(
+    Hips=0.015,
+    Loin1=0.015,
+    Loin2=0.014,
+    Back=0.015,
+    Chest=0.017,
+    Belly=0.010,
+    Throat=0.022,
+    Neck1=0.023,
+)
 LONG.update(Neck2=0.023, Neck3=0.021, Neck4=0.018, Head=0.0085, Jaw=0.006, Lip=0.003, Ear1=0.007)
 LONG.update(Ear2=0.0045, Ear3=0.004, Scapula=0.015, UpperArm=0.012, LowerArm=0.007, Hand=0.005)
-LONG.update(Finger=0.0045, Thigh=0.015, Shin=0.0085, Foot=0.005, Toe=0.0045, LidUp=0.003, LidLow=0.003)
+LONG.update(
+    Finger=0.0045, Thigh=0.015, Shin=0.0085, Foot=0.005, Toe=0.0045, LidUp=0.003, LidLow=0.003
+)
 
 
 def coat_lengths(at, x, z, w, index, h, ears, out):
@@ -344,7 +384,9 @@ def coat_lengths(at, x, z, w, index, h, ears, out):
     grow = w @ long_
     n = h.n
     # Short on the face and shorter to the nose, long behind the thighs and under the tail.
-    grow *= np.where(w[:, index["Head"]] + w[:, index["Jaw"]] > 0.3, 1 - 0.75 * smooth(0.345, 0.42, x), 1)
+    grow *= np.where(
+        w[:, index["Head"]] + w[:, index["Jaw"]] > 0.3, 1 - 0.75 * smooth(0.345, 0.42, x), 1
+    )
     thigh = w[:, index["ThighR"]] + w[:, index["ThighL"]]
     grow += 0.012 * thigh * smooth(0.2, 0.8, n[:, 2])
     tail = sum(w[:, index[f"Tail{i}"]] for i in range(1, 8))
@@ -356,13 +398,29 @@ def coat_lengths(at, x, z, w, index, h, ears, out):
 
 # Which way the hair lies on each bone, in the game's axes: right side's x, mirrored on the left.
 LIES = dict(Hips=(0.1, -0.25, 1), Loin1=(0, -0.2, 1), Loin2=(0, -0.2, 1), Back=(0, -0.25, 1))
-LIES.update(Chest=(0, -0.35, 1), Belly=(0, -0.1, 1), Throat=(0.1, -1, 0.7), Neck1=(0.1, -1, 0.75), Neck2=(0.1, -1, 0.7))
+LIES.update(
+    Chest=(0, -0.35, 1),
+    Belly=(0, -0.1, 1),
+    Throat=(0.1, -1, 0.7),
+    Neck1=(0.1, -1, 0.75),
+    Neck2=(0.1, -1, 0.7),
+)
 LIES.update(Neck3=(0.1, -1, 0.7), Neck4=(0.1, -0.8, 0.9), Head=(0.15, 0.05, 1), Jaw=(0.3, -0.2, 1))
 LIES.update(Lip=(0.3, -0.35, 1), LidUp=(0.3, 0.3, 1), LidLow=(0.3, -0.3, 1), Ear1=(0.35, 1, 0.1))
-LIES.update(Ear2=(0.35, 1, 0.1), Ear3=(0.35, 1, 0.1), Scapula=(0, -0.7, 0.8), UpperArm=(0, -1, 0.75))
+LIES.update(
+    Ear2=(0.35, 1, 0.1), Ear3=(0.35, 1, 0.1), Scapula=(0, -0.7, 0.8), UpperArm=(0, -1, 0.75)
+)
 LIES.update(LowerArm=(0, -1, 0.35), Hand=(0, -1, 0.0), Finger=(0, -0.5, -1), Thigh=(0, -1, 0.75))
 LIES.update(Shin=(0, -1, 0.9), Foot=(0, -1, 0.05), Toe=(0, -0.5, -1))
-TAILS = [(0, -0.1, 1), (0, -0.45, 1), (0, -0.8, 1), (0, -1, 1), (0, -0.7, 1), (0, -0.2, 1), (0, 0, 1)]
+TAILS = [
+    (0, -0.1, 1),
+    (0, -0.45, 1),
+    (0, -0.8, 1),
+    (0, -1, 1),
+    (0, -0.7, 1),
+    (0, -0.2, 1),
+    (0, 0, 1),
+]
 
 
 def combing(h, w, index, at):
@@ -390,7 +448,9 @@ def save(folder):
     h, bones, comb, grow, bare = dog()
     # The face keeps more of its triangles than the trunk.
     names = [b[0] for b in bones]
-    face = h.w[:, [names.index(n) for n in ("Head", "Jaw", "LidUpR", "LidLowR", "LidUpL", "LidLowL")]]
+    face = h.w[
+        :, [names.index(n) for n in ("Head", "Jaw", "LidUpR", "LidLowR", "LidUpL", "LidLowL")]
+    ]
     extra = np.c_[(h.kind[:, None] == np.arange(len(KINDS))).astype(float), face]
     levels = [h.t, thinner(h, extra, 11000, 0.004)]
     levels.append(thinner(h, extra, 3600, 0.012, ("tooth", "mouth")))

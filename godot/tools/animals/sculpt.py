@@ -1,5 +1,7 @@
-"""Shapes a body out of lofts: a line through a limb or a trunk with the skin's distance from it, all the way round, told at
-stations along it. Lofts run into one another as flesh does, and the whole is read off a fine grid."""
+"""Shapes a body out of lofts: a line through a limb or a trunk with the skin's distance from it,
+all round, told at stations along it. Lofts run into one another as flesh does, and the whole is
+read off a fine grid.
+"""
 
 import numpy as np
 from hide import unit
@@ -14,12 +16,16 @@ def through(at, rows, where):
 
 
 class Loft:
-    """``line``: points along the middle. ``rounds``: at each, the skin's distance in eight directions: front, front and out,
-    out, back and out, back, back and in, in, front and in. ``front`` says which way front is.
+    """``line``: points along the middle. ``rounds``: at each, the skin's distance in eight
+    directions: front, front and out, out, back and out, back, back and in, in, front and in.
+    ``front`` says which way front is.
 
-    Five numbers do for what is the same on both sides; two for what is round (front to back, side to side)."""
+    Five numbers do for what is the same on both sides, two for what is round (front to back, side
+    to side)."""
 
-    def __init__(self, line, rounds, front=(0, 0, -1), blend=0.03, steps=None, less=False, out=None):
+    def __init__(
+        self, line, rounds, front=(0, 0, -1), blend=0.03, steps=None, less=False, out=None
+    ):
         line = np.asarray(line, float)
         r = []
         for q in rounds:
@@ -80,7 +86,9 @@ def _loft(f, lo, h, i0, i1, line, front, out, rr, blend, less):
                 for s in range(steps):
                     ax, ay, az = line[s]
                     dx, dy, dz = line[s + 1, 0] - ax, line[s + 1, 1] - ay, line[s + 1, 2] - az
-                    t = ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz)
+                    t = ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (
+                        dx * dx + dy * dy + dz * dz
+                    )
                     t = min(max(t, 0.0), 1.0)
                     q = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 + (z - az - t * dz) ** 2
                     if q < best:
@@ -89,8 +97,16 @@ def _loft(f, lo, h, i0, i1, line, front, out, rr, blend, less):
                 qx = x - line[s, 0] - t * (line[s + 1, 0] - line[s, 0])
                 qy = y - line[s, 1] - t * (line[s + 1, 1] - line[s, 1])
                 qz = z - line[s, 2] - t * (line[s + 1, 2] - line[s, 2])
-                u = qx * (front[s, 0] + t * (front[s + 1, 0] - front[s, 0])) + qy * (front[s, 1] + t * (front[s + 1, 1] - front[s, 1])) + qz * (front[s, 2] + t * (front[s + 1, 2] - front[s, 2]))
-                v = qx * (out[s, 0] + t * (out[s + 1, 0] - out[s, 0])) + qy * (out[s, 1] + t * (out[s + 1, 1] - out[s, 1])) + qz * (out[s, 2] + t * (out[s + 1, 2] - out[s, 2]))
+                u = (
+                    qx * (front[s, 0] + t * (front[s + 1, 0] - front[s, 0]))
+                    + qy * (front[s, 1] + t * (front[s + 1, 1] - front[s, 1]))
+                    + qz * (front[s, 2] + t * (front[s + 1, 2] - front[s, 2]))
+                )
+                v = (
+                    qx * (out[s, 0] + t * (out[s + 1, 0] - out[s, 0]))
+                    + qy * (out[s, 1] + t * (out[s + 1, 1] - out[s, 1]))
+                    + qz * (out[s, 2] + t * (out[s + 1, 2] - out[s, 2]))
+                )
                 a = np.arctan2(v, u) / (2 * np.pi) * 8
                 if a < 0:
                     a += 8
@@ -101,10 +117,22 @@ def _loft(f, lo, h, i0, i1, line, front, out, rr, blend, less):
                 p1 = rr[s, n] * (1 - t) + rr[s + 1, n] * t
                 p2 = rr[s, (n + 1) % 8] * (1 - t) + rr[s + 1, (n + 1) % 8] * t
                 p3 = rr[s, (n + 2) % 8] * (1 - t) + rr[s + 1, (n + 2) % 8] * t
-                r = p1 + 0.5 * w * (p2 - p0 + w * (2 * p0 - 5 * p1 + 4 * p2 - p3 + w * (3 * (p1 - p2) + p3 - p0)))
-                dr = 0.5 * (p2 - p0 + 2 * w * (2 * p0 - 5 * p1 + 4 * p2 - p3) + 3 * w * w * (3 * (p1 - p2) + p3 - p0)) * 8 / (2 * np.pi)
+                r = p1 + 0.5 * w * (
+                    p2 - p0 + w * (2 * p0 - 5 * p1 + 4 * p2 - p3 + w * (3 * (p1 - p2) + p3 - p0))
+                )
+                dr = (
+                    0.5
+                    * (
+                        p2
+                        - p0
+                        + 2 * w * (2 * p0 - 5 * p1 + 4 * p2 - p3)
+                        + 3 * w * w * (3 * (p1 - p2) + p3 - p0)
+                    )
+                    * 8
+                    / (2 * np.pi)
+                )
                 rho = np.sqrt(best)
-                # Past the line's end the skin closes like a cap, as far out as it is where it is narrowest.
+                # Past the line's end the skin closes like a cap, no further out than it is narrow.
                 over = max(best - u * u - v * v, 0.0) / max(best, 1e-12)
                 if over > 1e-3:
                     least = 1e9
@@ -166,7 +194,19 @@ class Clay:
             if isinstance(p, Ball):
                 _ball(self.f, self.low, self.cell, i0, i1, p.at, p.axes, p.r, p.blend, p.less)
             else:
-                _loft(self.f, self.low, self.cell, i0, i1, p.line, p.front, p.out, p.r, p.blend, p.less)
+                _loft(
+                    self.f,
+                    self.low,
+                    self.cell,
+                    i0,
+                    i1,
+                    p.line,
+                    p.front,
+                    p.out,
+                    p.r,
+                    p.blend,
+                    p.less,
+                )
         return self
 
     def join(self, other, blend):
@@ -174,7 +214,7 @@ class Clay:
         self.f = np.minimum(self.f, other.f) - g * g * blend * 0.25
 
     def soften(self, by, where):
-        """Eases the skin by so many metres where ``where(y, z)`` is 1, and not at all where it is 0."""
+        """Eases the skin by so many metres where ``where(y, z)`` is 1, not at all where it is 0."""
         from scipy.ndimage import gaussian_filter
 
         # Mirrored about the middle plane, which is the fifth sheet.
@@ -187,7 +227,12 @@ class Clay:
 
     def floor(self, y):
         """Nothing goes below this height."""
-        self.f = np.maximum(self.f, (y - self.low[1] - np.arange(self.shape[1]) * self.cell)[None, :, None].astype(np.float32))
+        self.f = np.maximum(
+            self.f,
+            (y - self.low[1] - np.arange(self.shape[1]) * self.cell)[None, :, None].astype(
+                np.float32
+            ),
+        )
 
     def mesh(self):
         """Points and corners of the whole skin."""
@@ -220,7 +265,12 @@ def biggest(p, t):
     from scipy.sparse.csgraph import connected_components
 
     n = len(p)
-    part = connected_components(sp.csr_matrix((np.ones(2 * len(t)), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (n, n)), False)[1]
+    part = connected_components(
+        sp.csr_matrix(
+            (np.ones(2 * len(t)), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (n, n)
+        ),
+        False,
+    )[1]
     keep = part == np.bincount(part).argmax()
     new = np.cumsum(keep) - 1
     return p[keep], new[t[keep[t[:, 0]]]]

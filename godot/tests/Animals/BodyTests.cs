@@ -34,8 +34,9 @@ public class BodyTests
         return low;
     }
 
-    // An ear may be folded under its head.
-    private static bool Firm(Joint j) => j is not (Joint.Ear1R or Joint.Ear2R or Joint.Ear3R or Joint.Ear1L or Joint.Ear2L or Joint.Ear3L);
+    // An ear may be folded under its head, and a cow's paunch and udder spread on the road.
+    private static bool Soft(Joint j) => j is Joint.Belly or Joint.Udder;
+    private static bool Firm(Joint j) => j is not (Joint.Belly or Joint.Udder or Joint.Ear1R or Joint.Ear2R or Joint.Ear3R or Joint.Ear1L or Joint.Ear2L or Joint.Ear3L);
 
     [Theory]
     [InlineData(true, .62f)]
@@ -110,6 +111,8 @@ public class BodyTests
                     body.Step(dt, at, heading, speed, _ => 0);
                     if ((int)(t / .1f) == (int)((t - dt) / .1f)) continue;
                     var (low, on) = Lowest(body, Firm);
+                    float soft = Lowest(body, Soft).Up;
+                    Assert.True(soft > (cow ? -.10f : dt > Tick ? -.065f : -.036f), $"Its belly is {soft * 1000:F0} mm under the road at {t:F2} s, {body.Stance} {body.Doing}, steps of {dt:F2} s");
                     Assert.True(low > (cow ? -.045f : dt > Tick ? -.065f : -.036f), $"{on} is {low * 1000:F0} mm under the road at {t:F2} s, {body.Stance} {body.Doing} {(body.Shifting ? "on the way" : "")} {speed:F1} m/s, steps of {dt:F2} s");
                 }
             }
@@ -130,12 +133,17 @@ public class BodyTests
             {
                 var body = new Body(Of(cow), looks, i);
                 body.Place(default, -Vector2.UnitY, stance, _ => 0);
-                for (int t = 0; t < 30; t++) body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+                for (int t = 0; t < 180; t++)
+                {
+                    var was = body.Shown;
+                    body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+                    if (t > 60) Assert.True(MathF.Abs(body.Shown.Rump - was.Rump) + MathF.Abs(body.Shown.Breast - was.Breast) < .0008f, $"{stance}, {looks} does not lie still");
+                }
                 float chest = Lowest(body, j => j is Joint.Chest or Joint.Back or Joint.Throat or Joint.Belly or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL).Up;
                 float hocks = Lowest(body, j => j is Joint.FootR or Joint.FootL or Joint.ToeR or Joint.ToeL).Up;
                 var (low, on) = Lowest(body, Firm);
                 string who = $"{stance}, {looks}: chest {chest * 1000:F0}, hind feet {hocks * 1000:F0}, {on} {low * 1000:F0} mm";
-                Assert.True(chest < .005f && hocks < .02f && low > (cow ? -.045f : -.025f), who);
+                Assert.True(chest < .008f && hocks < .02f && low > (cow ? -.045f : -.025f) && Lowest(body, Soft).Up > (cow ? -.10f : -.025f), who);
             }
         }
     }

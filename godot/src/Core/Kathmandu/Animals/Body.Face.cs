@@ -170,7 +170,8 @@ internal sealed partial class Body
         _throatUp.Pace += push.Y * .8f;
         _throatSide.Pace += push.X * .9f - _turning * dt * .15f;
         float hang = MathF.Sin(p.Roll) * p.Sag;
-        _loose.Belly = new(Math.Clamp(_bellySide.Step(hang * big * 1.6f, 13, .22f, dt), -big * 2, big * 2), Math.Clamp(_belly.Step(-MathF.Abs(hang) * big, 14, .25f, dt), -big, big), 0);
+        // The road holds the belly of one that lies.
+        _loose.Belly = (1 - _loose.Rests) * new Vector3(Math.Clamp(_bellySide.Step(hang * big * 1.6f, 13, .22f, dt), -big * 2, big * 2), Math.Clamp(_belly.Step(-MathF.Abs(hang) * big, 14, .25f, dt), -big, big), 0);
         _loose.Throat = new(Math.Clamp(_throatSide.Step(hang * big, 10, .18f, dt), -big * 1.6f, big * 1.6f), Math.Clamp(_throatUp.Step(0, 12, .22f, dt), -big, big), 0);
     }
 }

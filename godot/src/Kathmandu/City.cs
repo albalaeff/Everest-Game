@@ -410,6 +410,8 @@ public partial class City : Node3D
         float lead = .16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend));
         float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
         float bend = .22f * _cue.Bend;
+        // Bent over an animal the shoulders come forward too.
+        lean += .11f * _low;
         float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
         return new(Basis.FromEuler(new(_pitch - .06f * glance * _trail, _yaw, 0)),

@@ -79,6 +79,7 @@ internal sealed class Breed
         var hide = shape.Levels[1];
         var trunk = Enumerable.Range(0, hide.Count).Select(i => (On: (Joint)hide.Bones[i * 4], At: new Vector3(hide.Points[i * 3], hide.Points[i * 3 + 1], hide.Points[i * 3 + 2])))
             .Where(s => s.On is <= Joint.Throat or Joint.ThighR or Joint.ThighL or Joint.ScapulaR or Joint.ScapulaL or Joint.UpperArmR or Joint.UpperArmL)
+            .Where(s => !cow || s.At.Z is < -.06f or > .24f) // Between them a cow's paunch gives.
             .Where(s => s.On <= Joint.Throat || s.At.Y > shape[s.On].Y - (cow ? .16f : .07f)).ToList();
         var (front, back) = (trunk.Min(s => s.At.Z), trunk.Max(s => s.At.Z));
         Sides = [.. trunk.GroupBy(s => Math.Min(9, (int)(10 * (s.At.Z - front) / (back - front))))

@@ -1,7 +1,8 @@
-"""An animal's skin as the game takes it: points, the bones that carry them, which way the hair lies.
+"""An animal's skin as the game takes it: points, the bones that carry them, the lie of the hair.
 
-A model stands at rest with its feet on y = 0, its nose to -z and its right at +x. Corners that share
-a place but not a place in the texture are points of their own here; ``weld`` says which are one.
+A model stands at rest with its feet on y = 0, its nose to -z and its right at +x. Corners that
+share a place but not a place in the texture are points of their own here. ``weld`` says which are
+one.
 """
 
 import os
@@ -116,7 +117,9 @@ def ball(at, r, way, rows=11, sides=20):
     t = np.array(t)
     c = np.cross(n[t[:, 1]] - n[t[:, 0]], n[t[:, 2]] - n[t[:, 0]])
     t = t[np.linalg.norm(c, axis=1) > 1e-9]
-    out = np.einsum("ij,ij->i", np.cross(n[t[:, 1]] - n[t[:, 0]], n[t[:, 2]] - n[t[:, 0]]), n[t[:, 0]])
+    out = np.einsum(
+        "ij,ij->i", np.cross(n[t[:, 1]] - n[t[:, 0]], n[t[:, 2]] - n[t[:, 0]]), n[t[:, 0]]
+    )
     t[out < 0] = t[out < 0][:, ::-1]
     f = unit(np.asarray(way, float))
     x = unit(np.cross([0, 1.0, 0], f))
@@ -153,7 +156,7 @@ def cone(base, tip, r, bend, sides=7, rows=5, flat=1.0):
 
 
 def thinner(h, extra, faces, error, without=()):
-    """Fewer triangles over the same skin. ``extra`` rides along and says where detail matters; what is ``without``
+    """Fewer triangles over the same skin. ``extra`` says where detail matters; what is ``without``
     is too small to be seen from where this level is drawn."""
     import ctypes as c
 
@@ -172,8 +175,23 @@ def thinner(h, extra, faces, error, without=()):
     gone = np.isin(h.kind[h.t], [KINDS[k] for k in without]).all(1)
     t = h.t[~gone].astype(np.uint32).ravel()
     out = np.zeros(t.size, np.uint32)
-    count = f(out, t, t.size, p, len(p), 12, attr, attr.strides[0], weight, len(weight), None,
-              int(faces) * 3, error / size, 1 << 5 if without else 0, None)
+    count = f(
+        out,
+        t,
+        t.size,
+        p,
+        len(p),
+        12,
+        attr,
+        attr.strides[0],
+        weight,
+        len(weight),
+        None,
+        int(faces) * 3,
+        error / size,
+        1 << 5 if without else 0,
+        None,
+    )
     return out[:count].reshape(-1, 3).astype(np.int64)
 
 

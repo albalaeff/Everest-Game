@@ -83,7 +83,7 @@ internal sealed class Rig
         // On its feet nothing but them comes near the ground. Lying down, turning over or getting up it lies on it, not in it:
         // a little of its weight presses it flat. Once it rests, nor over it, whatever its build.
         bool low = p.Rump + p.Breast > (_breed.Cow ? .5f : .25f);
-        float rests = loose.Rests, flat = _breed.Cow ? .036f : .012f, rump = p.Rump, breast = p.Breast;
+        float rests = loose.Rests, flat = _breed.Cow ? .028f : .012f, rump = p.Rump, breast = p.Breast;
         if (!low) (_rumpDown, _breastDown) = (0, 0);
         for (int again = 0; ; again++)
         {
@@ -98,12 +98,14 @@ internal sealed class Rig
             float under = 9, before = 9;
             foreach (var (bone, skin) in _breed.Sides)
             {
-                float y = Skin(bone, skin).Y + flat;
-                if (skin.Z > 0) under = Math.Min(under, y - hips);
+                bool behind = skin.Z > (_breed.Cow ? .24f : 0);
+                // A cow's paunch and udder spread under her.
+                float y = Skin(bone, skin).Y + (_breed.Cow && behind && bone is (Joint.Udder or Joint.Belly) ? .085f : flat);
+                if (behind) under = Math.Min(under, y - hips);
                 else before = Math.Min(before, y - chest);
             }
             // The trunk tips as one end goes down, and more comes with it.
-            (_rumpDown, _breastDown) = (hind + .62f * under, fore + .62f * before);
+            (_rumpDown, _breastDown) = (hind + .4f * under, fore + .4f * before);
             float off = MathF.Abs((_rumpDown > 0 ? _rumpDown * rests : _rumpDown) - hind) + MathF.Abs((_breastDown > 0 ? _breastDown * rests : _breastDown) - fore);
             if (again == 5 || off < .004f) return;
         }
@@ -291,6 +293,9 @@ internal sealed class Rig
             angle = rest + .85f * (lean - stood) - (_breed.Cow ? 1.5f : 1.9f) * Math.Max(-.1f, shut - (_breed.Cow ? .02f : .075f)) - .25f * t.Fold;
         }
         angle = angle * (1 - t.Firm) + t.Lean;
+        // Folded right up, the cannon comes down on the road and not into it.
+        float laid = MathF.Acos(Math.Clamp((ground + (_breed.Cow ? .07f : .025f) - joint.Y) / cannon, -1, 1));
+        angle = Math.Clamp(angle, -laid, laid);
         float across = line.X / Math.Max(line.Length(), .05f) * .8f * (1 - t.Firm);
         var ankle = m + Vector3.Normalize(new(across, MathF.Cos(angle), -MathF.Sin(angle))) * cannon;
 
