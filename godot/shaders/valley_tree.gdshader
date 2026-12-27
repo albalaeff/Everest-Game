@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D sprig : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D blade : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bark : source_color, repeat_enable, filter_linear_mipmap;
 uniform float monsoon = 0.;
 varying flat float kind;
@@ -17,9 +18,12 @@ void vertex() {
     float exposed = mix(.52, 1., smoothstep(0., 95., p.y));
     float bend = .086 * gust * smoothstep(.25, 1., VERTEX.y);
     float flutter = sin(phase - .32) + .33 * sin(4.2 * phase + p.y * 1.7);
-    float flex = kind == 1. ? UV2.y : 0.;
+    float flex = kind >= 1. && kind <= 3. ? UV2.y : 0.;
     vec3 displacement = vec3(.78, 0., .36) * (bend + .033 * flutter * flex);
     displacement.y = .007 * flex * sin(6. * TIME + p.z * 4.);
+    if (kind == 2.) {
+        displacement.y += UV.y * .011 * sin(6.2 * TIME + dot(p, vec3(4., 3., 5.)));
+    }
     // Invert rotation and nonuniform instance scale so every tree sees the
     // same wind in world metres. The bole is fixed below the first forks.
     VERTEX += to_local * displacement * exposed * (1. + monsoon);
@@ -29,18 +33,21 @@ void fragment() {
     vec3 tint = pow(COLOR.rgb, vec3(2.2));
     ROUGHNESS = mix(.87, .55, monsoon);
     SPECULAR = .21;
-    if (kind == 1.) {
-        vec4 leaf = texture(sprig, UV, -.56);
-        float level = textureQueryLod(sprig, UV).x;
-        if (leaf.a < mix(.36,.155,smoothstep(1.5,6.,level))) discard;
+    if (kind == 1. || kind == 2.) {
+        vec4 leaf = kind == 1. ? texture(sprig, UV, -.56) : texture(blade, UV, -.42);
+        float level = kind == 1. ? textureQueryLod(sprig, UV).x : textureQueryLod(blade, UV).x;
+        if (leaf.a < mix(.44,.17,smoothstep(1.5,6.,level))) discard;
         // Transparent texels are black. Undo mip coverage before decoding sRGB.
         tint *= pow(leaf.rgb / leaf.a, vec3(2.2));
+        // Wrap the light around the crown, including the undersides of leaves.
         NORMAL = normalize(crown_normal);
-        BACKLIGHT = tint * vec3(.58, .74, .27);
+        BACKLIGHT = tint * vec3(.47, .65, .31);
+        SPECULAR = .12;
         ROUGHNESS = mix(.68,.34,monsoon);
     } else if (kind == 0.) {
         vec3 grain = texture(bark, UV).rgb;
-        tint *= clamp(.47 + dot(grain, vec3(1.74, 1.8, 1.1)), .46, 1.68);
+        vec3 plates = texture(bark, UV * vec2(2.7, 4.6) + grain.rg * .14).rgb;
+        tint *= clamp(.28 + dot(grain + plates * .52, vec3(1.55, 1.57, 1.1)), .35, 1.6);
     }
     ALBEDO = tint * (1. - .18 * monsoon);
 }

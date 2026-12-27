@@ -18,14 +18,55 @@ internal sealed class TreeFoliage(TreeSpecies kind)
     {
         var sprig = new TreeFoliage(species);
         sprig.Grow();
-        using var image = Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, sprig._rgba);
+        return sprig.Texture();
+    }
+
+    // The close mesh puts one of these on each petiole. Use the same outlines
+    // as the smaller leaves in the distance texture, with finer venation.
+    internal static ImageTexture Blade(TreeSpecies species)
+    {
+        var blade = new TreeFoliage(species);
+        var start = new Vector2(256, 0);
+        if (species == TreeSpecies.Chir)
+        {
+            for (int bundle = 0; bundle < 19; bundle++)
+            {
+                float angle = blade.Rand(-.39f,.39f);
+                float length = blade.Rand(280,481);
+                for (int i = -1; i <= 1; i++)
+                {
+                    var dir = Vector2.Down.Rotated(angle + i * .084f) * length;
+                    var prev = start;
+                    float bend = blade.Rand(-58,58);
+                    for (int j = 1; j <= 6; j++)
+                    {
+                        float t = j / 6f;
+                        var p = start + dir * t + Vector2.Right * (bend * Sin(t * PI));
+                        blade.Stroke(prev,p,2.9f - t * 1.6f, Colors.White * (.58f + .39f * t));
+                        prev = p;
+                    }
+                }
+            }
+        }
+        else
+        {
+            var basePoint = new Vector2(256, species == TreeSpecies.Pipal ? 97 : 52);
+            blade.Stroke(start,basePoint,5,new Color("9d9161"));
+            blade.Leaf(basePoint,Vector2.Down,493 - basePoint.Y,new Color("dce7cf"));
+        }
+        return blade.Texture();
+    }
+
+    private ImageTexture Texture()
+    {
+        using var image = Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, _rgba);
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }
 
     private void Grow()
     {
-        var wood = new Color("725237");
+        var wood = new Color("625036");
         var green = new Color(kind switch
         {
             TreeSpecies.Schima => "587839", TreeSpecies.Pipal => "779137",
@@ -33,45 +74,48 @@ internal sealed class TreeFoliage(TreeSpecies kind)
             TreeSpecies.Rhododendron => "406442", _ => "667b36"
         });
         var p = new Vector2(256, 0);
-        for (int j = 0; j < 17; j++)
+        for (int j = 0; j < 15; j++)
         {
-            var start = new Vector2(256 + 15 * Sin(.41f * j), 35 + j * 22);
-            Stroke(p, start, 5 - j * .21f, wood);
+            var start = new Vector2(256 + 17 * Sin(.46f * j), 30 + j * 26 + Rand(-8,8));
+            Stroke(p, start, 3.75f - j * .18f, wood);
             p = start;
             int hand = j % 2 == 0 ? 1 : -1;
-            var twig = new Vector2(hand * (47 + 122 * Sin(.18f * j + .24f)) * Rand(.78f,1.05f), Rand(43,88));
+            var twig = new Vector2(hand * (46 + 129 * Sin(.20f * j + .29f)) * Rand(.62f,1.05f), Rand(27,97));
+            float bow = Rand(-27, 18);
             var joint = start;
-            for (int k = 1; k <= 9; k++)
+            for (int k = 1; k <= 10; k++)
             {
-                float t = k / 9f;
-                var bud = start + twig * t + new Vector2(0, -14 * Sin(t * PI));
-                Stroke(joint, bud, 2.75f - 1.65f * t, wood);
+                float t = k / 10f;
+                var bud = start + twig * t + new Vector2(0, bow * Sin(t * PI));
+                Stroke(joint, bud, 1.95f - 1.07f * t, wood);
                 joint = bud;
                 var dir = twig.Normalized().Rotated((k % 2 == 0 ? hand : -hand) * Rand(.46f,1.41f));
-                var ink = green.Lerp(new Color("bac15a"), Rand(0,.19f)) * Rand(.64f,1.12f);
+                var ink = green.Lerp(new Color("c0bd5e"), Rand(0,.23f)) * Rand(.64f,1.14f);
                 if (kind == TreeSpecies.Chir)
                 {
                     if (k < 5) continue;
                     // Long flexible needles in groups of three, tufted at the shoot ends.
-                    for (int bundle = 0; bundle < 8; bundle++)
+                    for (int bundle = 0; bundle < 7; bundle++)
                     {
                         var axis = dir.Rotated(Rand(-1.25f,1.25f));
                         for (int n = -1; n <= 1; n++)
                         {
                             var ray = axis.Rotated(n * .14f) * Rand(42,81);
                             var elbow = bud + ray * .52f;
-                            Stroke(bud, elbow, 1.65f, ink);
-                            Stroke(elbow, bud + ray - new Vector2(0,15), .97f, ink * 1.16f);
+                            Stroke(bud, elbow, 1.24f, ink);
+                            Stroke(elbow, bud + ray - new Vector2(0,15), .78f, ink * 1.16f);
                         }
                     }
                     continue;
                 }
                 if (kind == TreeSpecies.Rhododendron && k < 5) continue;
-                var petiole = bud + dir * (kind == TreeSpecies.Pipal ? 10 : 4);
-                Stroke(bud, petiole, 1.3f, ink);
-                Leaf(petiole, dir, Rand(42,68), ink);
+                var petiole = bud + dir * (kind == TreeSpecies.Pipal ? Rand(11,19) : Rand(4,14));
+                Stroke(bud, petiole, 1.1f, ink);
+                Leaf(petiole, dir.Rotated(Rand(-.41f,.41f)), Rand(30,57), ink);
                 if (kind == TreeSpecies.Rhododendron)
-                    Leaf(bud, dir.Rotated(-.82f), Rand(54,78), ink * .88f);
+                    Leaf(bud, dir.Rotated(-.82f), Rand(45,69), ink * .88f);
+                else if (k == 9 || _rng.Next(4) == 0)
+                    Leaf(bud, dir.Rotated(-.94f), Rand(31,52), ink * .78f);
             }
         }
     }
@@ -81,7 +125,8 @@ internal sealed class TreeFoliage(TreeSpecies kind)
     private void Leaf(Vector2 start, Vector2 along, float length, Color tone)
     {
         var side = along.Orthogonal();
-        float bend = Rand(-6,6);
+        float scale = length / 47;
+        float bend = Rand(-.085f,.085f) * length;
         for (float y = 0; y < length; y += .63f)
         {
             float t = y / length, arc = Sin(t * PI);
@@ -93,15 +138,16 @@ internal sealed class TreeFoliage(TreeSpecies kind)
                 TreeSpecies.Oak => .24f * Pow(arc,.59f) * (.81f + .38f * t),
                 _ => .195f * Pow(arc,.87f)
             });
-            if (kind is TreeSpecies.Alder or TreeSpecies.Oak) width += .84f * Sin(t * 59);
+            if (kind is TreeSpecies.Alder or TreeSpecies.Oak) width += .84f * scale * Sin(t * 59);
             var mid = start + along * y + side * (arc * bend);
             for (float x = -width; x <= width; x += .73f)
             {
-                float vein = Abs(x) < .77f ? .38f : Cos((y - Abs(x) * .57f) * .95f) > .86f ? .11f : 0;
+                float vein = Abs(x) < .38f * scale + .24f ? .31f :
+                    Cos((y - Abs(x) * .57f) * .95f / scale) > .93f ? .105f : 0;
                 float value = .73f + .31f * t + (x > 0 ? .15f : 0) + vein;
                 var pt = mid + side * x;
                 if (kind == TreeSpecies.Pipal && t < .22f)
-                    pt -= along * (.11f * length * (1 - t / .22f) * Min(1,Abs(x) / 6));
+                    pt -= along * (.11f * length * (1 - t / .22f) * Min(1,Abs(x) / (6 * scale)));
                 Pixel(pt, tone * value);
             }
         }

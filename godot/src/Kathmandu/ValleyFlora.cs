@@ -29,6 +29,9 @@ internal sealed partial class ValleyFlora
     private readonly ShaderMaterial _leaves = new() { Shader = GD.Load<Shader>("res://shaders/valley_flora.gdshader") };
     private readonly ShaderMaterial _far = new() { Shader = GD.Load<Shader>("res://shaders/valley_crowns.gdshader") };
     private readonly Dictionary<int, ArrayMesh> _trees = [];
+    private readonly Dictionary<int, ArrayMesh> _close = [];
+    private readonly Dictionary<Vector2I, List<Canopy>> _canopies = [];
+    private Vector3? _lastEye;
     private readonly Dictionary<TreeSpecies, ShaderMaterial> _materials = [];
     private readonly int _patchRadius;
     private Vector2I? _lastPatch;
@@ -46,12 +49,14 @@ internal sealed partial class ValleyFlora
         {
             var material = new ShaderMaterial { Shader = shader };
             material.SetShaderParameter("sprig", TreeFoliage.Spray(species));
+            material.SetShaderParameter("blade", TreeFoliage.Blade(species));
             material.SetShaderParameter("bark", bark);
             _materials.Add(species, material);
             for (int shape = 0; shape < 2; shape++)
             {
                 int model = (int)species * 2 + shape;
-                _trees[model] = Grow(species, model, profiles);
+                _trees[model] = Grow(species, model, profiles, out var close);
+                _close[model] = close;
             }
         }
         _far.SetShaderParameter("crowns", profiles.Texture());
@@ -153,11 +158,17 @@ internal sealed partial class ValleyFlora
             foreach (var material in _materials.Values) material.SetShaderParameter("monsoon", monsoon);
         }
         var patch = new Vector2I(Mathf.FloorToInt(player.X / PatchSize), Mathf.FloorToInt(player.Z / PatchSize));
-        if (patch == _lastPatch) return;
-        _lastPatch = patch;
-        var stand = new Vector2I(Mathf.FloorToInt(player.X / StandSize), Mathf.FloorToInt(player.Z / StandSize));
-        Stream(_woods, stand, 1, true);
-        Stream(_meadows, patch, _patchRadius, false);
+        if (patch != _lastPatch)
+        {
+            _lastPatch = patch;
+            var stand = new Vector2I(Mathf.FloorToInt(player.X / StandSize), Mathf.FloorToInt(player.Z / StandSize));
+            Stream(_woods, stand, 1, true);
+            Stream(_meadows, patch, _patchRadius, false);
+        }
+        else if (_lastEye is { } eye && eye.DistanceSquaredTo(player) < 4) return;
+        _lastEye = player;
+        foreach (var groups in _canopies.Values)
+            foreach (var group in groups) group.Focus(player);
     }
 
     private void Stream(Dictionary<Vector2I, Node3D> loaded, Vector2I centre, int radius, bool woods)
@@ -166,7 +177,11 @@ internal sealed partial class ValleyFlora
         foreach (var (key, node) in loaded)
         {
             if (Math.Abs(key.X - centre.X) <= radius && Math.Abs(key.Y - centre.Y) <= radius) continue;
-            if (woods && _stands[key].Skyline is { } skyline) skyline.Visible = true;
+            if (woods)
+            {
+                _canopies.Remove(key);
+                if (_stands[key].Skyline is { } skyline) skyline.Visible = true;
+            }
             node.Visible = false;
             node.QueueFree();
             old.Add(key);
@@ -178,14 +193,50 @@ internal sealed partial class ValleyFlora
                 var key = centre + new Vector2I(x, z);
                 if (loaded.ContainsKey(key) || (woods && !_stands.ContainsKey(key))) continue;
                 var tile = new Node3D();
-                if (woods) Woodlot(tile, _stands[key]);
+                if (woods) Woodlot(tile, key, _stands[key]);
                 else Meadow(tile, key);
                 loaded[key] = tile;
                 _root.AddChild(tile);
             }
     }
 
-    private void Woodlot(Node3D tile, Stand stand)
+    // Keep the same roots, joints, tint and contacts. Only the final shoots
+    // switch detail. Hysteresis prevents flicker when walking along a boundary.
+    private sealed class Canopy(Node3D tile, List<Plant> trees, Mesh medium, Mesh detailed, Material material)
+    {
+        private readonly MultiMesh _main = Batch(tile,medium,trees,material,true).Multimesh;
+        private readonly bool[] _near = new bool[trees.Count];
+        private MultiMesh? _fine;
+
+        internal void Focus(Vector3 eye)
+        {
+            bool changed = false;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var pose = trees[i].Pose;
+                float range = _near[i] ? 29 : 24;
+                bool show = (pose.Origin + pose.Basis.Y * .56f).DistanceSquaredTo(eye) < range * range;
+                if (show == _near[i]) continue;
+                _near[i] = show;
+                changed = true;
+            }
+            if (!changed) return;
+            _fine ??= Batch(tile,detailed,trees,material,true).Multimesh;
+            int far = 0, near = 0;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var target = _near[i] ? _fine : _main;
+                int slot = _near[i] ? near++ : far++;
+                target.SetInstanceTransform(slot,trees[i].Pose);
+                target.SetInstanceColor(slot,trees[i].Tint);
+                target.ResetInstancePhysicsInterpolation(slot);
+            }
+            _main.VisibleInstanceCount = far;
+            _fine.VisibleInstanceCount = near;
+        }
+    }
+
+    private void Woodlot(Node3D tile, Vector2I key, Stand stand)
     {
         if (stand.Skyline != null) stand.Skyline.Visible = false;
         var body = new StaticBody3D { CollisionLayer = 1 };
@@ -210,10 +261,12 @@ internal sealed partial class ValleyFlora
                 Shape = new ConvexPolygonShape3D { Points = Array.ConvertAll(_rockHull, p => p * size) }
             });
         }
+        var groups = _canopies[key] = [];
         foreach (var (model, mesh) in _trees)
         {
             var group = stand.Trees.FindAll(p => p.Model == model);
-            if (group.Count > 0) Batch(tile, mesh, group, _materials[(TreeSpecies)(model / 2)], true);
+            if (group.Count > 0)
+                groups.Add(new Canopy(tile,group,mesh,_close[model],_materials[(TreeSpecies)(model / 2)]));
         }
         if (stand.Stones.Count > 0) Batch(tile, _models[Form.Outcrop], stand.Stones, _leaves, true);
     }
