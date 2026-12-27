@@ -10,7 +10,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class ValleyFlora
 {
     private enum Form { Outcrop = 3, Grass, Reed, Rice, Flower }
-    internal readonly record struct Planting(Vector3 Foot, Vector3 Along, float Size);
+    internal readonly record struct Planting(Vector3 Foot, Vector3 Along, float Size, float Radius);
     private readonly record struct Plant(Transform3D Pose, Color Tint, int Model = -1, bool Street = false);
     private sealed class Stand
     {
@@ -81,19 +81,20 @@ internal sealed partial class ValleyFlora
 
     private void Avenue(Planting planting)
     {
-        var (foot, along, h) = planting;
+        var (foot, along, h, radius) = planting;
         var key = new Vector2I(Mathf.FloorToInt(foot.X / StandSize), Mathf.FloorToInt(foot.Z / StandSize));
         if (!_stands.TryGetValue(key, out var stand)) _stands[key] = stand = new Stand();
         bool park = along == Vector3.Zero;
         var rng = new Random(unchecked((int)(foot.X * 14231) ^ (int)(foot.Z * 65407)));
         float pick = rng.NextSingle();
-        var species = park && pick < .24f ? TreeSpecies.Chir :
+        var species = radius is > 0 and < 2 ? TreeSpecies.Pipal :
+            park && pick < .24f ? TreeSpecies.Chir :
             pick < .69f ? TreeSpecies.Pipal : TreeSpecies.Schima;
         float turn = park ? rng.NextSingle() * Mathf.Tau :
             Mathf.Atan2(-along.Z, along.X) + rng.Next(2) * Mathf.Pi;
         // Prune across the footway. The facade is only 1.73 m behind the stem.
-        float width = park ? 2.85f + .1f * h : 2.6f;
-        float height = (park ? .93f : .64f) * h + (species == TreeSpecies.Chir ? 6 : 4);
+        float width = radius > 0 ? radius : park ? 2.85f + .1f * h : 2.6f;
+        float height = radius > 0 ? h : (park ? .93f : .64f) * h + (species == TreeSpecies.Chir ? 6 : 4);
         var pose = Pose(foot, turn, new(width, height, park ? width : 1.26f));
         float tone = .89f + rng.NextSingle() * .11f;
         stand.Trees.Add(new(pose, new(tone, tone, tone), (int)species * 2 + rng.Next(2), true));

@@ -50,24 +50,13 @@ internal static partial class Fittings
         // on both sides so the midrib and flutter stay locked to that attachment.
         void Blade(Vector3 at, Vector3 tip, Vector3 across, float light, bool keep)
         {
-            var n = (tip * size).Cross(across * size).Normalized();
-            void Draw(float scale)
-            {
-                Point P(Vector3 delta) => new(at + delta * scale, Vector3.Zero);
-                var a = P(Vector3.Zero);
-                var b = P(tip * .43f + across);
-                var c = P(tip);
-                var d = P(tip * .43f - across);
-                s.Quad(a, b, c, d, false, -n);
-                s.Quad(a, d, c, b, false, n);
-            }
             s.Use(Skin.TreeLeaf, Dye.First, light);
             s.Small();
-            Draw(1);
+            s.Blade(at, tip, across, mast);
             s.Small(false);
             if (!keep) return;
             s.Close = false;
-            Draw(1.56f);
+            s.Blade(at, tip * 1.46f, across * 1.48f, mast);
             s.Close = true;
         }
 

@@ -96,7 +96,7 @@ internal sealed partial class Valley
         _m.Flush();
         _parts.Flush();
         Terrain = new ValleyTerrain(root, data, _plots, _trees, Grade);
-        _flora = new ValleyFlora(root, Terrain, _streetRange, _avenue);
+        _flora = new ValleyFlora(root, Terrain, _streetRange, _m.Plantings);
         Birds = new ValleyBirds(root);
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
@@ -290,8 +290,6 @@ internal sealed partial class Valley
     }
     private readonly BoxMesh _flag = new();
 
-    private readonly List<ValleyFlora.Planting> _avenue = [];
-
     private void Tree(Vector3 p, Vector3 along = default)
     {
         _trees.Add(p);
@@ -306,7 +304,7 @@ internal sealed partial class Valley
             tree.Position = p + Y(_m.Offset);
             _root.AddChild(tree);
         }
-        else _avenue.Add(new(p + Y(_m.Offset), along, h));
+        else _m.Plant(p, h, along: along);
         _m.Wall(p + Y(1.5f), new(.34f, 3, .34f));
         // Seven former crown clusters took seven draws each. Keep every subsequent
         // shop, wire, plot and street obstacle in the same place.

@@ -259,7 +259,9 @@ void fragment() {
     } else if (kind == 26.) { // Midrib along the long diagonal
         float rib = abs(pane.x + pane.y - 1.);
         float detail = 1. - smoothstep(.01, .08, aa);
-        base *= (.91 + .22 * grit) + detail * (.3 * (1. - smoothstep(.01, .055, rib)) - .14 * rib);
+        float along = .5 * (pane.x + 1. - pane.y);
+        float lateral = 1. - smoothstep(.01, .13, abs(fract(6. * along - 1.25 * rib) - .5));
+        base *= (.91 + .22 * grit) + detail * (.3 * (1. - smoothstep(.01, .055, rib)) + .1 * lateral - .14 * rib);
         glow = base * .12 * open * (1. - dusk);
         rough = mix(.69, .43, rainfall);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
