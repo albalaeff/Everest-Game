@@ -512,7 +512,7 @@ public sealed partial class Monkey
         _rides = ride;
         Body.Do(ride ? Act.Ride : Act.Cling, .16f);
         var bone = ride ? Joint.Spine1 : Joint.Spine2;
-        var skin = ride ? rig.Carry(bone, new(0, .415f, .085f)) : rig.Carry(bone, new(0, .282f, -.035f));
+        var skin = ride ? rig.Carry(bone, new(0, .415f, .085f)) : rig.Carry(bone, new(0, .258f, -.035f));
         var turn = rig.Turn[(int)bone] * (ride ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI));
         Way.Carry(skin, turn, _troop.Dt, begin);
     }

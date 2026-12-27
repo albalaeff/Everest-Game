@@ -32,6 +32,9 @@ public static class Stances
         p.Lids = Max(p.Lids, Max(Hump(blink, .02f, .035f, .04f, .065f), .9f * Hump(twice, .52f, .535f, .54f, .565f)));
         p.Spine += new Vector3(.03f * Drift(t * .5f, m.Seed), .05f * Drift(t * .37f, m.Seed + 4), .02f * Drift(t * .43f, m.Seed + 9));
         p.Neck += new Vector3(.05f * Drift(t * .45f, m.Seed + 13), .06f * Drift(t * .33f, m.Seed + 17), 0);
+        // Now and then the ears twitch back, and the brows go up for a moment.
+        p.Ears = Max(p.Ears, .55f * Hump((t * .19f * m.Tempo + m.Seed * 2.3f) % 1, .30f, .325f, .335f, .39f));
+        p.Brow = Max(p.Brow, .6f * calm * Hump((t * .083f + m.Seed * 3.1f) % 1, .60f, .615f, .65f, .68f));
     }
 
     public static void Stand(Pose p, float t, Manner m)
@@ -57,6 +60,7 @@ public static class Stances
         p.Pair(false, Contact.Ground, new(.052f, 0, .120f), curl: .12f);
         p.TailPose = (Mix(.12f, .75f, run) + .3f * carry, .22f * Sin(a) * walk, Mix(.05f, -.35f, run) - .25f * carry, .2f + .3f * carry);
         p.Jaw = .05f * fast;
+        p.Ears = .7f * run;
         Live(p, t, m, 1 + run);
     }
 
@@ -68,12 +72,14 @@ public static class Stances
         p.Pelvis = new(.014f * Sin(a) * go, .135f + .012f * Cos(2 * a) * go, .110f);
         p.PelvisTurn = new(.16f, .10f * Sin(a) * go, 0);
         p.Spine = new(-.02f, -.16f * Sin(a) * go, 0);
-        p.Neck = new(.35f, 0, 0);
-        p.Head = new(.10f, 0, 0);
+        // It looks where its hands go.
+        p.Neck = new(.10f, 0, 0);
+        p.Head = new(.02f, 0, 0);
         p.Pair(true, Contact.Ground, new(.088f, 0, -.300f), new(0, -.15f, 0), .45f, .5f);
         p.Pair(false, Contact.Ground, new(.100f, 0, .125f), new(0, -.35f, 0), .5f, .75f);
         p.TailPose = (.10f, .2f * Sin(a), .1f, .1f);
         Live(p, t, m);
+        p.Looks = .35f;
     }
 
     /// <summary>Sitting on its seat pads. Five ways of it, from upright to asleep on its knees.</summary>
@@ -129,6 +135,7 @@ public static class Stances
         if (m.Sit % 2 == 0) p.Put(m.Other, Contact.Free, Vector3.Lerp(rest with { X = -m.Side * .025f, Y = .19f }, mouth with { X = -m.Side * .012f, Y = .318f }, bite * .8f), new(.45f, -m.Side * .55f, -m.Side * 1.2f), .7f, .45f);
         p.Neck += new Vector3(-.16f * bite, 0, 0);
         p.Jaw = bite > .5f ? .55f * Hump(turn, .08f, .13f, .17f, .20f) : .16f * Wave(t * 2.3f * m.Tempo) * Ease(.36f, .46f, turn) + .05f;
+        p.Pout = .55f * Hump(turn, .06f, .11f, .15f, .22f) + .18f * Wave(t * 2.3f * m.Tempo + .4f);
         p.Looks = 1 - .9f * bite;
     }
 
@@ -166,6 +173,7 @@ public static class Stances
             p.Put(hand, Contact.Free, Vector3.Lerp(Vector3.Lerp(new(s * .06f, .10f, -.2f), low, dig), mouth, bite), new(-.2f + .8f * bite, s * .3f, s * 1.2f * bite), .25f + .65f * Ease(.22f, .36f, turn) * (1 - Ease(.8f, .92f, turn)), .4f);
         }
         p.Jaw = .35f * Hump(turn, .55f, .62f, .68f, .74f) + .14f * Wave(t * 2.6f) * (1 - dig);
+        p.Pout = .6f * Hump(turn, .52f, .62f, .68f, .76f);
         p.Looks = .25f * (1 - dig) * (1 - bite);
         p.Head += new Vector3(-.12f * dig, 0, 0);
     }
@@ -183,6 +191,8 @@ public static class Stances
         p.Neck += new Vector3(.12f * on, -s * .18f * on, s * .22f * on);
         p.Lids = Max(p.Lids, .55f * on);
         p.Jaw = .06f * on;
+        p.Grin = .22f * on;
+        p.Ears = .6f * on;
         p.Looks = .2f;
     }
 
@@ -213,7 +223,9 @@ public static class Stances
         p.Put(m.Other, Contact.Free, where + new Vector3(-m.Side * (.026f + .010f * part), -.012f, .002f), new(-.10f, -m.Side * .6f, -m.Side * .5f), .28f, .55f);
         p.Neck += new Vector3(-.10f, 0, .06f * Sin(t * .7f));
         // Its lips smack softly.
-        p.Jaw = .07f * Wave(t * 5.5f) * Ease(-.3f, .3f, Sin(t * .8f + m.Seed));
+        float smack = Ease(-.3f, .3f, Sin(t * .8f + m.Seed));
+        p.Jaw = .09f * Wave(t * 5.5f) * smack;
+        p.Pout = (.35f + .45f * Wave(t * 5.5f + .5f)) * smack;
         p.Looks = .75f;
         p.Lids = Max(p.Lids, .22f);
     }
@@ -270,8 +282,11 @@ public static class Stances
         else Sit(p, t, m);
         float s = m.Side, high = standing > .5f ? .47f : .27f, far = standing > .5f ? -.235f : -.300f, ask = Ease(0, .6f, t) * (.8f + .2f * Sin(t * 2.1f));
         p.Put(m.Hand, Contact.Free, Vector3.Lerp(new(s * .07f, high * .7f, -.18f), new(s * .045f, high + .012f * Sin(t * 5), far), ask), new(.35f, s * .1f, s * 2.6f), .12f + .25f * Wave(t * .9f), .35f);
-        p.Jaw = .10f * Wave(t * 1.6f);
-        p.Brow = .5f;
+        // It coos, its lips round.
+        float coo = Hump((t * .27f + m.Seed) % 1, .1f, .2f, .45f, .6f);
+        p.Jaw = .05f + .10f * coo;
+        p.Pout = .9f * coo;
+        p.Brow = .5f + .5f * coo;
         p.Looks = 1;
     }
 
@@ -287,6 +302,8 @@ public static class Stances
         p.Put(m.Other, Contact.Free, Vector3.Lerp(new(-m.Side * .05f, .38f, -.18f), what + new Vector3(-m.Side * .05f, -.02f, .03f), go * .8f), new(.2f, -m.Side * .3f, -m.Side * .4f), .1f + .6f * Ease(.14f, .22f, t), .3f);
         p.Brow = 1;
         p.Jaw = .25f;
+        p.Pout = .4f;
+        p.Ears = .8f;
     }
 
     /// <summary>Stares with brows up and mouth open, stiff on its arms, and lunges a little: the last warning before a chase.</summary>
@@ -302,7 +319,10 @@ public static class Stances
         p.Pair(true, Contact.Ground, new(.075f, 0, -.205f), curl: .1f, swivel: .2f);
         p.Pair(false, Contact.Ground, new(.066f, 0, .110f));
         p.TailPose = (.9f, 0, -.05f, .25f);
-        p.Jaw = .42f + .12f * bob;
+        // The mouth is open and round, and no teeth show; the ears lie flat.
+        p.Jaw = .46f + .16f * bob;
+        p.Pout = .85f;
+        p.Ears = .85f;
         p.Lids = 0;
         p.Brow = 1;
         Live(p, t, m, 1.6f);
@@ -321,7 +341,9 @@ public static class Stances
         p.Pair(true, Contact.Ground, new(.060f, 0, -.130f), curl: .15f, swivel: .35f);
         p.Pair(false, Contact.Ground, new(.068f, 0, .080f), swivel: .2f);
         p.TailPose = (-.35f, 0, -.05f, 0);
-        p.Jaw = .22f + .05f * Sin(t * 11);
+        p.Jaw = .10f + .03f * Sin(t * 11);
+        p.Grin = 1;
+        p.Ears = 1;
         p.Looks = .15f;
         Live(p, t, m, 2);
     }
@@ -335,6 +357,8 @@ public static class Stances
         p.Neck += new Vector3(.22f * open, 0, 0);
         p.Head += new Vector3(.30f * open, 0, 0);
         p.Lids = Max(p.Lids, .75f * open);
+        p.Grin = .85f * open;
+        p.Ears = .7f * open;
         p.Looks = 1 - open;
     }
 
@@ -403,6 +427,7 @@ public static class Stances
         p.Put(Paw.FootL, Contact.Free, legs with { X = -legs.X } + new Vector3(0, -.03f * kick, .05f * kick), new(-.9f, .2f, 0), .3f, .2f);
         p.TailPose = (.3f + .3f * swing, .3f * Drift(t, m.Seed), .1f, 0);
         p.Jaw = .28f * play;
+        p.Ears = .4f * play;
         Live(p, t, m, 1.4f);
     }
 
@@ -423,6 +448,7 @@ public static class Stances
         p.Put(m.Hand, Contact.Free, Vector3.Lerp(new(m.Side * .012f, .012f, -.085f), new(m.Side * .17f, .36f + .03f * wobble, -.10f), up), new(-.05f + .8f * up, 0, m.Side * -.4f * (1 - up)), .85f - .6f * up, .3f + .7f * up);
         p.TailPose = (1.25f + .25f * lean, .15f * wobble, .16f, .1f);
         p.Jaw = .30f * Ease(1, 3, v);
+        p.Ears = .9f * Ease(1, 4, v);
         p.Brow = .5f;
         Live(p, t, m, 1.4f);
     }
@@ -457,7 +483,10 @@ public static class Stances
             p.Put(Paw.FootL, Contact.Free, new(-.085f, .240f + .05f * Sin(a * 1.4f), -.040f), new(1.7f, 0, 0), .45f, .5f);
         }
         p.TailPose = (.2f * Sin(a), .4f * Sin(b * .6f), .1f, 0);
-        p.Jaw = .38f + .16f * Sin(b * .9f);
+        // The face of play: the mouth wide, the lips slack.
+        p.Jaw = .42f + .18f * Sin(b * .9f);
+        p.Pout = .25f;
+        p.Ears = .5f;
         p.Lids = .25f;
         p.Looks = .2f;
         Live(p, t, m, 2);
@@ -493,8 +522,9 @@ public static class Stances
             p.Spine = new(-.20f, 0, 0);
             p.Neck = new(.10f, 0, 0);
             p.Head = new(-.10f, .25f * m.Side, 0);
-            p.Pair(true, Contact.Free, new(.120f, .010f, -.190f), new(0, .3f, .3f), .95f, .6f);
-            p.Pair(false, Contact.Free, new(.125f, .010f, .080f), new(0, -.4f, .3f), .95f, .8f);
+            // Its hands and feet hold the fur of her flanks from outside.
+            p.Pair(true, Contact.Free, new(.182f, -.040f, -.105f), new(.1f, .7f, -1.0f), .5f, .35f);
+            p.Pair(false, Contact.Free, new(.172f, -.045f, .070f), new(.1f, -.3f, -1.05f), .45f, .9f);
         }
         p.TailPose = (0, .2f * Drift(t, m.Seed), .1f, 0);
         p.Looks = .7f;
