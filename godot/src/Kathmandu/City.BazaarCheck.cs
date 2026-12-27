@@ -128,6 +128,8 @@ public partial class City
             image.SaveJpg(System.IO.Path.Combine(folder, part[0] + ".jpg"), .93f);
             await Drift(view, System.IO.Path.Combine(folder, part[0]));
             GD.Print($"BAZAAR {part[0]} t={Time.GetTicksMsec()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
+            // EVEREST_KTM_COST=1 counts what a view draws once the camera stands still, =kinds also what each kind of thing adds.
+            if (OS.GetEnvironment("EVEREST_KTM_COST") is { Length: > 0 } cost) await ViewCost.Report(this, part[0], cost == "kinds");
             if (_valley.BoudhaBirds.Loft is { } loft && p.DistanceTo(Streets.Stupa) < 100) GD.Print($"BAZAAR stupa's pigeons: {loft.Birding()}\nBAZAAR stupa's sound: {_bells.Playing()}");
         }
         if (OS.GetEnvironment("EVEREST_KTM_SHOTS") == "")

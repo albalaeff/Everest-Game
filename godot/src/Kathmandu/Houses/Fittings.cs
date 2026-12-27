@@ -23,7 +23,9 @@ internal enum Part
     // Behind the shutters.
     Display, Stair, Globe, Spikes,
     // What a trade hangs over its door or stands beside it.
-    Sign, Blade, Tree
+    Sign, Blade, Tree,
+    // The houses round the Boudhanath Stupa.
+    Pair, Framed, Fan, Twin, Arched, Bay, Pane, Pent, PentCorner, Cheek, Dormer, Umbrella, Valance, Swag, Lunette, Post, Lean, Pennants, Notice, Vault, Lantern
 }
 
 /// <summary>The city's building parts, modelled once each and placed thousands of times.
@@ -100,6 +102,27 @@ internal static partial class Fittings
         Part.Sign => Lettered(Skin.Board, Faces.Front),
         Part.Blade => Lettered(Skin.Blade, Faces.Front | Faces.Back),
         Part.Tree => Tree(),
+        Part.Pair => Pair(),
+        Part.Framed => Framed(),
+        Part.Fan => Fan(),
+        Part.Twin => Twin(),
+        Part.Arched => Arched(),
+        Part.Bay => Bay(),
+        Part.Pane => Pane(),
+        Part.Pent => Pent(),
+        Part.PentCorner => PentCorner(),
+        Part.Cheek => Cheek(),
+        Part.Dormer => Dormer(),
+        Part.Umbrella => Umbrella(),
+        Part.Valance => Valance(),
+        Part.Swag => Swag(),
+        Part.Lunette => Lunette(),
+        Part.Post => Post(),
+        Part.Lean => Lean(),
+        Part.Pennants => Pennants(),
+        Part.Notice => Lettered(Skin.Notice, Faces.Front),
+        Part.Vault => Vault(),
+        Part.Lantern => Lantern(),
         _ => throw new ArgumentOutOfRangeException(nameof(part))
     };
 
