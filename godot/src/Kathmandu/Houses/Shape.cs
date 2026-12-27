@@ -11,7 +11,7 @@ namespace Everest.Kathmandu.Houses;
 internal enum Skin
 {
     Plaster, Brick, Facing, Concrete, Ceramic, Stone, Roof, Sheet, Timber, Lattice, Carved, Glass, Enamel, Cloth,
-    Leaf, Roller, Room, Lamp, Window, Floor, Board, Blade, Lime, Notice, Weathered, Given = 30, Shell = 31
+    Leaf, Roller, Room, Lamp, Window, Floor, Board, Blade, Lime, Notice, Weathered, Brocade, Given = 30, Shell = 31
 }
 
 /// <summary>Where part of a shape takes its colour: the piece's two tints, or a fixed one in the shader's table.</summary>
@@ -148,6 +148,23 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         if (!ends) return;
         Quad(P(b, -1, 1), P(b, 1, 1), P(b, 1, -1), P(b, -1, -1));
         Quad(P(a, 1, 1), P(a, -1, 1), P(a, -1, -1), P(a, 1, -1));
+    }
+
+    /// <summary>Hanging cloth, seen from both sides and lit as one smooth surface. Its points go from left to right, row over row from its foot.</summary>
+    internal void Drape(int across, int up, Func<float, float, Point> at)
+    {
+        foreach (int side in new[] { 1, -1 })
+            for (int j = 0; j <= up; j++)
+                for (int i = 0; i <= across; i++)
+                {
+                    float x = (float)i / across, y = (float)j / up, dx = .5f / across, dy = .5f / up;
+                    var n = (Real(at(x + dx, y)) - Real(at(x - dx, y))).Cross(Real(at(x, y + dy)) - Real(at(x, y - dy))).Normalized();
+                    int k = Vertex(at(x, y), n * side, new(x, 1 - y));
+                    if (i == 0 || j == 0) continue;
+                    int left = k - 1, under = k - across - 1;
+                    if (side > 0) { Face(under - 1, under, k); Face(under - 1, k, left); }
+                    else { Face(under, under - 1, left); Face(under, left, k); }
+                }
     }
 
     /// <summary>A section run along x, listed as (out, up) from its foot to its top. The ends are closed.</summary>
