@@ -38,6 +38,8 @@ internal sealed class Passer
     internal float Temper = 1;
     /// <summary>Their feet, once they are near enough for that to matter.</summary>
     internal Footing? Feet { get; set; }
+    /// <summary>One of those the player is among just now.</summary>
+    internal bool About { get; set; }
 
     // ---- made of it by the press
     /// <summary>How far they have moved out of the way, and how fast they do.</summary>
@@ -79,6 +81,18 @@ internal sealed class Passer
     internal float Stride => Busy switch { Busy.Walking => .3f, Busy.Idle => .3f, Busy.Browsing => .1f, _ => 0 };
     internal float Reachable => Busy switch { Busy.Walking => .5f, Busy.Idle => .85f, Busy.Browsing => .55f, Busy.Wheel => .22f, _ => .12f };
     internal float Sway => Busy switch { Busy.Walking or Busy.Idle => .07f, Busy.Browsing => .055f, Busy.Wheel => .045f, _ => .015f };
+
+    /// <summary>Back at their own business, with nothing left of whoever came through.</summary>
+    internal bool Settled => Off.LengthSquared() + OffSpeed.LengthSquared() + Lean.LengthSquared() + Drift.LengthSquared() < 1e-5f
+        && MathF.Abs(Twist) + MathF.Abs(Swivel) + Notice + Tuck + Jolt < .01f && Pace > .99f && Rest <= 0;
+
+    /// <summary>Whoever walks goes on from where they have been pushed to, and doesn't go back for it. Returns how far that is.</summary>
+    internal Vector2 Absorb()
+    {
+        var by = Off;
+        (At, Aim, Off) = (At + by, Aim - by, default);
+        return by;
+    }
 
     /// <summary>Whether the player is before their eyes.</summary>
     internal bool Sees(Vector2 who)

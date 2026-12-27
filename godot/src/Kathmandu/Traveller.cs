@@ -143,7 +143,8 @@ internal sealed partial class Traveller
     private static float Clearance(CharacterBody3D feet, Vector3 direction)
     {
         var space = feet.GetWorld3D().DirectSpaceState;
-        using var ray = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Zero, feet.CollisionMask);
+        // People are felt for with more care than this.
+        using var ray = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Zero, feet.CollisionMask & ~16u);
         float room = .64f;
         for (int i = 0; i < 4; i++)
         {
@@ -283,8 +284,11 @@ internal sealed partial class Traveller
             Reach(limb.Hip, limb.Knee, limb.Foot, foot.Origin, pole);
             Orient(limb.Foot, foot.Basis);
             if (cue.Free || !laden) Arms(limb);
-            Hold(limb, limb.Side < 0 ? cue.Left : cue.Right);
-            if (!laden) Yield(limb, dt);
+            var hold = limb.Side < 0 ? cue.Left : cue.Right;
+            Hold(limb, hold);
+            if (laden) continue;
+            if (hold.Weight < .01f) Narrow(limb);
+            Yield(limb, dt);
         }
     }
 

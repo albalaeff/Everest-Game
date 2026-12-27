@@ -31,6 +31,8 @@ internal sealed class Moves
 {
     internal readonly Dictionary<Clip, (int From, int Count)> Rows = [];
     internal readonly Dictionary<Clip, Cue[]> Cues = [];
+    /// <summary>The row in which somebody stands still between two steps of a walk.</summary>
+    internal readonly Dictionary<Clip, int> Still = [];
     /// <summary>Where each hand holds things, two to a row.</summary>
     internal Transform3D[] Palms = [];
     /// <summary>The skull in every row.</summary>
@@ -164,6 +166,12 @@ internal static class Looks
             moves.Rows[clips[i]] = (all.Count, staged[i].Frames.Length - 1);
             moves.Cues[clips[i]] = staged[i].Cues;
             all.AddRange(staged[i].Frames);
+        }
+        foreach (var clip in clips)
+        {
+            if (!Acting.Gait(clip)) continue;
+            moves.Still[clip] = all.Count;
+            all.Add(acting.Still(all, moves.Rows[clip], moves.Rows.GetValueOrDefault(Clip.Stand, moves.Rows[clip])));
         }
         moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
         moves.Skulls = [.. all.Select(pose => pose[rig.Crown])];

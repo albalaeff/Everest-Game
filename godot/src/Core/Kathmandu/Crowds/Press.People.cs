@@ -150,12 +150,34 @@ internal sealed partial class Press
         }
     }
 
+    // Two who are about to pass close by each draw in the elbow on that side, a moment before they are there.
+    private void Elbows(Vector2 at, Vector2 velocity, IReadOnlyList<Passer> near)
+    {
+        (_onLeft, _onRight) = (0, 0);
+        foreach (var q in near)
+        {
+            var theirs = q.Going * q.Pace;
+            if ((q.Here - at).LengthSquared() > 1.9f || (theirs - velocity).LengthSquared() < .04f) continue;
+            for (float t = 0; t < .4f; t += .12f)
+            {
+                var me = Me(at + velocity * t) with { Face = default };
+                var (gap, _, touch) = me.From(q.Body with { At = q.Body.At + theirs * t });
+                if (gap > .1f) continue;
+                // Close to the body will do where there is a hand's breadth between them.
+                float side = Vector2.Dot(touch - me.At, Body.Left(me.Yaw)), much = gap < Skin * 2 ? .75f : .4f;
+                if (side > .04f) _onLeft = MathF.Max(_onLeft, much);
+                if (side < -.04f) _onRight = MathF.Max(_onRight, much);
+                (q.AimTuck, q.Kept) = (MathF.Max(q.AimTuck, much), MathF.Max(q.Kept, .3f));
+            }
+        }
+    }
+
     // What the contact is, and what it does to whoever is touched.
     private void Touch(float dt, Vector2 at, float yaw, Vector2 way, float fast, Vector2 free, Vector2 velocity, IReadOnlyList<Passer> near,
         IGround ground, bool squeeze)
     {
         // Where the step ends, but as fast as it was meant.
-        var you = new Body(at + velocity * dt, yaw + Turn, Build);
+        var you = Me(at + velocity * dt);
         Passer? front = null;
         float most = .12f;
         Vector2 from = default, place = default;
@@ -168,6 +190,7 @@ internal sealed partial class Press
             var (gap, away, touch) = you.From(q.Body);
             if (gap > Touching) { q.Touched &= gap < Touching * 2.5f; continue; }
             float into = -Vector2.Dot(free, away);
+            if (fast > .05f) _brushed = MathF.Max(_brushed, .15f);
             if (!q.Touched && into > .1f)
             {
                 _brushed = .4f;

@@ -40,13 +40,16 @@ internal sealed partial class Press
     private const float Run = 3.1f;
 
     internal Build Build = Build.Traveller;
+    /// <summary>How far the eyes are ahead of the spine. Whoever bends to look down brings them further.</summary>
+    internal float Eyes { get; set; } = .16f;
     internal Passing Passing { get; private set; }
     /// <summary>How far the shoulders are turned from the gaze, to the left. Then the right one leads.</summary>
     internal float Turn { get; private set; }
     /// <summary>1 with the right shoulder first, -1 with the left, 0 square.</summary>
     internal int Lead => Turn > .25f ? 1 : Turn < -.25f ? -1 : 0;
-    /// <summary>How far the elbows are drawn in, and how much of the arm on one side is raised between the player and somebody.</summary>
-    internal float Tuck => _tuck.At;
+    /// <summary>How far the elbow on one side is drawn in, -1 the left one and 1 the right one, and how much of an arm is raised
+    /// between the player and somebody.</summary>
+    internal float Tuck(int side) => side < 0 ? _left.At : _right.At;
     internal float Brace => _brace.At;
     /// <summary>-1 the left arm, 1 the right one, and where it meets them.</summary>
     internal int Arm { get; private set; } = 1;
@@ -64,13 +67,15 @@ internal sealed partial class Press
     internal int Swing { get; set; } = 1;
 
     private float _turning, _stopped, _aim, _held, _haste, _closing, _led;
+    private float _yaw;
     private Passing _next;
-    private Spring _tuck, _brace, _leanX, _leanY;
+    private Spring _left, _right, _brace, _leanX, _leanY;
+    private float _onLeft, _onRight;
 
     internal void Reset()
     {
         (Passing, Turn, Stride, Front, Doorway) = (Passing.Free, 0, 1, 9, null);
-        (_tuck, _brace, _leanX, _leanY) = (default, default, default, default);
+        (_left, _right, _brace, _leanX, _leanY) = (default, default, default, default, default);
         (_turning, _stopped, _aim, _held, _haste) = (0, 0, 0, 0, 0);
     }
 
@@ -79,7 +84,8 @@ internal sealed partial class Press
     {
         float fast = wish.Length();
         var way = fast > .05f ? wish / fast : default;
-        var you = new Body(at, yaw + Turn, Build);
+        _yaw = yaw;
+        var you = Me(at);
         foreach (var q in near) Attend(q, dt, you, velocity, near, ground);
         Doorway = fast > .05f ? Find(at, way, fast, near, ground) : null;
         (Front, var leader) = fast > .05f ? Ahead(at, way, near) : (9, null);
@@ -101,6 +107,7 @@ internal sealed partial class Press
                 Ask(gap, at, way, near, ground, dt);
             }
         }
+        Elbows(at, velocity, near);
         Shoulders(dt, turned, squeeze, fast < .05f, at, yaw, near, ground);
 
         float pace = Pace(dt, way, fast, yaw);
@@ -109,10 +116,12 @@ internal sealed partial class Press
         var free = velocity;
         velocity = Bump(dt, at, yaw, velocity, near);
         Touch(dt, at, yaw, way, fast, free, velocity, near, ground, squeeze);
-        You = new Body(at + velocity * dt, yaw + Turn, Build);
+        You = Me(at + velocity * dt);
         foreach (var q in near) Move(q, dt, You, near, ground);
         return velocity;
     }
+
+    private Body Me(Vector2 at) => new(at, _yaw + Turn, Build) { Face = Body.Ahead(_yaw) * Eyes };
 
     // The first thing in the way, whatever else stands abreast of it, and the space between them that needs the least of a detour.
     private Gap? Find(Vector2 at, Vector2 way, float fast, IReadOnlyList<Passer> near, IGround ground)
@@ -226,7 +235,7 @@ internal sealed partial class Press
         _turning += ((turned - Turn) * haste * haste - 2 * haste * _turning) * dt;
         float to = Math.Clamp(Turn + _turning * dt, -Most, Most);
         // The shoulders go round only as far as there is room, both ways.
-        var now = new Body(at, yaw + Turn, Build);
+        var now = Me(at);
         var then = now with { Yaw = yaw + to };
         foreach (var q in near)
         {
@@ -242,7 +251,8 @@ internal sealed partial class Press
                 if (ground.Clear(at, Body.Left(yaw + to) * s, Build.Half, Build.Deep) < Build.Half * .98f) (to, _turning) = (Turn, 0);
         Turn = to;
         float draw = MathF.Max(squeeze ? .55f : 0, Math.Clamp(MathF.Abs(Turn) / .9f, 0, 1));
-        _tuck.Go(draw, 14, dt);
+        _left.Go(MathF.Max(draw, _onLeft), 14, dt);
+        _right.Go(MathF.Max(draw, _onRight), 14, dt);
     }
 
     // Slower the further the shoulders are turned, and slower still while they are not round yet.
@@ -277,18 +287,20 @@ internal sealed partial class Press
     {
         if (velocity.LengthSquared() < 1e-6f) return velocity;
         var to = at + velocity * dt;
+        // A forearm between the two takes room of its own: nobody comes nearer than it lets them.
+        var arm = Build with { Deep = Build.Deep + .06f * Brace };
         for (int pass = 0; pass < 6; pass++)
         {
             float worst = 0;
             foreach (var q in near)
             {
                 if ((q.Here - to).LengthSquared() > 1.2f) continue;
-                var (gap, away, _) = new Body(to, yaw + Turn, Build).From(q.Body);
-                // A forearm between the two takes room of its own.
-                float skin = Skin + .06f * Brace;
-                if (gap >= skin) continue;
+                var (gap, away, _) = Me(to).From(q.Body);
+                float by = 0;
                 // Shoulders that came round into somebody ease the whole body back out.
-                float was = new Body(at, yaw + Turn, Build).From(q.Body).Gap, by = MathF.Max(MathF.Min(Skin, was + .6f * dt), MathF.Min(skin, was)) - gap;
+                if (gap < Skin) by = MathF.Min(Skin, Me(at).From(q.Body).Gap + .6f * dt) - gap;
+                if (Brace > .01f && new Body(to, yaw + Turn, arm).From(q.Body) is var held && held.Gap < Skin
+                    && MathF.Min(Skin, new Body(at, yaw + Turn, arm).From(q.Body).Gap) - held.Gap is var more && more > by) (by, away) = (more, held.Away);
                 if (by <= 0) continue;
                 worst = MathF.Max(worst, by);
                 to += away * by;

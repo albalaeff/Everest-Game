@@ -28,16 +28,17 @@ internal class Figure
     /// <summary>Where they stand once they have made room.</summary>
     internal Vector3 Here => Passer is { } p ? At + new Vector3(p.Off.X, 0, p.Off.Y) : At;
 
-    /// <summary>A slow walk is one of short steps, not of long ones in slow motion.</summary>
-    internal float Reach => Math.Clamp(.4f + .68f * Speed, .4f, 1);
+    /// <summary>A slow walk is one of short steps, not of long ones in slow motion, and whoever stops brings the feet together.</summary>
+    internal float Reach => Math.Max(.05f, Math.Clamp(.4f + .68f * Speed, .4f, 1) * Mathf.SmoothStep(0, .22f, Speed));
 
     /// <summary>Go over to another gesture. One walk goes on in the step of the other.</summary>
     internal bool Begin(Clip clip, bool cut = false)
     {
         if (Clip == clip && !cut) return false;
         var (from, count) = Look.Rows[Clip];
-        From = from + (int)Frame % count;
-        bool gait = Acting.Gait(Clip) && Acting.Gait(clip);
+        bool gait = Acting.Gait(Clip);
+        From = gait && Reach < .5f ? Look.Moves.Still[Clip] : from + (int)Frame % count;
+        gait &= Acting.Gait(clip);
         Clip = clip;
         if (!gait) Frame = 0;
         Blend = cut || gait ? 1 : 0;
@@ -56,8 +57,9 @@ internal class Figure
     {
         var (from, count) = Look.Rows[Clip];
         int f = Math.Min((int)Frame, count - 1);
-        if (Blend < 1) return (From, from + f, Mathf.SmoothStep(0, 1, Blend));
-        return Reach < .98f && Acting.Gait(Clip) ? (from + f, Look.Rows[Clip.Stand].From, 1 - Reach) : (from + f, from + f + 1, Frame - f);
+        bool gait = Acting.Gait(Clip);
+        if (Blend < 1) return (From, from + f, Mathf.SmoothStep(0, 1, Blend) * (gait ? Reach : 1));
+        return gait && Reach < .98f ? (from + f, Look.Moves.Still[Clip], 1 - Reach) : (from + f, from + f + 1, Frame - f);
     }
 
     /// <summary>Where a hand holds things, in the figure's own space, in the pose it was last drawn in.</summary>

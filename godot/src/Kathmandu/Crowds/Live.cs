@@ -45,7 +45,8 @@ internal sealed class Live
     private static N2 Plan(Vector3 p) => new(p.X, p.Z);
 
     // Hands that are at something stay at it, whatever the shoulders do.
-    private static bool Bound(Clip clip) => clip is >= Clip.Choose and <= Clip.Photo and not (Clip.Photo or Clip.Sip) or >= Clip.Tend and <= Clip.Pack or >= Clip.Sort and <= Clip.Fry;
+    private static bool Bound(Clip clip) => clip is >= Clip.Choose and <= Clip.Photo and not (Clip.Photo or Clip.Sip) or >= Clip.Tend and <= Clip.Pack
+        or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels;
 
     /// <summary>This frame's pose, written as the shader reads it.</summary>
     internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, Func<Vector3, float>? ground, Span<float> into)
@@ -67,7 +68,7 @@ internal sealed class Live
         var (from, count) = moves.Rows[f.Clip == Clip.Shuffle ? Clip.Stand : f.Clip];
         int i = f.Clip == Clip.Shuffle ? 0 : Math.Min((int)f.Frame, count - 1);
         acting.Recall(moves, from + i, from + i + 1, f.Clip == Clip.Shuffle ? 0 : f.Frame - i);
-        if (gait && f.Reach < 1) acting.Toward(moves, moves.Rows[Clip.Stand].From, 1 - f.Reach);
+        if (gait && f.Reach < 1) acting.Toward(moves, moves.Still[f.Clip], 1 - f.Reach);
         if (f.Blend < 1) acting.Toward(moves, f.From, 1 - Mathf.SmoothStep(0, 1, f.Blend));
         acting.Raise();
         _go = Mathf.MoveToward(_go, gait ? 1 : 0, dt * 4.5f);
@@ -88,14 +89,19 @@ internal sealed class Live
         if (pass is not null) pass.Feet = Feet;
 
         var poise = new Poise();
-        Weigh(f, ref poise, dt, pace, gait);
+        Weigh(f, ref poise, dt, pace, gait, close ? N2.Dot(you.At - here, Body.Left(yaw)) : 0);
         if (pass is not null) Answer(f, pass, ref poise, dt, player);
         Gaze(f, ref poise, dt, player, yaw);
         Fade(ref poise, ease);
         acting.Bear(poise);
         bool bound = Bound(f.Clip);
-        if (bound && (poise.Twist != 0 || poise.Lean != default || poise.Hips != default))
-            for (int s = 0; s < 2; s++) acting.Rest(s, palms[s]);
+        // What they are at stays where it is, also when they have shifted out of somebody's way.
+        var off = pass?.Off ?? default;
+        var back = new Vector3(N2.Dot(off, Body.Left(yaw)), 0, N2.Dot(off, Body.Ahead(yaw))) / f.Size;
+        if (bound && (poise.Twist != 0 || poise.Lean != default || poise.Hips != default || off != default))
+            for (int s = 0; s < 2; s++) acting.Rest(s, palms[s] with { Origin = palms[s].Origin - back });
+        if (pass is not null)
+            for (int s = 0; s < 2; s++) acting.Narrow(s, (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y), bound);
         var to = you.At - here;
         if (to.LengthSquared() < 1.2f)
         {
@@ -129,7 +135,7 @@ internal sealed class Live
     }
 
     // The body leans into a start and back into a stop. Standing about, the weight goes from one leg to the other now and then.
-    private void Weigh(Figure f, ref Poise poise, float dt, float pace, bool gait)
+    private void Weigh(Figure f, ref Poise poise, float dt, float pace, bool gait, float beside)
     {
         float gain = (pace - _pace) / dt;
         _pace += (pace - _pace) * (1 - Exp(-dt * 7));
@@ -140,6 +146,8 @@ internal sealed class Live
             _swayFor = 3.5f + 5 * Mathf.PosMod(f.Seed * 13.7f + _swayFor * 91.3f, 1);
             _swayTo = _swayTo > 0 ? -.034f : .034f;
         }
+        // While somebody comes past it stays on the leg further off.
+        if (Abs(beside) > .15f) (_swayTo, _swayFor) = (Abs(_swayTo) * -Sign(beside), Max(_swayFor, 1));
         float sway = _sway.Go(idle ? _swayTo : 0, 4.2f, dt);
         poise.Hips += new Vector3(sway, -.012f * Abs(sway) / .034f, 0);
         poise.Lean.Y -= sway * 1.1f;

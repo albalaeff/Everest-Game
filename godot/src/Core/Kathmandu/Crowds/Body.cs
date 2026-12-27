@@ -21,6 +21,11 @@ internal readonly record struct Build(float Half, float Deep, float Pack = 0)
 /// figure's own does. The body is everything within <see cref="Build.Deep"/> of the line between the shoulders.</summary>
 internal readonly record struct Body(Vector2 At, float Yaw, Build Build)
 {
+    /// <summary>How far a face is thrust ahead of the middle, whichever way the shoulders are turned, and the room it takes there.
+    /// Nobody lets a stranger come nearer to their eyes than that. Nothing unless told.</summary>
+    internal Vector2 Face { get; init; }
+    internal const float Cheek = .09f;
+
     internal static Vector2 Ahead(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
     internal static Vector2 Left(float yaw) => new(MathF.Cos(yaw), -MathF.Sin(yaw));
     /// <summary>What lies to the left of one who goes that way.</summary>
@@ -42,6 +47,25 @@ internal readonly record struct Body(Vector2 At, float Yaw, Build Build)
     /// this one where they are nearest, and that place on the other.</summary>
     internal (float Gap, Vector2 Away, Vector2 Touch) From(in Body other)
     {
+        var near = Trunk(other);
+        // A basket is as wide as the back that carries it, and hangs behind.
+        if (other.Build.Pack > 0) Nearer(ref near, Trunk(other with { At = other.At - Ahead(other.Yaw) * other.Build.Pack }));
+        if (other.Face != default) Nearer(ref near, Trunk(new(other.At + other.Face, 0, new(0, Cheek))));
+        if (Face != default)
+        {
+            Nearer(ref near, new Body(At + Face, 0, new(0, Cheek)).Trunk(other));
+            if (other.Build.Pack > 0) Nearer(ref near, new Body(At + Face, 0, new(0, Cheek)).Trunk(other with { At = other.At - Ahead(other.Yaw) * other.Build.Pack }));
+        }
+        return near;
+
+        static void Nearer(ref (float Gap, Vector2 Away, Vector2 Touch) near, (float Gap, Vector2 Away, Vector2 Touch) then)
+        {
+            if (then.Gap < near.Gap) near = then;
+        }
+    }
+
+    private (float Gap, Vector2 Away, Vector2 Touch) Trunk(in Body other)
+    {
         Vector2 a = Left(Yaw) * Build.Half, b = Left(other.Yaw) * other.Build.Half;
         var (p, q) = Nearest(At - a, At + a, other.At - b, other.At + b);
         var away = p - q;
@@ -54,11 +78,7 @@ internal readonly record struct Body(Vector2 At, float Yaw, Build Build)
             away = away.LengthSquared() > 1e-8f ? Vector2.Normalize(away) : Ahead(other.Yaw);
             far = 0;
         }
-        var near = (Gap: far - Build.Deep - other.Build.Deep, Away: away, Touch: q + away * other.Build.Deep);
-        if (other.Build.Pack <= 0) return near;
-        // A basket is as wide as the back that carries it, and hangs behind.
-        var behind = From(new Body(other.At - Ahead(other.Yaw) * other.Build.Pack, other.Yaw, other.Build with { Pack = 0 }));
-        return behind.Gap < near.Gap ? behind : near;
+        return (far - Build.Deep - other.Build.Deep, away, q + away * other.Build.Deep);
     }
 
     /// <summary>The nearest points of two lines.</summary>

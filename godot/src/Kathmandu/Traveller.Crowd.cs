@@ -83,7 +83,7 @@ internal sealed partial class Traveller
             var palm = chest * Asan.Script.Grip(fingers, faces);
             Hold(limb, new Contact(world * (wrist + palm * Socket), world.Basis * palm, Mathf.Min(.985f, weight), curl), chest * elbow);
         }
-        float bob = .008f * Mathf.Sin(2 * _phase), tuck = press.Tuck * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
+        float bob = .008f * Mathf.Sin(2 * _phase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
         // Where the walk goes, seen from the chest.
         var way = new Vector3(side * Mathf.Sin(Mathf.Abs(press.Turn)), 0, -Mathf.Cos(press.Turn));
         Vector3 ahead = At(side * .225f, .985f + bob, .02f) + chest * way * .17f, belly = At(side * Mathf.Lerp(.14f, .035f, sideways), 1.045f + bob, -.15f);
@@ -94,6 +94,22 @@ internal sealed partial class Traveller
         Vector3 before = At(side * .05f, 1.25f, -.255f), behind = At(side * .04f, 1.2f, -.16f);
         To(before.Lerp(behind, sideways), new Vector3(-side * .75f, .4f, -.3f).Lerp(new(-side * .8f, .45f, -.1f), sideways),
             new Vector3(0, -.25f, -1).Lerp(new(0, 0, 1), sideways), new Vector3(side * .07f, -.26f, -.04f), press.Brace * .94f, .4f + .3f * sideways);
+    }
+
+    // The arm on the side where somebody comes past stays within the width of the body.
+    private void Narrow(Limb limb)
+    {
+        if (Among is not { } press) return;
+        float weight = Mathf.SmoothStep(0, .4f, press.Tuck(limb.Side)), limit = press.Build.Half + press.Build.Deep - .045f;
+        if (weight < .01f) return;
+        var outward = new Basis(Vector3.Up, press.Turn - _hips) * new Vector3(limb.Side, 0, 0);
+        Transform3D hand = Pose(limb.Wrist);
+        Vector3 start = Pose(limb.Arm).Origin, elbow = Pose(limb.Elbow).Origin, wrist = hand.Origin;
+        float upper = start.DistanceTo(elbow), lower = elbow.DistanceTo(wrist);
+        wrist -= outward * (Mathf.Max(0, wrist.Dot(outward) - limit) * weight);
+        limit = Mathf.Lerp(Mathf.Max(limit, elbow.Dot(outward)), limit, weight);
+        Reach(limb.Arm, limb.Elbow, limb.Wrist, wrist, Crowds.Elbow.Within(start, wrist, upper, lower, elbow - start, outward, limit));
+        Orient(limb.Wrist, hand.Basis);
     }
 
     // From the wrist to the middle of the palm.

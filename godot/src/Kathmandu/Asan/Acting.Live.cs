@@ -34,13 +34,38 @@ internal sealed partial class Acting
     internal void Recall(Moves moves, int a, int b, float t)
     {
         int n = _r.Count;
-        if (_links.Length == 0)
-        {
-            (_turns, _links) = (new Quaternion[n], new Vector3[n]);
-            for (int i = 0; i < n; i++) if (_r.Parent[i] is >= 0 and var up) _links[i] = _r.Stand[up].Basis.Transposed() * (_r.Stand[i].Origin - _r.Stand[up].Origin);
-        }
+        Joint();
         for (int i = 0; i < n; i++) _turns[i] = Between(moves.Turns[a * n + i], moves.Turns[b * n + i], t);
         _root = moves.Roots[a].Lerp(moves.Roots[b], t);
+    }
+
+    private void Joint()
+    {
+        int n = _r.Count;
+        if (_links.Length > 0) return;
+        (_turns, _links) = (new Quaternion[n], new Vector3[n]);
+        for (int i = 0; i < n; i++) if (_r.Parent[i] is >= 0 and var up) _links[i] = _r.Stand[up].Basis.Transposed() * (_r.Stand[i].Origin - _r.Stand[up].Origin);
+    }
+
+    /// <summary>How somebody stands still who walks like this: the legs as in standing, everything above them as on the way.</summary>
+    internal Transform3D[] Still(System.Collections.Generic.List<Transform3D[]> rows, (int From, int Count) gait, (int From, int Count) stand)
+    {
+        Joint();
+        for (int i = 0; i < _turns.Length; i++)
+        {
+            var first = rows[gait.From][i].Basis.GetRotationQuaternion();
+            var sum = first;
+            for (int f = 1; f < gait.Count; f++)
+            {
+                var turn = rows[gait.From + f][i].Basis.GetRotationQuaternion();
+                sum += turn.Dot(first) < 0 ? -turn : turn;
+            }
+            _turns[i] = sum.Normalized();
+        }
+        foreach (var leg in _r.Legs) foreach (int b in _r.Below[leg.Upper]) _turns[b] = rows[stand.From][b].Basis.GetRotationQuaternion();
+        _root = rows[stand.From][0].Origin;
+        Raise();
+        return [.. _g];
     }
 
     /// <summary>Some way over to another pose, bone by bone, so that no limb gets shorter on the way.</summary>
@@ -145,7 +170,8 @@ internal sealed partial class Acting
         {
             float tuck = s == 0 ? p.Tuck.X : p.Tuck.Y, guard = s == 0 ? p.Guard.X : p.Guard.Y;
             if (p.Flail > .01f) Turn(_r.Arms[s].Upper, 0, 0, (s == 0 ? 1 : -1) * .32f * p.Flail);
-            if (tuck > .01f) Draw(s, tuck);
+            // A little of it only holds the arm close: the hand comes in where it gets tight.
+            if (tuck > .4f) Draw(s, Mathf.SmoothStep(.4f, 1, tuck));
             if (guard > .01f) Ward(s, guard);
         }
     }
@@ -183,7 +209,23 @@ internal sealed partial class Acting
         // A hand that is up and busy only comes a little nearer.
         float free = 1 - Mathf.SmoothStep(.12f, .4f, hand.Y - Chest(0, .1f, 0).Y);
         var at = Chest(s * .1f, .075f, .145f);
-        Bring(side, at, Script.Grip(Square() * V(-s * .55f, -.35f, .4f), Square() * V(-s * .5f, 0, -.8f)), .4f, weight * (.35f + .6f * free), Square() * V(s * .03f, -.27f, -.03f));
+        Bring(side, at, Script.Grip(Square() * V(-s * .55f, -.35f, .4f), Square() * V(-s * .5f, 0, -.8f)), .4f, weight * (.35f + .6f * free), Square() * V(0, -.26f, -.07f));
+    }
+
+    /// <summary>An arm kept within the width of the body: the hand comes in, and the elbow swings down and back to the ribs. A
+    /// hand that is <paramref name="held"/> stays at what it holds.</summary>
+    internal void Narrow(int side, float limit, float weight, bool held)
+    {
+        if (weight < .01f) return;
+        var (upper, lower, end) = _r.Arms[side];
+        var hand = _g[end];
+        var outward = Square() * V(side == 0 ? 1 : -1, 0, 0);
+        Vector3 start = _g[upper].Origin, elbow = _g[lower].Origin, wrist = hand.Origin;
+        float a = start.DistanceTo(elbow), b = elbow.DistanceTo(wrist);
+        if (!held) wrist -= outward * (Max(0, wrist.Dot(outward) - limit) * weight);
+        limit = Mathf.Lerp(Max(limit, elbow.Dot(outward)), limit, weight);
+        Crook(side, wrist, Crowds.Elbow.Within(start, wrist, a, b, elbow - start, outward, limit));
+        Set(end, new(hand.Basis, _g[end].Origin));
     }
 
     // A forearm between oneself and whoever comes too near.

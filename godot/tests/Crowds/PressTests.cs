@@ -129,7 +129,7 @@ public class PressTests
     public void SomebodyAtAWallStaysOutOfIt()
     {
         var man = new Passer { At = new(-.05f, 0), Yaw = Body.Heading(West), Build = Man };
-        var walk = new Walk(new(-.05f, 2.4f), North, man) { Walls = { (new(-.36f, -3), new(-.36f, 3)), (new(.2f, -3), new(.2f, 3)) } };
+        var walk = new Walk(new(-.05f, 2.4f), North, man) { Walls = { (new(-.375f, -3), new(-.375f, 3)), (new(.215f, -3), new(.215f, 3)) } };
         walk.Go(North, 2.55f, 4);
         Assert.True(walk.At.Y > man.Here.Y && walk.At.Y > -.4f, "squeezed through where nothing fits");
         Assert.Contains(Passing.Blocked, walk.Was);
@@ -211,6 +211,52 @@ public class PressTests
         new() { At = new(apart / 2, 0), Yaw = Body.Heading(North), Build = Man, Open = false }
     ];
 
+    [Fact]
+    public void NobodysFaceComesUpAgainstTheEyes()
+    {
+        foreach (var facing in new[] { North, South, East })
+        {
+            var man = new Passer { At = default, Yaw = Body.Heading(facing), Build = Man, Busy = Busy.Fixed };
+            var walk = new Walk(new(.01f, 2), North, man);
+            for (int i = 0; i < 240; i++)
+            {
+                walk.Go(North, 2.55f, 1 / 60f);
+                var eye = walk.At + North * walk.Press.Eyes;
+                Assert.True((eye - man.Here).Length() > man.Build.Deep + Body.Cheek - .002f, $"{(eye - man.Here).Length():0.000} m from the eyes");
+            }
+        }
+    }
+
+    [Fact]
+    public void StepsGetShortAndThePaceFallsBeforeSomebodyIsReached()
+    {
+        var man = new Passer { At = default, Yaw = Body.Heading(South), Build = Man, Busy = Busy.Fixed };
+        var walk = new Walk(new(0, 3), North, man);
+        while (walk.At.Y > 1.4f) walk.Go(North, 2.55f, 1 / 60f);
+        Assert.Equal(2.55f, walk.Speed, .02f);
+        Assert.Equal(1, walk.Press.Stride, .02f);
+        while (walk.At.Y > .62f) walk.Go(North, 2.55f, 1 / 60f);
+        Assert.InRange(walk.Speed, .4f, 1.9f);
+        Assert.InRange(walk.Press.Stride, .3f, .75f);
+        // And long again once there is nobody ahead.
+        walk.Go(South, 2.55f, 1);
+        Assert.Equal(1, walk.Press.Stride, .02f);
+        Assert.Equal(2.55f, walk.Speed, .02f);
+    }
+
+    [Fact]
+    public void WhoeverWalksGoesOnFromWhereTheyWerePushedTo()
+    {
+        var man = new Passer { At = default, Yaw = Body.Heading(East), Build = Man, Busy = Busy.Walking, Going = East * .3f };
+        var walk = new Walk(new(.05f, 1.4f), North, man);
+        walk.Go(North, 2.55f, 1.6f);
+        Assert.True(man.At.Y < -.05f, "stands like a post");
+        float moved = man.At.Y;
+        walk.Go(South, 2.55f, 2);
+        Assert.Equal(moved, man.At.Y, .1f);
+        Assert.True(walk.Worst > -.004f);
+    }
+
     private sealed class Walk(Vector2 at, Vector2 gaze, params Passer[] people) : IGround
     {
         internal readonly Press Press = new();
@@ -239,8 +285,7 @@ public class PressTests
                 foreach (var q in People)
                     if (q.Busy == Busy.Walking)
                     {
-                        q.At += q.Off;
-                        q.Off = default;
+                        q.Absorb();
                         q.At += Press.Past(q, (q.Going * q.Pace + q.Drift) * dt, People);
                         _aside[q] = MathF.Max(_aside[q], MathF.Abs(q.At.X - _lane[q]));
                     }

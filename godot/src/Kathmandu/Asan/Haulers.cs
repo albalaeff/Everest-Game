@@ -234,7 +234,7 @@ internal sealed partial class Crowd
     private static Transform3D Embraced(Soul s)
     {
         var f = Frame(s);
-        Vector3 left = f * Palm(s, 0).Origin, right = f * Palm(s, 1).Origin;
+        Vector3 left = f * s.Palm(0).Origin, right = f * s.Palm(1).Origin;
         var x = Flat(left - right).Normalized();
         return new(new Basis(x, Vector3.Up, x.Cross(Vector3.Up)), (left + right) / 2 + Vector3.Down * Station.Grasp);
     }
@@ -542,20 +542,21 @@ internal sealed partial class Crowd
         if (h.Grips)
         {
             var f = Frame(s);
-            tilt = Asin(Mathf.Clamp((((f * Palm(s, 0)).Origin.Y + (f * Palm(s, 1)).Origin.Y) / 2 - r.At.Y - Station.Shaft) / reach, -.3f, .3f));
+            tilt = Asin(Mathf.Clamp((((f * s.Palm(0)).Origin.Y + (f * s.Palm(1)).Origin.Y) / 2 - r.At.Y - Station.Shaft) / reach, -.3f, .3f));
         }
         else tilt = Atan((_ways.Floor(On(r, 0, .84f), r.At.Y) - r.At.Y) / .84f);
         h.Tilt = Mathf.Lerp(h.Tilt, tilt, 1 - Exp(-18 * dt));
         var basis = new Basis(Vector3.Up, r.Yaw) * new Basis(Vector3.Right, -h.Tilt);
         r.Body.Transform = new(basis, r.At + Vector3.Up * Handcart.Radius - basis.Y * Handcart.Radius);
         r.Body.Visible = true;
-        h.Body.CollisionLayer = r.At.DistanceSquaredTo(_player) < 25 ? 16u : 0;
+        h.Body.CollisionLayer = !_driving && r.At.DistanceSquaredTo(_player) < 25 ? 8u : 0;
     }
 
     /// <summary>On foot along his few straight legs, giving way like anybody else, and square to what he came for at the end.</summary>
     private bool Stroll(Haul h, float dt)
     {
         var s = h.Man;
+        Carried(s);
         bool last = h.Legs.Count == 1, laden = h.Hands is not null;
         var to = h.Legs.Peek();
         var d = Flat(to - s.At);
@@ -590,14 +591,14 @@ internal sealed partial class Crowd
         if (left > .6f || !last)
         {
             Jostle(s, want, right, s.Stuck > .7f, ref push, ref pace);
-            Meet(s, _player, (_player - _playerLast) / Max(dt, .001f), .32f, .32f, want, right, ref push, ref pace);
+            Mind(s, ref push, ref pace);
             foreach (var v in _rides) if (!v.Hidden && v != h.Cart) Meet(s, v.Middle, v.Way * v.Speed, v.Long, v.Wide, want, right, ref push, ref pace);
         }
         var velocity = (want * pace + push * .7f).LimitLength(1.15f);
         s.Way = s.Way.Lerp(velocity, 1 - Exp(-7 * dt));
         var next = s.At + s.Way * dt;
         if (!_ways!.Free(next) && _ways.Free(s.At) && !last) next = s.At + want * pace * dt;
-        next = Aside(s, next, dt, h.Between ? h.Cart : null);
+        next = Past(s, Aside(s, next, dt, h.Between ? h.Cart : null));
         float moved = Flat(next - s.At).Length();
         s.Stuck = moved < .2f * dt ? s.Stuck + dt : Max(0, s.Stuck - dt * 2);
         s.At = next with { Y = Mathf.Lerp(s.At.Y, Ground(next), 1 - Exp(-13 * dt)) };

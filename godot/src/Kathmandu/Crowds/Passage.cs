@@ -56,9 +56,10 @@ internal sealed class Passage : IGround
         return at with { Y = (Height?.Invoke(at) ?? _floor) + high };
     }
 
-    /// <summary>One tick on foot, the way the keys say. Returns how far it went on the plan.</summary>
-    internal Vector3 Walk(float dt, float yaw, Vector3 wish)
+    /// <summary>One tick on foot, the way the keys say, with the eyes so far ahead of the spine. Returns how far it went on the plan.</summary>
+    internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f)
     {
+        Press.Eyes = eyes;
         var velocity = _feet.Velocity.MoveToward(wish, dt * 22);
         Look();
         var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
@@ -84,8 +85,10 @@ internal sealed class Passage : IGround
     {
         _space = _feet.GetWorld3D().DirectSpaceState;
         _floor = _feet.Position.Y;
+        foreach (var q in _near) q.About = false;
         _near.Clear();
         foreach (var throng in Throngs) throng.Near(_feet.Position, Within, _near);
+        foreach (var q in _near) q.About = true;
         Beside.Clear();
         foreach (var q in _near) if ((q.Here - Plan(_feet.Position)).LengthSquared() < 1.1f) Beside.Add(q);
     }
