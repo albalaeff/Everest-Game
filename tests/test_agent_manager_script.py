@@ -193,7 +193,7 @@ def test_a_merge_left_to_an_agent_tells_it_why() -> None:
 
     assert job.key == merge().key and job.merges
     assert (
-        "CI finished on PR #9: CI: success. The manager left the merge to you: GitHub says "
+        "CI finished on PR #9: CI: success. The manager could not merge: GitHub says "
         "PR #9 can't be merged as it is (dirty).\n\n"
     ) in job.prompt(SLUG, "feature/7-x")
     prices = PricesJob("prices: x", "x", TODAY)
@@ -206,6 +206,9 @@ def test_the_prompt_says_what_to_do_and_where_the_rules_are() -> None:
     assert "for issue #7 of bateks/PersonalExchangeBot: a reply waits." in prompt
     assert '"How agents work here"' in prompt and "work on #7 only" in prompt
     assert "`--handoff --closing`" in prompt
+    assert "AGENTS.md" in prompt
+    assert "directly on GitHub" in prompt and "remote VMs or hosted CI" in prompt
+    assert "coordinator" in prompt and "explicit holds" in prompt
     # #387's trial: the agent couldn't read its issue; `show` gives it as text.
     assert "Read it with `uv run python scripts/github.py show 7`" in prompt
     # Its own issue's handoff, not every open issue's.
@@ -324,17 +327,17 @@ def test_a_job_whose_issue_is_blocked_meanwhile_is_no_longer_due(found: Task) ->
     assert not job.still_due(StateGitHub([], labels=["after:16"]), ME)  # type: ignore[arg-type]
 
 
-def test_an_agent_woken_by_a_merge_merges_main_in_first() -> None:
+def test_an_agent_woken_by_a_merge_updates_its_branch_on_github() -> None:
     # #107: #18's branch carried #16's and #17's commits; their squashes fold into main.
     job = IssueJob(replace(task(18, "unblocked", issue=18), woken=(16, 17)))
 
     assert str(job) == "#18 (what it builds on has merged)"
     assert (
         "of bateks/PersonalExchangeBot: what it builds on has merged. #16, #17 merged since "
-        "Claude's last word: begin by merging `origin/main` into the branch "
+        "Claude's last word. Update your task branch from main on GitHub "
         "(docs/conventions.md → Git workflow).\n\n"
     ) in job.prompt(SLUG, "feature/18-x")
-    assert "origin/main" not in IssueJob(task()).prompt(SLUG, "feature/7-x")
+    assert "Update your task branch" not in IssueJob(task()).prompt(SLUG, "feature/7-x")
 
 
 def test_a_waiting_job_answered_meanwhile_is_no_longer_due() -> None:
@@ -395,9 +398,12 @@ def test_new_prices_move_from_the_checkout_into_the_agent_s_worktree(tmp_path: P
     assert (worktree / "docs" / "claude-prices.csv").read_text(encoding="utf-8") == "old\nnew\n"
     assert fake.commands == ["checkout -- docs/claude-prices.csv"]  # the checkout follows again
     assert job.branch(Git(checkout, fake)) == "chore/claude-prices-2026-10-12"
-    assert "small chore PR" in job.prompt(SLUG, "chore/claude-prices-2026-10-12")
+    prompt = job.prompt(SLUG, "chore/claude-prices-2026-10-12")
+    assert "small chore PR" in prompt
+    assert "directly on GitHub" in prompt and "push the branch" not in prompt
+    assert "independent review" in prompt
     # #550: a handoff with its closing comment, so the manager merges it with no agent.
-    assert "the closing comment" in job.prompt(SLUG, "chore/claude-prices-2026-10-12")
+    assert "the closing comment" in prompt
 
 
 def test_the_wiki_agent_changes_the_pages_and_the_manager_publishes_them() -> None:
@@ -1959,7 +1965,7 @@ def test_a_green_pr_the_manager_won_t_merge_goes_to_an_agent_told_why() -> None:
     look(made, merge())
 
     assert started(launcher) == ["PR #9 at a: CI: success"]
-    assert f"The manager left the merge to you: {why}." in launcher.started[0].job.prompt(SLUG, "x")
+    assert f"The manager could not merge: {why}." in launcher.started[0].job.prompt(SLUG, "x")
     assert said == [
         f"#7 (CI finished on PR #9: CI: success): left to an agent: {why}",
         "#7 (CI finished on PR #9: CI: success): started, opus/xhigh",

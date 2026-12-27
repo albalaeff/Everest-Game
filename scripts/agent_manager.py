@@ -249,8 +249,8 @@ class IssueJob(Job):
         "unblocked": "what it builds on has merged",
     }
     MERGE_MAIN: ClassVar[str] = (
-        " {what} merged since Claude's last word: begin by merging `origin/main` into the "
-        "branch (docs/conventions.md → Git workflow)."
+        " {what} merged since Claude's last word. Update your task branch from main on GitHub "
+        "(docs/conventions.md → Git workflow)."
     )
 
     task: Task
@@ -294,7 +294,7 @@ class IssueJob(Job):
         task = self.task
         what = f"#{self.slot}" if task.issue is not None else f"PR #{task.number}"
         subject = f"issue {what}" if task.issue is not None else what
-        unmerged = f" The manager left the merge to you: {self.unmerged}." if self.unmerged else ""
+        unmerged = f" The manager could not merge: {self.unmerged}." if self.unmerged else ""
         woken = ", ".join(f"#{number}" for number in task.woken)
         merge = self.MERGE_MAIN.format(what=woken) if woken else ""
         return (
@@ -304,7 +304,10 @@ class IssueJob(Job):
             f"python scripts/github.py handoffs {self.slot}`, then take the next step of "
             '"Working from GitHub issues". Before each comment, `uv run python '
             f"scripts/github.py show {self.slot} --new` shows only what's been said since "
-            "Claude's last. When the next move is "
+            "Claude's last. Follow AGENTS.md. Commit directly on GitHub and run tests only on "
+            "remote VMs or hosted CI. Resolve missing checks and obtain independent review. "
+            "Respect explicit holds and leave integration to the coordinator. "
+            "When the next move is "
             f"someone else's (an answer, a review, CI), end with a handoff comment on {what} "
             "(`--handoff --closing`) and stop: their move starts the next agent."
         )
@@ -384,11 +387,12 @@ class PricesJob(Job):
         return (
             f"{self.INTRO}, on {branch} of {slug}: the watcher read new prices of Claude's "
             f"API ({self.text}), and {self.FILE} here has the new rows.\n\n"
-            f"{self.RULES.format(what='them')} Commit them, push the branch and open a "
-            'small chore PR into main, with no issue ("Working from GitHub issues"). Then '
-            "post on the PR the handoff that carries the closing comment "
-            '("Working from GitHub issues", step 4; `--handoff --closing`) and stop: once '
-            "CI is green, the manager merges it (#550)."
+            f"{self.RULES.format(what='them')} Follow AGENTS.md. Commit directly on GitHub "
+            f"on {branch} and open a small chore PR into main with no issue. Obtain independent "
+            "review and check for holds. Only when the manager is the coordinator and CI is the "
+            "sole remaining check, include the closing comment in the handoff "
+            '("Working from GitHub issues", step 4). Otherwise hand off the next step. '
+            "Use `--handoff --closing` and stop."
         )
 
 
