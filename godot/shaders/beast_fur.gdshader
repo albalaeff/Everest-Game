@@ -5,6 +5,7 @@ render_mode diffuse_burley, cull_back, alpha_to_coverage;
 // cut away everywhere but where a hair passes through.
 const float LONG = .1; // COLOR.r of 1, in metres
 const float CELL = .00095;
+uniform bool cavalier = false;
 varying vec3 v_bind;
 varying vec3 v_nap;
 varying float v_light;
@@ -54,11 +55,18 @@ void fragment() {
 	float wide = length(dFdx(v_bind)), tall = length(dFdy(v_bind)), pixel = max(min(min(wide, tall) * 1.5, (wide + tall) * .5), 1e-6);
 	float lod = clamp(log2(pixel * 1.25 / CELL), 0., 5.), low = floor(lod), part = smoothstep(.15, .85, lod - low);
 	float blur = smoothstep(.9, 2.6, lod);
+	// Average the fine undercoat sooner on the spaniel. The longer
+	// feathering and whiskers have their own silhouette mesh.
+	if (cavalier) blur = max(blur, smoothstep(.00045, .0019, pixel) * .91);
 	float number, other;
 	float a = hairs(p, n, CELL * exp2(low), v_high, number);
 	if (part > .01) {
 		a = mix(a, hairs(p, n, CELL * exp2(low + 1.), v_high, other), part);
 		number = mix(number, other, part);
+	}
+	if (cavalier) {
+		a = mix(a, .93, .38 * (1. - v_high));
+		number = mix(number, .5, .60);
 	}
 	number = mix(number, .5, blur);
 	a = mix(a, clamp(1. - 1.1 * v_high, 0., 1.), blur);
@@ -70,9 +78,13 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = .25;
 	ALPHA_TEXTURE_COORDINATE = v_bind.xz * 800.;
 	vec3 c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
+	vec3 dyed = c;
 	// Duller at the root, and every hair its own.
 	c = mix(mix(vec3(grey_of(c)), c, .5) * .84, c * 1.05, smoothstep(.05, .7, v_high));
 	c *= (.88 + .24 * number) * mix(mix(mix(.62, .82, smoothstep(.25, .6, grey_of(c))), .84, blur), mix(1.12, .97, blur), smoothstep(0., .85, v_high));
+	if (cavalier) {
+		c = mix(c, dyed * (.89 + .15 * v_high), .78);
+	}
 	c *= mix(1., .5, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
 	AO = v_light * COLOR.g * mix(mix(.6, .9, blur), 1., v_high);
@@ -81,7 +93,7 @@ void fragment() {
 	SPECULAR = .22;
 	// Light comes through the tips.
 	BACKLIGHT = c * .30 * v_high * (1. - .6 * blur);
-	RIM = .12 * (1. - blur);
+	RIM = (cavalier ? .07 : .12) * (1. - blur);
 	RIM_TINT = .8;
 	// Every hair has a side turned to the light and one away from it.
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz;

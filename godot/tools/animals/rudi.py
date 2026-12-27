@@ -42,22 +42,40 @@ def face(p):
     out, f = abs(x), -z
     dome = smooth(0.701, 0.742, y) * smooth(0.405, 0.364, f)
     # Preserve volume at the nose and round the corners of the upper lip.
-    ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.034 * smooth(0.362, 0.47, f)
+    ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.041 * smooth(0.362, 0.47, f)
     ahead += 0.006 * dome * smooth(0.286, 0.36, f)
-    wide = x * (1.54 + 0.17 * smooth(0.38, 0.42, f) + 0.20 * dome)
-    high = y + 0.035 * dome + 0.010 * smooth(0.705, 0.740, y)
+    wide = x * (1.85 - 0.08 * smooth(0.38, 0.42, f) + 0.12 * dome)
+    high = y + 0.024 * dome + 0.006 * smooth(0.705, 0.740, y)
     high += 0.010 * smooth(0.38, 0.453, f) * smooth(0.64, 0.665, y)
-    high -= 0.007 * smooth(0.66, 0.624, y)
+    high -= 0.012 * smooth(0.66, 0.624, y)
+    # The nose leather is broad, with a clear vertical groove between the flews.
+    leather = smooth(0.432, 0.454, f) * smooth(0.638, 0.657, y)
+    wide += (0.16 + 0.12 * smooth(0.678, 0.661, y)) * x * leather
+    high += ((y - 0.669) * 0.96 - 0.003 * smooth(0.010, 0.0, out)) * leather
+    ahead += 0.010 * leather
+    # Paired nares curl out into a narrow side slit. Recess their centres
+    # and the philtrum in the mesh so the profile also catches the light.
+    r = np.hypot((abs(wide) - 0.0125) / 0.0062, (high - 0.675) / 0.0068)
+    ahead -= leather * (
+        0.005 * smooth(1.13, 0.22, r)
+        + 0.002 * smooth(0.003, 0, abs(wide)) * smooth(0.683, 0.663, high)
+    )
+    # Give each whisker pad its own low, rounded edge beside the chin.
+    jowl = smooth(0.377, 0.431, f) * smooth(0.672, 0.641, y) * smooth(0.611, 0.634, y)
+    lobe = np.exp(-(((out - 0.016) / 0.012) ** 2))
+    ahead += 0.009 * jowl * lobe
+    high -= 0.022 * jowl * lobe
+    wide += 0.22 * x * jowl
     # The globes and their sockets move together. Increase the round opening
     # and narrow the temporal angle from the street dog's sideward gaze.
     eye = np.array([0.0255, 0.704, 0.3585])
     a, b, c = out - eye[0], y - eye[1], f - eye[2]
     near = smooth(0.036, 0.012, np.sqrt(a * a + b * b + c * c))
-    angle = 0.145
-    projected = 0.0385 + 1.59 * (np.cos(angle) * a - np.sin(angle) * c)
+    angle = 0.236
+    projected = 0.048 + 1.76 * (np.cos(angle) * a - np.sin(angle) * c)
     wide += near * (np.sign(x) * projected - wide)
-    high += near * (0.706 + 1.78 * b - high)
-    ahead += near * (0.3615 + 1.57 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
+    high += near * (0.705 + 1.87 * b - high)
+    ahead += near * (0.365 + 1.65 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
     return np.c_[wide, high, -ahead]
 
 
@@ -69,11 +87,11 @@ def hanging_ear(h, names, side, sign):
     )
     t, a = t.ravel(), a.ravel()
     profile = np.maximum(0.001, np.sin(t * np.pi)) ** 0.42
-    wave = np.sin(a * 6 + t * 5 + np.sin(t * 10)) * 0.0036 + np.cos(a * 11 - t * 4) * 0.0019
-    width = (0.031 + 0.009 * t) * profile
-    length = (0.054 + 0.021 * t) * profile
-    x = 0.076 + 0.076 * (1 - (1 - t) ** 2.4) + (width + wave * profile) * np.sin(a)
-    y = 0.766 - 0.246 * t + 0.015 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
+    wave = np.sin(a * 6 + t * 5 + np.sin(t * 10)) * 0.005 + np.cos(a * 11 - t * 4) * 0.0031
+    width = (0.037 + 0.006 * t) * profile
+    length = (0.061 + 0.017 * t) * profile
+    x = 0.052 + 0.066 * (1 - (1 - t) ** 2.1) + (width + wave * profile) * np.sin(a)
+    y = 0.762 - 0.200 * t + 0.012 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
     z = -0.301 + 0.015 * t + (length + wave * profile) * np.cos(a) + 0.006 * np.sin(t * 9)
     # UV seam along the trailing edge. The front is one continuous island.
     uv = np.c_[0.009 + (0.5 if sign < 0 else 0) + 0.482 * a / (2 * np.pi), 0.785 + 0.209 * t]
@@ -110,7 +128,7 @@ def save(folder):
     for i, (name, parent, at) in enumerate(bones):
         if name.startswith("Ear"):
             at = np.array(
-                [(0.095, 0.752, -0.298), (0.137, 0.685, -0.289), (0.153, 0.594, -0.29)][
+                [(0.084, 0.752, -0.298), (0.105, 0.690, -0.289), (0.117, 0.614, -0.29)][
                     int(name[3]) - 1
                 ]
             )
@@ -125,20 +143,31 @@ def save(folder):
     # Round off the tucked flank and fill out the feathered lower legs.
     tail = sum(h.w[:, names.index("Tail" + str(i))] for i in range(1, 8))
     girth = smooth(0.22, 0.39, y) * smooth(0.61, 0.47, y) * (1 - tail)
-    h.p[:, 0] *= 1 + 0.13 * girth
-    h.p[:, 1] -= 0.044 * smooth(0.5, 0.32, y) * smooth(0.105, 0.23, z) * girth
+    ruff = (
+        smooth(0.392, 0.54, y)
+        * smooth(0.705, 0.599, y)
+        * smooth(0.04, 0.125, -z)
+        * smooth(0.33, 0.207, -z)
+    )
+    h.p[:, 0] *= 1 + 0.26 * girth + 0.37 * ruff
+    h.p[:, 1] -= (0.026 + 0.068 * smooth(-0.09, 0.18, z)) * smooth(0.54, 0.34, y) * girth
+    h.p[:, 2] -= ruff * 0.014 * smooth(0.12, 0.215, -z)
+    # Long, dense hair follows the contour of the thigh and forearm.
+    pads = w("Finger", "Toe")
+    curves = w("UpperArm", "Thigh") * smooth(0.52, 0.30, y)
+    h.p += h.n * ((0.012 * pads + 0.018 * curves + 0.008 * tail) * smooth(0.003, 0.035, y))[:, None]
     lower = w("Shin", "Foot", "LowerArm", "Hand")
-    h.p += h.n * (0.007 * lower * smooth(0.02, 0.085, y))[:, None]
+    h.p += h.n * (0.017 * lower * smooth(0.02, 0.085, y))[:, None]
     h._weld()
     normal = h.n
     bib = smooth(0.06, 0.24, -z) * smooth(0.28, 0.37, y) * smooth(0.656, 0.56, y)
     trouser = np.maximum(lower, w("Thigh", "UpperArm")) * smooth(-0.2, 0.8, normal[:, 2])
-    drape = np.maximum(0.040 * girth, np.maximum(0.070 * bib, 0.062 * trouser))
+    drape = np.maximum(0.022 * girth, np.maximum(0.052 * bib, 0.038 * trouser))
     mane = np.maximum(drape, 0.075 * tail)
-    paws = w("Toe", "Finger")
+    paws = pads
     hair = 0.018 + 0.013 * girth + 0.012 * lower + mane
     hair = hair * (1 - skull) + skull * (0.006 + 0.010 * smooth(0.4, 0.31, -z))
-    hair += paws * 0.010
+    hair += paws * 0.026
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
     comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.67 * tail]
     # Leave the corners of the eyes and nose on their own procedural UVs.
@@ -148,8 +177,8 @@ def save(folder):
         original = np.vstack([original, source])
         t = (source[:, 1] - 0.718) / 0.084
         bare = np.r_[bare, np.zeros(len(source))]
-        grow = np.r_[grow, 0.034 + 0.044 * smooth(0.05, 0.7, t) - 0.028 * smooth(0.74, 1, t)]
-        rake = 0.115 * np.sin(t * 16 + source[:, 2] * 98)
+        grow = np.r_[grow, 0.030 + 0.027 * smooth(0.05, 0.7, t) - 0.019 * smooth(0.74, 1, t)]
+        rake = 0.29 * np.sin(t * 21 + source[:, 2] * 98)
         comb = np.vstack([comb, np.c_[sign * rake, -np.ones(len(t)), rake + 0.11]])
         levels = [np.vstack([a, b]) for a, b in zip(levels, ears, strict=True)]
     n = h.n

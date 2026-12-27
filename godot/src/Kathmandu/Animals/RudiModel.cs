@@ -6,6 +6,7 @@ using Anatomy = Everest.Core.Kathmandu.Animals.Anatomy;
 using Flat = System.Numerics.Vector2;
 using Point = System.Numerics.Vector3;
 using Posture = Everest.Core.Kathmandu.Animals.Pose;
+using Rotation = System.Numerics.Quaternion;
 using static System.MathF;
 
 namespace Everest.Kathmandu.Animals;
@@ -15,7 +16,7 @@ namespace Everest.Kathmandu.Animals;
 internal sealed class RudiModel : IFurred
 {
     private const float Scale = .61f, Centre = -.11f, PadRadius = .022f;
-    private static readonly Looks Build = new(Size: Scale, Legs: .90f, Girth: 1.14f);
+    private static readonly Looks Build = new(Size: Scale, Legs: .90f, Girth: 1.18f, Skull: 1.075f);
     internal readonly Node3D Root = new() { Name = "Rudi", Visible = false };
     private readonly Body _body;
     private readonly Coats _coats;
@@ -182,6 +183,7 @@ internal sealed class RudiModel : IFurred
         _body.Lively = .66f * (1 - asleep);
         _body.Step(dt, spot, heading, ground ? speed : 0, _grade);
         Ears(dt, clock);
+        if (sit > 0) FoldTail();
         _voice.Position = Origin + V(_body.Rig[Joint.Jaw].At) * Scale;
         Contact(ground, sit, jump, floor);
     }
@@ -194,13 +196,14 @@ internal sealed class RudiModel : IFurred
         p.NeckTurn -= .37f * _watch;
         p.HeadTurn -= .63f * _watch;
         p.HeadRoll -= _tilt;
-        p.Neck += .21f * _pitch + .07f * _bark;
+        p.Neck += .21f * _pitch + .07f * _bark - .12f * (1 - _run);
+        dog.NoseAt = null;
         p.Head += _pitch + .16f * _bark;
         p.Jaw += .59f * _bark + .27f * _run;
         p.Tongue = .59f * _run;
         p.Breast -= .021f * _bark;
         p.Wag = .40f + .23f * _run + .56f * _rear + .45f * _round;
-        p.Tail = .90f;
+        p.Tail = .64f;
         if (!_ground) Passenger(ref p);
         else if (_rear > 0) Rise(ref p);
         else if (_bow > 0)
@@ -211,7 +214,7 @@ internal sealed class RudiModel : IFurred
             p.Arch -= .18f * _bow;
             p.Neck += .19f * _bow;
             p.Head += .22f * _bow;
-            p.Tail += .58f * _bow;
+            p.Tail += .30f * _bow;
             p.Jaw += .18f * _bow;
             p.Wag += .68f * _bow;
             p.ForeR = new() { Held = _bow, At = new(.088f, 0, -.320f), Lean = -1.15f * _bow };
@@ -291,14 +294,17 @@ internal sealed class RudiModel : IFurred
 
         var sitting = Stances.Dog.Rest(Stance.Sit, _body.Dice);
         var sleeping = Stances.Dog.Rest(Stance.Lie, _body.Dice);
-        // Curl with the nose towards the driver, clear of the door panel.
-        // Draw the paws under the chin within the length of the cushion.
-        sleeping.Neck = -1.18f;
-        sleeping.Crest = -.10f;
-        sleeping.NeckTurn = .87f;
-        sleeping.HeadTurn = .43f;
-        sleeping.Bend = .32f;
-        sleeping.Aft = .046f;
+        // Settle on the far hip first, leaving the near half of the cushion
+        // for the muzzle. Share the turn between the shoulders and the neck.
+        sitting.Neck = -.055f;
+        sleeping.Neck = -1.12f;
+        sleeping.Crest = -.12f;
+        sleeping.NeckTurn = .51f;
+        sleeping.HeadTurn = .08f;
+        sleeping.Turn = -.21f;
+        sleeping.Bend = .55f;
+        sleeping.Aside = -.115f;
+        sleeping.Aft = .044f;
         for (int i = 0; i < 4; i++)
         {
             float side = i % 2 == 0 ? 1 : -1;
@@ -306,27 +312,58 @@ internal sealed class RudiModel : IFurred
             paw.Held = 1;
             if (i < 2)
             {
-                paw.At = new(.066f * side, 0, -.20f);
+                paw.At = new(.066f * side, 0, -.158f);
                 paw.Lean = -.30f;
-                sleeping.Paws[i].At = new(.075f * side + .053f, 0, -.252f);
+                sleeping.Paws[i].At = new(.061f * side + .085f, 0, -.156f);
+                sleeping.Paws[i].Splay = side * .48f;
             }
-            else paw.At = new(.097f * side, 0, .134f);
+            else
+            {
+                paw.At = new(.097f * side, 0, .134f);
+                sleeping.Paws[i].At = new(.087f * side - .101f, 0, .195f);
+            }
         }
         var rest = Posture.Mix(sitting, sleeping, _lie);
         rest.Aside += .020f * _shift;
         rest.NeckTurn += p.NeckTurn * (1 - _lie);
         rest.HeadTurn += p.HeadTurn * (1 - _lie);
-        rest.Head = p.Head;
-        rest.HeadRoll = p.HeadRoll;
+        rest.Head = Ease.Lerp(p.Head, -.10f, _lie);
+        rest.HeadRoll = p.HeadRoll * (1 - _lie);
         rest.Lids = _asleep;
         rest.Tail = .13f;
         rest.TailSide = 1.66f;
         p = Posture.Mix(p, rest, _sit);
+
+        // The same four-link solve that lets the street dogs sniff a hand.
+        // Target in body space, over the folded wrists. Body eases the reach
+        // in and out independently of the descent and release of the chest.
+        if (_lie > .48f)
+            _body.NoseAt = _body.World(new(.175f, .122f, -.198f));
+    }
+
+    // Turn the plume round the haunch before it reaches the seat belt.
+    // Start each segment at the end of the previous one, keeping its length.
+    private void FoldTail()
+    {
+        var rig = _body.Rig;
+        var skin = _body.Breed.Shape;
+        for (int i = 0; i < 7; i++)
+        {
+            Joint joint = Joint.Tail1 + i;
+            var bone = rig[joint];
+            var at = i == 0 ? bone.At : rig[joint - 1].Point(skin[joint] - skin[joint - 1]);
+            var span = i < 6 ? skin[joint + 1] - skin[joint] : skin[joint] - skin[joint - 1];
+            float dip = Asin(Math.Clamp((at.Y - .060f) / span.Length(), -.4f, .42f));
+            var wrap = Turns.Of(dip - Atan2(-span.Y, span.Z), -1.18f - .35f * i, 0);
+            var aim = Turns.Between(bone.Turn(span), wrap.On(span));
+            var q = Rotation.Slerp(Rotation.Identity, aim, _sit);
+            rig[joint] = new(q.On(bone.X), q.On(bone.Y), q.On(bone.Z), at);
+        }
     }
 
     // Unlike the upright ears of the street dogs these hang by the cheek.
     // Keep their weight downward as the head tilts. The tips trail the root,
-    // fly back on a bound and fan out on the seat before the chin comes down.
+    // fly back on a bound and fold beside the paws as the chin comes down.
     private void Ears(float dt, float clock)
     {
         var rig = _body.Rig;
@@ -334,23 +371,23 @@ internal sealed class RudiModel : IFurred
         var head = rig[Joint.Head];
         float pitch = Asin(Math.Clamp(-head.Z.Y, -1, 1));
         float roll = Atan2(-head.X.Y, head.Y.Y);
-        float flop = _jump * .48f + _lie * .42f;
+        float flop = _jump * .35f + _lie * .20f;
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? 1 : -1;
             float trail = -.78f * pitch - flop - _run * .23f - _bark * .10f;
             float flutter = .05f * _run * Sin(clock * 18 + i * .4f);
             float back = _swing[i].Step(trail + flutter + side * _turn * .019f, 18, .63f, dt);
-            float outwards = .16f * _run + .21f * _jump + .22f * _lie + .013f * Abs(_turn);
-            float spread = _spread[i].Step(-.72f * roll - side * outwards, 15, .62f, dt);
-            float tip = _tips[i].Step((trail - back) * .55f - .39f * _lie, 13, .51f, dt);
+            float outwards = -.065f + .11f * _run + .15f * _jump + .008f * Abs(_turn);
+            float spread = _spread[i].Step(-.58f * roll - side * outwards, 15, .70f, dt);
+            float tip = _tips[i].Step((trail - back) * .45f - .33f * _lie, 13, .63f, dt);
             var baseJoint = Anatomy.On(Joint.Ear1R, i);
             var parent = Joint.Head;
             for (int j = 0; j < 3; j++)
             {
                 Joint joint = baseJoint + j;
                 var turn = j == 0 ? Turns.Of(back, 0, spread) : Turns.Pitch(tip);
-                rig[joint] = rig[parent] * new Frame(turn, skin[joint] - skin[parent]);
+                rig[joint] = rig[parent] * new Frame(turn, (skin[joint] - skin[parent]) * Build.Skull);
                 parent = joint;
             }
         }

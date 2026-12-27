@@ -54,42 +54,43 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     # White down the forehead, narrow between the eyes and wide again over
     # the stop. The blaze leans slightly towards his right at the crown.
     centre = 1.8 * np.sin((z - 707) * 0.096) + 0.9 * fleck
-    width = 5.6 + 12 * step(706, 742, z) + 9 * step(390, 433, x)
+    width = 5.2 + 9.9 * step(706, 742, z) + 9 * step(390, 433, x)
     blaze = width - np.abs(side - centre) + 0.85 * fringe
-    muzzle = x - 386 - 0.7 * (z - 672) - 0.7 * out + 2.1 * fringe + 3.2 * fleck
+    muzzle = x - 384 - 0.51 * (z - 672) - 0.49 * out + 2.1 * fringe + 3.2 * fleck
     chin = np.minimum(635 - z, x - 382 + 2 * fringe)
     white = step(-1.6, 1.6, np.maximum(np.maximum(blaze, muzzle), chin))
     face = step(244, 266, x + 3 * fringe) * step(588, 626, z - 0.45 * out)
     patch = patch * (1 - face) + face * (1 - white)
     # One small rusty tick on the right whisker pad.
-    dot = np.hypot((x - 431) / 5.4, (z - 656) / 3.1)
-    tick = step(1.25, 0.52, dot + 0.18 * fringe) * step(10, 21, side)
+    dot = np.hypot((x - 431) / 5.0, (z - 656) / 3.5)
+    tick = step(1.25, 0.52, dot + 0.18 * fringe) * step(10, 21, -side)
     ear = step(0.04, 0.70, ear)
     patch = np.maximum(np.maximum(patch, tick * 0.92), ear)
 
     # Chestnut changes from deeper russet on the back and cheek to amber
     # above each eye. The narrow dark rim fades into the surrounding hair.
-    russet = mix(dye("934419"), dye("be692f"), 0.49 + 0.46 * bloom + 0.22 * fleck)
+    russet = mix(dye("a4481c"), dye("c77032"), 0.49 + 0.46 * bloom + 0.22 * fleck)
     russet = mix(russet, dye("743516"), 0.38 * step(465, 552, z) * (1 - face) * (1 - ear))
     orbit = np.sqrt(((x - 368) / 15) ** 2 + ((out - 30) / 17) ** 2 + ((z - 705) / 13) ** 2)
     brow = np.hypot((x - 364) / 16, (z - 723) / 8)
-    russet = mix(russet, dye("d48b48"), step(1.6, 0.2, brow + 0.12 * strand) * 0.73)
-    russet = mix(russet, dye("542613"), step(2.0, 0.86, orbit + 0.11 * fringe))
-    russet = mix(russet, dye("1b1110"), step(1.07, 0.66, orbit + 0.06 * fine))
+    russet = mix(russet, dye("db8c45"), step(1.8, 0.2, brow + 0.12 * strand) * 0.78)
+    russet = mix(russet, dye("542613"), step(1.52, 0.80, orbit + 0.11 * fringe))
+    russet = mix(russet, dye("1b1110"), step(0.91, 0.65, orbit + 0.06 * fine))
     # Honey tips, dark roots and long, loose waves on the falling ears.
     curl = np.sin(0.31 * (x - 295) + 1.8 * np.sin(z * 0.20 + side * 0.19) + 2 * bloom)
     wave = 0.46 * lock + 0.27 * strand + 0.14 * fine + 0.60 * fleck + 0.26 * curl
     ends = step(711, 794, z + 8 * wave)
-    copper = mix(dye("73331a"), dye("c6753b"), 0.33 + 0.39 * ends + 0.31 * wave)
-    copper = mix(copper, dye("ebae71"), step(0.52, 1.64, wave) * (0.24 + 0.48 * ends))
+    copper = mix(dye("853816"), dye("dd965e"), 0.22 + 0.59 * ends + 0.29 * wave)
+    copper = mix(copper, dye("f1bd89"), step(0.37, 1.5, wave) * (0.24 + 0.48 * ends))
     russet = mix(russet, copper, ear)
     milk = mix(dye("fbf8f0"), dye("d8c5a9"), 0.13 + 0.18 * bloom + 0.31 * step(81, 2, z))
     # A soft grey shadow just below the nose, warm hair around the mouth.
     cleft = step(442, 458, x) * step(8, 1, out + fringe) * step(666, 649, z)
     milk = mix(milk, dye("463330"), cleft * 0.88)
+    milk = mix(milk, dye("cf9b85"), 0.43 * step(641, 617, z) * chin.clip(0, 1) * step(17, 3, out))
     colour = mix(milk, russet, patch)
     long_hair = step(0.009, 0.048, length)
-    tone = 0.12 * fine + 0.09 * strand + (0.04 + 0.10 * long_hair) * lock
+    tone = 0.072 * fine + 0.085 * strand + (0.055 + 0.075 * long_hair) * lock
     colour *= (1 + np.clip(tone, -0.54, 0.80) * (0.58 + 0.42 * patch))[..., None]
 
     # Lid and lip edges, warm pads and the damp charcoal nose. Eye glints

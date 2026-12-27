@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "beast.gdshaderinc"
 // A dog's or a cow's skin: nose, eyes, mouth, teeth, horns and claws, and, from further off, its coat as well.
 uniform bool cow = false;
+uniform bool cavalier = false;
 varying vec3 v_bind;
 varying flat vec4 v_own;
 varying flat vec2 v_what; // kind, furred
@@ -58,6 +59,21 @@ void fragment() {
 			c = mix(vec3(.0025), iris, smoothstep(.92, 1.10, length(e / vec2(.52, .27))));
 			c = mix(c, vec3(.012, .007, .006), smoothstep(.72, .82, r));
 			c = mix(c, vec3(.30, .22, .19), smoothstep(.86, .95, r));
+		} else if (cavalier) {
+			// Almost no sclera shows around a Cavalier's dark brown iris.
+			vec3 brown = mix(vec3(.043, .018, .008), vec3(.113, .046, .014), ray * .55);
+			c = mix(vec3(.003, .003, .005), brown, smoothstep(.53, .61, r));
+			c = mix(c, vec3(.009, .005, .004), smoothstep(.69, .89, r));
+			c = mix(c, vec3(.098, .079, .065), smoothstep(.96, 1., r) * .26);
+			// The smooth cornea picks up the sky and a small highlight.
+			// Follow the reflection as the gaze and the camera change.
+			vec3 glint = reflect(-VIEW, NORMAL);
+			float sky = smoothstep(.06, .85, glint.y);
+			vec2 offset = glint.xy - vec2(-.28, .39);
+			float spot = length(offset / vec2(.196, .102));
+			float glimmer = length((offset - vec2(.215, -.08)) / vec2(.059, .077));
+			float reflected = (.78 * (1. - smoothstep(.4, 1.1, spot)) + .33 * (1. - smoothstep(.3, 1.1, glimmer))) * smoothstep(.40, .83, glint.z);
+			EMISSION = vec3(.68, .84, 1.) * (.013 * sky + reflected);
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));
@@ -69,8 +85,8 @@ void fragment() {
 		// The lids' shadow on the ball.
 		c *= mix(.30, 1., smoothstep(1., .52, UV.y));
 		open = 1.;
-		rough = .05;
-		shine = .55;
+		rough = cavalier ? .10 : .05;
+		shine = cavalier ? .21 : .55;
 	} else if (kind == 2) {
 		c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 		float cell = pebbles(v_bind * (cow ? 210. : 640.)), far = smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
@@ -78,6 +94,18 @@ void fragment() {
 		NORMAL = raised(NORMAL, VERTEX, cell * (cow ? .00028 : .00016) * (1. - far));
 		rough = mix(.30, .42, far);
 		shine = .55;
+		if (cavalier) {
+			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(12.5, 675.);
+			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(5.8, 6.4));
+			float slit = abs(q.y + 3.9 - .12 * q.x) / 1.85 + abs(q.x - 6.) / 10.;
+			float groove = abs(v_bind.x) * 710. + smoothstep(.668, .683, v_bind.y);
+			float depth = min(min(opening, slit), groove);
+			float recess = 1. - smoothstep(.64, 1.19, depth);
+			float grain = soft_noise(v_bind * 525.);
+			c = mix(vec3(.030, .024, .025) * (.67 + .72 * grain), vec3(.0015, .001, .002), recess);
+			shine = (.25 + .22 * grain) * (1. - recess);
+			rough = .38 + .13 * grain + .25 * recess;
+		}
 	} else if (kind == 3) {
 		// Gums, tongue and palate, wet.
 		float blotch = soft_noise(v_bind * 120. + v_own.y * 9.), bud = soft_noise(v_bind * 1900.);
@@ -109,6 +137,13 @@ void fragment() {
 		c = mix(coat, skin, bare);
 		rough = mix(.72, .56, bare);
 		shine = mix(.16, .30, bare);
+		if (cavalier) {
+			// A thin tear line catches the light just inside the lower lid.
+			vec3 orbit = vec3(abs(v_bind.x) - .048, v_bind.y - .705, v_bind.z + .365);
+			float rim = bare * (1. - smoothstep(.021, .032, length(orbit))) * smoothstep(0., .006, -orbit.y);
+			rough = mix(rough, .16, rim);
+			shine = mix(shine, .54, rim);
+		}
 		BACKLIGHT = c * vec3(.30, .09, .06) * bare;
 		up = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);
 		NORMAL = raised(normalize(NORMAL + up), VERTEX, close * mix(clamp(relief, -.6, .6) * .0011, crease * .0004 + pore * .0001, bare));

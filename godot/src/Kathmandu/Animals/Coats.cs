@@ -81,6 +81,8 @@ internal sealed class Coats
             m.SetShaderParameter("stands", cow ? 1.1f : .5f);
         }
         _skin.SetShaderParameter("cow", cow);
+        _skin.SetShaderParameter("cavalier", name == "rudi");
+        _fur.SetShaderParameter("cavalier", name == "rudi");
         ArrayMesh[] meshes = [Make(kind.Levels[0], false), Make(kind.Levels[1], false), Make(kind.Levels[2], false), Make(kind.Levels[3], false), Make(kind.Levels[1], true), Make(kind.Levels[2], true), null!];
         meshes[6] = meshes[2];
         _faces = [.. meshes.Select(m => m.SurfaceGetArrayIndexLen(0) / 3)];

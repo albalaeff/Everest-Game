@@ -9,11 +9,13 @@ varying vec3 v_across;
 varying float v_light;
 varying flat vec4 v_own;
 varying flat float v_which;
+varying flat float v_whisker;
 
 void vertex() {
 	int row = 0;
 	mat4 m = pose_of(ivec4(CUSTOM0 * 255. + .5), CUSTOM1, row);
 	v_bind = VERTEX;
+	v_whisker = UV2.x;
 	v_own = texelFetch(bones, ivec2(own_at, row), 0);
 	v_which = fract(dot(UV, vec2(127.1, 311.7)) * 43.7);
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz + 1e-9);
@@ -38,15 +40,17 @@ void fragment() {
 	float hair = left <= 0. ? 0. : smoothstep(1., .55, off / (.95 * pow(left, .5) + .02));
 	float blur = smoothstep(.35, 1.1, fwidth(COLOR.b) * 7.);
 	// From far off, only the outline of a pointed tuft.
-	float tuft = smoothstep(1., .7, abs(COLOR.b * 2. - 1.) + along * .95);
-	ALPHA = mix(hair, tuft * .8, blur) * smoothstep(0., .06, along);
-	ALPHA_SCISSOR_THRESHOLD = .40;
+	float tuft = 1. - smoothstep(.58, 1., abs(COLOR.b * 2. - 1.) + along * .62);
+	float body = mix(hair, tuft, (.36 + .64 * blur)) * smoothstep(0., .06, along);
+	ALPHA = v_whisker > .5 ? 1. - smoothstep(.71, 1., along) : body;
+	ALPHA_SCISSOR_THRESHOLD = .36;
 	ALPHA_ANTIALIASING_EDGE = .25;
 	ALPHA_TEXTURE_COORDINATE = v_bind.xz * 800.;
 	vec3 c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 	float grey = grey_of(c);
-	c = mix(vec3(grey) * vec3(.80, .75, .71), c * vec3(1.12, 1.05, .94), smoothstep(.1, .8, along));
-	c *= (.80 + .40 * mix(number, .5, blur)) * mix(.80, 1.22, smoothstep(0., .9, along)) * mix(1., .52, wet);
+	c = mix(c, vec3(grey) * vec3(1.22, 1., .79), .14 * along);
+	c *= (.90 + .20 * mix(number, .5, blur)) * mix(.87, 1.12, smoothstep(0., .9, along)) * mix(1., .52, wet);
+	if (v_whisker > .5) c = vec3(.96, .89, .78);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
 	AO = v_light * mix(COLOR.g, 1., .5 * along) * mix(.72, 1., along);
 	AO_LIGHT_AFFECT = .3;
@@ -56,5 +60,5 @@ void fragment() {
 	RIM = .12;
 	RIM_TINT = .8;
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
-	NORMAL = normalize(n + (VIEW_MATRIX * vec4(v_across, 0.)).xyz * (fract(across) - .5) * .8 * (1. - blur));
+	NORMAL = normalize(n + (VIEW_MATRIX * vec4(v_across, 0.)).xyz * (fract(across) - .5) * .36 * (1. - blur));
 }

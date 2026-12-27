@@ -12,15 +12,20 @@ internal static class RudiCoat
 {
     internal static Hide Feathering(Hide skin)
     {
-        const int steps = 10, locks = 1950;
+        const int steps = 10, locks = 2560, whiskers = 20;
         int count = locks * (steps + 1) * 2;
         var tufts = new Hide(new float[count * 3], new float[count * 3], new float[count * 3],
             new float[count * 2], new byte[count], new byte[count], new byte[count], new byte[count],
             new byte[count * 4], new byte[count * 4], new ushort[locks * steps * 6]);
         var roots = new List<int>();
+        List<int>[] cheeks = [[], []];
         for (int i = 0; i < skin.Count; i++)
         {
-            if (skin.Kinds[i] != 0 || skin.Hair[i] < 67 || skin.Bare[i] > 70) continue;
+            if (skin.Kinds[i] != 0) continue;
+            var at = At(skin.Points, i);
+            if (Mathf.Abs(at.X) > .030f && at.Y is > .635f and < .665f && at.Z < -.395f)
+                cheeks[at.X < 0 ? 0 : 1].Add(i);
+            if (skin.Hair[i] < 67 || skin.Bare[i] > 70) continue;
             for (int k = 0; k < skin.Hair[i] / 60; k++) roots.Add(i);
         }
 
@@ -32,17 +37,29 @@ internal static class RudiCoat
         int j = 0, face = 0;
         for (int k = 0; k < locks; k++)
         {
-            int i = roots[random.Next(roots.Count)];
+            bool whisker = k < whiskers && cheeks[k % 2].Count > 0;
+            var pool = whisker ? cheeks[k % 2] : roots;
+            int i = pool[random.Next(pool.Count)];
             var p = At(skin.Points, i);
             var n = At(skin.Normals, i);
             var comb = At(skin.Comb, i);
             var across = n.Cross(comb).Normalized();
             var joint = (Joint)skin.Bones[i * 4];
             bool ear = joint is >= Joint.Ear1R and <= Joint.Ear3R or >= Joint.Ear1L and <= Joint.Ear3L;
-            float length = skin.Hair[i] * (.1f / 255) * Pick(1.03f, 1.52f);
-            float width = Pick(.0027f, .0061f);
-            float bend = length * (ear ? .066f : .032f), phase = Pick(0, Mathf.Tau);
-            float frequency = Pick(8, 13), splay = Pick(-.22f, .22f);
+            float length = skin.Hair[i] * (.1f / 255) * Pick(.93f, 1.26f);
+            float width = ear ? Pick(.005f, .0095f) : Pick(.0034f, .0062f);
+            float bend = length * (ear ? .10f : .034f);
+            // Neighbouring locks follow the same wave down the ear, then
+            // separate toward their tips. Keep the short body hairs sleek.
+            float phase = ear ? p.Y * 121 + p.Z * 83 + Pick(-.4f, .4f) : Pick(0, Mathf.Tau);
+            float frequency = ear ? -length * 136 : Pick(6, 10), splay = Pick(-.15f, .15f);
+            if (whisker)
+            {
+                length = Pick(.035f, .077f);
+                width = Pick(.00030f, .00058f);
+                comb = new Vector3(Mathf.Sign(p.X), Pick(-.42f, .24f), Pick(-.48f, .28f)).Normalized();
+                across = Vector3.Up;
+            }
             p += across * Pick(-.004f, .004f) - n * .002f;
             for (int row = 0; row <= steps; row++)
             {
@@ -50,7 +67,9 @@ internal static class RudiCoat
                 var path = comb * (.92f * u) + n * (.34f * u + .105f * Mathf.Sin(Mathf.Pi * u))
                     + (Vector3.Down * (ear ? .27f : .16f) + across * splay) * (u * u);
                 var curl = n * Mathf.Cos(wave) + across * Mathf.Sin(wave);
-                var point = p + path * length + curl * (u * bend);
+                var point = whisker
+                    ? p + length * u * (comb + Vector3.Down * (.40f * u))
+                    : p + path * length + curl * (u * bend);
                 // Even the fringe at the ankle finishes above the pad.
                 point.Y = Mathf.Max(.011f, point.Y);
                 var light = (n + curl * (.33f * u)).Normalized();
@@ -62,6 +81,7 @@ internal static class RudiCoat
                     Array.Copy(skin.Uv, i * 2, tufts.Uv, j * 2, 2);
                     Array.Copy(skin.Bones, i * 4, tufts.Bones, j * 4, 4);
                     Array.Copy(skin.Weights, i * 4, tufts.Weights, j * 4, 4);
+                    tufts.Kinds[j] = (byte)(whisker ? 1 : 0);
                     tufts.Hair[j] = (byte)(255 * u);
                     tufts.Open[j] = skin.Open[i];
                     tufts.Bare[j] = (byte)(255 * edge);
