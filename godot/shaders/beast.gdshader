@@ -62,18 +62,22 @@ void fragment() {
 		} else if (cavalier) {
 			// Almost no sclera shows around a Cavalier's dark brown iris.
 			vec3 brown = mix(vec3(.057, .023, .009), vec3(.142, .068, .024), ray * .58);
-			c = mix(vec3(.003, .003, .005), brown, smoothstep(.49, .59, r));
+			c = mix(vec3(.003, .003, .005), brown, smoothstep(.46, .54, r));
 			c = mix(c, vec3(.009, .005, .004), smoothstep(.69, .89, r));
 			c = mix(c, vec3(.098, .079, .065), smoothstep(.96, 1., r) * .26);
 			// The smooth cornea picks up the sky and a small highlight.
 			// Follow the reflection as the gaze and the camera change.
 			vec3 glint = reflect(-VIEW, NORMAL);
 			float sky = smoothstep(.06, .85, glint.y);
-			vec2 offset = glint.xy - vec2(-.28, .39);
-			float spot = length(offset / vec2(.222, .134));
+			vec2 offset = glint.xy - vec2(-.35, .46);
+			float spot = length(vec2(offset.x, offset.y + .24 * offset.x) / vec2(.228, .120));
 			float glimmer = length((offset - vec2(.215, -.08)) / vec2(.059, .077));
 			float reflected = (.78 * (1. - smoothstep(.4, 1.1, spot)) + .33 * (1. - smoothstep(.3, 1.1, glimmer))) * smoothstep(.40, .83, glint.z);
-			EMISSION = vec3(.68, .84, 1.) * (.012 * sky + reflected + .035 * exp(-.44 * spot * spot) * max(glint.z, 0.));
+			// Faint, warm light carried round the lower iris. Keep the
+			// pupil black and break up the edge with the radial fibres.
+			float amber = smoothstep(.45, .61, r) * (1. - smoothstep(.66, .85, r));
+			amber *= (.64 + .36 * ray) * (1. - smoothstep(-.6, .38, e.y));
+			EMISSION = vec3(.035, .012, .004) * amber + vec3(.68, .84, 1.) * (.007 * sky + reflected + .023 * exp(-.44 * spot * spot) * max(glint.z, 0.));
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));
@@ -86,7 +90,7 @@ void fragment() {
 		c *= mix(.30, 1., smoothstep(1., .52, UV.y));
 		open = 1.;
 		rough = cavalier ? .10 : .05;
-		shine = cavalier ? .21 : .55;
+		shine = cavalier ? .15 : .55;
 	} else if (kind == 2) {
 		c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 		float cell = pebbles(v_bind * (cow ? 210. : 640.)), far = smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
@@ -95,10 +99,10 @@ void fragment() {
 		rough = mix(.30, .42, far);
 		shine = .55;
 		if (cavalier) {
-			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(12.5, 675.);
+			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(12.5, 671.);
 			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(5.8, 6.4));
 			float slit = abs(q.y + 3.9 - .12 * q.x) / 1.85 + abs(q.x - 6.) / 10.;
-			float groove = abs(v_bind.x) * 710. + smoothstep(.668, .683, v_bind.y);
+			float groove = abs(v_bind.x) * 950. + smoothstep(.665, .679, v_bind.y);
 			float depth = min(min(opening, slit), groove);
 			float recess = 1. - smoothstep(.64, 1.19, depth);
 			float grain = soft_noise(v_bind * 525.);

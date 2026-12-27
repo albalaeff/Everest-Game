@@ -111,6 +111,29 @@ internal sealed class RudiModel : IFurred
         return World(pad.At + pad.Y * (PadRadius / Scale));
     }
 
+    // Door review uses the blended leg surface, including the hocks behind
+    // the toe markers. A toe alone can clear the board while a heel clips it.
+    internal float LegClearance(Transform3D carInverse)
+    {
+        var skin = _body.Breed.Shape.Levels[0];
+        var local = carInverse * Root.GlobalTransform;
+        float nearest = float.PositiveInfinity;
+        for (int i = 0; i < skin.Count; i++)
+        {
+            if (skin.Points[3 * i + 1] > .26f) continue;
+            Point bind = new(skin.Points[3 * i], skin.Points[3 * i + 1], skin.Points[3 * i + 2]);
+            Point posed = default;
+            for (int j = 4 * i; j < 4 * i + 4; j++)
+                if (skin.Weights[j] > 0)
+                    posed += _body.Rig.Skin((Joint)skin.Bones[j], bind) * (skin.Weights[j] / 255f);
+            var at = local * (Origin + V(posed) * Scale);
+            // Include the step, tread and brackets modelled in fleet/hero.py.
+            var gap = (at - new Vector3(.94f, -.336f, -.02f)).Abs() - new Vector3(.130f, .037f, .87f);
+            nearest = Min(nearest, Max(gap.X, Max(gap.Y, gap.Z)));
+        }
+        return nearest;
+    }
+
     // Use the same contact shadow as the street dogs. Sample the actual
     // tiles, crosswalk and grades outdoors and the tilted cushion in the car.
     private void Contact(bool ground, float sit, float jump, Func<Vector3, float> floor)
@@ -199,7 +222,7 @@ internal sealed class RudiModel : IFurred
         p.Neck += .21f * _pitch + .07f * _bark - .12f * (1 - _run);
         dog.NoseAt = null;
         p.Head += .70f * _pitch + .16f * _bark;
-        p.Lids = .065f * (1 - _run);
+        p.Lids = .116f * (1 - _run);
         p.Jaw += .59f * _bark + .27f * _run;
         p.Tongue = .59f * _run;
         p.Breast -= .021f * _bark;
@@ -287,7 +310,7 @@ internal sealed class RudiModel : IFurred
             bool front = i < 2;
             var pad = front ? _body.Breed.ForeHome : _body.Breed.HindHome;
             if (i % 2 != 0) pad.X = -pad.X;
-            pad += new Point(0, front ? .16f : .13f, front ? -.065f : .062f) * _jump;
+            pad += new Point(0, front ? .16f : .17f, front ? -.040f : -.068f) * _jump;
             p.Paws[i] = new() { Held = 1, At = pad, Lean = -.27f - .64f * _jump, Toes = -.53f * _jump };
         }
         p.Head += .12f * _jump;

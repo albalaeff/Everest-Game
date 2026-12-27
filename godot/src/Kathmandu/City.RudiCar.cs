@@ -7,7 +7,9 @@ public partial class City
     // Cabin.glb's two cushions slope up towards their front edge. All these
     // marks are on the chassis, whose origin is .67 m above a level road.
     private static readonly Vector3 RudiSeat = new(-.395f, .150f, .002f);
-    private static readonly Vector3 RudiSill = new(1.39f, -.67f, -.045f);
+    // The running board ends 1.07 m from the centreline. Clear the
+    // trailing hocks before extending the legs for the street landing.
+    private static readonly Vector3 RudiSill = new(1.56f, -.67f, -.027f);
     private static readonly Vector3 RudiWaitOutside = new(2.19f, -.67f, .65f);
     private static readonly Vector3 RudiLeave = new(1.39f, -.67f, 1.18f);
     private bool _rudiAboard, _rudiCut;
@@ -137,7 +139,9 @@ public partial class City
             // Ballistic height between unequal supports. The paws tuck after
             // takeoff and extend again just before contact, not between jumps.
             local.Y += 4.905f * duration * duration * u * (1 - u);
-            _rudiJump = Mathf.SmoothStep(0, .28f, u) * (1 - Mathf.SmoothStep(.64f, 1, u));
+            // At the lower end of the flight the rear paws still have to
+            // clear the step. Fold quickly on takeoff and reach late on exit.
+            _rudiJump = Mathf.SmoothStep(0, first ? .20f : .28f, u) * (1 - Mathf.SmoothStep(.64f, 1, u));
             // Turn during the bound, before the paws touch the cushion.
             float yaw = Mathf.Lerp(side * Mathf.Pi / 2, -.18f, Mathf.SmoothStep(push, over, t));
             RudiInCabin(local, yaw, first ? u : 1);

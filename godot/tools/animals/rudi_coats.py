@@ -54,8 +54,8 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     # White down the forehead, narrow between the eyes and wide again over
     # the stop. The blaze leans slightly towards his right at the crown.
     centre = 1.6 * np.sin((z - 707) * 0.096) + 0.9 * fleck
-    width = 5.9 + 9.2 * step(706, 735, z) + 9 * step(390, 433, x)
-    blaze = width - np.abs(side - centre) + 0.85 * fringe
+    width = 6.6 + 9.8 * step(709, 737, z) + 9 * step(390, 433, x)
+    blaze = width - np.abs(side - centre) + 1.18 * fringe
     muzzle = x - 384 - 0.51 * (z - 672) - 0.49 * out + 2.1 * fringe + 3.2 * fleck
     chin = np.minimum(635 - z, x - 382 + 2 * fringe)
     white = step(-1.6, 1.6, np.maximum(np.maximum(blaze, muzzle), chin))
@@ -72,9 +72,9 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     russet = mix(dye("a4481c"), dye("c77032"), 0.49 + 0.46 * bloom + 0.22 * fleck)
     russet = mix(russet, dye("743516"), 0.38 * step(465, 552, z) * (1 - face) * (1 - ear))
     orbit = np.sqrt(((x - 368) / 15) ** 2 + ((out - 30) / 17) ** 2 + ((z - 705) / 13) ** 2)
-    brow = np.hypot((x - 364) / 16, (z - 723) / 8)
-    russet = mix(russet, dye("db8c45"), step(1.8, 0.2, brow + 0.12 * strand) * 0.78)
-    russet = mix(russet, dye("6c351a"), step(1.39, 0.78, orbit + 0.11 * fringe))
+    brow = np.hypot((x - 364) / 16, (z - 722) / 9)
+    russet = mix(russet, dye("d98235"), step(1.8, 0.2, brow + 0.12 * strand) * 0.78)
+    russet = mix(russet, dye("6c351a"), step(1.27, 0.71, orbit + 0.11 * fringe))
     russet = mix(russet, dye("1b1110"), step(0.88, 0.62, orbit + 0.06 * fine))
     # Honey tips, dark roots and long, loose waves on the falling ears.
     curl = np.sin(0.31 * (x - 295) + 1.8 * np.sin(z * 0.20 + side * 0.19) + 2 * bloom)
@@ -87,7 +87,7 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     # A soft grey shadow just below the nose, warm hair around the mouth.
     cleft = step(442, 458, x) * step(8, 1, out + fringe) * step(666, 649, z)
     milk = mix(milk, dye("463330"), cleft * 0.88)
-    milk = mix(milk, dye("cf9b85"), 0.43 * step(641, 617, z) * chin.clip(0, 1) * step(17, 3, out))
+    milk = mix(milk, dye("d4967f"), 0.50 * step(643, 617, z) * chin.clip(0, 1) * step(17, 3, out))
     colour = mix(milk, russet, patch)
     long_hair = step(0.009, 0.048, length)
     tone = 0.072 * fine + 0.085 * strand + (0.055 + 0.075 * long_hair) * lock

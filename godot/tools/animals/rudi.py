@@ -45,19 +45,21 @@ def face(p):
     ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.041 * smooth(0.362, 0.47, f)
     ahead += 0.006 * dome * smooth(0.286, 0.36, f)
     wide = x * (1.85 - 0.08 * smooth(0.38, 0.42, f) + 0.12 * dome)
-    high = y + 0.024 * dome + 0.006 * smooth(0.705, 0.740, y)
-    high += 0.010 * smooth(0.38, 0.453, f) * smooth(0.64, 0.665, y)
-    high -= 0.012 * smooth(0.66, 0.624, y)
+    # The brow rises in a continuous arc between the low ear roots.
+    crown = smooth(0.713, 0.747, y) * smooth(0.392, 0.35, f)
+    high = y + 0.023 * dome + 0.012 * crown * smooth(0.054, 0.0, out)
+    high += 0.006 * smooth(0.38, 0.453, f) * smooth(0.64, 0.665, y)
+    high -= 0.018 * smooth(0.669, 0.620, y)
     # The nose leather is broad, with a clear vertical groove between the flews.
     leather = smooth(0.432, 0.454, f) * smooth(0.638, 0.657, y)
     # Round the lower corners into the central cleft, with broad alae.
     lower = smooth(0.666, 0.657, y)
-    wide += (0.15 + 0.20 * smooth(0.671, 0.664, y) - 0.96 * lower) * x * leather
+    wide += (0.08 + 0.54 * smooth(0.671, 0.664, y) - 1.13 * lower) * x * leather
     high += ((y - 0.669) * 0.81 + 0.0045 * lower * smooth(0.001, 0.009, out)) * leather
     ahead += 0.010 * leather
     # Paired nares curl out into a narrow side slit. Recess their centres
     # and the philtrum in the mesh so the profile also catches the light.
-    r = np.hypot((abs(wide) - 0.0125) / 0.0062, (high - 0.675) / 0.0068)
+    r = np.hypot((abs(wide) - 0.0125) / 0.0062, (high - 0.671) / 0.0068)
     ahead -= leather * (
         0.005 * smooth(1.13, 0.22, r)
         + 0.002 * smooth(0.003, 0, abs(wide)) * smooth(0.683, 0.663, high)
@@ -67,8 +69,12 @@ def face(p):
     lobe = np.exp(-(((out - 0.015) / 0.015) ** 2))
     ahead += 0.008 * jowl * lobe
     high -= 0.007 * jowl * lobe
-    high -= 0.006 * smooth(0.380, 0.426, f) * smooth(0.659, 0.632, y) * smooth(0.006, 0.020, out)
-    wide += 0.17 * x * jowl
+    high -= 0.009 * smooth(0.380, 0.426, f) * smooth(0.659, 0.632, y) * smooth(0.006, 0.020, out)
+    wide += 0.076 * x * jowl
+    # Taper the nose bridge into the stop and let the white cheeks fall
+    # alongside the lips. Keep the lower jaw broad when the mouth opens.
+    wide *= 1 - 0.064 * smooth(0.377, 0.418, f) * smooth(0.455, 0.424, f)
+    high -= 0.004 * smooth(0.642, 0.620, y) * smooth(0.361, 0.405, f) * smooth(0.022, 0.0, out)
     # The globes and their sockets move together. Increase the round opening
     # and narrow the temporal angle from the street dog's sideward gaze.
     eye = np.array([0.0255, 0.704, 0.3585])
@@ -77,8 +83,8 @@ def face(p):
     angle = 0.236
     projected = 0.048 + 1.76 * (np.cos(angle) * a - np.sin(angle) * c)
     wide += near * (np.sign(x) * projected - wide)
-    high += near * (0.705 + 1.87 * b - high)
-    ahead += near * (0.365 + 1.65 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
+    high += near * (0.705 + 1.77 * b - 0.15 * a - high)
+    ahead += near * (0.364 + 1.59 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
     return np.c_[wide, high, -ahead]
 
 
@@ -94,7 +100,7 @@ def hanging_ear(h, names, side, sign):
     width = (0.037 + 0.006 * t) * profile
     length = (0.061 + 0.017 * t) * profile
     x = 0.052 + 0.066 * (1 - (1 - t) ** 2.1) + (width + wave * profile) * np.sin(a)
-    y = 0.762 - 0.200 * t + 0.012 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
+    y = 0.764 - 0.204 * t + 0.012 * np.sin(t * np.pi * 2) + 0.009 * profile * np.cos(a)
     z = -0.301 + 0.015 * t + (length + wave * profile) * np.cos(a) + 0.006 * np.sin(t * 9)
     # UV seam along the trailing edge. The front is one continuous island.
     uv = np.c_[0.009 + (0.5 if sign < 0 else 0) + 0.482 * a / (2 * np.pi), 0.785 + 0.209 * t]
@@ -170,7 +176,12 @@ def save(folder):
     paws = pads
     hair = 0.018 + 0.013 * girth + 0.012 * lower + mane
     hair = hair * (1 - skull) + skull * (0.006 + 0.010 * smooth(0.4, 0.31, -z))
-    hair += paws * 0.026
+    # A short moustache over the mobile lip. The fringe falls with
+    # the upper jaw rather than stretching the mouth on each bark.
+    muzzle = smooth(0.388, 0.420, -z) * smooth(0.672, 0.649, y) * smooth(0.627, 0.640, y)
+    muzzle *= smooth(0.002, 0.017, abs(x)) * (h.kind == 0)
+    hair += 0.019 * muzzle + paws * 0.026
+    comb += np.c_[x * muzzle * 12, -3 * muzzle, -0.3 * muzzle]
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
     comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.39 * tail]
     # Leave the corners of the eyes and nose on their own procedural UVs.

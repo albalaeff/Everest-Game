@@ -12,12 +12,13 @@ internal static class RudiCoat
 {
     internal static Hide Feathering(Hide skin)
     {
-        const int steps = 10, locks = 2560, whiskers = 20;
+        const int steps = 10, locks = 2780, whiskers = 20, fringe = 220;
         int count = locks * (steps + 1) * 2;
         var tufts = new Hide(new float[count * 3], new float[count * 3], new float[count * 3],
             new float[count * 2], new byte[count], new byte[count], new byte[count], new byte[count],
             new byte[count * 4], new byte[count * 4], new ushort[locks * steps * 6]);
         var roots = new List<int>();
+        var muzzle = new List<int>();
         List<int>[] cheeks = [[], []];
         for (int i = 0; i < skin.Count; i++)
         {
@@ -25,6 +26,9 @@ internal static class RudiCoat
             var at = At(skin.Points, i);
             if (Mathf.Abs(at.X) > .030f && at.Y is > .635f and < .665f && at.Z < -.395f)
                 cheeks[at.X < 0 ? 0 : 1].Add(i);
+            if (at.Z < -.398f && at.Y is > .624f and < .652f && Mathf.Abs(at.X) > .010f &&
+                skin.Bare[i] < 80 && (Joint)skin.Bones[4*i] == Joint.Head)
+                muzzle.Add(i);
             if (skin.Hair[i] < 67 || skin.Bare[i] > 70) continue;
             for (int k = 0; k < skin.Hair[i] / 60; k++) roots.Add(i);
         }
@@ -38,7 +42,8 @@ internal static class RudiCoat
         for (int k = 0; k < locks; k++)
         {
             bool whisker = k < whiskers && cheeks[k % 2].Count > 0;
-            var pool = whisker ? cheeks[k % 2] : roots;
+            bool lip = k >= locks - fringe && muzzle.Count > 0;
+            var pool = whisker ? cheeks[k % 2] : lip ? muzzle : roots;
             int i = pool[random.Next(pool.Count)];
             var p = At(skin.Points, i);
             var n = At(skin.Normals, i);
@@ -54,6 +59,16 @@ internal static class RudiCoat
             // separate toward their tips. Keep the short body hairs sleek.
             float phase = ear ? p.Y * 121 + p.Z * 83 + Pick(-.4f, .4f) : Pick(0, Mathf.Tau);
             float frequency = ear ? -length * 136 : Pick(6, 10), splay = Pick(-.15f, .15f);
+            if (lip)
+            {
+                // Fine guard hairs soften the line where the white pads
+                // overlap the pink chin. Leave the centre parting clear.
+                length = Pick(.012f, .024f);
+                width = Pick(.0010f, .0024f);
+                comb = new Vector3(p.X * 4, -1, -.12f).Normalized();
+                across = n.Cross(comb).Normalized();
+                bend = .0005f;
+            }
             if (whisker)
             {
                 length = Pick(.035f, .077f);
