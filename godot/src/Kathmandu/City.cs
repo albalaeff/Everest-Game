@@ -113,6 +113,7 @@ public partial class City : Node3D
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_STROLL") != "") CallDeferred(nameof(Stroll));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HILL") != "") CallDeferred(nameof(CheckHill));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));
     }
 
     private void ReturnToArrivals()
@@ -287,7 +288,13 @@ public partial class City : Node3D
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (HillAction(false) != "") HillAction(true);
-        else if (OldTownAction(true) != "" || TouchWheels()) return;
+        // In the order the prompts come in, so that E does what is written.
+        else if (OldTownAction(false) != "")
+        {
+            LeaveBe();
+            OldTownAction(true);
+        }
+        else if (Pet() || TouchWheels()) return;
         else _life.Hello(Player, _yaw);
     }
 
@@ -361,6 +368,7 @@ public partial class City : Node3D
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
             move = AlongTheWall(move, ref speed);
+            move = ByTheAnimal(move, ref speed);
             var last = _feet.Position;
             _passage.Walk(dt, _yaw, move * speed, EyeLead);
             if (!Trip.Stowed) Tow(last, dt);
@@ -373,7 +381,9 @@ public partial class City : Node3D
         if (Loading || AtDoor || Driving) _passage.Rest(dt, Driving ? null : _yaw);
         if (Trip.Stowed) RideAlong();
         Kora(dt);
+        Petting(dt);
         _life.DoorInUse = AtDoor;
+        (_life.Animals.Yaw, _life.Animals.Low) = (_yaw, _cue.Squat + .22f * _cue.Bend);
         _life.Step(dt, Player, Vehicle.Position, DriverView);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
@@ -391,8 +401,11 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
         if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
-        if (Prompt == "") Prompt = WheelPrompt;
-        if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
+        if (Prompt == "") Prompt = PetPrompt;
+        // With a hand on an animal or on the wheels, E takes it away.
+        bool held = _pets != null || _turning;
+        if (Prompt == "" && !held) Prompt = WheelPrompt;
+        if (!Driving && !AtDoor && Prompt == "" && !held && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -415,6 +428,8 @@ public partial class City : Node3D
         float glance = Glance;
         float lean = EyeLead;
         float bend = .22f * _cue.Bend;
+        // Bent over an animal the shoulders come forward too.
+        lean += .11f * _low;
         float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
         return new(Basis.FromEuler(new(_pitch - .06f * glance * _trail, _yaw, 0)),
@@ -466,6 +481,7 @@ public partial class City : Node3D
             _life.Draw();
             _troupe.End();
             _occupants.Step(dt, eye);
+            _life.Animals.Show(eye);
             _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);

@@ -28,7 +28,7 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 | --- | --- |
 | Switch between first-person and follow views on foot or while loading | C |
 | Walk, look, run | W A S D, mouse, Shift |
-| Interact, enter or exit the 4×4 | E |
+| Interact, enter or exit the 4×4, pet a dog, touch a cow | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
 | Handbrake, horn, headlights, recover | Space, H, L, R |
@@ -41,6 +41,10 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 ## Asan in the morning
 
 Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Follow one of the cart men: he draws up at a stall that has run out, carries his crates over one by one, takes the empties back and pulls on. Walk up to the pigeons and they step aside, then flutter off. Run at them and the whole flock goes up over the roofs. After a shower the paving stays wet, and at dusk the lamps come on.
+
+## The street's dogs and cows
+
+Walk up to a dog slowly. Most come to sniff your hand, and one that lets you can be petted with **E**. A shy one wants you to stand still first, and one that guards its street barks at you. Cows go their own way, chew and look after their calves; **E** touches one. More in [their notes](../docs/kathmandu-animals.md).
 
 ## Swayambhu, the Monkey Temple
 
@@ -124,6 +128,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 - Swayambhu's outlines and stair are © OpenStreetMap contributors, ODbL 1.0, and its valley comes from the same Copernicus grid. Its sources, licences and sounds are in [its notes](../docs/swayambhu.md#licences) and [recording credits](sounds/temple/CREDITS.md).
 - [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft and the Rocketbox team, MIT. Full adult meshes, skeletal rigs, colour and normal textures and walk and stop poses were converted in Blender for Godot. The desk scene also uses a short head movement from the [document inspection clip](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_documents_check.max.fbx). The full notice is in climbers/city/LICENSE.md in source and Credits/city-LICENSE.md in the Windows preview.
 - The traffic policeman's gloved hands are made from [Hand Scan Rigged And Animated](https://sketchfab.com/3d-models/hand-scan-rigged-and-animated-2ceff81e5d8c48849ad86e7330c54344) by [Dakta.Grower.Nzl](https://sketchfab.com/Dakta.Grower.Nzl), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): opened flat, mirrored and dressed as white cotton. His face and build are Rocketbox figures in a uniform made for this game.
+- The street dogs are made from the dog of [dm_control](https://github.com/google-deepmind/dm_control) by The dm_control Authors, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). What was changed is told in animals/LICENSE.md in source and Credits/animals-LICENSE.md in the Windows preview. The cows are original. Their [sounds](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/animals/CREDITS.md) were generated with ElevenLabs for non-commercial use.
 - [Poly Haven](https://polyhaven.com/license), CC0. [Red Brick](https://polyhaven.com/a/red_brick) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel. [Asphalt 03](https://polyhaven.com/a/asphalt_03) by Charlotte Baglioni and Dario Barresi. [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter) by Dario Barresi, Rico Cilliers and Charlotte Baglioni. [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest was the original preview sky. The valley now uses Everest’s procedural sky. See [terrain texture credits](textures/CREDITS.md) for the reused stone and gravel maps.
 - [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari), © 2022 The Noto Project Authors under the SIL Open Font License 1.1. Inter and Jost are the existing Everest fonts.
 - Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.
