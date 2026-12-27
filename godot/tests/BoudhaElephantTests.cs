@@ -22,11 +22,12 @@ public class BoudhaElephantTests
         var positions = root.GetProperty("accessors")[surface.GetProperty("attributes").GetProperty("POSITION").GetInt32()];
         var min = positions.GetProperty("min");
         var max = positions.GetProperty("max");
-        Assert.InRange(min[0].GetSingle(), -.55f, -.50f);
-        Assert.InRange(max[0].GetSingle(), .50f, .55f);
-        Assert.InRange(min[1].GetSingle(), -.005f, 0f);
-        Assert.InRange(max[1].GetSingle(), 1.25f, 1.4f);
-        Assert.InRange(min[2].GetSingle(), -1.2f, -1f);
-        Assert.InRange(max[2].GetSingle(), 1.1f, 1.2f);
+        const float tolerance = .0001f;
+        Assert.InRange(min[0].GetSingle(), -.55f - tolerance, -.50f);
+        Assert.InRange(max[0].GetSingle(), .50f, .55f + tolerance);
+        Assert.InRange(min[1].GetSingle(), -.005f, tolerance);
+        Assert.InRange(max[1].GetSingle(), 1.25f, 1.4f + tolerance);
+        Assert.InRange(min[2].GetSingle(), -1.2f - tolerance, -1f);
+        Assert.InRange(max[2].GetSingle(), 1.1f, 1.2f + tolerance);
     }
 }

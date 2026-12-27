@@ -1283,83 +1283,10 @@ def limb(p, a, b, ra, rb):
 
 
 def elephant(d):
-    """One of the pair that kneels by the north stairs, a saddlecloth on its back. It faces +z."""
+    """One of the pair that kneels by the north stairs."""
+    from elephant import Elephant
 
-    def field(p):
-        s = p.copy()
-        s[..., 0] = np.abs(s[..., 0])
-        body = near(
-            egg(p, (0, 0.62, -0.30), (0.40, 0.42, 0.66)),
-            egg(p, (0, 0.78, 0.22), (0.33, 0.33, 0.36)),
-            egg(p, (0, 0.98, 0.62), (0.25, 0.29, 0.26)),
-            egg(s, (0.09, 1.20, 0.60), (0.12, 0.11, 0.13)),
-            limb(s, (0.26, 0.45, 0.25), (0.29, 0.13, 0.42), 0.155, 0.13),
-            limb(s, (0.29, 0.13, 0.42), (0.28, 0.10, 0.85), 0.125, 0.11),
-            limb(s, (0.27, 0.40, -0.65), (0.34, 0.14, -0.30), 0.19, 0.14),
-            limb(s, (0.34, 0.13, -0.30), (0.34, 0.09, -0.72), 0.13, 0.10),
-        )
-        trunk = near(
-            limb(p, (0, 0.92, 0.80), (0, 0.62, 0.95), 0.135, 0.10),
-            limb(p, (0, 0.62, 0.95), (0, 0.33, 0.98), 0.10, 0.075),
-            limb(p, (0, 0.33, 0.98), (0.02, 0.18, 1.08), 0.075, 0.06),
-            limb(p, (0.02, 0.18, 1.08), (0.03, 0.25, 1.20), 0.06, 0.045),
-        )
-        ear = egg(s, (0.31, 0.95, 0.50), (0.05, 0.27, 0.19))
-        tusk = near(
-            limb(s, (0.12, 0.80, 0.82), (0.17, 0.66, 1.00), 0.035, 0.028),
-            limb(s, (0.17, 0.66, 1.00), (0.17, 0.68, 1.14), 0.028, 0.010),
-        )
-        cloth = np.maximum(
-            near(egg(p, (0, 0.62, -0.28), (0.425, 0.445, 0.60))),
-            np.maximum(np.abs(p[..., 2] + 0.24) - 0.33, 0.48 - p[..., 1]),
-        )
-        slab = np.maximum(
-            np.maximum(np.abs(p[..., 0]) - 0.55, np.abs(p[..., 2] - 0.05) - 1.10),
-            np.abs(p[..., 1] - 0.02) - 0.05,
-        )
-        return np.minimum(np.minimum(near(body, trunk, ear), np.minimum(tusk, cloth)), slab)
-
-    def paint(p):
-        c = np.repeat(np.array([[0.80, 0.79, 0.74]]), len(p), 0)
-        c += (np.sin(p[:, :1] * 9) * np.sin(p[:, 2:] * 7)) * 0.03
-        on = (
-            (np.abs(p[:, 2] + 0.24) < 0.35)
-            & (p[:, 1] > 0.46)
-            & (np.linalg.norm((p - (0, 0.62, -0.28)) / (0.425, 0.445, 0.60), axis=1) > 0.975)
-        )
-        c[on] = (0.62, 0.11, 0.08)
-        edge = on & ((np.abs(p[:, 2] + 0.24) > 0.27) | (p[:, 1] < 0.54))
-        c[edge] = (0.88, 0.62, 0.16)
-        c[
-            (p[:, 2] > 0.84)
-            & (np.abs(np.abs(p[:, 0]) - 0.16) < 0.05)
-            & (p[:, 1] > 0.62)
-            & (p[:, 1] < 0.76)
-        ] = (0.93, 0.90, 0.80)
-        return c
-
-    m = Part(65)
-    m.solid(
-        "lime",
-        field,
-        (-0.62, -0.05, -1.12),
-        (0.62, 1.36, 1.28),
-        0.024,
-        (4200, 700)[d],
-        paint,
-        (WALL, 0),
-    )
-    if d == 0:
-        for s in (1, -1):
-            m.lathe(
-                "lime",
-                [(0.0, -0.022), (0.016, -0.015), (0.022, 0), (0.016, 0.015), (0, 0.022)],
-                8,
-                SOOT,
-                (PAINT, 0.3),
-                at=(s * 0.215, 1.0, 0.755),
-            )
-    return m
+    return Elephant(d).model()
 
 
 def window(m, d, x, y, w, h, z, cloth=True):
