@@ -32,7 +32,7 @@ public partial class BoudhaLab : Node3D
             var vp = GetViewport();
             vp.Msaa3D = Viewport.Msaa.Msaa4X;
             RenderingServer.DirectionalShadowAtlasSetSize(options.ShadowSize, true);
-            _sky = new ValleySky(this, options, _day);
+            _sky = new ValleySky(this, options, _day) { Square = true };
             _place = new Precinct(this, Vector3.Zero, StreetMesh.Noise());
             foreach (var (r, y, colour) in new[] { (400f, -.02f, "8a7f70"), (67f, -.01f, "8d6a58"), (50.8f, 0f, "8f8b85") })
                 AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = .02f, RadialSegments = 96 }, Position = Vector3.Up * (y - .01f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new(colour), Roughness = .9f } });

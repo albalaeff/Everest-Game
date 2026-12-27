@@ -64,7 +64,16 @@ internal sealed class Figures
 
     /// <summary>Puts copies of one figure under a node. They come nearer and go further off together, so those of one call
     /// should stand close to each other.</summary>
-    internal void Put(Node3D under, string name, params ReadOnlySpan<Figure> all)
+    internal void Put(Node3D under, string name, params ReadOnlySpan<Figure> all) => Put(under, name, true, all);
+
+    /// <summary>Puts a long row of one figure under a node, three at a time. Each sits in a niche of its own, whose shade the
+    /// niche has already.</summary>
+    internal void Row(Node3D under, string name, ReadOnlySpan<Figure> all)
+    {
+        for (int i = 0; i < all.Length; i += 3) Put(under, name, false, all[i..Math.Min(i + 3, all.Length)]);
+    }
+
+    private void Put(Node3D under, string name, bool shades, ReadOnlySpan<Figure> all)
     {
         var levels = Model(name);
         float high = 0;
@@ -83,6 +92,7 @@ internal sealed class Figures
             {
                 Name = $"{name}{under.GetChildCount()}", Multimesh = many,
                 VisibilityRangeBegin = i == 0 ? 0 : Reach[i - 1] * high, VisibilityRangeEnd = Reach[i] * high,
+                CastShadow = shades ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             });
         }
     }

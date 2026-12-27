@@ -4,6 +4,7 @@
     uv pip install --python .venv/bin/python bpy numpy scipy scikit-image pillow
     .venv/bin/python paint.py ../../boudha
     .venv/bin/python build.py ../../boudha/Stupa.glb
+    .venv/bin/python build.py ../../boudha/Court.glb
 
 The sizes in plan are BoudhaPlan's (godot/src/Core/Kathmandu/BoudhaPlan.cs); what they were read
 from is in docs/kathmandu-boudhanath.md. Parts are called <name>_<level>: 0 close by, 2 far away.
@@ -45,8 +46,15 @@ PLAN = open(
 ).read()
 
 
-def size(name):
-    return float(re.search(rf"\b{name} = (\d*\.?\d+)f?\b", PLAN)[1])
+SQUARE = open(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../../src/Core/Kathmandu/BoudhaSquare.cs"
+    )
+).read()
+
+
+def size(name, of=PLAN):
+    return float(re.search(rf"\b{name} = (-?\d*\.?\d+)f?\b", of)[1])
 
 
 PLINTHS = [
@@ -1042,8 +1050,9 @@ def side_gate(d):
     return m
 
 
-def pier(d):
-    """The corner where two sides of the wall meet, its middle on the corner's line."""
+def pier(d, niche=False):
+    """The corner where two sides of the wall meet, its middle on the corner's line. Some have a
+    niche for a figure."""
     m = Part()
     half = 0.24
 
@@ -1058,7 +1067,47 @@ def pier(d):
         foot, head = soft(foot, 0.02), soft(head, 0.02)
     elif d == 2:
         foot, head = [(0.03, 0), (0.03, 1.66)], [(0.03, 1.66), (0.05, 2.2), (-half, 2.40)]
-    m.course("lime", path(0.5), foot, WHITE, (WALL, 0), long=9)
+    if niche and d < 2:
+        sill = size("NicheSill", SQUARE)
+        low = sill - 0.08
+        m.course(
+            "lime",
+            path(0.5),
+            [q for q in foot if q[1] < low] + [(0.0, low)],
+            WHITE,
+            (WALL, 0),
+            long=9,
+        )
+        sides = path(0.5)[1:] + path(0.5)[:1]
+        m.course("lime", sides, [(0, low), (0, 1.66)], WHITE, (WALL, 0), closed=False, long=9)
+        edge = m.arch(
+            "lime",
+            (-half, half),
+            (low, 1.66),
+            0.84,
+            0.175,
+            sill,
+            1.36,
+            1.55,
+            0.27,
+            (7, 3)[d],
+            WHITE,
+            (WALL, 0),
+            MAROON,
+            bend=(0.9, 1.05),
+            behind=(0.12, 0.17, 0.33),
+        )
+        m.tube("lime", edge + (0, 0, 0.004), 0.013, (6, 3)[d], OCHRE, (PAINT, 0.6))
+        m.box(
+            "lime",
+            (0, sill - 0.022, 0.87),
+            (0.44, 0.044, 0.10),
+            (0.62, 0.57, 0.50),
+            (STONE, 0),
+            "-z",
+        )
+    else:
+        m.course("lime", path(0.5), foot, WHITE, (WALL, 0), long=9)
     m.course("lime", path(-0.84), head, WHITE, (WALL, 0), long=9)
     m.put(chorten((1, 2, 2)[d]), (0, 2.34, 0), size=0.34)
     return m
@@ -1231,68 +1280,6 @@ def limb(p, a, b, ra, rb):
     a, b = np.asarray(a, float), np.asarray(b, float)
     t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
     return np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1) - (ra + (rb - ra) * t)
-
-
-def buddha(d):
-    """The seated figure in a niche of the dome: plain, as the stone ones are, 62 cm high."""
-
-    def field(p):
-        s = p.copy()
-        s[..., 0] = np.abs(s[..., 0])
-        body = near(
-            egg(p, (0, 0.20, -0.01), (0.092, 0.14, 0.070)),
-            egg(p, (0, 0.295, -0.005), (0.118, 0.062, 0.066)),
-            egg(p, (0, 0.10, 0), (0.115, 0.06, 0.09)),
-            limb(s, (0.09, 0.085, 0.0), (0.205, 0.07, 0.075), 0.052, 0.043),
-            limb(s, (0.205, 0.068, 0.075), (0.03, 0.062, 0.125), 0.041, 0.030),
-            limb(s, (0.122, 0.305, -0.005), (0.152, 0.195, 0.0), 0.034, 0.028),
-            limb(s, (0.152, 0.195, 0.0), (0.045, 0.125, 0.098), 0.026, 0.020),
-            egg(p, (0, 0.118, 0.105), (0.062, 0.016, 0.034)),
-            limb(p, (0, 0.34, -0.004), (0, 0.40, 0.0), 0.033, 0.030),
-            s=0.018,
-        )
-        # The robe leaves the right shoulder bare: its hem runs across the chest.
-        hem = limb(p, (-0.075, 0.345, 0.045), (0.085, 0.185, 0.072), 0.009, 0.009)
-        body = near(body, hem, s=0.012)
-        head = near(
-            egg(p, (0, 0.452, 0.008), (0.050, 0.066, 0.056)),
-            egg(p, (0, 0.520, -0.006), (0.027, 0.028, 0.027)),
-            egg(p, (0, 0.418, 0.030), (0.026, 0.020, 0.026)),
-            s=0.014,
-        )
-        head = near(
-            head,
-            limb(p, (0, 0.462, 0.060), (0, 0.437, 0.067), 0.004, 0.008),
-            limb(s, (0.012, 0.467, 0.058), (0.034, 0.464, 0.046), 0.005, 0.004),
-            limb(p, (-0.010, 0.421, 0.056), (0.010, 0.421, 0.056), 0.005, 0.005),
-            s=0.007,
-        )
-        ear = egg(s, (0.050, 0.440, 0.0), (0.009, 0.030, 0.013))
-        seat = np.maximum(
-            np.maximum(np.hypot(p[..., 0], p[..., 2] * 1.35 - 0.05) - 0.25, p[..., 1] - 0.035),
-            -p[..., 1] - 0.0,
-        )
-        return np.minimum(near(np.minimum(body, head), ear, s=0.006), seat)
-
-    m = Part(70)
-    stone = np.array((0.60, 0.55, 0.47))
-
-    def paint(p):
-        return np.repeat(stone[None], len(p), 0) * (
-            0.92 + 0.08 * np.sin(p[:, :1] * 60 + p[:, 1:2] * 40)
-        )
-
-    m.solid(
-        "lime",
-        field,
-        (-0.28, -0.012, -0.2),
-        (0.28, 0.58, 0.26),
-        (0.0055, 0.0085)[d],
-        (2600, 170)[d],
-        paint,
-        (STONE, 1),
-    )
-    return m
 
 
 def elephant(d):
@@ -1864,10 +1851,17 @@ PARTS = dict(
     Plinths=(plinths, 3, 2.6), Dome=(dome, 3, 2.6), Harmika=(harmika, 3, 1.6), Spire=(spire, 3,
     0.8), Parasol=(parasol, 3, 1.6), Side=(side, 3, 1.0), SideGate=(side_gate, 3, 1.0), Pier=(pier,
     3, 0.8), Chorten=(chorten, 3, 0.8), Gompa=(gompa, 3, 2.0), Wheel=(wheel, 3, 0.3), Lamp=(lamp, 2,
-    0.05), Stand=(stand, 2, 0.5), Burner=(burner, 3, 0.8), Buddha=(buddha, 2, 0.2),
+    0.05), Stand=(stand, 2, 0.5), Burner=(burner, 3, 0.8),
     Elephant=(elephant, 2, 0.6), Mast=(mast, 2, 0.6),
 )  # fmt: skip
 MONUMENT = ("Plinths", "Dome", "Harmika", "Spire", "Parasol")
+
+
+def files():
+    """What goes into each file."""
+    from court import COURT
+
+    return {"Stupa.glb": PARTS, "Court.glb": COURT}
 
 
 def ground(y, half):
@@ -1877,7 +1871,7 @@ def ground(y, half):
 
 def make(job):
     name, level = job
-    make_, _, reach = PARTS[name]
+    make_, _, reach = next(parts[name] for parts in files().values() if name in parts)
     began = time.time()
     part = make_(level)
     made = part.surfaces()
@@ -1888,18 +1882,22 @@ def make(job):
             if other != name:
                 q = PARTS[other][0](1)
                 others += [np.concatenate([b[0] for b in bits]) for bits in q.soup.values()]
-    if name in (
-        "Plinths",
-        "Side",
-        "SideGate",
-        "Pier",
-        "Chorten",
-        "Gompa",
-        "Stand",
-        "Burner",
-        "Elephant",
-        "Mast",
-        "Lamp",
+    if (
+        name
+        in (
+            "Plinths",
+            "Side",
+            "SideGate",
+            "Pier",
+            "Chorten",
+            "Gompa",
+            "Stand",
+            "Burner",
+            "Elephant",
+            "Mast",
+            "Lamp",
+        )
+        or name in files()["Court.glb"]
     ):
         others.append(ground(0.0, 90))
     if name in ("Side", "SideGate"):
@@ -1912,16 +1910,6 @@ def make(job):
             ground(0.34, 0.5)[:, ::-1],
             *(cylinder(x, 0) for x in (-0.31, 0.31)),
         ]
-    if name == "Buddha":
-        others.append(
-            np.array(
-                [
-                    [(-0.4, 0, -0.2), (0.4, 0, -0.2), (0.4, 0.9, -0.2)],
-                    [(-0.4, 0, -0.2), (0.4, 0.9, -0.2), (-0.4, 0.9, -0.2)],
-                ],
-                float,
-            )
-        )
     for mat, m in made.items():
         if mat == "face":
             m["o"] = np.array(EYES_SHADE[str(level)]) / 255
@@ -1964,7 +1952,7 @@ def cylinder(x, y, z=-0.2, r=0.13, h=0.21):
 def main(path, only=()):
     jobs = [
         (n, lv)
-        for n, (_, levels, _) in PARTS.items()
+        for n, (_, levels, _) in files()[os.path.basename(path)].items()
         for lv in range(levels)
         if not only or n in only
     ]

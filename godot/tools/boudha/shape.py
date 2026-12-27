@@ -162,16 +162,20 @@ class Part:
         dark=None,
         back=True,
         seg=1,
+        bend=(0.8, 1.15),
+        behind=None,
     ):
         """A wall in the plane z, from x[0] to x[1] and y[0] to y[1], with a pointed opening of half
-        the width given."""
+        the width given: ``bend`` (1, 1) makes it round. ``dark`` is the colour of its sides,
+        ``behind`` that of its back, and then the inside is plain whatever the wall's face is. Gives
+        the opening's edge."""
         mid = (x[0] + x[1]) / 2
         t = np.linspace(0, 1, n + 1)
         # Two arcs that meet in a point.
         side = np.stack(
             [
-                half * np.cos(t * np.pi / 2) ** 0.8,
-                spring + (top - spring) * np.sin(t * np.pi / 2) ** 1.15,
+                half * np.cos(t * np.pi / 2) ** bend[0],
+                spring + (top - spring) * np.sin(t * np.pi / 2) ** bend[1],
             ],
             1,
         )
@@ -208,6 +212,8 @@ class Part:
                 [(q, v, z) for q in (x[0], mid - half, mid + half, x[1])] for v in (y[0], foot)
             )
             self.strip(mat, low, high, (0, 0, 1), c, k)
+        if behind is not None:
+            k = (k[0], 0)
         inner = ring - (0, 0, deep)
         d = c if dark is None else dark
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
@@ -229,16 +235,23 @@ class Part:
                 inner[: len(inner) // 2 + 1],
                 inner[::-1][: len(inner) // 2 + 1],
                 (0, 0, 1),
-                d,
+                d if behind is None else behind,
                 k,
             )
+        return ring
 
     def tube(self, mat, points, r, sides=6, c=WHITE, k=(0, 0), band="plain"):
         q = np.asarray(points, float)
         r = np.broadcast_to(np.asarray(r, float), len(q))
         d = np.gradient(q, axis=0)
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        side = np.cross(d, (0, 1, 0))
+        # A line that climbs only here and there would twist where it does: lay it by an axis it
+        # keeps clear of.
+        steep = np.abs(d) > 0.98
+        across = (
+            1 if steep[:, 1].all() or not steep[:, 1].any() else int(np.argmin(np.abs(d).max(0)))
+        )
+        side = np.cross(d, np.eye(3)[across])
         side = np.where(np.linalg.norm(side, axis=1, keepdims=True) < 1e-3, (1.0, 0, 0), side)
         side /= np.linalg.norm(side, axis=1, keepdims=True)
         up = np.cross(side, d)
@@ -253,7 +266,7 @@ class Part:
             if mat.startswith("gilt")
             else np.stack([u, v * r.max() * 6.28], 2)
         )
-        self.grid(mat, p, uv, c, k)
+        self.grid(mat, p, uv, c, k, flip=True)
 
     def solid(self, mat, field, low, high, cell, tris, paint, k=(0, 0), uv=0.0):
         """A shape given as a distance field, cut into triangles and thinned out to about as many as

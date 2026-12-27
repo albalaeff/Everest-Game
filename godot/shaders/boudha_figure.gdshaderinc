@@ -1,6 +1,7 @@
 // The figures of the Buddha (tools/boudha/cast.py): dark bronze, worn gilding, chipped paint or clay. INSTANCE_CUSTOM
 // says which of the four, a number of its own, how worn it is, and how much worship and dust lie on it. The finest
 // level wears pictures of the true surface, the coarser ones keep the same in their corners.
+#include "square_light.gdshaderinc"
 uniform sampler2D skin : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
@@ -78,10 +79,11 @@ void fragment() {
         metal = mix(mix(1., .82, gone), .20, dirt * .8);
         rough = mix(mix(.29, .45, gone), .78, dirt) + (.5 - deep) * .20 + (cloud - .5) * .08;
     } else if (one.x < 2.5) { // Painted all over: a white ground under the colour, chipped along what stands out
-        // Small flakes, most on the edges, a few on the flat, none in the folds.
+        // Small flakes, most on the edges, a few on the flat, none in the folds. From further off they run together.
         float flake = thrice(grain, at * 1.1, side).g;
-        float worn_ = edge * .46 + (flake - .5) * 1.05 + (speck - .5) * .50 + (mid.b - .5) * .55 + (use - .5) * .36 - hollow * .25;
-        float chip = smoothstep(.445, .470, worn_), bare = smoothstep(.55, .585, worn_);
+        float worn_ = edge * .46 - (1. - edge) * .13 + (flake - .5) * 1.05 + (speck - .5) * .50 + (mid.b - .5) * .55 + (use - .5) * .36 - hollow * .25;
+        float blur = clamp(fwidth(worn_) * .8, .0125, .2);
+        float chip = smoothstep(.458 - blur, .458 + blur, worn_), bare = smoothstep(.568 - blur, .568 + blur, worn_);
         float leaf = smoothstep(.25, .5, tint.r - tint.b) * smoothstep(.10, .22, tint.g);
         // Coats of paint of different years, sun-bleached above, lamp soot in the folds.
         base = mix(tint, vec3(dot(tint, vec3(.3, .55, .15))) * 1.3 + .03, .10 + .22 * level * (1. - leaf)) * mix(.66, 1.10, cloud);
@@ -117,7 +119,8 @@ void fragment() {
     rough = mix(rough, .95, red);
 
     vec3 wall = normalize(n + rough_ * mix(.42, .16, red) * (1. - dust * .5));
-    NORMAL = normalize((VIEW_MATRIX * vec4((MODEL_MATRIX * vec4(wall, 0.)).xyz, 0.)).xyz);
+    vec3 out_ = normalize(mat3(MODEL_MATRIX) * wall);
+    NORMAL = normalize((VIEW_MATRIX * vec4(out_, 0.)).xyz);
     ALBEDO = base * mix(1., .8, rain * (1. - metal));
     METALLIC = metal;
     ROUGHNESS = clamp(rough - .12 * rain, .16, 1.);
@@ -126,4 +129,5 @@ void fragment() {
     LIGHT_VERTEX = VERTEX + normalize((VIEW_MATRIX * vec4((MODEL_MATRIX * vec4(n, 0.)).xyz, 0.)).xyz) * .03;
     AO = mix(keep, 1., open) * mix(1., .72, groove);
     AO_LIGHT_AFFECT = .30;
+    EMISSION = thrown_back(ALBEDO, metal, out_, normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz - CAMERA_POSITION_WORLD)) * AO;
 }

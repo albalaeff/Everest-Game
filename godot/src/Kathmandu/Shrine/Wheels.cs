@@ -29,7 +29,7 @@ internal sealed partial class Precinct
         {
             Put(i == BoudhaPlan.North ? "SideGate" : "Side", Side(i), 24, 85, 700);
             float b = (i + .5f) * Tau / BoudhaPlan.Sides;
-            Put("Pier", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
+            Put(Array.IndexOf(BoudhaSquare.Corners, i) < 0 ? "Pier" : "Nook", new(new Basis(Vector3.Up, b), Kit.Way(b) * 47.84f), 26, 90, 700);
             _rows[i] = new(_kit, _root, Side(i), BoudhaPlan.Wheels(i), HandHigh, BoudhaPlan.Hung) { Turned = (at, speed) => Turned?.Invoke(at, speed) };
         }
     }

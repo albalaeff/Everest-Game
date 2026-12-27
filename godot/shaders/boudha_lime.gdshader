@@ -1,8 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "square_light.gdshaderinc"
 
 // The stupa's lime, paving, stone and paint (tools/boudha/shape.py). COLOR is the tint and how open to the sky the
-// piece is, UV metres along and up, UV2 the kind of surface and a number of its own: on walls 1 for the wheels' wall.
+// piece is, UV metres along and up, UV2 the kind of surface and a number of its own: on walls 1 for the wheels' wall and
+// 2 for a shrine's.
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
@@ -59,7 +61,7 @@ void fragment() {
             r = mix(r, texture(relief, local.xz * .31).rgb, top);
             low = mix(low, texture(relief, local.xz * .083 + .37).rgb, top);
         }
-        slope = (r.rg - .5) * 1.5 + (low.rg - .5) * (kind == 1. ? 1.3 : 1.1);
+        slope = kind == 1. ? (r.rg - .5) * .9 + (low.rg - .5) * .8 : (r.rg - .5) * 1.5 + (low.rg - .5) * 1.1;
         float tone = r.b * .65 + low.b * .35;
         // The dome is washed white every year: its lime is even, and wears only a little thin.
         base *= kind == 1. ? mix(.80, 1.0, tone) : mix(.60, 1.0, tone);
@@ -80,7 +82,22 @@ void fragment() {
             // Rain throws the dust of the path up its foot, and shoes scuff it there.
             float mud = 1. - smoothstep(.02, .46, local.y + .30 * (fine - .5) + .22 * (run - .5));
             base = mix(base, base * vec3(.60, .50, .39), mud * .72 * (1. - .7 * abs(up.y)));
-            if (form > .5) {
+            if (form > 1.5) {
+                // Vermilion: everyone who has prayed here has wiped a finger off on it, most of them beside the opening.
+                float often = exp(-pow(length(vec2(local.x * 1.05, (local.y - 1.28) * .9)) / .60, 6.));
+                often = max(often, .55 * exp(-pow((local.y - .92) / .16, 2.)));
+                often *= smoothstep(.46, .70, texture(grain, vec2(local.x + local.z, local.y) * .021 + .6).b);
+                vec2 at = vec2(local.x + local.z * 1.7, local.y) / vec2(.044, .062);
+                float red = 0.;
+                for (int i = 0; i < 2; i++) {
+                    vec2 q = at * (i == 0 ? 1. : .73) + float(i) * vec2(.37, .61), id = floor(q);
+                    q = fract(q) - .5 - .5 * (vec2(hash(id + 3.1), hash(id + 7.7)) - .5);
+                    float dab = 1. - smoothstep(.13, .21, length(q * vec2(1.25, .62 + .5 * hash(id + 1.9))) + .10 * (fine - .5));
+                    red = max(red, dab * step(1. - often * .62, hash(id + 11.3)) * (.25 + .60 * hash(id + 5.3)));
+                }
+                red = max(red, .42 * often * smoothstep(.30, .75, texture(grain, vec2(local.x + local.z, local.y * .5) * .11).g));
+                base = mix(base, vec3(.40, .048, .026) * mix(.6, 1.2, fine), red * .85);
+            } else if (form > .5) {
                 // The hands of everyone who goes by, along the ledge and beside the wheels.
                 float along_ = local.x / BAY, off = (fract(along_) - .5) * BAY;
                 float own = hash(vec2(floor(along_), floor(dot(MODEL_MATRIX[2].xz, vec2(17.3, 41.9)))));
@@ -151,5 +168,5 @@ void fragment() {
     ROUGHNESS = mix(rough, rough * .55, rain * clamp(up.y, 0., 1.));
     METALLIC = metal;
     SPECULAR = shine * mix(.3, 1., open);
-    EMISSION = glow;
+    EMISSION = glow + thrown_back(ALBEDO, 0., normalize(mat3(MODEL_MATRIX) * wall), vec3(0., -1., 0.)) * mix(.45, 1., open);
 }
