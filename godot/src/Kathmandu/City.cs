@@ -474,6 +474,7 @@ public partial class City : Node3D
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);
         _bells.Hear(InTerminal || _inShop, ShutIn);
+        _valley.Birds.Hear(InTerminal || _inShop, ShutIn);
         _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
         _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);

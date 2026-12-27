@@ -14,7 +14,7 @@ public sealed class Shelduck : Winged
 {
     internal Shelduck(Raft raft, Pair pair, Random chance, float seed, bool drake) : base(Fowl.Shelduck, chance, seed)
     {
-        (_raft, _pair, _drake) = (raft, pair, drake);
+        (_raft, _pair, Drake) = (raft, pair, drake);
         var river = raft.River;
         At = river.Clamp(new(river.X + (drake ? -.9f : .9f) + Any(-.4f, .4f), 0, river.Reaches[pair.Reach] + Any(-2, 2)));
         At = At with { Y = River.Water + Float };
@@ -30,11 +30,11 @@ public sealed class Shelduck : Winged
 
     private readonly Raft _raft;
     private readonly Pair _pair;
-    private readonly bool _drake;
     private River River => _raft.River;
     private Shelduck Mate => _pair.Other(this);
     private Vector3 Home => new(River.X, River.Water, River.Reaches[_pair.Reach]);
 
+    public bool Drake { get; }
     public Paddling Doing { get; private set; }
     /// <summary>Seconds since it began that.</summary>
     public float Since { get; private set; }
@@ -61,6 +61,7 @@ public sealed class Shelduck : Winged
         _left -= dt;
         if (Flying) Air(dt);
         else Water(dt);
+        Chat(dt);
         Show();
     }
 
@@ -80,7 +81,7 @@ public sealed class Shelduck : Winged
         {
             Begin(Paddling.Flee, Any(3, 5));
             Away(way);
-            if (Odds(.5f)) Cues.Add(new("shelduck", At, .7f));
+            Honk(1, 3, .7f);
         }
         else if (near < 13 && still is false && Doing is Paddling.Dabble or Paddling.Upend or Paddling.Rest or Paddling.Preen or Paddling.Drink && Fear > .12f && Since > .8f)
             Begin(Paddling.Look, Any(2.5f, 5));
@@ -116,8 +117,24 @@ public sealed class Shelduck : Winged
             _pair.High = 24;
             if (!mate.Flying) mate._scare = Any(.12f, .45f);
         }
-        Cues.Add(new("shelduck", At, 1));
         TakeOff();
+    }
+
+    // ---------------------------------------------------------------- what they say
+
+    private void Honk(int from, int to, float loud)
+    {
+        Call("shelduck", (int)Told(from, to + .999f), loud, .30f);
+        Silence = Flying ? Told(3, 6.5f) : Told(25, 80);
+    }
+
+    // On the wing they call all the way. On the water one says a word now and then, and its mate may answer.
+    private void Chat(float dt)
+    {
+        if (!Flying && (_raft.Day < .35f || Doing is not (Paddling.Swim or Paddling.Look))) return;
+        if ((Silence -= dt) > 0) return;
+        Honk(1, Flying ? 3 : 2, Flying ? .85f : .4f);
+        if (!Flying && !Mate.Flying && Told(0, 1) < .5f) Mate.Silence = Min(Mate.Silence, Told(.8f, 1.8f));
     }
 
     // Seconds until it goes after its mate.
@@ -389,10 +406,11 @@ public sealed class Shelduck : Winged
         Begin(Paddling.Run, 1.25f);
         (Beat, _step) = (0, 0);
         _wag.Set(0);
+        Honk(3, 5, 1);
     }
 
     // Its own lane beside its mate.
-    private float Lane => River.X + (_drake ? -1.15f : 1.15f) * _pair.Side;
+    private float Lane => River.X + (Drake ? -1.15f : 1.15f) * _pair.Side;
     private bool Leads => _pair.Drake == this;
 
     private void Air(float dt)
@@ -581,7 +599,7 @@ public sealed class Shelduck : Winged
         _swim.Set(Pace);
         _turn.Set(0);
         _goal = River.Clamp(At + Way(Yaw) * 2.5f, .8f);
-        if (Odds(.6f)) Cues.Add(new("shelduck", At, .5f));
+        Honk(1, 2, .5f);
         Open = 0;
         Begin(Odds(.4f) ? Paddling.Shake : Paddling.Swim, 2.7f);
     }
