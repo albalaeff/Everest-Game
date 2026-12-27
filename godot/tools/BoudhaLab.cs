@@ -10,7 +10,8 @@ using Godot;
 
 // Only in a CheckBazaar build: the stupa alone on bare paving under the city's own sky, for a close look.
 // It loads in seconds where the whole city takes minutes on a processor. See docs/kathmandu-boudhanath.md.
-//   EVEREST_LAB=folder EVEREST_LAB_DO="hour:16.6 shot:name:x,y,z:tx,ty,tz:fov push:side,wheel,speed step:seconds" godot res://tools/boudha-lab.tscn
+//   EVEREST_LAB=folder EVEREST_LAB_DO="hour:16.6 shot:name:x,y,z:tx,ty,tz:fov push:side,wheel,speed step:seconds
+//     cast:figure:x,y,z:turn,high:coat:wear,dust" godot res://tools/boudha-lab.tscn
 public partial class BoudhaLab : Node3D
 {
     private readonly Camera3D _view = new() { Near = .045f, Far = 4000 };
@@ -18,6 +19,7 @@ public partial class BoudhaLab : Node3D
     private readonly CityDay _day = new(1);
     private Precinct _place = null!;
     private ValleySky _sky = null!;
+    private Figures? _figures;
 
     private static float N(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     private static Vector3 V(string s) => s.Split(',').Select(N).ToArray() is [var x, var y, var z] ? new(x, y, z) : default;
@@ -60,6 +62,11 @@ public partial class BoudhaLab : Node3D
                 for (int i = 0; i < 900; i++) _day.Advance(1 / 60f);
                 break;
             case "step": for (float t = 0; t < N(a[1]); t += .05f) Step(.05f); break;
+            // cast:shakya:x,y,z:turn,high:Bronze:wear,dust
+            case "cast":
+                var (size, age) = (a[3].Split(','), a[5].Split(','));
+                (_figures ??= new(StreetMesh.Noise())).Put(this, a[1], new Figure(V(a[2]), Mathf.DegToRad(N(size[0])), N(size[1]), Enum.Parse<Coat>(a[4]), N(age[0]), N(age[1])));
+                break;
             case "push":
                 var w = a[1].Split(',').Select(N).ToArray();
                 for (int i = 0; i < (int)w[1]; i++) _place.Row((int)w[0]).Push(i, w[2]);

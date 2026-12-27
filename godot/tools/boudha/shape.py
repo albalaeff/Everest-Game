@@ -22,6 +22,9 @@ BANDS = {
     k: (a / 2048, b / 2048)
     for k, a, b in (
         ("sheet", 0, 512),
+        # Its two rows by themselves.
+        ("plates", 0, 256),
+        ("others", 256, 512),
         ("bead", 512, 640),
         ("petal", 640, 768),
         ("lace", 768, 960),
@@ -33,6 +36,7 @@ BANDS = {
 }
 # How many metres of a wall the whole width of the atlas covers, by band.
 SPAN = dict(sheet=4.4, bead=5.6, petal=5.6, lace=5.6, fringe=5.05, wheel=1.0, plain=3.0, rope=4.0)
+SPAN |= dict(plates=4.4, others=4.4)
 
 _RNG = np.random.default_rng(7)
 _FIELD = _RNG.standard_normal((3, 24, 24, 24))
@@ -344,6 +348,7 @@ class Part:
         tall=None,
         rough=0.0,
         span=None,
+        first=0,
     ):
         """A moulding round an axis-parallel outline. The path runs with its outside on the right
         hand looking up: counterclockwise seen from above. The profile is (outwards, height) from
@@ -377,12 +382,8 @@ class Part:
                 u = s + t * length
                 if span:
                     # A whole number of motifs on each side, so they meet at the corners.
-                    u = (
-                        t
-                        * max(1, round(length / span * _MOTIFS[band]))
-                        / _MOTIFS[band]
-                        * SPAN[band]
-                    )
+                    count = max(1, round(length / span * _MOTIFS[band]))
+                    u = (t * count + first + 3 * i) / _MOTIFS[band] * SPAN[band]
                 uv = np.stack(
                     [
                         np.repeat(u[None] / SPAN[band], len(prof), 0),
@@ -461,6 +462,7 @@ class Part:
 
 
 _MOTIFS = dict(sheet=8, bead=32, petal=28, lace=40, fringe=24, wheel=1, plain=1, rope=48)
+_MOTIFS |= dict(plates=8, others=8)
 
 
 def _shade(weld, unit, face, close):
