@@ -27,6 +27,8 @@ internal sealed partial class Traveller
     private N2 _plan;
 
     private float Short => Among?.Stride ?? 1;
+    // How much of the walk belongs to those who stand in the way.
+    private float Crowded => Among is { } press ? Mathf.Max(press.Brace, Mathf.SmoothStep(.15f, .6f, Mathf.Abs(press.Turn))) : 0;
 
     /// <summary>The player's shoes, for others to step round.</summary>
     internal Footing Shod => _shoes;

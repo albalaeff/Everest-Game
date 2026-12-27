@@ -127,7 +127,8 @@ internal sealed partial class Traveller
         bool reverse = travel.Dot(Vector3.Back.Rotated(Vector3.Up, yaw)) > .2f * travel.Length();
         // Change pace without restarting either foot or changing the clock used by the eye.
         // A full-speed run covers 3.1 m per pair of steps, including flight.
-        _outsideStride = Mathf.MoveToward(_outsideStride, outside && Underfoot is null ? 1 : 0, dt * 6);
+        // Between people the short steps of the squeeze hold, until the shoulders are square again.
+        _outsideStride = Mathf.MoveToward(_outsideStride, outside && Underfoot is null ? 1 - Crowded : 0, dt * 6);
         float pace = Mathf.Lerp(1.55f, 2.45f, _run) / Mathf.Lerp(1.68f, 3.1f, _run);
         float step = advance * Mathf.Lerp(1, pace, _outsideStride);
         _phase = Mathf.PosMod(_phase + (reverse ? -step : step), Mathf.Tau);
