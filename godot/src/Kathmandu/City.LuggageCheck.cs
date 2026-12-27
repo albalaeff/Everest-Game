@@ -212,13 +212,76 @@ public partial class City
         GD.Print($"KTM BAG grip={maxError * 1000:F2}mm time={worstTime:F3} maxStep={maxStep:F4} frames={shot}");
         verify(maxStep < .14f, "continuous suitcase travel");
         verify(maxError < .008f, "hands on luggage and hatch");
-        if (render != null || exerciseCancel) await LookAhead("unladen");
+        if (render != null || exerciseCancel)
+        {
+            await LookAhead("unladen");
+            await FollowOnFoot();
+        }
         GD.Print("KTM BAG COMPLETE");
+
+        // The same trip at normal speed and at 20 rendered samples per second.
+        // Follow the middle of the body, allowing the hips to move over each shoe.
+        async Task FollowOnFoot()
+        {
+            ReturnToArrivals();
+            using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
+            Handle(camera);
+            await frames(18);
+            float miss = 0, walk = 0, run = 0;
+            for (int i = 0; i < 66; i++)
+            {
+                switch (i)
+                {
+                    case 1: Press(Key.W, true); break;
+                    case 16: Press(Key.Shift, true); break;
+                    case 28: Press(Key.Shift, false); Press(Key.W, false); break;
+                    case 38: Press(Key.S, true); break;
+                    case 46: Press(Key.S, false); Press(Key.D, true); break;
+                    case 54: Press(Key.D, false); Press(Key.Left, true); break;
+                    case 60: Press(Key.Left, false); break;
+                }
+                if (render == null) await frames(3);
+                else
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    render($"follow-{i:D2}", image);
+                }
+                var size = GetViewport().GetVisibleRect().Size;
+                var centre = _camera.UnprojectPosition(_traveller.BodyCentre) / size;
+                miss = Mathf.Max(miss, centre.DistanceTo(Vector2.One * .5f));
+                if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
+                if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
+                if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
+                    throw new InvalidOperationException($"Lost traveller in follow shot {i}");
+            }
+            GD.Print($"KTM FOLLOW centre error {miss:F4} walk lift {walk:F3} run lift {run:F3}");
+            verify(miss < .015f, "traveller centered through walk, run, backstep and turn");
+            verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
+            verify(_traveller.Still, "back at rest after turning");
+            Handle(camera);
+            verify(!_outsideView, "return to first person");
+        }
     }
 }
 
 internal sealed partial class Traveller
 {
+    // Physics can be a tick ahead of both the visible model and its camera.
+    internal Vector3 BodyCentre => _root.GlobalPosition + Vector3.Up * .97f;
+
+    // Clearance of the higher shoe above the level arrivals floor, after IK.
+    internal float ShoeLift()
+    {
+        float high = 0;
+        foreach (var limb in _sides)
+        {
+            var foot = Pose(limb.Foot);
+            high = Mathf.Max(high, foot.Origin.Y - Sole(foot.Basis));
+        }
+        return high;
+    }
+
     // Surface 0 is the clothed body. Test the animated vertices in the actual
     // camera frustum, excluding the hidden face and the shadow-only copy.
     internal bool BodyInView(Camera3D camera)

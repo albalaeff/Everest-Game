@@ -370,7 +370,7 @@ public partial class City : Node3D
             _feet.MoveAndSlide();
             if (!Trip.Stowed) Tow(last, dt);
             var travel = (_feet.Position - last) with { Y = 0 };
-            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt);
+            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt, _outsideView);
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 ReturnToArrivals();
@@ -436,7 +436,7 @@ public partial class City : Node3D
     {
         float dt = (float)delta;
         Toast -= dt;
-        if (!_outsideView || Driving) _cameraSwing = 0;
+        if (!_outsideView || Driving) _cameraSwing = _followDistance = 0;
         Slip(dt);
         if (_boarding != null) PlayDoor(dt);
         else if (Driving)

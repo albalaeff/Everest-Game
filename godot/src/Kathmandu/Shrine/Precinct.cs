@@ -52,6 +52,8 @@ internal sealed partial class Precinct
             _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
         }
+        // The gilt sill beds into the sloping cornice above the north niches.
+        Put("Dharma", At(0, BoudhaPlan.DomeFoot + .10f, -17.86f, PI), 19, 65, 190);
         // Amitabha in each niche of the dome: painted over many times, or bare again.
         var round = new Figure[108];
         var dice = new Random(9);
@@ -84,8 +86,13 @@ internal sealed partial class Precinct
         // The pair that kneels at the foot of the north stairs' second flight.
         foreach (int s in new[] { 1, -1 })
         {
-            Put("Elephant", At(s * 3.3f, terrace, -34.6f, PI), 34, 120);
-            Solid(new(s * 3.3f, terrace + .7f, -34.6f), new(1.1f, 1.4f, 2.4f), 0);
+            // Facing south up the steps, east is on the visitor's left. Each seat is
+            // modelled in the same frame as the elephant, including the curve of its cloth.
+            var mount = At(s * 3.3f, terrace, -34.6f, PI);
+            Put("Elephant", mount, 34, 120);
+            Put(s > 0 ? "Warrior" : "Bearer", mount, 34, 120);
+            Solid(mount * new Vector3(0, .7f, 0), new(1.1f, 1.4f, 2.4f), 0);
+            Solid(mount * new Vector3(0, 2.025f, -.26f), new(1.1f, 1.25f, 1.1f), 0);
         }
         // Hearths for juniper on both sides of the way in, inside the wall.
         foreach (int s in new[] { 1, -1 }) Hearth(Kit.Way(PI + s * .26f) * 44.6f);
@@ -93,7 +100,9 @@ internal sealed partial class Precinct
         foreach (float slot in BoudhaPlan.Gompas)
         {
             float a = slot * Tau / BoudhaPlan.Houses;
-            Put("Gompa", new(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts), 62, 150, 900);
+            var monastery = new Transform3D(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts);
+            Put("Gompa", monastery, 62, 150, 900);
+            Put("Dharma", monastery * At(0, 11.478f, -.12f), 19, 65, 190);
         }
     }
 

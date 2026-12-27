@@ -8,7 +8,8 @@ public partial class City
     private Suitcase _case = null!;
     private float _towYaw, _trail, _grasp = 1;
     private bool _outsideView;
-    private float _cameraSwing;
+    private float _cameraSwing, _followDistance;
+    private readonly SphereShape3D _lens = new() { Radius = .14f };
     private Traveller.PoseCue _cue;
     private readonly AnimatableBody3D _caseBody = new()
     {
@@ -27,7 +28,7 @@ public partial class City
 
     private void ResetLuggage()
     {
-        _cameraSwing = 0;
+        _cameraSwing = _followDistance = 0;
         _towYaw = _yaw;
         _grasp = 1;
         _trail = 0;
@@ -148,7 +149,9 @@ public partial class City
 
     private void FollowCamera(float dt)
     {
-        var focus = _feet.Position + Vector3.Up * 1.02f;
+        // Aim through the middle of the standing silhouette. The stride moves
+        // around this point so the lens never chases the swaying hips or head.
+        var focus = _feet.Position + Vector3.Up * .97f;
         // Arc toward the loading side to see both the sill and the lifted
         // wheels. Hold this mark through the squat and the lift.
         _cameraSwing = Mathf.MoveToward(_cameraSwing, Loading ? 1 : 0, dt * .94f);
@@ -158,7 +161,8 @@ public partial class City
         // Centre the follow camera through the opening, including on exit.
         float lane = (1 - Mathf.SmoothStep(2.9f, 4.9f, Mathf.Abs(Player.X - 675.5f))) *
             (1 - Mathf.SmoothStep(.6f, 1.45f, Mathf.Abs(Player.Z - 151)));
-        var walk = axes * new Vector3(.93f, .54f - _pitch, 2.29f);
+        float elevation = Mathf.Clamp(.19f - .68f * _pitch, -.26f, 1.08f);
+        var walk = axes.Z * (2.62f * Mathf.Cos(elevation)) + Vector3.Up * (2.62f * Mathf.Sin(elevation));
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
@@ -169,14 +173,27 @@ public partial class City
             focus = focus.Lerp(Player + axes * new Vector3(-.17f, .76f, -.20f), invite);
             offset = offset.Lerp(axes * new Vector3(-1.52f, .28f, -.21f), invite);
         }
-        var position = ChasePosition(focus, offset, 1 | 2 | 4 | 8);
-        if (position.DistanceSquaredTo(focus) < .73f)
+        // Clear the near plane at corners as well as the centre ray. Come
+        // straight in at an obstruction and ease back out when it clears.
+        const uint scenery = 1 | 2 | 4 | 8;
+        var position = ChasePosition(focus, offset, scenery);
+        using var sweep = new PhysicsShapeQueryParameters3D
         {
+            Shape = _lens, CollisionMask = scenery, Transform = new(Basis.Identity, focus), Motion = offset
+        };
+        float safe = GetWorld3D().DirectSpaceState.CastMotion(sweep)[0] * offset.Length();
+        float room = Mathf.Min(safe, (position - focus).Dot(offset.Normalized()));
+        if (room < .85f)
+        {
+            _followDistance = 0;
             _traveller.External(false);
             return;
         }
+        _followDistance = _followDistance <= 0 || room < _followDistance
+            ? room : Mathf.Lerp(_followDistance, room, 1 - Mathf.Exp(-9 * dt));
         _traveller.External(true);
-        _camera.Position = position;
-        _camera.LookAt(focus + axes.X * (.17f * (1 - blend)));
+        _camera.Fov = Mathf.Lerp(61, 71, blend);
+        _camera.Position = focus + offset.Normalized() * _followDistance;
+        _camera.LookAt(focus);
     }
 }

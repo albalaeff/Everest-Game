@@ -15,9 +15,24 @@ internal sealed partial class RudiModel
     private readonly AudioStreamPlayer3D _voice = new() { Name = "Voice", UnitSize = 1.6f, VolumeDb = -14, MaxDistance = 24 };
     private readonly AudioStream[] _barks = new AudioStream[5];
 
+    private readonly ShaderMaterial _shade = new()
+    {
+        Shader = GD.Load<Shader>("res://shaders/beast_contact.gdshader"), RenderPriority = -1
+    };
+    private readonly MeshInstance3D _patch = new()
+    {
+        Name = "Contact", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        Mesh = new PlaneMesh { Size = Vector2.One, SubdivideWidth = 11, SubdivideDepth = 11 }
+    };
+    private readonly float[] _heights = new float[13 * 13];
+    private readonly Vector4[] _spots = new Vector4[9];
+    private Vector3 _sample = new(float.NaN, 0, 0);
+
     internal RudiModel(Node3D city)
     {
         city.AddChild(Root);
+        _patch.MaterialOverride = _shade;
+        Root.AddChild(_patch);
         _body = Trunk();
         _neck = Ruff();
         _head = Face();
@@ -43,6 +58,39 @@ internal sealed partial class RudiModel
         _head.AddChild(_voice);
         for (int i = 0; i < _barks.Length; i++)
             _barks[i] = GD.Load<AudioStream>($"res://sounds/animals/dogBark{i + 1}.ogg");
+    }
+
+    // Use the same contact shadow as the street dogs. Sample the actual
+    // tiles, crosswalk and grades outdoors and the tilted cushion in the car.
+    private void Contact(bool ground, float sit, float jump, Func<Vector3, float> floor)
+    {
+        _patch.Visible = ground || sit >= .99f && jump == 0;
+        if (!_patch.Visible) return;
+        float width = ground ? 1 : .49f;
+        var centre = Root.GlobalPosition;
+        var normal = Root.GlobalBasis.Y;
+        if (!ground || centre.DistanceSquaredTo(_sample) > .0009f || float.IsNaN(_sample.X))
+        {
+            _sample = ground ? centre : new(float.NaN, 0, 0);
+            for (int i = 0; i < _heights.Length; i++)
+            {
+                var delta = new Vector3(i % 13 - 6, 0, i / 13 - 6) * (width / 12);
+                _heights[i] = ground ? floor(centre + delta)
+                    : centre.Y - delta.Dot(normal) / Mathf.Max(.5f, normal.Y);
+            }
+            _shade.SetShaderParameter("heights", _heights);
+            _shade.SetShaderParameter("middle", centre);
+            _shade.SetShaderParameter("wide", width);
+            _shade.SetShaderParameter("strength", ground ? .83f : .63f);
+        }
+        static Vector4 Spot(Vector3 p, float radius) => new(p.X, p.Y, p.Z, radius);
+        for (int i = 0; i < 4; i++)
+        {
+            _spots[i] = Spot(_body.ToGlobal(new(0, -.055f, -.14f + .094f * i)), .088f);
+            _spots[5 + i] = Spot(Foot(i), .036f);
+        }
+        _spots[4] = Spot(Head, .09f);
+        _shade.SetShaderParameter("spots", _spots);
     }
 
     internal void Bark(int which, float pitch)
@@ -80,7 +128,7 @@ internal sealed partial class RudiModel
             upper.Loft([new(-29, 2, 2), new(-17, 27, 34), new(6, 37, 49),
                 new(51, 42, _front ? 49 : 63), new(91, 37, 56), new(129, 21, 27), new(141, 1, 1)],
                 p => White.Lerp(Red, _front ? 0 : Mathf.SmoothStep(8, 47, p.Y + .32f * p.Z)), sides: 18);
-            _upper = upper.Finish(leg, _front ? "UpperArm" : "Thigh", dog._fur);
+            _upper = upper.Finish(leg, _front ? "UpperArm" : "Thigh", dog._fur, .015f);
             var lower = new Hide();
             lower.Loft([new(-16, 1, 1), new(-8, 16, 17), new(5, 20, 23), new(70, 23, 26), new(101, 27, 34),
                 new(117, 20, 21), new(128, 1, 1)], _ => White, sides: 16);
@@ -89,7 +137,7 @@ internal sealed partial class RudiModel
                 var p = new Vector3(dog.Pick(-18, 18), dog.Pick(35, 99), 19);
                 lower.Lock(p, p + new Vector3(0, -39, dog.Pick(10, 30)), Vector3.Back, 5, 4, j, White);
             }
-            _lower = lower.Finish(leg, _front ? "Forearm" : "Shin", dog._fur);
+            _lower = lower.Finish(leg, _front ? "Forearm" : "Shin", dog._fur, .012f);
             var heel = new Hide();
             heel.Loft([new(-10, 1, 1), new(0, 18, 20), new(51, 17, 19), new(62, 16, 18), new(71, 1, 1)],
                 _ => White, sides: 14);
@@ -98,6 +146,13 @@ internal sealed partial class RudiModel
             paw.Oval(new(0, 0, 3), new(25, 22, 27), White);
             for (int j = -1; j <= 1; j++)
                 paw.Oval(new(13 * j, -6, -14 + 3 * Mathf.Abs(j)), new(12, 16, 19), White.Darkened(.04f), 10);
+            for (int j = 0; j < 20; j++)
+            {
+                float angle = j * Mathf.Tau / 20;
+                var dir = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                paw.Lock(dir * 18 + Vector3.Up * 12, dir * dog.Pick(24, 32) + Vector3.Down * 16,
+                    dir, 3, 2, angle, White);
+            }
             paw.Oval(new(0, -18, 3), new(14, 4, 15), new("945e54"), 12);
             Paw = paw.Finish(leg, "Paw", dog._fur);
         }
@@ -150,7 +205,7 @@ internal sealed partial class RudiModel
             if (_front) ankle = ankle.Lerp(foot + new Vector3(0, -.018f, .055f), rear);
             var half = (ankle - joint) * .5f;
             var bend = half.Cross(Vector3.Right).Normalized() * (_front ? 1 : -1);
-            float length = _front ? .116f : .124f;
+            float length = _front ? .098f : .105f;
             float flex = Mathf.Sqrt(Mathf.Max(.0003f, length * length - half.LengthSquared()));
             var knee = joint + half + bend * flex;
             if (fold > 0)
@@ -218,5 +273,6 @@ internal sealed partial class RudiModel
             _legs[i].Place(this, joint, dt, speed, turn, rear, i == 0 ? pawL : pawR,
                 jump, sit, lie, bow, floor, ground);
         }
+        Contact(ground, sit, jump, floor);
     }
 }

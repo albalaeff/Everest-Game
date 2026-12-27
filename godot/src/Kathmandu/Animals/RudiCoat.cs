@@ -10,16 +10,14 @@ namespace Everest.Kathmandu.Animals;
 // and a displaced centre. Each moving part is batched once when the city opens.
 internal sealed partial class RudiModel
 {
-    private static readonly Color White = new("fff8ed"), Red = new("ae582c"), Sable = new("76371f"),
+    private static readonly Color White = new("fffbf4"), Red = new("a94f23"), Sable = new("652e19"),
         Honey = new("ce8048"), Ink = new("181315"), Mouth = new("371c20");
-    private readonly StandardMaterial3D _fur = Paint(.9f), _wet = Paint(.22f);
-    private readonly Random _hair = new(741);
-
-    private static StandardMaterial3D Paint(float rough) => new()
+    private readonly ShaderMaterial _fur = new() { Shader = GD.Load<Shader>("res://shaders/rudi.gdshader") };
+    private readonly StandardMaterial3D _wet = new()
     {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = rough,
-        MetallicSpecular = rough > .5f ? .18f : .68f, RimEnabled = rough > .5f, Rim = .23f, RimTint = .9f
+        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .32f, MetallicSpecular = .51f
     };
+    private readonly Random _hair = new(741);
 
     private readonly record struct Section(float Along, float Width, float Depth, float Offset = 0, float Side = 0);
 
@@ -40,6 +38,24 @@ internal sealed partial class RudiModel
         // towards the tail (+Z), and Rudi looks along Godot's -Z.
         internal void Loft(Section[] rings, Func<Vector3, Color> tint, bool spine = false, int sides = 28)
         {
+            // Sample the edges of the white blaze and saddle more closely
+            // than the rings required to describe their underlying shapes.
+            if (sides >= 48)
+            {
+                const int steps = 5;
+                var fine = new Section[(rings.Length - 1) * steps + 1];
+                for (int j = 0; j < fine.Length - 1; j++)
+                {
+                    var a = rings[j / steps];
+                    var b = rings[j / steps + 1];
+                    float t = j % steps / (float)steps;
+                    fine[j] = new(Mathf.Lerp(a.Along, b.Along, t), Mathf.Lerp(a.Width, b.Width, t),
+                        Mathf.Lerp(a.Depth, b.Depth, t), Mathf.Lerp(a.Offset, b.Offset, t));
+                }
+                fine[^1] = rings[^1];
+                rings = fine;
+                sides *= 2;
+            }
             Vector3 At(int i, float a)
             {
                 var s = rings[i];
@@ -93,7 +109,7 @@ internal sealed partial class RudiModel
             }
         }
 
-        internal MeshInstance3D Finish(Node3D parent, string name, Material material)
+        internal Node3D Finish(Node3D parent, string name, Material material, float hair = .007f, bool spine = false)
         {
             using var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
@@ -103,7 +119,25 @@ internal sealed partial class RudiModel
             arrays[(int)Mesh.ArrayType.Index] = _indices.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            var part = new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material };
+            GeometryInstance3D part;
+            if (material is ShaderMaterial)
+            {
+                // One draw for the opaque base and its short guard hairs.
+                var layers = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh,
+                    UseCustomData = true, InstanceCount = hair > .008f ? 5 : 3
+                };
+                for (int i = 0; i < layers.InstanceCount; i++)
+                {
+                    layers.SetInstanceTransform(i, Transform3D.Identity);
+                    layers.SetInstanceCustomData(i, new(i / (float)layers.InstanceCount, hair, spine ? 1 : 0));
+                }
+                part = new MultiMeshInstance3D { Multimesh = layers, ExtraCullMargin = .035f };
+            }
+            else part = new MeshInstance3D { Mesh = mesh };
+            part.Name = name;
+            part.MaterialOverride = material;
             parent.AddChild(part);
             return part;
         }
@@ -140,7 +174,7 @@ internal sealed partial class RudiModel
             body.Lock(p, p + new Vector3(Pick(-5, 5), -Pick(48, 83), 13), n, Pick(3, 8),
                 Pick(1, 5), Pick(0, 6), White.Darkened(Pick(0, .13f)));
         }
-        return body.Finish(Root, "Blenheim", _fur);
+        return body.Finish(Root, "Blenheim", _fur, .018f, spine: true);
     }
 
     private Node3D Ruff()
@@ -157,7 +191,7 @@ internal sealed partial class RudiModel
             neck.Lock(p, p + new Vector3(0, -Pick(39, 76), -6), n, Pick(3, 7), Pick(2, 6),
                 Pick(0, 6), White.Darkened(Pick(.015f, .12f)));
         }
-        return neck.Finish(Root, "Ruff", _fur);
+        return neck.Finish(Root, "Ruff", _fur, .022f);
     }
 
     private static Color Blaze(Vector3 p)
@@ -182,18 +216,18 @@ internal sealed partial class RudiModel
         var nose = new Hide();
         foreach (int s in new[] { -1, 1 })
         {
-            face.Oval(new(19 * s, -33, -77), new(27, 29, 32), White, 24);
+            face.Oval(new(16 * s, -33, -77), new(27, 29, 32), White, 24);
             for (int j = 0; j < 5; j++)
             {
                 var p = new Vector3(s * 33, -24 - j * 3, -98);
                 face.Lock(p, p + new Vector3(s * (37 + j), -j * 3, -9), Vector3.Forward, .4f, .8f, 0, White);
             }
         }
-        face.Oval(new(32, -32, -104), new(3, 3, 1.6f), Honey);
+        face.Oval(new(30, -32, -104), new(3, 3, 1.6f), Honey);
         nose.Loft([new(-32, 2, 2, -108), new(-28, 12, 11, -109), new(-19, 21, 15, -108),
             new(-10, 23, 15, -107), new(-4, 20, 12, -106), new(1, 11, 7, -105), new(2, 1, 1, -104)], _ => Ink);
         foreach (int s in new[] { -1, 1 })
-            nose.Oval(new(11.4f * s, -15, -121), new(5.6f, 6.2f, 2.7f), new("070508"));
+            nose.Oval(new(10.6f * s, -15, -119), new(5.8f, 5.4f, 1.8f), new("070508"));
         var head = face.Finish(Root, "WhiteBlaze", _fur);
         nose.Finish(head, "Nose", _wet);
         return head;
@@ -202,13 +236,13 @@ internal sealed partial class RudiModel
     private Node3D Eye(int s)
     {
         var eye = new Hide();
-        eye.Oval(default, new(19, 18, 13), Ink, 28);
+        eye.Oval(default, new(18, 17, 12), Ink, 28);
         eye.Oval(new(0, 0, -4), new(16, 15.7f, 11), new("512e20"), 24);
         eye.Oval(new(0, 1, -8), new(13, 13, 8), new("130e13"), 24);
         eye.Oval(new(-4, 7, -15), new(2.9f, 2.4f, 1), new("e5f3ff"));
         eye.Oval(new(1, 9, -14), new(1, 1, .65f), White);
         var part = eye.Finish(_head, s < 0 ? "LeftEye" : "RightEye", _wet);
-        part.Position = new(.038f * s, .006f, -.058f);
+        part.Position = new(.038f * s, .006f, -.051f);
         part.Rotation = new(0, -.29f * s, .06f * s);
         return part;
     }
@@ -221,17 +255,17 @@ internal sealed partial class RudiModel
             new(-60, 32, 54, 6, s * 29), new(-20, 25, 46, 4, s * 15),
             new(5, 22, 35, 5, s * 5), new(17, 15, 22, 5), new(21, 1, 1, 6)],
             p => Sable.Lerp(Red, .9f + .005f * p.Y));
-        for (int i = 0; i < 132; i++)
+        for (int i = 0; i < 185; i++)
         {
-            float a = Pick(-2.14f, 2.3f), h = Pick(-113, 9);
+            float a = Pick(-2.62f, 2.52f), h = Pick(-113, 9);
             var n = new Vector3(s * Cos(a), 0, Sin(a));
-            var p = new Vector3(s * (Math.Min(43, 9 - h * .37f) + (26 - h * .13f) * Cos(a)), h, 6 + 46 * Sin(a));
+            var p = new Vector3(s * (Math.Min(43, 9 - h * .37f) + (29 - h * .12f) * Cos(a)), h, 6 + 52 * Sin(a));
             float bottom = Max(h - Pick(53, 101), -Pick(147, 169));
-            var q = new Vector3(s * (44 + 36 * Cos(a)), bottom, 13 + 42 * Sin(a));
-            var c = Sable.Lerp(Honey, Pick(.18f, .94f));
-            ear.Lock(p, q, n, Pick(2, 7), Pick(2.5f, 7), Pick(0, 6), c);
+            var q = new Vector3(s * (43 + 40 * Cos(a)), bottom, 10 + 51 * Sin(a));
+            var c = Sable.Lerp(Honey, Pick(.25f, .82f));
+            ear.Lock(p, q, n, Pick(1.8f, 4.7f), Pick(2.5f, 6), Pick(0, 6), c);
         }
-        var part = ear.Finish(_head, s < 0 ? "LeftEar" : "RightEar", _fur);
+        var part = ear.Finish(_head, s < 0 ? "LeftEar" : "RightEar", _fur, .024f);
         part.Position = new(.068f * s, .045f, .01f);
         return part;
     }
@@ -241,7 +275,7 @@ internal sealed partial class RudiModel
         var jaw = new Hide();
         jaw.Oval(new(0, -12, -28), new(32, 14, 38), White);
         jaw.Oval(new(0, -6, -35), new(34, 11, 39), Mouth);
-        jaw.Oval(new(0, 0, -56), new(19, 6, 25), new("d27879"));
+        jaw.Oval(new(0, -1, -50), new(17, 5, 20), new("d27879"));
         var part = jaw.Finish(_head, "Chin", _fur);
         part.Position = new(0, -.043f, -.028f);
         return part;
