@@ -117,6 +117,8 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 A niche or a table under an awning sees little of the sky, so a metal figure must not mirror all of it. `sheltered()` gives it what is there: the bright square in front, a strip of haze over the roofs, what it sits on, and shade all round. Without that, gilding looks like yellow clay.
 
+Out of the sun nothing throws a shadow, and a thing without one seems to float. `Shades.cs` lays soft dark round the foot of all that stands within reach: figures, lamps, bowls, the goods on the tables, the tables themselves and the benches. It ends where the board under it ends. All of it is one draw of some 500 small quads, seen from up to 16 m.
+
 Figures and butter lamps are drawn as copies, and in `fragment()` Godot's `MODEL_MATRIX` is the whole group's, not the copy's. Anything that lights a copy by the way it is turned has to carry that over from `vertex()`, here as `turned` (`BoudhaFiguresTests`).
 
 ```sh

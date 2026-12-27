@@ -67,6 +67,13 @@ internal sealed class Figures
         return _models[name] = levels;
     }
 
+    /// <summary>What a figure one metre high covers of what it sits on, from the middle of its foot: x is to its left, y in front of it.</summary>
+    internal Rect2 Foot(string name)
+    {
+        var box = Model(name)[0].GetAabb();
+        return new(box.Position.X, box.Position.Z, box.Size.X, box.Size.Z);
+    }
+
     /// <summary>Puts copies of one figure under a node. They come nearer and go further off together, so those of one call
     /// should stand close to each other.</summary>
     internal void Put(Node3D under, string name, params ReadOnlySpan<Figure> all) => Put(under, name, true, all);
