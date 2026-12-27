@@ -61,7 +61,7 @@ EVEREST_LAB=/tmp/lab EVEREST_LAB_DO="man:0 pose:Halt=0:Hang shot:front:0.9,1.6,2
 ## Others on the road
 
 - **People** cross where the zebras are, and wait at the kerb first. The longer they stand there, the stronger their claim. Drivers stop for whoever has stepped out, and for the player anywhere.
-- **Dogs and cows** ([Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs), [Herd](../godot/src/Kathmandu/Herd.cs)) lie, stand and wander along the edge of the streets. They go round what is parked there, and no cow rests beside it, where it would close the street. One hemmed in by two queues tries another way out, and edges sideways from between two bumpers. A driver held up by one hoots at it until it goes to the kerb. Their feet stay where they are put ([Beast](../godot/src/Core/Kathmandu/Animals/Beast.cs)). [tools/animals](../godot/tools/animals) sculpts them: `python build.py ../../animals`, in the environment of tools/fleet.
+- **Dogs and cows** ([Stray](../godot/src/Core/Kathmandu/Traffic/Stray.cs), [Herd](../godot/src/Kathmandu/Herd.cs)) lie, stand and wander along the edge of the streets. They go round what is parked there, and no cow rests beside it, where it would close the street. One hemmed in by two queues tries another way out, and edges sideways from between two bumpers. A driver held up by one hoots at it until it goes to the kerb. They walk round one another too, and what they do near the player is in [Kathmandu's dogs and cows](kathmandu-animals.md).
 - **At the kerb** ([Kerbside](../godot/src/Kathmandu/Kerbside.cs)): parked cars, fruit barrows, two roadworks.
 
 ## When and where
