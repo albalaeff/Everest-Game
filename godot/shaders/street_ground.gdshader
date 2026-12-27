@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, cull_disabled;
+#include "square_light.gdshaderinc"
 
 // Ground only. Road vertices carry material, local water depth, stamp weight and
 // segment seed. UV is (crossfall, station) in metres, UV2 is (half width, length).
@@ -17,6 +18,10 @@ uniform vec2 far_origin;
 uniform float rain : hint_range(0, 1);
 uniform float dust_scale : hint_range(0, 1) = .84;
 uniform float joint_depth : hint_range(0, .02) = .009;
+// The square round the stupa, all measured from its middle: BoudhaPlan.cs and BoudhaSquare.cs.
+uniform vec2 square_middle = vec2(619., -400.);
+uniform vec2 square_lamps[4]; // Where butter lamps are lit and offerings fall
+uniform int square_figures = 0; // One bit for each corner of the wheel wall that has a figure in a niche
 varying vec3 world;
 varying flat float kind;
 varying flat float code;
@@ -50,6 +55,35 @@ float asan(vec2 p) {
     d = min(d,lane(p,vec2(0.),vec2(-49.2,42.5),5.6));
     return min(d,lane(p,vec2(0.),vec2(-40.,-21.8),5.6));
 }
+// Bricks four times as long as wide, laid in a herringbone. Gives the brick, and the place on it from 0 to 1.
+vec4 herringbone(vec2 grid) {
+    vec2 cell = floor(grid);
+    vec2 part = fract(grid);
+    float phase = mod(cell.x-cell.y,8.);
+    if (phase >= 4.) {
+        cell = cell.yx;
+        part = part.yx;
+        phase = 7.-phase;
+    }
+    return vec4(cell.x-phase,cell.y,(part.x+phase)*.25,part.y);
+}
+// How the worn edges of a paver lean, from the place on it, its size and the way its two sides run. Further off they
+// lean less and over more of it, so that they don't glitter as one walks.
+vec2 rounded(vec2 at, vec2 size, vec2 along, vec2 across, float edge, float aa) {
+    vec2 near = clamp(1.-(.5-abs(at-.5))*size/(edge+aa),0.,1.);
+    near *= near*sign(at-.5)*edge/(edge+aa);
+    return along*near.x+across*near.y;
+}
+// Small things dropped on the paving: a hash for what lies in this cell, and how far the place is from its middle.
+vec2 scatter(vec2 p, float size, float amount) {
+    vec2 g = p/size;
+    vec2 at = floor(g);
+    float drop = block_hash(at);
+    vec2 c = fract(g)-.5-.4*(vec2(block_hash(at+7.),block_hash(at+13.))-.5);
+    float turn = drop*70.;
+    c = mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn)))*c;
+    return vec2(step(1.-amount,drop)*block_hash(at+31.),length(c*vec2(1.,1.9)));
+}
 void fragment() {
     vec2 p = world.xz;
     float dist = length(VERTEX);
@@ -77,6 +111,8 @@ void fragment() {
     float relief = .14;
     float metallic = 0.;
     float joint = 0.;
+    vec2 tilt = vec2(0.); // How the edges of the pavers lean, in the plan
+    float facing = 0.; // How much of the sunlit walls and dome round the stupa the ground sees
     vec3 base;
     if (kind == 6.) {
         float bank = max(abs(p.x-477.)-9.5,abs(p.y-80.)-225.);
@@ -123,24 +159,171 @@ void fragment() {
         float along = clamp(dot(local,approach)/dot(approach,approach),0.,1.);
         float aisle = length(local-approach*along);
         float square = max(abs(local.x),abs(local.y));
-        vec2 stupa = p - vec2(619.,-400.);
+        vec2 stupa = p - square_middle;
         // The square round the stupa and its four lanes: BoudhaPlan.cs has the same sizes.
         float around = length(stupa);
         bool ring = around < 67. || (min(abs(stupa.x),abs(stupa.y)) < 4. && around > 55. && max(abs(stupa.x),abs(stupa.y)) < 88.);
-        if (square < 22. || aisle < 3.2 || ring) {
-            bool border = ring ? around < 50.8 : (square > 19.8 && aisle > 3.2) || square < 10.;
-            vec2 q = (ring ? stupa : local) + (fleck.rg-.5)*.004;
-            float course = ring ? .135 : .1725;
+        if (ring) {
+            // Paved side by side, as the wheel wall stands: grey flags along it, then bricks on edge in a herringbone
+            // between rows of soldiers. What the pilgrims' feet keep clean and smooth, dust and moss have elsewhere.
+            const float brick_high = .0575;
+            vec2 q = stupa + (fleck.rg-.5)*.004;
+            float bearing = atan(q.x,q.y)/.39269908;
+            float side = round(bearing);
+            vec2 ahead = vec2(sin(side*.39269908),cos(side*.39269908));
+            vec2 along_wall = vec2(ahead.y,-ahead.x);
+            // Along the wall and out from the middle, then along the joint at the corner and across it.
+            q = vec2(q.x*ahead.y-q.y*ahead.x,dot(q,ahead));
+            vec2 corner = vec2(q.y*.98078528+abs(q.x)*.19509032,q.y*.19509032-abs(q.x)*.98078528);
+            float strip = q.y-52.;
+            float foot = q.y-47.6;
+            float path = 1.-smoothstep(1.1,3.,abs(q.y-52.3+1.3*(drift.r-.5)));
+            path = max(path,(1.-smoothstep(.9,2.7,abs(q.x+1.1*(drift.b-.5))))*smoothstep(55.,59.,q.y));
+            float swept = .5*drift.g+.27*macro.r+.23*fleck.b;
+            float dust = smoothstep(.34,.66,swept)*(1.-.72*path);
+            float gap = (.0032+.0035*smoothstep(.5,.85,fleck.b))*(.55+.9*grit);
+            facing = 1.-smoothstep(60.,75.,around);
+            float seam;
+            if (strip < 0.) {
+                float row = floor(q.y/.305);
+                float wide = .43+.27*block_hash(vec2(row,side+3.));
+                float x = q.x/wide+block_hash(vec2(row,side+9.));
+                vec2 e = vec2((.5-abs(fract(x)-.5))*wide,(.5-abs(fract(q.y/.305)-.5))*.305);
+                float close = 1.-smoothstep(.03,.14,aa);
+                float id = block_hash(vec2(floor(x)+side*31.,row));
+                seam = (1.-smoothstep(gap+.002-aa*.7,gap+.006+aa*.7,min(min(e.x,e.y),corner.y)))*close;
+                vec3 face = texture(slate,p/2.7+id*.37*close).rgb;
+                vec3 tone = mix(vec3(.325,.285,.226),vec3(.258,.236,.198),smoothstep(.3,.7,id));
+                tone = mix(tone,vec3(.188,.172,.146),step(.89,id)*close);
+                base = mix(tone,face*vec3(1.12,1.04,.93),.34);
+                base *= 1.+(fract(id*7.3)-.5)*.34*close;
+                base = mix(base,vec3(.375,.318,.235),.34*dust+.12);
+                // Dust lies in the joints and keeps them pale; only their edges are dark.
+                base = mix(base,vec3(.285,.24,.18),seam*.75);
+                base *= 1.-.3*seam*smoothstep(.45,.7,fleck.g);
+                // Black along the foot of the wall, where the rain splashes and nobody treads.
+                float grime = step(0.,foot)*exp(-foot*(4.5+5.*drift.b));
+                base *= 1.-.58*grime;
+                tilt = rounded(vec2(fract(x),fract(q.y/.305)),vec2(wide,.305),along_wall,ahead,.016,aa)*.34*close;
+                tilt += (vec2(id,fract(id*5.7))-.5)*.05*close;
+                rough = mix(.76,.57,path)+.12*dust;
+                relief = .13+.1*seam;
+            } else {
+                vec2 tile;
+                vec2 lengthways = ahead;
+                vec2 crossways = along_wall;
+                float fresh = 0.;
+                float cement = 0.;
+                float rim = 1.;
+                float beyond = q.y-58.;
+                if (strip < .23) tile = vec2(strip/.23,q.x/brick_high);
+                else if (corner.y < .23) {
+                    tile = vec2(corner.y/.23,corner.x/brick_high);
+                    lengthways = ahead*.195-along_wall*.98*sign(q.x);
+                    crossways = ahead*.98+along_wall*.195*sign(q.x);
+                }
+                else if (beyond > 0. && mod(beyond,6.1) < .23) tile = vec2(mod(beyond,6.1)/.23,q.x/brick_high);
+                else {
+                    vec2 grid = vec2(q.x+q.y,q.y-q.x)*(.70710678/brick_high);
+                    vec4 laid = herringbone(grid);
+                    tile = laid.xy+laid.zw*.999;
+                    lengthways = (ahead+along_wall)*.70710678;
+                    crossways = (ahead-along_wall)*.70710678;
+                    if (mod(floor(grid.x)-floor(grid.y),8.) >= 4.) {
+                        vec2 other = lengthways;
+                        lengthways = crossways;
+                        crossways = other;
+                    }
+                    // Now and then a piece was taken up and laid again another way, or just filled with cement.
+                    vec2 plot = vec2(q.x,strip)/vec2(4.7,3.4)+side*7.31;
+                    vec2 at = floor(plot);
+                    float lot = block_hash(at+.5);
+                    if (lot > .66) {
+                        vec2 middle = .5+.3*(vec2(block_hash(at+2.3),block_hash(at+5.1))-.5);
+                        vec2 reach = vec2(.3+.95*block_hash(at+8.7),.23+.55*block_hash(at+11.9));
+                        reach = ceil(reach/vec2(.115,brick_high))*vec2(.115,brick_high);
+                        vec2 d = reach-abs((plot-at-middle)*vec2(4.7,3.4));
+                        rim = min(d.x,d.y);
+                        if (rim > 0.) {
+                            cement = step(.92,lot);
+                            fresh = 1.-cement;
+                            tile = vec2(q.x/.23,q.y/brick_high);
+                            tile.x += .5*mod(floor(tile.y),2.);
+                            lengthways = along_wall;
+                            crossways = ahead;
+                        }
+                        rim = abs(rim);
+                    }
+                }
+                vec2 e = (.5-abs(fract(tile)-.5))*vec2(.23,brick_high);
+                float close = 1.-smoothstep(.007,.034,aa);
+                seam = (1.-smoothstep(gap-aa*.7,gap+.0015+aa*.7,min(min(e.x,e.y),rim)))*close*(1.-cement);
+                vec2 brick_id = floor(tile)+side*vec2(13.,29.);
+                float id = block_hash(brick_id);
+                float odd = block_hash(brick_id+vec2(3.7,8.1));
+                vec3 clay = mix(vec3(.292,.112,.058),vec3(.392,.186,.104),id);
+                clay = mix(clay,vec3(.175,.09,.066),step(.94,odd)*.75);
+                clay = mix(clay,vec3(.43,.275,.18),step(odd,.07)*.75);
+                clay = mix(vec3(.338,.15,.082),clay,close);
+                clay *= .78+.3*texture(brick,p/2.12).r+.24*grit;
+                clay = mix(clay,vec3(.43,.165,.07),.45*fresh);
+                float broken = step(.982,odd)*close*(1.-fresh);
+                clay = mix(clay,vec3(.21,.15,.1),broken*.8);
+                clay = mix(clay,vec3(.305,.288,.25)*(.8+.4*fleck.g),cement);
+                // Pale dust, thickest where nobody walks. Soles darken the path and round off its bricks.
+                clay = mix(clay,vec3(.46,.335,.228),.56*dust*(1.-.4*fresh));
+                clay *= 1.-.15*path*(1.-.5*fresh);
+                clay *= 1.-.24*smoothstep(.56,.74,drift.b*.6+fleck.r*.4);
+                vec3 mortar = mix(vec3(.135,.092,.066),vec3(.40,.31,.215),clamp(.28+.55*dust+.2*path+.6*fresh,0.,1.));
+                float moss = smoothstep(.52,.72,.6*drift.r+.4*macro.g)*(1.-path)*(1.-fresh);
+                mortar = mix(mortar,vec3(.058,.072,.026),moss*.8);
+                base = mix(clay*mix(.94,1.,close),mortar,seam*.82);
+                tilt = rounded(fract(tile),vec2(.23,brick_high),lengthways,crossways,.011,aa)*.5*close*(1.-cement);
+                tilt += (vec2(id,odd)-.5)*.07*close*(1.-cement);
+                rough = mix(.88,.66,path)+.06*dust;
+                relief = .17+.1*broken;
+                basin = .3*broken;
+            }
+            joint = seam;
+            basin += .16*seam;
+            // Marigold petals, rice and red powder before the figures and the lamps. Grain and droppings where the pigeons are fed.
+            if (dist < 30.) {
+                float gift = 0.;
+                for (int i = 0; i < 4; i++) {
+                    vec2 d = stupa-square_lamps[i];
+                    gift = max(gift,exp(-.9*dot(d,d)));
+                }
+                float greasy = gift;
+                if (((square_figures >> int(mod(floor(bearing),16.))) & 1) == 1)
+                    gift = max(gift,exp(-.8*corner.y*corner.y-2.6*(corner.x-49.05)*(corner.x-49.05))*step(48.6,corner.x));
+                vec2 west = stupa-vec2(-.7,60.1);
+                vec2 east = stupa-vec2(1.,66.4);
+                float fed = max(exp(-.09*dot(west,west)),exp(-.13*dot(east,east)));
+                base = mix(base,base*vec3(.5,.44,.38),greasy*smoothstep(.35,.6,fleck.g*.6+drift.r*.4)*.8);
+                vec2 petal = scatter(p,.052,.002*(1.-path)+.17*gift);
+                float hue = petal.x;
+                vec3 flower = hue < .5 ? vec3(.80,.27,.015) : hue < .72 ? vec3(.80,.50,.03) : hue < .82 ? vec3(.5,.03,.03) : vec3(.70,.63,.49);
+                base = mix(base,flower,step(.001,hue)*(1.-smoothstep(.26,.34,petal.y))*(1.-smoothstep(.012,.05,aa))*.93);
+                vec2 corn = scatter(p+vec2(3.1,1.7),.021,.2*fed);
+                base = mix(base,vec3(.62,.50,.27),step(.001,corn.x)*(1.-smoothstep(.2,.3,corn.y))*(1.-smoothstep(.004,.018,aa))*.9);
+                vec2 lime = scatter(p+vec2(5.3,.9),.125,.34*fed);
+                float splash = step(.001,lime.x)*(1.-smoothstep(.10,.2+.12*lime.x,lime.y+.2*(grit-.5)))*(1.-smoothstep(.03,.1,aa));
+                base = mix(base,vec3(.55,.53,.48),splash*.62);
+            }
+        } else if (square < 22. || aisle < 3.2) {
+            bool border = (square > 19.8 && aisle > 3.2) || square < 10.;
+            vec2 q = local + (fleck.rg-.5)*.004;
+            const float course = .1725;
             // Soldier courses bound the diagonal brick fields. Two consecutive
             // phases of each four-cell diagonal share one rectangular paver.
-            bool banding = abs(abs(q.x)-(ring ? 23. : 13.)) < course;
+            bool banding = abs(abs(q.x)-13.) < course;
             vec2 tile;
             vec2 size;
             if (border || banding) {
                 size = border ? vec2(.68,.46) : vec2(2.,1.)*course;
                 tile = q/size;
                 if (border) tile.x += mod(floor(tile.y),2.)*.5;
-                else tile.x = (abs(q.x)-(ring ? 23. : 13.))/size.x+.5;
+                else tile.x = (abs(q.x)-13.)/size.x+.5;
             } else {
                 vec2 grid = vec2(q.x+q.y,q.y-q.x)*(.70710678/course);
                 vec2 cell = floor(grid);
@@ -157,7 +340,7 @@ void fragment() {
             float close = 1.-smoothstep(.014,.092,aa);
             float gap = .004+.003*smoothstep(.57,.87,fleck.b);
             joint = (1.-smoothstep(gap-aa,gap+aa,min(seam.x,seam.y)))*close;
-            vec3 clay = border ? vec3(.26,.205,.168) : (ring ? vec3(.34,.225,.169) : vec3(.295,.125,.076));
+            vec3 clay = border ? vec3(.26,.205,.168) : vec3(.295,.125,.076);
             base = clay * (.95 + close*(.32*block_hash(floor(tile))-.15)-.46*joint);
             base *= .89+.20*texture(brick,p/2.12).r+.13*drift.r;
             rough = border ? .7 : .83;
@@ -373,6 +556,9 @@ void fragment() {
     METALLIC = metallic;
     ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.085,water);
     SPECULAR = .36+.14*wet+.08*water;
-    NORMAL_MAP = texture(pebbles,p/2.95).rgb;
-    NORMAL_MAP_DEPTH = (relief+.22*joint)*near_weight*(1.-.95*water);
+    float depth = (relief+.22*joint)*near_weight*(1.-.95*water);
+    NORMAL_MAP = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
+    NORMAL_MAP_DEPTH = depth;
+    // The shade of the square is lit by what the sun strikes round it.
+    EMISSION = ALBEDO*square_light*.2*facing;
 }

@@ -4,14 +4,15 @@ using Godot;
 
 namespace Everest.Kathmandu.Shrine;
 
-/// <summary>What a stupa is put together from: the modelled parts of boudha/Stupa.glb, each at its levels of detail, and
-/// their finishes, from gilt sheets to lime. It knows nothing of any one place: give it a node to build under, and
-/// call Step every frame. How the parts are made: tools/boudha.</summary>
+/// <summary>What a stupa is put together from: the modelled parts of boudha/Stupa.glb and of the files taken in with Take,
+/// each at its levels of detail, and their finishes, from gilt sheets to lime. It knows nothing of any one place: give it a
+/// node to build under, and call Step every frame. How the parts are made: tools/boudha.</summary>
 internal sealed class Kit
 {
     private const string Folder = "res://boudha/";
     private readonly Dictionary<string, Mesh[]> _parts = [];
     private readonly ShaderMaterial[] _all;
+    private readonly Dictionary<string, Material> _finish;
     private readonly Random _dice;
 
     internal readonly ShaderMaterial Lime = Finish("boudha_lime"), Gilt = Finish("boudha_gilt"), Openwork = Finish("boudha_gilt_open"),
@@ -37,14 +38,20 @@ internal sealed class Kit
         foreach (var m in new[] { Lime, Gilt, Openwork, Smoke }) m.SetShaderParameter("grain", grain);
         _all = [Lime, Gilt, Openwork, Face, Cloth, Flag, Flame];
 
-        var scene = GD.Load<PackedScene>(Folder + "Stupa.glb").Instantiate();
-        var finish = new Dictionary<string, Material> { ["lime"] = Lime, ["gilt"] = Gilt, ["gilt_open"] = Openwork, ["face"] = Face, ["cloth"] = Cloth };
+        _finish = new() { ["lime"] = Lime, ["gilt"] = Gilt, ["gilt_open"] = Openwork, ["face"] = Face, ["cloth"] = Cloth };
         // The parts stay in memory while a place that uses them is shown: whoever comes next, from the city to the temple, finds these finishes on them.
-        foreach (var (key, material) in finish) material.ResourceName = key;
+        foreach (var (key, material) in _finish) material.ResourceName = key;
+        Take("Stupa");
+    }
+
+    /// <summary>Adds the parts of one more file of boudha/.</summary>
+    internal void Take(string file)
+    {
+        var scene = GD.Load<PackedScene>($"{Folder}{file}.glb").Instantiate();
         foreach (var child in scene.GetChildren())
         {
             if (child is not MeshInstance3D { Mesh: { } mesh }) continue;
-            for (int i = 0; i < mesh.GetSurfaceCount(); i++) mesh.SurfaceSetMaterial(i, finish[mesh.SurfaceGetMaterial(i).ResourceName]);
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++) mesh.SurfaceSetMaterial(i, _finish[mesh.SurfaceGetMaterial(i).ResourceName]);
             string name = child.Name;
             int cut = name.LastIndexOf('_'), level = name[^1] - '0';
             var levels = _parts.TryGetValue(name[..cut], out var got) ? got : [];

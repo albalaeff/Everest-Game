@@ -120,6 +120,28 @@ public partial class City
         await Shot("exit");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot again");
         GD.Print($"KTM BODY worst grip error {maxError * 1000:F3} mm");
+
+        // A grip can hit its target even with the skin twisted shut at the wrist.
+        // Watch the whole standing stroke, including the first and last partial poses.
+        stand(Streets.Stupa + Vector3.Back * (Core.Kathmandu.BoudhaPlan.Wall + Beside), 0);
+        _pitch = -.73f;
+        _outsideView = false;
+        _traveller.ResetStance();
+        await frames(36);
+        verify(TouchWheels(), "reach the middle row of prayer wheels");
+        float twist = 0, bend = 0;
+        bool touched = false;
+        for (int i = 0; i < 30; i++)
+        {
+            await Shot($"kora-{i:D2}");
+            var (roll, angle) = _traveller.WristAngles();
+            twist = Math.Max(twist, roll);
+            bend = Math.Max(bend, angle);
+            touched |= _onWheels == 1 && Math.Abs(_palm.Along) < .035f && _traveller.GripError < .005f;
+        }
+        GD.Print($"KTM KORA peak twist={twist:F1} bend={bend:F1} degrees");
+        verify(touched && _onWheels == 0, "brush and release the wheel");
+        verify(twist < 35 && bend < 80, "natural wrist rotation throughout the brush");
         GD.Print("KTM BODY COMPLETE");
     }
 
@@ -128,5 +150,19 @@ public partial class City
     private async Task AwayFromDoor(Func<int, Task> frames)
     {
         for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
+    }
+}
+
+internal sealed partial class Traveller
+{
+    // Remove the bind pose and swing the neutral hand onto the fingers' axis.
+    // The angle left around that axis is the twist borne by the wrist skin.
+    internal (float Twist, float Bend) WristAngles()
+    {
+        int wrist = _sides[1].Wrist;
+        var rest = _rig.GetBoneRest(wrist).Basis.Orthonormalized();
+        var hand = _rig.GetBonePose(wrist).Basis.Orthonormalized();
+        var aligned = new Basis(new Quaternion(rest.X, hand.X)) * rest;
+        return (Mathf.RadToDeg(aligned.Y.AngleTo(hand.Y)), Mathf.RadToDeg(rest.X.AngleTo(hand.X)));
     }
 }

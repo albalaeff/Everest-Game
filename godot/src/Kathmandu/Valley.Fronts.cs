@@ -22,7 +22,7 @@ internal sealed partial class Valley
     private readonly Dictionary<(int, int), List<ShopFront>> _fronts = [];
     private readonly Dictionary<ShopFront, Node3D> _setOut = [];
     private readonly List<ShopFront> _leaving = [];
-    // The market lane's counters (MarketShop), which stay set out.
+    // The market lane's counters (MarketShop) and the tables round the stupa, which stay set out.
     private readonly List<(Node3D Stall, float Yaw)> _stalls = [];
     private readonly OmniLight3D[] _lamps = new OmniLight3D[Lamps];
     private (float Supply, float Daylight) _frontLight = (1, 1);
@@ -122,7 +122,7 @@ internal sealed partial class Valley
         shop.Position = front.At;
         shop.Rotation = Vector3.Up * front.Yaw;
         int stock = Math.Abs((int)(front.At.X * 7 + front.At.Z * 13));
-        shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock);
+        shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock, front.Outside, front.Awning);
         _root.AddChild(shop);
         shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
         _setOut.Add(front, shop);

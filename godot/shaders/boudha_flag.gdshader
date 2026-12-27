@@ -3,7 +3,7 @@ render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap, specular_d
 
 // Prayer flags and the lines they hang on. A flag swings from its top edge with the gusts that come across the square;
 // UV.y is how far down it a point is. COLOR is the dye, its alpha the flag's age. INSTANCE_CUSTOM: the line's phase,
-// the print, 1 for the long flags on the poles, the place along the line. A rope has 100 + phase in UV2.x, its place in UV2.y.
+// the print, 1 for the long flags on the poles or else a number of the flag's own up to .45, the place along the line. A rope has 100 + phase in UV2.x, its place in UV2.y.
 uniform sampler2D print : filter_linear_mipmap, repeat_disable;
 uniform float seconds = 0.0;
 uniform float rain = 0.0;
@@ -14,9 +14,10 @@ varying vec4 dye;
 varying float cell;
 varying float cloth;
 
-float gust(vec3 p) {
-    float t = seconds * .9 - dot(p.xz, vec2(.082, .038));
-    return .5 + .28 * sin(t) + .16 * sin(t * 2.7 + 1.1) + .10 * sin(t * .31);
+float gust(vec3 p, float late) {
+    float t = (seconds - late) * .9 - dot(p.xz, vec2(.082, .038));
+    // The last is an eddy some metres wide.
+    return .5 + .25 * sin(t) + .15 * sin(t * 2.7 + 1.1) + .10 * sin(t * .31) + .10 * sin(t * 3.9 + dot(p, vec3(.9, 1.2, -.7)));
 }
 
 // The line lies still in the hands that hold it.
@@ -53,7 +54,7 @@ void vertex() {
     cell = INSTANCE_CUSTOM.y;
     cloth = rope ? 0. : 1.;
     vec3 wind = vec3(.908, 0., .419);
-    float blow = gust(VERTEX) * (1. - .45 * rain);
+    float blow = gust(VERTEX, 0.) * (1. - .45 * rain);
     // The line itself sways as a whole; its ends are tied.
     if (!pole) {
         vec3 on = VERTEX;
@@ -73,17 +74,27 @@ void vertex() {
         float down = UV.y * .44 * size;
         vec3 top = VERTEX + y * down;
         float across = dot(wind, z), along = dot(wind, x);
-        float own = fract(phase * 3.7 + dot(floor(MODEL_MATRIX[3].xyz * 7.), vec3(.137, .271, .713))) * 6.2832;
-        float swing, ripple;
+        float mine = INSTANCE_CUSTOM.z / .45;
+        float own = fract(phase * 3.7 + mine * 17.31) * 6.2832;
+        float swing, ripple, beat;
         if (pole) {
             swing = .10 * sin(seconds * 1.7 + top.y * .4) * UV.y;
             ripple = .10 * UV.y;
+            beat = seconds * 6.5 + phase;
         } else {
+            // No two are cut from the same cloth: one lifts at a breath, the next hangs heavy, and each answers a gust in its own time.
+            float thin = mix(.5, 1.35, fract(mine * 7.13));
+            blow = gust(top, (mine - .5) * 1.8) * (1. - .45 * rain);
             // Across the wind a flag lifts off its line, along it it only shivers and folds.
-            swing = across * (.25 + 1.15 * blow) + .10 * sin(seconds * 2.3 + own);
-            ripple = .012 + .035 * blow;
+            swing = across * (.16 + 1.15 * blow * thin) + .15 * sin(seconds * (1.4 + 1.5 * fract(mine * 3.71)) + own) * (.4 + blow);
+            ripple = (.010 + .042 * blow) * mix(.8, thin, .7);
+            beat = seconds * (4.4 + 4.6 * fract(mine * 5.37)) + own;
+            // Now and then one is wound round its line, or has let go at a corner.
+            float wound = step(.95, mine), loose = step(mine, .055);
+            down *= 1. - .62 * wound;
+            swing *= 1. - .7 * wound;
+            top -= (vec3(0., .17, 0.) + x * .05) * loose * smoothstep(.1, 1., UV.x);
         }
-        float beat = seconds * (6.5 + 2. * sin(own)) + own;
         float bend = swing * (.55 + .45 * UV.y);
         vec3 hang = -y * cos(bend) + z * sin(bend);
         vec3 off = z * cos(bend) + y * sin(bend);

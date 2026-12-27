@@ -16,8 +16,8 @@ internal static class BoudhaPlan
     /// <summary>The ring of houses: their fronts, their backs, and how many there would be without the lanes.</summary>
     internal const float Fronts = 57.6f, Deep = 7.8f, Backs = Fronts + Deep;
     internal const int Houses = 44;
-    /// <summary>Grey stone along the wall, brick from there to the houses.</summary>
-    internal const float Stone = 50.8f, Paved = 67;
+    /// <summary>Grey flags along the wall, so many metres of them, and brick from there to the houses.</summary>
+    internal const float Flags = 4.4f, Paved = 67;
     /// <summary>Half the width of the four lanes that lead in, and how far out they reach.</summary>
     internal const float Lane = 4, LaneEnd = 88;
     /// <summary>The way in through the wall, on the north side: half its width.</summary>
@@ -53,10 +53,6 @@ internal static class BoudhaPlan
     /// <summary>Two monasteries take the place of two houses each: the middle of each, counted in houses from the south.</summary>
     internal static readonly float[] Gompas = [24.5f, 5.5f];
 
-    /// <summary>The racks of butter lamps: their bearings from the south towards the east, and how far out they stand.</summary>
-    internal static readonly float[] Racks = [.13f, -.13f, MathF.PI + .13f, MathF.PI - .13f];
-    internal const float RackOut = 56.6f;
-
     /// <summary>The foot of the dome, the harmika's square and where it stands, the first of the thirteen steps, the parasol, the very top.</summary>
     internal const float DomeFoot = 8.3f, DomeRadius = 17.2f, DomeHigh = 10.6f, Harmika = 8, HarmikaFoot = 18.4f, Spire = 23.1f, Parasol = 32.6f, Finial = 37.4f;
 
@@ -79,7 +75,7 @@ internal static class BoudhaPlan
 
     /// <summary>Whether a point is on the square or a lane, and which paving it has there.</summary>
     internal static bool OnSquare(float x, float z) => x * x + z * z < Paved * Paved || OnLane(x, z);
-    internal static bool OnStone(float x, float z) => x * x + z * z < Stone * Stone;
+    internal static bool OnStone(float x, float z) => FromWall(x, z) < Flags;
 
     /// <summary>Whether a point is over a plinth: a cross with one step in each corner.</summary>
     internal static bool OnPlinth(in Plinth p, float x, float z)

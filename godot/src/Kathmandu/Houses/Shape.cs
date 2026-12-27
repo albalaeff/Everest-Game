@@ -11,7 +11,7 @@ namespace Everest.Kathmandu.Houses;
 internal enum Skin
 {
     Plaster, Brick, Facing, Concrete, Ceramic, Stone, Roof, Sheet, Timber, Lattice, Carved, Glass, Enamel, Cloth,
-    Leaf, Roller, Room, Lamp, Window, Floor, Board, Blade, Given = 30, Shell = 31
+    Leaf, Roller, Room, Lamp, Window, Floor, Board, Blade, Lime, Notice, Weathered, Bark, TreeLeaf, Given = 30, Shell = 31
 }
 
 /// <summary>Where part of a shape takes its colour: the piece's two tints, or a fixed one in the shader's table.</summary>
@@ -96,6 +96,36 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         Face(i, i + 1, i + 2);
         Face(i, i + 2, i + 3);
         if (both) Quad(b, a, d, c, false, -n);
+    }
+
+    // A rounded shoulder, shallow fold and a recurved tip. The underside shares
+    // the upper side's veins and wind weights. Use one wide kite across the block.
+    internal void Blade(Vector3 at, Vector3 tip, Vector3 across, bool narrow)
+    {
+        var normal = (tip * _usual).Cross(across * _usual).Normalized();
+        var sag = Vector3.Down * (tip * _usual).Length() * (narrow ? .19f : .14f) / _usual;
+        var fold = normal * (across * _usual).Length() * .24f / _usual;
+        var sideNormal = (across * _usual).Normalized();
+        for (int face = -1; face <= 1; face += 2)
+        {
+            int V(float t, float side)
+            {
+                var pt = at + tip * t + across * side + sag * t * t - fold * Abs(side);
+                var n = (normal + sideNormal * (.38f * side)).Normalized() * face;
+                return Vertex(new Point(pt, Vector3.Zero), n, new(.5f + .5f * side, t));
+            }
+            int root = V(0, 0), end = V(1, 0);
+            for (int j = -1; j <= 1; j += 2)
+            {
+                int mid = V(.49f, j);
+                if (j == face) Face(root, end, mid); else Face(root, mid, end);
+                if (!Close) continue;
+                int a = V(.17f, j * (narrow ? .54f : .72f));
+                int b = V(.78f, j * (narrow ? .52f : .81f));
+                if (j == face) { Face(root, mid, a); Face(mid, end, b); }
+                else { Face(root, a, mid); Face(mid, b, end); }
+            }
+        }
     }
 
     internal void Triangle(Point a, Point b, Point c)

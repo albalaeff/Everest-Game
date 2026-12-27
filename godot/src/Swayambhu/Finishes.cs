@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Everest.Core.Kathmandu;
+using Everest.Kathmandu;
 using Everest.Kathmandu.Shrine;
 using Godot;
 
@@ -32,8 +34,16 @@ internal sealed class Finishes
         Make(Stuff.Earth, "litter", 2, "ffffff", 1, 1, .95f, moss: .8f);
         Make(Stuff.Bark, "bark", 1, "ffffff", 1, 1, .95f, moss: .6f);
         Make(Stuff.Road, "hewn", 5, "8d8b88", 1, .5f, .93f, picture: GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
-        var leaf = _made[Stuff.Leaf] = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/swayambhu_leaf.gdshader") };
-        leaf.SetShaderParameter("sprigs", Picture("leaves.png"));
+        var foliage = GD.Load<Shader>("res://shaders/swayambhu_leaf.gdshader");
+        void Leaves(Stuff kind, Texture2D texture)
+        {
+            var leaf = _made[kind] = new ShaderMaterial { Shader = foliage };
+            leaf.SetShaderParameter("sprigs", texture);
+            leaf.SetShaderParameter("atlas", kind == Stuff.Leaf);
+        }
+        Leaves(Stuff.Leaf, Picture("leaves.png"));
+        Leaves(Stuff.Chir, TreeFoliage.Spray(TreeSpecies.Chir));
+        Leaves(Stuff.Pipal, TreeFoliage.Spray(TreeSpecies.Pipal));
         var dome = _made[Stuff.Dome] = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/swayambhu_dome.gdshader") };
         Lay(dome, "hewn", 3);
         dome.SetShaderParameter("deep", .5f);

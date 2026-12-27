@@ -205,67 +205,6 @@ def butter_lamp():
     return g
 
 
-def buddha():
-    """A seated figure cast in brass on a lotus."""
-    g = Good("buddha", reach=0.04)
-
-    def figure(p):
-        x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        m = np.stack([np.abs(x), y, z], -1)
-        d = ellipsoid(p, (0, 0.074, -0.002), (0.0245, 0.034, 0.0165))
-        d = union(d, ellipsoid(p, (0, 0.092, 0), (0.0275, 0.014, 0.0145)), 0.01)
-        d = union(d, limb(m, (0.012, 0.047, 0.004), (0.047, 0.044, 0.016), 0.0135, 0.0105), 0.01)
-        d = union(d, limb(p, (0.045, 0.041, 0.018), (-0.016, 0.044, 0.031), 0.0095, 0.007), 0.006)
-        d = union(d, limb(p, (-0.045, 0.041, 0.018), (0.016, 0.0395, 0.028), 0.0095, 0.007), 0.006)
-        d = union(d, limb(m, (0.0275, 0.093, 0), (0.038, 0.069, 0.001), 0.0082, 0.0066), 0.006)
-        d = union(
-            d, limb(p, (-0.038, 0.069, 0.001), (-0.0345, 0.047, 0.026), 0.0066, 0.0046), 0.004
-        )
-        d = union(d, limb(p, (0.038, 0.069, 0.001), (0.006, 0.0565, 0.024), 0.0066, 0.0052), 0.004)
-        d = union(d, limb(p, (0, 0.1, -0.001), (0, 0.112, 0), 0.0082, 0.0074), 0.005)
-        d = union(d, ellipsoid(p, (0, 0.1245, 0.0015), (0.0122, 0.0158, 0.0135)), 0.003)
-        curls = 0.0007 * np.sin(x * 1500) * np.sin(y * 1500) * smooth(0.126, 0.131, y - 0.35 * z)
-        d = union(d, ellipsoid(p, (0, 0.1312, -0.0015), (0.0132, 0.0118, 0.0138)), 0.0012) - curls
-        d = union(d, ellipsoid(p, (0, 0.1432, -0.002), (0.0062, 0.0072, 0.0062)), 0.002)
-        d = union(d, ellipsoid(m, (0.0126, 0.118, -0.001), (0.0019, 0.0085, 0.003)), 0.001)
-        d = union(d, limb(p, (0, 0.1255, 0.0145), (0, 0.121, 0.0168), 0.0011, 0.0019), 0.002)
-        d = cut(d, limb(m, (0.0025, 0.1263, 0.0165), (0.0075, 0.1258, 0.014), 0.0009), 0.0012)
-        d = cut(d, limb(m, (0, 0.1165, 0.0162), (0.0038, 0.1172, 0.0152), 0.0006), 0.0008)
-        folds = (
-            0.0009
-            * np.sin((y + 0.75 * x) * 620)
-            * smooth(0.105, 0.095, y)
-            * smooth(0.05, 0.062, y)
-            * smooth(-0.02, 0.0, x + 0.6 * (y - 0.08))
-        )
-        return d - folds
-
-    g.sculpt(
-        figure, (-0.066, 0.025, -0.03), (0.066, 0.158, 0.046), 0.00125, BRASS, "brass", faces=5200
-    )
-    petal = lambda a, y: (
-        1 + 0.1 * np.abs(np.sin(a * 9 + (np.pi / 2 if y.mean() > 0.018 else 0))) ** 0.6
-    )
-    g.lathe([(0.0001, 0), (0.056, 0), (0.058, 0.003), (0.054, 0.006)], BRASS, "brass", seg=40)
-    g.lathe(
-        [(0.05, 0.005), (0.055, 0.009), (0.052, 0.0145), (0.046, 0.0165)],
-        BRASS,
-        "brass",
-        seg=72,
-        wide=petal,
-        bend=90,
-    )
-    g.lathe(
-        [(0.046, 0.0165), (0.053, 0.022), (0.055, 0.028), (0.05, 0.0315), (0.0001, 0.032)],
-        BRASS,
-        "brass",
-        seg=72,
-        wide=lambda a, y: 1 + 0.1 * np.abs(np.sin(a * 9)) ** 0.6 * smooth(0.0318, 0.028, y),
-        bend=90,
-    )
-    return g
-
-
 def khukuri():
     """The bent Gurkha knife laid before its sheath."""
     g = Good("khukuri")
@@ -1607,7 +1546,6 @@ GOODS = {
     "bowl_plain": bowl_plain,
     "prayer_drum": prayer_drum,
     "butter_lamp": butter_lamp,
-    "buddha": buddha,
     "khukuri": khukuri,
     "incense": incense,
     "notebook": notebook,
