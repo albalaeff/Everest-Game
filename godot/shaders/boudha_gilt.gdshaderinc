@@ -10,6 +10,8 @@ varying vec3 local;
 varying vec3 facing;
 varying vec3 world;
 varying float satin;
+// Many of one kind are drawn as copies, and past vertex() MODEL_MATRIX no longer says how each is turned.
+varying flat mat3 turned;
 
 float hash(vec2 p) {
     vec3 h = fract(p.xyx * vec3(.1031, .1030, .0973));
@@ -29,6 +31,7 @@ void vertex() {
     local = VERTEX;
     facing = NORMAL;
     world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+    turned = mat3(MODEL_MATRIX);
 }
 
 void fragment() {
@@ -42,7 +45,8 @@ void fragment() {
     vec2 slope = (r.rg - .5) * 2.;
     vec3 wall = normalize(up + along * slope.x * .9 + rise * slope.y * .9);
     if (!FRONT_FACING) wall = -wall;
-    NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(wall, 0.)).xyz);
+    wall = normalize(turned * wall);
+    NORMAL = (VIEW_MATRIX * vec4(wall, 0.)).xyz;
     vec3 paint = texture(gilt, UV).rgb;
     float dirt = 1. - smoothstep(.05, .42, paint.r);
     float cloud = texture(grain, world.xz * .0052 + world.y * .0061).g;
@@ -62,5 +66,5 @@ void fragment() {
     AO = mix(.30, 1., COLOR.a) * mix(.45, 1., r.b);
     AO_LIGHT_AFFECT = .35;
     SPECULAR = .5;
-    EMISSION = thrown_back(ALBEDO, METALLIC, normalize(mat3(MODEL_MATRIX) * wall), normalize(world - CAMERA_POSITION_WORLD)) * AO;
+    EMISSION = thrown_back(ALBEDO, METALLIC, wall, normalize(world - CAMERA_POSITION_WORLD)) * AO;
 }

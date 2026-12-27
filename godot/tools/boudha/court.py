@@ -32,13 +32,15 @@ def against(half, out):
 
 
 def bud(m, d, at, high=0.4, c=WHITE, k=(WALL, 0), mat="lime"):
-    """The little stupa that ends a post or a gable."""
-    line = [(0.30, 0), (0.30, 0.2), (0.19, 0.24), (0.27, 0.38), (0.24, 0.55), (0.09, 0.68)]
-    line += [(0.12, 0.76), (0.05, 0.9), (0, 1.0)]
-    if d:
-        line = [line[i] for i in (0, 1, 3, 5, 8)]
+    """The little stupa that ends a post or a gable: a foot, a pot, a ring and a point."""
+    line = [(0.30, 0), (0.30, 0.2), (0.27, 0.38), (0.09, 0.68), (0, 1.0)]
+    if d == 0:
+        line = [(0.300, 0), (0.314, 0.03), (0.314, 0.155), (0.292, 0.190), (0.205, 0.220)]
+        line += [(0.186, 0.245), (0.212, 0.280), (0.256, 0.340), (0.273, 0.410), (0.263, 0.490)]
+        line += [(0.222, 0.570), (0.156, 0.632), (0.100, 0.668), (0.093, 0.698), (0.122, 0.732)]
+        line += [(0.123, 0.764), (0.084, 0.800), (0.052, 0.870), (0.022, 0.950), (0, 1.0)]
     band = {} if mat == "lime" else dict(band="plain", turns=0.2)
-    m.lathe(mat, [(r * high, y * high) for r, y in line], (12, 6)[min(d, 1)], c, k, at, **band)
+    m.lathe(mat, [(r * high, y * high) for r, y in line], (20, 6)[min(d, 1)], c, k, at, **band)
 
 
 def niche(d):
@@ -88,14 +90,14 @@ def niche(d):
         1.42,
         1.755,
         0.36,
-        (12, 5)[d],
+        (18, 5)[d],
         WHITE,
         SMEARED,
         MAROON,
         bend=(1, 1),
         behind=(0.10, 0.17, 0.36),
     )
-    m.tube("lime", edge + (0, 0, 0.004), 0.021, (7, 3)[d], OCHRE, (PAINT, 0.6))
+    m.tube("lime", edge + (0, 0, 0.004), 0.021, (9, 3)[d], OCHRE, (PAINT, 0.6))
     m.course(
         "lime",
         against(half, out),
