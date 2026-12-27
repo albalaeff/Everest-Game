@@ -266,8 +266,10 @@ internal sealed partial class Valley
         Newer(p, w, depth, angle, plan, first, road);
     }
 
+    // The stone that houses stand on. It is laid as they are raised, because a later house may still take an earlier one's place.
+    private readonly List<(Vector3 At, Lot Under, float Sill)> _footings = [];
     private void Footing(Vector3 p, float w, float depth, float angle) =>
-        _m.Box(p - Y(1), new(w - .2f,2,depth - .2f), new("948576"), angle, Finish.Stone, 0, true);
+        _footings.Add((p, new(p.X, p.Z, w / 2, depth / 2, angle, 0), _m.Sill));
 
     private void StringLine(Vector3 a, Vector3 b, float sag, bool flags, bool hidden = false)
     {

@@ -69,12 +69,25 @@ internal sealed partial class Valley
             var front = Stupa + new Vector3(at.X, 0, at.Z);
             var middle = front - Vector3.Back.Rotated(Vector3.Up, at.Turn) * (at.Depth / 2);
             var lot = new Lot(middle.X, middle.Z, at.Width / 2, at.Depth / 2, at.Turn, 0);
-            _sites.RemoveAll(s => Lots.Gap(lot, s.Kit.Ground(0)) < -.15f);
+            Clear(lot);
             middle.Y = _m.Sill = Grade.Height(front);
             Footing(middle, at.Width, at.Depth, at.Turn);
             _block++;
             Lay(HouseKit.OnLane(_parts, _m, i, Stupa, middle.Y));
         }
         _m.Sill = 0;
+    }
+
+    // Takes away the houses that stand on a plot, and what they stood on. A neighbour who shared their footing keeps his part of it.
+    private void Clear(Lot lot)
+    {
+        var gone = _sites.FindAll(s => Lots.Gap(lot, s.Kit.Ground(0)) < -.15f);
+        _sites.RemoveAll(gone.Contains);
+        bool On(Lot under, Site site) => Lots.Outside(under, site.Kit.Centre.X, site.Kit.Centre.Z) == 0;
+        foreach (var footing in _footings.FindAll(f => gone.Exists(s => On(f.Under, s))))
+        {
+            _footings.Remove(footing);
+            foreach (var site in _sites) if (On(footing.Under, site)) _footings.Add((site.Kit.Centre with { Y = footing.At.Y }, site.Kit.Ground(0), footing.Sill));
+        }
     }
 }

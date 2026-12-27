@@ -299,7 +299,7 @@ internal sealed partial class HouseKit
         }
         if (!carved) return;
         foreach (float at in new[] { x0 - .14f, x1 + .14f }) if (front) Put(Part.Post, side, at, .02f, .14f, .15f, Head - .02f, .15f, _frame, _frame);
-        Block(side, front ? Reached(.2f).X0 : x0, front ? Reached(.2f).X1 : x1, Head, Head + .16f, -.02f, .2f, _frame, Skin.Carved);
+        Block(side, front ? Reached(.2f).X0 : x0, front ? Reached(.2f).X1 : x1, Head - .012f, Head + .16f, -.02f, .2f, _frame, Skin.Carved);
     }
 
     private void Trader(SquareHouse h, in Side side, float x, float w, Storefront shop)

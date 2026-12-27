@@ -37,8 +37,7 @@ public partial class BoudhaLab : Node3D
             RenderingServer.DirectionalShadowAtlasSetSize(options.ShadowSize, true);
             _sky = new ValleySky(this, options, _day) { Square = true };
             _place = new Precinct(this, Vector3.Zero, StreetMesh.Noise());
-            foreach (var (r, y, colour) in new[] { (400f, -.02f, "8a7f70"), (67f, -.01f, "8d6a58"), (50.8f, 0f, "8f8b85") })
-                AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = .02f, RadialSegments = 96 }, Position = Vector3.Up * (y - .01f), MaterialOverride = new StandardMaterial3D { AlbedoColor = new(colour), Roughness = .9f } });
+            Ground();
             AddChild(_view);
             _view.MakeCurrent();
             GD.Print($"LAB ready {Time.GetTicksMsec()} ms");
@@ -47,6 +46,25 @@ public partial class BoudhaLab : Node3D
         catch (Exception e) { GD.PrintErr("LAB failed " + e); }
         GD.Print("LAB done");
         GetTree().Quit();
+    }
+
+    // The city's own paving, flat, and earth beyond it.
+    private void Ground()
+    {
+        const float half = 400;
+        var paving = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/street_ground.gdshader") };
+        RoadGrade.Dress(paving, new StreetMesh(this, 165));
+        paving.SetShaderParameter("square_middle", Vector2.Zero);
+        paving.SetShaderParameter("lanes", ImageTexture.CreateFromImage(Image.CreateEmpty(4, 4, false, Image.Format.Rgb8)));
+        var plane = new SurfaceTool();
+        plane.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var (x, z) in new[] { (-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1) })
+        {
+            plane.SetNormal(Vector3.Up);
+            plane.SetColor(new((int)GroundKind.Soil / 8f, 0, 0, 0));
+            plane.AddVertex(new(x * half, 0, z * half));
+        }
+        AddChild(new MeshInstance3D { Mesh = plane.Commit(), MaterialOverride = paving, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private void Step(float dt)
