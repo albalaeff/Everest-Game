@@ -41,6 +41,7 @@ internal sealed class HouseParts
         Surface.SetShaderParameter("facade_range", range);
         Surface.SetShaderParameter("grain", grain);
         Surface.SetShaderParameter("boards", GD.Load<Texture2D>("res://textures/city_signs.jpg"));
+        Surface.SetShaderParameter("notices", GD.Load<Texture2D>("res://textures/boudha_signs.jpg"));
         Surface.SetShaderParameter("windows", GD.Load<Texture2D>("res://textures/shop_windows.jpg"));
         foreach (string name in new[] { "brick", "plaster", "shutter" })
             Surface.SetShaderParameter(name, GD.Load<Texture2D>($"res://textures/kt_{name}.jpg"));
@@ -92,7 +93,9 @@ internal sealed class HouseParts
 
     private static bool Shadowed(Part part) => part is Part.Block or Part.Shell or Part.Gable or Part.Hip or Part.Skirt or Part.Chajja or Part.Cornice
         or Part.Hood or Part.Bars or Part.Balusters or Part.Panels or Part.Pipes or Part.Jali or Part.RoundSlab or Part.RoundRail or Part.Column
-        or Part.Tank or Part.Stand or Part.Canopy or Part.Heater or Part.BayWindow or Part.Vine or Part.Washing or Part.SteelGate or Part.Tree;
+        or Part.Tank or Part.Stand or Part.Canopy or Part.Heater or Part.BayWindow or Part.Vine or Part.Washing or Part.SteelGate or Part.Tree
+        or Part.Pent or Part.PentCorner or Part.Cheek or Part.Dormer or Part.Umbrella or Part.Lean or Part.Awning or Part.Post or Part.Bay
+        or Part.Vault;
 
     /// <summary>Every flat face of the houses, for the seam check. Plants, cloth and goods move or are too small to matter.</summary>
     internal void Trace(Seams seams)

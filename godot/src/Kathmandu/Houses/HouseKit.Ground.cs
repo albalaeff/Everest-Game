@@ -144,20 +144,24 @@ internal sealed partial class HouseKit
             Put(Part.Roller, _front, x, mid, 0, w, high, 1, paint, Iron);
             return;
         }
-        // The room is empty but for a picture on its back wall: Valley.Fronts sets the shop out when somebody is near.
+        if (Fit(_front, x, w, slot, paint) && Chance(3))
+            Put(Part.Awning, _front, x, 2.3f, .02f, w, .32f, Min(1.1f, Lip + .25f), Pick(new Color("2f6b4a"), new("a3392c"), new("2b5a86"), new("c98a2b")), new("e8e0cc"));
+    }
+
+    /// <summary>An open shop, and whether it is open to the street, not behind glass. The room is empty but for a picture on
+    /// its back wall: Valley.Fronts sets the shop out when somebody is near.</summary>
+    private bool Fit(in Side side, float x, float w, int slot, Color shutter)
+    {
+        const float low = .14f;
+        float high = Head - low, mid = low + high / 2;
         bool glazed = Trading.Glazed(slot);
         int look = _parts.Look(slot);
-        Put(Part.Display, _front, x, mid, -Room, w, high, 1, _wall, _wall, seed: Trading.Photograph(slot, look));
-        Fronts.Add(new(_front.At(x, low, 0), _front.Turn.GetEuler().Y, w, slot, look, glazed));
-        if (glazed)
-        {
-            Put(Part.Shopfront, _front, x, mid, 0, w, high, 1, _wall, Pick(new Color("8f979b"), new("5a4032"), new("d7dadb"), new("2f3336")));
-            return;
-        }
+        Put(Part.Display, side, x, mid, -Room, w, high, 1, _wall, _wall, seed: Trading.Photograph(slot, look));
+        Fronts.Add(new(side.At(x, low, 0), side.Turn.GetEuler().Y, w, slot, look, glazed));
+        if (glazed) Put(Part.Shopfront, side, x, mid, 0, w, high, 1, _wall, Pick(new Color("8f979b"), new("5a4032"), new("d7dadb"), new("2f3336")));
         // The shutter's roll stays under the beam of an open shop.
-        Block(_front, x - w / 2, x + w / 2, Head - .3f, Head, -.32f, -.06f, paint, Skin.Enamel, shade: .8f);
-        if (Chance(3))
-            Put(Part.Awning, _front, x, 2.3f, .02f, w, .32f, Min(1.1f, Lip + .25f), Pick(new Color("2f6b4a"), new("a3392c"), new("2b5a86"), new("c98a2b")), new("e8e0cc"));
+        else Block(side, x - w / 2, x + w / 2, Head - .3f, Head, -.32f, -.06f, shutter, Skin.Enamel, shade: .8f);
+        return !glazed;
     }
 
     private void Board(float x, float y, float z, float w, float h, int trade, bool blade = false)
