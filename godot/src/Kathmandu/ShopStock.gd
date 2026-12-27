@@ -11,6 +11,8 @@ const STEEL := "b6c1bd"
 const WALNUT := "754633"
 const CARTON := "b98f5f"
 const MASKS := ["mask_wood", "mask_blue", "mask_white", "mask_green"]
+# What stands side by side with a good of that name, each made after another model.
+const KIN := {"buddha": ["buddha", "buddha_giving", "buddha_halo", "buddha_teaching"]}
 # What the vegetable market has in, by place in Produce.cs's list: tomatoes, cauliflowers, carrots, oranges, ...
 const GREENS := [0, 5, 8, 3, 9, 1, 14, 6, 2, 10, 16, 4, 7, 12, 15, 17, 13, 19, 11]
 # Those that sit well in a round tray.
@@ -61,6 +63,7 @@ const HUES := {
     "aftershave": ["4f9fbf", "5aa06a", "c99a3a"], "clippers": ["26292e", "8a1f2a", "2f4f6a"], "dryer": ["26292e", "a52a4a"],
     "sweet_box": ["b5231c", "e0a31c", "8a1f4a", "2f7a4a"], "notebook": ["8a3a2a", "2f5a5a", "c08a3a", "4a3a5a"],
     "bowl_sing": ["8a2230", "2f3f6a", "a86a1c"], "pens": ["3a4a6a", "8a3a2a"], "radio": ["8a3426", "2f4f4a"], "iron": ["2f5f8a", "8a2a2a"],
+    "mala": ["6b3a22", "d8bd90", "a5281f", "2f8f8a", "241c1a", "c98a2e", "8a5230", "e4d8c4"], "buddha": ["c49545", "96652f", "d2a552", "7c5230", "b98238"],
     "sewing": ["8a3a34", "d9a83c"], "scale": ["3f7f6a", "9a3a2a", "3a6a9a"], "espresso": ["a52a1c", "26292e", "2f5f5a"],
     "grinder": ["26292e", "8a2a1c"], "chair": ["7a2620", "2c5558", "4a342c"], "basin": ["f0ece2"], "sack_rice": ["2f7a3a", "b5231c", "2f5f9a"],
     "tee": ["f0eee8", "e3b01c", "8fb8d0", "d8d2c4", "e58f6a", "a8c49a"], "kurti": ["b5284a", "1f6a6a", "d9861c", "4a3a8a", "2f7a3a", "a02a7a"],
@@ -126,6 +129,7 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
     # Spread what is left of the width evenly between the pieces, but no wider than a hand's width.
     var pitch := step.x + minf((area.x - cols * step.x) / cols, float(o.get("loose", 0.03)))
     var middle := own.get_center()
+    var kin: Array = KIN.get(good, [good])
     for c in cols:
         var kind := first + c / each
         var label: int = prints[kind % prints.size()]
@@ -145,14 +149,15 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
                 var yaw := (_r(n + 0.9) - 0.5) * float(o.get("loose_turn", 0.07))
                 # The board above shades the back of a shelf; a table stands in the open.
                 var light := maxf(0.35, 1.0 - (0.2 if against_wall else 0.03) * d) * float(o.get("light", 1.0))
-                k.thing(good, place, (Basis(Vector3.UP, yaw) * basis).get_euler(), label, hue, light, size)
+                k.thing(kin[(kind + d) % kin.size()], place, (Basis(Vector3.UP, yaw) * basis).get_euler(), label, hue, light, size)
 
 
 # One good, on p.
 func put(k, good: String, p: Vector3, yaw := 0.0, i := 0, size := 1.0) -> void:
     var prints: Array = PRINTS.get(good, [0])
     var hues: Array = HUES.get(good, ["ffffff"])
-    k.thing(good, p, Vector3(0, deg_to_rad(yaw), 0), prints[i % prints.size()], hues[i % hues.size()], 1.0, size)
+    var kin: Array = KIN.get(good, [good])
+    k.thing(kin[i % kin.size()], p, Vector3(0, deg_to_rad(yaw), 0), prints[i % prints.size()], hues[i % hues.size()], 1.0, size)
 
 
 # Goods sold on hooks: a peg from the back board, the same card five deep.
