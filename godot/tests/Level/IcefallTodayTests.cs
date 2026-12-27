@@ -17,7 +17,8 @@ public class IcefallTodayTests(ITestOutputHelper output)
     public void ItIsBuiltInAFewSeconds()
     {
         output.WriteLine($"built in {TodaysIcefall.Took.TotalMilliseconds:F0} ms");
-        Assert.True(TodaysIcefall.Took < TimeSpan.FromSeconds(30));
+        // The other tests run beside it, and one hosted machine is nearly twice as slow as the next: 36 s has been seen there.
+        Assert.True(TodaysIcefall.Took < TimeSpan.FromSeconds(60));
     }
 
     [Fact]

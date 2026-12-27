@@ -144,7 +144,8 @@ public partial class City
     {
         _caseBody.CollisionLayer = 0;
         _case.Secure(Vehicle, Stored);
-        _cue = default;
+        // Kora eases round a pier and releases from the previous brush pose.
+        if (!_cue.Right.Brush) _cue = default;
     }
 
     private void FollowCamera(float dt)
