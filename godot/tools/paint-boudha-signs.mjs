@@ -1,6 +1,6 @@
 // Paints godot/textures/boudha_signs.jpg: the boards round the Boudhanath Stupa, 36 of 1024 x 172 in three columns, read by
 // godot/shaders/house.gdshader (Skin.Notice). BoudhaHouses says which hangs where. All names are made up.
-// Every Nepali and Tibetan word was looked up in use: docs/kathmandu-boudhanath.md (The boards) has the page for each.
+// Every Nepali and Tibetan word was looked up in use: docs/kathmandu-boudha-boards.md has the page for each.
 // The lettering is in OFL fonts (godot/fonts/CREDITS.md). In an empty folder outside the repository:
 //   npm i playwright @fontsource/{yatra-one,kalam,khand,baloo-2,rozha-one,mukta,teko,laila,oswald,playfair-display,noto-serif-tibetan}
 // then, with paint-boudha-signs.mjs copied into that folder:

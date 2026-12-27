@@ -673,7 +673,9 @@ def draped(d, tops, cloth, braid):
 
 def table(d):
     """Three steps draped in crimson for a shop's figures."""
-    return draped(d, ((0.62, 0.42, 0.10), (0.80, 0.10, -0.20), (0.98, -0.20, -0.46)), CRIMSON, BRAID)
+    return draped(
+        d, ((0.62, 0.42, 0.10), (0.80, 0.10, -0.20), (0.98, -0.20, -0.46)), CRIMSON, BRAID
+    )
 
 
 def stall(d):
