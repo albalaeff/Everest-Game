@@ -215,16 +215,18 @@ public partial class City : Node3D
             case Page.Checkout:
                 int item = Shop!.Stock[Selection];
                 if (Trip.Has(item)) Say("Already packed");
-                else if (!Trip.Buy(item)) Say("Insufficient funds");
-                else if (!Trip.Save(SaveFolder))
+                else switch (Trip.BuyAndSave(item, SaveFolder))
                 {
-                    Trip = Arrival.Load(SaveFolder);
-                    Say("Purchase could not be saved.");
-                }
-                else
-                {
-                    GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
-                    Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                    case Arrival.PurchaseResult.Unavailable:
+                        Say("Insufficient funds");
+                        break;
+                    case Arrival.PurchaseResult.SaveFailed:
+                        Say("Purchase could not be saved.");
+                        break;
+                    case Arrival.PurchaseResult.Saved:
+                        GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
+                        Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                        break;
                 }
                 _hud.QueueRedraw();
                 return;
