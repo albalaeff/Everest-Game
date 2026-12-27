@@ -331,7 +331,7 @@ internal sealed partial class Traveller
             Hold(limb, hold);
             if (laden) continue;
             if (hold.Weight < .01f) Narrow(limb);
-            Yield(limb, dt);
+            Yield(limb, dt, hold.Brush);
         }
         for (int i = 0; i < 2; i++)
             (Legs[i * 3], Legs[i * 3 + 1], Legs[i * 3 + 2]) = (_root.Transform * Pose(_sides[i].Hip).Origin, _root.Transform * Pose(_sides[i].Knee).Origin, _root.Transform * Pose(_sides[i].Foot).Origin);
