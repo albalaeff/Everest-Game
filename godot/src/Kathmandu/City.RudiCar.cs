@@ -138,7 +138,8 @@ public partial class City
             // takeoff and extend again just before contact, not between jumps.
             local.Y += 4.905f * duration * duration * u * (1 - u);
             _rudiJump = Mathf.SmoothStep(0, .28f, u) * (1 - Mathf.SmoothStep(.64f, 1, u));
-            float yaw = Mathf.Lerp(side * Mathf.Pi / 2, -.18f, _rudiSit);
+            // Turn during the bound, before the paws touch the cushion.
+            float yaw = Mathf.Lerp(side * Mathf.Pi / 2, -.18f, Mathf.SmoothStep(push, over, t));
             RudiInCabin(local, yaw, first ? u : 1);
         }
         if (_rudiCrossing >= end) _rudiAboard = entering;

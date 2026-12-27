@@ -34,13 +34,18 @@ public partial class City
         {
             float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0;
             var eye = _camera.GlobalTransform;
-            bool acted = false, hopped = false;
+            bool acted = false, hopped = false, ranOut = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
             for (int i = 0; i < 3000 && (AtDoor || Fade > 0 || _shotLeft > 0); i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 since += (float)GetProcessDeltaTime();
                 hopped |= _rudiJump > .65f;
+                // After landing, his paws take steps while he clears the
+                // door. A seated pose translated across the road fails here.
+                if (hopped && _rudiAboard && _rudiSpeed > 1 && _rudiJump == 0)
+                    for (int foot = 0; foot < 4; foot++)
+                        ranOut |= _rudi.Foot(foot).Y - SurfaceY(_rudi.Foot(foot)) > .049f;
                 if (_boarding is { } play)
                 {
                     acted = true;
@@ -61,6 +66,7 @@ public partial class City
             GD.Print($"KTM DOOR {name} to frame {Engine.GetFramesDrawn()}: grip {grip * 1000:F0} mm at {late:F2} s, eyes {fastest:F1} m/s {spin:F1} rad/s at {whirl:F2} s, door {open:F2}");
             GD.Print($"KTM DOG {name} hop={hopped} cut={_rudiCut} delay={_rudiDoorWait:F2} at={Vehicle.ToLocal(_rudiAt)}");
             if (name is "in-near" or "out-own") verify(hopped, name + " Rudi springs through the open door");
+            if (name == "out-own") verify(ranOut, "Rudi steps away after landing");
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");
             verify(acted != cut, name + (cut ? " by the other door" : " through the driver's door"));
             verify(grip < .03f, name + " with its hands on the door");

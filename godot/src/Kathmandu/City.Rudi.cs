@@ -81,6 +81,8 @@ public partial class City
         _rudi.Pose(dt, _rudiClock, _rudiSpeed, car ? 0 : turn, _rudiJump, _rudiSit, _rudiRear,
             _rudiPawL, _rudiPawR, _rudiBow, bark, _rudiTilt, _rudiLook, pitch,
             _ride.Lie, _ride.Asleep, _rudiAboard ? _ride.Shift : 0, SurfaceY,
-            !_rudiAboard && _rudiJump == 0 && _rudiAt.Y - SurfaceY(_rudiAt) < .06f, _valley.Day.Rain);
+            // On exit he is already running on the road while the driver
+            // is still waiting for him to clear the sill.
+            _rudiSit == 0 && _rudiJump == 0 && _rudiAt.Y - SurfaceY(_rudiAt) < .06f, _valley.Day.Rain);
     }
 }
