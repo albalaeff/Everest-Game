@@ -219,7 +219,7 @@ public partial class City
         GD.Print("KTM BAG COMPLETE");
 
         // The same trip at normal speed and at 20 rendered samples per second.
-        // Follow the middle of the body, allowing the hips to move over each shoe.
+        // Keep the path clear above the traveller, even as the lens leaves the passport wall.
         async Task FollowOnFoot()
         {
             ReturnToArrivals();
@@ -227,6 +227,7 @@ public partial class City
             Handle(camera);
             await frames(18);
             float miss = 0, walk = 0, run = 0;
+            float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
             {
                 switch (i)
@@ -247,15 +248,26 @@ public partial class City
                     render($"follow-{i:D2}", image);
                 }
                 var size = GetViewport().GetVisibleRect().Size;
-                var centre = _camera.UnprojectPosition(_traveller.BodyCentre) / size;
-                miss = Mathf.Max(miss, centre.DistanceTo(Vector2.One * .5f));
+                var body = _traveller.BodyCentre;
+                var centre = _camera.UnprojectPosition(body) / size;
+                miss = Mathf.Max(miss, Mathf.Abs(centre.X - .5f));
+                highest = Mathf.Min(highest, centre.Y);
+                lowest = Mathf.Max(lowest, centre.Y);
+                // Project a standing envelope independent of the animated stride.
+                var floor = body - Vector3.Up * .97f;
+                crown = Mathf.Min(crown, _camera.UnprojectPosition(floor + Vector3.Up * 1.82f).Y / size.Y);
+                ground = Mathf.Max(ground, _camera.UnprojectPosition(floor).Y / size.Y);
+                height = Mathf.Min(height, _camera.GlobalPosition.Y - floor.Y);
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
                 if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
                     throw new InvalidOperationException($"Lost traveller in follow shot {i}");
             }
-            GD.Print($"KTM FOLLOW centre error {miss:F4} walk lift {walk:F3} run lift {run:F3}");
-            verify(miss < .015f, "traveller centered through walk, run, backstep and turn");
+            GD.Print($"KTM FOLLOW x error {miss:F4} body y {highest:F3}..{lowest:F3} crown {crown:F3} " +
+                $"ground {ground:F3} lens {height:F2} walk lift {walk:F3} run lift {run:F3}");
+            verify(miss < .015f, "traveller horizontally centered through walk, run, backstep and turn");
+            verify(highest > .66f && lowest < .75f && height > 2.2f, "high follow view with traveller low in frame");
+            verify(crown > .49f && ground < .96f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
             Handle(camera);
