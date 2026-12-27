@@ -28,7 +28,7 @@ void vertex() {
 	VERTEX = at;
 	NORMAL = normalize(out_ + nap * .40 * h);
 	v_nap = nap;
-	v_light = light_of(at, out_, size, row, stands);
+	v_light = shade_of(at, out_, size, row);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
@@ -72,12 +72,12 @@ void fragment() {
 	vec3 c = monkey_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 	// Grey at the root, then banded, golden towards the tip.
 	float grey = grey_of(c);
-	c = mix(vec3(grey) * vec3(.74, .70, .67), c * vec3(1.12, 1.05, .94), smoothstep(.05, .75, v_high));
+	c = mix(vec3(grey) * vec3(.88, .83, .79), c * vec3(1.12, 1.05, .94), smoothstep(.05, .75, v_high));
 	c *= 1. - .30 * smoothstep(.10, .0, abs(v_high + .12 * number - .66)) * (1. - blur) * smoothstep(.35, .12, grey);
-	c *= (.80 + .40 * number) * mix(mix(.58, .80, blur), mix(1.16, .96, blur), smoothstep(0., .85, v_high));
+	c *= (.80 + .40 * number) * mix(mix(.70, .90, blur), mix(1.24, 1.04, blur), smoothstep(0., .85, v_high));
 	c *= mix(1., .52, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
-	AO = v_light * COLOR.g * mix(mix(.55, .9, blur), 1., v_high);
+	AO = v_light * COLOR.g * mix(mix(.66, .92, blur), 1., v_high);
 	AO_LIGHT_AFFECT = .3;
 	ROUGHNESS = mix(.64, .36, wet);
 	SPECULAR = .20;

@@ -19,28 +19,28 @@ from PIL import Image
 # round the eyes and how weathered; how pale the tips of the hair are.
 COATS = dict(
     prime=dict(
-        mantle="7d6c52", crown="7c673c", rump="a2692f", belly="b3a38c", arms="786c5b", paws="4b4038",
-        face="c98f7e", red="b0473f", flush=0.75, worn=0.35, tips=0.35,
+        mantle="7f6f55", crown="7b6840", rump="a06b3a", belly="b3a38c", arms="786c5b", paws="4b4038",
+        face="c49785", red="a8655a", flush=0.45, worn=0.35, tips=0.35,
     ),
     olive=dict(
-        mantle="837761", crown="7d6d4b", rump="98703f", belly="bcb09c", arms="857b6b", paws="574b42",
-        face="d3a694", red="c4685c", flush=0.45, worn=0.25, tips=0.30,
+        mantle="85785f", crown="7c6d4b", rump="987047", belly="bcb09c", arms="857b6b", paws="574b42",
+        face="cda593", red="bd7567", flush=0.35, worn=0.25, tips=0.30,
     ),
     brown=dict(
-        mantle="6c5a44", crown="66543a", rump="8b5a30", belly="a2917a", arms="6b5d4c", paws="40362f",
-        face="b98c79", red="a8594c", flush=0.30, worn=0.30, tips=0.25,
+        mantle="6d5c47", crown="66553b", rump="895b36", belly="a2917a", arms="6b5d4c", paws="40362f",
+        face="b58d7b", red="a2645a", flush=0.25, worn=0.30, tips=0.25,
     ),
     old=dict(
         mantle="8b7e6c", crown="85775f", rump="8f6e4a", belly="b9ad9b", arms="847a6d", paws="463c36",
-        face="94604f", red="7f4438", flush=0.55, worn=0.80, tips=0.65,
+        face="94604f", red="7c4a3e", flush=0.40, worn=0.80, tips=0.65,
     ),
     yearling=dict(
-        mantle="87714a", crown="80693f", rump="a97a40", belly="c0b196", arms="83745a", paws="6a5a4c",
-        face="dcb3a1", red="cf8878", flush=0.20, worn=0.10, tips=0.35,
+        mantle="857355", crown="7c6a48", rump="9d774c", belly="c0b196", arms="83745a", paws="6a5a4c",
+        face="d2ae9c", red="cf8878", flush=0.20, worn=0.10, tips=0.35,
     ),
     infant=dict(
         mantle="5a4531", crown="2d221a", rump="6b4d31", belly="a08c78", arms="54432f", paws="8d6d60",
-        face="ddb0a0", red="cd8c7e", flush=0.15, worn=0.30, tips=0.10,
+        face="d0a898", red="cd8c7e", flush=0.15, worn=0.30, tips=0.10,
     ),
 )
 ACROSS = 3
@@ -94,7 +94,7 @@ class Places:
         self.grow, self.bare, face, self.ear, self.palm, _, self.paws, self.tail = own[:8]
         self.head, _, self.lid = own[8:11]
         self.fine, self.thick, self.lick = c.streaks(9, 1), c.streaks(16, 2, 2), c.streaks(30, 3, 4)
-        self.wild, self.broad = c.noise(38, 5), c.noise(9, 9)
+        self.wild, self.broad, self.broken = c.noise(38, 5), c.noise(9, 9), c.noise(150, 13, 2)
         self.x, self.y, self.z = np.abs(c.at[..., 0]), c.at[..., 1], c.at[..., 2]
         self.up, self.ahead = self.y - macaque.LEVEL, macaque.FRONT - self.z
         ragged = 0.0009 * self.fine + 0.0012 * self.wild
@@ -116,12 +116,14 @@ class Places:
 
         def fold(at, wide, how):
             nonlocal deep
-            deep = np.maximum(deep, lines(at + warp * wide * 0.8, wide) * np.clip(how, 0, 1))
+            # None is as deep all along, and some give out.
+            part = 0.25 + 0.75 * smooth(-0.9, 0.7, self.broken + 0.4 * self.wild)
+            deep = np.maximum(deep, lines(at + warp * wide * 1.3, wide) * np.clip(how * part, 0, 1))
 
         face = self.face * (ahead > -0.034)
         # Bags under the eyes, lids, the outer corners, the root of the nose.
         below = smooth(0.35, -0.10, turn) * smooth(-3.3, -2.7, turn)
-        fold(far, 0.0026, face * below * smooth(0.0105, 0.0125, far) * smooth(0.0290, 0.0150, far))
+        fold(far, 0.0033, face * below * smooth(0.0105, 0.0125, far) * smooth(0.0250, 0.0140, far) * 0.85)
         above = smooth(0.2, 0.7, turn) * smooth(2.9, 2.3, turn)
         fold(far, 0.0017, face * above * smooth(0.0100, 0.0110, far) * smooth(0.0160, 0.0130, far) * 0.8)
         fold(turn * 0.0125, 0.0030, face * (np.abs(turn) < 0.85) * smooth(0.0105, 0.0130, far) * smooth(0.026, 0.017, far) * 0.8)
@@ -228,7 +230,7 @@ def coat(c, s, net, deep, k):
     flesh = mix(flesh, rgb("2f1d18"), smooth(0.0112, 0.0092, far) * s.lid * 0.85)
     nose = np.hypot(x / 0.8, s.up + 0.0365)
     flesh = mix(flesh, tone["face"] * 0.62, smooth(0.0085, 0.0040, nose) * 0.55)
-    parting = np.interp(s.ahead, [-0.0085, -0.003, 0.006, 0.020, 0.034], [-0.0480, -0.0488, -0.0505, -0.0522, -0.0525])
+    parting = np.interp(s.ahead, [-0.0085, -0.003, 0.006, 0.020, 0.034], [-0.0512, -0.0512, -0.0516, -0.0522, -0.0525])
     lip = np.exp(-(((s.up - parting) / 0.0016) ** 2)) * (s.ahead > -0.012)
     flesh = mix(flesh, rgb("4a2a24"), lip * 0.75)
     ears = mix(tone["face"] * 0.92, tone["red"], np.array(0.25 * k["flush"]))

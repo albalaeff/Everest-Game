@@ -131,28 +131,28 @@ public sealed class Rig(Macaque kind, float size, float head = 1)
             At[(int)j] += Turn[(int)on].Of(new Vector3(side, up, -ahead) * Size * HeadSize);
         }
         On(Joint.Jaw, Euler(-pose.Jaw * .66f, 0, 0));
-        float gape = Ease(.25f, 1, pose.Jaw), grin = pose.Grin, pout = pose.Pout;
+        float gape = Ease(.1f, .8f, pose.Jaw), grin = pose.Grin, pout = pose.Pout;
         On(Joint.UpperLip, Euler(.10f * grin, 0, 0));
-        Slide(Joint.UpperLip, Joint.Head, 0, .0058f * grin + .0015f * gape + .0012f * pout, .0052f * pout - .0010f * grin);
+        Slide(Joint.UpperLip, Joint.Head, 0, .0058f * grin + .0015f * gape * (1 - pout) - .0030f * pout * gape, .0052f * pout - .0010f * grin);
         // The lower lip hangs on the jaw.
         At[(int)Joint.LowerLip] = At[(int)Joint.Jaw] + Turn[(int)Joint.Jaw].Of((kind[Joint.LowerLip] - kind[Joint.Jaw]) * Size * HeadSize);
         Turn[(int)Joint.LowerLip] = Turn[(int)Joint.Jaw] * Euler(-.16f * grin, 0, 0);
-        Slide(Joint.LowerLip, Joint.Jaw, 0, -.0046f * grin, .0050f * pout);
+        Slide(Joint.LowerLip, Joint.Jaw, 0, .0036f * pout * gape - .0046f * grin, .0050f * pout);
         foreach (var corner in new[] { Joint.CornerL, Joint.CornerR })
         {
             float s = corner == Joint.CornerL ? -1 : 1;
             On(corner, Euler(-pose.Jaw * .33f, 0, 0));
             Slide(corner, Joint.Head, s * (.0022f * grin - .0020f * pout), .0016f * grin - .0030f * pose.Jaw, .0055f * pout - .0075f * grin - .0015f * pose.Jaw);
         }
-        // Shut, the upper lid comes four fifths of the way.
-        On(Joint.UpperLids, Euler(.08f - pose.Lids * 1.06f, 0, 0));
-        On(Joint.LowerLids, Euler(-.03f + pose.Lids * .24f, 0, 0));
+        // Open, the upper lid still lies over the rim of the iris; shut, it comes four fifths of the way.
+        On(Joint.UpperLids, Euler(-.15f - pose.Lids * .84f, 0, 0));
+        On(Joint.LowerLids, Euler(.09f + pose.Lids * .12f, 0, 0));
         On(Joint.Brow, Level);
         Slide(Joint.Brow, Joint.Head, 0, .0050f * pose.Brow, .0010f * pose.Brow);
         foreach (var ear in new[] { Joint.EarL, Joint.EarR })
         {
             float s = ear == Joint.EarL ? -1 : 1;
-            On(ear, Euler(.12f * pose.Ears, -s * .62f * pose.Ears, 0));
+            On(ear, Euler(.12f * pose.Ears, -s * (.20f + .50f * pose.Ears), 0));
             Slide(ear, Joint.Head, 0, .0022f * pose.Brow, -.0030f * pose.Ears);
         }
         foreach (var eye in new[] { Joint.EyeL, Joint.EyeR })

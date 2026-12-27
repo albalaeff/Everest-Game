@@ -24,7 +24,7 @@ void vertex() {
 	// Tips hang; wet, all of it does.
 	at.y -= COLOR.r * COLOR.r * size * mix(.0035, .009, wet);
 	VERTEX = at;
-	v_light = light_of(at, NORMAL, size, row, stands);
+	v_light = shade_of(at, NORMAL, size, row);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
@@ -46,7 +46,7 @@ void fragment() {
 	vec3 c = monkey_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
 	float grey = grey_of(c);
 	c = mix(vec3(grey) * vec3(.80, .75, .71), c * vec3(1.12, 1.05, .94), smoothstep(.1, .8, along));
-	c *= (.80 + .40 * mix(number, .5, blur)) * mix(.72, 1.14, smoothstep(0., .9, along)) * mix(1., .52, wet);
+	c *= (.80 + .40 * mix(number, .5, blur)) * mix(.80, 1.22, smoothstep(0., .9, along)) * mix(1., .52, wet);
 	ALBEDO = c * mix(.5, 1., COLOR.g);
 	AO = v_light * mix(COLOR.g, 1., .5 * along) * mix(.72, 1., along);
 	AO_LIGHT_AFFECT = .3;

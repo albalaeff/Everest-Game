@@ -9,11 +9,16 @@ const float LEVEL = .4680, FRONT = -.2900; // of the eyes, in the model
 // One model for all ages: a child has a shorter muzzle, a rounder crown and larger eyes.
 vec3 aged(vec3 v, float young) {
 	float head = smoothstep(.392, .418, v.y) * smoothstep(-.185, -.215, v.z), ahead = FRONT - v.z;
-	vec3 eye = v - vec3(sign(v.x) * .0168, LEVEL, FRONT);
+	vec3 eye = v - vec3(sign(v.x) * .0157, LEVEL, FRONT);
 	v += eye * .17 * young * head * (1. - smoothstep(.0105, .021, length(eye)));
 	v.z += head * young * .44 * max(ahead + .012, 0.);
 	v.y += head * young * (.0045 * smoothstep(0., .035, ahead) + .10 * max(v.y - LEVEL - .008, 0.));
 	return v;
+}
+
+// The paving gives back more light than a road does: a monkey's shaded side is never quite as dark as a dog's.
+float shade_of(vec3 at, vec3 out_, float size, int row) {
+	return mix(light_of(at, out_, size, row, stands), 1., .38);
 }
 
 // No two of a coat are quite alike: greyer or more golden, darker or paler.

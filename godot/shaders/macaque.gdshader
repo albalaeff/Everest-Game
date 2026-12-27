@@ -21,7 +21,7 @@ void vertex() {
 	VERTEX = (vec4(aged(VERTEX, v_own.w), 1.) * m).xyz;
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz + 1e-9);
 	v_comb = (vec4(TANGENT.xyz, 0.) * m).xyz;
-	v_light = light_of(VERTEX, NORMAL, length((vec4(0., 1., 0., 0.) * m).xyz), row, stands);
+	v_light = shade_of(VERTEX, NORMAL, length((vec4(0., 1., 0., 0.) * m).xyz), row);
 	TANGENT = vec3(1., 0., 0.);
 	BINORMAL = vec3(0., 1., 0.);
 }
@@ -43,17 +43,17 @@ void fragment() {
 		vec2 e = UV * 2. - 1.;
 		float r = length(e), turn = atan(e.y, e.x);
 		float ray = .5 + .5 * sin(turn * 47. + 3. * sin(turn * 11.)), fleck = soft_noise(vec3(e * 26., v_own.y * 9.));
-		vec3 iris = mix(vec3(.255, .112, .026), vec3(.150, .078, .024), fract(v_own.y * 5.7));
-		iris = mix(iris * 1.25, iris * .36, smoothstep(.34, .70, r)) * (.72 + .34 * ray + .30 * fleck);
+		vec3 iris = mix(vec3(.240, .108, .022), vec3(.130, .070, .020), fract(v_own.y * 5.7));
+		iris = mix(iris * 1.2, iris * .40, smoothstep(.30, .70, r)) * (.72 + .34 * ray + .30 * fleck);
 		iris = mix(iris, vec3(.10, .085, .07), .55 * smoothstep(.5, 1., v_own.w));
-		c = mix(vec3(.0022), iris, smoothstep(.27, .315, r));
+		c = mix(vec3(.0022), iris, smoothstep(.20, .245, r));
 		c = mix(c, vec3(.011, .006, .005), smoothstep(.62, .72, r));
 		c = mix(c, vec3(.115, .070, .055), smoothstep(.86, .97, r));
 		// The lids' shadow on the ball, and the wet line where it meets the lower one.
 		c *= mix(.28, 1., smoothstep(.98, .56, UV.y));
 		open = 1.;
-		rough = .045;
-		shine = .55;
+		rough = .06;
+		shine = .32;
 	} else if (kind == 3) {
 		// Lips' insides, gums, tongue and palate, wet.
 		float blotch = soft_noise(v_bind * 150. + v_own.y * 9.), bud = soft_noise(v_bind * 2100.);
@@ -63,7 +63,7 @@ void fragment() {
 		open = max(open * .8, .16);
 	} else if (kind == 4) {
 		// Yellower towards the gum.
-		c = mix(vec3(.60, .51, .37), vec3(.36, .25, .12), smoothstep(.35, .8, soft_noise(v_bind * 340.)) * .6 * old);
+		c = mix(vec3(.46, .39, .28), vec3(.30, .21, .10), smoothstep(.35, .8, soft_noise(v_bind * 340.)) * .6 * old);
 		rough = .24;
 		shine = .5;
 	} else if (kind == 5) {
@@ -76,10 +76,10 @@ void fragment() {
 		float high = texture(relief, UV).r, close = 1. - smoothstep(.0006, .0030, fine);
 		vec2 rise = (vec2(texture(relief, UV + dFdx(UV)).r, texture(relief, UV + dFdy(UV)).r) - high) * RELIEF * close;
 		// Under fur the skin lies in its shade; without, the painted hairs are all there is.
-		if (v_what.y > .5) coat *= mix(.58 + .2 * soft_noise(v_bind * 900.), .88, smoothstep(.0015, .005, fine));
+		if (v_what.y > .5) coat *= mix(.70 + .2 * soft_noise(v_bind * 900.), .95, smoothstep(.0015, .005, fine));
 		vec3 skin = tex;
 		// Blood shows about the eyes and the brow, in some far more than in others.
-		float flush = smoothstep(.030, .010, length((vec2(abs(v_bind.x), v_bind.y) - vec2(.0168, LEVEL)) / vec2(1.3, 1.))) * smoothstep(-.235, -.262, v_bind.z);
+		float flush = smoothstep(.030, .010, length((vec2(abs(v_bind.x), v_bind.y) - vec2(.0157, LEVEL)) / vec2(1.3, 1.))) * smoothstep(-.235, -.262, v_bind.z);
 		skin *= mix(vec3(1.), vec3(1.10, .72, .68), clamp(v_more.y - .45, 0., 1.) * flush * 1.2);
 		float pore = soft_noise(v_bind * 2600.), oil = soft_noise(v_bind * 85. + v_own.y * 17.);
 		skin *= .93 + .14 * pore * close;
@@ -88,7 +88,7 @@ void fragment() {
 		shine = mix(.14, .36, bare);
 		// Light goes through thin skin: the ears glow against the sun.
 		float ear = bare * smoothstep(.040, .046, abs(v_bind.x)) * smoothstep(.436, .446, v_bind.y);
-		BACKLIGHT = tex * mix(vec3(.26, .075, .045), vec3(.85, .24, .13), ear) * bare;
+		BACKLIGHT = tex * mix(vec3(.10, .050, .036), vec3(.30, .125, .085), ear) * bare;
 		vec3 lie = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);
 		NORMAL = raised(normalize(NORMAL + lie), VERTEX, rise * mix(.9, 1. - .55 * v_own.w, bare));
 	}

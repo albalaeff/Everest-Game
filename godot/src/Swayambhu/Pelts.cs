@@ -36,11 +36,13 @@ internal sealed class Pelts
     private readonly int[] _faces;
 
     private readonly Node3D _all = new() { Name = "Troop" };
+    private readonly Shades _shades;
 
     internal Pelts(Node3D root, Troop troop, int layers = 16)
     {
         root.AddChild(_all);
         _troop = troop;
+        _shades = new Shades(_all, troop);
         (_layers, _thin) = (layers, Math.Max(4, layers / 2));
         int n = Math.Max(1, troop.Monkeys.Count);
         _rows = new float[n * Row];
@@ -151,6 +153,7 @@ internal sealed class Pelts
     /// <summary>Hands the frame's bodies over. Lens is how much larger things look than to the eye.</summary>
     internal void Show(Vector3 eye, IReadOnlyList<Plane> view, float lens)
     {
+        _shades.Show(eye, lens);
         Array.Clear(_shown);
         (Drawn, Triangles) = (0, 0);
         for (int i = 0; i < _troop.Monkeys.Count; i++)

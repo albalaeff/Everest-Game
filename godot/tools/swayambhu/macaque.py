@@ -32,7 +32,7 @@ def on(out, up, ahead):
     return np.array([out, LEVEL + up, FRONT - ahead], float)
 
 
-EYE, EYE_R = on(0.0168, 0, 0), 0.0090
+EYE, EYE_R = on(0.0157, 0, 0), 0.0090
 HINGE = on(0, -0.034, -0.044)  # where the jaw turns
 GAPE = np.radians(11.0)  # it is sculpted with its mouth open so far
 
@@ -322,11 +322,11 @@ def skull(c):
             blend=0.008,
         )
     )
-    c.add(Ball(on(0.0060, -0.0345, 0.0218), (0.0034, 0.0044, 0.0052), blend=0.0035))
+    c.add(Ball(on(0.0052, -0.0345, 0.0222), (0.0032, 0.0043, 0.0050), blend=0.0035))
     # The upper lip is full, and overhangs a little.
     c.add(
         Loft(
-            [on(-0.003, -0.0478, 0.0258), on(0.0066, -0.0478, 0.0238), on(0.0122, -0.0474, 0.0175), on(0.0156, -0.0462, 0.0080), on(0.0170, -0.0448, -0.0020)],
+            [on(-0.003, -0.0478, 0.0258), on(0.0066, -0.0478, 0.0238), on(0.0120, -0.0477, 0.0175), on(0.0152, -0.0471, 0.0080), on(0.0164, -0.0466, -0.0020)],
             [0.0046, 0.0046, 0.0044, 0.0040, 0.0036],
             blend=0.008,
         )
@@ -337,9 +337,9 @@ def skull(c):
 PARTING = [
     on(0, -0.0525, 0.0340),
     on(0, -0.0522, 0.0200),
-    on(0, -0.0505, 0.0060),
-    on(0, -0.0488, -0.0030),
-    on(0, -0.0480, -0.0085),
+    on(0, -0.0516, 0.0060),
+    on(0, -0.0512, -0.0030),
+    on(0, -0.0512, -0.0085),
 ]
 
 
@@ -370,10 +370,19 @@ def jaw(c):
             0.014,
         )
     )
+    # The cheek that joins the two behind the corner of the mouth.
+    c.add(
+        Loft(
+            [on(0.0190, -0.0400, -0.0150), on(0.0188, -0.0500, -0.0165), opened(on(0.0178, -0.0560, -0.0160))],
+            [(0.0062, 0.0100), (0.0056, 0.0100), (0.0060, 0.0100)],
+            (1, 0, 0),
+            0.007,
+        )
+    )
     # Lower lip, and the chin that falls back under it.
     c.add(
         Loft(
-            opened([on(-0.003, -0.0572, 0.0222), on(0.0062, -0.0570, 0.0203), on(0.0116, -0.0558, 0.0145), on(0.0150, -0.0538, 0.0055), on(0.0165, -0.0515, -0.0040)]),
+            opened([on(-0.003, -0.0572, 0.0222), on(0.0062, -0.0570, 0.0203), on(0.0115, -0.0562, 0.0145), on(0.0147, -0.0550, 0.0055), on(0.0160, -0.0540, -0.0040)]),
             [0.0040, 0.0040, 0.0038, 0.0035, 0.0032],
             blend=0.007,
         )
@@ -382,7 +391,7 @@ def jaw(c):
 
 def features(c):
     # Sockets, the lids over the ball, the opening between them, and the ball's own room.
-    c.add(Ball(on(0.0172, -0.0005, 0.0130), (0.0105, 0.0095, 0.0075), blend=0.007, less=True))
+    c.add(Ball(on(0.0162, -0.0005, 0.0130), (0.0105, 0.0095, 0.0075), blend=0.007, less=True))
     c.add(Ball(EYE, EYE_R + 0.0017, blend=0.0045))
     slit = [unit(np.array([1, 0.10, -0.0])), [0, 0, 0], [0, 0, -1]]
     slit[1] = np.cross(slit[2], slit[0]) * -1
@@ -400,8 +409,8 @@ def features(c):
     # Nostrils: two commas close together, opening forward and down and curling outward.
     c.add(
         Loft(
-            [on(0.0024, -0.0390, 0.0270), on(0.0029, -0.0366, 0.0275), on(0.0044, -0.0344, 0.0266), on(0.0064, -0.0340, 0.0246)],
-            [(0.0036, 0.0007), (0.0042, 0.0012), (0.0034, 0.0011), (0.0016, 0.0006)],
+            [on(0.0021, -0.0392, 0.0270), on(0.0024, -0.0368, 0.0275), on(0.0035, -0.0345, 0.0268), on(0.0052, -0.0338, 0.0250)],
+            [(0.0036, 0.0006), (0.0042, 0.0010), (0.0034, 0.0010), (0.0016, 0.0005)],
             blend=0.0014,
             less=True,
             steps=14,
@@ -428,7 +437,7 @@ def features(c):
     )
     # The parting of the lips, right back to the cheek.
     mid = [hinged(q, -0.5 * GAPE) for q in PARTING]
-    wide = [(0.0052, 0.030), (0.0046, 0.027), (0.0038, 0.0215), (0.0030, 0.0190), (0.0018, 0.0165)]
+    wide = [(0.0052, 0.030), (0.0046, 0.027), (0.0038, 0.0215), (0.0028, 0.0180), (0.0014, 0.0140)]
     c.add(Loft(mid, wide, UP, 0.002, less=True))
 
 
@@ -766,31 +775,31 @@ def shut(p, how):
 # ---------------------------------------------------------------- hair, bare skin, eyes, teeth
 # How long the hair is on each bone, in metres, and which way it lies on the right side.
 HAIR = {
-    "Pelvis": (0.034, (0.15, -0.45, 1)),
-    "Spine1": (0.038, (0.15, -0.35, 1)),
-    "Spine2": (0.042, (0.15, -0.35, 1)),
-    "Chest": (0.046, (0.2, -0.35, 1)),
-    "Belly": (0.022, (-0.1, -0.2, 1)),
-    "Neck": (0.044, (0.35, -0.55, 0.9)),
-    "Head": (0.022, (0.25, 0.10, 1)),
-    "Jaw": (0.016, (0.35, -0.75, 0.7)),
+    "Pelvis": (0.024, (0.15, -0.45, 1)),
+    "Spine1": (0.026, (0.15, -0.35, 1)),
+    "Spine2": (0.028, (0.15, -0.35, 1)),
+    "Chest": (0.028, (0.2, -0.35, 1)),
+    "Belly": (0.023, (-0.1, -0.2, 1)),
+    "Neck": (0.026, (0.35, -0.55, 0.9)),
+    "Head": (0.016, (0.25, 0.10, 1)),
+    "Jaw": (0.012, (0.35, -0.75, 0.7)),
     "UpperLip": (0.003, (0.5, -0.8, 0.2)),
     "LowerLip": (0.005, (0.3, -0.9, 0.2)),
     "UpperLids": (0.0, (0.6, 0.5, 0.2)),
     "LowerLids": (0.0, (0.6, -0.5, 0.2)),
-    "Brow": (0.011, (0.25, 0.75, 0.6)),
+    "Brow": (0.009, (0.25, 0.75, 0.6)),
     "Corner": (0.006, (0.8, -0.4, 0.6)),
-    "Ear": (0.010, (0.3, 0.6, 0.7)),
-    "Collar": (0.050, (0.35, -0.8, 0.6)),
-    "Arm": (0.044, (0.2, -1, 0.35)),
-    "Fore": (0.032, (0.1, -1, 0.45)),
-    "Hand": (0.013, (0.1, -0.5, -0.8)),
+    "Ear": (0.008, (0.3, 0.6, 0.7)),
+    "Collar": (0.030, (0.35, -0.8, 0.6)),
+    "Arm": (0.028, (0.2, -1, 0.35)),
+    "Fore": (0.021, (0.1, -1, 0.45)),
+    "Hand": (0.010, (0.1, -0.5, -0.8)),
     "Fingers": (0.004, (0, -0.3, -1)),
     "Tips": (0.0, (0, -0.3, -1)),
     "Thumb": (0.004, (-0.5, -0.3, -0.8)),
-    "Thigh": (0.044, (0.25, -0.9, 0.45)),
-    "Shin": (0.032, (0.1, -0.9, 0.5)),
-    "Foot": (0.014, (0.1, -0.35, -0.9)),
+    "Thigh": (0.027, (0.25, -0.9, 0.45)),
+    "Shin": (0.019, (0.1, -0.9, 0.5)),
+    "Foot": (0.010, (0.1, -0.35, -0.9)),
     "Toes": (0.004, (0, -0.2, -1)),
     "Hallux": (0.004, (-0.5, -0.2, -0.8)),
 }
@@ -823,7 +832,7 @@ def finish(h, b):
     steps = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
     way = unit(np.diff(line, axis=0))[np.clip(np.searchsorted(steps, on_) - 1, 0, len(line) - 2)]
     comb += tail[:, None] * way
-    grow += tail * (0.020 + 0.026 * smooth(0.60, 0.95, along))
+    grow += tail * (0.014 + 0.018 * smooth(0.60, 0.95, along))
 
     head = h.head.astype(float)
     trunk = sum(b.of(k) for k in ("Pelvis", "Spine1", "Spine2", "Chest", "Belly", "Neck"))
@@ -834,14 +843,14 @@ def finish(h, b):
     grow *= 1 - 0.50 * inner * limbs
     # A crest of long hair down the back of the thigh and under the forearm.
     behind = smooth(0.2, 0.8, n[:, 2])
-    grow += 0.012 * behind * (b.of("Thigh") + b.of("Fore")) * (1 - inner)
+    grow += 0.007 * behind * (b.of("Thigh") + b.of("Fore")) * (1 - inner)
     # On the head: short in front, long on the cheeks, where it is swept back and down.
     cheek = head * smooth(0.020, 0.032, x) * smooth(-0.004, -0.020, up) * smooth(-0.010, -0.030, ahead)
     crown = head * smooth(0.010, 0.020, up) * smooth(0.040, 0.030, x)
     chin = head * smooth(-0.054, -0.060, up)
     front = smooth(-0.045, 0.0, ahead)
     grow = np.where(head > 0.5, grow * (1 - 0.45 * crown * front), grow)
-    grow += cheek * 0.016 + chin * smooth(0.012, -0.004, ahead) * 0.012
+    grow += cheek * 0.013 + chin * smooth(0.012, -0.004, ahead) * 0.008
     swept = unit(np.array([0.45, -0.40, 1.0])) * flip
     comb = comb * (1 - cheek[:, None]) + cheek[:, None] * swept
     over = unit(np.array([0.10, 0.55, 1.0])) * flip
@@ -978,7 +987,7 @@ def locks(h, comb, grow, open_, count=2600, seed=7):
     p, n, t = h.p, h.n, h.t
     long_ = grow[t].mean(1)
     area = np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1)
-    chance = area * smooth(0.012, 0.034, long_) * (h.kind[t] == 0).all(1)
+    chance = area * smooth(0.010, 0.026, long_) * (h.kind[t] == 0).all(1)
     pick = np.sort(g.choice(len(t), count, False, chance / chance.sum()))
     u, v = g.random(count), g.random(count)
     u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
@@ -989,9 +998,9 @@ def locks(h, comb, grow, open_, count=2600, seed=7):
     turn = g.normal(0, 0.22, count)[:, None]
     lie = unit(lie + np.cross(out, lie) * turn)
     across = np.cross(out, lie)
-    long_ = tall * g.uniform(1.0, 1.55, count)
+    long_ = tall * g.uniform(0.95, 1.40, count)
     wide = np.clip(long_ * g.uniform(0.16, 0.30, count), 0.004, 0.013)
-    lift = g.uniform(0.20, 0.42, count)
+    lift = g.uniform(0.14, 0.34, count)
     rows, w, uv, light = 4, of(h.w), of(h.uv), of(open_)
     parts = dict(p=[], n=[], hair=[], bare=[])
     for i in range(rows):
