@@ -14,8 +14,8 @@ internal sealed class BirdVoices
     // How loud a clip is, at how many metres it is that loud, and how far it carries.
     private readonly record struct Sound(string Clip, int Takes, float Level, float Size, float Reach, float Pitch = 1);
 
-    private static readonly Sound _duck = new("shelduck", 8, -10, 5, 140, 1.12f), _kite = new("kite", 4, -7, 14, 260),
-        _patter = new("patter", 8, -15, 2.5f, 45), _landing = new("landing", 2, -10, 3, 60);
+    private static readonly Sound _duck = new("shelduck", 8, -10, 5, 140, 1.12f), _kite = new("kite", 4, -4, 14, 260),
+        _patter = new("patter", 8, -6, 4, 60), _landing = new("landing", 2, -5, 4, 70);
 
     private sealed class Voice
     {
