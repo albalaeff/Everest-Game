@@ -20,6 +20,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dharma import dharma
+from riders import bearer, warrior
 from shape import (
     BRICK,
     DOME,
@@ -1651,34 +1653,6 @@ def gompa(d):
     # The wheel of the teaching between two deer, and a banner of victory at each corner.
     y = high + 0.06
     m.box("lime", (0, y + 0.10, -0.12), (3.0, 0.24, 0.5), white, (WALL, 0), "-y")
-    y += 0.22
-    if d < 2:
-        n = (28, 14)[d]
-        a = np.linspace(0, 2 * np.pi, n + 1)
-        ring = np.stack([0.48 * np.sin(a), y + 0.66 + 0.48 * np.cos(a), np.full_like(a, -0.12)], 1)
-        m.tube("gilt", ring[:-1].tolist() + [ring[0].tolist()], 0.065, (7, 4)[d], GOLD)
-        for i in range(8):
-            b = i * np.pi / 4
-            m.tube(
-                "gilt",
-                [
-                    (0.05 * np.sin(b), y + 0.66 + 0.05 * np.cos(b), -0.12),
-                    (0.62 * np.sin(b), y + 0.66 + 0.62 * np.cos(b), -0.12),
-                ],
-                [0.03, 0.022],
-                (6, 3)[d],
-                GOLD,
-            )
-        m.lathe(
-            "gilt",
-            [(0.30, y - 0.02), (0.30, y + 0.04), (0.12, y + 0.12), (0.10, y + 0.20)],
-            n // 2,
-            GOLD,
-            band="petal",
-            turns=0.3,
-            at=(0, 0, -0.12),
-        )
-        deer(m, d, y)
     for s in (1, -1):
         prof = [
             (0.20, 0),
@@ -1708,37 +1682,6 @@ def gompa(d):
             at=(s * (h - 0.35), high + 0.04, -0.15),
         )
     return m
-
-
-def deer(m, d, y):
-    def field(p):
-        s = p.copy()
-        s[..., 2] = np.abs(s[..., 2])
-        return near(
-            egg(p, (0, 0.24, 0), (0.30, 0.15, 0.13)),
-            limb(p, (-0.20, 0.30, 0), (-0.27, 0.56, 0), 0.085, 0.055),
-            limb(p, (-0.26, 0.60, 0), (-0.39, 0.60, 0), 0.062, 0.030),
-            limb(s, (-0.18, 0.18, 0.07), (-0.34, 0.05, 0.09), 0.05, 0.032),
-            limb(s, (0.20, 0.18, 0.08), (0.02, 0.05, 0.12), 0.08, 0.032),
-            limb(s, (-0.24, 0.64, 0.04), (-0.19, 0.74, 0.09), 0.026, 0.010),
-        )
-
-    q = Part(70)
-    q.solid(
-        "gilt",
-        field,
-        (-0.48, -0.02, -0.2),
-        (0.36, 0.80, 0.2),
-        0.02,
-        (900, 200)[d],
-        lambda p: np.ones((len(p), 3)),
-        uv=(0.3, 0.875),
-    )
-    for s in (1, -1):
-        # They face the wheel.
-        for p, uv, c, k in q.soup["gilt"]:
-            t = p * (s, 1, 1) + (s * 1.05, y, -0.12)
-            m.tris("gilt", t if s > 0 else t[:, [0, 2, 1]], uv, c, k)
 
 
 def mast(d):
@@ -1780,6 +1723,7 @@ PARTS = dict(
     3, 0.8), Chorten=(chorten, 3, 0.8), Gompa=(gompa, 3, 2.0), Wheel=(wheel, 3, 0.3), Lamp=(lamp, 2,
     0.05), Stand=(stand, 2, 0.5), Burner=(burner, 3, 0.8),
     Elephant=(elephant, 2, 0.6), Mast=(mast, 2, 0.6),
+    Dharma=(dharma, 3, 0.45), Warrior=(warrior, 2, 0.55), Bearer=(bearer, 2, 0.55),
 )  # fmt: skip
 MONUMENT = ("Plinths", "Dome", "Harmika", "Spire", "Parasol")
 
@@ -1821,12 +1765,17 @@ def make(job):
             "Stand",
             "Burner",
             "Elephant",
+            "Dharma",
             "Mast",
             "Lamp",
         )
         or name in files()["Court.glb"]
     ):
         others.append(ground(0.0, 90))
+    if name in ("Warrior", "Bearer"):
+        # The red cloth shades the underside of the seats, even in diffuse light.
+        mount = elephant(1)
+        others.extend(p for p, *_ in mount.soup["lime"])
     if name in ("Side", "SideGate"):
         # The wheels shade the niches they hang in.
         others += [cylinder(x, y) for x, y in hung(name)]
