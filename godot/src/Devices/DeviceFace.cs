@@ -167,6 +167,9 @@ internal abstract class DeviceFace
         }
     }
 
+    /// <summary>Forgets the caps under the thumb without triggering their release actions.</summary>
+    public void CancelPresses() => _presses?.Cancel();
+
     /// <summary>The device coming out of its pocket: its screen lights, as a press does.</summary>
     public virtual void TakenOut(DeviceFrame frame) => LightUp();
 
