@@ -196,6 +196,25 @@ internal sealed partial class Wardrobe
                 }
             }
         }
+
+        // The trouser waistband and the shirt have different skinning. Bridge
+        // their meeting line inside the two facings, tucking the upper and
+        // lower edges into the existing shirt. Continue the original UVs.
+        var lining = new Worn(this);
+        var saved = (_dye, _weave, _tint);
+        Use(0, shirt, tint);
+        int panel = _v.Count;
+        Weave2((u, v) =>
+        {
+            float y = _waist - .081f + (v - .5f) * .134f;
+            float x = (2 * u - 1) * (gap - .002f);
+            float roll = Mathf.SmoothStep(0, .23f, v) * Mathf.SmoothStep(1, .77f, v);
+            float rise = Mathf.Lerp(-.007f, .004f, roll) - .005f * Mathf.SmoothStep(.75f, 1, Abs(2 * u - 1));
+            return lining.Cling(lining.On(x, y, 1, rise, new(.004f, .007f)));
+        }, 10, 16, new(gap * 2, .134f), new(0, _waist, -.25f));
+        for (int index = panel; index < _v.Count; index++)
+            _v[index] = _v[index] with { Uv = Laid(_v[index].At, -1) };
+        (_dye, _weave, _tint) = saved;
     }
 
     // Front details are cut over the finished shell. Sample adjacent faces too, so

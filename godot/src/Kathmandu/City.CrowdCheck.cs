@@ -144,7 +144,7 @@ public partial class City
         foreach (var clip in new[] { Clip.Stand, Clip.Walk, Clip.Browse, Clip.Adjust, Clip.Spin })
         {
             var (start, count) = look.Rows[clip];
-            for (int frame = 0; frame < count; frame += Math.Max(1, count / 12))
+            for (int frame = 0; frame < count; frame++)
             {
                 acting.Recall(look.Moves, start + frame, start + frame + 1, .5f);
                 acting.Raise();

@@ -164,7 +164,7 @@ internal sealed partial class Wardrobe
         {
             float v = (j - 4) * .25f;
             float foam = .007f * (1 - v * v) + (j is 1 or 7 ? .002f : 0);
-            return .009f + Pad(i) * (.001f + foam) - (j is 0 or Across ? .004f : 0);
+            return .009f + Pad(i) * (.001f + foam + .003f * Mathf.SmoothStep(7, 1, Abs(i - Chest + 3))) - (j is 0 or Across ? .004f : 0);
         }
 
         for (int j = 0; j <= Across; j++)
@@ -241,9 +241,26 @@ internal sealed partial class Wardrobe
             for (int j = 0; j <= Across; j++)
             {
                 var p = path[i, j];
-                var on = worn.Cling(p - normal[i, j] * Lift(i, j));
+                var on = worn.Cling(p - normal[i, j] * Lift(i, j), strap: true);
                 fit[i, j] = Blend(Rigid(p, _r.Spine2), on, hold) with { At = p, Along = -1, Free = 0 };
             }
+        }
+
+        // Nearest triangles can switch abruptly between the collar, sleeve and
+        // chest. Spread the bone weights in both directions over the pad before
+        // copying them to the hardware. Keep its shape and both sewn ends fixed.
+        var buffer = new Vertex[End + 1, Across + 1];
+        for (int pass = 0; pass < 3; pass++)
+        {
+            for (int i = 1; i < End; i++)
+                for (int j = 0; j <= Across; j++)
+                    buffer[i, j] = Blend(fit[i, j], Blend(fit[i - 1, j], fit[i + 1, j], .5f), .5f);
+            for (int i = 1; i < End; i++)
+                for (int j = 0; j <= Across; j++)
+                {
+                    var across = Blend(buffer[i, Math.Max(0, j - 1)], buffer[i, Math.Min(Across, j + 1)], .5f);
+                    fit[i, j] = Blend(buffer[i, j], across, .5f) with { At = path[i, j], Along = -1, Free = 0 };
+                }
         }
 
         int first = _v.Count;

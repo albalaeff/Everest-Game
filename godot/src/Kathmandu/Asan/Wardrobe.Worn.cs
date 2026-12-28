@@ -138,7 +138,7 @@ internal sealed partial class Wardrobe
         }
 
         /// <summary>A point of cloth that moves with whatever it lies on: with the shoulder, but not with a swinging arm.</summary>
-        internal Vertex Cling(Vector3 p)
+        internal Vertex Cling(Vector3 p, bool strap = false)
         {
             // The old nearest-corner test made each strap inherit one whole vertex
             // at a time. On a flexed chest, a run of adjacent samples switched bones
@@ -183,7 +183,9 @@ internal sealed partial class Wardrobe
                 float held = Weight(arm.Upper) + Weight(arm.Lower);
                 if (held <= 0) continue;
                 // As much of the arm as it follows, and the blade for the rest of it.
-                float with = 1 - Mathf.SmoothStep(.55f, .95f, held);
+                // A strap sits on the shoulder blade, clear of the rotating sleeve.
+                // Retain a little of the sleeve's pull where it meets the armhole.
+                float with = strap ? .12f : 1 - Mathf.SmoothStep(.55f, .95f, held);
                 on = Blend(on, on with { B0 = Blade(on.B0), B1 = Blade(on.B1), B2 = Blade(on.B2), B3 = Blade(on.B3) }, 1 - with);
                 int Blade(int bone) => bone == arm.Upper || bone == arm.Lower ? _w._r.Parent[arm.Upper] : bone;
             }
