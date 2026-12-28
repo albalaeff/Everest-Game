@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
 using Everest.Kathmandu.Crowds;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -482,8 +483,10 @@ internal sealed partial class Crowd
                 {
                     if (o == s) continue;
                     var d = (Along(o, s.At) - Along(s, o.Here)) with { Y = 0 };
-                    float r = d.Length();
-                    if (r > 1.45f || r < 1e-4f) continue;
+                    var centers = (o.Here - s.Here) with { Y = 0 };
+                    var (towards, r) = PorterGap.Between(new(d.X, d.Z), new(centers.X, centers.Z));
+                    if (r > 1.45f || towards == default) continue;
+                    if (r == 0) d = centers;
                     float ahead = d.Dot(want), side = d.Dot(right);
                     if (ahead > 0 && Abs(side) < .55f)
                     {
@@ -495,7 +498,7 @@ internal sealed partial class Crowd
                         if (ahead < .75f && Abs(side) < .38f) pace *= Mathf.Clamp((ahead - .3f) * 2.2f, squeeze ? .6f : .12f, 1);
                     }
                     // Whoever stands there gives no way.
-                    if (r < elbow) push -= d / r * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
+                    if (r < elbow) push -= P(towards.X, towards.Y) * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
                 }
             }
     }
