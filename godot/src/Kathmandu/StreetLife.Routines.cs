@@ -124,12 +124,13 @@ internal sealed partial class StreetLife
         // The taxi follows its own clearance envelope, including when off camera.
         bool watch = _curbWalker != null && _rankTaxi != null &&
             _rankTaxi.Call("advance", dt, viewer, viewer == car, _curbWalker.Body, _curbWalker.Back).AsBool();
+        bool headOnHold = watch && _rankTaxi!.Call("is_head_on_holding").AsBool();
         foreach (var p in _near)
         {
             if (p == _courier) continue;
             p.Hands?.Restore();
             Think(p, dt);
-            Act(p, dt, watch && p == _curbWalker);
+            Act(p, dt, watch && p == _curbWalker, headOnHold && p == _curbWalker);
             if (p.Shape is not null)
             {
                 Turn(p, dt);
@@ -217,10 +218,10 @@ internal sealed partial class StreetLife
         p.Body.Rotation = Vector3.Up * (current + Mathf.Clamp(turn * Math.Min(1, dt * 6), -limit, limit));
     }
 
-    private void Stand(Walker p, float dt, Vector3? look)
+    private void Stand(Walker p, float dt, Vector3? look, bool coast = true)
     {
         // The last step is walked to its end.
-        if (p.Shape is not null && !p.Standing && p.Speed > .08f && Coast(p, dt)) return;
+        if (coast && p.Shape is not null && !p.Standing && p.Speed > .08f && Coast(p, dt)) return;
         p.Speed = p.Aside = p.Dodge = 0;
         p.Past = null;
         p.Body.Velocity = p.Going = Vector3.Zero;
@@ -244,12 +245,12 @@ internal sealed partial class StreetLife
         return true;
     }
 
-    private void Act(Walker p, float dt, bool watch)
+    private void Act(Walker p, float dt, bool watch, bool headOnHold = false)
     {
         if (p.Over is { } over && over.Step(this, p, dt)) return;
         if (watch || p.Chat > 0)
         {
-            Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here);
+            Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here, coast: !headOnHold);
             return;
         }
         if (p.Depart > 0 && !p.Sheltering)
