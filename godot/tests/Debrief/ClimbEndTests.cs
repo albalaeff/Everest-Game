@@ -55,6 +55,34 @@ public class ClimbEndTests
     }
 
     [Fact]
+    public void ADeathDuringTheCampBannerDoesNotPresentAnArrival()
+    {
+        var end = new ClimbEnd(Camp);
+        Assert.Null(end.Frame(0.1, false, false, 600, false));
+
+        var crossed = end.Frame(0.1, false, false, 660, false);
+        var falling = end.Frame(2.6, true, true, 660, false);
+        var settled = end.Frame(0.1, true, false, 660, false);
+
+        Assert.Equal(Ending.Died, settled);
+        Assert.Null(crossed);
+        Assert.Null(falling);
+    }
+
+    [Fact]
+    public void AnEvacuationReplacesAnUnshownArrivalAndCanWaitForTheScreen()
+    {
+        var end = new ClimbEnd(Camp);
+        Assert.Null(end.Frame(0.1, false, false, 600, false));
+        end.Frame(0.1, false, false, 660, false);
+        var arrival = end.Frame(2.6, false, false, 660, false);
+
+        Assert.Equal(Ending.Evacuated, end.Frame(0.1, false, false, 4, true));
+        Assert.Equal(Ending.Evacuated, end.Frame(0.1, false, false, 4, true));
+        Assert.Equal(Ending.Arrived, arrival);
+    }
+
+    [Fact]
     public void ANewClimbStartsWithNothingSaid()
     {
         var end = new ClimbEnd(Camp);
