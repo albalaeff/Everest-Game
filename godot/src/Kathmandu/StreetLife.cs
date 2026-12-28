@@ -322,6 +322,7 @@ internal sealed partial class StreetLife
         }
         p.Model = pool.TryPop(out var free) ? free : _cast[p.Style].Instantiate<Node3D>();
         p.Body.AddChild(p.Model);
+        Workwear(p);
         p.Model.Rotation = Vector3.Up * Mathf.Pi;
         // Keep the original sole adjustment. Height already includes the footway.
         p.Model.Position = Vector3.Up * (p.FloorTrim - .005f);

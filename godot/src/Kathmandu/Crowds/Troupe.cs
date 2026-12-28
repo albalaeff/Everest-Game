@@ -174,6 +174,9 @@ internal sealed class Troupe
         (row[4], row[5], row[6], row[7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y);
         (row[8], row[9], row[10], row[11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z);
         (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props);
+        // Live poses read only one bone row. The spare two channels carry cloth lag in metres.
+        if (a < 0 && f.Live is { } live)
+            (b, t) = (live.Drape.X, live.Drape.Y);
         (row[16], row[17], row[18], row[19]) = (a, b, t, f.Seed);
     }
 

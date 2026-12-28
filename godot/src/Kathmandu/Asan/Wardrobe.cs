@@ -10,7 +10,7 @@ namespace Everest.Kathmandu.Asan;
 internal enum Part { Body, Head, Hair, Cloth, Gear, Dyed }
 
 /// <summary>Weaves and surfaces for <see cref="Part.Cloth"/> and <see cref="Part.Gear"/>.</summary>
-internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen, Pangden, Quilt, Felt }
+internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen, Pangden, Quilt, Felt, Denim, Twill, Leather, Rubber, Shell, Rib, Binding, Cotton }
 
 /// <summary>Things that show only while the wearer uses them.</summary>
 internal enum Prop { Always, Tea, Doko, Sack, Helmet, Beads }
@@ -32,6 +32,8 @@ internal sealed partial class Wardrobe
         internal int B0, B1, B2, B3;
         internal float W0, W1, W2, W3;
         internal float Blink;
+        // 0 for an anchored seam, 15 for a loose tip. Never sent to the movement controller.
+        internal int Free;
         /// <summary>How far down an arm it lies: 0 at the shoulder, 1 at the elbow, below 0 on the trunk.</summary>
         internal float Along;
         internal readonly bool Arm => Along >= .5f;
@@ -181,21 +183,6 @@ internal sealed partial class Wardrobe
         (_dye, _weave, _tint, _prop) = (dye, weave, tint ?? Colors.White, prop);
     }
 
-    /// <summary>Dye the modelled trousers or shirt, keeping their folds.</summary>
-    internal void Recolour(float high)
-    {
-        for (int i = 0; i < _body; i++)
-        {
-            var v = _v[i];
-            if (v.Part != Part.Body || v.At.Y > high || _along[i] >= .01f) continue;
-            v.Part = Part.Dyed;
-            // Down to the ankle: shoes and feet keep their own colours.
-            (v.Dye, v.Tint, v.Weave) = (_dye, _tint, _weave);
-            v.Tint.A = Mathf.Clamp(.5f + (v.At.Y - .1f) * 5, 0, 1);
-            _v[i] = v;
-        }
-    }
-
     private Vertex Dress(Vertex v, Part part)
     {
         (v.Part, v.Weave, v.Dye, v.Tint, v.Prop) = (part, _weave, _dye, _tint, _prop);
@@ -256,16 +243,22 @@ internal sealed partial class Wardrobe
         for (int k = 0; k <= rings; k++)
             for (int s = 0; s <= Around; s++)
             {
-                float a = s * Tau / Around, y = High(k);
+                // Put the seam behind. A partial-width apron has continuous UVs across the front.
+                int sector = (s + Around / 2) % Around;
+                float a = (s - Around / 2) * Tau / Around, y = High(k);
                 grid[k, s] = -1;
-                if (Min(a, Tau - a) > arc + .01f) continue;
-                float r = radius[k, s % Around] + folds * Sin(a * 9 + 1.3f * Sin(a * 2)) * Mathf.SmoothStep(0, 1, (float)k / rings);
+                if (Abs(a) > arc + .01f) continue;
+                float r = radius[k, sector];
+                float flareAt = Mathf.SmoothStep(.02f, .28f, top - y);
+                float gather = _weave == Weave.Zari ? .8f * Mathf.SmoothStep(.85f, .08f, Abs(a)) : 0;
+                r += folds * (Sin(a * 9 + 1.3f * Sin(a * 2) + .45f * flareAt) +
+                    gather * Sin(13 * a) + .35f) * Mathf.SmoothStep(0, 1, (float)k / rings);
                 var p = new Vector3(Sin(a) * r, y, centre + Cos(a) * r);
                 grid[k, s] = _v.Count;
                 var v = Legs(new Vertex { At = p, Along = -1 });
                 // What lies close moves with whatever is beneath it, but between the legs it still belongs to both.
                 if (close) v = Blend(worn.Cling(p), v, Mathf.SmoothStep(.1f, .03f, Abs(p.X)));
-                _v.Add(Dress(v with { At = p, Uv = new(a * .19f, y), Skirt = !slit && hem < _crotch - .2f }, Part.Cloth));
+                _v.Add(Dress(v with { At = p, Uv = new(a * .19f, y), Free = close ? 0 : (int)(7 * Mathf.SmoothStep(.22f, 0, y - hem)), Skirt = !slit && hem < _crotch - .2f }, Part.Cloth));
             }
         int first = _i.Count;
         for (int k = 0; k < rings; k++)
@@ -276,6 +269,7 @@ internal sealed partial class Wardrobe
                 if (a >= 0 && b >= 0) _i.AddRange([a, b, c, b, d, c]);
             }
         Shade(first, new(0, _crotch, centre));
+        if (arc < PI) return;
         // Close the seam's shading.
         for (int k = 0; k <= rings; k++)
         {
@@ -283,7 +277,6 @@ internal sealed partial class Wardrobe
             a.Normal = b.Normal = (a.Normal + b.Normal).Normalized();
             (_v[grid[k, 0]], _v[grid[k, Around]]) = (a, b);
         }
-        if (arc < PI) return;
         // What the cloth covers need not be drawn, nor can it poke through.
         for (int i = 0; i < _body; i++) _hide[i] |= _v[i].At.Y < top - .02f && _v[i].At.Y > hem + (slit ? .06f : .05f) && _along[i] < 0;
         foreach (var (at, source) in _shells)
@@ -437,7 +430,27 @@ internal sealed partial class Wardrobe
                 float r = worn.Over(p.X, py, pz, off.Angle(), 0) + thick - .005f, far = off.Length();
                 if (far < r && far > .01f) grid[i, j] = new(p.X, py + off.Y / far * r, pz + off.X / far * r);
             }
-        Weave2((u, v) => worn.Cling(grid[Mathf.RoundToInt(u * nu), Mathf.RoundToInt(v * nv)]), nu, nv, size, new(0, 1.2f, 0));
+        int start = _v.Count;
+        Weave2((u, v) =>
+        {
+            var at = grid[Mathf.RoundToInt(u * nu), Mathf.RoundToInt(v * nv)];
+            // Stitched straps can only give in the middle. Ends of a scarf are loose.
+            float pull = nv == 2 ? 2 * Sin(PI * u) :
+                11 * Mathf.SmoothStep(.73f, 1, u) + (tucked ? 0 : 11 * Mathf.SmoothStep(.27f, 0, u));
+            return worn.Cling(at) with { Free = Math.Max(0, (int)pull) };
+        }, nu, nv, size, new(0, 1.2f, 0));
+        // Unroll by centreline distance. A wide end gets more yarn, never larger stitches.
+        float length = 0;
+        for (int i = 0; i <= nu; i++)
+        {
+            if (i > 0) length += grid[i, nv / 2].DistanceTo(grid[i - 1, nv / 2]);
+            for (int j = 0; j <= nv; j++)
+            {
+                int index = start + j * (nu + 1) + i;
+                float across = ((float)j / nv - .5f) * Abs(width((float)i / nu));
+                _v[index] = _v[index] with { Uv = new(length, across) };
+            }
+        }
     }
 
     /// <summary>The loose end of a sari: out of the waist at the right hip, across the chest, over the left shoulder, down the back.
@@ -732,7 +745,7 @@ internal sealed partial class Wardrobe
             var v = _v[order[k]];
             (at[k], normal[k], uv[k]) = (v.At, v.Normal, v.Uv);
             // What is left over a whole number is how far an eyelid falls, in twentieths of a metre.
-            kind[k] = new((int)v.Part + 8 * (int)v.Weave + (v.Skirt ? 256 : 0), (int)v.Prop + 16 * v.Dye + Math.Clamp(v.Blink * 20, 0, .45f));
+            kind[k] = new((int)v.Part + 8 * (int)v.Weave + (v.Skirt ? 256 : 0), (int)v.Prop + 16 * v.Dye + 64 * v.Free + Math.Clamp(v.Blink * 20, 0, .45f));
             Join(v, bones.AsSpan(k * 4, 4), weights.AsSpan(k * 4, 4));
             (tint[k * 4], tint[k * 4 + 1], tint[k * 4 + 2], tint[k * 4 + 3]) = (B(v.Tint.R), B(v.Tint.G), B(v.Tint.B), B(v.Tint.A));
         }
