@@ -150,7 +150,7 @@ internal sealed class CrowdWatch(Func<IEnumerable<StreetLife.Folk>> sights, Phys
             {
                 Shape = new CylinderShape3D { Height = .9f, Radius = .12f }, CollisionMask = 1 | 8, Transform = new(Basis.Identity, p.At + Vector3.Up * 1.1f)
             };
-            if (space.IntersectShape(query, 1).Count > 0) Tell("in a wall", p.Who, 1, p.What);
+            if (space.IntersectShape(query, 1) is { Count: > 0 } wall) Tell("in a wall", p.Who, 1, $"{p.What}, in {((Node)wall[0]["collider"].AsGodotObject()).Name}");
             foreach (var q in all)
             {
                 if (!q.Near || q.Who == p.Who || q.At.DistanceSquaredTo(p.At) > 1 || p.Who.GetHashCode() > q.Who.GetHashCode()) continue;

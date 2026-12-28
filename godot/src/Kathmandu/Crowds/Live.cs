@@ -48,6 +48,9 @@ internal sealed class Live
     private static bool Bound(Clip clip) => clip is >= Clip.Choose and <= Clip.Photo and not (Clip.Photo or Clip.Sip) or >= Clip.Tend and <= Clip.Pack
         or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels or Clip.Light or Clip.Lean;
 
+    // A porter's hold the strap on his brow, and go where his head does.
+    private static bool Strapped(Clip clip) => clip == Clip.WalkLoad;
+
     // The right one is up before the body, with beads or a prayer wheel in it.
     private static bool Raised(Clip clip) => clip is Clip.WalkBeads or Clip.WalkMani or Clip.Count or Clip.Twirl;
 
@@ -81,6 +84,7 @@ internal sealed class Live
         acting.Raise();
         _go = Mathf.MoveToward(_go, gait ? 1 : 0, dt * 4.5f);
         Span<Transform3D> palms = [acting.Palm(0), acting.Palm(1)];
+        var skull = acting.Skull;
 
         // The shoes, before anything above them moves.
         var left = Shoe(0);
@@ -102,7 +106,8 @@ internal sealed class Live
         Gaze(f, ref poise, dt, player, yaw, moves.Skulls[from + i].Origin.Y - .05f);
         Fade(ref poise, ease);
         acting.Bear(poise);
-        bool bound = Bound(f.Clip);
+        if (Strapped(f.Clip)) acting.Clutch(skull, palms);
+        bool bound = Bound(f.Clip), held = bound || Strapped(f.Clip);
         // What they are at stays where it is, also when they have shifted out of somebody's way.
         var off = pass?.Off ?? default;
         var back = new Vector3(N2.Dot(off, Body.Left(yaw)), 0, N2.Dot(off, Body.Ahead(yaw))) / f.Size;
@@ -117,15 +122,15 @@ internal sealed class Live
         for (int s = 0; s < 2; s++)
         {
             float limit = pass is null ? 0 : (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, tight = Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y);
-            if (pass is not null) acting.Narrow(s, limit, tight, bound);
-            if (!bound && f.Clip is not (Clip.Pull or Clip.Carry) && (s == 0 || f.Hand <= 0 && !Raised(f.Clip))) acting.Lay(s, f.Look.Bulk, ease, limit, tight);
+            if (pass is not null) acting.Narrow(s, limit, tight, held);
+            if (!held && f.Clip is not (Clip.Pull or Clip.Carry) && (s == 0 || f.Hand <= 0 && !Raised(f.Clip))) acting.Lay(s, f.Look.Bulk, ease, limit, tight);
         }
         var to = you.At - here;
         if (to.LengthSquared() < 1.2f)
         {
             // The player's body as it is seen from here.
             var other = new Body(new N2(N2.Dot(to, Body.Left(yaw)), N2.Dot(to, Body.Ahead(yaw))) / f.Size, you.Yaw - yaw, new(you.Build.Half / f.Size, you.Build.Deep / f.Size));
-            for (int s = 0; s < 2; s++) acting.Yield(s, other, bound, ref _elbows[s], ref _hands[s], dt);
+            for (int s = 0; s < 2; s++) acting.Yield(s, other, held, ref _elbows[s], ref _hands[s], dt);
         }
 
         Span<Vector2> shift = stackalloc Vector2[2];
@@ -210,7 +215,7 @@ internal sealed class Live
             else if (pass.Last == Reaction.Aside || (f.Seed * 7 + _reactions * .37f) % 1 < .6f) _glance = Max(_glance, .7f + .6f * (f.Seed % 1));
         }
         // A hand comes up only against somebody right before the chest.
-        bool close = pass.Last is Reaction.Recover or Reaction.Turn && pass.Rest > .5f && to.Length() < .62f && N2.Dot(to, ahead) > .12f && !Bound(f.Clip);
+        bool close = pass.Last is Reaction.Recover or Reaction.Turn && pass.Rest > .5f && to.Length() < .62f && N2.Dot(to, ahead) > .12f && !Bound(f.Clip) && !Strapped(f.Clip);
         if (_guard.At < .02f) _right = _side.At <= 0;
         float guard = _guard.Go(close ? 1 : 0, close ? 13 : 6, dt);
         if (guard > .01f) poise.Guard += _right ? new Vector2(0, guard) : new Vector2(guard, 0);
@@ -234,7 +239,7 @@ internal sealed class Live
             up = Math.Clamp(Atan2(to.Y, new Vector2(to.X, to.Z).Length()), -.6f, .4f);
             // Nobody looks over their own back: round as far as the neck goes, or not at all.
             if (Abs(look) > 2) at = null;
-            look = Math.Clamp(look, -1.35f, 1.35f);
+            look = Strapped(f.Clip) ? Math.Clamp(look, -.5f, .5f) : Math.Clamp(look, -1.35f, 1.35f);
         }
         _heed = Mathf.MoveToward(_heed, at is null ? 0 : 1, dt * 3.2f);
         if (_heed <= 0) (_look, _up) = (default, default);

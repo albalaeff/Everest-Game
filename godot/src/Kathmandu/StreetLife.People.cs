@@ -209,9 +209,8 @@ internal sealed partial class StreetLife : IThrong, IHosts
     {
         bool woman = Woman(p);
         var q = p.Pass ??= new Passer { Open = !woman, Temper = .8f + .4f * _whim.NextSingle(), Voice = woman ? Speaker.Woman : Speaker.Man };
-        float size = p.Shape?.Size ?? 1;
         (q.At, q.Yaw, q.Busy) = (Passage.Plan(p.Body.Position), p.Body.Rotation.Y + PI, Doing(p));
-        q.Build = woman ? new(.095f * size, .135f * size) : new(.105f * size, .145f * size);
+        q.Build = p.Shape is { } f ? f.Look.Room(f.Size) : woman ? new(.095f, .135f) : new(.105f, .145f);
         q.Going = q.Busy is Busy.Walking or Busy.Wheel ? Passage.Plan(p.Going) : default;
         return q;
     }

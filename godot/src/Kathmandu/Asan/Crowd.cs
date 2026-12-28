@@ -481,7 +481,7 @@ internal sealed partial class Crowd
                 foreach (var o in list)
                 {
                     if (o == s) continue;
-                    var d = (o.Here - s.At) with { Y = 0 };
+                    var d = (Along(o, s.At) - Along(s, o.Here)) with { Y = 0 };
                     float r = d.Length();
                     if (r > 1.45f || r < 1e-4f) continue;
                     float ahead = d.Dot(want), side = d.Dot(right);
@@ -498,6 +498,15 @@ internal sealed partial class Crowd
                     if (r < elbow) push -= d / r * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
                 }
             }
+    }
+
+    // Whoever is bent under a load takes up a long place, from the brow to the end of the sack: where along it somebody is nearest.
+    private static Vector3 Along(Soul s, Vector3 to)
+    {
+        if (!s.Laden) return s.Here;
+        var way = P(Sin(s.Yaw), Cos(s.Yaw));
+        var room = s.Look.Room(s.Size);
+        return s.Here + way * Mathf.Clamp((to - s.Here).Dot(way), -room.Pack, room.Head);
     }
 
     private Vector3 Aside(Soul s, Vector3 next, float dt, Ride? but = null)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Everest.Core.Kathmandu.Crowds;
 using Godot;
 
 namespace Everest.Kathmandu.Asan;
@@ -24,8 +25,19 @@ internal sealed class Look
     internal Moves Moves = null!;
     /// <summary>How thick the clothes are.</summary>
     internal Bulk Bulk = null!;
+    /// <summary>How far what hangs on the back reaches behind the middle between the feet, and the head ahead of it.</summary>
+    internal float Behind, Ahead;
     /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
     internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
+
+    /// <summary>The room that they take on their feet, with what they carry or without.</summary>
+    internal Build Room(float size, bool laden = true)
+    {
+        var (half, deep) = Rig.Woman ? (.095f, .135f) : (.105f, .145f);
+        bool bent = laden && Load != Prop.Always, packed = bent || Load == Prop.Always;
+        // The first few centimetres are clothes.
+        return new(half * size, deep * size, packed && Behind > deep + .05f ? (Behind - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
+    }
 }
 
 /// <summary>Every gesture as staged for one build of figure. Figures of one build share it.</summary>
@@ -280,7 +292,7 @@ internal static class Looks
         }
         void Waistcoat(float top)
         {
-            w.Cover(top - .07f, neck - .04f, -.1f, .017f, vee: .13f);
+            w.Cover(top - .07f, neck - .04f, -.035f, .017f, vee: .13f);
             w.Band(top, waist - .13f, .006f);
         }
         void Topi()
@@ -302,6 +314,7 @@ internal static class Looks
             if (which == 0) w.Beanie();
             else w.Muffler(seed % 4 < 2);
         }
+        var pose = rig.Stand;
         switch (cut)
         {
             case 'k':
@@ -342,7 +355,7 @@ internal static class Looks
                 w.Use(2, Weave.Plain);
                 w.Cover(waist - .08f, neck + .008f, 2.06f, .006f, under: !bare);
                 w.Use(1, Weave.Felt);
-                w.Cover(waist - .02f, neck - .03f, -.08f, .015f, 4, vee: .17f, slope: .46f);
+                w.Cover(waist - .02f, neck - .03f, -.03f, .015f, 4, vee: .17f, slope: .46f);
                 w.Fall(waist + .03f, .075f, .014f, .045f, false, .006f);
                 w.Use(0, Weave.Plain, new[] { new Color("8e2f3e"), new("3f6f64"), new("b8862f") }[seed % 3]);
                 w.Band(waist + .055f, waist - .015f, .008f);
@@ -419,7 +432,7 @@ internal static class Looks
                 // Every other one has a sleeveless down jacket over it, as half the city does in winter.
                 if (seed % 2 == 0) break;
                 w.Use(0, Weave.Quilt, new[] { new Color("2b2f38"), new("4a1f22"), new("24394f") }[seed % 3]);
-                w.Cover(waist - .06f, neck - .01f, -.04f, .027f, 6);
+                w.Cover(waist - .06f, neck - .01f, -.02f, .027f, 6);
                 w.Band(waist - .02f, tail + .05f, .012f);
                 break;
             case 'p':
@@ -428,8 +441,9 @@ internal static class Looks
                 w.Use(1, cut == 'p' ? Weave.Check : Weave.Plain);
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
                 w.Band(waist - .03f, tail);
-                if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"));
-                else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"));
+                pose = new Acting(rig).Stage(Clip.WalkLoad).Frames[0];
+                if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"), pose);
+                else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"), pose);
                 break;
             case 'a':
                 Trousers(trouser);
@@ -481,6 +495,7 @@ internal static class Looks
         // What little hair he was modelled with lies on his scalp in patches.
         if (rig.Id == "m004") w.Cropped();
         look.Bulk = w.Girth();
+        (look.Behind, look.Ahead) = w.Length(pose);
         var mesh = w.Mesh(out var at, out var normal);
         return (mesh, at, normal);
     }

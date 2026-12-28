@@ -183,6 +183,8 @@ internal sealed partial class Kora
         s.Speed = Towards(s.Speed, fast * straight, Start * dt);
         way = Vector2.Normalize(Vector2.Lerp(ahead, way, Smooth((straight - .1f) / .65f)));
         var step = Apart(s, way * s.Speed * dt, dt, s.At);
+        // Between a table and somebody each leads one into the other: what both leave open takes a few rounds to find.
+        for (int i = 0; i < 3 && Skirt(s.At, step) is var along && along != step; i++) step = Apart(s, along, dt, s.At, push: false);
         if (q.About && press is not null && near is not null)
         {
             Tell(s);
@@ -324,9 +326,11 @@ internal sealed partial class Kora
         {
             const float side = Tau / BoudhaPlan.Sides;
             var (sin, cos) = SinCos(Round(bearing / side) * side);
-            float off = BoudhaPlan.FromWall(s.At.X, s.At.Y);
+            // Away from a lamp or a bench first.
+            float off = BoudhaPlan.FromWall(s.At.X, s.At.Y), over = .4f + 1.1f * Smooth((r - Outer) / .8f);
             // The hand passes over the wheels no faster than they are pushed.
-            return new Vector2(-cos, sin) * (off < 1 ? pace * .8f : pace) + new Vector2(sin, cos) * (Math.Clamp((Beside - off) * 1.8f, -.4f, .4f) * back);
+            var round = new Vector2(-cos, sin) * (off < 1 ? pace * .8f : pace) + new Vector2(sin, cos) * (Math.Clamp((Beside - off) * 1.8f, -over, over) * back);
+            return round * Min(1, (pace + .1f) / round.Length());
         }
         var (along, out_) = Beat(party, s.Place);
         // Whoever comes from a shop or a bench goes over to the path first, and then along it.
@@ -365,14 +369,26 @@ internal sealed partial class Kora
     // What it costs to walk where one had better not.
     private static float Shut(Soul s, Vector2 at)
     {
-        float r = at.Length(), off = BoudhaPlan.FromWall(at.X, at.Y);
+        float r = at.Length(), off = BoudhaPlan.FromWall(at.X, at.Y), cost = Off(at).Length() < Clear(s) ? 6 : 0;
         if (s.Halt is not null || s.Leg < s.Way.Length || s.Party.Stage is Stage.Come or Stage.Leave)
             return off is < .4f and > -1.7f && !(Abs(at.X) < BoudhaPlan.Gate - .35f && at.Y < 0)
                 // Round the corner house of a lane, and not along its wall.
-                || r > BoudhaPlan.Fronts - .5f && s.Halt is null && !BoudhaPlan.OnLane(at.X, at.Y, -.5f) ? 6 : 0;
-        if (s.Party.ByWall) return off < .47f ? 14 * (.47f - off) : 0;
+                || r > BoudhaPlan.Fronts - .5f && s.Halt is null && !BoudhaPlan.OnLane(at.X, at.Y, -.5f) ? 6 : cost;
+        cost += Max(0, r - BoudhaPlan.KoraOut) * 2.2f;
+        if (s.Party.ByWall) return cost + Max(0, .47f - off) * 14;
         // The strip along the wall is for those who turn the wheels; near the houses people stand.
-        return Max(0, BoudhaPlan.KoraIn - .1f - r) * 1.4f + (off < .5f ? 6 : 0) + Max(0, r - BoudhaPlan.KoraOut) * 2.2f + (r > BoudhaPlan.KoraOut + .8f ? 5 : 0);
+        return cost + Max(0, BoudhaPlan.KoraIn - .1f - r) * 1.4f + (off < .5f ? 6 : 0) + (r > BoudhaPlan.KoraOut + .8f ? 5 : 0);
+    }
+
+    // How far one keeps from tables and racks. One sits down close to a bench.
+    private static float Clear(Soul s) => s.Halt?.Reason == Reason.Bench ? .1f : .3f;
+
+    // Along them rather than into them, however one is hustled.
+    private static Vector2 Skirt(Vector2 at, Vector2 step)
+    {
+        var off = Off(at + step);
+        float far = off.Length();
+        return far is < .18f and > 1e-4f && Vector2.Dot(step, off) is < 0 and var into ? step - off * (into / (far * far)) : step;
     }
 
     private readonly List<Soul> _by = [];
@@ -392,13 +408,18 @@ internal sealed partial class Kora
             // Two who take their places side by side come nearer than strangers in passing.
             if (s.Halt is not null && o.Halt == s.Halt) room = .42f;
             _others.Add(new(o.At, o.Going, room));
+            // Nor does one go through between two who stand there together, unless one is in their midst already.
+            if (o.There && o.Halt is { } halt && halt != s.Halt)
+                foreach (var p in halt.Who)
+                    if (p is { There: true } && p.Id > o.Id && (p.At - o.At).LengthSquared() < 1 && (p.At + o.At) / 2 is var middle && (middle - s.At).LengthSquared() > .16f)
+                        _others.Add(new(middle, default, .45f));
         }
         foreach (var stray in Strays) if ((stray.At - s.At).LengthSquared() < 30) _others.Add(stray);
         return _others;
     }
 
     // Nobody walks into anybody: what of a step leads there is left out, and two who touch all the same move apart.
-    private Vector2 Apart(Soul s, Vector2 step, float dt, Vector2 from)
+    private Vector2 Apart(Soul s, Vector2 step, float dt, Vector2 from, bool push = true)
     {
         _by.Clear();
         Near(from, .8f, _by);
@@ -413,7 +434,7 @@ internal sealed partial class Kora
             float into = Vector2.Dot(step - (o.There ? default : o.Going * dt), away);
             if (into < 0) step -= away * (into * Smooth((keep - gap) / keep + .4f));
             // Whoever stands stays where they are.
-            if (gap < .01f) step += away * Min(.012f - gap, (o.There ? .3f : .18f) * dt);
+            if (push && gap < .01f) step += away * Min(.012f - gap, (o.There ? .3f : .18f) * dt);
         }
         return step;
     }

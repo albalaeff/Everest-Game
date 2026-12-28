@@ -603,54 +603,6 @@ internal sealed partial class Wardrobe
         _tint = main;
     }
 
-    /// <summary>A doko: a woven cone on the back, hung from a strap across the brow, heaped with leaves.</summary>
-    internal void Doko(Color load)
-    {
-        _worn = _v.Count;
-        float y = _r.Bind[_r.Spine].Origin.Y - .12f, z = -Face(0, y + .3f, -1) - .24f;
-        Use(0, Weave.Cane, new("b08a52"), Prop.Doko);
-        Lathe(new(Basis.FromEuler(new(.12f, 0, 0)), new(0, y, z + .02f)), _r.Spine2, 18, (0, 0), (.13f, 0), (.17f, .18f), (.225f, .38f), (.265f, .56f), (.255f, .56f), (.2f, .4f));
-        Use(0, Weave.Leaf, load, Prop.Doko);
-        for (int i = 0; i < 9; i++)
-        {
-            float a = i * 2.4f, r = i == 0 ? 0 : .15f;
-            Ball(new(Sin(a) * r, y + .58f + (i == 0 ? .06f : .01f * (i % 3)), z + .09f + Cos(a) * r), new(.12f, .085f, .12f), _ => _r.Spine2, 9, 5);
-        }
-        Strap(new(.24f, y + .42f, z + .05f), Prop.Doko);
-    }
-
-    private void Strap(Vector3 side, Prop prop)
-    {
-        Use(0, Weave.Jute, new("a58c5e"), prop);
-        float brow = _brow + .025f;
-        var c = new Vector3(0, brow, _r.Bind[_r.Crown].Origin.Z + .02f);
-        Weave2((u, v) =>
-        {
-            float t = u * 2 - 1, a = t * 1.5f / .6f;
-            if (Abs(t) < .6f)
-            {
-                float r = HeadRadius(a, brow, c) + .007f;
-                return Rigid(new(Sin(a) * r, brow + (v - .5f) * .045f + .02f * Abs(a), c.Z + Cos(a) * r), _r.Crown);
-            }
-            float k = (Abs(t) - .6f) / .4f, s = Sign(t);
-            float reach = HeadRadius(s * 1.5f, brow, c) + .007f;
-            var from = new Vector3(s * reach, brow + .03f, c.Z);
-            var p = from.Lerp(side with { X = side.X * s }, k) + Vector3.Up * (v - .5f) * .04f * (1 - k * .6f);
-            return new Vertex { At = p, B0 = _r.Crown, W0 = 1 - k, B1 = _r.Spine2, W1 = k };
-        }, 30, 1, new(1.2f, .05f), c);
-    }
-
-    /// <summary>A grain sack carried high on the back under the same brow strap.</summary>
-    internal void Load(Color jute)
-    {
-        _worn = _v.Count;
-        float y = _r.Bind[_r.Spine2].Origin.Y - .02f, z = -Face(0, y, -1) - .17f;
-        Use(0, Weave.Jute, jute, Prop.Sack);
-        Ball(new(0, y - .02f, z), new(.26f, .38f, .17f), _ => _r.Spine2, 18, 12, .62f);
-        Ball(new(0, y + .39f, z + .02f), new(.1f, .06f, .07f), _ => _r.Spine2, 8, 5);
-        Strap(new(.23f, y - .05f, z + .04f), Prop.Sack);
-    }
-
     // Build things where a pose holds them: points come in posed space and go back through the skin.
     private void Held(Transform3D[] pose, Action build)
     {
@@ -668,6 +620,21 @@ internal sealed partial class Wardrobe
             _v[i] = v;
         }
         _ = first;
+    }
+
+    /// <summary>How far it all reaches behind the middle between the feet in a pose, from the hips up, and how far ahead the head is.</summary>
+    internal (float Behind, float Ahead) Length(Transform3D[] pose)
+    {
+        var skin = pose.Select((p, i) => p * _r.Bind[i].AffineInverse()).ToArray();
+        float behind = 0, ahead = 0;
+        foreach (var v in _v)
+        {
+            if (v.Arm || v.Part == Part.Hair) continue;
+            var at = skin[v.B0] * v.At * v.W0 + skin[v.B1] * v.At * v.W1 + skin[v.B2] * v.At * v.W2 + skin[v.B3] * v.At * v.W3;
+            if (v.Part == Part.Head) ahead = Max(ahead, at.Z);
+            else if (at.Y > _waist) behind = Max(behind, -at.Z);
+        }
+        return (behind, ahead);
     }
 
     private static readonly Color Brass = new("c79a45"), Iron = new("3b3a38");

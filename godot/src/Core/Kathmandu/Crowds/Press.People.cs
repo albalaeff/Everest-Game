@@ -41,7 +41,7 @@ internal sealed partial class Press
     /// <summary>How far somebody could step one way before a wall or the next person, now or in some seconds.</summary>
     private static float Room(Passer q, in Body body, Vector2 way, float far, IReadOnlyList<Passer> near, IGround ground, float later = 0)
     {
-        float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(body.Yaw), way));
+        float wide = body.Reach(way) - q.Build.Deep;
         float room = MathF.Min(far, ground.Clear(body.At, way, far + wide + .04f, q.Build.Deep) - wide - .017f);
         foreach (var r in near)
         {
@@ -278,7 +278,7 @@ internal sealed partial class Press
             float far = step.Length();
             if (far < 1e-6f) return default;
             var dir = step / far;
-            float wide = q.Build.Half * MathF.Abs(Vector2.Dot(Body.Left(now.Yaw), dir));
+            float wide = now.Reach(dir) - q.Build.Deep;
             return dir * Math.Clamp(ground.Clear(now.At, dir, far + wide + .02f, q.Build.Deep) - wide - .015f, 0, far);
         }
         float before = Tight(q, player, near);

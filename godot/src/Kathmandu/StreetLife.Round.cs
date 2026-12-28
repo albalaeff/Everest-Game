@@ -37,11 +37,11 @@ internal sealed partial class StreetLife
     }
 
     // Steps, posts and parked bikes are gone round where it takes least, and that line is kept until they are behind.
-    private void Clear(Walker p, Vector3 heading, Vector3 left)
+    private void Clear(Walker p, Vector3 heading, Vector3 left, bool moving)
     {
         const float reach = 1.15f;
         var at = p.Body.Transform;
-        if (!p.Body.TestMove(at, heading * reach, _met) || _met.GetCollider() is CharacterBody3D) return;
+        if (!p.Body.TestMove(at, heading * reach, _met) || _met.GetCollider() is CharacterBody3D || moving && _met.GetCollider() is not AnimatableBody3D) return;
         float far = _met.GetTravel().Length();
         // Towards the middle of the pavement first.
         float line = p.Wall == Vector3.Zero ? 0 : (p.Body.Position - p.A).Dot(p.Wall), wall = Sign(left.Dot(p.Wall)), inward = line * wall > 0 ? -1 : 1;
@@ -89,8 +89,9 @@ internal sealed partial class StreetLife
         if (who is null)
         {
             p.Past = null;
-            // Whoever makes room for the player knows where the walls are, and comes back out by themselves.
-            if (p.Pass is not { About: true, Line: not null }) Clear(p, heading, left);
+            // Whoever makes room for the player knows where the walls are, and comes back out by themselves, but not where a dog lies.
+            bool out_ = p.Pass is { About: true, Line: not null };
+            if (!out_ || p.Stuck > .4f) Clear(p, heading, left, moving: out_);
             return;
         }
         if (p.Past != who) (p.Past, p.Side) = (who, meets ? side > .24f ? -1 : 1 : side > 0 ? -1 : 1);

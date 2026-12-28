@@ -417,6 +417,22 @@ internal sealed partial class Acting
 
     internal Transform3D Palm(int side) => Palm(_g, side);
 
+    internal Transform3D Skull => _g[_r.Crown];
+
+    /// <summary>Both hands go on holding what is on the head, which has moved since it was at <paramref name="skull"/> and they at <paramref name="palms"/>.</summary>
+    internal void Clutch(Transform3D skull, ReadOnlySpan<Transform3D> palms)
+    {
+        var by = Skull * skull.AffineInverse();
+        for (int s = 0; s < 2; s++)
+        {
+            var (upper, lower, end) = _r.Arms[s];
+            var palm = by * palms[s];
+            var grip = palm.Basis.Orthonormalized();
+            Crook(s, palm.Origin - grip * Within, _g[lower].Origin - _g[upper].Origin);
+            Set(end, new(grip, _g[end].Origin));
+        }
+    }
+
     /// <summary>The joints of the pose as it is now, in the figure's own space, for looking closely: hips, chest, neck and head, then
     /// for the left side and the right one shoulder, elbow, wrist, hip, knee, ankle and the ball of the foot.</summary>
     internal Vector3[] Joints()

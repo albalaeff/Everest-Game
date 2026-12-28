@@ -4,8 +4,9 @@ using System.Numerics;
 namespace Everest.Core.Kathmandu.Crowds;
 
 /// <summary>How much room a person takes, seen from above, in metres: from the spine to the middle of a shoulder, and
-/// how far flesh and clothes go from that line. What hangs on the back reaches further behind.</summary>
-internal readonly record struct Build(float Half, float Deep, float Pack = 0)
+/// how far flesh and clothes go from that line. What hangs on the back reaches further behind, and the head of whoever is
+/// bent under it further ahead.</summary>
+internal readonly record struct Build(float Half, float Deep, float Pack = 0, float Head = 0)
 {
     /// <summary>The player with the arms by the sides: 54 cm from elbow to elbow, 31 from chest to back.</summary>
     internal static readonly Build Traveller = new(.115f, .155f);
@@ -41,27 +42,43 @@ internal readonly record struct Body(Vector2 At, float Yaw, Build Build)
 
     /// <summary>How far the body reaches one way from its middle.</summary>
     internal float Reach(Vector2 way) => Build.Half * MathF.Abs(Vector2.Dot(Left(Yaw), way)) + Build.Deep
-        + Build.Pack * MathF.Max(0, -Vector2.Dot(Ahead(Yaw), way));
+        + MathF.Max(0, Vector2.Dot(Ahead(Yaw), way) is > 0 and var ahead ? ahead * Build.Head : -Vector2.Dot(Ahead(Yaw), way) * Build.Pack);
 
     /// <summary>The space between two bodies, less than nothing when they are in each other, the way from the other to
     /// this one where they are nearest, and that place on the other.</summary>
     internal (float Gap, Vector2 Away, Vector2 Touch) From(in Body other)
     {
-        var near = Trunk(other);
-        // A basket is as wide as the back that carries it, and hangs behind.
-        if (other.Build.Pack > 0) Nearer(ref near, Trunk(other with { At = other.At - Ahead(other.Yaw) * other.Build.Pack }));
-        if (other.Face != default) Nearer(ref near, Trunk(new(other.At + other.Face, 0, new(0, Cheek))));
-        if (Face != default)
-        {
-            Nearer(ref near, new Body(At + Face, 0, new(0, Cheek)).Trunk(other));
-            if (other.Build.Pack > 0) Nearer(ref near, new Body(At + Face, 0, new(0, Cheek)).Trunk(other with { At = other.At - Ahead(other.Yaw) * other.Build.Pack }));
-        }
+        if (Plain && other.Plain) return Trunk(other);
+        Span<Body> mine = stackalloc Body[5], theirs = stackalloc Body[5];
+        int m = Lines(mine), n = other.Lines(theirs);
+        var near = mine[0].Trunk(theirs[0]);
+        for (int i = 0; i < m; i++)
+            for (int j = 0; j < n; j++)
+                if (i + j > 0 && mine[i].Trunk(theirs[j]) is var then && then.Gap < near.Gap) near = then;
         return near;
+    }
 
-        static void Nearer(ref (float Gap, Vector2 Away, Vector2 Touch) near, (float Gap, Vector2 Away, Vector2 Touch) then)
+    private bool Plain => Face == default && Build.Pack + Build.Head <= 0;
+
+    // The lines that it is all within Deep of: the shoulders, or with a load, which is as wide as the back that carries it, its
+    // two ends and its two sides. Then the face.
+    private int Lines(Span<Body> into)
+    {
+        int n = 1;
+        var bare = this with { Build = new(Build.Half, Build.Deep), Face = default };
+        into[0] = bare;
+        if (Build.Pack + Build.Head is > 0 and var length)
         {
-            if (then.Gap < near.Gap) near = then;
+            Vector2 ahead = Ahead(Yaw), left = Left(Yaw) * Build.Half, middle = At + ahead * ((Build.Head - Build.Pack) / 2);
+            var side = new Body(middle, Yaw + MathF.PI / 2, new(length / 2, Build.Deep));
+            into[0] = bare with { At = At + ahead * Build.Head };
+            into[1] = bare with { At = At - ahead * Build.Pack };
+            into[2] = side with { At = middle + left };
+            into[3] = side with { At = middle - left };
+            n = 4;
         }
+        if (Face != default) into[n++] = new(At + Face, 0, new(0, Cheek));
+        return n;
     }
 
     private (float Gap, Vector2 Away, Vector2 Touch) Trunk(in Body other)

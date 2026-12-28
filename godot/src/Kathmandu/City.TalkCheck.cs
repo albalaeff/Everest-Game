@@ -86,7 +86,10 @@ public partial class City
                 {
                     bool fits = name switch { "stall" => own == Clip.Tend, "work" => own is Clip.Fry or Clip.Thread or Clip.Polish, _ => own == Clip.Rest };
                     if (!fits || Before(shape) is not { } at) continue;
-                    found = (who, shape, own, trade, at);
+                    // And once more from there: carts are solid, and people have their full size, only near the player.
+                    for (int t = 0; t < 4; t++) await Wait(at, shape.At);
+                    if (Before(shape) is not { } free) continue;
+                    found = (who, shape, own, trade, free);
                     break;
                 }
             }
@@ -132,6 +135,8 @@ public partial class City
                 at.Y = _valley.Grade.Height(at);
                 ask.Transform = new(Basis.Identity, at + Vector3.Up * 1.1f);
                 if (GetWorld3D().DirectSpaceState.IntersectShape(ask, 1).Count > 0) continue;
+                var you = new Body(Passage.Plan(at), Body.Heading(Passage.Plan(who.At - at)), Build.Traveller);
+                if (_passage.People.Any(q => you.From(q.Body).Gap < .04f)) continue;
                 if (!_crowd.Places().Any(o => o != who.At && (((o - at) with { Y = 0 }).LengthSquared() < .2f || Sight.Hides(Passage.Plan(o - at), Passage.Plan(who.At - at))))) return at;
             }
         return null;
