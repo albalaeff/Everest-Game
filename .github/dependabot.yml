@@ -59,9 +59,9 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-  # The actions the workflows in .github/workflows use.
+  # The actions that the workflows in .github/workflows and our own in .github/actions use.
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
       day: monday

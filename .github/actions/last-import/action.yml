@@ -1,0 +1,36 @@
+name: The last import
+description: >-
+  Brings back what Godot's importer made of the textures, sounds and models, up to ten minutes' work, if
+  nothing it was made of has changed since a run of main kept it (godot.yml). Otherwise all is imported anew.
+
+outputs:
+  hit:
+    description: "'true' if it was found"
+    value: ${{ steps.find.outputs.cache-hit }}
+  key:
+    description: What a run of main keeps its own under
+    value: ${{ steps.find.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    # The sources with their settings, what models hold in files beside them, and the project's settings, each by
+    # git's own sum. Never an older import with only some of it out of date: Godot misses a change of settings then.
+    - name: Sum up what is imported
+      id: sources
+      shell: bash
+      working-directory: godot
+      run: |
+        sum=$(git ls-files -s | awk -F '\t' '
+          { sum[$2] = $1 }
+          END { for (f in sum) if (f ~ /\.(import|bin)$/ || (f ".import") in sum || f == "project.godot") print sum[f], f }
+        ' | LC_ALL=C sort | sha256sum)
+        echo "key=godot-import-4.8-stable-${sum::16}" >> "$GITHUB_OUTPUT"
+
+    - name: Find it
+      id: find
+      uses: actions/cache/restore@v6
+      with:
+        path: godot/.godot/imported
+        key: ${{ steps.sources.outputs.key }}
+        enableCrossOsArchive: true
