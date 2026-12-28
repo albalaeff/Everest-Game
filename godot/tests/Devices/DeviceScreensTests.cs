@@ -198,6 +198,26 @@ public class DeviceScreensTests
     }
 
     [Fact]
+    public void TheWatchDoesNotSubtractDownhillMovementWhileItsActivityIsPaused()
+    {
+        var pages = new WatchPages();
+        var before = new LastFix(Watch.Reading(AnHourOut), 5450, 100, 50, AnHourOut.Along);
+        pages.Locate(0.6, false, () => before);
+        pages.Press("start", 3600, 600);
+
+        var down = new LastFix(Watch.Reading(AnHourOut with { Along = 110, Elapsed = 5000 }), 5400, 60, 25, 110);
+        pages.Locate(0.6, false, () => down);
+        Assert.Equal(1000, pages.Done(down.Reading), 9);
+
+        pages.Press("start", 5000, 600);
+        Assert.Equal(1000, pages.Done(down.Reading), 9);
+        Assert.Equal(3600, pages.Timer(5000));
+
+        var later = Watch.Reading(AnHourOut with { Along = 150, Elapsed = 5060 });
+        Assert.Equal(1200, pages.Done(later), 9);
+    }
+
+    [Fact]
     public void TheWatchKeepsItsLastFixWithoutTheSky()
     {
         var pages = new WatchPages();
