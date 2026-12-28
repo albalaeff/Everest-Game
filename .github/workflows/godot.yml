@@ -93,7 +93,7 @@ jobs:
 
       # For the pull requests that follow, Windows' runs too.
       - name: Keep the import
-        if: (github.ref == 'refs/heads/main' || github.event_name == 'pull_request') && steps.imported.outputs.hit != 'true' # Pull requests only to try it out.
+        if: github.ref == 'refs/heads/main' && steps.imported.outputs.hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: godot/.godot/imported
