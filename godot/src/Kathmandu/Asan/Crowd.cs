@@ -482,8 +482,10 @@ internal sealed partial class Crowd
                 {
                     if (o == s) continue;
                     var d = (Along(o, s.At) - Along(s, o.Here)) with { Y = 0 };
-                    float r = d.Length();
-                    if (r > 1.45f || r < 1e-4f) continue;
+                    var centers = (o.Here - s.Here) with { Y = 0 };
+                    var (towards, r) = Separation(d, centers);
+                    if (r > 1.45f || towards == Vector3.Zero) continue;
+                    if (r == 0) d = centers;
                     float ahead = d.Dot(want), side = d.Dot(right);
                     if (ahead > 0 && Abs(side) < .55f)
                     {
@@ -495,9 +497,15 @@ internal sealed partial class Crowd
                         if (ahead < .75f && Abs(side) < .38f) pace *= Mathf.Clamp((ahead - .3f) * 2.2f, squeeze ? .6f : .12f, 1);
                     }
                     // Whoever stands there gives no way.
-                    if (r < elbow) push -= d / r * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
+                    if (r < elbow) push -= towards * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
                 }
             }
+    }
+
+    internal static (Vector3 Towards, float Distance) Separation(Vector3 projected, Vector3 centers)
+    {
+        float distance = projected.Length();
+        return distance < 1e-4f ? (Vector3.Zero, distance) : (projected / distance, distance);
     }
 
     // Whoever is bent under a load takes up a long place, from the brow to the end of the sack: where along it somebody is nearest.
