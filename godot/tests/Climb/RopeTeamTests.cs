@@ -137,18 +137,27 @@ public class RopeTeamTests
         var end = new ClimbEnd(camp.From);
         var feet = new Footwork(a.Physics, Player);
         Ending? ending = null;
+        bool? wasInCamp = null;
+        (double Player, double Pemba)? entry = null;
         for (var step = 0; step < 400 * SimulationClock.StepsPerSecond && ending is null; step++)
         {
             a.Icefall.Expedition.Advance(feet.Actions(a.Team.HoldsBack(RouteWay.Up) ? null : RouteWay.Up));
             var player = a.Physics.Climber(Player);
             var page = a.Icefall.Rules.Logbook.Page(Player);
-            ending = end.Frame(SimulationClock.StepSeconds, player.Dead, player.Falling, a.Physics.Along(Player), page.Evacuated is not null);
+            var along = a.Physics.Along(Player);
+            var inCamp = along >= camp.From;
+            // Measure room at the first crossing, before the camp banner finishes.
+            if (entry is null && wasInCamp == false && inCamp)
+            {
+                entry = (along, a.Physics.Along(a.Sherpa));
+            }
+            wasInCamp = inCamp;
+            ending = end.Frame(SimulationClock.StepSeconds, player.Dead, player.Falling, along, page.Evacuated is not null);
         }
 
-        var along = a.Physics.Along(Player);
-        var pemba = a.Physics.Along(a.Sherpa);
-        Assert.True(along >= camp.From, $"Player at {along} m, Pemba at {pemba} m, Camp 1 from {camp.From} m");
-        Assert.InRange(pemba, along + RopeTeam.Spacing, camp.To);
+        var (playerAtEntry, pembaAtEntry) = entry ?? throw new InvalidOperationException(
+            $"Player at {a.Physics.Along(Player)} m, Pemba at {a.Physics.Along(a.Sherpa)} m, Camp 1 from {camp.From} m");
+        Assert.InRange(pembaAtEntry, playerAtEntry + RopeTeam.Spacing, camp.To);
         Assert.NotNull(a.Icefall.Rules.Logbook.Page(Player).Arrived);
         Assert.Equal(Ending.Arrived, ending);
     }
