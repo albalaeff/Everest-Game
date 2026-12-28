@@ -227,7 +227,7 @@ public partial class City
             using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
             Handle(camera);
             await frames(18);
-            float miss = 0, walk = 0, run = 0;
+            float left = 1, right = 0, path = 1, walk = 0, run = 0;
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
             {
@@ -251,11 +251,21 @@ public partial class City
                 var size = GetViewport().GetVisibleRect().Size;
                 var body = _traveller.BodyCentre;
                 var centre = _camera.UnprojectPosition(body) / size;
-                miss = Mathf.Max(miss, Mathf.Abs(centre.X - .5f));
+                left = Mathf.Min(left, centre.X);
+                right = Mathf.Max(right, centre.X);
                 highest = Mathf.Min(highest, centre.Y);
                 lowest = Mathf.Max(lowest, centre.Y);
                 // Project a standing envelope independent of the animated stride.
                 var floor = body - Vector3.Up * .97f;
+                // The ground on the walking line must appear beside the torso.
+                // During the turn the physics heading can lead the displayed pose.
+                if (i < 54)
+                {
+                    var ahead = floor + Vector3.Forward.Rotated(Vector3.Up, _yaw) * 3.5f;
+                    var point = _camera.UnprojectPosition(ahead) / size;
+                    if (!_camera.IsPositionInFrustum(ahead)) throw new InvalidOperationException($"Lost path at {i}");
+                    path = Mathf.Min(path, (point.X - centre.X) * size.X / size.Y);
+                }
                 crown = Mathf.Min(crown, _camera.UnprojectPosition(floor + Vector3.Up * 1.82f).Y / size.Y);
                 ground = Mathf.Max(ground, _camera.UnprojectPosition(floor).Y / size.Y);
                 height = Mathf.Min(height, _camera.GlobalPosition.Y - floor.Y);
@@ -264,41 +274,74 @@ public partial class City
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
                     throw new InvalidOperationException($"Lost traveller in follow shot {i}");
             }
-            GD.Print($"KTM FOLLOW x error {miss:F4} body y {highest:F3}..{lowest:F3} crown {crown:F3} " +
+            GD.Print($"KTM FOLLOW x {left:F3}..{right:F3} path {path:F3} body y {highest:F3}..{lowest:F3} crown {crown:F3} " +
                 $"ground {ground:F3} lens {height:F2} walk lift {walk:F3} run lift {run:F3}");
-            verify(miss < .015f, "traveller horizontally centered through walk, run, backstep and turn");
-            verify(highest > .66f && lowest < .75f && height > 2.2f, "high follow view with traveller low in frame");
+            // Use screen heights for both lateral checks. The headless viewport
+            // and the rendered 16:9 window share vertical FOV, not aspect ratio.
+            var viewport = GetViewport().GetVisibleRect().Size;
+            float aspect = viewport.X / viewport.Y;
+            GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3}");
+            verify((.5f - right) * aspect > .105f && (.5f - left) * aspect < .15f &&
+                (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
+            verify(path > .045f, "walking line clear of the torso");
+            verify(highest > .64f && lowest < .75f && height > 2.3f, "high follow view with traveller low in frame");
             // Leave space for the trailing shoe above the controls at the bottom.
             verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
-            if (exerciseCancel) await CheckFollowWall(frames, verify);
+            await CheckFollowClearance(frames, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
         }
     }
 
-    // Back the camera against the solid section of the passport wall (near
-    // face at x=674.5). Keep the same heading while moving away from it.
-    private async Task CheckFollowWall(Func<int, Task> frames, Action<bool, string> verify)
+    private async Task CheckFollowClearance(Func<int, Task> frames, Action<bool, string> verify,
+        Action<string, Image>? render)
     {
         ReturnToArrivals();
-        async Task Settle(float x)
+        async Task Settle(Vector3 at, string view)
         {
-            _feet.Position = new(x, .035f, 148);
+            _feet.Position = at + Vector3.Up * .035f;
             _feet.Velocity = Vector3.Zero;
             _feet.ResetPhysicsInterpolation();
             await frames(18);
+            GD.Print($"KTM FOLLOW {view} player {Player} eye {_camera.Position}");
+            if (render == null) return;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            render("clearance-" + view, image);
         }
-        await Settle(673);
+
+        // The near face of the passport wall is at x=674.5.
+        await Settle(Streets.P(673, 148), "wall");
         verify(_camera.Position.X > 674 && _camera.Position.X + _lens.Radius < 674.5f,
             "short follow arm clears the passport wall");
-        await Settle(674);
+        await Settle(Streets.P(674, 148), "eyes");
         verify(_outsideView && _followDistance == 0 && _camera.Position.DistanceTo(OwnEye().Origin) < .01f,
             "use own eyes when the lens cannot fit");
-        await Settle(670);
+        await Settle(Streets.P(670, 148), "recovery");
         verify(_outsideView && _followDistance > 3 && _camera.Position.Y > 2.2f,
             "recover the high follow shot on leaving the wall");
+
+        await Settle(Streets.P(672.5f, 151.22f), "lane");
+        verify(_camera.Position.X > 675.5f && Mathf.Abs(_camera.Position.Z - 151) < .18f,
+            "pass through lane 03 between the divider panels");
+        await Settle(Streets.P(662.35f, 150), "exit");
+        verify(Mathf.Abs(_camera.Position.X - 666) < .4f && _camera.Position.Y + _lens.Radius < 2.9f,
+            "lens clears the exit sign");
+        await Settle(Streets.P(658.5f, 150), "street");
+        var arm = _camera.Position - Player;
+        GD.Print($"KTM FOLLOW street arm {arm}");
+        verify(arm.Y > 2.95f && arm.X > 3.45f && arm.Z is < -.55f and > -.9f,
+            "higher right shoulder over the crossing");
+        verify(Mathf.Abs(_camera.GlobalBasis.Z.Z) < .005f, "street view parallel to movement");
+
+        var room = GetNode<Node3D>("ShopRoom0");
+        _yaw = room.Rotation.Y;
+        await Settle(room.ToGlobal(new(0, 0, -3.6f)), "shop");
+        var eye = room.ToLocal(_camera.Position);
+        verify(Mathf.Abs(eye.Z) < .35f && eye.Y + _lens.Radius < 2.18f && eye.Y > 1.8f,
+            "follow lens passes below the shop bell");
     }
 }
 

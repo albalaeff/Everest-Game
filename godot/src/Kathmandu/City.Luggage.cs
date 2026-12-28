@@ -148,6 +148,30 @@ public partial class City
         if (!_cue.Right.Brush) _cue = default;
     }
 
+    // The signs and shop trim are visual meshes, invisible to the lens sweep.
+    // Ease down before the lens reaches a low opening, without changing the
+    // player's pitch or feeding the previous (possibly retracted) eye back in.
+    private float FollowHeight(Vector3 eye)
+    {
+        float height = eye.Y;
+        float across = Mathf.Abs(eye.Z - 150);
+        float exit = Mathf.Max(Mathf.Abs(eye.X - 666) - 1, across - 2.3f);
+        float passport = Mathf.Max(Mathf.Abs(eye.X - 676) - 1, across - 12);
+        float clear = Mathf.SmoothStep(0, 2.8f, Mathf.Min(exit, passport));
+        height = Mathf.Lerp(Mathf.Min(height, 2.70f), height, clear);
+        foreach (var room in _valley.Stores)
+        {
+            if (room.Position.DistanceSquaredTo(eye) > 16 * 16) continue;
+            var local = room.ToLocal(eye);
+            // Stay below the awning, bell and fan. Fade out past the side walls.
+            float edge = Mathf.Max(local.Z - 1.7f, -8 - local.Z);
+            edge = Mathf.Max(edge, Mathf.Abs(local.X) - room.Call("half_width").AsSingle());
+            float limit = room.Position.Y + Mathf.Lerp(2.01f, 2.30f, Mathf.SmoothStep(.45f, 1.8f, Mathf.Abs(local.Z)));
+            height = Mathf.Min(height, Mathf.Lerp(limit, eye.Y, Mathf.SmoothStep(0, 2.4f, edge)));
+        }
+        return height;
+    }
+
     private void FollowCamera(float dt)
     {
         // Sweep from shoulder height inside the walking capsule. Anchor to
@@ -161,12 +185,19 @@ public partial class City
         // The tall divider at lane 03 is a visual panel above the counter.
         // Centre the follow camera through the opening, including on exit.
         float lane = (1 - Mathf.SmoothStep(2.9f, 4.9f, Mathf.Abs(Player.X - 675.5f))) *
-            (1 - Mathf.SmoothStep(.6f, 1.45f, Mathf.Abs(Player.Z - 151)));
-        // At the default pitch the lens is 2.56 m high, below the exit sign.
-        const float reach = 3.5f;
-        float elevation = Mathf.Clamp(.27f - .68f * _pitch, -.26f, 1.08f);
+            (1 - Mathf.SmoothStep(.55f, 1, Mathf.Abs(Player.Z - 151)));
+        // A little over 3 m above the street at the default pitch.
+        const float reach = 3.9f;
+        float elevation = Mathf.Clamp(.37f - .68f * _pitch, -.26f, 1.08f);
         var walk = reach * (axes.Z * Mathf.Cos(elevation) + Vector3.Up * Mathf.Sin(elevation));
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
+        var shoulder = axes.X * (.74f * (1 - lane));
+        walk += shoulder;
+        float rise = FollowHeight(focus + walk) - focus.Y;
+        // When the player looks down under a low roof, let the aim drop
+        // with the blocked part of the orbit. Keep the default framing level.
+        float dip = (walk.Y - rise) * Mathf.SmoothStep(.04f, 1.35f, -_pitch);
+        walk.Y = rise;
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
         // Look past the free shoulder and bring the floor up above the controls.
@@ -198,8 +229,10 @@ public partial class City
         // Keep the normal walking and loading lens throughout the swing.
         _camera.Fov = 71;
         _camera.Position = focus + offset.Normalized() * _followDistance;
-        // Look just over the crown even when a wall shortens the arm.
-        // The loading shot and the greeting each have their own focal point.
-        _camera.LookAt(focus + Vector3.Up * (.32f * (1 - blend) * (1 - invite)));
+        // Translate the aim with the lens so walking straight still looks
+        // straight. Keep the swept origin inside the capsule, even at a wall.
+        float extension = _followDistance / offset.Length();
+        var aim = shoulder * extension + Vector3.Up * (.32f - dip * .58f);
+        _camera.LookAt(focus + aim * ((1 - blend) * (1 - invite)));
     }
 }
