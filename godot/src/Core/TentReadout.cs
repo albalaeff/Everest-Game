@@ -10,7 +10,7 @@ namespace Everest.Core;
 /// it; how they feel; the mountain's seconds since midnight; the litres in their bottles and how many
 /// the bottles hold; the bars and the oxygen bottles in their pack; and whether there are devices to
 /// take out (the devices in the hand, #486).</summary>
-public sealed record TentState(TentView Tent, BodyView Body, double TimeOfDay, double Water, double Bottles, double Bars, double Oxygen, bool Devices = true);
+public sealed record TentState(TentView Tent, BodyView Body, double Water, double Bottles, double Bars, double Oxygen, bool Devices = true);
 
 /// <summary>What a climber can do in a tent besides the chores: drink, eat a bar, open the pack,
 /// take out the devices, and go out.</summary>
@@ -75,7 +75,6 @@ public sealed class TentReadout
 {
     private const double SecondsAMinute = 60;
     private const double SecondsAnHour = 3600;
-    private const double SecondsADay = 24 * SecondsAnHour;
 
     /// <summary>The camp whose kitchen has the guitar.</summary>
     private const string BaseCamp = "base-camp";
@@ -149,7 +148,7 @@ public sealed class TentReadout
             Feel(state.Body),
             slept >= SecondsAMinute && tent.Chore is null ? new TentNote("nap", _tent.Say("slept", ("time", Time(slept))), false) : null,
             Stores(state),
-            [.. Tents.Chores.Select(chore => ChoreOf(chore, state))],
+            [.. Tents.Chores.Select(chore => ChoreOf(chore, tent))],
             Doings(state, asleep),
             // Asleep with the clock still running, others are awake: the night waits for them.
             asleep ? new TentNote("sleepy", _tent.Say("asleep"), false)
@@ -206,9 +205,8 @@ public sealed class TentReadout
         ? new TentStore(key, picture, _tent.Say($"stock.{key}"), _tent.Say("count", ("count", Rounded(value))), null, value <= 0)
         : new TentStore(key, picture, _tent.Say($"stock.{key}"), _tent.Say("plenty.short"), null, false);
 
-    private TentChoreView ChoreOf(Chore chore, TentState state)
+    private TentChoreView ChoreOf(Chore chore, TentView tent)
     {
-        var tent = state.Tent;
         var name = _tent.Say($"name.{Kebab(chore)}");
         var glyph = ChoreGlyphs[chore];
         if (tent.Chore == chore)
@@ -219,7 +217,7 @@ public sealed class TentReadout
             {
                 return new TentChoreView(chore, glyph, name, [stop], true, 0, null, true, null);
             }
-            var left = Time(Left(chore, tent.Progress, state.TimeOfDay));
+            var left = Time(tent.Whole * (1 - tent.Progress));
             return new TentChoreView(chore, glyph, name, [new TentMark("clock", left), stop], true, tent.Progress, left, true, null);
         }
         var lack = tent.Lacks.GetValueOrDefault(chore);
@@ -273,23 +271,6 @@ public sealed class TentReadout
         new(TentAct.Devices, "devices", _tent.Say("devices"), null, !asleep && state.Devices),
         new(TentAct.Leave, "door", _tent.Say("leave.label"), null, true),
     ];
-
-    /// <summary>The mountain's seconds a chore in hand has left.</summary>
-    private double Left(Chore chore, double progress, double timeOfDay)
-    {
-        if (chore == Chore.Sleep)
-        {
-            var until = _numbers.Wake - timeOfDay;
-            return until - Math.Floor(until / SecondsADay) * SecondsADay;
-        }
-        var whole = chore switch
-        {
-            Chore.Melt => _numbers.Melt.Seconds,
-            Chore.Cook => _numbers.Meal.Seconds,
-            _ => _numbers.Nap,
-        };
-        return whole * (1 - progress);
-    }
 
     /// <summary>A length of the mountain's time in words: minutes under an hour, hours and minutes
     /// over, to the minute it reaches.</summary>
