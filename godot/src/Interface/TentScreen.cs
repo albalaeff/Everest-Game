@@ -133,7 +133,6 @@ public sealed partial class TentScreen : Node
         return new TentState(
             tent,
             rules.Body.Climber(climb.Player),
-            rules.Clock.TimeOfDay,
             pack[PackItem.Water],
             rules.Packs.Most(PackItem.Water),
             pack[PackItem.Food],

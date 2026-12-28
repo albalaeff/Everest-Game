@@ -16,7 +16,7 @@ public class TentReadoutTests
     [Fact]
     public void ItSaysTheCampTheTentIsIn()
     {
-        var panel = Read(BaseCamp(), time: 19 * 3600 + 40 * 60 + 30);
+        var panel = Read(BaseCamp());
 
         Assert.Equal("Base Camp", panel.Where);
     }
@@ -91,7 +91,7 @@ public class TentReadoutTests
     [Fact]
     public void TheChoreInHandSaysHowLongItHasLeftAndItsStop()
     {
-        var melting = Read(BaseCamp(chore: Chore.Melt, progress: 0.4));
+        var melting = Read(BaseCamp(chore: Chore.Melt, progress: 0.4) with { Whole = Facts.Numbers.Melt.Seconds });
         var melt = melting.Chores[0];
 
         Assert.True(melt.Doing);
@@ -111,8 +111,8 @@ public class TentReadoutTests
     {
         // Asleep at 22:00 with the alarm at the knowledge base's hour: the hours to it, over midnight.
         var night = 22 * 3600.0;
-        var panel = Read(BaseCamp(chore: Chore.Sleep, progress: 0), time: night);
-        var until = (Facts.Numbers.Wake - night + 24 * 3600) % (24 * 3600);
+        var until = MountainClock.SecondsADay - night + Facts.Numbers.Wake;
+        var panel = Read(BaseCamp(chore: Chore.Sleep) with { Whole = until });
         var minutes = (int)Math.Ceiling(until / 60 - 1e-9);
 
         Assert.True(panel.Asleep);
@@ -121,6 +121,16 @@ public class TentReadoutTests
         Assert.Equal("sleepy", panel.Note!.Glyph);
         Assert.False(panel.Note.Danger);
         Assert.Equal([TentAct.Leave], panel.Doings.Where(doing => doing.Able).Select(doing => doing.Act));
+    }
+
+    [Fact]
+    public void StartingSleepAtTheAlarmShowsTheNextDay()
+    {
+        var tent = BaseCamp(chore: Chore.Sleep) with { Whole = MountainClock.SecondsADay };
+        var sleep = Read(tent).Chores.Single(chore => chore.Chore == Chore.Sleep);
+
+        Assert.Equal("24 h 0 min", sleep.Left);
+        Assert.Contains(new TentMark("clock", "24 h 0 min"), sleep.Marks);
     }
 
     [Fact]
@@ -182,7 +192,6 @@ public class TentReadoutTests
     private static TentPanel Read(
         TentView tent,
         Language? language = null,
-        double time = 12 * 3600,
         double water = 1.5,
         double bottles = 2,
         double bars = 3,
@@ -193,7 +202,7 @@ public class TentReadoutTests
         var spoken = language ?? Language.English;
         var camps = Camps.In(spoken);
         var readout = new TentReadout(Words.In(spoken), Facts.Numbers, Facts.Canister, camp => camps.Say($"camp.{camp}"));
-        return readout.Of(new TentState(tent, body ?? new BodyView(Tiredness.Tired, [], 90, Gait.Steady), time, water, bottles, bars, oxygen, devices));
+        return readout.Of(new TentState(tent, body ?? new BodyView(Tiredness.Tired, [], 90, Gait.Steady), water, bottles, bars, oxygen, devices));
     }
 
     private static TentView BaseCamp(Chore? chore = null, double progress = 0, SleepTime? slept = null) =>
