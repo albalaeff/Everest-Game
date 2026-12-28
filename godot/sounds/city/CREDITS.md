@@ -1,6 +1,6 @@
 # Kathmandu recordings
 
-All sounds are edited recordings, except the nine for [Asan's sellers and shrines](#asans-sellers-and-shrines) and the car door's [latch](#the-car-doors-latch), which were generated, and the [policeman's whistle](#the-policemans-whistle), which is synthesised. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
+All sounds are edited recordings, except those for [Asan's sellers and shrines](#asans-sellers-and-shrines), the [words in the crowd](#words-in-the-crowd), the car door's [latch](#the-car-doors-latch) and most of the [stupa's](#the-boudhanath-stupa), which were generated, and the [policeman's whistle](#the-policemans-whistle), which is synthesised. The names below refer to the Ogg Vorbis files in this directory. Source times are seconds into the Freesound high-quality previews. The market uses an archive recording made in Kathmandu. The other locations and vehicles stand in for the game's scenes and fictional 4×4.
 
 ## The expedition car
 
@@ -62,7 +62,7 @@ All sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) re
 
 ## Asan's sellers and shrines
 
-Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine, the [latch](#the-car-doors-latch) and those at the [stupa](#the-boudhanath-stupa) again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
+Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its free plan. **The free plan is for non-commercial use only** ([terms](https://elevenlabs.io/terms-of-use), checked that day), and this credit stays with the files. Generate these nine, the [words in the crowd](#words-in-the-crowd), the [latch](#the-car-doors-latch) and those at the [stupa](#the-boudhanath-stupa) again on a paid plan before the game is ever sold. No real person is imitated: the voices come from ElevenLabs' library.
 
 | Files | Made with | What is heard |
 |---|---|---|
@@ -74,6 +74,22 @@ Generated with [ElevenLabs](https://elevenlabs.io) on 23 December 2026, on its f
 | templeBell, cycleBell, wings, frying | Sound effects v3 | A shrine's bell, a bicycle bell, pigeons taking off, hot oil |
 
 They are mono, high-pass filtered, trimmed, faded and levelled. The frying is a loop with a half-second crossfade.
+
+## Words in the crowd
+
+What people say when somebody pushes past them, when they have made room, or in greeting. Speech by ElevenLabs' Eleven v4, 27 December 2026, on the same free plan and terms: **non-commercial only**, to be made again or replaced before the game is ever sold. The voices are from its library and imitate nobody.
+
+| File | Voice | Who speaks | Words |
+|---|---|---|---|
+| voiceLad | Kamal Subedi | A young man or a schoolchild | 8, Nepali |
+| voiceMan | Gokul | A man | 7, Nepali |
+| voiceOldMan | Abi | An old man | 5, Nepali |
+| voiceWoman | Dimple M | A woman | 7, Nepali |
+| voiceOldWoman | Muna | An old woman | 5, Nepali |
+| voiceGuest | Vera | A visitor, a woman | 5, English |
+| voiceFellow | Cody | A visitor, a man | 5, English |
+
+Each file holds one speaker's words, one every 2.6 s, in the order of the table in [Remarks.cs](../../src/Core/Kathmandu/Crowds/Remarks.cs), which also has them in English. They are mono, trimmed, faded and levelled to about −18 LUFS. The Nepali answers to a shove or a brush were transcribed again to make sure of the words. The greetings and the English were only counted.
 
 ## The car door's latch
 

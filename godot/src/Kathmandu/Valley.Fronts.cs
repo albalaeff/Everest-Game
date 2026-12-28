@@ -22,6 +22,7 @@ internal sealed partial class Valley
     private readonly GDScript _frontScript = GD.Load<GDScript>("res://src/Kathmandu/ShopFront.gd");
     private readonly Dictionary<(int, int), List<ShopFront>> _fronts = [];
     private readonly Dictionary<ShopFront, Node3D> _setOut = [];
+    private readonly Dictionary<ShopFront, Till> _tills = [];
     private readonly List<ShopFront> _leaving = [];
     // The market lane's counters (MarketShop) and the tables round the stupa, which stay set out.
     private readonly List<(Node3D Stall, float Yaw)> _stalls = [];
@@ -38,6 +39,16 @@ internal sealed partial class Valley
             here.Add(front);
         }
     }
+
+    /// <summary>Where somebody keeps a shop: where they stand on its floor, which way they look, how high the counter before them
+    /// is, or 0, and whether both hands have room on it.</summary>
+    internal readonly record struct Till(ShopFront Front, Vector3 At, float Yaw, float Counter, bool Hands);
+
+    /// <summary>The places of whoever keeps the shops that are set out just now.</summary>
+    internal IReadOnlyDictionary<ShopFront, Till> Tills => _tills;
+
+    /// <summary>Whether a shop that is set out is seen from here.</summary>
+    internal bool Shows(in ShopFront front) => _setOut.TryGetValue(front, out var shop) && shop.Visible;
 
     /// <summary>The shops within so many metres of a place.</summary>
     internal IEnumerable<ShopFront> FrontsNear(Vector3 at, float reach) => _fronts.Values.SelectMany(here => here).Where(f => f.At.DistanceSquaredTo(at) < reach * reach);
@@ -58,6 +69,7 @@ internal sealed partial class Valley
         {
             _setOut[front].QueueFree();
             _setOut.Remove(front);
+            _tills.Remove(front);
         }
         HangLamps(eye);
         // Whoever has just arrived here finds the street ready.
@@ -96,7 +108,10 @@ internal sealed partial class Valley
             var (far, front) = near[i];
             _lamps[i].Visible = far < Lamplit && _frontLight.Supply > .5f;
             if (!_lamps[i].Visible) continue;
-            _lamps[i].Position = front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(0, 1.95f, -.85f);
+            // Before the face of whoever stands behind the counter, not over their head.
+            var till = _tills.GetValueOrDefault(front, new(front, front.At, 0, 0, false));
+            float deep = (till.At - front.At).Dot(new(Mathf.Sin(front.Yaw), 0, Mathf.Cos(front.Yaw)));
+            _lamps[i].Position = front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(0, 1.95f, deep < 0 ? Mathf.Clamp(deep + .55f, -.85f, -.35f) : -.85f);
             // They come up slowly as one walks nearer.
             _lamps[i].LightEnergy = 1.1f * Math.Min(1, (Lamplit - far) / 5);
         }
@@ -130,6 +145,8 @@ internal sealed partial class Valley
         _root.AddChild(shop);
         shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
         _setOut.Add(front, shop);
+        if (shop.Get("keeper").AsFloat32Array() is { Length: 5 } k)
+            _tills.Add(front, new(front, front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(k[0], .04f, k[1]), front.Yaw + k[2], k[3], k[4] > 0));
     }
 
     private void LightFronts(bool night, bool wet, bool outage)

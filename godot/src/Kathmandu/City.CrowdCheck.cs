@@ -15,13 +15,13 @@ public partial class City
     // Where people are watched: a street of Thamel, an ordinary road, the lane to the palace, the stupa's path and the hall.
     private static readonly (string Name, Vector3 At)[] Watched =
     [
-        ("thamel", Streets.Thamel + Streets.P(2.85f, -34)), ("road", Streets.NewRoad + Streets.P(-20, 9)), ("durbar", Streets.Durbar + Streets.P(18, 12)),
+        ("thamel", Streets.Thamel + Streets.P(2.85f, -34)), ("road", Streets.NewRoad + Streets.P(-20, 4.1f)), ("durbar", Streets.Durbar + Streets.P(18, 9.2f)),
         ("stupa", Streets.Stupa + Streets.P(0, 55.4f)), ("hall", Streets.P(683, 151.2f))
     ];
 
-    /// <summary>The player walks through people in six cases (City.CrowdCases.cs), and the people of the streets are watched for
-    /// EVEREST_KTM_CROWD seconds a place with the player standing by. "20,cases,thamel" does only some of it, and
-    /// "0,cases:gap+back" only some cases. Run it with --headless --fixed-fps 60, which is faster than the clock.</summary>
+    /// <summary>The player walks through people case by case (City.CrowdCases.cs), and the people of the streets are watched for
+    /// EVEREST_KTM_CROWD seconds a place with the player standing by. "20,cases,thamel" does only some of it, "0,cases:gap+back"
+    /// only some cases, and "0,talk" is a word with somebody here and there (City.TalkCheck.cs). Run it with --headless --fixed-fps 60, which is faster than the clock.</summary>
     private async void WatchCrowd()
     {
         var c = CultureInfo.InvariantCulture;
@@ -38,6 +38,12 @@ public partial class City
             var wrong = await Cases(ask.Length == 1 || !ask.Any(a => a.Contains(':')) ? "" : ask.First(a => a.Contains(':')).Split(':')[1]);
             foreach (string what in wrong) GD.Print("KTM CROWD FAIL " + what);
             failed = wrong.Count > 0;
+        }
+        if (ask.FirstOrDefault(a => a.StartsWith("talk", StringComparison.Ordinal)) is { } talk)
+        {
+            var wrong = await Talks(talk.Contains(':') ? talk.Split(':')[1] : "");
+            foreach (string what in wrong) GD.Print("KTM CROWD FAIL " + what);
+            failed |= wrong.Count > 0;
         }
         foreach (var (name, at) in Watched)
         {

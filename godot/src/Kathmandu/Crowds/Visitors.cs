@@ -13,7 +13,7 @@ namespace Everest.Kathmandu.Crowds;
 
 /// <summary>The people at the Boudhanath Stupa. Who comes, where they go and what they stop for is told by the rules
 /// (Core/Kathmandu/Crowds/Kora.cs); here they get their clothes and gestures, and lay their hands on things.</summary>
-internal sealed partial class Visitors : IThrong
+internal sealed partial class Visitors : IThrong, IHosts
 {
     // They come to life before anybody is near enough to see them, and rest once nobody is.
     private const float Come = 215, Gone = 235;
@@ -49,6 +49,7 @@ internal sealed partial class Visitors : IThrong
     private readonly Random _dice = new(2563);
     private readonly Func<Vector3, float> _under;
     private readonly List<Soul> _by = [];
+    private readonly Tales _tales = new();
     private Kora? _kora;
     private Guest[] _guests = [];
     private Vector3 _eye, _player;
@@ -95,6 +96,7 @@ internal sealed partial class Visitors : IThrong
             _guests = [.. _kora.Souls.Select(s => new Guest(s))];
             foreach (var g in _guests) Dress(g, Choose(g));
         }
+        _kora.You = Passage.Plan(player) - Centre;
         for (float left = Min(dt, .25f); left > 0; left -= 1 / 30f) _kora.Step(Min(left, 1 / 30f), from, _day.Minute, _day.Rain, _among.Press, _among.People);
         foreach (var g in _guests) Follow(g, dt);
         if ((_mix -= dt) < 0)
@@ -136,11 +138,45 @@ internal sealed partial class Visitors : IThrong
         }
     }
 
+    Passer? IHosts.Before(Sight sight)
+    {
+        if (!_awake || _kora is null) return null;
+        Passer? found = null;
+        foreach (var g in _guests)
+        {
+            if (!g.About || !Kora.Hosts(g.Soul)) continue;
+            // Nobody talks to somebody on a bench from behind.
+            if (g.Soul.Sat > 0 && N2.Dot(Body.Ahead(g.Soul.Yaw), sight.From - Passage.Plan(g.At)) < .1f) continue;
+            if (sight.Faces(g.Soul.Pass, g.Here)) found = g.Soul.Pass;
+        }
+        return found;
+    }
+
+    (string, string) IHosts.Hear(Passer who, Vector3 player)
+    {
+        var g = Array.Find(_guests, g => g.Soul.Pass == who)!;
+        _kora!.You = Passage.Plan(player) - Centre;
+        Kora.Hail(g.Soul);
+        return (Tales.Name(g.Soul, g.Look.Rig.Woman), _tales.Tell(g.Soul, _day.Minute / 60, _day.Rain));
+    }
+
     // ------------------------------------------------------------------ for the rest of the city
 
     /// <summary>Men who murmur their prayers on the way, the nearest first.</summary>
     internal IEnumerable<Figure> Praying(Vector3 near, float within) => _guests.Where(g => g.About && !g.Look.Rig.Woman && g.Soul.Party is { Caller: Caller.Devout or Caller.Elder or Caller.Monk, Souls.Length: 1 }
         && g.At.DistanceSquaredTo(near) < within * within).OrderBy(g => g.At.DistanceSquaredTo(near));
+
+    /// <summary>Where the nearest of those stands who look at a shop within so many metres of a place.</summary>
+    internal Vector3? Browser(Vector3 at, float within)
+    {
+        Vector3? found = null;
+        foreach (var g in _guests)
+        {
+            if (!g.About || !g.Soul.There || g.Soul.Deed != Deed.Browse || g.Here.DistanceTo(at) is var far && far >= within) continue;
+            (found, within) = (g.Here, far);
+        }
+        return found;
+    }
 
     /// <summary>Whether somebody is between so far behind and so far ahead of one who walks that way, and no further to the side.</summary>
     internal bool InTheWay(Vector3 at, Vector3 way, float from, float to, float aside)

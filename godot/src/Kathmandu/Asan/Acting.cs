@@ -21,9 +21,10 @@ internal enum Clip
     // doesn't stage.
     WalkWheels, WalkBeads, WalkMani, Climb, ClimbSteep, Descend, DescendSteep,
     // Standing about: telling something and explaining it, listening, arms folded, looking in at a window with the hands
-    // behind the back, a strap or a shawl set right, and pointing the way. At the stupa also with the beads or the prayer
-    // wheel still going, and there one sets the wheels of the wall turning from in front of them, and lights lamps.
-    Tell, Explain, Listen, Fold, Browse, Adjust, Point, Count, Twirl, Spin, Light,
+    // behind the back, a strap or a shawl set right, pointing the way, the palms together for a greeting, and both of them on
+    // a counter as high as Acting.Counter. At the stupa also with the beads or the prayer wheel still going, and there one
+    // sets the wheels of the wall turning from in front of them, and lights lamps.
+    Tell, Explain, Listen, Fold, Browse, Adjust, Point, Greet, Lean, Count, Twirl, Spin, Light,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,
@@ -399,9 +400,10 @@ internal sealed partial class Acting
                     for (int s = 0; s < 2; s++)
                     {
                         int k = s == 0 ? 1 : -1;
-                        var at = V(k * .012f, 1.2f + .28f * brow, .25f - .01f * brow);
+                        var at = V(-k * Met, 1.2f + .28f * brow, .25f - .01f * brow);
                         at = pivot + tilt * (at - pivot);
-                        Hand(s, at, tilt * V(0, 1, .22f), In(s), .02f, 1, .6f);
+                        Hand(s, at, tilt * V(-k * Closing, 1, .22f), In(s), 0, 1, .6f);
+                        Open(s, 1);
                     }
                     break;
                 }

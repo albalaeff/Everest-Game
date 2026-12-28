@@ -19,12 +19,14 @@ internal sealed partial class Crowd
         internal Node3D? Crank;
         /// <summary>A motorbike is one of the city's own.</summary>
         internal FleetCar? Bike;
+        /// <summary>What the player walks into, while they are near.</summary>
+        internal AnimatableBody3D? Solid;
         internal float Turned, Covered;
         internal Soul Rider = null!;
         internal Vector3 At, Way = Vector3.Forward, Aim, Seat;
         internal float Long, Wide, Speed, Top, Yaw, Wait, Gone, Lean, Honk;
         internal int Goal = -1, Tick;
-        internal bool Hidden;
+        internal bool Hidden, Held;
         /// <summary>The cart man whose this is.</summary>
         internal Haul? Haul;
         /// <summary>How far ahead of <see cref="At"/> the middle of it is.</summary>
@@ -59,6 +61,10 @@ internal sealed partial class Crowd
                     else mesh.VisibilityRangeEnd = 22;
                 }
             }
+            // Narrower than the bars are wide: an elbow gives there.
+            var solid = ride.Solid = new AnimatableBody3D { CollisionLayer = 0, CollisionMask = 0, SyncToPhysics = false };
+            solid.AddChild(new CollisionShape3D { Position = new(0, .65f, 0), Shape = new BoxShape3D { Size = new((ride.Wide - .06f) * 2, 1.3f, ride.Long * 2) } });
+            ride.Body.AddChild(solid);
             var rider = Add(Pick(r => (r & Role.Rider) != 0), Vector3.Zero, 0);
             rider.Size = 1;
             rider.Laden = false;
@@ -102,7 +108,14 @@ internal sealed partial class Crowd
         for (int x = kx - 2; x <= kx + 2; x++)
             for (int z = kz - 2; z <= kz + 2; z++)
                 if (_near.TryGetValue((x, z), out var list)) foreach (var s in list) if (s != r.Rider) Block(s.Here, .2f);
+        float people = gap;
         Block(_player, .3f);
+        r.Held = gap < people;
+        // Round the player who goes on standing there, where there is more room beside them.
+        var you = (_player - from) with { Y = 0 };
+        float before = you.Dot(way) - front, across = you.Dot(side), need = r.Wide + .45f;
+        if (r.Haul is null && r.Wait > 1.2f && before is > -1 and < 1.5f && Abs(across) < need)
+            want = (want + side * (across + (_ways!.Room(_player + side * need) < _ways.Room(_player - side * need) ? -need : need)) * .8f).Normalized();
         if (_carMoving) Block(_car, 1.6f);
         foreach (var o in _rides)
         {
@@ -163,6 +176,7 @@ internal sealed partial class Crowd
             if (_player.DistanceSquaredTo(r.At) > 22 * 22)
             {
                 (r.Hidden, r.Gone, r.Body.Visible, r.Rider.Away) = (true, 3 + _random.NextSingle() * 9, false, true);
+                r.Solid!.CollisionLayer = 0;
                 return;
             }
             r.Goal = -1;
@@ -175,8 +189,8 @@ internal sealed partial class Crowd
         float yaw = Atan2(want.X, want.Z), off = Mathf.AngleDifference(r.Yaw, yaw);
         float top = r.Top * Mathf.Clamp(1.25f - Abs(off) * .9f, .25f, 1) * Mathf.Clamp((gap - .25f) * .75f, 0, 1);
         r.Wait = top < .15f ? r.Wait + dt : Max(0, r.Wait - dt);
-        // Whoever has waited long enough edges on through.
-        if (r.Wait > 5) top = Max(top, .3f);
+        // Whoever has waited long enough edges on through, but not over the player's feet.
+        if (r.Held ? r.Wait > 1.5f && gap > .2f : r.Wait > 5) top = Max(top, .4f);
         r.Speed = Mathf.MoveToward(r.Speed, top, dt * (top < r.Speed ? 3.4f : 1.1f));
         float turn = Mathf.Clamp(off * 2.6f, -1.5f, 1.5f) * Mathf.Clamp(r.Speed / .6f, .12f, 1);
         r.Yaw += turn * dt;
@@ -191,6 +205,7 @@ internal sealed partial class Crowd
         r.Body.Visible = true;
         // The models face -z.
         r.Body.Transform = new(Basis.FromEuler(new(0, r.Yaw + PI, r.Lean)), r.At);
+        r.Solid!.CollisionLayer = !_driving && r.At.DistanceSquaredTo(_player) < 25 ? 8u : 0;
         r.Seat = r.At;
         r.Rider.At = r.Seat;
         r.Rider.Speed = r.Speed;

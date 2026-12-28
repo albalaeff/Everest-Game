@@ -60,7 +60,7 @@ internal sealed partial class Press
     }
 
     // Who has seen the player, and who of the walkers changes course.
-    private static void Attend(Passer q, float dt, in Body you, Vector2 velocity, IReadOnlyList<Passer> near, IGround ground)
+    private static void Attend(Passer q, float dt, in Body you, Vector2 velocity, (Vector2 At, Vector2 Going)? dog, IReadOnlyList<Passer> near, IGround ground)
     {
         q.Rest = MathF.Max(0, q.Rest - dt);
         q.Jolt = MathF.Max(0, q.Jolt - dt / .6f);
@@ -72,8 +72,8 @@ internal sealed partial class Press
         q.Seen = aware ? MathF.Min(1, q.Seen + dt * q.Temper / .22f) : MathF.Max(0, q.Seen - dt / 1.4f);
         float heed = q.Seen >= 1 || q.Notice > 0 && q.Seen > 0 ? Math.Clamp((Eyesight - far) / 1.6f, 0, 1) : 0;
         q.Notice += (heed - q.Notice) * (1 - MathF.Exp(-dt * (heed > q.Notice ? 7 : 2.2f)));
-        if (q.Busy == Busy.Walking) Steer(q, dt, you, velocity, near, ground);
-        else (q.Drift, q.Pace, q.Side) = (default, 1, 0);
+        if (q.Busy == Busy.Walking) Steer(q, dt, you, velocity, dog, near, ground);
+        else (q.Drift, q.Pace, q.Side, q.Bay, q.Line) = (default, 1, 0, null, null);
     }
 
     // The two beside the gap make it wide enough to get through sideways. Whoever has no room leaves it to the other.

@@ -24,11 +24,13 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 
 **In a crowd** people make room as you come. Keep walking towards a narrow gap and you turn sideways and squeeze through it. Keep pressing against somebody, or run into them, and you push past. Whoever has a wall behind them can't move: let go, or step back and try another way ([how it works](../docs/kathmandu-crowds.md)).
 
+**Talk to people.** Stop before somebody who waits, sits on a bench, looks at a shop or keeps one. If they have a moment they look up at you. Press **E** to say hello.
+
 | Action | Controls |
 | --- | --- |
 | Switch between first-person and follow views on foot or while loading | C |
 | Walk, look, run | W A S D, mouse, Shift |
-| Interact, enter or exit the 4×4, pet a dog, touch a cow | E |
+| Interact, enter or exit the 4×4, say hello, pet a dog, touch a cow | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
 | Handbrake, horn, headlights, recover | Space, H, L, R |

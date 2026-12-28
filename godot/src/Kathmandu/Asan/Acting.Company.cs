@@ -12,7 +12,7 @@ internal sealed partial class Acting
 
     private static float Seconds(Clip clip) => clip switch
     {
-        Clip.Tell => 8, Clip.Explain => 9, Clip.Listen => 10, Clip.Fold => 11, Clip.Browse => 12, Clip.Adjust => 6, Clip.Count => 9, Clip.Twirl => 8, _ => 5
+        Clip.Tell => 8, Clip.Explain => 9, Clip.Listen => 10, Clip.Fold => 11, Clip.Browse => 12, Clip.Adjust => 6, Clip.Greet => 2.6f, Clip.Lean => 13, Clip.Count => 9, Clip.Twirl => 8, _ => 5
     };
 
     private void Hang()
@@ -38,6 +38,16 @@ internal sealed partial class Acting
             Set(joint, new(new Basis(now.Slerp((by * _r.Bind[joint].Basis).GetRotationQuaternion(), much)), _g[joint].Origin));
         }
     }
+
+    // Two open hands laid together: how far past the middle each grips, so that the palms touch, and how much their fingers
+    // lean towards each other to touch up to the tips.
+    private float Met => _r.Woman ? .009f : .014f;
+    private const float Closing = .08f;
+
+    /// <summary>How high the counter is that somebody leans on, for a figure of size 1, and how far before them its edge.</summary>
+    internal const float Counter = .935f, Edge = .19f;
+    // A hand that lies flat has its hold so far under the wood.
+    private const float Flat = .012f;
 
     // A talking hand goes from place to place in quick strokes and stays there between them.
     private static Vector3 Strokes(float t, float quick, params ReadOnlySpan<(float At, Vector3 To)> places)
@@ -133,6 +143,38 @@ internal sealed partial class Acting
                     Hang();
                     var strap = V(.115f, 1.31f + .02f * tug, .115f).Lerp(V(.1f, 1.14f, .185f), down);
                     Hand(1, V(-.17f, .99f, .235f).Lerp(strap, there) + V(0, 0, .05f * Sin(PI * there)), V(.35f, .1f, .9f).Lerp(V(.65f, .7f, -.1f).Lerp(V(.8f, .35f, 0), down), there), V(.8f, 0, -.3f).Lerp(V(.1f, -.2f, -1), there), .3f + .35f * tug, up, .9f);
+                    break;
+                }
+            case Clip.Greet: // Namaste: palms together before the heart, and the head bowed over them
+                {
+                    float up = Hold(t, .02f, .2f, .68f, .92f), bow = Hold(t, .24f, .4f, .5f, .7f);
+                    Stand(t, .3f);
+                    Torso(.02f + breath + .1f * bow, 0, 0, .02f + .26f * bow);
+                    Hang();
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int k = s == 0 ? 1 : -1;
+                        // Each comes up on its own side, and they meet where they stay.
+                        float meet = Hold(t, .1f, .22f, .66f, .78f);
+                        Hand(s, V(k * .16f, 1.06f, .24f).Lerp(V(-k * Met, 1.2f - .015f * bow, .245f + .02f * bow), meet), V(-k * .3f, .75f, .6f).Lerp(V(-k * Closing, 1, .22f + .2f * bow), meet), V(-k, .1f, -.1f).Lerp(In(s), meet), 0, up, .6f);
+                        Open(s, up);
+                    }
+                    break;
+                }
+            case Clip.Lean: // The weight on one arm and then on the other. Now and then the right hand wipes over the top
+                {
+                    float side = Wave(t, 1, .1f), up = Hold(t, .5f, .53f, .69f, .73f), wipe = Hold(t, .53f, .56f, .66f, .69f);
+                    Stand(t, 1.1f, .1f);
+                    Torso(.13f + breath, .05f * side, .035f * side, -.05f + .1f * up + .03f * Wave(t, 2), (.34f * Wave(t, 1, .3f) + .12f * Wave(t, 3)) * (1 - up) - .12f * up, .04f * Wave(t, 1, .5f));
+                    for (int s = 0; s < 2; s++)
+                    {
+                        int k = s == 0 ? 1 : -1;
+                        var at = V(k * .265f, (Counter - Flat) / _size, .285f);
+                        // Flat on the wood, in small rounds.
+                        if (s == 1) at += V(.05f * up + .055f * wipe * Wave(t, 24), .012f * up * (1 - wipe), .03f * up + .035f * wipe * Wave(t, 24, .25f));
+                        Hand(s, at, V(-k * .32f, 0, 1), Down, 0, 1, .55f);
+                        Open(s, .85f);
+                    }
                     break;
                 }
             case Clip.Count: // Bead after bead before the heart, the lips moving

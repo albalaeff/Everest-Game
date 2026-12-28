@@ -54,7 +54,7 @@ internal sealed partial class StreetLife
         {
             if (p.Chat > 0 && _walk == null && Away)
             {
-                life.Stand(p, dt, p.Look - p.Body.Position);
+                life.Stand(p, dt, Listening(p));
                 return true;
             }
             switch (_leg)

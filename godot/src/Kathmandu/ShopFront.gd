@@ -65,6 +65,11 @@ var wood := "walnut"
 var mirrored := 1.
 var plan := 0
 var first := 0
+# Where whoever keeps the shop stands: x, z, which way they look, how high the counter before them is, if there is one, and
+# 1 if it has the height and the room for both hands on it. Empty in a shop that leaves nobody room to stand.
+var keeper := PackedFloat32Array()
+# Every counter as it is put up: the middle of its top, how wide and how deep.
+var _counters: Array[AABB] = []
 var _look := 0
 var _asked := 0
 var _table := false
@@ -90,6 +95,52 @@ func arrange(trade_: int, width: float, glazed: bool, look: int, seed_: int, out
         _glaze()
     if outside >= 0.:
         _outside(outside, awning)
+    _tend()
+
+# Somebody keeps the shop: behind the longest counter, as near its middle as what stands about there allows, and rather
+# where nothing on it is in the way of the hands. Without a counter, or hidden behind what stands on it, beside the goods.
+func _tend() -> void:
+    var around: Array[AABB] = k.inside(AABB(Vector3(-h, FLOOR + .05, BACK), Vector3(2*h, 1.66, -BACK)))
+    var best := INF
+    for top in _counters:
+        for i in floori((top.size.x - .4)/.16) + 1:
+            for x in ([top.get_center().x] if i == 0 else [top.get_center().x - i*.08, top.get_center().x + i*.08]):
+                for off in [.19, .25]:
+                    var z: float = top.position.z - off
+                    if absf(x) > h - .27 or not _free(around, x, z):
+                        continue
+                    var hands: bool = off < .2 and top.end.y > .9 and _bare(around, AABB(Vector3(x - .33, top.end.y + .015, top.position.z), Vector3(.66, .1, .2)))
+                    var cost: float = 2. - top.size.x + absf(x - top.get_center().x)*.3 + off + (0. if hands else .5) + (0. if _seen(around, x, z) else 1.)
+                    if cost < best:
+                        best = cost
+                        keeper = [x, z, 0., top.end.y, 1. if hands else 0.]
+                    break
+    if not keeper.is_empty() and _seen(around, keeper[0], keeper[1]):
+        return
+    best = 1. if not keeper.is_empty() else INF
+    for i in 8:
+        for j in ceili(2*h/.12):
+            var x := -h + .3 + j*.12
+            var z := -.46 - i*.12
+            if x > h - .3 or not _free(around, x, z):
+                continue
+            var cost := absf(z + .94)*.6 + absf(x - mirrored*(h - .5))*.2 + (0. if _seen(around, x, z) else 1.)
+            if cost < best:
+                best = cost
+                keeper = [x, z, -signf(x)*minf(.35, absf(x)*.3), 0., 0.]
+
+# Room for the legs with their shoes, and for shoulders and elbows.
+func _free(around: Array[AABB], x: float, z: float) -> bool:
+    return _bare(around, AABB(Vector3(x - .19, FLOOR + .05, z - .14), Vector3(.38, .78, .31))) and _bare(around, AABB(Vector3(x - .27, .86, z - .16), Vector3(.54, .82, .32)))
+
+func _seen(around: Array[AABB], x: float, z: float) -> bool:
+    return _bare(around, AABB(Vector3(x - .1, 1.38, z + .16), Vector3(.2, .28, -.08 - z - .16)))
+
+func _bare(around: Array[AABB], room: AABB) -> bool:
+    for own in around:
+        if own.intersects(room):
+            return false
+    return true
 
 # How the goods' shine sees the street, and whether the lamps are lit.
 func tell(yaw: float, supply: float, daylight: float) -> void:
@@ -284,6 +335,7 @@ func _case(x: float, z: float, wide: float, goods: Array, over: Array, tall := .
     _table = false
     k.pane(Vector3(x, tall + .008, z), Vector3(wide, .008, deep))
     _on(over, x, tall + .017, z, wide)
+    _counters.append(AABB(Vector3(x - wide/2, 0, z - deep/2), Vector3(wide, tall + .016, deep)))
 
 # A counter with something of its own on the front: planks, tiles, a cloth or bright laminate.
 func _counter(x: float, z: float, wide: float, over: Array, front := "", tall := .88) -> void:
@@ -312,6 +364,7 @@ func _counter(x: float, z: float, wide: float, over: Array, front := "", tall :=
             for j in many:
                 k.box(Vector3(x + (j - (many - 1)*.5)*wide/many, (FLOOR + tall)/2, face), Vector3(wide/many - .07, tall - FLOOR - .16, .022), fin[0], fin[1])
     _on(over, x, tall + .037, z, wide)
+    _counters.append(AABB(Vector3(x - wide/2, 0, z - deep/2 - .02), Vector3(wide, tall + .036, deep + .04)))
 
 # What stands on a counter: a trade's own display ("*momo:0", 1.5 m wide) or goods side by side.
 func _on(over: Array, x: float, y: float, z: float, wide: float) -> void:

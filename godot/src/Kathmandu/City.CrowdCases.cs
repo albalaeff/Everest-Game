@@ -14,11 +14,11 @@ namespace Everest.Kathmandu;
 // What the player does among people in ordinary play, done with the keys of the keyboard and judged: past a few on their
 // way, into a gap from both sides, out of it again, at a run into the thick of them, up to somebody who has a wall behind them,
 // and across Asan when it is busiest. With EVEREST_KTM_BAZAAR set to a folder they are filmed as well, with EVEREST_KTM_VIEW
-// "own" or "out" by the player's own eyes or the camera behind.
+// "own" or "out" by the player's own eyes or the camera behind, a picture every third tick or as often as EVEREST_KTM_EVERY says.
 public partial class City
 {
     /// <summary>One tick of a case, seen from its own middle: x to the right of the way, z towards the player's start.</summary>
-    private readonly record struct Moment(float Time, Vector3 At, Vector3 Speed, Way Passing, float Turn, int Lead, float Gap, Passer? Nearest);
+    private readonly record struct Moment(float Time, Vector3 At, Vector3 Speed, Way Passing, float Turn, int Lead, float Gap, Passer? Nearest, bool Wall);
 
     private Vector3 _stage;
     private readonly List<string> _faults = [];
@@ -60,6 +60,10 @@ public partial class City
 
     // How far each of them was out of their place at most, on their feet and in the hips.
     private readonly Dictionary<Passer, float> _gave = [];
+    // Where they were, tick by tick, from the first tick they were near.
+    private readonly Dictionary<Passer, List<(int Tick, N2 At)>> _paths = [];
+    // How near anybody came to Rudi.
+    private float _toDog;
 
     private float Gave(Passer q) => _gave.GetValueOrDefault(q);
 
@@ -69,6 +73,8 @@ public partial class City
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
         _gave.Clear();
+        _paths.Clear();
+        _toDog = 9;
         if (OS.GetEnvironment("EVEREST_KTM_VIEW") is { Length: > 0 } other) view = other;
         var seen = new List<Moment>();
         for (int i = 0; i < 50; i++)
@@ -91,12 +97,17 @@ public partial class City
                 var press = _passage.Press;
                 float gap = 9;
                 Passer? nearest = null;
+                // Rudi from above, from nose to tail.
+                var dog = new Body(Crowds.Passage.Plan(_rudiAt), _rudiYaw - Mathf.Pi / 2, new(.15f, .11f));
                 foreach (var q in _passage.People)
                 {
+                    _toDog = Mathf.Min(_toDog, dog.From(q.Body).Gap);
                     _gave[q] = Mathf.Max(Gave(q), (q.Off + q.Lean * .5f).Length());
+                    if (!_paths.TryGetValue(q, out var path)) _paths.Add(q, path = []);
+                    path.Add((tick, q.Here - Crowds.Passage.Plan(_stage)));
                     if (_passage.You.From(q.Body).Gap is var g && g < gap) (gap, nearest) = (g, q);
                 }
-                seen.Add(new(tick / 60f, frame * (_feet.Position - _stage), frame * ((_feet.Position - last) with { Y = 0 }) * 60, press.Passing, press.Turn, press.Lead, gap, nearest));
+                seen.Add(new(tick / 60f, frame * (_feet.Position - _stage), frame * ((_feet.Position - last) with { Y = 0 }) * 60, press.Passing, press.Turn, press.Lead, gap, nearest, _feet.IsOnWall()));
                 last = _feet.Position;
                 if (folder != "") await Film(folder, name, tick, view);
             }
@@ -109,7 +120,8 @@ public partial class City
 
     private async Task Film(string folder, string name, int tick, string view)
     {
-        if (tick % 3 != 0) { GetViewport().Disable3D = true; return; }
+        int every = int.TryParse(OS.GetEnvironment("EVEREST_KTM_EVERY"), out int n) ? n : 3;
+        if (tick % every != 0) { GetViewport().Disable3D = true; return; }
         GetViewport().Disable3D = false;
         _outsideView = view != "own";
         if (view is "own" or "out") _camera.MakeCurrent();
@@ -120,11 +132,11 @@ public partial class City
             _eye.MakeCurrent();
             // Beside the middle of it, not beside the player, so that shoes and shoulders can be compared from one picture to the next.
             _eye.Position = _stage + new Vector3(v[0], v[1], v[2]);
-            _eye.LookAt(_stage + Vector3.Up * .95f);
+            _eye.LookAt(_stage + (v.Length > 5 ? new Vector3(v[3], v[4], v[5]) : Vector3.Up * .95f));
         }
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var image = GetViewport().GetTexture().GetImage();
-        image.SaveJpg(System.IO.Path.Combine(folder, $"{name}-{tick / 3:000}.jpg"), .92f);
+        image.SaveJpg(System.IO.Path.Combine(folder, $"{name}-{tick / every:000}.jpg"), .92f);
     }
 
     // Every so many ticks of a case, for looking closely at one that went wrong.
@@ -148,7 +160,8 @@ public partial class City
         for (int i = 1; i < seen.Count; i++)
         {
             float jerk = (seen[i].Speed - seen[i - 1].Speed).Length();
-            if (jerk > 2.2f) { Must(name, false, $"the player jerks by {jerk:0.0} m/s in a tick at {seen[i].Time:0.0} s"); break; }
+            // A stall or a motorbike is as hard as it is.
+            if (jerk > 2.2f && !seen[i].Wall) { Must(name, false, $"the player jerks by {jerk:0.0} m/s in a tick at {seen[i].Time:0.0} s"); break; }
         }
     }
 
@@ -159,7 +172,7 @@ public partial class City
         _props.Clear();
     }
 
-    /// <summary>All six, one after another. What went wrong is in the list.</summary>
+    /// <summary>All of them, one after another. What went wrong is in the list.</summary>
     private async Task<List<string>> Cases(string only)
     {
         var c = CultureInfo.InvariantCulture;
@@ -263,6 +276,79 @@ public partial class City
             Must("wall", seen[^1].At.Z > held[^1].At.Z + 2.5f, $"backed away {seen[^1].At.Z - held[^1].At.Z:0.0} m only");
             Always("wall", seen);
             Say("wall", $"stopped {held[^1].At.Z:0.00} m before them, who gave {Gave(backed) * 1000:0} mm and stand {(here.Y + .2f) * 1000:0} mm from the wall at their back, and backed away {seen[^1].At.Z - held[^1].At.Z:0.0} m");
+            Clear();
+        }
+
+        // An alley, and somebody who comes the other way: with room for two, with room for one and a half, and so narrow that only
+        // a doorway lets them by.
+        foreach (var (name, wide) in new[] { ("alley", 1.5f), ("alley-tight", 1.12f), ("alley-doorway", .9f) })
+        {
+            if (!Asked("alleys") && !Asked(name)) continue;
+            float half = wide / 2;
+            Wall(-half - .1f, -3, .2f, 15);
+            if (name == "alley-doorway")
+            {
+                Wall(half + .1f, 0, .2f, 9, true);
+                Wall(half + .1f, -8.2f, .2f, 4.6f, true);
+                Wall(half + .6f, -5.2f, .2f, 1.8f, true);
+                Wall(half + .35f, -4.4f, .7f, .2f, true);
+                Wall(half + .35f, -6, .7f, .2f, true);
+            }
+            else Wall(half + .1f, -3, .2f, 15, true);
+            var comes = Walks(.06f, -8.5f, .06f, 8);
+            var seen = await Play(name, Spot(0, 4), 0, "W7", "2.6,2.3,-3.2,.1,.85,-4.9");
+            var path = _paths.GetValueOrDefault(comes) ?? [];
+            float met = seen.Where(m => m.Nearest == comes).Select(m => m.Gap).DefaultIfEmpty(9).Min(), still = 0, longest = 0;
+            foreach (var m in seen) longest = Mathf.Max(longest, still = m.Speed.Length() < .1f ? still + 1 / 60f : 0);
+            // To and fro before they are past each other.
+            int swings = 0, way = 0;
+            float turned = path.Count > 0 ? path[0].At.X : 0;
+            foreach (var (tick, at) in path)
+            {
+                if (at.Y > seen[Mathf.Min(tick, seen.Count - 1)].At.Z + 1) break;
+                if (Mathf.Abs(at.X - turned) > .06f)
+                {
+                    int now = Mathf.Sign(at.X - turned);
+                    if (way != 0 && now != way) swings++;
+                    (way, turned) = (now, at.X);
+                }
+                else if (way != 0 && Mathf.Sign(at.X - turned) == way) turned = at.X;
+            }
+            if (OS.GetEnvironment("EVEREST_KTM_TRACE") != "")
+                foreach (var (tick, at) in path) if (tick % 6 == 0) GD.Print($"KTM CROWD   {tick / 60f:0.0} they at {at.X:0.00} {at.Y:0.00}, the player at {seen[Mathf.Min(tick, seen.Count - 1)].At.Z:0.00}");
+            Must(name, met < .5f, "nobody was met");
+            Must(name, seen[^1].At.Z < -3, $"got as far as {seen[^1].At.Z:0.0} m");
+            Must(name, longest < 1.5f, $"stood still for {longest:0.0} s with the key pressed");
+            Must(name, swings == 0, $"they dodged to and fro {swings} times");
+            float went = path.Count > 0 ? path[^1].At.Y - path[0].At.Y : 0;
+            Must(name, went > 2.5f, $"they went on for {went:0.0} m only");
+            Always(name, seen);
+            Say(name, $"{Fast(seen):0.00} m/s, longest stop {longest:0.0} s, {string.Join(", ", seen.GroupBy(m => m.Passing).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() / 60f:0.0} s"))}, {met * 1000:0} mm between them, they kept {path.Select(p => p.At.X).DefaultIfEmpty(0).Min():0.00} to {path.Select(p => p.At.X).DefaultIfEmpty(0).Max():0.00} m from the middle and went {went:0.0} m");
+            Clear();
+        }
+
+        if (Asked("dog"))
+        {
+            // Somebody's way goes over the place where Rudi sits beside the player.
+            await Play("dog", Spot(0, 0), 0, ".5");
+            float x = _rudiAt.X - _stage.X + .04f;
+            var comes = Walks(x, -7.5f, x, 8);
+            var seen = await Play("dog", Spot(0, 0), 0, "9", "2.4,1.9,2.2");
+            var path = _paths.GetValueOrDefault(comes) ?? [];
+            float aside = path.Select(p => Mathf.Abs(p.At.X - x)).DefaultIfEmpty(0).Max(), end = path.Count > 0 ? path[^1].At.Y : -9;
+            Must("dog", _toDog > -.02f, $"somebody walked {-_toDog * 1000:0} mm into Rudi");
+            Must("dog", end > 2, $"they got as far as {end:0.0} m");
+            Must("dog", aside < .9f, $"they went {aside:0.00} m out of their way");
+            Say("dog", $"{_toDog * 1000:0} mm from Rudi, {aside:0.00} m out of their way");
+            Clear();
+            // And a gap the player gets through sideways, but he doesn't.
+            Passer[] two = [Somebody(-.43f, 0, 15), Somebody(.43f, 0, 190)];
+            seen = await Play("dog-gap", Spot(-.07f, 2.6f), 0, "W2.4,3", "3.2,2.3,2.4");
+            float far = _rudiAt.DistanceTo(Player);
+            Must("dog-gap", seen[^1].At.Z < -1, $"the player got as far as {seen[^1].At.Z:0.0} m");
+            Must("dog-gap", far < 1.8f, $"Rudi stayed {far:0.0} m behind");
+            Must("dog-gap", _toDog > -.02f, $"Rudi was {-_toDog * 1000:0} mm in somebody");
+            Say("dog-gap", $"Rudi went round them and is {far:0.0} m from the player, {_toDog * 1000:0} mm from anybody at the nearest");
             Clear();
         }
 

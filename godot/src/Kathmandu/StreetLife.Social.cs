@@ -1,5 +1,7 @@
 using System;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
+using Everest.Kathmandu.Crowds;
 using Godot;
 using static Everest.Kathmandu.Streets;
 
@@ -110,13 +112,6 @@ internal sealed partial class StreetLife
         return p.Body.GetWorld3D().DirectSpaceState.IntersectRay(query).Count == 0;
     }
 
-    private Walker? _host;
-    private float _hosting, _answering;
-    private bool _asked;
-    private string _answer = "";
-    /// <summary>What somebody says to the player, once they have looked up.</summary>
-    internal Action<string>? Say;
-
     // Not every passer-by has something to tell: whoever shows the way, sells or carries does, whoever waits for somebody, and
     // whoever stands before a shop.
     private bool Tells(Walker p) => p.Person.Job switch
@@ -127,52 +122,33 @@ internal sealed partial class StreetLife
         _ => p.A == p.B
     };
 
-    private Walker? Listener(Vector3 viewer, float yaw)
+    Passer? IHosts.Before(Sight sight)
     {
-        var forward = Vector3.Forward.Rotated(Vector3.Up, yaw);
         Walker? closest = null;
-        float range = 2.4f * 2.4f;
         foreach (var p in _near)
-        {
-            if (!Tells(p) || p.Chat > 0 || p.Over is { Away: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Keeper || p == _curbWalker) continue;
-            var gap = p.Here - viewer;
-            if (gap.LengthSquared() >= range || gap.Normalized().Dot(forward) < .84f) continue;
-            closest = p;
-            range = gap.LengthSquared();
-        }
-        return closest;
+            if (p.Pass is { } q && Tells(p) && p.Chat <= 0 && p.Over is not { Away: true } && p != _guest && (p != _vendor || _guest == null) && p.Person.Job is not (Trade.Clerk or Trade.Keeper) && p != _curbWalker
+                && sight.Faces(q, p.Here)) closest = p;
+        return closest?.Pass;
     }
 
-    /// <summary>Whether the player stands before somebody who has time for them. They look up before anything can be said.</summary>
-    internal bool CanGreet(Vector3 viewer, float yaw)
+    (string, string) IHosts.Hear(Passer who, Vector3 player)
     {
-        var who = Listener(viewer, yaw);
-        if (who != _host) (_host, _hosting) = (who, 0);
-        _asked = true;
-        return who != null && _hosting > .3f && _answer == "";
-    }
-
-    /// <summary>They turn to the player first. What they say comes with it, and then they go back to what they were at.</summary>
-    internal void Hello(Vector3 viewer, float yaw)
-    {
-        var p = Listener(viewer, yaw);
-        if (p == null || _answer != "" || !Clear(p, viewer)) return;
+        var p = _near.Find(p => p.Pass == who)!;
         p.With = null;
-        p.Look = viewer;
-        p.Chat = p.Shape is null ? 2.4f : 4.2f;
+        p.Look = player;
+        p.Chat = p.Shape is null ? 2.4f : Kora.Word;
+        p.Hears = p.Shape is not null;
+        p.Bows = p.Shape is { } s && (s.Look.Role & Asan.Role.Visitor) == 0;
         p.Cooldown = 25;
         p.Person.Greet();
-        (_answer, _answering) = ($"{p.Person.Name}  ·  {Reply(p)}", .5f);
+        return (p.Person.Name, Reply(p));
     }
 
-    private void Answer(float dt)
+    // Whoever they talk with. To the player they turn no further than they have to: the head does the rest.
+    private static Vector3 Listening(Walker p)
     {
-        _hosting += dt;
-        if (!_asked) _host = null;
-        _asked = false;
-        if (_answer == "" || (_answering -= dt) > 0) return;
-        Say?.Invoke(_answer);
-        _answer = "";
+        var to = ((p.With?.Here ?? p.Look) - p.Here) with { Y = 0 };
+        return p.Hears && to.AngleTo(-p.Body.Basis.Z) < .42f ? Vector3.Zero : to;
     }
 
     private string Reply(Walker p)

@@ -239,8 +239,8 @@ internal sealed partial class StreetLife
         /// <summary>What they stand there for, and how long until something else comes to them.</summary>
         public Purpose Purpose;
         public float Whim, Glance;
-        /// <summary>Looks at the player, who stands before them.</summary>
-        public bool Heeds;
+        /// <summary>Looks at the player, who stands before them; talks to them; and has yet to put the palms together for it.</summary>
+        public bool Heeds, Hears, Bows;
         public Vector3 Here => Pass is { } q ? Body.Position + new Vector3(q.Off.X, 0, q.Off.Y) : Body.Position;
         /// <summary>Drawn at all, near or far.</summary>
         public bool Shown => Body.Visible || Afar;
@@ -363,7 +363,6 @@ internal sealed partial class StreetLife
         _day.Advance(dt);
         Contacts.Step(dt, viewer, _day.Daylight);
         _weather.Step(dt, viewer, _day, cockpit);
-        Answer(dt);
         Pedestrians(dt, viewer, car);
         bool dipped = Dipped(_day);
         _fleet.Weather(_day.Rain, _day.Daylight, dipped);

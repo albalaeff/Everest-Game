@@ -80,6 +80,8 @@ internal sealed partial class Crowd
             Tally("rolling", true, dt);
             Tally("wheeled", true, r.Speed * dt);
             Tally("jammed", r.Wait > 5, dt);
+            var you = (_player - r.Middle) with { Y = 0 };
+            Tally("run over, the player", Abs(you.Dot(r.Way)) < r.Long && Abs(you.Dot(new(-r.Way.Z, 0, r.Way.X))) < r.Wide, dt);
             foreach (var s in afoot)
             {
                 var d = (s.At - r.Middle) with { Y = 0 };

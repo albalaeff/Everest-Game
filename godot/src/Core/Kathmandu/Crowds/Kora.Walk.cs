@@ -60,8 +60,9 @@ internal sealed partial class Kora
                 // Whoever finds the others closed round is let in: everybody shuffles on a little.
                 if (party.Souls.Any(s => !s.There && s.Stuck > 1.3f && s.Halt is { Reason: Reason.Talk } h && (s.At - h.Middle).LengthSquared() < 4)) Share(party, first.Halt!);
                 // The time counts once all of them are there, or have had the time to be.
+                if (party.Souls.Any(s => s.Hears > 0)) break;
                 if (party.Souls.All(s => s.There) || party.Souls.Any(s => s.There && s.Wait > 14)) party.Stay -= dt;
-                if (party.Stay > 0 || party.Stay > -20 && party.Souls.Any(s => s.There && s.Engaged)) break;
+                if (party.Stay > 0 || party.Stay > -20 && party.Souls.Any(s => s.There && (s.Engaged || s.Pass.Heeds))) break;
                 foreach (var s in party.Souls)
                 {
                     Leave(s);
@@ -236,8 +237,9 @@ internal sealed partial class Kora
         s.Speed = Towards(s.Speed, 0, Start * dt);
         s.Going = default;
         if (s.Halt is not { } halt) { Turn(s, s.Yaw, dt); return; }
+        Hear(s, dt);
         var look = Looks(s);
-        bool bench = halt.Reason == Reason.Bench;
+        bool bench = halt.Reason == Reason.Bench, talks = s.Hears > 0;
         // The seat is behind one who stands before it.
         var seat = halt.Spots[s.Spot];
         var front = seat + (bench ? Vector2.Normalize(look - seat) * Knees : default);
@@ -245,14 +247,17 @@ internal sealed partial class Kora
         var off = to - s.At;
         float far = off.Length();
         if (far > 1e-4f) s.At += off / far * Min(far, (s.Sat > 0 ? 1.2f : Math.Clamp(far * 2.2f, .06f, .4f)) * dt);
-        Turn(s, Body.Heading(look - to), dt);
-        bool set = far < .03f && Abs(Body.Between(s.Yaw, Body.Heading(look - to))) < .12f;
+        float home = Body.Heading(look - to);
+        Turn(s, talks && !bench ? Facing(s, home) : home, dt);
+        bool set = far < .03f && Abs(Body.Between(s.Yaw, home)) < .12f;
         if (bench)
         {
             if (set || s.Sat > 0) s.Sat = Min(1, s.Sat + dt / Down);
             s.Deed = s.Sat > 0 ? Deed.Sit : Deed.Stand;
         }
+        else if (talks) s.Deed = Deed.Talk;
         else if (set) s.Deed = At(halt);
+        if (talks) { (s.Eyes, s.High) = (You, 1.62f); return; }
         s.High = halt.High;
         s.Eyes = s.Deed == Deed.Stand || halt.Reason != Reason.Talk ? look : null;
         if (halt.Reason is not (Reason.Talk or Reason.Bench) || s.Party.Speaker < 0 || s.Party.Souls.Length < 2) return;
