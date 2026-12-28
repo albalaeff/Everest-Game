@@ -261,7 +261,7 @@ dotnet build godot/Everest.csproj --warnaserror
   for the guide and for the doctor
   ([docs/conventions/knowledge-base.md](docs/conventions/knowledge-base.md)).
 - **The shared TypeScript checks** run in CI beside these. ESLint, Prettier, TypeScript and Vitest cover the retained reference, room server and simulation, including replay parity. Browser Playwright E2E is retired; Playwright remains a dependency only for Godot's extraction tools.
-- **The native game** is checked by the Godot workflow: C# tests, core tests, headless import, strict C# build and Windows export. See [godot/README.md](godot/README.md).
+- **The native game** is checked by the Godot workflow: C# tests, core tests, headless import, strict C# build and Windows export. See [godot/README.md](godot/README.md). A run of `main` keeps what the importer made of the textures, sounds and models, and the other runs, Windows' too, take it from there as long as none of them has changed (`.github/actions/last-import`).
 - **The database test.** The agent manager's one `db` test, for a project whose agents get
   test databases of their own, is skipped without `TEST_DATABASE_URL`.
 

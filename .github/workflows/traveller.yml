@@ -65,6 +65,9 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
