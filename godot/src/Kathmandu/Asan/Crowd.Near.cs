@@ -28,7 +28,11 @@ internal sealed partial class Crowd : IThrong
 
     private static Passer Tell(Soul s)
     {
-        var p = s.Passer ??= new Passer { Open = !s.Look.Rig.Woman, Temper = .8f + .4f * Mathf.PosMod(s.Seed * 7.31f, 1) };
+        if (s.Passer is not { } p)
+        {
+            p = s.Passer = new Passer { Open = !s.Look.Rig.Woman, Temper = .8f + .4f * Mathf.PosMod(s.Seed * 7.31f, 1) };
+            Mouths.Give(p, s.Look, s.Seed % 1);
+        }
         (p.At, p.Yaw, p.Busy, p.Build) = (Passage.Plan(s.At), s.Yaw, Doing(s), Girth(s));
         p.Going = p.Busy == Busy.Walking ? Passage.Plan(s.Way) : default;
         return p;

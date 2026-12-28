@@ -77,7 +77,7 @@ internal sealed partial class StreetLife
         }
         (p.Dodge, p.Slow) = (0, 1);
         // The player who just stands there.
-        if (_among is { } among && p.Stuck > .7f && p.Pass is { About: true })
+        if (_among is { } among && p.Stuck > .7f && p.Pass is { About: true, Bay: null })
         {
             var off = new Vector3(among.You.At.X, p.Body.Position.Y, among.You.At.Y) - p.Body.Position;
             float ahead = off.Dot(heading), aside = off.Dot(left);
@@ -89,7 +89,8 @@ internal sealed partial class StreetLife
         if (who is null)
         {
             p.Past = null;
-            Clear(p, heading, left);
+            // Whoever makes room for the player knows where the walls are, and comes back out by themselves.
+            if (p.Pass is not { About: true, Line: not null }) Clear(p, heading, left);
             return;
         }
         if (p.Past != who) (p.Past, p.Side) = (who, meets ? side > .24f ? -1 : 1 : side > 0 ? -1 : 1);

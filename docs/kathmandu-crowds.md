@@ -34,7 +34,11 @@ They give what costs least first: the shoulders, then the weight on the other le
 
 Men mostly turn their chest to whoever squeezes past and women their back, as was counted at a crossing in London ([Collett and Marsh, 1974](https://philpapers.org/rec/COLPOP-2)).
 
-**Somebody who comes the other way** ([Press.Oncoming](../godot/src/Core/Kathmandu/Crowds/Press.Oncoming.cs)) looks 1.9 s ahead, 7.4 m at most. They keep left, as the traffic does, unless they are well over on the other side or somebody stands in the way there, and stay with that side. They are out of the way half a second before the two meet, at 0.42 m/s sideways and with slightly shorter steps. Where it is too tight they slow down so that the two meet at a wider place, such as the mouth of an alley, or wait there. Whoever stands about notices the player from 3.4 m, and from behind only at arm's length.
+**Somebody who comes the other way** ([Press.Oncoming](../godot/src/Core/Kathmandu/Crowds/Press.Oncoming.cs)) looks 1.9 s ahead, 7.4 m at most. They keep left, as the traffic does, unless they are well over on the other side or somebody stands in the way there, and stay with that side. They are out of the way half a second before the two meet, at 0.42 m/s sideways and with slightly shorter steps. Whoever stands about notices the player from 3.4 m, and from behind only at arm's length.
+
+**In an alley** too narrow for both they look for a wider place along the way they walk: a doorway, or the ground before the narrow part begins. They stop there with their back to the wall, let the player by, and then step out again to where they walked before. They choose once and stay with it, so nobody dodges to and fro.
+
+**The dog** Rudi goes with the player and has no body of his own in the engine. Whoever comes his way steps round him on the side away from the player (`Press.Dog`). Where there is no room for that they stop before him, and he gets up and goes. When the player squeezes between two people, he looks for his own way round them.
 
 People also keep out of each other's way: round whoever stands on the pavement, whoever comes over the zebra crossing or waits at the kerb. Whoever stops to look at a window or to talk does so by the wall, not in the middle.
 
@@ -56,6 +60,23 @@ Rain keeps nearly half of them away.
 - **What is begun is finished.** Somebody with a taper in a lamp or a palm on a wheel looks round when the player squeezes by, but ends the stroke first. After a stop they go on round, and after as many rounds as they meant to walk they leave.
 - **Coming and going.** They come in by the four lanes from 88 m away. Nobody appears or vanishes where the player can see it.
 - **Making way for each other** ([Kora.Walk](../godot/src/Core/Kathmandu/Crowds/Kora.Walk.cs)). Everybody looks ahead along a few ways to go and takes the one that costs least: off the others, not far from their own track, not to and fro.
+
+## A word with somebody
+
+Not everybody has something to say. Those who do are people who wait somewhere in the streets, about half of those who have stopped by themselves at the stupa, the old people on its benches, visitors, and whoever keeps a shop.
+
+1. The player comes within 2.4 m and looks at them, with nobody and nothing in between. **They look up.**
+2. After a third of a second the prompt comes: **E   Say hello**.
+3. They turn, no further than they have to, put their palms together or nod, and say a word aloud. Half a second later the line stands at the bottom of the screen, with their name.
+4. After six and a half seconds, or as soon as the player walks away, they go back to what they were at: the same place, the same figurine, the same bench.
+
+Nobody in the middle of a prayer, a purchase or a talk can be asked, and nobody through somebody else's shoulder ([Greeting](../godot/src/Kathmandu/Crowds/Greeting.cs)). What they say goes with who they are, where they stand and the hour ([Tales](../godot/src/Core/Kathmandu/Crowds/Tales.cs)), and in a shop with what it sells ([Patter](../godot/src/Core/Kathmandu/Crowds/Patter.cs)). Asked again, they say something else. A crowd whose people can be talked to implements `IHosts`.
+
+**Aloud** they say 42 short words in seven voices, in Nepali or, if they are visitors, in English ([Remarks](../godot/src/Core/Kathmandu/Crowds/Remarks.cs), [recordings](../godot/sounds/city/CREDITS.md#words-in-the-crowd)). Besides a greeting they answer a shove, a brush, or having made room, but not each time: nobody says anything twice in a row, no two speak at once, and monks are never cross. From 1.4 m a word is 6 to 14 dB louder than the street. A few steps on it is lost.
+
+## Who keeps the shops
+
+Every small shop whose goods are set out ([the shops](kathmandu-goods.md#the-small-shops-under-the-houses)) has somebody in it, if there is room to stand. [ShopFront.gd](../godot/src/Kathmandu/ShopFront.gd) looks for the place among the goods it has just laid out (`_tend`): behind the counter where both hands can lie on it, behind a lower one with folded arms, or beside the goods. [Keepers](../godot/src/Kathmandu/Crowds/Keepers.cs) puts them there, dressed for the trade, and the same one every time. They come and go with the shop's hours. They look round their goods, watch whoever stops at the window, and ask the player in now and then. In the evening the shop's lamp hangs before them, so that their face is lit.
 
 ## Figures
 
@@ -86,6 +107,9 @@ The distances grow with a narrower field of view.
 | `Figure`, `Troupe`, `Live`, `Elbow` | Somebody to draw, everybody drawn, the near ones posed |
 | `Traveller.Crowd` | The player's own body: short sideways steps, leading shoulder, forearm |
 | `Asan/Crowd.Near`, `StreetLife.People`, `StreetLife.Round` | Asan and the streets |
+| `Greeting`, `Sight`, `IHosts`; Core/…/Crowds: `Tales`, `Patter`, `Kora.Talk` | A word with somebody: who can be asked, what they say, how they go back to what they did |
+| Core/…/Crowds: `Remarks`; `Mouths` | What is said aloud, by whom and when; the voice from where the mouth is |
+| `Keepers`, `Valley.Fronts` (`Till`), `ShopFront.gd` (`keeper`) | Who keeps the small shops, and where they stand |
 | Core/…/Crowds: `Kora`, `Kora.Stops`, `Kora.Walk` | The people at the stupa: who comes when, where they stop, how they walk |
 | `Visitors`, `Visitors.Manner`, `Handful` | How they look: clothes, gestures, what is in their hands |
 | `Asan/Looks`, `Asan/Wardrobe`, `.Cut`, `.Worn`, `.Trims` | The looks; cloth cut from the body, draped over what is worn, hats and packs |
@@ -95,14 +119,16 @@ A new crowd implements `IThrong`: it says who is near and what each is busy with
 ## Checks
 
 - **Tests:** `dotnet test tests --filter Crowds` walks the player through gaps, groups, walls and oncoming people, with keys in and positions out.
-- **In the city:** six cases played with the keys, and people watched for jumps, spins, jerks, walls, each other and look-alikes. Hosted CI runs the first line on every pull request.
+- **In the city:** cases played with the keys, and people watched for jumps, spins, jerks, walls, each other and look-alikes. Hosted CI runs the first line on every pull request.
 
   ```sh
-  EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,road,stupa godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn   # KTM CROWD PASS
+  EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn   # KTM CROWD PASS
   EVEREST_KTM_CROWD="0,cases:gap-left+dense" EVEREST_KTM_BAZAAR=/tmp/film …   # a picture every 1/20 s; EVEREST_KTM_VIEW=own or out films through the game's own camera
   ```
 
-  Cases: `sparse`, `gap` (each shoulder from both sides), `back`, `dense`, `wall`, `busy`. Places: `thamel`, `road`, `durbar`, `stupa`, `hall`.
+  Cases: `sparse`, `gap` (each shoulder from both sides), `back`, `dense`, `wall`, `alleys` (room for two, room for one and a half, room for one with a doorway), `dog`, `busy`. Places: `thamel`, `road`, `durbar`, `stupa`, `hall`. `EVEREST_KTM_EVERY=1` films every tick, `EVEREST_KTM_TRACE=1` prints where everybody was.
+- **A word:** `EVEREST_KTM_CROWD=0,talk` greets one who waits in the street, one who stands and one who sits at the stupa, a visitor and somebody behind a counter, and sees that they look up first, turn, speak, and are back at the same thing afterwards to the millimetre ([City.TalkCheck.cs](../godot/src/Kathmandu/City.TalkCheck.cs)). `0,talk:shop` does one of them (`street`, `stands`, `sits`, `guest`, `shop`).
+- **Shops:** `tools/check-shop-fronts.gd` sees that nobody stands in the goods.
 - **Close up:** the lab (build with `-p:CheckBazaar=true`) puts a few people on an empty floor and starts in seconds. `tell` measures how far limbs reach into each other. [CrowdLab](../godot/tools/CrowdLab.cs) lists its steps.
 
   ```sh
@@ -115,11 +141,14 @@ A new crowd implements `IThrong`: it says who is near and what each is busy with
 | Stop and back out in the gap | Case `back`: stands within 35 mm, 4.7 m back after 2 s |
 | Run into a group | Case `dense`: from 5.6 to about 1 m/s on contact, 5 to 8 of 16 react, nobody moved more than 45 cm. In the lab a thigh or a forearm goes up to 7 cm into another for a moment |
 | Somebody by a wall | Case `wall`: the player stops 35 cm before them, who stay out of the wall, and backs away |
+| Somebody comes the other way in an alley | Case `alleys`: the player goes on at 2.4 to 2.5 m/s, nobody stops them and nobody dodges twice. The other gives up to half a metre and walks on |
+| The dog | Case `dog`: passers-by keep 4 cm or more from him, half a metre out of their way. After a gap he can't get through he is back at the player's side |
 | Sparse and busy streets | Case `sparse`: 2.50 of 2.55 m/s kept past three walkers and two who stand. Case `busy`: 25 m across Asan in 10 s without a stop |
 
 ## Limits
 
-- Bicycles and motorbikes in Asan don't feel the player's shoulders, only their own brakes.
+- Asan's motorbike, bicycle and rickshaw are solid and stop for the player, and after a moment find a way round. A shoulder doesn't move them.
+- Asan's sellers can't be asked anything yet.
 - The outside camera goes through people behind the player.
 - Whoever walks up behind the player only notices late.
 - No frame time has been measured on a real graphics card.

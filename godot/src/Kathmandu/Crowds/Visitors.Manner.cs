@@ -118,7 +118,7 @@ internal sealed partial class Visitors
         if (deed != g.Was || deed == Deed.Talk && s.Tells != g.Told)
         {
             // Nobody takes a turn of the talk, or falls silent, in the same instant as the other.
-            g.Whim = g.Was == Deed.Stand ? Min(g.Whim, .9f) : .1f + .4f * Any();
+            g.Whim = s.Hears > 0 ? .05f : g.Was == Deed.Stand ? Min(g.Whim, .9f) : .1f + .4f * Any();
             (g.Was, g.Told, g.Strokes) = (deed, s.Tells, 0);
         }
         if (over && g.Clip != Quiet(g)) g.Whim = 0;
@@ -136,6 +136,7 @@ internal sealed partial class Visitors
         bool woman = g.Look.Rig.Woman;
         return g.Was switch
         {
+            Deed.Talk when s.Hears > 0 && g.Strokes++ == 0 && s.Party.Caller != Caller.Tourist => Clip.Greet,
             Deed.Talk when s.Tells => r < .48f ? Clip.Tell : r < .93f ? Clip.Explain : Clip.Point,
             Deed.Talk => r < .5f ? Clip.Listen : r < (woman ? .6f : .8f) ? Clip.Fold : r < .92f ? Clip.Stand : Clip.Adjust,
             Deed.Browse => r < .5f ? Clip.Browse : r < .65f ? Clip.Adjust : r < .78f ? Clip.Fold : r < .86f && s.Party.Souls.Length > 1 ? Clip.Point : Clip.Stand,
@@ -240,6 +241,8 @@ internal sealed partial class Visitors
         g.Round = Mathf.PosMod(g.Round + dt * (7.4f + 1.6f * (g.Seed % 1)), Tau);
         if (g.Live is null) { (g.Minds, g.Whom) = (null, null); return; }
         g.Glance -= dt;
+        // Up at the player, who has come to stand before them.
+        if (s.Pass.Heeds && s.Hears <= 0) { (g.Minds, g.Whom, g.Glance) = (_player + Vector3.Up * 1.62f, null, 1); return; }
         if (s.Eyes is { } to)
         {
             // Now and then away from the other's face, as people do while they think of the next word.
@@ -318,6 +321,7 @@ internal sealed partial class Visitors
         (g.Look, g.Index, g.Passer) = (look, -1, pass);
         (g.Dye, g.Size, g.Seed) = (look.Dyes[_dice.Next(look.Dyes.Length)], look.Size * (.955f + .09f * Any()), Troupe.Tone(look, Any()));
         (pass.Open, pass.Temper, pass.Build) = (!look.Rig.Woman, .8f + .4f * Any(), look.Rig.Woman ? new(.095f * g.Size, .135f * g.Size) : new(.105f * g.Size, .145f * g.Size));
+        Mouths.Give(pass, look, Any());
         var (from, _) = look.Rows[Clip.Photo];
         Transform3D left = look.Moves.Palms[(from + 75) * 2], right = look.Moves.Palms[(from + 75) * 2 + 1];
         g.Lies = right.Orthonormalized().AffineInverse() * new Transform3D(new Basis(Vector3.Up, PI), (left.Origin + right.Origin) / 2);

@@ -38,10 +38,16 @@ internal sealed class Passer
     internal bool Open = true;
     /// <summary>How soon they notice and how readily they move, about 1.</summary>
     internal float Temper = 1;
+    /// <summary>What they sound like, and whether they never say a cross word.</summary>
+    internal Speaker Voice = Speaker.Man;
+    internal float Pitch = 1;
+    internal bool Mild;
     /// <summary>Their feet, once they are near enough for that to matter.</summary>
     internal Footing? Feet { get; set; }
     /// <summary>One of those the player is among just now.</summary>
     internal bool About { get; set; }
+    /// <summary>The player stands before them as if to say something: they look up.</summary>
+    internal bool Heeds { get; set; }
 
     // ---- made of it by the press
     /// <summary>How far they have moved out of the way, and how fast they do.</summary>
@@ -62,6 +68,9 @@ internal sealed class Passer
     internal Reaction Last;
     /// <summary>Goes up by one with every reaction, so that whoever poses or voices it does so once.</summary>
     internal int Reactions;
+    /// <summary>How many of them have been answered for with a word or with none, and when they last said one.</summary>
+    internal int Heard;
+    internal float Spoke = -1e5f;
     /// <summary>Until then nothing new is made of a touch.</summary>
     internal float Rest;
     /// <summary>In the way with nowhere to go.</summary>
@@ -70,7 +79,9 @@ internal sealed class Passer
     // ---- its own
     internal Vector2 Aim, AimLean, LeanSpeed;
     internal float AimTwist, AimSwivel, AimTuck, Haste = 6.5f, TwistSpeed, SwivelSpeed, TuckSpeed;
-    internal float Seen, Side, Kept, Linger, Think, Share = 1, Lacks;
+    internal float Seen, Side, Kept, Linger, Think, Lacks;
+    /// <summary>For walkers: where they wait to let the player by, and where they left the way they were on.</summary>
+    internal Vector2? Bay, Line;
     internal bool Touched;
 
     internal Vector2 Here => At + Off;
@@ -108,7 +119,7 @@ internal sealed class Passer
     {
         (Off, OffSpeed, Lean, LeanSpeed, Drift, Aim, AimLean) = (default, default, default, default, default, default, default);
         (Twist, Swivel, Notice, Tuck, Jolt, Rest, AimTwist, AimSwivel, AimTuck, Seen, Side, Kept, Linger) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        (TwistSpeed, SwivelSpeed, TuckSpeed, Think, Share, Lacks) = (0, 0, 0, 0, 1, 0);
+        (TwistSpeed, SwivelSpeed, TuckSpeed, Think, Lacks, Bay, Line) = (0, 0, 0, 0, 0, null, null);
         (Pace, Backed, Last, Touched) = (1, false, Reaction.None, false);
     }
 

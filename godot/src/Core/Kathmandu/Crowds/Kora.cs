@@ -38,6 +38,8 @@ internal sealed class Soul(int id, Party party, int place)
     internal Vector2? Eyes;
     internal float High = 1.5f;
     internal bool Tells;
+    /// <summary>For how long yet they talk to the player.</summary>
+    internal float Hears;
     /// <summary>For how long they have wanted to go on and could not.</summary>
     internal float Stuck;
     /// <summary>In the middle of something that has to be finished first: a taper or a telephone in the hand. Whoever draws them says so.</summary>
@@ -238,7 +240,7 @@ internal sealed partial class Kora
     {
         s.Pass.Reset();
         (s.Halt, s.Way, s.Leg, s.There, s.Sat, s.Speed, s.Swing, s.Going, s.Stuck) = (null, [], 0, false, 0, 0, 0, default, 0);
-        (s.Eyes, s.Tells, s.Deed, s.Veer, s.Turned, s.Share, s.Wait, s.Engaged) = (null, false, Deed.Walk, Veer.None, 0, 1, 0, false);
+        (s.Eyes, s.Tells, s.Hears, s.Deed, s.Veer, s.Turned, s.Share, s.Wait, s.Engaged) = (null, false, 0, Deed.Walk, Veer.None, 0, 1, 0, false);
     }
 
     // One of those who aren't here, by who comes at this hour.

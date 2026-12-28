@@ -103,6 +103,13 @@ public partial class City
             var p = _rudiTracks[i];
             if (p.DistanceSquaredTo(Player) < .9f || p.DistanceSquaredTo(_rudiAt) > 36) continue;
             if (!RudiClear(_rudiAt, p, .55f)) continue;
+            // Two who stand together let the traveller through sideways, but he needs more room.
+            // At the end of what is clear he looks for a way round them instead of waiting.
+            if (p.DistanceSquaredTo(_rudiAt) < .01f)
+            {
+                _rudiTracks.RemoveRange(0, i + 1);
+                break;
+            }
             _rudiTracks.RemoveRange(0, i);
             var behind = Player + (p - Player).LimitLength(1);
             return RudiClear(_rudiAt, behind, .55f) ? behind : p;

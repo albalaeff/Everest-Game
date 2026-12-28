@@ -44,6 +44,9 @@ public partial class City : Node3D
     private TrafficOverlay? _overlay;
     private Asan.Crowd _crowd = null!;
     private Crowds.Visitors _visitors = null!;
+    private Crowds.Keepers _keepers = null!;
+    private Crowds.Mouths _voices = null!;
+    private Crowds.Greeting _greeting = null!;
     private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
     private bool _changing;
@@ -92,7 +95,6 @@ public partial class City : Node3D
         _life.Bazaar = _crowd;
         _life.Dress(_troupe, _passage, _feet);
         _life.Visitors = _visitors = new(this, _valley, _troupe, _passage, _life.Contacts);
-        _life.Say = Say;
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
         BuildLuggage();
@@ -104,6 +106,10 @@ public partial class City : Node3D
         _hud.Game = this;
         _sound = new CitySound(this);
         _bells = new StupaSound(this, _valley, _visitors);
+        _voices = new(this);
+        _greeting = new(_feet, _passage, _voices, Say);
+        _keepers = new(_valley, _troupe, _passage, _voices, (at, within) => _visitors.Browser(at, within) ?? _life.Browser(at, within));
+        _greeting.Crowds.AddRange([_life, _visitors, _keepers]);
         Vehicle.Impact = _sound.Impact;
         _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
@@ -166,7 +172,8 @@ public partial class City : Node3D
     private void Say(string text)
     {
         Notice = text;
-        Toast = 3.5f;
+        // For as long as it takes to read.
+        Toast = Mathf.Max(3.5f, 1.5f + text.Length / 15f);
     }
 
     internal void Open(Page next)
@@ -180,6 +187,7 @@ public partial class City : Node3D
         _sound.Pause(next != Page.Play);
         _crowd.Pause(next != Page.Play);
         _bells.Pause(next != Page.Play);
+        _voices.Pause(next != Page.Play);
     }
 
     internal void Select()
@@ -301,7 +309,7 @@ public partial class City : Node3D
             OldTownAction(true);
         }
         else if (Pet() || TouchWheels()) return;
-        else _life.Hello(Player, _yaw);
+        else _greeting.Hello(_yaw);
     }
 
     internal void Handle(InputEvent input)
@@ -390,9 +398,13 @@ public partial class City : Node3D
         Kora(dt);
         Petting(dt);
         RudiStep(dt);
+        _passage.Press.Dog = _rudi.Root.Visible && !_rudiAboard
+            ? (RudiPlan(_rudiAt), RudiPlan(Vector3.Forward.Rotated(Vector3.Up, _rudiYaw)) * _rudiSpeed) : null;
         _life.DoorInUse = AtDoor;
         (_life.Animals.Yaw, _life.Animals.Low) = (_yaw, _cue.Squat + .22f * _cue.Bend);
         _life.Step(dt, Player, Vehicle.Position, DriverView);
+        _greeting.Step(dt);
+        _voices.Step(dt, _passage);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
             _sound.Walk(dt, _feet.Position - start, _feet.IsOnFloor(), Player,
@@ -413,8 +425,8 @@ public partial class City : Node3D
         // With a hand on an animal or on the wheels, E takes it away.
         bool held = _pets != null || _turning;
         if (Prompt == "" && !held) Prompt = WheelPrompt;
-        if (!Driving && !AtDoor && Prompt == "" && !held && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
         if (GreetingRudi) Prompt = "G   Let Rudi down";
+        if (!Driving && !AtDoor && Prompt == "" && !held && _greeting.Ready(_yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -489,6 +501,7 @@ public partial class City : Node3D
             _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod, Driving ? null : _traveller.Legs);
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _life.Draw();
+            _keepers.Step(dt, Player);
             _visitors.Strays(_life.Strays(Streets.Stupa, 95));
             _visitors.Step(dt, eye, Player);
             _troupe.End();
@@ -501,6 +514,7 @@ public partial class City : Node3D
         _crowd.Hear(InTerminal || _inShop, ShutIn);
         _bells.Hear(InTerminal || _inShop, ShutIn);
         _valley.Birds.Hear(InTerminal || _inShop, ShutIn);
+        _voices.Hear(InTerminal || _inShop, ShutIn);
         _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
         _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);

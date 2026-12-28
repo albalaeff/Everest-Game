@@ -248,7 +248,10 @@ internal sealed partial class Kora
     // One speaks, and the others look at them. On the way round it comes and goes, standing together there are few pauses.
     private void Converse(Party party, float dt)
     {
-        if (party.Souls.Length < 2) return;
+        // Whoever has the player before them has the word.
+        if (party.Souls.FirstOrDefault(s => s.Hears > 0) is { } host) (party.Speaker, party.Turn) = (host.Place, Max(party.Turn, .6f));
+        else if (party.Souls.Length < 2) party.Speaker = -1;
+        if (party.Souls.Length < 2) { party.Souls[0].Tells = party.Speaker == 0; return; }
         bool together = party.Stage == Stage.Stop && party.Souls.All(s => s.There);
         if ((party.Turn -= dt) <= 0)
         {

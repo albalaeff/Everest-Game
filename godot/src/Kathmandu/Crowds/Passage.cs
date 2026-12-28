@@ -50,7 +50,8 @@ internal sealed class Passage : IGround
     }
 
     internal static N2 Plan(Vector3 p) => new(p.X, p.Z);
-    private Vector3 World(N2 p, float high)
+    /// <summary>So high above the ground there.</summary>
+    internal Vector3 World(N2 p, float high)
     {
         var at = new Vector3(p.X, _floor, p.Y);
         return at with { Y = (Height?.Invoke(at) ?? _floor) + high };

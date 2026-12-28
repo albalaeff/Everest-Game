@@ -172,13 +172,13 @@ jobs:
           XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=9 EVEREST_KTM_TRAFFIC=45,15 timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/traffic.log" | grep '^KTM TRAFFIC'
           grep -Fxq 'KTM TRAFFIC PASS' "$RUNNER_TEMP/traffic.log"
 
-      # The player through a crowd in six cases, with the keys, and the people of two streets (docs/kathmandu-crowds.md).
+      # The player through a crowd case by case, with the keys, a word with five people, and the people of two streets (docs/kathmandu-crowds.md).
       - name: Walk through Kathmandu's crowds
         if: github.event_name == 'pull_request'
         timeout-minutes: 5
         run: |
           set -eo pipefail
-          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,road,stupa timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/crowd.log" | grep '^KTM CROWD'
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/crowd.log" | grep '^KTM CROWD'
           grep -Fxq 'KTM CROWD PASS' "$RUNNER_TEMP/crowd.log"
 
       # A shy dog, a friendly one, a cow, and one that stands where E does something else (docs/kathmandu-animals.md).

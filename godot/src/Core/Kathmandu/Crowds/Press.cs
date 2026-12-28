@@ -90,7 +90,7 @@ internal sealed partial class Press
         // The people first, against where the walls really let the last step end.
         var you = You = Me(at);
         foreach (var q in near) Move(q, dt, you, near, ground);
-        foreach (var q in near) Attend(q, dt, you, velocity, near, ground);
+        foreach (var q in near) Attend(q, dt, you, velocity, Dog, near, ground);
         Doorway = fast > .05f ? Find(at, way, fast, near, ground) : null;
         (Front, var leader) = fast > .05f ? Ahead(at, way, near) : (9, null);
         // How fast the one ahead walks on, and how fast the space between the two shrinks.

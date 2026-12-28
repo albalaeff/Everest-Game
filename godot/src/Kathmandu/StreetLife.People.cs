@@ -14,7 +14,7 @@ namespace Everest.Kathmandu;
 
 // The people of the streets as they are seen, and as the player meets them. StreetLife moves them on, the troupe it shares
 // with the bazaar draws them, and the player comes past them by the bazaar's rules.
-internal sealed partial class StreetLife : IThrong
+internal sealed partial class StreetLife : IThrong, IHosts
 {
     /// <summary>What somebody stands there for.</summary>
     internal enum Purpose { None, Wait, Window, Talk, Listen, Answer, Sell }
@@ -73,6 +73,7 @@ internal sealed partial class StreetLife : IThrong
             Look = best, Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
             Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
         };
+        Mouths.Give(p.Pass, best, _whim.NextSingle());
         p.Whim = 3 * _whim.NextSingle();
     }
 
@@ -207,7 +208,7 @@ internal sealed partial class StreetLife : IThrong
     private Passer Tell(Walker p)
     {
         bool woman = Woman(p);
-        var q = p.Pass ??= new Passer { Open = !woman, Temper = .8f + .4f * _whim.NextSingle() };
+        var q = p.Pass ??= new Passer { Open = !woman, Temper = .8f + .4f * _whim.NextSingle(), Voice = woman ? Speaker.Woman : Speaker.Man };
         float size = p.Shape?.Size ?? 1;
         (q.At, q.Yaw, q.Busy) = (Passage.Plan(p.Body.Position), p.Body.Rotation.Y + PI, Doing(p));
         q.Build = woman ? new(.095f * size, .135f * size) : new(.105f * size, .145f * size);
@@ -220,7 +221,8 @@ internal sealed partial class StreetLife : IThrong
         if (p.Shape is null && p.Person.Job != Trade.Buyer) return Busy.Fixed;
         if (p.Person.Job == Trade.Keeper) return Busy.Browsing;
         if (p.Shape?.Clip == Clip.WalkWheels) return Busy.Wheel;
-        if (!p.Standing || p.Over is { Crossing: true }) return Busy.Walking;
+        // Somebody held up on their way is still on their way.
+        if (!p.Standing || p.Wait is > 0 and < 5 || p.Over is { Crossing: true }) return Busy.Walking;
         return p.Purpose is Purpose.Window ? Busy.Browsing : Busy.Idle;
     }
 
@@ -278,7 +280,13 @@ internal sealed partial class StreetLife : IThrong
     // whoever stops before them.
     private void Attend(Walker p, Vector3 viewer, float dt)
     {
-        p.Heeds = p == _host;
+        p.Heeds = p.Pass?.Heeds == true;
+        if (p.Hears)
+        {
+            // Nobody goes on talking to one who has gone.
+            if (viewer.DistanceSquaredTo(p.Here) > 3.6f * 3.6f) p.Chat = Min(p.Chat, .4f);
+            (p.Look, p.Hears) = (viewer, p.Chat > 0);
+        }
         if (p.Person.Job != Trade.Keeper) return;
         var customer = p.Body.ToLocal(viewer);
         p.Heeds = customer.Z is < -.55f and > -4.7f && Abs(customer.X) < 3.2f;
@@ -321,7 +329,7 @@ internal sealed partial class StreetLife : IThrong
         if (Purposeful(p) is var now && now != p.Purpose)
         {
             // Nobody takes a turn of the talk, or falls silent, in the same instant as the other.
-            p.Whim = p.Purpose == Purpose.None ? Min(p.Whim, 1.2f) : .1f + .4f * _whim.NextSingle();
+            p.Whim = now == Purpose.Answer ? .05f : p.Purpose == Purpose.None ? Min(p.Whim, 1.2f) : .1f + .4f * _whim.NextSingle();
             p.Purpose = now;
         }
         if (over && s.Clip != Clip.Stand) p.Whim = 0;
@@ -339,12 +347,29 @@ internal sealed partial class StreetLife : IThrong
             _ => AtWindow(p) ? Purpose.Window : Purpose.Wait
         };
 
+    /// <summary>Where the nearest of those stands who look at a shop within so many metres of a place.</summary>
+    internal Vector3? Browser(Vector3 at, float within)
+    {
+        Vector3? found = null;
+        foreach (var p in _near)
+        {
+            if (!p.Standing || p.Purpose != Purpose.Window || p.Here.DistanceTo(at) is var far && far >= within) continue;
+            (found, within) = (p.Here, far);
+        }
+        return found;
+    }
+
     private static bool AtWindow(Walker p) => p.Wall != Vector3.Zero && p.Facing.Dot(p.Wall) > .9f && ((p.Body.Position - p.Work) with { Y = 0 }).LengthSquared() < 1;
 
     private Clip Next(Walker p)
     {
         float r = _whim.NextSingle();
         bool woman = p.Shape!.Look.Rig.Woman;
+        if (p.Bows)
+        {
+            p.Bows = false;
+            if (p.Hears) return Clip.Greet;
+        }
         return Purposeful(p) switch
         {
             Purpose.Talk => r < .5f ? Clip.Tell : Clip.Explain,

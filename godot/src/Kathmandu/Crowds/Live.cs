@@ -46,7 +46,7 @@ internal sealed class Live
 
     // Hands that are at something stay at it, whatever the shoulders do.
     private static bool Bound(Clip clip) => clip is >= Clip.Choose and <= Clip.Photo and not (Clip.Photo or Clip.Sip) or >= Clip.Tend and <= Clip.Pack
-        or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels or Clip.Light;
+        or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels or Clip.Light or Clip.Lean;
 
     // The right one is up before the body, with beads or a prayer wheel in it.
     private static bool Raised(Clip clip) => clip is Clip.WalkBeads or Clip.WalkMani or Clip.Count or Clip.Twirl;
@@ -99,7 +99,7 @@ internal sealed class Live
         var poise = new Poise();
         Weigh(f, ref poise, dt, pace, gait, close ? N2.Dot(you.At - here, Body.Left(yaw)) : 0);
         if (pass is not null) Answer(f, pass, ref poise, dt, player);
-        Gaze(f, ref poise, dt, player, yaw);
+        Gaze(f, ref poise, dt, player, yaw, moves.Skulls[from + i].Origin.Y - .05f);
         Fade(ref poise, ease);
         acting.Bear(poise);
         bool bound = Bound(f.Clip);
@@ -221,14 +221,14 @@ internal sealed class Live
     }
 
     // The eyes go to the player for a moment and back to their own business. The head comes round after them with some weight.
-    private void Gaze(Figure f, ref Poise poise, float dt, Vector3 player, float yaw)
+    private void Gaze(Figure f, ref Poise poise, float dt, Vector3 player, float yaw, float high)
     {
         _glance = Max(0, _glance - dt);
         Vector3? at = _glance > 0 ? player + Vector3.Up * 1.6f : f.Minds;
         float look = 0, up = 0;
         if (at is { } p)
         {
-            var eyes = f.Here + Vector3.Up * 1.5f * f.Size;
+            var eyes = f.Here + Vector3.Up * high * f.Size;
             var to = p - eyes;
             look = Mathf.AngleDifference(yaw, Atan2(to.X, to.Z));
             up = Math.Clamp(Atan2(to.Y, new Vector2(to.X, to.Z).Length()), -.6f, .4f);

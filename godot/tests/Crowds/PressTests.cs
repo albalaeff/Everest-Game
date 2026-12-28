@@ -247,6 +247,76 @@ public class PressTests
         Assert.True(walk.Worst > 0);
     }
 
+    [Theory]
+    [InlineData(-5.2f, 1)]
+    [InlineData(-5.2f, -1)]
+    [InlineData(-5.8f, 1)]
+    [InlineData(-5.5f, -1)]
+    public void WhoeverMeetsThePlayerInAnAlleyWaitsInADoorway(float door, float side)
+    {
+        // An alley for one, and a doorway half a metre deep.
+        var man = new Passer { At = new(0, -9), Yaw = 0, Build = Man, Busy = Busy.Walking, Errand = South * 1.3f };
+        var walk = new Walk(new(0, 4), North, man);
+        float a = side * .45f, b = side * .95f;
+        walk.Walls.AddRange([(new(-a, 9), new(-a, -14)), (new(a, 9), new(a, door + .7f)), (new(a, door + .7f), new(b, door + .7f)), (new(b, door + .7f), new(b, door - .7f)),
+            (new(b, door - .7f), new(a, door - .7f)), (new(a, door - .7f), new(a, -14))]);
+        float most = 0, back = 0;
+        while (walk.At.Y > man.At.Y && walk.Time < 9)
+        {
+            walk.Go(North, 2.55f, 1 / 60f);
+            back = MathF.Max(back, most - man.At.X * side);
+            most = MathF.Max(most, man.At.X * side);
+        }
+        Assert.InRange(man.At.Y, door - .5f, door + .5f);
+        Assert.True(most > .3f, $"stood {most:0.00} m to the side");
+        Assert.True(back < .05f, $"came out again by {back:0.00} m");
+        Assert.InRange(walk.Slowest, 1.5f, 2.56f);
+        Assert.True(walk.Worst > -.004f);
+        // And on again, past the doorpost.
+        walk.Go(North, 2.55f, 4);
+        Assert.True(man.At.Y > door + 2.5f, $"stood still {door + 2.5f - man.At.Y:0.0} m too early");
+        Assert.True(walk.Wall > -.01f, $"{-walk.Wall:0.00} m in the wall");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-.86f)]
+    [InlineData(-1.1f)]
+    public void NobodyWalksOverTheDogBesideThePlayer(float lane)
+    {
+        var dog = new Vector2(-1, 0);
+        var man = new Passer { At = new(lane, -7), Yaw = 0, Build = Man, Busy = Busy.Walking, Errand = South * 1.3f };
+        var walk = new Walk(new(0, 0), North, man);
+        walk.Press.Dog = (dog, default);
+        float near = 9;
+        while (walk.Time < 9)
+        {
+            walk.Go(default, 0, 1 / 60f);
+            near = MathF.Min(near, man.Body.From(new(dog, 0, new(0, .2f))).Gap);
+        }
+        Assert.True(near > -.005f, $"{-near * 1000:0} mm into the dog");
+        Assert.True(man.At.Y > 3, $"got as far as {man.At.Y:0.0} m");
+        Assert.InRange(walk.Aside(man), .05f, .75f);
+    }
+
+    [Fact]
+    public void WhereThereIsNoRoomForBothTheyWaitForTheDog()
+    {
+        var man = new Passer { At = new(0, -7), Yaw = 0, Build = Man, Busy = Busy.Walking, Errand = South * 1.3f };
+        var walk = new Walk(new(0, 1), North, man);
+        walk.Walls.AddRange([(new(-.45f, 9), new(-.45f, -9)), (new(.45f, 9), new(.45f, -9))]);
+        walk.Press.Dog = (default, default);
+        walk.Go(default, 0, 7);
+        Assert.InRange(man.At.Y, -1.4f, -.3f);
+        // It trots off behind the player.
+        for (int i = 0; i < 120; i++)
+        {
+            walk.Press.Dog = (new(0, i / 60f * 1.5f), South * 1.5f);
+            walk.Go(default, 0, 1 / 60f);
+        }
+        Assert.True(man.At.Y > 0, "stands there still");
+    }
+
     [Fact]
     public void NobodyMindsAPlayerAcrossTheSquare()
     {
@@ -340,7 +410,8 @@ public class PressTests
                     {
                         q.Absorb();
                         q.Going = Press.Past(q, (q.Errand * q.Pace + q.Drift) * dt, People) / dt;
-                        if (Far(q.At + q.Going * dt) is var close && close < .2f && close < Far(q.At)) q.Going = default;
+                        // Along a wall, not into it.
+                        if (Shut(q.At, q.Going * dt)) q.Going = !Shut(q.At, new(q.Going.X * dt, 0)) ? new(q.Going.X, 0) : !Shut(q.At, new(0, q.Going.Y * dt)) ? new(0, q.Going.Y) : default;
                         q.At += q.Going * dt;
                         _aside[q] = MathF.Max(_aside[q], MathF.Abs(q.At.X - _lane[q]));
                     }
@@ -381,6 +452,8 @@ public class PressTests
                 if (Far(from + way * s) < radius && Far(from + way * s) < Far(from)) return s - .01f;
             return far;
         }
+
+        private bool Shut(Vector2 from, Vector2 step) => Far(from + step) is var close && close < .2f && close < Far(from);
 
         private float Far(Vector2 p) => Walls.Count == 0 ? 99 : Walls.Min(w => Between(p, w).Length());
 

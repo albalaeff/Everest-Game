@@ -492,7 +492,8 @@ internal sealed partial class Crowd
                         push += right * way * urgency;
                         if (ahead < .75f && Abs(side) < .38f) pace *= Mathf.Clamp((ahead - .3f) * 2.2f, squeeze ? .6f : .12f, 1);
                     }
-                    if (r < elbow) push -= d / r * (elbow - r) * 3.4f;
+                    // Whoever stands there gives no way.
+                    if (r < elbow) push -= d / r * (elbow - r) * (o.There || o.Keeper ? 7 : 3.4f);
                 }
             }
     }

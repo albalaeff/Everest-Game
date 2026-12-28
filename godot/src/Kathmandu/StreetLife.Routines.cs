@@ -247,6 +247,11 @@ internal sealed partial class StreetLife
     private void Act(Walker p, float dt, bool watch)
     {
         if (p.Over is { } over && over.Step(this, p, dt)) return;
+        if (!watch && p.Chat > 0 && p.Hears)
+        {
+            Stand(p, dt, Listening(p));
+            return;
+        }
         if (watch || p.Chat > 0)
         {
             Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here);
@@ -311,6 +316,8 @@ internal sealed partial class StreetLife
         float alignment = Math.Max(0, ahead.Dot(heading));
         float approach = Math.Min(pace, .28f + delta.Length() * 1.8f) * p.Slow;
         p.Aside = Mathf.MoveToward(p.Aside, p.Dodge, dt * 1.6f);
+        // Up against a tree already, the first step is the one to the side.
+        if (p.Stuck > .1f && p.Dodge != 0 && Math.Abs(p.Aside) < .06f) p.Aside = Math.Sign(p.Dodge) * .06f;
         var aside = left * p.Aside;
         if (p.Pass is { About: true } q)
         {
@@ -326,7 +333,7 @@ internal sealed partial class StreetLife
         var velocity = way * p.Speed + aside;
         bool blocked = near && body.TestMove(body.Transform, (velocity.LengthSquared() > .01f ? velocity.Normalized() : heading) * .26f);
         // Straight on is shut, but there is a way round.
-        if (blocked && Math.Abs(p.Dodge) > .05f && !body.TestMove(body.Transform, left * (Math.Sign(p.Dodge) * .09f)))
+        if (blocked && aside.LengthSquared() > .0025f && !body.TestMove(body.Transform, aside.Normalized() * .09f))
             (blocked, velocity, p.Speed) = (false, aside, Mathf.MoveToward(p.Speed, 0, dt * 6));
         if (!blocked)
         {
