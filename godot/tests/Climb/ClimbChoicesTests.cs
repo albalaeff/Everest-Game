@@ -99,6 +99,34 @@ public sealed class ClimbChoicesTests : IDisposable
         Assert.Equal(saved, File.ReadAllText(path));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void StartOverKeepsTheClimberAndBoundsOutdatedPackAmounts(int direction)
+    {
+        const int seed = 7;
+        var mountain = new Mountain(TestIcefall.Knowledge);
+        var choices = Choices();
+        var most = mountain.Route.PackNumbers.Most[PackItem.Water];
+        var older = new Dictionary<PackItem, double>(choices.Pack)
+        {
+            [PackItem.Water] = direction < 0 ? -1 : most + 1,
+        };
+        (choices with { Pack = older }).Store(_folder);
+        var path = Path.Combine(_folder, ClimbChoices.FileName);
+        var saved = File.ReadAllText(path);
+        var kept = ClimbChoices.Load(_folder);
+        Assert.NotNull(kept);
+        var bounded = new Dictionary<PackItem, double>(choices.Pack)
+        {
+            [PackItem.Water] = direction < 0 ? 0 : most,
+        };
+        var expected = mountain.Scenario(seed, choices.Answers, choices.Kit, training: true, bounded, alone: true);
+
+        Assert.Equal(JsonState.Text(expected), JsonState.Text(kept.Make(mountain, seed)));
+        Assert.Equal(saved, File.ReadAllText(path));
+    }
+
     [Fact]
     public void NoFolderNoFileOrABrokenFileIsNoChoices()
     {
