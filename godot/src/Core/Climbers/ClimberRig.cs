@@ -114,7 +114,7 @@ public sealed class ClimberRig
         var sway = 0.04 * pace * Math.Sin(2 * Math.PI * phase);
         _places[Pelvis] = hips;
         _turns[Pelvis] = Quat.FromEuler(-lean * 0.3, twist, sway, EulerOrder.Yxz);
-        Child(Spine, Pelvis, SpineFrom, -lean * 0.3, -twist * 0.6, -sway * 0.6);
+        Child(Spine, Pelvis, SpineFrom, -lean * 0.3, -twist * 0.6, -sway * 0.6 - stance.PackLean);
         Child(Chest, Spine, ChestFrom, -lean * 0.4 - 0.025 * breath, -twist * 0.9, -sway * 0.3);
         Child(Neck, Chest, NeckFrom, lean * 0.3 + 0.025 * breath, 0, sway * 0.3);
         Child(Head, Neck, HeadFrom, 0, 0, 0);
