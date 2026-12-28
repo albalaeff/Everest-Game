@@ -31,7 +31,7 @@
     "wrangler": "^4.173.1"
   },
   "dependencies": {
-    "pixi.js": "^8.23.0",
+    "pixi.js": "^8.24.0",
     "three": "^0.187.0"
   }
 }
