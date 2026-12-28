@@ -225,6 +225,7 @@ jobs:
           mkdir -p build/windows/Credits
           cp ../LICENSE.md KATHMANDU.md build/windows/
           cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
+          cp sounds/city/CREDITS.md build/windows/Credits/city-audio-CREDITS.md
           cp animals/LICENSE.md build/windows/Credits/animals-LICENSE.md
           cp fonts/*-OFL.txt build/windows/Credits/
 
