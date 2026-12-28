@@ -32,7 +32,9 @@ public partial class City : Node3D
         Name = "OnFoot",
         CollisionLayer = 32,
         CollisionMask = 1 | 2 | 4 | 8 | 16,
-        FloorSnapLength = .25f
+        FloorSnapLength = .25f,
+        // No ground moves here. Without this the engine takes a cart that is walked into for one that does, and the player goes along with it.
+        PlatformFloorLayers = 0
     };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
@@ -117,6 +119,8 @@ public partial class City : Node3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
+        // What was only needed to build all this goes now: over a hundred megabytes, and a halt if it went in the middle of a walk.
+        Screens.Sweep();
         if (_checking) CallDeferred(nameof(CheckCity));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_CROWD") != "") CallDeferred(nameof(WatchCrowd));

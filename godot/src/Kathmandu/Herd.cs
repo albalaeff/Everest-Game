@@ -20,7 +20,7 @@ internal sealed class Herd
     internal sealed class Animal : IFurred
     {
         internal readonly Mind Mind;
-        internal readonly StaticBody3D Solid;
+        internal readonly AnimatableBody3D Solid;
         internal readonly Vector4 Coat;
         private readonly BoxShape3D _box;
         private readonly CollisionShape3D _shape;
@@ -42,7 +42,7 @@ internal sealed class Herd
         internal Animal(Mind mind, Vector4 coat, string name)
         {
             (Mind, Coat) = (mind, coat);
-            Solid = new StaticBody3D { Name = name, CollisionLayer = 8, CollisionMask = 0 };
+            Solid = new() { Name = name, CollisionLayer = 8, CollisionMask = 0, SyncToPhysics = false };
             Solid.AddChild(_shape = new CollisionShape3D { Shape = _box = new BoxShape3D() });
         }
 

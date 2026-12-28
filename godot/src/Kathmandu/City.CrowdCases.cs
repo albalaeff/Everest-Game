@@ -32,14 +32,26 @@ public partial class City
     // Something solid from the ground up, as high as a wall. One of glass can be filmed through.
     private void Wall(float x, float z, float wide, float deep, bool glass = false)
     {
-        var size = new Vector3(wide, 2.4f, deep);
-        var wall = new StaticBody3D { CollisionLayer = 1, Position = Spot(x, z) + Vector3.Up * 1.2f };
-        wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
         var made = new StandardMaterial3D { AlbedoColor = new("9c6a52"), Roughness = .9f };
         if (glass) (made.AlbedoColor, made.Roughness, made.Transparency) = (new(.75f, .85f, .9f, .16f), .1f, BaseMaterial3D.TransparencyEnum.Alpha);
-        wall.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = made });
-        AddChild(wall);
-        _props.Add(wall);
+        Block(new StaticBody3D { CollisionLayer = 1, Position = Spot(x, z) + Vector3.Up * 1.2f }, new(wide, 2.4f, deep), made);
+    }
+
+    // Something on wheels, a metre wide, that rolls from one place to another at so many metres a second.
+    private void Cart(float x, float z, float toX, float toZ, float pace)
+    {
+        var cart = new AnimatableBody3D { CollisionLayer = 8, SyncToPhysics = false, Position = Spot(x, z) + Vector3.Up * .55f };
+        Block(cart, new(1, 1, 1.4f), new StandardMaterial3D { AlbedoColor = new("4f6b52"), Roughness = .9f });
+        var to = Spot(toX, toZ) + Vector3.Up * .55f;
+        cart.CreateTween().SetProcessMode(Tween.TweenProcessMode.Physics).TweenProperty(cart, "position", to, cart.Position.DistanceTo(to) / pace);
+    }
+
+    private void Block(PhysicsBody3D body, Vector3 size, Material made)
+    {
+        body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = made });
+        AddChild(body);
+        _props.Add(body);
     }
 
     // A flat place in Ratna Park with nothing about, where nobody has their way.
@@ -349,6 +361,24 @@ public partial class City
             Must("dog-gap", far < 1.8f, $"Rudi stayed {far:0.0} m behind");
             Must("dog-gap", _toDog > -.02f, $"Rudi was {-_toDog * 1000:0} mm in somebody");
             Say("dog-gap", $"Rudi went round them and is {far:0.0} m from the player, {_toDog * 1000:0} mm from anybody at the nearest");
+            Clear();
+        }
+
+        if (Asked("cart"))
+        {
+            // Up behind a cart that rolls on at a stroll, and one that brushes past the player and edges them aside.
+            Cart(0, 2.6f, 0, -4.4f, 1.2f);
+            var seen = await Play("cart", Spot(0, 4.4f), 0, "W4.5", "2.6,1.5,1");
+            if (OS.GetEnvironment("EVEREST_KTM_TRACE") != "") Trace(seen, 1.2f, 4.5f, 6);
+            var behind = seen.Where(m => m.Time > 2.5f).Select(m => -m.Speed.Z).ToList();
+            Must("cart", behind.Min() > 1.1f && behind.Max() < 1.3f, $"went at {behind.Min():0.00} to {behind.Max():0.00} m/s behind one at 1.20");
+            Clear();
+            Cart(.88f, 2.6f, .68f, -2.6f, 1.2f);
+            seen = await Play("cart", Spot(0, 0), 0, "4", "2.6,1.5,1");
+            float along = seen.Max(m => Mathf.Abs(m.At.Z - seen[0].At.Z)), aside = seen.Max(m => Mathf.Abs(m.At.X - seen[0].At.X));
+            Must("cart", along < .03f, $"carried the player {along * 100:0} cm along");
+            Must("cart", aside is > .02f and < .15f, $"edged the player {aside * 100:0} cm aside");
+            Say("cart", $"{behind.Min():0.00} to {behind.Max():0.00} m/s behind one at 1.20. One that brushed past edged the player {aside * 100:0} cm aside and carried them {along * 1000:0} mm along");
             Clear();
         }
 

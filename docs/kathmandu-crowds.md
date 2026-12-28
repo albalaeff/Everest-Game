@@ -18,6 +18,7 @@ The keys, the camera and the pace of a free walk are as they were. What comes of
 
 - **The player stays in charge.** The rules only ever take speed away. They don't steer to a gap, pull through it or carry on when the key is let go: the player stands within 3 cm, still sideways if there is no room to square up, and back is back out, the same shoulder last.
 - **Bodies are solid.** Seen from above everybody is a rounded bar, as wide as their shoulders and as deep as their chest, a basket or a sack on the back included. Nobody gets nearer than 8 mm to anybody. A gap that closes stops the player; the collision shape follows the shoulders and is never made thinner than the body.
+- **Behind something slower.** A cart, a cow or a car that goes on ahead is followed at its pace, 5 cm off. Whatever stands is as hard as a wall.
 - **One reaction at a time.** After a shove somebody doesn't react again for 2 to 2.6 s, after a brush for about 2 s, and nobody is ever more than half a metre from their place. They walk back when the player is well past.
 
 ## Who makes room, and how
@@ -63,14 +64,16 @@ Rain keeps nearly half of them away.
 
 ## A word with somebody
 
-Not everybody has something to say. Those who do are people who wait somewhere in the streets, about half of those who have stopped by themselves at the stupa, the old people on its benches, visitors, and whoever keeps a shop.
+Not everybody has something to say. Those who do are people who wait somewhere in the streets, about half of those who have stopped by themselves at the stupa, the old people on its benches, visitors, whoever keeps a shop, and in Asan whoever sells or sits over their tea.
 
 1. The player comes within 2.4 m and looks at them, with nobody and nothing in between. **They look up.**
 2. After a third of a second the prompt comes: **E   Say hello**.
 3. They turn, no further than they have to, put their palms together or nod, and say a word aloud. Half a second later the line stands at the bottom of the screen, with their name.
 4. After six and a half seconds, or as soon as the player walks away, they go back to what they were at: the same place, the same figurine, the same bench.
 
-Nobody in the middle of a prayer, a purchase or a talk can be asked, and nobody through somebody else's shoulder ([Greeting](../godot/src/Kathmandu/Crowds/Greeting.cs)). What they say goes with who they are, where they stand and the hour ([Tales](../godot/src/Core/Kathmandu/Crowds/Tales.cs)), and in a shop with what it sells ([Patter](../godot/src/Core/Kathmandu/Crowds/Patter.cs)). Asked again, they say something else. A crowd whose people can be talked to implements `IHosts`.
+**In Asan** ([Crowd.Talk](../godot/src/Kathmandu/Asan/Crowd.Talk.cs)) one talks over the goods, so the prompt comes from a little further off. Sellers with free hands greet with them and talk along. Those with goods in their hands put them down first. Whoever fries, polishes or strings flowers goes on with it, and only their eyes come up.
+
+Nobody in the middle of a prayer, a purchase or a talk can be asked, and nobody through somebody else's shoulder ([Greeting](../godot/src/Kathmandu/Crowds/Greeting.cs)). What they say goes with who they are, where they stand and the hour ([Tales](../godot/src/Core/Kathmandu/Crowds/Tales.cs)), and in a shop or at a stall with what it sells ([Patter](../godot/src/Core/Kathmandu/Crowds/Patter.cs)). Asked again, they say something else. A crowd whose people can be talked to implements `IHosts`.
 
 **Aloud** they say 42 short words in seven voices, in Nepali or, if they are visitors, in English ([Remarks](../godot/src/Core/Kathmandu/Crowds/Remarks.cs), [recordings](../godot/sounds/city/CREDITS.md#words-in-the-crowd)). Besides a greeting they answer a shove, a brush, or having made room, but not each time: nobody says anything twice in a row, no two speak at once, and monks are never cross. From 1.4 m a word is 6 to 14 dB louder than the street. A few steps on it is lost.
 
@@ -86,8 +89,8 @@ Nobody slides, and nobody snaps into a pose.
 - **From one thing to the next.** The nearest people are posed on the spot by [Live](../godot/src/Kathmandu/Crowds/Live.cs): starting, stopping and changing what they do are blended over the feet that stand. What the contact does comes on top: the shoulders against the hips, the lean, the elbows, the eyes before the head before the chest.
 - **Arms** ([Elbow](../godot/src/Kathmandu/Crowds/Elbow.cs)) lie on what each person wears, measured on their own clothes, and bend round whoever is next to them. The player's own arms do the same.
 - **Small things** go on by themselves, each with its own clock: a glance at a window or at whoever speaks, a hand at the bag strap or the shawl, folded arms, the weight on the other leg.
-- **Clothes.** 106 looks from 43 figures, made by Asan's [Wardrobe](kathmandu-asan.md#the-crowd). Besides Asan's saris, kurtas and school uniforms there are Tibetan dresses with the striped apron, the robes of monks and nuns, topis and felt hats, down jackets, knitted caps and shawls, and visitors with a daypack. Who wears what goes by where they are and what they do there. Sizes differ by a few centimetres, dyes and skin from person to person, and two who look alike aren't put next to each other.
-- **A skirt** hangs from the hips and the knees and not from the shins: it falls straight in front of a bent leg, follows a heel only part of the way, and sinks into the lap of whoever sits down.
+- **Clothes.** 106 looks from 43 figures, made by Asan's [Wardrobe](kathmandu-asan.md#the-crowd). Besides Asan's saris, kurtas and school uniforms there are Tibetan dresses with the striped apron, the robes of monks and nuns, topis and felt hats, down jackets, knitted caps and shawls, and visitors with a daypack. A hem lies close to what is under it and gives way only where that would look through. A wool shawl goes round both arms, one end thrown back over the shoulder. Who wears what goes by where they are and what they do there. Sizes differ by a few centimetres, dyes and skin from person to person, and two who look alike aren't put next to each other.
+- **A skirt** hangs from the hips and the knees and not from the shins: it falls straight in front of a bent leg, follows a heel only part of the way, and sinks into the lap of whoever sits down and lies flat on the bench under them.
 
 | Distance | How they are drawn |
 | --- | --- |
@@ -107,7 +110,7 @@ The distances grow with a narrower field of view.
 | `Figure`, `Troupe`, `Live`, `Elbow` | Somebody to draw, everybody drawn, the near ones posed |
 | `Traveller.Crowd` | The player's own body: short sideways steps, leading shoulder, forearm |
 | `Asan/Crowd.Near`, `StreetLife.People`, `StreetLife.Round` | Asan and the streets |
-| `Greeting`, `Sight`, `IHosts`; Core/…/Crowds: `Tales`, `Patter`, `Kora.Talk` | A word with somebody: who can be asked, what they say, how they go back to what they did |
+| `Greeting`, `Sight`, `IHosts`, `Asan/Crowd.Talk`; Core/…/Crowds: `Tales`, `Patter`, `Kora.Talk` | A word with somebody: who can be asked, what they say, how they go back to what they did |
 | Core/…/Crowds: `Remarks`; `Mouths` | What is said aloud, by whom and when; the voice from where the mouth is |
 | `Keepers`, `Valley.Fronts` (`Till`), `ShopFront.gd` (`keeper`) | Who keeps the small shops, and where they stand |
 | Core/…/Crowds: `Kora`, `Kora.Stops`, `Kora.Walk` | The people at the stupa: who comes when, where they stop, how they walk |
@@ -126,10 +129,10 @@ A new crowd implements `IThrong`: it says who is near and what each is busy with
   EVEREST_KTM_CROWD="0,cases:gap-left+dense" EVEREST_KTM_BAZAAR=/tmp/film …   # a picture every 1/20 s; EVEREST_KTM_VIEW=own or out films through the game's own camera
   ```
 
-  Cases: `sparse`, `gap` (each shoulder from both sides), `back`, `dense`, `wall`, `alleys` (room for two, room for one and a half, room for one with a doorway), `dog`, `busy`. Places: `thamel`, `road`, `durbar`, `stupa`, `hall`. `EVEREST_KTM_EVERY=1` films every tick, `EVEREST_KTM_TRACE=1` prints where everybody was.
-- **A word:** `EVEREST_KTM_CROWD=0,talk` greets one who waits in the street, one who stands and one who sits at the stupa, a visitor and somebody behind a counter, and sees that they look up first, turn, speak, and are back at the same thing afterwards to the millimetre ([City.TalkCheck.cs](../godot/src/Kathmandu/City.TalkCheck.cs)). `0,talk:shop` does one of them (`street`, `stands`, `sits`, `guest`, `shop`).
+  Cases: `sparse`, `gap` (each shoulder from both sides), `back`, `dense`, `wall`, `alleys` (room for two, room for one and a half, room for one with a doorway), `dog`, `cart`, `busy`. Places: `thamel`, `road`, `durbar`, `stupa`, `hall`. `EVEREST_KTM_EVERY=1` films every tick, `EVEREST_KTM_TRACE=1` prints where everybody was.
+- **A word:** `EVEREST_KTM_CROWD=0,talk` greets one who waits in the street, one who stands and one who sits at the stupa, a visitor, somebody behind a counter, and in Asan a seller with free hands, one at work and one over their tea, and sees that they look up first, turn, speak, and are back at the same thing afterwards to the millimetre ([City.TalkCheck.cs](../godot/src/Kathmandu/City.TalkCheck.cs)). `0,talk:shop` does one of them (`street`, `stands`, `sits`, `guest`, `shop`, `stall`, `work`, `tea`), and `asan` goes up to everybody who sells there: all 98 can be asked, at ten in the morning and at five.
 - **Shops:** `tools/check-shop-fronts.gd` sees that nobody stands in the goods.
-- **Close up:** the lab (build with `-p:CheckBazaar=true`) puts a few people on an empty floor and starts in seconds. `tell` measures how far limbs reach into each other. [CrowdLab](../godot/tools/CrowdLab.cs) lists its steps.
+- **Close up:** the lab (build with `-p:CheckBazaar=true`) puts a few people on an empty floor and starts in seconds. `tell` measures how far limbs reach into each other. A look is cut and dyed there as in the city. [CrowdLab](../godot/tools/CrowdLab.cs) lists its steps.
 
   ```sh
   EVEREST_LAB=/tmp/lab EVEREST_LAB_DO="man:m013w:-.45,0:180 man:f003k:.45,0:0 you:0,2.4:0 film:gap:W2:3:side" godot res://tools/crowd-lab.tscn
@@ -143,12 +146,12 @@ A new crowd implements `IThrong`: it says who is near and what each is busy with
 | Somebody by a wall | Case `wall`: the player stops 35 cm before them, who stay out of the wall, and backs away |
 | Somebody comes the other way in an alley | Case `alleys`: the player goes on at 2.4 to 2.5 m/s, nobody stops them and nobody dodges twice. The other gives up to half a metre and walks on |
 | The dog | Case `dog`: passers-by keep 4 cm or more from him, half a metre out of their way. After a gap he can't get through he is back at the player's side |
+| Behind a cart | Case `cart`: eases from 2.55 to its 1.20 m/s in half a second and keeps that pace in every tick. One that edges the player aside in passing doesn't take them along |
 | Sparse and busy streets | Case `sparse`: 2.50 of 2.55 m/s kept past three walkers and two who stand. Case `busy`: 25 m across Asan in 10 s without a stop |
 
 ## Limits
 
 - Asan's motorbike, bicycle and rickshaw are solid and stop for the player, and after a moment find a way round. A shoulder doesn't move them.
-- Asan's sellers can't be asked anything yet.
 - The outside camera goes through people behind the player.
 - Whoever walks up behind the player only notices late.
 - No frame time has been measured on a real graphics card.

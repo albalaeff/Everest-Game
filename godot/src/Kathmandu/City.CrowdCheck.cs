@@ -33,9 +33,9 @@ public partial class City
         Vehicle.Driving = false;
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         bool failed = false;
-        if (ask.Length == 1 || ask.FirstOrDefault(a => a.StartsWith("cases", StringComparison.Ordinal)) is { } cases)
+        if ((ask.Length == 1 ? "cases" : ask.FirstOrDefault(a => a.StartsWith("cases", StringComparison.Ordinal))) is { } cases)
         {
-            var wrong = await Cases(ask.Length == 1 || !ask.Any(a => a.Contains(':')) ? "" : ask.First(a => a.Contains(':')).Split(':')[1]);
+            var wrong = await Cases(cases.Contains(':') ? cases.Split(':')[1] : "");
             foreach (string what in wrong) GD.Print("KTM CROWD FAIL " + what);
             failed = wrong.Count > 0;
         }

@@ -18,7 +18,7 @@ internal interface IThrong
 /// player to slide round, but bodies with shoulders (<see cref="Press"/>), and they answer.</summary>
 internal sealed class Passage : IGround
 {
-    private const uint Walls = 1 | 4 | 8;
+    private const uint Walls = 1 | 4 | 8, Wheels = 8;
     // What the capsule keeps clear beyond the body, and how far off people are looked for.
     private const float Spare = .026f, Within = Press.Outlook + .3f;
 
@@ -64,7 +64,7 @@ internal sealed class Passage : IGround
         var velocity = _feet.Velocity.MoveToward(wish, dt * 22);
         Look();
         var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
-        allowed = Before(allowed, dt);
+        allowed = Behind(Before(allowed, dt));
         Fit();
         var last = _feet.Position;
         _feet.Velocity = new(allowed.X, -2, allowed.Y);
@@ -123,6 +123,34 @@ internal sealed class Passage : IGround
         if (speed < .05f || more < .03f) return velocity;
         float room = Clear(Plan(_feet.Position), velocity / speed, more + speed * dt + .02f, Press.Build.Deep) - more;
         return room >= speed * dt ? velocity : velocity * Max(0, room / (speed * dt));
+    }
+
+    // Behind a cart or a cow that goes on ahead the player falls in at its pace, a few centimetres off. The engine would stop them
+    // dead at every touch, ten times a second.
+    private N2 Behind(N2 velocity)
+    {
+        const float Off = .05f, Ease = .12f, Thin = .01f;
+        float speed = velocity.Length();
+        if (speed < .1f) return velocity;
+        var way = velocity / speed;
+        var ahead = new Vector3(way.X, 0, way.Y) * (Off + Thin + speed * Ease);
+        (_probe.Radius, _cast.CollisionMask) = (_capsule.Radius - Thin, Wheels);
+        (_cast.Transform, _cast.Motion) = (new(Basis.Identity, World(Plan(_feet.Position), .95f)), ahead);
+        var free = _space.CastMotion(_cast);
+        if (free[1] < 1)
+        {
+            _cast.Transform = _cast.Transform.Translated(ahead * free[1]);
+            using var met = _space.GetRestInfo(_cast);
+            if (met.Count > 0 && Plan(met["normal"].AsVector3()) is var away && away.Length() is > .1f and var level)
+            {
+                away /= level;
+                float theirs = -N2.Dot(Plan(met["linear_velocity"].AsVector3()), away), square = -N2.Dot(way, away);
+                float most = theirs + Max(0, (ahead.Length() * free[0] - Thin) * square - Off) / Ease;
+                if (theirs > .05f && speed * square > most) velocity += away * (speed * square - most);
+            }
+        }
+        _cast.CollisionMask = Walls;
+        return velocity;
     }
 
     // The capsule is as narrow as the shoulders are turned, and wide again only where there is room for it.
