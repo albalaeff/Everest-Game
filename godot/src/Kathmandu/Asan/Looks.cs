@@ -27,6 +27,7 @@ internal sealed class Look
     internal Bulk Bulk = null!;
     /// <summary>How far what hangs on the back reaches behind the middle between the feet, and the head ahead of it.</summary>
     internal float Behind, Ahead;
+    internal float PassageBack;
     /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
     internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
 
@@ -36,7 +37,7 @@ internal sealed class Look
         var (half, deep) = Rig.Woman ? (.095f, .135f) : (.105f, .145f);
         bool bent = laden && Load != Prop.Always, packed = bent || Load == Prop.Always;
         // The first few centimetres are clothes.
-        return new(half * size, deep * size, packed && Behind > deep + .05f ? (Behind - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
+        return new(half * size, deep * size, packed && PassageBack > deep + .05f ? (PassageBack - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
     }
 }
 
@@ -273,6 +274,45 @@ internal static class Looks
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
+
+    // Rear extent of the shipped collision profiles, in metres at scale 1. Measured
+    // on a0348138 (Windows run 52346853172). Below the 5 cm pack threshold the
+    // standing capsule alone applies. A hood, fold or strap must never add a pack.
+    private static float Clearance(string outfit) => outfit switch
+    {
+        "f001t" => 0.39916807f,
+        "f002k" => 0.21657236f,
+        "f004t" => 0.45410514f,
+        "f006x" => 0.406354f,
+        "f007c" => 0.21788946f,
+        "f009g" => 0.37055293f,
+        "f011k" => 0.23031628f,
+        "f012g" => 0.41871685f,
+        "f012s" => 0.19297716f,
+        "f012u" => 0.19912595f,
+        "f014k" => 0.18783726f,
+        "f015t" => 0.4003425f,
+        "f016e" => 0.18996896f,
+        "f016k" => 0.1899479f,
+        "f019x" => 0.40952533f,
+        "f020k" => 0.19051437f,
+        "m001x" => 0.38388607f,
+        "m002t" => 0.37526464f,
+        "m003q" => 0.5307108f,
+        "m007t" => 0.38840604f,
+        "m009t" => 0.38057446f,
+        "m011b" => 0.35116673f,
+        "m012t" => 0.36146381f,
+        "m013p" => 0.59361887f,
+        "m014t" => 0.37723267f,
+        "m017q" => 0.52924424f,
+        "m018m" => 0.2096233f,
+        "m019x" => 0.39251631f,
+        "m020m" => 0.19550541f,
+        "m024p" => 0.5978577f,
+        "m025b" => 0.35302463f,
+        _ => 0
+    };
 
     private static (ImporterMesh, Vector3[], Vector3[]) Tailor(Look look, char cut, int seed, bool beads)
     {
@@ -550,6 +590,7 @@ internal static class Looks
         if (rig.Id == "m004") w.Cropped();
         look.Bulk = w.Girth();
         (look.Behind, look.Ahead) = w.Length(pose);
+        look.PassageBack = Clearance(rig.Id + cut);
         var mesh = w.Mesh(out var at, out var normal);
         return (mesh, at, normal);
     }

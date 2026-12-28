@@ -18,6 +18,10 @@ The photographs are visual references only. The project uses its shipped figure 
 - In the live pose, two unused bone interpolation channels carry horizontal lag. The vertex's freedom is stored above the dye and prop bits in UV2.y. Fixed seams have zero freedom. The far mesh reads the baked poses as before. Loose ends are skinned with a damped displacement. There is no cloth solver.
 - The market actors performing hand work keep their native animation players. Their clothing surfaces use the original bone indices. Airport uniforms retain their identification details.
 
+## Clearance
+
+The [original Windows fit log](https://github.com/albalaeff/Everest-Game/actions/runs/52346853172/job/161904075290) records the unscaled back and head extents and scaled gameplay profiles. Only the 31 figures exceeding the existing 5 cm threshold need a separate rear extent. The other 75 keep the regular shoulder capsule. These measurements are fixed by figure and cut so a changed visual seam cannot change the width required for passage. The arm placement solver still uses the current garment surface.
+
 ## Repeating the review
 
 Use a hosted Windows checkout with Godot .NET, the debug build, the mobile renderer, D3D12, 960 × 540, high quality and fixed 60 Hz. Set `EVEREST_KTM_BAZAAR` to a fresh output folder, `EVEREST_KTM_HOUR=9` and `EVEREST_KTM_WARM=90`. Start the Kathmandu scene afresh for each row.

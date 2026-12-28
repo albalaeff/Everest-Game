@@ -21,6 +21,9 @@ public partial class City
         foreach (var look in looks)
         {
             string id = look.Rig.Id + look.Cut;
+            var room = look.Room(1);
+            if (look.Behind > room.Deep + Math.Max(.05f, room.Pack) + .035f)
+                yield return $"garment outside the passage profile: {id}";
             if ((look.Cut == 'm') != look.Role.HasFlag(Role.Monk)) yield return $"robe assigned outside its role: {id}";
             if (look.Meshes.Length != 4) yield return $"missing clothing level: {id}";
             for (int l = 0; l < look.Meshes.Length; l++)

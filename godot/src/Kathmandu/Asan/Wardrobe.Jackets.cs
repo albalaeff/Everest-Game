@@ -179,7 +179,7 @@ internal sealed partial class Wardrobe
             float x = (2 * u - 1) * (.122f - .038f * v);
             float down = Sin(PI * u);
             float height = y - .022f - .041f * v - down * (.053f + .117f * v);
-            float lift = .006f + down * (.021f + .012f * Sin(PI * v) + .005f * Sin(PI * (v * 5 + u)));
+            float lift = .004f + down * (.011f + .006f * Sin(PI * v) + .003f * Sin(PI * (v * 5 + u)));
             var p = worn.On(x, height, -1, lift, new(.009f, .013f));
             return worn.Cling(p) with { Free = (int)(v * down * 5) };
         }, 20, 10, new(.27f, .18f), new(0, y, .3f));

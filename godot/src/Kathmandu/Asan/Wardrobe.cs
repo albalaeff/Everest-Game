@@ -633,11 +633,13 @@ internal sealed partial class Wardrobe
     {
         _worn = _v.Count;
         float y = _r.Bind[_r.Spine2].Origin.Y + .02f, z = -Face(0, y, -1);
-        Ball(new(0, y - .06f, z - .085f * size), new(.15f * size, .215f * size, .085f * size), _ => _r.Spine2, 24, 12, .45f);
-        Ball(new(0, y - .15f, z - .17f * size), new(.115f * size, .095f * size, .04f * size), _ => _r.Spine2, 16, 8, .45f);
+        // Let the padded back give under the straps of the larger daypack.
+        float depth = size > 1 ? .079f : .085f;
+        Ball(new(0, y - .06f, z - depth * size), new(.15f * size, .215f * size, depth * size), _ => _r.Spine2, 24, 12, .45f);
+        Ball(new(0, y - .15f, z - 2 * depth * size), new(.115f * size, .095f * size, .04f * size), _ => _r.Spine2, 16, 8, .45f);
         var main = _tint;
         _tint = new("24262b");
-        Ball(new(0, y - .052f, z - .17f * size), new(.12f * size, .006f, .006f), _ => _r.Spine2, 8, 4, .6f);
+        Ball(new(0, y - .052f, z - 2 * depth * size), new(.12f * size, .006f, .006f), _ => _r.Spine2, 8, 4, .6f);
         Ball(new(0, y + .1f, z - .1f * size), new(.135f * size, .007f, .075f * size), _ => _r.Spine2, 12, 4, .6f);
         // Straps come from under the arms, up the chest, over the shoulders and down to the bag.
         var shoulder = _r.Bind[_r.Arms[0].Upper].Origin;
