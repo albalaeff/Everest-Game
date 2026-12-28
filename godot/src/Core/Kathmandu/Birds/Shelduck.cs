@@ -381,8 +381,12 @@ public sealed class Shelduck : Winged
 
     // ---------------------------------------------------------------- the air
 
+    // Distance to fly past the landing place before banking back towards it.
+    private float _turnBeyond;
+
     private void TakeOff()
     {
+        _turnBeyond = 34;
         _scare = -1;
         LiftedSide = 0;
         Launch(Max(.6f, _swim), 0);
@@ -509,10 +513,12 @@ public sealed class Shelduck : Winged
     // Whether the way on leads past its place, so that it must turn.
     private static bool Return(float left) => left < 42;
 
+    private const float LookAhead = 26;
+
     private float Course(float along)
     {
         // Along the middle of the river: towards its lane some way ahead.
-        float off = Math.Clamp((Lane - At.X) / 26, -.8f, .8f);
+        float off = Math.Clamp((Lane - At.X) / LookAhead, -.8f, .8f);
         return along > 0 ? Atan(off) : PI - Atan(off);
     }
 
@@ -533,7 +539,7 @@ public sealed class Shelduck : Winged
                 {
                     _pair.High = Max(_pair.High, Roofs() + 6);
                     // High enough over the roofs, and far enough past the place to line up for it.
-                    if (left > -34) break;
+                    if (left > -_turnBeyond) break;
                     if (high > _pair.High - 3) _pair.On = Pair.Stage.Turn;
                 }
                 else if (left < fall + 2) _pair.On = Pair.Stage.Final;
@@ -542,7 +548,14 @@ public sealed class Shelduck : Winged
                 if (Vector3.Dot(Way(Yaw), new(0, 0, -_pair.Along)) > .82f) (_pair.On, _pair.Along) = (Pair.Stage.Back, -_pair.Along);
                 break;
             case Pair.Stage.Back:
-                if (left < 20) _pair.On = Pair.Stage.Out;
+                if (left < 20)
+                {
+                    // A tight turn can leave the pair too far abeam to descend.
+                    // Repeating it draws the same loop forever. Leave three
+                    // steering distances to line up before the glide starts.
+                    _turnBeyond = fall + 3 * LookAhead;
+                    _pair.On = Pair.Stage.Out;
+                }
                 else if (left < fall + 2 && Abs(At.X - Lane) < 2.5f) _pair.On = Pair.Stage.Final;
                 break;
         }
