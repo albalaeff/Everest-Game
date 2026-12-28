@@ -36,7 +36,7 @@ def topology(folder, h):
             yield idx[corners]
 
 
-def face(p):
+def face(p, jaw=0):
     """Shape the skull, eye sockets, stop and lips in a single continuous skin."""
     x, y, z = p.T
     out, f = abs(x), -z
@@ -47,7 +47,8 @@ def face(p):
     centre = smooth(0.059, 0, out)
     high = y + 0.019 * dome + 0.018 * crown * centre
     high -= 0.018 * smooth(0.669, 0.620, y)
-    ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.048 * smooth(0.362, 0.464, f)
+    # Carry the bridge forward from the stop, leaving the eye sockets in place.
+    ahead = f + 0.003 * smooth(0.23, 0.34, f) - 0.025 * smooth(0.368, 0.464, f)
     ahead += (0.009 + 0.006 * centre) * dome * smooth(0.265, 0.350, f)
     wide = x * (1.85 + 0.074 * dome - 0.25 * smooth(0.363, 0.420, f))
     # Carry the skin surrounding the lids with the globes, easing the orbit
@@ -59,18 +60,22 @@ def face(p):
     wide += near * smooth(0, 0.013, out) * (np.sign(x) * projected - wide)
     high += near * (0.698 + 1.72 * b - 0.042 * a - high)
     ahead += near * (0.362 + 1.61 * (np.cos(angle) * c + np.sin(angle) * a) - ahead)
-    # Round the whisker pads into the short bridge. The lips fall furthest
-    # just outside the chin, curving back up at the corners of the mouth.
-    jowl = smooth(0.375, 0.430, f) * smooth(0.674, 0.644, y) * smooth(0.617, 0.637, y)
-    lobe = np.exp(-(((out - 0.016) / 0.012) ** 2))
-    ahead += 0.011 * jowl * lobe
-    high -= jowl * (0.003 + 0.010 * lobe)
-    # The soft lower lip shows between the two pads when the jaw is closed.
-    chin = smooth(0.650, 0.627, y) * smooth(0.364, 0.419, f) * smooth(0.022, 0.004, out)
-    high -= 0.010 * chin
-    ahead += 0.006 * chin
-    wide += 0.073 * x * jowl
-    high -= 0.006 * smooth(0.646, 0.620, y) * smooth(0.361, 0.405, f)
+    # The upper flews hang over the jaw. Use the skin weights to carry the
+    # folds round the corners without stamping their shape into the lower lip.
+    front = smooth(0.375, 0.428, f)
+    jowl = front * smooth(0.676, 0.643, y) * (1 - jaw)
+    pad = np.exp(-(((out - 0.014) / 0.016) ** 2))
+    edge = smooth(0.654, 0.634, y)
+    ahead += jowl * (0.003 + 0.005 * pad - 0.002 * edge)
+    high -= jowl * (0.003 + 0.009 * smooth(0, 0.017, out) + 0.002 * edge)
+    wide += x * jowl * (0.09 + 0.065 * edge)
+    # Keep the lower rim nearly level along the incisors. Round the chin
+    # underneath it and set the sides back inside the loose upper lips.
+    chin = jaw * front * smooth(0.656, 0.635, y)
+    high -= chin * (0.006 + 0.003 * smooth(0.007, 0.021, out))
+    ahead += chin * (0.004 * smooth(0.020, 0.003, out) - 0.002 * edge)
+    wide -= x * chin * 0.055
+    high -= 0.005 * smooth(0.644, 0.620, y) * smooth(0.361, 0.405, f)
     # A low, rounded triangle with a fuller bottom edge. Broaden the
     # septum below the nostrils without pulling out the wings at the side.
     leather = smooth(0.426, 0.454, f) * smooth(0.636, 0.657, y)
@@ -81,7 +86,7 @@ def face(p):
     top = 0.662 + 1.50 * (y - 0.668) + 0.002 * smooth(0.002, 0.011, out)
     top += lower * (0.0057 * smooth(0.002, 0.011, out) - 0.0025)
     high += (top - high) * leather
-    ahead += 0.008 * leather
+    ahead += 0.011 * leather
     # Match the shaded nares in beast.gdshader, including their sloping
     # walls and the central groove running down to the upper lip.
     offset = high - 0.661
@@ -135,7 +140,9 @@ def save(folder):
     x, y, z = original.T
     skull = smooth(0.203, 0.305, -z) * smooth(0.495, 0.615, y)
     ear = w("Ear1", "Ear2", "Ear3")
-    delta = (face(original) - original) * skull[:, None]
+    lower_jaw = ("Jaw", "Tongue1", "Tongue2")
+    jaw = sum(h.w[:, names.index(key)] for key in lower_jaw)
+    delta = (face(original, jaw) - original) * skull[:, None]
     # Relax the displacement between the brow and cheek. Smooth across UV
     # seams, never across the free eyelid margins, nostrils or lip opening.
     orbit = np.linalg.norm(np.c_[abs(x) - 0.0255, y - 0.704, z + 0.3585], axis=1)
@@ -156,7 +163,7 @@ def save(folder):
             h.w[:, names.index("Head")] += h.w[:, i]
             h.w[:, i] = 0
         elif name.startswith(("Eye", "Lid", "Jaw", "Tongue", "Lip")):
-            at = face(at[None, :])[0]
+            at = face(at[None, :], float(name in lower_jaw))[0]
         bones[i] = name, parent, at
 
     # Round off the tucked flank and fill out the feathered lower legs.
@@ -192,7 +199,7 @@ def save(folder):
     muzzle *= h.kind == 0
     hair += (0.005 + 0.006 * smooth(0, 0.021, abs(x))) * muzzle + paws * 0.026
     hair += 0.008 * smooth(0.639, 0.619, y) * smooth(0.375, 0.420, -z)
-    comb += np.c_[2.1 * np.tanh(100 * x) * muzzle, -2.6 * muzzle, -0.54 * muzzle]
+    comb += np.c_[1.6 * np.tanh(90 * x) * muzzle, -3.0 * muzzle, -0.45 * muzzle]
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
     comb += np.c_[x * 0.6, -1.5 * mane / 0.075 + 0.32 * tail, 0.25 * girth + 0.39 * tail]
     # Leave the corners of the eyes and nose on their own procedural UVs.

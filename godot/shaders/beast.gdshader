@@ -124,6 +124,17 @@ void fragment() {
 		rough = .30;
 		shine = .5;
 		open = mix(max(open, .35), 1., bare);
+		if (cavalier) {
+			// The folded lining stays dark inside the cheeks. Only the front
+			// of the tongue reaches daylight as the jaw and lips part.
+			float tip = smoothstep(.359, .423, -v_bind.z);
+			float groove = (1. - smoothstep(.0004, .0038, abs(v_bind.x))) * bare;
+			c *= mix(vec3(.22, .14, .17), vec3(.94, .89, .93), bare);
+			c *= (.32 + .68 * tip) * (1. - .23 * groove);
+			open *= mix(.28, 1., tip);
+			rough = mix(.42, .27, bare);
+			shine *= .28 + .58 * tip;
+		}
 	} else if (kind == 4) {
 		c = mix(vec3(.62, .54, .40), vec3(.40, .29, .15), smoothstep(.3, .8, soft_noise(v_bind * 300.)) * .7);
 		rough = .28;
@@ -154,6 +165,9 @@ void fragment() {
 			shine = mix(shine, .42, rim);
 			float tear = pow(max(0., dot(NORMAL, VIEW)), 6.) * smoothstep(-.016, -.008, orbit.y);
 			EMISSION = vec3(.063, .068, .075) * rim * tear;
+			float lip = bare * smoothstep(.381, .414, -v_bind.z) * (1. - smoothstep(.630, .643, v_bind.y));
+			rough = mix(rough, .33, lip);
+			shine = mix(shine, .38, lip);
 		}
 		BACKLIGHT = c * vec3(.30, .09, .06) * bare;
 		up = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);

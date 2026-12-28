@@ -88,12 +88,14 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     russet = mix(russet, copper, ear)
     milk = mix(dye("fbf8f0"), dye("d8c5a9"), 0.13 + 0.18 * bloom + 0.31 * step(81, 2, z))
     # A soft grey shadow just below the nose, warm hair around the mouth.
-    muzzle_hair = step(435, 457, x) * step(667, 650, z)
-    silver = step(15, 2, out + 2.3 * fringe) * muzzle_hair
-    milk = mix(milk, dye("908783"), silver * 0.67)
-    cleft = step(3.7, 0.4, out + 0.7 * fringe) * muzzle_hair
-    milk = mix(milk, dye("503d39"), cleft * 0.59)
-    milk = mix(milk, dye("db9f8d"), 0.60 * step(643, 622, z) * chin.clip(0, 1) * step(17, 3, out))
+    muzzle_hair = step(429, 453, x) * step(667, 652, z)
+    silver = step(14, 2, out + 2.8 * fringe) * muzzle_hair
+    milk = mix(milk, dye("887d78"), silver * 0.64)
+    # The centre part fades into pale, downward-growing hairs above the lip.
+    cleft = step(3.4, 0.5, out + fringe) * muzzle_hair * step(636, 654, z)
+    milk = mix(milk, dye("574845"), cleft * 0.43)
+    down = step(638, 629, z + 1.7 * fringe) * step(382, 420, x) * step(17, 4, out)
+    milk = mix(milk, dye("d29c8d"), down * (0.69 + 0.12 * fleck))
     colour = mix(milk, russet, patch)
     long_hair = step(0.009, 0.048, length)
     tone = 0.072 * fine + 0.085 * strand + (0.055 + 0.075 * long_hair) * lock
@@ -103,6 +105,9 @@ def paint(folder, h, bones, comb, grow, bare, open_, original, size=2048):
     # and the texture of the nose itself come from the shared animal shader.
     skin = mix(dye("221813"), dye("875146"), ear * 0.65 + 0.20 * fleck)
     skin = mix(skin, dye("68413b"), step(15, 6, z) * (0.71 + 0.42 * fleck))
+    # A muted brown lip rim with warmer skin just inside the chin.
+    lip = step(382, 411, x) * step(655, 639, z)
+    skin = mix(skin, mix(dye("362220"), dye("72453e"), down), lip)
     skin = mix(skin, dye("100e10"), step(1.3, 0.75, orbit))
     colour = mix(colour, skin, bare)
     colour = mix(colour, dye("19171a") * (1 + 0.30 * fleck)[..., None], nose)
