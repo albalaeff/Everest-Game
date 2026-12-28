@@ -491,6 +491,8 @@ public partial class City : Node3D
             _life.Draw();
             _visitors.Strays(_life.Strays(Streets.Stupa, 95));
             _visitors.Step(dt, eye, Player);
+            // Seen from outside, the player stands on the same soft dark as everybody else.
+            if (_outsideView && !Driving && !AtDoor && !Loading) _troupe.Pool(Player, _yaw, .62f, .7f);
             _troupe.End();
             _occupants.Step(dt, eye);
             _life.Animals.Show(eye);

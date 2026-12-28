@@ -17,6 +17,8 @@ internal sealed partial class Valley
 
     internal Shrine.Precinct Boudhanath { get; private set; } = null!;
     internal StupaPigeons BoudhaBirds { get; private set; } = null!;
+    // Shops light the paving before them after dark.
+    private readonly Shrine.Shades _feet = new() { Lit = true };
 
     // How many numbers each street that moved took from the city's stream where it lay before. The first link of
     // the loop stands for the whole of it.
@@ -52,6 +54,7 @@ internal sealed partial class Valley
             p.Y = _m.Sill = Grade.Height(p);
             _m.Box(p - Y(.75f), new(at.Width - .2f, 1.5f, at.Depth - .2f), new("968479"), at.Turn, Finish.Stone, 0, true);
             var kit = HouseKit.OnSquare(_parts, _m, i, Stupa, p.Y);
+            kit.Darken(_feet, p => Grade.Height(p));
             _sites.Add(new(kit, p.Y, false, false));
             _built.Add(kit.Plan);
         }
@@ -73,9 +76,12 @@ internal sealed partial class Valley
             middle.Y = _m.Sill = Grade.Height(front);
             Footing(middle, at.Width, at.Depth, at.Turn);
             _block++;
-            Lay(HouseKit.OnLane(_parts, _m, i, Stupa, middle.Y));
+            var kit = HouseKit.OnLane(_parts, _m, i, Stupa, middle.Y);
+            kit.Darken(_feet, p => Grade.Height(p));
+            Lay(kit);
         }
         _m.Sill = 0;
+        _feet.Lay(_root);
     }
 
     // Takes away the houses that stand on a plot, and what they stood on. A neighbour who shared their footing keeps his part of it.

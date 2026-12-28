@@ -83,7 +83,13 @@ public partial class BoudhaLab : Node3D
         parts.Surface.SetShaderParameter("square_middle", Vector2.Zero);
         for (int i = first; i <= last; i++) _ring.Add(HouseKit.OnSquare(parts, mesh, i, Vector3.Zero, 0));
         for (int i = 0; lanes && i < BoudhaHouses.Waysides.Length; i++) _ring.Add(HouseKit.OnLane(parts, mesh, i, Vector3.Zero, 0));
-        foreach (var kit in _ring) kit.Build(false);
+        var feet = new Shades { Lit = true };
+        foreach (var kit in _ring)
+        {
+            kit.Build(false);
+            kit.Darken(feet, _ => 0);
+        }
+        feet.Lay(this);
         if (lanes) Alleyway.Build(parts, mesh, Vector3.Zero, _ => 0);
         GD.Print($"LAB ring {last - first + 1} houses, {parts.Pieces} parts, {mesh.Pieces} pieces");
         parts.Flush();

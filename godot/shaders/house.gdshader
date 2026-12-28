@@ -365,8 +365,10 @@ void fragment() {
             base = mix(base, mix(base * 1.25, vec3(.40, .37, .32), .7) * (.86 + .24 * body), gone * .7);
             relief -= .002 * gone;
         }
-        float splashed = smoothstep(.55, .05, high) * (.5 + .5 * mid.b);
-        base = mix(base, vec3(.27, .235, .19) * (.8 + .3 * grit), splashed * .55);
+        // Rain throws the dirt of the paving up the wall: solid at the foot, then in spatters, here a hand high and there to the knee.
+        float splashed = smoothstep(-.08, .16, .06 + .62 * mid.b * mid.b + .34 * (grit - .5) - high);
+        base = mix(base, base * vec3(.40, .36, .31) + vec3(.022, .018, .013), splashed * .72);
+        base *= 1. - .5 * smoothstep(.11, 0., high);
         dirt = .5;
         rough = .9;
     } else if (kind == 23.) { // The square's own boards
