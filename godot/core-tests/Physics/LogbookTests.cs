@@ -161,6 +161,27 @@ public class LogbookWhatTheClimbWasTests
     }
 
     [Fact]
+    public void WritesALaterDeathWithoutChangingTheRecordedArrivalOrExposure()
+    {
+        var log = new Logged();
+        log.Play(1, [Walk("anna", Direction.Right)]);
+        log.WalkTo(91);
+        var arrived = log.Logbook.Page("anna");
+        Assert.NotNull(arrived.Arrived);
+        Assert.Null(arrived.Died);
+
+        log.Physics.Kill("anna", log.Expedition.Step);
+        log.Play(1);
+        var died = log.Logbook.Page("anna");
+
+        Assert.True(log.Physics.Climber("anna").Dead);
+        Assert.True(log.Clock.TimeOfDay > arrived.Arrived.Value);
+        Assert.Equal(arrived with { Died = log.Clock.TimeOfDay }, died);
+        log.Play(5);
+        Assert.Equal(died, log.Logbook.Page("anna"));
+    }
+
+    [Fact]
     public void GoesOnExactlyFromASave()
     {
         var log = new Logged();
