@@ -118,7 +118,8 @@ public sealed class WatchPages
             _pausedAt = (elapsed, done, along);
             return;
         }
-        _skipped = (_skipped.Seconds + Math.Max(0, elapsed - paused.Elapsed), _skipped.Metres + Math.Max(0, done - paused.Done));
+        // Exclude route movement in either direction while the activity was paused.
+        _skipped = (_skipped.Seconds + Math.Max(0, elapsed - paused.Elapsed), _skipped.Metres + (done - paused.Done));
         _recorded.Add(new TrackStretch(along));
         _pausedAt = null;
     }
