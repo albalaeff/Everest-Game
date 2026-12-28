@@ -151,9 +151,9 @@ internal sealed partial class Press
         float look = Math.Clamp(.5f + .42f * fast, .9f, 1.75f), first = 99;
         foreach (var q in near)
         {
-            var (ahead, aside, deep, wide) = Then(q);
-            if (ahead + deep < -.04f || ahead - deep > look || MathF.Abs(aside) - wide > .33f) continue;
-            first = MathF.Min(first, ahead - deep);
+            var (nearEnd, farEnd, low, high) = Then(q);
+            if (farEnd < -.04f || nearEnd > look || low > .33f || high < -.33f) continue;
+            first = MathF.Min(first, nearEnd);
         }
         if (first > 90) return null;
         first = MathF.Max(first, -Build.Half);
@@ -168,22 +168,24 @@ internal sealed partial class Press
         _abreast.Clear();
         foreach (var q in near)
         {
-            var (ahead, aside, deep, wide) = Then(q);
-            if (ahead + deep > first && ahead - deep < last && MathF.Abs(aside) - wide < 1.2f) _abreast.Add((aside - wide, aside + wide, q));
+            var (nearEnd, farEnd, low, high) = Then(q);
+            if (farEnd > first && nearEnd < last && low < 1.2f && high > -1.2f) _abreast.Add((low, high, q));
         }
         _abreast.Sort((a, b) => a.Low.CompareTo(b.Low));
         // Somebody who comes the other way and is already making room will be further over by the time the player is there.
-        (float Ahead, float Aside, float Deep, float Wide) Then(Passer q)
+        (float Near, float Far, float Low, float High) Then(Passer q)
         {
-            var place = Place(q, at, way, left);
+            var body = q.Body;
+            var off = body.At - at;
+            float ahead = Vector2.Dot(off, way), aside = Vector2.Dot(off, left);
             if (q.Busy == Busy.Walking)
-                place.Aside += Vector2.Dot(q.Going, left) * Math.Clamp(place.Ahead / MathF.Max(.5f, fast - Vector2.Dot(q.Going, way)), 0, .6f);
-            return place;
+                aside += Vector2.Dot(q.Going, left) * Math.Clamp(ahead / MathF.Max(.5f, fast - Vector2.Dot(q.Going, way)), 0, .6f);
+            return (ahead - body.Reach(-way), ahead + body.Reach(way), aside - body.Reach(-left), aside + body.Reach(left));
         }
         float Could(float a, Passer? right, float b, Passer? other)
         {
             if (right != null) a = Vector2.Dot(right.At - at, left) + right.Home.Reach(left) - Give(right, -left, .4f, near, ground).All;
-            if (other != null) b = Vector2.Dot(other.At - at, left) - other.Home.Reach(left) + Give(other, left, .4f, near, ground).All;
+            if (other != null) b = Vector2.Dot(other.At - at, left) - other.Home.Reach(-left) + Give(other, left, .4f, near, ground).All;
             return b - a;
         }
 
@@ -207,13 +209,6 @@ internal sealed partial class Press
     }
 
     private readonly List<(float Low, float High, Passer Who)> _abreast = [];
-
-    private static (float Ahead, float Aside, float Deep, float Wide) Place(Passer q, Vector2 at, Vector2 way, Vector2 left)
-    {
-        var body = q.Body;
-        var off = body.At - at;
-        return (Vector2.Dot(off, way), Vector2.Dot(off, left), body.Reach(way), body.Reach(left));
-    }
 
     private static (float Far, Passer? Who) Ahead(Vector2 at, Vector2 way, IReadOnlyList<Passer> near)
     {
