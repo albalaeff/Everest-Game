@@ -142,6 +142,7 @@ int swatch(int w) {
 	if (w == 23) return 6;
 	if (w == 24) return 7;
 	if (w == 17) return 8;
+	if (w == 26) return 9;
 	return 0;
 }
 
@@ -301,7 +302,7 @@ void fragment() {
 			vec3 relief = (tu * slope.x - tv * slope.y) * scale * near;
 			if (weave != 2) ROUGHNESS = yarn.b;
 			bool nap = weave == 6 || weave == 17 || weave == 23;
-			bool trim = weave == 20 || weave == 21 || weave == 23 || weave == 24;
+			bool trim = weave == 20 || weave == 21 || weave == 23 || weave == 24 || weave == 26;
 			c *= 1. + (yarn.a - .5) * (nap ? .91 : .72) * near;
 			if (weave == 18) c *= mix(vec3(1.), vec3(1.14, 1.11, 1.06), cloth * near);
 
@@ -313,7 +314,7 @@ void fragment() {
 					v_rest.y + .19 * abs(v_rest.x) - .15 * v_rest.z);
 				sheet = mix(sheet, vec2(sheet.y * .79, -sheet.x), v_fold.y);
 				vec2 offset = fract(seed * vec2(5.7, 8.3));
-				vec4 tuck = texture(fabric, vec3(sheet / .48 + offset, 9.));
+				vec4 tuck = texture(fabric, vec3(sheet / .48 + offset, 10.));
 				float waist = 1. - smoothstep(.035, .22, abs(v_rest.y - 1.03));
 				float fullness = .66 + .24 * waist + .54 * v_fold.x;
 				if (weave == 16 || weave == 17) fullness *= .72;

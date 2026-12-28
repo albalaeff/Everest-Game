@@ -68,14 +68,11 @@ internal sealed class Live
         float yaw = f.Yaw + (pass?.Swivel ?? 0);
         dt = Max(dt, 1e-4f);
         // Somebody who was put elsewhere starts afresh there.
-        bool reset = !Drawn || (here - _was).LengthSquared() > .36f || dt > .15f;
-        if (reset)
-        {
-            Feet.Reset();
-            _was = here;
-            (_wrap, _hem) = (default, default);
-            if (Drawn) (_velocity, _since) = (default, 0);
-        }
+        bool moved = (here - _was).LengthSquared() > .36f;
+        if (moved) { Feet.Reset(); _was = here; }
+        // A slow render can invalidate cloth inertia without disturbing foot contacts.
+        bool reset = !Drawn || moved || dt > .15f;
+        if (reset) (_wrap, _hem) = (default, default);
         // The people of the streets move with the engine's ticks. A frame may come between two of them.
         _since += dt;
         if (here != _was || _since > .034f)

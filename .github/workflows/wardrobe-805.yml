@@ -6,6 +6,7 @@ on:
     paths: [".github/workflows/wardrobe-805.yml"]
 permissions:
   contents: read
+  actions: read
 
 jobs:
   fittings:
@@ -75,7 +76,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:EVEREST_LAB = "$env:RUNNER_TEMP\looks"
-          $env:EVEREST_LAB_DO = 'man:f019x:0,0:0:Idle:Browse you:0,3:0 film:pack:-2:6:@.96,1.42,-.08,1.27,52|@.32,1.46,-1.12,1.25,50|@-.6,1.44,.98,1.24,54 clear man:m008m:0,0:10:Idle:Count you:0,3:0 film:robe:-1:5:@-.5,1.22,-1.82,.94,55|@.72,1.35,1.35,1.1,54 clear man:m008d:-.43,0:10 man:f017c:.43,0:-10 you:0,3:0 film:layers:-.75:6:@.06,1.32,-1.75,1.05,51 clear man:f012g:0,0:0:Walking::0,.85 you:0,3:0 film:school:-1:5:@1,1.29,1,.93,58 clear man:m001x:-.42,0:180 man:f005e:.42,0:0 you:0,2.4:0 film:heavy:W2.35,-.5:4:@2.4,1.5,-1.65,1.1,54 tell clear man:m013p:0,0:175:Idle:WalkLoad man:m011u:.49,.25:10 man:f019x:-.51,.24:0 you:.16,2.5:0 film:recover:^W1.4,-.7:3:@2.5,1.4,-1.8,1,55 tell'
+          $env:EVEREST_LAB_DO = 'man:f019x:0,0:0:Idle:Browse you:0,3:0 film:pack:-2:6:@.96,1.42,-.08,1.27,52|@.32,1.46,-1.12,1.25,50|@-.6,1.44,.98,1.24,54 film:bend:-6:6:@.97,1.43,-.12,1.25,53|@-.35,1.45,-1.1,1.25,54 clear man:f001t:0,0:0:Idle:Adjust you:0,3:0 film:tug:-5:6:@.72,1.48,-.85,1.25,52 clear man:m008m:0,0:10:Idle:Count you:0,3:0 film:robe:-1:5:@-.5,1.22,-1.82,.94,55|@.72,1.35,1.35,1.1,54 clear man:m008d:-.43,0:10 man:f017c:.43,0:-10 you:0,3:0 film:layers:-.75:6:@.06,1.32,-1.75,1.05,51 clear man:f012g:0,0:0:Walking::0,.85 you:0,3:0 film:school:-1:5:@1,1.29,1,.93,58 clear man:m001x:-.42,0:180 man:f005e:.42,0:0 you:0,2.4:0 film:heavy:W2.35,-.5:4:@2.4,1.5,-1.65,1.1,54 tell clear man:m013p:0,0:175:Idle:WalkLoad man:m011u:.49,.25:10 man:f019x:-.51,.24:0 you:.16,2.5:0 film:recover:^W1.4,-.7:3:@2.5,1.4,-1.8,1,55 tell'
           $log = "$env:EVEREST_LAB\layers.log"
           & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 res://tools/crowd-lab.tscn 2>&1 | Tee-Object -FilePath $log
           $status = $LASTEXITCODE
@@ -96,7 +97,7 @@ jobs:
           if ($status -or $lines -cnotcontains 'BAZAAR done' -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed daylight $status" }
       - name: Verify pack, robe and layered outfits
         run: |
-          foreach ($name in 'pack-0','pack-1','pack-2','robe-0','robe-1','layers-0','school-0') {
+          foreach ($name in 'bend-0','bend-1','tug-0','pack-0','pack-1','pack-2','robe-0','robe-1','layers-0','school-0') {
             if (!(Test-Path "$env:RUNNER_TEMP\looks\$name-005.jpg")) { throw "Missing $name" }
           }
       - name: Review captured frames
@@ -104,11 +105,45 @@ jobs:
         run: |
           $out = "$env:RUNNER_TEMP\looks"
           Add-Type -AssemblyName System.Drawing
-          foreach ($shot in 'pack-0-002','pack-0-008','pack-0-014','pack-1-008','pack-2-008','robe-0-005','robe-1-005','layers-0-005','school-0-005','heavy-0-010','heavy-0-016','heavy-0-020','heavy-0-025','recover-0-012','recover-0-017','recover-0-020','recover-0-032','recover-0-041','shell','weave','scarf','wall','fold','talk') {
+          foreach ($shot in 'bend-0-004','bend-0-016','bend-0-022','bend-1-026','bend-0-040','bend-0-056','tug-0-001','tug-0-024','tug-0-046','pack-0-002','pack-0-008','pack-0-014','pack-1-008','pack-2-008','robe-0-005','robe-1-005','layers-0-005','school-0-005','heavy-0-010','heavy-0-016','heavy-0-020','heavy-0-025','recover-0-012','recover-0-017','recover-0-020','recover-0-032','recover-0-041','shell','weave','scarf','wall','fold','talk') {
             if (!(Test-Path "$out\$shot.jpg")) { continue }
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$out\$shot.jpg"))
             for ($i=0; $i -lt $s.Length; $i+=6000) { Write-Host ("PHOTO $shot " + $s.Substring($i,[Math]::Min(6000,$s.Length-$i))) }
           }
+      - name: Fetch the exact original fitting run
+        uses: actions/download-artifact@v7
+        with:
+          name: boudha-noon-48a0498eeca5396a12c5d5b24211b3cf84ebb16b
+          run-id: 52405869640
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/before
+
+      - name: Pair original frames and record motion at simulation speed
+        run: |
+          $out = "$env:RUNNER_TEMP\looks"
+          $before = "$env:RUNNER_TEMP\before"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($key in 'pack-0-008','pack-1-008','pack-2-008','layers-0-005','robe-0-005','school-0-005','scarf','talk','weave') {
+            $a = [Drawing.Bitmap]::new("$before\$key.jpg")
+            $b = [Drawing.Bitmap]::new("$out\$key.jpg")
+            if ($a.Size -ne $b.Size) { throw 'Camera resolution mismatch' }
+            $pair = [Drawing.Bitmap]::new(($a.Width * 2), $a.Height)
+            $g = [Drawing.Graphics]::FromImage($pair)
+            try {
+              $g.DrawImageUnscaled($a,0,0)
+              $g.DrawImageUnscaled($b,$a.Width,0)
+              $pair.Save("$out\pair-$key.png",[Drawing.Imaging.ImageFormat]::Png)
+            } finally { $g.Dispose(); $pair.Dispose(); $a.Dispose(); $b.Dispose() }
+          }
+          $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if (!$ff) { Write-Host 'Use the frame sequences'; exit 0 }
+          foreach ($name in 'bend','tug','robe','school','heavy','recover') {
+            $hz = @{bend=10;tug=10;robe=12;school=12;heavy=15;recover=20}[$name]
+            & $ff.Source -loglevel error -framerate $hz -i "$out\$name-0-%03d.jpg" -an -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart "$out\$name.mp4"
+            if ($LASTEXITCODE) { throw "Failed to encode $name" }
+            Write-Host "FILM $name $hz fps"
+          }
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -44,9 +44,7 @@ public partial class City
                     yield return $"mixed prop triangle {id} level {l} at {k / 3}";
                     break;
                 }
-                // A load-bearing strap stays on each side of the chest. It may follow the
-                // skeleton, but must never receive the flutter of a scarf or skirt.
-                int left = 0, right = 0, shell = 0;
+                int shell = 0;
                 bool slider = false;
                 int cloth = 0;
                 for (int i = 0; i < positions.Length; i++)
@@ -56,15 +54,9 @@ public partial class City
                     Vector3 at = positions[i];
                     if (surface == Weave.Steel && at.Z < -.12f) slider = true;
                     if (surface == Weave.Shell && at.Z < -.12f) shell++;
-                    if (surface == Weave.Binding && at.Z > .06f && at.Y > 1.08f && at.Y < 1.55f && kind[i].Y < 64)
-                    {
-                        if (at.X < -.04f) left++;
-                        if (at.X > .04f) right++;
-                    }
                     if ((bits & 7) != (int)Part.Cloth) continue;
                     cloth++;
-                    var weave = surface;
-                    fabrics.Add(weave);
+                    fabrics.Add(surface);
                     int total = 0;
                     bool valid = true;
                     for (int j = i * 4; j < i * 4 + 4; j++)
@@ -72,22 +64,117 @@ public partial class City
                         total += weights[j];
                         valid &= bones[j] < look.Rig.Count;
                     }
-                    if (!valid || total != 255 || !positions[i].IsFinite() || !uv[i].IsFinite() || !Enum.IsDefined(weave))
+                    if (!valid || total != 255 || !positions[i].IsFinite() || !uv[i].IsFinite() || !Enum.IsDefined(surface))
                     {
                         yield return $"broken garment {id} level {l} vertex {i}";
                         break;
                     }
                 }
                 if (cloth == 0) yield return $"missing garment {id} level {l}";
-                if (l == 0 && look.Cut is ('b' or 'g' or 't' or 'x') &&
-                    (!slider || shell < 100 || Math.Min(left, right) < 18))
-                    yield return $"incomplete pack {id} shell {shell} slider {slider} fitted straps {left}/{right}";
+                if (l == 0 && look.Cut is ('b' or 'g' or 't' or 'x'))
+                {
+                    if (!slider || shell < 100) yield return $"incomplete pack {id} shell {shell} slider {slider}";
+                    if (CheckHarness(look, positions, kind, indices, bones, weights) is { } fault)
+                        yield return $"{id} {fault}";
+                }
                 checkedMeshes++;
             }
         }
         foreach (var fabric in new[] { Weave.Denim, Weave.Twill, Weave.Shell, Weave.Rib, Weave.Cotton, Weave.Leather, Weave.Rubber })
             if (!fabrics.Contains(fabric)) yield return $"no clothes using {fabric}";
         GD.Print($"KTM CROWD wardrobe: {looks.Count} looks, {checkedMeshes} meshes, {fabrics.Count} weaves");
+    }
+
+    // Look for a single continuous strip from each side of the chest to both
+    // back seams. Sliders, jacket bindings and loose scarves cannot fill a gap.
+    private static string? CheckHarness(Look look, Vector3[] points, Vector2[] tags, int[] indices, byte[] bones, byte[] weights)
+    {
+        var adj = new Dictionary<int, HashSet<int>>();
+        bool Strap(int i) => ((Mathf.RoundToInt(tags[i].X) >> 3) & 31) == (int)Weave.Spacer;
+        for (int t = 0; t < indices.Length; t += 3)
+        {
+            if (!Strap(indices[t])) continue;
+            for (int j = 0; j < 3; j++)
+            {
+                int a = indices[t + j], b = indices[t + (j + 1) % 3];
+                if (!Strap(a) || tags[a].Y >= 64) return "mixed or loose webbing";
+                if (!adj.ContainsKey(a)) adj[a] = [];
+                if (!adj.ContainsKey(b)) adj[b] = [];
+                adj[a].Add(b);
+                adj[b].Add(a);
+            }
+        }
+
+        var unseen = adj.Keys.ToHashSet();
+        int sides = 0;
+        while (unseen.Count > 0)
+        {
+            int root = unseen.First(), sign = Math.Sign(points[root].X);
+            var pending = new Stack<int>();
+            pending.Push(root);
+            float top = float.NegativeInfinity, low = float.PositiveInfinity;
+            int chest = 0;
+            while (pending.TryPop(out int a))
+            {
+                if (!unseen.Remove(a)) continue;
+                var p = points[a];
+                if (sign * p.X <= 0) return "harness crosses the sternum";
+                if (p.Z > .06f && p.Y > 1.08f && p.Y < 1.55f) chest++;
+                // Both ends of the fitted band must be sewn to the rigid load.
+                if (p.Z < -.075f && bones[4 * a] == look.Rig.Spine2 && weights[4 * a] == 255)
+                {
+                    top = Math.Max(top, p.Y);
+                    low = Math.Min(low, p.Y);
+                }
+                foreach (int b in adj[a]) if (unseen.Contains(b)) pending.Push(b);
+            }
+            if (chest < 18 || top - low < .20f) return "strap missing chest or rear attachments";
+            int side = sign > 0 ? 1 : 2;
+            if ((sides & side) != 0) return "split shoulder strap";
+            sides |= side;
+        }
+        if (sides != 3) return "missing left or right strap";
+
+        // Replay the same body matrices sent to the vertex shader. Watch for
+        // triangles stretching out of the harness as the wearer leans or reaches.
+        var acting = new Acting(look.Rig);
+        var pose = new float[12 * look.Rig.Count];
+        var moved = new Vector3[points.Length];
+        float longest = 0;
+        foreach (var clip in new[] { Clip.Stand, Clip.Walk, Clip.Browse, Clip.Adjust, Clip.Spin })
+        {
+            var (start, count) = look.Rows[clip];
+            for (int frame = 0; frame < count; frame += Math.Max(1, count / 12))
+            {
+                acting.Recall(look.Moves, start + frame, start + frame + 1, .5f);
+                acting.Raise();
+                acting.Write(pose);
+                foreach (int i in adj.Keys)
+                {
+                    var p = points[i];
+                    Vector3 sum = default;
+                    for (int j = i * 4; j < i * 4 + 4; j++)
+                    {
+                        if (weights[j] == 0) continue;
+                        int k = 12 * bones[j];
+                        float Row(int at) => pose[at] * p.X + pose[at + 1] * p.Y + pose[at + 2] * p.Z + pose[at + 3];
+                        sum += new Vector3(Row(k), Row(k + 4), Row(k + 8)) * (weights[j] / 255f);
+                    }
+                    if (!sum.IsFinite()) return $"invalid {clip} pose";
+                    moved[i] = sum;
+                }
+                foreach (var (a, others) in adj)
+                    foreach (int b in others)
+                    {
+                        if (a >= b) continue;
+                        float excess = moved[a].DistanceTo(moved[b]) - points[a].DistanceTo(points[b]);
+                        if (excess > .04f) return $"strap edge stretched by {excess:F4} m during {clip} frame {frame}";
+                        longest = Math.Max(longest, excess);
+                    }
+            }
+        }
+        GD.Print($"KTM HARNESS {look.Rig.Id}{look.Cut} both seams, maximum edge extension {longest:F4} m");
+        return null;
     }
 
     // Where people are watched: a street of Thamel, an ordinary road, the lane to the palace, the stupa's path and the hall.

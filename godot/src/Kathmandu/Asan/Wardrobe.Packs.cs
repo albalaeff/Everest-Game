@@ -248,7 +248,7 @@ internal sealed partial class Wardrobe
 
         int first = _v.Count;
         Color binding = new("2c323b");
-        Use(0, Weave.Binding, binding);
+        Use(0, Weave.Spacer, binding);
         Weave2((u, v) => fit[(int)Round(u * End), (int)Round(v * Across)],
             End, Across, new(length[End], pad), new(0, py - .14f, pz));
         for (int j = 0; j <= Across; j++)

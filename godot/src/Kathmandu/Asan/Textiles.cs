@@ -9,7 +9,7 @@ namespace Everest.Kathmandu.Asan;
 internal static class Textiles
 {
     private const int Side = 128;
-    private enum Yarn { Poplin, Knit, Twill, Ripstop, Hide, Crepe, Rib, Thread, Felt }
+    private enum Yarn { Poplin, Knit, Twill, Ripstop, Hide, Crepe, Rib, Thread, Felt, Spacer }
     // Preserve this order in crowd.gdshader. Only the array has the extra pressure map.
     private static readonly Texture2D?[] Single = new Texture2D?[Enum.GetValues<Yarn>().Length];
 
@@ -25,6 +25,7 @@ internal static class Textiles
             Weave.Rib => Yarn.Rib,
             Weave.Binding => Yarn.Thread,
             Weave.Felt => Yarn.Felt,
+            Weave.Spacer => Yarn.Spacer,
             _ => Yarn.Poplin
         };
         if (Single[(int)kind] is { } map && GodotObject.IsInstanceValid(map)) return map;
@@ -54,7 +55,7 @@ internal static class Textiles
         float rough = yarn switch
         {
             Yarn.Ripstop => .53f, Yarn.Hide => .49f, Yarn.Knit => .88f, Yarn.Felt => .91f,
-            Yarn.Twill => .73f, Yarn.Crepe => .85f, Yarn.Thread => .68f, Yarn.Rib => .82f, _ => .78f
+            Yarn.Twill => .73f, Yarn.Crepe => .85f, Yarn.Thread => .68f, Yarn.Spacer => .77f, Yarn.Rib => .82f, _ => .78f
         };
         // Integer repeat counts keep both the yarn and the central differences periodic.
         for (int y = 0; y < Side; y++)
@@ -68,10 +69,16 @@ internal static class Textiles
                 float slub = .48f * Sin(5 * v + Sin(3 * u)) + .31f * Cos(3 * u + 4 * v)
                     + .21f * Sin(7 * u - 9 * v + Cos(4 * v));
                 float warp = .64f * Cos(9 * v + .45f * Sin(3 * u)) + .36f * Sin(17 * v + Cos(6 * u));
+                // The recessed cells in the knitted shoulder foam are dark yarn,
+                // not cut-outs. Stagger consecutive rows by half a cell.
+                float cell = yarn == Yarn.Spacer
+                    ? Pow(.5f + .5f * Cos(16 * u + 1.57f * Cos(6 * v)), 3) * Pow(Abs(Cos(6 * v)), 4)
+                    : 0;
                 shade[y * Side + x] = yarn switch
                 {
                     Yarn.Twill => .095f * warp + .07f * Sin(6 * u + 7 * v),
                     Yarn.Knit or Yarn.Rib => .12f * slub + .055f * Cos(8 * u),
+                    Yarn.Spacer => .05f * slub - .38f * cell,
                     Yarn.Felt => .14f * slub + .085f * lint,
                     Yarn.Ripstop or Yarn.Crepe or Yarn.Hide => .038f * slub,
                     _ => .062f * slub + .038f * warp
@@ -87,6 +94,7 @@ internal static class Textiles
                     // Four-millimetre lockstitch along a strip, over a twilled base.
                     Yarn.Thread => .29f * plain + .8f * Pow(Abs(Cos(8 * u)), 2) * Pow(Abs(Cos(4 * v)), 12)
                         + .17f * Sin(16 * u - 24 * v),
+                    Yarn.Spacer => .38f * plain - .93f * cell + .16f * lint,
                     Yarn.Felt => .8f * lint + .17f * Cos(17 * v + Sin(13 * u)),
                     _ => .53f * plain + .25f * lint
                 };

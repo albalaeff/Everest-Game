@@ -10,7 +10,7 @@ namespace Everest.Kathmandu.Asan;
 internal enum Part { Body, Head, Hair, Cloth, Gear, Dyed }
 
 /// <summary>Weaves and surfaces for <see cref="Part.Cloth"/> and <see cref="Part.Gear"/>.</summary>
-internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen, Pangden, Quilt, Felt, Denim, Twill, Leather, Rubber, Shell, Rib, Binding, Cotton }
+internal enum Weave { Plain, Buti, Zari, Dhaka, Check, Stripe, Wool, Cane, Brass, Jute, Glass, Skin, Leaf, Steel, Screen, Pangden, Quilt, Felt, Denim, Twill, Leather, Rubber, Shell, Rib, Binding, Cotton, Spacer }
 
 /// <summary>Things that show only while the wearer uses them.</summary>
 internal enum Prop { Always, Tea, Doko, Sack, Helmet, Beads }

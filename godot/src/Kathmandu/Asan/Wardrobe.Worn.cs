@@ -18,7 +18,7 @@ internal sealed partial class Wardrobe
         private readonly List<(int A, int B, int C)> _corners = [];
         private readonly List<int>?[] _cells = new List<int>?[Nx * Ny];
         private readonly List<int>?[] _rows = new List<int>?[Ny];
-        private readonly Dictionary<int, float[]> _rings = [];
+        private readonly Dictionary<(int Height, float Centre), float[]> _rings = [];
 
         internal Worn(Wardrobe w, float arms = .5f)
         {
@@ -127,7 +127,9 @@ internal sealed partial class Wardrobe
         {
             const int Around = 72;
             int high = (int)Round(p.Y * 100);
-            if (!_rings.TryGetValue(high, out var ring)) _rings[high] = ring = Ring(high * .01f, centre, Around);
+            // A fitted harness can have a different axis on each side of the coat.
+            var key = (high, centre);
+            if (!_rings.TryGetValue(key, out var ring)) _rings[key] = ring = Ring(high * .01f, centre, Around);
             var off = new Vector2(p.X, p.Z - centre);
             float at = (Atan2(off.X, off.Y) / Tau + 1) * Around, r = off.Length();
             int s = (int)at;
