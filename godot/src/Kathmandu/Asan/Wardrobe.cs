@@ -205,8 +205,8 @@ internal sealed partial class Wardrobe
     private const int Around = 28;
 
     /// <summary>A skirt, a shirt tail or a sari's fall: rings round the hips and legs down to the hem. An apron goes round only as
-    /// far as <paramref name="arc"/> to either side of the front.</summary>
-    internal void Fall(float top, float hem, float ease, float flare, bool slit, float folds = .004f, float arc = PI, bool close = false)
+    /// far as <paramref name="arc"/> to either side of the front. Returns its corners, ring by ring from the front round.</summary>
+    internal int[,] Fall(float top, float hem, float ease, float flare, bool slit, float folds = .004f, float arc = PI, bool close = false)
     {
         // It comes out steeply from under what is worn above, so that the two meet in a line and not in patches.
         const float First = .016f;
@@ -283,7 +283,7 @@ internal sealed partial class Wardrobe
             a.Normal = b.Normal = (a.Normal + b.Normal).Normalized();
             (_v[grid[k, 0]], _v[grid[k, Around]]) = (a, b);
         }
-        if (arc < PI) return;
+        if (arc < PI) return grid;
         // What the cloth covers need not be drawn, nor can it poke through.
         for (int i = 0; i < _body; i++) _hide[i] |= _v[i].At.Y < top - .02f && _v[i].At.Y > hem + (slit ? .06f : .05f) && _along[i] < 0;
         foreach (var (at, source) in _shells)
@@ -292,6 +292,40 @@ internal sealed partial class Wardrobe
             for (int k = 0; k < 3 && under; k++) under = _along[_skin[source + k]] < 0 && _v[_i[at + k]].At.Y is var y && y < top - .05f && y > hem + .02f;
             if (under) (_i[at], _i[at + 1], _i[at + 2]) = (0, 0, 0);
         }
+        return grid;
+    }
+
+    /// <summary>The apron of a married woman, down to <paramref name="hem"/>. It takes the place of the front of her
+    /// <paramref name="skirt"/>, a little further out and closed at its edges: of two sheets as close as that, the one beneath looks
+    /// through the other at a long stride.</summary>
+    internal void Pangden(int[,] skirt, float hem)
+    {
+        const int Wide = 4;
+        Use(0, Weave.Pangden);
+        int last = 2, first = _i.Count, start = _v.Count, row = 2 * Wide + 3;
+        while (last < skirt.GetLength(0) - 1 && _v[skirt[last, 0]].At.Y > hem + .028f) last++;
+        var covered = new HashSet<int>();
+        for (int k = 1; k <= last + 1; k++)
+            for (int s = -Wide - 1; s <= Wide + 1; s++)
+            {
+                bool edge = k > last || Abs(s) > Wide;
+                int column = Math.Clamp(s, -Wide, Wide), under = skirt[Math.Min(k, last), column < 0 ? column + Around : column];
+                covered.Add(under);
+                var v = _v[under];
+                // Its top is under the sash.
+                float lie = edge ? 0 : Min(.009f, .005f * k - .003f);
+                _v.Add(Dress(v with { At = v.At + v.Normal * lie, Uv = new(column * Tau / Around * .19f, v.At.Y) }, Part.Cloth));
+            }
+        for (int k = 1; k <= last; k++) covered.Add(skirt[k, Around]);
+        for (int t = 0; t < first; t += 3)
+            if (covered.Contains(_i[t]) && covered.Contains(_i[t + 1]) && covered.Contains(_i[t + 2])) (_i[t], _i[t + 1], _i[t + 2]) = (0, 0, 0);
+        for (int k = 0; k < last; k++)
+            for (int s = 0; s < row - 1; s++)
+            {
+                int a = start + k * row + s, c = a + row;
+                if (k < last - 1 || s > 0 && s < row - 2) _i.AddRange([a, a + 1, c, a + 1, c + 1, c]);
+            }
+        Shade(first, new(0, _crotch, 0));
     }
 
     /// <summary>What a jersey, a shirt or a jacket ends in: a band straight all round, over whatever is worn beneath it.</summary>

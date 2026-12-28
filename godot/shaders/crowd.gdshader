@@ -5,6 +5,8 @@ render_mode cull_disabled;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 // Those close by are posed afresh every frame, a row each. A row number below zero means one of these.
 uniform sampler2D live : filter_nearest, repeat_disable;
+// The bones of the left shin and of the right one.
+uniform ivec2 shins;
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -61,12 +63,18 @@ void vertex() {
 		// In front it falls straight from the knee, whichever way the shin goes on behind it.
 		float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
 		VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
-		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round.
-		float upright = (vec4(0., 1., 0., 0.) * m).y, lap = smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
-		// An apron over it sinks a little less, and stays on top.
-		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x))) * (UV2.x > 375.5 && UV2.x < 383.5 ? .9 : 1.);
-		// Beneath, the seat presses it flat against the thighs.
-		VERTEX.y += smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
+		// At a stride it spans from the one leg back to the other, and there its front and its back would run into each other:
+		// each keeps to its own side of that line.
+		vec4 shin = vec4(0., min(v_rest.y, .5), 0., 1.);
+		float stride = (shin * joint(shins.x, row, next, INSTANCE_CUSTOM.z)).z - (shin * joint(shins.y, row, next, INSTANCE_CUSTOM.z)).z;
+		VERTEX.x -= clamp(stride * .25, -.06, .06) * smoothstep(.95, .5, v_rest.y) * smoothstep(.2, .03, abs(v_rest.x)) * clamp(v_rest.z * 10., -1., 1.);
+		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round, and
+		// beneath, the seat presses it flat against the thighs: both only as far as the thighs lie down there, or what is
+		// beneath comes up through the lap.
+		float upright = (vec4(0., 1., 0., 0.) * m).y, lying = max(0., (vec4(0., 0., 1., 0.) * m).y);
+		float lap = lying * smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
+		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
+		VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
 	}
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
@@ -194,7 +202,13 @@ void fragment() {
 			c *= mix(.86, .7 + .3 * mix(sin(fract(q.x) * 3.14), sin(fract(q.y) * 3.14), over), near) * (.8 + .35 * texture(grain, u * 1.7).g);
 		}
 		else if (weave == 10) { ROUGHNESS = .12; SPECULAR = .6; }
-		else if (weave == 12) { c *= .75 + .5 * hash(floor(u * 24.)); ROUGHNESS = .6; }
+		else if (weave == 12) { // A leaf: a pale rib, and veins that run out from it to the edge
+			float off = abs(u.x - .5) * 2.;
+			float rib = 1. - smoothstep(.03, .1, off), vein = line(u.y * 8. - off * 1.6, .06) * (1. - off * .7);
+			c *= (.72 + .5 * texture(grain, u * .6 + v_tint.rg * 9.).g) * (1. - .2 * off);
+			c = mix(c, c * vec3(2., 1.7, 1.8) + .02, max(rib, vein * .45));
+			ROUGHNESS = .55;
+		}
 		else if (weave == 13) { METALLIC = .7; ROUGHNESS = .4; }
 		else if (weave == 14) { ROUGHNESS = .15; }
 		else if (weave == 15) { // The apron of a married woman: three strips of narrow stripes, sewn together out of step
