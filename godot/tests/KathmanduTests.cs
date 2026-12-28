@@ -36,6 +36,38 @@ public class KathmanduTests
     }
 
     [Fact]
+    public void CheckoutPreservesProgressWhenSavePathIsUnreadableAndAllowsRetry()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var trip = Arrival.Read("KTM2:1");
+            Assert.True(trip.Save(folder));
+            string blocked = Path.Combine(folder, "not-a-save-folder");
+            File.WriteAllText(blocked, "occupied");
+            int cash = trip.Cash;
+
+            Assert.Equal(Arrival.PurchaseResult.SaveFailed, trip.BuyAndSave(3, blocked));
+            Assert.True(trip.Cleared && trip.Stowed && trip.Has(0));
+            Assert.False(trip.Has(3));
+            Assert.Equal(cash, trip.Cash);
+            Assert.Equal("KTM2:1", Arrival.Load(folder).Write());
+
+            Assert.Equal(Arrival.PurchaseResult.Saved, trip.BuyAndSave(3, folder));
+            Assert.True(trip.Has(3));
+            Assert.Equal(cash - Arrival.Stock[3].Price, trip.Cash);
+            Assert.Equal(trip.Write(), Arrival.Load(folder).Write());
+            Assert.Equal(Arrival.PurchaseResult.Unavailable, trip.BuyAndSave(3, blocked));
+            Assert.Equal(cash - Arrival.Stock[3].Price, trip.Cash);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void OldClearanceKeepsReceiptsAndStillHasOneBagToLoad()
     {
         var fresh = new Arrival();
