@@ -204,18 +204,20 @@ public partial class City
         }
         // Whoever has goods in their hands puts them down, and doesn't take up more while somebody stands there.
         int free = tick;
-        while (greets && clips[^1] is Clip.Tend && tick < free + 900) await Tick();
+        while (greets && clips[^1] is Clip.Tend or Clip.Weigh or Clip.Pack && tick < free + 900) await Tick();
         if (tick > free) GD.Print($"KTM CROWD {name}: hands free after {(tick - free) / 60f:0.0} s more");
         Must(name, prompt > 15, prompt < 0 ? "nobody looked up" : $"asked after {prompt / 60f:0.0} s, before they had looked up");
         if (prompt < 0) return;
         Must(name, shape.Minds is { } eyes && eyes.DistanceTo(Player + Vector3.Up * 1.6f) < .5f, "they look somewhere else");
         clips.Clear();
         int said = _voices.Said;
+        bool others = false;
         Interact();
         for (int i = 0; i < (Round.Word + 4.5f) * 60; i++)
         {
             await Tick();
             if (line < 0 && Notice.Contains('·')) line = i;
+            others |= line >= 0 && Toast > .1f && Prompt == "E   Say hello";
             if (i == 150)
             {
                 var to = Player - shape.At;
@@ -227,6 +229,7 @@ public partial class City
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
         Must(name, line is > 20 and < 60, "no answer came");
         Must(name, _voices.Said == said + 1, $"{_voices.Said - said} voices were heard");
+        Must(name, !others, "the next one could be asked before the answer was read");
         Must(name, sits || turned < .65f, $"they turned their back or their side, {Mathf.RadToDeg(turned):0}° off");
         Must(name, sits || clips.Contains(Clip.Greet) == greets, greets ? "no greeting" : "a greeting of another country");
         Must(name, clips.Any(c => c is Clip.Tell or Clip.Explain or Clip.Point) || sits, "they said it without moving a hand");

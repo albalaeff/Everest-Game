@@ -400,7 +400,6 @@ public partial class City
             Always("busy", seen, .035f);
             Say("busy", $"{gone:0.0} m in {seen[^1].Time:0} s, " + string.Join(", ", seen.GroupBy(m => m.Passing).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() / 60f:0.0} s")) + $", {seen.Select(m => m.Nearest).Where(q => q is { Reactions: > 0 }).Distinct().Count()} people reacted, longest stop {longest:0.0} s");
         }
-        GetViewport().Disable3D = false;
         return _faults;
     }
 }

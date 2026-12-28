@@ -43,6 +43,13 @@ internal sealed class Sight(Passage among)
         return true;
     }
 
+    /// <summary>Whether the player looks towards a place a few steps off.</summary>
+    internal bool Towards(N2 at)
+    {
+        var way = at - From;
+        return way.LengthSquared() < 16 && N2.Dot(way, _gaze) > .84f * way.Length();
+    }
+
     /// <summary>Whether one stands before the other's face, both seen from the same place.</summary>
     internal static bool Hides(N2 one, N2 other)
     {
@@ -71,17 +78,14 @@ internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Func
     internal bool Ready(float yaw)
     {
         Find(yaw);
-        return _who is not null && _seen > Look && _line == "" && !Reads;
+        return _who is not null && _seen > Look && _line == "";
     }
-
-    // Nobody is asked again while their answer can still be read.
-    private bool Reads => _who == _told && _reads > 0;
 
     internal void Hello(float yaw)
     {
         if (_line != "") return;
         Find(yaw);
-        if (_who is null || Reads) return;
+        if (_who is null) return;
         var (name, line) = _theirs!.Hear(_who, player.Position);
         (_line, _due, _told) = ($"{name}  ·  {line}", Breath, _who);
         voices.Speak(_who, Meant.Hello);
@@ -103,6 +107,8 @@ internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Func
         _asked = true;
         var gaze = Vector3.Forward.Rotated(Vector3.Up, yaw);
         _sight.Look(player.Position, gaze, Reach);
+        // One at a time: whoever has answered is listened to for as long as it can be read, unless the player turns away.
+        if (_reads > 0 && _sight.Towards(_told!.Here)) { Regard(null, null); return; }
         Passer? who = null;
         IHosts? theirs = null;
         foreach (var crowd in Crowds)

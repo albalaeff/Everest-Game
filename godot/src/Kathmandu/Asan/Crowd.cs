@@ -123,7 +123,7 @@ internal sealed partial class Crowd
             if (!spot.Keeper) continue;
             var look = spot.Does switch
             {
-                Clip.Rest => Pick(r => (r & (Role.Elder | Role.Shopper)) != 0),
+                Clip.Rest => Pick(r => (r & Role.Elder) != 0),
                 Clip.Fry or Clip.Steam or Clip.Pour => Pick(r => (r & Role.Cook) != 0),
                 _ => Pick(r => (r & Role.Keeper) != 0)
             };

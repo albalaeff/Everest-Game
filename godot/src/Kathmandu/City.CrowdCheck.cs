@@ -31,6 +31,8 @@ public partial class City
         Trip.Clear();
         Trip.Stow();
         Vehicle.Driving = false;
+        // Only what is filmed is drawn.
+        GetViewport().Disable3D = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         bool failed = false;
         if ((ask.Length == 1 ? "cases" : ask.FirstOrDefault(a => a.StartsWith("cases", StringComparison.Ordinal))) is { } cases)
