@@ -276,7 +276,13 @@ public partial class City
             }
             GD.Print($"KTM FOLLOW x {left:F3}..{right:F3} path {path:F3} body y {highest:F3}..{lowest:F3} crown {crown:F3} " +
                 $"ground {ground:F3} lens {height:F2} walk lift {walk:F3} run lift {run:F3}");
-            verify(left > .39f && right < .46f && right - left < .035f, "steady right shoulder through steps and turns");
+            // Use screen heights for both lateral checks. The headless viewport
+            // and the rendered 16:9 window share vertical FOV, not aspect ratio.
+            var viewport = GetViewport().GetVisibleRect().Size;
+            float aspect = viewport.X / viewport.Y;
+            GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3}");
+            verify((.5f - right) * aspect > .105f && (.5f - left) * aspect < .15f &&
+                (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
             verify(path > .045f, "walking line clear of the torso");
             verify(highest > .64f && lowest < .75f && height > 2.3f, "high follow view with traveller low in frame");
             // Leave space for the trailing shoe above the controls at the bottom.
@@ -299,6 +305,7 @@ public partial class City
             _feet.Velocity = Vector3.Zero;
             _feet.ResetPhysicsInterpolation();
             await frames(18);
+            GD.Print($"KTM FOLLOW {view} player {Player} eye {_camera.Position}");
             if (render == null) return;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();

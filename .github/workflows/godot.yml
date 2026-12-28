@@ -7,9 +7,9 @@ name: Godot
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   pull_request:
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   workflow_dispatch:
 
 concurrency:
@@ -29,7 +29,8 @@ env:
 jobs:
   godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A pull request that changes a texture, a sound or a model takes 20 to 30 minutes, by the machine it gets.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: godot
@@ -83,8 +84,21 @@ jobs:
       - name: Test the core
         run: dotnet test core-tests --nologo
 
+      - name: Find the last import
+        id: imported
+        uses: ./.github/actions/last-import
+
       - name: Import the project
         run: godot --headless --path . --import
+
+      # For the pull requests that follow, Windows' runs too.
+      - name: Keep the import
+        if: github.ref == 'refs/heads/main' && steps.imported.outputs.hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: godot/.godot/imported
+          key: ${{ steps.imported.outputs.key }}
+          enableCrossOsArchive: true
 
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror

@@ -286,7 +286,7 @@ internal static class Looks
         void Topi()
         {
             // Every third is the plain black one of Bhaktapur.
-            if (seed % 3 == 1) w.Use(0, Weave.Felt, new("1b1a1d"));
+            if (seed % 3 == 1) w.Use(0, Weave.Felt, new("323233"));
             else w.Use(0, Weave.Dhaka, cream);
             w.Topi();
         }
@@ -418,7 +418,7 @@ internal static class Looks
                 w.Band(waist - .03f, tail);
                 // Every other one has a sleeveless down jacket over it, as half the city does in winter.
                 if (seed % 2 == 0) break;
-                w.Use(0, Weave.Quilt, new[] { new Color("1d2026"), new("4a1f22"), new("24394f") }[seed % 3]);
+                w.Use(0, Weave.Quilt, new[] { new Color("2b2f38"), new("4a1f22"), new("24394f") }[seed % 3]);
                 w.Cover(waist - .06f, neck - .01f, -.04f, .027f, 6);
                 w.Band(waist - .02f, tail + .05f, .012f);
                 break;
