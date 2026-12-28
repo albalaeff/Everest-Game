@@ -4,9 +4,9 @@
     python cast.py ../../boudha/figures            all of them, two minutes each
     python cast.py ../../boudha/figures shakya     one
 
-Each figure becomes <name>.glb with four levels of detail. The finest wears two pictures: which way
-the true surface faces at every spot, and how hidden, how raised and how painted it is there. The
-others keep the same in their corners. A third picture holds the colours a painter gave it.
+Each figure becomes <name>.glb with four levels of detail. The two finest wear pictures of their
+own: which way the true surface faces at every spot, how hidden, how raised and how painted it is
+there, and the colours a painter gave it. The others keep the same in their corners.
 """
 
 import json
@@ -215,31 +215,34 @@ def cast(name, folder, fine=0.17, size=2048):
     glb = Model()
     for i, (q, t) in enumerate(levels):
         n = ways(b, q, (0.10, 0.30, 0.7, 1.6)[i])
-        if i == 0:
-            old, t, uv = flatten(q, t, n, size)
+        if i < 2:
+            # The second one's pictures are half as large. Its triangles cut deeper into the shape.
+            large, tail, steps, most = ((size, "", 1, 0.3), (size // 2, "_1", 3, 1.2))[i]
+            old, t, uv = flatten(q, t, n, large)
             q, n = q[old], n[old]
             say("flattened")
-            for picked, part in ((size, "normal"), (size // 2, "rest")):
+            for picked, part in ((large, "normal"), (large // 2, "rest")):
                 where, which, share = spots(uv, t, picked)
                 p = np.float32(np.einsum("ij,ijk->ik", share, q[t[which]]))
-                p = b.onto(p, steps=1, most=0.3)
-                m = ways(b, p, 0.05)
+                p = b.onto(p, steps=steps, most=most)
+                m = ways(b, p, 0.05 * (i + 1))
                 if part == "normal":
-                    picture(folder / f"{name}_normal.jpg", picked, where, m * 0.5 + 0.5, 0.5, 90)
+                    ways_there = folder / f"{name}{tail}_normal.jpg"
+                    picture(ways_there, picked, where, m * 0.5 + 0.5, 0.5, 90)
                 else:
                     open_, raised = wear(b, p, m)
                     tint, painted = colours(b, name, p)
                     picture(
-                        folder / f"{name}_wear.jpg",
+                        folder / f"{name}{tail}_wear.jpg",
                         picked,
                         where,
                         np.stack([open_, raised, painted], 1),
                         0.5,
                         88,
                     )
-                    picture(folder / f"{name}_paint.jpg", picked, where, tint, 0.5, 88)
+                    picture(folder / f"{name}{tail}_paint.jpg", picked, where, tint, 0.5, 88)
                 say(part, len(where), "dots")
-            glb.mesh(f"{name}_0", q / HIGH, n, uv, None, t)
+            glb.mesh(f"{name}_{i}", q / HIGH, n, uv, None, t)
         else:
             open_, raised = wear(b, q, n)
             tint, painted = colours(b, name, q)

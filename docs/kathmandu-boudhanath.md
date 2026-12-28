@@ -104,8 +104,8 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Woman with the offering vessel | 21,348 / 1,607 | 1 |
 | Dharma wheel with two deer | 35,590 / 5,190 / 756 | 1 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
-| Butter lamp | 336 / 60 | instanced |
-| Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 160 to 4,200 near | 10, 8, 1, 1, 7, 1 |
+| Butter lamp | 368 / 60 | instanced |
+| Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 140 to 6,100 near | 10, 8, 1, 1, 7, 1 |
 | Tables under a cloth, of three kinds | 1,040 to 1,100 near | 13 |
 | The great wheel and its bell | 3,900 / 1,500 / 460 | 1 |
 | Garland, plate, water bowls, incense, strewn petals | 180 to 1,060 / 50 to 230 | by the shrines |
@@ -113,9 +113,11 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 
 `BoudhaPlan.cs` holds the plan and `BoudhaSquare.cs` the places where people stop: shrines, lamps, benches, tables. `BoudhaHouses.cs` holds the houses. `Shrine/Precinct.cs` and its parts `Wheels`, `Lamps` and `Square` put things there, and `Kit.cs`, `WheelRow.cs`, `FlagLines.cs` and `Fires.cs` hold what another stupa can use as well. Which level is drawn goes by distance: the monument changes at 82 and 210 m, a side of the wall much sooner.
 
-**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m. The gilt figures, and half of the bronzes, have their faces done in matt [cold gold](https://rubinmuseum.org/projecthimalayanart/glossary/gilding), gold dust in glue, brushed on again every few years.
+**The figures** are sculpted as distance fields (`sculpt.py`, `buddhas.py`), each after the one statue in the table above, so that its posture, hands and robe belong together. Face, curls, fingers and folds are in the shape itself. `cast.py` cuts each into four levels of detail and bakes the true surface into three pictures for each of the two finest: which way it looks, how open and how raised each point is, and what is painted. One shader (`boudha_figure.gdshaderinc`) turns that into dark bronze with green in the folds, gilding worn to the copper on what stands out, paint chipped along the edges, or clay. Every piece has its own seed, wear and dust, so no two in the square look alike. The finest level is drawn within four and a half times the figure's height, about 2 m, the second within sixteen times: that is what shows of the small ones in front to who stands at a table. Cast in metal, a figure has paint on its hair, eyes and lips alone, also when its model is made to be painted all over. The gilt figures, and half of the bronzes, have their faces done in matt [cold gold](https://rubinmuseum.org/projecthimalayanart/glossary/gilding), gold dust in glue, brushed on again every few years.
 
 A niche or a table under an awning sees little of the sky, so a metal figure must not mirror all of it. `sheltered()` gives it what is there: the bright square in front, a strip of haze over the roofs, what it sits on, and shade all round. Without that, gilding looks like yellow clay.
+
+Out of the sun nothing throws a shadow, and a thing without one seems to float. `Shades.cs` lays soft dark round the foot of all that stands within reach: figures, lamps, bowls, the goods on the tables, the tables themselves and the benches. It ends where the board under it ends. All of it is one draw of some 500 small quads, seen from up to 16 m.
 
 Figures and butter lamps are drawn as copies, and in `fragment()` Godot's `MODEL_MATRIX` is the whole group's, not the copy's. Anything that lights a copy by the way it is turned has to carry that over from `vertex()`, here as `turned` (`BoudhaFiguresTests`).
 
