@@ -93,6 +93,14 @@ internal sealed partial class StreetLife
         if (p == _curbWalker) p.Back = next.Z < here.Z;
         p.Depart = blocked ? 1.2f : 1.7f + beat * .26f;
         if (p.InHall && p.Stops == 1) p.Depart = .68f + p.Person.Id % 5 * .77f;
+        if (!blocked && p.Shape is not null && p.Wall != Vector3.Zero)
+        {
+            // Up to the window for a longer look, or with their back to the wall and an eye on the street.
+            bool window = p.WaitingLook.Normalized().Dot(p.Wall) > .9f;
+            if (window) p.Depart = 4 + beat * .5f;
+            else p.WaitingLook = p.WaitingLook.Normalized() * .7f - p.Wall;
+            StandAside(p, window ? .56f : .5f);
+        }
         if (p.Stops == 1 && p.Person.Goal is Errand.Eat or Errand.Rest) p.Depart += 18;
     }
 

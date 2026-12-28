@@ -17,10 +17,12 @@ public sealed record ClimbChoices(ClimberAnswers Answers, IReadOnlyDictionary<Pa
     /// <summary>The file the choices are kept in, in the saves' folder.</summary>
     public const string FileName = "choices.json";
 
-    /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba, with the
-    /// training events (#209), now that the falls (#455) and the ice tools (#456) are drawn.</summary>
+    /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba and
+    /// with the training events (#209). A saved questionnaire with retired answers uses the stand-in.</summary>
     public Scenario Make(Mountain mountain, double seed) =>
-        mountain.Scenario(seed, Answers, Kit, training: true, Pack, alone: true);
+        mountain.Questionnaire.Check(Answers) is { } answers
+            ? mountain.Scenario(seed, answers, Kit, training: true, Pack, alone: true)
+            : StandIn(mountain, seed);
 
     /// <summary>The stand-in's climb, from <paramref name="seed"/>, before anyone has chosen.</summary>
     public static Scenario StandIn(Mountain mountain, double seed) =>

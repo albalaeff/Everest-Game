@@ -122,4 +122,33 @@ public class ShelduckTests(ITestOutputHelper output)
         Assert.All(raft.Birds, b => Assert.False(b.Flying));
         Assert.True(minded > 120 && easy > late * .8f);
     }
+
+    // The two closest reaches in the city. Coming back from a tight turn,
+    // a pair may be too far off the river to start its descent on that pass.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(1, 1)]
+    [InlineData(1, -1)]
+    public void Both_land_after_a_short_flight_between_neighbouring_reaches(int reach, int side)
+    {
+        var river = Bagmati with { Reaches = [9, 74], Half = 6.4f };
+        var raft = new Raft(river, Banks, 3);
+        var pair = raft.Pairs[reach];
+        float z = pair.Drake.At.Z;
+        bool up = false;
+        Live(raft, 90, t =>
+        {
+            raft.People.Clear();
+            raft.People.Add(new(river.X + 4, river.Water + 1.2f, z + side * Math.Max(1.5f, 24 - 6 * t)));
+            up |= pair.Drake.Flying && pair.Duck.Flying;
+        });
+        Assert.True(up);
+        Assert.Equal(1 - reach, pair.Reach);
+        foreach (var bird in new[] { pair.Drake, pair.Duck })
+        {
+            Assert.False(bird.Flying, $"{bird.Doing} at {bird.At}");
+            Assert.InRange(MathF.Abs(bird.At.Z - river.Reaches[pair.Reach]), 0, River.Room + 3);
+        }
+    }
 }

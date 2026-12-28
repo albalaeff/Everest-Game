@@ -65,6 +65,8 @@ internal sealed class Stroller
     internal float Waited { get; private set; }
     internal bool Walking => _pass != null;
     internal bool Done { get; private set; }
+    /// <summary>Somebody stands in their way. The street stays theirs until they are over it.</summary>
+    internal bool HeldUp { get; set; }
     /// <summary>The ground they wait for, and how much they are owed it.</summary>
     internal Zones? Wants { get; private set; }
     internal float Claim => .2f + .5f * Waited;
@@ -107,9 +109,9 @@ internal sealed class Stroller
             Wants = null;
         }
         float length = Vector2.Distance(_from, _to);
-        _gone = Math.Min(length, _gone + _pace * dt);
+        _gone = Math.Min(length, _gone + (HeldUp ? 0 : _pace * dt));
         At = Vector2.Lerp(_from, _to, _gone / length);
-        Going = Heading * _pace;
+        Going = HeldUp ? default : Heading * _pace;
         _pass.Zones.Free((int)(_gone / Track.Step) - 1);
         if (_gone < length) return;
         Drop();

@@ -227,8 +227,16 @@ public sealed class Coach
 
     public Coach(ICoachStorage? storage)
     {
-        _storage = storage;
-        _done = [.. Kept(storage)];
+        try
+        {
+            _done = [.. Kept(storage)];
+            _storage = storage;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Keep the coach running without replacing progress it couldn't read.
+            _done = [];
+        }
     }
 
     /// <summary>Whether a tip is a warning, said whenever it matters, and not one of the tutorial's.</summary>

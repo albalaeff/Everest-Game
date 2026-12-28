@@ -23,7 +23,7 @@ internal sealed partial class StreetLife
                 if (other == p || !other.InHall || !other.Standing || other.Cooldown > 0 || other.Chat > 0
                     || p.A.Z != other.A.Z || p.Body.Position.DistanceSquaredTo(other.Body.Position) > 4
                     || !Clear(p, other.Body.Position)) continue;
-                Converse(p, other, 1.8f + .35f * (p.Person.Id % 3));
+                Converse(p, other, p.Shape is null ? 1.8f + .35f * (p.Person.Id % 3) : 2.6f + .5f * (p.Person.Id % 3));
                 break;
             }
             return;
@@ -37,13 +37,35 @@ internal sealed partial class StreetLife
             if (!directions && !(acquainted && p.Person.Social >= 30)) continue;
             float distance = p.Body.Position.DistanceSquaredTo(other.Body.Position);
             if (distance is < .68f or > 5 || !Clear(p, other.Body.Position)) continue;
-            Converse(p, other, directions ? 3.8f : 1.65f);
+            if (p.Shape is null || other.Shape is null) { Converse(p, other, directions ? 3.8f : 1.65f); return; }
+            Converse(p, other, (directions ? 9 : 8) + 9 * _whim.NextSingle());
+            Together(p, other);
             return;
+        }
+    }
+
+    // Out of the others' way: both by the wall, an arm's length and a half apart.
+    private void Together(Walker p, Walker other)
+    {
+        (p.With, other.With, p.Telling, other.Telling) = (other, p, true, false);
+        if (p.Wall == Vector3.Zero || other.Wall == Vector3.Zero || p.Wall.Dot(other.Wall) < .9f) return;
+        var along = LeftOf(p.Wall);
+        var middle = (p.Body.Position + other.Body.Position) / 2;
+        middle += p.Wall * (.52f - (middle - p.A).Dot(p.Wall));
+        float side = Mathf.Sign((p.Body.Position - other.Body.Position).Dot(along));
+        foreach (var (who, by) in new[] { (p, side), (other, -side) })
+        {
+            var way = (middle + along * (by * .5f) - who.Body.Position) with { Y = 0 };
+            float far = way.Length();
+            if (far < .03f) continue;
+            float room = Space(who, way / far, far, Vector3.Zero);
+            who.Nook = who.Body.Position + way / far * Math.Max(0, room < far ? room - .07f : room);
         }
     }
 
     private static void Converse(Walker p, Walker other, float seconds)
     {
+        p.With = other.With = null;
         p.Chat = other.Chat = seconds;
         p.Cooldown = other.Cooldown = 42;
         p.Look = other.Body.Position;
@@ -88,6 +110,23 @@ internal sealed partial class StreetLife
         return p.Body.GetWorld3D().DirectSpaceState.IntersectRay(query).Count == 0;
     }
 
+    private Walker? _host;
+    private float _hosting, _answering;
+    private bool _asked;
+    private string _answer = "";
+    /// <summary>What somebody says to the player, once they have looked up.</summary>
+    internal Action<string>? Say;
+
+    // Not every passer-by has something to tell: whoever shows the way, sells or carries does, whoever waits for somebody, and
+    // whoever stands before a shop.
+    private bool Tells(Walker p) => p.Person.Job switch
+    {
+        Trade.Guide or Trade.Vendor or Trade.Buyer or Trade.Supplier => true,
+        Trade.Passenger => p.Standing,
+        Trade.Visitor => p.Standing && AtWindow(p),
+        _ => p.A == p.B
+    };
+
     private Walker? Listener(Vector3 viewer, float yaw)
     {
         var forward = Vector3.Forward.Rotated(Vector3.Up, yaw);
@@ -95,8 +134,8 @@ internal sealed partial class StreetLife
         float range = 2.4f * 2.4f;
         foreach (var p in _near)
         {
-            if (p.Chat > 0 || p.Over is { Crossing: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
-            var gap = p.Body.Position - viewer;
+            if (!Tells(p) || p.Chat > 0 || p.Over is { Away: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
+            var gap = p.Here - viewer;
             if (gap.LengthSquared() >= range || gap.Normalized().Dot(forward) < .84f) continue;
             closest = p;
             range = gap.LengthSquared();
@@ -104,17 +143,36 @@ internal sealed partial class StreetLife
         return closest;
     }
 
-    internal bool CanGreet(Vector3 viewer, float yaw) => Listener(viewer, yaw) != null;
+    /// <summary>Whether the player stands before somebody who has time for them. They look up before anything can be said.</summary>
+    internal bool CanGreet(Vector3 viewer, float yaw)
+    {
+        var who = Listener(viewer, yaw);
+        if (who != _host) (_host, _hosting) = (who, 0);
+        _asked = true;
+        return who != null && _hosting > .3f && _answer == "";
+    }
 
-    internal string? Hello(Vector3 viewer, float yaw)
+    /// <summary>They turn to the player first. What they say comes with it, and then they go back to what they were at.</summary>
+    internal void Hello(Vector3 viewer, float yaw)
     {
         var p = Listener(viewer, yaw);
-        if (p == null || !Clear(p, viewer)) return null;
+        if (p == null || _answer != "" || !Clear(p, viewer)) return;
+        p.With = null;
         p.Look = viewer;
-        p.Chat = 2.4f;
+        p.Chat = p.Shape is null ? 2.4f : 4.2f;
         p.Cooldown = 25;
         p.Person.Greet();
-        return $"{p.Person.Name}  ·  {Reply(p)}";
+        (_answer, _answering) = ($"{p.Person.Name}  ·  {Reply(p)}", .5f);
+    }
+
+    private void Answer(float dt)
+    {
+        _hosting += dt;
+        if (!_asked) _host = null;
+        _asked = false;
+        if (_answer == "" || (_answering -= dt) > 0) return;
+        Say?.Invoke(_answer);
+        _answer = "";
     }
 
     private string Reply(Walker p)

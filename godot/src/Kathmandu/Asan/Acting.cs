@@ -16,9 +16,12 @@ internal enum Clip
     // the deck and onto it, from its lower and its upper layer; one in both arms, standing, turning on the spot and
     // walking; down on the ground, on another, and on two; empties up off the ground; and a breath after it all.
     Pull, Halt, Park, TakeUp, Lift, LiftTop, Stow, StowTop, Bear, BearTurn, Carry, SetLow, SetMid, SetTop, PickUp, Brow,
-    // At Swayambhu: along the prayer wheels with the right hand on them, with a string of beads, and up and down the hill's
-    // stair, on its easy flights and on its steep ones. The city doesn't stage these.
+    // Round a stupa: along the prayer wheels with the right hand on them, and with a string of beads. Then up and down the
+    // stair of Swayambhu's hill, on its easy flights and on its steep ones, which the city doesn't stage.
     WalkWheels, WalkBeads, Climb, ClimbSteep, Descend, DescendSteep,
+    // Standing about: telling something and explaining it, listening, arms folded, looking in at a window with the hands
+    // behind the back, a strap or a shawl set right, and pointing the way.
+    Tell, Explain, Listen, Fold, Browse, Adjust, Point,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,
@@ -41,7 +44,7 @@ internal sealed partial class Acting
     internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry or Clip.WalkWheels or Clip.WalkBeads;
 
     /// <summary>Clips only the temple on the hill needs.</summary>
-    internal static bool OnTheHill(Clip clip) => clip is >= Clip.WalkWheels and <= Clip.DescendSteep;
+    internal static bool OnTheHill(Clip clip) => clip is >= Clip.Climb and <= Clip.DescendSteep;
 
     /// <summary>The cart men's gestures, which don't come round to where they began: a crate is in his arms after one of them.</summary>
     internal static bool Once(Clip clip) => clip is Clip.Park or Clip.TakeUp or Clip.Lift or Clip.LiftTop or Clip.Stow or Clip.StowTop
@@ -64,7 +67,7 @@ internal sealed partial class Acting
         if (Plan(clip) is { } script) return Play(script, Once(clip));
         if (Flight(clip) is var (tread, rise)) return Steps(clip is Clip.Climb or Clip.ClimbSteep, tread, rise);
         bool gait = Gait(clip);
-        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, >= Clip.Drive => 8, _ => 1 };
+        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, >= Clip.Drive => 8, _ when Idle(clip) => Seconds(clip), _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -466,6 +469,9 @@ internal sealed partial class Acting
                     else Stop(clip == Clip.ScootDown, down, look, .01f * Wave(u, 2));
                     break;
                 }
+            case >= Clip.Tell and <= Clip.Point:
+                Company(clip, t, breath);
+                break;
             default: // Pedal: round and round, bars held low
                 {
                     float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
