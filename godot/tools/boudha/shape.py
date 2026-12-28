@@ -271,7 +271,6 @@ class Part:
     def solid(self, mat, field, low, high, cell, tris, paint, k=(0, 0), uv=0.0):
         """A shape given as a distance field, cut into triangles and thinned out to about as many as
         asked for."""
-        import bmesh  # noqa: F401
         import bpy
         from skimage.measure import marching_cubes
 

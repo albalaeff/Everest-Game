@@ -21,7 +21,8 @@ void vertex() {
 void fragment() {
     vec3 dye = pow(COLOR.rgb, vec3(2.2));
     float open = COLOR.a;
-    float near = 1. - smoothstep(.002, .006, fwidth(weave.x));
+    // The threads are 2.4 mm apart: from where a pixel is wider than a quarter of that they would swim.
+    float near = 1. - smoothstep(.0004, .0009, max(fwidth(weave.x), fwidth(weave.y)));
     dye *= 1. + .10 * near * sin(weave.x * 2600.) * sin(weave.y * 2600.);
     ALBEDO = dye * mix(.55, 1., open) * mix(1., .7, rain);
     BACKLIGHT = dye * .35;

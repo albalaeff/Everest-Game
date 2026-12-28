@@ -7,12 +7,12 @@ namespace Everest.Kathmandu.Asan;
 // What people do who stand about: tell something, listen, look in at a window, wait with their arms folded.
 internal sealed partial class Acting
 {
-    /// <summary>What somebody does who stands and talks or waits, with nothing in the hands.</summary>
-    internal static bool Idle(Clip clip) => clip is >= Clip.Tell and <= Clip.Point;
+    /// <summary>What somebody does who stands and talks or waits, with nothing in the hands but beads or a prayer wheel.</summary>
+    internal static bool Idle(Clip clip) => clip is >= Clip.Tell and <= Clip.Twirl;
 
     private static float Seconds(Clip clip) => clip switch
     {
-        Clip.Tell => 8, Clip.Explain => 9, Clip.Listen => 10, Clip.Fold => 11, Clip.Browse => 12, Clip.Adjust => 6, _ => 5
+        Clip.Tell => 8, Clip.Explain => 9, Clip.Listen => 10, Clip.Fold => 11, Clip.Browse => 12, Clip.Adjust => 6, Clip.Count => 9, Clip.Twirl => 8, _ => 5
     };
 
     private void Hang()
@@ -45,6 +45,20 @@ internal sealed partial class Acting
         var p = places[0].To;
         foreach (var (at, to) in places) p = p.Lerp(to, Mathf.SmoothStep(at - quick, at, t));
         return p;
+    }
+
+    // The fist stands on its handle, thumb up, and goes round a little with the weight.
+    private void Twirl(float t, float rounds) =>
+        Hand(1, V(-.235f + .009f * Wave(t, rounds), 1.1f + .004f * Wave(t, rounds, .1f), .285f + .009f * Wave(t, rounds, .25f)), V(.12f, .16f, 1), V(1, .04f, -.12f), 1.05f, 1, .95f);
+
+    /// <summary>How high the wheels of the wall are met, and how far before one who stands in front of them.</summary>
+    internal const float High = 1.205f, Before = .56f;
+
+    /// <summary>A hand on them so far through the clip: how far to the left of the middle, and how far off the wheels.</summary>
+    internal static (float Along, float Off) Stroke(float t)
+    {
+        float back = t < .1f ? t + 1 : t;
+        return (-.1f - .26f * Cos(Tau * t), .085f * Mathf.SmoothStep(.4f, .58f, back) * (1 - Mathf.SmoothStep(.82f, 1.04f, back)));
     }
 
     private void Company(Clip clip, float t, float breath)
@@ -121,6 +135,18 @@ internal sealed partial class Acting
                     Hand(1, V(-.17f, .99f, .235f).Lerp(strap, there) + V(0, 0, .05f * Sin(PI * there)), V(.35f, .1f, .9f).Lerp(V(.65f, .7f, -.1f).Lerp(V(.8f, .35f, 0), down), there), V(.8f, 0, -.3f).Lerp(V(.1f, -.2f, -1), there), .3f + .35f * tug, up, .9f);
                     break;
                 }
+            case Clip.Count: // Bead after bead before the heart, the lips moving
+                Stand(t);
+                Torso(.04f + breath, .03f * Wave(t, 1, .2f), 0, .12f + .03f * Wave(t, 3), .1f * Wave(t, 1, .35f));
+                Hang();
+                Hand(1, V(-.10f, 1.12f, .27f + .004f * Wave(t, 9)), V(.55f, .55f, .5f), V(.5f, .3f, -.8f), .8f, 1, .9f);
+                break;
+            case Clip.Twirl:
+                Stand(t);
+                Torso(.03f + breath, .04f * Wave(t, 1, .2f), 0, .06f + .03f * Wave(t, 2), .16f * Wave(t, 1, .4f));
+                Hang();
+                Twirl(t, 11);
+                break;
             default: // Over there, to the right
                 {
                     float up = Hold(t, .1f, .24f, .62f, .84f);

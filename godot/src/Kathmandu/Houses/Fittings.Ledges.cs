@@ -82,18 +82,20 @@ internal static partial class Fittings
         return s;
     }
 
-    // Striped canvas on two arms, a cut valance along its front. y is its fall, z its reach.
+    // Striped canvas on two arms, a cut valance along its front. y is its fall, z its reach. The canvas is held at the wall and
+    // on the rod and swells between them. Each flap of the valance is one piece of cloth from the rod to its point.
     private static Shape Awning()
     {
         var s = new Shape(2.6f, .32f, 1);
         Point P(float x, float y, float z, float up = 0) => new(new(x, y, z), new(0, up, 0));
         for (int i = 0; i < 10; i++)
         {
-            float a = i / 10f - .5f, b = a + .1f;
+            float a = i / 10f - .5f, b = a + .1f, m = (a + b) / 2;
             s.Use(Skin.Cloth, i % 2 == 0 ? Dye.First : Dye.Second);
-            s.Quad(P(a, 0, 1), P(b, 0, 1), P(b, 1, 0), P(a, 1, 0), true);
-            s.Quad(P(a, 0, 1, -.16f), P(b, 0, 1, -.16f), P(b, 0, 1), P(a, 0, 1), true);
-            s.Triangle(P(a, 0, 1, -.16f), P((a + b) / 2, 0, 1, -.23f), P(b, 0, 1, -.16f));
+            s.Quad(P(a, .5f, .5f), P(b, .5f, .5f), P(b, 1, 0), P(a, 1, 0), true);
+            s.Quad(P(b, .5f, .5f), P(a, .5f, .5f), P(a, 0, 1), P(b, 0, 1), true);
+            s.Quad(P(a, 0, 1, -.16f), P(m, 0, 1, -.23f), P(m, 0, 1), P(a, 0, 1), true);
+            s.Quad(P(m, 0, 1, -.23f), P(b, 0, 1, -.16f), P(b, 0, 1), P(m, 0, 1), true);
         }
         s.Use(Skin.Enamel, Dye.Steel);
         foreach (float x in new[] { -.47f, .47f }) s.Rod(P(x, 1, 0, -.45f), P(x, 0, 1, -.02f), .025f);

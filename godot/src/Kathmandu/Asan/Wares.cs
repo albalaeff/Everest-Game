@@ -13,7 +13,9 @@ internal enum Good
     Eggplant, Bean, Cucumber, Lemon, Pumpkin, Coriander, Marigold,
     Packet, Bowl, Fold, Incense, Bangle, Momo, Lid, Kettle, Glass, Ladle, Rag, Stream, Tote, Paper, Phone, Strand,
     // A market crate, two empty ones in each other, and what a full one holds. All stand on their origin.
-    Crate, Empties, Tomatoes, Potatoes, Onions, Cauliflowers, Oranges, Apples
+    Crate, Empties, Tomatoes, Potatoes, Onions, Cauliflowers, Oranges, Apples,
+    // At the stupa: a prayer wheel for the hand, by its handle and what turns on it, and a burning taper.
+    Mani, ManiHead, Taper
 }
 
 /// <summary>One thing that can be picked up. It lies at a place of its set, or in a hand, or is gone.</summary>
@@ -628,6 +630,31 @@ internal static class Wares
                 c.Box(0, 0, 0, .15f, .073f, .008f, C("16181c"), Stuff.Paint);
                 c.Box(0, 0, .0042f, .14f, .066f, .0006f, C("3a4a5c"), Stuff.Glass);
                 break;
+            case Good.Mani: // Held at the origin, upright
+                c.Turn(new Vector3(0, -.075f, 0), level == 0 ? 12 : 6, C("5a3418"), Stuff.Timber, (0, 0), (.0085f, .002f), (.0105f, .012f), (.0075f, .03f), (.0095f, .07f), (.0075f, .115f), (.0105f, .124f), (.006f, .132f), (.0035f, .138f));
+                if (level < 2) c.Turn(new Vector3(0, .062f, 0), 8, C("cfc8b8"), Stuff.Metal, (.0035f, 0), (.0035f, .092f));
+                break;
+            case Good.ManiHead: // The drum with the prayer in it, and the weight on its chain that keeps it going
+                {
+                    int sides = level == 0 ? 24 : level == 1 ? 12 : 7;
+                    c.Turn(new Vector3(0, .066f, 0), sides, C("b8703a"), Stuff.Metal, (0, .002f), (.03f, 0), (.0345f, .003f), (.0345f, .008f), (.0325f, .01f), (.0325f, .052f), (.0345f, .054f), (.0345f, .06f), (.028f, .067f), (.012f, .076f), (.0055f, .08f), (.0075f, .086f), (.004f, .092f), (0, .097f));
+                    if (level < 2)
+                    {
+                        // Silver bands and the raised signs between them.
+                        foreach (float y in new[] { .071f, .123f }) c.Turn(new Vector3(0, y, 0), sides, C("d6d2c6"), Stuff.Metal, (.0335f, -.0022f), (.0356f, 0), (.0335f, .0022f));
+                        for (int i = 0; i < 6; i++) c.Box(new Transform3D(new Basis(Vector3.Up, Tau * i / 6), Vector3.Zero) * new Transform3D(Basis.Identity, V(0, .097f, .0335f)), V(.014f, .022f, .0035f), C("d6b25a"), Stuff.Metal);
+                    }
+                    c.Tube([V(.034f, .1f, 0), V(.058f, .099f, .002f), V(.082f, .094f, .003f)], .0014f, level == 0 ? 6 : 3, C("cfc8b8"), Stuff.Metal);
+                    c.Blob(new Transform3D(Basis.Identity, V(.088f, .092f, .003f)), V(.0085f, .0085f, .0085f), level == 0 ? 10 : 5, level == 0 ? 6 : 4, 0, C("c9a24a"), Stuff.Metal);
+                    break;
+                }
+            case Good.Taper: // Ahead and down from between the fingers, its flame at the tip
+                {
+                    var tip = Station.Taper;
+                    c.Tube([-tip * .22f, tip], .0021f, level == 0 ? 6 : 3, C("d9b46a"), Stuff.Timber);
+                    c.Turn(tip + Vector3.Down * .002f, level == 0 ? 8 : 5, new("ffb040"), Stuff.Glow, (.001f, 0), (.0042f, .006f), (.0024f, .015f), (0, .024f));
+                    break;
+                }
             case Good.Strand: // A garland in the making, hanging from the thread in somebody's fingers
                 c.Tube([V(0, .05f, 0), V(0, -.02f, 0)], .0012f, 4, C("ece4d2"), Stuff.Jute);
                 for (int i = 0; i < 9; i++)

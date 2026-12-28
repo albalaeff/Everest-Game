@@ -70,6 +70,7 @@ public partial class City
     {
         _walksUp = _stepsOut = _slips = false;
         _boarding = null;
+        _rudiAboard = Driving;
         Fade = _shotLeft = 0;
         Vehicle.Held = false;
         Vehicle.Running = Driving;
@@ -161,6 +162,9 @@ public partial class City
 
     private void Begin(DoorAct act, Transform3D outside, Transform3D within, float room, Vector3 eye, float yaw, float pitch)
     {
+        _rudiAboard = !act.Entering;
+        _rudiCut = false;
+        _rudiDoorWait = _rudiCrossing = 0;
         _boarding = new Boarding(Vehicle, _traveller, act, outside, within, room, eye, Mathf.Wrap(yaw, -Mathf.Pi, Mathf.Pi), pitch);
         _doorHeld = 0;
         Attend();
@@ -184,7 +188,7 @@ public partial class City
         float before = play.Time;
         // Whoever is in the way of the door gets by first, for as long as that seems civil.
         if (_doorHeld < 3 && InDoorsWay(play)) _doorHeld += dt;
-        else play.Step(Mathf.Min(dt, .067f));
+        else play.Step(Mathf.Min(dt, .067f), _rudiAboard != act.Entering);
         bool Now(float at) => before < at && play.Time >= at;
         Attend();
         if (Now(act.Latch - VehicleSound.LatchAt)) _sound.Latch(_driverView && !act.Entering);

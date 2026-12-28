@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "beast.gdshaderinc"
 // A dog's or a cow's skin: nose, eyes, mouth, teeth, horns and claws, and, from further off, its coat as well.
 uniform bool cow = false;
+uniform bool cavalier = false;
 varying vec3 v_bind;
 varying flat vec4 v_own;
 varying flat vec2 v_what; // kind, furred
@@ -58,6 +59,26 @@ void fragment() {
 			c = mix(vec3(.0025), iris, smoothstep(.92, 1.10, length(e / vec2(.52, .27))));
 			c = mix(c, vec3(.012, .007, .006), smoothstep(.72, .82, r));
 			c = mix(c, vec3(.30, .22, .19), smoothstep(.86, .95, r));
+		} else if (cavalier) {
+			// Rudi's eyes show a rim of warm brown around the dark pupil.
+			// Keep both tied to the eye UVs through glances and blinks.
+			float fibre = mix(ray, .5, smoothstep(.001, .003, fine));
+			float lower = 1. - smoothstep(-.52, .25, e.y);
+			float iris = smoothstep(.32, .42, r + .026 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
+			vec3 brown = mix(vec3(.042, .017, .008), vec3(.137, .061, .023), lower);
+			c = mix(vec3(.002, .0018, .003), brown * (.79 + .42 * fibre), iris);
+			c = mix(c, vec3(.032, .017, .015), smoothstep(.89, 1., r));
+			// A sharp, broken catchlight under the brow. Keep the sky dim
+			// so it doesn't wash out the pupil in the shadow of the terminal.
+			vec3 glint = reflect(-VIEW, NORMAL);
+			float sky = smoothstep(.09, .60, (INV_VIEW_MATRIX * vec4(glint, 0.)).y);
+			float exposed = 1. - smoothstep(.72, .98, r);
+			vec2 offset = glint.xy - vec2(-.33, .42);
+			float spot = length(vec2(offset.x, offset.y + .18 * offset.x) / vec2(.223, .118));
+			float edge = length((offset - vec2(.214, -.11)) / vec2(.066, .089));
+			float window = (.88 * (1. - smoothstep(.36, 1.1, spot)) + .29 * (1. - smoothstep(.24, 1.1, edge))) * smoothstep(.22, .76, glint.z);
+			EMISSION = vec3(.032, .012, .004) * lower * iris + exposed *
+				(vec3(.003, .005, .009) * sky + vec3(.75, .90, 1.) * window);
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));
@@ -69,15 +90,31 @@ void fragment() {
 		// The lids' shadow on the ball.
 		c *= mix(.30, 1., smoothstep(1., .52, UV.y));
 		open = 1.;
-		rough = .05;
-		shine = .55;
+		rough = cavalier ? .085 : .05;
+		shine = cavalier ? .105 : .55;
 	} else if (kind == 2) {
 		c = own_coat(texture(coats, vec3(UV, v_own.x)).rgb, v_bind, v_own);
-		float cell = pebbles(v_bind * (cow ? 210. : 640.)), far = smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
+		float cell = pebbles(v_bind * (cow ? 210. : (cavalier ? 545. : 640.)));
+		float far = cavalier ? smoothstep(.0008, .0023, fine) : smoothstep(cow ? .0014 : .0005, cow ? .0040 : .0014, fine);
 		c *= mix(.72 + .42 * cell, 1., far);
 		NORMAL = raised(NORMAL, VERTEX, cell * (cow ? .00028 : .00016) * (1. - far));
 		rough = mix(.30, .42, far);
 		shine = .55;
+		if (cavalier) {
+			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(11.2, 661.);
+			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(5.8, 6.4));
+			float slit = abs(q.y + 3.9 - .12 * q.x) / 1.85 + abs(q.x - 6.) / 10.;
+			float groove = abs(v_bind.x) * 950. + smoothstep(.655, .669, v_bind.y);
+			float depth = min(min(opening, slit), groove);
+			float recess = 1. - smoothstep(.64, 1.19, depth);
+			// The tops of the pebbles are smoother and wetter than the
+			// creases. Keep that relief in the colour as well as the normals.
+			float grain = mix(cell, .5, far);
+			float mottling = .79 + .42 * soft_noise(v_bind * 210.);
+			c = mix(vec3(.044, .038, .039) * mottling * (.68 + .64 * grain), vec3(.0015, .001, .002), recess);
+			shine = (.28 + .26 * grain) * (1. - recess);
+			rough = .45 - .13 * grain + .27 * recess;
+		}
 	} else if (kind == 3) {
 		// Gums, tongue and palate, wet.
 		float blotch = soft_noise(v_bind * 120. + v_own.y * 9.), bud = soft_noise(v_bind * 1900.);
@@ -109,6 +146,15 @@ void fragment() {
 		c = mix(coat, skin, bare);
 		rough = mix(.72, .56, bare);
 		shine = mix(.16, .30, bare);
+		if (cavalier) {
+			// A thin tear line catches the light just inside the lower lid.
+			vec3 orbit = vec3(abs(v_bind.x) - .0445, v_bind.y - .698, v_bind.z + .362);
+			float rim = bare * (1. - smoothstep(.021, .032, length(orbit))) * smoothstep(0., .006, -orbit.y);
+			rough = mix(rough, .16, rim);
+			shine = mix(shine, .42, rim);
+			float tear = pow(max(0., dot(NORMAL, VIEW)), 6.) * smoothstep(-.016, -.008, orbit.y);
+			EMISSION = vec3(.063, .068, .075) * rim * tear;
+		}
 		BACKLIGHT = c * vec3(.30, .09, .06) * bare;
 		up = (VIEW_MATRIX * vec4(v_comb, 0.)).xyz * (soft_noise(v_bind * 420.) - .5) * .35 * (1. - bare);
 		NORMAL = raised(normalize(NORMAL + up), VERTEX, close * mix(clamp(relief, -.6, .6) * .0011, crease * .0004 + pore * .0001, bare));

@@ -15,7 +15,8 @@ public abstract class Winged : IFeathered
 {
     protected Winged(Fowl kind, Random chance, float seed)
     {
-        (Kind, Chance, Seed, Bones) = (kind, chance, seed, new(kind));
+        (Kind, Chance, Seed, Bones, _voice) = (kind, chance, seed, new(kind), new((int)(seed * 1000)));
+        Silence = Told(4, 45);
         Size = .95f + .10f * (seed * 7.3f % 1);
     }
 
@@ -152,7 +153,38 @@ public abstract class Winged : IFeathered
     /// <summary>Where a foot is, from the middle of the body along the world's axes, for the size it is drawn at.</summary>
     protected abstract FootPose Foot(int side, Quaternion body);
 
-    protected virtual void Tick(float dt) => Clock += dt;
+    protected virtual void Tick(float dt)
+    {
+        Clock += dt;
+        Speak(dt);
+    }
+
+    // ---------------------------------------------------------------- the voice
+
+    // Its own chance: what it says changes nothing it does.
+    private readonly Random _voice;
+    private string _word = "";
+    private int _calls;
+    private float _breath, _said = 9, _long = .3f, _loud;
+
+    protected float Told(float from, float to) => Ease.Lerp(from, to, _voice.NextSingle());
+    /// <summary>Seconds until it has something to say again.</summary>
+    protected float Silence { get; set; }
+
+    /// <summary>Calls so many times, one breath after the other, each with the bill open for so long.</summary>
+    protected void Call(string word, int times, float loud, float seconds) => (_word, _calls, _loud, _long) = (word, times, loud, seconds);
+
+    private void Speak(float dt)
+    {
+        _said += dt;
+        if ((_breath -= dt) > 0 || _calls <= 0) return;
+        _calls--;
+        (_said, _breath) = (0, _long * Told(1.5f, 2.2f));
+        Cues.Add(new(_word, At + Turned(Head.Value), _loud));
+    }
+
+    // How far a call opens the bill.
+    private float Calling => Ease.Step(0, .05f, _said) * Ease.Step(_long, _long - .10f, _said);
 
     protected void Show()
     {
@@ -161,11 +193,11 @@ public abstract class Winged : IFeathered
         // The neck is only so long.
         var root = Vector3.Transform(Bones.Throat, body);
         var neck = head - root;
-        float far = neck.Length(), most = Bones.Neck * 1.06f;
+        float far = neck.Length(), most = Bones.Neck * 1.06f, call = Calling;
         if (far > most) head = root + neck * (most / far);
         Pose = new()
         {
-            Body = body, Head = Quaternion.CreateFromYawPitchRoll(Yaw + Gaze, Nod, Tilt), HeadAt = head, Puff = Puff, Gape = Max(0, Gape),
+            Body = body, Head = Quaternion.CreateFromYawPitchRoll(Yaw + Gaze, Nod - .10f * call, Tilt), HeadAt = head, Puff = Puff, Gape = Max(.30f * call, Gape),
             Left = Wing(1), Right = Wing(-1), TailRaise = TailUp, TailFan = Max(0, Fan), TailRoll = TailTwist,
             LeftFoot = Foot(1, body), RightFoot = Foot(-1, body)
         };
