@@ -177,7 +177,7 @@ internal sealed partial class StreetLife
 
     private void Hawk(Vector3 at, float yaw)
     {
-        var p = Person(at, at, yaw, 1 + _people.Count * 7 % 42, Trade.Keeper);
+        var p = Person(at, at, yaw, 1 + (_people.Count + _elsewhere) * 7 % 42, Trade.Keeper);
         p.Hawks = true;
         p.Place = "the barrow";
     }

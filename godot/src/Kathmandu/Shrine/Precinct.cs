@@ -15,6 +15,7 @@ internal sealed partial class Precinct
     private readonly Kit _kit;
     private readonly Figures _figures;
     private readonly Fires _fires;
+    private readonly Shades _shades = new();
     private float _rain;
 
     /// <summary>Its middle on the ground, in the city.</summary>
@@ -37,6 +38,7 @@ internal sealed partial class Precinct
         Flags();
         Square();
         Lights();
+        _shades.Lay(_root);
     }
 
     private void Put(string part, Transform3D at, params ReadOnlySpan<float> reach) => _kit.Put(_root, part, at, reach);
@@ -186,6 +188,7 @@ internal sealed partial class Precinct
         _rain = day.Rain;
         _kit.Step(dt, day.Rain, day.Daylight);
         _figures.Wet(day.Rain);
+        _shades.Step(Kit.Dusk(day.Daylight));
         Glow(Kit.Dusk(day.Daylight), away);
         if (away > 130) return;
         foreach (var row in _rows) row.Settle();

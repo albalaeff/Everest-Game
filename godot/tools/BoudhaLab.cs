@@ -29,6 +29,7 @@ public partial class BoudhaLab : Node3D
 
     public override async void _Ready()
     {
+        Everest.LastOut.Wait(GetTree());
         try
         {
             var options = Options.Parse(OS.GetCmdlineUserArgs(), new Graphics()).Graphics;

@@ -137,7 +137,7 @@ internal sealed partial class Traveller
     private static readonly Vector3 Socket = new(.066f, .039f, 0);
 
     // No elbow and no hand goes into somebody else: what comes past pushes the arm aside.
-    private void Yield(Limb limb, float dt)
+    private void Yield(Limb limb, float dt, bool brush)
     {
         var world = _root.GlobalTransform;
         Vector3 Out(Vector3 at, float thick)
@@ -158,6 +158,16 @@ internal sealed partial class Traveller
         float push = Mathf.Min(1, (elbow.Length() + wrist.Length()) / .06f);
         var give = new Basis(Vector3.Up, (Among?.Turn ?? 0) - _hips) * new Vector3(limb.Side * .05f, 0, .09f) * push;
         Reach(limb.Arm, limb.Elbow, limb.Wrist, hand.Origin + wrist, lower.Origin + elbow - upper.Origin + give);
+        if (brush)
+        {
+            // Keep the displacement around the passer-by, but carry the brush
+            // roll onto both new axes before restoring the hand. Near full
+            // extension the bend plane can turn sharply for a tiny nudge.
+            var armAxis = Pose(limb.Arm).Basis.X;
+            var foreAxis = Pose(limb.Elbow).Basis.X;
+            Orient(limb.Arm, new Basis(new Quaternion(upper.Basis.X, armAxis)) * upper.Basis);
+            Orient(limb.Elbow, new Basis(new Quaternion(lower.Basis.X, foreAxis)) * lower.Basis);
+        }
         Orient(limb.Wrist, hand.Basis);
     }
 

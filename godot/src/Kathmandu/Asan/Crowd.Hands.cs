@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Everest.Kathmandu.Crowds;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -19,15 +20,7 @@ internal sealed partial class Crowd
         internal int Since, Until;
     }
 
-    private sealed class Batch
-    {
-        internal const int Most = 192;
-        internal MultiMesh Mesh = null!;
-        internal readonly float[] Rows = new float[Most * 16];
-        internal int Count;
-    }
-
-    private readonly Dictionary<(Good, int), Batch> _batches = [];
+    private Handful _held = null!;
     private readonly List<Ware> _falling = [];
     private Kit[] _kits = [];
 
@@ -35,24 +28,7 @@ internal sealed partial class Crowd
     {
         _kits = [.. _spots.Where(s => s.Kit is not null).Select(s => s.Kit!)];
         Good[] always = [Good.Tote, Good.Phone, Good.Stream, Good.Crate, Good.Empties, .. Vegetables, .. Fruit];
-        foreach (var good in _kits.SelectMany(k => k.Wares).Select(w => w.Good).Concat(always).Distinct())
-            for (int level = 0; level < Wares.Levels; level++)
-            {
-                var batch = new Batch
-                {
-                    Mesh = new MultiMesh
-                    {
-                        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Wares.Mesh(good, level), InstanceCount = Batch.Most,
-                        VisibleInstanceCount = 0, CustomAabb = new(new(-90, -12, -90), new(180, 24, 180))
-                    }
-                };
-                _root.AddChild(new MultiMeshInstance3D
-                {
-                    Name = $"AsanHeld{good}{level}", Multimesh = batch.Mesh, MaterialOverride = _tole.Surface, Position = Ason, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
-                    CastShadow = level == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
-                });
-                _batches[(good, level)] = batch;
-            }
+        _held = new(_root, "Asan", Ason, _tole.Surface, _kits.SelectMany(k => k.Wares).Select(w => w.Good).Concat(always).Distinct());
     }
 
     private static Transform3D Frame(Soul s) => new(new Basis(Vector3.Up, s.Yaw + (s.Passer?.Swivel ?? 0)).Scaled(Vector3.One * s.Size), s.Here);
@@ -155,12 +131,7 @@ internal sealed partial class Crowd
         s.Pours = false;
     }
 
-    private void Show(Good good, Transform3D at, Color tint, float far)
-    {
-        var batch = _batches[(good, far < 5 ? 0 : far < 11 ? 1 : 2)];
-        if (batch.Count == Batch.Most) return;
-        Wares.Put(batch.Rows, batch.Count++, at with { Origin = at.Origin - Ason }, tint);
-    }
+    private void Show(Good good, Transform3D at, Color tint, float far) => _held.Show(good, at, tint, far);
 
     private float _restock;
 
@@ -216,12 +187,7 @@ internal sealed partial class Crowd
             if (s.Bagged) Show(Good.Tote, Bag(s, dt), s.Bag, far);
         }
         Freight(from, ahead, scale);
-        foreach (var batch in _batches.Values)
-        {
-            if (batch.Count > 0) batch.Mesh.Buffer = batch.Rows;
-            if (batch.Mesh.VisibleInstanceCount != batch.Count) batch.Mesh.VisibleInstanceCount = batch.Count;
-            batch.Count = 0;
-        }
+        _held.Send();
     }
 
     private void Pour(Soul s, Transform3D kettle, float far)

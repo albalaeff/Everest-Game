@@ -170,6 +170,8 @@ void fragment() {
         rough = .22;
         shine = .5;
     }
+    // Under a ledge the light only grazes: there each grain would be a spark.
+    slope *= mix(.2, 1., smoothstep(-.8, -.15, up.y));
     vec3 wall = normalize(up - along * slope.x - rise * slope.y);
     wall = normalize(turned * wall);
     NORMAL = (VIEW_MATRIX * vec4(wall, 0.)).xyz;

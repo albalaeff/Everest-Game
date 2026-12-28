@@ -2,8 +2,8 @@ using System;
 
 namespace Everest.Core.Kathmandu;
 
-internal enum Trade { Clerk, Keeper, Passenger, Runner, Guide, Visitor, Neighbour, Pilgrim, Vendor, Supplier, Buyer }
-internal enum Errand { Home, Prepare, Meet, Deliver, Sell, Buy, Eat, Rest, Visit, Guide, Compare, Inspect, Circuit, Queue, Close }
+internal enum Trade { Clerk, Keeper, Passenger, Runner, Guide, Visitor, Neighbour, Vendor, Supplier, Buyer }
+internal enum Errand { Home, Prepare, Meet, Deliver, Sell, Buy, Eat, Rest, Visit, Guide, Compare, Inspect, Queue, Close }
 internal readonly record struct Appointment(int Start, Errand Task);
 
 /// <summary>One identity per route, independent of the pooled rig. A plan alone earns nothing.</summary>
@@ -49,7 +49,7 @@ internal sealed class Resident
         int offset = id * 7 % 25 - 12;
         var work = job switch
         {
-            Trade.Pilgrim => Errand.Circuit, Trade.Supplier => Errand.Deliver, Trade.Buyer => Errand.Buy,
+            Trade.Supplier => Errand.Deliver, Trade.Buyer => Errand.Buy,
             Trade.Vendor or Trade.Keeper => Errand.Sell, Trade.Passenger => Errand.Queue,
             Trade.Guide => Errand.Guide, Trade.Visitor => Errand.Compare, Trade.Neighbour => Errand.Visit,
             _ => Errand.Inspect
@@ -58,11 +58,6 @@ internal sealed class Resident
             new(580 + offset, Errand.Meet), new(740 + offset, Errand.Eat),
             new(825 + offset, work), new(970 + offset, Errand.Rest),
             new(1040 + offset, work), new(1150 + offset, Errand.Close), new(1240 + offset, Errand.Home)];
-        // People walk round the stupa from before dawn until after dark, most of all early and late.
-        if (job == Trade.Pilgrim)
-            Day = [new(0, Errand.Home), new(290 + offset, Errand.Circuit), new(545 + 2 * offset, Errand.Rest), new(575 + 2 * offset, Errand.Circuit),
-                new(745 + 2 * offset, Errand.Eat), new(785 + 2 * offset, Errand.Circuit), new(930 + 2 * offset, Errand.Rest), new(955 + 2 * offset, Errand.Circuit),
-                new(1235 + offset, Errand.Home)];
     }
 
     private void Elapse(int now)
@@ -77,7 +72,7 @@ internal sealed class Resident
 
     private Errand Choose(Errand task, CityDay day)
     {
-        if (task is Errand.Home or Errand.Close or Errand.Circuit) return task;
+        if (task is Errand.Home or Errand.Close) return task;
         if (day.Bandh && Job is Trade.Buyer or Trade.Supplier or Trade.Vendor) return Errand.Rest;
         if (Hunger >= 80 || task == Errand.Eat) return Errand.Eat;
         if (Fatigue >= 85 || Mood < 25) return Errand.Rest;
@@ -144,7 +139,6 @@ internal sealed class Resident
             case Errand.Rest: Fatigue = 5; Mood = Math.Max(45, Mood); break;
             case Errand.Meet: case Errand.Visit: Greet(); break;
             case Errand.Guide: case Errand.Inspect: Money += 10; break;
-            case Errand.Circuit: Fatigue = Math.Min(100, Fatigue + 12); break;
         }
         return true;
     }
