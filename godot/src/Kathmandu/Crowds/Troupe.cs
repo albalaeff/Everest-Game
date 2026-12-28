@@ -65,7 +65,7 @@ internal sealed class Troupe
         _looks = looks;
         _shown = [.. looks.Select((look, i) => Enumerable.Range(0, Buckets).Select(level => Sheet($"People{i}_{level}", look.Meshes[level], look.Material, 2, true, level == Cast)).ToArray())];
         _shade = Sheet("PeopleContacts", new PlaneMesh { Size = Vector2.One, Material = Contact() }, null, 64, false, false);
-        _width = looks.Max(l => l.Rig.Count) * 3;
+        _width = looks.Max(l => l.Rig.Count) * 3 + 3; // Three extra texels for this face only.
         _pixels = new float[_width * 4 * Most];
         _bytes = new byte[_pixels.Length * 4];
         _image = Image.CreateFromData(_width, Most, false, Image.Format.Rgbaf, _bytes);
@@ -145,13 +145,19 @@ internal sealed class Troupe
         if (seat is null)
         {
             float far = Min(d, at.DistanceTo(_player) * 1.6f);
-            if (far < Near || f.Live is not null) _near.Add((f.Live is null ? far : far * .8f, f));
+            if (far < Near || f.Live is not null)
+            {
+                bool contact = f.Passer is { Heeds: true } or { Voicing: not Meant.None } || f.Line is not null;
+                _near.Add((far * (f.Live is null ? 1 : .8f) * (contact && far < 5 ? .36f : 1), f));
+            }
         }
         var live = f.Live;
         // Even one behind the eye goes on standing on their own feet.
         if (live is not null && _acting.TryGetValue(f.Look.Moves, out var acting))
         {
+            if (ConversationBeat.Expressive(f.Clip)) live.Room = Room(f);
             live.Pose(f, acting, _dt, _player, _you, _shod, _legs, ground, _pixels.AsSpan(live.Row * _width * 4, f.Look.Rig.Count * 12));
+            live.WriteFace(_pixels.AsSpan((live.Row + 1) * _width * 4 - 12, 12));
             Posed?.Invoke(f, acting);
         }
         if (d > 11 && (seen.Z > 1 || Abs(seen.X) > -seen.Z * _tan * 1.25f + 2)) return;
@@ -164,6 +170,19 @@ internal sealed class Troupe
         f.Shown = _frame;
         if (level < 2) Put(_shown[look][Cast], basis, at, f, a, b, t);
         if (d < 45 && seat is null) Pool(at, f.Yaw, .62f * f.Size, pool);
+    }
+
+    // Only active gestures look at neighbours, bounded by the existing close-pose pool.
+    private float Room(Figure f)
+    {
+        float nearest = 1.15f;
+        foreach (var other in _live)
+        {
+            if (other == f || Abs(f.Here.Y - other.Here.Y) > 1.3f) continue;
+            var delta = (f.Here - other.Here) with { Y = 0 };
+            nearest = Min(nearest, delta.Length());
+        }
+        return Mathf.SmoothStep(.54f, 1.05f, nearest);
     }
 
     private void Put(Batch batch, Basis basis, Vector3 at, Figure f, float a, float b, float t)

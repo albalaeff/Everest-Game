@@ -834,6 +834,14 @@ internal sealed partial class Wardrobe
             kind[k] = new((int)v.Part + 8 * (int)v.Weave + (v.Skirt ? 256 : 0), (int)v.Prop + 16 * v.Dye + 64 * v.Free + Math.Clamp(v.Blink * 20, 0, .45f));
             Join(v, bones.AsSpan(k * 4, 4), weights.AsSpan(k * 4, 4));
             (tint[k * 4], tint[k * 4 + 1], tint[k * 4 + 2], tint[k * 4 + 3]) = (B(v.Tint.R), B(v.Tint.G), B(v.Tint.B), B(v.Tint.A));
+            // Only head vertices ignore tint RGB. Preserve its grey-hair alpha, all garment
+            // channels and the original bone indices, including on simplified meshes.
+            int h = order[k] - _body;
+            if (v.Part == Part.Head && h >= 0 && h < _r.Head.Eyes.Length)
+            {
+                _r.Head.Expression.AsSpan(h * 3, 3).CopyTo(tint.AsSpan(k * 4, 3));
+                kind[k].X += _r.Head.Eyes[h];
+            }
         }
         // Bytes that add up to one exactly: a hundredth missing would pull a cheek a centimetre towards the feet.
         static void Join(in Vertex v, Span<byte> bones, Span<byte> weights)

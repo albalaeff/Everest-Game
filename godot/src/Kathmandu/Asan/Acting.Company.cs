@@ -4,7 +4,7 @@ using static System.MathF;
 
 namespace Everest.Kathmandu.Asan;
 
-// What people do who stand about: tell something, listen, look in at a window, wait with their arms folded.
+// What people do who stand about: tell something, listen, look in at a window, rest a hand near the hip.
 internal sealed partial class Acting
 {
     /// <summary>What somebody does who stands and talks or waits, with nothing in the hands but beads or a prayer wheel.</summary>
@@ -12,7 +12,8 @@ internal sealed partial class Acting
 
     private static float Seconds(Clip clip) => clip switch
     {
-        Clip.Tell => 8, Clip.Explain => 9, Clip.Listen => 10, Clip.Fold => 11, Clip.Browse => 12, Clip.Adjust => 6, Clip.Greet => 2.6f, Clip.Lean => 13, Clip.Count => 9, Clip.Twirl => 8, _ => 5
+        Clip.Tell => 3.4f, Clip.Explain => 4.1f, Clip.Listen => 4.6f, Clip.Ease => 7, Clip.Point => 3.2f,
+        Clip.Browse => 12, Clip.Adjust => 6, Clip.Greet => 2.2f, Clip.Lean => 13, Clip.Count => 9, Clip.Twirl => 8, _ => 5
     };
 
     private void Hang()
@@ -49,12 +50,64 @@ internal sealed partial class Acting
     // A hand that lies flat has its hold so far under the wood.
     private const float Flat = .012f;
 
-    // A talking hand goes from place to place in quick strokes and stays there between them.
-    private static Vector3 Strokes(float t, float quick, params ReadOnlySpan<(float At, Vector3 To)> places)
+    // Open the thumb first. The ring and little finger stay softer than the index.
+    private void Unfurl(int side, float up, bool point = false)
     {
-        var p = places[0].To;
-        foreach (var (at, to) in places) p = p.Lerp(to, Mathf.SmoothStep(at - quick, at, t));
-        return p;
+        int palm = _r.Arms[side].End;
+        var by = _g[palm].Basis * _r.Bind[palm].Basis.Transposed();
+        for (int i = 0; i < 10; i++)
+        {
+            int joint = _r.Fingers[side][i];
+            if (joint <= 0) continue;
+            float reach = (i / 2) switch { 0 => .52f, 1 => point ? 1 : .88f, 2 => .78f, 3 => .64f, _ => .48f };
+            if (point && i >= 4) reach = .05f;
+            float weight = reach * Mathf.SmoothStep(i * .024f, .96f, up);
+            var now = _g[joint].Basis.GetRotationQuaternion();
+            var straight = (by * _r.Bind[joint].Basis).GetRotationQuaternion();
+            Set(joint, new(new Basis(now.Slerp(straight, weight)), _g[joint].Origin));
+        }
+    }
+
+    // The raised hand stays on its own side. A wrist turns over as the thought
+    // resolves, with a single accent and a longer return to rest.
+    private void OfferPalm(int side, float up, float accent, float roll, float spread)
+    {
+        int k = side == 0 ? 1 : -1;
+        var at = V(k * (.19f + .043f * spread), 1.075f + .056f * accent, .285f + .048f * accent);
+        Hand(side, at, V(-k * (.22f - .35f * spread), .22f - .14f * accent, 1),
+            V(-k * (.8f - .58f * roll), .45f + .5f * roll, -.12f), .09f, up, 1.35f);
+        Unfurl(side, up);
+    }
+
+    internal void Nod(float angle)
+    {
+        if (Abs(angle) > .0001f) Turn(_r.Crown, angle, 0, 0);
+    }
+
+    // Point along the actual route. Bend at the elbow first and only then extend the index.
+    internal void Indicate(int side, Vector3 direction, float by)
+    {
+        int k = side == 0 ? 1 : -1;
+        Vector3 start = _g[_r.Arms[side].Upper].Origin;
+        Vector3 target = start + direction * (.47f * _size) - Up * (.14f * _size + .07f * (1 - by));
+        Bring(side, target, Script.Grip(direction, V(-k * .36f, -.83f, .08f)), .16f, by, V(k * .07f, -.31f, -.09f));
+        Unfurl(side, by, point: true);
+    }
+
+    // On the way up the hands pass behind the near edge, then above it.
+    internal void ClearCounter(float high, float by)
+    {
+        for (int side = 0; side < 2; side++)
+        {
+            var palm = Palm(side);
+            var p = palm.Origin;
+            float forward = Mathf.SmoothStep(Edge - .13f, Edge, p.Z);
+            if (forward <= 0 || p.Y > high + .095f) continue;
+            float above = Mathf.SmoothStep(high - .15f, high + .06f, p.Y);
+            var to = p with { Z = Min(p.Z, Edge - .1f + above * .32f), Y = Max(p.Y, high + .07f) };
+            to.Y = Mathf.Lerp(p.Y, to.Y, above);
+            Rest(side, palm with { Origin = p.Lerp(to, forward * by) });
+        }
     }
 
     // The fist stands on its handle, thumb up, and goes round a little with the weight.
@@ -75,55 +128,34 @@ internal sealed partial class Acting
     {
         switch (clip)
         {
-            case Clip.Tell: // The right hand makes the point, turns up at the end of it, and then both of them say the rest
+            case Clip.Tell:
+            case Clip.Explain:
                 {
-                    float one = Hold(t, .03f, .1f, .44f, .53f), two = Hold(t, .56f, .65f, .87f, .97f), up = Max(one, two);
-                    float turned = Mathf.SmoothStep(.33f, .37f, t);
-                    float nod = Hold(t, .12f, .15f, .16f, .2f) + Hold(t, .23f, .26f, .27f, .31f) + .7f * Hold(t, .7f, .73f, .75f, .8f);
-                    Stand(t, .8f);
-                    Torso(.03f + breath + .025f * two, .05f * Wave(t, 1, .1f), 0, .03f + .055f * nod, .12f * Wave(t, 1, .3f) + .1f * Hold(t, .34f, .4f, .5f, .56f), .06f * Wave(t, 1, .55f));
+                    bool explain = clip == Clip.Explain;
+                    float up = Hold(t, .06f, .24f, .55f, .82f);
+                    float accent = Hold(t, .24f, .34f, .37f, .5f);
+                    float roll = Hold(t, .22f, .4f, .6f, .76f);
+                    float more = explain ? Hold(t, .41f, .55f, .69f, .86f) : 0;
+                    Stand(t, .58f);
+                    Torso(.014f + breath + .022f * accent, .054f * up - .061f * more, -.018f * more,
+                        .036f * Hold(t, .27f, .34f, .36f, .44f));
                     Hang();
-                    var right = Strokes(t, .035f, (.06f, V(-.17f, 1.02f, .27f)), (.115f, V(-.2f, 1.11f, .27f)), (.15f, V(-.175f, 1.03f, .32f)), (.225f, V(-.2f, 1.1f, .28f)),
-                        (.26f, V(-.17f, 1.04f, .325f)), (.37f, V(-.265f, 1.08f, .25f)), (.62f, V(-.13f, 1.02f, .3f)), (.69f, V(-.215f, 1.07f, .29f)), (.735f, V(-.16f, 1, .315f)), (.83f, V(-.2f, 1.06f, .28f)));
-                    var left = Strokes(t, .035f, (.6f, V(.14f, 1, .29f)), (.695f, V(.21f, 1.06f, .28f)), (.74f, V(.155f, .995f, .305f)), (.835f, V(.2f, 1.05f, .27f)));
-                    Hand(1, right, V(.3f, .2f, 1).Lerp(V(-.25f, .1f, 1), turned), V(.75f, .65f, -.1f).Lerp(V(.35f, 1, -.1f), turned), .1f, up, .9f);
-                    Open(1, .7f * up);
-                    Hand(0, left, V(-.2f, .15f, 1), V(-.7f, .7f, -.1f), .1f, two, .9f);
-                    Open(0, .7f * two);
+                    OfferPalm(1, up, accent, roll, explain ? roll : 0);
+                    if (more > 0) OfferPalm(0, .84f * more, .34f * more, more, .7f * more);
                     break;
                 }
-            case Clip.Explain: // About so big, or rather so big, and who is to know
+            case Clip.Listen:
+            case Clip.Ease:
                 {
-                    float up = Hold(t, .04f, .13f, .85f, .95f), shrug = Hold(t, .6f, .65f, .72f, .78f);
-                    Stand(t, .8f);
-                    Torso(.04f + breath, .05f * Wave(t, 1, .4f), .02f * Wave(t, 1), .06f + .05f * Hold(t, .15f, .18f, .19f, .24f) + .05f * Hold(t, .36f, .39f, .42f, .47f) - .07f * shrug, .13f * Wave(t, 1, .05f), .1f * shrug);
+                    bool listening = clip == Clip.Listen;
+                    Stand(t, listening ? .55f : .85f);
+                    Torso(.014f + breath, .023f * Wave(t, 1), -.012f, .022f, .035f * Wave(t, 1, .4f));
                     Hang();
-                    for (int s = 0; s < 2; s++)
-                    {
-                        int k = s == 0 ? 1 : -1;
-                        var at = Strokes(t + .006f * k, .035f, (.08f, V(k * .15f, 1, .27f)), (.14f, V(k * .125f, 1.08f, .3f)), (.175f, V(k * .12f, 1.03f, .32f)), (.32f, V(k * .2f, 1.1f, .3f)), (.38f, V(k * .215f, 1.04f, .32f)),
-                            (.52f, V(k * .15f, 1.05f, .3f)), (.65f, V(k * .27f, 1.1f, .23f)), (.8f, V(k * .15f, 1.02f, .28f)));
-                        Hand(s, at, V(-k * .15f + k * .55f * shrug, .15f, 1), V(-k, .25f, 0).Lerp(V(-k * .1f, 1, -.1f), shrug), .05f, up, .85f);
-                        Open(s, .8f * up);
-                    }
-                    break;
-                }
-            case Clip.Listen: // One hand holding the other wrist, a nod now and then
-                {
-                    float nod = Hold(t, .18f, .2f, .22f, .25f) + Hold(t, .26f, .28f, .3f, .34f) + .8f * Hold(t, .66f, .685f, .71f, .75f);
-                    Stand(t);
-                    Torso(.02f + breath, .03f * Wave(t, 1, .2f), 0, .04f + .16f * nod, .06f * Wave(t, 1, .35f), .07f * Wave(t, 1, .6f));
-                    Hand(1, V(-.02f, .9f, .2f), V(.75f, -.5f, .3f), V(.2f, -.1f, -1), .2f);
-                    Hand(0, V(-.075f, .945f, .225f), V(-.7f, -.45f, .25f), V(-.1f, -.25f, -1), .7f);
-                    break;
-                }
-            case Clip.Fold: // Arms folded, the weight on one leg and then the other
-                {
-                    Stand(t, 1.2f);
-                    Torso(-.02f + breath, .04f * Wave(t, 1, .3f), 0, .02f + .03f * Wave(t, 3), .3f * Wave(t, 1, .1f) + .1f * Wave(t, 3, .2f));
-                    var rise = V(0, .006f * Wave(t, 2), .004f * Wave(t, 2));
-                    Hand(1, V(.155f, 1.13f, .145f) + rise, V(.85f, .35f, -.15f), V(0, .15f, -1), .3f, 1, .9f);
-                    Hand(0, V(-.14f, 1.085f, .195f) + rise, V(-.9f, .1f, -.1f), V(.05f, .1f, -1), .25f, 1, .9f);
+                    float rest = Hold(t, .1f, .28f, .68f, .89f);
+                    int side = listening ? 0 : 1, sign = side == 0 ? 1 : -1;
+                    Hand(side, V(sign * .177f, .93f + .009f * Wave(t, 2), .134f),
+                        V(-sign * .4f, -.79f, .27f), V(-sign * .67f, .16f, -.75f), .06f, .78f * rest, 1.3f);
+                    Unfurl(side, rest * .58f);
                     break;
                 }
             case Clip.Browse: // Hands behind the back, bending a little to see what lies in the window
@@ -189,16 +221,12 @@ internal sealed partial class Acting
                 Hang();
                 Twirl(t, 11);
                 break;
-            default: // Over there, to the right
-                {
-                    float up = Hold(t, .1f, .24f, .62f, .84f);
-                    Stand(t, .5f);
-                    Torso(.02f + breath, -.12f * up, 0, 0, -.4f * Hold(t, .14f, .25f, .46f, .6f));
-                    Hang();
-                    Hand(1, V(-.25f, 1.02f, .3f).Lerp(V(-.5f, 1.31f + .012f * Wave(t, 4), .43f), Hold(t, .13f, .24f, .62f, .8f)), V(-.72f, .06f, .7f), V(.55f, -.75f, .3f), .55f, up, .8f);
-                    Open(1, 0, up);
-                    break;
-                }
+            case Clip.Point:
+                // Until the route is known, just make space for the indicating hand.
+                Stand(t, .4f);
+                Torso(.018f + breath);
+                Hang();
+                break;
         }
     }
 }

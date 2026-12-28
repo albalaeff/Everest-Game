@@ -29,6 +29,11 @@ internal class Figure
     internal Live? Live;
     /// <summary>What they look at of their own accord: whom they talk to, a shop's goods.</summary>
     internal Vector3? Minds;
+    /// <summary>What this turn is about. Only a visible, reachable destination gets a pointing gesture.</summary>
+    internal Vector3? Direction;
+    internal bool Speaking, Listening;
+    internal string? Line;
+    internal float CounterHeight;
     /// <summary>What the right palm lies on, and how far it has got there.</summary>
     internal Transform3D Held;
     internal float Hand;

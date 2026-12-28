@@ -42,6 +42,9 @@ internal sealed class Passer
     internal Speaker Voice = Speaker.Man;
     internal float Pitch = 1;
     internal bool Mild;
+    /// <summary>The current recorded word, including its rests. No mouth motion carries over on release.</summary>
+    internal Meant Voicing;
+    internal Viseme Lips;
     /// <summary>Their feet, once they are near enough for that to matter.</summary>
     internal Footing? Feet { get; set; }
     /// <summary>One of those the player is among just now.</summary>
@@ -120,6 +123,7 @@ internal sealed class Passer
         (Off, OffSpeed, Lean, LeanSpeed, Drift, Aim, AimLean) = (default, default, default, default, default, default, default);
         (Twist, Swivel, Notice, Tuck, Jolt, Rest, AimTwist, AimSwivel, AimTuck, Seen, Side, Kept, Linger) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         (TwistSpeed, SwivelSpeed, TuckSpeed, Think, Lacks, Bay, Line) = (0, 0, 0, 0, 0, null, null);
+        (Voicing, Lips) = (Meant.None, default);
         (Pace, Backed, Last, Touched) = (1, false, Reaction.None, false);
     }
 

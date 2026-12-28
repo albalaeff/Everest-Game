@@ -20,11 +20,11 @@ internal enum Clip
     // one's own. Then up and down the stair of Swayambhu's hill, on its easy flights and on its steep ones, which the city
     // doesn't stage.
     WalkWheels, WalkBeads, WalkMani, Climb, ClimbSteep, Descend, DescendSteep,
-    // Standing about: telling something and explaining it, listening, arms folded, looking in at a window with the hands
+    // Standing about: telling something and explaining it, listening, hands relaxed, looking in at a window with the hands
     // behind the back, a strap or a shawl set right, pointing the way, the palms together for a greeting, and both of them on
     // a counter as high as Acting.Counter. At the stupa also with the beads or the prayer wheel still going, and there one
     // sets the wheels of the wall turning from in front of them, and lights lamps.
-    Tell, Explain, Listen, Fold, Browse, Adjust, Point, Greet, Lean, Count, Twirl, Spin, Light,
+    Tell, Explain, Listen, Ease, Browse, Adjust, Point, Greet, Lean, Count, Twirl, Spin, Light,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,

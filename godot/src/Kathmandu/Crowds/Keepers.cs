@@ -11,7 +11,7 @@ using static System.MathF;
 namespace Everest.Kathmandu.Crowds;
 
 /// <summary>Those who keep the small shops under the houses, for as long as their shop is set out (Valley.Fronts.cs): with
-/// both hands on the counter, or arms folded behind it, or among what they sell. They look up at whoever comes to their step,
+/// hands on the counter or resting naturally at their sides. They look up at whoever comes to their step,
 /// ask them in, and have a word to say about their trade. The house's wall keeps them out of everybody's way.</summary>
 internal sealed class Keepers : IThrong, IHosts
 {
@@ -26,6 +26,7 @@ internal sealed class Keepers : IThrong, IHosts
         /// <summary>For how long they still talk with the player, and with a customer.</summary>
         internal float Hears, Sells;
         internal bool Bows;
+        internal int Turn;
         /// <summary>Who stands before the shop and looks.</summary>
         internal Vector3? Customer;
     }
@@ -95,7 +96,8 @@ internal sealed class Keepers : IThrong, IHosts
         };
         (k.Passer.At, k.Passer.Yaw) = (Passage.Plan(at), k.Yaw + PI);
         Mouths.Give(k.Passer, look, any);
-        k.Begin(till.Hands && any < .6f ? Clip.Lean : Clip.Fold, cut: true);
+        k.CounterHeight = till.Hands ? Acting.Counter : Max(0, till.Counter / size);
+        k.Begin(till.Hands && any < .6f ? Clip.Lean : any < .82f ? Clip.Ease : Clip.Stand, cut: true);
         k.Frame = Any() * (look.Rows[k.Clip].Count - 1);
         return k;
     }
@@ -142,6 +144,25 @@ internal sealed class Keepers : IThrong, IHosts
             if (k.Customer is not null && was is null) (k.Sells, k.Whim) = (0, Min(k.Whim, 1 + 3 * Any()));
             else if (k.Customer is not null && k.Sells <= 0 && Any() < .12f) (k.Sells, k.Whim) = (6 + 6 * Any(), 0);
         }
+        if (k.Customer is null) k.Sells = 0;
+        if (k.Hears > 0 && (player.DistanceSquaredTo(k.Here) > 4.2f * 4.2f || before < -.6f))
+            k.Hears = 0;
+        bool replying = k.Hears > 0;
+        if (!replying && k.Line is not null)
+        {
+            (k.Line, k.Bows, k.Minds, k.Glance, k.Whim) = (null, false, null, .7f, .65f);
+            ConversationBeat.Release(k);
+        }
+        // Give the buyer a turn. One offer, a listening gap, then a short follow-up.
+        bool selling = k.Sells > 0 && !replying;
+        bool talking = replying || selling && k.Sells % 5.7f > 2.15f;
+        k.Listening = !talking && (selling || k.Passer!.Heeds);
+        if (talking != k.Speaking)
+        {
+            if (!talking) ConversationBeat.Release(k);
+            k.Whim = k.Bows ? .08f : .28f;
+            k.Speaking = talking;
+        }
         Turn(k, dt, player);
         Regard(k, dt, here ? player : null);
         Play(k, dt);
@@ -166,6 +187,7 @@ internal sealed class Keepers : IThrong, IHosts
         if (k.Live is null) { k.Minds = null; return; }
         k.Glance -= dt;
         if (k.Hears > 0 || k.Passer!.Heeds) { k.Minds = (player ?? k.At) + Vector3.Up * 1.62f; k.Glance = Max(k.Glance, .6f); if (player is null) k.Minds = null; return; }
+        if (k.Sells > 0 && k.Customer is { } partner) { k.Minds = partner + Vector3.Up * 1.53f; return; }
         if (k.Glance > 0) return;
         if (k.Minds is not null) { (k.Minds, k.Glance) = (null, 1.5f + 5 * Any()); return; }
         k.Glance = 1.2f + 2 * Any();
@@ -196,17 +218,21 @@ internal sealed class Keepers : IThrong, IHosts
     private Clip Next(Keeper k)
     {
         float r = Any();
-        bool woman = k.Look.Rig.Woman, open = k.Till.Counter <= 0;
+        bool open = k.Till.Counter <= 0;
         if (k.Bows)
         {
             k.Bows = false;
             return Clip.Greet;
         }
-        if (k.Hears > 0 || k.Sells > 0) return r < .5f ? Clip.Tell : Clip.Explain;
-        if (k.Till.Hands) return r < .62f ? Clip.Lean : r < (woman ? .68f : .8f) ? Clip.Fold : r < .87f ? Clip.Adjust : Clip.Stand;
-        // Clasped hands or hands behind the back want room before them.
-        if (open) return r < .3f ? Clip.Listen : r < .45f ? Clip.Browse : r < (woman ? .55f : .75f) ? Clip.Fold : r < .87f ? Clip.Adjust : Clip.Stand;
-        return r < (woman ? .35f : .55f) ? Clip.Fold : r < .72f ? Clip.Adjust : Clip.Stand;
+        if (k.Speaking)
+        {
+            if (k.Hears is > 0 and < 1.1f) return Clip.Stand;
+            return (k.Number + k.Turn++) % 3 == 1 ? Clip.Tell : Clip.Explain;
+        }
+        if (k.Listening) return Clip.Listen;
+        if (k.Till.Hands && r < .55f) return Clip.Lean;
+        if (open && r < .2f) return Clip.Browse;
+        return r < .79f ? Clip.Ease : Clip.Stand;
     }
 
     // ------------------------------------------------------------------ for the player
@@ -242,7 +268,8 @@ internal sealed class Keepers : IThrong, IHosts
         var k = _keepers.Values.First(k => k.Passer == who);
         (k.Hears, k.Bows, k.Whim, k.Quiet) = (Kora.Word, true, .05f, Again);
         var names = k.Look.Rig.Woman ? Tales.Women : Tales.Men;
-        return (names[k.Number % names.Length], _patter.Say(k.Till.Front.Trade, k.Number, Hour, _valley.Day.Rain));
+        k.Line = _patter.Say(k.Till.Front.Trade, k.Number, Hour, _valley.Day.Rain);
+        return (names[k.Number % names.Length], k.Line);
     }
 
     /// <summary>For a check to look at them (City.TalkCheck.cs).</summary>

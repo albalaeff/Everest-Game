@@ -17,7 +17,10 @@ internal sealed class Mouths
     private readonly AudioStream[] _words = [.. Enum.GetNames<Speaker>().Select(name => CityRecordings.Load($"voice{name}"))];
     private readonly AudioStreamPlayer3D _source = new() { Name = "Voice", UnitSize = 1.5f, MaxDistance = 16, MaxDb = Level + 3 };
     private Passer? _who;
-    private float _left, _muffle, _level;
+    private readonly bool _silent = AudioServer.GetDriverName() == "Dummy";
+    private int _word;
+    private float _elapsed, _heard, _muffle, _level;
+    private double _latency;
 
     /// <summary>How often somebody has said something, and the last of it, for a check.</summary>
     internal int Said { get; private set; }
@@ -45,14 +48,24 @@ internal sealed class Mouths
 
     internal void Step(float dt, Passage among)
     {
+        if (_source.StreamPaused) return;
         if (_remarks.Step(dt, among.People) is { } remark) Say(remark);
         if (_who is null) return;
-        if ((_left -= dt) <= 0)
+
+        // Sample in source seconds. A silent, fixed-step capture has no speaker clock.
+        // See docs.godotengine.org/en/stable/tutorials/audio/sync_with_audio.html
+        _elapsed += dt * _source.PitchScale;
+        float cursor = _silent ? _elapsed : (float)_source.GetPlaybackPosition() - _word * Remarks.Slot;
+        // Stop at the end of the *source* slot, also for the higher pitched voices.
+        // The elapsed limit releases a dropped or inaudible stream if its cursor stalls.
+        if (_who.Voicing == Meant.None || cursor >= Remarks.Slot - .1f || _elapsed > Remarks.Slot + .25f)
         {
-            _source.Stop();
-            _who = null;
+            Release();
             return;
         }
+        double delay = _silent ? 0 : AudioServer.GetTimeSinceLastMix() - _latency;
+        _heard = MathF.Max(_heard, cursor + (float)delay * _source.PitchScale);
+        _who.Lips = Viseme.Sample(_who.Voice, _word, _heard);
         _source.Position = among.World(_who.Here, Mouth);
         _source.VolumeDb = _level + _muffle;
     }
@@ -63,12 +76,23 @@ internal sealed class Mouths
         if (_remarks.Speak(who, what) is { } remark) Say(remark);
     }
 
+    private void Release()
+    {
+        if (_who is null) return;
+        _source.Stop();
+        (_who.Lips, _who.Voicing) = (default, Meant.None);
+        _who = null;
+    }
+
     private void Say(Remarks.Remark remark)
     {
+        Release();
         _who = remark.Who;
         _level = Level + remark.Level;
-        // The end of a word's place in the recording is quiet.
-        _left = Remarks.Slot - .1f;
+        _word = remark.Word;
+        _who.Voicing = Remarks.Words[(int)_who.Voice][_word].For;
+        _elapsed = _heard = 0;
+        _latency = _silent ? 0 : AudioServer.GetOutputLatency();
         _source.Stream = _words[(int)_who.Voice];
         _source.PitchScale = _who.Pitch;
         _source.Play(remark.Word * Remarks.Slot);

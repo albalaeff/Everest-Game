@@ -28,6 +28,7 @@ internal sealed partial class Visitors
         bool walks = !s.There && s.Sat <= 0;
         float going = walks ? s.Going.Length() : 0;
         g.Speed += (going - g.Speed) * (1 - Exp(-dt * 10));
+        Attend(g, dt);
         if (s.Sat > 0) Sit(g, dt);
         else if (walks && Max(g.Speed, going) > (Acting.Gait(g.Clip) ? .12f : .2f)) Walk(g, on, dt);
         else Stand(g, on, dt);
@@ -44,6 +45,7 @@ internal sealed partial class Visitors
         g.About = true;
         Dress(g, Choose(g));
         (g.At, g.Yaw, g.Speed, g.Still, g.Hand, g.Whom, g.Minds, g.Strokes) = (at, s.Yaw, s.There ? 0 : s.Speed, 1, 0, null, null, 0);
+        (g.Line, g.Direction, g.HadTurn, g.ReplyIn) = (null, null, false, 0);
         (g.Was, g.Told, g.Whim, g.Glance) = (Deed.Stand, false, 2 * Any(), 6 * Any());
         g.Begin(s.Sat > 0 ? Seat(g) : s.There ? Quiet(g) : Gait(g), cut: true);
         g.Frame = Any() * (g.Look.Rows[g.Clip].Count - 1);
@@ -93,6 +95,27 @@ internal sealed partial class Visitors
         return true;
     }
 
+    // Kora owns who speaks and for how long. Stagger the visible response without changing the party's route or stop.
+    private static void Attend(Guest g, float dt)
+    {
+        var s = g.Soul;
+        bool answer = s.Hears > .4f;
+        bool group = s.Party.Speaker >= 0 && s.Party.Souls.Length > 1
+            && (s.Deed is Deed.Talk or Deed.Sit or Deed.Walk) && s.Hears <= 0;
+        bool turn = group && s.Tells;
+        if (turn && !g.HadTurn) g.ReplyIn = ConversationBeat.Delay(g, s.Party.Turn % 1);
+        g.HadTurn = turn;
+        g.ReplyIn = Max(0, g.ReplyIn - dt);
+        g.Speaking = answer || turn && g.ReplyIn <= 0;
+        g.Listening = group && !s.Tells;
+        if (!answer && g.Line is not null)
+        {
+            (g.Line, g.Whom, g.Minds, g.Glance) = (null, null, null, .55f);
+            ConversationBeat.Release(g);
+        }
+        if (!g.Speaking || g.Clip != Clip.Point) g.Direction = null;
+    }
+
     // Each gesture to its end, and between two of them nothing much.
     private void Stand(Guest g, float on, float dt)
     {
@@ -117,13 +140,22 @@ internal sealed partial class Visitors
         var deed = s.There ? s.Deed : Deed.Stand;
         if (deed != g.Was || deed == Deed.Talk && s.Tells != g.Told)
         {
-            // Nobody takes a turn of the talk, or falls silent, in the same instant as the other.
-            g.Whim = s.Hears > 0 ? .05f : g.Was == Deed.Stand ? Min(g.Whim, .9f) : .1f + .4f * Any();
+            if (g.Was == Deed.Talk) ConversationBeat.Release(g);
+            g.Whim = deed == Deed.Talk
+                ? s.Hears > 0 ? .08f : s.Tells ? g.ReplyIn : .12f + .32f * Any()
+                : g.Was == Deed.Stand ? Min(g.Whim, .9f) : .1f + .4f * Any();
             (g.Was, g.Told, g.Strokes) = (deed, s.Tells, 0);
         }
-        if (over && g.Clip != Quiet(g)) g.Whim = 0;
+        else if (over && g.Clip != Quiet(g)) g.Whim = 0;
+        if (deed == Deed.Talk && (s.Hears is > 0 and <= .4f || ConversationBeat.Crowded(g)))
+        {
+            ConversationBeat.Release(g);
+            g.Whim = .4f;
+            return;
+        }
         if (g.Whim > 0) return;
         if (g.Clip == Clip.Spin) g.Strokes++;
+        g.Direction = null;
         g.Begin(Next(g));
         g.Whim = g.Clip == Quiet(g) ? 2 + 5 * Any() : float.PositiveInfinity;
     }
@@ -133,20 +165,24 @@ internal sealed partial class Visitors
         var s = g.Soul;
         if (s.Token != Token.None) return Quiet(g);
         float r = Any();
-        bool woman = g.Look.Rig.Woman;
+        bool quiet = s.Party.Caller is Caller.Monk or Caller.Devout or Caller.Elder;
         return g.Was switch
         {
             Deed.Talk when s.Hears > 0 && g.Strokes++ == 0 && s.Party.Caller != Caller.Tourist => Clip.Greet,
-            Deed.Talk when s.Tells => r < .48f ? Clip.Tell : r < .93f ? Clip.Explain : Clip.Point,
-            Deed.Talk => r < .5f ? Clip.Listen : r < (woman ? .6f : .8f) ? Clip.Fold : r < .92f ? Clip.Stand : Clip.Adjust,
-            Deed.Browse => r < .5f ? Clip.Browse : r < .65f ? Clip.Adjust : r < .78f ? Clip.Fold : r < .86f && s.Party.Souls.Length > 1 ? Clip.Point : Clip.Stand,
+            Deed.Talk when s.Hears is > 0 and < 1.35f => Clip.Stand,
+            Deed.Talk when s.Hears > 0 && g.Clip != Clip.Point && g.Line?.StartsWith("Keep the stupa", StringComparison.Ordinal) == true
+                && ConversationBeat.Point(g, _stupa.Centre + Vector3.Up * 6) => Clip.Point,
+            Deed.Talk when s.Tells && s.Hears <= 0 && s.Party.Turn < 1.1f => Clip.Stand,
+            Deed.Talk when s.Tells => quiet || r < .6f ? Clip.Tell : Clip.Explain,
+            Deed.Talk => g.Listening && r < .7f ? Clip.Listen : Clip.Stand,
+            Deed.Browse => r < .55f ? Clip.Browse : r < .68f ? Clip.Adjust : Clip.Stand,
             Deed.Pray => r < .65f ? Clip.Pray : r < .85f ? Clip.Listen : Clip.Stand,
             Deed.Light => g.Clip != Clip.Light && g.Strokes++ == 0 ? Clip.Light : r < .6f ? Clip.Pray : r < .8f ? Clip.Listen : Clip.Stand,
             // A few strokes, the palms together, and the hand goes to the wheels again.
             Deed.Spin => g.Clip == Clip.Spin && g.Strokes > 2 + s.Id % 4 ? r < .7f ? Clip.Pray : Clip.Listen : Clip.Spin,
             // One takes the picture. The others look at the same thing.
-            Deed.Photo => s.Place == 0 && g.Clip != Clip.Photo ? Clip.Photo : r < .25f ? Clip.Point : r < .5f ? Clip.Listen : Clip.Stand,
-            _ => r < .25f ? Clip.Listen : r < .4f ? Clip.Adjust : r < (woman ? .45f : .6f) ? Clip.Fold : Clip.Stand
+            Deed.Photo => s.Place == 0 && g.Clip != Clip.Photo ? Clip.Photo : Clip.Stand,
+            _ => !quiet && r < .14f ? Clip.Adjust : Clip.Stand
         };
     }
 
@@ -243,11 +279,13 @@ internal sealed partial class Visitors
         g.Glance -= dt;
         // Up at the player, who has come to stand before them.
         if (s.Pass.Heeds && s.Hears <= 0) { (g.Minds, g.Whom, g.Glance) = (_player + Vector3.Up * 1.62f, null, 1); return; }
+        if (s.Hears is > 0 and <= .4f) { g.Minds = null; return; }
         if (s.Eyes is { } to)
         {
-            // Now and then away from the other's face, as people do while they think of the next word.
-            if (g.Glance < -1.1f) g.Glance = 2 + 3.5f * Any();
-            g.Minds = g.Glance < 0 && s.Deed is Deed.Talk or Deed.Sit && g.Glance < 0 ? null : World(to, s.High);
+            g.Whom = null;
+            if (g.Glance < -.62f) g.Glance = 2 + 3.5f * Any();
+            var eyes = s.Hears > 0 ? _player + Vector3.Up * 1.62f : World(to, s.High);
+            g.Minds = g.Speaking || g.Listening ? ConversationBeat.Glance(g, eyes, g.Glance) : eyes;
             return;
         }
         if (g.Whom is { About: true } other) g.Minds = other.Here + Vector3.Up * (1.5f * other.Size);

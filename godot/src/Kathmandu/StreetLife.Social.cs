@@ -68,6 +68,8 @@ internal sealed partial class StreetLife
     private static void Converse(Walker p, Walker other, float seconds)
     {
         p.With = other.With = null;
+        // Even a brief exchange in the hall has a speaker and a listener.
+        (p.Telling, other.Telling) = (true, false);
         p.Chat = other.Chat = seconds;
         p.Cooldown = other.Cooldown = 42;
         p.Look = other.Body.Position;
@@ -141,7 +143,9 @@ internal sealed partial class StreetLife
         p.Bows = p.Shape is { } s && (s.Look.Role & Asan.Role.Visitor) == 0;
         p.Cooldown = 25;
         p.Person.Greet();
-        return (p.Person.Name, Reply(p));
+        string line = Reply(p);
+        if (p.Shape is { } shape) shape.Line = line;
+        return (p.Person.Name, line);
     }
 
     // Whoever they talk with. To the player they turn no further than they have to: the head does the rest.

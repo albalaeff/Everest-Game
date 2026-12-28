@@ -58,9 +58,37 @@ void vertex() {
 		if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
 		if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
 		vec4 p = vec4(VERTEX, 1.);
-		// Now and then everybody blinks.
+		// Head weights in the bind pose, before the neck turns. Live articulation
+		// uses three texels at the end of this person's existing palette row.
+		bool face = row < 0 && (kind & 7) == 1;
+		if (face) {
+			int last = textureSize(live, 0).x - 1;
+			vec4 mouth = texelFetch(live, ivec2(last - 2, -1 - row), 0);
+			vec4 mood = texelFetch(live, ivec2(last - 1, -1 - row), 0);
+			vec4 eye = texelFetch(live, ivec2(last, -1 - row), 0);
+			ivec3 w = ivec3(CUSTOM2.rgb * 255. + .5);
+			vec3 lo = vec3(w & ivec3(15)) / 15.;
+			vec3 hi = vec3(w >> ivec3(4)) / 15.;
+			int orbit = int(fract(UV2.x) * 1024. + .5);
+			float ball = float(orbit & 15) / 15., lower = float(orbit >> 4) / 15.;
+			float jaw = lo.x, bottom = hi.x, top = lo.y, corner = hi.y;
+			float cheeks = lo.z, brows = hi.z;
+			float side = clamp(p.x * 55., -1., 1.);
+			float lips = top + bottom + .64 * corner;
+			p.y -= mouth.x * (.0065 * jaw + .009 * bottom - .0017 * top + .002 * corner);
+			p.y += mouth.w * .0006 * (bottom - top);
+			p.z += mouth.y * .004 * lips - mouth.x * .0012 * jaw;
+			p.x += side * (.003 * mouth.z - .004 * mouth.y) * (corner + .44 * (bottom + top));
+			p.y += .0036 * mood.x * brows * (1. + .1 * side) + .003 * mood.y * (cheeks + corner);
+			p.x += .011 * eye.x * ball;
+			p.y += .011 * eye.y * ball;
+			float shut = max(mood.z, mood.w);
+			p.y += lower * (.0028 * shut + .0006 * mood.y);
+			p.yz += vec2(-1., .18) * fract(UV2.y) * .05 * shut;
+		}
+		// The distant meshes still blink without fetching a live pose.
 		float lid = fract(UV2.y);
-		if (lid > .001 && lid < .5) {
+		if (!face && lid > .001 && lid < .5) {
 			float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
 			float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
 			float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
