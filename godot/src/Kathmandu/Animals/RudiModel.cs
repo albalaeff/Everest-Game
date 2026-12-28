@@ -245,8 +245,13 @@ internal sealed partial class RudiModel : IFurred
         p.Head += .70f * _pitch + .16f * _bark;
         p.Lids = .028f * (1 - _run);
         float pant = _pant * (1 - _bark) * (1 - _bow);
-        p.Jaw += .59f * _bark + (.25f + .046f * Sin(13 * _clock)) * pant;
-        p.Tongue = .59f * pant;
+        // The longer muzzle needs less hinge travel. Lift the loose corners
+        // as the mouth opens and draw the tongue in before the lips meet.
+        // Body.Face already adds the breath cycle to a full pant.
+        float call = Ease.Step(.08f, .98f, _bark);
+        p.Jaw += .46f * _bark + .24f * pant;
+        p.Lips += .37f * call + .16f * pant;
+        p.Tongue = .085f * call + .53f * Ease.Step(.15f, 1, pant);
         p.Breast -= .021f * _bark;
         // A burst of wagging with the bow or greeting, quieter while
         // travelling. The plume follows the outside of a fast curve.
@@ -271,7 +276,7 @@ internal sealed partial class RudiModel : IFurred
             p.Neck += .19f * _bow;
             p.Head += .22f * _bow;
             p.Tail += .30f * _bow;
-            p.Jaw += .18f * _bow;
+            p.Jaw += .15f * _bow * (1 - _bark);
             p.Wag += .68f * _bow;
             for (int i = 0; i < 2; i++)
             {
