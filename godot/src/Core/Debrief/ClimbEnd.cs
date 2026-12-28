@@ -10,7 +10,8 @@ public enum Ending { Arrived, Died, Evacuated }
 /// after <see cref="SettleSeconds"/> at the most; and once they're set down in the camp they set off
 /// from, carried down hurt. A climb resumed in the camp says nothing of the arrival it already had; a
 /// climb resumed dead or carried down has its debrief again, since there's nothing left but to start
-/// over.
+/// over. The camp's banner has time to be read before the report can appear. A report stays ready
+/// until it is presented, and a death or evacuation takes priority over an unshown arrival.
 /// </summary>
 /// <param name="campFrom">How far along the ground the camp's stretch begins.</param>
 public sealed class ClimbEnd(double campFrom)
@@ -18,11 +19,15 @@ public sealed class ClimbEnd(double campFrom)
     /// <summary>How long after a death the debrief waits for the body to come to rest, at the most.</summary>
     public const double SettleSeconds = 3;
 
+    private const double ArrivalAfter = 2.6;
+
     private bool _looked;
     private bool _inside;
     private double _deadFor;
     private bool _mourned;
     private bool _evacuated;
+    private Ending? _pending;
+    private double _arrivalIn;
 
     /// <summary>A frame, <paramref name="seconds"/> after the last, with the player as it finds them:
     /// the ending whose debrief is due now, if any.</summary>
@@ -36,25 +41,44 @@ public sealed class ClimbEnd(double campFrom)
         }
         if (dead)
         {
+            if (_pending == Ending.Arrived)
+            {
+                _pending = null;
+            }
             _deadFor += seconds;
-            var settled = !falling || _deadFor >= SettleSeconds;
-            if (!_mourned && settled)
+            if (!_mourned && (!falling || _deadFor >= SettleSeconds))
             {
                 _mourned = true;
-                return Ending.Died;
+                _pending ??= Ending.Died;
             }
-            return null;
+            return _pending;
         }
         if (!_evacuated && evacuated)
         {
             _evacuated = true;
             _inside = arrived;
-            return Ending.Evacuated;
+            if (_pending is null or Ending.Arrived)
+            {
+                _pending = Ending.Evacuated;
+            }
+            return _pending;
         }
-        var came = arrived && !_inside;
+        if (arrived && !_inside && _pending is null)
+        {
+            _pending = Ending.Arrived;
+            _arrivalIn = ArrivalAfter;
+        }
         _inside = arrived;
-        return came ? Ending.Arrived : null;
+        if (_pending == Ending.Arrived)
+        {
+            _arrivalIn -= seconds;
+            return _arrivalIn > 0 ? null : Ending.Arrived;
+        }
+        return _pending;
     }
+
+    /// <summary>The screen showed the ready report.</summary>
+    public void Presented() => _pending = null;
 
     /// <summary>A new climb: nothing said of it yet.</summary>
     public void Reset()
@@ -64,5 +88,7 @@ public sealed class ClimbEnd(double campFrom)
         _deadFor = 0;
         _mourned = false;
         _evacuated = false;
+        _pending = null;
+        _arrivalIn = 0;
     }
 }

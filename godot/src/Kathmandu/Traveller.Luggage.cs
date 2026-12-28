@@ -12,7 +12,7 @@ internal sealed partial class Traveller
     {
         if (visible == _external) return;
         _external = visible;
-        _skin.SetSurfaceOverrideMaterial(1, visible ? null : _hiddenFace);
+        _skin.SetSurfaceOverrideMaterial(FaceSurface, visible ? null : _hiddenFace);
     }
 
     /// <summary>What the hands and the back do. A free walker goes on looking and turning by themselves; a load holds the body to the gaze.</summary>

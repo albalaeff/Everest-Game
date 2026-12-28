@@ -33,7 +33,24 @@ internal sealed partial class Wardrobe
             float band = length < .95f ? .014f : _weave is Weave.Wool or Weave.Quilt or Weave.Shell ? .045f : .032f;
             amount *= Mathf.SmoothStep(band, band + .032f, c.Sleeve);
         }
-        return v with { At = p + v.Normal * amount };
+        // The displaced fold must turn the light too. Differentiate the
+        // elbow and waist pleats in bind space and keep the seam normals.
+        var n = v.Normal;
+        if (!c.Cut && amount > 0)
+        {
+            float wa = 63 * (p.Y - low) + 9 * p.X + 2 * Sin(16 * p.X);
+            var slope = Vector3.Up * (.18f * waist * Cos(wa));
+            if (arm > .15f)
+            {
+                var limb = _r.Arms[p.X > 0 ? 0 : 1];
+                var along = _r.Bind[limb.Lower].Origin.DirectionTo(_r.Bind[limb.End].Origin);
+                slope += along * (.16f * elbow * Cos(phase) + .22f * cuff * Sin(96 * c.Sleeve + p.Z * 17));
+                if (_weave == Weave.Quilt) slope -= along * (.33f * Sin(c.Sleeve * Tau * 12));
+            }
+            else if (_weave == Weave.Quilt) slope.Y += .33f * Sin(c.Hem * Tau * 12);
+            n = (n - slope.Slide(n) * Mathf.SmoothStep(0, .002f, amount)).Normalized();
+        }
+        return v with { At = p + v.Normal * amount, Normal = n };
     }
 
     // Turn a short strip back over the very edge of the sleeve. It inherits exactly the
@@ -75,6 +92,59 @@ internal sealed partial class Wardrobe
                     Weave = rib ? Weave.Rib : Weave.Binding, Tint = v.Tint.Darkened(rib ? .13f : .035f) });
             }
             return start;
+        }
+    }
+
+    // At the hips a continuous hem must span both legs. Two concentric hems can
+    // trade places as one leg advances. Recess just the shirt seen between the
+    // two turned edges, sharing the edge weights with the outer cloth.
+    internal void JacketHem(float hem, float gap, Weave shirt, Color tint)
+    {
+        int start = _i.Count;
+        var grid = Fall(_waist - .073f, hem, .013f, 0, false, .0025f, close: true);
+        const int middle = Around / 2;
+        int rows = grid.GetLength(0);
+        var inset = new int[rows, 3];
+        for (int k = 0; k < rows; k++)
+        {
+            for (int j = -1; j <= 1; j++)
+            {
+                int index = grid[k, middle + j];
+                var v = _v[index];
+                var at = v.At;
+                if (j != 0)
+                {
+                    float x = gap + .012f * Mathf.SmoothStep(hem + .14f, hem, at.Y);
+                    var next = _v[grid[k, middle + 2 * j]].At;
+                    at.X = j * Min(x, Abs(next.X) - .002f);
+                    _v[index] = v with { At = at };
+                }
+                at.Z -= .006f;
+                inset[k, j + 1] = _v.Count;
+                _v.Add(v with { At = at, Uv = Laid(at, -1), Weave = shirt, Tint = tint, Dye = 0 });
+            }
+        }
+        // Replace only the two centre panels of each complete ring. The facing
+        // turns back to the shirt along the same edge, with no gap on a stride.
+        for (int k = 0; k < rows - 1; k++)
+        {
+            int t = start + (k * Around + middle - 1) * 6;
+            for (int j = 0; j < 2; j++)
+            {
+                int a = inset[k, j], b = inset[k, j + 1], c = inset[k + 1, j], d = inset[k + 1, j + 1];
+                _i[t++] = a; _i[t++] = b; _i[t++] = c;
+                _i[t++] = b; _i[t++] = d; _i[t++] = c;
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int a = grid[k, middle + side], b = inset[k, side + 1];
+                int c = grid[k + 1, middle + side], d = inset[k + 1, side + 1];
+                int edge = _v.Count;
+                _v.Add(_v[a] with { At = _v[b].At });
+                _v.Add(_v[c] with { At = _v[d].At });
+                if (side < 0) _i.AddRange([a, edge, c, edge, edge + 1, c]);
+                else _i.AddRange([a, c, edge, edge, c, edge + 1]);
+            }
         }
     }
 

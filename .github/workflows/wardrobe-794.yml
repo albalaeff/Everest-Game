@@ -1,0 +1,281 @@
+name: Boudha wardrobe inspection
+on:
+  push:
+    branches: [feature/794-kathmandu-wardrobe]
+    paths: ["godot/**", ".github/workflows/wardrobe-794.yml"]
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  fittings:
+    strategy:
+      matrix:
+        revision: ["${{ github.sha }}"]
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 24
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.revision }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+
+      - name: Check the most bulky layers with the game crowd and ordinary passage code
+        timeout-minutes: 15
+        run: |
+          $file = "tools/CrowdLab.cs"
+          $text = Get-Content $file -Raw
+          $needle = 'foreach (var step in steps) await Do(step);'
+          if (!$text.Contains($needle)) { throw 'Unexpected inspection scene' }
+          $text.Replace($needle, "Draw(false); $needle") | Set-Content $file
+          [void](New-Item -ItemType Directory "$env:RUNNER_TEMP\looks")
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:EVEREST_LAB = "$env:RUNNER_TEMP\looks"
+          $env:EVEREST_LAB_DO = 'man:m001x:-.42,0:180 man:f005e:.42,0:0 you:0,2.4:0 film:heavy:W2.35,-.5:4:@2.4,1.5,-1.65,1.1,54 tell clear man:m013p:0,0:175:Idle:WalkLoad man:m011u:.49,.25:10 man:f019x:-.51,.24:0 you:.16,2.5:0 film:recover:^W1.4,-.7:3:@2.5,1.4,-1.8,1,55 tell'
+          $log = "$env:EVEREST_LAB\layers.log"
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 res://tools/crowd-lab.tscn 2>&1 | Tee-Object -FilePath $log
+          $status = $LASTEXITCODE
+          $lines = Get-Content $log
+          if ($status -or $lines -cnotcontains 'LAB done' -or $lines -match '^(LAB failed|(?:SCRIPT |SHADER )?ERROR:)' -or ($lines -match '^LAB (heavy|recover) \d+ pictures').Count -ne 2) { throw "Layer test failed $status" }
+
+      - name: Compare conversational distance and shaded clothing at noon
+        timeout-minutes: 20
+        run: |
+          $env:EVEREST_KTM_BAZAAR = "$env:RUNNER_TEMP\looks"
+          $env:EVEREST_KTM_HOUR = '12'
+          $env:EVEREST_KTM_WARM = '90'
+          $env:EVEREST_KTM_SHOTS = 'shell:=Walk:-0.54,1.47,1.05:48:2:1.28 weave:=Browse:-0.84,1.46,-0.42:57:1:1.21 scarf:=WalkBeads:-0.48,1.47,1.08:53:1:1.22 wall:=Spin:-1.15,1.4,0.38:52:0:1.15 fold:=Fold:0.74,1.34,1.32:55:0:1.06 talk:=Listen:-0.64,1.45,-1.08:51:3:1.1'
+          $log = "$env:EVEREST_KTM_BAZAAR\noon.log"
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high 2>&1 | Tee-Object -FilePath $log
+          $status = $LASTEXITCODE
+          $lines = Get-Content $log
+          if ($status -or $lines -cnotcontains 'BAZAAR done' -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed daylight $status" }
+      - name: Review captured frames
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\looks"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in 'heavy-0-010','heavy-0-016','heavy-0-020','heavy-0-025','recover-0-012','recover-0-017','recover-0-020','recover-0-032','recover-0-041','shell','weave','scarf','wall','fold','talk') {
+            if (!(Test-Path "$out\$shot.jpg")) { continue }
+            $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$out\$shot.jpg"))
+            for ($i=0; $i -lt $s.Length; $i+=6000) { Write-Host ("PHOTO $shot " + $s.Substring($i,[Math]::Min(6000,$s.Length-$i))) }
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: boudha-noon-${{ matrix.revision }}
+          path: ${{ runner.temp }}/looks
+          retention-days: 14
+          if-no-files-found: error
+
+  wardrobe:
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [on-foot, cloth, pass]
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+
+      - name: Report the character builds and test the assembled wardrobe on this runner
+        run: |
+          $file = "src/Kathmandu/Asan/Looks.cs"
+          $source = Get-Content -Raw $file
+          $needle = 'return looks;'
+          if (!$source.Contains($needle)) { throw 'Missing look builder' }
+          $audit = @'
+                  foreach (var l in looks) {
+                      GD.Print($"FIT {l.Rig.Id}{l.Cut} {l.Behind:R} {l.Ahead:R} {l.Room(l.Size)}");
+                      foreach (var mesh in l.Meshes) {
+                          using var a = mesh.SurfaceGetArrays(0);
+                          if (a[(int)Mesh.ArrayType.Vertex].AsVector3Array().Any(p => !p.IsFinite()) ||
+                              a[(int)Mesh.ArrayType.TexUV].AsVector2Array().Any(p => !p.IsFinite()))
+                              throw new InvalidOperationException("Invalid garment vertex");
+                      }
+                  }
+                  GD.Print($"TEXTILES {Enum.GetNames<Weave>().Length} variants");
+                  return looks;
+          '@
+          $source.Replace($needle, $audit) | Set-Content $file
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+
+      - name: Walk Boudha and inspect the wheel, the traders and the crowd
+        timeout-minutes: 60
+        run: |
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP\looks"
+          $env:EVEREST_KTM_BAZAAR = $dir.FullName
+          $env:EVEREST_KTM_HOUR = '9'
+          $env:EVEREST_KTM_WARM = '90'
+          function Invoke-WardrobeRoute([string] $name, [string] $finish) {
+            $log = Join-Path $dir.FullName "$name.log"
+            & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high 2>&1 | Tee-Object -FilePath $log
+            $status = $LASTEXITCODE
+            $lines = Get-Content $log
+            if ($status -or $lines -cnotcontains $finish -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed $name with status $status" }
+            Write-Host "EXIT $name $status"
+          }
+          $env:EVEREST_KTM_STROLL = 'gate:1089,-281.5:63.43,-8:own:-.2:6 square:1092,-286:90,-8:own:W2.5,-.5:6 masks:1065.58,-290.64:151.77,-8:own:-.3:6 keeper:1138.57,-307.43:-122.73,-8:own:-.3:6 lane:1114.11,-291.42:-153.61,-6:own:W5.5:12'
+          if ('${{ matrix.route }}' -eq 'on-foot') { Invoke-WardrobeRoute 'on-foot' 'STROLL done' }
+          $env:EVEREST_KTM_STROLL = ''
+          $env:EVEREST_KTM_FILM = '14,4'
+          $env:EVEREST_KTM_SHOTS = 'wheel:=Spin:-1.25,1.5,-0.55:55:0:1.17 brush:=WalkWheels:-1.45,1.48,0.55:56:0:1.15 shopper:=Browse:0.7,1.48,1.15:56:0:1.16 beads:=WalkBeads:0.55,1.5,1.8:56:0:1.06'
+          if ('${{ matrix.route }}' -eq 'cloth') { Invoke-WardrobeRoute 'cloth' 'BAZAAR done' }
+          $env:EVEREST_KTM_SHOTS = ''
+          $env:EVEREST_KTM_FILM = ''
+          $env:EVEREST_KTM_CROWD = '20,cases:gap-right+dense+alley-tight,stupa'
+          $env:EVEREST_KTM_VIEW = 'out'
+          $env:EVEREST_KTM_EVERY = '6'
+          if ('${{ matrix.route }}' -eq 'pass') { Invoke-WardrobeRoute 'pass' 'KTM CROWD PASS' }
+          if ('${{ matrix.route }}' -eq 'on-foot' -and ((Select-String -Path "$dir\on-foot.log" -Pattern '^FIT ').Count -ne 106)) { throw 'Missing player profiles' }
+          if ((Get-ChildItem $dir -Filter *.jpg).Count -lt 10) { throw 'Incomplete evidence' }
+
+      - name: Review captured frames
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\looks"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in 'square-010','gate-000','masks-000','lane-004','keeper-000','shopper','beads','wheel','brush','gap-right-012','alley-tight-010','shopper-008','shopper-013','wheel-011','beads-011','alley-tight-034','gap-right-022','dense-012') {
+            if (!(Test-Path "$out\$shot.jpg")) { continue }
+            $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$out\$shot.jpg"))
+            for ($i=0; $i -lt $s.Length; $i+=6000) { Write-Host ("PHOTO $shot " + $s.Substring($i,[Math]::Min(6000,$s.Length-$i))) }
+          }
+      - uses: actions/download-artifact@v7
+        if: always() && matrix.route != 'pass'
+        with:
+          name: boudha-292fd3370e2bcfaf43d6bd36e4318dd52b27f9bd
+          run-id: 52341395680
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+
+      - name: Make the matched gameplay comparison at original simulation speed
+        if: always() && matrix.route != 'pass'
+        timeout-minutes: 5
+        run: |
+          $out = "$env:RUNNER_TEMP\looks"
+          $old = "$env:RUNNER_TEMP\original"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in 'square-010','gate-000','masks-000','lane-004','keeper-000','shopper','beads','wheel','brush') {
+            if (!(Test-Path "$out\$shot.jpg")) { continue }
+            if (!(Test-Path "$old\$shot.jpg")) { throw "Missing original $shot" }
+            $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$old\$shot.jpg"))
+            for ($i=0; $i -lt $s.Length; $i+=6000) { Write-Host ("PHOTO original-$shot " + $s.Substring($i,[Math]::Min(6000,$s.Length-$i))) }
+            $a = [Drawing.Bitmap]::new("$old\$shot.jpg")
+            $b = [Drawing.Bitmap]::new("$out\$shot.jpg")
+            if ($a.Width -ne $b.Width -or $a.Height -ne $b.Height) { throw 'Mismatched frame sizes' }
+            $pair = [Drawing.Bitmap]::new(($a.Width * 2),$a.Height)
+            $g = [Drawing.Graphics]::FromImage($pair)
+            try {
+              $g.DrawImageUnscaled($a,0,0)
+              $g.DrawImageUnscaled($b,$a.Width,0)
+              $pair.Save("$out\pair-$shot.png",[Drawing.Imaging.ImageFormat]::Png)
+            } finally { $g.Dispose(); $pair.Dispose(); $a.Dispose(); $b.Dispose() }
+          }
+          $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if (!$ff) { Write-Host 'Review individual game captures here'; exit 0 }
+          foreach ($pair in @('square:10','lane:5','wheel:15','brush:15','shopper:15','beads:15','gap-right:10','dense:10','alley-tight:10')) {
+            $name,$speed = $pair.Split(':')
+            if (!(Test-Path "$old\$name-000.jpg") -or !(Test-Path "$out\$name-000.jpg")) { continue }
+            & $ff.Source -loglevel error -framerate $speed -i "$old\$name-%03d.jpg" -framerate $speed -i "$out\$name-%03d.jpg" -filter_complex '[0:v][1:v]hstack=inputs=2:shortest=1' -an -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart "$out\compare-$name.mp4"
+            if ($LASTEXITCODE) { throw "Could not pair $name" }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: boudha-${{ matrix.route }}-${{ github.sha }}
+          path: ${{ runner.temp }}/looks
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Check that the old cloth-only materials are gone
+        if: matrix.route == 'on-foot'
+        run: |
+          if (!(Select-String -Quiet -Path "$env:RUNNER_TEMP\looks\on-foot.log" -Pattern '^TEXTILES (2[4-9]|3[012]) variants')) { throw 'Missing tailored textiles' }

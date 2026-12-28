@@ -351,16 +351,19 @@ internal static class Looks
         {
             float gap = open ? .038f : 0;
             float hem = hood ? tail + .025f : tail - .012f;
+            var lining = seed % 4 == 1 ? Weave.Stripe : Weave.Cotton;
+            Color shirt = seed % 2 == 0 ? cream : new("9baab0");
             if (open)
             {
-                w.Use(0, seed % 4 == 1 ? Weave.Stripe : Weave.Cotton, seed % 2 == 0 ? cream : new("9baab0"));
-                w.Cover(waist - .14f, neck - .008f, 1.88f, .005f, under: !bare, finish: false);
-                w.Band(waist - .08f, tail);
+                w.Use(0, lining, shirt);
+                w.Cover(waist - .133f, neck - .008f, 1.88f, .005f, under: !bare, finish: false);
             }
             w.Use(1, hood ? Weave.Wool : seed % 3 == 0 ? Weave.Twill : Weave.Shell);
-            w.Cover(hem, neck + .006f, 2.02f, hood ? .019f : .016f, 5, !bare && !open, opening: gap);
-            if (!open)
+            w.Cover(waist - .125f, neck + .006f, 2.02f, hood ? .019f : .016f, 5, !bare && !open, opening: gap);
+            if (open) w.JacketHem(hem, gap, lining, shirt);
+            else
             {
+                w.Band(waist - .073f, hem + .025f, .009f);
                 w.Use(1, hood ? Weave.Rib : Weave.Binding, new("dedbd6"));
                 w.Band(hem + .047f, hem - .006f);
             }
@@ -570,7 +573,7 @@ internal static class Looks
                 else if (seed % 3 == 2) Jersey();
                 else Shirt(false, Weave.Cotton, true);
                 w.Use(0, Weave.Plain, new[] { new Color("c0572a"), new("3f6f62"), new("2d4468"), new("3a3b3f") }[seed % 4]);
-                w.Satchel(1.15f);
+                w.Satchel(1.15f, seed);
                 // Against the sun of the hills, or against their cold.
                 if (seed % 4 == 0) { w.Use(0, Weave.Plain, new("b8a888")); w.Brim(.07f, .085f, .022f); }
                 else if (seed % 4 == 1) Knitted(0);

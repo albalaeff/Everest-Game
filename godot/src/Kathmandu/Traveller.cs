@@ -8,6 +8,7 @@ namespace Everest.Kathmandu;
 /// relative to the feet or chassis, never relative to the pitch or shake of the eye camera.</summary>
 internal sealed partial class Traveller
 {
+    private const int FaceSurface = 1;
     private readonly Node3D _root = new() { Name = "Traveller" };
     private readonly Node3D _model;
     private readonly AnimationPlayer _motion;
@@ -24,7 +25,7 @@ internal sealed partial class Traveller
     private bool _walking;
 
     internal bool Visible => _root.Visible;
-    /// <summary>Out of the picture. Seen from anywhere but its own eyes it has no head.</summary>
+    /// <summary>Out of the picture while another scene shows the passenger.</summary>
     internal bool Away { get; set { field = value; if (_walking) _root.Visible = !value; } }
     internal float GripError { get; private set; }
 
@@ -51,7 +52,7 @@ internal sealed partial class Traveller
     internal Traveller(Node3D city)
     {
         city.AddChild(_root);
-        _model = GD.Load<PackedScene>("res://climbers/city/Male_Adult_11.gltf").Instantiate<Node3D>();
+        _model = GD.Load<PackedScene>("res://climbers/traveller/Approach.gltf").Instantiate<Node3D>();
         _root.AddChild(_model);
         _model.Rotation = Vector3.Up * Mathf.Pi;
         _motion = (AnimationPlayer)_model.FindChild("AnimationPlayer", true, false);
@@ -63,8 +64,8 @@ internal sealed partial class Traveller
         _head = _rig.FindBone("Bip01 Head");
         _sides = [new(_rig, "Bip01 L ", -1), new(_rig, "Bip01 R ", 1)];
 
-        // Keep the whole actor for the shadow pass. The model has separate body and
-        // face materials. Override only this instance, leaving the cutaway untouched.
+        // Keep the whole actor for the shadow pass. Hide the face and beard together
+        // in first person. The jacket and the bare hands stay visible.
         var mesh = _skin = (MeshInstance3D)_model.FindChildren("*", "MeshInstance3D", true, false)[0];
         var shadow = new MeshInstance3D
         {
@@ -74,7 +75,7 @@ internal sealed partial class Traveller
         mesh.GetParent().AddChild(shadow);
         shadow.Skeleton = mesh.Skeleton;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        mesh.SetSurfaceOverrideMaterial(1, _hiddenFace = new StandardMaterial3D
+        mesh.SetSurfaceOverrideMaterial(FaceSurface, _hiddenFace = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
             AlbedoColor = Colors.Transparent

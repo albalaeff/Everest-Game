@@ -629,16 +629,44 @@ internal sealed partial class Wardrobe
     }
 
     /// <summary>A school satchel or a trekker's daypack.</summary>
-    internal void Satchel(float size)
+    internal void Satchel(float size, int style = 0)
     {
         _worn = _v.Count;
         float y = _r.Bind[_r.Spine2].Origin.Y + .02f, z = -Face(0, y, -1);
         // Let the padded back give under the straps of the larger daypack.
         float depth = size > 1 ? .079f : .085f;
-        Ball(new(0, y - .06f, z - depth * size), new(.15f * size, .215f * size, depth * size), _ => _r.Spine2, 24, 12, .45f);
-        Ball(new(0, y - .15f, z - 2 * depth * size), new(.115f * size, .095f * size, .04f * size), _ => _r.Spine2, 16, 8, .45f);
         var main = _tint;
+        var fabric = _weave;
+        _weave = Weave.Shell;
+        int spine = _r.Spine2;
+        float back = z - 2 * depth * size, pocket = back - .04f * size;
+        Ball(new(0, y - .06f, z - depth * size), new(.15f * size, .215f * size, depth * size), _ => spine, 24, 12, style % 2 == 0 ? .53f : .43f);
+        _tint = style % 3 == 1 ? new("363a40") : main.Darkened(.19f);
+        Ball(new(0, y - .15f, back), new(.115f * size, .095f * size, .04f * size), _ => spine, 20, 10, .45f);
+        // A bound zip with a pull, and either a safety tab or a cord rack.
+        // Trim follows the front of the pocket without adding another rigid load.
+        _weave = Weave.Binding;
         _tint = new("24262b");
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Rod(new(.089f * side, y - .072f, pocket + .006f),
+                new(.106f * side, y - .183f, pocket + .005f), .005f, spine);
+        }
+        Rod(new(-.092f, y - .077f, pocket + .004f), new(.092f, y - .077f, pocket + .004f), .005f, spine);
+        _tint = new("beb4a1");
+        Rod(new(.066f, y - .076f, pocket), new(.06f, y - .107f, pocket - .004f), .0035f, spine);
+        if (style % 3 == 2)
+        {
+            _tint = new("989893");
+            for (int i = 0; i < 3; i++)
+            {
+                int side = i % 2 == 0 ? -1 : 1;
+                Rod(new(side * .087f, y - .106f - i * .03f, pocket),
+                    new(-side * .087f, y - .136f - i * .03f, pocket), .0026f, spine);
+            }
+        }
+        else Ball(new(0, y - .17f, pocket), new(.038f, .007f, .0025f), _ => spine, 10, 4, .38f);
+        _tint = new("292d32");
         Ball(new(0, y - .052f, z - 2 * depth * size), new(.12f * size, .006f, .006f), _ => _r.Spine2, 8, 4, .6f);
         Ball(new(0, y + .1f, z - .1f * size), new(.135f * size, .007f, .075f * size), _ => _r.Spine2, 12, 4, .6f);
         // Straps come from under the arms, up the chest, over the shoulders and down to the bag.
@@ -650,8 +678,8 @@ internal sealed partial class Wardrobe
                 if (u > .6f) return (s * sx, (u - .6f) / .4f * (over + .07f));
                 float t = 1 - u / .6f;
                 return (s * (sx + .055f * t * t), -under * t);
-            }, _ => s * .042f, 26, 2, new(.6f, .04f), true);
-        _tint = main;
+            }, _ => s * .042f, 32, 4, new(.6f, .04f), true);
+        (_tint, _weave) = (main, fabric);
     }
 
     // Build things where a pose holds them: points come in posed space and go back through the skin.
