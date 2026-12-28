@@ -94,7 +94,7 @@ internal sealed partial class Crowd
         (Soul? Who, int Call, float Want) best = (null, 0, 1e9f);
         foreach (var s in _souls)
         {
-            if (!s.Keeper || s.Away || s == _caller || s.Spot is not { } spot || spot.Trade == ' ') continue;
+            if (!s.Keeper || s.Away || s == _caller || s.Minds is not null || s.Spot is not { } spot || spot.Trade == ' ') continue;
             float d = s.At.DistanceTo(_player);
             if (d > 26) continue;
             for (int i = 0; i < Calls.Length; i++)

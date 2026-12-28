@@ -86,7 +86,7 @@ internal static class Looks
         ("f009", 'h', Role.Devotee | Role.Shopper | Role.Elder, "2b2a33 3a2430 24333a"), ("f011", 'h', Role.Devotee | Role.Shopper, "1f2733 43212b 2f2f2f"),
         ("f007", 'h', Role.Devotee | Role.Shopper, "26303f 5a2130 23382f"), ("f020", 'h', Role.Devotee | Role.Shopper, "2d2a3c 3f2a24 1f3338"), ("f003", 'h', Role.Devotee | Role.Shopper, "3c2233 20323c 30271f"),
         ("f002", 'h', Role.Devotee | Role.Elder, "262329 3d3029 2a3340"), ("f013", 'h', Role.Devotee | Role.Elder, "332024 252c35 3b352c"),
-        ("m015", 'm', Role.Monk, "5a1420 66181f 4f1226"), ("m018", 'm', Role.Monk, "611722 531320 6b1c1e"), ("m008", 'm', Role.Monk, "57131e 641a24 6a1d1c"), ("m013", 'm', Role.Monk, "5b1522 4c1220 661b1f"), ("m025", 'm', Role.Monk, "52111f 63182a 591a18"),
+        ("m015", 'm', Role.Monk, "5a1420 66181f 4f1226"), ("m018", 'm', Role.Monk, "611722 531320 6b1c1e"), ("m008", 'm', Role.Monk, "57131e 641a24 6a1d1c"), ("m016", 'm', Role.Monk, "5b1522 4c1220 661b1f"), ("m025", 'm', Role.Monk, "52111f 63182a 591a18"),
         ("m020", 'm', Role.Monk, "5d1623 4e1121 63191d"), ("f013", 'm', Role.Monk, "5f1521 551224 681b20"), ("f009", 'm', Role.Monk, "581320 621823 50131f"),
         ("m004", 'o', Role.Elder | Role.Shopper | Role.Devotee, "ffffff"), ("m005", 'o', Role.Elder | Role.Shopper, "ffffff"), ("m013", 'o', Role.Shopper | Role.Devotee, "ffffff"),
         ("m018", 'o', Role.Keeper | Role.Shopper | Role.Devotee, "ffffff"), ("m008", 'o', Role.Shopper | Role.Devotee, "ffffff"),
@@ -149,7 +149,8 @@ internal static class Looks
                 Rig = rigs[id], Role = role, Cut = cut, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
                 Load = cut == 'p' ? Prop.Doko : cut == 'q' ? Prop.Sack : Prop.Always
             };
-            meshes[i] = Tailor(looks[i], cut, i, clips.Contains(Clip.WalkBeads));
+            // By their place in the whole table: in the lab, with only a few of them, they wear what they wear in the city.
+            meshes[i] = Tailor(looks[i], cut, Array.IndexOf(Table, table[i]), clips.Contains(Clip.WalkBeads));
         });
         ulong sewn = Time.GetTicksMsec();
         var shader = GD.Load<Shader>("res://shaders/crowd.gdshader");
@@ -352,7 +353,7 @@ internal static class Looks
                 break;
             case 'm':
                 // A vest or a fleece in saffron or maroon, the lower robe, and the long shawl from the right hip over the left shoulder.
-                if (rig.Id is "m008" or "m013" or "f009") w.Use(0, Weave.Plain, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
+                if (rig.Id is "m008" or "m016") w.Use(0, Weave.Plain, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
                 else w.Use(1, Weave.Plain);
                 w.Cover(waist - .03f, neck + .012f, 2.06f, .01f, 5, !bare);
                 w.Use(1, Weave.Plain);
@@ -371,7 +372,7 @@ internal static class Looks
             case 'd':
                 w.Use(1, Weave.Plain);
                 w.Recolour(hip + .1f);
-                w.Cover(hip - .06f, neck, 1.9f, .007f, under: !bare);
+                w.Cover(hip - .06f, neck, bare ? 1.9f : 2.06f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
                 w.Use(0, Weave.Plain, new[] { new Color("37383c"), new("4a3b32"), new("2e3a4a") }[seed % 3]);
                 Waistcoat(waist + .035f);

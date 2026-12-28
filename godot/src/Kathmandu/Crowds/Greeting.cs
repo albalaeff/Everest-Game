@@ -43,6 +43,13 @@ internal sealed class Sight(Passage among)
         return true;
     }
 
+    /// <summary>Whether the player looks towards a place a few steps off.</summary>
+    internal bool Towards(N2 at)
+    {
+        var way = at - From;
+        return way.LengthSquared() < 16 && N2.Dot(way, _gaze) > .84f * way.Length();
+    }
+
     /// <summary>Whether one stands before the other's face, both seen from the same place.</summary>
     internal static bool Hides(N2 one, N2 other)
     {
@@ -52,17 +59,18 @@ internal sealed class Sight(Passage among)
 }
 
 /// <summary>A word with somebody, wherever they are. They look up as the player comes to stand before them, and only then
-/// can anything be said. They turn, greet and say it, and their own crowd takes them back to what they were at.</summary>
-internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Action<string> say)
+/// can anything be said. They turn, greet and say it, and their own crowd takes them back to what they were at.
+/// <paramref name="say"/> writes it on the screen, and tells for how long.</summary>
+internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Func<string, float> say)
 {
     // Within arm's reach and a step, for so long they have to have looked, and so long it takes to find the words.
     private const float Reach = 2.4f, Look = .3f, Breath = .5f;
 
     internal readonly List<IHosts> Crowds = [];
     private readonly Sight _sight = new(among);
-    private Passer? _who;
+    private Passer? _who, _told;
     private IHosts? _theirs;
-    private float _seen, _due;
+    private float _seen, _due, _reads;
     private string _line = "";
     private bool _asked;
 
@@ -79,17 +87,18 @@ internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Acti
         Find(yaw);
         if (_who is null) return;
         var (name, line) = _theirs!.Hear(_who, player.Position);
-        (_line, _due) = ($"{name}  ·  {line}", Breath);
+        (_line, _due, _told) = ($"{name}  ·  {line}", Breath, _who);
         voices.Speak(_who, Meant.Hello);
     }
 
     internal void Step(float dt)
     {
         _seen += dt;
+        _reads -= dt;
         if (!_asked) Regard(null, null);
         _asked = false;
         if (_line == "" || (_due -= dt) > 0) return;
-        say(_line);
+        _reads = say(_line);
         _line = "";
     }
 
@@ -98,6 +107,8 @@ internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Acti
         _asked = true;
         var gaze = Vector3.Forward.Rotated(Vector3.Up, yaw);
         _sight.Look(player.Position, gaze, Reach);
+        // One at a time: whoever has answered is listened to for as long as it can be read, unless the player turns away.
+        if (_reads > 0 && _sight.Towards(_told!.Here)) { Regard(null, null); return; }
         Passer? who = null;
         IHosts? theirs = null;
         foreach (var crowd in Crowds)

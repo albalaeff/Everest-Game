@@ -62,9 +62,11 @@ void vertex() {
 		float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
 		VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
 		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round.
-		float lap = smoothstep(.75, .3, (vec4(0., 1., 0., 0.) * m).y) * smoothstep(.95, .8, v_rest.y);
+		float upright = (vec4(0., 1., 0., 0.) * m).y, lap = smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
 		// An apron over it sinks a little less, and stays on top.
 		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x))) * (UV2.x > 375.5 && UV2.x < 383.5 ? .9 : 1.);
+		// Beneath, the seat presses it flat against the thighs.
+		VERTEX.y += smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
 	}
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 	// Lanes are lit from the strip of sky above: undersides and low folds go dark.

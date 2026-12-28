@@ -4,9 +4,23 @@ using System.Linq;
 namespace Everest.Core.Kathmandu.Crowds;
 
 /// <summary>What whoever keeps a small shop says about it to somebody who greets them over the counter. Trades go by their
-/// numbers in <see cref="Trading"/>, and those behind a glass front (<see cref="Trading.Glazed"/>) have nothing to say to the street.</summary>
+/// numbers in <see cref="Trading"/>, and those behind a glass front (<see cref="Trading.Glazed"/>) have nothing to say to the street.
+/// The bazaar of Asan has letters for its own (<see cref="Stall"/>).</summary>
 internal sealed class Patter
 {
+    // Asan's letters come after all the numbers.
+    private const int Asan = 1000;
+
+    /// <summary>Old people with a glass of tea on a bench or on the temple's steps there, who sell nothing.</summary>
+    internal const int Bench = Asan;
+
+    /// <summary>The trade of a stall or a shop's room in Asan by its letter (Asan/Stalls.cs). What the small shops sell as well
+    /// goes by their number.</summary>
+    internal static int Stall(char letter) => letter switch
+    {
+        'm' => 1, 'l' => 4, 't' => 9, 'w' => 10, 'c' => 13, 'v' => 20, 'i' => 21, 'a' => 31, 'q' => 113, _ => Asan + letter
+    };
+
     internal static readonly (int[] Trades, Tales.When When, string Text)[] Lines =
     [
         // Anybody's.
@@ -74,6 +88,8 @@ internal sealed class Patter
         ([4], Tales.When.Any, "First flush, if you like it light. Second flush, if you’ve slept badly."),
         ([20], Tales.When.Any, "These came in from Bhaktapur at five this morning."),
         ([20], Tales.When.Any, "The cauliflower is good today. Yesterday I’d have kept quiet."),
+        ([20], Tales.When.Any, "Take half a kilo. You’ll be back for the other half."),
+        ([20], Tales.When.Any, "Everybody squeezes the tomatoes. I’ve stopped asking them not to."),
         ([118], Tales.When.Any, "Taste one first. Then we’ll talk."),
         ([118], Tales.When.Any, "I press it while you wait. No water in it, no sugar."),
         ([19, 124], Tales.When.Any, "Fresh this morning. The cat knows it, too."),
@@ -98,17 +114,64 @@ internal sealed class Patter
         ([138], Tales.When.Any, "I bring the full one and take the empty one with me."),
         ([115, 125, 147], Tales.When.Any, "These roads keep me in business."),
         ([115, 125, 147], Tales.When.Any, "Leave it here and come back at four."),
-        ([142], Tales.When.Any, "Nobody asks about batteries until the lights go out."),
+        ([142, Asan + 'e'], Tales.When.Any, "Nobody asks about batteries until the lights go out."),
         ([142], Tales.When.Any, "With one of those on the roof, a power cut is somebody else’s trouble."),
         ([121], Tales.When.Any, "Sit down on it. That’s what it’s for."),
-        ([121], Tales.When.Any, "It comes apart. It has to, with these stairs.")
+        ([121], Tales.When.Any, "It comes apart. It has to, with these stairs."),
+
+        // In Asan: spices, groceries, pulses, herbs, dried fish.
+        ([Asan + 's'], Tales.When.Any, "Cumin, turmeric, timur. Timur is the one that makes your tongue buzz."),
+        ([Asan + 's'], Tales.When.Any, "I grind it while you wait. Yesterday’s powder is for yesterday."),
+        ([Asan + 'g'], Tales.When.Any, "Rice, oil, salt, soap. If I don’t have it, my neighbour does."),
+        ([Asan + 'g'], Tales.When.Any, "My grandfather sat on this same stool. The scales are new."),
+        ([Asan + 'r'], Tales.When.Any, "Nine kinds of beans. For kwati you need all of them."),
+        ([Asan + 'r'], Tales.When.Any, "The red rice is from Jumla. Hardly any grows higher up."),
+        ([Asan + 'j'], Tales.When.Any, "That root is for the stomach. This one is for patience."),
+        ([Asan + 'j'], Tales.When.Any, "My father knew them all with his eyes shut. I still look at the labels."),
+        ([Asan + 'd'], Tales.When.Any, "You smell it before you see it. That saves me a signboard."),
+        ([Asan + 'd'], Tales.When.Any, "A little goes a long way. Your neighbours will tell you."),
+
+        // Brass, pots, tools, wire, plastic.
+        ([Asan + 'b'], Tales.When.Any, "I polish it in the morning, and by evening it has forgotten."),
+        ([Asan + 'b'], Tales.When.Any, "That one is bronze, not brass. Knock on it and you’ll hear."),
+        ([Asan + 'k'], Tales.When.Any, "That pot feeds twelve. There’s one for two behind it."),
+        ([Asan + 'k'], Tales.When.Any, "Steel for every day. Aluminium, if you have to carry it."),
+        ([Asan + 'z'], Tales.When.Any, "The khukuris are from Bhojpur. The two small knives come with them."),
+        ([Asan + 'z'], Tales.When.Any, "Nails go by the kilo. Nobody has ever counted them."),
+        ([Asan + 'e'], Tales.When.Any, "Bulbs, wire, switches. Half the street hangs on what I sell."),
+        ([Asan + 'x'], Tales.When.Any, "They stack. That’s all I ask of a bucket."),
+        ([Asan + 'x'], Tales.When.Any, "Buckets, mats, lunch boxes. Half of Asan carries its rice in one of mine."),
+
+        // To wear, and for the gods.
+        ([Asan + 'o'], Tales.When.Any, "Bring me the old button, and I’ll find you its brother."),
+        ([Asan + 'o'], Tales.When.Any, "Wool by weight, buttons by the dozen."),
+        ([Asan + 'h'], Tales.When.Any, "Tilt it a little. Now you look as if you live here."),
+        ([Asan + 'h'], Tales.When.Any, "A Dhaka topi is never quite straight on anyone. It isn’t meant to be."),
+        ([Asan + 'p'], Tales.When.Any, "Red ones for a wedding. In the rainy month they all want green."),
+        ([Asan + 'p'], Tales.When.Any, "Glass, all of it. Listen to them."),
+        ([Asan + 'u'], Tales.When.Early, "Take a wick and a little oil over to Annapurna. That’s how a day starts here."),
+        ([Asan + 'u'], Tales.When.Any, "This incense burns for an hour. The cheap one, for ten minutes."),
+        ([Asan + 'u'], Tales.When.Any, "The red powder comes off your hands. It takes a day or two."),
+        ([Asan + 'F'], Tales.When.Any, "A hundred flowers to a garland. I stopped counting long ago."),
+        ([Asan + 'F'], Tales.When.Any, "They were picked before it got light. Tonight they belong to the gods."),
+
+        // Fruit and snacks, and whoever only drinks tea.
+        ([Asan + 'f'], Tales.When.Any, "Small ones are the sweet ones. People never believe me."),
+        ([Asan + 'f'], Tales.When.Any, "The bananas go first. They always do."),
+        ([Asan + 'n'], Tales.When.Any, "Chatamari. Visitors call it pizza, and I let them."),
+        ([Asan + 'n'], Tales.When.Any, "Eat it standing up, while it’s hot. That’s the proper way."),
+        ([Bench], Tales.When.Any, "Six streets meet here. Sooner or later everybody comes by."),
+        ([Bench], Tales.When.Any, "I sit here until the tea is cold. Some days I let it get cold twice."),
+        ([Bench], Tales.When.Any, "I carried loads through here for thirty years. Now I watch the others do it."),
+        ([Bench], Tales.When.Rain, "A little rain in the tea does no harm.")
     ];
 
     // When each was last said.
     private readonly int[] _said = new int[Lines.Length];
     private int _times;
 
-    /// <summary>What somebody of a trade says just now. Two of the same trade begin with something else.</summary>
+    /// <summary>What somebody of a trade says just now. Two of the same trade begin with something else. What fits any shop
+    /// fits everybody but those on the benches.</summary>
     internal string Say(int trade, int seed, float hour, float rain)
     {
         int best = -1, least = int.MaxValue;
@@ -116,7 +179,7 @@ internal sealed class Patter
         {
             int k = (i + seed % Lines.Length) % Lines.Length;
             var (trades, when, _) = Lines[k];
-            if (trades.Length > 0 && !trades.Contains(trade) || !Tales.Now(when, hour, rain)) continue;
+            if ((trades.Length > 0 ? !trades.Contains(trade) : trade == Bench) || !Tales.Now(when, hour, rain)) continue;
             // Their own goods first. What anybody could say comes in between now and then.
             int worth = _said[k] * 4 + (trades.Length > 0 ? 0 : 2);
             if (worth < least) (least, best) = (worth, k);
