@@ -102,17 +102,31 @@ public class ThePackOnTheIcefallTests
     public void RepacksAtBaseCampFromStoresThatDontRunOutAndAHeavierPackShortensTheStride()
     {
         var (expedition, rules) = Packed.Climb();
-        var light = rules.Physics.Climber(Player);
+        var (lightExpedition, lightRules) = Packed.Climb();
+        lightExpedition.Advance();
+        lightExpedition.Advance();
+
+        var original = rules.Physics.Climber(Player);
         expedition.Advance([Packed.Take(PackItem.IceTool), Packed.Take(PackItem.Oxygen), Packed.Take(PackItem.Oxygen), Packed.Take(PackItem.Water)]);
         expedition.Advance();
 
-        Assert.Equal(1, light.Gear.Tools);
+        Assert.Equal(1, original.Gear.Tools);
         var items = rules.Packs.Pack(Player).Items;
         Assert.Equal(1, items[PackItem.IceTool]);
         Assert.Equal(2, items[PackItem.Oxygen]);
         Assert.Equal(3, items[PackItem.Water]);
         Assert.Equal(2, rules.Physics.Climber(Player).Gear.Tools);
         Expect.Close(10 + 0.55 + 2 * 3.695 + 1, Packed.Body(rules).Load, 6);
+
+        // Compare the stride received by slope physics after the same number of simulation steps.
+        static double Stride(ExpeditionRules climb) => climb.Physics.Save().GetProperty("climbers")
+            .EnumerateArray().Single(climber => climber.GetProperty("id").GetString() == Player)
+            .GetProperty("stride").GetDouble();
+
+        var lightStride = Stride(lightRules);
+        var heavyStride = Stride(rules);
+        Assert.True(heavyStride > 0 && heavyStride < lightStride,
+            $"Expected a positive but shorter stride with the heavier pack: {lightStride} -> {heavyStride}.");
     }
 
     [Fact]
