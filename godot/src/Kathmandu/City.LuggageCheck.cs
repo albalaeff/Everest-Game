@@ -283,46 +283,58 @@ public partial class City
             verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
-            if (exerciseCancel) await CheckFollowWall(frames, verify);
+            await CheckFollowClearance(frames, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
         }
     }
 
-    // Back the camera against the solid section of the passport wall (near
-    // face at x=674.5). Keep the same heading while moving away from it.
-    private async Task CheckFollowWall(Func<int, Task> frames, Action<bool, string> verify)
+    private async Task CheckFollowClearance(Func<int, Task> frames, Action<bool, string> verify,
+        Action<string, Image>? render)
     {
         ReturnToArrivals();
-        async Task Settle(float x, float z = 148)
+        async Task Settle(Vector3 at, string view)
         {
-            _feet.Position = new(x, .035f, z);
+            _feet.Position = at + Vector3.Up * .035f;
             _feet.Velocity = Vector3.Zero;
             _feet.ResetPhysicsInterpolation();
             await frames(18);
+            if (render == null) return;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            render("clearance-" + view, image);
         }
-        await Settle(673);
+
+        // The near face of the passport wall is at x=674.5.
+        await Settle(Streets.P(673, 148), "wall");
         verify(_camera.Position.X > 674 && _camera.Position.X + _lens.Radius < 674.5f,
             "short follow arm clears the passport wall");
-        await Settle(674);
+        await Settle(Streets.P(674, 148), "eyes");
         verify(_outsideView && _followDistance == 0 && _camera.Position.DistanceTo(OwnEye().Origin) < .01f,
             "use own eyes when the lens cannot fit");
-        await Settle(670);
+        await Settle(Streets.P(670, 148), "recovery");
         verify(_outsideView && _followDistance > 3 && _camera.Position.Y > 2.2f,
             "recover the high follow shot on leaving the wall");
 
-        await Settle(672.5f, 151.22f);
+        await Settle(Streets.P(672.5f, 151.22f), "lane");
         verify(_camera.Position.X > 675.5f && Mathf.Abs(_camera.Position.Z - 151) < .18f,
             "pass through lane 03 between the divider panels");
-        await Settle(662.35f, 150);
+        await Settle(Streets.P(662.35f, 150), "exit");
         verify(Mathf.Abs(_camera.Position.X - 666) < .4f && _camera.Position.Y + _lens.Radius < 2.9f,
             "lens clears the exit sign");
-        await Settle(658.5f, 150);
+        await Settle(Streets.P(658.5f, 150), "street");
         var arm = _camera.Position - Player;
         GD.Print($"KTM FOLLOW street arm {arm}");
         verify(arm.Y > 2.95f && arm.X > 3.45f && arm.Z is < -.55f and > -.9f,
             "higher right shoulder over the crossing");
         verify(Mathf.Abs(_camera.GlobalBasis.Z.Z) < .005f, "street view parallel to movement");
+
+        var room = GetNode<Node3D>("ShopRoom0");
+        _yaw = room.Rotation.Y;
+        await Settle(room.ToGlobal(new(0, 0, -3.6f)), "shop");
+        var eye = room.ToLocal(_camera.Position);
+        verify(Mathf.Abs(eye.Z) < .35f && eye.Y + _lens.Radius < 2.18f && eye.Y > 1.8f,
+            "follow lens passes below the shop bell");
     }
 }
 
