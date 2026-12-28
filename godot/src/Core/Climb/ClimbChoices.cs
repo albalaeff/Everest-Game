@@ -18,11 +18,27 @@ public sealed record ClimbChoices(ClimberAnswers Answers, IReadOnlyDictionary<Pa
     public const string FileName = "choices.json";
 
     /// <summary>The climb these choices make, from <paramref name="seed"/>: alone with Pemba and
-    /// with the training events (#209). A saved questionnaire with retired answers uses the stand-in.</summary>
+    /// with the training events (#209). A saved questionnaire with retired answers uses the stand-in.
+    /// Saved pack counts are bounded by the current pack settings.</summary>
     public Scenario Make(Mountain mountain, double seed) =>
         mountain.Questionnaire.Check(Answers) is { } answers
-            ? mountain.Scenario(seed, answers, Kit, training: true, Pack, alone: true)
+            ? mountain.Scenario(seed, answers, Kit, training: true, PackWithin(mountain.Route.PackNumbers), alone: true)
             : StandIn(mountain, seed);
+
+    private IReadOnlyDictionary<PackItem, double>? PackWithin(PackNumbers numbers)
+    {
+        if (Pack is not { } pack || Packs.PackItems.All(item =>
+            pack.TryGetValue(item, out var count) && count >= 0 && count <= numbers.Most[item]))
+        {
+            return Pack;
+        }
+
+        return Packs.PackItems.ToDictionary(item => item, item =>
+        {
+            var count = pack.GetValueOrDefault(item);
+            return double.IsFinite(count) ? Math.Clamp(count, 0, numbers.Most[item]) : 0;
+        });
+    }
 
     /// <summary>The stand-in's climb, from <paramref name="seed"/>, before anyone has chosen.</summary>
     public static Scenario StandIn(Mountain mountain, double seed) =>
