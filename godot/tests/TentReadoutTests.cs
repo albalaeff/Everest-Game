@@ -124,6 +124,15 @@ public class TentReadoutTests
     }
 
     [Fact]
+    public void StartingSleepAtTheAlarmShowsTheNextDay()
+    {
+        var tent = BaseCamp(chore: Chore.Sleep) with { Whole = MountainClock.SecondsADay };
+        var sleep = Read(tent, time: Facts.Numbers.Wake).Chores.Single(chore => chore.Chore == Chore.Sleep);
+
+        Assert.Equal("24 h 0 min", sleep.Left);
+    }
+
+    [Fact]
     public void AwakeTheyDrinkAndEatWhileThereIsWaterAndABar()
     {
         var doings = Read(BaseCamp(), water: 0, bars: 2).Doings;
