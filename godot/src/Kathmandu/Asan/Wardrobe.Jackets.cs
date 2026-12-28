@@ -139,11 +139,22 @@ internal sealed partial class Wardrobe
             {
                 int a = grid[k, middle + side], b = inset[k, side + 1];
                 int c = grid[k + 1, middle + side], d = inset[k + 1, side + 1];
+                // Unroll the return by its actual depth. Its normal faces into
+                // the opening, while the outside of the jacket stays smooth.
                 int edge = _v.Count;
-                _v.Add(_v[a] with { At = _v[b].At });
-                _v.Add(_v[c] with { At = _v[d].At });
-                if (side < 0) _i.AddRange([a, edge, c, edge, edge + 1, c]);
-                else _i.AddRange([a, c, edge, edge, c, edge + 1]);
+                var inward = Vector3.Left * side;
+                AddReturn(a, b);
+                AddReturn(c, d);
+                if (side < 0) _i.AddRange([edge, edge + 1, edge + 2, edge + 1, edge + 3, edge + 2]);
+                else _i.AddRange([edge, edge + 2, edge + 1, edge + 1, edge + 2, edge + 3]);
+
+                void AddReturn(int outer, int inner)
+                {
+                    var v = _v[outer] with { Normal = inward };
+                    var p = _v[inner].At;
+                    _v.Add(v);
+                    _v.Add(v with { At = p, Uv = v.Uv + Vector2.Left * (side * v.At.DistanceTo(p)) });
+                }
             }
         }
     }
