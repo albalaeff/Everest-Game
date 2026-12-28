@@ -87,6 +87,20 @@ public partial class City
         float miss = 0, slide = 0;
         for (int i = 0; i < 14; i++)
         {
+            if (i == 6 && save != null)
+            {
+                var size = GetViewport().GetVisibleRect().Size;
+                float bottom = 0;
+                for (int j = 0; j < 4; j++)
+                {
+                    var paw = _rudi.Foot(j);
+                    var point = _camera.UnprojectPosition(paw) / size;
+                    if (_camera.IsPositionBehind(paw) || point.X is < 0 or > 1 || point.Y < 0) bottom = 1;
+                    bottom = Mathf.Max(bottom, point.Y);
+                }
+                GD.Print($"KTM RUDI lowest paw y={bottom:F3}");
+                verify(bottom < .88f, "Rudi's four paws fit above the controls in the greeting view");
+            }
             if (i == 7) _outsideView = false;
             await Sample();
             var forward = Vector3.Forward.Rotated(Vector3.Up, _towYaw);

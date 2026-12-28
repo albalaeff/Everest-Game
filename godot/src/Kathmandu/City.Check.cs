@@ -9,6 +9,28 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // Check the assembled scene. The same casting at three distances must have just one home.
+    private static bool CheckDharma(Node shrine)
+    {
+        var parts = shrine.GetChildren().OfType<MeshInstance3D>().ToArray();
+        var roof = parts.First(p => p.Name.ToString().StartsWith("Gompa") && p.Position.Z < 0);
+        var casts = parts.Where(p => p.Name.ToString().StartsWith("Dharma")).ToArray();
+        var cap = shrine.GetNode<MeshInstance3D>("ParapetCap");
+        var toRoof = roof.Transform.AffineInverse();
+        var seat = (toRoof * cap.Transform) * cap.GetAabb();
+        return casts.Length == 3 && casts.Select(p => p.VisibilityRangeBegin).Distinct().Count() == 3 && casts.All(cast =>
+        {
+            var local = toRoof * cast.Transform;
+            var bounds = local * cast.GetAabb();
+            return local.Basis.Z.Normalized().Z > .999f &&
+                Math.Abs(local.Origin.X) < .005f && Math.Abs(local.Origin.Z + .12f) < .005f &&
+                Math.Abs(bounds.Position.Y - 11.48f) < .005f && seat.End.Y - bounds.Position.Y is >= 0 and < .005f &&
+                bounds.Position.X >= seat.Position.X && bounds.End.X <= seat.End.X &&
+                bounds.Position.Z >= seat.Position.Z && bounds.End.Z <= seat.End.Z &&
+                bounds.Size.X is > 3.3f and < 3.65f && bounds.Size.Y is > 1.85f and < 2.05f;
+        });
+    }
+
     // Set EVEREST_KTM_CHECK to an empty output folder for a repeatable, isolated smoke test
     // of the actual Godot scene. Nothing in this probe reads or writes the climb's saves.
     private async void CheckCity()
@@ -223,7 +245,9 @@ public partial class City
             Stand(Streets.Stupa + Streets.P(0, 55), 0);
             _pitch = .36f;
             await Capture("boudha");
-            var gate = FindChild("Boudhanath", true, false).GetChildren().OfType<Label3D>().ToArray();
+            var shrine = FindChild("Boudhanath", true, false);
+            Verify(CheckDharma(shrine), "one Dharma wheel and deer above the northern monastery entrance at every distance");
+            var gate = shrine.GetChildren().OfType<Label3D>().ToArray();
             foreach (var (language, side) in new[] { ("ne", 1), ("en", -1) })
             {
                 var words = gate.Where(label => label.Language == language).ToArray();

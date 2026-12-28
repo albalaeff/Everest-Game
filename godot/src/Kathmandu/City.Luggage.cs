@@ -150,9 +150,9 @@ public partial class City
 
     private void FollowCamera(float dt)
     {
-        // Aim through the middle of the standing silhouette. The stride moves
-        // around this point so the lens never chases the swaying hips or head.
-        var focus = _feet.Position + Vector3.Up * .97f;
+        // Sweep from shoulder height inside the walking capsule. Anchor to
+        // the feet so the camera never follows the head's stride or sway.
+        var focus = _feet.Position + Vector3.Up * 1.55f;
         // Arc toward the loading side to see both the sill and the lifted
         // wheels. Hold this mark through the squat and the lift.
         _cameraSwing = Mathf.MoveToward(_cameraSwing, Loading ? 1 : 0, dt * .94f);
@@ -162,16 +162,18 @@ public partial class City
         // Centre the follow camera through the opening, including on exit.
         float lane = (1 - Mathf.SmoothStep(2.9f, 4.9f, Mathf.Abs(Player.X - 675.5f))) *
             (1 - Mathf.SmoothStep(.6f, 1.45f, Mathf.Abs(Player.Z - 151)));
-        float elevation = Mathf.Clamp(.19f - .68f * _pitch, -.26f, 1.08f);
-        var walk = axes.Z * (2.62f * Mathf.Cos(elevation)) + Vector3.Up * (2.62f * Mathf.Sin(elevation));
+        // At the default pitch the lens is 2.56 m high, below the exit sign.
+        const float reach = 3.5f;
+        float elevation = Mathf.Clamp(.27f - .68f * _pitch, -.26f, 1.08f);
+        var walk = reach * (axes.Z * Mathf.Cos(elevation) + Vector3.Up * Mathf.Sin(elevation));
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
-        // Look past the free shoulder so the suitcase can't hide the paws.
-        if (GreetingRudi)
+        // Look past the free shoulder and bring the floor up above the controls.
+        float invite = GreetingRudi ? Mathf.SmoothStep(0, 1, _rudiInvite) : 0;
+        if (invite > 0)
         {
-            float invite = Mathf.SmoothStep(0, 1, _rudiInvite);
-            focus = focus.Lerp(Player + axes * new Vector3(-.17f, .76f, -.20f), invite);
+            focus = focus.Lerp(Player + axes * new Vector3(-.17f, .65f, -.20f), invite);
             offset = offset.Lerp(axes * new Vector3(-1.52f, .28f, -.21f), invite);
         }
         // Clear the near plane at corners as well as the centre ray. Come
@@ -193,8 +195,11 @@ public partial class City
         _followDistance = _followDistance <= 0 || room < _followDistance
             ? room : Mathf.Lerp(_followDistance, room, 1 - Mathf.Exp(-9 * dt));
         _traveller.External(true);
-        _camera.Fov = Mathf.Lerp(61, 71, blend);
+        // Keep the normal walking and loading lens throughout the swing.
+        _camera.Fov = 71;
         _camera.Position = focus + offset.Normalized() * _followDistance;
-        _camera.LookAt(focus);
+        // Look just over the crown even when a wall shortens the arm.
+        // The loading shot and the greeting each have their own focal point.
+        _camera.LookAt(focus + Vector3.Up * (.32f * (1 - blend) * (1 - invite)));
     }
 }
