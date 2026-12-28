@@ -43,9 +43,14 @@ public sealed class CapPresses
     }
 
     /// <summary>What the caps did this frame, <paramref name="seconds"/> after the last, held down as
-    /// <paramref name="down"/> says.</summary>
+    /// <paramref name="down"/> says. Losing readiness cancels without sending a release.</summary>
     public IReadOnlyList<(string Cap, CapPress Press)> Step(IReadOnlySet<string> down, double seconds, bool ready = true)
     {
+        if (!ready)
+        {
+            Cancel();
+            return [];
+        }
         var presses = new List<(string Cap, CapPress Press)>();
         foreach (var cap in down.Where(cap => !_held.Contains(cap)).Order())
         {

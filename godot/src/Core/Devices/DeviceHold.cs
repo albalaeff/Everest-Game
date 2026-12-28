@@ -28,7 +28,7 @@ public static class DeviceHold
 
     /// <summary>Whether this device accepts input in the hand.</summary>
     public static bool CanPress(HandDevice kind, HandDevice? selected, InHand? shown)
-        => shown is { Out: >= AllOut } held && held.Kind == kind;
+        => selected == kind && shown is { Out: >= AllOut } held && held.Kind == kind;
 
     /// <summary>What the picture shows of <paramref name="hand"/>, or nothing with empty hands.</summary>
     public static InHand? Shown(HandView hand, HoldPace pace)
