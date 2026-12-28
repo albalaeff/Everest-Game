@@ -27,6 +27,7 @@ internal sealed class Look
     internal Bulk Bulk = null!;
     /// <summary>How far what hangs on the back reaches behind the middle between the feet, and the head ahead of it.</summary>
     internal float Behind, Ahead;
+    internal float PassageBack;
     /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
     internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
 
@@ -36,7 +37,7 @@ internal sealed class Look
         var (half, deep) = Rig.Woman ? (.095f, .135f) : (.105f, .145f);
         bool bent = laden && Load != Prop.Always, packed = bent || Load == Prop.Always;
         // The first few centimetres are clothes.
-        return new(half * size, deep * size, packed && Behind > deep + .05f ? (Behind - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
+        return new(half * size, deep * size, packed && PassageBack > deep + .05f ? (PassageBack - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
     }
 }
 
@@ -63,8 +64,8 @@ internal static class Looks
 {
     // rig, cut, role, dyes. Cuts: k kurta suruwal, s sari, e an older woman's sari, cardigan and shawl, h a Tibetan dress with
     // its striped apron, m a monk's or a nun's robes, d daura and topi, w waistcoat and topi, v a wool jersey and topi,
-    // o his own jacket and a topi, f the same with a felt hat, u a down jacket, p porter with a doko, q porter with a sack,
-    // c as he dressed this morning, j a jacket or jersey for the road, a apron, b schoolboy, g schoolgirl, i a child on a day
+    // o open jacket and a topi, f a field jacket with a felt hat, u a down jacket, p porter with a doko, q porter with a sack,
+    // c layered street clothes, j a jacket or jersey for the road, a apron, b schoolboy, g schoolgirl, i a child on a day
     // off, t a visitor with a daypack, x the same in a down jacket.
     private static readonly (string Rig, char Cut, Role Role, string Dyes)[] Table =
     [
@@ -168,6 +169,7 @@ internal static class Looks
         var shader = GD.Load<Shader>("res://shaders/crowd.gdshader");
         var bones = moves.Select(m => ImageTexture.CreateFromImage(m.Bones)).ToArray();
         foreach (var m in moves) m.Bones.Dispose();
+        var textiles = Textiles.Loom();
         var materials = list.Select((rig, i) =>
         {
             var m = new ShaderMaterial { Shader = shader };
@@ -178,6 +180,7 @@ internal static class Looks
             m.SetShaderParameter("head_bumps", rig.HeadBumps);
             if (rig.HairMap is not null) m.SetShaderParameter("hair_map", rig.HairMap);
             m.SetShaderParameter("grain", grain);
+            m.SetShaderParameter("fabric", textiles);
             return m;
         }).ToArray();
         long triangles = 0;
@@ -225,7 +228,7 @@ internal static class Looks
         var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
         // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
-        int[][] budget = [[int.MaxValue, int.MaxValue], [2200, int.MaxValue], [600, 900], [2200, 900]];
+        int[][] budget = [[int.MaxValue, int.MaxValue], [3400, int.MaxValue], [850, 900], [2200, 900]];
         for (int level = 0; level < made.Length; level++)
         {
             int[] Thin(int surface)
@@ -272,29 +275,115 @@ internal static class Looks
         return mesh;
     }
 
+    // Rear extent of the shipped collision profiles, in metres at scale 1. Measured
+    // on a0348138 (Windows run 52346853172). Below the 5 cm pack threshold the
+    // standing capsule alone applies. A hood, fold or strap must never add a pack.
+    private static float Clearance(string outfit) => outfit switch
+    {
+        "f001t" => 0.39916807f,
+        "f002k" => 0.21657236f,
+        "f004t" => 0.45410514f,
+        "f006x" => 0.406354f,
+        "f007c" => 0.21788946f,
+        "f009g" => 0.37055293f,
+        "f011k" => 0.23031628f,
+        "f012g" => 0.41871685f,
+        "f012s" => 0.19297716f,
+        "f012u" => 0.19912595f,
+        "f014k" => 0.18783726f,
+        "f015t" => 0.4003425f,
+        "f016e" => 0.18996896f,
+        "f016k" => 0.1899479f,
+        "f019x" => 0.40952533f,
+        "f020k" => 0.19051437f,
+        "m001x" => 0.38388607f,
+        "m002t" => 0.37526464f,
+        "m003q" => 0.5307108f,
+        "m007t" => 0.38840604f,
+        "m009t" => 0.38057446f,
+        "m011b" => 0.35116673f,
+        "m012t" => 0.36146381f,
+        "m013p" => 0.59361887f,
+        "m014t" => 0.37723267f,
+        "m017q" => 0.52924424f,
+        "m018m" => 0.2096233f,
+        "m019x" => 0.39251631f,
+        "m020m" => 0.19550541f,
+        "m024p" => 0.5978577f,
+        "m025b" => 0.35302463f,
+        _ => 0
+    };
+
     private static (ImporterMesh, Vector3[], Vector3[]) Tailor(Look look, char cut, int seed, bool beads)
     {
         var rig = look.Rig;
         var w = new Wardrobe(rig);
+        w.Lower(cut, seed);
         float hip = rig.Bind[rig.Legs[0].Upper].Origin.Y, knee = rig.Bind[rig.Legs[0].Lower].Origin.Y;
         float waist = rig.Bind[rig.Spine].Origin.Y + .04f, neck = rig.Bind[rig.Neck].Origin.Y;
         // Figures modelled in long sleeves keep them under any cloth.
         bool bare = rig.Id is "f001" or "f003" or "f006" or "f008" or "f010" or "f013" or "f019" or "m001" or "m002" or "m017" or "m019" or "m021";
-        Color cream = new("d8cfb8"), khaki = new("8a7a58"), slate = new("4c535c"), dark = new("33323a");
-        var trouser = new[] { khaki, slate, dark, new Color("5b4a3c") }[seed % 4];
+        Color cream = new("d8cfb8");
         var wool = new[] { new Color("7d6a5a"), new("8c3b3b"), new("57606e"), new("6b3f56"), new("4f5b45") }[seed % 5];
         // How far down a shirt or a jersey comes: over the tail of the jacket that some were modelled in.
         float tail = rig.Id is "m004" or "m005" or "m008" or "m020" or "f003" or "f014" ? .785f : rig.Id == "m016" ? .795f : rig.Id is "m010" or "m013" ? .815f : .84f;
-        var print = new[] { Weave.Buti, Weave.Plain, Weave.Buti, Weave.Stripe }[seed % 4];
-        void Trousers(Color colour)
+        var print = (seed % 6) switch { 0 => Weave.Buti, 4 => Weave.Stripe, _ => Weave.Cotton };
+        // Preserve table order and the one dye draw per wearer, including
+        // those previously wearing the original body texture.
+        if (look.Dyes.Length == 1 && look.Dyes[0] == Colors.White)
+            look.Dyes = (seed % 5) switch
+            {
+                0 => [new("274657"), new("626652"), new("923d35")],
+                1 => [new("804937"), new("47434e"), new("b98236")],
+                2 => [new("565e61"), new("303b56"), new("32645e")],
+                3 => [new("34463c"), new("704055"), new("8c8472")],
+                _ => [new("4e5769"), new("8a5336"), new("293335")]
+            };
+
+        void Shirt(bool shortSleeve, Weave cloth, bool buttons)
         {
-            w.Use(0, Weave.Plain, colour);
-            w.Recolour(hip + .06f);
+            w.Use(1, cloth);
+            w.Cover(waist - .14f, neck - (buttons ? .004f : .014f), shortSleeve && bare ? .7f : 2.02f, .007f, under: !bare);
+            w.Band(waist - .07f, tail);
+            if (buttons) w.Fronts(tail, neck, 0, true, true, shirt: true);
+        }
+        void Jacket(bool open, bool hood, bool pockets = true)
+        {
+            float gap = open ? .038f : 0;
+            float hem = hood ? tail + .025f : tail - .012f;
+            var lining = seed % 4 == 1 ? Weave.Stripe : Weave.Cotton;
+            Color shirt = seed % 2 == 0 ? cream : new("9baab0");
+            if (open)
+            {
+                w.Use(0, lining, shirt);
+                w.Cover(waist - .133f, neck - .008f, 1.88f, .005f, under: !bare, finish: false);
+            }
+            w.Use(1, hood ? Weave.Wool : seed % 3 == 0 ? Weave.Twill : Weave.Shell);
+            w.Cover(waist - .125f, neck + .006f, 2.02f, hood ? .019f : .016f, 5, !bare && !open, opening: gap);
+            if (open) w.JacketHem(hem, gap, lining, shirt);
+            else
+            {
+                w.Band(waist - .073f, hem + .025f, .009f);
+                w.Use(1, hood ? Weave.Rib : Weave.Binding, new("dedbd6"));
+                w.Band(hem + .047f, hem - .006f);
+            }
+            w.Use(1, hood ? Weave.Wool : Weave.Shell);
+            w.Fronts(hem, neck, gap, !hood, pockets);
+            if (hood) w.Hood();
+        }
+        void Jersey()
+        {
+            w.Use(1, Weave.Wool);
+            w.Cover(waist - .13f, neck, 2.02f, .016f, 5, !bare);
+            w.Band(waist - .05f, tail + .025f);
+            w.Use(1, Weave.Rib, new("e4e0db"));
+            w.Band(tail + .052f, tail - .008f, .003f);
         }
         void Waistcoat(float top)
         {
             w.Cover(top - .07f, neck - .04f, -.035f, .017f, vee: .13f);
             w.Band(top, waist - .13f, .006f);
+            w.Fronts(waist - .13f, neck - .125f, 0, false, false, shirt: true);
         }
         void Topi()
         {
@@ -308,6 +397,7 @@ internal static class Looks
             w.Use(1, Weave.Quilt);
             w.Cover(waist - .06f, neck + .012f, 2.06f, .02f, 6, !bare);
             w.Band(waist - .02f, tail, .012f);
+            w.Fronts(tail, neck, 0, false, true);
         }
         void Knitted(int which)
         {
@@ -319,8 +409,6 @@ internal static class Looks
         switch (cut)
         {
             case 'k':
-                w.Use(2, Weave.Plain);
-                w.Recolour(hip + .1f);
                 w.Use(1, print);
                 w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f, under: !bare);
                 // Over a figure that was modelled in a skirt it is a long one.
@@ -369,13 +457,14 @@ internal static class Looks
                 if (rig.Id is "m008" or "m016") w.Use(0, Weave.Plain, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
                 else w.Use(1, Weave.Plain);
                 w.Cover(waist - .03f, neck + .012f, 2.06f, .01f, 5, !bare);
-                w.Use(1, Weave.Plain);
-                w.Cover(waist + .015f, neck - .006f, .86f, .026f, 5, aslant: true);
-                w.Fall(waist + .04f, .1f, .014f, .06f, false, .009f);
+                // Keep the aslant shoulder wrap and pleated lower robe together.
+                w.Use(1, seed % 3 == 0 ? Weave.Felt : Weave.Cotton);
+                w.Cover(waist + .015f, neck - .006f, seed % 2 == 0 ? .72f : .9f, .023f, 5, aslant: true);
+                w.Fall(waist + .04f, seed % 2 == 0 ? .12f : .092f, .014f, seed % 3 == 0 ? .078f : .052f, false, .009f);
                 w.Use(seed % 3 == 0 ? 0 : 1, Weave.Plain, seed % 3 == 0 ? new("a87a2a") : null);
                 w.Band(waist + .06f, waist, .007f);
-                w.Use(1, Weave.Plain);
-                w.Pallu(waist - .12f, .13f);
+                w.Use(0, Weave.Cotton, new[] { new Color("802534"), new("721f26"), new("752034") }[seed % 3]);
+                w.Pallu(waist - (seed % 2 == 0 ? .092f : .162f), seed % 3 == 0 ? .095f : .13f);
                 // Those who weren't modelled bald wear a cap over it.
                 if (rig.Id is "m015" or "m018") break;
                 w.Shaven();
@@ -383,8 +472,7 @@ internal static class Looks
                 w.Beanie();
                 break;
             case 'd':
-                w.Use(1, Weave.Plain);
-                w.Recolour(hip + .1f);
+                w.Use(1, Weave.Cotton);
                 w.Cover(hip - .06f, neck, bare ? 1.9f : 2.06f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
                 w.Use(0, Weave.Plain, new[] { new Color("37383c"), new("4a3b32"), new("2e3a4a") }[seed % 3]);
@@ -392,7 +480,6 @@ internal static class Looks
                 Topi();
                 break;
             case 'w':
-                Trousers(trouser);
                 w.Use(1, seed % 2 == 0 ? Weave.Plain : Weave.Check);
                 w.Cover(waist - .16f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
                 w.Band(waist - .08f, tail);
@@ -401,18 +488,25 @@ internal static class Looks
                 // His hair is tied up behind: no topi goes over that.
                 if (rig.Id != "m017") Topi();
                 break;
+            case 'c':
+                if (rig.Id is "m008" or "m016" or "m020") Jacket(true, false);
+                else if (rig.Id is "f017" or "m027") Jacket(false, true);
+                else if (rig.Id is "m009" or "f018" or "m112") Shirt(true, seed % 2 == 0 ? Weave.Cotton : Weave.Check, true);
+                else if (seed % 2 == 1) Jacket(true, true);
+                else Jersey();
+                break;
             case 'v':
-                Trousers(trouser);
-                w.Use(1, Weave.Wool);
-                w.Cover(waist - .12f, neck, 2.06f, .013f, 5, !bare);
-                w.Band(waist - .03f, tail);
+                Jersey();
                 Topi();
                 break;
             case 'o':
+                if (seed % 3 == 1) Jersey();
+                else Jacket(true, false);
                 Topi();
                 if (seed % 2 == 0) Knitted(1);
                 break;
             case 'f':
+                Jacket(seed % 2 == 1, false);
                 w.Use(0, Weave.Felt, new[] { new Color("4a3d30"), new("2c2b2d"), new("6b6250") }[seed % 3]);
                 w.Brim(.058f, .1f, .01f);
                 w.Use(0, Weave.Plain, new("1d1a18"));
@@ -420,12 +514,12 @@ internal static class Looks
                 if (seed % 2 == 0) Knitted(1);
                 break;
             case 'u':
-                Trousers(trouser);
-                Down();
-                if (seed % 3 < 2) Knitted(seed % 3);
+                if (seed % 3 == 1) Jacket(false, true);
+                else if (seed % 3 == 2) Jacket(true, false);
+                else Down();
+                if (seed % 3 == 0) Knitted(0);
                 break;
             case 'j':
-                Trousers(seed % 2 == 0 ? new("2a3142") : trouser);
                 w.Use(1, (seed % 3) switch { 0 => Weave.Wool, 1 => Weave.Plain, _ => Weave.Check });
                 w.Cover(waist - .12f, neck, 2.06f, .011f, 5, !bare);
                 w.Band(waist - .03f, tail);
@@ -437,8 +531,7 @@ internal static class Looks
                 break;
             case 'p':
             case 'q':
-                Trousers(trouser);
-                w.Use(1, cut == 'p' ? Weave.Check : Weave.Plain);
+                w.Use(1, cut == 'p' ? Weave.Check : Weave.Twill);
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
                 w.Band(waist - .03f, tail);
                 pose = new Acting(rig).Stage(Clip.WalkLoad).Frames[0];
@@ -446,12 +539,12 @@ internal static class Looks
                 else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"), pose);
                 break;
             case 'a':
-                Trousers(trouser);
-                w.Use(1, Weave.Check);
+                w.Use(1, seed % 2 == 0 ? Weave.Cotton : Weave.Check);
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .006f, under: !bare);
                 w.Band(waist - .03f, tail);
                 w.Use(0, Weave.Plain, new[] { new Color("6d2a25"), new Color("2f4a63") }[seed % 2]);
                 w.Apron(neck - .16f, knee + .08f);
+                w.ApronPocket();
                 break;
             case 'b':
             case 'g':
@@ -459,24 +552,29 @@ internal static class Looks
                 w.Use(1, Weave.Plain);
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
                 w.Band(waist - .03f, tail);
+                w.Fronts(tail, neck, 0, true, false, shirt: true);
                 w.Use(0, Weave.Plain, new("26304a"));
-                if (cut == 'b') w.Recolour(hip + .06f);
-                else w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
+                if (cut == 'g') w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
                 w.Use(0, Weave.Plain, seed % 2 == 0 ? new("b3342f") : new("2b5fa3"));
                 w.Satchel(1);
                 w.Child(1.17f);
                 break;
             case 'i':
                 look.Size = .64f + .05f * (seed % 3);
-                if (rig.Woman) Trousers(trouser);
+                if (seed % 2 == 0) Jacket(false, true);
+                else Jersey();
                 if (seed % 2 == 0) Knitted(0);
                 w.Child(1.22f);
                 break;
             case 't':
             case 'x':
                 if (cut == 'x') Down();
+                else if (seed % 3 == 0 && bare) Shirt(true, Weave.Cotton, false);
+                else if (seed % 3 == 1) Jacket(true, false, false);
+                else if (seed % 3 == 2) Jersey();
+                else Shirt(false, Weave.Cotton, true);
                 w.Use(0, Weave.Plain, new[] { new Color("c0572a"), new("3f6f62"), new("2d4468"), new("3a3b3f") }[seed % 4]);
-                w.Satchel(1.15f);
+                w.Satchel(1.15f, seed);
                 // Against the sun of the hills, or against their cold.
                 if (seed % 4 == 0) { w.Use(0, Weave.Plain, new("b8a888")); w.Brim(.07f, .085f, .022f); }
                 else if (seed % 4 == 1) Knitted(0);
@@ -496,6 +594,7 @@ internal static class Looks
         if (rig.Id == "m004") w.Cropped();
         look.Bulk = w.Girth();
         (look.Behind, look.Ahead) = w.Length(pose);
+        look.PassageBack = Clearance(rig.Id + cut);
         var mesh = w.Mesh(out var at, out var normal);
         return (mesh, at, normal);
     }

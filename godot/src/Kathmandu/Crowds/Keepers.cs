@@ -90,7 +90,7 @@ internal sealed class Keepers : IThrong, IHosts
         var at = till.At + Vector3.Up * Max(0, till.Counter - Acting.Counter * size);
         var k = new Keeper(till, seed, at.Y)
         {
-            Look = look, Dye = look.Dyes[dice.Next(look.Dyes.Length)], Size = size, Seed = Troupe.Tone(look, any), At = at, Yaw = till.Yaw, Whim = 3 * Any(), Glance = 4 * Any(),
+            Look = look, Sheltered = true, Dye = look.Dyes[dice.Next(look.Dyes.Length)], Size = size, Seed = Troupe.Tone(look, any), At = at, Yaw = till.Yaw, Whim = 3 * Any(), Glance = 4 * Any(),
             Scan = Any(), Quiet = 6 * Any(), Passer = new() { Busy = Busy.Fixed, Open = !look.Rig.Woman, Build = look.Room(size) }
         };
         (k.Passer.At, k.Passer.Yaw) = (Passage.Plan(at), k.Yaw + PI);

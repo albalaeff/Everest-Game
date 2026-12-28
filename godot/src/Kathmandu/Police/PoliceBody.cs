@@ -120,6 +120,7 @@ internal sealed class PoliceBody
             case "uniform":
                 if (_uniform != null) return _uniform;
                 _uniform = Made("police_cloth");
+                _uniform.SetShaderParameter("yarn", Asan.Textiles.Map(Asan.Weave.Twill));
                 foreach (var (slot, file) in new[] { ("picture", "uniform.jpg"), ("relief", "uniform_relief.jpg"), ("rough", "uniform_rough.png") })
                     _uniform.SetShaderParameter(slot, GD.Load<Texture2D>("res://police/" + file));
                 return _uniform;

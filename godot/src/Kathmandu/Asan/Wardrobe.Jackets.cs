@@ -1,0 +1,268 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+
+namespace Everest.Kathmandu.Asan;
+
+internal sealed partial class Wardrobe
+{
+    private Vertex Gather(in Corner c, float ease, float length, float low, bool draped)
+    {
+        var v = c.V;
+        if (draped) return v;
+        var p = v.At;
+        float arm = length - c.Sleeve / .27f;
+        float elbow = Mathf.SmoothStep(.4f, 0, Abs(arm - 1));
+        float waist = Mathf.SmoothStep(.17f, .015f, Abs(p.Y - _waist)) * Mathf.SmoothStep(.45f, 0, arm);
+        float cuff = length < .55f ? 0 : Mathf.SmoothStep(.125f, .035f, c.Sleeve);
+        // Break at the inside of the elbow and bunch above the wrist and waistband.
+        float phase = (arm - 1) * 19 + 14 * p.Z;
+        float ridge = elbow * (.5f + .5f * Sin(phase)) + cuff * (.5f + .5f * Cos(96 * c.Sleeve + p.Z * 17))
+            + waist * (.5f + .5f * Sin(63 * (p.Y - low) + 9 * p.X + 2 * Sin(16 * p.X)));
+        float amount = Min(.0065f, ease * .48f) * ridge;
+        if (_weave == Weave.Quilt)
+        {
+            float above = arm > .2f ? c.Sleeve : c.Hem;
+            amount += .006f * (1 - Cos(above * Tau * 12)) * Mathf.SmoothStep(.005f, .04f, above);
+        }
+        // The cuff is sewn to this exact seam. Move fullness up above
+        // the doubled cloth and leave its contact strip undisplaced.
+        if (length >= .55f)
+        {
+            float band = length < .95f ? .014f : _weave is Weave.Wool or Weave.Quilt or Weave.Shell ? .045f : .032f;
+            amount *= Mathf.SmoothStep(band, band + .032f, c.Sleeve);
+        }
+        // The displaced fold must turn the light too. Differentiate the
+        // elbow and waist pleats in bind space and keep the seam normals.
+        var n = v.Normal;
+        if (!c.Cut && amount > 0)
+        {
+            float wa = 63 * (p.Y - low) + 9 * p.X + 2 * Sin(16 * p.X);
+            var slope = Vector3.Up * (.18f * waist * Cos(wa));
+            if (arm > .15f)
+            {
+                var limb = _r.Arms[p.X > 0 ? 0 : 1];
+                var along = _r.Bind[limb.Lower].Origin.DirectionTo(_r.Bind[limb.End].Origin);
+                slope += along * (.16f * elbow * Cos(phase) + .22f * cuff * Sin(96 * c.Sleeve + p.Z * 17));
+                if (_weave == Weave.Quilt) slope -= along * (.33f * Sin(c.Sleeve * Tau * 12));
+            }
+            else if (_weave == Weave.Quilt) slope.Y += .33f * Sin(c.Hem * Tau * 12);
+            n = (n - slope.Slide(n) * Mathf.SmoothStep(0, .002f, amount)).Normalized();
+        }
+        return v with { At = p + v.Normal * amount, Normal = n };
+    }
+
+    // Turn a short strip back over the very edge of the sleeve. It inherits exactly the
+    // cut's own wrist weights on both sides of the seam, including a bent forearm.
+    private void Cuffs(List<(int Face, int Arm, Corner[] Piece)> cuts, float length)
+    {
+        bool rib = _weave is Weave.Wool or Weave.Quilt or Weave.Shell;
+        float width = length < .95f ? .014f : rib ? .045f : .032f;
+        var seam = new Dictionary<(int, int, int, int), int>();
+        foreach (var (_, arm, piece) in cuts)
+        {
+            if (arm < 0) continue;
+            for (int k = 0; k < piece.Length; k++)
+            {
+                var a = piece[k]; var b = piece[(k + 1) % piece.Length];
+                if (a.Sleeve > .00001f || b.Sleeve > .00001f) continue;
+                var limb = _r.Arms[arm];
+                var elbow = _r.Bind[limb.Lower].Origin;
+                var axis = length > 1 ? _r.Bind[limb.End].Origin.DirectionTo(elbow)
+                    : elbow.DirectionTo(_r.Bind[limb.Upper].Origin);
+                int start = Edge(a, axis), end = Edge(b, axis);
+                if (start == end) continue;
+                for (int i = 0; i < 3; i++)
+                    _i.AddRange([start + i, end + i, start + i + 1, end + i, end + i + 1, start + i + 1]);
+            }
+        }
+        int Edge(Corner c, Vector3 axis)
+        {
+            var (x, y, z) = Place(c);
+            var key = (x, y, z, (int)Round(c.V.Uv.X * 100));
+            if (seam.TryGetValue(key, out int start)) return start;
+            seam[key] = start = _v.Count;
+            for (int n = 0; n < 4; n++)
+            {
+                float d = n switch { 0 => 0, 1 => .002f, 2 => width, _ => width + .003f };
+                var v = c.V;
+                float lift = n switch { 0 => 0, 3 => .001f, _ => .005f };
+                _v.Add(v with { At = v.At + axis * d + v.Normal * lift, Uv = v.Uv + new Vector2(0, d),
+                    Weave = rib ? Weave.Rib : Weave.Binding, Tint = v.Tint.Darkened(rib ? .13f : .035f) });
+            }
+            return start;
+        }
+    }
+
+    // At the hips a continuous hem must span both legs. Two concentric hems can
+    // trade places as one leg advances. Recess just the shirt seen between the
+    // two turned edges, sharing the edge weights with the outer cloth.
+    internal void JacketHem(float hem, float gap, Weave shirt, Color tint)
+    {
+        int start = _i.Count;
+        var grid = Fall(_waist - .073f, hem, .013f, 0, false, .0025f, close: true);
+        const int middle = Around / 2;
+        int rows = grid.GetLength(0);
+        var inset = new int[rows, 3];
+        for (int k = 0; k < rows; k++)
+        {
+            for (int j = -1; j <= 1; j++)
+            {
+                int index = grid[k, middle + j];
+                var v = _v[index];
+                var at = v.At;
+                if (j != 0)
+                {
+                    float x = gap + .012f * Mathf.SmoothStep(hem + .14f, hem, at.Y);
+                    var next = _v[grid[k, middle + 2 * j]].At;
+                    at.X = j * Min(x, Abs(next.X) - .002f);
+                    _v[index] = v with { At = at };
+                }
+                at.Z -= .006f;
+                inset[k, j + 1] = _v.Count;
+                _v.Add(v with { At = at, Uv = Laid(at, -1), Weave = shirt, Tint = tint, Dye = 0 });
+            }
+        }
+        // Replace only the two centre panels of each complete ring. The facing
+        // turns back to the shirt along the same edge, with no gap on a stride.
+        for (int k = 0; k < rows - 1; k++)
+        {
+            int t = start + (k * Around + middle - 1) * 6;
+            for (int j = 0; j < 2; j++)
+            {
+                int a = inset[k, j], b = inset[k, j + 1], c = inset[k + 1, j], d = inset[k + 1, j + 1];
+                _i[t++] = a; _i[t++] = b; _i[t++] = c;
+                _i[t++] = b; _i[t++] = d; _i[t++] = c;
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int a = grid[k, middle + side], b = inset[k, side + 1];
+                int c = grid[k + 1, middle + side], d = inset[k + 1, side + 1];
+                // Unroll the return by its actual depth. Its normal faces into
+                // the opening, while the outside of the jacket stays smooth.
+                int edge = _v.Count;
+                var inward = Vector3.Left * side;
+                AddReturn(a, b);
+                AddReturn(c, d);
+                if (side < 0) _i.AddRange([edge, edge + 1, edge + 2, edge + 1, edge + 3, edge + 2]);
+                else _i.AddRange([edge, edge + 2, edge + 1, edge + 1, edge + 2, edge + 3]);
+
+                void AddReturn(int outer, int inner)
+                {
+                    var v = _v[outer] with { Normal = inward };
+                    var p = _v[inner].At;
+                    _v.Add(v);
+                    _v.Add(v with { At = p, Uv = v.Uv + Vector2.Left * (side * v.At.DistanceTo(p)) });
+                }
+            }
+        }
+    }
+
+    // Front details are cut over the finished shell. Sample adjacent faces too, so
+    // the strip bridges a small crease instead of going through it.
+    internal void Fronts(float low, float neck, float opening, bool collar, bool pockets, bool shirt = false)
+    {
+        var worn = new Worn(this);
+        float high = neck - .067f;
+        var saved = (Weave: _weave, Tint: _tint);
+        float chest = Min(.112f, Abs(_r.Bind[_r.Arms[0].Upper].Origin.X) * .59f);
+        Vector3 away = new(0, _waist, -.27f);
+        Vertex Cloth(float x, float y, float up)
+        {
+            var p = worn.On(x, y, 1, up, new(.008f, .009f));
+            return worn.Cling(p);
+        }
+        float Gap(float y) => opening <= 0 ? 0 : opening + .026f * Mathf.SmoothStep(neck - .24f, neck, y)
+            + .012f * Mathf.SmoothStep(low + .14f, low, y);
+
+        _weave = Weave.Binding;
+        _tint = saved.Tint.Darkened(shirt ? .035f : .17f);
+        foreach (int s in new int[] { -1, 1 })
+        {
+            if (opening != 0 || s == 1)
+            {
+                float width = opening == 0 ? .026f : .018f;
+                Weave2((u, v) =>
+                {
+                    float y = Mathf.Lerp(low + .006f, high, v);
+                    float x = opening == 0 ? (u - .5f) * width : s * (Gap(y) + (u - .13f) * width);
+                    return Cloth(x, y, .002f + .003f * Sin(u * PI));
+                }, 3, 26, new(width, high - low), away);
+            }
+            if (collar)
+            {
+                _weave = saved.Weave;
+                _tint = saved.Tint.Lightened(.045f);
+                Weave2((u, v) =>
+                {
+                    float x = s * (Mathf.Lerp(.073f, Gap(high) + .009f, v) + u * (.049f - v * .024f));
+                    float y = neck - .012f - v * (.092f + .04f * u);
+                    return Cloth(x, y, .004f + .009f * Sin(v * PI) + .004f * u);
+                }, 5, 8, new(.05f, .125f), away);
+                _weave = Weave.Binding;
+                _tint = saved.Tint.Darkened(.13f);
+            }
+            if (!pockets || shirt && s < 0) continue;
+            float top = shirt ? high - .085f : _waist + .074f;
+            // The welt turns back on itself at the pocket mouth.
+            Weave2((u, v) =>
+            {
+                float x = s * (chest + (u - .5f) * (shirt ? .085f : .053f));
+                float y = top - (shirt ? 0 : .107f * u);
+                float turn = v < .75f ? v : 1.5f - v;
+                return Cloth(x, y - turn * .021f, .002f + .007f * Sin(v * 2.3f));
+            }, 8, 4, new(.112f, .021f), away);
+            if (shirt)
+            {
+                _weave = saved.Weave;
+                _tint = saved.Tint;
+                Weave2((u, v) => Cloth(chest + (u - .5f) * .085f,
+                    top - .009f - (.095f - .027f * Abs(u - .5f)) * v, .003f + .003f * Sin(u * PI) * (1 - v)),
+                    6, 6, new(.085f, .095f), away);
+            }
+        }
+        if (shirt)
+        {
+            _weave = Weave.Brass;
+            _tint = new("a9977b");
+            for (float y = high - .038f; y > low + .045f; y -= .086f)
+            {
+                int from = _v.Count;
+                var v = Cloth(0, y, .008f);
+                Ball(v.At, new(.005f, .005f, .002f), _ => v.B0, 8, 4);
+                for (int i = from; i < _v.Count; i++)
+                    _v[i] = _v[i] with { B0 = v.B0, B1 = v.B1, B2 = v.B2, B3 = v.B3, W0 = v.W0, W1 = v.W1, W2 = v.W2, W3 = v.W3, Dye = 0 };
+            }
+        }
+        (_weave, _tint) = saved;
+    }
+
+    internal void ApronPocket()
+    {
+        var worn = new Worn(this);
+        _tint = _tint.Lightened(.045f);
+        Weave2((u, v) =>
+        {
+            float y = _waist - .055f - .115f * v;
+            var p = worn.On(.19f * (u - .5f), y, 1, .004f + .009f * Sin(u * PI) * (1 - v), new(.012f, .012f));
+            return worn.Cling(p);
+        }, 12, 8, new(.19f, .115f), new(0, _waist, -.3f));
+    }
+
+    internal void Hood()
+    {
+        var worn = new Worn(this);
+        float y = _r.Bind[_r.Neck].Origin.Y;
+        // A folded double layer, supported at the nape and curving inwards below.
+        Weave2((u, v) =>
+        {
+            float x = (2 * u - 1) * (.122f - .038f * v);
+            float down = Sin(PI * u);
+            float height = y - .022f - .041f * v - down * (.053f + .117f * v);
+            float lift = .004f + down * (.011f + .006f * Sin(PI * v) + .003f * Sin(PI * (v * 5 + u)));
+            var p = worn.On(x, height, -1, lift, new(.009f, .013f));
+            return worn.Cling(p) with { Free = (int)(v * down * 5) };
+        }, 20, 10, new(.27f, .18f), new(0, y, .3f));
+    }
+}

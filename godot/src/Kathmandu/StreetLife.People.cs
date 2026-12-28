@@ -36,6 +36,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     /// the courtyard) and the hall's staff in their uniforms.</summary>
     internal void Dress(Troupe troupe, Passage among, CharacterBody3D player)
     {
+        troupe.Weather = _day;
         (_troupe, _among, _player, _under) = (troupe, among, player, _grade.Height);
         foreach (var p in _people)
         {
@@ -70,7 +71,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
         list.Add((middle, best));
         p.Shape = new Figure
         {
-            Look = best, Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
+            Look = best, Sheltered = p.Person.Job == Trade.Keeper || Indoors(p), Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
             Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
         };
         Mouths.Give(p.Pass, best, _whim.NextSingle());

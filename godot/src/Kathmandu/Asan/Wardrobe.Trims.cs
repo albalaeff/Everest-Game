@@ -195,7 +195,7 @@ internal sealed partial class Wardrobe
             {
                 float y = Mathf.Lerp(top, end, v), x = x0 + s * .034f * Mathf.SmoothStep(0, .6f, v) + (u - .5f) * Mathf.Lerp(.055f, .078f, Min(1, v * 2));
                 var p = worn.On(x, y, 1, .005f + (s < 0 ? .007f : 0) + .012f * Sin(u * PI) + .003f * Sin(u * 9 + v * 7), new(.012f, .03f));
-                return worn.Cling(p) with { At = p with { Z = Max(p.Z, Mathf.Lerp(c.Z + round[0] + .034f, p.Z, Mathf.SmoothStep(0, .3f, v))) } };
+                return worn.Cling(p) with { Free = (int)(10 * v * v), At = p with { Z = Max(p.Z, Mathf.Lerp(c.Z + round[0] + .034f, p.Z, Mathf.SmoothStep(0, .3f, v))) } };
             }, 6, 14, new(.12f, top - end), new(0, 1.2f, -.3f));
         }
     }

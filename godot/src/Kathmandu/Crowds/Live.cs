@@ -21,6 +21,9 @@ internal sealed class Live
     internal readonly Transform3D[] Palms = new Transform3D[2];
     internal readonly Footing Feet = new();
 
+    // Cloth follows the last change of direction. This state belongs only to the near pose.
+    internal Vector2 Drape { get; private set; }
+    private float _heading;
     private N2 _was, _velocity, _push;
     private float _pace, _go, _sink, _heed, _glance, _swayTo, _swayFor, _since;
     private Spring _look, _up, _guard, _side, _sway, _kick;
@@ -33,6 +36,8 @@ internal sealed class Live
     {
         (Row, Drawn, In, Leaving) = (row, false, 0, false);
         Feet.Reset();
+        Drape = default;
+        _heading = f.Yaw + (f.Passer?.Swivel ?? 0);
         (_velocity, _pace, _sink, _heed, _glance, _minded) = (default, f.Speed, 0, 0, 0, false);
         (_look, _up, _guard, _side, _sway, _kick, _push) = (default, default, default, default, default, default, default);
         (_was, _since, _go) = (Plan(f.Here), 0, Acting.Gait(f.Clip) ? 1 : 0);
@@ -65,7 +70,7 @@ internal sealed class Live
         float yaw = f.Yaw + (pass?.Swivel ?? 0);
         dt = Max(dt, 1e-4f);
         // Somebody who was put elsewhere starts afresh there.
-        if ((here - _was).LengthSquared() > .36f) { Feet.Reset(); _was = here; }
+        if ((here - _was).LengthSquared() > .36f) { Feet.Reset(); _was = here; _heading = yaw; Drape = default; }
         // The people of the streets move with the engine's ticks. A frame may come between two of them.
         _since += dt;
         if (here != _was || _since > .034f)
@@ -74,6 +79,15 @@ internal sealed class Live
             (_was, _since) = (here, 0);
         }
         float pace = _velocity.Length();
+        // Let the ends trail a turn, then settle back against the wearer. Feed the actual
+        // displacement including sidesteps and recovery. Fade to skinning in tight quarters.
+        float turnRate = Mathf.AngleDifference(_heading, yaw) / dt;
+        _heading = yaw;
+        var drag = new Vector2(-N2.Dot(_velocity, Body.Left(yaw)) * .007f + turnRate * .002f,
+            -N2.Dot(_velocity, Body.Ahead(yaw)) * .0045f).LimitLength(.011f);
+        float space = Mathf.SmoothStep(.32f, .86f, (you.At - here).Length());
+        Drape = Drape.Lerp(drag * space, 1 - Exp(-dt * 9));
+        if (Leaving) Drape *= ease;
 
         bool gait = Acting.Gait(f.Clip);
         var (from, count) = moves.Rows[f.Clip == Clip.Shuffle ? Clip.Stand : f.Clip];

@@ -20,7 +20,7 @@ internal sealed partial class Wardrobe
     /// <paramref name="high"/>, open in front by <paramref name="vee"/> metres more if asked. A monk's shawl is worn
     /// <paramref name="aslant"/>: over the left shoulder and under the right arm, in folds along its edge. A
     /// <paramref name="wrap"/> goes round both, drawn up to the left one, and its folds fan out from there.</summary>
-    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3, bool under = false, float vee = 0, float slope = .42f, bool aslant = false, bool wrap = false)
+    internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3, bool under = false, float vee = 0, float slope = .42f, bool aslant = false, bool wrap = false, float opening = 0, bool finish = true)
     {
         // The neckline is a ring round the neck, lying on both shoulders.
         var neck = _r.Bind[_r.Neck].Origin;
@@ -46,6 +46,14 @@ internal sealed partial class Wardrobe
             float far = off.Length(), full = .0065f * Mathf.SmoothStep(.05f, .16f, far), turn = Atan2(off.Y, off.X) * 13 + 5 * p.Z;
             return (full * Sin(turn), full * 13 * Cos(turn) / Max(far, .05f) / Max(far, .05f) * new Vector3(-off.Y, off.X, 0));
         }
+        // The two fronts of an unfastened coat. Continue the opening into a wider lapel,
+        // keeping the back, side seam and sleeve in one piece.
+        float Front(Vector3 p, int side)
+        {
+            float across = opening + .026f * Mathf.SmoothStep(high - .24f, high, p.Y)
+                + .012f * Mathf.SmoothStep(low + .14f, low, p.Y);
+            return side * p.X - across;
+        }
         // Metres inside the garment's hem, neckline and sleeves.
         Vector3 Inside(Vector3 p, int i)
         {
@@ -63,6 +71,7 @@ internal sealed partial class Wardrobe
             if (i >= _body && !Chest(i)) { inside[i] = -1; continue; }
             var edges = Inside(p, i);
             float d = inside[i] = Min(edges.X, Min(edges.Y, edges.Z));
+            if (opening > 0 && p.Z > neck.Z + .012f) inside[i] = Min(d, Front(p, p.X < 0 ? -1 : 1));
             // Somewhat over the edge: smoothing draws the outermost points in, and the cut comes after it.
             near[i] = Min(edges.X + .07f, Min(edges.Y, edges.Z + .02f)) > -.035f;
             // What shows of the modelled jacket at the collar and the wrists goes with the cloth.
@@ -125,13 +134,14 @@ internal sealed partial class Wardrobe
                 if (_over.TryGetValue(i, out var beneath)) lift = Max(lift, (beneath - shape[id]).Dot(way) + .004f);
                 var at = shape[id] + way * lift;
                 var (up, rise) = Fold(at);
-                at += way * up;
+                // Leave enough thickness at the bottom of a fold to clear the underlayer.
+                at += way * Max(up, -.003f);
                 way = (way - rise.Slide(way)).Normalized();
                 var v = Dress(_v[i] with { At = at, Normal = way, Uv = Laid(at, arm), Blink = 0 }, Part.Cloth);
                 (least, most) = (Min(least, v.Uv.X), Max(most, v.Uv.X));
                 var edges = Inside(v.At, i);
                 piece.Add(new(v, edges.X, edges.Y, edges.Z));
-                if (Min(edges.X, Min(edges.Y, edges.Z)) > 0) worn[i] = v.At;
+                if (Min(edges.X, Min(edges.Y, edges.Z)) > 0 && (opening <= 0 || at.Z < neck.Z + .012f || Front(at, at.X < 0 ? -1 : 1) >= 0)) worn[i] = v.At;
             }
             if (most - least > girth / 2)
                 for (int k = 0; k < 3; k++) if (piece[k].V.Uv.X < 0) piece[k] = piece[k] with { V = piece[k].V with { Uv = piece[k].V.Uv + new Vector2(girth, 0) } };
@@ -146,13 +156,40 @@ internal sealed partial class Wardrobe
                 }
                 (piece, left) = (left, piece);
             }
-            if (piece.Count > 2) cuts.Add((f, arm, [.. piece]));
+            if (piece.Count < 3) continue;
+            if (opening <= 0 || piece.TrueForAll(c => c.V.At.Z < neck.Z + .012f)
+                || piece.TrueForAll(c => c.V.At.X < -opening - .04f) || piece.TrueForAll(c => c.V.At.X > opening + .04f))
+            {
+                cuts.Add((f, arm, [.. piece]));
+                continue;
+            }
+            // Clip each half independently. A coarse triangle can cross both plackets.
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                left.Clear();
+                for (int k = 0; k < piece.Count; k++)
+                {
+                    var a = piece[k];
+                    var b = piece[(k + 1) % piece.Count];
+                    float da = Front(a.V.At, sign), db = Front(b.V.At, sign);
+                    if (da >= 0) left.Add(a);
+                    if (da >= 0 != db >= 0) left.Add(Between(a, b, da / (da - db), 1));
+                }
+                if (left.Count > 2) cuts.Add((f, arm, [.. left]));
+            }
         }
         foreach (var (i, at) in worn) _over[i] = at;
         Scrap(cuts);
+        // Faces spanning the open front must not delete the shirt behind the gap.
+        bool Closed(int f)
+        {
+            if (opening <= 0) return true;
+            var a = _v[faces[f]].At; var b = _v[faces[f + 1]].At; var c = _v[faces[f + 2]].At;
+            return Max(a.Z, Max(b.Z, c.Z)) <= neck.Z + .012f || (a.X > 0) == (b.X > 0) && (a.X > 0) == (c.X > 0);
+        }
         // What lies well under it need not be drawn, neither the body nor what was put on before.
         var hidden = new HashSet<int>();
-        foreach (var (f, _, _) in cuts) if (Min(inside[faces[f]], Min(inside[faces[f + 1]], inside[faces[f + 2]])) > .012f) hidden.Add(from[f / 3]);
+        foreach (var (f, _, _) in cuts) if (Closed(f) && Min(inside[faces[f]], Min(inside[faces[f + 1]], inside[faces[f + 2]])) > .012f) hidden.Add(from[f / 3]);
         foreach (int t in hidden) (_i[t], _i[t + 1], _i[t + 2]) = (0, 0, 0);
         foreach (var (at, source) in _shells) if (hidden.Contains(source)) (_i[at], _i[at + 1], _i[at + 2]) = (0, 0, 0);
 
@@ -165,7 +202,7 @@ internal sealed partial class Wardrobe
             var key = (x, y, z, (int)Round(c.V.Uv.X * 100), arm);
             if (made.TryGetValue(key, out int at)) return at;
             made[key] = at = _v.Count;
-            _v.Add(c.V);
+            _v.Add(Gather(c, ease, sleeve, low, aslant || wrap));
             if (c.Cut) rims.Add(at);
             return at;
         }
@@ -176,7 +213,11 @@ internal sealed partial class Wardrobe
                 _shells.Add((_i.Count, from[f / 3]));
                 _i.AddRange([Sewn(cut[0], arm), Sewn(cut[k - 1], arm), Sewn(cut[k], arm)]);
             }
-        if (ease > .015f) Turn(first, rims, ease * .75f);
+        if (finish)
+        {
+            Turn(first, rims, Max(.003f, ease * .72f));
+            if (sleeve >= .55f && !aslant && !wrap) Cuffs(cuts, sleeve);
+        }
     }
 
     // How far a point lies from the hole for an arm: nearly straight down from the shoulder, and in a round under the arm. Seen
@@ -228,10 +269,25 @@ internal sealed partial class Wardrobe
         {
             if (within.TryGetValue(i, out int at)) return at;
             within[i] = at = _v.Count;
-            _v.Add(_v[i] with { At = _v[i].At - _v[i].Normal * deep });
+            _v.Add(_v[i] with { At = _v[i].At - _v[i].Normal * deep, Uv = _v[i].Uv + new Vector2(0, deep) });
             return at;
         }
-        foreach (var (a, b) in open.Values) _i.AddRange([b, a, In(a), b, In(a), In(b)]);
+        // A turned rim has a rounded outside edge, not just a single sheet.
+        var lip = new Dictionary<int, int>();
+        int Rolled(int i)
+        {
+            if (lip.TryGetValue(i, out int index)) return index;
+            lip[i] = index = _v.Count;
+            var v = _v[i];
+            _v.Add(v with { At = v.At + v.Normal * .0015f, Tint = v.Tint.Darkened(.08f),
+                Uv = v.Uv + new Vector2(0, .002f), Weave = Weave.Binding });
+            return index;
+        }
+        foreach (var (a, b) in open.Values)
+        {
+            int c = Rolled(a), d = Rolled(b);
+            _i.AddRange([b, a, c, b, c, d, d, c, In(a), d, In(a), In(b)]);
+        }
     }
 
     // Where an edge of the garment crosses from one corner to the next. It is the same from either side: neighbours meet there.
@@ -264,24 +320,26 @@ internal sealed partial class Wardrobe
     }
 
     // Once round the trunk and once round a sleeve, in the metres of the weave.
-    private const float Trunks = .16f * Tau, Sleeves = .052f * Tau;
+    private const float Trunks = 1.024f, Sleeves = .32f;
 
     // Where a point lies in the cloth: round the trunk and up it, sewn up behind, or round a sleeve and down it, sewn on the side
     // that faces the ribs.
     private Vector2 Laid(Vector3 p, int sleeve)
     {
-        if (sleeve < 0) return new(Atan2(p.X, p.Z + .02f) * .16f, p.Y);
+        if (sleeve < 0) return new(Atan2(p.X, p.Z + .02f) * (Trunks / Tau), p.Y);
         var (upper, lower, end) = _r.Arms[sleeve];
         Vector3 shoulder = _r.Bind[upper].Origin, elbow = _r.Bind[lower].Origin, wrist = _r.Bind[end].Origin;
         float arm = shoulder.DistanceTo(elbow), along = (p - shoulder).Dot(shoulder.DirectionTo(elbow));
         Vector3 way = shoulder.DirectionTo(elbow), axis = shoulder;
-        if (along > arm)
-        {
-            (way, axis) = (elbow.DirectionTo(wrist), elbow);
-            along = arm + (p - elbow).Dot(way);
-        }
+        var fore = elbow.DirectionTo(wrist);
+        // Rotate the cylindrical UV frame gradually around the bend, with a continuous
+        // centre line on both sides of the elbow.
+        float turn = Mathf.SmoothStep(arm - .075f, arm + .075f, along);
+        along = Mathf.Lerp(along, arm + (p - elbow).Dot(fore), turn);
+        axis = along < arm ? shoulder + way * along : elbow + fore * (along - arm);
+        way = way.Lerp(fore, turn).Normalized();
         var outer = new Vector3(sleeve == 0 ? 1 : -1, 1, 0).Slide(way).Normalized();
         var off = (p - axis).Slide(way);
-        return new(Atan2(off.Dot(way.Cross(outer)), off.Dot(outer)) * .052f, shoulder.Y - along);
+        return new(Atan2(off.Dot(way.Cross(outer)), off.Dot(outer)) * (Sleeves / Tau), shoulder.Y - along);
     }
 }
