@@ -59,12 +59,16 @@ internal sealed partial class ValleyTerrain
                 river.AddVertex(p);
             }
         }
+        // Share identical corners only after the bank distance and current are set.
+        river.Index();
         land.AddChild(new MeshInstance3D
         {
             Name = "Bagmati", Mesh = river.Commit(), MaterialOverride = _water,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         berms.GenerateNormals();
+        // Keep the original shading across the strips, including their creases.
+        berms.Index();
         land.AddChild(new MeshInstance3D
         {
             Name = "RiceBunds", Mesh = berms.Commit(),

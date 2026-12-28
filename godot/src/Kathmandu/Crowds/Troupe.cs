@@ -26,6 +26,7 @@ internal sealed class Troupe
         internal MultiMeshInstance3D Node = null!;
         internal float[] Rows = [];
         internal int Filled;
+        internal bool WasFilled;
     }
 
     private readonly Node3D _root;
@@ -213,6 +214,10 @@ internal sealed class Troupe
     private void Send(Batch batch, int stride)
     {
         int n = batch.Filled;
+        // Only the first empty frame needs to retire a batch. Leave live batches
+        // in their original order, including shadow-only and contact instances.
+        if (n == 0 && !batch.WasFilled) return;
+        batch.WasFilled = n > 0;
         if (n > 0)
         {
             int room = batch.Rows.Length / stride;
@@ -263,7 +268,11 @@ internal sealed class Troupe
     {
         if (!_drawn) return;
         _drawn = false;
-        foreach (var batch in _shown.SelectMany(l => l).Append(_shade)) (batch.Mesh.VisibleInstanceCount, batch.Node.Visible) = (0, false);
+        foreach (var batch in _shown.SelectMany(l => l).Append(_shade))
+        {
+            batch.Filled = 0;
+            Send(batch, batch == _shade ? 12 : Stride);
+        }
         while (_live.Count > 0) Release(_live[^1]);
     }
 }
