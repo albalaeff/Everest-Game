@@ -19,9 +19,6 @@ namespace Everest.Interface;
 /// </summary>
 public sealed partial class Debriefing : Node
 {
-    /// <summary>How long the camp's banner is read before the arrival's debrief, in seconds.</summary>
-    private const double ArrivalAfter = 2.6;
-
     /// <summary>How long into a climb its first banner waits, the night opening on it, in seconds.</summary>
     private const double FirstAfter = 1.2;
 
@@ -33,8 +30,6 @@ public sealed partial class Debriefing : Node
     private PlaceWatch _watch = null!;
     private bool _immortal;
     private double _into;
-    private Ending? _due;
-    private double _dueIn;
 
     /// <summary>The route's places on the climb's section.</summary>
     public static RoutePlaces PlacesOf(Climb climb) => new(
@@ -92,24 +87,11 @@ public sealed partial class Debriefing : Node
         }
         var view = physics.Climber(player);
         var page = _climb.Rules.Logbook.Page(player);
-        if (_end.Frame(delta, view.Dead, view.Falling, along, page.Evacuated is not null) is { } ending && _due is null)
+        // The ending stays ready if a screen is up or the night is passing.
+        if (_end.Frame(delta, view.Dead, view.Falling, along, page.Evacuated is not null) is { } ending
+            && _screens.Debrief(View(_climb, _places, ending)))
         {
-            _due = ending;
-            _dueIn = ending == Ending.Arrived ? ArrivalAfter : 0;
-        }
-        if (_due is not { } due)
-        {
-            return;
-        }
-        _dueIn -= delta;
-        if (_dueIn > 0)
-        {
-            return;
-        }
-        // Put up once the climb is on the screen to end: not under a screen, nor as the night passes.
-        if (_screens.Debrief(View(_climb, _places, due)))
-        {
-            _due = null;
+            _end.Presented();
             _banner?.TakeDown();
         }
     }
@@ -167,7 +149,6 @@ public sealed partial class Debriefing : Node
         _end.Reset();
         _watch.Reset();
         _into = 0;
-        _due = null;
         _banner?.TakeDown();
     }
 }
