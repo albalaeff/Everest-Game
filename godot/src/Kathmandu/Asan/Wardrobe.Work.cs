@@ -204,7 +204,7 @@ internal sealed partial class Wardrobe
         return new()
         {
             VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-            NormalEnabled = true, NormalTexture = tile, NormalScale = .5f,
+            NormalEnabled = true, NormalTexture = tile, NormalScale = .8f,
             RoughnessTexture = tile, RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Blue,
             MetallicSpecular = weave == Weave.Shell ? .32f : .17f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,

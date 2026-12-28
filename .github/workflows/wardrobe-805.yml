@@ -1,4 +1,5 @@
 name: Boudha clothing and harness inspection
+# Inspect fitted packs and animated hems on the candidate.
 on:
   push:
     branches: [feature/805-kathmandu-cloth-fit]

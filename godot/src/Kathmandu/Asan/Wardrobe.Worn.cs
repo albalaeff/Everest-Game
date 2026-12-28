@@ -138,22 +138,44 @@ internal sealed partial class Wardrobe
         /// <summary>A point of cloth that moves with whatever it lies on: with the shoulder, but not with a swinging arm.</summary>
         internal Vertex Cling(Vector3 p)
         {
-            float best = 9;
+            // The old nearest-corner test made each strap inherit one whole vertex
+            // at a time. On a flexed chest, a run of adjacent samples switched bones
+            // together. Project onto the closest face and use the actual mix there.
+            float best = float.PositiveInfinity, u = 0, v = 0;
             int nearest = -1;
             for (int y = Row(p.Y - Cell); y <= Row(p.Y + Cell); y++)
                 for (int x = Column(p.X - Cell); x <= Column(p.X + Cell); x++)
                     foreach (int id in _cells[y * Nx + x] ?? [])
                     {
-                        var (a, b, c) = _corners[id];
-                        foreach (int i in stackalloc[] { a, b, c })
+                        var (a, b, c) = _faces[id];
+                        var ab = b - a; var ac = c - a; var ap = p - a;
+                        float aa = ab.LengthSquared(), cc = ac.LengthSquared(), dot = ab.Dot(ac);
+                        float da = ap.Dot(ab), dc = ap.Dot(ac), det = aa * cc - dot * dot;
+                        float s = da * cc - dc * dot, t = dc * aa - da * dot;
+                        if (det > 1e-16f && s >= 0 && t >= 0 && s + t <= det)
                         {
-                            float d = _w._v[i].At.DistanceSquaredTo(p);
-                            if (d < best) (best, nearest) = (d, i);
+                            Candidate(s / det, t / det);
+                            continue;
+                        }
+                        Candidate(Mathf.Clamp(da / Max(aa, 1e-15f), 0, 1), 0);
+                        Candidate(0, Mathf.Clamp(dc / Max(cc, 1e-15f), 0, 1));
+                        var bc = c - b;
+                        float edge = Mathf.Clamp((p - b).Dot(bc) / Max(bc.LengthSquared(), 1e-15f), 0, 1);
+                        Candidate(1 - edge, edge);
+
+                        void Candidate(float across, float down)
+                        {
+                            float d = (ap - ab * across - ac * down).LengthSquared();
+                            if (d < best) (best, nearest, u, v) = (d, id, across, down);
                         }
                     }
             if (nearest < 0) return _w.Trunk(p);
-            var v = _w._v[nearest];
-            var on = new Vertex { At = p, Along = -1, B0 = v.B0, W0 = v.W0, B1 = v.B1, W1 = v.W1, B2 = v.B2, W2 = v.W2, B3 = v.B3, W3 = v.W3 };
+            var face = _corners[nearest];
+            var weights = v >= .99999f ? _w._v[face.C] :
+                Blend(Blend(_w._v[face.A], _w._v[face.B], Mathf.Clamp(u / (1 - v), 0, 1)), _w._v[face.C], v);
+            var on = new Vertex { At = p, Along = -1,
+                B0 = weights.B0, B1 = weights.B1, B2 = weights.B2, B3 = weights.B3,
+                W0 = weights.W0, W1 = weights.W1, W2 = weights.W2, W3 = weights.W3 };
             foreach (var arm in _w._r.Arms)
             {
                 float held = Weight(arm.Upper) + Weight(arm.Lower);

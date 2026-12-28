@@ -417,6 +417,8 @@ internal sealed partial class Acting
 
     internal Transform3D Palm(int side) => Palm(_g, side);
 
+    internal Vector3 ChestAnchor => _g[_r.Spine2].Origin;
+    internal Vector3 HipAnchor => _g[_r.Pelvis].Origin;
     internal Transform3D Skull => _g[_r.Crown];
 
     /// <summary>Both hands go on holding what is on the head, which has moved since it was at <paramref name="skull"/> and they at <paramref name="palms"/>.</summary>
