@@ -128,6 +128,42 @@ public class ShelduckTests(ITestOutputHelper output)
         Assert.True(moved > 30 && Vector3.Distance(pair.Drake.At, pair.Duck.At) < 14 && roofs > 23);
     }
 
+    // Once a pair could turn back too near to its place, miss it, and go round for ever.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(21)]
+    [InlineData(35)]
+    public void Whoever_is_put_up_comes_down_again(float roofs)
+    {
+        float longest = 0, highest = 0, steepest = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var raft = new Raft(Bagmati, at => Bagmati.Water + (MathF.Abs(at.X - Bagmati.X) < 12 ? 0 : roofs), seed);
+            for (float t = 0; t < 3 + seed; t += Dt) raft.Step(Dt);
+            for (int run = 0; run < 8; run++)
+            {
+                var pair = raft.Pairs[run / 2];
+                Shelduck[] both = [pair.Drake, pair.Duck];
+                float z = pair.Drake.At.Z, side = run % 2 == 0 ? 1 : -1, t = 0;
+                for (; t < 8 || both.Any(b => b.Flying); t += Dt)
+                {
+                    Assert.True(t < 75, $"seed {seed}, run {run}: still {pair.Drake.Doing} and {pair.Duck.Doing} at {pair.Drake.At}");
+                    raft.People.Clear();
+                    raft.People.Add(new(Bagmati.X + 4, Bagmati.Water + 1.2f, z + side * Math.Max(1.5f, 24 - 6 * t)));
+                    raft.Step(Dt);
+                    foreach (var b in both)
+                    {
+                        highest = Math.Max(highest, b.At.Y - Bagmati.Water);
+                        steepest = Math.Max(steepest, b.Flying ? -b.Going.Y : 0);
+                    }
+                }
+                longest = Math.Max(longest, t);
+            }
+        }
+        output.WriteLine($"down after {longest:F0} s at most, {highest:F0} m high, at {steepest:F1} m/s");
+        Assert.True(highest < Math.Max(24, roofs + 6) + 3 && steepest < 12, $"{highest:F0} m high, down at {steepest:F1} m/s");
+    }
+
     [Fact]
     public void Who_walks_by_on_the_bank_is_watched_and_then_forgotten()
     {

@@ -115,7 +115,9 @@ public sealed class Shelduck : Winged
             _pair.Reach = reach;
             _pair.On = Pair.Stage.Out;
             _pair.High = 24;
-            if (!mate.Flying) mate._scare = Any(.12f, .45f);
+            _pair.Past = 30;
+            // One that is just coming down goes up again as soon as it lies on the water.
+            mate._scare = Any(.12f, .45f);
         }
         TakeOff();
     }
@@ -492,10 +494,11 @@ public sealed class Shelduck : Winged
         if (_pair.On == Pair.Stage.Out && Return(left) || _pair.On == Pair.Stage.Back && Abs(At.X - Lane) > 3) want = _pair.High;
         if (_pair.On == Pair.Stage.Final)
         {
-            float path = left > 14 ? Slope * (left - 7) : left > 0 ? Slope * left * left / 28 : 0, lead = Pace * .30f, soon = left - lead > 14 ? Slope * (left - lead - 7) : left > lead ? Slope * (left - lead) * (left - lead) / 28 : 0;
+            // Who comes after its mate from far off flies level until the way down begins.
+            float level = Max(want, high), lead = Pace * .30f, path = Min(level, Down(left)), soon = Min(level, Down(left - lead));
             pace = Math.Clamp(6.6f + left * .16f, 6.6f, 13);
             float close = Ease.Step(20, 7, left), brake = Ease.Step(6, 2, left);
-            Steer(dt, yaw, pace, (soon - path) / .30f + (path + .03f - high) * 1.6f, .35f, push: 3.2f);
+            Steer(dt, yaw, pace, Min(3.6f, (soon - path) / .30f + (path + .03f - high) * 1.6f), .35f, push: 3.2f);
             At = At with { Y = Max(At.Y, River.Water + .06f) };
             (nose, legs, fan, nod) = (.04f + .20f * close + .30f * brake, Ease.Step(17, 9, left), .2f + 1.0f * close, .22f + .12f * close);
             head = Vector3.Lerp(new(0, .032f, .226f), new(0, .082f, .205f), close);
@@ -522,6 +525,8 @@ public sealed class Shelduck : Winged
     }
 
     private const float Slope = .42f;
+    // How high over the water the way down is, so far before its end: straight, then flatter and flatter.
+    private static float Down(float left) => left > 14 ? Slope * (left - 7) : left > 0 ? Slope * left * left / 28 : 0;
     private Spring _bowed;
 
     // Whether the way on leads past its place, so that it must turn.
@@ -550,8 +555,8 @@ public sealed class Shelduck : Winged
                 if (Return(left))
                 {
                     _pair.High = Max(_pair.High, Roofs() + 6);
-                    // High enough over the roofs, and far enough past the place to line up for it.
-                    if (left > -34) break;
+                    // High enough over the roofs, and far enough past the place to come back to the river and then down to it.
+                    if (left > -_pair.Past - _pair.High / Slope) break;
                     if (high > _pair.High - 3) _pair.On = Pair.Stage.Turn;
                 }
                 else if (left < fall + 2) _pair.On = Pair.Stage.Final;
@@ -560,7 +565,8 @@ public sealed class Shelduck : Winged
                 if (Vector3.Dot(Way(Yaw), new(0, 0, -_pair.Along)) > .82f) (_pair.On, _pair.Along) = (Pair.Stage.Back, -_pair.Along);
                 break;
             case Pair.Stage.Back:
-                if (left < 20) _pair.On = Pair.Stage.Out;
+                // Not over the river in time: once more, from farther off.
+                if (left < 20) (_pair.On, _pair.Past) = (Pair.Stage.Out, _pair.Past + 30);
                 else if (left < fall + 2 && Abs(At.X - Lane) < 2.5f) _pair.On = Pair.Stage.Final;
                 break;
         }

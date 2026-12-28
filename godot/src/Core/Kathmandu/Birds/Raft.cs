@@ -37,9 +37,9 @@ public sealed class Pair
     public Shelduck Duck { get; internal set; } = null!;
     /// <summary>The stretch of the river that is theirs for now.</summary>
     public int Reach { get; internal set; }
-    // The flight both are on: the stage of it, up or down the river, and the side they turn to.
+    // The flight both are on: the stage of it, up or down the river, the side they turn to, how high, and how far past their place.
     internal Stage On;
-    internal float Along = 1, Side = 1, High;
+    internal float Along = 1, Side = 1, High, Past;
     internal Shelduck Other(Shelduck one) => one == Drake ? Duck : Drake;
 }
 
