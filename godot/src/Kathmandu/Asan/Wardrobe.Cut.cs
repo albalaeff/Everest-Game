@@ -136,6 +136,16 @@ internal sealed partial class Wardrobe
             {
                 int i = faces[f + k], id = name[i];
                 var way = normal[id].Normalized();
+                if (_r.Id == "f017" && points[id].Z > .03f && _along[i] < 0)
+                {
+                    // Pressed belt edges can have opposing normals. Let the
+                    // outer knit take its normal from the smoothed profile.
+                    var p = points[id];
+                    float blend = Mathf.SmoothStep(.125f, .085f, Abs(p.X))
+                        * Mathf.SmoothStep(.165f, .11f, Abs(p.Y - _waist))
+                        * Mathf.SmoothStep(.03f, .075f, p.Z);
+                    way = way.Lerp(new Vector3(5.3f * p.X, 0, 1).Normalized(), blend).Normalized();
+                }
                 // Never inside the body it was cut from, nor what is worn beneath it.
                 float sunk = Max(0, (points[id] - shape[id]).Dot(way)), lift = ease + sunk;
                 if (_over.TryGetValue(i, out var beneath)) lift = Max(lift, (beneath - shape[id]).Dot(way) + .004f);

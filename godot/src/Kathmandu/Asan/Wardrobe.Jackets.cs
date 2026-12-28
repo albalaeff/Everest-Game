@@ -7,6 +7,27 @@ namespace Everest.Kathmandu.Asan;
 
 internal sealed partial class Wardrobe
 {
+    // This source coat has its belt tied in a bow. Press the knot under the
+    // pullover before sampling the welt, zipper and pockets. Take a section
+    // on either side so the front still follows the body as it tapers.
+    private void TuckKnot()
+    {
+        var coat = new Worn(this);
+        for (int i = 0; i < _body; i++)
+        {
+            var v = _v[i];
+            var p = v.At;
+            if (v.Along >= 0 || Abs(p.X) >= .113f || Abs(p.Y - _waist) > .165f || p.Z < .03f) continue;
+            float a = coat.On(-.108f, p.Y, 1, 0).Z, b = coat.On(.108f, p.Y, 1, 0).Z;
+            float u = Mathf.Clamp(p.X / .108f, -1, 1);
+            float line = Mathf.Lerp(a, b, .5f + .5f * u) + .031f * (1 - u * u);
+            float t = Mathf.SmoothStep(.165f, .11f, Abs(p.Y - _waist))
+                * Mathf.SmoothStep(.113f, .086f, Abs(p.X));
+            p.Z = Mathf.Lerp(p.Z, Min(p.Z, line), t);
+            _v[i] = v with { At = p };
+        }
+    }
+
     private Vertex Gather(in Corner c, float ease, float length, float low, bool draped)
     {
         var v = c.V;
@@ -135,7 +156,9 @@ internal sealed partial class Wardrobe
                     at.X = j * Min(x, Abs(next.X) - .002f);
                     _v[index] = v with { At = at };
                 }
-                at.Z -= .006f;
+                // The first ring tucks under the shirt. As it comes out,
+                // leave part of Fall's 7 mm clearance over the trouser waist.
+                at.Z -= k == 0 ? .006f : .0025f;
                 inset[k, j + 1] = _v.Count;
                 _v.Add(v with { At = at, Uv = Laid(at, -1), Weave = shirt, Tint = tint, Dye = 0 });
             }

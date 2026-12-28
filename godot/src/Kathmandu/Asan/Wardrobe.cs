@@ -84,6 +84,7 @@ internal sealed partial class Wardrobe
         _hands = Hands();
         // The shader is told which skin is a hand: a pale one would pass for a sleeve and be dyed.
         for (int i = 0; i < _body; i++) if (_hands[i]) _v[i] = _v[i] with { Weave = Weave.Buti };
+        if (rig.Id == "f017") TuckKnot();
         if (rig.Woman) Soles();
     }
 

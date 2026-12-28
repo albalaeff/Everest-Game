@@ -13,7 +13,7 @@ uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-// Textiles.cs packs nine yarns and a wider sheet of pressed folds in the last layer.
+// Textiles.cs packs ten yarns and a wider sheet of pressed folds in the last layer.
 uniform sampler2DArray fabric : filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec3 v_kind; // part, weave, seed
 varying flat vec3 v_dye;

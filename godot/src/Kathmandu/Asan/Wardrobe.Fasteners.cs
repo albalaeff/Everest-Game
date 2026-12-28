@@ -13,6 +13,18 @@ internal sealed partial class Wardrobe
         var saved = (_dye, _weave, _tint);
         bool shut = opening == 0;
         Vector3 away = new(0, _waist, -.25f);
+        if (shut && _weave == Weave.Quilt)
+        {
+            // A turned wind guard underneath the pull bridges the neck slit
+            // in the source jacket and tapers back into the collar.
+            Use(saved._dye, Weave.Binding, saved._tint.Darkened(.055f));
+            Weave2((u, v) =>
+            {
+                float x = (u - .5f) * (.061f + .016f * v);
+                float y = high - .044f + .078f * v - .009f * Abs(u - .5f);
+                return worn.Cling(worn.On(x, y, 1, .0015f, new(.005f, .006f)));
+            }, 10, 12, new(.07f, .078f), away);
+        }
         for (int side = shut ? 1 : -1; side <= 1; side += 2)
         {
             float width = shut ? .024f : .016f;
