@@ -14,6 +14,9 @@ public class VisemeTests
             {
                 Assert.Equal(default(Viseme), Viseme.Sample(voice, word, -.1f));
                 Assert.Equal(default(Viseme), Viseme.Sample(voice, word, Remarks.Slot - .15f));
+                float end = Viseme.End(voice, word);
+                Assert.InRange(end, .1f, Remarks.Slot - .15f);
+                Assert.Equal(default(Viseme), Viseme.Sample(voice, word, end + .001f));
                 float most = 0;
                 for (int ms = 0; ms < 2600; ms += 10)
                 {

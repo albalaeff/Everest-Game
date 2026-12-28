@@ -10,7 +10,7 @@ internal sealed class Expression
     internal float Open, Round, Wide, Seal, Brow, Cheek, Blink, Squint, Nod, Across, Down;
     internal int Nods;
     private float _age, _nextBlink, _sinceBlink, _nextLook, _nextNod, _sinceNod, _lastVoice;
-    private float _reading, _replyRate, _turn, _x, _y, _tone;
+    private float _reading, _duration, _replyRate, _turn, _x, _y, _tone;
     private int _blinks;
     private uint _random;
     private bool _talking, _listening, _second;
@@ -45,12 +45,18 @@ internal sealed class Expression
             (_talking, _listening, _line) = (speaking, listening, line);
             _turn = _reading = 0;
             _nextNod = listening ? .5f + 1.2f * Draw() : .35f + .8f * Draw();
-            _replyRate = line is null ? 1 : Math.Clamp(Viseme.Duration(line) / 4.2f, .9f, 1.55f);
+            _duration = line is null ? 0 : Viseme.Duration(line);
+            _replyRate = line is null ? 1 : Math.Clamp(_duration / 4.2f, .9f, 1.55f);
             _tone = line?.Contains('?') == true ? .52f : line?.Contains('!') == true ? .38f : .15f;
         }
         _turn += dt;
         bool audible = voice != Meant.None;
-        if (audible) _lastVoice = _age + .12f;
+        if (audible)
+        {
+            _lastVoice = _age + .12f;
+            if (_reading == 0 && line is not null)
+                _replyRate = Math.Clamp(_duration / Max(2.8f, Kora.Word - .64f - _turn), .91f, 1.8f);
+        }
         else if (speaking && _age >= _lastVoice)
         {
             _reading += dt * _replyRate;

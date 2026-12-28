@@ -21,6 +21,7 @@ public partial class City
     {
         bool Asked(string name) => only == "" || only.Split('+').Contains(name);
         _faults.Clear();
+        CheckFaces();
         _hud.Visible = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         if (Asked("street"))
         {
@@ -195,7 +196,7 @@ public partial class City
         float turned = 9, spin = 0, last = shape.Yaw;
         var clips = new List<Clip>();
         float jaw = 0, rounded = 0, brow = 0, lids = 0, widest = 0, worstStep = 0;
-        int near = 0, crossed = 0, spoken = 0, closed = 0;
+        int near = 0, crossed = 0, spoken = 0, closed = 0, through = 0;
         Vector3 left = default, right = default;
         bool finite = true;
         Notice = "";
@@ -240,6 +241,8 @@ public partial class City
                 // Hands touching at a greeting are fine. Both wrists reaching past the
                 // opposite side of the chest at the same time is the old folded pose.
                 if (l.X < -.075f && r.X > .075f && l.Z > 0 && r.Z > 0) crossed++;
+                if (name == "shop" && (Inside(l) || Inside(r))) through++;
+                static bool Inside(Vector3 hand) => hand.Z > Acting.Edge + .04f && hand.Y < Acting.Counter - .06f;
                 brow = Math.Max(brow, Math.Abs(live.Brow));
                 lids = Math.Max(lids, live.Lid);
                 if (who.Pass.Voicing != Meant.None)
@@ -262,10 +265,11 @@ public partial class City
         // Whoever sits, or has their hands full, only looks up.
         bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
-        GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} max palm step={worstStep * 1000:F1}mm");
+        GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} inside={through} max palm step={worstStep * 1000:F1}mm");
         Must(name, finite, "non-finite hands or expression");
         Must(name, spoken > 0 && jaw > .03f && closed > 0, "voice did not open and release this person's mouth");
         if (name == "shop") Must(name, crossed == 0, "both wrists crossed the body behind the counter");
+        if (name == "shop") Must(name, through == 0, "a hand went through the counter");
         Must(name, line is > 20 and < 60, "no answer came");
         Must(name, _voices.Said == said + 1, $"{_voices.Said - said} voices were heard");
         Must(name, !others, "the next one could be asked before the answer was read");
@@ -275,6 +279,37 @@ public partial class City
         Must(name, doing() == was, $"they were at {was} and are at {doing()} now");
         Must(name, (shape.At - home).Length() < .08f && Mathf.Abs(Mathf.AngleDifference(yaw, shape.Yaw)) < .3f, "they are not back in their place");
         Must(name, spin < 3.4f, $"they spun round at {spin:0.0} rad/s");
+    }
+
+    // Verify the data that reaches the shader, after wardrobe packing and mesh reduction.
+    // A textured face can look fine at rest even if all the expression weights were lost.
+    private void CheckFaces()
+    {
+        int checkedFaces = 0;
+        foreach (var look in _troupe.Looks)
+        {
+            using var arrays = look.Meshes[0].SurfaceGetArrays(0);
+            var part = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+            var tint = arrays[(int)Mesh.ArrayType.Custom2].AsByteArray();
+            int areas = 0;
+            for (int i = 0; i < part.Length; i++)
+            {
+                if ((Mathf.RoundToInt(part[i].X) & 7) != (int)Part.Head) continue;
+                for (int j = 0; j < 3; j++)
+                {
+                    int w = tint[4 * i + j];
+                    if ((w & 15) != 0) areas |= 1 << (2 * j);
+                    if ((w >> 4) != 0) areas |= 2 << (2 * j);
+                }
+                int orbit = Mathf.RoundToInt((part[i].X - Mathf.Floor(part[i].X)) * 1024);
+                if ((orbit & 15) != 0) areas |= 64;
+                if (part[i].Y - Mathf.Floor(part[i].Y) > .001f) areas |= 128;
+                if (areas == 255) break;
+            }
+            Must("face", areas == 255, $"{look.Rig.Id}{look.Cut} incomplete weights {areas:X2}");
+            checkedFaces++;
+        }
+        GD.Print($"KTM CROWD checked facial weights on {checkedFaces} looks");
     }
 
     // Stay beside a real group rather than forcing its speaker or phase. Watch both

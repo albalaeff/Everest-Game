@@ -12,6 +12,13 @@ internal static class ConversationBeat
     // A new turn starts after the previous speaker has begun putting their hand down.
     internal static float Delay(Figure f, float variation) => .23f + .17f * (f.Seed % 1) + .14f * variation;
 
+    internal static bool Strap(Figure f) => f.Look.PassageBack > .2f || f.Look.Cut is 's' or 'e' or 'h';
+
+    // Keep the two-palm greeting at the shrine. Elsewhere some sellers give a brief
+    // chin dip or lift one hand. All three start from the same resting pose.
+    internal static int Greeting(Figure f) => f.Clip != Clip.Greet || f.CounterHeight <= 0
+        ? 0 : ((int)(f.Seed * 71) + f.Greeting) % 3;
+
     internal static bool Crowded(Figure f) => f.Passer is { Jolt: > .22f } or { Tuck: > .55f };
 
     // Release to a moving base on interruption. A speaker waiting for the next beat may still make eye contact.

@@ -145,6 +145,7 @@ internal sealed partial class StreetLife
         p.Person.Greet();
         string line = Reply(p);
         if (p.Shape is { } shape) shape.Line = line;
+        else if (p.Expression is { } face) face.Reply = line;
         return (p.Person.Name, line);
     }
 

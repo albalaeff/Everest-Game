@@ -405,9 +405,9 @@ internal sealed partial class StreetLife : IThrong, IHosts
             Purpose.Answer when p.Chat < 1.35f => Clip.Stand,
             Purpose.Answer when p.Person.Job == Trade.Guide && ShowWay(s) => Clip.Point,
             Purpose.Answer => p.Person.Job == Trade.Guide || s.Line?.Contains("price", StringComparison.OrdinalIgnoreCase) == true ? Clip.Explain : Clip.Tell,
-            Purpose.Window => r < .62f ? Clip.Browse : r < .75f ? Clip.Adjust : Clip.Stand,
-            Purpose.Sell => p.Heeds ? Clip.Listen : r < .18f ? Clip.Adjust : r < .42f ? Clip.Wait : Clip.Stand,
-            _ => r < .16f ? Clip.Adjust : Clip.Stand
+            Purpose.Window => r < .62f ? Clip.Browse : r < .75f && ConversationBeat.Strap(s) ? Clip.Adjust : Clip.Stand,
+            Purpose.Sell => p.Heeds ? Clip.Listen : r < .45f ? Clip.Ease : Clip.Stand,
+            _ => r < .16f && ConversationBeat.Strap(s) ? Clip.Adjust : r < .35f ? Clip.Ease : Clip.Stand
         };
     }
 

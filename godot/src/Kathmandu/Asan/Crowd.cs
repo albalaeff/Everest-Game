@@ -247,6 +247,7 @@ internal sealed partial class Crowd
     {
         _awake = false;
         foreach (var source in Sources()) source.Stop();
+        ReleaseCalls();
         _held.Send();
         foreach (var ride in _rides) ride.Body.Visible = false;
     }

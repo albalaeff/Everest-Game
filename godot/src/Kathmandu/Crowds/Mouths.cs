@@ -65,6 +65,11 @@ internal sealed class Mouths
         }
         double delay = _silent ? 0 : AudioServer.GetTimeSinceLastMix() - _latency;
         _heard = MathF.Max(_heard, cursor + (float)delay * _source.PitchScale);
+        if (_heard >= Viseme.End(_who.Voice, _word) + .04f)
+        {
+            Release();
+            return;
+        }
         _who.Lips = Viseme.Sample(_who.Voice, _word, _heard);
         _source.Position = among.World(_who.Here, Mouth);
         _source.VolumeDb = _level + _muffle;

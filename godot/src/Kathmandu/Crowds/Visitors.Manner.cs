@@ -175,14 +175,14 @@ internal sealed partial class Visitors
             Deed.Talk when s.Tells && s.Hears <= 0 && s.Party.Turn < 1.1f => Clip.Stand,
             Deed.Talk when s.Tells => quiet || r < .6f ? Clip.Tell : Clip.Explain,
             Deed.Talk => g.Listening && r < .7f ? Clip.Listen : Clip.Stand,
-            Deed.Browse => r < .55f ? Clip.Browse : r < .68f ? Clip.Adjust : Clip.Stand,
+            Deed.Browse => r < .55f ? Clip.Browse : r < .68f && ConversationBeat.Strap(g) ? Clip.Adjust : Clip.Stand,
             Deed.Pray => r < .65f ? Clip.Pray : r < .85f ? Clip.Listen : Clip.Stand,
             Deed.Light => g.Clip != Clip.Light && g.Strokes++ == 0 ? Clip.Light : r < .6f ? Clip.Pray : r < .8f ? Clip.Listen : Clip.Stand,
             // A few strokes, the palms together, and the hand goes to the wheels again.
             Deed.Spin => g.Clip == Clip.Spin && g.Strokes > 2 + s.Id % 4 ? r < .7f ? Clip.Pray : Clip.Listen : Clip.Spin,
             // One takes the picture. The others look at the same thing.
             Deed.Photo => s.Place == 0 && g.Clip != Clip.Photo ? Clip.Photo : Clip.Stand,
-            _ => !quiet && r < .14f ? Clip.Adjust : Clip.Stand
+            _ => !quiet && r < .14f && ConversationBeat.Strap(g) ? Clip.Adjust : r < .32f ? Clip.Ease : Clip.Stand
         };
     }
 

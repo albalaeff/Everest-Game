@@ -84,6 +84,15 @@ internal sealed partial class Acting
         if (Abs(angle) > .0001f) Turn(_r.Crown, angle, 0, 0);
     }
 
+    // A quick hello from one side of the counter. No repeated waves.
+    internal void Acknowledge(int side, float by)
+    {
+        int k = side == 0 ? 1 : -1;
+        Bring(side, V(k * .232f, 1.24f, .26f) * _size, Script.Grip(V(k * .09f, .96f, .32f), V(-k * .35f, -.1f, 1)),
+            .06f, by, V(k * .085f, -.29f, -.065f));
+        Unfurl(side, by);
+    }
+
     // Point along the actual route. Bend at the elbow first and only then extend the index.
     internal void Indicate(int side, Vector3 direction, float by)
     {
@@ -104,9 +113,16 @@ internal sealed partial class Acting
             float forward = Mathf.SmoothStep(Edge - .13f, Edge, p.Z);
             if (forward <= 0 || p.Y > high + .095f) continue;
             float above = Mathf.SmoothStep(high - .15f, high + .06f, p.Y);
-            var to = p with { Z = Min(p.Z, Edge - .1f + above * .32f), Y = Max(p.Y, high + .07f) };
-            to.Y = Mathf.Lerp(p.Y, to.Y, above);
-            Rest(side, palm with { Origin = p.Lerp(to, forward * by) });
+            float lifted = Mathf.Lerp(p.Y, Max(p.Y, high + .07f), above);
+            float across = Mathf.SmoothStep(high + .002f, high + .065f, lifted);
+            var to = p with { Z = Min(p.Z, Edge - .1f + across * .32f), Y = lifted };
+            var delta = (to - p) * (forward * by);
+            if (delta.LengthSquared() < 1e-8f) continue;
+            var arm = _r.Arms[side];
+            // Keep the current elbow pole. A new default pole would pop the
+            // elbow out even for a correction of just a few millimetres.
+            Crook(side, _g[arm.End].Origin + delta, _g[arm.Lower].Origin - _g[arm.Upper].Origin);
+            Set(arm.End, new(palm.Basis, _g[arm.End].Origin));
         }
     }
 
@@ -158,23 +174,28 @@ internal sealed partial class Acting
                     Unfurl(side, rest * .58f);
                     break;
                 }
-            case Clip.Browse: // Hands behind the back, bending a little to see what lies in the window
+            case Clip.Browse:
                 {
+                    // Keep the back clear of the pack, the hands away from the window.
                     float near = Hold(t, .22f, .32f, .52f, .62f);
-                    Stand(t, .8f, .12f * near);
-                    Torso(.05f + breath + .12f * near, .05f * Wave(t, 1), 0, .1f + .12f * near, .3f * Wave(t, 1, .2f) - .16f * Hold(t, .34f, .4f, .46f, .52f));
-                    Hand(0, V(.03f, .9f, -.17f), V(-.85f, -.45f, 0), V(0, -.2f, -1), .4f, 1, .6f);
-                    Hand(1, V(-.02f, .93f, -.185f), V(.8f, -.5f, 0), V(0, -.2f, -1), .55f, 1, .6f);
+                    Stand(t, .8f, .1f * near);
+                    Torso(.03f + breath + .094f * near, .038f * Wave(t, 1), 0,
+                        .075f + .104f * near, .23f * Wave(t, 1, .2f) - .13f * Hold(t, .34f, .4f, .46f, .52f));
+                    Hang();
+                    Hand(1, V(-.208f, .91f, .105f), V(.45f, -.85f, .1f), V(.7f, .1f, -.63f), .05f, .7f * near, 1.25f);
                     break;
                 }
-            case Clip.Adjust: // The right hand goes to the left shoulder, sets the strap or the shawl right, smooths it down and comes back round the waist
+            case Clip.Adjust:
                 {
-                    float up = Hold(t, .03f, .16f, .76f, .93f), there = Hold(t, .14f, .3f, .62f, .78f), tug = Hold(t, .32f, .37f, .41f, .46f), down = Mathf.SmoothStep(.45f, .6f, t);
-                    Stand(t, .6f);
-                    Torso(.02f + breath, .05f * there, .03f * tug, .06f * there + .1f * tug, .16f * there);
+                    // A small tug on the same side of a strap or wrap, clear of the other arm.
+                    float up = Hold(t, .08f, .23f, .56f, .79f), there = Hold(t, .18f, .32f, .49f, .64f);
+                    float tug = Hold(t, .34f, .4f, .43f, .51f);
+                    Stand(t, .45f);
+                    Torso(.017f + breath, -.035f * there, -.018f * tug, .08f * there, -.11f * there);
                     Hang();
-                    var strap = V(.115f, 1.31f + .02f * tug, .115f).Lerp(V(.1f, 1.14f, .185f), down);
-                    Hand(1, V(-.17f, .99f, .235f).Lerp(strap, there) + V(0, 0, .05f * Sin(PI * there)), V(.35f, .1f, .9f).Lerp(V(.65f, .7f, -.1f).Lerp(V(.8f, .35f, 0), down), there), V(.8f, 0, -.3f).Lerp(V(.1f, -.2f, -1), there), .3f + .35f * tug, up, .9f);
+                    Hand(1, V(-.21f, 1, .223f).Lerp(V(-.14f, 1.29f - .038f * tug, .154f), there),
+                        V(.2f, .18f, 1).Lerp(V(.23f, .94f, -.14f), there), V(.85f, 0, -.32f).Lerp(V(.25f, -.1f, -1), there),
+                        .075f + .31f * tug, up, 1.3f);
                     break;
                 }
             case Clip.Greet: // Namaste: palms together before the heart, and the head bowed over them

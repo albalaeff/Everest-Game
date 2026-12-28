@@ -2,11 +2,13 @@ name: Kathmandu conversations
 on:
   workflow_dispatch:
   push:
-    branches: [feature/806-kathmandu-conversations]
+    branches: ['feature/**', 'fix/**']
     paths:
       - ".github/workflows/conversation-review.yml"
-      - "godot/src/Kathmandu/**"
-      - "godot/src/Core/Kathmandu/**"
+      - "godot/src/Kathmandu/City.TalkCheck.cs"
+      - "godot/src/Kathmandu/Crowds/Live.Conversation.cs"
+      - "godot/src/Kathmandu/Asan/Acting.Company.cs"
+      - "godot/src/Core/Kathmandu/Crowds/*Viseme*.cs"
 permissions:
   contents: read
 concurrency:
@@ -84,6 +86,18 @@ jobs:
           if ($status -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Conversation checks failed' }
           if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
 
+      - name: Sample first-person frames from the same run
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\conversations"
+          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','company-002','company-016','company-030','guide-023','guide-030','guide-035','guide-041','guide-048') {
+            $path = Join-Path $out "$shot.jpg"
+            if (!(Test-Path -LiteralPath $path)) { continue }
+            $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+            for ($i = 0; $i -lt $encoded.Length; $i += 6000) {
+              Write-Host ("PHOTO $shot " + $encoded.Substring($i,[Math]::Min(6000,$encoded.Length-$i)))
+            }
+          }
       - name: Check game views and make 1x previews for review
         if: always()
         run: |

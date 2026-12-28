@@ -9,7 +9,7 @@ namespace Everest.Kathmandu.Crowds;
 internal sealed partial class Live
 {
     private readonly Everest.Core.Kathmandu.Crowds.Expression _face = new();
-    private float _refer, _shoulder, _space, _ease;
+    private float _ack, _bow, _refer, _shoulder, _space, _ease, _clear;
     private Vector2 _fixation;
     private Vector3 _direction;
     internal float Jaw, Roundness, Brow, Lid, PointWeight, Room;
@@ -27,7 +27,8 @@ internal sealed partial class Live
     {
         _face.Reset(f.Seed);
         (_clip, _blend, _space, Room) = (f.Clip, false, 1, 1);
-        Jaw = Roundness = Brow = Lid = PointWeight = _refer = _shoulder = _ease = 0;
+        _ack = _bow = Jaw = Roundness = Brow = Lid = PointWeight = _refer = _shoulder = _ease = 0;
+        _clear = f.Clip == Clip.Lean ? 0 : 1;
         _direction = Vector3.Back;
         Eyes = _fixation = default;
         PointSide = 1;
@@ -38,7 +39,7 @@ internal sealed partial class Live
         bool gesture = ConversationBeat.Expressive(f.Clip);
         if (_clip != f.Clip)
         {
-            _blend = Drawn && _current.Length == f.Look.Rig.Count && (gesture || ConversationBeat.Expressive(_clip));
+            _blend = Drawn && _root != default && _current.Length == f.Look.Rig.Count && (gesture || ConversationBeat.Expressive(_clip));
             if (_blend)
             {
                 (_current, _previous) = (_previous, _current);
@@ -47,7 +48,9 @@ internal sealed partial class Live
             _clip = f.Clip;
         }
         // Subdue the whole arc for contemplative visitors or someone in a tight space.
-        if (gesture && f.Clip != Clip.Greet)
+        if (ConversationBeat.Greeting(f) != 0)
+            acting.Toward(moves, moves.Rows[Clip.Stand].From, Mathf.SmoothStep(0, 1, In));
+        else if (gesture && f.Clip != Clip.Greet)
         {
             float scale = (f.Look.Role & (Role.Monk | Role.Devotee)) != 0 ? .58f : .84f + .16f * (f.Seed * 13 % 1);
             float quiet = (1 - scale * _space) * Mathf.SmoothStep(0, 1, In);
@@ -60,17 +63,32 @@ internal sealed partial class Live
             else acting.Toward(moves, f.Before(frame), t);
         }
         else _blend = false;
-        acting.Keep(ref _current, out _root);
+        if (gesture || _blend || f.Clip is Clip.Stand or Clip.Listen or Clip.Lean or Clip.Ease or Clip.Adjust or Clip.Browse)
+            acting.Keep(ref _current, out _root);
+        else _root = default;
     }
 
     private void Converse(Figure f, float dt, float ease, float yaw, ref Poise poise)
     {
+        _clear = Mathf.MoveToward(_clear, f.Clip == Clip.Lean ? 0 : 1, dt * 2.6f);
         _space += (Room - _space) * (1 - Exp(-dt * 10));
         var voice = f.Passer?.Voicing ?? Meant.None;
-        _face.Step(dt, f.Speaking, f.Listening, f.Line, voice, f.Passer?.Lips ?? default);
+        bool call = f.Calling && voice == Meant.None && f.Line is null;
+        _face.Step(dt, f.Speaking, f.Listening, f.Line, call ? Meant.Come : voice,
+            call ? f.CallLips : f.Passer?.Lips ?? default);
         _ease = ease;
         (Jaw, Roundness, Brow, Lid) = (_face.Open * ease, _face.Round * ease, _face.Brow * ease, _face.Blink * ease);
         if (f.Clip != Clip.Greet) poise.Lean.X += _face.Nod * .25f;
+        float lift = 0, bow = 0;
+        if (ConversationBeat.Greeting(f) is > 0 and var take)
+        {
+            float phase = f.Frame / f.Look.Rows[f.Clip].Count;
+            bow = Mathf.SmoothStep(.1f, .24f, phase) * (1 - Mathf.SmoothStep(.27f, .46f, phase));
+            if (take == 1)
+                lift = Mathf.SmoothStep(.04f, .28f, phase) * (1 - Mathf.SmoothStep(.39f, .72f, phase));
+        }
+        _ack = Mathf.MoveToward(_ack, lift * _space, dt * 3.6f);
+        _bow = Mathf.MoveToward(_bow, bow, dt * 5);
         float gaze = 0, show = 0;
         if (f.Clip == Clip.Point && f.Direction is { } target && f.Hand <= 0 && !ConversationBeat.Crowded(f))
         {

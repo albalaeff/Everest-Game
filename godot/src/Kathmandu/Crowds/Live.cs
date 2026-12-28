@@ -123,9 +123,10 @@ internal sealed partial class Live
         Fade(ref poise, ease);
         acting.Bear(poise);
         if (PointWeight > .001f) acting.Indicate(PointSide, _direction, PointWeight);
-        if (f.CounterHeight > 0 && f.Clip != Clip.Lean)
-            acting.ClearCounter(f.CounterHeight, ease);
-        if (f.Clip != Clip.Greet) acting.Nod(_face.Nod * ease);
+        if (f.CounterHeight > 0 && _clear > 0)
+            acting.ClearCounter(f.CounterHeight, ease * Mathf.SmoothStep(0, 1, _clear));
+        acting.Nod((.11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
+        if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(1, _ack * ease);
         if (Strapped(f.Clip)) acting.Clutch(skull, palms);
         bool bound = Bound(f.Clip), held = bound || Strapped(f.Clip);
         // What they are at stays where it is, also when they have shifted out of somebody's way.

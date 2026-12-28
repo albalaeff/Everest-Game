@@ -3,7 +3,7 @@ using System;
 namespace Everest.Core.Kathmandu.Crowds;
 
 /// <summary>Normalized controls for a close face. Default is silent. The same voice can belong to many faces.</summary>
-internal readonly record struct Viseme(float Open, float Round, float Wide, float Seal)
+internal readonly partial record struct Viseme(float Open, float Round, float Wide, float Seal)
 {
     // Hand-marked visual targets in ms from each Remarks.Slot start, in Remarks.Words order. Timings follow
     // the 48 kHz voice*.ogg packet windows, low/high band Vorbis floors and silent runs. Consonant placement
@@ -75,6 +75,10 @@ internal readonly record struct Viseme(float Open, float Round, float Wide, floa
         ]
     ];
 
+    // The slot includes padding between takes. A subtitle response can start once the final
+    // cue has finished, while an internal pause always belongs to the recorded performance.
+    internal static float End(Speaker voice, int word) => Tracks[(int)voice][word][^1].Ms * .001f;
+
     private static Viseme Shape(char sound) => sound switch
     {
         'm' => new(0, 0, 0, 1),
@@ -99,9 +103,11 @@ internal readonly record struct Viseme(float Open, float Round, float Wide, floa
     }
 
     /// <summary>Source time from the start of this slot. Start moving toward the next sound up to 80 ms early.</summary>
-    internal static Viseme Sample(Speaker voice, int word, float seconds)
+    internal static Viseme Sample(Speaker voice, int word, float seconds) =>
+        Sample(Tracks[(int)voice][word], seconds);
+
+    private static Viseme Sample((int Ms, char Sound)[] cues, float seconds)
     {
-        var cues = Tracks[(int)voice][word];
         float ms = seconds * 1000;
         if (seconds < 0 || ms >= cues[^1].Ms) return default;
         (int Ms, char Sound) previous = (0, '-');
