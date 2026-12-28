@@ -279,3 +279,90 @@ jobs:
         if: matrix.route == 'on-foot'
         run: |
           if (!(Select-String -Quiet -Path "$env:RUNNER_TEMP\looks\on-foot.log" -Pattern '^TEXTILES (2[4-9]|3[012]) variants')) { throw 'Missing tailored textiles' }
+
+  comparison:
+    needs: [wardrobe, fittings]
+    if: always() && !cancelled()
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: boudha-*
+          merge-multiple: true
+          path: now
+      - uses: actions/download-artifact@v7
+        with:
+          name: boudha-292fd3370e2bcfaf43d6bd36e4318dd52b27f9bd
+          run-id: 52341395680
+          github-token: ${{ github.token }}
+          path: old
+      - uses: actions/download-artifact@v7
+        with:
+          name: boudha-noon-fe11ea3a967b028505096a8510ac5b76cdb9b000
+          run-id: 52349034480
+          github-token: ${{ github.token }}
+          path: old
+      - name: Pair unaltered JPGs with the same camera, time of day and simulation frame
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('node:fs');
+          const pages = [
+            ['Jackets and knitwear','The open jacket leaves room for a separate shirt. At the prayer wheel, the cuff follows the bent wrist.',
+              [['shopper','Two visitors pass the stalls in the shade. Look at the open fronts, hip seams and angled pockets.'],
+               ['wall','Direct sunlight reveals the knit, ribbed cuff and lower band as the visitor turns the wheel.']]],
+            ['On the circuit','The inspection camera follows live visitors at Boudhanath. Faces, prayer beads and hand targets are unchanged.',
+              [['beads','A scarf over a tailored jacket beside a hooded outer layer. The walker at left is counting beads.'],
+               ['scarf','The monastic shoulder wrap has its own drape and folded edge. The bead hand stays free.']]],
+            ['From the square into the lane','These are first-person frames from the same input sequence, with the HUD hidden.',
+              [['square-010','At the wheel wall, look across the walkers to the traders along the shopfronts.'],
+               ['lane-004','Approaching the lane between the textile and book shops. The two keepers are in shade.']]],
+            ['Straps and pack clearance','The top frame is in the live square. The lower frame isolates the squeeze in a staged contact test.',
+              [['talk','A closer view from behind the daypack shows the pocket, binding and lower jacket hem.'],
+               ['heavy-0-016','The player turns between a daypack and a shawl. A separate change on main updated the player.']]]
+          ];
+          const objects=[null,null,null,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
+          const add=x=>objects.push(x)-1, kids=[];
+          const stream=(dict,x)=>'<< '+dict+' /Length '+x.length+' >>\nstream\n'+x+'\nendstream';
+          for(const [title,sub,rows] of pages) {
+            let content='0.968 0.961 0.941 rg 0 0 1100 884 re f\n', resources='';
+            const ink='.09 .17 .17',rust='.58 .24 .14',grey='.3 .37 .37',green='.0 .37 .32';
+            const label=(x,y,size,s,color=ink,font='F1')=>content+=color+' rg BT /'+font+' '+size+' Tf '+x+' '+(884-y)+' Td <'+Buffer.from(s,'latin1').toString('hex')+'> Tj ET\n';
+            label(38,36,11,'EVEREST GAME    /    KATHMANDU    /    BOUDHANATH',rust,'F2');
+            label(1012,36,11,'0'+(kids.length+1)+'   /   04',grey,'F2');
+            label(38,78,31,title,ink,'F2'); label(38,105,15,sub,grey);
+            label(38,137,12,'BEFORE',grey,'F2'); label(557,137,12,'REBUILT',green,'F2');
+            for(const [j,[name,note]] of rows.entries()){
+              let y=148+j*345;
+              for(const [i,dir] of ['old','now'].entries()){
+                const b=fs.readFileSync(dir+'/'+name+'.jpg');
+                const w=['wall','scarf','talk'].includes(name)?1280:960;
+                if(b.readUInt16BE(0)!==65496 || b.readUInt16BE(b.length-2)!==65497) throw Error(name);
+                const img=add(stream('/Type /XObject /Subtype /Image /Width '+w+' /Height '+(w*9/16)+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode',b.toString('latin1')));
+                resources+='/I'+img+' '+img+' 0 R ';
+                content+='q 505 0 0 284.0625 '+(38+i*519)+' '+(884-y-284.0625)+' cm /I'+img+' Do Q\n';
+              }
+              label(38,y+307,14,note,ink,'F2');
+            }
+            content+='.78 .81 .79 rg 38 57 1024 1 re f\n';
+            label(38,851,12,'Godot 4.8    /    Windows    /    High quality    /    Matched gameplay and inspection cameras    /    PR 796',grey);
+            label(914,851,12,'Rebuilt    '+process.env.GITHUB_SHA.slice(0,8),green,'F2');
+            const data=add(stream('',content));
+            kids.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1100 884] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << '+resources+' >> >> /Contents '+data+' 0 R >>'));
+          }
+          objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
+          objects[2]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.map(x=>x+' 0 R').join(' ')+'] >>';
+          let doc='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', index='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+          for (let i=1;i<objects.length;i++){index+=('0000000000'+doc.length).slice(-10)+' 00000 n \n';doc+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+          const end=index+'trailer\n<< /Root 1 0 R /Size '+objects.length+' >>\nstartxref\n'+doc.length+'\n%%EOF\n';
+          fs.writeFileSync('Boudhanath-Wardrobe.pdf',doc+end,'latin1');
+          '@ | node
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item Boudhanath-Wardrobe.pdf
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Boudhanath-Wardrobe
+          path: Boudhanath-Wardrobe.pdf
+          retention-days: 90
+          if-no-files-found: error

@@ -383,6 +383,7 @@ internal static class Looks
         {
             w.Cover(top - .07f, neck - .04f, -.035f, .017f, vee: .13f);
             w.Band(top, waist - .13f, .006f);
+            w.Fronts(waist - .13f, neck - .125f, 0, false, false, shirt: true);
         }
         void Topi()
         {
@@ -462,8 +463,8 @@ internal static class Looks
                 w.Fall(waist + .04f, seed % 2 == 0 ? .12f : .092f, .014f, seed % 3 == 0 ? .078f : .052f, false, .009f);
                 w.Use(seed % 3 == 0 ? 0 : 1, Weave.Plain, seed % 3 == 0 ? new("a87a2a") : null);
                 w.Band(waist + .06f, waist, .007f);
-                w.Use(1, Weave.Cotton);
-                w.Pallu(waist - (seed % 2 == 0 ? .092f : .162f), .13f);
+                w.Use(0, Weave.Cotton, new[] { new Color("802534"), new("721f26"), new("752034") }[seed % 3]);
+                w.Pallu(waist - (seed % 2 == 0 ? .092f : .162f), seed % 3 == 0 ? .095f : .13f);
                 // Those who weren't modelled bald wear a cap over it.
                 if (rig.Id is "m015" or "m018") break;
                 w.Shaven();

@@ -406,7 +406,7 @@ internal sealed partial class Wardrobe
 
     /// <summary>A band of cloth laid over the shoulder: the line of its middle is drawn on the trunk as if that were
     /// unrolled (across; up the front, over the shoulder and down the back), and it lies on what is worn beneath.</summary>
-    private void Drape(float sx, Func<float, float, (float X, float S)> line, Func<float, float> width, int nu, int nv, Vector2 size, bool tucked = false, float thick = .013f)
+    private void Drape(float sx, Func<float, float, (float X, float S)> line, Func<float, float> width, int nu, int nv, Vector2 size, bool tucked = false, float thick = .013f, bool pleats = false, bool strap = false)
     {
         const float Under = .07f;
         var worn = new Worn(this, .22f);
@@ -466,12 +466,29 @@ internal sealed partial class Wardrobe
                 float r = worn.Over(p.X, py, pz, off.Angle(), 0) + thick - .005f, far = off.Length();
                 if (far < r && far > .01f) grid[i, j] = new(p.X, py + off.Y / far * r, pz + off.X / far * r);
             }
+        // Carry the folded edge from the right hip across the left shoulder.
+        // Optical weight and stitching follow the same arclength as the cloth.
+        if (pleats)
+            for (int i = 0; i <= nu; i++)
+            {
+                float u = (float)i / nu;
+                float pressed = Mathf.SmoothStep(.08f, .27f, u);
+                for (int j = 0; j <= nv; j++)
+                {
+                    float v = (float)j / nv;
+                    var p = grid[i, j];
+                    var outwards = new Vector3(0, Max(0, p.Y - py), p.Z - pz).Normalized();
+                    float fold = .0055f * (.5f + .5f * Cos(Tau * (v * 3 + .12f * Sin(8 * u))));
+                    float lip = j == 1 || j == nv - 1 ? .004f : 0;
+                    grid[i, j] += outwards * (pressed * (lip + fold));
+                }
+            }
         int start = _v.Count;
         Weave2((u, v) =>
         {
             var at = grid[Mathf.RoundToInt(u * nu), Mathf.RoundToInt(v * nv)];
             // Stitched straps can only give in the middle. Ends of a scarf are loose.
-            float pull = nv == 2 ? 2 * Sin(PI * u) :
+            float pull = strap ? 2 * Sin(PI * u) :
                 11 * Mathf.SmoothStep(.73f, 1, u) + (tucked ? 0 : 11 * Mathf.SmoothStep(.27f, 0, u));
             return worn.Cling(at) with { Free = Math.Max(0, (int)pull) };
         }, nu, nv, size, new(0, 1.2f, 0));
@@ -484,7 +501,10 @@ internal sealed partial class Wardrobe
             {
                 int index = start + j * (nu + 1) + i;
                 float across = ((float)j / nv - .5f) * Abs(width((float)i / nu));
-                _v[index] = _v[index] with { Uv = new(length, across) };
+                var v = _v[index];
+                if (pleats && (j == 0 || j == nv)) v.Tint = v.Tint.Darkened(.23f);
+                if (strap && (j == 1 || j == nv - 1)) v.Tint = v.Tint.Lightened(.09f);
+                _v[index] = v with { Uv = new(length, across) };
             }
         }
     }
@@ -506,7 +526,7 @@ internal sealed partial class Wardrobe
             if (u < .58f) return (sx, (u - .44f) / .14f * over);
             float d = (u - .58f) / .42f;
             return (sx - .04f * d, over + back * d);
-        }, u => -(u < .44f ? Mathf.Lerp(.2f, .11f, u / .44f) : Mathf.Lerp(.11f, .17f, Mathf.SmoothStep(.58f, .8f, u))), 48, 8, new(1.9f, .5f), true);
+        }, u => -(u < .44f ? Mathf.Lerp(.2f, .11f, u / .44f) : Mathf.Lerp(.11f, .17f, Mathf.SmoothStep(.58f, .8f, u))), 48, rise > 0 ? 16 : 8, new(1.9f, .5f), true, pleats: rise > 0);
     }
 
     /// <summary>A scarf laid over the chest with both ends down the back, the way a dupatta is worn.</summary>
@@ -678,7 +698,7 @@ internal sealed partial class Wardrobe
                 if (u > .6f) return (s * sx, (u - .6f) / .4f * (over + .07f));
                 float t = 1 - u / .6f;
                 return (s * (sx + .055f * t * t), -under * t);
-            }, _ => s * .042f, 32, 4, new(.6f, .04f), true);
+            }, _ => s * .042f, 32, 4, new(.6f, .04f), true, strap: true);
         (_tint, _weave) = (main, fabric);
     }
 
