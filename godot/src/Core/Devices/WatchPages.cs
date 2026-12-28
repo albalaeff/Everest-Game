@@ -19,9 +19,16 @@ public sealed record LastFix(GpsFix Reading, double Altitude, double X, double Y
 /// <summary>A stretch of the route the watch's activity recorded, as shares of the ground.</summary>
 public sealed class TrackStretch(double from)
 {
-    public double From { get; } = from;
+    public double From { get; private set; } = from;
 
-    public double To { get; internal set; } = from;
+    public double To { get; private set; } = from;
+
+    /// <summary>Extends this recorded interval in either direction without losing covered ground.</summary>
+    internal void Include(double along)
+    {
+        From = Math.Min(From, along);
+        To = Math.Max(To, along);
+    }
 }
 
 /// <summary>
@@ -98,13 +105,12 @@ public sealed class WatchPages
     /// <summary>The activity's seconds: the climb's since it set off, but for the pauses.</summary>
     public double Timer(double elapsed) => Math.Max(0, (_pausedAt?.Elapsed ?? elapsed) - _skipped.Seconds);
 
-    /// <summary>The track grows to <paramref name="along"/>, a share of the ground, while the activity runs.</summary>
+    /// <summary>Records <paramref name="along"/>, a share of the ground, while the activity runs.</summary>
     public void Track(double along)
     {
         if (_pausedAt is null)
         {
-            var last = _recorded[^1];
-            last.To = Math.Max(last.From, along);
+            _recorded[^1].Include(along);
         }
     }
 
