@@ -43,6 +43,7 @@ public partial class City : Node3D
     private StreetLife _life = null!;
     private TrafficOverlay? _overlay;
     private Asan.Crowd _crowd = null!;
+    private Crowds.Visitors _visitors = null!;
     private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
     private bool _changing;
@@ -90,6 +91,7 @@ public partial class City : Node3D
         _passage.Throngs.Add(_crowd);
         _life.Bazaar = _crowd;
         _life.Dress(_troupe, _passage, _feet);
+        _life.Visitors = _visitors = new(this, _valley, _troupe, _passage, _life.Contacts);
         _life.Say = Say;
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
@@ -101,7 +103,7 @@ public partial class City : Node3D
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
-        _bells = new StupaSound(this, _valley, _life);
+        _bells = new StupaSound(this, _valley, _visitors);
         Vehicle.Impact = _sound.Impact;
         _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
@@ -483,9 +485,12 @@ public partial class City : Node3D
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
         {
+            _troupe.Clear = (Driving ? _driverView : !_outsideView) ? 0 : .5f;
             _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod, Driving ? null : _traveller.Legs);
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _life.Draw();
+            _visitors.Strays(_life.Strays(Streets.Stupa, 95));
+            _visitors.Step(dt, eye, Player);
             _troupe.End();
             _occupants.Step(dt, eye);
             _life.Animals.Show(eye);

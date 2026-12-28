@@ -11,7 +11,6 @@ uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-const int CLOTH = 3; // Wardrobe's Part.Cloth
 varying flat vec3 v_kind; // part, weave, seed
 varying flat vec3 v_dye;
 varying flat vec3 v_skin;
@@ -54,14 +53,18 @@ void vertex() {
 		p.yz += vec2(-1., .22) * lid * .05 * shut;
 	}
 	VERTEX = (p * m).xyz;
-	if (int(UV2.x + .5) == CLOTH + 2 * 8) {
-		// A sari's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
+	if (UV2.x > 255.5) {
+		// A skirt's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
 		float low = smoothstep(.5, .2, v_rest.y);
 		VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
 		VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
+		// In front it falls straight from the knee, whichever way the shin goes on behind it.
+		float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
+		VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
 		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round.
 		float lap = smoothstep(.75, .3, (vec4(0., 1., 0., 0.) * m).y) * smoothstep(.95, .8, v_rest.y);
-		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
+		// An apron over it sinks a little less, and stays on top.
+		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x))) * (UV2.x > 375.5 && UV2.x < 383.5 ? .9 : 1.);
 	}
 	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
@@ -70,7 +73,7 @@ void vertex() {
 	int prop = more & 15, dye = more >> 4;
 	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) VERTEX = vec3(0.);
 	float seed = INSTANCE_CUSTOM.w;
-	v_kind = vec3(float(kind & 7), float(kind >> 3), seed);
+	v_kind = vec3(float(kind & 7), float((kind >> 3) & 31), seed);
 	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
 	v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
 	// Those who were modelled dark need no more of it.
@@ -129,37 +132,45 @@ void fragment() {
 		if (t.a < .38) discard;
 		c = t.rgb;
 		if (seed < 1.5) c *= .55;
-		c = mix(c, vec3(.24, .235, .23) * (.4 + 4. * dot(c, vec3(.33))), 1. - v_tint.a);
+		c = mix(c, vec3(.24, .235, .23) * (.8 + 1.6 * dot(c, vec3(.33))), 1. - v_tint.a);
 		ROUGHNESS = .6;
 	} else {
 		if (part == 3 && v_tint.a < .5) discard;
 		c = v_dye * v_tint.rgb;
 		// Cotton and wool don't mirror the sky at a glance, as a high value would have them do.
-		if (weave < 7) SPECULAR = .14;
+		bool woven = weave < 7 || weave > 14;
+		if (woven) SPECULAR = .14;
 		vec2 u = UV;
 		float near = 1. - smoothstep(.004, .02, fwidth(u.x));
 		float cloth = texture(grain, u * 7.).g;
 		if (weave == 1) { // Small printed sprigs
-			vec2 g = u * 17. + vec2(0., floor(u.x * 17.) * .5);
+			vec2 g = u * 26. + vec2(0., floor(u.x * 26.) * .5);
 			vec2 q = fract(g) - .5;
 			float a = atan(q.y, q.x), r = length(q);
 			float sprig = 1. - smoothstep(.0, .06, r - .16 - .09 * cos(a * 5. + hash(floor(g)) * 6.));
-			c = mix(c, mix(second(seed + .13), vec3(.75, .66, .45), .5), sprig * .8);
+			c = mix(c, mix(second(seed + .13), vec3(.62, .5, .3), .35), sprig * .75);
 		} else if (weave == 2) { // A gold border and woven motifs
 			float hem = smoothstep(.052, .048, abs(u.y - .11));
 			vec2 q = abs(fract(u * vec2(11., 11.) + vec2(floor(u.y * 11.) * .5, 0.)) - .5);
-			float motif = 1. - smoothstep(.1, .13, q.x + q.y);
+			// Some have woven motifs all over, others none but the border.
+			float motif = (1. - smoothstep(.1, .13, q.x + q.y)) * step(.4, fract(seed * 3.31));
 			float band = hem * (.45 + .55 * line(u.x * 40. + abs(fract(u.y * 22.) - .5) * 2., .22));
 			float gold = max(band, motif * .75);
 			c = mix(c, vec3(.42, .24, .06) * (.7 + .6 * cloth), gold * .85);
 			ROUGHNESS = mix(.6, .4, gold);
 			SPECULAR = mix(.14, .45, gold);
-		} else if (weave == 3) { // Dhaka's stepped triangles
-			vec2 q = u * vec2(52., 60.);
-			float step1 = floor(fract(q.y * .33) * 6.) / 6.;
-			float tri = step(abs(fract(q.x) - .5), .5 - step1 * .5);
-			vec3 k = hash(vec2(floor(q.y * .33), seed)) > .5 ? vec3(.5, .03, .04) : vec3(.04, .05, .08);
-			c = mix(c, mix(k, vec3(.75, .3, .04), step(.8, hash(floor(q) + seed))), tri * .8);
+		} else if (weave == 3) { // Dhaka: bands of small stepped diamonds, no two caps alike
+			vec2 q = u * vec2(170., 230.);
+			float band = floor(q.y / 6.), up = floor(mod(q.y, 6.));
+			float off = hash(vec2(band, floor(seed * 97.)));
+			float step1 = abs(up - 2.5) - .5;
+			float across1 = abs(mod(floor(q.x) + floor(off * 6.), 6.) - 2.5) - .5;
+			float inner = step(step1 + across1, .5), outer = step(step1 + across1, 1.5) - inner;
+			const vec3 inks[6] = { vec3(.42, .02, .05), vec3(.6, .1, .02), vec3(.02, .02, .03), vec3(.5, .03, .2), vec3(.03, .1, .06), vec3(.05, .06, .2) };
+			vec3 one = inks[int(off * 5.99)], two = inks[int(fract(off * 7.7 + seed) * 5.99)];
+			c = mix(c, one, inner * .9);
+			c = mix(c, two, outer * .75);
+			c = mix(c, vec3(.03), step(5., up) * .7);
 		} else if (weave == 4) {
 			float a = line(u.x * 14., .2), b = line(u.y * 14., .2);
 			c = mix(c, second(seed), .3 * a + .3 * b);
@@ -184,7 +195,22 @@ void fragment() {
 		else if (weave == 12) { c *= .75 + .5 * hash(floor(u * 24.)); ROUGHNESS = .6; }
 		else if (weave == 13) { METALLIC = .7; ROUGHNESS = .4; }
 		else if (weave == 14) { ROUGHNESS = .15; }
-		if (weave < 7) {
+		else if (weave == 15) { // The apron of a married woman: three strips of narrow stripes, sewn together out of step
+			const vec3 yarns[8] = { vec3(.4, .03, .05), vec3(.03, .16, .1), vec3(.05, .08, .3), vec3(.6, .3, .04), vec3(.55, .5, .42), vec3(.32, .04, .2), vec3(.02, .2, .24), vec3(.03, .03, .035) };
+			float strip = floor(u.x * 8.2 + .5), at = u.y * 78. + strip * 4.4, own = floor(seed * 31.);
+			// The same seven stripes over and over, broad and narrow, in wool that has faded together.
+			float k = mod(floor(at), 11.);
+			c = yarns[int(hash(vec2(k < 4. ? floor(k * .5) : k, own)) * 7.99)];
+			c = mix(c, yarns[int(hash(vec2(own, 3.)) * 7.99)], .3) * .85;
+			c *= 1. - .45 * line(u.x * 8.2, .02);
+		} else if (weave == 16) { // Down, sewn through in rows
+			float row = fract(u.y * 15.), puff = sin(row * 3.1416);
+			c *= .62 + .4 * pow(puff, .35);
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz * cos(row * 3.1416) * .34);
+			ROUGHNESS = .66;
+			SPECULAR = .22;
+		} else if (weave == 17) { c *= .86 + .22 * texture(grain, u * 5.).g; ROUGHNESS = .95; }
+		if (woven) {
 			c *= mix(1., .9 + .2 * cloth, near);
 			// Broad soft folds hang down the cloth and gather at waist and elbow.
 			vec2 f = vec2(v_rest.x * 1.25 + v_rest.z * .95, v_rest.y * .3) * .42;

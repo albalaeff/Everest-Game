@@ -36,9 +36,9 @@ internal sealed partial class StreetLife
             bool acquainted = p.Person.Job == Trade.Neighbour && other.Person.Job == Trade.Neighbour;
             if (!directions && !(acquainted && p.Person.Social >= 30)) continue;
             float distance = p.Body.Position.DistanceSquaredTo(other.Body.Position);
-            if (distance is < .68f or > 5 || !Clear(p, other.Body.Position)) continue;
+            if (distance is < .68f or > 11 || !Clear(p, other.Body.Position)) continue;
             if (p.Shape is null || other.Shape is null) { Converse(p, other, directions ? 3.8f : 1.65f); return; }
-            Converse(p, other, (directions ? 9 : 8) + 9 * _whim.NextSingle());
+            Converse(p, other, (directions ? 14 : 24) + 32 * _whim.NextSingle());
             Together(p, other);
             return;
         }
@@ -134,7 +134,7 @@ internal sealed partial class StreetLife
         float range = 2.4f * 2.4f;
         foreach (var p in _near)
         {
-            if (!Tells(p) || p.Chat > 0 || p.Over is { Away: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Pilgrim or Trade.Keeper || p == _curbWalker) continue;
+            if (!Tells(p) || p.Chat > 0 || p.Over is { Away: true } || p == _guest || p == _vendor && _guest != null || p.Person.Job is Trade.Clerk or Trade.Keeper || p == _curbWalker) continue;
             var gap = p.Here - viewer;
             if (gap.LengthSquared() >= range || gap.Normalized().Dot(forward) < .84f) continue;
             closest = p;

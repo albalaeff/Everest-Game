@@ -100,7 +100,7 @@ The road graph covers 72 links and about 12.3 km in game space. Press **M** for 
 
 The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
-The people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+The people of the streets, of Asan and of the Boudhanath Stupa wear 106 outfits made for the city on 43 figures of an international library, with [Nepali skin tones](../docs/kathmandu-crowds.md#figures) for all but the visitors from abroad. The airport's staff and a few with work of their own, such as Mira at her stall, keep the clothes of their models. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
 
 ## Exploring the shops
 

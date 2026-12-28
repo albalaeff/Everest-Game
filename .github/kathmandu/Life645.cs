@@ -1,5 +1,6 @@
 using Godot;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -104,42 +105,35 @@ public partial class City
             Require(moved == 8 && (seen & 17) == 17, "The opening view is still static");
             Trip.Clear();
             _valley.GateDoor.QueueFree();
-            Stand(Stupa + P(-2, BoudhaPlan.Kora + 4.5f), Stupa + P(-2, BoudhaPlan.Kora));
+            // Beside the path, looking the way they go.
+            Stand(Stupa + P(-2, BoudhaPlan.Kora + 4.5f), Stupa + P(-17, BoudhaPlan.Kora - 3));
             await Draw();
             var start = (long)Engine.GetPhysicsFrames();
-            var first = _life.LifeSample();
-            var initial = _life.CircuitPositions();
-            float previous = first.Angle, travel = 0;
+            // Whoever walks round goes on clockwise, without a leap. Some come, some stop at the wheels or a shop, and some go home.
+            var last = Rounding();
+            var gone = new Dictionary<Soul, float>();
             for (int i = 0; i <= 40; i++)
             {
                 if (i > 0) await Draw();
                 var ticks = (long)Engine.GetPhysicsFrames() - start;
-                var s = _life.LifeSample();
                 Capture("boudha", i, ticks);
-                float delta = previous - s.Angle;
-                float arc = Mathf.Atan2(Mathf.Sin(delta), Mathf.Cos(delta)) * s.Radius;
-                travel += arc;
-                previous = s.Angle;
-                GD.Print($"LIFE boudha {i} ticks={ticks} walkers={s.Pilgrims} radius={s.Radius:F3} clockwise_m={travel:F3}");
-                var point = Stupa + P(Mathf.Sin(s.Angle), Mathf.Cos(s.Angle)) * s.Radius;
-                Require(s.Pilgrims >= 4 && Mathf.Abs(s.Radius - BoudhaPlan.Kora) < .35f, "Kora count or radius");
-                point.Y = _valley.Grade.Height(point);
-                Require(_camera.IsPositionInFrustum(point + Vector3.Up), "First walker out of view");
-                Require(arc >= -.01f && arc < .3f, "Reversed or jumped around stupa");
+                var now = Rounding();
+                int seenHere = now.Values.Count(at => _camera.IsPositionInFrustum(Stupa + at with { Y = _valley.Grade.Height(Stupa + at) + 1 }));
+                foreach (var (who, at) in now)
+                {
+                    if (!last.TryGetValue(who, out var was)) continue;
+                    float arc = -was.SignedAngleTo(at, Vector3.Up) * at.Length();
+                    // Round somebody who stands in the way one may give a few centimetres back.
+                    Require(arc > -.06f && at.DistanceTo(was) < .3f, $"Visitor {who.Id} turned back or leapt, {arc:F3} m in one draw");
+                    gone[who] = gone.GetValueOrDefault(who) + arc;
+                }
+                last = now;
+                GD.Print($"LIFE boudha {i} ticks={ticks} walkers={now.Count} visible={seenHere} clockwise_m={gone.Values.DefaultIfEmpty().Max():F3}");
+                Require(now.Count >= 6 && seenHere >= 2, "Nobody walks round");
             }
-            Require(travel > 3.2f, "No sustained clockwise movement");
-            var final = _life.CircuitPositions();
-            // Those on the far side of the stupa rest until somebody comes near.
-            var both = initial.Keys.Intersect(final.Keys).ToArray();
-            Require(both.Length >= 4, "Missing walker");
-            foreach (int id in both)
-            {
-                // One may step out round somebody who stands in the way.
-                float arc = initial[id].SignedAngleTo(final[id], Vector3.Up) * -BoudhaPlan.Kora, out_ = final[id].Length() - BoudhaPlan.Kora;
-                Require(arc is > 3.2f and < 4.6f && out_ is > -.35f and < 1.3f,
-                    $"Walker {id} did not continue clockwise past the first arc, metres={arc}, out={out_}");
-            }
-            GD.Print($"LIFE all {both.Length} near walkers passed the first arc");
+            int passed = gone.Values.Count(m => m > 2);
+            GD.Print($"LIFE {passed} of {gone.Count} near walkers went on for more than two metres");
+            Require(passed >= 4, "No sustained clockwise movement");
 
             var along = Ason.DirectionTo(Durbar);
             var side = along.Cross(Vector3.Up);
@@ -147,7 +141,7 @@ public partial class City
             Stand(stall - side * 6.5f, stall);
             await Draw();
             start = (long)Engine.GetPhysicsFrames();
-            first = _life.LifeSample();
+            var first = _life.LifeSample();
             int tradeFrame = -1;
             for (int i = 0; i <= 200; i++)
             {
@@ -183,6 +177,11 @@ public partial class City
             GetTree().Quit(1);
         }
     }
+
+    // The visitors within thirty metres of the player who walk round the stupa just now, and where, from its middle.
+    private Dictionary<Soul, Vector3> Rounding() => _visitors.Sights()
+        .Where(f => f.Who is Soul { Deed: Deed.Walk, Party.Stage: Stage.Round } && f.At.DistanceSquaredTo(Player) < 30 * 30)
+        .ToDictionary(f => (Soul)f.Who, f => (f.At - Stupa) with { Y = 0 });
 
     // Same scene at 60 Hz without the cost of rendering two minutes of desktop frames.
     private async Task LongWalk()
@@ -250,12 +249,6 @@ internal sealed partial class StreetLife
             .Select(p => (p.Person.Id, p.Stride, p.Stops, p.Person.Visits,
                 p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f)).ToArray();
 
-    // The twelve on the middle of the path; companies walk on both sides of them.
-    private static bool MidPath(Walker p) => p.Person.Job == Trade.Pilgrim && !p.ByWall && Math.Abs(p.Orbit - BoudhaPlan.Kora) < .01f;
-
-    internal Dictionary<int, Vector3> CircuitPositions() => _near.Where(MidPath)
-        .ToDictionary(p => p.Person.Id, p => (p.Body.Position - Stupa) with { Y = 0 });
-
     internal int Participants(Camera3D camera) => _near.Count(p =>
         p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier &&
         p.Person.Visits > 0 && p.Body.Position.DistanceTo(Ground(Stall)) < 3 &&
@@ -267,15 +260,5 @@ internal sealed partial class StreetLife
     internal bool MarketComplete() => _trades == 2 && _day.Stock == 8 &&
         _near.Exists(p => p.Person.Job == Trade.Buyer && p.Person.Visits == 1 && p.Body.Position.DistanceTo(Ground(Stall)) > 3);
 
-    internal (int Pilgrims, int Visits, int Trades, float Angle, float Radius) LifeSample()
-    {
-        int count = 0, visits = 0;
-        Vector3 offset = default;
-        foreach (var p in _near)
-        {
-            visits += p.Person.Visits;
-            if (MidPath(p) && count++ == 0) offset = (p.Body.Position - Stupa) with { Y = 0 };
-        }
-        return (count, visits, _trades, Mathf.Atan2(offset.X, offset.Z), offset.Length());
-    }
+    internal (int Visits, int Trades) LifeSample() => (_near.Sum(p => p.Person.Visits), _trades);
 }

@@ -208,7 +208,7 @@ In the city, with `EVEREST_KTM_BAZAAR=out`, `EVEREST_KTM_HOUR` and `EVEREST_KTM_
 
 - `south:1091,1.65,-280:0,12:75` is a picture from a place, with a bearing, a pitch and a field of view.
 - `own:=Kora:0,0,0:75:20:6` walks the player along the wheels for 6 s from a bearing of 20° and looks through their eyes; other numbers than 0,0,0 put the camera to the side, up and ahead. It prints how the hand lies and what is heard.
-- `pil:=Pilgrim:2.4,1.6,1.2:50` follows a pilgrim with a hand on the wheels.
+- `pil:=Pilgrim:2.4,1.6,1.2:50` follows somebody with a hand on the wheels.
 - `walk:=Hear:1091,1.65,-286:1060,1.65,-300:20` walks the ears from one place to another in 20 s and writes what they hear as `walk.wav`, and each layer of it as `walk-Flags.wav` and so on. Nothing is drawn meanwhile. `:push` at the end sets the nearest wheel going first. It needs `--write-movie x.avi --fixed-fps 60`, so that the sound keeps step with the city.
 
 - `once:=Walk:round` walks the player once round the stupa as one does with W and the mouse, and round whoever is in the way. `tables` in place of `round` goes past the shops' tables, `wheel` round the great wheel in its room, `alley0` to `alley3` out by an alley and back, and `1121,-279;1115,-289` from place to place. It says where one was held up and by what, with `round` also what solid things stand by the wheels, on the pilgrims' path or in the lanes, and ends with PASS or FAIL. All seven run `--headless --fixed-fps 60` in a minute and a half, and in CI. A number at the end takes a picture each so many metres, for which it needs a screen.
@@ -248,7 +248,7 @@ For speed:
 - Wheels, flags, lamps and figures are drawn as instances; flags move in the shader and don't touch anything.
 - Colliders are boxes and cylinders. The plinths' stairs are ramps to walk on.
 - Four of the flames give light, and only after dark.
-- Pilgrims, wheels and pigeons rest while nobody is near.
+- [The people](kathmandu-crowds.md#round-the-stupa), wheels and pigeons rest while nobody is near.
 
 For the time it would take, or for respect:
 
@@ -257,7 +257,6 @@ For the time it would take, or for respect:
 - The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
 - The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
 - The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.
-- The pilgrims come from the city's existing cast, mostly in everyday clothes: no monks' robes and no Tibetan aprons yet.
 - No ceremony is staged.
 
 ## What it costs

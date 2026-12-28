@@ -195,6 +195,32 @@ internal sealed partial class Acting
                     Hang(a, 1, 9.6f);
                     return a.Look(-1, V(.1f, 1.6f, 3)).Look(.3f, pocket + V(.1f, 0, .2f)).Look(1.5f, V(0, 1.49f * _size, .5f)).Look(7.2f, V(.4f, 2, 3)).Look(8.8f, V(.1f, 1.6f, 3));
                 }
+            case Clip.Light:
+                {
+                    // A taper from the edge of the tray, its fire from one lamp to the next two, and then the palms together.
+                    var a = new Script(15);
+                    var tray = V(-.36f, .9f, .5f);
+                    Vector3 f = V(.3f, -.42f, .86f), p = V(.55f, -.72f, -.4f);
+                    Hang(a, 0, 0);
+                    Hang(a, 0, 10.4f);
+                    Hang(a, 1, 0);
+                    Hang(a, 1, .3f);
+                    a.Hand(1, 1.5f, tray, f, p, .35f, .04f).Keep(1, 1.75f, .8f).Do(1.75f, Act.Take, 1);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float t = 3 + i * 2.1f;
+                        var at = Station.Wick(i) - Station.Taper;
+                        a.Hand(1, t, at, f, p, .8f, i == 0 ? .05f : .035f).Keep(1, t + 1.15f, by: V(0, .003f, 0));
+                    }
+                    a.Hand(1, 9.6f, tray, f, p, .8f, .05f).Do(9.65f, Act.Stow, 1).Keep(1, 9.85f, .3f);
+                    var heart = V(.012f, 1.2f * _size, .24f);
+                    foreach (int s in new[] { 0, 1 })
+                    {
+                        a.Hand(s, 11.4f + .1f * s, s == 0 ? heart : heart with { X = -heart.X }, V(0, 1, .22f), In(s), .02f).Keep(s, 13.4f, by: V(0, .05f, .01f));
+                        Hang(a, s, 14.6f + .1f * s);
+                    }
+                    return a.Look(-1, V(0, 1.3f, 2)).Look(.4f, tray).Look(1.9f, Station.Wick(0)).Look(4.4f, Station.Wick(1)).Look(6.5f, Station.Wick(2)).Look(9, tray).Look(10.4f, V(0, .95f, .7f)).Look(13.6f, V(0, 1.4f, 2.5f)).Look(14.8f, V(0, 1.3f, 2));
+                }
             case Clip.Tend or Clip.TendLow:
                 {
                     // The left hand brings two more from the basket to the gaps in the heap; the right sets them straight.

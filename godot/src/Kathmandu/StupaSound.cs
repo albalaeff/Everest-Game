@@ -16,20 +16,20 @@ internal sealed partial class StupaSound
     // Beyond this nothing of it is heard, and nothing is played.
     private const float Reach = 130;
     private readonly Valley _valley;
-    private readonly StreetLife _life;
+    private readonly Crowds.Visitors _people;
     private readonly Random _random = new(108);
     private readonly AudioStream[] _coos = Takes("coo", 4);
     private readonly AudioStreamPlayer3D _puja, _coo, _wings;
     private readonly (AudioStreamPlayer3D Voice, float Level)[] _murmurs;
-    private readonly Node3D?[] _lips = new Node3D?[2];
+    private readonly Crowds.Figure?[] _lips = new Crowds.Figure?[2];
     private readonly Vector3[] _doors;
     private Vector3 _ear;
     private float _muffle, _time, _nextCoo = 3, _nextWings, _nextLips;
     private bool _near;
 
-    internal StupaSound(Node root, Valley valley, StreetLife life)
+    internal StupaSound(Node root, Valley valley, Crowds.Visitors people)
     {
-        (_valley, _life) = (valley, life);
+        (_valley, _people) = (valley, people);
         AudioStreamPlayer3D Source(string name, string? clip, float size, float reach)
         {
             var source = new AudioStreamPlayer3D
@@ -115,7 +115,7 @@ internal sealed partial class StupaSound
         if ((_nextLips -= dt) < 0)
         {
             _nextLips = .5f;
-            var men = _life.Praying(_ear, 12).ToList();
+            var men = _people.Praying(_ear, 12).ToList();
             for (int i = 0; i < _lips.Length; i++)
                 if (_lips[i] is null || !men.Contains(_lips[i]!))
                     _lips[i] = _murmurs[i].Level > .02f ? null : men.Find(m => !_lips.Contains(m));
@@ -124,7 +124,7 @@ internal sealed partial class StupaSound
         {
             ref var murmur = ref _murmurs[i];
             murmur.Level = Mathf.MoveToward(murmur.Level, _lips[i] is null ? 0 : 1, dt * 1.4f);
-            if (_lips[i] is { } man && GodotObject.IsInstanceValid(man)) murmur.Voice.Position = man.Position + Vector3.Up * 1.55f;
+            if (_lips[i] is { } man) murmur.Voice.Position = man.Here + Vector3.Up * 1.55f;
             Choir.Level(murmur.Voice, -12 + Mathf.LinearToDb(murmur.Level) + _muffle);
         }
     }

@@ -46,7 +46,10 @@ internal sealed class Live
 
     // Hands that are at something stay at it, whatever the shoulders do.
     private static bool Bound(Clip clip) => clip is >= Clip.Choose and <= Clip.Photo and not (Clip.Photo or Clip.Sip) or >= Clip.Tend and <= Clip.Pack
-        or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels;
+        or >= Clip.Sort and <= Clip.PickUp or Clip.WalkWheels or Clip.Light;
+
+    // The right one is up before the body, with beads or a prayer wheel in it.
+    private static bool Raised(Clip clip) => clip is Clip.WalkBeads or Clip.WalkMani or Clip.Count or Clip.Twirl;
 
     /// <summary>This frame's pose, written as the shader reads it.</summary>
     internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, ReadOnlySpan<Vector3> legs, Func<Vector3, float>? ground, Span<float> into)
@@ -115,7 +118,7 @@ internal sealed class Live
         {
             float limit = pass is null ? 0 : (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, tight = Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y);
             if (pass is not null) acting.Narrow(s, limit, tight, bound);
-            if (!bound && f.Clip is not (Clip.WalkBeads or Clip.Pull or Clip.Carry) && (s == 0 || f.Hand <= 0)) acting.Lay(s, f.Look.Bulk, ease, limit, tight);
+            if (!bound && f.Clip is not (Clip.Pull or Clip.Carry) && (s == 0 || f.Hand <= 0 && !Raised(f.Clip))) acting.Lay(s, f.Look.Bulk, ease, limit, tight);
         }
         var to = you.At - here;
         if (to.LengthSquared() < 1.2f)

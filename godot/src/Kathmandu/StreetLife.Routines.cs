@@ -31,25 +31,16 @@ internal sealed partial class StreetLife
     // MarketPeople binds the three trading roles on the short shop run explicitly.
     private Trade Occupation(Vector3 a, Vector3 b, int index)
     {
-        if (Math.Abs(a.DistanceTo(Stupa) - BoudhaPlan.Kora) < .02f && Math.Abs(b.DistanceTo(Stupa) - BoudhaPlan.Kora) < .02f)
-            return Trade.Pilgrim;
         if (a.DistanceSquaredTo(Airport) < 40 * 40) return Trade.Passenger;
         if (a.DistanceSquaredTo(Durbar) < 42 * 42 || a.DistanceSquaredTo(Thamel) < 70 * 70)
             return index % 3 == 0 ? Trade.Guide : Trade.Visitor;
-        return (_people.Count % 4) switch { 0 => Trade.Runner, 1 => Trade.Visitor, _ => Trade.Neighbour };
+        return ((_people.Count + _elsewhere) % 4) switch { 0 => Trade.Runner, 1 => Trade.Visitor, _ => Trade.Neighbour };
     }
 
     private void Bind(Walker p)
     {
         switch (p.Person.Job)
         {
-            case Trade.Pilgrim:
-                var radial = p.A - Stupa;
-                p.Bearing = Mathf.Atan2(radial.X, radial.Z);
-                p.Body.Position = Stupa + radial.Normalized() * p.Orbit;
-                p.Body.Rotation = Vector3.Up * (p.Bearing + Mathf.Pi / 2);
-                p.Place = "the stupa";
-                break;
             case Trade.Vendor:
                 _vendor = p;
                 _tray = new FruitTray(_root, Ground(Tray.Origin), -MarketSide);
@@ -162,8 +153,7 @@ internal sealed partial class StreetLife
         loft.Walkers.Clear();
         loft.Walkers.Add(viewer);
         loft.Standing.Clear();
-        foreach (var p in _near)
-            if (StupaPigeons.Near(p.Body.Position)) (p.Standing ? loft.Standing : loft.Walkers).Add(p.Body.Position);
+        foreach (var (at, walks) in Visitors.About(StupaPigeons.Near)) (walks ? loft.Walkers : loft.Standing).Add(at);
     }
 
     private bool Taken(Flat at)
@@ -210,69 +200,9 @@ internal sealed partial class StreetLife
             _ => p.Work
         };
         p.NextStop = p.Home;
-        if (p.Person.Job == Trade.Pilgrim)
-        {
-            // Round and round until it is time to rest, then over to the houses, out of the others' way.
-            p.Corners = p.Person.Goal == Errand.Circuit ? 1 << 20 : 0;
-            if (p.Corners > 0) NextArc(p);
-            else p.Target = Stupa + ((p.Body.Position - Stupa) with { Y = 0 }).Normalized() * (BoudhaPlan.KoraOut + .7f);
-            p.Facing = Stupa - p.Body.Position;
-        }
     }
 
-    // The real path is seldom empty: small companies walk round besides the twelve on the middle of it, each on a
-    // way of their own so that nobody walks into another's back. The first of each company walks by the wall.
-    private void Pilgrims()
-    {
-        float bearing = .2f;
-        foreach (int company in (ReadOnlySpan<int>)[2, 3, 1, 2, 3, 2, 1, 3, 2, 2])
-        {
-            for (int i = 0; i < company; i++)
-            {
-                // One who follows the wall turns where it does, at its corners.
-                const float turn = Mathf.Tau / WallArcs;
-                float a = i == 0 ? (Mathf.Round(bearing / turn - .5f) + .5f) * turn : bearing + i * .009f;
-                var at = Stupa + Vector3.Back.Rotated(Vector3.Up, a) * BoudhaPlan.Kora;
-                var p = Person(at, at, 0, Plain(at), Trade.Pilgrim);
-                p.ByWall = i == 0;
-                p.Orbit = i == 0 ? BoudhaPlan.Wall + ByWheels : BoudhaPlan.KoraIn + new[] { 0, 2.45f, 3.35f }[i];
-                p.Body.Position = Ground(OnRound(p));
-            }
-            bearing += Mathf.Tau / 10 + .06f * (company - 2);
-        }
-    }
-
-    // Nobody goes round in a cook's apron or a pilot's cap.
-    private int Plain(Vector3 at)
-    {
-        int style = NextStyle(at);
-        for (int i = 0; i < _publicCount && !_cast[style].ResourcePath.Contains("_Adult_"); i++) style = NextStyle(at);
-        return style;
-    }
-
-    // Three metres or so at a time, and by the wall seven a side, the last at its corner.
-    private const int PathArcs = 104, WallArcs = 7 * BoudhaPlan.Sides;
-    private const float ByWheels = .56f;
-    private readonly Shrine.Precinct _stupa;
     private readonly StupaPigeons _birds;
-
-    private static Vector3 OnRound(Walker p)
-    {
-        const float side = Mathf.Tau / BoudhaPlan.Sides;
-        float far = p.ByWall ? p.Orbit / Mathf.Cos(p.Bearing - Mathf.Round(p.Bearing / side) * side) : p.Orbit;
-        if (p.Skirt > 0) far += .95f;
-        return Stupa + Vector3.Back.Rotated(Vector3.Up, p.Bearing) * far;
-    }
-
-    private static void NextArc(Walker p)
-    {
-        // South -> west on the XZ plan. Keep the stupa on the walker's right.
-        p.Skirt = Math.Max(0, p.Skirt - 1);
-        float turn = Mathf.Tau / p.Arcs;
-        // By the wall the arcs end at its corners, also after a step aside.
-        p.Bearing = p.ByWall ? (Mathf.Ceil(p.Bearing / turn - .52f) - .5f) * turn : p.Bearing - turn;
-        p.Target = OnRound(p);
-    }
 
     private static void FaceToward(Walker p, Vector3 direction, float dt)
     {
@@ -353,13 +283,6 @@ internal sealed partial class StreetLife
             Stand(p, dt, p.Stops > 0 ? p.WaitingLook : p.B - p.A);
             return;
         }
-        if (p.Corners > 1)
-        {
-            p.Corners--;
-            NextArc(p);
-            Walk(p, dt, (p.Target - p.Body.Position) with { Y = 0 });
-            return;
-        }
         Stand(p, dt, p.Facing);
         if (p.Person.Travelling && !p.Sheltering) Arrive(p, dt);
     }
@@ -376,8 +299,7 @@ internal sealed partial class StreetLife
         else if (!p.InHall && (_tick + p.Person.Id) % 4 == 0) Round(p, heading);
         var left = LeftOf(heading);
         FaceToward(p, p.Shape is null ? heading : heading + left * (p.Aside * .5f), dt);
-        float pace = p.Person.Job == Trade.Pilgrim ? p.ByWall ? .82f : 1.06f :
-            p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
+        float pace = p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
         if (!covered && _day.Rain > 0)
         {
@@ -387,7 +309,7 @@ internal sealed partial class StreetLife
         // Keep the walk in phase with distance and the turn in phase with the feet.
         var ahead = -body.Basis.Z;
         float alignment = Math.Max(0, ahead.Dot(heading));
-        float approach = (p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f)) * p.Slow;
+        float approach = Math.Min(pace, .28f + delta.Length() * 1.8f) * p.Slow;
         p.Aside = Mathf.MoveToward(p.Aside, p.Dodge, dt * 1.6f);
         var aside = left * p.Aside;
         if (p.Pass is { About: true } q)
@@ -426,14 +348,7 @@ internal sealed partial class StreetLife
             // Turned already in this step.
             Stand(p, dt, null);
             p.Wait += dt;
-            // Somebody stands in the way round: a step aside, and past them.
-            if (p.Wait > .7f && p.Corners > 1 && p.Person.Job == Trade.Pilgrim)
-            {
-                (p.Wait, p.Skirt) = (0, 3);
-                p.Bearing = Mathf.Atan2(body.Position.X - Stupa.X, body.Position.Z - Stupa.Z) - .35f / p.Orbit;
-                p.Target = OnRound(p);
-            }
-            if (p.Wait > 5 && !p.Sheltering && p.Corners == 0)
+            if (p.Wait > 5 && !p.Sheltering)
             {
                 // Keep a completed trade intact when the player blocks the return path.
                 if (p.Leaving && p.Person.Job == Trade.Buyer) p.Wait = 0;
@@ -461,7 +376,7 @@ internal sealed partial class StreetLife
         {
             p.Stride += step;
             s.Speed += (p.Speed - s.Speed) * .15f;
-            if (s.Speed > .12f) s.Begin(Gait(p));
+            if (s.Speed > .12f) s.Begin(Asan.Clip.Walk);
             if (!Asan.Acting.Gait(s.Clip)) return;
             foot = s.Cover(backing ? -step : step);
         }
@@ -478,7 +393,6 @@ internal sealed partial class StreetLife
             Contacts.Foot(p.Body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
-    private static Asan.Clip Gait(Walker p) => p.OnWheels ? Asan.Clip.WalkWheels : p.Beads ? Asan.Clip.WalkBeads : Asan.Clip.Walk;
 
     private void Arrive(Walker p, float dt)
     {
