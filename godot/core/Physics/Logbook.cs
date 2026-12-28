@@ -93,7 +93,7 @@ public sealed class Logbook(
     /// <paramref name="hour"/>.</summary>
     private LogPage Write(LogPage page, double seconds, double hour)
     {
-        if (page.Died is not null || page.Arrived is not null || page.Evacuated is not null)
+        if (page.Died is not null || page.Evacuated is not null)
         {
             return page;
         }
@@ -101,6 +101,11 @@ public sealed class Logbook(
         if (view.Dead)
         {
             return page with { Died = hour };
+        }
+        // Arrival closes the exposure tally. The climber can still continue from camp.
+        if (page.Arrived is not null)
+        {
+            return page;
         }
         var along = physics.Along(page.Id);
         if (@base is { } reach && view.Down && along <= reach)
