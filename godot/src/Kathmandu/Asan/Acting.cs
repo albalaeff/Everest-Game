@@ -487,10 +487,10 @@ internal sealed partial class Acting
                     else Stop(clip == Clip.ScootDown, down, look, .01f * Wave(u, 2));
                     break;
                 }
-            case >= Clip.Tell and <= Clip.Point:
+            case >= Clip.Tell and <= Clip.Twirl:
                 Company(clip, t, breath);
                 break;
-            default: // Pedal: round and round, bars held low
+            case Clip.Pedal: // Round and round, bars held low
                 {
                     float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
                     Shift(V(.012f * Wave(t, 1), .95f - hip, -.24f));
@@ -504,6 +504,8 @@ internal sealed partial class Acting
                     for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .25f : -.25f), 1.0f, .36f), Fore, Down, .95f);
                     break;
                 }
+            default:
+                throw new ArgumentOutOfRangeException(nameof(clip), clip, "Nobody has shown how this is done.");
         }
     }
 
