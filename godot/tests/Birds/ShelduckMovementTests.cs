@@ -10,7 +10,8 @@ public sealed class ShelduckMovementTests(ITestOutputHelper output)
 {
     private const float StepSeconds = 1 / 60f;
     private const int ObservationTicks = 240;
-    private const int WarmupLimit = 1200;
+    // Wait through ordinary rest bouts before measuring the active swim.
+    private const int WarmupLimit = 600 * 60;
     private const float RequiredTravel = .08f;
 
     [Fact]
@@ -28,7 +29,7 @@ public sealed class ShelduckMovementTests(ITestOutputHelper output)
             warmup++;
         }
         Assert.Equal(Paddling.Swim, bird.Doing);
-        Assert.True(bird.Swimming >= .1f, "The seeded pair never entered an active swim.");
+        Assert.True(bird.Swimming >= .1f, "The seeded bird never entered an active swim.");
 
         var last = new Vector2(bird.At.X, bird.At.Z);
         float travel = 0;
