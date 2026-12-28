@@ -69,7 +69,7 @@ internal sealed partial class Crowd
             for (int j = 0; j < i; j++)
             {
                 var (a, b) = (afoot[i], afoot[j]);
-                float d = ((a.At - b.At) with { Y = 0 }).LengthSquared();
+                float d = ((a.Here - b.Here) with { Y = 0 }).LengthSquared();
                 if (a.Keeper && b.Keeper || d > .1f) continue;
                 Tally("inside", d < .3f * .3f, dt);
                 Tally("inside, one standing", d < .3f * .3f && (a.There || a.Keeper || b.There || b.Keeper), dt);
@@ -130,7 +130,7 @@ internal sealed partial class Crowd
     }
 
     /// <summary>Where the nth woman on her way somewhere is now.</summary>
-    internal (Vector3 At, float Yaw)? Passer(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Haul is null && s.Look.Rig.Woman).Skip(nth)
+    internal (Vector3 At, float Yaw)? Woman(int nth) => _souls.Where(s => !s.Keeper && !s.There && !s.Away && s.Ride is null && s.Haul is null && s.Look.Rig.Woman).Skip(nth)
         .Select(s => ((Vector3, float)?)(s.At, s.Yaw)).FirstOrDefault();
 
     internal string Measure()
@@ -160,7 +160,7 @@ internal sealed partial class Crowd
         return text.ToString();
     }
 
-    internal int Kinds => _looks.Length;
+    internal int Kinds => _looks.Count;
 
     /// <summary>For pictures: one figure of a look by itself, standing at ease, and the file name of its rig's material.</summary>
     internal (Node3D Body, string Rig, float Tall) Portrait(int look, int level, float seed)

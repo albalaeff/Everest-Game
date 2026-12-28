@@ -55,8 +55,6 @@ internal sealed partial class Precinct
             _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
         }
-        // The gilt sill beds into the sloping cornice above the north niches.
-        Put("Dharma", At(0, BoudhaPlan.DomeFoot + .10f, -17.86f, PI), 19, 65, 190);
         // Amitabha in each niche of the dome: painted over many times, or bare again.
         var round = new Figure[108];
         var dice = new Random(9);
@@ -102,11 +100,25 @@ internal sealed partial class Precinct
         // Two monasteries stand among the houses, one across from the way in.
         foreach (float slot in BoudhaPlan.Gompas)
         {
-            float a = slot * Tau / BoudhaPlan.Houses;
-            var monastery = new Transform3D(new Basis(Vector3.Up, a + PI), Kit.Way(a) * BoudhaPlan.Fronts);
+            var monastery = Ring(slot, BoudhaPlan.Fronts);
             Put("Gompa", monastery, 62, 150, 900);
-            Put("Dharma", monastery * At(0, 11.478f, -.12f), 19, 65, 190);
+            if (slot == BoudhaPlan.GuruLhakhang) TeachingWheel(monastery);
         }
+    }
+
+    private void TeachingWheel(Transform3D monastery)
+    {
+        // The group spans about 21% of the 16.4 m front. Cap the kit's 3 m seat
+        // so the sill supports both outer lotus feet at the larger scale.
+        var cap = new BoxMesh
+        {
+            Size = new(3.60f, .25f, .62f),
+            Material = new StandardMaterial3D { AlbedoColor = new Color("76362b"), Roughness = .8f }
+        };
+        var seat = monastery * At(0, 11.36f, -.12f);
+        _root.AddChild(new MeshInstance3D { Name = "ParapetCap", Mesh = cap, Transform = seat, VisibilityRangeEnd = 190 });
+        var casting = new Transform3D(Basis.FromScale(Vector3.One * 1.15f), new(0, cap.Size.Y / 2 - .003f, 0));
+        Put("Dharma", seat * casting, 19, 65, 190);
     }
 
     private void Solid(Vector3 p, Vector3 size, float turn) =>
