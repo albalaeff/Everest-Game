@@ -72,6 +72,16 @@ internal sealed partial class Wardrobe
             return new(x, y, way * (.08f + lift));
         }
 
+        /// <summary>The same for a corner of a sheet, clear of whatever stands out between it and the next ones.</summary>
+        internal Vector3 On(float x, float y, int way, float lift, Vector2 apart)
+        {
+            var p = On(x, y, way, lift);
+            for (int i = -2; i <= 2; i++)
+                for (int j = -2; j <= 2; j++)
+                    if (Depth(x + apart.X * i / 2, y + apart.Y * j / 2, way) is { } z) p.Z = way * Max(way * p.Z, z + lift);
+            return p;
+        }
+
         /// <summary>How far up from a point the cloth over a shoulder lies, towards an angle: 0 ahead, a quarter turn up.</summary>
         internal float Over(float x, float py, float pz, float a, float least)
         {
@@ -125,7 +135,7 @@ internal sealed partial class Wardrobe
             return r >= least || r < .01f ? p : new(off.X / r * least, p.Y, centre + off.Y / r * least);
         }
 
-        /// <summary>A point of cloth that moves with whatever it lies on, but not with a swinging arm.</summary>
+        /// <summary>A point of cloth that moves with whatever it lies on: with the shoulder, but not with a swinging arm.</summary>
         internal Vertex Cling(Vector3 p)
         {
             float best = 9;
@@ -146,13 +156,15 @@ internal sealed partial class Wardrobe
             var on = new Vertex { At = p, Along = -1, B0 = v.B0, W0 = v.W0, B1 = v.B1, W1 = v.W1, B2 = v.B2, W2 = v.W2, B3 = v.B3, W3 = v.W3 };
             foreach (var arm in _w._r.Arms)
             {
-                int blade = _w._r.Parent[arm.Upper];
-                if (on.B0 == arm.Upper || on.B0 == arm.Lower) on.B0 = blade;
-                if (on.B1 == arm.Upper || on.B1 == arm.Lower) on.B1 = blade;
-                if (on.B2 == arm.Upper || on.B2 == arm.Lower) on.B2 = blade;
-                if (on.B3 == arm.Upper || on.B3 == arm.Lower) on.B3 = blade;
+                float held = Weight(arm.Upper) + Weight(arm.Lower);
+                if (held <= 0) continue;
+                // As much of the arm as it follows, and the blade for the rest of it.
+                float with = 1 - Mathf.SmoothStep(.55f, .95f, held);
+                on = Blend(on, on with { B0 = Blade(on.B0), B1 = Blade(on.B1), B2 = Blade(on.B2), B3 = Blade(on.B3) }, 1 - with);
+                int Blade(int bone) => bone == arm.Upper || bone == arm.Lower ? _w._r.Parent[arm.Upper] : bone;
             }
             return on;
+            float Weight(int bone) => (on.B0 == bone ? on.W0 : 0) + (on.B1 == bone ? on.W1 : 0) + (on.B2 == bone ? on.W2 : 0) + (on.B3 == bone ? on.W3 : 0);
         }
 
         // Where a triangle crosses the plane on which one coordinate has a value.

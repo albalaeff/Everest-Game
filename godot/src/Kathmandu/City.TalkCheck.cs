@@ -14,8 +14,9 @@ namespace Everest.Kathmandu;
 // Filmed as well with EVEREST_KTM_BAZAAR set to a folder, as the cases are (City.CrowdCases.cs).
 public partial class City
 {
-    /// <summary>With one who waits in the street, one who stands and one who sits at the stupa, a visitor, and somebody behind
-    /// the counter of their shop. What went wrong is in the list.</summary>
+    /// <summary>With one who waits in the street, one who stands and one who sits at the stupa, a visitor, somebody behind the
+    /// counter of their shop, and in Asan with a seller whose hands are free, one whose hands are at work, and one on a bench.
+    /// What went wrong is in the list.</summary>
     private async Task<List<string>> Talks(string only)
     {
         bool Asked(string name) => only == "" || only.Split('+').Contains(name);
@@ -73,7 +74,67 @@ public partial class City
                 await Talk("shop", one.Who, one.At, () => "keeps shop", greets: true);
             }
         }
+        foreach (string name in new[] { "stall", "work", "tea" })
+        {
+            if (!Asked(name)) continue;
+            (Passer Who, Figure Shape, Clip Own, char Trade, Vector3 At)? found = null;
+            for (int i = 0; i < 1500 && found is null; i++)
+            {
+                await Wait(Streets.Ason, Streets.Ason + Vector3.Forward);
+                if (i < 60 || !_crowd.Open) continue;
+                foreach (var (who, shape, own, trade) in _crowd.Sellers().OrderBy(s => s.Shape.At.DistanceSquaredTo(Player)))
+                {
+                    bool fits = name switch { "stall" => own == Clip.Tend, "work" => own is Clip.Fry or Clip.Thread or Clip.Polish, _ => own == Clip.Rest };
+                    if (!fits || Before(shape) is not { } at) continue;
+                    found = (who, shape, own, trade, at);
+                    break;
+                }
+            }
+            Must(name, found is not null, "nobody sells here");
+            if (found is not { } one) continue;
+            GD.Print($"KTM CROWD {name}: trade {one.Trade}, {one.Own}, {one.Shape.At.DistanceTo(one.At):0.00} m off");
+            await Talk(name, new(one.Who, $"trade {one.Trade}", one.Shape.At, one.Shape.Yaw, 0, one.Shape, one.Who, true, true, false, 0, 9), one.At, () => "sells", greets: name == "stall", works: name == "work");
+        }
+        if (Asked("asan")) await Market();
         return _faults;
+    }
+
+    // Up to everybody who sells in Asan, one after the other: each of them looks up at somebody who stands before their goods.
+    private async Task Market()
+    {
+        for (int i = 0; i < 1500 && !_crowd.Open; i++) await Wait(Streets.Ason, Streets.Ason + Vector3.Forward);
+        int all = 0, asked = 0;
+        foreach (var (who, shape, own, trade) in _crowd.Sellers().ToList())
+        {
+            all++;
+            Vector3? at = null;
+            int t = 0;
+            for (Prompt = ""; t < 150 && Prompt != "E   Say hello"; t++)
+            {
+                at ??= Before(shape);
+                await Wait(at ?? shape.At + new Vector3(Mathf.Sin(shape.Yaw), 0, Mathf.Cos(shape.Yaw)) * 4, shape.At);
+            }
+            if (t < 150) asked++;
+            else GD.Print($"KTM CROWD   trade {trade}, {own} at {shape.At.X - Streets.Ason.X:0.0},{shape.At.Z - Streets.Ason.Z:0.0} takes no notice{(at is null ? ": nowhere to stand" : $" from {at.Value.DistanceTo(shape.At):0.00} m")}");
+        }
+        GD.Print($"KTM CROWD asan: {asked} of {all} can be asked");
+        Must("asan", all > 40 && asked > all * .85f, $"only {asked} of {all} can be asked");
+    }
+
+    // A free place in front of a seller's goods, with nobody else on it or in between.
+    private Vector3? Before(Figure who)
+    {
+        using var ask = new PhysicsShapeQueryParameters3D { Shape = new CylinderShape3D { Radius = .3f, Height = 1.5f }, CollisionMask = 1 | 4 | 8 | 16 };
+        for (float far = 1.5f; far < 2.9f; far += .1f)
+            foreach (float turn in new[] { 0, .2f, -.2f, .4f, -.4f, .6f, -.6f })
+            {
+                var at = who.At + new Vector3(Mathf.Sin(who.Yaw + turn), 0, Mathf.Cos(who.Yaw + turn)) * far;
+                at.Y = _valley.Grade.Height(at);
+                ask.Transform = new(Basis.Identity, at + Vector3.Up * 1.1f);
+                if (GetWorld3D().DirectSpaceState.IntersectShape(ask, 1).Count > 0) continue;
+                if (!_crowd.Places().Any(o => o != who.At && (((o - at) with { Y = 0 }).LengthSquared() < .2f || Sight.Hides(Passage.Plan(o - at), Passage.Plan(who.At - at))))) return at;
+            }
+        return null;
     }
 
     // The nearest free place to a shop's step, or to what stands before it, across from whoever keeps it.
@@ -113,7 +174,7 @@ public partial class City
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
-    private async Task Talk(string name, StreetLife.Folk who, Vector3 at, Func<string> doing, bool greets)
+    private async Task Talk(string name, StreetLife.Folk who, Vector3 at, Func<string> doing, bool greets, bool works = false)
     {
         string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR"), view = OS.GetEnvironment("EVEREST_KTM_VIEW") is { Length: > 0 } other ? other : "own";
         var shape = who.Shape;
@@ -141,6 +202,10 @@ public partial class City
             await Tick();
             if (Prompt == "E   Say hello") prompt = tick;
         }
+        // Whoever has goods in their hands puts them down, and doesn't take up more while somebody stands there.
+        int free = tick;
+        while (greets && clips[^1] is Clip.Tend && tick < free + 900) await Tick();
+        if (tick > free) GD.Print($"KTM CROWD {name}: hands free after {(tick - free) / 60f:0.0} s more");
         Must(name, prompt > 15, prompt < 0 ? "nobody looked up" : $"asked after {prompt / 60f:0.0} s, before they had looked up");
         if (prompt < 0) return;
         Must(name, shape.Minds is { } eyes && eyes.DistanceTo(Player + Vector3.Up * 1.6f) < .5f, "they look somewhere else");
@@ -157,7 +222,8 @@ public partial class City
                 turned = Mathf.Abs(Mathf.AngleDifference(shape.Yaw, Mathf.Atan2(to.X, to.Z)));
             }
         }
-        bool sits = shape.Clip is Clip.Sit or Clip.Rest;
+        // Whoever sits, or has their hands full, only looks up.
+        bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
         Must(name, line is > 20 and < 60, "no answer came");
         Must(name, _voices.Said == said + 1, $"{_voices.Said - said} voices were heard");

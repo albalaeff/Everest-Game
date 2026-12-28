@@ -11,7 +11,7 @@ internal sealed partial class Wardrobe
     /// <summary>A Dhaka topi: a soft cap, taller in front, its top folded down to a slanting crease. Bhaktapur's is the same in black.</summary>
     internal void Topi()
     {
-        float brow = Brow + .004f;
+        float brow = _brow + .004f;
         var c = new Vector3(0, brow, _r.Bind[_r.Crown].Origin.Z + .02f);
         Weave2((u, v) =>
         {
@@ -29,7 +29,7 @@ internal sealed partial class Wardrobe
     // Something round the skull, from its rim up: for every angle and every row a height over the brow and how far from the head's axis.
     private void Hat(int rows, Func<float, float, (float Up, float Out)> shape, float around = Tau, int n = 26)
     {
-        var c = new Vector3(0, Brow, _r.Bind[_r.Crown].Origin.Z + .015f);
+        var c = new Vector3(0, _brow, _r.Bind[_r.Crown].Origin.Z + .015f);
         Weave2((u, v) =>
         {
             float a = (u - .5f) * around;
@@ -39,7 +39,7 @@ internal sealed partial class Wardrobe
     }
 
     // The skull at the brow. What a full head of hair adds goes under the hat.
-    private float Skull(float a) => Min(HeadRadius(a, Brow, new(0, Brow, _r.Bind[_r.Crown].Origin.Z + .015f)), 1 / Sqrt(Sin(a) * Sin(a) / (.083f * .083f) + Cos(a) * Cos(a) / (.106f * .106f)));
+    private float Skull(float a) => Min(HeadRadius(a, _brow, new(0, _brow, _r.Bind[_r.Crown].Origin.Z + .015f)), 1 / Sqrt(Sin(a) * Sin(a) / (.083f * .083f) + Cos(a) * Cos(a) / (.106f * .106f)));
 
     // The round of a head under soft cloth: v from 0 at the brow to 1 at the top.
     private static (float Up, float Out) Dome(float skull, float v, float high) => (high * Sin(v * PI / 2), skull * Pow(Max(0, Cos(v * PI / 2)), .72f));
@@ -47,14 +47,15 @@ internal sealed partial class Wardrobe
     /// <summary>A knitted cap, pulled down over the ears, with its rim turned up.</summary>
     internal void Beanie()
     {
-        float Rim(float a) => -.012f - .034f * Mathf.SmoothStep(.7f, 1.7f, Abs(a));
+        float Rim(float a) => -.012f - .034f * Mathf.SmoothStep(.7f, 1.7f, Abs(a)) - .03f * Mathf.SmoothStep(1.9f, 2.7f, Abs(a));
         Hat(9, (a, v) =>
         {
+            // It is pulled down to its rim, and keeps its round above that.
             var (up, r) = Dome(Skull(a) + .008f, v, .108f);
-            return (up + Rim(a) * (1 - v), r);
+            return (up + Rim(a) * Pow(1 - v, 4), r);
         });
         Hat(4, (a, v) => (Rim(a) - .004f + .05f * v, Skull(a) + (v is 0 or 1 ? .006f : .0135f)));
-        Bald(Brow + .012f, .062f);
+        Bald(_brow + .012f, .062f, .03f);
     }
 
     /// <summary>A cap with a peak.</summary>
@@ -66,7 +67,7 @@ internal sealed partial class Wardrobe
             return (up + .004f - .014f * Mathf.SmoothStep(.7f, 1.7f, Abs(a)) * (1 - v), r);
         });
         Hat(3, (a, v) => (.008f - .02f * v * v + .012f * (1 - Cos(a)) * v, Skull(a) + .004f + .07f * v * Mathf.SmoothStep(1.05f, .3f, Abs(a))), 2.1f, 14);
-        Bald(Brow + .02f);
+        Bald(_brow + .02f);
     }
 
     /// <summary>A hat with a brim all round: felt for the old men, cotton against the sun for those who come to see the mountains.</summary>
@@ -81,7 +82,7 @@ internal sealed partial class Wardrobe
             return (.006f + high * (up - .24f * shut * Abs(Cos(a))), (Skull(a) + .008f - .014f * up) * pinch * (1 - shut));
         });
         Hat(4, (a, v) => (.006f - droop * v * v * (1.2f - .5f * Abs(Sin(a))) + .02f * v * v * Abs(Sin(a)) * (droop < .02f ? 1 : 0), Skull(a) + .006f + wide * v));
-        Bald(Brow + .016f);
+        Bald(_brow + .016f);
     }
 
     /// <summary>The band of a hat.</summary>
@@ -90,7 +91,7 @@ internal sealed partial class Wardrobe
     /// <summary>An open helmet with its peak and strap, for whoever rides in front on a motorbike.</summary>
     internal void Helmet(int dye, Color shell)
     {
-        float brow = Brow, top = brow + .085f;
+        float brow = _brow, top = brow + .085f;
         var c = new Vector3(0, brow - .005f, _r.Bind[_r.Crown].Origin.Z + .015f);
         float fore = HeadRadius(0, brow, c) + .032f, back = HeadRadius(PI, brow, c) + .036f, side = HeadRadius(PI / 2, brow, c) + .036f, high = top + .036f - c.Y;
         float Out(float a) => 1 / Sqrt(Sin(a) * Sin(a) / (side * side) + Cos(a) * Cos(a) / (Cos(a) > 0 ? fore * fore : back * back));
@@ -123,17 +124,20 @@ internal sealed partial class Wardrobe
         foreach (int s in new[] { -1, 1 }) Rod(On(s * 1.35f, 1, -.012f), new(s * .008f, chin - .006f, Min(ahead, c.Z + .07f)), .005f, _r.Crown, 5);
     }
 
-    // What is under a hat: hair and scalp above its rim aren't drawn, and just beneath they are pressed in as far as the hat is wide.
-    private void Bald(float above, float pressed = .02f)
+    // What is under a hat: hair and scalp above its rim aren't drawn, and just beneath they are pressed in as far as the hat is wide,
+    // and further down where it is pulled over the nape.
+    private void Bald(float above, float pressed = .02f, float nape = 0)
     {
-        var c = new Vector3(0, Brow, _r.Bind[_r.Crown].Origin.Z + .015f);
+        var c = new Vector3(0, _brow, _r.Bind[_r.Crown].Origin.Z + .015f);
         float full = Skull(0), side = Skull(PI / 2), back = Skull(PI);
         for (int i = _body; i < _hide.Length; i++)
         {
             var p = _v[i].At;
-            if (p.Y > above) _hide[i] = true;
-            if (p.Y < above - pressed) continue;
             Vector2 off = new(p.X, p.Z - c.Z);
+            if (p.Y > above) _hide[i] = true;
+            if (p.Y < above - pressed - nape * Mathf.SmoothStep(-.02f, -.07f, off.Y)) continue;
+            // The top of what is still drawn goes no further up: there the hat narrows.
+            if (p.Y > above + .01f) _v[i] = _v[i] with { At = p = p with { Y = above + .01f } };
             float r = off.Length(), wide = 1 / Sqrt(off.X * off.X / (side * side) + off.Y * off.Y / (off.Y > 0 ? full * full : back * back)) * r - .005f;
             // The face stays as it is.
             if (r > wide && off.Y < .05f) _v[i] = _v[i] with { At = p with { X = off.X / r * wide, Z = c.Z + off.Y / r * wide } };
@@ -146,11 +150,21 @@ internal sealed partial class Wardrobe
         for (int i = _head; i < _hide.Length; i++) _hide[i] = true;
     }
 
-    /// <summary>No hair at all, nor a tail of it that is part of the head.</summary>
+    /// <summary>No hair at all, nor a knot or a tail of it that is part of a woman's head: the scalp closes over its root.</summary>
     internal void Shaven()
     {
-        float back = _r.Bind[_r.Crown].Origin.Z - .088f;
-        for (int i = _body; i < _hide.Length; i++) _hide[i] |= i >= _head || _v[i].At.Z < back;
+        for (int i = _head; i < _hide.Length; i++) _hide[i] = true;
+        if (!_r.Woman) return;
+        var crown = _r.Bind[_r.Crown].Origin;
+        bool[] tail = new bool[_head];
+        for (int i = _body; i < _head; i++)
+            tail[i] = Weight(i, _r.Crown) > .5f && _v[i].At.Z - crown.Z < Mathf.Lerp(-.062f, -.1f, Mathf.SmoothStep(_brow - .14f, _brow - .05f, _v[i].At.Y));
+        var root = Vector3.Zero;
+        int n = 0;
+        for (int t = 0; t < _skin.Length; t += 3)
+            for (int k = 0; k < 3; k++)
+                if (!tail[_skin[t + k]] && (tail[_skin[t + (k + 1) % 3]] || tail[_skin[t + (k + 2) % 3]])) (root, n) = (root + _v[_skin[t + k]].At, n + 1);
+        for (int i = _body; i < _head && n > 0; i++) if (tail[i]) _v[i] = _v[i] with { At = root / n + Vector3.Back * .006f, Normal = new(0, -.6f, -.8f) };
     }
 
     /// <summary>A woollen scarf wound round the neck with one end or both hanging down in front.</summary>
@@ -173,15 +187,16 @@ internal sealed partial class Wardrobe
             var p = new Vector3(Sin(a) * (r + .017f * Cos(t)), y + (.039f + .005f * Sin(a * 3)) * Sin(t), c.Z + Cos(a) * (r + .017f * Cos(t)));
             return new Vertex { At = p, Along = -1, B0 = _r.Neck, W0 = .5f, B1 = _r.Spine2, W1 = .5f };
         }, 24, 8, new(.6f, .12f), c);
+        // The ends are folded lengthwise, thick in the middle. The shorter one lies over the longer where they come out of the wind.
         foreach (int s in both ? new[] { -1, 1 } : [1])
         {
-            float top = c.Y - .04f, end = _waist + (s > 0 ? .06f : .12f), x0 = s * .032f;
+            float top = c.Y - .04f, end = _waist + (s > 0 ? .05f : .16f), x0 = s * .016f;
             Weave2((u, v) =>
             {
-                float y = Mathf.Lerp(top, end, v), x = x0 + s * .02f * v + (u - .5f) * Mathf.Lerp(.07f, .12f, Min(1, v * 3));
-                var p = worn.On(x, y, 1, .011f + (s < 0 ? .007f : 0) + .003f * Sin(u * 9 + v * 4));
+                float y = Mathf.Lerp(top, end, v), x = x0 + s * .034f * Mathf.SmoothStep(0, .6f, v) + (u - .5f) * Mathf.Lerp(.055f, .078f, Min(1, v * 2));
+                var p = worn.On(x, y, 1, .005f + (s < 0 ? .007f : 0) + .012f * Sin(u * PI) + .003f * Sin(u * 9 + v * 7), new(.012f, .03f));
                 return worn.Cling(p) with { At = p with { Z = Max(p.Z, Mathf.Lerp(c.Z + round[0] + .034f, p.Z, Mathf.SmoothStep(0, .3f, v))) } };
-            }, 6, 12, new(.12f, top - end), new(0, 1.2f, -.3f));
+            }, 6, 14, new(.12f, top - end), new(0, 1.2f, -.3f));
         }
     }
 

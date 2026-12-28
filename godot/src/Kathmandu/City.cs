@@ -107,9 +107,9 @@ public partial class City : Node3D
         _sound = new CitySound(this);
         _bells = new StupaSound(this, _valley, _visitors);
         _voices = new(this);
-        _greeting = new(_feet, _passage, _voices, Say);
+        _greeting = new(_feet, _passage, _voices, line => { Say(line); return Toast; });
         _keepers = new(_valley, _troupe, _passage, _voices, (at, within) => _visitors.Browser(at, within) ?? _life.Browser(at, within));
-        _greeting.Crowds.AddRange([_life, _visitors, _keepers]);
+        _greeting.Crowds.AddRange([_life, _visitors, _keepers, _crowd]);
         Vehicle.Impact = _sound.Impact;
         _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;

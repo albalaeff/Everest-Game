@@ -52,17 +52,18 @@ internal sealed class Sight(Passage among)
 }
 
 /// <summary>A word with somebody, wherever they are. They look up as the player comes to stand before them, and only then
-/// can anything be said. They turn, greet and say it, and their own crowd takes them back to what they were at.</summary>
-internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Action<string> say)
+/// can anything be said. They turn, greet and say it, and their own crowd takes them back to what they were at.
+/// <paramref name="say"/> writes it on the screen, and tells for how long.</summary>
+internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Func<string, float> say)
 {
     // Within arm's reach and a step, for so long they have to have looked, and so long it takes to find the words.
     private const float Reach = 2.4f, Look = .3f, Breath = .5f;
 
     internal readonly List<IHosts> Crowds = [];
     private readonly Sight _sight = new(among);
-    private Passer? _who;
+    private Passer? _who, _told;
     private IHosts? _theirs;
-    private float _seen, _due;
+    private float _seen, _due, _reads;
     private string _line = "";
     private bool _asked;
 
@@ -70,26 +71,30 @@ internal sealed class Greeting(Node3D player, Passage among, Mouths voices, Acti
     internal bool Ready(float yaw)
     {
         Find(yaw);
-        return _who is not null && _seen > Look && _line == "";
+        return _who is not null && _seen > Look && _line == "" && !Reads;
     }
+
+    // Nobody is asked again while their answer can still be read.
+    private bool Reads => _who == _told && _reads > 0;
 
     internal void Hello(float yaw)
     {
         if (_line != "") return;
         Find(yaw);
-        if (_who is null) return;
+        if (_who is null || Reads) return;
         var (name, line) = _theirs!.Hear(_who, player.Position);
-        (_line, _due) = ($"{name}  ·  {line}", Breath);
+        (_line, _due, _told) = ($"{name}  ·  {line}", Breath, _who);
         voices.Speak(_who, Meant.Hello);
     }
 
     internal void Step(float dt)
     {
         _seen += dt;
+        _reads -= dt;
         if (!_asked) Regard(null, null);
         _asked = false;
         if (_line == "" || (_due -= dt) > 0) return;
-        say(_line);
+        _reads = say(_line);
         _line = "";
     }
 

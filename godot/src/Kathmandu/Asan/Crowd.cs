@@ -29,6 +29,8 @@ internal sealed partial class Crowd
         internal float BagYaw, BagSwing;
         internal readonly Grasp[] Hands = [new(), new()];
         internal bool Pours;
+        /// <summary>For how long a seller still talks with the player.</summary>
+        internal float Hears;
         /// <summary>Turned to what they came for, and at it.</summary>
         internal bool Set;
         internal float Stay, Stuck, Gone, Close;
@@ -599,6 +601,7 @@ internal sealed partial class Crowd
     {
         var (_, count) = s.Look.Rows[s.Clip];
         s.Blend = Min(1, s.Blend + dt * 2.6f);
+        if (s.Keeper) Heed(s, dt);
         if (Acting.Gait(s.Clip)) { s.Stride(dt); return; }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
         // On the way over from another clip whole frames are shown, which jerks whatever moves by then: he settles first.
@@ -630,6 +633,7 @@ internal sealed partial class Crowd
     // The next round of a seller's work. What was weighed out of the heap is made up from the basket.
     private Clip After(Soul s)
     {
+        if (Chat(s) is { } chat) return chat;
         if (s.Own is Clip.Fry or Clip.Polish or Clip.Thread or Clip.Rest or Clip.Wait or Clip.Watch) return s.Own;
         bool rested = s.Clip == Pause(s.Own) || s.Clip == Clip.Call;
         if (!rested && _random.NextSingle() < .4f) return Pause(s.Own);

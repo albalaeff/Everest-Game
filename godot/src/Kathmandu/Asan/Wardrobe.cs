@@ -48,8 +48,14 @@ internal sealed partial class Wardrobe
     // the head. Then those of each garment, with the one that each was cut from: where the next garment covers it, neither is drawn.
     private readonly int[] _skin;
     private readonly List<(int At, int From)> _shells = [];
+    // How far out the cloth lies that has been cut over a vertex of theirs so far.
+    private readonly Dictionary<int, Vector3> _over = [];
     private readonly float[] _along;
+    // The hands, with as much of the arm as is skin in one piece with them: what else there is at a wrist is a modelled sleeve.
+    private readonly bool[] _hands;
     private readonly float _waist, _knee, _crotch;
+    // The brow's height, for hats, tika and head-straps. What goes under a hat is pressed down later, so it is measured once.
+    private readonly float _brow;
     private Weave _weave;
     private int _dye;
     // Vertices worn under the piece being made: a cloth lies on those, not on itself.
@@ -71,14 +77,43 @@ internal sealed partial class Wardrobe
         _waist = rig.Bind[rig.Spine].Origin.Y + .04f;
         _crotch = rig.Bind[rig.Legs[0].Upper].Origin.Y;
         _knee = rig.Bind[rig.Legs[0].Lower].Origin.Y;
-        for (int i = 0; i < _v.Count; i++)
-        {
-            _along[i] = Sleeve(i);
-            _v[i] = _v[i] with { Along = _along[i] };
-            // The shader is told which skin is a hand: a pale one would pass for a sleeve and be dyed.
-            if (i < _body && _along[i] > 2.1f) _v[i] = _v[i] with { Weave = Weave.Buti };
-        }
+        _brow = rig.Head.Points.Max(p => p.Y) - .085f;
+        for (int i = 0; i < _v.Count; i++) _v[i] = _v[i] with { Along = _along[i] = Sleeve(i) };
+        _hands = Hands();
+        // The shader is told which skin is a hand: a pale one would pass for a sleeve and be dyed.
+        for (int i = 0; i < _body; i++) if (_hands[i]) _v[i] = _v[i] with { Weave = Weave.Buti };
         if (rig.Woman) Soles();
+    }
+
+    // A hand and a modelled sleeve are pieces of their own in the texture, whether or not they are sewn together.
+    private bool[] Hands()
+    {
+        var one = new Union<int>();
+        for (int t = 0; t < _skin.Length && _skin[t] < _body; t += 3)
+            for (int k = 1; k < 3; k++) one.Join(_skin[t], _skin[t + k]);
+        var fingers = new HashSet<int>();
+        for (int i = 0; i < _body; i++) if (_along[i] > 2.3f) fingers.Add(one.Of(i));
+        var hands = new bool[_body];
+        for (int i = 0; i < _body; i++) hands[i] = fingers.Contains(one.Of(i));
+        return hands;
+    }
+
+    /// <summary>What hangs together, by any thing of it.</summary>
+    private sealed class Union<T> where T : notnull
+    {
+        private readonly Dictionary<T, T> _up = [];
+
+        internal T Of(T one)
+        {
+            while (_up.TryGetValue(one, out var up)) one = up;
+            return one;
+        }
+
+        internal void Join(T one, T other)
+        {
+            (one, other) = (Of(one), Of(other));
+            if (!one.Equals(other)) _up[one] = other;
+        }
     }
 
     private void Append(Rig.Skin skin, Part part)
@@ -173,16 +208,17 @@ internal sealed partial class Wardrobe
     /// far as <paramref name="arc"/> to either side of the front.</summary>
     internal void Fall(float top, float hem, float ease, float flare, bool slit, float folds = .004f, float arc = PI, bool close = false)
     {
+        // It comes out steeply from under what is worn above, so that the two meet in a line and not in patches.
+        const float First = .016f;
         int rings = Math.Max(4, (int)((top - hem) / .055f));
         var grid = new int[rings + 1, Around + 1];
-        var radius = new float[Around];
+        var radius = new float[rings + 1, Around];
         float centre = _r.Bind[_r.Spine].Origin.Z * .5f + .01f;
         var worn = new Worn(this);
+        float High(float k) => k <= 0 ? top : Mathf.Lerp(top - First, hem, (k - 1) / (rings - 1));
         for (int k = 0; k <= rings; k++)
         {
-            // It comes out steeply from under what is worn above, so that the two meet in a line and not in patches.
-            const float First = .016f;
-            float y = k == 0 ? top : Mathf.Lerp(top - First, hem, (k - 1f) / (rings - 1));
+            float y = High(k);
             // What ends just above or below pushes it out as well: a pocket, or the hem of a shirt.
             var here = worn.Ring(y, centre, Around);
             foreach (float by in stackalloc[] { -.014f, .014f })
@@ -198,13 +234,32 @@ internal sealed partial class Wardrobe
                 here = soft;
             }
             float lie = k == 0 ? -.012f : Max(.003f, ease * Min(1, .35f + .4f * k));
-            for (int s = 0; s < Around; s++) radius[s] = Max(here[s] + lie, k == 0 ? 0 : radius[s] + flare * (top - hem) / rings * (y < _crotch + .1f ? 1 : .3f) - (flare < .04f ? .003f : 0));
+            for (int s = 0; s < Around; s++)
+                radius[k, s] = Max(here[s] + lie, k == 0 ? 0 : radius[k - 1, s] + flare * (top - hem) / rings * (y < _crotch + .1f ? 1 : .3f) - (flare < .04f ? .003f : 0));
+        }
+        // What lies close is let out where something beneath would still look through between its corners.
+        const int Fine = 4;
+        for (int j = Fine; close && j < rings * Fine; j++)
+        {
+            int k = j / Fine;
+            float down = (float)(j % Fine) / Fine;
+            var beneath = worn.Ring(High(k + down), centre, Around * Fine);
+            for (int i = 0; i < beneath.Length; i++)
+            {
+                int s = i / Fine, next = (s + 1) % Around;
+                float on = (float)(i % Fine) / Fine;
+                float lack = beneath[i] + .007f - Mathf.Lerp(Mathf.Lerp(radius[k, s], radius[k, next], on), Mathf.Lerp(radius[k + 1, s], radius[k + 1, next], on), down);
+                if (lack <= 0) continue;
+                foreach (int row in stackalloc[] { k, k + 1 }) (radius[row, s], radius[row, next]) = (radius[row, s] + lack, radius[row, next] + lack);
+            }
+        }
+        for (int k = 0; k <= rings; k++)
             for (int s = 0; s <= Around; s++)
             {
-                float a = s * Tau / Around;
+                float a = s * Tau / Around, y = High(k);
                 grid[k, s] = -1;
                 if (Min(a, Tau - a) > arc + .01f) continue;
-                float r = radius[s % Around] + folds * Sin(a * 9 + 1.3f * Sin(a * 2)) * Mathf.SmoothStep(0, 1, (float)k / rings);
+                float r = radius[k, s % Around] + folds * Sin(a * 9 + 1.3f * Sin(a * 2)) * Mathf.SmoothStep(0, 1, (float)k / rings);
                 var p = new Vector3(Sin(a) * r, y, centre + Cos(a) * r);
                 grid[k, s] = _v.Count;
                 var v = Legs(new Vertex { At = p, Along = -1 });
@@ -212,7 +267,6 @@ internal sealed partial class Wardrobe
                 if (close) v = Blend(worn.Cling(p), v, Mathf.SmoothStep(.1f, .03f, Abs(p.X)));
                 _v.Add(Dress(v with { At = p, Uv = new(a * .19f, y), Skirt = !slit && hem < _crotch - .2f }, Part.Cloth));
             }
-        }
         int first = _i.Count;
         for (int k = 0; k < rings; k++)
             for (int s = 0; s < Around; s++)
@@ -425,34 +479,36 @@ internal sealed partial class Wardrobe
         }, 72, 8, new(2.2f, .3f));
     }
 
-    /// <summary>A shawl drawn round the shoulders and the upper arms, held together on the chest.</summary>
+    /// <summary>A woollen shawl drawn round the shoulders and the upper arms, with one end thrown back over the left shoulder.</summary>
     internal void Shawl()
     {
-        float neck = _r.Bind[_r.Neck].Origin.Y;
-        Cover(_waist + .05f, neck - .012f, .82f, .021f, 9, vee: .12f, slope: .55f);
+        Cover(_waist + .03f, _r.Bind[_r.Neck].Origin.Y + .012f, .92f, .02f, 9, wrap: true);
+        // It keeps to the inside of the shoulder blade, clear of what moves with the arm.
+        var shoulder = _r.Bind[_r.Arms[0].Upper].Origin;
+        float sx = shoulder.X * .5f, low = _waist + .075f - shoulder.Y + .04f, back = shoulder.Y - .04f - _waist - .05f;
+        Drape(sx, (u, over) =>
+        {
+            if (u < .42f)
+            {
+                float t = u / .42f;
+                return (Mathf.Lerp(-.17f, sx, Sin(t * PI / 2) * .4f + t * .6f), Mathf.Lerp(low, 0, t));
+            }
+            if (u < .56f) return (sx, (u - .42f) / .14f * over);
+            float d = (u - .56f) / .44f;
+            return (sx - .06f * Mathf.SmoothStep(0, .5f, d), over + back * d);
+        }, u => -(u < .42f ? Mathf.Lerp(.17f, .11f, u / .42f) : Mathf.Lerp(.11f, .17f, Mathf.SmoothStep(.56f, .8f, u))), 48, 10, new(1.9f, .5f), true, .016f);
     }
 
     /// <summary>A cook's apron: a bib on the chest, a skirt round the front, and the string it is tied with.</summary>
     internal void Apron(float top, float hem)
     {
         var worn = new Worn(this);
-        Weave2((u, v) => worn.Cling(worn.On((u * 2 - 1) * Mathf.Lerp(.11f, .15f, v), Mathf.Lerp(top, _waist - .02f, v), 1, .009f)), 8, 8, new(.3f, .3f), new(0, 1.2f, -.3f));
+        Weave2((u, v) => worn.Cling(worn.On((u * 2 - 1) * Mathf.Lerp(.11f, .15f, v), Mathf.Lerp(top, _waist - .02f, v), 1, .007f, new(.035f, .04f))), 8, 8, new(.3f, .3f), new(0, 1.2f, -.3f));
         Fall(_waist + .005f, hem, .011f, .02f, false, .006f, 1.25f);
         Fall(_waist + .012f, _waist - .012f, .006f, 0, false, .001f);
     }
 
     private Vertex Rigid(Vector3 p, int bone) => new() { At = p, Tint = _tint, B0 = bone, W0 = 1 };
-
-    /// <summary>The brow's height, used by hats, tika and head-straps.</summary>
-    private float Brow
-    {
-        get
-        {
-            float top = 0;
-            for (int i = _body; i < _head; i++) top = Max(top, _v[i].At.Y);
-            return top - .085f;
-        }
-    }
 
     private float HeadRadius(float a, float y, Vector3 c)
     {
@@ -566,7 +622,7 @@ internal sealed partial class Wardrobe
     private void Strap(Vector3 side, Prop prop)
     {
         Use(0, Weave.Jute, new("a58c5e"), prop);
-        float brow = Brow + .025f;
+        float brow = _brow + .025f;
         var c = new Vector3(0, brow, _r.Bind[_r.Crown].Origin.Z + .02f);
         Weave2((u, v) =>
         {
