@@ -67,6 +67,35 @@ public class PressTests
         Assert.True(walk.Worst > -.004f, $"in each other by {-walk.Worst * 1000:0} mm");
     }
 
+    [Theory]
+    [InlineData(0, .675f)]
+    [InlineData(MathF.PI, .515f)]
+    public void TheDoorwayStartsAtTheNearEndOfALoad(float yaw, float near)
+    {
+        var porter = new Passer { At = new(-.4f, 0), Yaw = yaw, Busy = Busy.Fixed, Build = new(.105f, .145f, .39f, .23f) };
+        var walk = new Walk(new(0, 1.05f), North, porter);
+
+        walk.Go(North, 2.55f, 1 / 60f);
+
+        Assert.Equal(near, Assert.IsType<Gap>(walk.Press.Doorway).Ahead, .001f);
+    }
+
+    [Theory]
+    [InlineData(-.55f, MathF.PI / 2, .175f)]
+    [InlineData(-.55f, -MathF.PI / 2, .015f)]
+    [InlineData(.55f, -MathF.PI / 2, .175f)]
+    [InlineData(.55f, MathF.PI / 2, .015f)]
+    public void TheDoorwayEndsAtTheInwardSideOfALoad(float x, float yaw, float edge)
+    {
+        var porter = new Passer { At = new(x, 0), Yaw = yaw, Busy = Busy.Fixed, Build = new(.105f, .145f, .39f, .23f) };
+        var walk = new Walk(new(0, 1.05f), North, porter);
+
+        walk.Go(North, 2.55f, 1 / 60f);
+
+        var gap = Assert.IsType<Gap>(walk.Press.Doorway);
+        Assert.Equal(edge, x < 0 ? gap.Left : -gap.Right, .001f);
+    }
+
     [Fact]
     public void AnOrdinaryPassageIsWalkedStraight()
     {
