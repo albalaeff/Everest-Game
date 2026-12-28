@@ -129,6 +129,7 @@ internal sealed class FlagLines(Kit kit, Node3D under)
                     foreach (var (at, t) in new[] { (p + top, t0), (p + foot, t0), (q + foot, t1), (p + top, t0), (q + foot, t1), (q + top, t1) }) Rope(tool, at, Vector3.Back, one.Phase, t);
                 }
             }
+        tool.Index();
         return new()
         {
             Name = "FlagShade" + under.GetChildCount(), Mesh = tool.Commit(), Position = middle, MaterialOverride = kit.Flag, VisibilityRangeBegin = begin, VisibilityRangeEnd = 160,
@@ -140,6 +141,8 @@ internal sealed class FlagLines(Kit kit, Node3D under)
     internal void Tie()
     {
         if (_ropes == null) return;
+        // Adjacent faces with different normals or wind phases keep separate vertices.
+        _ropes.Index();
         under.AddChild(new MeshInstance3D
         {
             Name = "FlagRopes" + under.GetChildCount(), Mesh = _ropes.Commit(), MaterialOverride = kit.Flag, VisibilityRangeEnd = 160, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 1

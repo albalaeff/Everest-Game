@@ -41,64 +41,73 @@ vec3 second(float seed) {
 }
 
 void vertex() {
-	int row = int(floor(INSTANCE_CUSTOM.x + .5)), next = int(floor(INSTANCE_CUSTOM.y + .5));
-	ivec4 b = ivec4(CUSTOM0 * 255. + .5);
-	mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
-	if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
-	if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
-	if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
-	v_rest = VERTEX;
-	v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
-	vec4 p = vec4(VERTEX, 1.);
-	// Now and then everybody blinks.
-	float lid = fract(UV2.y);
-	if (lid > .001 && lid < .5) {
-		float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
-		float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
-		float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
-		p.yz += vec2(-1., .22) * lid * .05 * shut;
-	}
-	VERTEX = (p * m).xyz;
-	if (UV2.x > 255.5) {
-		// A skirt's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
-		float low = smoothstep(.5, .2, v_rest.y);
-		VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
-		VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
-		// In front it falls straight from the knee, whichever way the shin goes on behind it.
-		float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
-		VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
-		// At a stride it spans from the one leg back to the other, and there its front and its back would run into each other:
-		// each keeps to its own side of that line.
-		vec4 shin = vec4(0., min(v_rest.y, .5), 0., 1.);
-		float stride = (shin * joint(shins.x, row, next, INSTANCE_CUSTOM.z)).z - (shin * joint(shins.y, row, next, INSTANCE_CUSTOM.z)).z;
-		VERTEX.x -= clamp(stride * .25, -.06, .06) * smoothstep(.95, .5, v_rest.y) * smoothstep(.2, .03, abs(v_rest.x)) * clamp(v_rest.z * 10., -1., 1.);
-		// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round, and
-		// beneath, the seat presses it flat against the thighs: both only as far as the thighs lie down there, or what is
-		// beneath comes up through the lap.
-		float upright = (vec4(0., 1., 0., 0.) * m).y, lying = max(0., (vec4(0., 0., 1., 0.) * m).y);
-		float lap = lying * smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
-		VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
-		VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
-	}
-	NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
-	// Lanes are lit from the strip of sky above: undersides and low folds go dark.
-	v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
 	int kind = int(UV2.x + .5), more = int(UV2.y + .5);
 	int prop = more & 15, dye = (more >> 4) & 3;
-	// The spare channels of a live pose carry the drag of this particular person.
-	// A stitched-down edge has zero freedom. The far meshes use only the bones.
-	if (row < 0 && more >= 64) {
-		vec2 lag = INSTANCE_CUSTOM.yz * (float(more >> 6) / 15.);
-		VERTEX.xz += lag;
+	v_rest = VERTEX;
+	v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
+	// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
+	// Collapse unequipped props to the same point before fetching any bone rows.
+	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
+		VERTEX = vec3(0.);
+		v_sky = 1.;
+	} else {
+		int row = int(floor(INSTANCE_CUSTOM.x + .5)), next = int(floor(INSTANCE_CUSTOM.y + .5));
+		ivec4 b = ivec4(CUSTOM0 * 255. + .5);
+		mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
+		if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
+		if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
+		if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
+		vec4 p = vec4(VERTEX, 1.);
+		// Now and then everybody blinks.
+		float lid = fract(UV2.y);
+		if (lid > .001 && lid < .5) {
+			float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
+			float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
+			float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
+			p.yz += vec2(-1., .22) * lid * .05 * shut;
+		}
+		VERTEX = (p * m).xyz;
+		if (UV2.x > 255.5) {
+			// A skirt's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
+			float low = smoothstep(.5, .2, v_rest.y);
+			VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
+			VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
+			// In front it falls straight from the knee, whichever way the shin goes on behind it.
+			float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
+			VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
+			// At a stride it spans from the one leg back to the other, and there its front and its back would run into each other:
+			// each keeps to its own side of that line.
+			vec4 shin = vec4(0., min(v_rest.y, .5), 0., 1.);
+			float stride = (shin * joint(shins.x, row, next, INSTANCE_CUSTOM.z)).z - (shin * joint(shins.y, row, next, INSTANCE_CUSTOM.z)).z;
+			VERTEX.x -= clamp(stride * .25, -.06, .06) * smoothstep(.95, .5, v_rest.y) * smoothstep(.2, .03, abs(v_rest.x)) * clamp(v_rest.z * 10., -1., 1.);
+			// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round, and
+			// beneath, the seat presses it flat against the thighs: both only as far as the thighs lie down there, or what is
+			// beneath comes up through the lap.
+			float upright = (vec4(0., 1., 0., 0.) * m).y, lying = max(0., (vec4(0., 0., 1., 0.) * m).y);
+			float lap = lying * smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
+			VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
+			VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
+		}
+		NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
+		// Lanes are lit from the strip of sky above: undersides and low folds go dark.
+		v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
+		// The spare channels of a live pose carry the drag of this particular person.
+		// A stitched-down edge has zero freedom. The far meshes use only the bones.
+		if (row < 0 && more >= 64) {
+			vec2 lag = INSTANCE_CUSTOM.yz * (float(more >> 6) / 15.);
+			VERTEX.xz += lag;
+		}
 	}
-	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) VERTEX = vec3(0.);
 	float seed = INSTANCE_CUSTOM.w;
 	v_kind = vec3(float(kind & 7), float((kind >> 3) & 31), seed);
-	// Skin tones of the hills and the plains; visitors (seed over 2) keep their own.
-	v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
-	// Those who were modelled dark need no more of it.
-	float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
-	v_skin = seed > 1.5 ? vec3(1.) : mix(vec3(1., .96, .92), v_skin, pale);
+	// Only body and face fragments read this flat varying. Visitors keep their own tone.
+	v_skin = vec3(1.);
+	if ((kind & 7) <= 1 && seed <= 1.5) {
+		v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
+		// Those who were modelled dark need no more of it.
+		float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
+		v_skin = mix(vec3(1., .96, .92), v_skin, pale);
+	}
 	v_dye = dye == 1 ? linear(COLOR.rgb) : dye == 2 ? second(seed) : vec3(1.);
 	v_tint = vec4(linear(CUSTOM2.rgb), CUSTOM2.a);
 }

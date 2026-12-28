@@ -408,18 +408,22 @@ void fragment() {
         float mask = smoothstep(shell.z, shell.z + 19., far);
         vec2 f = vec2(fract(cell.x), fract(cell.y));
         float soft = clamp(fwidth(cell.x) * .5, .004, .3), rise = clamp(fwidth(cell.y) * .5, .004, .3);
-        float half_width = .27 + .09 * age;
-        float hole = (1. - smoothstep(half_width - soft, half_width + soft, abs(f.x - .5)))
-            * smoothstep(.27 - rise, .27 + rise, f.y) * (1. - smoothstep(.76 - rise, .76 + rise, f.y));
-        float bar = 1. - smoothstep(.012, .03 + soft, abs(abs(f.x - .5) - half_width * .33));
-        float room = hash(floor(cell) + floor(seed * 59.));
-        vec3 dark = mix(vec3(.035, .05, .062) * (.6 + room), other * .7, bar * .5);
-        dark += vec3(.05, .07, .09) * smoothstep(.2, .8, f.y);
-        base = mix(base, dark, hole * mask);
-        float ledge = 1. - smoothstep(.035, .06 + rise, abs(f.y - .035));
-        base = mix(base, mix(vec3(.42, .39, .34), other, .3), ledge * mask * .75);
-        base *= 1. - .35 * mask * smoothstep(.86, 1., f.y);
-        glow += vec3(.55, .30, .11) * power * mask * hole * step(.6, room);
+        // Keep the screen derivatives above the distance branch at the transition.
+        // Close up, the real windows cover this wall and the painted layer contributes zero.
+        if (mask > 0.) {
+            float half_width = .27 + .09 * age;
+            float hole = (1. - smoothstep(half_width - soft, half_width + soft, abs(f.x - .5)))
+                * smoothstep(.27 - rise, .27 + rise, f.y) * (1. - smoothstep(.76 - rise, .76 + rise, f.y));
+            float bar = 1. - smoothstep(.012, .03 + soft, abs(abs(f.x - .5) - half_width * .33));
+            float room = hash(floor(cell) + floor(seed * 59.));
+            vec3 dark = mix(vec3(.035, .05, .062) * (.6 + room), other * .7, bar * .5);
+            dark += vec3(.05, .07, .09) * smoothstep(.2, .8, f.y);
+            base = mix(base, dark, hole * mask);
+            float ledge = 1. - smoothstep(.035, .06 + rise, abs(f.y - .035));
+            base = mix(base, mix(vec3(.42, .39, .34), other, .3), ledge * mask * .75);
+            base *= 1. - .35 * mask * smoothstep(.86, 1., f.y);
+            glow += vec3(.55, .30, .11) * power * mask * hole * step(.6, room);
+        }
     }
     vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
     vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);

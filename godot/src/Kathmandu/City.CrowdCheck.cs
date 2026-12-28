@@ -34,6 +34,16 @@ public partial class City
                 var kind = a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
                 var bones = a[(int)Mesh.ArrayType.Custom0].AsByteArray();
                 var weights = a[(int)Mesh.ArrayType.Custom1].AsByteArray();
+                // An unequipped prop collapses to one point before skinning. A
+                // triangle shared with the body would still need its original shading.
+                var indices = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+                int PropAt(int k) => (int)(kind[indices[k]].Y + .5f) & 15;
+                for (int k = 0; k < indices.Length; k += 3)
+                {
+                    if (PropAt(k) == PropAt(k + 1) && PropAt(k) == PropAt(k + 2)) continue;
+                    yield return $"mixed prop triangle {id} level {l} at {k / 3}";
+                    break;
+                }
                 int cloth = 0;
                 for (int i = 0; i < positions.Length; i++)
                 {
