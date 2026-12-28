@@ -227,6 +227,11 @@ public partial class City
             using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
             Handle(camera);
             await frames(18);
+            if (render != null)
+            {
+                await InspectTraveller(render);
+                await frames(3);
+            }
             float left = 1, right = 0, path = 1, walk = 0, run = 0;
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
@@ -292,6 +297,40 @@ public partial class City
             await CheckFollowClearance(frames, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
+        }
+    }
+
+    // The regular follow camera only sees the back. Inspect the same posed
+    // passenger at arrivals without changing their stance or the player's lens.
+    private async Task InspectTraveller(Action<string, Image> render)
+    {
+        var view = new Camera3D { Far = _camera.Far };
+        bool hud = _hud.Visible;
+        AddChild(view);
+        try
+        {
+            _hud.Visible = false;
+            view.MakeCurrent();
+            var floor = _traveller.BodyCentre - Vector3.Up * .97f;
+            async Task Shot(string name, Vector3 offset, float height, float fov)
+            {
+                view.Fov = fov;
+                view.GlobalPosition = floor + offset.Rotated(Vector3.Up, _yaw);
+                view.LookAt(floor + Vector3.Up * height);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                render(name, image);
+            }
+            await Shot("traveller-portrait", new(.38f, 1.61f, -.95f), 1.53f, 34);
+            await Shot("traveller-profile", new(-.79f, 1.63f, -.33f), 1.61f, 31);
+            await Shot("traveller-jacket", new(-.5f, 1.34f, -1.45f), 1.32f, 40);
+            await Shot("traveller-outfit", new(.74f, 1.14f, -2.1f), .92f, 49);
+        }
+        finally
+        {
+            _camera.MakeCurrent();
+            _hud.Visible = hud;
+            view.QueueFree();
         }
     }
 
@@ -362,16 +401,20 @@ internal sealed partial class Traveller
         return high;
     }
 
-    // Surface 0 is the clothed body. Test the animated vertices in the actual
+    // Test the clothes and bare hands in the actual
     // camera frustum, excluding the hidden face and the shadow-only copy.
     internal bool BodyInView(Camera3D camera)
     {
         using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
-        using var arrays = pose.SurfaceGetArrays(0);
-        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var world = _skin.GlobalTransform;
-        foreach (var point in points)
-            if (camera.IsPositionInFrustum(world * point)) return true;
+        for (int surface = 0; surface < pose.GetSurfaceCount(); surface++)
+        {
+            if (surface == FaceSurface) continue;
+            using var arrays = pose.SurfaceGetArrays(surface);
+            var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            foreach (var point in points)
+                if (camera.IsPositionInFrustum(world * point)) return true;
+        }
         return false;
     }
 }
