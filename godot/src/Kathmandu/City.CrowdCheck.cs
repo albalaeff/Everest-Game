@@ -44,13 +44,26 @@ public partial class City
                     yield return $"mixed prop triangle {id} level {l} at {k / 3}";
                     break;
                 }
+                // A load-bearing strap stays on each side of the chest. It may follow the
+                // skeleton, but must never receive the flutter of a scarf or skirt.
+                int left = 0, right = 0, shell = 0;
+                bool slider = false;
                 int cloth = 0;
                 for (int i = 0; i < positions.Length; i++)
                 {
                     int bits = Mathf.RoundToInt(kind[i].X);
+                    var surface = (Weave)((bits >> 3) & 31);
+                    Vector3 at = positions[i];
+                    if (surface == Weave.Steel && at.Z < -.12f) slider = true;
+                    if (surface == Weave.Shell && at.Z < -.12f) shell++;
+                    if (surface == Weave.Binding && at.Z > .06f && at.Y > 1.08f && at.Y < 1.55f && kind[i].Y < 64)
+                    {
+                        if (at.X < -.04f) left++;
+                        if (at.X > .04f) right++;
+                    }
                     if ((bits & 7) != (int)Part.Cloth) continue;
                     cloth++;
-                    var weave = (Weave)((bits >> 3) & 31);
+                    var weave = surface;
                     fabrics.Add(weave);
                     int total = 0;
                     bool valid = true;
@@ -66,6 +79,9 @@ public partial class City
                     }
                 }
                 if (cloth == 0) yield return $"missing garment {id} level {l}";
+                if (l == 0 && look.Cut is ('b' or 'g' or 't' or 'x') &&
+                    (!slider || shell < 100 || Math.Min(left, right) < 18))
+                    yield return $"incomplete pack {id} shell {shell} slider {slider} fitted straps {left}/{right}";
                 checkedMeshes++;
             }
         }
