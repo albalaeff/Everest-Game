@@ -2,7 +2,7 @@
 
 [Asan's people](kathmandu-asan.md#the-crowd) · [Everyday life](kathmandu-life.md) · [Animation inventory](kathmandu-animation.md) · [Traffic](kathmandu-traffic.md) · [Player controls](../godot/KATHMANDU.md)
 
-The player and the people of the city share the ground they walk on. People see the player come, make the room they have, and feel it when somebody pushes past. The rules are plain C# without the engine ([Core/Kathmandu/Crowds](../godot/src/Core/Kathmandu/Crowds)), so a walk through a crowd runs in a test in milliseconds. Asan's 200 people and the 705 of the other streets follow the same ones.
+The player and the people of the city share the ground they walk on. People see the player come, make the room they have, and feel it when somebody pushes past. The rules are plain C# without the engine ([Core/Kathmandu/Crowds](../godot/src/Core/Kathmandu/Crowds)), so a walk through a crowd runs in a test in milliseconds. Asan's 200 people, the 300 who come to the Boudhanath Stupa and the 670 of the other streets follow the same ones.
 
 ## Walking through people
 
@@ -38,6 +38,25 @@ Men mostly turn their chest to whoever squeezes past and women their back, as wa
 
 People also keep out of each other's way: round whoever stands on the pavement, whoever comes over the zebra crossing or waits at the kerb. Whoever stops to look at a window or to talk does so by the wall, not in the middle.
 
+## Round the stupa
+
+Up to 300 people are at the [Boudhanath Stupa](kathmandu-boudhanath.md), and each of them came for something ([Kora](../godot/src/Core/Kathmandu/Crowds/Kora.cs), which knows nothing of the engine).
+
+| Hour | On the square | Who comes most |
+| --- | --- | --- |
+| 5:30 to 8:30 | 300 | The devout, elders, monks and nuns |
+| 10:30 to 15:00 | 160 | Visitors from abroad, neighbours |
+| 17:00 to 19:00 | 300 | Everybody; from half past three till after five also children on their way home |
+| After 22:00 | 10 | A few of the devout |
+
+Rain keeps nearly half of them away.
+
+- **The walk round** goes clockwise, with the stupa on the right, each at their own pace from 0.6 to 1.25 m/s. Half of them came with somebody: two walk side by side, three or four in a loose bunch, and they slow down or wait for whoever falls back. Some pray on their way, with beads or a prayer wheel of their own. Some of those alone go close along the wall, a hand on its wheels.
+- **The stops** are beside the path and never across it: a niche of the wheel wall, the great wheel, the butter lamps, the shrine, the figurines, a table or a window of the shops, a bench, a picture of the stupa. A company finds a place where nobody has to walk through it and stands in a ring; one speaks and the others look at them, and then it is another's turn.
+- **What is begun is finished.** Somebody with a taper in a lamp or a palm on a wheel looks round when the player squeezes by, but ends the stroke first. After a stop they go on round, and after as many rounds as they meant to walk they leave.
+- **Coming and going.** They come in by the four lanes from 88 m away. Nobody appears or vanishes where the player can see it.
+- **Making way for each other** ([Kora.Walk](../godot/src/Core/Kathmandu/Crowds/Kora.Walk.cs)). Everybody looks ahead along a few ways to go and takes the one that costs least: off the others, not far from their own track, not to and fro.
+
 ## Figures
 
 Nobody slides, and nobody snaps into a pose.
@@ -46,7 +65,8 @@ Nobody slides, and nobody snaps into a pose.
 - **From one thing to the next.** The nearest people are posed on the spot by [Live](../godot/src/Kathmandu/Crowds/Live.cs): starting, stopping and changing what they do are blended over the feet that stand. What the contact does comes on top: the shoulders against the hips, the lean, the elbows, the eyes before the head before the chest.
 - **Arms** ([Elbow](../godot/src/Kathmandu/Crowds/Elbow.cs)) lie on what each person wears, measured on their own clothes, and bend round whoever is next to them. The player's own arms do the same.
 - **Small things** go on by themselves, each with its own clock: a glance at a window or at whoever speaks, a hand at the bag strap or the shawl, folded arms, the weight on the other leg.
-- **Clothes.** 61 looks from 31 figures, made by Asan's [Wardrobe](kathmandu-asan.md#the-crowd). Sizes differ by a few centimetres, dyes from person to person.
+- **Clothes.** 106 looks from 43 figures, made by Asan's [Wardrobe](kathmandu-asan.md#the-crowd). Besides Asan's saris, kurtas and school uniforms there are Tibetan dresses with the striped apron, the robes of monks and nuns, topis and felt hats, down jackets, knitted caps and shawls, and visitors with a daypack. Who wears what goes by where they are and what they do there. Sizes differ by a few centimetres, dyes and skin from person to person, and two who look alike aren't put next to each other.
+- **A skirt** hangs from the hips and the knees and not from the shins: it falls straight in front of a bent leg, follows a heel only part of the way, and sinks into the lap of whoever sits down.
 
 | Distance | How they are drawn |
 | --- | --- |
@@ -65,14 +85,17 @@ The distances grow with a narrower field of view.
 | src/Kathmandu/Crowds: `Passage` | The rules at the engine's walls: the capsule, the slide along a wall, `IThrong` for whoever has people to offer |
 | `Figure`, `Troupe`, `Live`, `Elbow` | Somebody to draw, everybody drawn, the near ones posed |
 | `Traveller.Crowd` | The player's own body: short sideways steps, leading shoulder, forearm |
-| `Asan/Crowd.Near`, `StreetLife.People`, `StreetLife.Round` | The two crowds that use it |
+| `Asan/Crowd.Near`, `StreetLife.People`, `StreetLife.Round` | Asan and the streets |
+| Core/…/Crowds: `Kora`, `Kora.Stops`, `Kora.Walk` | The people at the stupa: who comes when, where they stop, how they walk |
+| `Visitors`, `Visitors.Manner`, `Handful` | How they look: clothes, gestures, what is in their hands |
+| `Asan/Looks`, `Asan/Wardrobe`, `.Cut`, `.Worn`, `.Trims` | The looks; cloth cut from the body, draped over what is worn, hats and packs |
 
 A new crowd implements `IThrong`: it says who is near and what each is busy with, adds `Off` and the turn to where it draws them, and lets `Press.Past` have a say in every step near the player.
 
 ## Checks
 
 - **Tests:** `dotnet test tests --filter Crowds` walks the player through gaps, groups, walls and oncoming people, with keys in and positions out.
-- **In the city:** six cases played with the keys, and people watched for jumps, spins, walls and each other. Hosted CI runs the first line on every pull request.
+- **In the city:** six cases played with the keys, and people watched for jumps, spins, jerks, walls, each other and look-alikes. Hosted CI runs the first line on every pull request.
 
   ```sh
   EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,road,stupa godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn   # KTM CROWD PASS

@@ -86,6 +86,12 @@ public sealed class Kite : Winged
             case Soaring.Leave: Leave(dt); break;
             default: Sit(dt); break;
         }
+        // The thin whinny that is heard over the whole city.
+        if (!_sky.Roost && Doing is Soaring.Soar or Soaring.Glide or Soaring.Patrol or Soaring.Perch && (Silence -= dt) < 0)
+        {
+            Call("kite", 1, Doing == Soaring.Perch ? .7f : 1, 1.7f);
+            Silence = Told(35, 110);
+        }
         Show();
     }
 

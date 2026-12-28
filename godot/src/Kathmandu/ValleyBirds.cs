@@ -22,6 +22,7 @@ internal sealed class ValleyBirds
     private readonly List<IFeathered> _roving = [];
     private readonly Spray _spray;
     private readonly Ripples _ripples;
+    private readonly BirdVoices _voices;
     private float _storm;
 
     internal Raft Raft { get; }
@@ -62,6 +63,7 @@ internal sealed class ValleyBirds
         _pigeons = Plumed.Pigeons(_wild, _roving.Count);
         _spray = new(_wild, ValleyTerrain.Waterline);
         _ripples = new(water, river.Flow);
+        _voices = new(_wild);
         // Where each duck is on the water, for whoever looks for it.
         for (int i = 0; i < Raft.Birds.Count; i++)
         {
@@ -88,6 +90,9 @@ internal sealed class ValleyBirds
         return (Winged?)Raft.Birds.Find(b => Now(b.Doing, b.Since)) ?? Air.Kites.Find(k => Now(k.Doing, k.Since) && Math.Abs(k.At.X - Middle) < 260);
     }
 
+    /// <summary>Walls and a car's doors keep much of their calls out.</summary>
+    internal void Hear(bool inside, bool cabin) => _voices.Muffled = inside ? 13 : cabin ? 9 : 0;
+
     internal void Step(float dt, Vector3 camera, float rain, float hour)
     {
         _storm = Mathf.MoveToward(_storm, rain, dt * .16f);
@@ -102,6 +107,7 @@ internal sealed class ValleyBirds
         // Pigeons are on their roofs at night and in a downpour.
         bool out1 = daylight * (1 - _storm * .65f) > .4f;
         if (out1) foreach (var flock in _flocks) flock.Step(dt);
+        _voices.Step();
         for (int i = 0; i < _afloat.Count; i++)
         {
             var bird = Raft.Birds[i];
@@ -122,6 +128,7 @@ internal sealed class ValleyBirds
     {
         foreach (var cue in bird.Cues)
         {
+            _voices.Play(bird, cue, camera);
             if (cue.What != "splash" || G(cue.At).DistanceSquaredTo(camera) > 60 * 60) continue;
             _spray.Throw(G(cue.At), cue.Loud, G(bird.Going));
             _ripples.Ring(G(cue.At), cue.Loud);

@@ -19,6 +19,11 @@ internal static class Station
 
     internal static float Table(bool low) => low ? Low : High;
 
+    /// <summary>The wicks of the nearest lamps on a rack at the stupa, for one who stands before it, the first of them on the
+    /// right; and a taper's tip, from between the fingers that hold it.</summary>
+    internal static Vector3 Wick(int i) => new((i - 1.5f) * .138f, .893f, .643f);
+    internal static readonly Vector3 Taper = new Vector3(.149f, -.418f, .896f) * .235f;
+
     internal static Vector3 BuyerHeap(bool low) => low ? new(-.05f, Low, .74f) : new(-.1f, High, .62f);
     internal static Vector3 Buy(bool low, int i) => (low ? i == 0 ? new Vector3(-.13f, 0, .64f) : new(.05f, 0, .66f) : i == 0 ? new(-.2f, 0, .53f) : new(-.02f, 0, .55f))
         with { Y = Table(low) + Rise };

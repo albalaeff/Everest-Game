@@ -278,7 +278,7 @@ internal static partial class Fittings
         return s;
     }
 
-    // A café's parasol, its eight cloths in two colours.
+    // A café's parasol, its eight cloths in two colours, stretched tight.
     private static Shape Umbrella()
     {
         var s = new Shape(2.6f, 2.5f, 2.6f);
@@ -288,9 +288,9 @@ internal static partial class Fittings
         for (int i = 0; i < n; i++)
         {
             s.Use(Skin.Cloth, i % 2 == 0 ? Dye.First : Dye.Second);
-            s.Triangle(Rim(i, 0), Rim(i + 1, 0), top);
+            s.Triangle(Rim(i, 0), Rim(i + 1, 0), top, 0);
             s.Quad(Rim(i, -.17f), Rim(i + 1, -.17f), Rim(i + 1, 0), Rim(i, 0), true);
-            s.Use(Skin.Cloth, i % 2 == 0 ? Dye.First : Dye.Second, .6f).Triangle(Rim(i + 1, -.01f), Rim(i, -.01f), top with { Offset = new(0, -.02f, 0) });
+            s.Use(Skin.Cloth, i % 2 == 0 ? Dye.First : Dye.Second, .6f).Triangle(Rim(i + 1, -.01f), Rim(i, -.01f), top with { Offset = new(0, -.02f, 0) }, 0);
         }
         s.Use(Skin.Enamel, Dye.Steel).Rod(new(Vector3.Zero, Vector3.Zero), new(new(0, 1, 0), new(0, .06f, 0)), .05f);
         s.Small();

@@ -162,8 +162,9 @@ public partial class CityHud : Node2D
             string help = Game.AtDoor ? (Game.WalksUp ? "W A S D   Stay on foot     C   Camera     Esc   Pause" : "C   Camera     Esc   Pause") :
                 Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
-                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     I   Supplies     Esc   Locations" :
-                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     I   Supplies     J   Journal     Esc   Locations";
+                Game.GreetingRudi ? "G   Release     W A S D   Walk away     C   Camera     Esc   Pause" :
+                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Locations" :
+                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     G   Reach out to Rudi     I   Supplies     J   Journal     Esc   Locations";
             if (Game.Delivery == 1 && !Game.Driving)
             {
                 Rect(_width - 348, 25, 322, 58, _dark);
