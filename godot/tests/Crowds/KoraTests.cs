@@ -189,7 +189,7 @@ public class KoraTests(ITestOutputHelper output)
         bool gate = s.At.Y < 0 && MathF.Abs(s.At.X) < BoudhaPlan.Gate - .15f;
         Assert.False(off is < .15f and > -BoudhaPlan.Thick - .15f && !gate, what + " is in the wall");
         Assert.False(far > BoudhaPlan.Fronts - .05f && !BoudhaPlan.OnLane(s.At.X, s.At.Y, -.12f) && s.Halt?.Reason != Reason.GreatWheel && !(s.Party.Stage == Stage.Round && far < BoudhaPlan.Fronts + .8f), what + " is in a house");
-        if (off > .3f && far < BoudhaPlan.Fronts - .5f && s.Halt?.Reason != Reason.Bench && s.Sat == 0) Assert.True(Kora.Open(s.At, -.02f) || BoudhaPlan.OnLane(s.At.X, s.At.Y, .4f), what + " is in something");
+        if (off > .3f && far < BoudhaPlan.Fronts - .5f && s.Halt?.Reason != Reason.Bench && s.Sat == 0) Assert.True(Kora.Open(s.At, s.There ? -.02f : .1f) || BoudhaPlan.OnLane(s.At.X, s.At.Y, .4f), what + " is in something");
     }
 
     /// <summary>The player among them.</summary>

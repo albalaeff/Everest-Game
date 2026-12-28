@@ -320,7 +320,7 @@ internal sealed partial class Visitors
         var pass = g.Soul.Pass;
         (g.Look, g.Index, g.Passer) = (look, -1, pass);
         (g.Dye, g.Size, g.Seed) = (look.Dyes[_dice.Next(look.Dyes.Length)], look.Size * (.955f + .09f * Any()), Troupe.Tone(look, Any()));
-        (pass.Open, pass.Temper, pass.Build) = (!look.Rig.Woman, .8f + .4f * Any(), look.Rig.Woman ? new(.095f * g.Size, .135f * g.Size) : new(.105f * g.Size, .145f * g.Size));
+        (pass.Open, pass.Temper, pass.Build) = (!look.Rig.Woman, .8f + .4f * Any(), look.Room(g.Size));
         Mouths.Give(pass, look, Any());
         var (from, _) = look.Rows[Clip.Photo];
         Transform3D left = look.Moves.Palms[(from + 75) * 2], right = look.Moves.Palms[(from + 75) * 2 + 1];

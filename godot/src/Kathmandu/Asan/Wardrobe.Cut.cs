@@ -16,8 +16,9 @@ internal sealed partial class Wardrobe
     }
 
     /// <summary>A garment over the trunk and arms, down to <paramref name="low"/> and out to a point on the arm (1 the elbow, 2 the
-    /// wrist). The neckline is a ring at <paramref name="high"/>, open in front by <paramref name="vee"/> metres more if asked. A
-    /// monk's shawl is worn <paramref name="aslant"/>: over the left shoulder and under the right arm, in folds along its edge. A
+    /// wrist), or below 0 without sleeves, its armholes cut so many metres in from the shoulders. The neckline is a ring at
+    /// <paramref name="high"/>, open in front by <paramref name="vee"/> metres more if asked. A monk's shawl is worn
+    /// <paramref name="aslant"/>: over the left shoulder and under the right arm, in folds along its edge. A
     /// <paramref name="wrap"/> goes round both, drawn up to the left one, and its folds fan out from there.</summary>
     internal void Cover(float low, float high, float sleeve, float ease, int smooth = 3, bool under = false, float vee = 0, float slope = .42f, bool aslant = false, bool wrap = false)
     {
@@ -52,7 +53,7 @@ internal sealed partial class Wardrobe
             if (vee > 0 && p.Z > neck.Z) collar = Min(collar, (Abs(p.X) - (p.Y - tip) * slope) * .9f);
             if (aslant) collar = Min(collar, Aslant(p));
             float hem = wrap ? low + .22f * Mathf.Clamp(p.X + .1f, 0, .3f) : low;
-            return new(p.Y - hem, collar, ((aslant && p.X < 0 ? .4f : wrap ? sleeve - 2.2f * p.Z : sleeve) - Reach(p, i)) * .27f);
+            return new(p.Y - hem, collar, sleeve < 0 ? Armhole(p, i, -sleeve) : ((aslant && p.X < 0 ? .4f : wrap ? sleeve - 2.2f * p.Z : sleeve) - Reach(p, i)) * .27f);
         }
         var inside = new float[_head];
         var near = new bool[_head];
@@ -112,7 +113,7 @@ internal sealed partial class Wardrobe
         {
             int one = 0, other = 0;
             for (int k = 0; k < 3; k++) if (_along[faces[f + k]] >= 0) { if (_v[faces[f + k]].At.X > 0) one++; else other++; }
-            int arm = one > 1 ? 0 : other > 1 ? 1 : -1;
+            int arm = sleeve < 0 ? -1 : one > 1 ? 0 : other > 1 ? 1 : -1;
             float girth = arm < 0 ? Trunks : Sleeves, least = 9, most = -9;
             piece.Clear();
             for (int k = 0; k < 3; k++)
@@ -176,6 +177,19 @@ internal sealed partial class Wardrobe
                 _i.AddRange([Sewn(cut[0], arm), Sewn(cut[k - 1], arm), Sewn(cut[k], arm)]);
             }
         if (ease > .015f) Turn(first, rims, ease * .75f);
+    }
+
+    // How far a point lies from the hole for an arm: nearly straight down from the shoulder, and in a round under the arm. Seen
+    // from the front, as the figures are modelled with their arms half raised.
+    private float Armhole(Vector3 p, int i, float deep)
+    {
+        const float low = .085f;
+        int side = p.X > 0 ? 0 : 1;
+        var joint = _r.Bind[_r.Arms[side].Upper].Origin;
+        float x = Abs(p.X) - Abs(joint.X), y = p.Y - joint.Y + .02f;
+        if (y > 0) return .2f * y - deep - x;
+        float far = Sqrt(x * x + y * y), under = x > 0 ? -y - low : far - far / Sqrt(x * x / deep / deep + y * y / low / low);
+        return y > -.06f ? under : Min(under, (.35f - Down(p, i, side).Held) * .1f);
     }
 
     private static (int, int, int) Place(in Corner c) => ((int)Round(c.V.At.X * 5000), (int)Round(c.V.At.Y * 5000), (int)Round(c.V.At.Z * 5000));

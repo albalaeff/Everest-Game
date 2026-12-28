@@ -343,7 +343,8 @@ internal sealed partial class StreetLife
             {
                 body.Velocity = velocity;
                 body.MoveAndSlide();
-                body.Position = Ground(body.Position);
+                // A dog that gets up beside them shoves them off, but not all in one tick.
+                body.Position = Ground(start + (body.Position - start).LimitLength((velocity.Length() + 1) * dt));
             }
             else body.Position = Ground(body.Position + velocity * dt);
         }

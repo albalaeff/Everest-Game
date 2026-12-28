@@ -102,7 +102,7 @@ public partial class CrowdLab : Node3D, IThrong
         foreach (var m in _people)
         {
             if (m.At.DistanceSquaredTo(at) > within * within) continue;
-            var p = m.Passer ??= new Passer { Open = !m.Look.Rig.Woman, Build = m.Look.Rig.Woman ? new(.095f, .135f) : new(.105f, .145f), Temper = .85f + m.Seed % 1 * .4f };
+            var p = m.Passer ??= new Passer { Open = !m.Look.Rig.Woman, Build = m.Look.Room(m.Size), Temper = .85f + m.Seed % 1 * .4f };
             (p.At, p.Yaw, p.Going, p.Busy) = (Passage.Plan(m.At), m.Yaw, m.Going, m.Busy);
             into.Add(p);
         }
@@ -134,7 +134,7 @@ public partial class CrowdLab : Node3D, IThrong
                 m.At += new Vector3(going.X, 0, going.Y) * dt;
                 m.Speed += (going.Length() - m.Speed) * (1 - Mathf.Exp(-dt * 12));
                 if (m.Speed > .1f) m.Yaw = Mathf.LerpAngle(m.Yaw, Mathf.Atan2(going.X, going.Y), 1 - Mathf.Exp(-dt * 6));
-                m.Begin(m.Speed > .12f ? Clip.Walk : Clip.Stand);
+                m.Begin(m.Look.Load != Prop.Always ? Clip.WalkLoad : m.Speed > .12f ? Clip.Walk : Clip.Stand);
             }
             if (Acting.Gait(m.Clip)) m.Stride(dt);
             else m.Frame = Mathf.PosMod(m.Frame + dt * Acting.Rate, m.Look.Rows[m.Clip].Count);
@@ -258,7 +258,7 @@ public partial class CrowdLab : Node3D, IThrong
                     var m = new Man { Look = look, At = new(at[0], 0, at[1]), Yaw = Mathf.DegToRad(N(a[3])), Size = look.Size, Seed = .137f + _people.Count * .271f, Busy = Busy.Idle, Dye = look.Dyes[_people.Count % look.Dyes.Length] };
                     if (a.Length > 4 && a[4] != "") m.Busy = Enum.Parse<Busy>(a[4]);
                     if (a.Length > 5 && a[5] != "") m.Clip = Enum.Parse<Clip>(a[5]);
-                    if (a.Length > 6) (m.Going, m.Clip) = (new(Ns(a[6])[0], Ns(a[6])[1]), Clip.Walk);
+                    if (a.Length > 6) (m.Going, m.Clip) = (new(Ns(a[6])[0], Ns(a[6])[1]), look.Load != Prop.Always ? Clip.WalkLoad : Clip.Walk);
                     m.Props = look.Load == Prop.Always ? 0u : 1u << ((int)look.Load - 1);
                     _people.Add(m);
                     return;

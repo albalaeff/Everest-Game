@@ -52,8 +52,7 @@ internal sealed partial class Crowd : IThrong
         if (Squats(s.Clip) || s.Clip == Clip.Rest) return new(.13f * s.Size, .21f * s.Size);
         // With a crate before the belly.
         if (s.Haul is { Hands: not null }) return new(.15f, .2f);
-        float pack = !s.Laden ? 0 : s.Look.Load == Prop.Doko ? .24f : .16f;
-        return s.Look.Rig.Woman ? new(.095f * s.Size, .135f * s.Size, pack) : new(.105f * s.Size, .145f * s.Size, pack);
+        return s.Look.Room(s.Size, s.Laden);
     }
 
     // Somebody on their way goes on from where they have been pushed to.

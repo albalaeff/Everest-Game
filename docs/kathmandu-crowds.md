@@ -17,7 +17,7 @@ The keys, the camera and the pace of a free walk are as they were. What comes of
 | **Blocked** | Nobody there has room | The player stands against them, a forearm half raised, and can turn, wait or back out. |
 
 - **The player stays in charge.** The rules only ever take speed away. They don't steer to a gap, pull through it or carry on when the key is let go: the player stands within 3 cm, still sideways if there is no room to square up, and back is back out, the same shoulder last.
-- **Bodies are solid.** Seen from above everybody is a rounded bar, as wide as their shoulders and as deep as their chest, a basket or a sack on the back included. Nobody gets nearer than 8 mm to anybody. A gap that closes stops the player; the collision shape follows the shoulders and is never made thinner than the body.
+- **Bodies are solid.** Seen from above everybody is a rounded bar, as wide as their shoulders and as deep as their chest. Whatever they carry is part of it: a sack, a basket or a daypack behind, a porter's bent head in front. How far those reach is measured from the finished figure (`Look.Room`). Nobody gets nearer than 8 mm to anybody. A gap that closes stops the player; the collision shape follows the shoulders and is never made thinner than the body.
 - **Behind something slower.** A cart, a cow or a car that goes on ahead is followed at its pace, 5 cm off. Whatever stands is as hard as a wall.
 - **One reaction at a time.** After a shove somebody doesn't react again for 2 to 2.6 s, after a brush for about 2 s, and nobody is ever more than half a metre from their place. They walk back when the player is well past.
 
@@ -41,7 +41,7 @@ Men mostly turn their chest to whoever squeezes past and women their back, as wa
 
 **The dog** Rudi goes with the player and has no body of his own in the engine. Whoever comes his way steps round him on the side away from the player (`Press.Dog`). Where there is no room for that they stop before him, and he gets up and goes. When the player squeezes between two people, he looks for his own way round them.
 
-People also keep out of each other's way: round whoever stands on the pavement, whoever comes over the zebra crossing or waits at the kerb. Whoever stops to look at a window or to talk does so by the wall, not in the middle.
+People also keep out of each other's way: round whoever stands on the pavement, whoever comes over the zebra crossing or waits at the kerb, and round a dog that lies in their way, also while they make room for the player. Whoever stops to look at a window or to talk does so by the wall, not in the middle.
 
 ## Round the stupa
 
@@ -60,7 +60,7 @@ Rain keeps nearly half of them away.
 - **The stops** are beside the path and never across it: a niche of the wheel wall, the great wheel, the butter lamps, the shrine, the figurines, a table or a window of the shops, a bench, a picture of the stupa. A company finds a place where nobody has to walk through it and stands in a ring; one speaks and the others look at them, and then it is another's turn.
 - **What is begun is finished.** Somebody with a taper in a lamp or a palm on a wheel looks round when the player squeezes by, but ends the stroke first. After a stop they go on round, and after as many rounds as they meant to walk they leave.
 - **Coming and going.** They come in by the four lanes from 88 m away. Nobody appears or vanishes where the player can see it.
-- **Making way for each other** ([Kora.Walk](../godot/src/Core/Kathmandu/Crowds/Kora.Walk.cs)). Everybody looks ahead along a few ways to go and takes the one that costs least: off the others, not far from their own track, not to and fro.
+- **Making way for each other** ([Kora.Walk](../godot/src/Core/Kathmandu/Crowds/Kora.Walk.cs)). Everybody looks ahead along a few ways to go and takes the one that costs least: off the others, not far from their own track, not to and fro. Two who stand together count as one, so nobody tries to get through between them. A table, a rack, a bench or a hut is kept 30 cm away from.
 
 ## A word with somebody
 

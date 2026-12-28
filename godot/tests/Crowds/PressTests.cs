@@ -33,6 +33,41 @@ public class PressTests
     }
 
     [Fact]
+    public void ALoadIsPartOfWhoeverIsBentUnderIt()
+    {
+        // Facing south, the sack to the north of him and his head to the south.
+        var porter = new Body(default, 0, new(.105f, .145f, .39f, .23f));
+        Body You(float x, float y) => new(new(x, y), 0, Man);
+        Assert.Equal(.02f, You(0, -.39f - .145f - .15f - .02f).From(porter).Gap, .001f);
+        Assert.Equal(.02f, You(0, .23f + .145f + .15f + .02f).From(porter).Gap, .001f);
+        for (float y = -.39f; y <= .23f; y += .03f) Assert.Equal(.02f, You(.105f + .145f + .115f + .15f + .02f, y).From(porter).Gap, .001f);
+        // It is all the same who of the two asks.
+        foreach (var you in new[] { You(0, -.7f), You(.1f, .5f), You(.4f, -.35f), You(-.45f, .1f) })
+        {
+            var (gap, away, _) = you.From(porter);
+            var (same, back, _) = porter.From(you);
+            Assert.Equal(gap, same, .001f);
+            Assert.True(Vector2.Dot(away, back) < -.99f);
+        }
+        Assert.Equal(.39f + .145f, porter.Reach(North), .001f);
+        Assert.Equal(.23f + .145f, porter.Reach(South), .001f);
+        Assert.Equal(.25f, porter.Reach(East), .001f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NobodyWalksIntoASackOrABentHead(bool behind)
+    {
+        var porter = new Passer { At = default, Yaw = behind ? MathF.PI : 0, Busy = Busy.Fixed, Build = new(.105f, .145f, .39f, .23f) };
+        var walk = new Walk(new(0, 2.4f), North, [porter]);
+        walk.Go(North, 2.55f, 1.2f);
+        Assert.True(walk.At.Y > (behind ? .39f : .23f) + .25f, $"as near as {walk.At.Y:0.00} m");
+        walk.Go(North, 2.55f, 2);
+        Assert.True(walk.Worst > -.004f, $"in each other by {-walk.Worst * 1000:0} mm");
+    }
+
+    [Fact]
     public void AnOrdinaryPassageIsWalkedStraight()
     {
         var walk = new Walk(new(0, 2.4f), North, Pair(1.3f));

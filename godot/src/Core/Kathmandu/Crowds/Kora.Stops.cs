@@ -30,12 +30,30 @@ internal sealed partial class Kora
     private readonly List<Halt> _halts = [];
     internal IReadOnlyList<Halt> All => _halts;
 
-    // Things to keep clear of: where along the ring in houses, how far out, and half their size.
-    private static readonly (float Slot, float Out, float Wide, float Deep)[] Solids =
+    // Things to keep clear of: which way along the ring, how far out, and half their size.
+    private static readonly (float Sin, float Cos, float Out, float Wide, float Deep)[] Solids =
     [
-        .. BoudhaSquare.Racks.Select(s => (s, BoudhaSquare.RackOut, 1.2f, .33f)), .. BoudhaSquare.Statues.Concat(BoudhaSquare.Goods.Select(g => g.At)).Select(s => (s, BoudhaSquare.TableOut, 1.05f, .46f)),
-        .. BoudhaSquare.Benches.Select(s => (s, BoudhaSquare.BenchOut, .83f, .22f)), (BoudhaSquare.LampHut, BoudhaSquare.LampHutOut, 1.55f, .75f)
+        .. BoudhaSquare.Racks.Select(s => Solid(s, BoudhaSquare.RackOut, 1.2f, .33f)), .. BoudhaSquare.Statues.Concat(BoudhaSquare.Goods.Select(g => g.At)).Select(s => Solid(s, BoudhaSquare.TableOut, 1.05f, .46f)),
+        .. BoudhaSquare.Benches.Select(s => Solid(s, BoudhaSquare.BenchOut, .83f, .22f)), Solid(BoudhaSquare.LampHut, BoudhaSquare.LampHutOut, 1.55f, .75f)
     ];
+
+    private static (float, float, float, float, float) Solid(float slot, float far, float wide, float deep) => (Sin(slot * BoudhaSquare.House), Cos(slot * BoudhaSquare.House), far, wide, deep);
+
+    // The way from the nearest of them to a place, no longer than a metre.
+    private static Vector2 Off(Vector2 at)
+    {
+        var least = new Vector2(1, 0);
+        if (at.LengthSquared() < 54 * 54) return least;
+        foreach (var (sin, cos, far, wide, deep) in Solids)
+        {
+            float x = at.X * cos - at.Y * sin, y = at.X * sin + at.Y * cos - far;
+            if (Abs(x) > wide + 1 || Abs(y) > deep + 1) continue;
+            x = CopySign(Max(0, Abs(x) - wide), x);
+            y = CopySign(Max(0, Abs(y) - deep), y);
+            if (x * x + y * y < least.LengthSquared()) least = new(x * cos + y * sin, y * cos - x * sin);
+        }
+        return least;
+    }
 
     /// <summary>Whether there is room for a body somewhere on the square, by the plan: off the wall, the houses, the lanes and what
     /// stands there.</summary>
@@ -44,14 +62,7 @@ internal sealed partial class Kora
         if (BoudhaPlan.FromWall(at.X, at.Y) < room + .08f || BoudhaPlan.OnLane(at.X, at.Y, room + .3f)) return false;
         float far = at.Length(), slot = Atan2(at.X, at.Y) / BoudhaSquare.House, off = (slot - Round(slot)) * BoudhaSquare.House;
         // Before the houses there are doorsteps.
-        if (far * Cos(off) > BoudhaPlan.Fronts - .3f - room) return false;
-        foreach (var solid in Solids)
-        {
-            var (sin, cos) = SinCos(solid.Slot * BoudhaSquare.House);
-            float x = Abs(at.X * cos - at.Y * sin) - solid.Wide, y = Abs(at.X * sin + at.Y * cos - solid.Out) - solid.Deep;
-            if (at.X * sin + at.Y * cos > 0 && new Vector2(Max(0, x), Max(0, y)).Length() < room) return false;
-        }
-        return true;
+        return far * Cos(off) <= BoudhaPlan.Fronts - .3f - room && Off(at).Length() >= room;
     }
 
     private void Halts(Func<Vector2, float, bool> free)
@@ -105,7 +116,8 @@ internal sealed partial class Kora
             {
                 Vector2[] spots = [out_ * far - way * .36f, out_ * far + way * .36f];
                 // In at a window one looks where there is one: not before a door, which is in the middle of a house.
-                if (reason == Reason.Window && Abs(slot - Round(slot)) < .17f || !spots.All(s => Fits(s, room))) continue;
+                // Nor behind a bench: one goes there and comes away straight from the path.
+                if (reason == Reason.Window && Abs(slot - Round(slot)) < .17f || !spots.All(s => Fits(s, room) && Enumerable.Range(1, 6).All(i => Open(s - out_ * (.3f * i), room)))) continue;
                 _halts.Add(reason == Reason.Window ? new(reason, spots, out_ * (BoudhaPlan.Fronts + .4f), 1.35f) : new(reason, spots, default, 20));
             }
             (last, turn) = (slot, turn + 1);
