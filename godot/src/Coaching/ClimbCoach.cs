@@ -138,7 +138,7 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
                 var at = new Vector3((float)spot.X, (float)spot.Y, (float)spot.Z);
                 var on = camera.UnprojectPosition(at);
                 bool behind = camera.IsPositionBehind(at);
-                if (!behind && inside.HasPoint(on))
+                if (!behind && float.IsFinite(on.X) && float.IsFinite(on.Y) && inside.HasPoint(on))
                 {
                     marks.Add(new MarkView(on, mark.Words, mark.Key));
                     continue;
