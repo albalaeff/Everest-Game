@@ -172,6 +172,11 @@ func _give_way(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3
     return across or _head_on_wait > 0
 
 
+# Read the hold set by the same advance call without changing any taxi state.
+func is_head_on_holding() -> bool:
+    return _head_on_wait > 0
+
+
 func advance(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3D, northbound: bool) -> bool:
     if dt <= 0:
         return false

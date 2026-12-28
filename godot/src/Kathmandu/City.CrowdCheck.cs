@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Everest.Core.Kathmandu.Crowds;
+using Everest.Kathmandu.Asan;
+using Everest.Interface;
+using Godot;
+using N2 = System.Numerics.Vector2;
+
+namespace Everest.Kathmandu;
+
+public partial class City
+{
+    // Where people are watched: a street of Thamel, an ordinary road, the lane to the palace, the stupa's path and the hall.
+    private static readonly (string Name, Vector3 At)[] Watched =
+    [
+        ("thamel", Streets.Thamel + Streets.P(2.85f, -34)), ("road", Streets.NewRoad + Streets.P(-20, 9)), ("durbar", Streets.Durbar + Streets.P(18, 12)),
+        ("stupa", Streets.Stupa + Streets.P(0, 55.4f)), ("hall", Streets.P(683, 151.2f))
+    ];
+
+    /// <summary>The player walks through people in six cases (City.CrowdCases.cs), and the people of the streets are watched for
+    /// EVEREST_KTM_CROWD seconds a place with the player standing by. "20,cases,thamel" does only some of it, and
+    /// "0,cases:gap+back" only some cases. Run it with --headless --fixed-fps 60, which is faster than the clock.</summary>
+    private async void WatchCrowd()
+    {
+        var c = CultureInfo.InvariantCulture;
+        string[] ask = OS.GetEnvironment("EVEREST_KTM_CROWD").Split(',');
+        int ticks = (int)(float.Parse(ask[0], c) * 60);
+        if (OS.GetEnvironment("EVEREST_KTM_HOUR") is { Length: > 0 } hour) _valley.Day.Advance((float)((float.Parse(hour, c) - _valley.Day.LocalHour + 24) % 24 * 300));
+        Trip.Clear();
+        Trip.Stow();
+        Vehicle.Driving = false;
+        for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        bool failed = false;
+        if (ask.Length == 1 || ask.FirstOrDefault(a => a.StartsWith("cases", StringComparison.Ordinal)) is { } cases)
+        {
+            var wrong = await Cases(ask.Length == 1 || !ask.Any(a => a.Contains(':')) ? "" : ask.First(a => a.Contains(':')).Split(':')[1]);
+            foreach (string what in wrong) GD.Print("KTM CROWD FAIL " + what);
+            failed = wrong.Count > 0;
+        }
+        foreach (var (name, at) in Watched)
+        {
+            if (ask.Length > 1 && !ask[1..].Contains(name)) continue;
+            var watch = new CrowdWatch(_life, GetWorld3D().DirectSpaceState);
+            var spot = at with { Y = _valley.Grade.Height(at) + .03f };
+            for (int i = 0; i < ticks + 120; i++)
+            {
+                _feet.Position = spot;
+                _feet.Velocity = Vector3.Zero;
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                if (i > 120) watch.Look(Player);
+            }
+            foreach (string line in watch.Report(name)) GD.Print(line);
+            failed |= watch.Failed;
+        }
+        GD.Print(failed ? "KTM CROWD FAILED" : "KTM CROWD PASS");
+        Screens.Leave(GetTree(), failed ? 1 : 0);
+    }
+}
+
+/// <summary>Watches people as they are drawn, against each other, against the walls and from tick to tick.</summary>
+internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D space)
+{
+    private sealed class Seen
+    {
+        internal Vector3 At;
+        internal float Yaw, Swing, Moon, Tread, Still;
+        internal bool Near;
+        internal int Tick;
+    }
+
+    private readonly Dictionary<object, Seen> _last = [];
+    private readonly SortedDictionary<string, (int Count, float Worst, string First)> _found = [];
+    private readonly HashSet<(string, object)> _told = [];
+    private readonly SortedDictionary<string, int> _clips = [];
+    private int _ticks, _samples, _walking, _talking, _aside, _middle, _most;
+    private float _speed;
+    private readonly HashSet<object> _met = [];
+
+    internal bool Failed => _found.Keys.Any(k => !k.StartsWith('('));
+
+    private void Tell(string what, object who, float bad, string where)
+    {
+        bool fresh = _told.Add((what, who));
+        var (count, worst, first) = _found.TryGetValue(what, out var f) ? f : (0, bad, "");
+        _found[what] = (count + (fresh ? 1 : 0), Math.Max(worst, bad), bad > worst || first == "" ? $"{bad:0.00}, {where}, t {_ticks / 60f:0.0}" : first);
+    }
+
+    internal void Look(Vector3 eye)
+    {
+        const float dt = 1 / 60f;
+        _ticks++;
+        var all = life.Sights().ToList();
+        _most = Math.Max(_most, all.Count);
+        foreach (var p in all)
+        {
+            _met.Add(p.Who);
+            float far = p.At.DistanceTo(eye);
+            if (!_last.TryGetValue(p.Who, out var last)) _last[p.Who] = last = new Seen { At = p.At, Yaw = p.Yaw, Swing = 99, Tick = _ticks, Near = p.Near };
+            string where = $"{p.What}, {far:0} m off";
+            if (last.Tick == _ticks - 1)
+            {
+                float step = ((p.At - last.At) with { Y = 0 }).Length(), swing = Mathf.AngleDifference(last.Yaw, p.Yaw) / dt;
+                if (step > .05f) Tell("jumps, m a tick", p.Who, step, where);
+                if (Math.Abs(swing) > 3.6f) Tell("spins, rad/s", p.Who, Math.Abs(swing), where);
+                if (last.Swing < 90 && Math.Abs(swing - last.Swing) > 1.2f && far < 40) Tell("turns with a jerk, rad/s a tick", p.Who, Math.Abs(swing - last.Swing), where);
+                bool gait = Acting.Gait(p.Shape.Clip);
+                last.Moon = step / dt > .5f && !gait ? last.Moon + dt : 0;
+                last.Tread = step / dt < .03f && gait ? last.Tread + dt : 0;
+                if (last.Moon > .3f) Tell("goes on without walking, s", p.Who, last.Moon, where);
+                if (last.Tread > .6f) Tell("walks on the spot, s", p.Who, last.Tread, where);
+                last.Still = !p.Standing && step / dt < .05f ? last.Still + dt : 0;
+                if (p.Stuck > 6) Tell("stuck, s", p.Who, p.Stuck, where);
+                last.Swing = swing;
+            }
+            else if (last.Tick < _ticks && far < 100) Tell("(comes back into sight)", p.Who, far, where);
+            (last.At, last.Yaw, last.Tick, last.Near) = (p.At, p.Yaw, _ticks, p.Near);
+        }
+        foreach (var (who, last) in _last)
+            if (last.Tick == _ticks - 1 && last.At.DistanceTo(eye) is var far && far < 100) { Tell("(goes out of sight)", who, 100 - far, $"{far:0} m off"); last.Tick--; }
+        if (_ticks % 6 != 0) return;
+        foreach (var p in all)
+        {
+            _samples++;
+            if (!p.Standing) { _walking++; _speed += p.Speed; }
+            if (p.Talks) _talking++;
+            if (p.Standing && Math.Abs(p.Kerb) < 1.2f) { if (p.Kerb > .3f) _aside++; else _middle++; }
+            if (p.Standing && Math.Abs(p.Kerb) < .3f && p.Shape.Clip != Clip.Shuffle && _ticks % 60 == 0) Tell("(stands in the way)", p.Who, .3f - p.Kerb, p.What);
+            _clips[p.Shape.Clip.ToString()] = _clips.GetValueOrDefault(p.Shape.Clip.ToString()) + 1;
+            if (!p.Near) continue;
+            var body = new Body(new(p.At.X, p.At.Z), p.Yaw, p.Pass.Build);
+            using var query = new PhysicsShapeQueryParameters3D
+            {
+                Shape = new CylinderShape3D { Height = .9f, Radius = .12f }, CollisionMask = 1 | 8, Transform = new(Basis.Identity, p.At + Vector3.Up * 1.1f)
+            };
+            if (space.IntersectShape(query, 1).Count > 0) Tell("in a wall", p.Who, 1, p.What);
+            foreach (var q in all)
+            {
+                if (!q.Near || q.Who == p.Who || q.At.DistanceSquaredTo(p.At) > 1 || p.Who.GetHashCode() > q.Who.GetHashCode()) continue;
+                float gap = body.From(new Body(new(q.At.X, q.At.Z), q.Yaw, q.Pass.Build)).Gap;
+                if (gap < -.03f) Tell("in one another, m", p.Who, -gap, $"{p.What} and {q.What}");
+                else if (gap < .05f) Tell("(shoulder to shoulder, m)", p.Who, -gap, $"{p.What} and {q.What}");
+            }
+        }
+    }
+
+    internal IEnumerable<string> Report(string name)
+    {
+        yield return $"KTM CROWD {name}: {_ticks / 60f:0} s, {_met.Count} people, at most {_most} in sight, {100f * _walking / Math.Max(1, _samples):0} % walking at {_speed / Math.Max(1, _walking):0.00} m/s, {100f * _talking / Math.Max(1, _samples):0} % talking, standing by the wall {_aside}, in the way {_middle}";
+        yield return $"KTM CROWD {name}: " + string.Join(", ", _clips.OrderByDescending(s => s.Value).Select(s => $"{s.Key} {100f * s.Value / Math.Max(1, _samples):0.0} %"));
+        foreach (var (what, (count, worst, first)) in _found) yield return $"KTM CROWD {name} {(what[0] == '(' ? "note" : "FAIL")} {what}: {count} people, worst {first}";
+    }
+}

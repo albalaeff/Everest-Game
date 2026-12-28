@@ -101,7 +101,7 @@ internal sealed partial class Crowd
         var (kx, kz) = Key(from + way * (front + .8f));
         for (int x = kx - 2; x <= kx + 2; x++)
             for (int z = kz - 2; z <= kz + 2; z++)
-                if (_near.TryGetValue((x, z), out var list)) foreach (var s in list) if (s != r.Rider) Block(s.At, .2f);
+                if (_near.TryGetValue((x, z), out var list)) foreach (var s in list) if (s != r.Rider) Block(s.Here, .2f);
         Block(_player, .3f);
         if (_carMoving) Block(_car, 1.6f);
         foreach (var o in _rides)
