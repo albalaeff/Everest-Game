@@ -37,6 +37,7 @@ varying flat float kind;
 varying flat vec3 tint;
 varying flat vec3 other;
 varying flat float seed;
+varying flat float luck; // of this one piece, whole boards are lit or dark by it
 varying flat vec3 shell; // windows on this face, storeys' start, where the painted ones take over
 varying vec2 below;   // metres under the top of this piece of wall, and in from its nearer end
 
@@ -68,6 +69,7 @@ void vertex() {
     float role = floor(UV2.x / 32.);
     kind = UV2.x - role * 32.;
     seed = INSTANCE_CUSTOM.g;
+    luck = hash(MODEL_MATRIX[3].xz);
     if (kind == 27.) uv = UV * size.xy * vec2(1.3, 1.); // Woven into the cloth, it goes in and out with the pleats.
     shell = vec3(0.);
     float painted = facade_range * (INSTANCE_CUSTOM.b < .95 ? .52 : 1.) - 72.;
@@ -285,7 +287,8 @@ void fragment() {
         metal = .2;
     } else if (kind == 16.) { // A room seen into: painted walls, dark towards the back
         base *= .62 + .3 * mid.g;
-        glow = base * vec3(1., .78, .5) * power * .55;
+        vec2 off = (pane - vec2(.5, .2)) * vec2(1.1, 1.5); // From a bulb under the ceiling
+        glow = base * vec3(1., .78, .5) * power * (.08 + .66 / (1. + 9. * dot(off, off)));
         rough = .95;
     } else if (kind == 17.) { // Lamp
         glow = tint * (.32 + 3.2 * power);
@@ -309,7 +312,7 @@ void fragment() {
         vec2 at = vec2(mod(n, columns), floor(n / columns)) * size + 6. + pane * (size - 12.);
         if (kind == 21.) at.y += 1536.;
         base = texture(boards, at / vec2(4096., 2048.)).rgb * (.74 + .3 * wide.g);
-        glow = base * power * step(.3, hash(floor(world.xz * .2))) * .9;
+        glow = base * power * step(.3, luck) * .9;
         rough = .55;
     } else if (kind == 22. || kind == 24.) { // The houses round the stupa: painted for the festivals or of bare brick, mended, bleached, rubbed by those who pass
         float body = 0.;
@@ -365,14 +368,16 @@ void fragment() {
             base = mix(base, mix(base * 1.25, vec3(.40, .37, .32), .7) * (.86 + .24 * body), gone * .7);
             relief -= .002 * gone;
         }
-        float splashed = smoothstep(.55, .05, high) * (.5 + .5 * mid.b);
-        base = mix(base, vec3(.27, .235, .19) * (.8 + .3 * grit), splashed * .55);
+        // Rain throws the dirt of the paving up the wall: solid at the foot, then in spatters, here a hand high and there to the knee.
+        float splashed = smoothstep(-.08, .16, .06 + .62 * mid.b * mid.b + .34 * (grit - .5) - high);
+        base = mix(base, base * vec3(.40, .36, .31) + vec3(.022, .018, .013), splashed * .72);
+        base *= 1. - .5 * smoothstep(.11, 0., high);
         dirt = .5;
         rough = .9;
     } else if (kind == 23.) { // The square's own boards
         vec2 at = (vec2(mod(floor(seed + .5), 3.), floor(floor(seed + .5) / 3.)) + pane * vec2(.992, .97) + vec2(.004, .015)) / vec2(3., 12.);
         base = texture(notices, at).rgb * (.8 + .22 * wide.g);
-        glow = base * power * step(.4, hash(floor(world.xz * .2))) * .8;
+        glow = base * power * step(.4, luck) * .8;
         rough = .55;
     } else if (kind == 27.) { // Brocade: a flower in a ring, row under row, woven in the second colour, and a border at the foot
         const float pitch = .105;

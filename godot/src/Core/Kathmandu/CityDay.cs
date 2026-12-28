@@ -36,7 +36,9 @@ internal sealed class CityDay(int day = 0)
     private float Ramp(int start, int end) =>
         Math.Clamp((float)((Minute + _seconds / SecondsPerMinute - start) / (end - start)), 0f, 1f);
 
-    public float Daylight => Ramp(330, 420) - Ramp(1050, 1140);
+    /// <summary>From 0 to 1 with the winter sun the sky draws, from 8 degrees under the horizon to 4 over it.
+    /// Lamps, windows and headlights go by it.</summary>
+    public float Daylight => Ramp(375, 435) - Ramp(1005, 1065);
     public float Rain => Math.Max(MonsoonCloud, Shower);
     private float Shower => Day % 2 == 0
         ? Ramp(460, 470) - Ramp(480, 495)

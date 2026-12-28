@@ -102,6 +102,9 @@ internal sealed partial class Precinct
         {
             var monastery = Ring(slot, BoudhaPlan.Fronts);
             Put("Gompa", monastery, 62, 150, 900);
+            _shades.Lit = true;
+            _shades.Under(monastery * new Transform3D(Basis.Identity, new(0, .003f, -3.9f)), new(8.2f, 3.9f), .45f, .45f, 0, 42, Joined.Both);
+            _shades.Lit = false;
             if (slot == BoudhaPlan.GuruLhakhang) TeachingWheel(monastery);
         }
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Everest.Core.Kathmandu;
+using Everest.Kathmandu.Shrine;
 using Godot;
 using static System.MathF;
 
@@ -48,6 +49,24 @@ internal sealed partial class HouseKit
         int street = (way.Hand + 1) / 2;
         (kit._beside[street], kit._beside[1 - street]) = (Adjoining.Lane, Adjoining.Alley);
         return kit;
+    }
+
+    /// <summary>Lays the dark on the paving along the foot of its walls, out from the step in front of its shops. The function
+    /// tells how high the paving lies. Where it bends, on the way down from the square, no flat patch would lie on it.</summary>
+    internal void Darken(Shades paving, Func<Vector3, float> ground)
+    {
+        const float step = .34f, ahead = .5f;
+        Vector3 On(float x)
+        {
+            var p = _front.At(x, 0, ahead);
+            return p with { Y = ground(p) };
+        }
+        var (left, middle, right) = (On(-_width / 2), On(0), On(_width / 2));
+        if (Abs((left.Y + right.Y) / 2 - middle.Y) > .004f) return;
+        var (across, outwards) = ((right - left).Normalized(), _front.Turn.Z);
+        var lie = new Basis(across, outwards.Cross(across), outwards);
+        var joined = (_beside[0] == Adjoining.House ? Joined.Left : 0) | (_beside[1] == Adjoining.House ? Joined.Right : 0);
+        paving.Under(new(lie, middle + lie * new Vector3(0, .003f, (step - _depth) / 2 - ahead)), new(_width / 2, (step + _depth) / 2), .45f, .45f, 0, 42, joined);
     }
 
     private static CityArchitecture Drawn(SquareHouse h, int number) =>

@@ -1,4 +1,5 @@
 using Everest.Core.Kathmandu;
+using Everest.Core.Swayambhu;
 using Xunit;
 
 namespace Everest.Tests;
@@ -45,6 +46,20 @@ public class CityDayTests
         Assert.Equal(0f, day.Daylight);
         Assert.False(day.Rush);
         Assert.True(day.Activity(true) < new CityDay().Activity(true));
+    }
+
+    [Fact]
+    public void DaylightRisesAndFadesWithTheWinterSun()
+    {
+        var day = new CityDay(1);
+        for (int minute = 0; minute < 1440; minute += 5, day.Advance(5 * 5))
+        {
+            float sun = HillPlan.SunHigh(day.LocalHour), light = day.Daylight;
+            if (sun > 6) Assert.Equal(1f, light);
+            if (sun < -8.5f) Assert.Equal(0f, light);
+            // By the end of civil twilight, with the sun 6 degrees down, the lamps are lit.
+            Assert.InRange(light, sun > 0 ? .5f : 0, sun < -6 ? .2f : 1);
+        }
     }
 
     [Fact]

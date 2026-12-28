@@ -23,6 +23,7 @@ public partial class BoudhaLab : Node3D
     private ValleySky _sky = null!;
     private Figures? _figures;
     private readonly List<HouseKit> _ring = [];
+    private readonly List<ShaderMaterial> _walls = [];
 
     private static float N(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     private static Vector3 V(string s) => s.Split(',').Select(N).ToArray() is [var x, var y, var z] ? new(x, y, z) : default;
@@ -72,6 +73,11 @@ public partial class BoudhaLab : Node3D
     {
         _place.Step(dt, _view.Position, _day);
         _sky.Step(.2f);
+        foreach (var wall in _walls)
+        {
+            wall.SetShaderParameter("dusk", Kit.Dusk(_day.Daylight));
+            wall.SetShaderParameter("rainfall", _day.Rain);
+        }
     }
 
     // Some of the houses round the square, on their plots, with the alleys between them and the houses along the lanes if wanted.
@@ -81,9 +87,16 @@ public partial class BoudhaLab : Node3D
         var mesh = new StreetMesh(this, range);
         var parts = new HouseParts(this, range, mesh.Grain);
         parts.Surface.SetShaderParameter("square_middle", Vector2.Zero);
+        _walls.AddRange([mesh.Surface, parts.Surface]);
         for (int i = first; i <= last; i++) _ring.Add(HouseKit.OnSquare(parts, mesh, i, Vector3.Zero, 0));
         for (int i = 0; lanes && i < BoudhaHouses.Waysides.Length; i++) _ring.Add(HouseKit.OnLane(parts, mesh, i, Vector3.Zero, 0));
-        foreach (var kit in _ring) kit.Build(false);
+        var feet = new Shades { Lit = true };
+        foreach (var kit in _ring)
+        {
+            kit.Build(false);
+            kit.Darken(feet, _ => 0);
+        }
+        feet.Lay(this);
         if (lanes) Alleyway.Build(parts, mesh, Vector3.Zero, _ => 0);
         GD.Print($"LAB ring {last - first + 1} houses, {parts.Pieces} parts, {mesh.Pieces} pieces");
         parts.Flush();
