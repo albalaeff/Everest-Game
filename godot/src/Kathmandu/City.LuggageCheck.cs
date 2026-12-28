@@ -147,6 +147,7 @@ public partial class City
             await frames(20);
             GD.Print($"KTM BAG exit {Player} case={_case.World.Origin}");
             verify(Player.X < 651.7f && Player.X > 651, "walk out across the pickup crossing");
+            verify(_rudi.Root.Visible && _rudiAt.DistanceTo(Player) < 2.5f, "Rudi follows through lane 03 to pickup");
             Press(Key.A, true);
             try
             {

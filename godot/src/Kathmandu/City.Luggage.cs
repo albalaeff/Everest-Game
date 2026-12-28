@@ -169,6 +169,13 @@ public partial class City
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
         focus = focus.Lerp(Vehicle.ToGlobal(new(.08f, .35f, 2.63f)), blend);
         var offset = walk.Lerp(axes * new Vector3(2.35f, .39f, 1.17f), blend);
+        // Look past the free shoulder and bring the floor up above the controls.
+        float invite = GreetingRudi ? Mathf.SmoothStep(0, 1, _rudiInvite) : 0;
+        if (invite > 0)
+        {
+            focus = focus.Lerp(Player + axes * new Vector3(-.17f, .65f, -.20f), invite);
+            offset = offset.Lerp(axes * new Vector3(-1.52f, .28f, -.21f), invite);
+        }
         // Clear the near plane at corners as well as the centre ray. Come
         // straight in at an obstruction and ease back out when it clears.
         const uint scenery = 1 | 2 | 4 | 8;
@@ -192,7 +199,7 @@ public partial class City
         _camera.Fov = 71;
         _camera.Position = focus + offset.Normalized() * _followDistance;
         // Look just over the crown even when a wall shortens the arm.
-        // Fade the extra headroom out for the existing loading shot.
-        _camera.LookAt(focus + Vector3.Up * (.32f * (1 - blend)));
+        // The loading shot and the greeting each have their own focal point.
+        _camera.LookAt(focus + Vector3.Up * (.32f * (1 - blend) * (1 - invite)));
     }
 }

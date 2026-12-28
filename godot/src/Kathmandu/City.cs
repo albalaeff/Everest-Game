@@ -93,6 +93,7 @@ public partial class City : Node3D
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
         BuildLuggage();
+        _rudi = new(this);
         AddChild(_camera);
         var layer = new CanvasLayer { ProcessMode = ProcessModeEnum.Always };
         AddChild(layer);
@@ -119,6 +120,8 @@ public partial class City : Node3D
     private void ReturnToArrivals()
     {
         if (Vehicle != null && AtDoor) ForgetDoor();
+        ResetRudiGreeting();
+        _rudiTracks.Clear();
         // The clerk stays behind the counter. Start in the lane on a first visit,
         // beyond the barrier (still indoors) with an existing stamp.
         _feet.Position = (Trip.Cleared ? P(671.5f, 150) : P(683, 151.22f)) + Vector3.Up * .035f;
@@ -274,7 +277,7 @@ public partial class City : Node3D
 
     internal void Interact()
     {
-        if (AtDoor) return;
+        if (EndRudiGreeting() || AtDoor) return;
         if (Loading) { UseTrunk(); return; }
         if (Driving)
         {
@@ -301,7 +304,7 @@ public partial class City : Node3D
     internal void Handle(InputEvent input)
     {
         if (_changing) return;
-        if (!Loading && !AtDoor && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
+        if (!GreetingRudi && !Loading && !AtDoor && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             if (Driving) _orbit = Mathf.Clamp(_orbit - motion.Relative.X * .003f, _driverView ? -1.42f : -Mathf.Pi, _driverView ? 1.42f : Mathf.Pi);
             else _yaw -= motion.Relative.X * .0026f;
@@ -342,6 +345,7 @@ public partial class City : Node3D
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
         if (key == Key.F9) (_overlay ??= new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
+        if (key == Key.G) InviteRudi();
         if (key == Key.E) Interact();
         if (key == Key.C && Driving && !AtDoor)
         {
@@ -364,11 +368,11 @@ public partial class City : Node3D
         else if (!Driving)
         {
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
-            _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
+            if (!GreetingRudi) _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
             move = AlongTheWall(move, ref speed);
-            move = ByTheAnimal(move, ref speed);
+            move = WaitForRudi(ByTheAnimal(move, ref speed));
             var last = _feet.Position;
             _passage.Walk(dt, _yaw, move * speed, EyeLead);
             if (!Trip.Stowed) Tow(last, dt);
@@ -382,6 +386,7 @@ public partial class City : Node3D
         if (Trip.Stowed) RideAlong();
         Kora(dt);
         Petting(dt);
+        RudiStep(dt);
         _life.DoorInUse = AtDoor;
         (_life.Animals.Yaw, _life.Animals.Low) = (_yaw, _cue.Squat + .22f * _cue.Bend);
         _life.Step(dt, Player, Vehicle.Position, DriverView);
@@ -406,6 +411,7 @@ public partial class City : Node3D
         bool held = _pets != null || _turning;
         if (Prompt == "" && !held) Prompt = WheelPrompt;
         if (!Driving && !AtDoor && Prompt == "" && !held && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
+        if (GreetingRudi) Prompt = "G   Let Rudi down";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -482,6 +488,7 @@ public partial class City : Node3D
             _troupe.End();
             _occupants.Step(dt, eye);
             _life.Animals.Show(eye);
+            _rudi.Show(eye);
             _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);

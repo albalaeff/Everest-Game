@@ -42,6 +42,14 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 
 Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Follow one of the cart men: he draws up at a stall that has run out, carries his crates over one by one, takes the empties back and pulls on. Walk up to the pigeons and they step aside, then flutter off. Run at them and the whole flock goes up over the roofs. After a shower the paving stays wet, and at dusk the lamps come on.
 
+## Rudi
+
+Rudi, a Blenheim Cavalier King Charles Spaniel, meets you in arrivals. Look down to your left or use **C** to see him beside the suitcase. Give him a moment in an open space and he may bow, spin or bark.
+
+Stand still with room in front and press **G** to hold out both hands. Rudi comes round, stands on his back legs and rests his front paws on your knees. Press **G** again or start walking to let him down.
+
+Load your bag as usual. Rudi waits for the open door, hops across to the left seat and comes out when you stop and get out. Glance left from the driver's seat to see him look around or curl up for a long nap. He wakes when you open the door.
+
 ## The street's dogs and cows
 
 Walk up to a dog slowly. Most come to sniff your hand, and one that lets you can be petted with **E**. A shy one wants you to stand still first, and one that guards its street barks at you. Cows go their own way, chew and look after their calves; **E** touches one. More in [their notes](../docs/kathmandu-animals.md).
