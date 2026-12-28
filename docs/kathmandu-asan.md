@@ -37,12 +37,12 @@ Six files make the place, and `Pigeons` draws its birds. `Craft` merges every ha
 
 About 200 people at the busiest hour, on 298 marked spots.
 
-- **Who.** 49 looks cut from 30 Rocketbox figures: saris, kurtas with dupattas, Dhaka topis, school uniforms, suits, porters with a doko or a sack on a brow strap, trekkers. The clothes are made from each body when the city loads (`Wardrobe`). Dyes differ from person to person, and two people with the same look are never put beside each other.
-- **What they do.** Nobody just stands. Sellers build up their heaps, weigh or pack what was asked for, fold shawls, polish bowls, string marigolds, fry, steam and pour. Shoppers take a piece from the heap, look it over and put it in their bag, feel a cloth, sip tea, pray and leave a flower.
+- **Who.** 106 looks cut from 43 Rocketbox figures, for Asan, the other streets and the [stupa](kathmandu-crowds.md#round-the-stupa). In Asan: saris, kurtas with dupattas, Dhaka topis, school uniforms, suits, trekkers, and porters bent under a doko or a sack. Theirs hangs from a band over the brow (*namlo*), and both hands hold its rope beside the ears, also when they look round or make room. The clothes are made from each body when the city loads (`Wardrobe`). Where a sleeve ends and a hand begins is told by the pieces of the texture, because the two are often sewn into one in the mesh. Dyes differ from person to person, and two people with the same look are never put beside each other.
+- **What they do.** Nobody just stands. Sellers build up their heaps, weigh or pack what was asked for, fold shawls, polish bowls, string marigolds, fry, steam and pour. Shoppers take a piece from the heap, look it over and put it in their bag, feel a cloth, sip tea, pray and leave a flower. Whoever sells, or sits over their tea, can also be [greeted](kathmandu-crowds.md#a-word-with-somebody).
 - **How a hand finds its mark.** `Station` holds the contact points of every kind of counter, in metres from the feet. The stall sets its goods out by them and the gesture reaches for the same ones. A gesture is a `Script`: keys for the hands and eyes, and cues at which a piece is taken, dropped or put down (`Crowd.Hands`), so goods move only while a hand holds them. For each frame `Acting` finds the least bow, from the hips and the back, that lets both hands arrive.
 - **Faces.** They are the figures' own heads, with their normal maps, whole up to 24 m away. The weights that tie a point to its bones are stored as bytes and must add up to exactly 255: when rounding lost one or two, mouths and brows slid up to a centimetre towards the feet. The eyelids blink in the shader.
 - **Where they go.** Everyone walks to a spot and does something there, then goes on to the next or leaves by a lane. A half-metre grid (`Ways`) knows the walls, stalls and narrow places.
-- **Making way.** Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too. A cart that stands unloading is passed on its free side, by wheels as well.
+- **Making way.** How they share the ground with the player, squeeze past and get pushed is in [Kathmandu's crowds](kathmandu-crowds.md), and so is how they are drawn. Motorbikes, bicycles, a rickshaw and handcarts share the lanes (`Rides`). They slow down for people, sound the horn, and people step aside, those at a stall too. The player walks into them, not through them, and they go round a player who stays in their way. A cart that stands unloading is passed on its free side, by wheels as well.
 - **The day.** The number of people follows the hour, the weather and shutdowns. Sellers come and go out of sight. Lamps on the poles and bulbs in the shops come on at dusk.
 
 ## The cart men
@@ -87,7 +87,7 @@ All of it is quieter from inside a shop or the car, and the calls thin out with 
 
 ## How it is drawn
 
-The crowd is drawn as one multimesh per look and level of detail, with the poses in a texture, so it costs few draw calls. The step of the whole crowd took 0.3 to 0.5 ms a frame on a cloud processor. No frame time has been measured on a graphics card yet.
+The crowd is drawn as one multimesh per look and level of detail, with the poses in a texture, so it costs few draw calls. The poses kept in memory besides take 17 MB. The step of the whole crowd took 0.3 to 0.5 ms a frame on a cloud processor. No frame time has been measured on a graphics card yet.
 
 ## Looking at it
 

@@ -232,6 +232,19 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
         }
     }
 
+    public override void _Notification(int what)
+    {
+        if ((long)what is NotificationApplicationFocusOut or NotificationPaused)
+        {
+            // A key released away from the climb may never reach our input handler.
+            _down.Clear();
+            foreach (var face in _faces.Values)
+            {
+                face.CancelPresses();
+            }
+        }
+    }
+
     public override void _Input(InputEvent input)
     {
         // Esc puts away what's in the hand before it pauses the climb.

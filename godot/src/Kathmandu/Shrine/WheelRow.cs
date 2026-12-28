@@ -48,8 +48,12 @@ internal sealed class WheelRow
             if (child is MultiMeshInstance3D { VisibilityRangeBegin: > 0 } far) far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
-    private float Now(in Wheel w) => w.Angle + w.Speed * RunDown * (1 - Exp(-Max(0, _kit.Seconds - w.Since) / RunDown));
-    private float Speed(in Wheel w) => w.Speed * Exp(-Max(0, _kit.Seconds - w.Since) / RunDown);
+    /// <summary>How fast a wheel still turns so many seconds after it was let go, and how far it has come since.</summary>
+    internal static float Left(float speed, float since) => speed * Exp(-since / RunDown);
+    internal static float Gone(float speed, float since) => speed * RunDown * (1 - Exp(-since / RunDown));
+
+    private float Now(in Wheel w) => w.Angle + Gone(w.Speed, Max(0, _kit.Seconds - w.Since));
+    private float Speed(in Wheel w) => Left(w.Speed, Max(0, _kit.Seconds - w.Since));
 
     /// <summary>The wheel nearest a place along the row, and how far to its side the place is.</summary>
     internal (int Wheel, float Off) Nearest(float x)

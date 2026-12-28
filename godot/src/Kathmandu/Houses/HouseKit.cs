@@ -7,7 +7,8 @@ using static System.MathF;
 namespace Everest.Kathmandu.Houses;
 
 /// <summary>An open shop under a house: the middle of its step, which way it looks, and what it sells in which look.</summary>
-internal readonly record struct ShopFront(Vector3 At, float Yaw, float Width, int Trade, int Look, bool Glazed);
+/// <param name="Outside">How far the posts of its door stand out from the wall, if it hangs goods there, and below zero if not.</param>
+internal readonly record struct ShopFront(Vector3 At, float Yaw, float Width, int Trade, int Look, bool Glazed, float Outside = -1, bool Awning = false);
 
 /// <summary>Puts one house together from a plan. The origin is at pavement level on the plot's front line and +Z is out over
 /// the lane, so the walk-in shops below keep their rooms whatever stands on them.</summary>
@@ -42,7 +43,8 @@ internal sealed partial class HouseKit
         internal Side Shift(float x, float y, float z) => this with { Origin = At(x, y, z) };
     }
 
-    private readonly record struct Hole(float Sill, float High, Part Part);
+    // An opening, and how many of the part stand side by side in it.
+    private readonly record struct Hole(float Sill, float High, Part Part, int Times = 1);
 
     private readonly HouseParts _parts;
     private readonly StreetMesh _mesh;
@@ -215,7 +217,8 @@ internal sealed partial class HouseKit
             {
                 Block(s, x - w / 2, x + w / 2, foot, hole.Sill, -Skinned, 0, paint, skin);
                 foot = hole.Sill + hole.High;
-                Put(hole.Part, s, x, hole.Sill + hole.High / 2, 0, w, hole.High, 1, paint, _frame, HouseParts.Street, 1, skin, _random.NextSingle());
+                for (int i = 0; i < hole.Times; i++)
+                    Put(hole.Part, s, x + ((i + .5f) / hole.Times - .5f) * w, hole.Sill + hole.High / 2, 0, w / hole.Times, hole.High, 1, paint, _frame, HouseParts.Street, 1, skin, _random.NextSingle());
             }
             Block(s, x - w / 2, x + w / 2, foot, y1, -Skinned, 0, paint, skin, shade: shade);
             edge = x + w / 2;
@@ -227,6 +230,7 @@ internal sealed partial class HouseKit
     /// <param name="shopped">The ground floor's front is already dressed by a trader's display.</param>
     internal void Build(bool store, bool shopped = false)
     {
+        if (_square is not null) { Square(_square); return; }
         if (!store) GroundBody(shopped);
         for (int i = 0; i < _storeys.Count; i++)
         {

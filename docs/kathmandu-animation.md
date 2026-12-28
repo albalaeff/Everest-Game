@@ -138,6 +138,8 @@ Video times are publisher chapter markers. Durations outside lane 03 are authore
 
 ## Animals
 
+The street dogs, cows and calves are built: see [Kathmandu's dogs and cows](kathmandu-animals.md).
+
 ### Street dogs
 
 | Subject | Animation name | Type | Performance and contact | Three takes |
@@ -180,6 +182,8 @@ Video times are publisher chapter markers. Durations outside lane 03 are authore
 | Hen | Dust bathe | loop | Settle into dry soil → roll shoulder and flick loose dust through feathers over 2–4 s → stand and shake. | Shallow shuffle, side roll, wing flutter |
 
 ### Pigeons, kites and shelducks
+
+The shelducks and kites are built: [how they are made and live](kathmandu-birds.md).
 
 [Valley wildlife work](https://github.com/albalaeff/Everest-Game/pull/647) provides a design context for airborne flocks, soaring kites and swimming pairs. Close ground contacts need separate leg, foot and neck controls. Preserve individual flight phase outside the camera view.
 

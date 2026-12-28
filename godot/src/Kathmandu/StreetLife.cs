@@ -3,30 +3,35 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Everest.Core.Kathmandu;
+using Everest.Core.Kathmandu.Crowds;
 using Everest.Core.Kathmandu.Traffic;
+using Everest.Kathmandu.Crowds;
 using Everest.Kathmandu.Police;
 using static Everest.Kathmandu.Streets;
+using Passer = Everest.Core.Kathmandu.Crowds.Passer;
 
 namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
     private readonly List<(Node3D Car, FleetCar Visual)> _rank = [];
-    /// <summary>The men who walk along the prayer wheels, the nearest first.</summary>
-    internal IEnumerable<Node3D> Praying(Vector3 near, float within) => _people.Where(p => p.ByWall && p.Body.Visible && p.Chat <= 0
-        && !_cast[p.Style].ResourcePath.Contains("Female") && p.Body.Position.DistanceSquaredTo(near) < within * within)
-        .OrderBy(p => p.Body.Position.DistanceSquaredTo(near)).Select(p => p.Body);
-    /// <summary>Whether somebody is between so far behind and so far ahead of one who walks that way, and no further to the side.</summary>
-    internal bool InTheWay(Vector3 at, Vector3 way, float from, float to, float aside)
+    /// <summary>Who else goes about near a place: people of the streets, dogs, a cow, and how much room each takes.</summary>
+    internal IEnumerable<(Vector3 At, Vector3 Going, float Room)> Strays(Vector3 near, float within)
     {
         foreach (var p in _near)
+            if (p.Body.Visible && p.Body.Position.DistanceSquaredTo(near) < within * within) yield return (p.Here, p.Going, .28f);
+        foreach (var a in Animals.All)
         {
-            var off = (p.Body.Position - at) with { Y = 0 };
-            float along = off.Dot(way);
-            if (p.Body.Visible && along > from && along < to && (off - way * along).Length() < aside) return true;
+            var self = a.Self;
+            var at = new Vector3(self.At.X, near.Y, self.At.Y);
+            if (at.DistanceSquaredTo(near) > within * within) continue;
+            var way = new Vector3(self.Heading.X, 0, self.Heading.Y);
+            // A cow is as long as three people are wide.
+            for (int i = -1; i < 2; i++) if (self.Cow || i == 0) yield return (at + way * (.62f * i), way * self.Speed, self.Cow ? .45f : .3f);
         }
-        return false;
     }
+    /// <summary>Those at the stupa, who are not of the streets.</summary>
+    internal Crowds.Visitors Visitors { get; set; } = null!;
     private readonly TrafficAudio _trafficAudio;
     private readonly TrafficHorns _horns;
     private Kerbside _kerbs = null!;
@@ -43,6 +48,8 @@ internal sealed partial class StreetLife
     private int _style;
     private int _publicCount;
     private readonly Dictionary<int, List<Vector3>> _assigned = [];
+    // Those the plan has walks for in places with a crowd of their own. Everybody after them keeps their number.
+    private int _elsewhere;
     private readonly Walker? _curbWalker;
     private readonly AnimatableBody3D? _rankTaxi;
     private float _time;
@@ -58,7 +65,6 @@ internal sealed partial class StreetLife
         _day = valley.Day;
         _weather = new StreetWeather(root);
         _fronts = valley.Fronts;
-        _stupa = valley.Boudhanath;
         _birds = valley.BoudhaBirds;
         _fruit = valley.Asan.Surface;
         // A pool keeps rigs and animation sampling local to the visible neighbourhood.
@@ -101,6 +107,14 @@ internal sealed partial class StreetLife
             for (int i = 0; i < count; i++)
             {
                 var mid = a.Lerp(b, (i + .5f) / count);
+                // Round the stupa people come and go by the hour (Crowds/Visitors.cs).
+                if (mid.DistanceSquaredTo(Stupa) < BoudhaPlan.Fronts * BoudhaPlan.Fronts)
+                {
+                    _elsewhere++;
+                    NextStyle(mid);
+                    _random.NextSingle();
+                    continue;
+                }
                 Person(a.Lerp(b, (i + .07f) / count), a.Lerp(b, (i + .93f) / count), 0,
                     NextStyle(mid), Occupation(a, b, i));
             }
@@ -133,7 +147,7 @@ internal sealed partial class StreetLife
             _rank.Add((taxi, fleet.Fit(taxi, kind, j, parked: true)));
         }
         _traffic = Traffic();
-        _herd = new Herd(root, _traffic, _grade);
+        _herd = new Herd(root, _traffic, _grade, _day);
         foreach (var v in _traffic.Vehicles) Join(v);
         Post();
         fleet.PrepareProxies();
@@ -151,7 +165,6 @@ internal sealed partial class StreetLife
         foreach (var (at, yaw) in _kerbs.Hawkers) Hawk(at, yaw);
         LeaveAsan();
         MarketPeople();
-        Pilgrims();
         Outings(valley.Walks);
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
@@ -195,18 +208,42 @@ internal sealed partial class StreetLife
         public float CoverUntil, SeekCoverAfter;
         public Vector3 Target, Facing, Home = a, Work = b, Awning, Look;
         public string Place = "the corner";
-        public float Rest, Speed, Chat, Cooldown, Think, Bearing, Depart;
-        public int Corners;
-        /// <summary>How far from the stupa a pilgrim walks round it. Whoever walks by the wall keeps a hand on its wheels.</summary>
-        public float Orbit = BoudhaPlan.Kora;
-        public bool ByWall;
-        /// <summary>For how many more arcs of the way they walk further out, round somebody who stands in it.</summary>
-        public int Skirt;
-        public int Arcs => ByWall ? WallArcs : PathArcs;
+        public float Rest, Speed, Chat, Cooldown, Think, Depart;
         /// <summary>Over the road and back.</summary>
         public Outing? Over;
         /// <summary>Sells from a barrow in the road.</summary>
         public bool Hawks;
+        /// <summary>How they are seen: one of the wardrobe's figures, unless they have a model of their own.</summary>
+        public Figure? Shape;
+        /// <summary>What the player's coming through makes of them.</summary>
+        public Passer? Pass;
+        /// <summary>Seen from afar, where they go on without the engine's walls; and left out for the hour while the player is about.</summary>
+        public bool Afar, Absent;
+        /// <summary>Which way the houses are from the middle of their pavement, if they walk on one.</summary>
+        public Vector3 Wall;
+        /// <summary>Whom they talk with, and whose turn it is.</summary>
+        public Walker? With;
+        public bool Telling;
+        /// <summary>Where they stand aside to: by the wall, up to a window.</summary>
+        public Vector3? Nook;
+        /// <summary>Whom they are just walking round and on which side, 1 their own left; how fast they go sideways for it, and
+        /// how much of their pace they keep.</summary>
+        public Walker? Past;
+        public int Side;
+        public float Dodge, Aside, Slow = 1;
+        /// <summary>Along which line of the pavement they go for so many seconds, past a step, a post or a parked bike.</summary>
+        public float Line, Held;
+        /// <summary>Which way they turn and how fast, how they went last, and for how long they have wanted to go on and could not.</summary>
+        public float Toward, Swing, Stuck;
+        public Vector3 Going;
+        /// <summary>What they stand there for, and how long until something else comes to them.</summary>
+        public Purpose Purpose;
+        public float Whim, Glance;
+        /// <summary>Looks at the player, who stands before them; talks to them; and has yet to put the palms together for it.</summary>
+        public bool Heeds, Hears, Bows;
+        public Vector3 Here => Pass is { } q ? Body.Position + new Vector3(q.Off.X, 0, q.Off.Y) : Body.Position;
+        /// <summary>Drawn at all, near or far.</summary>
+        public bool Shown => Body.Visible || Afar;
     }
 
     private Walker Person(Vector3 a, Vector3 b, float yaw, int style, Trade job, float floorTrim = 0)
@@ -236,7 +273,7 @@ internal sealed partial class StreetLife
         };
         _root.AddChild(body);
         body.AddChild(new CollisionShape3D { Position = Vector3.Up * .91f, Shape = new CapsuleShape3D { Radius = .24f, Height = 1.77f } });
-        var walker = new Walker(body, style, a, b, new Resident(_people.Count, job), floorTrim);
+        var walker = new Walker(body, style, a, b, new Resident(_people.Count + _elsewhere, job), floorTrim);
         Bind(walker);
         // Binding may place a person at an authored stop. Resolve support there.
         body.Position = Ground(body.Position);
@@ -254,6 +291,21 @@ internal sealed partial class StreetLife
             return;
         }
         p.Body.CollisionLayer = active ? 16u : 0;
+        // The player comes past them by other rules than the engine's (Crowds/Passage.cs).
+        if (_player is { } player)
+        {
+            if (active) { p.Body.AddCollisionExceptionWith(player); player.AddCollisionExceptionWith(p.Body); }
+            else { p.Body.RemoveCollisionExceptionWith(player); player.RemoveCollisionExceptionWith(p.Body); }
+        }
+        if (p.Shape is not null)
+        {
+            // Whoever is only further off by now goes on with what they are at (Distant).
+            if (active && !p.Afar) Rouse(p);
+            p.Afar = !active && !Indoors(p);
+            if (!active && !p.Afar) Rest(p);
+            return;
+        }
+        p.Pass?.Reset();
         if (!active)
         {
             p.Hands?.Restore();
@@ -283,7 +335,7 @@ internal sealed partial class StreetLife
         p.Think = p.Speed = p.Chat = 0;
         p.Expression = new Face(p.Model, p.A);
         if (p == _vendor || p == _resident || p == _sweeper || p.Person.Job == Trade.Buyer
-            || p.ByWall || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
+            || (p.Person.Job == Trade.Visitor && p.Work.DistanceSquaredTo(Ason) < 70 * 70))
             p.Hands = new MarketPose(p.Body, p.Model);
     }
 
@@ -302,6 +354,7 @@ internal sealed partial class StreetLife
     {
         Contacts.Listener(inside, cabin);
         _trafficAttenuationDb = inside ? 13 : cabin ? 9 : 0;
+        _herd.Listen(_trafficAttenuationDb);
     }
 
     public void Step(float dt, Vector3 viewer, Vector3 car, bool cockpit = false)

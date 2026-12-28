@@ -22,6 +22,7 @@ var _speed := 0.0
 var _wait := 0.0
 var _look := 0.0
 var _last_viewer: Vector3
+var _head_on_wait := 0.0
 var _wheels: Array[MeshInstance3D] = []
 var _roll := PackedFloat64Array()
 var _yaw := PackedFloat64Array()
@@ -136,20 +137,44 @@ func _watch(dt: float, viewer: Vector3, walker: CharacterBody3D, northbound: boo
 
 
 # Give a moving player priority where the terminal walk crosses the exit.
-# Keep the waiting point on the correct side. A stationary viewer neither pins
-# the walker nor suppresses its stock blocked-path turnaround.
+# Keep the waiting point on the correct side. A short courtesy can survive a
+# pause; a stationary viewer goes back to ordinary obstacle handling.
 func _give_way(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3D, northbound: bool) -> bool:
-    var dx := viewer.x - _last_viewer.x
+    var step := viewer - _last_viewer
     _last_viewer = viewer
-    if not walker.visible or absf(dx) < 0.02 * dt or absf(dx) > (36 if driving else 6) * dt:
+    if not walker.visible:
+        _head_on_wait = 0
         return false
+    var dx := step.x
     var to_walk := walker.position.x - viewer.x
     var gap := (walker.position.z - viewer.z) * (1 if northbound else -1)
     if driving:
+        _head_on_wait = 0
+        if absf(dx) < 0.02 * dt or absf(dx) > 36 * dt:
+            return false
         var approach := minf(20, 3.2 + 1.6 * absf(dx) / dt)
         var crossing := absf(to_walk) < 2.9 or (to_walk * dx > 0 and absf(to_walk) < approach)
         return absf(viewer.z - 150) < 5 and crossing and 1.45 < gap and gap < 2.1
-    return absf(viewer.z - 150) < 1.8 and absf(to_walk) < 3.8 and to_walk * dx > 0 and 1.0 < gap and gap < 1.65
+    var across := absf(viewer.z - 150) < 1.8 and absf(dx) >= 0.02 * dt and absf(dx) <= 6 * dt and absf(to_walk) < 3.8 and to_walk * dx > 0 and 1.0 < gap and gap < 1.65
+    if absf(viewer.z - 150) >= 1.8 or Vector2(step.x, step.z).length_squared() > (6 * dt) ** 2:
+        _head_on_wait = 0
+        return across
+    # Keep a committed head-on yield through close approach and a brief stop.
+    # Exit wider than entry (the body radii total 0.536 m), or let a parked
+    # player return to ordinary obstacle handling when the short courtesy ends.
+    var toward := step.z * (1 if northbound else -1)
+    if gap <= 0 or gap >= 1.75 or absf(to_walk) >= 0.68 or toward < -0.15 * dt:
+        _head_on_wait = 0
+    elif toward >= 0.15 * dt and (_head_on_wait > 0 or absf(to_walk) < 0.60 and 0.536 < gap and gap < 1.65):
+        _head_on_wait = 0.65
+    else:
+        _head_on_wait = maxf(0, _head_on_wait - dt)
+    return across or _head_on_wait > 0
+
+
+# Read the hold set by the same advance call without changing any taxi state.
+func is_head_on_holding() -> bool:
+    return _head_on_wait > 0
 
 
 func advance(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3D, northbound: bool) -> bool:

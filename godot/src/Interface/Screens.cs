@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime;
 using Everest.Climbing;
 using Everest.Content;
 using Everest.Core;
@@ -212,7 +213,12 @@ public sealed partial class Screens : CanvasLayer
     /// another thread is still letting things go, it reports them as lost, and now and then falls over.</summary>
     internal static void Leave(SceneTree tree, int code = 0) => Callable.From(() =>
     {
+        // Nor may anything be let go on that other thread while the place itself goes: both would reach for the same handles.
+        Sweep();
+        bool still = GC.TryStartNoGCRegion(16 << 20);
+        GC.WaitForPendingFinalizers();
         tree.UnloadCurrentScene();
+        if (still && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
         Sweep();
         tree.Quit(code);
     }).CallDeferred();

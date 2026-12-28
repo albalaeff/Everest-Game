@@ -126,8 +126,8 @@ internal sealed class TrafficWatch(StreetLife life, PhysicsDirectSpaceState3D sp
                 // The other's bike leans as well: with a hand's breadth between their wheels they haven't touched.
                 if (met is { Machine.Bike: true } && v.Box.Into(met.Box) < -.04f) continue;
                 _hits++;
-                string name = other is AnimatableBody3D ? "another vehicle" : other is CharacterBody3D ? "somebody on foot"
-                    : node.Contains("Officer") ? "the policeman" : node.StartsWith("Cow", StringComparison.Ordinal) || node.StartsWith("Dog", StringComparison.Ordinal) ? "an animal" : "something standing there";
+                string name = node.StartsWith("Cow", StringComparison.Ordinal) || node.StartsWith("Dog", StringComparison.Ordinal) ? "an animal" : other is AnimatableBody3D ? "another vehicle"
+                    : other is CharacterBody3D ? "somebody on foot" : node.Contains("Officer") ? "the policeman" : "something standing there";
                 Tell("drove into " + name, v.Index, (int)(other.GetInstanceId() % 1000003), $"{other.Name} at {other.GlobalPosition.X:F1} {other.GlobalPosition.Z:F1}, layer {other.CollisionLayer}: {(met == null ? "" : $"{met.Machine.Name} {met.Index}, ")}" + where);
             }
         }

@@ -22,11 +22,15 @@ From the square, walk north past the palace and look for the parcel desk on the 
 
 The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines. The [Boudhanath Stupa](../docs/kathmandu-boudhanath.md) has notes of its own: walk round it clockwise and press **E** by the wall to turn the prayer wheels.
 
+**In a crowd** people make room as you come. Keep walking towards a narrow gap and you turn sideways and squeeze through it. Keep pressing against somebody, or run into them, and you push past. Whoever has a wall behind them can't move: let go, or step back and try another way ([how it works](../docs/kathmandu-crowds.md)).
+
+**Talk to people.** Stop before somebody who waits, sits on a bench, looks at a shop or keeps one. If they have a moment they look up at you. Press **E** to say hello.
+
 | Action | Controls |
 | --- | --- |
 | Switch between first-person and follow views on foot or while loading | C |
 | Walk, look, run | W A S D, mouse, Shift |
-| Interact, enter or exit the 4×4 | E |
+| Interact, enter or exit the 4×4, say hello, pet a dog, touch a cow | E |
 | Accelerate, brake then reverse, steer | W, S, A / D |
 | Camera, look around, hold view | C while driving, mouse, right mouse button |
 | Handbrake, horn, headlights, recover | Space, H, L, R |
@@ -40,6 +44,18 @@ The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence]
 
 Come to Asan between 06:00 and 10:00. The square fills with shoppers, porters, schoolchildren and worshippers round the three gilded roofs of the Annapurna temple. Six lanes lead out of it, lined with vegetables on cloths, sacks of spice and dal, brass, bangles, shawls, garlands, momo and tea. People step aside for motorbikes, bicycles and handcarts. Follow one of the cart men: he draws up at a stall that has run out, carries his crates over one by one, takes the empties back and pulls on. Walk up to the pigeons and they step aside, then flutter off. Run at them and the whole flock goes up over the roofs. After a shower the paving stays wet, and at dusk the lamps come on.
 
+## Rudi
+
+Rudi, a Blenheim Cavalier King Charles Spaniel, meets you in arrivals. Look down to your left or use **C** to see him beside the suitcase. Give him a moment in an open space and he may bow, spin or bark.
+
+Stand still with room in front and press **G** to hold out both hands. Rudi comes round, stands on his back legs and rests his front paws on your knees. Press **G** again or start walking to let him down.
+
+Load your bag as usual. Rudi waits for the open door, hops across to the left seat and comes out when you stop and get out. Glance left from the driver's seat to see him look around or curl up for a long nap. He wakes when you open the door.
+
+## The street's dogs and cows
+
+Walk up to a dog slowly. Most come to sniff your hand, and one that lets you can be petted with **E**. A shy one wants you to stand still first, and one that guards its street barks at you. Cows go their own way, chew and look after their calves; **E** touches one. More in [their notes](../docs/kathmandu-animals.md).
+
 ## Swayambhu, the Monkey Temple
 
 Walk to the foot of the hill's east stair (*Swayambhunath / East stair* on the map) and press **E**, or choose **Swayambhu** in the main menu. 365 steps lead up through the trees to the stupa, its prayer wheels and shrines, and a troop of rhesus macaques lives there: families, rivals, mothers with infants, thieves. Hold food out low and slowly and they come to trust you. Watch your glasses. **J** opens the notebook for the pictures you take. The way down leads back to the city. [How to play it, tune the troop and build on it](../docs/swayambhu.md).
@@ -50,7 +66,7 @@ Move the mouse down while standing or walking to see your clothes, hands and sho
 
 ## Seeing the valley
 
-Start at 07:30 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks below the bridge, pigeons over the roofs and kites circling above the city. To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The sky and street routines share a clock, with a full day in two hours of active play. Brief local showers veil the peaks. The monsoon takes seven seconds to build and hides them completely. Weather and time changes last for this visit only.
+Start at 07:30 on a clear winter morning. Follow the road west from the airport gate to the Bagmati crossing and look north along the channel. Watch for shelducks beside the bridge, pigeons over the roofs and kites circling above the city or sitting on the poles ([the valley's birds](../docs/kathmandu-birds.md)). To reach the fields on foot, go around the south end of the terminal and over the grass bank directly behind it. The sky and street routines share a clock, with a full day in two hours of active play. Brief local showers veil the peaks. The monsoon takes seven seconds to build and hides them completely. Weather and time changes last for this visit only.
 
 The valley is compressed to match the street plan. The four main ridges blend the sampled terrain with shaped shoulders. The northern snow peaks are a scenic layer with exaggerated height for visibility from town. The urban river stays inside its existing embankments and runs under built-up blocks between the open reaches. The fields, birds, woods and water are procedural.
 
@@ -86,7 +102,7 @@ The road graph covers 72 links and about 12.3 km in game space. Press **M** for 
 
 The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
-The people across the level reuse 64 adult character models with small changes to face shape, scale and blinking. Nearby pedestrians use rigged walk cycles. Distant walkers stop updating outside the local area. The cast represents a mix of residents and travelers and is drawn from an international library. Clothing and faces have yet to be tailored fully to Kathmandu. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
+The people of the streets, of Asan and of the Boudhanath Stupa wear 106 outfits made for the city on 43 figures of an international library, with [Nepali skin tones](../docs/kathmandu-crowds.md#figures) for all but the visitors from abroad. The airport's staff and a few with work of their own, such as Mira at her stall, keep the clothes of their models. The cockpit mirrors share one rear camera. The car uses four suspension rays, traction limits, weight transfer and automatic gears. The handling and graphics are at playable prototype quality.
 
 ## Exploring the shops
 
@@ -111,6 +127,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 ## References and credits
 
 - The [Kathmandu recording credits](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/city/CREDITS.md) and [mountain recording credits](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/CREDITS.md) list the sound sources, authors, edits and licences.
+- In the Windows preview, the city audio credits are also available offline at `Credits/city-audio-CREDITS.md`. The airport hall, pickup area, and generic street background use stand-in recordings; the market mix also includes archival Kathmandu recordings.
 - Street lettering draws on [Thamel shopfronts](https://commons.wikimedia.org/wiki/File:Nepal_-_Kathmandu_-_001_-_streets_of_Thamel.jpg), [stacked signs in Thamel](https://www.atravelinglife.com/memories-of-nepal-part-1-my-first-days-in-kathmandu/) and [Asan street lettering](https://commons.wikimedia.org/wiki/File:Kathmandu,_Nepal,_Streets_of_Kathmandu.jpg). The artwork and shop marks are original. See the [lettering credits](fonts/CREDITS.md).
 - [Google Maps street panorama on Thamel Marg](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=27.7157826,85.3115519&heading=345) informed the depth of awnings, projecting signs, shutters, overhead services, close fronts and roadside displays. Google imagery was used for visual reference only.
 - Visual and location references include [Tribhuvan International Airport](https://tiairport.com.np/faq/en), [Boudha Stupa](https://en.wikipedia.org/wiki/Boudha_Stupa) and [Kathmandu Durbar Square](https://en.wikipedia.org/wiki/Kathmandu_Durbar_Square). The shop brands, street dressing and geometry were created for this game.
@@ -122,6 +139,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 - Swayambhu's outlines and stair are © OpenStreetMap contributors, ODbL 1.0, and its valley comes from the same Copernicus grid. Its sources, licences and sounds are in [its notes](../docs/swayambhu.md#licences) and [recording credits](sounds/temple/CREDITS.md).
 - [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft and the Rocketbox team, MIT. Full adult meshes, skeletal rigs, colour and normal textures and walk and stop poses were converted in Blender for Godot. The desk scene also uses a short head movement from the [document inspection clip](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_documents_check.max.fbx). The full notice is in climbers/city/LICENSE.md in source and Credits/city-LICENSE.md in the Windows preview.
 - The traffic policeman's gloved hands are made from [Hand Scan Rigged And Animated](https://sketchfab.com/3d-models/hand-scan-rigged-and-animated-2ceff81e5d8c48849ad86e7330c54344) by [Dakta.Grower.Nzl](https://sketchfab.com/Dakta.Grower.Nzl), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): opened flat, mirrored and dressed as white cotton. His face and build are Rocketbox figures in a uniform made for this game.
+- The street dogs are made from the dog of [dm_control](https://github.com/google-deepmind/dm_control) by The dm_control Authors, [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). What was changed is told in animals/LICENSE.md in source and Credits/animals-LICENSE.md in the Windows preview. The cows are original. Their [sounds](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/animals/CREDITS.md) and those of [the ducks and kites](https://github.com/albalaeff/Everest-Game/blob/main/godot/sounds/birds/CREDITS.md) were generated with ElevenLabs for non-commercial use.
 - [Poly Haven](https://polyhaven.com/license), CC0. [Red Brick](https://polyhaven.com/a/red_brick) and [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel. [Asphalt 03](https://polyhaven.com/a/asphalt_03) by Charlotte Baglioni and Dario Barresi. [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter) by Dario Barresi, Rico Cilliers and Charlotte Baglioni. [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest was the original preview sky. The valley now uses Everest’s procedural sky. See [terrain texture credits](textures/CREDITS.md) for the reused stone and gravel maps.
 - [Noto Sans Devanagari](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari), © 2022 The Noto Project Authors under the SIL Open Font License 1.1. Inter and Jost are the existing Everest fonts.
 - Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.

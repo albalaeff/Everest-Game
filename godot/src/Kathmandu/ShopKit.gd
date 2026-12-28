@@ -221,6 +221,24 @@ func placed() -> Array:
                 all.append([good, record[0] * bounds(good), record[1]])
     return all
 
+# The bounds of all that has been placed and not flushed yet and reaches into a room.
+func inside(room: AABB) -> Array[AABB]:
+    var all: Array[AABB] = []
+    var unit := AABB(Vector3(-.5,-.5,-.5),Vector3.ONE)
+    for batch in _items:
+        for record in batch:
+            var own: AABB = record[0] * unit
+            if own.intersects(room):
+                all.append(own)
+    for here in _things.values():
+        for good in here:
+            var size := bounds(good)
+            for record in here[good]:
+                var own: AABB = record[0] * size
+                if own.intersects(room):
+                    all.append(own)
+    return all
+
 func flush() -> void:
     for index in _items.size():
         var pieces: Array = _items[index]

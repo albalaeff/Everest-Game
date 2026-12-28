@@ -31,6 +31,7 @@ public partial class City
         using var down = new InputEventMouseMotion { Relative = new(0, 900) };
         await frames(12);
         Open(Page.Play);
+        await CheckRudi(frames, verify, saveView);
         Handle(down);
         await Shot("standing");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot looking down");
@@ -74,10 +75,25 @@ public partial class City
         Trip.Stow();
         stand(Streets.Car + Vector3.Right * 2.7f, Mathf.Pi / 2);
         Interact();
-        await AwayFromDoor(frames);
-        verify(Driving && _driverView, "board the right-hand drive 4x4");
-        Vehicle.CheckKey = Key.W;
-        await frames(33);
+        int hop = 0;
+        // Keep every frame of the jump. Skip drawing the whole city during
+        // the unrecorded wait for the door on the software renderer.
+        var viewport = GetViewport();
+        try
+        {
+            for (int i = 0; i < 1800 && AtDoor; i++)
+            {
+                bool crossing = _rudiCrossing > 0 && !_rudiAboard;
+                viewport.Disable3D = !crossing;
+                if (crossing) await Shot($"rudi-hop-{hop++:D2}");
+                else await frames(1);
+            }
+            verify(hop > 0 && Driving && _driverView, "Rudi and driver board the right-hand drive 4x4");
+            Vehicle.CheckKey = Key.W;
+            viewport.Disable3D = true;
+            await frames(33);
+        }
+        finally { viewport.Disable3D = false; }
         await Shot("cockpit");
         verify(Vehicle.Speed > 1, "moving in driver view");
         Handle(down);
@@ -108,18 +124,47 @@ public partial class City
         Handle(cameraKey);
         await Shot("return");
         verify(_driverView, "return to driver view");
-        Vehicle.CheckKey = Key.S;
-        for (int i = 0; i < 90 && Vehicle.Speed > .6f; i++) await frames(1);
-        Vehicle.CheckKey = Key.None;
-        await frames(12);
-        Interact();
-        await AwayFromDoor(frames);
-        verify(!Driving, "step out");
-        await frames(12);
+        viewport.Disable3D = true;
+        try
+        {
+            Vehicle.CheckKey = Key.S;
+            for (int i = 0; i < 90 && Vehicle.Speed > .6f; i++) await frames(1);
+            Vehicle.CheckKey = Key.None;
+            await frames(12);
+            Interact();
+            await AwayFromDoor(frames);
+            verify(!Driving && !_rudiAboard, "step out with Rudi");
+            await frames(12);
+        }
+        finally { viewport.Disable3D = false; }
         Handle(down);
         await Shot("exit");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot again");
         GD.Print($"KTM BODY worst grip error {maxError * 1000:F3} mm");
+
+        // Accurate fingertips can hide a collapsed elbow or wrist. Look down far
+        // enough to see both through the whole stroke, including partial poses.
+        stand(Streets.Stupa + Vector3.Back * (Core.Kathmandu.BoudhaPlan.Wall + Beside), 0);
+        _pitch = -1.15f;
+        _outsideView = false;
+        _traveller.ResetStance();
+        await frames(36);
+        verify(TouchWheels(), "reach the middle row of prayer wheels");
+        float twist = 0, bend = 0, elbow = 0;
+        bool touched = false;
+        for (int i = 0; i < 30; i++)
+        {
+            await Shot($"kora-{i:D2}");
+            var (roll, angle, armRoll) = _traveller.BrushAngles();
+            elbow = Math.Max(elbow, armRoll);
+            twist = Math.Max(twist, roll);
+            bend = Math.Max(bend, angle);
+            touched |= _onWheels == 1 && Math.Abs(_palm.Along) < .035f && _traveller.GripError < .005f;
+        }
+        GD.Print($"KTM KORA peak twist={twist:F1} bend={bend:F1} elbow={elbow:F1} degrees");
+        verify(touched && _onWheels == 0, "brush and release the wheel");
+        verify(twist < 35 && bend < 80, "natural wrist rotation throughout the brush");
+        verify(elbow < 45, "upper arm follows forearm roll throughout the brush");
         GD.Print("KTM BODY COMPLETE");
     }
 
@@ -128,5 +173,24 @@ public partial class City
     private async Task AwayFromDoor(Func<int, Task> frames)
     {
         for (int i = 0; i < 1800 && AtDoor; i++) await frames(1);
+    }
+}
+
+internal sealed partial class Traveller
+{
+    // Swing the bind axis onto the posed bone. The rotation left about that
+    // axis is the twist carried by the skin across the joint.
+    internal (float Twist, float Bend, float ElbowTwist) BrushAngles()
+    {
+        (float Twist, float Bend) Angles(int bone)
+        {
+            var rest = _rig.GetBoneRest(bone).Basis.Orthonormalized();
+            var pose = _rig.GetBonePose(bone).Basis.Orthonormalized();
+            var aligned = new Basis(new Quaternion(rest.X, pose.X)) * rest;
+            return (Mathf.RadToDeg(aligned.Y.AngleTo(pose.Y)), Mathf.RadToDeg(rest.X.AngleTo(pose.X)));
+        }
+        var right = _sides[1];
+        var wrist = Angles(right.Wrist);
+        return (wrist.Twist, wrist.Bend, Angles(right.Elbow).Twist);
     }
 }

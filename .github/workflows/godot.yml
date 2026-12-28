@@ -7,9 +7,9 @@ name: Godot
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   pull_request:
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml"]
+    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   workflow_dispatch:
 
 concurrency:
@@ -29,7 +29,8 @@ env:
 jobs:
   godot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A pull request that changes a texture, a sound or a model takes 20 to 30 minutes, by the machine it gets.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: godot
@@ -83,11 +84,35 @@ jobs:
       - name: Test the core
         run: dotnet test core-tests --nologo
 
+      - name: Find the last import
+        id: imported
+        uses: ./.github/actions/last-import
+
       - name: Import the project
         run: godot --headless --path . --import
 
+      # For the pull requests that follow, Windows' runs too.
+      - name: Keep the import
+        if: github.ref == 'refs/heads/main' && steps.imported.outputs.hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: godot/.godot/imported
+          key: ${{ steps.imported.outputs.key }}
+          enableCrossOsArchive: true
+
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror
+
+      - name: Check grounded standing poses in Kathmandu
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 2
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" timeout 90s godot --headless --path . --script res://tools/check-street-pose.gd 2>&1 | tee "$RUNNER_TEMP/standing-pose.log"
+          for actor in Male_Adult_01 Female_Adult_01 Security_Male_01; do
+            grep -q "^$actor takes=4 " "$RUNNER_TEMP/standing-pose.log"
+          done
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/standing-pose.log"; then exit 1; fi
 
       - name: Walk, drive and park on Kathmandu grades
         if: github.event_name == 'pull_request'
@@ -141,6 +166,17 @@ jobs:
           grep -Fxq 'KTM HILL COMPLETE' "$RUNNER_TEMP/hill.log"
           if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/hill.log"; then exit 1; fi
 
+      # On foot, among the people there: nothing and nobody may hold a visitor up for long (docs/kathmandu-boudhanath.md).
+      - name: Walk round the Boudhanath Stupa, past its shops and through its alleys
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        env:
+          EVEREST_KTM_SHOTS: round:=Walk:round tables:=Walk:tables wheel:=Walk:wheel wired:=Walk:alley0 roofed:=Walk:alley1 gated:=Walk:alley2 grown:=Walk:alley3
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_BAZAAR="$(mktemp -d)" EVEREST_KTM_HOUR=9 timeout 220s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/walk.log" | grep '^WALK'
+          test "$(grep -Ec '^WALK [a-z]+ PASS$' "$RUNNER_TEMP/walk.log")" = 7
+
       # Every vehicle against every other, the houses, people and animals (docs/kathmandu-traffic.md).
       - name: Watch Kathmandu's traffic through the morning rush
         if: github.event_name == 'pull_request'
@@ -149,6 +185,32 @@ jobs:
           set -eo pipefail
           XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=9 EVEREST_KTM_TRAFFIC=45,15 timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/traffic.log" | grep '^KTM TRAFFIC'
           grep -Fxq 'KTM TRAFFIC PASS' "$RUNNER_TEMP/traffic.log"
+
+      # The player through a crowd case by case, with the keys, a word with five people, and the people of two streets (docs/kathmandu-crowds.md).
+      - name: Walk through Kathmandu's crowds
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa timeout 280s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/crowd.log" | grep '^KTM CROWD'
+          grep -Fxq 'KTM CROWD PASS' "$RUNNER_TEMP/crowd.log"
+
+      # A shy dog, a friendly one, a cow, and one that stands where E does something else (docs/kathmandu-animals.md).
+      - name: Go up to Kathmandu's dogs and cows and pet them
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 4
+        env:
+          EVEREST_KTM_HERD_DO: >-
+            hour:10
+            near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off
+            near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off off:2.5
+            near:Cow:2:2.5:40 wait:1 to:1.2:9 says:Touch use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off
+            see:Dog16 study:3:120 says:Carved use page:Journal hand:off not:petted
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HERD="$(mktemp -d)" timeout 220s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/herd.log" | grep '^HERD'
+          grep -Fxq 'HERD PASS' "$RUNNER_TEMP/herd.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/herd.log"; then exit 1; fi
 
       - name: Check that invalid options stop before loading the Icefall
         if: github.event_name == 'pull_request'
@@ -177,6 +239,8 @@ jobs:
           mkdir -p build/windows/Credits
           cp ../LICENSE.md KATHMANDU.md build/windows/
           cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
+          cp sounds/city/CREDITS.md build/windows/Credits/city-audio-CREDITS.md
+          cp animals/LICENSE.md build/windows/Credits/animals-LICENSE.md
           cp fonts/*-OFL.txt build/windows/Credits/
 
       # So that a folder of the build says which commit it is.

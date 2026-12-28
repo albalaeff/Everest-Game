@@ -83,6 +83,23 @@ public sealed class ClimbChoicesTests : IDisposable
     }
 
     [Fact]
+    public void StartOverUsesTheStandInWhenSavedAnswersNoLongerMatchTheQuestionnaire()
+    {
+        const int seed = 7;
+        var mountain = new Mountain(TestIcefall.Knowledge);
+        var choices = Choices();
+        (choices with { Answers = choices.Answers with { Experience = "withdrawn-experience" } }).Store(_folder);
+        var path = Path.Combine(_folder, ClimbChoices.FileName);
+        var saved = File.ReadAllText(path);
+
+        var stored = ClimbChoices.Load(_folder);
+        var restarted = stored?.Make(mountain, seed) ?? ClimbChoices.StandIn(mountain, seed);
+
+        Assert.Equal(JsonState.Text(ClimbChoices.StandIn(mountain, seed)), JsonState.Text(restarted));
+        Assert.Equal(saved, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void NoFolderNoFileOrABrokenFileIsNoChoices()
     {
         Assert.Null(ClimbChoices.Load(null));

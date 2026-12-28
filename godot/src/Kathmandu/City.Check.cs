@@ -9,6 +9,28 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // Check the assembled scene. The same casting at three distances must have just one home.
+    private static bool CheckDharma(Node shrine)
+    {
+        var parts = shrine.GetChildren().OfType<MeshInstance3D>().ToArray();
+        var roof = parts.First(p => p.Name.ToString().StartsWith("Gompa") && p.Position.Z < 0);
+        var casts = parts.Where(p => p.Name.ToString().StartsWith("Dharma")).ToArray();
+        var cap = shrine.GetNode<MeshInstance3D>("ParapetCap");
+        var toRoof = roof.Transform.AffineInverse();
+        var seat = (toRoof * cap.Transform) * cap.GetAabb();
+        return casts.Length == 3 && casts.Select(p => p.VisibilityRangeBegin).Distinct().Count() == 3 && casts.All(cast =>
+        {
+            var local = toRoof * cast.Transform;
+            var bounds = local * cast.GetAabb();
+            return local.Basis.Z.Normalized().Z > .999f &&
+                Math.Abs(local.Origin.X) < .005f && Math.Abs(local.Origin.Z + .12f) < .005f &&
+                Math.Abs(bounds.Position.Y - 11.48f) < .005f && seat.End.Y - bounds.Position.Y is >= 0 and < .005f &&
+                bounds.Position.X >= seat.Position.X && bounds.End.X <= seat.End.X &&
+                bounds.Position.Z >= seat.Position.Z && bounds.End.Z <= seat.End.Z &&
+                bounds.Size.X is > 3.3f and < 3.65f && bounds.Size.Y is > 1.85f and < 2.05f;
+        });
+    }
+
     // Set EVEREST_KTM_CHECK to an empty output folder for a repeatable, isolated smoke test
     // of the actual Godot scene. Nothing in this probe reads or writes the climb's saves.
     private async void CheckCity()
@@ -65,6 +87,8 @@ public partial class City
             }
             if (OS.GetEnvironment("EVEREST_KTM_DOOR") != "")
             {
+                // In the same run, since the city is up: what flies over it.
+                CheckBirds();
                 await CheckDoor(Frames, Stand, Verify);
                 GetTree().Quit();
                 return;
@@ -287,8 +311,7 @@ public partial class City
                 var head = At(1.02f, 1.5f, -6.66f);
                 var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(_camera.GlobalPosition, head, 1 | 16));
                 Verify(_camera.IsPositionInFrustum(head) && hit.Count != 0
-                    && hit["collider"].AsGodotObject() is CharacterBody3D keeper && keeper.IsVisibleInTree()
-                    && keeper.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Any(m => m.IsVisibleInTree()),
+                    && hit["collider"].AsGodotObject() is CharacterBody3D keeper && keeper.IsVisibleInTree() && _life.Drawn(keeper),
                     "keeper in view " + shop.Name);
                 Interact();
                 Verify(Panel == Page.Checkout && Shop == shop, "browse " + shop.Name);
@@ -327,6 +350,21 @@ public partial class City
             Stand(Streets.Stupa + Streets.P(0, 55), 0);
             _pitch = .36f;
             await Capture("boudha");
+            var shrine = FindChild("Boudhanath", true, false);
+            Verify(CheckDharma(shrine), "one Dharma wheel and deer above the northern monastery entrance at every distance");
+            var gate = shrine.GetChildren().OfType<Label3D>().ToArray();
+            foreach (var (language, side) in new[] { ("ne", 1), ("en", -1) })
+            {
+                var words = gate.Where(label => label.Language == language).ToArray();
+                Verify(words.Length == 3 && words.All(label =>
+                {
+                    var box = label.Transform * label.GetAabb();
+                    var centre = box.GetCenter();
+                    return label.Basis.Z.Z < -.99f && Math.Abs(centre.Z + BoudhaPlan.Wall + .195f) < .005f &&
+                        Math.Abs(centre.X - side * 2.428f) + box.Size.X / 2 < .37f && box.Size.X > 0 &&
+                        box.Position.Y > .92f && box.End.Y < 1.92f;
+                }), $"Boudhanath {language} lettering fits the outward face of its gatepost");
+            }
             Stand(Streets.Durbar + Streets.P(0, 14), .32f);
             _pitch = .24f;
             await Capture("durbar");
@@ -436,7 +474,7 @@ public partial class City
             _hud.Visible = true;
             // Exercise the same articulated birds at their normal simulation rate.
             // A minute and a half covers all three feeding approaches and kite turns.
-            CheckRiverLife();
+            CheckBirds();
             GD.Print("KTM CHECK COMPLETE");
             if (OS.GetEnvironment("EVEREST_KTM_MENU") == "1")
             {
@@ -452,34 +490,6 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
-    }
-
-    private void CheckRiverLife()
-    {
-        var anchor = Streets.P(477, 74);
-        var wildlife = GetNode<Node3D>("ValleyBirds");
-        var duck = wildlife.GetNode<Node3D>("Shelduck4");
-        var mate = wildlife.GetNode<Node3D>("Shelduck5");
-        var kite = wildlife.GetNode<MultiMeshInstance3D>("BlackKiteBody").Multimesh;
-        var pigeons = wildlife.GetNode<MultiMeshInstance3D>("RockPigeonWings").Multimesh;
-        var previous = Vector3.Zero;
-        float stroke = 0, minSeparation = 20;
-        for (int i = 0; i < 5400; i++)
-        {
-            _valley.Birds.Step(1f / 60, anchor, 0, 8);
-            var position = duck.Position;
-            minSeparation = Math.Min(minSeparation, position.DistanceTo(mate.Position));
-            if (!duck.Visible || !mate.Visible || _valley.Terrain.Sample(position.X, position.Z).Bank > -1 ||
-                Math.Abs(position.Y - ValleyTerrain.Waterline) > .001f || i > 0 && position.DistanceTo(previous) > .04f)
-                throw new InvalidOperationException($"Shelduck lost river contact at {i}");
-            if (kite.VisibleInstanceCount == 0 || pigeons.VisibleInstanceCount == 0 ||
-                !kite.GetInstanceTransform(0).IsFinite() || !pigeons.GetInstanceTransform(0).IsFinite())
-                throw new InvalidOperationException($"Invalid flight pose at {i}");
-            stroke = Math.Max(stroke, Math.Abs(pigeons.GetInstanceTransform(0).Basis.X.Y));
-            previous = position;
-        }
-        if (minSeparation < .6f || stroke < .1f) throw new InvalidOperationException("Wildlife movement");
-        GD.Print($"KTM PASS river wildlife 5400 samples, separation {minSeparation:F2}, wing stroke {stroke:F2}");
     }
 
     // Also called by the isolated real-time physics check.

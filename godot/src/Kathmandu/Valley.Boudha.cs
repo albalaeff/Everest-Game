@@ -17,6 +17,8 @@ internal sealed partial class Valley
 
     internal Shrine.Precinct Boudhanath { get; private set; } = null!;
     internal StupaPigeons BoudhaBirds { get; private set; } = null!;
+    // Shops light the paving before them after dark.
+    private readonly Shrine.Shades _feet = new() { Lit = true };
 
     // How many numbers each street that moved took from the city's stream where it lay before. The first link of
     // the loop stands for the whole of it.
@@ -28,29 +30,70 @@ internal sealed partial class Valley
         return road.A.DistanceTo(Stupa) < 100 && road.B.DistanceTo(Stupa) < 100 ? 0 : null;
     }
 
+    /// <summary>The houses round the stupa, each after a real one (BoudhaHouses).</summary>
     private void BoudhaRing()
     {
         const float turn = Mathf.Tau / BoudhaPlan.Houses;
-        // Wall to wall at the fronts: the ring is unbroken but for its four lanes.
         float w = 2 * BoudhaPlan.Fronts * Mathf.Tan(turn / 2) - .02f;
         int ring = ++_block;
+        // The streets behind keep off the even plots this ring was once divided into, so that no house there has to move.
         for (int i = 0; i < BoudhaPlan.Houses; ++i)
         {
-            // Four lanes, and two monasteries as wide as two houses each.
             if (i % (BoudhaPlan.Houses / 4) == 0 || BoudhaPlan.Gompas.Any(g => Mathf.Abs(g - i) < 1)) continue;
             float a = i * turn;
-            var outwards = Vector3.Back.Rotated(Vector3.Up, a);
-            var p = Stupa + outwards * (BoudhaPlan.Fronts + BoudhaPlan.Deep / 2);
+            var p = Stupa + Vector3.Back.Rotated(Vector3.Up, a) * (BoudhaPlan.Fronts + BoudhaPlan.Deep / 2);
             var lot = new Lot(p.X, p.Z, w / 2 - .3f, BoudhaPlan.Deep / 2, a + Mathf.Pi, ring);
             if (_trees.Any(t => Lots.Outside(lot, t.X, t.Z) < 1.2f) || !_lots.Free(lot, .3f)) continue;
-            var plan = CityArchitecture.Plan(District.Boudha, (int)p.X, (int)p.Z, w);
+            _lots.Add(lot with { HalfWidth = w / 2 });
+            _plots.Add(p);
+        }
+        for (int i = 0; i < BoudhaHouses.All.Length; i++)
+        {
+            var at = BoudhaHouses.Stand(i);
+            var p = Stupa + new Vector3(at.X, 0, at.Z) - Vector3.Back.Rotated(Vector3.Up, at.Turn) * (at.Depth / 2);
             p.Y = _m.Sill = Grade.Height(p);
-            _m.Box(p - Y(.75f), new(w - .2f, 1.5f, BoudhaPlan.Deep - .2f), new("968479"), a, Finish.Stone, 0, true);
-            var kit = Lay(new(_parts, _m, plan, p - outwards * (BoudhaPlan.Deep / 2), w, BoudhaPlan.Deep, a + Mathf.Pi, true));
-            kit.Signs = ShopsUnder(kit, District.Boudha, 0, -1, new(plan.Detail));
-            _built.Add(plan);
-            _plots.Add(p with { Y = 0 });
+            _m.Box(p - Y(.75f), new(at.Width - .2f, 1.5f, at.Depth - .2f), new("968479"), at.Turn, Finish.Stone, 0, true);
+            var kit = HouseKit.OnSquare(_parts, _m, i, Stupa, p.Y);
+            kit.Darken(_feet, p => Grade.Height(p));
+            _sites.Add(new(kit, p.Y, false, false));
+            _built.Add(kit.Plan);
         }
         _m.Sill = 0;
+        Alleyway.Build(_parts, _m, Stupa, p => Grade.Height(p));
+    }
+
+    /// <summary>The first houses along the four lanes. Whatever the quarter had put there gives way to them, last of all, so
+    /// that nothing else in the city is drawn differently.</summary>
+    private void BoudhaLanes()
+    {
+        for (int i = 0; i < BoudhaHouses.Waysides.Length; i++)
+        {
+            var at = BoudhaHouses.Stand(BoudhaHouses.Waysides[i]);
+            var front = Stupa + new Vector3(at.X, 0, at.Z);
+            var middle = front - Vector3.Back.Rotated(Vector3.Up, at.Turn) * (at.Depth / 2);
+            var lot = new Lot(middle.X, middle.Z, at.Width / 2, at.Depth / 2, at.Turn, 0);
+            Clear(lot);
+            middle.Y = _m.Sill = Grade.Height(front);
+            Footing(middle, at.Width, at.Depth, at.Turn);
+            _block++;
+            var kit = HouseKit.OnLane(_parts, _m, i, Stupa, middle.Y);
+            kit.Darken(_feet, p => Grade.Height(p));
+            Lay(kit);
+        }
+        _m.Sill = 0;
+        _feet.Lay(_root);
+    }
+
+    // Takes away the houses that stand on a plot, and what they stood on. A neighbour who shared their footing keeps his part of it.
+    private void Clear(Lot lot)
+    {
+        var gone = _sites.FindAll(s => Lots.Gap(lot, s.Kit.Ground(0)) < -.15f);
+        _sites.RemoveAll(gone.Contains);
+        bool On(Lot under, Site site) => Lots.Outside(under, site.Kit.Centre.X, site.Kit.Centre.Z) == 0;
+        foreach (var footing in _footings.FindAll(f => gone.Exists(s => On(f.Under, s))))
+        {
+            _footings.Remove(footing);
+            foreach (var site in _sites) if (On(footing.Under, site)) _footings.Add((site.Kit.Centre with { Y = footing.At.Y }, site.Kit.Ground(0), footing.Sill));
+        }
     }
 }

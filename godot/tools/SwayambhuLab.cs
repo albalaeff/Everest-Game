@@ -75,6 +75,7 @@ public partial class SwayambhuLab : Node3D
     private Pelts? _pelts;
     private readonly System.Collections.Generic.HashSet<int> _done = [];
     private Ground? _ground;
+    private bool _drawn;
     private Solids? _solids;
 
     private void Write(string path)
@@ -120,11 +121,14 @@ public partial class SwayambhuLab : Node3D
                 _troop = _place is null ? new Troop(Den.Kind, _ground, _solids!, new Tuning { Count = (int)N(a[1]) }, [new Haunt("the floor", default, 5)], []) : Den.Settle(_ground, _solids!, _place, new Tuning { Count = (int)N(a[1]) });
                 for (float t = 0; t < N(a[2]); t += 1 / 60f) _troop.Step(1 / 60f);
                 _pelts = new Pelts(this, _troop);
+                // Without their fur they are drawn quickly, and every joint shows.
+                if (OS.GetEnvironment("EVEREST_LAB_SHORN") != "") _pelts.Some = 0;
                 GD.Print($"LAB monkeys {_troop.Monkeys.Count} {Time.GetTicksMsec()} ms");
                 break;
-            case "near" or "face":
+            case "near" or "face" or "film":
             {
                 // near (or face):name:act or role or number:bearing,height,metres:fov  a picture of the next one that is at it
+                // film:name:act or role or number:bearing,height,metres:fov:pictures:seconds between them
                 Everest.Core.Swayambhu.Monkeys.Monkey? who = null;
                 for (int i = 0; i < 60 * 240 && who is null; i++)
                 {
@@ -146,7 +150,16 @@ public partial class SwayambhuLab : Node3D
                 var from = middle + new Vector3(-MathF.Sin(yaw), 0, -MathF.Cos(yaw)) * look.Z + Vector3.Up * look.Y;
                 string F(Vector3 v) => FormattableString.Invariant($"{v.X},{v.Y},{v.Z}");
                 GD.Print($"LAB {a[1]}: {who.Role} {who.Id} {who.Aim} {who.Body.Act}");
-                await Do(["shot", a[1], F(from), F(middle), a[4]]);
+                if (a[0] != "film") { await Do(["shot", a[1], F(from), F(middle), a[4]]); break; }
+                Directory.CreateDirectory(Path.Combine(_folder, a[1]));
+                var start = who.At;
+                for (int i = 0; i < N(a[5]); i++)
+                {
+                    var gone = who.At - start;
+                    Vector3 by = new(gone.X, gone.Y, gone.Z);
+                    await Do(["shot", $"{a[1]}/{i:D3}", F(from + by), F(middle + by), a[4]]);
+                    for (float t = 0; t < N(a[6]) - .001f; t += 1 / 60f) _troop!.Step(1 / 60f);
+                }
                 break;
             }
             case "step": for (float t = 0; t < N(a[1]); t += .05f) Step(.05f); break;
@@ -156,7 +169,8 @@ public partial class SwayambhuLab : Node3D
                 _view.Fov = N(a[4]);
                 Step(.05f);
                 _pelts?.Show(_view.Position, _view.GetFrustum(), 71 / _view.Fov);
-                for (int i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                for (int i = _drawn ? 1 : 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                _drawn = true;
                 using (var image = GetViewport().GetTexture().GetImage()) image.SaveJpg(Path.Combine(_folder, a[1] + ".jpg"), .92f);
                 GD.Print($"LAB {a[1]} {Time.GetTicksMsec()} ms draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
                 break;

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Set out every trade's small shop (ShopFront.gd) in each look, from the narrowest front in the city to the
-## widest: it holds real goods, keeps inside its walls and behind its glass, and is like no other trade's.
+## widest: it holds real goods, keeps inside its walls and behind its glass, and is like no other trade's. Whoever
+## keeps it stands clear of the goods, and nearly every shop has room for them.
 ## godot --headless --path . --script tools/check-shop-fronts.gd
 const FRONT := preload("res://src/Kathmandu/ShopFront.gd")
 const LOOKS := 6
@@ -10,6 +11,8 @@ const LEAST_PIECES := 7
 const MOST_TRIANGLES := 2200000
 const MOST_BATCHES := 75
 var failures := 0
+var shops := 0
+var kept := 0
 var trades := range(32) + range(100, 148)
 
 
@@ -49,10 +52,13 @@ func run() -> void:
                     check(got.triangles < MOST_TRIANGLES, "%d look %d at %.2f m: %d triangles" % [trade, look, width, got.triangles])
                     check(got.batches < MOST_BATCHES, "%d look %d at %.2f m: %d batches" % [trade, look, width, got.batches])
                     most = [maxi(most[0], got.triangles), maxi(most[1], got.batches)]
+                    shops += 1
+                    kept += 0 if shop.keeper.is_empty() else 1
                     shop.free()
         check(seen.size() == LOOKS, "%d: only %d looks differ" % [trade, seen.size()])
         print(trade, ": ", goods.size(), " kinds of goods, up to ", tallest, " triangles")
-    print("Shop fronts: %d trades in %d looks, up to %d triangles and %d batches; %d failures" % [trades.size(), LOOKS, most[0], most[1], failures])
+    check(kept > shops * .8, "only %d of %d shops have room for somebody to keep them" % [kept, shops])
+    print("Shop fronts: %d trades in %d looks, up to %d triangles and %d batches, %d of %d kept by somebody; %d failures" % [trades.size(), LOOKS, most[0], most[1], kept, shops, failures])
     quit(mini(failures, 100))
 
 
@@ -61,12 +67,17 @@ func _measure(shop: Node3D, width: float, glazed: bool, what: String) -> Diction
     # Open shops spread a little over the step. The glass of the others stands .07 m in from it.
     var room := AABB(Vector3(-width / 2, 0, -1.8), Vector3(width, 2.48, 1.8 + (-.07 if glazed else .3)))
     var out := {}
+    var stands := AABB()
+    if not shop.keeper.is_empty():
+        stands = AABB(Vector3(shop.keeper[0] - .17, .16, shop.keeper[1] - .12), Vector3(.34, 1.45, .25))
+        check(room.encloses(stands), "%s: its keeper stands in the wall at %s" % [what, shop.keeper])
     for piece in shop.k.placed():
         var good: String = piece[0] if piece[0] else "fittings"
         if piece[0] and piece[0] != "pane":
             got.goods[good] = got.goods.get(good, 0) + 1
             got.pieces += 1
         var box: AABB = piece[1]
+        check(not stands.has_volume() or not stands.intersects(box), "%s: its keeper stands in the %s at %s" % [what, good, box])
         var low := room.position - box.position
         var over := box.end - room.end
         var most := maxf(low[low.max_axis_index()], over[over.max_axis_index()])

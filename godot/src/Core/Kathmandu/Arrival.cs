@@ -45,6 +45,19 @@ public sealed class Arrival
         return true;
     }
 
+    public enum PurchaseResult { Unavailable, SaveFailed, Saved }
+
+    public PurchaseResult BuyAndSave(int index, string folder)
+    {
+        // Stage the receipt until disk accepts it. The current trip remains usable even
+        // when the save path cannot be read back.
+        var staged = (Arrival)MemberwiseClone();
+        if (!staged.Buy(index)) return PurchaseResult.Unavailable;
+        if (!staged.Save(folder)) return PurchaseResult.SaveFailed;
+        (_items, Cash) = (staged._items, staged.Cash);
+        return PurchaseResult.Saved;
+    }
+
     public double Packed(PackItem item, double current)
     {
         int i = Array.FindIndex(Stock, s => s.Item == item);

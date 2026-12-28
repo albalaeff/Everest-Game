@@ -44,6 +44,20 @@ internal sealed partial class Tole
 
     private readonly List<Plot> _plots = [];
 
+    /// <summary>How much of a straight way from the street to a place in one of the open shops lies before the house, which is
+    /// solid from its step on. All of it where the way doesn't lead in through the shop's own front.</summary>
+    internal float Before(Vector3 from, Vector3 to)
+    {
+        foreach (var plot in _plots)
+        {
+            if (!plot.Open(to)) continue;
+            var z = (plot.B - plot.A).Normalized().Cross(Vector3.Up);
+            float near = (from - plot.A).Dot(z), part = (near + .05f) / (near - (to - plot.A).Dot(z));
+            if (near > 0 && plot.Open(from.Lerp(to, part))) return part;
+        }
+        return 1;
+    }
+
     private void House(Vector3 a, Vector3 b, float depth, Style style, int storeys, bool left = false, bool right = false,
         string? trades = null, int sign = -1) => _plots.Add(new(a, b, depth, style, storeys, left, right, trades, sign));
 

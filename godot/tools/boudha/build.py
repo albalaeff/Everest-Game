@@ -4,11 +4,13 @@
     uv pip install --python .venv/bin/python bpy numpy scipy scikit-image pillow
     .venv/bin/python paint.py ../../boudha
     .venv/bin/python build.py ../../boudha/Stupa.glb
+    .venv/bin/python build.py ../../boudha/Court.glb
 
 The sizes in plan are BoudhaPlan's (godot/src/Core/Kathmandu/BoudhaPlan.cs); what they were read
 from is in docs/kathmandu-boudhanath.md. Parts are called <name>_<level>: 0 close by, 2 far away.
 """
 
+import json
 import os
 import re
 import sys
@@ -18,6 +20,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dharma import dharma
+from riders import bearer, warrior
 from shape import (
     BRICK,
     DOME,
@@ -31,6 +35,7 @@ from shape import (
     Glb,
     Part,
     gilt_uv,
+    glb,
     openness,
     soft,
     spin,
@@ -44,8 +49,15 @@ PLAN = open(
 ).read()
 
 
-def size(name):
-    return float(re.search(rf"\b{name} = (\d*\.?\d+)f?\b", PLAN)[1])
+SQUARE = open(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../../src/Core/Kathmandu/BoudhaSquare.cs"
+    )
+).read()
+
+
+def size(name, of=PLAN):
+    return float(re.search(rf"\b{name} = (-?\d*\.?\d+)f?\b", of)[1])
 
 
 PLINTHS = [
@@ -70,6 +82,9 @@ BLUE, GREEN, SAFFRON, IRON = (
     (0.13, 0.12, 0.115),
 )
 GOLD = (1.0, 1.0, 1.0)
+# The painted eyes stay as they are, and so does the shade on them, whatever is hung up over them.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "eyes_shade.json")) as f:
+    EYES_SHADE = json.load(f)
 
 
 def square(h):
@@ -197,6 +212,50 @@ def plinths(d):
     return m
 
 
+def lotus(m, d, foot):
+    """A closed lotus in whitewashed stone on a turned neck: eight petals hang and eight close over
+    them, their edges softened by many coats of lime."""
+    neck = [(0.205, 0.0), (0.217, 0.012), (0.214, 0.036), (0.178, 0.054)]
+    # A radius, a height and how deep the creases between the petals go there.
+    hang = [
+        (0.190, 0.062, 0.03),
+        (0.243, 0.070, 0.11),
+        (0.283, 0.090, 0.16),
+        (0.294, 0.116, 0.17),
+        (0.272, 0.146, 0.13),
+        (0.224, 0.170, 0.06),
+        (0.180, 0.182, 0.00),
+    ]
+    rise = [
+        (0.180, 0.192, 0.00),
+        (0.211, 0.214, 0.07),
+        (0.232, 0.252, 0.12),
+        (0.236, 0.300, 0.14),
+        (0.220, 0.352, 0.15),
+        (0.186, 0.404, 0.15),
+        (0.139, 0.452, 0.13),
+        (0.090, 0.494, 0.10),
+        (0.047, 0.530, 0.05),
+        (0.021, 0.556, 0.00),
+        (0.000, 0.566, 0.00),
+    ]
+    if d:
+        path = [*neck[::3], *(q[:2] for q in (hang[1], hang[3], hang[6], *rise[1::2]))]
+        m.lathe("lime", [(r, foot + y) for r, y in path], 8, WHITE, (WALL, 0))
+        return
+    a = np.linspace(0, 2 * np.pi, 49)
+    rows = []
+    for ring, turn in (([(*q, 0.0) for q in neck], 0.0), (hang, 0.0), (rise, np.pi / 8)):
+        full = np.abs(np.cos(4 * (a + turn))) ** 0.55
+        for r, y, deep in ring:
+            r = r * (1 - deep * (1 - full))
+            rows.append(np.stack([r * np.sin(a), np.full_like(a, foot + y), r * np.cos(a)], 1))
+    p = np.array(rows)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p[:, 0], axis=0), axis=1))])
+    uv = np.stack(np.broadcast_arrays((a * 0.25)[None], run[:, None]), 2)
+    m.grid("lime", p, uv, WHITE, (WALL, 0))
+
+
 def flight(d, wide, tread, low, top, level):
     m = Part()
     n = int(round((top - low) / 0.175))
@@ -264,22 +323,7 @@ def flight(d, wide, tread, low, top, level):
             post.course(
                 "lime", square(c), soft(body, 0.02) if d == 0 else body, WHITE, (WALL, 0), long=9
             )
-            post.lathe(
-                "lime",
-                [
-                    (0.20, 0.99),
-                    (0.29, 1.06),
-                    (0.27, 1.13),
-                    (0.17, 1.2),
-                    (0.20, 1.3),
-                    (0.11, 1.42),
-                    (0.03, 1.52),
-                    (0.0, 1.53),
-                ],
-                (14, 7)[d],
-                WHITE,
-                (WALL, 0),
-            )
+            lotus(post, d, 0.99)
             m.put(post, (s * (h + 0.21), low, deep + 0.35))
     return m
 
@@ -431,114 +475,94 @@ def harmika(d):
         m.grid("face", p, np.stack([x / 2 + 0.5, 1 - t], 2), GOLD)
     top = [
         ("lace", [(0.05, 22.02), (0.05, 22.40)]),
-        ("plain", [(0.05, 22.36), (0.16, 22.38), (0.16, 22.47)]),
-        ("petal", [(0.16, 22.47), (0.27, 22.52), (0.42, 22.66)]),
-        ("plain", [(0.42, 22.66), (0.46, 22.67), (0.46, 22.73), (0.39, 22.74)]),
-        ("bead", [(0.39, 22.74), (0.45, 22.80), (0.45, 22.90), (0.39, 22.97)]),
-        ("plain", [(0.39, 22.97), (0.45, 22.99), (0.45, 23.05), (-0.15, SPIRE)]),
+        ("plain", [(0.05, 22.36), (0.16, 22.38), (0.16, 22.47), (0.38, 22.66), (0.40, 22.97)]),
+        ("rope", [(0.40, 22.965), (0.525, 22.98), (0.54, 23.01), (0.525, 23.05)]),
+        ("plain", [(0.525, 23.05), (-0.15, SPIRE)]),
     ]
     if d == 2:
-        top = [
-            ("lace", top[0][1]),
-            ("petal", [(0.05, 22.40), (0.45, 22.73)]),
-            ("bead", [(0.45, 22.73), (0.45, 23.05)]),
-            ("plain", [(0.45, 23.05), (-0.15, SPIRE)]),
-        ]
+        top = [top[0], ("plain", [(0.05, 22.40), (0.52, 23.0), (0.52, 23.05), (-0.15, SPIRE)])]
     for band, line in top:
         m.course("gilt", square(h), line, GOLD, band=band, long=long, span=HARMIKA)
-    # The cloth hung round the cornice.
-    w = h + 0.50
-    pleats = (58, 18, 1)[d]
-    bands = [
-        (22.70, 22.62, BLUE),
-        (22.62, 22.51, SAFFRON),
-        (22.51, 22.45, GREEN),
-        (22.45, 22.27, RED),
-        (22.27, 22.24, OCHRE),
-    ]
-    if d == 2:
-        bands = [(22.70, 22.45, SAFFRON), (22.45, 22.24, RED)]
-    per = (4, 2, 1)[d]
-    s = np.linspace(-1, 1, pleats * per + 1)
-    fold = np.sin(s * pleats * np.pi) if d == 0 else (np.arange(len(s)) % 2) * 1.6 - 0.8
-    for i in range(4):
-        for a, b, c in bands:
-            rows = []
-            for yy in (b, a):
-                loose = np.clip((22.72 - yy) / 0.4, 0, 1)
-                sag = 0.012 * np.sin(s * 9 + i) * loose
-                rows.append(
-                    np.stack(
-                        [
-                            s * w,
-                            np.full_like(s, yy) + sag,
-                            w + (0.006 + 0.022 * loose) * fold * (d < 2),
-                        ],
-                        1,
-                    )
-                )
-            p = np.stack(rows) @ spin(i * np.pi / 2).T
-            shade = np.asarray(c) * (0.80 + 0.20 * np.clip(fold, -1, 1)[None, :, None] * (d < 2))
-            loose = np.array([(22.72 - b) / 0.4, (22.72 - a) / 0.4])
-            # The wind moves it straight out, and where two sides meet both ways at once.
-            out = (
-                np.stack([np.where(np.abs(s) == 1, s, 0), s * 0, s * 0 + 1], 1)
-                @ spin(i * np.pi / 2).T
-            )
-            way = np.arctan2(out[:, 0], out[:, 2]) / (2 * np.pi) % 1
-            k = np.stack(
-                [np.repeat(np.clip(loose, 0, 1)[:, None], len(s), 1), np.stack([way, way])], 2
-            )
-            m.grid("cloth", p, np.stack([p[..., 0] + p[..., 2], p[..., 1]], 2), shade, k)
+    skirt(m, d, h)
     return m
 
 
+CRIMSON, BRAID = (0.47, 0.045, 0.06), (0.88, 0.70, 0.30)
+
+
+def skirt(m, d, half):
+    """The cloth round the tower's head: three stripes, a braid, and deep red in knife pleats down
+    to its hem. It hangs no lower and stands out no further than lets the eyes be seen."""
+    bands = [
+        (22.98, 22.90, BLUE),
+        (22.90, 22.81, SAFFRON),
+        (22.81, 22.73, (0.78, 0.25, 0.09)),
+        (22.73, 22.70, BRAID),
+        (22.70, 22.50, CRIMSON),
+        (22.50, 22.30, CRIMSON),
+        (22.30, 22.24, OCHRE),
+    ]
+    if d == 1:
+        bands[4:6] = [(22.70, 22.30, CRIMSON)]
+    elif d == 2:
+        bands = [(22.98, 22.72, SAFFRON), (22.72, 22.24, CRIMSON)]
+    highs = [22.24, 22.30, 22.50, 22.70, 22.73, 22.98]
+    pleats = (46, 17, 0)[d]
+    rng = np.random.default_rng(3)
+    for i in range(4):
+        # Each pleat starts at the back, comes round to the front at once and runs slowly back.
+        at = (np.arange(1, pleats) + rng.uniform(-0.16, 0.16, max(0, pleats - 1))) / max(1, pleats)
+        s = np.r_[0, np.stack([at, at + 0.24 / max(1, pleats)], 1).ravel(), 1] * 2 - 1
+        fold = np.r_[0, np.tile([-1.0, 1.0], len(at)), 0]
+        turn = spin(i * np.pi / 2).T
+        # The wind moves it straight out, and where two sides meet both ways at once.
+        out = np.stack([np.where(np.abs(s) == 1, s, 0), s * 0, s * 0 + 1], 1) @ turn
+        way = np.arctan2(out[:, 0], out[:, 2]) / (2 * np.pi) % 1
+        for high, low, c in bands:
+            rows, ks = [], []
+            for y in (low, high):
+                off = np.interp(y, highs, [0.492, 0.487, 0.468, 0.448, 0.452, 0.470])
+                deep = np.interp(y, highs, [0.034, 0.032, 0.022, 0.008, 0.004, 0.009])
+                loose = np.clip((22.72 - y) / 0.48, 0, 1)
+                hang = y + 0.012 * np.sin(s * 9 + i) * loose
+                rows.append(np.stack([s * (half + off), hang, half + off + deep * fold], 1))
+                ks.append(np.stack([np.full_like(s, loose), way], 1))
+            p = np.stack(rows) @ turn
+            shade = np.asarray(c) * (0.84 + 0.16 * fold[None, :, None])
+            m.grid("cloth", p, np.stack([p[..., 0] + p[..., 2], p[..., 1]], 2), shade, np.stack(ks))
+
+
 def spire(d):
+    """Thirteen steps clad in gilt sheets, a row of square ones to a step."""
     m = Part()
     wide = np.linspace(7.8, 3.0, 13) / 2
     rise = (30.7 - SPIRE) / 13
     long = (1.3, 4.0, 99)[d]
+    satin = (0, 1)
     for i, h in enumerate(wide):
         y = SPIRE + i * rise
         back = h - (wide[i + 1] if i < 12 else 1.3)
         path = square(h)
+        # Every row begins with another sheet, or their seams would stand in line.
+        row = dict(band=("plates", "others")[i % 2], span=3.5, first=i * 5 % 8)
         if d == 2:
-            m.course("gilt", path, [(0.02, y), (0.04, y + rise)], GOLD, band="sheet", long=long)
-            m.course(
-                "gilt", path, [(0.04, y + rise), (-back, y + rise)], GOLD, band="plain", long=long
-            )
+            m.course("gilt", path, [(0.02, y), (0.04, y + rise)], GOLD, satin, long=long, **row)
+            lid = [(0.04, y + rise), (-back, y + rise)]
+            m.course("gilt", path, lid, GOLD, satin, band="plain", long=long)
             continue
-        m.course(
-            "gilt",
-            path,
-            [(0.035, y), (0.035, y + 0.05), (0.0, y + 0.07)],
-            GOLD,
-            band="plain",
-            long=long,
-        )
-        m.course("gilt", path, [(0.0, y + 0.07), (-0.012, y + 0.44)], GOLD, band="sheet", long=long)
-        m.course(
-            "gilt",
-            path,
-            [(-0.012, y + 0.44), (0.03, y + 0.47), (0.07, y + 0.545)],
-            GOLD,
-            band="petal",
-            long=long,
-            span=2 * h,
-        )
-        m.course(
-            "gilt",
-            path,
-            [
-                (0.07, y + 0.545),
-                (0.075, y + rise - 0.01),
-                (0.02, y + rise + 0.004),
-                (-back - 0.03, y + rise + 0.01),
-            ],
-            (0.86, 0.84, 0.80),
-            band="plain",
-            long=long,
-        )
+        foot = [(0.03, y), (0.03, y + 0.045), (0.0, y + 0.06)]
+        m.course("gilt", path, foot, (0.8, 0.76, 0.7), satin, band="plain", long=long)
+        front = [(0.0, y + 0.06), (-0.012, y + 0.455)]
+        m.course("gilt", path, front, GOLD, satin, long=long, **row)
+        lip = [(-0.012, y + 0.455), (0.03, y + 0.48), (0.07, y + 0.545)]
+        m.course("gilt", path, lip, GOLD, satin, band="petal", long=long, span=2 * h)
+        lid = [
+            (0.07, y + 0.545),
+            (0.075, y + rise - 0.01),
+            (0.02, y + rise + 0.004),
+            (-back - 0.03, y + rise + 0.01),
+        ]
+        m.course("gilt", path, lid, (0.92, 0.90, 0.86), satin, band="plain", long=long)
         if d == 0:
             for a in range(4):
                 # A leaf turned up at each corner.
@@ -772,10 +796,11 @@ def parasol(d):
     return m
 
 
-def chorten(d, gold=(0.90, 0.66, 0.22)):
-    """A small whitewashed stupa, 3 m high."""
+def chorten(d):
+    """A small stupa 3 m high, whitewashed, its spire in ochre that the rain has thinned."""
     m = Part()
-    n = (24, 12, 6)[d]
+    n = (36, 12, 6)[d]
+    ochre = (0.83, 0.58, 0.22)
     steps = [
         (0.12, -0.02),
         (0.12, 0.18),
@@ -807,8 +832,8 @@ def chorten(d, gold=(0.90, 0.66, 0.22)):
         "lime",
         square(0.21),
         [(0, 1.66), (0, 1.93), (0.07, 1.96), (0.07, 2.02), (-0.1, 2.03)],
-        gold,
-        (PAINT, 0.45),
+        ochre,
+        (WALL, 0),
         long=9,
     )
     if d == 0:
@@ -828,13 +853,13 @@ def chorten(d, gold=(0.90, 0.66, 0.22)):
         (0.03, 3.02),
         (0.0, 3.12),
     ]
-    m.lathe("lime", cone, (12, 8, 5)[d], gold, (PAINT, 0.42))
+    m.lathe("lime", cone, (16, 8, 5)[d], ochre, (WALL, 0))
     m.lathe(
         "lime",
         top[:: (1, 2, 3)[d]] if d < 2 else [(0.12, 2.7), (0, 3.1)],
-        (12, 7, 4)[d],
-        gold,
-        (PAINT, 0.38),
+        (16, 7, 4)[d],
+        ochre,
+        (WALL, 0),
     )
     return m
 
@@ -853,7 +878,7 @@ def bays(d, places):
     for x in places:
         l, r = x - BAY / 2, x + BAY / 2
 
-        def run(profile, c=white, k=(WALL, 0), x0=l, x1=r, mat="lime"):
+        def run(profile, c=white, k=(WALL, 1), x0=l, x1=r, mat="lime"):
             p = np.array([[(x0, y, z), (x1, y, z)] for z, y in profile])
             s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[:, 0], axis=0), axis=1))] + p[0, 0, 1]
             m.grid(
@@ -916,7 +941,8 @@ def bays(d, places):
         run(
             [(-1.25, 1.76), (-1.25, 0.30), (-1.31, 0.26), (-1.31, -0.05)]
             if d < 2
-            else [(-1.25, 1.76), (-1.25, 0)]
+            else [(-1.25, 1.76), (-1.25, 0)],
+            k=(WALL, 0),
         )
         run(cope)
         dark = (0.19, 0.085, 0.065)
@@ -934,8 +960,11 @@ def bays(d, places):
             if d or not np.isclose(places, on).any():
                 # A cut beside the wheels' frame keeps the shade in that corner.
                 cuts = (x0, x1 - 0.07, x1) if x0 == l else (x0, x0 + 0.07, x1)
+                if np.isclose(abs(on), SIDE / 2 + BAY / 2):
+                    # The last of a side ends in the corner's pier, whose niche goes deeper.
+                    cuts = np.clip((x0, x1), 0.215 - SIDE / 2, SIDE / 2 - 0.215)
                 low, high = ([(q, v, 0) for q in cuts] for v in (SILL, LINTEL))
-                m.strip("lime", low, high, (0, 0, 1), white, (WALL, 0))
+                m.strip("lime", low, high, (0, 0, 1), white, (WALL, 1))
             m.quad(
                 "lime",
                 (x0, SILL, 0.05),
@@ -1017,7 +1046,7 @@ def bays(d, places):
                     1.265,
                     0.16,
                     c=white,
-                    k=(WALL, 0),
+                    k=(WALL, 1),
                     dark=(0.42, 0.34, 0.26),
                 )
     return m
@@ -1056,8 +1085,9 @@ def side_gate(d):
     return m
 
 
-def pier(d):
-    """The corner where two sides of the wall meet, its middle on the corner's line."""
+def pier(d, niche=False):
+    """The corner where two sides of the wall meet, its middle on the corner's line. Some have a
+    niche for a figure."""
     m = Part()
     half = 0.24
 
@@ -1072,7 +1102,47 @@ def pier(d):
         foot, head = soft(foot, 0.02), soft(head, 0.02)
     elif d == 2:
         foot, head = [(0.03, 0), (0.03, 1.66)], [(0.03, 1.66), (0.05, 2.2), (-half, 2.40)]
-    m.course("lime", path(0.5), foot, WHITE, (WALL, 0), long=9)
+    if niche and d < 2:
+        sill = size("NicheSill", SQUARE)
+        low = sill - 0.08
+        m.course(
+            "lime",
+            path(0.5),
+            [q for q in foot if q[1] < low] + [(0.0, low)],
+            WHITE,
+            (WALL, 0),
+            long=9,
+        )
+        sides = path(0.5)[1:] + path(0.5)[:1]
+        m.course("lime", sides, [(0, low), (0, 1.66)], WHITE, (WALL, 0), closed=False, long=9)
+        edge = m.arch(
+            "lime",
+            (-half, half),
+            (low, 1.66),
+            0.84,
+            0.175,
+            sill,
+            1.36,
+            1.55,
+            0.27,
+            (16, 3)[d],
+            WHITE,
+            (WALL, 0),
+            MAROON,
+            bend=(0.9, 1.05),
+            behind=(0.12, 0.17, 0.33),
+        )
+        m.tube("lime", edge + (0, 0, 0.004), 0.013, (8, 3)[d], OCHRE, (PAINT, 0.6))
+        m.box(
+            "lime",
+            (0, sill - 0.022, 0.87),
+            (0.44, 0.044, 0.10),
+            (0.62, 0.57, 0.50),
+            (STONE, 0),
+            "-z",
+        )
+    else:
+        m.course("lime", path(0.5), foot, WHITE, (WALL, 0), long=9)
     m.course("lime", path(-0.84), head, WHITE, (WALL, 0), long=9)
     m.put(chorten((1, 2, 2)[d]), (0, 2.34, 0), size=0.34)
     return m
@@ -1135,6 +1205,7 @@ def lamp(d):
         (0.044, 0.080),
         (0.045, 0.088),
         (0.041, 0.088),
+        (0.040, 0.080),
     ]
     if d:
         cup = [cup[i] for i in (0, 3, 5, 8)]
@@ -1247,146 +1318,11 @@ def limb(p, a, b, ra, rb):
     return np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1) - (ra + (rb - ra) * t)
 
 
-def buddha(d):
-    """The seated figure in a niche of the dome: plain, as the stone ones are, 62 cm high."""
-
-    def field(p):
-        s = p.copy()
-        s[..., 0] = np.abs(s[..., 0])
-        body = near(
-            egg(p, (0, 0.20, -0.01), (0.092, 0.14, 0.070)),
-            egg(p, (0, 0.295, -0.005), (0.118, 0.062, 0.066)),
-            egg(p, (0, 0.10, 0), (0.115, 0.06, 0.09)),
-            limb(s, (0.09, 0.085, 0.0), (0.205, 0.07, 0.075), 0.052, 0.043),
-            limb(s, (0.205, 0.068, 0.075), (0.03, 0.062, 0.125), 0.041, 0.030),
-            limb(s, (0.122, 0.305, -0.005), (0.152, 0.195, 0.0), 0.034, 0.028),
-            limb(s, (0.152, 0.195, 0.0), (0.045, 0.125, 0.098), 0.026, 0.020),
-            egg(p, (0, 0.118, 0.105), (0.062, 0.016, 0.034)),
-            limb(p, (0, 0.34, -0.004), (0, 0.40, 0.0), 0.033, 0.030),
-            s=0.018,
-        )
-        # The robe leaves the right shoulder bare: its hem runs across the chest.
-        hem = limb(p, (-0.075, 0.345, 0.045), (0.085, 0.185, 0.072), 0.009, 0.009)
-        body = near(body, hem, s=0.012)
-        head = near(
-            egg(p, (0, 0.452, 0.008), (0.050, 0.066, 0.056)),
-            egg(p, (0, 0.520, -0.006), (0.027, 0.028, 0.027)),
-            egg(p, (0, 0.418, 0.030), (0.026, 0.020, 0.026)),
-            s=0.014,
-        )
-        head = near(
-            head,
-            limb(p, (0, 0.462, 0.060), (0, 0.437, 0.067), 0.004, 0.008),
-            limb(s, (0.012, 0.467, 0.058), (0.034, 0.464, 0.046), 0.005, 0.004),
-            limb(p, (-0.010, 0.421, 0.056), (0.010, 0.421, 0.056), 0.005, 0.005),
-            s=0.007,
-        )
-        ear = egg(s, (0.050, 0.440, 0.0), (0.009, 0.030, 0.013))
-        seat = np.maximum(
-            np.maximum(np.hypot(p[..., 0], p[..., 2] * 1.35 - 0.05) - 0.25, p[..., 1] - 0.035),
-            -p[..., 1] - 0.0,
-        )
-        return np.minimum(near(np.minimum(body, head), ear, s=0.006), seat)
-
-    m = Part(70)
-    stone = np.array((0.60, 0.55, 0.47))
-
-    def paint(p):
-        return np.repeat(stone[None], len(p), 0) * (
-            0.92 + 0.08 * np.sin(p[:, :1] * 60 + p[:, 1:2] * 40)
-        )
-
-    m.solid(
-        "lime",
-        field,
-        (-0.28, -0.012, -0.2),
-        (0.28, 0.58, 0.26),
-        (0.0055, 0.0085)[d],
-        (2600, 170)[d],
-        paint,
-        (STONE, 1),
-    )
-    return m
-
-
 def elephant(d):
-    """One of the pair that kneels by the north stairs, a saddlecloth on its back. It faces +z."""
+    """One of the pair that kneels by the north stairs."""
+    from elephant import Elephant
 
-    def field(p):
-        s = p.copy()
-        s[..., 0] = np.abs(s[..., 0])
-        body = near(
-            egg(p, (0, 0.62, -0.30), (0.40, 0.42, 0.66)),
-            egg(p, (0, 0.78, 0.22), (0.33, 0.33, 0.36)),
-            egg(p, (0, 0.98, 0.62), (0.25, 0.29, 0.26)),
-            egg(s, (0.09, 1.20, 0.60), (0.12, 0.11, 0.13)),
-            limb(s, (0.26, 0.45, 0.25), (0.29, 0.13, 0.42), 0.155, 0.13),
-            limb(s, (0.29, 0.13, 0.42), (0.28, 0.10, 0.85), 0.125, 0.11),
-            limb(s, (0.27, 0.40, -0.65), (0.34, 0.14, -0.30), 0.19, 0.14),
-            limb(s, (0.34, 0.13, -0.30), (0.34, 0.09, -0.72), 0.13, 0.10),
-        )
-        trunk = near(
-            limb(p, (0, 0.92, 0.80), (0, 0.62, 0.95), 0.135, 0.10),
-            limb(p, (0, 0.62, 0.95), (0, 0.33, 0.98), 0.10, 0.075),
-            limb(p, (0, 0.33, 0.98), (0.02, 0.18, 1.08), 0.075, 0.06),
-            limb(p, (0.02, 0.18, 1.08), (0.03, 0.25, 1.20), 0.06, 0.045),
-        )
-        ear = egg(s, (0.31, 0.95, 0.50), (0.05, 0.27, 0.19))
-        tusk = near(
-            limb(s, (0.12, 0.80, 0.82), (0.17, 0.66, 1.00), 0.035, 0.028),
-            limb(s, (0.17, 0.66, 1.00), (0.17, 0.68, 1.14), 0.028, 0.010),
-        )
-        cloth = np.maximum(
-            near(egg(p, (0, 0.62, -0.28), (0.425, 0.445, 0.60))),
-            np.maximum(np.abs(p[..., 2] + 0.24) - 0.33, 0.48 - p[..., 1]),
-        )
-        slab = np.maximum(
-            np.maximum(np.abs(p[..., 0]) - 0.55, np.abs(p[..., 2] - 0.05) - 1.10),
-            np.abs(p[..., 1] - 0.02) - 0.05,
-        )
-        return np.minimum(np.minimum(near(body, trunk, ear), np.minimum(tusk, cloth)), slab)
-
-    def paint(p):
-        c = np.repeat(np.array([[0.80, 0.79, 0.74]]), len(p), 0)
-        c += (np.sin(p[:, :1] * 9) * np.sin(p[:, 2:] * 7)) * 0.03
-        on = (
-            (np.abs(p[:, 2] + 0.24) < 0.35)
-            & (p[:, 1] > 0.46)
-            & (np.linalg.norm((p - (0, 0.62, -0.28)) / (0.425, 0.445, 0.60), axis=1) > 0.975)
-        )
-        c[on] = (0.62, 0.11, 0.08)
-        edge = on & ((np.abs(p[:, 2] + 0.24) > 0.27) | (p[:, 1] < 0.54))
-        c[edge] = (0.88, 0.62, 0.16)
-        c[
-            (p[:, 2] > 0.84)
-            & (np.abs(np.abs(p[:, 0]) - 0.16) < 0.05)
-            & (p[:, 1] > 0.62)
-            & (p[:, 1] < 0.76)
-        ] = (0.93, 0.90, 0.80)
-        return c
-
-    m = Part(65)
-    m.solid(
-        "lime",
-        field,
-        (-0.62, -0.05, -1.12),
-        (0.62, 1.36, 1.28),
-        0.024,
-        (4200, 700)[d],
-        paint,
-        (WALL, 0),
-    )
-    if d == 0:
-        for s in (1, -1):
-            m.lathe(
-                "lime",
-                [(0.0, -0.022), (0.016, -0.015), (0.022, 0), (0.016, 0.015), (0, 0.022)],
-                8,
-                SOOT,
-                (PAINT, 0.3),
-                at=(s * 0.215, 1.0, 0.755),
-            )
-    return m
+    return Elephant(d).model()
 
 
 def window(m, d, x, y, w, h, z, cloth=True):
@@ -1751,34 +1687,6 @@ def gompa(d):
     # The wheel of the teaching between two deer, and a banner of victory at each corner.
     y = high + 0.06
     m.box("lime", (0, y + 0.10, -0.12), (3.0, 0.24, 0.5), white, (WALL, 0), "-y")
-    y += 0.22
-    if d < 2:
-        n = (28, 14)[d]
-        a = np.linspace(0, 2 * np.pi, n + 1)
-        ring = np.stack([0.48 * np.sin(a), y + 0.66 + 0.48 * np.cos(a), np.full_like(a, -0.12)], 1)
-        m.tube("gilt", ring[:-1].tolist() + [ring[0].tolist()], 0.065, (7, 4)[d], GOLD)
-        for i in range(8):
-            b = i * np.pi / 4
-            m.tube(
-                "gilt",
-                [
-                    (0.05 * np.sin(b), y + 0.66 + 0.05 * np.cos(b), -0.12),
-                    (0.62 * np.sin(b), y + 0.66 + 0.62 * np.cos(b), -0.12),
-                ],
-                [0.03, 0.022],
-                (6, 3)[d],
-                GOLD,
-            )
-        m.lathe(
-            "gilt",
-            [(0.30, y - 0.02), (0.30, y + 0.04), (0.12, y + 0.12), (0.10, y + 0.20)],
-            n // 2,
-            GOLD,
-            band="petal",
-            turns=0.3,
-            at=(0, 0, -0.12),
-        )
-        deer(m, d, y)
     for s in (1, -1):
         prof = [
             (0.20, 0),
@@ -1808,37 +1716,6 @@ def gompa(d):
             at=(s * (h - 0.35), high + 0.04, -0.15),
         )
     return m
-
-
-def deer(m, d, y):
-    def field(p):
-        s = p.copy()
-        s[..., 2] = np.abs(s[..., 2])
-        return near(
-            egg(p, (0, 0.24, 0), (0.30, 0.15, 0.13)),
-            limb(p, (-0.20, 0.30, 0), (-0.27, 0.56, 0), 0.085, 0.055),
-            limb(p, (-0.26, 0.60, 0), (-0.39, 0.60, 0), 0.062, 0.030),
-            limb(s, (-0.18, 0.18, 0.07), (-0.34, 0.05, 0.09), 0.05, 0.032),
-            limb(s, (0.20, 0.18, 0.08), (0.02, 0.05, 0.12), 0.08, 0.032),
-            limb(s, (-0.24, 0.64, 0.04), (-0.19, 0.74, 0.09), 0.026, 0.010),
-        )
-
-    q = Part(70)
-    q.solid(
-        "gilt",
-        field,
-        (-0.48, -0.02, -0.2),
-        (0.36, 0.80, 0.2),
-        0.02,
-        (900, 200)[d],
-        lambda p: np.ones((len(p), 3)),
-        uv=(0.3, 0.875),
-    )
-    for s in (1, -1):
-        # They face the wheel.
-        for p, uv, c, k in q.soup["gilt"]:
-            t = p * (s, 1, 1) + (s * 1.05, y, -0.12)
-            m.tris("gilt", t if s > 0 else t[:, [0, 2, 1]], uv, c, k)
 
 
 def mast(d):
@@ -1878,10 +1755,18 @@ PARTS = dict(
     Plinths=(plinths, 3, 2.6), Dome=(dome, 3, 2.6), Harmika=(harmika, 3, 1.6), Spire=(spire, 3,
     0.8), Parasol=(parasol, 3, 1.6), Side=(side, 3, 1.0), SideGate=(side_gate, 3, 1.0), Pier=(pier,
     3, 0.8), Chorten=(chorten, 3, 0.8), Gompa=(gompa, 3, 2.0), Wheel=(wheel, 3, 0.3), Lamp=(lamp, 2,
-    0.05), Stand=(stand, 2, 0.5), Burner=(burner, 3, 0.8), Buddha=(buddha, 2, 0.2),
+    0.05), Stand=(stand, 2, 0.5), Burner=(burner, 3, 0.8),
     Elephant=(elephant, 2, 0.6), Mast=(mast, 2, 0.6),
+    Dharma=(dharma, 3, 0.45), Warrior=(warrior, 2, 0.55), Bearer=(bearer, 2, 0.55),
 )  # fmt: skip
 MONUMENT = ("Plinths", "Dome", "Harmika", "Spire", "Parasol")
+
+
+def files():
+    """What goes into each file."""
+    from court import COURT
+
+    return {"Stupa.glb": PARTS, "Court.glb": COURT}
 
 
 def ground(y, half):
@@ -1891,7 +1776,7 @@ def ground(y, half):
 
 def make(job):
     name, level = job
-    make_, _, reach = PARTS[name]
+    make_, _, reach = next(parts[name] for parts in files().values() if name in parts)
     began = time.time()
     part = make_(level)
     made = part.surfaces()
@@ -1902,20 +1787,29 @@ def make(job):
             if other != name:
                 q = PARTS[other][0](1)
                 others += [np.concatenate([b[0] for b in bits]) for bits in q.soup.values()]
-    if name in (
-        "Plinths",
-        "Side",
-        "SideGate",
-        "Pier",
-        "Chorten",
-        "Gompa",
-        "Stand",
-        "Burner",
-        "Elephant",
-        "Mast",
-        "Lamp",
+    if (
+        name
+        in (
+            "Plinths",
+            "Side",
+            "SideGate",
+            "Pier",
+            "Chorten",
+            "Gompa",
+            "Stand",
+            "Burner",
+            "Elephant",
+            "Dharma",
+            "Mast",
+            "Lamp",
+        )
+        or name in files()["Court.glb"]
     ):
         others.append(ground(0.0, 90))
+    if name in ("Warrior", "Bearer"):
+        # The red cloth shades the underside of the seats, even in diffuse light.
+        mount = elephant(1)
+        others.extend(p for p, *_ in mount.soup["lime"])
     if name in ("Side", "SideGate"):
         # The wheels shade the niches they hang in.
         others += [cylinder(x, y) for x, y in hung(name)]
@@ -1926,17 +1820,10 @@ def make(job):
             ground(0.34, 0.5)[:, ::-1],
             *(cylinder(x, 0) for x in (-0.31, 0.31)),
         ]
-    if name == "Buddha":
-        others.append(
-            np.array(
-                [
-                    [(-0.4, 0, -0.2), (0.4, 0, -0.2), (0.4, 0.9, -0.2)],
-                    [(-0.4, 0, -0.2), (0.4, 0.9, -0.2), (-0.4, 0.9, -0.2)],
-                ],
-                float,
-            )
-        )
-    for m in made.values():
+    for mat, m in made.items():
+        if mat == "face":
+            m["o"] = np.array(EYES_SHADE[str(level)]) / 255
+            continue
         m["o"] = openness(m["p"], m["n"], m["t"], [tris, *others], reach, 40 if level == 0 else 28)
     if name == "Wheel":
         # It turns, so its shade must not turn with it: the mean round it at each height.
@@ -1973,19 +1860,21 @@ def cylinder(x, y, z=-0.2, r=0.13, h=0.21):
 
 
 def main(path, only=()):
-    jobs = [
-        (n, lv)
-        for n, (_, levels, _) in PARTS.items()
-        for lv in range(levels)
-        if not only or n in only
-    ]
-    glb = Glb()
+    """Makes a file's parts. Asked for some only, it leaves the others as the file has them."""
+    parts = files()[os.path.basename(path)]
+    levels = [(n, lv) for n, (_, many, _) in parts.items() for lv in range(many)]
+    old, out = glb(path) if only else None, Glb()
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-        for name, made, tris, took in pool.map(make, jobs):
-            glb.mesh(name, made)
-            bits = ", ".join(f"{k} {len(m['t'])}" for k, m in made.items())
-            print(f"{name:12} {tris:7} triangles  {bits}  {took:.1f} s")
-    glb.save(path)
+        made = pool.map(make, [one for one in levels if not only or one[0] in only])
+        for n, lv in levels:
+            if only and n not in only:
+                out.take(old, f"{n}_{lv}")
+                continue
+            name, bits, tris, took = next(made)
+            out.mesh(name, bits)
+            what = ", ".join(f"{k} {len(m['t'])}" for k, m in bits.items())
+            print(f"{name:12} {tris:7} triangles  {what}  {took:.1f} s")
+    out.save(path)
     print(os.path.getsize(path) // 1024, "KB")
 
 

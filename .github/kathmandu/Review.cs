@@ -40,11 +40,11 @@ public partial class City
             _yaw = yaw;
             _pitch = -.045f;
         }
-        async Task View(string name, float yaw, float pitch)
+        async Task View(string name, float yaw, float pitch, int settleTicks = 6)
         {
             _yaw = yaw;
             _pitch = pitch;
-            await Ticks(6);
+            await Ticks(settleTicks);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
@@ -103,24 +103,46 @@ public partial class City
 
             StartAt(P(619.4f, 145.4f), .338f);
             await View("parked", .338f, -.14f);
-            var sample = GetChildren().OfType<StaticBody3D>().Single(b =>
-                b.CollisionLayer == 8 && b.Position.DistanceTo(P(617.5f, 140)) < .01f);
-            var shell = sample.GetChildren().OfType<MeshInstance3D>().First().Mesh;
-            var car = GetChildren().OfType<AnimatableBody3D>().First(b =>
-                b.CollisionLayer == 8 && b.GetChildren().OfType<MeshInstance3D>().First().Mesh == shell &&
-                Roads.Any(r => r.Width >= 12 && r.Distance(b.Position with { Y = 0 }) < 2.2f &&
-                    P(b.Position.X, b.Position.Z).DistanceTo(r.A) > 30 && P(b.Position.X, b.Position.Z).DistanceTo(r.B) > 30 &&
-                    Mathf.Abs(r.Dir.Dot(P(b.Basis.Z.X, b.Basis.Z.Z).Normalized())) > .999f));
-            var first = car.Position;
-            var right = car.Basis.X;
-            var forward = -car.Basis.Z;
-            var spot = first + forward * 5 - right * 5;
-            spot.Y = _valley.Grade.Height(spot);
-            float across = Mathf.Atan2(-right.X, -right.Z);
-            StartAt(spot, across);
-            // Traffic accelerates from rest. Trigger on signed distance from the
-            // observer, not elapsed time, and confirm the position at each draw.
-            float Along() => (car.Position - spot).Dot(forward);
+            // Use the simulator's vehicle kind and route, independent of the parked
+            // display vehicles and the meshes chosen by the level-of-detail system.
+            AnimatableBody3D? car = null;
+            Vector3 spot = default, forward = default;
+            int carIndex = -1;
+            for (int tick = 0; tick < 240 && car == null; tick += 6)
+            {
+                foreach (var (run, body) in _life.Rolling)
+                {
+                    if (run.Machine.Name != "Kite" || !run.Active || body.CollisionLayer != 8 ||
+                        !body.IsVisibleInTree() || run.Crossing || run.Cause != Everest.Core.Kathmandu.Traffic.Cause.None || run.Dwell > 0 || run.Speed is < 2f or > 8f ||
+                        run.Way.Half < 6f || run.S - run.Way.Start < 15f || run.Way.End - run.S < 30f ||
+                        (run.Next == null && run.Goal - run.S < 20f) ||
+                        System.Numerics.Vector2.Dot(run.Heading, run.Way.Along) < .995f)
+                        continue;
+
+                    var beside = run.Way.At(run.S + 5.5f, MathF.CopySign(run.Way.Half + 2f, run.Left));
+                    var at = P(beside.X, beside.Y);
+                    at.Y = _valley.Grade.Height(at);
+                    using var sight = PhysicsRayQueryParameters3D.Create(
+                        at + Vector3.Up * 1.63f, body.Position + Vector3.Up * .75f, 1 | 2);
+                    if (GetWorld3D().DirectSpaceState.IntersectRay(sight).Count != 0) continue;
+
+                    car = body;
+                    spot = at;
+                    forward = P(run.Way.Along.X, run.Way.Along.Y);
+                    carIndex = run.Index;
+                    GD.Print($"REVIEW CAR selected kind={run.Machine.Name} index={carIndex} speed={run.Speed:F2}");
+                    break;
+                }
+                if (car == null) await Ticks(6);
+            }
+            var subject = car ?? throw new InvalidOperationException(
+                "No moving Kite with a clear roadside view and a straight section ahead");
+
+            float Along() => (subject.Position - spot).Dot(forward);
+            float LookAtCar() => Mathf.Atan2(spot.X - subject.Position.X, spot.Z - subject.Position.Z);
+            StartAt(spot, LookAtCar());
+            // Trigger each view on signed distance and take the next rendered frame,
+            // so the car's movement does not consume six extra settling ticks.
             foreach (var (name, trigger, low, high) in new[]
             {
                 ("approach", -5f, -6f, -2.5f),
@@ -128,11 +150,12 @@ public partial class City
                 ("depart", 2.7f, 2.5f, 5f)
             })
             {
-                for (int i = 0; i < 300 && Along() < trigger; ++i) await Ticks(1);
-                await View(name, across, -.16f);
+                for (int tick = 0; tick < 300 && Along() < trigger; ++tick) await Ticks(1);
+                await View(name, LookAtCar(), -.16f, settleTicks: 0);
                 float offset = Along();
-                GD.Print($"REVIEW CAR {name} position={car.Position} offset={offset:F3}");
-                if (!car.Visible || offset < low || offset > high)
+                GD.Print($"REVIEW CAR {name} index={carIndex} position={subject.Position} offset={offset:F3}");
+                if (!subject.IsVisibleInTree() || subject.CollisionLayer != 8 ||
+                    !_camera.IsPositionInFrustum(subject.Position + Vector3.Up * .75f) || offset < low || offset > high)
                     throw new InvalidOperationException($"Incomplete traffic pass at {name}");
             }
 
@@ -169,6 +192,19 @@ public partial class City
             // Sample the new stops last so the timed traffic pass and all walks keep their original ticks.
             if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
             {
+                async Task DoorTransition(bool entering)
+                {
+                    Interact();
+                    if (!AtDoor || Driving == entering)
+                        throw new InvalidOperationException(entering ? "Rain boarding did not start" : "Night exit did not start");
+                    GD.Print($"REVIEW DOOR started entering={entering} driving={Driving} atDoor={AtDoor}");
+                    for (int tick = 0; tick < 900 && AtDoor; tick++) await Ticks(1);
+                    if (AtDoor || Driving != entering || Vehicle.Door.Angle != 0 ||
+                        (entering ? _feet.CollisionLayer != 0 || !_driverView : _feet.CollisionLayer != 32))
+                        throw new InvalidOperationException(entering ? "Rain boarding did not finish" : "Night exit did not finish");
+                    GD.Print($"REVIEW DOOR finished entering={entering} driving={Driving} layer={_feet.CollisionLayer}");
+                }
+
                 await Parked("airportTransit", P(633.15f, 155.25f), 2.94f, -.149f, "Bus", "Tempo");
                 await Parked("airportCycles", P(651.15f, 159.45f), -3.071f, -.345f,
                     "Moto", "Scooter", "Bicycle", "Moto2", "Scooter2", "Freight");
@@ -188,10 +224,9 @@ public partial class City
                 if (glass.GetShaderParameter("rain").AsSingle() < .99f)
                     throw new InvalidOperationException("Dry paint test advanced but glass stayed dry");
 
-                StartAt(Car + P(0, 2.45f), 0);
-                await Ticks(8);
-                Interact();
-                if (!Driving) throw new InvalidOperationException("Cannot enter in rain");
+                StartAt(Vehicle.ToGlobal(new(1.7f, 0, 1.3f)), Vehicle.Rotation.Y);
+                await Ticks(20);
+                await DoorTransition(entering: true);
                 await Ticks(12);
                 await View("rainCockpit", Vehicle.Rotation.Y, 0);
                 var arm = Vehicle.GetNode<Node3D>("RightWiper").GetChild<MeshInstance3D>(0);
@@ -212,9 +247,10 @@ public partial class City
                 if (Math.Abs(arm.Rotation.Z + .108f) > .002f ||
                     Vehicle.GetChildren().OfType<SpotLight3D>().Count(beam => beam.Visible) != 2)
                     throw new InvalidOperationException("Dry wiper park or headlamp pair");
-                Interact();
+                await DoorTransition(entering: false);
                 await Ticks(8);
-                if (Driving || Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
+                if (!_feet.IsOnFloor()) throw new InvalidOperationException("Night exit did not ground the player");
+                if (Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
                     throw new InvalidOperationException("Headlamps on after exit");
             }
             GD.Print("REVIEW COMPLETE");

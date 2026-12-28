@@ -1,10 +1,10 @@
 # What Kathmandu's shops sell
 
-The goods in the city's shops: 247 modelled things, from noodle packets and singing bowls to ice axes, gold necklaces and barber's chairs. They fill the 16 kinds of shop you can walk into and the 4,900 small ones under the houses, which stood on boxes, ovals and flat cloth before. The walk-in rooms themselves are in [kathmandu-shops.md](kathmandu-shops.md), the bazaar's goods in [kathmandu-asan.md](kathmandu-asan.md).
+The goods in the city's shops: 254 modelled things, from noodle packets and singing bowls to ice axes, gold necklaces and barber's chairs. They fill the 16 kinds of shop you can walk into and the 4,900 small ones under the houses, which stood on boxes, ovals and flat cloth before. The walk-in rooms themselves are in [kathmandu-shops.md](kathmandu-shops.md), the bazaar's goods in [kathmandu-asan.md](kathmandu-asan.md).
 
 ## How a good is made
 
-- **Shape**: a Python function for each good in [godot/tools/goods](../godot/tools/goods) (`mountain`, `grocery`, `craft_food`, `textiles`, `paper_phones`, `barber_butcher`, `wear`, `household`, `works`). [form.py](../godot/tools/goods/form.py) has the tools they share: turned and swept forms, rounded and crushed boxes, folded cloth, and solids blended together and meshed.
+- **Shape**: a Python function for each good in [godot/tools/goods](../godot/tools/goods) (`mountain`, `grocery`, `craft_food`, `textiles`, `paper_phones`, `barber_butcher`, `wear`, `household`, `works`, `square`). [form.py](../godot/tools/goods/form.py) has the tools they share: turned and swept forms, rounded and crushed boxes, folded cloth, and solids blended together and meshed.
 - **Stuff**: each point says what it is made of (one of 21: film, tin, brass, nylon, leather, jute, dough, meat, …). [shop_goods.gdshader](../godot/shaders/shop_goods.gdshader) draws the weave, grain, crinkle or beaten facets of each in metres, so a good stays sharp at arm's length. Glass has a [shader](../godot/shaders/shop_glass.gdshader) of its own.
 - **Print**: labels, book covers, cloth patterns, dials and screens are one picture, `textures/shop_goods.jpg`, painted by [paint-shop-goods.mjs](../godot/tools/paint-shop-goods.mjs). Every brand and title is invented: keep it so. The painter also writes `shop_prints.gdshaderinc`, which says where each print lies. A second picture, `textures/shop_walls.jpg` by [paint-shop-walls.mjs](../godot/tools/paint-shop-walls.mjs), holds what hangs on a shop's walls and the larger labels: posters, menus, price boards, sacks and shoe boxes. Both painters share [print-kit.mjs](../godot/tools/print-kit.mjs).
 - **Shade**: `bake.py` casts rays from every point to see how open it lies and keeps the answer in the colour's alpha.
@@ -33,7 +33,7 @@ Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of 
 
 [ShopFront.gd](../godot/src/Kathmandu/ShopFront.gd) sets out a shop 1.8 m deep behind each open front of a house: `_lay_out` lays out each of the 80 trades on the [boards](kathmandu-houses.md) with fittings and goods of its own. Close trades, such as the three offices, share a plan and differ in what is shown. Each trade has six **looks**, which change the plan, the side the counter stands on, the joinery, the walls and what is in stock. The house picks one by its place.
 
-[Valley.Fronts.cs](../godot/src/Kathmandu/Valley.Fronts.cs) sets out a shop when you come within 46 m and can see its face, for at most 3 ms a frame, and clears it beyond 54 m. From farther off, a photograph of the same trade and look hangs at the back of the front. The four nearest open shops have a lamp each after dark.
+[Valley.Fronts.cs](../godot/src/Kathmandu/Valley.Fronts.cs) sets out a shop when you come within 46 m and can see its face, for at most 3 ms a frame, and clears it beyond 54 m. From farther off, a photograph of the same trade and look hangs at the back of the front. The four nearest open shops have a lamp each after dark. Somebody keeps the shop, if there is room to stand among the goods ([who keeps the shops](kathmandu-crowds.md#who-keeps-the-shops)).
 
 The photographs are one picture, `textures/shop_windows.jpg`. Take them again after any change to a layout or a good:
 
@@ -43,9 +43,11 @@ xvfb-run -a -s "-screen 0 256x208x24" godot --path . --audio-driver Dummy --reso
 godot --headless --import
 ```
 
+Round the [Boudhanath Stupa](kathmandu-boudhanath.md) a shop also hangs goods by its door and stands some on its step (`_outside`: thangkas, masks, shawls, jerseys, strings of beads, paper lamps, a menu). [SquareTable.gd](../godot/src/Kathmandu/SquareTable.gd) lays the ten tables in that square, each with what the shop behind it sells.
+
 The two wide counters of the market lane, cloth and vegetables, are [MarketStall.gd](../godot/src/Kathmandu/MarketStall.gd)'s.
 
-`tools/check-shop-fronts.gd` sets out every trade and look at three widths. It checks that each holds enough goods, inside its walls and behind its glass, and that no two looks are the same.
+`tools/check-shop-fronts.gd` sets out every trade and look at three widths. It checks that each holds enough goods, inside its walls and behind its glass, that whoever keeps it doesn't stand in them, and that no two looks are the same.
 
 ## What it costs
 

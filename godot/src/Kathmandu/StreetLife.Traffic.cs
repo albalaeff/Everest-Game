@@ -51,6 +51,8 @@ internal sealed partial class StreetLife
     internal bool DoorInUse { get; set; }
     /// <summary>The rules behind what is seen, for the overlay and the checks.</summary>
     internal CityTraffic City => _traffic;
+    /// <summary>The dogs and cows.</summary>
+    internal Herd Animals => _herd;
     internal IEnumerable<(Vehicle Self, AnimatableBody3D Body)> Rolling => _motors.Select(m => (m.Self, m.Body));
     internal int Afoot => _near.Count;
     /// <summary>Milliseconds one step of the traffic takes, lately.</summary>
@@ -60,7 +62,7 @@ internal sealed partial class StreetLife
     /// <summary>Whether drivers have their lamps on.</summary>
     internal static bool Dipped(CityDay day) => day.Daylight < .45f || day.Rain > .32f;
     /// <summary>For pictures: the nth nearest of a kind on the move, or held up with a "!" after it. Also "Cow", "Dog",
-    /// "Police", "Barrow" and "Roadworks", "Pilgrim" by the prayer wheels, and "Crossing" for somebody on their way over.</summary>
+    /// "Police", "Barrow" and "Roadworks", and "Crossing" for somebody on their way over.</summary>
     internal Node3D? Passing(string kind, int nth, Vector3 near)
     {
         bool still = kind.EndsWith('!');
@@ -68,7 +70,6 @@ internal sealed partial class StreetLife
         {
             "Police" => _police.Select(p => p.Figure),
             "Barrow" or "Roadworks" => _kerbs.Bodies.Where(b => b.Name.ToString().StartsWith(kind, StringComparison.Ordinal)),
-            "Pilgrim" => _people.Where(p => p.ByWall && p.Body.Visible && p.Speed > .5f).Select(p => (Node3D)p.Body),
             "Crossing" => _people.Where(p => p.Over is { Crossing: true } && p.Speed > .5f).Select(p => (Node3D)p.Body),
             _ when kind.StartsWith("Cow", StringComparison.Ordinal) || kind.StartsWith("Dog", StringComparison.Ordinal) => _herd.Seen(kind),
             _ => _motors.Where(m => m.Kind.Name == kind.TrimEnd('!') && m.Out && (still ? m.Self.Speed < .1f && m.Self.Dwell <= 0 && m.Self.Cause != Cause.None : m.Self.Speed > (m.Kind.Pedalled ? 1 : 3))).Select(m => (Node3D)m.Body)
@@ -190,7 +191,7 @@ internal sealed partial class StreetLife
             }
         }
         foreach (var police in _police) police.Update(dt, _time, viewer, Dipped(_day));
-        _herd.Step(dt, viewer);
+        _herd.Step(dt, viewer, viewer.DistanceSquaredTo(car) > .25f);
         _trafficAudio.Begin();
         foreach (var m in _motors)
         {

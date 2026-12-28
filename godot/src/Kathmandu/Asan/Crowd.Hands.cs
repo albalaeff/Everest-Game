@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Everest.Kathmandu.Crowds;
 using Godot;
 using static Everest.Kathmandu.Streets;
 using static System.MathF;
@@ -19,15 +20,7 @@ internal sealed partial class Crowd
         internal int Since, Until;
     }
 
-    private sealed class Batch
-    {
-        internal const int Most = 192;
-        internal MultiMesh Mesh = null!;
-        internal readonly float[] Rows = new float[Most * 16];
-        internal int Count;
-    }
-
-    private readonly Dictionary<(Good, int), Batch> _batches = [];
+    private Handful _held = null!;
     private readonly List<Ware> _falling = [];
     private Kit[] _kits = [];
 
@@ -35,43 +28,13 @@ internal sealed partial class Crowd
     {
         _kits = [.. _spots.Where(s => s.Kit is not null).Select(s => s.Kit!)];
         Good[] always = [Good.Tote, Good.Phone, Good.Stream, Good.Crate, Good.Empties, .. Vegetables, .. Fruit];
-        foreach (var good in _kits.SelectMany(k => k.Wares).Select(w => w.Good).Concat(always).Distinct())
-            for (int level = 0; level < Wares.Levels; level++)
-            {
-                var batch = new Batch
-                {
-                    Mesh = new MultiMesh
-                    {
-                        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Wares.Mesh(good, level), InstanceCount = Batch.Most,
-                        VisibleInstanceCount = 0, CustomAabb = new(new(-90, -12, -90), new(180, 24, 180))
-                    }
-                };
-                _root.AddChild(new MultiMeshInstance3D
-                {
-                    Name = $"AsanHeld{good}{level}", Multimesh = batch.Mesh, MaterialOverride = _tole.Surface, Position = Ason, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
-                    CastShadow = level == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
-                });
-                _batches[(good, level)] = batch;
-            }
+        _held = new(_root, "Asan", Ason, _tole.Surface, _kits.SelectMany(k => k.Wares).Select(w => w.Good).Concat(always).Distinct());
     }
 
-    private static Transform3D Frame(Soul s) => new(new Basis(Vector3.Up, s.Yaw).Scaled(Vector3.One * s.Size), s.At);
+    private static Transform3D Frame(Soul s) => new(new Basis(Vector3.Up, s.Yaw + (s.Passer?.Swivel ?? 0)).Scaled(Vector3.One * s.Size), s.Here);
 
-    // The palm in the pose a figure is drawn in, half way between two rows of its gestures.
-    private static Transform3D Palm(Soul s, int side)
-    {
-        var palms = s.Look.Moves.Palms;
-        var (a, b, t) = Rows(s);
-        Transform3D from = palms[a * 2 + side], to = palms[b * 2 + side];
-        return new(new Basis(from.Basis.GetRotationQuaternion().Slerp(to.Basis.GetRotationQuaternion(), t)), from.Origin.Lerp(to.Origin, t));
-    }
-
-    private static (int A, int B, float T) Rows(Soul s)
-    {
-        var (from, count) = s.Look.Rows[s.Clip];
-        int f = Math.Min((int)s.Frame, count - 1);
-        return s.Blend < 1 ? (s.From, from + f, Mathf.SmoothStep(0, 1, s.Blend)) : (from + f, from + f + 1, s.Frame - f);
-    }
+    // Where the errand has them: what hands touch is reached for from there, also by one who has just made room.
+    private static Transform3D Post(Soul s) => new(new Basis(Vector3.Up, s.Yaw).Scaled(Vector3.One * s.Size), s.At);
 
     private static Transform3D Rest(Transform3D t) => t.Orthonormalized();
 
@@ -90,7 +53,7 @@ internal sealed partial class Crowd
         var kit = s.Goal >= 0 && s.Goal < _spots.Count ? _spots[s.Goal].Kit : null;
         var (from, _) = s.Look.Rows[s.Clip];
         var palms = s.Look.Moves.Palms;
-        Transform3D InHand(int frame, Transform3D place) => Rest(palms[(from + frame) * 2 + cue.Hand].AffineInverse() * (Rest(Frame(s)).AffineInverse() * place));
+        Transform3D InHand(int frame, Transform3D place) => Rest(palms[(from + frame) * 2 + cue.Hand].AffineInverse() * (Rest(Post(s)).AffineInverse() * place));
         // How it must lie in the hand to end up exactly at its next place.
         (int, Transform3D)? Next(int ware)
         {
@@ -113,7 +76,7 @@ internal sealed partial class Crowd
             case Act.Take when s.Clip == Clip.Photo:
                 {
                     // Turned to its owner once both hands are up.
-                    var up = Rest(Frame(s)) * new Transform3D(new Basis(Vector3.Up, PI), Phone(s));
+                    var up = Rest(Post(s)) * new Transform3D(new Basis(Vector3.Up, PI), Phone(s));
                     grasp.Ware = new(Good.Phone, up, Colors.White) { Held = true };
                     grasp.From = grasp.To = InHand(75, up);
                     grasp.Since = grasp.Until = cue.Frame;
@@ -154,7 +117,7 @@ internal sealed partial class Crowd
         var g = s.Hands[side];
         float t = g.Until > g.Since ? Mathf.SmoothStep(0, 1, Mathf.Clamp((s.Frame - g.Since) / (g.Until - g.Since), 0, 1)) : 0;
         var lie = new Transform3D(new Basis(g.From.Basis.GetRotationQuaternion().Slerp(g.To.Basis.GetRotationQuaternion(), t)), g.From.Origin.Lerp(g.To.Origin, t));
-        return Frame(s) * (Palm(s, side) * lie);
+        return Frame(s) * (s.Palm(side) * lie);
     }
 
     // Whatever is in hand when somebody has to break off goes back where it was.
@@ -168,12 +131,7 @@ internal sealed partial class Crowd
         s.Pours = false;
     }
 
-    private void Show(Good good, Transform3D at, Color tint, float far)
-    {
-        var batch = _batches[(good, far < 5 ? 0 : far < 11 ? 1 : 2)];
-        if (batch.Count == Batch.Most) return;
-        Wares.Put(batch.Rows, batch.Count++, at with { Origin = at.Origin - Ason }, tint);
-    }
+    private void Show(Good good, Transform3D at, Color tint, float far) => _held.Show(good, at, tint, far);
 
     private float _restock;
 
@@ -229,12 +187,7 @@ internal sealed partial class Crowd
             if (s.Bagged) Show(Good.Tote, Bag(s, dt), s.Bag, far);
         }
         Freight(from, ahead, scale);
-        foreach (var batch in _batches.Values)
-        {
-            if (batch.Count > 0) batch.Mesh.Buffer = batch.Rows;
-            if (batch.Mesh.VisibleInstanceCount != batch.Count) batch.Mesh.VisibleInstanceCount = batch.Count;
-            batch.Count = 0;
-        }
+        _held.Send();
     }
 
     private void Pour(Soul s, Transform3D kettle, float far)
@@ -247,7 +200,7 @@ internal sealed partial class Crowd
     // The bag hangs from the left hand, its broad side along the fist, and swings a little at a walk.
     private static Transform3D Bag(Soul s, float dt)
     {
-        var palm = Frame(s) * Palm(s, 0);
+        var palm = Frame(s) * s.Palm(0);
         var along = palm.Basis.Z with { Y = 0 };
         float turn = s.BagYaw;
         if (along.LengthSquared() > .05f)

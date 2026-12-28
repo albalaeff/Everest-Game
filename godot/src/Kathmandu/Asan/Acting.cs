@@ -16,9 +16,15 @@ internal enum Clip
     // the deck and onto it, from its lower and its upper layer; one in both arms, standing, turning on the spot and
     // walking; down on the ground, on another, and on two; empties up off the ground; and a breath after it all.
     Pull, Halt, Park, TakeUp, Lift, LiftTop, Stow, StowTop, Bear, BearTurn, Carry, SetLow, SetMid, SetTop, PickUp, Brow,
-    // At Swayambhu: along the prayer wheels with the right hand on them, with a string of beads, and up and down the hill's
-    // stair, on its easy flights and on its steep ones. The city doesn't stage these.
-    WalkWheels, WalkBeads, Climb, ClimbSteep, Descend, DescendSteep,
+    // Round a stupa: along the prayer wheels with the right hand on them, with a string of beads, and with a prayer wheel of
+    // one's own. Then up and down the stair of Swayambhu's hill, on its easy flights and on its steep ones, which the city
+    // doesn't stage.
+    WalkWheels, WalkBeads, WalkMani, Climb, ClimbSteep, Descend, DescendSteep,
+    // Standing about: telling something and explaining it, listening, arms folded, looking in at a window with the hands
+    // behind the back, a strap or a shawl set right, pointing the way, the palms together for a greeting, and both of them on
+    // a counter as high as Acting.Counter. At the stupa also with the beads or the prayer wheel still going, and there one
+    // sets the wheels of the wall turning from in front of them, and lights lamps.
+    Tell, Explain, Listen, Fold, Browse, Adjust, Point, Greet, Lean, Count, Twirl, Spin, Light,
     // On the road: at a car's wheel, at a bus's flat one, passengers on a high seat and a low one, a scooter's
     // rider, whoever sits astride behind and whoever sits sideways in a sari. Acting.Cushion says how high.
     Drive, Haul, Sit, Lounge, Scoot, Astride, Aside,
@@ -38,10 +44,10 @@ internal sealed partial class Acting
     internal const int Halt = 8 * Rate;
 
     /// <summary>Clips that go with the ground covered, not with time.</summary>
-    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry or Clip.WalkWheels or Clip.WalkBeads;
+    internal static bool Gait(Clip clip) => clip is Clip.Walk or Clip.WalkBag or Clip.WalkLoad or Clip.Pull or Clip.Carry or Clip.WalkWheels or Clip.WalkBeads or Clip.WalkMani;
 
     /// <summary>Clips only the temple on the hill needs.</summary>
-    internal static bool OnTheHill(Clip clip) => clip is >= Clip.WalkWheels and <= Clip.DescendSteep;
+    internal static bool OnTheHill(Clip clip) => clip is >= Clip.Climb and <= Clip.DescendSteep;
 
     /// <summary>The cart men's gestures, which don't come round to where they began: a crate is in his arms after one of them.</summary>
     internal static bool Once(Clip clip) => clip is Clip.Park or Clip.TakeUp or Clip.Lift or Clip.LiftTop or Clip.Stow or Clip.StowTop
@@ -64,7 +70,7 @@ internal sealed partial class Acting
         if (Plan(clip) is { } script) return Play(script, Once(clip));
         if (Flight(clip) is var (tread, rise)) return Steps(clip is Clip.Climb or Clip.ClimbSteep, tread, rise);
         bool gait = Gait(clip);
-        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, >= Clip.Drive => 8, _ => 1 };
+        float seconds = clip switch { Clip.Pray => 7, Clip.Rest => 9, Clip.Ride => 6, Clip.Cycle => 2, Clip.Spin => 1.9f, >= Clip.Drive => 8, _ when Idle(clip) => Seconds(clip), _ => 1 };
         int n = gait ? _r.Walk.Length : (int)Round(seconds * Rate);
         var frames = new Transform3D[n + 1][];
         for (int f = 0; f < n; f++)
@@ -154,7 +160,7 @@ internal sealed partial class Acting
         Reach(side, at * _size, Script.Grip(fingers, palm), curl, weight, drop);
     }
 
-    private void Reach(int side, Vector3 at, Basis grip, float curl, float weight = 1, float drop = 1)
+    private void Reach(int side, Vector3 at, Basis grip, float curl, float weight = 1, float drop = 1, Vector3? elbow = null)
     {
         var (upper, lower, end) = _r.Arms[side];
         int s = side == 0 ? 1 : -1;
@@ -174,13 +180,13 @@ internal sealed partial class Acting
         }
         var way = start.DirectionTo(target);
         float d = Math.Clamp(start.DistanceTo(target), Abs(a - b) + .01f, a + b - .002f);
-        var pole = new Vector3(s * .62f, -.8f * drop, -.5f).Slide(way).Normalized();
+        var pole = (elbow ?? new Vector3(s * .62f, -.8f * drop, -.5f)).Slide(way).Normalized();
         float along = (a * a + d * d - b * b) / (2 * d);
-        var elbow = way * along + pole * Sqrt(Max(0, a * a - along * along));
+        var bend = way * along + pole * Sqrt(Max(0, a * a - along * along));
         var normal = way.Cross(pole).Normalized();
         Basis Frame(Vector3 v) => new(v, normal.Cross(v), normal);
-        Set(upper, new(Frame(elbow.Normalized()), _g[upper].Origin));
-        Set(lower, new(Frame((way * d - elbow).Normalized()), _g[lower].Origin));
+        Set(upper, new(Frame(bend.Normalized()), _g[upper].Origin));
+        Set(lower, new(Frame((way * d - bend).Normalized()), _g[lower].Origin));
         Set(end, new(grip, _g[end].Origin));
         for (int i = 0; i < 10; i++)
         {
@@ -191,6 +197,10 @@ internal sealed partial class Acting
 
     private static readonly Vector3 Fore = Vector3.Back, Up = Vector3.Up, Down = Vector3.Down;
     private static Vector3 In(int side) => side == 0 ? Vector3.Left : Vector3.Right;
+
+    /// <summary>Where a porter's hand has the strap that runs from his brow to the load: beside the ear, on the skull as modelled.</summary>
+    internal static Vector3 Namlo(Rig r, int side) => r.Bind[r.Crown].Origin + V(side == 0 ? .125f : -.125f, .109f, -.008f);
+
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
     // Seat the hips at a height with the feet flat in front.
@@ -319,9 +329,15 @@ internal sealed partial class Acting
                 Reach(0, _g[_r.Arms[0].Upper].Origin * V(1, 0, 1) + V(.075f, .75f * _size + .008f * Wave(t, 2), .02f + .05f * Wave(t, 1, .25f)), Script.Grip(V(0, -1, .1f), In(0)), .95f);
                 Stroll();
                 break;
-            case Clip.WalkLoad: // Bent under a doko, hands to the strap at the brow
+            case Clip.WalkLoad: // Bent under a doko, both hands on the strap that it hangs from
                 Torso(.52f + .02f * Wave(t, 2), .05f * Wave(t, 1), 0, -.3f);
-                for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .19f : -.19f), 1.42f, .33f), V(s == 0 ? -.2f : .2f, .9f, -.3f), In(s), .8f);
+                for (int s = 0; s < 2; s++)
+                {
+                    int k = s == 0 ? 1 : -1;
+                    var at = _g[_r.Crown] * (_r.Bind[_r.Crown].AffineInverse() * Namlo(_r, s));
+                    var down = at.DirectionTo(_g[_r.Spine2] * (_r.Bind[_r.Spine2].AffineInverse() * (_r.Bind[_r.Spine2].Origin + V(k * .245f, -.025f, -.29f))));
+                    Reach(s, at, Script.Grip(down.Cross(In(s)) * k, In(s).Slide(down)), 1.05f, elbow: V(k * .6f, -.35f, .75f));
+                }
                 break;
             case Clip.WalkWheels: // Close along the wall, the right palm passing from wheel to wheel
                 Torso(.03f, -.16f, -.02f, .1f, -.34f);
@@ -333,6 +349,22 @@ internal sealed partial class Acting
                 Hand(1, V(-.10f, 1.12f, .27f + .004f * Wave(t, 2)), V(.55f, .55f, .5f), V(.5f, .3f, -.8f), .8f, 1, .9f);
                 Stroll();
                 break;
+            case Clip.WalkMani: // Small rounds of the fist keep it turning
+                Torso(.04f, 0, 0, .1f);
+                Twirl(t, 2);
+                Stroll();
+                break;
+            case Clip.Spin: // From beside the right shoulder across to the left, and back clear of the wheels
+                {
+                    var (along, off) = Stroke(t);
+                    float to = (along + .1f) / .26f;
+                    Stand(t, .25f, .06f);
+                    Shift(V(.012f * to, 0, 0));
+                    Torso(.09f + breath, .1f * to - .06f, 0, .12f, .16f * to);
+                    Hang();
+                    Reach(1, V(along, High, Before - .018f - off), Script.Grip(V(.25f + .25f * to, .8f, .25f), V(0, .1f, 1)), .22f, 1, .75f);
+                    break;
+                }
             case Clip.Pull: // The weight of the load hangs back from both arms, and the whole body leans away from it
                 {
                     float heave = .5f + .5f * Wave(t, 2, .1f);
@@ -378,9 +410,10 @@ internal sealed partial class Acting
                     for (int s = 0; s < 2; s++)
                     {
                         int k = s == 0 ? 1 : -1;
-                        var at = V(k * .012f, 1.2f + .28f * brow, .25f - .01f * brow);
+                        var at = V(-k * Met, 1.2f + .28f * brow, .25f - .01f * brow);
                         at = pivot + tilt * (at - pivot);
-                        Hand(s, at, tilt * V(0, 1, .22f), In(s), .02f, 1, .6f);
+                        Hand(s, at, tilt * V(-k * Closing, 1, .22f), In(s), 0, 1, .6f);
+                        Open(s, 1);
                     }
                     break;
                 }
@@ -466,7 +499,10 @@ internal sealed partial class Acting
                     else Stop(clip == Clip.ScootDown, down, look, .01f * Wave(u, 2));
                     break;
                 }
-            default: // Pedal: round and round, bars held low
+            case >= Clip.Tell and <= Clip.Twirl:
+                Company(clip, t, breath);
+                break;
+            case Clip.Pedal: // Round and round, bars held low
                 {
                     float hip = _r.Stand[_r.Legs[0].Upper].Origin.Y;
                     Shift(V(.012f * Wave(t, 1), .95f - hip, -.24f));
@@ -480,6 +516,8 @@ internal sealed partial class Acting
                     for (int s = 0; s < 2; s++) Hand(s, V((s == 0 ? .25f : -.25f), 1.0f, .36f), Fore, Down, .95f);
                     break;
                 }
+            default:
+                throw new ArgumentOutOfRangeException(nameof(clip), clip, "Nobody has shown how this is done.");
         }
     }
 

@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Everest.Core.Kathmandu.Crowds;
 using Godot;
 
 namespace Everest.Kathmandu.Asan;
 
 [Flags]
-internal enum Role { Shopper = 1, Keeper = 2, Porter = 4, Pupil = 8, Visitor = 16, Elder = 32, Rider = 64, Cook = 128, Devotee = 256, Courier = 512 }
+internal enum Role { Shopper = 1, Keeper = 2, Porter = 4, Pupil = 8, Visitor = 16, Elder = 32, Rider = 64, Cook = 128, Devotee = 256, Courier = 512, Monk = 1024 }
 
 /// <summary>One dressed figure of the crowd, shared by the few people who wear the same cut in other dyes.</summary>
 internal sealed class Look
@@ -22,8 +23,21 @@ internal sealed class Look
     internal ArrayMesh[] Meshes = [];
     internal ShaderMaterial Material = null!;
     internal Moves Moves = null!;
+    /// <summary>How thick the clothes are.</summary>
+    internal Bulk Bulk = null!;
+    /// <summary>How far what hangs on the back reaches behind the middle between the feet, and the head ahead of it.</summary>
+    internal float Behind, Ahead;
     /// <summary>First row and frame count of each clip in the figure's bone texture.</summary>
     internal Dictionary<Clip, (int From, int Count)> Rows => Moves.Rows;
+
+    /// <summary>The room that they take on their feet, with what they carry or without.</summary>
+    internal Build Room(float size, bool laden = true)
+    {
+        var (half, deep) = Rig.Woman ? (.095f, .135f) : (.105f, .145f);
+        bool bent = laden && Load != Prop.Always, packed = bent || Load == Prop.Always;
+        // The first few centimetres are clothes.
+        return new(half * size, deep * size, packed && Behind > deep + .05f ? (Behind - deep) * size : 0, bent ? MathF.Max(0, Ahead - deep) * size : 0);
+    }
 }
 
 /// <summary>Every gesture as staged for one build of figure. Figures of one build share it.</summary>
@@ -31,18 +45,27 @@ internal sealed class Moves
 {
     internal readonly Dictionary<Clip, (int From, int Count)> Rows = [];
     internal readonly Dictionary<Clip, Cue[]> Cues = [];
+    /// <summary>The row in which somebody stands still between two steps of a walk.</summary>
+    internal readonly Dictionary<Clip, int> Still = [];
     /// <summary>Where each hand holds things, two to a row.</summary>
     internal Transform3D[] Palms = [];
     /// <summary>The skull in every row.</summary>
     internal Transform3D[] Skulls = [];
+    /// <summary>How every bone is turned in every row, and where the hips are, for figures near enough to be posed by hand.</summary>
+    internal Quaternion[] Turns = [];
+    internal Vector3[] Roots = [];
+    /// <summary>For the walks: whether each shoe carries weight, two to a row.</summary>
+    internal bool[] Stands = [];
     internal Image Bones = null!;
 }
 
 internal static class Looks
 {
-    // rig, cut, role, dyes. Cuts: k kurta suruwal, s sari, e elder's sari and shawl, d daura and topi,
-    // w waistcoat and topi, v a wool jersey and topi, p porter with a doko, q porter with a sack,
-    // c as he dressed this morning, j a jacket or jersey for the road, a apron, b schoolboy, g schoolgirl, t visitor.
+    // rig, cut, role, dyes. Cuts: k kurta suruwal, s sari, e an older woman's sari, cardigan and shawl, h a Tibetan dress with
+    // its striped apron, m a monk's or a nun's robes, d daura and topi, w waistcoat and topi, v a wool jersey and topi,
+    // o his own jacket and a topi, f the same with a felt hat, u a down jacket, p porter with a doko, q porter with a sack,
+    // c as he dressed this morning, j a jacket or jersey for the road, a apron, b schoolboy, g schoolgirl, i a child on a day
+    // off, t a visitor with a daypack, x the same in a down jacket.
     private static readonly (string Rig, char Cut, Role Role, string Dyes)[] Table =
     [
         ("f003", 'k', Role.Shopper | Role.Devotee, "b8324a d98a2b 2f7d6b"), ("f003", 's', Role.Shopper | Role.Devotee, "a3122a 1d6a55 c2571a"),
@@ -66,14 +89,31 @@ internal static class Looks
         ("m025", 'b', Role.Pupil, "7fb0d6 e6eaec 8fbfe2"), ("m025", 'w', Role.Keeper | Role.Shopper, "cfd6da e6dcc0 9fb3a6"),
         ("m005", 'v', Role.Elder | Role.Shopper | Role.Devotee, "5f5348 6e6a5e 40505c"), ("m003", 'q', Role.Porter, "586a72 87694c 6a6f5a"),
         ("m009", 'c', Role.Shopper | Role.Rider, "ffffff"), ("m011", 'b', Role.Pupil, "8ab6d9 e2e6e8 7fa9cf"), ("m027", 'c', Role.Shopper | Role.Rider, "ffffff"),
-        ("m106", 'w', Role.Keeper, "d8d2c2 a5b4bd c9b487"), ("m003", 'd', Role.Shopper, "aeb4b2 cbbd98 8c8f86"),
-        ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"), ("m018", 't', Role.Visitor, "ffffff"),
+        ("m010", 'w', Role.Keeper, "d8d2c2 a5b4bd c9b487"), ("m003", 'd', Role.Shopper, "aeb4b2 cbbd98 8c8f86"),
+        ("f001", 't', Role.Visitor, "ffffff"), ("m002", 't', Role.Visitor, "ffffff"), ("f004", 't', Role.Visitor, "ffffff"),
+        ("f015", 't', Role.Visitor, "ffffff"), ("f019", 'x', Role.Visitor, "c23b2a 2f7f8f 6a4c8a"), ("f006", 'x', Role.Visitor, "2f6fb0 d08a1e 3c3f46"),
+        ("m001", 'x', Role.Visitor, "d2611f 2b4f7d 4c6b3a"), ("m007", 't', Role.Visitor, "ffffff"), ("m009", 't', Role.Visitor, "ffffff"),
+        ("m014", 't', Role.Visitor, "ffffff"), ("m019", 'x', Role.Visitor, "1f6f6a a3262b e0a526"), ("m012", 't', Role.Visitor, "ffffff"),
+        // Round Boudhanath: Tibetan and Sherpa women, monks and nuns, old men in jackets, and everybody's winter coats.
+        ("f009", 'h', Role.Devotee | Role.Shopper | Role.Elder, "2b2a33 3a2430 24333a"), ("f011", 'h', Role.Devotee | Role.Shopper, "1f2733 43212b 2f2f2f"),
+        ("f007", 'h', Role.Devotee | Role.Shopper, "26303f 5a2130 23382f"), ("f020", 'h', Role.Devotee | Role.Shopper, "2d2a3c 3f2a24 1f3338"), ("f003", 'h', Role.Devotee | Role.Shopper, "3c2233 20323c 30271f"),
+        ("f002", 'h', Role.Devotee | Role.Elder, "262329 3d3029 2a3340"), ("f013", 'h', Role.Devotee | Role.Elder, "332024 252c35 3b352c"),
+        ("m015", 'm', Role.Monk, "5a1420 66181f 4f1226"), ("m018", 'm', Role.Monk, "611722 531320 6b1c1e"), ("m008", 'm', Role.Monk, "57131e 641a24 6a1d1c"), ("m016", 'm', Role.Monk, "5b1522 4c1220 661b1f"), ("m025", 'm', Role.Monk, "52111f 63182a 591a18"),
+        ("m020", 'm', Role.Monk, "5d1623 4e1121 63191d"), ("f013", 'm', Role.Monk, "5f1521 551224 681b20"), ("f009", 'm', Role.Monk, "581320 621823 50131f"),
+        ("m004", 'o', Role.Elder | Role.Shopper | Role.Devotee, "ffffff"), ("m005", 'o', Role.Elder | Role.Shopper, "ffffff"), ("m013", 'o', Role.Shopper | Role.Devotee, "ffffff"),
+        ("m018", 'o', Role.Keeper | Role.Shopper | Role.Devotee, "ffffff"), ("m008", 'o', Role.Shopper | Role.Devotee, "ffffff"),
+        ("m010", 'f', Role.Elder | Role.Devotee, "ffffff"), ("m012", 'f', Role.Elder | Role.Devotee | Role.Shopper, "ffffff"), ("m009", 'f', Role.Elder | Role.Devotee, "ffffff"),
+        ("m016", 'u', Role.Shopper | Role.Devotee, "23262d 5b2027 2d4a63"), ("m025", 'u', Role.Shopper | Role.Devotee, "2a3b57 1f2022 6b3a22"),
+        ("m011", 'u', Role.Shopper, "3a4a34 7a2a24 26282e"), ("m004", 'u', Role.Elder | Role.Devotee, "33363c 4a3527 27384a"),
+        ("f012", 'u', Role.Shopper | Role.Devotee, "7a2440 2f4f6b c07a35"), ("f020", 'u', Role.Shopper, "8a2f2f 31525a 5b3a63"), ("f005", 'u', Role.Shopper | Role.Devotee, "4b2c50 a34b2c 2b3440"),
+        ("f009", 'c', Role.Shopper | Role.Devotee, "ffffff"), ("f017", 'c', Role.Shopper, "ffffff"), ("f018", 'c', Role.Shopper, "ffffff"), ("m010", 'c', Role.Shopper | Role.Elder, "ffffff"),
+        ("f012", 'i', Role.Pupil, "ffffff"), ("m027", 'i', Role.Pupil, "ffffff"), ("m011", 'i', Role.Pupil, "ffffff"),
         // Hari, who brings Mira her oranges.
         ("m112", 'c', Role.Courier, "ffffff"),
         // The motorbikes' and the taxis' own.
         ("m003", 'j', Role.Rider, "2b3a55 6b2a2a 3f4a3a"), ("m005", 'j', Role.Rider, "4a4f57 7a5a3a 274a48"), ("m009", 'j', Role.Rider, "a8452f 2f5d86 b9a06a"),
         ("m013", 'j', Role.Rider, "30343a 50603a 5a3226"), ("m017", 'j', Role.Rider, "8f8a7c 33506e 6a3a3a"), ("m024", 'j', Role.Rider, "23404a 8a6a3c 3a3c44"),
-        ("m025", 'j', Role.Rider, "b23a2e 2d2f35 4b7291"), ("m106", 'j', Role.Rider, "5b6b4a 7d7468 2e3f63"),
+        ("m025", 'j', Role.Rider, "b23a2e 2d2f35 4b7291"), ("m004", 'j', Role.Rider, "5b6b4a 7d7468 2e3f63"),
         ("f008", 'j', Role.Rider, "8c2f4a 2f4a5c c9b79a"), ("f014", 'j', Role.Rider, "3b3f4a a85a4a 5f8a86"), ("f016", 'j', Role.Rider, "c8a24a 6a3a58 d9d2c4")
     ];
 
@@ -111,7 +151,7 @@ internal static class Looks
         ulong staged = Time.GetTicksMsec();
         var table = chosen.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
         var looks = new Look[table.Length];
-        var meshes = new ImporterMesh[table.Length];
+        var meshes = new (ImporterMesh Mesh, Vector3[] At, Vector3[] Normal)[table.Length];
         Parallel.For(0, table.Length, i =>
         {
             var (id, cut, role, dyes) = table[i];
@@ -121,7 +161,8 @@ internal static class Looks
                 Rig = rigs[id], Role = role, Cut = cut, Moves = moves[build[at]], Dyes = dyes.Split(' ').Select(d => new Color(d)).ToArray(),
                 Load = cut == 'p' ? Prop.Doko : cut == 'q' ? Prop.Sack : Prop.Always
             };
-            meshes[i] = Tailor(looks[i], cut, i, clips.Contains(Clip.WalkBeads));
+            // By their place in the whole table: in the lab, with only a few of them, they wear what they wear in the city.
+            meshes[i] = Tailor(looks[i], cut, Array.IndexOf(Table, table[i]), clips.Contains(Clip.WalkBeads));
         });
         ulong sewn = Time.GetTicksMsec();
         var shader = GD.Load<Shader>("res://shaders/crowd.gdshader");
@@ -131,6 +172,7 @@ internal static class Looks
         {
             var m = new ShaderMaterial { Shader = shader };
             m.SetShaderParameter("bones", bones[build[i]]);
+            m.SetShaderParameter("shins", new Vector2I(rig.Legs[0].Lower, rig.Legs[1].Lower));
             m.SetShaderParameter("body_map", rig.BodyMap);
             m.SetShaderParameter("head_map", rig.HeadMap);
             m.SetShaderParameter("head_bumps", rig.HeadBumps);
@@ -160,16 +202,26 @@ internal static class Looks
             moves.Cues[clips[i]] = staged[i].Cues;
             all.AddRange(staged[i].Frames);
         }
+        foreach (var clip in clips)
+        {
+            if (!Acting.Gait(clip)) continue;
+            moves.Still[clip] = all.Count;
+            all.Add(acting.Still(all, moves.Rows[clip], moves.Rows.GetValueOrDefault(Clip.Stand, moves.Rows[clip])));
+        }
         moves.Palms = [.. all.SelectMany(pose => new[] { acting.Palm(pose, 0), acting.Palm(pose, 1) })];
         moves.Skulls = [.. all.Select(pose => pose[rig.Crown])];
+        moves.Turns = [.. all.SelectMany(pose => pose.Select(b => b.Basis.GetRotationQuaternion()))];
+        moves.Roots = [.. all.Select(pose => pose[0].Origin)];
+        moves.Stands = acting.Stands(all, moves);
         var data = new Half[all.Count * rig.Count * 12];
         acting.Write(all, data);
         moves.Bones = Image.CreateFromData(rig.Count * 3, all.Count, false, Image.Format.Rgbah, System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
         return moves;
     }
 
-    private static ArrayMesh[] Levels(ImporterMesh mesh)
+    private static ArrayMesh[] Levels((ImporterMesh Mesh, Vector3[] At, Vector3[] Normal) cut)
     {
+        var mesh = cut.Mesh;
         var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
         // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
@@ -183,16 +235,15 @@ internal static class Looks
                 for (int l = 0; l < mesh.GetSurfaceLodCount(surface) && index.Length / 3 > budget[level][surface]; l++) index = mesh.GetSurfaceLodIndices(surface, l);
                 return index;
             }
-            made[level] = Pack(arrays, [.. Thin(0), .. Thin(1)]);
+            made[level] = Pack(arrays, cut.At, cut.Normal, [.. Thin(0), .. Thin(1)]);
         }
         mesh.Dispose();
         return made;
     }
 
-    private static ArrayMesh Pack(Godot.Collections.Array from, int[] index)
+    private static ArrayMesh Pack(Godot.Collections.Array from, Vector3[] at, Vector3[] normal, int[] index)
     {
         // Keep only the vertices this level uses.
-        var at = from[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var map = new int[at.Length];
         Array.Fill(map, -1);
         var order = new List<int>();
@@ -210,7 +261,7 @@ internal static class Looks
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = Take(at);
-        arrays[(int)Mesh.ArrayType.Normal] = Take(from[(int)Mesh.ArrayType.Normal].AsVector3Array());
+        arrays[(int)Mesh.ArrayType.Normal] = Take(normal);
         arrays[(int)Mesh.ArrayType.TexUV] = Take(from[(int)Mesh.ArrayType.TexUV].AsVector2Array());
         arrays[(int)Mesh.ArrayType.TexUV2] = Take(from[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
         foreach (var custom in new[] { Mesh.ArrayType.Custom0, Mesh.ArrayType.Custom1, Mesh.ArrayType.Custom2 })
@@ -221,17 +272,50 @@ internal static class Looks
         return mesh;
     }
 
-    private static ImporterMesh Tailor(Look look, char cut, int seed, bool beads)
+    private static (ImporterMesh, Vector3[], Vector3[]) Tailor(Look look, char cut, int seed, bool beads)
     {
         var rig = look.Rig;
         var w = new Wardrobe(rig);
         float hip = rig.Bind[rig.Legs[0].Upper].Origin.Y, knee = rig.Bind[rig.Legs[0].Lower].Origin.Y;
         float waist = rig.Bind[rig.Spine].Origin.Y + .04f, neck = rig.Bind[rig.Neck].Origin.Y;
         // Figures modelled in long sleeves keep them under any cloth.
-        bool bare = rig.Id is "f016" or "f001" or "f005" or "f022" or "m002" or "m003" or "m017" or "m024";
+        bool bare = rig.Id is "f001" or "f003" or "f006" or "f008" or "f010" or "f013" or "f019" or "m001" or "m002" or "m017" or "m019" or "m021";
         Color cream = new("d8cfb8"), khaki = new("8a7a58"), slate = new("4c535c"), dark = new("33323a");
         var trouser = new[] { khaki, slate, dark, new Color("5b4a3c") }[seed % 4];
+        var wool = new[] { new Color("7d6a5a"), new("8c3b3b"), new("57606e"), new("6b3f56"), new("4f5b45") }[seed % 5];
+        // How far down a shirt or a jersey comes: over the tail of the jacket that some were modelled in.
+        float tail = rig.Id is "m004" or "m005" or "m008" or "m020" or "f003" or "f014" ? .785f : rig.Id == "m016" ? .795f : rig.Id is "m010" or "m013" ? .815f : .84f;
         var print = new[] { Weave.Buti, Weave.Plain, Weave.Buti, Weave.Stripe }[seed % 4];
+        void Trousers(Color colour)
+        {
+            w.Use(0, Weave.Plain, colour);
+            w.Recolour(hip + .06f);
+        }
+        void Waistcoat(float top)
+        {
+            w.Cover(top - .07f, neck - .04f, -.035f, .017f, vee: .13f);
+            w.Band(top, waist - .13f, .006f);
+        }
+        void Topi()
+        {
+            // Every third is the plain black one of Bhaktapur.
+            if (seed % 3 == 1) w.Use(0, Weave.Felt, new("323233"));
+            else w.Use(0, Weave.Dhaka, cream);
+            w.Topi();
+        }
+        void Down()
+        {
+            w.Use(1, Weave.Quilt);
+            w.Cover(waist - .06f, neck + .012f, 2.06f, .02f, 6, !bare);
+            w.Band(waist - .02f, tail, .012f);
+        }
+        void Knitted(int which)
+        {
+            w.Use(0, Weave.Wool, new[] { wool, new("2a2c33"), new("b9ad95"), new("a8462c") }[(seed + which) % 4]);
+            if (which == 0) w.Beanie();
+            else w.Muffler(seed % 4 < 2);
+        }
+        var pose = rig.Stand;
         switch (cut)
         {
             case 'k':
@@ -239,75 +323,133 @@ internal static class Looks
                 w.Recolour(hip + .1f);
                 w.Use(1, print);
                 w.Cover(hip - .06f, neck - .005f, !bare ? 2.06f : seed % 2 == 0 ? .75f : 1.5f, .006f, under: !bare);
-                w.Fall(waist + .02f, knee + (seed % 2 == 0 ? .02f : .13f), .012f, .05f, true);
+                // Over a figure that was modelled in a skirt it is a long one.
+                w.Fall(waist + .02f, knee + (rig.Id is "f002" or "f011" or "f016" ? -.07f : seed % 2 == 0 ? .02f : .13f), .012f, .05f, true);
+                // A thin scarf thrown back over both shoulders, or a woollen shawl against the cold.
+                if (seed % 3 == 1) { w.Use(0, Weave.Felt, wool); w.Shawl(); break; }
                 w.Use(2, seed % 3 == 0 ? Weave.Plain : Weave.Buti);
                 w.Dupatta(waist - .2f);
                 break;
             case 's':
-            case 'e':
                 w.Use(2, Weave.Plain);
-                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : cut == 'e' ? 1.2f : .6f, .005f, under: !bare);
+                w.Cover(waist - .14f, neck - .02f, !bare ? 2.06f : .6f, .005f, under: !bare);
                 w.Use(1, Weave.Zari);
                 w.Fall(waist + .05f, .055f, .014f, .07f, false, .007f);
-                w.Pallu(waist + .02f);
-                if (cut == 'e')
-                {
-                    w.Use(0, Weave.Wool, new[] { new Color("7d6a5a"), new Color("8c3b3b"), new Color("57606e") }[seed % 3]);
-                    w.Veil();
-                }
+                w.Pallu(hip + .02f);
+                break;
+            case 'e':
+                w.Use(2, Weave.Plain);
+                w.Cover(waist - .05f, neck + .008f, 2.06f, .005f, under: !bare);
+                w.Use(0, Weave.Wool, wool);
+                w.Cover(waist - .02f, neck - .03f, 1.95f, .014f, 5, vee: .16f, slope: .3f);
+                w.Use(1, Weave.Zari);
+                w.Fall(waist + .05f, .055f, .014f, .07f, false, .007f);
+                if (seed % 2 != 0) w.Pallu(waist);
+                // A long cloth is wound round the waist over the sari, and holds it.
+                w.Use(0, Weave.Plain, new[] { new Color("c6b48a"), new("7a2a35"), new("d9d3c4") }[seed % 3]);
+                w.Band(waist + .075f, waist - .05f, .009f);
+                w.Use(0, Weave.Felt, new[] { new Color("6b5a4c"), new("7c3434"), new("4c5563"), new("8a7a62") }[seed % 4]);
+                if (seed % 2 == 0) w.Shawl();
+                else w.Muffler(true);
+                break;
+            case 'h':
+                w.Use(2, Weave.Plain);
+                w.Cover(waist - .08f, neck + .008f, 2.06f, .006f, under: !bare);
+                w.Use(1, Weave.Felt);
+                w.Cover(waist - .02f, neck - .03f, -.03f, .015f, 4, vee: .17f, slope: .46f);
+                var skirt = w.Fall(waist + .03f, .075f, .014f, .045f, false, .006f);
+                w.Use(0, Weave.Plain, new[] { new Color("8e2f3e"), new("3f6f64"), new("b8862f") }[seed % 3]);
+                w.Band(waist + .055f, waist - .015f, .008f);
+                w.Pangden(skirt, knee - .13f);
+                if (seed % 3 == 0) Knitted(1);
+                else w.Necklace();
+                break;
+            case 'm':
+                // A vest or a fleece in saffron or maroon, the lower robe, and the long shawl from the right hip over the left shoulder.
+                if (rig.Id is "m008" or "m016") w.Use(0, Weave.Plain, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
+                else w.Use(1, Weave.Plain);
+                w.Cover(waist - .03f, neck + .012f, 2.06f, .01f, 5, !bare);
+                w.Use(1, Weave.Plain);
+                w.Cover(waist + .015f, neck - .006f, .86f, .026f, 5, aslant: true);
+                w.Fall(waist + .04f, .1f, .014f, .06f, false, .009f);
+                w.Use(seed % 3 == 0 ? 0 : 1, Weave.Plain, seed % 3 == 0 ? new("a87a2a") : null);
+                w.Band(waist + .06f, waist, .007f);
+                w.Use(1, Weave.Plain);
+                w.Pallu(waist - .12f, .13f);
+                // Those who weren't modelled bald wear a cap over it.
+                if (rig.Id is "m015" or "m018") break;
+                w.Shaven();
+                w.Use(1, Weave.Felt);
+                w.Beanie();
                 break;
             case 'd':
                 w.Use(1, Weave.Plain);
                 w.Recolour(hip + .1f);
-                w.Cover(hip - .06f, neck, 1.9f, .007f, under: !bare);
+                w.Cover(hip - .06f, neck, bare ? 1.9f : 2.06f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
-                w.Use(0, Weave.Plain, new Color("37383c"));
-                w.Cover(waist - .12f, neck - .03f, .12f, .02f);
-                w.Use(0, Weave.Dhaka, cream);
-                w.Topi();
+                w.Use(0, Weave.Plain, new[] { new Color("37383c"), new("4a3b32"), new("2e3a4a") }[seed % 3]);
+                Waistcoat(waist + .035f);
+                Topi();
                 break;
             case 'w':
-                w.Use(0, Weave.Plain, trouser);
-                w.Recolour(hip + .06f);
+                Trousers(trouser);
                 w.Use(1, seed % 2 == 0 ? Weave.Plain : Weave.Check);
-                w.Cover(hip - .04f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
-                w.Use(0, Weave.Wool, new[] { new Color("4a3b30"), new Color("3b4450"), new Color("5a2f2f") }[seed % 3]);
-                w.Cover(waist - .1f, neck - .04f, .1f, .019f);
-                w.Use(0, Weave.Dhaka, cream);
-                w.Topi();
+                w.Cover(waist - .16f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
+                w.Band(waist - .08f, tail);
+                w.Use(0, Weave.Wool, new[] { new Color("4a3b30"), new("3b4450"), new("5a2f2f") }[seed % 3]);
+                Waistcoat(waist - .02f);
+                // His hair is tied up behind: no topi goes over that.
+                if (rig.Id != "m017") Topi();
                 break;
             case 'v':
-                w.Use(0, Weave.Plain, trouser);
-                w.Recolour(hip + .06f);
+                Trousers(trouser);
                 w.Use(1, Weave.Wool);
-                w.Cover(hip - .05f, neck, 2.06f, .013f, 5, !bare);
-                w.Use(0, Weave.Dhaka, cream);
-                w.Topi();
+                w.Cover(waist - .12f, neck, 2.06f, .013f, 5, !bare);
+                w.Band(waist - .03f, tail);
+                Topi();
+                break;
+            case 'o':
+                Topi();
+                if (seed % 2 == 0) Knitted(1);
+                break;
+            case 'f':
+                w.Use(0, Weave.Felt, new[] { new Color("4a3d30"), new("2c2b2d"), new("6b6250") }[seed % 3]);
+                w.Brim(.058f, .1f, .01f);
+                w.Use(0, Weave.Plain, new("1d1a18"));
+                w.Hatband();
+                if (seed % 2 == 0) Knitted(1);
+                break;
+            case 'u':
+                Trousers(trouser);
+                Down();
+                if (seed % 3 < 2) Knitted(seed % 3);
                 break;
             case 'j':
-                w.Use(0, Weave.Plain, seed % 2 == 0 ? new("2a3142") : trouser);
-                w.Recolour(hip + .06f);
+                Trousers(seed % 2 == 0 ? new("2a3142") : trouser);
                 w.Use(1, (seed % 3) switch { 0 => Weave.Wool, 1 => Weave.Plain, _ => Weave.Check });
-                w.Cover(hip - .05f, neck, 2.06f, .011f, 5, !bare);
+                w.Cover(waist - .12f, neck, 2.06f, .011f, 5, !bare);
+                w.Band(waist - .03f, tail);
                 // Every other one has a sleeveless down jacket over it, as half the city does in winter.
                 if (seed % 2 == 0) break;
-                w.Use(0, Weave.Plain, new[] { new Color("1d2026"), new Color("4a1f22"), new Color("24394f") }[seed % 3]);
-                w.Cover(hip + .02f, neck - .01f, .16f, .027f, 6);
+                w.Use(0, Weave.Quilt, new[] { new Color("2b2f38"), new("4a1f22"), new("24394f") }[seed % 3]);
+                w.Cover(waist - .06f, neck - .01f, -.02f, .027f, 6);
+                w.Band(waist - .02f, tail + .05f, .012f);
                 break;
             case 'p':
             case 'q':
-                w.Use(0, Weave.Plain, trouser);
-                w.Recolour(hip + .06f);
+                Trousers(trouser);
                 w.Use(1, cut == 'p' ? Weave.Check : Weave.Plain);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
-                if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"));
-                else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"));
+                w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
+                w.Band(waist - .03f, tail);
+                pose = new Acting(rig).Stage(Clip.WalkLoad).Frames[0];
+                if (cut == 'p') w.Doko(rig.Id == "m013", pose);
+                else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"), pose);
                 break;
             case 'a':
-                w.Use(0, Weave.Plain, trouser);
-                w.Recolour(hip + .06f);
+                Trousers(trouser);
                 w.Use(1, Weave.Check);
-                w.Cover(hip - .05f, neck, bare ? 1.05f : 2.06f, .006f, under: !bare);
+                w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .006f, under: !bare);
+                w.Band(waist - .03f, tail);
                 w.Use(0, Weave.Plain, new[] { new Color("6d2a25"), new Color("2f4a63") }[seed % 2]);
                 w.Apron(neck - .16f, knee + .08f);
                 break;
@@ -315,7 +457,8 @@ internal static class Looks
             case 'g':
                 look.Size = cut == 'b' ? .76f : .8f;
                 w.Use(1, Weave.Plain);
-                w.Cover(hip - .02f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
+                w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
+                w.Band(waist - .03f, tail);
                 w.Use(0, Weave.Plain, new("26304a"));
                 if (cut == 'b') w.Recolour(hip + .06f);
                 else w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
@@ -323,12 +466,24 @@ internal static class Looks
                 w.Satchel(1);
                 w.Child(1.17f);
                 break;
+            case 'i':
+                look.Size = .64f + .05f * (seed % 3);
+                if (rig.Woman) Trousers(trouser);
+                if (seed % 2 == 0) Knitted(0);
+                w.Child(1.22f);
+                break;
             case 't':
-                w.Use(0, Weave.Plain, seed % 2 == 0 ? new("c0572a") : new("3f6f62"));
+            case 'x':
+                if (cut == 'x') Down();
+                w.Use(0, Weave.Plain, new[] { new Color("c0572a"), new("3f6f62"), new("2d4468"), new("3a3b3f") }[seed % 4]);
                 w.Satchel(1.15f);
+                // Against the sun of the hills, or against their cold.
+                if (seed % 4 == 0) { w.Use(0, Weave.Plain, new("b8a888")); w.Brim(.07f, .085f, .022f); }
+                else if (seed % 4 == 1) Knitted(0);
+                else if (seed % 4 == 2 && !rig.Woman) { w.Use(0, Weave.Plain, new[] { new Color("2b3a55"), new("5a5f52"), new("8a2a26") }[seed % 3]); w.Cap(); }
                 break;
         }
-        if (rig.Woman && cut is 'k' or 's' or 'e')
+        if (cut is 'k' or 's' or 'e')
         {
             w.Use(0, Weave.Plain, new("a3101c"));
             w.Tika();
@@ -337,6 +492,11 @@ internal static class Looks
         if ((look.Role & Role.Elder) != 0) w.Blush(cut == 'e' ? .55f : .8f);
         if ((look.Role & (Role.Elder | Role.Shopper)) != 0) w.Glass(new Acting(rig).Stage(Clip.Rest).Frames[60]);
         if (beads) w.Beads(new Acting(rig).Stage(Clip.WalkBeads).Frames[0]);
-        return w.Mesh();
+        // What little hair he was modelled with lies on his scalp in patches.
+        if (rig.Id == "m004") w.Cropped();
+        look.Bulk = w.Girth();
+        (look.Behind, look.Ahead) = w.Length(pose);
+        var mesh = w.Mesh(out var at, out var normal);
+        return (mesh, at, normal);
     }
 }

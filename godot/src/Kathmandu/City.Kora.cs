@@ -16,7 +16,7 @@ public partial class City
     private bool _turning, _pass;
     private float _onWheels, _stroke, _idle, _lap, _wrong;
     private Shrine.Precinct.Palm _palm;
-    private Vector3 _lies;
+    private float _reach;
     private int _wall = -1;
     private bool _told;
 
@@ -47,7 +47,7 @@ public partial class City
         if (!_turning || !AtWheels(out var out_, out var onward, out float off) || wish == Vector3.Zero) return wish;
         if (speed > 3 || wish.Dot(onward) < .35f) { _turning = false; return wish; }
         // A pilgrim in front goes at a slower pace: out round them, and back to the wheels.
-        _pass = _life.InTheWay(Player, onward, _pass ? -1 : 0, 1.6f, _pass ? 1.1f : .6f);
+        _pass = _visitors.InTheWay(Player, onward, _pass ? -1 : 0, 1.6f, _pass ? 1.1f : .6f);
         speed = _pass ? KoraPace + .3f : KoraPace;
         int side = _valley.Boudhanath.Beside(Player).Side;
         if (_wall >= 0 && side != _wall) _bend = Mathf.Clamp(_bend - Mathf.Tau / BoudhaPlan.Sides, -.4f, 0);
@@ -83,27 +83,48 @@ public partial class City
             _idle += dt;
             if (_idle > 1.6f) _turning = false;
         }
-        float reach = Mathf.Lerp(from, to, walking ? .72f : Mathf.SmoothStep(.1f, .95f, _stroke));
+        // Finish raising the hand before the main sweep. Filter changes in stride
+        // here so the moving fingers and the wheels use the very same path.
+        float reach = Mathf.Lerp(from, to, walking ? .72f : Mathf.SmoothStep(.27f, .94f, _stroke));
         bool lies = _turning && (walking || _stroke < 1) && off < Arm;
-        _onWheels = Mathf.MoveToward(_onWheels, lies ? 1 : 0, dt * (lies ? 4.5f : 2.6f));
-        if (!near) { Lay(dt, along); return; }
-
-        var was = _palm;
-        _palm = _valley.Boudhanath.Feel(Player, reach);
-        if (_onWheels > .55f && lies) _valley.Boudhanath.Sweep(was, _palm, (was.Along - _palm.Along) / dt);
-        // The arm smooths what the wall does under it: in over the wheels, out over the brick.
-        var want = _palm.At - Player;
-        _lies = _onWheels < .05f ? want : _lies.Lerp(want, 1 - MathF.Exp(-22 * dt));
-        Lay(dt, along);
-    }
-
-    private void Lay(float dt, float along)
-    {
+        _reach = _onWheels == 0 ? reach : Mathf.Lerp(_reach, reach, 1 - MathF.Exp(-18 * dt));
+        _onWheels = Mathf.MoveToward(_onWheels, lies ? 1 : 0, dt * (lies ? 3.4f : 2.6f));
         float weight = Mathf.SmoothStep(0, 1, _onWheels);
         if (weight <= 0) { _cue = default; return; }
-        // The palm's own thickness lies between the wheel and the middle of a closed hand.
-        var palm = Shrine.Precinct.Flat(_palm, Mathf.Lerp(.35f, .75f, along));
-        _cue = new(default, new(Player + _lies - _palm.Out * .018f, palm, weight, .2f), 0, 0, Free: true);
+        if (!near)
+        {
+            _cue = _cue with { Right = _cue.Right with { Weight = weight } };
+            return;
+        }
+
+        var was = _palm;
+        _palm = _valley.Boudhanath.Feel(Player, _reach);
+        if (_onWheels == 1 && lies && _traveller.GripError < .008f)
+            _valley.Boudhanath.Sweep(was, _palm, (was.Along - _palm.Along) / dt);
+
+        // Brush across the crowns instead of following the gaps between drums.
+        // Lift clear of each projecting red frame before the thumb passes it.
+        float bay = Mathf.Abs(Mathf.Wrap(_palm.Along, -BoudhaPlan.Bay / 2, BoudhaPlan.Bay / 2));
+        float depth = Mathf.Lerp(BoudhaPlan.WheelRadius - BoudhaPlan.Hung, .046f,
+            Mathf.SmoothStep(BoudhaPlan.Niche - .17f, BoudhaPlan.Niche - .07f, bay));
+        float surface = (_palm.At - _valley.Boudhanath.Centre).Dot(_palm.Out) - BoudhaPlan.Wall;
+        var pad = _palm.At + _palm.Out * Mathf.Max(0, depth - surface) + Vector3.Up * .065f;
+        // The elbow trails the stroke. Point the fingers further into the niche
+        // on a long reach, letting the heel of the hand come away from the wall.
+        float lean = Mathf.Lerp(.22f, .62f, Mathf.SmoothStep(from, to, _reach)) + .4f * along;
+        var flat = Shrine.Precinct.Flat(_palm, lean);
+        float pitch = Mathf.Lerp(.64f, .93f, Mathf.SmoothStep(.39f, .72f, off));
+        var palm = new Basis(flat.Z, pitch) * flat;
+        // Ease round the projecting pier. The closest wall changes abruptly
+        // here, first at the fingertips and then again under the walker.
+        if (_cue.Right.Brush && Mathf.Abs(_palm.Along) > BoudhaPlan.Half - .65f)
+        {
+            float turn = Mathf.SmoothStep(BoudhaPlan.Half - .65f, BoudhaPlan.Half - .44f, Mathf.Abs(_palm.Along));
+            float follow = 1 - turn * MathF.Exp(-18 * dt);
+            pad = _cue.Right.Centre.Lerp(pad, follow);
+            palm = _cue.Right.Palm.Slerp(palm, follow);
+        }
+        _cue = new(default, new(pad, palm, weight, Brush: true), 0, 0, Free: true);
     }
 
     // Once round is counted from wherever the walker started, and lost by turning back.

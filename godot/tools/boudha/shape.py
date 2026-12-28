@@ -22,6 +22,9 @@ BANDS = {
     k: (a / 2048, b / 2048)
     for k, a, b in (
         ("sheet", 0, 512),
+        # Its two rows by themselves.
+        ("plates", 0, 256),
+        ("others", 256, 512),
         ("bead", 512, 640),
         ("petal", 640, 768),
         ("lace", 768, 960),
@@ -33,6 +36,7 @@ BANDS = {
 }
 # How many metres of a wall the whole width of the atlas covers, by band.
 SPAN = dict(sheet=4.4, bead=5.6, petal=5.6, lace=5.6, fringe=5.05, wheel=1.0, plain=3.0, rope=4.0)
+SPAN |= dict(plates=4.4, others=4.4)
 
 _RNG = np.random.default_rng(7)
 _FIELD = _RNG.standard_normal((3, 24, 24, 24))
@@ -158,16 +162,20 @@ class Part:
         dark=None,
         back=True,
         seg=1,
+        bend=(0.8, 1.15),
+        behind=None,
     ):
         """A wall in the plane z, from x[0] to x[1] and y[0] to y[1], with a pointed opening of half
-        the width given."""
+        the width given: ``bend`` (1, 1) makes it round. ``dark`` is the colour of its sides,
+        ``behind`` that of its back, and then the inside is plain whatever the wall's face is. Gives
+        the opening's edge."""
         mid = (x[0] + x[1]) / 2
         t = np.linspace(0, 1, n + 1)
         # Two arcs that meet in a point.
         side = np.stack(
             [
-                half * np.cos(t * np.pi / 2) ** 0.8,
-                spring + (top - spring) * np.sin(t * np.pi / 2) ** 1.15,
+                half * np.cos(t * np.pi / 2) ** bend[0],
+                spring + (top - spring) * np.sin(t * np.pi / 2) ** bend[1],
             ],
             1,
         )
@@ -204,6 +212,8 @@ class Part:
                 [(q, v, z) for q in (x[0], mid - half, mid + half, x[1])] for v in (y[0], foot)
             )
             self.strip(mat, low, high, (0, 0, 1), c, k)
+        if behind is not None:
+            k = (k[0], 0)
         inner = ring - (0, 0, deep)
         d = c if dark is None else dark
         run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
@@ -225,16 +235,23 @@ class Part:
                 inner[: len(inner) // 2 + 1],
                 inner[::-1][: len(inner) // 2 + 1],
                 (0, 0, 1),
-                d,
+                d if behind is None else behind,
                 k,
             )
+        return ring
 
     def tube(self, mat, points, r, sides=6, c=WHITE, k=(0, 0), band="plain"):
         q = np.asarray(points, float)
         r = np.broadcast_to(np.asarray(r, float), len(q))
         d = np.gradient(q, axis=0)
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        side = np.cross(d, (0, 1, 0))
+        # A line that climbs only here and there would twist where it does: lay it by an axis it
+        # keeps clear of.
+        steep = np.abs(d) > 0.98
+        across = (
+            1 if steep[:, 1].all() or not steep[:, 1].any() else int(np.argmin(np.abs(d).max(0)))
+        )
+        side = np.cross(d, np.eye(3)[across])
         side = np.where(np.linalg.norm(side, axis=1, keepdims=True) < 1e-3, (1.0, 0, 0), side)
         side /= np.linalg.norm(side, axis=1, keepdims=True)
         up = np.cross(side, d)
@@ -249,12 +266,11 @@ class Part:
             if mat.startswith("gilt")
             else np.stack([u, v * r.max() * 6.28], 2)
         )
-        self.grid(mat, p, uv, c, k)
+        self.grid(mat, p, uv, c, k, flip=True)
 
     def solid(self, mat, field, low, high, cell, tris, paint, k=(0, 0), uv=0.0):
         """A shape given as a distance field, cut into triangles and thinned out to about as many as
         asked for."""
-        import bmesh  # noqa: F401
         import bpy
         from skimage.measure import marching_cubes
 
@@ -344,6 +360,7 @@ class Part:
         tall=None,
         rough=0.0,
         span=None,
+        first=0,
     ):
         """A moulding round an axis-parallel outline. The path runs with its outside on the right
         hand looking up: counterclockwise seen from above. The profile is (outwards, height) from
@@ -377,12 +394,8 @@ class Part:
                 u = s + t * length
                 if span:
                     # A whole number of motifs on each side, so they meet at the corners.
-                    u = (
-                        t
-                        * max(1, round(length / span * _MOTIFS[band]))
-                        / _MOTIFS[band]
-                        * SPAN[band]
-                    )
+                    count = max(1, round(length / span * _MOTIFS[band]))
+                    u = (t * count + first + 3 * i) / _MOTIFS[band] * SPAN[band]
                 uv = np.stack(
                     [
                         np.repeat(u[None] / SPAN[band], len(prof), 0),
@@ -461,6 +474,7 @@ class Part:
 
 
 _MOTIFS = dict(sheet=8, bead=32, petal=28, lace=40, fringe=24, wheel=1, plain=1, rope=48)
+_MOTIFS |= dict(plates=8, others=8)
 
 
 def _shade(weld, unit, face, close):
@@ -554,6 +568,31 @@ class Glb:
         self.meshes.append(dict(name=name, primitives=prims))
         self.nodes.append(dict(name=name, mesh=len(self.meshes) - 1))
 
+    def take(self, other, name):
+        """A part as another file has it, byte for byte."""
+        doc, blob = other
+        prims = []
+        for old in next(m for m in doc["meshes"] if m["name"] == name)["primitives"]:
+            mat = doc["materials"][old["material"]]["name"]
+            if mat not in self.mats:
+                self.mats.append(mat)
+
+            def copy(i):
+                a = doc["accessors"][i]
+                view = doc["bufferViews"][a["bufferView"]]
+                self.blob.extend(b"\0" * (-len(self.blob) % 4))
+                self.views.append({**view, "byteOffset": len(self.blob)})
+                self.blob.extend(blob[view["byteOffset"] :][: view["byteLength"]])
+                self.access.append({**a, "bufferView": len(self.views) - 1})
+                return len(self.access) - 1
+
+            attr = {k: copy(i) for k, i in old["attributes"].items()}
+            prims.append(
+                dict(attributes=attr, indices=copy(old["indices"]), material=self.mats.index(mat))
+            )
+        self.meshes.append(dict(name=name, primitives=prims))
+        self.nodes.append(dict(name=name, mesh=len(self.meshes) - 1))
+
     def save(self, path):
         doc = dict(
             asset=dict(version="2.0", generator="everest boudha"),
@@ -573,6 +612,14 @@ class Glb:
             out.write(struct.pack("<III", 0x46546C67, 2, 28 + len(head) + len(blob)))
             out.write(struct.pack("<II", len(head), 0x4E4F534A) + head)
             out.write(struct.pack("<II", len(blob), 0x004E4942) + blob)
+
+
+def glb(path):
+    """What a file holds: its description and its bytes."""
+    with open(path, "rb") as f:
+        data = f.read()
+    n = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20 : 20 + n]), data[28 + n :]
 
 
 def openness(p, n, index, occluders, reach, rays):

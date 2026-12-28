@@ -10,6 +10,12 @@ internal sealed partial class Precinct
 {
     private readonly List<(SpotLight3D Lamp, float Full)> _floods = [];
 
+    /// <summary>The lines of flags, from under the parasol outwards.</summary>
+    internal IReadOnlyList<FlagLines.String> Lines { get; private set; } = [];
+
+    /// <summary>How hard the wind blows at a place in the city just now, nought to one, as the flags show it.</summary>
+    internal float Gust(Vector3 at) => Breeze.Gust(at.X, at.Z, _kit.Seconds, _rain);
+
     // Lines run from under the parasol to the corners of the wall, and to the chortens and poles on the first terrace.
     private void Flags()
     {
@@ -25,12 +31,14 @@ internal sealed partial class Precinct
             ends.Add(turn * new Vector3(17.4f, terrace + 2.9f, 37.2f));
             ends.Add(turn * new Vector3(37.2f, terrace + 2.9f, 17.4f));
             ends.Add(turn * new Vector3(30.2f, terrace + 8.6f, 30.2f));
+            // Every year new strings are tied beside the old ones: two or three hang together, and one here and there alone.
             for (int i = 0; i < ends.Count; i++)
-                flags.Line(Kit.Way(mid + (i - 3) * .07f) * 1.98f + Vector3.Up * (32.18f - .03f * i), ends[i], i == 6 ? 1.6f : _kit.Roll(2.1f, 3.1f));
+                flags.Line(Kit.Way(mid + (i - 3) * .07f) * 1.98f + Vector3.Up * (32.18f - .03f * i), ends[i], i == 6 ? 1.6f : _kit.Roll(2.1f, 3.1f), 1 + (i * 5 + q * 3) % 3);
             // The tall flags on the terrace's four poles.
             flags.Mast(turn * new Vector3(30.2f, terrace + 8.3f, 30.2f), q, q * .7f);
         }
         flags.Tie();
+        Lines = flags.Lines;
     }
 
     private void Hearth(Vector3 at)
@@ -43,10 +51,11 @@ internal sealed partial class Precinct
 
     private void Lights()
     {
-        // Racks of lamps stand with their backs to the houses, on both sides of the north and the south lane.
-        foreach (float bearing in BoudhaPlan.Racks)
+        // Racks of lamps stand with their backs to the houses.
+        foreach (float slot in BoudhaSquare.Racks)
         {
-            var place = new Transform3D(new Basis(Vector3.Up, bearing + PI), Kit.Way(bearing) * BoudhaPlan.RackOut);
+            float bearing = slot * BoudhaSquare.House;
+            var place = new Transform3D(new Basis(Vector3.Up, bearing + PI), Kit.Way(bearing) * BoudhaSquare.RackOut);
             _fires.Rack(place);
             Solid(place.Origin + Vector3.Up * .5f, new(2.35f, 1, .66f), bearing);
         }

@@ -65,16 +65,22 @@ var wood := "walnut"
 var mirrored := 1.
 var plan := 0
 var first := 0
+# Where whoever keeps the shop stands: x, z, which way they look, how high the counter before them is, if there is one, and
+# 1 if it has the height and the room for both hands on it. Empty in a shop that leaves nobody room to stand.
+var keeper := PackedFloat32Array()
+# Every counter as it is put up: the middle of its top, how wide and how deep.
+var _counters: Array[AABB] = []
 var _look := 0
 var _asked := 0
 var _table := false
 
-func build(trade_: int, width: float, glazed: bool, look: int, seed_: int) -> void:
-    arrange(trade_, width, glazed, look, seed_)
+func build(trade_: int, width: float, glazed: bool, look: int, seed_: int, outside := -1., awning := false) -> void:
+    arrange(trade_, width, glazed, look, seed_, outside, awning)
     k.flush()
 
 # Everything in its place, not yet in the scene: tools/check-shop-fronts.gd looks it over there.
-func arrange(trade_: int, width: float, glazed: bool, look: int, seed_: int) -> void:
+# outside: how far the door posts stand out from the wall, for a shop that hangs goods by its door.
+func arrange(trade_: int, width: float, glazed: bool, look: int, seed_: int, outside := -1., awning := false) -> void:
     trade = trade_
     glass = glazed
     w = width
@@ -87,6 +93,54 @@ func arrange(trade_: int, width: float, glazed: bool, look: int, seed_: int) -> 
     _lay_out()
     if glazed:
         _glaze()
+    if outside >= 0.:
+        _outside(outside, awning)
+    _tend()
+
+# Somebody keeps the shop: behind the longest counter, as near its middle as what stands about there allows, and rather
+# where nothing on it is in the way of the hands. Without a counter, or hidden behind what stands on it, beside the goods.
+func _tend() -> void:
+    var around: Array[AABB] = k.inside(AABB(Vector3(-h, FLOOR + .05, BACK), Vector3(2*h, 1.66, -BACK)))
+    var best := INF
+    for top in _counters:
+        for i in floori((top.size.x - .4)/.16) + 1:
+            for x in ([top.get_center().x] if i == 0 else [top.get_center().x - i*.08, top.get_center().x + i*.08]):
+                for off in [.19, .25]:
+                    var z: float = top.position.z - off
+                    if absf(x) > h - .27 or not _free(around, x, z):
+                        continue
+                    var hands: bool = off < .2 and top.end.y > .9 and _bare(around, AABB(Vector3(x - .33, top.end.y + .015, top.position.z), Vector3(.66, .1, .2)))
+                    var cost: float = 2. - top.size.x + absf(x - top.get_center().x)*.3 + off + (0. if hands else .5) + (0. if _seen(around, x, z) else 1.)
+                    if cost < best:
+                        best = cost
+                        keeper = [x, z, 0., top.end.y, 1. if hands else 0.]
+                    break
+    if not keeper.is_empty() and _seen(around, keeper[0], keeper[1]):
+        return
+    best = 1. if not keeper.is_empty() else INF
+    for i in 8:
+        for j in ceili(2*h/.12):
+            var x := -h + .3 + j*.12
+            var z := -.46 - i*.12
+            if x > h - .3 or not _free(around, x, z):
+                continue
+            var cost := absf(z + .94)*.6 + absf(x - mirrored*(h - .5))*.2 + (0. if _seen(around, x, z) else 1.)
+            if cost < best:
+                best = cost
+                keeper = [x, z, -signf(x)*minf(.35, absf(x)*.3), 0., 0.]
+
+# Room for the legs with their shoes, and for shoulders and elbows.
+func _free(around: Array[AABB], x: float, z: float) -> bool:
+    return _bare(around, AABB(Vector3(x - .19, FLOOR + .05, z - .14), Vector3(.38, .78, .31))) and _bare(around, AABB(Vector3(x - .27, .86, z - .16), Vector3(.54, .82, .32)))
+
+func _seen(around: Array[AABB], x: float, z: float) -> bool:
+    return _bare(around, AABB(Vector3(x - .1, 1.38, z + .16), Vector3(.2, .28, -.08 - z - .16)))
+
+func _bare(around: Array[AABB], room: AABB) -> bool:
+    for own in around:
+        if own.intersects(room):
+            return false
+    return true
 
 # How the goods' shine sees the street, and whether the lamps are lit.
 func tell(yaw: float, supply: float, daylight: float) -> void:
@@ -281,6 +335,7 @@ func _case(x: float, z: float, wide: float, goods: Array, over: Array, tall := .
     _table = false
     k.pane(Vector3(x, tall + .008, z), Vector3(wide, .008, deep))
     _on(over, x, tall + .017, z, wide)
+    _counters.append(AABB(Vector3(x - wide/2, 0, z - deep/2), Vector3(wide, tall + .016, deep)))
 
 # A counter with something of its own on the front: planks, tiles, a cloth or bright laminate.
 func _counter(x: float, z: float, wide: float, over: Array, front := "", tall := .88) -> void:
@@ -309,6 +364,7 @@ func _counter(x: float, z: float, wide: float, over: Array, front := "", tall :=
             for j in many:
                 k.box(Vector3(x + (j - (many - 1)*.5)*wide/many, (FLOOR + tall)/2, face), Vector3(wide/many - .07, tall - FLOOR - .16, .022), fin[0], fin[1])
     _on(over, x, tall + .037, z, wide)
+    _counters.append(AABB(Vector3(x - wide/2, 0, z - deep/2 - .02), Vector3(wide, tall + .036, deep + .04)))
 
 # What stands on a counter: a trade's own display ("*momo:0", 1.5 m wide) or goods side by side.
 func _on(over: Array, x: float, y: float, z: float, wide: float) -> void:
@@ -423,6 +479,127 @@ func _glaze() -> void:
         k.pane(Vector3(e*w*.335, .44, -.145), Vector3(w*.31, 1.55, .006))
     k.pane(Vector3(0, .2, -.145), Vector3(w*.32, 1.8, .006))
     k.pane(Vector3(0, 2.05, -.145), Vector3(w - .08, .36, .006))
+
+# Outside ------------------------------------------------------------------------------------
+
+# Round the stupa the shops come out to the street: goods by the door and under the awning, a menu or a few pots on the
+# paving. Whoever looks in still sees the middle of the shop, and nothing comes out as far as the awning.
+func _outside(out: float, awning: bool) -> void:
+    _open()
+    k.part()
+    var m := mirrored
+    var e := w*.5
+    match trade:
+        25: # Thangkas over one another, on both sides if there is room.
+            for side in ([-1, 1] if w > 2.1 else [m]):
+                for j in 2:
+                    k.thing("thangka", Vector3(side*(e - .36), 2.36 - j*.84, out + .035), Vector3.ZERO, posmod(first + j*2 + int(side), 6), "ffffff", 1., .95 - j*.13)
+        139: # Masks one under another, flags and beads across from them.
+            for j in 5:
+                s.put(k, Stock.MASKS[(j*3 + first) % 4], Vector3(m*(e - .13), 2.3 - j*.27, out + .01), (s._r(first + j*2.) - .5)*12., 0, 1.08)
+            for j in 2:
+                s.put(k, "flags_hang", Vector3(-m*(e - .14 - j*.23), 2.36 - .06*j, out + .02), 0, first + j)
+            _beaded(-m*(e - .56), out, 3)
+        145: # Flags on one side, a mandala on the other.
+            s.put(k, "flags_hang", Vector3(-m*(e - .15), 2.36, out + .02))
+            k.thing("thangka", Vector3(m*(e - .32), 2.34, out + .035), Vector3.ZERO, [1, 3, 5][first % 3], "ffffff", 1., .82)
+            _beaded(-m*(e - .34), out, 2)
+        11: # Masks and paper lamps.
+            for j in 4:
+                s.put(k, Stock.MASKS[(j + first) % 4], Vector3(m*(e - .13), 2.2 - j*.28, out + .01), (s._r(first + j*2.) - .5)*12., 0, 1.1)
+            _lanterns(out, awning)
+        23:
+            _lanterns(out, awning)
+            # Sheets of dyed paper over a rod.
+            k.rod(Vector3(m*(e - .52), 2.1, out + .03), Vector3(m*(e - .02), 2.1, out + .03), .012, "7a5a38", "wood")
+            for j in 3:
+                k.box(Vector3(m*(e - .1 - j*.17), 1.72, out + .03 + .011*(j % 2)), Vector3(.16, .74, .007), ["d9542c", "e3b63a", "2f6a6a", "8a2f5a", "6a8a4a"][(j*2 + first) % 5], "paper")
+        9, 10, 14, 135: # Shawls on a rail on both sides.
+            for side in [-1, 1]:
+                var from: float = side*(e - .04)
+                var to: float = side*(e - (.84 if w > 2.4 else .46))
+                k.rod(Vector3(from, 2.24, out + .27), Vector3(to, 2.24, out + .27), .022, "b6c1bd", "metal")
+                for x in [from, to]:
+                    k.rod(Vector3(x*.99, 2.24, 0), Vector3(x*.99, 2.24, out + .275), .016, "b6c1bd", "metal")
+                for j in 2 if w > 2.4 else 1:
+                    s.put(k, "shawl_hang", Vector3(side*(e - .24 - j*.38), 2.235, out + .27), (s._r(first + j*3. + side) - .5)*16., first + j*2 + int(side) + 1)
+        3: # Yak wool: jerseys, caps and socks.
+            for side in ([-1, 1] if w > 2.1 else [m]):
+                s.put(k, "sweater", Vector3(side*(e - .35), 2.34, out + .09), 0, first + int(side) + 1)
+                k.rod(Vector3(side*(e - .66), 2.35, out + .09), Vector3(side*(e - .02), 2.35, out + .09), .018, "7a5a38", "wood")
+            for j in 5:
+                s.put(k, "socks", Vector3(m*(e - .1 - j*.13), 1.56, out + .04), 0, first + j, 1.1)
+        28, 110:
+            for side in [-1, 1]:
+                _beaded(side*(e - .06), out, 4 if w > 2.1 else 2)
+        7: # Second-hand books in boxes on the step.
+            for j in 2:
+                var c := Vector3(m*(e - .3 - j*.5), -.12, .2)
+                s.crate(k, c, .44, .17, .27)
+                s.fill(k, "book", c + Vector3(0, .008, 0), Vector2(.41, .22), {"i": first + j*7, "deep": 1, "gap": .001, "loose": .0, "lack": .1})
+                _bulk(c + Vector3(0, .12, 0), Vector3(.46, .24, .28))
+        1, 8, 12, 20, 22, 126, 131, 133, 143: # The menu on a stand.
+            _easel(-m*(e - .42), {1: 0, 143: 0, 8: 1, 22: 1, 126: 1}.get(trade, 2))
+            if trade in [8, 22, 126]:
+                _pot(m*(e - .18), 1.7)
+        2, 5, 30, 116:
+            _pot(-m*(e - .18), 1.9)
+            if w > 1.9:
+                _pot(m*(e - .18), 1.6)
+        0: # Pots stacked by the door.
+            for j in 5:
+                var up := j/3
+                s.put(k, "clay_pot" if (j + first) % 3 else "planter", Vector3(m*(e - .17 - (j % 3)*.29 - up*.14), -.12 + up*.225, .19), j*50, first + j, 1. + .12*s._r(first + j))
+            _bulk(Vector3(m*(e - .46), .1, .19), Vector3(.88, .46, .28))
+        100, 118: # Fruit and vegetables in crates on the step.
+            for j in 2:
+                var c := Vector3(m*(e - .28 - j*.52), -.12, .2)
+                s.slats(k, c, .48, .13, .3)
+                k.heap(_crop(first + j) if trade == 100 else [3, 0][j], c + Vector3.UP*.014, Vector2(.45, .27), .19)
+                _bulk(c + Vector3(0, .1, 0), Vector3(.5, .24, .31))
+
+# Strings of beads on nails, from x towards the middle of the shop.
+func _beaded(x: float, out: float, many: int) -> void:
+    for j in many:
+        s.put(k, "mala", Vector3(x - signf(x)*j*.085, 2.02 - .03*(j % 2), out + .012), (s._r(first + j*1.7) - .5)*14., first + j*3 + j/2)
+
+# Paper lamps in a row on a rod that two brackets hold.
+func _lanterns(out: float, awning: bool) -> void:
+    var z := out + (.42 if awning else .26)
+    var e := w*.5 - .12
+    k.rod(Vector3(-e, 2.41, z), Vector3(e, 2.41, z), .018, "7a5a38", "wood")
+    for side in [-1, 1]:
+        k.rod(Vector3(side*(e - .05), 2.41, 0), Vector3(side*(e - .05), 2.41, z), .014, "26282c", "metal")
+    var many := maxi(2, floori(2*e/.42))
+    for j in many:
+        s.put(k, "lantern", Vector3((j - (many - 1)*.5)*2*e/many, 2.405 - .05*(j % 2), z), j*30, first + j, .8 + .2*s._r(first + j*1.3))
+
+# A bill of fare on two boards that lean on each other.
+func _easel(x: float, menu: int) -> void:
+    const LEAN := .16
+    for side in [-1, 1]:
+        for e in [-1, 1]:
+            k.rod(Vector3(x + e*.35, -.14, .62 + side*.13), Vector3(x + e*.35, .72, .62), .026, "6b4a2c", "wood")
+    k.box(Vector3(x, .46, .672), Vector3(.72, .40, .016), "5a3d24", "wood", Vector3(-LEAN, 0, 0))
+    k.thing("board", Vector3(x, .635, .665), Vector3(-LEAN, 0, 0), menu, "ffffff", 1., .67)
+    _bulk(Vector3(x, .3, .62), Vector3(.76, .88, .34))
+
+func _pot(x: float, size: float) -> void:
+    s.put(k, "planter", Vector3(x, -.12, .19), first*40., first + int(x > 0.), size)
+    _bulk(Vector3(x, .1, .19), Vector3(.14*size, .5, .14*size))
+
+# What stands on the paving can be walked into.
+func _bulk(p: Vector3, size: Vector3) -> void:
+    var body := get_node_or_null("Outside") as StaticBody3D
+    if body == null:
+        body = StaticBody3D.new()
+        body.name = "Outside"
+        add_child(body)
+    var shape := CollisionShape3D.new()
+    shape.shape = BoxShape3D.new()
+    shape.shape.size = size
+    shape.position = p
+    body.add_child(shape)
 
 # The trades --------------------------------------------------------------------------------
 

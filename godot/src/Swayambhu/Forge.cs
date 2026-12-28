@@ -6,7 +6,7 @@ using static System.MathF;
 namespace Everest.Swayambhu;
 
 /// <summary>What a surface is made of. Each has a material of its own (Finishes).</summary>
-internal enum Stuff { Paving, Hewn, Masonry, Lime, Dome, Gilt, Openwork, Brick, Wood, Iron, Steel, Tile, Paint, Cloth, Earth, Bark, Face, Leaf, Road }
+internal enum Stuff { Paving, Hewn, Masonry, Lime, Dome, Gilt, Openwork, Brick, Wood, Iron, Steel, Tile, Paint, Cloth, Earth, Bark, Face, Leaf, Road, Chir, Pipal }
 
 /// <summary>A band of the gilt picture (tools/boudha/paint.py): its top, its foot, and how many metres the picture's width covers.</summary>
 internal readonly record struct Band(float Top, float Foot, float Span)

@@ -32,15 +32,23 @@ public partial class City : Node3D
         Name = "OnFoot",
         CollisionLayer = 32,
         CollisionMask = 1 | 2 | 4 | 8 | 16,
-        FloorSnapLength = .25f
+        FloorSnapLength = .25f,
+        // No ground moves here. Without this the engine takes a cart that is walked into for one that does, and the player goes along with it.
+        PlatformFloorLayers = 0
     };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
     private Traveller _traveller = null!;
     private Valley _valley = null!;
+    private Crowds.Passage _passage = null!;
+    private Crowds.Troupe _troupe = null!;
     private StreetLife _life = null!;
     private TrafficOverlay? _overlay;
     private Asan.Crowd _crowd = null!;
+    private Crowds.Visitors _visitors = null!;
+    private Crowds.Keepers _keepers = null!;
+    private Crowds.Mouths _voices = null!;
+    private Crowds.Greeting _greeting = null!;
     private Occupants _occupants = null!;
     private float _yaw = Mathf.Pi / 2, _pitch = -.035f, _step, _orbit, _nav;
     private bool _changing;
@@ -56,6 +64,7 @@ public partial class City : Node3D
     public override void _Ready()
     {
         Screens.Sweep();
+        LastOut.Wait(GetTree());
         _checking = OS.IsDebugBuild() && !string.IsNullOrEmpty(_probe);
         if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
         var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
@@ -71,7 +80,9 @@ public partial class City : Node3D
         ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
-        _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f } });
+        var capsule = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
+        _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = capsule });
+        _passage = new(_feet, capsule) { Height = p => _valley.Grade.Height(p) };
         ReturnToArrivals();
         if (AtTemple) FromTemple();
         var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);
@@ -80,18 +91,27 @@ public partial class City : Node3D
         fleet.Equip(Vehicle, _valley.Grade);
         _life = new StreetLife(this, _valley, fleet);
         var looks = Asan.Looks.Make(_life.Cast, this, (Texture2D)_valley.Asan.Surface.GetShaderParameter("grain"));
-        _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, looks, fleet);
+        _troupe = new(this, looks);
+        _crowd = new Asan.Crowd(this, _valley.Grade, _valley.Day, _valley.Asan, _troupe, fleet) { Among = _passage };
+        _passage.Throngs.Add(_crowd);
         _life.Bazaar = _crowd;
+        _life.Dress(_troupe, _passage, _feet);
+        _life.Visitors = _visitors = new(this, _valley, _troupe, _passage, _life.Contacts);
         _occupants = new Occupants(this, looks, _life.Vehicles);
-        _traveller = new Traveller(this);
+        _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
         BuildLuggage();
+        _rudi = new(this);
         AddChild(_camera);
         var layer = new CanvasLayer { ProcessMode = ProcessModeEnum.Always };
         AddChild(layer);
         layer.AddChild(_hud);
         _hud.Game = this;
         _sound = new CitySound(this);
-        _bells = new StupaSound(this, _valley, _life);
+        _bells = new StupaSound(this, _valley, _visitors);
+        _voices = new(this);
+        _greeting = new(_feet, _passage, _voices, line => { Say(line); return Toast; });
+        _keepers = new(_valley, _troupe, _passage, _voices, (at, within) => _visitors.Browser(at, within) ?? _life.Browser(at, within));
+        _greeting.Crowds.AddRange([_life, _visitors, _keepers, _crowd]);
         Vehicle.Impact = _sound.Impact;
         _life.Hero = Vehicle;
         _crowd.Horn = _sound.TrafficHorn;
@@ -99,15 +119,22 @@ public partial class City : Node3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _camera.Position = _feet.Position + Vector3.Up * 1.65f;
         _camera.Rotation = new(_pitch, _yaw, 0);
+        // What was only needed to build all this goes now: over a hundred megabytes, and a halt if it went in the middle of a walk.
+        Screens.Sweep();
         if (_checking) CallDeferred(nameof(CheckCity));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_TRAFFIC") != "") CallDeferred(nameof(WatchTraffic));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_CROWD") != "") CallDeferred(nameof(WatchCrowd));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_STROLL") != "") CallDeferred(nameof(Stroll));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "") CallDeferred(nameof(ShootBazaar));
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HILL") != "") CallDeferred(nameof(CheckHill));
+        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));
     }
 
     private void ReturnToArrivals()
     {
         if (Vehicle != null && AtDoor) ForgetDoor();
+        ResetRudiGreeting();
+        _rudiTracks.Clear();
         // The clerk stays behind the counter. Start in the lane on a first visit,
         // beyond the barrier (still indoors) with an existing stamp.
         _feet.Position = (Trip.Cleared ? P(671.5f, 150) : P(683, 151.22f)) + Vector3.Up * .035f;
@@ -149,7 +176,8 @@ public partial class City : Node3D
     private void Say(string text)
     {
         Notice = text;
-        Toast = 3.5f;
+        // For as long as it takes to read.
+        Toast = Mathf.Max(3.5f, 1.5f + text.Length / 15f);
     }
 
     internal void Open(Page next)
@@ -163,6 +191,7 @@ public partial class City : Node3D
         _sound.Pause(next != Page.Play);
         _crowd.Pause(next != Page.Play);
         _bells.Pause(next != Page.Play);
+        _voices.Pause(next != Page.Play);
     }
 
     internal void Select()
@@ -215,16 +244,18 @@ public partial class City : Node3D
             case Page.Checkout:
                 int item = Shop!.Stock[Selection];
                 if (Trip.Has(item)) Say("Already packed");
-                else if (!Trip.Buy(item)) Say("Insufficient funds");
-                else if (!Trip.Save(SaveFolder))
+                else switch (Trip.BuyAndSave(item, SaveFolder))
                 {
-                    Trip = Arrival.Load(SaveFolder);
-                    Say("Purchase could not be saved.");
-                }
-                else
-                {
-                    GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
-                    Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                    case Arrival.PurchaseResult.Unavailable:
+                        Say("Insufficient funds");
+                        break;
+                    case Arrival.PurchaseResult.SaveFailed:
+                        Say("Purchase could not be saved.");
+                        break;
+                    case Arrival.PurchaseResult.Saved:
+                        GetNode<Node3D>($"ShopRoom{Array.IndexOf(Shops, Shop!)}").Call("paid", Arrival.Stock[item].Price);
+                        Say($"{Arrival.Stock[item].Name} packed for your next climb");
+                        break;
                 }
                 _hud.QueueRedraw();
                 return;
@@ -263,7 +294,7 @@ public partial class City : Node3D
 
     internal void Interact()
     {
-        if (AtDoor) return;
+        if (EndRudiGreeting() || AtDoor) return;
         if (Loading) { UseTrunk(); return; }
         if (Driving)
         {
@@ -277,14 +308,20 @@ public partial class City : Node3D
         else if (_valley.DisplayTray(Player) is { } display) display.Call("inspect_sample", display.ToLocal(Player));
         else if (Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f) GetIn();
         else if (HillAction(false) != "") HillAction(true);
-        else if (OldTownAction(true) != "" || TouchWheels()) return;
-        else if (_life.Hello(Player, _yaw) is { } reply) Say(reply);
+        // In the order the prompts come in, so that E does what is written.
+        else if (OldTownAction(false) != "")
+        {
+            LeaveBe();
+            OldTownAction(true);
+        }
+        else if (Pet() || TouchWheels()) return;
+        else _greeting.Hello(_yaw);
     }
 
     internal void Handle(InputEvent input)
     {
         if (_changing) return;
-        if (!Loading && !AtDoor && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
+        if (!GreetingRudi && !Loading && !AtDoor && input is InputEventMouseMotion motion && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             if (Driving) _orbit = Mathf.Clamp(_orbit - motion.Relative.X * .003f, _driverView ? -1.42f : -Mathf.Pi, _driverView ? 1.42f : Mathf.Pi);
             else _yaw -= motion.Relative.X * .0026f;
@@ -325,6 +362,7 @@ public partial class City : Node3D
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
         if (key == Key.F9) (_overlay ??= new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
+        if (key == Key.G) InviteRudi();
         if (key == Key.E) Interact();
         if (key == Key.C && Driving && !AtDoor)
         {
@@ -347,26 +385,32 @@ public partial class City : Node3D
         else if (!Driving)
         {
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
-            _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
+            if (!GreetingRudi) _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
             move = AlongTheWall(move, ref speed);
-            var velocity = _feet.Velocity.MoveToward(move * speed, dt * 22);
-            velocity.Y = -2;
-            _feet.Velocity = velocity;
+            move = WaitForRudi(ByTheAnimal(move, ref speed));
             var last = _feet.Position;
-            _feet.MoveAndSlide();
+            _passage.Walk(dt, _yaw, move * speed, EyeLead);
             if (!Trip.Stowed) Tow(last, dt);
             var travel = (_feet.Position - last) with { Y = 0 };
-            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt);
+            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt, _outsideView);
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 ReturnToArrivals();
         }
+        if (Loading || AtDoor || Driving) _passage.Rest(dt, Driving ? null : _yaw);
         if (Trip.Stowed) RideAlong();
         Kora(dt);
+        Petting(dt);
+        RudiStep(dt);
+        _passage.Press.Dog = _rudi.Root.Visible && !_rudiAboard
+            ? (RudiPlan(_rudiAt), RudiPlan(Vector3.Forward.Rotated(Vector3.Up, _rudiYaw)) * _rudiSpeed) : null;
         _life.DoorInUse = AtDoor;
+        (_life.Animals.Yaw, _life.Animals.Low) = (_yaw, _cue.Squat + .22f * _cue.Bend);
         _life.Step(dt, Player, Vehicle.Position, DriverView);
+        _greeting.Step(dt);
+        _voices.Step(dt, _passage);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
             _sound.Walk(dt, _feet.Position - start, _feet.IsOnFloor(), Player,
@@ -383,8 +427,12 @@ public partial class City : Node3D
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
             Prompt = "Walk to the rear of the 4×4";
         if (!Driving && !AtDoor && Prompt == "") Prompt = HillAction(false) is { Length: > 0 } climb ? climb : OldTownAction(false);
-        if (Prompt == "") Prompt = WheelPrompt;
-        if (!Driving && !AtDoor && Prompt == "" && _life.CanGreet(Player, _yaw)) Prompt = "E   Say hello";
+        if (Prompt == "") Prompt = PetPrompt;
+        // With a hand on an animal or on the wheels, E takes it away.
+        bool held = _pets != null || _turning;
+        if (Prompt == "" && !held) Prompt = WheelPrompt;
+        if (GreetingRudi) Prompt = "G   Let Rudi down";
+        if (!Driving && !AtDoor && Prompt == "" && !held && _greeting.Ready(_yaw)) Prompt = "E   Say hello";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -395,6 +443,9 @@ public partial class City : Node3D
 
     private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
 
+    /// <summary>How far the eyes are ahead of the walker's spine.</summary>
+    private float EyeLead => Mathf.Lerp(.16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend)), .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+
     /// <summary>The walker's own eyes.</summary>
     private Transform3D OwnEye()
     {
@@ -402,9 +453,10 @@ public partial class City : Node3D
         // Follow the trailing wrist with pitch, never by pulling the lens
         // back into the shirt. The lift already moves the eye with the torso.
         float glance = Glance;
-        float lead = .16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend));
-        float lean = Mathf.Lerp(lead, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+        float lean = EyeLead;
         float bend = .22f * _cue.Bend;
+        // Bent over an animal the shoulders come forward too.
+        lean += .11f * _low;
         float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
         return new(Basis.FromEuler(new(_pitch - .06f * glance * _trail, _yaw, 0)),
@@ -415,7 +467,7 @@ public partial class City : Node3D
     {
         float dt = (float)delta;
         Toast -= dt;
-        if (!_outsideView || Driving) _cameraSwing = 0;
+        if (!_outsideView || Driving) _cameraSwing = _followDistance = 0;
         Slip(dt);
         if (_boarding != null) PlayDoor(dt);
         else if (Driving)
@@ -451,13 +503,26 @@ public partial class City : Node3D
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
         {
+            _troupe.Clear = (Driving ? _driverView : !_outsideView) ? 0 : .5f;
+            _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod, Driving ? null : _traveller.Legs);
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
+            _life.Draw();
+            _keepers.Step(dt, Player);
+            _visitors.Strays(_life.Strays(Streets.Stupa, 95));
+            _visitors.Step(dt, eye, Player);
+            // Seen from outside, the player stands on the same soft dark as everybody else.
+            if (_outsideView && !Driving && !AtDoor && !Loading) _troupe.Pool(Player, _yaw, .62f, .7f);
+            _troupe.End();
             _occupants.Step(dt, eye);
+            _life.Animals.Show(eye);
+            _rudi.Show(eye);
             _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
         _crowd.Hear(InTerminal || _inShop, ShutIn);
         _bells.Hear(InTerminal || _inShop, ShutIn);
+        _valley.Birds.Hear(InTerminal || _inShop, ShutIn);
+        _voices.Hear(InTerminal || _inShop, ShutIn);
         _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
         _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
             _valley.Day, _life);

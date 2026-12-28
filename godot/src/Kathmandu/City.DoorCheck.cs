@@ -13,6 +13,15 @@ public partial class City
     private async Task CheckDoor(Func<int, Task> frames, Action<Vector3, float> stand, Action<bool, string> verify)
     {
         string film = OS.GetEnvironment("EVEREST_KTM_DOOR");
+        // The airport companion must exist before the player has a stamp or a car.
+        if (film == "1")
+        {
+            await frames(30);
+            var companion = GetNodeOrNull<Node3D>("Rudi");
+            verify(companion != null && companion.IsVisibleInTree() &&
+                companion.Position.DistanceTo(Player) is > .42f and < 2, "Rudi at arrivals");
+            await CheckRudi(frames, verify);
+        }
         Trip.Clear();
         Trip.Stow();
         GetViewport().Disable3D = true;
@@ -24,13 +33,36 @@ public partial class City
         async Task Watch(string name, bool cut = false)
         {
             float grip = 0, late = 0, fastest = 0, spin = 0, open = 0, whirl = 0, since = 0;
+            float clearance = float.PositiveInfinity, headingError = 0;
+            var previous = _rudiAt;
             var eye = _camera.GlobalTransform;
-            bool acted = false;
+            float previousDelta = 0;
+            bool acted = false, hopped = false, ranOut = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
+            ulong looked = Engine.GetPhysicsFrames(), drawn = looked;
             for (int i = 0; i < 3000 && (AtDoor || Fade > 0 || _shotLeft > 0); i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                since += (float)GetProcessDeltaTime();
+                hopped |= _rudiJump > .65f;
+                if (!_rudiCut && _rudiCrossing > 0 && _boarding is { } active && _rudiAboard != active.Act.Entering)
+                    clearance = Mathf.Min(clearance, _rudi.LegClearance(Vehicle.GlobalTransform.AffineInverse()));
+                // After landing, his paws take steps while he clears the
+                // door. A seated pose translated across the road fails here.
+                if (hopped && _rudiAboard && _rudiSpeed > 1 && _rudiJump == 0)
+                {
+                    for (int foot = 0; foot < 4; foot++)
+                        ranOut |= _rudi.Foot(foot).Y - SurfaceY(_rudi.Foot(foot)) > .049f;
+                    var step = (_rudiAt - previous) with { Y = 0 };
+                    // Measure consecutive road samples, excluding the airborne
+                    // approach and draws with no intervening physics step.
+                    if (step.Length() > .007f && Mathf.Abs(previous.Y - _rudiAt.Y) < .01f)
+                        headingError = Mathf.Max(headingError, step.AngleTo(-_rudi.Root.GlobalBasis.Z));
+                }
+                previous = _rudiAt;
+                // ProcessFrame is emitted before node processing. The camera pose
+                // still reflects the preceding process step and its delta.
+                since += previousDelta;
+                previousDelta = (float)GetProcessDeltaTime();
                 if (_boarding is { } play)
                 {
                     acted = true;
@@ -40,15 +72,31 @@ public partial class City
                 // Frames come unevenly: over a thirtieth of a second, a cut still shows as a leap.
                 if (since >= 1 / 30f)
                 {
-                    float turn = _camera.GlobalBasis.GetRotationQuaternion().AngleTo(eye.Basis.GetRotationQuaternion()) / since;
+                    // A slow machine catches up with several ticks in one frame, and the eyes have moved for all of them.
+                    float passed = Mathf.Max(since, (drawn - looked) / (float)Engine.PhysicsTicksPerSecond);
+                    float turn = _camera.GlobalBasis.GetRotationQuaternion().AngleTo(eye.Basis.GetRotationQuaternion()) / passed;
                     // The camera that follows a walker darts ahead of walls. Not a matter of the door.
-                    if (_driverView || _boarding != null) fastest = Mathf.Max(fastest, _camera.GlobalPosition.DistanceTo(eye.Origin) / since);
+                    if (_driverView || _boarding != null) fastest = Mathf.Max(fastest, _camera.GlobalPosition.DistanceTo(eye.Origin) / passed);
                     if (turn > spin) (spin, whirl) = (turn, _boarding?.Time ?? -1);
                     eye = _camera.GlobalTransform;
                     since = 0;
+                    looked = drawn;
                 }
+                drawn = Engine.GetPhysicsFrames();
             }
             GD.Print($"KTM DOOR {name} to frame {Engine.GetFramesDrawn()}: grip {grip * 1000:F0} mm at {late:F2} s, eyes {fastest:F1} m/s {spin:F1} rad/s at {whirl:F2} s, door {open:F2}");
+            GD.Print($"KTM DOG {name} hop={hopped} cut={_rudiCut} delay={_rudiDoorWait:F2} at={Vehicle.ToLocal(_rudiAt)}");
+            if (name is "in-near" or "out-own") verify(hopped, name + " Rudi springs through the open door");
+            if (hopped)
+            {
+                GD.Print($"KTM RUDI {name} running board clearance {clearance * 1000:F1} mm");
+                verify(float.IsFinite(clearance) && clearance > .006f, name + " Rudi clears the running board");
+            }
+            if (name == "out-own")
+            {
+                GD.Print($"KTM RUDI landing heading error {Mathf.RadToDeg(headingError):F1} degrees");
+                verify(ranOut && headingError < .26f, "Rudi steps forward after landing");
+            }
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");
             verify(acted != cut, name + (cut ? " by the other door" : " through the driver's door"));
             verify(grip < .03f, name + " with its hands on the door");
@@ -64,6 +112,8 @@ public partial class City
             await Watch(name, cut);
             verify(Driving && _feet.CollisionLayer == 0 && _driverView == !outside, name + " ends at the wheel, in the same view");
             await frames(25);
+            verify(_rudiAboard && Vehicle.ToLocal(_rudi.Root.Position).DistanceTo(RudiSeat) < .02f,
+                name + " Rudi on the passenger cushion");
             verify(Vehicle.LinearVelocity.Length() < .05f, name + " leaves the car standing");
         }
         async Task Out(string name, bool cut = false)
@@ -72,6 +122,9 @@ public partial class City
             Interact();
             await Watch(name, cut);
             await frames(12);
+            var dog = _rudi.Root.Position;
+            verify(!_rudiAboard && dog.DistanceTo(Vehicle.Position) > 1 && dog.DistanceTo(Player) < 4 &&
+                Mathf.Abs(dog.Y - SurfaceY(dog)) < .12f, name + " Rudi back on the road");
             verify(!Driving && _feet.IsOnFloor() && _feet.CollisionLayer == 32 && _outsideView == !own, name + " ends on foot, in the same view");
             verify(Player.DistanceTo(Vehicle.Position) < 3, name + " beside the car");
         }
@@ -136,6 +189,7 @@ public partial class City
         await Out("out-narrow");
         await In("in-narrow", Player);
         wall.QueueFree();
+        await CheckRudiNap(frames, verify);
         GD.Print("KTM DOOR COMPLETE");
     }
 }

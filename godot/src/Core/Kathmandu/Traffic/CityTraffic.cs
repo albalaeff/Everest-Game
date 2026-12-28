@@ -208,7 +208,32 @@ internal sealed partial class CityTraffic
                 break;
             }
         }
+        // Every third cow has a calf, and most dogs somebody to lie beside. One of them has pups.
+        var kin = new Random(cows * 100 + dogs);
+        foreach (var a in Strays.ToList())
+        {
+            if (a.Cow ? a.Home.Half < 5.9f || kin.Next(3) > 0 : kin.Next(5) > 2) continue;
+            var other = new Stray(a, a.Cow ? .58f : 1, new Random(kin.Next()));
+            float s = other.Home.Local(other.At).S;
+            if (!other.Home.Fixtures.Exists(f => s > f.From - 2 && s < f.To + 2)) Strays.Add(other);
+        }
+        if (Strays.Find(a => !a.Cow && !Strays.Exists(o => o.Kin == a)) is { } mother)
+            for (int i = 0; i < 3; i++) Strays.Add(new Stray(mother, .52f, new Random(kin.Next())));
     }
+
+    /// <summary>What stands for good within so many metres of a place.</summary>
+    internal IEnumerable<Footprint> Solids(Vector2 at, float radius)
+    {
+        int a = Cell(at - new Vector2(radius + 3)), b = Cell(at + new Vector2(radius + 3));
+        for (int y = a / Across; y <= b / Across; y++)
+            for (int x = a % Across; x <= b % Across; x++)
+                foreach (var thing in _solid[y * Across + x])
+                    if (Vector2.Distance(thing.Middle, at) < radius + thing.Reach) yield return thing;
+    }
+
+    /// <summary>Whether something of an animal's height gets straight from one place to the other, for all that stands about
+    /// beside the road. Without a picture of the city there is nothing.</summary>
+    internal Func<Vector2, Vector2, bool>? Open { get; set; }
 
     /// <summary>A driver at the line wants to go. Given a pass, or told what stands in the way of it.</summary>
     internal Cause Ask(Vehicle v, Turn turn, float line)

@@ -13,9 +13,9 @@ public enum Paw { HandL, HandR, FootL, FootR }
 /// grown male. All but the contacts are plain numbers, so that one pose can pass into the next.</summary>
 public sealed class Pose
 {
-    // Pelvis place 3 and turn 3, spine 3, neck 3, head 3; four paws of place 3, turn 3, curl, swivel; tail 4; jaw, lids, brow, breath.
+    // Pelvis place 3 and turn 3, spine 3, neck 3, head 3; four paws of place 3, turn 3, curl, swivel; tail 4; jaw, lids, brow, breath, looks, grin, pout, ears.
     private const int Paws = 15, PerPaw = 8, Tail = Paws + 4 * PerPaw, Face = Tail + 4;
-    public const int Size = Face + 5;
+    public const int Size = Face + 8;
     public readonly float[] V = new float[Size];
     public readonly Contact[] Contacts = new Contact[4];
 
@@ -68,6 +68,13 @@ public sealed class Pose
     public float Breath { get => V[Face + 3]; set => V[Face + 3] = value; }
     /// <summary>1 where the head is free to look about, 0 where the pose needs it.</summary>
     public float Looks { get => V[Face + 4]; set => V[Face + 4] = value; }
+
+    /// <summary>The lips drawn back from the teeth, as in fear and in a yawn.</summary>
+    public float Grin { get => V[Face + 5]; set => V[Face + 5] = value; }
+    /// <summary>The lips pushed out and round, as in a threat, a coo and a smack.</summary>
+    public float Pout { get => V[Face + 6]; set => V[Face + 6] = value; }
+    /// <summary>The ears laid back against the head.</summary>
+    public float Ears { get => V[Face + 7]; set => V[Face + 7] = value; }
 
     /// <summary>Standing on all fours, looking ahead: what every other pose starts from.</summary>
     public void Stand()

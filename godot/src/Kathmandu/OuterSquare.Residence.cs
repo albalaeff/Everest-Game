@@ -53,14 +53,8 @@ internal sealed partial class OuterSquare
         Block(0, .18f, 0, 1.48f, .36f, 1.48f, Slate, 1, Finish.Stone, true);
         Block(0, .38f, 0, 1.59f, .093f, 1.59f, Stone, 1, Finish.Stone);
         Block(0, .43f, 0, 1.28f, .04f, 1.28f, Dark, 1, Finish.Soil);
-        mesh.Drum(At(0, .87f, 0), .096f, .95f, Sal);
-        for (int i = 0; i < 9; i++)
-        {
-            float angle = 2.4f * i;
-            var p = At(Mathf.Cos(angle) * .49f, 1.16f + .096f * i, Mathf.Sin(angle) * .49f);
-            mesh.Beam(At(0, .73f + .068f * i, 0), p, .036f, Sal, 1);
-            mesh.Ball(p, new(.64f, .44f, .61f), i % 2 == 0 ? new("72803e") : new("536432"), 1, Finish.Leaves);
-        }
+        mesh.Plant(At(0, .45f, 0), 1.76f, .74f);
+        mesh.Wall(At(0, .89f, 0), new(.11f, 1.06f, .11f));
     }
 
     // Restrained shapes and painted collar of the light-coloured entrance pair.

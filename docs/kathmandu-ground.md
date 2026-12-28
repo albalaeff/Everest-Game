@@ -91,7 +91,7 @@ Reuse the project's credited CC0 maps. [Asphalt 03](https://polyhaven.com/a/asph
 | Earth / mud | Ochre fines, compacted ruts, damp darkening below exposed chips | 0.93 − 0.19 × rain | 0.57 → 0.37 |
 | Gravel | Same fines with higher exposed aggregate, stronger normal detail at edges | 0.93 − 0.19 × rain | 0.64 → 0.52 |
 | Concrete and curb | 0.94 × 1.27 slabs, 0.34 × 0.88 edge blocks, chipped joints and recessed drains on selected links | 0.81 | 0.90 → 0.70 |
-| Patan and Boudha | Patan 0.345 × 0.1725 clay and 0.68 × 0.46 stone, Boudha 0.27 × 0.135 clay with a stone inner band. Herringbone fields with straight border courses | 0.83 clay, 0.70 stone | Match brick or stone |
+| Patan and Boudha | Patan 0.345 × 0.1725 clay and 0.68 × 0.46 stone, Boudha 0.23 × 0.0575 clay on edge, 4.4 m of grey flags along the wheel wall. Herringbone fields with straight border courses | 0.83 clay, 0.70 stone | Match brick or stone |
 | Exposed soil and riverbank | Gravel, silt, slope rock, paddies and grass, darker wet line on outer banks | City soil 0.94 | City soil 0.57 → 0.37 |
 | Ironwork | Circular stamped cover with rings and diagonal grooves, intermittent drain bars | Cover 0.55, metallic 0.64 | Underlying lane |
 

@@ -39,6 +39,14 @@ painted by [paint-city-signs.mjs](../tools/paint-city-signs.mjs) in Yatra One, K
 Rozha One, Mukta and Teko (SIL Open Font License 1.1, from the [Fontsource](https://fontsource.org)
 packages). No font file is added to the game.
 
+## The boards round the Boudhanath Stupa
+
+[boudha_signs.jpg](../textures/boudha_signs.jpg) is a picture of made-up shop names in Nepali, Tibetan and
+English, painted by [paint-boudha-signs.mjs](../tools/paint-boudha-signs.mjs) in Yatra One, Kalam, Khand,
+Baloo 2, Rozha One, Mukta, Teko, Laila, Oswald, Playfair Display and Noto Serif Tibetan (SIL Open Font
+License 1.1, from the [Fontsource](https://fontsource.org) packages). No font file is added to the game.
+[Where each word was found](../../docs/kathmandu-boudha-boards.md).
+
 ## The labels on the shops' goods
 
 [shop_goods.jpg](../textures/shop_goods.jpg) and [shop_walls.jpg](../textures/shop_walls.jpg) are

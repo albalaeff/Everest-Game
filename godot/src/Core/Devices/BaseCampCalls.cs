@@ -89,10 +89,13 @@ public sealed class BaseCampCalls(Texts texts)
             last = period.Sky;
         }
         var steady = skies.Count == 1;
+        // Today's forecast starts at its current six-hour period, unlike future days.
+        var remaining = steady && day.Day == 0 && DeviceReadouts.Day(day.Periods[0].From) > 0;
+        var coverage = remaining ? "forecast.rest-of-day" : "forecast.all-day";
         return Texts.Say(
             "reply.forecast",
             ("day", Texts.Say($"forecast.day.{Math.Min(day.Day, 2)}")),
-            ("skies", steady ? Texts.Say("forecast.all-day", ("sky", skies[0])) : string.Join(", ", skies)),
+            ("skies", steady ? Texts.Say(coverage, ("sky", skies[0])) : string.Join(", ", skies)),
             ("wind", (int)(DeviceReadouts.Round(wind / WindStep) * WindStep)),
             ("confidence", Texts.Say($"forecast.confidence.{Readouts.Word(day.Confidence ?? Confidence.Low)}")));
     }

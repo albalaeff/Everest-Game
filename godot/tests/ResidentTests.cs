@@ -35,10 +35,10 @@ public class ResidentTests
     }
 
     [Fact]
-    public void PostsTransactionsCircuitsAndFailedTripsKeepTheirOwnRules()
+    public void PostsTransactionsAndFailedTripsKeepTheirOwnRules()
     {
         var day = new CityDay();
-        foreach (var job in new[] { Trade.Clerk, Trade.Keeper, Trade.Vendor, Trade.Pilgrim, Trade.Buyer, Trade.Supplier })
+        foreach (var job in new[] { Trade.Clerk, Trade.Keeper, Trade.Vendor, Trade.Buyer, Trade.Supplier })
         {
             var person = new Resident(6, job);
             person.Plan(day);
@@ -49,26 +49,6 @@ public class ResidentTests
         blocked.Plan(day);
         blocked.Finish(day, false);
         Assert.False(blocked.BetweenVisits);
-    }
-
-    [Fact]
-    public void PilgrimsWalkRoundMostOfTheDayAndSleepAtNight()
-    {
-        for (int id = 0; id < 40; id++)
-        {
-            var day = new CityDay();
-            day.SkipHours(24 - day.Minute / 60);
-            var person = new Resident(id, Trade.Pilgrim);
-            int walking = 0;
-            for (int i = 0; i < 24 * 12; i++)
-            {
-                person.Plan(day);
-                if (person.Goal == Errand.Circuit) walking++;
-                if (day.Minute is < 240 or > 1320) Assert.Equal(Errand.Home, person.Goal);
-                day.Advance(25); // five minutes
-            }
-            Assert.InRange(walking / 12f, 9, 16);
-        }
     }
 
     private static Resident OpenStall(CityDay day)

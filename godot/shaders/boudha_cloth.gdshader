@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+#include "square_light.gdshaderinc"
 
 // Cloth hung round the harmika, the parasol and the wheels' niches. COLOR is the dye and how open to the sky it hangs,
 // UV2.x how far down from its hem, and so how loose, UV2.y the way out from what it hangs on, in turns from +z to +x: not
@@ -20,10 +21,12 @@ void vertex() {
 void fragment() {
     vec3 dye = pow(COLOR.rgb, vec3(2.2));
     float open = COLOR.a;
-    float near = 1. - smoothstep(.002, .006, fwidth(weave.x));
+    // The threads are 2.4 mm apart: from where a pixel is wider than a quarter of that they would swim.
+    float near = 1. - smoothstep(.0004, .0009, max(fwidth(weave.x), fwidth(weave.y)));
     dye *= 1. + .10 * near * sin(weave.x * 2600.) * sin(weave.y * 2600.);
     ALBEDO = dye * mix(.55, 1., open) * mix(1., .7, rain);
     BACKLIGHT = dye * .35;
     ROUGHNESS = .95;
     AO = mix(.35, 1., open);
+    EMISSION = thrown_back(ALBEDO, 0., (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz, vec3(0., -1., 0.));
 }
