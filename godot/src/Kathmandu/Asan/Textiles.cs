@@ -33,7 +33,7 @@ internal static class Textiles
 
     internal static Texture2DArray Loom()
     {
-        using var tiles = new Godot.Collections.Array<Image>();
+        var tiles = new Godot.Collections.Array<Image>();
         foreach (var kind in Enum.GetValues<Yarn>()) tiles.Add(Tile(kind));
         var loom = new Texture2DArray();
         var status = loom.CreateFromImages(tiles);

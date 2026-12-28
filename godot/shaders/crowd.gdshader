@@ -19,6 +19,7 @@ varying flat vec3 v_skin;
 varying vec4 v_tint;
 varying vec3 v_rest;
 varying float v_sky;
+varying flat float v_rain;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -45,6 +46,7 @@ void vertex() {
 	if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
 	if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
 	v_rest = VERTEX;
+	v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
 	vec4 p = vec4(VERTEX, 1.);
 	// Now and then everybody blinks.
 	float lid = fract(UV2.y);
@@ -162,7 +164,12 @@ void fragment() {
 		c = v_dye * v_tint.rgb;
 		// Cotton and wool don't mirror the sky at a glance, as a high value would have them do.
 		bool woven = weave < 7 || weave > 14;
-		if (woven) SPECULAR = .14;
+		if (woven) {
+			SPECULAR = .14;
+			// Subtle differences between dye lots keep repeated cuts distinct.
+			float lot = fract(seed * 31.7) - .5;
+			c *= vec3(1. + .19 * lot, 1. + .11 * lot, 1. - .12 * lot);
+		}
 		vec2 u = UV;
 		float near = 1. - smoothstep(.004, .02, max(fwidth(u.x), fwidth(u.y)));
 		float cloth = texture(grain, u * 7.).g;
@@ -195,14 +202,14 @@ void fragment() {
 			c = mix(c, two, outer * .75);
 			c = mix(c, vec3(.03), step(5., up) * .7);
 		} else if (weave == 4) {
-			float scale = 16. + floor(fract(7.3 * seed) * 3.) * 4.;
+			float scale = (16. + floor(fract(7.3 * seed) * 3.) * 4.) / 1.024;
 			vec2 grid = u * scale;
 			float check = line(grid.x, .115) + line(grid.y, .115);
 			float pick = line(grid.x + .22, .02) + line(grid.y + .22, .02);
 			c = mix(c, second(seed), mix(.14, .28 * check, near));
 			c = mix(c, vec3(.58, .54, .43), .15 * pick * near);
 		} else if (weave == 5) {
-			c = mix(c, second(seed), mix(.065, line(u.x * 32., .09) * .36, near));
+			c = mix(c, second(seed), mix(.065, line(u.x * 31.25, .09) * .36, near));
 		} else if (weave == 6) {
 			c *= .82 + .3 * texture(grain, u * 3.).g;
 			ROUGHNESS = .95;
@@ -249,7 +256,12 @@ void fragment() {
 			if (weave != 2) ROUGHNESS = yarn.b;
 			c *= 1. + (yarn.a - .5) * .47 * near;
 			if (weave == 18) c *= mix(vec3(1.), vec3(1.14, 1.11, 1.06), cloth * near);
-			// Fine weave fades before it aliases. Broad folds are in the cut itself.
+			// Shoulders catch the shower first. A coated jacket sheds more of it.
+			float exposed = smoothstep(1.05, 1.46, v_rest.y);
+			float water = v_rain * mix(.21, .94, exposed);
+			bool shell = weave == 16 || weave == 22;
+			c *= 1. - water * (shell ? .11 : .32);
+			ROUGHNESS *= 1. - water * (shell ? .5 : .28);
 		}
 	}
 	ALBEDO = c * mix(v_sky, 1., .15);

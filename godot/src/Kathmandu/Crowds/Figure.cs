@@ -14,6 +14,7 @@ internal class Figure
     internal float Yaw, Size = 1, Seed, Speed;
     internal Color Dye = Colors.White;
     internal uint Props;
+    internal bool Sheltered;
     internal Clip Clip = Clip.Stand;
     /// <summary>The frame of the gesture, and how far it has taken over from the row before it.</summary>
     internal float Frame, Blend = 1;

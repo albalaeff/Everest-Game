@@ -5,12 +5,13 @@ on:
     paths: ["godot/**", ".github/workflows/wardrobe-794.yml"]
 permissions:
   contents: read
+  actions: read
 
 jobs:
   wardrobe:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 55
+    timeout-minutes: 70
     defaults:
       run:
         shell: pwsh
@@ -68,6 +69,9 @@ jobs:
                   return looks;
           '@
           $source.Replace($needle, $audit) | Set-Content $file
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
@@ -103,6 +107,54 @@ jobs:
           $env:EVEREST_KTM_EVERY = '6'
           Invoke-WardrobeRoute 'pass' 'KTM CROWD PASS'
           if ((Get-ChildItem $dir -Filter *.jpg).Count -lt 110) { throw 'Incomplete evidence' }
+
+      - name: Check the most bulky layers with the game crowd and ordinary passage code
+        timeout-minutes: 8
+        run: |
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:EVEREST_LAB = "$env:RUNNER_TEMP\looks"
+          $env:EVEREST_LAB_DO = 'man:m001x:-.42,0:180 man:f005e:.42,0:0 you:0,2.4:0 film:heavy:W2.35,-.5:4:@2.4,1.5,-1.65,1.1,54 tell clear man:m013p:0,0:175:Idle:WalkLoad man:m011u:.49,.25:10 man:f019x:-.51,.24:0 you:.16,2.5:0 film:recover:^W1.4,-.7:3:@2.5,1.4,-1.8,1,55 tell'
+          $log = "$env:EVEREST_LAB\layers.log"
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 res://tools/crowd-lab.tscn 2>&1 | Tee-Object -FilePath $log
+          $status = $LASTEXITCODE
+          $lines = Get-Content $log
+          if ($status -or $lines -cnotcontains 'LAB done' -or $lines -match '^(LAB failed|(?:SCRIPT |SHADER )?ERROR:)' -or ($lines -match '^LAB (heavy|recover) \d+ pictures').Count -ne 2) { throw "Layer test failed $status" }
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: boudha-292fd3370e2bcfaf43d6bd36e4318dd52b27f9bd
+          run-id: 52341395680
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+
+      - name: Make the matched gameplay comparison at original simulation speed
+        timeout-minutes: 5
+        run: |
+          $out = "$env:RUNNER_TEMP\looks"
+          $old = "$env:RUNNER_TEMP\original"
+          Add-Type -AssemblyName System.Drawing
+          foreach ($shot in 'square-010','gate-000','masks-000','lane-004','keeper-000','shopper','beads','wheel','brush') {
+            if (!(Test-Path "$old\$shot.jpg") -or !(Test-Path "$out\$shot.jpg")) { throw "Missing pair $shot" }
+            $a = [Drawing.Bitmap]::new("$old\$shot.jpg")
+            $b = [Drawing.Bitmap]::new("$out\$shot.jpg")
+            if ($a.Width -ne $b.Width -or $a.Height -ne $b.Height) { throw 'Mismatched frame sizes' }
+            $pair = [Drawing.Bitmap]::new(($a.Width * 2),$a.Height)
+            $g = [Drawing.Graphics]::FromImage($pair)
+            try {
+              $g.DrawImageUnscaled($a,0,0)
+              $g.DrawImageUnscaled($b,$a.Width,0)
+              $pair.Save("$out\pair-$shot.png",[Drawing.Imaging.ImageFormat]::Png)
+            } finally { $g.Dispose(); $pair.Dispose(); $a.Dispose(); $b.Dispose() }
+          }
+          $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if (!$ff) { Write-Host 'Review individual game captures here'; exit 0 }
+          foreach ($pair in @('square:10','lane:5','wheel:15','brush:15','shopper:15','beads:15','gap-right:10','dense:10','alley-tight:10')) {
+            $name,$speed = $pair.Split(':')
+            if (!(Test-Path "$old\$name-000.jpg") -or !(Test-Path "$out\$name-000.jpg")) { continue }
+            & $ff.Source -loglevel error -framerate $speed -i "$old\$name-%03d.jpg" -framerate $speed -i "$out\$name-%03d.jpg" -filter_complex '[0:v][1:v]hstack=inputs=2:shortest=1' -an -c:v libx264 -pix_fmt yuv420p -crf 15 -movflags +faststart "$out\compare-$name.mp4"
+            if ($LASTEXITCODE) { throw "Could not pair $name" }
+          }
 
       - uses: actions/upload-artifact@v7
         if: always()

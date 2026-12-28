@@ -7,6 +7,9 @@ namespace Everest.Kathmandu.Asan;
 
 internal sealed partial class Wardrobe
 {
+    private int _lowerEnd;
+    private const float LegWrap = .384f; // Six complete swatches at the inseam.
+
     // Cut the actual legs into panels. The join at the seat, the shape of the
     // shoe and the four weights on every edge come from this person's rig.
     internal void Lower(char cut, int seed)
@@ -94,6 +97,8 @@ internal sealed partial class Wardrobe
             Stitch(rest, 3, source);
         }
 
+        _lowerEnd = _v.Count;
+
         // Give the folds their own normals. Keep the original shading above
         // the knee, where the cut joins the unmodified seat and shirt.
         var sum = new Vector3[_v.Count - first];
@@ -124,7 +129,7 @@ internal sealed partial class Wardrobe
                     a = Shape(a, panel); b = Shape(b, panel); c = Shape(c, panel);
                     // Split the UVs along the inseam instead of drawing the
                     // full circumference across one triangle on the inside.
-                    if (Max(a.Uv.X, Max(b.Uv.X, c.Uv.X)) - Min(a.Uv.X, Min(b.Uv.X, c.Uv.X)) > .2f)
+                    if (Max(a.Uv.X, Max(b.Uv.X, c.Uv.X)) - Min(a.Uv.X, Min(b.Uv.X, c.Uv.X)) > LegWrap * .5f)
                     {
                         a = Unwrap(a); b = Unwrap(b); c = Unwrap(c);
                     }
@@ -147,7 +152,7 @@ internal sealed partial class Wardrobe
             return index;
         }
 
-        static Vertex Unwrap(Vertex v) => v.Uv.X < 0 ? v with { Uv = v.Uv + new Vector2(.4f, 0) } : v;
+        static Vertex Unwrap(Vertex v) => v.Uv.X < 0 ? v with { Uv = v.Uv + new Vector2(LegWrap, 0) } : v;
 
         Vertex Shape(Vertex v, int panel)
         {
@@ -183,7 +188,7 @@ internal sealed partial class Wardrobe
             v.Dye = panel != 2 ? 0 : cut == 'k' ? 2 : cut == 'd' ? 1 : 0;
             v.Weave = panel == 0 ? Weave.Rubber : panel == 1 ? Weave.Leather : denim ? Weave.Denim : Weave.Twill;
             v.Tint = panel == 0 ? sole : panel == 1 ? upper : cloth;
-            v.Uv = panel < 2 ? new(p.Z - foot.Z, y + (p.X - foot.X) * .3f) : new(angle * (.4f / Tau), y);
+            v.Uv = panel < 2 ? new(p.Z - foot.Z, y + (p.X - foot.X) * .3f) : new(angle * (LegWrap / Tau), y);
             if (panel == 2 && worn)
             {
                 float fade = Mathf.SmoothStep(.12f, 0, Abs(fromKnee)) * Max(0, outwards.Z);

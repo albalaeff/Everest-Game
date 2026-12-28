@@ -419,7 +419,7 @@ internal static class Looks
                 w.Fall(waist + .04f, seed % 2 == 0 ? .12f : .092f, .014f, seed % 3 == 0 ? .078f : .052f, false, .009f);
                 w.Use(seed % 3 == 0 ? 0 : 1, Weave.Plain, seed % 3 == 0 ? new("a87a2a") : null);
                 w.Band(waist + .06f, waist, .007f);
-                w.Use(1, Weave.Plain);
+                w.Use(1, Weave.Cotton);
                 w.Pallu(waist - (seed % 2 == 0 ? .092f : .162f), .13f);
                 // Those who weren't modelled bald wear a cap over it.
                 if (rig.Id is "m015" or "m018") break;
@@ -473,7 +473,7 @@ internal static class Looks
                 if (seed % 3 == 1) Jacket(false, true);
                 else if (seed % 3 == 2) Jacket(true, false);
                 else Down();
-                if (seed % 3 < 2) Knitted(seed % 3);
+                if (seed % 3 == 0) Knitted(0);
                 break;
             case 'j':
                 w.Use(1, (seed % 3) switch { 0 => Weave.Wool, 1 => Weave.Plain, _ => Weave.Check });
@@ -500,6 +500,7 @@ internal static class Looks
                 w.Band(waist - .03f, tail);
                 w.Use(0, Weave.Plain, new[] { new Color("6d2a25"), new Color("2f4a63") }[seed % 2]);
                 w.Apron(neck - .16f, knee + .08f);
+                w.ApronPocket();
                 break;
             case 'b':
             case 'g':
@@ -507,6 +508,7 @@ internal static class Looks
                 w.Use(1, Weave.Plain);
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .01f, under: !bare);
                 w.Band(waist - .03f, tail);
+                w.Fronts(tail, neck, 0, true, false, shirt: true);
                 w.Use(0, Weave.Plain, new("26304a"));
                 if (cut == 'g') w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
                 w.Use(0, Weave.Plain, seed % 2 == 0 ? new("b3342f") : new("2b5fa3"));

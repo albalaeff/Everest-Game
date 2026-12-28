@@ -26,6 +26,13 @@ internal sealed partial class Wardrobe
             float above = arm > .2f ? c.Sleeve : c.Hem;
             amount += .006f * (1 - Cos(above * Tau * 12)) * Mathf.SmoothStep(.005f, .04f, above);
         }
+        // The cuff is sewn to this exact seam. Move fullness up above
+        // the doubled cloth and leave its contact strip undisplaced.
+        if (length >= .55f)
+        {
+            float band = length < .95f ? .014f : _weave is Weave.Wool or Weave.Quilt or Weave.Shell ? .045f : .032f;
+            amount *= Mathf.SmoothStep(band, band + .032f, c.Sleeve);
+        }
         return v with { At = p + v.Normal * amount };
     }
 
@@ -77,7 +84,7 @@ internal sealed partial class Wardrobe
     {
         var worn = new Worn(this);
         float high = neck - .067f;
-        var saved = (_weave, _tint);
+        var saved = (Weave: _weave, Tint: _tint);
         float chest = Min(.112f, Abs(_r.Bind[_r.Arms[0].Upper].Origin.X) * .59f);
         Vector3 away = new(0, _waist, -.27f);
         Vertex Cloth(float x, float y, float up)
@@ -89,7 +96,7 @@ internal sealed partial class Wardrobe
             + .012f * Mathf.SmoothStep(low + .14f, low, y);
 
         _weave = Weave.Binding;
-        _tint = saved._tint.Darkened(shirt ? .035f : .17f);
+        _tint = saved.Tint.Darkened(shirt ? .035f : .17f);
         foreach (int s in new int[] { -1, 1 })
         {
             if (opening != 0 || s == 1)
@@ -104,8 +111,8 @@ internal sealed partial class Wardrobe
             }
             if (collar)
             {
-                _weave = saved._weave;
-                _tint = saved._tint.Lightened(.045f);
+                _weave = saved.Weave;
+                _tint = saved.Tint.Lightened(.045f);
                 Weave2((u, v) =>
                 {
                     float x = s * (Mathf.Lerp(.073f, Gap(high) + .009f, v) + u * (.049f - v * .024f));
@@ -113,7 +120,7 @@ internal sealed partial class Wardrobe
                     return Cloth(x, y, .004f + .009f * Sin(v * PI) + .004f * u);
                 }, 5, 8, new(.05f, .125f), away);
                 _weave = Weave.Binding;
-                _tint = saved._tint.Darkened(.13f);
+                _tint = saved.Tint.Darkened(.13f);
             }
             if (!pockets || shirt && s < 0) continue;
             float top = shirt ? high - .085f : _waist + .074f;
@@ -127,8 +134,8 @@ internal sealed partial class Wardrobe
             }, 8, 4, new(.112f, .021f), away);
             if (shirt)
             {
-                _weave = saved._weave;
-                _tint = saved._tint;
+                _weave = saved.Weave;
+                _tint = saved.Tint;
                 Weave2((u, v) => Cloth(chest + (u - .5f) * .085f,
                     top - .009f - (.095f - .027f * Abs(u - .5f)) * v, .003f + .003f * Sin(u * PI) * (1 - v)),
                     6, 6, new(.085f, .095f), away);
@@ -148,6 +155,18 @@ internal sealed partial class Wardrobe
             }
         }
         (_weave, _tint) = saved;
+    }
+
+    internal void ApronPocket()
+    {
+        var worn = new Worn(this);
+        _tint = _tint.Lightened(.045f);
+        Weave2((u, v) =>
+        {
+            float y = _waist - .055f - .115f * v;
+            var p = worn.On(.19f * (u - .5f), y, 1, .004f + .009f * Sin(u * PI) * (1 - v), new(.012f, .012f));
+            return worn.Cling(p);
+        }, 12, 8, new(.19f, .115f), new(0, _waist, -.3f));
     }
 
     internal void Hood()

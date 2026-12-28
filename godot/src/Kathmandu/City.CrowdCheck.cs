@@ -12,6 +12,55 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // Exercise the actual indexed meshes, not a list of expected recipes. Include the
+    // reduced levels because a broken bone id there is only seen on approach.
+    private static IEnumerable<string> CheckClothing(IReadOnlyList<Look> looks)
+    {
+        var fabrics = new HashSet<Weave>();
+        int checkedMeshes = 0;
+        foreach (var look in looks)
+        {
+            string id = look.Rig.Id + look.Cut;
+            if ((look.Cut == 'm') != look.Role.HasFlag(Role.Monk)) yield return $"robe assigned outside its role: {id}";
+            if (look.Meshes.Length != 4) yield return $"missing clothing level: {id}";
+            for (int l = 0; l < look.Meshes.Length; l++)
+            {
+                using var a = look.Meshes[l].SurfaceGetArrays(0);
+                var positions = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var uv = a[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var kind = a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                var bones = a[(int)Mesh.ArrayType.Custom0].AsByteArray();
+                var weights = a[(int)Mesh.ArrayType.Custom1].AsByteArray();
+                int cloth = 0;
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    int bits = Mathf.RoundToInt(kind[i].X);
+                    if ((bits & 7) != (int)Part.Cloth) continue;
+                    cloth++;
+                    var weave = (Weave)((bits >> 3) & 31);
+                    fabrics.Add(weave);
+                    int total = 0;
+                    bool valid = true;
+                    for (int j = i * 4; j < i * 4 + 4; j++)
+                    {
+                        total += weights[j];
+                        valid &= bones[j] < look.Rig.Count;
+                    }
+                    if (!valid || total != 255 || !positions[i].IsFinite() || !uv[i].IsFinite() || !Enum.IsDefined(weave))
+                    {
+                        yield return $"broken garment {id} level {l} vertex {i}";
+                        break;
+                    }
+                }
+                if (cloth == 0) yield return $"missing garment {id} level {l}";
+                checkedMeshes++;
+            }
+        }
+        foreach (var fabric in new[] { Weave.Denim, Weave.Twill, Weave.Shell, Weave.Rib, Weave.Cotton, Weave.Leather, Weave.Rubber })
+            if (!fabrics.Contains(fabric)) yield return $"no clothes using {fabric}";
+        GD.Print($"KTM CROWD wardrobe: {looks.Count} looks, {checkedMeshes} meshes, {fabrics.Count} weaves");
+    }
+
     // Where people are watched: a street of Thamel, an ordinary road, the lane to the palace, the stupa's path and the hall.
     private static readonly (string Name, Vector3 At)[] Watched =
     [
@@ -35,11 +84,19 @@ public partial class City
         GetViewport().Disable3D = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         bool failed = false;
+        if (ask.Length == 1 || ask.Contains("stupa"))
+        {
+            foreach (var fault in CheckClothing(_troupe.Looks))
+            {
+                GD.Print("KTM CROWD FAIL " + fault);
+                failed = true;
+            }
+        }
         if ((ask.Length == 1 ? "cases" : ask.FirstOrDefault(a => a.StartsWith("cases", StringComparison.Ordinal))) is { } cases)
         {
             var wrong = await Cases(cases.Contains(':') ? cases.Split(':')[1] : "");
             foreach (string what in wrong) GD.Print("KTM CROWD FAIL " + what);
-            failed = wrong.Count > 0;
+            failed |= wrong.Count > 0;
         }
         if (ask.FirstOrDefault(a => a.StartsWith("talk", StringComparison.Ordinal)) is { } talk)
         {

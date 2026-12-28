@@ -157,7 +157,8 @@ internal sealed partial class Wardrobe
                 (piece, left) = (left, piece);
             }
             if (piece.Count < 3) continue;
-            if (opening <= 0 || piece.TrueForAll(c => c.V.At.Z < neck.Z + .012f))
+            if (opening <= 0 || piece.TrueForAll(c => c.V.At.Z < neck.Z + .012f)
+                || piece.TrueForAll(c => c.V.At.X < -opening - .04f) || piece.TrueForAll(c => c.V.At.X > opening + .04f))
             {
                 cuts.Add((f, arm, [.. piece]));
                 continue;

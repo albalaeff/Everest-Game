@@ -52,6 +52,7 @@ internal sealed class Troupe
     private int _frame;
 
     internal IReadOnlyList<Look> Looks => _looks;
+    internal Everest.Core.Kathmandu.CityDay? Weather { get; set; }
     /// <summary>For looking at the stage's own poses.</summary>
     internal bool Staged { get; set; }
     /// <summary>For looking closely: told of everybody who has just been posed by hand.</summary>
@@ -173,7 +174,9 @@ internal sealed class Troupe
         (row[0], row[1], row[2], row[3]) = (basis.X.X, basis.Y.X, basis.Z.X, at.X);
         (row[4], row[5], row[6], row[7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y);
         (row[8], row[9], row[10], row[11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z);
-        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props);
+        // The fractional part never spills into the prop mask, even in a downpour.
+        float rain = f.Sheltered ? 0 : Weather?.Rain ?? 0;
+        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props + .375f * rain);
         // Live poses read only one bone row. The spare two channels carry cloth lag in metres.
         if (a < 0 && f.Live is { } live)
             (b, t) = (live.Drape.X, live.Drape.Y);

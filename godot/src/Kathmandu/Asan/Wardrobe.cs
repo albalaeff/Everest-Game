@@ -258,7 +258,7 @@ internal sealed partial class Wardrobe
                 var v = Legs(new Vertex { At = p, Along = -1 });
                 // What lies close moves with whatever is beneath it, but between the legs it still belongs to both.
                 if (close) v = Blend(worn.Cling(p), v, Mathf.SmoothStep(.1f, .03f, Abs(p.X)));
-                _v.Add(Dress(v with { At = p, Uv = new(a * .19f, y), Free = close ? 0 : (int)(7 * Mathf.SmoothStep(.22f, 0, y - hem)), Skirt = !slit && hem < _crotch - .2f }, Part.Cloth));
+                _v.Add(Dress(v with { At = p, Uv = new(a * (1.216f / Tau), y), Free = close ? 0 : (int)(7 * Mathf.SmoothStep(.22f, 0, y - hem)), Skirt = !slit && hem < _crotch - .2f }, Part.Cloth));
             }
         int first = _i.Count;
         for (int k = 0; k < rings; k++)
@@ -281,6 +281,9 @@ internal sealed partial class Wardrobe
         for (int i = 0; i < _body; i++) _hide[i] |= _v[i].At.Y < top - .02f && _v[i].At.Y > hem + (slit ? .06f : .05f) && _along[i] < 0;
         foreach (var (at, source) in _shells)
         {
+            // Both sides of the trouser legs remain visible through a split tunic,
+            // particularly on a long stride. Do not cull the cloth behind the opening.
+            if (slit && _i[at] < _lowerEnd) continue;
             bool under = _i[at] != _i[at + 1];
             for (int k = 0; k < 3 && under; k++) under = _along[_skin[source + k]] < 0 && _v[_i[at + k]].At.Y is var y && y < top - .05f && y > hem + .02f;
             if (under) (_i[at], _i[at + 1], _i[at + 2]) = (0, 0, 0);
@@ -575,7 +578,7 @@ internal sealed partial class Wardrobe
         float S(float x) => Sign(x) * Pow(Abs(x), square);
         var p = at + new Vector3(S(Sin(a)) * S(Sin(b)) * r.X, S(Cos(b)) * r.Y, S(Cos(a)) * S(Sin(b)) * r.Z);
         return Rigid(p, bone(p));
-    }, nu, nv, new(1, .5f), at);
+    }, nu, nv, new(Tau * Max(r.X, r.Z), PI * r.Y), at);
 
     private void Lathe(Transform3D frame, int bone, int n, params (float R, float Y)[] profile) => Weave2((u, v) =>
     {
