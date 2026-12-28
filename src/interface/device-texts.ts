@@ -54,6 +54,7 @@ export type DeviceTextName =
   | `forecast.sky.${HazardWeather}`
   | `forecast.by.${ForecastPart}`
   | "forecast.all-day"
+  | "forecast.rest-of-day"
   | `forecast.confidence.${Confidence}`
   | `forecast.part.${ForecastPart}`
   | `reply.sun.${SunReading["state"]}`

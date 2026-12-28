@@ -71,7 +71,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
         list.Add((middle, best));
         p.Shape = new Figure
         {
-            Look = best, Sheltered = Indoors(p), Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
+            Look = best, Sheltered = p.Person.Job == Trade.Keeper || Indoors(p), Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
             Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
         };
         Mouths.Give(p.Pass, best, _whim.NextSingle());

@@ -34,6 +34,14 @@ public sealed class CapPresses
     /// <summary>The cap held for its long press, and the share of it held so far.</summary>
     public (string Cap, double Share)? Holding => _holding is { } holding ? (holding.Cap, holding.Seconds / _longs[holding.Cap]) : null;
 
+    /// <summary>Forgets an interrupted press without reporting it as released.</summary>
+    public void Cancel()
+    {
+        _held.Clear();
+        _holding = null;
+        _done = null;
+    }
+
     /// <summary>What the caps did this frame, <paramref name="seconds"/> after the last, held down as
     /// <paramref name="down"/> says.</summary>
     public IReadOnlyList<(string Cap, CapPress Press)> Step(IReadOnlySet<string> down, double seconds)

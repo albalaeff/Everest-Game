@@ -173,6 +173,7 @@ internal static class Looks
         {
             var m = new ShaderMaterial { Shader = shader };
             m.SetShaderParameter("bones", bones[build[i]]);
+            m.SetShaderParameter("shins", new Vector2I(rig.Legs[0].Lower, rig.Legs[1].Lower));
             m.SetShaderParameter("body_map", rig.BodyMap);
             m.SetShaderParameter("head_map", rig.HeadMap);
             m.SetShaderParameter("head_bumps", rig.HeadBumps);
@@ -400,11 +401,10 @@ internal static class Looks
                 w.Cover(waist - .08f, neck + .008f, 2.06f, .006f, under: !bare);
                 w.Use(1, Weave.Felt);
                 w.Cover(waist - .02f, neck - .03f, -.03f, .015f, 4, vee: .17f, slope: .46f);
-                w.Fall(waist + .03f, .075f, .014f, .045f, false, .006f);
+                var skirt = w.Fall(waist + .03f, .075f, .014f, .045f, false, .006f);
                 w.Use(0, Weave.Plain, new[] { new Color("8e2f3e"), new("3f6f64"), new("b8862f") }[seed % 3]);
                 w.Band(waist + .055f, waist - .015f, .008f);
-                w.Use(0, Weave.Pangden);
-                w.Fall(waist, knee - .13f, .01f, .012f, false, .002f, .92f);
+                w.Pangden(skirt, knee - .13f);
                 if (seed % 3 == 0) Knitted(1);
                 else w.Necklace();
                 break;
@@ -491,7 +491,7 @@ internal static class Looks
                 w.Cover(waist - .12f, neck, bare ? 1.05f : 2.06f, .008f, under: !bare);
                 w.Band(waist - .03f, tail);
                 pose = new Acting(rig).Stage(Clip.WalkLoad).Frames[0];
-                if (cut == 'p') w.Doko(seed % 2 == 0 ? new Color("5d8a34") : new Color("cfd4b0"), pose);
+                if (cut == 'p') w.Doko(rig.Id == "m013", pose);
                 else w.Load(seed % 2 == 0 ? new Color("b39869") : new Color("d6d6ce"), pose);
                 break;
             case 'a':

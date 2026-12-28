@@ -9,22 +9,69 @@ namespace Everest.Kathmandu.Asan;
 // What porters carry on their backs, and the namlo it hangs from.
 internal sealed partial class Wardrobe
 {
-    /// <summary>A doko: a woven cone on the back, heaped with leaves.</summary>
-    internal void Doko(Color load, Transform3D[] g)
+    /// <summary>A doko: a woven cone on the back, heaped with greens or with cauliflowers.</summary>
+    internal void Doko(bool greens, Transform3D[] g)
     {
         _worn = _v.Count;
         int first = _i.Count;
         float y = _r.Bind[_r.Spine].Origin.Y - .12f, z = -Face(0, y + .3f, -1) - .24f;
         Use(0, Weave.Cane, new("b08a52"), Prop.Doko);
         var cone = new Transform3D(Basis.FromEuler(new(.12f, 0, 0)), new(0, y, z + .02f));
-        Lathe(cone, _r.Spine2, 18, (0, 0), (.13f, 0), (.17f, .18f), (.225f, .38f), (.265f, .56f), (.255f, .56f), (.2f, .4f));
-        Use(0, Weave.Leaf, load, Prop.Doko);
-        for (int i = 0; i < 9; i++)
-        {
-            float a = i * 2.4f, r = i == 0 ? 0 : .15f;
-            Ball(new(Sin(a) * r, y + .58f + (i == 0 ? .06f : .01f * (i % 3)), z + .09f + Cos(a) * r), new(.12f, .085f, .12f), _ => _r.Spine2, 9, 5);
-        }
+        Lathe(cone, _r.Spine2, 18, (0, 0), (.13f, 0), (.17f, .18f), (.225f, .38f), (.265f, .56f), (.255f, .56f), (.2f, .4f), (0, .4f));
         Namlo(g, first, cone.Origin, cone * new Vector3(.23f, .4f, 0));
+        var dice = new Random(5);
+        float R(float a, float b) => a + (b - a) * dice.NextSingle();
+        var heap = cone.TranslatedLocal(new(0, .54f, 0));
+        if (greens)
+            for (int i = 0; i < 40; i++)
+            {
+                // The outer ones hang over the rim, those in the middle stand up.
+                float t = i / 39f, a = i * 2.39996f;
+                var way = new Vector3(Sin(a), 0, Cos(a));
+                Leaf(heap, way * (.13f * (1 - t)) + Vector3.Up * (.025f + .015f * t), way, R(.17f, .21f) * (1 - .35f * t), R(.1f, .14f), .13f + .16f * t, R(.13f, .17f) * (1 - .5f * t), R(0, 6), new Color("40752a").Lerp(new("7fae4c"), R(0, 1)));
+            }
+        else
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i < 6 ? i * Tau / 6 : (i - 6) * Tau / 3 + .5f;
+                var up = new Vector3(Sin(a) * .5f, 1, Cos(a) * .5f).Normalized();
+                var x = up.Cross(new(Cos(a + i), .1f, Sin(a + i))).Normalized();
+                Cauliflower(heap * new Transform3D(new(x, up, x.Cross(up)), i < 6 ? new(Sin(a) * .15f, .03f, Cos(a) * .15f) : new(Sin(a) * .075f, .115f, Cos(a) * .075f)), R);
+            }
+    }
+
+    private void Cauliflower(Transform3D at, Func<float, float, float> r)
+    {
+        var tips = Enumerable.Range(0, 22).Select(i =>
+        {
+            float y = 1 - (i + .5f) / 22 * 1.05f, a = i * 2.39996f, wide = Sqrt(1 - y * y);
+            return new Vector3(Sin(a) * wide, y, Cos(a) * wide);
+        }).ToArray();
+        float Curd(Vector3 way) => Sqrt(Max(0, 1 - Pow(tips.Min(t => way.DistanceTo(t)) / .46f, 2)));
+        Vector3 Way(float u, float v) => new(Sin(u * Tau) * Sin(v * 1.9f), Cos(v * 1.9f), Cos(u * Tau) * Sin(v * 1.9f));
+        const int nu = 18, nv = 8;
+        Use(0, Weave.Felt, null, Prop.Doko);
+        Weave2((u, v) => Rigid(at * (Way(u, v) * new Vector3(.084f, .068f, .084f) * (.8f + .22f * Curd(Way(u, v)))), _r.Spine2), nu, nv, new(1, .4f), at.Origin);
+        for (int k = 0; k < (nu + 1) * (nv + 1); k++)
+            _v[_worn + k] = _v[_worn + k] with { Tint = new Color("6b6440").Lerp(new("d8ceac"), Curd(Way(k % (nu + 1) / (float)nu, k / (nu + 1) / (float)nv))) };
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * Tau / 6 + r(-.2f, .2f);
+            Leaf(at, new(0, -.045f, 0), new(Sin(a), 0, Cos(a)), r(.1f, .125f), .1f, .13f, .02f, r(0, 6), new Color("4f7d36").Lerp(new("8fae62"), r(0, .8f)));
+        }
+    }
+
+    // A leaf from its root: out one way, up and over, folded along the rib and wavy at the edge.
+    private void Leaf(Transform3D frame, Vector3 root, Vector3 way, float length, float width, float lift, float droop, float phase, Color tint)
+    {
+        Use(0, Weave.Leaf, tint, Prop.Doko);
+        var side = way.Cross(Vector3.Up).Normalized();
+        Weave2((u, v) =>
+        {
+            float x = u * 2 - 1, half = width * .5f * (.16f + .84f * Pow(Sin(PI * Min(1, .06f + v * .9f)), .7f));
+            float rise = lift * v - droop * v * v + Abs(x) * half * .45f + .1f * width * Abs(x) * Sin(v * 17 + phase + x * 2);
+            return Rigid(frame * (root + way * (length * v) + side * (x * half) + Vector3.Up * rise), _r.Spine2);
+        }, 2, 5, Vector2.One, frame * (root + Vector3.Down));
     }
 
     /// <summary>A grain sack carried high on the back.</summary>
