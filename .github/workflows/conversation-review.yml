@@ -6,7 +6,9 @@ on:
     paths:
       - ".github/workflows/conversation-review.yml"
       - "godot/src/Kathmandu/City.TalkCheck.cs"
-      - "godot/src/Kathmandu/Crowds/Live.Conversation.cs"
+      - "godot/src/Kathmandu/Crowds/Live*.cs"
+      - "godot/src/Kathmandu/Face.cs"
+      - "godot/src/Kathmandu/StreetLife.Social.cs"
       - "godot/src/Kathmandu/Asan/Acting.Company.cs"
       - "godot/src/Core/Kathmandu/Crowds/*Viseme*.cs"
 permissions:
@@ -19,12 +21,17 @@ jobs:
   acting:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 42
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [stands, shop, company+guide]
+    timeout-minutes: 32
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
+      SCENE: ${{ matrix.scene }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
 
@@ -68,11 +75,11 @@ jobs:
       # Real 60 Hz simulation under fixed time. The desktop renderer is allowed to
       # use WARP. Output is suitable for pose inspection and not hardware FPS claims.
       - name: Talk to a visitor and a keeper, watch a group, ask a guide and leave
-        timeout-minutes: 34
+        timeout-minutes: 24
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\conversations"
           $env:EVEREST_KTM_BAZAAR = $out.FullName
-          $env:EVEREST_KTM_CROWD = '0,talk:stands+shop+company+guide'
+          $env:EVEREST_KTM_CROWD = "0,talk:$env:SCENE"
           $env:EVEREST_KTM_HOUR = '10'
           $env:EVEREST_KTM_EVERY = '6'
           $env:EVEREST_KTM_VIEW = 'own'
@@ -111,6 +118,8 @@ jobs:
 
           root = Path(environ['RUNNER_TEMP']) / 'conversations'
           for name, minimum in [('stands', 110), ('shop', 110), ('company', 30), ('guide', 25)]:
+              if name not in environ['SCENE'].split('+'):
+                  continue
               frames = []
               for i, path in enumerate(sorted(root.glob(f'{name}-*.jpg'))):
                   if path.stem != f'{name}-{i:03}':
@@ -129,7 +138,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: conversations-${{ github.sha }}
+          name: conversations-${{ matrix.scene }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/conversations/stands-*.jpg
             ${{ runner.temp }}/conversations/shop-*.jpg

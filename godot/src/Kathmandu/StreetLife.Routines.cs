@@ -148,8 +148,8 @@ internal sealed partial class StreetLife
                 p.Attention = Mathf.MoveToward(p.Attention, serving ? 1 : 0, dt * 1.65f);
                 p.Expression!.Attend(_time, customer, p.Attention);
             }
-            bool speaking = p.Chat > 0 && (p.Telling || p.Expression!.Reply is not null);
-            p.Expression!.Converse(dt, p.Pass, p.Body.Position.DistanceSquaredTo(viewer) < 14 * 14,
+            bool speaking = p.Chat > 0 && p.Telling;
+            p.Expression!.Converse(dt, p.Pass, p.Body.Position.DistanceSquaredTo(viewer),
                 speaking, p.Chat > 0 && !speaking || p.Pass is { Heeds: true });
         }
         if (_birds.Loft is not { } loft) return;

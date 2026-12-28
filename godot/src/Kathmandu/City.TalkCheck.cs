@@ -303,10 +303,11 @@ public partial class City
                 }
                 int orbit = Mathf.RoundToInt((part[i].X - Mathf.Floor(part[i].X)) * 1024);
                 if ((orbit & 15) != 0) areas |= 64;
+                if ((orbit >> 4) != 0) areas |= 256;
                 if (part[i].Y - Mathf.Floor(part[i].Y) > .001f) areas |= 128;
-                if (areas == 255) break;
+                if (areas == 511) break;
             }
-            Must("face", areas == 255, $"{look.Rig.Id}{look.Cut} incomplete weights {areas:X2}");
+            Must("face", areas == 511, $"{look.Rig.Id}{look.Cut} incomplete weights {areas:X3}");
             checkedFaces++;
         }
         GD.Print($"KTM CROWD checked facial weights on {checkedFaces} looks");

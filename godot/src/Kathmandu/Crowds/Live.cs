@@ -123,8 +123,6 @@ internal sealed partial class Live
         Fade(ref poise, ease);
         acting.Bear(poise);
         if (PointWeight > .001f) acting.Indicate(PointSide, _direction, PointWeight);
-        if (f.CounterHeight > 0 && _clear > 0)
-            acting.ClearCounter(f.CounterHeight, ease * Mathf.SmoothStep(0, 1, _clear));
         acting.Nod((.11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
         if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(1, _ack * ease);
         if (Strapped(f.Clip)) acting.Clutch(skull, palms);
@@ -140,6 +138,8 @@ internal sealed partial class Live
             var palm = acting.Palm(1);
             acting.Rest(1, new Transform3D(palm.Basis.Orthonormalized(), palm.Origin).InterpolateWith(own.Orthonormalized(), Mathf.SmoothStep(0, 1, f.Hand) * ease));
         }
+        if (f.CounterHeight > 0 && _clear > 0)
+            acting.ClearCounter(f.CounterHeight, ease * Mathf.SmoothStep(0, 1, _clear));
         for (int s = 0; s < 2; s++)
         {
             float limit = pass is null ? 0 : (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, tight = Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y);

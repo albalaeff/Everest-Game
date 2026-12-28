@@ -17,7 +17,11 @@ internal sealed class Face
     private readonly Everest.Core.Kathmandu.Crowds.Expression _speech = new();
     private readonly List<(int Bone, Vector3 Neutral, Basis Local, char Region, int Side)> _muscles = [];
     private bool _moving;
-    internal string? Reply;
+    private string? _reply;
+    private float _replyFor;
+
+    // A transaction may end before the subtitle. Only the face keeps reading it.
+    internal void Answer(string line) => (_reply, _replyFor) = (line, Kora.Word);
 
     public Face(Node3D actor, Vector3 address)
     {
@@ -108,11 +112,13 @@ internal sealed class Face
         _moving = false;
     }
 
-    internal void Converse(float dt, Passer? who, bool near, bool talking, bool listening)
+    internal void Converse(float dt, Passer? who, float distanceSquared, bool talking, bool listening)
     {
-        if (!talking) Reply = null;
-        _speech.Step(dt, talking, listening, Reply, who?.Voicing ?? Meant.None, who?.Lips ?? default);
-        if (!near) { Restore(); return; }
+        _replyFor -= dt;
+        if (_replyFor <= 0 || distanceSquared > 3.6f * 3.6f) _reply = null;
+        _speech.Step(dt, talking || _reply is not null, listening && _reply is null, _reply,
+            who?.Voicing ?? Meant.None, who?.Lips ?? default);
+        if (distanceSquared >= 14 * 14) { Restore(); return; }
         _moving = true;
         var face = _speech;
         SetLids(Math.Max(face.Blink, face.Squint));
