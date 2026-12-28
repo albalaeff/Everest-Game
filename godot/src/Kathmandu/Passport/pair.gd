@@ -35,7 +35,7 @@ static func stopped(parent: Node3D, path: String, anchor: Transform3D) -> Node3D
 
 func build(parent: Node3D) -> bool:
 	employee = stopped(parent,Clerk.MODEL,Transform3D.IDENTITY)
-	visitor = stopped(parent,"res://climbers/city/Male_Adult_11.gltf",OPPOSITE)
+	visitor = stopped(parent,Clerk.PASSENGER,OPPOSITE)
 	return clerk.bind(employee) and passenger.bind(visitor,OPPOSITE)
 
 func pose(t: float) -> void:

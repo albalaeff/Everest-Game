@@ -4,6 +4,7 @@ extends RefCounted
 # Distances in metres in desk space. The source rig uses cm.
 const OFFER := Transform3D(Basis.IDENTITY, Vector3(.944,1.324,.175))
 const MODEL := "res://climbers/city/Business_Male_01.gltf"
+const PASSENGER := "res://climbers/traveller/Approach.gltf"
 const WRIST_TO_BOOK := Transform3D(Basis(Vector3.RIGHT, PI), Vector3(.1525, .020, .059))
 var at_edge := OFFER * WRIST_TO_BOOK.inverse()
 const BONES = ["Spine","Spine1","Spine2","L Thigh","R Thigh","Neck","Head",
@@ -32,7 +33,7 @@ func bind(actor: Node3D, anchor := Transform3D.IDENTITY) -> bool:
 	if not (lane_inverse*actor.global_transform).is_equal_approx(
 		Transform3D(Basis(Vector3.UP,PI/2),Vector3(0,.055,0))):
 		return false
-	if actor.scene_file_path not in [MODEL,"res://climbers/city/Male_Adult_11.gltf"]:
+	if actor.scene_file_path not in [MODEL,PASSENGER]:
 		return false
 	var rigs := actor.find_children("*","Skeleton3D",true,false)
 	if rigs.size() != 1:
