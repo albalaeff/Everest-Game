@@ -82,7 +82,7 @@ internal sealed partial class Press
         var left = Body.LeftOf(way);
         // From where they stood before they gave anything, or the gap would never come to rest.
         float a = gap.OnRight is { } r ? Vector2.Dot(r.At - at, left) + r.Home.Reach(left) : gap.Right;
-        float b = gap.OnLeft is { } l ? Vector2.Dot(l.At - at, left) - l.Home.Reach(left) : gap.Left;
+        float b = gap.OnLeft is { } l ? Vector2.Dot(l.At - at, left) - l.Home.Reach(-left) : gap.Left;
         float width = b - a, need = MathF.Max(Wanted - width, .35f * (Passage - width));
         if (need <= .004f) return;
         Grant right = default, other = default;
