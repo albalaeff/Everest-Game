@@ -9,9 +9,9 @@ The pigeons one walks among are in [the bazaar's notes](kathmandu-asan.md). The 
 ## For the player
 
 - **Shelducks** live in pairs on four quiet stretches of the river. They hold their place by paddling, skim the water with their bills, dive head down with the tail up, drink, preen, sleep with the head on the back and stand up to beat their wings.
-- Walk along the bank and they look up. Come within some 6 m and they swim off, calling each other. Run at them, or come within 3 m, and both take off, pattering along the water. They circle over the roofs if they have to and come down on another stretch, feet first.
+- Walk along the bank and they look up. Come within some 6 m and they swim off, calling each other. Run at them, or come within 3 m, and both take off, pattering along the water. They circle over the roofs if they have to, calling all the way, and come down on another stretch, feet first.
 - Whoever stands still long enough becomes a part of the bank.
-- **Kites** circle in rising air without a beat, sail off on bent wings, and quarter the roofs with their heads down and the forked tail twisting. Now and then one comes down along the river, takes something off the water with its feet and eats it on the wing. They rest, preen and shake themselves on the poles of the streets, and sleep there at night and in heavy rain.
+- **Kites** circle in rising air without a beat, sail off on bent wings, and quarter the roofs with their heads down and the forked tail twisting. Now and then one comes down along the river, takes something off the water with its feet and eats it on the wing. They rest, preen and shake themselves on the poles of the streets, and sleep there at night and in heavy rain. By day their thin whinny is heard over the city.
 
 ## How they are made
 
@@ -24,6 +24,7 @@ The pigeons one walks among are in [the bazaar's notes](kathmandu-asan.md). The 
 | Lives | [Shelduck](../godot/src/Core/Kathmandu/Birds/Shelduck.cs), [Raft](../godot/src/Core/Kathmandu/Birds/Raft.cs), [Kite](../godot/src/Core/Kathmandu/Birds/Kite.cs), [Airspace](../godot/src/Core/Kathmandu/Birds/Airspace.cs), [Flock](../godot/src/Core/Kathmandu/Birds/Flock.cs) | What they do and why, without the engine |
 | Drawing | [Plumed](../godot/src/Kathmandu/Birds/Plumed.cs), `shaders/shelduck.gdshader`, `shaders/kite.gdshader`, `shaders/bird.gdshaderinc` | All birds of a kind in at most four draw calls, their bones in one texture. Colours and the vanes of the feathers are worked out in the shader |
 | River | [Ripples](../godot/src/Kathmandu/Birds/Ripples.cs), [Spray](../godot/src/Kathmandu/Birds/Spray.cs), `shaders/valley_river.gdshader` | Wakes, rings and the mirrored bird, for the nearest four; drops for whatever strikes the water |
+| Voice | [BirdVoices](../godot/src/Kathmandu/Birds/BirdVoices.cs), [sounds/birds](../godot/sounds/birds/CREDITS.md) | Honks, whinnies, and feet and splashes on the water. The bird says when, so the bill is open while it is heard. Whoever it is has a pitch of its own, a drake's higher than its mate's |
 | City | [ValleyBirds](../godot/src/Kathmandu/ValleyBirds.cs) | Where the pairs and the kites live, the poles, and what lies below them |
 
 | | Triangles, nearest to furthest | Span |
@@ -51,7 +52,7 @@ EVEREST_KTM_BAZAAR=/tmp/birds EVEREST_KTM_SHOTS="feeding:%Dabble:60,.4,1.6:30:1.
 
 ## Checks
 
-- `dotnet test tests --filter "FullyQualifiedName~Tests.Birds"`: minutes of their lives at 60 steps a second. No body, head or foot may jump, no duck may leave the water unless put up, mates keep together, kites keep clear of the houses and their feet stay on the pole.
+- `dotnet test tests --filter "FullyQualifiedName~Tests.Birds"`: minutes of their lives at 60 steps a second. No body, head or foot may jump, no duck may leave the water unless put up, mates keep together, kites keep clear of the houses and their feet stay on the pole. Whoever calls has its bill open, never talks over itself and is silent at night.
 - `CheckBirds`, in the run that tries the doors of the 4×4 (`EVEREST_KTM_DOOR=1`): every pair is put up from both sides over the real river, and the kites live through a day and a night over the real roofs and poles.
 
 ## Traps

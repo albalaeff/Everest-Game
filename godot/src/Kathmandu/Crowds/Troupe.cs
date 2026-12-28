@@ -119,6 +119,10 @@ internal sealed class Troupe
         _frame++;
     }
 
+    /// <summary>How near a lens that isn't anybody's eye may come to somebody, in metres: whoever it would go through is left out
+    /// of the picture, but not their shadow.</summary>
+    internal float Clear { get; set; }
+
     /// <summary>Whether somebody was in the last picture.</summary>
     internal bool Drew(Figure f) => _drawn && f.Shown == _frame;
 
@@ -153,7 +157,8 @@ internal sealed class Troupe
         int level = close < 8.5f ? 0 : close < 24 ? 1 : 2, look = Index(f);
         var basis = seat?.Basis ?? new Basis(Vector3.Up, f.Yaw + (f.Passer?.Swivel ?? 0)).Scaled(Vector3.One * f.Size);
         var (a, b, t) = live is { Drawn: true } ? (-1 - live.Row, -1 - live.Row, 0f) : f.Rows();
-        Put(_shown[look][level], basis, at, f, a, b, t);
+        bool through = seat is null && ((_eye - at) with { Y = 0 }).Length() < Clear && _eye.Y < at.Y + 2 * f.Size;
+        if (!through) Put(_shown[look][level], basis, at, f, a, b, t);
         f.Shown = _frame;
         if (level < 2) Put(_shown[look][Cast], basis, at, f, a, b, t);
         if (d < 45 && seat is null) Pool(at, f.Yaw, .62f * f.Size, pool);

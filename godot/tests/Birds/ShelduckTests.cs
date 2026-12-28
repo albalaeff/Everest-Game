@@ -66,6 +66,32 @@ public class ShelduckTests(ITestOutputHelper output)
         Assert.True(near > .5f && far < 15);
     }
 
+    // The longest that one takes to get 8 cm on: tools/check-kathmandu-grade.gd gives it 30 s.
+    [Fact]
+    public void Even_at_rest_none_lies_dead_in_the_water()
+    {
+        float longest = 0;
+        for (int seed = 1; seed <= 12; seed++)
+        {
+            var raft = new Raft(Bagmati, Banks, seed);
+            var gone = raft.Birds.ToDictionary(b => b, b => (b.At, Far: 0f, Since: 0f));
+            for (float t = 0; t < 400; t += Dt)
+            {
+                raft.Step(Dt);
+                foreach (var b in raft.Birds)
+                {
+                    var (at, far, since) = gone[b];
+                    far += Vector2.Distance(new(at.X, at.Z), new(b.At.X, b.At.Z));
+                    if (far >= .08f) (longest, far, since) = (Math.Max(longest, t - since), 0, t);
+                    gone[b] = (b.At, far, since);
+                }
+            }
+            foreach (var (_, _, since) in gone.Values) longest = Math.Max(longest, 400 - since);
+        }
+        output.WriteLine($"{longest:F1} s at most");
+        Assert.True(longest < 20, $"{longest:F1} s in one place");
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(0, -1)]
@@ -102,6 +128,42 @@ public class ShelduckTests(ITestOutputHelper output)
         Assert.True(moved > 30 && Vector3.Distance(pair.Drake.At, pair.Duck.At) < 14 && roofs > 23);
     }
 
+    // Hundreds of flights, among them mates that were left behind. The city's roofs beside the river are up to 25 m over it.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(21)]
+    [InlineData(27)]
+    public void Whoever_is_put_up_comes_down_again(float roofs)
+    {
+        float longest = 0, highest = 0, steepest = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var raft = new Raft(Bagmati, at => Bagmati.Water + (MathF.Abs(at.X - Bagmati.X) < 12 ? 0 : roofs), seed);
+            for (float t = 0; t < 3 + seed; t += Dt) raft.Step(Dt);
+            for (int run = 0; run < 8; run++)
+            {
+                var pair = raft.Pairs[run / 2];
+                Shelduck[] both = [pair.Drake, pair.Duck];
+                float z = pair.Drake.At.Z, side = run % 2 == 0 ? 1 : -1, t = 0;
+                for (; t < 8 || both.Any(b => b.Flying); t += Dt)
+                {
+                    Assert.True(t < 75, $"seed {seed}, run {run}: still {pair.Drake.Doing} and {pair.Duck.Doing} at {pair.Drake.At}");
+                    raft.People.Clear();
+                    raft.People.Add(new(Bagmati.X + 4, Bagmati.Water + 1.2f, z + side * Math.Max(1.5f, 24 - 6 * t)));
+                    raft.Step(Dt);
+                    foreach (var b in both)
+                    {
+                        highest = Math.Max(highest, b.At.Y - Bagmati.Water);
+                        steepest = Math.Max(steepest, b.Flying ? -b.Going.Y : 0);
+                    }
+                }
+                longest = Math.Max(longest, t);
+            }
+        }
+        output.WriteLine($"down after {longest:F0} s at most, {highest:F0} m high, at {steepest:F1} m/s");
+        Assert.True(highest < Math.Max(24, roofs + 6) + 3 && steepest < 12, $"{highest:F0} m high, down at {steepest:F1} m/s");
+    }
+
     [Fact]
     public void Who_walks_by_on_the_bank_is_watched_and_then_forgotten()
     {
@@ -121,5 +183,34 @@ public class ShelduckTests(ITestOutputHelper output)
         output.WriteLine($"minded for {minded / 60f:F0} s, at ease for {easy * 100 / late} % of the last minute; {string.Join(", ", raft.Birds.Select(b => b.Doing))}");
         Assert.All(raft.Birds, b => Assert.False(b.Flying));
         Assert.True(minded > 120 && easy > late * .8f);
+    }
+
+    // The two closest reaches in the city. Coming back from a tight turn,
+    // a pair may be too far off the river to start its descent on that pass.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(1, 1)]
+    [InlineData(1, -1)]
+    public void Both_land_after_a_short_flight_between_neighbouring_reaches(int reach, int side)
+    {
+        var river = Bagmati with { Reaches = [9, 74], Half = 6.4f };
+        var raft = new Raft(river, Banks, 3);
+        var pair = raft.Pairs[reach];
+        float z = pair.Drake.At.Z;
+        bool up = false;
+        Live(raft, 90, t =>
+        {
+            raft.People.Clear();
+            raft.People.Add(new(river.X + 4, river.Water + 1.2f, z + side * Math.Max(1.5f, 24 - 6 * t)));
+            up |= pair.Drake.Flying && pair.Duck.Flying;
+        });
+        Assert.True(up);
+        Assert.Equal(1 - reach, pair.Reach);
+        foreach (var bird in new[] { pair.Drake, pair.Duck })
+        {
+            Assert.False(bird.Flying, $"{bird.Doing} at {bird.At}");
+            Assert.InRange(MathF.Abs(bird.At.Z - river.Reaches[pair.Reach]), 0, River.Room + 3);
+        }
     }
 }

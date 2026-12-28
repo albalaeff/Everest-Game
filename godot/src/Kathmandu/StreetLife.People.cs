@@ -17,7 +17,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class StreetLife : IThrong
 {
     /// <summary>What somebody stands there for.</summary>
-    internal enum Purpose { None, Wait, Window, Talk, Listen, Answer, Pray, Sell }
+    internal enum Purpose { None, Wait, Window, Talk, Listen, Answer, Sell }
 
     // Where they come into sight and go out of it again, walking on plainly beyond where the engine's walls count.
     private const float Seen = 114, Gone = 122;
@@ -68,7 +68,6 @@ internal sealed partial class StreetLife : IThrong
         }
         if (!_worn.TryGetValue(best.Rig, out var list)) _worn[best.Rig] = list = [];
         list.Add((middle, best));
-        p.Beads = p.Person.Job == Trade.Pilgrim && !p.ByWall && (best.Role & (Role.Elder | Role.Devotee)) != 0 && _whim.NextSingle() < .5f;
         p.Shape = new Figure
         {
             Look = best, Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
@@ -140,17 +139,21 @@ internal sealed partial class StreetLife : IThrong
         bool Is(Role role) => (look.Role & role) != 0;
         // Where the visitors go.
         bool abroad = p.A.DistanceSquaredTo(Durbar) < 90 * 90 || p.A.DistanceSquaredTo(Thamel) < 110 * 110;
-        if (look.Load != Prop.Always || look.Cut is 'b' or 'g') return 0;
-        // A dark suit is for the office and for a flight.
-        float seldom = p.Person.Job != Trade.Passenger && look.Cut == 'c' ? look.Rig.Id is "m008" or "m016" or "m020" ? .3f : .7f : 1;
+        if (look.Load != Prop.Always || look.Cut is 'b' or 'g' or 'i' or 'm') return 0;
+        // A dark suit is for the office and for a flight. Tibetan dresses are seen all over town, and most of all round Boudhanath.
+        float seldom = look.Cut switch
+        {
+            'c' when p.Person.Job != Trade.Passenger => look.Rig.Id is "m008" or "m016" or "m020" ? .3f : .7f,
+            'h' => p.A.DistanceSquaredTo(Stupa) < 230 * 230 ? 1.7f : .35f,
+            _ => 1
+        };
         return seldom * p.Person.Job switch
         {
-            Trade.Pilgrim => Is(Role.Devotee | Role.Elder) ? 1 : look.Cut is 'j' or 'v' ? .5f : 0,
             Trade.Keeper => Is(Role.Keeper) ? 1 : 0,
-            Trade.Guide => look.Cut is 'j' or 'v' ? 1 : look.Cut == 'c' ? .6f : 0,
+            Trade.Guide => look.Cut is 'j' or 'v' or 'u' ? 1 : look.Cut == 'c' ? .6f : 0,
             Trade.Runner => look.Cut is 'j' or 'c' ? 1 : Is(Role.Shopper) && !look.Rig.Woman ? .7f : 0,
-            Trade.Passenger => look.Cut is 'c' or 'j' or 't' or 'k' ? 1 : Is(Role.Shopper) ? .6f : 0,
-            Trade.Visitor when abroad => look.Cut == 't' ? 1.3f : look.Cut is 'c' or 'j' ? .6f : Is(Role.Shopper) ? .5f : 0,
+            Trade.Passenger => look.Cut is 'c' or 'j' or 't' or 'x' or 'k' or 'u' ? 1 : Is(Role.Shopper) ? .6f : 0,
+            Trade.Visitor when abroad => look.Cut is 't' or 'x' ? 1.3f : look.Cut is 'c' or 'j' ? .6f : Is(Role.Shopper) ? .5f : 0,
             _ => Is(Role.Shopper | Role.Elder) ? 1 : look.Cut is 'j' or 'v' ? .8f : 0
         };
     }
@@ -218,7 +221,7 @@ internal sealed partial class StreetLife : IThrong
         if (p.Person.Job == Trade.Keeper) return Busy.Browsing;
         if (p.Shape?.Clip == Clip.WalkWheels) return Busy.Wheel;
         if (!p.Standing || p.Over is { Crossing: true }) return Busy.Walking;
-        return p.Purpose is Purpose.Window or Purpose.Pray ? Busy.Browsing : Busy.Idle;
+        return p.Purpose is Purpose.Window ? Busy.Browsing : Busy.Idle;
     }
 
     // Somebody on their way goes on from where they have been pushed to.
@@ -275,23 +278,10 @@ internal sealed partial class StreetLife : IThrong
     // whoever stops before them.
     private void Attend(Walker p, Vector3 viewer, float dt)
     {
-        if (p.ByWall) Wheels(p, dt);
         p.Heeds = p == _host;
         if (p.Person.Job != Trade.Keeper) return;
         var customer = p.Body.ToLocal(viewer);
         p.Heeds = customer.Z is < -.55f and > -4.7f && Abs(customer.X) < 3.2f;
-    }
-
-    // The right hand of somebody who walks along the wall lies on its prayer wheels, and they turn once it does. It is off
-    // them while they stand and talk, and past the way in.
-    private void Wheels(Walker p, float dt)
-    {
-        var (s, at) = (p.Shape!, p.Here);
-        var palm = _stupa.Feel(at, .3f);
-        p.OnWheels = p.Speed > .3f && _stupa.Beside(at).Off < .8f && (palm.Wheel >= 0 || _stupa.Feel(at, .75f).Wheel >= 0 || _stupa.Feel(at, 0).Wheel >= 0);
-        s.Hand = Mathf.MoveToward(s.Hand, p.OnWheels ? 1 : 0, dt * 2.4f);
-        s.Held = new(Shrine.Precinct.Flat(palm, .7f), palm.At);
-        if (p.OnWheels && s.Hand > .88f) _stupa.Brush(palm, p.Speed);
     }
 
     // ---- what they do with themselves
@@ -310,7 +300,6 @@ internal sealed partial class StreetLife : IThrong
         s.Speed += ((p.Standing ? 0 : p.Speed) - s.Speed) * (1 - Exp(-dt * 10));
         s.Blend = Min(1, s.Blend + dt * 2.6f);
         Watch(p, dt);
-        s.Props = s.Clip == Clip.WalkBeads ? Asan.Crowd.Bit(Prop.Beads) : 0;
         if (Acting.Gait(s.Clip))
         {
             if (!p.Standing || s.Speed > .12f) return;
@@ -346,7 +335,7 @@ internal sealed partial class StreetLife : IThrong
     private static Purpose Purposeful(Walker p) => p.Chat > 0 ? p.With is null ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
         : p.Person.Job switch
         {
-            Trade.Keeper => Purpose.Sell, Trade.Pilgrim => Purpose.Pray,
+            Trade.Keeper => Purpose.Sell,
             _ => AtWindow(p) ? Purpose.Window : Purpose.Wait
         };
 
@@ -362,7 +351,6 @@ internal sealed partial class StreetLife : IThrong
             Purpose.Listen => r < .55f ? Clip.Listen : r < (woman ? .65f : .85f) ? Clip.Fold : Clip.Stand,
             Purpose.Answer => p.Person.Job == Trade.Guide && p.Shape.Clip != Clip.Point ? Clip.Point : r < .6f ? Clip.Tell : Clip.Explain,
             Purpose.Window => r < .6f ? Clip.Browse : r < .75f ? Clip.Adjust : r < .85f ? Clip.Fold : Clip.Stand,
-            Purpose.Pray => r < .55f ? Clip.Pray : r < .75f ? Clip.Listen : Clip.Stand,
             Purpose.Sell => r < .35f ? Clip.Listen : r < (woman ? .45f : .65f) ? Clip.Fold : r < .8f ? Clip.Wait : Clip.Stand,
             _ => r < .3f ? Clip.Fold : r < .5f ? Clip.Listen : r < .68f ? Clip.Adjust : Clip.Stand
         };
@@ -383,7 +371,7 @@ internal sealed partial class StreetLife : IThrong
             return;
         }
         if ((p.Glance -= dt) > 0) return;
-        if (s.Minds is not null || p.Purpose is Purpose.Window or Purpose.Pray)
+        if (s.Minds is not null || p.Purpose == Purpose.Window)
         {
             (s.Minds, p.Glance) = (null, 2.5f + 6 * _whim.NextSingle());
             return;

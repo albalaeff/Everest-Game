@@ -42,7 +42,7 @@ public partial class City
         foreach (var (name, at) in Watched)
         {
             if (ask.Length > 1 && !ask[1..].Contains(name)) continue;
-            var watch = new CrowdWatch(_life, GetWorld3D().DirectSpaceState);
+            var watch = new CrowdWatch(() => _life.Sights().Concat(_visitors.Sights()), GetWorld3D().DirectSpaceState);
             var spot = at with { Y = _valley.Grade.Height(at) + .03f };
             for (int i = 0; i < ticks + 120; i++)
             {
@@ -60,7 +60,7 @@ public partial class City
 }
 
 /// <summary>Watches people as they are drawn, against each other, against the walls and from tick to tick.</summary>
-internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D space)
+internal sealed class CrowdWatch(Func<IEnumerable<StreetLife.Folk>> sights, PhysicsDirectSpaceState3D space)
 {
     private sealed class Seen
     {
@@ -74,6 +74,7 @@ internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D spac
     private readonly SortedDictionary<string, (int Count, float Worst, string First)> _found = [];
     private readonly HashSet<(string, object)> _told = [];
     private readonly SortedDictionary<string, int> _clips = [];
+    private ulong _frame;
     private int _ticks, _samples, _walking, _talking, _aside, _middle, _most;
     private float _speed;
     private readonly HashSet<object> _met = [];
@@ -90,8 +91,11 @@ internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D spac
     internal void Look(Vector3 eye)
     {
         const float dt = 1 / 60f;
-        _ticks++;
-        var all = life.Sights().ToList();
+        // Some of them move with the engine's ticks and some with its pictures. Where the two come out of step nothing can be told.
+        ulong frame = Engine.GetProcessFrames();
+        _ticks += frame - _frame == 1 ? 1 : 2;
+        _frame = frame;
+        var all = sights().ToList();
         _most = Math.Max(_most, all.Count);
         foreach (var p in all)
         {
@@ -114,11 +118,11 @@ internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D spac
                 if (p.Stuck > 6) Tell("stuck, s", p.Who, p.Stuck, where);
                 last.Swing = swing;
             }
-            else if (last.Tick < _ticks && far < 100) Tell("(comes back into sight)", p.Who, far, where);
+            else if (last.Tick < _ticks - 2 && far < 100) Tell("(comes back into sight)", p.Who, far, where);
             (last.At, last.Yaw, last.Tick, last.Near) = (p.At, p.Yaw, _ticks, p.Near);
         }
         foreach (var (who, last) in _last)
-            if (last.Tick == _ticks - 1 && last.At.DistanceTo(eye) is var far && far < 100) { Tell("(goes out of sight)", who, 100 - far, $"{far:0} m off"); last.Tick--; }
+            if (last.Tick is var t && t < _ticks && t >= _ticks - 2 && last.At.DistanceTo(eye) is var far && far < 100) { Tell("(goes out of sight)", who, 100 - far, $"{far:0} m off"); last.Tick -= 3; }
         if (_ticks % 6 != 0) return;
         foreach (var p in all)
         {
@@ -128,6 +132,10 @@ internal sealed class CrowdWatch(StreetLife life, PhysicsDirectSpaceState3D spac
             if (p.Standing && Math.Abs(p.Kerb) < 1.2f) { if (p.Kerb > .3f) _aside++; else _middle++; }
             if (p.Standing && Math.Abs(p.Kerb) < .3f && p.Shape.Clip != Clip.Shuffle && _ticks % 60 == 0) Tell("(stands in the way)", p.Who, .3f - p.Kerb, p.What);
             _clips[p.Shape.Clip.ToString()] = _clips.GetValueOrDefault(p.Shape.Clip.ToString()) + 1;
+            if (_ticks % 60 == 0)
+                foreach (var q in all)
+                    if (q.Who != p.Who && q.At.DistanceSquaredTo(p.At) < 2.5f * 2.5f && q.Shape.Look.Rig == p.Shape.Look.Rig)
+                        Tell(q.Shape.Look == p.Shape.Look ? "(look alike, side by side)" : "(one face, side by side)", p.Who, 2.5f - q.At.DistanceTo(p.At), $"{p.Shape.Look.Rig.Id}{p.Shape.Look.Cut} {p.What} and {q.What}");
             if (!p.Near) continue;
             var body = new Body(new(p.At.X, p.At.Z), p.Yaw, p.Pass.Build);
             using var query = new PhysicsShapeQueryParameters3D

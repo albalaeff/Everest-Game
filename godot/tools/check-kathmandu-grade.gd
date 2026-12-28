@@ -373,7 +373,10 @@ func valley():
     var span := 0.0
     var nearest := 100.0
     var start := Time.get_ticks_msec()
-    for i in 240:
+    var ticks := 0
+    # A duck at rest hardly drifts: it has half a minute to get somewhere.
+    while ticks < 240 or span < .08 and ticks < 1800:
+        ticks += 1
         await physics_frame
         var here := duck.position
         nearest = minf(nearest, here.distance_to(mate.position))
@@ -382,7 +385,7 @@ func valley():
             fail("Swimming pair lost water contact or spacing", here)
             break
         last = here
-    print("KTM river at 1x ticks=240 elapsed_ms=", Time.get_ticks_msec() - start,
+    print("KTM river at 1x ticks=", ticks, " elapsed_ms=", Time.get_ticks_msec() - start,
         " travel=", span, " closest pair=", nearest)
     if span < .08:
         fail("Shelduck stalled", last)

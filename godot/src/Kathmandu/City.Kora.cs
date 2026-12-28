@@ -47,7 +47,7 @@ public partial class City
         if (!_turning || !AtWheels(out var out_, out var onward, out float off) || wish == Vector3.Zero) return wish;
         if (speed > 3 || wish.Dot(onward) < .35f) { _turning = false; return wish; }
         // A pilgrim in front goes at a slower pace: out round them, and back to the wheels.
-        _pass = _life.InTheWay(Player, onward, _pass ? -1 : 0, 1.6f, _pass ? 1.1f : .6f);
+        _pass = _visitors.InTheWay(Player, onward, _pass ? -1 : 0, 1.6f, _pass ? 1.1f : .6f);
         speed = _pass ? KoraPace + .3f : KoraPace;
         int side = _valley.Boudhanath.Beside(Player).Side;
         if (_wall >= 0 && side != _wall) _bend = Mathf.Clamp(_bend - Mathf.Tau / BoudhaPlan.Sides, -.4f, 0);

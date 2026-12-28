@@ -5,6 +5,7 @@
 uniform sampler2D skin : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
+// One for the figures that are made to be cast in metal, nought for those that are made to be painted all over.
 uniform float powder = 0.0;
 #ifdef NEAR
 uniform sampler2D shape : repeat_disable, filter_linear_mipmap;
@@ -53,9 +54,12 @@ void fragment() {
     float open = UV.x, raised = UV.y, painted = COLOR.a;
     vec3 tint = pow(COLOR.rgb, vec3(2.2));
 #endif
+    // Metal is painted on the hair, the eyes and the lips alone: what else a painted figure wears counts half (buddhas.py).
+    if (powder < .5) painted = max(painted * 2. - 1., 0.);
     vec3 side = pow(abs(n), vec3(4.));
     side /= side.x + side.y + side.z;
-    vec3 at = place + one.y * vec3(3.7, 1.9, 5.3);
+    // Chips and scratches are as large on every figure, but on one the size of a hand they are finer work.
+    vec3 at = place * max(1., sqrt(.35 / tall)) + one.y * vec3(3.7, 1.9, 5.3);
     // Clouds a hand wide and a finger wide, and what is finer still.
     vec3 wide = thrice(grain, at * .055, side), mid = thrice(grain, at * .24, side);
     float cloud = wide.r * .62 + mid.g * .38;
@@ -100,6 +104,8 @@ void fragment() {
         // Small flakes, most on the edges, a few on the flat, none in the folds. From further off they run together.
         float flake = thrice(grain, at * 1.1, side).g;
         float worn_ = edge * .46 - (1. - edge) * .13 + (flake - .5) * 1.05 + (speck - .5) * .50 + (mid.b - .5) * .55 + (use - .5) * .36 - hollow * .25;
+        // Straight from the painter there are next to none.
+        worn_ -= .22 * smoothstep(.25, 0., use);
         float blur = clamp(fwidth(worn_) * .8, .0125, .2);
         float chip = smoothstep(.458 - blur, .458 + blur, worn_), bare = smoothstep(.568 - blur, .568 + blur, worn_);
         float leaf = smoothstep(.25, .5, tint.r - tint.b) * smoothstep(.10, .22, tint.g);

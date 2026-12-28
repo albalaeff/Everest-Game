@@ -52,9 +52,9 @@ internal sealed partial class HouseKit
         }
         Block(_front, -reach, reach, lintel + .34f, lintel + .4f, -.02f, .39f, maroon, Skin.Timber);
         for (int i = 0; i < 5; i++) Put(Part.Valance, _front, (i - 2) * 2 * HallHalf / 5, lintel, -.16f, 2 * HallHalf / 5, .32f, 1, i % 2 == 0 ? maroon : ochre, i % 2 == 0 ? ochre : maroon);
-        // The shelf at the back wall, hung with cloth.
+        // The shelf at the back wall, lacquered, hung with cloth.
         Block(_front, -1.25f, 1.25f, .03f, Shelf - .05f, -HallDeep, -HallDeep + .36f, maroon, Skin.Timber, shade: .7f);
-        Block(_front, -1.3f, 1.3f, Shelf - .05f, Shelf, -HallDeep, -HallDeep + .42f, red, Skin.Timber, shade: .8f);
+        Block(_front, -1.3f, 1.3f, Shelf - .05f, Shelf, -HallDeep, -HallDeep + .42f, red, Skin.Enamel, shade: .8f);
         for (int i = 0; i < 2; i++) Put(Part.Valance, _front, (i - .5f) * 1.25f, Shelf - .05f, -HallDeep + .36f, 1.25f, .5f, .6f, ochre, maroon, shade: .85f);
         Solid(-1.3f, 1.3f, 0, 1.6f, -HallDeep + .42f, -HallDeep);
         GroundBackOnly();

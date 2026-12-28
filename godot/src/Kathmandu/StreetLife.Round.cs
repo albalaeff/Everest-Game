@@ -76,14 +76,13 @@ internal sealed partial class StreetLife
             (soonest, side, who, meets) = (time, aside, o, along < -.3f);
         }
         (p.Dodge, p.Slow) = (0, 1);
-        // The player who just stands there, or stands at the wheels before somebody whose hand is on them.
-        if (_among is { } among && (p.Stuck > .7f || p.ByWall) && p.Pass is { About: true })
+        // The player who just stands there.
+        if (_among is { } among && p.Stuck > .7f && p.Pass is { About: true })
         {
             var off = new Vector3(among.You.At.X, p.Body.Position.Y, among.You.At.Y) - p.Body.Position;
             float ahead = off.Dot(heading), aside = off.Dot(left);
             if (ahead is > .05f and < 1.6f && Abs(aside) < Apart)
             {
-                if (p.ByWall) { p.Slow = Mathf.SmoothStep(.4f, 1.3f, ahead); return; }
                 (who, soonest, side, meets) = (p, 0, aside, false);
             }
         }
