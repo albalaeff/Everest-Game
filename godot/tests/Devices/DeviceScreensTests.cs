@@ -218,6 +218,38 @@ public class DeviceScreensTests
     }
 
     [Fact]
+    public void TheWatchKeepsTheRecordedRouteWhenTheClimberBacktracks()
+    {
+        var pages = new WatchPages();
+
+        pages.Track(0.65);
+        pages.Track(0.40);
+        Assert.Equal(0.65, Assert.Single(pages.Recorded).To);
+
+        pages.Track(0.70);
+        Assert.Equal(0.70, Assert.Single(pages.Recorded).To);
+    }
+
+    [Fact]
+    public void TheWatchRecordsDownhillAfterResumingWithoutFillingThePausedGap()
+    {
+        var pages = new WatchPages();
+        pages.Track(0.25);
+        pages.Press("start", 3600, 600);
+
+        var fix = new LastFix(Watch.Reading(AnHourOut with { Along = 450 }), 5450, 100, 50, 450);
+        pages.Locate(0.6, false, () => fix);
+        pages.Track(0.75);
+        pages.Press("start", 5000, 600);
+        pages.Track(0.50);
+        pages.Track(0.60);
+
+        Assert.Collection(pages.Recorded,
+            first => Assert.Equal((0.0, 0.25), (first.From, first.To)),
+            resumed => Assert.Equal((0.50, 0.75), (resumed.From, resumed.To)));
+    }
+
+    [Fact]
     public void TheWatchKeepsItsLastFixWithoutTheSky()
     {
         var pages = new WatchPages();
