@@ -103,11 +103,12 @@ void fragment() {
 		if (cavalier) {
 			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(12.4, 661.);
 			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(6.1, 6.4));
-			// The outer wing curls over a narrow, upturned vent.
-			float slit = abs(q.y + 4.6 - .036 * q.x * q.x) / 1.75 + abs(q.x - 6.) / 12.;
-			float groove = abs(v_bind.x) * 1120. + smoothstep(.652, .669, v_bind.y);
-			float depth = min(min(opening, slit), groove);
-			float recess = 1. - smoothstep(.64, 1.19, depth);
+			// The vent becomes shallower where it curves into the wing.
+			float slit = abs(q.y + 4.6 - .031 * q.x * q.x) / 2.0 + abs(q.x - 5.) / 10.;
+			float wing = (1. - smoothstep(.2, 1.3, slit)) * (1. - smoothstep(4., 12., q.x));
+			float groove = abs(v_bind.x) * 940. + smoothstep(.652, .669, v_bind.y);
+			float recess = 1. - smoothstep(.64, 1.19, opening);
+			recess = max(recess, max(.72 * wing, .75 * (1. - smoothstep(.1, 1.5, groove))));
 			// The tops of the pebbles are smoother and wetter than the
 			// creases. Keep that relief in the colour as well as the normals.
 			float grain = mix(cell, .5, far);

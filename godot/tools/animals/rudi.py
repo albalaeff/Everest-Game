@@ -70,9 +70,9 @@ def face(p, jaw=0):
     jowl = front * smooth(0.676, 0.643, y) * (1 - jaw)
     pad = np.exp(-(((out - 0.013) / 0.015) ** 2))
     roll = np.exp(-(((y - 0.644) / 0.011) ** 2))
-    ahead += jowl * (0.004 + 0.004 * pad + roll * (0.008 + 0.007 * pad))
+    ahead += jowl * (0.004 + 0.004 * pad + roll * (0.005 + 0.006 * pad))
     high -= jowl * (0.009 + 0.003 * smooth(0.002, 0.017, out))
-    wide += x * jowl * (0.06 + 0.14 * roll)
+    wide += x * jowl * (0.055 + 0.11 * roll)
     # Keep the lower rim nearly level along the incisors. Round the chin
     # underneath it and set the sides back inside the loose upper lips.
     chin = jaw * front * smooth(0.656, 0.635, y)
@@ -84,15 +84,15 @@ def face(p, jaw=0):
     # edge curves continuously from the septum up around each nostril.
     leather = smooth(0.426, 0.454, f) * smooth(0.636, 0.657, y)
     lower = smooth(0.669, 0.659, y)
-    wide += x * leather * (0.14 + 0.50 * lower)
+    wide += x * leather * (0.14 + 0.42 * lower)
     top = 0.662 + 1.50 * (y - 0.668)
-    top += 0.003 * lower * smooth(0.001, 0.011, out)
-    top -= 0.003 * smooth(0.007, 0.015, out) * smooth(0.677, 0.667, y)
+    top += lower * (0.006 * smooth(0.001, 0.011, out) - 0.0018)
+    top -= 0.001 * smooth(0.007, 0.015, out) * smooth(0.677, 0.667, y)
     high += (top - high) * leather
     # Turn the underside back into the philtrum. Project the nose itself
     # clear of the white hairs below, even with the head tipped upward.
     tip = smooth(0.453, 0.465, f) * smooth(0.652, 0.668, y)
-    ahead += leather * (0.004 + 0.012 * smooth(0.647, 0.665, y) + 0.004 * tip)
+    ahead += leather * (0.004 + 0.013 * smooth(0.647, 0.665, y) + 0.004 * tip)
     # Match the shaded nares in beast.gdshader, including their sloping
     # walls and the central groove running down to the upper lip.
     offset = high - 0.661
