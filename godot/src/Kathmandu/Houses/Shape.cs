@@ -85,17 +85,20 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         if (Far) _afar.AddRange([a, c, b]);
     }
 
-    internal void Quad(Point a, Point b, Point c, Point d, bool both = false, Vector3? normal = null)
+    /// <param name="both">Seen from behind as well.</param>
+    /// <param name="free">How far the wind moves the edge from a to b of a cloth. The edge from c to d is held.</param>
+    internal void Quad(Point a, Point b, Point c, Point d, bool both = false, Vector3? normal = null, float free = 1)
     {
         Vector3 A = Real(a), B = Real(b), C = Real(c), D = Real(d);
         var n = normal ?? (C - A).Cross(D - B).Normalized();
-        int i = Vertex(a, n, new(0, 1));
-        Vertex(b, n, new(1, 1));
+        int i = Vertex(a, n, new(0, free));
+        Vertex(b, n, new(1, free));
         Vertex(c, n, new(1, 0));
         Vertex(d, n, new(0, 0));
         Face(i, i + 1, i + 2);
         Face(i, i + 2, i + 3);
-        if (both) Quad(b, a, d, c, false, -n);
+        // The back of a cloth goes where its front goes.
+        if (both) Quad(b, a, d, c, false, -n, Skin == Skin.Cloth ? -free : free);
     }
 
     // A rounded shoulder, shallow fold and a recurved tip. The underside shares
@@ -128,11 +131,11 @@ internal sealed class Shape(float width = 1, float height = 1, float depth = 1)
         }
     }
 
-    internal void Triangle(Point a, Point b, Point c)
+    internal void Triangle(Point a, Point b, Point c, float free = 1)
     {
         var n = (Real(b) - Real(a)).Cross(Real(c) - Real(a)).Normalized();
-        int i = Vertex(a, n, new(0, 1));
-        Vertex(b, n, new(1, 1));
+        int i = Vertex(a, n, new(0, free));
+        Vertex(b, n, new(1, free));
         Vertex(c, n, new(.5f, 0));
         Face(i, i + 1, i + 2);
     }
