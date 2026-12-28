@@ -154,10 +154,10 @@ internal abstract class DeviceFace
 
     /// <summary>The caps under the thumb this frame, held down as <paramref name="down"/> says: each that
     /// comes down lights the screen and does what it does.</summary>
-    public void Work(IReadOnlySet<string> down, DeviceFrame frame)
+    public void Work(IReadOnlySet<string> down, DeviceFrame frame, bool ready = true)
     {
         _presses ??= new CapPresses(Longs);
-        foreach (var (cap, press) in _presses.Step(down, frame.Seconds))
+        foreach (var (cap, press) in _presses.Step(down, frame.Seconds, ready))
         {
             if (press == CapPress.Down)
             {

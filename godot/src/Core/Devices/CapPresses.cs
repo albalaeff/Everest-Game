@@ -44,7 +44,7 @@ public sealed class CapPresses
 
     /// <summary>What the caps did this frame, <paramref name="seconds"/> after the last, held down as
     /// <paramref name="down"/> says.</summary>
-    public IReadOnlyList<(string Cap, CapPress Press)> Step(IReadOnlySet<string> down, double seconds)
+    public IReadOnlyList<(string Cap, CapPress Press)> Step(IReadOnlySet<string> down, double seconds, bool ready = true)
     {
         var presses = new List<(string Cap, CapPress Press)>();
         foreach (var cap in down.Where(cap => !_held.Contains(cap)).Order())

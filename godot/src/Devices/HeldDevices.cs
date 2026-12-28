@@ -36,7 +36,6 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
 {
     /// <summary>How far out a device has to be for its buttons to work; how fast it goes to the mouth
     /// and back, and the thumb to a cap, a second.</summary>
-    private const double AllOut = 0.999;
     private const double TalkPace = 6;
     private const double ThumbPace = 16;
 
@@ -173,7 +172,7 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
             _down.Clear();
         }
         var shown = hand is null ? null : DeviceHold.Shown(hand, DeviceHold.Pace);
-        ReadScreens(climb, shown, delta);
+        ReadScreens(climb, hand?.Device, shown, delta);
         if (hand?.Device is { } device)
         {
             _last = device;
@@ -202,7 +201,7 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
         var eyes = camera.GlobalPosition;
         var place = DeviceHolding.Pose(now.Kind, new V3(eyes.X, eyes.Y, eyes.Z), yaw, pitch, DeviceHolding.Eased(now.Out), _talking);
         it.Root.GlobalTransform = new Transform3D(new Basis(DeviceMeshes.Turn(place.Turn)), DeviceMeshes.Vector(place.At));
-        var ready = now.Out >= AllOut;
+        var ready = DeviceHold.CanPress(now.Kind, hand?.Device, shown);
         var pressed = ready ? Pressed(now.Kind) : [];
         pressed.UnionWith(_faces[now.Kind].HeldCaps);
         foreach (var (name, cap) in it.Caps)
@@ -310,7 +309,7 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
 
     /// <summary>Each device's screen this frame, read off the climb: the one in the hand drawn, and its
     /// caps worked; the words beyond it beside.</summary>
-    private void ReadScreens(Climb? climb, InHand? shown, double delta)
+    private void ReadScreens(Climb? climb, HandDevice? selected, InHand? shown, double delta)
     {
         if (climb is null)
         {
@@ -337,8 +336,8 @@ public sealed partial class HeldDevices : Node3D, IFigureHook
                 face.TakenOut(frame);
             }
             face.Step(frame);
-            var ready = shown is { } held && held.Kind == kind && held.Out >= AllOut;
-            face.Work(ready ? Down(kind) : [], frame);
+            var ready = DeviceHold.CanPress(kind, selected, shown);
+            face.Work(ready ? Down(kind) : [], frame, ready);
         }
         _outBefore = outNow;
         _captions.Show(
