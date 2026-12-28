@@ -22,6 +22,8 @@ From the square, walk north past the palace and look for the parcel desk on the 
 
 The [palace](../docs/kathmandu-palace-views.md), [pavilion and Kumari residence](../docs/kathmandu-outer-views.md) [market lane](../docs/kathmandu-market-life.md) and [Asan Tole](../docs/kathmandu-asan.md) notes cover the references, public areas and fictional daily routines. The [Boudhanath Stupa](../docs/kathmandu-boudhanath.md) has notes of its own: walk round it clockwise and press **E** by the wall to turn the prayer wheels.
 
+**In a crowd** people make room as you come. Keep walking towards a narrow gap and you turn sideways and squeeze through it. Keep pressing against somebody, or run into them, and you push past. Whoever has a wall behind them can't move: let go, or step back and try another way ([how it works](../docs/kathmandu-crowds.md)).
+
 | Action | Controls |
 | --- | --- |
 | Switch between first-person and follow views on foot or while loading | C |

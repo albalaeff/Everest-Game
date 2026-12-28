@@ -102,7 +102,9 @@ internal sealed partial class StreetLife
     private void Pedestrians(float dt, Vector3 viewer, Vector3 car)
     {
         _near.Clear();
-        float market = _day.Activity(true), regular = _day.Activity(false);
+        _afar.Clear();
+        _tick++;
+        _seen = viewer;
         foreach (var p in _people)
         {
             float distance = viewer.DistanceSquaredTo(p.Body.Position);
@@ -112,12 +114,11 @@ internal sealed partial class StreetLife
                 active = distance < (p.Body.Visible ? 36 * 36 : 31 * 31)
                     && p.Body.ToLocal(viewer).Z < 1.6f
                     && (p.Room == null || !p.Room.Call("closed").AsBool());
-                // Hawkers pack up when it gets dark. Nobody sees one go.
-                if (p.Hawks) active = distance < (p.Body.Visible ? 60 * 60 : 54 * 54) && (p.Body.Visible || !_day.Bandh && _day.Minute is > 380 and < 1190);
+                if (p.Hawks) active = distance < (p.Body.Visible ? 60 * 60 : 54 * 54);
             }
-            // Change density on admission only. A visible person must never vanish at noon.
-            if (active && !p.Body.Visible && p.A != p.B && p.Person.Job is Trade.Neighbour or Trade.Visitor or Trade.Runner)
-                active = (p.Person.Id * 37 % 100) < 100 * (p.A.X < -390 ? market : regular);
+            // Change density on admission only. A visible person must never vanish at noon, nor a hawker pack up before one's eyes.
+            if (active && !p.Shown) active = !p.Absent && About(p);
+            p.Absent = !active && !p.Shown && distance < Gone * Gone && (p.Absent || !About(p));
             if (active && !p.Body.Visible && p == _sweeper)
             {
                 active = !_day.Bandh && _day.Minute >= 330 && _day.Minute < 600;
@@ -127,6 +128,7 @@ internal sealed partial class StreetLife
             if (p == _courier) active = Courier(dt, viewer);
             if (active != p.Body.Visible) Show(p, active);
             if (active) _near.Add(p);
+            else Distant(p, distance, dt);
         }
         // The taxi follows its own clearance envelope, including when off camera.
         bool watch = _curbWalker != null && _rankTaxi != null &&
@@ -137,6 +139,14 @@ internal sealed partial class StreetLife
             p.Hands?.Restore();
             Think(p, dt);
             Act(p, dt, watch && p == _curbWalker);
+            if (p.Shape is not null)
+            {
+                Turn(p, dt);
+                Attend(p, viewer, dt);
+                Manner(p, dt);
+                continue;
+            }
+            Shift(p);
             if (p.Standing) p.Expression!.Breathe(_time);
             MarketAction(p, viewer, dt);
             if (p.Standing && p.Person.Job == Trade.Keeper)
@@ -166,6 +176,7 @@ internal sealed partial class StreetLife
     private void Think(Walker p, float dt)
     {
         p.Chat = Math.Max(0, p.Chat - dt);
+        if (p.Chat <= 0) (p.With, p.Telling) = (null, false);
         p.Cooldown = Math.Max(0, p.Cooldown - dt);
         p.Think -= dt;
         if (p.Think > 0) return;
@@ -179,7 +190,7 @@ internal sealed partial class StreetLife
             p.Wait = 0;
             p.Rest = 0;
         }
-        if (p.Cooldown <= 0 && p.Chat <= 0 && !p.Sheltering) Meet(p);
+        if (p.Cooldown <= 0 && p.Chat <= 0 && !p.Sheltering && p.Body.Visible) Meet(p);
     }
 
     private void Start(Walker p)
@@ -187,6 +198,7 @@ internal sealed partial class StreetLife
         if (p == _guest || p == _vendor) _guest = null;
         p.Leaving = false;
         p.Stops = 0;
+        p.Nook = null;
         p.WaitingLook = Vector3.Zero;
         p.Depart = p.Wait = p.Rest = 0;
         p.Pickup = p == _curbWalker && p.Person.Goal == Errand.Queue;
@@ -265,22 +277,41 @@ internal sealed partial class StreetLife
     private static void FaceToward(Walker p, Vector3 direction, float dt)
     {
         if (p.Person.Job == Trade.Vendor) return;
-        if (direction.LengthSquared() < .001f) return;
+        // Nowhere in particular: a turn already begun comes to rest.
+        if (direction.LengthSquared() < .001f) direction = Vector3.Forward.Rotated(Vector3.Up, p.Body.Rotation.Y + p.Swing * .12f);
         float yaw = Mathf.Atan2(-direction.X, -direction.Z);
+        if (p.Shape is not null) { p.Toward = yaw; return; }
         float current = p.Body.Rotation.Y;
         float turn = Mathf.AngleDifference(current, yaw);
         float limit = p.InHall ? dt * 3.2f : p.Stops > 0 ? dt * 4.5f : Mathf.Pi;
         p.Body.Rotation = Vector3.Up * (current + Mathf.Clamp(turn * Math.Min(1, dt * 6), -limit, limit));
     }
 
-    private static void Stand(Walker p, float dt, Vector3 look)
+    private void Stand(Walker p, float dt, Vector3? look)
     {
-        p.Speed = 0;
-        p.Body.Velocity = Vector3.Zero;
-        FaceToward(p, look, dt);
+        // The last step is walked to its end.
+        if (p.Shape is not null && !p.Standing && p.Speed > .08f && Coast(p, dt)) return;
+        p.Speed = p.Aside = p.Dodge = 0;
+        p.Past = null;
+        p.Body.Velocity = p.Going = Vector3.Zero;
+        if (p.Nook is { } nook) Sidle(p, nook, dt);
+        if (look is { } way) FaceToward(p, way, dt);
         if (p.Standing) return;
         p.Standing = true;
-        p.Motion!.Seek(p.Cycle + 1d / 30, true);
+        p.Motion?.Seek(p.Cycle + 1d / 30, true);
+    }
+
+    private bool Coast(Walker p, float dt)
+    {
+        p.Speed = Mathf.MoveToward(p.Speed, 0, dt * 2.7f);
+        var way = -p.Body.Basis.Z;
+        if (p.Body.Visible && p.Body.TestMove(p.Body.Transform, way * .12f)) return false;
+        Carried(p);
+        var step = Beside(p, way * p.Speed * dt);
+        p.Body.Position = Ground(p.Body.Position + step);
+        p.Going = step / dt;
+        Stride(p, step.Length(), backing: false, covered: false);
+        return true;
     }
 
     private void Act(Walker p, float dt, bool watch)
@@ -288,7 +319,7 @@ internal sealed partial class StreetLife
         if (p.Over is { } over && over.Step(this, p, dt)) return;
         if (watch || p.Chat > 0)
         {
-            Stand(p, dt, watch ? Vector3.Zero : p.Look - p.Body.Position);
+            Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here);
             return;
         }
         if (p.Depart > 0 && !p.Sheltering)
@@ -299,6 +330,7 @@ internal sealed partial class StreetLife
                 p.Leaving = true;
                 p.Target = p.NextStop;
                 p.Wait = 0;
+                p.Nook = null;
             }
         }
         if (!p.Person.Travelling && !p.Sheltering && !p.Leaving)
@@ -309,7 +341,8 @@ internal sealed partial class StreetLife
         var end = p.Sheltering ? p.Awning : p.Target;
         var delta = end - p.Body.Position;
         delta.Y = 0;
-        if (delta.LengthSquared() > .0225f)
+        // A step to the side of it, up to the window, is still there.
+        if (delta.LengthSquared() > (p.Nook is null ? .0225f : 1.4f))
         {
             Walk(p, dt, delta);
             return;
@@ -324,6 +357,7 @@ internal sealed partial class StreetLife
         {
             p.Corners--;
             NextArc(p);
+            Walk(p, dt, (p.Target - p.Body.Position) with { Y = 0 });
             return;
         }
         Stand(p, dt, p.Facing);
@@ -332,10 +366,17 @@ internal sealed partial class StreetLife
 
     private void Walk(Walker p, float dt, Vector3 delta)
     {
-        var heading = delta.Normalized();
         var body = p.Body;
-        FaceToward(p, heading, dt);
-        float pace = p.Person.Job == Trade.Pilgrim ? 1.06f :
+        bool near = body.Visible;
+        p.Nook = null;
+        if (near) Carried(p);
+        var heading = Lane(p, delta, delta.Normalized());
+        p.Held = Math.Max(0, p.Held - dt);
+        if (!near) (p.Dodge, p.Slow, p.Past) = (0, 1, null);
+        else if (!p.InHall && (_tick + p.Person.Id) % 4 == 0) Round(p, heading);
+        var left = LeftOf(heading);
+        FaceToward(p, p.Shape is null ? heading : heading + left * (p.Aside * .5f), dt);
+        float pace = p.Person.Job == Trade.Pilgrim ? p.ByWall ? .82f : 1.06f :
             p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
         if (!covered && _day.Rain > 0)
@@ -344,22 +385,46 @@ internal sealed partial class StreetLife
             pace *= 1 - _day.Rain * Math.Clamp(.84f - surface.Grip(_day.Rain), 0, .45f) * .45f;
         }
         // Keep the walk in phase with distance and the turn in phase with the feet.
-        float alignment = Math.Max(0, -body.Basis.Z.Dot(heading));
-        float approach = p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f);
-        // Never carry speed backwards into a turn when the destination changes.
-        p.Speed = alignment <= 0 ? 0 : Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
+        var ahead = -body.Basis.Z;
+        float alignment = Math.Max(0, ahead.Dot(heading));
+        float approach = (p.Corners > 1 ? pace : Math.Min(pace, .28f + delta.Length() * 1.8f)) * p.Slow;
+        p.Aside = Mathf.MoveToward(p.Aside, p.Dodge, dt * 1.6f);
+        var aside = left * p.Aside;
+        if (p.Pass is { About: true } q)
+        {
+            q.Errand = Crowds.Passage.Plan(heading * approach);
+            approach *= q.Pace;
+            aside += new Vector3(q.Drift.X, 0, q.Drift.Y);
+        }
+        // Never carry speed backwards into a turn when the destination changes: a figure walks on the way it still faces.
+        bool shaped = p.Shape is not null;
+        p.Speed = alignment <= 0 && !shaped ? 0 : Mathf.MoveToward(p.Speed, approach * alignment, dt * 3);
+        var way = shaped ? ahead.Lerp(heading, Mathf.SmoothStep(.1f, .75f, alignment)).Normalized() : heading;
         var start = body.Position;
-        bool blocked = body.TestMove(body.Transform, heading * .26f);
+        var velocity = way * p.Speed + aside;
+        bool blocked = near && body.TestMove(body.Transform, (velocity.LengthSquared() > .01f ? velocity.Normalized() : heading) * .26f);
+        // Straight on is shut, but there is a way round.
+        if (blocked && Math.Abs(p.Dodge) > .05f && !body.TestMove(body.Transform, left * (Math.Sign(p.Dodge) * .09f)))
+            (blocked, velocity, p.Speed) = (false, aside, Mathf.MoveToward(p.Speed, 0, dt * 6));
         if (!blocked)
         {
-            body.Velocity = heading * p.Speed;
-            body.MoveAndSlide();
-            body.Position = Ground(body.Position);
+            velocity = Beside(p, velocity * dt) / dt;
+            if (near)
+            {
+                body.Velocity = velocity;
+                body.MoveAndSlide();
+                body.Position = Ground(body.Position);
+            }
+            else body.Position = Ground(body.Position + velocity * dt);
         }
+        else if (p.Stuck > .15f) Part(p, dt);
         float step = start.DistanceTo(body.Position);
+        p.Going = (body.Position - start) with { Y = 0 } / dt;
+        p.Stuck = alignment > .5f && step < dt * .12f ? p.Stuck + dt : Math.Max(0, p.Stuck - 2 * dt);
         if (blocked || p.Speed > .25f && step < dt * .05f)
         {
-            Stand(p, dt, heading);
+            // Turned already in this step.
+            Stand(p, dt, null);
             p.Wait += dt;
             // Somebody stands in the way round: a step aside, and past them.
             if (p.Wait > .7f && p.Corners > 1 && p.Person.Job == Trade.Pilgrim)
@@ -389,19 +454,35 @@ internal sealed partial class StreetLife
     {
         p.Wait = 0;
         // Release the additive standing pose before the next stride owns those bones.
-        if (p.Standing) p.Expression!.Release();
+        if (p.Standing) p.Expression?.Release();
         p.Standing = false;
-        double cycleLength = p.Style % 2 == 0 ? 1.60 : 1.50;
-        int previous = (int)(2 * p.Stride / cycleLength);
-        p.Stride += step;
-        double phase = p.Stride / cycleLength % 1;
-        p.Motion!.Seek(p.Cycle * (backing ? 1 - phase : phase), true);
-        if ((int)(2 * p.Stride / cycleLength) != previous)
+        bool foot;
+        if (p.Shape is { } s)
+        {
+            p.Stride += step;
+            s.Speed += (p.Speed - s.Speed) * .15f;
+            if (s.Speed > .12f) s.Begin(Gait(p));
+            if (!Asan.Acting.Gait(s.Clip)) return;
+            foot = s.Cover(backing ? -step : step);
+        }
+        else
+        {
+            double cycleLength = p.Style % 2 == 0 ? 1.60 : 1.50;
+            int previous = (int)(2 * p.Stride / cycleLength);
+            p.Stride += step;
+            double phase = p.Stride / cycleLength % 1;
+            p.Motion!.Seek(p.Cycle * (backing ? 1 - phase : phase), true);
+            foot = (int)(2 * p.Stride / cycleLength) != previous;
+        }
+        if (foot && p.Body.Visible)
             Contacts.Foot(p.Body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
+    private static Asan.Clip Gait(Walker p) => p.OnWheels ? Asan.Clip.WalkWheels : p.Beads ? Asan.Clip.WalkBeads : Asan.Clip.Walk;
+
     private void Arrive(Walker p, float dt)
     {
+        if (p.Rest == 0 && !p.Pickup) StandAside(p, AtWindow(p) ? .56f : .5f);
         p.Rest += dt;
         if (p.Rest < (p.InHall ? .7f : p.Pickup ? 1.1f : 2.1f + p.Person.Id % 4 * .42f)) return;
         if (p.Pickup)

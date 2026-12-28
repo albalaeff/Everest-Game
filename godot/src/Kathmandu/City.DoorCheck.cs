@@ -28,6 +28,7 @@ public partial class City
             float previousDelta = 0;
             bool acted = false;
             GD.Print($"KTM DOOR {name} from frame {Engine.GetFramesDrawn()}");
+            ulong looked = Engine.GetPhysicsFrames(), drawn = looked;
             for (int i = 0; i < 3000 && (AtDoor || Fade > 0 || _shotLeft > 0); i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -44,13 +45,17 @@ public partial class City
                 // Frames come unevenly: over a thirtieth of a second, a cut still shows as a leap.
                 if (since >= 1 / 30f)
                 {
-                    float turn = _camera.GlobalBasis.GetRotationQuaternion().AngleTo(eye.Basis.GetRotationQuaternion()) / since;
+                    // A slow machine catches up with several ticks in one frame, and the eyes have moved for all of them.
+                    float passed = Mathf.Max(since, (drawn - looked) / (float)Engine.PhysicsTicksPerSecond);
+                    float turn = _camera.GlobalBasis.GetRotationQuaternion().AngleTo(eye.Basis.GetRotationQuaternion()) / passed;
                     // The camera that follows a walker darts ahead of walls. Not a matter of the door.
-                    if (_driverView || _boarding != null) fastest = Mathf.Max(fastest, _camera.GlobalPosition.DistanceTo(eye.Origin) / since);
+                    if (_driverView || _boarding != null) fastest = Mathf.Max(fastest, _camera.GlobalPosition.DistanceTo(eye.Origin) / passed);
                     if (turn > spin) (spin, whirl) = (turn, _boarding?.Time ?? -1);
                     eye = _camera.GlobalTransform;
                     since = 0;
+                    looked = drawn;
                 }
+                drawn = Engine.GetPhysicsFrames();
             }
             GD.Print($"KTM DOOR {name} to frame {Engine.GetFramesDrawn()}: grip {grip * 1000:F0} mm at {late:F2} s, eyes {fastest:F1} m/s {spin:F1} rad/s at {whirl:F2} s, door {open:F2}");
             verify(!AtDoor && Vehicle.Door.Angle == 0, name + " ends with the door shut");

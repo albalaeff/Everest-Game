@@ -3,6 +3,8 @@ render_mode cull_disabled;
 // Asan's crowd. Each figure is one instance: INSTANCE_CUSTOM = two rows of the bone texture, the
 // blend between them and a seed; the instance colour = its main dye, with a bit mask of props in alpha.
 uniform sampler2D bones : filter_nearest, repeat_disable;
+// Those close by are posed afresh every frame, a row each. A row number below zero means one of these.
+uniform sampler2D live : filter_nearest, repeat_disable;
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -21,6 +23,7 @@ vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
 // The three rows of a bone's matrix, kept as columns.
 mat4 joint(int b, int row, int next, float t) {
+	if (row < 0) return mat4(texelFetch(live, ivec2(b * 3, -1 - row), 0), texelFetch(live, ivec2(b * 3 + 1, -1 - row), 0), texelFetch(live, ivec2(b * 3 + 2, -1 - row), 0), vec4(0.));
 	mat4 a = mat4(texelFetch(bones, ivec2(b * 3, row), 0), texelFetch(bones, ivec2(b * 3 + 1, row), 0), texelFetch(bones, ivec2(b * 3 + 2, row), 0), vec4(0.));
 	if (t < .004) return a;
 	mat4 c = mat4(texelFetch(bones, ivec2(b * 3, next), 0), texelFetch(bones, ivec2(b * 3 + 1, next), 0), texelFetch(bones, ivec2(b * 3 + 2, next), 0), vec4(0.));
@@ -34,7 +37,7 @@ vec3 second(float seed) {
 }
 
 void vertex() {
-	int row = int(INSTANCE_CUSTOM.x + .5), next = int(INSTANCE_CUSTOM.y + .5);
+	int row = int(floor(INSTANCE_CUSTOM.x + .5)), next = int(floor(INSTANCE_CUSTOM.y + .5));
 	ivec4 b = ivec4(CUSTOM0 * 255. + .5);
 	mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
 	if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;

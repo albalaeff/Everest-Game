@@ -50,8 +50,10 @@ internal static class BoudhaPlan
 
     /// <summary>The stairs in the middle of each side of the plinths: between the cheeks, and a tread's depth.</summary>
     internal static readonly (float Wide, float Tread)[] Stairs = [(3, .31f), (2.6f, .3f), (2.2f, .3f)];
+    /// <summary>Guru Lhakhang in the northern row, beside the great wheel room.</summary>
+    internal const float GuruLhakhang = 24.5f;
     /// <summary>Two monasteries take the place of two houses each: the middle of each, counted in houses from the south.</summary>
-    internal static readonly float[] Gompas = [24.5f, 5.5f];
+    internal static readonly float[] Gompas = [GuruLhakhang, 5.5f];
 
     /// <summary>The foot of the dome, the harmika's square and where it stands, the first of the thirteen steps, the parasol, the very top.</summary>
     internal const float DomeFoot = 8.3f, DomeRadius = 17.2f, DomeHigh = 10.6f, Harmika = 8, HarmikaFoot = 18.4f, Spire = 23.1f, Parasol = 32.6f, Finial = 37.4f;

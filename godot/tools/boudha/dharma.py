@@ -305,7 +305,7 @@ def deer(d):
 
 def dharma(d):
     m = Part(52)
-    # One narrow gilt sill bridges the fall of the dome cornice under all three feet.
+    # One narrow gilt sill joins the three feet above the monastery entrance.
     m.course(
         "gilt",
         [(-1.49, -0.235), (-1.49, 0.235), (1.49, 0.235), (1.49, -0.235)],

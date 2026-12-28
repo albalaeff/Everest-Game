@@ -160,8 +160,8 @@ For optional everyday incidents, draw from the district’s available people and
 | Distance or frequency | Runtime work | What to check |
 | --- | --- | --- |
 | Under 14 m | Existing face and blink updates, nearby greetings and turns. | The speaker faces the listener. Test with the car, a wall and a closed counter between them. |
-| Enter at 65 m, leave at 73 m | Pool by model. Only visible people run movement and local conversations. Admit fewer passers-by at midday, late at night and in heavy rain. | A change of hour must never remove someone in front of the player. A model change must never reset a receipt. |
-| Beyond 73 m | Keep the person, current intent, location and last decision. On return, advance missed needs and re-evaluate the current appointment. | No offscreen sale, no replay of missed walks and no burst of overlapping visits. |
+| Enter at 65 m, leave at 73 m | Most people are drawn [together with Asan's](kathmandu-crowds.md#figures), the ten with a trade of their own from a pool by model. Only near people have a body and hold conversations. Admit fewer passers-by at midday, late at night and in heavy rain. | A change of hour must never remove someone in front of the player. A model change must never reset a receipt. |
+| Beyond 73 m | Seen up to 114 m, they walk on without collisions. Keep the person, current intent, location and last decision. On return, advance missed needs and re-evaluate the current appointment. | No offscreen sale, no replay of missed walks and no burst of overlapping visits. |
 | 0.34–0.52 s per nearby planner | Stagger need and encounter checks. Keep collision and stride at physics cadence. | Block a path, stop beside a counter, return in a different time slot. Check no immediate reversal and no double debit. |
 | Weather and traffic | Reuse a single 384-drop batch and cache nearby roof bounds. Limit distant car work, positional horns and close social checks. | Profile overdraw, allocations, street density and frame-time tails on a representative desktop. A hosted software render cannot establish a 60 FPS hardware result. |
 
