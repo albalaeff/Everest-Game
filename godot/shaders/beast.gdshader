@@ -64,8 +64,8 @@ void fragment() {
 			// Keep both tied to the eye UVs through glances and blinks.
 			float fibre = mix(ray, .5, smoothstep(.001, .003, fine));
 			float lower = 1. - smoothstep(-.52, .25, e.y);
-			float iris = smoothstep(.32, .42, r + .026 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
-			vec3 brown = mix(vec3(.042, .017, .008), vec3(.137, .061, .023), lower);
+			float iris = smoothstep(.43, .53, r + .029 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
+			vec3 brown = mix(vec3(.021, .009, .006), vec3(.078, .031, .014), lower);
 			c = mix(vec3(.002, .0018, .003), brown * (.79 + .42 * fibre), iris);
 			c = mix(c, vec3(.032, .017, .015), smoothstep(.89, 1., r));
 			// A sharp, broken catchlight under the brow. Keep the sky dim
@@ -77,7 +77,7 @@ void fragment() {
 			float spot = length(vec2(offset.x, offset.y + .18 * offset.x) / vec2(.223, .118));
 			float edge = length((offset - vec2(.214, -.11)) / vec2(.066, .089));
 			float window = (.88 * (1. - smoothstep(.36, 1.1, spot)) + .29 * (1. - smoothstep(.24, 1.1, edge))) * smoothstep(.22, .76, glint.z);
-			EMISSION = vec3(.032, .012, .004) * lower * iris + exposed *
+			EMISSION = vec3(.013, .005, .002) * lower * iris + exposed *
 				(vec3(.003, .005, .009) * sky + vec3(.75, .90, 1.) * window);
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
@@ -101,10 +101,11 @@ void fragment() {
 		rough = mix(.30, .42, far);
 		shine = .55;
 		if (cavalier) {
-			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(11.2, 661.);
-			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(5.8, 6.4));
-			float slit = abs(q.y + 3.9 - .12 * q.x) / 1.85 + abs(q.x - 6.) / 10.;
-			float groove = abs(v_bind.x) * 950. + smoothstep(.655, .669, v_bind.y);
+			vec2 q = vec2(abs(v_bind.x), v_bind.y) * 1000. - vec2(12.4, 661.);
+			float opening = length(vec2(q.x + .21 * q.y, q.y) / vec2(6.1, 6.4));
+			// The outer wing curls over a narrow, upturned vent.
+			float slit = abs(q.y + 4.6 - .036 * q.x * q.x) / 1.75 + abs(q.x - 6.) / 12.;
+			float groove = abs(v_bind.x) * 1120. + smoothstep(.652, .669, v_bind.y);
 			float depth = min(min(opening, slit), groove);
 			float recess = 1. - smoothstep(.64, 1.19, depth);
 			// The tops of the pebbles are smoother and wetter than the
@@ -137,6 +138,9 @@ void fragment() {
 		}
 	} else if (kind == 4) {
 		c = mix(vec3(.62, .54, .40), vec3(.40, .29, .15), smoothstep(.3, .8, soft_noise(v_bind * 300.)) * .7);
+		// The baked light was measured with the lips closed. The visible
+		// tooth tips pick up reflected light when the jaw drops.
+		if (cavalier) open = max(open, .32 * smoothstep(.378, .412, -v_bind.z));
 		rough = .28;
 		shine = .5;
 	} else if (kind == 5) {

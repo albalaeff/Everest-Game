@@ -67,13 +67,13 @@ def face(p, jaw=0):
     pad = np.exp(-(((out - 0.014) / 0.016) ** 2))
     edge = smooth(0.654, 0.634, y)
     ahead += jowl * (0.003 + 0.005 * pad - 0.002 * edge)
-    high -= jowl * (0.003 + 0.009 * smooth(0, 0.017, out) + 0.002 * edge)
-    wide += x * jowl * (0.09 + 0.065 * edge)
+    high -= jowl * (0.005 + 0.006 * smooth(0.002, 0.017, out) + 0.002 * edge)
+    wide += x * jowl * (0.025 + 0.045 * edge)
     # Keep the lower rim nearly level along the incisors. Round the chin
     # underneath it and set the sides back inside the loose upper lips.
     chin = jaw * front * smooth(0.656, 0.635, y)
-    high -= chin * (0.006 + 0.003 * smooth(0.007, 0.021, out))
-    ahead += chin * (0.004 * smooth(0.020, 0.003, out) - 0.002 * edge)
+    high -= chin * (0.006 + 0.001 * smooth(0.006, 0.021, out))
+    ahead += chin * (0.003 * smooth(0.024, 0.001, out) - 0.002 * edge)
     wide -= x * chin * 0.055
     high -= 0.005 * smooth(0.644, 0.620, y) * smooth(0.361, 0.405, f)
     # A low, rounded triangle with a fuller bottom edge. Broaden the
@@ -82,15 +82,18 @@ def face(p, jaw=0):
     lower = smooth(0.669, 0.662, y)
     # Narrow the outer rim towards the base and sweep its corners back up.
     base = smooth(0.665, 0.657, y)
-    wide += x * leather * (0.027 + (0.43 * lower - 0.66 * base) * smooth(0.020, 0.008, out))
+    wide += x * leather * (0.14 + (0.46 * lower - 0.60 * base) * smooth(0.020, 0.008, out))
     top = 0.662 + 1.50 * (y - 0.668) + 0.002 * smooth(0.002, 0.011, out)
     top += lower * (0.0057 * smooth(0.002, 0.011, out) - 0.0025)
     high += (top - high) * leather
-    ahead += 0.011 * leather
+    # Turn the underside back into the philtrum. Project the nose itself
+    # clear of the white hairs below, even with the head tipped upward.
+    tip = smooth(0.453, 0.465, f) * smooth(0.652, 0.668, y)
+    ahead += leather * (0.003 + 0.013 * smooth(0.648, 0.666, y) + 0.004 * tip)
     # Match the shaded nares in beast.gdshader, including their sloping
     # walls and the central groove running down to the upper lip.
     offset = high - 0.661
-    r = np.hypot((abs(wide) - 0.0112 + 0.21 * offset) / 0.0058, offset / 0.0064)
+    r = np.hypot((abs(wide) - 0.0124 + 0.21 * offset) / 0.0061, offset / 0.0064)
     ahead -= leather * (
         0.0045 * smooth(1.22, 0.25, r)
         + 0.0016 * smooth(0.003, 0, abs(wide)) * smooth(0.670, 0.651, high)
@@ -197,7 +200,7 @@ def save(folder):
     # the nose soft all the way to the lip, with longer ends on the sides.
     muzzle = smooth(0.388, 0.420, -z) * smooth(0.672, 0.649, y) * smooth(0.627, 0.640, y)
     muzzle *= h.kind == 0
-    hair += (0.005 + 0.006 * smooth(0, 0.021, abs(x))) * muzzle + paws * 0.026
+    hair += (0.004 + 0.006 * smooth(0, 0.021, abs(x))) * muzzle + paws * 0.026
     hair += 0.008 * smooth(0.639, 0.619, y) * smooth(0.375, 0.420, -z)
     comb += np.c_[1.6 * np.tanh(90 * x) * muzzle, -3.0 * muzzle, -0.45 * muzzle]
     grow = hair * smooth(0.004, 0.042, y) * (1 - bare) ** 2 * (h.kind == 0)
