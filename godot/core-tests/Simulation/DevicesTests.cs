@@ -25,17 +25,17 @@ internal static class Carried
 
     public const double Hour = 60 * 60;
 
-    /// <summary>Anna sets off at 03:00 on a mountain whose clock runs 60 times faster than play: a
+    /// <summary>Anna normally sets off at 03:00 on a mountain whose clock runs 60 times faster than play: a
     /// step is three of its seconds, and the clock has taken it by the time the devices read the
     /// hour.</summary>
-    public static (Expedition Expedition, Devices Devices, DeviceSlope Slope) Climb(DeviceNumbers? numbers = null)
+    public static (Expedition Expedition, Devices Devices, DeviceSlope Slope) Climb(DeviceNumbers? numbers = null, string time = "03:00")
     {
         var clock = new MountainClock(60);
         var slope = new DeviceSlope();
         var devices = new Devices(numbers ?? Numbers, clock, slope);
         var scenario = new Scenario(1, ["anna"], new Dictionary<string, JsonElement>
         {
-            [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", "03:00")),
+            [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", time)),
             [Devices.RuleName] = Devices.StartState(new DeviceStart(["anna"])),
         });
         return (Expedition.Start(scenario, [clock, devices]), devices, slope);
@@ -147,6 +147,27 @@ public class TheTrackerTests
         Assert.Equal(3 * 3600 + 1203, tracker.Last);
         // 401 steps of three seconds out of a battery of 7,200.
         Expect.Close(1 - 401 * 3 / 7200.0, tracker.Charge, 9);
+    }
+
+    [Theory]
+    [InlineData(8, 6, "03:00", 9, 1, 10803)]
+    [InlineData(12, 9, "03:00", 12, 2, 10812)]
+    [InlineData(8, 5, "03:00", 9, 2, 10808)]
+    [InlineData(59, 56, "23:59", 60, 2, 86399)]
+    public void RecordsTrackPointsOnlyWhileTheBatterySuppliesPower(
+        double life, double interval, string time, double elapsed, int points, double last)
+    {
+        var numbers = Carried.Numbers with { Life = life, Interval = interval };
+        var (expedition, devices, _) = Carried.Climb(numbers, time);
+        expedition.Advance([Carried.Press(TrackerCommand.Track)]);
+        Carried.Pass(expedition, elapsed - 3);
+
+        var flat = devices.Tracker("anna");
+        Assert.Equal(0, flat.Charge);
+        Assert.Equal(points, flat.Points);
+        Expect.Close(last, flat.Last ?? double.NaN, 8);
+        expedition.Advance();
+        Assert.Equal(flat, devices.Tracker("anna"));
     }
 
     [Fact]
