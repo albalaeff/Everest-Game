@@ -84,8 +84,15 @@ public sealed partial class MountainClock : IRule
     public void Load(JsonElement state)
     {
         var save = JsonState.To<ClockSave>(state);
-        _intoTheDay = SecondsOf(save.Time);
-        _began = new ClockStart(DateOf(save.Date), save.Time);
+        if (save.Steps < 0 || !double.IsFinite(save.Skipped) || save.Skipped < 0)
+        {
+            throw new ArgumentException("Saved mountain clock counters must be non-negative and finite", nameof(state));
+        }
+
+        var intoTheDay = SecondsOf(save.Time);
+        var began = new ClockStart(DateOf(save.Date), save.Time);
+        _intoTheDay = intoTheDay;
+        _began = began;
         _steps = save.Steps;
         _skipped = save.Skipped;
     }

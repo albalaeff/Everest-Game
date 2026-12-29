@@ -174,6 +174,9 @@ public partial class City
         float outside = Mathf.SmoothStep(0, 1, _viewTravel) * Mathf.SmoothStep(.52f, 1.27f, _followDistance);
         if (outside <= 0)
         {
+            // A momentary obstruction can force the lens all the way to the
+            // eye before the blend finishes. Resume from the displayed view.
+            _viewTravel = 0;
             _followDistance = 0;
             SetOnFootView(eye, eyeFov, false);
             return;

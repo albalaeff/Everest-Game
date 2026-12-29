@@ -88,6 +88,14 @@ The valley is compressed to match the street plan. The four main ridges blend th
 
 Footsteps follow the ground under you. Running changes the rhythm and weight of the steps. Nearby pedestrians have their own positional footsteps. On a wet street, listen for a splash when a moving tyre crosses standing water. Switch between cockpit and chase views with **C** to hear how the cabin softens outdoor sounds.
 
+### A shower at Boudhanath
+
+Stand on the south side of the circuit, face the dome and press **F7**. The front takes seven seconds to arrive. Leave it on for another five seconds to fill the deeper pools. Press **F7** again to watch the drops ease, the sun reappear and the stone dry. Water can remain in a depression for about four minutes of play. F7 reverses the manual front. It leaves showers on the city clock alone.
+
+Walk from an open patch of paving under a striped shop awning. Look for a dry strip at the threshold, a change in the sound of the rain and a gradual change in exposure. Turn back toward the dome. The nearest large pools on the circuit reflect a local cubemap of the shrine. Small pools outside the capture use the sky. The sky and dampness also drive a short-lived layer of vapour near the ground.
+
+For a remote check, the branch run of [Kathmandu candidate review](../.github/workflows/kathmandu-review.yml) takes a matching set of morning, storm and clearing views, then checks cover, support and contact counts. Its frame timings are wall times on a fixed-step Windows software renderer. A separate hardware trace is needed to measure player frame pacing.
+
 The passport rustles as the clerk opens and closes it. The reader beeps at the end of the scan. Listen for the zip when opening the bag and the till after a successful purchase. During a shower, the wipers follow the blades on the glass. When the car hits something, the force of the knock depends on its change in velocity.
 
 ## Shops and saves

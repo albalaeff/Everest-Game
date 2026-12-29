@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/city_weather.gdshaderinc"
 
 // The traffic policeman's shirt, trousers and shoes (tools/people/paint.py), with the weave that shows close by.
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic;
@@ -17,7 +18,8 @@ void fragment() {
 	// The sheet already carries the pocket, seam and pressed trouser folds.
 	// Lift the exposed crests and keep water longer in the recesses.
 	float crest = (thread.a - .5) * fabric;
-	float damp = wet * clamp(1. - .45 * crest, .7, 1.);
+	float damp = max(Wetness, .4 * wet) * clamp(1. - .45 * crest, .7, 1.);
+	if (damp > 0. && length(VERTEX) < 32.) damp *= city_exposure((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz);
 	float grazing = 1. - clamp(abs(dot(VIEW, NORMAL)), 0., 1.);
 	vec3 cotton = mix(colour, vec3(.46, .44, .41), .031 * grazing * grazing * fabric * (1. - damp));
 	ALBEDO = cotton * (1. + .68 * crest) * mix(1., .62, damp);
@@ -29,5 +31,5 @@ void fragment() {
 	NORMAL_MAP = normal;
 	NORMAL_MAP_DEPTH = 1.1;
 	ROUGHNESS = mix(dull, thread.b, fabric * .58) * mix(1., .55, damp);
-	SPECULAR = mix(.5, .28, step(.5, dull));
+	SPECULAR = mix(.5, .28 + .055 * damp, step(.5, dull));
 }

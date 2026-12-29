@@ -152,7 +152,7 @@ internal static class Looks
         ulong staged = Time.GetTicksMsec();
         var table = chosen.Where(t => rigs.ContainsKey(t.Rig)).ToArray();
         var looks = new Look[table.Length];
-        var meshes = new (ImporterMesh Mesh, Vector3[] At, Vector3[] Normal)[table.Length];
+        var meshes = new CutMesh[table.Length];
         Parallel.For(0, table.Length, i =>
         {
             var (id, cut, role, dyes) = table[i];
@@ -170,6 +170,7 @@ internal static class Looks
         var bones = moves.Select(m => ImageTexture.CreateFromImage(m.Bones)).ToArray();
         foreach (var m in moves) m.Bones.Dispose();
         var textiles = Textiles.Loom();
+        var pores = Complexion.Pores();
         var materials = list.Select((rig, i) =>
         {
             var m = new ShaderMaterial { Shader = shader };
@@ -177,6 +178,7 @@ internal static class Looks
             m.SetShaderParameter("shins", new Vector2I(rig.Legs[0].Lower, rig.Legs[1].Lower));
             m.SetShaderParameter("body_map", rig.BodyMap);
             m.SetShaderParameter("head_map", rig.HeadMap);
+            m.SetShaderParameter("pores", pores);
             m.SetShaderParameter("head_bumps", rig.HeadBumps);
             if (rig.HairMap is not null) m.SetShaderParameter("hair_map", rig.HairMap);
             m.SetShaderParameter("grain", grain);
@@ -222,13 +224,15 @@ internal static class Looks
         return moves;
     }
 
-    private static ArrayMesh[] Levels((ImporterMesh Mesh, Vector3[] At, Vector3[] Normal) cut)
+    private readonly record struct CutMesh(ImporterMesh Mesh, Vector3[] At, Vector3[] Normal, int[] Portrait, int[] Hats);
+
+    private static ArrayMesh[] Levels(CutMesh cut)
     {
         var mesh = cut.Mesh;
         var made = new ArrayMesh[4];
         using var arrays = mesh.GetSurfaceArrays(0);
         // Clothes are thinned out with distance, faces only where they are a few pixels high. The last one casts the shadows.
-        int[][] budget = [[int.MaxValue, int.MaxValue], [3400, int.MaxValue], [850, 900], [2200, 900]];
+        int[][] budget = [[int.MaxValue, int.MaxValue, int.MaxValue], [3400, int.MaxValue, int.MaxValue], [850, 900, 240], [2200, 900, 300]];
         for (int level = 0; level < made.Length; level++)
         {
             int[] Thin(int surface)
@@ -238,7 +242,11 @@ internal static class Looks
                 for (int l = 0; l < mesh.GetSurfaceLodCount(surface) && index.Length / 3 > budget[level][surface]; l++) index = mesh.GetSurfaceLodIndices(surface, l);
                 return index;
             }
-            made[level] = Pack(arrays, cut.At, cut.Normal, [.. Thin(0), .. Thin(1)]);
+            // Close detail grows out of the very same edges used at street distance.
+            // The lining and crown keep their exact fit through both levels.
+            int[] head = level == 0 ? cut.Portrait : Thin(1);
+            int[] hat = level < 2 || cut.Hats.Length == 0 ? cut.Hats : Thin(2);
+            made[level] = Pack(arrays, cut.At, cut.Normal, [.. Thin(0), .. head, .. hat]);
         }
         mesh.Dispose();
         return made;
@@ -267,7 +275,7 @@ internal static class Looks
         arrays[(int)Mesh.ArrayType.Normal] = Take(normal);
         arrays[(int)Mesh.ArrayType.TexUV] = Take(from[(int)Mesh.ArrayType.TexUV].AsVector2Array());
         arrays[(int)Mesh.ArrayType.TexUV2] = Take(from[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
-        foreach (var custom in new[] { Mesh.ArrayType.Custom0, Mesh.ArrayType.Custom1, Mesh.ArrayType.Custom2 })
+        foreach (var custom in new[] { Mesh.ArrayType.Custom0, Mesh.ArrayType.Custom1, Mesh.ArrayType.Custom2, Mesh.ArrayType.Custom3 })
             arrays[(int)custom] = Take(from[(int)custom].AsByteArray(), 4);
         arrays[(int)Mesh.ArrayType.Index] = index;
         var mesh = new ArrayMesh();
@@ -314,10 +322,11 @@ internal static class Looks
         _ => 0
     };
 
-    private static (ImporterMesh, Vector3[], Vector3[]) Tailor(Look look, char cut, int seed, bool beads)
+    private static CutMesh Tailor(Look look, char cut, int seed, bool beads)
     {
         var rig = look.Rig;
         var w = new Wardrobe(rig);
+        w.Sculpt(seed, look.Role);
         w.Lower(cut, seed);
         float hip = rig.Bind[rig.Legs[0].Upper].Origin.Y, knee = rig.Bind[rig.Legs[0].Lower].Origin.Y;
         float waist = rig.Bind[rig.Spine].Origin.Y + .04f, neck = rig.Bind[rig.Neck].Origin.Y;
@@ -595,7 +604,7 @@ internal static class Looks
         look.Bulk = w.Girth();
         (look.Behind, look.Ahead) = w.Length(pose);
         look.PassageBack = Clearance(rig.Id + cut);
-        var mesh = w.Mesh(out var at, out var normal);
-        return (mesh, at, normal);
+        var mesh = w.Mesh(out var at, out var normal, out var portrait, out var hats);
+        return new(mesh, at, normal, portrait, hats);
     }
 }

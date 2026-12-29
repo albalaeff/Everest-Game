@@ -404,17 +404,18 @@ internal sealed partial class Traveller
 
     // Test the clothes and bare hands in the actual
     // camera frustum, excluding the hidden face and the shadow-only copy.
-    internal bool BodyInView(Camera3D camera)
+    internal bool BodyInView(Camera3D camera, float depth = float.PositiveInfinity)
     {
         using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
         var world = _skin.GlobalTransform;
+        var local = camera.GlobalTransform.AffineInverse() * world;
         for (int surface = 0; surface < pose.GetSurfaceCount(); surface++)
         {
             if (surface == FaceSurface) continue;
             using var arrays = pose.SurfaceGetArrays(surface);
             var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             foreach (var point in points)
-                if (camera.IsPositionInFrustum(world * point)) return true;
+                if (-(local * point).Z <= depth && camera.IsPositionInFrustum(world * point)) return true;
         }
         return false;
     }

@@ -126,6 +126,21 @@ public class MountainClockTests
     }
 
     [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, -1)]
+    public void RefusesToRestoreNegativeClockProgress(int steps, double skipped)
+    {
+        var clock = Clocks.A();
+        clock.Advance();
+        clock.Skip(Clocks.Hour);
+        var before = clock.Save();
+        var invalid = JsonState.From(new { Date = "0001-01-01", Time = "00:00", Steps = steps, Skipped = skipped });
+
+        Assert.Throws<ArgumentException>(() => clock.Load(invalid));
+        Expect.SameJson(before, clock.Save());
+    }
+
+    [Theory]
     [InlineData("four")] // a time in words
     [InlineData("4:00")] // a time without its leading nought
     [InlineData("24:00")] // an hour past the day

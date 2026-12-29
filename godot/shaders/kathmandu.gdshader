@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://shaders/city_weather.gdshaderinc"
 #include "res://shaders/shop_signs.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -111,7 +112,9 @@ void fragment() {
         float horizon = (INV_VIEW_MATRIX * vec4(ray,0.)).y;
         paint += vec3(0.085,0.14,0.19) * smoothstep(-0.2,0.85,horizon);
         paint *= 0.67+0.33*smoothstep(0.05,0.30,fract(wall.y/3.1));
-        rough = mix(.22,.12,rainfall);
+        float damp = max(Wetness, .4 * rainfall);
+        if (damp > 0. && length(VERTEX) < 24.) damp *= city_exposure(world);
+        rough = mix(.22, .12, damp);
         if (kind == 14.) {
             float reveal = smoothstep(0., .09, min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y)));
             float blinds = step(.58 + .28*fitting.x, UV.y);
@@ -145,7 +148,10 @@ void fragment() {
     } else if (kind == 4.0) {
         paint = (paint*2.7+0.13)*texture(shutter,vec2(uv.x,-uv.y)/2.3).rgb;
         wear *= 0.85 + 0.15*sin(wall.y*88.)*(1.0-smoothstep(8.,32.,length(VERTEX)));
-        rough = 0.56;
+        float damp = Wetness;
+        if (damp > 0. && length(VERTEX) < 24.) damp *= city_exposure(world);
+        rough = 0.56 - .16 * damp;
+        wear *= 1. - .12 * damp;
     } else if (kind == 7.0) {
         wear = 0.56 + 0.35*grit + 0.59*patina;
     } else if (kind == 8.0) {
@@ -193,7 +199,13 @@ void fragment() {
         paint = mix(paint, vec3(.21,.17,.13), peel * (kind == 9. ? .76 : .21));
         paint = mix(paint,vec3(.074,.10,.043),damp * smoothstep(.39,.75,patina)*.77);
         wear *= (1.-.36*crack) * (1.-.21*smoothstep(.72,.93,streak) * cloud);
-        rough = .87 - .19*rainfall;
+        // Water gathers along the existing streaks. Keep the inset lintels
+        // and returns behind a shelter at their dry colour and roughness.
+        float water = max(Wetness, .4 * rainfall);
+        if (water > 0. && length(VERTEX) < 24.) water *= city_exposure(world);
+        water *= .48 + .52 * smoothstep(.47, .8, streak * .75 + .25 * cloud);
+        rough = .87 - .21 * water;
+        wear *= 1. - .17 * water;
     }
     // Window impostors on rear and flank walls. The front layer fades in on
     // the same solid shell as detailed window instances leave the range.

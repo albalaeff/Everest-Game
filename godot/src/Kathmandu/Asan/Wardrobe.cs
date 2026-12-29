@@ -32,6 +32,9 @@ internal sealed partial class Wardrobe
         internal int B0, B1, B2, B3;
         internal float W0, W1, W2, W3;
         internal float Blink;
+        internal uint Muscles;
+        internal bool Fitted, NeckSeam, InnerEdge;
+        internal Vector2 ChestUv;
         // 0 for an anchored seam, 15 for a loose tip. Never sent to the movement controller.
         internal int Free;
         /// <summary>How far down an arm it lies: 0 at the shoulder, 1 at the elbow, below 0 on the trunk.</summary>
@@ -566,6 +569,7 @@ internal sealed partial class Wardrobe
             float d = (u - .56f) / .44f;
             return (sx - .06f * Mathf.SmoothStep(0, .5f, d), over + back * d);
         }, u => -(u < .42f ? Mathf.Lerp(.17f, .11f, u / .42f) : Mathf.Lerp(.11f, .17f, Mathf.SmoothStep(.56f, .8f, u))), 48, 10, new(1.9f, .5f), true, .016f);
+        if (_cut == 'e' && _r.Id == "f016") HeadShawl();
     }
 
     /// <summary>A cook's apron: a bib on the chest, a skirt round the front, and the string it is tied with.</summary>
@@ -600,7 +604,7 @@ internal sealed partial class Wardrobe
 
     internal void Blush(float grey)
     {
-        // Age shows in the hair only: the head's alpha carries it to the shader.
+        // The head's alpha carries greying and age to the shader.
         for (int i = _body; i < _hide.Length; i++)
         {
             var v = _v[i];
@@ -612,6 +616,7 @@ internal sealed partial class Wardrobe
     /// <summary>A child's head is nearly a grown one's size on a smaller body.</summary>
     internal void Child(float size)
     {
+        _headScale = size;
         var c = _r.Bind[_r.Neck].Origin;
         for (int i = _body; i < _v.Count; i++)
         {
@@ -672,9 +677,13 @@ internal sealed partial class Wardrobe
     {
         var skin = pose.Select((p, i) => p * _r.Bind[i].AffineInverse()).ToArray();
         float behind = 0, ahead = 0;
-        foreach (var v in _v)
+        for (int i = 0; i < _v.Count; i++)
         {
-            if (v.Arm || v.Part == Part.Hair) continue;
+            var v = _v[i];
+            if (v.Arm || v.Part == Part.Hair || v.Fitted) continue;
+            // Keep the original support profile for a loaded porter.
+            if (v.Part == Part.Head && i >= _body && i < _head && _cut is 'p' or 'q')
+                v.At = _r.Head.Points[i - _body];
             var at = skin[v.B0] * v.At * v.W0 + skin[v.B1] * v.At * v.W1 + skin[v.B2] * v.At * v.W2 + skin[v.B3] * v.At * v.W3;
             if (v.Part == Part.Head) ahead = Max(ahead, at.Z);
             else if (at.Y > _waist) behind = Max(behind, -at.Z);
@@ -740,7 +749,7 @@ internal sealed partial class Wardrobe
         bool Worn(int i)
         {
             var v = _v[i];
-            if (v.Part is Part.Head or Part.Hair || v.Prop != Prop.Always || v.At.Y < low - .1f || v.At.Y > high + .1f) return false;
+            if (v.Fitted || v.Part is Part.Head or Part.Hair || v.Prop != Prop.Always || v.At.Y < low - .1f || v.At.Y > high + .1f) return false;
             float arm = (limbs.Contains(v.B0) ? v.W0 : 0) + (limbs.Contains(v.B1) ? v.W1 : 0) + (limbs.Contains(v.B2) ? v.W2 : 0) + (limbs.Contains(v.B3) ? v.W3 : 0);
             return arm < .25f;
         }
@@ -749,29 +758,36 @@ internal sealed partial class Wardrobe
     /// <summary>What has been made, for the engine to simplify. It stands there with its knees and elbows bent: made straight, a
     /// skirt or a sleeve would lose the very rows it folds at. <paramref name="at"/> and <paramref name="normal"/> are how it
     /// was cut, which is what is drawn.</summary>
-    internal ImporterMesh Mesh(out Vector3[] at, out Vector3[] normal)
+    internal ImporterMesh Mesh(out Vector3[] at, out Vector3[] normal, out int[] portrait, out int[] hats)
     {
         // Leave out what is hidden and what nothing uses.
+        var close = Portrait();
         var map = new int[_v.Count];
         Array.Fill(map, -1);
         var order = new List<int>();
-        List<int> index = [], face = [];
+        List<int> index = [], face = [], fitted = [];
+        int UseVertex(int i)
+        {
+            if (map[i] < 0) { map[i] = order.Count; order.Add(i); }
+            return map[i];
+        }
         for (int t = 0; t < _i.Count; t += 3)
         {
             int a = _i[t], b = _i[t + 1], c = _i[t + 2];
             if (a == b || b == c || a < _hide.Length && b < _hide.Length && c < _hide.Length && _hide[a] && _hide[b] && _hide[c]) continue;
-            var into = _v[a].Part is Part.Head or Part.Hair ? face : index;
-            foreach (int i in stackalloc[] { a, b, c })
-            {
-                if (map[i] < 0) { map[i] = order.Count; order.Add(i); }
-                into.Add(map[i]);
-            }
+            var into = _v[a].Part is Part.Head or Part.Hair ? face :
+                _v[a].Fitted && _v[b].Fitted && _v[c].Fitted ? fitted : index;
+            into.Add(UseVertex(a));
+            into.Add(UseVertex(b));
+            into.Add(UseVertex(c));
         }
+        portrait = close.Select(UseVertex).ToArray();
+        hats = fitted.ToArray();
         int n = order.Count;
         (at, normal) = (new Vector3[n], new Vector3[n]);
         var uv = new Vector2[n];
         var kind = new Vector2[n];
-        byte[] bones = new byte[n * 4], weights = new byte[n * 4], tint = new byte[n * 4];
+        byte[] detail = new byte[n * 4], bones = new byte[n * 4], weights = new byte[n * 4], tint = new byte[n * 4];
         for (int k = 0; k < n; k++)
         {
             var v = _v[order[k]];
@@ -780,13 +796,42 @@ internal sealed partial class Wardrobe
             kind[k] = new((int)v.Part + 8 * (int)v.Weave + (v.Skirt ? 256 : 0), (int)v.Prop + 16 * v.Dye + 64 * v.Free + Math.Clamp(v.Blink * 20, 0, .45f));
             Join(v, bones.AsSpan(k * 4, 4), weights.AsSpan(k * 4, 4));
             (tint[k * 4], tint[k * 4 + 1], tint[k * 4 + 2], tint[k * 4 + 3]) = (B(v.Tint.R), B(v.Tint.G), B(v.Tint.B), B(v.Tint.A));
-            // Only head vertices ignore tint RGB. Preserve its grey-hair alpha, all garment
-            // channels and the original bone indices, including on simplified meshes.
-            int h = order[k] - _body;
-            if (v.Part == Part.Head && h >= 0 && h < _r.Head.Eyes.Length)
+            if (v.Part == Part.Head)
             {
-                _r.Head.Expression.AsSpan(h * 3, 3).CopyTo(tint.AsSpan(k * 4, 3));
-                kind[k].X += _r.Head.Eyes[h];
+                for (int j = 0; j < 3; j++) tint[4 * k + j] = (byte)(v.Muscles >> (8 * j));
+                kind[k].X += (v.Muscles >> 24) / 1024f;
+            }
+            if (v.Part is Part.Head or Part.Hair)
+            {
+                Vector3 coord = FaceSpace(v);
+                if (v.Part == Part.Hair) tint[4 * k] = B(Mathf.SmoothStep(-35, 27, (coord.X - .5f) * 290));
+                detail[4 * k] = B(coord.X);
+                detail[4 * k + 1] = B(coord.Y);
+                detail[4 * k + 2] = B(coord.Z);
+                detail[4 * k + 3] = B(Contact(v.At));
+                if (_removable)
+                {
+                    // Dye slots are unused on a head. Mark a removable helmet
+                    // and store card displacement in millimetres around byte 128.
+                    kind[k].Y += 16;
+                    if (v.Part == Part.Hair)
+                    {
+                        var delta = Tuck(v.At);
+                        for (int j = 0; j < 3; j++) detail[4 * k + j] = (byte)Math.Clamp(128 + Mathf.RoundToInt(delta[j] * 1000), 0, 255);
+                    }
+                }
+                if (v.NeckSeam)
+                {
+                    detail[4 * k] = B(v.ChestUv.X);
+                    detail[4 * k + 1] = B(v.ChestUv.Y);
+                    detail[4 * k + 2] = 255;
+                    detail[4 * k + 3] = 255;
+                }
+            }
+            else if (v.Fitted)
+            {
+                detail[4 * k] = v.InnerEdge ? (byte)255 : (byte)0;
+                detail[4 * k + 3] = 255;
             }
         }
         // Bytes that add up to one exactly: a hundredth missing would pull a cheek a centimetre towards the feet.
@@ -817,11 +862,17 @@ internal sealed partial class Wardrobe
         {
             var v = _v[order[k]];
             float all = Max(1e-5f, v.W0 + v.W1 + v.W2 + v.W3);
-            foreach (var (bone, weight) in stackalloc[] { (v.B0, v.W0), (v.B1, v.W1), (v.B2, v.W2), (v.B3, v.W3) })
+            // No per-vertex stack allocation on the larger close mesh.
+            void Apply(int bone, float weight)
             {
+                if (weight <= 0) return;
                 turned[k] += bent[bone] * v.At * (weight / all);
                 faced[k] += bent[bone].Basis * v.Normal * weight;
             }
+            Apply(v.B0, v.W0);
+            Apply(v.B1, v.W1);
+            Apply(v.B2, v.W2);
+            Apply(v.B3, v.W3);
             faced[k] = faced[k].Normalized();
         }
         using var arrays = new Godot.Collections.Array();
@@ -833,12 +884,19 @@ internal sealed partial class Wardrobe
         arrays[(int)Godot.Mesh.ArrayType.Custom0] = bones;
         arrays[(int)Godot.Mesh.ArrayType.Custom1] = weights;
         arrays[(int)Godot.Mesh.ArrayType.Custom2] = tint;
+        arrays[(int)Godot.Mesh.ArrayType.Custom3] = detail;
         arrays[(int)Godot.Mesh.ArrayType.Index] = index.ToArray();
         var mesh = new ImporterMesh();
         mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, arrays);
         using var head = arrays.Duplicate();
         head[(int)Godot.Mesh.ArrayType.Index] = face.ToArray();
         mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, head);
+        if (hats.Length != 0)
+        {
+            using var shell = arrays.Duplicate();
+            shell[(int)Godot.Mesh.ArrayType.Index] = hats;
+            mesh.AddSurface(Godot.Mesh.PrimitiveType.Triangles, shell);
+        }
         mesh.GenerateLods(60, 25, []);
         return mesh;
     }

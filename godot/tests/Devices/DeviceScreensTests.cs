@@ -253,6 +253,70 @@ public class DeviceScreensTests
     }
 
     [Fact]
+    public void TheWatchStartsTheResumedTrackAtItsFirstLiveFix()
+    {
+        var pages = new WatchPages();
+        var before = new LastFix(Watch.Reading(AnHourOut with { Along = 150 }), 5450, 100, 50, 150);
+        pages.Locate(0.6, false, () => before);
+        pages.Track(0.25);
+        pages.Press("start", 3600, 600);
+
+        var lost = before with { Reading = before.Reading with { Fix = false }, Along = 450 };
+        pages.Locate(0.6, false, () => lost);
+        Assert.Same(before, pages.Fix);
+        pages.Press("start", 5000, 600);
+        pages.Track(0.25);
+        Assert.False(pages.Paused);
+        Assert.Single(pages.Recorded);
+
+        var regained = new LastFix(Watch.Reading(AnHourOut with { Along = 480 }), 5500, 160, 70, 480);
+        pages.Locate(0.6, false, () => regained);
+        pages.Track(0.8);
+        var later = regained with { Along = 510 };
+        pages.Locate(0.6, false, () => later);
+        pages.Track(0.85);
+
+        Assert.Collection(pages.Recorded,
+            first => Assert.Equal((0.0, 0.25), (first.From, first.To)),
+            resumed => Assert.Equal((0.8, 0.85), (resumed.From, resumed.To)));
+    }
+
+    [Theory]
+    [InlineData(false, 480, 510)]
+    [InlineData(true, 480, 510)]
+    [InlineData(false, 100, 130)]
+    public void TheWatchExcludesThePausedGapFromDistanceWhenResumingWithoutAFix(bool pauseAgain, int along, int next)
+    {
+        var pages = new WatchPages();
+        var before = new LastFix(Watch.Reading(AnHourOut with { Along = 250 }), 5450, 100, 50, 250);
+        pages.Locate(0.6, false, () => before);
+        pages.Track(250.0 / 600);
+        pages.Press("start", 3600, 600);
+
+        pages.Locate(0.6, false, () => before with { Reading = before.Reading with { Fix = false } });
+        pages.Press("start", 5000, 600);
+        Assert.Equal(before.Reading.Done, pages.Done(before.Reading), 9);
+        if (pauseAgain)
+        {
+            pages.Press("start", 5010, 600);
+        }
+
+        var regained = new LastFix(Watch.Reading(AnHourOut with { Along = along }), 5500, 160, 70, along);
+        pages.Locate(0.6, false, () => regained);
+        if (pauseAgain)
+        {
+            pages.Press("start", 5020, 600);
+        }
+        pages.Track(along / 600.0);
+        Assert.Equal(before.Reading.Done, pages.Done(regained.Reading), 9);
+
+        var later = regained with { Reading = Watch.Reading(AnHourOut with { Along = next }), Along = next };
+        pages.Locate(0.6, false, () => later);
+        pages.Track(next / 600.0);
+        Assert.Equal(before.Reading.Done + later.Reading.Done - regained.Reading.Done, pages.Done(later.Reading), 9);
+    }
+
+    [Fact]
     public void TheWatchKeepsItsLastFixWithoutTheSky()
     {
         var pages = new WatchPages();

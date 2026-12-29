@@ -98,19 +98,19 @@ public partial class City
             int intermediate = 0, blocked = 0;
             float bob = 0, step = 0;
             var last = _camera.GlobalPosition;
-            using var eye = new SphereShape3D { Radius = .073f };
-            using var lens = new PhysicsShapeQueryParameters3D { Shape = eye, CollisionMask = 1 | 2 | 4 | 8 };
+            using var lens = new PhysicsShapeQueryParameters3D { CollisionMask = 1 | 2 | 4 | 8 };
             for (int i = 0; i < 35; i++)
             {
-                await frames(1);
+                if (render != null && i < 7) await Picture($"blend-in-{i:D2}");
+                else await frames(1);
                 if (_viewTravel is > 0 and < 1) intermediate++;
                 if (i >= 20) bob = Mathf.Max(bob, Mathf.Abs(_eyeBob));
                 step = Mathf.Max(step, last.DistanceTo(_camera.GlobalPosition));
                 last = _camera.GlobalPosition;
+                lens.Shape = _viewTravel == 0 ? _closeLens : _lens;
                 lens.Transform = new(Basis.Identity, last);
                 var overlap = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
                 if (overlap.Count != 0) blocked++;
-                if (i == 7) await Picture("blend");
             }
             Release();
             GD.Print($"KTM TRAVERSE alley blend={intermediate} lens overlaps={blocked} max draw displacement={step:F3} bob={bob * 1000:F2}mm");
@@ -121,8 +121,11 @@ public partial class City
             await frames(8);
             await Picture("shop-eye");
             Tap(Key.C);
+            if (render != null)
+                for (int i = 0; i < 7; i++) await Picture($"blend-out-{i:D2}");
             await frames(28);
             await Picture("shop-return");
+            lens.Shape = _showShoulder ? _lens : _closeLens;
             lens.Transform = new(Basis.Identity, _camera.GlobalPosition);
             var wall = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
             verify(wall.Count == 0 && _outsideView, "clear return through the shop entrance");
@@ -162,11 +165,77 @@ public partial class City
             }
         }
 
+        // Normal W pace, no speed modifier. Change the movement keys as the gaze
+        // turns so we keep descending the same flight, even while looking back.
+        async Task LookBackDownstairs()
+        {
+            var hill = Streets.P(-703, -154);
+            float high = Ground(hill).Y + 8.5f, low = Ground(hill + Streets.P(33, 0)).Y - .17f;
+            const float forward = -Mathf.Pi / 2;
+            await Stage(hill + new Vector3(21, Mathf.Lerp(high, low, 1 / 3f), 1.8f), forward, false);
+            var start = Player;
+            int loaded = 0, lost = 0, clipped = 0, rear = 0, returned = 0;
+            float residual = 0, step = 0, turn = 0, aim = 0;
+            var last = _camera.GlobalTransform;
+            const int count = 44;
+            for (int i = 0; i < count; i++)
+            {
+                float t = Mathf.SmoothStep(5, 19, i) * (1 - Mathf.SmoothStep(24, 38, i));
+                float yaw = forward + 2.96f * t, pitch = -.11f - 1.22f * t;
+                int sector = Mathf.RoundToInt((yaw - forward) * 4 / Mathf.Pi);
+                KeyDown(Key.W, sector <= 1);
+                KeyDown(Key.D, sector is >= 1 and <= 3);
+                KeyDown(Key.S, sector >= 3);
+                if (render == null)
+                {
+                    // The headless clock has no captured pointer.
+                    (_yaw, _pitch) = (yaw, pitch);
+                    await frames(3);
+                }
+                else
+                {
+                    using var look = new InputEventMouseMotion { Relative = new((_yaw - yaw) / .0026f, (_pitch - pitch) / .0023f) };
+                    Handle(look);
+                    await Picture($"descent-{i:D2}");
+                    if (_traveller.BodyInView(_camera, t == 0 ? float.PositiveInfinity : .12f)) clipped++;
+                    aim = Mathf.Max(aim, (-_camera.GlobalBasis.Z).AngleTo(-Basis.FromEuler(new(pitch, yaw, 0)).Z));
+                }
+                var eye = _camera.GlobalTransform;
+                if (!_feet.IsOnFloor() || FlightActive || _showShoulder || !_traveller.Visible) lost++;
+                if (_traveller.PlantedFeet > 0)
+                {
+                    loaded++;
+                    residual = Mathf.Max(residual, _traveller.SupportError);
+                }
+                if (i > 0)
+                {
+                    step = Mathf.Max(step, eye.Origin.DistanceTo(last.Origin));
+                    turn = Mathf.Max(turn, eye.Basis.Z.AngleTo(last.Basis.Z));
+                }
+                if (eye.Basis.Z.X > .15f && eye.Basis.Z.Y > .9f) rear++;
+                if (i >= 38 && eye.Basis.Z.X < -.97f) returned++;
+                last = eye;
+            }
+            Release();
+            GD.Print($"KTM TRAVERSE descent draws={count} dx={Player.X - start.X:F3} drop={start.Y - Player.Y:F3} loaded={loaded} lost={lost} ankle={residual * 1000:F2}mm rear={rear} returned={returned} maxStep={step:F3} maxTurn={turn:F3} clipped={clipped} aim={aim:F4}");
+            verify(Player.X - start.X > 2 && start.Y - Player.Y > .9f && lost == 0 && loaded > count * .8f && residual < .018f,
+                "ordinary descent stays supported through the glance");
+            verify(rear >= 3 && returned >= 4, "look back and down, then forward on stairs");
+            if (render != null)
+                verify(clipped == 0 && aim < .01f && step < .20f && turn < .37f, "no body obstruction or camera snap during descent");
+        }
+
         async Task<bool> Crossing(string name, Vector3 edge, Vector3 way, StaticBody3D? car, bool outside)
         {
             await Stage(Ground(edge - way * 1.85f), Mathf.Atan2(-way.X, -way.Z), outside);
             KeyDown(Key.W);
             KeyDown(Key.Shift);
+            int splashes = 0;
+            void Splash(Vector3 at, float power)
+            {
+                if (_vault is { Hood: not null } path && at.DistanceTo(path.Hand) < .03f && power > .1f) splashes++;
+            }
+            if (car != null) _life.Contacts.PlayerSplash += Splash;
             try
             {
                 // Trigger from a normal approach. If a passer or moving car has closed
@@ -219,10 +288,19 @@ public partial class City
                 }
                 else verify(plants == 0, name + " clears low obstruction without a hand");
                 verify(_ignoredCar == null && _emergencyDeck == null, name + " restores car collision");
+                if (car != null)
+                {
+                    GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes}");
+                    verify(_valley.Day.Wetness > .9f && splashes == 1, name + " one splash at the planted palm");
+                }
                 verify(end < .19f && landingSpeed > 1 && peak < .45f, name + " supported landing with momentum");
                 return true;
             }
-            finally { Release(); }
+            finally
+            {
+                if (car != null) _life.Contacts.PlayerSplash -= Splash;
+                Release();
+            }
         }
 
         async Task Jumps()
@@ -314,6 +392,8 @@ public partial class City
                 break;
             }
             verify(bench, "linked seat barrier");
+            if (!_valley.Day.Monsoon) Tap(Key.F7);
+            _valley.Day.Advance(12);
             var row = FindChild("Kerbside", true, false) ?? throw new InvalidOperationException("No roadside parked vehicles");
             var cars = row.GetChildren().OfType<StaticBody3D>().Where(b => b.Name.ToString().StartsWith("Parked"))
                 .OrderBy(b => b.GlobalPosition.DistanceSquaredTo(Streets.Stupa)).Take(8).ToArray();
@@ -377,7 +457,7 @@ public partial class City
         {
             if (render != null) viewport.Disable3D = true;
             var failures = new System.Collections.Generic.List<Exception>();
-            foreach (var scenario in new Func<Task>[] { Square, Stairs, Jumps, Obstacles, Crowded })
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Obstacles, Crowded })
             {
                 try { await scenario(); }
                 catch (InvalidOperationException failure)

@@ -175,12 +175,15 @@ internal sealed partial class Traveller
     private N2 Mark(Vector3 v) => new(-v.X, -v.Z);
 
     /// <summary>Where the shoes really are, given where the walk has them.</summary>
-    private void Shoes(float dt, CharacterBody3D feet, ReadOnlySpan<Transform3D> ankles, float weight)
+    private void Shoes(float dt, ReadOnlySpan<Transform3D> ankles, float weight)
     {
         float yaw = _heading + _hips + Mathf.Pi;
-        var here = new N2(feet.Position.X, feet.Position.Z);
-        var velocity = dt > 0 ? (here - _plan) / dt : default;
-        if (velocity.Length() > 9) { _shoes.Reset(); velocity = default; }
+        // Place marks in the rendered rig's frame. Use the last accepted physics
+        // velocity even when several draws share a tick, so a sprint cannot be
+        // mistaken for a teleport on alternate draws.
+        var here = new N2(_root.Position.X, _root.Position.Z);
+        var velocity = new N2(_velocity.X, _velocity.Z);
+        if ((here - _plan).Length() > Mathf.Max(.4f, 9 * dt)) { _shoes.Reset(); velocity = default; }
         _plan = here;
         Footing.Shoe Shoe(int i, Transform3D ankle)
         {

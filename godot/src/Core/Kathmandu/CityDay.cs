@@ -4,32 +4,41 @@ namespace Everest.Core.Kathmandu;
 
 /// <summary>One fictional city scenario. Five seconds of play advance one city minute.
 /// The scenarios and trading points are game rules, independent of dates and expedition cash.</summary>
-internal sealed class CityDay(int day = 0)
+internal sealed partial class CityDay
 {
     private const int MinutesPerDay = 24 * 60;
     private const int SecondsPerMinute = 5;
     private double _seconds;
-    public int TotalMinutes { get; private set; } = checked(Math.Max(0, day) * MinutesPerDay + 450);
+
+    public CityDay(int day = 0)
+    {
+        TotalMinutes = checked(Math.Max(0, day) * MinutesPerDay + 450);
+        SampleAir();
+    }
+
+    public int TotalMinutes { get; private set; }
     public int Day => TotalMinutes / MinutesPerDay;
     public int Minute => TotalMinutes % MinutesPerDay;
     private int Hour => Minute / 60;
     public double LocalHour => (Minute + _seconds / SecondsPerMinute) / 60;
     private double _front;
     public bool Monsoon { get; set; }
-    public float MonsoonCloud => (float)(_front * _front * (3 - 2 * _front));
+    public float MonsoonCloud => Smooth(_front);
 
     public void SkipHours(int hours) => Advance(hours * 60f * SecondsPerMinute);
 
     public void Advance(float dt)
     {
         if (dt <= 0 || !float.IsFinite(dt)) return;
-        // A seven-second weather front can reverse at any point in its approach.
-        _front = Math.Clamp(_front + (Monsoon ? dt : -dt) / 7.0, 0, 1);
         double seconds = _seconds + dt;
         int next = checked(TotalMinutes + (int)(seconds / SecondsPerMinute));
+        // A seven-second weather front can reverse at any point in its approach.
+        AdvanceWater(dt);
+        _front = FrontAt(dt);
         if (next / 60 != TotalMinutes / 60) _wholesale = HourlySupply;
         TotalMinutes = next;
         _seconds = seconds % SecondsPerMinute;
+        SampleAir();
     }
 
     // Keep the fractional minute for gradual changes to the light and weather.
@@ -39,10 +48,7 @@ internal sealed class CityDay(int day = 0)
     /// <summary>From 0 to 1 with the winter sun the sky draws, from 8 degrees under the horizon to 4 over it.
     /// Lamps, windows and headlights go by it.</summary>
     public float Daylight => Ramp(375, 435) - Ramp(1005, 1065);
-    public float Rain => Math.Max(MonsoonCloud, Shower);
-    private float Shower => Day % 2 == 0
-        ? Ramp(460, 470) - Ramp(480, 495)
-        : Ramp(840, 870) - Ramp(900, 930);
+    public float Rain { get; private set; }
     public float Haze => (1 - Ramp(420, 600) + Ramp(1020, 1200)) * (1 - .8f * Rain);
     public bool Outage => Day % 2 == 0 && Minute is >= 1155 and < 1175;
 

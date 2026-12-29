@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
+#include "res://shaders/city_weather.gdshaderinc"
 
 uniform sampler2D sprig : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D blade : repeat_disable, filter_linear_mipmap_anisotropic;
@@ -19,14 +20,16 @@ void vertex() {
     float bend = .086 * gust * smoothstep(.25, 1., VERTEX.y);
     float flutter = sin(phase - .32) + .33 * sin(4.2 * phase + p.y * 1.7);
     float flex = kind >= 1. && kind <= 3. ? UV2.y : 0.;
-    vec3 displacement = vec3(.78, 0., .36) * (bend + .033 * flutter * flex);
+    vec2 flow = city_weather.zw;
+    float speed = length(flow);
+    vec3 displacement = vec3(flow.x, 0., flow.y) * ((bend + .033 * flutter * flex) / max(1., speed));
     displacement.y = .007 * flex * sin(6. * TIME + p.z * 4.);
     if (kind == 2.) {
         displacement.y += UV.y * .011 * sin(6.2 * TIME + dot(p, vec3(4., 3., 5.)));
     }
     // Invert rotation and nonuniform instance scale so every tree sees the
     // same wind in world metres. The bole is fixed below the first forks.
-    VERTEX += to_local * displacement * exposed * (1. + monsoon);
+    VERTEX += to_local * displacement * exposed * (.72 + .096 * min(10., speed));
     // The detailed mesh also carries the medium sprays. Hand each shoot
     // over separately using the same eye in the colour and shadow passes.
     // By 22 m both batches draw identical geometry, before streaming at 24 m.
@@ -40,7 +43,8 @@ void vertex() {
 
 void fragment() {
     vec3 tint = pow(COLOR.rgb, vec3(2.2));
-    ROUGHNESS = mix(.87, .55, monsoon);
+    float damp = max(Wetness, .4 * monsoon);
+    ROUGHNESS = mix(.87, .55, damp);
     SPECULAR = .21;
     if (kind == 1. || kind == 2.) {
         vec4 leaf = kind == 1. ? texture(sprig, UV, -.56) : texture(blade, UV, -.42);
@@ -52,11 +56,11 @@ void fragment() {
         NORMAL = normalize(crown_normal);
         BACKLIGHT = tint * vec3(.47, .65, .31);
         SPECULAR = .12;
-        ROUGHNESS = mix(.68,.34,monsoon);
+        ROUGHNESS = mix(.68,.34,damp);
     } else if (kind == 0.) {
         vec3 grain = texture(bark, UV).rgb;
         vec3 plates = texture(bark, UV * vec2(2.7, 4.6) + grain.rg * .14).rgb;
         tint *= clamp(.28 + dot(grain + plates * .52, vec3(1.55, 1.57, 1.1)), .35, 1.6);
     }
-    ALBEDO = tint * (1. - .18 * monsoon);
+    ALBEDO = tint * (1. - .18 * damp);
 }

@@ -57,6 +57,9 @@ uniform float sun_through = 1.0;
 uniform float dark = 0.0;
 uniform float lying = 0.0;
 uniform float murk = 0.0;
+// Zero on the climb, whose CPU shadow model samples the original single sheet.
+uniform int valley_slices = 0;
+uniform float valley_humidity = 0.0;
 uniform sampler2D cloud_noise : filter_linear_mipmap, repeat_enable;
 
 // The stars by their cell of the sky (StarCells.cs): for each cell where its list starts and how
@@ -252,9 +255,57 @@ float forward(float cosine, float g) {
 	return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
 
+// Single scattering through a finite optical column. Rayleigh optical depths
+// follow wavelength^-4. Water in the lower air raises the grey aerosol term.
+// Keep the existing ephemeris, horizon colour and twilight / night solution.
+vec3 basin_scatter(vec3 background, float above, float cosine) {
+	vec3 rayleigh = vec3(0.051, 0.115, 0.256);
+	float mie = mix(0.024, 0.096, valley_humidity);
+	float mass = inversesqrt(above * above + 0.012);
+	vec3 extinction = rayleigh + vec3(mie);
+	vec3 scattered = (1.0 - exp(-mass * extinction)) / extinction;
+	float molecular = (3.0 / (16.0 * PI)) * (1.0 + cosine * cosine);
+	float aerosol = forward(min(cosine, 1.0), 0.73);
+	vec3 incident = sun_light * (rayleigh * molecular + vec3(mie * aerosol));
+	vec3 air = scattered * (incident * 4.3 + sky_light * extinction * 0.55);
+	return mix(background, air, 0.61 * disc * smoothstep(0.0, 0.22, above));
+}
+
+// Follow the ray up through the moving deck. Each slice samples a sheared,
+// vertically eroded cloud field and a second point toward the light. Integrate
+// opacity front to back, stopping early inside a thick core. No temporal jitter.
+vec3 basin_cloud(vec3 eye, float distant, vec2 sunward) {
+	float rise = max(eye.y, 0.12);
+	float step_y = 290.0 / float(valley_slices);
+	float opacity = 0.0;
+	float core = 0.0;
+	float lighting = 0.0;
+	for (int i = 0; i < 6; i++) {
+		if (i >= valley_slices || opacity > 0.985) break;
+		float h = (float(i) + 0.5) / float(valley_slices);
+		vec2 at = eye.xz * ((sky_deck.x + 290.0 * h) / (rise * sky_deck.y)) + sky_deck.zw;
+		vec2 shear = vec2(0.025, -0.009) * h;
+		vec2 detail = at * BILLOW_SCALE + BILLOW_OFFSET + vec2(0.17, 0.09) * h;
+		float shape = textureLod(cloud_noise, at + shear, 0.0).r;
+		float billow = textureLod(cloud_noise, detail, 0.0).g;
+		float field = shape + BILLOWING * (billow - 0.5) - 0.42 * (h - 0.48) * (h - 0.48);
+		float density = deck_density(field);
+		float depth = density * step_y * (0.011 + 0.012 * cover) / rise;
+		float weight = (1.0 - opacity) * (1.0 - exp(-depth));
+		float over = textureLod(cloud_noise, at + shear + sunward * (1.0 - h), 0.5).r;
+		float shadow = deck_density(over) * (1.0 - h);
+		core += weight * smoothstep(1.0 - cover, 1.62 - cover, field);
+		lighting += weight * exp(-2.1 * shadow);
+		opacity += weight;
+	}
+	vec3 integrated = vec3(opacity, vec2(core, lighting) / max(0.001, opacity));
+	return mix(vec3(cover, 0.5, 0.45), integrated, distant * smoothstep(0.035, 0.22, eye.y));
+}
+
 // The sky as the eye sees it, cloud and all.
 vec3 visible(vec3 eye, float up, float above, float cosine, float towards, float below, float wash, float pixel, vec4 along) {
 	vec3 colour = mix(horizon, zenith, pow(above, 0.5));
+	if (valley_slices > 0 && disc > 0.0) colour = basin_scatter(colour, above, cosine);
 	// The glow round the sun and its disc, half a degree across.
 	vec3 glow = sun_light * (pow(towards, 12.0) * 0.08 + pow(towards, 200.0) * 0.5) * disc * step(-0.02, up);
 	vec3 sun_disc = sun_light * smoothstep(0.999955, 0.999968, towards) * 40.0 * disc;
@@ -279,16 +330,23 @@ vec3 visible(vec3 eye, float up, float above, float cosine, float towards, float
 		hidden = wisp;
 	}
 	if (cover > 0.001 && up > -0.05) {
-		vec2 at = on_sheet(eye, sky_deck.x, sky_deck.y, sky_deck.zw);
-		float sum = deck_sum(at);
 		float far = exp(-sky_deck.x / max(up, LOWEST_RISE) / 15000.0);
-		// Far off, toward the horizon, the deck runs together into its average.
-		float d = mix(cover, deck_density(sum), far);
-		float thick = mix(0.5, smoothstep(1.0 - cover, 1.0 - cover + 0.6, sum), far);
-		// How much cloud the sun's light has crossed to get here: a little way along the deck toward it.
 		vec2 sunward = normalize(sun_direction.xz + vec2(1e-5)) * 0.03;
-		float shaded = deck_density(deck_sum(at + sunward));
-		float reaches = 1.0 - 0.7 * shaded;
+		float d;
+		float thick;
+		float reaches;
+		if (valley_slices > 0) {
+			vec3 volume = basin_cloud(eye, far, sunward * (1.8 - sun_direction.y));
+			d = volume.x;
+			thick = volume.y;
+			reaches = volume.z;
+		} else {
+			vec2 at = on_sheet(eye, sky_deck.x, sky_deck.y, sky_deck.zw);
+			float sum = deck_sum(at);
+			d = mix(cover, deck_density(sum), far);
+			thick = mix(0.5, smoothstep(1.0 - cover, 1.0 - cover + 0.6, sum), far);
+			reaches = 1.0 - 0.7 * deck_density(deck_sum(at + sunward));
+		}
 		// The base from below: brighter overhead, darker where it's thick, a storm's mottled.
 		vec3 base = deck_light * (1.0 + 2.0 * above) * (3.0 / 7.0);
 		base *= mix(1.3, 0.72, thick) * (1.0 - dark * 0.5 * (thick - 0.5));
@@ -347,6 +405,13 @@ void sky() {
 		// CIE's overcast sky), and as bright on average.
 		float shape = mix(0.85 + 0.45 * (1.0 - above), (1.0 + 2.0 * above) * (3.0 / 7.0), cover);
 		colour = sky_light * shape;
+		if (valley_slices > 0 && above > 0.0) {
+			// Broad cloud masses in the small incremental radiance map. Reserve
+			// the full volume for sky pixels on screen.
+			vec2 uv = on_sheet(eye, sky_deck.x, sky_deck.y, sky_deck.zw);
+			float bank = deck_density(textureLod(cloud_noise, uv, 1.0).r);
+			colour = mix(basin_scatter(colour, above, cosine), deck_light * shape, bank);
+		}
 		float falling = 1.0 - exp(-murk * min(sky_deck.x / max(up, 0.001), HORIZON_REACH));
 		colour = mix(colour, haze, 1.0 - (1.0 - wash) * (1.0 - lying) * (1.0 - falling * smoothstep(0.0, 0.3, lying)));
 		// The glow round the sun: the air's haze, thin up here, as much as comes through the cloud.

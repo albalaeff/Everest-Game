@@ -21,7 +21,11 @@ internal sealed class ValleySky
     private readonly MeshInstance3D _peaks, _pool;
     private static readonly DateOnly Winter = new(2026, 1, 3);
     private readonly CityDay _day;
-    private float _elapsed, _wind;
+    private readonly Viewport _view;
+    private float _elapsed, _cirrus, _direct, _ambient, _openExposure, _shelter;
+    private Vector2 _drift;
+    internal Func<Vector3, float>? Ground { get; set; }
+    private float SunShare => 1 - Mathf.SmoothStep(.12f, 1, Cloud);
     /// <summary>1 between the old town's brick fronts, which throw warm light back into their lanes.</summary>
     internal float Lanes { get; set; }
 
@@ -40,12 +44,14 @@ internal sealed class ValleySky
     }
 
     // Local showers thin the view. A full monsoon closes the entire horizon.
-    internal float Cloud => Math.Max(_day.MonsoonCloud, _day.Rain * .52f);
+    internal float Cloud => _day.CloudCover;
     internal float Hour => (float)_day.LocalHour;
 
     internal ValleySky(Node3D root, Graphics graphics, CityDay day)
     {
         _day = day;
+        _view = root.GetViewport();
+        _sky.SetShaderParameter("valley_slices", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
         // The cloud deck and high cirrus use the same noise channels as Everest's weather.
         var noise = new CloudNoise(256, 738);
         using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, noise.Rgba8());
@@ -98,17 +104,40 @@ internal sealed class ValleySky
         root.AddChild(_peaks);
         root.AddChild(_pool);
         Apply();
+        _air.TonemapExposure = _openExposure;
     }
 
     internal void Step(float dt)
     {
         // Physics advances the shared city clock. Drift smoothly between light
         // updates without forcing the reflection cubemap to rebuild each frame.
-        _wind = (_wind + dt * .0014f) % 1;
-        RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(550, 4700, _wind, 0));
-        RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _wind, 0));
+        Vector2 wind = new(_day.WindX, _day.WindZ);
+        _drift -= wind * (dt * 1.85f / 4700);
+        _drift = new(Mathf.PosMod(_drift.X, 1f), Mathf.PosMod(_drift.Y, 1f));
+        _cirrus = (_cirrus + dt * (.0011f + wind.Length() * .00014f)) % 1;
+        RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(690 - 170 * Cloud, 4700, _drift.X, _drift.Y));
+        RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _cirrus, 0));
         _elapsed += dt;
         if (_elapsed >= .125f) Apply();
+        _sun.LightEnergy = _direct * SunShare;
+        _air.AmbientLightEnergy = _ambient + .17f * _day.Flash;
+        if (Ground != null && _view.GetCamera3D() is { } camera) Adapt(dt, camera);
+    }
+
+    // Mobile has no luminance pyramid for auto-exposure. Meter the incident
+    // daylight at the lens and just ahead of it, weighted for wet paving,
+    // without a framebuffer readback. Close faster than we adapt to shade.
+    private void Adapt(float dt, Camera3D camera)
+    {
+        Vector3 eye = camera.GlobalPosition;
+        var forward = -camera.GlobalBasis.Z;
+        _shelter = float.Lerp(_shelter, StreetWeather.CoverAt(eye), 1 - Mathf.Exp(-5 * dt));
+        float shade = .68f * _shelter + .32f * StreetWeather.CoverAt(eye + forward * 2);
+        float glint = _day.Puddles * (.55f + .45f * Math.Max(-forward.Y, 0)) * SunShare;
+        float target = _openExposure * (1 + _day.Daylight * (.19f * shade - .085f * glint * (1 - shade)));
+        float current = _air.TonemapExposure;
+        float speed = target < current ? 3.8f : 1.35f;
+        _air.TonemapExposure = float.Lerp(current, target, 1 - Mathf.Exp(-speed * dt));
     }
 
     private SkyView LocalSky()
@@ -145,18 +174,25 @@ internal sealed class ValleySky
         _sun.Basis = Basis.LookingAt(-toward, Math.Abs(toward.Y) > .99f ? Vector3.Forward : Vector3.Up);
         _sun.LightColor = night ? new("b8d5ff") : new Color("ffbc7b").Lerp(new("fff3db"), high);
         float cloud = Cloud;
-        _sun.LightEnergy = (1 - cloud) * direct;
-        _sun.Visible = _sun.LightEnergy > .001f;
+        _direct = direct;
+        _sun.LightEnergy = SunShare * direct;
+        // Cloud can extinguish the direct beam entirely. Removing the light
+        // at that point makes the mobile renderer switch shading pipelines
+        // for every visible material in the middle of the transition.
+        _sun.Visible = direct > .001f;
         RenderingServer.GlobalShaderParameterSet("sun_direction", toward);
 
         _air.AmbientLightColor = new Color("8ba9e4").Lerp(new Color("b8d3f8").Lerp(new("c7d4e4"), cloud), day);
-        _air.AmbientLightEnergy = float.Lerp(.075f, .45f + cloud * .12f, day);
+        float broken = 4 * cloud * (1 - cloud);
+        _air.AmbientLightEnergy = float.Lerp(.075f, .45f + cloud * .12f - .075f * broken, day);
         float warm = Lanes * day * (1 - .6f * cloud);
         _air.AmbientLightColor = _air.AmbientLightColor.Lerp(new Color("e2c6a4"), .62f * warm);
         _air.AmbientLightEnergy *= 1 + .3f * warm;
-        _air.TonemapExposure = float.Lerp(1.95f, 1.12f, day) * (1 + .2f * warm);
-        _air.AdjustmentEnabled = warm > .01f;
-        _air.AdjustmentContrast = 1 + .1f * warm;
+        _ambient = _air.AmbientLightEnergy;
+        _openExposure = float.Lerp(1.95f, 1.09f, day) * (1 + .2f * warm);
+        if (Ground == null) _air.TonemapExposure = _openExposure;
+        _air.AdjustmentEnabled = true;
+        _air.AdjustmentContrast = 1 + .1f * warm + .035f * broken * day;
         _air.AdjustmentSaturation = 1 + .06f * warm;
         // The mist quad lays the ground mist: the engine's own height fog turns the far trees black.
         // Cooking smoke and dust hang between the houses, thickest in the early light.
@@ -175,7 +211,7 @@ internal sealed class ValleySky
         var haze = Linear(_air.FogLightColor, _air.FogLightEnergy);
         // Low sun strikes the walls, high sun the paving, which is darker and redder but lies in front of everything.
         float flat = Mathf.Sqrt(1 - toward.Y * toward.Y);
-        RenderingServer.GlobalShaderParameterSet("square_light", Square ? light * (1 - cloud) * (new Vector3(.27f, .215f, .175f) * Math.Max(toward.Y, 0) + new Vector3(.090f, .085f, .078f) * flat) : Vector3.Zero);
+        RenderingServer.GlobalShaderParameterSet("square_light", Square ? light * SunShare * (new Vector3(.27f, .215f, .175f) * Math.Max(toward.Y, 0) + new Vector3(.090f, .085f, .078f) * flat) : Vector3.Zero);
         var blue = new Vector3(.003f, .006f, .018f).Lerp(new(.045f, .205f, .54f), day);
         var rim = new Vector3(.012f, .02f, .045f).Lerp(
             new Vector3(.84f, .76f, .69f).Lerp(new(.56f, .76f, 1.04f), high), day);
@@ -191,8 +227,9 @@ internal sealed class ValleySky
         _sky.SetShaderParameter("cover", cloud);
         _sky.SetShaderParameter("wisps", .2f * (1 - cloud));
         _sky.SetShaderParameter("sun_through", 0f);
-        _sky.SetShaderParameter("sun_share", 1 - cloud);
-        _sky.SetShaderParameter("deck_light", ambient);
+        _sky.SetShaderParameter("sun_share", SunShare);
+        _sky.SetShaderParameter("valley_humidity", _day.Humidity);
+        _sky.SetShaderParameter("deck_light", ambient + new Vector3(.065f, .085f, .12f) * _day.Flash);
         _sky.SetShaderParameter("dark", .86f * cloud);
         _sky.SetShaderParameter("murk", .00027f * cloud);
         _peaks.Visible = cloud < 1;
@@ -200,9 +237,23 @@ internal sealed class ValleySky
         _snow.SetShaderParameter("sun_light", light);
         _snow.SetShaderParameter("sky_light", ambient);
         _snow.SetShaderParameter("haze", haze);
-        _pool.Visible = mist > .001f;
+        float spray = 0, steam = 0;
+        if (Ground is { } floor && _view.GetCamera3D() is { } camera)
+        {
+            Vector3 eye = camera.GlobalPosition;
+            float open = (1 - _shelter) * (1 - .5f * Lanes);
+            spray = _day.Rain * _day.Humidity * open;
+            // A thinning shower leaves water in excess of the film being
+            // supplied by current rain. Only that residue steams in the sun.
+            steam = Math.Max(0, _day.Wetness - 1.3f * _day.Rain) * SunShare * day * open;
+            _mist.SetShaderParameter("paving_height", floor(eye));
+            _mist.SetShaderParameter("drift", _drift);
+        }
+        _pool.Visible = mist + spray + steam > .001f;
         _mist.SetShaderParameter("haze", haze);
         _mist.SetShaderParameter("density", mist * .00053f);
+        _mist.SetShaderParameter("spray", spray);
+        _mist.SetShaderParameter("steam", steam);
     }
 
     // Artistic bearings, ranges and relief angles for the compressed map. Each asymmetric

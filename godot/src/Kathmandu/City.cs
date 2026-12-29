@@ -98,7 +98,10 @@ public partial class City : Node3D
         _life.Dress(_troupe, _passage, _feet);
         _life.Visitors = _visitors = new(this, _valley, _troupe, _passage, _life.Contacts);
         _occupants = new Occupants(this, looks, _life.Vehicles);
-        _traveller = new Traveller(this) { Among = _passage.Press, Beside = _passage.Beside };
+        _traveller = new Traveller(this)
+        {
+            Among = _passage.Press, Beside = _passage.Beside, PlantedPalm = _life.Contacts.Palm
+        };
         BuildLuggage();
         _rudi = new(this);
         AddChild(_camera);

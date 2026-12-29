@@ -8,6 +8,7 @@ on:
       - "godot/vehicles/**"
       - "godot/shaders/vehicle_*.gdshader"
       - "godot/shaders/car_*"
+      - "godot/shaders/city_weather.gdshaderinc"
       - "godot/tools/check_fleet.gd"
       - "godot/tools/fleet/**"
 
@@ -54,7 +55,12 @@ jobs:
           Copy-Item godot/tools/check_fleet.gd "$bay\tools"
           Copy-Item godot/shaders/car_*.gdshader,godot/shaders/car_*.gdshaderinc "$bay\shaders"
           Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
-          "config_version=5" | Set-Content "$bay\project.godot"
+          Copy-Item godot/shaders/city_weather.gdshaderinc "$bay\shaders"
+          # Keep the lab independent of the .NET scene and use its actual shader defaults.
+          $project = Get-Content godot/project.godot -Raw
+          $globals = [regex]::Match($project, '(?ms)^\[shader_globals\].*?(?=^\[|\z)')
+          if (!$globals.Success) { throw 'Missing project shader globals' }
+          "config_version=5", $globals.Value | Set-Content "$bay\project.godot"
           git rev-parse HEAD
 
       - name: Verify the imported rigs, compare finishes and draw 56 complete cars

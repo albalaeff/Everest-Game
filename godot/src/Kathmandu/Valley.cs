@@ -28,6 +28,7 @@ internal sealed partial class Valley
     private readonly ValleyFlora _flora;
     internal ValleyBirds Birds { get; }
     internal RoadGrade Grade { get; }
+    internal RainCover Roofs => _parts.Roofs;
     internal Kathmandu.Asan.Tole Asan { get; }
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
@@ -44,6 +45,7 @@ internal sealed partial class Valley
         for (int i = 0; i < 216 * 192; i++) _random.NextSingle();
         Grade = new RoadGrade();
         Grade.Build(root, _m);
+        Sky.Ground = Grade.Height;
         foreach (var s in new[] { -1, 1 })
         {
             // Step the perimeter footings along the same surface as the plots.
