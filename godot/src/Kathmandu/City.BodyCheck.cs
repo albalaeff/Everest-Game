@@ -165,6 +165,7 @@ public partial class City
         verify(touched && _onWheels == 0, "brush and release the wheel");
         verify(twist < 35 && bend < 80, "natural wrist rotation throughout the brush");
         verify(elbow < 45, "upper arm follows forearm roll throughout the brush");
+        await CheckTraversal(frames, saveView, verify);
         GD.Print("KTM BODY COMPLETE");
     }
 

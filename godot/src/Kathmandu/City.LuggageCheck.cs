@@ -217,6 +217,7 @@ public partial class City
             await LookAhead("unladen");
             await FollowOnFoot();
         }
+        if (exerciseCancel) await CheckTraversal(frames, null, verify);
         GD.Print("KTM BAG COMPLETE");
 
         // The same trip at normal speed and at 20 rendered samples per second.

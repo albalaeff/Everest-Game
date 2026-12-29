@@ -58,17 +58,20 @@ internal sealed class Passage : IGround
     }
 
     /// <summary>One tick on foot, the way the keys say, with the eyes so far ahead of the spine. Returns how far it went on the plan.</summary>
-    internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f)
+    internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f, float? vertical = null)
     {
         Press.Eyes = eyes;
-        var velocity = _feet.Velocity.MoveToward(wish, dt * 22);
+        var velocity = vertical.HasValue ? wish : _feet.Velocity.MoveToward(wish, dt * 22);
         Look();
         var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
         allowed = Behind(Before(allowed, dt));
         Fit();
         var last = _feet.Position;
-        _feet.Velocity = new(allowed.X, -2, allowed.Y);
+        _feet.Velocity = new(allowed.X, vertical ?? -2, allowed.Y);
+        float snap = _feet.FloorSnapLength;
+        if (vertical.HasValue) _feet.FloorSnapLength = 0;
         _feet.MoveAndSlide();
+        _feet.FloorSnapLength = snap;
         // What the walls have turned aside must not end in somebody.
         if (Press.Kept(Plan(last), Plan(_feet.Position), _near) is var kept && kept != Plan(_feet.Position))
         {
@@ -89,6 +92,8 @@ internal sealed class Passage : IGround
         if (_near.Count > 0) Press.Step(dt, there is null ? new(1e5f, 0) : Plan(_feet.Position), (there ?? 0) + PI, default, default, _near, this);
         _capsule.Radius = _wide;
     }
+
+    internal void Refresh() => Look();
 
     private void Look()
     {
