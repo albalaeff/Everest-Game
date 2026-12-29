@@ -21,8 +21,8 @@ public sealed class Devices : IRule
     /// <summary>Its key in scenarios and saves: never change it once saves exist.</summary>
     public const string RuleName = "devices";
 
-    // A final slice of charge is converted from a fraction back to seconds before delivery.
-    private const double DeliveryRoundoff = 1e-9;
+    // A final slice of charge is converted from a fraction back to seconds.
+    private const double BatteryRoundoff = 1e-9;
 
     /// <summary>The devices a climber carries, in the order their card has them: the handheld radio,
     /// the GPS watch, the pocket weather meter and the satellite tracker. Every
@@ -223,19 +223,24 @@ public sealed class Devices : IRule
             var secondsLeft = tracker.Charge * _numbers.Life;
             tracker.Charge = Math.Max(0, tracker.Charge - poweredSeconds / _numbers.Life);
             poweredSeconds = Math.Min(poweredSeconds, secondsLeft);
-            var due = tracker.LastAt is not { } lastAt || _clock.Elapsed - lastAt >= _numbers.Interval;
+            // The final powered slice can end before the clock reaches the end of this step.
+            var unpoweredSeconds = _clock.SecondsAStep - poweredSeconds;
+            var elapsed = _clock.Elapsed - unpoweredSeconds;
+            var roundoff = tracker.Charge <= 0 ? BatteryRoundoff : 0;
+            var due = tracker.LastAt is not { } lastAt || elapsed - lastAt >= _numbers.Interval - roundoff;
             if (sky && due)
             {
+                var at = _clock.TimeOfDay - unpoweredSeconds;
                 tracker.Points += 1;
-                tracker.Last = _clock.TimeOfDay;
-                tracker.LastAt = _clock.Elapsed;
+                tracker.Last = at < 0 ? at + MountainClock.SecondsADay : at;
+                tracker.LastAt = elapsed;
             }
         }
         if (!sky)
         {
             return;
         }
-        var completeBy = tracker.Charge <= 0 ? DeliveryRoundoff : 0;
+        var completeBy = tracker.Charge <= 0 ? BatteryRoundoff : 0;
         foreach (var message in tracker.Outgoing)
         {
             message.Left -= poweredSeconds;
