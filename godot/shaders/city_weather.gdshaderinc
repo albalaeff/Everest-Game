@@ -29,9 +29,11 @@ vec2 city_ring(vec2 wx_p, float wx_t) {
     vec2 wx_off = fract(wx_p) - .5 - .24*(wx_seed.xy-.5);
     float wx_r = max(.001,length(wx_off));
     float wx_age = fract(wx_t + wx_seed.z);
-    float wx_wave = wx_r - .36*wx_age;
+    // Even the widest wave plus its .103 envelope fits the .38 cell margin.
+    float wx_energy = fract(dot(wx_seed, vec3(5.13, 7.71, 11.39)));
+    float wx_wave = wx_r - (.19 + .085*wx_energy)*wx_age;
     float wx_band = (1.-smoothstep(.005,.103,abs(wx_wave))) * smoothstep(0.,.15,wx_age) * (1.-wx_age);
-    return wx_off * (sin(82.*wx_wave) * (.089 * wx_band/wx_r));
+    return wx_off * (sin(82.*wx_wave) * ((.05 + .052*wx_energy) * wx_band/wx_r));
 }
 
 vec2 city_ripples(vec2 wx_p) {
