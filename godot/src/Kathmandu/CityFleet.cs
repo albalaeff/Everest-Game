@@ -97,6 +97,9 @@ internal sealed class CityFleet
         return new FleetCar(root, kind, serial, paint ?? serial * 7 / 3, parked, Paint, Glass, batch);
     }
 
+    /// <summary>Custom data for car_body's shared draws. Vertex alpha still holds the baked openness.</summary>
+    internal static Color BatchFinish(Color paint, float wear) => paint.SrgbToLinear() with { A = wear };
+
     /// <summary>Set what is this one's own on a mesh of it.</summary>
     internal static void Dress(GeometryInstance3D part, Color paint, float wear, int plate)
     {
@@ -194,7 +197,7 @@ internal sealed class FleetCar
     private readonly Node3D _body;
     private readonly ProxyBatch? _batch;
     private readonly Color _tint;
-    private float _signal;
+    private float _signal, _travelled;
     private bool _braking, _dipped;
 
     /// <summary>0 the whole model, with its people, 1 one simplified mesh, 2 a few hundred triangles.</summary>
@@ -211,13 +214,13 @@ internal sealed class FleetCar
         _batch = batch;
         _batch?.Reserve();
         var coat = kind.Paints[paint % kind.Paints.Length];
-        _tint = coat.SrgbToLinear();
         _wheel = kind.Parts["Wheel"].Mesh;
         _farWheel = kind.Parts["WheelFar"].Mesh;
         _middle = kind.Parts["Distance"].Mesh;
         _proxy = kind.Parts["Proxy"].Mesh;
         // Some are washed every morning, some never.
         float wear = .12f + .7f * (serial * 37 % 10) / 10f;
+        _tint = CityFleet.BatchFinish(coat, wear);
         int plate = kind.Plate(serial);
         MeshInstance3D Attach(Node3D parent, Mesh mesh, Vector3 at, string name, bool shadow)
         {
@@ -255,17 +258,20 @@ internal sealed class FleetCar
         float near = Kind.Reach + (Level == 0 ? 3 : -3);
         float far = Kind.Reach * 2 + 36 + (Level == 2 ? -6 : 6);
         int level = metresSquared < near * near ? 0 : metresSquared < far * far ? 1 : 2;
-        if (level != Level) Detail(level);
+        bool changed = level != Level;
+        if (changed) Detail(level);
         if (level == 2 && _batch != null)
         {
             _batch.Submit(_body.Transform, _tint);
             return;
         }
-        if (level == 0 && travelled != 0)
+        // Both individual shells ride on the same suspension. A proxy includes its tyres.
+        if (level == 1) _distance.Transform = Shell.Transform;
+        if (changed || travelled != _travelled)
         {
-            // The street slides over paint and panes as the car goes by.
-            Shell.SetInstanceShaderParameter("travelled", travelled);
-            _glass?.SetInstanceShaderParameter("travelled", travelled);
+            _travelled = travelled;
+            (level == 0 ? Shell : _distance).SetInstanceShaderParameter("travelled", travelled);
+            if (level == 0) _glass?.SetInstanceShaderParameter("travelled", travelled);
         }
         if (_dipped != dipped)
         {
@@ -294,6 +300,7 @@ internal sealed class FleetCar
         Level = level;
         Shell.Visible = level == 0;
         bool individualProxy = level == 2 && _batch == null;
+        if (individualProxy) _distance.Transform = Transform3D.Identity;
         _distance.Visible = level == 1 || individualProxy;
         _distance.Mesh = individualProxy ? _proxy : _middle;
         foreach (var wheel in Wheels)
