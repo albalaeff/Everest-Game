@@ -62,6 +62,18 @@ internal sealed partial class Wardrobe
             float weight = Mathf.SmoothStep(-114, -93, Offset(v.At).Y) * (v.Weave == Globe ? .34f : .55f);
             _v[i] = v with { Normal = v.Normal.Lerp(normal, weight).Normalized() };
         }
+        // Both sides of a scalp card carry the light of the same lock. Blend
+        // the roots into the skull normal, leaving the free lengths alone.
+        for (int i = _head; i < _hide.Length; i++)
+        {
+            var v = _v[i];
+            var p = Offset(v.At);
+            var radial = new Vector3(v.At.X * 1100 / _headScale, p.Y - 13, (p.Z + 91) * .88f).Normalized();
+            float root = Mathf.SmoothStep(-35, 27, p.Y);
+            var normal = v.Normal;
+            if (normal.Dot(radial) < 0 && root > .2f) normal = -normal;
+            _v[i] = v with { Normal = normal.Lerp(radial, root * .84f).Normalized() };
+        }
         SeatLinings(baseFace, fine);
         Groom(fine, first);
         fine.AddRange(cards);

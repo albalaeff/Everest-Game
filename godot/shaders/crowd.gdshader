@@ -169,6 +169,12 @@ void vertex() {
 				VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
 			}
 			NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
+			if ((kind & 7) == 2) {
+				// Use the combed normal on both sides near the roots. The lower
+				// lengths retain their own two-sided response.
+				v_seam.xyz = mat3(MODELVIEW_MATRIX) * NORMAL;
+				v_seam.w = CUSTOM2.r;
+			}
 			// Lanes are lit from the strip of sky above: undersides and low folds go dark.
 			v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
 			// Two points per suspended strip, simulated in world axes. The seam
@@ -313,7 +319,7 @@ void fragment() {
 			SPECULAR = .18;
 		} else {
 			c *= mix(vec3(1.), v_skin, skin);
-			c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
+			c = mix(c, vec3(.21, .206, .2) * (.47 + 5. * l + .22 * smoothstep(18., 49., (v_tint.r - .5) * 290.)), hairy * (1. - v_tint.a));
 			ROUGHNESS = .62;
 			SPECULAR = .26;
 			float x = abs(v_rest.x) * 1000.;
@@ -372,7 +378,13 @@ void fragment() {
 		c = t.rgb;
 		if (seed < 1.5) c *= .55;
 		cavity *= 1. - .46 * v_fold.x;
-		c = mix(c, vec3(.24, .235, .23) * (.8 + 1.6 * dot(c, vec3(.33))), 1. - v_tint.a);
+		vec3 comb = v_seam.xyz * inversesqrt(max(dot(v_seam.xyz, v_seam.xyz), .0001));
+		if (v_seam.w > .2 && dot(NORMAL, comb) < 0.) NORMAL = -NORMAL;
+		NORMAL = normalize(mix(NORMAL, comb, v_seam.w * .94));
+		c = mix(c, vec3(.216, .208, .194) * (.7 + 1.9 * dot(c, vec3(.33))), 1. - v_tint.a);
+		// Fine fibre breaks along the card's texture flow, filtered at a distance.
+		float lock = UV.x * 1120. + 3. * sin(UV.y * 18. + UV.x * 68.);
+		c *= 1. + (.11 * sin(lock) + .075 * sin(lock * 1.61)) * (1. - smoothstep(.6, 3., fwidth(lock)));
 		c *= cavity;
 		ROUGHNESS = .63;
 	} else {

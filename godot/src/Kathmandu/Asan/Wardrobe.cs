@@ -804,6 +804,7 @@ internal sealed partial class Wardrobe
             if (v.Part is Part.Head or Part.Hair)
             {
                 Vector3 coord = FaceSpace(v);
+                if (v.Part == Part.Hair) tint[4 * k] = B(Mathf.SmoothStep(-35, 27, (coord.X - .5f) * 290));
                 detail[4 * k] = B(coord.X);
                 detail[4 * k + 1] = B(coord.Y);
                 detail[4 * k + 2] = B(coord.Z);
