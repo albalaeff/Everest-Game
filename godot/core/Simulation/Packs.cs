@@ -36,6 +36,9 @@ public sealed class Packs : IRule, IFlasks
         PackItem.RescueKit,
     ];
 
+    /// <summary>Whether the carried count supports using one provision now.</summary>
+    public static bool CanUse(PackItem item, double count) => item is PackItem.Water or PackItem.Food && count > 0;
+
     private static readonly KitsUsed NoneUsed = new(0, 0);
 
     private readonly PackNumbers _numbers;
