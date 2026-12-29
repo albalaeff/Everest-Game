@@ -93,13 +93,10 @@ internal sealed class WatchFace : DeviceFace
     /// before it: what they race through the Icefall (route.icefall-lessons).</summary>
     private static (string? Words, bool Late) Verdict(DeviceReadings readings, Texts texts, GpsFix? fix)
     {
-        if (fix?.Arrival is not { } arrival || readings.SunNow.State != SunState.Cold)
+        if (readings.ArrivalAfterSunrise(fix) is not { } after)
         {
             return (null, false);
         }
-        var now = readings.TimeOfDay;
-        var until = DeviceReadouts.Day(readings.Sun.Sunrise - now);
-        var after = arrival - (now + until);
         var (hours, minutes) = DeviceReadouts.Duration(Math.Abs(after));
         return (texts.Say(after > 0 ? "gps.late" : "gps.early", ("hours", hours), ("minutes", minutes.ToString("00", System.Globalization.CultureInfo.InvariantCulture))), after > 0);
     }

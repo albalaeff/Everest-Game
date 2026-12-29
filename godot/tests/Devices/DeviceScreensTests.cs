@@ -475,6 +475,9 @@ public class DeviceScreensTests
         Assert.True(before.Fix);
         Assert.NotNull(before.Arrival);
         Assert.Equal(0, rules.Clock.Day);
+        var beforeDawn = readings.ArrivalAfterSunrise(before);
+        Assert.NotNull(beforeDawn);
+        Assert.True(beforeDawn < 0);
 
         // Stay in the same place for two minutes: the elapsed time lowers the estimated pace.
         const double wait = 2 * 60;
@@ -485,6 +488,8 @@ public class DeviceScreensTests
         Assert.Equal(before.Done, after.Done, 6);
         Assert.NotNull(after.Arrival);
         Assert.Equal(wait * (1 + before.Left / before.Done), after.Arrival!.Value - before.Arrival!.Value, 6);
+        // Under the ice the watch keeps this earlier fix. Its sunrise comparison must stay stable.
+        Assert.Equal(beforeDawn!.Value, readings.ArrivalAfterSunrise(before)!.Value, 6);
     }
 
     [Fact]

@@ -21,12 +21,12 @@ public sealed record GpsRoute(double Length, double From, double To, double Foot
 }
 
 /// <summary>Where the watch's wearer is: how far along the drawn ground, their altitude, whether the
-/// watch sees the sky, the mountain's seconds since they set off, and its time of day.</summary>
-public readonly record struct GpsPlace(double Along, double Altitude, bool Sky, double Elapsed, double TimeOfDay);
+/// watch sees the sky, the mountain's seconds since they set off and since the start day's midnight.</summary>
+public readonly record struct GpsPlace(double Along, double Altitude, bool Sky, double Elapsed, double ClockSeconds);
 
 /// <summary>What the watch shows: whether it has a fix; the share of the route done; the metres done
 /// and left along it, and climbed and left to climb; the rate of climb so far, in metres an hour; the
-/// time of day it would reach the top at the pace so far, in seconds; and the part it's on. The rate
+/// projected arrival at the top, in seconds since the start day's midnight; and the part it's on. The rate
 /// and the arrival are null until there's enough of a track to tell.</summary>
 public sealed record GpsFix(
     bool Fix,
@@ -83,7 +83,7 @@ public sealed class GpsWatch
             climbed,
             Math.Max(0, top - place.Altitude),
             tracked ? climbed / place.Elapsed * SecondsAnHour : null,
-            tracked ? place.TimeOfDay + left / (done / place.Elapsed) : null,
+            tracked ? place.ClockSeconds + left / (done / place.Elapsed) : null,
             PartAt(place.Along));
     }
 
