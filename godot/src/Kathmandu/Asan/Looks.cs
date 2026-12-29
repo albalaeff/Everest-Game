@@ -99,8 +99,8 @@ internal static class Looks
         ("f009", 'h', Role.Devotee | Role.Shopper | Role.Elder, "2b2a33 3a2430 24333a"), ("f011", 'h', Role.Devotee | Role.Shopper, "1f2733 43212b 2f2f2f"),
         ("f007", 'h', Role.Devotee | Role.Shopper, "26303f 5a2130 23382f"), ("f020", 'h', Role.Devotee | Role.Shopper, "2d2a3c 3f2a24 1f3338"), ("f003", 'h', Role.Devotee | Role.Shopper, "3c2233 20323c 30271f"),
         ("f002", 'h', Role.Devotee | Role.Elder, "262329 3d3029 2a3340"), ("f013", 'h', Role.Devotee | Role.Elder, "332024 252c35 3b352c"),
-        ("m015", 'm', Role.Monk, "5a1420 66181f 4f1226"), ("m018", 'm', Role.Monk, "611722 531320 6b1c1e"), ("m008", 'm', Role.Monk, "57131e 641a24 6a1d1c"), ("m016", 'm', Role.Monk, "5b1522 4c1220 661b1f"), ("m025", 'm', Role.Monk, "52111f 63182a 591a18"),
-        ("m020", 'm', Role.Monk, "5d1623 4e1121 63191d"), ("f013", 'm', Role.Monk, "5f1521 551224 681b20"), ("f009", 'm', Role.Monk, "581320 621823 50131f"),
+        ("m015", 'm', Role.Monk, "671724 741b23 5a152b"), ("m018", 'm', Role.Monk, "6f1a27 5f1624 7a2022"), ("m008", 'm', Role.Monk, "631622 721e29 792120"), ("m016", 'm', Role.Monk, "681827 571524 741f23"), ("m025", 'm', Role.Monk, "5d1323 711b30 651e1b"),
+        ("m020", 'm', Role.Monk, "6a1928 591326 711c21"), ("f013", 'm', Role.Monk, "6c1826 611529 771f24"), ("f009", 'm', Role.Monk, "641624 701b28 5b1623"),
         ("m004", 'o', Role.Elder | Role.Shopper | Role.Devotee, "ffffff"), ("m005", 'o', Role.Elder | Role.Shopper, "ffffff"), ("m013", 'o', Role.Shopper | Role.Devotee, "ffffff"),
         ("m018", 'o', Role.Keeper | Role.Shopper | Role.Devotee, "ffffff"), ("m008", 'o', Role.Shopper | Role.Devotee, "ffffff"),
         ("m010", 'f', Role.Elder | Role.Devotee, "ffffff"), ("m012", 'f', Role.Elder | Role.Devotee | Role.Shopper, "ffffff"), ("m009", 'f', Role.Elder | Role.Devotee, "ffffff"),
@@ -454,14 +454,14 @@ internal static class Looks
                 break;
             case 'm':
                 // A vest or a fleece in saffron or maroon, the lower robe, and the long shawl from the right hip over the left shoulder.
-                if (rig.Id is "m008" or "m016") w.Use(0, Weave.Plain, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
-                else w.Use(1, Weave.Plain);
+                if (rig.Id is "m008" or "m016") w.Use(0, Weave.Twill, new[] { new Color("b9721c"), new("a8541c") }[seed / 2 % 2]);
+                else w.Use(1, Weave.Twill);
                 w.Cover(waist - .03f, neck + .012f, 2.06f, .01f, 5, !bare);
                 // Keep the aslant shoulder wrap and pleated lower robe together.
                 w.Use(1, seed % 3 == 0 ? Weave.Felt : Weave.Cotton);
                 w.Cover(waist + .015f, neck - .006f, seed % 2 == 0 ? .72f : .9f, .023f, 5, aslant: true);
                 w.Fall(waist + .04f, seed % 2 == 0 ? .12f : .092f, .014f, seed % 3 == 0 ? .078f : .052f, false, .009f);
-                w.Use(seed % 3 == 0 ? 0 : 1, Weave.Plain, seed % 3 == 0 ? new("a87a2a") : null);
+                w.Use(seed % 3 == 0 ? 0 : 1, Weave.Rib, seed % 3 == 0 ? new("916228") : null);
                 w.Band(waist + .06f, waist, .007f);
                 w.Use(0, Weave.Cotton, new[] { new Color("802534"), new("721f26"), new("752034") }[seed % 3]);
                 w.Pallu(waist - (seed % 2 == 0 ? .092f : .162f), seed % 3 == 0 ? .095f : .13f);
@@ -475,12 +475,12 @@ internal static class Looks
                 w.Use(1, Weave.Cotton);
                 w.Cover(hip - .06f, neck, bare ? 1.9f : 2.06f, .007f, under: !bare);
                 w.Fall(waist + .02f, knee + .17f, .016f, .07f, true);
-                w.Use(0, Weave.Plain, new[] { new Color("37383c"), new("4a3b32"), new("2e3a4a") }[seed % 3]);
+                w.Use(0, Weave.Twill, new[] { new Color("37383c"), new("4a3b32"), new("2e3a4a") }[seed % 3]);
                 Waistcoat(waist + .035f);
                 Topi();
                 break;
             case 'w':
-                w.Use(1, seed % 2 == 0 ? Weave.Plain : Weave.Check);
+                w.Use(1, seed % 2 == 0 ? Weave.Cotton : Weave.Check);
                 w.Cover(waist - .16f, neck, !bare ? 2.06f : 1.1f, .006f, under: !bare);
                 w.Band(waist - .08f, tail);
                 w.Use(0, Weave.Wool, new[] { new Color("4a3b30"), new("3b4450"), new("5a2f2f") }[seed % 3]);
@@ -556,7 +556,7 @@ internal static class Looks
                 w.Use(0, Weave.Plain, new("26304a"));
                 if (cut == 'g') w.Fall(waist, knee - .02f, .012f, .1f, false, .012f);
                 w.Use(0, Weave.Plain, seed % 2 == 0 ? new("b3342f") : new("2b5fa3"));
-                w.Satchel(1);
+                w.Satchel(1, seed);
                 w.Child(1.17f);
                 break;
             case 'i':

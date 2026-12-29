@@ -7,12 +7,37 @@ namespace Everest.Kathmandu.Asan;
 
 internal sealed partial class Wardrobe
 {
+    // This source coat has its belt tied in a bow. Press the knot under the
+    // pullover before sampling the welt, zipper and pockets. Take a section
+    // on either side so the front still follows the body as it tapers.
+    private void TuckKnot()
+    {
+        var coat = new Worn(this);
+        for (int i = 0; i < _body; i++)
+        {
+            var v = _v[i];
+            var p = v.At;
+            if (v.Along >= 0 || Abs(p.X) >= .113f || Abs(p.Y - _waist) > .165f || p.Z < .03f) continue;
+            float a = coat.On(-.108f, p.Y, 1, 0).Z, b = coat.On(.108f, p.Y, 1, 0).Z;
+            float u = Mathf.Clamp(p.X / .108f, -1, 1);
+            float line = Mathf.Lerp(a, b, .5f + .5f * u) + .031f * (1 - u * u);
+            float t = Mathf.SmoothStep(.165f, .11f, Abs(p.Y - _waist))
+                * Mathf.SmoothStep(.113f, .086f, Abs(p.X));
+            p.Z = Mathf.Lerp(p.Z, Min(p.Z, line), t);
+            _v[i] = v with { At = p };
+        }
+    }
+
     private Vertex Gather(in Corner c, float ease, float length, float low, bool draped)
     {
         var v = c.V;
-        if (draped) return v;
+        if (draped)
+        {
+            float seam = Mathf.SmoothStep(.028f, .002f, Min(c.Neck, c.Sleeve));
+            return v with { Tint = v.Tint.Darkened(.13f * seam) };
+        }
         var p = v.At;
-        float arm = length - c.Sleeve / .27f;
+        float arm = length < 0 ? -.6f : length - c.Sleeve / .27f;
         float elbow = Mathf.SmoothStep(.4f, 0, Abs(arm - 1));
         float waist = Mathf.SmoothStep(.17f, .015f, Abs(p.Y - _waist)) * Mathf.SmoothStep(.45f, 0, arm);
         float cuff = length < .55f ? 0 : Mathf.SmoothStep(.125f, .035f, c.Sleeve);
@@ -20,7 +45,18 @@ internal sealed partial class Wardrobe
         float phase = (arm - 1) * 19 + 14 * p.Z;
         float ridge = elbow * (.5f + .5f * Sin(phase)) + cuff * (.5f + .5f * Cos(96 * c.Sleeve + p.Z * 17))
             + waist * (.5f + .5f * Sin(63 * (p.Y - low) + 9 * p.X + 2 * Sin(16 * p.X)));
-        float amount = Min(.0065f, ease * .48f) * ridge;
+        float amount = Min(.0075f, ease * .54f) * ridge;
+        // The armhole pulls the front and back towards the shoulder. The same
+        // cloth is caught at the side seam rather than creasing across the chest.
+        float side = Mathf.SmoothStep(.06f, .17f, Abs(p.X));
+        float shoulder = _r.Bind[_r.Arms[p.X > 0 ? 0 : 1].Upper].Origin.Y;
+        float tension = side * Mathf.SmoothStep(.24f, .06f, Abs(p.Y - shoulder + .15f))
+            * Mathf.SmoothStep(.42f, .02f, arm);
+        float dart = 48 * (p.Y - shoulder) - 26 * Abs(p.X) + 2 * Sin(11 * p.Z);
+        float raised = .5f + .5f * Sin(dart);
+        amount += Min(.007f, ease * .49f) * tension * raised;
+        float trim = Mathf.SmoothStep(.026f, .002f, Min(c.Neck, c.Sleeve));
+        v.Tint = v.Tint.Darkened(.079f * (1 - raised) * tension + .095f * trim);
         if (_weave == Weave.Quilt)
         {
             float above = arm > .2f ? c.Sleeve : c.Hem;
@@ -39,7 +75,8 @@ internal sealed partial class Wardrobe
         if (!c.Cut && amount > 0)
         {
             float wa = 63 * (p.Y - low) + 9 * p.X + 2 * Sin(16 * p.X);
-            var slope = Vector3.Up * (.18f * waist * Cos(wa));
+            var slope = Vector3.Up * (.18f * waist * Cos(wa))
+                + new Vector3(-.085f * Sign(p.X), .16f, 0) * (tension * Cos(dart));
             if (arm > .15f)
             {
                 var limb = _r.Arms[p.X > 0 ? 0 : 1];
@@ -119,7 +156,9 @@ internal sealed partial class Wardrobe
                     at.X = j * Min(x, Abs(next.X) - .002f);
                     _v[index] = v with { At = at };
                 }
-                at.Z -= .006f;
+                // The first ring tucks under the shirt. As it comes out,
+                // leave part of Fall's 7 mm clearance over the trouser waist.
+                at.Z -= k == 0 ? .006f : .0025f;
                 inset[k, j + 1] = _v.Count;
                 _v.Add(v with { At = at, Uv = Laid(at, -1), Weave = shirt, Tint = tint, Dye = 0 });
             }
@@ -157,6 +196,25 @@ internal sealed partial class Wardrobe
                 }
             }
         }
+
+        // The trouser waistband and the shirt have different skinning. Bridge
+        // their meeting line inside the two facings, tucking the upper and
+        // lower edges into the existing shirt. Continue the original UVs.
+        var lining = new Worn(this);
+        var saved = (_dye, _weave, _tint);
+        Use(0, shirt, tint);
+        int panel = _v.Count;
+        Weave2((u, v) =>
+        {
+            float y = _waist - .081f + (v - .5f) * .134f;
+            float x = (2 * u - 1) * (gap - .002f);
+            float roll = Mathf.SmoothStep(0, .23f, v) * Mathf.SmoothStep(1, .77f, v);
+            float rise = Mathf.Lerp(-.007f, .004f, roll) - .005f * Mathf.SmoothStep(.75f, 1, Abs(2 * u - 1));
+            return lining.Cling(lining.On(x, y, 1, rise, new(.004f, .007f)));
+        }, 10, 16, new(gap * 2, .134f), new(0, _waist, -.25f));
+        for (int index = panel; index < _v.Count; index++)
+            _v[index] = _v[index] with { Uv = Laid(_v[index].At, -1) };
+        (_dye, _weave, _tint) = saved;
     }
 
     // Front details are cut over the finished shell. Sample adjacent faces too, so
@@ -176,17 +234,22 @@ internal sealed partial class Wardrobe
         float Gap(float y) => opening <= 0 ? 0 : opening + .026f * Mathf.SmoothStep(neck - .24f, neck, y)
             + .012f * Mathf.SmoothStep(low + .14f, low, y);
 
+        bool vest = shirt && !pockets && !collar;
+        bool hoodie = !shirt && saved.Weave == Weave.Wool && !collar;
+        if (!shirt) Zipper(worn, low, high, opening, Gap);
+        if (hoodie) Drawcords(worn, neck, opening);
+        if (vest) VestWelts(worn, low);
         _weave = Weave.Binding;
         _tint = saved.Tint.Darkened(shirt ? .035f : .17f);
         foreach (int s in new int[] { -1, 1 })
         {
-            if (opening != 0 || s == 1)
+            if (shirt && s == 1)
             {
-                float width = opening == 0 ? .026f : .018f;
+                float width = vest ? .033f : .026f;
                 Weave2((u, v) =>
                 {
                     float y = Mathf.Lerp(low + .006f, high, v);
-                    float x = opening == 0 ? (u - .5f) * width : s * (Gap(y) + (u - .13f) * width);
+                    float x = (u - .5f) * width;
                     return Cloth(x, y, .002f + .003f * Sin(u * PI));
                 }, 3, 26, new(width, high - low), away);
             }
@@ -204,6 +267,11 @@ internal sealed partial class Wardrobe
                 _tint = saved.Tint.Darkened(.13f);
             }
             if (!pockets || shirt && s < 0) continue;
+            if (hoodie)
+            {
+                SplitPocket(worn, s, low, opening, chest, saved.Tint);
+                continue;
+            }
             float top = shirt ? high - .085f : _waist + .074f;
             // The welt turns back on itself at the pocket mouth.
             Weave2((u, v) =>
@@ -255,14 +323,22 @@ internal sealed partial class Wardrobe
         var worn = new Worn(this);
         float y = _r.Bind[_r.Neck].Origin.Y;
         // A folded double layer, supported at the nape and curving inwards below.
+        int start = _v.Count;
         Weave2((u, v) =>
         {
             float x = (2 * u - 1) * (.122f - .038f * v);
             float down = Sin(PI * u);
             float height = y - .022f - .041f * v - down * (.053f + .117f * v);
-            float lift = .004f + down * (.011f + .006f * Sin(PI * v) + .003f * Sin(PI * (v * 5 + u)));
+            float lift = .006f + down * (.011f + .012f * Sin(PI * v) + .005f * Sin(PI * (v * 5 + u)));
+            lift += .009f * Mathf.SmoothStep(.21f, .02f, v) + .003f * Mathf.SmoothStep(.075f, 0, Abs(u - .5f));
             var p = worn.On(x, height, -1, lift, new(.009f, .013f));
             return worn.Cling(p) with { Free = (int)(v * down * 5) };
         }, 20, 10, new(.27f, .18f), new(0, y, .3f));
+        for (int i = start; i < _v.Count; i++)
+        {
+            int column = (i - start) % 21, row = (i - start) / 21;
+            if (column == 10 || row == 0 || row == 10 || column == 0 || column == 20)
+                _v[i] = _v[i] with { Tint = _v[i].Tint.Darkened(row == 0 ? .22f : .09f) };
+        }
     }
 }

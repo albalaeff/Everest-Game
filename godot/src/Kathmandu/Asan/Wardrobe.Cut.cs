@@ -39,7 +39,14 @@ internal sealed partial class Wardrobe
             if (aslant)
             {
                 float d = rim.Cross(new Vector2(p.X, p.Y) - neckline), under = level - p.Y;
-                return (.005f * Sin(Max(d, under) * 62), .31f * Cos(Max(d, under) * 62) * (d > under ? new Vector3(-rim.Y, rim.X, 0) : Vector3.Down));
+                // The shawl compresses into narrow pleats at the supporting shoulder
+                // and fans into wider folds across the ribcage.
+                float extent = Max(d, under);
+                float wave = extent * 46 + .66f * Sin(13 * p.X + 2 * p.Z);
+                float roll = .006f * Sin(wave) + .0025f * Sin(wave * 2 + .4f);
+                var rise = (d > under ? new Vector3(-rim.Y, rim.X, 0) : Vector3.Down)
+                    * (.276f * Cos(wave) + .23f * Cos(wave * 2 + .4f));
+                return (.004f + roll, rise);
             }
             if (!wrap) return (0, Vector3.Zero);
             Vector2 off = new(p.X - gather.X, p.Y - gather.Y);
@@ -129,6 +136,16 @@ internal sealed partial class Wardrobe
             {
                 int i = faces[f + k], id = name[i];
                 var way = normal[id].Normalized();
+                if (_r.Id == "f017" && points[id].Z > .03f && _along[i] < 0)
+                {
+                    // Pressed belt edges can have opposing normals. Let the
+                    // outer knit take its normal from the smoothed profile.
+                    var p = points[id];
+                    float blend = Mathf.SmoothStep(.125f, .085f, Abs(p.X))
+                        * Mathf.SmoothStep(.165f, .11f, Abs(p.Y - _waist))
+                        * Mathf.SmoothStep(.03f, .075f, p.Z);
+                    way = way.Lerp(new Vector3(5.3f * p.X, 0, 1).Normalized(), blend).Normalized();
+                }
                 // Never inside the body it was cut from, nor what is worn beneath it.
                 float sunk = Max(0, (points[id] - shape[id]).Dot(way)), lift = ease + sunk;
                 if (_over.TryGetValue(i, out var beneath)) lift = Max(lift, (beneath - shape[id]).Dot(way) + .004f);
@@ -272,14 +289,29 @@ internal sealed partial class Wardrobe
             _v.Add(_v[i] with { At = _v[i].At - _v[i].Normal * deep, Uv = _v[i].Uv + new Vector2(0, deep) });
             return at;
         }
-        // A turned rim has a rounded outside edge, not just a single sheet.
+        // Both the rim and its return used to sit on the same ray, so the
+        // return folded back through the outer strip. Roll away from the
+        // opening's supporting triangle, in the tangent plane at each end.
+        var across = new Dictionary<int, Vector3>();
+        for (int t = first; t < _i.Count; t += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                int a = _i[t + k], b = _i[t + (k + 1) % 3], c = _i[t + (k + 2) % 3];
+                if (!open.ContainsKey((Math.Min(a, b), Math.Max(a, b)))) continue;
+                var direction = _v[a].At.DirectionTo(_v[b].At);
+                var outwards = (_v[a].At - _v[c].At).Slide(direction).Normalized();
+                across[a] = across.GetValueOrDefault(a) + outwards;
+                across[b] = across.GetValueOrDefault(b) + outwards;
+            }
         var lip = new Dictionary<int, int>();
         int Rolled(int i)
         {
             if (lip.TryGetValue(i, out int index)) return index;
             lip[i] = index = _v.Count;
             var v = _v[i];
-            _v.Add(v with { At = v.At + v.Normal * .0015f, Tint = v.Tint.Darkened(.08f),
+            var edge = across.GetValueOrDefault(i).Slide(v.Normal).Normalized();
+            _v.Add(v with { At = v.At + edge * Min(deep * .58f, .003f) - v.Normal * (deep * .22f),
+                Normal = (edge + v.Normal * .44f).Normalized(), Tint = v.Tint.Darkened(.105f),
                 Uv = v.Uv + new Vector2(0, .002f), Weave = Weave.Binding });
             return index;
         }

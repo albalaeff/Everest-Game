@@ -21,9 +21,8 @@ internal sealed class Live
     internal readonly Transform3D[] Palms = new Transform3D[2];
     internal readonly Footing Feet = new();
 
-    // Cloth follows the last change of direction. This state belongs only to the near pose.
-    internal Vector2 Drape { get; private set; }
-    private float _heading;
+    private Cloth _wrap, _hem;
+    private N2 _chest, _hips;
     private N2 _was, _velocity, _push;
     private float _pace, _go, _sink, _heed, _glance, _swayTo, _swayFor, _since;
     private Spring _look, _up, _guard, _side, _sway, _kick;
@@ -36,8 +35,7 @@ internal sealed class Live
     {
         (Row, Drawn, In, Leaving) = (row, false, 0, false);
         Feet.Reset();
-        Drape = default;
-        _heading = f.Yaw + (f.Passer?.Swivel ?? 0);
+        (_wrap, _hem, _chest, _hips) = (default, default, default, default);
         (_velocity, _pace, _sink, _heed, _glance, _minded) = (default, f.Speed, 0, 0, 0, false);
         (_look, _up, _guard, _side, _sway, _kick, _push) = (default, default, default, default, default, default, default);
         (_was, _since, _go) = (Plan(f.Here), 0, Acting.Gait(f.Clip) ? 1 : 0);
@@ -60,7 +58,7 @@ internal sealed class Live
     private static bool Raised(Clip clip) => clip is Clip.WalkBeads or Clip.WalkMani or Clip.Count or Clip.Twirl;
 
     /// <summary>This frame's pose, written as the shader reads it.</summary>
-    internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, ReadOnlySpan<Vector3> legs, Func<Vector3, float>? ground, Span<float> into)
+    internal void Pose(Figure f, Acting acting, float dt, Vector3 player, in Body you, Footing? shod, ReadOnlySpan<Vector3> legs, Func<Vector3, float>? ground, Span<float> into, Span<float> cloth, N2 wind, float rain)
     {
         var moves = f.Look.Moves;
         In = Math.Clamp(In + dt * (Leaving ? -3.5f : 3), 0, 1);
@@ -70,7 +68,11 @@ internal sealed class Live
         float yaw = f.Yaw + (pass?.Swivel ?? 0);
         dt = Max(dt, 1e-4f);
         // Somebody who was put elsewhere starts afresh there.
-        if ((here - _was).LengthSquared() > .36f) { Feet.Reset(); _was = here; _heading = yaw; Drape = default; }
+        bool moved = (here - _was).LengthSquared() > .36f;
+        if (moved) { Feet.Reset(); _was = here; }
+        // A slow render can invalidate cloth inertia without disturbing foot contacts.
+        bool reset = !Drawn || moved || dt > .15f;
+        if (reset) (_wrap, _hem) = (default, default);
         // The people of the streets move with the engine's ticks. A frame may come between two of them.
         _since += dt;
         if (here != _was || _since > .034f)
@@ -79,15 +81,6 @@ internal sealed class Live
             (_was, _since) = (here, 0);
         }
         float pace = _velocity.Length();
-        // Let the ends trail a turn, then settle back against the wearer. Feed the actual
-        // displacement including sidesteps and recovery. Fade to skinning in tight quarters.
-        float turnRate = Mathf.AngleDifference(_heading, yaw) / dt;
-        _heading = yaw;
-        var drag = new Vector2(-N2.Dot(_velocity, Body.Left(yaw)) * .007f + turnRate * .002f,
-            -N2.Dot(_velocity, Body.Ahead(yaw)) * .0045f).LimitLength(.011f);
-        float space = Mathf.SmoothStep(.32f, .86f, (you.At - here).Length());
-        Drape = Drape.Lerp(drag * space, 1 - Exp(-dt * 9));
-        if (Leaving) Drape *= ease;
 
         bool gait = Acting.Gait(f.Clip);
         var (from, count) = moves.Rows[f.Clip == Clip.Shuffle ? Clip.Stand : f.Clip];
@@ -176,6 +169,28 @@ internal sealed class Live
         }
         (Palms[0], Palms[1], Drawn) = (acting.Palm(0), acting.Palm(1), true);
         acting.Write(into);
+
+        // The two anchors include the final lean, reach and sidestep. Moving the
+        // attachment behind the spine also picks up rotation during a turn in place.
+        N2 leftAxis = Body.Left(yaw), forward = Body.Ahead(yaw);
+        N2 Anchor(Vector3 p, float behind) => leftAxis * p.X + forward * (p.Z - behind);
+        var chest = Anchor(acting.ChestAnchor, .12f);
+        var hips = Anchor(acting.HipAnchor, .09f);
+        float space = ease * Mathf.SmoothStep(.32f, .84f, to.Length()) * (1 - .7f * (pass?.Tuck ?? 0));
+        var velocity = _velocity / f.Size;
+        _wrap.Step(dt, velocity + (reset ? default : (chest - _chest) / dt), wind, rain, true);
+        _hem.Step(dt, velocity + (reset ? default : (hips - _hips) / dt), wind, rain);
+        (_chest, _hips) = (chest, hips);
+        WriteStrip(cloth, _wrap, leftAxis, forward, space);
+        WriteStrip(cloth[4..], _hem, leftAxis, forward, space);
+    }
+
+    private static void WriteStrip(Span<float> row, in Cloth panel, N2 left, N2 ahead, float scale)
+    {
+        row[0] = N2.Dot(panel.Fold, left) * scale;
+        row[1] = N2.Dot(panel.Fold, ahead) * scale;
+        row[2] = N2.Dot(panel.Tip, left) * scale;
+        row[3] = N2.Dot(panel.Tip, ahead) * scale;
     }
 
     // The body leans into a start and back into a stop. Standing about, the weight goes from one leg to the other now and then.

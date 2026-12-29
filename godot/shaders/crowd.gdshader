@@ -13,7 +13,7 @@ uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 
-// Linear, mipmapped normal RG, roughness B, diffuse yarn variation A. See Textiles.cs.
+// Textiles.cs packs ten yarns and a wider sheet of pressed folds in the last layer.
 uniform sampler2DArray fabric : filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec3 v_kind; // part, weave, seed
 varying flat vec3 v_dye;
@@ -21,6 +21,7 @@ varying flat vec3 v_skin;
 varying vec4 v_tint;
 varying vec3 v_rest;
 varying float v_sky;
+varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
@@ -44,6 +45,7 @@ void vertex() {
 	int kind = int(UV2.x + .5), more = int(UV2.y + .5);
 	int prop = more & 15, dye = (more >> 4) & 3;
 	v_rest = VERTEX;
+	v_fold = vec2(0., step(255.5, UV2.x));
 	v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
 	// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
 	// Collapse unequipped props to the same point before fetching any bone rows.
@@ -57,6 +59,12 @@ void vertex() {
 		if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
 		if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
 		if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
+		// Two bones turning apart shorten the blended basis at their joint.
+		// This tightens the small creases even on a stationary, bent sleeve.
+		if ((kind & 7) == 3) {
+			float energy = dot(m[0].xyz, m[0].xyz) + dot(m[1].xyz, m[1].xyz) + dot(m[2].xyz, m[2].xyz);
+			v_fold.x = 1. - smoothstep(2.30, 2.97, energy);
+		}
 		vec4 p = vec4(VERTEX, 1.);
 		// Now and then everybody blinks.
 		float lid = fract(UV2.y);
@@ -91,11 +99,20 @@ void vertex() {
 		NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
 		// Lanes are lit from the strip of sky above: undersides and low folds go dark.
 		v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
-		// The spare channels of a live pose carry the drag of this particular person.
-		// A stitched-down edge has zero freedom. The far meshes use only the bones.
+		// Two points per suspended strip, simulated in world axes. The seam
+		// never moves. Evaluate one continuous curve through the two offsets.
 		if (row < 0 && more >= 64) {
-			vec2 lag = INSTANCE_CUSTOM.yz * (float(more >> 6) / 15.);
-			VERTEX.xz += lag;
+			int column = textureSize(live, 0).x - (UV2.x > 255.5 ? 1 : 2);
+			vec4 strip = texelFetch(live, ivec2(column, -1 - row), 0);
+			float free_end = min(1., float(more >> 6) / 15.);
+			vec2 swing = mix(4. * strip.xy - strip.zw, strip.zw, free_end) * free_end;
+			// Slide along the underlying surface. Remove the inward component
+			// using the posed radial direction, shared across duplicated seams.
+			vec2 radial = (vec4(v_rest.x, 0., v_rest.z, 0.) * m).xz;
+			radial *= inversesqrt(max(.000001, dot(radial, radial)));
+			swing -= radial * min(0., dot(swing, radial));
+			VERTEX.xz += swing;
+			VERTEX.y += dot(swing, swing) * 2.4;
 		}
 	}
 	float seed = INSTANCE_CUSTOM.w;
@@ -125,6 +142,7 @@ int swatch(int w) {
 	if (w == 23) return 6;
 	if (w == 24) return 7;
 	if (w == 17) return 8;
+	if (w == 26) return 9;
 	return 0;
 }
 
@@ -132,6 +150,7 @@ void fragment() {
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;
 	vec3 c;
+	float cavity = 1.;
 	ROUGHNESS = .82;
 	SPECULAR = .3;
 	if (part == 0 || part == 5) {
@@ -190,19 +209,20 @@ void fragment() {
 		vec2 u = UV;
 		float near = 1. - smoothstep(.004, .02, max(fwidth(u.x), fwidth(u.y)));
 		float cloth = texture(grain, u * 7.).g;
+		float print_fade = 1. - smoothstep(.003, .012, max(fwidth(u.x), fwidth(u.y)));
 		if (weave == 1) { // Small printed sprigs
 			vec2 g = u * 26. + vec2(0., floor(u.x * 26.) * .5);
 			vec2 q = fract(g) - .5;
 			float a = atan(q.y, q.x), r = length(q);
 			float sprig = 1. - smoothstep(.0, .06, r - .16 - .09 * cos(a * 5. + hash(floor(g)) * 6.));
-			c = mix(c, mix(second(seed + .13), vec3(.62, .5, .3), .35), sprig * .75);
+			c = mix(c, mix(second(seed + .13), vec3(.62, .5, .3), .35), mix(.085, sprig * .75, print_fade));
 		} else if (weave == 2) { // A gold border and woven motifs
-			float hem = smoothstep(.052, .048, abs(u.y - .11));
+			float hem = 1. - smoothstep(.048, .052, abs(u.y - .11));
 			vec2 q = abs(fract(u * vec2(11., 11.) + vec2(floor(u.y * 11.) * .5, 0.)) - .5);
 			// Some have woven motifs all over, others none but the border.
 			float motif = (1. - smoothstep(.1, .13, q.x + q.y)) * step(.4, fract(seed * 3.31));
 			float band = hem * (.45 + .55 * line(u.x * 40. + abs(fract(u.y * 22.) - .5) * 2., .22));
-			float gold = max(band, motif * .75);
+			float gold = max(mix(hem * .68, band, near), motif * .75 * near);
 			c = mix(c, vec3(.42, .24, .06) * (.7 + .6 * cloth), gold * .85);
 			ROUGHNESS = mix(.6, .4, gold);
 			SPECULAR = mix(.14, .45, gold);
@@ -215,9 +235,11 @@ void fragment() {
 			float inner = step(step1 + across1, .5), outer = step(step1 + across1, 1.5) - inner;
 			const vec3 inks[6] = { vec3(.42, .02, .05), vec3(.6, .1, .02), vec3(.02, .02, .03), vec3(.5, .03, .2), vec3(.03, .1, .06), vec3(.05, .06, .2) };
 			vec3 one = inks[int(off * 5.99)], two = inks[int(fract(off * 7.7 + seed) * 5.99)];
+			vec3 base_dhaka = c;
 			c = mix(c, one, inner * .9);
 			c = mix(c, two, outer * .75);
 			c = mix(c, vec3(.03), step(5., up) * .7);
+			c = mix(mix(base_dhaka, vec3(.21, .09, .074), .55), c, print_fade);
 		} else if (weave == 4) {
 			// Both pitches divide the body and sleeve wraps into whole checks.
 			float scale = fract(7.3 * seed) < .25 ? 31.25 : 15.625;
@@ -259,6 +281,7 @@ void fragment() {
 			c = yarns[int(hash(vec2(k < 4. ? floor(k * .5) : k, own)) * 7.99)];
 			c = mix(c, yarns[int(hash(vec2(own, 3.)) * 7.99)], .3) * .85;
 			c *= 1. - .45 * line(u.x * 8.2, .02);
+			c = mix(vec3(.156, .108, .098), c, print_fade);
 		} else if (weave == 16 || weave == 22) {
 			SPECULAR = .32;
 			ROUGHNESS = .49;
@@ -276,18 +299,52 @@ void fragment() {
 			float scale = inversesqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-20)) * sign(dot(dx, a));
 			vec4 yarn = texture(fabric, vec3(u / .064, float(swatch(weave))));
 			vec2 slope = yarn.rg * 2. - 1.;
-			NORMAL = normalize(NORMAL + (tu * slope.x - tv * slope.y) * scale * near);
+			vec3 relief = (tu * slope.x - tv * slope.y) * scale * near;
 			if (weave != 2) ROUGHNESS = yarn.b;
-			c *= 1. + (yarn.a - .5) * .47 * near;
+			bool nap = weave == 6 || weave == 17 || weave == 23;
+			bool trim = weave == 20 || weave == 21 || weave == 23 || weave == 24 || weave == 26;
+			c *= 1. + (yarn.a - .5) * (nap ? .91 : .72) * near;
 			if (weave == 18) c *= mix(vec3(1.), vec3(1.14, 1.11, 1.06), cloth * near);
+
+			// Off-axis projection in the original cut. A fold crosses a cylindrical
+			// UV seam continuously and follows the deformed surface. Turn the sheet
+			// a quarter turn down a hanging panel. Hide, soles and trim stay taut.
+			if (!trim) {
+				vec2 sheet = vec2(v_rest.x + .64 * v_rest.z,
+					v_rest.y + .19 * abs(v_rest.x) - .15 * v_rest.z);
+				sheet = mix(sheet, vec2(sheet.y * .79, -sheet.x), v_fold.y);
+				vec2 offset = fract(seed * vec2(5.7, 8.3));
+				vec4 tuck = texture(fabric, vec3(sheet / .48 + offset, 10.));
+				float waist = 1. - smoothstep(.035, .22, abs(v_rest.y - 1.03));
+				float fullness = .66 + .24 * waist + .54 * v_fold.x;
+				if (weave == 16 || weave == 17) fullness *= .72;
+				vec2 tilt = (tuck.rg * 2. - 1.) * vec2(1., -1.);
+				vec2 turn = vec2(dot(dFdx(sheet), tilt), dot(dFdy(sheet), tilt));
+				float area = dot(dx, a);
+				// Limit the grazing-angle gradient on slivers along a dart.
+				vec3 bend = (a * turn.x + b * turn.y) * sign(area);
+				float cap = max(area * area, 2.25 * dot(bend, bend));
+				relief += bend * inversesqrt(max(cap, 1e-20)) * fullness;
+				cavity = 1. - .29 * tuck.b * fullness;
+				c *= cavity * (1. + .085 * tuck.a * fullness);
+				ROUGHNESS += .045 * tuck.b - .047 * tuck.a;
+				if (weave == 18) c = mix(c, vec3(.38, .39, .38), .075 * tuck.a * fullness);
+			}
+			NORMAL = normalize(NORMAL + relief);
+			// Undyed fibres become visible at oblique angles. Keep this in the
+			// diffuse response so shadow and night lighting still affect them.
+			float grazing = 1. - clamp(abs(dot(NORMAL, VIEW)), 0., 1.);
+			float loft = nap ? .082 : (trim ? .009 : .032);
+			float fuzz = loft * (.12 + grazing * grazing) * (1. - .73 * v_rain);
+			c = mix(c, vec3(.49, .455, .405) + .24 * c, fuzz);
 			// Shoulders catch the shower first. A coated jacket sheds more of it.
 			float exposed = smoothstep(1.05, 1.46, v_rest.y);
 			float water = v_rain * mix(.21, .94, exposed);
 			bool shell = weave == 16 || weave == 22;
 			c *= 1. - water * (shell ? .11 : .32);
-			ROUGHNESS *= 1. - water * (shell ? .5 : .28);
+			ROUGHNESS = clamp(ROUGHNESS * (1. - water * (shell ? .5 : .28)), .22, .98);
 		}
 	}
 	ALBEDO = c * mix(v_sky, 1., .15);
-	AO = v_sky;
+	AO = v_sky * cavity;
 }

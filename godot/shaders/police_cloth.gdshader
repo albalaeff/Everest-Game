@@ -14,11 +14,20 @@ void fragment() {
 	// Preserve insignia, rank stripes and the original 1.24 m pattern sheet.
 	vec4 thread = texture(yarn, UV * (1.24 / .064));
 	float fabric = smoothstep(.48, .78, dull);
-	ALBEDO = colour * (1. + .32 * (thread.a - .5) * fabric) * mix(1., .62, wet);
+	// The sheet already carries the pocket, seam and pressed trouser folds.
+	// Lift the exposed crests and keep water longer in the recesses.
+	float crest = (thread.a - .5) * fabric;
+	float damp = wet * clamp(1. - .45 * crest, .7, 1.);
+	float grazing = 1. - clamp(abs(dot(VIEW, NORMAL)), 0., 1.);
+	vec3 cotton = mix(colour, vec3(.46, .44, .41), .031 * grazing * grazing * fabric * (1. - damp));
+	ALBEDO = cotton * (1. + .68 * crest) * mix(1., .62, damp);
 	vec3 normal = texture(relief, UV).rgb;
-	normal.xy += (thread.xy - .5) * fabric * .65;
+	vec2 xy = normal.xy * 2. - 1. + (thread.xy * 2. - 1.) * fabric * .82;
+	// Keep the perturbed slope in the unit disc when the atlas already has a steep seam.
+	xy *= inversesqrt(max(1., dot(xy, xy) * 1.05));
+	normal.xy = xy * .5 + .5;
 	NORMAL_MAP = normal;
 	NORMAL_MAP_DEPTH = 1.1;
-	ROUGHNESS = mix(dull, thread.b, fabric * .45) * mix(1., .55, wet);
+	ROUGHNESS = mix(dull, thread.b, fabric * .58) * mix(1., .55, damp);
 	SPECULAR = mix(.5, .28, step(.5, dull));
 }
