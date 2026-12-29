@@ -129,6 +129,10 @@ internal sealed partial class StreetLife : IThrong, IHosts
         foreach (var p in _people.Skip(_own))
         {
             if (p.Shown) { Show(p, false); p.Afar = false; }
+            // A portrait check can pause physics before the next street tick
+            // rebuilds these lists. Never retain a dismissed test pedestrian.
+            _near.Remove(p);
+            _afar.Remove(p);
             p.Body.QueueFree();
         }
         _people.RemoveRange(_own, _people.Count - _own);

@@ -242,14 +242,14 @@ vec3 iris_colour(vec2 p, float seed, float detail) {
 	float a = atan(p.y, p.x + .00001);
 	float rays = sin(a * 43. + 1.3 * sin(a * 11.) + r * 1.9) + .56 * sin(a * 87. + r * 2.);
 	float melanin = fract(seed * 19.27);
-	vec3 iris = mix(vec3(.055, .025, .012), vec3(.174, .092, .042), melanin);
-	if (seed > 1.5 && melanin > .62) iris = vec3(.093, .135, .127);
+	vec3 iris = mix(vec3(.019, .009, .005), vec3(.079, .036, .014), melanin);
+	if (seed > 1.5 && melanin > .62) iris = vec3(.054, .091, .086);
 	iris *= .82 + .22 * rays * detail * (1. - smoothstep(.16, .82, band));
-	iris *= .38 + .62 * (1. - smoothstep(4.45, 5.65, r));
-	iris = mix(vec3(.005, .004, .004), iris, smoothstep(2.06 - band, 2.06 + band, r));
-	vec3 white = vec3(.62, .591, .543) * (1. - .28 * smoothstep(6., 15., r));
+	iris *= .38 + .62 * (1. - smoothstep(4.55, 5.86, r));
+	iris = mix(vec3(.005, .004, .004), iris, smoothstep(2.37 - band, 2.37 + band, r));
+	vec3 white = vec3(.493, .464, .433) * (1. - .28 * smoothstep(6., 15., r));
 	white *= mix(vec3(1.), vec3(1., .81, .78), smoothstep(8., 14., abs(p.x)));
-	return mix(iris, white, smoothstep(5.62 - band, 5.62 + band, r));
+	return mix(iris, white, smoothstep(5.92 - band, 5.92 + band, r));
 }
 
 void fragment() {
@@ -293,7 +293,7 @@ void fragment() {
 		if (weave == 1) {
 			// The upper lid casts a soft shadow across the sclera during a blink.
 			vec2 p = (v_tint.rg - .5) * 40.;
-			float cover = smoothstep(-1.4, 5.4, p.y + .012 * p.x * p.x + 7. * v_fold.y);
+			float cover = smoothstep(-2.1, 4.9, p.y + .012 * p.x * p.x + 7. * v_fold.y);
 			if (dist < 11.) {
 				vec3 eye = iris_colour(p, seed, detail);
 				c = mix(c, eye, 1. - smoothstep(4., 11., dist));
@@ -307,7 +307,7 @@ void fragment() {
 			// the groom, with a little of the skin colour between fine strands.
 			float ash = (1. - v_tint.a) * (weave == 3 ? .26 : .82);
 			vec3 fibre = mix(vec3(.022, .013, .009), vec3(.215, .199, .173), ash);
-			float amount = weave == 3 ? .94 : (weave == 2 ? .75 : .51);
+			float amount = weave == 3 ? .94 : (weave == 2 ? .62 : .51);
 			c = mix(c * v_skin, fibre, amount * (.44 + .56 * detail)) * cavity;
 			ROUGHNESS = .69;
 			SPECULAR = .18;

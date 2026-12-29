@@ -23,14 +23,14 @@ internal sealed partial class Wardrobe
             float x = Abs(v.At.X) * 1000 / _headScale;
             float side = Sign(v.At.X);
             float phase = Sin(i * 71.13f + _tailorSeed * 8.1f);
-            float arch = 17.8f + 3.2f * Cos((x - 35) * .11f) - .16f * (x - 35);
-            if (x is > 12 and < 55 && Abs(d.Y - arch) < 4.2f && (v.Muscles >> 20 & 15) > 0)
+            float arch = 14.2f + 3.1f * Cos((x - 35) * .11f) - .10f * (x - 35);
+            if (x is > 12 and < 55 && Abs(d.Y - arch) < 3.3f && (v.Muscles >> 20 & 15) > 0)
             {
                 for (int k = 0; k < 5; k++)
                 {
                     float j = k - 2;
                     var root = v with { At = v.At + new Vector3(.00041f * j, phase * j * .00028f, 0) };
-                    Strand(root, BrowHair, new(side * 4, 1.5f + phase - .094f * (x - 30) + j * .27f, .7f), .34f);
+                    Strand(root, BrowHair, new(side * 4.8f, .7f + phase * .64f - .083f * (x - 30) + j * .22f, .63f), .29f);
                 }
             }
             if (v.Blink > .0025f && d.X is > -11 and < 13 && d.Y is > -.5f and < 6.5f &&
