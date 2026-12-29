@@ -4,13 +4,21 @@
 
 Production guide for [#655](https://github.com/albalaeff/Everest-Game/issues/655). Section 1 records the starting build. Sections 2–6 specify design targets and how to verify them. The 48 plans cover 15 requested trades and the existing oxygen supplier. They are alternatives for artists to build where a matching plot exists. They do not represent 48 working shops.
 
-### Playable implementation in this change
+### Playable rooms
 
 The three expedition stores retain their original locations, seller rigs, prices and receipts. [ShopInteriors](../godot/src/Kathmandu/ShopInteriors.cs) also selects up to three eligible old-city sites per additional trade, subject to grade and space. These are walk-in showrooms. Press **E** near the centre of their counters to inspect and return a sliding sample. Only the original expedition shops take payment.
 
 [ShopRoom](../godot/src/Kathmandu/ShopRoom.gd) uses three modular arrangements within the existing shells. These are a first pass at the dimensional plans below. [ShopStock](../godot/src/Kathmandu/ShopStock.gd) supplies trade-specific displays from a library of [modelled goods](kathmandu-goods.md), and [ShopKit](../godot/src/Kathmandu/ShopKit.gd) batches them by good, and the joinery by primitive shape. One wall changes function with the trade. [Service furniture](../godot/src/Kathmandu/ShopService.gd) includes barber chairs, repair benches and pharmacy drawers. [Food service](../godot/src/Kathmandu/ShopDining.gd) includes a drinks cooler, tea bench and café bar. [Market fixtures](../godot/src/Kathmandu/ShopMarket.gd) include padded cloth platforms, tiered banks and chilled cases. Contact follows the work area in seven half-metre sections.
 
-Racks and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
+The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3.5 m wall bay in each of the original stores. Directions below face in from the street. The two window tables stay in place. An offset island on the opposite side leaves a 1.30 m browsing strip to the counter. The three stores each have one address and one placed layout.
+
+| Shop | What to look for | Where to stand |
+|---|---|---|
+| Khumbu Alpine | A padded boot-fitting seat between paired boot stands, with a high pack shelf and a measuring strip | On the right, facing away from the pack island |
+| Summit Oxygen | Braced return racks with separate bottle positions, a rubber-lined service top and latched cases | Left of the counter approach, looking across the return lane |
+| Ason Provisions | Two raised rows of open grain sacks, scoops and a line of hanging packets above a jar shelf | On the left, beside the weighing display |
+
+The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
 
 ## 1. Audit and quality target
 
@@ -185,6 +193,10 @@ The [Windows project](../godot/project.godot) uses Godot 4.8 .NET, Vulkan and th
 - **Air and sound.** Tie steam to lid position and heat, a short incense curl to the lit stick, and dust to a light beam. Keep them out of faces and adjacent rooms. Place a short-range `AudioStreamPlayer3D` at each audible source. Ring the entrance bell once per actual door movement. Vary quiet conversation, licensed radio music, fan ticks, kitchen sizzle and kettle hiss with their causes. Crossfade a low-pass filter on street ambience deeper inside. [CitySound](../godot/src/Kathmandu/CitySound.cs) uses an indoor flag to lower road noise in shops and the terminal. Keep the horn, UI and footsteps independent.
 
 ## 6. Acceptance checklist
+
+The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The street fixture measures visibility and residency. Hardware frame times require a separate run.
+
+On a pull request the [grade check](../godot/tools/check-kathmandu-grade.gd) sweeps the player capsule through each new side aisle and uses normal input for entry, payment and exit. In the Windows scene artifact each seller sheet shows the doorway view, the seller and then the side bay at eye height. Compare the full sheets with their corresponding exterior views.
 
 Use hosted tests with an isolated save and a bounded runtime. Record the exact revision, scene, layout, seed, camera, graphics preset, resolution, hardware, frame pacing and exit code. Record **pass**, **fail** or **unavailable** per state. A build or export alone proves none of the visual checks.
 

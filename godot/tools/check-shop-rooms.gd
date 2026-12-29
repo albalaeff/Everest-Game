@@ -22,50 +22,59 @@ func check(ok: bool, message: String) -> void:
         push_error(message)
         failures += 1
 
-# Check the assembled room, including the actual library meshes and the clear
-# strip between the island and the fitting, return or grain bay.
-func check_expedition(room: Node3D, trade: String, layout: int) -> void:
+# Read the CPU placements before flush. Godot's headless renderer can
+# count MultiMesh instances but it cannot return their transforms.
+func check_expedition(room: ROOM, trade: String, layout: int) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Expedition = preload("res://src/Kathmandu/ShopExpedition.gd")
     var side := 1 if trade == "trek" else -1
     var good: String = {"trek":"boots", "oxygen":"cylinder", "kirana":"sack_jute"}[trade]
-    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
-    var target: Mesh = Kit._goods[good].mesh
-    var aisle := AABB(Vector3(side*2.05-.65,.10,-4.95),Vector3(1.30,1.9,3.35))
     var label := "%s #%d" % [trade,layout]
-    var supports: Array[AABB] = []
+    var aisle := AABB(Vector3(side*2.05-.65,.10,-4.95),Vector3(1.30,1.9,3.35))
+    var contacts := 0
+    for shape in room._solid.get_children():
+        var box: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
+        check(not box.intersects(aisle), "Blocked work aisle " + label)
+        if box.get_center().x*side > 2.8 and absf(box.get_center().z+3.37) < 1.6:
+            contacts += 1
+    check(contacts == 7, "Missing fitted contacts " + label)
+
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,38.)
+    Expedition.new().build(frame,detail,trade,layout)
+    var supports := frame.placed()
     var goods: Array[AABB] = []
-    for shape in room.find_children("*","CollisionShape3D",true,false):
-        if shape.shape is BoxShape3D:
-            var contact: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
-            check(not contact.intersects(aisle), "Blocked work aisle " + label)
-    for batch in room.find_children("*","MultiMeshInstance3D",true,false):
-        if not batch.is_visible_in_tree() or batch.visibility_range_begin > 0.:
-            continue
-        var multi: MultiMesh = batch.multimesh
-        if multi.mesh != target and not multi.mesh is BoxMesh:
-            continue
-        var local: Transform3D = room.global_transform.affine_inverse() * batch.global_transform
-        for i in multi.instance_count:
-            var box := (local * multi.get_instance_transform(i)) * multi.mesh.get_aabb()
-            var centre := box.get_center()
-            if centre.x * side < 2.8 or centre.z < -5.12 or centre.z > -1.62:
-                continue
-            if multi.mesh == target:
-                goods.append(box)
-            else:
-                supports.append(box)
     var levels := {}
-    for item in goods:
+    var bay := AABB(Vector3(-1.76,0,-.315),Vector3(3.52,2.72,1.50))
+    for place in supports + detail.placed():
+        var item: AABB = place[1]
+        check(bay.encloses(item), "Outside work bay %s %s %s" % [label,place[0],item])
+        if place[0] != good:
+            continue
         var foot := item.get_center()
         foot.y = item.position.y
         var supported := false
-        for board in supports:
+        for piece in supports:
+            var board: AABB = piece[1]
             if absf(board.end.y-foot.y) < .006 and board.grow(.006).has_point(foot):
                 supported = true
                 break
         check(supported, "Unsupported " + good + " in " + label)
+        for other in goods:
+            check(not other.intersects(item), "Overlapping " + good + " in " + label)
+        goods.append(item)
         levels[roundi(foot.y*10)] = true
-    print("SHOP BAY ", label, " ", good, "=", goods.size(), " levels=", levels.size())
-    check(goods.size() >= 6 and levels.size() >= 2, "Missing stocked work bay " + label)
+    parent.free()
+    # Count only the bay's real models in the assembled room. Window stock
+    # lives below Stock and distant substitutions have a positive range start.
+    var actual := 0
+    for batch in room.get_node("Fittings").get_children():
+        if batch is MultiMeshInstance3D and batch.visible and batch.visibility_range_begin == 0.:
+            if batch.multimesh.mesh == Kit._goods[good].mesh:
+                actual += batch.multimesh.instance_count
+    print("SHOP BAY ", label, " ", good, "=", actual, " levels=", levels.size())
+    check(actual == goods.size() and actual >= 6 and levels.size() >= 2, "Missing stocked work bay " + label)
 
 func _initialize() -> void:
     call_deferred("run")
