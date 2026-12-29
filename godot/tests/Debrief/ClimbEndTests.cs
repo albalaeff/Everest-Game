@@ -27,7 +27,7 @@ public class ClimbEndTests
     [Theory]
     [InlineData(0.5)]
     [InlineData(2.6)]
-    public void LeavingCampCancelsAnUnshownArrivalAndReentryStartsTheBannerAgain(double waiting)
+    public void LeavingCampCancelsAnUnshownArrivalAndReentryRestartsTheDelay(double waiting)
     {
         var end = new ClimbEnd(Camp);
 
