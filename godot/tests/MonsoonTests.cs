@@ -1,3 +1,4 @@
+using Everest.Core;
 using Everest.Core.Kathmandu;
 using Xunit;
 
@@ -8,7 +9,7 @@ public class MonsoonTests
     [Fact]
     public void FullPuddlesAreContinuousButDoNotEchoAcrossTheSquare()
     {
-        var pools = new PuddleField();
+        var pools = new PuddleField(new CloudNoise(256, 738));
         int wet = 0, neighbour = 0, repeated = 0;
         // Sample a 32 m patch of the south approach. The old waves nearly
         // matched again at 5.58 m (three half-turns in X, one in Z phase).
@@ -30,7 +31,7 @@ public class MonsoonTests
     [Fact]
     public void DryingExposesBanksBeforeDeepCentres()
     {
-        var pools = new PuddleField();
+        var pools = new PuddleField(new CloudNoise(256, 738));
         int deep = 0, receded = 0;
         for (int i = 0; i < 80; i++)
             for (int j = 0; j < 80; j++)

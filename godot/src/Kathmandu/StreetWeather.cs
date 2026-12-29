@@ -10,7 +10,7 @@ internal sealed partial class StreetWeather
 {
     private static StreetWeather? _active;
     private readonly RainCover _roof;
-    private readonly PuddleField _pools = new();
+    private readonly PuddleField _pools;
     private readonly RoadGrade _grade;
     private readonly StreetWear _wear = new();
     private readonly Viewport _view;
@@ -37,6 +37,7 @@ internal sealed partial class StreetWeather
         _view = root.GetViewport();
         _grade = valley.Grade;
         _roof = valley.Roofs;
+        _pools = new PuddleField(valley.Sky.ReliefNoise);
         _centre = valley.Boudhanath.Centre;
         _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
@@ -52,6 +53,7 @@ internal sealed partial class StreetWeather
                 stone.Mesh.GetAabb().Size.LengthSquared() > 9)
                 stone.Layers |= Monument;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
+        _pavement.SetShaderParameter("pool_noise", valley.Sky.NoiseTexture);
         // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.
         var mesh = new MultiMesh
         {

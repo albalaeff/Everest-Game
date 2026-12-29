@@ -19,13 +19,6 @@ float city_exposure(vec3 world_point) {
     return mix(wx_open,1.,smoothstep(289.,400.,wx_dist));
 }
 
-// The same low spots drive the close stone normal, shoe impacts and spatial audio.
-float city_pool(vec2 wx_p) {
-    float wx_a = sin(wx_p.x * 1.69 + sin(wx_p.y * .87)) * cos(wx_p.y * 1.31 - wx_p.x * .54);
-    float wx_b = sin(dot(wx_p,vec2(3.5,2.3))) * sin(dot(wx_p,vec2(-2.3,4.1)));
-    return smoothstep(.54,.83,.48 + .39*wx_a + .15*wx_b) * smoothstep(.035,.82,city_weather.y);
-}
-
 // A drop expands into two damped waves. Keep the envelope inside the cell
 // so an adjacent stone never shows a clipped ring.
 vec2 city_ring(vec2 wx_p, float wx_t) {

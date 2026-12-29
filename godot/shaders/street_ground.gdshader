@@ -5,6 +5,7 @@ render_mode diffuse_burley, cull_disabled;
 
 // Ground only. Road vertices carry material, local water depth, stamp weight and
 // segment seed. UV is (crossfall, station) in metres, UV2 is (half width, length).
+uniform sampler2D pool_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -34,6 +35,20 @@ void vertex() {
     code = round(COLOR.a * 255.);
     TANGENT = normalize(cross(NORMAL, vec3(0.,0.,1.)));
     BINORMAL = normalize(cross(TANGENT, NORMAL));
+}
+// PuddleField.Coverage samples the same static height field for contacts.
+// The waterline moves through it, leaving the deepest patches until last.
+float city_pool(vec2 p, float aa) {
+    vec4 land = textureLod(pool_noise, p / 37., 0.);
+    vec2 warped = p + 1.2 * (land.ga - .5);
+    float basin = textureLod(pool_noise, warped / 17., 0.).g;
+    vec2 fine = vec2(.28*p.x + .19*p.y, .28*p.y - .19*p.x);
+    // Fade subpixel shore detail in grazing views. Near contacts use level zero.
+    float lod = max(0., log2(aa * 86.)); // 256 texels * length(vec2(.28, .19)) per metre
+    float edge = textureLod(pool_noise, fine, lod).r;
+    float depth = .32 * land.r + .47 * basin + .21 * edge;
+    float bank = .90 - .25 * city_weather.y;
+    return smoothstep(bank - .07, bank + .07, depth) * smoothstep(.035, .45, city_weather.y);
 }
 float block_hash(vec2 v) {
     vec3 h = fract(v.xyx * vec3(.1031,.103,.0973));
@@ -557,7 +572,8 @@ void fragment() {
     if (city_weather.y > .001 && exposed > 0.) {
         float depression = smoothstep(.11,.41,basin+.15*(drift.b-.5)+.06*(fleck.g-.5));
         float hollows = smoothstep(.08,.89,city_weather.y)*depression;
-        if (dist < 36.) hollows = max(hollows,city_pool(p)*(1.-smoothstep(20.,36.,dist)));
+        if (dist < 36. && city_weather.y > .035)
+            hollows = max(hollows, city_pool(p, aa) * (1. - smoothstep(20., 36., dist)));
         water = hollows * exposed * level;
     }
     float wet = rain*(.45+.31*drift.g+.21*scuff);
