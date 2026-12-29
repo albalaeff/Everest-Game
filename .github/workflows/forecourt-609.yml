@@ -14,14 +14,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: forecourt-609-${{ github.ref }}
+  group: forecourt-609-journey-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   motion:
     if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 49
+    timeout-minutes: 57
     defaults:
       run:
         shell: pwsh
@@ -98,7 +98,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 32
+        timeout-minutes: 41
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -121,19 +121,20 @@ jobs:
             $err=Join-Path $env:RUNNER_TEMP "forecourt-$visit.err"
             $options='--path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
-            $timeout = !$proc.WaitForExit(900000)
+            $limit = if ($visit -eq 'fresh') { 900000 } else { 1440000 }
+            $timeout = !$proc.WaitForExit($limit)
             if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }
             $exited=$proc.WaitForExit(10000)
             $trace=@(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch '^KTM609 ' })
             $trace | Set-Content (Join-Path $env:EVEREST_FORECOURT_OUTPUT 'trajectory.log')
-            $trace | Write-Host
+            $trace | ForEach-Object { Write-Host $_ }
             $cursorFree=[System.Windows.Forms.Cursor]::Clip -eq $desktop
             $residue=@(Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue).Count
             $errors=[bool](Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')
             Write-Host "KTM609 $visit child=$($proc.ExitCode) exited=$exited timeout=$timeout cursorFree=$cursorFree residue=$residue engineErrors=$errors"
             if ($timeout -or !$exited -or $proc.ExitCode -ne 0 -or !$cursorFree -or $residue -or $errors -or $trace -cnotcontains "KTM609 COMPLETE $visit") { throw "Incomplete $visit. See trace above." }
           }
-          "Saved clearance and full rank service, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Saved clearance, taxi service, pause, luggage, forward and reverse, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7

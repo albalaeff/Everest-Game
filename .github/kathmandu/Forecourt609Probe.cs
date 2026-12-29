@@ -16,6 +16,13 @@ internal sealed partial class StreetLife
     private int _stall609, _longest609, _dwell609, _look609;
     private Basis[]? _lastWheels609;
     private bool _rank609 = true, _safe609 = true;
+    private int _facing609, _braking609, _signals609;
+    private bool _lastSignal609, _released609;
+    private Vector3? _heldAt609;
+    private float _creep609;
+    internal bool Interaction609 => _facing609 >= 15 && _released609 && _braking609 == _dwell609 &&
+        _signals609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
+
     internal int Samples609 { get; private set; }
     internal int Phase609 => _rankTaxi?.Get("_phase").AsInt32() ?? -1;
     internal ulong Id609 => _rankTaxi?.GetInstanceId() ?? 0;
@@ -27,7 +34,8 @@ internal sealed partial class StreetLife
     internal string Result609() =>
         $"order={string.Join(",", _phases609)} rank={_rank609} safe={_safe609} gap={_nearest609:F3} " +
         $"path={_path609:F2} wheel={_turn609:F2} dwellTicks={_dwell609} wait={_wait609:F3} " +
-        $"lookTicks={_look609} stall={_longest609} samples={Samples609} complete={Cycle609}";
+        $"lookTicks={_look609} facingTicks={_facing609} released={_released609} brakes={_braking609} " +
+        $"signals={_signals609} creep={_creep609:F4} stall={_longest609} samples={Samples609} complete={Cycle609}";
 
     private bool Qa609CurrentRank(AnimatableBody3D taxi)
     {
@@ -76,9 +84,25 @@ internal sealed partial class StreetLife
         _longest609 = Math.Max(_stall609, _longest609);
         _path609 = path;
         _wait609 = taxi.Get("_wait").AsDouble();
-        if (phase == 2) _dwell609++;
+        bool signal = visual.Shell.GetInstanceShaderParameter("turn_signal").AsSingle() < -.5f;
+        if (signal && !_lastSignal609 && phase is 1 or 3) _signals609++;
+        _lastSignal609 = signal;
+        if (phase == 2)
+        {
+            _dwell609++;
+            _heldAt609 ??= taxi.GlobalPosition;
+            _creep609 = Math.Max(_creep609, taxi.GlobalPosition.DistanceTo(_heldAt609.Value));
+            if (visual.Shell.GetInstanceShaderParameter("brake").AsSingle() > .5f) _braking609++;
+            if (w.Body.Visible && w.Standing && w.Shape is { } shape && shape.Minds is { } gaze &&
+                _taxiWindow is { } target && target.DistanceTo(gaze) < .02f && w.Here.Z < 145.4f)
+            {
+                float yaw = shape.Yaw + (w.Pass?.Swivel ?? 0);
+                if (Vector3.Back.Rotated(Vector3.Up, yaw).Dot(w.Here.DirectionTo(target)) > .88f) _facing609++;
+            }
+        }
+        if (phase == 3 && _facing609 > 0 && _taxiWindow == null && w.Going.Length() > .2f) _released609 = true;
         double look = taxi.Get("_look").AsDouble();
-        if (phase == 2 && look > 0 && look < 1.35) _look609++;
+        if (phase == 2 && _taxiWindow != null) _look609++;
         if (_lastWheels609 is { } prior && (phase is 1 or 3))
             _turn609 += visual.Wheels.Select((wheel, i) => wheel.Basis.Y.AngleTo(prior[i].Y)).Min();
         _lastWheels609 = visual.Wheels.Select(wheel => wheel.Basis).ToArray();
@@ -96,7 +120,7 @@ internal sealed partial class StreetLife
             foreach (var p in _people)
             {
                 if (!p.Body.Visible) continue;
-                gap = Math.Min(gap, Gap(p.Body.GlobalPosition, .24f));
+                gap = Math.Min(gap, Math.Min(Gap(p.Here, .24f), Gap(p.Body.GlobalPosition, .24f)));
                 for (int i = 0; i < p.Body.GetSlideCollisionCount(); i++)
                     if (p.Body.GetSlideCollision(i).GetCollider() == taxi) _safe609 = false;
             }
@@ -120,25 +144,24 @@ public partial class City
 {
     private enum ForecourtStage
     {
-        Enter = 1, Runtime = 2, Scratch = 3, GroundAndActor = 4, Spawn = 5,
-        Walk = 6, Prompt = 7, Panel = 8, Presentation = 9, Handback = 10, Saved = 11,
-        Reload = 5, TaxiWait = 6, SignedCycle = 7
+        Enter, Runtime, Scratch, GroundAndActor, Spawn, Walk, Prompt, Panel, Presentation,
+        Handback, Saved, Reload, TaxiWait, SignedCycle, Return, Trunk, Board, Drive
     }
 
     private enum ForecourtFailure
     {
-        Unexpected = 1, Runtime = 2, Profile = 3, Output = 4, FocusOrMode = 5,
-        Ground = 6, SideContact = 7, Actor = 8, Spawn = 9, Move = 10,
-        InputDispatch = 11, Prompt = 12, Panel = 13, Save = 14, PresentationStart = 15,
-        PresentationFinish = 16, Gate = 17, PresentationTimeout = 18, Alignment = 19,
-        SignedCycle = 20
+        Unexpected, Runtime, Profile, Output, FocusOrMode, Ground, SideContact, Actor, Spawn, Move,
+        InputDispatch, Prompt, Panel, Save, PresentationStart, PresentationFinish, Gate,
+        PresentationTimeout, Alignment, SignedCycle
     }
 
     private async void CheckForecourt609()
     {
-        int exit=1;string visit=OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE");
-        Key[] keys=[Key.W,Key.A,Key.S,Key.D,Key.E,Key.Escape];
-        var tree=GetTree();ulong id=0;
+        int exit = 1;
+        string visit = OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE");
+        Key[] keys = [Key.W, Key.A, Key.S, Key.D, Key.E, Key.Space, Key.M, Key.Escape];
+        var tree = GetTree();
+        ulong id = 0;
         var stage = ForecourtStage.Enter;
         var failure = ForecourtFailure.Unexpected;
         void Mark(ForecourtStage next)
@@ -152,46 +175,129 @@ public partial class City
             failure = reason;
             throw new InvalidOperationException(message);
         }
-        static void KeyEvent(Key k,bool press){
-            using var e=new InputEventKey{Keycode=k,PhysicalKeycode=k,Pressed=press,Echo=false};
-            Input.ParseInputEvent(e);Input.FlushBufferedEvents();
+        static void KeyEvent(Key k, bool press)
+        {
+            using var e = new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = press, Echo = false };
+            Input.ParseInputEvent(e);
+            Input.FlushBufferedEvents();
         }
-        async Task Tick()=>await ToSignal(tree,SceneTree.SignalName.PhysicsFrame);
-        bool Focus()=>GetWindow().HasFocus()&&Engine.TimeScale==1;
+        async Task Tick() => await ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
+        bool Focus() => GetWindow().HasFocus() && Engine.TimeScale == 1;
+
         async Task Tap(Key k)
         {
-            async Task Edge(bool pressed){
-                await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
-                bool done=false;
-                Callable.From(()=>{KeyEvent(k,pressed);done=true;}).CallDeferred();
-                await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
-                Need(done,"deferred edge not dispatched", ForecourtFailure.InputDispatch);
+            async Task Edge(bool pressed)
+            {
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                bool done = false;
+                Callable.From(() => { KeyEvent(k, pressed); done = true; }).CallDeferred();
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                Need(done, "deferred edge not dispatched", ForecourtFailure.InputDispatch);
             }
-            await Edge(true);await Edge(false);
+            await Edge(true);
+            await Edge(false);
         }
+
         void Ground()
         {
-            Need(Focus()&&!Driving&&Panel==Page.Play&&Input.MouseMode==Input.MouseModeEnum.Captured,
+            Need(Focus() && !Driving && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured,
                 "normal foot play lost", ForecourtFailure.FocusOrMode);
-            Need(_feet.IsOnFloor(), "normal foot play lost", ForecourtFailure.Ground);
-            for(int i=0;i<_feet.GetSlideCollisionCount();i++){
-                var hit=_feet.GetSlideCollision(i);
-                if(hit.GetNormal().Y<=.8f){
-                    Need(false, "unexpected side contact", ForecourtFailure.SideContact);
-                }
-            }
+            Need(_feet.IsOnFloor(), "lost floor", ForecourtFailure.Ground);
+            for (int i = 0; i < _feet.GetSlideCollisionCount(); i++)
+                Need(_feet.GetSlideCollision(i).GetNormal().Y > .8f, "unexpected side contact", ForecourtFailure.SideContact);
         }
-        async Task Walk(Key k,Func<Vector3,bool> reached,int limit=650)
+
+        async Task Walk(Key k, Func<Vector3, bool> reached, int limit = 650)
         {
-            Ground();KeyEvent(k,true);
-            try{
-                for(int i=0;i<limit&&!reached(_feet.Position);i++){
-                    await Tick();Ground();Need(Input.IsPhysicalKeyPressed(k),"actual movement key not accepted", ForecourtFailure.InputDispatch);
+            Ground();
+            KeyEvent(k, true);
+            try
+            {
+                for (int i = 0; i < limit && !reached(_feet.Position); i++)
+                {
+                    await Tick();
+                    Ground();
+                    Need(Input.IsPhysicalKeyPressed(k), "movement not accepted", ForecourtFailure.InputDispatch);
                 }
-                Need(reached(_feet.Position),"ordinary route waypoint not reached", ForecourtFailure.Move);
-            }finally{KeyEvent(k,false);}
-            for(int i=0;i<8;i++){await Tick();Ground();}
+                Need(reached(_feet.Position), "waypoint not reached", ForecourtFailure.Move);
+            }
+            finally { KeyEvent(k, false); }
+            for (int i = 0; i < 8; i++) { await Tick(); Ground(); }
         }
+
+        void Look(float yaw)
+        {
+            float turn = Mathf.AngleDifference(_yaw, yaw);
+            using var motion = new InputEventMouseMotion
+            {
+                Relative = new Vector2(-turn / .0026f, (_pitch + .04f) / .0023f)
+            };
+            Input.ParseInputEvent(motion);
+            Input.FlushBufferedEvents();
+        }
+
+        async Task Until(Func<bool> done, int limit, string action)
+        {
+            for (int i = 0; i < limit && !done(); i++)
+            {
+                await Tick();
+                Need(Focus() && Panel == Page.Play, "lost play during " + action, ForecourtFailure.FocusOrMode);
+            }
+            Need(done(), action, ForecourtFailure.Move);
+            GD.Print($"KTM609 PASS {action} player={Player} car={Vehicle.Position}");
+        }
+
+        async Task DriveLeg(Key pedal, Func<bool> reached, string leg)
+        {
+            KeyEvent(pedal, true);
+            try
+            {
+                for (int i = 0; i < 480; i++)
+                {
+                    await Tick();
+                    Need(Focus() && Driving && Panel == Page.Play && Input.IsPhysicalKeyPressed(pedal),
+                        "driving input lost", ForecourtFailure.InputDispatch);
+                    Need(!Vehicle.GetCollidingBodies().OfType<CollisionObject3D>().Any(b => (b.CollisionLayer & (1 | 8)) != 0)
+                        && Math.Abs(Vehicle.Position.Z - 153) < 1.25f, "driveway contact", ForecourtFailure.SideContact);
+                    if (reached()) break;
+                }
+                Need(reached(), "driveway waypoint missed", ForecourtFailure.Move);
+            }
+            finally { KeyEvent(pedal, false); }
+            KeyEvent(Key.Space, true);
+            try { await Until(() => Vehicle.LinearVelocity.Length() < .35f, 300, leg); }
+            finally { KeyEvent(Key.Space, false); }
+        }
+
+        async Task ReturnAndDrive()
+        {
+            Mark(ForecourtStage.Return);
+            Look(Mathf.Pi / 2);
+            await Tick();
+            Ground();
+            Need(Math.Abs(Mathf.AngleDifference(_yaw, Mathf.Pi / 2)) < .025f, "west view missing");
+            await Walk(Key.W, p => p.X <= 654.45f);
+            await Walk(Key.S, p => p.X >= 662);
+            await Walk(Key.W, p => p.X <= 651.38f);
+            await Walk(Key.A, p => p.Z >= 152.95f);
+            Mark(ForecourtStage.Trunk);
+            Need(AtTrunk && !Trip.Stowed, "rear approach blocked", ForecourtFailure.Move);
+            await Tap(Key.E);
+            await Until(() => Loading && _take == OpenAt, 420, "trunk opened");
+            await Tap(Key.E);
+            await Until(() => Loading && _take == LoadedAt, 360, "case loaded");
+            await Tap(Key.E);
+            await Until(() => !Loading && Trip.Stowed, 240, "trunk latched");
+            Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Stowed, "case save absent", ForecourtFailure.Save);
+            Mark(ForecourtStage.Board);
+            await Tap(Key.E);
+            await Until(() => Driving && !AtDoor && !Vehicle.Held, 420, "seated");
+            Mark(ForecourtStage.Drive);
+            await DriveLeg(Key.W, () => Vehicle.Position.X < 640, "westbound");
+            await DriveLeg(Key.S, () => Vehicle.Position.X > 645, "reversed east");
+            Need(_life.Id609 == id && _life.Phase609 == 4, "taxi service replayed");
+        }
+
         async Task View(string tag)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -201,10 +307,11 @@ public partial class City
                 "viewport capture failed", ForecourtFailure.Output);
         }
 
-        try{
+        try
+        {
             Mark(ForecourtStage.Enter);
-            Need(visit is "fresh" or "reload"&&!_checking&&OS.IsDebugBuild()&&Engine.PhysicsTicksPerSecond==60
-                &&DisplayServer.GetName()!="headless","not normal City test", ForecourtFailure.Runtime);
+            Need((visit is "fresh" or "reload") && !_checking && OS.IsDebugBuild() && Engine.PhysicsTicksPerSecond == 60
+                && DisplayServer.GetName() != "headless", "not normal City test", ForecourtFailure.Runtime);
             Mark(ForecourtStage.Runtime);
             string expected=OS.GetEnvironment("EVEREST_FORECOURT_PROFILE_NAME");
             string actual = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProjectSettings.GlobalizePath("user://")));
@@ -216,24 +323,25 @@ public partial class City
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(envData)), StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(actual, Path.GetFullPath(Path.Combine(appData, expected)), StringComparison.OrdinalIgnoreCase),
                 "not disposable profile in normalized application data", ForecourtFailure.Profile);
-            string outDir=OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT");
+            string outDir = OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT");
             Need(Path.IsPathFullyQualified(outDir)&&Directory.Exists(outDir)&&!Directory.EnumerateFileSystemEntries(outDir).Any(),"not fresh QA output", ForecourtFailure.Output);
             Mark(ForecourtStage.Scratch);
-            for(int i=0;i<36;i++)await Tick();
+            for (int i = 0; i < 36; i++) await Tick();
             Ground();
-            id=_life.Id609;
-            Need(id!=0,"actual taxi binding absent", ForecourtFailure.Actor);
+            id = _life.Id609;
+            Need(id != 0, "actual taxi binding absent", ForecourtFailure.Actor);
             Mark(ForecourtStage.GroundAndActor);
-            if(visit=="fresh"){
-                Need(!Trip.Cleared&&IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length()<.15f,"not ordinary fresh arrival", ForecourtFailure.Spawn);
+            if (visit == "fresh")
+            {
+                Need(!Trip.Cleared && IsInstanceValid(_valley.GateDoor) &&
+                    new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length() < .15f, "not ordinary fresh arrival", ForecourtFailure.Spawn);
                 Mark(ForecourtStage.Spawn);
-                await Walk(Key.W,p=>p.X<=678.30f);
+                await Walk(Key.W, p => p.X <= 678.30f);
                 Mark(ForecourtStage.Walk);
-                Need(Prompt.Contains("Passport",StringComparison.OrdinalIgnoreCase),"passport prompt absent", ForecourtFailure.Prompt);
+                Need(Prompt.Contains("Passport", StringComparison.OrdinalIgnoreCase), "passport prompt absent", ForecourtFailure.Prompt);
                 Mark(ForecourtStage.Prompt);
                 await Tap(Key.E);
-                Need(Panel==Page.Passport&&IsInstanceValid(_valley.GateDoor),"normal passport panel absent", ForecourtFailure.Panel);
+                Need(Panel == Page.Passport && IsInstanceValid(_valley.GateDoor),"normal passport panel absent", ForecourtFailure.Panel);
                 Mark(ForecourtStage.Panel);
                 await Tap(Key.E);
                 Need(Focus(), "passport focus lost at confirmation", ForecourtFailure.FocusOrMode);
@@ -270,25 +378,25 @@ public partial class City
                     "clearance missing after rereading the disposable save", ForecourtFailure.Save);
                 Mark(ForecourtStage.Saved);
                 GD.Print("KTM609 COMPLETE fresh");
-                exit=0;return; // prepare only genuine saved clearance for reload
-            }else{
-                Need(Trip.Cleared&&!IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-671.5f,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload", ForecourtFailure.Spawn);
+                exit = 0;
+                return;
+            }
+            else
+            {
+                Need(Trip.Cleared && !IsInstanceValid(_valley.GateDoor) &&
+                    new Vector2(_feet.Position.X-671.5f,_feet.Position.Z-150).Length() < .15f, "not genuine saved cleared reload", ForecourtFailure.Spawn);
                 Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Cleared,
                     "reload save missing", ForecourtFailure.Save);
                 Mark(ForecourtStage.Reload);
             }
-            await Walk(Key.W, p => p.X <= 654.45f);
+            // The pillar is west of the passenger. Keep both the walker and cab ahead of us.
+            await Walk(Key.W, p => p.X <= 661.25f);
             Need(Mathf.Abs(_feet.Position.Z - 150) < .18f, "left the lane", ForecourtFailure.Move);
             Mark(ForecourtStage.TaxiWait);
-            float dyaw = Mathf.Wrap(.83f - _yaw, -Mathf.Pi, Mathf.Pi);
-            using (var motion = new InputEventMouseMotion { Relative = new Vector2(-dyaw / .0026f, (_pitch + .04f) / .0023f) })
-            {
-                Input.ParseInputEvent(motion);
-                Input.FlushBufferedEvents();
-            }
+            Look(.71f);
             var standing = _feet.Position;
             int previous = -1, frames = 0;
+            bool resumed = false;
             for (int i = 0; i < 3600 && _life.Samples609 < 3600; i++)
             {
                 await Tick();
@@ -301,10 +409,23 @@ public partial class City
                     frames = _life.Samples609;
                     await View($"{frames:D4}-{phase}");
                 }
+                if (phase == 2 && !resumed)
+                {
+                    await Tap(Key.M);
+                    Need(Panel == Page.Map && tree.Paused, "map did not pause");
+                    int stopped = _life.Samples609;
+                    for (int frame = 0; frame < 5; frame++) await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                    Need(_life.Samples609 == stopped, "map advanced the taxi");
+                    await Tap(Key.M);
+                    Ground();
+                    resumed = true;
+                }
                 if (phase == 4) break;
             }
             Need(_life.Cycle609 && _life.Id609 == id, "service incomplete", ForecourtFailure.SignedCycle);
             Mark(ForecourtStage.SignedCycle);
+            Need(resumed && _life.Interaction609, "glance, release or lamp failure", ForecourtFailure.Alignment);
+            await ReturnAndDrive();
             GD.Print("KTM609 COMPLETE reload");
             exit = 0;
         }
@@ -314,7 +435,7 @@ public partial class City
         }
         finally
         {
-            if (visit == "reload") GD.Print($"KTM609 FINAL {_life.Result609()}");
+            if (visit == "reload" && _life is not null) GD.Print($"KTM609 FINAL {_life.Result609()}");
             foreach (var k in keys) KeyEvent(k, false);
             Input.MouseMode = Input.MouseModeEnum.Visible;
             tree.Quit(exit);
