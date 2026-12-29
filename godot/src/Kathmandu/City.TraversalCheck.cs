@@ -226,7 +226,8 @@ public partial class City
                 verify(clipped == 0 && aim < .01f && step < .20f && turn < .37f, "no body obstruction or camera snap during descent");
         }
 
-        async Task<bool> Crossing(string name, Vector3 edge, Vector3 way, StaticBody3D? car, bool outside)
+        async Task<bool> Crossing(string name, Vector3 edge, Vector3 way, StaticBody3D? car, bool outside,
+            Vector3? seatTop = null)
         {
             await Stage(Ground(edge - way * 1.85f), Mathf.Atan2(-way.X, -way.Z), outside);
             KeyDown(Key.W);
@@ -251,7 +252,11 @@ public partial class City
                 // Trigger from a normal approach. If a passer or moving car has closed
                 // this gap by the time the runner arrives, try another available bay.
                 for (int i = 0; i < 38 && (edge - Player).Dot(way) > .76f; i++) await frames(1);
-                if (!TryVault(way, Speed(), out var route) || route.Hood != car) return false;
+                if (!TryVault(way, Speed(), out var route) || route.Hood != car)
+                {
+                    GD.Print($"KTM TRAVERSE {name} unavailable edge={edge} player={Player} speed={Speed():F2} passing={_passage.Press.Passing}");
+                    return false;
+                }
                 recording = car != null && render != null;
                 if (recording) RenderingServer.FramePostDraw += PlantFrame;
                 Tap(Key.Space);
@@ -297,6 +302,8 @@ public partial class City
                 await Picture(name + "-land");
                 GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3}");
                 verify(active && last > .86f, name + " completed crossing");
+                if (seatTop is { } seat)
+                    verify(route.Hand.DistanceTo(seat) < .12f, "linked seat barrier contact on the selected back");
                 if (route.Height >= .55f)
                 {
                     verify(plants > 0 && error < .015f, name + " planted palm through crossing");
@@ -401,19 +408,26 @@ public partial class City
             finally { Clear(); }
         }
 
-        async Task Obstacles()
+        async Task Bench()
         {
-            // Actual linked arrival seats. Cross between the pier and the end of
-            // the bench, away from the belts and the passport desks.
-            bool bench = false;
-            foreach (int side in new[] { 1, -1 })
+            // On the aisle side of the piers, aim the right hand at the centre
+            // of an ArrivalBay.Seats shell even when the approach reverses.
+            // Try another seat if a passenger is waiting in front of this one.
+            foreach (int side in new[] { -1, 1 })
+            foreach (var (bank, shell) in new[] { (683.35f, -.5f), (683.35f, -1.5f), (679.55f, .5f), (679.55f, 1.5f) })
             {
-                var edge = Streets.P(682.95f, 150 + side * (7.56f - .358f));
-                if (!await Crossing("bench", edge, Vector3.Back * side, null, true)) continue;
-                bench = true;
-                break;
+                float x = bank + shell * .571f;
+                var way = Vector3.Back * side;
+                var edge = Streets.P(x, 150 + side * (7.56f - .358f)) - way.Cross(Vector3.Up) * .17f;
+                if (edge.X > 683.1f) continue; // Keep the approach clear of the pier at 683.91.
+                var top = new Vector3(x, 1.002f, 150 + side * (7.56f + .326f));
+                if (await Crossing("bench", edge, way, null, true, top)) return;
             }
-            verify(bench, "linked seat barrier");
+            throw new InvalidOperationException("No clear crossing over the linked seat barrier");
+        }
+
+        async Task ParkedHoods()
+        {
             if (!_valley.Day.Monsoon) Tap(Key.F7);
             _valley.Day.Advance(12);
             var row = FindChild("Kerbside", true, false) ?? throw new InvalidOperationException("No roadside parked vehicles");
@@ -498,7 +512,7 @@ public partial class City
         {
             if (render != null) viewport.Disable3D = true;
             var failures = new System.Collections.Generic.List<Exception>();
-            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Obstacles, Crowded, MovingTraffic })
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Bench, ParkedHoods, Crowded, MovingTraffic })
             {
                 try { await scenario(); }
                 catch (InvalidOperationException failure)
