@@ -181,7 +181,10 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
     HarnessClimber IHarness.Climber(string id)
     {
         var view = Climber(id);
-        return new HarnessClimber(view.Falling, view.Dead);
+        return new HarnessClimber(view.Falling, view.Dead)
+        {
+            DownOrCarried = view.Down || view.CarriedBy is not null,
+        };
     }
 
     CampgroundClimber ICampground.Climber(string id)
