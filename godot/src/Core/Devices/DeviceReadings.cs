@@ -15,6 +15,7 @@ namespace Everest.Core.Devices;
 public sealed class DeviceReadings
 {
     private readonly ExpeditionRules _rules;
+    private readonly IReadOnlyDictionary<string, double> _ladderEnds;
     private readonly GpsWatch _watch;
     private readonly Wind _wind;
     private readonly WindChill _chill;
@@ -27,6 +28,7 @@ public sealed class DeviceReadings
     public DeviceReadings(Mountain mountain, ExpeditionRules rules, string player, double seed)
     {
         _rules = rules;
+        _ladderEnds = mountain.Route.Layout.Ladders.ToDictionary(ladder => ladder.Id, ladder => ladder.To);
         Player = player;
         _watch = new GpsWatch(GpsRoute.Of(mountain.Route));
         _wind = new Wind(mountain.WindSpeeds(), mountain.DayWarmth());
@@ -114,7 +116,7 @@ public sealed class DeviceReadings
     public IReadOnlyList<RadioCall> Calls => [.. _rules.Devices.Calls.Where(call => call.Climber == Player)];
 
     /// <summary>The mountain as Base Camp knows it now: where the player is, the weather, what its
-    /// weather station reads, the sun, the ladders that are down, how far they have left, and its
+    /// weather station reads, the sun, the broken ladders ahead, how far they have left, and its
     /// forecaster's forecast for where they are, as issued now (#272).</summary>
     public CallScene Scene
     {
@@ -122,13 +124,15 @@ public sealed class DeviceReadings
         {
             var gps = Gps;
             var physics = _rules.Physics;
+            var along = physics.Along(Player);
             return new CallScene(
                 gps.Part,
                 Altitude,
                 _rules.Weather.Now,
                 _rules.Weather.AirNow(_station),
                 SunNow,
-                physics.Ladders.Count(id => physics.LadderCondition(id) == LadderCondition.Broken),
+                physics.Ladders.Count(id => _ladderEnds.GetValueOrDefault(id, double.PositiveInfinity) > along
+                    && physics.LadderCondition(id) == LadderCondition.Broken),
                 gps.Left,
                 _baseCamp.Issued(_rules.Weather.Seconds, Altitude));
         }
