@@ -11,6 +11,9 @@ public partial class City
     private static IEnumerable<string> CheckPortraits(IReadOnlyList<Look> looks)
     {
         int checkedLevels = 0, near = 0, middle = 0, distant = 0, fitted = 0;
+        int samples = 0;
+        float worst = 0;
+        string widest = "";
         foreach (var look in looks)
         {
             string id = look.Rig.Id + look.Cut;
@@ -38,7 +41,7 @@ public partial class City
                     if (face)
                     {
                         head++;
-                        if (skin[k + 3] > 20) shade++;
+                        if (bits == 1 && skin[k + 3] > 20 && skin[k + 2] < 253) shade++;
                         if (bits >> 3 == 1) globes |= at[i].X < 0 ? 1 : 2;
                         if (bits >> 3 >= 2) fibres++;
                     }
@@ -61,7 +64,50 @@ public partial class City
                     fine = head;
                     near += head;
                     rims = rigid;
-                    if (rigid > 0) fitted++;
+                    if (rigid > 0)
+                    {
+                        fitted++;
+                        int count = 0;
+                        var triangles = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+                        // Test the returned edge against actual triangles, including
+                        // a rider's hair. A fitted marker alone cannot prove contact.
+                        for (int i = 0; i < at.Length; i++)
+                        {
+                            int part = Mathf.RoundToInt(kind[i].X) & 7;
+                            if (part < 3 || skin[4 * i] != 255) continue;
+                            count++;
+                            var centre = look.Rig.Bind[look.Rig.Crown].Origin;
+                            centre = new Vector3(0, at[i].Y, centre.Z + .015f);
+                            var ray = (at[i] - centre).Normalized();
+                            float distance = (at[i] - centre).Length();
+                            float surface = 0;
+                            for (int t = 0; t < triangles.Length; t += 3)
+                            {
+                                int index = triangles[t];
+                                int layer = Mathf.RoundToInt(kind[index].X) & 7;
+                                if (layer is not (1 or 2)) continue;
+                                var u = at[index] - centre;
+                                var v = at[triangles[t + 1]] - centre;
+                                var w = at[triangles[t + 2]] - centre;
+                                if (u.Y > 0 && v.Y > 0 && w.Y > 0 || u.Y < 0 && v.Y < 0 && w.Y < 0) continue;
+                                var ab = v - u;
+                                var ac = w - u;
+                                var h = ray.Cross(ac);
+                                float det = ab.Dot(h);
+                                if (Mathf.Abs(det) < 1e-10f) continue;
+                                float b = -u.Dot(h) / det;
+                                var q = ab.Cross(u);
+                                float c = ray.Dot(q) / det;
+                                if (b < -.0001f || c < -.0001f || b + c > 1.0001f) continue;
+                                surface = Mathf.Max(surface, ac.Dot(q) / det);
+                            }
+                            if (surface <= 0) { yield return $"{id} no surface under lining at {i}"; break; }
+                            samples++;
+                            float gap = (distance - surface) * 1000;
+                            if (gap > worst) (worst, widest) = (gap, id);
+                        }
+                        if (count != 49) yield return $"{id} incomplete lining {count}";
+                    }
                     if (fibres == 0) yield return $"{id} missing close hair";
                     if (id is "m008d" or "m014t" or "m008m" or "m010f" or "f015t" or "f016e" && (rigid == 0 || shade == 0))
                         yield return $"{id} missing fitted edge or contact";
@@ -77,6 +123,8 @@ public partial class City
                 checkedLevels++;
             }
         }
+        GD.Print($"KTM PORTRAIT {samples} inner edge samples, maximum outward gap {worst:F2} mm {widest}");
+        if (worst > 2) yield return $"{widest} lining gap {worst:F2} mm";
         GD.Print($"KTM PORTRAIT {looks.Count} looks {checkedLevels} levels {fitted} fitted, head vertices {near}/{middle}/{distant}");
     }
 }

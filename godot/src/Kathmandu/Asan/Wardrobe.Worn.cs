@@ -108,18 +108,25 @@ internal sealed partial class Wardrobe
             foreach (int id in _rows[Row(y)] ?? [])
             {
                 var (p, q, r) = _faces[id];
-                if (Slice(p, q, r, 1, y) is not var (m, n)) continue;
-                Vector2 a = new(m.X, m.Z - centre), b = new(n.X, n.Z - centre);
-                float from = Atan2(a.X, a.Y), by = Mathf.AngleDifference(from, Atan2(b.X, b.Y));
-                if (Abs(by) > 2.6f) continue;
-                float step = Tau / around;
-                for (int s = (int)Ceiling(Min(from, from + by) / step - 1e-3f); s <= (int)Floor(Max(from, from + by) / step + 1e-3f); s++)
-                {
-                    int slot = (s % around + around) % around;
-                    ring[slot] = Max(ring[slot], Meet(a, b, new(Sin(s * step), Cos(s * step))));
-                }
+                Section(ring, p, q, r, y, centre);
             }
             return ring;
+        }
+
+        // Clothing and headwear both use the outermost crossing of the actual mesh.
+        internal static void Section(float[] ring, Vector3 p, Vector3 q, Vector3 r, float y, float centre)
+        {
+            int around = ring.Length;
+            if (Slice(p, q, r, 1, y) is not var (m, n)) return;
+            Vector2 a = new(m.X, m.Z - centre), b = new(n.X, n.Z - centre);
+            float from = Atan2(a.X, a.Y), by = Mathf.AngleDifference(from, Atan2(b.X, b.Y));
+            if (Abs(by) > 2.6f) return;
+            float step = Tau / around;
+            for (int s = (int)Ceiling(Min(from, from + by) / step - 1e-3f); s <= (int)Floor(Max(from, from + by) / step + 1e-3f); s++)
+            {
+                int slot = (s % around + around) % around;
+                ring[slot] = Max(ring[slot], Meet(a, b, new(Sin(s * step), Cos(s * step))));
+            }
         }
 
         /// <summary>The same point, moved out from the axis until it is clear of what is beneath it.</summary>

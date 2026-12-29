@@ -7,9 +7,14 @@ uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D live : filter_nearest, repeat_disable;
 // The bones of the left shin and of the right one.
 uniform ivec2 shins;
+// Skeleton3D actors keep their own animation and bone palette.
+uniform bool native_head = false;
+uniform float native_seed = .37;
+uniform vec3 native_tone = vec3(1.);
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D head_bumps : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D pores : filter_linear_mipmap, repeat_enable;
 uniform sampler2D hair_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 
@@ -20,6 +25,7 @@ varying flat vec3 v_dye;
 varying flat vec3 v_skin;
 varying vec4 v_tint;
 varying vec3 v_rest;
+varying vec4 v_seam;
 varying float v_sky;
 varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
@@ -42,119 +48,161 @@ vec3 second(float seed) {
 }
 
 void vertex() {
-	int kind = int(UV2.x + .5), more = int(UV2.y + .5);
-	int prop = more & 15, dye = (more >> 4) & 3;
-	v_rest = VERTEX;
-	v_fold = vec2(0., step(255.5, UV2.x));
-	v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
-	// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
-	// Collapse unequipped props to the same point before fetching any bone rows.
-	if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
-		VERTEX = vec3(0.);
-		v_sky = 1.;
+	v_seam = vec4(0.);
+	bool join_skin = false;
+	vec2 chest_uv = vec2(0.);
+	if (native_head) {
+		v_kind = vec3(1., round(UV2.x), native_seed);
+		v_dye = vec3(1.);
+		v_skin = native_tone;
+		v_tint = COLOR;
+		v_fold = vec2(0.);
+		v_rain = 0.;
+		v_rest = vec3(UV2.y, (COLOR.r - .5) * .29, (COLOR.g - .65) * .202);
+		v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y));
+		join_skin = UV2.x < .5 && COLOR.b > .99;
+		chest_uv = COLOR.rg;
 	} else {
-		int row = int(floor(INSTANCE_CUSTOM.x + .5)), next = int(floor(INSTANCE_CUSTOM.y + .5));
-		ivec4 b = ivec4(CUSTOM0 * 255. + .5);
-		mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
-		if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
-		if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
-		if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
-		// Two bones turning apart shorten the blended basis at their joint.
-		// This tightens the small creases even on a stationary, bent sleeve.
-		if ((kind & 7) == 3) {
-			float energy = dot(m[0].xyz, m[0].xyz) + dot(m[1].xyz, m[1].xyz) + dot(m[2].xyz, m[2].xyz);
-			v_fold.x = 1. - smoothstep(2.30, 2.97, energy);
+		int kind = int(UV2.x + .5), more = int(UV2.y + .5);
+		join_skin = kind == 1 && CUSTOM3.b > .99 && CUSTOM3.a > .99;
+		int prop = more & 15, dye = (more >> 4) & 3;
+		v_rest = VERTEX;
+		v_fold = vec2(0., step(255.5, UV2.x));
+		v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
+		// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
+		// Collapse unequipped props to the same point before fetching any bone rows.
+		if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
+			VERTEX = vec3(0.);
+			v_sky = 1.;
+		} else {
+			int row = int(floor(INSTANCE_CUSTOM.x + .5)), next = int(floor(INSTANCE_CUSTOM.y + .5));
+			ivec4 b = ivec4(CUSTOM0 * 255. + .5);
+			mat4 m = joint(b.x, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.x;
+			if (CUSTOM1.y > 0.) m += joint(b.y, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.y;
+			if (CUSTOM1.z > 0.) m += joint(b.z, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.z;
+			if (CUSTOM1.w > 0.) m += joint(b.w, row, next, INSTANCE_CUSTOM.z) * CUSTOM1.w;
+			// Two bones turning apart shorten the blended basis at their joint.
+			// This tightens the small creases even on a stationary, bent sleeve.
+			if ((kind & 7) == 3) {
+				float energy = dot(m[0].xyz, m[0].xyz) + dot(m[1].xyz, m[1].xyz) + dot(m[2].xyz, m[2].xyz);
+				v_fold.x = 1. - smoothstep(2.30, 2.97, energy);
+			}
+			vec4 p = vec4(VERTEX, 1.);
+			// Head weights in the bind pose, before the neck turns. Live articulation
+			// uses three texels at the end of this person's existing palette row.
+			if ((kind & 7) == 1 || (kind & 7) == 2) {
+				v_fold = vec2(CUSTOM3.w, 0.);
+				// Small differences even between two people sharing one cut. The
+				// moving mouth follows the jaw. Leave the eyes, neck and hat seat fixed.
+				if (!join_skin && (kind & 7) == 1 && ((kind >> 3) & 31) != 1) {
+					float y = (CUSTOM3.r - .5) * 290.;
+					float z = (CUSTOM3.g - .65) * 202.;
+					float jaw = smoothstep(-118., -93., y) * (1. - smoothstep(-76., -35., y));
+					float nose = (1. - smoothstep(7., 24., abs(y + 30.))) * (1. - smoothstep(.009, .024, abs(p.x)));
+					vec2 shape = fract(INSTANCE_CUSTOM.w * vec2(33.27, 9.83)) - .5;
+					p.x += p.x * .098 * jaw * shape.x * smoothstep(-60., -17., z);
+					p.z += .0037 * nose * shape.y * smoothstep(0., 16., z);
+				}
+			}
+			bool face = row < 0 && (kind & 7) == 1;
+			if (face) {
+				int last = textureSize(live, 0).x - 3; // Leave the two trailing cloth texels intact.
+				vec4 mouth = texelFetch(live, ivec2(last - 2, -1 - row), 0);
+				vec4 mood = texelFetch(live, ivec2(last - 1, -1 - row), 0);
+				vec4 eye = texelFetch(live, ivec2(last, -1 - row), 0);
+				ivec3 w = ivec3(CUSTOM2.rgb * 255. + .5);
+				vec3 lo = vec3(w & ivec3(15)) / 15.;
+				vec3 hi = vec3(w >> ivec3(4)) / 15.;
+				int orbit = int(fract(UV2.x) * 1024. + .5);
+				float ball = float(orbit & 15) / 15., lower = float(orbit >> 4) / 15.;
+				float jaw = lo.x, bottom = hi.x, top = lo.y, corner = hi.y;
+				float cheeks = lo.z, brows = hi.z;
+				float side = clamp(p.x * 55., -1., 1.);
+				float lips = top + bottom + .64 * corner;
+				p.y -= mouth.x * (.0065 * jaw + .009 * bottom - .0017 * top + .002 * corner);
+				p.y += mouth.w * .0006 * (bottom - top);
+				p.z += mouth.y * .004 * lips - mouth.x * .0012 * jaw;
+				p.x += side * (.003 * mouth.z - .004 * mouth.y) * (corner + .44 * (bottom + top));
+				p.y += .0036 * mood.x * brows * (1. + .1 * side) + .003 * mood.y * (cheeks + corner);
+				p.x += .011 * eye.x * ball;
+				p.y += .011 * eye.y * ball;
+				float shut = max(mood.z, mood.w);
+				v_fold.y = shut;
+				p.y += lower * (.0028 * shut + .0006 * mood.y);
+				p.yz += vec2(-1., .18) * fract(UV2.y) * .05 * shut;
+			}
+			// The distant meshes still blink without fetching a live pose.
+			float lid = fract(UV2.y);
+			if (!face && lid > .001 && lid < .5) {
+				float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
+				float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
+				float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
+				v_fold.y = shut;
+				p.yz += vec2(-1., .22) * lid * .05 * shut;
+			}
+			VERTEX = (p * m).xyz;
+			if (UV2.x > 255.5) {
+				// A skirt's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
+				float low = smoothstep(.5, .2, v_rest.y);
+				VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
+				VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
+				// In front it falls straight from the knee, whichever way the shin goes on behind it.
+				float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
+				VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
+				// At a stride it spans from the one leg back to the other, and there its front and its back would run into each other:
+				// each keeps to its own side of that line.
+				vec4 shin = vec4(0., min(v_rest.y, .5), 0., 1.);
+				float stride = (shin * joint(shins.x, row, next, INSTANCE_CUSTOM.z)).z - (shin * joint(shins.y, row, next, INSTANCE_CUSTOM.z)).z;
+				VERTEX.x -= clamp(stride * .25, -.06, .06) * smoothstep(.95, .5, v_rest.y) * smoothstep(.2, .03, abs(v_rest.x)) * clamp(v_rest.z * 10., -1., 1.);
+				// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round, and
+				// beneath, the seat presses it flat against the thighs: both only as far as the thighs lie down there, or what is
+				// beneath comes up through the lap.
+				float upright = (vec4(0., 1., 0., 0.) * m).y, lying = max(0., (vec4(0., 0., 1., 0.) * m).y);
+				float lap = lying * smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
+				VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
+				VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
+			}
+			NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
+			// Lanes are lit from the strip of sky above: undersides and low folds go dark.
+			v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
+			// Two points per suspended strip, simulated in world axes. The seam
+			// never moves. Evaluate one continuous curve through the two offsets.
+			if (row < 0 && more >= 64) {
+				int column = textureSize(live, 0).x - (UV2.x > 255.5 ? 1 : 2);
+				vec4 strip = texelFetch(live, ivec2(column, -1 - row), 0);
+				float free_end = min(1., float(more >> 6) / 15.);
+				vec2 swing = mix(4. * strip.xy - strip.zw, strip.zw, free_end) * free_end;
+				// Slide along the underlying surface. Remove the inward component
+				// using the posed radial direction, shared across duplicated seams.
+				vec2 radial = (vec4(v_rest.x, 0., v_rest.z, 0.) * m).xz;
+				radial *= inversesqrt(max(.000001, dot(radial, radial)));
+				swing -= radial * min(0., dot(swing, radial));
+				VERTEX.xz += swing;
+				VERTEX.y += dot(swing, swing) * 2.4;
+			}
 		}
-		vec4 p = vec4(VERTEX, 1.);
-		// Head weights in the bind pose, before the neck turns. Live articulation
-		// uses three texels at the end of this person's existing palette row.
-		bool face = row < 0 && (kind & 7) == 1;
-		if (face) {
-			int last = textureSize(live, 0).x - 3; // Leave the two trailing cloth texels intact.
-			vec4 mouth = texelFetch(live, ivec2(last - 2, -1 - row), 0);
-			vec4 mood = texelFetch(live, ivec2(last - 1, -1 - row), 0);
-			vec4 eye = texelFetch(live, ivec2(last, -1 - row), 0);
-			ivec3 w = ivec3(CUSTOM2.rgb * 255. + .5);
-			vec3 lo = vec3(w & ivec3(15)) / 15.;
-			vec3 hi = vec3(w >> ivec3(4)) / 15.;
-			int orbit = int(fract(UV2.x) * 1024. + .5);
-			float ball = float(orbit & 15) / 15., lower = float(orbit >> 4) / 15.;
-			float jaw = lo.x, bottom = hi.x, top = lo.y, corner = hi.y;
-			float cheeks = lo.z, brows = hi.z;
-			float side = clamp(p.x * 55., -1., 1.);
-			float lips = top + bottom + .64 * corner;
-			p.y -= mouth.x * (.0065 * jaw + .009 * bottom - .0017 * top + .002 * corner);
-			p.y += mouth.w * .0006 * (bottom - top);
-			p.z += mouth.y * .004 * lips - mouth.x * .0012 * jaw;
-			p.x += side * (.003 * mouth.z - .004 * mouth.y) * (corner + .44 * (bottom + top));
-			p.y += .0036 * mood.x * brows * (1. + .1 * side) + .003 * mood.y * (cheeks + corner);
-			p.x += .011 * eye.x * ball;
-			p.y += .011 * eye.y * ball;
-			float shut = max(mood.z, mood.w);
-			p.y += lower * (.0028 * shut + .0006 * mood.y);
-			p.yz += vec2(-1., .18) * fract(UV2.y) * .05 * shut;
+		float seed = INSTANCE_CUSTOM.w;
+		v_kind = vec3(float(kind & 7), float((kind >> 3) & 31), seed);
+		// Only body and face fragments read this flat varying. Visitors keep their own tone.
+		v_skin = vec3(1.);
+		if ((kind & 7) <= 1 && seed <= 1.5) {
+			v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
+			// Those who were modelled dark need no more of it.
+			float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
+			v_skin = mix(vec3(1., .96, .92), v_skin, pale);
 		}
-		// The distant meshes still blink without fetching a live pose.
-		float lid = fract(UV2.y);
-		if (!face && lid > .001 && lid < .5) {
-			float pause = 2.6 + 2.8 * fract(INSTANCE_CUSTOM.w * 3.7);
-			float t = fract(TIME / pause + INSTANCE_CUSTOM.w * 9.1) * pause;
-			float shut = smoothstep(0., .07, t) - smoothstep(.1, .22, t);
-			p.yz += vec2(-1., .22) * lid * .05 * shut;
-		}
-		VERTEX = (p * m).xyz;
-		if (UV2.x > 255.5) {
-			// A skirt's hem hangs from the knees: it follows a heel kicked up behind only part of the way.
-			float low = smoothstep(.5, .2, v_rest.y);
-			VERTEX.y -= .6 * low * max(0., VERTEX.y - v_rest.y - .04);
-			VERTEX.z += .5 * low * max(0., v_rest.z - .14 - VERTEX.z);
-			// In front it falls straight from the knee, whichever way the shin goes on behind it.
-			float knee = (vec4(v_rest.x, .5, v_rest.z, 1.) * m).z;
-			VERTEX.z += .8 * smoothstep(.5, .4, v_rest.y) * smoothstep(-.06, .08, v_rest.z) * max(0., knee - .015 - VERTEX.z);
-			// At a stride it spans from the one leg back to the other, and there its front and its back would run into each other:
-			// each keeps to its own side of that line.
-			vec4 shin = vec4(0., min(v_rest.y, .5), 0., 1.);
-			float stride = (shin * joint(shins.x, row, next, INSTANCE_CUSTOM.z)).z - (shin * joint(shins.y, row, next, INSTANCE_CUSTOM.z)).z;
-			VERTEX.x -= clamp(stride * .25, -.06, .06) * smoothstep(.95, .5, v_rest.y) * smoothstep(.2, .03, abs(v_rest.x)) * clamp(v_rest.z * 10., -1., 1.);
-			// Sitting or down on the heels, the cloth sinks into the lap and between the knees instead of keeping its round, and
-			// beneath, the seat presses it flat against the thighs: both only as far as the thighs lie down there, or what is
-			// beneath comes up through the lap.
-			float upright = (vec4(0., 1., 0., 0.) * m).y, lying = max(0., (vec4(0., 0., 1., 0.) * m).y);
-			float lap = lying * smoothstep(.75, .3, upright) * smoothstep(.95, .8, v_rest.y);
-			VERTEX.y -= lap * max(0., v_rest.z - .02) * mix(.3, 1.05, smoothstep(.17, .02, abs(v_rest.x)));
-			VERTEX.y += lying * smoothstep(.85, .1, upright) * max(0., -v_rest.z - .062);
-		}
-		NORMAL = normalize((vec4(NORMAL, 0.) * m).xyz);
-		// Lanes are lit from the strip of sky above: undersides and low folds go dark.
-		v_sky = mix(.5, 1., smoothstep(-.9, .7, NORMAL.y)) * mix(.72, 1., smoothstep(0., 1.1, VERTEX.y));
-		// Two points per suspended strip, simulated in world axes. The seam
-		// never moves. Evaluate one continuous curve through the two offsets.
-		if (row < 0 && more >= 64) {
-			int column = textureSize(live, 0).x - (UV2.x > 255.5 ? 1 : 2);
-			vec4 strip = texelFetch(live, ivec2(column, -1 - row), 0);
-			float free_end = min(1., float(more >> 6) / 15.);
-			vec2 swing = mix(4. * strip.xy - strip.zw, strip.zw, free_end) * free_end;
-			// Slide along the underlying surface. Remove the inward component
-			// using the posed radial direction, shared across duplicated seams.
-			vec2 radial = (vec4(v_rest.x, 0., v_rest.z, 0.) * m).xz;
-			radial *= inversesqrt(max(.000001, dot(radial, radial)));
-			swing -= radial * min(0., dot(swing, radial));
-			VERTEX.xz += swing;
-			VERTEX.y += dot(swing, swing) * 2.4;
-		}
+		v_dye = dye == 1 ? linear(COLOR.rgb) : dye == 2 ? second(seed) : vec3(1.);
+		v_tint = vec4((kind & 7) == 1 ? CUSTOM3.rgb : linear(CUSTOM2.rgb), CUSTOM2.a);
+		chest_uv = CUSTOM3.rg;
 	}
-	float seed = INSTANCE_CUSTOM.w;
-	v_kind = vec3(float(kind & 7), float((kind >> 3) & 31), seed);
-	// Only body and face fragments read this flat varying. Visitors keep their own tone.
-	v_skin = vec3(1.);
-	if ((kind & 7) <= 1 && seed <= 1.5) {
-		v_skin = mix(vec3(.95, .88, .82), vec3(.68, .56, .47), fract(seed * 5.17));
-		// Those who were modelled dark need no more of it.
-		float pale = smoothstep(.05, .2, dot(textureLod(head_map, vec2(.5), 5.).rgb, vec3(.3, .59, .11)));
-		v_skin = mix(vec3(1., .96, .92), v_skin, pale);
+	if (join_skin) {
+		vec3 neck = textureLod(body_map, chest_uv, 1.).rgb;
+		// Keep a neckline that meets fabric out of the skin blend.
+		float warm = smoothstep(1.18, 1.6, neck.r / (neck.b + .004)) * smoothstep(1.05, 1.2, neck.r / (neck.g + .004));
+		v_seam = vec4(neck * v_skin, 1.) * warm;
+		v_tint.rgb = vec3(.01, .18, .2);
+		v_fold.x = 0.;
 	}
-	v_dye = dye == 1 ? linear(COLOR.rgb) : dye == 2 ? second(seed) : vec3(1.);
-	v_tint = vec4(linear(CUSTOM2.rgb), CUSTOM2.a);
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -174,6 +222,30 @@ int swatch(int w) {
 	return 0;
 }
 
+// All pigmentation is locked to bind space, including on a moving jaw.
+float oval(vec2 p, vec2 radius) {
+	vec2 q = p / radius;
+	return 1. - smoothstep(0., 1., dot(q, q));
+}
+
+// Radial fibres below the wet cornea. Filter the pupil and limbus as the
+// projected iris shrinks. No bright dot or reflection is baked into the iris.
+vec3 iris_colour(vec2 p, float seed, float detail) {
+	float r = length(p);
+	float band = clamp(fwidth(r), .14, 1.8);
+	float a = atan(p.y, p.x + .00001);
+	float rays = sin(a * 43. + 1.3 * sin(a * 11.) + r * 1.9) + .56 * sin(a * 87. + r * 2.);
+	float melanin = fract(seed * 19.27);
+	vec3 iris = mix(vec3(.055, .025, .012), vec3(.174, .092, .042), melanin);
+	if (seed > 1.5 && melanin > .62) iris = vec3(.093, .135, .127);
+	iris *= .82 + .22 * rays * detail * (1. - smoothstep(.16, .82, band));
+	iris *= .38 + .62 * (1. - smoothstep(4.45, 5.65, r));
+	iris = mix(vec3(.005, .004, .004), iris, smoothstep(2.06 - band, 2.06 + band, r));
+	vec3 white = vec3(.62, .591, .543) * (1. - .28 * smoothstep(6., 15., r));
+	white *= mix(vec3(1.), vec3(1., .81, .78), smoothstep(8., 14., abs(p.x)));
+	return mix(iris, white, smoothstep(5.62 - band, 5.62 + band, r));
+}
+
 void fragment() {
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;
@@ -181,6 +253,11 @@ void fragment() {
 	float cavity = 1.;
 	ROUGHNESS = .82;
 	SPECULAR = .3;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	SSS_STRENGTH = 0.;
+#else
+	BACKLIGHT = vec3(0.);
+#endif
 	if (part == 0 || part == 5) {
 		SPECULAR = .2;
 		c = texture(body_map, UV).rgb;
@@ -199,30 +276,99 @@ void fragment() {
 	} else if (part == 1) {
 		c = texture(head_map, UV).rgb;
 		float l = dot(c, vec3(.33));
-		float hairy = 1. - smoothstep(.02, .09, l);
-		// The whites of the eyes and the teeth have little colour of their own, and keep it.
+		float hairy = 1. - smoothstep(.015, .071, l);
 		float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b));
-		float flesh = smoothstep(.16, .34, (most - least) / (most + .001));
-		c *= mix(vec3(1.), v_skin, flesh * (1. - hairy));
-		c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
-		ROUGHNESS = .56;
-		SPECULAR = .32;
-		// Pores, lids and lips, by the slope of the skin's own map.
-		vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
-		vec2 ux = dFdx(UV), uy = dFdy(UV);
-		vec3 across = cross(dy, NORMAL), along = cross(NORMAL, dx);
-		vec3 tu = across * ux.x + along * uy.x, tv = across * ux.y + along * uy.y;
-		float scale = inversesqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-20)) * sign(dot(dx, across));
-		vec2 bump = texture(head_bumps, UV).rg * 2. - 1.;
-		NORMAL = normalize(NORMAL + (tu * bump.x - tv * bump.y) * scale);
+		float flesh = smoothstep(.12, .31, (most - least) / (most + .001));
+		float skin = flesh * (1. - hairy);
+		float dist = length(VERTEX);
+		float detail = 1. - smoothstep(1.8, 6.7, dist);
+		float contact = v_fold.x;
+		cavity *= 1. - .47 * contact;
+		if (weave == 1) {
+			// The upper lid casts a soft shadow across the sclera during a blink.
+			vec2 p = (v_tint.rg - .5) * 40.;
+			float cover = smoothstep(-1.4, 5.4, p.y + .012 * p.x * p.x + 7. * v_fold.y);
+			if (dist < 11.) {
+				vec3 eye = iris_colour(p, seed, detail);
+				c = mix(c, eye, 1. - smoothstep(4., 11., dist));
+			}
+			cavity *= 1. - .54 * cover;
+			c *= cavity;
+			ROUGHNESS = .33 - .16 * detail;
+			SPECULAR = .44 + .05 * detail;
+		} else if (weave >= 2) {
+			// Tapered brow hair, lash and stubble ribbons. Keep greying local to
+			// the groom, with a little of the skin colour between fine strands.
+			float ash = (1. - v_tint.a) * (weave == 3 ? .26 : .82);
+			vec3 fibre = mix(vec3(.022, .013, .009), vec3(.215, .199, .173), ash);
+			float amount = weave == 3 ? .94 : (weave == 2 ? .75 : .51);
+			c = mix(c * v_skin, fibre, amount * (.44 + .56 * detail)) * cavity;
+			ROUGHNESS = .69;
+			SPECULAR = .18;
+		} else {
+			c *= mix(vec3(1.), v_skin, skin);
+			c = mix(c, vec3(.2, .195, .19) * (.4 + 6. * l), hairy * (1. - v_tint.a));
+			ROUGHNESS = .62;
+			SPECULAR = .26;
+			float x = abs(v_rest.x) * 1000.;
+			float y = (v_tint.r - .5) * 290., z = (v_tint.g - .65) * 202., age = v_tint.b;
+			float front = smoothstep(-33., -6., z);
+			float ear = smoothstep(62., 80., x) * oval(vec2(y + 17., z + 98.), vec2(44., 41.));
+			float cheek = front * oval(vec2(x - 41., y + 29.), vec2(25., 24.));
+			float tear = front * oval(vec2(x - 19., y + 2.), vec2(3.6, 2.4));
+			float under = front * oval(vec2(x - 32., y + 9.), vec2(21., 7.));
+			float lip = front * oval(vec2(x, y + 70.), vec2(25., 12.)) * smoothstep(1.3, 2.5, c.r / (.007 + c.g));
+			float forehead = front * oval(vec2(x, y - 41.), vec2(52., 29.));
+			float warm = .105 * cheek + .19 * ear + .13 * lip + .32 * tear;
+			c *= vec3(1. + warm, 1. - .27 * warm, 1. - .22 * warm);
+			c *= 1. - (.055 + .084 * age) * under + .036 * forehead;
+			if (dist < 10.) {
+				// Surface gradients from the skin's own normal map, then a finer
+				// physical-scale micro-normal and roughness field over the UV seams.
+				vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
+				vec2 ux = dFdx(UV), uy = dFdy(UV);
+				vec3 across = cross(dy, NORMAL), along = cross(NORMAL, dx);
+				vec3 tu = across * ux.x + along * uy.x, tv = across * ux.y + along * uy.y;
+				float scale = inversesqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-20)) * sign(dot(dx, across));
+				vec2 bump = texture(head_bumps, UV).rg * 2. - 1.;
+				vec3 slope = (tu * bump.x - tv * bump.y) * scale * (1. - smoothstep(5., 10., dist));
+				if (detail > 0.) {
+					vec2 sheet = v_rest.xy + v_rest.z * vec2(.51, -.28);
+					vec2 shift = fract(seed * vec2(12.7, 7.3));
+					vec4 pore = texture(pores, sheet / .026 + shift);
+					vec2 relief = (pore.rg - .5) * (.27 + .23 * age);
+					float wrinkles = oval(vec2(x - 47., y + 3.), vec2(15., 12.)) + forehead;
+					relief.y += .082 * age * wrinkles * sin(3000. * sheet.y + sin(x * .18));
+					vec2 turn = vec2(dot(dFdx(sheet), relief), dot(dFdy(sheet), relief));
+					vec3 bends = across * turn.x + along * turn.y;
+					float area = dot(dx, across);
+					float body = detail * skin;
+					slope += bends * sign(area) * inversesqrt(max(max(area * area, dot(bends, bends) * 16.), 1e-20)) * body;
+					float freckle = texture(pores, sheet / .044 + shift).a * smoothstep(.43, .97, fract(seed * 37.5));
+					c *= 1. - (cheek + .27 * forehead) * body * .36 * freckle;
+					ROUGHNESS += body * (.19 * (pore.b - .48) + .045 * age - .067 * forehead - .13 * lip);
+				}
+				NORMAL = normalize(NORMAL + slope);
+			}
+			c = (c * (1. - v_seam.a) + v_seam.rgb) * cavity;
+			ROUGHNESS = mix(ROUGHNESS, .82, v_seam.a);
+			SPECULAR = mix(SPECULAR, .2, v_seam.a);
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+			SSS_STRENGTH = detail * skin * (.078 + .09 * ear + .036 * cheek);
+#else
+			BACKLIGHT = c * vec3(.15, .072, .045) * (ear + .24 * cheek + .13) * skin * detail;
+#endif
+		}
 	} else if (part == 2) {
 		SPECULAR = .16;
 		vec4 t = texture(hair_map, UV);
 		if (t.a < .38) discard;
 		c = t.rgb;
 		if (seed < 1.5) c *= .55;
+		cavity *= 1. - .46 * v_fold.x;
 		c = mix(c, vec3(.24, .235, .23) * (.8 + 1.6 * dot(c, vec3(.33))), 1. - v_tint.a);
-		ROUGHNESS = .6;
+		c *= cavity;
+		ROUGHNESS = .63;
 	} else {
 		if (part == 3 && v_tint.a < .5) discard;
 		c = v_dye * v_tint.rgb;
