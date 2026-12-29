@@ -93,4 +93,25 @@ public class ExpeditionHandlingTests
         float entering = ExpeditionHandling.RearGrip(loose, 5, .08f);
         Assert.True(slide < entering && entering < loose);
     }
+
+    [Theory]
+    [InlineData(2f)]
+    [InlineData(8f)]
+    [InlineData(14f)]
+    [InlineData(22f)]
+    public void CrossingCentreUsesTheRemainingTimeAtTheNewTurnRate(float speed)
+    {
+        // Same correction, sampled as a single tick or split exactly at neutral.
+        foreach (int hz in new[] { 30, 60, 120 })
+        foreach (int direction in new[] { -1, 1 })
+        {
+            float dt = 1f / hz;
+            float start = direction * .4f;
+            float halfUnwind = start - ExpeditionHandling.Steer(start, 0, speed, dt / 2);
+            float across = ExpeditionHandling.Steer(halfUnwind, -direction, speed, dt);
+            float fromCentre = ExpeditionHandling.Steer(0, -direction, speed, dt / 2);
+            Assert.Equal(fromCentre, across, 5);
+            Assert.Equal(0f, ExpeditionHandling.Steer(halfUnwind, 0, speed, dt));
+        }
+    }
 }
