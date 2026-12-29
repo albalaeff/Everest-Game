@@ -218,6 +218,7 @@ public sealed class Devices : IRule
         }
         var sky = Sees(tracker.Id);
         var poweredSeconds = _clock.SecondsAStep;
+        var poweredTimeOfDay = _clock.TimeOfDay;
         if (tracker.Tracking)
         {
             var secondsLeft = tracker.Charge * _numbers.Life;
@@ -225,14 +226,18 @@ public sealed class Devices : IRule
             poweredSeconds = Math.Min(poweredSeconds, secondsLeft);
             // The final powered slice can end before the clock reaches the end of this step.
             var unpoweredSeconds = _clock.SecondsAStep - poweredSeconds;
+            poweredTimeOfDay -= unpoweredSeconds;
+            if (poweredTimeOfDay < 0)
+            {
+                poweredTimeOfDay += MountainClock.SecondsADay;
+            }
             var elapsed = _clock.Elapsed - unpoweredSeconds;
             var roundoff = tracker.Charge <= 0 ? BatteryRoundoff : 0;
             var due = tracker.LastAt is not { } lastAt || elapsed - lastAt >= _numbers.Interval - roundoff;
             if (sky && due)
             {
-                var at = _clock.TimeOfDay - unpoweredSeconds;
                 tracker.Points += 1;
-                tracker.Last = at < 0 ? at + MountainClock.SecondsADay : at;
+                tracker.Last = poweredTimeOfDay;
                 tracker.LastAt = elapsed;
             }
         }
@@ -250,7 +255,7 @@ public sealed class Devices : IRule
             incoming.Left -= poweredSeconds;
             if (incoming.Left <= completeBy)
             {
-                tracker.Forecast = new ArrivedForecast(incoming.Issued, incoming.Altitude, _clock.TimeOfDay);
+                tracker.Forecast = new ArrivedForecast(incoming.Issued, incoming.Altitude, poweredTimeOfDay);
                 tracker.Incoming = IncomingSlot.Came;
             }
         }
