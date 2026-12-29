@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Everest.Content;
 using Everest.Core;
 using Everest.Core.Devices;
+using Everest.Physics;
 using Everest.Simulation;
 using Xunit;
 
@@ -426,6 +428,35 @@ public class DeviceScreensTests
         Assert.Empty(caps.Step(new HashSet<string>(), 0.1));
         caps.Step(new HashSet<string> { "sos", "up" }, 0.1);
         Assert.Equal([("sos", CapPress.Up), ("up", CapPress.Up)], caps.Step(new HashSet<string>(), 0.1));
+    }
+
+    [Fact]
+    public void TheRadioWarnsOnlyAboutBrokenLaddersStillAhead()
+    {
+        var mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
+        var rules = mountain.Rules();
+        var scenario = mountain.Scenario(1, training: false);
+        Expedition.Start(scenario, rules.All);
+        var readings = new DeviceReadings(mountain, rules, Section.Player, scenario.Seed);
+        var ladder = mountain.Route.Layout.Ladders[0];
+        var saved = JsonNode.Parse(rules.Physics.Save().GetRawText())!;
+        var broken = saved["ladders"]!.AsArray().First(node => node!["id"]!.GetValue<string>() == ladder.Id)!;
+        broken["broke"] = 0;
+        broken["free"] = "start";
+        rules.Physics.Load(JsonSerializer.SerializeToElement(saved));
+        Assert.Equal(LadderCondition.Broken, rules.Physics.LadderCondition(ladder.Id));
+
+        var call = new RadioCall(0, readings.TimeOfDay, Section.Player, RadioChannel.BaseCamp, "route", true);
+        var baseCamp = new BaseCampCalls(English);
+        rules.Physics.Stand(Section.Player, ladder.From, clipped: false);
+        Assert.Equal([English.Say("reply.route.ladder")], baseCamp.Answer(call, readings.Scene));
+
+        rules.Physics.Stand(Section.Player, ladder.To, clipped: false);
+        var scene = readings.Scene;
+        Assert.Equal(0, scene.LaddersDown);
+        Assert.Equal(
+            [English.Say("reply.route.open", ("left", DeviceReadouts.Distance(English, scene.Left)))],
+            baseCamp.Answer(call, scene));
     }
 
     [Fact]
