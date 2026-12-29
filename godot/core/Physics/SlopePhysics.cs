@@ -169,6 +169,9 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
     /// <summary>What a climber is doing, for the rendering and the rules above.</summary>
     public ClimberView Climber(string id) => ClimberFor(id).View(Loaded);
 
+    /// <summary>The falls listed in the climb's debrief.</summary>
+    public IReadOnlyList<Fall> DebriefFalls(string id) => ClimberFor(id).DebriefFalls();
+
     Whereabouts ILegs.Climber(string id)
     {
         var view = Climber(id);

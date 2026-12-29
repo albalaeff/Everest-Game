@@ -1216,6 +1216,31 @@ public class SlopePhysicsStagedByTheGodModeTests
     }
 
     [Fact]
+    public void TheDebriefIncludesADeadClimbersFallBeforeItSettles()
+    {
+        const string player = "anna";
+        var climb = new Climb(TestMountain.Calm, OnTheSlope.Alone(TestMountain.Slope, TestMountain.UpTheSlope(30)));
+        climb.Physics.Kill(player, 0);
+        climb.Play(5);
+
+        var sliding = climb.Physics.Climber(player);
+        Assert.True(sliding.Dead);
+        Assert.True(sliding.Falling);
+        Assert.Empty(sliding.Falls);
+        var before = climb.Expedition.Save();
+        var pending = Assert.Single(climb.Physics.DebriefFalls(player));
+        Assert.Equal(0, pending.Step);
+        Assert.True(pending.Drop > 0);
+        Expect.SameJson(before, climb.Expedition.Save());
+
+        climb.Play(400);
+        var settled = climb.Physics.Climber(player);
+        Assert.False(settled.Falling);
+        Assert.Single(settled.Falls);
+        Assert.Equal(settled.Falls, climb.Physics.DebriefFalls(player));
+    }
+
+    [Fact]
     public void BringsADeadClimberBackToTheirFeetOutOfTheirFall()
     {
         var climb = new Climb(TestMountain.Calm, OnTheSlope.Alone(TestMountain.Slope, TestMountain.UpTheSlope(30)));
