@@ -257,6 +257,7 @@ public class TheTrackerTests
     [InlineData(4, 5, SosState.Sending, 1)]
     [InlineData(4, 4, SosState.Sent, 0)]
     [InlineData(6, 6, SosState.Sent, 0)]
+    [InlineData(10, 10, SosState.Sent, 0)]
     public void AnSosCanOnlySendWhileTheBatterySuppliesPower(
         double life, double delivery, SosState expected, int pending)
     {
@@ -265,7 +266,7 @@ public class TheTrackerTests
         expedition.Advance([Carried.Press(TrackerCommand.Sos)]);
         Assert.Equal(SosState.Sending, devices.Tracker("anna").Sos);
 
-        expedition.Advance();
+        Carried.Pass(expedition, life - 3);
 
         var flat = devices.Tracker("anna");
         Assert.Equal(0, flat.Charge);
@@ -274,10 +275,12 @@ public class TheTrackerTests
         Assert.Equal(flat, devices.Tracker("anna"));
     }
 
-    [Fact]
-    public void AForecastCannotArriveAfterTheTrackerLosesPowerMidStep()
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(7, true)]
+    public void AForecastCanOnlyArriveWhileTheBatterySuppliesPower(double answer, bool arrives)
     {
-        var numbers = Carried.Numbers with { Life = 10, Delivery = 3, Answer = 8 };
+        var numbers = Carried.Numbers with { Life = 10, Delivery = 3, Answer = answer };
         var (expedition, devices, _) = Carried.Climb(numbers);
         expedition.Advance([Carried.Press(TrackerCommand.Track), Carried.Press(TrackerCommand.Weather)]);
         expedition.Advance();
@@ -288,7 +291,9 @@ public class TheTrackerTests
 
         var flat = devices.Tracker("anna");
         Assert.Equal(0, flat.Charge);
-        Assert.Equal(new TrackerWeather(false, true, null), flat.Weather);
+        Assert.False(flat.Weather.Asking);
+        Assert.Equal(!arrives, flat.Weather.Coming);
+        Assert.Equal(arrives, flat.Weather.Arrived is not null);
     }
 }
 
