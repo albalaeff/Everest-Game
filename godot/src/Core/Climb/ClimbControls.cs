@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Camps;
 using Everest.Physics;
 using Everest.Simulation;
 
@@ -45,7 +46,7 @@ public sealed class ClimbControls(string climber, Func<ClimberView> seen, Action
     }
 
     /// <summary>A key pressed: its action, once while it's held.</summary>
-    public void Press(ClimbKey key)
+    public void Press(ClimbKey key, Passage? tentPassage = null)
     {
         if (_held.Contains(key))
         {
