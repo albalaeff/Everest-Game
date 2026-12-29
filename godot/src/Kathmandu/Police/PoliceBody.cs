@@ -27,6 +27,7 @@ internal sealed class PoliceBody
     internal const int Men = 3;
 
     private static PackedScene? _scene;
+    private static readonly ArrayMesh?[] Portraits = new ArrayMesh?[Men];
     private static ShaderMaterial? _uniform, _kit, _gloves;
     private static readonly string[] Faces = ["m024", "m008", "m013"];
     // Outdoors all day.
@@ -69,7 +70,30 @@ internal sealed class PoliceBody
             }
             if (name == "Vest") (_vest, mesh.Visible) = (mesh, false);
             mesh.VisibilityRangeEnd = shown;
-            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            // The three officers have their own tailored cap and equipment
+            // surfaces on the head node. Preserve those surfaces and bind ids.
+            int imported = mesh.Mesh.GetSurfaceCount();
+            if (name == "Head" + face && mesh is { Mesh: ArrayMesh source, Skin: { } skin })
+            {
+                int head = Enumerable.Range(0, imported).FirstOrDefault(i =>
+                    source.SurfaceGetMaterial(i).ResourceName == "head" + face, -1);
+                if (head >= 0)
+                {
+                    if (Portraits[face] is not { } made || !GodotObject.IsInstanceValid(made))
+                    {
+                        var original = (BaseMaterial3D)Stuff("head" + face);
+                        original.ResourceName = "head" + face;
+                        made = Asan.Wardrobe.NativeHead(source, head, skin, Rig, 111 + face, original);
+                        Portraits[face] = made;
+                    }
+                    if (made != source)
+                    {
+                        mesh.Mesh = made;
+                        imported = made.GetSurfaceCount() - 1;
+                    }
+                }
+            }
+            for (int i = 0; i < imported; i++)
                 mesh.SetSurfaceOverrideMaterial(i, Stuff(mesh.Mesh.SurfaceGetMaterial(i).ResourceName));
         }
         int n = Rig.GetBoneCount();

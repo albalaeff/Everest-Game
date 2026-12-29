@@ -340,5 +340,9 @@ internal sealed partial class Wardrobe
             if (column == 10 || row == 0 || row == 10 || column == 0 || column == 20)
                 _v[i] = _v[i] with { Tint = _v[i].Tint.Darkened(row == 0 ? .22f : .09f) };
         }
+        // The folded hood is worn down. Carry its thickness and the original
+        // motion weights through both lips rather than attaching it to the skull.
+        Turn(start, 20, 1, new(0, y - .11f, 0), .005f);
+        Turn(start + 210, 20, 1, new(0, y, 0), .005f);
     }
 }
