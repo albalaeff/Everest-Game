@@ -1,0 +1,145 @@
+name: Kathmandu four car silhouette comparison
+on:
+  push:
+    branches: ['test/654-fleet-range-505f7c7']
+    paths: ['.github/workflows/fleet-proxy-654.yml']
+permissions:
+  contents: read
+jobs:
+  generate:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 505f7c7a59421efe8ddf0bc74ef8d53684bcefd4
+          persist-credentials: false
+          sparse-checkout: |
+            godot/tools/fleet
+            godot/tools/goods
+            godot/vehicles
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Regenerate four original cars with the panel-aware simplifier
+        env:
+          OPENBLAS_NUM_THREADS: 1
+          OMP_NUM_THREADS: 1
+          NUMBA_NUM_THREADS: 1
+        run: |
+          test "$(git rev-parse HEAD:godot/tools/fleet/kit.py)" = 'b3f7f6d040a7895c367835808f1d5cce3514d1ba'
+          python -m pip install -q numpy scipy numba scikit-image pillow bpy meshoptimizer==0.2.30a0
+          python -m pip freeze
+          mkdir output
+          python - <<'PY'
+          from pathlib import Path
+          kit = Path('godot/tools/fleet/kit.py')
+          source = kit.read_text()
+          for before, after in [["        proxy = lower(last, None, far, sloppy=True)","        # Keep the seams between paint and windows on the small cars in the traffic grid.\n        panels = self.name in (\"Rank\", \"Kite\", \"Crest\", \"Ridge\")\n        proxy = lower(last, None, far, proxy=True, panels=panels)"],["def lower(m, glass, faces, sloppy=False):","def lower(m, glass, faces, *, proxy=False, panels=False):"],["    if sloppy:","    if proxy and not panels:"],["            target_error=0.06 / size,","            target_error=(0.35 if proxy else 0.06) / size,"],["    if len(prints) and not sloppy:","    if len(prints) and not proxy:"]]:
+              assert source.count(before) == 1
+              source = source.replace(before, after)
+          kit.write_text(source)
+          PY
+          git diff -- godot/tools/fleet/kit.py
+          python godot/tools/fleet/build.py output Rank Kite Crest Ridge
+          python - <<'PY'
+          import json,struct,hashlib
+          from pathlib import Path
+          def parts(f):
+              data = f.read_bytes()
+              n = struct.unpack_from('<I',data,12)[0]
+              doc=json.loads(data[20:20+n])
+              def values(index):
+                  a=doc["accessors"][index]
+                  v=doc["bufferViews"][a["bufferView"]]
+                  pos=28+n+v.get("byteOffset",0)
+                  return data[pos:pos+v["byteLength"]]
+              parts={"rig":doc["nodes"]}
+              for mesh in doc["meshes"]:
+                  p = mesh["primitives"][0]
+                  parts[mesh["name"]]=[values(i) for i in [*p["attributes"].values(),p["indices"]]]
+                  if mesh["name"]=="Proxy":
+                      print(f,doc["accessors"][p["indices"]]["count"]//3,"triangles")
+              return parts
+          assert sorted(f.stem for f in Path("output").glob("*.glb"))==["Crest","Kite","Rank","Ridge"]
+          for f in sorted(Path("output").glob("*.glb")):
+              base,new=parts(Path("godot/vehicles")/f.name),parts(f)
+              assert base.keys()==new.keys()
+              print("DIFF", f.name,[k for k in new if base[k]!=new[k]])
+              print("GENERATED",f.name,hashlib.sha256(f.read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: panels-source
+          path: output/*.glb
+          retention-days: 3
+  inspect:
+    needs: generate
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 505f7c7a59421efe8ddf0bc74ef8d53684bcefd4
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: panels-source
+          path: godot/vehicles
+      - name: Check official editor and stage only the fleet test resources
+        run: |
+          $url = 'https://github.com/godotengine/godot/releases/download/4.8-stable'
+          $archive = 'Godot_v4.8-stable_win64.exe.zip'
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          $bay = New-Item -ItemType Directory "$env:RUNNER_TEMP\bay"
+          New-Item -ItemType Directory "$bay\tools","$bay\shaders","$env:RUNNER_TEMP\views"
+          Copy-Item godot/vehicles "$bay\vehicles" -Recurse
+          Copy-Item godot/tools/fleet "$bay\tools\fleet" -Recurse
+          Copy-Item godot/tools/check_fleet.gd "$bay\tools"
+          Copy-Item godot/shaders/car_*.gdshader,godot/shaders/car_*.gdshaderinc "$bay\shaders"
+          Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
+          Copy-Item godot/shaders/city_weather.gdshaderinc "$bay\shaders"
+          # Keep the lab independent of the .NET scene and use its actual shader defaults.
+          $project = Get-Content godot/project.godot -Raw
+          $globals = [regex]::Match($project, '(?ms)^\[shader_globals\].*?(?=^\[|\z)')
+          if (!$globals.Success) { throw 'Missing project shader globals' }
+          "config_version=5", $globals.Value | Set-Content "$bay\project.godot"
+          git rev-parse HEAD
+
+      - name: Verify the imported rigs, compare finishes and draw 56 complete cars
+        run: |
+          $bay = "$env:RUNNER_TEMP\bay"
+          & $env:GODOT --headless --path $bay --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:GODOT --headless --path $bay --script res://tools/check_fleet.gd
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $log = "$env:RUNNER_TEMP\bay.log"
+          & $env:GODOT --path $bay --windowed --resolution 1280x720 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --disable-vsync --script res://tools/fleet/review.gd -- "--out=$env:RUNNER_TEMP\views" 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'FLEET COMPLETE rendered=true failures=0' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Fleet inspection failed' }
+          if (!($lines -match '^FLEET 56 adapter=.+samples=30')) { throw 'No field timing' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\views" -Filter '*.png').Count -ne 20) { throw 'Missing view' }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: panel-inspection
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 3
+          if-no-files-found: warn
