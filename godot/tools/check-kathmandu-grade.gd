@@ -826,6 +826,10 @@ func open_grade_city() -> bool:
     if not car or not feet:
         push_error("Missing car or walking body")
         return false
+    # The route checks cabin sound, then explicitly switches to chase at the bridge.
+    # Enter eye view from the new shoulder default, including on the fresh bridge visit.
+    key(KEY_C, true)
+    key(KEY_C, false)
     charm = car.get_node_or_null("Marigold") as MeshInstance3D
     if not charm or not charm.mesh:
         push_error("Missing mirror charm")
