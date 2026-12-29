@@ -24,6 +24,23 @@ public class ClimbEndTests
         Assert.Equal(Ending.Arrived, end.Frame(2.51, false, false, 660, false));
     }
 
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(2.6)]
+    public void LeavingCampCancelsAnUnshownArrivalAndReentryStartsTheBannerAgain(double waiting)
+    {
+        var end = new ClimbEnd(Camp);
+
+        Assert.Null(end.Frame(0.1, false, false, 659, false));
+        Assert.Null(end.Frame(0.1, false, false, 660, false));
+        end.Frame(waiting, false, false, 660, false);
+
+        Assert.Null(end.Frame(2.6, false, false, 659, false));
+        Assert.Null(end.Frame(0.1, false, false, 660, false));
+        Assert.Null(end.Frame(2.4, false, false, 660, false));
+        Assert.Equal(Ending.Arrived, end.Frame(0.2, false, false, 660, false));
+    }
+
     [Fact]
     public void AClimbResumedInTheCampSaysNothingOfTheArrivalItHad()
     {
