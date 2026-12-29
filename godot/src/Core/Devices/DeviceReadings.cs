@@ -61,7 +61,7 @@ public sealed class DeviceReadings
         get
         {
             var climber = _rules.Physics.Climber(Player);
-            return _watch.Reading(new GpsPlace(_rules.Physics.Along(Player), climber.Altitude, !climber.Hanging, Elapsed, TimeOfDay));
+            return _watch.Reading(new GpsPlace(_rules.Physics.Along(Player), climber.Altitude, !climber.Hanging, Elapsed, ClockSeconds));
         }
     }
 
@@ -83,6 +83,20 @@ public sealed class DeviceReadings
     public double Elapsed => _rules.Clock.Elapsed;
 
     public SunReading SunNow => Sun.At(TimeOfDay);
+
+    /// <summary>How many seconds after the next sunrise the fix predicts arrival. A negative value
+    /// means early. A retained fix and sunrise use the same timeline even across midnight.</summary>
+    public double? ArrivalAfterSunrise(GpsFix? fix)
+    {
+        if (fix?.Arrival is not { } arrival || SunNow.State != SunState.Cold)
+        {
+            return null;
+        }
+        var untilSunrise = DeviceReadouts.Day(Sun.Sunrise - TimeOfDay);
+        return arrival - (ClockSeconds + untilSunrise);
+    }
+
+    private double ClockSeconds => _rules.Clock.Day * MountainClock.SecondsADay + TimeOfDay;
 
     /// <summary>The wind where the player stands, as the sky turns (#272).</summary>
     public WindNow Wind
