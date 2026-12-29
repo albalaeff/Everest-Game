@@ -74,6 +74,8 @@ internal sealed class HouseParts
         if (part is (Part.Awning or Part.Lean or Part.RoundSlab or Part.Chajja) && size.Z > 0)
             Roofs.Add(p + turn.Z * (.5f * size.Z), turn, size.X, size.Z,
                 part is Part.Awning or Part.Lean ? size.Y : 0);
+        else if (part == Part.Canopy)
+            Roofs.Add(p + Vector3.Up * (.5f * size.Y - .36f), turn, size.X * 1.1f, Math.Abs(size.Z) * 1.11f, .36f);
         else if (part == Part.Block && size is { Y: > .05f and < .42f, X: > 1, Z: > .5f } && p.Y > Sill + 2)
             Roofs.Add(p + Vector3.Up * (.5f * size.Y), turn, size.X, size.Z);
         // Rails, tanks and slabs less than a metre across: the shells, roofs and big blocks carry the skyline.

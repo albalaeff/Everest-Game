@@ -569,11 +569,12 @@ void fragment() {
     ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.085,water);
     SPECULAR = .36+.14*wet+.08*water;
     float depth = (relief+.22*joint)*near_weight*(1.-.95*water);
-    NORMAL_MAP = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
+    vec3 paving_normal = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
+    NORMAL_MAP = paving_normal;
     NORMAL_MAP_DEPTH = depth;
     if (dist < 14. && city_weather.x > .001 && exposed > 0. && level > .1) {
         vec2 ripple = city_ripples(p) * exposed * level * (.22 + .78*water) * (1.-smoothstep(8.,14.,dist));
-        vec2 bevel = (NORMAL_MAP.xy-.5) * depth;
+        vec2 bevel = (paving_normal.xy-.5) * depth;
         NORMAL_MAP = vec3(.5 + bevel + .5*ripple,1.);
         NORMAL_MAP_DEPTH = 1.;
     }

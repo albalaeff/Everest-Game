@@ -78,6 +78,8 @@ internal sealed partial class Traveller
         if (_pivotTime == 1) _swingSide = 0;
     }
 
+    internal System.Action<Vector3>? PlantedPalm { get; init; }
+
     private void Hold(Limb limb, Contact grip)
     {
         if (grip.Weight <= 0) return;
@@ -174,6 +176,13 @@ internal sealed partial class Traveller
             Orient(finger, new Basis(palm.Z, close * curl) * Pose(finger).Basis);
         }
         if (weight >= .999f)
-            GripError = Mathf.Max(GripError, (Pose(limb.Wrist) * socket).DistanceTo(centre));
+        {
+            float error = (Pose(limb.Wrist) * socket).DistanceTo(centre);
+            GripError = Mathf.Max(GripError, error);
+            // Only an open, fully supported palm. Turning a wheel, squeezing
+            // past a neighbour or grasping the case cannot displace water.
+            if (!grip.Brush && grip.Curl == 0 && grip.Palm.Y.Y < -.8f && error < .065f)
+                PlantedPalm?.Invoke(grip.Centre);
+        }
     }
 }

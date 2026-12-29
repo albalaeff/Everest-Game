@@ -55,18 +55,28 @@ internal sealed class RainCover
         for (int i = 0; i < BoudhaPlan.Sides; i++)
         {
             var axes = new Basis(Vector3.Up, i * Mathf.Tau / BoudhaPlan.Sides);
-            Add(centre + axes.Z * (BoudhaPlan.Wall - .6f) + Vector3.Up * BoudhaPlan.WallHigh,
-                axes, BoudhaPlan.Side, BoudhaPlan.Thick);
+            var mid = centre + axes.Z * (BoudhaPlan.Wall - BoudhaPlan.Thick / 2) + Vector3.Up * BoudhaPlan.WallHigh;
+            if (i != BoudhaPlan.North) Add(mid, axes, BoudhaPlan.Side, BoudhaPlan.Thick);
+            else
+            {
+                float wing = BoudhaPlan.Half - BoudhaPlan.Gate;
+                var offset = axes.X * (BoudhaPlan.Gate + wing / 2);
+                Add(mid - offset, axes, wing, BoudhaPlan.Thick);
+                Add(mid + offset, axes, wing, BoudhaPlan.Thick);
+            }
         }
     }
 
     internal void Stream(Vector3 eye)
     {
-        var corner = new Vector2(eye.X, eye.Z).Snapped(Vector2.One * 6) - Vector2.One * (Span / 2);
-        if (_map != null && _corner == corner) return;
+        // Hysteresis keeps camera bob on a cell boundary from triggering uploads.
+        var corner = new Vector2(eye.X, eye.Z) - Vector2.One * (Span / 2);
+        var delta = (corner - _corner).Abs();
+        if (_map != null && delta.X <= 4 && delta.Y <= 4) return;
+        corner = corner.Snapped(Vector2.One * 6);
         _corner = corner;
         _eaves.Clear();
-        System.Span<float> heights = MemoryMarshal.Cast<byte, float>(_data);
+        System.Span<float> heights = MemoryMarshal.Cast<byte, float>(_data.AsSpan());
         heights.Fill(Open);
         // Include adjacent plots even when only an eave overhangs this window.
         for (int x = Cell(corner.X - 48); x <= Cell(corner.X + Span + 48); x++)

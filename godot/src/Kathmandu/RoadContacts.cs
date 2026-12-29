@@ -27,6 +27,8 @@ internal sealed class RoadContacts
     private readonly Random _random = new(598);
     private readonly GroundAudio _audio;
     private readonly CityDay _day;
+    private readonly Node3D _city;
+    private float _held;
     internal Action<Vector3, float>? PlayerSplash { get; set; }
     private Vector3 _viewer;
     private int _count;
@@ -34,6 +36,7 @@ internal sealed class RoadContacts
 
     internal RoadContacts(Node3D root, CityDay day)
     {
+        _city = root;
         _day = day;
         _audio = new GroundAudio(root);
         root.AddChild(new MultiMeshInstance3D
@@ -132,10 +135,37 @@ internal sealed class RoadContacts
             Burst(point, Vector3.Zero, false, surface.Dust * (1 - damp / .13f), true);
     }
 
+    // Contact.Centre is the point on the painted triangles. The coarse box
+    // can identify the parked vehicle but must never set the splash height.
+    internal void Palm(Vector3 point)
+    {
+        if (_day.Wetness <= .1f || StreetWeather.CoverAt(point) > 0) return;
+        bool pressing = _held > 0;
+        _held = .18f;
+        if (pressing) return;
+        if (!StreetWeather.OnHood(point))
+        {
+            using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 3, point - Vector3.Up * .3f, 8);
+            using var hit = _city.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            if (hit.Count == 0 || hit["collider"].AsGodotObject() is not StaticBody3D parked
+                || parked.GetParent().Name.ToString() != "Kerbside" || !parked.Name.ToString().StartsWith("Parked")
+                || parked.GetNodeOrNull<MeshInstance3D>("Body") is not { } shell) return;
+            var bounds = shell.Mesh.GetAabb();
+            var local = shell.ToLocal(point);
+            float depth = local.Z - bounds.Position.Z;
+            if (depth < .08f || depth > bounds.Size.Z * .28f || !bounds.Grow(.03f).HasPoint(local)) return;
+        }
+        Displace(point, _day.Wetness, 5.55f);
+    }
+
     // Called once at actual support, never merely for passing close to a car.
     internal void HoodContact(Vector3 point, float wetness, float speed = 4.5f)
     {
-        if (!StreetWeather.OnHood(point)) return;
+        if (StreetWeather.OnHood(point)) Displace(point, wetness, speed);
+    }
+
+    private void Displace(Vector3 point, float wetness, float speed)
+    {
         float power = Math.Clamp(wetness * (1 - StreetWeather.CoverAt(point + Vector3.Up * .3f)), 0, 1);
         _audio.Foot(point, GroundKind.Concrete, false, true, speed, power > .1f ? power : 0);
         if (power <= .1f) return;
@@ -146,6 +176,7 @@ internal sealed class RoadContacts
     internal void Step(float dt, Vector3 viewer, float daylight)
     {
         _viewer = viewer;
+        _held -= dt;
         _splashDelay -= dt;
         if (_count == 0) return;
         float light = .12f + daylight * .88f;

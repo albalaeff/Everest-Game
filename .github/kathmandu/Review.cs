@@ -50,6 +50,16 @@ public partial class City
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
                 throw new IOException(name);
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
+            // Keep a compact visual sample alongside the measurements even
+            // after the one-day full-resolution artifacts have expired.
+            if (name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
+                or "wetStatue" or "afterStatue" or "dripline" or "underAwning" or "runFirst" or "runThird" or "hoodImpact")
+            {
+                image.Resize(480, 270, Image.Interpolation.Lanczos);
+                string jpg = Convert.ToBase64String(image.SaveJpgToBuffer(.80f));
+                for (int offset = 0; offset < jpg.Length; offset += 6000)
+                    GD.Print($"REVIEW SAMPLE {name} {offset} {jpg.Substring(offset, Math.Min(6000, jpg.Length - offset))}");
+            }
         }
         async Task Parked(string name, Vector3 at, float yaw, float pitch, params string[] labels)
         {
@@ -323,18 +333,30 @@ public partial class City
                 if (distance < 2.9f || !_feet.IsOnFloor()) throw new InvalidOperationException("Blocked in rain");
                 Handle(new InputEventKey { Keycode = Key.C, Pressed = true });
 
-                // No vault input in this controller. Check the impact handler on
-                // a real bonnet, separately from normal running and foot support.
+                // Drop onto the approach with the regular support solver.
+                int contacts = 0;
+                void Count(Vector3 at, float power) { if (power > .3f) contacts++; }
+                StartAt(lens, 0);
+                await Ticks(18);
+                _life.Contacts.PlayerSplash += Count;
+                _feet.Position += Vector3.Up * .78f;
+                await Ticks(55);
+                if (contacts != 1 || !_feet.IsOnFloor()) throw new InvalidOperationException($"Landing contacts {contacts}");
+                GD.Print($"REVIEW WEATHER landing={contacts} supported={_feet.IsOnFloor()}");
+                _life.Contacts.PlayerSplash -= Count;
+
+                // Exercise a held support twice on the same bonnet. The
+                // hand contact and dry control must produce one impact total.
                 var hood = Vehicle.ToGlobal(new(0, .44f, -1.65f));
                 var lookFrom = Vehicle.ToGlobal(new(1.72f, 0, -2.6f));
                 float bearing = Mathf.Atan2(lookFrom.X - hood.X, lookFrom.Z - hood.Z);
                 StartAt(lookFrom, bearing);
                 await Ticks(24);
                 if (!StreetWeather.OnHood(hood)) throw new InvalidOperationException("Hood coordinates");
-                int contacts = 0;
-                void Count(Vector3 at, float power) { if (power > .3f) contacts++; }
+                contacts = 0;
                 _life.Contacts.PlayerSplash += Count;
-                _life.Contacts.HoodContact(hood, day.Wetness);
+                _life.Contacts.Palm(hood);
+                _life.Contacts.Palm(hood);
                 _life.Contacts.HoodContact(hood, 0);
                 _life.Contacts.PlayerSplash -= Count;
                 if (contacts != 1) throw new InvalidOperationException($"Hood contacts {contacts}");
