@@ -203,7 +203,7 @@ public sealed class Tents : IRule
             && Math.Abs(_ground.Along(dweller.Id) - along) <= _numbers.Reach;
     }
 
-    /// <summary>Takes up a chore, if nothing it needs is missing, in place of the one in hand; or stops.</summary>
+    /// <summary>Starts a different chore if it has what it needs, or stops the chore in hand.</summary>
     private void Take(TentChore action)
     {
         var (climber, chore) = action;
@@ -216,7 +216,7 @@ public sealed class Tents : IRule
             Rest(dweller);
             return;
         }
-        if (LackOf(dweller, chore) is not null)
+        if (dweller.Task?.Kind == chore || LackOf(dweller, chore) is not null)
         {
             return;
         }

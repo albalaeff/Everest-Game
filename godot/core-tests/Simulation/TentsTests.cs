@@ -343,6 +343,34 @@ public class TentsTheStoveTests
     }
 
     [Fact]
+    public void RepeatedCookCommandsSpendSuppliesOnceAndKeepProgress()
+    {
+        var (expedition, tents, world, _) = Camping.Camp();
+        world.Places["anna"] = 103;
+        expedition.Advance([Camping.GoIn("anna")]);
+
+        var cook = Camping.Doing("anna", Chore.Cook);
+        expedition.Advance([cook, cook]);
+
+        Assert.Equal(1, tents.Tent("anna")!.Meals);
+        Expect.Close(0.6, world.Water("anna"), 6);
+        Assert.Equal(Chore.Cook, tents.Tent("anna")!.Chore);
+
+        Camping.Play(expedition, 6);
+        var progress = tents.Tent("anna")!.Progress;
+        expedition.Advance([cook]);
+
+        Assert.True(tents.Tent("anna")!.Progress > progress);
+        Assert.Equal(1, tents.Tent("anna")!.Meals);
+        Expect.Close(0.6, world.Water("anna"), 6);
+
+        Camping.Play(expedition, 9);
+        Assert.Equal(600, world.Eaten["anna"]);
+        Assert.Null(tents.Tent("anna")!.Chore);
+        Expect.Close(90, tents.Tent("anna")!.Gas!.Value, 6);
+    }
+
+    [Fact]
     public void CooksNothingWithoutAMealTheWaterForItOrGas()
     {
         var (expedition, tents, world, _) = Camping.Camp();
