@@ -460,6 +460,34 @@ public class DeviceScreensTests
     }
 
     [Fact]
+    public void TheWatchKeepsItsArrivalEstimateOnTheSameTimelineAcrossMidnight()
+    {
+        var mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
+        var rules = mountain.Rules();
+        var scenario = mountain.Scenario(1, training: false);
+        Expedition.Start(scenario, rules.All);
+        rules.Clock.Load(MountainClock.StartState(new ClockStart("2026-04-20", "23:49")));
+        var route = GpsRoute.Of(mountain.Route);
+        rules.Physics.Stand(Section.Player, (route.From + route.To) / 2, clipped: false);
+        var readings = new DeviceReadings(mountain, rules, Section.Player, scenario.Seed);
+        rules.Clock.Skip(10 * 60);
+        var before = readings.Fix.Reading;
+        Assert.True(before.Fix);
+        Assert.NotNull(before.Arrival);
+        Assert.Equal(0, rules.Clock.Day);
+
+        // Stay in the same place for two minutes: the elapsed time lowers the estimated pace.
+        const double wait = 2 * 60;
+        rules.Clock.Skip(wait);
+        var after = readings.Fix.Reading;
+
+        Assert.Equal(1, rules.Clock.Day);
+        Assert.Equal(before.Done, after.Done, 6);
+        Assert.NotNull(after.Arrival);
+        Assert.Equal(wait * (1 + before.Left / before.Done), after.Arrival!.Value - before.Arrival!.Value, 6);
+    }
+
+    [Fact]
     public void TheReadingsComeOffTheRunningClimb()
     {
         var mountain = new Mountain(new KnowledgeBase(KnowledgeFiles.All));
