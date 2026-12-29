@@ -5,6 +5,8 @@ on:
     branches: ["feature/606-meter-loose-turns"]
     paths:
       - "godot/src/Core/Kathmandu/ExpeditionHandling.cs"
+      - "godot/src/Kathmandu/ExpeditionCar.cs"
+      - "godot/tests/ExpeditionHandlingTests.cs"
       - ".github/kathmandu/Handling.cs"
       - ".github/workflows/handling.yml"
   workflow_dispatch:
@@ -36,7 +38,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      VERSION: ${{ matrix.version }}
+      DRIVE_VARIANT: ${{ matrix.version }}
       REFERENCE: ${{ inputs.baseline || '4db94ea3c0be7eb3af929ed2cf38a9a64fd5296f' }}
     steps:
       - uses: actions/checkout@v7
@@ -48,15 +50,15 @@ jobs:
         run: |
           if ($env:REFERENCE -cnotmatch '^[a-f0-9]{40}$') { throw 'Expected a full SHA' }
           Copy-Item .github/kathmandu/Handling.cs "$env:RUNNER_TEMP/Handling.cs"
-          if ($env:VERSION -eq 'stock') {
+          if ($env:DRIVE_VARIANT -eq 'stock') {
             git fetch --no-tags --depth=1 origin $env:REFERENCE
             if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $env:REFERENCE) { throw 'Reference unavailable' }
             git checkout --detach $env:REFERENCE
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-          $expected = if ($env:VERSION -eq 'stock') { $env:REFERENCE } else { $env:GITHUB_SHA }
+          $expected = if ($env:DRIVE_VARIANT -eq 'stock') { $env:REFERENCE } else { $env:GITHUB_SHA }
           if ((git rev-parse HEAD) -ne $expected -or (git status --porcelain)) { throw 'Unexpected checkout' }
-          Write-Host "DRIVE version=$env:VERSION revision=$expected harness=$env:GITHUB_SHA"
+          Write-Host "DRIVE version=$env:DRIVE_VARIANT revision=$expected harness=$env:GITHUB_SHA"
           Copy-Item "$env:RUNNER_TEMP/Handling.cs" godot/src/Kathmandu/Handling.cs
           # Only redirect the debug visit and observe the final per-contact grip.
           function Replace-DriveAnchor($name, $before, $after) {
