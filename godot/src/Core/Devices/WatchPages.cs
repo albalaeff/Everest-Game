@@ -51,6 +51,7 @@ public sealed class WatchPages
     private double _nextFix;
     private bool _hasCurrentFix;
     private bool _trackNeedsFix;
+    private double? _distanceBeforeFreshFix;
     private (double Seconds, double Metres) _skipped;
     private (double Elapsed, double Done, double Along)? _pausedAt;
 
@@ -79,6 +80,11 @@ public sealed class WatchPages
         if (_hasCurrentFix)
         {
             Fix = fix;
+            if (!Paused && _distanceBeforeFreshFix is { } before)
+            {
+                _skipped.Metres += fix.Reading.Done - before;
+                _distanceBeforeFreshFix = null;
+            }
         }
     }
 
@@ -103,7 +109,8 @@ public sealed class WatchPages
 
     /// <summary>The distance the activity recorded: all of the route's but what was walked while it
     /// was paused, and nothing more while it is.</summary>
-    public double Done(GpsFix fix) => Math.Max(0, (_pausedAt?.Done ?? fix.Done) - _skipped.Metres);
+    public double Done(GpsFix fix) =>
+        Math.Max(0, (_pausedAt?.Done ?? _distanceBeforeFreshFix ?? fix.Done) - _skipped.Metres);
 
     /// <summary>The activity's seconds: the climb's since it set off, but for the pauses.</summary>
     public double Timer(double elapsed) => Math.Max(0, (_pausedAt?.Elapsed ?? elapsed) - _skipped.Seconds);
@@ -132,15 +139,21 @@ public sealed class WatchPages
         var done = Fix?.Reading.Done ?? 0;
         if (_pausedAt is not { } paused)
         {
-            _pausedAt = (elapsed, done, along);
+            _pausedAt = (elapsed, _distanceBeforeFreshFix ?? done, along);
             return;
         }
-        // Exclude route movement in either direction while the activity was paused.
-        _skipped = (_skipped.Seconds + Math.Max(0, elapsed - paused.Elapsed), _skipped.Metres + (done - paused.Done));
+        _skipped.Seconds += Math.Max(0, elapsed - paused.Elapsed);
         // A retained display fix can be on the other side of a paused gap.
         _trackNeedsFix = !_hasCurrentFix;
-        if (!_trackNeedsFix)
+        if (_trackNeedsFix)
         {
+            _distanceBeforeFreshFix = paused.Done;
+        }
+        else
+        {
+            // Exclude route movement in either direction while the activity was paused.
+            _skipped.Metres += done - paused.Done;
+            _distanceBeforeFreshFix = null;
             _recorded.Add(new TrackStretch(along));
         }
         _pausedAt = null;
