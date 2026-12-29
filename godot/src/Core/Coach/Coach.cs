@@ -292,7 +292,9 @@ public sealed class Coach
             && _change is { From: "approach", Next: "block" } change
             && (view.First == change.From || view.Second == change.From)
             && change.Away(view.X, view.Y) <= NearAnchor && world.RopeWithin() == change.Next;
-        var held = _shown is not null
+        // A tip for a control the body has taken over is no longer actionable.
+        var held = _shown is { } shown
+            && !(_assisted && BodyDoes.Contains(shown))
             && wanted != _shown
             && _shownFor < LeastSeconds
             && !firstLadderChange && !finishedFirstLadderChange
