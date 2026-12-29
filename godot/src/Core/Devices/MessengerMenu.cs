@@ -97,9 +97,14 @@ public sealed class MessengerMenu
     }
 
     /// <summary>The status line under the menu, by its text's name: the sky first, then the SOS, the
-    /// weather asked for, a message leaving, the weather on its way; none with nothing to say.</summary>
+    /// weather asked for, a message leaving, the weather on its way. A flat battery can only confirm
+    /// an SOS that was already sent.</summary>
     public static string? Status(TrackerView tracker)
     {
+        if (tracker.Charge <= 0)
+        {
+            return tracker.Sos == SosState.Sent ? "tracker.sos-sent" : null;
+        }
         if (!tracker.Sky)
         {
             return "tracker.no-sky";
