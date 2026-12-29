@@ -65,7 +65,8 @@ internal sealed class RainImpacts
         if (roof <= hit["position"].AsVector3().Y &&
             hit["collider"].AsGodotObject() is CollisionObject3D body &&
             (body.CollisionLayer & (4u | 8u)) != 0) return;
-        _marks[_count++] = new(spot, normal, energy, .19f, null);
+        // The heavier drops keep a lip a little longer after contact.
+        _marks[_count++] = new(spot, normal, energy, .15f + .2f * energy, null);
     }
 
     internal void Step(float dt, Vector3 eye, CityDay day, bool cockpit, Node3D? car)

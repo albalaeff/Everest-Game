@@ -22,10 +22,16 @@ void vertex() {
 
 void fragment() {
     float r = length(offset);
-    float azimuth = atan(offset.y, offset.x);
-    float bead = pow(.5+.5*cos(azimuth*11.+2.*sin(azimuth*5.)),4.);
+    // Strength travels with a drop, even as marks swap slots or a surface moves.
+    // Break up the bright, identical circles without animating the spray pattern.
+    vec2 seed = fract(impact.y * vec2(127.1, 311.7));
+    float azimuth = atan(offset.y, offset.x) + TAU * seed.x;
+    float tips = 7. + floor(7. * seed.y);
+    float bead = pow(.5+.5*cos(azimuth*tips+2.*sin(azimuth*5.)),4.);
+    float arc = smoothstep(-.6, .45, sin(3.*azimuth + TAU*seed.y) + .5*cos(5.*azimuth));
     float edge = abs(r-.65-.11*bead);
     float wave = 1.-smoothstep(.012,.12+min(.17,fwidth(r)),edge);
     ALBEDO = mix(vec3(.16,.19,.21),vec3(.81,.91,1.),daylight);
-    ALPHA = wave*(.36+.43*bead)*(1.-impact.x);
+    float spray = mix(.12 + .63*arc, 1., smoothstep(.35, .5, impact.y));
+    ALPHA = wave*(.36+.43*bead)*spray*(1.-impact.x);
 }
