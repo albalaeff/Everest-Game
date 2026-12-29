@@ -172,11 +172,15 @@ public class KoraTests(ITestOutputHelper output)
     {
         var kora = new Kora(3);
         for (int i = 0; i < 300; i++) kora.Step(Dt, Door, 1050);
+        var youngBefore = GC.CollectionCount(0);
+        var fullBefore = GC.CollectionCount(2);
         var time = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 1200; i++) kora.Step(Dt, Door, 1050);
         double each = time.Elapsed.TotalMilliseconds / 1200;
-        output.WriteLine($"{each:0.000} ms");
-        Assert.True(each < 1.2, $"{each:0.00} ms");
+        var sample = $"{each:0.000} ms per step, {Environment.ProcessorCount} logical processors; " +
+            $"GC collections during sample: gen 0 {GC.CollectionCount(0) - youngBefore}, gen 2 {GC.CollectionCount(2) - fullBefore}";
+        output.WriteLine(sample);
+        Assert.True(each < 1.2, sample);
     }
 
     private static Body At(Soul s) => new(s.At, s.Yaw, s.Pass.Build);
