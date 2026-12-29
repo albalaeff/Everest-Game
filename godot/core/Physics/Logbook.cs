@@ -102,16 +102,16 @@ public sealed class Logbook(
         {
             return page with { Died = hour };
         }
-        // Arrival closes the exposure tally. The climber can still continue from camp.
-        if (page.Arrived is not null)
-        {
-            return page;
-        }
         var along = physics.Along(page.Id);
         if (@base is { } reach && view.Down && along <= reach)
         {
             // Set down in the camp they set off from: the evacuation is over.
             return page with { Evacuated = hour };
+        }
+        // Arrival closes the exposure tally. The climber can still continue from camp.
+        if (page.Arrived is not null)
+        {
+            return page;
         }
         if (along >= stretch.To)
         {

@@ -221,6 +221,35 @@ public class LogbookAClimberCarriedDownHurtTests
     }
 
     [Fact]
+    public void RecordsAnEvacuationAfterReturningFromCampOne()
+    {
+        const string climber = "anna";
+        var log = new Logged();
+        log.Play(1, [Walk(climber, Direction.Right)]);
+        log.WalkTo(91);
+        var arrival = log.Logbook.Page(climber);
+        Assert.NotNull(arrival.Arrived);
+
+        log.Play(1, [Walk(climber, Direction.Left)]);
+        for (var step = 0; step < 120 * SimulationClock.StepsPerSecond && log.Physics.Along(climber) > 7; step += 1)
+        {
+            log.Play(1);
+        }
+        log.Play(1, [Walk(climber, Direction.Stop)]);
+        Assert.InRange(log.Physics.Along(climber), 0, 7);
+        Assert.Equal(arrival, log.Logbook.Page(climber));
+
+        log.Physics.Injure(climber, InjuryPart.Leg, InjuryKind.Fracture, log.Expedition.Step);
+        log.Play(1);
+        Assert.True(log.Physics.Climber(climber).Down);
+        var evacuated = log.Logbook.Page(climber);
+        Assert.Equal(arrival with { Evacuated = log.Clock.TimeOfDay }, evacuated);
+
+        log.Play(20);
+        Assert.Equal(evacuated, log.Logbook.Page(climber));
+    }
+
+    [Fact]
     public void WritesNoneForOneWhoLiesHurtOnTheRouteNorForOneOnTheirFeetInTheCamp()
     {
         var log = new Logged();
