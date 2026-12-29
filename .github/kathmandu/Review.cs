@@ -253,6 +253,16 @@ public partial class City
                 if (Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
                     throw new InvalidOperationException("Headlamps on after exit");
             }
+            if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
+            {
+                bool passed = await Portraits((name, image) =>
+                {
+                    string jpeg = Convert.ToBase64String(image);
+                    for (int i = 0; i < jpeg.Length; i += 3072)
+                        GD.Print($"PORTRAIT {name} {i / 3072} {jpeg.Substring(i, Math.Min(3072, jpeg.Length - i))}");
+                });
+                if (!passed) throw new InvalidOperationException("Incomplete portrait checks");
+            }
             GD.Print("REVIEW COMPLETE");
             GetTree().Quit();
         }
