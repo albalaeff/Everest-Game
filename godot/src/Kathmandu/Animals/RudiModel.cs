@@ -95,6 +95,23 @@ internal sealed partial class RudiModel : IFurred
     internal float JawOpen => _body.Shown.Jaw;
     internal Vector3 Head => World(_body.Rig[Joint.Head].Point(new(0, 0, -.039f)));
 
+    // The iris poles in dog.py point .40 rad outwards. Rudi's sockets
+    // turn them back in by .272 rad in rudi.py, with a slight upward tilt.
+    private static Point IrisAxis(int side) => new(side == 0 ? .128f : -.128f, .06f, -.99f);
+
+    // Measure the solved eyes, including the glance that follows the head pose.
+    internal float GazeError(Vector3 target)
+    {
+        float error = 0;
+        for (int side = 0; side < 2; side++)
+        {
+            var eye = _body.Rig[Anatomy.On(Joint.EyeR, side)];
+            var forward = Root.GlobalBasis * V(-eye.Z);
+            error = Max(error, forward.AngleTo(target - World(eye.At)));
+        }
+        return error;
+    }
+
     // Body numbers the right foot first. The traveller sees the left one first.
     // Measure from the solved toe, which can fall short of its requested mark.
     private Frame Sole(int leg)
@@ -178,7 +195,7 @@ internal sealed partial class RudiModel : IFurred
     }
 
     internal void Pose(float dt, float clock, float speed, float turn, CompanionLeap leap, float sit, float rear,
-        Vector3 pawL, Vector3 pawR, float bow, float bark, float tilt, float look, float pitch,
+        Vector3 pawL, Vector3 pawR, Vector3 playerEyes, float bow, float bark, float tilt, float look, float pitch,
         float lie, float asleep, float fidget, Func<Vector3, float> floor, bool ground, float rain = 0)
     {
         if (rear > 0 && _rear == 0)
@@ -218,6 +235,7 @@ internal sealed partial class RudiModel : IFurred
         }
         _body.Lively = .66f * (1 - asleep);
         _body.Step(dt, spot, heading, ground ? speed : 0, _grade);
+        if (rear > 0) MeetEyes(playerEyes);
         Ears(dt, clock);
         // Let the plume curl across the cushion before the hips turn
         // towards the seat back. Release it again after turning to leave.
@@ -309,16 +327,40 @@ internal sealed partial class RudiModel : IFurred
         }
     }
 
+    // Look at the traveller even in the side view. Let the eyes lead the
+    // lift, but keep them inside the lids until the muzzle has caught up.
+    private void MeetEyes(Vector3 playerEyes)
+    {
+        var rig = _body.Rig;
+        var target = P((Root.ToLocal(playerEyes) - Origin) / Scale);
+        float follow = .92f * Ease.Step(0, .82f, _rear);
+        for (int side = 0; side < 2; side++)
+        {
+            var joint = Anatomy.On(Joint.EyeR, side);
+            var eye = rig[joint];
+            var pole = IrisAxis(side);
+            var rest = rig[Joint.Head].Turn(pole);
+            var aim = Point.Normalize(target - eye.At);
+            float angle = Acos(Math.Clamp(Point.Dot(rest, aim), -1, 1));
+            var reach = Rotation.Slerp(Rotation.Identity, Turns.Between(rest, aim), .28f / Max(.28f, angle));
+            var turn = Turns.Between(eye.Turn(pole), reach.On(rest));
+            var q = Rotation.Slerp(Rotation.Identity, turn, follow);
+            rig[joint] = new(q.On(eye.X), q.On(eye.Y), q.On(eye.Z), eye.At);
+        }
+    }
+
     private void Rise(ref Posture p)
     {
         float t = _rear;
         p = Posture.Mix(p, new()
         {
-            Rump = -.026f, Breast = -.271f, Aft = -.061f, Head = .71f, Tail = .94f, TailSide = .25f,
+            Rump = -.026f, Breast = -.271f, Aft = -.061f, Tail = .94f, TailSide = .25f,
+            // Head is relative to the horizon. Share the lift through the nape.
+            Head = 1.38f + .022f * Sin(_clock * 2.1f), Crest = .16f,
             Breath = 1, Jaw = .064f + .018f * Sin(5.4f * _clock), Wag = .64f,
             HeadRoll = p.HeadRoll * .3f + .055f * Sin(_clock * 2.4f),
             HeadTurn = .065f * Sin(_clock * 1.6f),
-            Neck = .027f * Sin(_clock * 3.3f)
+            Neck = .32f + .027f * Sin(_clock * 3.3f)
         }, t);
         // Compress before pushing up. The hind paws take weight one
         // after the other, then stay planted through the greeting.

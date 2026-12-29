@@ -51,6 +51,8 @@ public sealed class Expedition
 
     public static Expedition Resume(ExpeditionSave save, IReadOnlyList<IRule> rules)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(save.Step);
+
         var expedition = new Expedition(
             save.Scenario,
             rules,

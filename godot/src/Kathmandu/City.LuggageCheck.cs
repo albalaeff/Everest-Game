@@ -13,6 +13,7 @@ public partial class City
         Action<string, Image>? render = null, bool exerciseCancel = false)
     {
         if (!_checking || _checkFolder is null) throw new InvalidOperationException("Missing isolated save folder");
+        Func<int, Task> settle = render == null ? frames : ticks => SettleOffscreen(frames, ticks);
         var original = _case;
         int shot = 0;
         float maxError = 0, worstTime = 0, maxStep = 0;
@@ -46,7 +47,7 @@ public partial class City
         {
             _outsideView = false;
             ReturnToArrivals();
-            await frames(15);
+            await settle(15);
             var start = Player;
             float pitch = _pitch;
             const int forward = 40, glance = 8;
@@ -78,7 +79,7 @@ public partial class City
         {
             await LookAhead("towing");
             ReturnToArrivals();
-            await frames(15);
+            await settle(15);
             verify(InTerminal && Player.X > Streets.Desk.X && !Trip.Stowed, "fresh arrivals behind passport control");
             _outsideView = true;
             float initialTravel = _case.WheelTravel;
@@ -88,14 +89,14 @@ public partial class City
                 for (int i = 0; i < 180 && Player.X > 678.4f; i++) await Sample();
             }
             finally { Press(Key.W, false); }
-            await frames(20);
+            await settle(20);
             verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel - initialTravel > 4, "walk case to desk");
             Interact();
             verify(Panel == Page.Passport, "luggage at lane 03");
-            await frames(30);
+            await settle(30);
             verify(_grasp == 0 && _trail == 0, "parked for passport");
             Select();
-            await frames(24);
+            await settle(24);
             verify(Trip.Cleared && _grasp == 1, "grasp after passport");
             Press(Key.W, true);
             try
@@ -103,11 +104,11 @@ public partial class City
                 for (int i = 0; i < 160 && Player.X > 673; i++) await Sample();
             }
             finally { Press(Key.W, false); }
-            await frames(20);
+            await settle(20);
             verify(Player.X < 673.4f && _case.World.Origin.X < 673.8f, "case cleared the lane");
             Trip = Arrival.Load(SaveFolder);
             ReturnToArrivals();
-            await frames(12);
+            await settle(12);
             verify(InTerminal && Player.X < Streets.Desk.X && Trip.Cleared && !Trip.Stowed, "return inside beyond control");
         }
         if (exerciseCancel)
@@ -164,7 +165,7 @@ public partial class City
         _yaw = Mathf.Pi / 2;
         _pitch = -.25f;
         _feet.ResetPhysicsInterpolation();
-        await frames(20);
+        await settle(20);
         verify(AtTrunk && !Driving && !Trip.Stowed, "parked at rear");
         _outsideView = render != null;
         async Task PlayTo(float time)
@@ -216,8 +217,10 @@ public partial class City
         {
             await LookAhead("unladen");
             await FollowOnFoot();
+            // Run the same traversal after the case is stowed on both clocks.
+            // The desktop visit keeps its consecutive draws in the bag artifact folder.
+            await CheckTraversal(frames, render, verify);
         }
-        if (exerciseCancel) await CheckTraversal(frames, null, verify);
         GD.Print("KTM BAG COMPLETE");
 
         // The same trip at normal speed and at 20 rendered samples per second.
@@ -227,7 +230,7 @@ public partial class City
             ReturnToArrivals();
             using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
             Handle(camera);
-            await frames(18);
+            await settle(18);
             if (render != null)
             {
                 await InspectTraveller(render);
@@ -303,7 +306,7 @@ public partial class City
             verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             verify(_traveller.Still, "back at rest after turning");
-            await CheckFollowClearance(frames, verify, render);
+            await CheckFollowClearance(settle, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
         }

@@ -54,15 +54,33 @@ public partial class City
 
     // Run from the headless door check at normal speed, and from the desktop
     // traveller review frame by frame with the suitcase still beside the player.
-    private async Task CheckRudi(Func<int, Task> frames, Action<bool, string> verify, Action<string, Image>? save = null)
+    private async Task CheckRudi(Func<int, Task> frames, Action<bool, string> verify, Action<string, Image>? save = null,
+        int firstPersonFrames = 7)
     {
         int index = 0;
-        async Task Sample()
+        async Task Sample(bool whole = false)
         {
             if (save == null) { await frames(1); return; }
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
-            save($"rudi-{index++:D3}", image);
+            save($"rudi-{index:D3}", image);
+            // Keep the eyes at native resolution beside the measurements when
+            // the full Windows sequence expires. Only the debug scene calls Sample.
+            if (_rudiRear > 0)
+            {
+                var centre = _camera.UnprojectPosition(_rudi.Head) / GetViewport().GetVisibleRect().Size;
+                centre *= new Vector2(image.GetWidth(), image.GetHeight());
+                var bounds = new Rect2I(0, 0, image.GetWidth(), image.GetHeight());
+                var area = whole ? bounds : bounds.Intersection(new Rect2I((int)centre.X - 64, (int)centre.Y - 64, 128, 128));
+                if (area.HasArea())
+                {
+                    using var face = image.GetRegion(area);
+                    var jpg = Convert.ToBase64String(face.SaveJpgToBuffer(.93f));
+                    for (int i = 0; i < jpg.Length; i += 6000)
+                        GD.Print($"RUDI FRAME {index} {i} {jpg.Substring(i, Math.Min(6000, jpg.Length - i))}");
+                }
+            }
+            index++;
         }
         if (save == null) await CheckRudiTurn(frames, verify);
         var start = Player;
@@ -84,8 +102,8 @@ public partial class City
         verify(_rudiRear == 1 && _cue.Left.Weight == 1 && _cue.Right.Weight == 1, "Rudi stands for both hands");
         var left = _rudi.Foot(2);
         var right = _rudi.Foot(3);
-        float miss = 0, slide = 0;
-        for (int i = 0; i < 14; i++)
+        float miss = 0, slide = 0, gaze = 0;
+        for (int i = 0; i < 7 + firstPersonFrames; i++)
         {
             if (i == 6 && save != null)
             {
@@ -102,7 +120,8 @@ public partial class City
                 verify(bottom < .88f, "Rudi's four paws fit above the controls in the greeting view");
             }
             if (i == 7) _outsideView = false;
-            await Sample();
+            await Sample(whole: i is 6 or 14);
+            if (!_outsideView) gaze = Mathf.Max(gaze, _rudi.GazeError(OwnEye().Origin));
             var forward = Vector3.Forward.Rotated(Vector3.Up, _towYaw);
             for (int j = 0; j < 2; j++)
             {
@@ -115,6 +134,8 @@ public partial class City
         GD.Print($"KTM RUDI knee={miss * 1000:F2}mm hind={slide * 1000:F2}mm hand={_traveller.GripError * 1000:F2}mm");
         verify(miss < .012f && slide < .003f && left.DistanceTo(right) > .08f &&
             Mathf.Abs(left.Y - SurfaceY(left) - .022f) < .004f, "both forepaws on trousers and hind feet planted");
+        GD.Print($"KTM RUDI worst gaze error={Mathf.RadToDeg(gaze):F1} degrees");
+        verify(gaze < Mathf.DegToRad(20), "both eyes look up towards the player during the greeting");
         Handle(reach);
         for (int i = 0; i < 90 && GreetingRudi; i++) await Sample();
         await frames(6);

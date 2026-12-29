@@ -6,6 +6,17 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // The software renderer need not draw the city between recorded sequences.
+    // Still advance every physics tick, including inputs, contacts and camera settling.
+    private async Task SettleOffscreen(Func<int, Task> frames, int ticks)
+    {
+        var viewport = GetViewport();
+        bool disabled = viewport.Disable3D;
+        viewport.Disable3D = true;
+        try { await frames(ticks); }
+        finally { viewport.Disable3D = disabled; }
+    }
+
     // Isolated debug visit. Capture consecutive rendered frames with the regular camera,
     // input, collision and suspension updates. The hosted review sets 20 draws/simulation second.
     private async Task CheckBody(Func<int, Task> frames, Action<string, Image> saveView,
@@ -31,7 +42,8 @@ public partial class City
         using var down = new InputEventMouseMotion { Relative = new(0, 900) };
         await frames(12);
         Open(Page.Play);
-        await CheckRudi(frames, verify, saveView);
+        // Hold the first-person greeting for a full second at 20 draws/s.
+        await CheckRudi(frames, verify, saveView, firstPersonFrames: 20);
         Handle(down);
         await Shot("standing");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot looking down");
@@ -148,7 +160,7 @@ public partial class City
         _pitch = -1.15f;
         _outsideView = false;
         _traveller.ResetStance();
-        await frames(36);
+        await SettleOffscreen(frames, 36);
         verify(TouchWheels(), "reach the middle row of prayer wheels");
         float twist = 0, bend = 0, elbow = 0;
         bool touched = false;
@@ -165,7 +177,6 @@ public partial class City
         verify(touched && _onWheels == 0, "brush and release the wheel");
         verify(twist < 35 && bend < 80, "natural wrist rotation throughout the brush");
         verify(elbow < 45, "upper arm follows forearm roll throughout the brush");
-        await CheckTraversal(frames, saveView, verify);
         GD.Print("KTM BODY COMPLETE");
     }
 

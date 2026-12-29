@@ -21,11 +21,11 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
 | Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 122,806 / 10,607 / 781, and 41,320 of cabin |
-| Rank | Maruti 800 and Alto taxis | 8.4% | 62,392 / 8,167 / 653 |
-| Kite | Hyundai i10 and Swift hatchbacks | 6.2% | 66,810 / 8,069 / 755 |
-| Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 791 |
+| Rank | Maruti 800 and Alto taxis | 8.4% | 62,392 / 8,167 / 894 |
+| Kite | Hyundai i10 and Swift hatchbacks | 6.2% | 66,810 / 8,069 / 891 |
+| Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 891 |
 | Volt | BYD Atto and Dolphin, electric | 2.6% | 93,852 / 8,106 / 795 |
-| Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 800 |
+| Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 889 |
 | Local | Toyota HiAce microbus | 4.4% | 120,066 / 8,147 / 633 |
 | Tempo | Safa tempo | 1.8% | 62,750 / 7,955 / 841 |
 | Bus | Tata and Ashok Leyland city bus | 2.6%, wide roads only | 119,144 / 12,007 / 820 |
@@ -34,6 +34,8 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Scooter | Dio and NTorq | 24.5% | 26,046 / 4,342 / 523 |
 | Roadster | The black Indian roadster | 4% | 13,964 / 4,334 / 580 |
 | Trishaw | Thamel's cycle rickshaw | 1.4%, by day | 29,332 / 4,728 / 537 |
+
+For Rank, Kite, Crest and Ridge, [kit.py](../godot/tools/fleet/kit.py) uses surface normals, material IDs and colours to choose which edges to keep in the last silhouette. The target is 900 triangles. Check the roof, window line and bonnet in the same view at all three levels. In the 56-car grid each make still uses a single draw at extreme distance.
 
 The shares are in [Machine](../godot/src/Core/Kathmandu/Traffic/Machine.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before stand parked and roll through the bazaar in their own [plain finish](../godot/shaders/vehicle_body.gdshader). [kerb.py](../godot/tools/fleet/kerb.py) makes what stands at the roadside: the fruit barrow `Thela`, the roadworks `Works` and the policeman's drum `Podium`. At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
@@ -65,6 +67,12 @@ Metres, the nose towards −z, the road at y = 0, the driver on the right.
 The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex colour and a finish index in the first UV channel's U coordinate. In order, 0 to 5 select plastic, leather, fabric, alloy, speaker mesh and illuminated markings. Preserve the integer values on export. The wheel stripe and fine grain use local positions so the surface follows steering and suspension motion.
 
 [Instruments.svg](../godot/vehicles/Instruments.svg) is an original 1024² atlas of paths with no font dependencies. The top half holds the rev counter and speedometer. Each spans 4.56 radians from zero to 6,000 rpm or 180 km/h. The lower half holds the radio and compass. The direction arrow follows the chassis heading relative to map north. The tuning scale and climate controls are decorative. When moving the display, update the recess, artwork transform and sightline check in [check_fleet.gd](../godot/tools/check_fleet.gd) together.
+
+### What changes with distance
+
+In moving traffic, `Body` and `Distance` follow the same suspension pitch, roll and street reflection travel. Both use separate wheels on the live hubs. Only `Proxy` includes tyres, so it follows the axle pose directly. A batch carries linear paint RGB and the vehicle's wear in custom alpha. Vertex alpha still describes light reaching the surface.
+
+Along house fronts, [ParkedTransport](../godot/src/Kathmandu/ParkedTransport.cs) assembles each bike twice and reuses both meshes across the city. Up close the fork and wheel turn together. At 26 m the straight fork in `Distance` needs both `WheelFar` meshes on the original hubs. The two batches use identical bounds so the entire row switches together, then leaves view at 120 m.
 
 ## 4. Surfaces, lamps and people
 
@@ -124,6 +132,8 @@ XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_CHECK="$(mktemp -d)" EVEREST_KTM_DOOR=1
 gets into the 4×4 and out of it from every side, in both views, with a wall on one side, on both and a little way off (a minute). `EVEREST_KTM_DOOR=own` or `outside` plays it once, to film with `--write-movie`.
 
 The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two on Windows. The grade walk follows every wheel in the traffic (rolling to a hundredth of a millimetre, on the road to 0.03 mm), drives and brakes the 4×4 on both slopes, dry and wet.
+
+The grade check also compares both body poses in motion and looks for tyre material at both axles of the assembled roadside bikes. Vehicle art prints the same four cars at each level in `FLEET ROW` JPEG samples. The final 56-car comparison changes only wear to check that the shader reads it from the batch.
 
 **For a close look**, build with `-p:CheckBazaar=true` and open the fleet lab, a bare street with the real cars and people. It loads in seconds, where the whole city takes a minute and 11 GB on a processor:
 

@@ -28,6 +28,7 @@ var sun := DirectionalLight3D.new()
 var sky := Environment.new()
 var models := {}
 var proxies := {}
+var distant := {}
 var finishes := {}
 var out := ""
 var errors := 0
@@ -106,6 +107,10 @@ func inspect_model(name: String):
         expect(part.transform.basis.is_equal_approx(Basis.IDENTITY), name + " " + label + " axes")
         if label == "Proxy":
             proxies[name] = part.mesh
+        elif label in ["Distance", "WheelFar"] and name in THROUGH_TRAFFIC:
+            if not distant.has(name):
+                distant[name] = {}
+            distant[name][label] = part.mesh
         elif label not in ["Distance", "WheelFar"]:
             parts[label] = [part.mesh, Transform3D(Basis.IDENTITY, part.position)]
     scene.free()
@@ -124,6 +129,9 @@ func inspect_model(name: String):
             expect(absf(low) <= 0.012, name + " wheel gap " + str(low))
     print("FLEET ", name, " near=", count, " parts=", parts.size())
     models[name] = parts
+
+func wear_level(index: int) -> float:
+    return 0.2 + 0.2 * index
 
 func fit(name: String, variant: int, wear: int) -> Node3D:
     var car := Node3D.new()
@@ -144,7 +152,7 @@ func fit(name: String, variant: int, wear: int) -> Node3D:
         if name in CYCLES:
             part.set_instance_shader_parameter("part_origin", part.position)
             continue
-        part.set_instance_shader_parameter("wear", 0.2 + 0.2 * wear)
+        part.set_instance_shader_parameter("wear", wear_level(wear))
         if not glass:
             part.set_instance_shader_parameter("paint", Color(PALETTE[name][variant]))
             # Rows of Prints.png: six private plates, six for hire, three electric.
@@ -246,6 +254,13 @@ func variants(render: bool):
         await capture("Variants")
     family.free()
 
+func sample_row(level: String, frame: Image):
+    # Four makes at the same pixels in all three passes, also after the PNGs expire.
+    var row := frame.get_region(Rect2i(640, 301, 536, 100))
+    var jpg := Marshalls.raw_to_base64(row.save_jpg_to_buffer(.9))
+    for start in range(0, jpg.length(), 6000):
+        print("FLEET ROW ", level, " ", start, " ", jpg.substr(start, 6000))
+
 func field(render: bool):
     # All 56 use the high-detail rig. Keep the whole grid in frame.
     var high: Array[Node3D] = []
@@ -262,6 +277,7 @@ func field(render: bool):
     light(false, false)
     if render:
         await capture("Field56")
+        sample_row("near", root.get_texture().get_image())
         var times := PackedFloat64Array()
         for i in 36:
             var start := Time.get_ticks_usec()
@@ -272,6 +288,23 @@ func field(render: bool):
         print("FLEET 56 adapter=", RenderingServer.get_video_adapter_name(),
             " p50_ms=", times[15], " p95_ms=", times[28], " samples=", times.size(),
             " draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+    # The middle level keeps the hubs and the car's own paint, wear and plate.
+    for i in high.size():
+        var name: String = THROUGH_TRAFFIC[i % 4]
+        for part: MeshInstance3D in high[i].get_children():
+            if part.name == &"Body":
+                part.mesh = distant[name]["Distance"]
+            elif str(part.name).begins_with("Wheel"):
+                part.mesh = distant[name]["WheelFar"]
+            else:
+                part.visible = false
+            part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    if render:
+        sample_row("distance", await pixels())
+        var middle_draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+        print("FLEET distance grid total draws=", middle_draws)
+        expect(middle_draws >= WIDTH * HEIGHT, "Missing distance bodies")
 
     var groups := {}
     var shader := ShaderMaterial.new()
@@ -295,13 +328,31 @@ func field(render: bool):
         var name: String = THROUGH_TRAFFIC[i % 4]
         var batch: MultiMesh = groups[name]
         batch.set_instance_transform(i / 4, high[i].transform)
-        batch.set_instance_custom_data(i / 4, Color(PALETTE[name][(i / 4) % 3]).srgb_to_linear())
+        var finish := Color(PALETTE[name][(i / 4) % 3]).srgb_to_linear()
+        finish.a = wear_level(i % 5)
+        batch.set_instance_custom_data(i / 4, finish)
         high[i].free()
     if render:
         await capture("Proxy56")
         var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
         print("FLEET proxy grid total draws=", draws)
         expect(draws >= 4 and draws < 30, "Unexpected proxy batches")
+        # Change only wear, with the camera, light and paint held fixed.
+        var before := root.get_texture().get_image()
+        sample_row("proxy", before)
+        for batch: MultiMesh in groups.values():
+            for slot in batch.instance_count:
+                var finish := batch.get_instance_custom_data(slot)
+                finish.a = 1.0 - finish.a
+                batch.set_instance_custom_data(slot, finish)
+        var after := await pixels()
+        var changed := 0
+        for y in range(0, after.get_height(), 4):
+            for x in range(0, after.get_width(), 4):
+                if absf(before.get_pixel(x, y).get_luminance() - after.get_pixel(x, y).get_luminance()) > .02:
+                    changed += 1
+        print("FLEET proxy wear changed samples=", changed)
+        expect(changed > 100, "Batched vehicles lost their individual wear")
 
 func inspect_maps():
     var instruments := load("res://vehicles/Instruments.svg") as Texture2D
