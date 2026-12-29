@@ -1,0 +1,126 @@
+name: Wet traversal integration
+on:
+  push:
+    branches: ["test/823-wet-traversal-6f7b47c"]
+    paths: [".github/workflows/wet-traversal.yml"]
+permissions:
+  contents: read
+jobs:
+  contact:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Apply the pinned motion source in this temporary checkout only
+        working-directory: .
+        run: |
+          $base = '468c84c5f529a843fa2ea96a0c4ef1407ed59958'
+          $weather = '6f7b47cca8e55fecfe8e9466a5728ea412d60298'
+          $motion = '703f5644cd1379d5c9566efe6be8534f837d5dd8'
+          if ((git rev-parse HEAD^1) -ne $weather) { throw 'Unexpected weather parent' }
+          git fetch --no-tags --depth=1 origin $base $motion
+          if ($LASTEXITCODE) { throw 'Cannot read the public sources' }
+          $patch = Join-Path $env:RUNNER_TEMP motion.patch
+          git diff --binary --output=$patch $base $motion -- godot/src/Kathmandu
+          if ($LASTEXITCODE) { throw 'Source comparison failed' }
+          git apply --index --whitespace=nowarn $patch
+          if ($LASTEXITCODE) { throw 'Conflicting changes' }
+          Write-Host "WET INTEGRATION weather=$weather traversal=$motion"
+          $file = 'godot/src/Kathmandu/City.TraversalCheck.cs'
+          $code = Get-Content $file -Raw
+          $before = 'var viewport = GetViewport();'
+          $setup = @'
+          _valley.Day.Monsoon = true;
+          _valley.Day.Advance(15);
+          int wetHands = 0, wetLandings = 0;
+          _life.Contacts.PlayerSplash += (p, power) =>
+          {
+              float y = p.Y - _valley.Grade.Height(p);
+              if (power <= .3f) return;
+              if (_vault is { Hood: not null } && y > .45f)
+              {
+                  wetHands++;
+                  GD.Print($"WET PALM {p} strength={power:F3}");
+              }
+              else if (y < .16f && _feet.IsOnFloor() && power >= .49f)
+              {
+                  GD.Print($"WET SUPPORT {p} strength={power:F3}");
+              }
+          };
+          var viewport = GetViewport();
+          '@
+          $code = $code.Replace($before, $setup)
+          $code = $code.Replace('var takeoff = Player;', 'var takeoff = Player; bool wetLanding = false; void Landed(Vector3 point, float splash) { if (_feet.IsOnFloor() && splash >= .49f) wetLanding = true; } _life.Contacts.PlayerSplash += Landed;')
+          $code = $code.Replace('float reach = takeoff.Z - Player.Z;', '_life.Contacts.PlayerSplash -= Landed; if (wetLanding) wetLandings++; float reach = takeoff.Z - Player.Z;')
+          $code = $code.Replace('GD.Print("KTM TRAVERSE COMPLETE");', 'GD.Print($"WET RESULT hands={wetHands} landings={wetLandings}"); verify(wetHands == 2 && wetLandings == 2, "wet jumps and both supported bonnet plants"); GD.Print("KTM TRAVERSE COMPLETE");')
+          if (!$code.Contains('WET RESULT') -or !$code.Contains('WET PALM')) { throw 'Missing probe wiring' }
+          $code | Set-Content $file
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Walk, drive, reverse steering and step out
+        timeout-minutes: 23
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\traveller").FullName
+          $env:EVEREST_KTM_BODY = '1'
+          $log = Join-Path $env:RUNNER_TEMP traveller.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 640x360 --fixed-fps 20 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $lines = Get-Content $log
+          $lines -cmatch '^KTM ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
+          if ($result -ne 0 -or $lines -cnotcontains 'KTM BODY COMPLETE') { throw "Incomplete review, exit $result" }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          if ($lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Godot error' }
+
+          if (!($lines -match '^WET RESULT hands=2 landings=2')) { throw 'Missing contact evidence' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wet-traversal
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/traveller/traverse-*.png
+            ${{ runner.temp }}/traveller/samples.txt
