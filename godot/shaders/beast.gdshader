@@ -64,8 +64,13 @@ void fragment() {
 			// Keep both tied to the eye UVs through glances and blinks.
 			float fibre = mix(ray, .5, smoothstep(.001, .003, fine));
 			float lower = 1. - smoothstep(-.52, .25, e.y);
-			float iris = smoothstep(.43, .53, r + .029 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
+			// Seen from just above his paws, only a few pixels separate
+			// the pupil from the lid. Keep a band of chestnut in shade.
+			float above = smoothstep(.62, .94, (INV_VIEW_MATRIX * vec4(VIEW, 0.)).y);
+			float near_eye = above * (1. - smoothstep(1., 1.6, length(VERTEX)));
+			float iris = smoothstep(.43, .53, r + .095 * near_eye + .029 * (fibre - .5)) * (1. - smoothstep(.68, .86, r));
 			vec3 brown = mix(vec3(.021, .009, .006), vec3(.078, .031, .014), lower);
+			brown *= 1. + .55 * near_eye;
 			c = mix(vec3(.002, .0018, .003), brown * (.79 + .42 * fibre), iris);
 			c = mix(c, vec3(.032, .017, .015), smoothstep(.89, 1., r));
 			// A sharp, broken catchlight under the brow. Keep the sky dim
@@ -74,11 +79,15 @@ void fragment() {
 			float sky = smoothstep(.09, .60, (INV_VIEW_MATRIX * vec4(glint, 0.)).y);
 			float exposed = 1. - smoothstep(.72, .98, r);
 			vec2 offset = glint.xy - vec2(-.33, .42);
-			float spot = length(vec2(offset.x, offset.y + .18 * offset.x) / vec2(.223, .118));
+			// Broaden the reflection just enough to survive a subpixel shift.
+			float spread = near_eye * smoothstep(.001, .006, fine);
+			vec2 size = vec2(.223, .118) + vec2(.07, .12) * spread;
+			float spot = length(vec2(offset.x, offset.y + .18 * offset.x) / size);
 			float edge = length((offset - vec2(.214, -.11)) / vec2(.066, .089));
 			float window = (.88 * (1. - smoothstep(.36, 1.1, spot)) + .29 * (1. - smoothstep(.24, 1.1, edge))) * smoothstep(.22, .76, glint.z);
-			EMISSION = vec3(.013, .005, .002) * lower * iris + exposed *
-				(vec3(.003, .005, .009) * sky + vec3(.75, .90, 1.) * window);
+			vec3 bounce = vec3(.013, .005, .002) * lower + vec3(.027, .010, .003) * near_eye * (.4 + .6 * lower);
+			EMISSION = bounce * iris + exposed *
+				(vec3(.003, .005, .009) * sky + vec3(.75, .90, 1.) * window * (1. - .25 * spread));
 		} else {
 			// Amber to dark brown, with a dark ring round it and the white only at the corners.
 			vec3 pale = mix(vec3(.23, .095, .018), vec3(.075, .026, .008), smoothstep(.25, .75, fract(v_own.y * 5.7)));
