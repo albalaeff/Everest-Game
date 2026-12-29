@@ -307,6 +307,13 @@ public sealed partial class Climber
         return !(Wall(forward) && Wall(back));
     }
 
+    /// <summary>The completed falls and the current fall if the climber is dead. The debrief can
+    /// open before the body comes to rest.</summary>
+    internal IReadOnlyList<Fall> DebriefFalls() =>
+        _killed && _falling is { } falling
+            ? [.. _falls, falling.Record(Carabiners.Count > 0, _cramponLoose)]
+            : [.. _falls];
+
     /// <summary>Back on their feet after a fall, at <paramref name="along"/>.</summary>
     private void Stand(Falling falling, double along)
     {
