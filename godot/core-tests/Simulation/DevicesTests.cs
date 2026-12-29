@@ -252,6 +252,7 @@ public class TheTrackerTests
         Assert.True(devices.Tracker("anna").Tracking);
         Assert.Equal(points + 1, devices.Tracker("anna").Points);
     }
+
     [Theory]
     [InlineData(4, 5, SosState.Sending, 1)]
     [InlineData(4, 4, SosState.Sent, 0)]
@@ -289,7 +290,6 @@ public class TheTrackerTests
         Assert.Equal(0, flat.Charge);
         Assert.Equal(new TrackerWeather(false, true, null), flat.Weather);
     }
-
 }
 
 public class ADeviceInTheHandTests

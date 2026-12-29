@@ -205,8 +205,8 @@ public sealed class Devices : IRule
         }
     }
 
-    /// <summary>One step of a tracker: its battery, its point if one is due, and its messages on
-    /// their way out, while it sees the sky.</summary>
+    /// <summary>One step of a tracker: its battery, its point if one is due, and the time its
+    /// messages can travel while it has power and sees the sky.</summary>
     private void Run(TrackerSave tracker)
     {
         if (tracker.Charge <= 0)
@@ -214,9 +214,12 @@ public sealed class Devices : IRule
             return;
         }
         var sky = Sees(tracker.Id);
+        var poweredSeconds = _clock.SecondsAStep;
         if (tracker.Tracking)
         {
-            tracker.Charge = Math.Max(0, tracker.Charge - _clock.SecondsAStep / _numbers.Life);
+            var secondsLeft = tracker.Charge * _numbers.Life;
+            tracker.Charge = Math.Max(0, tracker.Charge - poweredSeconds / _numbers.Life);
+            poweredSeconds = Math.Min(poweredSeconds, secondsLeft);
             var due = tracker.LastAt is not { } lastAt || _clock.Elapsed - lastAt >= _numbers.Interval;
             if (sky && due)
             {
@@ -231,11 +234,11 @@ public sealed class Devices : IRule
         }
         foreach (var message in tracker.Outgoing)
         {
-            message.Left -= _clock.SecondsAStep;
+            message.Left -= poweredSeconds;
         }
         if (tracker.Incoming.Coming is { } incoming)
         {
-            incoming.Left -= _clock.SecondsAStep;
+            incoming.Left -= poweredSeconds;
             if (incoming.Left <= 0)
             {
                 tracker.Forecast = new ArrivedForecast(incoming.Issued, incoming.Altitude, _clock.TimeOfDay);
