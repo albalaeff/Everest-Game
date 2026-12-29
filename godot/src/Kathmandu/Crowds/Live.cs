@@ -24,6 +24,7 @@ internal sealed partial class Live
     private Cloth _wrap, _hem;
     private N2 _chest, _hips;
     private N2 _was, _velocity, _push;
+    private float _brace;
     private float _pace, _go, _sink, _heed, _glance, _swayTo, _swayFor, _since;
     private Spring _look, _up, _guard, _side, _sway, _kick;
     private readonly float[] _ground = new float[2];
@@ -34,6 +35,7 @@ internal sealed partial class Live
     internal void Begin(Figure f, int row)
     {
         (Row, Drawn, In, Leaving) = (row, false, 0, false);
+        _brace = 0;
         ResetConversation(f);
         Feet.Reset();
         (_wrap, _hem, _chest, _hips) = (default, default, default, default);
@@ -113,10 +115,11 @@ internal sealed partial class Live
         if (pass is not null) Answer(f, pass, ref poise, dt, player);
         Converse(f, dt, ease, yaw, ref poise);
         Gaze(f, ref poise, dt, player, yaw, moves.Skulls[from + i].Origin.Y - .05f);
+        Brace(f, ref poise, dt, yaw, wind, rain);
         Fade(ref poise, ease);
         acting.Bear(poise);
         if (PointWeight > .001f) acting.Indicate(PointSide, _direction, PointWeight);
-        acting.Nod((.11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
+        acting.Nod((.09f * _brace + .11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
         if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(1, _ack * ease);
         if (Strapped(f.Clip)) acting.Clutch(skull, palms);
         bool bound = Bound(f.Clip), held = bound || Strapped(f.Clip);
@@ -219,6 +222,22 @@ internal sealed partial class Live
         poise.Lean.Y -= sway * 1.1f;
         // The weight comes over the shoe that stands.
         poise.Hips.X += .022f * Feet.Weight * (1 - _go);
+    }
+
+    // Lean into the drops, turning one shoulder to the wind. A close pass,
+    // reaching for an object or speaking always has priority over this layer.
+    private void Brace(Figure f, ref Poise poise, float dt, float yaw, N2 wind, float rain)
+    {
+        float turn = f.Seed * 7.3f % 1;
+        bool free = f.Clip is Clip.Walk or Clip.Stand && f.Hand <= 0 && !f.Speaking && !f.Listening
+            && f.Passer is not { Heeds: true } and not { Settled: false };
+        float gust = Math.Clamp(-N2.Dot(wind, Body.Ahead(yaw)), -.8f, .8f);
+        float want = !free || turn < .22f ? 0 : Mathf.SmoothStep(.36f + .21f * turn, .94f, rain)
+            * (.54f + .32f * turn + .16f * gust);
+        _brace += (want - _brace) * (1 - Exp(-dt * (free ? 3.6f : 14)));
+        if (_brace < .001f) return;
+        poise.Lean.X += .115f * _brace;
+        poise.Twist += (turn < .6f ? -.065f : .065f) * _brace;
     }
 
     private void Answer(Figure f, Passer pass, ref Poise poise, float dt, Vector3 player)

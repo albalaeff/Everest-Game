@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/city_weather.gdshaderinc"
 
 // Everything on a car but its glass, in one draw. COLOR is sRGB, its alpha how open the point lies.
 // UV2.x is what the point is made of, UV2.y a number of the material's own.
@@ -217,15 +218,21 @@ void fragment() {
     }
 
     // Kathmandu's dust: thrown up from the road, settled on what lies flat, kept in the corners.
+    // Use fragment position for the mask, including on instances in a traffic batch.
+    float range_m = length(VERTEX);
+    vec3 position_m = (INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz;
+    float damp = max(Wetness, rain * .4) * smoothstep(.18, .81, open);
+    if (damp > 0. && range_m < 32.) damp *= mix(city_exposure(position_m), 1., smoothstep(24., 32., range_m));
+    if (stuff == CLOTH || stuff == LEATHER || stuff == DIAL) damp = 0.;
     float low = 1.0 - smoothstep(0.12, 0.85, local.y);
     float flat_ = smoothstep(0.55, 0.98, facing.y);
     float patchy = cloud(local * vec3(3.1, 5.0, 3.1) + 11.0) * 0.6 + cloud(local * 17.0) * 0.4;
     float soil = dust * (0.35 + 1.1 * wear) * dirt;
     float film = soil * (0.05 + 0.75 * low * low + 0.16 * flat_ + 0.30 * (1.0 - open)) * (0.45 + 1.1 * patchy);
-    film = clamp(film * (1.0 - 0.7 * rain), 0.0, 0.85);
+    film = clamp(film * (1.0 - 0.7 * damp), 0.0, 0.85);
     c = mix(c, vec3(0.27, 0.215, 0.155), film);
     metal *= 1.0 - film;
-    rough = mix(rough, 0.92, sqrt(film)) * (1.0 - 0.35 * rain);
+    rough = mix(rough, 0.92, sqrt(film)) * (1.0 - 0.35 * damp);
     glow *= 1.0 - 0.6 * film;
 
     // Heading only: a wheel turns, what it mirrors doesn't.
@@ -234,6 +241,16 @@ void fragment() {
     vec3 back = normalize(cross(right, vec3(0.0, 1.0, 0.0)));
     mat3 heading = mat3(right, cross(back, right), back);
     if (tilt != vec3(0.0)) NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * pose * tilt);
+    if (stuff == PAINT || stuff == LACQUER) {
+        float film_depth = damp * smoothstep(.54, .95, (mat3(INV_VIEW_MATRIX) * NORMAL).y);
+        // Rings stay on the moving panel, with the normal in vehicle space.
+        if (!many && city_weather.x > .01 && film_depth > .01 && range_m < 12.) {
+            vec2 ripple = city_ripples(local.xz) * film_depth * (1. - smoothstep(6., 12., range_m));
+            NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * heading * vec3(ripple.x, 0., ripple.y));
+        }
+        c *= 1. - .075 * damp;
+        shine += .045 * damp;
+    }
     ALBEDO = c * mix(0.55, 1.0, open);
     METALLIC = metal;
     ROUGHNESS = rough;

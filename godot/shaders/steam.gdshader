@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://shaders/city_weather.gdshaderinc"
 // Rising puffs. INSTANCE_CUSTOM: phase, size, kind (0 steam, 1 smoke), seed.
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float light = .85;
@@ -14,7 +15,10 @@ void vertex() {
 	float rise = mix(1.25, 1.5, smoke) * size * 1.6 * age * (1.4 - .4 * age);
 	vec3 at = base + vec3(0., rise, 0.);
 	// The lane's slow air bends every column the same way, and each puff wanders a little.
-	at.xz += vec2(.22, .13) * size * age * age * 1.6 + vec2(sin(TIME * .7 + age * 5. + seed * 40.), cos(TIME * .6 + age * 4. + seed * 23.)) * .07 * age;
+	// Sample the origin, not each corner of the billboard. A sheltered
+	// brazier still draws in a little air from the opening.
+	vec2 drift = city_weather.zw * mix(.028, .115, city_exposure(base));
+	at.xz += drift * size * age * age * 1.6 + vec2(sin(TIME * .7 + age * 5. + seed * 40.), cos(TIME * .6 + age * 4. + seed * 23.)) * .07 * age;
 	float r = size * mix(.28, .95, sqrt(age)) * mix(1., .55, smoke);
 	float a = seed * 6.28 + age * (seed - .5) * 2.;
 	vec2 q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy * r;

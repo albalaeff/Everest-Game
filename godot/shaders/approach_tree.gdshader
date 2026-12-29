@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap;
+#include "res://shaders/city_weather.gdshaderinc"
 
 // ApproachTree.gd grows a single trunk mesh with two batches of instanced shoots.
 uniform int species;
@@ -24,7 +25,9 @@ void vertex() {
         sway += .014 * flick * free;
         VERTEX.y += .006 * sin(5.1 * TIME + dot(rest, vec3(1.4, 2.8, .6))) * free;
     }
-    VERTEX.xz += vec2(.908, .419) * sway;
+    vec2 flow = city_weather.zw;
+    float speed = length(flow);
+    VERTEX.xz += flow * (sway * (.78 + .11 * min(10., speed)) / max(1., speed));
 }
 
 float fleck(vec2 p) {
@@ -83,5 +86,6 @@ void fragment() {
         BACKLIGHT = c * vec3(.42, .49, .17);
         ROUGHNESS = species == 0 ? .49 : .72;
     }
-    ALBEDO = c;
+    ALBEDO = c * (1. - .14 * Wetness);
+    ROUGHNESS *= 1. - .27 * Wetness;
 }

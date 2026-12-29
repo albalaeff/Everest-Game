@@ -19,6 +19,7 @@ public class StormSoundTests
         {
             if (!echo.Advance(dt, i < hz * .65f ? .5f : 0, 0)) continue;
             rolls++;
+            Assert.Equal((float)metres, echo.Distance);
             Assert.InRange(i / (float)hz, metres / 343f - .001f, metres / 343f + dt + .001f);
         }
         Assert.Equal(1, rolls);

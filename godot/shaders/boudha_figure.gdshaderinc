@@ -2,6 +2,7 @@
 // says which of the four, a number of its own, how worn it is, and how much worship and dust lie on it. The finest
 // level wears pictures of the true surface, the coarser ones keep the same in their corners.
 #include "square_light.gdshaderinc"
+#include "res://shaders/city_weather.gdshaderinc"
 uniform sampler2D skin : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
@@ -154,15 +155,20 @@ void fragment() {
     vec3 wall = normalize(n + rough_ * mix(.42, .16, red) * (1. - dust * .5));
     vec3 out_ = turned * wall;
     NORMAL = (VIEW_MATRIX * vec4(out_, 0.)).xyz;
-    ALBEDO = base * mix(1., .8, rain * (1. - metal));
+    // The niche roof keeps the figure dry. Only exposed, upward-facing
+    // ridges take on a slight sheen. Leave paint and gold powder legible.
+    vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz;
+    float damp = Wetness * smoothstep(.55, .97, open) * smoothstep(.15, .94, out_.y) * (1. - painted);
+    if (damp > 0. && length(VERTEX) < 32.) damp *= city_exposure(point);
+    ALBEDO = base * mix(1., .92, damp * (1. - metal));
     METALLIC = metal;
-    ROUGHNESS = clamp(rough - .12 * rain, .16, 1.);
+    ROUGHNESS = clamp(rough - .05 * damp, .16, 1.);
     SPECULAR = .5;
     // A dot of the sun's shadow map is as wide as a finger here: the shade of what is that close is in the pictures already.
     LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(up, 0.)).xyz * .03;
     AO = mix(keep, 1., open) * mix(1., .72, groove);
     AO_LIGHT_AFFECT = .30;
-    vec3 to = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz - CAMERA_POSITION_WORLD);
+    vec3 to = normalize(point - CAMERA_POSITION_WORLD);
     RADIANCE = sheltered(reflect(to, out_), turned[2], ROUGHNESS);
     EMISSION = thrown_back(ALBEDO, 0., out_, to) * (1. - metal) * AO;
 }

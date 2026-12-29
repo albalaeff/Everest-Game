@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/city_weather.gdshaderinc"
 // Asan's crowd. Each figure is one instance: INSTANCE_CUSTOM = two rows of the bone texture, the
 // blend between them and a seed; the instance colour = its main dye, with a bit mask of props in alpha.
 uniform sampler2D bones : filter_nearest, repeat_disable;
@@ -363,13 +364,18 @@ void fragment() {
 			// diffuse response so shadow and night lighting still affect them.
 			float grazing = 1. - clamp(abs(dot(NORMAL, VIEW)), 0., 1.);
 			float loft = nap ? .082 : (trim ? .009 : .032);
-			float fuzz = loft * (.12 + grazing * grazing) * (1. - .73 * v_rain);
+			// The instance channel excludes passengers and people already in cover.
+			// Sample the actual overhang at the cloth for partial shelter.
+			float damp = min(v_rain, Wetness);
+			if (damp > 0. && length(VERTEX) < 24.) damp *= city_exposure((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz);
+			float fuzz = loft * (.12 + grazing * grazing) * (1. - .73 * damp);
 			c = mix(c, vec3(.49, .455, .405) + .24 * c, fuzz);
 			// Shoulders catch the shower first. A coated jacket sheds more of it.
 			float exposed = smoothstep(1.05, 1.46, v_rest.y);
-			float water = v_rain * mix(.21, .94, exposed);
+			float water = damp * mix(.21, .94, exposed);
 			bool shell = weave == 16 || weave == 22;
-			c *= 1. - water * (shell ? .11 : .32);
+			c *= 1. - water * (shell ? .11 : .28);
+			SPECULAR += water * (shell ? .09 : .04);
 			ROUGHNESS = clamp(ROUGHNESS * (1. - water * (shell ? .5 : .28)), .22, .98);
 		}
 	}

@@ -308,9 +308,14 @@ internal sealed partial class StreetLife
         var left = LeftOf(heading);
         FaceToward(p, p.Shape is null ? heading : heading + left * (p.Aside * .5f), dt);
         float pace = p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
-        bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1;
+        bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1
+            || near && _day.Rain > 0 && StreetWeather.CoverAt(body.Position + Vector3.Up) > .65f;
         if (!covered && _day.Rain > 0)
         {
+            // Some visitors hurry toward the eaves. The same cornering, crowd,
+            // surface and approach limits below still own the actual stride.
+            if (p.Person.Job is Trade.Visitor or Trade.Neighbour && p.Person.Id % 4 != 0)
+                pace *= 1 + (.10f + .03f * (p.Person.Id % 4)) * Mathf.SmoothStep(.42f, .94f, _day.Rain);
             var surface = RoadSurface.At(body.Position);
             pace *= 1 - _day.Rain * Math.Clamp(.84f - surface.Grip(_day.Rain), 0, .45f) * .45f;
         }

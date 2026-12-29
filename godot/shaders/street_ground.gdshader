@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, cull_disabled;
 #include "square_light.gdshaderinc"
+#include "city_weather.gdshaderinc"
 
 // Ground only. Road vertices carry material, local water depth, stamp weight and
 // segment seed. UV is (crossfall, station) in metres, UV2 is (half width, length).
@@ -15,7 +16,7 @@ uniform sampler2D far_wear : repeat_disable, filter_linear;
 uniform sampler2D lanes : repeat_disable, filter_linear;
 uniform vec2 near_origin;
 uniform vec2 far_origin;
-uniform float rain : hint_range(0, 1);
+varying float level;
 uniform float dust_scale : hint_range(0, 1) = .84;
 uniform float joint_depth : hint_range(0, .02) = .009;
 // The square round the stupa, all measured from its middle: BoudhaPlan.cs and BoudhaSquare.cs.
@@ -28,6 +29,7 @@ varying flat float code;
 
 void vertex() {
     world = VERTEX;
+    level = smoothstep(.973,.999, NORMAL.y);
     kind = round(COLOR.r * 8.);
     code = round(COLOR.a * 255.);
     TANGENT = normalize(cross(NORMAL, vec3(0.,0.,1.)));
@@ -88,6 +90,10 @@ void fragment() {
     vec2 p = world.xz;
     float dist = length(VERTEX);
     float near_weight = 1. - smoothstep(18., 45., dist);
+    float exposed = 1.;
+    if (dist < 20. && (Wetness + city_weather.y) > .001)
+        exposed = mix(city_exposure(world),1.,smoothstep(16.,20.,dist));
+    float rain = Wetness * exposed;
     float aa = max(.001, max(fwidth(p.x), fwidth(p.y)) * .65);
     vec3 macro = texture(grain,p/4050.).rgb;
     vec3 drift = texture(grain,p/615.+macro.xy*.018).rgb;
@@ -547,7 +553,13 @@ void fragment() {
             standing *= 1.-petal;
         }
     }
-    float water = smoothstep(.48,.97,rain)*smoothstep(.11,.41,basin+.15*(drift.b-.5)+.06*(fleck.g-.5));
+    float water = 0.;
+    if (city_weather.y > .001 && exposed > 0.) {
+        float depression = smoothstep(.11,.41,basin+.15*(drift.b-.5)+.06*(fleck.g-.5));
+        float hollows = smoothstep(.08,.89,city_weather.y)*depression;
+        if (dist < 36.) hollows = max(hollows,city_pool(p)*(1.-smoothstep(20.,36.,dist)));
+        water = hollows * exposed * level;
+    }
     float wet = rain*(.45+.31*drift.g+.21*scuff);
     base *= .69+.18*grit+.18*drift.g+.25*macro.r;
     base *= 1.-.28*wet;
@@ -559,6 +571,12 @@ void fragment() {
     float depth = (relief+.22*joint)*near_weight*(1.-.95*water);
     NORMAL_MAP = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
     NORMAL_MAP_DEPTH = depth;
+    if (dist < 14. && city_weather.x > .001 && exposed > 0. && level > .1) {
+        vec2 ripple = city_ripples(p) * exposed * level * (.22 + .78*water) * (1.-smoothstep(8.,14.,dist));
+        vec2 bevel = (NORMAL_MAP.xy-.5) * depth;
+        NORMAL_MAP = vec3(.5 + bevel + .5*ripple,1.);
+        NORMAL_MAP_DEPTH = 1.;
+    }
     // The shade of the square is lit by what the sun strikes round it.
     EMISSION = ALBEDO*square_light*.2*facing;
 }
