@@ -21,6 +21,7 @@ public partial class City
     {
         bool Asked(string name) => only == "" || only.Split('+').Contains(name);
         _faults.Clear();
+        CheckFaces();
         _hud.Visible = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         if (Asked("street"))
         {
@@ -99,6 +100,10 @@ public partial class City
             await Talk(name, new(one.Who, $"trade {one.Trade}", one.Shape.At, one.Shape.Yaw, 0, one.Shape, one.Who, true, true, false, 0, 9), one.At, () => "sells", greets: name == "stall", works: name == "work");
         }
         if (Asked("asan")) await Market();
+        // Longer, separately selectable checks. The ordinary eight greetings also measure
+        // the speaker's face and palms, including in the headless pull request run.
+        if (only != "" && Asked("company")) await CompanyAtBoudha();
+        if (only != "" && Asked("guide")) await DirectionsAndDeparture();
         return _faults;
     }
 
@@ -190,6 +195,10 @@ public partial class City
         int tick = 0, prompt = -1, line = -1;
         float turned = 9, spin = 0, last = shape.Yaw;
         var clips = new List<Clip>();
+        float jaw = 0, rounded = 0, brow = 0, lids = 0, widest = 0, worstStep = 0;
+        int near = 0, crossed = 0, spoken = 0, closed = 0, through = 0;
+        Vector3 left = default, right = default;
+        bool finite = true;
         Notice = "";
         Toast = 0;
         async Task Tick()
@@ -221,6 +230,30 @@ public partial class City
         for (int i = 0; i < (Round.Word + 4.5f) * 60; i++)
         {
             await Tick();
+            if (shape.Live is { Drawn: true } live)
+            {
+                var l = live.Palms[0].Origin;
+                var r = live.Palms[1].Origin;
+                finite &= l.IsFinite() && r.IsFinite() && live.Eyes.IsFinite()
+                    && float.IsFinite(live.Jaw + live.Roundness + live.Brow + live.Lid);
+                if (near++ > 0) worstStep = Math.Max(worstStep, Math.Max(l.DistanceTo(left), r.DistanceTo(right)));
+                (left, right) = (l, r);
+                // Hands touching at a greeting are fine. Both wrists reaching past the
+                // opposite side of the chest at the same time is the old folded pose.
+                if (l.X < -.075f && r.X > .075f && l.Z > 0 && r.Z > 0) crossed++;
+                if (name == "shop" && (Inside(l) || Inside(r))) through++;
+                static bool Inside(Vector3 hand) => hand.Z > Acting.Edge + .04f && hand.Y < Acting.Counter - .06f;
+                brow = Math.Max(brow, Math.Abs(live.Brow));
+                lids = Math.Max(lids, live.Lid);
+                if (who.Pass.Voicing != Meant.None)
+                {
+                    spoken++;
+                    jaw = Math.Max(jaw, live.Jaw);
+                    rounded = Math.Max(rounded, live.Roundness);
+                    widest = Math.Max(widest, who.Pass.Lips.Wide);
+                }
+                else if (i > 180 && live.Jaw < .035f) closed++;
+            }
             if (line < 0 && Notice.Contains('·')) line = i;
             others |= line >= 0 && Toast > .1f && Prompt == "E   Say hello";
             if (i == 150)
@@ -232,6 +265,11 @@ public partial class City
         // Whoever sits, or has their hands full, only looks up.
         bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
+        GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} inside={through} max palm step={worstStep * 1000:F1}mm");
+        Must(name, finite, "non-finite hands or expression");
+        Must(name, spoken > 0 && jaw > .03f && closed > 0, "voice did not open and release this person's mouth");
+        if (name == "shop") Must(name, crossed == 0, "both wrists crossed the body behind the counter");
+        if (name == "shop") Must(name, through == 0, "a hand went through the counter");
         Must(name, line is > 20 and < 60, "no answer came");
         Must(name, _voices.Said == said + 1, $"{_voices.Said - said} voices were heard");
         Must(name, !others, "the next one could be asked before the answer was read");
@@ -241,5 +279,170 @@ public partial class City
         Must(name, doing() == was, $"they were at {was} and are at {doing()} now");
         Must(name, (shape.At - home).Length() < .08f && Mathf.Abs(Mathf.AngleDifference(yaw, shape.Yaw)) < .3f, "they are not back in their place");
         Must(name, spin < 3.4f, $"they spun round at {spin:0.0} rad/s");
+    }
+
+    // Verify the data that reaches the shader, after wardrobe packing and mesh reduction.
+    // A textured face can look fine at rest even if all the expression weights were lost.
+    private void CheckFaces()
+    {
+        int checkedFaces = 0;
+        foreach (var look in _troupe.Looks)
+        {
+            using var arrays = look.Meshes[0].SurfaceGetArrays(0);
+            var part = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+            var tint = arrays[(int)Mesh.ArrayType.Custom2].AsByteArray();
+            int areas = 0;
+            for (int i = 0; i < part.Length; i++)
+            {
+                if ((Mathf.RoundToInt(part[i].X) & 7) != (int)Part.Head) continue;
+                for (int j = 0; j < 3; j++)
+                {
+                    int w = tint[4 * i + j];
+                    if ((w & 15) != 0) areas |= 1 << (2 * j);
+                    if ((w >> 4) != 0) areas |= 2 << (2 * j);
+                }
+                int orbit = Mathf.RoundToInt((part[i].X - Mathf.Floor(part[i].X)) * 1024);
+                if ((orbit & 15) != 0) areas |= 64;
+                if ((orbit >> 4) != 0) areas |= 256;
+                if (part[i].Y - Mathf.Floor(part[i].Y) > .001f) areas |= 128;
+                if (areas == 511) break;
+            }
+            Must("face", areas == 511, $"{look.Rig.Id}{look.Cut} incomplete weights {areas:X3}");
+            checkedFaces++;
+        }
+        GD.Print($"KTM CROWD checked facial weights on {checkedFaces} looks");
+    }
+
+    // Stay beside a real group rather than forcing its speaker or phase. Watch both
+    // the choice of speaker and the independent near poses over at least one handoff.
+    private async Task CompanyAtBoudha()
+    {
+        string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
+        var door = Streets.Stupa + Streets.P(1, 55.4f);
+        StreetLife.Folk[] group = [];
+        for (int i = 0; i < 900; i++)
+        {
+            await Wait(door, Streets.Stupa);
+            if (i < 120 || i % 30 != 0) continue;
+            var party = _visitors.Sights()
+                .Where(f => f.Who is Soul { Deed: Deed.Talk, There: true, Halt.Reason: Reason.Talk,
+                    Party.Stay: > 15, Party.Souls.Length: 2 or 3 })
+                .GroupBy(f => ((Soul)f.Who).Party)
+                .Where(g => g.Count() == g.Key.Souls.Length && g.Key.Speaker >= 0)
+                .OrderBy(g => g.First().At.DistanceSquaredTo(door)).FirstOrDefault();
+            if (party is null) continue;
+            group = party.ToArray();
+            break;
+        }
+        Must("company", group.Length > 1, "no group found by the shopfronts");
+        if (group.Length == 0) return;
+        var centre = group.Aggregate(Vector3.Zero, (sum, f) => sum + f.At) / group.Length;
+        var at = centre + ((Streets.Stupa - centre) with { Y = 0 }).Normalized() * 2.2f;
+        for (int i = 0; i < 36; i++) await Wait(at, centre);
+        int first = -1, second = -1, quiet = 0, listener = 0, overlap = 0;
+        int pause = 0, motion = 0;
+        var watching = new Dictionary<int, Vector2>();
+        for (int i = 0; i < 780; i++)
+        {
+            await Wait(at, centre);
+            if (folder != "") await Film(folder, "company", i, "own");
+            int count = 0, present = 0;
+            foreach (var f in group)
+            {
+                if (f.Shape.Live is not { Drawn: true } live) continue;
+                present++;
+                if (f.Shape.Speaking)
+                {
+                    count++;
+                    int id = ((Soul)f.Who).Id;
+                    if (first < 0) first = id;
+                    else if (first != id && second < 0) (second, pause) = (id, quiet);
+                }
+                if (f.Shape.Listening && !f.Shape.Speaking && f.Shape.Minds != null && live.Eyes.IsFinite())
+                {
+                    int id = ((Soul)f.Who).Id;
+                    listener++;
+                    if (!watching.TryGetValue(id, out var start)) watching[id] = live.Eyes;
+                    else if (start.DistanceTo(live.Eyes) > .005f) motion++;
+                }
+            }
+            // Only count the uninterrupted silence immediately before the new speaker.
+            if (second < 0)
+                quiet = first >= 0 && count == 0 && present == group.Length ? quiet + 1 : 0;
+            if (count > 1) overlap++;
+            if (second >= 0 && i > 180 && motion > 0) break;
+        }
+        GD.Print($"KTM CROWD company: {group.Length} people at {centre}, speakers {first} and {second}, pause={pause} listener={listener} motion={motion} overlap={overlap}");
+        GetViewport().Disable3D = folder != "";
+        Must("company", second >= 0 && listener > 0 && overlap == 0, "no distinct speaker/listener handoff");
+        Must("company", pause >= 6, "less than a tenth of a second between speakers");
+        Must("company", motion > 0, "listeners kept a fixed gaze");
+    }
+
+    // Ask an actual street guide for directions. Verify the raised palm's finger axis
+    // against the first landmark, then back away with the walk key during the answer.
+    private async Task DirectionsAndDeparture()
+    {
+        string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
+        foreach (var street in new[] { Streets.Thamel + Streets.P(2.85f, -34), Streets.Durbar + Streets.P(18, 9.2f) })
+        {
+            for (int i = 0; i < 90; i++) await Wait(street, street + Vector3.Forward);
+            var guides = _life.Sights().Where(f => f.Near && f.What.StartsWith("Guide ", StringComparison.Ordinal))
+                .OrderBy(f => f.At.DistanceSquaredTo(street)).Take(12).ToList();
+            foreach (var guide in guides)
+            {
+                var f = guide.Shape;
+                var dest = ((f.At - Streets.Durbar) with { Y = 0 }).Length() < 70 ? Streets.Makhan : Streets.Shops[0].Door;
+                if (((dest - f.At) with { Y = 0 }).Length() < 5) continue;
+                var forward = ((dest - f.At) with { Y = 0 }).Normalized().Rotated(Vector3.Up, .34f);
+                for (int i = 0; i < 75; i++)
+                {
+                    await Wait(f.Here + forward * 1.55f, f.Here);
+                    if (guide.Pass.Heeds && Prompt == "E   Say hello") break;
+                }
+                if (!guide.Pass.Heeds || Prompt != "E   Say hello") continue;
+                Interact();
+                int depart = -1;
+                float best = -1, peak = 0, worst = 0;
+                Vector3 left = default, right = default;
+                bool ready = false;
+                try
+                {
+                    for (int i = 0; i < 420; i++)
+                    {
+                        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                        if (folder != "") await Film(folder, "guide", i, "own");
+                        if (f.Live is not { Drawn: true } live) continue;
+                        var l = live.Palms[0].Origin;
+                        var r = live.Palms[1].Origin;
+                        if (ready) worst = Math.Max(worst, Math.Max(l.DistanceTo(left), r.DistanceTo(right)));
+                        (left, right, ready) = (l, r, true);
+                        if (f.Direction is { } target && live.PointWeight > peak)
+                        {
+                            peak = live.PointWeight;
+                            var axis = live.Palms[live.PointSide].Basis.X.Rotated(Vector3.Up, f.Yaw + guide.Pass.Swivel);
+                            var to = ((dest - f.Here) with { Y = 0 }).Normalized();
+                            var indicated = ((target - f.Here) with { Y = 0 }).Normalized();
+                            best = Math.Min(to.Dot(indicated), to.Dot((axis with { Y = 0 }).Normalized()));
+                        }
+                        if (depart < 0 && peak > .55f)
+                        {
+                            depart = i;
+                            Hold("S", true);
+                        }
+                        if (depart >= 0 && i == depart + 75) Hold("S", false);
+                        if (depart >= 0 && i >= depart + 150) break;
+                    }
+                }
+                finally { Hold("S", false); }
+                float far = f.Here.DistanceTo(Player);
+                GD.Print($"KTM CROWD guide: {Notice} towards {dest} peak={peak:F2} alignment={best:F3} departure={depart} distance={far:F2} max palm step={worst * 1000:F1}mm");
+                Must("guide", depart >= 0 && best > .8f, "hand did not indicate the named landmark");
+                Must("guide", far > 3.6f && !f.Speaking && f.Live is { PointWeight: < .05f }, "point did not settle on walking away");
+                Must("guide", worst < .16f, "palm jumped during conversation or release");
+                return;
+            }
+        }
+        Must("guide", false, "no guide could be asked");
     }
 }

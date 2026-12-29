@@ -26,7 +26,8 @@ internal sealed partial class Visitors : IThrong, IHosts
         internal float Still, Whim, Glance;
         internal int Strokes;
         internal Deed Was;
-        internal bool Told;
+        internal bool Told, HadTurn;
+        internal float ReplyIn;
         /// <summary>Whom they look at on the way.</summary>
         internal Guest? Whom;
         /// <summary>The hand on the wheels: whether it is just now, and where it was.</summary>
@@ -157,7 +158,9 @@ internal sealed partial class Visitors : IThrong, IHosts
         var g = Array.Find(_guests, g => g.Soul.Pass == who)!;
         _kora!.You = Passage.Plan(player) - Centre;
         Kora.Hail(g.Soul);
-        return (Tales.Name(g.Soul, g.Look.Rig.Woman), _tales.Tell(g.Soul, _day.Minute / 60, _day.Rain));
+        string line = _tales.Tell(g.Soul, _day.Minute / 60, _day.Rain);
+        g.Line = line;
+        return (Tales.Name(g.Soul, g.Look.Rig.Woman), line);
     }
 
     // ------------------------------------------------------------------ for the rest of the city

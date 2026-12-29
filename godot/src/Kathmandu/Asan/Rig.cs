@@ -17,6 +17,9 @@ internal sealed class Rig
         internal float[] Weights = [];
         /// <summary>How far each point comes down when the eyes shut, in metres.</summary>
         internal float[] Blink = [];
+        // Retain the source weights before the face is folded into the head for instancing.
+        internal byte[] Expression = [];
+        internal float[] Eyes = [];
     }
 
     internal string Id = "";
@@ -110,6 +113,29 @@ internal sealed class Rig
         var lids = new Dictionary<int, float>();
         foreach (string side in new[] { "L", "R" })
             lids[skeleton.FindBone($"Bip01 {side}EyeBlinkTop")] = .72f * (Eased(side + "EyeBlinkTop").Y - Eased(side + "EyeBlinkBottom").Y);
+        var masks = new Dictionary<int, int>();
+        void Mask(string name, int channel)
+        {
+            int joint = skeleton.FindBone("Bip01 " + name);
+            if (joint >= 0) masks[joint] = channel;
+        }
+        Mask("MJaw", 0);
+        Mask("MTongue", 0);
+        Mask("MBottomLip", 1);
+        Mask("MUpperLip", 2);
+        Mask("MMiddleEyebrow", 5);
+        foreach (string side in new[] { "L", "R" })
+        {
+            Mask(side + "MouthBottom", 1);
+            Mask(side + "Upperlip", 2);
+            Mask(side + "MouthCorner", 3);
+            Mask(side + "Cheek", 4);
+            Mask(side + "Caninus", 4);
+            Mask(side + "InnerEyebrow", 5);
+            Mask(side + "OuterEyebrow", 5);
+            Mask(side + "Eye", 6);
+            Mask(side + "EyeBlinkBottom", 7);
+        }
         int frames = Math.Max(8, (int)Math.Round((length - 1.0 / 30) * 30));
         rig.Walk = new Transform3D[frames][];
         for (int f = 0; f < frames; f++)
@@ -174,7 +200,7 @@ internal sealed class Rig
                     Weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array(),
                     Index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array()
                 };
-                Settle(read, bonesOf);
+                Settle(read, bonesOf, part.EndsWith("_head"));
                 if (part.EndsWith("_body")) { rig.Body = read; rig.BodyMap = material.AlbedoTexture; }
                 else if (part.EndsWith("_head")) { rig.Head = read; (rig.HeadMap, rig.HeadBumps) = (material.AlbedoTexture, material.NormalTexture); }
                 else if (part.EndsWith("_opacity")) { rig.Hair = read; rig.HairMap = material.AlbedoTexture; }
@@ -184,9 +210,27 @@ internal sealed class Rig
         return rig;
 
         // Go over from the file's bones to the ones kept, and note what the eyelids carry.
-        void Settle(Skin skin, int[] bonesOf)
+        void Settle(Skin skin, int[] bonesOf, bool head)
         {
             skin.Blink = new float[skin.Points.Length];
+            if (head)
+            {
+                skin.Expression = new byte[skin.Points.Length * 3];
+                skin.Eyes = new float[skin.Points.Length];
+                Span<float> weights = stackalloc float[8];
+                for (int i = 0; i < skin.Points.Length; i++)
+                {
+                    weights.Clear();
+                    for (int n = 4 * i; n < 4 * i + 4; n++)
+                        if (masks.TryGetValue(bonesOf[skin.Bones[n]], out int group))
+                            weights[group] += skin.Weights[n];
+                    static int Four(float w) => Math.Clamp((int)(w * 15 + .5f), 0, 15);
+                    for (int j = 0; j < 3; j++)
+                        skin.Expression[3 * i + j] = (byte)(Four(weights[j * 2]) | Four(weights[j * 2 + 1]) << 4);
+                    // The eye and lower lid have distinct influences, both in the spare fraction of the part id.
+                    skin.Eyes[i] = (Four(weights[6]) | Four(weights[7]) << 4) / 1024f;
+                }
+            }
             for (int k = 0; k < skin.Bones.Length; k++)
             {
                 int bone = bonesOf[skin.Bones[k]];

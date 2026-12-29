@@ -77,9 +77,17 @@ Nobody in the middle of a prayer, a purchase or a talk can be asked, and nobody 
 
 **Aloud** they say 42 short words in seven voices, in Nepali or, if they are visitors, in English ([Remarks](../godot/src/Core/Kathmandu/Crowds/Remarks.cs), [recordings](../godot/sounds/city/CREDITS.md#words-in-the-crowd)). Besides a greeting they answer a shove, a brush, or having made room, but not each time: nobody says anything twice in a row, no two speak at once, and monks are never cross. From 1.4 m a word is 6 to 14 dB louder than the street. A few steps on it is lost.
 
+### Faces and hands at conversation distance
+
+[Viseme](../godot/src/Core/Kathmandu/Crowds/Viseme.cs) follows the playback position of each short recording. The five [Asan calls](../godot/src/Core/Kathmandu/Crowds/MarketVisemes.cs) have longer tracks. Each cue marks a mouth shape or a rest in source milliseconds. Consonant positions between measured peaks are estimates. On a silent test driver, simulated time and pitch advance the track. A recorded pause keeps the lips at rest. After the greeting, the full reply exists only in writing. Its visible timing comes from letters and punctuation. Unscripted group exchanges use short, quiet syllables.
+
+The speaker looks towards a named landmark before raising the nearer hand. When the destination is behind the speaker, the hand stays down. The other person can nod, look away and shift their weight during the pause between turns. Hands that hold beads, a wheel or goods keep their existing task. At a counter a seller may nod, lift one hand or join both palms.
+
+The nearest 24 live poses share one texture. Three extra texels per pose carry mouth, expression and gaze controls. In the head mesh, six four-bit weights occupy the unused tint RGB bytes. Eye and lower lid weights use the fractional part of the part number. The source skeleton supplies these weights before facial joints are merged for batching. Hair tint, garment data and the skinning indices remain separate.
+
 ## Who keeps the shops
 
-Every small shop whose goods are set out ([the shops](kathmandu-goods.md#the-small-shops-under-the-houses)) has somebody in it, if there is room to stand. [ShopFront.gd](../godot/src/Kathmandu/ShopFront.gd) looks for the place among the goods it has just laid out (`_tend`): behind the counter where both hands can lie on it, behind a lower one with folded arms, or beside the goods. [Keepers](../godot/src/Kathmandu/Crowds/Keepers.cs) puts them there, dressed for the trade, and the same one every time. They come and go with the shop's hours. They look round their goods, watch whoever stops at the window, and ask the player in now and then. In the evening the shop's lamp hangs before them, so that their face is lit.
+Every small shop whose goods are set out ([the shops](kathmandu-goods.md#the-small-shops-under-the-houses)) has somebody in it, if there is room to stand. [ShopFront.gd](../godot/src/Kathmandu/ShopFront.gd) looks for the place among the goods it has just laid out (`_tend`): behind the counter where both hands can lie on it, behind a lower one with their hands at their sides, or beside the goods. [Keepers](../godot/src/Kathmandu/Crowds/Keepers.cs) puts them there, dressed for the trade, and the same one every time. They come and go with the shop's hours. They look round their goods, watch whoever stops at the window, and ask the player in now and then. In the evening the shop's lamp hangs before them, so that their face is lit.
 
 ## Figures
 
@@ -88,7 +96,7 @@ Nobody slides, and nobody snaps into a pose.
 - **Feet.** [Footing](../godot/src/Core/Kathmandu/Crowds/Footing.cs) keeps each shoe where it was put down until the body has gone far enough, then lifts and places it. A turn on the spot, half a step aside and the step after a shove are all made this way. A walk is played by the distance covered, and a shoe is never set down on somebody else's.
 - **From one thing to the next.** The nearest people are posed on the spot by [Live](../godot/src/Kathmandu/Crowds/Live.cs): starting, stopping and changing what they do are blended over the feet that stand. What the contact does comes on top: the shoulders against the hips, the lean, the elbows, the eyes before the head before the chest.
 - **Arms** ([Elbow](../godot/src/Kathmandu/Crowds/Elbow.cs)) lie on what each person wears, measured on their own clothes, and bend round whoever is next to them. The player's own arms do the same.
-- **Small things** go on by themselves, each with its own clock: a glance at a window or at whoever speaks, a hand at the bag strap or the shawl, folded arms, the weight on the other leg.
+- **Small things** go on by themselves, each with its own clock: a glance at a window or at whoever speaks, a hand at the bag strap or the shawl, the weight on the other leg.
 - **Clothes.** 106 looks from 43 figures, made by Asan's [Wardrobe](kathmandu-asan.md#the-crowd). Besides Asan's saris, kurtas and school uniforms there are Tibetan dresses with the striped apron, the robes of monks and nuns, topis and felt hats, down jackets, knitted caps and shawls, and visitors with a daypack. A hem lies close to what is under it and gives way only where that would look through. A wool shawl goes round both arms, one end thrown back over the shoulder. Who wears what goes by where they are and what they do there. Sizes differ by a few centimetres, dyes and skin from person to person, and two who look alike aren't put next to each other.
 - **A skirt** hangs from the hips and the knees and not from the shins: it falls straight in front of a bent leg, follows a heel only part of the way, and sinks into the lap of whoever sits down and lies flat on the bench under them. Its front and its back keep to their own sides, of a stride as of a lap, or the one would look through the other. For the same reason a striped apron isn't a second sheet: it takes the place of the skirt's front.
 
@@ -148,6 +156,8 @@ A new crowd implements `IThrong`: it says who is near and what each is busy with
 | The dog | Case `dog`: passers-by keep 4 cm or more from him, half a metre out of their way. After a gap he can't get through he is back at the player's side |
 | Behind a cart | Case `cart`: eases from 2.55 to its 1.20 m/s in half a second and keeps that pace in every tick. One that edges the player aside in passing doesn't take them along |
 | Sparse and busy streets | Case `sparse`: 2.50 of 2.55 m/s kept past three walkers and two who stand. Case `busy`: 25 m across Asan in 10 s without a stop |
+
+The [conversation review](../.github/workflows/conversation-review.yml) runs `0,talk:stands+shop+company+guide` on Windows. Compare the first-person frames with the per-speaker readings for jaw, lids, hands and direction. The GIFs show one second of game time per second at ten samples per second. The fixed-step capture uses a silent audio driver and cannot measure a hardware frame rate or speaker latency.
 
 ## Limits
 

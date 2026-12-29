@@ -187,6 +187,8 @@ internal sealed partial class StreetLife : IThrong, IHosts
     {
         var s = p.Shape!;
         (p.Standing, p.Think, p.Speed, p.Chat, p.Toward, p.Swing, p.Going) = (true, 0, 0, 0, p.Body.Rotation.Y, 0, Vector3.Zero);
+        (p.Hears, p.Bows, p.Telling) = (false, false, false);
+        (s.Line, s.Direction, s.Speaking, s.Listening) = (null, null, false, false);
         s.Begin(Clip.Stand, true);
         (s.Speed, s.Frame) = (0, _whim.NextSingle() * (s.Look.Rows[Clip.Stand].Count - 1));
         Follow(p);
@@ -307,6 +309,15 @@ internal sealed partial class StreetLife : IThrong, IHosts
         Follow(p);
         s.Speed += ((p.Standing ? 0 : p.Speed) - s.Speed) * (1 - Exp(-dt * 10));
         s.Blend = Min(1, s.Blend + dt * 2.6f);
+        bool answer = p.Hears && p.Chat > .4f;
+        if (!answer && s.Line is not null)
+        {
+            (s.Line, s.Minds, p.Glance, p.Bows) = (null, null, .6f, false);
+            ConversationBeat.Release(s);
+        }
+        s.Listening = p.Chat > .4f && !p.Hears && !p.Telling;
+        s.Speaking = answer || p.Chat > .4f && p.Telling && ConversationBeat.Expressive(s.Clip);
+        if (!s.Speaking || s.Clip != Clip.Point) s.Direction = null;
         Watch(p, dt);
         if (Acting.Gait(s.Clip))
         {
@@ -328,19 +339,36 @@ internal sealed partial class StreetLife : IThrong, IHosts
         p.Whim -= dt;
         if (Purposeful(p) is var now && now != p.Purpose)
         {
-            // Nobody takes a turn of the talk, or falls silent, in the same instant as the other.
-            p.Whim = now == Purpose.Answer ? .05f : p.Purpose == Purpose.None ? Min(p.Whim, 1.2f) : .1f + .4f * _whim.NextSingle();
+            if (p.Purpose is Purpose.Talk or Purpose.Answer) ConversationBeat.Release(s);
+            p.Whim = now switch
+            {
+                Purpose.Answer => .08f,
+                Purpose.Talk => ConversationBeat.Delay(s, _whim.NextSingle()),
+                _ => p.Purpose == Purpose.None ? Min(p.Whim, 1.2f) : .1f + .4f * _whim.NextSingle()
+            };
             p.Purpose = now;
         }
-        if (over && s.Clip != Clip.Stand) p.Whim = 0;
+        else if (over && s.Clip != Clip.Stand) p.Whim = 0;
+        if (p.Chat > 0 && (p.Chat <= .4f || ConversationBeat.Crowded(s)))
+        {
+            ConversationBeat.Release(s);
+            p.Whim = .4f;
+            return;
+        }
         if (p.Whim > 0) return;
-        if (over && p.Telling && p.With is { } other && p.Chat > 2.5f && _whim.NextSingle() < .6f)
+        // Hand off only at the end of the speaker's gesture, never when the listener's idle happens to wrap.
+        if (over && p.Telling && p.With is { } other && other.With == p && p.Chat > 2.5f && ConversationBeat.Expressive(s.Clip))
+        {
             (p.Telling, other.Telling, p.Purpose) = (false, true, Purpose.Listen);
+            (s.Speaking, s.Listening) = (false, true);
+        }
+        s.Direction = null;
         s.Begin(Next(p));
+        if (p.Telling && p.Chat > .4f) s.Speaking = ConversationBeat.Expressive(s.Clip);
         p.Whim = s.Clip == Clip.Stand ? 2 + 5 * _whim.NextSingle() : float.PositiveInfinity;
     }
 
-    private static Purpose Purposeful(Walker p) => p.Chat > 0 ? p.With is null ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
+    private static Purpose Purposeful(Walker p) => p.Chat > 0 ? p.Hears ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
         : p.Person.Job switch
         {
             Trade.Keeper => Purpose.Sell,
@@ -364,7 +392,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     private Clip Next(Walker p)
     {
         float r = _whim.NextSingle();
-        bool woman = p.Shape!.Look.Rig.Woman;
+        var s = p.Shape!;
         if (p.Bows)
         {
             p.Bows = false;
@@ -372,13 +400,26 @@ internal sealed partial class StreetLife : IThrong, IHosts
         }
         return Purposeful(p) switch
         {
-            Purpose.Talk => r < .5f ? Clip.Tell : Clip.Explain,
-            Purpose.Listen => r < .55f ? Clip.Listen : r < (woman ? .65f : .85f) ? Clip.Fold : Clip.Stand,
-            Purpose.Answer => p.Person.Job == Trade.Guide && p.Shape.Clip != Clip.Point ? Clip.Point : r < .6f ? Clip.Tell : Clip.Explain,
-            Purpose.Window => r < .6f ? Clip.Browse : r < .75f ? Clip.Adjust : r < .85f ? Clip.Fold : Clip.Stand,
-            Purpose.Sell => r < .35f ? Clip.Listen : r < (woman ? .45f : .65f) ? Clip.Fold : r < .8f ? Clip.Wait : Clip.Stand,
-            _ => r < .3f ? Clip.Fold : r < .5f ? Clip.Listen : r < .68f ? Clip.Adjust : Clip.Stand
+            Purpose.Talk => p.Person.Job == Trade.Guide || r < .38f ? Clip.Explain : Clip.Tell,
+            Purpose.Listen => r < .72f ? Clip.Listen : Clip.Stand,
+            Purpose.Answer when p.Chat < 1.35f => Clip.Stand,
+            Purpose.Answer when p.Person.Job == Trade.Guide && ShowWay(s) => Clip.Point,
+            Purpose.Answer => p.Person.Job == Trade.Guide || s.Line?.Contains("price", StringComparison.OrdinalIgnoreCase) == true ? Clip.Explain : Clip.Tell,
+            Purpose.Window => r < .62f ? Clip.Browse : r < .75f && ConversationBeat.Strap(s) ? Clip.Adjust : Clip.Stand,
+            Purpose.Sell => p.Heeds ? Clip.Listen : r < .45f ? Clip.Ease : Clip.Stand,
+            _ => r < .16f && ConversationBeat.Strap(s) ? Clip.Adjust : r < .35f ? Clip.Ease : Clip.Stand
         };
+    }
+
+    // Only point when the actual reply gives directions. A guide may also be taking a break or sheltering.
+    private bool ShowWay(Figure s)
+    {
+        if (s.Line is null || s.Clip == Clip.Point) return false;
+        Vector3 goal;
+        if (s.Line.Contains("Thamel Marg", StringComparison.Ordinal)) goal = Shops[0].Door;
+        else if (s.Line.Contains("to Asan", StringComparison.Ordinal)) goal = Makhan;
+        else return false;
+        return ConversationBeat.Point(s, Ground(goal) + Vector3.Up * 1.45f);
     }
 
     // Where the eyes are: on whom they talk with, on whoever comes along, on the shop they pass.
@@ -389,10 +430,12 @@ internal sealed partial class StreetLife : IThrong, IHosts
         if (s.Live is null && p.Chat <= 0) { s.Minds = null; return; }
         if (p.Chat > 0)
         {
-            // Now and then away from the other's face, as people do while they think of the next word.
+            if (p.Chat <= .4f) { s.Minds = null; return; }
             p.Glance -= dt;
-            if (p.Glance < -1.1f) p.Glance = 2 + 3.5f * _whim.NextSingle();
-            s.Minds = p.Glance < 0 && p.With is not null ? null : (p.With is { } other ? other.Here : p.Look) + Vector3.Up * 1.52f;
+            if (p.Glance < -.62f) p.Glance = 2 + 3.5f * _whim.NextSingle();
+            var eyes = p.With is { } other ? other.Here + Vector3.Up * (1.52f * (other.Shape?.Size ?? 1))
+                : p.Look + Vector3.Up * (p.Hears ? 1.62f : 1.52f);
+            s.Minds = ConversationBeat.Glance(s, eyes, p.Glance);
             return;
         }
         if ((p.Glance -= dt) > 0) return;

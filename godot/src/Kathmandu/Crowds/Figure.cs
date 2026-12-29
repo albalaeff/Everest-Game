@@ -29,6 +29,14 @@ internal class Figure
     internal Live? Live;
     /// <summary>What they look at of their own accord: whom they talk to, a shop's goods.</summary>
     internal Vector3? Minds;
+    /// <summary>What this turn is about. Only a visible, reachable destination gets a pointing gesture.</summary>
+    internal Vector3? Direction;
+    internal bool Speaking, Listening;
+    internal string? Line;
+    internal float CounterHeight;
+    internal int Greeting;
+    internal bool Calling;
+    internal Viseme CallLips;
     /// <summary>What the right palm lies on, and how far it has got there.</summary>
     internal Transform3D Held;
     internal float Hand;
@@ -47,6 +55,7 @@ internal class Figure
         bool gait = Acting.Gait(Clip);
         From = gait && Reach < .5f ? Look.Moves.Still[Clip] : from + (int)Frame % count;
         gait &= Acting.Gait(clip);
+        if (clip == Clip.Greet) Greeting++;
         Clip = clip;
         if (!gait) Frame = 0;
         _with = gait ? from : -1;

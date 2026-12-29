@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Everest.Core.Kathmandu.Crowds;
 using Godot;
 
 namespace Everest.Kathmandu.Asan;
@@ -16,7 +17,7 @@ internal sealed partial class Crowd
     ];
 
     private readonly AudioStream[] _calls = [.. Calls.Select(c => CityRecordings.Load(c.Clip))];
-    private readonly AudioStreamPlayer3D[] _voices = [Source("AsanCall0", null, -10, 5, 36), Source("AsanCall1", null, -10, 5, 36)];
+    private readonly CallVoice[] _voices = [new("AsanCall0"), new("AsanCall1")];
     private readonly AudioStreamPlayer3D _shrine = Source("AsanBell", "templeBell", -9, 6, 46);
     private readonly AudioStreamPlayer3D _ring = Source("AsanBicycle", "cycleBell", -14, 5, 32);
     private readonly AudioStreamPlayer3D _take = Source("AsanWings", "wings", -10, 4, 24);
@@ -26,12 +27,66 @@ internal sealed partial class Crowd
     private float _nextCall = 3, _nextBell, _nextTake = 4, _muffle, _oil;
     private Soul? _caller;
 
+    // Calls can overlap. Each speaker follows only their own source, even if the next seller has started.
+    private sealed class CallVoice(string name)
+    {
+        internal readonly AudioStreamPlayer3D Player = Source(name, null, -10, 5, 36);
+        private readonly bool _silent = AudioServer.GetDriverName() == "Dummy";
+        private Soul? _seller;
+        private string _clip = "";
+        private float _elapsed, _heard;
+        private double _latency, _duration;
+
+        internal bool Free => _seller is null && !Player.Playing;
+
+        internal void Begin(Soul seller, string clip)
+        {
+            _seller = seller;
+            _clip = clip;
+            _elapsed = _heard = 0;
+            _latency = _silent ? 0 : AudioServer.GetOutputLatency();
+            _duration = Player.Stream!.GetLength();
+            seller.Calling = true;
+            seller.CallLips = default;
+        }
+
+        internal void Release()
+        {
+            if (_seller is null) return;
+            (_seller.Calling, _seller.CallLips) = (false, default);
+            _seller = null;
+            Player.Stop();
+        }
+
+        internal void Step(float dt)
+        {
+            if (_seller is not { } seller || Player.StreamPaused) return;
+            _elapsed += dt * Player.PitchScale;
+            // Give the player's greeting priority. A call never owns the passer's speech channel.
+            if (seller.Away || seller.Hears > 0 || seller.Passer is { Voicing: not Meant.None }
+                || (_silent ? _elapsed >= _duration : !Player.Playing))
+            {
+                Release();
+                return;
+            }
+            double cursor = _silent ? _elapsed : Player.GetPlaybackPosition()
+                + (AudioServer.GetTimeSinceLastMix() - _latency) * Player.PitchScale;
+            _heard = MathF.Max(_heard, (float)cursor);
+            seller.CallLips = Viseme.MarketCall(_clip, _heard);
+        }
+    }
+
+    private void ReleaseCalls()
+    {
+        foreach (var voice in _voices) voice.Release();
+    }
+
     private static AudioStreamPlayer3D Source(string name, string? clip, float level, float size, float reach) => new()
     {
         Name = name, Stream = clip is null ? null : CityRecordings.Load(clip), VolumeDb = level, MaxDb = level + 2, UnitSize = size, MaxDistance = reach
     };
 
-    private AudioStreamPlayer3D[] Sources() => [.. _voices, _shrine, _ring, _take, _pan, _crate, _axle];
+    private AudioStreamPlayer3D[] Sources() => [.. _voices.Select(v => v.Player), _shrine, _ring, _take, _pan, _crate, _axle];
 
     /// <summary>Decibels lost to the walls of a shop or the windows of the car.</summary>
     internal void Hear(bool inside, bool cabin) => _muffle = inside ? -13 : cabin ? -8 : 0;
@@ -81,6 +136,7 @@ internal sealed partial class Crowd
             Sound(_take, _tole.Loft.Fright + Vector3.Up * .5f, -10, .95f + _random.NextSingle() * .1f);
         }
         _tole.Loft.Startled = 0;
+        foreach (var voice in _voices) voice.Step(dt);
         if (_nextCall < 0) Call();
         Fry(dt);
     }
@@ -89,12 +145,13 @@ internal sealed partial class Crowd
     private void Call()
     {
         _nextCall = 1;
-        var voice = Array.Find(_voices, v => !v.Playing);
+        var voice = Array.Find(_voices, v => v.Free);
         if (voice is null || _busy < .15f) return;
         (Soul? Who, int Call, float Want) best = (null, 0, 1e9f);
         foreach (var s in _souls)
         {
             if (!s.Keeper || s.Away || s == _caller || s.Minds is not null || s.Spot is not { } spot || spot.Trade == ' ') continue;
+            if (s.Calling || s.Hears > 0 || s.Passer is { Voicing: not Meant.None }) continue;
             float d = s.At.DistanceTo(_player);
             if (d > 26) continue;
             for (int i = 0; i < Calls.Length; i++)
@@ -112,8 +169,9 @@ internal sealed partial class Crowd
         bool sits = who.Own is Clip.TendLow or Clip.Watch or Clip.Thread or Clip.Polish;
         // Hands with work in them stay at it: then only the voice carries.
         if (who.Clip == Clip.Wait) Play(who, Clip.Call);
-        voice.Stream = _calls[best.Call];
-        Sound(voice, who.At + Vector3.Up * (sits ? .95f : 1.5f) * who.Size, -10, .97f + who.Seed % 1 * .06f);
+        voice.Player.Stream = _calls[best.Call];
+        voice.Begin(who, Calls[best.Call].Clip);
+        Sound(voice.Player, who.At + Vector3.Up * (sits ? .95f : 1.5f) * who.Size, -10, .97f + who.Seed % 1 * .06f);
     }
 
     // One pan is enough: the nearest. It fades before it is moved to another.

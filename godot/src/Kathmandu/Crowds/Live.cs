@@ -9,7 +9,7 @@ namespace Everest.Kathmandu.Crowds;
 
 /// <summary>Somebody near enough to see their hands and shoes. The gesture still comes from the stage; the feet stay where
 /// they are put down, and shoulders, weight and gaze answer to whoever comes past.</summary>
-internal sealed class Live
+internal sealed partial class Live
 {
     /// <summary>The row of the live texture that is theirs.</summary>
     internal int Row;
@@ -34,6 +34,7 @@ internal sealed class Live
     internal void Begin(Figure f, int row)
     {
         (Row, Drawn, In, Leaving) = (row, false, 0, false);
+        ResetConversation(f);
         Feet.Reset();
         (_wrap, _hem, _chest, _hips) = (default, default, default, default);
         (_velocity, _pace, _sink, _heed, _glance, _minded) = (default, f.Speed, 0, 0, 0, false);
@@ -87,7 +88,7 @@ internal sealed class Live
         int i = f.Clip == Clip.Shuffle ? 0 : Math.Min((int)f.Frame, count - 1);
         acting.Recall(moves, from + i, from + i + 1, f.Clip == Clip.Shuffle ? 0 : f.Frame - i);
         if (gait && f.Reach < 1) acting.Toward(moves, moves.Still[f.Clip], 1 - f.Reach);
-        if (f.Blend < 1) acting.Toward(moves, f.Before(i), 1 - Mathf.SmoothStep(0, 1, f.Blend));
+        BlendTurn(f, acting, moves, i);
         acting.Raise();
         _go = Mathf.MoveToward(_go, gait ? 1 : 0, dt * 4.5f);
         Span<Transform3D> palms = [acting.Palm(0), acting.Palm(1)];
@@ -110,9 +111,13 @@ internal sealed class Live
         var poise = new Poise();
         Weigh(f, ref poise, dt, pace, gait, close ? N2.Dot(you.At - here, Body.Left(yaw)) : 0);
         if (pass is not null) Answer(f, pass, ref poise, dt, player);
+        Converse(f, dt, ease, yaw, ref poise);
         Gaze(f, ref poise, dt, player, yaw, moves.Skulls[from + i].Origin.Y - .05f);
         Fade(ref poise, ease);
         acting.Bear(poise);
+        if (PointWeight > .001f) acting.Indicate(PointSide, _direction, PointWeight);
+        acting.Nod((.11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
+        if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(1, _ack * ease);
         if (Strapped(f.Clip)) acting.Clutch(skull, palms);
         bool bound = Bound(f.Clip), held = bound || Strapped(f.Clip);
         // What they are at stays where it is, also when they have shifted out of somebody's way.
@@ -126,6 +131,8 @@ internal sealed class Live
             var palm = acting.Palm(1);
             acting.Rest(1, new Transform3D(palm.Basis.Orthonormalized(), palm.Origin).InterpolateWith(own.Orthonormalized(), Mathf.SmoothStep(0, 1, f.Hand) * ease));
         }
+        if (f.CounterHeight > 0 && _clear > 0)
+            acting.ClearCounter(f.CounterHeight, ease * Mathf.SmoothStep(0, 1, _clear));
         for (int s = 0; s < 2; s++)
         {
             float limit = pass is null ? 0 : (pass.Build.Half + pass.Build.Deep - .045f) / f.Size, tight = Mathf.SmoothStep(0, .4f, s == 0 ? poise.Tuck.X : poise.Tuck.Y);
@@ -259,6 +266,12 @@ internal sealed class Live
     {
         _glance = Max(0, _glance - dt);
         Vector3? at = _glance > 0 ? player + Vector3.Up * 1.6f : f.Minds;
+        if (_refer > .01f && _glance <= 0)
+        {
+            var from = f.Here + Vector3.Up * high * f.Size;
+            var toward = (at ?? from + Vector3.Back.Rotated(Vector3.Up, yaw)) - from;
+            at = from + toward.Normalized().Lerp(_direction.Rotated(Vector3.Up, yaw), _refer);
+        }
         float look = 0, up = 0;
         if (at is { } p)
         {
@@ -274,6 +287,16 @@ internal sealed class Live
         if (_heed <= 0) (_look, _up) = (default, default);
         (poise.Look, poise.Up) = (_look.Go(at is null ? _look.At : look, 8.5f, dt), _up.Go(at is null ? _up.At : up, 8.5f, dt));
         poise.Heed = Mathf.SmoothStep(0, 1, _heed);
+        // Register the target before the head arrives. The shoulders follow the head.
+        var residual = at is null ? Vector2.Zero : new Vector2(
+            Math.Clamp(look - poise.Look * poise.Heed, -.29f, .29f),
+            Math.Clamp(up - poise.Up * poise.Heed, -.18f, .18f));
+        _fixation = _fixation.Lerp(residual, 1 - Exp(-dt * 31));
+        Eyes = _fixation + new Vector2(_face.Across, -_face.Down);
+        float turn = !Bound(f.Clip) && !Strapped(f.Clip) && f.Hand <= 0 && (f.Listening || f.Speaking || f.Passer is { Heeds: true })
+            ? Math.Clamp(poise.Look * poise.Heed * .26f, -.19f, .19f) : 0;
+        _shoulder += (turn - _shoulder) * (1 - Exp(-dt * 4.5f));
+        poise.Twist += _shoulder * (1 - _go) * (1 - Math.Clamp(f.Passer?.Tuck ?? 0, 0, 1));
     }
 
     private static void Fade(ref Poise p, float by)

@@ -44,7 +44,8 @@ internal sealed partial class Crowd : IHosts
         s.Hears = Kora.Word;
         if (Stands(s.Own) && s.Clip is Clip.Wait or Clip.Call or Clip.Tell or Clip.Explain) Play(s, Clip.Greet);
         var names = s.Look.Rig.Woman ? Tales.Women : Tales.Men;
-        return (names[i % names.Length], _patter.Say(s.Own == Clip.Rest ? Patter.Bench : Patter.Stall(s.Spot!.Value.Trade), i, _day.Minute / 60f, _day.Rain));
+        s.Line = _patter.Say(s.Own == Clip.Rest ? Patter.Bench : Patter.Stall(s.Spot!.Value.Trade), i, _day.Minute / 60f, _day.Rain);
+        return (names[i % names.Length], s.Line);
     }
 
     // They look at whoever is about to say something to them, and for as long as the talk goes on. Nobody goes on talking to
@@ -52,12 +53,19 @@ internal sealed partial class Crowd : IHosts
     private void Heed(Soul s, float dt)
     {
         if (s.Hears > 0) s.Hears = Max(0, (s.At.DistanceSquaredTo(_player) > 4.2f * 4.2f ? Min(s.Hears, .4f) : s.Hears) - dt);
-        s.Minds = s.Hears > 0 || s.Passer is { Heeds: true } ? _player + Vector3.Up * 1.62f : null;
+        s.Speaking = s.Hears > .4f;
+        if (!s.Speaking && s.Line is not null)
+        {
+            s.Line = null;
+            if (ConversationBeat.Expressive(s.Clip)) Play(s, Pause(s.Own));
+        }
+        s.Listening = s.Passer is { Heeds: true } && !s.Speaking;
+        s.Minds = s.Speaking || s.Passer is { Heeds: true } ? _player + Vector3.Up * 1.62f : null;
     }
 
     // What a pair of free hands does while there is somebody to talk to, or null to go on with the work.
     private Clip? Chat(Soul s) =>
-        !Stands(s.Own) ? null : s.Hears > 0 ? _random.Next(2) == 0 ? Clip.Tell : Clip.Explain : s.Passer is { Heeds: true } ? Pause(s.Own) : null;
+        !Stands(s.Own) ? null : s.Speaking ? s.Clip == Clip.Explain || s.Hears < 3.6f ? Clip.Tell : Clip.Explain : s.Passer is { Heeds: true } ? Pause(s.Own) : null;
 
     /// <summary>For a check to look at them (City.TalkCheck.cs), and where everybody is.</summary>
     internal IEnumerable<(Passer Who, Figure Shape, Clip Own, char Trade)> Sellers() => _souls.Where(Sells).Select(s => (Tell(s), (Figure)s, s.Own, s.Spot!.Value.Trade));
