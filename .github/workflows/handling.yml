@@ -1,0 +1,130 @@
+name: Kathmandu handling
+
+on:
+  push:
+    branches: ["feature/606-meter-loose-turns"]
+    paths:
+      - "godot/src/Core/Kathmandu/ExpeditionHandling.cs"
+      - ".github/kathmandu/Handling.cs"
+      - ".github/workflows/handling.yml"
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Full SHA of the reference build
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: handling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drive:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [stock, candidate]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      VERSION: ${{ matrix.version }}
+      REFERENCE: ${{ inputs.baseline || '4db94ea3c0be7eb3af929ed2cf38a9a64fd5296f' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Use the same probe on both checkouts
+        working-directory: .
+        run: |
+          if ($env:REFERENCE -cnotmatch '^[a-f0-9]{40}$') { throw 'Expected a full SHA' }
+          Copy-Item .github/kathmandu/Handling.cs "$env:RUNNER_TEMP/Handling.cs"
+          if ($env:VERSION -eq 'stock') {
+            git fetch --no-tags --depth=1 origin $env:REFERENCE
+            if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $env:REFERENCE) { throw 'Reference unavailable' }
+            git checkout --detach $env:REFERENCE
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $expected = if ($env:VERSION -eq 'stock') { $env:REFERENCE } else { $env:GITHUB_SHA }
+          if ((git rev-parse HEAD) -ne $expected -or (git status --porcelain)) { throw 'Unexpected checkout' }
+          Write-Host "DRIVE version=$env:VERSION revision=$expected harness=$env:GITHUB_SHA"
+          Copy-Item "$env:RUNNER_TEMP/Handling.cs" godot/src/Kathmandu/Handling.cs
+          # Only redirect the debug visit and observe the final per-contact grip.
+          function Replace-DriveAnchor($name, $before, $after) {
+            $path = (Resolve-Path "godot/src/Kathmandu/$name.cs").Path
+            $source = [IO.File]::ReadAllText($path)
+            if ([regex]::Matches($source,[regex]::Escape($before)).Count -ne 1) { throw "Changed anchor in $name" }
+            [IO.File]::WriteAllText($path, $source.Replace($before,$after))
+          }
+          Replace-DriveAnchor City 'CallDeferred(nameof(CheckCity))' 'CallDeferred(nameof(CheckHandling))'
+          Replace-DriveAnchor ExpeditionCar 'var force = Tyre.Forces(' 'ObservePatch(i, grip, traction, load, travel); var force = Tyre.Forces('
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Build the instrumented game
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Drive the stock controls with live traffic on Windows
+        timeout-minutes: 37
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP/drive").FullName
+          $saves = New-Item -ItemType Directory "$env:EVEREST_KTM_CHECK/saves"
+          Set-Content "$saves/kathmandu.txt" 'KTM2:0' -NoNewline -Encoding ascii
+          $log = "$env:RUNNER_TEMP/drive.log"
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 640x360 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath $log
+          $exitCode = $LASTEXITCODE
+          $lines = Get-Content $log
+          $lines -cmatch '^DRIVE ' | Set-Content "$env:EVEREST_KTM_CHECK/summary.txt"
+          if ($exitCode -ne 0 -or $lines -cnotcontains 'DRIVE COMPLETE' -or
+              $lines -match '^((SCRIPT|SHADER) )?ERROR:' -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) {
+            throw "Incomplete drive, exit $exitCode"
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: handling-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/drive/*.png
+            ${{ runner.temp }}/drive/*.csv
+            ${{ runner.temp }}/drive/summary.txt
+          retention-days: 5
+          if-no-files-found: warn
