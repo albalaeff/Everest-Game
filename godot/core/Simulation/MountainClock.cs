@@ -105,11 +105,25 @@ public sealed partial class MountainClock : IRule
 
     private static string DateOf(string date)
     {
-        if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        var parts = DatePattern().Match(date);
+        if (parts.Success)
         {
-            throw new ArgumentException($"{date} isn't a date of the form YYYY-MM-DD");
+            var year = int.Parse(parts.Groups[1].Value, CultureInfo.InvariantCulture);
+            var month = int.Parse(parts.Groups[2].Value, CultureInfo.InvariantCulture);
+            var day = int.Parse(parts.Groups[3].Value, CultureInfo.InvariantCulture);
+            var leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+            var days = month switch
+            {
+                2 => leap ? 29 : 28,
+                4 or 6 or 9 or 11 => 30,
+                _ => 31,
+            };
+            if (year > 0 && month is >= 1 and <= 12 && day >= 1 && day <= days)
+            {
+                return date;
+            }
         }
-        return date;
+        throw new ArgumentException($"{date} isn't a date of the form YYYY-MM-DD");
     }
 
     /// <summary>The seconds since midnight of a time of day, <c>HH:MM</c>: a start's, or the god mode's (#245).</summary>
@@ -131,6 +145,9 @@ public sealed partial class MountainClock : IRule
 
     /// <summary>The clock's whole state, as saves keep it: its start, the steps played and the seconds skipped.</summary>
     private sealed record ClockSave(string Date, string Time, int Steps, double Skipped);
+
+    [GeneratedRegex(@"^([0-9]{4})-([0-9]{2})-([0-9]{2})\z")]
+    private static partial Regex DatePattern();
 
     [GeneratedRegex(@"^([0-9]{2}):([0-9]{2})\z")]
     private static partial Regex TimePattern();
