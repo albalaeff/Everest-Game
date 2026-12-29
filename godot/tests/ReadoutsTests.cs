@@ -8,6 +8,16 @@ namespace Everest.Tests;
 
 public class ReadoutsTests
 {
+    [Theory]
+    [InlineData(PackItem.Food, 0, false)]
+    [InlineData(PackItem.Food, 0.5, false)]
+    [InlineData(PackItem.Food, 1, true)]
+    [InlineData(PackItem.Water, 0, false)]
+    [InlineData(PackItem.Water, 0.25, true)]
+    [InlineData(PackItem.Jumar, 1, false)]
+    public void BackpackOffersUseOnlyWhenThereIsEnoughOfAProvision(PackItem item, double count, bool usable) =>
+        Assert.Equal(usable, Packs.CanUse(item, count));
+
     [Fact]
     public void TheSelfCheckNamesABrokenLegEvenWhenTheClimberFeelsFresh()
     {

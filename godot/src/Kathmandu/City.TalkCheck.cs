@@ -340,29 +340,43 @@ public partial class City
         var at = centre + ((Streets.Stupa - centre) with { Y = 0 }).Normalized() * 2.2f;
         for (int i = 0; i < 36; i++) await Wait(at, centre);
         int first = -1, second = -1, quiet = 0, listener = 0, overlap = 0;
+        int pause = 0, motion = 0;
+        var watching = new Dictionary<int, Vector2>();
         for (int i = 0; i < 780; i++)
         {
             await Wait(at, centre);
             if (folder != "") await Film(folder, "company", i, "own");
-            int count = 0;
+            int count = 0, present = 0;
             foreach (var f in group)
             {
                 if (f.Shape.Live is not { Drawn: true } live) continue;
+                present++;
                 if (f.Shape.Speaking)
                 {
                     count++;
                     int id = ((Soul)f.Who).Id;
                     if (first < 0) first = id;
-                    else if (first != id) second = id;
+                    else if (first != id && second < 0) (second, pause) = (id, quiet);
                 }
-                if (f.Shape.Listening && !f.Shape.Speaking && f.Shape.Minds != null && live.Eyes.IsFinite()) listener++;
+                if (f.Shape.Listening && !f.Shape.Speaking && f.Shape.Minds != null && live.Eyes.IsFinite())
+                {
+                    int id = ((Soul)f.Who).Id;
+                    listener++;
+                    if (!watching.TryGetValue(id, out var start)) watching[id] = live.Eyes;
+                    else if (start.DistanceTo(live.Eyes) > .005f) motion++;
+                }
             }
-            if (count == 0) quiet++;
+            // Only count the uninterrupted silence immediately before the new speaker.
+            if (second < 0)
+                quiet = first >= 0 && count == 0 && present == group.Length ? quiet + 1 : 0;
             if (count > 1) overlap++;
-            if (second >= 0 && i > 180 && quiet > 0 && listener > 0) break;
+            if (second >= 0 && i > 180 && motion > 0) break;
         }
-        GD.Print($"KTM CROWD company: {group.Length} people at {centre}, speakers {first} and {second}, quiet={quiet} listener={listener} overlap={overlap}");
+        GD.Print($"KTM CROWD company: {group.Length} people at {centre}, speakers {first} and {second}, pause={pause} listener={listener} motion={motion} overlap={overlap}");
+        GetViewport().Disable3D = folder != "";
         Must("company", second >= 0 && listener > 0 && overlap == 0, "no distinct speaker/listener handoff");
+        Must("company", pause >= 6, "less than a tenth of a second between speakers");
+        Must("company", motion > 0, "listeners kept a fixed gaze");
     }
 
     // Ask an actual street guide for directions. Verify the raised palm's finger axis

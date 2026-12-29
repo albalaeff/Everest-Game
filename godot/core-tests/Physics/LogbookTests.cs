@@ -161,6 +161,27 @@ public class LogbookWhatTheClimbWasTests
     }
 
     [Fact]
+    public void WritesALaterDeathWithoutChangingTheRecordedArrivalOrExposure()
+    {
+        var log = new Logged();
+        log.Play(1, [Walk("anna", Direction.Right)]);
+        log.WalkTo(91);
+        var arrived = log.Logbook.Page("anna");
+        Assert.NotNull(arrived.Arrived);
+        Assert.Null(arrived.Died);
+
+        log.Physics.Kill("anna", log.Expedition.Step);
+        log.Play(1);
+        var died = log.Logbook.Page("anna");
+
+        Assert.True(log.Physics.Climber("anna").Dead);
+        Assert.True(log.Clock.TimeOfDay > arrived.Arrived.Value);
+        Assert.Equal(arrived with { Died = log.Clock.TimeOfDay }, died);
+        log.Play(5);
+        Assert.Equal(died, log.Logbook.Page("anna"));
+    }
+
+    [Fact]
     public void GoesOnExactlyFromASave()
     {
         var log = new Logged();
@@ -197,6 +218,35 @@ public class LogbookAClimberCarriedDownHurtTests
         Assert.Equal(((double?)null, (double?)null), (hurt.Arrived, hurt.Died));
         Assert.Equal(40, saved);
         Assert.Equal(hurt, later);
+    }
+
+    [Fact]
+    public void RecordsAnEvacuationAfterReturningFromCampOne()
+    {
+        const string climber = "anna";
+        var log = new Logged();
+        log.Play(1, [Walk(climber, Direction.Right)]);
+        log.WalkTo(91);
+        var arrival = log.Logbook.Page(climber);
+        Assert.NotNull(arrival.Arrived);
+
+        log.Play(1, [Walk(climber, Direction.Left)]);
+        for (var step = 0; step < 120 * SimulationClock.StepsPerSecond && log.Physics.Along(climber) > 7; step += 1)
+        {
+            log.Play(1);
+        }
+        log.Play(1, [Walk(climber, Direction.Stop)]);
+        Assert.InRange(log.Physics.Along(climber), 0, 7);
+        Assert.Equal(arrival, log.Logbook.Page(climber));
+
+        log.Physics.Injure(climber, InjuryPart.Leg, InjuryKind.Fracture, log.Expedition.Step);
+        log.Play(1);
+        Assert.True(log.Physics.Climber(climber).Down);
+        var evacuated = log.Logbook.Page(climber);
+        Assert.Equal(arrival with { Evacuated = log.Clock.TimeOfDay }, evacuated);
+
+        log.Play(20);
+        Assert.Equal(evacuated, log.Logbook.Page(climber));
     }
 
     [Fact]

@@ -48,13 +48,37 @@ internal sealed partial class Wardrobe
     internal void Beanie()
     {
         float Rim(float a) => -.012f - .034f * Mathf.SmoothStep(.7f, 1.7f, Abs(a)) - .03f * Mathf.SmoothStep(1.9f, 2.7f, Abs(a));
-        Hat(9, (a, v) =>
+        // Six shaped panels cinch into the crown. The extra length of a softer
+        // knit is taken towards the nape instead of swelling the whole skull.
+        int start = _v.Count;
+        float ease = _cut == 'm' ? .012f : .021f + .006f * (_tailorSeed % 3);
+        Hat(12, (a, v) =>
         {
-            // It is pulled down to its rim, and keeps its round above that.
-            var (up, r) = Dome(Skull(a) + .008f, v, .108f);
-            return (up + Rim(a) * Pow(1 - v, 4), r);
-        });
-        Hat(4, (a, v) => (Rim(a) - .004f + .05f * v, Skull(a) + (v is 0 or 1 ? .006f : .0135f)));
+            var (up, r) = Dome(Skull(a) + .009f, v, .11f);
+            float draw = Mathf.SmoothStep(.28f, .85f, v);
+            float dart = .5f + .5f * Cos(6 * a + .7f * v);
+            float sag = ease * draw * (.76f - .31f * Cos(a) * (1 - v));
+            float extra = (1 - v) * draw * (.011f * dart - .018f * Cos(a));
+            return (up + sag + Rim(a) * Pow(1 - v, 4), r + extra);
+        }, n: 36);
+        for (int i = start; i < _v.Count; i++)
+        {
+            int column = (i - start) % 37, row = (i - start) / 37;
+            if (column % 6 == 3 && row >= 4)
+                _v[i] = _v[i] with { Tint = _tint.Darkened(.08f) };
+        }
+        // A separate rib knit with its outer lip rolled back towards the body
+        // of the hat, leaving a soft shadow at the fold.
+        var saved = (_weave, _tint);
+        _weave = Weave.Rib;
+        _tint = _tint.Darkened(.085f);
+        Hat(7, (a, v) =>
+        {
+            float high = .045f + .006f * Cos(a * 2 + .65f);
+            float turn = Mathf.SmoothStep(0, .25f, v) * Mathf.SmoothStep(1, .77f, v);
+            return (Rim(a) - .004f + high * v, Skull(a) + .0075f + .0095f * turn);
+        }, n: 36);
+        (_weave, _tint) = saved;
         Bald(_brow + .012f, .062f, .03f);
     }
 

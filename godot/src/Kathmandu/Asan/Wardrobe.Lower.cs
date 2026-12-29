@@ -14,6 +14,7 @@ internal sealed partial class Wardrobe
     // shoe and the four weights on every edge come from this person's rig.
     internal void Lower(char cut, int seed)
     {
+        (_cut, _tailorSeed) = (cut, seed);
         bool longSkirt = cut is 'e' or 's' or 'h' or 'm', stockings = cut == 'g';
         bool denim = cut is 'i' or 'j' || (cut is 'c' or 'o' or 'u' or 't' or 'x') && seed % 3 != 1;
         bool work = cut is 'q' or 'p', worn = work || denim && seed % 3 == 0;
@@ -47,7 +48,9 @@ internal sealed partial class Wardrobe
         if (!longSkirt && !stockings)
         {
             rows.AddRange([hem + .004f, hem + turn, hem + turn + .004f, hem + turn + .027f,
-                _knee - .067f, _knee - .034f, _knee, _knee + .033f, _knee + .071f]);
+                hem + turn + .05f, hem + turn + .071f, _knee - .088f, _knee - .059f,
+                _knee - .035f, _knee - .013f, _knee + .012f, _knee + .039f, _knee + .072f,
+                _knee + .105f, _knee + .147f]);
         }
         rows.Add(high);
         rows.Sort();
@@ -111,7 +114,7 @@ internal sealed partial class Wardrobe
         foreach (var i in sewn.Values)
         {
             var v = _v[i];
-            if (v.At.Y > _knee + .1f || sum[i - first].LengthSquared() < 1e-16f) continue;
+            if (v.At.Y > _knee + .16f || sum[i - first].LengthSquared() < 1e-16f) continue;
             var normal = sum[i - first].Normalized();
             if (normal.Dot(v.Normal) < 0) normal = -normal;
             _v[i] = v with { Normal = normal };
@@ -176,12 +179,19 @@ internal sealed partial class Wardrobe
             else if (!longSkirt && !stockings && fromHem >= 0)
             {
                 float outside = Mathf.SmoothStep(.008f, .05f, Abs(p.X));
-                float taper = Mathf.SmoothStep(_knee + .10f, hem + .08f, y);
+                float taper = Mathf.SmoothStep(_knee + .16f, hem + .08f, y);
                 float edge = Mathf.SmoothStep(0, .004f, fromHem) * Mathf.SmoothStep(turn + .004f, turn, fromHem);
-                float tuck = Sin((fromHem - turn) * 80 + 1.2f * outwards.X) * Mathf.SmoothStep(turn + .09f, turn, fromHem);
-                float crease = Cos(fromKnee * 92 + 1.1f * outwards.X) * Mathf.SmoothStep(.10f, .025f, Abs(fromKnee));
-                float fold = .004f * crease * (1 - .55f * outwards.Z) + .003f * tuck + .004f * edge;
-                ease = outside * Mathf.SmoothStep(0, .004f, fromHem) * (width * taper + fold);
+                // Small diagonal stacks break over the shoe. At the knee, tension
+                // from the front flattens the cloth and pushes it into the hollow
+                // round the back. The two legs compress at slightly different heights.
+                float bend = .016f * outwards.X + .008f * Sin(2 * angle + seed % 5);
+                float tuck = Sin((fromHem - turn + bend) * 94) * Mathf.SmoothStep(turn + .107f, turn + .02f, fromHem);
+                float press = Mathf.SmoothStep(.13f, .026f, Abs(fromKnee));
+                float crease = Cos((fromKnee + bend) * 83 + 2.2f * fromKnee * outwards.Z) * press;
+                float raised = (work ? .008f : narrow ? .003f : .006f) * (.5f + .5f * crease) * press;
+                float ridge = .003f * Mathf.SmoothStep(.38f, .035f, Abs(angle)) * taper;
+                float fold = raised * (1 - .68f * outwards.Z) + .005f * tuck + .004f * edge + ridge;
+                ease = outside * Mathf.SmoothStep(0, .006f, fromHem) * Max(0, width * taper + fold);
             }
             v.At = p + outwards * ease;
             v.Part = Part.Cloth;
@@ -189,6 +199,21 @@ internal sealed partial class Wardrobe
             v.Weave = panel == 0 ? Weave.Rubber : panel == 1 ? Weave.Leather : denim ? Weave.Denim : Weave.Twill;
             v.Tint = panel == 0 ? sole : panel == 1 ? upper : cloth;
             v.Uv = panel < 2 ? new(p.Z - foot.Z, y + (p.X - foot.X) * .3f) : new(angle * (LegWrap / Tau), y);
+            if (panel == 2 && !stockings && !longSkirt)
+            {
+                float seam = Mathf.SmoothStep(.25f, .03f, Abs(angle));
+                float heel = Mathf.SmoothStep(turn + .004f, turn, fromHem);
+                float fold = Mathf.SmoothStep(.1f, .016f, Abs(fromKnee)) * Max(0, -outwards.Z);
+                v.Tint = v.Tint.Darkened(seam * .11f + heel * .07f + fold * .09f);
+            }
+            if (panel == 1)
+            {
+                // A darker rand wrapping over the toe and a lighter seam above
+                // the sole. Do not change the footprint or ankle weighting.
+                float toe = Mathf.SmoothStep(.085f, .158f, p.Z - foot.Z);
+                v.Tint = v.Tint.Darkened(.21f * toe + .18f * Mathf.SmoothStep(welt + .018f, welt, y));
+                if (trainer && y <= welt + .004f) v.Tint = upper.Lerp(sole, .32f);
+            }
             if (panel == 2 && worn)
             {
                 float fade = Mathf.SmoothStep(.12f, 0, Abs(fromKnee)) * Max(0, outwards.Z);

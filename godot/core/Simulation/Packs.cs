@@ -36,6 +36,14 @@ public sealed class Packs : IRule, IFlasks
         PackItem.RescueKit,
     ];
 
+    /// <summary>Whether the carried count supports using one provision now.</summary>
+    public static bool CanUse(PackItem item, double count) => item switch
+    {
+        PackItem.Water => count > 0,
+        PackItem.Food => count >= 1,
+        _ => false,
+    };
+
     private static readonly KitsUsed NoneUsed = new(0, 0);
 
     private readonly PackNumbers _numbers;
@@ -235,7 +243,7 @@ public sealed class Packs : IRule, IFlasks
                 _shoulders.Drink(climber, litres);
             }
         }
-        else if (pack.Items[PackItem.Food] >= 1)
+        else if (CanUse(PackItem.Food, pack.Items[PackItem.Food]))
         {
             pack.Items[PackItem.Food] -= 1;
             _shoulders.Eat(climber, _numbers.Bar);

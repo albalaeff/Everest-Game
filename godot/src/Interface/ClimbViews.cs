@@ -80,7 +80,7 @@ public static class ClimbViews
             store = held is { } left ? words.Pack.Say("store", ("count", Rounded(left))) : words.Pack.Say("store-endless");
         }
         var (less, more) = Readouts.LeaveTake(count, most, atCamp, held);
-        return new PackRow(Readouts.Word(item), Rounded(count), item is PackItem.Water or PackItem.Food && count > 0, store, less, more);
+        return new PackRow(Readouts.Word(item), Rounded(count), Packs.CanUse(item, count), store, less, more);
     }
 
     private static double Rounded(double value) => Math.Round(value * 10) / 10;

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Everest.Content;
 using Everest.Core;
 using Everest.Core.Devices;
@@ -360,6 +361,41 @@ public class DeviceScreensTests
         {
             Assert.Equal("tracker.no-sky", MessengerMenu.Status(tracker with { Sky = false, Sos = sos }));
         }
+    }
+
+    [Theory]
+    [InlineData(60, SosState.Sending, null)]
+    [InlineData(3, SosState.Sent, "tracker.sos-sent")]
+    public void TheTrackerStopsReportingPendingTransmissionsWhenTheBatteryRunsOut(
+        double delivery, SosState state, string? status)
+    {
+        const string climber = "anna";
+        var clock = new MountainClock(60);
+        var devices = new Everest.Simulation.Devices(
+            new DeviceNumbers(Interval: 600, Life: 6, Delivery: delivery, Answer: 300), clock, new OpenGround());
+        var scenario = new Scenario(1, [climber], new Dictionary<string, JsonElement>
+        {
+            [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", "03:00")),
+            [Everest.Simulation.Devices.RuleName] = Everest.Simulation.Devices.StartState(new DeviceStart([climber])),
+        });
+        var expedition = Expedition.Start(scenario, [clock, devices]);
+
+        expedition.Advance([new Tracker(climber, TrackerCommand.Sos)]);
+        var powered = devices.Tracker(climber);
+        Assert.True(powered.Charge > 0);
+        Assert.Equal(state, powered.Sos);
+        Assert.Equal(state == SosState.Sending ? "tracker.sos-sending" : "tracker.sos-sent", MessengerMenu.Status(powered));
+
+        expedition.Advance();
+        var depleted = devices.Tracker(climber);
+        Assert.Equal(0, depleted.Charge);
+        Assert.Equal(state, depleted.Sos);
+        Assert.Equal(status, MessengerMenu.Status(depleted));
+    }
+
+    private sealed class OpenGround : IDeviceGround
+    {
+        public DeviceGroundClimber Climber(string id) => new(Dead: false, Hanging: false, Altitude: 5600);
     }
 
     [Fact]

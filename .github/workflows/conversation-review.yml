@@ -6,7 +6,17 @@ on:
     paths:
       - ".github/workflows/conversation-review.yml"
       - "godot/src/Kathmandu/City.TalkCheck.cs"
+      - "godot/shaders/crowd.gdshader"
       - "godot/src/Kathmandu/Crowds/Live*.cs"
+      - "godot/src/Kathmandu/Crowds/Troupe.cs"
+      - "godot/src/Kathmandu/Crowds/Mouths.cs"
+      - "godot/src/Kathmandu/Crowds/ConversationBeat.cs"
+      - "godot/src/Kathmandu/Crowds/Keepers.cs"
+      - "godot/src/Kathmandu/Crowds/Visitors*.cs"
+      - "godot/src/Kathmandu/Asan/Wardrobe.cs"
+      - "godot/src/Kathmandu/Asan/Rig.cs"
+      - "godot/src/Kathmandu/Asan/Cries.cs"
+      - "godot/src/Core/Kathmandu/Crowds/Expression.cs"
       - "godot/src/Kathmandu/Face.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
       - "godot/src/Kathmandu/Asan/Acting.Company.cs"
@@ -97,7 +107,7 @@ jobs:
         if: always()
         run: |
           $out = "$env:RUNNER_TEMP\conversations"
-          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','company-002','company-016','company-030','guide-023','guide-030','guide-035','guide-041','guide-048') {
+          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
             $path = Join-Path $out "$shot.jpg"
             if (!(Test-Path -LiteralPath $path)) { continue }
             $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))

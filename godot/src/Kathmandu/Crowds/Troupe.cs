@@ -51,6 +51,7 @@ internal sealed class Troupe
     private float _tan, _scale, _dt;
     private bool _drawn;
     private int _frame;
+    private float _windTime;
 
     internal IReadOnlyList<Look> Looks => _looks;
     internal Everest.Core.Kathmandu.CityDay? Weather { get; set; }
@@ -65,7 +66,8 @@ internal sealed class Troupe
         _looks = looks;
         _shown = [.. looks.Select((look, i) => Enumerable.Range(0, Buckets).Select(level => Sheet($"People{i}_{level}", look.Meshes[level], look.Material, 2, true, level == Cast)).ToArray())];
         _shade = Sheet("PeopleContacts", new PlaneMesh { Size = Vector2.One, Material = Contact() }, null, 64, false, false);
-        _width = looks.Max(l => l.Rig.Count) * 3 + 3; // Three extra texels for this face only.
+        // After the bone palette come three face texels, then two cloth texels for the wrap and hem.
+        _width = looks.Max(l => l.Rig.Count) * 3 + 5;
         _pixels = new float[_width * 4 * Most];
         _bytes = new byte[_pixels.Length * 4];
         _image = Image.CreateFromData(_width, Most, false, Image.Format.Rgbaf, _bytes);
@@ -119,6 +121,7 @@ internal sealed class Troupe
         _near.Clear();
         _drawn = true;
         _frame++;
+        _windTime = (_windTime + dt) % (Mathf.Tau * 1000);
     }
 
     /// <summary>How near a lens that isn't anybody's eye may come to somebody, in metres: whoever it would go through is left out
@@ -156,8 +159,13 @@ internal sealed class Troupe
         if (live is not null && _acting.TryGetValue(f.Look.Moves, out var acting))
         {
             if (ConversationBeat.Expressive(f.Clip)) live.Room = Room(f);
-            live.Pose(f, acting, _dt, _player, _you, _shod, _legs, ground, _pixels.AsSpan(live.Row * _width * 4, f.Look.Rig.Count * 12));
-            live.WriteFace(_pixels.AsSpan((live.Row + 1) * _width * 4 - 12, 12));
+            var pose = _pixels.AsSpan(live.Row * _width * 4, _width * 4);
+            float rain = f.Sheltered ? 0 : Weather?.Rain ?? 0;
+            float gust = f.Sheltered || Weather is null ? 0 :
+                Everest.Core.Kathmandu.Breeze.Gust(at.X, at.Z, _windTime, rain);
+            var wind = new System.Numerics.Vector2(.91f, .42f) * (1.65f * gust);
+            live.Pose(f, acting, _dt, _player, _you, _shod, _legs, ground, pose[..(f.Look.Rig.Count * 12)], pose[^8..], wind, rain);
+            live.WriteFace(pose[^20..^8]);
             Posed?.Invoke(f, acting);
         }
         if (d > 11 && (seen.Z > 1 || Abs(seen.X) > -seen.Z * _tan * 1.25f + 2)) return;
@@ -197,9 +205,6 @@ internal sealed class Troupe
         // The fractional part never spills into the prop mask, even in a downpour.
         float rain = f.Sheltered ? 0 : Weather?.Rain ?? 0;
         (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props + .375f * rain);
-        // Live poses read only one bone row. The spare two channels carry cloth lag in metres.
-        if (a < 0 && f.Live is { } live)
-            (b, t) = (live.Drape.X, live.Drape.Y);
         (row[16], row[17], row[18], row[19]) = (a, b, t, f.Seed);
     }
 
