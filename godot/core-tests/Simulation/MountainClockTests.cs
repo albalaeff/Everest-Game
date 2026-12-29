@@ -137,10 +137,25 @@ public class MountainClockTests
         Assert.Throws<ArgumentException>(() => Clocks.A(new ClockStart("2026-04-20", time)));
     }
 
-    [Fact]
-    public void RefusesAStartDateThatIsNotOne()
+    [Theory]
+    [InlineData("20 April 2026")]
+    [InlineData("2026-04-20\n")]
+    [InlineData("2026-4-20")]
+    [InlineData("٢٠٢٦-٠٤-٢٠")]
+    [InlineData("0000-01-01")]
+    [InlineData("2026-02-29")]
+    [InlineData("2026-04-31")]
+    public void RefusesAStartDateThatIsNotOne(string date)
     {
-        Assert.Throws<ArgumentException>(() => Clocks.A(new ClockStart("20 April 2026", "04:00")));
+        Assert.Throws<ArgumentException>(() => Clocks.A(new ClockStart(date, "04:00")));
+    }
+
+    [Fact]
+    public void KeepsAValidLeapDay()
+    {
+        var clock = Clocks.A(new ClockStart("2028-02-29", "04:00"));
+
+        Assert.Equal("2028-02-29", clock.Start.Date);
     }
 
     [Fact]
