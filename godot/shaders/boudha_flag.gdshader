@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap, specular_disabled;
+#include "res://shaders/city_weather.gdshaderinc"
 
 // Prayer flags and the lines they hang on. A flag swings from its top edge with the gusts that come across the square;
 // UV.y is how far down it a point is. COLOR is the dye, its alpha the flag's age. INSTANCE_CUSTOM: the line's phase,
@@ -53,8 +54,11 @@ void vertex() {
     dye = COLOR;
     cell = INSTANCE_CUSTOM.y;
     cloth = rope ? 0. : 1.;
-    vec3 wind = vec3(.908, 0., .419);
-    float blow = gust(VERTEX, 0.) * (1. - .45 * rain);
+    vec2 flow = city_weather.zw;
+    float speed = length(flow);
+    vec3 wind = speed > .01 ? vec3(flow.x, 0., flow.y) / speed : vec3(.908, 0., .419);
+    float force = .78 + .065 * min(10., speed);
+    float blow = gust(VERTEX, 0.) * (1. - .45 * rain) * force;
     // The line itself sways as a whole; its ends are tied.
     if (!pole) {
         vec3 on = VERTEX;
@@ -84,7 +88,7 @@ void vertex() {
         } else {
             // No two are cut from the same cloth: one lifts at a breath, the next hangs heavy, and each answers a gust in its own time.
             float thin = mix(.5, 1.35, fract(mine * 7.13));
-            blow = gust(top, (mine - .5) * 1.8) * (1. - .45 * rain);
+            blow = gust(top, (mine - .5) * 1.8) * (1. - .45 * rain) * force;
             // Across the wind a flag lifts off its line, along it it only shivers and folds.
             swing = across * (.16 + 1.15 * blow * thin) + .15 * sin(seconds * (1.4 + 1.5 * fract(mine * 3.71)) + own) * (.4 + blow);
             ripple = (.010 + .042 * blow) * mix(.8, thin, .7);
@@ -95,7 +99,7 @@ void vertex() {
             swing *= 1. - .7 * wound;
             top -= (vec3(0., .17, 0.) + x * .05) * loose * smoothstep(.1, 1., UV.x);
         }
-        float bend = swing * (.55 + .45 * UV.y);
+        float bend = clamp(swing, -1.6, 1.6) * (.55 + .45 * UV.y);
         vec3 hang = -y * cos(bend) + z * sin(bend);
         vec3 off = z * cos(bend) + y * sin(bend);
         float wave = sin(UV.y * 5.2 - beat + UV.x * 1.9) * UV.y + .5 * sin(UV.x * 7. + beat * .7) * UV.y;
@@ -118,6 +122,6 @@ void fragment() {
         colour *= 1. - .25 * hem;
         BACKLIGHT = colour * .55;
     }
-    ALBEDO = colour * mix(1., .7, rain);
-    ROUGHNESS = .95;
+    ALBEDO = colour * mix(1., .76, Wetness);
+    ROUGHNESS = .95 - .20 * Wetness;
 }

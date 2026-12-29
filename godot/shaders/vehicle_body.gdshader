@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/city_weather.gdshaderinc"
 
 // The bicycle and the cycle rickshaw. Everything with an engine wears car_body.
 uniform vec4 paint : source_color = vec4(0.918, 0.702, 0.329, 1.0);
@@ -51,11 +52,14 @@ void fragment() {
         vec3 slope = vec3(grain, fleck(floor(local * 140.0)) - 0.5, 0.0);
         NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX)) * slope * (0.022 * close));
     }
+    float damp = max(Wetness, .4 * rain);
+    if (damp > 0. && length(VERTEX) < 32.) damp *= city_exposure((INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz);
     float sill = 1.0 - smoothstep(0.28, 1.04, local.y);
-    float dirt = dust * (0.06 + 0.45 * sill) * (1.0 - 0.75 * rain) * mix(0.21, 1.0, panel);
+    float dirt = dust * (0.06 + 0.45 * sill) * (1.0 - 0.75 * damp) * mix(0.21, 1.0, panel);
     ALBEDO = mix(COLOR.rgb * (1.0 + grain * 0.075), vec3(0.245, 0.173, 0.112), dirt);
+    ALBEDO *= 1. - .08 * panel * damp;
     METALLIC = (metal * 0.91 + panel * (0.23 + grain * 0.16)) * (1.0 - dirt);
-    ROUGHNESS = mix(0.68 - panel * 0.36 - metal * 0.49 + grain * 0.045, 0.86, dirt) * (1.0 - 0.39 * rain);
+    ROUGHNESS = mix(0.68 - panel * 0.36 - metal * 0.49 + grain * 0.045, 0.86, dirt) * (1.0 - 0.39 * damp);
     CLEARCOAT = panel * 0.68 * (1.0 - dirt);
-    CLEARCOAT_ROUGHNESS = 0.17 + dirt * 0.46 - rain * 0.075;
+    CLEARCOAT_ROUGHNESS = 0.17 + dirt * 0.46 - damp * 0.075;
 }

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "square_light.gdshaderinc"
+#include "res://shaders/city_weather.gdshaderinc"
 
 // The stupa's lime, paving, stone and paint (tools/boudha/shape.py). COLOR is the tint and how open to the sky the
 // piece is, UV metres along and up, UV2 the kind of surface and a number of its own: on walls 1 for the wheels' wall and
@@ -54,6 +55,11 @@ void fragment() {
     vec3 glow = vec3(0.);
     vec3 wide = texture(grain, vec2(world.x + world.z * .7, world.y + world.z * .4) * .0031).rgb;
 
+    // Use the original sky view before the diffuse bounce brightens recesses.
+    float damp = Wetness * smoothstep(.34, .85, open) * smoothstep(-.55, -.03, up.y);
+    if (damp > 0. && far < 38.) {
+        damp *= mix(city_exposure(world), 1., smoothstep(30., 38., far));
+    }
     if (kind < 1.5) { // Lime: the walls and the dome
         vec2 uv = abs(up.y) > .92 ? local.xz : UV;
         float top = 0.;
@@ -74,6 +80,12 @@ void fragment() {
         // Soot and moss come down with the rain, from every ledge.
         float run = texture(grain, vec2(uv.x * .037 + own, uv.y * .0037 + wide.r * .02)).g;
         float fine = texture(grain, vec2(uv.x * .13 + own, uv.y * .009)).r;
+        // Follow the existing stain channels down the dome's meridians. Leave
+        // the crown diffuse even in a downpour and never tint the eye artwork.
+        float track = smoothstep(.52, .81, run * .68 + fine * .32);
+        float runoff = (1. - abs(up.y)) * track;
+        damp *= .42 + .35 * max(up.y, 0.) + .45 * runoff;
+        base *= 1. - .075 * damp * runoff;
         if (kind == 1.) {
             vec3 mark = texture(stains, vec2(UV.x, 1. - UV.y)).rgb;
             float gold = mark.r * (.80 + .7 * (fine - .5));
@@ -174,14 +186,18 @@ void fragment() {
     slope *= mix(.2, 1., smoothstep(-.8, -.15, up.y));
     vec3 wall = normalize(up - along * slope.x - rise * slope.y);
     wall = normalize(turned * wall);
+    if ((kind == 2. || kind == 3.) && wall.y > .8 && damp > 0. && city_weather.x > .01 && far < 12.) {
+        vec2 rings = city_ripples(world.xz) * smoothstep(.8, .99, wall.y) * damp * (1. - smoothstep(7., 12., far));
+        wall = normalize(wall + vec3(rings.x, 0., rings.y));
+    }
     NORMAL = (VIEW_MATRIX * vec4(wall, 0.)).xyz;
     // White walls hand each other light, so a corner of lime is warm, never black.
     vec3 shade = mix(vec3(bounce, bounce * .93, bounce * .82), vec3(1.), open);
-    ALBEDO = base * shade * mix(1., .74, rain * (1. - metal));
+    ALBEDO = base * shade * mix(1., kind < 1.5 ? .87 : .78, damp * (1. - metal));
     AO = mix(.34, 1., open);
     AO_LIGHT_AFFECT = .25;
-    ROUGHNESS = mix(rough, rough * .55, rain * clamp(up.y, 0., 1.));
+    ROUGHNESS = rough * (1. - damp * (kind < 1.5 ? .22 : .33));
     METALLIC = metal;
-    SPECULAR = shine * mix(.3, 1., open);
+    SPECULAR = (shine + .055 * damp) * mix(.3, 1., open);
     EMISSION = glow + thrown_back(ALBEDO, 0., wall, vec3(0., -1., 0.)) * mix(.45, 1., open);
 }

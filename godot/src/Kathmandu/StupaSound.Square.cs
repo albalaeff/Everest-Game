@@ -38,7 +38,13 @@ internal sealed partial class StupaSound
     }
 
     // Cloth is still in a lull, and the harder it blows the more of it flaps.
-    private float Rustle(Vector3 at) => Mathf.LinearToDb(.06f + .94f * Pow(_valley.Boudhanath.Gust(at), 2));
+    private float Rustle(Vector3 at)
+    {
+        var day = _valley.Day;
+        float speed = Sqrt(day.WindX * day.WindX + day.WindZ * day.WindZ);
+        float gust = _valley.Boudhanath.Gust(at) * (.78f + .065f * Min(10, speed));
+        return Mathf.LinearToDb(.06f + .94f * Min(1, gust * gust)) - 2 * day.Wetness;
+    }
 
     private void Wind(float dt)
     {
@@ -53,7 +59,7 @@ internal sealed partial class StupaSound
         {
             if (_flags.On(v) is not (>= 0 and var i)) continue;
             var at = Hangs(lines[i]);
-            _flags.Place(v, at, -11 + Rustle(at) + _muffle, .94f + .13f * (i % 5) / 4);
+            _flags.Place(v, at, -11 + Rustle(at) + _muffle, .94f + .13f * (i % 5) / 4 - .08f * _valley.Day.Wetness);
         }
         for (int i = 0; i < _awnings.Length; i++)
         {

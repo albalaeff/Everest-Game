@@ -1,4 +1,5 @@
 using System;
+using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -25,12 +26,18 @@ internal sealed class RoadContacts
     };
     private readonly Random _random = new(598);
     private readonly GroundAudio _audio;
+    private readonly CityDay _day;
+    private readonly Node3D _city;
+    private float _held;
+    internal Action<Vector3, float>? PlayerSplash { get; set; }
     private Vector3 _viewer;
     private int _count;
     private float _splashDelay;
 
-    internal RoadContacts(Node3D root)
+    internal RoadContacts(Node3D root, CityDay day)
     {
+        _city = root;
+        _day = day;
         _audio = new GroundAudio(root);
         root.AddChild(new MultiMeshInstance3D
         {
@@ -63,16 +70,17 @@ internal sealed class RoadContacts
 
     // Same physical basin and fill curve as street_ground. Painted seams and
     // shader-only flecks of moisture have no displaced volume.
-    private static float Water(RoadSurface surface, float rain) =>
-        Mathf.SmoothStep(.48f, .97f, rain) * Mathf.SmoothStep(.11f, .41f, surface.Depression * 18);
+    private float Water(Vector3 at, RoadSurface surface) =>
+        Math.Max(StreetWeather.WaterAt(at), Mathf.SmoothStep(.48f, .97f, _day.Puddles)
+            * Mathf.SmoothStep(.11f, .41f, surface.Depression * 18));
 
     private void Burst(Vector3 at, Vector3 wake, bool water, float power, bool shoe)
     {
-        int amount = water ? shoe ? 4 : 7 : 2;
+        int amount = water ? shoe ? 3 + (int)(5 * power) : 7 : 2;
         for (int i = 0; i < amount && _count < Capacity; i++)
         {
             var jitter = new Vector3(_random.NextSingle() - .5f, 0, _random.NextSingle() - .5f);
-            float scale = shoe ? .44f : 1;
+            float scale = shoe ? water ? .34f + .23f * power : .44f : 1;
             float lift = (.55f + _random.NextSingle()) * scale;
             var velocity = water
                 ? (wake + jitter * 2.4f) * scale + Vector3.Up * lift * 1.65f
@@ -88,8 +96,9 @@ internal sealed class RoadContacts
     {
         float speed = velocity.Length();
         if (speed < 1.4f || point.DistanceSquaredTo(_viewer) > 22 * 22 || Canopy(point)) return;
-        bool wet = rain > .2f;
-        float power = wet ? Water(surface, rain) : surface.Dust * (1 - 5 * rain);
+        float damp = Math.Max(rain, _day.Wetness);
+        bool wet = damp > .2f || _day.Puddles > .1f;
+        float power = wet ? Water(point, surface) * (1 - StreetWeather.CoverAt(point)) : surface.Dust * (1 - 5 * damp);
         power *= Mathf.SmoothStep(1.4f, 7, speed);
         // Distance-based density so changing physics tick rate does not double the wake.
         if (power < .03f || _random.NextSingle() > speed * dt * (wet ? 3.8f : 1.5f)) return;
@@ -101,22 +110,73 @@ internal sealed class RoadContacts
         }
     }
 
-    internal void Foot(Vector3 point, bool inside, float rain, bool player, float speed)
+    internal void Foot(Vector3 point, bool inside, float rain, bool player, float speed, bool landing = false)
     {
         if (!player && point.DistanceSquaredTo(_viewer) > 10 * 10) return;
-        if (inside || Canopy(point)) rain = 0;
+        if (player && !inside && StreetWeather.OnHood(point))
+        {
+            HoodContact(point, _day.Wetness, speed);
+            return;
+        }
+        float exposed = inside || Canopy(point) ? 0 : 1 - StreetWeather.CoverAt(point);
         var surface = inside ? new RoadSurface(GroundKind.Concrete) : RoadSurface.At(point);
-        float water = Water(surface, rain);
+        float water = exposed > 0 && _day.Puddles > 0 ? exposed * Water(point, surface) : 0;
+        float damp = exposed * Math.Max(rain, _day.Wetness);
+        if (landing) water = Math.Max(water, .5f * damp);
         bool splash = water > .1f;
-        _audio.Foot(point, surface.Kind, inside, player, speed, splash ? water : 0);
-        if (splash) Burst(point, Vector3.Zero, true, water, true);
-        else if (rain < .13f && surface.Dust > .35f)
-            Burst(point, Vector3.Zero, false, surface.Dust * (1 - rain / .13f), true);
+        float power = water * (landing ? 1 : .50f + .36f * Mathf.SmoothStep(2.55f, 5.55f, speed));
+        _audio.Foot(point, surface.Kind, inside, player, landing ? 5.55f : speed, splash ? power : 0);
+        if (splash)
+        {
+            Burst(point, Vector3.Zero, true, power, true);
+            if (player) PlayerSplash?.Invoke(point, power);
+        }
+        else if (damp < .13f && surface.Dust > .35f)
+            Burst(point, Vector3.Zero, false, surface.Dust * (1 - damp / .13f), true);
+    }
+
+    // Contact.Centre is the point on the painted triangles. The coarse box
+    // can identify the parked vehicle but must never set the splash height.
+    internal void Palm(Vector3 point)
+    {
+        if (_day.Wetness <= .1f || StreetWeather.CoverAt(point) > 0) return;
+        bool pressing = _held > 0;
+        _held = .18f;
+        if (pressing) return;
+        if (!StreetWeather.OnHood(point))
+        {
+            using var ray = PhysicsRayQueryParameters3D.Create(point + Vector3.Up * 3, point - Vector3.Up * .3f, 8);
+            using var hit = _city.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            if (hit.Count == 0 || hit["collider"].AsGodotObject() is not StaticBody3D parked
+                || parked.GetParent().Name.ToString() != "Kerbside" || !parked.Name.ToString().StartsWith("Parked")
+                || parked.GetNodeOrNull<MeshInstance3D>("Body") is not { } shell) return;
+            var bounds = shell.Mesh.GetAabb();
+            var local = shell.ToLocal(point);
+            float depth = local.Z - bounds.Position.Z;
+            if (depth < .08f || depth > bounds.Size.Z * .28f || !bounds.Grow(.03f).HasPoint(local)) return;
+        }
+        Displace(point, _day.Wetness, 5.55f);
+    }
+
+    // Called once at actual support, never merely for passing close to a car.
+    internal void HoodContact(Vector3 point, float wetness, float speed = 4.5f)
+    {
+        if (StreetWeather.OnHood(point)) Displace(point, wetness, speed);
+    }
+
+    private void Displace(Vector3 point, float wetness, float speed)
+    {
+        float power = Math.Clamp(wetness * (1 - StreetWeather.CoverAt(point + Vector3.Up * .3f)), 0, 1);
+        _audio.Foot(point, GroundKind.Concrete, false, true, speed, power > .1f ? power : 0);
+        if (power <= .1f) return;
+        Burst(point, Vector3.Zero, true, power, true);
+        PlayerSplash?.Invoke(point, power);
     }
 
     internal void Step(float dt, Vector3 viewer, float daylight)
     {
         _viewer = viewer;
+        _held -= dt;
         _splashDelay -= dt;
         if (_count == 0) return;
         float light = .12f + daylight * .88f;

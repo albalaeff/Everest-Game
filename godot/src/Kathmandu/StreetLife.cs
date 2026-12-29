@@ -60,10 +60,11 @@ internal sealed partial class StreetLife
         _fleet = fleet;
         _trafficAudio = new TrafficAudio(root);
         _horns = new TrafficHorns(root);
-        Contacts = new RoadContacts(root);
+        Contacts = new RoadContacts(root, valley.Day);
         _grade = valley.Grade;
         _day = valley.Day;
-        _weather = new StreetWeather(root);
+        _weather = new StreetWeather(root, valley);
+        Contacts.PlayerSplash = _weather.Splash;
         _fronts = valley.Fronts;
         _birds = valley.BoudhaBirds;
         _fruit = valley.Asan.Surface;
@@ -342,6 +343,7 @@ internal sealed partial class StreetLife
 
     internal void Dispose()
     {
+        _weather.Dispose();
         Contacts.Stop();
         _trafficAudio.Stop();
         _horns.Stop();
@@ -363,7 +365,7 @@ internal sealed partial class StreetLife
         _time += dt;
         _day.Advance(dt);
         Contacts.Step(dt, viewer, _day.Daylight);
-        _weather.Step(dt, viewer, _day, cockpit);
+        _weather.Step(dt, viewer, _day, cockpit, Hero);
         Pedestrians(dt, viewer, car);
         bool dipped = Dipped(_day);
         _fleet.Weather(_day.Rain, _day.Daylight, dipped);

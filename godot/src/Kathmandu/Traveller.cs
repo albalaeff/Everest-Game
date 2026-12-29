@@ -75,6 +75,17 @@ internal sealed partial class Traveller
         mesh.GetParent().AddChild(shadow);
         shadow.Skeleton = mesh.Skeleton;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        // Surface zero alone carries the waxed canvas and trousers. Bind its
+        // imported maps on this instance, keeping the face, hands and caster.
+        if (mesh.GetActiveMaterial(0) is BaseMaterial3D { AlbedoTexture: { } dye, NormalTexture: { } relief } source)
+        {
+            var cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/traveller_canvas.gdshader") };
+            cloth.SetShaderParameter("canvas", dye);
+            cloth.SetShaderParameter("relief", relief);
+            cloth.SetShaderParameter("depth", source.NormalScale);
+            cloth.SetShaderParameter("dry", source.Roughness);
+            mesh.SetSurfaceOverrideMaterial(0, cloth);
+        }
         mesh.SetSurfaceOverrideMaterial(FaceSurface, _hiddenFace = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
@@ -170,6 +181,7 @@ internal sealed partial class Traveller
         if (!_walking)
         {
             (_walking, _root.Visible) = (true, !Away);
+            _skin.SetInstanceShaderParameter("in_cabin", 0f);
             _model.Basis = new Basis(Vector3.Up, Mathf.Pi);
             _model.Position = Vector3.Zero;
             _space = _bind;
@@ -340,6 +352,7 @@ internal sealed partial class Traveller
 
     internal void Drive(ExpeditionCar car)
     {
+        if (_walking) _skin.SetInstanceShaderParameter("in_cabin", 1f);
         _walking = false;
         _root.Visible = true;
         _run = _blend = 0;

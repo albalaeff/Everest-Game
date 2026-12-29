@@ -1,145 +1,169 @@
 using System;
-using System.Collections.Generic;
 using Everest.Core.Kathmandu;
 using Godot;
 
 namespace Everest.Kathmandu;
 
-/// <summary>Street-level effects only. The city clock owns every change of conditions.</summary>
+/// <summary>Street presentation follows CityDay. The active city owns the shader globals
+/// and their CPU counterparts. Other scenes start with neutral uniforms.</summary>
 internal sealed class StreetWeather
 {
-    private float _fall;
-    private readonly ShaderMaterial _pavement;
-    private float _lastRain = -1;
+    private static StreetWeather? _active;
+    private readonly RainCover _roof;
+    private readonly RoadGrade _grade;
     private readonly StreetWear _wear = new();
     private readonly Viewport _view;
-
-    private readonly record struct Roof(Vector3 Center, Basis Local, Vector3 Half);
-    private readonly List<Roof> _roofs = [], _nearby = new(64);
-    private Vector3? _center;
-
-    // As with the climb's dust, reuse one particle batch and one transform buffer.
-    private const int Count = 384;
-    private readonly Vector3[] _seeds = new Vector3[Count];
-    private readonly float[] _buffer = new float[Count * 12];
-    private readonly MultiMesh _rain = new()
+    private readonly ShaderMaterial _pavement;
+    private readonly ShaderMaterial _drops = new() { Shader = GD.Load<Shader>("res://shaders/street_rain.gdshader") };
+    private readonly RainImpacts _impacts;
+    private readonly MultiMeshInstance3D _rain;
+    private readonly Vector3 _centre;
+    private const uint Monument = 1u << 16, Paving = 1u << 19;
+    private readonly ReflectionProbe _probe = new()
     {
-        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-        Mesh = new BoxMesh { Size = new(.009f, .103f, .009f) },
-        InstanceCount = Count,
-        VisibleInstanceCount = 0
+        Name = "SquareReflection", UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+        Size = new(38, 8, 38), BlendDistance = 2.5f, MaxDistance = 82,
+        CullMask = Monument, ReflectionMask = Paving,
+        EnableShadows = false, MeshLodThreshold = 3, Visible = false
     };
+    private Vector3 _travel;
+    private float _water, _refresh, _light, _gloss, _lift = .01f;
+    private Node3D? _car;
+    private const int Count = 3072;
 
-    internal StreetWeather(Node3D root)
+    internal StreetWeather(Node3D root, Valley valley)
     {
         _view = root.GetViewport();
+        _grade = valley.Grade;
+        _roof = valley.Roofs;
+        _centre = valley.Boudhanath.Centre;
+        _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
+        // The wet ground receives the capture but never renders into itself.
+        // Keep the fine work on screen. Only static silhouettes more than
+        // three metres across need drawing a second time in the cubemap.
+        foreach (var tile in ground.GetChildren())
+            if (tile is MeshInstance3D road) road.Layers |= Paving;
+        var shrine = root.GetNode<Node3D>("Boudhanath");
+        foreach (var node in shrine.GetChildren())
+            if (node is MeshInstance3D { Mesh: not null } stone &&
+                stone.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly &&
+                stone.Mesh.GetAabb().Size.LengthSquared() > 9)
+                stone.Layers |= Monument;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
-        foreach (var child in root.GetChildren())
+        // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.
+        var mesh = new MultiMesh
         {
-            if (child is StaticBody3D { CollisionLayer: 1 } block)
-                foreach (var part in block.GetChildren())
-                    if (part is CollisionShape3D { Shape: BoxShape3D box } wall
-                        && box.Size is { X: >= 4, Y: >= 4, Z: >= 4 })
-                    {
-                        // House and outfitter solids include the upper floor. Allow for
-                        // their projecting balconies, awnings and rear courtyard eaves.
-                        var pose = block.Transform * wall.Transform;
-                        _roofs.Add(new(pose.Origin with { Y = 0 }, pose.Basis.Transposed(),
-                            box.Size * .5f + new Vector3(.25f, 0, 1.4f)));
-                    }
-        }
-
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true, Mesh = new QuadMesh(), InstanceCount = Count,
+            CustomAabb = new Aabb(new(-21, -12, -21), new(42, 24, 42)),
+            VisibleInstanceCount = 0
+        };
         var rng = new Random(645);
         for (int i = 0; i < Count; i++)
         {
-            _seeds[i] = new(rng.NextSingle() * 18, rng.NextSingle() * 7, rng.NextSingle() * 18);
-            _buffer[i * 12] = _buffer[i * 12 + 5] = _buffer[i * 12 + 10] = 1;
+            mesh.SetInstanceTransform(i, Transform3D.Identity);
+            mesh.SetInstanceCustomData(i, new Color(rng.NextSingle(), rng.NextSingle(), rng.NextSingle(), i % 12));
         }
-        root.AddChild(new MultiMeshInstance3D
+        _rain = new MultiMeshInstance3D
         {
-            Name = "StreetRain",
-            Multimesh = _rain,
+            Name = "StreetRain", Multimesh = mesh, MaterialOverride = _drops,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                AlbedoColor = new(.75f, .84f, .91f, .27f)
-            }
-        });
+            PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off
+        };
+        root.AddChild(_rain);
+        root.AddChild(_probe);
+        _impacts = new RainImpacts(root, _roof, _grade);
+        _active = this;
     }
 
-    internal void Step(float dt, Vector3 viewer, CityDay day, bool sheltered = false)
+    internal static float CoverAt(Vector3 at) =>
+        _active != null && _active._roof.Height(at) > at.Y + .08f ? 1 : 0;
+
+    internal static Vector3? NearEave(Vector3 at) => _active?._roof.Eave(at);
+
+    internal static bool OnHood(Vector3 at)
     {
-        // ShopRoom drives its own light and fan from the shared Valley.Day.
+        if (_active?._car is not { } car || at.DistanceSquaredTo(car.Position) > 12) return false;
+        var p = car.ToLocal(at);
+        return Math.Abs(p.X) < .93f && p.Z is >= -2.16f and <= -1.16f && p.Y is > .24f and < .66f;
+    }
+
+    // Same world-space low spots as city_pool. Keep this independent of tyre grip.
+    internal static float WaterAt(Vector3 at)
+    {
+        if (_active is not { } active || active._water < .035f || CoverAt(at) > 0) return 0;
+        float x = at.X, z = at.Z;
+        float a = MathF.Sin(x * 1.69f + MathF.Sin(z * .87f)) * MathF.Cos(z * 1.31f - x * .54f);
+        float b = MathF.Sin(3.5f*x + 2.3f*z) * MathF.Sin(-2.3f*x + 4.1f*z);
+        return Mathf.SmoothStep(.54f, .83f, .48f + .39f*a + .15f*b) * Mathf.SmoothStep(.035f, .82f, active._water);
+    }
+
+    internal void Splash(Vector3 at, float power) => _impacts.Foot(at, power, OnHood(at) ? _car : null);
+
+    internal void Step(float dt, Vector3 viewer, CityDay day, bool cockpit, Node3D? car)
+    {
         var eye = _view.GetCamera3D()?.GlobalPosition ?? viewer;
+        _car = car;
+        _water = day.Puddles;
         _wear.Stream(eye, _pavement);
-        // Keep rain around the active lens horizontally. Anchor its vertical
-        // cycle at the feet or chassis, even when the chase lens rises overhead.
-        // For remote inspection shots estimate a standing eye above the pavement.
-        viewer = eye with { Y = eye.DistanceSquaredTo(viewer) < 144 ? viewer.Y : eye.Y - 1.65f };
-        if (day.Rain != _lastRain)
+        _roof.Stream(eye);
+        RenderingServer.GlobalShaderParameterSet("city_rain_eye", new Vector2(eye.X, eye.Z));
+        RenderingServer.GlobalShaderParameterSet("Wetness", day.Wetness);
+        RenderingServer.GlobalShaderParameterSet("city_weather", new Vector4(day.Rain, _water, day.WindX, day.WindZ));
+        Reflect(dt, eye, day);
+        int count = (int)MathF.Ceiling(Count * day.Rain);
+        if (_rain.Multimesh.VisibleInstanceCount != count) _rain.Multimesh.VisibleInstanceCount = count;
+        if (count > 0)
         {
-            _lastRain = day.Rain;
-            _pavement.SetShaderParameter("rain", _lastRain);
+            _rain.Position = eye;
+            // The three widths all divide 360. Wrapping the odometer never shifts a layer.
+            _travel += new Vector3(day.WindX * .44f, -9.4f, day.WindZ * .44f) * dt;
+            _travel = _travel.PosMod(360);
+            _drops.SetShaderParameter("travel", _travel);
+            _drops.SetShaderParameter("cockpit", cockpit);
+            _drops.SetShaderParameter("daylight", day.Daylight);
+            _drops.SetShaderParameter("car_inverse", new Projection(car?.GlobalTransform.AffineInverse() ?? new Transform3D(Basis.Identity, Vector3.Up * 5000)));
         }
-        int drops = (int)(day.Rain * Count);
-        if (drops > 0 && !sheltered) FindRoofs(viewer with { Y = 0 });
-        if (sheltered || drops == 0)
+        _impacts.Step(dt, eye, day, cockpit, car);
+    }
+
+    // A single low cubemap at the kora, capturing the actual monument. Keep it still
+    // between captures and fall back to the live sky on small and distant pools.
+    private void Reflect(float dt, Vector3 eye, CityDay day)
+    {
+        _refresh -= dt;
+        var radial = (eye - _centre) with { Y = 0 };
+        bool near = radial.LengthSquared() is > 42 * 42 and < 69 * 69;
+        float target = near ? Mathf.SmoothStep(.06f, .6f, _water) : 0;
+        _gloss = Mathf.MoveToward(_gloss, target, dt * .5f);
+        if (_gloss <= 0)
         {
-            if (_rain.VisibleInstanceCount != 0) _rain.VisibleInstanceCount = 0;
+            if (_probe.Visible) _probe.Visible = false;
             return;
         }
-        DrawRain(dt, viewer, drops);
+        float light = day.Daylight - .52f * day.CloudCover;
+        if (near && (!_probe.Visible || _refresh <= 0 &&
+            (eye.DistanceSquaredTo(_probe.Position) > 13 * 13 || Math.Abs(light - _light) > .38f)))
+        {
+            var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
+            // UPDATE_ONCE needs a transform change even if only the light moved.
+            _lift = -_lift;
+            _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
+            _probe.Visible = true;
+            _refresh = 9;
+            _light = light;
+        }
+        _probe.Intensity = _gloss;
     }
 
-    private void FindRoofs(Vector3 viewer)
+    internal void Dispose()
     {
-        if (_center is { } center && viewer.DistanceSquaredTo(center) <= 16) return;
-        _center = viewer;
-        _nearby.Clear();
-        foreach (var roof in _roofs)
-        {
-            // Nine metres of drops plus four metres before the next refresh.
-            var local = roof.Local * (viewer - roof.Center);
-            if (Math.Abs(local.X) <= roof.Half.X + 13 && Math.Abs(local.Z) <= roof.Half.Z + 13)
-                _nearby.Add(roof);
-        }
-    }
-
-    private bool Covered(Vector3 point)
-    {
-        // The arrivals hall's render-only canopy continues across the kerb.
-        if (point.X is >= 656.4f and <= 689 && Math.Abs(point.Z - 150) <= 42.5f) return true;
-        foreach (var roof in _nearby)
-        {
-            var local = roof.Local * (point - roof.Center);
-            if (Math.Abs(local.X) <= roof.Half.X && Math.Abs(local.Z) <= roof.Half.Z) return true;
-        }
-        return false;
-    }
-
-    private void DrawRain(float dt, Vector3 viewer, int drops)
-    {
-        // Wrap in world space so the showers stay put when the viewer walks or turns.
-        _fall = (_fall + 8 * dt) % 7;
-        int shown = 0;
-        for (int i = 0; i < drops; i++)
-        {
-            var seed = _seeds[i];
-            float x = Mathf.Wrap(seed.X - viewer.X, -9f, 9f);
-            float z = Mathf.Wrap(seed.Z - viewer.Z, -9f, 9f);
-            float d = x * x + z * z;
-            if (d is < 1 or > 81) continue;
-            var p = viewer + new Vector3(x, Mathf.Wrap(seed.Y - _fall - viewer.Y, -1.6f, 5.4f), z);
-            if (Covered(p)) continue;
-            int row = shown++ * 12;
-            _buffer[row + 3] = p.X;
-            _buffer[row + 7] = p.Y;
-            _buffer[row + 11] = p.Z;
-        }
-        _rain.Buffer = _buffer;
-        _rain.VisibleInstanceCount = shown;
+        _impacts.Dispose();
+        if (_active != this) return;
+        _active = null;
+        _roof.Release();
+        RenderingServer.GlobalShaderParameterSet("city_weather", Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet("Wetness", 0f);
     }
 }
