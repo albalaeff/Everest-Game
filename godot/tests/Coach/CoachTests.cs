@@ -288,6 +288,20 @@ public class CoachTests
     }
 
     [Fact]
+    public void Drops_the_manual_crampon_tip_immediately_on_hand_back_to_assisted_climbing()
+    {
+        var (coach, world) = Walked();
+        world.View = Made.Standing(30) with { OnIce = true, CramponLoose = true };
+        Assert.Equal(CoachTip.CramponLoose, After(coach, world));
+
+        world.Assisted = true;
+        Assert.NotEqual(CoachTip.CramponLoose, After(coach, world));
+
+        world.Assisted = false;
+        Assert.Equal(CoachTip.CramponLoose, After(coach, world));
+    }
+
+    [Fact]
     public void Says_the_headlamp_has_died_as_the_dark_comes_for_a_while_not_all_the_way_to_dawn()
     {
         var (coach, world) = Walked();
