@@ -133,6 +133,13 @@ public partial class City
     private void Cross(float dt, VaultPlan plan)
     {
         _passage.Rest(dt, _yaw);
+        // Two arrivals can close opposite ends while the middle remains clear.
+        // A reversal or later change of direction never resets this budget.
+        if (_airTime >= 2 * plan.Duration + dt)
+        {
+            Interrupt(plan);
+            return;
+        }
         bool forward = VaultCrowdClear(Player, plan.End, (1 - _progress) * plan.Duration, true);
         bool back = VaultCrowdClear(Player, plan.Start, _progress * plan.Duration, true);
         if (!forward) _retreat = true;
@@ -152,7 +159,7 @@ public partial class City
             using var hit = _feet.MoveAndCollide(move, testOnly: true);
             if (hit != null && (!end || hit.GetNormal().Y < .96f || hit.GetRemainder().Length() > .013f)) continue;
             using var actual = _feet.MoveAndCollide(move);
-            if (Player.DistanceTo(to) > .013f)
+            if ((actual != null && !end) || Player.DistanceTo(to) > .013f)
             {
                 Interrupt(plan);
                 return;
@@ -183,7 +190,7 @@ public partial class City
         {
             Shape = shape, CollisionMask = Traffic, Transform = new(Basis.Identity, Player + Vector3.Up * .9f)
         };
-        using var hits = GetWorld3D().DirectSpaceState.IntersectShape(query);
+        var hits = GetWorld3D().DirectSpaceState.IntersectShape(query);
         foreach (var hit in hits)
             if (hit["collider"].AsGodotObject() == _ignoredCar) return false;
         return true;

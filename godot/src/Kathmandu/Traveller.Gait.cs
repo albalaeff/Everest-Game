@@ -59,7 +59,7 @@ internal sealed partial class Traveller
         float pair = Mathf.Lerp(2 / 3f, 4 / 3f, _run);
         _distance = Mathf.Lerp(length, pair, stairs) * Short;
         float advance = travel.Length() * Mathf.Tau / Mathf.Max(.28f, _distance);
-        if (Underfoot is not null || feet.IsOnFloor()) _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
+        if (!InFlight && (Underfoot is not null || feet.IsOnFloor())) _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
         return advance;
     }
 

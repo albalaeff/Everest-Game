@@ -187,7 +187,7 @@ public partial class City
         {
             Shape = capsule, CollisionMask = _feet.CollisionMask, Transform = new(Basis.Identity, foot + Vector3.Up * .925f)
         };
-        using var blocked = space.IntersectShape(test, 1);
+        var blocked = space.IntersectShape(test, 1);
         return blocked.Count == 0;
     }
 

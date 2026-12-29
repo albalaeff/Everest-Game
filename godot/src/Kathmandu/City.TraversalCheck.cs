@@ -108,7 +108,7 @@ public partial class City
                 step = Mathf.Max(step, last.DistanceTo(_camera.GlobalPosition));
                 last = _camera.GlobalPosition;
                 lens.Transform = new(Basis.Identity, last);
-                using var overlap = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
+                var overlap = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
                 if (overlap.Count != 0) blocked++;
                 if (i == 7) await Picture("blend");
             }
@@ -124,7 +124,7 @@ public partial class City
             await frames(28);
             await Picture("shop-return");
             lens.Transform = new(Basis.Identity, _camera.GlobalPosition);
-            using var wall = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
+            var wall = GetWorld3D().DirectSpaceState.IntersectShape(lens, 1);
             verify(wall.Count == 0 && _outsideView, "clear return through the shop entrance");
         }
 
@@ -275,18 +275,28 @@ public partial class City
                 verify(!TryVault(Vector3.Forward, 4, out _), "deny the same hop with occupied landing");
                 _props[^1].QueueFree();
                 _props.RemoveAt(_props.Count - 1);
-                await Stage(Spot(0, 2), 0);
-                KeyDown(Key.W);
-                KeyDown(Key.Shift);
-                for (int tick = 0; tick < 42 && Player.Z - _stage.Z > .87f; tick++) await frames(1);
-                Tap(Key.Space);
-                for (int tick = 0; tick < 26 && _progress < .21f; tick++) await frames(1);
-                if (_vault is not { } late) throw new InvalidOperationException("No launch for late obstruction");
-                Block(new StaticBody3D { Position = late.End + Vector3.Up * .78f }, new(.85f, 1.56f, .32f), material);
-                Release();
-                await frames(72);
-                verify(!FlightActive && _feet.IsOnFloor() && _ignoredCar == null && Player.Z > _stage.Z,
-                    "blocked landing after launch returns to support");
+                foreach (bool both in new[] { false, true })
+                {
+                    await Stage(Spot(0, 2), 0);
+                    KeyDown(Key.W);
+                    KeyDown(Key.Shift);
+                    for (int tick = 0; tick < 42 && Player.Z - _stage.Z > .87f; tick++) await frames(1);
+                    Tap(Key.Space);
+                    for (int tick = 0; tick < 36 && _progress < .48f; tick++) await frames(1);
+                    if (_vault is not { } late) throw new InvalidOperationException("No launch for late obstruction");
+                    Release();
+                    int before = _props.Count;
+                    Block(new StaticBody3D { Position = late.End + Vector3.Up * .78f }, new(.85f, 1.56f, .32f), material);
+                    if (both) Block(new StaticBody3D { Position = late.Start + Vector3.Up * .78f }, new(.85f, 1.56f, .32f), material);
+                    await frames(108);
+                    verify(!FlightActive && _feet.IsOnFloor() && _ignoredCar == null && (both || Player.Z > _stage.Z),
+                        both ? "both ends blocked releases control" : "late obstruction returns to take-off side");
+                    while (_props.Count > before)
+                    {
+                        _props[^1].QueueFree();
+                        _props.RemoveAt(_props.Count - 1);
+                    }
+                }
             }
             finally { Clear(); }
         }
