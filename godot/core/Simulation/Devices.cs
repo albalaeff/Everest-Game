@@ -21,6 +21,9 @@ public sealed class Devices : IRule
     /// <summary>Its key in scenarios and saves: never change it once saves exist.</summary>
     public const string RuleName = "devices";
 
+    // A final slice of charge is converted from a fraction back to seconds before delivery.
+    private const double DeliveryRoundoff = 1e-9;
+
     /// <summary>The devices a climber carries, in the order their card has them: the handheld radio,
     /// the GPS watch, the pocket weather meter and the satellite tracker. Every
     /// <see cref="HandDevice"/> but its None.</summary>
@@ -205,8 +208,8 @@ public sealed class Devices : IRule
         }
     }
 
-    /// <summary>One step of a tracker: its battery, its point if one is due, and its messages on
-    /// their way out, while it sees the sky.</summary>
+    /// <summary>One step of a tracker: its battery, its point if one is due, and the time its
+    /// messages can travel while it has power and sees the sky.</summary>
     private void Run(TrackerSave tracker)
     {
         if (tracker.Charge <= 0)
@@ -214,9 +217,12 @@ public sealed class Devices : IRule
             return;
         }
         var sky = Sees(tracker.Id);
+        var poweredSeconds = _clock.SecondsAStep;
         if (tracker.Tracking)
         {
-            tracker.Charge = Math.Max(0, tracker.Charge - _clock.SecondsAStep / _numbers.Life);
+            var secondsLeft = tracker.Charge * _numbers.Life;
+            tracker.Charge = Math.Max(0, tracker.Charge - poweredSeconds / _numbers.Life);
+            poweredSeconds = Math.Min(poweredSeconds, secondsLeft);
             var due = tracker.LastAt is not { } lastAt || _clock.Elapsed - lastAt >= _numbers.Interval;
             if (sky && due)
             {
@@ -229,21 +235,22 @@ public sealed class Devices : IRule
         {
             return;
         }
+        var completeBy = tracker.Charge <= 0 ? DeliveryRoundoff : 0;
         foreach (var message in tracker.Outgoing)
         {
-            message.Left -= _clock.SecondsAStep;
+            message.Left -= poweredSeconds;
         }
         if (tracker.Incoming.Coming is { } incoming)
         {
-            incoming.Left -= _clock.SecondsAStep;
-            if (incoming.Left <= 0)
+            incoming.Left -= poweredSeconds;
+            if (incoming.Left <= completeBy)
             {
                 tracker.Forecast = new ArrivedForecast(incoming.Issued, incoming.Altitude, _clock.TimeOfDay);
                 tracker.Incoming = IncomingSlot.Came;
             }
         }
-        var left = tracker.Outgoing.Where(message => message.Left > 0).ToList();
-        foreach (var message in tracker.Outgoing.Where(message => message.Left <= 0))
+        var left = tracker.Outgoing.Where(message => message.Left > completeBy).ToList();
+        foreach (var message in tracker.Outgoing.Where(message => message.Left <= completeBy))
         {
             if (message.Kind == MessageKind.Sos)
             {

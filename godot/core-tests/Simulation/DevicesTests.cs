@@ -28,11 +28,11 @@ internal static class Carried
     /// <summary>Anna sets off at 03:00 on a mountain whose clock runs 60 times faster than play: a
     /// step is three of its seconds, and the clock has taken it by the time the devices read the
     /// hour.</summary>
-    public static (Expedition Expedition, Devices Devices, DeviceSlope Slope) Climb()
+    public static (Expedition Expedition, Devices Devices, DeviceSlope Slope) Climb(DeviceNumbers? numbers = null)
     {
         var clock = new MountainClock(60);
         var slope = new DeviceSlope();
-        var devices = new Devices(Numbers, clock, slope);
+        var devices = new Devices(numbers ?? Numbers, clock, slope);
         var scenario = new Scenario(1, ["anna"], new Dictionary<string, JsonElement>
         {
             [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", "03:00")),
@@ -251,6 +251,49 @@ public class TheTrackerTests
         Carried.Pass(expedition, 600);
         Assert.True(devices.Tracker("anna").Tracking);
         Assert.Equal(points + 1, devices.Tracker("anna").Points);
+    }
+
+    [Theory]
+    [InlineData(4, 5, SosState.Sending, 1)]
+    [InlineData(4, 4, SosState.Sent, 0)]
+    [InlineData(6, 6, SosState.Sent, 0)]
+    [InlineData(10, 10, SosState.Sent, 0)]
+    public void AnSosCanOnlySendWhileTheBatterySuppliesPower(
+        double life, double delivery, SosState expected, int pending)
+    {
+        var numbers = Carried.Numbers with { Life = life, Delivery = delivery };
+        var (expedition, devices, _) = Carried.Climb(numbers);
+        expedition.Advance([Carried.Press(TrackerCommand.Sos)]);
+        Assert.Equal(SosState.Sending, devices.Tracker("anna").Sos);
+
+        Carried.Pass(expedition, life - 3);
+
+        var flat = devices.Tracker("anna");
+        Assert.Equal(0, flat.Charge);
+        Assert.Equal((expected, pending), (flat.Sos, flat.Sending));
+        expedition.Advance();
+        Assert.Equal(flat, devices.Tracker("anna"));
+    }
+
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(7, true)]
+    public void AForecastCanOnlyArriveWhileTheBatterySuppliesPower(double answer, bool arrives)
+    {
+        var numbers = Carried.Numbers with { Life = 10, Delivery = 3, Answer = answer };
+        var (expedition, devices, _) = Carried.Climb(numbers);
+        expedition.Advance([Carried.Press(TrackerCommand.Track), Carried.Press(TrackerCommand.Weather)]);
+        expedition.Advance();
+        expedition.Advance();
+        Assert.Equal(new TrackerWeather(false, true, null), devices.Tracker("anna").Weather);
+
+        expedition.Advance();
+
+        var flat = devices.Tracker("anna");
+        Assert.Equal(0, flat.Charge);
+        Assert.False(flat.Weather.Asking);
+        Assert.Equal(!arrives, flat.Weather.Coming);
+        Assert.Equal(arrives, flat.Weather.Arrived is not null);
     }
 }
 
