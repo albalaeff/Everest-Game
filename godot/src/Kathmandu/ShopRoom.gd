@@ -6,6 +6,7 @@ const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
+const Counter := preload("res://src/Kathmandu/ShopCounter.gd")
 const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const TRADES := {
@@ -249,14 +250,23 @@ func _fixtures(k: Kit) -> void:
     var length := 4.94 if _anchor else _half*2-3.20
     var center := Vector3(0,.495,TABLE_Z)
     _block(center,Vector3(length,.99,.94))
-    k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
-    var strips := floori(length/.14)
-    for i in strips:
-        k.box(Vector3((i-(strips-1)*.5)*.136,.51,-5.245),Vector3(.127,.83,.04),
-            OAK if i%4 else "865437","wood")
-    k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
-    k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
-    k.board(Vector3(0,.57,-5.195),Vector3(1.91,.28,.056),_colour,sign_slot())
+    if _anchor:
+        var detail := Kit.new(_fittings,38.)
+        k.bay(Vector3(0,0,TABLE_Z))
+        detail.bay(Vector3(0,0,TABLE_Z))
+        Counter.new().build(k,detail,_trade)
+        detail.flush()
+        k.bay()
+    else:
+        k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
+        var strips := floori(length/.14)
+        for i in strips:
+            k.box(Vector3((i-(strips-1)*.5)*.136,.51,-5.245),Vector3(.127,.83,.04),
+                OAK if i%4 else "865437","wood")
+        k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
+        k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
+    var badge := .67 if _anchor and _trade != "trek" else .57
+    k.board(Vector3(0,badge,-5.195),Vector3(1.91,.28,.056),_colour,sign_slot())
     # The workstation replaces a rack. Preserve the facing wall for retail stock.
     for side in [-1,1]:
         var x: float = side * (_half-.52)

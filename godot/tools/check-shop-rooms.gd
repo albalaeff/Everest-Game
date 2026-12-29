@@ -76,6 +76,43 @@ func check_expedition(room: ROOM, trade: String, layout: int) -> void:
     print("SHOP BAY ", label, " ", good, "=", actual, " levels=", levels.size())
     check(actual == goods.size() and actual >= 6 and levels.size() >= 2, "Missing stocked work bay " + label)
 
+# The top and seller's side must remain clear for the real till and drawer.
+# Both display openings need supported, distinct merchandise inside the front.
+func check_counter(trade: String) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Counter = preload("res://src/Kathmandu/ShopCounter.gd")
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,38.)
+    Counter.new().build(frame,detail,trade)
+    var shell := frame.placed()
+    var recess := AABB(Vector3(-2.42,.12,.001),Vector3(4.84,.803,.457))
+    var sides := {}
+    var expected: String = {"trek":"helmet","oxygen":"case_hard","kirana":"jar_big"}[trade]
+    var packed: Array[AABB] = []
+    for piece in detail.placed():
+        if not piece[0]:
+            continue
+        var box: AABB = piece[1]
+        check(recess.encloses(box),"Outside counter recess %s %s" % [trade,box])
+        for other in packed:
+            check(not box.intersects(other),"Overlapping counter stock " + trade)
+        packed.append(box)
+        var foot := box.get_center()
+        foot.y = box.position.y
+        var supported := false
+        for part in shell:
+            var board: AABB = part[1]
+            if absf(board.end.y-foot.y) < .003 and board.grow(.003).has_point(foot):
+                supported = true
+                break
+        check(supported,"Unsupported counter stock " + trade)
+        if piece[0] == expected:
+            sides[signf(foot.x)] = true
+    check(sides.has(-1.) and sides.has(1.),"Missing counter display " + trade)
+    print("SHOP COUNTER ", trade, " pieces=", packed.size())
+    parent.free()
+
 func _initialize() -> void:
     call_deferred("run")
 
@@ -117,6 +154,8 @@ func run() -> void:
                         work += child.multimesh.instance_count
                 check(work > 35, "%s #%d: missing workstation" % [trade,layout])
             if anchor:
+                if layout == 0:
+                    check_counter(trade)
                 check_expedition(room,trade,layout)
                 room.paid(600)
                 room.visit(Vector3(1.,1.63,-4.8),.44)

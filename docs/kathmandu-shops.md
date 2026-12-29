@@ -18,6 +18,8 @@ The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3
 | Summit Oxygen | Braced return racks with separate bottle positions, a rubber-lined service top and latched cases | Left of the counter approach, looking across the return lane |
 | Ason Provisions | Two raised rows of open grain sacks, scoops and a line of hanging packets above a jar shelf | On the left, beside the weighing display |
 
+The [shop counters](../godot/src/Kathmandu/ShopCounter.gd) share one checkout height and footprint. From the street, look below the worktop for Khumbu's open helmet and headlamp shelves, Summit's case compartments above vented metal lockers, and Ason's jars and brass-handled drawers. The centre of each counter carries the existing shop sign. All merchandise in these recesses is display stock.
+
 The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
 
 ## 1. Audit and quality target
