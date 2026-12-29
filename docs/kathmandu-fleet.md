@@ -21,11 +21,11 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Vehicle | After | In the streets | Triangles near / far / silhouette |
 | --- | --- | --- | ---: |
 | Hero, the expedition's 4×4 | A 1990s Land Cruiser Prado or Pajero | The player's | 122,806 / 10,607 / 781, and 41,320 of cabin |
-| Rank | Maruti 800 and Alto taxis | 8.4% | 62,392 / 8,167 / 653 |
-| Kite | Hyundai i10 and Swift hatchbacks | 6.2% | 66,810 / 8,069 / 755 |
-| Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 791 |
+| Rank | Maruti 800 and Alto taxis | 8.4% | 62,392 / 8,167 / 894 |
+| Kite | Hyundai i10 and Swift hatchbacks | 6.2% | 66,810 / 8,069 / 891 |
+| Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 891 |
 | Volt | BYD Atto and Dolphin, electric | 2.6% | 93,852 / 8,106 / 795 |
-| Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 800 |
+| Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 889 |
 | Local | Toyota HiAce microbus | 4.4% | 120,066 / 8,147 / 633 |
 | Tempo | Safa tempo | 1.8% | 62,750 / 7,955 / 841 |
 | Bus | Tata and Ashok Leyland city bus | 2.6%, wide roads only | 119,144 / 12,007 / 820 |
@@ -34,6 +34,8 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Scooter | Dio and NTorq | 24.5% | 26,046 / 4,342 / 523 |
 | Roadster | The black Indian roadster | 4% | 13,964 / 4,334 / 580 |
 | Trishaw | Thamel's cycle rickshaw | 1.4%, by day | 29,332 / 4,728 / 537 |
+
+For Rank, Kite, Crest and Ridge, [kit.py](../godot/tools/fleet/kit.py) uses surface normals, material IDs and colours to choose which edges to keep in the last silhouette. The target is 900 triangles. Check the roof, window line and bonnet in the same view at all three levels. In the 56-car grid each make still uses a single draw at extreme distance.
 
 The shares are in [Machine](../godot/src/Core/Kathmandu/Traffic/Machine.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before stand parked and roll through the bazaar in their own [plain finish](../godot/shaders/vehicle_body.gdshader). [kerb.py](../godot/tools/fleet/kerb.py) makes what stands at the roadside: the fruit barrow `Thela`, the roadworks `Works` and the policeman's drum `Podium`. At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
