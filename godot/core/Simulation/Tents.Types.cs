@@ -9,9 +9,10 @@ namespace Everest.Simulation;
 // it: its Stop is the action's own, no chore of the tent's.
 
 /// <summary>A climber as the slope has them, as the tents need to know them: off their feet, dead,
-/// down with a bone broken, whom they carry on their back (#241), and whether they stand on the
+/// down with a bone broken, who they carry or who carries them (#241), and whether they are on the
 /// trail, where the tents' doors face, or off it across the glacier (free movement, #338).</summary>
-public sealed record CampgroundClimber(bool Falling, bool Dead, bool Down, string? Carrying, bool OnTrail);
+public sealed record CampgroundClimber(
+    bool Falling, bool Dead, bool Down, string? Carrying, bool OnTrail, string? CarriedBy = null);
 
 /// <summary>Who's on the ground and who's under cover: the slope physics, which sits above the
 /// core.</summary>
