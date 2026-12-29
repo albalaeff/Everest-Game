@@ -61,17 +61,24 @@ internal sealed class Passage : IGround
     internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f, float? vertical = null)
     {
         Press.Eyes = eyes;
-        var velocity = vertical.HasValue ? wish : _feet.Velocity.MoveToward(wish, dt * 22);
+        bool steep = !vertical.HasValue && _feet.IsOnFloor() && _feet.GetFloorNormal().Y is > .68f and < .985f;
+        var previous = steep ? _feet.Velocity with { Y = 0 } : _feet.Velocity;
+        var velocity = vertical.HasValue ? wish : previous.MoveToward(wish, dt * 22);
         Look();
         var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
         allowed = Behind(Before(allowed, dt));
         Fit();
         var last = _feet.Position;
-        _feet.Velocity = new(allowed.X, vertical ?? -2, allowed.Y);
+        // Pushing down at 2 m/s projects almost a metre per second downhill
+        // on the east stair. Let floor snap hold the capsule against this ramp.
+        _feet.Velocity = new(allowed.X, vertical ?? (steep ? -.025f : -2), allowed.Y);
         float snap = _feet.FloorSnapLength;
+        bool constant = _feet.FloorConstantSpeed;
+        if (steep) _feet.FloorConstantSpeed = true;
         if (vertical.HasValue) _feet.FloorSnapLength = 0;
         _feet.MoveAndSlide();
-        _feet.FloorSnapLength = snap;
+        if (steep) _feet.FloorConstantSpeed = constant;
+        if (vertical.HasValue) _feet.FloorSnapLength = snap;
         // What the walls have turned aside must not end in somebody.
         if (Press.Kept(Plan(last), Plan(_feet.Position), _near) is var kept && kept != Plan(_feet.Position))
         {

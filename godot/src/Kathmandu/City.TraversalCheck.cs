@@ -157,7 +157,7 @@ public partial class City
                 }
                 Release();
                 float climb = sign * (Player.Y - start.Y);
-                GD.Print($"KTM TRAVERSE {name} rise={climb:F3} grade={grade:F2} loaded ticks={support} ankle residual={error * 1000:F2}mm");
+                GD.Print($"KTM TRAVERSE {name} rise={climb:F3} travel={Player.DistanceTo(start):F3} grade={grade:F2} loaded ticks={support} ankle residual={error * 1000:F2}mm");
                 verify(climb > .25f && grade > .35f && support > 3 && error < .018f, name + " loaded tread contacts");
             }
         }
@@ -376,11 +376,19 @@ public partial class City
         try
         {
             if (render != null) viewport.Disable3D = true;
-            await Square();
-            await Stairs();
-            await Jumps();
-            await Obstacles();
-            await Crowded();
+            var failures = new System.Collections.Generic.List<Exception>();
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, Jumps, Obstacles, Crowded })
+            {
+                try { await scenario(); }
+                catch (InvalidOperationException failure)
+                {
+                    failures.Add(failure);
+                    GD.Print($"KTM TRAVERSE FAILED {failure.Message}");
+                    Release();
+                    ResetFlight();
+                }
+            }
+            if (failures.Count > 0) throw new AggregateException(failures);
             GD.Print("KTM TRAVERSE COMPLETE");
         }
         finally
