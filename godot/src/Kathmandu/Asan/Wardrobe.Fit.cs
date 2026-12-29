@@ -16,6 +16,7 @@ internal sealed partial class Wardrobe
         private readonly float[][] _skin;
         private readonly float _low;
         internal readonly float Brow, Top, Z;
+        private readonly float _halfWidth, _front, _back;
         internal readonly Func<float, float> Rim;
         internal Vector3 Centre => new(0, Brow, Z);
 
@@ -56,6 +57,24 @@ internal sealed partial class Wardrobe
                 }
             }
 
+            if (helmet)
+            {
+                // Mould a rigid shell over the wearer. Local peaks such as a
+                // tied lock may set the depth of the padding, never a dent
+                // that runs up the outside of the helmet to its apex.
+                for (int i = 0; i < Columns; i++)
+                {
+                    float a = (i - Columns / 2) * Tau / Columns;
+                    for (float y = Rim(a); y <= Brow + .03f; y += Step)
+                    {
+                        float r = Skin(a, y);
+                        _halfWidth = Max(_halfWidth, Abs(Sin(a)) * r);
+                        _front = Max(_front, Cos(a) * r);
+                        _back = Max(_back, -Cos(a) * r);
+                    }
+                }
+            }
+
             void Cut(int[] triangles, int first)
             {
                 for (int t = 0; t < triangles.Length; t += 3)
@@ -88,7 +107,14 @@ internal sealed partial class Wardrobe
             return Max(r, Max(around, along));
         }
 
-        internal float Seat(float a) => Outer(a, Rim(a)) + .006f;
+        internal float Seat(float a)
+        {
+            if (_halfWidth <= 0) return Outer(a, Rim(a)) + .006f;
+            // The peak, lower shell and turned lining share this ellipse.
+            float side = Sin(a) / (_halfWidth + .019f);
+            float length = Cos(a) / ((Cos(a) > 0 ? _front : _back) + .022f);
+            return 1 / Sqrt(side * side + length * length) - .021f;
+        }
         internal Vector3 On(float a, float y, float r) => new(Sin(a) * r, y, Z + Cos(a) * r);
     }
 

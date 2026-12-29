@@ -130,23 +130,28 @@ internal sealed partial class Wardrobe
         Use(dye, Weave.Glass, shell, Prop.Helmet);
         Crown(fit, 16, (a, v) =>
         {
-            var (y, r) = Rounded(fit, a, v, .029f);
-            float radius = Max(r + .021f * (1 - v * v), fit.Outer(a, y) + .027f * Mathf.SmoothStep(1, .78f, v));
-            return (y, radius);
+            float equator = fit.Brow + .011f;
+            float height = fit.Top + .029f - equator;
+            float y = equator + height * Sin(v * PI * .5f) + (fit.Rim(a) - equator) * Pow(1 - v, 3);
+            float lat = Mathf.Clamp((y - equator) / height, 0, 1);
+            return (y, (fit.Seat(a) + .021f) * Sqrt(1 - lat * lat));
         });
         Use(0, Weave.Glass, new("17181a"), Prop.Helmet);
         Peak(fit, .064f, helmet: true);
         float chin = 9, ahead = 0;
         for (int i = _body; i < _head; i++)
-            if (_v[i].At.Y < chin && _v[i].At.Z > fit.Z + .05f && Abs(_v[i].At.X) < .02f)
+            if (_v[i].At.Y < chin && _v[i].At.Y > fit.Brow - .182f && _v[i].At.Z > fit.Z + .066f && Abs(_v[i].At.X) < .02f)
                 (chin, ahead) = (_v[i].At.Y, _v[i].At.Z);
-        if (chin > 8) return;
-        chin = Max(chin, fit.Brow - .155f);
+        if (chin > 8) (chin, ahead) = (fit.Brow - .147f, fit.Z + .078f);
+        // A single fastening under the jaw joins both sides of the strap.
+        var catchAt = new Vector3(0, Max(chin, fit.Brow - .153f) - .004f, Min(ahead, fit.Z + .072f));
+        var across = Vector3.Right * .016f;
+        Rod(catchAt - across, catchAt + across, .006f, _r.Crown, 8);
         foreach (int s in new[] { -1, 1 })
         {
             float a = s * 1.35f;
             var at = fit.On(a, fit.Rim(a), fit.Seat(a) + .01f);
-            Rod(at, new(s * .008f, chin - .009f, Min(ahead, fit.Z + .07f)), .005f, _r.Crown, 5);
+            Rod(at, catchAt + across * (.84f * s), .005f, _r.Crown, 6);
         }
     }
 

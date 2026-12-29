@@ -374,6 +374,9 @@ void fragment() {
 	} else if (part == 2) {
 		SPECULAR = .16;
 		vec4 t = texture(hair_map, UV);
+		// Fine fibre breaks along the card's texture flow, filtered at a distance.
+		float lock = UV.x * 1120. + 3. * sin(UV.y * 18. + UV.x * 68.);
+		float variation = 1. + (.11 * sin(lock) + .075 * sin(lock * 1.61)) * (1. - smoothstep(.6, 3., fwidth(lock)));
 		if (t.a < .38) discard;
 		c = t.rgb;
 		if (seed < 1.5) c *= .55;
@@ -382,9 +385,7 @@ void fragment() {
 		if (v_seam.w > .2 && dot(NORMAL, comb) < 0.) NORMAL = -NORMAL;
 		NORMAL = normalize(mix(NORMAL, comb, v_seam.w * .94));
 		c = mix(c, vec3(.216, .208, .194) * (.7 + 1.9 * dot(c, vec3(.33))), 1. - v_tint.a);
-		// Fine fibre breaks along the card's texture flow, filtered at a distance.
-		float lock = UV.x * 1120. + 3. * sin(UV.y * 18. + UV.x * 68.);
-		c *= 1. + (.11 * sin(lock) + .075 * sin(lock * 1.61)) * (1. - smoothstep(.6, 3., fwidth(lock)));
+		c *= variation;
 		c *= cavity;
 		ROUGHNESS = .63;
 	} else {
