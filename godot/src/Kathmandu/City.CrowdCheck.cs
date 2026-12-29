@@ -210,7 +210,7 @@ public partial class City
         }
         if (ask.Length == 1 || ask.Contains("stupa"))
         {
-            foreach (var fault in CheckClothing(_troupe.Looks))
+            foreach (var fault in CheckClothing(_troupe.Looks).Concat(CheckPortraits(_troupe.Looks)))
             {
                 GD.Print("KTM CROWD FAIL " + fault);
                 failed = true;
