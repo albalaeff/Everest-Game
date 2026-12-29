@@ -95,6 +95,19 @@ internal sealed partial class RudiModel : IFurred
     internal float JawOpen => _body.Shown.Jaw;
     internal Vector3 Head => World(_body.Rig[Joint.Head].Point(new(0, 0, -.039f)));
 
+    // Measure the solved eyes, including the glance that follows the head pose.
+    internal float GazeError(Vector3 target)
+    {
+        float error = 0;
+        for (int side = 0; side < 2; side++)
+        {
+            var eye = _body.Rig[Anatomy.On(Joint.EyeR, side)];
+            var forward = Root.GlobalBasis * V(-eye.Z);
+            error = Max(error, forward.AngleTo(target - World(eye.At)));
+        }
+        return error;
+    }
+
     // Body numbers the right foot first. The traveller sees the left one first.
     // Measure from the solved toe, which can fall short of its requested mark.
     private Frame Sole(int leg)

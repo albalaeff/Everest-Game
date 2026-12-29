@@ -54,7 +54,8 @@ public partial class City
 
     // Run from the headless door check at normal speed, and from the desktop
     // traveller review frame by frame with the suitcase still beside the player.
-    private async Task CheckRudi(Func<int, Task> frames, Action<bool, string> verify, Action<string, Image>? save = null)
+    private async Task CheckRudi(Func<int, Task> frames, Action<bool, string> verify, Action<string, Image>? save = null,
+        int firstPersonFrames = 7)
     {
         int index = 0;
         async Task Sample()
@@ -84,8 +85,8 @@ public partial class City
         verify(_rudiRear == 1 && _cue.Left.Weight == 1 && _cue.Right.Weight == 1, "Rudi stands for both hands");
         var left = _rudi.Foot(2);
         var right = _rudi.Foot(3);
-        float miss = 0, slide = 0;
-        for (int i = 0; i < 14; i++)
+        float miss = 0, slide = 0, gaze = 0;
+        for (int i = 0; i < 7 + firstPersonFrames; i++)
         {
             if (i == 6 && save != null)
             {
@@ -103,6 +104,7 @@ public partial class City
             }
             if (i == 7) _outsideView = false;
             await Sample();
+            if (!_outsideView) gaze = Mathf.Max(gaze, _rudi.GazeError(OwnEye().Origin));
             var forward = Vector3.Forward.Rotated(Vector3.Up, _towYaw);
             for (int j = 0; j < 2; j++)
             {
@@ -115,6 +117,8 @@ public partial class City
         GD.Print($"KTM RUDI knee={miss * 1000:F2}mm hind={slide * 1000:F2}mm hand={_traveller.GripError * 1000:F2}mm");
         verify(miss < .012f && slide < .003f && left.DistanceTo(right) > .08f &&
             Mathf.Abs(left.Y - SurfaceY(left) - .022f) < .004f, "both forepaws on trousers and hind feet planted");
+        GD.Print($"KTM RUDI worst gaze error={Mathf.RadToDeg(gaze):F1} degrees");
+        verify(gaze < Mathf.DegToRad(20), "both eyes look up towards the player during the greeting");
         Handle(reach);
         for (int i = 0; i < 90 && GreetingRudi; i++) await Sample();
         await frames(6);
