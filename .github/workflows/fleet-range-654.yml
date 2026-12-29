@@ -1,0 +1,153 @@
+name: Kathmandu parked bike distance pass
+on:
+  push:
+    branches: ["test/654-fleet-range-505f7c7"]
+    paths: [".github/workflows/fleet-range-654.yml"]
+permissions:
+  contents: read
+jobs:
+  pass:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 505f7c7a59421efe8ddf0bc74ef8d53684bcefd4
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+
+      - name: Check candidate and add a camera path only in this lab
+        run: |
+          if ((git rev-parse HEAD) -ne '505f7c7a59421efe8ddf0bc74ef8d53684bcefd4' -or (git rev-parse 'HEAD^{tree}') -ne 'fb5400422a80855c081f4e70e78f31c32abf254f') { throw 'Candidate changed' }
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $file = 'tools/FleetLab.cs'
+          $code = Get-Content -Raw $file
+          $marker = 'case "hero":'
+          if (!$code.Contains($marker)) { throw 'Lab interface changed' }
+          $code.Replace($marker, 'case "range": await InspectRange(); return; case "hero":') | Set-Content $file
+          @'
+
+          // Loaded in the disposable hosted lab only. Both types use the shipping Along path.
+          public partial class FleetLab
+          {
+              private async System.Threading.Tasks.Task InspectRange()
+              {
+                  var group = new Node3D();
+                  _street.AddChild(group);
+                  var side = new Basis(Vector3.Up, Mathf.Pi / 2);
+                  ParkedTransport.Along(group, new ParkedBike[] {
+                      new(new Transform3D(side, new(-1.38f, 0, 0)), new Color("a3201f"), false),
+                      new(new Transform3D(side, new(1.38f, 0, 0)), new Color("1f5f7a"), true)
+                  }, _fleet, FleetFinish.Car(many: true));
+                  var rows = group.GetChildren().OfType<MultiMeshInstance3D>().ToArray();
+                  if (rows.Length != 4) throw new InvalidOperationException("Expected two pairs of batches");
+                  var near = rows.Select(r => r.VisibilityRangeBegin == 0).ToArray();
+                  var centres = rows.Select(r => r.ToGlobal(r.Multimesh.CustomAabb.GetCenter())).ToArray();
+                  if (centres.Distinct().Count() != 2 || near.Count(v => v) != 2) throw new InvalidOperationException("Unpaired bounds");
+                  _view.Fov = 8;
+                  var actual = new List<Image>();
+                  var positions = new List<Vector3>();
+                  var targets = new List<bool[]>();
+                  var target = _street.Position + Vector3.Up * .65f;
+                  async System.Threading.Tasks.Task<Image> Frame(Vector3 eye, int settle)
+                  {
+                      _view.GlobalPosition = eye;
+                      _view.LookAt(target);
+                      for (int i = 0; i < settle; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                      using var full = GetViewport().GetTexture().GetImage();
+                      full.Resize(960, 540, Image.Interpolation.Bilinear);
+                      return full.GetRegion(new Rect2I(42, 146, 876, 248));
+                  }
+                  using (await Frame(target + Vector3.Back * 25.5f, 5)) {}
+                  int flips = 0;
+                  for (int i = 0; i <= 24; i++)
+                  {
+                      var eye = target + Vector3.Back * (25.5f + .08f * (12 - Math.Abs(i - 12)));
+                      var active = centres.Select((p, n) => (p.DistanceTo(eye) < 26) == near[n]).ToArray();
+                      if (i > 0 && !active.SequenceEqual(targets[^1])) flips++;
+                      if (active.Count(b => b) != 2) throw new InvalidOperationException("Missing or double batch at threshold");
+                      positions.Add(eye);
+                      targets.Add(active);
+                      var frame = await Frame(eye, 1);
+                      actual.Add(frame);
+                      if (frame.SavePng(Path.Combine(_folder, $"bikes-{i:00}.png")) != Error.Ok) throw new IOException("frame");
+                      GD.Print($"RANGE FRAME {i} z={eye.Z:F2} near={active.Where((on,n) => on && near[n]).Count()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}");
+                      if (i is 0 or 5 or 6 or 12 or 18 or 19 or 24)
+                      {
+                          string jpg = Convert.ToBase64String(frame.SaveJpgToBuffer(.92f));
+                          for (int j = 0; j < jpg.Length; j += 6000)
+                              GD.Print($"RANGE SAMPLE {i} {j} {jpg.Substring(j, Math.Min(6000, jpg.Length - j))}");
+                      }
+                  }
+                  // Replay the same views with exactly the expected pair visible and compare the rendered pixels.
+                  foreach (var row in rows) { row.VisibilityRangeBegin = 0; row.VisibilityRangeEnd = 0; }
+                  static float Light(Color c) => c.R * .2126f + c.G * .7152f + c.B * .0722f;
+                  int worst = 0, minInk = int.MaxValue;
+                  for (int i = 0; i < actual.Count; i++)
+                  {
+                      for (int n = 0; n < rows.Length; n++) rows[n].Visible = targets[i][n];
+                      using var reference = await Frame(positions[i], 2);
+                      int error = 0, left = 0, right = 0;
+                      for (int y = 0; y < 248; y += 2)
+                      for (int x = 0; x < 876; x += 2)
+                      {
+                          float l = Light(actual[i].GetPixel(x,y));
+                          if (MathF.Abs(l - Light(reference.GetPixel(x,y))) > .08f) error++;
+                          if (l < .19f) { if (x < 438) left++; else right++; }
+                      }
+                      minInk = Math.Min(minInk, Math.Min(left, right));
+                      worst = Math.Max(error, worst);
+                      GD.Print($"RANGE COMPARE {i} differing={error} dark={left},{right}");
+                      actual[i].Dispose();
+                  }
+                  if (flips < 2 || minInk < 300 || worst > 140) throw new InvalidOperationException($"Switch check {flips} {minInk} {worst}");
+                  GD.Print($"RANGE PASS frames={actual.Count} changes={flips} worst={worst} minDark={minInk}");
+              }
+          }
+          '@ | Add-Content $file
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
+      - name: Cross 26 metres twice and compare each frame to its selected models
+        timeout-minutes: 5
+        run: |
+          $env:EVEREST_LAB = (New-Item -ItemType Directory "$env:RUNNER_TEMP\range").FullName
+          $env:EVEREST_LAB_DO = 'range'
+          & $env:GODOT --path . --windowed --resolution 960x540 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --fixed-fps 60 res://tools/fleet-lab.tscn 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\range.log"
+          $rc = $LASTEXITCODE
+          $lines = Get-Content "$env:RUNNER_TEMP\range.log"
+          Write-Host "RANGE EXIT $rc"
+          if ($rc -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:|^LAB failed') -or ($lines -cnotcontains 'LAB done') -or !($lines -match '^RANGE PASS frames=25 ') -or @(Get-ChildItem "$env:EVEREST_LAB\bikes-*.png").Count -ne 25) { throw 'Incomplete range pass' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bikes-505f7c7
+          path: ${{ runner.temp }}/range/bikes-*.png
+          retention-days: 3
+          if-no-files-found: warn
