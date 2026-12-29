@@ -45,10 +45,10 @@ public sealed class ClimbControls(string climber, Func<ClimberView> seen, Action
         }
     }
 
-    /// <summary>A key pressed: its action, once while it's held.</summary>
+    /// <summary>A key pressed: its action, once while it's held. The tent key waits for the current passage.</summary>
     public void Press(ClimbKey key, Passage? tentPassage = null)
     {
-        if (_held.Contains(key))
+        if (_held.Contains(key) || (key == ClimbKey.Tent && tentPassage is Passage.GoingIn or Passage.ComingOut))
         {
             return;
         }
