@@ -317,7 +317,7 @@ public class TheTrackerTests
         Assert.Equal(arrives, flat.Weather.Arrived is not null);
     }
 
-[Theory]
+    [Theory]
     [InlineData(10, "03:00", 10810)]
     [InlineData(12, "03:00", 10812)]
     [InlineData(59, "23:59", 86399)]
