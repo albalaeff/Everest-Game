@@ -355,6 +355,33 @@ public class ACasualtyOnARescuersBackTests
     }
 
     [Fact]
+    public void CannotEnterATentWhileBeingCarried()
+    {
+        var climb = Splinted();
+        climb.Play(Steps(1.1));
+        var physics = climb.Physics;
+        var clock = new MountainClock(60);
+        var stores = new Everest.Simulation.Tests.TentWorld();
+        var pitched = new TentStart([new TentCamp("base-camp", [physics.Along("boris")], null, null, false)], []);
+        var tents = new Tents(Everest.Simulation.Tests.Camping.Numbers, clock, physics, stores, stores, pitched);
+        var saved = climb.ThroughJson();
+        var states = new Dictionary<string, System.Text.Json.JsonElement>(saved.Rules)
+        {
+            [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-05-01", "22:00")),
+        };
+        var expedition = Expedition.Resume(saved with { Rules = states }, [clock, tents, physics]);
+        Assert.Equal("boris", physics.Climber("anna").CarriedBy);
+
+        expedition.Advance([new TentDoorway("anna", Going.In)]);
+
+        Assert.Null(tents.Tent("anna"));
+        Assert.False(physics.Climber("anna").Sheltered);
+        Assert.Equal("boris", physics.Climber("anna").CarriedBy);
+        Assert.Equal("anna", physics.Climber("boris").Carrying);
+        Assert.Null(tents.Door("anna"));
+    }
+
+    [Fact]
     public void GoesWhereTheRescuerGoesAtHalfTheirStrideAllTheirPowerInEveryStep()
     {
         var climb = Splinted();

@@ -187,7 +187,7 @@ public sealed class SlopePhysics(SlopeSettings settings, ISoftness? softness = n
     CampgroundClimber ICampground.Climber(string id)
     {
         var view = Climber(id);
-        return new CampgroundClimber(view.Falling, view.Dead, view.Down, view.Carrying, view.OnTrail);
+        return new CampgroundClimber(view.Falling, view.Dead, view.Down, view.Carrying, view.OnTrail, view.CarriedBy);
     }
 
     DeviceGroundClimber IDeviceGround.Climber(string id)

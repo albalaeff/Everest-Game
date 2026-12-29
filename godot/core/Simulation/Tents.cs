@@ -140,12 +140,11 @@ public sealed class Tents : IRule
     /// <summary>The door a climber could go in at now: the nearest within reach of where they stand,
     /// on their feet on the trail, which the doors face, and outside; none for one inside, off their
     /// feet, off the trail across the glacier (#338) or away from every door, nor for one who lies
-    /// with a bone broken or has a casualty on their back (#241): nobody crawls through a tent's
-    /// door so.</summary>
+    /// with a bone broken, carries a casualty or is being carried (#241).</summary>
     public TentDoor? Door(string id)
     {
-        var (falling, dead, down, carrying, onTrail) = _ground.Climber(id);
-        if (falling || dead || down || carrying is not null || !onTrail || _inside.ContainsKey(id))
+        var (falling, dead, down, carrying, onTrail, carriedBy) = _ground.Climber(id);
+        if (falling || dead || down || carrying is not null || !onTrail || carriedBy is not null || _inside.ContainsKey(id))
         {
             return null;
         }
@@ -194,11 +193,12 @@ public sealed class Tents : IRule
     /// <summary>Whether someone inside is still there: on their feet, at their tent's door.</summary>
     private bool Stays(Dweller dweller)
     {
-        var (falling, dead, _, _, _) = _ground.Climber(dweller.Id);
+        var (falling, dead, _, _, _, carriedBy) = _ground.Climber(dweller.Id);
         var doors = CampOf(dweller).Doors;
         double? door = dweller.Tent >= 0 && dweller.Tent < doors.Count ? doors[dweller.Tent] : null;
         return !falling
             && !dead
+            && carriedBy is null
             && door is { } along
             && Math.Abs(_ground.Along(dweller.Id) - along) <= _numbers.Reach;
     }
