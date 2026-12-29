@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 
 uniform vec3 travel;
 uniform float daylight;
+uniform bool cockpit;
 uniform mat4 car_inverse;
 varying flat float veil;
 varying flat float intensity;
@@ -26,6 +27,7 @@ void vertex() {
     float fade = close_drop ? smoothstep(1.15,2.,r)*(1.-smoothstep(3.7,4.95,r)) :
         (sheet ? smoothstep(9.,13.,r)*(1.-smoothstep(15.,17.95,r)) :
         smoothstep(2.8,5.,r)*(1.-smoothstep(9.,11.95,r)));
+    if (cockpit && close_drop) fade = 0.;
     fade *= 1. - smoothstep(3.8,4.98,abs(d.y-1.7));
     // A covered eye still sees rain outside the window. The whole streak,
     // including its windward end, must be above the roof at the drop.

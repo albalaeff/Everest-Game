@@ -27,7 +27,7 @@ internal sealed class RoadContacts
     private readonly Random _random = new(598);
     private readonly GroundAudio _audio;
     private readonly CityDay _day;
-    internal Action<Vector3, float>? PlayerSplash { private get; set; }
+    internal Action<Vector3, float>? PlayerSplash { get; set; }
     private Vector3 _viewer;
     private int _count;
     private float _splashDelay;

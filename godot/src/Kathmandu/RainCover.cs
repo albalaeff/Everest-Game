@@ -66,7 +66,7 @@ internal sealed class RainCover
         if (_map != null && _corner == corner) return;
         _corner = corner;
         _eaves.Clear();
-        Span<float> heights = MemoryMarshal.Cast<byte, float>(_data);
+        System.Span<float> heights = MemoryMarshal.Cast<byte, float>(_data);
         heights.Fill(Open);
         // Include adjacent plots even when only an eave overhangs this window.
         for (int x = Cell(corner.X - 48); x <= Cell(corner.X + Span + 48); x++)
@@ -83,7 +83,7 @@ internal sealed class RainCover
         RenderingServer.GlobalShaderParameterSet("city_roof_window", new Vector3(corner.X, corner.Y, 1f / Span));
     }
 
-    private void Stamp(in Roof roof, Span<float> heights)
+    private void Stamp(in Roof roof, System.Span<float> heights)
     {
         var centre = (new Vector2(roof.At.X, roof.At.Z) - _corner) * Scale;
         var axis = roof.Out;

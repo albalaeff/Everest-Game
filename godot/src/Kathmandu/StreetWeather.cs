@@ -18,14 +18,16 @@ internal sealed class StreetWeather
     private readonly RainImpacts _impacts;
     private readonly MultiMeshInstance3D _rain;
     private readonly Vector3 _centre;
+    private const uint Paving = 1u << 19;
     private readonly ReflectionProbe _probe = new()
     {
         Name = "SquareReflection", UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
         Size = new(38, 5, 38), BlendDistance = 6, MaxDistance = 105,
+        CullMask = ApronReflection.Buildings, ReflectionMask = Paving,
         EnableShadows = false, MeshLodThreshold = 3, Visible = false
     };
     private Vector3 _travel;
-    private float _water, _refresh, _light, _gloss;
+    private float _water, _refresh, _light, _gloss, _lift = .01f;
     private Node3D? _car;
     private const int Count = 3072;
 
@@ -37,6 +39,13 @@ internal sealed class StreetWeather
         _centre = valley.Boudhanath.Centre;
         _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
+        // Reuse the apron probe's static layer. Its shallow walk through
+        // the root misses the meshes nested below the shrine.
+        foreach (var tile in ground.GetChildren())
+            if (tile is MeshInstance3D road) road.Layers |= Paving;
+        var shrine = root.GetNode<Node3D>("Boudhanath");
+        foreach (var node in shrine.FindChildren("*", "GeometryInstance3D", true, false))
+            if (node is GeometryInstance3D stone) stone.Layers |= ApronReflection.Buildings;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
         // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.
         var mesh = new MultiMesh
@@ -99,7 +108,7 @@ internal sealed class StreetWeather
         RenderingServer.GlobalShaderParameterSet("Wetness", day.Wetness);
         RenderingServer.GlobalShaderParameterSet("city_weather", new Vector4(day.Rain, _water, day.WindX, day.WindZ));
         Reflect(dt, eye, day);
-        int count = cockpit ? 0 : (int)MathF.Ceiling(Count * day.Rain);
+        int count = (int)MathF.Ceiling(Count * day.Rain);
         if (_rain.Multimesh.VisibleInstanceCount != count) _rain.Multimesh.VisibleInstanceCount = count;
         if (count > 0)
         {
@@ -108,8 +117,9 @@ internal sealed class StreetWeather
             _travel += new Vector3(day.WindX * .44f, -9.4f, day.WindZ * .44f) * dt;
             _travel = _travel.PosMod(360);
             _drops.SetShaderParameter("travel", _travel);
+            _drops.SetShaderParameter("cockpit", cockpit);
             _drops.SetShaderParameter("daylight", day.Daylight);
-            _drops.SetShaderParameter("car_inverse", car?.GlobalTransform.AffineInverse() ?? new Transform3D(Basis.Identity, Vector3.Up * 5000));
+            _drops.SetShaderParameter("car_inverse", new Projection(car?.GlobalTransform.AffineInverse() ?? new Transform3D(Basis.Identity, Vector3.Up * 5000)));
         }
         _impacts.Step(dt, eye, day, cockpit, car);
     }
@@ -133,7 +143,9 @@ internal sealed class StreetWeather
             (eye.DistanceSquaredTo(_probe.Position) > 13 * 13 || Math.Abs(light - _light) > .38f)))
         {
             var origin = _centre + radial.Normalized() * BoudhaPlan.Kora;
-            _probe.Position = origin with { Y = _grade.Height(origin) + .62f };
+            // UPDATE_ONCE needs a transform change even if only the light moved.
+            _lift = -_lift;
+            _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
             _probe.Visible = true;
             _refresh = 9;
             _light = light;

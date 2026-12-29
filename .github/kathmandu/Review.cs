@@ -22,7 +22,7 @@ internal sealed partial class StreetLife
 // axis to the stock on-foot controller. Physics, contacts and the camera stay live.
 public partial class City
 {
-    private bool _reviewForward;
+    private bool _reviewForward, _reviewRun;
 
     private async void ReviewCity()
     {
@@ -252,6 +252,104 @@ public partial class City
                 if (!_feet.IsOnFloor()) throw new InvalidOperationException("Night exit did not ground the player");
                 if (Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
                     throw new InvalidOperationException("Headlamps on after exit");
+
+                // The next day has a clear morning. Drive the real F7 front at
+                // normal physics rate, including the reverse while water remains.
+                var day = _valley.Day;
+                day.Advance((float)((24 - day.LocalHour + 8.25) * 300));
+                if (_outsideView) Handle(new InputEventKey { Keycode = Key.C, Pressed = true });
+                var centre = _valley.Boudhanath.Centre;
+                var lens = centre + P(0, 54);
+                StartAt(lens, 0);
+                await View("squareSun", 0, .23f, 32);
+                var rain = GetNode<MultiMeshInstance3D>("StreetRain").Multimesh;
+                if (day.Rain > 0 || rain.VisibleInstanceCount != 0) throw new InvalidOperationException("Morning rain");
+                var times = new double[120];
+                using var key = new InputEventKey { Keycode = Key.F7, Pressed = true };
+                Handle(key);
+                float previous = 0;
+                for (int frame = 0; frame < times.Length; frame++)
+                {
+                    if (frame == 35) await View("squareFront", 0, .23f, 0);
+                    ulong started = Time.GetTicksUsec();
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    times[frame] = (Time.GetTicksUsec() - started) * .001;
+                    if (day.Rain < previous || day.Rain - previous > .07f)
+                        throw new InvalidOperationException($"Rain discontinuity {previous} -> {day.Rain}");
+                    previous = day.Rain;
+                }
+                Array.Sort(times);
+                GD.Print($"REVIEW WEATHER transition 120 fixed frames wall-ms p50={times[60]:F1} p95={times[114]:F1} max={times[^1]:F1}");
+                if (day.Wetness < .95f || day.Puddles < .9f || rain.VisibleInstanceCount < 1 ||
+                    !GetNode<ReflectionProbe>("SquareReflection").Visible)
+                    throw new InvalidOperationException("Missing rain, pools or probe");
+                await View("squareRain", 0, .23f);
+                await View("wetStone", 0, -.55f);
+                await View("wetRings", 0, -.55f, 12);
+
+                // Test the same bay on both sides of its dripline, using actual shop placements.
+                var front = _valley.FrontsNear(centre, 67).Where(f => f.Awning)
+                    .OrderBy(f => f.At.DistanceSquaredTo(lens)).First();
+                var outwards = Vector3.Back.Rotated(Vector3.Up, front.Yaw);
+                var underneath = front.At + outwards * .56f;
+                var beyond = front.At + outwards * 2.15f;
+                StartAt(beyond, front.Yaw);
+                await View("dripline", front.Yaw, -.46f, 20);
+                float under = StreetWeather.CoverAt(underneath), open = StreetWeather.CoverAt(beyond);
+                GD.Print($"REVIEW WEATHER awning {underneath} cover={under} street={open} fill={day.Puddles}");
+                if (under < .99f || open > .01f || StreetWeather.WaterAt(underneath) > 0)
+                    throw new InvalidOperationException("Shelter missed the awning");
+                StartAt(underneath, front.Yaw + Mathf.Pi);
+                await View("underAwning", front.Yaw + Mathf.Pi, -.12f, 18);
+
+                float angle = Mathf.Pi / 16;
+                StartAt(centre + Vector3.Back.Rotated(Vector3.Up, angle) * 50.15f, angle);
+                await View("wetStatue", angle, -.23f, 20);
+                if (StreetWeather.CoverAt(centre + Vector3.Back.Rotated(Vector3.Up, angle) * 48.55f + Vector3.Up * 1.22f) < .99f)
+                    throw new InvalidOperationException("Rain in the niche");
+
+                // Use the real controller on the south approach, both cameras.
+                StartAt(centre + P(0, 68), 0);
+                await Ticks(25);
+                var start = Player;
+                _reviewRun = _reviewForward = true;
+                await View("runFirst", 0, -.19f, 32);
+                Handle(new InputEventKey { Keycode = Key.C, Pressed = true });
+                await View("runThird", 0, -.13f, 36);
+                _reviewRun = _reviewForward = false;
+                await Ticks(10);
+                float distance = Player.DistanceTo(start);
+                GD.Print($"REVIEW WEATHER run={distance:F2}m grounded={_feet.IsOnFloor()}");
+                if (distance < 2.9f || !_feet.IsOnFloor()) throw new InvalidOperationException("Blocked in rain");
+                Handle(new InputEventKey { Keycode = Key.C, Pressed = true });
+
+                // No vault input in this controller. Check the impact handler on
+                // a real bonnet, separately from normal running and foot support.
+                var hood = Vehicle.ToGlobal(new(0, .44f, -1.65f));
+                var lookFrom = Vehicle.ToGlobal(new(1.72f, 0, -2.6f));
+                float bearing = Mathf.Atan2(lookFrom.X - hood.X, lookFrom.Z - hood.Z);
+                StartAt(lookFrom, bearing);
+                await Ticks(24);
+                if (!StreetWeather.OnHood(hood)) throw new InvalidOperationException("Hood coordinates");
+                int contacts = 0;
+                void Count(Vector3 at, float power) { if (power > .3f) contacts++; }
+                _life.Contacts.PlayerSplash += Count;
+                _life.Contacts.HoodContact(hood, day.Wetness);
+                _life.Contacts.HoodContact(hood, 0);
+                _life.Contacts.PlayerSplash -= Count;
+                if (contacts != 1) throw new InvalidOperationException($"Hood contacts {contacts}");
+                await View("hoodImpact", bearing, -.32f, 2);
+
+                StartAt(lens, 0);
+                await Ticks(22);
+                Handle(key);
+                await Ticks(450);
+                await View("squareAfter", 0, .23f);
+                GD.Print($"REVIEW WEATHER dry rain={day.Rain} wet={day.Wetness} pools={day.Puddles} contacts={contacts}");
+                if (day.Rain != 0 || day.Puddles < .5f || rain.VisibleInstanceCount > 0)
+                    throw new InvalidOperationException("Rain did not leave water behind");
+                StartAt(centre + Vector3.Back.Rotated(Vector3.Up, angle) * 50.15f, angle);
+                await View("afterStatue", angle, -.23f, 16);
             }
             GD.Print("REVIEW COMPLETE");
             GetTree().Quit();

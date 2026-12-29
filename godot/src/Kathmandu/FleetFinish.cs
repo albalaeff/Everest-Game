@@ -44,7 +44,7 @@ internal static class FleetFinish
 internal sealed class ApronReflection
 {
     internal const uint Vehicle = 1u << 17;
-    private const uint Buildings = 1u << 18;
+    internal const uint Buildings = 1u << 18;
     private readonly ReflectionProbe _probe = new()
     {
         Name = "ApronReflection",
