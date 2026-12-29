@@ -201,7 +201,7 @@ internal sealed partial class Wardrobe
         }
 
         // Where a triangle crosses the plane on which one coordinate has a value.
-        private static (Vector3, Vector3)? Slice(Vector3 p, Vector3 q, Vector3 r, int axis, float at)
+        internal static (Vector3, Vector3)? Slice(Vector3 p, Vector3 q, Vector3 r, int axis, float at)
         {
             float a = p[axis] - at, b = q[axis] - at, c = r[axis] - at;
             if (a > 0 == b > 0 && b > 0 == c > 0) return null;
@@ -212,7 +212,7 @@ internal sealed partial class Wardrobe
         }
 
         // How far along a direction a stretch of outline is met, or 0.
-        private static float Meet(Vector2 a, Vector2 b, Vector2 way)
+        internal static float Meet(Vector2 a, Vector2 b, Vector2 way)
         {
             var e = b - a;
             float d = way.Cross(e);

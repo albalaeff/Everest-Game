@@ -62,6 +62,7 @@ internal sealed partial class Wardrobe
             float weight = Mathf.SmoothStep(-114, -93, Offset(v.At).Y) * (v.Weave == Globe ? .34f : .55f);
             _v[i] = v with { Normal = v.Normal.Lerp(normal, weight).Normalized() };
         }
+        SeatLinings(baseFace, fine);
         Groom(fine, first);
         fine.AddRange(cards);
         return fine;

@@ -808,6 +808,17 @@ internal sealed partial class Wardrobe
                 detail[4 * k + 1] = B(coord.Y);
                 detail[4 * k + 2] = B(coord.Z);
                 detail[4 * k + 3] = B(Contact(v.At));
+                if (_removable)
+                {
+                    // Dye slots are unused on a head. Mark a removable helmet
+                    // and store card displacement in millimetres around byte 128.
+                    kind[k].Y += 16;
+                    if (v.Part == Part.Hair)
+                    {
+                        var delta = Tuck(v.At);
+                        for (int j = 0; j < 3; j++) detail[4 * k + j] = (byte)Math.Clamp(128 + Mathf.RoundToInt(delta[j] * 1000), 0, 255);
+                    }
+                }
                 if (v.NeckSeam)
                 {
                     detail[4 * k] = B(v.ChestUv.X);

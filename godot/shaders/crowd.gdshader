@@ -92,6 +92,12 @@ void vertex() {
 			// uses three texels at the end of this person's existing palette row.
 			if ((kind & 7) == 1 || (kind & 7) == 2) {
 				v_fold = vec2(CUSTOM3.w, 0.);
+				// On a rider, the fourth prop bit controls both the helmet's
+				// cast line and its pressure on the scalp cards.
+				if (dye == 1) {
+					if ((int(COLOR.a + .5) & 8) == 0) v_fold.x = 0.;
+					else if ((kind & 7) == 2) p.xyz += (CUSTOM3.rgb * 255. - 128.) * .001;
+				}
 				// Small differences even between two people sharing one cut. The
 				// moving mouth follows the jaw. Leave the eyes, neck and hat seat fixed.
 				if (!join_skin && (kind & 7) == 1 && ((kind >> 3) & 31) != 1) {

@@ -126,7 +126,7 @@ internal sealed partial class Wardrobe
     internal void Helmet(int dye, Color shell)
     {
         Use(0, Weave.Glass, new("17181a"), Prop.Helmet);
-        var fit = Fit(a => .008f - .128f * Mathf.SmoothStep(.85f, 1.31f, Abs(a)), helmet: true);
+        var fit = Fit(a => .008f - .108f * Mathf.SmoothStep(.85f, 1.31f, Abs(a)), helmet: true);
         Use(dye, Weave.Glass, shell, Prop.Helmet);
         Crown(fit, 16, (a, v) =>
         {

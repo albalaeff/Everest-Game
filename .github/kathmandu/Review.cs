@@ -27,6 +27,7 @@ public partial class City
     private async void ReviewCity()
     {
         if (!_checking) return;
+        GetViewport().Disable3D = true;
 
         async Task Ticks(int n)
         {
@@ -45,10 +46,12 @@ public partial class City
             _yaw = yaw;
             _pitch = pitch;
             await Ticks(settleTicks);
+            GetViewport().Disable3D = false;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
                 throw new IOException(name);
+            GetViewport().Disable3D = true;
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
         }
         async Task Parked(string name, Vector3 at, float yaw, float pitch, params string[] labels)

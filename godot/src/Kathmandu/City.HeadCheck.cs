@@ -19,8 +19,13 @@ public partial class City
         _faults.Clear();
         CheckFaces();
         _valley.Day.Advance((float)((10 - _valley.Day.LocalHour + 24) % 24 * 300));
-        foreach (var fault in CheckPortraits(_troupe.Looks)) _faults.Add(fault);
-        GetViewport().Disable3D = false;
+        foreach (var fault in CheckPortraits(_troupe.Looks))
+        {
+            GD.Print("KTM PORTRAIT geometry " + fault);
+            _faults.Add(fault);
+        }
+        bool disabled = GetViewport().Disable3D;
+        GetViewport().Disable3D = true;
         _hud.Visible = false;
         var eye = new Camera3D { Near = .04f, Far = _camera.Far, Fov = 33, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         AddChild(eye);
@@ -46,12 +51,14 @@ public partial class City
 
         async Task Capture(string name, int pixels)
         {
+            GetViewport().Disable3D = false;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             int side = Math.Min(image.GetHeight(), image.GetWidth());
             using var crop = image.GetRegion(new((image.GetWidth() - side) / 2, (image.GetHeight() - side) / 2, side, side));
             crop.Resize(pixels, pixels, Image.Interpolation.Lanczos);
             save(name, crop.SaveJpgToBuffer(.91f));
+            GetViewport().Disable3D = true;
         }
 
         // Follow actual visitors and keepers in the city. No change to their
@@ -120,7 +127,7 @@ public partial class City
         SetPhysicsProcess(false);
         try
         {
-            foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f003k" })
+            foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })
             {
                 _troupe.Rest();
                 var look = _troupe.Looks.Single(l => Id(l) == id);
@@ -129,7 +136,7 @@ public partial class City
                 {
                     Look = look, At = _stage, Yaw = yaw, Size = look.Size, Passer = new Passer(),
                     Dye = look.Dyes[0], Seed = Troupe.Tone(look, .37f),
-                    Props = id == "m016c" ? 1u << ((int)Prop.Helmet - 1) : 0u
+                    Props = id is "m016c" or "f007c" ? 1u << ((int)Prop.Helmet - 1) : 0u
                 };
                 void Pose()
                 {
@@ -180,6 +187,7 @@ public partial class City
             _troupe.Rest();
             _camera.MakeCurrent();
             eye.QueueFree();
+            GetViewport().Disable3D = disabled;
             SetProcess(true);
             SetPhysicsProcess(true);
         }

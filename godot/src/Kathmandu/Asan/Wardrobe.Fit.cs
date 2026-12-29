@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using static System.MathF;
 
 namespace Everest.Kathmandu.Asan;
@@ -34,15 +35,14 @@ internal sealed partial class Wardrobe
                 weight += raised;
             }
             Brow = weight > 0 ? Mathf.Clamp(eyebrow / weight + .024f, Top - .094f, Top - .052f) : w._brow;
-            if (helmet)
-                for (int i = w._head; i < w._hide.Length; i++) Top = Max(Top, w._v[i].At.Y);
+            if (helmet) Top += .005f;
             Rim = a => Brow + drop(a);
             _low = Brow - .152f;
             _skin = new float[(int)Ceiling((Top - _low) / Step) + 2][];
             for (int j = 0; j < _skin.Length; j++) _skin[j] = new float[Columns];
             Cut(head.Index, w._body);
-            // Helmets can be taken off, so they must clear the uncompressed groom.
-            if (helmet) Cut(w._r.Hair.Index, w._head);
+            // The helmet has room for the compressed groom. The deployed
+            // ponytail must not set the diameter of a removable shell.
             // Some source meshes are split along the hairline. Fill only missing
             // samples below the crown from the neighbouring measured sections.
             for (int j = 1; j + 1 < _skin.Length && _low + Step * j < Brow + .022f; j++)
@@ -92,8 +92,61 @@ internal sealed partial class Wardrobe
         internal Vector3 On(float a, float y, float r) => new(Sin(a) * r, y, Z + Cos(a) * r);
     }
 
+    // At the nape a few millimetres of height can put a band on a different
+    // side of an ear or a loose lock. Close the turned edge against the actual
+    // solid triangles of both finished meshes. Opacity cards can't support it.
+    private void SeatLinings(List<int> coarse, List<int> fine)
+    {
+        if (_lining == null) return;
+        const int Stride = HeadFit.Columns + 1;
+        float z = _r.Bind[_r.Crown].Origin.Z + .015f;
+        for (int i = _hide.Length; i < _v.Count; i++)
+        {
+            if (!_v[i].InnerEdge) continue;
+            var p = _v[i].At;
+            var ray = new Vector2(p.X, p.Z - z).Normalized();
+            float Radius(List<int> triangles)
+            {
+                float radius = 0;
+                for (int k = 0; k < triangles.Count; k += 3)
+                {
+                    var a = _v[triangles[k]].At;
+                    var b = _v[triangles[k + 1]].At;
+                    var c = _v[triangles[k + 2]].At;
+                    if (Worn.Slice(a, b, c, 1, p.Y) is not var (u, v)) continue;
+                    radius = Max(radius, Worn.Meet(new(u.X, u.Z - z), new(v.X, v.Z - z), ray));
+                }
+                return radius;
+            }
+            float surface = Min(Radius(coarse), Radius(fine));
+            if (surface < .015f) continue;
+            float change = surface - .0015f - new Vector2(p.X, p.Z - z).Length();
+            if (change >= 0) continue;
+            for (int row = 0; row < 3; row++)
+            {
+                int index = i - row * Stride;
+                var v = _v[index];
+                var shift = new Vector3(ray.X, 0, ray.Y) * (change * (3 - row) / 3);
+                _v[index] = v with { At = v.At + shift };
+            }
+        }
+    }
+
     private HeadFit? _lining;
+    private bool _removable;
     private float _headScale = 1;
+
+    // Bind-space offsets are applied only while the rider is wearing a
+    // helmet. Preserve the normal groom and long free ends when it comes off.
+    private Vector3 Tuck(Vector3 p)
+    {
+        if (_lining == null) return Vector3.Zero;
+        float a = Atan2(p.X, p.Z - _lining.Z), rim = _lining.Rim(a);
+        if (p.Y < rim - .044f) return Vector3.Zero;
+        float y = Min(p.Y, _lining.Top - .005f);
+        float radius = Min(new Vector2(p.X, p.Z - _lining.Z).Length(), _lining.Outer(a, y) + .004f);
+        return (_lining.On(a, y, radius) - p) * Mathf.SmoothStep(rim - .044f, rim, p.Y);
+    }
 
     private float Contact(Vector3 p)
     {
@@ -115,9 +168,10 @@ internal sealed partial class Wardrobe
     private HeadFit Fit(Func<float, float> drop, bool helmet = false)
     {
         var fit = new HeadFit(this, drop, helmet);
+        _lining = fit;
+        _removable = helmet;
         if (!helmet)
         {
-            _lining = fit;
             // Tuck only opacity cards. Real scalp, ears and brows retain every
             // triangle. Keep the roots just below the seam and ease out to full hair.
             for (int i = _head; i < _hide.Length; i++)
