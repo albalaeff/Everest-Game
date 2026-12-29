@@ -120,6 +120,11 @@ public sealed class Packs : IRule, IFlasks
 
     public void Advance(Moment moment)
     {
+        // Physics records kit use after Packs runs. Reconcile it before handling camp transfers.
+        foreach (var (id, pack) in _packs)
+        {
+            Spend(id, pack);
+        }
         foreach (var action in moment.Actions)
         {
             if (action is PackChange change)
@@ -133,7 +138,6 @@ public sealed class Packs : IRule, IFlasks
         }
         foreach (var (id, pack) in _packs)
         {
-            Spend(id, pack);
             var items = Counted(id, pack.Items);
             _shoulders.Carry(id, pack.Base + Weight(items, _numbers));
             _harness.Equip(id, new HarnessGear(
