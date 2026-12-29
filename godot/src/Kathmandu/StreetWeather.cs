@@ -6,7 +6,7 @@ namespace Everest.Kathmandu;
 
 /// <summary>Street presentation follows CityDay. The active city owns the shader globals
 /// and their CPU counterparts. Other scenes start with neutral uniforms.</summary>
-internal sealed class StreetWeather
+internal sealed partial class StreetWeather
 {
     private static StreetWeather? _active;
     private readonly RainCover _roof;
@@ -143,18 +143,24 @@ internal sealed class StreetWeather
             return;
         }
         float light = day.Daylight - .52f * day.CloudCover;
-        if (near && (!_probe.Visible || _refresh <= 0 &&
-            (eye.DistanceSquaredTo(_probe.Position) > 13 * 13 || Math.Abs(light - _light) > .38f)))
-        {
-            var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
-            // UPDATE_ONCE needs a transform change even if only the light moved.
-            _lift = -_lift;
-            _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
-            _probe.Visible = true;
-            _refresh = 9;
-            _light = light;
-        }
         _probe.Intensity = _gloss;
+        if (!near || _probe.Visible && _refresh > 0) return;
+
+        // Compare capture sites on the circuit. Near the end of a radial lane
+        // even a stationary eye can be more than 13 m from its own capture.
+        var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
+        if (_probe.Visible && Math.Abs(light - _light) <= .38f)
+        {
+            var shift = (origin - _probe.Position) with { Y = 0 };
+            if (shift.LengthSquared() < 2 * 2 || eye.DistanceSquaredTo(_probe.Position) <= 13 * 13)
+                return;
+        }
+        // UPDATE_ONCE needs a transform change even if only the light moved.
+        _lift = -_lift;
+        _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
+        _probe.Visible = true;
+        _refresh = 9;
+        _light = light;
     }
 
     internal void Dispose()

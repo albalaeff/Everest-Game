@@ -29,12 +29,13 @@ void vertex() {
         smoothstep(2.8,5.,r)*(1.-smoothstep(9.,11.95,r)));
     if (cockpit && close_drop) fade = 0.;
     fade *= 1. - smoothstep(3.8,4.98,abs(d.y-1.7));
-    // A covered eye still sees rain outside the window. The whole streak,
-    // including its windward end, must be above the roof at the drop.
+    // Test the full fall against the eaves, including the upwind end.
+    // The centre and foot can both clear a roof that the head crosses.
     vec2 drift = city_weather.zw * .0468;
-    float top = city_top(at.xz);
-    if (at.y < top + .5*height) fade = 0.;
-    if (fade > 0. && city_top(at.xz + drift*.5*height) > at.y - .5*height) fade = 0.;
+    vec2 lean = drift * (.5*height);
+    if (fade > 0. && at.y - .5*height < city_top(at.xz)) fade = 0.;
+    if (fade > 0. && at.y - .5*height < city_top(at.xz + lean)) fade = 0.;
+    if (fade > 0. && at.y - .5*height < city_top(at.xz - lean)) fade = 0.;
     vec3 local_car = (car_inverse * vec4(at,1.)).xyz;
     if (abs(local_car.x) < .99 && abs(local_car.z) < 2.2 && local_car.y < (local_car.z < -1.24 ? .48 : 1.28)) fade = 0.;
     veil = sheet ? 1. : 0.;
