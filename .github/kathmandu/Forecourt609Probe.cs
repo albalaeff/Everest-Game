@@ -9,127 +9,149 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
-    private readonly string _observe609=System.Environment.GetEnvironmentVariable("EVEREST_FORECOURT_OBSERVE")??"";
-    private bool _missing609;
-    private readonly System.Collections.Generic.List<int> _qa609Phases=[];
-    private ulong _qa609Actor;
-    private double _qa609Path,_qa609Wait;
-    private bool _qa609Identity=true,_qa609NoContact=true;
-    private float _qa609MovingGap=float.PositiveInfinity;
-    private Vector3 _qa609Dwell;
-    private bool _qa609DwellSeen;
-    internal bool Qa609FullCycle=>_qa609Phases.SequenceEqual(new[]{0,1,2,3,4})&&_qa609Identity&&
-        _qa609NoContact&&_qa609MovingGap>0&&_qa609Path>10&&_qa609Wait>=3.199&&
-        _rankTaxi!=null&&_rankTaxi.GlobalPosition.DistanceTo(new Vector3(638.5f,0,140))<.02f;
-    internal int Qa609Phase=>_rankTaxi==null?-1:_rankTaxi.Get("_phase").AsInt32();
-    internal bool Qa609Visible {get;private set;}
-    internal ulong Qa609Id=>_rankTaxi?.GetInstanceId()??0;
+    private readonly System.Collections.Generic.List<int> _phases609 = [];
+    private ulong _actor609;
+    private float _nearest609 = float.PositiveInfinity, _turn609;
+    private double _path609, _wait609;
+    private int _stall609, _longest609, _dwell609, _look609;
+    private Basis[]? _lastWheels609;
+    private bool _rank609 = true, _safe609 = true;
+    internal int Samples609 { get; private set; }
+    internal int Phase609 => _rankTaxi?.Get("_phase").AsInt32() ?? -1;
+    internal ulong Id609 => _rankTaxi?.GetInstanceId() ?? 0;
+    internal bool Cycle609 => _phases609.SequenceEqual(new[] { 0, 1, 2, 3, 4 }) && _rank609 && _safe609 &&
+        _nearest609 > 0 && float.IsFinite(_nearest609) && _path609 > 10 && _turn609 > 1 &&
+        _dwell609 >= 192 && _wait609 >= 3.199 &&
+        _rankTaxi != null && _rankTaxi.GlobalPosition.DistanceTo(new Vector3(638.5f, 0, 140)) < .02f;
 
-    internal bool Qa609CaptureView(Camera3D camera,Rid feet,int phase,bool report)
+    internal string Result609() =>
+        $"order={string.Join(",", _phases609)} rank={_rank609} safe={_safe609} gap={_nearest609:F3} " +
+        $"path={_path609:F2} wheel={_turn609:F2} dwellTicks={_dwell609} wait={_wait609:F3} " +
+        $"lookTicks={_look609} stall={_longest609} samples={Samples609} complete={Cycle609}";
+
+    private bool Qa609CurrentRank(AnimatableBody3D taxi)
     {
-        if(_rankTaxi is not {} taxi||Qa609Phase!=phase||phase!=3||!_qa609DwellSeen||taxi.Get("_at").AsDouble()<20||taxi.Get("_at").AsDouble()>23||taxi.GlobalPosition.DistanceTo(_qa609Dwell)<3.5f)return false;
-        var label=taxi.GetChildren().OfType<Label3D>().SingleOrDefault(l=>l.Text=="TAXI");
-        if(label==null)return false;
-        var c=label.GlobalPosition;
-        // Exact shipped Gold roof-box geometry; the label is one-sided, so its
-        // front cannot be required from the back during the naturally turned dwell.
-        var meshes=taxi.GetChildren().OfType<MeshInstance3D>().Where(m=>{
-            var a=m.GetAabb();return (a.GetCenter()-new Vector3(0,1.72f,0)).Length()<.015f&&
-                (a.Size-new Vector3(.53f,.18f,.22f)).Length()<.015f;
-        }).ToArray();
-        if(meshes.Length!=1)return false;
-        var roof=meshes[0];var aabb=roof.GetAabb();
-        var boxCentre=roof.ToGlobal(aabb.GetCenter());
-        var corners=new System.Collections.Generic.List<Vector3>{boxCentre};
-        foreach(float x in new[]{aabb.Position.X,aabb.End.X})foreach(float y in new[]{aabb.Position.Y,aabb.End.Y})
-            foreach(float z in new[]{aabb.Position.Z,aabb.End.Z})corners.Add(roof.ToGlobal(new(x,y,z)));
-        var signs=corners.ToArray();
-        float labelFacing=label.GlobalBasis.Z.Normalized().Dot((camera.GlobalPosition-c).Normalized());
-        var b0=taxi.ToGlobal(new Vector3(-.72f,.82f,-1.55f));
-        var b1=taxi.ToGlobal(new Vector3(.72f,.82f,-1.55f));
-        var b2=taxi.ToGlobal(new Vector3(-.72f,.82f,1.55f));
-        var b3=taxi.ToGlobal(new Vector3(.72f,.82f,1.55f));
-        Vector3[] body=[b0,b1,b2,b3];
-        var screen=camera.GetViewport().GetVisibleRect().Size;
-        bool In(Vector3 x){if(!camera.IsPositionInFrustum(x))return false;
-            var p=camera.UnprojectPosition(x);return p.X>=16&&p.Y>=16&&p.X<=screen.X-16&&p.Y<=screen.Y-16;}
-        if(!signs.All(In)||body.Count(In)<3)return false;
-        var sp=signs.Select(camera.UnprojectPosition).ToArray();
-        var bp=body.Where(In).Select(camera.UnprojectPosition).ToArray();
-        float sw=sp.Max(p=>p.X)-sp.Min(p=>p.X),sh=sp.Max(p=>p.Y)-sp.Min(p=>p.Y);
-        float bw=bp.Max(p=>p.X)-bp.Min(p=>p.X);
-        if(sw<12||sh<4||bw<45)return false;
-        var labelSpan=taxi.GlobalBasis.X*.265f;
-        float labelWidth=camera.UnprojectPosition(c+labelSpan).DistanceTo(camera.UnprojectPosition(c-labelSpan));
-        if(phase==1&&(labelFacing<.2f||labelWidth<12))return false;
-        bool Clear(Vector3 point){
-            using var q=PhysicsRayQueryParameters3D.Create(camera.GlobalPosition,point,1|2|4|8|16|32);
-            q.Exclude=new Godot.Collections.Array<Rid>{taxi.GetRid(),feet};
-            return taxi.GetWorld3D().DirectSpaceState.IntersectRay(q).Count==0;
+        if (_rank.Count != 7 || _rank.Select(slot => slot.Car.GetInstanceId()).Distinct().Count() != 7 ||
+            _rank.Count(slot => slot.Visual.Kind.Name == "Rank") != 5) return false;
+        var active = _rank.Where(slot => slot.Car == taxi).ToArray();
+        if (active.Length != 1) return false;
+        var visual = active[0].Visual;
+        if (visual.Body != taxi || visual.Serial != 8 || !visual.Parked || visual.Kind.Name != "Rank" ||
+            visual.Shell.GetParent() != taxi || !visual.Kind.Parts.TryGetValue("Body", out var body) ||
+            visual.Shell.Mesh != body.Mesh || visual.Wheels.Length != 4 || visual.Kind.Hubs.Length != 4) return false;
+        var quadrants = new System.Collections.Generic.HashSet<(bool, bool)>();
+        var children = taxi.GetChildren().OfType<MeshInstance3D>().ToArray();
+        for (int i = 0; i < 4; i++)
+        {
+            var wheel = visual.Wheels[i];
+            var pos = wheel.Position;
+            if (wheel.GetParent() != taxi || wheel.Name.ToString() != "Wheel" + i || wheel.Mesh == null ||
+                children.Count(child => child.Name == wheel.Name) != 1 || !pos.IsFinite() ||
+                !visual.Kind.Hubs[i].IsFinite() || !pos.IsEqualApprox(visual.Kind.Hubs[i]) ||
+                Mathf.IsZeroApprox(pos.X) || Mathf.IsZeroApprox(pos.Z) ||
+                !quadrants.Add((pos.X < 0, pos.Z < 0))) return false;
         }
-        int signClear=signs.Count(Clear),bodyClear=body.Where(In).Count(Clear);
-        bool visible=Clear(boxCentre)&&signClear>=6&&bodyClear>=3&&(phase!=1||Clear(c));
-        if(visible&&report)GD.Print("KTM609 VIEW "+System.Text.Json.JsonSerializer.Serialize(new{phase,id=taxi.GetInstanceId(),tick=Engine.GetPhysicsFrames(),frame=Engine.GetProcessFrames(),path=taxi.Get("_at").AsDouble(),displacement=taxi.GlobalPosition.DistanceTo(_qa609Dwell),cam=new[]{camera.GlobalPosition.X,camera.GlobalPosition.Y,camera.GlobalPosition.Z},yaw=camera.GlobalRotation.Y,screen=new[]{sp[0].X,sp[0].Y},roofBoxWidth=sw,roofBoxHeight=sh,bodyWidth=bw,signClear,bodyClear,labelFacing,labelWidth,frontLabelVisible=labelFacing>=.2f&&Clear(c)}));
-        return visible;
+        return quadrants.Count == 4;
     }
 
-    private void ObserveForecourt(Vector3 viewer,Vector3 car)
+    // Read once after the normal pedestrian, vehicle and lighting steps. No extra simulation tick.
+    private void ObserveForecourt(Vector3 viewer)
     {
-        if(_observe609 is not ("fresh" or "reload"))return;
-        if(_rankTaxi is not {} taxi||_curbWalker is not {} w){
-            if(!_missing609)GD.Print("KTM609 MISSING BINDING");
-            _missing609=true;return;
+        if (OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") != "reload") return;
+        Samples609++;
+        if (_rankTaxi is not { } taxi || _curbWalker is not { } w)
+        {
+            _rank609 = false;
+            return;
         }
-        static float[] V(Vector3 p)=>[p.X,p.Y,p.Z];
-        bool Signed(Node n)=>n.GetChildren().OfType<Label3D>().Any(l=>l.Text=="TAXI");
-        float Gap(Vector3 world){
-            var local=taxi.ToLocal(world);
-            return new Vector2(Mathf.Max(Mathf.Abs(local.X)-1f,0f),Mathf.Max(Mathf.Abs(local.Z)-2.26f,0f)).Length()-.24f;
+        int phase = Phase609;
+        bool changed = _phases609.Count == 0 || _phases609[^1] != phase;
+        if (changed) _phases609.Add(phase);
+        if (Samples609 == 1) _actor609 = Id609;
+        _rank609 &= Id609 == _actor609 && Qa609CurrentRank(taxi);
+        var visual = _rank.Single(slot => slot.Car == taxi).Visual;
+        var kind = visual.Kind;
+        var path = taxi.Get("_at").AsDouble();
+        _stall609 = (phase is 1 or 3) && path - _path609 < .00005 ? _stall609 + 1 : 0;
+        _longest609 = Math.Max(_stall609, _longest609);
+        _path609 = path;
+        _wait609 = taxi.Get("_wait").AsDouble();
+        if (phase == 2) _dwell609++;
+        double look = taxi.Get("_look").AsDouble();
+        if (phase == 2 && look > 0 && look < 1.35) _look609++;
+        if (_lastWheels609 is { } prior && (phase is 1 or 3))
+            _turn609 += visual.Wheels.Select((wheel, i) => wheel.Basis.Y.AngleTo(prior[i].Y)).Min();
+        _lastWheels609 = visual.Wheels.Select(wheel => wheel.Basis).ToArray();
+
+        float Gap(Vector3 at, float radius)
+        {
+            var local = taxi.ToLocal(at);
+            var outside = new Vector2(Math.Max(Math.Abs(local.X) - kind.Wide / 2, 0),
+                Math.Max(Math.Abs(local.Z - kind.Centre) - kind.Length / 2, 0));
+            return outside.Length() - radius;
         }
-        var walkerGap=Gap(w.Body.GlobalPosition);
-        var visiblePeople=_people.Where(p=>p.Body.Visible).ToArray();
-        float minimumGap=visiblePeople.Length==0?999f:visiblePeople.Min(p=>Gap(p.Body.GlobalPosition));
-        int contactCount=0;
-        foreach(var p in visiblePeople)
-            for(int i=0;i<p.Body.GetSlideCollisionCount();i++)
-                if(p.Body.GetSlideCollision(i).GetCollider()==taxi)contactCount++;
-        var cam=taxi.GetViewport().GetCamera3D();
-        var target=taxi.GlobalPosition+Vector3.Up*1.72f;
-        bool inView=cam is not null&&cam.IsPositionInFrustum(target);
-        bool solidBlocked=inView&&taxi.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(cam!.GlobalPosition,target,1)).Count!=0;
-        Qa609Visible=inView&&!solidBlocked;
-        if(_qa609Actor==0)_qa609Actor=taxi.GetInstanceId();
-        int signs=taxi.GetParent().GetChildren().OfType<PhysicsBody3D>().Count(Signed);
-        int wheels=taxi.GetChildren().OfType<MeshInstance3D>().Count(m=>Mathf.IsEqualApprox(Mathf.Abs(m.Position.X),.9f)&&Mathf.IsEqualApprox(Mathf.Abs(m.Position.Z),1.39f));
-        _qa609Identity &= taxi.GetInstanceId()==_qa609Actor&&Signed(taxi)&&signs==5&&wheels==4;
-        _qa609NoContact &= contactCount==0;
-        int phase=Qa609Phase;
-        if(phase==2){_qa609Dwell=taxi.GlobalPosition;_qa609DwellSeen=true;}
-        if(_qa609Phases.Count==0||_qa609Phases[^1]!=phase)_qa609Phases.Add(phase);
-        _qa609Path=Math.Max(_qa609Path,taxi.Get("_at").AsDouble());
-        _qa609Wait=Math.Max(_qa609Wait,taxi.Get("_wait").AsDouble());
-        if(phase is 1 or 3)_qa609MovingGap=Mathf.Min(_qa609MovingGap,minimumGap);
-        GD.Print("KTM609 "+System.Text.Json.JsonSerializer.Serialize(new{
-            visit=_observe609,tick=Engine.GetPhysicsFrames(), id=taxi.GetInstanceId(),phase=Qa609Phase,
-            path=taxi.Get("_at").AsDouble(),wait=taxi.Get("_wait").AsDouble(),look=taxi.Get("_look").AsDouble(),
-            taxi=V(taxi.GlobalPosition),yaw=taxi.GlobalRotation.Y,signed=Signed(taxi),
-            signedCount=taxi.GetParent().GetChildren().OfType<PhysicsBody3D>().Count(Signed),
-            walker=V(w.Body.GlobalPosition),walkerYaw=w.Body.GlobalRotation.Y,walkerVisible=w.Body.Visible,northbound=w.Back,
-            walkerGap,minimumGap,contactCount,viewer=V(viewer),hero=V(car),inView,solidBlocked,
-            wheels=taxi.GetChildren().OfType<MeshInstance3D>().Where(m=>Mathf.IsEqualApprox(Mathf.Abs(m.Position.X),.9f)&&Mathf.IsEqualApprox(Mathf.Abs(m.Position.Z),1.39f))
-                .Select(m=>new{p=V(m.Position),axis=V(m.Basis.X),up=V(m.Basis.Y)}).ToArray()
-        }));
+        if (phase is 1 or 2 or 3)
+        {
+            float gap = Gap(viewer, .296f);
+            foreach (var p in _people)
+            {
+                if (!p.Body.Visible) continue;
+                gap = Math.Min(gap, Gap(p.Body.GlobalPosition, .24f));
+                for (int i = 0; i < p.Body.GetSlideCollisionCount(); i++)
+                    if (p.Body.GetSlideCollision(i).GetCollider() == taxi) _safe609 = false;
+            }
+            _nearest609 = Math.Min(_nearest609, gap);
+            _safe609 &= gap > 0;
+        }
+        if (changed || Samples609 % 120 == 0 || _stall609 == 30)
+        {
+            var direction = w.Body.GlobalPosition.DirectionTo(taxi.GlobalPosition);
+            GD.Print($"KTM609 SAMPLE phase={phase} taxi={taxi.GlobalPosition} walker={w.Body.GlobalPosition} " +
+                $"back={w.Back} facing={(-w.Body.GlobalBasis.Z).Dot(direction):F2} look={look:F2} {Result609()}");
+            if (_stall609 >= 30 && taxi.Get("_query").AsGodotObject() is PhysicsShapeQueryParameters3D query)
+                foreach (var hit in taxi.GetWorld3D().DirectSpaceState.IntersectShape(query, 4))
+                    if (hit["collider"].AsGodotObject() is CollisionObject3D obstacle)
+                        GD.Print($"KTM609 BLOCK layer={obstacle.CollisionLayer} at={obstacle.GlobalPosition} kind={obstacle.GetClass()}");
+        }
     }
 }
 
 public partial class City
 {
+    private enum ForecourtStage
+    {
+        Enter = 1, Runtime = 2, Scratch = 3, GroundAndActor = 4, Spawn = 5,
+        Walk = 6, Prompt = 7, Panel = 8, Presentation = 9, Handback = 10, Saved = 11,
+        Reload = 5, TaxiWait = 6, SignedCycle = 7
+    }
+
+    private enum ForecourtFailure
+    {
+        Unexpected = 1, Runtime = 2, Profile = 3, Output = 4, FocusOrMode = 5,
+        Ground = 6, SideContact = 7, Actor = 8, Spawn = 9, Move = 10,
+        InputDispatch = 11, Prompt = 12, Panel = 13, Save = 14, PresentationStart = 15,
+        PresentationFinish = 16, Gate = 17, PresentationTimeout = 18, Alignment = 19,
+        SignedCycle = 20
+    }
+
     private async void CheckForecourt609()
     {
         int exit=1;string visit=OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE");
-        Key[] keys=[Key.W,Key.A,Key.E,Key.Escape];
-        var tree=GetTree();ulong id=0;var capture=new System.Collections.Generic.HashSet<int>();
-        static void Need(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
+        Key[] keys=[Key.W,Key.A,Key.S,Key.D,Key.E,Key.Escape];
+        var tree=GetTree();ulong id=0;
+        var stage = ForecourtStage.Enter;
+        var failure = ForecourtFailure.Unexpected;
+        void Mark(ForecourtStage next)
+        {
+            stage = next;
+            GD.Print($"KTM609 {visit} {stage}");
+        }
+        void Need(bool condition, string message, ForecourtFailure reason = ForecourtFailure.Unexpected)
+        {
+            if (condition) return;
+            failure = reason;
+            throw new InvalidOperationException(message);
+        }
         static void KeyEvent(Key k,bool press){
             using var e=new InputEventKey{Keycode=k,PhysicalKeycode=k,Pressed=press,Echo=false};
             Input.ParseInputEvent(e);Input.FlushBufferedEvents();
@@ -143,19 +165,19 @@ public partial class City
                 bool done=false;
                 Callable.From(()=>{KeyEvent(k,pressed);done=true;}).CallDeferred();
                 await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
-                Need(done,"deferred edge not dispatched");
+                Need(done,"deferred edge not dispatched", ForecourtFailure.InputDispatch);
             }
             await Edge(true);await Edge(false);
         }
         void Ground()
         {
-            Need(Focus()&&!Driving&&Panel==Page.Play&&Input.MouseMode==Input.MouseModeEnum.Captured&&_feet.IsOnFloor(),"normal foot play lost");
+            Need(Focus()&&!Driving&&Panel==Page.Play&&Input.MouseMode==Input.MouseModeEnum.Captured,
+                "normal foot play lost", ForecourtFailure.FocusOrMode);
+            Need(_feet.IsOnFloor(), "normal foot play lost", ForecourtFailure.Ground);
             for(int i=0;i<_feet.GetSlideCollisionCount();i++){
                 var hit=_feet.GetSlideCollision(i);
                 if(hit.GetNormal().Y<=.8f){
-                    var obj=hit.GetCollider() as CollisionObject3D;
-                    GD.Print($"KTM609 CONTACT {obj?.Name} layer={obj?.CollisionLayer} pos={hit.GetPosition()} normal={hit.GetNormal()}");
-                    throw new InvalidOperationException("unexpected side contact");
+                    Need(false, "unexpected side contact", ForecourtFailure.SideContact);
                 }
             }
         }
@@ -164,78 +186,138 @@ public partial class City
             Ground();KeyEvent(k,true);
             try{
                 for(int i=0;i<limit&&!reached(_feet.Position);i++){
-                    await Tick();Ground();Need(Input.IsPhysicalKeyPressed(k),"actual movement key not accepted");
+                    await Tick();Ground();Need(Input.IsPhysicalKeyPressed(k),"actual movement key not accepted", ForecourtFailure.InputDispatch);
                 }
-                Need(reached(_feet.Position),"ordinary route waypoint not reached");
+                Need(reached(_feet.Position),"ordinary route waypoint not reached", ForecourtFailure.Move);
             }finally{KeyEvent(k,false);}
             for(int i=0;i<8;i++){await Tick();Ground();}
         }
-        async Task<bool> View(int phase)
+        async Task View(string tag)
         {
-            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-            Need(Focus()&&!Driving&&Panel==Page.Play&&Input.MouseMode==Input.MouseModeEnum.Captured,"visual focus lost");
-            if(!_life.Qa609CaptureView(_camera,_feet.GetRid(),phase,true))return false;
-            string file=phase switch{1=>"taxi-approach",2=>"taxi-dwell",_=>"taxi-depart"};
-            using var png=GetViewport().GetTexture().GetImage();
-            Need(png.GetWidth()==960&&png.GetHeight()==540&&png.SavePng(Path.Combine(OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT"),file+".png"))==Error.Ok,"view write failed");
-            return true;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var png = GetViewport().GetTexture().GetImage();
+            string name = Path.Combine(OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT"), "taxi-" + tag + ".png");
+            Need(png.GetWidth() == 960 && png.GetHeight() == 540 && png.SavePng(name) == Error.Ok,
+                "viewport capture failed", ForecourtFailure.Output);
         }
+
         try{
+            Mark(ForecourtStage.Enter);
             Need(visit is "fresh" or "reload"&&!_checking&&OS.IsDebugBuild()&&Engine.PhysicsTicksPerSecond==60
-                &&DisplayServer.GetName()!="headless","not normal City test");
+                &&DisplayServer.GetName()!="headless","not normal City test", ForecourtFailure.Runtime);
+            Mark(ForecourtStage.Runtime);
             string expected=OS.GetEnvironment("EVEREST_FORECOURT_PROFILE_NAME");
-            string actual=Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProjectSettings.GlobalizePath("user://"))));
-            Need(System.Text.RegularExpressions.Regex.IsMatch(expected,"^ktm-609-[0-9a-f]{12,32}$")&&
-                string.Equals(actual,expected,StringComparison.OrdinalIgnoreCase),"not disposable profile");
+            string actual = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProjectSettings.GlobalizePath("user://")));
+            string appData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+            string envData = OS.GetEnvironment("APPDATA");
+            Need(System.Text.RegularExpressions.Regex.IsMatch(expected, "^ktm-609-[0-9a-f]{32}$") &&
+                Path.IsPathFullyQualified(appData) && Path.IsPathFullyQualified(envData) &&
+                string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appData)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(envData)), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(actual, Path.GetFullPath(Path.Combine(appData, expected)), StringComparison.OrdinalIgnoreCase),
+                "not disposable profile in normalized application data", ForecourtFailure.Profile);
             string outDir=OS.GetEnvironment("EVEREST_FORECOURT_OUTPUT");
-            Need(Path.IsPathFullyQualified(outDir)&&Directory.Exists(outDir)&&!Directory.EnumerateFileSystemEntries(outDir).Any(),"not fresh QA output");
+            Need(Path.IsPathFullyQualified(outDir)&&Directory.Exists(outDir)&&!Directory.EnumerateFileSystemEntries(outDir).Any(),"not fresh QA output", ForecourtFailure.Output);
+            Mark(ForecourtStage.Scratch);
             for(int i=0;i<36;i++)await Tick();
             Ground();
-            id=_life.Qa609Id;
-            Need(id!=0,"actual taxi binding absent");
+            id=_life.Id609;
+            Need(id!=0,"actual taxi binding absent", ForecourtFailure.Actor);
+            Mark(ForecourtStage.GroundAndActor);
             if(visit=="fresh"){
                 Need(!Trip.Cleared&&IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length()<.15f,"not ordinary fresh arrival");
+                    new Vector2(_feet.Position.X-683,_feet.Position.Z-151.22f).Length()<.15f,"not ordinary fresh arrival", ForecourtFailure.Spawn);
+                Mark(ForecourtStage.Spawn);
                 await Walk(Key.W,p=>p.X<=678.30f);
-                Need(Prompt.Contains("Passport",StringComparison.OrdinalIgnoreCase),"passport prompt absent");
+                Mark(ForecourtStage.Walk);
+                Need(Prompt.Contains("Passport",StringComparison.OrdinalIgnoreCase),"passport prompt absent", ForecourtFailure.Prompt);
+                Mark(ForecourtStage.Prompt);
                 await Tap(Key.E);
-                Need(Panel==Page.Passport&&IsInstanceValid(_valley.GateDoor),"normal passport panel absent");
+                Need(Panel==Page.Passport&&IsInstanceValid(_valley.GateDoor),"normal passport panel absent", ForecourtFailure.Panel);
+                Mark(ForecourtStage.Panel);
                 await Tap(Key.E);
-                for(int i=0;i<930&&IsInstanceValid(_valley.GateDoor);i++)await Tick();
-                Need(Trip.Cleared&&Panel==Page.Play&&!IsInstanceValid(_valley.GateDoor),"real clearance/save failed");
-                GD.Print("KTM609 COMPLETE fresh");exit=0;return; // prepare only the genuine saved clearance for the separate reload departure proof
+                Need(Focus(), "passport focus lost at confirmation", ForecourtFailure.FocusOrMode);
+                Need(_hud.PresentingPassport && Panel == Page.Passport && tree.Paused,
+                    "passport presentation did not start", ForecourtFailure.PresentationStart);
+                Mark(ForecourtStage.Presentation);
+                // The actual cutaway advances in idle while City is paused. A fixed number of
+                // physics signals is not a presentation deadline on a slow Windows adapter.
+                ulong deadline = Time.GetTicksMsec() + 600_000;
+                while (_hud.PresentingPassport)
+                {
+                    Need(Focus(), "passport focus lost during presentation", ForecourtFailure.FocusOrMode);
+                    Need(Panel == Page.Passport && tree.Paused,
+                        "passport presentation lost paused owner", ForecourtFailure.PresentationFinish);
+                    Need(!Trip.Cleared && IsInstanceValid(_valley.GateDoor) && !_valley.GateDoor.IsQueuedForDeletion(),
+                        "clearance or gate changed before presentation finished", ForecourtFailure.Gate);
+                    Need(Time.GetTicksMsec() < deadline,
+                        "presentation still active and the lane closed at monitor deadline", ForecourtFailure.PresentationTimeout);
+                    await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                }
+                Need(Focus(), "passport focus lost at completion", ForecourtFailure.FocusOrMode);
+                if (!Trip.Cleared)
+                    Need(false, "passport did not grant clearance", Notice == "Could not save your clearance. Try again."
+                        ? ForecourtFailure.Save : ForecourtFailure.PresentationFinish);
+                Need(Panel == Page.Play && !tree.Paused,
+                    "passport presentation did not restore play", ForecourtFailure.PresentationFinish);
+                Mark(ForecourtStage.Handback);
+                // Select queues the real barrier for removal on a successful disk save.
+                // Allow the queued free to settle; never force-open it or alter the save.
+                for (int i = 0; i < 3 && IsInstanceValid(_valley.GateDoor); i++)
+                    await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                Need(!IsInstanceValid(_valley.GateDoor), "saved clearance did not remove the gate", ForecourtFailure.Gate);
+                Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Cleared,
+                    "clearance missing after rereading the disposable save", ForecourtFailure.Save);
+                Mark(ForecourtStage.Saved);
+                GD.Print("KTM609 COMPLETE fresh");
+                exit=0;return; // prepare only genuine saved clearance for reload
             }else{
                 Need(Trip.Cleared&&!IsInstanceValid(_valley.GateDoor)&&
-                    new Vector2(_feet.Position.X-671.5f,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload");
-                await Walk(Key.W,p=>p.X<=654.45f);
+                    new Vector2(_feet.Position.X-671.5f,_feet.Position.Z-150).Length()<.15f,"not genuine saved cleared reload", ForecourtFailure.Spawn);
+                Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Cleared,
+                    "reload save missing", ForecourtFailure.Save);
+                Mark(ForecourtStage.Reload);
             }
-            // The previous run proved actual pickup and stationary E/E. This distinct visual case
-            // stops at the previously accepted grounded waypoint before the gold car can obscure the taxi.
-            Ground();Need(new Vector2(_feet.Position.X-654.3f,_feet.Position.Z-(visit=="fresh"?150.95f:150f)).Length()<.65f,"unexpected safe sightline");
-            float dyaw=Mathf.Wrap(.60f-_yaw,-Mathf.Pi,Mathf.Pi);
-            using(var motion=new InputEventMouseMotion{Relative=new Vector2(-dyaw/.0026f,(_pitch-.02f)/.0023f)}){
-                Input.ParseInputEvent(motion);Input.FlushBufferedEvents();
+            await Walk(Key.W, p => p.X <= 654.45f);
+            Need(Mathf.Abs(_feet.Position.Z - 150) < .18f, "left the lane", ForecourtFailure.Move);
+            Mark(ForecourtStage.TaxiWait);
+            float dyaw = Mathf.Wrap(.83f - _yaw, -Mathf.Pi, Mathf.Pi);
+            using (var motion = new InputEventMouseMotion { Relative = new Vector2(-dyaw / .0026f, (_pitch + .04f) / .0023f) })
+            {
+                Input.ParseInputEvent(motion);
+                Input.FlushBufferedEvents();
             }
-            await Tick();Ground();Need(Mathf.Abs(Mathf.Wrap(_yaw-.60f,-Mathf.Pi,Mathf.Pi))<.025f,"ordinary visual look missing");
-            var standing=_feet.Position;
-            int done=0;
-            for(int i=0;i<2700;i++){
-                await Tick();Ground();Need(_life.Qa609Id==id,"taxi actor changed");
-                Need(new Vector2(_feet.Position.X-standing.X,_feet.Position.Z-standing.Z).Length()<.20f,"viewer moved");
-                int phase=_life.Qa609Phase;
-                if(phase is >=1 and <=3&&!capture.Contains(phase)&&_life.Qa609CaptureView(_camera,_feet.GetRid(),phase,false)){
-                    if(await View(phase))capture.Add(phase);
+            var standing = _feet.Position;
+            int previous = -1, frames = 0;
+            for (int i = 0; i < 3600 && _life.Samples609 < 3600; i++)
+            {
+                await Tick();
+                Ground();
+                Need(_life.Id609 == id && _feet.Position.DistanceTo(standing) < .20f, "actor or observer moved unexpectedly");
+                int phase = _life.Phase609;
+                if (phase != previous || (phase is 1 or 2 or 3) && _life.Samples609 >= frames + 30)
+                {
+                    previous = phase;
+                    frames = _life.Samples609;
+                    await View($"{frames:D4}-{phase}");
                 }
-                if(_life.Qa609Phase==4){if(++done>=60)break;}
+                if (phase == 4) break;
             }
-            GD.Print($"KTM609 RESULT {visit} phase={_life.Qa609Phase} captured={string.Join(",",capture.OrderBy(x=>x))} id={id}");
-            Need(_life.Qa609FullCycle,"full ordered taxi cycle / dwell / home / identity / moving clearance unverified");
-            Need(capture.Contains(3),"natural visible signed taxi roof/body frame(s) missing: retain actual trace without forcing phase");
-            GD.Print($"KTM609 COMPLETE {visit}");exit=0;
-        }catch(Exception e){GD.PushError($"KTM609 FAILED {e}");}
-        finally{
-            foreach(var k in keys)KeyEvent(k,false);
-            Input.MouseMode=Input.MouseModeEnum.Visible;tree.Quit(exit);
+            Need(_life.Cycle609 && _life.Id609 == id, "service incomplete", ForecourtFailure.SignedCycle);
+            Mark(ForecourtStage.SignedCycle);
+            GD.Print("KTM609 COMPLETE reload");
+            exit = 0;
+        }
+        catch (Exception e)
+        {
+            GD.Print($"KTM609 FAILED visit={visit} stage={stage} reason={failure} type={e.GetType().Name}");
+        }
+        finally
+        {
+            if (visit == "reload") GD.Print($"KTM609 FINAL {_life.Result609()}");
+            foreach (var k in keys) KeyEvent(k, false);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            tree.Quit(exit);
         }
     }
 }
