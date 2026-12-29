@@ -143,6 +143,40 @@ public class PacksTests
         Expect.Close(8 + 0.5 + 3 + 0.2, world.Load, 9);
     }
 
+    [Theory]
+    [InlineData(PackItem.FirstAid)]
+    [InlineData(PackItem.RescueKit)]
+    public void CannotReturnAnAlreadySpentKitToACamp(PackItem item)
+    {
+        var (expedition, packs, world, _) = Climb(WithKits);
+        world.At = 103;
+        expedition.Advance();
+        var stock = packs.Pack("anna").Stock![item];
+        world.Used = item == PackItem.FirstAid ? new KitsUsed(1, 0) : new KitsUsed(0, 1);
+
+        expedition.Advance([Pack(item, PackMove.Leave)]);
+
+        Assert.Equal(stock, packs.Pack("anna").Stock![item]);
+        Assert.Equal(0, packs.Pack("anna").Items[item]);
+    }
+
+    [Theory]
+    [InlineData(PackItem.FirstAid)]
+    [InlineData(PackItem.RescueKit)]
+    public void CanReplaceASpentKitOnTheFirstStepAfterUse(PackItem item)
+    {
+        var (expedition, packs, world, _) = Climb(WithKits);
+        expedition.Advance();
+        world.Used = item == PackItem.FirstAid ? new KitsUsed(1, 0) : new KitsUsed(0, 1);
+
+        expedition.Advance([Pack(item, PackMove.Take)]);
+
+        Assert.Equal(1, packs.Pack("anna").Items[item]);
+        Assert.True(item == PackItem.FirstAid ? world.Gear.FirstAid : world.Gear.RescueKit);
+        expedition.Advance();
+        Assert.Equal(1, packs.Pack("anna").Items[item]);
+    }
+
     [Fact]
     public void PacksNothingAwayFromACampNorInAFall()
     {
