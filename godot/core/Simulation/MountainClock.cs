@@ -105,14 +105,7 @@ public sealed partial class MountainClock : IRule
 
     private static string DateOf(string date)
     {
-        var parts = DatePattern().Match(date);
-        if (!parts.Success)
-        {
-            throw new ArgumentException($"{date} isn't a date of the form YYYY-MM-DD");
-        }
-        var month = int.Parse(parts.Groups[1].Value, CultureInfo.InvariantCulture);
-        var day = int.Parse(parts.Groups[2].Value, CultureInfo.InvariantCulture);
-        if (month < 1 || month > 12 || day < 1 || day > 31)
+        if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
         {
             throw new ArgumentException($"{date} isn't a date of the form YYYY-MM-DD");
         }
@@ -138,9 +131,6 @@ public sealed partial class MountainClock : IRule
 
     /// <summary>The clock's whole state, as saves keep it: its start, the steps played and the seconds skipped.</summary>
     private sealed record ClockSave(string Date, string Time, int Steps, double Skipped);
-
-    [GeneratedRegex(@"^[0-9]{4}-([0-9]{2})-([0-9]{2})\z")]
-    private static partial Regex DatePattern();
 
     [GeneratedRegex(@"^([0-9]{2}):([0-9]{2})\z")]
     private static partial Regex TimePattern();
