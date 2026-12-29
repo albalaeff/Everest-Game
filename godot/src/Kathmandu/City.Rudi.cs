@@ -124,7 +124,7 @@ public partial class City
             rest && _rudiSpin == 0 ? .214f + .30f * Mathf.Abs(tilt) : 0;
         _rudi.Root.Transform = new(_rudiSlope * new Basis(Vector3.Up, _rudiYaw), _rudiAt);
         _rudi.Pose(dt, _rudiClock, _rudiSpeed, _rudiSit > 0 || _rudiJump > 0 ? 0 : turn, _leap, _rudiSit, _rudiRear,
-            _rudiPawL, _rudiPawR, _rudiBow, bark, _rudiTilt, _rudiLook, pitch,
+            _rudiPawL, _rudiPawR, _rudiRear > 0 ? OwnEye().Origin : default, _rudiBow, bark, _rudiTilt, _rudiLook, pitch,
             _ride.Lie, _ride.Asleep, _rudiAboard ? _ride.Shift : 0, SurfaceY,
             // On exit he is already running on the road while the driver
             // is still waiting for him to clear the sill.

@@ -31,7 +31,8 @@ public partial class City
         using var down = new InputEventMouseMotion { Relative = new(0, 900) };
         await frames(12);
         Open(Page.Play);
-        await CheckRudi(frames, verify, saveView);
+        // Hold the first-person greeting for a full second at 20 draws/s.
+        await CheckRudi(frames, verify, saveView, firstPersonFrames: 20);
         Handle(down);
         await Shot("standing");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot looking down");
