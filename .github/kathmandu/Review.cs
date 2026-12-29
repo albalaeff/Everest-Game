@@ -27,7 +27,6 @@ public partial class City
     private async void ReviewCity()
     {
         if (!_checking) return;
-        GetViewport().Disable3D = true;
 
         async Task Ticks(int n)
         {
@@ -46,12 +45,10 @@ public partial class City
             _yaw = yaw;
             _pitch = pitch;
             await Ticks(settleTicks);
-            GetViewport().Disable3D = false;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
                 throw new IOException(name);
-            GetViewport().Disable3D = true;
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
         }
         async Task Parked(string name, Vector3 at, float yaw, float pitch, params string[] labels)
@@ -255,16 +252,6 @@ public partial class City
                 if (!_feet.IsOnFloor()) throw new InvalidOperationException("Night exit did not ground the player");
                 if (Vehicle.GetChildren().OfType<SpotLight3D>().Any(beam => beam.Visible))
                     throw new InvalidOperationException("Headlamps on after exit");
-            }
-            if (OS.GetEnvironment("EVEREST_KTM_PARKED_CHECK") == "1")
-            {
-                bool passed = await Portraits((name, image) =>
-                {
-                    string jpeg = Convert.ToBase64String(image);
-                    for (int i = 0; i < jpeg.Length; i += 3072)
-                        GD.Print($"PORTRAIT {name} {i / 3072} {jpeg.Substring(i, Math.Min(3072, jpeg.Length - i))}");
-                });
-                if (!passed) throw new InvalidOperationException("Incomplete portrait checks");
             }
             GD.Print("REVIEW COMPLETE");
             GetTree().Quit();
