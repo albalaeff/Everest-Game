@@ -20,9 +20,12 @@ public interface IShoulders
 /// (#241).</summary>
 public sealed record KitsUsed(int FirstAid, int RescueKit);
 
-/// <summary>A climber on the harness's side, as the packs need to know them: off their feet, or
-/// dead.</summary>
-public sealed record HarnessClimber(bool Falling, bool Dead);
+/// <summary>The climber's physical state as seen by the pack rules.</summary>
+public sealed record HarnessClimber(bool Falling, bool Dead)
+{
+    /// <summary>Whether injury or rescue carry keeps the climber off their feet.</summary>
+    public bool DownOrCarried { get; init; }
+}
 
 /// <summary>What the packs put on a climber's harness: the jumar, how many ice tools they climb
 /// with, and the kits a rescue takes.</summary>

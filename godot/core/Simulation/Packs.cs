@@ -269,8 +269,8 @@ public sealed class Packs : IRule, IFlasks
     /// <summary>The camp a climber stands in, on their feet, or none.</summary>
     private CampState? CampOf(string id)
     {
-        var (falling, dead) = _harness.Climber(id);
-        if (falling || dead)
+        var climber = _harness.Climber(id);
+        if (climber.Falling || climber.Dead || climber.DownOrCarried)
         {
             return null;
         }
