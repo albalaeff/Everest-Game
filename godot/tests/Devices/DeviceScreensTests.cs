@@ -253,6 +253,35 @@ public class DeviceScreensTests
     }
 
     [Fact]
+    public void TheWatchStartsTheResumedTrackAtItsFirstLiveFix()
+    {
+        var pages = new WatchPages();
+        var before = new LastFix(Watch.Reading(AnHourOut with { Along = 150 }), 5450, 100, 50, 150);
+        pages.Locate(0.6, false, () => before);
+        pages.Track(0.25);
+        pages.Press("start", 3600, 600);
+
+        var lost = before with { Reading = before.Reading with { Fix = false }, Along = 450 };
+        pages.Locate(0.6, false, () => lost);
+        Assert.Same(before, pages.Fix);
+        pages.Press("start", 5000, 600);
+        pages.Track(0.25);
+        Assert.False(pages.Paused);
+        Assert.Single(pages.Recorded);
+
+        var regained = new LastFix(Watch.Reading(AnHourOut with { Along = 480 }), 5500, 160, 70, 480);
+        pages.Locate(0.6, false, () => regained);
+        pages.Track(0.8);
+        var later = regained with { Along = 510 };
+        pages.Locate(0.6, false, () => later);
+        pages.Track(0.85);
+
+        Assert.Collection(pages.Recorded,
+            first => Assert.Equal((0.0, 0.25), (first.From, first.To)),
+            resumed => Assert.Equal((0.8, 0.85), (resumed.From, resumed.To)));
+    }
+
+    [Fact]
     public void TheWatchKeepsItsLastFixWithoutTheSky()
     {
         var pages = new WatchPages();
