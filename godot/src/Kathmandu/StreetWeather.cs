@@ -10,6 +10,7 @@ internal sealed partial class StreetWeather
 {
     private static StreetWeather? _active;
     private readonly RainCover _roof;
+    private readonly PuddleField _pools = new();
     private readonly RoadGrade _grade;
     private readonly StreetWear _wear = new();
     private readonly Viewport _view;
@@ -93,10 +94,7 @@ internal sealed partial class StreetWeather
     internal static float WaterAt(Vector3 at)
     {
         if (_active is not { } active || active._water < .035f || CoverAt(at) > 0) return 0;
-        float x = at.X, z = at.Z;
-        float a = MathF.Sin(x * 1.69f + MathF.Sin(z * .87f)) * MathF.Cos(z * 1.31f - x * .54f);
-        float b = MathF.Sin(3.5f*x + 2.3f*z) * MathF.Sin(-2.3f*x + 4.1f*z);
-        return Mathf.SmoothStep(.54f, .83f, .48f + .39f*a + .15f*b) * Mathf.SmoothStep(.035f, .82f, active._water);
+        return active._pools.Coverage(at.X, at.Z, active._water);
     }
 
     internal void Splash(Vector3 at, float power) => _impacts.Foot(at, power, OnHood(at) ? _car : null);
