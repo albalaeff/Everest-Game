@@ -43,7 +43,7 @@ func _fitting(k: Kit, d: Kit, layout: int) -> void:
             k.box(Vector3(x+edge*.404,1.02,.025),Vector3(.031,2.025,.48),WALNUT,"wood")
         for row in 5:
             var p := Vector3(x,.155+row*.39,.03)
-            _ledge(k,p,.775,.47,OAK)
+            _ledge(k,p,.780,.47,OAK)
             for pair in 2:
                 if row == 2 and j == (start+2)%4 and pair == 1:
                     continue
@@ -66,7 +66,10 @@ func _fitting(k: Kit, d: Kit, layout: int) -> void:
     for j in 18:
         d.box(guide+Vector3(-.072,.023,-.16+j*.022),Vector3(.046 if j%4 else .076,.002,.004),INK)
     stock.put(d,"boots",Vector3(seat+.49,.492,.23),-11,layout+2)
-    _ledge(k,Vector3(seat,1.27,.035),1.61,.494,OAK)
+    _ledge(k,Vector3(seat,1.27,.025),1.61,.494,OAK)
+    for edge in [-1,1]:
+        var brace := Vector3(seat+edge*.696,1.225,-.25)
+        k.rod(brace-Vector3.UP*.21,brace+Vector3.BACK*.368,.032,WALNUT,"wood")
     for i in 3:
         stock.put(d,"backpack",Vector3(seat+(i-1)*.505,1.27,.021),6.-6.*i,i+layout)
     k.box(Vector3(seat,1.213,.18),Vector3(1.40,.022,.043),"ffd6a2","light")
@@ -92,14 +95,14 @@ func _returns(k: Kit, d: Kit, layout: int) -> void:
                 # Leave a return space empty in each row.
                 if i != (slot+row*2+layout)%6:
                     stock.put(d,"cylinder",at,4.*(i%3-1),slot+row+i/3)
-                d.box(at+Vector3(0,-.038,.177),Vector3(.102,.037,.007),IVORY,"paper")
+                d.box(at+Vector3(0,-.038,.175),Vector3(.102,.037,.007),IVORY,"paper")
                 for mark in 3:
-                    d.box(at+Vector3(-.025+mark*.014,-.038,.182),
+                    d.box(at+Vector3(-.025+mark*.014,-.038,.180),
                         Vector3(.005,.019 if (mark+i)%2 else .012,.003),INK)
             for height in [.103,.35]:
                 k.rod(p+Vector3(-.54,height,.231),p+Vector3(.54,height,.231),.022,STEEL,"metal")
                 for i in 5:
-                    d.rod(p+Vector3((i-2)*.164,height,-.241),p+Vector3((i-2)*.164,height,.231),.013,STEEL,"metal")
+                    d.rod(p+Vector3((i-2)*.164,height,-.262),p+Vector3((i-2)*.164,height,.231),.013,STEEL,"metal")
         k.box(Vector3(x,1.93,.277),Vector3(1.10,.22,.026),BLUE,"metal")
         k.label(Vector3(x,1.93,.293),"RETURNS  /  %02d" % (slot+1),.078,IVORY)
 

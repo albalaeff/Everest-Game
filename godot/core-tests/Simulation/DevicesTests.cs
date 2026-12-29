@@ -333,6 +333,25 @@ public class TheTrackerTests
         var forecast = Assert.IsType<ArrivedForecast>(tracker.Weather.Arrived);
         Expect.Close(received, forecast.At, 8);
     }
+
+    [Theory]
+    [InlineData(10, "03:00", 10810)]
+    [InlineData(12, "03:00", 10812)]
+    [InlineData(59, "23:59", 86399)]
+    [InlineData(61, "23:59", 86401)]
+    public void StampsAForecastRequestSentAtBatteryCutoffWithThePoweredTime(double life, string time, double issued)
+    {
+        var numbers = Carried.Numbers with { Life = life, Delivery = life };
+        var (expedition, devices, _) = Carried.Climb(numbers, time);
+        expedition.Advance([Carried.Press(TrackerCommand.Track), Carried.Press(TrackerCommand.Weather)]);
+        Carried.Pass(expedition, life - 3);
+
+        var tracker = devices.Tracker("anna");
+        Assert.Equal(0, tracker.Charge);
+        Assert.Equal(new TrackerWeather(false, true, null), tracker.Weather);
+        var incoming = devices.Save().GetProperty("trackers")[0].GetProperty("incoming");
+        Expect.Close(issued, incoming.GetProperty("issued").GetDouble(), 8);
+    }
 }
 
 public class ADeviceInTheHandTests

@@ -269,7 +269,8 @@ public sealed class Devices : IRule
             else if (message.Kind == MessageKind.Weather)
             {
                 // The service issues its forecast as the request reaches it, for where the tracker is.
-                var issued = _clock.Day * MountainClock.SecondsADay + _clock.TimeOfDay;
+                var issued = _clock.Day * MountainClock.SecondsADay + _clock.TimeOfDay
+                    - (_clock.SecondsAStep - poweredSeconds);
                 var altitude = _ground.Climber(tracker.Id).Altitude;
                 tracker.Incoming = new IncomingSlot(new Incoming(issued, altitude, _numbers.Answer));
             }
