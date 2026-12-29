@@ -22,6 +22,97 @@ func check(ok: bool, message: String) -> void:
         push_error(message)
         failures += 1
 
+# Read the CPU placements before flush. Godot's headless renderer can
+# count MultiMesh instances but it cannot return their transforms.
+func check_expedition(room: ROOM, trade: String, layout: int) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Expedition = preload("res://src/Kathmandu/ShopExpedition.gd")
+    var side := 1 if trade == "trek" else -1
+    var good: String = {"trek":"boots", "oxygen":"cylinder", "kirana":"sack_jute"}[trade]
+    var label := "%s #%d" % [trade,layout]
+    var aisle := AABB(Vector3(side*2.05-.65,.10,-4.95),Vector3(1.30,1.9,3.35))
+    var contacts := 0
+    for shape in room._solid.get_children():
+        var box: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
+        check(not box.intersects(aisle), "Blocked work aisle " + label)
+        if box.get_center().x*side > 2.8 and absf(box.get_center().z+3.37) < 1.6:
+            contacts += 1
+    check(contacts == 7, "Missing fitted contacts " + label)
+
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,38.)
+    Expedition.new().build(frame,detail,trade,layout)
+    var supports := frame.placed()
+    var goods: Array[AABB] = []
+    var levels := {}
+    var bay := AABB(Vector3(-1.76,0,-.315),Vector3(3.52,2.72,1.50))
+    for place in supports + detail.placed():
+        var item: AABB = place[1]
+        check(bay.encloses(item), "Outside work bay %s %s %s" % [label,place[0],item])
+        if place[0] != good:
+            continue
+        var foot := item.get_center()
+        foot.y = item.position.y
+        var supported := false
+        for piece in supports:
+            var board: AABB = piece[1]
+            if absf(board.end.y-foot.y) < .006 and board.grow(.006).has_point(foot):
+                supported = true
+                break
+        check(supported, "Unsupported " + good + " in " + label)
+        for other in goods:
+            check(not other.intersects(item), "Overlapping " + good + " in " + label)
+        goods.append(item)
+        levels[roundi(foot.y*10)] = true
+    parent.free()
+    # Count only the bay's real models in the assembled room. Window stock
+    # lives below Stock and distant substitutions have a positive range start.
+    var actual := 0
+    for batch in room.get_node("Fittings").get_children():
+        if batch is MultiMeshInstance3D and batch.visible and batch.visibility_range_begin == 0.:
+            if batch.multimesh.mesh == Kit._goods[good].mesh:
+                actual += batch.multimesh.instance_count
+    print("SHOP BAY ", label, " ", good, "=", actual, " levels=", levels.size())
+    check(actual == goods.size() and actual >= 6 and levels.size() >= 2, "Missing stocked work bay " + label)
+
+# The top and seller's side must remain clear for the real till and drawer.
+# Both display openings need supported, distinct merchandise inside the front.
+func check_counter(trade: String) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Counter = preload("res://src/Kathmandu/ShopCounter.gd")
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,38.)
+    Counter.new().build(frame,detail,trade)
+    var shell := frame.placed()
+    var recess := AABB(Vector3(-2.42,.12,.001),Vector3(4.84,.803,.457))
+    var sides := {}
+    var expected: String = {"trek":"helmet","oxygen":"case_hard","kirana":"jar_big"}[trade]
+    var packed: Array[AABB] = []
+    for piece in detail.placed():
+        if not piece[0]:
+            continue
+        var box: AABB = piece[1]
+        check(recess.encloses(box),"Outside counter recess %s %s" % [trade,box])
+        for other in packed:
+            check(not box.intersects(other),"Overlapping counter stock " + trade)
+        packed.append(box)
+        var foot := box.get_center()
+        foot.y = box.position.y
+        var supported := false
+        for part in shell:
+            var board: AABB = part[1]
+            if absf(board.end.y-foot.y) < .003 and board.grow(.003).has_point(foot):
+                supported = true
+                break
+        check(supported,"Unsupported counter stock " + trade)
+        if piece[0] == expected:
+            sides[signf(foot.x)] = true
+    check(sides.has(-1.) and sides.has(1.),"Missing counter display " + trade)
+    print("SHOP COUNTER ", trade, " pieces=", packed.size())
+    parent.free()
+
 func _initialize() -> void:
     call_deferred("run")
 
@@ -63,6 +154,9 @@ func run() -> void:
                         work += child.multimesh.instance_count
                 check(work > 35, "%s #%d: missing workstation" % [trade,layout])
             if anchor:
+                if layout == 0:
+                    check_counter(trade)
+                check_expedition(room,trade,layout)
                 room.paid(600)
                 room.visit(Vector3(1.,1.63,-4.8),.44)
                 check(room._drawer.position.z < -5.84 and room._readout.text == "NPR  600","Sale not reflected")

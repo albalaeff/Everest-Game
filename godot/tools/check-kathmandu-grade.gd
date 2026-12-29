@@ -668,6 +668,20 @@ func check_storefronts():
             route.motion = here-back if reverse else back-here
             if space.cast_motion(route)[0] < .999:
                 fail("Obstructed " + trade + " aisle",here)
+        # Approach the fitting bench, return rack or grain steps from the
+        # entry lane. Use the real capsule and the city's rotated wall contacts.
+        if room.name in [&"ShopRoom0", &"ShopRoom1", &"ShopRoom2"]:
+            var side := 1.0 if room.name == &"ShopRoom0" else -1.0
+            var path := [Vector3(0,.965,-1.95), Vector3(side*2.05,.965,-1.95),
+                Vector3(side*2.05,.965,-4.55), Vector3(0,.965,-4.55)]
+            for i in range(1,path.size()):
+                var a: Vector3 = room.to_global(path[i-1])
+                var b: Vector3 = room.to_global(path[i])
+                route.transform = Transform3D(Basis.IDENTITY, a)
+                route.motion = b-a
+                if space.cast_motion(route)[0] < .999:
+                    fail("Obstructed work bay " + trade,a)
+            print("KTM SHOP side aisle ",trade)
         var at: Vector3 = room.to_global(Vector3(0,0,-2.5))
         if absf(floor_at(at)-at.y) > .016:
             fail("Missing shop floor " + trade,at)
