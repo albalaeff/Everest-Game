@@ -12,8 +12,10 @@ public partial class ExpeditionCar
 {
     internal float LockAngle => _steer;
     internal readonly float[] Loss = new float[4], Load = new float[4], Travel = new float[4];
-    private void ObservePatch(int i, float grip, float traction, float load, float travel)
+    internal readonly GroundKind[] Surface = new GroundKind[4];
+    private void ObservePatch(int i, float grip, float traction, float load, float travel, GroundKind kind)
     {
+        Surface[i] = kind;
         Loss[i] = 1 - traction / grip;
         Load[i] = load;
         Travel[i] = travel;
@@ -83,12 +85,24 @@ public partial class City
             await Manoeuvre(trace, "pulse", true, true);
             await Uphill(trace);
             Controls();
+            var original = Vehicle.Position with { Y = 0 };
+            var road = Roads.MinBy(r => r.Distance(original));
+            var target = road.Nearest(original);
+            RequireDrive(original.DistanceTo(target) > 2, "No lateral recovery offset");
             HoldKey(Key.R, true);
             HoldKey(Key.R, false);
-            await DriveTicks(100);
+            await DriveTicks(1);
+            RequireDrive((Vehicle.Position with { Y = 0 }).DistanceTo(target) < .05f &&
+                Vehicle.LinearVelocity.Length() < .4f && Vehicle.AngularVelocity.Length() < .05f,
+                "R did not return the car to the road centre");
+            for (int i = 0; i < 100; i++)
+            {
+                await DriveTicks(1);
+                DriveView("recover", i);
+            }
             RequireDrive(Vehicle.Basis.Y.Y > .98f && Vehicle.GroundedShare == 1 && Math.Abs(Vehicle.Speed) < 1,
                 "Recovery did not settle");
-            GD.Print($"DRIVE recovery up={Vehicle.Basis.Y.Y:F4} contacts={Vehicle.GroundedShare * 4}");
+            GD.Print($"DRIVE recovery offset={original.DistanceTo(target):F3} up={Vehicle.Basis.Y.Y:F4} contacts={Vehicle.GroundedShare * 4}");
             GD.Print("DRIVE COMPLETE");
             GetTree().Quit();
         }
@@ -120,7 +134,7 @@ public partial class City
         if (frame == _lastDriveFrame) return;
         _lastDriveFrame = frame;
         using var image = GetViewport().GetTexture().GetImage();
-        RequireDrive(image.SavePng(Path.Combine(_probe, $"{name}-{tick:D4}.png")) == Error.Ok, "Drive capture");
+        RequireDrive(image.SavePng(Path.Combine(_probe, $"{name}-frame{frame:D6}-read{tick:D4}.png")) == Error.Ok, "Drive capture");
     }
 
     private async Task GateDrive(StreamWriter log)
@@ -145,7 +159,7 @@ public partial class City
             foreach (var (other, body) in _life.Rolling)
             {
                 if (!other.Active || body.Position.DistanceTo(Gate) > 32) continue;
-                if (other.Speed > .5f) moving++;
+                if (other.Speed > .5f && p.DistanceTo(Gate) < 25) moving++;
                 var offset = body.Position - Gate;
                 float approach = Math.Clamp(offset.Dot(body.Basis.Z), 0, Math.Max(0, other.Speed * 2.5f));
                 if ((offset - body.Basis.Z * approach).Length() < 8) busy = true;
@@ -177,7 +191,10 @@ public partial class City
         var begin = c.Position;
         float initial = c.Speed;
         for (int t = 0; t < 180 && c.Speed > .6f; t++)
+        {
             await SampleDrive(log, name + "-stop", t, -1, 0, false);
+            DriveView(name + "-stop", t);
+        }
         RequireDrive(initial > 3 && c.Speed is >= 0 and <= .6f, "Service stop or unwanted reverse");
         for (int t = 0; t < 45; t++) await SampleDrive(log, name + "-settle", t, 0, 0, true);
         var p = c.Position;
@@ -187,6 +204,7 @@ public partial class City
         {
             await SampleDrive(log, name + "-park", t, 0, 0, true);
             max = Math.Max(max, p.DistanceTo(c.Position));
+            if (t % 30 == 0) DriveView(name + "-park", t);
         }
         GD.Print($"DRIVE {name} entry={initial:F3} stop={(p - begin).Dot(along):F3} slope={slope:P2} holdTicks=120 signedMm={(c.Position - p).Dot(along) * downhill * 1000:F2} maxMm={max * 1000:F2}");
         RequireDrive(slope > .005f && max < .02f, "Insufficient grade or parking drift");
@@ -238,7 +256,7 @@ public partial class City
             if (t is >= 180 and < 240)
             {
                 DriveView(name, t);
-                RequireDrive(RoadSurface.At(c.Position).Kind == (dirt ? GroundKind.Dirt : GroundKind.Asphalt),
+                RequireDrive(c.Surface.All(kind => kind == (dirt ? GroundKind.Dirt : GroundKind.Asphalt)),
                     "Wrong surface for slalom");
                 float now = Math.Max(c.Loss[2], c.Loss[3]);
                 yaw = Math.Max(yaw, c.AngularVelocity.Y);
@@ -248,7 +266,11 @@ public partial class City
                 jump = Math.Max(jump, now - prior);
                 prior = now;
             }
-            if (t >= 268) pitch = Math.Max(pitch, Math.Abs(c.Rotation.X));
+            if (t >= 268)
+            {
+                if (t < 305) DriveView(name + "-brake", t);
+                pitch = Math.Max(pitch, Math.Abs(c.Rotation.X));
+            }
         }
         GD.Print($"DRIVE {name} speed3s={speed:F3} yaw={yaw:F4}/{opposite:F4} slip={slip:F4} loss={loss:F5} entryStep={jump:F5} brakeFrom={brakeSpeed:F3} distance={stop.DistanceTo(c.Position):F3} pitch={pitch:F4} endYaw={c.AngularVelocity.Y:F4} path={(c.Position - start).Dot(along):F2}");
         RequireDrive(speed > 9 && yaw > .01f && opposite < -.01f && (pulse && dirt ? loss > .01f : loss == 0) &&

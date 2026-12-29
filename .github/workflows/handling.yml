@@ -66,7 +66,7 @@ jobs:
             [IO.File]::WriteAllText($path, $source.Replace($before,$after))
           }
           Replace-DriveAnchor City 'CallDeferred(nameof(CheckCity))' 'CallDeferred(nameof(CheckHandling))'
-          Replace-DriveAnchor ExpeditionCar 'var force = Tyre.Forces(' 'ObservePatch(i, grip, traction, load, travel); var force = Tyre.Forces('
+          Replace-DriveAnchor ExpeditionCar 'var force = Tyre.Forces(' 'ObservePatch(i, grip, traction, load, travel, surface.Kind); var force = Tyre.Forces('
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -96,9 +96,15 @@ jobs:
 
       - name: Build the instrumented game
         run: |
+          # Select the installed .NET 10 SDK even when the image also has a newer major.
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet --version
+          dotnet restore Everest.csproj --verbosity normal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          dotnet build Everest.csproj -c Debug --no-restore --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Drive the stock controls with live traffic on Windows

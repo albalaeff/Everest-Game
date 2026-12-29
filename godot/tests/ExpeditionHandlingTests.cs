@@ -114,4 +114,30 @@ public class ExpeditionHandlingTests
             Assert.Equal(0f, ExpeditionHandling.Steer(halfUnwind, 0, speed, dt));
         }
     }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void LooseRearTyresBuildBreakawayIndependentlyAndReleaseImmediately(int hz)
+    {
+        float dt = 1f / hz;
+        const float dry = ExpeditionHandling.OffRoadGrip, wet = dry - .20f;
+        var left = new ExpeditionHandling.RearSlip();
+        var right = new ExpeditionHandling.RearSlip();
+        float first = left.Apply(wet, true, 14, .2f, dt);
+        Assert.Equal(wet * (1 - .13f * 6 * dt), first, 5);
+        for (int i = 1; i < hz / 6; i++) left.Apply(wet, true, 14, .2f, dt);
+        Assert.Equal(wet * .87f, left.Apply(wet, true, 14, .2f, dt), 5);
+        Assert.Equal(first, right.Apply(wet, true, 14, -.2f, dt));
+
+        // Same numerical grip on a paved contact must never imply loose ground.
+        Assert.Equal(dry, left.Apply(dry, false, 14, .2f, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, true, -6, .2f, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, true, 14, 0, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, false, 14, .2f, dt));
+    }
 }
