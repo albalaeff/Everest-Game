@@ -82,7 +82,7 @@ city_roof_window={
 }
 city_roof_map={
 "type": "sampler2D",
-"value": null
+"value": ""
 }
 city_rain_eye={
 "type": "vec2",

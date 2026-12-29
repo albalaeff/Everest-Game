@@ -127,7 +127,7 @@ internal sealed class RainCover
         Vector3? point = null;
         foreach (var roof in _eaves)
         {
-            var edge = roof.At + new Vector3(roof.Out.X, 0, roof.Out.Y) * roof.Deep;
+            var edge = roof.At + new Vector3(roof.Out.X, 0, roof.Out.Y) * (roof.Deep + .15f);
             float d = at.DistanceSquaredTo(edge);
             if (d < nearest) (nearest, point) = (d, edge);
         }
@@ -137,7 +137,7 @@ internal sealed class RainCover
     internal void Release()
     {
         RenderingServer.GlobalShaderParameterSet("city_roof_window", Vector3.Zero);
-        RenderingServer.GlobalShaderParameterSet("city_roof_map", default(Variant));
+        RenderingServer.GlobalShaderParameterSet("city_roof_map", default(Rid));
         _map?.Dispose();
         _map = null;
     }

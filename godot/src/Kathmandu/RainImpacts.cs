@@ -60,18 +60,12 @@ internal sealed class RainImpacts
         float roof = _roof.Height(spot);
         if (roof > spot.Y) (spot, normal) = (spot with { Y = roof }, Vector3.Up);
         if (normal.Y < .65f || Math.Abs(spot.Y - at.Y) > 7) return;
-        // Carry marks with a rolling vehicle. Do not paint a phantom
-        // second impact on the 4×4's box below its profiled bonnet.
-        Node3D? surface = null;
-        if (roof <= hit["position"].AsVector3().Y && hit["collider"].AsGodotObject() is Node3D body
-            && body is RigidBody3D or AnimatableBody3D)
-        {
-            if (StreetWeather.OnHood(spot)) return;
-            surface = body;
-            spot = body.ToLocal(spot);
-            normal = body.GlobalBasis.Transposed() * normal;
-        }
-        _marks[_count++] = new(spot, normal, energy, .19f, surface);
+        // Vehicle clearance boxes rise above the sheet metal. Keep them as
+        // occluders, and emit only on the bonnet profile or a planted palm.
+        if (roof <= hit["position"].AsVector3().Y &&
+            hit["collider"].AsGodotObject() is CollisionObject3D body &&
+            (body.CollisionLayer & (4u | 8u)) != 0) return;
+        _marks[_count++] = new(spot, normal, energy, .19f, null);
     }
 
     internal void Step(float dt, Vector3 eye, CityDay day, bool cockpit, Node3D? car)
@@ -91,7 +85,8 @@ internal sealed class RainImpacts
             {
                 // Runoff leaves the low edge even as the sky clears.
                 var p = lip with { Y = _grade.Height(lip) };
-                _marks[_count++] = new(p, Vector3.Up, .23f, .22f, null);
+                if (StreetWeather.CoverAt(p) == 0 && lip.Y > p.Y && lip.Y - p.Y < 7)
+                    _marks[_count++] = new(p, Vector3.Up, .23f, .22f, null);
             }
         }
         if (day.Rain > 0 && car != null && eye.DistanceSquaredTo(car.Position) < 110 &&
