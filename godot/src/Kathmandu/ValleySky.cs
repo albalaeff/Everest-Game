@@ -120,7 +120,6 @@ internal sealed class ValleySky
         _elapsed += dt;
         if (_elapsed >= .125f) Apply();
         _sun.LightEnergy = _direct * SunShare;
-        _sun.Visible = _sun.LightEnergy > .001f;
         _air.AmbientLightEnergy = _ambient + .17f * _day.Flash;
         if (Ground != null && _view.GetCamera3D() is { } camera) Adapt(dt, camera);
     }
@@ -177,7 +176,10 @@ internal sealed class ValleySky
         float cloud = Cloud;
         _direct = direct;
         _sun.LightEnergy = SunShare * direct;
-        _sun.Visible = _sun.LightEnergy > .001f;
+        // Cloud can extinguish the direct beam entirely. Removing the light
+        // at that point makes the mobile renderer switch shading pipelines
+        // for every visible material in the middle of the transition.
+        _sun.Visible = direct > .001f;
         RenderingServer.GlobalShaderParameterSet("sun_direction", toward);
 
         _air.AmbientLightColor = new Color("8ba9e4").Lerp(new Color("b8d3f8").Lerp(new("c7d4e4"), cloud), day);

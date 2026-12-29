@@ -564,10 +564,10 @@ void fragment() {
     base *= .69+.18*grit+.18*drift.g+.25*macro.r;
     base *= 1.-.28*wet;
     water = max(water,standing);
-    ALBEDO = mix(base,base*.42+vec3(.017,.024,.031),water);
+    ALBEDO = mix(base,base*.36+vec3(.012,.018,.022),water);
     METALLIC = metallic;
-    ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.085,water);
-    SPECULAR = .36+.14*wet+.08*water;
+    ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.045,water);
+    SPECULAR = .36+.14*wet+.245*water;
     float depth = (relief+.22*joint)*near_weight*(1.-.95*water);
     vec3 paving_normal = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
     NORMAL_MAP = paving_normal;

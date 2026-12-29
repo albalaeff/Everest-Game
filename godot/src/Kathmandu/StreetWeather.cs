@@ -18,12 +18,12 @@ internal sealed class StreetWeather
     private readonly RainImpacts _impacts;
     private readonly MultiMeshInstance3D _rain;
     private readonly Vector3 _centre;
-    private const uint Paving = 1u << 19;
+    private const uint Monument = 1u << 16, Paving = 1u << 19;
     private readonly ReflectionProbe _probe = new()
     {
         Name = "SquareReflection", UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-        Size = new(38, 5, 38), BlendDistance = 6, MaxDistance = 105,
-        CullMask = ApronReflection.Buildings, ReflectionMask = Paving,
+        Size = new(38, 8, 38), BlendDistance = 2.5f, MaxDistance = 82,
+        CullMask = Monument, ReflectionMask = Paving,
         EnableShadows = false, MeshLodThreshold = 3, Visible = false
     };
     private Vector3 _travel;
@@ -39,13 +39,17 @@ internal sealed class StreetWeather
         _centre = valley.Boudhanath.Centre;
         _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
-        // Reuse the apron probe's static layer. Its shallow walk through
-        // the root misses the meshes nested below the shrine.
+        // The wet ground receives the capture but never renders into itself.
+        // Keep the fine work on screen. Only static silhouettes more than
+        // three metres across need drawing a second time in the cubemap.
         foreach (var tile in ground.GetChildren())
             if (tile is MeshInstance3D road) road.Layers |= Paving;
         var shrine = root.GetNode<Node3D>("Boudhanath");
-        foreach (var node in shrine.FindChildren("*", "GeometryInstance3D", true, false))
-            if (node is GeometryInstance3D stone) stone.Layers |= ApronReflection.Buildings;
+        foreach (var node in shrine.GetChildren())
+            if (node is MeshInstance3D { Mesh: not null } stone &&
+                stone.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly &&
+                stone.Mesh.GetAabb().Size.LengthSquared() > 9)
+                stone.Layers |= Monument;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
         // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.
         var mesh = new MultiMesh
@@ -142,7 +146,7 @@ internal sealed class StreetWeather
         if (near && (!_probe.Visible || _refresh <= 0 &&
             (eye.DistanceSquaredTo(_probe.Position) > 13 * 13 || Math.Abs(light - _light) > .38f)))
         {
-            var origin = _centre + radial.Normalized() * BoudhaPlan.Kora;
+            var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
             // UPDATE_ONCE needs a transform change even if only the light moved.
             _lift = -_lift;
             _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
@@ -150,7 +154,7 @@ internal sealed class StreetWeather
             _refresh = 9;
             _light = light;
         }
-        _probe.Intensity = _gloss * .83f;
+        _probe.Intensity = _gloss;
     }
 
     internal void Dispose()
