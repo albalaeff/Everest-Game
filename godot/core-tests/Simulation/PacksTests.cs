@@ -340,6 +340,36 @@ public class PacksTests
     }
 
     [Fact]
+    public void FillsMissingCampStockInAnOlderSaveWithoutChangingTheRest()
+    {
+        var (expedition, _, _, _) = Climb(WithKits);
+        var saved = ThroughJson(expedition);
+        var kept = JsonNode.Parse(saved.Rules[Packs.RuleName].GetRawText())!;
+        var stock = kept["camps"]![1]!["stock"]!.AsObject();
+        Assert.True(stock.Remove("first-aid"));
+        Assert.True(stock.Remove("rescue-kit"));
+        stock["food"] = 3;
+        var before = saved with { Rules = new Dictionary<string, JsonElement>(saved.Rules) { [Packs.RuleName] = JsonState.Parse(kept.ToJsonString()) } };
+        var clock = new MountainClock(60);
+        var oxygen = new OxygenSystem(Oxygen, clock);
+        var world = new PackWorld { At = 105 };
+        var resumed = new Packs(Numbers, world, world, oxygen);
+        var climb = Expedition.Resume(before, [clock, resumed, oxygen]);
+
+        var camp = resumed.Pack("anna").Stock!;
+        Assert.Equal(0d, camp[PackItem.FirstAid]);
+        Assert.Equal(0d, camp[PackItem.RescueKit]);
+        Assert.Equal(3d, camp[PackItem.Food]);
+        Assert.Null(camp[PackItem.Water]);
+
+        climb.Advance([Pack(PackItem.FirstAid, PackMove.Leave), Pack(PackItem.Food, PackMove.Take)]);
+        camp = resumed.Pack("anna").Stock!;
+        Assert.Equal(1d, camp[PackItem.FirstAid]);
+        Assert.Equal(2d, camp[PackItem.Food]);
+        Assert.Equal(0d, resumed.Pack("anna").Items[PackItem.FirstAid]);
+    }
+
+    [Fact]
     public void RefusesAPackOfMoreThanAClimberCarries()
     {
         Expect.Throws<ArgumentException>(

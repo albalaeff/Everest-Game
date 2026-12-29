@@ -234,6 +234,7 @@ public partial class City
                 await frames(3);
             }
             float left = 1, right = 0, path = 1, walk = 0, run = 0;
+            float widest = 0;
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
             {
@@ -277,6 +278,11 @@ public partial class City
                 height = Mathf.Min(height, _camera.GlobalPosition.Y - floor.Y);
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
                 if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
+                if (i is >= 46 and < 55)
+                {
+                    var ankles = _traveller.Legs[5] - _traveller.Legs[2];
+                    widest = Mathf.Max(widest, Mathf.Abs(ankles.Dot(Vector3.Right.Rotated(Vector3.Up, _yaw))));
+                }
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
                     throw new InvalidOperationException($"Lost traveller in follow shot {i}");
             }
@@ -287,6 +293,8 @@ public partial class City
             var viewport = GetViewport().GetVisibleRect().Size;
             float aspect = viewport.X / viewport.Y;
             GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3}");
+            GD.Print($"KTM FOLLOW reverse to sidestep peak lateral ankle span {widest:F3}m");
+            verify(widest is > .2f and < .93f, "side step gathers without splitting the stance");
             verify((.5f - right) * aspect > .105f && (.5f - left) * aspect < .15f &&
                 (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
             verify(path > .045f, "walking line clear of the torso");

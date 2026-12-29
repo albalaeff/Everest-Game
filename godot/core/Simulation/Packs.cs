@@ -104,7 +104,15 @@ public sealed class Packs : IRule, IFlasks
             }
             _packs[id] = new PackState(@base, items, used ?? NoneUsed);
         }
-        _camps = [.. save.Camps.Select(store => new CampState(store, new OrderedDictionary<PackItem, double>(store.Stock)))];
+        _camps = [.. save.Camps.Select(store =>
+        {
+            var stock = new OrderedDictionary<PackItem, double>(store.Stock);
+            foreach (var item in PackItems)
+            {
+                stock.TryAdd(item, 0);
+            }
+            return new CampState(store, stock);
+        })];
     }
 
     public JsonElement Save() =>

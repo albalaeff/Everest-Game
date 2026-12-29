@@ -34,11 +34,12 @@ public partial class City
         async Task Picture(string name)
         {
             if (render == null) return;
+            bool wasDisabled = viewport.Disable3D;
             viewport.Disable3D = false;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
             render("traverse-" + name, image);
-            viewport.Disable3D = true;
+            viewport.Disable3D = wasDisabled;
         }
         async Task Stage(Vector3 at, float yaw, bool outside = true)
         {
@@ -231,6 +232,15 @@ public partial class City
             KeyDown(Key.W);
             KeyDown(Key.Shift);
             int splashes = 0;
+            int draws = 0;
+            bool recording = false;
+            void PlantFrame()
+            {
+                if (render == null || viewport.Disable3D || _vault is not { } path ||
+                    Mathf.Abs(_progress - path.Plant) > .20f) return;
+                using var image = viewport.GetTexture().GetImage();
+                render($"traverse-{name}-support-{draws++:D2}", image);
+            }
             void Splash(Vector3 at, float power)
             {
                 if (_vault is { Hood: not null } path && at.DistanceTo(path.Hand) < .03f && power > .1f) splashes++;
@@ -242,6 +252,8 @@ public partial class City
                 // this gap by the time the runner arrives, try another available bay.
                 for (int i = 0; i < 38 && (edge - Player).Dot(way) > .76f; i++) await frames(1);
                 if (!TryVault(way, Speed(), out var route) || route.Hood != car) return false;
+                recording = car != null && render != null;
+                if (recording) RenderingServer.FramePostDraw += PlantFrame;
                 Tap(Key.Space);
                 bool active = false, picture = false, seen = false;
                 float error = 0, end = 9, last = 0, peak = 0, landingSpeed = 0;
@@ -258,6 +270,10 @@ public partial class City
                         last = _progress;
                         active = true;
                         route = path;
+                        // Observe the reach, contact and release on consecutive draws,
+                        // without inserting any extra physics ticks into the crossing.
+                        if (recording)
+                            viewport.Disable3D = Mathf.Abs(_progress - path.Plant) > .20f;
                         if (!picture && _progress >= path.Plant - .04f)
                         {
                             await Picture(name + "-plant");
@@ -290,7 +306,8 @@ public partial class City
                 verify(_ignoredCar == null && _emergencyDeck == null, name + " restores car collision");
                 if (car != null)
                 {
-                    GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes}");
+                    GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes} support draws={draws}");
+                    if (render != null) verify(draws >= 4, name + " continuous hand support sequence");
                     verify(_valley.Day.Wetness > .9f && splashes == 1, name + " one splash at the planted palm");
                 }
                 verify(end < .19f && landingSpeed > 1 && peak < .45f, name + " supported landing with momentum");
@@ -299,6 +316,11 @@ public partial class City
             finally
             {
                 if (car != null) _life.Contacts.PlayerSplash -= Splash;
+                if (recording)
+                {
+                    RenderingServer.FramePostDraw -= PlantFrame;
+                    viewport.Disable3D = true;
+                }
                 Release();
             }
         }
@@ -453,11 +475,30 @@ public partial class City
             finally { Release(); Clear(); }
         }
 
+        async Task MovingTraffic()
+        {
+            _stage = Lawn();
+            try
+            {
+                await Stage(Spot(0, 1.32f), 0);
+                Cart(-.24f, 0, 1, 0, 1.2f);
+                var cart = (AnimatableBody3D)_props[^1];
+                float begin = cart.Position.X;
+                await frames(8);
+                var from = Player + Vector3.Up * .39f;
+                using var ray = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Forward * .82f, Traffic);
+                using var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                verify(cart.Position.X > begin + .05f && hit.Count > 0 && hit["collider"].AsGodotObject() == cart &&
+                    !TryVault(Vector3.Forward, 5.55f, out _), "reject a moving traffic body in reach");
+            }
+            finally { Clear(); }
+        }
+
         try
         {
             if (render != null) viewport.Disable3D = true;
             var failures = new System.Collections.Generic.List<Exception>();
-            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Obstacles, Crowded })
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Obstacles, Crowded, MovingTraffic })
             {
                 try { await scenario(); }
                 catch (InvalidOperationException failure)

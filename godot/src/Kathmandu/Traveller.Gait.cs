@@ -101,12 +101,13 @@ internal sealed partial class Traveller
         float stride = -Mathf.Clamp(cycle, -half, half) * _distance * (1 - Mathf.SmoothStep(0, 1, t));
         float side = Mathf.Abs(way.X);
         var stance = limb.Idle.Origin;
-        // A leading leg opens, a following leg closes. Stagger the shoes front
-        // to back on diagonals so the ankles never have to pass through each other.
-        stance.X += limb.Side * .12f * side * side;
+        // The stride already opens the leading leg. Leave a small lateral
+        // allowance and stagger the shoes fore and aft when changing direction.
+        // Limit the requested reach here, before Footing locks the loaded shoe.
+        stance.X += limb.Side * .025f * side * side;
         stance.Z += limb.Side * way.X * .068f;
         stance += way * stride;
-        stance.X = limb.Side * Mathf.Max(.052f, limb.Side * stance.X);
+        stance.X = limb.Side * Mathf.Clamp(limb.Side * stance.X, .052f, .36f);
         target.X = Mathf.Lerp(limb.Idle.Origin.X, stance.X, weight);
         target.Z = Mathf.Lerp(limb.Idle.Origin.Z, stance.Z, weight);
         var flat = new Basis(Vector3.Up, -.22f * way.X * weight) * limb.Idle.Basis;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Everest.Simulation;
 using Everest.Simulation.Testing;
 using Xunit;
@@ -479,6 +480,21 @@ public class TentsSleepTests
 
 public class TentsSavesTests
 {
+    [Fact]
+    public void RefusesASavedOccupantOfAMissingCampBeforeChangingTheTents()
+    {
+        var (expedition, tents, _, _) = Camping.Camp();
+        expedition.Advance([Camping.GoIn("anna")]);
+
+        var before = tents.Save();
+        var invalid = JsonNode.Parse(before.GetRawText())!;
+        invalid["inside"]!.AsArray()[0]!["camp"] = "missing-camp";
+
+        Assert.Throws<ArgumentException>(() => tents.Load(JsonState.Parse(invalid.ToJsonString())));
+        Assert.Equal(before.GetRawText(), tents.Save().GetRawText());
+        Assert.Equal("base-camp", tents.Tent("anna")!.Camp);
+    }
+
     [Fact]
     public void GoesOnFromASaveAsItWasWhosInsideTheChoreHalfDoneTheGasLeft()
     {

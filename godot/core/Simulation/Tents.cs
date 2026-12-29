@@ -74,6 +74,15 @@ public sealed class Tents : IRule
     public void Load(JsonElement state)
     {
         var save = JsonState.To<TentsSave>(state);
+        var campIds = save.Camps.Select(camp => camp.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var dweller in save.Inside)
+        {
+            if (!campIds.Contains(dweller.Camp))
+            {
+                throw new ArgumentException($"{dweller.Id} is in a tent of {dweller.Camp}, which isn't a camp");
+            }
+        }
+
         _camps = [.. save.Camps.Select(camp => new CampState(camp))];
         _npcs = save.Npcs;
         _inside.Clear();
