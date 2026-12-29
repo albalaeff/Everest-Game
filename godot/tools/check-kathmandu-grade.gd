@@ -208,6 +208,7 @@ var roll_samples := 0
 var max_roll_error := 0.0
 var max_contact_error := 0.0
 var max_lock := 0.0
+var riding_at_distance := 0
 
 func collect_traffic():
     for node in current_scene.get_children():
@@ -275,6 +276,13 @@ func sample_traffic(tick: int):
         if not body.visible:
             continue
         shown += 1
+        var distance := body.get_node("Distance") as MeshInstance3D
+        if distance.visible:
+            var shell := body.get_node("Body") as MeshInstance3D
+            if not distance.transform.is_equal_approx(shell.transform):
+                fail("Suspension pose lost at distance", body.position)
+            if not shell.transform.is_equal_approx(Transform3D.IDENTITY):
+                riding_at_distance += 1
         var places := hubs_of(body)
         var hubs := body.get_children().filter(func(part): return str(part.name).begins_with("Wheel"))
         if places.size() < 2 or hubs.size() != places.size():
@@ -288,6 +296,9 @@ func sample_traffic(tick: int):
     check_batches()
 
 func report_traffic():
+    print("KTM traffic sprung distance samples=", riding_at_distance)
+    if riding_at_distance == 0:
+        fail("No moving distance bodies sampled", feet.position)
     print("KTM traffic total=", traffic.size(), " of ", fleet.size(), " min moving=", min_moving,
         " max visible=", max_visible, " rolling samples=", roll_samples, " max lock=", max_lock,
         " roll error m=", max_roll_error, " contact error m=", max_contact_error)
@@ -848,6 +859,7 @@ func check():
         fail("Expedition triangle budget", car.position)
     check_mesh()
     check_parked()
+    check_roadside_bikes()
     check_roads()
     print("KTM confirmed seam pairs=", seam_pairs)
     if not current_scene.call("CheckStreetSupport"):
@@ -966,6 +978,11 @@ func check_parked():
         var expected := 6 if label == "Freight" else 4 if label == "Bus" else (3 if label in ["Rickshaw", "Tempo"] else 2)
         if wheels.size() != expected:
             fail("Missing parked wheels", here)
+        if body.has_node("WheelFar0") and wheels.size() == 2:
+            # Distance includes a straight fork. Its wheel belongs on that axis.
+            var front := body.get_node("WheelFar0") as MeshInstance3D
+            if not front.basis.is_equal_approx(far.basis) or absf((far.transform.affine_inverse() * front.position).x) > .001:
+                fail("Parked front wheel turned away from distant fork", here)
         for part in wheels:
             var wheel := part as MeshInstance3D
             var patch := wheel.global_transform * Vector3(0, wheel.mesh.get_aabb().position.y, 0)
@@ -975,6 +992,49 @@ func check_parked():
             if gap > (0.009 if wheels.size() == 2 else 0.001) or wheel.visibility_range_end != shell.visibility_range_end:
                 fail("Parked contact or visibility", patch)
     print("KTM parked vehicles=", berths.size(), " tyre contacts=", contacts, " max gap=", worst)
+
+# The rows along house fronts use different meshes from the airport stands.
+# Look for tyre material at both road contacts in each shared mesh, once per type.
+func check_roadside_bikes():
+    var meshes := {}
+    var rows := {}
+    var counts := Vector2i.ZERO
+    for child in current_scene.get_children():
+        var node := child as MultiMeshInstance3D
+        if not node or node.visibility_range_end not in [26.0, 120.0]:
+            continue
+        var mat := node.material_override as ShaderMaterial
+        if not mat or not mat.shader or mat.shader.resource_path != "res://shaders/car_body.gdshader":
+            continue
+        var batch := node.multimesh
+        var far := node.visibility_range_begin == 26.0
+        var box := batch.custom_aabb
+        var count := batch.instance_count
+        if not box.has_volume() or node.visibility_range_begin != (26.0 if far else 0.0) or node.visibility_range_end != (120.0 if far else 26.0):
+            fail("Invalid roadside bike visibility range or bounds", box.get_center())
+        counts[int(far)] += count
+        rows[box] = rows.get(box, 0) + (-count if far else count)
+        var mesh := batch.mesh
+        if meshes.has(mesh):
+            continue
+        meshes[mesh] = true
+        var data := mesh.surface_get_arrays(0)
+        var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+        var finish: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+        var low := Vector2(INF, INF)
+        for i in points.size():
+            if roundi(finish[i].x) == 17 and absf(points[i].z) > .4:
+                var axle := int(points[i].z > 0)
+                low[axle] = minf(low[axle], points[i].y)
+        var triangles := mesh.get_faces().size() / 3
+        print("KTM roadside far=", far, " tyre lows=", low, " triangles=", triangles)
+        if maxf(absf(low.x), absf(low.y)) > .02:
+            fail("Missing roadside tyre contact", box.get_center())
+        if mesh.get_surface_count() != 1 or (far and triangles > 5000):
+            fail("Roadside bike batch budget", box.get_center())
+    print("KTM roadside near/far=", counts, " meshes=", meshes.size(), " blocks=", rows.size())
+    if meshes.size() != 4 or counts.x == 0 or counts.x != counts.y or rows.values().any(func(n): return n != 0):
+        fail("Mismatched roadside bike ranges or bounds", AIRPORT)
 
 # The headless dummy renderer
 # tracks counts and custom bounds, but returns zeroes for instance buffer reads.

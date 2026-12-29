@@ -66,6 +66,12 @@ The [cabin shader](../godot/shaders/vehicle_cabin.gdshader) reads linear vertex 
 
 [Instruments.svg](../godot/vehicles/Instruments.svg) is an original 1024² atlas of paths with no font dependencies. The top half holds the rev counter and speedometer. Each spans 4.56 radians from zero to 6,000 rpm or 180 km/h. The lower half holds the radio and compass. The direction arrow follows the chassis heading relative to map north. The tuning scale and climate controls are decorative. When moving the display, update the recess, artwork transform and sightline check in [check_fleet.gd](../godot/tools/check_fleet.gd) together.
 
+### What changes with distance
+
+In moving traffic, `Body` and `Distance` follow the same suspension pitch, roll and street reflection travel. Both use separate wheels on the live hubs. Only `Proxy` includes tyres, so it follows the axle pose directly. A batch carries linear paint RGB and the vehicle's wear in custom alpha. Vertex alpha still describes light reaching the surface.
+
+Along house fronts, [ParkedTransport](../godot/src/Kathmandu/ParkedTransport.cs) assembles each bike twice and reuses both meshes across the city. Up close the fork and wheel turn together. At 26 m the straight fork in `Distance` needs both `WheelFar` meshes on the original hubs. The two batches use identical bounds so the entire row switches together, then leaves view at 120 m.
+
 ## 4. Surfaces, lamps and people
 
 - [car_body](../godot/shaders/car_body.gdshader) draws all of a car but its glass in one call: paint with flakes, orange peel and a clear coat, chrome, rubber, cloth, lamps. Dust gathers at the sills and in the corners, more on an older car (`wear`). A car's paint, wear, plate and lamps are instance uniforms, so the whole fleet shares one material; cars far away are one MultiMesh a kind, which carries the paint.
@@ -124,6 +130,8 @@ XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_CHECK="$(mktemp -d)" EVEREST_KTM_DOOR=1
 gets into the 4×4 and out of it from every side, in both views, with a wall on one side, on both and a little way off (a minute). `EVEREST_KTM_DOOR=own` or `outside` plays it once, to film with `--write-movie`.
 
 The [Vehicle art](../.github/workflows/vehicle-art.yml) check runs the first two on Windows. The grade walk follows every wheel in the traffic (rolling to a hundredth of a millimetre, on the road to 0.03 mm), drives and brakes the 4×4 on both slopes, dry and wet.
+
+The grade check also compares both body poses in motion and looks for tyre material at both axles of the assembled roadside bikes. Vehicle art prints the same four cars at each level in `FLEET ROW` JPEG samples. The final 56-car comparison changes only wear to check that the shader reads it from the batch.
 
 **For a close look**, build with `-p:CheckBazaar=true` and open the fleet lab, a bare street with the real cars and people. It loads in seconds, where the whole city takes a minute and 11 GB on a processor:
 
