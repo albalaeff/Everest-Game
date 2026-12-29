@@ -9,6 +9,10 @@ uniform vec3 haze;
 uniform float density;
 uniform float ground = 0.0;
 uniform float farthest = 1900.0;
+uniform float spray;
+uniform float steam;
+uniform float paving_height;
+uniform vec2 drift;
 
 void vertex() {
     POSITION = vec4(VERTEX.xy, 0.0, 1.0);
@@ -32,6 +36,28 @@ void fragment() {
         float patchiness = textureLod(cloud_noise, uv, 0.0).r;
         float weight = 1.0 - smoothstep(0.0, 36.0, middle.y);
         veil = (1.0 - exp(-density * path)) * weight * (.20 + .36 * patchiness);
+    }
+    // A second, shallow layer follows the local road grade. Only count ray
+    // length before the first opaque surface. Cap the path and optical depth
+    // independently so an alley or shop cannot fill with a white screen.
+    if (spray + steam > 0.001 && reach > 1.8) {
+        vec2 limits = (vec2(-0.16, 1.52) + paving_height - eye.y - ground) / slope;
+        float start = max(min(limits.x, limits.y), 1.8);
+        float finish = min(max(limits.x, limits.y), min(reach, 64.0));
+        if (finish > start) {
+            vec3 middle = eye + ray * (0.5 * (start + finish));
+            float height = clamp(middle.y + ground - paving_height, 0.0, 1.52);
+            vec2 uv = middle.xz * 0.026 + drift * 22.0;
+            float fine = textureLod(cloud_noise, uv, 0.0).g;
+            float layer = spray * 0.0042 * (0.5 + fine);
+            if (steam > 0.001) {
+                vec2 plume = uv * 2.0 + vec2(fine * 0.12, height * 0.12 - TIME * 0.043);
+                float vapour = textureLod(cloud_noise, plume, 0.0).r;
+                layer += steam * 0.015 * smoothstep(0.52, 0.84, vapour) * exp(-height * 2.0);
+            }
+            float amount = min(0.13, layer * (finish - start) * (1.0 - smoothstep(0.0, 1.52, height)));
+            veil += amount * (1.0 - veil);
+        }
     }
     ALBEDO = haze;
     ALPHA = veil;

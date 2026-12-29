@@ -160,10 +160,18 @@ internal sealed class Troupe
         {
             if (ConversationBeat.Expressive(f.Clip)) live.Room = Room(f);
             var pose = _pixels.AsSpan(live.Row * _width * 4, _width * 4);
-            float rain = f.Sheltered ? 0 : Weather?.Rain ?? 0;
-            float gust = f.Sheltered || Weather is null ? 0 :
-                Everest.Core.Kathmandu.Breeze.Gust(at.X, at.Z, _windTime, rain);
-            var wind = new System.Numerics.Vector2(.91f, .42f) * (1.65f * gust);
+            float rain = 0;
+            var wind = System.Numerics.Vector2.Zero;
+            if (!f.Sheltered && seat is null && Weather is { } day)
+            {
+                float exposed = 1 - StreetWeather.CoverAt(at + Vector3.Up * 1.4f);
+                rain = day.Rain * exposed;
+                var flow = new System.Numerics.Vector2(day.WindX, day.WindZ);
+                float speed = flow.Length();
+                // Street gusts travel down the lines of flags. Each loose hem lags its own seam.
+                float gust = Everest.Core.Kathmandu.Breeze.Gust(at.X, at.Z, _windTime - .45f * (f.Seed % 1), rain);
+                wind = flow * (exposed * (1.3f + .105f * Min(10, speed)) * gust / Max(1, speed));
+            }
             live.Pose(f, acting, _dt, _player, _you, _shod, _legs, ground, pose[..(f.Look.Rig.Count * 12)], pose[^8..], wind, rain);
             live.WriteFace(pose[^20..^8]);
             Posed?.Invoke(f, acting);
@@ -174,9 +182,10 @@ internal sealed class Troupe
         var basis = seat?.Basis ?? new Basis(Vector3.Up, f.Yaw + (f.Passer?.Swivel ?? 0)).Scaled(Vector3.One * f.Size);
         var (a, b, t) = live is { Drawn: true } ? (-1 - live.Row, -1 - live.Row, 0f) : f.Rows();
         bool through = seat is null && ((_eye - at) with { Y = 0 }).Length() < Clear && _eye.Y < at.Y + 2 * f.Size;
-        if (!through) Put(_shown[look][level], basis, at, f, a, b, t);
+        float wet = f.Sheltered || seat is not null ? 0 : Weather?.Wetness ?? 0;
+        if (!through) Put(_shown[look][level], basis, at, f, a, b, t, wet);
         f.Shown = _frame;
-        if (level < 2) Put(_shown[look][Cast], basis, at, f, a, b, t);
+        if (level < 2) Put(_shown[look][Cast], basis, at, f, a, b, t, wet);
         if (d < 45 && seat is null) Pool(at, f.Yaw, .62f * f.Size, pool);
     }
 
@@ -193,7 +202,7 @@ internal sealed class Troupe
         return Mathf.SmoothStep(.54f, 1.05f, nearest);
     }
 
-    private void Put(Batch batch, Basis basis, Vector3 at, Figure f, float a, float b, float t)
+    private void Put(Batch batch, Basis basis, Vector3 at, Figure f, float a, float b, float t, float wet)
     {
         int o = batch.Filled++ * Stride;
         if (o + Stride > batch.Rows.Length) Array.Resize(ref batch.Rows, batch.Rows.Length * 2);
@@ -203,8 +212,7 @@ internal sealed class Troupe
         (row[4], row[5], row[6], row[7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y);
         (row[8], row[9], row[10], row[11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z);
         // The fractional part never spills into the prop mask, even in a downpour.
-        float rain = f.Sheltered ? 0 : Weather?.Rain ?? 0;
-        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props + .375f * rain);
+        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props + .375f * wet);
         (row[16], row[17], row[18], row[19]) = (a, b, t, f.Seed);
     }
 

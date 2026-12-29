@@ -68,3 +68,23 @@ square_light={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+Wetness={
+"type": "float",
+"value": 0.0
+}
+city_weather={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+city_roof_window={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+city_roof_map={
+"type": "sampler2D",
+"value": ""
+}
+city_rain_eye={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

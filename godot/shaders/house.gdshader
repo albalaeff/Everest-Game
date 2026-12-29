@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley;
 #include "square_light.gdshaderinc"
+#include "res://shaders/city_weather.gdshaderinc"
 
 // Kathmandu's houses (src/Kathmandu/Houses). A part is modelled once in fractions of its size plus
 // metres that never stretch (CUSTOM0). COLOR is the first tint and, in alpha, the index of the second.
@@ -89,20 +90,30 @@ void vertex() {
     tint = role < .5 ? first : role < 1.5 ? other : pow(TABLE[int(role + .5) - 2], vec3(2.2));
     float s = INSTANCE_CUSTOM.b, t = clamp(VERTEX.y + .5, 0., 1.);
     shade = UV2.y * (s <= 1. ? s : s <= 2. ? mix(1., s - 1., t) : mix(s - 2., 1., t));
+    if (kind == 12. && INSTANCE_CUSTOM.a < 0.) {
+        // Fittings.Cable: x runs from exactly 0 to 1, z across the span.
+        // Its parabolic sag is unchanged at the pins. Short drops flex less.
+        float span = 4. * VERTEX.x * (1. - VERTEX.x);
+        float phase = TIME * 1.6 + luck * TAU + size.y * 3.2 + MODEL_MATRIX[3].y;
+        float push = dot(city_weather.zw, ahead.xz) * (.007 + .003 * sin(phase));
+        VERTEX.z += span * push * smoothstep(.02, .8, size.y) / size.z;
+    }
     if (kind == 25. || kind == 26.) { // Garden trees in the lee of the houses
         float phase = TIME * 1.2 - dot(world.xz, vec2(.078, .036));
-        float bend = (sin(phase) + .27 * sin(phase * 2.6)) * t * t * (.035 + .037 * rainfall);
+        float bend = (sin(phase) + .27 * sin(phase * 2.6)) * t * t * (.033 + .004 * length(city_weather.zw));
         if (kind == 26.)
             bend += .011 * UV.y * (sin(phase - .32) + .4 * sin(4.2 * phase + world.y * 2.));
         // The same small crook runs through the leader and all its attachments.
         float yaw = seed * 37. + t * 8.;
         VERTEX.xz += vec2(sin(yaw), cos(yaw * .77)) * (.072 * t * t) / size.xz;
-        vec2 wind = vec2(.78, .36) * bend;
+        vec2 wind = city_weather.zw * (bend / max(1., length(city_weather.zw)));
         VERTEX.xz += vec2(dot(right.xz, wind), dot(ahead.xz, wind)) / size.xz;
     }
     if (kind == 13.) { // Washing and stock stir a little.
         float w = TIME * 1.4 + world.x * .9 + world.z * 1.3;
-        VERTEX += NORMAL / size * .02 * (sin(w) + .5 * sin(w * 2.3)) * UV.y;
+        vec2 axis = normalize((mat3(MODEL_MATRIX) * NORMAL).xyz).xz;
+        float pressure = .012 + .0022 * abs(dot(city_weather.zw, axis));
+        VERTEX += NORMAL / size * pressure * (sin(w) + .5 * sin(w * 2.3)) * UV.y;
     }
 }
 
@@ -115,6 +126,10 @@ void fragment() {
     vec3 mid = texture(grain, uv * .19 + wide.xy * .025).rgb;
     float grit = texture(grain, uv * 1.7).r;
     float power = dusk * (1. - outage);
+    // The broad response survives the hand-off to distant shells. Resolve
+    // shelter and fine runoff only where a player can see the differences.
+    float damp = max(Wetness, .4 * rainfall);
+    if (damp > 0. && far < 36.) damp *= mix(city_exposure(world), 1., smoothstep(28., 36., far));
     float age = fract(seed * 7.31);
     float rough = .84, metal = 0., relief = 0., shine = .4, dirt = 1.;
     vec3 glow = vec3(0.);
@@ -239,7 +254,7 @@ void fragment() {
         float grazing = pow(1. - clamp(dot(VIEW, NORMAL), 0., 1.), 3.);
         base += mix(vec3(.022, .028, .03), vec3(.13, .20, .26), smoothstep(-.05, .8, ray.y)) * (.32 + .9 * grazing);
         base *= .82 + .3 * mid.g;
-        rough = mix(.12, .07, rainfall);
+        rough = mix(.12, .07, damp);
         shine = .7;
         float lit = step(.52, hash(vec2(seed * 71., 1.))) * power;
         glow = mix(vec3(1., .56, .22), vec3(.72, .82, .88), step(.72, dye)) * lit * mix(.62, .26, cloth) * (.75 + .25 * pane.y);
@@ -275,7 +290,7 @@ void fragment() {
         base *= vec3(.91, 1.06, 1.) * (.87 + .19 * grit + .13 * pane.y);
         base *= 1. + detail * (.45 * (1. - smoothstep(.01, .062, rib)) + .16 * lateral - .17 * rib);
         glow = base * .16 * open * (1. - dusk);
-        rough = mix(.69, .43, rainfall);
+        rough = mix(.69, .43, damp);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
         base = (tint * 1.9 + .06) * texture(shutter, uv / 2.1).rgb * 1.15;
         float slat = cos(uv.y * 6.2832 / .085);
@@ -401,7 +416,21 @@ void fragment() {
         float wet = 1. - smoothstep(.1, 1.1 + .9 * wide.r, high);
         base = mix(base, base * vec3(.42, .39, .34), wet * (.35 + .5 * mid.g));
         base = mix(base, vec3(.055, .075, .032), wet * smoothstep(.55, .85, wide.g) * .55 * age);
-        rough = mix(rough, rough * .72, rainfall);
+        float vertical = 1. - abs((mat3(INV_VIEW_MATRIX) * NORMAL).y);
+        float tracks = 0.;
+        if (damp > 0. && far < 30. && vertical > .3) {
+            vec2 falls = vec2(.085 * uv.x + .008 * wide.r, uv.y * .004);
+            tracks = smoothstep(.55, .83, textureLod(grain, falls, 0.).g * .79 + wide.g * .21)
+                   * (1. - smoothstep(15., 30., far));
+        }
+        float flow = damp * (.94 - vertical * (.56 - .56 * tracks));
+        base *= 1. - flow * .18;
+        rough *= 1. - flow * .29;
+        shine += .065 * flow;
+    } else if (kind == 6. || kind == 7. || kind == 13. || kind == 15. || kind == 27.) {
+        bool cloth = kind == 13. || kind == 27.;
+        base *= 1. - damp * (cloth ? .22 : .1);
+        rough *= 1. - damp * (cloth ? .17 : .24);
     }
     if (shell.x > .5 && high > shell.y) {
         // Windows and floor lines painted on a body too far off for its real ones.

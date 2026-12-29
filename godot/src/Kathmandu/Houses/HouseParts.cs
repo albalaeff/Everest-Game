@@ -25,6 +25,7 @@ internal sealed class HouseParts
     private readonly List<Color> _accents = [];
     internal ShaderMaterial Surface { get; }
     internal int Pieces { get; private set; }
+    internal RainCover Roofs { get; } = new();
 
     /// <summary>The foot of the building being placed. Damp, splashes and floor lines are measured from it.</summary>
     internal float Sill { get; set; }
@@ -69,6 +70,14 @@ internal sealed class HouseParts
     internal void Add(Part part, Vector3 p, Vector3 size, Basis turn, Color first, Color second, int reach,
         float seed = 0, float shade = 1, Skin given = Skin.Plaster, int code = 0)
     {
+        // Record the actual overhangs before the pieces are batched.
+        if (part is (Part.Awning or Part.Lean or Part.RoundSlab or Part.Chajja) && size.Z > 0)
+            Roofs.Add(p + turn.Z * (.5f * size.Z), turn, size.X, size.Z,
+                part is Part.Awning or Part.Lean ? size.Y : 0);
+        else if (part == Part.Canopy)
+            Roofs.Add(p + Vector3.Up * (.5f * size.Y - .36f), turn, size.X * 1.1f, Math.Abs(size.Z) * 1.11f, .36f);
+        else if (part == Part.Block && size is { Y: > .05f and < .42f, X: > 1, Z: > .5f } && p.Y > Sill + 2)
+            Roofs.Add(p + Vector3.Up * (.5f * size.Y), turn, size.X, size.Z);
         // Rails, tanks and slabs less than a metre across: the shells, roofs and big blocks carry the skyline.
         float middle = size.X + size.Y + size.Z - size[(int)size.MaxAxisIndex()] - size[(int)size.MinAxisIndex()];
         if (reach == Always && (part == Part.Block ? middle < 1 : part is not (Part.Shell or Part.Gable or Part.Hip))) reach = Skyline;
@@ -88,7 +97,9 @@ internal sealed class HouseParts
         var mid = (a + b) / 2;
         var key = ((int)MathF.Floor(mid.X / block), (int)MathF.Floor(mid.Z / block), Part.Cable, reach);
         if (!_cells.TryGetValue(key, out var cell)) _cells.Add(key, cell = []);
-        cell.Add(new(new(new Basis(along, Vector3.Up * sag, side), a), new(weight, 0, 0, 0), new(0, 0, 1, 0)));
+        // The cable has its own baked enamel finish. Mark the spare finish
+        // slot so only these pinned spans respond to crosswind in house.gdshader.
+        cell.Add(new(new(new Basis(along, Vector3.Up * sag, side), a), new(weight, 0, 0, 0), new(0, 0, 1, -1)));
         Pieces++;
     }
 

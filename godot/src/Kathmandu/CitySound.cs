@@ -9,6 +9,7 @@ internal sealed class CitySound
     private readonly CityAmbience _ambience;
     private readonly VehicleSound _vehicle;
     private readonly StreetStride _stride = new();
+    private readonly StreetLanding _landing = new();
     private readonly AudioStream _open = CityRecordings.Load("bagOpen"), _close = CityRecordings.Load("bagClose");
     private readonly AudioStreamPlayer _zip = new()
     {
@@ -59,8 +60,10 @@ internal sealed class CitySound
         bool inside, float rain, RoadContacts contacts)
     {
         float metres = new Vector2(travel.X, travel.Z).Length();
-        if (_stride.Advance(metres, dt, supported))
-            contacts.Foot(position, inside, rain, player: true, speed: metres / dt);
+        bool step = _stride.Advance(metres, dt, supported);
+        bool landing = _landing.Advance(dt, travel.Y, supported);
+        if ((step || landing) && dt > 0 && metres <= dt * 8)
+            contacts.Foot(position, inside, rain, player: true, speed: metres / dt, landing: landing);
     }
 
     internal void Update(float dt, ExpeditionCar car, bool cabin, bool inside, Vector3 player,
@@ -68,7 +71,7 @@ internal sealed class CitySound
     {
         life.ListenFrom(inside, cabin);
         _traffic.VolumeDb = inside ? -28 : cabin ? -23 : -15;
-        _ambience.Update(dt, inside, cabin, day, player);
+        _ambience.Update(dt, inside, cabin, day, player, car);
         _vehicle.Update(dt, car, cabin, day.Rain);
     }
 }

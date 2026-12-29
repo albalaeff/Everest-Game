@@ -49,6 +49,8 @@ public sealed class WatchPages
 
     private readonly List<TrackStretch> _recorded = [new(0)];
     private double _nextFix;
+    private bool _hasCurrentFix;
+    private bool _trackNeedsFix;
     private (double Seconds, double Metres) _skipped;
     private (double Elapsed, double Done, double Along)? _pausedAt;
 
@@ -73,7 +75,8 @@ public sealed class WatchPages
         }
         _nextFix = FixSeconds;
         var fix = reading();
-        if (fix.Reading.Fix)
+        _hasCurrentFix = fix.Reading.Fix;
+        if (_hasCurrentFix)
         {
             Fix = fix;
         }
@@ -108,10 +111,18 @@ public sealed class WatchPages
     /// <summary>Records <paramref name="along"/>, a share of the ground, while the activity runs.</summary>
     public void Track(double along)
     {
-        if (_pausedAt is null)
+        if (Paused || (_trackNeedsFix && !_hasCurrentFix))
         {
-            _recorded[^1].Include(along);
+            return;
         }
+
+        if (_trackNeedsFix)
+        {
+            _recorded.Add(new TrackStretch(along));
+            _trackNeedsFix = false;
+            return;
+        }
+        _recorded[^1].Include(along);
     }
 
     /// <summary>Start: pauses the activity, or starts it again where the climber is now.</summary>
@@ -126,7 +137,12 @@ public sealed class WatchPages
         }
         // Exclude route movement in either direction while the activity was paused.
         _skipped = (_skipped.Seconds + Math.Max(0, elapsed - paused.Elapsed), _skipped.Metres + (done - paused.Done));
-        _recorded.Add(new TrackStretch(along));
+        // A retained display fix can be on the other side of a paused gap.
+        _trackNeedsFix = !_hasCurrentFix;
+        if (!_trackNeedsFix)
+        {
+            _recorded.Add(new TrackStretch(along));
+        }
         _pausedAt = null;
     }
 }

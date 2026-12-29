@@ -10,6 +10,7 @@ namespace Everest.Kathmandu;
 internal sealed class CityAmbience
 {
     private readonly AudioStreamPlayer _interior, _rain;
+    private readonly RainSound _rainSound;
     private readonly AudioStreamPlayer3D _pickup, _street, _market, _river;
 
     internal CityAmbience(Node root)
@@ -41,15 +42,19 @@ internal sealed class CityAmbience
 
         _interior = Surround("InteriorAmbience", "interior");
         _rain = Surround("RainAmbience", "rain");
+        _rainSound = new RainSound(root, _rain);
         _pickup = Source("PickupAmbience", "pickup", .44f);
         _street = Source("StreetAmbience", "street", .32f);
         _market = Source("MarketAmbience", "market", .55f);
         _river = Source("RiverAmbience", "river", .6f);
     }
 
-    internal void Pause(bool paused) =>
+    internal void Pause(bool paused)
+    {
         _interior.StreamPaused = _rain.StreamPaused = _pickup.StreamPaused = _street.StreamPaused =
             _market.StreamPaused = _river.StreamPaused = paused;
+        _rainSound.Pause(paused);
+    }
 
     // Bias the image towards nearby carriageways. At junctions the direction
     // turns continuously between approaches. Overlapping roads never add gain.
@@ -72,13 +77,13 @@ internal sealed class CityAmbience
         return sum > 0 ? (centre / sum, loudest) : (p, 0);
     }
 
-    internal void Update(float dt, bool inside, bool cabin, CityDay day, Vector3 player)
+    internal void Update(float dt, bool inside, bool cabin, CityDay day, Vector3 player, ExpeditionCar car)
     {
         var p = player with { Y = 0 };
         bool canopy = RoadContacts.Canopy(p);
         float courtyard = Mathf.SmoothStep(-4, 0, StreetDetail.Inset(StreetDetail.Yard(p)));
         float outside = (inside ? .14f : cabin ? .34f : 1) * (1 - .79f * courtyard);
-        float rain = day.Rain * (inside ? .14f : cabin ? .44f : canopy ? .52f : 1);
+        float rain = _rainSound.Step(dt, inside, cabin, day, player, car);
 
         // The hall spills out of the doors under the canopy. Crossfade between
         // the taxi rank and through traffic at equal power on the airport spur.

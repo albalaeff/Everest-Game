@@ -200,9 +200,17 @@ public partial class City
         GetViewport().Disable3D = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         bool failed = false;
+        if (ask.Contains("heads"))
+        {
+            string folder = OS.GetEnvironment("EVEREST_KTM_HEADS");
+            failed = !await Portraits((name, image) =>
+            {
+                if (folder.Length != 0) System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".jpg"), image);
+            });
+        }
         if (ask.Length == 1 || ask.Contains("stupa"))
         {
-            foreach (var fault in CheckClothing(_troupe.Looks))
+            foreach (var fault in CheckClothing(_troupe.Looks).Concat(CheckPortraits(_troupe.Looks)))
             {
                 GD.Print("KTM CROWD FAIL " + fault);
                 failed = true;

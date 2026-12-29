@@ -20,39 +20,17 @@ internal sealed partial class Wardrobe
         int body = Surface("_body"), head = Surface("_head");
         if (body < 0 || head < 0 || source.GetBlendShapeCount() != 0) return source;
 
-        Rig.Skin Read(int surface)
-        {
-            using var a = source.SurfaceGetArrays(surface);
-            var points = a[(int)ArrayType.Vertex].AsVector3Array();
-            return new()
-            {
-                Points = points, Normals = a[(int)ArrayType.Normal].AsVector3Array(), Blink = new float[points.Length],
-                Uv = a[(int)ArrayType.TexUV].AsVector2Array(), Index = a[(int)ArrayType.Index].AsInt32Array(),
-                Bones = a[(int)ArrayType.Bones].AsInt32Array(), Weights = a[(int)ArrayType.Weights].AsFloat32Array()
-            };
-        }
-
-        var names = new Dictionary<string, int>();
-        var bind = new Transform3D[skin.GetBindCount()];
-        var native = new int[bind.Length];
-        for (int i = 0; i < bind.Length; i++)
-        {
-            int bone = skin.GetBindBone(i);
-            if (bone < 0) bone = bones.FindBone(skin.GetBindName(i));
-            if (bone < 0) return source;
-            native[i] = bone;
-            names[bones.GetBoneName(bone).ToString()] = i;
-            bind[i] = skin.GetBindPose(i).AffineInverse().Orthonormalized();
-        }
-        int Joint(string name) => names.GetValueOrDefault("Bip01 " + name, -1);
         string id = source.SurfaceGetMaterial(body).ResourceName[..4];
-        var rig = new Rig
-        {
-            Id = id, Woman = id.StartsWith('f'), Body = Read(body), Head = Read(head), Bind = bind, Count = bind.Length,
-            Parent = native.Select(b => Array.IndexOf(native, bones.GetBoneParent(b))).ToArray(),
-            Pelvis = Joint("Pelvis"), Spine = Joint("Spine"), Spine1 = Joint("Spine1"),
-            Spine2 = Joint("Spine2"), Neck = Joint("Neck"), Crown = Joint("Head")
-        };
+        var rig = NativeRig(source, head, skin, bones, out var names);
+        if (rig == null) return source;
+        rig.Id = id;
+        rig.Woman = id.StartsWith('f');
+        rig.Body = ReadSurface(source, body);
+        int Joint(string name) => names.GetValueOrDefault("Bip01 " + name, -1);
+        rig.Pelvis = Joint("Pelvis");
+        rig.Spine = Joint("Spine");
+        rig.Spine1 = Joint("Spine1");
+        rig.Spine2 = Joint("Spine2");
         if (rig.Body.Bones.Length != rig.Body.Points.Length * 4 || rig.Head.Bones.Length != rig.Head.Points.Length * 4 ||
             new[] { rig.Pelvis, rig.Spine, rig.Spine1, rig.Spine2, rig.Neck, rig.Crown }.Contains(-1)) return source;
         for (int s = 0; s < 2; s++)
@@ -67,9 +45,19 @@ internal sealed partial class Wardrobe
             var (leg, knee, foot) = rig.Legs[s];
             if (new[] { rig.Collar[s], arm, elbow, hand, leg, knee, foot }.Contains(-1) || rig.Parent[arm] < 0) return source;
         }
+        int seed = (int)job + 17;
+        foreach (char c in id) seed = (seed * 31 + c) % 997;
+        var face = NativeMaterial(rig, names, source.SurfaceGetMaterial(head) as BaseMaterial3D,
+            source.SurfaceGetMaterial(body) as BaseMaterial3D, seed);
         var tailor = new Wardrobe(rig);
+        if (face != null) tailor.Sculpt(seed, job == WorkCut.Seller ? Role.Keeper : Role.Shopper);
         tailor.WorkClothes(job);
-        return tailor.Skinned(source, body, job == WorkCut.Uniform);
+        var fine = face == null ? null : tailor.Portrait();
+        bool uniform = job == WorkCut.Uniform;
+        var mesh = tailor.Skinned(source, body, uniform);
+        // Removing the old body shifts the later imported surfaces down by one.
+        if (face != null && fine != null) tailor.ReplaceHead(mesh, head - (!uniform && body < head ? 1 : 0), fine, face);
+        return mesh;
     }
 
     private void WorkClothes(WorkCut job)
@@ -148,8 +136,8 @@ internal sealed partial class Wardrobe
         }, 8, n, new(width, height), new(0, y, -.2f));
     }
 
-    // Reuse the head, hair, hat and any equipment exactly as imported. The street
-    // skeleton drives the surviving body triangles and each new fabric surface.
+    // Retain the imported hair, hat and equipment. The street skeleton drives
+    // the surviving body triangles and each new fabric surface.
     private ArrayMesh Skinned(ArrayMesh source, int body, bool uniform)
     {
         var mesh = (ArrayMesh)source.Duplicate();

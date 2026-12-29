@@ -125,6 +125,7 @@ internal sealed class Alleyway
         Block(x0, x1, floor, top, back, back + .25f, wall, Skin.Lime);
         Put(Part.Casement, .2f, 4.4f, back, new(.9f, 1.1f, 1), wall, timber, turn: MathF.PI);
         Tiles(x0, x1, top - .1f, (front + back) / 2, .72f, (front - back) / 2 + .42f, (front - back) / 2 + .3f, new("8a4a38"));
+        _parts.Roofs.Add(At((x0+x1)/2, top, (front+back)/2), _turn, x1-x0, front-back+.72f);
         Solid(x0, x1, foot, top, back, front);
         Lamp(1, 2.35f, -1.6f);
         Plants(1, -3.8f, .8f, new("8a3f34"));
@@ -150,6 +151,7 @@ internal sealed class Alleyway
         }
         Block(x0, x1, top, top + .09f, z0 - .08f, front + .08f, new("6f3a2c"), Skin.Carved);
         Tiles(x0, x1, top + .06f, front - thick / 2, .36f, thick / 2 + .42f, thick / 2 + .42f, new("7d4636"));
+        _parts.Roofs.Add(At((x0+x1)/2, top+.15f, front-thick/2), _turn, x1-x0, thick+.84f);
         Put(Part.Notice, 0, crown + .36f, front + .045f, new(1.62f, .27f, 1), Dark, Dark, seed: School);
         Lamp(-1, 2.6f, -2.6f);
         const float basil = -6.7f;
