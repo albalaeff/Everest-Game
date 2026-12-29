@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Everest.Core.Kathmandu.Crowds;
 using Everest.Kathmandu.Asan;
 using Everest.Kathmandu.Crowds;
-using Passing = Everest.Core.Kathmandu.Crowds.Passing;
+using PassageMode = Everest.Core.Kathmandu.Crowds.Passing;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -95,7 +95,7 @@ public partial class City
                     for (int i = 0; i < 4; i++) Somebody(-1.05f + i * .7f + (row % 2) * .35f, -row * .72f, 37 + 97 * (row * 4 + i));
             }
             else { Somebody(-.43f, 0, 15); Somebody(.43f, 0, 190); }
-            var pass = dense ? Passing.Push : Passing.Squeeze;
+            var pass = dense ? PassageMode.Push : PassageMode.Squeeze;
             eye.Position = Spot(1.7f, 1.15f) + Vector3.Up * 1.82f;
             eye.LookAt(_stage + Vector3.Up * 1.42f);
             eye.MakeCurrent();
