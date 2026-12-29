@@ -107,7 +107,10 @@ internal sealed partial class Traveller
         stance.X += limb.Side * .025f * side * side;
         stance.Z += limb.Side * way.X * .068f;
         stance += way * stride;
-        stance.X = limb.Side * Mathf.Clamp(limb.Side * stance.X, .052f, .36f);
+        // On a reversal the trailing foot still carries weight at its old
+        // world mark. Reserve room for that lag instead of extending both
+        // legs to the limit while the hips move between the two supports.
+        stance.X = limb.Side * Mathf.Clamp(limb.Side * stance.X, .052f, .24f);
         target.X = Mathf.Lerp(limb.Idle.Origin.X, stance.X, weight);
         target.Z = Mathf.Lerp(limb.Idle.Origin.Z, stance.Z, weight);
         var flat = new Basis(Vector3.Up, -.22f * way.X * weight) * limb.Idle.Basis;
