@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 3d5b485b94fc9ad34960094bb35b2e466a55e367
+          ref: 9fa50f9ec37d77a8981d539022bc4b55621f195b
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -64,46 +64,35 @@ jobs:
           $start = $original.IndexOf('        // Follow actual visitors')
           $end = $original.IndexOf('        // Keep all four angles')
           $code = $original.Substring(0, $start) + "        var startAt = Streets.Stupa + Streets.P(1, 55.4f);`n        for (int i = 0; i < 10; i++) await Wait(startAt, startAt + Vector3.Back);`n        _stage = Lawn();`n" + $original.Substring($end)
-          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => l.Rig.Id == "m022").Select(Id))')
+          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => "dwvo".Contains(l.Cut) && l.Rig.Id != "m017").Select(Id))')
           $code = $code.Replace('if (id is not ("m008d" or "f016e" or "m008m" or "f003k")) continue;', 'continue;')
           $motion = @'
-                          if (id == "m022c")
+                          if (id != "m022d") continue;
+                          f.Seller = new VendorManner(1, 3, 7);
+                          f.Begin(Clip.Greet);
+                          f.Speaking = true;
+                          f.Line = "Can I help you?";
+                          Mouths.Give(f.Passer!, look, .37f);
+                          f.Minds = _stage + Vector3.Up * 1.58f + Vector3.Back.Rotated(Vector3.Up, yaw - .5f) * 1.5f;
+                          Frame(f, 4, .74f);
+                          for (int i = 0; i < 144; i++)
                           {
-                              foreach (bool helmet in new[] {false, true})
-                              {
-                                  f.Props = helmet ? 1u << ((int)Prop.Helmet - 1) : 0u;
-                                  Pose();
-                                  foreach (int angle in new[] {0, 90})
-                                  {
-                                      Frame(f, angle, .79f);
-                                      await Capture($"control-{helmet}-{angle:000}", 384);
-                                  }
-                              }
-                              continue;
-                          }
-                          foreach (int angle in new[] {0,45,90,180})
-                          {
-                              Frame(f, angle, .79f);
-                              await Capture($"keeper-portrait-{angle:000}", 384);
-                          }
-                          var centre = _stage + Vector3.Up * 1.62f;
-                          Frame(f, 18, .79f);
-                          sun.Visible = false;
-                          await Capture("keeper-shade", 448);
-                          sun.Visible = lit;
-                          eye.Fov = 60;
-                          foreach (int metres in new[] {2, 8, 9, 23, 25})
-                          {
-                              eye.Position = centre + Vector3.Back.Rotated(Vector3.Up, yaw + .38f) * metres;
-                              eye.LookAt(centre);
+                              if (i == 56) f.Minds = _stage + Vector3.Up * 1.72f + Vector3.Back.Rotated(Vector3.Up, yaw + .65f) * 1.4f;
+                              if (i == 96) { f.Minds = null; f.Speaking = false; f.Line = null; }
+                              if (f.Frame + Acting.Rate / 60f >= look.Rows[f.Clip].Count) f.Begin(Clip.Stand);
+                              f.Frame = Mathf.PosMod(f.Frame + Acting.Rate / 60f, look.Rows[f.Clip].Count);
+                              f.Blend = Math.Min(1, f.Blend + 2.6f / 60);
                               Pose();
-                              await Capture($"keeper-range-{metres}", 540);
+                              if (i % 4 == 0)
+                              {
+                                  GD.Print($"KTM PORTRAIT motion {i} skull={heads[f].Basis.Z}");
+                                  await Capture($"motion-{i:000}", 360);
+                              }
                           }
-                          eye.Fov = 33;
                       }
                   }
           '@
-          $code = $code.Substring(0,$code.IndexOf('                foreach (int angle in new[] { 0, 45, 90, 180 })')) + $motion + "`n" + $code.Substring($code.IndexOf('        finally'))
+          $code = $code.Substring(0,$code.IndexOf('                continue;')) + $motion + "`n" + $code.Substring($code.IndexOf('        finally'))
           $code | Set-Content $path
           $wardrobe = 'src/Kathmandu/Asan/Wardrobe.Trims.cs'
           $source = Get-Content -Raw $wardrobe
@@ -165,45 +154,6 @@ jobs:
                   if (moved == 0 || flips > 0 || flat > 0 || checkedRoot != seam.Count/3 || checkedRoot == 0)
                       throw new InvalidOperationException("Uncovered or degenerate temple mesh");
           '@
-          $baseline = @'
-                      // The old hem stands out by up to 10 mm. Bring both UV copies
-                      // down to the arc through his sideburn, ear and forehead.
-                      var p = v.At;
-                      float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
-                          * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
-                      float width = .082f - 5.25f * (p.Z - .017f) * (p.Z - .017f);
-                      p.X = Mathf.Lerp(p.X, Sign(p.X) * width, temple);
-                      var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
-                      _v[i] = v with { At = p, Normal = n.Normalized() };
-          '@
-          $trial = @'
-                      // Draw the rolled edge into the hair along the rays of an
-                      // oval through the temples. Keep the angle round the skull.
-                      var p = v.At;
-                      float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
-                          * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
-                      if (temple > 0)
-                      {
-                          float radius = new Vector2(p.X / .082f, (p.Z - .017f) / .09f).Length();
-                          float scale = Mathf.Lerp(1, 1 / radius, .96f * temple);
-                          p.X *= scale;
-                          p.Z = .017f + (p.Z - .017f) * scale;
-                      }
-                      var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
-                      _v[i] = v with { At = p, Normal = n.Normalized() };
-          '@
-          $baseline = $baseline.ReplaceLineEndings()
-          $source = $source.ReplaceLineEndings()
-          if (!$source.Contains($baseline)) { throw 'Missing shape' }
-          $source = $source.Replace($baseline, $trial)
-          $source = $source.Replace('        var fit = Fit(a => .008f - .108f', '        if (_r.Id == "m022") UncapKeeper();' + "`n" + '        var fit = Fit(a => .008f - .108f')
-          $file = 'src/Kathmandu/City.PortraitCheck.cs'
-          $orig = Get-Content -Raw $file
-          $orig = $orig.Replace('if (id == "m022d")','if (id is "m022d" or "m022c")')
-          $orig = $orig.Replace('if (!headPoint && skin[4 * i + 3] == 0) continue;', 'if (!headPoint && (id == "m022c" || skin[4 * i + 3] == 0)) continue;')
-          $orig = $orig.Replace('if (at[i].Y >= brim)', 'if (at[i].Y >= (id == "m022d" ? brim : look.Rig.Brows.Y))')
-          $orig = $orig.Replace('if (rigid == 0 || peak >= nose)', 'GD.Print($"PROBE {id} L{level} peak={peak} nose={nose}"); if (rigid == 0 || peak >= nose)')
-          $orig | Set-Content $file
           $src = $source.Replace('var peak = new List<int>();', 'var original = _v.ToArray(); var peak = new List<int>();')
           $end = $src.LastIndexOf('    }', $src.IndexOf('    /// <summary>The knit stretches'))
           $src = $src.Insert($end, $probe + "`n")
@@ -218,7 +168,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Inspect the former visor joint, side sign, rider, shade and street detail
+      - name: Measure linings and capture the four views
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\topi"
           $env:EVEREST_KTM_HEADS = $out.FullName
@@ -231,10 +181,34 @@ jobs:
           $lines = Get-Content $log
           Write-Host "Exit $exit at $(git rev-parse HEAD)"
           if ($exit -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Portrait failure' }
-          if ((Get-ChildItem $out -Filter 'control-*.jpg').Count -ne 4) { throw 'Missing rider control' }
-          if ((Get-ChildItem $out -Filter 'keeper-*.jpg').Count -ne 10) { throw 'Missing range and shade' }
+          foreach ($angle in '000','045','090','180') {
+              $stills = @(Get-ChildItem $out -Filter "m????-$angle.jpg" | Where-Object Name -Match '^m[0-9]{3}[dwvo]-')
+              if ($stills.Count -ne 13) { throw "Missing topi at $angle, count $($stills.Count)" }
+          }
           if (!($lines -match '^PROBE keeper ')) { throw 'Missing keeper diagnostics' }
           if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game still running' }
+          if ((Get-ChildItem $out -Filter 'motion-*.jpg').Count -ne 36) { throw 'Short greeting' }
+          python -m pip install --only-binary=:all: Pillow
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          from PIL import Image
+          from pathlib import Path
+          from os import environ
+          out = Path(environ['EVEREST_KTM_HEADS'])
+          frames = [Image.open(f) for f in sorted(out.glob('motion-*.jpg'))]
+          frames[0].save(out/'greeting.gif',save_all=True,append_images=frames[1:],duration=[70,60,70]*12,loop=0)
+          t=0
+          with Image.open(out/'greeting.gif') as play:
+              for i in range(play.n_frames):
+                  play.seek(i)
+                  t+=play.info['duration']
+          if t!=2400: raise ValueError(f'greeting {t} ms')
+          print('1x playback', t, 'ms')
+          sheet = Image.new('RGB', (1440, 1440))
+          for i,frame in enumerate(frames): sheet.paste(frame.resize((240,240)),((i%6)*240,(i//6)*240))
+          sheet.save(out/'greeting.jpg',quality=94)
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
