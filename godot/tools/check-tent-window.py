@@ -1,0 +1,48 @@
+"""Run the hosted window probe and verify the X11 pointer is free after the process."""
+import ctypes as c
+import subprocess
+
+x11 = c.CDLL("libX11.so.6")
+x11.XOpenDisplay.argtypes = [c.c_char_p]
+x11.XOpenDisplay.restype = c.c_void_p
+x11.XDefaultRootWindow.argtypes = [c.c_void_p]
+x11.XDefaultRootWindow.restype = c.c_ulong
+x11.XGrabPointer.argtypes = [
+    c.c_void_p, c.c_ulong, c.c_int, c.c_uint, c.c_int,
+    c.c_int, c.c_ulong, c.c_ulong, c.c_ulong,
+]
+x11.XUngrabPointer.argtypes = [c.c_void_p, c.c_ulong]
+x11.XSync.argtypes = [c.c_void_p, c.c_int]
+x11.XCloseDisplay.argtypes = [c.c_void_p]
+
+
+def pointer_is_free():
+    display = x11.XOpenDisplay(None)
+    if not display:
+        return False
+    root = x11.XDefaultRootWindow(display)
+    # Async modes, current time, no confinement. Release this probe's own grab.
+    grabbed = x11.XGrabPointer(display, root, 0, 0, 1, 1, 0, 0, 0) == 0
+    if grabbed:
+        x11.XUngrabPointer(display, 0)
+        x11.XSync(display, 0)
+    x11.XCloseDisplay(display)
+    return grabbed
+
+
+if not pointer_is_free():
+    raise SystemExit("X11 pointer already grabbed before the game")
+
+child = subprocess.run(
+    [
+        "godot", "--path", ".", "--display-driver", "x11",
+        "--rendering-method", "gl_compatibility", "--resolution", "960x540",
+        "--max-fps", "30", "--script", "tools/check-tent-window.gd",
+    ],
+    check=False,
+)
+if child.returncode != 0:
+    raise SystemExit(f"Tent window exited {child.returncode}")
+if not pointer_is_free():
+    raise SystemExit("X11 pointer still grabbed after the game exited")
+print("TENT EXIT 0 X11 POINTER RELEASED", flush=True)

@@ -1,3 +1,4 @@
+using Everest.Core.Camps;
 using Everest.Core.Climb;
 using Everest.Physics;
 using Everest.Simulation;
@@ -127,6 +128,25 @@ public class ClimbControlsTests
         heard.Controls.Release(ClimbKey.Tent);
 
         Assert.Equal([new TentDoorway(Player, Going.In), new TentDoorway(Player, Going.Out)], heard.Actions);
+    }
+
+    [Theory]
+    [InlineData(Passage.GoingIn, true, Passage.Inside, Going.Out)]
+    [InlineData(Passage.ComingOut, false, Passage.Outside, Going.In)]
+    public void ASecondTentPressWaitsForThePassageToFinish(
+        Passage moving, bool sheltered, Passage finished, Going next)
+    {
+        var heard = new Heard();
+        heard.Icefall.Physics.Shelter(Player, sheltered);
+
+        heard.Controls.Press(ClimbKey.Tent, moving);
+        heard.Controls.Press(ClimbKey.CheckSelf, moving);
+
+        Assert.Equal([new CheckSelf(Player)], heard.Actions);
+
+        heard.Controls.Press(ClimbKey.Tent, finished);
+
+        Assert.Equal([new CheckSelf(Player), new TentDoorway(Player, next)], heard.Actions);
     }
 
     [Fact]
