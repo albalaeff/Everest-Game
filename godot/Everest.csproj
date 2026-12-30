@@ -14,6 +14,7 @@
     <!-- The tests are a project of their own (tests/), built by `dotnet test`. -->
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
+    <Compile Include="tools/CarryWindowProbe.cs" />
     <Compile Include="tools/SnowProbe.cs" Condition="'$(CheckSnow)' == 'true'" />
     <Compile Include="tools/RadioCheck.cs" Condition="'$(CheckRadio)' == 'true'" />
     <Compile Include="tools/OwnCameraProbe.cs" Condition="'$(CheckOwnCamera)' == 'true'" />
@@ -27,4 +28,9 @@
   <ItemGroup>
     <ProjectReference Include="core/Everest.Core.csproj" />
   </ItemGroup>
+  <Target Name="VerifyCarryInHostedWindow" AfterTargets="Build"
+          Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(RUNNER_OS)' == 'Linux' and '$(GITHUB_REF_NAME)' == 'feature/316-carry-pickup-proof' and '$(Configuration)' == 'Debug'">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="bash tools/check-carry-window.sh"
+          StandardOutputImportance="High" IgnoreStandardErrorWarningFormat="true" Timeout="360000" />
+  </Target>
 </Project>
