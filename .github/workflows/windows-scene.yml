@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: d346ba728bd3cc7403bf5dc153a379d812356239
+          ref: 3d5b485b94fc9ad34960094bb35b2e466a55e367
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -64,7 +64,7 @@ jobs:
           $start = $original.IndexOf('        // Follow actual visitors')
           $end = $original.IndexOf('        // Keep all four angles')
           $code = $original.Substring(0, $start) + "        var startAt = Streets.Stupa + Streets.P(1, 55.4f);`n        for (int i = 0; i < 10; i++) await Wait(startAt, startAt + Vector3.Back);`n        _stage = Lawn();`n" + $original.Substring($end)
-          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => "dwvo".Contains(l.Cut) && l.Rig.Id == "m022").Select(Id))')
+          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => "dwvo".Contains(l.Cut) && l.Rig.Id != "m017").Select(Id))')
           $code = $code.Replace('if (id is not ("m008d" or "f016e" or "m008m" or "f003k")) continue;', 'continue;')
           $motion = @'
                           if (id != "m022d") continue;
@@ -95,29 +95,6 @@ jobs:
           $code = $code.Substring(0,$code.IndexOf('                continue;')) + $motion + "`n" + $code.Substring($code.IndexOf('        finally'))
           $code | Set-Content $path
           Get-Content $path
-          $wardrobe = 'src/Kathmandu/Asan/Wardrobe.Trims.cs'
-          $baseline = @'
-                      var n = new Vector3(v.At.X, (v.At.Y - _brow) * .5f, v.At.Z - z);
-                      _v[i] = v with { Normal = n.Normalized() };
-          '@
-          $trial = @'
-                      // The old hem stands out by up to 10 mm. Bring both UV copies
-                      // down to the arc through his sideburn, ear and forehead.
-                      var p = v.At;
-                      float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
-                          * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
-                      float width = .082f - 5.25f * (p.Z - .017f) * (p.Z - .017f);
-                      p.X = Mathf.Lerp(p.X, Sign(p.X) * width, temple);
-                      var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
-                      _v[i] = v with { At = p, Normal = n.Normalized() };
-          '@
-          $original = (Get-Content $wardrobe) -join "`n"
-          $baseline = $baseline.ReplaceLineEndings("`n")
-          $trial = $trial.ReplaceLineEndings("`n")
-          if (!$original.Contains($baseline)) { throw 'Missing wardrobe fixture' }
-          $changed = $original.Replace($baseline,$trial)
-          $changed | Set-Content $wardrobe
-          git diff -- $wardrobe
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
@@ -139,7 +116,7 @@ jobs:
           if ($exit -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Portrait failure' }
           foreach ($angle in '000','045','090','180') {
               $stills = @(Get-ChildItem $out -Filter "m????-$angle.jpg" | Where-Object Name -Match '^m[0-9]{3}[dwvo]-')
-              if ($stills.Count -ne 1) { throw "Missing topi at $angle, count $($stills.Count)" }
+              if ($stills.Count -ne 13) { throw "Missing topi at $angle, count $($stills.Count)" }
           }
           if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game still running' }
           if ((Get-ChildItem $out -Filter 'motion-*.jpg').Count -ne 36) { throw 'Short greeting' }
