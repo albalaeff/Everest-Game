@@ -325,6 +325,10 @@ func _workstation(side: int, x: float) -> void:
             frame = Kit.new(_shell,105.)
             frame.bay(centre,yaw)
             Expedition.new().build(frame,work,_trade,_layout)
+        "craft","books","produce":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            Market.new().furnish(frame,work,_trade,_layout)
         "momo","cafe","tea":
             Dining.new().build(work,_trade,_layout)
         "mobile","tailor","barber","pharmacy":
@@ -429,6 +433,13 @@ func _backbar(k: Kit) -> void:
 func _lighting(k: Kit) -> void:
     var white: String = ["ffe3b1","e2f5ff","ffdeb2"][_layout]
     _lamp.position = Vector3(0,2.42,-3.83)
+    if _trade in Market.LIGHTS:
+        white = Market.LIGHTS[_trade]
+        var side := 1. if _work_side(1) else -1.
+        var z := -3.37
+        if _trade == "books":
+            z += side*((_layout+1)%3-1)*1.12
+        _lamp.position = Vector3(side*(_half-1.74),2.16 if _trade != "produce" else 1.87,z)
     _lamp.light_color = Color(white)
     _lamp.omni_attenuation = .73
     _lamp.omni_range = 5.85

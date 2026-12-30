@@ -22,6 +22,20 @@ The [shop counters](../godot/src/Kathmandu/ShopCounter.gd) share one checkout he
 
 The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
 
+### Books, produce and brasswork
+
+Three walk-in trades previously shared the same stepped bank or cloth platform. Each now has a separate [market bay](../godot/src/Kathmandu/ShopMarket.gd) within the existing 3.5 m side wall. Face in from the pavement. The first and third layouts put the bay on the right, the second on the left. Follow the middle aisle to inspect and return the sample.
+
+| Trade | Look across the aisle | Lighting and clearance |
+|---|---|---|
+| Books & Maps | Six shelves of spines and covers, flat files with label holders and three tiers of folded trekking maps. The map cabinet moves between the middle and the two ends. | The reading light follows the projecting cabinet. The shallower stacks leave room to approach from the side. |
+| Vegetable Market | Woven nanglo trays of loose produce in front of slatted crates, with a pan scale on the taller end stand. The low tarpaulin edges follow the boxes. | Two bulbs under the shade and a cool pool at crop height. The bank steps back at the scales. |
+| Courtyard Crafts | Cushioned singing bowls with strikers, smaller brass bowls, hanging masks and a suspended gong above a demonstration table. | Warm shelf lights above the two wings. The middle opens towards the demonstration bowl. |
+
+**Visual references.** The timber stacks draw on [Kathmandu bookshops](https://nepaltraveller.com/sidetrack/top-5-bookstores-in-kathmandu-valley) and [Pilgrims in Thamel](https://pilgrimsbooks.com/shops). The low grouped displays draw on [Asan and Indrachok in the morning](https://shilapatra.com/detail/172118) and [Asan market photographs](https://risingnepaldaily.com/news/42919). The bowl shelves and gong draw on the [Dabali Marg showroom](https://healingsingingbowls.com/blog/healing-singing-bowls-new-shop-at-dabali-marg-thamel-b42.html) and its [bowl displays](https://healingsingingbowls.com/brand/2-om-sajan). These are design references only. The furniture uses ShopKit finishes and the goods use the existing ShopGoods library and Asan produce meshes. All names and prints remain those of the game.
+
+Each room retains one local light, the fan, power transitions, window stock and distant proxy. Structural parts stay with the shell and small fittings use the existing near tier. The room check exercises all nine arrangements at 5.4 m width, tests the stock against the supporting surfaces and checks the seven contact sections against the visible edge. The street check still exercises 24 shops. For visual comparison, enter from the pavement, look across the bay, inspect the tray at the rear counter, return it, turn and walk out. The expedition save must stay unchanged.
+
 ## 1. Audit and quality target
 
 The [starting revision](https://github.com/albalaeff/Everest-Game/tree/79e86cfdd1893b456c199ae01360127a6493b7d1/godot/src/Kathmandu) has **three playable shops**. [Streets](../godot/src/Kathmandu/Streets.cs) places Khumbu Alpine in Thamel, Summit Oxygen in Maitidevi and Ason Provisions in Asan. Keep the spelling **Ason** on the existing map and signs. Other street businesses include shallow [frontage displays](../godot/src/Kathmandu/Frontage.cs) and a [shuttered market facade](../godot/src/Kathmandu/AsonMarket.cs). A shop sign alone gives no evidence of a room behind it.
