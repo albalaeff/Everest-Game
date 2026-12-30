@@ -68,12 +68,15 @@ public sealed class ClimbEnd(double campFrom)
         {
             _pending = null;
         }
-        if (arrived && !_inside && _pending is null)
+        var entered = arrived && !_inside;
+        _inside = arrived;
+        if (entered && _pending is null)
         {
+            // Start the delay after the frame that first reaches camp.
             _pending = Ending.Arrived;
             _arrivalIn = ArrivalAfter;
+            return null;
         }
-        _inside = arrived;
         if (_pending == Ending.Arrived)
         {
             _arrivalIn -= seconds;
