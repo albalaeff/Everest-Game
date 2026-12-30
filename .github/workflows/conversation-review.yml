@@ -19,6 +19,8 @@ on:
       - "godot/src/Core/Kathmandu/Crowds/Expression.cs"
       - "godot/src/Kathmandu/Face.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
+      - "godot/src/Kathmandu/StreetLife.People.cs"
+      - "godot/src/Kathmandu/StreetLife.Market*.cs"
       - "godot/src/Kathmandu/Asan/Acting.Company.cs"
       - "godot/src/Kathmandu/Asan/Acting.Sales.cs"
       - "godot/src/Kathmandu/Asan/Crowd.Talk.cs"

@@ -263,6 +263,7 @@ public partial class City
         Must(name, shape.Minds is { } eyes && eyes.DistanceTo(Player + Vector3.Up * 1.6f) < .5f, "they look somewhere else");
         clips.Clear();
         int said = _voices.Said;
+        var workClip = shape.Clip;
         bool others = false;
         Interact();
         for (int i = 0; i < (Round.Word + 4.5f) * 60; i++)
@@ -313,6 +314,9 @@ public partial class City
             }
         }
         // Whoever sits, or has their hands full, only looks up.
+        if (works)
+            Must(name, shape.Seller is not null && workClip is Clip.Fry or Clip.Thread or Clip.Polish
+                && clips.All(c => c == workClip), "conversation interrupted occupied hands");
         bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
         GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} inside={through} max palm step={worstStep * 1000:F1}mm");

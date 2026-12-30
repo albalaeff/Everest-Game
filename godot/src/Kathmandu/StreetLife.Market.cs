@@ -124,7 +124,9 @@ internal sealed partial class StreetLife
             bool selling = p.Person.Goal is Errand.Prepare or Errand.Sell;
             p.Hands!.Serve(_tray!, p.Body, _guest?.Person.Job == Trade.Buyer ? p.Chat : 0,
                 selling && _day.Stock > 0, dt);
-            p.Hands.Quote(p.Seller!, p.Standing && p.Chat > 0 && _guest is null, dt);
+            bool free = p.Standing && _guest is null && p.Body.Position.DistanceSquaredTo(viewer) <= 3.6f * 3.6f
+                && p.Pass is not ({ Jolt: > .22f } or { Tuck: > .55f });
+            p.Hands!.Quote(p.Seller!, p.Chat > 0, free, dt);
         }
         else if (p.Standing && p.Person.Job is Trade.Visitor or Trade.Buyer &&
             p.Work.DistanceSquaredTo(Ason) < 70 * 70 && p.Body.Position.DistanceSquaredTo(Ground(p.Work)) < .26f)

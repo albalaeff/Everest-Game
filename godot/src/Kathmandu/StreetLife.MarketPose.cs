@@ -166,23 +166,25 @@ internal sealed partial class StreetLife
 
         private SalesBeat _quote;
         private float _sinceQuote, _reply;
-        private bool _asked;
+        private bool _asked, _released;
 
         // Mira faces -Z in this rig. The left grip and the weighing clock
         // belong to Serve. Only her free hand answers a question about price.
-        public void Quote(VendorManner seller, bool asked, float dt)
+        public void Quote(VendorManner seller, bool asked, bool free, float dt)
         {
             if (asked && !_asked)
             {
-                _quote = seller.Reply();
+                _released = !free;
+                if (free) _quote = seller.Reply();
                 _sinceQuote = 0;
             }
             _asked = asked;
-            if (!asked && _reply <= 0) return;
+            _released |= !free || !asked || _weighing;
+            if (_released && _reply <= 0) return;
             _sinceQuote += dt * seller.Rate;
             float t = _sinceQuote;
             float up = Mathf.SmoothStep(.16f, .7f, t) - Mathf.SmoothStep(1.05f, 1.72f, t);
-            _reply = Mathf.MoveToward(_reply, asked && !_weighing ? up * (1 - _work) : 0, dt * 3);
+            _reply = Mathf.MoveToward(_reply, _released ? 0 : up * (1 - _work), dt * 3);
             if (_reply <= 0) return;
             float beat = Mathf.SmoothStep(.58f, .93f, t);
             var target = _quote switch
@@ -191,9 +193,12 @@ internal sealed partial class StreetLife
                 SalesBeat.Detail => new Vector3(.19f, 1.11f, -.28f - .09f * beat),
                 SalesBeat.DrawIn => new Vector3(.17f, 1.16f, -.34f + .13f * beat),
                 SalesBeat.Settle => new Vector3(.22f, 1.17f - .08f * beat, -.27f),
-                _ => new Vector3(.14f + .13f * beat, 1.12f, -.31f)
+                // Trace a span back towards the centre without moving the tray hand.
+                SalesBeat.Width => new Vector3(.305f - .17f * beat, 1.185f, -.27f),
+                SalesBeat.Sweep => new Vector3(.14f + .13f * beat, 1.12f, -.31f),
+                _ => throw new InvalidOperationException()
             };
-            var normal = _quote is SalesBeat.DrawIn or SalesBeat.Mark ? Vector3.Left : Vector3.Down;
+            var normal = _quote is SalesBeat.DrawIn or SalesBeat.Mark or SalesBeat.Width ? Vector3.Left : Vector3.Down;
             Reach(_right, target, Asan.Script.Grip(Vector3.Forward, normal), _reply * seller.Energy, .19f);
         }
 
