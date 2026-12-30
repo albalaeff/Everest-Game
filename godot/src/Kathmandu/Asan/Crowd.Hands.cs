@@ -134,6 +134,23 @@ internal sealed partial class Crowd
     private void Show(Good good, Transform3D at, Color tint, float far) => _held.Show(good, at, tint, far);
 
     private float _restock;
+    // A glance away and back must not reset the stall between pictures.
+    private const float WareGrace = 2;
+
+    private bool OnDisplay(Ware w) => !w.Gone && !w.Held || _falling.Contains(w);
+
+    internal (int Requested, int Submitted, int Dropped) WareCounts => _held.Counts;
+
+    /// <summary>For the street review, actual loose goods at each counter after Step.</summary>
+    internal IEnumerable<(Vector3 At, int Available, int Submitted, bool Keeper, bool Offer)> WareSpots
+    {
+        get
+        {
+            foreach (var spot in _spots)
+                if (spot.Kit is { } kit)
+                    yield return (spot.At + Vector3.Up * .8f, kit.Wares.Count(OnDisplay), _awake ? kit.Submitted : 0, spot.Keeper, spot.Does == Clip.Offer);
+        }
+    }
 
     private void Things(Camera3D eye, float dt)
     {
@@ -142,8 +159,11 @@ internal sealed partial class Crowd
         float scale = 60 / eye.Fov;
         bool Seen(Vector3 p, out float far)
         {
-            far = p.DistanceTo(from) / scale;
-            return far < Wares.Until[^1] && (far < 2.5f || (p - from).Dot(ahead) > -.6f);
+            // A wide lens can simplify a piece, but its heap is still drawn to 58 metres.
+            float metres = p.DistanceTo(from);
+            far = metres / scale;
+            float range = Min(metres, far);
+            return range < Wares.Until[^1] && (range < 2.5f || (p - from).Dot(ahead) > -.6f);
         }
         for (int i = _falling.Count - 1; i >= 0; i--)
         {
@@ -160,17 +180,31 @@ internal sealed partial class Crowd
         if (restock)
         {
             _restock = 1;
-            Unpack(from, ahead);
+            Unpack(from, ahead, scale);
         }
         foreach (var spot in _spots)
         {
             if (spot.Kit is not { } kit) continue;
             bool seen = Seen(spot.At + Vector3.Up * .8f, out float far);
-            if (restock && !spot.Keeper && spot.Does != Clip.Offer && (far > 16 || (spot.At - from).Dot(ahead) < -1))
-                foreach (var w in kit.Wares) if (w.Gone && !w.Held) (w.Gone, w.At) = (false, w.Home);
-            if (restock && spot.Does == Clip.Offer && far > 16) foreach (var w in kit.Wares) if (!w.Held) w.Gone = true;
-            if (!seen) continue;
-            foreach (var w in kit.Wares) if (!w.Gone && !w.Held || _falling.Contains(w)) Show(w.Good, w.At, w.Tint, far);
+            kit.Submitted = 0;
+            if (!seen)
+            {
+                if (!restock || spot.Keeper || _time < kit.WatchedUntil) continue;
+                if (spot.Does == Clip.Offer)
+                {
+                    if (far > 16) foreach (var w in kit.Wares) if (!w.Held) w.Gone = true;
+                }
+                else if (far > 16 || (spot.At - from).Dot(ahead) < -1)
+                    foreach (var w in kit.Wares) if (w.Gone && !w.Held) (w.Gone, w.At) = (false, w.Home);
+                continue;
+            }
+            kit.WatchedUntil = _time + WareGrace;
+            foreach (var w in kit.Wares)
+                if (OnDisplay(w))
+                {
+                    Show(w.Good, w.At, w.Tint, far);
+                    kit.Submitted++;
+                }
         }
         foreach (var s in _souls)
         {

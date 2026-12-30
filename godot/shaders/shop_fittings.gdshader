@@ -10,6 +10,8 @@ varying vec3 local;
 varying vec2 panel;
 varying float high;
 
+#include "res://shaders/shop_edge.gdshaderinc"
+
 void vertex() {
     vec3 n = abs(NORMAL);
     vec3 m = VERTEX * INSTANCE_CUSTOM.yzw;
@@ -34,6 +36,7 @@ float texture_noise(vec2 p) {
     return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);
 }
 void fragment() {
+    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
     vec3 c = pow(max(COLOR.rgb, vec3(0.001)),vec3(2.15));
     float speckle = grain(floor(panel * 340.0));
     float close = 1.0 - smoothstep(0.001,0.012,length(fwidth(panel)));

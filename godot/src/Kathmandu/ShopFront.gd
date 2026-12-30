@@ -143,9 +143,12 @@ func _bare(around: Array[AABB], room: AABB) -> bool:
     return true
 
 # How the goods' shine sees the street, and whether the lamps are lit.
-func tell(yaw: float, supply: float, daylight: float) -> void:
+func tell(yaw: float, supply: float, daylight: float, reach := 0.) -> void:
     for batch in get_children():
         if batch is MultiMeshInstance3D:
+            # Set once when a streamed shop is built. Permanent stalls and rooms keep full coverage.
+            if reach > 0.:
+                batch.set_instance_shader_parameter("shop_edge", Vector4(position.x, position.y, position.z, reach))
             batch.set_instance_shader_parameter("supply", supply)
             if batch.is_in_group("shop_goods"):
                 batch.set_instance_shader_parameter("room_yaw", yaw)

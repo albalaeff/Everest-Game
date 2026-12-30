@@ -12,6 +12,11 @@ on:
       - "godot/src/Kathmandu/StreetLife.Stops.cs"
       - "godot/src/Kathmandu/StreetWeather.cs"
       - "godot/src/Kathmandu/FruitTray.cs"
+      - "godot/src/Kathmandu/Valley.Fronts.cs"
+      - "godot/src/Kathmandu/StreetLife.People.cs"
+      - "godot/src/Kathmandu/Crowds/Handful.cs"
+      - "godot/src/Kathmandu/Asan/Crowd.Hands.cs"
+      - "godot/shaders/shop_edge.gdshaderinc"
       - "godot/src/Core/Kathmandu/Resident.cs"
       - "godot/src/Core/Kathmandu/CityDay.cs"
 
@@ -24,6 +29,11 @@ concurrency:
 
 jobs:
   life:
+    name: ${{ matrix.visit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        visit: [life, sight-eye, sight-shoulder]
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 85
@@ -74,7 +84,42 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
+      - name: Cross the same Thamel shop and pedestrian boundaries with ordinary movement inputs
+        if: matrix.visit != 'life'
+        timeout-minutes: 65
+        env:
+          EVEREST_SIGHT: ${{ matrix.visit }}
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\sight").FullName
+          $log = Join-Path $env:RUNNER_TEMP sight.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "SIGHT EXIT $code cursor $after desktop $desktop"
+          if ($code -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Scene or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'SIGHT COMPLETE' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete crossing' }
+          $frames = @($lines -match '^SIGHT FRAME ')
+          if (!$frames.Count -or $frames.Count -ne @(Get-ChildItem "$env:EVEREST_KTM_CHECK\walk-*.jpg").Count) { throw 'Incomplete images' }
+          ($lines -match '^SIGHT (ROUTE|BUDGET|WARE|SUMMARY|EXIT) ') >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.visit != 'life'
+        with:
+          name: kathmandu-${{ matrix.visit }}
+          path: |
+            ${{ runner.temp }}/sight/walk-*.jpg
+            ${{ runner.temp }}/sight/strip-*.png
+            ${{ runner.temp }}/sight/stall-*.jpg
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Follow passengers and Thamel walkers beyond their first appointments
+        if: matrix.visit == 'life'
         timeout-minutes: 4
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\long-walk").FullName
@@ -86,6 +131,7 @@ jobs:
           ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Verify the return view with an isolated cleared airport save
+        if: matrix.visit == 'life'
         timeout-minutes: 7
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\pickup").FullName
@@ -99,6 +145,7 @@ jobs:
           ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Observe arrivals, Boudha, Ason and Thamel in the Windows scene
+        if: matrix.visit == 'life'
         # Allow for software rendering of all four routes and the wait for
         # the scale to clear before the price reply, plus the earlier import.
         timeout-minutes: 58
@@ -119,7 +166,7 @@ jobs:
           ($lines -match '^LIFE (arrivals |trade |boudha 40 |ason 200 |Mira )') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Verify all six frame sequences and keep only named game images
-        if: always()
+        if: always() && matrix.visit == 'life'
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
@@ -155,6 +202,7 @@ jobs:
           if ($missing) { throw "Missing $missing game frames" }
 
       - name: Label key frames around the first completed exchange
+        if: matrix.visit == 'life'
         run: |
           Add-Type -AssemblyName System.Drawing
           $tradeLine = Select-String -Path "$env:RUNNER_TEMP\life.log" -Pattern '^LIFE trade (\d+) '
@@ -181,6 +229,7 @@ jobs:
           } finally { $font.Dispose(); $canvas.Dispose(); $sheet.Dispose() }
 
       - uses: actions/upload-artifact@v7
+        if: matrix.visit == 'life'
         with:
           name: kathmandu-life-overview
           path: ${{ runner.temp }}/views/street-life.png
@@ -188,7 +237,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.visit == 'life'
         with:
           name: kathmandu-life-10fps
           path: ${{ runner.temp }}/views/*.jpg

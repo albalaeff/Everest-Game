@@ -12,7 +12,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class Valley
 {
     // Stock before the visible band, including side streets around a corner.
-    private const float SetOut = 94, Display = 78, Cleared = 106;
+    private const float SetOut = 94, Display = 78, Retain = 84, Cleared = 106;
     private const int Quarter = 48;
     // Only the nearest shops' tubes throw light on what is round them.
     private const int Lamps = 4;
@@ -26,6 +26,8 @@ internal sealed partial class Valley
     private readonly Dictionary<ShopFront, Till> _tills = [];
     private readonly List<ShopFront> _leaving = [];
     private readonly List<(float Distance, ShopFront Front)> _pendingFronts = [];
+    // Measured per pass for the hosted approach. One in-flight shop may finish over budget.
+    internal (int Built, double Milliseconds, bool Jump) LastFrontPass { get; private set; }
     // The market lane's counters (MarketShop) and the tables round the stupa, which stay set out.
     private readonly List<(Node3D Stall, float Yaw)> _stalls = [];
     private readonly OmniLight3D[] _lamps = new OmniLight3D[Lamps];
@@ -60,8 +62,8 @@ internal sealed partial class Valley
     private static float InFront(in ShopFront front, Vector3 eye) =>
         (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw)));
 
-    private static bool Displayed(in ShopFront front, Vector3 eye) =>
-        front.At.DistanceSquaredTo(eye) < Display * Display &&
+    private static bool Displayed(in ShopFront front, Vector3 eye, float range = Display) =>
+        front.At.DistanceSquaredTo(eye) < range * range &&
         InFront(front, eye) > (front.Outside >= 0 ? -4 : -.3f);
 
     private void VisitFronts(Vector3 eye)
@@ -69,7 +71,7 @@ internal sealed partial class Valley
         _leaving.Clear();
         foreach (var (front, shop) in _setOut)
         {
-            shop.Visible = Displayed(front, eye);
+            shop.Visible = Displayed(front, eye, shop.Visible ? Retain : Display);
             if (front.At.DistanceSquaredTo(eye) > Cleared * Cleared) _leaving.Add(front);
         }
         foreach (var front in _leaving)
@@ -84,19 +86,20 @@ internal sealed partial class Valley
         _frontEye = eye;
         var watch = Stopwatch.StartNew();
         NearbyFronts(eye);
-        bool built = false;
+        int built = 0;
         foreach (var (distance, front) in _pendingFronts)
         {
             bool visible = Displayed(front, eye);
-            if (built && distance > 24 * 24 && watch.Elapsed.TotalMilliseconds >= Spare)
+            if (built != 0 && distance > 24 * 24 && watch.Elapsed.TotalMilliseconds >= Spare)
             {
                 if (!arrived) break;
                 if (!visible) continue;
             }
             if (_setOut.ContainsKey(front)) continue;
             SetOutShop(front, visible);
-            built = true;
+            built++;
         }
+        LastFrontPass = (built, watch.Elapsed.TotalMilliseconds, arrived);
         HangLamps(eye);
     }
 
@@ -163,7 +166,7 @@ internal sealed partial class Valley
         int stock = Math.Abs((int)(front.At.X * 7 + front.At.Z * 13));
         shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock, front.Outside, front.Awning);
         _root.AddChild(shop);
-        shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
+        shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight, Display);
         _setOut.Add(front, shop);
         if (shop.Get("keeper").AsFloat32Array() is { Length: 5 } k)
             _tills.Add(front, new(front, front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(k[0], .04f, k[1]), front.Yaw + k[2], k[3], k[4] > 0));

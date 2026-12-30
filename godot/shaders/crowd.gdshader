@@ -31,6 +31,7 @@ varying vec4 v_seam;
 varying float v_sky;
 varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
+varying flat float v_reach;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -50,6 +51,7 @@ vec3 second(float seed) {
 }
 
 void vertex() {
+	v_reach = crowd_reach;
 	v_seam = vec4(0.);
 	bool join_skin = false;
 	vec2 chest_uv = vec2(0.);
@@ -70,10 +72,15 @@ void vertex() {
 		int prop = more & 15, dye = (more >> 4) & 3;
 		v_rest = VERTEX;
 		v_fold = vec2(0., step(255.5, UV2.x));
-		v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
+		float mask = COLOR.a;
+		if (mask < 0.) {
+			mask = -1. - mask;
+			v_reach = 76.;
+		}
+		v_rain = clamp(fract(mask) / .375, 0., 1.);
 		// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
 		// Collapse unequipped props to the same point before fetching any bone rows.
-		if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
+		if (prop > 0 && ((int(mask + .5) >> (prop - 1)) & 1) == 0) {
 			VERTEX = vec3(0.);
 			v_sky = 1.;
 		} else {
@@ -97,7 +104,7 @@ void vertex() {
 				// On a rider, the fourth prop bit controls both the helmet's
 				// cast line and its pressure on the scalp cards.
 				if (dye == 1) {
-					if ((int(COLOR.a + .5) & 8) == 0) v_fold.x = 0.;
+					if ((int(mask + .5) & 8) == 0) v_fold.x = 0.;
 					else if ((kind & 7) == 2) p.xyz += (CUSTOM3.rgb * 255. - 128.) * .001;
 				}
 				// Small differences even between two people sharing one cut. The
@@ -262,11 +269,12 @@ vec3 iris_colour(vec2 p, float seed, float detail) {
 
 void fragment() {
 	// Thin only the last few pixels of distant silhouettes. Stay in the opaque depth pass.
-	if (crowd_reach > 0. && !native_head) {
+	if (v_reach > 0.) {
 		float radius = length(VERTEX);
-		if (radius > crowd_reach - 24.) {
+		float begin = v_reach - (v_reach == 76. ? 12. : 24.);
+		if (radius > begin) {
 			float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
-			if (threshold < smoothstep(crowd_reach - 24., crowd_reach - 2., radius)) discard;
+			if (threshold < smoothstep(begin, v_reach - 2., radius)) discard;
 		}
 	}
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);

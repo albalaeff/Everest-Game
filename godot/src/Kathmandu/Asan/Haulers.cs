@@ -27,7 +27,7 @@ internal sealed partial class Crowd
         internal bool Miras;
         internal readonly List<Parcel> Stack = [];
         internal Parcel? Empties;
-        internal float Since;
+        internal float Since, WatchedUntil;
     }
 
     private sealed class Haul
@@ -111,14 +111,21 @@ internal sealed partial class Crowd
         }
     }
 
+    private static bool FreightSeen(Vector3 offset, Vector3 ahead, float scale, float most, out float far)
+    {
+        far = offset.Length() / scale;
+        return far < most && (far < 4 || offset.Dot(ahead) > -1.5f);
+    }
+
+    private const float StackReach = 45;
+
     // The crates are emptied while nobody is looking, and wait to be fetched.
-    private void Unpack(Vector3 from, Vector3 ahead)
+    private void Unpack(Vector3 from, Vector3 ahead, float scale)
     {
         foreach (var stop in _stops)
         {
             if (stop.Stack.Count == 0 || stop.Booked || _time - stop.Since < 75) continue;
-            var d = stop.Full - from;
-            if (d.LengthSquared() < 18 * 18 && d.Dot(ahead) > -1) continue;
+            if (_time < stop.WatchedUntil || FreightSeen(stop.Full - from, ahead, scale, StackReach, out _)) continue;
             stop.Empties ??= new(Good.Empties, stop.Stack[0].Tint);
             stop.Stack.Clear();
         }
@@ -611,11 +618,6 @@ internal sealed partial class Crowd
     // Everything in crates: on the decks, by the stalls, in arms.
     private void Freight(Vector3 eye, Vector3 ahead, float scale)
     {
-        bool Seen(Vector3 p, float most, out float far)
-        {
-            far = p.DistanceTo(eye) / scale;
-            return far < most && (far < 4 || (p - eye).Dot(ahead) > -1.5f);
-        }
         void Draw(Parcel p, Transform3D at, float far)
         {
             if (p.Holds == Good.Empties) { Show(Good.Empties, at, p.Tint, far); return; }
@@ -624,14 +626,15 @@ internal sealed partial class Crowd
         }
         foreach (var h in _hauls)
         {
-            if (h.Cart.Hidden || !Seen(h.Cart.At, 70, out _)) continue;
+            if (h.Cart.Hidden || !FreightSeen(h.Cart.At - eye, ahead, scale, 70, out _)) continue;
             for (int i = 0; i < CartLoad.Berths; i++)
                 if (h.Deck[i] is { } p && Berthed(h.Cart, CartLoad.At(i)) is var at) Draw(p, at, at.Origin.DistanceTo(eye) / scale);
             if (h.Hands is { } held) Draw(held, InArms(h), h.Man.At.DistanceTo(eye) / scale);
         }
         foreach (var stop in _stops)
         {
-            if (!Seen(stop.Full, 45, out float far)) continue;
+            if (!FreightSeen(stop.Full - eye, ahead, scale, StackReach, out float far)) continue;
+            stop.WatchedUntil = _time + WareGrace;
             for (int i = 0; i < stop.Stack.Count; i++) Draw(stop.Stack[i], Stacked(stop, i), far);
             if (stop.Empties is { } spare) Draw(spare, new(new Basis(Vector3.Up, stop.Yaw), stop.Spare), far);
         }

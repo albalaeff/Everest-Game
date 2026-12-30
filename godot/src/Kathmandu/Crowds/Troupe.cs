@@ -229,7 +229,9 @@ internal sealed class Troupe
         (row[4], row[5], row[6], row[7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, at.Y);
         (row[8], row[9], row[10], row[11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, at.Z);
         // The fractional part never spills into the prop mask, even in a downpour.
-        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, f.Props + .375f * wet);
+        // A negative mask marks a streamed shopkeeper, using the same batch and wardrobe.
+        float mask = f.Props + .375f * wet;
+        (row[12], row[13], row[14], row[15]) = (f.Dye.R, f.Dye.G, f.Dye.B, Keepers.BehindCounter(f) ? -1 - mask : mask);
         (row[16], row[17], row[18], row[19]) = (a, b, t, f.Seed);
     }
 

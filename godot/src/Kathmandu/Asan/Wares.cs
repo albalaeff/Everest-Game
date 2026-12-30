@@ -35,6 +35,8 @@ internal sealed class Kit(Ware[] wares, Transform3D[] places)
 {
     internal readonly Ware[] Wares = wares;
     internal readonly Transform3D[] Places = places;
+    internal float WatchedUntil;
+    internal int Submitted;
 }
 
 /// <summary>The shapes of the goods, modelled whole at three levels of detail, and the thousands of pieces

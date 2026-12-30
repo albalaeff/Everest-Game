@@ -10,6 +10,8 @@ varying flat vec4 own;
 varying flat vec2 kind;
 varying flat vec3 dye;
 
+#include "res://shaders/shop_edge.gdshaderinc"
+
 void vertex() {
     local = VERTEX;
     own = INSTANCE_CUSTOM;
@@ -25,6 +27,7 @@ vec3 raised(vec3 n, vec3 v, float h) {
 }
 
 void fragment() {
+    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
     // The mesh keeps these numbers in 16 bits, so they come back a hair off.
     int stuff = int(kind.x + .1);
     bool dyed = fract(kind.x + .1) > .3;

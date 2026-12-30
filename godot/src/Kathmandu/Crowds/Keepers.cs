@@ -15,6 +15,8 @@ namespace Everest.Kathmandu.Crowds;
 /// ask them in, and have a word to say about their trade. The house's wall keeps them out of everybody's way.</summary>
 internal sealed class Keepers : IThrong, IHosts
 {
+    internal static bool BehindCounter(Figure f) => f is Keeper;
+
     private sealed class Keeper(Valley.Till till, int number, float floor) : Figure
     {
         internal readonly Valley.Till Till = till;

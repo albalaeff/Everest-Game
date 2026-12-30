@@ -58,6 +58,13 @@ public partial class City
             }
             await Draw();
             await Draw();
+            if (OS.GetEnvironment("EVEREST_SIGHT") is "sight-eye" or "sight-shoulder")
+            {
+                await CrossStreet(OS.GetEnvironment("EVEREST_SIGHT") == "sight-shoulder");
+                GD.Print("SIGHT COMPLETE");
+                GetTree().Quit();
+                return;
+            }
             if (Trip.Cleared)
             {
                 Require(InTerminal && Player.DistanceTo(P(671.5f, 150)) < .2f, "Wrong return point");
@@ -210,6 +217,173 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // Isolated Windows visits. Stage only the start point; every subsequent
+    // position and camera change comes from the ordinary movement and look paths.
+    private async Task CrossStreet(bool shoulder)
+    {
+        static void KeyDown(Key code, bool down)
+        {
+            using var key = new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = down };
+            Input.ParseInputEvent(key);
+            Input.FlushBufferedEvents();
+        }
+        void Turn(float radians)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+            using var motion = new InputEventMouseMotion { Relative = new Vector2(-radians / .0026f, 0) };
+            Handle(motion);
+        }
+        async Task Draw() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        void Stage(Vector3 at, Vector3 toward)
+        {
+            ResetFlight();
+            ResetOnFootCamera();
+            _passage.Press.Reset();
+            _traveller.ResetStance();
+            _feet.Position = at with { Y = _valley.Grade.Height(at) + .065f };
+            _feet.ResetPhysicsInterpolation();
+            _feet.Velocity = Vector3.Zero;
+            _yaw = Mathf.Atan2(at.X - toward.X, at.Z - toward.Z);
+            _pitch = -.055f;
+            Toast = 0;
+        }
+        Trip.Clear();
+        Trip.Stow();
+        _valley.GateDoor.QueueFree();
+        _outsideView = shoulder;
+        var along = Thamel.DirectionTo(Ason);
+        var shop = _valley.FrontsNear(Thamel + along * 44, 35)
+            .Where(f => Mathf.Abs(Vector3.Back.Rotated(Vector3.Up, f.Yaw).Dot(along)) < .05f &&
+                (Thamel - f.At).Dot(Vector3.Back.Rotated(Vector3.Up, f.Yaw)) is > 4 and < 9)
+            .OrderBy(f => f.At.X < Thamel.X).ThenBy(f => f.Glazed)
+            .ThenBy(f => f.At.DistanceSquaredTo(Thamel + along * 44)).First();
+        var centre = Thamel + along * (shop.At - Thamel).Dot(along);
+        var side = (shop.At - centre) with { Y = 0 };
+        var end = centre + side.Normalized() * 1.65f;
+        var place = centre + side.Normalized() * 3.75f;
+        var mark = shop.At + Vector3.Up * 1.25f;
+        Stage(end + along * 89, end);
+        var person = _life.Extra(place, place, _yaw + Mathf.Pi);
+        GD.Print($"SIGHT ROUTE shoulder={shoulder} shop={shop.At} trade={shop.Trade} actor={place} end={end}");
+        for (int i = 0; i < 5; i++) await Draw();
+        var shape = _life.Sights().Single(f => f.Pass == person).Shape;
+        int frame = 0, built = 0, over = 0, toggles = 0, transfers = 0, returned = 0;
+        float closest = float.MaxValue;
+        bool displayed = _valley.Shows(shop), near = false, away = false;
+        double worst = 0, total = 0;
+        using var strip = Image.CreateEmpty(1536, 576, false, Image.Format.Rgb8);
+        string Sheet() => Path.Combine(_probe, $"strip-{(frame - 1) / 64:D2}.png");
+        async Task Record(string leg)
+        {
+            await Draw();
+            var actor = _life.Sights().Single(f => f.Pass == person);
+            var chest = actor.At + Vector3.Up;
+            var eye = _camera.GlobalPosition;
+            bool inView = _camera.IsPositionInFrustum(chest), sent = _troupe.Drew(actor.Shape);
+            if (actor.Shape != shape || (inView && !sent)) throw new InvalidOperationException($"Lost walker at frame {frame}");
+            if (leg == "turn" && !inView) away = true;
+            if (leg == "return" && away && inView) returned++;
+            if (displayed != _valley.Shows(shop)) { displayed = !displayed; toggles++; }
+            if (near != actor.Near) { near = actor.Near; transfers++; }
+            var cost = _valley.LastFrontPass;
+            if (cost.Jump) throw new InvalidOperationException("Non-continuous viewpoint");
+            built += cost.Built;
+            total += cost.Milliseconds;
+            if (cost.Milliseconds > 3) over++;
+            worst = Math.Max(worst, cost.Milliseconds);
+            float distance = shop.At.DistanceTo(eye);
+            closest = Math.Min(closest, distance);
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.SaveJpg(Path.Combine(_probe, $"walk-{frame:D4}.jpg"), .95f) != Error.Ok) throw new IOException(_probe);
+            image.Convert(Image.Format.Rgb8);
+            if (frame % 64 == 0) strip.Fill(Colors.Black);
+            void Tile(Vector3 at, int offset)
+            {
+                if (!_camera.IsPositionInFrustum(at)) return;
+                var pos = (Vector2I)_camera.UnprojectPosition(at);
+                var rect = new Rect2I(Math.Clamp(pos.X - 48, 0, image.GetWidth() - 96),
+                    Math.Clamp(pos.Y - 36, 0, image.GetHeight() - 72), 96, 72);
+                strip.BlitRect(image, rect, new Vector2I(frame % 8 * 192 + offset, frame / 8 % 8 * 72));
+            }
+            Tile(chest, 0);
+            Tile(mark, 96);
+            GD.Print($"SIGHT FRAME {frame} {leg} shop={distance:F2} visible={displayed} actor={chest.DistanceTo(eye):F2} near={near} inView={inView} sent={sent} stock={cost.Built} ms={cost.Milliseconds:F2}");
+            frame++;
+            if (frame % 64 == 0 && strip.SavePng(Sheet()) != Error.Ok) throw new IOException(_probe);
+            if (frame > 510) throw new InvalidOperationException("Street blocked");
+        }
+        float Remaining() => (Player - end).Dot(along);
+        try
+        {
+            await Record("start");
+            KeyDown(Key.Shift, true);
+            KeyDown(Key.W, true);
+            while (Remaining() > 61) await Record("in");
+            KeyDown(Key.W, false);
+            Turn(2.75f);
+            for (int i = 0; i < 6; i++) await Record("turn");
+            Turn(-2.75f);
+            for (int i = 0; i < 7; i++) await Record("return");
+            KeyDown(Key.W, true);
+            while (Remaining() > 3) await Record("in");
+            KeyDown(Key.W, false);
+            float glance = -Mathf.Sign(side.X) * .83f;
+            Turn(glance);
+            for (int i = 0; i < 6; i++) await Record("door");
+            Turn(-glance);
+            for (int i = 0; i < 5; i++) await Record("door");
+            KeyDown(Key.S, true);
+            while (Remaining() < 88) await Record("out");
+        }
+        finally
+        {
+            foreach (var key in new[] { Key.W, Key.S, Key.Shift }) KeyDown(key, false);
+            if (frame % 64 != 0 && strip.SavePng(Sheet()) != Error.Ok) throw new IOException(_probe);
+        }
+        GD.Print($"SIGHT SUMMARY draws={frame} shop changes={toggles} near changes={transfers} closest={closest:F2} returned={returned}");
+        GD.Print($"SIGHT BUDGET built={built} mean={total/frame:F3}ms max={worst:F3}ms above3ms={over} passes={frame}");
+        if (toggles != 2 || transfers != 2 || closest >= 9 || returned == 0)
+            throw new InvalidOperationException("Missing crossing or repeated transition");
+        _life.Dismiss();
+        if (shoulder) return;
+
+        var lane = Ason.DirectionTo(Durbar);
+        var here = Ason + lane * 6;
+        var spot = _crowd.WareSpots.Where(s => !s.Offer && !s.Keeper && s.Available > 0 &&
+            s.At.DistanceTo(here) is > 42 and < 54)
+            .OrderBy(s => Mathf.Abs((s.At - here).Dot(lane.Cross(Vector3.Up))) + (s.At - here).Length() - (s.At - here).Dot(lane))
+            .First();
+        Stage(here, spot.At);
+        for (int i = 0; i < 22; i++)
+        {
+            await Draw();
+            var s = _crowd.WareSpots.First(w => w.At == spot.At && !w.Offer && !w.Keeper);
+            var counts = _crowd.WareCounts;
+            if (i < 2) continue;
+            float range = _camera.GlobalPosition.DistanceTo(s.At);
+            GD.Print($"SIGHT WARE {i} metres={range:F1} spot={s.Submitted}/{s.Available} requested={counts.Requested} submitted={counts.Submitted} dropped={counts.Dropped}");
+            if (range is < 40 or > 57 || !_camera.IsPositionInFrustum(s.At) || s.Available == 0 ||
+                s.Submitted != s.Available || counts.Dropped != 0 || counts.Submitted == 0)
+                throw new InvalidOperationException("Lost facing stall stock");
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.SaveJpg(Path.Combine(_probe, $"stall-{i:D2}.jpg"), .95f) != Error.Ok) throw new IOException(_probe);
+        }
+        var root = new Node3D();
+        using var surface = new StandardMaterial3D();
+        try
+        {
+            var goods = new Crowds.Handful(root, "Inspect", Vector3.Zero, surface, [Asan.Good.Tomato]);
+            foreach (int n in new[] { 389, 3, 0 })
+            {
+                for (int i = 0; i < n; i++) goods.Show(Asan.Good.Tomato, Transform3D.Identity, Colors.White, 47);
+                goods.Send();
+                GD.Print($"SIGHT WARE stress={n} counts={goods.Counts}");
+                if (goods.Counts != (n, n, 0)) throw new InvalidOperationException("Handful capacity");
+            }
+        }
+        finally { root.Free(); }
     }
 
     // After the timed sequences, follow one identity across both streaming boundaries.

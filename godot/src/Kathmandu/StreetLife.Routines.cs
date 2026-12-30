@@ -90,6 +90,48 @@ internal sealed partial class StreetLife
         }
     }
 
+    // Leave 12 m between the last visible pixels and admission for the chase camera.
+    // Mobile supports material dithering but ignores GeometryInstance3D self-fades.
+    private const float OutdoorAdmission = 120, OutdoorReach = OutdoorAdmission - 10;
+    private readonly Dictionary<Material, Material> _outdoorMaterials = [];
+    private readonly Dictionary<(MeshInstance3D, int), Material?> _originalSurfaces = [];
+
+    private Material OutdoorMaterial(Material source)
+    {
+        if (_outdoorMaterials.TryGetValue(source, out var material)) return material;
+        material = (Material)source.Duplicate();
+        if (material is BaseMaterial3D cloth)
+        {
+            // Godot reverses the fade when min > max. Match the head's distance band.
+            cloth.DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelDither;
+            cloth.DistanceFadeMinDistance = OutdoorReach - 2;
+            cloth.DistanceFadeMaxDistance = OutdoorReach - 24;
+        }
+        else if (material is ShaderMaterial head && head.GetShaderParameter("native_head").AsBool())
+            head.SetShaderParameter("crowd_reach", OutdoorReach);
+        return _outdoorMaterials[source] = material;
+    }
+
+    // Include the broom alongside the skinned surfaces. Restore the overrides
+    // before pooling so the next wearer can have a different job and wardrobe.
+    private void OutdoorSurfaces(Walker p, bool active)
+    {
+        foreach (var part in p.Body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (part.Mesh is not { } mesh) continue;
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                if (active && part.GetActiveMaterial(i) is { } source)
+                {
+                    _originalSurfaces[(part, i)] = part.GetSurfaceOverrideMaterial(i);
+                    part.SetSurfaceOverrideMaterial(i, OutdoorMaterial(source));
+                }
+                else if (!active && _originalSurfaces.Remove((part, i), out var original))
+                    part.SetSurfaceOverrideMaterial(i, original!);
+            }
+        }
+    }
+
     private void Pedestrians(float dt, Vector3 viewer, Vector3 car)
     {
         _near.Clear();
@@ -102,8 +144,9 @@ internal sealed partial class StreetLife
             bool active = distance < (p.Body.Visible ? 73 * 73 : 65 * 65);
             // The few outdoor actors with their own skeletons have no distant
             // batch. Bring them in with their stalls, well before the close crowd.
-            if (p.Shape is null && !Indoors(p) && p != _courier)
-                active = distance < (p.Body.Visible ? 132 * 132 : 120 * 120);
+            bool outdoorRig = p.Shape is null && !Indoors(p) && p != _courier && p.Person.Job != Trade.Keeper;
+            if (outdoorRig)
+                active = distance < (p.Body.Visible ? 132 * 132 : OutdoorAdmission * OutdoorAdmission);
             if (p.Person.Job == Trade.Keeper)
             {
                 active = distance < (p.Body.Visible ? 70 * 70 : 62 * 62)
@@ -121,7 +164,12 @@ internal sealed partial class StreetLife
             // Nobody turns up where a vehicle is just now.
             if (active && !p.Body.Visible && Taken(Streets.Plan(p.Body.Position))) active = false;
             if (p == _courier) active = Courier(dt, viewer);
-            if (active != p.Body.Visible) Show(p, active);
+            if (active != p.Body.Visible)
+            {
+                if (outdoorRig && !active) OutdoorSurfaces(p, false);
+                Show(p, active);
+                if (outdoorRig && active) OutdoorSurfaces(p, true);
+            }
             if (active) _near.Add(p);
             else Distant(p, distance, dt);
         }
