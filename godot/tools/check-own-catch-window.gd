@@ -99,10 +99,15 @@ func accept_catch() -> bool:
         return false
     await settle(0.35)
     var started := Time.get_ticks_msec()
+    var next_trace := started
     walk(true)
     while not probe.OnTarget() and Time.get_ticks_msec() - started < 35000:
         await RenderingServer.frame_post_draw
         var position: Dictionary = probe.Sample()
+        if Time.get_ticks_msec() >= next_trace:
+            next_trace = Time.get_ticks_msec() + 1500
+            print("CATCH APPROACH x=", position.x, " side=", position.side, " step=", position.step,
+                " walk=", position.walk, " ladder=", position.ladder, " held=", position.held)
         if position.falling:
             break
     walk(false)
@@ -118,6 +123,7 @@ func accept_catch() -> bool:
     var still := 0
     var minimum_y := top
     var last_y := top
+    var last_step: int = sample.step
     var minimum_ice := INF
     var minimum_limb := INF
     var maximum_mismatch := 0.0
@@ -140,19 +146,22 @@ func accept_catch() -> bool:
         minimum_limb = minf(minimum_limb, float(sample.limbs))
         maximum_mismatch = maxf(maximum_mismatch, float(sample.mismatch))
         linked = linked and bool(sample.both) and bool(sample.drawn) and not bool(sample.injured) and float(sample.mismatch) >= 0.0
-        still = still + 1 if sample.hanging and absf(y - last_y) < 0.028 and top - minimum_y >= 1.0 else 0
-        last_y = y
+        var advanced: bool = int(sample.step) > last_step
+        if advanced:
+            still = still + 1 if sample.hanging and absf(y - last_y) < 0.028 and top - minimum_y >= 1.0 else 0
+            last_y = y
+            last_step = sample.step
         print("CATCH DRAW n=", samples, " step=", sample.step, " y=", y, " hanging=", sample.hanging,
             " anchors=", sample.both, " rope_chords=", sample.first_chord, ",", sample.second_chord,
             " eye_delta=", sample.mismatch, " ice=", sample.ice, " limb=", sample.limbs)
         if samples == 2 or samples == 6:
             record_image(samples)
-        if settled:
+        if settled and advanced:
             looking += 1
             if looking >= 6:
                 record_image(20)
                 break
-        elif still >= 7:
+        elif not settled and still >= 7:
             settled = true
             yaw_before = sample.yaw
             record_image(10)

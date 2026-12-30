@@ -60,7 +60,12 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
         }
         _climb.God.Calm();
         _climb.God.Hour("08:00");
-        var at = _climb.God.Teleport("ladder:" + Line);
+        var ladder = _climb.Mountain.Route.Layout.Ladders.Single(item => item.Id == Line);
+        var at = _climb.God.Teleport(ladder.From);
+        if (_climb.Sherpa is { } sherpa)
+        {
+            _climb.God.Teleport(ladder.To + 60, sherpa);
+        }
         var body = _climb.Physics.Climber(_climb.Player);
         GD.Print($"CATCH STAGE seed={_climb.Expedition.Scenario.Seed} along={at:F3} x={body.X:F3} first={body.First} second={body.Second}");
         return body.First == Line && body.Second == Line &&
@@ -114,6 +119,9 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
             ["x"] = body.X,
             ["y"] = body.Y,
             ["ladder"] = body.Ladder ?? "",
+            ["side"] = body.Side,
+            ["held"] = body.HeldBack?.ToString() ?? "",
+            ["walk"] = body.Walking.ToString(),
             ["falling"] = body.Falling,
             ["hanging"] = body.Hanging,
             ["both"] = both && body.First == Line && body.Second == Line,
