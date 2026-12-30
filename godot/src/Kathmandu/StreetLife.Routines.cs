@@ -95,6 +95,7 @@ internal sealed partial class StreetLife
     private const float OutdoorAdmission = 120, OutdoorReach = OutdoorAdmission - 10;
     private readonly Dictionary<Material, Material> _outdoorMaterials = [];
     private readonly Dictionary<(MeshInstance3D, int), Material?> _originalSurfaces = [];
+    private readonly HashSet<Walker> _fadingOutdoors = [];
 
     private Material OutdoorMaterial(Material source)
     {
@@ -164,12 +165,14 @@ internal sealed partial class StreetLife
             // Nobody turns up where a vehicle is just now.
             if (active && !p.Body.Visible && Taken(Streets.Plan(p.Body.Position))) active = false;
             if (p == _courier) active = Courier(dt, viewer);
-            if (active != p.Body.Visible)
-            {
-                if (outdoorRig && !active) OutdoorSurfaces(p, false);
-                Show(p, active);
-                if (outdoorRig && active) OutdoorSurfaces(p, true);
-            }
+            // Restore the untouched near materials (including their shadow
+            // passes) before reaching the street. Both versions are opaque
+            // throughout this band. Remove overrides before returning a rig.
+            if (outdoorRig && (!active || distance < 76 * 76) && _fadingOutdoors.Remove(p))
+                OutdoorSurfaces(p, false);
+            if (active != p.Body.Visible) Show(p, active);
+            if (outdoorRig && active && distance > 80 * 80 && _fadingOutdoors.Add(p))
+                OutdoorSurfaces(p, true);
             if (active) _near.Add(p);
             else Distant(p, distance, dt);
         }

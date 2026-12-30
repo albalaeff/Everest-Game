@@ -31,7 +31,7 @@ varying vec4 v_seam;
 varying float v_sky;
 varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
-varying flat float v_reach;
+varying float v_fade;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -51,7 +51,7 @@ vec3 second(float seed) {
 }
 
 void vertex() {
-	v_reach = crowd_reach;
+	float reach = crowd_reach;
 	v_seam = vec4(0.);
 	bool join_skin = false;
 	vec2 chest_uv = vec2(0.);
@@ -75,7 +75,7 @@ void vertex() {
 		float mask = COLOR.a;
 		if (mask < 0.) {
 			mask = -1. - mask;
-			v_reach = 76.;
+			reach = 76.;
 		}
 		v_rain = clamp(fract(mask) / .375, 0., 1.);
 		// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
@@ -224,6 +224,15 @@ void vertex() {
 		v_tint.rgb = vec3(.01, .18, .2);
 		v_fold.x = 0.;
 	}
+	// Shadow passes look from the light. Use the viewport eye for both meshes,
+	// at the same height as Troupe.Show. A native head follows its skinned surface.
+	v_fade = 0.;
+	if (reach > 0.) {
+		vec3 point = native_head ? (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz : MODEL_MATRIX[3].xyz + vec3(0., .9, 0.);
+		float radius = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, point);
+		float begin = reach - (reach == 76. ? 12. : 24.);
+		v_fade = smoothstep(begin, reach - 2., radius);
+	}
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -269,13 +278,9 @@ vec3 iris_colour(vec2 p, float seed, float detail) {
 
 void fragment() {
 	// Thin only the last few pixels of distant silhouettes. Stay in the opaque depth pass.
-	if (v_reach > 0.) {
-		float radius = length(VERTEX);
-		float begin = v_reach - (v_reach == 76. ? 12. : 24.);
-		if (radius > begin) {
-			float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
-			if (threshold < smoothstep(begin, v_reach - 2., radius)) discard;
-		}
+	if (v_fade > 0.) {
+		float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+		if (threshold < v_fade) discard;
 	}
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;

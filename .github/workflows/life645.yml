@@ -33,7 +33,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        visit: [life, sight-eye, sight-shoulder]
+        # The PR marker requests a paired visibility review. Other street
+        # changes retain the single visit and the distance regression.
+        visit: ${{ fromJSON(contains(github.event.pull_request.body, '<!-- compare-street-visibility -->') && '["life","sight-eye","sight-shoulder","stock-eye","stock-shoulder"]' || '["life"]') }}
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 85
@@ -49,11 +51,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ startsWith(matrix.visit, 'stock-') && github.event.pull_request.base.sha || github.sha }}
+
+      - uses: actions/checkout@v7
+        if: startsWith(matrix.visit, 'stock-')
+        with:
+          persist-credentials: false
+          path: probe
+          sparse-checkout-cone-mode: false
+          sparse-checkout: .github/kathmandu/Life645.cs
 
       - name: Install only the street life probe in this VM
         run: |
-          Copy-Item ../.github/kathmandu/Life645.cs src/Kathmandu/City.Check.cs
-          "Street life on PR head ${{ github.event.pull_request.head.sha }}, merge $(git rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY
+          if ('${{ matrix.visit }}'.StartsWith('stock-')) {
+            $probe = Get-Content -Raw ../probe/.github/kathmandu/Life645.cs
+            Set-Content src/Kathmandu/City.Check.cs ("#define STOCK`n" + $probe)
+          } else {
+            Copy-Item ../.github/kathmandu/Life645.cs src/Kathmandu/City.Check.cs
+          }
+          "Visit ${{ matrix.visit }} on $(git rev-parse HEAD) using PR head ${{ github.event.pull_request.head.sha }}" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -104,7 +120,7 @@ jobs:
           if ($lines -cnotcontains 'SIGHT COMPLETE' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete crossing' }
           $frames = @($lines -match '^SIGHT FRAME ')
           if (!$frames.Count -or $frames.Count -ne @(Get-ChildItem "$env:EVEREST_KTM_CHECK\walk-*.jpg").Count) { throw 'Incomplete images' }
-          ($lines -match '^SIGHT (ROUTE|BUDGET|WARE|SUMMARY|EXIT) ') >> $env:GITHUB_STEP_SUMMARY
+          ($lines -match '^SIGHT (ROUTE|BUDGET|WARE|SUMMARY|MOTION|EXIT) ') >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: always() && matrix.visit != 'life'
@@ -114,6 +130,7 @@ jobs:
             ${{ runner.temp }}/sight/walk-*.jpg
             ${{ runner.temp }}/sight/strip-*.png
             ${{ runner.temp }}/sight/stall-*.jpg
+            ${{ runner.temp }}/sight/moving-*.png
           compression-level: 0
           retention-days: 3
           if-no-files-found: error

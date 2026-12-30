@@ -8,11 +8,12 @@ varying flat float light;
 #include "res://shaders/shop_edge.gdshaderinc"
 
 void vertex() {
+    shop_fade = front_fade(MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
     light = INSTANCE_CUSTOM.y;
 }
 
 void fragment() {
-    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+    if (beyond_front(FRAGCOORD.xy)) discard;
     float edge = pow(1. - abs(dot(NORMAL, VIEW)), 2.6);
     vec3 c = pow(max(COLOR.rgb, vec3(.0005)), vec3(2.2));
     vec3 away = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.)).xyz;

@@ -6,7 +6,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The settings (#406), from the main menu and from the pause alike: the language, each named in
-/// itself, whether the game fills the screen or runs in a window, and the graphics, on a screen of
+/// itself, the screen mode, the FPS counter and the graphics, on a screen of
 /// their own (<see cref="GraphicsScreen"/>). A choice takes hold at once, and is kept for the next game.
 /// </summary>
 public sealed partial class SettingsScreen : Screen
@@ -39,6 +39,19 @@ public sealed partial class SettingsScreen : Screen
         var graphics = Item(lines, "graphics", Words.Screens.Say("graphics"), null, () => Host.Push(new GraphicsScreen()));
         graphics.FocusEntered += Host.Hint;
         graphics.FocusExited += Host.Hint;
+
+        var counter = Host.Counter;
+        var fps = new ChoiceRow { Key = "fps" }.Say(
+            Words.Screens.Say("fps"),
+            [Words.Screens.Say("fps.off"), Words.Screens.Say("fps.on")],
+            counter.Visible ? 1 : 0,
+            choice => counter.SetEnabled(choice == 1));
+        lines.AddChild(fps);
+        // F3 also works while Settings is open. A language change replaces the row.
+        void Sync() => fps.ShowChosen(counter.Visible ? 1 : 0);
+        counter.VisibilityChanged += Sync;
+        fps.TreeExiting += () => counter.VisibilityChanged -= Sync;
+
         Gap(GameTheme.GapSmall);
         var back = Group(GameTheme.Lines);
         Item(back, "back", Words.Screens.Say("back"), null, Host.Pop);

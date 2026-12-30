@@ -13,6 +13,7 @@ varying flat vec3 dye;
 #include "res://shaders/shop_edge.gdshaderinc"
 
 void vertex() {
+    shop_fade = front_fade(MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
     local = VERTEX;
     own = INSTANCE_CUSTOM;
     kind = UV2;
@@ -27,7 +28,7 @@ vec3 raised(vec3 n, vec3 v, float h) {
 }
 
 void fragment() {
-    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+    if (beyond_front(FRAGCOORD.xy)) discard;
     // The mesh keeps these numbers in 16 bits, so they come back a hair off.
     int stuff = int(kind.x + .1);
     bool dyed = fract(kind.x + .1) > .3;

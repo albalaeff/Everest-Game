@@ -30,6 +30,7 @@ float lattice(vec2 p, float pitch) {
 }
 
 void vertex() {
+    shop_fade = front_fade(MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
     world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
     kind = round(UV2.x);
     form = round(UV2.y);
@@ -42,7 +43,7 @@ void vertex() {
 
 void fragment() {
     // This material also draws loose fruit in the streamed shop windows.
-    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+    if (beyond_front(FRAGCOORD.xy)) discard;
     vec3 tint = pow(COLOR.rgb, vec3(2.2));
     // Soffits and undersides see little of the lane's strip of sky.
     float open = COLOR.a * mix(.6, 1., smoothstep(-.8, .4, (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).y));
