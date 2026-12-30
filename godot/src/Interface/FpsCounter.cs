@@ -18,6 +18,21 @@ public sealed partial class FpsCounter : CanvasLayer
     private int _last = -1;
     private Settings _settings = null!;
 
+    // Start at the game's menu, after its benchmark guard. Stay beside the current scene
+    // through visits to Kathmandu and Swayambhu, then share the returning menu's settings.
+    internal static FpsCounter Attach(SceneTree tree, Settings settings)
+    {
+        if (tree.Root.GetNodeOrNull<FpsCounter>("FrameRate") is { } existing)
+        {
+            existing._settings = settings;
+            existing.Display(settings.ShowFps);
+            return existing;
+        }
+        var counter = new FpsCounter { Name = "FrameRate", _settings = settings };
+        tree.Root.CallDeferred(Node.MethodName.AddChild, counter);
+        return counter;
+    }
+
     public override void _Ready()
     {
         Layer = 20;
@@ -31,21 +46,7 @@ public sealed partial class FpsCounter : CanvasLayer
         Fit();
         GetViewport().SizeChanged += Fit;
 
-        // Keep unattended measurements free of the player's HUD.
-        if (Array.Exists(OS.GetCmdlineUserArgs(), arg => arg is "--benchmark" or "--climb-through"))
-        {
-            Hide();
-            SetProcessInput(false);
-            return;
-        }
-        Bind(Settings.Load());
-    }
-
-    // Use the menu's current copy of settings.cfg so changing language or quality also keeps F3.
-    internal void Bind(Settings settings)
-    {
-        _settings = settings;
-        Display(settings.ShowFps);
+        Display(_settings.ShowFps);
     }
 
     public override void _ExitTree() => GetViewport().SizeChanged -= Fit;

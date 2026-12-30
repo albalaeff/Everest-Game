@@ -97,8 +97,7 @@ public sealed partial class Screens : CanvasLayer
         _veil.Visible = false;
 
         _settings = Settings.Load();
-        Counter = GetNode<FpsCounter>("/root/FrameRate");
-        Counter.Bind(_settings);
+        Counter = FpsCounter.Attach(GetTree(), _settings);
         Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
         _check = ScreensCheck.FromEnvironment();
         Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));

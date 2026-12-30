@@ -103,6 +103,15 @@ func run():
             if place == "kathmandu":
                 await key_press(KEY_F3)
         check(not saved(), "off saved")
+        root.disable_3d = true
+        if change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
+            quit(1)
+            return
+        await scene_changed
+        await settle(2.0)
+        check(root.get_node("FrameRate") == counter and not label.is_visible_in_tree(), "return keeps counter off")
+        await key_press(KEY_F3)
+        check(label.is_visible_in_tree() and saved(), "shortcut still works on return")
     else:
         quit(1)
         return
