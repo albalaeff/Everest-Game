@@ -11,6 +11,7 @@ internal sealed partial class Wardrobe
     /// <summary>A Dhaka topi with a higher front and a slanted, folded crown.</summary>
     internal void Topi()
     {
+        if (_r.Id == "m022") UncapKeeper();
         var fit = Fit(a => .003f - .004f * Cos(a) + .002f * Sin(a));
         Crown(fit, 14, (a, v) =>
         {
@@ -21,6 +22,25 @@ internal sealed partial class Wardrobe
             float y = Mathf.Lerp(Mathf.Lerp(fit.Rim(a), crest, up), fit.Top + .006f, shut);
             return (y - fold, r);
         });
+    }
+
+    // Male_Adult_17 has a baseball cap in the head surface. The two sides of
+    // its peak occupy the isolated upper corners of m022_head. The pinstriped
+    // panels below the face in the atlas are also the only scalp above his
+    // ears. Keep those triangles closed and carry his nape hair up over them.
+    private void UncapKeeper()
+    {
+        for (int i = _body; i < _head; i++)
+        {
+            var v = _v[i];
+            if (v.Uv.Y < .225f && Abs(v.Uv.X - .5f) > .2f) _hide[i] = true;
+            else if (v.Uv.Y > .72f && (v.Uv.X > .26f || v.At.Z < 0))
+            {
+                float u = .02f + .14f * (v.Uv.X - .2f);
+                float y = .32f + .35f * (v.Uv.Y - .72f);
+                _v[i] = v with { Uv = new(u, y) };
+            }
+        }
     }
 
     /// <summary>The knit stretches over the ears, then rolls up into a ribbed cuff.</summary>

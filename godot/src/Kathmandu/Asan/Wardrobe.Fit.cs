@@ -79,6 +79,8 @@ internal sealed partial class Wardrobe
             {
                 for (int t = 0; t < triangles.Length; t += 3)
                 {
+                    // An omitted peak must not push the new crown out over empty air.
+                    if (w._hide[first + triangles[t]] && w._hide[first + triangles[t + 1]] && w._hide[first + triangles[t + 2]]) continue;
                     var p = w._v[first + triangles[t]].At;
                     var q = w._v[first + triangles[t + 1]].At;
                     var r = w._v[first + triangles[t + 2]].At;
