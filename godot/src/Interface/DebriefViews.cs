@@ -64,7 +64,7 @@ public static class Tones
     {
         "verdict.clean" => "check",
         "verdict.saved" => "rope",
-        "verdict.lucky" => "alert",
+        "verdict.lucky" or "died.unknown" => "alert",
         "verdict.late" => "sun",
         "verdict.hurt" or "verdict.evacuated" => "injury",
         "verdict.frostbite" or "died.cold" => "cold",

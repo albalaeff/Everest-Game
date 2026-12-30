@@ -195,10 +195,14 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
                 return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
             var causeFall = lethalFall is { Held: false } ? lethalFall : unroped.MaxBy(fall => fall.Drop);
-            var drop = Round(causeFall?.Drop ?? 0);
-            var cause = causeFall?.Broke == true
+            if (causeFall is null)
+            {
+                return Said("died.unknown", Tone.Bad);
+            }
+            var drop = Round(causeFall.Drop);
+            var cause = causeFall.Broke == true
                 ? causeFall.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
-                : causeFall?.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
+                : causeFall.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
             return Said(cause, Tone.Bad, ("drop", drop));
         }
         if (injuries.Count > 0)
