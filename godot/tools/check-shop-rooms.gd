@@ -226,10 +226,12 @@ func check_food_tiers(room: ROOM, label: String) -> void:
     # leave / return distances, including an unloaded shell on the way in.
     for state in [
         [23,true,true,true,false], [25,false,true,true,false],
-        [37,false,true,true,false], [39,false,false,true,false],
-        [56,false,false,false,false], [61,false,false,false,true],
-        [55,false,false,false,true], [53,false,false,false,false],
-        [33,false,false,false,false], [31,false,true,true,false],
+        [39,false,true,true,false], [57,false,true,true,false],
+        [59,false,false,true,false], [79,false,false,true,false],
+        [81,false,false,true,true], [87,false,false,false,true],
+        [73,false,false,false,true], [71,false,false,false,false],
+        [67,false,false,true,false], [53,false,false,true,false],
+        [51,false,true,true,false], [32,false,true,true,false],
     ]:
         room.visit(Vector3(0,1.5,state[0]-3.8),.1)
         check([room._lamp.visible,room._fittings.visible,room._loaded,room._proxy.visible] == state.slice(1)

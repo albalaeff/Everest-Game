@@ -15,6 +15,8 @@ namespace Everest.Kathmandu.Crowds;
 /// ask them in, and have a word to say about their trade. The house's wall keeps them out of everybody's way.</summary>
 internal sealed class Keepers : IThrong, IHosts
 {
+    internal static bool BehindCounter(Figure f) => f is Keeper;
+
     private sealed class Keeper(Valley.Till till, int number, float floor) : Figure
     {
         internal readonly Valley.Till Till = till;
@@ -63,7 +65,8 @@ internal sealed class Keepers : IThrong, IHosts
     internal void Step(float dt, Vector3 player)
     {
         foreach (var (front, k) in _keepers)
-            if (!_valley.Tills.ContainsKey(front) || !_troupe.Drew(k) && !Open(front, k.Number)) _gone.Add(front);
+            if (!_valley.Tills.ContainsKey(front) ||
+                !Open(front, k.Number) && (!_valley.Shows(front) || !_troupe.Watched(k.At))) _gone.Add(front);
         foreach (var front in _gone) _keepers.Remove(front);
         _gone.Clear();
         foreach (var (front, till) in _valley.Tills)
@@ -247,7 +250,8 @@ internal sealed class Keepers : IThrong, IHosts
     void IThrong.Near(Vector3 at, float within, List<Passer> into)
     {
         foreach (var k in _keepers.Values)
-            if (((k.At - at) with { Y = 0 }).LengthSquared() < within * within && Abs(k.At.Y - at.Y) < 2) into.Add(k.Passer!);
+            if (((k.At - at) with { Y = 0 }).LengthSquared() < within * within && Abs(k.At.Y - at.Y) < 2
+                && _valley.Shows(k.Till.Front)) into.Add(k.Passer!);
     }
 
     // Over a counter one talks from further off than in the street.
@@ -280,5 +284,6 @@ internal sealed class Keepers : IThrong, IHosts
     }
 
     /// <summary>For a check to look at them (City.TalkCheck.cs).</summary>
-    internal IEnumerable<(Passer Who, Figure Shape, Valley.Till Till)> Sights() => _keepers.Values.Select(k => (k.Passer!, (Figure)k, k.Till));
+    internal IEnumerable<(Passer Who, Figure Shape, Valley.Till Till)> Sights() =>
+        _keepers.Values.Where(k => _valley.Shows(k.Till.Front)).Select(k => (k.Passer!, (Figure)k, k.Till));
 }

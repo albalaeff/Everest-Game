@@ -3,7 +3,7 @@ extends Node3D
 ## of them. x runs along the table, y up from the paving and z out to the square. The tables are Court.glb's.
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
-const FAR := 60.
+const FAR := 160.
 const NEAR := 14.
 # How high the bar runs, and how far back.
 const BAR := 1.98

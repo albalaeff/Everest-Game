@@ -18,7 +18,7 @@ internal sealed class Craft
 {
     private const float Cell = 14;
     // Kept at every distance, to the end of a lane, and at arm's length.
-    private static readonly float[] Reach = [0, 58, 25];
+    private static readonly float[] Reach = [0, 110, 55];
 
     private sealed class Part
     {

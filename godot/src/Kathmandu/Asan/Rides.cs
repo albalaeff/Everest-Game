@@ -159,7 +159,7 @@ internal sealed partial class Crowd
         {
             if ((r.Gone -= dt) > 0) return;
             var gate = Ason + Ways.Gates[_random.Next(6)];
-            if (gate.DistanceSquaredTo(_player) < 26 * 26) { r.Gone = 1; return; }
+            if (_troupe.Watched(gate, 32)) { r.Gone = 1; return; }
             (r.Hidden, r.At, r.Goal, r.Speed) = (false, gate, -1, 0);
             r.Rider.Away = false;
         }
@@ -173,7 +173,7 @@ internal sealed partial class Crowd
         var goal = Ason + Ways.Gates[r.Goal];
         if (goal.DistanceSquaredTo(r.At with { Y = goal.Y }) < 9)
         {
-            if (_player.DistanceSquaredTo(r.At) > 22 * 22)
+            if (!_troupe.Watched(r.At, 32))
             {
                 (r.Hidden, r.Gone, r.Body.Visible, r.Rider.Away) = (true, 3 + _random.NextSingle() * 9, false, true);
                 r.Solid!.CollisionLayer = 0;

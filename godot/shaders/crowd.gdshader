@@ -10,6 +10,7 @@ uniform sampler2D live : filter_nearest, repeat_disable;
 uniform ivec2 shins;
 // Skeleton3D actors keep their own animation and bone palette.
 uniform bool native_head = false;
+uniform float crowd_reach = 0.;
 uniform float native_seed = .37;
 uniform vec3 native_tone = vec3(1.);
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
@@ -30,6 +31,7 @@ varying vec4 v_seam;
 varying float v_sky;
 varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
+varying float v_fade;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -49,6 +51,7 @@ vec3 second(float seed) {
 }
 
 void vertex() {
+	float reach = crowd_reach;
 	v_seam = vec4(0.);
 	bool join_skin = false;
 	vec2 chest_uv = vec2(0.);
@@ -69,10 +72,15 @@ void vertex() {
 		int prop = more & 15, dye = (more >> 4) & 3;
 		v_rest = VERTEX;
 		v_fold = vec2(0., step(255.5, UV2.x));
-		v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
+		float mask = COLOR.a;
+		if (mask < 0.) {
+			mask = -1. - mask;
+			reach = 76.;
+		}
+		v_rain = clamp(fract(mask) / .375, 0., 1.);
 		// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
 		// Collapse unequipped props to the same point before fetching any bone rows.
-		if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
+		if (prop > 0 && ((int(mask + .5) >> (prop - 1)) & 1) == 0) {
 			VERTEX = vec3(0.);
 			v_sky = 1.;
 		} else {
@@ -96,7 +104,7 @@ void vertex() {
 				// On a rider, the fourth prop bit controls both the helmet's
 				// cast line and its pressure on the scalp cards.
 				if (dye == 1) {
-					if ((int(COLOR.a + .5) & 8) == 0) v_fold.x = 0.;
+					if ((int(mask + .5) & 8) == 0) v_fold.x = 0.;
 					else if ((kind & 7) == 2) p.xyz += (CUSTOM3.rgb * 255. - 128.) * .001;
 				}
 				// Small differences even between two people sharing one cut. The
@@ -216,6 +224,15 @@ void vertex() {
 		v_tint.rgb = vec3(.01, .18, .2);
 		v_fold.x = 0.;
 	}
+	// Shadow passes look from the light. Use the viewport eye for both meshes,
+	// at the same height as Troupe.Show. A native head follows its skinned surface.
+	v_fade = 0.;
+	if (reach > 0.) {
+		vec3 point = native_head ? (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz : MODEL_MATRIX[3].xyz + vec3(0., .9, 0.);
+		float radius = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, point);
+		float begin = reach - (reach == 76. ? 12. : 24.);
+		v_fade = smoothstep(begin, reach - 2., radius);
+	}
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -260,6 +277,11 @@ vec3 iris_colour(vec2 p, float seed, float detail) {
 }
 
 void fragment() {
+	// Thin only the last few pixels of distant silhouettes. Stay in the opaque depth pass.
+	if (v_fade > 0.) {
+		float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+		if (threshold < v_fade) discard;
+	}
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;
 	vec3 c;

@@ -35,6 +35,8 @@ internal sealed class Kit(Ware[] wares, Transform3D[] places)
 {
     internal readonly Ware[] Wares = wares;
     internal readonly Transform3D[] Places = places;
+    internal float WatchedUntil;
+    internal int Submitted;
 }
 
 /// <summary>The shapes of the goods, modelled whole at three levels of detail, and the thousands of pieces
@@ -43,7 +45,7 @@ internal static class Wares
 {
     internal const int Levels = 3;
     // Metres from the eye at which each level ends. The heaps' plain cores carry on beyond.
-    internal static readonly float[] Until = [6.5f, 13, 30];
+    internal static readonly float[] Until = [6.5f, 13, 58];
     private static readonly Dictionary<(Good, int, int), ArrayMesh> Made = [];
 
     /// <summary>Half the height of a piece as it lies, which is also how far a palm stays off its middle.</summary>

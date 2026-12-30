@@ -9,13 +9,17 @@ uniform sampler2D walls : source_color, filter_linear_mipmap_anisotropic, repeat
 varying flat vec3 own;
 varying flat float front;
 
+#include "res://shaders/shop_edge.gdshaderinc"
+
 void vertex() {
+    shop_fade = front_fade(MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
     own = INSTANCE_CUSTOM.xyz;
     front = step(.5, abs(NORMAL.z));
     UV = vec2(VERTEX.x * sign(NORMAL.z + .001) + .5, .5 - VERTEX.y);
 }
 
 void fragment() {
+    if (beyond_front(FRAGCOORD.xy)) discard;
     vec3 c = COLOR.rgb;
     int family = int(own.z + .5) - 1;
     if (family >= 0 && family != PRINT_CLOTH && front > .5) c = print_at(prints, walls, family, int(own.x + .5), UV).rgb;

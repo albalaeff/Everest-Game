@@ -11,7 +11,8 @@ namespace Everest.Kathmandu;
 // enough to make things out; from further off a picture on its back wall stands for it (HouseKit.Ground).
 internal sealed partial class Valley
 {
-    private const float SetOut = 46, Cleared = 54;
+    // Stock before the visible band, including side streets around a corner.
+    private const float SetOut = 94, Display = 78, Retain = 84, Cleared = 106;
     private const int Quarter = 48;
     // Only the nearest shops' tubes throw light on what is round them.
     private const int Lamps = 4;
@@ -24,6 +25,9 @@ internal sealed partial class Valley
     private readonly Dictionary<ShopFront, Node3D> _setOut = [];
     private readonly Dictionary<ShopFront, Till> _tills = [];
     private readonly List<ShopFront> _leaving = [];
+    private readonly List<(float Distance, ShopFront Front)> _pendingFronts = [];
+    // Measured per pass for the hosted approach. One in-flight shop may finish over budget.
+    internal (int Built, double Milliseconds, bool Jump) LastFrontPass { get; private set; }
     // The market lane's counters (MarketShop) and the tables round the stupa, which stay set out.
     private readonly List<(Node3D Stall, float Yaw)> _stalls = [];
     private readonly OmniLight3D[] _lamps = new OmniLight3D[Lamps];
@@ -48,21 +52,26 @@ internal sealed partial class Valley
     internal IReadOnlyDictionary<ShopFront, Till> Tills => _tills;
 
     /// <summary>Whether a shop that is set out is seen from here.</summary>
-    internal bool Shows(in ShopFront front) => _setOut.TryGetValue(front, out var shop) && shop.Visible;
+    internal bool Shows(in ShopFront front) => _setOut.TryGetValue(front, out var shop) && shop.Visible
+        && InFront(front, _frontEye) > -.3f;
 
     /// <summary>The shops within so many metres of a place.</summary>
     internal IEnumerable<ShopFront> FrontsNear(Vector3 at, float reach) => _fronts.Values.SelectMany(here => here).Where(f => f.At.DistanceSquaredTo(at) < reach * reach);
 
     // Nobody sees into a shop from behind its own front.
-    private static bool Faces(in ShopFront front, Vector3 eye) =>
-        (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw))) > -.3f;
+    private static float InFront(in ShopFront front, Vector3 eye) =>
+        (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw)));
+
+    private static bool Displayed(in ShopFront front, Vector3 eye, float range = Display) =>
+        front.At.DistanceSquaredTo(eye) < range * range &&
+        InFront(front, eye) > (front.Outside >= 0 ? -4 : -.3f);
 
     private void VisitFronts(Vector3 eye)
     {
         _leaving.Clear();
         foreach (var (front, shop) in _setOut)
         {
-            shop.Visible = Faces(front, eye);
+            shop.Visible = Displayed(front, eye, shop.Visible ? Retain : Display);
             if (front.At.DistanceSquaredTo(eye) > Cleared * Cleared) _leaving.Add(front);
         }
         foreach (var front in _leaving)
@@ -71,15 +80,27 @@ internal sealed partial class Valley
             _setOut.Remove(front);
             _tills.Remove(front);
         }
-        HangLamps(eye);
-        // Whoever has just arrived here finds the street ready.
+        // On a jump finish the visible street immediately. Preparation on the
+        // way to the next block still shares the ordinary per-frame budget.
         bool arrived = eye.DistanceSquaredTo(_frontEye) > 20 * 20;
         _frontEye = eye;
-        for (var watch = Stopwatch.StartNew(); arrived || watch.Elapsed.TotalMilliseconds < Spare;)
+        var watch = Stopwatch.StartNew();
+        NearbyFronts(eye);
+        int built = 0;
+        foreach (var (distance, front) in _pendingFronts)
         {
-            if (Nearest(eye) is not { } next) return;
-            SetOutShop(next);
+            bool visible = Displayed(front, eye);
+            if (built != 0 && distance > 24 * 24 && watch.Elapsed.TotalMilliseconds >= Spare)
+            {
+                if (!arrived) break;
+                if (!visible) continue;
+            }
+            if (_setOut.ContainsKey(front)) continue;
+            SetOutShop(front, visible);
+            built++;
         }
+        LastFrontPass = (built, watch.Elapsed.TotalMilliseconds, arrived);
+        HangLamps(eye);
     }
 
     private void HangLamps(Vector3 eye)
@@ -117,33 +138,35 @@ internal sealed partial class Valley
         }
     }
 
-    private ShopFront? Nearest(Vector3 eye)
+    private void NearbyFronts(Vector3 eye)
     {
-        ShopFront? best = null;
-        float least = SetOut * SetOut;
-        int x = Mathf.FloorToInt(eye.X / Quarter), z = Mathf.FloorToInt(eye.Z / Quarter);
-        for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++)
+        _pendingFronts.Clear();
+        int right = Mathf.FloorToInt((eye.X + SetOut) / Quarter);
+        int bottom = Mathf.FloorToInt((eye.Z + SetOut) / Quarter);
+        for (int x = Mathf.FloorToInt((eye.X - SetOut) / Quarter); x <= right; x++)
+            for (int z = Mathf.FloorToInt((eye.Z - SetOut) / Quarter); z <= bottom; z++)
             {
-                if (!_fronts.TryGetValue((x + i, z + j), out var here)) continue;
+                if (!_fronts.TryGetValue((x, z), out var here)) continue;
                 foreach (var front in here)
                 {
                     float far = front.At.DistanceSquaredTo(eye);
-                    if (far < least && Faces(front, eye) && !_setOut.ContainsKey(front)) (best, least) = (front, far);
+                    if (far >= SetOut * SetOut || _setOut.ContainsKey(front) || InFront(front, eye) < -16) continue;
+                    _pendingFronts.Add((far, front));
                 }
             }
-        return best;
+        _pendingFronts.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
     }
 
-    private void SetOutShop(in ShopFront front)
+    private void SetOutShop(in ShopFront front, bool visible)
     {
         var shop = _frontScript.New().As<Node3D>();
+        shop.Visible = visible;
         shop.Position = front.At;
         shop.Rotation = Vector3.Up * front.Yaw;
         int stock = Math.Abs((int)(front.At.X * 7 + front.At.Z * 13));
         shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock, front.Outside, front.Awning);
         _root.AddChild(shop);
-        shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight);
+        shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight, Display);
         _setOut.Add(front, shop);
         if (shop.Get("keeper").AsFloat32Array() is { Length: 5 } k)
             _tills.Add(front, new(front, front.At + new Basis(Vector3.Up, front.Yaw) * new Vector3(k[0], .04f, k[1]), front.Yaw + k[2], k[3], k[4] > 0));

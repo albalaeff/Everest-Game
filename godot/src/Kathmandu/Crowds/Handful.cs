@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Everest.Kathmandu.Asan;
 using Godot;
@@ -7,17 +8,19 @@ namespace Everest.Kathmandu.Crowds;
 /// <summary>What people have in their hands: one batch for every kind of thing and level of detail.</summary>
 internal sealed class Handful
 {
-    private const int Most = 192;
+    private const int Initial = 192, Stride = 16;
 
     private sealed class Batch
     {
         internal MultiMesh Mesh = null!;
-        internal readonly float[] Rows = new float[Most * 16];
+        internal float[] Rows = new float[Initial * Stride];
         internal int Count;
     }
 
     private readonly Dictionary<(Good, int), Batch> _batches = [];
     private readonly Vector3 _origin;
+    private int _requested;
+    internal (int Requested, int Submitted, int Dropped) Counts { get; private set; }
 
     /// <summary>For people who stay within some 90 m of <paramref name="origin"/>.</summary>
     internal Handful(Node3D root, string name, Vector3 origin, Material surface, IEnumerable<Good> goods)
@@ -30,7 +33,7 @@ internal sealed class Handful
                 {
                     Mesh = new MultiMesh
                     {
-                        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Wares.Mesh(good, level), InstanceCount = Most,
+                        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Wares.Mesh(good, level), InstanceCount = Initial,
                         VisibleInstanceCount = 0, CustomAabb = new(new(-90, -12, -90), new(180, 24, 180))
                     }
                 };
@@ -46,19 +49,30 @@ internal sealed class Handful
     /// <summary>One thing in this frame, so many metres from the eye.</summary>
     internal void Show(Good good, Transform3D at, Color tint, float far)
     {
+        _requested++;
         var batch = _batches[(good, far < 5 ? 0 : far < 11 ? 1 : 2)];
-        if (batch.Count == Most) return;
+        // Retain the largest buffer needed by this good at this detail level.
+        if (batch.Count * Stride == batch.Rows.Length) Array.Resize(ref batch.Rows, batch.Rows.Length * 2);
         Wares.Put(batch.Rows, batch.Count++, at with { Origin = at.Origin - _origin }, tint);
     }
 
     /// <summary>That was all of them.</summary>
     internal void Send()
     {
+        int submitted = 0;
         foreach (var batch in _batches.Values)
         {
-            if (batch.Count > 0) batch.Mesh.Buffer = batch.Rows;
+            if (batch.Count > 0)
+            {
+                int room = batch.Rows.Length / Stride;
+                if (batch.Mesh.InstanceCount != room) batch.Mesh.InstanceCount = room;
+                batch.Mesh.Buffer = batch.Rows;
+            }
             if (batch.Mesh.VisibleInstanceCount != batch.Count) batch.Mesh.VisibleInstanceCount = batch.Count;
+            if (batch.Count > 0) submitted += batch.Mesh.VisibleInstanceCount;
             batch.Count = 0;
         }
+        Counts = (_requested, submitted, _requested - submitted);
+        _requested = 0;
     }
 }

@@ -92,7 +92,6 @@ internal sealed partial class Valley
 
     internal bool VisitStores(Vector3 eye, float dt)
     {
-        VisitFronts(eye);
         bool indoors = false;
         foreach (var room in Stores)
         {
