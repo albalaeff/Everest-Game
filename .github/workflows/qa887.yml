@@ -5,7 +5,50 @@ on:
 permissions:
   contents: read
 jobs:
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            godot/tools/goods
+            godot/boudha/figures
+            godot/goods
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Bake
+        working-directory: godot/tools/goods
+        run: |
+          python -m pip install --disable-pip-version-check --quiet numpy==1.26.4 scipy==1.15.3 scikit-image==0.25.2 bpy==4.5.4 ruff==0.17.8
+          ruff format --diff . || :
+          ruff check . || :
+          python -u bake.py ShopGoods.glb
+          sha256sum ShopGoods.glb
+          python - <<'PY'
+          import json,struct
+          def count(path):
+              data=open(path,'rb').read()
+              doc=json.loads(data[20:20+struct.unpack_from('<I',data,12)[0]])
+              return {m['name']:sum(doc['accessors'][p['indices']]['count']//3 for p in m['primitives']) for m in doc['meshes']}
+          old,new=count('../../goods/ShopGoods.glb'),count('ShopGoods.glb')
+          assert old.keys()==new.keys()
+          print('Unchanged',[(k,new[k]) for k in old if old[k]>=new[k]])
+          print('Library',len(new),sum(old.values()),sum(new.values()))
+          PY
+          python check_jars.py ShopGoods.glb
+      - uses: actions/upload-artifact@v6
+        with:
+          name: goods
+          path: godot/tools/goods/ShopGoods.glb
+
   shop:
+    needs: bake
     runs-on: windows-2025
     timeout-minutes: 23
     defaults:
@@ -16,6 +59,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+      - uses: actions/download-artifact@v7
+        with:
+          name: goods
+          path: godot/goods
       - name: Check jar topology
         id: topology
         continue-on-error: true
@@ -43,11 +92,9 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
-      - name: Find the last import
-        uses: ./.github/actions/last-import
-
       - name: Import assets and build debug on Windows
         run: |
+          Get-FileHash goods/ShopGoods.glb
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
@@ -65,7 +112,10 @@ jobs:
         if: always()
         timeout-minutes: 5
         run: |
-          & $env:GODOT --headless --script tools/check-shop-fronts.gd
+          $src = Get-Content -Raw tools/check-shop-fronts.gd
+          $src = $src.Replace('tallest = maxi(tallest, got.triangles)', 'if got.triangles > tallest and got.triangles > 1850000: print("PACK ",trade," ",look," ",width," ",got.goods)' + [char]10 + '                    tallest = maxi(tallest, got.triangles)')
+          Set-Content tools/measure-887.gd $src
+          & $env:GODOT --headless --script tools/measure-887.gd
       - uses: actions/upload-artifact@v6
         if: always()
         with:

@@ -15,7 +15,7 @@ def bolt_roll():
     def ring(a, k):
         return np.sin(a) * r * k, r + np.cos(a) * r * k
 
-    a = np.linspace(0, 2 * np.pi, 41)
+    a = np.linspace(0, 2 * np.pi, 53)
     u = np.linspace(-0.5, 0.5, 9)[:, None]
     z, y = ring(a[None], 1 + 0.012 * np.sin(3 * a + 20 * u) * np.cos(a))
     p = np.stack([np.broadcast_to(u * l, z.shape), np.maximum(y, 0.0008), z], 2)
@@ -80,7 +80,7 @@ def bolt_flat():
     """Cloth wound flat on a board, standing on the shelf like a book."""
     g = Good("bolt_flat")
     w, h, d = 0.062, 0.34, 0.24
-    n = 40
+    n = 56
     a = np.linspace(0, 2 * np.pi, n + 1)
     e = 7
     sx = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** (2 / 2.6)

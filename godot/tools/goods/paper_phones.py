@@ -38,7 +38,7 @@ def book():
         skew=lambda p: p - [w / 2, 0, 0],
         prints=dict(left=("cover", (0.02, 0.86, 0.98, 0.99))),
     )
-    a = np.linspace(-1, 1, 9)
+    a = np.linspace(-1, 1, 17)
     x, z = np.sin(a * np.pi / 2) * (w / 2 + 0.0008), d / 2 - 0.0012 + 0.0034 * np.cos(a * np.pi / 2)
     p = np.stack([np.stack([x, 0 * a + y, z], 1) for y in (0, h)])
     uv = np.stack([np.stack([(a + 1) / 2, 0 * a + v], 1) for v in (1, 0)])
@@ -63,7 +63,7 @@ def book_thick():
             prints=dict(right="cover") if s > 0 else dict(left=("cover", (0.02, 0.86, 0.98, 0.99))),
         )
     g.at()
-    a = np.linspace(-1, 1, 11)
+    a = np.linspace(-1, 1, 21)
     x, z = np.sin(a * np.pi / 2) * (w / 2 + 0.0015), d / 2 - 0.002 + 0.008 * np.cos(a * np.pi / 2)
     p = np.stack([np.stack([x, 0 * a + y, z], 1) for y in (0, h)])
     uv = np.stack([np.stack([(a + 1) / 2, 0 * a + v], 1) for v in (1, 0)])
