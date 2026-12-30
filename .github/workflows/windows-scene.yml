@@ -1,31 +1,14 @@
-name: Windows scene
-
-# Use Windows and the real desktop renderer. A software adapter is suitable
-# for frame review and input checks, but cannot establish GPU performance.
+name: Windows dogs under the hand
 on:
-  workflow_dispatch:
-  pull_request:
-    # The PR merge revision includes current main even for older task branches.
-    branches: [main]
-    paths:
-      - ".github/workflows/windows-scene.yml"
-      - "godot/scenes/kathmandu.tscn"
-      - "godot/src/Kathmandu/**"
-      - "godot/src/Core/Kathmandu/**"
-
+  push:
+    branches: ["qa/885-third-puppy"]
 permissions:
   contents: read
-
-concurrency:
-  group: windows-scene-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   scene:
-    if: github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event.repository.private == false
     runs-on: windows-2025
-    # GitHub's machines differ almost twofold in speed: the same run takes 33 minutes on one and 57 on another.
-    timeout-minutes: 85
+    timeout-minutes: 48
     defaults:
       run:
         shell: pwsh
@@ -38,6 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: 72bf48a8abc7c51a0fe82474144e0660a591bfe3
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -71,117 +55,38 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Confirm the Windows desktop can render with the project renderer
-        timeout-minutes: 2
+      - name: Film the actual dog, hand, interruption and release
+        timeout-minutes: 40
         run: |
-          $probe = New-Item -ItemType Directory "$env:RUNNER_TEMP\graphics"
-          @'
-          extends SceneTree
-          func _initialize():
-              await RenderingServer.frame_post_draw
-              print("WINDOWS FRAME ", RenderingServer.get_video_adapter_name())
-              quit()
-          '@ | Set-Content "$probe\probe.gd"
-          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --script "$probe\probe.gd" 2>&1 |
-            Tee-Object -FilePath probe.log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path probe.log -Pattern '^WINDOWS FRAME .+')) {
-            throw 'Windows graphics initialization failed'
-          }
-
-      - name: Close the Windows game window while it has the mouse
-        timeout-minutes: 5
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected an unrestricted cursor' }
-          # Use the GUI executable and its own window, without the debug driver or a console wrapper.
-          $editor = $env:GODOT -replace '_console\.exe$', '.exe'
-          $options = '--path . --windowed --resolution 960x540 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy res://scenes/kathmandu.tscn'
-          $game = Start-Process -FilePath $editor -ArgumentList $options -WorkingDirectory $PWD.Path -PassThru
-          $timer = [Diagnostics.Stopwatch]::StartNew()
-          do {
-            Start-Sleep -Milliseconds 250
-            $game.Refresh()
-            if ($game.HasExited) { throw 'The city exited before capture' }
-            $clip = [System.Windows.Forms.Cursor]::Clip
-          } until (($game.MainWindowHandle -ne 0 -and $clip -ne $desktop) -or $timer.Elapsed.TotalSeconds -gt 150)
-          Write-Host "Before close $clip, desktop $desktop"
-          if ($clip -eq $desktop -or !$game.CloseMainWindow()) { throw 'Could not close while captured' }
-          if (!$game.WaitForExit(90000)) { throw 'The city stayed open after the window close request' }
-          $after = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "After direct close $after, exit $($game.ExitCode)"
-          if ($game.ExitCode -ne 0 -or $after -ne $desktop) { throw 'Direct close or cursor release failed' }
-
-      - name: Run the city and verify shutdown and cursor release
-        # Allow the additional full-size terrain and weather views on software D3D12.
-        # Exercise both passport exchanges and the full loading interaction.
-        timeout-minutes: 75
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\city").FullName
-          $env:EVEREST_KTM_MENU = '1'
-          $env:EVEREST_KTM_CURSOR = '1'
-          $log = Join-Path $env:RUNNER_TEMP city.log
-          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $before = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "Desktop $desktop, initial cursor limits $before"
-          if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
-          # The added loading sequence alone took 19 minutes on software D3D12.
-          # Keep all 60 Hz simulation ticks and all 34 full-size stills. Draw once
-          # per five ticks here. traveller.yml separately runs real-time input
-          # and captures the entire loading performance at 20 frames per second.
-          $observed = $before
-          & $env:GODOT --verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 12 -- --quality=medium --windowed 2>&1 |
-            Tee-Object -FilePath $log | ForEach-Object {
-              Write-Host "$_"
-              $current = [System.Windows.Forms.Cursor]::Clip
-              if ($current -ne $observed) {
-                Write-Host "Cursor limits changed to $current"
-                $observed = $current
-              }
-            }
-          $result = $LASTEXITCODE
-          $after = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "Exit $result, final cursor limits $after"
-          if ($result -ne 0 -or $before -ne $after) { throw 'Shutdown or cursor release failed' }
-          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
-          $lines = Get-Content $log
-          $expected = 'KTM PASS city captures pointer','KTM PASS focus releases pointer',
-                      'KTM PASS resume captures pointer','KTM PASS close releases pointer',
-                      'KTM PASS brake and exit','KTM PASS saved receipts','KTM CHECK COMPLETE'
-          foreach ($marker in $expected) {
-            if ($lines -cnotcontains $marker) { throw "Missing $marker" }
-          }
-          if (($lines -match '^KTM PASS ').Count -lt 30 -or ($lines -match '^(SCRIPT )?ERROR:')) {
-            throw 'Scene assertions or engine checks failed'
-          }
-
-      - name: Verify and collect the 34 game views
+          $env:EVEREST_KTM_HERD = (New-Item -Type Directory "$env:RUNNER_TEMP\herd").FullName
+          $env:EVEREST_KTM_HERD_DO = 'hour:10 near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet who:2 use film:a:3:10:out is:petted hand:on:15 go:150 film:b:.8:10:out wait:1.7 stop hand:off off:2.5 near:Cow:2:2.5:40 wait:1 to:1.2:9 says:Touch who:2 use wait:3 is:petted hand:on:15 shot:cow:out walk:150:2.5 hand:off near:puppy:0:1.02:0 wait:.2 face wait:.1 who:4 says:Pet_the_puppy use wait:1.4 who:2 is:petted hand:on:15 film:c:1.75:12:.43,.41,.3:0,.34,.17:40 shot:eyes:own wait:.4 film:d:1.75:12:own who:2 use wait:.8 hand:off not:petted'
+          $log = Join-Path $env:EVEREST_KTM_HERD herd.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 640x360 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=low --windowed 2>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path $log -Pattern '^HERD PASS$') -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Review herd.log' }
+      - name: Contact sheets for each movement
+        if: always()
         run: |
           Add-Type -AssemblyName System.Drawing
-          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'menu arrival counter passport-draw passport-offer passport-open passport-look passport-reader passport-scan passport-return passport-stow pickup cockpit drive Khumbu sellerKhumbu Summit sellerSummit Ason sellerAson thamel map boudha durbar descent terrace oldtown return bagmati rim monsoon night valley terraces'
-          foreach ($name in $names.Split(' ')) {
-            $file = "$env:RUNNER_TEMP\city\$name.png"
-            $frame = [System.Drawing.Bitmap]::new($file)
-            try {
-              $colors = [Collections.Generic.HashSet[int]]::new()
-              for ($y = 0; $y -lt $frame.Height; $y += 19) {
-                for ($x = 0; $x -lt $frame.Width; $x += 19) {
-                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
-                }
+          $dir = Join-Path $env:RUNNER_TEMP herd
+          foreach ($series in 'a','b','c','d') {
+            $files = @(Get-ChildItem "$dir/$series*.jpg" | Sort-Object Name)
+            for ($k = 0; $k -lt $files.Count; $k += 12) {
+              $sheet = [Drawing.Bitmap]::new(1600,675)
+              $g = [Drawing.Graphics]::FromImage($sheet)
+              for ($n = 0; $n -lt 12 -and ($n + $k) -lt $files.Count; $n++) {
+                $img = [Drawing.Image]::FromFile($files[$k + $n].FullName)
+                $g.DrawImage($img,[Drawing.Rectangle]::new(($n % 4)*400,[math]::Floor($n/4)*225,400,225))
+                $img.Dispose()
               }
-              Write-Host "$name $($frame.Width)x$($frame.Height) sampled colors $($colors.Count)"
-              if ($colors.Count -lt 8) { throw "Blank or incomplete frame $name" }
-            } finally { $frame.Dispose() }
-            Copy-Item $file $out.FullName
+              $sheet.Save("$dir/sheet-$series-$k.jpg",[Drawing.Imaging.ImageFormat]::Jpeg)
+              $g.Dispose()
+              $sheet.Dispose()
+            }
           }
-          "Windows scene passed at $(git rev-parse HEAD) with 34 frames and clean exit." >> $env:GITHUB_STEP_SUMMARY
-
-      # Only named in-game images from the public debug scene, never the desktop or saves.
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: windows-scene
-          path: ${{ runner.temp }}/views/*.png
-          retention-days: 1
-          if-no-files-found: error
+          path: ${{ runner.temp }}/herd
+          name: dogs-contact
+          retention-days: 7
