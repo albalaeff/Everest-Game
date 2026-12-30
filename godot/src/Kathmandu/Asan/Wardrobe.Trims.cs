@@ -71,13 +71,18 @@ internal sealed partial class Wardrobe
         {
             var v = _v[i];
             if (!panels.Contains(v.At)) continue;
-            // The old hem stands out by up to 10 mm. Bring both UV copies
-            // down to the arc through his sideburn, ear and forehead.
+            // Draw the rolled edge into the hair along the rays of an
+            // oval through the temples. Keep the angle round the skull.
             var p = v.At;
             float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
                 * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
-            float width = .082f - 5.25f * (p.Z - .017f) * (p.Z - .017f);
-            p.X = Mathf.Lerp(p.X, Sign(p.X) * width, temple);
+            if (temple > 0)
+            {
+                float radius = new Vector2(p.X / .082f, (p.Z - .017f) / .09f).Length();
+                float scale = Mathf.Lerp(1, 1 / radius, .96f * temple);
+                p.X *= scale;
+                p.Z = .017f + (p.Z - .017f) * scale;
+            }
             var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
             _v[i] = v with { At = p, Normal = n.Normalized() };
         }
