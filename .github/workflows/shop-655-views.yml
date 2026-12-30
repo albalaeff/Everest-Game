@@ -1,93 +1,54 @@
-name: Shop 655 Windows visit
+name: Inspect shop 655 frames
 on:
   push:
     branches: [qa/655-market-views]
 permissions:
+  actions: read
   contents: read
 jobs:
-  visit:
+  compare:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 35
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: godot
-    env:
-      SUBJECT: 74ce9584c75ed06bbe7446926da126d00c9dee33
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          persist-credentials: false
-          ref: ${{ env.SUBJECT }}
-      - uses: actions/checkout@v7
+          name: shop-views-92eb6938e86b23f7f43a2302c9b5fe76fe282b3d
+          github-token: ${{ github.token }}
+          run-id: 52688039691
+          path: before
+      - uses: actions/download-artifact@v8
         with:
-          persist-credentials: false
-          path: probe
-      - name: Verify the pinned tree and stage the shop visit only
+          name: shop-views-74ce9584c75ed06bbe7446926da126d00c9dee33
+          github-token: ${{ github.token }}
+          run-id: 52689580729
+          path: after
+      - name: Verify the hosted frames and expose in-game images for source and visual review
+        shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
-          Write-Host "SHOP SOURCE $env:SUBJECT"
-          Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Verify and install Godot for Windows
-        run: |
-          $release = '4.8-stable'
-          $url = "https://github.com/godotengine/godot/releases/download/$release"
-          $archive = "Godot_v${release}_mono_win64.zip"
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
-          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
-          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
-          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
-          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
-          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
-          $dir = Join-Path $env:RUNNER_TEMP editor
-          Expand-Archive -Path $zip -DestinationPath $dir
-          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
-          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
-          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
-          git rev-parse HEAD
-
-      - name: Restore matching imported assets
-        uses: ./.github/actions/last-import
-      - name: Import assets and build debug on Windows
-        run: |
-          & $env:GODOT --headless --path . --import
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet build Everest.csproj -c Debug --nologo -warnaserror
-
-      - name: Exercise all rooms and storefronts
-        timeout-minutes: 4
-        run: |
-          foreach ($probe in 'rooms','street') {
-            $log = "$env:RUNNER_TEMP/$probe.log"
-            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=48 .*|SHOP STREET visited=24 )failures=0$')) { throw "Failed $probe" }
+          Add-Type -AssemblyName System.Drawing
+          foreach ($stage in 'before','after') {
+            foreach ($shop in 'books','produce','craft') {
+              foreach ($view in 'door','bay','service','out') {
+                $name = "$stage/$shop-$view"
+                $bmp = [System.Drawing.Bitmap]::new((Resolve-Path "$name.png").Path)
+                $buf = [IO.MemoryStream]::new()
+                try {
+                  if ($bmp.Width -ne 960 -or $bmp.Height -ne 540) { throw "Bad dimensions $name" }
+                  $colors = [Collections.Generic.HashSet[int]]::new()
+                  for ($y=0; $y -lt $bmp.Height; $y+=13) {
+                    for ($x=0; $x -lt $bmp.Width; $x+=13) {
+                      [void]$colors.Add($bmp.GetPixel($x,$y).ToArgb())
+                    }
+                  }
+                  if ($colors.Count -lt 100) { throw "Blank $name" }
+                  Write-Host "VALID $name $($bmp.Width)x$($bmp.Height) colors=$($colors.Count)"
+                  $bmp.Save($buf,[System.Drawing.Imaging.ImageFormat]::Jpeg)
+                  $data = [Convert]::ToBase64String($buf.ToArray())
+                  for ($p=0; $p -lt $data.Length; $p+=8000) {
+                    Write-Host "JPEG $name $($data.Substring($p,[Math]::Min(8000,$data.Length-$p)))"
+                  }
+                } finally { $bmp.Dispose(); $buf.Dispose() }
+              }
+            }
           }
-      - name: Walk to each sample, inspect, return it and walk out
-        timeout-minutes: 22
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
-          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          $log = Join-Path $env:RUNNER_TEMP shops.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
-          $result = $LASTEXITCODE
-          $after = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
-          $lines = Get-Content $log
-          if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
-          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 12 -or ($lines -match '^SHOP EXIT ').Count -ne 3 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shop-views-${{ env.SUBJECT }}
-          path: ${{ runner.temp }}/views/*.png
-          retention-days: 3
-          if-no-files-found: error
