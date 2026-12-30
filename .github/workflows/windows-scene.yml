@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 5dca54f07750bf7d398f3e6fc0d130571f4cc6bb
+          ref: 99d4adfcaa898218df948abe2a57174a2f3f7472
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -59,7 +59,7 @@ jobs:
         timeout-minutes: 40
         run: |
           $env:EVEREST_KTM_HERD = (New-Item -Type Directory "$env:RUNNER_TEMP\herd").FullName
-          $env:EVEREST_KTM_HERD_DO = 'hour:10 near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet who:3 use wait:2.15 who:3 is:petted hand:on:15 film:a:1.0:15:-.59,.71,.38:0,.69,.34:30 wait:.75 film:b:1.0:15:.49,.68,.27:0,.69,.34:36 who:3 stroke shot:own:own use film:c:.8:15:1.13,.87,.77:0,.56,.33:52 who:3 hand:off not:petted'
+          $env:EVEREST_KTM_HERD_DO = 'hour:10 near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet who:3 use wait:1.85 who:3 is:petted hand:on:15 film:a:1.35:15:-.59,.71,.38:0,.69,.34:30 wait:.417 film:b:1.35:15:.49,.68,.27:0,.69,.34:36 who:3 stroke shot:own:own film:d:1.75:12:own use film:c:.8:15:1.13,.87,.77:0,.56,.33:52 who:3 hand:off not:petted'
           $log = Join-Path $env:EVEREST_KTM_HERD herd.log
           & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 640x360 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=low --windowed 2>&1 |
             Tee-Object -FilePath $log
@@ -69,7 +69,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $dir = Join-Path $env:RUNNER_TEMP herd
-          foreach ($series in 'a','b','c') {
+          foreach ($series in 'a','b','c','d') {
             $files = @(Get-ChildItem "$dir/$series*.jpg" | Sort-Object Name)
             for ($k = 0; $k -lt $files.Count; $k += 12) {
               $sheet = [Drawing.Bitmap]::new(1600,675)
