@@ -1,0 +1,71 @@
+name: Kathmandu transit • baseline
+on:
+  push:
+    branches: ['test/654-transit-837a3ed']
+    paths: ['.github/workflows/transit-654.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 24
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check official editor and stage only the fleet test resources
+        run: |
+          $url = 'https://github.com/godotengine/godot/releases/download/4.8-stable'
+          $archive = 'Godot_v4.8-stable_win64.exe.zip'
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          $bay = New-Item -ItemType Directory "$env:RUNNER_TEMP\bay"
+          New-Item -ItemType Directory "$bay\tools","$bay\shaders","$env:RUNNER_TEMP\views"
+          Copy-Item godot/vehicles "$bay\vehicles" -Recurse
+          Copy-Item godot/tools/fleet "$bay\tools\fleet" -Recurse
+          Copy-Item godot/tools/check_fleet.gd "$bay\tools"
+          Copy-Item godot/shaders/car_*.gdshader,godot/shaders/car_*.gdshaderinc "$bay\shaders"
+          Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
+          Copy-Item godot/shaders/city_weather.gdshaderinc "$bay\shaders"
+          # Keep the lab independent of the .NET scene and use its actual shader defaults.
+          $project = Get-Content godot/project.godot -Raw
+          $globals = [regex]::Match($project, '(?ms)^\[shader_globals\].*?(?=^\[|\z)')
+          if (!$globals.Success) { throw 'Missing project shader globals' }
+          "config_version=5", $globals.Value | Set-Content "$bay\project.godot"
+          git rev-parse HEAD
+
+
+      - name: At street height and in 56 vehicle grids
+        run: |
+          $bay = "$env:RUNNER_TEMP\bay"
+          & $env:GODOT --headless --path $bay --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:GODOT --headless --path $bay --script res://tools/check_fleet.gd
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $log = "$env:RUNNER_TEMP\transit.log"
+          & $env:GODOT --path $bay --windowed --resolution 1280x720 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --disable-vsync --script res://tools/fleet/transit_review.gd -- "--out=$env:RUNNER_TEMP\views" 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $lines = Get-Content $log
+          if (!($lines -match '^TRANSIT COMPLETE adapter=.+ failures=0') -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Transit inspection failed' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\views" -Filter '*.png').Count -ne 45) { throw 'Missing view' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transit-stills
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 3
+          if-no-files-found: error
