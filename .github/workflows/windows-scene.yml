@@ -64,44 +64,115 @@ jobs:
           $start = $original.IndexOf('        // Follow actual visitors')
           $end = $original.IndexOf('        // Keep all four angles')
           $code = $original.Substring(0, $start) + "        var startAt = Streets.Stupa + Streets.P(1, 55.4f);`n        for (int i = 0; i < 10; i++) await Wait(startAt, startAt + Vector3.Back);`n        _stage = Lawn();`n" + $original.Substring($end)
-          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => "dwvo".Contains(l.Cut) && l.Rig.Id != "m017").Select(Id))')
+          $code = $code.Replace('foreach (string id in new[] { "m008d", "m014t", "m008m", "m010f", "f015t", "m027c", "f016e", "f013e", "m016c", "f007c", "f003k" })', 'foreach (string id in _troupe.Looks.Where(l => l.Rig.Id == "m022").Select(Id))')
           $code = $code.Replace('if (id is not ("m008d" or "f016e" or "m008m" or "f003k")) continue;', 'continue;')
           $motion = @'
-                          if (id != "m022d") continue;
-                          f.Seller = new VendorManner(1, 3, 7);
-                          f.Begin(Clip.Greet);
-                          f.Speaking = true;
-                          f.Line = "Can I help you?";
-                          Mouths.Give(f.Passer!, look, .37f);
-                          f.Minds = _stage + Vector3.Up * 1.58f + Vector3.Back.Rotated(Vector3.Up, yaw - .5f) * 1.5f;
-                          Frame(f, 4, .74f);
-                          for (int i = 0; i < 144; i++)
+                          if (id == "m022c")
                           {
-                              if (i == 56) f.Minds = _stage + Vector3.Up * 1.72f + Vector3.Back.Rotated(Vector3.Up, yaw + .65f) * 1.4f;
-                              if (i == 96) { f.Minds = null; f.Speaking = false; f.Line = null; }
-                              if (f.Frame + Acting.Rate / 60f >= look.Rows[f.Clip].Count) f.Begin(Clip.Stand);
-                              f.Frame = Mathf.PosMod(f.Frame + Acting.Rate / 60f, look.Rows[f.Clip].Count);
-                              f.Blend = Math.Min(1, f.Blend + 2.6f / 60);
-                              Pose();
-                              if (i % 4 == 0)
+                              foreach (bool helmet in new[] {false, true})
                               {
-                                  GD.Print($"KTM PORTRAIT motion {i} skull={heads[f].Basis.Z}");
-                                  await Capture($"motion-{i:000}", 360);
+                                  f.Props = helmet ? 1u << ((int)Prop.Helmet - 1) : 0u;
+                                  Pose();
+                                  foreach (int angle in new[] {0, 90})
+                                  {
+                                      Frame(f, angle, .79f);
+                                      await Capture($"control-{helmet}-{angle:000}", 384);
+                                  }
                               }
+                              continue;
                           }
+                          Frame(f, 18, .79f);
+                          sun.Visible = false;
+                          await Capture("keeper-shade", 448);
+                          sun.Visible = lit;
+                          eye.Fov = 60;
+                          foreach (int metres in new[] {2, 8, 9, 23, 25})
+                          {
+                              Frame(f, 22, metres);
+                              Pose();
+                              await Capture($"keeper-range-{metres}", 540);
+                          }
+                          eye.Fov = 33;
                       }
                   }
           '@
-          $code = $code.Substring(0,$code.IndexOf('                continue;')) + $motion + "`n" + $code.Substring($code.IndexOf('        finally'))
+          $code = $code.Substring(0,$code.IndexOf('                foreach (int angle in new[] { 0, 45, 90, 180 })')) + $motion + "`n" + $code.Substring($code.IndexOf('        finally'))
           $code | Set-Content $path
-          Get-Content $path
+          $wardrobe = 'src/Kathmandu/Asan/Wardrobe.Trims.cs'
+          $source = Get-Content -Raw $wardrobe
+          $probe = @'
+                  int moved = 0, flips = 0, flat = 0, affected = 0, rotated = 0, inverted = 0, inward = 0, checkedRoot = 0;
+                  float largest = 0, minArea = float.PositiveInfinity;
+                  for (int idx = _body; idx < _head; idx++)
+                  {
+                      var src = original[idx].At;
+                      var dst = _v[idx].At;
+                      if (src == dst) continue;
+                      moved++;
+                      if (Sign(src.X) != Sign(dst.X)) flips++;
+                      largest = Max(largest, src.DistanceTo(dst));
+                  }
+                  for (int off = 0; off < _scalp.Length; off += 3)
+                  {
+                      int j0 = _scalp[off] + _body, j1 = _scalp[off + 1] + _body, j2 = _scalp[off + 2] + _body;
+                      if (j0 == j1) continue;
+                      Vector3 p0 = _v[j0].At, p1 = _v[j1].At, p2 = _v[j2].At;
+                      Vector3 q0 = original[j0].At, q1 = original[j1].At, q2 = original[j2].At;
+                      bool joined = peak.Contains(j0);
+                      if (joined) { checkedRoot++; GD.Print($"PROBE join {off/3} {p0},{p1},{p2} uv={original[j0].Uv},{original[j1].Uv},{original[j2].Uv}"); }
+                      if (p0 == q0 && p1 == q1 && p2 == q2 && !joined) continue;
+                      affected++;
+                      Vector3 prior = (q2-q0).Cross(q1-q0);
+                      Vector3 done = (p2-p0).Cross(p1-p0);
+                      float area = done.Length() * 500000;
+                      minArea = Min(minArea, area);
+                      if (area < 1e-6f) flat++;
+                      float cosine = prior.Normalized().Dot(done.Normalized());
+                      var expected = (_v[j0].Normal + _v[j1].Normal + _v[j2].Normal).Normalized();
+                      float was = prior.Normalized().Dot(expected), now = done.Normalized().Dot(expected);
+                      if (cosine < 0) rotated++;
+                      if (now < 0) inward++;
+                      if (was >= 0 && now < 0) inverted++;
+                      if (cosine < 0 || now < 0) GD.Print($"PROBE corner face {off/3} root={joined} dot={cosine:F4} outward={was:F4}->{now:F4} area={area:F4} xyz={p0},{p1},{p2}");
+                  }
+                  var edges = new Dictionary<(Vector3, Vector3), int>();
+                  for (int off = 0; off < _scalp.Length; off += 3)
+                  {
+                      if (_scalp[off] == _scalp[off+1]) continue;
+                      for (int k = 0; k < 3; k++)
+                      {
+                          var edge = (_v[_body+_scalp[off+k]].At, _v[_body+_scalp[off+(k+1)%3]].At);
+                          edges[edge] = edges.GetValueOrDefault(edge) + 1;
+                      }
+                  }
+                  int matched = 0, unmatched = 0;
+                  foreach (var entry in edges)
+                  {
+                      var (s0,s1) = entry.Key;
+                      if (s0.Y < _brow - .019f || s1.Y < _brow - .019f || s0.Z < .036f || s1.Z < .036f) continue;
+                      if (entry.Value == 1 && edges.GetValueOrDefault((s1,s0)) == 1) matched++;
+                      else { unmatched++; GD.Print($"PROBE edge {s0} .. {s1} {entry.Value}/{edges.GetValueOrDefault((s1,s0))}"); }
+                  }
+                  GD.Print($"PROBE forehead directed edges {matched} matched, {unmatched} unmatched");
+                  GD.Print($"PROBE keeper {moved} moved maximum {largest*1000:F4}mm side flips={flips} triangles={affected} joined={checkedRoot}/{seam.Count/3} minimum area={minArea:F5}mm2 flat={flat} rotated={rotated} inward={inward} newly inward={inverted}");
+                  if (moved == 0 || flips > 0 || flat > 0 || checkedRoot != seam.Count/3 || checkedRoot == 0)
+                      throw new InvalidOperationException("Uncovered or degenerate temple mesh");
+          '@
+          $src = $source.Replace('var peak = new List<int>();', 'var original = _v.ToArray(); var peak = new List<int>();')
+          $end = $src.LastIndexOf('    }', $src.IndexOf('    /// <summary>The knit stretches'))
+          $src = $src.Insert($end, $probe + "`n")
+          $src | Set-Content $wardrobe
+          $portrait = 'src/Kathmandu/City.PortraitCheck.cs'
+          $curr = Get-Content -Raw $portrait
+          $curr.Replace('                            samples++;','                            if (id == "m022d" && count == 32) GD.Print($"PROBE L{level} lining {count} at {at[i]}, sector ray={ray} radius={distance:F6} supported={surface:F6}"); samples++;') | Set-Content $portrait
+          git diff --stat
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Measure linings and capture the four views
+      - name: Inspect the former visor joint, side sign, rider, shade and street detail
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\topi"
           $env:EVEREST_KTM_HEADS = $out.FullName
@@ -114,33 +185,10 @@ jobs:
           $lines = Get-Content $log
           Write-Host "Exit $exit at $(git rev-parse HEAD)"
           if ($exit -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Portrait failure' }
-          foreach ($angle in '000','045','090','180') {
-              $stills = @(Get-ChildItem $out -Filter "m????-$angle.jpg" | Where-Object Name -Match '^m[0-9]{3}[dwvo]-')
-              if ($stills.Count -ne 13) { throw "Missing topi at $angle, count $($stills.Count)" }
-          }
+          if ((Get-ChildItem $out -Filter 'control-*.jpg').Count -ne 4) { throw 'Missing rider control' }
+          if ((Get-ChildItem $out -Filter 'keeper-*.jpg').Count -ne 6) { throw 'Missing range and shade' }
+          if (!($lines -match '^PROBE keeper ')) { throw 'Missing keeper diagnostics' }
           if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game still running' }
-          if ((Get-ChildItem $out -Filter 'motion-*.jpg').Count -ne 36) { throw 'Short greeting' }
-          python -m pip install --only-binary=:all: Pillow
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          @'
-          from PIL import Image
-          from pathlib import Path
-          from os import environ
-          out = Path(environ['EVEREST_KTM_HEADS'])
-          frames = [Image.open(f) for f in sorted(out.glob('motion-*.jpg'))]
-          frames[0].save(out/'greeting.gif',save_all=True,append_images=frames[1:],duration=[70,60,70]*12,loop=0)
-          t=0
-          with Image.open(out/'greeting.gif') as play:
-              for i in range(play.n_frames):
-                  play.seek(i)
-                  t+=play.info['duration']
-          if t!=2400: raise ValueError(f'greeting {t} ms')
-          print('1x playback', t, 'ms')
-          sheet = Image.new('RGB', (1440, 1440))
-          for i,frame in enumerate(frames): sheet.paste(frame.resize((240,240)),((i%6)*240,(i//6)*240))
-          sheet.save(out/'greeting.jpg',quality=94)
-          '@ | python -
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
