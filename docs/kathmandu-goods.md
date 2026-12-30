@@ -30,7 +30,7 @@ Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of 
 
 ## How a shop is filled
 
-[ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. On densely stocked wall shelves, the front row carries the full print and colour range. Gaps in a single row reveal a reserve pack set back one place. Open tables keep their deeper rows. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.
+[ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. Backed racks in small shop fronts use the front row to show each print and colour. Gaps in a single row reveal a reserve pack set back one place. Open displays keep multiple rows. Selected stacks of groceries and medicine boxes go two deep in both shop fronts and walk-in rooms. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.
 
 [ShopKit.gd](../godot/src/Kathmandu/ShopKit.gd) draws them: `thing` places one, and each part of a room makes one batch for each good, so the engine picks the detail by that part's distance. Beyond 13 m a batch of plain printed blocks stands in, seen through the window from across the street.
 

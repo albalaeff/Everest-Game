@@ -230,6 +230,7 @@ func _rack(a: float, b: float, ys: Array, goods: Array, o := {}) -> void:
             k.box(Vector3(clampf(x, a + .012, b - .012), (base + top)/2, deep/2 + .01), Vector3(.024, top - base, deep - .02), fin[0], fin[1])
     if fin[1] != "metal":
         k.box(Vector3((a + b)/2, top + .012, deep/2 + .008), Vector3(b - a + .03, .03, deep + .02), fin[0], fin[1])
+    s.backed_bay = o.get("closed", true)
     var step: int = o.get("step", 1)
     var across: int = o.get("across", 1)
     for l in ys.size():
@@ -241,6 +242,7 @@ func _rack(a: float, b: float, ys: Array, goods: Array, o := {}) -> void:
         for c in n:
             var kind: String = goods[posmod(l*step + c*across + (first if o.get("any", false) else 0), goods.size())]
             _cell(kind, Vector3(a + (c + .5)*cell, y + .001, deep/2 + .03), cell - .03, deep - .06, next - y - .035, first + l*7 + c*3)
+    s.backed_bay = false
 
 # A cell of a shelf: "trade" or "trade:n" for one of ShopStock's arrangements, else a good.
 func _cell(kind: String, p: Vector3, wide: float, deep: float, high: float, i: int) -> void:
@@ -251,9 +253,7 @@ func _cell(kind: String, p: Vector3, wide: float, deep: float, high: float, i: i
         # Those arrangements fill a shelf of .53 m by .36.
         var many: int = SHELVES[parts[0]]
         var kept: Transform3D = k.shrink(Vector3(p.x, p.y, p.z - deep/2 + .18*minf(1., wide/.53)), minf(1., wide/.53))
-        s.against_wall = not _table
         s.shelf(k, parts[0], Vector3.ZERO, i if parts.size() == 1 else int(parts[1]) + many*(i % 23))
-        s.against_wall = true
         k.restore(kept)
         return
     var o: Dictionary = WAYS.get(kind, {}).duplicate()
@@ -269,7 +269,6 @@ func _cell(kind: String, p: Vector3, wide: float, deep: float, high: float, i: i
     o.high = clampi(floori(high/(tall*float(o.size))), 1, o.get("pile", 1))
     o.i = i
     s.against_wall = not _table
-    o.bay = true
     s.fill(k, kind, p, Vector2(wide, deep), o)
     s.against_wall = true
 
