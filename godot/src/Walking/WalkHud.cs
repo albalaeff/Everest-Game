@@ -79,6 +79,8 @@ public sealed partial class WalkHud : CanvasLayer
 
     public void Build(Daylight daylight, Walker walker)
     {
+        // Climbers sets the final eye position at priority 10. Project the coach marks from that same view.
+        ProcessPriority = 11;
         _daylight = daylight;
         _walker = walker;
         AddChild(Hud);
