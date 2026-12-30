@@ -312,8 +312,8 @@ class Build(Good):
             last = with_wheels(level, self.wheels, hubs)
         else:
             last = level
-        # Keep the seams between paint and windows on the small cars in the traffic grid.
-        panels = self.name in ("Rank", "Kite", "Crest", "Ridge")
+        # Keep the seams between paint and windows on these traffic silhouettes.
+        panels = self.name in ("Rank", "Kite", "Crest", "Ridge", "Local", "Tempo")
         proxy = lower(last, None, far, proxy=True, panels=panels)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
