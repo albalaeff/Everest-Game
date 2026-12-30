@@ -1,235 +1,131 @@
-name: Kathmandu transit • Delivery Local and Tempo
+name: Kathmandu transit • Matched before and after views
 on:
   push:
     branches: ['test/654-transit-837a3ed']
     paths: ['.github/workflows/transit-654.yml']
 permissions:
+  actions: read
   contents: read
 jobs:
   compare:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 24
-    defaults:
-      run:
-        shell: pwsh
+    timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with:
-          persist-credentials: false
-          ref: 372eaa6fde2539900130239000b25329e270848e
-      - name: Check official editor and stage only the fleet test resources
-        run: |
-          $url = 'https://github.com/godotengine/godot/releases/download/4.8-stable'
-          $archive = 'Godot_v4.8-stable_win64.exe.zip'
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
-          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
-          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
-          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
-          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
-          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
-          $dir = Join-Path $env:RUNNER_TEMP editor
-          Expand-Archive -Path $zip -DestinationPath $dir
-          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
-          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
-          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
-          $bay = New-Item -ItemType Directory "$env:RUNNER_TEMP\bay"
-          New-Item -ItemType Directory "$bay\tools","$bay\shaders","$env:RUNNER_TEMP\views"
-          Copy-Item godot/vehicles "$bay\vehicles" -Recurse
-          Copy-Item godot/tools/fleet "$bay\tools\fleet" -Recurse
-          Copy-Item godot/tools/check_fleet.gd "$bay\tools"
-          Copy-Item godot/shaders/car_*.gdshader,godot/shaders/car_*.gdshaderinc "$bay\shaders"
-          Copy-Item godot/shaders/vehicle_*.gdshader "$bay\shaders"
-          Copy-Item godot/shaders/city_weather.gdshaderinc "$bay\shaders"
-          # Keep the lab independent of the .NET scene and use its actual shader defaults.
-          $project = Get-Content godot/project.godot -Raw
-          $globals = [regex]::Match($project, '(?ms)^\[shader_globals\].*?(?=^\[|\z)')
-          if (!$globals.Success) { throw 'Missing project shader globals' }
-          "config_version=5", $globals.Value | Set-Content "$bay\project.godot"
-          git rev-parse HEAD
-
-
-      - name: Check the shipped GLBs, seating, load support and rear opening
-        run: |
-          $bay = "$env:RUNNER_TEMP\bay"
-          & $env:GODOT --headless --path $bay --import
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & $env:GODOT --headless --path $bay --script res://tools/check_fleet.gd
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Write-Host "TRANSIT CHECKED 372eaa6fde2539900130239000b25329e270848e"
-  motion:
-    if: github.event.repository.private == false
-    runs-on: windows-2025
-    timeout-minutes: 31
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: godot
-    steps:
-      - uses: actions/checkout@v7
+          python-version: '3.13'
+      - uses: actions/download-artifact@v8
         with:
-          ref: 372eaa6fde2539900130239000b25329e270848e
-          persist-credentials: false
-          fetch-depth: 6
-      - uses: actions/setup-dotnet@v6
+          run-id: 52706377702
+          github-token: ${{ github.token }}
+          name: original-views
+          path: oldStill
+      - uses: actions/download-artifact@v8
         with:
-          dotnet-version: "10.0.x"
-
-      - name: Verify and install Godot for Windows
-        run: |
-          $release = '4.8-stable'
-          $url = "https://github.com/godotengine/godot/releases/download/$release"
-          $archive = "Godot_v${release}_mono_win64.zip"
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
-          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
-          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
-          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
-          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
-          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
-          $dir = Join-Path $env:RUNNER_TEMP editor
-          Expand-Archive -Path $zip -DestinationPath $dir
-          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
-          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
-          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
-          git rev-parse HEAD
-
-
-      - name: Locate the unchanged resources from the parent import
-        shell: bash
-        id: seed
-        run: |
-          sum=$(git ls-tree -r 837a3ed50028f8b16b1598be48d22a6c9271c31a -- . | awk -F '\t' '
-            { split($1, row, " "); sum[$2] = row[1]" "row[3]" 0" }
-            END { for (f in sum) if (f ~ /\.(import|bin)$/ || (f ".import") in sum || f == "project.godot") print sum[f], f }
-          ' | LC_ALL=C sort | sha256sum)
-          echo "key=godot-import-4.8-stable-${sum::16}" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+          run-id: 52711795941
+          github-token: ${{ github.token }}
+          name: transit-stills
+          path: newStill
+      - uses: actions/download-artifact@v8
         with:
-          path: godot/.godot/imported
-          key: ${{ steps.seed.outputs.key }}
-          enableCrossOsArchive: true
-      - name: Add the disposable transit lab camera
-        run: |
-          Get-ChildItem .godot/imported -Filter "*.glb-*" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "^(Local|Tempo)\.glb-" } | Remove-Item
-          & $env:GODOT --headless --path . --import
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $file = 'tools/FleetLab.cs'
-          $code = Get-Content $file -Raw
-          $marker = 'foreach (var step in OS.GetEnvironment("EVEREST_LAB_DO")'
-          if (!$code.Contains($marker)) { throw 'Lab interface changed' }
-          $code.Replace($marker, "await TransitMotion(grade); $marker") | Set-Content $file
-          @'
-          
-          // Hosted fleet lab only. Script a short left arc and brake on the real Gate-Bridge
-          // grade. The motion, contact, shell, lamps and occupants are the game's own.
-          public partial class FleetLab
-          {
-              private async System.Threading.Tasks.Task TransitMotion(RoadGrade grade)
-              {
-                  await Do(["row", "Local,Tempo", "4"]);
-                  var people = _people ?? throw new InvalidOperationException("No cast");
-                  var sun = GetChildren().OfType<DirectionalLight3D>().Single();
-                  var sky = GetChildren().OfType<WorldEnvironment>().Single().Environment;
-                  var lane = Streets.Gate.DirectionTo(Streets.Bridge);
-                  var right = lane.Cross(Vector3.Up);
-                  var start = Streets.Gate + lane * 30 - right * 2.3f;
-                  const float dt = 1f / 60;
-                  foreach (var car in _cars)
-                  foreach (var (weather, rain, light) in new[] { ("day", 0f, 1f), ("night", 0f, .09f), ("rain", 1f, .51f) })
-                  {
-                      foreach (var other in _cars) {
-                          other.Body.Visible = other == car;
-                          if (other != car) other.Body.Position = Vector3.Up * 60;
-                      }
-                      car.Body.PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off;
-                      var kind = car.Kind;
-                      // A new TrafficMotion samples the current mounts. Reset the previous pass first.
-                      for (int j = 0; j < car.Wheels.Length; j++)
-                      {
-                          var mount = kind.Hubs[j];
-                          car.Wheels[j].Transform = new(FleetKind.Facing(mount), mount);
-                      }
-                      var run = new TrafficMotion(car);
-                      bool dipped = light < .45f || rain > .32f;
-                      _fleet.Weather(rain, light, dipped);
-                      sun.LightEnergy = 1.7f * light * (1 - .65f * rain);
-                      sky.BackgroundEnergyMultiplier = light;
-                      sky.AmbientLightEnergy = .60f + .20f * light;
-                      RenderingServer.GlobalShaderParameterSet("Wetness", rain);
-                      RenderingServer.GlobalShaderParameterSet("city_weather", new Vector4(rain, rain * .7f, 0, 0));
-                      RenderingServer.GlobalShaderParameterSet("city_rain_eye", new Vector2(start.X, start.Z));
-                      float travel = 0, pitch = 0, roll = 0, steer = 0, contact = 0;
-                      var spin = new float[car.Wheels.Length];
-                      var prior = new Vector3[spin.Length];
-                      bool braked = false;
-                      for (int i = 0; i <= 54; i++)
-                      {
-                          float speed = 4 - Math.Max(0, i - 27) * dt * 5;
-                          if (i > 0) travel += speed * dt;
-                          float yaw = travel / 15;
-                          var rear = start + lane * (15 * MathF.Sin(yaw)) - right * (15 * (1 - MathF.Cos(yaw)));
-                          var front = rear + lane.Rotated(Vector3.Up, yaw) * kind.Wheelbase;
-                          var pose = grade.AxlePose(front, rear, kind.Track).TranslatedLocal(Vector3.Forward * kind.Middle);
-                          car.Body.Transform = pose;
-                          run.Step(pose, speed, i == 0 ? 0 : dt, true, grade);
-                          if (i == 0) continue;
-                          bool back = i > 27;
-                          float d = kind.Name == "Local" ? 4.35f : 3.55f;
-                          _view.Position = pose.Origin - right * d + lane * (back ? -d : d);
-                          _view.Position = _view.Position with { Y = grade.Height(_view.Position) + 1.55f };
-                          _view.LookAt(pose * new Vector3(0, kind.Tall * .51f, kind.Centre));
-                          _view.Fov = 37;
-                          car.Update(_view.Position.DistanceSquaredTo(pose.Origin), run.Braking, run.TurnSignal, dipped, travel);
-                          _fleet.Lights.Add(kind, pose, grade, run.Braking);
-                          _fleet.FlushProxies();
-                          people.Step(dt, _view);
-                          if (people.Seen < 2 || car.Level != 0 || !car.Shell.Visible) throw new InvalidOperationException("Missing riders or shell");
-                          braked |= run.Braking;
-                          pitch = Math.Max(pitch, Math.Abs(car.Shell.Rotation.X));
-                          roll = Math.Max(roll, Math.Abs(car.Shell.Rotation.Z));
-                          steer = Math.Max(steer, Math.Abs(car.Wheels[0].Basis.X.Z));
-                          for (int j = 0; j < spin.Length; j++)
-                          {
-                              var wheel = car.Wheels[j];
-                              if (!wheel.Visible) throw new InvalidOperationException("Missing wheel");
-                              if (i > 1) spin[j] += prior[j].AngleTo(wheel.Basis.Y);
-                              prior[j] = wheel.Basis.Y;
-                              var patch = wheel.GlobalPosition - pose.Basis.Y * kind.Radius;
-                              contact = Math.Max(contact, Math.Abs(patch.Y - grade.Height(patch)));
-                          }
-                          if ((i - 1) % 27 is not (0 or 7 or 12 or 13 or 14 or 26)) continue;
-                          await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                          using var shot = GetViewport().GetTexture().GetImage();
-                          string name = $"{kind.Name}-{weather}-{(back ? "rear" : "front")}-{i:D2}";
-                          if (shot.SaveJpg(Path.Combine(_folder, name + ".jpg"), .94f) != Error.Ok) throw new IOException(name);
-                          GD.Print($"TRANSIT {name} pos={pose.Origin:F3} eye={_view.Position:F3} speed={speed:F2} brake={run.Braking} seen={people.Seen}");
-                      }
-                      float moved = (car.Body.Position - start).Dot(lane) - kind.Wheelbase * .5f;
-                      string result = $"{kind.Name} {weather} moved={moved:F3}m minSpin={spin.Min():F3}rad steerSin={steer:F4} pitch={pitch:F5} roll={roll:F5} contact={contact * 1000:F4}mm people={people.Seen} brake={braked}";
-                      if (!(moved > 2.5f && spin.Min() > 7 && steer > .08f && pitch > .001f && roll > .001f && contact < .00025f && braked))
-                          throw new InvalidOperationException(result);
-                      GD.Print("TRANSIT PASS " + result);
-                  }
-              }
-          }
-          '@ | Add-Content $file
-          dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
-      - name: Ride the grade in three conditions
-        timeout-minutes: 15
-        run: |
-          $env:EVEREST_LAB = (New-Item -ItemType Directory "$env:RUNNER_TEMP\motion").FullName
-          $env:EVEREST_LAB_DO = ''
-          & $env:GODOT --path . --windowed --resolution 1152x648 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --fixed-fps 60 res://tools/fleet-lab.tscn 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\motion.log"
-          $rc = $LASTEXITCODE
-          $lines = Get-Content "$env:RUNNER_TEMP\motion.log"
-          Write-Host "TRANSIT EXIT $rc"
-          if ($rc -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:|^LAB failed') -or ($lines -cnotcontains 'LAB done') -or @($lines -match '^TRANSIT PASS ').Count -ne 6 -or @(Get-ChildItem "$env:EVEREST_LAB\*.jpg").Count -ne 72) { throw 'Incomplete transit pass' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
+          run-id: 52707457523
+          github-token: ${{ github.token }}
           name: transit-motion
-          path: ${{ runner.temp }}/motion/*.jpg
-          retention-days: 3
-          if-no-files-found: warn
+          path: oldMotion
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: 52712351411
+          github-token: ${{ github.token }}
+          name: transit-motion
+          path: newMotion
+      - name: Place matching hosted views side by side and verify the pages
+        shell: pwsh
+        run: |
+          python -m pip install -q reportlab pymupdf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          from pathlib import Path
+          from reportlab.pdfgen.canvas import Canvas
+          from reportlab.lib.colors import HexColor
+          from reportlab.lib.utils import ImageReader
+          import pymupdf
+          
+          pages = [
+              ("LOCAL MICROBUS", "Boarding from the left kerb", "Local-day-front-14.jpg", "The passenger door has a vertical latch, a footboard and a guide rail. Look for the yellow grip behind the sliding window.", "Occupied   /   daylight"),
+              ("LOCAL MICROBUS", "Corner indicator and headlamps", "Local-near-night-front.png", "A divider inside the housing separates the round reflector from the indicator. Both headlamps remain visible across the grille.", "Near   /   night"),
+              ("LOCAL MICROBUS", "The roof load at distance", "Local-far-day-back.png", "A continuous support carries the bundles when the individual rack tubes are too thin to draw.", "Far   /   daylight"),
+              ("SAFA TEMPO", "Cab and passenger compartment", "Tempo-near-day-front.png", "The lower cab meets a taller passenger box. Look for the paired round lamps, exposed hinges and split upper panes.", "Near   /   daylight"),
+              ("SAFA TEMPO", "Riding on the facing benches", "Tempo-rain-rear-41.jpg", "The handrails frame an open rear step with tread strips. Horizontal red and amber lamps flank the entrance.", "Occupied   /   wet surfaces"),
+              ("SAFA TEMPO", "Keeping the rear entrance open", "Tempo-far-day-back.png", "The simplified floor, bench sides and partition stop the road and front wheel showing through the passenger compartment.", "Far   /   daylight"),
+              ("SAFA TEMPO", "Tail lamps at a distance", "Tempo-far-night-back.png", "The black surrounds stay on the close model. The distant model keeps the red and amber lenses clear.", "Far   /   night"),
+              ("56 VEHICLES", "Reading the two silhouettes", "Grid56-proxy-day.png", "The Local keeps its roof load and mirrors. The shorter Tempo keeps the step up from the cab to the passenger roof.", "Proxy   /   daylight"),
+              ("56 VEHICLES", "Lighting across the fleet", "Grid56-far-night.png", "Each row alternates four Tempos and four Locals. The dipped headlamps keep their lit finish when the glass becomes opaque.", "Far   /   night"),
+              ("56 VEHICLES", "Wet surfaces at close range", "Grid56-near-rain.png", "Both models use the existing fleet materials and wetness controls. The same layout uses 309 draw calls in both captures.", "Near   /   wet surfaces"),
+          ]
+          out=Path("proof")
+          out.mkdir(exist_ok=True)
+          dest=out/"Kathmandu-Transit-654.pdf"
+          c=Canvas(str(dest), pagesize=(1240,610),pageCompression=1)
+          c.setTitle("Kathmandu - Local microbus and Safa Tempo")
+          c.setAuthor("Everest Game")
+          def label(x,y,s,fs=14,color="#152833",face="Helvetica",right=False):
+              c.setFillColor(HexColor(color))
+              c.setFont(face,fs)
+              assert c.stringWidth(s,face,fs) < 1160
+              (c.drawRightString if right else c.drawString)(x,y,s)
+          for i,(category,title,shot,note,condition) in enumerate(pages,1):
+              motion=shot.endswith(".jpg")
+              c.setFillColor(HexColor("#F4F5F1"))
+              c.rect(0,0,1240,610,stroke=0,fill=1)
+              c.setFillColor(HexColor("#087769"))
+              c.rect(36,566,5,15,stroke=0,fill=1)
+              label(51,569,"EVEREST    /    KATHMANDU    /    #654       +       "+category,12,"#087769","Helvetica-Bold")
+              label(1204,569,f"{i:02d}   /   {len(pages):02d}",12,"#52666C","Helvetica-Bold",True)
+              label(36,518,title,34,face="Helvetica-Bold")
+              label(1204,518,condition,16,"#426267","Helvetica",True)
+              for x,folder,caption in [(36,"old","BEFORE    /    837a3ed"),(628,"new","REVISED    /    372eaa6")]:
+                  label(x,478,caption,13,"#52666C" if x==36 else "#087769","Helvetica-Bold")
+                  img=ImageReader(str(Path(folder+("Motion" if motion else "Still"))/shot))
+                  w,h=img.getSize()
+                  assert 1.65 < w/h < 1.82
+                  c.drawImage(img,x,146,576,324,preserveAspectRatio=True,anchor="c")
+              label(36,104,note,17)
+              c.setStrokeColor(HexColor("#CBD5D3"))
+              c.line(36,76,1204,76)
+              label(36,48,"Hosted Windows   /   Godot 4.8   /   Microsoft Basic Render Driver",13,"#52666C")
+              detail="Fixed-step turn and braking. Occupants may vary." if motion else "Fleet lab with a fixed camera and selected detail level."
+              label(1204,48,detail,13,"#52666C",right=True)
+              label(36,26,"Software rendering. Hardware frame rate was not measured.",12,"#52666C")
+              label(1204,26,"Open the Windows evidence on GitHub",12,"#087769","Helvetica-Bold",True)
+              run=52712351411 if motion else 52711795941
+              c.linkURL(f"https://github.com/albalaeff/Everest-Game/actions/runs/{run}",(965,22,1204,40),relative=0)
+              c.showPage()
+          c.save()
+          doc=pymupdf.open(dest)
+          assert len(doc)==len(pages)
+          overview=pymupdf.open()
+          for idx,page in enumerate(doc):
+              assert len(page.get_images())==2 and pages[idx][1] in page.get_text()
+              if idx%4==0:
+                  sheet=overview.new_page(width=1240,height=1220)
+              x,y=(idx%2)*620,((idx%4)//2)*305
+              sheet.show_pdf_page(pymupdf.Rect(x,y,x+620,y+305),doc,idx)
+          for i,p in enumerate(overview):
+              p.get_pixmap(clip=pymupdf.Rect(0,0,1240,610 if i<2 else 305)).save(f"review-{i}.png")
+          print("PROOF", len(doc), "matched pairs", dest.stat().st_size)
+          '@ | Set-Content -Encoding utf8 pairs.py
+          python pairs.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kathmandu-Transit-654
+          path: proof/*.pdf
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page-review
+          path: review-*.png
+          retention-days: 1
+          if-no-files-found: error
