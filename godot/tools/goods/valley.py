@@ -21,7 +21,7 @@ def turn(g, points, colour, stuff, **kw):
 
 def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
     """Rolled edges and the raised slip bands the potter trails while turning the vessel."""
-    a = np.linspace(0, 2 * np.pi, 97)
+    a = np.linspace(0, 2 * np.pi, 65)
     y = height + 2.4 * np.sin(a * waves)
     path = np.stack((radius * np.sin(a), y, radius * np.cos(a)), axis=1) / 1000
     g.tube(path, thick / 1000, colour, stuff, sides=8, caps=False)
@@ -34,9 +34,9 @@ def ghaito():
              (53, 228), (53, 237), (36, 237), (31, 205), (36, 184), (88, 144),
              (98, 101), (89, 61), (46, 14), (0, 11)], "ffffff", "food", dye=True, value=.04)
     bead(g, 104, 102, 2, INK, "food")
-    bead(g, 104, 112, 2.1, IVORY, "food", 16)
-    bead(g, 103, 121, 2, INK, "food")
-    bead(g, 40, 208, 2.2, INK, "food")
+    bead(g, 103, 112, 2.1, IVORY, "food", 16)
+    bead(g, 102, 121, 2, INK, "food")
+    bead(g, 40.5, 208, 2.2, INK, "food")
     return g
 
 
@@ -47,7 +47,7 @@ def thimi():
              (38, 15), (0, 14)], "ffffff", "glaze", dye=True,
          wide=lambda a, y: 1 + .012 * np.cos(a * 20) * np.sin(y * 40))
     bead(g, 93, 73, 2.1, IVORY, "glaze")
-    bead(g, 92, 62, 2, IVORY, "glaze", 10)
+    bead(g, 92.6, 62, 2, IVORY, "glaze", 10)
     return g
 
 
@@ -82,7 +82,7 @@ def karuwa():
              (73, 44), (81, 78), (73, 110), (46, 124), (26, 138), (22, 178),
              (30, 196), (56, 213), (56, 218), (50, 218), (24, 201), (17, 177),
              (20, 135), (66, 102), (71, 63), (42, 30), (0, 28)], BRONZE, "brass", value=.008)
-    for r, y in [(50, 6), (78, 71), (78, 82), (26, 144), (25, 151), (29, 194), (55, 216)]:
+    for r, y in [(50, 6), (79, 71), (79, 82), (26, 144), (25, 151), (31, 194), (55, 216)]:
         bead(g, r, y, 2.4, "f2ce86")
     # Tapered spout with a returned bore and an ornamental collar.
     g.at(.069, .092, 0, rz=-27)
