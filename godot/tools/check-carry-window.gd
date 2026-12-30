@@ -110,23 +110,31 @@ func accept_carry() -> bool:
     if not check(saw_down and sample.carried, "Pemba treated and lifted the injured player"):
         return false
     # The first carried images precede any injected look input.
-    var first_eye: Vector3 = sample.eye
+    var previous_eye := last_down_eye
+    var pickup_step := 0.0
+    var visible_pickup := 0
     var pickup_rearward := INF
     var pickup_terrain := INF
     var pickup_link := true
     for frame in range(3):
         pickup_link = pickup_link and bool(sample.carried) and is_finite(float(sample.ground_clearance))
+        var eye: Vector3 = sample.eye
+        var step := previous_eye.distance_to(eye)
+        previous_eye = eye
+        pickup_step = maxf(pickup_step, step)
+        visible_pickup += int(sample.carrier_visible)
         pickup_rearward = minf(pickup_rearward, float(sample.behind))
         pickup_terrain = minf(pickup_terrain, float(sample.ground_clearance))
         print("CARRY PICKUP frame=", frame, " carried=", sample.carried, " carrier_visible=", sample.carrier_visible,
             " rearward=", sample.behind, " ground_clearance=", sample.ground_clearance,
-            " eye_step_from_last_down=", last_down_eye.distance_to(first_eye))
+            " eye_step=", step)
         if frame != 1:
             record_image(10 + frame)
         await RenderingServer.frame_post_draw
         sample = probe.Sample()
-    var pickup := check(pickup_link and pickup_rearward >= 0.53 and pickup_terrain > 0.08,
-        "pickup eye clears the glacier surface and the back of Pemba's pack")
+    var pickup := check(pickup_link and pickup_rearward >= 0.53 and pickup_terrain > 0.08 and visible_pickup == 3,
+        "first three pickup draws clear terrain and the pack with Pemba visible")
+    var pickup_continuous := check(pickup_step <= 0.60, "pickup eye moves without a long frame jump")
     # Wait for the first rendered carry pose before measuring or turning the native view.
     await RenderingServer.frame_post_draw
     sample = probe.Sample()
@@ -196,7 +204,7 @@ func accept_carry() -> bool:
         "camera moves during an actual Pemba carry")
     var support := check(behind * 5 >= frames * 4 and visible * 5 >= frames * 4 and in_view * 5 >= frames * 4,
         "eyes stay behind a visible Pemba during the carry")
-    return pickup and aimed and moved and support and captured == 3
+    return pickup and pickup_continuous and aimed and moved and support and captured == 3
 
 func record_image(number: int):
     var frame := root.get_texture().get_image()
