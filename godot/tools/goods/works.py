@@ -81,11 +81,11 @@ def paint_small():
         ],
         STEEL,
         "steel",
-        seg=28,
+        seg=44,
         bend=50,
     )
     g.lathe(
-        [(0.0526, 0.009), (0.0526, 0.115)], "ffffff", "paper", seg=28, uv="wrap", print_="paint"
+        [(0.0526, 0.009), (0.0526, 0.115)], "ffffff", "paper", seg=44, uv="wrap", print_="paint"
     )
     return g
 
@@ -230,7 +230,7 @@ def tile_stand():
 def tile_box():
     """A carton of tiles with one laid on top."""
     g = Good("tile_box")
-    g.box(0.31, 0.13, 0.31, "b98f5f", "paper", r=0.003)
+    g.box(0.31, 0.13, 0.31, "b98f5f", "paper", r=0.003, seg=2)
     g.at(0, 0.13, 0).box(
         0.3, 0.01, 0.3, "ffffff", "glaze", r=0.001, prints=dict(top=("tile", (0, 0, 1, 1)))
     )
@@ -247,7 +247,8 @@ def hammer():
         [0.009, 0.0105, 0.0145],
         "b98a50",
         "wood",
-        sides=10,
+        sides=14,
+        n=8,
         flat=1.3,
     )
     g.at(0.035, -0.025, 0, rz=90).lathe(
@@ -302,7 +303,7 @@ def pliers():
             [0.007, 0.0085, 0.0085, 0.007],
             "ffffff",
             "rubber",
-            sides=9,
+            sides=14,
             dye=True,
         )
     g.at(0, -0.058, 0, rx=90).lathe(
@@ -322,7 +323,7 @@ def spanners():
         x = (k - 2.5) * 0.028
         w = 0.005 + k * 0.0007
         for y, s in ((-0.012, 1), (-l, -1)):
-            a = np.radians(np.linspace(35, 325, 16)) + (np.pi / 2 if s > 0 else -np.pi / 2)
+            a = np.radians(np.linspace(35, 325, 24)) + (np.pi / 2 if s > 0 else -np.pi / 2)
             r = w * 1.9
             ring = np.stack([np.cos(a) * r, np.sin(a) * r], 1)
             jaw = np.stack([np.cos(a[::-1]) * r * 0.5, np.sin(a[::-1]) * r * 0.5], 1)
@@ -351,7 +352,7 @@ def saw():
         ],
         28,
     )
-    g.at().tube(hole, 0.0125, "9a6234", "wood", sides=9, flat=1.0)
+    g.at().tube(hole, 0.0125, "9a6234", "wood", sides=14, flat=1.0)
     return g
 
 
@@ -434,7 +435,7 @@ def padlock():
         0.0042,
         STEEL,
         "chrome",
-        sides=8,
+        sides=12,
     )
     g.at(0, 0.018, 0.0108, rx=90).lathe(
         [(0.0001, 0.0003), (0.006, 0.0002), (0.0065, 0)], "4a3a20", "brass", seg=12
@@ -448,7 +449,7 @@ def switches():
     g.box(0.15, 0.09, 0.012, "f3f3ef", "plastic", r=0.004, seg=2)
     for k in range(3):
         g.at(-0.05 + k * 0.026, 0.025, 0.007, rx=6 if k % 2 else -6).box(
-            0.02, 0.04, 0.006, "fbfbf8", "plastic", r=0.002
+            0.02, 0.04, 0.006, "fbfbf8", "plastic", r=0.002, seg=2
         )
     for dx, dy in ((0, 0.012), (-0.011, -0.007), (0.011, -0.007)):
         g.at(0.045 + dx, 0.043 + dy, 0.0063, rx=90).lathe(
@@ -463,7 +464,7 @@ def bulb():
     g.lathe([(0.0001, 0), (0.008, 0.002), (0.0125, 0.006), (0.013, 0.026)], STEEL, "steel", seg=16)
     g.lathe([(0.013, 0.026), (0.02, 0.045), (0.024, 0.055)], WHITE, "plastic", seg=20)
     g.lathe(
-        soften([(0.024, 0.055), (0.031, 0.085), (0.024, 0.108), (0.0001, 0.115)], 1),
+        soften([(0.024, 0.055), (0.031, 0.085), (0.024, 0.108), (0.0001, 0.115)], 2),
         "fbf6e6",
         "glaze",
         seg=22,
@@ -663,10 +664,10 @@ def headlight():
         ],
         STEEL,
         "chrome",
-        seg=30,
+        seg=56,
         bend=60,
     )
-    g.lathe([(0.077, 0.012), (0.05, 0.022), (0.0001, 0.027)], "e8eef0", "liquid", seg=28)
+    g.lathe([(0.077, 0.012), (0.05, 0.022), (0.0001, 0.027)], "e8eef0", "liquid", seg=56)
     return g
 
 
@@ -931,8 +932,8 @@ def pipes():
         long = rng.uniform(1.75, 2.1)
         tilt = rng.uniform(-0.03, 0.03)
         a, b = (x, 0.001, z), (x * 0.8 + tilt, long, z - 0.09)
-        g.tube([a, b], r, c, "plastic", sides=16, caps=False)
-        g.tube([b, a], r * 0.86, "2a2d30", "plastic", sides=14)
+        g.tube([a, b], r, c, "plastic", sides=24, caps=False)
+        g.tube([b, a], r * 0.86, "2a2d30", "plastic", sides=24)
         k += 1
     return g
 
@@ -1040,7 +1041,7 @@ def cards():
     for k in range(6):
         c = ["b3121c", "d8a63a", "7a1a5a", "1f6a5a", "e8dcc0", "b3121c"][k]
         g.at((k - 2.5) * 0.012, 0.012, 0.05 - k * 0.022, rx=-24).box(
-            0.11, 0.15, 0.003, c, "paper", r=0.0006
+            0.11, 0.15, 0.003, c, "paper", r=0.0006, seg=2
         )
         g.at((k - 2.5) * 0.012, 0.012, 0.05 - k * 0.022, rx=-24)
         g._at = g._at + g._turn @ np.array([0, 0.045, 0.002])
