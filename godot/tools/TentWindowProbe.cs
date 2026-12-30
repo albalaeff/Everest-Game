@@ -24,6 +24,8 @@ public partial class TentWindowProbe : Node
 
     public string Phase(Node target) => (((Climb)target).Passing?.Passage ?? Passage.Outside).ToString();
 
+    public double Inside(Node target) => ((Climb)target).Passing?.Inside ?? 0;
+
     public bool Sheltered(Node target)
     {
         var climb = (Climb)target;

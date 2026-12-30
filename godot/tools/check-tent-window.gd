@@ -8,7 +8,7 @@ var camera: Camera3D
 func _initialize():
     var home := OS.get_environment("XDG_DATA_HOME")
     var args := OS.get_cmdline_user_args()
-    if home.is_empty() or not ProjectSettings.globalize_path("user://").begins_with(home + "/") or not FileAccess.file_exists(home + "/new-climb.fixture") or args != PackedStringArray(["--windowed", "--quality=low", "--scale=0.5"]) or OS.has_environment("EVEREST_SCREENS"):
+    if home.is_empty() or not ProjectSettings.globalize_path("user://").begins_with(home + "/") or not FileAccess.file_exists(home + "/new-climb.fixture") or args != PackedStringArray(["--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0"]) or OS.has_environment("EVEREST_SCREENS"):
         push_error("Use the disposable profile with the specified windowed diagnostic options.")
         quit(1)
         return
@@ -23,7 +23,15 @@ func _initialize():
     if config.save("user://settings.cfg") != OK:
         quit(1)
         return
+    node_added.connect(hide_distant_draws)
     run.call_deferred()
+
+func hide_distant_draws(node: Node):
+    # The real terrain still builds and is used by physics, camps and Walker.
+    # Drop just the glacier geometry from the drawing workload on llvmpipe.
+    if node.name == &"Level" and node is Node3D:
+        (node as Node3D).hide()
+        print("TENT BOOT terrain drawing hidden; production terrain data retained")
 
 func run():
     print("TENT BOOT request main scene")
@@ -99,16 +107,22 @@ func crawl(start: String, moving: String, finish: String, repeat: bool) -> bool:
     var last := first
     var step := 0.0
     var frames := 0
-    if repeat:
-        await key_press(KEY_T)
-        if not check(probe.Phase(climb) == moving, "repeat T keeps " + moving):
-            return false
+    var repeated := false
     while probe.Phase(climb) == moving and Time.get_ticks_msec() - started < 15000:
         await RenderingServer.frame_post_draw
         var here := camera.global_position
         step = maxf(step, here.distance_to(last))
         last = here
         frames += 1
+        var inside: float = probe.Inside(climb)
+        if repeat and not repeated and inside >= 0.25 and inside <= 0.75:
+            print("TENT MID CRAWL ", moving, " inside=", inside)
+            await key_press(KEY_T)
+            repeated = true
+            if not check(probe.Phase(climb) == moving, "mid-crawl T keeps " + moving):
+                return false
+    if not check(repeated == repeat, moving + " sampled requested mid-crawl input"):
+        return false
     var met := first.distance_to(last)
     print("TENT MOTION ", moving, " repeat=", repeat, " frames=", frames, " time_ms=", Time.get_ticks_msec() - started,
         " displacement=", met, " max_frame_step=", step, " phase=", probe.Phase(climb))

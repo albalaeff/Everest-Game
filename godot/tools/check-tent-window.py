@@ -44,7 +44,7 @@ child = subprocess.run(
         "godot", "--path", ".", "--display-driver", "x11",
         *renderer, "--resolution", "640x360", "--audio-driver", "Dummy",
         "--max-fps", "30", "--script", "tools/check-tent-window.gd",
-        "--", "--windowed", "--quality=low", "--scale=0.5",
+        "--", "--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0",
     ],
     check=False,
 )
