@@ -31,6 +31,6 @@
   <Target Name="VerifyTentInHostedWindow" AfterTargets="Build"
           Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(GITHUB_REF_NAME)' == 'feature/401-tent-current-main-proof' and '$(Configuration)' == 'Debug'">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="bash tools/check-tent-window.sh"
-          StandardOutputImportance="High" Timeout="360000" />
+          StandardOutputImportance="High" IgnoreStandardErrorWarningFormat="true" Timeout="360000" />
   </Target>
 </Project>

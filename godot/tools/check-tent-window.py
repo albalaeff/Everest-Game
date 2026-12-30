@@ -55,16 +55,25 @@ child = subprocess.Popen(
 assert child.stdout is not None
 decoration = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 vsync_notice = (
-    "ERROR: Could not set V-Sync mode, as changing V-Sync mode is not "
+    "Could not set V-Sync mode, as changing V-Sync mode is not "
     "supported by the graphics driver."
 )
+severity = re.compile(r"(?:^|[^\w])(?:(?:SCRIPT|SHADER)\s+)?ERROR\s*:", re.I)
+unexpected = False
 for line in child.stdout:
     plain = decoration.sub("", line).rstrip("\r\n")
-    if " ".join(plain.split()) == vsync_notice:
-        plain = "TENT HOST NOTE: " + vsync_notice.removeprefix("ERROR: ")
+    plain = "".join(character for character in plain if character.isprintable() or character.isspace())
+    before, matched, after = " ".join(plain.split()).partition(vsync_notice)
+    # Accept only the known complete sentence, with an optional severity label.
+    if matched and re.fullmatch(r"[\W_]*(?:ERROR[\W_]*)?", before, re.I) and re.fullmatch(r"[\W_]*", after):
+        plain = "TENT HOST NOTE: " + vsync_notice
+    elif severity.search(plain):
+        unexpected = True
     print(plain, flush=True)
 if child.wait() != 0:
     raise SystemExit(f"Tent window exited {child.returncode}")
+if unexpected:
+    raise SystemExit("Tent replay emitted an unexpected Godot error")
 if not pointer_is_free():
     raise SystemExit("X11 pointer still grabbed after the game exited")
 print("TENT EXIT 0 X11 POINTER RELEASED", flush=True)
