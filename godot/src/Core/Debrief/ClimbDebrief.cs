@@ -174,6 +174,8 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
     {
         var (page, player, cold) = (facts.Page, facts.Player, facts.Cold);
         DebriefVerdict Said(string key, Tone tone, params (string Fill, object Value)[] fills) => new(key, texts.Say(key, fills), tone);
+        // Older falls may lack an impact measurement. A measured zero rules out an impact.
+        Fall? LongestUnropedFallWithPossibleImpact() => unroped.Where(fall => fall.Impact is not 0).MaxBy(fall => fall.Drop);
         if (page.Died is not null)
         {
             if (facts.Strikes.FirstOrDefault(strike => strike.Killed.Contains(player)) is { } struck)
@@ -195,7 +197,7 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             {
                 return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
-            var causeFall = lethalFall is { Held: false } ? lethalFall : unroped.MaxBy(fall => fall.Drop);
+            var causeFall = lethalFall is { Held: false } ? lethalFall : LongestUnropedFallWithPossibleImpact();
             // A later survived clipped landing does not establish an earlier nonlethal fall as the cause.
             var survivedBoth = facts.LethalLanding is { } limit
                 && latest is { Held: true, Impact: { } lastImpact } && lastImpact < limit
@@ -215,8 +217,7 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             var evacuated = page.Evacuated is not null;
             var fractured = injuries.Any(injury => injury.Kind != InjuryKind.Sprain);
             var arrivedWithFracture = page.Arrived is not null && !evacuated && fractured;
-            // A recorded landing with no impact cannot have caused an injury. Older falls may lack an impact value.
-            var worstUnroped = unroped.Where(fall => fall.Impact is not 0).MaxBy(fall => fall.Drop);
+            var worstUnroped = LongestUnropedFallWithPossibleImpact();
             if (worstUnroped is null || arrivedWithFracture)
             {
                 // Report recorded injuries when fall attribution or inferred evacuation would be misleading.
