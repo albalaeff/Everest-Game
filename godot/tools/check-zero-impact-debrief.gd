@@ -38,7 +38,7 @@ func select_continue(row: Control):
     trace_report("before hover input")
     root.push_input(motion, true)
     trace_report("after hover input, before settle")
-    await settle(0.2)
+    await process_frame
     trace_report("after hover settle")
     for pressed in [true, false]:
         var phase := "mouse down" if pressed else "mouse up"
@@ -50,7 +50,7 @@ func select_continue(row: Control):
         trace_report("before " + phase + " input")
         root.push_input(event, true)
         trace_report("after " + phase + " input, before settle")
-        await settle()
+        await process_frame
         trace_report("after " + phase + " settle")
 
 func run():
@@ -76,8 +76,11 @@ func run():
         return
     await select_continue(resume)
     var resumed := not paused
-    var hud := current_scene.get_node("Hud") as CanvasItem
-    for frame_index in range(110):
+    var hud := current_scene.get_node("Hud") as CanvasLayer
+    if not check(hud != null, "native climb HUD is available"):
+        quit(1)
+        return
+    for frame_index in range(46):
         if not paused and not resumed:
             resumed = true
             trace_report("climb unpaused")
@@ -86,10 +89,10 @@ func run():
             RenderingServer.force_draw()
             trace_report("after frozen draw")
             break
-        if frame_index % 30 == 0:
+        if frame_index % 12 == 0:
             print("REPORT WAIT ", Time.get_ticks_msec(), " ms frame=", frame_index, " paused=", paused, " menu=", line("climb") != null, " hud=", hud.visible)
         await process_frame
-    for frame_index in range(18):
+    for frame_index in range(8):
         if line("continue") != null and line("start-over") != null:
             break
         await process_frame
