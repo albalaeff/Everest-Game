@@ -87,10 +87,10 @@ func click_to_capture():
         root.push_input(event, true)
         await settle()
 
-func walk(pressed: bool):
+func set_held_key(key: int, pressed: bool):
     var motion := InputEventKey.new()
-    motion.keycode = KEY_W
-    motion.physical_keycode = KEY_W
+    motion.keycode = key
+    motion.physical_keycode = key
     motion.pressed = pressed
     Input.parse_input_event(motion)
 
@@ -100,20 +100,27 @@ func accept_catch() -> bool:
     await settle(0.35)
     var started := Time.get_ticks_msec()
     var next_trace := started
-    walk(true)
+    set_held_key(KEY_SPACE, true)
+    set_held_key(KEY_W, true)
     while not probe.OnTarget() and Time.get_ticks_msec() - started < 35000:
         await RenderingServer.frame_post_draw
         var position: Dictionary = probe.Sample()
         if Time.get_ticks_msec() >= next_trace:
             next_trace = Time.get_ticks_msec() + 1500
             print("CATCH APPROACH x=", position.x, " side=", position.side, " step=", position.step,
-                " walk=", position.walk, " ladder=", position.ladder, " held=", position.held)
+                " walk=", position.walk, " ladder=", position.ladder, " jumar=", position.jumar, " held=", position.held)
         if position.falling:
             break
-    walk(false)
+    set_held_key(KEY_W, false)
+    set_held_key(KEY_SPACE, false)
     var sample: Dictionary = probe.Sample()
+    var released_at := Time.get_ticks_msec()
+    while sample.jumar and Time.get_ticks_msec() - released_at < 2500:
+        await RenderingServer.frame_post_draw
+        sample = probe.Sample()
     print("CATCH STAGE RUNG ", sample.x, " ", sample.y, " ladder=", sample.ladder, " both=", sample.both)
-    if not check(probe.OnTarget(), "bound W reaches first-crevasse rung with both anchors"):
+    if not check(probe.OnTarget() and not sample.jumar,
+            "bound W and Space reach the first-crevasse rung, then the jumar locks again"):
         return false
     var top: float = sample.y
     record_image(0)
@@ -147,8 +154,9 @@ func accept_catch() -> bool:
         maximum_mismatch = maxf(maximum_mismatch, float(sample.mismatch))
         linked = linked and bool(sample.both) and bool(sample.drawn) and not bool(sample.injured) and float(sample.mismatch) >= 0.0
         var advanced: bool = int(sample.step) > last_step
+        var clear_y := absf(y - last_y) < 0.028
         if advanced:
-            still = still + 1 if sample.hanging and absf(y - last_y) < 0.028 and top - minimum_y >= 1.0 else 0
+            still = still + 1 if sample.hanging and clear_y and top - minimum_y >= 1.0 else 0
             last_y = y
             last_step = sample.step
         print("CATCH DRAW n=", samples, " step=", sample.step, " y=", y, " hanging=", sample.hanging,
@@ -157,6 +165,8 @@ func accept_catch() -> bool:
         if samples == 2 or samples == 6:
             record_image(samples)
         if settled and advanced:
+            if not sample.hanging or not linked or not clear_y:
+                break
             looking += 1
             if looking >= 6:
                 record_image(20)

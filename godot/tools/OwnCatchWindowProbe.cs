@@ -122,6 +122,7 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
             ["side"] = body.Side,
             ["held"] = body.HeldBack?.ToString() ?? "",
             ["walk"] = body.Walking.ToString(),
+            ["jumar"] = body.JumarHeld,
             ["falling"] = body.Falling,
             ["hanging"] = body.Hanging,
             ["both"] = both && body.First == Line && body.Second == Line,
