@@ -77,9 +77,21 @@ func run():
         check(not paused and label.is_visible_in_tree(), "counter on climb")
         root.disable_3d = false
         await capture("climb")
-        await key_press(KEY_ESCAPE)
+        # Enable during the one frame that Pause is copying into the frozen background.
+        await key_press(KEY_F3)
+        check(not label.is_visible_in_tree(), "counter hidden before pause")
+        await process_frame
+        for code in [KEY_ESCAPE, KEY_F3]:
+            for pressed in [true, false]:
+                var key := InputEventKey.new()
+                key.keycode = code
+                key.physical_keycode = code
+                key.pressed = pressed
+                root.push_input(key, true)
+        check(paused and saved() and not label.is_visible_in_tree(), "same-frame F3 saved but excluded from pause capture")
         await settle(0.6)
-        check(paused and label.is_visible_in_tree(), "counter in pause")
+        check(paused and label.is_visible_in_tree(), "live counter restored in pause")
+        await capture("paused-on")
         await key_press(KEY_F3)
         check(not label.is_visible_in_tree(), "F3 while paused")
         await capture("paused-off", false)
@@ -133,4 +145,7 @@ func capture(place: String, shown := true):
     if shown:
         check(label.is_visible_in_tree() and label.text.ends_with(" FPS") and label.text.to_int() > 0, place + " live reading " + label.text)
     var image := root.get_texture().get_image()
+    # Keep a small native-resolution HUD sample alongside the assertions in the job log.
+    var corner := image.get_region(Rect2i(image.get_width() - 112, 0, 112, 42))
+    print("FPS_CORNER ", place, " ", Marshalls.raw_to_base64(corner.save_png_to_buffer()))
     check(image.save_png(OS.get_environment("EVEREST_FPS_VIEWS").path_join(place + ".png")) == OK, "captured " + place)
