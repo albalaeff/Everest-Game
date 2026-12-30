@@ -324,7 +324,8 @@ class Build(Good):
                 own = self.whole(kind, mesh=name)
                 if own:
                     out.mesh(name + ("Glass" if kind else ""), own)
-        level = lower(self.whole(False, True), self.whole(True, True), middle)
+        transit = self.name in ("Local", "Tempo")
+        level = lower(self.whole(False, True), self.whole(True, True), middle, lamps=transit)
         out.mesh("Distance", level)
         size = [len(body["t"]), len(glass["t"]) if glass else 0, len(level["t"])]
         if self.wheels:
@@ -332,7 +333,7 @@ class Build(Good):
         else:
             last = level
         # Keep the seams between paint and windows on these traffic silhouettes.
-        panels = self.name in ("Rank", "Kite", "Crest", "Ridge", "Local", "Tempo")
+        panels = transit or self.name in ("Rank", "Kite", "Crest", "Ridge")
         proxy = lower(last, None, far, proxy=True, panels=panels)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
@@ -465,7 +466,7 @@ def finer(p, n, uv, who, t, longest, panel):
     return p, n, uv, who, t
 
 
-def lower(m, glass, faces, *, proxy=False, panels=False):
+def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
     """A mesh for further off: glass turned to dark paintwork, small parts gone."""
     meshoptimizer = _simplifier()
 
@@ -538,6 +539,13 @@ def lower(m, glass, faces, *, proxy=False, panels=False):
     c = m["c"][src].copy()
     c[:, 3] = m["c"][first][corners][:, 3]
     v = dict(p=q[corners], n=n[corners], uv=np.zeros((len(corners), 2)), k=m["k"][src], c=c)
+    if lamps and glass:
+        # Apply the lamp finish after simplification. Weighting bright lenses like panels
+        # can change the extrema that FleetKind reads as axle-relative vehicle length.
+        covers = np.r_[np.zeros(base, dtype=bool), glass["k"][:, 0] == 1]
+        lens = covers[src]
+        v["k"][lens, 0] = STUFF["bowl"]
+        v["c"][lens, :3] = rgb("aeb3b5")
     # Join the corners that came out alike.
     key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
     _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)

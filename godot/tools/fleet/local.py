@@ -218,7 +218,9 @@ def trim(b):
     with b.both():
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
-        parts.lamp(b, 0.575, 0.763, -2.210, 0.106, 0.080, deep=0.08, spin=-16, ribs=340)
+        parts.lamp(
+            b, 0.575, 0.763, -2.222, 0.106, 0.080, deep=0.08, spin=-9, ribs=340, backing=True
+        )
         parts.lamp(
             b,
             0.734,
@@ -231,6 +233,7 @@ def trim(b):
             colour="e2a05a",
             stuff="amber",
             spin=-26,
+            backing=True,
         )
         parts.signal(b, CAR, 0.62, 0.445, 0.15, 0.05, "d06a14", "amber", solid=front)
         parts.mirror(b, 0.900, 1.155, -1.860, w=0.15, h=0.23, foot=(0.800, 1.10, -1.86))

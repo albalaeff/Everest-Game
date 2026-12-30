@@ -477,6 +477,7 @@ def lamp(
     tilt=0.0,
     spin=0.0,
     ribs=0.0,
+    backing=False,
 ):
     """A pressed reflector open towards -z with its bulb."""
     b.at(x, y, z, rx=-90 + tilt, ry=spin)
@@ -491,6 +492,19 @@ def lamp(
         return np.sin(a) * r * rx, h, np.cos(a) * r * ry
 
     b.form(at, 22, n - 1, colour, stuff, value=ribs)
+    if backing:
+        # A wraparound lens exposes the back of the reflector from the pavement.
+        with b.near():
+
+            def rim(a, s):
+                return np.sin(a) * rx, (s - 1) * 0.003, np.cos(a) * ry
+
+            def back(a, s):
+                u, h, v = at(a, s)
+                return u, h - 0.003, v
+
+            b.form(rim, 22, 1, "797d80", "steel")
+            b.form(back, 22, n - 1, "343638", "plastic", flip=True)
     if bulb:
         m = min(rx, ry)
         b.at(x, y, z + deep * 0.75, rx=-90 + tilt, ry=spin)

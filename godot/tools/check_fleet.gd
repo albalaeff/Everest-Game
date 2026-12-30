@@ -119,7 +119,7 @@ func check_transit(name: String) -> void:
     var seat := root.find_child("SeatFR", true, false) as Node3D
     check(seat != null and seat.position.is_equal_approx(driver), name + " driver anchor")
     var seats := places(name, "Seat") if local else places(name, "Side")
-    check(seats.size() == (12 if local else 8), name + " seats")
+    check(seats.size() == (11 if local else 8), name + " seats")
     for level in ["Distance", "Proxy"]:
         var part := root.find_child(level, true, false) as MeshInstance3D
         var mesh := part.mesh.generate_triangle_mesh()

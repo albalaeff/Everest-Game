@@ -26,8 +26,8 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 891 |
 | Volt | BYD Atto and Dolphin, electric | 2.6% | 93,852 / 8,106 / 795 |
 | Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 889 |
-| Local | Toyota HiAce microbus | 4.4% | 120,066 / 8,147 / 633 |
-| Tempo | Safa tempo | 1.8% | 62,750 / 7,955 / 841 |
+| Local | Toyota HiAce microbus | 4.4% | 122,334 / 8,149 / 899 |
+| Tempo | Safa tempo | 1.8% | 62,546 / 7,995 / 894 |
 | Bus | Tata and Ashok Leyland city bus | 2.6%, wide roads only | 119,144 / 12,007 / 820 |
 | Freight | Tata lorry | 2.1%, wide roads only, not in the rush | 96,353 / 12,197 / 739 |
 | Moto | Pulsar and Shine commuters | 34% | 34,834 / 4,333 / 493 |
@@ -35,7 +35,15 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Roadster | The black Indian roadster | 4% | 13,964 / 4,334 / 580 |
 | Trishaw | Thamel's cycle rickshaw | 1.4%, by day | 29,332 / 4,728 / 537 |
 
-For Rank, Kite, Crest and Ridge, [kit.py](../godot/tools/fleet/kit.py) uses surface normals, material IDs and colours to choose which edges to keep in the last silhouette. The target is 900 triangles. Check the roof, window line and bonnet in the same view at all three levels. In the 56-car grid each make still uses a single draw at extreme distance.
+For Rank, Kite, Crest, Ridge, Local and Tempo, [kit.py](../godot/tools/fleet/kit.py) uses surface normals, material IDs and colours to choose which edges to keep in the last silhouette. The target is 900 triangles. Check the roof, window line and bonnet in the same view at all three levels. In the 56-car grid each make still uses a single draw at extreme distance.
+
+### Local and Safa Tempo
+
+Look at the **Local** from the left kerb. The slim cab pull sits next to a vertical latch on the sliding passenger door. The guide rail runs back along the body. Two of the passenger windows have sliding panes and the last is fixed. Look through the first window for the yellow grip on the aisle rail. The door stays shut in traffic.
+
+On the **Safa Tempo**, the cab roof slopes up to meet the higher passenger box. Small windows flank the open rear entrance above paired red and amber lamps. From behind, look for the tread strips on the step and the two facing benches. At distance, a simple lining keeps the road and front wheel from showing through the entrance. A solid support under the Local’s bundles takes over when the rack tubes become too thin to show.
+
+The [valley transport study](https://openjicareport.jica.go.jp/pdf/12391397.pdf#page=40) distinguishes the two vehicle types. The [Annapurna Express](https://theannapurnaexpress.com/story/45857/) and [Republica](https://myrepublica.nagariknetwork.com/news/route-permit-of-26-micro-buses-scrapped-in-capital/) show the microbus boarding side. Compare the Tempo’s [cab and glazing](https://kathmandupost.com/valley/2020/08/01/tempo-drivers-are-driven-to-despair-as-not-many-are-using-these-three-wheelers-over-covid-19-fears), [rear entrance](https://www.fhi360.org/articles/meet-women-driving-electric-public-transit-vehicles-kathmandu/) and [driver compartment](https://uncrd.un.org/sites/default/files/2026-04/2026estws_s5-p3.pdf#page=10). These were visual references only. Both models use the project’s existing geometry tools, materials and lettering.
 
 The shares are in [Machine](../godot/src/Core/Kathmandu/Traffic/Machine.cs), the paints, plates and sizes in [FleetKind](../godot/src/Kathmandu/FleetKind.cs). A bicycle (30,832) and a cycle rickshaw (38,828) from before stand parked and roll through the bazaar in their own [plain finish](../godot/shaders/vehicle_body.gdshader). [kerb.py](../godot/tools/fleet/kerb.py) makes what stands at the roadside: the fruit barrow `Thela`, the roadworks `Works` and the policeman's drum `Podium`. At the airport a bus, tempo, lorry and row of bikes stand south of pickup, and the taxis wait at the rank.
 
