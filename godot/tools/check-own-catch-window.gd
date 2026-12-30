@@ -8,7 +8,7 @@ var camera: Camera3D
 func _initialize():
     var home := OS.get_environment("XDG_DATA_HOME")
     var args := OS.get_cmdline_user_args()
-    if home.is_empty() or not ProjectSettings.globalize_path("user://").begins_with(home + "/") or not FileAccess.file_exists(home + "/new-climb.fixture") or args != PackedStringArray(["--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--flat-ground", "--manual"]) or OS.has_environment("EVEREST_SCREENS"):
+    if home.is_empty() or not ProjectSettings.globalize_path("user://").begins_with(home + "/") or not FileAccess.file_exists(home + "/new-climb.fixture") or args != PackedStringArray(["--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--manual"]) or OS.has_environment("EVEREST_SCREENS"):
         push_error("Use the disposable profile with the specified windowed diagnostic options.")
         quit(1)
         return
@@ -174,7 +174,7 @@ func accept_catch() -> bool:
         print("CATCH DRAW n=", samples, " step=", sample.step, " y=", y, " hanging=", sample.hanging,
             " anchors=", sample.both, " rope_chords=", sample.first_chord, ",", sample.second_chord,
             " eye_delta=", sample.mismatch, " ice=", sample.ice, " limb=", sample.limbs)
-        if samples == 2 or samples == 6:
+        if samples == 2 or samples == 6 or samples == 14:
             record_image(samples)
         if settled and advanced:
             if not sample.hanging or not linked or not clear_y:

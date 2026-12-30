@@ -38,14 +38,14 @@ if not pointer_is_free():
 renderer = ["--rendering-method", "gl_compatibility"]
 if os.environ.get("VK_ICD_FILENAMES"):
     renderer = ["--rendering-method", "mobile", "--rendering-driver", "vulkan"]
-print(f"CATCH RENDERER {renderer} real_time max_fps=30 seed=3840161319", flush=True)
+print(f"CATCH RENDERER {renderer} real_time textured max_fps=30 seed=3840161319", flush=True)
 
 child = subprocess.Popen(
     [
         "godot", "--path", ".", "--display-driver", "x11",
-        *renderer, "--resolution", "640x360", "--audio-driver", "Dummy",
+        *renderer, "--resolution", "480x270", "--audio-driver", "Dummy",
         "--max-fps", "30", "--script", "tools/check-own-catch-window.gd",
-        "--", "--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--flat-ground", "--manual",
+        "--", "--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--manual",
     ],
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
